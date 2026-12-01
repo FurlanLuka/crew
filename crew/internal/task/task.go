@@ -307,6 +307,10 @@ func readRaw(path string) (map[string]json.RawMessage, error) {
 	return raw, nil
 }
 
+// ErrUnreadable is a task file that cannot be read or parsed: nothing in it
+// can be rewritten.
+var ErrUnreadable = errors.New("task file unreadable")
+
 // RenameRefsIn points every task of slug's file that names from (or
 // from#<n>) at to, patching the raw JSON under the file's lock so fields
 // this build does not know survive; a file with nothing to change is not
@@ -322,11 +326,14 @@ func RenameRefsIn(slug dev.Slug, from, to string) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %v", ErrUnreadable, err)
 	}
 	out, changed, err := renameRawRefs(data, from, to)
-	if err != nil || !changed {
-		return err
+	if err != nil {
+		return fmt.Errorf("%w: %s: %v", ErrUnreadable, Path(slug), err)
+	}
+	if !changed {
+		return nil
 	}
 	return writeAtomic(Path(slug), out)
 }

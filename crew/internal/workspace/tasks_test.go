@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/project"
@@ -729,5 +730,93 @@ func TestRename_RefusedWhileAnEarlierOneIsPending(t *testing.T) {
 	}
 	if f, _ := task.Load(other.Slug()); f.MovedFrom != "zz--a" {
 		t.Errorf("mark = %q", f.MovedFrom)
+	}
+}
+
+// killedAfterSave leaves what a rename of other to ws/renamed killed after
+// its record leaves: the file moved and marked, the record written, no refs
+// rewritten.
+func killedAfterSave(t *testing.T, other Ref) Ref {
+	t.Helper()
+	to := Ref{Workspace: "ws", Worktree: "renamed"}
+	if err := task.Move(other.Slug(), to.Slug()); err != nil {
+		t.Fatal(err)
+	}
+	Update("ws", func(ws *Workspace) error {
+		ws.Worktrees[worktreeIndex(ws, other.Worktree)].Name = to.Worktree
+		return nil
+	})
+	return to
+}
+
+// A report owed to a workstream whose rename was killed after its record is
+// delivered to the new name, not settled as gone, before any sweep.
+func TestCloseTask_FinishesAPendingRenameOfTheSender(t *testing.T) {
+	main, other := taskStream(t)
+	addTask(t, other, "mine")
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	to := killedAfterSave(t, other)
+	res, err := CloseTask(TaskRef{Ref: main, N: tk.N})
+	if err != nil || res.Reported != to.String() || res.Undelivered != "" || res.Task.Report.Pending {
+		t.Errorf("%+v %v", res, err)
+	}
+	if tasks, _ := ListTasks(to); len(tasks) != 2 {
+		t.Errorf("the new name has %d tasks", len(tasks))
+	}
+}
+
+// The sweep's finishRename waits for the workspace lock a live rename holds.
+func TestFinishRenames_WaitsForTheRenameLock(t *testing.T) {
+	main, other := taskStream(t)
+	addTask(t, other, "mine")
+	AddTask(main, NewTask{Title: "Check", From: other.String()})
+	to := killedAfterSave(t, other)
+	unlock, err := lockWorkspace("ws")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() { FinishRenames(); close(done) }()
+	select {
+	case <-done:
+		t.Fatal("the sweep did not wait for the lock")
+	case <-time.After(200 * time.Millisecond):
+	}
+	if f, _ := task.Load(to.Slug()); f.MovedFrom == "" {
+		t.Error("finished under a held lock")
+	}
+	unlock()
+	<-done
+	if f, _ := task.Load(to.Slug()); f.MovedFrom != "" {
+		t.Error("not finished once the lock was free")
+	}
+}
+
+// A pending rename's refusal names the file that would not take the rewrite;
+// another workstream's unreadable task file does not hold it up.
+func TestFinishRename_NamesTheFailingFileAndSkipsTornOnes(t *testing.T) {
+	main, other := taskStream(t)
+	addTask(t, other, "mine")
+	AddTask(main, NewTask{Title: "Check", From: other.String()})
+	to := killedAfterSave(t, other)
+	os.WriteFile(task.Path("zz--x"), []byte("{torn"), 0o644)
+	prev := renameRefsIn
+	renameRefsIn = func(slug dev.Slug, from, to string) error {
+		if slug == main.Slug() {
+			return errors.New("disk full")
+		}
+		return prev(slug, from, to)
+	}
+	// What the next rename of it reports in its refusal.
+	err := finishRenameLocked(to)
+	renameRefsIn = prev
+	if err == nil || !strings.Contains(err.Error(), task.Path(main.Slug())) || strings.Contains(err.Error(), "zz--x") {
+		t.Errorf("refusal: %v", err)
+	}
+	if err := finishRenameLocked(to); err != nil {
+		t.Errorf("a torn file of another workstream held it up: %v", err)
+	}
+	if f, _ := task.Load(to.Slug()); f.MovedFrom != "" {
+		t.Error("the mark stayed")
 	}
 }

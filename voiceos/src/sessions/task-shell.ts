@@ -11,6 +11,9 @@ export const IN_TASK_REFUSAL =
 export const TASK_OWN_REFUSAL =
 	"Not in a task: its claim, budget, rounds, spend and session marks are the developer's and Voice OS's, and CREW_TASK stays as it is. Say in your status what should change.";
 
+export const STRING_COMMAND_REFUSAL =
+	'Not in a task: a command run from a string (sh -c, env -S) beside shell this guard does not read is refused. Run the command itself.';
+
 export const ROOT_REFUSAL =
 	'Not in a task: a task never needs root (sudo, doas, su, pkexec, run0). Say in your status what needs it; the main session or the developer runs it.';
 
@@ -282,8 +285,15 @@ const isTaskEnvRead = (name: string, args: Word[]): boolean => {
 // The builtins that set, unset, shadow or un-export a shell variable.
 const VARIABLE_BUILTINS = new Set(['export', 'declare', 'typeset', 'local', 'readonly', 'unset']);
 
-// A builtin's argument names CREW_TASK quoted or not: unset "CREW_TASK" unsets it all the same.
-const namesTaskEnv = (word: Word): boolean => word.text.includes(TASK_ENV);
+// A builtin's argument names CREW_TASK, quoted or not (unset "CREW_TASK" unsets it all the same),
+// by its name alone: what comes before an =, or the whole of it. A value that mentions CREW_TASK
+// (export MSG="CREW_TASK is fine") names MSG.
+const namesTaskEnv = (word: Word): boolean => {
+	const name = word.text.includes('=') ? word.text.slice(0, word.text.indexOf('=')) : word.text;
+
+	// CREW_TASK, CREW_TASK[0], CREW_TASK+ (of +=): the variable, never a sentence that starts with it.
+	return new RegExp(`^${TASK_ENV}(?:\\[[^\\]]*\\])?\\+?$`).test(name);
+};
 
 const ROOT_TOOLS = new Set(['sudo', 'doas', 'su', 'pkexec', 'run0']);
 const SHELLS = new Set(['sh', 'bash', 'zsh']);
@@ -492,7 +502,7 @@ const refuseCommand = (words: Word[]): string | null => {
 		return refuseInTask(args.map((arg) => arg.text).join(' '));
 	}
 
-	const isTaskEnvSet = args.some((arg) => arg.text.startsWith(`${TASK_ENV}=`));
+	const isTaskEnvSet = args.some((arg) => namesTaskEnv(arg) && arg.text.includes('='));
 
 	if (
 		VARIABLE_BUILTINS.has(name) &&
@@ -511,13 +521,13 @@ const refuseCommand = (words: Word[]): string | null => {
 	return isMainSessionWork(texts) ? IN_TASK_REFUSAL : null;
 };
 
-// Why a task session may not run a Bash command, or null when it may: each command of the line
-// read in turn; root is said first, then the task's own, then the main session's.
+// The refusals, worst first: root, then the task's own, then the main session's.
+const REFUSAL_RANK = [ROOT_REFUSAL, TASK_OWN_REFUSAL, STRING_COMMAND_REFUSAL, IN_TASK_REFUSAL];
+
+// Which refusal a line gets of its commands' (each maybe with the strict hint, from a command read
+// inside another): the worst one, its hint left to the caller.
 const pickRefusal = (refusals: (string | null)[]): string | null =>
-	refusals.find((refusal) => refusal === ROOT_REFUSAL) ??
-	refusals.find((refusal) => refusal === TASK_OWN_REFUSAL) ??
-	refusals.find((refusal) => refusal !== null) ??
-	null;
+	REFUSAL_RANK.find((kind) => refusals.some((refusal) => refusal?.startsWith(kind))) ?? null;
 
 // What the quote-aware reading does not model; a line with any of it is read strictly instead.
 const UNMODELLED = [
@@ -525,10 +535,30 @@ const UNMODELLED = [
 	/<</, // a heredoc, which hides the lines after it
 	/\$\(|`/, // a command substitution
 	/\+=/, // an append
-	/\benv\b.*\s(?:-S|--split-string)\b/, // env -S runs a string as a command
+	/\benv\b.*\s(?:-[A-Za-z]*S|--split-string)/, // env -S runs a string as a command
 ];
-const VARIABLE_WRITERS =
-	/\b(?:read|printf|mapfile|readarray|for|declare|typeset|local|export|unset|readonly)\b/;
+// Commands that write a variable named in their arguments, in ways the quote-aware reading does not
+// all model (read, printf -v, for …).
+const VARIABLE_WRITERS = new Set([
+	'read',
+	'printf',
+	'mapfile',
+	'readarray',
+	'for',
+	'declare',
+	'typeset',
+	'local',
+	'export',
+	'unset',
+	'readonly',
+]);
+
+// A command whose command word writes variables and one of whose arguments names CREW_TASK.
+const writesTaskEnv = (words: Word[]): boolean => {
+	const { at } = findCommandWord(words);
+
+	return VARIABLE_WRITERS.has(nameOf(words[at])) && words.slice(at + 1).some(namesTaskEnv);
+};
 
 const countOf = (line: string, char: string): number => line.split(char).length - 1;
 
@@ -536,7 +566,7 @@ export const isUnmodelled = (line: string): boolean =>
 	UNMODELLED.some((pattern) => pattern.test(line)) ||
 	countOf(line, '"') % 2 === 1 ||
 	countOf(line, "'") % 2 === 1 ||
-	(line.includes(TASK_ENV) && VARIABLE_WRITERS.test(line));
+	(line.includes(TASK_ENV) && readCommands(line).some(writesTaskEnv));
 
 // The commands that only read CREW_TASK, for the strict reading.
 const TASK_ENV_READS = [
@@ -567,6 +597,15 @@ const refuseStrictly = (line: string): string | null => {
 
 		if (words.some((word) => ROOT_TOOLS.has(nameOf(word)))) {
 			return ROOT_REFUSAL;
+		}
+
+		// A string run as a command (sh -c, env -S): its text cannot be read reliably here.
+		if (
+			(words.some((word) => SHELLS.has(nameOf(word))) &&
+				texts.some((text) => /^-[a-z]*c[a-z]*$/.test(text))) ||
+			(texts.includes('env') && texts.some((text) => /^(?:-[A-Za-z]*S|--split-string)/.test(text)))
+		) {
+			return STRING_COMMAND_REFUSAL;
 		}
 
 		if (part.includes(TASK_ENV) && !TASK_ENV_READS.some((read) => read.test(texts.join(' ')))) {

@@ -3,6 +3,7 @@ import {
 	IN_TASK_REFUSAL,
 	ROOT_REFUSAL,
 	STRICT_HINT,
+	STRING_COMMAND_REFUSAL,
 	TASK_OWN_REFUSAL,
 	isUnmodelled,
 	refuseInTask,
@@ -287,16 +288,23 @@ describe('refuseInTask', () => {
 			['echo $( (cd x); sudo ls )', ROOT_REFUSAL],
 			['echo "unbalanced; sudo ls', ROOT_REFUSAL],
 			['env -S "sudo ls"', ROOT_REFUSAL],
-			['env --split-string "unset CREW_TASK" true', TASK_OWN_REFUSAL],
-			["git commit -m 'unset CREW_TASK && npm install'", TASK_OWN_REFUSAL],
+			// A string run as a command beside unread shell: refused outright.
+			['env --split-string "unset CREW_TASK" true', STRING_COMMAND_REFUSAL],
+			['bash -c "npm install"; echo a\\ b', STRING_COMMAND_REFUSAL],
+			['env -S "npm install"', STRING_COMMAND_REFUSAL],
+			['env -S"npm install"', STRING_COMMAND_REFUSAL],
+			['env -Snpm true', STRING_COMMAND_REFUSAL],
+			['env --split-string=npm true', STRING_COMMAND_REFUSAL],
+			['sh -c "git status" `date`', STRING_COMMAND_REFUSAL],
+			// Root still wins over the string and the hint.
+			['bash -c "ls"; sudo ls; echo a\\ b', ROOT_REFUSAL],
+			['echo $(sudo ls) && crew task set store-front/main#3 --budget=5', ROOT_REFUSAL],
 		])('%s → refused', (command, refusal) => {
 			expect(readKind(refuseInTask(command))).toBe(refusal);
 		});
 
 		it('a strict refusal says how to commit text that only names these', () => {
-			expect(refuseInTask('git commit -m "unset CREW_TASK"')).toBe(
-				`${TASK_OWN_REFUSAL}${STRICT_HINT}`,
-			);
+			expect(refuseInTask('CREW_TASK+=x crew task ls')).toBe(`${TASK_OWN_REFUSAL}${STRICT_HINT}`);
 			expect(STRICT_HINT).toContain('git commit -F');
 		});
 
@@ -309,6 +317,12 @@ describe('refuseInTask', () => {
 			'env -C /tmp ls',
 			'env --chdir=/tmp ls',
 			'NODE_ENV="production" npm test',
+			// A value or a message that mentions CREW_TASK names no variable of it.
+			'export MSG="CREW_TASK is fine"',
+			'local note="about CREW_TASK"',
+			'echo "unset CREW_TASK"',
+			"git commit -m 'unset CREW_TASK && npm install'",
+			'printf "CREW_TASK is %s" x',
 		])('%s → still allowed', (command) => {
 			expect(refuseInTask(command)).toBeNull();
 		});
@@ -322,6 +336,8 @@ describe('refuseInTask', () => {
 			['an append', 'X+=1', true],
 			['an odd quote', 'echo "x', true],
 			['a writer with CREW_TASK', 'read CREW_TASK', true],
+			['a writer of another name, CREW_TASK in its value', 'export MSG="CREW_TASK"', false],
+			['CREW_TASK quoted as data', 'echo "unset CREW_TASK"', false],
 			['a writer without it', 'read line', false],
 		])('isUnmodelled: %s', (_, command, isStrict) => {
 			expect(isUnmodelled(command)).toBe(isStrict);

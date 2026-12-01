@@ -366,6 +366,14 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 	out.Task = t
 	if t.Report != nil && t.Report.Pending {
 		to, err := deliverReport(tr, t)
+		if errors.Is(err, errSenderGone) {
+			// A sender that looks gone may be a rename stopped before its refs
+			// moved: finish it first, then deliver to the name it has now.
+			to, err = retryAfterRename(tr, t, err)
+			if latest, lerr := ShowTask(tr); lerr == nil {
+				out.Task, t = latest, latest
+			}
+		}
 		switch {
 		case err == nil:
 			out.Reported = to
@@ -387,6 +395,28 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 		}
 	}
 	return out, nil
+}
+
+// retryAfterRename is deliverReport again once a pending rename of the
+// sender is finished. One that cannot finish leaves the report pending —
+// the sender may not be gone — rather than settle it as undeliverable.
+func retryAfterRename(tr TaskRef, t task.Task, gone error) (string, error) {
+	sender, err := ParseTaskRef(t.Report.To, false)
+	if err != nil {
+		return "", gone
+	}
+	found, err := finishRenamesOf(sender.Ref)
+	switch {
+	case !found:
+		return "", gone
+	case err != nil:
+		return "", fmt.Errorf("a rename of %s is pending: %w", sender.Ref, err)
+	}
+	latest, err := ShowTask(tr)
+	if err != nil || latest.Report == nil {
+		return "", gone
+	}
+	return deliverReport(tr, latest)
 }
 
 // closeScratch is the disk half of a close: the copy to the trash, then each
@@ -605,8 +635,8 @@ func finishRename(ref Ref, f *task.File) error {
 	}
 	switch err := senderHere(old); {
 	case errors.Is(err, errSenderGone):
-		if !renameTaskRefs(old, ref) {
-			return fmt.Errorf("tasks naming %s are not all pointed at %s yet (crew debug has which file)", old, ref)
+		if failed := renameTaskRefsFailed(old, ref); len(failed) > 0 {
+			return fmt.Errorf("tasks naming %s could not be pointed at %s in %s", old, ref, strings.Join(failed, ", "))
 		}
 	case err != nil:
 		return fmt.Errorf("whether %s is gone is unknown — its record %s cannot be read: %v", old, config.WorkspaceFile(old.Workspace), err)
@@ -614,7 +644,7 @@ func finishRename(ref Ref, f *task.File) error {
 		debug.Log("task", "%s: dropped the moved mark from %s — %s is a workstream again, so tasks naming it were left alone", ref, old, old)
 	}
 	if err := task.FinishMove(ref.Slug()); err != nil {
-		return fmt.Errorf("its moved mark cannot be cleared: %v", err)
+		return fmt.Errorf("its moved mark in %s cannot be cleared: %v", task.Path(ref.Slug()), err)
 	}
 	return nil
 }
@@ -632,10 +662,46 @@ func FinishRenames() {
 		if err != nil {
 			continue
 		}
-		if err := finishRename(ref, f); err != nil {
+		if err := finishRenameLocked(ref); err != nil {
 			debug.Log("task", "%s: rename from %s not finished: %v", ref, dev.DisplayRef(f.MovedFrom), err)
 		}
 	}
+}
+
+// finishRenamesOf finishes every pending rename away from old — what a
+// report to old needs before old is called gone. found: there was one.
+func finishRenamesOf(old Ref) (found bool, err error) {
+	for _, slug := range task.Slugs() {
+		f, lerr := task.Load(slug)
+		if lerr != nil || f.MovedFrom != old.Slug() {
+			continue
+		}
+		ref, perr := ParseRef(dev.DisplayRef(slug))
+		if perr != nil {
+			continue
+		}
+		found = true
+		if ferr := finishRenameLocked(ref); ferr != nil {
+			err = ferr
+		}
+	}
+	return found, err
+}
+
+// finishRenameLocked is finishRename under the lock renameLocked holds —
+// the workspace file's — with the task file read again inside it, so the
+// sweep or a close never interleaves with a live rename of the project.
+func finishRenameLocked(ref Ref) error {
+	unlock, err := lockWorkspace(ref.Workspace)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	f, err := task.Load(ref.Slug())
+	if err != nil {
+		return err
+	}
+	return finishRename(ref, f)
 }
 
 // renameTaskRefs points every local task that names a renamed workstream —
@@ -644,14 +710,26 @@ func FinishRenames() {
 // its sender gone. A file with nothing to change is never written. Reports
 // whether every file was done.
 func renameTaskRefs(from, to Ref) bool {
-	ok := true
+	return len(renameTaskRefsFailed(from, to)) == 0
+}
+
+// renameTaskRefsFailed is renameTaskRefs naming the task files it could not
+// write. One it cannot read or parse is skipped, logged: its refs can never
+// be rewritten, and holding every later rename on it would help nothing.
+func renameTaskRefsFailed(from, to Ref) []string {
+	var failed []string
 	for _, slug := range task.Slugs() {
-		if err := renameRefsIn(slug, from.String(), to.String()); err != nil {
+		err := renameRefsIn(slug, from.String(), to.String())
+		switch {
+		case err == nil:
+		case errors.Is(err, task.ErrUnreadable):
+			debug.Log("task", "rename: %s skipped, its refs to %s left as they are: %v", task.Path(slug), from, err)
+		default:
 			debug.Log("task", "rename: tasks of %s still name %s: %v", slug, from, err)
-			ok = false
+			failed = append(failed, task.Path(slug))
 		}
 	}
-	return ok
+	return failed
 }
 
 // renameRefsIn is task.RenameRefsIn; a var so a test can fail one file.

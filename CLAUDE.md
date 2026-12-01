@@ -286,7 +286,10 @@ until it restarts.
   patched, after the record is written; the mark is cleared only once every file took it). A rename
   stopped after its record is finished by `finishRename` — on the next `crew rename` of that
   workstream (which refuses, naming what is pending, while it cannot finish) and in housekeeping's
-  sweep (`FinishRenames`), never on a read; an old name that is a workstream again keeps its refs.
+  sweep (`FinishRenames`), never on a read, always under the workspace file's lock
+  (`finishRenameLocked`); `task close` finishes one away from its sender before calling it gone. A
+  task file that cannot be parsed is skipped (logged), one that will not take the write keeps the
+  rename pending, named in the refusal. An old name that is a workstream again keeps its refs.
   `crew rename` warns that tasks on other machines may still report to the old name on a main with
   machines listed or a machine with `~/.crew/voiceos/remote/`. `rm repo` refuses while a copy of it exists (`ScratchCopiesOf`),
   housekeeping sweeps task files of gone workstreams and unrecorded copies older than an hour,
