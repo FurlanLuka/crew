@@ -1,10 +1,10 @@
 ---
 name: crew
 description: >
-  Complete CLI reference for crew — projects, workspaces, worktrees, dev servers on stable
-  per-worktree ports, env bindings, launching Claude and editors, crew's server (the web
+  Complete CLI reference for crew — repos, projects and workstreams (workspaces and worktrees
+  before 8.0), dev servers on stable per-workstream ports, env bindings, launching Claude and editors, crew's server (the web
   page: Set up and Voice OS, its keys, remote machines), moving to another machine, disk
-  housekeeping. Use whenever the user mentions crew, a workspace, a worktree, dev servers,
+  housekeeping. Use whenever the user mentions crew, a workstream, a workspace, a worktree, dev servers,
   bindings, Voice OS, crew's page, or wants Claude or an editor opened on a checkout.
 user-invocable: true
 ---
@@ -35,6 +35,27 @@ through crew — never start a server by hand, never `-f`.
 
 ## 1. Model
 
+**Since crew 8.0 the nouns are repos, projects and workstreams.** A **workstream** (ref
+`<project>/<workstream>`) is one line of work: it owns its own repos — each a checkout of its
+own (or a repo held directly), its ports, its overrides — and is what every ref-taking command
+works on. A **project** is only the name workstreams are grouped under: it is made with its
+first workstream (`crew add workstream <project>/<name> …`) and goes with its last
+(`crew rm workstream`). A **repo** is what the pool holds (`crew ls repos`; "project" in the
+older words). Two workstreams of one project can hold different repos; `crew add repo
+<ref> <repo>…` / `crew rm repo <ref> <repo>` change one workstream only. A **folder
+workstream** (`--dir=<folder>`) has no repos — a plain Claude session in a folder; the chats
+of 7.x are these, under the reserved project `chat`. The old spellings keep working and map
+onto the new ones: `add workspace <ws>` (a new `<ws>/main`; on an existing one, repos to
+every workstream), `add worktree` (`add workstream --like`), `rm workspace <ws> <p>` (a repo
+out of every workstream), `rm worktree`, `rename worktree`, `ls workspaces`, `ls worktrees`,
+`ls projects` (= `ls repos`), `chat add|rm`, `ls chats`. Below, "workspace" and "worktree" in
+the older lines mean project and workstream.
+
+**Records migrate on their own** (`crew migrate` does it now): when crew's server or a remote
+daemon starts, and on any command when no server is up — with a backup first (`crew ls
+backups`). Until then 8.0 reads the old records and refuses changes; `crew server restart`
+is the fix when a running 7.x server holds them.
+
 - **Project** — a repo in the global pool, identified by its git remote: name, the path of
   crew's clone (or an adopted checkout), dev servers, **bindings**, optional setup and env
   commands, all shared by every workspace it appears in.
@@ -57,6 +78,10 @@ crew                                                       start crew's server i
 crew [--no-open]                                           prints the link instead: crew is running: <url>
 crew workspace                                             the workspaces table + "configure in the browser: run crew"
 crew project                                               the projects table + the same line
+crew ls workstreams [<project>]                            <ref>\t<repos or folder path>\t<running|stopped>
+                                                         --json: [{ref, project, workstream, title?, path, repos: [{name, mode}], dev_running, installing, health?, wires}]
+crew ls repos                                              <name>\t<path>\t<remote|->   (= ls projects)
+crew ls backups                                            <id>\t<version>\t<at>\t<size>   --json: [{id, version, at, files, bytes}]
 crew ls workspaces                                         <name>\t<n> projects\t<worktree>,<worktree>   --json adds projects[{name, mode}], wires[{var, from, to, ok}]
 crew ls worktrees [<workspace>] [--size]                   <workspace>/<worktree>\t<path>\t[<size>\t][dev|installing][\t<recorded failure>]   --json adds issues[], installing
 crew ls projects                                           <name>\t<path>\t<remote|->
@@ -274,9 +299,15 @@ crew run <workspace>[/<worktree>] <project>[/<server>] -- <command...>
   servers got: cwd is the project's checkout, env is resolved, everything after `--` is the
   command untouched (`crew run … -- child --json` keeps the child's flag).
 
-## 5. Workspaces and worktrees
+## 5. Workstreams (and the pre-8.0 workspaces and worktrees)
 
 ```
+crew add workstream <project>/<name> [<repo>…] [--direct] [--like=<ref>] [--dir=<folder>] [--name=<title>] [--pull] [--no-install] [--no-smoke] [--wait]
+crew add repo <project>/<workstream> <repo>… [--direct] [--wait]   repos into one workstream (no slash: crew add project)
+crew rm workstream <project>/<name> [--dry-run]                    the last one takes the project with it
+crew rm repo <project>/<workstream> <repo> [--dry-run]             a repo out of one workstream (no slash: crew rm project)
+crew rename workstream <project>/<workstream> <new-name>          Renamed <project>/<workstream> → <project>/<new-name>   --json: {from, to, warnings: []}
+crew backup                                                        backup\t<id>\t<n files>\t<size>   --json: {id, version, at, files, bytes}
 crew add workspace <name> [<project> ...] [--direct] [--wait]     <project>\t<added|failed>\t<worktree|direct>\t<detail>
 crew rm workspace <workspace> <project> [--dry-run]                remove a project from a workspace
                                                                    --dry-run: <ref>\t<project>\t<path>\t<n> uncommitted\t<n> commits not on the base\t<size>
@@ -294,7 +325,10 @@ crew ls bases <workspace>
 crew migrate [--dry-run] [--yes]
 ```
 
-- **A worktree is made in the background, one runner per project.** `add worktree`,
+- **A new workstream names its repos, copies another's (`--like=<ref>`, overrides too), or
+  is a folder (`--dir`).** `--direct` holds the named repos' canonical checkouts — not
+  isolated, one workstream at a time per repo. `--name` is a title for the page.
+- **A worktree is made in the background, one runner per project.** `add workstream`, `add repo`, `add worktree`,
   `duplicate`, `setup`, `verify`, `add workspace <ws> <p>…` and `import … workspace` record
   what they are about to make, reserve the worktree's ports, start one runner per project
   (a window of tmux session `crew-setup-<ws>--<wt>`: checkout → `.env` → `mise trust` →

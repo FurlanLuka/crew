@@ -458,6 +458,10 @@ func cmdLsWorkspaces() {
 
 	out := []workspaceOut{}
 	for _, name := range names {
+		// The pre-8.0 lists never showed chats here: crew ls chats has them.
+		if name == workspace.ChatProject {
+			continue
+		}
 		ws, err := workspace.Load(name)
 		if err != nil {
 			continue

@@ -253,6 +253,9 @@ type WorkstreamSpec struct {
 // spawned; the error is only for the pre-flight. Ends on `crew setup
 // status <ref>`.
 func AddWorkstream(ref Ref, spec WorkstreamSpec, opts CheckoutOptions) error {
+	if err := requireMigrated(); err != nil {
+		return err
+	}
 	if err := ValidateName("workstream", ref.Worktree); err != nil {
 		return err
 	}

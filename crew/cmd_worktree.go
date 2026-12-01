@@ -771,6 +771,10 @@ func cmdLsWorktrees() {
 
 	out := []worktreeOut{}
 	for _, wsName := range names {
+		// The pre-8.0 lists never showed chats here: crew ls chats has them.
+		if wsName == workspace.ChatProject {
+			continue
+		}
 		ws, err := workspace.Load(wsName)
 		if err != nil {
 			continue

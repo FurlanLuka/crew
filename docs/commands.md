@@ -3,7 +3,7 @@
 
 # Commands
 
-Workspaces of git worktrees for coding agents: dev servers on stable ports, env bindings between projects, Claude Code and editors launched in place. Every command prints rows or --json. Bare crew starts crew's server when needed and opens its page — Set up (projects, workspaces, worktrees, machines, settings) and Voice OS — in the browser; with no terminal, over SSH or with --no-open it prints the link.
+Workstreams for coding agents: each workstream (<project>/<workstream>) is one line of work with its own checkouts of the repos it needs, dev servers on stable ports, env bindings between repos, and Claude Code and editors launched in place. A project is only the name its workstreams are grouped under. Every command prints rows or --json. Bare crew starts crew's server when needed and opens its page — Set up (repos, projects, workstreams, machines, settings) and Voice OS — in the browser; with no terminal, over SSH or with --no-open it prints the link.
 
 Lists print tab-separated rows; `--json` gives the same data as JSON. `crew help <command>` prints the same page in the terminal.
 
@@ -33,11 +33,57 @@ Everything the page does is a command: crew add project <url> | <name> --path (-
 
 ## `crew add`
 
-Add a project, workspace, worktree, or binding (CLI)
+Add a workstream, a repo (to the pool or to a workstream), a binding or an override
+
+### `crew add workstream`
+
+Make a workstream: a line of work in a project, with its own checkout of each repo it names (or of every repo of --like's source, overrides copied too), or a folder and no repos (--dir) for a plain Claude session. The project is created with its first workstream. Made in the background like any checkout: the base table first, the record and its ports, then one runner per repo (checkout → .env → install → env command → a smoke of its own servers). Returns at once with the runners' table; crew setup status <ref> follows them, --wait stays to the end and exits 1 if anything is recorded. Repos are pool repos (crew ls repos); crew add repo adds more later.
+
+```
+crew add workstream <project>/<name> [<repo>…] [--direct] [--like=<ref>] [--dir=<folder>] [--name=<title>] [--pull] [--no-install] [--no-smoke] [--wait]
+```
+
+- `<repo>…` — Pool repos to check out in the workstream; none makes a workstream with no repos yet
+- `--direct` — Use the named repos' canonical checkouts instead of new ones. Changes are NOT isolated, and only one workstream at a time may hold a repo directly
+- `--like=<ref>` — Copy another workstream's repos and overrides instead of naming repos; refused when the source holds a repo directly
+- `--dir=<folder>` — A folder workstream: no repos, Claude runs in this existing folder (~ is home). crew never creates the folder
+- `--name=<title>` — A title shown beside the ref on the page and in ls workstreams --json
+- `--pull` — Fast-forward each repo's local base branch to origin first. Never touches a checked-out feature branch
+- `--no-install` — Check out only; skip mise and package installs (and so the smoke)
+- `--no-smoke` — Skip the smoke start
+- `--wait` — Stay until every runner is done; exit 1 if anything is recorded
+
+The names check and chat are reserved projects: check is where crew check project runs, and chat holds the folder workstreams Voice OS lists as plain sessions (crew chat add makes one under a random id).
+
+```bash
+crew add workstream store-front/main store-api store-app checkout-api
+crew add workstream store-front/payments --like=store-front/main
+crew add workstream store-front/hotfix store-api --direct
+crew add workstream notes/weekly --dir=~/notes --name="Weekly notes"
+crew add workstream store-front/payments --like=store-front/main --wait
+```
+
+### `crew add repo`
+
+With a workstream ref, add pool repos to that one workstream: each gets its checkout and runner in the background (checkout, install, smoke), the same as at creation; --wait stays to the end. Without a slash it is crew add project: crew add repo <name> <url> registers a repo in the pool.
+
+```
+crew add repo <project>/<workstream> <repo>… [--direct] [--wait]
+```
+
+- `<repo>…` — Pool repos (crew ls repos)
+- `--direct` — Use the canonical checkouts instead of new ones; only one workstream at a time may hold a repo directly
+- `--wait` — Stay until every runner is done; exit 1 on any failure
+
+```bash
+crew add repo store-front/main signals
+crew add repo store-front/hotfix admin --direct
+crew add repo store-api git@github.com:example/store-api.git
+```
 
 ### `crew add project`
 
-Register a project in the global pool by its git URL (git@…, https://…, ssh://…, file://… — a full URL, not owner/repo): the repo is cloned into ~/.crew/projects/<name>, and its remote is what names the project from then on — in ls projects, in an export, on another machine. --path=<dir> instead adopts a checkout you already have (the repo's own origin is its identity; without one it cannot be exported for cloning). A bare path is refused. Refuses a URL when the name is taken or that directory exists. Projects can be added to multiple workspaces. crew check project <name> then proves the config reproduces from nothing.
+Register a repo (a project, before 8.0 — crew add repo <name> <url> is the same command) in the global pool by its git URL (git@…, https://…, ssh://…, file://… — a full URL, not owner/repo): the repo is cloned into ~/.crew/projects/<name>, and its remote is what names the project from then on — in ls projects, in an export, on another machine. --path=<dir> instead adopts a checkout you already have (the repo's own origin is its identity; without one it cannot be exported for cloning). A bare path is refused. Refuses a URL when the name is taken or that directory exists. Projects can be added to multiple workspaces. crew check project <name> then proves the config reproduces from nothing.
 
 ```
 crew add project <name> <url> [--setup=<cmd>] [--env-cmd=<cmd>] | crew add project <url> [--setup=<cmd>] [--env-cmd=<cmd>] | crew add project <name> --path=<dir> [--setup=<cmd>] [--env-cmd=<cmd>] | crew add project <name> [--setup=<cmd>] [--env-cmd=<cmd>] [--path=<dir>] | crew add project --scan
@@ -62,7 +108,7 @@ crew add project checkout-api --path=~/code/checkout-api
 
 ### `crew add workspace`
 
-Create a workspace, or add projects to one — any number in one call, the workspace created if it does not exist (and taken back if a name fails the pre-flight). Every name is checked before anything happens; then the members are recorded and, in every worktree of the workspace, one runner per new project starts in the background (checkout, install, smoke of its own servers) — `added` means recorded and installing. A checkout or install that fails keeps the member, recorded on the worktree for crew fix / verify. --wait stays until every runner is done and reports `failed` rows.
+The pre-8.0 spelling, kept working: on a new name it is crew add workstream <name>/main <project>…; on an existing one it adds the repos to every workstream of it (crew add repo adds them to one). Create a workspace, or add projects to one — any number in one call, the workspace created if it does not exist (and taken back if a name fails the pre-flight). Every name is checked before anything happens; then the members are recorded and, in every worktree of the workspace, one runner per new project starts in the background (checkout, install, smoke of its own servers) — `added` means recorded and installing. A checkout or install that fails keeps the member, recorded on the worktree for crew fix / verify. --wait stays until every runner is done and reports `failed` rows.
 
 ```
 crew add workspace <name> [<project> ...] [--direct] [--wait]
@@ -83,7 +129,7 @@ crew add workspace quickfix my-api --direct
 
 ### `crew add worktree`
 
-Make a new working copy of every project, in the background: the worktree is recorded, its ports reserved, and one runner per project starts (a window of tmux session crew-setup-<ws>--<name>) doing checkout → .env → install → env command → a smoke of its own servers, each watched until it listens on its port, dies, or a minute passes. The command returns at once. In a terminal it lands on the worktree page, which shows the runners; without one it prints how to watch: crew setup status <ref>. A failure is recorded on the worktree the moment it happens, while the other runners continue — crew fix <ref> --print has it before the slowest install ends. --wait stays until every runner is done, prints the summary and exits 1 if anything is recorded. .env comes from the canonical repo or a sibling worktree; --pull fast-forwards the local base branches first.
+The pre-8.0 spelling, kept working: crew add workstream <workspace>/<name> --like=<an existing workstream>. Make a new working copy of every project, in the background: the worktree is recorded, its ports reserved, and one runner per project starts (a window of tmux session crew-setup-<ws>--<name>) doing checkout → .env → install → env command → a smoke of its own servers, each watched until it listens on its port, dies, or a minute passes. The command returns at once. In a terminal it lands on the worktree page, which shows the runners; without one it prints how to watch: crew setup status <ref>. A failure is recorded on the worktree the moment it happens, while the other runners continue — crew fix <ref> --print has it before the slowest install ends. --wait stays until every runner is done, prints the summary and exits 1 if anything is recorded. .env comes from the canonical repo or a sibling worktree; --pull fast-forwards the local base branches first.
 
 ```
 crew add worktree <workspace>/<name> [--pull] [--no-install] [--no-smoke] [--wait]
@@ -221,11 +267,56 @@ crew kill --dry-run
 
 ## `crew ls`
 
-List workspaces, worktrees, projects, bindings, overrides, a workspace's base branches or the plain Voice OS sessions (tab-separated output for scripting; --json for data)
+List workstreams, repos, bindings, overrides, a project's base branches or backups (tab-separated output for scripting; --json for data). workspaces, worktrees and chats are the pre-8.0 lists, kept working.
+
+### `crew ls workstreams`
+
+Every workstream, or one project's: its ref, its repos (direct ones marked) or, for a folder workstream, its folder, and whether its dev servers run. --json adds the title, the path, each repo with its mode, whether a setup runner is installing, the recorded health and the binding wires between its repos.
+
+```
+crew ls workstreams [<project>]
+```
+
+Output: `<ref>\t<repos or folder path>\t<running|stopped>`
+
+--json: [{ref, project, workstream, title?, path, repos: [{name, mode}], dev_running, installing, health?, wires}]
+
+```bash
+crew ls workstreams
+crew ls workstreams store-front
+crew ls workstreams --json
+```
+
+### `crew ls repos`
+
+The repo pool — the same list as crew ls projects, under its 8.0 name.
+
+```
+crew ls repos
+```
+
+Output: `<name>\t<path>\t<remote|->`
+
+### `crew ls backups`
+
+Every backup of crew's records (crew backup, and the one the 8.0 migration takes first), newest first: its id, the crew version that took it, when, and its size.
+
+```
+crew ls backups
+```
+
+Output: `<id>\t<version>\t<at>\t<size>`
+
+--json: [{id, version, at, files, bytes}]
+
+```bash
+crew ls backups
+crew ls backups --json
+```
 
 ### `crew ls workspaces`
 
-List all workspaces with project counts and worktree names. --json adds each member with its mode and the binding wires between the members (ok: the target is in the workspace too).
+The pre-8.0 list, kept working (crew ls workstreams is the 8.0 view). List all workspaces with project counts and worktree names. --json adds each member with its mode and the binding wires between the members (ok: the target is in the workspace too).
 
 ```
 crew ls workspaces
@@ -235,7 +326,7 @@ Output: `<name>\t<n> projects\t<worktree>,<worktree>`
 
 ### `crew ls worktrees`
 
-List every working copy — one row per worktree, across all workspaces or one, and a kept check (crew check project) as check/<project> after them. This is the 'what do I have checked out' view.
+The pre-8.0 list, kept working (crew ls workstreams is the 8.0 view). List every working copy — one row per worktree, across all workspaces or one, and a kept check (crew check project) as check/<project> after them. This is the 'what do I have checked out' view.
 
 ```
 crew ls worktrees [<workspace>] [--size]
@@ -254,7 +345,7 @@ crew ls worktrees --size
 
 ### `crew ls projects`
 
-List all registered projects: the path crew keeps the checkout at, and the git remote that names it (- when the checkout has none — such a project exports as config only).
+List all registered repos (crew ls repos is the same list): the path crew keeps the checkout at, and the git remote that names it (- when the checkout has none — such a project exports as config only).
 
 ```
 crew ls projects
@@ -314,7 +405,7 @@ crew ls bases store-front --json
 
 ### `crew ls chats`
 
-The plain Claude sessions Voice OS runs on this machine beside the worktrees (crew chat add): each one's ref, name and folder.
+The pre-8.0 list, kept working: the folder workstreams of the chat project (crew ls workstreams chat) in the old chat shape — each plain session's ref, name and folder.
 
 ```
 crew ls chats [--json]
@@ -330,7 +421,7 @@ crew ls chats
 
 ## `crew chat`
 
-Plain Claude sessions for Voice OS: a conversation in a folder of your choosing, with no workspace, worktree or crew orientation. Voice OS lists each as chat/<id> beside the worktrees, on whichever machine keeps it (~/.crew/chats.json).
+Plain Claude sessions for Voice OS, the pre-8.0 spelling kept working: since 8.0 a chat is a folder workstream of the chat project (chat/<id>) — no repos, no crew orientation. crew add workstream <project>/<name> --dir=<folder> makes the same kind under a name of your choosing.
 
 ```
 crew chat add [--dir=<path>] [--name=<name>] | rm <id>
@@ -338,7 +429,7 @@ crew chat add [--dir=<path>] [--name=<name>] | rm <id>
 
 ### `crew chat add`
 
-Records a plain session in a folder that already exists (home when none is given; ~ is home) and prints its ref. Voice OS lists it within seconds; activate it there to start its Claude.
+A folder workstream chat/<id> under a random id, like crew add workstream chat/<id> --dir=<path> --name=<name>. Records a plain session in a folder that already exists (home when none is given; ~ is home) and prints its ref. Voice OS lists it within seconds; activate it there to start its Claude.
 
 ```
 crew chat add [--dir=<path>] [--name=<name>]
@@ -358,7 +449,7 @@ crew chat add --dir=~/notes --name="Weekly notes"
 
 ### `crew chat rm`
 
-Drops a plain session's record (chat/<id> or <id>). Its folder is never touched; Voice OS stops listing it.
+The same as crew rm workstream chat/<id>. Drops a plain session's record (chat/<id> or <id>). Its folder is never touched; Voice OS stops listing it.
 
 ```
 crew chat rm <id>
@@ -716,7 +807,7 @@ crew dev tui store-front/wrk1
 
 ## `crew rm`
 
-Remove workspaces, projects, or workspace projects. Without subcommand, removes an entire workspace (stops dev servers, removes worktrees, directory, and JSON).
+Remove a workstream, a repo from a workstream or from the pool, a binding or an override. Bare crew rm <project> removes a project with every workstream of it (stops dev servers, checkouts to the trash, the record).
 
 ```
 crew rm <workspace>
@@ -726,9 +817,43 @@ crew rm <workspace>
 crew rm feature-auth
 ```
 
+### `crew rm workstream`
+
+Remove one workstream — its checkouts (to the trash), their crew branches, dev session, logs and prompt. Commits not on the base stay in the repo's reflog. Removing a project's last workstream removes the project too. check/<project> removes a kept check. A folder workstream's folder is never touched.
+
+```
+crew rm workstream <project>/<name> [--dry-run]
+```
+
+Output: `--dry-run: <ref>\t<project>\t<path>\t<n> uncommitted\t<n> commits not on the base\t<size>`
+
+- `--dry-run` — Remove nothing; list every checkout it would take with its uncommitted files, commits not on the base and size. --json: {checkouts: [{ref, project, path, direct, missing, uncommitted, commits, size_bytes}], last}
+
+```bash
+crew rm workstream store-front/payments
+crew rm workstream store-front/payments --dry-run --json
+```
+
+### `crew rm repo`
+
+With a workstream ref, remove a repo from that workstream: its checkout to the trash (a direct repo's canonical checkout is left alone, only the record goes). Without a slash it is crew rm project: the repo out of the pool.
+
+```
+crew rm repo <project>/<workstream> <repo> [--dry-run]
+```
+
+Output: `--dry-run: <ref>\t<project>\t<path>\t<n> uncommitted\t<n> commits not on the base\t<size>`
+
+- `--dry-run` — Remove nothing; print what the checkout holds. --json as rm workstream --dry-run
+
+```bash
+crew rm repo store-front/main signals
+crew rm repo store-front/main signals --dry-run
+```
+
 ### `crew rm project`
 
-Remove a project from the global pool, and with it the clone crew made under ~/.crew/projects (to the trash — never a path of yours, which is left alone and said so). Refused while any workspace lists the project or a check of it is kept — the workspace names it, and every worktree is a git worktree off that clone: crew rm workspace <ws> <name> first.
+Remove a repo (crew rm repo <name> is the same command) from the global pool, and with it the clone crew made under ~/.crew/projects (to the trash — never a path of yours, which is left alone and said so). Refused while any workspace lists the project or a check of it is kept — the workspace names it, and every worktree is a git worktree off that clone: crew rm workspace <ws> <name> first.
 
 ```
 crew rm project <name> [--keep-clone]
@@ -743,7 +868,7 @@ crew rm project signals --keep-clone
 
 ### `crew rm workspace`
 
-Remove a project from a workspace (removes its checkout from every worktree). --dry-run removes nothing and lists each checkout it would take with what is in it: uncommitted files, commits not on the base, size.
+The pre-8.0 spelling, kept working: a repo out of every workstream of the project (crew rm repo <project>/<workstream> <repo> takes it out of one). Remove a project from a workspace (removes its checkout from every worktree). --dry-run removes nothing and lists each checkout it would take with what is in it: uncommitted files, commits not on the base, size.
 
 ```
 crew rm workspace <workspace> <project> [--dry-run]
@@ -760,13 +885,13 @@ crew rm workspace feature-auth my-api --dry-run --json
 
 ### `crew rm worktree`
 
-Remove one worktree — its checkouts (to the trash), their crew/<ws>/<wt>/<project> branches, dev session, logs and prompt. Commits not on the base stay in the repo's reflog. Refuses to remove the last worktree; remove the workspace instead. check/<project> removes a kept check.
+The pre-8.0 spelling of crew rm workstream, kept working. Remove one worktree — its checkouts (to the trash), their crew/<ws>/<wt>/<project> branches, dev session, logs and prompt. Commits not on the base stay in the repo's reflog. Removing the last one removes the project too. check/<project> removes a kept check.
 
 ```
 crew rm worktree <workspace>/<name> [--dry-run]
 ```
 
-- `--dry-run` — Remove nothing; list every checkout it would take with its uncommitted files, commits not on the base and size; last says it is the workspace's last worktree (which goes only with crew rm <workspace>). --json as rm workspace --dry-run
+- `--dry-run` — Remove nothing; list every checkout it would take with its uncommitted files, commits not on the base and size; last says it is the workspace's last worktree (the project goes with it). --json as rm workspace --dry-run
 
 ```bash
 crew rm worktree store-front/wrk3
@@ -801,15 +926,32 @@ crew rm override store-front/wrk2 STORE_API_URL
 
 ## `crew rename`
 
-Rename things. One noun so far: a worktree.
+Rename things. One noun so far: a workstream (worktree, its pre-8.0 name, still works).
 
 ```
-crew rename worktree <workspace>/<worktree> <new-name>
+crew rename workstream <project>/<workstream> <new-name>
+```
+
+### `crew rename workstream`
+
+Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, on a check target, and when the new name or a branch it would take already exists. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.
+
+```
+crew rename workstream <project>/<workstream> <new-name>
+```
+
+Output: `Renamed <project>/<workstream> → <project>/<new-name>`
+
+--json: {from, to, warnings: []}
+
+```bash
+crew rename workstream store-front/wrk2 payments
+crew rename workstream store-front/wrk2 payments --json
 ```
 
 ### `crew rename worktree`
 
-Rename a worktree: its directory, every checkout's crew/<ws>/<wt>/<project> branch (in place when checked out, in the repo otherwise — a checkout on its own branch is kept and said so), its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record; the prompt is regenerated and the .code-workspace on the next launch. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive (crew owns those paths), on a pre-2.0 workspace, on a check target, and when the new name or a branch it would take already exists. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit. A branch that was pushed keeps its old upstream name; proxy hostnames change with the slug.
+The pre-8.0 spelling of crew rename workstream, kept working. Rename a worktree: its directory, every checkout's crew/<ws>/<wt>/<project> branch (in place when checked out, in the repo otherwise — a checkout on its own branch is kept and said so), its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record; the prompt is regenerated and the .code-workspace on the next launch. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive (crew owns those paths), on a pre-2.0 workspace, on a check target, and when the new name or a branch it would take already exists. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit. A branch that was pushed keeps its old upstream name; proxy hostnames change with the slug.
 
 ```
 crew rename worktree <workspace>/<worktree> <new-name>
@@ -867,18 +1009,37 @@ crew run store-front/wrk2 checkout-api -- uv run python -m tests.smoke
 
 ## `crew migrate`
 
-Move pre-worktree workspaces to the nested layout. <name>-wrkN becomes workspace <name>, worktree wrkN; anything else becomes <name>/main. Prints the full plan, backs up workspace and route files, asks, then moves checkouts with git worktree move and renames branches. Old paths are printed afterwards so anything holding them can be updated.
+Update crew's records to 8.0: worktrees become workstreams, each holding its own repos, and chats become folder workstreams of the chat project. A backup of crew's state and binaries comes first (crew ls backups lists it). Refused while crew's server runs — it may still be the old version; crew server restart migrates once it has stopped. It also runs on its own when crew's server or a remote daemon starts, and on any command when no server is up; until it has run, 8.0 reads the old records and refuses changes. Pre-2.0 flat workspaces also move to the nested layout (<name>-wrkN becomes <name>/wrkN, anything else <name>/main) with git worktree move, and their old paths are printed afterwards.
 
 ```
 crew migrate [--dry-run] [--yes]
 ```
 
-- `--dry-run` — Print the plan and stop; with --json the moves as [{workspace, ref}] on stdout and the plan on stderr
-- `--yes` — Apply without the confirmation prompt; with --json {migrated: <n>} on stdout and the plan and narration on stderr
+- `--dry-run` — Print the plan and stop; with --json the pre-2.0 moves as [{workspace, ref}] on stdout and the plan on stderr
+- `--yes` — Apply without the confirmation prompt; with --json {migrated: <n>} (pre-2.0 workspaces moved) on stdout and the plan and narration on stderr
 
 ```bash
 crew migrate --dry-run
 crew migrate
+crew migrate --yes --json
+```
+
+## `crew backup`
+
+Copy crew's records and binaries aside now, under ~/.crew/backups/<id>: the pool, every project's record, Voice OS's state, this crew and the Voice OS binary. Checkouts, clones, logs, media and the trash are never copied, so a backup is small and quick. The 8.0 migration takes one first.
+
+```
+crew backup
+```
+
+Output: `backup\t<id>\t<n files>\t<size>`
+
+--json: {id, version, at, files, bytes}
+
+```bash
+crew backup
+crew backup --json
+crew ls backups
 ```
 
 ## `crew export`

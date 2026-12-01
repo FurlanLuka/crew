@@ -64,6 +64,11 @@ func Save(ws *Workspace) error {
 // would silently drop the others' writes. fn returning an error saves
 // nothing.
 func Update(name string, fn func(*Workspace) error) error {
+	// Refused before fn runs: fn may make directories a refused save would
+	// leave behind.
+	if err := requireMigrated(); err != nil {
+		return err
+	}
 	unlock, err := lockWorkspace(name)
 	if err != nil {
 		return err
