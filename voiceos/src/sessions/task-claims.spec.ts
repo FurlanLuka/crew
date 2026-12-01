@@ -73,4 +73,64 @@ describe('TaskClaims', () => {
 
 		expect(delivered).toEqual(['third']);
 	});
+
+	it("an earlier session's claim answered late → the newer session's waiting words are still said not sent when its own claim is refused", async () => {
+		const REF = 'store-front/main#3';
+		const answers: PromiseWithResolvers<{ code: number; stdout: string; stderr: string }>[] = [];
+		const emitted: Observation[] = [];
+		const refusal = {
+			code: 1,
+			stdout: '',
+			stderr: 'Error: task 3 not started: 3 runs, its limit\n',
+		};
+		const claims = new TaskClaims({
+			runCrew: (args) => {
+				if (args[1] !== 'start') {
+					return Promise.resolve({ code: 0, stdout: '', stderr: '' });
+				}
+
+				const answer = Promise.withResolvers<{ code: number; stdout: string; stderr: string }>();
+
+				answers.push(answer);
+
+				return answer.promise;
+			},
+			emit: (observation) => void emitted.push(observation),
+			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-claims-')), 'sessions.json'),
+			stopSession: () => undefined,
+			releaseRetryMs: [],
+		});
+		const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+		const notices = () => emitted.filter((observation) => observation.type === 'session_notice');
+
+		// The first session's words wait on a claim; it stops; a second session's words wait on theirs.
+		claims.opened(REF, { isIdle: true, costTotal: 0 });
+		void claims.send(
+			REF,
+			() => undefined,
+			() => false,
+		);
+		await tick();
+		claims.closed(REF);
+		claims.noteStart(REF, 2);
+		claims.opened(REF, { isIdle: true, costTotal: 0 });
+		void claims.send(
+			REF,
+			() => undefined,
+			() => true,
+		);
+		await tick();
+		answers[0]?.resolve(refusal);
+		await tick();
+		// The crew calls run in order: the second claim is asked only now.
+		await tick();
+		answers[1]?.resolve(refusal);
+		await tick();
+
+		expect(answers).toHaveLength(2);
+		expect(notices()).toEqual([
+			{ type: 'session_notice', ref: REF, text: describeNotSent(1) },
+			{ type: 'session_notice', ref: REF, text: describeNotSent(1) },
+		]);
+	});
 });

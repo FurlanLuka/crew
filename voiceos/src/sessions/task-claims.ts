@@ -90,6 +90,13 @@ const crewFailed = (error: unknown): CrewRunResult => ({
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// A claim on its way, and the sends waiting behind it: said together if it is refused. Its own
+// object, so a late answer for an earlier session's claim never touches a newer one.
+interface PendingClaim {
+	isClaimed: Promise<boolean>;
+	waiting: number;
+}
+
 // Where a task waiting for words with no claim takes its next run from.
 interface IdleTask {
 	// The conversation's total when it was released: where the next run counts its spend from.
@@ -119,9 +126,7 @@ export class TaskClaims {
 	// lives, so their next start or stop clears the mark first.
 	private undetached = new Set<string>();
 	// A claim on its way for words sent to an idle task: every send meanwhile goes after it.
-	private claims = new Map<string, Promise<boolean>>();
-	// The sends waiting behind each claim on its way: said together if it is refused.
-	private waiting = new Map<string, number>();
+	private claims = new Map<string, PendingClaim>();
 
 	constructor(private options: TaskClaimsOptions) {}
 
@@ -208,8 +213,11 @@ export class TaskClaims {
 		const idle = this.idleTasks.get(ref);
 
 		if (idle) {
+			const pending: PendingClaim = { isClaimed: Promise.resolve(false), waiting: 0 };
+
 			this.idleTasks.delete(ref);
-			this.claims.set(ref, this.reclaim(ref, idle, isCurrent));
+			pending.isClaimed = this.reclaim(ref, idle, isCurrent, pending);
+			this.claims.set(ref, pending);
 		}
 
 		const claim = this.claims.get(ref);
@@ -218,34 +226,42 @@ export class TaskClaims {
 			return deliver();
 		}
 
-		this.waiting.set(ref, (this.waiting.get(ref) ?? 0) + 1);
+		claim.waiting++;
 
-		return claim.then((isClaimed) => {
+		return claim.isClaimed.then((isClaimed) => {
 			if (isClaimed && isCurrent()) {
 				deliver();
 			}
 		});
 	}
 
-	private async reclaim(ref: string, idle: IdleTask, isCurrent: () => boolean): Promise<boolean> {
+	private async reclaim(
+		ref: string,
+		idle: IdleTask,
+		isCurrent: () => boolean,
+		pending: PendingClaim,
+	): Promise<boolean> {
 		const info = await this.claimTask({
 			ref,
 			generation: this.latestStarts.get(ref) ?? 0,
 			costTotal: idle.total,
 			isResume: idle.isResume,
 		});
+		// Still this session's claim: an earlier session's, answered late, leaves the newer one be.
+		const isOwn = this.claims.get(ref) === pending;
 
-		this.claims.delete(ref);
-
-		const waited = this.waiting.get(ref) ?? 0;
-
-		this.waiting.delete(ref);
+		if (isOwn) {
+			this.claims.delete(ref);
+		}
 
 		// Refused (a limit, a run elsewhere): no words run without a claim, the ones that waited for it
 		// are said not sent (once), and the session stops saying why.
 		if (!info) {
+			this.notSent(ref, pending.waiting);
+		}
+
+		if (!info && isOwn) {
 			this.refused.add(ref);
-			this.notSent(ref, waited);
 		}
 
 		if (!info && isCurrent()) {
@@ -332,7 +348,6 @@ export class TaskClaims {
 		this.openTurns.delete(ref);
 		this.idleTasks.delete(ref);
 		this.claims.delete(ref);
-		this.waiting.delete(ref);
 		this.refused.delete(ref);
 		this.undetached.add(ref);
 		void this.release(ref);

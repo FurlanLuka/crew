@@ -1400,7 +1400,7 @@ func cmdRename() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
-	if remoteReportsOwed(from) {
+	if remoteReportsOwed() {
 		warnings = append(warnings, remoteReportsLine(from, to))
 	}
 	if jsonOutput {
@@ -1419,20 +1419,21 @@ func cmdRename() {
 // tasks on other machines name its workstreams. A var so tests decide.
 var remoteRunning = voice.RemoteRunning
 
-// remoteReportsOwed is when a rename warns about other machines' tasks: this
-// machine is a remote a main drives (their tasks name its workstreams as
-// <machine>:<ref>, which crew cannot rewrite from here), or a local task
-// names the old ref on another machine's terms.
-func remoteReportsOwed(from workspace.Ref) bool {
-	return remoteRunning() || workspace.NamedFromAnotherMachine(from)
+// remoteReportsOwed is when a rename warns about other machines' tasks: a
+// main with machines listed (a remote's tasks may report to the old name) or
+// a remote a main drives (the main's tasks may name it). crew cannot see or
+// rewrite another machine's records, so it says so rather than guess.
+func remoteReportsOwed() bool {
+	if remoteRunning() {
+		return true
+	}
+	machines, err := voice.ReadMachines()
+	return err == nil && len(machines) > 0
 }
 
-// remoteReportsLine is what a rename says when other machines are driven
-// from here: a task there opened from the old name keeps it as its sender
-// (crew cannot rewrite another machine's records), so its report is
-// addressed to a workstream that is gone. Pure.
+// remoteReportsLine is what a rename says then. Pure.
 func remoteReportsLine(from, to workspace.Ref) string {
-	return fmt.Sprintf("tasks on other machines opened from %s still report to %s, which no longer takes them — ask there for anything they owe %s", from, from, to)
+	return fmt.Sprintf("tasks on other machines that report to %s are not updated — their reports go to the old name; ask there for anything they owe %s", from, to)
 }
 
 // parseRenameArgs reads `worktree <ws>[/<wt>] <new-name>`: the one noun

@@ -29,7 +29,31 @@ const WRAPPERS = new Set(['sudo', 'command', 'exec', 'builtin', 'time', 'nohup',
 const SHELL_KEYWORDS = new Set(['{', 'if', 'elif', 'then', 'else', 'while', 'until', 'do', '!']);
 // A wrapper's options that take the next word as their value: sudo -u me, exec -a name.
 const WRAPPER_VALUE_FLAGS: Record<string, Set<string>> = {
-	sudo: new Set(['-u', '-g', '-h', '-p', '-C', '-D']),
+	// --user=me carries its own value: only the spaced forms are listed.
+	sudo: new Set([
+		'-u',
+		'-g',
+		'-h',
+		'-p',
+		'-C',
+		'-D',
+		'-r',
+		'-t',
+		'-T',
+		'-U',
+		'-R',
+		'--user',
+		'--group',
+		'--host',
+		'--prompt',
+		'--close-from',
+		'--chdir',
+		'--role',
+		'--type',
+		'--command-timeout',
+		'--other-user',
+		'--chroot',
+	]),
 	exec: new Set(['-a']),
 };
 
@@ -42,6 +66,11 @@ const skipWrapper = (words: string[], at: number): number => {
 		let next = from;
 
 		while (words[next]?.startsWith('-')) {
+			// -- ends the options: the command is next.
+			if (words[next] === '--') {
+				return next + 1;
+			}
+
 			next += withValue.has(words[next] as string) ? 2 : 1;
 		}
 
@@ -272,8 +301,9 @@ const isTaskAssignment = (word: string): boolean => word.startsWith(`${TASK_ENV}
 // The builtins that set, export or unexport a shell variable: export -n, declare -x, typeset.
 const VARIABLE_BUILTINS = new Set(['export', 'declare', 'typeset', 'readonly', 'local']);
 
-// A variable builtin that changes CREW_TASK: an assignment, or the flags that un-export it (export
-// -n, declare +x). Reading it (declare -p, a bare export) changes nothing.
+// A variable builtin that changes CREW_TASK: an assignment, an un-export (export -n), or naming it
+// to local, declare or typeset, which shadows it with an unset copy. Only reads pass: readonly, a
+// bare export, declare -p and typeset -p.
 const isTaskVariableChange = (command: string, args: string[]): boolean => {
 	if (!VARIABLE_BUILTINS.has(command)) {
 		return false;
@@ -283,11 +313,21 @@ const isTaskVariableChange = (command: string, args: string[]): boolean => {
 		return true;
 	}
 
-	const unexports = args.some((arg) =>
-		command === 'export' ? /^-[a-z]*n/.test(arg) : /^\+[a-z]*x/.test(arg),
-	);
+	if (!args.includes(TASK_ENV)) {
+		return false;
+	}
 
-	return unexports && args.includes(TASK_ENV);
+	switch (command) {
+		case 'export':
+			return args.some((arg) => /^-[a-z]*n/.test(arg));
+		case 'readonly':
+			return false;
+		case 'declare':
+		case 'typeset':
+			return !args.some((arg) => /^-[a-z]*p/.test(arg));
+		default:
+			return true;
+	}
 };
 
 // env's own options up to the command it runs: one that unsets CREW_TASK, empties the environment

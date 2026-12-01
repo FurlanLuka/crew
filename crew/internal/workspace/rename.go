@@ -68,13 +68,13 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	from.Worktree = src.Name
 	to := Ref{Workspace: from.Workspace, Worktree: newName}
 	members := src.Projects
+	if err := renameAllowed(ws, members, from, to); err != nil {
+		return Ref{}, nil, err
+	}
 	// An earlier rename of it that stopped after its record finishes first:
 	// its refs point here before they move on again.
 	if f, err := task.Load(from.Slug()); err == nil {
 		finishRename(from, f)
-	}
-	if err := renameAllowed(ws, members, from, to); err != nil {
-		return Ref{}, nil, err
 	}
 	debug.Log("git", "rename %s → %s", from, to)
 	if err := moveCheckouts(from, to, members); err != nil {

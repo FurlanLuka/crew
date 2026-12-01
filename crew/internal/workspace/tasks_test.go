@@ -585,3 +585,62 @@ func TestRename_TaskAddedMidRenameIsSaid(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// A stale mark whose old name is a workstream again: the mark goes, that
+// workstream's refs stay its own; the listing read is the file as it is now.
+func TestFinishRename_OldNameTakenAgainKeepsItsRefs(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	to := Ref{Workspace: "ws", Worktree: "renamed"}
+	addTask(t, other, "mine")
+	task.Move(other.Slug(), to.Slug())
+	// The record names both: the new name, and the old one made again.
+	Update("ws", func(ws *Workspace) error {
+		ws.Worktrees = append(ws.Worktrees, Worktree{Name: "renamed"})
+		return nil
+	})
+	tasks, err := ListTasks(to)
+	if err != nil || len(tasks) != 1 {
+		t.Fatalf("%v %v", tasks, err)
+	}
+	if f, _ := task.Load(to.Slug()); f.MovedFrom != "" {
+		t.Error("the stale mark stayed")
+	}
+	if shown, _ := ShowTask(TaskRef{Ref: main, N: tk.N}); shown.From != other.String() {
+		t.Errorf("the live workstream's ref moved: %s", shown.From)
+	}
+}
+
+// ListTasks returns the file finishRename rewrote, not the one it read
+// before: a task of the renamed workstream naming itself shows the new name.
+func TestListTasks_ReadsTheFinishedFile(t *testing.T) {
+	_, other := taskStream(t)
+	AddTask(other, NewTask{Title: "self", From: other.String() + "#9"})
+	to := Ref{Workspace: "ws", Worktree: "renamed"}
+	task.Move(other.Slug(), to.Slug())
+	Update("ws", func(ws *Workspace) error {
+		ws.Worktrees[worktreeIndex(ws, "other")].Name = "renamed"
+		return nil
+	})
+	tasks, _ := ListTasks(to)
+	if len(tasks) != 1 || tasks[0].From != to.String()+"#9" {
+		t.Errorf("%+v", tasks)
+	}
+}
+
+// A refused rename finishes nothing: the earlier rename's refs are left for
+// a rename that is allowed, or the next read.
+func TestRename_RefusedLeavesAnEarlierMarkAlone(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: "ws/gone"})
+	AddTask(other, NewTask{Title: "mine"})
+	// other's file was moved here by a rename from ws/gone that stopped
+	// after its record.
+	task.Update(other.Slug(), func(f *task.File) error { f.MovedFrom = "ws--gone"; return nil })
+	if _, _, err := RenameWorktree(other, "other"); err == nil {
+		t.Fatal("renaming to its own name passed")
+	}
+	if shown, _ := ShowTask(TaskRef{Ref: main, N: tk.N}); shown.From != "ws/gone" {
+		t.Errorf("a refused rename rewrote refs: %s", shown.From)
+	}
+}

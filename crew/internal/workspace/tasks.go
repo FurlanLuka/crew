@@ -178,7 +178,12 @@ func ListTasks(ref Ref) ([]task.Task, error) {
 	if err != nil {
 		return nil, err
 	}
-	finishRename(ref, f)
+	// A finished rename rewrote files, this one among them: read it again.
+	if finishRename(ref, f) {
+		if f, err = task.Load(ref.Slug()); err != nil {
+			return nil, err
+		}
+	}
 	if !needsReconcile(f) {
 		return f.Tasks, nil
 	}
@@ -584,63 +589,37 @@ func sessionOpenError(names ...string) error {
 	return fmt.Errorf("%s %s open in Voice OS — stop it there first", strings.Join(names, ", "), verb)
 }
 
-// renameTaskRefs points every local task that names a renamed workstream —
-// its sender, the report it owes, the task a report is of — at the new
-// name, each file under its own lock; else a report owed to it would find
-// its sender gone. A file only read: one with nothing to change is never
-// written.
 // finishRename completes a rename that stopped after its record was
 // written: its task file still carries the moved mark, so the refs naming
 // the old name were not all pointed here yet. Every read of the tasks
 // (Voice OS reads every few seconds) and the next rename finish it. Before
-// the record names the workstream it is a rename under way, left alone.
-// Idempotent.
-func finishRename(ref Ref, f *task.File) {
+// the record names the workstream it is a rename under way, left alone; an
+// old name that is a workstream again keeps its refs, the stale mark alone
+// goes. Idempotent. Reports whether it changed anything.
+func finishRename(ref Ref, f *task.File) bool {
 	if f.MovedFrom == "" || f.MovedFrom == ref.Slug() {
-		return
+		return false
 	}
 	if _, _, err := requireWorkstream(ref); err != nil {
-		return
+		return false
 	}
 	old, err := ParseRef(dev.DisplayRef(f.MovedFrom))
 	if err != nil {
-		return
+		return false
 	}
-	renameTaskRefs(old, ref)
+	if _, _, err := requireWorkstream(old); err != nil {
+		renameTaskRefs(old, ref)
+	}
 	if err := task.FinishMove(ref.Slug()); err != nil {
 		debug.Log("task", "%s: moved mark not cleared: %v", ref, err)
-		return
 	}
-	f.MovedFrom = ""
+	return true
 }
 
-// NamedFromAnotherMachine reports whether a local task names ref the way
-// another machine does — <machine>:<ref>[#n] as its sender, report or
-// report-of — a sign that tasks there name it too.
-func NamedFromAnotherMachine(ref Ref) bool {
-	for _, slug := range task.Slugs() {
-		f, err := task.Load(slug)
-		if err != nil {
-			continue
-		}
-		for _, t := range f.Tasks {
-			for _, v := range []string{t.From, t.About, reportTo(t)} {
-				if _, rest, ok := strings.Cut(v, ":"); ok && (rest == ref.String() || strings.HasPrefix(rest, ref.String()+"#")) {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
-func reportTo(t task.Task) string {
-	if t.Report == nil {
-		return ""
-	}
-	return t.Report.To
-}
-
+// renameTaskRefs points every local task that names a renamed workstream —
+// its sender, the report it owes, the task a report is of — at the new
+// name, each file under its own lock; else a report owed to it would find
+// its sender gone. A file with nothing to change is never written.
 func renameTaskRefs(from, to Ref) {
 	for _, slug := range task.Slugs() {
 		if err := task.RenameRefsIn(slug, from.String(), to.String()); err != nil {

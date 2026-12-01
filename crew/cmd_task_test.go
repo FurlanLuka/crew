@@ -449,9 +449,8 @@ func TestTaskLs_ProjectSkipsAnUnreadableFile(t *testing.T) {
 	}
 }
 
-// The other-machines warning shows only when this machine is a driven
-// remote or a local task names the old ref as another machine does — never
-// just because machines are listed.
+// The other-machines warning shows on a main with machines listed and on a
+// remote a main drives; alone, a rename says nothing of them.
 func TestRename_NamesReportsOwedOnOtherMachines(t *testing.T) {
 	ref := taskWorkstream(t)
 	withJSON(t)
@@ -459,8 +458,6 @@ func TestRename_NamesReportsOwedOnOtherMachines(t *testing.T) {
 	remote := false
 	remoteRunning = func() bool { return remote }
 	t.Cleanup(func() { remoteRunning = prev })
-	os.MkdirAll(filepath.Dir(voice.MachinesFile()), 0o755)
-	os.WriteFile(voice.MachinesFile(), []byte(`[{"id":"vm1","host":"dev@vm","name":"Build box"}]`), 0o644)
 	warned := func(args []string) []string {
 		out, _ := runCLI(t, args, cmdRename)
 		var doc renameOut
@@ -468,17 +465,17 @@ func TestRename_NamesReportsOwedOnOtherMachines(t *testing.T) {
 		return doc.Warnings
 	}
 	if w := warned([]string{"rename", "workstream", ref.String(), "two"}); len(w) != 0 {
-		t.Errorf("machines listed only: %v", w)
+		t.Errorf("alone: %v", w)
 	}
 	remote = true
 	if w := warned([]string{"rename", "workstream", "store/two", "three"}); len(w) != 1 || !strings.Contains(w[0], "other machines") {
 		t.Errorf("a driven remote: %v", w)
 	}
 	remote = false
-	three := workspace.Ref{Workspace: "store", Worktree: "three"}
-	workspace.AddTask(three, workspace.NewTask{Title: "x", From: "vm1:store/three#2"})
+	os.MkdirAll(filepath.Dir(voice.MachinesFile()), 0o755)
+	os.WriteFile(voice.MachinesFile(), []byte(`[{"id":"vm1","host":"dev@vm","name":"Build box"}]`), 0o644)
 	if w := warned([]string{"rename", "workstream", "store/three", "four"}); len(w) != 1 {
-		t.Errorf("named from another machine: %v", w)
+		t.Errorf("a main with machines: %v", w)
 	}
 }
 
