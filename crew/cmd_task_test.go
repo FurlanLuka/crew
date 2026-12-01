@@ -494,3 +494,24 @@ func TestTaskLsRefs(t *testing.T) {
 		t.Errorf("torn: %v", err)
 	}
 }
+
+// A remote whose daemon is down for now still warns (its folder says what it
+// is), and a machine list that cannot be read warns too.
+func TestRemoteReportsOwed_LastingSigns(t *testing.T) {
+	cliConfig(t)
+	prev := remoteRunning
+	remoteRunning = func() bool { return false }
+	t.Cleanup(func() { remoteRunning = prev })
+	if remoteReportsOwed() {
+		t.Error("nothing here and it warned")
+	}
+	os.MkdirAll(voice.RemoteDir(), 0o755)
+	if !remoteReportsOwed() {
+		t.Error("a remote with its daemon down did not warn")
+	}
+	os.RemoveAll(voice.RemoteDir())
+	os.WriteFile(voice.MachinesFile(), []byte("{torn"), 0o644)
+	if !remoteReportsOwed() {
+		t.Error("an unreadable machine list did not warn")
+	}
+}

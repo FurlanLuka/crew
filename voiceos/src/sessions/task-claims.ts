@@ -241,26 +241,35 @@ export class TaskClaims {
 		isCurrent: () => boolean,
 		pending: PendingClaim,
 	): Promise<boolean> {
+		const generation = this.latestStarts.get(ref);
 		const info = await this.claimTask({
 			ref,
-			generation: this.latestStarts.get(ref) ?? 0,
+			generation,
 			costTotal: idle.total,
 			isResume: idle.isResume,
 		});
 		// Still this session's claim: an earlier session's, answered late, leaves the newer one be.
 		const isOwn = this.claims.get(ref) === pending;
+		const isNewerStarted = this.latestStarts.get(ref) !== generation;
 
 		if (isOwn) {
 			this.claims.delete(ref);
+		}
+
+		// The session stopped while it claimed: claimed or not, the words that waited never run — said
+		// so, unless a newer session of the task has the stream now.
+		if (!isOwn) {
+			if (!isNewerStarted) {
+				this.notSent(ref, pending.waiting);
+			}
+
+			return false;
 		}
 
 		// Refused (a limit, a run elsewhere): no words run without a claim, the ones that waited for it
 		// are said not sent (once), and the session stops saying why.
 		if (!info) {
 			this.notSent(ref, pending.waiting);
-		}
-
-		if (!info && isOwn) {
 			this.refused.add(ref);
 		}
 
@@ -486,7 +495,8 @@ export class TaskClaims {
 		isResume,
 	}: {
 		ref: string;
-		generation: number;
+		// The start this claim is for: a newer start's session never hears an older claim's refusal.
+		generation: number | undefined;
 		costTotal: number;
 		isResume: boolean;
 	}): Promise<TaskInfo | null> {
@@ -517,7 +527,11 @@ export class TaskClaims {
 			this.options.onTasksChanged?.();
 
 			if (!reply.ok) {
-				this.refuseStart(ref, reply.reason);
+				if (this.latestStarts.get(ref) === generation) {
+					this.refuseStart(ref, reply.reason);
+				} else {
+					log.info('stale claim refused', { ref, reason: reply.reason });
+				}
 
 				return null;
 			}

@@ -1415,20 +1415,36 @@ func cmdRename() {
 	fmt.Fprintf(human, "crew verify %s re-checks it if anything baked the old path\n", to)
 }
 
-// remoteRunning is whether this machine is a remote a main drives — then
-// tasks on other machines name its workstreams. A var so tests decide.
+// remoteRunning is whether this machine runs the remote daemon now. A var
+// so tests decide.
 var remoteRunning = voice.RemoteRunning
+
+// isRemote is whether this machine is a remote a main drives: its daemon
+// runs, or its own folder (~/.crew/voiceos/remote/) says it has been one —
+// a daemon stopped for the moment still has the main's tasks naming it.
+func isRemote() bool {
+	if remoteRunning() {
+		return true
+	}
+	info, err := os.Stat(voice.RemoteDir())
+	return err == nil && info.IsDir()
+}
 
 // remoteReportsOwed is when a rename warns about other machines' tasks: a
 // main with machines listed (a remote's tasks may report to the old name) or
 // a remote a main drives (the main's tasks may name it). crew cannot see or
-// rewrite another machine's records, so it says so rather than guess.
+// rewrite another machine's records, so it says so rather than guess; a
+// machine list it cannot read may list some, so it warns.
 func remoteReportsOwed() bool {
-	if remoteRunning() {
+	if isRemote() {
 		return true
 	}
 	machines, err := voice.ReadMachines()
-	return err == nil && len(machines) > 0
+	if err != nil {
+		debug.Log("voice", "rename: machines not read, warning anyway: %v", err)
+		return true
+	}
+	return len(machines) > 0
 }
 
 // remoteReportsLine is what a rename says then. Pure.

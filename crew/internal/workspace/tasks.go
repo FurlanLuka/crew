@@ -607,11 +607,19 @@ func finishRename(ref Ref, f *task.File) bool {
 	if err != nil {
 		return false
 	}
-	if _, _, err := requireWorkstream(old); err != nil {
+	switch err := senderHere(old); {
+	case errors.Is(err, errSenderGone):
 		renameTaskRefs(old, ref)
+	case err != nil:
+		// Not known whether the old name is gone: decide on a later read.
+		debug.Log("task", "%s: rename from %s not finished, its record unreadable: %v", ref, old, err)
+		return false
+	default:
+		debug.Log("task", "%s: dropped the moved mark from %s — %s is a workstream again, so tasks naming it were left alone", ref, old, old)
 	}
 	if err := task.FinishMove(ref.Slug()); err != nil {
 		debug.Log("task", "%s: moved mark not cleared: %v", ref, err)
+		return false
 	}
 	return true
 }

@@ -74,7 +74,7 @@ describe('TaskClaims', () => {
 		expect(delivered).toEqual(['third']);
 	});
 
-	it("an earlier session's claim answered late → the newer session's waiting words are still said not sent when its own claim is refused", async () => {
+	it("an earlier session's claim refused late → nothing said on the newer session's stream; its own refusal is said, with its words", async () => {
 		const REF = 'store-front/main#3';
 		const answers: PromiseWithResolvers<{ code: number; stdout: string; stderr: string }>[] = [];
 		const emitted: Observation[] = [];
@@ -128,9 +128,46 @@ describe('TaskClaims', () => {
 		await tick();
 
 		expect(answers).toHaveLength(2);
-		expect(notices()).toEqual([
-			{ type: 'session_notice', ref: REF, text: describeNotSent(1) },
-			{ type: 'session_notice', ref: REF, text: describeNotSent(1) },
+		expect(notices()).toEqual([{ type: 'session_notice', ref: REF, text: describeNotSent(1) }]);
+		expect(emitted.filter((observation) => observation.type === 'task_start_refused')).toHaveLength(
+			1,
+		);
+	});
+
+	it('a session stopped while its claim was on the way, the claim granted late → the words that waited are said not sent', async () => {
+		const REF = 'store-front/main#3';
+		const answer = Promise.withResolvers<{ code: number; stdout: string; stderr: string }>();
+		const emitted: Observation[] = [];
+		const delivered: string[] = [];
+		const claims = new TaskClaims({
+			runCrew: (args) =>
+				args[1] === 'start' ? answer.promise : Promise.resolve({ code: 0, stdout: '', stderr: '' }),
+			emit: (observation) => void emitted.push(observation),
+			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-claims-')), 'sessions.json'),
+			stopSession: () => undefined,
+			releaseRetryMs: [],
+		});
+		const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+		claims.opened(REF, { isIdle: true, costTotal: 0 });
+		void claims.send(
+			REF,
+			() => void delivered.push('one'),
+			() => false,
+		);
+		void claims.send(
+			REF,
+			() => void delivered.push('two'),
+			() => false,
+		);
+		await tick();
+		claims.closed(REF);
+		answer.resolve({ code: 0, stdout: JSON.stringify({ n: 3, run: { id: 'r1' } }), stderr: '' });
+		await tick();
+
+		expect(delivered).toEqual([]);
+		expect(emitted.filter((observation) => observation.type === 'session_notice')).toEqual([
+			{ type: 'session_notice', ref: REF, text: describeNotSent(2) },
 		]);
 	});
 });

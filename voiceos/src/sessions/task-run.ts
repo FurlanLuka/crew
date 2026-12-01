@@ -24,38 +24,11 @@ const splitCommands = (command: string): string[] =>
 const isAssignment = (word: string): boolean => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word);
 
 // Words the shell reads before the command they run: wrappers (with their own options) and the
-// keywords a command can follow.
-const WRAPPERS = new Set(['sudo', 'command', 'exec', 'builtin', 'time', 'nohup', 'eval']);
+// keywords a command can follow. sudo is not one: a task refuses it outright.
+const WRAPPERS = new Set(['command', 'exec', 'builtin', 'time', 'nohup', 'eval']);
 const SHELL_KEYWORDS = new Set(['{', 'if', 'elif', 'then', 'else', 'while', 'until', 'do', '!']);
-// A wrapper's options that take the next word as their value: sudo -u me, exec -a name.
-const WRAPPER_VALUE_FLAGS: Record<string, Set<string>> = {
-	// --user=me carries its own value: only the spaced forms are listed.
-	sudo: new Set([
-		'-u',
-		'-g',
-		'-h',
-		'-p',
-		'-C',
-		'-D',
-		'-r',
-		'-t',
-		'-T',
-		'-U',
-		'-R',
-		'--user',
-		'--group',
-		'--host',
-		'--prompt',
-		'--close-from',
-		'--chdir',
-		'--role',
-		'--type',
-		'--command-timeout',
-		'--other-user',
-		'--chroot',
-	]),
-	exec: new Set(['-a']),
-};
+// A wrapper's options that take the next word as their value: exec -a name.
+const WRAPPER_VALUE_FLAGS: Record<string, Set<string>> = { exec: new Set(['-a']) };
 
 // Where the command word is, from at: past wrappers and their options (timeout's duration, nice's
 // -n value) and shell keywords; assignments stay for the caller. Pure.
@@ -116,10 +89,9 @@ const toShellWords = (part: string): string[] =>
 		.map((word) => word.replace(/^['"(]+|['")]+$/g, ''))
 		.filter(Boolean);
 
-// The words of one command, environment assignments, wrappers (sudo, env, timeout 5) and shell
-// keywords left out.
-const readWords = (part: string): string[] => {
-	const words = toShellWords(part);
+// The words from the command word on: environment assignments, wrappers (timeout 5, nohup) and shell
+// keywords left out, and env with them unless the caller reads env itself.
+const skipToCommand = (words: string[], { isEnvKept = false } = {}): string[] => {
 	let at = 0;
 
 	while (at < words.length) {
@@ -128,7 +100,7 @@ const readWords = (part: string): string[] => {
 
 		if (next !== at) {
 			at = next;
-		} else if (isAssignment(word) || word === 'env') {
+		} else if (isAssignment(word) || (word === 'env' && !isEnvKept)) {
 			at++;
 		} else {
 			break;
@@ -137,6 +109,9 @@ const readWords = (part: string): string[] => {
 
 	return words.slice(at);
 };
+
+// The words of one command as it runs: the tool, then its arguments.
+const readWords = (part: string): string[] => skipToCommand(toShellWords(part));
 
 const INSTALLS: { tool: string; verbs: string[] }[] = [
 	{ tool: 'npm', verbs: ['install', 'i', 'ci', 'add', 'update'] },
@@ -297,113 +272,79 @@ const isTaskOwnCommand = (words: string[]): boolean => {
 	);
 };
 
-const isTaskAssignment = (word: string): boolean => word.startsWith(`${TASK_ENV}=`);
-// The builtins that set, export or unexport a shell variable: export -n, declare -x, typeset.
-const VARIABLE_BUILTINS = new Set(['export', 'declare', 'typeset', 'readonly', 'local']);
+export const ROOT_REFUSAL =
+	'Not in a task: a task never needs root (sudo, doas). Say in your status what needs it; the main session or the developer runs it.';
 
-// A variable builtin that changes CREW_TASK: an assignment, an un-export (export -n), or naming it
-// to local, declare or typeset, which shadows it with an unset copy. Only reads pass: readonly, a
-// bare export, declare -p and typeset -p.
-const isTaskVariableChange = (command: string, args: string[]): boolean => {
-	if (!VARIABLE_BUILTINS.has(command)) {
-		return false;
+const ROOT_TOOLS = new Set(['sudo', 'doas']);
+
+// The command inside sh -c "…" / bash -lc '…' (already split at its separators), or null.
+const readShellInside = (words: string[]): string[] | null => {
+	const [tool, ...rest] = words;
+
+	if (!SHELLS.has(tool?.split('/').pop() ?? '')) {
+		return null;
 	}
 
-	if (args.some(isTaskAssignment)) {
-		return true;
-	}
+	const at = rest.findIndex((word) => /^-[a-z]*c[a-z]*$/.test(word));
 
-	if (!args.includes(TASK_ENV)) {
-		return false;
-	}
-
-	switch (command) {
-		case 'export':
-			return args.some((arg) => /^-[a-z]*n/.test(arg));
-		case 'readonly':
-			return false;
-		case 'declare':
-		case 'typeset':
-			return !args.some((arg) => /^-[a-z]*p/.test(arg));
-		default:
-			return true;
-	}
+	return at >= 0 ? rest.slice(at + 1) : null;
 };
 
-// env's own options up to the command it runs: one that unsets CREW_TASK, empties the environment
-// or sets CREW_TASK anew.
-const isEnvOverride = (args: string[]): boolean => {
-	for (let at = 0; at < args.length; at++) {
-		const arg = args[at] as string;
+const isRootCommand = (words: string[]): boolean => {
+	const inside = readShellInside(words);
 
-		if (
-			arg === '-i' ||
-			arg === '--ignore-environment' ||
-			arg === '-' ||
-			arg === `-u${TASK_ENV}` ||
-			arg === `--unset=${TASK_ENV}` ||
-			((arg === '-u' || arg === '--unset') && args[at + 1] === TASK_ENV) ||
-			isTaskAssignment(arg)
-		) {
-			return true;
-		}
-
-		if (!arg.startsWith('-') && !isAssignment(arg)) {
-			return false;
-		}
-	}
-
-	return false;
+	return inside ? isRootCommand(inside) : ROOT_TOOLS.has(words[0]?.split('/').pop() ?? '');
 };
 
-// What would run with CREW_TASK unset or replaced, and so outside the task's rules: CREW_TASK= as an
-// assignment ahead of a command (or alone, or exported), unset CREW_TASK, or env unsetting or
-// emptying it. Only as the shell reads a command: a word in a grep pattern or a file name is not one.
-const isTaskEnvOverride = (part: string): boolean => {
-	const words = toShellWords(part);
-	let at = 0;
+// The whole commands that only read CREW_TASK. Any other command naming it is refused: setting,
+// unsetting, shadowing or un-exporting it has more spellings than a check can list.
+const TASK_ENV_READS = [
+	/^echo\s+"?\$\{?CREW_TASK\}?"?$/,
+	/^printenv\s+CREW_TASK$/,
+	/^(?:env|printenv)\s*\|\s*grep(?:\s+-[A-Za-z]+)*\s+(['"]?)CREW_TASK\1$/,
+	/^(?:declare|typeset)(?:\s+-[A-Za-z]+)*\s+-[A-Za-z]*p[A-Za-z]*(?:\s+-[A-Za-z]+)*\s+CREW_TASK$/,
+	/^(?:export|readonly)\s+CREW_TASK$/,
+];
 
-	while (at < words.length) {
-		const word = words[at] as string;
-		const next = skipWrapper(words, at);
+const isTaskEnvNamed = (command: string): boolean =>
+	command.includes(TASK_ENV) && !TASK_ENV_READS.some((read) => read.test(command.trim()));
 
-		if (isTaskAssignment(word)) {
-			return true;
-		}
+// A command run with an emptied environment, CREW_TASK gone without being named: env -i, exec -c.
+const isEnvCleared = (words: string[]): boolean => {
+	const inside = readShellInside(skipToCommand(words));
 
-		if (next === at && !isAssignment(word)) {
-			break;
-		}
-
-		at = next === at ? at + 1 : next;
+	if (inside) {
+		return isEnvCleared(inside);
 	}
 
-	const [command = '', ...args] = words.slice(at);
+	const [command, ...args] = skipToCommand(words, { isEnvKept: true });
+	const firstArgument = args.findIndex((arg) => !arg.startsWith('-'));
+	const flags = firstArgument < 0 ? args : args.slice(0, firstArgument);
+	const execAt = words.indexOf('exec');
 
-	// sh -c "unset CREW_TASK; …": the command inside (already split at its separators).
-	if (SHELLS.has(command.split('/').pop() ?? '')) {
-		const inside = args.findIndex((word) => /^-[a-z]*c[a-z]*$/.test(word));
-
-		return inside >= 0 && isTaskEnvOverride(args.slice(inside + 1).join(' '));
-	}
-
-	switch (command) {
-		case 'env':
-			return isEnvOverride(args);
-		case 'unset':
-			return args.includes(TASK_ENV);
-		default:
-			return isTaskVariableChange(command, args);
-	}
+	return (
+		(command === 'env' &&
+			flags.some((flag) => flag === '-i' || flag === '--ignore-environment' || flag === '-')) ||
+		(execAt >= 0 && /^-[a-z]*c[a-z]*$/.test(words[execAt + 1] ?? ''))
+	);
 };
 
 // Why a task session may not run a Bash command, or null when it may: installs, dev servers and
 // crew's commands on the real checkout belong to the main session, whose checkout has the .env, the
-// ports and the install; a task's own limits and its CREW_TASK are never its to change. Pure.
+// ports and the install; a task's own limits and its CREW_TASK are never its to change, and it never
+// needs root. A nudge that keeps the task's Claude on its own work, as CLAUDE.md records — not a
+// security boundary: a determined command gets past any reading of shell. Pure.
 export const refuseInTask = (command: string): string | null => {
 	const parts = splitCommands(command);
 
-	if (parts.some((part) => isTaskEnvOverride(part) || isTaskOwnCommand(readWords(part)))) {
+	if (parts.some((part) => isRootCommand(readWords(part)))) {
+		return ROOT_REFUSAL;
+	}
+
+	if (
+		isTaskEnvNamed(command) ||
+		parts.some((part) => isEnvCleared(toShellWords(part)) || isTaskOwnCommand(readWords(part)))
+	) {
 		return TASK_OWN_REFUSAL;
 	}
 

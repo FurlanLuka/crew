@@ -644,3 +644,31 @@ func TestRename_RefusedLeavesAnEarlierMarkAlone(t *testing.T) {
 		t.Errorf("a refused rename rewrote refs: %s", shown.From)
 	}
 }
+
+// finishRename rewrites only for an old name that is surely gone: an
+// unreadable record decides nothing, and a mark it could not clear is not
+// reported as finished.
+func TestFinishRename_OnlyOnAGoneName(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: "zz/a"})
+	AddTask(other, NewTask{Title: "mine"})
+	os.WriteFile(config.WorkspaceFile("zz"), []byte("{torn"), 0o644)
+	task.Update(other.Slug(), func(f *task.File) error { f.MovedFrom = "zz--a"; return nil })
+	f, _ := task.Load(other.Slug())
+	if finishRename(other, f) {
+		t.Error("finished over an unreadable record")
+	}
+	if shown, _ := ShowTask(TaskRef{Ref: main, N: tk.N}); shown.From != "zz/a" {
+		t.Errorf("rewrote over an unreadable record: %s", shown.From)
+	}
+	if f, _ := task.Load(other.Slug()); f.MovedFrom != "zz--a" {
+		t.Error("the mark went")
+	}
+
+	os.Remove(config.WorkspaceFile("zz"))
+	os.Chmod(config.TasksDir(), 0o555)
+	t.Cleanup(func() { os.Chmod(config.TasksDir(), 0o755) })
+	if finishRename(other, f) {
+		t.Error("a mark that could not be cleared counted as finished")
+	}
+}

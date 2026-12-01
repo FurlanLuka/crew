@@ -42,7 +42,15 @@ func restoreTestSeams(t *testing.T) (installed *[]string) {
 	installFile = func(src, target string) error { got = append(got, filepath.Base(src)+" → "+target); return nil }
 	restoreRemote = func(host string, args []string) (string, error) { return "Restored.", nil }
 	stopServers = func() {}
-	t.Cleanup(func() { installFile, restoreRemote, stopServers = prevInstall, prevRemote, prevStop })
+	// No test reaches GitHub: a backup with no binaries would download its release.
+	prevDownload := downloadRelease
+	downloadRelease = func(name, version, target string) error {
+		got = append(got, name+"@"+version+" → "+target)
+		return nil
+	}
+	t.Cleanup(func() {
+		installFile, restoreRemote, stopServers, downloadRelease = prevInstall, prevRemote, prevStop, prevDownload
+	})
 	return &got
 }
 
