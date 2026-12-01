@@ -1400,7 +1400,7 @@ func cmdRename() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
-	if machines, err := voice.ReadMachines(); err == nil && len(machines) > 0 {
+	if remoteReportsOwed(from) {
 		warnings = append(warnings, remoteReportsLine(from, to))
 	}
 	if jsonOutput {
@@ -1413,6 +1413,18 @@ func cmdRename() {
 	}
 	fmt.Fprintf(human, "shells, editors and agents opened on the old paths still hold them — crew claude %s / crew edit %s reopen on the new ones\n", to, to)
 	fmt.Fprintf(human, "crew verify %s re-checks it if anything baked the old path\n", to)
+}
+
+// remoteRunning is whether this machine is a remote a main drives — then
+// tasks on other machines name its workstreams. A var so tests decide.
+var remoteRunning = voice.RemoteRunning
+
+// remoteReportsOwed is when a rename warns about other machines' tasks: this
+// machine is a remote a main drives (their tasks name its workstreams as
+// <machine>:<ref>, which crew cannot rewrite from here), or a local task
+// names the old ref on another machine's terms.
+func remoteReportsOwed(from workspace.Ref) bool {
+	return remoteRunning() || workspace.NamedFromAnotherMachine(from)
 }
 
 // remoteReportsLine is what a rename says when other machines are driven

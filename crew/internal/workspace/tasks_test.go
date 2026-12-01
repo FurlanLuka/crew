@@ -544,3 +544,44 @@ func TestRename_RefsFollowOnlyTheRecord(t *testing.T) {
 		t.Errorf("from = %s before the record says so", shown.From)
 	}
 }
+
+// A rename killed after its record was written is finished by the next read
+// of its tasks: the refs naming the old name follow, the mark goes.
+func TestRename_KilledAfterTheRecordIsFinishedOnRead(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	addTask(t, other, "mine")
+	to := Ref{Workspace: "ws", Worktree: "renamed"}
+	// The steps the rename got through: the move and the record.
+	if err := task.Move(other.Slug(), to.Slug()); err != nil {
+		t.Fatal(err)
+	}
+	Update("ws", func(ws *Workspace) error {
+		ws.Worktrees[worktreeIndex(ws, "other")].Name = "renamed"
+		return nil
+	})
+	if f, _ := task.Load(to.Slug()); f.MovedFrom == "" {
+		t.Fatal("no mark to finish")
+	}
+	if tasks, err := ListTasks(to); err != nil || len(tasks) != 1 {
+		t.Fatalf("%v %v", tasks, err)
+	}
+	if f, _ := task.Load(to.Slug()); f.MovedFrom != "" {
+		t.Error("the mark is still there")
+	}
+	if shown, _ := ShowTask(TaskRef{Ref: main, N: tk.N}); shown.From != to.String() {
+		t.Errorf("from = %s", shown.From)
+	}
+}
+
+// A task added under the old name mid-rename is named, with the way out.
+func TestRename_TaskAddedMidRenameIsSaid(t *testing.T) {
+	_, other := taskStream(t)
+	addTask(t, other, "mine")
+	to := Ref{Workspace: "ws", Worktree: "renamed"}
+	task.Move(other.Slug(), to.Slug())
+	addTask(t, other, "new under the old name")
+	if err := refuseLeftoverTasks(other, to); err == nil || !strings.Contains(err.Error(), "a task was added under ws/other while its rename to ws/renamed was under way") {
+		t.Errorf("%v", err)
+	}
+}

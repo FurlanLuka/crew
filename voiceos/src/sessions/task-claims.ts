@@ -28,8 +28,9 @@ const log = createLogger('sessions');
 // task releases first.
 const RELEASE_RETRY_MS = [1_000, 4_000, 15_000];
 
-export const NOT_SENT_NOTICE =
-	'Not sent: crew refused this task a claim on its run (see why above), so Claude never read these words. Start it again to send them.';
+// Said once for a refused claim: how many messages Claude never read.
+export const describeNotSent = (count: number): string =>
+	`Not sent: crew refused this task a claim on its run (see why above), so Claude never read ${count === 1 ? 'that message' : `those ${count} messages`}. Start it again to send ${count === 1 ? 'it' : 'them'}.`;
 
 export interface TaskClaimsOptions {
 	runCrew: CrewRunner;
@@ -119,6 +120,8 @@ export class TaskClaims {
 	private undetached = new Set<string>();
 	// A claim on its way for words sent to an idle task: every send meanwhile goes after it.
 	private claims = new Map<string, Promise<boolean>>();
+	// The sends waiting behind each claim on its way: said together if it is refused.
+	private waiting = new Map<string, number>();
 
 	constructor(private options: TaskClaimsOptions) {}
 
@@ -195,7 +198,7 @@ export class TaskClaims {
 	// limit stops it), and words sent meanwhile wait behind that claim, in order.
 	send(ref: string, deliver: () => void, isCurrent: () => boolean): void | Promise<void> {
 		if (this.refused.has(ref)) {
-			this.notSent(ref);
+			this.notSent(ref, 1);
 
 			return;
 		}
@@ -215,10 +218,10 @@ export class TaskClaims {
 			return deliver();
 		}
 
+		this.waiting.set(ref, (this.waiting.get(ref) ?? 0) + 1);
+
 		return claim.then((isClaimed) => {
-			if (!isClaimed) {
-				this.notSent(ref);
-			} else if (isCurrent()) {
+			if (isClaimed && isCurrent()) {
 				deliver();
 			}
 		});
@@ -234,10 +237,15 @@ export class TaskClaims {
 
 		this.claims.delete(ref);
 
-		// Refused (a limit, a run elsewhere): no words run without a claim, and the session stops
-		// saying why.
+		const waited = this.waiting.get(ref) ?? 0;
+
+		this.waiting.delete(ref);
+
+		// Refused (a limit, a run elsewhere): no words run without a claim, the ones that waited for it
+		// are said not sent (once), and the session stops saying why.
 		if (!info) {
 			this.refused.add(ref);
+			this.notSent(ref, waited);
 		}
 
 		if (!info && isCurrent()) {
@@ -324,6 +332,7 @@ export class TaskClaims {
 		this.openTurns.delete(ref);
 		this.idleTasks.delete(ref);
 		this.claims.delete(ref);
+		this.waiting.delete(ref);
 		this.refused.delete(ref);
 		this.undetached.add(ref);
 		void this.release(ref);
@@ -337,9 +346,13 @@ export class TaskClaims {
 	}
 
 	// Words the page shows sent that Claude never read: said on the task's stream.
-	private notSent(ref: string): void {
+	private notSent(ref: string, count: number): void {
+		if (count === 0) {
+			return;
+		}
+
 		log.info('words not sent: the task has no claim', { ref });
-		this.options.emit({ type: 'session_notice', ref, text: NOT_SENT_NOTICE });
+		this.options.emit({ type: 'session_notice', ref, text: describeNotSent(count) });
 	}
 
 	// crew task set --detached for a task whose session this manager closed and crew has not heard

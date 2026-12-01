@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
 import type { Observation } from '../shared/protocol.js';
-import { NOT_SENT_NOTICE, TaskClaims, readTaskReply } from './task-claims.js';
+import { TaskClaims, describeNotSent, readTaskReply } from './task-claims.js';
 
 configureLog({ quiet: true });
 
@@ -53,16 +53,18 @@ describe('TaskClaims', () => {
 			);
 
 		claims.opened(REF, { isIdle: true, costTotal: 0 });
-		await send('first');
-		await send('second');
+		// Two wait behind the claim; a third comes once it is refused.
+		await Promise.all([send('first'), send('second')]);
+		await send('later');
 
 		expect(stopped).toEqual([REF]);
 		expect(delivered).toEqual([]);
-		// Shown sent on the page: each is said not to have reached Claude.
+		// Shown sent on the page: said not to have reached Claude, once for the refused claim.
 		expect(emitted.filter((observation) => observation.type === 'session_notice')).toEqual([
-			{ type: 'session_notice', ref: REF, text: NOT_SENT_NOTICE },
-			{ type: 'session_notice', ref: REF, text: NOT_SENT_NOTICE },
+			{ type: 'session_notice', ref: REF, text: describeNotSent(2) },
+			{ type: 'session_notice', ref: REF, text: describeNotSent(1) },
 		]);
+		expect(describeNotSent(2)).toContain('those 2 messages');
 
 		// A new start claims afresh: its words go.
 		claims.noteStart(REF, 2);

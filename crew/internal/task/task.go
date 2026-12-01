@@ -300,7 +300,82 @@ func readRaw(path string) (map[string]json.RawMessage, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("task file %s cannot be read: %w", path, err)
 	}
+	// A file holding null is an empty one, as Load reads it.
+	if raw == nil {
+		raw = map[string]json.RawMessage{}
+	}
 	return raw, nil
+}
+
+// RenameRefsIn points every task of slug's file that names from (or
+// from#<n>) at to, patching the raw JSON under the file's lock so fields
+// this build does not know survive; a file with nothing to change is not
+// written.
+func RenameRefsIn(slug dev.Slug, from, to string) error {
+	unlock, err := lock(Path(slug) + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	data, err := os.ReadFile(Path(slug))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	out, changed, err := renameRawRefs(data, from, to)
+	if err != nil || !changed {
+		return err
+	}
+	return writeAtomic(Path(slug), out)
+}
+
+// renameRawRefs is RenameRefs over a task file's raw JSON: from, about and
+// report.to of each task. Pure.
+func renameRawRefs(data []byte, from, to string) ([]byte, bool, error) {
+	var file map[string]json.RawMessage
+	if err := json.Unmarshal(data, &file); err != nil || file == nil {
+		return data, false, err
+	}
+	var tasks []map[string]json.RawMessage
+	if raw, ok := file["tasks"]; ok {
+		if err := json.Unmarshal(raw, &tasks); err != nil {
+			return data, false, err
+		}
+	}
+	changed := false
+	move := func(obj map[string]json.RawMessage, key string) {
+		var v string
+		if json.Unmarshal(obj[key], &v) != nil || !refersTo(v, from) {
+			return
+		}
+		obj[key], _ = json.Marshal(to + v[len(from):])
+		changed = true
+	}
+	for _, t := range tasks {
+		if t == nil {
+			continue
+		}
+		move(t, "from")
+		move(t, "about")
+		var report map[string]json.RawMessage
+		if json.Unmarshal(t["report"], &report) == nil && report != nil {
+			before := changed
+			changed = false
+			move(report, "to")
+			if changed {
+				t["report"], _ = json.Marshal(report)
+			}
+			changed = changed || before
+		}
+	}
+	if !changed {
+		return data, false, nil
+	}
+	file["tasks"], _ = json.Marshal(tasks)
+	out, err := json.MarshalIndent(file, "", "  ")
+	return out, true, err
 }
 
 // NamesRef reports whether a task's sender, report or report-of is ref or

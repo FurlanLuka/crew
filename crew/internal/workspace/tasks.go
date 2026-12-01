@@ -178,6 +178,7 @@ func ListTasks(ref Ref) ([]task.Task, error) {
 	if err != nil {
 		return nil, err
 	}
+	finishRename(ref, f)
 	if !needsReconcile(f) {
 		return f.Tasks, nil
 	}
@@ -588,31 +589,64 @@ func sessionOpenError(names ...string) error {
 // name, each file under its own lock; else a report owed to it would find
 // its sender gone. A file only read: one with nothing to change is never
 // written.
-func renameTaskRefs(from, to Ref) {
-	for _, slug := range task.Slugs() {
-		f, err := task.Load(slug)
-		if err != nil || !namesRef(f, from) {
-			continue
-		}
-		err = task.Update(slug, func(f *task.File) error {
-			for i := range f.Tasks {
-				task.RenameRefs(&f.Tasks[i], from.String(), to.String())
-			}
-			return nil
-		})
-		if err != nil {
-			debug.Log("task", "rename: tasks of %s still name %s: %v", slug, from, err)
-		}
+// finishRename completes a rename that stopped after its record was
+// written: its task file still carries the moved mark, so the refs naming
+// the old name were not all pointed here yet. Every read of the tasks
+// (Voice OS reads every few seconds) and the next rename finish it. Before
+// the record names the workstream it is a rename under way, left alone.
+// Idempotent.
+func finishRename(ref Ref, f *task.File) {
+	if f.MovedFrom == "" || f.MovedFrom == ref.Slug() {
+		return
 	}
+	if _, _, err := requireWorkstream(ref); err != nil {
+		return
+	}
+	old, err := ParseRef(dev.DisplayRef(f.MovedFrom))
+	if err != nil {
+		return
+	}
+	renameTaskRefs(old, ref)
+	if err := task.FinishMove(ref.Slug()); err != nil {
+		debug.Log("task", "%s: moved mark not cleared: %v", ref, err)
+		return
+	}
+	f.MovedFrom = ""
 }
 
-func namesRef(f *task.File, ref Ref) bool {
-	for _, t := range f.Tasks {
-		if task.NamesRef(t, ref.String()) {
-			return true
+// NamedFromAnotherMachine reports whether a local task names ref the way
+// another machine does — <machine>:<ref>[#n] as its sender, report or
+// report-of — a sign that tasks there name it too.
+func NamedFromAnotherMachine(ref Ref) bool {
+	for _, slug := range task.Slugs() {
+		f, err := task.Load(slug)
+		if err != nil {
+			continue
+		}
+		for _, t := range f.Tasks {
+			for _, v := range []string{t.From, t.About, reportTo(t)} {
+				if _, rest, ok := strings.Cut(v, ":"); ok && (rest == ref.String() || strings.HasPrefix(rest, ref.String()+"#")) {
+					return true
+				}
+			}
 		}
 	}
 	return false
+}
+
+func reportTo(t task.Task) string {
+	if t.Report == nil {
+		return ""
+	}
+	return t.Report.To
+}
+
+func renameTaskRefs(from, to Ref) {
+	for _, slug := range task.Slugs() {
+		if err := task.RenameRefsIn(slug, from.String(), to.String()); err != nil {
+			debug.Log("task", "rename: tasks of %s still name %s: %v", slug, from, err)
+		}
+	}
 }
 
 // OpenTasks counts a workstream's tasks that are not closed.

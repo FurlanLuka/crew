@@ -26,18 +26,23 @@ const isAssignment = (word: string): boolean => /^[A-Za-z_][A-Za-z0-9_]*=/.test(
 // Words the shell reads before the command they run: wrappers (with their own options) and the
 // keywords a command can follow.
 const WRAPPERS = new Set(['sudo', 'command', 'exec', 'builtin', 'time', 'nohup', 'eval']);
-const SHELL_KEYWORDS = new Set(['{', 'then', 'do', 'else', '!']);
+const SHELL_KEYWORDS = new Set(['{', 'if', 'elif', 'then', 'else', 'while', 'until', 'do', '!']);
+// A wrapper's options that take the next word as their value: sudo -u me, exec -a name.
+const WRAPPER_VALUE_FLAGS: Record<string, Set<string>> = {
+	sudo: new Set(['-u', '-g', '-h', '-p', '-C', '-D']),
+	exec: new Set(['-a']),
+};
 
 // Where the command word is, from at: past wrappers and their options (timeout's duration, nice's
 // -n value) and shell keywords; assignments stay for the caller. Pure.
 const skipWrapper = (words: string[], at: number): number => {
 	const word = words[at] ?? '';
 
-	const skipFlags = (from: number) => {
+	const skipFlags = (from: number, withValue = new Set<string>()) => {
 		let next = from;
 
 		while (words[next]?.startsWith('-')) {
-			next++;
+			next += withValue.has(words[next] as string) ? 2 : 1;
 		}
 
 		return next;
@@ -47,8 +52,13 @@ const skipWrapper = (words: string[], at: number): number => {
 		return at + 1;
 	}
 
+	// command -v pnpm only looks a command up: nothing runs.
+	if (word === 'command' && (words[at + 1] === '-v' || words[at + 1] === '-V')) {
+		return words.length;
+	}
+
 	if (WRAPPERS.has(word)) {
-		return skipFlags(at + 1);
+		return skipFlags(at + 1, WRAPPER_VALUE_FLAGS[word]);
 	}
 
 	if (word === 'nice') {
@@ -262,6 +272,24 @@ const isTaskAssignment = (word: string): boolean => word.startsWith(`${TASK_ENV}
 // The builtins that set, export or unexport a shell variable: export -n, declare -x, typeset.
 const VARIABLE_BUILTINS = new Set(['export', 'declare', 'typeset', 'readonly', 'local']);
 
+// A variable builtin that changes CREW_TASK: an assignment, or the flags that un-export it (export
+// -n, declare +x). Reading it (declare -p, a bare export) changes nothing.
+const isTaskVariableChange = (command: string, args: string[]): boolean => {
+	if (!VARIABLE_BUILTINS.has(command)) {
+		return false;
+	}
+
+	if (args.some(isTaskAssignment)) {
+		return true;
+	}
+
+	const unexports = args.some((arg) =>
+		command === 'export' ? /^-[a-z]*n/.test(arg) : /^\+[a-z]*x/.test(arg),
+	);
+
+	return unexports && args.includes(TASK_ENV);
+};
+
 // env's own options up to the command it runs: one that unsets CREW_TASK, empties the environment
 // or sets CREW_TASK anew.
 const isEnvOverride = (args: string[]): boolean => {
@@ -325,10 +353,7 @@ const isTaskEnvOverride = (part: string): boolean => {
 		case 'unset':
 			return args.includes(TASK_ENV);
 		default:
-			return (
-				VARIABLE_BUILTINS.has(command) &&
-				args.some((arg) => arg === TASK_ENV || isTaskAssignment(arg))
-			);
+			return isTaskVariableChange(command, args);
 	}
 };
 

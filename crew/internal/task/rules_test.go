@@ -417,3 +417,35 @@ func TestMove_KeepsTheFileAndClearsItsMark(t *testing.T) {
 		t.Errorf("torn file: %v", err)
 	}
 }
+
+// A task file holding null moves like an empty one, never a panic.
+func TestMove_NullFile(t *testing.T) {
+	config.ConfigDir = t.TempDir()
+	os.MkdirAll(config.TasksDir(), 0o755)
+	os.WriteFile(Path("ws--a"), []byte("null"), 0o644)
+	if err := CheckMovable("ws--a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Move("ws--a", "ws--b"); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := Load("ws--b"); err != nil || f.MovedFrom != "ws--a" {
+		t.Errorf("%+v %v", f, err)
+	}
+}
+
+// Refs are patched in the raw file: fields this build does not know stay.
+func TestRenameRefsIn_KeepsUnknownFields(t *testing.T) {
+	config.ConfigDir = t.TempDir()
+	os.MkdirAll(config.TasksDir(), 0o755)
+	os.WriteFile(Path("ws--m"), []byte(`{"next":2,"future":1,"tasks":[{"n":1,"from":"ws/a#3","later":"x","report":{"to":"ws/a","pending":true,"extra":2}},{"n":2,"from":"ws/ab"}]}`), 0o644)
+	if err := RenameRefsIn("ws--m", "ws/a", "ws/b"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(Path("ws--m"))
+	for _, want := range []string{`"future":1`, `"later":"x"`, `"extra":2`, `"from":"ws/b#3"`, `"to":"ws/b"`, `"from":"ws/ab"`} {
+		if !strings.Contains(strings.ReplaceAll(strings.ReplaceAll(string(data), " ", ""), "\n", ""), want) {
+			t.Errorf("missing %s in %s", want, data)
+		}
+	}
+}

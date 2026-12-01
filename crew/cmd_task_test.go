@@ -449,22 +449,36 @@ func TestTaskLs_ProjectSkipsAnUnreadableFile(t *testing.T) {
 	}
 }
 
-// With other machines driven from here, a rename says that their tasks still
-// report to the old name; with none, it says nothing of them.
+// The other-machines warning shows only when this machine is a driven
+// remote or a local task names the old ref as another machine does — never
+// just because machines are listed.
 func TestRename_NamesReportsOwedOnOtherMachines(t *testing.T) {
 	ref := taskWorkstream(t)
 	withJSON(t)
-	out, _ := runCLI(t, []string{"rename", "workstream", ref.String(), "two"}, cmdRename)
-	if strings.Contains(out, "other machines") {
-		t.Errorf("no machines: %s", out)
-	}
+	prev := remoteRunning
+	remote := false
+	remoteRunning = func() bool { return remote }
+	t.Cleanup(func() { remoteRunning = prev })
 	os.MkdirAll(filepath.Dir(voice.MachinesFile()), 0o755)
 	os.WriteFile(voice.MachinesFile(), []byte(`[{"id":"vm1","host":"dev@vm","name":"Build box"}]`), 0o644)
-	out, _ = runCLI(t, []string{"rename", "workstream", "store/two", "three"}, cmdRename)
-	var doc renameOut
-	json.Unmarshal([]byte(out), &doc)
-	if len(doc.Warnings) != 1 || doc.Warnings[0] != remoteReportsLine(workspace.Ref{Workspace: "store", Worktree: "two"}, workspace.Ref{Workspace: "store", Worktree: "three"}) {
-		t.Errorf("warnings %v", doc.Warnings)
+	warned := func(args []string) []string {
+		out, _ := runCLI(t, args, cmdRename)
+		var doc renameOut
+		json.Unmarshal([]byte(out), &doc)
+		return doc.Warnings
+	}
+	if w := warned([]string{"rename", "workstream", ref.String(), "two"}); len(w) != 0 {
+		t.Errorf("machines listed only: %v", w)
+	}
+	remote = true
+	if w := warned([]string{"rename", "workstream", "store/two", "three"}); len(w) != 1 || !strings.Contains(w[0], "other machines") {
+		t.Errorf("a driven remote: %v", w)
+	}
+	remote = false
+	three := workspace.Ref{Workspace: "store", Worktree: "three"}
+	workspace.AddTask(three, workspace.NewTask{Title: "x", From: "vm1:store/three#2"})
+	if w := warned([]string{"rename", "workstream", "store/three", "four"}); len(w) != 1 {
+		t.Errorf("named from another machine: %v", w)
 	}
 }
 

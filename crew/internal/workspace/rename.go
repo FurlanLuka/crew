@@ -68,6 +68,11 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	from.Worktree = src.Name
 	to := Ref{Workspace: from.Workspace, Worktree: newName}
 	members := src.Projects
+	// An earlier rename of it that stopped after its record finishes first:
+	// its refs point here before they move on again.
+	if f, err := task.Load(from.Slug()); err == nil {
+		finishRename(from, f)
+	}
 	if err := renameAllowed(ws, members, from, to); err != nil {
 		return Ref{}, nil, err
 	}
@@ -155,8 +160,11 @@ func refuseLeftoverTasks(from, to Ref) error {
 		return nil
 	}
 	f, err := task.Load(to.Slug())
-	if err == nil && f.MovedFrom == from.Slug() && !fileExists(task.Path(from.Slug())) {
-		return nil
+	if err == nil && f.MovedFrom == from.Slug() {
+		if !fileExists(task.Path(from.Slug())) {
+			return nil
+		}
+		return fmt.Errorf("a task was added under %s while its rename to %s was under way: the moved tasks are in %s, the new ones in %s — add those again under %s (crew task add), remove %s, then run the rename again", from, to, path, task.Path(from.Slug()), to, task.Path(from.Slug()))
 	}
 	return fmt.Errorf("%s already has tasks on record (%s) — not this workstream's; move it aside first", to, path)
 }
