@@ -1,0 +1,336 @@
+// Package task keeps a workstream's tasks: notes or agents that work beside
+// its main session in throwaway scratch copies and hand their results back.
+// One file per workstream, ~/.crew/tasks/<slug>.json. The package is data,
+// rules and the git of a scratch copy; what needs the workstream's repos is
+// passed in by workspace, which imports this package and never the reverse.
+package task
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/FurlanLuka/crew/crew/internal/config"
+	"github.com/FurlanLuka/crew/crew/internal/dev"
+)
+
+// Status is where a task stands, in the developer's words.
+type Status string
+
+const (
+	NotStarted Status = "not_started"
+	Working    Status = "working"
+	Waiting    Status = "waiting"   // on something outside: a review, a CI run
+	NeedsYou   Status = "needs_you" // blocked on the developer: a limit, a question, an interrupted run
+	Done       Status = "done"
+)
+
+// Statuses in the order a board shows them.
+var Statuses = []Status{NotStarted, Working, Waiting, NeedsYou, Done}
+
+// Label is the status as a person reads it.
+func (s Status) Label() string {
+	switch s {
+	case NotStarted:
+		return "Not started"
+	case Working:
+		return "Working"
+	case Waiting:
+		return "Waiting"
+	case NeedsYou:
+		return "Needs you"
+	case Done:
+		return "Done"
+	}
+	return string(s)
+}
+
+// ParseStatus reads a status the way it is typed: the stored word, or its
+// label in any case ("needs you", "Needs-you").
+func ParseStatus(s string) (Status, error) {
+	norm := strings.NewReplacer(" ", "_", "-", "_").Replace(strings.ToLower(strings.TrimSpace(s)))
+	for _, st := range Statuses {
+		if string(st) == norm {
+			return st, nil
+		}
+	}
+	return "", fmt.Errorf("unknown status '%s' — one of not_started, working, waiting, needs_you, done", s)
+}
+
+// Fact is one line of the status block the agent fills: "PR" → "#412".
+type Fact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// Budget is a task's spend in dollars as Claude Code reports it: Spent is
+// every finished run, Run the one going now, so the last saved figure of a
+// run that crashed still counts.
+type Budget struct {
+	Limit float64 `json:"limit,omitempty"`
+	Spent float64 `json:"spent"`
+	Run   float64 `json:"run,omitempty"`
+}
+
+// Rounds caps how many times a task may be started.
+type Rounds struct {
+	Limit int `json:"limit,omitempty"`
+	Count int `json:"count"`
+}
+
+// Scratch is a task's throwaway copy: Path holds one git worktree per repo,
+// each on Branch. Path is cleared when the copy goes; Branch and Repos stay
+// until the task closes, which decides the branches.
+type Scratch struct {
+	Path   string   `json:"path,omitempty"`
+	Branch string   `json:"branch"`
+	Repos  []string `json:"repos"`
+}
+
+// Run is the claim of whoever runs the task now; Owner is its process.
+type Run struct {
+	ID      string    `json:"id"`
+	Owner   int       `json:"owner"`
+	Started time.Time `json:"started"`
+}
+
+// Report is the result a closed task owes the session that opened it.
+// Pending until it is delivered: at once when the sender's workstream is on
+// this machine, else by Voice OS on the main machine.
+type Report struct {
+	To      string `json:"to"`
+	Pending bool   `json:"pending"`
+}
+
+// Task is one task of a workstream. N is its handle ("task 7", <ref>#7),
+// never reused; ID only names its scratch folder and branch.
+type Task struct {
+	ID      string   `json:"id"`
+	N       int      `json:"n"`
+	Title   string   `json:"title"`
+	Body    string   `json:"body,omitempty"`
+	Status  Status   `json:"status"`
+	Summary string   `json:"summary,omitempty"`
+	Facts   []Fact   `json:"facts,omitempty"`
+	Budget  Budget   `json:"budget"`
+	Rounds  Rounds   `json:"rounds"`
+	Scratch *Scratch `json:"scratch,omitempty"`
+	Session string   `json:"session,omitempty"`
+	Run     *Run     `json:"run,omitempty"`
+	From    string   `json:"from,omitempty"`
+	// About is the task a report is of: a done task crew left in the
+	// sender's workstream when the one it opened closed. It owes no report.
+	About   string     `json:"about,omitempty"`
+	Handed  *time.Time `json:"handed,omitempty"`
+	Report  *Report    `json:"report,omitempty"`
+	Created time.Time  `json:"created"`
+	Updated time.Time  `json:"updated"`
+	Closed  *time.Time `json:"closed,omitempty"`
+}
+
+// IsClosed: the task is finished and cleaned up; only reopen changes it.
+func (t Task) IsClosed() bool { return t.Closed != nil }
+
+// File is one workstream's tasks. Next is the number the next task gets.
+type File struct {
+	Next  int    `json:"next"`
+	Tasks []Task `json:"tasks"`
+}
+
+// Find is the task numbered n.
+func (f *File) Find(n int) (*Task, error) {
+	for i := range f.Tasks {
+		if f.Tasks[i].N == n {
+			return &f.Tasks[i], nil
+		}
+	}
+	return nil, fmt.Errorf("no task %d", n)
+}
+
+// Path is the task file of one workstream.
+func Path(slug dev.Slug) string { return filepath.Join(config.TasksDir(), string(slug)+".json") }
+
+// Load reads a workstream's tasks; none yet is an empty file.
+func Load(slug dev.Slug) (*File, error) {
+	data, err := os.ReadFile(Path(slug))
+	if errors.Is(err, os.ErrNotExist) {
+		return &File{Next: 1, Tasks: []Task{}}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var f File
+	if err := json.Unmarshal(data, &f); err != nil {
+		return nil, fmt.Errorf("%s: %w", Path(slug), err)
+	}
+	if f.Next < 1 {
+		f.Next = 1
+	}
+	if f.Tasks == nil {
+		f.Tasks = []Task{}
+	}
+	return &f, nil
+}
+
+// Update is every read-modify-write of a task file, under an exclusive lock
+// on <slug>.json.lock — Voice OS, the agent's own crew calls and the
+// developer's write the same file. fn returning an error saves nothing.
+func Update(slug dev.Slug, fn func(*File) error) error {
+	unlock, err := lock(Path(slug) + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	f, err := Load(slug)
+	if err != nil {
+		return err
+	}
+	if err := fn(f); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeAtomic(Path(slug), data)
+}
+
+// Move renames a workstream's task file with the workstream; nothing there
+// is nothing to move.
+// Both locks are held, so a writer that took the old one first finishes
+// before the file moves, and one that comes after waits and finds it gone.
+func Move(from, to dev.Slug) error {
+	unlockFrom, err := lock(Path(from) + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlockFrom()
+	unlockTo, err := lock(Path(to) + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlockTo()
+	if err := os.Rename(Path(from), Path(to)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// Remove drops a workstream's task file, its tasks already closed, under
+// its lock. The lock file stays: removing it would let a waiting writer and
+// a new one hold different locks on one path.
+func Remove(slug dev.Slug) error {
+	unlock, err := lock(Path(slug) + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err := os.Remove(Path(slug)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// UsedID reports whether any task file records id — a closed task's kept
+// branch is task/<id> too, so a new task never takes an id once used.
+func UsedID(id string) bool {
+	for _, slug := range Slugs() {
+		f, err := Load(slug)
+		if err != nil {
+			// Unreadable: its ids are unknown, so none is free.
+			return true
+		}
+		for _, t := range f.Tasks {
+			if t.ID == id {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Slugs is every workstream with a task file.
+func Slugs() []dev.Slug {
+	entries, _ := os.ReadDir(config.TasksDir())
+	var out []dev.Slug
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+			out = append(out, dev.Slug(strings.TrimSuffix(e.Name(), ".json")))
+		}
+	}
+	return out
+}
+
+// NewID is a task's random id: six hex characters.
+func NewID() string {
+	b := make([]byte, 3)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// SplitRef reads "<project>/<workstream>#<n>" into the workstream's ref and
+// the number; n is 0 when there is no #. Pure.
+func SplitRef(s string) (ref string, n int, err error) {
+	i := strings.LastIndex(s, "#")
+	if i < 0 {
+		return s, 0, nil
+	}
+	n, err = strconv.Atoi(s[i+1:])
+	if err != nil || n < 1 {
+		return "", 0, fmt.Errorf("'%s' is not a task: <project>/<workstream>#<n>", s)
+	}
+	return s[:i], n, nil
+}
+
+// Alive reports whether a process runs. A var so tests decide.
+var Alive = func(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
+}
+
+func lock(path string) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return func() {
+		syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+		f.Close()
+	}, nil
+}
+
+func writeAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	os.Chmod(tmp.Name(), 0o644)
+	return os.Rename(tmp.Name(), path)
+}

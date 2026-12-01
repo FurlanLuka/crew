@@ -35,6 +35,8 @@ type CheckoutCost struct {
 type RemovalCost struct {
 	Checkouts []CheckoutCost `json:"checkouts"`
 	Last      bool           `json:"last"`
+	// Tasks is the open tasks a workstream's removal closes.
+	Tasks int `json:"tasks"`
 }
 
 // checkoutCost reads one checkout: git twice and a walk of its files.
@@ -114,6 +116,7 @@ func WorktreeRemovalCost(ref Ref) (RemovalCost, error) {
 		if ws, err := Load(ref.Workspace); err == nil {
 			cost.Last = len(ws.Worktrees) <= 1
 		}
+		cost.Tasks = OpenTasks(res.Ref)
 	}
 	return cost, nil
 }

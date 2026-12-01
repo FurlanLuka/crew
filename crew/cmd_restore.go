@@ -69,6 +69,7 @@ type restorePlan struct {
 	Workstreams []string             `json:"workstreams"`
 	Binaries    []string             `json:"binaries"`
 	Branches    []string             `json:"task_branches"`
+	Scratch     int                  `json:"scratch_copies"`
 	Remotes     []string             `json:"remotes"`
 }
 
@@ -109,6 +110,7 @@ func planRestore(m backup.Manifest, asked string) (restorePlan, error) {
 		p.Workstreams = append(p.Workstreams, ref.String())
 	}
 	p.Branches = taskBranches()
+	p.Scratch = workspace.ScratchCopies()
 	p.Remotes = []string{}
 	if machines, err := voice.ReadMachines(); err == nil {
 		for _, mc := range machines {
@@ -463,6 +465,9 @@ func formatRestorePlan(p restorePlan) string {
 		fmt.Fprintf(&b, "  binaries reinstalled: %s\n", strings.Join(p.Binaries, ", "))
 	default:
 		fmt.Fprintf(&b, "  binaries: crew and Voice OS %s downloaded and reinstalled\n", p.Version)
+	}
+	if p.Scratch > 0 {
+		fmt.Fprintf(&b, "  task scratch copies to the trash: %d\n", p.Scratch)
 	}
 	if len(p.Branches) > 0 {
 		fmt.Fprintf(&b, "  task branches kept (delete by hand if unwanted):\n")

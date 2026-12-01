@@ -1064,6 +1064,229 @@ crew restore --version=7.0.6
 crew restore --yes --wait --json
 ```
 
+## `crew task`
+
+A workstream's tasks: notes, or agents that work beside its main session in a throwaway scratch copy and hand their result back. Each is <project>/<workstream>#<n>, numbered per workstream and never reused; its random id only names the copy and its branch task/<id>. Statuses: not_started, working, waiting (on something outside), needs_you (blocked on the developer), done.
+
+A task's scratch copy is a git worktree of every repo of the workstream from the main checkout's HEAD, under ~/.crew/tasks/scratch/<id> — no .env, no install, no ports: servers and installs belong to the main session. A workstream with no repos works in its folder.
+
+A task session has CREW_TASK=<ref>#<n>; under it --budget, --rounds and --spent-run are refused.
+
+### `crew task add`
+
+Record a new task, Not started. Opened by another workstream's session (CREW_REF) or by a task (CREW_TASK), it reports back there when it closes; --from names the sender instead.
+
+```
+crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>]
+```
+
+Output: `<ref>#<n>\t<status>\t<title>`
+
+--json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, from, about, handed, report, created, updated, closed}
+
+```bash
+crew task add store-front/main "Fix the cart total"
+crew task add store-front/main "Check the logs" --body=- --budget=3
+```
+
+### `crew task ls`
+
+Open tasks of a workstream, or of every workstream on this machine; --all includes closed ones. A run whose process is gone shows as needs_you, interrupted.
+
+```
+crew task ls [<ref>] [--all]
+```
+
+Output: `<ref>#<n>\t<status|closed>\t<title>\t<summary|->`
+
+--json: [task] as crew task add prints it
+
+```bash
+crew task ls
+crew task ls store-front/main --all --json
+```
+
+### `crew task show`
+
+One task: its status block, copy, sender, limits and body.
+
+```
+crew task show <ref>#<n>
+```
+
+Output: `<ref>#<n>  <title> and its status block`
+
+```bash
+crew task show store-front/main#3
+crew task show store-front/main#3 --json
+```
+
+### `crew task set`
+
+Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it.
+
+```
+crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>]
+```
+
+Output: `Updated <ref>#<n>: <status>`
+
+```bash
+crew task set store-front/main#3 --status=waiting --summary="PR open, CI running" --fact=PR=#412
+crew task set store-front/main#3 --budget=10
+```
+
+### `crew task start`
+
+Claim a run of the task for the process that runs it (--owner, required: Voice OS's worker): refused while a live run holds it, and at its budget or round limit (which sets it to needs_you, saying why). Counts the round.
+
+```
+crew task start <ref>#<n> --owner=<pid> [--session=<id>]
+```
+
+Output: `Started <ref>#<n>: Working`
+
+```bash
+crew task start store-front/main#3 --owner=4242
+```
+
+### `crew task stop`
+
+End the current run: its spend counted, the claim released; the status stays what was last set.
+
+```
+crew task stop <ref>#<n>
+```
+
+Output: `Stopped <ref>#<n>: <status>`
+
+```bash
+crew task stop store-front/main#3
+```
+
+### `crew task hand`
+
+Hand the task's work to the main session: prints what it is told (the status block and the task branch per repo). A handed task's branches survive its close until merged.
+
+```
+crew task hand <ref>#<n>
+```
+
+Output: `Task <ref>#<n> hands its work over: … (--json: {text, task})`
+
+```bash
+crew task hand store-front/main#3
+```
+
+### `crew task close`
+
+Finish a task (refused while it runs): Done, its scratch copy to the trash, task/<id> deleted in each repo unless handed and not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS). A report starts nothing.
+
+```
+crew task close <ref>#<n>
+```
+
+Output: `Closed <ref>#<n>, the branches deleted and kept, and where it reported`
+
+--json: {task, deleted_branches, kept_branches, reported}
+
+```bash
+crew task close store-front/main#3
+```
+
+### `crew task reopen`
+
+Undo a close: Not started again; closing it later reports again.
+
+```
+crew task reopen <ref>#<n>
+```
+
+Output: `Reopened <ref>#<n>: Not started`
+
+```bash
+crew task reopen store-front/main#3
+```
+
+### `crew task worktree`
+
+What a task session's Claude Code hooks run (WorktreeCreate / WorktreeRemove): the hook's JSON on stdin, the task from CREW_TASK. create prints the folder to work in, making the scratch copy when needed; remove takes the copy away and keeps its branches for close.
+
+```
+crew task worktree create|remove
+```
+
+Output: `create: <folder>`
+
+```bash
+CREW_TASK=store-front/main#3 crew task worktree create < hook.json
+```
+
+## `crew tool`
+
+Saved prompts. A tool is a name and the prompt it sends; where it runs — the main session or a new task — is picked when it is used, and --last remembers the pick.
+
+### `crew tool add`
+
+Save a tool. Names are unique, in any case.
+
+```
+crew tool add <name> --prompt=<text>|-
+```
+
+Output: `Added tool <name>`
+
+--json: {id, name, prompt, last}
+
+```bash
+crew tool add "Review PR" --prompt="Review the open PR and list what to fix."
+```
+
+### `crew tool ls`
+
+Every tool.
+
+```
+crew tool ls
+```
+
+Output: `<id>\t<name>\t<main|task|->\t<prompt's first line>`
+
+--json: [{id, name, prompt, last}]
+
+```bash
+crew tool ls
+crew tool ls --json
+```
+
+### `crew tool set`
+
+Change a tool's name, prompt, or where it last ran.
+
+```
+crew tool set <name|id> [--name=<n>] [--prompt=<text>|-] [--last=main|task]
+```
+
+Output: `Updated tool <name>`
+
+```bash
+crew tool set "Review PR" --last=task
+```
+
+### `crew tool rm`
+
+Delete a tool.
+
+```
+crew tool rm <name|id>
+```
+
+Output: `Removed tool <name>`
+
+```bash
+crew tool rm "Review PR"
+```
+
 ## `crew export`
 
 Write projects and workspace membership to a file for another machine — everything unless --projects narrows it; - as the file writes the bundle to stdout (narration to stderr), which is how crew's page downloads it. Projects carry their dev servers, bindings, setup and env commands and origin remote; workspaces carry which projects, in which mode. Worktrees, ports and overrides stay local. A project is written by its git remote — no path — so the other machine clones it; one whose checkout has no remote still exports (config only) and is named as such.

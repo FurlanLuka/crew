@@ -476,6 +476,10 @@ func removeMember(wsName string, refs []Ref, projName string) error {
 		if ref.Worktree != "" && SetupRunning(ref) {
 			return SetupRunningError(ref)
 		}
+		// A task's copy of it is taken from this checkout and would be orphaned.
+		if held := ScratchCopiesOf(projName, ref); len(held) > 0 {
+			return fmt.Errorf("task %s still has a scratch copy of '%s' — crew task close it first", strings.Join(held, ", "), projName)
+		}
 	}
 	for _, ref := range refs {
 		if wp, ok := memberOf(ws.membersOf(ref.Worktree), projName); ok {
@@ -519,10 +523,18 @@ func Remove(name string) error {
 
 	ws, err := Load(name)
 	if err == nil {
+		if err := refuseRunningTasks(Refs(ws)...); err != nil {
+			return err
+		}
+	}
+	if err == nil {
 		// Every worktree has its own dev session, route file, log directory,
 		// prompt and .code-workspace — tearing down only the workspace name
 		// would leave each of those orphaned per worktree.
 		for _, ref := range Refs(ws) {
+			if ref.Worktree != "" {
+				closeTasksOf(ref)
+			}
 			removeWorktreeArtifacts(ref)
 			for _, wp := range ws.membersOf(ref.Worktree) {
 				cleanupWorktree(ref, wp)

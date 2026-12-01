@@ -230,6 +230,28 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   the record and **keeps** `setup/check--<name>` so a later poll still sees ✓. A failure
   keeps the target locked with its evidence; `RemoveWorktree("check", name)` →
   `RemoveCheck`. `Addressable(ref)` is what the `crew <ref>` shortcut asks.
+- **Tasks** — `internal/task` (data, pure rules, scratch git; never imports `workspace`) +
+  `workspace/tasks.go` (what needs the workstream's repos) + `cmd_task.go`. One file per
+  workstream `~/.crew/tasks/<slug>.json` `{next, tasks}` under flock (`task.Update`); a task is
+  `<ref>#<n>` (`ParseTaskRef`, numbers never reused) with a random 6-hex `id` naming its copy
+  `~/.crew/tasks/scratch/<id>/<repo>` (a git worktree of every member from the main checkout's
+  HEAD on `task/<id>`; nothing else — no `.env`, install or ports; `MakeScratch` rolls back a
+  partial copy; a repo-less workstream works in its `Dir`). Rules in `rules.go`, table-tested:
+  `SetStatus` (closed only reopens), `Claim` (a live owner's run, budget = `Spent+Run` vs
+  `Limit`, rounds → refused, a limit sets `needs_you`), `Release`/`Reconcile` (a dead owner →
+  needs_you "Interrupted", run on every read), `Close` (a `From` sender owes a `Report`),
+  `BranchesToDelete` (all, unless handed — then only merged ones), `HandOver`. `CloseTask`
+  trashes the copy, deletes branches by that rule and delivers the report as a done task
+  (`About` = the closed one) in the sender's workstream when it is local, else leaves it
+  pending for Voice OS. `crew task worktree create|remove` is the WorktreeCreate/Remove hook
+  (stdin JSON, task from `CREW_TASK`, create prints the folder; contract pinned by
+  `voiceos/test/fixtures/shared/task-hook.json`). Under `CREW_TASK`, `--budget`, `--rounds`,
+  `--spent-run` are refused. Removing a workstream closes its tasks first (`closeTasksOf`),
+  rename moves the file, `rm repo` refuses while a copy of it exists (`ScratchCopiesOf`),
+  housekeeping sweeps task files of gone workstreams and unrecorded copies older than an hour,
+  restore trashes every copy. `trash.Put` accepts `config.ScratchDir()`.
+- **Tools** — `internal/tool`: `~/.crew/tools.json` `[{id, name, prompt, last}]`, names unique
+  in any case, `last` = `main|task` (where it ran last; picked when used). `crew tool …`.
 - **Backup / restore** — `crew backup` (`internal/backup`: `Keeps` is the one rule for what is
   copied — never clones, checkouts, trash, logs, media, secrets or other backups) copies crew's
   records and binaries to `~/.crew/backups/<ts>-<version>/` (manifest last). Every update keeps

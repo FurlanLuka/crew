@@ -201,6 +201,14 @@ func main() {
 		cmdMigrate()
 		return
 
+	case "task":
+		cmdTask()
+		return
+
+	case "tool":
+		cmdTool()
+		return
+
 	case "backup":
 		cmdBackup()
 		return

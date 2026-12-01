@@ -9,6 +9,8 @@ import (
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
+	"github.com/FurlanLuka/crew/crew/internal/exec"
+	"github.com/FurlanLuka/crew/crew/internal/project"
 	"github.com/FurlanLuka/crew/crew/internal/trash"
 )
 
@@ -153,5 +155,31 @@ func TrashMadeSince(checkouts []Checkout, workstreams []Ref) {
 			}
 		}
 	}
+	trashScratch()
 	trash.Sweep()
+}
+
+// trashScratch takes every task's scratch copy away — no version before 8.0
+// knows them — and has git forget them in every pool repo.
+func trashScratch() {
+	entries, _ := os.ReadDir(config.ScratchDir())
+	for _, e := range entries {
+		if _, err := trash.Put(filepath.Join(config.ScratchDir(), e.Name())); err != nil {
+			debug.Log("trash", "restore: scratch %s: %v", e.Name(), err)
+		}
+	}
+	if len(entries) == 0 {
+		return
+	}
+	if pool, err := project.List(); err == nil {
+		for _, p := range pool {
+			exec.PruneWorktrees(p.Path)
+		}
+	}
+}
+
+// ScratchCopies counts the task scratch copies a restore takes away.
+func ScratchCopies() int {
+	entries, _ := os.ReadDir(config.ScratchDir())
+	return len(entries)
 }

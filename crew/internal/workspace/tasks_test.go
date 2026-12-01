@@ -1,0 +1,396 @@
+package workspace
+
+import (
+	"os"
+	osexec "os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/FurlanLuka/crew/crew/internal/config"
+	"github.com/FurlanLuka/crew/crew/internal/project"
+	"github.com/FurlanLuka/crew/crew/internal/task"
+)
+
+// taskStream is a workstream ws/main of two real repos, api and web, checked
+// out, plus ws/other with api alone — another workstream to send from.
+func taskStream(t *testing.T) (main, other Ref) {
+	t.Helper()
+	tmp := setupTestConfig(t)
+	for _, name := range []string{"api", "web"} {
+		repo := filepath.Join(tmp, "repos", name)
+		os.MkdirAll(repo, 0o755)
+		initRepo(t, repo)
+		project.Add(project.Project{Name: name, Path: repo})
+	}
+	main, other = Ref{Workspace: "ws", Worktree: "main"}, Ref{Workspace: "ws", Worktree: "other"}
+	if err := AddWorkstream(main, WorkstreamSpec{Repos: []ProjectSpec{{Name: "api"}, {Name: "web"}}}, CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddWorkstream(other, WorkstreamSpec{Repos: []ProjectSpec{{Name: "api"}}}, CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	return main, other
+}
+
+func gitIn(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := osexec.Command("git", append([]string{"-C", dir, "-c", "user.email=a@b", "-c", "user.name=test"}, args...)...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func branchIn(dir, branch string) bool {
+	return osexec.Command("git", "-C", dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch).Run() == nil
+}
+
+func addTask(t *testing.T, ref Ref, title string) TaskRef {
+	t.Helper()
+	tk, err := AddTask(ref, NewTask{Title: title})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return TaskRef{Ref: ref, N: tk.N}
+}
+
+// One folder, a worktree of every repo on task/<id> from the main checkout's
+// HEAD; asked again, the same folder.
+func TestTaskWorkdir_CopiesEveryRepo(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "Fix the cart")
+	gitIn(t, WorktreePath(main, "api"), "commit", "--allow-empty", "-m", "main's work")
+
+	path, err := TaskWorkdir(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, _ := ShowTask(tr)
+	if path != task.ScratchPath(tk.ID) || tk.Scratch == nil || strings.Join(tk.Scratch.Repos, ",") != "api,web" {
+		t.Fatalf("path %s, scratch %+v", path, tk.Scratch)
+	}
+	for _, repo := range []string{"api", "web"} {
+		if got := gitIn(t, filepath.Join(path, repo), "rev-parse", "--abbrev-ref", "HEAD"); got != "task/"+tk.ID {
+			t.Errorf("%s is on %s", repo, got)
+		}
+	}
+	if gitIn(t, filepath.Join(path, "api"), "log", "-1", "--format=%s") != "main's work" {
+		t.Error("the copy is not from the main checkout's HEAD")
+	}
+	for _, f := range []string{".env", "node_modules"} {
+		if _, err := os.Stat(filepath.Join(path, "api", f)); err == nil {
+			t.Errorf("the copy has %s — nothing but the checkout belongs there", f)
+		}
+	}
+	again, err := TaskWorkdir(tr)
+	if err != nil || again != path {
+		t.Errorf("second call: %s %v", again, err)
+	}
+}
+
+// A repo that cannot be copied takes back the ones already made: no folder,
+// no branch.
+func TestTaskWorkdir_RollsBack(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	os.RemoveAll(WorktreePath(main, "web"))
+
+	if _, err := TaskWorkdir(tr); err == nil || !strings.Contains(err.Error(), "web") {
+		t.Fatalf("err = %v", err)
+	}
+	tk, _ := ShowTask(tr)
+	if tk.Scratch != nil {
+		t.Errorf("a failed copy was recorded: %+v", tk.Scratch)
+	}
+	if _, err := os.Stat(task.ScratchPath(tk.ID)); !os.IsNotExist(err) {
+		t.Error("the scratch folder was left")
+	}
+	if branchIn(WorktreePath(main, "api"), "task/"+tk.ID) {
+		t.Error("api's task branch was left")
+	}
+}
+
+// A workstream with no repos works in its folder: no copy, no branch.
+func TestTaskWorkdir_FolderWorkstream(t *testing.T) {
+	setupTestConfig(t)
+	dir := t.TempDir()
+	ref := Ref{Workspace: "notes", Worktree: "main"}
+	if err := AddWorkstream(ref, WorkstreamSpec{Dir: dir}, CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	tr := addTask(t, ref, "Summarise")
+	path, err := TaskWorkdir(tr)
+	if err != nil || path != dir {
+		t.Fatalf("%s %v", path, err)
+	}
+	if tk, _ := ShowTask(tr); tk.Scratch != nil {
+		t.Errorf("scratch = %+v", tk.Scratch)
+	}
+	if entries, _ := os.ReadDir(config.ScratchDir()); len(entries) != 0 {
+		t.Error("a scratch folder was made")
+	}
+}
+
+// Close: the copy goes, each branch by the rule, and nothing is left on
+// disk for a task that was never handed.
+func TestCloseTask_CleansUp(t *testing.T) {
+	main, _ := taskStream(t)
+
+	plain := addTask(t, main, "never handed")
+	path, _ := TaskWorkdir(plain)
+	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "work")
+	res, err := CloseTask(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk := res.Task
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Error("the copy is still there")
+	}
+	for _, repo := range []string{"api", "web"} {
+		if branchIn(WorktreePath(main, repo), "task/"+tk.ID) {
+			t.Errorf("%s keeps the branch", repo)
+		}
+		if out := gitIn(t, WorktreePath(main, repo), "worktree", "list"); strings.Contains(out, tk.ID) {
+			t.Errorf("git still lists the copy in %s:\n%s", repo, out)
+		}
+	}
+	if !tk.IsClosed() || tk.Status != task.Done || len(res.Deleted) != 2 {
+		t.Errorf("closed = %+v", res)
+	}
+
+	// Handed: api's branch is merged into main's checkout, web's is not.
+	handed := addTask(t, main, "handed")
+	path, _ = TaskWorkdir(handed)
+	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "api work")
+	gitIn(t, filepath.Join(path, "web"), "commit", "--allow-empty", "-m", "web work")
+	if _, _, err := HandTask(handed); err != nil {
+		t.Fatal(err)
+	}
+	tk, _ = ShowTask(handed)
+	gitIn(t, WorktreePath(main, "api"), "merge", "--ff-only", "task/"+tk.ID)
+	res, err = CloseTask(handed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if branchIn(WorktreePath(main, "api"), "task/"+tk.ID) {
+		t.Error("the merged branch was kept")
+	}
+	if !branchIn(WorktreePath(main, "web"), "task/"+tk.ID) {
+		t.Error("handed, unmerged work was deleted")
+	}
+	if strings.Join(res.Kept, ",") != "web: task/"+tk.ID {
+		t.Errorf("kept = %v", res.Kept)
+	}
+}
+
+// The hook's remove takes the copy and keeps the branches for close; a
+// path that is not this task's copy is refused.
+func TestDropTaskScratch(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	path, _ := TaskWorkdir(tr)
+	if err := DropTaskScratch(tr, WorktreePath(main, "api")); err == nil {
+		t.Error("the main checkout was accepted as the task's copy")
+	}
+	if err := DropTaskScratch(tr, path); err != nil {
+		t.Fatal(err)
+	}
+	tk, _ := ShowTask(tr)
+	if _, err := os.Stat(path); !os.IsNotExist(err) || tk.Scratch.Path != "" {
+		t.Errorf("copy left: %+v", tk.Scratch)
+	}
+	if !branchIn(WorktreePath(main, "api"), "task/"+tk.ID) {
+		t.Error("the branch went with the copy")
+	}
+	// Made again after a remove: the branch is reused, work on it kept.
+	if again, err := TaskWorkdir(tr); err != nil || again != path {
+		t.Errorf("remade: %s %v", again, err)
+	}
+}
+
+// A task opened from another workstream reports there as a done task when
+// it closes, and starts nothing; its own report owes nothing further.
+func TestCloseTask_ReportsToSender(t *testing.T) {
+	main, other := taskStream(t)
+	tk, err := AddTask(main, NewTask{Title: "Check the logs", From: other.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := TaskRef{Ref: main, N: tk.N}
+	UpdateTask(tr, func(t *task.Task) error {
+		t.Summary = "no errors since the deploy"
+		t.Facts = []task.Fact{{Label: "Errors", Value: "0"}}
+		return nil
+	})
+	res, err := CloseTask(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Reported != other.String() || res.Task.Report.Pending {
+		t.Errorf("report = %+v %q", res.Task.Report, res.Reported)
+	}
+	tasks, _ := ListTasks(other)
+	if len(tasks) != 1 {
+		t.Fatalf("sender has %+v", tasks)
+	}
+	got := tasks[0]
+	if got.Status != task.Done || got.Summary != "no errors since the deploy" || got.About != tr.String() || got.From != "" || got.Run != nil || len(got.Facts) != 1 {
+		t.Errorf("report task = %+v", got)
+	}
+	if !strings.Contains(got.Title, "Check the logs") {
+		t.Errorf("title = %s", got.Title)
+	}
+}
+
+// A sender on another machine is Voice OS's to reach: the report waits.
+func TestCloseTask_RemoteSenderWaits(t *testing.T) {
+	main, _ := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "x", From: "vm1:shop/main"})
+	res, err := CloseTask(TaskRef{Ref: main, N: tk.N})
+	if err != nil || res.Reported != "" || res.Task.Report == nil || !res.Task.Report.Pending {
+		t.Errorf("%+v %v", res, err)
+	}
+}
+
+// Numbers are per workstream and never reused; ids are random.
+func TestAddTask_Numbers(t *testing.T) {
+	main, other := taskStream(t)
+	a := addTask(t, main, "a")
+	b := addTask(t, main, "b")
+	CloseTask(b)
+	c := addTask(t, main, "c")
+	o := addTask(t, other, "o")
+	if a.N != 1 || b.N != 2 || c.N != 3 || o.N != 1 {
+		t.Errorf("numbers %d %d %d %d", a.N, b.N, c.N, o.N)
+	}
+	if _, err := AddTask(Ref{Workspace: "ws", Worktree: "nope"}, NewTask{Title: "x"}); err == nil {
+		t.Error("a task was added to a workstream that does not exist")
+	}
+}
+
+// Removing a workstream closes its tasks and their copies first; renaming
+// one keeps its tasks; a repo with a live copy cannot leave.
+func TestTasks_FollowTheirWorkstream(t *testing.T) {
+	main, other := taskStream(t)
+	tr := addTask(t, other, "x")
+	path, _ := TaskWorkdir(tr)
+
+	if err := RemoveRepo(other, "api"); err == nil || !strings.Contains(err.Error(), "scratch copy") {
+		t.Errorf("rm repo with a copy: %v", err)
+	}
+	if cost, _ := WorktreeRemovalCost(other); cost.Tasks != 1 {
+		t.Errorf("cost counts %d tasks", cost.Tasks)
+	}
+
+	renamed, _, err := RenameWorktree(other, "renamed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tasks, _ := ListTasks(renamed); len(tasks) != 1 {
+		t.Errorf("tasks after rename: %+v", tasks)
+	}
+	if err := RemoveWorktree("ws", "renamed"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Error("the removed workstream's copy is still there")
+	}
+	if _, err := os.Stat(task.Path(renamed.Slug())); !os.IsNotExist(err) {
+		t.Error("the removed workstream's task file is still there")
+	}
+	if out := gitIn(t, WorktreePath(main, "api"), "branch", "--list", "task/*"); out != "" {
+		t.Errorf("task branches left: %s", out)
+	}
+}
+
+// Remade after its copy was dropped, with a repo that fails: the rollback
+// takes back only what it made — the branch holding the earlier work stays.
+func TestTaskWorkdir_RollbackKeepsEarlierWork(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	path, _ := TaskWorkdir(tr)
+	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "earlier work")
+	if err := DropTaskScratch(tr, path); err != nil {
+		t.Fatal(err)
+	}
+	os.RemoveAll(WorktreePath(main, "web"))
+	if _, err := TaskWorkdir(tr); err == nil {
+		t.Fatal("the remake should fail on web")
+	}
+	tk, _ := ShowTask(tr)
+	if got := gitIn(t, WorktreePath(main, "api"), "log", "-1", "--format=%s", "task/"+tk.ID); got != "earlier work" {
+		t.Errorf("the branch's work: %q", got)
+	}
+}
+
+// A copy that cannot be removed stays on record and keeps every branch.
+func TestCloseTask_FailedDropKeepsEverything(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	TaskWorkdir(tr)
+	elsewhere := t.TempDir()
+	UpdateTask(tr, func(tk *task.Task) error { tk.Scratch.Path = elsewhere; return nil })
+	res, err := CloseTask(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Task.Scratch.Path != elsewhere || len(res.Deleted) != 0 || len(res.Kept) != 2 || !strings.Contains(res.Kept[0], "could not be removed") {
+		t.Errorf("%+v", res)
+	}
+	if !branchIn(WorktreePath(main, "api"), "task/"+res.Task.ID) {
+		t.Error("a branch went while its copy may still be on it")
+	}
+}
+
+// A running task's copy is never trashed under it: close and the
+// workstream's removal refuse.
+func TestRunningTask_RefusesCloseAndRemoval(t *testing.T) {
+	main, other := taskStream(t)
+	prev := task.Alive
+	task.Alive = func(pid int) bool { return pid == 4242 }
+	t.Cleanup(func() { task.Alive = prev })
+	tr := addTask(t, other, "x")
+	UpdateTask(tr, func(tk *task.Task) error { return task.Claim(tk, 4242, "r", tk.Created, task.Alive) })
+
+	if _, err := CloseTask(tr); err == nil || !strings.Contains(err.Error(), "running") {
+		t.Errorf("close: %v", err)
+	}
+	if err := RemoveWorktree("ws", "other"); err == nil || !strings.Contains(err.Error(), "running") {
+		t.Errorf("rm workstream: %v", err)
+	}
+	if _, err := os.Stat(WorktreePath(other, "api")); err != nil {
+		t.Error("the refused removal took the checkout")
+	}
+	_ = main
+}
+
+// Removing a workstream keeps a handed task's unmerged branch.
+func TestRemoveWorktree_KeepsHandedWork(t *testing.T) {
+	main, other := taskStream(t)
+	tr := addTask(t, other, "x")
+	path, _ := TaskWorkdir(tr)
+	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "handed work")
+	HandTask(tr)
+	tk, _ := ShowTask(tr)
+	if err := RemoveWorktree("ws", "other"); err != nil {
+		t.Fatal(err)
+	}
+	if !branchIn(WorktreePath(main, "api"), "task/"+tk.ID) {
+		t.Error("handed, unmerged work was deleted with its workstream")
+	}
+}
+
+// An unhanded branch with work goes on close, and the output says how much.
+func TestCloseTask_CountsWhatItDeletes(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	path, _ := TaskWorkdir(tr)
+	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "one")
+	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "two")
+	res, _ := CloseTask(tr)
+	if len(res.Deleted) != 2 || !strings.Contains(res.Deleted[0], "2 commits not in the main checkout") || strings.Contains(res.Deleted[1], "commit") {
+		t.Errorf("deleted = %v", res.Deleted)
+	}
+}

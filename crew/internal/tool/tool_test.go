@@ -1,0 +1,49 @@
+package tool
+
+import (
+	"testing"
+
+	"github.com/FurlanLuka/crew/crew/internal/config"
+)
+
+func TestTools(t *testing.T) {
+	saved := config.ConfigDir
+	config.ConfigDir = t.TempDir()
+	t.Cleanup(func() { config.ConfigDir = saved })
+
+	if list, err := List(); err != nil || len(list) != 0 {
+		t.Fatalf("empty: %v %v", list, err)
+	}
+	review, err := Add("Review PR", "Review the open PR and list what to fix.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Add("review pr", "again"); err == nil {
+		t.Error("a duplicate name (any case) was added")
+	}
+	for _, bad := range [][2]string{{"", "p"}, {"x", " "}, {"a name far longer than any label should be", "p"}} {
+		if _, err := Add(bad[0], bad[1]); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	Add("Logs", "Read the last hour of logs.")
+
+	last := InTask
+	if got, err := Set("review pr", nil, nil, &last); err != nil || got.Last != InTask || got.ID != review.ID {
+		t.Errorf("set by name: %+v %v", got, err)
+	}
+	bogus := "elsewhere"
+	if _, err := Set(review.ID, nil, nil, &bogus); err == nil {
+		t.Error("--last=elsewhere accepted")
+	}
+	name := "Logs"
+	if _, err := Set(review.ID, &name, nil, nil); err == nil {
+		t.Error("renamed onto another tool's name")
+	}
+	if _, err := Remove(review.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := List(); len(list) != 1 || list[0].Name != "Logs" {
+		t.Errorf("left %+v", list)
+	}
+}

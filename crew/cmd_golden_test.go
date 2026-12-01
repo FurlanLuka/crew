@@ -12,6 +12,8 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/housekeeping"
 	"github.com/FurlanLuka/crew/crew/internal/project"
+	"github.com/FurlanLuka/crew/crew/internal/task"
+	"github.com/FurlanLuka/crew/crew/internal/tool"
 	"github.com/FurlanLuka/crew/crew/internal/transfer"
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
@@ -423,4 +425,40 @@ func errOf[T any](_ T, err error) string {
 		return ""
 	}
 	return err.Error()
+}
+
+func TestGoldenTasks(t *testing.T) {
+	handed := goldenAt.Add(time.Hour)
+	working := task.Task{
+		ID: "a1b2c3", N: 3, Title: "Fix the cart total", Body: "The total ignores the discount.",
+		Status: task.Working, Summary: "found it, writing the test",
+		Facts:   []task.Fact{{Label: "PR", Value: "#412"}},
+		Budget:  task.Budget{Limit: 5, Spent: 1.25, Run: 0.4},
+		Rounds:  task.Rounds{Count: 2},
+		Scratch: &task.Scratch{Path: "/Users/dev/.crew/tasks/scratch/a1b2c3", Branch: "task/a1b2c3", Repos: []string{"store-api", "store-front"}},
+		Session: "4f1c", Run: &task.Run{ID: "9e8d7c", Owner: 4242, Started: goldenAt},
+		From: "checkout-api/main", Handed: &handed,
+		Created: goldenAt, Updated: goldenAt,
+	}
+	closedAt := goldenAt.Add(2 * time.Hour)
+	report := task.Task{
+		ID: "d4e5f6", N: 1, Title: "store-front/main#2: Check the logs", Status: task.Done,
+		Summary: "no errors since the deploy", About: "store-front/main#2",
+		Created: closedAt, Updated: closedAt, Closed: &closedAt,
+	}
+	ref := workspace.Ref{Workspace: "store-front", Worktree: "main"}
+	checkGolden(t, "task-ls.json", []taskOut{outTask(ref, working), outTask(workspace.Ref{Workspace: "checkout-api", Worktree: "main"}, report)})
+	checkGolden(t, "task-close.json", struct {
+		Task     taskOut  `json:"task"`
+		Deleted  []string `json:"deleted_branches"`
+		Kept     []string `json:"kept_branches"`
+		Reported string   `json:"reported,omitempty"`
+	}{outTask(ref, working), []string{"store-api: task/a1b2c3"}, []string{"store-front: task/a1b2c3"}, "checkout-api/main"})
+}
+
+func TestGoldenTools(t *testing.T) {
+	checkGolden(t, "tool-ls.json", []tool.Tool{
+		{ID: "0a1b2c", Name: "Review PR", Prompt: "Review the open PR and list what to fix.", Last: tool.InTask},
+		{ID: "3d4e5f", Name: "Logs", Prompt: "Read the last hour of logs and say what is wrong."},
+	})
 }

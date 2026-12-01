@@ -1,0 +1,144 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/FurlanLuka/crew/crew/internal/project"
+	"github.com/FurlanLuka/crew/crew/internal/task"
+	"github.com/FurlanLuka/crew/crew/internal/workspace"
+)
+
+// taskFixture is the hook contract both sides read.
+type taskFixture struct {
+	Env         string              `json:"env"`
+	Commands    map[string][]string `json:"commands"`
+	CreateInput map[string]any      `json:"create_input"`
+	RemoveInput map[string]any      `json:"remove_input"`
+}
+
+func readTaskFixture(t *testing.T) taskFixture {
+	t.Helper()
+	data, err := os.ReadFile("../voiceos/test/fixtures/shared/task-hook.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f taskFixture
+	if err := json.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// withStdin feeds v as JSON on stdin for the length of the test.
+func withStdin(t *testing.T, v any) {
+	t.Helper()
+	data, _ := json.Marshal(v)
+	r, w, _ := os.Pipe()
+	w.Write(data)
+	w.Close()
+	prev := os.Stdin
+	os.Stdin = r
+	t.Cleanup(func() { os.Stdin = prev })
+}
+
+// The hook contract end to end: create prints the copy's folder alone on
+// stdout, remove takes it away — the task is CREW_TASK's whatever name Claude
+// chose.
+func TestTaskWorktreeHook_Contract(t *testing.T) {
+	tmp := cliConfig(t)
+	repo := filepath.Join(tmp, "repos", "api")
+	os.MkdirAll(repo, 0o755)
+	git(t, repo, "init", "-q", "-b", "main")
+	git(t, repo, "commit", "-q", "--allow-empty", "-m", "init")
+	project.Add(project.Project{Name: "api", Path: repo})
+	prevSpawn := workspace.SpawnRunner
+	workspace.SpawnRunner = func(ref workspace.Ref, job workspace.ProjectJob) error { return workspace.RunProjectSetup(ref, job) }
+	t.Cleanup(func() { workspace.SpawnRunner = prevSpawn })
+	ref := workspace.Ref{Workspace: "store", Worktree: "main"}
+	if err := workspace.AddWorkstream(ref, workspace.WorkstreamSpec{Repos: []workspace.ProjectSpec{{Name: "api"}}}, workspace.CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	tk, _ := workspace.AddTask(ref, workspace.NewTask{Title: "x"})
+
+	f := readTaskFixture(t)
+	if f.Env != "CREW_TASK" {
+		t.Fatalf("env = %s", f.Env)
+	}
+	t.Setenv(f.Env, ref.String()+"#1")
+
+	withStdin(t, f.CreateInput)
+	out, _ := runCLI(t, f.Commands["WorktreeCreate"], cmdTask)
+	path := strings.TrimSuffix(out, "\n")
+	if path != task.ScratchPath(tk.ID) || strings.Contains(path, "\n") {
+		t.Fatalf("create printed %q", out)
+	}
+	if _, err := os.Stat(filepath.Join(path, "api", ".git")); err != nil {
+		t.Fatal(err)
+	}
+
+	in := f.RemoveInput
+	in["worktree_path"] = path
+	withStdin(t, in)
+	if out, _ := runCLI(t, f.Commands["WorktreeRemove"], cmdTask); out != "" {
+		t.Errorf("remove printed %q", out)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Error("the copy is still there")
+	}
+}
+
+// A task's own session cannot raise its limits or lower its spend.
+func TestTaskLimits_RefusedUnderCrewTask(t *testing.T) {
+	t.Setenv("CREW_TASK", "store/main#1")
+	var budget float64
+	var rounds int
+	for _, flags := range []map[string][]string{{"budget": {"5"}}, {"rounds": {"3"}}} {
+		if err := readLimits(flags, &budget, &rounds); err == nil {
+			t.Errorf("%v accepted under CREW_TASK", flags)
+		}
+	}
+	t.Setenv("CREW_TASK", "")
+	if err := readLimits(map[string][]string{"budget": {"$5"}, "rounds": {"3"}}, &budget, &rounds); err != nil || budget != 5 || rounds != 3 {
+		t.Errorf("%v %v %v", budget, rounds, err)
+	}
+}
+
+func TestDefaultFrom(t *testing.T) {
+	target := workspace.Ref{Workspace: "store", Worktree: "main"}
+	local := func(s string) bool { return !strings.HasPrefix(s, "gone/") }
+	for _, tt := range []struct{ task, ref, want string }{
+		{"", "", ""},
+		{"", "store/main", ""},
+		{"", "store/search", "store/search"},
+		{"store/main#2", "store/main", "store/main#2"},
+		{"", "gone/main", ""},
+		{"gone/main#1", "store/search", "store/search"},
+	} {
+		t.Setenv("CREW_TASK", tt.task)
+		t.Setenv("CREW_REF", tt.ref)
+		if got := defaultFrom(target, local); got != tt.want {
+			t.Errorf("%+v: %q", tt, got)
+		}
+	}
+}
+
+func TestTaskRow(t *testing.T) {
+	row := taskRow(taskOut{Ref: "store/main#3", Task: task.Task{N: 3, Title: "Fix the cart", Status: task.NeedsYou}})
+	if row != "store/main#3\tneeds_you\tFix the cart\t-" {
+		t.Errorf("row = %q", row)
+	}
+}
+
+func TestTaskArgs(t *testing.T) {
+	pos, flags := taskArgs([]string{"store/main#1", "--fact=PR=#4", "--fact=CI=green", "--replace-facts", "--summary=a b"})
+	if strings.Join(pos, ",") != "store/main#1" || len(flags["fact"]) != 2 || flags["fact"][0] != "PR=#4" || flags["replace-facts"][0] != "true" || flags["summary"][0] != "a b" {
+		t.Errorf("%v %v", pos, flags)
+	}
+	if err := checkFlags(flags, "fact", "summary"); err == nil {
+		t.Error("an unknown flag passed")
+	}
+}

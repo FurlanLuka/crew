@@ -466,6 +466,10 @@ func RemoveWorktree(wsName, name string) error {
 	}
 
 	ref := Ref{Workspace: wsName, Worktree: name}
+	if err := refuseRunningTasks(ref); err != nil {
+		return err
+	}
+	closeTasksOf(ref)
 	removeWorktreeArtifacts(ref)
 	for _, wp := range ws.membersOf(name) {
 		cleanupWorktree(ref, wp)

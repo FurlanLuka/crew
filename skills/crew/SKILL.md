@@ -435,6 +435,38 @@ crew migrate [--dry-run] [--yes]
   `[{workspace, ref}]` (`[]` when there is nothing to migrate), the plan text on stderr;
   `--yes --json` is `{migrated: <n>}`, everything else on stderr.
 
+### Tasks and tools
+
+A task is a note, or an agent working beside a workstream's main session in a throwaway scratch
+copy (a git worktree of every repo on `task/<id>` from the main checkout's HEAD — no `.env`, no
+install, no ports; servers and installs belong to the main session). It is `<ref>#<n>`. Statuses:
+`not_started`, `working`, `waiting` (on something outside), `needs_you` (blocked on the
+developer), `done`. A task opened from another workstream's session reports back there as a done
+task when it closes; a report starts nothing. A task session has `CREW_TASK=<ref>#<n>` and cannot
+change its own `--budget`, `--rounds` or `--spent-run`.
+
+```
+crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>]   <ref>#<n>\t<status>\t<title>   --json: the task
+crew task ls [<ref>] [--all]                                       <ref>#<n>\t<status|closed>\t<title>\t<summary|->   --json: [task]
+crew task show <ref>#<n>                                           <ref>#<n>  <title> and its status block
+crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>]
+                                                                   Updated <ref>#<n>: <status>
+crew task start <ref>#<n> --owner=<pid> [--session=<id>]           Started <ref>#<n>: Working   (refused while a live run holds it, or at a limit)
+crew task stop <ref>#<n>                                           Stopped <ref>#<n>: <status>
+crew task hand <ref>#<n>                                           Task <ref>#<n> hands its work over: … (--json: {text, task})
+crew task close <ref>#<n>                                          Closed <ref>#<n>, the branches deleted and kept, and where it reported   --json: {task, deleted_branches, kept_branches, reported}
+crew task reopen <ref>#<n>                                         Reopened <ref>#<n>: Not started
+crew task worktree create|remove                                   create: <folder>   (a task session's WorktreeCreate/WorktreeRemove hook: JSON on stdin, CREW_TASK set)
+crew tool add <name> --prompt=<text>|-                             Added tool <name>
+crew tool ls                                                       <id>\t<name>\t<main|task|->\t<prompt's first line>   --json: [{id, name, prompt, last}]
+crew tool set <name|id> [--name=<n>] [--prompt=<text>|-] [--last=main|task]   Updated tool <name>
+crew tool rm <name|id>                                             Removed tool <name>
+```
+
+Closing a task trashes its copy and deletes `task/<id>` in each repo unless it was handed (`crew task
+hand`) and that branch is not merged yet. Removing a workstream closes its tasks; a repo with a live
+scratch copy cannot leave its workstream.
+
 ## 6. Dev servers
 
 ```

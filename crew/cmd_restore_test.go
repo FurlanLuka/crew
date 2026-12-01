@@ -87,6 +87,14 @@ func TestRestore_RoundTripLeavesTheTreeAsItWas(t *testing.T) {
 	if _, err := os.Stat(checkout); err != nil {
 		t.Fatalf("the 8.0 checkout was not made: %v", err)
 	}
+	tk, err := workspace.AddTask(ref, workspace.NewTask{Title: "a task in a scratch copy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scratch, err := workspace.TaskWorkdir(workspace.TaskRef{Ref: ref, N: tk.N})
+	if err != nil {
+		t.Fatal(err)
+	}
 	os.WriteFile(filepath.Join(tmp, "tools.json"), []byte(`[]`), 0o644)
 	// A note Voice OS wrote after the backup is the developer's: it stays.
 	os.MkdirAll(filepath.Join(tmp, "voiceos", "notes"), 0o755)
@@ -99,7 +107,10 @@ func TestRestore_RoundTripLeavesTheTreeAsItWas(t *testing.T) {
 	if plan.Version != "7.0.6" || len(plan.Checkouts) != 1 || plan.Checkouts[0].Repo != "api" || len(plan.Workstreams) != 1 || plan.Workstreams[0] != "ws/search" {
 		t.Fatalf("plan = %+v", plan)
 	}
-	if !containsAll(plan.Files.Delete, "schema.json", "tools.json") {
+	if plan.Scratch != 1 {
+		t.Errorf("plan counts %d scratch copies", plan.Scratch)
+	}
+	if !containsAll(plan.Files.Delete, "schema.json", "tools.json", "tasks/ws--search.json") {
 		t.Errorf("8.0-only files not removed: %v", plan.Files.Delete)
 	}
 
@@ -125,6 +136,12 @@ func TestRestore_RoundTripLeavesTheTreeAsItWas(t *testing.T) {
 	}
 	if out, _ := crewexec.RunGitCommand(repo, "branch", "--list", "crew/ws/search/api"); strings.TrimSpace(out) != "" {
 		t.Errorf("its branch survived: %q", out)
+	}
+	if _, err := os.Stat(scratch); !os.IsNotExist(err) {
+		t.Errorf("the task's scratch copy is still there: %v", err)
+	}
+	if out, _ := crewexec.RunGitCommand(repo, "worktree", "list"); strings.Contains(out, tk.ID) {
+		t.Errorf("git still lists the scratch copy:\n%s", out)
 	}
 	if _, err := os.Stat(filepath.Join(old, ".git")); err != nil {
 		t.Errorf("the checkout from before the backup was touched: %v", err)

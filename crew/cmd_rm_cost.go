@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/FurlanLuka/crew/crew/internal/app"
+	"github.com/FurlanLuka/crew/crew/internal/words"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
 )
 
@@ -22,8 +23,11 @@ func printRemovalCost(cost workspace.RemovalCost, err error) {
 	for _, c := range cost.Checkouts {
 		fmt.Println(costLine(c))
 	}
+	if cost.Tasks > 0 {
+		fmt.Fprintf(human, "closes %s (their scratch copies trashed, unhanded task branches deleted)\n", words.Count(cost.Tasks, "open task"))
+	}
 	if cost.Last {
-		fmt.Fprintln(human, "the last worktree goes only with its workspace — crew rm <workspace>")
+		fmt.Fprintln(human, "the project's last workstream — the project goes with it")
 	}
 }
 

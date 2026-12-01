@@ -9,6 +9,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
 	"github.com/FurlanLuka/crew/crew/internal/project"
+	"github.com/FurlanLuka/crew/crew/internal/task"
 )
 
 // RenameWorktree gives a worktree a new name: its directory, each
@@ -175,6 +176,9 @@ func strayEntries(from, to Ref) []string {
 func moveSlugArtifacts(from, to Ref) {
 	moveEvidence("setup", SetupDir(from.Slug()), SetupDir(to.Slug()))
 	moveEvidence("dev", dev.LogDir(from.Slug()), dev.LogDir(to.Slug()))
+	if err := task.Move(from.Slug(), to.Slug()); err != nil {
+		debug.Log("task", "rename: tasks of %s not moved: %v", from, err)
+	}
 	for _, ref := range []Ref{from, to} {
 		os.Remove(dev.RoutesFilePath(ref.Slug()))
 		os.Remove(PromptFilePath(ref))

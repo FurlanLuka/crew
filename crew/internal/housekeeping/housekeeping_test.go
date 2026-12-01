@@ -529,3 +529,40 @@ func TestCollect_ServerSessionKeepsItsRoute(t *testing.T) {
 		t.Errorf("server gone: its route is a leftover: %+v", got)
 	}
 }
+
+// Task leftovers: only a gone workstream's file with nothing open goes, and
+// only an unrecorded copy past the grace — none at all while a task file
+// cannot be read.
+func TestPlan_Tasks(t *testing.T) {
+	setupTestConfig(t)
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	old, young := now.Add(-2*time.Hour), now.Add(-10*time.Minute)
+	scratch := func(id string, recorded bool, at time.Time) Scratch {
+		return Scratch{Path: filepath.Join(config.ScratchDir(), id), Recorded: recorded, Modified: at}
+	}
+	s := State{
+		LiveSlugs: map[dev.Slug]bool{"ws--main": true},
+		TaskFiles: []TaskFile{
+			{Slug: "ws--main", Open: 2},
+			{Slug: "ws--gone", Open: 0},
+			{Slug: "ws--gone-open", Open: 1},
+		},
+		Scratch: []Scratch{scratch("orphan", false, old), scratch("young", false, young), scratch("recorded", true, old)},
+	}
+	var got []string
+	for _, a := range plan(s, now, KeepChecks) {
+		got = append(got, string(a.Kind)+" "+filepath.Base(a.Path))
+	}
+	if strings.Join(got, ", ") != "scratch orphan, tasks ws--gone.json" {
+		t.Errorf("plan = %v", got)
+	}
+
+	s.TaskFiles = append(s.TaskFiles, TaskFile{Slug: "ws--torn", Unreadable: true})
+	got = nil
+	for _, a := range plan(s, now, KeepChecks) {
+		got = append(got, string(a.Kind)+" "+filepath.Base(a.Path))
+	}
+	if strings.Join(got, ", ") != "tasks ws--gone.json" {
+		t.Errorf("with an unreadable file: %v", got)
+	}
+}
