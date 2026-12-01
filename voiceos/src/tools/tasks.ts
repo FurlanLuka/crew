@@ -69,7 +69,8 @@ const describeMatches = (matches: FoundTask[]): string =>
 	matches.map(({ task }) => `#${task.n} ${task.title}`).join(', ');
 
 // The task the words name: by its number ("task 7"), by words of its title ("the logs task"), or,
-// named neither way, the task on screen. A closed one is found too, so "close task 2" twice says so.
+// named neither way, the task on screen — unless the words name another workstream, whose task is
+// then asked about. A closed one is found too, so "close task 2" twice says so.
 const findTask = (state: State, input: Record<string, unknown>): Found<FoundTask> => {
 	const named = findWorkstream(state, input.workstream);
 
@@ -85,10 +86,23 @@ const findTask = (state: State, input: Record<string, unknown>): Found<FoundTask
 
 	if (number === null && !title) {
 		const task = screen && isTaskRef(screen) ? findListed(state, screen) : null;
+		const isNamedElsewhere =
+			readText(input.workstream) !== null && workstream !== null && task !== null
+				? baseRef(task.ref) !== workstream
+				: false;
 
-		return task
-			? { ok: true, value: task }
-			: { ok: false, result: fail('No task on screen: ask which task, in a few words.') };
+		if (task && !isNamedElsewhere) {
+			return { ok: true, value: task };
+		}
+
+		return {
+			ok: false,
+			result: fail(
+				workstream && isNamedElsewhere
+					? `Which of ${sayWorkstream(state, workstream)}'s tasks? ${describeOpen(state, workstream)} Ask in a few words.`
+					: 'No task on screen: ask which task, in a few words.',
+			),
+		};
 	}
 
 	if (number !== null) {
@@ -232,7 +246,8 @@ export const handTask = ({ state, input, toolContext }: TaskToolParams): ToolRes
 };
 
 // "Close task 2": crew trashes its scratch copy and decides its branches. One still working is
-// asked about first: closing stops its agent.
+// asked about first: closing stops its agent, and crew closes it once its run is released. Either
+// way "Closed" is said only when crew has closed it (state/tasks.ts reduceClosed).
 export const closeTask = ({ state, input, toolContext }: TaskToolParams): ToolResult => {
 	const found = findTask(state, input);
 
@@ -254,11 +269,13 @@ export const closeTask = ({ state, input, toolContext }: TaskToolParams): ToolRe
 		);
 	}
 
-	toolContext.dispatch({ type: 'task_close', ref });
+	const isWorking = status !== undefined && status !== 'stopped';
+
+	toolContext.dispatch({ type: 'task_close', ref, isSpoken: true });
 
 	return {
-		...succeed(`closed ${ref}; Voice OS said so: say nothing`),
-		reply: `Closed task ${task.n}: ${task.title}.`,
+		...succeed(`closing ${ref}; Voice OS says when crew has closed it, or why not: say nothing`),
+		reply: isWorking ? `Stopping task ${task.n}, then closing it.` : `Closing task ${task.n}.`,
 		recordAs: { name: 'close_task', input: { ...input, ref } },
 	};
 };

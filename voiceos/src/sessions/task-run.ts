@@ -1,7 +1,7 @@
 // What makes a task's session different from a workstream's main session: Claude Code's worktree
-// hooks hand it crew's scratch copy (test/fixtures/shared/task-hook.json is the contract), a
-// PreToolUse rule keeps installs and dev servers with the main session, and its orientation tells it
-// to enter that copy first. The rules are pure; the hooks only spawn crew.
+// hooks hand it crew's scratch copy (test/fixtures/shared/task-hook.json is the contract; the manager
+// asks the same command for the folder its Claude starts in), and a PreToolUse rule keeps installs
+// and dev servers with the main session. The rules are pure; the hooks only spawn crew.
 import type { HookCallbackMatcher, HookEvent, HookInput } from '@anthropic-ai/claude-agent-sdk';
 import { createLogger } from '../log.js';
 import { crewBinary } from '../crew/adapter.js';
@@ -63,41 +63,119 @@ const INSTALLS: { tool: string; verbs: string[] }[] = [
 	{ tool: 'composer', verbs: ['install', 'require'] },
 ];
 
+// Alone, these install.
+const INSTALLS_ALONE = new Set(['pnpm', 'yarn', 'bundle']);
+
+// crew's commands that touch the real checkout, its install or its servers.
+const CREW_REFUSED = new Set(['dev', 'setup', 'verify', 'fix']);
+
+// Flags that take the next word as their value (`pnpm -C store-api install`, `vite --port 3000`).
+const VALUE_FLAGS = new Set([
+	'-C',
+	'--prefix',
+	'--cwd',
+	'--dir',
+	'--filter',
+	'-F',
+	'-w',
+	'--workspace',
+	'--port',
+	'--host',
+	'--config',
+]);
+
+const SHELLS = new Set(['sh', 'bash', 'zsh']);
+const RUNNERS = new Set(['npx', 'bunx', 'pnpx']);
+const SCRIPT_TOOLS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
+const DEV_SCRIPTS = new Set(['dev', 'start', 'serve']);
+
+// The words after a tool's leading flags and their values.
+const skipFlags = (words: string[]): string[] => {
+	let at = 0;
+
+	while (at < words.length && (words[at] as string).startsWith('-')) {
+		const flag = words[at] as string;
+
+		at += !flag.includes('=') && VALUE_FLAGS.has(flag) ? 2 : 1;
+	}
+
+	return words.slice(at);
+};
+
 const isRefusedCommand = (words: string[]): boolean => {
-	const [tool, verb, next] = words;
+	const [tool, ...rest] = words;
 	const name = tool?.split('/').pop();
 
 	if (!name) {
 		return false;
 	}
 
-	// yarn alone installs; python -m pip install is pip.
-	if (name === 'yarn' && verb === undefined) {
-		return true;
+	// sh -c "…", bash -lc '…': the command inside (already split at its separators).
+	if (SHELLS.has(name)) {
+		const at = rest.findIndex((word) => /^-[a-z]*c[a-z]*$/.test(word));
+
+		return at >= 0 && isRefusedCommand(rest.slice(at + 1));
 	}
 
-	if ((name === 'python' || name === 'python3') && verb === '-m') {
-		return isRefusedCommand(words.slice(2));
+	// npx vite, python -m pip install: the tool they run.
+	if (RUNNERS.has(name)) {
+		return isRefusedCommand(skipFlags(rest));
 	}
 
-	if (name === 'go' && verb === 'mod' && next === 'download') {
-		return true;
+	if ((name === 'python' || name === 'python3') && rest[0] === '-m') {
+		return isRefusedCommand(rest.slice(1));
 	}
 
-	if (name === 'crew' && verb === 'dev') {
-		return true;
+	const args = skipFlags(rest);
+	const [verb, next] = args;
+
+	if (name === 'vite') {
+		return verb === undefined || verb === 'dev' || verb === 'serve';
 	}
 
-	return INSTALLS.some((install) => install.tool === name && install.verbs.includes(verb ?? ''));
+	if (verb === undefined) {
+		return INSTALLS_ALONE.has(name);
+	}
+
+	if (name === 'crew') {
+		return CREW_REFUSED.has(verb);
+	}
+
+	if (name === 'next') {
+		return verb === 'dev';
+	}
+
+	if (name === 'go') {
+		return verb === 'mod' && next === 'download';
+	}
+
+	if (SCRIPT_TOOLS.has(name)) {
+		// npm run dev, pnpm dev, npm start: the dev server, the main session's. npm runs only start
+		// without run.
+		const isRun = verb === 'run' || verb === 'run-script';
+		const script = isRun ? skipFlags(args.slice(1))[0] : verb;
+
+		if (script && DEV_SCRIPTS.has(script) && (isRun || name !== 'npm' || script === 'start')) {
+			return true;
+		}
+
+		// pnpm exec vite, yarn dlx next dev, bun x vite.
+		if (verb === 'exec' || verb === 'dlx' || verb === 'x') {
+			return isRefusedCommand(skipFlags(args.slice(1)));
+		}
+	}
+
+	return INSTALLS.some((install) => install.tool === name && install.verbs.includes(verb));
 };
 
-// Why a task session may not run a Bash command, or null when it may: installs and crew's dev
-// servers belong to the main session, whose checkout has the .env, the ports and the install. Pure.
+// Why a task session may not run a Bash command, or null when it may: installs, dev servers and
+// crew's commands on the real checkout belong to the main session, whose checkout has the .env, the
+// ports and the install. Pure.
 export const refuseInTask = (command: string): string | null =>
 	splitCommands(command).some((part) => isRefusedCommand(readWords(part))) ? IN_TASK_REFUSAL : null;
 
-// Told to the task's Claude on every start, after crew's orientation: it is a task, its copy is
-// entered first, and how it reports. Constant per task, so a resumed task reads the same prompt.
+// Told to the task's Claude on every start, after crew's orientation: it is a task, it works in its
+// copy, and how it reports. Constant per task, so a resumed task reads the same prompt.
 export interface TaskBriefing {
 	ref: string;
 	id: string;
@@ -108,12 +186,42 @@ export const buildTaskOrientation = ({ ref, id, isRepoless }: TaskBriefing): str
 	[
 		`You are task ${ref} of this workstream, not its main session. You work beside it and hand your result back.`,
 		isRepoless
-			? 'This workstream has no repos: work in its folder, where you are.'
-			: `Before anything else, enter your scratch copy: call EnterWorktree with name "${id}". It is a git worktree of every repo on branch task/${id}, from the main checkout's HEAD — no .env, no install, no ports. Commit your work there.`,
+			? 'This workstream has no repos: you work in its folder, where you are.'
+			: `You work in your scratch copy, the folder you start in: a git worktree of every repo on branch task/${id}, from the main checkout's HEAD — no .env, no install, no ports. Commit your work there; the real checkouts are the main session's.`,
 		'Installs, dev servers (crew dev) and the real checkout belong to the main session: ask it with ask_main when you need one of them.',
 		'Keep your status block current with set_status (status, one sentence, label/value lines such as a PR or a branch). When the work is done, set_status done and hand_over: the main session gets your status and branch as information.',
 		'Work for another workstream is open_task there, never done here.',
 	].join('\n');
+
+// What a task's status says when Claude Code stopped its run at the budget.
+export const BUDGET_STOP_SUMMARY = 'Stopped: its budget for this run is spent';
+
+// A run's spend, read off the SDK's total_cost_usd: a running total for the query, so the latest
+// one is what it cost, never a sum of them. A resumed conversation's total goes on from what it had
+// spent before (base); a total that drops (a /clear, a conversation that could not be resumed)
+// starts over, what came before it kept (banked). A zeroed total (a crash, an interrupt) says
+// nothing. Pure.
+export interface RunSpend {
+	banked: number;
+	base: number;
+	last: number;
+}
+
+export const startRunSpend = (base = 0): RunSpend => ({ banked: 0, base, last: base });
+
+export const addCostTotal = (spend: RunSpend, total: number): RunSpend => {
+	if (!(total > 0)) {
+		return spend;
+	}
+
+	return total < spend.last
+		? { banked: spend.banked + spend.last - spend.base, base: 0, last: total }
+		: { ...spend, last: total };
+};
+
+// Rounded to the cent's hundredth: crew keeps dollars, and a float's tail is noise.
+export const readRunSpent = ({ banked, base, last }: RunSpend): number =>
+	Math.round((banked + last - base) * 10_000) / 10_000;
 
 export type SpawnCrew = (
 	args: string[],

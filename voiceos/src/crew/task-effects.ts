@@ -1,6 +1,7 @@
 // The reducer's task and tool commands, run: each on its workstream's machine through Set up's door
 // (a remote's link runs it there), its result reported back as crew_task_done. Tools are this
-// machine's and refresh_tools lists them again.
+// machine's: listed again on refresh_tools and with every worktree refresh (the poll included), so
+// a tool added with crew tool add outside the page shows without a restart.
 import { createLogger } from '../log.js';
 import { LOCAL_MACHINE, readMachine } from '../shared/machine-ref.js';
 import type { Observation } from '../shared/protocol.js';
@@ -39,18 +40,32 @@ export const readReply = (
 			};
 };
 
-export const createTaskEffects =
-	({ runSetupCommand, dispatch, listTools }: CreateTaskEffectsParams) =>
-	async (effect: Effect): Promise<void> => {
-		if (effect.type === 'refresh_tools') {
-			try {
-				dispatch({ type: 'tools', tools: await listTools() });
-			} catch (error) {
-				// An older crew has no tools: none, never a broken page.
-				log.debug('tools not listed', { error: String(error) });
-			}
+export const createTaskEffects = ({
+	runSetupCommand,
+	dispatch,
+	listTools,
+}: CreateTaskEffectsParams) => {
+	// What was dispatched last: an unchanged listing is not sent again on every poll.
+	let listed: string | null = null;
 
-			return;
+	const refreshTools = async (): Promise<void> => {
+		try {
+			const tools = await listTools();
+			const text = JSON.stringify(tools);
+
+			if (text !== listed) {
+				listed = text;
+				dispatch({ type: 'tools', tools });
+			}
+		} catch (error) {
+			// An older crew has no tools: none, never a broken page.
+			log.debug('tools not listed', { error: String(error) });
+		}
+	};
+
+	return async (effect: Effect): Promise<void> => {
+		if (effect.type === 'refresh_tools' || effect.type === 'refresh_worktrees') {
+			return refreshTools();
 		}
 
 		if (effect.type !== 'crew_task') {
@@ -75,3 +90,4 @@ export const createTaskEffects =
 			next: effect.next,
 		});
 	};
+};

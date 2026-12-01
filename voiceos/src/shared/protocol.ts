@@ -300,6 +300,9 @@ export interface Session {
 	peerRuns: PeerRun[];
 	// The running turn handles an instruction: its end is reported aloud.
 	reportOwed: boolean;
+	// A task stopped to be closed: crew closes it once its claim is released (task_released).
+	// isSpoken: the developer asked by voice, and hears whether it closed.
+	closeWhenReleased?: { isSpoken: boolean };
 	// The session's own spoken lines already said this turn, so none is said twice.
 	spokenInTurn: string[];
 	// Which message the running turn is working on: a continuation or a redirect replaces it.
@@ -782,7 +785,8 @@ export type Action =
 //                                               session in the workstream folder; a limit refuses
 //   task_stop       {ref}                       stops its session (crew task stop)
 //   task_close      {ref}                       crew task close: copy trashed, branches decided,
-//                                               its report delivered (another machine's by the main)
+//                                               its report delivered (another machine's by the main);
+//                                               a running one is stopped first, closed once released
 //   task_hand       {ref}                       crew task hand; the text goes to the main session
 //                                               as information, never an instruction
 //   task_reopen     {ref}                       crew task reopen
@@ -798,7 +802,8 @@ export type TaskAction =
 	| { type: 'task_add'; workstream: string; title: string; body?: string }
 	| { type: 'task_start'; ref: string }
 	| { type: 'task_stop'; ref: string }
-	| { type: 'task_close'; ref: string }
+	// isSpoken: asked by voice; whether it closed is said aloud.
+	| { type: 'task_close'; ref: string; isSpoken?: true }
 	| { type: 'task_hand'; ref: string }
 	| { type: 'task_reopen'; ref: string }
 	| { type: 'task_set_status'; ref: string; status: TaskStatus; summary?: string }
@@ -841,7 +846,9 @@ export type CrewTaskNext =
 	// The closed task is marked delivered: the report is done.
 	| { kind: 'report_marked'; key: string }
 	// A session's open_task call: its answer.
-	| { kind: 'answer'; ref: string; id: string };
+	| { kind: 'answer'; ref: string; id: string }
+	// crew task close: said aloud when it was asked by voice.
+	| { kind: 'closed'; isSpoken: boolean };
 
 export type Observation =
 	// What the server observes: never sent by a client.
@@ -890,8 +897,11 @@ export type Observation =
 	| {
 			type: 'turn_ended';
 			ref: string;
+			// The SDK's running total for the session's query (total_cost_usd), not this turn's cost.
 			costUsd: number;
 			text: string;
+			// Claude Code ended the turn at the run's maxBudgetUsd.
+			isBudgetSpent?: true;
 			turnId?: string;
 			head?: string | null;
 	  }
@@ -1006,6 +1016,8 @@ export type Observation =
 	| { type: 'task_handed'; ref: string; text: string }
 	// crew refused a task's start (a limit, a live run elsewhere): it does not run.
 	| { type: 'task_start_refused'; ref: string; reason: string }
+	// A task's claim was released (crew task stop ran, or gave up): a close waiting for it goes on.
+	| { type: 'task_released'; ref: string }
 	// A held /clear or /compact went unanswered for COMMAND_TTL_MS.
 	| { type: 'command_expired'; askId: string }
 	// A request between sessions, or the developer's Allow for one, ran out of time.

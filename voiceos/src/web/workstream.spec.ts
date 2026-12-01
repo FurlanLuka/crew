@@ -264,9 +264,11 @@ describe("Home's projects", () => {
 		const withSession = stateOf();
 		withSession.sessions['store/checkout#3'] = session('store/checkout#3');
 
+		// The plain session is counted apart, as the machine card does: it is no project's workstream.
 		expect(describeHomeLead(withSession)).toBe(
-			'4 workstreams in 2 projects. One thing waits on you.',
+			'3 workstreams in 2 projects, and 1 plain session. One thing waits on you.',
 		);
+		expect(describeHomeLead(stateOf({ order: ['chat/3fa9c1'] }))).toBe('1 plain session.');
 		expect(describeHomeLead(stateOf({ order: [] }))).toBe('No workstreams yet.');
 	});
 

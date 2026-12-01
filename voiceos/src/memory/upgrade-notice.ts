@@ -45,20 +45,45 @@ const readGroupNames = (file: string): string[] => {
 };
 
 export interface ReadUpgradeNoticeParams {
-	// Written once the notice is made: it is never made again.
+	// Holds the notice until it is read: a restart before the developer opens the page (a dev push
+	// restarts twice) must not lose it.
 	markerFile: string;
 	sessionsFile: string;
 	groupsFile: string;
 }
 
-// The notice for this start, once: the marker is written whether or not there was anything to say.
+interface Marker {
+	shown: string;
+	text: string | null;
+	dismissed: boolean;
+}
+
+const readMarker = (file: string): Marker | null => {
+	try {
+		const saved = JSON.parse(readFileSync(file, 'utf8')) as Partial<Marker>;
+
+		return {
+			shown: String(saved.shown ?? ''),
+			text: typeof saved.text === 'string' ? saved.text : null,
+			// A marker without the field is the first version's, written when the notice was made.
+			dismissed: saved.dismissed ?? saved.text === undefined,
+		};
+	} catch {
+		return null;
+	}
+};
+
+// The notice for this start: made once, on the first 8.0 start, then said on every start until it
+// is dismissed.
 export const takeUpgradeNotice = ({
 	markerFile,
 	sessionsFile,
 	groupsFile,
 }: ReadUpgradeNoticeParams): string | null => {
 	if (existsSync(markerFile)) {
-		return null;
+		const marker = readMarker(markerFile);
+
+		return marker && !marker.dismissed ? marker.text : null;
 	}
 
 	const notice = describeUpgrade({
@@ -67,10 +92,29 @@ export const takeUpgradeNotice = ({
 	});
 
 	try {
-		writeJsonAtomic(markerFile, { shown: new Date().toISOString() });
+		writeJsonAtomic(markerFile, {
+			shown: new Date().toISOString(),
+			text: notice,
+			dismissed: notice === null,
+		});
 	} catch (error) {
 		log.warn('upgrade notice not recorded', { error: String(error) });
 	}
 
 	return notice;
+};
+
+// The developer read it: never said again.
+export const dismissUpgradeNotice = (markerFile: string): void => {
+	const marker = readMarker(markerFile);
+
+	try {
+		writeJsonAtomic(markerFile, {
+			shown: marker?.shown ?? new Date().toISOString(),
+			text: marker?.text ?? null,
+			dismissed: true,
+		});
+	} catch (error) {
+		log.warn('upgrade notice dismissal not recorded', { error: String(error) });
+	}
 };

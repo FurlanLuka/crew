@@ -37,7 +37,7 @@ import { persistOnboarded } from './memory/onboarded.js';
 import { followSpeechOff, followVoiceOff } from './speech/voice-off.js';
 import { resolveClaudeBin, isCompiled } from './sessions/claude-bin.js';
 import { createTaskEffects } from './crew/task-effects.js';
-import { takeUpgradeNotice } from './memory/upgrade-notice.js';
+import { dismissUpgradeNotice, takeUpgradeNotice } from './memory/upgrade-notice.js';
 import { SessionManager, connectStore } from './sessions/manager.js';
 import { type SecretCopy, startSecretSweep } from './sessions/secrets.js';
 import { loadTranscript, restoreHistory } from './sessions/history.js';
@@ -433,6 +433,8 @@ const hadSavedView = persistView({ store, file: paths.viewFile });
 const pollTimer = setInterval(async () => {
 	machines.loadMachines();
 	await machines.refreshWorktrees();
+	// Tools on the same cadence: one added with crew tool add from a terminal shows without a restart.
+	await taskEffects({ type: 'refresh_tools' });
 	await machines.monitorDevServers();
 }, WORKTREE_POLL_MS);
 
@@ -447,14 +449,14 @@ const runSetupCommand = createSetupRunner({
 });
 
 // Tasks and tools: the reducer's crew commands, on the workstream's machine.
-store.onEffect(
-	createTaskEffects({
-		runSetupCommand,
-		dispatch: (input) => store.dispatch(input),
-		listTools: () => crew.listTools(),
-	}),
-);
-store.dispatch({ type: 'tools', tools: await crew.listTools().catch(() => []) });
+const taskEffects = createTaskEffects({
+	runSetupCommand,
+	dispatch: (input) => store.dispatch(input),
+	listTools: () => crew.listTools(),
+});
+
+store.onEffect(taskEffects);
+await taskEffects({ type: 'refresh_tools' });
 
 // Before the active set is read: a 7.x groups.json is read for the notice, then never again.
 const upgradeNotice = takeUpgradeNotice({
@@ -465,6 +467,13 @@ const upgradeNotice = takeUpgradeNotice({
 
 if (upgradeNotice) {
 	store.dispatch({ type: 'upgrade_notice', text: upgradeNotice });
+
+	const unsubscribe = store.subscribe((_stamped, state) => {
+		if (state.upgradeNotice === null) {
+			dismissUpgradeNotice(join(paths.voiceDir, 'upgrade-8.json'));
+			unsubscribe();
+		}
+	});
 }
 
 const phones = createPhones({ phonesFile: paths.phonesFile, seenFile: paths.phonesSeenFile });

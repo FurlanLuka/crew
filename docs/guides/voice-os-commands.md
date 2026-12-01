@@ -369,9 +369,13 @@ instruction: it tells you what came back and merges only when you ask it to.
 
 - "Close task 2." · "Close this task." · "We're done with the logs task."
 
-**What happens:** "Closed task 2: Look at the slow logs." crew removes its scratch copy and deletes
-its branch, unless the task was handed over and the branch isn't merged yet. If the task is still
-working you are asked first. "Close crew main" names a session, not a task: that deactivates it.
+**What happens:** "Closing task 2.", then "Closed task 2: Look at the slow logs." once crew has
+done it, or why it didn't. crew removes its scratch copy and deletes its branch, unless the task was
+handed over and the branch isn't merged yet. If the task is still working you are asked first; on
+"close it anyway" you hear "Stopping task 2, then closing it.", its agent stops, and crew closes it
+once the run is released. On a task's screen, "close this task" is that task, unless you name
+another workstream: then Voice OS asks which of its tasks. "Close crew main" names a session, not a
+task: that deactivates it.
 
 ### Run a saved tool — `run_tool`
 

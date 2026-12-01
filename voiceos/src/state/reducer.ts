@@ -43,6 +43,7 @@ import {
 	reduceCrewTaskDone,
 	reduceTaskAction,
 	reduceTaskStartRefused,
+	reduceTaskReleased,
 } from './tasks.js';
 import type { SetupCommand } from '../crew/commands.js';
 import { findRedirectAsk, isRedirectInput, queueHeldRedirect, reduceRedirect } from './redirect.js';
@@ -857,7 +858,9 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 				lineBeforeAsk: null,
 				askedByLine: null,
 				currentSendId: null,
-				costUsd: current.costUsd + input.costUsd,
+				// The SDK's running total, not this turn's cost: the latest is what the session cost. A
+				// zeroed one (an interrupt, a crash) says nothing.
+				costUsd: input.costUsd > 0 ? input.costUsd : current.costUsd,
 				lastTurnId: input.turnId ?? current.lastTurnId,
 				// A foreground sub-agent blocks the turn's tool call, so the turn's end is its end too.
 				subagents: current.subagents.filter((subagent) => subagent.isBackground),
@@ -1179,6 +1182,8 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 			return reduceCrewTaskDone(state, input, stamped);
 		case 'task_handed':
 			return handTo(state, { from: input.ref, to: baseRef(input.ref), text: input.text, stamped });
+		case 'task_released':
+			return reduceTaskReleased(state, input, stamped);
 		case 'task_start_refused':
 			return reduceTaskStartRefused(state, input, stamped);
 

@@ -390,6 +390,7 @@ export const mapMessage = (
 					ref,
 					costUsd: message.total_cost_usd ?? 0,
 					text: readString(message.result),
+					...(message.subtype === 'error_max_budget_usd' ? { isBudgetSpent: true as const } : {}),
 				},
 			];
 

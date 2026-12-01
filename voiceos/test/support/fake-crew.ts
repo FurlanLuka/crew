@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CrewFailureReason, SetupReply, RunSetupCommand } from '../../src/crew/api.js';
 import { type SetupCommand, traitsOf } from '../../src/crew/commands.js';
-import { LOCAL_MACHINE } from '../../src/shared/machine-ref.js';
+import { LOCAL_MACHINE, baseRef, taskNumberOf } from '../../src/shared/machine-ref.js';
+import type { TaskInfo } from '../../src/shared/tasks.js';
 import type {
 	CrewBackup,
 	CrewIssue,
@@ -132,6 +133,9 @@ export interface FakeMachine {
 	worktreesDir: string;
 	// crew ls backups, newest first.
 	backups: CrewBackup[];
+	// Each workstream's tasks, by its ref here: what task add, set --reported and ls see. Only the
+	// report delivery's commands are modelled; the rest answer unhandled.
+	tasks: Record<string, TaskInfo[]>;
 }
 
 interface MachineFailure {
@@ -198,6 +202,7 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			chats: [],
 			flatWorkspaces: [],
 			installSteps: {},
+			tasks: {},
 			worktreesDir: '/w',
 			backups: [],
 		};
@@ -249,6 +254,7 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 		chats: readGolden<FakeChat[]>('ls-chats.json'),
 		flatWorkspaces: [],
 		installSteps: {},
+		tasks: {},
 		worktreesDir: '/w',
 		backups: readGolden<CrewBackup[]>('ls-backups.json'),
 	};
@@ -1773,13 +1779,72 @@ export const createFakeCrew = ({
 				return machine.backups.some((row) => row.id === command.backup)
 					? said(`Restoring ${command.backup} in the background (tmux session crew-restore).`)
 					: refuse(`no backup ${command.backup} (crew ls backups)`);
+			// A report's delivery (state/tasks.ts deliverReports): crew's AddTask returns the report of
+			// the same closing instead of adding a second, so a retry is safe.
+			case 'task_add': {
+				const tasks = machine.tasks[command.ref] ?? [];
+				const existing = command.about
+					? tasks.find(
+							(task) =>
+								task.about === command.about &&
+								command.about_closed !== undefined &&
+								task.closed === command.about_closed,
+						)
+					: undefined;
+				const at = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
+				const added: TaskInfo = existing ?? {
+					n: tasks.reduce((last, task) => Math.max(last, task.n), 0) + 1,
+					id: `t${tasks.length + 1}`,
+					title: command.title,
+					...(command.body ? { body: command.body } : {}),
+					status: command.done ? 'done' : 'not_started',
+					...(command.summary ? { summary: command.summary } : {}),
+					budget: { spent: 0 },
+					rounds: { count: 0 },
+					...(command.about ? { about: command.about } : {}),
+					created: at,
+					updated: at,
+					// Kept as the closing it reports, the way crew's FindReport matches it.
+					...(command.done ? { closed: command.about_closed ?? at } : {}),
+				};
+
+				if (!existing) {
+					machine.tasks[command.ref] = [...tasks, added];
+				}
+
+				return {
+					kind: 'ran',
+					result: {
+						code: 0,
+						stdout: `${command.ref}#${added.n}\t${added.status}\t${added.title}\n`,
+						stderr: '',
+					},
+				};
+			}
+			case 'task_set': {
+				const n = taskNumberOf(command.ref);
+				const task = machine.tasks[baseRef(command.ref)]?.find((listed) => listed.n === n);
+
+				if (!task) {
+					return refuse(`no task ${command.ref}`);
+				}
+
+				if (command.reported && task.report) {
+					task.report = { ...task.report, pending: false };
+				}
+
+				return said(`Updated ${command.ref}`);
+			}
+			case 'task_ls':
+				return json(
+					Object.entries(machine.tasks)
+						.filter(([ref]) => !command.ref || ref === command.ref)
+						.flatMap(([ref, tasks]) => tasks.map((task) => ({ ref: `${ref}#${task.n}`, ...task }))),
+				);
 			// No TS reader: crew's goldens for these are Go-only.
 			case 'fix':
 			case 'doctor':
-			// Tasks and tools are Voice OS's, not Set up's: its own tests stub crew for them.
-			case 'task_ls':
-			case 'task_add':
-			case 'task_set':
+			// The rest of tasks and tools are Voice OS's own: its tests stub crew for them.
 			case 'task_start':
 			case 'task_stop':
 			case 'task_hand':

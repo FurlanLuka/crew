@@ -14,7 +14,10 @@ import type {
 } from '../shared/protocol.js';
 import type { HandsEffect } from './mapping.js';
 import type { SetupCommand } from '../crew/commands.js';
-import { TASK_STATUSES } from '../shared/tasks.js';
+import { TASK_STATUSES, type TaskInfo } from '../shared/tasks.js';
+import { createLogger } from '../log.js';
+
+const log = createLogger('remote');
 
 // Both ends of a link: the main pings this often, and either end gives up on a side this silent
 // (an SSH link can look open long after the network under it went).
@@ -161,6 +164,7 @@ export const REMOTE_OBSERVATIONS = new Set<Observation['type']>([
 	'session_notice',
 	'task_handed',
 	'task_start_refused',
+	'task_released',
 ]);
 
 const looseObject = z.object({}).passthrough();
@@ -177,6 +181,29 @@ const taskSchema = looseObject.extend({
 	report: z.object({ to: z.string().max(400), pending: z.boolean() }).optional(),
 	closed: z.string().max(60).optional(),
 });
+// A task Voice OS cannot read (a status from a newer crew, a field missing) is left out, said in the
+// log: never the whole snapshot, or that machine would not connect at all.
+const tasksSchema = z
+	.array(z.unknown())
+	.max(500)
+	.transform((tasks) =>
+		tasks.flatMap((task) => {
+			const parsed = taskSchema.safeParse(task);
+
+			if (parsed.success) {
+				return [parsed.data as unknown as TaskInfo];
+			}
+
+			const n = (task as { n?: unknown } | null)?.n;
+
+			log.warn('remote task skipped', {
+				n: typeof n === 'number' ? n : null,
+				issue: parsed.error.issues[0]?.path.join('.') ?? 'unknown',
+			});
+
+			return [];
+		}),
+	);
 const worktreeSchema = z.object({
 	ref: z.string().min(1).max(200),
 	label: z.string().max(200),
@@ -189,7 +216,7 @@ const worktreeSchema = z.object({
 	// 8.0: the workstream's folder and its tasks. Absent from an older remote.
 	root: z.string().max(4000).optional(),
 	isRepoless: z.literal(true).optional(),
-	tasks: z.array(taskSchema).max(500).optional(),
+	tasks: tasksSchema.optional(),
 });
 
 const snapshotSchema = z.object({

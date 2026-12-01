@@ -1,5 +1,5 @@
 {
-	"note": "The contract of a task session's worktree hooks. Voice OS (sessions/manager.ts) registers command hooks that run crew with these arguments and CREW_TASK=<ref>#<n> in the environment; crew/cmd_task.go cmdTaskWorktree reads the hook's JSON on stdin. create answers with the folder to work in, alone on stdout (a command hook's answer); remove answers nothing. The task is always CREW_TASK, never the name Claude picked.",
+	"note": "The contract of a task session's worktree hooks. Voice OS (sessions/manager.ts) registers command hooks that run crew with these arguments and CREW_TASK=<ref>#<n> in the environment, and runs create itself (stdin {}) before the task's Claude starts, which starts in the folder it prints; crew/cmd_task.go cmdTaskWorktree reads the hook's JSON on stdin. create answers with the folder to work in, alone on stdout (a command hook's answer); remove answers nothing. The task is always CREW_TASK, never the name Claude picked.",
 	"env": "CREW_TASK",
 	"commands": {
 		"WorktreeCreate": ["task", "worktree", "create"],

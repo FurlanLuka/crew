@@ -1,7 +1,8 @@
 // Tasks and tools in the reducer. crew owns every record: an action here only runs a crew command
 // (effect crew_task, on the workstream's machine) and the next listing shows what it did. A task's
 // session is a Session like any other, at <ref>#<n>, kept out of state.order (the worktree list) and
-// out of the active set: it runs when it is started, in its workstream's folder.
+// out of the active set: it runs when it is started, in the folder crew gives it (its scratch copy;
+// a repo-less workstream's own folder).
 import {
 	baseRef,
 	isTaskRef,
@@ -220,7 +221,32 @@ export const reduceTaskAction = (
 			};
 		}
 
-		case 'task_close':
+		case 'task_close': {
+			const unknown = refuseUnknownTask(state, input.ref, stamped);
+
+			if (unknown) {
+				return unknown;
+			}
+
+			const isSpoken = Boolean(input.isSpoken);
+
+			// crew never closes a task whose run is live (its copy would go under it): the session
+			// stops first, and the close goes once its claim is released.
+			if (state.sessions[input.ref] && state.sessions[input.ref]?.status !== 'stopped') {
+				const stopped = stopWorker(state, input.ref);
+
+				return {
+					state: updateSession(stopped.state, input.ref, (session) => ({
+						...session,
+						closeWhenReleased: { isSpoken },
+					})),
+					effects: stopped.effects,
+				};
+			}
+
+			return { state, effects: [closeTask(id, input.ref, isSpoken)] };
+		}
+
 		case 'task_hand':
 		case 'task_reopen': {
 			const unknown = refuseUnknownTask(state, input.ref, stamped);
@@ -311,6 +337,38 @@ export const reduceTaskAction = (
 			return withoutEffects({ ...state, upgradeNotice: null });
 	}
 };
+
+const closeTask = (id: string, ref: string, isSpoken: boolean): Effect =>
+	crewTask({
+		id,
+		ref,
+		command: { type: 'task_close', ref: toLocalRef(ref) },
+		next: { kind: 'closed', isSpoken },
+	});
+
+// A close waiting for the task's claim to go (task_close of a running task): it goes now. Also
+// when the stopped start never claimed it.
+const closeWaiting = (state: State, ref: string, stamped: Stamped): ReducerResult => {
+	const waiting = state.sessions[ref]?.closeWhenReleased;
+
+	if (!waiting) {
+		return withoutEffects(state);
+	}
+
+	const cleared = updateSession(state, ref, (session) => {
+		const { closeWhenReleased: _done, ...rest } = session;
+
+		return rest;
+	});
+
+	return { state: cleared, effects: [closeTask(stamped.id, ref, waiting.isSpoken)] };
+};
+
+export const reduceTaskReleased = (
+	state: State,
+	input: Extract<Input, { type: 'task_released' }>,
+	stamped: Stamped,
+): ReducerResult => closeWaiting(state, input.ref, stamped);
 
 // Starts a task's session: its first run on the task itself (fallback: what a tool's new task holds
 // before the listing has it), a later one waiting for the developer's words.
@@ -485,6 +543,10 @@ export const reduceCrewTaskDone = (
 		};
 	}
 
+	if (next.kind === 'closed') {
+		return reduceClosed(state, input, next.isSpoken, stamped);
+	}
+
 	if (!input.ok) {
 		const reason = input.error ?? 'crew failed';
 
@@ -509,6 +571,30 @@ export const reduceCrewTaskDone = (
 	}
 
 	return { state, effects: refreshAfter(input) };
+};
+
+// crew's answer to a close: asked by voice, the developer hears whether it closed, only now.
+const reduceClosed = (
+	state: State,
+	input: CrewTaskDone,
+	isSpoken: boolean,
+	stamped: Stamped,
+): ReducerResult => {
+	const n = taskNumberOf(input.ref);
+	const title = findTask(state.tasks, input.ref)?.title;
+	const reason = input.error ?? 'crew failed';
+	const noticed = input.ok ? state : noticeOn(state, input.ref, `crew: ${reason}`, stamped);
+	const text = input.ok
+		? `Closed task ${n}${title ? `: ${title}` : ''}.`
+		: `Task ${n} is not closed: ${reason}.`;
+
+	return {
+		state: noticed,
+		effects: [
+			...(isSpoken ? [{ type: 'speak' as const, text, source: 'kernel' as const }] : []),
+			...refreshAfter(input),
+		],
+	};
 };
 
 interface HandToParams {
@@ -554,9 +640,11 @@ export const reduceTaskStartRefused = (
 		status: 'stopped',
 		queue: [],
 	}));
+	// A close that stopped it before it claimed anything: nothing to release, it closes now.
+	const closed = closeWaiting(stopped, input.ref, stamped);
 
 	return {
-		state: noticeOn(stopped, input.ref, `Not started: ${input.reason}`, stamped),
-		effects: [{ type: 'refresh_worktrees' }],
+		state: noticeOn(closed.state, input.ref, `Not started: ${input.reason}`, stamped),
+		effects: [...closed.effects, { type: 'refresh_worktrees' }],
 	};
 };

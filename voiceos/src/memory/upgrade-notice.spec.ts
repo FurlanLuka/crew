@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describeUpgrade, takeUpgradeNotice } from './upgrade-notice.js';
+import { describeUpgrade, dismissUpgradeNotice, takeUpgradeNotice } from './upgrade-notice.js';
 
 describe('describeUpgrade', () => {
 	it('a fresh install → nothing to say', () => {
@@ -32,6 +32,19 @@ describe('takeUpgradeNotice', () => {
 
 		expect(takeUpgradeNotice(params)).toContain('Yours were Work.');
 		expect(existsSync(params.markerFile)).toBe(true);
+		// Restarted before anyone read it: said again.
+		expect(takeUpgradeNotice(params)).toContain('Yours were Work.');
+		dismissUpgradeNotice(params.markerFile);
 		expect(takeUpgradeNotice(params)).toBeNull();
+	});
+
+	it('a marker from before dismissal was recorded counts as read', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'voiceos-upgrade-'));
+		const markerFile = join(dir, 'upgrade-8.json');
+
+		writeFileSync(markerFile, JSON.stringify({ shown: '2026-12-01T00:00:00Z' }));
+		expect(
+			takeUpgradeNotice({ markerFile, sessionsFile: join(dir, 's'), groupsFile: join(dir, 'g') }),
+		).toBeNull();
 	});
 });

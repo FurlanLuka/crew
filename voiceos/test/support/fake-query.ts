@@ -29,8 +29,12 @@ export interface FakeQueryParams {
 	controlError?: Error;
 	// As the real CLI: its init message comes only with the first words.
 	isInitLate?: boolean;
-	// What each turn reports it cost (the result's total_cost_usd).
+	// What each turn costs. Its result's total_cost_usd is the query's running total, as the SDK's.
 	costUsd?: number;
+	// A resumed query's total starts from what its transcript saved, as the SDK's does.
+	resumedTotal?: number;
+	// A message containing these words ends its turn at the run's maxBudgetUsd.
+	budgetStopOn?: string;
 }
 
 interface FakeQueryCall {
@@ -64,6 +68,8 @@ export const createFakeQuery = ({
 	controlError,
 	isInitLate = false,
 	costUsd = 0,
+	resumedTotal = 0,
+	budgetStopOn,
 }: FakeQueryParams = {}) => {
 	const reloads: string[] = [];
 	let pushCommands: (next: unknown[]) => void = () => undefined;
@@ -114,6 +120,7 @@ export const createFakeQuery = ({
 		prompts.push(call.options.systemPrompt.append);
 
 		const { signal } = call.options.abortController;
+		let total = call.options.resume ? resumedTotal : 0;
 		const init = { type: 'system', subtype: 'init', session_id: `s-${started.length}` };
 		const queued: unknown[] = isInitLate ? [] : [init];
 		let isInitSent = !isInitLate;
@@ -143,11 +150,15 @@ export const createFakeQuery = ({
 				}
 
 				if (!holdTurns) {
+					total += costUsd;
 					queued.push({
 						type: 'result',
-						subtype: 'success',
+						subtype:
+							budgetStopOn && message.message.content.includes(budgetStopOn)
+								? 'error_max_budget_usd'
+								: 'success',
 						result: 'ok',
-						total_cost_usd: costUsd,
+						total_cost_usd: total,
 					});
 				}
 
@@ -174,6 +185,11 @@ export const createFakeQuery = ({
 				while (!signal.aborted) {
 					while (queued.length) {
 						yield queued.shift();
+					}
+
+					// Stopped from inside a message's handling: no abort event comes any more.
+					if (signal.aborted) {
+						break;
 					}
 
 					await new Promise<void>((resolve) => {

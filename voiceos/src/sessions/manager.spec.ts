@@ -10,7 +10,7 @@ import { writeSecretFile } from './secrets.js';
 import { BRIEFING_VERSION } from './voice-context.js';
 import { describeAttached, resolveAttachment, storeAttachment } from './attachments.js';
 import { PEER_ALLOWED_TOOLS } from './session-ask-tools.js';
-import { IN_TASK_REFUSAL } from './task-run.js';
+import { BUDGET_STOP_SUMMARY, IN_TASK_REFUSAL } from './task-run.js';
 import type { CrewRunner } from '../crew/adapter.js';
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { createFakeQuery, type FakeQueryParams } from '../../test/support/fake-query.js';
@@ -1176,6 +1176,7 @@ describe('sessions asking sessions: files and secrets on this machine', () => {
 describe('a task session', () => {
 	const STORE = 'store-front/main';
 	const TASK = `${STORE}#3`;
+	const SCRATCH = '/h/.crew/tasks/scratch/a1b2c3';
 	const HOOK = JSON.parse(
 		readFileSync(
 			join(import.meta.dir, '..', '..', 'test', 'fixtures', 'shared', 'task-hook.json'),
@@ -1194,14 +1195,40 @@ describe('a task session', () => {
 		updated: '2026-10-02T09:30:00Z',
 	};
 
-	const createTaskHarness = ({ refuse = false, costUsd = 0.4 } = {}) => {
+	type CrewAnswer = { code: number; stdout: string; stderr: string };
+
+	interface TaskHarnessParams extends FakeQueryParams {
+		refuse?: boolean;
+		budget?: { limit?: number; spent: number };
+		// Answers crew instead of the default when it returns one (a held or refused call).
+		answer?: (args: string[]) => Promise<CrewAnswer> | CrewAnswer | undefined;
+		workdir?: CrewAnswer;
+		registry?: Record<string, unknown>;
+	}
+
+	const createTaskHarness = ({
+		refuse = false,
+		budget = claimed.budget,
+		answer,
+		workdir = { code: 0, stdout: `${SCRATCH}\n`, stderr: '' },
+		registry,
+		costUsd = 0.4,
+		...query
+	}: TaskHarnessParams = {}) => {
 		const root = join(mkdtempSync(join(tmpdir(), 'voiceos-task-')), 'store-front', 'main');
 		const store = new Store();
 		const crewCalls: string[][] = [];
 		const hookCalls: { args: string[]; stdin: string; env: Record<string, string | undefined> }[] =
 			[];
+
 		const runCrew: CrewRunner = async (args) => {
 			crewCalls.push(args);
+
+			const answered = await answer?.(args);
+
+			if (answered) {
+				return answered;
+			}
 
 			if (args[1] === 'start' && refuse) {
 				return {
@@ -1211,15 +1238,25 @@ describe('a task session', () => {
 				};
 			}
 
-			return { code: 0, stdout: args[1] === 'start' ? JSON.stringify(claimed) : '', stderr: '' };
+			return {
+				code: 0,
+				stdout: args[1] === 'start' ? JSON.stringify({ ...claimed, budget }) : '',
+				stderr: '',
+			};
 		};
-		const fake = createFakeQuery({ costUsd });
+
+		const fake = createFakeQuery({ costUsd, ...query });
 		const options: Record<string, unknown>[] = [];
 		const runQuery = ((call: { options: Record<string, unknown> }) => {
 			options.push(call.options);
 
 			return (fake.runQuery as unknown as (call: unknown) => unknown)(call);
 		}) as typeof fake.runQuery;
+		const registryFile = join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json');
+
+		if (registry) {
+			writeFileSync(registryFile, JSON.stringify({ [TASK]: registry }));
+		}
 
 		store.dispatch({
 			type: 'worktrees',
@@ -1237,38 +1274,52 @@ describe('a task session', () => {
 			],
 		});
 
+		const released: string[] = [];
+
+		store.subscribe((stamped) => {
+			if (stamped.input.type === 'task_released') {
+				released.push(stamped.input.ref);
+			}
+		});
+
 		const manager = new SessionManager({
 			...connectStore(store),
-			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
+			registryFile,
 			home: '/h',
 			fetchOrientation: () => Promise.resolve('## crew'),
 			runQuery,
 			runCrew,
 			ownerPid: 4242,
+			releaseRetryMs: [0, 0],
 			spawnHook: async (args, { stdin, env }) => {
 				hookCalls.push({ args, stdin, env });
 
-				return { code: 0, stdout: '/h/.crew/tasks/scratch/a1b2c3\n', stderr: '' };
+				return workdir;
 			},
 		});
 
 		store.onEffect(manager.handle);
 
-		return { store, manager, fake, options, crewCalls, hookCalls, root };
+		return { store, manager, fake, options, crewCalls, hookCalls, root, registryFile, released };
 	};
 
-	it('started → claimed for this process first, in its workstream folder, with CREW_TASK, its budget left and the task as its first words', async () => {
+	const spends = (calls: string[][]) => calls.filter((args) => args[1] === 'set');
+	const isStop = (args: string[]) => args[1] === 'stop';
+
+	it('started → claimed for this process, then crew makes its copy and its Claude starts there, never in the real checkouts', async () => {
 		const harness = createTaskHarness();
 
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
 		await waitTick();
 
 		expect(harness.crewCalls[0]).toEqual(['task', 'start', TASK, '--owner=4242', '--json']);
-		expect(harness.fake.started).toEqual([harness.root]);
-		expect(existsSync(harness.root)).toBe(true);
+		// The WorktreeCreate hook's own command, asked before Claude runs.
+		expect(harness.hookCalls[0]?.args).toEqual(HOOK.commands.WorktreeCreate);
+		expect(harness.hookCalls[0]?.stdin).toBe('{}');
+		expect(harness.hookCalls[0]?.env[HOOK.env]).toBe(TASK);
+		expect(harness.fake.started).toEqual([SCRATCH]);
 
 		const [opened] = harness.options;
-
 		const env = (opened?.env ?? {}) as Record<string, string>;
 
 		expect(env.CREW_TASK).toBe(TASK);
@@ -1279,29 +1330,196 @@ describe('a task session', () => {
 			'WorktreeCreate',
 			'WorktreeRemove',
 		]);
-		expect(harness.fake.prompts[0]).toContain('EnterWorktree with name "a1b2c3"');
+		expect(harness.fake.prompts[0]).not.toContain('EnterWorktree');
+		expect(harness.fake.prompts[0]).toContain('the folder you start in');
 		expect(harness.fake.sent[0]).toBe('Task #3: Fix the cart total');
 		harness.manager.stopAll();
 	});
 
-	it("each turn's cost → crew task set --spent-run, adding up over the run; stopped → crew task stop", async () => {
+	it('a repo-less workstream → crew answers its own folder, made when it is new, and it starts there', async () => {
+		const folder = join(mkdtempSync(join(tmpdir(), 'voiceos-task-')), 'notes');
+		const harness = createTaskHarness({ workdir: { code: 0, stdout: `${folder}\n`, stderr: '' } });
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		expect(harness.fake.started).toEqual([folder]);
+		expect(existsSync(folder)).toBe(true);
+		harness.manager.stopAll();
+	});
+
+	it('crew cannot make its copy → no Claude runs, the session says why, and the claim is released', async () => {
+		const harness = createTaskHarness({
+			workdir: { code: 1, stdout: '', stderr: 'Error: store-api: checkout missing\n' },
+		});
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		expect(harness.fake.started).toEqual([]);
+		expect(harness.store.state.sessions[TASK]?.status).toBe('stopped');
+		expect(harness.store.state.sessions[TASK]?.stream.at(-1)).toMatchObject({
+			kind: 'notice',
+			text: 'Not started: crew could not make its copy: store-api: checkout missing',
+		});
+		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK]);
+		expect(harness.released).toEqual([TASK]);
+	});
+
+	it("each turn's total → crew task set --spent-run with the latest total, never their sum; the stop after the last spend", async () => {
+		// Totals 0.4, 0.8: the SDK's running total for the query.
 		const harness = createTaskHarness({ costUsd: 0.4 });
 
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
 		await waitTick();
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'and the tests' });
 		await waitTick();
-
-		expect(harness.crewCalls.filter((args) => args[1] === 'set')).toEqual([
-			['task', 'set', TASK, '--spent-run=0.4'],
-			['task', 'set', TASK, '--spent-run=0.8'],
-		]);
-
 		harness.store.dispatch({ type: 'task_stop', ref: TASK });
 		await waitTick();
 
-		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK]);
+		expect(harness.crewCalls.slice(1)).toEqual([
+			['task', 'set', TASK, '--spent-run=0.4'],
+			['task', 'set', TASK, '--spent-run=0.8'],
+			['task', 'stop', TASK],
+		]);
 		expect(harness.store.state.sessions[TASK]?.status).toBe('stopped');
+		expect(harness.released).toEqual([TASK]);
+	});
+
+	it('a resumed conversation → its total goes on from the last run, and only what this run adds is its spend', async () => {
+		const harness = createTaskHarness({
+			costUsd: 0.4,
+			resumedTotal: 2,
+			registry: { sessionId: 's-old', updatedAt: '', costTotal: 2 },
+		});
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.store.dispatch({ type: 'send', ref: TASK, text: 'and the tests' });
+		await waitTick();
+
+		expect(spends(harness.crewCalls)).toEqual([
+			['task', 'set', TASK, '--spent-run=0.4'],
+			['task', 'set', TASK, '--spent-run=0.8'],
+		]);
+		expect(loadRegistry(harness.registryFile)[TASK]?.costTotal).toBeCloseTo(2.8);
+		harness.manager.stopAll();
+	});
+
+	it("a task's crew calls run in order: a slow spend holds the next one and the stop behind it", async () => {
+		const gate = Promise.withResolvers<CrewAnswer>();
+		let isFirstSet = true;
+		const harness = createTaskHarness({
+			answer: (args) => {
+				if (args[1] === 'set' && isFirstSet) {
+					isFirstSet = false;
+
+					return gate.promise;
+				}
+
+				return undefined;
+			},
+		});
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.store.dispatch({ type: 'send', ref: TASK, text: 'and the tests' });
+		await waitTick();
+		harness.store.dispatch({ type: 'task_stop', ref: TASK });
+		await waitTick();
+
+		expect(harness.crewCalls.slice(1)).toEqual([['task', 'set', TASK, '--spent-run=0.4']]);
+
+		gate.resolve({ code: 0, stdout: '', stderr: '' });
+		await waitTick();
+
+		expect(harness.crewCalls.slice(1)).toEqual([
+			['task', 'set', TASK, '--spent-run=0.4'],
+			['task', 'set', TASK, '--spent-run=0.8'],
+			['task', 'stop', TASK],
+		]);
+	});
+
+	it("a start stopped while crew claims, then started again → the stale claim's answer never releases the newer run", async () => {
+		const gate = Promise.withResolvers<CrewAnswer>();
+		let isFirstStart = true;
+		const harness = createTaskHarness({
+			answer: (args) => {
+				if (args[1] === 'start' && isFirstStart) {
+					isFirstStart = false;
+
+					return gate.promise;
+				}
+
+				return undefined;
+			},
+		});
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.store.dispatch({ type: 'task_stop', ref: TASK });
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		gate.resolve({ code: 0, stdout: JSON.stringify(claimed), stderr: '' });
+		await waitTick();
+
+		expect(harness.crewCalls.filter(isStop)).toEqual([]);
+		expect(harness.manager.listRunning()).toEqual([TASK]);
+		// The newer run keeps its record: its turns' spend still goes to crew.
+		expect(spends(harness.crewCalls)).toEqual([['task', 'set', TASK, '--spent-run=0.4']]);
+		harness.manager.stopAll();
+	});
+
+	it('crew refuses the release → tried again; still refused, the next start releases first', async () => {
+		let refusals = 5;
+		const harness = createTaskHarness({
+			answer: (args) =>
+				isStop(args) && refusals-- > 0
+					? { code: 1, stdout: '', stderr: 'Error: task file locked\n' }
+					: undefined,
+		});
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.store.dispatch({ type: 'task_stop', ref: TASK });
+		await waitTick();
+
+		// Three tries (two retries), all refused: the claim is left, and said released anyway.
+		expect(harness.crewCalls.filter(isStop)).toHaveLength(3);
+		expect(harness.released).toEqual([TASK]);
+
+		harness.crewCalls.length = 0;
+		refusals = 0;
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		expect(harness.crewCalls.slice(0, 2)).toEqual([
+			['task', 'stop', TASK],
+			['task', 'start', TASK, '--owner=4242', '--json'],
+		]);
+		harness.manager.stopAll();
+	});
+
+	it('crew refuses the release once → the retry releases it', async () => {
+		let refusals = 1;
+		const harness = createTaskHarness({
+			answer: (args) =>
+				isStop(args) && refusals-- > 0
+					? { code: 1, stdout: '', stderr: 'Error: task file locked\n' }
+					: undefined,
+		});
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.store.dispatch({ type: 'task_stop', ref: TASK });
+		await waitTick();
+		harness.crewCalls.length = 0;
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		// Released on the retry: the next start claims at once.
+		expect(harness.crewCalls[0]).toEqual(['task', 'start', TASK, '--owner=4242', '--json']);
+		harness.manager.stopAll();
 	});
 
 	it('crew refuses the start (a limit) → no Claude runs, and the task session says why', async () => {
@@ -1318,6 +1536,56 @@ describe('a task session', () => {
 		});
 	});
 
+	it('a budget with nothing left → never started uncapped: no Claude runs, the session says why, the claim released', async () => {
+		const harness = createTaskHarness({ budget: { limit: 5, spent: 5 } });
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		expect(harness.fake.started).toEqual([]);
+		expect(harness.store.state.sessions[TASK]?.stream.at(-1)).toMatchObject({
+			kind: 'notice',
+			text: 'Not started: its budget is spent — raise it with crew task set --budget',
+		});
+		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK]);
+	});
+
+	it('Claude Code stops a run at its budget → the task Needs you, saying why, after its spend; then stopped and released', async () => {
+		const harness = createTaskHarness({ budgetStopOn: 'Fix the cart' });
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		expect(harness.crewCalls.slice(1)).toEqual([
+			['task', 'set', TASK, '--spent-run=0.4'],
+			['task', 'set', TASK, '--status=needs_you', `--summary=${BUDGET_STOP_SUMMARY}`],
+			['task', 'stop', TASK],
+		]);
+		expect(harness.manager.listRunning()).toEqual([]);
+		expect(harness.store.state.sessions[TASK]?.status).toBe('stopped');
+	});
+
+	it('closed while it runs → stopped, then crew closes it once its claim is released', async () => {
+		const harness = createTaskHarness();
+		const closes: unknown[] = [];
+
+		harness.store.onEffect((effect) => {
+			if (effect.type === 'crew_task' && effect.command.type === 'task_close') {
+				closes.push({ calls: harness.crewCalls.filter(isStop).length });
+			}
+		});
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.store.dispatch({ type: 'task_close', ref: TASK, isSpoken: true });
+
+		expect(closes).toEqual([]);
+
+		await waitTick();
+
+		expect(harness.manager.listRunning()).toEqual([]);
+		expect(closes).toEqual([{ calls: 1 }]);
+	});
+
 	it('its hooks run crew as the shared fixture says; an install is refused there, a plain command is not', async () => {
 		const harness = createTaskHarness();
 
@@ -1331,15 +1599,14 @@ describe('a task session', () => {
 			undefined,
 			{ signal },
 		);
+		const hookCall = harness.hookCalls[1];
 
-		expect(harness.hookCalls[0]?.args).toEqual(HOOK.commands.WorktreeCreate);
-		expect(JSON.parse(harness.hookCalls[0]?.stdin ?? '{}')).toEqual(HOOK.create_input);
-		expect(harness.hookCalls[0]?.env[HOOK.env]).toBe(TASK);
+		expect(hookCall?.args).toEqual(HOOK.commands.WorktreeCreate);
+		expect(JSON.parse(hookCall?.stdin ?? '{}')).toEqual(HOOK.create_input);
+		expect(hookCall?.env[HOOK.env]).toBe(TASK);
+		// The folder it already works in.
 		expect(created).toEqual({
-			hookSpecificOutput: {
-				hookEventName: 'WorktreeCreate',
-				worktreePath: '/h/.crew/tasks/scratch/a1b2c3',
-			},
+			hookSpecificOutput: { hookEventName: 'WorktreeCreate', worktreePath: SCRATCH },
 		});
 
 		const bash = (command: string) =>

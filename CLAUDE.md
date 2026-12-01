@@ -267,7 +267,9 @@ until it restarts.
   (`About` = the closed one) in the sender's workstream when it is local, else leaves it
   pending for Voice OS. `crew task worktree create|remove` is the WorktreeCreate/Remove hook
   (stdin JSON, task from `CREW_TASK`, create prints the folder; contract pinned by
-  `voiceos/test/fixtures/shared/task-hook.json`). Under `CREW_TASK`, `--budget`, `--rounds`,
+  `voiceos/test/fixtures/shared/task-hook.json`); Voice OS runs create itself (stdin `{}`) before a
+  task's Claude starts and starts it in that folder — never the real checkouts; a failure refuses
+  the start and releases the claim. Under `CREW_TASK`, `--budget`, `--rounds`,
   `--spent-run` are refused. Removing a workstream closes its tasks first (`closeTasksOf`),
   rename moves the file, `rm repo` refuses while a copy of it exists (`ScratchCopiesOf`),
   housekeeping sweeps task files of gone workstreams and unrecorded copies older than an hour,

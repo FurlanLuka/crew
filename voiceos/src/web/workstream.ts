@@ -387,17 +387,27 @@ export const describeNow = (state: State, ref: string): string => {
 // The lead under Home's title: how much there is, and what waits.
 export const describeHomeLead = (state: State): string => {
 	const projects = listHomeProjects(state);
-	const workstreams = projects.reduce((sum, project) => sum + project.workstreams.length, 0);
+	const named = projects.filter((project) => project.name !== '');
+	// Plain sessions are no project's workstreams: counted apart, as the machine card does.
+	const workstreams = named.reduce((sum, project) => sum + project.workstreams.length, 0);
+	const plain = projects.find((project) => project.name === '')?.workstreams.length ?? 0;
 
-	if (workstreams === 0) {
+	if (workstreams === 0 && plain === 0) {
 		return 'No workstreams yet.';
 	}
 
-	const named = projects.filter((project) => project.name !== '').length;
 	const waiting = listWaitingRefs(state).length + listTasksWaitingOnYou(state).length;
+	const counted = [
+		workstreams
+			? `${countOf(workstreams, 'workstream')} in ${countOf(named.length, 'project')}`
+			: '',
+		plain ? countOf(plain, 'plain session') : '',
+	]
+		.filter(Boolean)
+		.join(', and ');
 
 	return [
-		`${countOf(workstreams, 'workstream')} in ${countOf(named, 'project')}.`,
+		`${counted}.`,
 		waiting === 0
 			? ''
 			: waiting === 1
