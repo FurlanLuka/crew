@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -451,15 +452,31 @@ func TestRenameRefsIn_KeepsUnknownFields(t *testing.T) {
 	}
 }
 
-// Only a file that will not parse is ErrUnreadable; an I/O error is itself.
-func TestRenameRefsIn_IOErrorIsNotUnreadable(t *testing.T) {
+// A file that will not parse, or can never be read (a folder in its place),
+// is ErrUnreadable; a read error that may pass is returned as itself.
+func TestRenameRefsIn_PermanentAndTransientErrors(t *testing.T) {
 	config.ConfigDir = t.TempDir()
 	os.MkdirAll(Path("ws--dir"), 0o755) // reading a folder fails with EISDIR
-	if err := RenameRefsIn("ws--dir", "ws/a", "ws/b"); err == nil || errors.Is(err, ErrUnreadable) {
-		t.Errorf("i/o: %v", err)
+	if err := RenameRefsIn("ws--dir", "ws/a", "ws/b"); !errors.Is(err, ErrUnreadable) {
+		t.Errorf("a folder: %v", err)
 	}
 	os.WriteFile(Path("ws--torn"), []byte("{torn"), 0o644)
 	if err := RenameRefsIn("ws--torn", "ws/a", "ws/b"); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("torn: %v", err)
+	}
+	for _, tt := range []struct {
+		err  error
+		want bool
+	}{
+		{&os.PathError{Op: "open", Path: "x", Err: syscall.EMFILE}, true},
+		{&os.PathError{Op: "read", Path: "x", Err: syscall.EIO}, true},
+		{syscall.EINTR, true},
+		{&os.PathError{Op: "open", Path: "x", Err: syscall.EACCES}, false},
+		{syscall.EPERM, false},
+		{syscall.EISDIR, false},
+	} {
+		if got := transient(tt.err); got != tt.want {
+			t.Errorf("%v: %v", tt.err, got)
+		}
 	}
 }

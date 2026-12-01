@@ -307,8 +307,8 @@ func readRaw(path string) (map[string]json.RawMessage, error) {
 	return raw, nil
 }
 
-// ErrUnreadable is a task file that will not parse: nothing in it can be
-// rewritten, now or later.
+// ErrUnreadable is a task file that will not parse or can never be read
+// (permissions, a folder in its place): nothing in it can be rewritten.
 var ErrUnreadable = errors.New("task file unreadable")
 
 // RenameRefsIn points every task of slug's file that names from (or
@@ -325,10 +325,15 @@ func RenameRefsIn(slug dev.Slug, from, to string) error {
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	// An I/O error (EACCES, EMFILE, EIO) may pass: returned as itself, the
-	// rename stays pending. Only a file that will not parse is unreadable.
+	// A transient error (EMFILE, EIO…) may pass: returned as itself, the
+	// rename stays pending. A permanent one (EACCES, EISDIR…) is like a file
+	// that will not parse — it will never be rewritten, so it must not hold
+	// every later rename.
 	if err != nil {
-		return err
+		if transient(err) {
+			return err
+		}
+		return fmt.Errorf("%w: %v", ErrUnreadable, err)
 	}
 	out, changed, err := renameRawRefs(data, from, to)
 	if err != nil {
@@ -338,6 +343,17 @@ func RenameRefsIn(slug dev.Slug, from, to string) error {
 		return nil
 	}
 	return writeAtomic(Path(slug), out)
+}
+
+// transient is a read error that may pass on its own: out of descriptors,
+// an I/O hiccup, an interrupted call.
+func transient(err error) bool {
+	for _, e := range []error{syscall.EMFILE, syscall.ENFILE, syscall.EIO, syscall.EAGAIN, syscall.EINTR} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	return false
 }
 
 // renameRawRefs is RenameRefs over a task file's raw JSON: from, about and

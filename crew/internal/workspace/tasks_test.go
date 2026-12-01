@@ -840,7 +840,7 @@ func TestRetryAfterRename_ARenameThatFinishedMeanwhile(t *testing.T) {
 }
 
 // A task reopened while its close was delivering owes nothing any more: the
-// close settles without a panic and says what it owed when it closed.
+// close returns quietly — no "gone" line, nothing marked — and no panic.
 func TestCloseTask_ReopenedMeanwhile(t *testing.T) {
 	main, _ := taskStream(t)
 	tk, _ := AddTask(main, NewTask{Title: "Check", From: "ws/gone"})
@@ -853,7 +853,19 @@ func TestCloseTask_ReopenedMeanwhile(t *testing.T) {
 	}
 	t.Cleanup(func() { showTask = prev })
 	res, err := CloseTask(tr)
-	if err != nil || !strings.Contains(res.Undelivered, "ws/gone is gone") {
+	if err != nil || res.Undelivered != "" || res.Reported != "" {
 		t.Errorf("%+v %v", res, err)
+	}
+	if shown, _ := prev(tr); shown.Report == nil || !shown.Report.Pending {
+		t.Errorf("marked reported: %+v", shown.Report)
+	}
+}
+
+// A close settles only its own report: one closed again since is another's.
+func TestSameClose(t *testing.T) {
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	later := at.Add(time.Minute)
+	if !sameClose(task.Task{Closed: &at}, at) || sameClose(task.Task{Closed: &later}, at) || sameClose(task.Task{}, at) {
+		t.Error("sameClose")
 	}
 }

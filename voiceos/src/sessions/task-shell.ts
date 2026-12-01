@@ -247,7 +247,7 @@ const readEnvFlags = (words: Word[], from: number): { next: number; isCleared: b
 };
 
 const ROOT_TOOLS = new Set(['sudo', 'doas', 'su', 'pkexec', 'run0']);
-const SHELLS = new Set(['sh', 'bash', 'zsh']);
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
 
 const INSTALLS: { tool: string; verbs: string[] }[] = [
 	{ tool: 'npm', verbs: ['install', 'i', 'ci', 'add', 'update'] },
@@ -502,15 +502,16 @@ const refuseStrictly = (line: string): string | null => {
 			return ROOT_REFUSAL;
 		}
 
-		// A string run as a command (sh -c, env -S) by its command word: its text cannot be read
-		// reliably here.
+		// A string run as a command: a shell with a -c after it anywhere in the part (bash -l -c,
+		// xargs sh -c), or env -S by its command word. Its text cannot be read reliably here.
 		const { at } = findCommandWord(words);
-		const command = nameOf(words[at]);
 		const after = words.slice(at + 1).map((word) => word.text);
+		const shellAt = words.findIndex((word) => SHELLS.has(nameOf(word)));
 
 		if (
-			(SHELLS.has(command) && /^-[a-z]*c[a-z]*$/.test(after[0] ?? '')) ||
-			(command === 'env' && after.some((text) => /^(?:-[A-Za-z]*S|--split-string)/.test(text)))
+			(shellAt >= 0 && texts.slice(shellAt + 1).some((text) => /^-[a-z]*c[a-z]*$/.test(text))) ||
+			(nameOf(words[at]) === 'env' &&
+				after.some((text) => /^(?:-[A-Za-z]*S|--split-string)/.test(text)))
 		) {
 			return STRING_COMMAND_REFUSAL;
 		}
@@ -530,11 +531,24 @@ const TASK_ENV_READS = new Set([
 	'printenv CREW_TASK',
 ]);
 
+// A command with CREW_TASK in its text, also once quotes and backslashes are taken out (unset
+// "CREW_"TASK), that is not one of the plain reads. Each command of the line is judged alone, split
+// at every separator, quoted or not: a separator inside quotes only splits the text more finely.
+const namesTaskEnv = (line: string): boolean =>
+	line
+		.split(/&&|\|\||[;&|\n]/)
+		.map((part) => part.trim())
+		.some(
+			(part) =>
+				(part.includes(TASK_ENV) || part.replace(/["'\\]/g, '').includes(TASK_ENV)) &&
+				!TASK_ENV_READS.has(part),
+		);
+
 export const refuseInTask = (line: string): string | null => {
 	const refusal = isUnmodelled(line)
 		? refuseStrictly(line)
 		: pickRefusal(readCommands(line).map(refuseCommand));
-	const isTaskEnvNamed = line.includes(TASK_ENV) && !TASK_ENV_READS.has(line.trim());
+	const isTaskEnvNamed = namesTaskEnv(line);
 
 	return isTaskEnvNamed ? pickRefusal([refusal, withHint(TASK_OWN_REFUSAL)]) : refusal;
 };

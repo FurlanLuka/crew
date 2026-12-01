@@ -283,16 +283,30 @@ describe('refuseInTask', () => {
 			'git commit -m "fix CREW_TASK refusal"',
 			'rg -n CREW_TASK src',
 			'echo $CREW_TASK > /tmp/x',
+			// Through quotes and backslashes.
+			'unset "CREW_"TASK',
+			'env -u CREW_""TASK crew task ls',
+			'export CREW_"TASK"=x',
+			'unset CREW_\\TASK',
+			// A read beside a command that names it: that command is refused.
+			'echo $CREW_TASK; unset CREW_TASK',
+			'ls && export CREW_TASK=x',
 		])('%s → refused, with the git commit -F hint', (command) => {
 			expect(refuseInTask(command)).toBe(`${TASK_OWN_REFUSAL}${STRICT_HINT}`);
 		});
 
-		it.each(['echo $CREW_TASK', 'echo "$CREW_TASK"', 'echo ${CREW_TASK}', 'printenv CREW_TASK'])(
-			'%s → allowed: only read',
-			(command) => {
-				expect(refuseInTask(command)).toBeNull();
-			},
-		);
+		it.each([
+			'echo $CREW_TASK',
+			'echo "$CREW_TASK"',
+			'echo ${CREW_TASK}',
+			'printenv CREW_TASK',
+			// Each command judged alone.
+			'echo $CREW_TASK; ls',
+			'echo "$CREW_TASK" && git status',
+			'git status | head; printenv CREW_TASK',
+		])('%s → allowed: only read', (command) => {
+			expect(refuseInTask(command)).toBeNull();
+		});
 
 		it('root still wins over it', () => {
 			expect(refuseInTask('sudo env -u CREW_TASK ls')).toBe(ROOT_REFUSAL);
@@ -303,11 +317,17 @@ describe('refuseInTask', () => {
 		it.each([
 			['/usr/bin/env -S "npm install" \\', STRING_COMMAND_REFUSAL],
 			['bash -c "ls" \\', STRING_COMMAND_REFUSAL],
+			// A shell anywhere in the command, with a -c anywhere after it.
+			['bash -l -c "npm install" \\', STRING_COMMAND_REFUSAL],
+			['env FOO=1 bash -c "npm install" \\', STRING_COMMAND_REFUSAL],
+			['xargs sh -c "npm install" \\', STRING_COMMAND_REFUSAL],
+			['find . -exec dash -c "ls" \\;', STRING_COMMAND_REFUSAL],
+			['ksh -x -c "ls" \\', STRING_COMMAND_REFUSAL],
 		])('%s → refused', (command, refusal) => {
 			expect(readKind(refuseInTask(command))).toBe(refusal);
 		});
 
-		it.each(['grep -c bash $(ls)', 'echo bash -c x \\', 'git log -S env $(git rev-parse HEAD)'])(
+		it.each(['grep -c bash $(ls)', 'git log -S env $(git rev-parse HEAD)'])(
 			'%s → allowed',
 			(command) => {
 				expect(refuseInTask(command)).toBeNull();

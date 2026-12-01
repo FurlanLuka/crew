@@ -367,7 +367,7 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 	if t.Report != nil && t.Report.Pending {
 		// What it owed when it closed: the record read again below may have
 		// been reopened meanwhile and owe nothing.
-		owed := t.Report.To
+		owed, closedAt := t.Report.To, *t.Closed
 		to, err := deliverReport(tr, t)
 		if errors.Is(err, errSenderGone) {
 			// A sender that looks gone may be a rename stopped before its refs
@@ -378,6 +378,9 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 			}
 		}
 		switch {
+		case errors.Is(err, errReopened):
+			// Reopened meanwhile: this close owes nothing any more.
+			return out, nil
 		case err == nil:
 			out.Reported = to
 		case errors.Is(err, errSenderGone):
@@ -388,7 +391,11 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 			return out, nil
 		}
 		delivered, err := UpdateTask(tr, func(t *task.Task) error {
-			task.MarkReported(t)
+			// Only the report of this close: a reopen and close since owe
+			// their own.
+			if sameClose(*t, closedAt) {
+				task.MarkReported(t)
+			}
 			return nil
 		})
 		if err != nil {
@@ -415,13 +422,25 @@ func retryAfterRename(tr TaskRef, t task.Task, gone error) (string, error) {
 	// Read again: the rename just finished, or one that finished entirely
 	// since the first read, has pointed the report at the new name.
 	latest, err := showTask(tr)
-	if err != nil || latest.Report == nil {
+	if err != nil {
 		return "", gone
+	}
+	if latest.Report == nil || !sameClose(latest, *t.Closed) {
+		return "", errReopened
 	}
 	if !found && latest.Report.To == t.Report.To {
 		return "", gone
 	}
 	return deliverReport(tr, latest)
+}
+
+// errReopened is a close whose task was reopened (and maybe closed again)
+// while it delivered: what it owed is no longer owed.
+var errReopened = errors.New("reopened meanwhile")
+
+// sameClose reports whether t is still closed by the close made at closedAt.
+func sameClose(t task.Task, closedAt time.Time) bool {
+	return t.Closed != nil && t.Closed.Equal(closedAt)
 }
 
 // showTask is ShowTask; a var so a test can stand in a concurrent change.
@@ -721,9 +740,11 @@ func renameTaskRefs(from, to Ref) bool {
 	return len(renameTaskRefsFailed(from, to)) == 0
 }
 
-// renameTaskRefsFailed is renameTaskRefs naming the task files it could not
-// write. One it cannot read or parse is skipped, logged: its refs can never
-// be rewritten, and holding every later rename on it would help nothing.
+// renameTaskRefsFailed is renameTaskRefs naming the task files that keep the
+// rename pending: a write that failed, or a read that may pass. Only a file
+// that will not parse or can never be read (task.ErrUnreadable) is skipped,
+// logged: its refs can never be rewritten, and holding every later rename on
+// it would help nothing.
 func renameTaskRefsFailed(from, to Ref) []string {
 	var failed []string
 	for _, slug := range task.Slugs() {
