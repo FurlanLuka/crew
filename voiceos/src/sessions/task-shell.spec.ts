@@ -353,6 +353,12 @@ describe('refuseInTask', () => {
 			['xargs -0 sh -c ls \\', STRING_COMMAND_REFUSAL],
 			['find . -execdir zsh -c ls \\;', STRING_COMMAND_REFUSAL],
 			['nice -n 5 fish -c ls \\', STRING_COMMAND_REFUSAL],
+			// Any shell with a -c after it, strictly: false positives accepted, the hint covers them.
+			["setsid sh -c 'ls' \\", STRING_COMMAND_REFUSAL],
+			["ssh host bash -c 'ls' \\", STRING_COMMAND_REFUSAL],
+			['grep sh -c file \\', STRING_COMMAND_REFUSAL],
+			// A quoted shell word after a launcher is still the shell.
+			["xargs 'sh' -c 'npm install'", IN_TASK_REFUSAL],
 		])('%s → refused', (command, refusal) => {
 			expect(readKind(refuseInTask(command))).toBe(refusal);
 		});
@@ -361,8 +367,9 @@ describe('refuseInTask', () => {
 			"xargs sh -c 'git status'",
 			"find . -exec sh -c 'wc -l' +",
 			'grep sh -c file',
-			'grep sh -c file \\',
-			'ls scripts/sh -lc \\',
+			// Only an argument: nothing runs it.
+			"echo bash -c 'sudo make install'",
+			"grep sh -c 'npm install'",
 		])('%s → allowed', (command) => {
 			expect(refuseInTask(command)).toBeNull();
 		});

@@ -435,10 +435,15 @@ const refuseCommand = (words: Word[]): string | null => {
 		return ROOT_REFUSAL;
 	}
 
-	// sh -c "…", bash -lc '…', and a shell further on (xargs sh -c '…', find … -exec sh -c '…' +):
-	// the string after its -c, read the same way. eval "…": all of it.
-	const shellAt = [name, ...args.map((arg) => (arg.isQuoted ? '' : nameOf(arg)))].findIndex(
-		(word) => SHELLS.has(word),
+	// sh -c "…", bash -lc '…', and a shell after a word that runs one (xargs sh -c '…', find …
+	// -exec sh -c '…' +): the string after its -c, read the same way. A shell that is only an
+	// argument (echo bash -c …, grep sh -c …) runs nothing. eval "…": all of it.
+	const names = [name, ...args.map(nameOf)];
+	const shellAt = names.findIndex(
+		(word, index) =>
+			SHELLS.has(word) &&
+			(index === 0 ||
+				names.slice(0, index).some((before) => LAUNCHERS.has(before) || FIND_EXEC.has(before))),
 	);
 	const flagAt =
 		shellAt < 0
@@ -517,19 +522,13 @@ const refuseStrictly = (line: string): string | null => {
 			return ROOT_REFUSAL;
 		}
 
-		// A string run as a command: a shell as the command, or after a word that runs one (xargs,
-		// env, find -exec …), with a -c after it (bash -l -c); or env -S. Its text cannot be read
-		// reliably here.
+		// A string run as a command: any shell word with a -c after it (setsid sh -c, ssh host bash
+		// -c), or env -S. Its text cannot be read reliably here; a shell that was only an argument is
+		// refused too, and the hint says how to get past that.
 		const { at } = findCommandWord(words);
 		const after = words.slice(at + 1).map((word) => word.text);
 		const isShellRun = words.some(
-			(word, index) =>
-				SHELLS.has(nameOf(word)) &&
-				(index === at ||
-					words
-						.slice(0, index)
-						.some((before) => LAUNCHERS.has(nameOf(before)) || FIND_EXEC.has(before.text))) &&
-				texts.slice(index + 1).some(isShellFlag),
+			(word, index) => SHELLS.has(nameOf(word)) && texts.slice(index + 1).some(isShellFlag),
 		);
 
 		if (

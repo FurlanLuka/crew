@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"errors"
+	"fmt"
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"os"
 	osexec "os/exec"
@@ -893,8 +894,8 @@ func TestCloseTask_ReopenedBeforeDeliveryDeliversNothing(t *testing.T) {
 }
 
 // A close whose settle did not apply — the task reopened right after the
-// report went — says nothing of where it reported.
-func TestCloseTask_SaysOnlyWhatItSettled(t *testing.T) {
+// report went — still says where the report went: it is there.
+func TestCloseTask_SaysWhereTheReportWentWhateverTheSettle(t *testing.T) {
 	main, other := taskStream(t)
 	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
 	tr := TaskRef{Ref: main, N: tk.N}
@@ -906,7 +907,75 @@ func TestCloseTask_SaysOnlyWhatItSettled(t *testing.T) {
 	}
 	t.Cleanup(func() { deliver = prev })
 	res, err := CloseTask(tr)
-	if err != nil || res.Reported != "" || res.Undelivered != "" {
+	if err != nil || res.Reported != other.String() || res.Undelivered != "" {
 		t.Errorf("%+v %v", res, err)
+	}
+}
+
+// A settle whose write fails after the report went still says where.
+func TestCloseTask_SettleWriteFailsStillSaysWhere(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	tr := TaskRef{Ref: main, N: tk.N}
+	prev := deliver
+	deliver = func(tr TaskRef, t task.Task) (string, error) {
+		to, err := prev(tr, t)
+		os.WriteFile(task.Path(main.Slug()), []byte("{torn"), 0o644)
+		return to, err
+	}
+	t.Cleanup(func() { deliver = prev })
+	res, err := CloseTask(tr)
+	if err != nil || res.Reported != other.String() {
+		t.Errorf("%+v %v", res, err)
+	}
+}
+
+// A reopen after the close's own check, before the report is written, is
+// seen under the sender's lock: no report is left.
+func TestCloseTask_ReopenAfterThePreCheckLeavesNoReport(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	tr := TaskRef{Ref: main, N: tk.N}
+	prev := deliver
+	deliver = func(tr TaskRef, t task.Task) (string, error) {
+		UpdateTask(tr, func(t *task.Task) error { return task.Reopen(t, time.Now()) })
+		return prev(tr, t)
+	}
+	t.Cleanup(func() { deliver = prev })
+	res, err := CloseTask(tr)
+	if err != nil || res.Reported != "" {
+		t.Errorf("%+v %v", res, err)
+	}
+	if tasks, _ := ListTasks(other); len(tasks) != 0 {
+		t.Errorf("a report was left: %+v", tasks)
+	}
+}
+
+// Only the renamed workstream's own file, or a write to one that names it,
+// keeps a rename pending; another workstream's file not read is skipped.
+func TestRenameTaskRefsFailed_WhatKeepsItPending(t *testing.T) {
+	main, other := taskStream(t)
+	addTask(t, main, "a")
+	addTask(t, other, "b")
+	to := Ref{Workspace: "ws", Worktree: "renamed"}
+	prev := renameRefsIn
+	t.Cleanup(func() { renameRefsIn = prev })
+	fail := map[dev.Slug]error{}
+	renameRefsIn = func(slug dev.Slug, from, to string) error { return fail[slug] }
+	notRead := fmt.Errorf("%w: permission denied", task.ErrNotRead)
+	for _, tt := range []struct {
+		name string
+		fail map[dev.Slug]error
+		want int
+	}{
+		{"another's file not read", map[dev.Slug]error{main.Slug(): notRead}, 0},
+		{"its own file not read", map[dev.Slug]error{other.Slug(): notRead}, 1},
+		{"a write to another's file fails", map[dev.Slug]error{main.Slug(): errors.New("disk full")}, 1},
+		{"another's file will not parse", map[dev.Slug]error{main.Slug(): task.ErrUnreadable}, 0},
+	} {
+		fail = tt.fail
+		if got := renameTaskRefsFailed(other, to); len(got) != tt.want {
+			t.Errorf("%s: %v", tt.name, got)
+		}
 	}
 }

@@ -370,6 +370,9 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 		owed, closedAt := t.Report.To, *t.Closed
 		// Reopened (and maybe closed again) since: this close owes nothing.
 		if latest, err := showTask(tr); err != nil || !sameClose(latest, closedAt) {
+			if err != nil {
+				debug.Log("task", "%s: not read before its report, none sent: %v", tr, err)
+			}
 			return out, nil
 		}
 		to, err := deliver(tr, t)
@@ -405,14 +408,17 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 			}
 			return nil
 		})
+		// Where a report went is said whatever the settle did: it is there.
+		out.Reported = reported
 		if err != nil {
 			debug.Log("task", "%s report settled, not recorded: %v", tr, err)
 			return out, nil
 		}
 		out.Task = delivered
-		// Said only for the close it settled.
 		if settled {
-			out.Reported, out.Undelivered = reported, undelivered
+			out.Undelivered = undelivered
+		} else if reported != "" {
+			debug.Log("task", "%s reopened after its report went to %s", tr, reported)
 		}
 	}
 	return out, nil
@@ -448,6 +454,17 @@ func retryAfterRename(tr TaskRef, t task.Task, gone error) (string, error) {
 // errReopened is a close whose task was reopened (and maybe closed again)
 // while it delivered: what it owed is no longer owed.
 var errReopened = errors.New("reopened meanwhile")
+
+// stillClosedBy reads the closing task's record again: whether it is still
+// closed by the close made at closedAt.
+func stillClosedBy(tr TaskRef, closedAt time.Time) bool {
+	f, err := task.Load(tr.Ref.Slug())
+	if err != nil {
+		return false
+	}
+	t, err := f.Find(tr.N)
+	return err == nil && sameClose(*t, closedAt)
+}
 
 // sameClose reports whether t is still closed by the close made at closedAt.
 func sameClose(t task.Task, closedAt time.Time) bool {
@@ -536,6 +553,11 @@ func deliverReport(tr TaskRef, t task.Task) (string, error) {
 	err = task.Update(sender.Ref.Slug(), func(f *task.File) error {
 		if task.FindReport(f.Tasks, tr.String(), t.Closed) != nil {
 			return nil
+		}
+		// Read under the sender's lock: a reopen since the close's own check
+		// leaves no report.
+		if !stillClosedBy(tr, *t.Closed) {
+			return errReopened
 		}
 		id, err := freeTaskID()
 		if err != nil {
@@ -756,17 +778,19 @@ func renameTaskRefs(from, to Ref) bool {
 }
 
 // renameTaskRefsFailed is renameTaskRefs naming the task files that keep the
-// rename pending: a write that failed, or a read that may pass. Only a file
-// that will not parse or can never be read (task.ErrUnreadable) is skipped,
-// logged: its refs can never be rewritten, and holding every later rename on
-// it would help nothing.
+// rename pending: one that names from and would not take the write, or the
+// renamed workstream's own file not read just now. Skipped, logged: a file
+// that will not parse or can never be read (task.ErrUnreadable), and another
+// workstream's file not read (task.ErrNotRead) — a root-owned file elsewhere
+// must not hold every rename.
 func renameTaskRefsFailed(from, to Ref) []string {
 	var failed []string
 	for _, slug := range task.Slugs() {
 		err := renameRefsIn(slug, from.String(), to.String())
+		own := slug == to.Slug() || slug == from.Slug()
 		switch {
 		case err == nil:
-		case errors.Is(err, task.ErrUnreadable):
+		case errors.Is(err, task.ErrUnreadable), errors.Is(err, task.ErrNotRead) && !own:
 			debug.Log("task", "rename: %s skipped, its refs to %s left as they are: %v", task.Path(slug), from, err)
 		default:
 			debug.Log("task", "rename: tasks of %s still name %s: %v", slug, from, err)

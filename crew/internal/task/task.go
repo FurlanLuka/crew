@@ -311,6 +311,10 @@ func readRaw(path string) (map[string]json.RawMessage, error) {
 // folder in its place): nothing in it can be rewritten.
 var ErrUnreadable = errors.New("task file unreadable")
 
+// ErrNotRead is a task file not read just now (permissions, a timeout, an
+// error not known here): whether it names the renamed workstream is unknown.
+var ErrNotRead = errors.New("task file not read")
+
 // RenameRefsIn points every task of slug's file that names from (or
 // from#<n>) at to, patching the raw JSON under the file's lock so fields
 // this build does not know survive; a file with nothing to change is not
@@ -318,7 +322,7 @@ var ErrUnreadable = errors.New("task file unreadable")
 func RenameRefsIn(slug dev.Slug, from, to string) error {
 	unlock, err := lock(Path(slug) + ".lock")
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %v", ErrNotRead, err)
 	}
 	defer unlock()
 	data, err := os.ReadFile(Path(slug))
@@ -327,14 +331,14 @@ func RenameRefsIn(slug dev.Slug, from, to string) error {
 	}
 	// Only a structural error — a folder where the file should be, or a
 	// path through a file — can never fix itself; like a file that will not
-	// parse, it must not hold every later rename. Anything else (EACCES,
-	// ETIMEDOUT, ESTALE, an error not known here) keeps the rename pending,
-	// and its refusal names the file to fix.
+	// parse, it is ErrUnreadable. Anything else (EACCES, ETIMEDOUT, ESTALE, an
+	// error not known here) is ErrNotRead: the caller decides whether that
+	// file matters. A write that fails is returned as itself.
 	if err != nil {
 		if structural(err) {
 			return fmt.Errorf("%w: %v", ErrUnreadable, err)
 		}
-		return err
+		return fmt.Errorf("%w: %v", ErrNotRead, err)
 	}
 	out, changed, err := renameRawRefs(data, from, to)
 	if err != nil {

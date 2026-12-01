@@ -482,10 +482,11 @@ func TestRenameRefsIn_StructuralAndFixableErrors(t *testing.T) {
 		}
 	}
 	if os.Geteuid() != 0 {
-		os.WriteFile(Path("ws--locked"), []byte(`{"tasks":[]}`), 0o000)
-		if err := RenameRefsIn("ws--locked", "ws/a", "ws/b"); err == nil || errors.Is(err, ErrUnreadable) {
-			t.Errorf("a file without permission is fixable, kept pending: %v", err)
+		if err := os.WriteFile(Path("ws--locked"), []byte(`{"tasks":[]}`), 0o000); err != nil {
+			t.Fatal(err)
+		}
+		if err := RenameRefsIn("ws--locked", "ws/a", "ws/b"); !errors.Is(err, ErrNotRead) {
+			t.Errorf("a file without permission is not read, fixable: %v", err)
 		}
 	}
-
 }
