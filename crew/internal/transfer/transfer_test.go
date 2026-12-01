@@ -99,7 +99,7 @@ func TestCollect(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
-	if strings.Contains(string(data), `"path"`) || !strings.Contains(string(data), `"version": 2`) {
+	if strings.Contains(string(data), `"path"`) || !strings.Contains(string(data), `"version": 3`) || !strings.Contains(string(data), `"workstreams"`) {
 		t.Errorf("bundle on disk:\n%s", data)
 	}
 }
@@ -118,7 +118,7 @@ func TestWrite_Golden(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	want := strings.Join([]string{
 		"{",
-		`  "version": 2,`,
+		`  "version": 3,`,
 		`  "projects": [`,
 		"    {",
 		`      "name": "store-api",`,
@@ -155,7 +155,7 @@ func TestWrite_Golden(t *testing.T) {
 }
 
 func TestUncovered(t *testing.T) {
-	ws := &workspace.Workspace{Name: "both", Projects: []workspace.WorkspaceProject{{Name: "a"}, {Name: "b", Mode: workspace.ModeDirect}}}
+	ws := &workspace.Workspace{Name: "both", LegacyProjects: []workspace.WorkspaceProject{{Name: "a"}, {Name: "b", Mode: workspace.ModeDirect}}}
 	if missing := Uncovered(ws, map[string]bool{"a": true}); len(missing) != 1 || missing[0] != "b" {
 		t.Errorf("Uncovered = %v", missing)
 	}
@@ -296,7 +296,7 @@ func TestMembershipWorkspace_BaseStatuses(t *testing.T) {
 	_, clone := repoWithOrigin(t, tmp, "api")
 	project.Add(project.Project{Name: "api", Path: clone})
 	m := Membership{Name: "ws", Projects: []workspace.WorkspaceProject{{Name: "api"}, {Name: "ghost"}}}
-	st := workspace.BaseStatuses(m.Workspace())
+	st := workspace.BaseStatuses(m.Members())
 	if len(st) != 2 || st[0].Project != "api" || st[0].Err != "" || st[1].Err == "" {
 		t.Errorf("statuses = %+v", st)
 	}

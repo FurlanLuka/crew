@@ -75,7 +75,7 @@ func TestRemoveFromPool_RefusedKeepsEverything(t *testing.T) {
 	owned := filepath.Join(config.ProjectsDir, "api")
 	os.MkdirAll(owned, 0o755)
 	project.Add(project.Project{Name: "api", Path: owned})
-	Save(&Workspace{Name: "ws", Projects: []WorkspaceProject{{Name: "api"}}, Worktrees: []Worktree{{Name: "main"}}})
+	Save(&Workspace{Name: "ws", LegacyProjects: []WorkspaceProject{{Name: "api"}}, Worktrees: []Worktree{{Name: "main"}}})
 
 	_, err := RemoveFromPool("api", TrashClone)
 	if err == nil || !strings.Contains(err.Error(), "crew rm workspace ws api") {

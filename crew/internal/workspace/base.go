@@ -55,13 +55,12 @@ func baseStatus(p project.Project) BaseStatus {
 	return st
 }
 
-// BaseStatuses reads every project in a workspace, in parallel — each one
-// fetches, and a five-project workspace should not take five fetches' worth
-// of wall clock.
-func BaseStatuses(ws *Workspace) []BaseStatus {
-	statuses := make([]BaseStatus, len(ws.Projects))
+// BaseStatuses reads the bases of the given repos, in parallel — each one
+// fetches, and five repos should not take five fetches' worth of wall clock.
+func BaseStatuses(members []WorkspaceProject) []BaseStatus {
+	statuses := make([]BaseStatus, len(members))
 	var wg sync.WaitGroup
-	for i, wp := range ws.Projects {
+	for i, wp := range members {
 		p := project.Get(wp.Name)
 		if p == nil {
 			statuses[i] = BaseStatus{Project: wp.Name, Err: "not in project pool", Behind: -1}
@@ -181,7 +180,7 @@ func UpdateBase(p project.Project) error {
 // UpdateBases pulls every behind project in a workspace, in parallel, and
 // returns the failures. Projects already up to date, direct, or unknown are
 // left alone.
-func UpdateBases(ws *Workspace, statuses []BaseStatus) []error {
+func UpdateBases(statuses []BaseStatus) []error {
 	var (
 		wg     sync.WaitGroup
 		mu     sync.Mutex

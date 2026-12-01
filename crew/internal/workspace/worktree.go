@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
+	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
@@ -127,8 +129,8 @@ func installDetail(err error) string {
 	return err.Error()
 }
 
-func memberOf(ws *Workspace, name string) (WorkspaceProject, bool) {
-	for _, wp := range ws.Projects {
+func memberOf(members []WorkspaceProject, name string) (WorkspaceProject, bool) {
+	for _, wp := range members {
 		if wp.Name == name {
 			return wp, true
 		}
@@ -136,9 +138,9 @@ func memberOf(ws *Workspace, name string) (WorkspaceProject, bool) {
 	return WorkspaceProject{}, false
 }
 
-func memberNames(ws *Workspace) []string {
-	names := make([]string, 0, len(ws.Projects))
-	for _, wp := range ws.Projects {
+func memberNames(members []WorkspaceProject) []string {
+	names := make([]string, 0, len(members))
+	for _, wp := range members {
 		names = append(names, wp.Name)
 	}
 	return names
@@ -155,7 +157,7 @@ func Setup(ref Ref, opts CheckoutOptions, only []string) error {
 	if opts.Smoke && dev.Running(ref.Slug()) {
 		return ErrServersRunning
 	}
-	names, err := chosenMembers(ws, only)
+	names, err := chosenMembers(ref, ws.membersOf(ref.Worktree), only)
 	if err != nil {
 		return err
 	}
@@ -165,21 +167,21 @@ func Setup(ref Ref, opts CheckoutOptions, only []string) error {
 // chosenMembers is the members a filter names — every one of them, or all
 // of them with no filter. A name that is not a member is an error, not a
 // silent no-op.
-func chosenMembers(ws *Workspace, only []string) ([]string, error) {
+func chosenMembers(ref Ref, members []WorkspaceProject, only []string) ([]string, error) {
 	if len(only) == 0 {
-		return memberNames(ws), nil
+		return memberNames(members), nil
 	}
 	for _, n := range only {
-		if _, ok := memberOf(ws, n); !ok {
-			return nil, fmt.Errorf("project '%s' is not in workspace '%s'", n, ws.Name)
+		if _, ok := memberOf(members, n); !ok {
+			return nil, fmt.Errorf("repo '%s' is not in %s", n, ref)
 		}
 	}
 	return only, nil
 }
 
-func missingCheckouts(ref Ref, ws *Workspace) map[string]bool {
+func missingCheckouts(ref Ref, members []WorkspaceProject) map[string]bool {
 	missing := map[string]bool{}
-	for _, wp := range ws.Projects {
+	for _, wp := range members {
 		if !IsDirect(wp) && !dirExists(WorktreePath(ref, wp.Name)) {
 			missing[wp.Name] = true
 		}
@@ -213,16 +215,144 @@ func removeDevArtifacts(ref Ref) {
 	os.Remove(CodeWorkspaceFilePath(ref))
 }
 
-// AddWorktree adds a worktree to a workspace and starts one runner per
-// project — checkout, install, smoke, each failure recorded on the
-// worktree as it happens. Returns as soon as the runners are spawned; the
-// error is only for the pre-flight. Ends on `crew setup status <ref>`.
+// AddWorktree is the pre-8.0 `crew add worktree <ws>/<name>`: a new
+// workstream holding every repo the project's workstreams hold. A direct
+// repo cannot be in two workstreams, so a project with one refuses and
+// names `crew add workstream`, which takes the repos to use.
 func AddWorktree(wsName, name string, opts CheckoutOptions) error {
-	ref, members, err := addWorktreeRecord(wsName, name, nil)
+	ws, err := Load(wsName)
 	if err != nil {
 		return err
 	}
-	return StartSetup(ref, jobsFor(members, opts))
+	members := ws.AllMembers()
+	for _, wp := range members {
+		if IsDirect(wp) {
+			return fmt.Errorf("'%s' holds '%s' directly, which only one workstream can do — make the new one with crew add workstream %s/%s and the repos it needs",
+				wsName, wp.Name, wsName, name)
+		}
+	}
+	ref, err := addWorktreeRecord(wsName, name, members, nil)
+	if err != nil {
+		return err
+	}
+	return StartSetup(ref, jobsFor(memberNames(members), opts))
+}
+
+// WorkstreamSpec is a new workstream: its repos, or a source to copy them
+// (and its overrides) from, or a folder for a workstream with no repos.
+type WorkstreamSpec struct {
+	Repos []ProjectSpec
+	Like  *Ref
+	Dir   string
+	Title string
+}
+
+// AddWorkstream records a new workstream — making its project when it is
+// the first — and starts one runner per repo: checkout, install, smoke,
+// each failure recorded as it happens. Returns once the runners are
+// spawned; the error is only for the pre-flight. Ends on `crew setup
+// status <ref>`.
+func AddWorkstream(ref Ref, spec WorkstreamSpec, opts CheckoutOptions) error {
+	if err := ValidateName("workstream", ref.Worktree); err != nil {
+		return err
+	}
+	if ref.Workspace == CheckWorkspace {
+		return fmt.Errorf("project name '%s' is reserved — it is where crew check project runs", CheckWorkspace)
+	}
+	members, overrides, err := workstreamMembers(ref, spec)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(config.WorkspaceFile(ref.Workspace)); os.IsNotExist(err) {
+		if err := ValidateName("project", ref.Workspace); err != nil {
+			return err
+		}
+		if err := Save(&Workspace{Name: ref.Workspace}); err != nil {
+			return err
+		}
+	}
+	if spec.Dir != "" {
+		return addFolderWorkstream(ref, spec)
+	}
+	if _, err := addWorktreeRecord(ref.Workspace, ref.Worktree, members, overrides); err != nil {
+		if ws, loadErr := Load(ref.Workspace); loadErr == nil && len(ws.Worktrees) == 0 {
+			os.Remove(config.WorkspaceFile(ref.Workspace))
+		}
+		return err
+	}
+	if len(members) == 0 {
+		return nil
+	}
+	return StartSetup(ref, jobsFor(memberNames(members), opts))
+}
+
+// workstreamMembers is the pre-flight of a new workstream's repos: the
+// given specs validated, or a source workstream's repos and overrides. A
+// source holding a repo directly cannot be copied — two workstreams would
+// share that one checkout.
+func workstreamMembers(ref Ref, spec WorkstreamSpec) ([]WorkspaceProject, map[string]string, error) {
+	if spec.Dir != "" {
+		if len(spec.Repos) > 0 || spec.Like != nil {
+			return nil, nil, errors.New("a workstream with --dir has no repos — leave out the repos and --like")
+		}
+		return nil, nil, nil
+	}
+	if spec.Like != nil {
+		if len(spec.Repos) > 0 {
+			return nil, nil, errors.New("--like copies the source's repos — leave out the repo names")
+		}
+		src, err := Resolve(*spec.Like)
+		if err != nil {
+			return nil, nil, err
+		}
+		ws, err := Load(src.Ref.Workspace)
+		if err != nil {
+			return nil, nil, err
+		}
+		wt, err := selectWorktree(ws, src.Ref.Worktree)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, wp := range wt.Projects {
+			if IsDirect(wp) {
+				return nil, nil, fmt.Errorf("%s holds '%s' directly, which only one workstream can do — name the repos instead of --like", src.Ref, wp.Name)
+			}
+		}
+		overrides := map[string]string{}
+		for k, v := range wt.Overrides {
+			overrides[k] = v
+		}
+		return append([]WorkspaceProject(nil), wt.Projects...), overrides, nil
+	}
+	if len(spec.Repos) > 0 {
+		if err := validateSpecs(ref, nil, spec.Repos); err != nil {
+			return nil, nil, err
+		}
+	}
+	members := make([]WorkspaceProject, 0, len(spec.Repos))
+	for _, r := range spec.Repos {
+		members = append(members, WorkspaceProject{Name: r.Name, Mode: persistedMode(r.Mode)})
+	}
+	return members, nil, nil
+}
+
+// addFolderWorkstream records a workstream with no repos: its sessions run
+// in the folder. The folder must exist.
+func addFolderWorkstream(ref Ref, spec WorkstreamSpec) error {
+	dir, err := filepath.Abs(spec.Dir)
+	if err != nil {
+		return err
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return fmt.Errorf("%s is not a folder", spec.Dir)
+	}
+	return Update(ref.Workspace, func(ws *Workspace) error {
+		if err := WorktreeAddRefusal(*ws, ref.Worktree); err != nil {
+			return err
+		}
+		ws.Worktrees = append(ws.Worktrees, Worktree{Name: ref.Worktree, Dir: dir, Title: spec.Title})
+		return nil
+	})
 }
 
 // jobsFor is one job per name with the same options.
@@ -237,10 +367,9 @@ func jobsFor(names []string, opts CheckoutOptions) []ProjectJob {
 // addWorktreeRecord is the pre-flight and the record: the worktree is on
 // the workspace, with its overrides, before any runner starts — from then
 // on every directory made belongs to a worktree the list knows, and a
-// runner's smoke already sees the overrides. Returns the members to run.
-func addWorktreeRecord(wsName, name string, overrides map[string]string) (Ref, []string, error) {
+// runner's smoke already sees the overrides.
+func addWorktreeRecord(wsName, name string, members []WorkspaceProject, overrides map[string]string) (Ref, error) {
 	ref := Ref{Workspace: wsName, Worktree: name}
-	var members []string
 	err := Update(wsName, func(ws *Workspace) error {
 		if err := WorktreeAddRefusal(*ws, name); err != nil {
 			return err
@@ -248,35 +377,25 @@ func addWorktreeRecord(wsName, name string, overrides map[string]string) (Ref, [
 		if err := os.MkdirAll(WorktreeDir(ref), 0o755); err != nil {
 			return err
 		}
-		ws.Worktrees = append(ws.Worktrees, Worktree{Name: name, Overrides: overrides})
-		members = memberNames(ws)
+		ws.Worktrees = append(ws.Worktrees, Worktree{Name: name, Projects: members, Overrides: overrides})
 		return nil
 	})
-	return ref, members, err
+	return ref, err
 }
 
 // WorktreeAddRefusal is why name cannot be a new worktree of ws, nil when
 // it can. Pure — the CLI asks it before printing anything, and the record
 // asks it again under the workspace's lock.
 func WorktreeAddRefusal(ws Workspace, name string) error {
-	if err := ValidateName("worktree", name); err != nil {
+	if err := ValidateName("workstream", name); err != nil {
 		return err
 	}
-	if len(ws.Worktrees) == 0 {
-		return fmt.Errorf("workspace '%s' predates worktrees — run `crew migrate` first", ws.Name)
+	if len(ws.Worktrees) == 0 && len(ws.LegacyProjects) > 0 {
+		return fmt.Errorf("'%s' predates worktrees — run `crew migrate` first", ws.Name)
 	}
 	for _, wt := range ws.Worktrees {
 		if wt.Name == name {
-			return fmt.Errorf("workspace '%s' already has a worktree '%s'", ws.Name, name)
-		}
-	}
-	// A direct-mode project points at the one canonical checkout, so a
-	// second worktree would have both sharing it — the same clobbering
-	// that assertNoOtherDirect prevents between workspaces.
-	for _, wp := range ws.Projects {
-		if IsDirect(wp) {
-			return fmt.Errorf("workspace '%s' holds '%s' in direct mode, so it can only have one worktree — remove it or re-add it as a worktree project first",
-				ws.Name, wp.Name)
+			return fmt.Errorf("'%s' already has a workstream '%s'", ws.Name, name)
 		}
 	}
 	return nil
@@ -317,15 +436,17 @@ func RemoveWorktree(wsName, name string) error {
 		remaining = append(remaining, wt)
 	}
 	if !found {
-		return fmt.Errorf("workspace '%s' has no worktree '%s'", wsName, name)
+		return fmt.Errorf("'%s' has no workstream '%s'", wsName, name)
 	}
+	// A project exists only while it has a workstream: removing the last one
+	// removes the project, so no empty file is left to read as pre-2.0.
 	if len(remaining) == 0 {
-		return fmt.Errorf("'%s' is the last worktree of '%s' — remove the workspace instead", name, wsName)
+		return Remove(wsName)
 	}
 
 	ref := Ref{Workspace: wsName, Worktree: name}
 	removeWorktreeArtifacts(ref)
-	for _, wp := range ws.Projects {
+	for _, wp := range ws.membersOf(name) {
 		cleanupWorktree(ref, wp)
 	}
 	// Whatever else accumulated in the worktree dir goes the same way.
@@ -370,11 +491,16 @@ func DuplicateWorktree(ref Ref, newName string, opts CheckoutOptions) error {
 	if SetupRunning(Ref{Workspace: ref.Workspace, Worktree: src.Name}) {
 		return SetupRunningError(ref)
 	}
-	dst, members, err := addWorktreeRecord(ref.Workspace, newName, src.Overrides)
+	for _, wp := range src.Projects {
+		if IsDirect(wp) {
+			return fmt.Errorf("%s holds '%s' directly, which only one workstream can do", ref, wp.Name)
+		}
+	}
+	dst, err := addWorktreeRecord(ref.Workspace, newName, append([]WorkspaceProject(nil), src.Projects...), src.Overrides)
 	if err != nil {
 		return err
 	}
-	return StartSetup(dst, jobsFor(members, opts))
+	return StartSetup(dst, jobsFor(memberNames(src.Projects), opts))
 }
 
 // SetOverride pins a variable for one worktree.

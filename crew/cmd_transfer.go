@@ -359,7 +359,7 @@ func printImportRows(rows []transfer.PlanRow) {
 // The row says where the runners are; with --wait it carries what they
 // recorded, and failed says whether anything was.
 func importWorkspace(m transfer.Membership, a importArgs) (transfer.PlanRow, bool) {
-	printBases(m.Workspace(), a.pull, "--pull fast-forwards the local bases first.")
+	printBases(m.Members(), a.pull, "--pull fast-forwards the local bases first.")
 	fmt.Fprintf(human, "\nCreating %s\n", m.Name)
 	ref, started, err := transfer.ImportWorkspace(m, a.checkoutOptions())
 	var h *workspace.Health

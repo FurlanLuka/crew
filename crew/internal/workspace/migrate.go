@@ -82,8 +82,6 @@ func PlanMigration() (*MigrationPlan, error) {
 // forbids.
 func planFrom(workspaces []*Workspace) *MigrationPlan {
 	plan := &MigrationPlan{Merges: map[string][]string{}}
-	projectsByWorkspace := map[string][]WorkspaceProject{}
-	directOwner := map[string]string{}
 
 	for _, ws := range workspaces {
 		if len(ws.Worktrees) > 0 {
@@ -94,40 +92,10 @@ func planFrom(workspaces []*Workspace) *MigrationPlan {
 		plan.Moves = append(plan.Moves, MigrationMove{
 			OldWorkspace: ws.Name,
 			Ref:          Ref{Workspace: wsName, Worktree: wtName},
-			Projects:     ws.Projects,
+			Projects:     ws.LegacyProjects,
 		})
 		plan.Merges[wsName] = append(plan.Merges[wsName], ws.Name)
 
-		for _, wp := range ws.Projects {
-			for _, e := range projectsByWorkspace[wsName] {
-				// A project held direct in one old workspace and as a worktree
-				// in another cannot merge: the result would be a direct project
-				// alongside several worktrees, which the pin forbids.
-				if e.Name == wp.Name && IsDirect(e) != IsDirect(wp) {
-					plan.Conflicts = append(plan.Conflicts, fmt.Sprintf(
-						"'%s' is direct in one of %s and a worktree in another — resolve by hand before migrating",
-						wp.Name, strings.Join(plan.Merges[wsName], ", ")))
-				}
-			}
-			projectsByWorkspace[wsName] = unionProjects(projectsByWorkspace[wsName], []WorkspaceProject{wp})
-
-			if IsDirect(wp) {
-				if owner, ok := directOwner[wsName]; ok && owner != wp.Name {
-					plan.Conflicts = append(plan.Conflicts, fmt.Sprintf(
-						"workspace '%s' would hold two direct projects across its worktrees (%s, %s) — a direct project pins a workspace to one worktree",
-						wsName, owner, wp.Name))
-				}
-				directOwner[wsName] = wp.Name
-			}
-		}
-	}
-
-	for wsName, olds := range plan.Merges {
-		if _, hasDirect := directOwner[wsName]; hasDirect && len(olds) > 1 {
-			plan.Conflicts = append(plan.Conflicts, fmt.Sprintf(
-				"workspace '%s' would have %d worktrees but holds a direct project — a direct project has one canonical checkout the worktrees would share",
-				wsName, len(olds)))
-		}
 	}
 
 	sort.Strings(plan.Conflicts)
@@ -243,8 +211,9 @@ func ApplyMigration(plan *MigrationPlan, backup string) error {
 			ws = &Workspace{Name: m.Ref.Workspace}
 			merged[m.Ref.Workspace] = ws
 		}
-		ws.Worktrees = append(ws.Worktrees, Worktree{Name: m.Ref.Worktree})
-		ws.Projects = unionProjects(ws.Projects, m.Projects)
+		// Each worktree keeps the repos its old workspace had: since 8.0
+		// membership is per workstream, so nothing is merged.
+		ws.Worktrees = append(ws.Worktrees, Worktree{Name: m.Ref.Worktree, Projects: m.Projects})
 	}
 
 	// Old JSONs are deleted only after every move has succeeded, so a failure

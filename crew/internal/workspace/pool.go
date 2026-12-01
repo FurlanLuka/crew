@@ -117,7 +117,7 @@ func WorkspacesWith(projName string) ([]string, error) {
 }
 
 func hasProject(ws *Workspace, projName string) bool {
-	for _, wp := range ws.Projects {
+	for _, wp := range ws.AllMembers() {
 		if wp.Name == projName {
 			return true
 		}

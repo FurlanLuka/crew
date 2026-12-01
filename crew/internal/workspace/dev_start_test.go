@@ -244,8 +244,8 @@ func TestAddProjects_ManyAtOnce(t *testing.T) {
 			t.Errorf("%+v should fail before any side effect", bad)
 		}
 	}
-	if ws, _ := Load("ws"); len(ws.Projects) != 1 {
-		t.Fatalf("nothing should have been added: %+v", ws.Projects)
+	if ws, _ := Load("ws"); len(ws.AllMembers()) != 1 {
+		t.Fatalf("nothing should have been added: %+v", ws.AllMembers())
 	}
 
 	// One runner per project: the two one-second installs overlap — the
@@ -268,7 +268,7 @@ func TestAddProjects_ManyAtOnce(t *testing.T) {
 	}
 	ws, _ := Load("ws")
 	names := []string{}
-	for _, wp := range ws.Projects {
+	for _, wp := range ws.AllMembers() {
 		names = append(names, wp.Name)
 	}
 	if strings.Join(names, ",") != "api,web,worker,slow" {
@@ -278,7 +278,7 @@ func TestAddProjects_ManyAtOnce(t *testing.T) {
 	if res.Health == nil || res.Health.Summary() != "install failed: web" {
 		t.Errorf("health = %+v", res.Health)
 	}
-	if wp := ws.Projects[1]; wp.Name != "web" || IsDirect(wp) {
+	if wp := ws.AllMembers()[1]; wp.Name != "web" || IsDirect(wp) {
 		t.Errorf("member not recorded as given: %+v", wp)
 	}
 }
@@ -304,8 +304,8 @@ func TestAddProjects_CheckoutFailureIsRecordedAndKept(t *testing.T) {
 		t.Fatalf("refs = %+v, want both worktrees", refs)
 	}
 	ws, _ := Load("ws")
-	if len(ws.Projects) != 3 || ws.Projects[2].Name != "broken" {
-		t.Errorf("broken should stay a member: %+v", ws.Projects)
+	if len(ws.AllMembers()) != 3 || ws.AllMembers()[2].Name != "broken" {
+		t.Errorf("broken should stay a member: %+v", ws.AllMembers())
 	}
 	for _, wt := range []string{DefaultWorktree, "wrk2"} {
 		ref := Ref{Workspace: "ws", Worktree: wt}

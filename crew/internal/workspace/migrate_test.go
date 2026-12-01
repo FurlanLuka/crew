@@ -45,7 +45,7 @@ func TestSplitWorkspaceName(t *testing.T) {
 // saveLegacy writes a workspace in the pre-worktree shape: no worktrees key.
 func saveLegacy(t *testing.T, name string, projects ...WorkspaceProject) {
 	t.Helper()
-	if err := Save(&Workspace{Name: name, Projects: projects}); err != nil {
+	if err := Save(&Workspace{Name: name, LegacyProjects: projects}); err != nil {
 		t.Fatalf("Save %s: %v", name, err)
 	}
 }
@@ -96,39 +96,27 @@ func TestPlanMigration_SkipsAlreadyMigrated(t *testing.T) {
 	}
 }
 
-// Merging a project held direct in one old workspace and as a worktree in
-// another would produce a direct project alongside several worktrees, which the
-// pin forbids. Refuse rather than silently write it.
-func TestPlanMigration_RefusesMixedDirectMerge(t *testing.T) {
+// Since 8.0 each worktree keeps its own repos, so old workspaces that held
+// one project directly in one and as a worktree in another fold into one
+// project without conflict: each workstream keeps what its old workspace had.
+func TestPlanMigration_DirectAndWorktreeFoldWithoutConflict(t *testing.T) {
 	setupTestConfig(t)
 	saveLegacy(t, "ws-wrk1", WorkspaceProject{Name: "api", Mode: ModeDirect})
-	saveLegacy(t, "ws-wrk2", WorkspaceProject{Name: "api"})
+	saveLegacy(t, "ws-wrk2", WorkspaceProject{Name: "api"}, WorkspaceProject{Name: "web", Mode: ModeDirect})
 
 	plan, err := PlanMigration()
 	if err != nil {
 		t.Fatalf("PlanMigration: %v", err)
 	}
-	if len(plan.Conflicts) == 0 {
-		t.Fatal("mixing direct and worktree for one project should conflict")
+	if len(plan.Conflicts) != 0 {
+		t.Fatalf("no conflict expected: %v", plan.Conflicts)
 	}
-	if !strings.Contains(strings.Join(plan.Conflicts, "\n"), "api") {
-		t.Errorf("conflicts %v should name the project", plan.Conflicts)
+	got := map[string][]WorkspaceProject{}
+	for _, m := range plan.Moves {
+		got[m.Ref.Worktree] = m.Projects
 	}
-}
-
-// assertNoOtherDirect is per-project, so two old workspaces holding different
-// direct projects is legal today — and unmergeable.
-func TestPlanMigration_RefusesTwoDirectProjectsInOneWorkspace(t *testing.T) {
-	setupTestConfig(t)
-	saveLegacy(t, "ws-wrk1", WorkspaceProject{Name: "api", Mode: ModeDirect})
-	saveLegacy(t, "ws-wrk2", WorkspaceProject{Name: "web", Mode: ModeDirect})
-
-	plan, err := PlanMigration()
-	if err != nil {
-		t.Fatalf("PlanMigration: %v", err)
-	}
-	if len(plan.Conflicts) == 0 {
-		t.Fatal("two direct projects folding into one workspace should conflict")
+	if len(got["wrk1"]) != 1 || !IsDirect(got["wrk1"][0]) || len(got["wrk2"]) != 2 || IsDirect(got["wrk2"][0]) {
+		t.Errorf("each move keeps its own repos: %+v", got)
 	}
 }
 
@@ -345,8 +333,8 @@ func TestMigratedPaths(t *testing.T) {
 // Two old workspaces naming the same project merge to one entry.
 func TestPlanFrom_UnionKeepsOneEntry(t *testing.T) {
 	plan := planFrom([]*Workspace{
-		{Name: "ws-wrk1", Projects: []WorkspaceProject{{Name: "api"}}},
-		{Name: "ws-wrk2", Projects: []WorkspaceProject{{Name: "api"}, {Name: "web"}}},
+		{Name: "ws-wrk1", LegacyProjects: []WorkspaceProject{{Name: "api"}}},
+		{Name: "ws-wrk2", LegacyProjects: []WorkspaceProject{{Name: "api"}, {Name: "web"}}},
 	})
 
 	if len(plan.Conflicts) != 0 {

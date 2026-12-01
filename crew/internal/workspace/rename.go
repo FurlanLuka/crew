@@ -61,11 +61,12 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	i := worktreeIndex(ws, src.Name)
 	from.Worktree = src.Name
 	to := Ref{Workspace: from.Workspace, Worktree: newName}
-	if err := renameAllowed(ws, from, to); err != nil {
+	members := src.Projects
+	if err := renameAllowed(ws, members, from, to); err != nil {
 		return Ref{}, nil, err
 	}
 	debug.Log("git", "rename %s → %s", from, to)
-	if err := moveCheckouts(from, to, ws.Projects); err != nil {
+	if err := moveCheckouts(from, to, members); err != nil {
 		return Ref{}, nil, err
 	}
 	moveSlugArtifacts(from, to)
@@ -74,13 +75,13 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	if err := Save(ws); err != nil {
 		return Ref{}, nil, err
 	}
-	return to, ws.Projects, nil
+	return to, members, nil
 }
 
 // renameAllowed is every pre-flight: the shape of the name, the records,
 // the state of the two directories, the branches a checkout would take,
 // and nothing of crew's alive on the worktree.
-func renameAllowed(ws *Workspace, from, to Ref) error {
+func renameAllowed(ws *Workspace, members []WorkspaceProject, from, to Ref) error {
 	if err := ValidateName("worktree", to.Worktree); err != nil {
 		return err
 	}
@@ -88,16 +89,16 @@ func renameAllowed(ws *Workspace, from, to Ref) error {
 		return fmt.Errorf("'%s' is already the worktree's name", from.Worktree)
 	}
 	if worktreeIndex(ws, to.Worktree) >= 0 {
-		return fmt.Errorf("workspace '%s' already has a worktree '%s'", ws.Name, to.Worktree)
+		return fmt.Errorf("'%s' already has a workstream '%s'", ws.Name, to.Worktree)
 	}
 	strays := strayEntries(from, to)
-	switch classifyDirs(dirExists(WorktreeDir(from)), dirExists(WorktreeDir(to)), strays, hasCheckouts(ws)) {
+	switch classifyDirs(dirExists(WorktreeDir(from)), dirExists(WorktreeDir(to)), strays, hasCheckouts(members)) {
 	case dirOccupied:
 		return fmt.Errorf("%s already holds %s — move or remove it first", WorktreeDir(to), strings.Join(strays, ", "))
 	case dirLost:
 		return fmt.Errorf("nothing at %s — an earlier rename already moved it; run it again with the new name that rename used", WorktreeDir(from))
 	}
-	for _, wp := range ws.Projects {
+	for _, wp := range members {
 		if IsDirect(wp) {
 			continue
 		}
@@ -222,8 +223,8 @@ func worktreeIndex(ws *Workspace, name string) int {
 
 // hasCheckouts: at least one member is a worktree-mode project, so a
 // worktree directory is expected to exist.
-func hasCheckouts(ws *Workspace) bool {
-	for _, wp := range ws.Projects {
+func hasCheckouts(members []WorkspaceProject) bool {
+	for _, wp := range members {
 		if !IsDirect(wp) {
 			return true
 		}

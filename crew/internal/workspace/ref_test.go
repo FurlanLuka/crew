@@ -90,9 +90,9 @@ func TestResolve_NestsPathsUnderWorktree(t *testing.T) {
 	setupTestConfig(t)
 	project.Add(project.Project{Name: "api", Path: "/canonical/api"})
 	Save(&Workspace{
-		Name:      "ws",
-		Projects:  []WorkspaceProject{{Name: "api"}},
-		Worktrees: []Worktree{{Name: "wrk1"}, {Name: "wrk2"}},
+		Name:           "ws",
+		LegacyProjects: []WorkspaceProject{{Name: "api"}},
+		Worktrees:      []Worktree{{Name: "wrk1"}, {Name: "wrk2"}},
 	})
 
 	res, err := Resolve(Ref{Workspace: "ws", Worktree: "wrk2"})
@@ -114,7 +114,7 @@ func TestResolve_NestsPathsUnderWorktree(t *testing.T) {
 func TestResolve_LegacyWorkspaceStaysFlat(t *testing.T) {
 	setupTestConfig(t)
 	project.Add(project.Project{Name: "api", Path: "/canonical/api"})
-	Save(&Workspace{Name: "legacy", Projects: []WorkspaceProject{{Name: "api"}}})
+	Save(&Workspace{Name: "legacy", LegacyProjects: []WorkspaceProject{{Name: "api"}}})
 
 	res, err := Resolve(Ref{Workspace: "legacy"})
 	if err != nil {
@@ -174,9 +174,9 @@ func TestResolve_DirectProjectKeepsCanonicalPath(t *testing.T) {
 	setupTestConfig(t)
 	project.Add(project.Project{Name: "api", Path: "/canonical/api"})
 	Save(&Workspace{
-		Name:      "ws",
-		Projects:  []WorkspaceProject{{Name: "api", Mode: ModeDirect}},
-		Worktrees: []Worktree{{Name: "wrk1"}},
+		Name:           "ws",
+		LegacyProjects: []WorkspaceProject{{Name: "api", Mode: ModeDirect}},
+		Worktrees:      []Worktree{{Name: "wrk1"}},
 	})
 
 	res, err := Resolve(Ref{Workspace: "ws", Worktree: "wrk1"})
@@ -193,9 +193,9 @@ func TestResolve_DirectProjectKeepsCanonicalPath(t *testing.T) {
 func TestResolve_MissingPoolEntryFallsBack(t *testing.T) {
 	setupTestConfig(t)
 	Save(&Workspace{
-		Name:      "ws",
-		Projects:  []WorkspaceProject{{Name: "ghost"}},
-		Worktrees: []Worktree{{Name: "wrk1"}},
+		Name:           "ws",
+		LegacyProjects: []WorkspaceProject{{Name: "ghost"}},
+		Worktrees:      []Worktree{{Name: "wrk1"}},
 	})
 
 	res, err := Resolve(Ref{Workspace: "ws", Worktree: "wrk1"})
@@ -260,9 +260,9 @@ func TestDevProjects_CarriesBindings(t *testing.T) {
 		Bindings: []project.Binding{{Var: "STORE_API_URL", Value: "{{url:store-api}}"}},
 	})
 	Save(&Workspace{
-		Name:      "ws",
-		Projects:  []WorkspaceProject{{Name: "checkout-api"}},
-		Worktrees: []Worktree{{Name: "main"}},
+		Name:           "ws",
+		LegacyProjects: []WorkspaceProject{{Name: "checkout-api"}},
+		Worktrees:      []Worktree{{Name: "main"}},
 	})
 
 	res, err := Resolve(Ref{Workspace: "ws"})

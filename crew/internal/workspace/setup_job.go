@@ -278,9 +278,9 @@ func (r *Runner) Run() error {
 	if err != nil {
 		return r.fail(StageCheckout, err.Error())
 	}
-	wp, ok := memberOf(ws, r.job.Project)
+	wp, ok := memberOf(ws.membersOf(r.ref.Worktree), r.job.Project)
 	if !ok {
-		return r.fail(StageCheckout, "not a member of "+r.ref.Workspace)
+		return r.fail(StageCheckout, "not a repo of "+r.ref.String())
 	}
 	p := project.Get(wp.Name)
 	if p == nil {
@@ -674,8 +674,8 @@ func StartSetup(ref Ref, jobs []ProjectJob) error {
 		return err
 	}
 	for _, job := range jobs {
-		if _, ok := memberOf(ws, job.Project); !ok {
-			return fmt.Errorf("project '%s' is not in workspace '%s'", job.Project, ref.Workspace)
+		if _, ok := memberOf(ws.membersOf(ref.Worktree), job.Project); !ok {
+			return fmt.Errorf("repo '%s' is not in %s", job.Project, ref)
 		}
 	}
 	if ref.Worktree == "" {
@@ -835,7 +835,7 @@ func ReadStatus(ref Ref) (Status, error) {
 	}
 	var members []WorkspaceProject
 	if ws, err := loadFor(ref); err == nil {
-		members = ws.Projects
+		members = ws.membersOf(ref.Worktree)
 	}
 	for _, n := range memberOrder(names, members) {
 		st.Projects = append(st.Projects, byName[n])

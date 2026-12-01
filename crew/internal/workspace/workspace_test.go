@@ -123,11 +123,11 @@ func TestCreateLoadSave(t *testing.T) {
 	if ws.Name != "test-ws" {
 		t.Errorf("Name = %q, want %q", ws.Name, "test-ws")
 	}
-	if len(ws.Projects) != 0 {
-		t.Errorf("Projects = %d, want 0", len(ws.Projects))
+	if len(ws.AllMembers()) != 0 {
+		t.Errorf("Projects = %d, want 0", len(ws.AllMembers()))
 	}
 
-	ws.Projects = append(ws.Projects, WorkspaceProject{Name: "api"})
+	ws.Worktrees[0].Projects = append(ws.Worktrees[0].Projects, WorkspaceProject{Name: "api"})
 	if err := Save(ws); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -136,11 +136,11 @@ func TestCreateLoadSave(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load after save: %v", err)
 	}
-	if len(ws2.Projects) != 1 {
-		t.Errorf("Projects after save = %d, want 1", len(ws2.Projects))
+	if len(ws2.AllMembers()) != 1 {
+		t.Errorf("Projects after save = %d, want 1", len(ws2.AllMembers()))
 	}
-	if ws2.Projects[0].Name != "api" {
-		t.Errorf("Project name = %q, want %q", ws2.Projects[0].Name, "api")
+	if ws2.AllMembers()[0].Name != "api" {
+		t.Errorf("Project name = %q, want %q", ws2.AllMembers()[0].Name, "api")
 	}
 }
 
@@ -216,7 +216,7 @@ func TestListSummaries(t *testing.T) {
 		t.Fatalf("Create: %v", err)
 	}
 	ws, _ := Load("sum-ws")
-	ws.Projects = append(ws.Projects,
+	ws.Worktrees[0].Projects = append(ws.Worktrees[0].Projects,
 		WorkspaceProject{Name: "p1"},
 		WorkspaceProject{Name: "p2"},
 	)
@@ -297,7 +297,7 @@ func TestResolvePathsPerMode(t *testing.T) {
 
 	project.Add(project.Project{Name: "api", Path: "/canonical/api"})
 	project.Add(project.Project{Name: "web", Path: "/canonical/web"})
-	Save(&Workspace{Name: "ws", Projects: []WorkspaceProject{
+	Save(&Workspace{Name: "ws", LegacyProjects: []WorkspaceProject{
 		{Name: "api"},
 		{Name: "web", Mode: ModeDirect},
 	}})
@@ -391,7 +391,7 @@ func TestLoad_LegacyRoleIgnoredAndDropped(t *testing.T) {
 		t.Fatal(err)
 	}
 	ws, err := Load("ws")
-	if err != nil || len(ws.Projects) != 1 || ws.Projects[0].Name != "api" {
+	if err != nil || len(ws.AllMembers()) != 1 || ws.AllMembers()[0].Name != "api" {
 		t.Fatalf("Load = %+v, %v", ws, err)
 	}
 	if _, err := Resolve(Ref{Workspace: "ws"}); err != nil {
@@ -469,7 +469,7 @@ func TestBuildDevProjects(t *testing.T) {
 		Path: "/base/web",
 	})
 
-	Save(&Workspace{Name: "test-ws", Projects: []WorkspaceProject{
+	Save(&Workspace{Name: "test-ws", LegacyProjects: []WorkspaceProject{
 		{Name: "api"},
 		{Name: "web"},
 	}})
@@ -540,7 +540,7 @@ func TestRemove_CleansUpDirectory(t *testing.T) {
 func TestDevProjects_MissingProject(t *testing.T) {
 	setupTestConfig(t)
 
-	Save(&Workspace{Name: "ws", Projects: []WorkspaceProject{{Name: "ghost"}}})
+	Save(&Workspace{Name: "ws", LegacyProjects: []WorkspaceProject{{Name: "ghost"}}})
 	res, err := Resolve(Ref{Workspace: "ws"})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
@@ -625,8 +625,8 @@ func TestAddProject_DirectMode_NoWorktreeCreated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if len(ws.Projects) != 1 || !IsDirect(ws.Projects[0]) {
-		t.Fatalf("expected 1 direct project, got %+v", ws.Projects)
+	if len(ws.AllMembers()) != 1 || !IsDirect(ws.AllMembers()[0]) {
+		t.Fatalf("expected 1 direct project, got %+v", ws.AllMembers())
 	}
 }
 
@@ -791,7 +791,7 @@ func TestGeneratePrompt_DirectModeFraming(t *testing.T) {
 	initRepo(t, repo)
 	project.Add(project.Project{Name: "api", Path: repo})
 
-	Save(&Workspace{Name: "ws", Projects: []WorkspaceProject{
+	Save(&Workspace{Name: "ws", LegacyProjects: []WorkspaceProject{
 		{Name: "api", Mode: ModeDirect},
 	}})
 	res, err := Resolve(Ref{Workspace: "ws"})
@@ -819,7 +819,7 @@ func TestGeneratePrompt_MixedModes(t *testing.T) {
 	project.Add(project.Project{Name: "api", Path: repo})
 	project.Add(project.Project{Name: "web", Path: filepath.Join(tmp, "web")})
 
-	Save(&Workspace{Name: "ws", Projects: []WorkspaceProject{
+	Save(&Workspace{Name: "ws", LegacyProjects: []WorkspaceProject{
 		{Name: "api", Mode: ModeDirect},
 		{Name: "web"},
 	}})
@@ -843,7 +843,7 @@ func TestRemove_DeletesPromptFiles(t *testing.T) {
 		t.Fatalf("Create: %v", err)
 	}
 	ws, _ := Load("two-prompts")
-	ws.Projects = []WorkspaceProject{{Name: "p"}}
+	ws.Worktrees[0].Projects = []WorkspaceProject{{Name: "p"}}
 	Save(ws)
 
 	res, err := Resolve(Ref{Workspace: "two-prompts"})
@@ -888,13 +888,13 @@ func TestAssertNoOtherDirect_IgnoresWorktreeEntries(t *testing.T) {
 	}
 	// Pre-seed ws-other with a worktree entry for "api" by hand (avoid worktree creation).
 	ws, _ := Load("ws-other")
-	ws.Projects = append(ws.Projects, WorkspaceProject{Name: "api"})
+	ws.Worktrees[0].Projects = append(ws.Worktrees[0].Projects, WorkspaceProject{Name: "api"})
 	if err := Save(ws); err != nil {
 		t.Fatal(err)
 	}
 
 	// A direct add elsewhere should NOT be blocked by a worktree entry.
-	if err := assertNoOtherDirect("api", "ws-new"); err != nil {
+	if err := assertNoOtherDirect("api", Ref{Workspace: "ws-new", Worktree: DefaultWorktree}); err != nil {
 		t.Errorf("worktree entries must not block direct adds: %v", err)
 	}
 }

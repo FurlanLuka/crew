@@ -24,8 +24,8 @@ func TestCreateWith(t *testing.T) {
 		t.Fatalf("CreateWith = %v, %v, %v", ref, started, err)
 	}
 	ws, _ := Load("ws")
-	if len(ws.Projects) != 2 || IsDirect(ws.Projects[0]) || !IsDirect(ws.Projects[1]) {
-		t.Errorf("members = %+v", ws.Projects)
+	if len(ws.AllMembers()) != 2 || IsDirect(ws.AllMembers()[0]) || !IsDirect(ws.AllMembers()[1]) {
+		t.Errorf("members = %+v", ws.AllMembers())
 	}
 	if _, err := os.Stat(WorktreePath(ref, "api")); err != nil {
 		t.Error("api should be checked out")

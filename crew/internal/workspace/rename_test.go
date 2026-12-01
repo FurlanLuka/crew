@@ -134,7 +134,7 @@ func TestRenameWorktree_Refusals(t *testing.T) {
 	}
 	repo := project.Get("api").Path
 	gitOut(t, repo, "branch", "crew/ws/taken/api")
-	Save(&Workspace{Name: "old", Projects: []WorkspaceProject{{Name: "api"}}})
+	Save(&Workspace{Name: "old", LegacyProjects: []WorkspaceProject{{Name: "api"}}})
 	os.WriteFile(dev.RoutesFilePath(Ref{Workspace: "ws", Worktree: "wrk2"}.Slug()), []byte(`[{"project":"api","server_name":"api","internal_port":3999}]`), 0o644)
 
 	for name, tt := range map[string]struct {
@@ -143,7 +143,7 @@ func TestRenameWorktree_Refusals(t *testing.T) {
 	}{
 		"invalid name":       {"ws", "main", "Bad Name", "invalid"},
 		"same name":          {"ws", "main", "main", "already the worktree's name"},
-		"existing name":      {"ws", "main", "wrk2", "already has a worktree 'wrk2'"},
+		"existing name":      {"ws", "main", "wrk2", "already has a workstream 'wrk2'"},
 		"unknown worktree":   {"ws", "nope", "x", "no worktree 'nope'"},
 		"bare ref, several":  {"ws", "", "x", "say which"},
 		"flat workspace":     {"old", "", "x", "crew migrate"},
@@ -284,7 +284,7 @@ func TestRenameWorktree_GhostMember(t *testing.T) {
 	from := Ref{Workspace: "ws", Worktree: DefaultWorktree}
 	to := Ref{Workspace: "ws", Worktree: "dev"}
 	Update("ws", func(ws *Workspace) error {
-		ws.Projects = append(ws.Projects, WorkspaceProject{Name: "ghost"})
+		ws.Worktrees[0].Projects = append(ws.Worktrees[0].Projects, WorkspaceProject{Name: "ghost"})
 		return nil
 	})
 	os.MkdirAll(WorktreePath(from, "ghost"), 0o755)
@@ -440,7 +440,7 @@ func TestRenameWorktree_RacesAddWorktree(t *testing.T) {
 		t.Errorf("exactly one should win: rename=%v add=%v", renameErr, addErr)
 	}
 	for _, err := range []error{renameErr, addErr} {
-		if err != nil && !strings.Contains(err.Error(), "already has a worktree 'dev'") {
+		if err != nil && !strings.Contains(err.Error(), "already has a workstream 'dev'") {
 			t.Errorf("the loser should say the name is taken: %v", err)
 		}
 	}

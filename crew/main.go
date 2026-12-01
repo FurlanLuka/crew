@@ -482,8 +482,9 @@ type memberOut struct {
 
 // workspaceRow builds the row; running is asked per worktree. Pure given it.
 func workspaceRow(ws *workspace.Workspace, pool []project.Project, running func(workspace.Ref) bool) workspaceOut {
-	row := workspaceOut{Name: ws.Name, ProjectCount: len(ws.Projects), Projects: []memberOut{}, Worktrees: []string{}, Wires: workspace.MemberWires(pool, ws)}
-	for _, wp := range ws.Projects {
+	members := ws.AllMembers()
+	row := workspaceOut{Name: ws.Name, ProjectCount: len(members), Projects: []memberOut{}, Worktrees: []string{}, Wires: workspace.MemberWires(pool, members)}
+	for _, wp := range members {
 		row.Projects = append(row.Projects, memberOut{Name: wp.Name, Mode: workspace.ModeLabel(wp.Mode)})
 	}
 	for _, ref := range workspace.Refs(ws) {

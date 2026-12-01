@@ -51,11 +51,11 @@ func BindingWires(pool []project.Project, picked, members map[string]bool) []Bin
 	return wires
 }
 
-// MemberWires is BindingWires for a workspace as it stands: its members
-// are the picked set. Pure.
-func MemberWires(pool []project.Project, ws *Workspace) []BindingWire {
+// MemberWires is BindingWires for a set of repos as they stand: the
+// members are the picked set. Pure.
+func MemberWires(pool []project.Project, picked []WorkspaceProject) []BindingWire {
 	members := map[string]bool{}
-	for _, wp := range ws.Projects {
+	for _, wp := range picked {
 		members[wp.Name] = true
 	}
 	return BindingWires(pool, members, nil)

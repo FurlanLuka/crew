@@ -43,7 +43,7 @@ func TestMigrateYesJSON(t *testing.T) {
 
 	// A flat workspace with a direct member moves without touching git.
 	project.Add(project.Project{Name: "store-api", Path: "/repos/store-api"})
-	workspace.Save(&workspace.Workspace{Name: "store-front", Projects: []workspace.WorkspaceProject{{Name: "store-api", Mode: workspace.ModeDirect}}})
+	workspace.Save(&workspace.Workspace{Name: "store-front", LegacyProjects: []workspace.WorkspaceProject{{Name: "store-api", Mode: workspace.ModeDirect}}})
 	stdout, narration = runCLI(t, []string{"migrate", "--yes"}, cmdMigrate)
 	if err := json.Unmarshal([]byte(stdout), &doc); err != nil || doc["migrated"] != 1 {
 		t.Errorf("stdout = %q (%v), want {\"migrated\":1}", stdout, err)

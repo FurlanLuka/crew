@@ -62,9 +62,9 @@ func TestGoldenLsProjects(t *testing.T) {
 
 func TestGoldenLsWorkspaces(t *testing.T) {
 	ws := &workspace.Workspace{Name: "store-front",
-		Projects:  []workspace.WorkspaceProject{{Name: "store-front"}, {Name: "store-api"}, {Name: "signals", Mode: workspace.ModeDirect}},
-		Worktrees: []workspace.Worktree{{Name: "main"}, {Name: "wrk1"}}}
-	lone := &workspace.Workspace{Name: "admin", Projects: []workspace.WorkspaceProject{{Name: "store-front"}}, Worktrees: []workspace.Worktree{{Name: "main"}}}
+		LegacyProjects: []workspace.WorkspaceProject{{Name: "store-front"}, {Name: "store-api"}, {Name: "signals", Mode: workspace.ModeDirect}},
+		Worktrees:      []workspace.Worktree{{Name: "main"}, {Name: "wrk1"}}}
+	lone := &workspace.Workspace{Name: "admin", LegacyProjects: []workspace.WorkspaceProject{{Name: "store-front"}}, Worktrees: []workspace.Worktree{{Name: "main"}}}
 	running := func(ref workspace.Ref) bool { return ref.Worktree == "main" && ref.Workspace == "store-front" }
 	checkGolden(t, "ls-workspaces.json", []workspaceOut{
 		workspaceRow(ws, goldenPool(), running),

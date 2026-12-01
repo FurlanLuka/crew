@@ -17,9 +17,10 @@ import (
 
 // Version is the bundle format; Read refuses anything newer. 2 dropped the
 // path: a v1 crew handed a path-less bundle would guess a parent directory
-// as the checkout, so it must refuse instead. v1 bundles still read — the
-// remote was already there, the path is ignored.
-const Version = 2
+// as the checkout, so it must refuse instead. 3 carries each workstream's
+// own repos, which a 2.x–7.x crew would flatten into one list. v1 and v2
+// bundles still read.
+const Version = 3
 
 // Bundle is the file.
 type Bundle struct {
@@ -36,11 +37,29 @@ type Exported struct {
 	Remote string `json:"remote,omitempty"`
 }
 
-// Membership is what a workspace is made of: projects and their modes.
-// Worktrees are deliberately absent.
+// Membership is what a project is made of: its workstreams and each one's
+// repos. Projects is every repo once — all a v2 bundle had, so a v2 bundle
+// imports as one workstream holding them. Ports, overrides and health stay
+// behind; they are this machine's.
 type Membership struct {
+	Name        string                       `json:"name"`
+	Projects    []workspace.WorkspaceProject `json:"projects"`
+	Workstreams []WorkstreamMembership       `json:"workstreams,omitempty"`
+}
+
+// WorkstreamMembership is one workstream by name and its repos.
+type WorkstreamMembership struct {
 	Name     string                       `json:"name"`
 	Projects []workspace.WorkspaceProject `json:"projects"`
+}
+
+// workstreams is the membership's workstreams — a v2 bundle's one list as
+// the main one.
+func (m Membership) workstreams() []WorkstreamMembership {
+	if len(m.Workstreams) > 0 {
+		return m.Workstreams
+	}
+	return []WorkstreamMembership{{Name: workspace.DefaultWorktree, Projects: m.Projects}}
 }
 
 // ── Export ──
@@ -65,7 +84,17 @@ func Collect(projNames, wsNames []string) (Bundle, error) {
 		if err != nil {
 			return Bundle{}, fmt.Errorf("workspace %s: %w", name, err)
 		}
-		b.Workspaces = append(b.Workspaces, Membership{Name: ws.Name, Projects: ws.Projects})
+		m := Membership{Name: ws.Name, Projects: ws.AllMembers()}
+		for _, wt := range ws.Worktrees {
+			if wt.Dir != "" {
+				continue // a folder is this machine's, like a path
+			}
+			m.Workstreams = append(m.Workstreams, WorkstreamMembership{Name: wt.Name, Projects: wt.Projects})
+		}
+		if m.Projects == nil {
+			m.Projects = []workspace.WorkspaceProject{}
+		}
+		b.Workspaces = append(b.Workspaces, m)
 	}
 	return b, nil
 }
@@ -84,7 +113,7 @@ func WithoutRemote(b Bundle) []string {
 
 // Uncovered names the workspace's projects that are not chosen. Pure.
 func Uncovered(ws *workspace.Workspace, chosen map[string]bool) []string {
-	return unmet(ws.Projects, chosen)
+	return unmet(ws.AllMembers(), chosen)
 }
 
 // unmet is the one shape both sides share: members whose name is not in the
@@ -260,7 +289,7 @@ func membership() map[string][]string {
 		if err != nil {
 			continue
 		}
-		for _, wp := range ws.Projects {
+		for _, wp := range ws.AllMembers() {
 			out[wp.Name] = append(out[wp.Name], name)
 		}
 	}
@@ -357,24 +386,36 @@ func ImportProject(original string, p project.Project, replace bool) error {
 	return project.Add(p)
 }
 
-// Workspace is the membership as the workspace it would be — what the
-// base-branch helpers read before it exists on disk.
-func (m Membership) Workspace() *workspace.Workspace {
-	return &workspace.Workspace{Name: m.Name, Projects: m.Projects}
-}
+// Members is every repo the membership's workstreams hold — what the
+// base-branch helpers read before anything exists on disk.
+func (m Membership) Members() []workspace.WorkspaceProject { return m.Projects }
 
-// ImportWorkspace creates the workspace and its main worktree the way crew
-// add workspace does — workspace.CreateWith: every member checked before
-// anything happens, then one runner per project, each failure recorded on
-// the worktree as it lands. Returns the main worktree's ref once the
-// runners are started (false when the workspace was empty: nothing to
-// run); the error is pre-flight only.
+// ImportWorkspace creates the project's workstreams the way crew add
+// workstream does: every repo checked before anything happens, then one
+// runner per repo, each failure recorded as it lands. Returns the first
+// workstream's ref once the runners are started (false when it had no
+// repos: nothing to run); the error is pre-flight only.
 func ImportWorkspace(m Membership, opts workspace.CheckoutOptions) (workspace.Ref, bool, error) {
-	specs := make([]workspace.ProjectSpec, len(m.Projects))
-	for i, wp := range m.Projects {
-		specs[i] = workspace.ProjectSpec{Name: wp.Name, Mode: wp.Mode}
+	if err := workspace.NameAvailable(m.Name); err != nil {
+		return workspace.Ref{Workspace: m.Name}, false, err
 	}
-	return workspace.CreateWith(m.Name, specs, opts)
+	var first workspace.Ref
+	started := false
+	for i, w := range m.workstreams() {
+		ref := workspace.Ref{Workspace: m.Name, Worktree: w.Name}
+		if i == 0 {
+			first = ref
+		}
+		specs := make([]workspace.ProjectSpec, len(w.Projects))
+		for j, wp := range w.Projects {
+			specs[j] = workspace.ProjectSpec{Name: wp.Name, Mode: wp.Mode}
+		}
+		if err := workspace.AddWorkstream(ref, workspace.WorkstreamSpec{Repos: specs}, opts); err != nil {
+			return first, started, err
+		}
+		started = started || len(specs) > 0
+	}
+	return first, started, nil
 }
 
 // WorkspaceRow is the import's row for a workspace and whether it counts

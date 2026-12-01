@@ -55,7 +55,7 @@ func cmdAddWorktree() {
 		os.Exit(1)
 	}
 
-	printBases(ws, f.pull, fmt.Sprintf("crew add worktree %s --pull fast-forwards the local bases first.", ref))
+	printBases(ws.AllMembers(), f.pull, fmt.Sprintf("crew add worktree %s --pull fast-forwards the local bases first.", ref))
 
 	if notice := workspace.TrashNotice(); notice != "" {
 		fmt.Fprintf(human, "\n  %s\n", notice)
@@ -146,14 +146,14 @@ func watchSetup(ref workspace.Ref) workspace.Status {
 // printBases is the base-branch table every worktree creation opens with:
 // pulled first when asked and stale, the stale warning with the way to
 // pull otherwise. On the human stream, like all narration.
-func printBases(ws *workspace.Workspace, pull bool, pullHint string) {
-	statuses := workspace.BaseStatuses(ws)
+func printBases(members []workspace.WorkspaceProject, pull bool, pullHint string) {
+	statuses := workspace.BaseStatuses(members)
 	if pull && workspace.Stale(statuses) {
 		fmt.Fprintf(human, "Pulling latest…\n")
-		for _, err := range workspace.UpdateBases(ws, statuses) {
+		for _, err := range workspace.UpdateBases(statuses) {
 			fmt.Fprintf(os.Stderr, "  ! %v\n", err)
 		}
-		statuses = workspace.BaseStatuses(ws)
+		statuses = workspace.BaseStatuses(members)
 	}
 	fmt.Fprintf(human, "Branching from\n\n%s", workspace.FormatBaseStatuses(statuses))
 	if warn := workspace.StaleWarning(statuses); warn != "" {
@@ -177,7 +177,7 @@ func cmdLsBases() {
 		fmt.Fprintf(os.Stderr, "Error: workspace '%s' not found\n", os.Args[3])
 		os.Exit(1)
 	}
-	statuses := baseRows(workspace.BaseStatuses(ws))
+	statuses := baseRows(workspace.BaseStatuses(ws.AllMembers()))
 	if jsonOutput {
 		printJSON(statuses)
 		return
@@ -849,7 +849,7 @@ func cmdCheck() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", workspace.SetupRunningError(ref))
 		os.Exit(1)
 	}
-	printBases(&workspace.Workspace{Name: workspace.CheckWorkspace, Projects: []workspace.WorkspaceProject{{Name: name}}}, f.pull,
+	printBases([]workspace.WorkspaceProject{{Name: name}}, f.pull,
 		fmt.Sprintf("crew check project %s --pull fast-forwards the local base first.", name))
 	fmt.Fprintln(human)
 	if err := workspace.StartCheck(name, workspace.CheckoutOptions{Install: true, Smoke: f.smoke}); err != nil {

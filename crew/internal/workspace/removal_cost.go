@@ -125,8 +125,8 @@ func ProjectRemovalCost(wsName, projName string) (RemovalCost, error) {
 	if err != nil {
 		return RemovalCost{}, err
 	}
-	if _, ok := memberOf(ws, projName); !ok {
-		return RemovalCost{}, fmt.Errorf("workspace '%s' has no project '%s'", wsName, projName)
+	if _, ok := memberOf(ws.AllMembers(), projName); !ok {
+		return RemovalCost{}, fmt.Errorf("no workstream of '%s' has repo '%s'", wsName, projName)
 	}
 	paths, err := poolPaths()
 	if err != nil {
