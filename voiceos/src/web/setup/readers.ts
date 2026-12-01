@@ -110,20 +110,23 @@ export const describeCost = (json: unknown): CostRow[] => {
 
 	return [
 		...(doc.checkouts ?? []).map((checkout) => ({
-			label: `${checkout.ref} · ${checkout.project}`,
-			detail: checkout.direct
-				? 'your own checkout: left alone'
-				: checkout.missing
-					? 'already gone'
-					: [
-							checkout.uncommitted
-								? countOf(checkout.uncommitted, 'uncommitted file')
-								: 'nothing uncommitted',
-							checkout.commits ? `${countOf(checkout.commits, 'commit')} not on its base` : '',
-							checkout.size_bytes ? formatBytes(checkout.size_bytes) : '',
-						]
-							.filter(Boolean)
-							.join(' · '),
+			// A workstream crew could not read has no repo to name.
+			label: checkout.project ? `${checkout.ref} · ${checkout.project}` : checkout.ref,
+			detail: checkout.unknown
+				? `cost not read: ${checkout.unknown}`
+				: checkout.direct
+					? 'your own checkout: left alone'
+					: checkout.missing
+						? 'already gone'
+						: [
+								checkout.uncommitted
+									? countOf(checkout.uncommitted, 'uncommitted file')
+									: 'nothing uncommitted',
+								checkout.commits ? `${countOf(checkout.commits, 'commit')} not on its base` : '',
+								checkout.size_bytes ? formatBytes(checkout.size_bytes) : '',
+							]
+								.filter(Boolean)
+								.join(' · '),
 		})),
 		...tasks,
 	];

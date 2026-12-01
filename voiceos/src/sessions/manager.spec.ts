@@ -1761,6 +1761,31 @@ describe('a task session', () => {
 		harness.manager.stopAll();
 	});
 
+	it('--detached still refused at the next start → tried once there, so its first words never wait out the retries', async () => {
+		const { harness, settle } = createClosingHarness({
+			holdTurns: true,
+			answer: (args) =>
+				args.includes('--detached')
+					? { code: 1, stdout: '', stderr: 'Error: task file locked\n' }
+					: undefined,
+		});
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.store.dispatch({ type: 'task_stop', ref: TASK });
+		await settle();
+		harness.crewCalls.length = 0;
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await settle();
+
+		const marks = harness.crewCalls.filter(
+			(args) => args[3] === DETACHED[3] || args[3] === ATTACHED[3],
+		);
+
+		expect(marks.slice(0, 2)).toEqual([DETACHED, ATTACHED]);
+		harness.manager.stopAll();
+	});
+
 	it("a send pushed but not read when a turn ends (Claude Code's queue says 0) → the claim stays until that send is answered too", async () => {
 		const harness = createTaskHarness();
 

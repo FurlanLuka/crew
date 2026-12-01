@@ -12,6 +12,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/project"
 	"github.com/FurlanLuka/crew/crew/internal/task"
+	"github.com/FurlanLuka/crew/crew/internal/voice"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
 )
 
@@ -445,5 +446,40 @@ func TestTaskLs_ProjectSkipsAnUnreadableFile(t *testing.T) {
 	var rows []taskOut
 	if err := json.Unmarshal([]byte(out), &rows); err != nil || len(rows) != 1 || rows[0].Title != "Fix" {
 		t.Errorf("ls: %s %v", out, err)
+	}
+}
+
+// With other machines driven from here, a rename says that their tasks still
+// report to the old name; with none, it says nothing of them.
+func TestRename_NamesReportsOwedOnOtherMachines(t *testing.T) {
+	ref := taskWorkstream(t)
+	withJSON(t)
+	out, _ := runCLI(t, []string{"rename", "workstream", ref.String(), "two"}, cmdRename)
+	if strings.Contains(out, "other machines") {
+		t.Errorf("no machines: %s", out)
+	}
+	os.MkdirAll(filepath.Dir(voice.MachinesFile()), 0o755)
+	os.WriteFile(voice.MachinesFile(), []byte(`[{"id":"vm1","host":"dev@vm","name":"Build box"}]`), 0o644)
+	out, _ = runCLI(t, []string{"rename", "workstream", "store/two", "three"}, cmdRename)
+	var doc renameOut
+	json.Unmarshal([]byte(out), &doc)
+	if len(doc.Warnings) != 1 || doc.Warnings[0] != remoteReportsLine(workspace.Ref{Workspace: "store", Worktree: "two"}, workspace.Ref{Workspace: "store", Worktree: "three"}) {
+		t.Errorf("warnings %v", doc.Warnings)
+	}
+}
+
+// crew task ls <project>: a project that is not there, and one whose record
+// cannot be read, are told apart.
+func TestTaskLsRefs(t *testing.T) {
+	ref := taskWorkstream(t)
+	if refs, err := taskLsRefs(ref.Workspace); err != nil || len(refs) != 1 || refs[0] != ref {
+		t.Errorf("%v %v", refs, err)
+	}
+	if _, err := taskLsRefs("nowhere"); err == nil || err.Error() != "no project 'nowhere'" {
+		t.Errorf("missing: %v", err)
+	}
+	os.WriteFile(config.WorkspaceFile("torn"), []byte("{"), 0o644)
+	if _, err := taskLsRefs("torn"); err == nil || strings.Contains(err.Error(), "no project") || !strings.Contains(err.Error(), config.WorkspaceFile("torn")) {
+		t.Errorf("torn: %v", err)
 	}
 }

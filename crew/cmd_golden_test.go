@@ -483,6 +483,13 @@ func TestGoldenWorkstreams(t *testing.T) {
 		{Ref: "store-front/wrk1", Project: "store-front", Path: "/w/store-front/wrk1/store-front", Uncommitted: 2, Commits: 1, SizeBytes: 524288000},
 		{Ref: "store-front/wrk1", Project: "store-api", Path: "/w/store-front/wrk1/store-api", SizeBytes: 209715200},
 	}})
+	// Bare crew rm <project> --dry-run: a workstream whose cost could not be
+	// read is a row of its own, unknown, its tasks still counted.
+	checkGolden(t, "rm-project-dry-run.json", workspace.RemovalCost{Tasks: 3, Last: true, Checkouts: []workspace.CheckoutCost{
+		{Ref: "store-front/main", Project: "store-front", Path: "/w/store-front/main/store-front", Uncommitted: 1, SizeBytes: 104857600},
+		{Ref: "store-front/main", Project: "signals", Path: "/repos/signals", Direct: true},
+		{Ref: "store-front/wrk1", Path: "/w/store-front/wrk1", Unknown: "project 'store-front' not found"},
+	}})
 	checkGolden(t, "rm-repo-dry-run.json", workspace.RemovalCost{Checkouts: []workspace.CheckoutCost{
 		{Ref: "store-front/main", Project: "store-api", Path: "/w/store-front/main/store-api", Uncommitted: 1, SizeBytes: 209715200},
 	}})

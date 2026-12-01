@@ -405,7 +405,9 @@ describe('parseSetupCommand', () => {
 			expect(refused({ type: 'tool_set', id: 'a1', ...at })).toBeNull();
 			expect(refused({ type: 'tool_add', ...at, name: text(LIMITS.toolName + 1) })).not.toBeNull();
 			expect(refused({ type: 'tool_add', ...at, prompt: text(LIMITS.body + 1) })).not.toBeNull();
-			expect(refused({ type: 'tool_set', id: 'a1', name: text(LIMITS.toolName + 1) })).not.toBeNull();
+			expect(
+				refused({ type: 'tool_set', id: 'a1', name: text(LIMITS.toolName + 1) }),
+			).not.toBeNull();
 			expect(refused({ type: 'tool_set', id: 'a1', prompt: text(LIMITS.body + 1) })).not.toBeNull();
 		});
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/task"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
@@ -204,7 +205,10 @@ func cmdTaskLs(args []string) {
 			}
 		}
 	case 1:
-		refs = taskLsRefs(pos[0])
+		var err error
+		if refs, err = taskLsRefs(pos[0]); err != nil {
+			taskFail(err)
+		}
 	default:
 		taskFail(errors.New("crew task ls [<project>[/<workstream>]] [--all]"))
 	}
@@ -236,20 +240,24 @@ func cmdTaskLs(args []string) {
 }
 
 // taskLsRefs is what crew task ls <arg> lists: one workstream, or every
-// workstream of a project.
-func taskLsRefs(arg string) []workspace.Ref {
+// workstream of a project. "No project" is only for one that is not there;
+// a record that cannot be read says so.
+func taskLsRefs(arg string) ([]workspace.Ref, error) {
 	if !strings.Contains(arg, "/") && !strings.Contains(arg, "#") {
 		ws, err := workspace.Load(arg)
-		if err != nil {
-			taskFail(fmt.Errorf("no project '%s'", arg))
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("no project '%s'", arg)
 		}
-		return workspace.Refs(ws)
+		if err != nil {
+			return nil, fmt.Errorf("project %s (%s): %w", arg, config.WorkspaceFile(arg), err)
+		}
+		return workspace.Refs(ws), nil
 	}
 	tr, err := workspace.ParseTaskRef(arg, false)
 	if err != nil {
-		taskFail(err)
+		return nil, err
 	}
-	return []workspace.Ref{tr.Ref}
+	return []workspace.Ref{tr.Ref}, nil
 }
 
 // taskRow is one line of crew task ls. Pure.

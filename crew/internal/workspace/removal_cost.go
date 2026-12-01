@@ -136,6 +136,8 @@ func WorkspaceRemovalCost(wsName string) (RemovalCost, error) {
 		one, err := worktreeCost(ref)
 		if err != nil {
 			cost.Checkouts = append(cost.Checkouts, CheckoutCost{Ref: ref.String(), Path: WorktreeDir(ref), Unknown: err.Error()})
+			// Its tasks close with it all the same.
+			cost.Tasks += OpenTasks(ref)
 			continue
 		}
 		cost.Checkouts = append(cost.Checkouts, one.Checkouts...)

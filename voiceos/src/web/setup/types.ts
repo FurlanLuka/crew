@@ -153,6 +153,8 @@ export interface CrewDryRunCheckout {
 	uncommitted: number;
 	commits: number;
 	size_bytes: number;
+	// Why crew could not read what this checkout holds: then nothing is known of it, not nothing in it.
+	unknown?: string;
 }
 
 export interface CrewDryRun {

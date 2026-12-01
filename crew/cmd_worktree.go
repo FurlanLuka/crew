@@ -1400,6 +1400,9 @@ func cmdRename() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
+	if machines, err := voice.ReadMachines(); err == nil && len(machines) > 0 {
+		warnings = append(warnings, remoteReportsLine(from, to))
+	}
 	if jsonOutput {
 		printJSON(renameDoc(from, to, warnings))
 		return
@@ -1410,6 +1413,14 @@ func cmdRename() {
 	}
 	fmt.Fprintf(human, "shells, editors and agents opened on the old paths still hold them — crew claude %s / crew edit %s reopen on the new ones\n", to, to)
 	fmt.Fprintf(human, "crew verify %s re-checks it if anything baked the old path\n", to)
+}
+
+// remoteReportsLine is what a rename says when other machines are driven
+// from here: a task there opened from the old name keeps it as its sender
+// (crew cannot rewrite another machine's records), so its report is
+// addressed to a workstream that is gone. Pure.
+func remoteReportsLine(from, to workspace.Ref) string {
+	return fmt.Sprintf("tasks on other machines opened from %s still report to %s, which no longer takes them — ask there for anything they owe %s", from, from, to)
 }
 
 // parseRenameArgs reads `worktree <ws>[/<wt>] <new-name>`: the one noun

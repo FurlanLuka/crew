@@ -213,10 +213,10 @@ func Update(slug dev.Slug, fn func(*File) error) error {
 	return writeAtomic(Path(slug), data)
 }
 
-// Move moves a workstream's task file with the workstream, marked with where
-// it came from; nothing there is nothing to move. The new file is written
-// before the old one goes, so a rename stopped between the two finds both
-// and moves again.
+// Move moves a workstream's task file with the workstream, as it is: marked
+// in place with where it came from (moved_from, every other field kept as
+// written), then renamed. Nothing there is nothing to move. A rename stopped
+// between the two finds the old file marked and moves it again.
 // Both locks are held, so a writer that took the old one first finishes
 // before the file moves, and one that comes after waits and finds it gone.
 func Move(from, to dev.Slug) error {
@@ -233,19 +233,74 @@ func Move(from, to dev.Slug) error {
 	if _, err := os.Stat(Path(from)); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	f, err := Load(from)
+	if err := patchMovedFrom(Path(from), from); err != nil {
+		return err
+	}
+	return os.Rename(Path(from), Path(to))
+}
+
+// CheckMovable refuses a task file Move could not carry: one that cannot be
+// read or parsed would be left behind under the old name, its tasks
+// stranded. None is movable.
+func CheckMovable(slug dev.Slug) error {
+	_, err := readRaw(Path(slug))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// FinishMove clears a moved file's mark once the rename is on record: a
+// later leftover under the same names must not pass as a rename's own.
+func FinishMove(slug dev.Slug) error {
+	unlock, err := lock(Path(slug) + ".lock")
 	if err != nil {
 		return err
 	}
-	f.MovedFrom = from
-	data, err := json.MarshalIndent(f, "", "  ")
+	defer unlock()
+	raw, err := readRaw(Path(slug))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	if err := writeAtomic(Path(to), data); err != nil {
+	if _, ok := raw["moved_from"]; !ok {
+		return nil
+	}
+	return patchMovedFrom(Path(slug), "")
+}
+
+// patchMovedFrom sets moved_from in the raw file ("" removes it), leaving
+// every other field — ones this build does not know included — as written.
+func patchMovedFrom(path string, from dev.Slug) error {
+	raw, err := readRaw(path)
+	if err != nil {
 		return err
 	}
-	return os.Remove(Path(from))
+	if from == "" {
+		delete(raw, "moved_from")
+	} else {
+		v, _ := json.Marshal(string(from))
+		raw["moved_from"] = v
+	}
+	data, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeAtomic(path, data)
+}
+
+func readRaw(path string) (map[string]json.RawMessage, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, fmt.Errorf("task file %s cannot be read: %w", path, err)
+	}
+	return raw, nil
 }
 
 // NamesRef reports whether a task's sender, report or report-of is ref or

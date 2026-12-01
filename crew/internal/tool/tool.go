@@ -102,9 +102,15 @@ func Set(key string, name, prompt, last *string) (Tool, error) {
 			if j, err := Find(tools, *name); err == nil && j != i {
 				return nil, fmt.Errorf("a tool named '%s' already exists", *name)
 			}
+			if err := validateName(*name); err != nil {
+				return nil, err
+			}
 			t.Name = *name
 		}
 		if prompt != nil {
+			if err := validatePrompt(*prompt); err != nil {
+				return nil, err
+			}
 			t.Prompt = *prompt
 		}
 		if last != nil {
@@ -113,9 +119,8 @@ func Set(key string, name, prompt, last *string) (Tool, error) {
 			}
 			t.Last = *last
 		}
-		if err := validate(t.Name, t.Prompt); err != nil {
-			return nil, err
-		}
+		// Only what changes is checked: a tool saved over the limits by an
+		// older build still records where it ran.
 		tools[i], changed = t, t
 		return tools, nil
 	})
@@ -137,6 +142,13 @@ func Remove(key string) (Tool, error) {
 }
 
 func validate(name, prompt string) error {
+	if err := validateName(name); err != nil {
+		return err
+	}
+	return validatePrompt(prompt)
+}
+
+func validateName(name string) error {
 	switch {
 	case strings.TrimSpace(name) == "":
 		return errors.New("a tool needs a name")
@@ -144,6 +156,12 @@ func validate(name, prompt string) error {
 		return errors.New("a tool's name is one line")
 	case task.Length(name) > MaxName:
 		return fmt.Errorf("a tool's name is at most %d characters", MaxName)
+	}
+	return nil
+}
+
+func validatePrompt(prompt string) error {
+	switch {
 	case strings.TrimSpace(prompt) == "":
 		return errors.New("a tool needs a prompt")
 	case task.Length(prompt) > MaxPrompt:

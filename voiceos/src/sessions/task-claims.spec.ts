@@ -3,7 +3,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
-import { TaskClaims, readTaskReply } from './task-claims.js';
+import type { Observation } from '../shared/protocol.js';
+import { NOT_SENT_NOTICE, TaskClaims, readTaskReply } from './task-claims.js';
 
 configureLog({ quiet: true });
 
@@ -31,12 +32,13 @@ describe('TaskClaims', () => {
 	it('a claim crew refuses again mid-session → no words run without one: not those waiting, not the next', async () => {
 		const REF = 'store-front/main#3';
 		const stopped: string[] = [];
+		const emitted: Observation[] = [];
 		const claims = new TaskClaims({
 			runCrew: async (args) =>
 				args[1] === 'start'
 					? { code: 1, stdout: '', stderr: 'Error: task 3 not started: 3 runs, its limit\n' }
 					: { code: 0, stdout: '', stderr: '' },
-			emit: () => undefined,
+			emit: (observation) => void emitted.push(observation),
 			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-claims-')), 'sessions.json'),
 			// The stop is the manager's: until it lands, the worker is still there to send to.
 			stopSession: (ref) => void stopped.push(ref),
@@ -56,5 +58,17 @@ describe('TaskClaims', () => {
 
 		expect(stopped).toEqual([REF]);
 		expect(delivered).toEqual([]);
+		// Shown sent on the page: each is said not to have reached Claude.
+		expect(emitted.filter((observation) => observation.type === 'session_notice')).toEqual([
+			{ type: 'session_notice', ref: REF, text: NOT_SENT_NOTICE },
+			{ type: 'session_notice', ref: REF, text: NOT_SENT_NOTICE },
+		]);
+
+		// A new start claims afresh: its words go.
+		claims.noteStart(REF, 2);
+		claims.opened(REF, { isIdle: false, costTotal: 0 });
+		await send('third');
+
+		expect(delivered).toEqual(['third']);
 	});
 });

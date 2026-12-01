@@ -81,6 +81,12 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	if err := Save(ws); err != nil {
 		return Ref{}, nil, err
 	}
+	// Only now is the new name the workstream's: what names the old one
+	// follows, and the moved file is no longer a rename in progress.
+	renameTaskRefs(from, to)
+	if err := task.FinishMove(to.Slug()); err != nil {
+		debug.Log("task", "rename: %s's moved mark not cleared: %v", to, err)
+	}
 	return to, members, nil
 }
 
@@ -129,6 +135,9 @@ func renameAllowed(ws *Workspace, members []WorkspaceProject, from, to Ref) erro
 	if err := refuseRunningTasks(from); err != nil {
 		return err
 	}
+	if err := task.CheckMovable(from.Slug()); err != nil {
+		return fmt.Errorf("%w — fix or move it aside first, or its tasks would be left under the old name", err)
+	}
 	if err := refuseLeftoverTasks(from, to); err != nil {
 		return err
 	}
@@ -136,16 +145,17 @@ func renameAllowed(ws *Workspace, members []WorkspaceProject, from, to Ref) erro
 }
 
 // refuseLeftoverTasks refuses a rename onto a task file that is not this
-// rename's own: only a file Move marked as moved from `from` is a resumed
-// rename. Anything else — a removed workstream's tasks, an unreadable file —
-// would be adopted by the renamed workstream.
+// rename's own: only a file Move marked as moved from `from`, with nothing
+// left at the old name, is a resumed rename (the mark is cleared once the
+// record is written). Anything else — a removed workstream's tasks, an
+// unreadable file — would be adopted by the renamed workstream.
 func refuseLeftoverTasks(from, to Ref) error {
 	path := task.Path(to.Slug())
 	if !fileExists(path) {
 		return nil
 	}
 	f, err := task.Load(to.Slug())
-	if err == nil && f.MovedFrom == from.Slug() {
+	if err == nil && f.MovedFrom == from.Slug() && !fileExists(task.Path(from.Slug())) {
 		return nil
 	}
 	return fmt.Errorf("%s already has tasks on record (%s) — not this workstream's; move it aside first", to, path)
@@ -201,7 +211,6 @@ func moveSlugArtifacts(from, to Ref) {
 	if err := task.Move(from.Slug(), to.Slug()); err != nil {
 		debug.Log("task", "rename: tasks of %s not moved: %v", from, err)
 	}
-	renameTaskRefs(from, to)
 	for _, ref := range []Ref{from, to} {
 		os.Remove(dev.RoutesFilePath(ref.Slug()))
 		os.Remove(PromptFilePath(ref))

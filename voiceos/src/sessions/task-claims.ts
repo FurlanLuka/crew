@@ -28,6 +28,9 @@ const log = createLogger('sessions');
 // task releases first.
 const RELEASE_RETRY_MS = [1_000, 4_000, 15_000];
 
+export const NOT_SENT_NOTICE =
+	'Not sent: crew refused this task a claim on its run (see why above), so Claude never read these words. Start it again to send them.';
+
 export interface TaskClaimsOptions {
 	runCrew: CrewRunner;
 	emit: (observation: Observation) => void;
@@ -125,6 +128,8 @@ export class TaskClaims {
 
 	noteStart(ref: string, generation: number): void {
 		this.latestStarts.set(ref, generation);
+		// A new start claims afresh: an old refusal is not its.
+		this.refused.delete(ref);
 	}
 
 	// Before its Claude starts: crew's claim on the run (refused at a limit or a live run elsewhere),
@@ -175,8 +180,9 @@ export class TaskClaims {
 			this.idleTasks.set(ref, { total: costTotal, isResume: false });
 		}
 
+		// One try here: the first words wait behind this; a release retries it fully.
 		void this.queueCrew(ref, async () => {
-			await this.detachLeftover(ref);
+			await this.detachLeftover(ref, { isRetried: false });
 			await this.saveTask(
 				ref,
 				{ type: 'task_set', ref, attached: this.owner },
@@ -189,7 +195,7 @@ export class TaskClaims {
 	// limit stops it), and words sent meanwhile wait behind that claim, in order.
 	send(ref: string, deliver: () => void, isCurrent: () => boolean): void | Promise<void> {
 		if (this.refused.has(ref)) {
-			log.info('words not sent: the task has no claim', { ref });
+			this.notSent(ref);
 
 			return;
 		}
@@ -210,7 +216,9 @@ export class TaskClaims {
 		}
 
 		return claim.then((isClaimed) => {
-			if (isClaimed && isCurrent()) {
+			if (!isClaimed) {
+				this.notSent(ref);
+			} else if (isCurrent()) {
 				deliver();
 			}
 		});
@@ -328,9 +336,18 @@ export class TaskClaims {
 		void this.release(ref);
 	}
 
+	// Words the page shows sent that Claude never read: said on the task's stream.
+	private notSent(ref: string): void {
+		log.info('words not sent: the task has no claim', { ref });
+		this.options.emit({ type: 'session_notice', ref, text: NOT_SENT_NOTICE });
+	}
+
 	// crew task set --detached for a task whose session this manager closed and crew has not heard
-	// of yet; retried while crew refuses it.
-	private async detachLeftover(ref: string): Promise<void> {
+	// of yet; retried while crew refuses it, unless the caller cannot wait.
+	private async detachLeftover(
+		ref: string,
+		{ isRetried = true }: { isRetried?: boolean } = {},
+	): Promise<void> {
 		if (!this.undetached.has(ref)) {
 			return;
 		}
@@ -339,6 +356,7 @@ export class TaskClaims {
 			ref,
 			toCrewArgv({ type: 'task_set', ref, detached: true }),
 			'task not marked closed',
+			isRetried ? undefined : [],
 		);
 
 		if (isDone) {
@@ -347,9 +365,12 @@ export class TaskClaims {
 	}
 
 	// One crew call, tried again after each of the waits while crew refuses it. true: it ran.
-	private async retryCrew(ref: string, argv: string[], failure: string): Promise<boolean> {
-		const waits = this.options.releaseRetryMs ?? RELEASE_RETRY_MS;
-
+	private async retryCrew(
+		ref: string,
+		argv: string[],
+		failure: string,
+		waits = this.options.releaseRetryMs ?? RELEASE_RETRY_MS,
+	): Promise<boolean> {
 		for (let attempt = 0; ; attempt++) {
 			const result = await this.runCrew(argv);
 

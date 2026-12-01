@@ -2,10 +2,13 @@ package task
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/FurlanLuka/crew/crew/internal/config"
 )
 
 var now = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -380,5 +383,37 @@ func TestRenameRefs(t *testing.T) {
 	RenameRefs(&other, "ws/a", "ws/b")
 	if other.From != "ws/ab" || other.About != "vm1:ws/a#1" {
 		t.Errorf("touched another ref: %+v", other)
+	}
+}
+
+// Move carries the file as written — fields this build does not know
+// survive — marks it, and FinishMove clears the mark; a file that cannot be
+// parsed is refused before anything moves.
+func TestMove_KeepsTheFileAndClearsItsMark(t *testing.T) {
+	config.ConfigDir = t.TempDir()
+	os.MkdirAll(config.TasksDir(), 0o755)
+	os.WriteFile(Path("ws--a"), []byte(`{"next":2,"tasks":[{"id":"abcdef","n":1,"title":"x","later":{"k":1}}],"future":true}`), 0o644)
+	if err := CheckMovable("ws--a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Move("ws--a", "ws--b"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(Path("ws--b"))
+	if !strings.Contains(string(data), `"future": true`) || !strings.Contains(string(data), `"later"`) || !strings.Contains(string(data), `"moved_from": "ws--a"`) {
+		t.Errorf("moved file: %s", data)
+	}
+	if _, err := os.Stat(Path("ws--a")); !os.IsNotExist(err) {
+		t.Error("the old file is still there")
+	}
+	if err := FinishMove("ws--b"); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := Load("ws--b"); f.MovedFrom != "" {
+		t.Errorf("mark kept: %s", f.MovedFrom)
+	}
+	os.WriteFile(Path("ws--c"), []byte("{torn"), 0o644)
+	if err := CheckMovable("ws--c"); err == nil || !strings.Contains(err.Error(), Path("ws--c")) {
+		t.Errorf("torn file: %v", err)
 	}
 }

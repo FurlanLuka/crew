@@ -508,3 +508,39 @@ func TestFreeTaskID_UnreadableFile(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// A task file that cannot be parsed refuses the rename: it would be left
+// under the old name. A finished rename clears the moved mark.
+func TestRename_TornTaskFileRefusedAndMarkCleared(t *testing.T) {
+	_, other := taskStream(t)
+	addTask(t, other, "mine")
+	good, _ := os.ReadFile(task.Path(other.Slug()))
+	os.WriteFile(task.Path(other.Slug()), []byte("{torn"), 0o644)
+	if _, _, err := RenameWorktree(other, "renamed"); err == nil || !strings.Contains(err.Error(), "cannot be read") {
+		t.Errorf("rename: %v", err)
+	}
+	os.WriteFile(task.Path(other.Slug()), good, 0o644)
+	to, _, err := RenameWorktree(other, "renamed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := task.Load(to.Slug()); f.MovedFrom != "" || len(f.Tasks) != 1 {
+		t.Errorf("after the rename: %+v", f)
+	}
+}
+
+// Other workstreams' refs change only once the record says the new name: a
+// rename whose record write fails leaves them naming the old one.
+func TestRename_RefsFollowOnlyTheRecord(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	os.Chmod(config.WorkspacesDir, 0o555)
+	t.Cleanup(func() { os.Chmod(config.WorkspacesDir, 0o755) })
+	if _, _, err := RenameWorktree(other, "renamed"); err == nil {
+		t.Fatal("the record write did not fail")
+	}
+	os.Chmod(config.WorkspacesDir, 0o755)
+	if shown, _ := ShowTask(TaskRef{Ref: main, N: tk.N}); shown.From != other.String() {
+		t.Errorf("from = %s before the record says so", shown.From)
+	}
+}

@@ -21,30 +21,82 @@ const splitCommands = (command: string): string[] =>
 		.map((part) => part.trim())
 		.filter(Boolean);
 
-// The words of one command, environment assignments and wrappers (sudo, env, npx's own name) left out.
+const isAssignment = (word: string): boolean => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word);
+
+// Words the shell reads before the command they run: wrappers (with their own options) and the
+// keywords a command can follow.
+const WRAPPERS = new Set(['sudo', 'command', 'exec', 'builtin', 'time', 'nohup', 'eval']);
+const SHELL_KEYWORDS = new Set(['{', 'then', 'do', 'else', '!']);
+
+// Where the command word is, from at: past wrappers and their options (timeout's duration, nice's
+// -n value) and shell keywords; assignments stay for the caller. Pure.
+const skipWrapper = (words: string[], at: number): number => {
+	const word = words[at] ?? '';
+
+	const skipFlags = (from: number) => {
+		let next = from;
+
+		while (words[next]?.startsWith('-')) {
+			next++;
+		}
+
+		return next;
+	};
+
+	if (SHELL_KEYWORDS.has(word)) {
+		return at + 1;
+	}
+
+	if (WRAPPERS.has(word)) {
+		return skipFlags(at + 1);
+	}
+
+	if (word === 'nice') {
+		return words[at + 1] === '-n' ? at + 3 : skipFlags(at + 1);
+	}
+
+	if (word === 'timeout') {
+		let next = at + 1;
+
+		while (words[next]?.startsWith('-')) {
+			// -s KILL, -k 5: options with a value.
+			next += words[next] === '-s' || words[next] === '-k' ? 2 : 1;
+		}
+
+		return next + 1;
+	}
+
+	return at;
+};
+
+// Quotes and a subshell's parentheses are not part of a word.
+const toShellWords = (part: string): string[] =>
+	part
+		.split(/\s+/)
+		.filter(Boolean)
+		.map((word) => word.replace(/^['"(]+|['")]+$/g, ''))
+		.filter(Boolean);
+
+// The words of one command, environment assignments, wrappers (sudo, env, timeout 5) and shell
+// keywords left out.
 const readWords = (part: string): string[] => {
-	const words = part.split(/\s+/).filter(Boolean);
+	const words = toShellWords(part);
 	let at = 0;
 
 	while (at < words.length) {
 		const word = words[at] as string;
+		const next = skipWrapper(words, at);
 
-		if (
-			/^[A-Za-z_][A-Za-z0-9_]*=/.test(word) ||
-			word === 'sudo' ||
-			word === 'env' ||
-			word === 'time' ||
-			word === 'exec'
-		) {
+		if (next !== at) {
+			at = next;
+		} else if (isAssignment(word) || word === 'env') {
 			at++;
-			continue;
+		} else {
+			break;
 		}
-
-		break;
 	}
 
-	// Quotes and a closing subshell's ')' are not part of the word.
-	return words.slice(at).map((word) => word.replace(/^['"(]+|['")]+$/g, ''));
+	return words.slice(at);
 };
 
 const INSTALLS: { tool: string; verbs: string[] }[] = [
@@ -207,9 +259,8 @@ const isTaskOwnCommand = (words: string[]): boolean => {
 };
 
 const isTaskAssignment = (word: string): boolean => word.startsWith(`${TASK_ENV}=`);
-const isAssignment = (word: string): boolean => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word);
-// Wrappers before the command word: `sudo env -u …` is still env.
-const COMMAND_WRAPPERS = new Set(['sudo', 'command', 'exec']);
+// The builtins that set, export or unexport a shell variable: export -n, declare -x, typeset.
+const VARIABLE_BUILTINS = new Set(['export', 'declare', 'typeset', 'readonly', 'local']);
 
 // env's own options up to the command it runs: one that unsets CREW_TASK, empties the environment
 // or sets CREW_TASK anew.
@@ -241,22 +292,22 @@ const isEnvOverride = (args: string[]): boolean => {
 // assignment ahead of a command (or alone, or exported), unset CREW_TASK, or env unsetting or
 // emptying it. Only as the shell reads a command: a word in a grep pattern or a file name is not one.
 const isTaskEnvOverride = (part: string): boolean => {
-	const words = part
-		.split(/\s+/)
-		.filter(Boolean)
-		.map((word) => word.replace(/^['"(]+|['")]+$/g, ''));
+	const words = toShellWords(part);
 	let at = 0;
 
-	while (at < words.length && isAssignment(words[at] as string)) {
-		if (isTaskAssignment(words[at] as string)) {
+	while (at < words.length) {
+		const word = words[at] as string;
+		const next = skipWrapper(words, at);
+
+		if (isTaskAssignment(word)) {
 			return true;
 		}
 
-		at++;
-	}
+		if (next === at && !isAssignment(word)) {
+			break;
+		}
 
-	while (at < words.length && COMMAND_WRAPPERS.has(words[at] as string)) {
-		at++;
+		at = next === at ? at + 1 : next;
 	}
 
 	const [command = '', ...args] = words.slice(at);
@@ -273,10 +324,11 @@ const isTaskEnvOverride = (part: string): boolean => {
 			return isEnvOverride(args);
 		case 'unset':
 			return args.includes(TASK_ENV);
-		case 'export':
-			return args.some(isTaskAssignment);
 		default:
-			return false;
+			return (
+				VARIABLE_BUILTINS.has(command) &&
+				args.some((arg) => arg === TASK_ENV || isTaskAssignment(arg))
+			);
 	}
 };
 

@@ -79,3 +79,19 @@ func TestLimits_FitATask(t *testing.T) {
 		t.Error("set took an over-limit prompt")
 	}
 }
+
+// A tool an older build saved over the limits still takes --last.
+func TestSet_ChecksOnlyWhatChanges(t *testing.T) {
+	saved := config.ConfigDir
+	config.ConfigDir = t.TempDir()
+	t.Cleanup(func() { config.ConfigDir = saved })
+	os.WriteFile(path(), []byte(`[{"id":"0a1b2c","name":"`+strings.Repeat("n", MaxName+5)+`","prompt":"p"}]`), 0o644)
+	last := InTask
+	if got, err := Set("0a1b2c", nil, nil, &last); err != nil || got.Last != InTask {
+		t.Errorf("%+v %v", got, err)
+	}
+	bad := "a\nb"
+	if _, err := Set("0a1b2c", &bad, nil, nil); err == nil {
+		t.Error("a two-line name was set")
+	}
+}

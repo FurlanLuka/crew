@@ -82,6 +82,7 @@ func TestCountLines(t *testing.T) {
 // out of the dry run of a removal that still takes it.
 func TestWorkspaceRemovalCost_ListsAnUnreadableWorkstream(t *testing.T) {
 	main, other := taskStream(t)
+	addTask(t, other, "open")
 	prev := worktreeCost
 	worktreeCost = func(ref Ref) (RemovalCost, error) {
 		if ref == other {
@@ -103,7 +104,7 @@ func TestWorkspaceRemovalCost_ListsAnUnreadableWorkstream(t *testing.T) {
 			known++
 		}
 	}
-	if unknown != 1 || known != 2 || !cost.Last {
+	if unknown != 1 || known != 2 || !cost.Last || cost.Tasks != 1 {
 		t.Errorf("%+v", cost)
 	}
 }
