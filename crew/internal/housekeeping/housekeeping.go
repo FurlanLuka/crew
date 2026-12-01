@@ -371,7 +371,7 @@ func shouldSweepOnStart(args []string) bool {
 		return true
 	}
 	switch args[0] {
-	case "_setup", "uninstall", "clean", "update":
+	case "_setup", "uninstall", "clean", "update", "restore", "_restore":
 		return false
 	case "dev":
 		return len(args) < 2 || args[1] != "_proxy"

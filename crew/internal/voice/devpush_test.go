@@ -84,6 +84,7 @@ mkdir -p "$(dirname "$C")" "$(dirname "$V")"
 cp "$D/crew" "$C.new" && cp "$D/voiceos" "$V.new" && chmod 755 "$C.new" "$V.new"
 if [ "$(uname)" = Darwin ]; then codesign --sign - -f "$C.new" "$V.new" >/dev/null 2>&1 || { rm -f "$C.new" "$V.new"; echo "codesign failed"; exit 1; }; fi
 [ "$("$C.new" --version 2>/dev/null)" = "crew "'dev-abc' ] || { rm -f "$C.new" "$V.new"; echo "the new crew does not run here"; exit 1; }
+P="$HOME/.crew/bin/previous/$("$C" --version 2>/dev/null | sed 's/^crew //')"; if [ "$P" != "$HOME/.crew/bin/previous/" ] && [ ! -d "$P" ]; then mkdir -p "$P" && cp "$C" "$P/crew" && { [ ! -f "$V" ] || cp "$V" "$P/voiceos"; }; fi
 mv -f "$C.new" "$C" && mv -f "$V.new" "$V"
 printf '%s\n' 'dev-abc' > "$V.version"
 rm -rf "$D"
@@ -561,4 +562,37 @@ func TestInstallScript_Runs(t *testing.T) {
 			t.Errorf("the working crew was replaced: %q", got)
 		}
 	})
+}
+
+// The script keeps what it replaces under bin/previous/<version>, once: the
+// version a restore asks for, read from the old crew itself.
+func TestInstallScript_KeepsThePrevious(t *testing.T) {
+	home := t.TempDir()
+	crew := filepath.Join(home, "crew")
+	voiceos := filepath.Join(home, ".crew", "bin", "voiceos")
+	os.MkdirAll(filepath.Dir(voiceos), 0o755)
+	os.WriteFile(crew, []byte("#!/bin/sh\necho crew 7.0.6\n"), 0o755)
+	os.WriteFile(voiceos, []byte("old voice"), 0o755)
+	var line string
+	for _, l := range strings.Split(InstallScript("dev-abc", false, "", ""), "\n") {
+		if strings.HasPrefix(l, "P=") {
+			line = l
+		}
+	}
+	script := "C=" + crew + "\nV=" + voiceos + "\n" + line + "\n"
+	for run := 0; run < 2; run++ {
+		cmd := osexec.Command("sh", "-c", script)
+		cmd.Env = append(os.Environ(), "HOME="+home)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		os.WriteFile(voiceos, []byte("newer voice"), 0o755)
+	}
+	kept, err := os.ReadFile(filepath.Join(home, ".crew", "bin", "previous", "7.0.6", "voiceos"))
+	if err != nil || string(kept) != "old voice" {
+		t.Errorf("kept voiceos = %q, %v", kept, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".crew", "bin", "previous", "7.0.6", "crew")); err != nil {
+		t.Error(err)
+	}
 }

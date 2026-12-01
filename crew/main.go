@@ -205,6 +205,14 @@ func main() {
 		cmdBackup()
 		return
 
+	case "restore":
+		cmdRestore()
+		return
+
+	case "_restore":
+		cmdRestoreRun()
+		return
+
 	case "export":
 		cmdExport()
 		return

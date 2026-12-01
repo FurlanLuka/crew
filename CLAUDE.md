@@ -230,6 +230,21 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   the record and **keeps** `setup/check--<name>` so a later poll still sees ✓. A failure
   keeps the target locked with its evidence; `RemoveWorktree("check", name)` →
   `RemoveCheck`. `Addressable(ref)` is what the `crew <ref>` shortcut asks.
+- **Backup / restore** — `crew backup` (`internal/backup`: `Keeps` is the one rule for what is
+  copied — never clones, checkouts, trash, logs, media, secrets or other backups) copies crew's
+  records and binaries to `~/.crew/backups/<ts>-<version>/` (manifest last). Every update keeps
+  what it replaces under `~/.crew/bin/previous/<version>/` (`release.StashPrevious` from `crew
+  update`, the same in the dev-push `InstallScript`, staged then renamed, three kept); the 8.0
+  migration's backup is of `release.NewestBefore(8)`, else `backup.UnknownVersion` with no
+  binaries. `crew restore [<id>] [--version=<v>]` (`cmd_restore.go`): `planRestore` refuses
+  flat pre-2.0 backups (`FlatIn`) and a backup with no binaries and no release to download
+  (`restoreVersion`, pure); then in tmux `crew-restore` (`crew _restore <id> --version=<v>`):
+  stop servers → `TrashMadeSince` (checkouts per ref+repo and non-folder workstreams the
+  current records have and the backup's do not — read before the records go back) →
+  `backup.ApplyFiles` (writes, then deletes only `removedOnRestore`: schema, tools, tasks,
+  project files) → binaries (`release.InstallFile`, or that release downloaded; the Voice OS
+  stamp written) → each remote `restore --version=<v>` over SSH → `server start` if it was up.
+  Status in `backups/<id>/restore.json`; `restoreVerdict` ends `--wait` when the session dies.
 - **Housekeeping** — `internal/housekeeping`: `collect` → `plan(state, now, keep)` (pure)
   → `apply`; every path under `ConfigDir` or refused. Kinds `check` (failed, older than
   `KeepChecks` = 7 d, or passed and never looked at), `setup`/`logs`/`routes` of slugs with

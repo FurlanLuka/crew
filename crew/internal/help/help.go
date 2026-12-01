@@ -666,6 +666,20 @@ var Root = CommandInfo{
 			Examples:     []string{"crew backup", "crew backup --json", "crew ls backups"},
 		},
 		{
+			Name:         "restore",
+			Description:  "Put crew back the way a backup found it — the newest unless one is named — for going back after an update (the 8.0 migration's backup is of the crew before it). It prints the plan first: records put back, the ones a later version added removed, workstreams and checkouts made since sent to the trash with their crew/ branches deleted, task branches kept and listed. Then it runs in the background in tmux session crew-restore: crew's server and those dev sessions stop, the records go back, the backed-up crew and Voice OS are reinstalled (downloaded from that release when the backup kept none), each remote restores its own backup of that version over SSH (one it cannot reach is listed with the command to run there), and crew's server starts again if it was running. Notes and other files Voice OS wrote since are left alone.",
+			Usage:        "crew restore [<backup>] [--version=<v>] [--dry-run] [--yes] [--wait]",
+			OutputFormat: "Restore <id> (crew <version>, taken <at>) and the plan; with --wait, Restored. and each remote's line",
+			Flags: []FlagInfo{
+				{Name: "<backup>", Description: "A backup id from crew ls backups (default: the newest)"},
+				{Name: "--version=<v>", Description: "The newest backup taken of that crew version"},
+				{Name: "--dry-run", Description: "Print the plan and stop; with --json the plan on stdout"},
+				{Name: "--yes", Description: "No confirmation prompt"},
+				{Name: "--wait", Description: "Wait for the restore to finish; with --json its status {phase, done, error, warning, installed, remotes} on stdout"},
+			},
+			Examples: []string{"crew restore --dry-run", "crew restore --version=7.0.6", "crew restore --yes --wait --json"},
+		},
+		{
 			Name:        "export",
 			Description: "Write projects and workspace membership to a file for another machine — everything unless --projects narrows it; - as the file writes the bundle to stdout (narration to stderr), which is how crew's page downloads it. Projects carry their dev servers, bindings, setup and env commands and origin remote; workspaces carry which projects, in which mode. Worktrees, ports and overrides stay local. A project is written by its git remote — no path — so the other machine clones it; one whose checkout has no remote still exports (config only) and is named as such.",
 			Usage:       "crew export [<file>|-] [--all | --projects=<a,b> [--workspaces=<x,y>]]",

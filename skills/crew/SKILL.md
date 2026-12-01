@@ -308,6 +308,8 @@ crew rm workstream <project>/<name> [--dry-run]                    the last one 
 crew rm repo <project>/<workstream> <repo> [--dry-run]             a repo out of one workstream (no slash: crew rm project)
 crew rename workstream <project>/<workstream> <new-name>          Renamed <project>/<workstream> → <project>/<new-name>   --json: {from, to, warnings: []}
 crew backup                                                        backup\t<id>\t<n files>\t<size>   --json: {id, version, at, files, bytes}
+crew restore [<backup>] [--version=<v>] [--dry-run] [--yes] [--wait]   Restore <id> (crew <version>, taken <at>) and the plan; with --wait, Restored. and each remote's line
+                                                                   back to a backup: records, binaries (downloaded when none kept), remotes; checkouts made since trashed
 crew add workspace <name> [<project> ...] [--direct] [--wait]     <project>\t<added|failed>\t<worktree|direct>\t<detail>
 crew rm workspace <workspace> <project> [--dry-run]                remove a project from a workspace
                                                                    --dry-run: <ref>\t<project>\t<path>\t<n> uncommitted\t<n> commits not on the base\t<size>

@@ -10,6 +10,7 @@ import (
 
 	"github.com/FurlanLuka/crew/crew/internal/backup"
 	"github.com/FurlanLuka/crew/crew/internal/config"
+	"github.com/FurlanLuka/crew/crew/internal/release"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
 )
 
@@ -103,5 +104,40 @@ func TestMigrateInline_FirstCommandMigrates(t *testing.T) {
 	data, _ := os.ReadFile(backup.StatePath(list[0].ID, "workspaces/ws.json"))
 	if json.Unmarshal(data, &old) != nil || old["projects"] == nil {
 		t.Errorf("the backup should hold the 7.x file: %s", data)
+	}
+}
+
+// The migration's backup is of the crew that wrote the records: the 7.x
+// copy an update kept, binaries included — never the 8.0 doing the work.
+func TestMigrationBackup_IsOfThePreviousCrew(t *testing.T) {
+	cliConfig(t)
+	writePre8(t, "ws")
+	src := t.TempDir()
+	os.WriteFile(filepath.Join(src, "crew"), []byte("crew 7"), 0o755)
+	os.WriteFile(filepath.Join(src, "voiceos"), []byte("voice 7"), 0o755)
+	release.StashPrevious("7.0.6", filepath.Join(src, "crew"), filepath.Join(src, "voiceos"))
+
+	if _, err := migrateNow(); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := backup.List()
+	if len(list) != 1 || list[0].Version != "7.0.6" || len(list[0].Binaries) != 2 {
+		t.Fatalf("backups = %+v", list)
+	}
+	if data, _ := os.ReadFile(backup.BinaryPath(list[0].ID, "crew")); string(data) != "crew 7" {
+		t.Errorf("kept crew = %q", data)
+	}
+}
+
+// With no copy kept the version is unknown and nothing is kept with it.
+func TestMigrationBackup_NothingKept(t *testing.T) {
+	cliConfig(t)
+	writePre8(t, "ws")
+	if _, err := migrateNow(); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := backup.List()
+	if len(list) != 1 || list[0].Version != "pre-8.0" || len(list[0].Binaries) != 0 {
+		t.Fatalf("backups = %+v", list)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/app"
 	"github.com/FurlanLuka/crew/crew/internal/backup"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
+	"github.com/FurlanLuka/crew/crew/internal/release"
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 	"github.com/FurlanLuka/crew/crew/internal/words"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
@@ -76,7 +77,7 @@ func skipsMigration(args []string) bool {
 		return true
 	}
 	switch args[0] {
-	case "--version", "-v", "help", "--help", "-h", "migrate", "server", "voice", "update", "uninstall", "backup", "restore", "_setup":
+	case "--version", "-v", "help", "--help", "-h", "migrate", "server", "voice", "update", "uninstall", "backup", "restore", "_restore", "_setup":
 		return true
 	case "dev":
 		return len(args) > 1 && args[1] == "_proxy"
@@ -128,7 +129,8 @@ func migrateNow() (backup.Manifest, error) {
 	if len(blocked) > 0 {
 		return backup.Manifest{}, fmt.Errorf("stop these first: %s", strings.Join(blocked, ", "))
 	}
-	m, err := takeBackup(Version, backupBinaries())
+	version, bins := migrationBackupFrom()
+	m, err := takeBackup(version, bins)
 	if err != nil {
 		return backup.Manifest{}, fmt.Errorf("backup failed, nothing was changed: %w", err)
 	}
@@ -136,6 +138,25 @@ func migrateNow() (backup.Manifest, error) {
 		return m, fmt.Errorf("%w — the backup %s has the previous state (crew restore %s)", err, m.ID, m.ID)
 	}
 	return m, nil
+}
+
+// migrationBackupFrom is the version the migration's backup is of, and the
+// binaries to keep with it: the records belong to the crew that wrote them,
+// which an update has already replaced — the copy it kept (release.Previous)
+// when there is one. Without one the version is unknown and a restore
+// downloads the release it is told.
+func migrationBackupFrom() (string, []string) {
+	prev, ok := release.NewestBefore(8)
+	if !ok {
+		return backup.UnknownVersion, nil
+	}
+	var bins []string
+	for _, b := range []string{prev.Crew, prev.Voice} {
+		if b != "" {
+			bins = append(bins, b)
+		}
+	}
+	return prev.Version, bins
 }
 
 // backupBinaries are the executables a backup keeps, so a restore needs no
@@ -152,7 +173,11 @@ func backupBinaries() []string {
 }
 
 func migratedLine(m backup.Manifest) string {
-	return fmt.Sprintf("crew: records updated to 8.0 — backup %s (crew restore %s goes back)", m.ID, m.ID)
+	back := "crew restore " + m.ID
+	if m.Version == backup.UnknownVersion {
+		back += " --version=<the 7.x release you had>"
+	}
+	return fmt.Sprintf("crew: records updated to 8.0 — backup %s (%s goes back)", m.ID, back)
 }
 
 // cmdBackup is crew backup: crew's state and binaries copied aside now.

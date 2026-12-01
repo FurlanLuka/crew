@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/release"
+	"github.com/FurlanLuka/crew/crew/internal/voice"
 )
 
 // cmdUpdate: crew update installs the latest release over this binary;
@@ -67,6 +68,8 @@ func cmdUpdate() {
 	}
 
 	fmt.Fprintln(human, updatingLine(Version, latest))
+	// What is about to be replaced is what a restore would want back.
+	release.StashPrevious(Version, selfPath, voice.Binary())
 	url := release.AssetURL("crew", latest, runtime.GOOS, runtime.GOARCH)
 	if err := release.InstallBinary(url, "crew", selfPath); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
