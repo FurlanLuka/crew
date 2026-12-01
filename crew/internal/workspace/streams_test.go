@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
+	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/project"
 )
 
@@ -298,5 +299,19 @@ func TestMigrate8_LeavesChecksAlone(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(checkFile("api")); string(got) != string(check) {
 		t.Errorf("check record changed: %s", got)
+	}
+}
+
+// Only the pre-2.0 flat step moves checkouts, so only it waits for that
+// workspace's dev servers; it names them.
+func TestFlatMovesBlocked_NamesLiveDevServers(t *testing.T) {
+	setupTestConfig(t)
+	saveLegacy(t, "ws-wrk1", WorkspaceProject{Name: "api"})
+	live, err := flatMovesBlocked(func(s dev.Slug) bool { return s == "ws-wrk1" })
+	if err != nil || len(live) != 1 || !strings.Contains(live[0], "crew dev stop ws-wrk1") {
+		t.Errorf("live = %v (%v)", live, err)
+	}
+	if live, _ := flatMovesBlocked(func(dev.Slug) bool { return false }); len(live) != 0 {
+		t.Errorf("nothing running: %v", live)
 	}
 }

@@ -348,7 +348,11 @@ func workstreamMembers(ref Ref, spec WorkstreamSpec) ([]WorkspaceProject, map[st
 		if len(spec.Repos) > 0 {
 			return nil, nil, errors.New("--like copies the source's repos — leave out the repo names")
 		}
-		return copySource(*spec.Like)
+		members, overrides, err := copySource(*spec.Like)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%w — name the repos instead of --like", err)
+		}
+		return members, overrides, nil
 	}
 	if len(spec.Repos) > 0 {
 		if err := validateSpecs(ref, nil, spec.Repos); err != nil {

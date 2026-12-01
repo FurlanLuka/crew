@@ -34,8 +34,9 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   (`WorkspaceProject{Name, Mode}`, `ModeLabel`; a `role` key in a pre-4.0 file is ignored
   and dropped on the next save). Pure config, nothing of its own on disk.
   `~/.crew/workspaces/<ws>.json`. `CreateWith(name, specs, opts)` = `Create` +
-  `AddProjects` with the empty workspace taken back on a pre-flight failure — the CLI
-  and an import both create through it. `directRefusal` (pure) is the one reading of why
+  `AddProjects` with the empty workspace taken back on a pre-flight failure — only the
+  pre-8.0 `add workspace` alias creates through it; `add workstream` and an import go
+  through `AddWorkstream`. `directRefusal` (pure) is the one reading of why
   a project cannot join `ws` directly (held elsewhere, >1 worktree, not a repo);
   `validateSpecs` reads it.
 - **Worktree** — one working copy of a workspace's projects, at
@@ -113,9 +114,9 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   front on `Refusals(b, plan, o)` — blocked or missing rows, and under `--replace` an
   `other remote` row for a project in a workspace — and clones nothing until the list is
   clean; `AllRows` is its loop, a failed row exits 1. A workspace import
-  (`ImportWorkspace(m, CheckoutOptions) (ref, started, err)`) is `workspace.CreateWith`
-  — the add-worktree pipeline, runners started on `main`, a pre-flight failure takes the
-  empty workspace back; `WorkspaceRow(name, started, health, waited, err)` is the row;
+  (`ImportWorkspace(m, CheckoutOptions) (ref, started, err)`) is one
+  `workspace.AddWorkstream` per bundle workstream (a v2 bundle is one, `main`) — every
+  repo checked before anything is written, then the runners; `WorkspaceRow(name, started, health, waited, err)` is the row;
   `BaseStatuses`/`UpdateBases` give the callers the base table and `--pull` (`crew ls
   bases <ws> [--json]` is the table alone, `FormatBaseStatuses` its text). `crew export -` /
   `crew import -` are the bundle on stdout / stdin (`transfer.Encode`/`Decode`), bare

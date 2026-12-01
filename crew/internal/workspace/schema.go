@@ -82,7 +82,10 @@ func requireMigrated() error {
 // checkouts — the pre-2.0 flat layout — from running now: a dev session or
 // an install on a workspace it would move. Everything else in the 8.0
 // migration rewrites records only, so nothing else needs to stop.
-func FlatMovesBlocked() ([]string, error) {
+func FlatMovesBlocked() ([]string, error) { return flatMovesBlocked(dev.Running) }
+
+// flatMovesBlocked is FlatMovesBlocked with what says a dev session runs.
+func flatMovesBlocked(running func(dev.Slug) bool) ([]string, error) {
 	plan, err := PlanMigration()
 	if err != nil {
 		return nil, err
@@ -90,7 +93,7 @@ func FlatMovesBlocked() ([]string, error) {
 	var live []string
 	for _, m := range plan.Moves {
 		old := Ref{Workspace: m.OldWorkspace}
-		if dev.Running(old.Slug()) {
+		if running(old.Slug()) {
 			live = append(live, fmt.Sprintf("dev servers of %s (crew dev stop %s)", m.OldWorkspace, m.OldWorkspace))
 		}
 	}
