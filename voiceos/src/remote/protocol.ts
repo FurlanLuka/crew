@@ -14,6 +14,7 @@ import type {
 } from '../shared/protocol.js';
 import type { HandsEffect } from './mapping.js';
 import type { SetupCommand } from '../crew/commands.js';
+import { TASK_STATUSES } from '../shared/tasks.js';
 
 // Both ends of a link: the main pings this often, and either end gives up on a side this silent
 // (an SSH link can look open long after the network under it went).
@@ -158,9 +159,24 @@ export const REMOTE_OBSERVATIONS = new Set<Observation['type']>([
 	'conversation_reset',
 	'compacting',
 	'session_notice',
+	'task_handed',
+	'task_start_refused',
 ]);
 
 const looseObject = z.object({}).passthrough();
+// A task as crew lists it on that machine: the fields Voice OS reads are checked, the rest kept.
+const taskSchema = looseObject.extend({
+	n: z.number().int().positive(),
+	id: z.string().max(40),
+	title: z.string().max(2000),
+	status: z.enum(TASK_STATUSES),
+	body: z.string().max(100_000).optional(),
+	summary: z.string().max(4000).optional(),
+	budget: looseObject.extend({ spent: z.number() }),
+	rounds: looseObject.extend({ count: z.number() }),
+	report: z.object({ to: z.string().max(400), pending: z.boolean() }).optional(),
+	closed: z.string().max(60).optional(),
+});
 const worktreeSchema = z.object({
 	ref: z.string().min(1).max(200),
 	label: z.string().max(200),
@@ -170,6 +186,10 @@ const worktreeSchema = z.object({
 	isPinned: z.boolean(),
 	isChat: z.literal(true).optional(),
 	chatName: z.string().max(200).optional(),
+	// 8.0: the workstream's folder and its tasks. Absent from an older remote.
+	root: z.string().max(4000).optional(),
+	isRepoless: z.literal(true).optional(),
+	tasks: z.array(taskSchema).max(500).optional(),
 });
 
 const snapshotSchema = z.object({

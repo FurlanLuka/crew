@@ -1,10 +1,7 @@
 // Home, where Voice OS opens: one row per active session, each with its own status, what waits on you
 // first; beside them every machine, each a way into its page, and the words that do the same. A
-// session that asked says so in its row and its tab's dot; there is no separate alert. With groups,
-// each is its own list in its colour, in the bar's order, the loose sessions last.
-import { useCallback, useState } from 'react';
+// session that asked says so in its row and its tab's dot; there is no separate alert.
 import { isActive, listActiveMissing, listActiveRefs } from '../../shared/active.js';
-import { findGroup, findGroupOf, layoutBar } from '../../shared/groups.js';
 import { LOCAL_MACHINE, readMachine } from '../../shared/machine-ref.js';
 import {
 	isMachineReachable,
@@ -12,7 +9,7 @@ import {
 	readMachineTitle,
 	readSessionLabel,
 } from '../../shared/machines.js';
-import type { SessionGroup, State } from '../../shared/protocol.js';
+import type { State } from '../../shared/protocol.js';
 import { readWorkLabel } from '../../shared/work-label.js';
 import { describeWork } from '../../state/working.js';
 import {
@@ -26,11 +23,8 @@ import {
 import type { Dispatch } from '../types.js';
 import { useNow } from '../use-now.js';
 import { countOf } from '../count.js';
-import { type Spot, useMenuPress } from '../use-menu-press.js';
-import { GroupNamePopover } from './GroupNamePopover.js';
 import { PlusIcon } from './icons.js';
 import { SkipBadge } from './ModeChip.js';
-import { GroupMenu } from './TabMenu.js';
 import { readMode } from '../../shared/modes.js';
 
 interface ActiveViewProps {
@@ -63,48 +57,16 @@ export const sortForHome = (state: State, refs: string[]): string[] => [
 ];
 
 export interface HomeSection {
-	// null: the sessions in no group the bar draws.
-	group: SessionGroup | null;
 	refs: string[];
-	// Active sessions not here (out of reach, gone): with their group when it is shown.
+	// Active sessions not here (out of reach, gone).
 	missing: string[];
 }
 
-// Home's lists: each group the bar draws, in the bar's order, then the rest. Waiting first inside
-// each, never across them, so a list stays where its chip is.
-export const listHomeSections = (state: State): HomeSection[] => {
-	const sections: HomeSection[] = [];
-	const loose: string[] = [];
-
-	for (const item of layoutBar(state)) {
-		if (item.kind === 'group') {
-			sections.push({ group: item.group, refs: sortForHome(state, item.refs), missing: [] });
-		} else {
-			loose.push(item.ref);
-		}
-	}
-
-	const plain: HomeSection = { group: null, refs: sortForHome(state, loose), missing: [] };
-
-	for (const ref of listActiveMissing(state)) {
-		const group = findGroupOf(state.groups, ref);
-		const shown = sections.find((section) => group && section.group?.id === group.id);
-
-		(shown ?? plain).missing.push(ref);
-	}
-
-	return [...sections, plain].filter(
+// Home's list: the active sessions, waiting first, then those not here.
+export const listHomeSections = (state: State): HomeSection[] =>
+	[{ refs: sortForHome(state, listActiveRefs(state)), missing: listActiveMissing(state) }].filter(
 		(section) => section.refs.length > 0 || section.missing.length > 0,
 	);
-};
-
-// "3 sessions · 2 need you"
-export const describeSectionCount = (state: State, refs: string[]): string => {
-	const waiting = refs.filter((ref) => isWaiting(state, ref)).length;
-	const need = waiting === 0 ? '' : ` · ${countOf(waiting, 'needs', 'need')} you`;
-
-	return `${countOf(refs.length, 'session')}${need}`;
-};
 
 interface RowProps {
 	state: State;
@@ -195,64 +157,14 @@ const MissingRow = ({ state, dispatch, sessionRef: ref }: Omit<RowProps, 'now'>)
 	</div>
 );
 
-interface GroupHeadProps {
-	state: State;
-	group: SessionGroup;
-	refs: string[];
-	onOpen: () => void;
-	onMenu: (spot: Spot) => void;
-}
-
-const GroupHead = ({ state, group, refs, onOpen, onMenu }: GroupHeadProps) => {
-	const press = useMenuPress(onMenu);
-	const isAlarm = refs.some((ref) => isWaiting(state, ref));
-
-	return (
-		<button
-			type="button"
-			className="vo-hgroup-head"
-			title={`Open ${group.name}`}
-			{...press}
-			onClick={onOpen}
-		>
-			<span className="vo-hgroup-swatch" aria-hidden="true" />
-			<b>{group.name}</b>
-			<span className={`vo-hgroup-count ${isAlarm ? 'alarm' : ''}`}>
-				{describeSectionCount(state, refs)}
-			</span>
-			<span className="vo-hgroup-open">Open group ›</span>
-		</button>
-	);
-};
-
-type HomeMenu =
-	| { kind: 'menu'; id: string; spot: Spot }
-	| { kind: 'rename'; id: string; spot: Spot };
-
 export const ActiveView = ({ state, dispatch, onNewSession }: ActiveViewProps) => {
 	const now = useNow();
 	const refs = listActiveRefs(state);
 	const sections = listHomeSections(state);
-	const hasGroups = sections.some((section) => section.group);
 	const total = refs.length;
 	const machines = countMachines(refs);
-	const [menu, setMenu] = useState<HomeMenu | null>(null);
-	const closeMenu = useCallback(() => setMenu(null), []);
 
 	const waiting = refs.filter((ref) => isWaiting(state, ref)).length;
-	const menuGroup = menu ? findGroup(state.groups, menu.id) : null;
-	const menuSection = sections.find((section) => section.group?.id === menu?.id);
-
-	// Opening a group from Home also brings its first member on screen, waiting one first: the bar
-	// alone changing would read as nothing happening.
-	const openSection = (group: SessionGroup, members: string[]) => {
-		dispatch({ type: 'open_group', id: group.id });
-		const [first] = members;
-
-		if (first) {
-			dispatch({ type: 'switch_view', view: { kind: 'session', ref: first } });
-		}
-	};
 
 	return (
 		<section className="vo-view vo-home" aria-label="Home">
@@ -297,32 +209,8 @@ export const ActiveView = ({ state, dispatch, onNewSession }: ActiveViewProps) =
 							</button>
 						</div>
 					) : (
-						sections.map(({ group, refs: members, missing }) => (
-							<section
-								key={group?.id ?? 'plain'}
-								className={`vo-hgroup ${group ? '' : 'plain'}`}
-								data-group={group?.id}
-								data-color={group?.color}
-								aria-label={group?.name ?? (hasGroups ? 'Not in a group' : 'Sessions')}
-							>
-								{group ? (
-									<GroupHead
-										state={state}
-										group={group}
-										refs={members}
-										onOpen={() => openSection(group, members)}
-										onMenu={(spot) => setMenu({ kind: 'menu', id: group.id, spot })}
-									/>
-								) : (
-									hasGroups && (
-										<div className="vo-hgroup-head">
-											<b>Not in a group</b>
-											<span className="vo-hgroup-count">
-												{describeSectionCount(state, members)}
-											</span>
-										</div>
-									)
-								)}
+						sections.map(({ refs: members, missing }) => (
+							<section key="plain" className="vo-hgroup plain" aria-label="Sessions">
 								<div className="box vo-list">
 									{members.map((ref) => (
 										<SessionRow
@@ -384,29 +272,6 @@ export const ActiveView = ({ state, dispatch, onNewSession }: ActiveViewProps) =
 					</section>
 				</aside>
 			</div>
-			{menu?.kind === 'menu' && menuGroup && (
-				<GroupMenu
-					state={state}
-					dispatch={dispatch}
-					group={menuGroup}
-					spot={menu.spot}
-					onClose={closeMenu}
-					onOpen={() => openSection(menuGroup, menuSection?.refs ?? [])}
-					onRename={() => setMenu({ kind: 'rename', id: menuGroup.id, spot: menu.spot })}
-				/>
-			)}
-			{menu?.kind === 'rename' && menuGroup && (
-				<GroupNamePopover
-					mode="rename"
-					spot={menu.spot}
-					initialName={menuGroup.name}
-					onSubmit={(name) => {
-						dispatch({ type: 'update_group', id: menuGroup.id, name });
-						closeMenu();
-					}}
-					onCancel={closeMenu}
-				/>
-			)}
 		</section>
 	);
 };

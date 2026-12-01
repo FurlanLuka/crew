@@ -1,8 +1,10 @@
-// crew on one machine: a new release, this machine's addresses, the dev proxy, disk (trash and
-// leftovers), moving to another machine, pre-2.0 workspaces, crew's own log, and uninstall.
+// crew on one machine: a new release, its backups and a restore, this machine's addresses, the dev
+// proxy, disk (trash and leftovers), moving to another machine, pre-2.0 layouts, crew's own log, and
+// uninstall.
 import { useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import { PageHead, type SetupContext } from './common.js';
+import { BackupsSection } from './settings/BackupsSection.js';
 import { CrewLog } from './settings/CrewLog.js';
 import { DiskSection } from './settings/DiskSection.js';
 import { MachineConfig } from './settings/MachineConfig.js';
@@ -30,6 +32,7 @@ export const SettingsPage = ({ ctx }: { ctx: SetupContext }) => {
 		<section className="page cfg" aria-label="Settings">
 			<PageHead title="Settings" lead={`crew on ${ctx.machineTitle}.`} />
 			{isLocal && <UpdateRow />}
+			{isLocal && <BackupsSection />}
 			<MachineConfig ctx={ctx} />
 			<DiskSection ctx={ctx} />
 			<MoveSection ctx={ctx} />

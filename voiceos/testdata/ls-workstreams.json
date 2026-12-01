@@ -1,0 +1,126 @@
+[
+  {
+    "ref": "store-front/main",
+    "project": "store-front",
+    "workstream": "main",
+    "path": "/w/store-front/main",
+    "repos": [
+      {
+        "name": "store-front",
+        "mode": "worktree"
+      },
+      {
+        "name": "store-api",
+        "mode": "worktree"
+      },
+      {
+        "name": "signals",
+        "mode": "direct"
+      }
+    ],
+    "dev_running": true,
+    "installing": false,
+    "wires": [
+      {
+        "var": "STORE_API_URL",
+        "from": "store-front",
+        "to": "store-api",
+        "ok": true
+      },
+      {
+        "var": "SIGNALS_URL",
+        "from": "store-front",
+        "to": "signals",
+        "ok": true
+      }
+    ]
+  },
+  {
+    "ref": "store-front/wrk1",
+    "project": "store-front",
+    "workstream": "wrk1",
+    "path": "/w/store-front/wrk1",
+    "repos": [
+      {
+        "name": "store-front",
+        "mode": "worktree"
+      },
+      {
+        "name": "store-api",
+        "mode": "worktree"
+      }
+    ],
+    "dev_running": false,
+    "installing": false,
+    "health": {
+      "at": "2026-10-02T09:30:00Z",
+      "issues": [
+        {
+          "stage": "install",
+          "project": "store-api",
+          "detail": "pnpm install:\nERR_PNPM_NO_MATCHING_VERSION"
+        },
+        {
+          "stage": "smoke",
+          "project": "store-front",
+          "server": "web",
+          "reason": "not listening",
+          "detail": "ready on :3000"
+        }
+      ]
+    },
+    "wires": [
+      {
+        "var": "STORE_API_URL",
+        "from": "store-front",
+        "to": "store-api",
+        "ok": true
+      },
+      {
+        "var": "SIGNALS_URL",
+        "from": "store-front",
+        "to": "signals",
+        "ok": false
+      }
+    ]
+  },
+  {
+    "ref": "admin/main",
+    "project": "admin",
+    "workstream": "main",
+    "path": "/w/admin/main",
+    "repos": [
+      {
+        "name": "store-front",
+        "mode": "worktree"
+      }
+    ],
+    "dev_running": false,
+    "installing": true,
+    "wires": [
+      {
+        "var": "STORE_API_URL",
+        "from": "store-front",
+        "to": "store-api",
+        "ok": false
+      },
+      {
+        "var": "SIGNALS_URL",
+        "from": "store-front",
+        "to": "signals",
+        "ok": false
+      }
+    ]
+  },
+  {
+    "ref": "chat/3fa9c1",
+    "project": "chat",
+    "workstream": "3fa9c1",
+    "title": "research",
+    "path": "/Users/dev",
+    "repos": [],
+    "dev_running": false,
+    "installing": false,
+    "wires": []
+  }
+]

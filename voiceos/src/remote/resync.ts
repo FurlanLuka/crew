@@ -93,8 +93,9 @@ export const planResync = (state: State, machine: string, snapshot: Snapshot): R
 		}
 	}
 
-	// Running here, gone there: that machine's Voice OS restarted and its session with it.
-	for (const ref of state.order) {
+	// Running here, gone there: that machine's Voice OS restarted and its session with it. Every
+	// session, tasks' too (they are not in the list's order).
+	for (const ref of Object.keys(state.sessions)) {
 		const session = state.sessions[ref];
 
 		if (machineOf(ref) === machine && !seen.has(ref) && session && session.status !== 'stopped') {
@@ -127,7 +128,7 @@ export const planResync = (state: State, machine: string, snapshot: Snapshot): R
 		snapshot.asides.map((aside) => `${joinRef(machine, aside.ref)} ${aside.itemId}`),
 	);
 
-	for (const ref of state.order) {
+	for (const ref of Object.keys(state.sessions)) {
 		if (machineOf(ref) !== machine) {
 			continue;
 		}

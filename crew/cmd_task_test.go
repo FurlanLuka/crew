@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,5 +141,79 @@ func TestTaskArgs(t *testing.T) {
 	}
 	if err := checkFlags(flags, "fact", "summary"); err == nil {
 		t.Error("an unknown flag passed")
+	}
+}
+
+// A report Voice OS delivers from another machine is one done task however
+// often the delivery is retried, and --reported is the one change a closed
+// task takes.
+func TestTaskReport_DeliveredOnceAndMarked(t *testing.T) {
+	tmp := cliConfig(t)
+	repo := filepath.Join(tmp, "repos", "api")
+	os.MkdirAll(repo, 0o755)
+	git(t, repo, "init", "-q", "-b", "main")
+	git(t, repo, "commit", "-q", "--allow-empty", "-m", "init")
+	project.Add(project.Project{Name: "api", Path: repo})
+	prevSpawn := workspace.SpawnRunner
+	workspace.SpawnRunner = func(ref workspace.Ref, job workspace.ProjectJob) error { return workspace.RunProjectSetup(ref, job) }
+	t.Cleanup(func() { workspace.SpawnRunner = prevSpawn })
+	ref := workspace.Ref{Workspace: "store", Worktree: "main"}
+	if err := workspace.AddWorkstream(ref, workspace.WorkstreamSpec{Repos: []workspace.ProjectSpec{{Name: "api"}}}, workspace.CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CREW_TASK", "")
+	t.Setenv("CREW_REF", "")
+
+	add := []string{"task", "add", "store/main", "vm1:search/main#4: Check the logs", "--about=vm1:search/main#4",
+		"--about-closed=2026-10-02T11:30:00Z", "--summary=no errors", "--fact=PR=#9", "--done"}
+	runCLI(t, add, cmdTask)
+	runCLI(t, add, cmdTask)
+	tasks, _ := workspace.ListTasks(ref)
+	if len(tasks) != 1 {
+		t.Fatalf("%d tasks after a retried delivery", len(tasks))
+	}
+	got := tasks[0]
+	if !got.IsClosed() || got.Status != task.Done || got.Summary != "no errors" || len(got.Facts) != 1 || got.About != "vm1:search/main#4" || got.From != "" {
+		t.Errorf("report = %+v", got)
+	}
+
+	// Another closing of the same task is another report.
+	runCLI(t, append(add[:5:5], "--about-closed=2026-10-03T08:00:00Z", "--done"), cmdTask)
+	if tasks, _ = workspace.ListTasks(ref); len(tasks) != 2 {
+		t.Fatalf("%d tasks after a second closing", len(tasks))
+	}
+
+	owed, _ := workspace.AddTask(ref, workspace.NewTask{Title: "for vm1", From: "vm1:search/main"})
+	if _, err := workspace.CloseTask(workspace.TaskRef{Ref: ref, N: owed.N}); err != nil {
+		t.Fatal(err)
+	}
+	runCLI(t, []string{"task", "set", fmt.Sprintf("store/main#%d", owed.N), "--reported"}, cmdTask)
+	shown, _ := workspace.ShowTask(workspace.TaskRef{Ref: ref, N: owed.N})
+	if shown.Report == nil || shown.Report.Pending || !shown.IsClosed() {
+		t.Errorf("after --reported: %+v", shown.Report)
+	}
+}
+
+// Only Voice OS delivers reports: a task's own session cannot fake one.
+func TestReadReport(t *testing.T) {
+	t.Setenv("CREW_TASK", "")
+	for _, flags := range []map[string][]string{
+		{"done": {"true"}},
+		{"about": {"vm1:a/b#1"}, "about-closed": {"2026-10-02T11:30:00Z"}},
+		{"about": {"vm1:a/b"}, "about-closed": {"2026-10-02T11:30:00Z"}, "done": {"true"}},
+		{"about": {"vm1:a/b#1"}, "done": {"true"}},
+		{"about": {"vm1:a/b#1"}, "about-closed": {"yesterday"}, "done": {"true"}},
+	} {
+		if err := readReport(flags, &workspace.NewTask{}); err == nil {
+			t.Errorf("%v accepted", flags)
+		}
+	}
+	ok := map[string][]string{"about": {"vm1:a/b#1"}, "about-closed": {"2026-10-02T11:30:00Z"}, "done": {"true"}}
+	if err := readReport(ok, &workspace.NewTask{}); err != nil {
+		t.Error(err)
+	}
+	t.Setenv("CREW_TASK", "a/b#2")
+	if err := readReport(ok, &workspace.NewTask{}); err == nil {
+		t.Error("a report accepted under CREW_TASK")
 	}
 }

@@ -392,6 +392,117 @@
 		"argv": ["voice", "tailscale", "off"]
 	},
 	{
+		"type": "ls_workstreams",
+		"argv": ["ls", "workstreams", "store-front", "--json"]
+	},
+	{
+		"type": "add_workstream",
+		"argv": ["add", "workstream", "store-front/latency", "store-front", "store-api", "--pull"]
+	},
+	{
+		"type": "rm_workstream_dry_run",
+		"argv": ["rm", "workstream", "store-front/wrk1", "--dry-run", "--json"]
+	},
+	{
+		"type": "rm_workstream",
+		"argv": ["rm", "workstream", "store-front/wrk1"]
+	},
+	{
+		"type": "rename_workstream",
+		"argv": ["rename", "workstream", "store-front/wrk1", "checkout"]
+	},
+	{
+		"type": "add_repo",
+		"argv": ["add", "repo", "store-front/main", "signals", "--direct"]
+	},
+	{
+		"type": "rm_repo_dry_run",
+		"argv": ["rm", "repo", "store-front/main", "store-api", "--dry-run", "--json"]
+	},
+	{
+		"type": "rm_repo",
+		"argv": ["rm", "repo", "store-front/main", "store-api"]
+	},
+	{
+		"type": "ls_backups",
+		"argv": ["ls", "backups", "--json"]
+	},
+	{
+		"type": "backup",
+		"argv": ["backup", "--json"]
+	},
+	{
+		"type": "restore_dry_run",
+		"argv": ["restore", "20261201-093000-7.0.6", "--dry-run", "--json"]
+	},
+	{
+		"type": "restore",
+		"argv": ["restore", "20261201-093000-7.0.6", "--yes"]
+	},
+	{
+		"type": "task_ls",
+		"argv": ["task", "ls", "store-front/main", "--all", "--json"]
+	},
+	{
+		"type": "task_add",
+		"argv": [
+			"task",
+			"add",
+			"store-front/main",
+			"Fix the cart total",
+			"--body=-",
+			"--from=vm1:checkout-api/main"
+		]
+	},
+	{
+		"type": "task_set",
+		"argv": [
+			"task",
+			"set",
+			"store-front/main#3",
+			"--status=waiting",
+			"--summary=PR open, CI running",
+			"--fact=PR=#412",
+			"--spent-run=0.4"
+		]
+	},
+	{
+		"type": "task_start",
+		"argv": ["task", "start", "store-front/main#3", "--owner=4242", "--session=4f1c"]
+	},
+	{
+		"type": "task_stop",
+		"argv": ["task", "stop", "store-front/main#3"]
+	},
+	{
+		"type": "task_hand",
+		"argv": ["task", "hand", "store-front/main#3"]
+	},
+	{
+		"type": "task_close",
+		"argv": ["task", "close", "store-front/main#3", "--json"]
+	},
+	{
+		"type": "task_reopen",
+		"argv": ["task", "reopen", "store-front/main#3"]
+	},
+	{
+		"type": "tool_ls",
+		"argv": ["tool", "ls", "--json"]
+	},
+	{
+		"type": "tool_add",
+		"argv": ["tool", "add", "Review PR", "--prompt=-"]
+	},
+	{
+		"type": "tool_set",
+		"argv": ["tool", "set", "0a1b2c", "--name=Review", "--prompt=-", "--last=task"]
+	},
+	{
+		"type": "tool_rm",
+		"argv": ["tool", "rm", "0a1b2c"]
+	},
+	{
 		"type": "chat_add",
 		"argv": ["chat", "add", "--json"]
 	},
@@ -422,5 +533,43 @@
 	{
 		"type": "dev_add",
 		"argv": ["dev", "add", "store-api", "--name=http", "--rename=api", "--port=0"]
+	},
+	{
+		"type": "add_workstream",
+		"argv": ["add", "workstream", "store-front/wrk2", "--like=store-front/main", "--no-smoke"]
+	},
+	{
+		"type": "add_workstream",
+		"argv": ["add", "workstream", "notes/research", "--dir=/Users/dev/notes", "--name=Research"]
+	},
+	{
+		"type": "ls_workstreams",
+		"argv": ["ls", "workstreams", "--json"]
+	},
+	{
+		"type": "task_add",
+		"argv": [
+			"task",
+			"add",
+			"checkout-api/main",
+			"vm1:store-front/main#4: Check the logs",
+			"--about=vm1:store-front/main#4",
+			"--about-closed=2026-10-02T11:30:00Z",
+			"--summary=no errors since the deploy",
+			"--fact=PR=#9",
+			"--done"
+		]
+	},
+	{
+		"type": "task_set",
+		"argv": ["task", "set", "store-front/main#3", "--reported"]
+	},
+	{
+		"type": "task_ls",
+		"argv": ["task", "ls", "--json"]
+	},
+	{
+		"type": "tool_set",
+		"argv": ["tool", "set", "Logs", "--last=main"]
 	}
 ]

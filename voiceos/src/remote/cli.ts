@@ -131,6 +131,8 @@ const serve = async (): Promise<void> => {
 				claudeBin: claudeBin ?? undefined,
 				fetchOrientation: (ref) =>
 					ref === SETUP_REF ? Promise.resolve(SETUP_ORIENTATION) : crew.fetchOrientation(ref),
+				runCrew: spawnRunner,
+				onTasksChanged: () => void host.refreshWorktrees(),
 			}),
 		listWorktrees,
 		runCrew: spawnRunner,

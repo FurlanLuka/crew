@@ -171,6 +171,31 @@ func HandOver(ref string, t Task) string {
 	return b.String()
 }
 
+// MarkReported records that a closed task's pending report was delivered
+// by Voice OS; one with nothing pending is left alone.
+func MarkReported(t *Task) {
+	if t.Report != nil {
+		t.Report.Pending = false
+	}
+}
+
+// FindReport is the report already left about one closing of a task: what a
+// retried delivery returns instead of adding a second. Keyed by the closing
+// time the sender recorded, so neither machine's clock is compared with the
+// other's. Nothing without both. Pure.
+func FindReport(tasks []Task, about string, closed *time.Time) *Task {
+	if about == "" || closed == nil {
+		return nil
+	}
+	for i := range tasks {
+		t := tasks[i]
+		if t.About == about && t.AboutClosed != nil && t.AboutClosed.Equal(*closed) {
+			return &tasks[i]
+		}
+	}
+	return nil
+}
+
 // ReportTitle is the title of the done task a closed one leaves in its
 // sender's workstream. Pure.
 func ReportTitle(fromRef string, t Task) string {

@@ -29,6 +29,8 @@ export interface FakeQueryParams {
 	controlError?: Error;
 	// As the real CLI: its init message comes only with the first words.
 	isInitLate?: boolean;
+	// What each turn reports it cost (the result's total_cost_usd).
+	costUsd?: number;
 }
 
 interface FakeQueryCall {
@@ -61,6 +63,7 @@ export const createFakeQuery = ({
 	reloadedCommands,
 	controlError,
 	isInitLate = false,
+	costUsd = 0,
 }: FakeQueryParams = {}) => {
 	const reloads: string[] = [];
 	let pushCommands: (next: unknown[]) => void = () => undefined;
@@ -140,7 +143,12 @@ export const createFakeQuery = ({
 				}
 
 				if (!holdTurns) {
-					queued.push({ type: 'result', subtype: 'success', result: 'ok', total_cost_usd: 0 });
+					queued.push({
+						type: 'result',
+						subtype: 'success',
+						result: 'ok',
+						total_cost_usd: costUsd,
+					});
 				}
 
 				wake();

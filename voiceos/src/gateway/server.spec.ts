@@ -309,22 +309,32 @@ describe('parseClientMessage', () => {
 	// A field the schema does not know is dropped silently, so every action must come back as sent.
 	const actions: ActionsByType = {
 		send: { type: 'send', ref: 'store/main', text: 'run the tests' },
+		task_add: {
+			type: 'task_add',
+			workstream: 'vm1:store/main',
+			title: 'Fix the cart',
+			body: 'It\nignores discounts',
+		},
+		task_start: { type: 'task_start', ref: 'store/main#3' },
+		task_stop: { type: 'task_stop', ref: 'store/main#3' },
+		task_close: { type: 'task_close', ref: 'store/main#3' },
+		task_hand: { type: 'task_hand', ref: 'store/main#3' },
+		task_reopen: { type: 'task_reopen', ref: 'store/main#3' },
+		task_set_status: {
+			type: 'task_set_status',
+			ref: 'store/main#3',
+			status: 'waiting',
+			summary: 'CI runs',
+		},
+		tool_run: { type: 'tool_run', toolId: '0a1b2c', where: 'task', workstream: 'store/main' },
+		tool_add: { type: 'tool_add', name: 'Review PR', prompt: 'Review the open PR.' },
+		tool_set: { type: 'tool_set', id: '0a1b2c', name: 'Review', prompt: 'Review it.' },
+		tool_rm: { type: 'tool_rm', id: '0a1b2c' },
+		dismiss_upgrade_notice: { type: 'dismiss_upgrade_notice' },
 		set_mode: { type: 'set_mode', ref: 'store/main', mode: 'skip', by: 'page' },
 		add_machine: { type: 'add_machine', host: 'dev@vm1.example.com', name: 'Build box' },
 		rename_machine: { type: 'rename_machine', id: 'vm1', name: 'Build box' },
 		remove_machine: { type: 'remove_machine', id: 'vm1' },
-		create_group: {
-			type: 'create_group',
-			refs: ['store/main', 'vm1:store/wrk1'],
-			name: 'store',
-			color: 'teal',
-		},
-		join_group: { type: 'join_group', id: 'g1', ref: 'store/wrk2' },
-		leave_group: { type: 'leave_group', ref: 'store/wrk2' },
-		update_group: { type: 'update_group', id: 'g1', name: 'shop', color: 'pink' },
-		ungroup: { type: 'ungroup', id: 'g12' },
-		open_group: { type: 'open_group', id: null },
-		move_group: { type: 'move_group', id: 'g1', before: 'admin/main' },
 		cancel_queued: { type: 'cancel_queued', ref: 'store/main', queuedId: 'q1' },
 		promote_queued: { type: 'promote_queued', ref: 'store/main', queuedId: 'q1' },
 		promote_all_queued: { type: 'promote_all_queued', ref: 'store/main' },
@@ -456,22 +466,13 @@ describe('parseClientMessage', () => {
 		});
 	});
 
-	it('a page loading groups, a group with other than two refs, an unknown colour, a name empty or past 40 characters, an id not g<n> → refused', () => {
+	it('the 7.x group actions (groups are gone in 8.0) → refused', () => {
 		const refused = [
-			// The saved groups come from the server's own file, never from a page.
 			{ type: 'groups_loaded', groups: [], openGroup: null },
-			{ type: 'create_group', refs: ['store/main'], name: 'store', color: 'blue' },
-			{ type: 'create_group', refs: ['a/main', 'b/main', 'c/main'], name: 'store', color: 'blue' },
-			{ type: 'create_group', refs: ['a/main', ''], name: 'store', color: 'blue' },
-			{ type: 'create_group', refs: ['a/main', 'b/main'], name: 'store', color: 'red' },
-			{ type: 'create_group', refs: ['a/main', 'b/main'], name: '', color: 'blue' },
-			{ type: 'create_group', refs: ['a/main', 'b/main'], name: 'x'.repeat(41), color: 'blue' },
-			{ type: 'update_group', id: 'g1', color: 'green' },
-			{ type: 'update_group', id: 'g1', name: 'x'.repeat(41) },
-			{ type: 'join_group', id: '../g1', ref: 'a/main' },
-			{ type: 'open_group', id: 3 },
-			{ type: 'open_group' },
-			{ type: 'move_group', id: 'group-1', before: null },
+			{ type: 'create_group', refs: ['a/main', 'b/main'], name: 'store', color: 'blue' },
+			{ type: 'join_group', id: 'g1', ref: 'a/main' },
+			{ type: 'open_group', id: null },
+			{ type: 'move_group', id: 'g1', before: null },
 		];
 
 		for (const action of refused) {

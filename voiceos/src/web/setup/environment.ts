@@ -7,11 +7,11 @@ const TOKEN = /\{\{\s*([^}]+?)\s*\}\}/g;
 // "store-front api's port", {{worktree}} → "the worktree's name".
 const describeToken = (token: string): string => {
 	if (token === 'worktree') {
-		return "the worktree's name";
+		return "the workstream's name";
 	}
 
 	if (token === 'workspace') {
-		return "the workspace's name";
+		return "the project's name";
 	}
 
 	const legacy = /^(url|port):(.+)$/.exec(token);

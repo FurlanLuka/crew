@@ -146,7 +146,7 @@ export const listSources = (projects: CrewProject[], self: string): SourceOption
 				];
 			});
 		}),
-	{ value: '{{worktree}}', label: "the worktree's name" },
-	{ value: '{{workspace}}', label: "the workspace's name" },
+	{ value: '{{worktree}}', label: "the workstream's name" },
+	{ value: '{{workspace}}', label: "the project's name" },
 	{ value: 'fixed', label: 'a fixed value' },
 ];

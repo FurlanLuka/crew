@@ -5,6 +5,7 @@
 
 import { MAX_NAME_LENGTH } from '../state/names.js';
 import { z } from 'zod';
+import { TASK_STATUSES } from '../shared/tasks.js';
 
 const MINUTE = 60_000;
 const READ_MS = 30_000;
@@ -30,6 +31,12 @@ const serverPort = z.number().int().min(0).max(65_535);
 const confirm = z.literal(true);
 // A bundle or a key travels on stdin, never in argv (process lists) or logs.
 const stdinText = z.string().min(1).max(5_000_000);
+
+// A status-block line: crew splits label from value at the first '='.
+const taskFact = z.object({
+	label: flagValue.refine((value) => value.trim() !== '' && !value.includes('='), 'a label'),
+	value: flagValue,
+});
 
 const variant = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
 	z.strictObject({ type: z.literal(type), ...shape });
@@ -212,6 +219,73 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('phones_rm', { id: word }),
 	variant('tailscale_serve', {}),
 	variant('tailscale_off', {}),
+
+	// Workstreams (8.0): repos or a folder under a project name, ref <project>/<workstream>.
+	variant('ls_workstreams', { project: word.optional() }),
+	variant('add_workstream', {
+		ref: word,
+		repos: z.array(word).optional(),
+		direct: z.boolean().optional(),
+		like: word.optional(),
+		dir: flagValue.pipe(z.string().trim().min(1)).optional(),
+		title: flagValue.pipe(z.string().trim().min(1).max(MAX_NAME_LENGTH)).optional(),
+		pull: z.boolean().optional(),
+		no_install: z.boolean().optional(),
+		no_smoke: z.boolean().optional(),
+	}),
+	variant('rm_workstream_dry_run', { ref: word }),
+	variant('rm_workstream', { ref: word, confirm }),
+	variant('rename_workstream', { ref: word, name: word }),
+	variant('add_repo', { ref: word, repos: z.array(word).min(1), direct: z.boolean().optional() }),
+	variant('rm_repo_dry_run', { ref: word, repo: word }),
+	variant('rm_repo', { ref: word, repo: word, confirm }),
+	// Backups of crew's records and binaries, and going back to one.
+	variant('ls_backups', {}),
+	variant('backup', {}),
+	variant('restore_dry_run', { backup: word }),
+	variant('restore', { backup: word, confirm }),
+
+	// Tasks and tools (8.0). Voice OS runs these for the page and for sessions' task tools; a task
+	// is <ref>#<n>. Bodies and prompts go on stdin: they are many lines.
+	variant('task_ls', { ref: word.optional(), all: z.boolean().optional() }),
+	variant('task_add', {
+		ref: word,
+		title: word,
+		body: stdinText.optional(),
+		from: word.optional(),
+		about: word.optional(),
+		about_closed: word.optional(),
+		summary: flagValue.optional(),
+		facts: z.array(taskFact).max(50).optional(),
+		done: z.literal(true).optional(),
+	}),
+	variant('task_set', {
+		ref: word,
+		status: z.enum(TASK_STATUSES).optional(),
+		summary: flagValue.optional(),
+		facts: z.array(taskFact).max(50).optional(),
+		session: word.optional(),
+		spent_run: z.number().nonnegative().optional(),
+		reported: z.literal(true).optional(),
+	}),
+	variant('task_start', {
+		ref: word,
+		owner: z.number().int().positive(),
+		session: word.optional(),
+	}),
+	variant('task_stop', { ref: word }),
+	variant('task_hand', { ref: word }),
+	variant('task_close', { ref: word }),
+	variant('task_reopen', { ref: word }),
+	variant('tool_ls', {}),
+	variant('tool_add', { name: word, prompt: stdinText }),
+	variant('tool_set', {
+		id: word,
+		name: word.optional(),
+		prompt: stdinText.optional(),
+		last: z.enum(['main', 'task']).optional(),
+	}),
+	variant('tool_rm', { id: word }),
 ]);
 
 export type SetupCommand = z.infer<typeof SetupCommandSchema>;
@@ -364,6 +438,36 @@ export const COMMAND_TRAITS: Record<SetupCommandType, CommandTraits> = {
 	tailscale_status: { ...read, localOnly: true },
 	tailscale_serve: localSaid,
 	tailscale_off: localSaid,
+
+	ls_workstreams: read,
+	// The page follows the runners (setup status) and reads crew's line, as for a new worktree.
+	add_workstream: { ...long, json: false },
+	rm_workstream_dry_run: write,
+	rm_workstream: said,
+	rename_workstream: said,
+	add_repo: { ...long, json: false },
+	rm_repo_dry_run: write,
+	rm_repo: said,
+	ls_backups: read,
+	backup: write,
+	// A restore puts this machine back and asks each remote to: only ever the main's own call. It
+	// returns once its runner is started; that runner then stops crew's server.
+	restore_dry_run: { ...write, localOnly: true },
+	restore: localSaid,
+
+	task_ls: read,
+	task_add: said,
+	task_set: said,
+	task_start: said,
+	task_stop: said,
+	// The text the main session is told: stdout as crew prints it.
+	task_hand: said,
+	task_close: write,
+	task_reopen: said,
+	tool_ls: read,
+	tool_add: said,
+	tool_set: said,
+	tool_rm: said,
 };
 
 export const traitsOf = (command: SetupCommand): CommandTraits => COMMAND_TRAITS[command.type];
@@ -372,6 +476,9 @@ const flag = (name: string, value: string | number | undefined): string[] =>
 	value === undefined ? [] : [`--${name}=${value}`];
 
 const when = (on: boolean | undefined, ...args: string[]): string[] => (on ? args : []);
+
+const factFlags = (facts: { label: string; value: string }[] | undefined): string[] =>
+	(facts ?? []).map((fact) => `--fact=${fact.label.trim()}=${fact.value}`);
 
 const scoped = (project: string, server?: string): string =>
 	server ? `${project}/${server}` : project;
@@ -651,6 +758,98 @@ const baseArgv = (command: SetupCommand): string[] => {
 		case 'tailscale_off':
 			return ['voice', 'tailscale', 'off'];
 
+		case 'ls_workstreams':
+			return ['ls', 'workstreams', ...(command.project ? [command.project] : [])];
+		case 'add_workstream':
+			return [
+				'add',
+				'workstream',
+				command.ref,
+				...(command.repos ?? []),
+				...when(command.direct, '--direct'),
+				...flag('like', command.like),
+				...flag('dir', command.dir),
+				...flag('name', command.title),
+				...importFlags(command),
+			];
+		case 'rm_workstream_dry_run':
+			return ['rm', 'workstream', command.ref, '--dry-run'];
+		case 'rm_workstream':
+			return ['rm', 'workstream', command.ref];
+		case 'rename_workstream':
+			return ['rename', 'workstream', command.ref, command.name];
+		case 'add_repo':
+			return ['add', 'repo', command.ref, ...command.repos, ...when(command.direct, '--direct')];
+		case 'rm_repo_dry_run':
+			return ['rm', 'repo', command.ref, command.repo, '--dry-run'];
+		case 'rm_repo':
+			return ['rm', 'repo', command.ref, command.repo];
+		case 'ls_backups':
+			return ['ls', 'backups'];
+		case 'backup':
+			return ['backup'];
+		case 'restore_dry_run':
+			return ['restore', command.backup, '--dry-run'];
+		case 'restore':
+			return ['restore', command.backup, '--yes'];
+
+		case 'task_ls':
+			return ['task', 'ls', ...(command.ref ? [command.ref] : []), ...when(command.all, '--all')];
+		case 'task_add':
+			return [
+				'task',
+				'add',
+				command.ref,
+				command.title,
+				...when(command.body !== undefined, '--body=-'),
+				...flag('from', command.from),
+				...flag('about', command.about),
+				...flag('about-closed', command.about_closed),
+				...flag('summary', command.summary),
+				...factFlags(command.facts),
+				...when(command.done, '--done'),
+			];
+		case 'task_set':
+			return [
+				'task',
+				'set',
+				command.ref,
+				...flag('status', command.status),
+				...flag('summary', command.summary),
+				...factFlags(command.facts),
+				...flag('session', command.session),
+				...flag('spent-run', command.spent_run),
+				...when(command.reported, '--reported'),
+			];
+		case 'task_start':
+			return [
+				'task',
+				'start',
+				command.ref,
+				`--owner=${command.owner}`,
+				...flag('session', command.session),
+			];
+		case 'task_stop':
+		case 'task_hand':
+		case 'task_close':
+		case 'task_reopen':
+			return ['task', command.type.slice('task_'.length), command.ref];
+		case 'tool_ls':
+			return ['tool', 'ls'];
+		case 'tool_add':
+			return ['tool', 'add', command.name, '--prompt=-'];
+		case 'tool_set':
+			return [
+				'tool',
+				'set',
+				command.id,
+				...flag('name', command.name),
+				...when(command.prompt !== undefined, '--prompt=-'),
+				...flag('last', command.last),
+			];
+		case 'tool_rm':
+			return ['tool', 'rm', command.id];
+
 		default: {
 			const unreachable: never = command;
 
@@ -675,6 +874,11 @@ export const toCrewStdin = (command: SetupCommand): string | undefined => {
 			return command.bundle;
 		case 'keys_set':
 			return command.value;
+		case 'task_add':
+			return command.body;
+		case 'tool_add':
+		case 'tool_set':
+			return command.prompt;
 		default:
 			return undefined;
 	}

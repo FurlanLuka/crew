@@ -157,6 +157,46 @@ export interface CrewDryRunCheckout {
 
 export interface CrewDryRun {
 	checkouts: CrewDryRunCheckout[];
-	// The workspace's last worktree: removing it is removing the workspace.
+	// The project's last workstream: removing it is removing the project.
 	last: boolean;
+	// The open tasks a workstream's removal closes (absent before 8.0).
+	tasks?: number;
+}
+
+// crew ls workstreams --json: each workstream with its own repos (none for a folder one, whose path
+// is that folder), its runners and servers, and what its last check found.
+export interface CrewWorkstream {
+	ref: string;
+	project: string;
+	workstream: string;
+	// A folder workstream's given name.
+	title?: string;
+	path: string;
+	repos: { name: string; mode: string }[];
+	dev_running: boolean;
+	installing: boolean;
+	health?: CrewHealth;
+	wires: CrewWire[];
+}
+
+// crew ls backups --json (newest first) and crew backup --json.
+export interface CrewBackup {
+	id: string;
+	version: string;
+	at: string;
+	files: number;
+	bytes: number;
+}
+
+// crew restore <id> --dry-run --json: everything the restore will do, decided before it does any.
+export interface CrewRestorePlan {
+	backup: string;
+	version: string;
+	files: { write: string[]; delete: string[] };
+	checkouts: { ref: string; repo: string; path: string }[];
+	workstreams: string[];
+	binaries: string[];
+	task_branches: string[];
+	scratch_copies: number;
+	remotes: string[];
 }

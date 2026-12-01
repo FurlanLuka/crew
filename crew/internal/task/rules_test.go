@@ -219,3 +219,38 @@ func TestParseStatus(t *testing.T) {
 		t.Error("blocked accepted")
 	}
 }
+
+func TestFindReport(t *testing.T) {
+	at := time.Date(2026, 10, 2, 11, 30, 0, 0, time.UTC)
+	other := at.Add(time.Hour)
+	tasks := []Task{{N: 1, About: "vm1:a/b#3", AboutClosed: &at}, {N: 2, About: "vm1:a/b#4"}}
+	for _, tt := range []struct {
+		about  string
+		closed *time.Time
+		want   int
+	}{
+		{"vm1:a/b#3", &at, 1},
+		{"vm1:a/b#3", &other, 0},
+		{"vm1:a/b#4", &at, 0},
+		{"vm1:a/b#3", nil, 0},
+		{"", &at, 0},
+	} {
+		got := FindReport(tasks, tt.about, tt.closed)
+		if (got == nil && tt.want != 0) || (got != nil && got.N != tt.want) {
+			t.Errorf("%s %v: %+v", tt.about, tt.closed, got)
+		}
+	}
+}
+
+func TestMarkReported(t *testing.T) {
+	tk := Task{Report: &Report{To: "vm1:a/b", Pending: true}}
+	MarkReported(&tk)
+	if tk.Report.Pending {
+		t.Error("still pending")
+	}
+	none := Task{}
+	MarkReported(&none)
+	if none.Report != nil {
+		t.Error("a report appeared")
+	}
+}

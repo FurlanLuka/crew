@@ -1070,23 +1070,26 @@ A workstream's tasks: notes, or agents that work beside its main session in a th
 
 A task's scratch copy is a git worktree of every repo of the workstream from the main checkout's HEAD, under ~/.crew/tasks/scratch/<id> — no .env, no install, no ports: servers and installs belong to the main session. A workstream with no repos works in its folder.
 
-A task session has CREW_TASK=<ref>#<n>; under it --budget, --rounds and --spent-run are refused.
+A task session has CREW_TASK=<ref>#<n>; under it --budget, --rounds, --spent-run, --about and --reported are refused.
 
 ### `crew task add`
 
 Record a new task, Not started. Opened by another workstream's session (CREW_REF) or by a task (CREW_TASK), it reports back there when it closes; --from names the sender instead.
 
 ```
-crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>]
+crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]
 ```
 
 Output: `<ref>#<n>\t<status>\t<title>`
 
---json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, from, about, handed, report, created, updated, closed}
+--json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, from, about, about_closed, handed, report, created, updated, closed}
+
+--about … --done is a report Voice OS on the main machine delivers from a task closed on another machine: a done task about it. --about-closed is when that task closed; the same closing delivered again returns the report already there.
 
 ```bash
 crew task add store-front/main "Fix the cart total"
 crew task add store-front/main "Check the logs" --body=- --budget=3
+crew task add store-front/main "vm1:search/main#4: Check the logs" --about=vm1:search/main#4 --about-closed=2026-10-02T11:30:00Z --summary="no errors" --done
 ```
 
 ### `crew task ls`
@@ -1123,10 +1126,10 @@ crew task show store-front/main#3 --json
 
 ### `crew task set`
 
-Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it.
+Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it. --reported records that a closed task's report to another machine was delivered (Voice OS on the main machine), the one change a closed task takes.
 
 ```
-crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>]
+crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported]
 ```
 
 Output: `Updated <ref>#<n>: <status>`

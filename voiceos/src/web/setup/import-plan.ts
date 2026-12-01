@@ -179,10 +179,10 @@ export const describeSummary = (
 
 	return [
 		open
-			? { text: `${countOf(open, 'project')} need${open === 1 ? 's' : ''} a choice`, tone: 'ask' }
+			? { text: `${countOf(open, 'repo')} need${open === 1 ? 's' : ''} a choice`, tone: 'ask' }
 			: { text: 'every choice made', tone: 'ok' },
 		...(clones ? [{ text: countOf(clones, 'clone'), tone: '' as const }] : []),
-		{ text: countOf(ticked.length, 'workspace'), tone: '' },
+		{ text: countOf(ticked.length, 'project'), tone: '' },
 		...(here ? [{ text: `${here} already here`, tone: '' as const }] : []),
 	];
 };

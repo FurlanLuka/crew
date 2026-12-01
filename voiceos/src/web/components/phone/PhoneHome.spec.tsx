@@ -72,22 +72,6 @@ describe('PhoneHome', () => {
 		expect(html).not.toContain('A long paragraph of the latest work.');
 	});
 
-	it('groups first, in their colour, with their count; the rest after', () => {
-		const html = render(
-			stateOf({
-				groups: [
-					{ id: 'g1', name: 'Store', color: 'blue', refs: ['admin/main', 'store-front/main'] },
-				],
-				active: ['admin/main', 'store-front/main', 'checkout-api/main'],
-			}),
-		);
-
-		expect(html).toContain('data-color="blue" aria-label="Store"');
-		expect(html).toContain('<b>Store</b><span class="">2 sessions</span>');
-		expect(html).toContain('<b>Not in a group</b>');
-		expect(rowOrder(html)).toEqual(['admin/main', 'store-front/main', 'checkout-api/main']);
-	});
-
 	it('a session out of reach: a dimmed row that says so', () => {
 		const html = render(stateOf({ active: ['store-front/main', 'vm1:gone/main'] }));
 

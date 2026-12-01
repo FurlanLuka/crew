@@ -11,7 +11,7 @@ import type {
 import { createInitialState, createSession } from '../state/reducer.js';
 import { GENERAL_NOTES } from '../shared/notes.js';
 import { findCurrentAsk, describeRouteChip } from '../shared/route-chip.js';
-import { GROUP_COLORS, isRemembered, VOICE_MEMORY_MS } from '../shared/protocol.js';
+import { isRemembered, VOICE_MEMORY_MS } from '../shared/protocol.js';
 
 import {
 	describeRunStatus,
@@ -27,14 +27,13 @@ import {
 	listOtherSessions,
 	readLastLine,
 	describeSessionBadge,
-	describeGroup,
 	describePeerCard,
 	describePeerRunStatus,
 	listShownRuns,
 	PEER_RUN_SHOWN_MS,
 	readInitials,
 	readSessionColor,
-	hasHiddenAlarm,
+	SESSION_COLORS,
 	classifyDiffLine,
 	listDocs,
 } from './derive.js';
@@ -601,55 +600,6 @@ describe('sub-agent transcripts', () => {
 	});
 });
 
-describe('session groups', () => {
-	const sessionAt = (ref: string, patch: Partial<Session> = {}): Session =>
-		createTestSession({ ref, label: ref, ...patch });
-	const state = (patch: Partial<State> = {}): State => ({
-		...createInitialState(),
-		sessions: {
-			'a/main': sessionAt('a/main', { status: 'idle' }),
-			'b/main': sessionAt('b/main', { status: 'running' }),
-			'c/main': sessionAt('c/main', { status: 'idle' }),
-			'd/main': sessionAt('d/main', { status: 'stopped' }),
-			'e/main': sessionAt('e/main', { status: 'idle' }),
-		},
-		active: ['a/main', 'b/main', 'c/main', 'd/main', 'e/main'],
-		...patch,
-	});
-
-	it("its members' dots, the one needing the developer first, then working, idle, the rest; four at most", () => {
-		const look = describeGroup(state({ asks: [createTestAsk('q1', 'e/main', 'question')] }), [
-			'a/main',
-			'b/main',
-			'c/main',
-			'd/main',
-			'e/main',
-		]);
-
-		expect(look.dots).toEqual(['blocked', 'running', 'idle', 'idle']);
-		expect(look.isAlarm).toBe(true);
-	});
-
-	it('nobody needs the developer → no alarm; the session on screen a member → it holds the screen', () => {
-		const look = describeGroup(state({ view: { kind: 'session', ref: 'b/main' } }), [
-			'a/main',
-			'b/main',
-		]);
-
-		expect(look.isAlarm).toBe(false);
-		expect(look.holdsScreen).toBe(true);
-		expect(describeGroup(state(), ['a/main', 'b/main']).holdsScreen).toBe(false);
-	});
-
-	it('a hidden active session needs the developer → a hidden alarm; one shown does not count', () => {
-		const asking = state({ asks: [createTestAsk('p1', 'e/main')] });
-
-		expect(hasHiddenAlarm(asking, ['a/main', 'b/main'])).toBe(true);
-		expect(hasHiddenAlarm(asking, ['a/main', 'e/main'])).toBe(false);
-		expect(hasHiddenAlarm(state(), ['a/main'])).toBe(false);
-	});
-});
-
 describe('sessions asking sessions', () => {
 	const card = (patch: Record<string, unknown>) =>
 		({
@@ -730,7 +680,7 @@ describe('sessions asking sessions', () => {
 		];
 
 		for (const ref of refs) {
-			expect(GROUP_COLORS).toContain(readSessionColor(ref));
+			expect(SESSION_COLORS).toContain(readSessionColor(ref));
 			expect(readSessionColor(ref)).toBe(readSessionColor(ref));
 		}
 
@@ -739,23 +689,18 @@ describe('sessions asking sessions', () => {
 
 	it.each<[string, string, Record<string, unknown>, string]>([
 		['ask', 'asking', {}, 'Waiting'],
-		['ask', 'needs_work', {}, 'Needs your OK'],
-		['ask', 'queued', {}, 'Allowed · queued'],
-		['ask', 'delivered', {}, 'Allowed · sent'],
 		['ask', 'refused', {}, 'Not asked'],
-		['ask', 'refused', { peerRef: 'checkout' }, 'Not allowed'],
 		['ask', 'failed', {}, 'No answer'],
 		['ask', 'answered', {}, 'Answered'],
-		['tell', 'queued', {}, 'Queued'],
-		['tell', 'delivered', {}, 'Delivered'],
-		['tell', 'failed', {}, 'Not delivered'],
-		['tell', 'refused', {}, 'Not sent'],
+		['task', 'asking', {}, 'Opening'],
+		['task', 'answered', {}, 'Opened'],
+		['task', 'failed', {}, 'Not opened'],
 		['secret', 'waiting_ok', {}, 'Needs your OK'],
 		['secret', 'asking', {}, 'Copying'],
 		['secret', 'answered', {}, 'Copied'],
 		['secret', 'refused', {}, 'Refused'],
 		['secret', 'failed', {}, 'Not copied'],
-		['tell', 'needs_work', {}, '…'],
+		['task', 'waiting_ok', {}, '…'],
 	])('%s %s %o → %s', (request, status, patch, label) =>
 		expect(describePeerCard(card({ request, status, ...patch })).pill.label).toBe(label),
 	);

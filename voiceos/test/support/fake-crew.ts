@@ -9,11 +9,13 @@ import type { CrewFailureReason, SetupReply, RunSetupCommand } from '../../src/c
 import { type SetupCommand, traitsOf } from '../../src/crew/commands.js';
 import { LOCAL_MACHINE } from '../../src/shared/machine-ref.js';
 import type {
+	CrewBackup,
 	CrewIssue,
 	CrewProject,
 	CrewProjectStatus,
 	CrewSetupStatus,
 	CrewWire,
+	CrewWorkstream,
 } from '../../src/web/setup/types.js';
 
 const TESTDATA = join(import.meta.dir, '..', '..', 'testdata');
@@ -39,8 +41,17 @@ interface FakeRun {
 	kept: CrewProjectStatus[];
 }
 
+interface FakeRepo {
+	name: string;
+	mode: string;
+}
+
+// A workstream (8.0): its own repos, or a folder and none.
 interface FakeWorktree {
 	ref: string;
+	repos: FakeRepo[];
+	dir?: string;
+	title?: string;
 	devRunning: boolean;
 	sizeBytes: number;
 	overrides: Record<string, string>;
@@ -119,6 +130,8 @@ export interface FakeMachine {
 	installSteps: Record<string, string[]>;
 	// Where its worktrees' checkouts are, as ls worktrees and show print them.
 	worktreesDir: string;
+	// crew ls backups, newest first.
+	backups: CrewBackup[];
 }
 
 interface MachineFailure {
@@ -186,6 +199,7 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			flatWorkspaces: [],
 			installSteps: {},
 			worktreesDir: '/w',
+			backups: [],
 		};
 	}
 
@@ -195,6 +209,9 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			'ls-worktrees-setup.json',
 		);
 	const overrides = readGolden<Record<string, string>>('ls-overrides.json');
+	// Each workstream's own repos, as crew 8.0 lists them; one the golden leaves out has its
+	// project's members.
+	const workstreams = readGolden<CrewWorkstream[]>('ls-workstreams.json');
 
 	return {
 		projects: readGolden<CrewProject[]>('ls-projects.json'),
@@ -207,6 +224,11 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			.filter((row) => !row.ref.startsWith('check/'))
 			.map((row) => ({
 				ref: row.ref,
+				repos: (
+					workstreams.find((stream) => stream.ref === row.ref)?.repos ??
+					workspaces.find((workspace) => row.ref.startsWith(`${workspace.name}/`))?.projects ??
+					[]
+				).map((repo) => ({ ...repo })),
 				devRunning: row.dev_running,
 				sizeBytes: row.size_bytes ?? 0,
 				overrides: row.ref === 'store-front/main' ? { ...overrides } : {},
@@ -228,6 +250,7 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 		flatWorkspaces: [],
 		installSteps: {},
 		worktreesDir: '/w',
+		backups: readGolden<CrewBackup[]>('ls-backups.json'),
 	};
 };
 
@@ -487,14 +510,20 @@ export const createFakeCrew = ({
 			settle(machine, worktree, now);
 		}
 
-		const addWorktree = (ref: string, workspace: FakeWorkspace) => {
+		// A new workstream: the repos it is given (its project's members by default), each one runner.
+		const addWorktree = (
+			ref: string,
+			workspace: FakeWorkspace,
+			repos: FakeRepo[] = workspace.projects,
+		) => {
 			const worktree: FakeWorktree = {
 				ref,
+				repos: repos.map((repo) => ({ ...repo })),
 				devRunning: false,
 				sizeBytes: 104_857_600,
 				overrides: {},
 				issues: [],
-				run: startRun(workspace.projects.map((project) => project.name)),
+				run: repos.length ? startRun(repos.map((repo) => repo.name)) : null,
 			};
 
 			machine.worktrees.push(worktree);
@@ -727,18 +756,92 @@ export const createFakeCrew = ({
 				return json(command.workspace ? rows : [...rows, ...checks]);
 			}
 			case 'show': {
-				const [workspaceName = ''] = command.ref.split('/');
-				const workspace = findWorkspace(workspaceName);
+				// A ref only its project lists (a pre-8.0 record): its project's members, as crew's load
+				// upgrades it.
+				const [project = ''] = command.ref.split('/');
+				const repos = findWorktree(command.ref)?.repos ?? findWorkspace(project)?.projects;
 
-				return workspace
+				return repos
 					? json(
-							workspace.projects.map((project) => ({
-								name: project.name,
-								path: `${machine.worktreesDir}/${command.ref}/${project.name}`,
-								mode: project.mode,
+							repos.map((repo) => ({
+								name: repo.name,
+								path: `${machine.worktreesDir}/${command.ref}/${repo.name}`,
+								mode: repo.mode,
 							})),
 						)
-					: refuse(`no worktree ${command.ref}`);
+					: refuse(`no workstream ${command.ref}`);
+			}
+			case 'ls_workstreams': {
+				const isInstalling = (worktree: FakeWorktree) =>
+					worktree.run !== null && now - worktree.run.startedAt < runMs;
+				const rows: CrewWorkstream[] = machine.worktrees.map((worktree) => {
+					const [project = '', name = ''] = worktree.ref.split('/');
+					const members = worktree.repos.map((repo) => repo.name);
+
+					return {
+						ref: worktree.ref,
+						project,
+						workstream: name,
+						...(worktree.title ? { title: worktree.title } : {}),
+						path: worktree.dir ?? `${machine.worktreesDir}/${worktree.ref}`,
+						repos: worktree.repos.map((repo) => ({ ...repo })),
+						dev_running: worktree.devRunning,
+						installing: isInstalling(worktree),
+						...(worktree.issues.length
+							? { health: { at: new Date(now).toISOString(), issues: worktree.issues } }
+							: {}),
+						wires: machine.projects
+							.filter((candidate) => members.includes(candidate.name))
+							.flatMap((candidate) =>
+								(candidate.bindings ?? []).flatMap((binding) => {
+									const to = /\{\{\s*([^}./\s]+)/.exec(binding.value)?.[1];
+
+									return to
+										? [{ var: binding.var, from: candidate.name, to, ok: members.includes(to) }]
+										: [];
+								}),
+							),
+					};
+				});
+				// Since 8.0 a plain session is a folder workstream chat/<id>, its name the title.
+				const chats: CrewWorkstream[] = machine.chats.map((chat) => ({
+					ref: `chat/${chat.id}`,
+					project: 'chat',
+					workstream: chat.id,
+					...(chat.name ? { title: chat.name } : {}),
+					path: chat.dir,
+					repos: [],
+					dev_running: false,
+					installing: false,
+					wires: [],
+				}));
+
+				return json(
+					[...rows, ...chats].filter((row) => !command.project || row.project === command.project),
+				);
+			}
+			case 'ls_backups':
+				return json(machine.backups);
+			case 'rm_workstream_dry_run': {
+				const [project = ''] = command.ref.split('/');
+				const isLast = (findWorkspace(project)?.worktrees.length ?? 0) <= 1;
+
+				return findWorktree(command.ref)
+					? json({ ...readGolden<object>('rm-workstream-dry-run.json'), last: isLast })
+					: refuse(`no workstream ${command.ref}`);
+			}
+			case 'rm_repo_dry_run':
+				return json(readGolden('rm-repo-dry-run.json'));
+			case 'restore_dry_run': {
+				const backup = machine.backups.find((row) => row.id === command.backup);
+
+				return backup
+					? json({
+							...readGolden<object>('restore-dry-run.json'),
+							backup: backup.id,
+							version: backup.version,
+						})
+					: refuse(`no backup ${command.backup} (crew ls backups)`);
 			}
 			case 'ls_overrides':
 				return json(findWorktree(command.ref)?.overrides ?? {});
@@ -1017,12 +1120,12 @@ export const createFakeCrew = ({
 			}
 			case 'rm_project':
 				if (
-					machine.workspaces.some((workspace) =>
-						workspace.projects.some((project) => project.name === command.name),
+					machine.worktrees.some((worktree) =>
+						worktree.repos.some((repo) => repo.name === command.name),
 					)
 				) {
 					return refuse(
-						`project '${command.name}' is still in a workspace — crew rm workspace <ws> ${command.name} first`,
+						`repo '${command.name}' is still in a workstream — crew rm repo <ref> ${command.name} first`,
 					);
 				}
 
@@ -1267,8 +1370,7 @@ export const createFakeCrew = ({
 					return refuse(`no worktree ${command.ref}`);
 				}
 
-				const [workspaceName = ''] = command.ref.split('/');
-				const members = findWorkspace(workspaceName)?.projects.map((project) => project.name) ?? [];
+				const members = worktree.repos.map((repo) => repo.name);
 				const projects = command.projects?.length ? command.projects : members;
 				const before = worktree.run ? readWorktreeRun(worktree.run, machine, clock()) : [];
 				worktree.run = {
@@ -1516,9 +1618,177 @@ export const createFakeCrew = ({
 					`Wrote the bundle to stdout — ${plural(projects.length, 'project')}, ${plural(workspaces.length, 'workspace')}\n`,
 				);
 			}
+			case 'add_workstream': {
+				const [project = '', name = ''] = command.ref.split('/');
+
+				if (!name) {
+					return refuse(`'${command.ref}' needs a name: <project>/<name>`);
+				}
+
+				if (findWorktree(command.ref)) {
+					return refuse(`workstream ${command.ref} exists`);
+				}
+
+				const like = command.like ? findWorktree(command.like) : null;
+
+				if (command.like && !like) {
+					return refuse(`no workstream ${command.like}`);
+				}
+
+				const missing = (command.repos ?? []).find((repo) => !findProject(repo));
+
+				if (missing) {
+					return refuse(`no repo '${missing}' (crew ls repos)`);
+				}
+
+				const mode = command.direct ? 'direct' : 'worktree';
+				const repos: FakeRepo[] = command.dir
+					? []
+					: (like?.repos ?? (command.repos ?? []).map((repo) => ({ name: repo, mode })));
+				let workspace = findWorkspace(project);
+
+				if (!workspace) {
+					workspace = { name: project, projects: [], worktrees: [] };
+					machine.workspaces.push(workspace);
+				}
+
+				for (const repo of repos) {
+					if (!workspace.projects.some((member) => member.name === repo.name)) {
+						workspace.projects.push({ ...repo });
+					}
+				}
+
+				const made = addWorktree(command.ref, workspace, repos);
+				made.overrides = { ...(like?.overrides ?? {}) };
+
+				if (command.dir) {
+					made.dir = command.dir;
+				}
+
+				if (command.title) {
+					made.title = command.title;
+				}
+
+				return said(`Created ${command.ref}`);
+			}
+			case 'rm_workstream': {
+				const [project = '', name] = command.ref.split('/');
+				const workspace = findWorkspace(project);
+
+				if (!findWorktree(command.ref)) {
+					return refuse(`no workstream ${command.ref}`);
+				}
+
+				machine.worktrees = machine.worktrees.filter((worktree) => worktree.ref !== command.ref);
+
+				if (workspace) {
+					workspace.worktrees = workspace.worktrees.filter((other) => other !== name);
+
+					// A project exists while it has a workstream.
+					if (workspace.worktrees.length === 0) {
+						machine.workspaces = machine.workspaces.filter((other) => other !== workspace);
+					}
+				}
+
+				machine.trashBytes += 524_288_000;
+
+				return said(`Removed workstream ${command.ref}`);
+			}
+			case 'rename_workstream': {
+				const worktree = findWorktree(command.ref);
+				const [project = '', name] = command.ref.split('/');
+
+				if (!worktree) {
+					return refuse(`no workstream ${command.ref}`);
+				}
+
+				if (worktree.devRunning) {
+					return refuse(`${command.ref}: its servers run — crew dev stop ${command.ref} first`);
+				}
+
+				worktree.ref = `${project}/${command.name}`;
+				const workspace = findWorkspace(project);
+
+				if (workspace) {
+					workspace.worktrees = workspace.worktrees.map((other) =>
+						other === name ? command.name : other,
+					);
+				}
+
+				return said(`Renamed ${command.ref} → ${worktree.ref}`);
+			}
+			case 'add_repo': {
+				const worktree = findWorktree(command.ref);
+
+				if (!worktree) {
+					return refuse(`no workstream ${command.ref}`);
+				}
+
+				const missing = command.repos.find((repo) => !findProject(repo));
+
+				if (missing) {
+					return refuse(`no repo '${missing}' (crew ls repos)`);
+				}
+
+				const held = command.repos.find((repo) =>
+					worktree.repos.some((member) => member.name === repo),
+				);
+
+				if (held) {
+					return refuse(`${held} is already in ${command.ref}`);
+				}
+
+				const mode = command.direct ? 'direct' : 'worktree';
+				worktree.repos.push(...command.repos.map((repo) => ({ name: repo, mode })));
+				const before = worktree.run ? readWorktreeRun(worktree.run, machine, now) : [];
+				worktree.run = { ...startRun(command.repos), kept: before };
+
+				return said(`Added ${command.repos.join(', ')} to ${command.ref}`);
+			}
+			case 'rm_repo': {
+				const worktree = findWorktree(command.ref);
+
+				if (!worktree?.repos.some((repo) => repo.name === command.repo)) {
+					return refuse(`${command.repo} is not in ${command.ref}`);
+				}
+
+				worktree.repos = worktree.repos.filter((repo) => repo.name !== command.repo);
+				worktree.issues = worktree.issues.filter((issue) => issue.project !== command.repo);
+
+				return said(`Removed ${command.repo} from ${command.ref}`);
+			}
+			case 'backup': {
+				const taken = readGolden<CrewBackup>('backup.json');
+				const at = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
+				const backup: CrewBackup = {
+					...taken,
+					id: `${at.slice(0, 10).replaceAll('-', '')}-${at.slice(11, 19).replaceAll(':', '')}-${taken.version}`,
+					at,
+				};
+				machine.backups = [backup, ...machine.backups.filter((row) => row.id !== backup.id)];
+
+				return json(backup);
+			}
+			case 'restore':
+				return machine.backups.some((row) => row.id === command.backup)
+					? said(`Restoring ${command.backup} in the background (tmux session crew-restore).`)
+					: refuse(`no backup ${command.backup} (crew ls backups)`);
 			// No TS reader: crew's goldens for these are Go-only.
 			case 'fix':
 			case 'doctor':
+			// Tasks and tools are Voice OS's, not Set up's: its own tests stub crew for them.
+			case 'task_ls':
+			case 'task_add':
+			case 'task_set':
+			case 'task_start':
+			case 'task_stop':
+			case 'task_hand':
+			case 'task_close':
+			case 'task_reopen':
+			case 'tool_ls':
+			case 'tool_add':
+			case 'tool_set':
+			case 'tool_rm':
 				return {
 					kind: 'ran',
 					result: { code: 2, stdout: '', stderr: `fake crew: unhandled ${command.type}\n` },

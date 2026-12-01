@@ -1,5 +1,5 @@
 // The board's Setup with Claude box: what it is doing, or a line to ask it, with the "@" menu of this
-// machine's worktrees and projects. A worktree named in the question shows beside the chat at once.
+// machine's workstreams and repos. A workstream named in the question shows beside the chat at once.
 import { type FormEvent, useRef, useState } from 'react';
 import type { SetupContext } from './common.js';
 import { findRefIn } from './focus.js';
@@ -9,7 +9,7 @@ import { useMentions } from './use-mentions.js';
 
 interface ClaudeCardProps {
 	ctx: SetupContext;
-	// This machine's worktrees and projects, as crew names them: what "@" offers.
+	// This machine's workstreams and repos, as crew names them: what "@" offers.
 	worktrees: string[];
 	projects: string[];
 }
@@ -62,7 +62,7 @@ export const ClaudeCard = ({ ctx, worktrees, projects }: ClaudeCardProps) => {
 				<input
 					ref={fieldRef}
 					type="text"
-					placeholder="Ask setup anything: add a project, fix a server, check this machine… @ names a worktree"
+					placeholder="Ask setup anything: add a repo, make a workstream, fix a server… @ names a workstream"
 					aria-label="Ask setup"
 					autoComplete="off"
 					value={text}

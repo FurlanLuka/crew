@@ -1,5 +1,6 @@
-// A machine's board: the Setup with Claude card, the problems strip, then one table — every project
-// (install, dev servers, workspaces, state) or every workspace (projects, worktrees as pills).
+// A machine's board: the Setup with Claude card, the problems strip, then one table — every
+// workstream, grouped by project (its repos, its state), or every repo (install, dev servers, the
+// workstreams it is in, its check).
 import { useEffect, useRef } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { BoardTab } from '../router.js';
@@ -9,18 +10,17 @@ import {
 	type Problem,
 	decideFirstRun,
 	decideOnboarding,
-	isCheckRef,
 	describeServer,
 	listProblems,
-	listWorkspacesOf,
 	readCheck,
 	summarizeList,
 } from './derive.js';
 import { ClaudeCard } from './ClaudeCard.js';
 import { EmptyBoard } from './EmptyBoard.js';
-import { WorkspacesTable } from './WorkspacesTable.js';
-import type { CrewCheckStatus, CrewProject, CrewWorkspace, CrewWorktree } from './types.js';
+import { WorkstreamsTable } from './WorkstreamsTable.js';
+import type { CrewCheckStatus, CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
 import { countOf } from '../count.js';
+import { describeBoardLead, listWorkstreamsOf, toProblemRows } from './workstreams.js';
 
 interface BoardProps {
 	ctx: SetupContext;
@@ -68,20 +68,7 @@ export const ProblemsStrip = ({ ctx, problems }: { ctx: SetupContext; problems: 
 
 // Shown before "+N" in a cell: what fits one line beside the other columns.
 const SERVERS_SHOWN = 2;
-const WORKSPACES_SHOWN = 1;
-
-const describeLead = (
-	projects: CrewProject[],
-	workspaces: CrewWorkspace[],
-	problems: Problem[],
-): string => {
-	const needs = problems.length;
-	const counts = `${countOf(projects.length, 'project')} in ${countOf(workspaces.length, 'workspace')}.`;
-
-	return needs === 0
-		? `${counts} Nothing needs you.`
-		: `${counts} ${needs === 1 ? 'One thing needs' : `${needs} things need`} you.`;
-};
+const WORKSTREAMS_SHOWN = 1;
 
 interface CheckCellProps {
 	ctx: SetupContext;
@@ -142,9 +129,9 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 		{ type: 'ls_worktrees' },
 		{ pollMs: BOARD_POLL_MS },
 	);
-	const workspaces = useCrew<CrewWorkspace[]>(
+	const workstreams = useCrew<CrewWorkstream[]>(
 		ctx.machine,
-		{ type: 'ls_workspaces' },
+		{ type: 'ls_workstreams' },
 		{ pollMs: BOARD_POLL_MS },
 	);
 	// This Mac's board on a first run: the first run is Home. Decided once per visit, so a board
@@ -169,10 +156,11 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 
 	const projectRows = projects.data ?? [];
 	const worktreeRows = worktrees.data ?? [];
-	const workspaceRows = workspaces.data ?? [];
-	const problems = listProblems(worktreeRows);
+	const workstreamRows = workstreams.data ?? [];
+	const problems = listProblems(toProblemRows(workstreamRows, worktreeRows));
 	const isProjects = tab === 'projects';
-	const failure = projects.reply && projects.reply.code !== 0 ? projects.reply : null;
+	const failure =
+		[workstreams.reply, projects.reply].find((reply) => reply && reply.code !== 0) ?? null;
 
 	return (
 		<section className="page" aria-label="Board">
@@ -180,7 +168,9 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 				<div className="head-text">
 					<h1>{ctx.machineTitle}</h1>
 					<p className="lead">
-						{projects.data ? describeLead(projectRows, workspaceRows, problems) : 'Reading crew…'}
+						{workstreams.data
+							? describeBoardLead(workstreamRows, problems.length)
+							: 'Reading crew…'}
 					</p>
 				</div>
 			</div>
@@ -192,7 +182,7 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 						aria-selected={!isProjects}
 						onClick={() => ctx.go({ page: 'board', tab: 'workspaces' }, { replace: true })}
 					>
-						Workspaces
+						Workstreams
 					</button>
 					<button
 						type="button"
@@ -200,7 +190,7 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 						aria-selected={isProjects}
 						onClick={() => ctx.go({ page: 'board', tab: 'projects' }, { replace: true })}
 					>
-						Projects
+						Repos
 					</button>
 				</div>
 				<button
@@ -208,22 +198,22 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 					className="btn primary board-add"
 					onClick={() => ctx.go(isProjects ? { page: 'project-new' } : { page: 'workspace-new' })}
 				>
-					{isProjects ? 'Add project' : 'New workspace'}
+					{isProjects ? 'Add repo' : 'New workstream'}
 				</button>
 				<span className="m status">
 					{isProjects
-						? `${countOf(projectRows.length, 'project')} on ${ctx.machineTitle}`
-						: `${countOf(workspaceRows.length, 'workspace')} on ${ctx.machineTitle}`}
+						? `${countOf(projectRows.length, 'repo')} on ${ctx.machineTitle}`
+						: `${countOf(workstreamRows.length, 'workstream')} on ${ctx.machineTitle}`}
 				</span>
 			</div>
 			<p className="tab-note">
 				{isProjects
-					? 'The repos crew knows on this machine: how each installs and which dev servers it runs. Set once, used by every workspace.'
-					: 'Where you work. A workspace groups projects; each of its worktrees is a full working set, every project on its own branch and ports.'}
+					? 'The repos crew knows on this machine: how each installs and which dev servers it runs. Set once, used by every workstream.'
+					: 'Where you work. A workstream is one line of work: the repos it needs, each on its own branch and ports. A project is only the name they are grouped under.'}
 			</p>
 			<ClaudeCard
 				ctx={ctx}
-				worktrees={worktreeRows.map((row) => row.ref).filter((ref) => !isCheckRef(ref))}
+				worktrees={workstreamRows.map((row) => row.ref)}
 				projects={projectRows.map((project) => project.name)}
 			/>
 			{failure && (
@@ -239,24 +229,22 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 							<col className="c-name" />
 							<col className="c-install" />
 							<col className="c-servers" />
-							<col className="c-workspaces" />
+							<col className="c-workstreams" />
 							<col className="c-state" />
 						</colgroup>
 						<thead>
 							<tr>
-								<th>Project</th>
+								<th>Repo</th>
 								<th>Install</th>
 								<th>Dev servers</th>
-								<th>Workspaces</th>
+								<th>Workstreams</th>
 								<th className="mh">State</th>
 							</tr>
 						</thead>
 						<tbody>
 							{projectRows.map((project) => {
 								const servers = (project.dev_servers ?? []).map(describeServer);
-								const memberOf = listWorkspacesOf(workspaceRows, project.name).map(
-									(workspace) => workspace.name,
-								);
+								const memberOf = listWorkstreamsOf(workstreamRows, project.name);
 
 								return (
 									<tr
@@ -282,7 +270,7 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 											{servers.length ? summarizeList(servers, SERVERS_SHOWN) : '—'}
 										</td>
 										<td className="m" title={memberOf.join(', ') || undefined}>
-											{memberOf.length ? summarizeList(memberOf, WORKSPACES_SHOWN) : '—'}
+											{memberOf.length ? summarizeList(memberOf, WORKSTREAMS_SHOWN) : '—'}
 										</td>
 										<td className="cell">
 											<CheckCell ctx={ctx} project={project.name} worktrees={worktreeRows} />
@@ -293,10 +281,10 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 						</tbody>
 					</table>
 				</div>
-			) : workspaces.data && workspaceRows.length === 0 ? (
+			) : workstreams.data && workstreamRows.length === 0 ? (
 				<EmptyBoard ctx={ctx} />
 			) : (
-				<WorkspacesTable ctx={ctx} workspaces={workspaceRows} worktrees={worktreeRows} />
+				<WorkstreamsTable ctx={ctx} workstreams={workstreamRows} projects={projectRows} />
 			)}
 		</section>
 	);

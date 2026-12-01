@@ -1,7 +1,7 @@
 // Which sessions exist for voice. Active: Voice OS runs its Claude and voice drives it fully.
 // Inactive: no process, nothing said, invisible to the kernel — browsable on the page, where it can
 // be activated. The one reading of the set: nothing else reads state.active.
-import { isChatRef, isSetupRef, readMachine } from './machine-ref.js';
+import { baseRef, isChatRef, isSetupRef, isTaskRef, readMachine } from './machine-ref.js';
 import type { PendingAsk, State } from './protocol.js';
 
 // A setup session (this Mac's "setup", a remote's "vm1:setup") is never active: it lives in Set up,
@@ -9,11 +9,14 @@ import type { PendingAsk, State } from './protocol.js';
 export const isActive = (state: State, ref: string): boolean =>
 	!isSetupRef(ref) && state.active.includes(ref);
 
-// Whether Voice OS keeps a session's Claude running: an active one, or a machine's setup session,
-// which runs for Set up's chat. Only the lifecycle sites (start, stop, resync, delivery) ask this;
+// Whether Voice OS keeps a session's Claude running: an active one, a machine's setup session,
+// which runs for Set up's chat, or a task of a workstream it knows (a task runs when it is started,
+// never by the active set). Only the lifecycle sites (start, stop, resync, delivery) ask this;
 // everything voice says or hears asks isActive.
 export const canRun = (state: State, ref: string): boolean =>
-	isSetupRef(ref) || isActive(state, ref);
+	isSetupRef(ref) ||
+	isActive(state, ref) ||
+	(isTaskRef(ref) && Boolean(state.sessions[baseRef(ref)]));
 
 // The active sessions crew has, in the developer's order.
 export const listActiveRefs = (state: State): string[] =>

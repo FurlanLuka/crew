@@ -1593,3 +1593,167 @@ button.srv-line:hover {
 		max-height: 40vh;
 	}
 }
+
+/* Workstreams (8.0): the board groups them by project, a tag says each one's state. */
+.matrix .c-tags {
+	width: 34%;
+}
+.matrix .c-workstreams {
+	width: 17%;
+}
+.matrix.workstreams .c-name {
+	width: 28%;
+}
+.matrix tbody tr.grp {
+	height: 40px;
+	background: rgba(255, 255, 255, 0.02);
+}
+.matrix tbody tr.grp:hover {
+	background: rgba(255, 255, 255, 0.02);
+}
+.matrix tr.grp th {
+	font: 400 13px var(--sys);
+	color: var(--label-2);
+}
+.matrix tr.grp th b {
+	margin-right: 10px;
+	color: #fff;
+	font-weight: 600;
+}
+.matrix :where(tbody + tbody tr.grp > *) {
+	border-top: 1px solid var(--sep);
+}
+.matrix td.grp-add {
+	padding-block: 4px;
+	text-align: right;
+}
+.tags {
+	display: flex;
+	gap: 6px;
+	overflow: hidden;
+}
+.setup .tag {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	padding: 2px 8px;
+	border-radius: 6px;
+	background: var(--fill);
+	color: var(--label-2);
+	font: 11px var(--mono);
+}
+.setup .tag.good {
+	background: var(--good-fill);
+	color: var(--good);
+}
+.setup .tag.amber {
+	background: var(--amber-fill);
+	color: var(--amber);
+}
+.setup .tag.crit {
+	background: rgba(224, 108, 95, 0.14);
+	color: var(--crit-text);
+}
+.title-row .tag {
+	align-self: center;
+	font-size: 12px;
+}
+
+/* A new workstream: project and name side by side, where it starts as three choices. */
+.field-pair {
+	display: grid;
+	grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+	gap: 16px;
+}
+.field-pair:has(> :nth-child(3)) {
+	grid-template-columns: minmax(0, 240px) minmax(0, 240px) minmax(0, 1fr);
+}
+.opts {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 10px;
+}
+.opt {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--elev-1);
+	box-shadow: inset 0 0 0 1px var(--sep);
+	cursor: pointer;
+	font-size: 13px;
+}
+.opt.sel {
+	background: var(--elev-2);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+.opt input {
+	margin: 0;
+	accent-color: #fff;
+}
+.opt > :where(span) {
+	display: grid;
+	min-width: 0;
+}
+.opt :where(b) {
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.opt small {
+	color: var(--label-3);
+	font-size: 12px;
+}
+
+/* One workstream: its actions in one row, Remove at the far end; its repos one line each. */
+.ws-actions {
+	flex-wrap: wrap;
+}
+.ws-actions .grow {
+	flex: 1;
+}
+.repo-row {
+	display: grid;
+	grid-template-columns: minmax(0, 200px) minmax(0, 1fr) auto auto;
+	gap: 14px;
+	align-items: center;
+}
+.repo-row > :where(.m) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--mono);
+	font-size: 12px;
+}
+.repo-row.add select {
+	max-width: 100%;
+	height: 30px;
+	padding-left: 10px;
+	border: 0;
+	border-radius: 8px;
+	box-shadow: inset 0 0 0 1px var(--sep);
+	color: var(--label-2);
+	font: 12.5px var(--sys);
+}
+
+@media (max-width: 700px) {
+	.field-pair,
+	.field-pair:has(> :nth-child(3)) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.repo-row {
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		gap: 6px 10px;
+	}
+	.repo-row.add > span:empty {
+		display: none;
+	}
+	.repo-row > .m {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+}

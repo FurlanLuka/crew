@@ -1,5 +1,9 @@
-import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
-import { isChatRef } from '../shared/machine-ref.js';
+import type {
+	HookCallbackMatcher,
+	HookEvent,
+	McpSdkServerConfigWithInstance,
+} from '@anthropic-ai/claude-agent-sdk';
+import { baseRef, isChatRef, isTaskRef } from '../shared/machine-ref.js';
 import {
 	query as sdkQuery,
 	type ModelInfo,
@@ -45,8 +49,10 @@ export const buildWorkerEnv = ({
 		CLAUDE_CODE_ARTIFACT: '1',
 		...base,
 		HOME: home,
-		// A plain session is not a worktree: crew commands there must not think they are in one.
-		...(isChatRef(ref) ? {} : { CREW_REF: ref }),
+		// A plain session is not a worktree: crew commands there must not think they are in one. A
+		// task's crew commands are its workstream's, and CREW_TASK says which task.
+		...(isChatRef(ref) ? {} : { CREW_REF: baseRef(ref) }),
+		...(isTaskRef(ref) ? { CREW_TASK: ref } : {}),
 	};
 
 	// Workers bill the Claude subscription; an API key in env would switch to per-token billing.
@@ -182,6 +188,9 @@ export interface WorkerOptions {
 	// The setup session (isPinned) shows no images from its folder (the home folder).
 	isPinned: boolean;
 	peerServer?: () => McpSdkServerConfigWithInstance;
+	// A task's session: its worktree hooks and the install refusal (sessions/task-run.ts). Never
+	// part of the launch a fork copies: a fork denies every tool by its own hook.
+	hooks?: Partial<Record<HookEvent, HookCallbackMatcher[]>>;
 }
 
 // Claude Code's own rule: Skip (and the flag that allows it) is refused as root unless IS_SANDBOX
@@ -571,6 +580,7 @@ export class Worker {
 					forwardSubagentText: true,
 					...(resumeId ? { resume: resumeId } : {}),
 					...(this.options.maxBudgetUsd ? { maxBudgetUsd: this.options.maxBudgetUsd } : {}),
+					...(this.options.hooks ? { hooks: this.options.hooks } : {}),
 				},
 			});
 

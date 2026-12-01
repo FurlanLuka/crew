@@ -8,13 +8,16 @@ import { describeRefusal, isOk, useCrew, useCrewAction } from './api.js';
 import { Confirm, PageHead, ResultLine, type SetupContext } from './common.js';
 import { deriveProjectState } from './derive.js';
 import type { UpdateCheck } from './settings/settings.js';
-import type { CrewProject, CrewWorktree } from './types.js';
+import type { CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
+import { listWorkstreamsOf } from './workstreams.js';
+import { countOf } from '../count.js';
 
 export const MachinePage = ({ ctx }: { ctx: SetupContext }) => {
 	const isLocal = ctx.machine === LOCAL_MACHINE;
 	const remote = ctx.state.machines[ctx.machine];
 	const projects = useCrew<CrewProject[]>(ctx.machine, { type: 'ls_projects' });
 	const worktrees = useCrew<CrewWorktree[]>(ctx.machine, { type: 'ls_worktrees' });
+	const workstreams = useCrew<CrewWorkstream[]>(ctx.machine, { type: 'ls_workstreams' });
 	const version = useCrew<UpdateCheck>(ctx.machine, { type: 'update_check' });
 	const local = useCrewAction(LOCAL_MACHINE);
 	const [name, setName] = useState<string | null>(null);
@@ -90,16 +93,13 @@ export const MachinePage = ({ ctx }: { ctx: SetupContext }) => {
 							<span className={`dot ${state === 'failed' ? 'ask' : ''}`} />
 							<span className="sub">
 								<b>{project.name}</b>
-								<span className="m">
-									{state === 'failed' ? 'project · check failed' : 'project'}
-								</span>
+								<span className="m">{state === 'failed' ? 'repo · check failed' : 'repo'}</span>
 							</span>
 							<span className="m">
-								{
-									(worktrees.data ?? []).filter((worktree) => !worktree.ref.startsWith('check/'))
-										.length
-								}{' '}
-								worktrees
+								{countOf(
+									listWorkstreamsOf(workstreams.data ?? [], project.name).length,
+									'workstream',
+								)}
 							</span>
 						</button>
 					);

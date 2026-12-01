@@ -33,7 +33,7 @@ export const WorktreePanel = ({ ctx, worktreeRef, projects, onClose }: WorktreeP
 					className="btn sm ghost"
 					onClick={() => ctx.go({ page: 'worktree', ref: worktreeRef })}
 				>
-					Open worktree
+					Open workstream
 				</button>
 				<button type="button" className="x" aria-label="Close the panel" onClick={onClose}>
 					×

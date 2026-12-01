@@ -20,10 +20,10 @@ import (
 // own session finds itself in CREW_TASK, which also keeps it from raising
 // its own limits.
 
-const taskUsage = `Usage: crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>]
+const taskUsage = `Usage: crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]
        crew task ls [<ref>] [--all]
        crew task show <ref>#<n>
-       crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>]
+       crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported]
        crew task start <ref>#<n> --owner=<pid> [--session=<id>]
        crew task stop <ref>#<n>
        crew task hand <ref>#<n>
@@ -173,7 +173,7 @@ func defaultFrom(target workspace.Ref, local func(string) bool) string {
 
 func cmdTaskAdd(args []string) {
 	pos, flags := taskArgs(args)
-	if err := checkFlags(flags, "body", "from", "budget", "rounds"); err != nil {
+	if err := checkFlags(flags, "body", "from", "budget", "rounds", "about", "about-closed", "summary", "fact", "done"); err != nil {
 		taskFail(err)
 	}
 	if len(pos) != 2 {
@@ -199,6 +199,9 @@ func cmdTaskAdd(args []string) {
 	if err := readLimits(flags, &nt.Budget, &nt.Rounds); err != nil {
 		taskFail(err)
 	}
+	if err := readReport(flags, &nt); err != nil {
+		taskFail(err)
+	}
 	t, err := workspace.AddTask(tr.Ref, nt)
 	if err != nil {
 		taskFail(err)
@@ -208,6 +211,61 @@ func cmdTaskAdd(args []string) {
 		return
 	}
 	fmt.Printf("%s#%d\t%s\t%s\n", tr.Ref, t.N, t.Status, t.Title)
+}
+
+// readReport reads the flags of a report Voice OS delivers from another
+// machine: a done task about the closed one, with its summary and facts.
+// --about-closed is required with --about so a retried delivery is one
+// report. Refused for a task's own session: only Voice OS delivers.
+func readReport(flags map[string][]string, nt *workspace.NewTask) error {
+	about, hasAbout := lastFlag(flags, "about")
+	_, done := flags["done"]
+	_, hasSummary := flags["summary"]
+	if !hasAbout {
+		if done || hasSummary || len(flags["fact"]) > 0 || len(flags["about-closed"]) > 0 {
+			return errors.New("--done, --summary, --fact and --about-closed are a report's: give --about=<machine>:<ref>#<n>")
+		}
+		return nil
+	}
+	if err := underTask("reports"); err != nil {
+		return err
+	}
+	if !done {
+		return errors.New("a report is added done: --about needs --done")
+	}
+	if _, n, err := task.SplitRef(about); err != nil || n == 0 {
+		return fmt.Errorf("--about is the task reported: <machine>:<ref>#<n>, not '%s'", about)
+	}
+	v, ok := lastFlag(flags, "about-closed")
+	if !ok {
+		return errors.New("--about needs --about-closed=<time>: when that task closed")
+	}
+	closed, err := time.Parse(time.RFC3339Nano, v)
+	if err != nil {
+		return fmt.Errorf("--about-closed is a time (RFC 3339): %s", v)
+	}
+	closed = closed.UTC()
+	facts, err := readFacts(flags)
+	if err != nil {
+		return err
+	}
+	// A report owes none back.
+	nt.About, nt.AboutClosed, nt.Done, nt.Facts, nt.From = about, &closed, true, facts, ""
+	nt.Summary, _ = lastFlag(flags, "summary")
+	return nil
+}
+
+// readFacts reads every --fact=<label>=<value>.
+func readFacts(flags map[string][]string) ([]task.Fact, error) {
+	var facts []task.Fact
+	for _, v := range flags["fact"] {
+		label, value, ok := strings.Cut(v, "=")
+		if !ok || strings.TrimSpace(label) == "" {
+			return nil, fmt.Errorf("--fact is <label>=<value>: %s", v)
+		}
+		facts = append(facts, task.Fact{Label: strings.TrimSpace(label), Value: strings.TrimSpace(value)})
+	}
+	return facts, nil
 }
 
 // readLimits reads --budget and --rounds into budget and rounds, refused for
@@ -356,7 +414,7 @@ func formatTask(t taskOut) string {
 
 func cmdTaskSet(args []string) {
 	pos, flags := taskArgs(args)
-	if err := checkFlags(flags, "status", "summary", "fact", "replace-facts", "title", "body", "budget", "rounds", "session", "spent-run"); err != nil {
+	if err := checkFlags(flags, "status", "summary", "fact", "replace-facts", "title", "body", "budget", "rounds", "session", "spent-run", "reported"); err != nil {
 		taskFail(err)
 	}
 	if len(flags) == 0 {
@@ -371,13 +429,15 @@ func cmdTaskSet(args []string) {
 		}
 		status = s
 	}
-	var facts []task.Fact
-	for _, v := range flags["fact"] {
-		label, value, ok := strings.Cut(v, "=")
-		if !ok || strings.TrimSpace(label) == "" {
-			taskFail(fmt.Errorf("--fact is <label>=<value>: %s", v))
+	facts, err := readFacts(flags)
+	if err != nil {
+		taskFail(err)
+	}
+	_, reported := flags["reported"]
+	if reported {
+		if err := underTask("reports"); err != nil {
+			taskFail(err)
 		}
-		facts = append(facts, task.Fact{Label: strings.TrimSpace(label), Value: strings.TrimSpace(value)})
 	}
 	body, hasBody, err := textFlag(flags, "body")
 	if err != nil {
@@ -398,6 +458,13 @@ func cmdTaskSet(args []string) {
 	}
 	t, err := workspace.UpdateTask(tr, func(t *task.Task) error {
 		now := time.Now().UTC()
+		// The one change a closed task takes: Voice OS delivered its report.
+		if reported {
+			task.MarkReported(t)
+			if len(flags) == 1 {
+				return nil
+			}
+		}
 		if status != "" {
 			if err := task.SetStatus(t, status, now); err != nil {
 				return err

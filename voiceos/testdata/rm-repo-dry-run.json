@@ -1,0 +1,16 @@
+{
+  "checkouts": [
+    {
+      "ref": "store-front/main",
+      "project": "store-api",
+      "path": "/w/store-front/main/store-api",
+      "direct": false,
+      "missing": false,
+      "uncommitted": 1,
+      "commits": 0,
+      "size_bytes": 209715200
+    }
+  ],
+  "last": false,
+  "tasks": 0
+}

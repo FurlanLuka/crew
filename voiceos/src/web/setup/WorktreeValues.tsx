@@ -62,7 +62,7 @@ export const WorktreeEnvironment = ({
 			</div>
 			<div className="box env-card">
 				{lines.map((line) => {
-					const said = ['set for this worktree', line.scope, line.instead]
+					const said = ['set for this workstream', line.scope, line.instead]
 						.filter(Boolean)
 						.join(' · ');
 
@@ -91,7 +91,7 @@ export const WorktreeEnvironment = ({
 				})}
 				<form
 					className="ov-add"
-					aria-label="Set a value for this worktree"
+					aria-label="Set a value for this workstream"
 					onSubmit={(event) => void submit(event)}
 				>
 					<input
@@ -147,7 +147,7 @@ export const WorktreeEnvironment = ({
 								</code>
 								<span className={`src ${entry.source === 'override' ? 'here' : ''}`}>
 									{entry.source === 'override'
-										? 'set for this worktree'
+										? 'set for this workstream'
 										: entry.detail || entry.source}
 								</span>
 							</div>

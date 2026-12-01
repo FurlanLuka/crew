@@ -443,13 +443,16 @@ install, no ports; servers and installs belong to the main session). It is `<ref
 `not_started`, `working`, `waiting` (on something outside), `needs_you` (blocked on the
 developer), `done`. A task opened from another workstream's session reports back there as a done
 task when it closes; a report starts nothing. A task session has `CREW_TASK=<ref>#<n>` and cannot
-change its own `--budget`, `--rounds` or `--spent-run`.
+change its own `--budget`, `--rounds` or `--spent-run`. A sender on another machine is
+`<machine>:<ref>`: Voice OS on the main machine delivers that report (`task add … --about --done`,
+the same closing never twice) and marks it delivered (`task set --reported`).
 
 ```
-crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>]   <ref>#<n>\t<status>\t<title>   --json: the task
+crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]
+                                                                   <ref>#<n>\t<status>\t<title>   --json: the task
 crew task ls [<ref>] [--all]                                       <ref>#<n>\t<status|closed>\t<title>\t<summary|->   --json: [task]
 crew task show <ref>#<n>                                           <ref>#<n>  <title> and its status block
-crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>]
+crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported]
                                                                    Updated <ref>#<n>: <status>
 crew task start <ref>#<n> --owner=<pid> [--session=<id>]           Started <ref>#<n>: Working   (refused while a live run holds it, or at a limit)
 crew task stop <ref>#<n>                                           Stopped <ref>#<n>: <status>

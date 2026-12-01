@@ -62,7 +62,7 @@ const Answer = ({ item, onOpen }: PeerCardProps) => {
 		) : null;
 	}
 
-	if (item.request === 'tell') {
+	if (item.request === 'task') {
 		return item.files?.length || item.status === 'failed' || item.status === 'refused' ? (
 			<div className="pc-foot pc-col">
 				{item.files?.length ? <AttachedFiles attachments={item.files} /> : null}

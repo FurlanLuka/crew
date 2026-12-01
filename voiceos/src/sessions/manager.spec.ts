@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
@@ -9,6 +9,10 @@ import { loadRegistry, recordSession } from './registry.js';
 import { writeSecretFile } from './secrets.js';
 import { BRIEFING_VERSION } from './voice-context.js';
 import { describeAttached, resolveAttachment, storeAttachment } from './attachments.js';
+import { PEER_ALLOWED_TOOLS } from './session-ask-tools.js';
+import { IN_TASK_REFUSAL } from './task-run.js';
+import type { CrewRunner } from '../crew/adapter.js';
+import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { createFakeQuery, type FakeQueryParams } from '../../test/support/fake-query.js';
 
 configureLog({ quiet: true });
@@ -932,12 +936,7 @@ describe('sessions asking sessions', () => {
 		const [session, fork] = harness.options;
 
 		expect(Object.keys((session?.mcpServers as object) ?? {})).toEqual(['voiceos']);
-		expect(session?.allowedTools).toEqual([
-			'mcp__voiceos__ask_session',
-			'mcp__voiceos__tell_session',
-			'mcp__voiceos__request_secret',
-			'mcp__voiceos__search_files',
-		]);
+		expect(session?.allowedTools).toEqual(PEER_ALLOWED_TOOLS);
 		expect(Object.keys((fork?.mcpServers as object) ?? {})).toEqual(['voiceos']);
 		expect(fork?.allowedTools).toBeUndefined();
 		harness.manager.stopAll();
@@ -1171,5 +1170,189 @@ describe('sessions asking sessions: files and secrets on this machine', () => {
 		await waitTick();
 
 		expect(existsSync(copy)).toBe(false);
+	});
+});
+
+describe('a task session', () => {
+	const STORE = 'store-front/main';
+	const TASK = `${STORE}#3`;
+	const HOOK = JSON.parse(
+		readFileSync(
+			join(import.meta.dir, '..', '..', 'test', 'fixtures', 'shared', 'task-hook.json'),
+			'utf8',
+		),
+	) as { env: string; commands: Record<string, string[]>; create_input: Record<string, unknown> };
+	const claimed = {
+		ref: TASK,
+		id: 'a1b2c3',
+		n: 3,
+		title: 'Fix the cart total',
+		status: 'working',
+		budget: { limit: 5, spent: 1.25 },
+		rounds: { count: 1 },
+		created: '2026-10-02T09:30:00Z',
+		updated: '2026-10-02T09:30:00Z',
+	};
+
+	const createTaskHarness = ({ refuse = false, costUsd = 0.4 } = {}) => {
+		const root = join(mkdtempSync(join(tmpdir(), 'voiceos-task-')), 'store-front', 'main');
+		const store = new Store();
+		const crewCalls: string[][] = [];
+		const hookCalls: { args: string[]; stdin: string; env: Record<string, string | undefined> }[] =
+			[];
+		const runCrew: CrewRunner = async (args) => {
+			crewCalls.push(args);
+
+			if (args[1] === 'start' && refuse) {
+				return {
+					code: 1,
+					stdout: '',
+					stderr: 'Error: task 3 not started: its budget is spent ($5.00 of $5.00)\n',
+				};
+			}
+
+			return { code: 0, stdout: args[1] === 'start' ? JSON.stringify(claimed) : '', stderr: '' };
+		};
+		const fake = createFakeQuery({ costUsd });
+		const options: Record<string, unknown>[] = [];
+		const runQuery = ((call: { options: Record<string, unknown> }) => {
+			options.push(call.options);
+
+			return (fake.runQuery as unknown as (call: unknown) => unknown)(call);
+		}) as typeof fake.runQuery;
+
+		store.dispatch({
+			type: 'worktrees',
+			worktrees: [
+				{
+					ref: STORE,
+					label: STORE,
+					branch: '',
+					cwd: '/w/store-front',
+					dirs: [],
+					isPinned: false,
+					root,
+					tasks: [{ ...claimed, status: 'not_started', rounds: { count: 0 } }] as never,
+				},
+			],
+		});
+
+		const manager = new SessionManager({
+			...connectStore(store),
+			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
+			home: '/h',
+			fetchOrientation: () => Promise.resolve('## crew'),
+			runQuery,
+			runCrew,
+			ownerPid: 4242,
+			spawnHook: async (args, { stdin, env }) => {
+				hookCalls.push({ args, stdin, env });
+
+				return { code: 0, stdout: '/h/.crew/tasks/scratch/a1b2c3\n', stderr: '' };
+			},
+		});
+
+		store.onEffect(manager.handle);
+
+		return { store, manager, fake, options, crewCalls, hookCalls, root };
+	};
+
+	it('started → claimed for this process first, in its workstream folder, with CREW_TASK, its budget left and the task as its first words', async () => {
+		const harness = createTaskHarness();
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		expect(harness.crewCalls[0]).toEqual(['task', 'start', TASK, '--owner=4242', '--json']);
+		expect(harness.fake.started).toEqual([harness.root]);
+		expect(existsSync(harness.root)).toBe(true);
+
+		const [opened] = harness.options;
+
+		const env = (opened?.env ?? {}) as Record<string, string>;
+
+		expect(env.CREW_TASK).toBe(TASK);
+		expect(env.CREW_REF).toBe(STORE);
+		expect(opened?.maxBudgetUsd).toBe(3.75);
+		expect(Object.keys((opened?.hooks as object) ?? {}).sort()).toEqual([
+			'PreToolUse',
+			'WorktreeCreate',
+			'WorktreeRemove',
+		]);
+		expect(harness.fake.prompts[0]).toContain('EnterWorktree with name "a1b2c3"');
+		expect(harness.fake.sent[0]).toBe('Task #3: Fix the cart total');
+		harness.manager.stopAll();
+	});
+
+	it("each turn's cost → crew task set --spent-run, adding up over the run; stopped → crew task stop", async () => {
+		const harness = createTaskHarness({ costUsd: 0.4 });
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.store.dispatch({ type: 'send', ref: TASK, text: 'and the tests' });
+		await waitTick();
+
+		expect(harness.crewCalls.filter((args) => args[1] === 'set')).toEqual([
+			['task', 'set', TASK, '--spent-run=0.4'],
+			['task', 'set', TASK, '--spent-run=0.8'],
+		]);
+
+		harness.store.dispatch({ type: 'task_stop', ref: TASK });
+		await waitTick();
+
+		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK]);
+		expect(harness.store.state.sessions[TASK]?.status).toBe('stopped');
+	});
+
+	it('crew refuses the start (a limit) → no Claude runs, and the task session says why', async () => {
+		const harness = createTaskHarness({ refuse: true });
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		expect(harness.fake.started).toEqual([]);
+		expect(harness.store.state.sessions[TASK]?.status).toBe('stopped');
+		expect(harness.store.state.sessions[TASK]?.stream.at(-1)).toMatchObject({
+			kind: 'notice',
+			text: 'Not started: task 3 not started: its budget is spent ($5.00 of $5.00)',
+		});
+	});
+
+	it('its hooks run crew as the shared fixture says; an install is refused there, a plain command is not', async () => {
+		const harness = createTaskHarness();
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		const hooks = harness.options[0]?.hooks as Record<string, HookCallbackMatcher[]>;
+		const signal = new AbortController().signal;
+		const created = await hooks.WorktreeCreate?.[0]?.hooks[0]?.(
+			HOOK.create_input as never,
+			undefined,
+			{ signal },
+		);
+
+		expect(harness.hookCalls[0]?.args).toEqual(HOOK.commands.WorktreeCreate);
+		expect(JSON.parse(harness.hookCalls[0]?.stdin ?? '{}')).toEqual(HOOK.create_input);
+		expect(harness.hookCalls[0]?.env[HOOK.env]).toBe(TASK);
+		expect(created).toEqual({
+			hookSpecificOutput: {
+				hookEventName: 'WorktreeCreate',
+				worktreePath: '/h/.crew/tasks/scratch/a1b2c3',
+			},
+		});
+
+		const bash = (command: string) =>
+			hooks.PreToolUse?.[0]?.hooks[0]?.(
+				{ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never,
+				undefined,
+				{ signal },
+			);
+
+		expect(await bash('cd store-api && pnpm install')).toMatchObject({
+			hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: IN_TASK_REFUSAL },
+		});
+		expect(await bash('git status')).toEqual({});
+		harness.manager.stopAll();
 	});
 });

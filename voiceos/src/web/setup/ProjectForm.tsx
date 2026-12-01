@@ -150,7 +150,7 @@ const ProjectFormLoaded = ({ ctx, project, projects, onSaved }: LoadedProps) => 
 				<div className="cfg-sec">
 					<div className="cfg-h">
 						<span className="label">Install</span>
-						<small className="m">runs in every new worktree</small>
+						<small className="m">runs in every new checkout</small>
 					</div>
 					<label className="field">
 						<span>Command</span>
@@ -181,7 +181,7 @@ const ProjectFormLoaded = ({ ctx, project, projects, onSaved }: LoadedProps) => 
 				<div className="cfg-sec">
 					<div className="cfg-h">
 						<span className="label">Dev servers</span>
-						<small className="m">each worktree gets its own port</small>
+						<small className="m">each workstream gets its own port</small>
 					</div>
 					<div className="srv-table">
 						<div className="srv-row head">
@@ -250,7 +250,7 @@ const ProjectFormLoaded = ({ ctx, project, projects, onSaved }: LoadedProps) => 
 				<div className="cfg-sec">
 					<div className="cfg-h">
 						<span className="label">Environment</span>
-						<small className="m">variables crew sets in every worktree of this project</small>
+						<small className="m">variables crew sets wherever this repo runs</small>
 					</div>
 					{project.bindings?.length ? (
 						<div className="box flat">
@@ -328,20 +328,20 @@ const ProjectFormLoaded = ({ ctx, project, projects, onSaved }: LoadedProps) => 
 								onChange={(event) => setFixed(event.target.value)}
 							/>
 							<small>
-								the same in every worktree; pin a different one per worktree on its page
+								the same in every workstream; pin a different one per workstream on its page
 							</small>
 						</label>
 					)}
 					{binding && (
 						<div className="preview">
 							{preview.isLoading && previewRows.length === 0 ? (
-								<span className="c-dim">working out what each worktree gets…</span>
+								<span className="c-dim">working out what each workstream gets…</span>
 							) : previewDoc.error ? (
 								<span className="c-crit">{previewDoc.error}</span>
 							) : preview.reply && !isOk(preview.reply) && !preview.data ? (
 								<span className="c-crit">{preview.reply.stderr.trim()}</span>
 							) : previewRows.length === 0 ? (
-								<span className="c-dim">no worktree has {project.name} yet</span>
+								<span className="c-dim">no workstream has {project.name} yet</span>
 							) : (
 								previewRows.map((row) => (
 									<div key={row.worktree}>

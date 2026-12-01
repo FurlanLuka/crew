@@ -16,7 +16,11 @@ afterEach(() => {
 	}
 });
 
-const setup = (deadlineMs?: number) => {
+interface CrewCall {
+	args: string[];
+}
+
+const setup = (deadlineMs?: number, crewStdout = '') => {
 	const home = mkdtempSync(join(tmpdir(), 'peer-tools-'));
 	const cwd = join(home, 'checkout');
 	const emitted: Observation[] = [];
@@ -33,9 +37,18 @@ const setup = (deadlineMs?: number) => {
 		...(deadlineMs ? { deadlineMs } : {}),
 	});
 
-	// The real in-process server, called the way Claude Code calls it.
-	const connect = async () => {
-		const server = bridge.serverFor('store-front/main', { cwd, dirs: [] });
+	const crewCalls: CrewCall[] = [];
+	const runCrew = async (args: string[]) => {
+		crewCalls.push({ args });
+
+		return { code: 0, stdout: crewStdout, stderr: '' };
+	};
+
+	// The real in-process server, called the way Claude Code calls it. isTask: a task's session,
+	// store-front/main#3, with its own tools.
+	const connect = async (isTask = false) => {
+		const ref = isTask ? 'store-front/main#3' : 'store-front/main';
+		const server = bridge.serverFor(ref, { cwd, dirs: [] }, isTask ? { ref, runCrew } : undefined);
 		const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
 		const client = new Client({ name: 'test', version: '1' });
 
@@ -45,18 +58,108 @@ const setup = (deadlineMs?: number) => {
 		return client;
 	};
 
-	return { home, bridge, emitted, connect };
+	return { home, bridge, emitted, connect, crewCalls };
 };
 
 const textOf = (result: unknown): string =>
 	((result as { content: { text: string }[] }).content[0]?.text ?? '') as string;
 
 describe('the session tools', () => {
-	it('four tools, the names the worker allows without asking', async () => {
-		const client = await setup().connect();
-		const { tools } = await client.listTools();
+	it('every session: ask, secret, open_task, search; a task also its own three; all allowed without asking', async () => {
+		const { connect } = setup();
+		const names = async (isTask: boolean) =>
+			(await (await connect(isTask)).listTools()).tools.map((tool) => `mcp__voiceos__${tool.name}`);
 
-		expect(tools.map((tool) => `mcp__voiceos__${tool.name}`)).toEqual(PEER_ALLOWED_TOOLS);
+		expect(await names(false)).toEqual([
+			'mcp__voiceos__ask_session',
+			'mcp__voiceos__request_secret',
+			'mcp__voiceos__open_task',
+			'mcp__voiceos__search_files',
+		]);
+		expect((await names(true)).sort()).toEqual([...PEER_ALLOWED_TOOLS].sort());
+	});
+
+	it('open_task → reported to the main with its title, body and workstream', async () => {
+		const { bridge, emitted, connect } = setup();
+		const client = await connect();
+		const call = client.callTool({
+			name: 'open_task',
+			arguments: { title: 'Check the logs', body: 'Since the deploy.', workstream: 'checkout' },
+		});
+
+		await Bun.sleep(5);
+		const [requested] = emitted;
+
+		expect(requested).toMatchObject({
+			type: 'session_ask_requested',
+			kind: 'task',
+			session: 'checkout',
+			text: 'Check the logs',
+			body: 'Since the deploy.',
+		});
+		bridge.answer(requested?.type === 'session_ask_requested' ? requested.id : '', {
+			text: 'Opened task checkout-api/main#4.',
+			files: [],
+		});
+		expect(textOf(await call)).toBe('Opened task checkout-api/main#4.');
+	});
+
+	it('ask_main → an ask of its own main session', async () => {
+		const { bridge, emitted, connect } = setup();
+		const client = await connect(true);
+		const call = client.callTool({ name: 'ask_main', arguments: { question: 'Which port?' } });
+
+		await Bun.sleep(5);
+		expect(emitted[0]).toMatchObject({
+			kind: 'ask',
+			session: '',
+			toMain: true,
+			ref: 'store-front/main#3',
+		});
+		bridge.answer(emitted[0]?.type === 'session_ask_requested' ? emitted[0].id : '', {
+			text: '4100.',
+			files: [],
+		});
+		expect(textOf(await call)).toBe('4100.');
+	});
+
+	it('set_status → crew task set here, nothing reported to the main', async () => {
+		const { emitted, connect, crewCalls } = setup();
+		const client = await connect(true);
+		const result = await client.callTool({
+			name: 'set_status',
+			arguments: { status: 'waiting', summary: 'CI runs', facts: [{ label: 'PR', value: '#412' }] },
+		});
+
+		expect(textOf(result)).toBe('Saved.');
+		expect(crewCalls[0]?.args).toEqual([
+			'task',
+			'set',
+			'store-front/main#3',
+			'--status=waiting',
+			'--summary=CI runs',
+			'--fact=PR=#412',
+		]);
+		expect(emitted).toEqual([]);
+	});
+
+	it("hand_over → crew task hand's text goes to the main as task_handed", async () => {
+		const { emitted, connect, crewCalls } = setup(
+			undefined,
+			'Task store-front/main#3 hands its work over: x\n',
+		);
+		const client = await connect(true);
+		const result = await client.callTool({ name: 'hand_over', arguments: {} });
+
+		expect(crewCalls[0]?.args).toEqual(['task', 'hand', 'store-front/main#3']);
+		expect(emitted).toEqual([
+			{
+				type: 'task_handed',
+				ref: 'store-front/main#3',
+				text: 'Task store-front/main#3 hands its work over: x\n',
+			},
+		]);
+		expect(textOf(result)).toContain('Handed over');
 	});
 
 	it('search_files searches its own folders and never shows a secret', async () => {
@@ -134,40 +237,6 @@ describe('the session tools', () => {
 			}),
 		).toBe(true);
 		expect(textOf(await call)).toBe('Five tries.');
-	});
-
-	it('tell_session with a file → stored by content and sent with it; the answer lists local paths', async () => {
-		const { bridge, emitted, connect } = setup();
-		const client = await connect();
-		const call = client.callTool({
-			name: 'tell_session',
-			arguments: { session: 'checkout', message: 'schema attached', files: ['schema.sql'] },
-		});
-
-		await Bun.sleep(5);
-		const requested = emitted[0];
-		const files = requested?.type === 'session_ask_requested' ? requested.files : [];
-
-		expect(files).toMatchObject([{ name: 'schema.sql', kind: 'file', bytes: 22 }]);
-		bridge.answer(requested?.type === 'session_ask_requested' ? requested.id : '', {
-			text: 'Queued.',
-			files,
-		});
-		expect(textOf(await call)).toMatch(
-			/^Queued\.\n\nFiles \(on this machine, read them with Read\):\n- .*schema\.sql$/,
-		);
-	});
-
-	it('a secret or outside file → refused here, nothing reported', async () => {
-		const { emitted, connect } = setup();
-		const client = await connect();
-		const result = await client.callTool({
-			name: 'tell_session',
-			arguments: { session: 'checkout', message: 'm', files: ['.env'] },
-		});
-
-		expect(textOf(result)).toBe('Not sent: .env looks like a secret; use request_secret.');
-		expect(emitted).toEqual([]);
 	});
 
 	it('no answer in time → a sentence, and a later answer finds nothing waiting', async () => {

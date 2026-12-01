@@ -70,14 +70,24 @@ func LocalSender(from string) bool {
 	return err == nil
 }
 
-// NewTask is what crew task add records.
+// NewTask is what crew task add records. About, Summary, Facts and Done are
+// a report a task on another machine owes this workstream, which Voice OS on
+// the main machine delivers (crew task add … --about --done); AboutClosed
+// makes that delivery safe to retry.
 type NewTask struct {
 	Title, Body, From string
 	Budget            float64
 	Rounds            int
+	About, Summary    string
+	Facts             []task.Fact
+	Done              bool
+	AboutClosed       *time.Time
 }
 
-// AddTask records a new task, Not started, numbered after the last.
+// AddTask records a new task, Not started (or a done report), numbered
+// after the last. A report of the same closing already here (About and
+// AboutClosed) is returned instead of a second one: an answer lost on the
+// way makes Voice OS deliver again.
 func AddTask(ref Ref, nt NewTask) (task.Task, error) {
 	if strings.TrimSpace(nt.Title) == "" {
 		return task.Task{}, errors.New("a task needs a title")
@@ -87,18 +97,29 @@ func AddTask(ref Ref, nt NewTask) (task.Task, error) {
 	}
 	var added task.Task
 	err := task.Update(ref.Slug(), func(f *task.File) error {
+		if existing := task.FindReport(f.Tasks, nt.About, nt.AboutClosed); existing != nil {
+			added = *existing
+			return nil
+		}
 		now := time.Now().UTC()
 		added = task.Task{
-			ID:      freeTaskID(),
-			N:       f.Next,
-			Title:   strings.TrimSpace(nt.Title),
-			Body:    nt.Body,
-			Status:  task.NotStarted,
-			From:    nt.From,
-			Budget:  task.Budget{Limit: nt.Budget},
-			Rounds:  task.Rounds{Limit: nt.Rounds},
-			Created: now,
-			Updated: now,
+			ID:          freeTaskID(),
+			N:           f.Next,
+			Title:       strings.TrimSpace(nt.Title),
+			Body:        nt.Body,
+			Status:      task.NotStarted,
+			Summary:     nt.Summary,
+			Facts:       nt.Facts,
+			From:        nt.From,
+			About:       nt.About,
+			AboutClosed: nt.AboutClosed,
+			Budget:      task.Budget{Limit: nt.Budget},
+			Rounds:      task.Rounds{Limit: nt.Rounds},
+			Created:     now,
+			Updated:     now,
+		}
+		if nt.Done {
+			added.Status, added.Closed = task.Done, &now
 		}
 		f.Next++
 		f.Tasks = append(f.Tasks, added)

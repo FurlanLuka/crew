@@ -7,11 +7,9 @@ import {
 	describeServer,
 	describeSetupMeta,
 	hasDevServers,
-	listWorkspacesOf,
 	decideFirstRun,
 	decideOnboarding,
 	readWorktreeState,
-	describeWorktreePill,
 	type WorktreeState,
 	deriveProjectState,
 	describeIssue,
@@ -20,7 +18,7 @@ import {
 	readCheck,
 	summarizeList,
 } from './derive.js';
-import type { CrewCheckStatus, CrewProject, CrewWorkspace, CrewWorktree } from './types.js';
+import type { CrewCheckStatus, CrewProject, CrewWorktree } from './types.js';
 
 // The shapes crew's own tests write: what the page reads is what crew prints.
 const golden = <T>(name: string): T =>
@@ -75,31 +73,6 @@ describe('readWorktreeState', () => {
 		[row({ dev_running: true, issues: [ISSUE] }), 'issue'],
 		[row({ issues: [] }), 'stopped'],
 	])('%j → %s', (input, state) => expect(readWorktreeState(input)).toBe(state));
-});
-
-describe('describeWorktreePill', () => {
-	it('a dead server by its name, a failed install by its project, an install running; else nothing', () => {
-		expect(
-			describeWorktreePill({
-				installing: false,
-				issues: [{ stage: 'smoke', project: 'store-api', server: 'api', detail: '' }],
-			}),
-		).toBe(' · api died');
-		expect(
-			describeWorktreePill({
-				installing: false,
-				issues: [{ stage: 'smoke', project: 'store-api', detail: '' }],
-			}),
-		).toBe(' · store-api died');
-		expect(
-			describeWorktreePill({
-				installing: true,
-				issues: [{ stage: 'install', project: 'store-api', detail: '' }],
-			}),
-		).toBe(' · store-api failed');
-		expect(describeWorktreePill({ installing: true })).toBe(' · installing');
-		expect(describeWorktreePill({ installing: false })).toBe('');
-	});
 });
 
 describe('decideOnboarding', () => {
@@ -240,20 +213,6 @@ describe('describeCheckAction', () => {
 	});
 });
 
-describe('listWorkspacesOf', () => {
-	const workspaces = [
-		{ name: 'store-front', projects: [{ name: 'store-api', mode: 'worktree' }] },
-		{ name: 'admin', projects: [{ name: 'admin', mode: 'worktree' }] },
-	] as unknown as CrewWorkspace[];
-
-	it('the workspaces a project is a member of; none for one in no workspace', () => {
-		expect(listWorkspacesOf(workspaces, 'store-api').map((workspace) => workspace.name)).toEqual([
-			'store-front',
-		]);
-		expect(listWorkspacesOf(workspaces, 'signals')).toEqual([]);
-	});
-});
-
 describe('summarizeList', () => {
 	it.each([
 		[[], 2, ''],
@@ -276,13 +235,13 @@ describe('describeServer', () => {
 });
 
 describe("Home's Set up meta", () => {
-	it('projects without dev servers are just projects; only failures need you', () => {
+	it('repos without dev servers are just repos; only failures need you', () => {
 		const bare: CrewProject[] = [
 			{ name: 'store-front', path: '/code/store-front', remote: '' },
 			{ name: 'infra-ops', path: '/code/infra-ops', remote: '' },
 		];
 
-		expect(describeSetupMeta(bare, [])).toBe('2 projects on This Mac');
+		expect(describeSetupMeta(bare, [])).toBe('2 repos on This Mac');
 		expect(
 			describeSetupMeta(bare, [
 				{

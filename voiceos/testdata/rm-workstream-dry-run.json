@@ -1,0 +1,26 @@
+{
+  "checkouts": [
+    {
+      "ref": "store-front/wrk1",
+      "project": "store-front",
+      "path": "/w/store-front/wrk1/store-front",
+      "direct": false,
+      "missing": false,
+      "uncommitted": 2,
+      "commits": 1,
+      "size_bytes": 524288000
+    },
+    {
+      "ref": "store-front/wrk1",
+      "project": "store-api",
+      "path": "/w/store-front/wrk1/store-api",
+      "direct": false,
+      "missing": false,
+      "uncommitted": 0,
+      "commits": 0,
+      "size_bytes": 209715200
+    }
+  ],
+  "last": false,
+  "tasks": 2
+}

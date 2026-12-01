@@ -1,9 +1,7 @@
 import { readApprovalSummary } from '../shared/approval.js';
 import { stripStreamingTag } from '../shared/spoken-tags.js';
 import {
-	GROUP_COLORS,
 	isHeldAsk,
-	type GroupColor,
 	type PeerRequestStatus,
 	type PeerRun,
 	type StreamItem,
@@ -237,8 +235,6 @@ const describeAsk = (ask: PendingAsk): string => {
 			return `waits on your yes to /${ask.command}`;
 		case 'redirect':
 			return 'waits on your yes to switch';
-		case 'work':
-			return `wants ${ask.toLabel} to ${ask.text}`;
 		case 'secret':
 			return `wants a copy of ${ask.toLabel}'s ${ask.what}`;
 		case 'question':
@@ -334,55 +330,6 @@ export const isWaiting = (state: State, ref: string): boolean => {
 	return session ? describeSessionBadge(session, state.asks).isAlarm : false;
 };
 
-export interface GroupLook {
-	// Its members' dots, the one that most needs the developer first; at most four.
-	dots: string[];
-	// A member needs the developer: the count turns red.
-	isAlarm: boolean;
-	// The session on screen is one of its members: the chip's tint is stronger.
-	holdsScreen: boolean;
-}
-
-const GROUP_DOTS_SHOWN = 4;
-
-const rankBadge = (badge: Badge): number => {
-	if (badge.isAlarm) {
-		return 0;
-	}
-
-	if (badge.dot === 'running' || badge.dot === 'starting') {
-		return 1;
-	}
-
-	return badge.dot === 'idle' ? 2 : 3;
-};
-
-const readBadges = (state: State, refs: string[]): Badge[] =>
-	refs.flatMap((ref) => {
-		const session = state.sessions[ref];
-
-		return session ? [describeSessionBadge(session, state.asks)] : [];
-	});
-
-// refs: the members present now (shared/groups.ts listPresentMembers).
-export const describeGroup = (state: State, refs: string[]): GroupLook => {
-	const badges = readBadges(state, refs).sort((left, right) => rankBadge(left) - rankBadge(right));
-
-	return {
-		dots: badges.slice(0, GROUP_DOTS_SHOWN).map((badge) => badge.dot),
-		isAlarm: badges.some((badge) => badge.isAlarm),
-		holdsScreen: state.view.kind === 'session' && refs.includes(state.view.ref),
-	};
-};
-
-// While a group is open the bar hides every other session: one of them needing the developer puts a
-// red dot on the group's ‹.
-export const hasHiddenAlarm = (state: State, shown: string[]): boolean =>
-	readBadges(
-		state,
-		listActiveRefs(state).filter((ref) => !shown.includes(ref)),
-	).some((badge) => badge.isAlarm);
-
 // ── Sessions asking sessions ──
 
 type AskCard = Extract<StreamItem, { kind: 'session_ask' }>;
@@ -402,18 +349,15 @@ const secondsBetween = (from: number, to: number): string =>
 
 const ASK_PILLS: Partial<Record<PeerRequestStatus, PeerCardLook['pill']>> = {
 	asking: { tone: 'wait', label: 'Waiting' },
-	needs_work: { tone: 'needs', label: 'Needs your OK' },
-	queued: { tone: 'muted', label: 'Allowed · queued' },
-	delivered: { tone: 'muted', label: 'Allowed · sent' },
 	refused: { tone: 'bad', label: 'Not asked' },
 	failed: { tone: 'bad', label: 'No answer' },
 };
 
-const TELL_PILLS: Partial<Record<PeerRequestStatus, PeerCardLook['pill']>> = {
-	queued: { tone: 'muted', label: 'Queued' },
-	delivered: { tone: 'ok', label: 'Delivered' },
-	refused: { tone: 'bad', label: 'Not sent' },
-	failed: { tone: 'bad', label: 'Not delivered' },
+const TASK_PILLS: Partial<Record<PeerRequestStatus, PeerCardLook['pill']>> = {
+	asking: { tone: 'wait', label: 'Opening' },
+	answered: { tone: 'ok', label: 'Opened' },
+	refused: { tone: 'bad', label: 'Not opened' },
+	failed: { tone: 'bad', label: 'Not opened' },
 };
 
 const SECRET_PILLS: Partial<Record<PeerRequestStatus, PeerCardLook['pill']>> = {
@@ -428,12 +372,12 @@ const FALLBACK_PILL: PeerCardLook['pill'] = { tone: 'muted', label: '…' };
 
 // One exchange as the asking session's card shows it.
 export const describePeerCard = (item: AskCard): PeerCardLook => {
-	if (item.request === 'tell') {
+	if (item.request === 'task') {
 		return {
-			verb: 'Told',
+			verb: 'Opened a task for',
 			after: '',
-			pill: TELL_PILLS[item.status] ?? FALLBACK_PILL,
-			isWaiting: false,
+			pill: TASK_PILLS[item.status] ?? FALLBACK_PILL,
+			isWaiting: item.status === 'asking',
 		};
 	}
 
@@ -456,16 +400,10 @@ export const describePeerCard = (item: AskCard): PeerCardLook => {
 				}
 			: null;
 
-	// Refused with a session found: its copy ran and the developer did not allow the work it needed.
-	const notAllowed =
-		item.status === 'refused' && item.peerRef
-			? { tone: 'bad' as const, label: 'Not allowed' }
-			: null;
-
 	return {
 		verb: item.status === 'asking' ? 'Asking' : 'Asked',
 		after: '',
-		pill: answered ?? notAllowed ?? ASK_PILLS[item.status] ?? FALLBACK_PILL,
+		pill: answered ?? ASK_PILLS[item.status] ?? FALLBACK_PILL,
 		isWaiting: item.status === 'asking',
 	};
 };
@@ -479,9 +417,7 @@ export const listShownRuns = (runs: PeerRun[], now: number): PeerRun[] =>
 const RUN_STATUS: Partial<Record<PeerRequestStatus, string>> = {
 	asking: 'looking',
 	waiting_ok: 'waiting for your OK',
-	needs_work: 'needs your OK',
 	answered: 'answered',
-	queued: 'work allowed',
 	refused: 'not allowed',
 	failed: 'no answer',
 };
@@ -506,13 +442,17 @@ export const readInitials = (label: string): string => {
 	return letters.slice(0, 2).toUpperCase();
 };
 
-// The same session always gets the same colour, from the group palette.
-export const readSessionColor = (ref: string): GroupColor => {
+// The palette sessions' avatars are drawn from (data-color in the CSS).
+export const SESSION_COLORS = ['blue', 'violet', 'pink', 'teal', 'sand', 'slate'] as const;
+export type SessionColor = (typeof SESSION_COLORS)[number];
+
+// The same session always gets the same colour.
+export const readSessionColor = (ref: string): SessionColor => {
 	let hash = 0;
 
 	for (const char of ref) {
 		hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
 	}
 
-	return GROUP_COLORS[hash % GROUP_COLORS.length] ?? 'blue';
+	return SESSION_COLORS[hash % SESSION_COLORS.length] ?? 'blue';
 };

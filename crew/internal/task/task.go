@@ -128,12 +128,16 @@ type Task struct {
 	From    string   `json:"from,omitempty"`
 	// About is the task a report is of: a done task crew left in the
 	// sender's workstream when the one it opened closed. It owes no report.
-	About   string     `json:"about,omitempty"`
-	Handed  *time.Time `json:"handed,omitempty"`
-	Report  *Report    `json:"report,omitempty"`
-	Created time.Time  `json:"created"`
-	Updated time.Time  `json:"updated"`
-	Closed  *time.Time `json:"closed,omitempty"`
+	About string `json:"about,omitempty"`
+	// AboutClosed is when the task a report is of closed, as its machine
+	// recorded it: one closing is reported once, however often delivery is
+	// retried.
+	AboutClosed *time.Time `json:"about_closed,omitempty"`
+	Handed      *time.Time `json:"handed,omitempty"`
+	Report      *Report    `json:"report,omitempty"`
+	Created     time.Time  `json:"created"`
+	Updated     time.Time  `json:"updated"`
+	Closed      *time.Time `json:"closed,omitempty"`
 }
 
 // IsClosed: the task is finished and cleaned up; only reopen changes it.

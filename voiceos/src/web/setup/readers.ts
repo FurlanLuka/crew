@@ -1,5 +1,5 @@
 // What the Set up pages read out of crew's --json, pure: the import plan, the bases a new worktree
-// branches from, what a removal costs, and the checkouts a first run can pick from. Pinned against
+// branches from, what a removal costs (its checkouts and the tasks it closes), and the checkouts a first run can pick from. Pinned against
 // crew's goldens in readers.spec.ts.
 import type { CrewDryRun } from './types.js';
 import { countOf } from '../count.js';
@@ -103,23 +103,30 @@ interface CostRow {
 // size. The checkout itself goes to the trash; commits stay in git's reflog.
 export const describeCost = (json: unknown): CostRow[] => {
 	const doc = (json && typeof json === 'object' ? json : {}) as Partial<CrewDryRun>;
+	// A workstream's removal closes its open tasks; their scratch copies go with them.
+	const tasks: CostRow[] = doc.tasks
+		? [{ label: countOf(doc.tasks, 'open task'), detail: 'closed with it' }]
+		: [];
 
-	return (doc.checkouts ?? []).map((checkout) => ({
-		label: `${checkout.ref} · ${checkout.project}`,
-		detail: checkout.direct
-			? 'your own checkout: left alone'
-			: checkout.missing
-				? 'already gone'
-				: [
-						checkout.uncommitted
-							? countOf(checkout.uncommitted, 'uncommitted file')
-							: 'nothing uncommitted',
-						checkout.commits ? `${countOf(checkout.commits, 'commit')} not on its base` : '',
-						checkout.size_bytes ? formatBytes(checkout.size_bytes) : '',
-					]
-						.filter(Boolean)
-						.join(' · '),
-	}));
+	return [
+		...(doc.checkouts ?? []).map((checkout) => ({
+			label: `${checkout.ref} · ${checkout.project}`,
+			detail: checkout.direct
+				? 'your own checkout: left alone'
+				: checkout.missing
+					? 'already gone'
+					: [
+							checkout.uncommitted
+								? countOf(checkout.uncommitted, 'uncommitted file')
+								: 'nothing uncommitted',
+							checkout.commits ? `${countOf(checkout.commits, 'commit')} not on its base` : '',
+							checkout.size_bytes ? formatBytes(checkout.size_bytes) : '',
+						]
+							.filter(Boolean)
+							.join(' · '),
+		})),
+		...tasks,
+	];
 };
 
 export interface FoundCheckout {

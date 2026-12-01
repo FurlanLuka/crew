@@ -1,13 +1,12 @@
 import { z } from 'zod';
 import {
-	GROUP_COLORS,
 	MAX_TEXT_CHARS,
 	MODEL_ID_PATTERN,
 	SESSION_MODES,
 	type ClientMessage,
 } from '../shared/protocol.js';
 import { isValidHost } from '../shared/machines.js';
-import { GROUP_ID_PATTERN, MAX_GROUP_NAME_LENGTH } from '../shared/groups.js';
+import { TASK_STATUSES } from '../shared/tasks.js';
 
 export const MAX_CLIENT_LOG_CAT = 40;
 export const MAX_CLIENT_LOG_MSG = 300;
@@ -15,7 +14,16 @@ export const MAX_CLIENT_LOG_MSG = 300;
 const sampleRateSchema = z.number().int().min(8000).max(192000);
 const refSchema = z.string().min(1).max(200);
 const machineIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
-const groupIdSchema = z.string().regex(GROUP_ID_PATTERN);
+const isOneLine = (value: string): boolean => !/[\0\n\r]/.test(value);
+// A title or a tool's name is one line crew takes as an argument: never a flag.
+const taskTitleSchema = z
+	.string()
+	.trim()
+	.min(1)
+	.max(200)
+	.refine((value) => isOneLine(value) && !value.startsWith('-'), 'one line, not a flag');
+const taskBodySchema = z.string().min(1).max(MAX_TEXT_CHARS);
+const toolIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const viewSchema = z.discriminatedUnion('kind', [
 	z.object({ kind: z.literal('active') }),
 	z.object({ kind: z.literal('session'), ref: refSchema, from: z.literal('active').optional() }),
@@ -94,23 +102,6 @@ const actionSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('activate'), ref: refSchema, open: z.literal(true).optional() }),
 	z.object({ type: z.literal('deactivate'), ref: refSchema }),
 	z.object({ type: z.literal('move_active'), ref: refSchema, before: refSchema.nullable() }),
-	z.object({
-		type: z.literal('create_group'),
-		refs: z.tuple([refSchema, refSchema]),
-		name: z.string().min(1).max(MAX_GROUP_NAME_LENGTH),
-		color: z.enum(GROUP_COLORS),
-	}),
-	z.object({ type: z.literal('join_group'), id: groupIdSchema, ref: refSchema }),
-	z.object({ type: z.literal('leave_group'), ref: refSchema }),
-	z.object({
-		type: z.literal('update_group'),
-		id: groupIdSchema,
-		name: z.string().max(MAX_GROUP_NAME_LENGTH).optional(),
-		color: z.enum(GROUP_COLORS).optional(),
-	}),
-	z.object({ type: z.literal('ungroup'), id: groupIdSchema }),
-	z.object({ type: z.literal('open_group'), id: groupIdSchema.nullable() }),
-	z.object({ type: z.literal('move_group'), id: groupIdSchema, before: refSchema.nullable() }),
 	z.object({ type: z.literal('interrupt'), ref: refSchema }),
 	z.object({ type: z.literal('allow_denied'), denialId: z.string() }),
 	z.object({ type: z.literal('dismiss_denial'), denialId: z.string() }),
@@ -145,6 +136,39 @@ const actionSchema = z.discriminatedUnion('type', [
 		text: z.string().min(1).max(MAX_TEXT_CHARS),
 	}),
 	z.object({ type: z.literal('settle_target'), at: z.number(), toTarget: z.boolean() }),
+	// Tasks and tools (shared/protocol.ts TaskAction). crew checks them again where they run.
+	z.object({
+		type: z.literal('task_add'),
+		workstream: refSchema,
+		title: taskTitleSchema,
+		body: taskBodySchema.optional(),
+	}),
+	z.object({ type: z.literal('task_start'), ref: refSchema }),
+	z.object({ type: z.literal('task_stop'), ref: refSchema }),
+	z.object({ type: z.literal('task_close'), ref: refSchema }),
+	z.object({ type: z.literal('task_hand'), ref: refSchema }),
+	z.object({ type: z.literal('task_reopen'), ref: refSchema }),
+	z.object({
+		type: z.literal('task_set_status'),
+		ref: refSchema,
+		status: z.enum(TASK_STATUSES),
+		summary: z.string().max(4000).refine(isOneLine).optional(),
+	}),
+	z.object({
+		type: z.literal('tool_run'),
+		toolId: toolIdSchema,
+		where: z.enum(['main', 'task']),
+		workstream: refSchema,
+	}),
+	z.object({ type: z.literal('tool_add'), name: taskTitleSchema, prompt: taskBodySchema }),
+	z.object({
+		type: z.literal('tool_set'),
+		id: toolIdSchema,
+		name: taskTitleSchema.optional(),
+		prompt: taskBodySchema.optional(),
+	}),
+	z.object({ type: z.literal('tool_rm'), id: toolIdSchema }),
+	z.object({ type: z.literal('dismiss_upgrade_notice') }),
 ]);
 
 const clientMessageSchema = z.discriminatedUnion('type', [

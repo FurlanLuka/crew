@@ -10,12 +10,18 @@ import { isChangingWork, runSideAnswer } from './side-answer.js';
 import { Worker, buildWorkerEnv, type WorkerOptions } from './worker.js';
 import { BRIEFING_VERSION, appendVoiceContext } from './voice-context.js';
 import { describeAttached, resolveAttachment, writeChunk } from './attachments.js';
+import { mkdirSync } from 'node:fs';
+import { isTaskRef } from '../shared/machine-ref.js';
+import { readBudgetLeft, type TaskInfo } from '../shared/tasks.js';
+import { toCrewArgv } from '../crew/commands.js';
+import { spawnRunner, type CrewRunner } from '../crew/adapter.js';
+import { buildTaskOrientation, createTaskHooks, type SpawnCrew } from './task-run.js';
 
 const log = createLogger('sessions');
 
 // What the manager needs to know of a session to start it: the cockpit reads its store, a remote
 // host its own worktree list.
-export type SessionFacts = Pick<Session, 'cwd' | 'dirs' | 'isPinned' | 'status'>;
+export type SessionFacts = Pick<Session, 'cwd' | 'dirs' | 'isPinned' | 'status' | 'isRepoless'>;
 
 interface StoreLike {
 	readonly state: State;
@@ -61,7 +67,35 @@ export interface SessionManagerOptions {
 	secretsDir?: string;
 	// A secret the developer allowed, read here: its bytes go to the asker's machine beside the state.
 	onSecret?: (copy: SecretCopy) => void;
+	// crew on this machine, for a task's claim, spend and tools (tests stub it).
+	runCrew?: CrewRunner;
+	// What a task's worktree hooks spawn (tests stub it).
+	spawnHook?: SpawnCrew;
+	// The process a task's claim names: crew reads the run as interrupted once it is gone.
+	ownerPid?: number;
+	// A task's record changed here (a claim, its status): the list shows it sooner.
+	onTasksChanged?: () => void;
 }
+
+interface TaskRun {
+	// What this run cost so far, as its turns reported it: written as crew's --spent-run.
+	spent: number;
+}
+
+const parseTask = (stdout: string): TaskInfo | null => {
+	try {
+		const parsed = JSON.parse(stdout) as unknown;
+
+		return typeof parsed === 'object' && parsed !== null && 'n' in parsed
+			? (parsed as TaskInfo)
+			: null;
+	} catch {
+		return null;
+	}
+};
+
+const crewReason = (stderr: string, code: number): string =>
+	stderr.trim().replace(/^Error:\s*/, '') || `crew exited ${code}`;
 
 export class SessionManager {
 	// Owns processes, never state: every change it observes goes back through emit.
@@ -70,6 +104,8 @@ export class SessionManager {
 	// Each session's mode, from the main: what its worker starts in.
 	private modes = new Map<string, SdkMode>();
 	private generation = 0;
+	// Each running task's spend this run, by ref.
+	private taskRuns = new Map<string, TaskRun>();
 	readonly permissions: PermissionBridge;
 	readonly peers: SessionAskBridge;
 
@@ -305,9 +341,14 @@ export class SessionManager {
 		this.pendingStarts.set(ref, generation);
 
 		const orientation = await this.loadOrientation(ref);
+		const task = isTaskRef(ref) ? await this.claimTask(ref) : null;
 
 		if (this.pendingStarts.get(ref) !== generation) {
 			log.info('start cancelled while preparing', { ref });
+
+			if (task) {
+				void this.releaseTask(ref);
+			}
 
 			return;
 		}
@@ -316,10 +357,33 @@ export class SessionManager {
 
 		const session = readSession(ref);
 
-		if (!session || session.status === 'stopped') {
+		if (!session || session.status === 'stopped' || task === false) {
+			if (task) {
+				void this.releaseTask(ref);
+			}
+
 			return;
 		}
 
+		if (task) {
+			// The workstream folder: a folder workstream's may be new, and the task starts there.
+			try {
+				mkdirSync(session.cwd, { recursive: true });
+			} catch (error) {
+				log.warn('task folder not made', { ref, error: String(error) });
+			}
+		}
+
+		const env = buildWorkerEnv({
+			base: process.env,
+			ref,
+			home,
+			shouldKeepApiKey: this.options.shouldKeepApiKey ?? false,
+		});
+		const budgetLeft = task ? readBudgetLeft(task) : null;
+		const taskOrientation = task
+			? buildTaskOrientation({ ref, id: task.id, isRepoless: Boolean(session.isRepoless) })
+			: '';
 		const record = loadRegistry(registryFile)[ref];
 		const resumeId = record?.sessionId ?? null;
 		const worker = new Worker({
@@ -329,19 +393,18 @@ export class SessionManager {
 			...(this.options.mediaDir ? { mediaDir: this.options.mediaDir } : {}),
 			isPinned: session.isPinned,
 			// Even without crew's orientation, a session must know it is driven by voice.
-			orientation: appendVoiceContext(orientation),
+			orientation: appendVoiceContext([orientation, taskOrientation].filter(Boolean).join('\n\n')),
 			resumeId,
-			env: buildWorkerEnv({
-				base: process.env,
-				ref,
-				home,
-				shouldKeepApiKey: this.options.shouldKeepApiKey ?? false,
-			}),
+			env,
 			permissions: this.permissions,
 			emit: (observation) => {
 				if (observation.type === 'worker_exited' && this.workers.get(ref) === worker) {
 					this.workers.delete(ref);
 					this.ended(ref);
+				}
+
+				if (observation.type === 'turn_ended') {
+					this.recordSpend(ref, observation.costUsd);
 				}
 
 				this.options.emit(observation);
@@ -355,14 +418,29 @@ export class SessionManager {
 			onResumeFailed: () => forgetSession(registryFile, ref),
 			runQuery: this.options.runQuery,
 			model: this.options.model,
-			maxBudgetUsd: this.options.maxBudgetUsd,
+			// A task's budget is crew's: what is left of it caps this run.
+			maxBudgetUsd: budgetLeft ?? this.options.maxBudgetUsd,
+			...(task
+				? {
+						hooks: createTaskHooks({
+							ref,
+							env,
+							...(this.options.spawnHook ? { spawn: this.options.spawnHook } : {}),
+						}),
+					}
+				: {}),
 			permissionMode: this.modes.get(ref) ?? 'auto',
 			claudeBin: this.options.claudeBin,
 			// The setup session lives in Set up's chat, out of the other sessions' reach.
 			...(session.isPinned
 				? {}
 				: {
-						peerServer: () => this.peers.serverFor(ref, { cwd: session.cwd, dirs: session.dirs }),
+						peerServer: () =>
+							this.peers.serverFor(
+								ref,
+								{ cwd: session.cwd, dirs: session.dirs },
+								task ? { ref, runCrew: this.crew } : undefined,
+							),
 					}),
 		});
 
@@ -384,9 +462,77 @@ export class SessionManager {
 		this.ended(ref);
 	}
 
+	private get crew(): CrewRunner {
+		return this.options.runCrew ?? spawnRunner;
+	}
+
+	// crew's claim on a task's run, before its Claude starts: refused (a limit, a live run elsewhere)
+	// it never starts, and the page says why. The task as crew returned it; false when refused.
+	private async claimTask(ref: string): Promise<TaskInfo | false> {
+		const owner = this.options.ownerPid ?? process.pid;
+		const result = await this.crew([
+			...toCrewArgv({ type: 'task_start', ref, owner }),
+			'--json',
+		]).catch((error: unknown) => ({ code: -1, stdout: '', stderr: String(error) }));
+		const task = result.code === 0 ? parseTask(result.stdout) : null;
+
+		this.options.onTasksChanged?.();
+
+		if (!task) {
+			const reason =
+				result.code === 0 ? 'crew answered nothing' : crewReason(result.stderr, result.code);
+
+			log.info('task not started', { ref, reason });
+			this.options.emit({ type: 'task_start_refused', ref, reason });
+
+			return false;
+		}
+
+		log.info('task claimed', { ref, owner });
+		this.taskRuns.set(ref, { spent: 0 });
+
+		return task;
+	}
+
+	private recordSpend(ref: string, costUsd: number): void {
+		const run = this.taskRuns.get(ref);
+
+		if (!run || !(costUsd > 0)) {
+			return;
+		}
+
+		run.spent += costUsd;
+		// Rounded to the cent's hundredth: crew keeps dollars, and a float's tail is noise.
+		const spent = Math.round(run.spent * 10_000) / 10_000;
+
+		void this.crew(toCrewArgv({ type: 'task_set', ref, spent_run: spent })).then((result) => {
+			if (result.code !== 0) {
+				log.warn('task spend not saved', { ref, reason: crewReason(result.stderr, result.code) });
+			}
+		});
+	}
+
+	private async releaseTask(ref: string): Promise<void> {
+		this.taskRuns.delete(ref);
+
+		const result = await this.crew(toCrewArgv({ type: 'task_stop', ref })).catch(
+			(error: unknown) => ({ code: -1, stdout: '', stderr: String(error) }),
+		);
+
+		if (result.code !== 0) {
+			log.warn('task not released', { ref, reason: crewReason(result.stderr, result.code) });
+		}
+
+		this.options.onTasksChanged?.();
+	}
+
 	// Stopped or exited, it waits on no other session any more, and its secret copies go.
 	private ended(ref: string): void {
 		this.peers.settleRef(ref, 'The session ended.');
+
+		if (isTaskRef(ref)) {
+			void this.releaseTask(ref);
+		}
 
 		if (this.options.secretsDir) {
 			removeSessionSecrets(this.options.secretsDir, ref);

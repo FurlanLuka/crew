@@ -43,7 +43,7 @@ export const DiskSection = ({ ctx }: { ctx: SetupContext }) => {
 						<b>Left behind</b>
 						<span className="m">
 							{leftCount
-								? `${countOf(leftCount, 'thing')} crew can clear: old checks, logs of removed worktrees, stale locks`
+								? `${countOf(leftCount, 'thing')} crew can clear: old checks, logs of removed workstreams, stale locks`
 								: 'nothing to clear'}
 						</span>
 					</span>

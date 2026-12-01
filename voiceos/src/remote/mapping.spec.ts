@@ -145,6 +145,8 @@ describe('toMainInput', () => {
 		{ type: 'conversation_reset', ref: 'store/main' },
 		{ type: 'compacting', ref: 'store/main', isCompacting: true },
 		{ type: 'session_notice', ref: 'store/main', text: 'n' },
+		{ type: 'task_handed', ref: 'store/main', text: 'Task store/main#3 hands its work over' },
+		{ type: 'task_start_refused', ref: 'store/main', reason: 'its budget is spent' },
 		{ type: 'context_usage', ref: 'store/main', used: 41_600, max: 200_000 },
 		{ type: 'session_model', ref: 'store/main', model: 'claude-opus-5-5[1m]' },
 		{

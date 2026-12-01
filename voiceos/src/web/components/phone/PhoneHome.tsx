@@ -1,16 +1,15 @@
 // Home on a phone: each active session as one row of a grouped list, as iOS lists go — its initials
 // and dot, its name, the machine when it isn't this one, its age, and one line of where it stands.
-// The order is desktop Home's (listHomeSections): groups in the bar's order, then the rest, waiting
-// first inside each. A tap opens the session.
+// The order is desktop Home's (listHomeSections): waiting first. A tap opens the session.
 import { listActiveRefs } from '../../../shared/active.js';
 import { readSessionLabel } from '../../../shared/machines.js';
-import type { SessionGroup, State } from '../../../shared/protocol.js';
+import type { State } from '../../../shared/protocol.js';
 import { countOf } from '../../count.js';
 import { isWaiting } from '../../derive.js';
 import { describePhoneCard, readInitials } from '../../phone-home.js';
 import type { Dispatch } from '../../types.js';
 import { useNow } from '../../use-now.js';
-import { countMachines, describeSectionCount, listHomeSections } from '../ActiveView.js';
+import { countMachines, listHomeSections } from '../ActiveView.js';
 
 interface PhoneHomeProps {
 	state: State;
@@ -93,27 +92,10 @@ const MissingRow = ({ state, sessionRef: ref }: { state: State; sessionRef: stri
 	);
 };
 
-interface SectionHeadProps {
-	state: State;
-	group: SessionGroup | null;
-	refs: string[];
-}
-
-const SectionHead = ({ state, group, refs }: SectionHeadProps) => (
-	<div className="ph-head">
-		{group && <span className="ph-swatch" aria-hidden="true" />}
-		<b>{group?.name ?? 'Not in a group'}</b>
-		<span className={refs.some((ref) => isWaiting(state, ref)) ? 'alarm' : ''}>
-			{describeSectionCount(state, refs)}
-		</span>
-	</div>
-);
-
 export const PhoneHome = ({ state, dispatch }: PhoneHomeProps) => {
 	const now = useNow();
 	const refs = listActiveRefs(state);
 	const sections = listHomeSections(state);
-	const hasGroups = sections.some((section) => section.group);
 	const waiting = refs.filter((ref) => isWaiting(state, ref)).length;
 
 	return (
@@ -142,14 +124,8 @@ export const PhoneHome = ({ state, dispatch }: PhoneHomeProps) => {
 					</button>
 				</div>
 			) : (
-				sections.map(({ group, refs: members, missing }) => (
-					<section
-						key={group?.id ?? 'plain'}
-						className="ph-section"
-						data-color={group?.color}
-						aria-label={group?.name ?? (hasGroups ? 'Not in a group' : 'Sessions')}
-					>
-						{(group || hasGroups) && <SectionHead state={state} group={group} refs={members} />}
+				sections.map(({ refs: members, missing }) => (
+					<section key="plain" className="ph-section" aria-label="Sessions">
 						<div className="ph-list">
 							{members.map((ref) => (
 								<SessionRow

@@ -431,12 +431,9 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   `activate`, `deactivate`, `list_sessions` (counts first) are Voice OS commands even on a
   session's screen; "Voice OS, …" always reaches the kernel. `state.names` (full ref → name,
   unique; an empty name clears). Persisted in `~/.crew/voiceos/active.json` (`pinned.json` read
-  only when it is missing, then migrated) / `names.json`, the screen in `view.json`. **Groups**
-  (`state.groups`, `state.openGroup`, `groups.json`; `shared/groups.ts` pure, `state/groups.ts`) are
-  the page's alone, never voice's: a membership over the active set, each group one block in
-  `state.active` (bar position = its first member), kept so by `reconcileGroups`, which `reduce()`
-  runs after every input (members no longer active leave, one left dissolves, the open group closes
-  when a session outside it comes on screen or is activated); ids are the lowest free `g<n>`. An active
+  only when it is missing, then migrated) / `names.json`, the screen in `view.json`. Groups are
+  gone in 8.0 (workstreams group by project); a 7.x `groups.json` is read once, for the upgrade
+  notice (`memory/upgrade-notice.ts`), and never again. An active
   session opens as `{kind:'session', from:'active'}` (`toShownView`), so its tabs are the active
   set and Esc goes back to Active (`parentView`); `readSessionLabel` (`shared/machines.ts`) is the
   one label rule — a name, else the crew label — and a named session is never prefixed with its
@@ -466,30 +463,36 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   `runCrewOn`); a new ref's activation is held until it is listed.
   **Sessions asking sessions** (`sessions/session-ask-tools.ts`, `session-ask-fork.ts`, `fork.ts`,
   `peer-paths.ts`, `secrets.ts`, `state/session-asks.ts`): every non-setup session gets an in-process
-  MCP server `voiceos` (`ask_session`, `tell_session`, `request_secret`, and `search_files` —
-  `peer-search.ts`, Voice OS's own read-only search, since Claude Code no longer ships Grep/Glob;
-  constant names and descriptions, `alwaysLoad`, in `allowedTools`), built fresh per query by
-  `SessionAskBridge.serverFor` and carried in `QueryLaunch.peerServer`, so forks declare the same
-  tools and keep the prompt cache (their hooks deny every call but `search_files`). A call is reported as `session_ask_requested` and its tool call waits
-  (190 s) for `session_ask_answered`; the main's reducer decides everything: the name (asker's
-  machine first, else a refusal listing candidates), the limits (3 per turn, no tell back to the
-  session whose message started the turn), cards on both streams (`StreamItem` `session_ask`). An ask
-  runs a read-only fork on the target's machine (`session_fork` → `runSessionAskFork`: Read, Grep/Glob
-  where shipped and `search_files` inside the session's roots plus its Claude memory folder
-  (`withMemoryDir`, never the transcripts), secret paths and globs denied by `decideForkTool`) → `session_fork_settled`;
-  `needs_work` opens a held `work` ask (docked on the asker, spoken, 15 min) whose Allow queues the work
-  to the target with `replyTo`, and the turn's final text goes back (`settleReplyBack`). The page: the
-  asker's `session_ask` card (`peerRef`, `settledAt`) holds the exchange; the asked session gets no
-  card, a `PeerRun` in `Session.peerRuns` (`state/peer-runs.ts`, ten kept, memory only) shown in its
-  side panel, whose steps come live as `session_fork_item` (`createForkSteps`: text before a call, the
-  call, failed results only; crosses from remotes). Tells and allowed work carry `from.requestId`:
-  `sendNow` marks the card `delivered`, and `settleLeftQueues` (run after every input) marks one that
-  left a queue unsent `failed` (`state/peer-cards.ts`). A tell is a
-  queued message with `from` (`QueuedMessage.from`, the peer note, never `isDevelopersMessage`). A
-  secret opens a held `secret` ask; Allow → `secret_transfer` to the target's machine, which reads it
-  and sends the bytes beside the state (`SecretMessage` on the link, `deliverSecret` on the main) into
-  a 0600 temp file under `voiceos/secrets/<ref>/` (gone when the session stops, swept after 24 h);
+  MCP server `voiceos` (`ask_session`, `request_secret`, `open_task`, and `search_files` —
+  `peer-search.ts`, Voice OS's own read-only search, since Claude Code no longer ships Grep/Glob; a
+  task's session also `set_status`, `ask_main`, `hand_over`; constant names and descriptions,
+  `alwaysLoad`, in `allowedTools`), built fresh per query by `SessionAskBridge.serverFor` and
+  carried in `QueryLaunch.peerServer`, so forks declare the same tools and keep the prompt cache
+  (their hooks deny every call but `search_files`). An ask, a secret or a new task is reported as
+  `session_ask_requested` and its tool call waits (190 s) for `session_ask_answered`; the main's
+  reducer decides the name (asker's machine first, else a refusal listing candidates), the limit
+  (3 per turn) and the asker's `session_ask` card. An ask (`toMain`: the asker's own main session)
+  runs a read-only fork on the target's machine (`session_fork` → `runSessionAskFork`, secret paths
+  denied by `decideForkTool`) → `session_fork_settled`; `needs_work` answers "open a task there" —
+  there is no held work ask, no `tell_session`, no peer note on queued words (all gone in 8.0). The
+  asked session shows a `PeerRun` (`state/peer-runs.ts`). `open_task` becomes a `crew_task` effect
+  (`task add … --from=<asker as that machine names it>`). A secret opens a held `secret` ask; Allow
+  → `secret_transfer` to the target's machine, which reads it and sends the bytes beside the state
+  into a 0600 temp file under `voiceos/secrets/<ref>/` (gone when the session stops, swept after 24 h);
   only the path reaches the asker. Handed-over files cross machines as `attachment_chunk`s both ways.
+- **Tasks in Voice OS** (`shared/tasks.ts`, `state/tasks.ts`, `sessions/task-run.ts`,
+  `crew/task-effects.ts`): a task's session is `<ref>#<n>` (`splitRef(...).task`, `baseRef` strips
+  it before crew calls and dev reads), a `Session` outside `state.order` and the active set;
+  `canRun` takes it while its workstream is known. Tasks ride on the worktrees list
+  (`WorktreeInfo.tasks`, from `task ls --all --json`, with `root`/`isRepoless` from `ls workstreams
+  --json`) into `state.tasks`, so remotes report theirs unchanged. Every action is a `crew_task`
+  effect (a typed `SetupCommand`, run on the workstream's machine) answered by `crew_task_done`.
+  The manager claims (`task start --owner=<pid> --json`) before Claude starts, in the workstream
+  folder, with `CREW_TASK`, `maxBudgetUsd` = what is left, SDK hooks WorktreeCreate/Remove → `crew
+  task worktree …` and a PreToolUse `refuseInTask` (installs, `crew dev`); each turn writes
+  `--spent-run`, a stop `task stop`. A closed task owing a report to another machine is delivered by
+  the main (`deliverReports`: `task add … --about --about-closed --done` there, then `task set
+  --reported`; `reportsInFlight` and crew's `--about-closed` dedupe keep it once).
 - A workspace with no `worktrees` predates 2.0. It keeps flat paths and a bare slug until
   `crew migrate` runs; `crew add worktree` is the one thing that refuses it.
 

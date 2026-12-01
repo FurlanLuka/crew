@@ -34,6 +34,11 @@ describe('isActive / canRun', () => {
 		['store-front/wrk1', ['store-front/main'], false, false],
 		['vm1:store/main', ['vm1:store/main'], true, true],
 		['vm1:store/main', [], false, false],
+		// A task runs when it is started, its workstream known; never part of the active set's voice.
+		['store-front/main#3', [], false, true],
+		['vm1:store/main#2', [], false, true],
+		['store-front/main#3', ['store-front/main#3'], true, true],
+		['gone/main#1', [], false, false],
 	])('%s with the set %j → active %p, runs %p', (ref, active, isRefActive, isRunnable) => {
 		const state = withActive(active as string[]);
 

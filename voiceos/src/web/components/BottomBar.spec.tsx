@@ -154,7 +154,7 @@ describe('BottomBar', () => {
 							id: 'q2',
 							text: 'heads up',
 							at: 2,
-							from: { ref: 'checkout-api/main', label: 'checkout' },
+							info: 'task #3',
 						},
 					],
 					...patch,
@@ -162,17 +162,17 @@ describe('BottomBar', () => {
 			},
 		});
 
-		it('folded into the box as "2 queued", saying one came from another session; no list above it', () => {
+		it('folded into the box as "2 queued", saying one came from a task; no list above it', () => {
 			const html = render(withQueue());
 
-			expect(html).toContain('aria-label="2 queued, from checkout"');
+			expect(html).toContain('aria-label="2 queued, from task #3"');
 			expect(html).toContain('<b class="qchip-n">2</b> queued');
 			expect(html.indexOf('qchip')).toBeGreaterThan(html.indexOf('vo-composer'));
 			expect(html).not.toContain('aria-label="queued"');
 			expect(html).not.toContain('also update the changelog');
 		});
 
-		it('only your own words queued → no mark from another session', () => {
+		it('only your own words queued → no mark from a task', () => {
 			const html = render(
 				withQueue({ queue: [{ id: 'q1', text: 'also update the changelog', at: 1 }] }),
 			);
@@ -185,7 +185,7 @@ describe('BottomBar', () => {
 			const html = render(withQueue({}, []));
 
 			expect(html).toContain('isn&#x27;t active');
-			expect(html).toContain('aria-label="2 queued, from checkout"');
+			expect(html).toContain('aria-label="2 queued, from task #3"');
 		});
 
 		it('nothing queued → no chip', () =>
