@@ -307,8 +307,8 @@ func readRaw(path string) (map[string]json.RawMessage, error) {
 	return raw, nil
 }
 
-// ErrUnreadable is a task file that cannot be read or parsed: nothing in it
-// can be rewritten.
+// ErrUnreadable is a task file that will not parse: nothing in it can be
+// rewritten, now or later.
 var ErrUnreadable = errors.New("task file unreadable")
 
 // RenameRefsIn points every task of slug's file that names from (or
@@ -325,8 +325,10 @@ func RenameRefsIn(slug dev.Slug, from, to string) error {
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
+	// An I/O error (EACCES, EMFILE, EIO) may pass: returned as itself, the
+	// rename stays pending. Only a file that will not parse is unreadable.
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrUnreadable, err)
+		return err
 	}
 	out, changed, err := renameRawRefs(data, from, to)
 	if err != nil {

@@ -1,6 +1,7 @@
 package task
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -447,5 +448,18 @@ func TestRenameRefsIn_KeepsUnknownFields(t *testing.T) {
 		if !strings.Contains(strings.ReplaceAll(strings.ReplaceAll(string(data), " ", ""), "\n", ""), want) {
 			t.Errorf("missing %s in %s", want, data)
 		}
+	}
+}
+
+// Only a file that will not parse is ErrUnreadable; an I/O error is itself.
+func TestRenameRefsIn_IOErrorIsNotUnreadable(t *testing.T) {
+	config.ConfigDir = t.TempDir()
+	os.MkdirAll(Path("ws--dir"), 0o755) // reading a folder fails with EISDIR
+	if err := RenameRefsIn("ws--dir", "ws/a", "ws/b"); err == nil || errors.Is(err, ErrUnreadable) {
+		t.Errorf("i/o: %v", err)
+	}
+	os.WriteFile(Path("ws--torn"), []byte("{torn"), 0o644)
+	if err := RenameRefsIn("ws--torn", "ws/a", "ws/b"); !errors.Is(err, ErrUnreadable) {
+		t.Errorf("torn: %v", err)
 	}
 }

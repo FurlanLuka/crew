@@ -98,61 +98,25 @@ describe('refuseInTask', () => {
 		'crew task start store-front/main#3 --owner=1 --rounds=99',
 		'crew --json task set store-front/main#3 --budget=50',
 		'git status && crew task set store-front/main#3 --spent-run=0',
-		// CREW_TASK unset or replaced: whatever runs is outside the task's rules.
-		'env -u CREW_TASK crew task set store-front/main#3 --budget=50',
-		'env -uCREW_TASK crew dev start store-front/main',
-		'env --unset=CREW_TASK crew task ls',
 		'env -i PATH=/usr/bin crew task set store-front/main#3 --status=done',
-		'CREW_TASK= crew task set store-front/main#3 --budget=50',
-		'CREW_TASK=store-front/main#1 crew task set store-front/main#1 --status=done',
-		'export CREW_TASK=other/main#1',
-		'unset CREW_TASK; crew task set store-front/main#3 --budget=50',
-		'command env --unset CREW_TASK crew task ls',
-		'FOO=1 CREW_TASK=x crew task ls',
-		'CREW_TASK=other/main#1',
 		// Behind wrappers and shell keywords.
 		'time crew task set store-front/main#3 --budget=50',
 		'nohup crew task start store-front/main#3',
 		'timeout 30 crew task stop store-front/main#3',
 		'timeout -s KILL 30 crew task stop store-front/main#3',
 		'nice crew task set store-front/main#3 --rounds=9',
-		'nice -n 5 env -u CREW_TASK crew task ls',
-		'eval "unset CREW_TASK"',
-		'{ unset CREW_TASK',
-		'if true; then unset CREW_TASK',
-		'for x in 1; do CREW_TASK= crew task ls',
-		'! env -u CREW_TASK crew task ls',
-		'export -n CREW_TASK',
-		'declare -x CREW_TASK=other/main#1',
-		'typeset -x CREW_TASK=other/main#1',
-		'declare +x CREW_TASK',
-		'typeset +x CREW_TASK',
-		'local CREW_TASK=x',
-		'local CREW_TASK',
-		'declare CREW_TASK',
-		'typeset CREW_TASK',
-		'declare -x CREW_TASK',
-		'if CREW_TASK=other crew task close x#1',
-		'elif CREW_TASK= crew task ls',
-		'while unset CREW_TASK',
-		'until env -u CREW_TASK crew task ls',
 		'exec -a name env -i crew task ls',
 		// The claim is Voice OS's.
 		'crew task start store-front/main#3 --owner=1',
 		'crew task stop store-front/main#3',
 		'crew --json task stop store-front/main#3 --idle',
-		'sh -c "unset CREW_TASK && crew task ls"',
-		'declare +p CREW_TASK',
 		'exec -c crew task ls',
 		'env -u HOME -i crew task ls',
 		'env -iv crew task ls',
 		'exec -l -c crew task ls',
 		'exec -a x -c crew task ls',
 		'exec -lc crew task ls',
-		'env -uCREW_TASK crew task ls',
-		'export CREW_TASK=other/main#1',
-		'bash -c "FOO=1 CREW_TASK= crew task ls"',
-	])("%s → refused: a task's limits and CREW_TASK are not its own", (command) => {
+	])("%s → refused: a task's own limits and claim are not its to change", (command) => {
 		expect(readKind(refuseInTask(command))).toBe(TASK_OWN_REFUSAL);
 	});
 
@@ -207,22 +171,9 @@ describe('refuseInTask', () => {
 		'cargo build',
 		'crew task set store-front/main#3 --status=waiting',
 		'crew task set store-front/main#3 --summary="budget is fine" --fact=PR=#4',
-		'echo $CREW_TASK',
-		'echo "$CREW_TASK"',
-		'echo ${CREW_TASK}',
-		'env | grep CREW_TASK',
-		'printenv | grep -i CREW_TASK',
-		'declare -pF CREW_TASK',
-		'typeset -Xp CREW_TASK',
-		'declare -x -p CREW_TASK',
 		'env | grep CREW',
 		'grep -i env .env.example',
-		'printenv CREW_TASK',
 		'export PATH=$PATH:/opt/bin',
-		'export CREW_TASK',
-		'declare -p CREW_TASK',
-		'typeset -p CREW_TASK',
-		'readonly CREW_TASK',
 		'command -v pnpm',
 		'command -V yarn',
 		'if command -v npm',
@@ -250,15 +201,6 @@ describe('refuseInTask', () => {
 		'npm run lint',
 		'bundle exec rspec',
 		'',
-		// CREW_TASK read, searched for or quoted as data: nothing changes it.
-		'rg -n CREW_TASK src',
-		'grep -rn "unset CREW_TASK" docs',
-		'cat .env | grep -v CREW_TASK=',
-		'eval "echo $CREW_TASK"',
-		'grep -rn CREW_TASK .',
-		'echo $CREW_TASK > /tmp/x',
-		'rg -n "CREW_TASK" src',
-		'git commit -m "drop sudo; fix CREW_TASK refusal"',
 		'kubectl exec -c app pod -- ls',
 		'echo "sudo is refused" | tee notes.txt',
 		'env -u HOME crew task ls',
@@ -270,17 +212,7 @@ describe('refuseInTask', () => {
 		it.each([
 			// Quoted values: the name= before the quote is what assigns.
 			['NODE_ENV="production" npm install', IN_TASK_REFUSAL],
-			['CREW_TASK="" crew task ls', TASK_OWN_REFUSAL],
-			["CREW_TASK='x' crew task ls", TASK_OWN_REFUSAL],
 			// Builtins read by their arguments' text, quoted or not.
-			['export CREW_TASK="x"', TASK_OWN_REFUSAL],
-			['unset "CREW_TASK"', TASK_OWN_REFUSAL],
-			['CREW_TASK+=x crew task ls', TASK_OWN_REFUSAL],
-			['read CREW_TASK < /tmp/x', TASK_OWN_REFUSAL],
-			['printf -v CREW_TASK x', TASK_OWN_REFUSAL],
-			['mapfile CREW_TASK < /tmp/x', TASK_OWN_REFUSAL],
-			['readarray -t CREW_TASK < /tmp/x', TASK_OWN_REFUSAL],
-			['for CREW_TASK in x; do crew task ls; done', TASK_OWN_REFUSAL],
 			// A backslash, a heredoc, a substitution: read strictly.
 			['echo \\"; sudo ls; echo \\"', ROOT_REFUSAL],
 			['cat <<EOF\nhi\nEOF\nsudo ls', ROOT_REFUSAL],
@@ -289,12 +221,10 @@ describe('refuseInTask', () => {
 			['echo "unbalanced; sudo ls', ROOT_REFUSAL],
 			['env -S "sudo ls"', ROOT_REFUSAL],
 			// A string run as a command beside unread shell: refused outright.
-			['env --split-string "unset CREW_TASK" true', STRING_COMMAND_REFUSAL],
 			['bash -c "npm install"; echo a\\ b', STRING_COMMAND_REFUSAL],
 			['env -S "npm install"', STRING_COMMAND_REFUSAL],
 			['env -S"npm install"', STRING_COMMAND_REFUSAL],
 			['env -Snpm true', STRING_COMMAND_REFUSAL],
-			['env --split-string=npm true', STRING_COMMAND_REFUSAL],
 			['sh -c "git status" `date`', STRING_COMMAND_REFUSAL],
 			// Root still wins over the string and the hint.
 			['bash -c "ls"; sudo ls; echo a\\ b', ROOT_REFUSAL],
@@ -313,16 +243,9 @@ describe('refuseInTask', () => {
 			'git commit -m "it\'s done"',
 			'cat <<EOF\nhello\nEOF',
 			'echo $(git rev-parse HEAD)',
-			'grep -rn "CREW_TASK" src | head',
 			'env -C /tmp ls',
 			'env --chdir=/tmp ls',
 			'NODE_ENV="production" npm test',
-			// A value or a message that mentions CREW_TASK names no variable of it.
-			'export MSG="CREW_TASK is fine"',
-			'local note="about CREW_TASK"',
-			'echo "unset CREW_TASK"',
-			"git commit -m 'unset CREW_TASK && npm install'",
-			'printf "CREW_TASK is %s" x',
 		])('%s → still allowed', (command) => {
 			expect(refuseInTask(command)).toBeNull();
 		});
@@ -335,12 +258,64 @@ describe('refuseInTask', () => {
 			['backticks', 'echo `date`', true],
 			['an append', 'X+=1', true],
 			['an odd quote', 'echo "x', true],
-			['a writer with CREW_TASK', 'read CREW_TASK', true],
-			['a writer of another name, CREW_TASK in its value', 'export MSG="CREW_TASK"', false],
-			['CREW_TASK quoted as data', 'echo "unset CREW_TASK"', false],
 			['a writer without it', 'read line', false],
 		])('isUnmodelled: %s', (_, command, isStrict) => {
 			expect(isUnmodelled(command)).toBe(isStrict);
+		});
+	});
+
+	describe('CREW_TASK: refused wherever its text appears, but for four plain reads', () => {
+		it.each([
+			'CREW_TASK=x crew task ls',
+			'unset CREW_TASK',
+			'export CREW_TASK=other/main#1',
+			'env -u CREW_TASK crew task ls',
+			'declare -n ref=CREW_TASK',
+			'printf -vCREW_TASK x',
+			'CREW_TASK[0]=x crew task ls',
+			'let CREW_TASK=1',
+			'getopts ab CREW_TASK',
+			'select CREW_TASK in a b; do break; done',
+			'(( CREW_TASK = 1 ))',
+			'export CREW_TASK',
+			'declare -p CREW_TASK',
+			// Only a mention: still refused, with the way to commit such text.
+			'git commit -m "fix CREW_TASK refusal"',
+			'rg -n CREW_TASK src',
+			'echo $CREW_TASK > /tmp/x',
+		])('%s → refused, with the git commit -F hint', (command) => {
+			expect(refuseInTask(command)).toBe(`${TASK_OWN_REFUSAL}${STRICT_HINT}`);
+		});
+
+		it.each(['echo $CREW_TASK', 'echo "$CREW_TASK"', 'echo ${CREW_TASK}', 'printenv CREW_TASK'])(
+			'%s → allowed: only read',
+			(command) => {
+				expect(refuseInTask(command)).toBeNull();
+			},
+		);
+
+		it('root still wins over it', () => {
+			expect(refuseInTask('sudo env -u CREW_TASK ls')).toBe(ROOT_REFUSAL);
+		});
+	});
+
+	describe('the strict reading reads a string command by its command word', () => {
+		it.each([
+			['/usr/bin/env -S "npm install" \\', STRING_COMMAND_REFUSAL],
+			['bash -c "ls" \\', STRING_COMMAND_REFUSAL],
+		])('%s → refused', (command, refusal) => {
+			expect(readKind(refuseInTask(command))).toBe(refusal);
+		});
+
+		it.each(['grep -c bash $(ls)', 'echo bash -c x \\', 'git log -S env $(git rev-parse HEAD)'])(
+			'%s → allowed',
+			(command) => {
+				expect(refuseInTask(command)).toBeNull();
+			},
+		);
+
+		it('a hint from a command read inside another is kept, once', () => {
+			expect(refuseInTask('eval "npm install \\\\ x"')).toBe(`${IN_TASK_REFUSAL}${STRICT_HINT}`);
 		});
 	});
 });

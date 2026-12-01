@@ -365,13 +365,16 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 	}
 	out.Task = t
 	if t.Report != nil && t.Report.Pending {
+		// What it owed when it closed: the record read again below may have
+		// been reopened meanwhile and owe nothing.
+		owed := t.Report.To
 		to, err := deliverReport(tr, t)
 		if errors.Is(err, errSenderGone) {
 			// A sender that looks gone may be a rename stopped before its refs
 			// moved: finish it first, then deliver to the name it has now.
 			to, err = retryAfterRename(tr, t, err)
-			if latest, lerr := ShowTask(tr); lerr == nil {
-				out.Task, t = latest, latest
+			if latest, lerr := showTask(tr); lerr == nil {
+				out.Task = latest
 			}
 		}
 		switch {
@@ -379,9 +382,9 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 			out.Reported = to
 		case errors.Is(err, errSenderGone):
 			// Nowhere to deliver it, ever: done with, said once here.
-			out.Undelivered = fmt.Sprintf("%s is gone, so the report was not left anywhere", t.Report.To)
+			out.Undelivered = fmt.Sprintf("%s is gone, so the report was not left anywhere", owed)
 		default:
-			debug.Log("task", "%s report to %s left pending: %v", tr, t.Report.To, err)
+			debug.Log("task", "%s report to %s left pending: %v", tr, owed, err)
 			return out, nil
 		}
 		delivered, err := UpdateTask(tr, func(t *task.Task) error {
@@ -406,18 +409,23 @@ func retryAfterRename(tr TaskRef, t task.Task, gone error) (string, error) {
 		return "", gone
 	}
 	found, err := finishRenamesOf(sender.Ref)
-	switch {
-	case !found:
-		return "", gone
-	case err != nil:
+	if found && err != nil {
 		return "", fmt.Errorf("a rename of %s is pending: %w", sender.Ref, err)
 	}
-	latest, err := ShowTask(tr)
+	// Read again: the rename just finished, or one that finished entirely
+	// since the first read, has pointed the report at the new name.
+	latest, err := showTask(tr)
 	if err != nil || latest.Report == nil {
+		return "", gone
+	}
+	if !found && latest.Report.To == t.Report.To {
 		return "", gone
 	}
 	return deliverReport(tr, latest)
 }
+
+// showTask is ShowTask; a var so a test can stand in a concurrent change.
+var showTask = ShowTask
 
 // closeScratch is the disk half of a close: the copy to the trash, then each
 // repo's branch by task.BranchesToDelete.

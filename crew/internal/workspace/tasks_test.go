@@ -820,3 +820,40 @@ func TestFinishRename_NamesTheFailingFileAndSkipsTornOnes(t *testing.T) {
 		t.Error("the mark stayed")
 	}
 }
+
+// A rename that finished entirely between the close's first read and its
+// retry left no mark: the report still goes to the name on record now.
+func TestRetryAfterRename_ARenameThatFinishedMeanwhile(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	tr := TaskRef{Ref: main, N: tk.N}
+	UpdateTask(tr, func(t *task.Task) error { return task.Close(t, t.Created) })
+	stale, _ := ShowTask(tr)
+	to, _, err := RenameWorktree(other, "renamed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := retryAfterRename(tr, stale, errSenderGone)
+	if err != nil || got != to.String() {
+		t.Errorf("%q %v", got, err)
+	}
+}
+
+// A task reopened while its close was delivering owes nothing any more: the
+// close settles without a panic and says what it owed when it closed.
+func TestCloseTask_ReopenedMeanwhile(t *testing.T) {
+	main, _ := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: "ws/gone"})
+	tr := TaskRef{Ref: main, N: tk.N}
+	prev := showTask
+	showTask = func(tr TaskRef) (task.Task, error) {
+		got, err := prev(tr)
+		got.Report, got.Closed = nil, nil
+		return got, err
+	}
+	t.Cleanup(func() { showTask = prev })
+	res, err := CloseTask(tr)
+	if err != nil || !strings.Contains(res.Undelivered, "ws/gone is gone") {
+		t.Errorf("%+v %v", res, err)
+	}
+}
