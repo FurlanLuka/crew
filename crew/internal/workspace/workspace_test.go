@@ -397,7 +397,11 @@ func TestLoad_LegacyRoleIgnoredAndDropped(t *testing.T) {
 	if _, err := Resolve(Ref{Workspace: "ws"}); err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	if err := Update("ws", func(*Workspace) error { return nil }); err != nil {
+	// A pre-8.0 file holds writes until the migration has run.
+	if err := Update("ws", func(*Workspace) error { return nil }); err != ErrMigrationPending {
+		t.Fatalf("a write before the migration: %v", err)
+	}
+	if err := Migrate8(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(config.WorkspaceFile("ws"))

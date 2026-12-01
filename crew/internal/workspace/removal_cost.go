@@ -149,3 +149,22 @@ func ProjectRemovalCost(wsName, projName string) (RemovalCost, error) {
 	}
 	return cost, nil
 }
+
+// RepoRemovalCost is crew rm repo <ref> <repo> --dry-run: that repo's
+// checkout in the one workstream.
+func RepoRemovalCost(ref Ref, projName string) (RemovalCost, error) {
+	res, err := Resolve(ref)
+	if err != nil {
+		return RemovalCost{}, err
+	}
+	paths, err := poolPaths()
+	if err != nil {
+		return RemovalCost{}, err
+	}
+	for _, p := range res.Projects {
+		if p.Name == projName {
+			return RemovalCost{Checkouts: []CheckoutCost{checkoutCost(res.Ref, p, paths[p.Name])}}, nil
+		}
+	}
+	return RemovalCost{}, fmt.Errorf("repo '%s' is not in %s", projName, res.Ref)
+}

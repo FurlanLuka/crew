@@ -66,7 +66,9 @@ type Worktree struct {
 	Dir string `json:"dir,omitempty"`
 	// Title is a repo-less workstream's given name, said where its ref
 	// would read as an id.
-	Title     string            `json:"title,omitempty"`
+	Title string `json:"title,omitempty"`
+	// Created is when a folder workstream was made, kept for the chat shape.
+	Created   string            `json:"created,omitempty"`
 	Overrides map[string]string `json:"overrides,omitempty"`
 	// Ports remembers the port each dev server was bound to, keyed
 	// "project/server", so a worktree keeps its ports across restarts.
@@ -180,6 +182,9 @@ const DefaultWorktree = "main"
 func NameAvailable(name string) error {
 	if err := ValidateName("workspace", name); err != nil {
 		return err
+	}
+	if name == ChatProject {
+		return fmt.Errorf("project name '%s' is reserved — it holds the plain sessions (crew chat add)", name)
 	}
 	if name == CheckWorkspace {
 		// Reserved here, not in ValidateName: check/<project> must still

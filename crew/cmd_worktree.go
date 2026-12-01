@@ -1408,12 +1408,12 @@ func cmdRename() {
 // there is, the ref (bare when the workspace has one worktree), the name.
 // Pure.
 func parseRenameArgs(args []string) (workspace.Ref, string, error) {
-	if len(args) == 0 || args[0] != "worktree" {
+	if len(args) == 0 || (args[0] != "worktree" && args[0] != "workstream") {
 		what := "nothing"
 		if len(args) > 0 {
 			what = "'" + args[0] + "'"
 		}
-		return workspace.Ref{}, "", fmt.Errorf("crew rename takes 'worktree', not %s — crew rename worktree <workspace>/<worktree> <new-name>", what)
+		return workspace.Ref{}, "", fmt.Errorf("crew rename takes 'workstream', not %s — crew rename workstream <project>/<workstream> <new-name>", what)
 	}
 	if len(args) < 3 {
 		return workspace.Ref{}, "", errors.New("a worktree and its new name are needed")

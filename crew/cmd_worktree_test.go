@@ -227,7 +227,7 @@ func TestParseRenameArgs(t *testing.T) {
 		args []string
 		want string
 	}{
-		{nil, "crew rename takes 'worktree'"},
+		{nil, "crew rename takes 'workstream'"},
 		{[]string{"workspace", "ws", "x"}, "not 'workspace'"},
 		{[]string{"worktree", "ws/main"}, "new name are needed"},
 		{[]string{"worktree", "ws/main", "dev", "extra"}, "unexpected argument 'extra'"},

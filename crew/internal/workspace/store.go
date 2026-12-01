@@ -46,6 +46,9 @@ func upgradeMembers(ws *Workspace) {
 // runners write health per project while the list, the page and `crew
 // setup status` read the same file every couple of seconds.
 func Save(ws *Workspace) error {
+	if err := requireMigrated(); err != nil {
+		return err
+	}
 	upgradeMembers(ws)
 	data, err := json.MarshalIndent(ws, "", "  ")
 	if err != nil {

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
+	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
@@ -259,6 +259,9 @@ func AddWorkstream(ref Ref, spec WorkstreamSpec, opts CheckoutOptions) error {
 	if ref.Workspace == CheckWorkspace {
 		return fmt.Errorf("project name '%s' is reserved — it is where crew check project runs", CheckWorkspace)
 	}
+	if ref.Workspace == ChatProject && spec.Dir == "" {
+		return fmt.Errorf("project '%s' holds the plain sessions — crew chat add makes one", ChatProject)
+	}
 	members, overrides, err := workstreamMembers(ref, spec)
 	if err != nil {
 		return err
@@ -339,20 +342,15 @@ func workstreamMembers(ref Ref, spec WorkstreamSpec) ([]WorkspaceProject, map[st
 // addFolderWorkstream records a workstream with no repos: its sessions run
 // in the folder. The folder must exist.
 func addFolderWorkstream(ref Ref, spec WorkstreamSpec) error {
-	dir, err := filepath.Abs(spec.Dir)
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-		return fmt.Errorf("%s is not a folder", spec.Dir)
+	dir, err := ResolveFolder(spec.Dir, home)
+	if err != nil {
+		return err
 	}
-	return Update(ref.Workspace, func(ws *Workspace) error {
-		if err := WorktreeAddRefusal(*ws, ref.Worktree); err != nil {
-			return err
-		}
-		ws.Worktrees = append(ws.Worktrees, Worktree{Name: ref.Worktree, Dir: dir, Title: spec.Title})
-		return nil
-	})
+	return addFolderRecord(ref.Workspace, Worktree{Name: ref.Worktree, Dir: dir, Title: spec.Title, Created: time.Now().UTC().Format(time.RFC3339)})
 }
 
 // jobsFor is one job per name with the same options.

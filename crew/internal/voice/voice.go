@@ -319,6 +319,12 @@ func killSessions(names ...string) {
 	}
 }
 
+// BeforeLaunch runs just before a new server or remote daemon is launched,
+// once the old one is gone: crew's records migrate there, when nothing old
+// can still be reading them. Set by main; what it returns is a warning for
+// the status, never a reason not to start.
+var BeforeLaunch = func() string { return "" }
+
 // Start launches Voice OS unless it already answers, registers its proxy
 // route, and waits until it is healthy.
 func Start() (Status, error) {
@@ -341,6 +347,7 @@ func Start() (Status, error) {
 		debug.Log("voice", "session up but unhealthy — restarting")
 		killSessions(SessionName, LegacySessionName)
 	}
+	launchWarning := BeforeLaunch()
 
 	port, err := pickPort(loadSaved().Port)
 	if err != nil {
@@ -383,6 +390,9 @@ func Start() (Status, error) {
 			warning := <-tlsWarning
 			if warning != "" {
 				debug.Log("voice", "%s", warning)
+			}
+			if launchWarning != "" {
+				warning = strings.TrimSpace(launchWarning + "\n" + warning)
 			}
 			st := Inspect()
 			st.Warning = warning

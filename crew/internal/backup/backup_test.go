@@ -1,0 +1,89 @@
+package backup
+
+import (
+	"net"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/FurlanLuka/crew/crew/internal/config"
+)
+
+func TestKeeps(t *testing.T) {
+	for rel, want := range map[string]bool{
+		"projects.json":                      true,
+		"workspaces/speak.json":              true,
+		"workspaces/speak":                   false,
+		"workspaces/speak/main/speak-api/x":  false,
+		"voiceos/active.json":                true,
+		"voiceos/remote/sessions.json":       true,
+		"voiceos/logs/voiceos.log":           false,
+		"voiceos/remote/media/a.png":         false,
+		"voiceos/secrets/store/x":            false,
+		"tasks/speak--main.json":             true,
+		"tasks/scratch/a3f91c/api/README.md": false,
+		"projects/speak-api/README.md":       false,
+		"trash/1-x":                          false,
+		"bin/voiceos":                        false,
+		"backups/old/manifest.json":          false,
+		"dev-push/dev-abc/crew":              false,
+		"workspaces/speak.json.lock":         false,
+		"debug.log":                          false,
+		"setup/speak--main/speak-api.json":   true,
+		"chats.json":                         true,
+	} {
+		isDir := filepath.Ext(rel) == "" && rel != "trash/1-x" && rel != "bin/voiceos"
+		if got := Keeps(rel, isDir); got != want {
+			t.Errorf("%s (dir %v): %v, want %v", rel, isDir, got, want)
+		}
+	}
+}
+
+func TestTake_CopiesStateAndBinariesOnly(t *testing.T) {
+	config.ConfigDir = t.TempDir()
+	write := func(rel, body string) {
+		p := filepath.Join(config.ConfigDir, filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(body), 0o644)
+	}
+	write("projects.json", "[]")
+	write("workspaces/speak.json", `{"name":"speak"}`)
+	write("workspaces/speak/main/api/file.go", "package x")
+	write("voiceos/active.json", "[]")
+	write("voiceos/logs/voiceos.log", "noise")
+	write("trash/1-api/x", "gone")
+	// A unix socket, as Voice OS's remote daemon leaves one in its folder.
+	sock := filepath.Join(config.ConfigDir, "voiceos", "q.sock")
+	if l, err := net.Listen("unix", sock); err == nil {
+		defer l.Close()
+	}
+	bin := filepath.Join(t.TempDir(), "crew")
+	os.WriteFile(bin, []byte("binary"), 0o755)
+
+	m, err := Take("7.0.6", []string{bin, "/nowhere/voiceos"})
+	if err != nil {
+		t.Fatalf("Take: %v", err)
+	}
+	want := []string{"projects.json", "voiceos/active.json", "workspaces/speak.json"}
+	if len(m.Files) != len(want) {
+		t.Fatalf("files = %v, want %v", m.Files, want)
+	}
+	for i := range want {
+		if m.Files[i] != want[i] {
+			t.Errorf("files[%d] = %s, want %s", i, m.Files[i], want[i])
+		}
+	}
+	if len(m.Binaries) != 1 || m.Binaries[0] != "crew" {
+		t.Errorf("binaries = %v", m.Binaries)
+	}
+	if data, _ := os.ReadFile(StatePath(m.ID, "workspaces/speak.json")); string(data) != `{"name":"speak"}` {
+		t.Errorf("copied %q", data)
+	}
+	listed, _ := List()
+	if len(listed) != 1 || listed[0].ID != m.ID || listed[0].Version != "7.0.6" {
+		t.Errorf("list = %+v", listed)
+	}
+	if _, err := Read("../x"); err == nil {
+		t.Error("a path in the id should be refused")
+	}
+}

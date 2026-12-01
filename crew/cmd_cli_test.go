@@ -31,8 +31,11 @@ func cliConfig(t *testing.T) string {
 	// The import plan scans home for checkouts: never the developer's.
 	t.Setenv("HOME", filepath.Join(tmp, "home"))
 	trash.DisableSweepForTest(t)
+	prevUp := serverUp
+	serverUp = func() bool { return false }
 	t.Cleanup(func() {
 		config.ConfigDir, config.WorkspacesDir, config.ProjectsDir, config.TrashDir = prev[0], prev[1], prev[2], prev[3]
+		serverUp = prevUp
 	})
 	return tmp
 }

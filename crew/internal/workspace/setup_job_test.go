@@ -271,7 +271,11 @@ func TestRunner_SmokeNotStarted(t *testing.T) {
 	project.Add(project.Project{Name: "api", Path: t.TempDir()})
 	project.AddDevServer("api", project.DevServer{Name: "api", Port: 3000, Command: "sleep 30"})
 	r, _ = NewRunner(ref, ProjectJob{Project: "api", Smoke: true})
-	Update("ws", func(ws *Workspace) error { ws.Worktrees = nil; ws.LegacyProjects = []WorkspaceProject{{Name: "api"}}; return nil })
+	Update("ws", func(ws *Workspace) error {
+		ws.Worktrees = nil
+		ws.LegacyProjects = []WorkspaceProject{{Name: "api"}}
+		return nil
+	})
 	if err := r.Run(); err != nil {
 		t.Fatal(err)
 	}
