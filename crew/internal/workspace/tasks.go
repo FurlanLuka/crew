@@ -6,8 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/project"
@@ -596,7 +598,7 @@ func sessionOpenError(names ...string) error {
 // the record names the workstream it is a rename under way, left alone; an
 // old name that is a workstream again keeps its refs, the stale mark alone
 // goes. Idempotent. Reports whether it changed anything.
-func finishRename(ref Ref, f *task.File) bool {
+func finishRename(ref Ref, f *task.File) (changed bool) {
 	if f.MovedFrom == "" || f.MovedFrom == ref.Slug() {
 		return false
 	}
@@ -609,32 +611,64 @@ func finishRename(ref Ref, f *task.File) bool {
 	}
 	switch err := senderHere(old); {
 	case errors.Is(err, errSenderGone):
-		renameTaskRefs(old, ref)
+		changed = true
+		if !renameTaskRefs(old, ref) {
+			// The mark stays: the next read tries the files again.
+			return changed
+		}
 	case err != nil:
 		// Not known whether the old name is gone: decide on a later read.
-		debug.Log("task", "%s: rename from %s not finished, its record unreadable: %v", ref, old, err)
+		logOnce(ref.String()+"|"+string(f.MovedFrom), err.Error(), func() {
+			debug.Log("task", "%s: rename from %s not finished, its record %s unreadable: %v", ref, old, config.WorkspaceFile(old.Workspace), err)
+		})
 		return false
 	default:
 		debug.Log("task", "%s: dropped the moved mark from %s — %s is a workstream again, so tasks naming it were left alone", ref, old, old)
 	}
 	if err := task.FinishMove(ref.Slug()); err != nil {
 		debug.Log("task", "%s: moved mark not cleared: %v", ref, err)
-		return false
+		return changed
 	}
 	return true
+}
+
+// logged keeps what logOnce last said per key: Voice OS reads the tasks
+// every few seconds, and a record that stays unreadable is one line.
+var (
+	loggedMu sync.Mutex
+	logged   = map[string]string{}
+)
+
+// logOnce runs log the first time key is seen with this value, and again
+// only when the value changes.
+func logOnce(key, value string, log func()) {
+	loggedMu.Lock()
+	defer loggedMu.Unlock()
+	if logged[key] == value {
+		return
+	}
+	logged[key] = value
+	log()
 }
 
 // renameTaskRefs points every local task that names a renamed workstream —
 // its sender, the report it owes, the task a report is of — at the new
 // name, each file under its own lock; else a report owed to it would find
-// its sender gone. A file with nothing to change is never written.
-func renameTaskRefs(from, to Ref) {
+// its sender gone. A file with nothing to change is never written. Reports
+// whether every file was done.
+func renameTaskRefs(from, to Ref) bool {
+	ok := true
 	for _, slug := range task.Slugs() {
-		if err := task.RenameRefsIn(slug, from.String(), to.String()); err != nil {
+		if err := renameRefsIn(slug, from.String(), to.String()); err != nil {
 			debug.Log("task", "rename: tasks of %s still name %s: %v", slug, from, err)
+			ok = false
 		}
 	}
+	return ok
 }
+
+// renameRefsIn is task.RenameRefsIn; a var so a test can fail one file.
+var renameRefsIn = task.RenameRefsIn
 
 // OpenTasks counts a workstream's tasks that are not closed.
 func OpenTasks(ref Ref) int {

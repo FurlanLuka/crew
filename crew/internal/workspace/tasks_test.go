@@ -1,6 +1,8 @@
 package workspace
 
 import (
+	"errors"
+	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"os"
 	osexec "os/exec"
 	"path/filepath"
@@ -533,6 +535,9 @@ func TestRename_TornTaskFileRefusedAndMarkCleared(t *testing.T) {
 // rename whose record write fails leaves them naming the old one.
 func TestRename_RefsFollowOnlyTheRecord(t *testing.T) {
 	main, other := taskStream(t)
+	if os.Geteuid() == 0 {
+		t.Skip("root writes through a read-only folder")
+	}
 	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
 	os.Chmod(config.WorkspacesDir, 0o555)
 	t.Cleanup(func() { os.Chmod(config.WorkspacesDir, 0o755) })
@@ -665,10 +670,72 @@ func TestFinishRename_OnlyOnAGoneName(t *testing.T) {
 		t.Error("the mark went")
 	}
 
+	// Gone now: one file that will not take the rewrite keeps the mark for
+	// the next read, which finishes it.
 	os.Remove(config.WorkspaceFile("zz"))
-	os.Chmod(config.TasksDir(), 0o555)
-	t.Cleanup(func() { os.Chmod(config.TasksDir(), 0o755) })
-	if finishRename(other, f) {
-		t.Error("a mark that could not be cleared counted as finished")
+	prev := renameRefsIn
+	renameRefsIn = func(slug dev.Slug, from, to string) error {
+		if slug == main.Slug() {
+			return errors.New("disk full")
+		}
+		return prev(slug, from, to)
+	}
+	if !finishRename(other, f) {
+		t.Error("a rewrite that ran was not reported as a change")
+	}
+	if f, _ := task.Load(other.Slug()); f.MovedFrom != "zz--a" {
+		t.Error("the mark went with a file not rewritten")
+	}
+	renameRefsIn = prev
+	if !finishRename(other, f) {
+		t.Error("the retry did nothing")
+	}
+	if f, _ := task.Load(other.Slug()); f.MovedFrom != "" {
+		t.Error("the mark stayed after the retry")
+	}
+	if shown, _ := ShowTask(TaskRef{Ref: main, N: tk.N}); shown.From != other.String() {
+		t.Errorf("from = %s", shown.From)
+	}
+}
+
+// An unreadable old record is logged once, and again only when what is
+// wrong with it changes.
+func TestLogOnce(t *testing.T) {
+	n := 0
+	for _, v := range []string{"torn", "torn", "torn", "gone", "gone"} {
+		logOnce("ws/a|ws--b", v, func() { n++ })
+	}
+	if n != 2 {
+		t.Errorf("logged %d times", n)
+	}
+}
+
+// A rename whose ref rewrite failed on one file keeps the moved mark, and
+// the next read of its tasks finishes it.
+func TestRename_FailedRewriteRetriesOnRead(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	addTask(t, other, "mine")
+	prev := renameRefsIn
+	renameRefsIn = func(slug dev.Slug, from, to string) error {
+		if slug == main.Slug() {
+			return errors.New("disk full")
+		}
+		return prev(slug, from, to)
+	}
+	to, _, err := RenameWorktree(other, "renamed")
+	renameRefsIn = prev
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := task.Load(to.Slug()); f.MovedFrom != other.Slug() {
+		t.Fatalf("mark = %q", f.MovedFrom)
+	}
+	ListTasks(to)
+	if shown, _ := ShowTask(TaskRef{Ref: main, N: tk.N}); shown.From != to.String() {
+		t.Errorf("from = %s", shown.From)
+	}
+	if f, _ := task.Load(to.Slug()); f.MovedFrom != "" {
+		t.Error("the mark stayed")
 	}
 }

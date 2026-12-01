@@ -523,7 +523,7 @@ until it restarts.
   effect (a typed `SetupCommand`, run on the workstream's machine) answered by `crew_task_done`.
   The manager claims (`task start --owner=<pid> --json`) before Claude starts, in the workstream
   folder, with `CREW_TASK`, `maxBudgetUsd` = what is left, SDK hooks WorktreeCreate/Remove → `crew
-  task worktree …` and a PreToolUse `refuseInTask` (installs, `crew dev`); each turn writes
+  task worktree …` and a PreToolUse `refuseInTask` (installs, `crew dev`, root — `sudo`, `doas`, `su`, `pkexec`, `run0` — and any change to `CREW_TASK`; a nudge, not a boundary, like crew's own `CREW_TASK` refusals); each turn writes
   `--spent-run`, a stop `task stop`. A closed task owing a report to another machine is delivered by
   the main (`deliverReports`: `task add … --about --about-closed --done` there, then `task set
   --reported`; `reportsInFlight` and crew's `--about-closed` dedupe keep it once). By voice the

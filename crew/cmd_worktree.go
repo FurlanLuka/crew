@@ -1420,14 +1420,11 @@ func cmdRename() {
 var remoteRunning = voice.RemoteRunning
 
 // isRemote is whether this machine is a remote a main drives: its daemon
-// runs, or its own folder (~/.crew/voiceos/remote/) says it has been one —
-// a daemon stopped for the moment still has the main's tasks naming it.
+// runs, or its record (~/.crew/voiceos/remote/daemon.json) says one died
+// without shutting down. A machine that once ran crew server remote and
+// stopped it cleanly is not one.
 func isRemote() bool {
-	if remoteRunning() {
-		return true
-	}
-	info, err := os.Stat(voice.RemoteDir())
-	return err == nil && info.IsDir()
+	return remoteRunning() || voice.RemoteRecorded()
 }
 
 // remoteReportsOwed is when a rename warns about other machines' tasks: a

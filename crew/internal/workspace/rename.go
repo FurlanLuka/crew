@@ -88,9 +88,12 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	}
 	// Only now is the new name the workstream's: what names the old one
 	// follows, and the moved file is no longer a rename in progress.
-	renameTaskRefs(from, to)
-	if err := task.FinishMove(to.Slug()); err != nil {
-		debug.Log("task", "rename: %s's moved mark not cleared: %v", to, err)
+	// A file not rewritten keeps the mark, so the next read of the tasks
+	// tries again (finishRename).
+	if renameTaskRefs(from, to) {
+		if err := task.FinishMove(to.Slug()); err != nil {
+			debug.Log("task", "rename: %s's moved mark not cleared: %v", to, err)
+		}
 	}
 	return to, members, nil
 }

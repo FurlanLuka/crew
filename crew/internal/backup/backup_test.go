@@ -103,6 +103,9 @@ func TestTake_SameSecondGetsItsOwnFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if os.Geteuid() == 0 {
+		t.Skip("root reads through an unreadable folder")
+	}
 	// The second walks into an unreadable folder and fails.
 	bad := filepath.Join(config.ConfigDir, "voiceos")
 	os.MkdirAll(filepath.Join(bad, "x"), 0o755)

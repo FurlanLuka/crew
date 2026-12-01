@@ -10,9 +10,9 @@ import type { CrewRunResult, CrewRunner } from '../crew/adapter.js';
 import { readCrewReason } from '../crew/reason.js';
 import { createLogger } from '../log.js';
 import { recordCostTotal } from './registry.js';
+import { TASK_ENV } from './task-shell.js';
 import {
 	BUDGET_STOP_SUMMARY,
-	TASK_ENV,
 	TASK_HOOK_COMMANDS,
 	addCostTotal,
 	readRunSpent,

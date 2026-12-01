@@ -452,7 +452,9 @@ install, no ports; servers and installs belong to the main session). It is `<ref
 developer), `done`. A task opened from another workstream's session reports back there as a done
 task when it closes; a report starts nothing. A task session has `CREW_TASK=<ref>#<n>` and cannot
 change its own `--budget`, `--rounds`, `--spent-run`, `--about`, `--reported` or `--attached` — a
-nudge, not a boundary (the agent could edit the file). Text limits: title 200 characters, summary
+nudge, not a boundary (the agent could edit the file). Voice OS also refuses a task session installs,
+`crew dev`, root (`sudo`, `doas`, `su`, `pkexec`, `run0`) and any change to `CREW_TASK` — the same
+kind of nudge. Text limits: title 200 characters, summary
 1000, body 20000, fact label 40, value 300, 20 facts; a title or fact is one line. A round is a
 fresh start: `task start --resume` (the next words after an idle release) counts none. While
 Voice OS has a task's session open (`task set --attached=<pid>`), `task close`, `rm workstream`,
