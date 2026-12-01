@@ -584,7 +584,7 @@ const DoneStep = ({ ctx, summary }: { ctx: SetupContext; summary: DoneSummary })
 				ref={boardRef}
 				type="button"
 				className={`launch-choice ${first ? '' : 'last'}`}
-				onClick={() => ctx.go({ page: 'board', tab: 'workspaces' })}
+				onClick={() => ctx.go({ page: 'board', tab: 'workstreams' })}
 			>
 				<b>Go to the board</b>
 				<span>See what came in, and set up what was skipped.</span>

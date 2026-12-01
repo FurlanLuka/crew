@@ -142,9 +142,9 @@ func TestRenameWorktree_Refusals(t *testing.T) {
 		want         string
 	}{
 		"invalid name":       {"ws", "main", "Bad Name", "invalid"},
-		"same name":          {"ws", "main", "main", "already the worktree's name"},
+		"same name":          {"ws", "main", "main", "already the workstream's name"},
 		"existing name":      {"ws", "main", "wrk2", "already has a workstream 'wrk2'"},
-		"unknown worktree":   {"ws", "nope", "x", "no worktree 'nope'"},
+		"unknown worktree":   {"ws", "nope", "x", "no workstream 'nope'"},
 		"bare ref, several":  {"ws", "", "x", "say which"},
 		"flat workspace":     {"old", "", "x", "crew migrate"},
 		"check target":       {CheckWorkspace, "api", "x", "not renamable"},
@@ -406,7 +406,7 @@ func TestRenameWorktree_FinishesAHalfDoneMove(t *testing.T) {
 	if _, err := Resolve(from); err == nil {
 		t.Error("the record should be renamed")
 	}
-	if _, _, err := RenameWorktree(Ref{Workspace: "ws", Worktree: DefaultWorktree}, "dev"); err == nil || !strings.Contains(err.Error(), "no worktree 'main'") {
+	if _, _, err := RenameWorktree(Ref{Workspace: "ws", Worktree: DefaultWorktree}, "dev"); err == nil || !strings.Contains(err.Error(), "no workstream 'main'") {
 		t.Errorf("a second rename: %v", err)
 	}
 }

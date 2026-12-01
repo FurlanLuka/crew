@@ -273,7 +273,7 @@ export const WorkstreamPage = ({ ctx, workstreamRef }: WorkstreamPageProps) => {
 					actionLabel="Remove workstream"
 					run={action.run}
 					onCancel={() => setIsRemoving(false)}
-					onDone={() => ctx.go({ page: 'board', tab: 'workspaces' })}
+					onDone={() => ctx.go({ page: 'board', tab: 'workstreams' })}
 				/>
 			)}
 			{row && isFolderRow ? (

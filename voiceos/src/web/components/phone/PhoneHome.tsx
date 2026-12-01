@@ -1,15 +1,11 @@
-// Home on a phone: each active session as one row of a grouped list, as iOS lists go — its initials
-// and dot, its name, the machine when it isn't this one, its age, and one line of where it stands.
-// The order is desktop Home's (listHomeSections): waiting first. A tap opens the session.
-import { listActiveRefs } from '../../../shared/active.js';
-import { readSessionLabel } from '../../../shared/machines.js';
+// Home on a phone: every workstream under its project, as iOS lists go — each row its initials and
+// dot, its name, the machine when it isn't this one, how long it has been at it, one line of where
+// it stands and its task counts. A tap opens the workstream: its main session and its tasks.
 import type { State } from '../../../shared/protocol.js';
-import { countOf } from '../../count.js';
-import { isWaiting } from '../../derive.js';
-import { describePhoneCard, readInitials } from '../../phone-home.js';
+import { describePhoneCard } from '../../phone-home.js';
 import type { Dispatch } from '../../types.js';
 import { useNow } from '../../use-now.js';
-import { countMachines, listHomeSections } from '../ActiveView.js';
+import { describeHomeLead, describeTaskCounts, listHomeProjects } from '../../workstream.js';
 
 interface PhoneHomeProps {
 	state: State;
@@ -33,10 +29,11 @@ interface RowProps {
 	state: State;
 	dispatch: Dispatch;
 	sessionRef: string;
+	counts: string;
 	now: number;
 }
 
-const SessionRow = ({ state, dispatch, sessionRef: ref, now }: RowProps) => {
+const WorkstreamRow = ({ state, dispatch, sessionRef: ref, counts, now }: RowProps) => {
 	const card = describePhoneCard(state, ref, now);
 
 	if (!card) {
@@ -46,9 +43,13 @@ const SessionRow = ({ state, dispatch, sessionRef: ref, now }: RowProps) => {
 	return (
 		<button
 			type="button"
-			className={`ph-row ${card.isWaiting ? 'waiting' : ''}`}
+			className={['ph-row', card.isWaiting ? 'waiting' : '', card.isActive ? '' : 'off']
+				.filter(Boolean)
+				.join(' ')}
 			data-ref={ref}
-			onClick={() => dispatch({ type: 'switch_view', view: { kind: 'session', ref } })}
+			onClick={() =>
+				dispatch({ type: 'switch_view', view: { kind: 'session', ref, from: 'active' } })
+			}
 		>
 			<span className="ph-tile" aria-hidden="true">
 				{card.initials}
@@ -61,6 +62,7 @@ const SessionRow = ({ state, dispatch, sessionRef: ref, now }: RowProps) => {
 					{card.age && <span className="ph-age">{card.age}</span>}
 				</span>
 				<span className="ph-line">{card.line}</span>
+				<span className="ph-counts">{counts}</span>
 			</span>
 			{card.isWaiting ? (
 				<span className="ph-badge" aria-hidden="true" />
@@ -73,71 +75,42 @@ const SessionRow = ({ state, dispatch, sessionRef: ref, now }: RowProps) => {
 	);
 };
 
-const MissingRow = ({ state, sessionRef: ref }: { state: State; sessionRef: string }) => {
-	const title = readSessionLabel(state, ref);
-
-	return (
-		<div className="ph-row missing" data-ref={ref}>
-			<span className="ph-tile" aria-hidden="true">
-				{readInitials(title)}
-				<i className="dot ring" />
-			</span>
-			<span className="ph-text">
-				<span className="ph-title">
-					<b>{title}</b>
-				</span>
-				<span className="ph-line">Out of reach · starts when it's back</span>
-			</span>
-		</div>
-	);
-};
-
 export const PhoneHome = ({ state, dispatch }: PhoneHomeProps) => {
 	const now = useNow();
-	const refs = listActiveRefs(state);
-	const sections = listHomeSections(state);
-	const waiting = refs.filter((ref) => isWaiting(state, ref)).length;
+	const projects = listHomeProjects(state);
 
 	return (
 		<section className="vo-view ph-home" aria-label="Home">
 			<div className="ph-top">
 				<h1>Home</h1>
-				<span className="ph-lead">
-					{refs.length === 0
-						? 'Nothing active yet.'
-						: `${countOf(refs.length, 'session')} on ${countOf(countMachines(refs), 'machine')}${waiting > 0 ? ` · ${countOf(waiting, 'needs', 'need')} you` : ''}`}
-				</span>
+				<span className="ph-lead">{describeHomeLead(state)}</span>
 			</div>
-			{sections.length === 0 ? (
+			{projects.length === 0 ? (
 				<div className="vo-empty">
-					<b>Nothing active</b>
+					<b>No workstreams yet</b>
 					<p>
-						An active worktree has its own Claude. Pick the ones you're working on, or start a plain
-						session in any folder.
+						A workstream is a line of work: its repos, one checkout and a main session, with tasks
+						beside it. Make one in Set up on your computer.
 					</p>
-					<button
-						type="button"
-						className="btn primary"
-						onClick={() => dispatch({ type: 'switch_view', view: { kind: 'activate' } })}
-					>
-						Activate a worktree
-					</button>
 				</div>
 			) : (
-				sections.map(({ refs: members, missing }) => (
-					<section key="plain" className="ph-section" aria-label="Sessions">
+				projects.map((project) => (
+					<section
+						key={project.name}
+						className="ph-section"
+						aria-label={project.name || 'Plain sessions'}
+					>
+						<h2 className="ph-cap">{project.name || 'Plain sessions'}</h2>
 						<div className="ph-list">
-							{members.map((ref) => (
-								<SessionRow
-									key={ref}
+							{project.workstreams.map((row) => (
+								<WorkstreamRow
+									key={row.ref}
 									state={state}
 									dispatch={dispatch}
-									sessionRef={ref}
+									sessionRef={row.ref}
+									counts={describeTaskCounts(row)}
 									now={now}
 								/>
-							))}
-							{missing.map((ref) => (
-								<MissingRow key={ref} state={state} sessionRef={ref} />
 							))}
 						</div>
 					</section>

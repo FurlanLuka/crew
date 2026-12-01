@@ -48,7 +48,7 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 					<button
 						type="button"
 						className="btn"
-						onClick={() => ctx.go({ page: 'board', tab: 'projects' })}
+						onClick={() => ctx.go({ page: 'board', tab: 'repos' })}
 					>
 						Back to the board
 					</button>
@@ -78,11 +78,7 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 					)
 				}
 			>
-				<button
-					type="button"
-					className="btn"
-					onClick={() => ctx.go({ page: 'project-edit', name })}
-				>
+				<button type="button" className="btn" onClick={() => ctx.go({ page: 'repo-edit', name })}>
 					Edit setup
 				</button>
 				<button type="button" className="btn" onClick={() => ctx.askClaude(`In ${name}, `)}>
@@ -111,11 +107,7 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 					>
 						Fix with Claude
 					</button>
-					<button
-						type="button"
-						className="btn"
-						onClick={() => ctx.go({ page: 'project-edit', name })}
-					>
+					<button type="button" className="btn" onClick={() => ctx.go({ page: 'repo-edit', name })}>
 						Edit setup
 					</button>
 					<button type="button" className="btn" onClick={() => ctx.go({ page: 'check', name })}>
@@ -163,7 +155,7 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 					actionLabel="Remove repo"
 					run={action.run}
 					onCancel={() => setIsRemoving(false)}
-					onDone={() => ctx.go({ page: 'board', tab: 'projects' })}
+					onDone={() => ctx.go({ page: 'board', tab: 'repos' })}
 				/>
 			) : (
 				<div className="row-actions">

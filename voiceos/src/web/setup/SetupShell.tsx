@@ -430,10 +430,6 @@ const SetupPageView = ({
 	switch (page.page) {
 		case 'board':
 			return <Board ctx={ctx} tab={page.tab} onFirstRun={onFirstRun} />;
-		// A project is only the name its workstreams are grouped under: its address is the board.
-		case 'workspace':
-		case 'workspace-edit':
-			return <Board ctx={ctx} tab="workspaces" onFirstRun={onFirstRun} />;
 		case 'chat':
 			return (
 				<SetupChat
@@ -443,21 +439,23 @@ const SetupPageView = ({
 					askedFocus={askedFocus}
 				/>
 			);
-		case 'project':
+		case 'repo':
 			return <ProjectPage ctx={ctx} name={page.name} />;
-		case 'project-new':
+		case 'repo-new':
 			return <AddProject ctx={ctx} />;
-		case 'project-edit':
+		case 'repo-edit':
 			return <ProjectForm ctx={ctx} name={page.name} />;
 		case 'check':
 			return <CheckPage ctx={ctx} name={page.name} />;
-		case 'workspace-new':
-			return <NewWorkstream ctx={ctx} />;
-		case 'worktree-new':
-			return <NewWorkstream ctx={ctx} project={page.workspace} />;
+		case 'workstream-new':
+			return page.project ? (
+				<NewWorkstream ctx={ctx} project={page.project} />
+			) : (
+				<NewWorkstream ctx={ctx} />
+			);
 		case 'duplicate':
 			return <NewWorkstream ctx={ctx} like={page.ref} />;
-		case 'worktree':
+		case 'workstream':
 			return <WorkstreamPage ctx={ctx} workstreamRef={page.ref} />;
 		case 'rename':
 			return <RenameWorkstream ctx={ctx} workstreamRef={page.ref} />;

@@ -147,7 +147,7 @@ func selectWorktree(ws *Workspace, name string) (Worktree, error) {
 		if len(ws.Worktrees) == 1 {
 			return ws.Worktrees[0], nil
 		}
-		return Worktree{}, fmt.Errorf("workspace '%s' has %d worktrees (%s) — say which: %s/<worktree>",
+		return Worktree{}, fmt.Errorf("project '%s' has %d workstreams (%s) — say which: %s/<workstream>",
 			ws.Name, len(ws.Worktrees), strings.Join(WorktreeNames(ws), ", "), ws.Name)
 	}
 	for _, wt := range ws.Worktrees {
@@ -155,7 +155,7 @@ func selectWorktree(ws *Workspace, name string) (Worktree, error) {
 			return wt, nil
 		}
 	}
-	return Worktree{}, fmt.Errorf("workspace '%s' has no worktree '%s' (have: %s)",
+	return Worktree{}, fmt.Errorf("project '%s' has no workstream '%s' (have: %s)",
 		ws.Name, name, strings.Join(WorktreeNames(ws), ", "))
 }
 
@@ -345,7 +345,7 @@ func addMembers(wsName string, worktrees []string, specs []ProjectSpec, opts Che
 // workstream and within the call), direct-mode rules.
 func validateSpecs(ref Ref, existing []WorkspaceProject, specs []ProjectSpec) error {
 	if len(specs) == 0 {
-		return errors.New("no projects given")
+		return errors.New("no repos given")
 	}
 	pool, err := project.List()
 	if err != nil {
@@ -371,7 +371,7 @@ func validateSpecs(ref Ref, existing []WorkspaceProject, specs []ProjectSpec) er
 		}
 		p, ok := byName[spec.Name]
 		if !ok {
-			return fmt.Errorf("project '%s' not found in pool", spec.Name)
+			return fmt.Errorf("repo '%s' not found in pool", spec.Name)
 		}
 		if seen[spec.Name] {
 			return fmt.Errorf("repo '%s' is already in %s", spec.Name, ref)

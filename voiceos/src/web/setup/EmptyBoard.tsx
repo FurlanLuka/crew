@@ -10,7 +10,7 @@ export const EmptyBoard = ({ ctx }: { ctx: SetupContext }) => (
 			<button
 				type="button"
 				className="btn primary sm"
-				onClick={() => ctx.go({ page: 'workspace-new' })}
+				onClick={() => ctx.go({ page: 'workstream-new' })}
 			>
 				New workstream
 			</button>

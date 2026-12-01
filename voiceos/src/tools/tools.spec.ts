@@ -569,6 +569,11 @@ describe('forward', () => {
 			'hands_free',
 			'rename_session',
 			'set_mode',
+			'new_task',
+			'open_task',
+			'hand_task',
+			'close_task',
+			'run_tool',
 		];
 
 		expect(names(false)).toEqual(base);

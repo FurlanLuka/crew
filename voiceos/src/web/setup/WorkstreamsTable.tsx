@@ -43,7 +43,7 @@ export const WorkstreamsTable = ({ ctx, workstreams, projects }: WorkstreamsTabl
 								type="button"
 								className="btn sm ghost"
 								aria-label={`New workstream in ${group.project}`}
-								onClick={() => ctx.go({ page: 'worktree-new', workspace: group.project })}
+								onClick={() => ctx.go({ page: 'workstream-new', project: group.project })}
 							>
 								+ new
 							</button>
@@ -59,14 +59,14 @@ export const WorkstreamsTable = ({ ctx, workstreams, projects }: WorkstreamsTabl
 								key={row.ref}
 								className="row-link"
 								data-workstream={row.ref}
-								onClick={followRow(() => ctx.go({ page: 'worktree', ref: row.ref }))}
+								onClick={followRow(() => ctx.go({ page: 'workstream', ref: row.ref }))}
 							>
 								<td>
 									<button
 										type="button"
 										className="rowname"
 										title={row.ref}
-										onClick={() => ctx.go({ page: 'worktree', ref: row.ref })}
+										onClick={() => ctx.go({ page: 'workstream', ref: row.ref })}
 									>
 										<b>{name}</b>
 									</button>

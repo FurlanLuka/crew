@@ -11,18 +11,15 @@ import {
 	type SubagentItem,
 	type SubagentRun,
 } from '../shared/protocol.js';
-import { listSessionDocs, type SessionDoc } from '../shared/session-docs.js';
 import { hasBackgroundWork } from '../state/subagents.js';
 import { describeWork, formatAge } from '../state/working.js';
 import { stripMarkdown } from './markdown.js';
 import { countOf } from './count.js';
-import { countMachineRefs, listActiveRefs } from '../shared/active.js';
-import { readWorkspace } from '../shared/notes.js';
-import { isSetupRef, machineOf, readMachine } from '../shared/machine-ref.js';
+import { countMachineRefs } from '../shared/active.js';
+import { machineOf, readMachine } from '../shared/machine-ref.js';
 import {
 	isMachineReachable,
 	isNamed,
-	readMachineName,
 	readMachineTitle,
 	readSessionLabel,
 } from '../shared/machines.js';
@@ -47,14 +44,6 @@ export const describeSessionMeta = (state: State, session: Session, now: number)
 		.filter(Boolean)
 		.join(' · ');
 };
-
-export interface OtherSessionRow {
-	ref: string;
-	label: string;
-	isWaiting: boolean;
-	text: string;
-	age: string | null;
-}
 
 export const describeSessionBadge = (session: Session, asks: PendingAsk[]): Badge => {
 	const sessionAsks = asks.filter((ask) => ask.ref === session.ref);
@@ -158,23 +147,7 @@ export const describeMissingActive = (state: State, ref: string): string => {
 	return machine ? `${readMachineTitle(state, machine)} · ${label} · gone` : `${label} · gone`;
 };
 
-// A ref shown beside others from several machines: another machine's carries its name, unless the
-// developer named the session (a name is chosen to stand alone).
-export const labelAcrossMachines = (state: State, ref: string, here: string | null): string => {
-	const label = readSessionLabel(state, ref);
-	const name = readMachineName(state, ref);
-
-	return name && !isNamed(state, ref) && readMachine(ref) !== here ? `${name} · ${label}` : label;
-};
-
 // The hover on a named session's label: the crew ref it stands for.
-// What a session is working on: its last request while a turn runs (or waits on the developer);
-// nothing once it is idle or stopped, where the request is history.
-export const readWorkingOn = (session: Pick<Session, 'status' | 'requests'>): string | null =>
-	session.status === 'running' || session.status === 'blocked'
-		? (session.requests.at(-1)?.text ?? null)
-		: null;
-
 export const readRefTitle = (state: State, ref: string): string | undefined =>
 	isNamed(state, ref) ? ref : undefined;
 
@@ -221,69 +194,6 @@ export const formatDidLine = (did: string): string => {
 	return `${readableByName[name] ?? line}${isFailed ? ' — failed' : ''}`;
 };
 
-export const readNotesFor = (state: State, screen: string | null): string[] =>
-	// Newest first, of the workspace on screen; Active and the other screens show the general notes.
-	[...(state.notes[readWorkspace(screen)] ?? [])].reverse();
-
-const describeAsk = (ask: PendingAsk): string => {
-	switch (ask.kind) {
-		case 'permission':
-			return `wants to ${ask.summary}`;
-		case 'plan':
-			return 'has a plan to approve';
-		case 'command':
-			return `waits on your yes to /${ask.command}`;
-		case 'redirect':
-			return 'waits on your yes to switch';
-		case 'secret':
-			return `wants a copy of ${ask.toLabel}'s ${ask.what}`;
-		case 'question':
-			return ask.questions[0]?.question ?? 'has a question';
-	}
-};
-
-export const listOtherSessions = (
-	state: State,
-	screen: string | null,
-	now: number,
-): OtherSessionRow[] => {
-	const rows: OtherSessionRow[] = [];
-	const here = screen ? readMachine(screen) : null;
-
-	for (const ref of state.order) {
-		const session = state.sessions[ref];
-
-		// The setup sessions live in Set up: Voice OS never shows them.
-		if (!session || ref === screen || isSetupRef(ref)) {
-			continue;
-		}
-
-		const ask = state.asks.find((pendingAsk) => pendingAsk.ref === ref);
-		const work = describeWork(session, now);
-
-		const label = labelAcrossMachines(state, ref, here);
-
-		if (ask || session.needsUser) {
-			const text = ask ? describeAsk(ask) : (session.needsUser?.text ?? '');
-			rows.push({ ref, label, isWaiting: true, text, age: work.waitingFor });
-		} else if (work.for) {
-			rows.push({
-				ref,
-				label,
-				isWaiting: false,
-				text: work.requests.at(-1) ?? session.status,
-				age: work.for,
-			});
-		}
-	}
-
-	return [...rows.filter((row) => row.isWaiting), ...rows.filter((row) => !row.isWaiting)];
-};
-
-// The session's docs, newest first, each once.
-export const listDocs = (session: Pick<Session, 'stream'>): SessionDoc[] =>
-	listSessionDocs(session.stream);
-
 // A sub-agent's transcript, by the Agent call that started it: its row in the history opens it.
 export const findRunFor = (
 	session: Pick<Session, 'subagentRuns'>,
@@ -317,7 +227,7 @@ export const describeCounts = (state: State, machine: string): string => {
 	const { worktrees, active, plain } = countMachineRefs(state, machine);
 
 	return [
-		countOf(worktrees, 'worktree'),
+		countOf(worktrees, 'workstream'),
 		`${active} active`,
 		...(plain > 0 ? [`${plain} plain`] : []),
 	].join(' · ');

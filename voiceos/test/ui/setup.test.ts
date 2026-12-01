@@ -80,7 +80,7 @@ afterAll(async () => {
 
 describe('the board', () => {
 	it("a machine's repos with their state, the problems strip above, its workstreams grouped by project", async () => {
-		const { context, page } = await open('/setup/projects');
+		const { context, page } = await open('/setup/repos');
 		const table = page.locator('.matrix');
 		await table.locator('tr[data-project="store-api"]').waitFor({ timeout: 5000 });
 
@@ -169,7 +169,7 @@ describe('the board', () => {
 			{ width: 1440, height: 900 },
 			{ width: 1024, height: 768 },
 		]) {
-			const { context, page } = await open('/setup/projects', viewport);
+			const { context, page } = await open('/setup/repos', viewport);
 			const table = page.locator('.matrix');
 			const long = table.locator('tr[data-project="checkout-api-with-a-rather-long-name"]');
 			await long.getByRole('button', { name: 'Check', exact: true }).waitFor({ timeout: 5000 });
@@ -202,26 +202,26 @@ describe('the board', () => {
 	}, 30_000);
 
 	it('a whole row opens its page; a control inside it does only its own thing', async () => {
-		const { context, page } = await open('/setup/projects');
+		const { context, page } = await open('/setup/repos');
 		const row = page.locator('tr[data-project="store-front"]');
 		await row.waitFor({ timeout: 5000 });
 
 		await row.locator('td').nth(1).click();
-		await page.waitForURL('**/setup/project/store-front');
+		await page.waitForURL('**/setup/repo/store-front');
 		await page.goBack();
 		await page
 			.locator('tr[data-project="signals"]')
 			.getByRole('button', { name: 'Check', exact: true })
 			.click();
-		await page.waitForURL('**/setup/project/signals/check');
+		await page.waitForURL('**/setup/repo/signals/check');
 
 		await page.goto(server.url('/setup'));
 		await page.locator('tr[data-workstream="admin/main"] td').nth(1).click();
-		await page.waitForURL('**/setup/worktree/admin/main');
+		await page.waitForURL('**/setup/workstream/admin/main');
 		await page.goBack();
 		// A project's "+ new": a new workstream in that project.
 		await page.getByRole('button', { name: 'New workstream in admin' }).click();
-		await page.waitForURL('**/setup/workspace/admin/new-worktree');
+		await page.waitForURL('**/setup/workstreams/new/admin');
 		expect(await page.getByLabel('Project').inputValue()).toBe('admin');
 		await context.close();
 	}, 20_000);
@@ -247,7 +247,7 @@ describe('the board', () => {
 			hasChevron: true,
 		};
 
-		for (const path of ['/setup/project/store-front/edit', '/setup/worktree/store-front/main']) {
+		for (const path of ['/setup/repo/store-front/edit', '/setup/workstream/store-front/main']) {
 			const { context, page } = await open(path);
 			await page.locator('select').first().waitFor({ timeout: 5000 });
 			const styles = await styleOf(page);
@@ -310,7 +310,7 @@ describe('the board', () => {
 
 describe('a project', () => {
 	it('the form: a server renamed in place, a new one added; Save runs exactly those and the check decides', async () => {
-		const { context, page } = await open('/setup/project/store-api/edit');
+		const { context, page } = await open('/setup/repo/store-api/edit');
 		const row = page.locator('.srv-row[data-server="api"]');
 		await row.waitFor({ timeout: 5000 });
 
@@ -322,7 +322,7 @@ describe('a project', () => {
 		expect(commandsOf('dev_add')).toEqual([]);
 
 		await page.getByRole('button', { name: 'Save and check' }).click();
-		await page.waitForURL('**/setup/project/store-api/check');
+		await page.waitForURL('**/setup/repo/store-api/check');
 		await page.getByText('store-api is ready.').waitFor({ timeout: 10_000 });
 		expect(commandsOf('dev_add')).toEqual([
 			{
@@ -342,7 +342,7 @@ describe('a project', () => {
 	}, 30_000);
 
 	it('the check page: title and lead outside, the steps in one box', async () => {
-		const { context, page } = await open('/setup/project/store-front/check');
+		const { context, page } = await open('/setup/repo/store-front/check');
 		const box = page.locator('.progress-box');
 		await box.locator('.pg[data-state="wait"]').first().waitFor({ timeout: 5000 });
 
@@ -367,7 +367,7 @@ describe('a project', () => {
 	}, 20_000);
 
 	it('never checked → "Check", not "Check again"', async () => {
-		const { context, page } = await open('/setup/project/store-front');
+		const { context, page } = await open('/setup/repo/store-front');
 		await page.getByText('Not checked yet').waitFor({ timeout: 5000 });
 
 		expect(await page.getByRole('button', { name: 'Check', exact: true }).count()).toBe(1);
@@ -397,7 +397,7 @@ describe('a project', () => {
 			{ width: 1440, height: 900 },
 			{ width: 1024, height: 768 },
 		]) {
-			const { context, page } = await open('/setup/project/store-front', viewport);
+			const { context, page } = await open('/setup/repo/store-front', viewport);
 			const facts = page.locator('table[aria-label="What crew recorded"]');
 			await facts.locator('tr[data-fact="install"]').waitFor({ timeout: 5000 });
 
@@ -427,7 +427,7 @@ describe('a project', () => {
 			await context.close();
 		}
 
-		const { context, page } = await open('/setup/project/store-front/edit');
+		const { context, page } = await open('/setup/repo/store-front/edit');
 		await page.getByPlaceholder('API_URL').waitFor({ timeout: 5000 });
 		expect(await page.getByText('Found in .env').count()).toBe(0);
 		expect(await page.getByRole('button', { name: 'Use' }).count()).toBe(0);
@@ -436,7 +436,7 @@ describe('a project', () => {
 	}, 30_000);
 
 	it("the Environment editor: a live preview of what each worktree gets, and crew's own error for a bad template", async () => {
-		const { context, page } = await open('/setup/project/store-front/edit');
+		const { context, page } = await open('/setup/repo/store-front/edit');
 		await page.getByPlaceholder('API_URL').fill('API_URL');
 		const preview = page.locator('.preview');
 
@@ -447,7 +447,7 @@ describe('a project', () => {
 	}, 20_000);
 
 	it('a failed check → the failure block with its steps, the log and the ways out', async () => {
-		const { context, page } = await open('/setup/project/store-api');
+		const { context, page } = await open('/setup/repo/store-api');
 		const fail = page.locator('.fail');
 		await fail.getByText('Check failed').waitFor({ timeout: 5000 });
 
@@ -469,7 +469,7 @@ describe('a project', () => {
 
 describe('workstreams', () => {
 	it('new workstream: the repos ticked with their bases, then its page follows the install read from crew until it is done', async () => {
-		const { context, page } = await open('/setup/workspace/store-front/new-worktree');
+		const { context, page } = await open('/setup/workstreams/new/store-front');
 		const front = page.locator('.pick[data-repo="store-front"]');
 		await front.getByText('base main, 3 behind origin').waitFor({ timeout: 5000 });
 		expect(await page.getByLabel('Project').inputValue()).toBe('store-front');
@@ -478,7 +478,7 @@ describe('workstreams', () => {
 		await page.locator('.pick[data-repo="store-api"]').getByRole('checkbox').check();
 
 		await page.getByRole('button', { name: 'Create workstream' }).click();
-		await page.waitForURL((url) => url.pathname === '/setup/worktree/store-front/search');
+		await page.waitForURL((url) => url.pathname === '/setup/workstream/store-front/search');
 		expect(commandsOf('add_workstream')).toEqual([
 			{
 				type: 'add_workstream',
@@ -494,7 +494,7 @@ describe('workstreams', () => {
 	}, 30_000);
 
 	it('like another: its repos shown, nothing to tick; a new project by name; a folder', async () => {
-		const { context, page } = await open('/setup/worktree/store-front/main/duplicate');
+		const { context, page } = await open('/setup/workstream/store-front/main/duplicate');
 		await page.getByRole('radio', { name: /Like main/ }).waitFor({ timeout: 5000 });
 		expect(await page.getByRole('radio', { name: /Like main/ }).isChecked()).toBe(true);
 		expect(await page.locator('.pick[data-repo="signals"]').getByRole('checkbox').isChecked()).toBe(
@@ -503,19 +503,19 @@ describe('workstreams', () => {
 		expect(await page.locator('.pick[data-repo="signals"] select').inputValue()).toBe('direct');
 		await page.getByLabel('Name', { exact: true }).fill('latency');
 		await page.getByRole('button', { name: 'Create workstream' }).click();
-		await page.waitForURL('**/setup/worktree/store-front/latency');
+		await page.waitForURL('**/setup/workstream/store-front/latency');
 		expect(commandsOf('add_workstream')).toEqual([
 			{ type: 'add_workstream', ref: 'store-front/latency', like: 'store-front/main', pull: true },
 		]);
 
-		await page.goto(server.url('/setup/workspaces/new'));
+		await page.goto(server.url('/setup/workstreams/new'));
 		await page.getByLabel('Project').selectOption({ label: 'New project…' });
 		await page.getByLabel('New project', { exact: true }).fill('notes');
 		await page.getByLabel('Name', { exact: true }).fill('research');
 		await page.getByRole('radio', { name: /A folder/ }).check();
 		await page.getByPlaceholder('~/notes').fill('~/notes');
 		await page.getByRole('button', { name: 'Create workstream' }).click();
-		await page.waitForURL('**/setup/worktree/notes/research');
+		await page.waitForURL('**/setup/workstream/notes/research');
 		expect(commandsOf('add_workstream').at(-1)).toEqual({
 			type: 'add_workstream',
 			ref: 'notes/research',
@@ -526,7 +526,7 @@ describe('workstreams', () => {
 	}, 30_000);
 
 	it('removal asks first, with what it costs and the tasks it closes; confirming runs crew rm workstream', async () => {
-		const { context, page } = await open('/setup/worktree/store-front/wrk1');
+		const { context, page } = await open('/setup/workstream/store-front/wrk1');
 		await page.getByRole('button', { name: 'Remove', exact: true }).click({ timeout: 5000 });
 		const confirm = page.getByRole('dialog', { name: 'Remove store-front/wrk1?' });
 
@@ -549,7 +549,7 @@ describe('workstreams', () => {
 	}, 20_000);
 
 	it('a repo out: its cost first, then crew rm repo; one in from the pool: crew add repo', async () => {
-		const { context, page } = await open('/setup/worktree/store-front/main');
+		const { context, page } = await open('/setup/workstream/store-front/main');
 		const api = page.locator('.repo-row[data-repo="store-api"]');
 		await api.getByRole('button', { name: 'Remove store-api from store-front/main' }).click({
 			timeout: 5000,
@@ -575,7 +575,7 @@ describe('workstreams', () => {
 	}, 20_000);
 
 	it('Environment, one card: values set for this worktree say what they replace; the form sets one for a project', async () => {
-		const { context, page } = await open('/setup/worktree/store-front/main');
+		const { context, page } = await open('/setup/workstream/store-front/main');
 		const card = page.locator('.env-card');
 		const form = card.getByRole('form', { name: 'Set a value for this workstream' });
 		await form.waitFor({ timeout: 5000 });
@@ -611,7 +611,7 @@ describe('workstreams', () => {
 	}, 20_000);
 
 	it('the header: its name and state; Open in Voice OS, New like this, Rename, Remove; server actions in the servers card', async () => {
-		const { context, page } = await open('/setup/worktree/store-front/main');
+		const { context, page } = await open('/setup/workstream/store-front/main');
 		const title = page.locator('.title-row');
 		await title.locator('.tag.good').waitFor({ timeout: 5000 });
 
@@ -637,7 +637,7 @@ describe('workstreams', () => {
 		]);
 
 		await page.getByRole('button', { name: 'Rename' }).click();
-		await page.waitForURL('**/setup/worktree/store-front/main/rename');
+		await page.waitForURL('**/setup/workstream/store-front/main/rename');
 		await page.getByLabel('New name').fill('checkout');
 		await page.getByRole('button', { name: 'Rename' }).click();
 		await waitUntil(() => commandsOf('rename_workstream').length === 1);
@@ -648,12 +648,12 @@ describe('workstreams', () => {
 		]);
 		await page.goBack();
 		await page.getByRole('button', { name: 'New like this' }).click();
-		await page.waitForURL('**/setup/worktree/store-front/main/duplicate');
+		await page.waitForURL('**/setup/workstream/store-front/main/duplicate');
 		await context.close();
 	}, 20_000);
 
 	it("a server's line opens its log beside the list: crew's clean lines, as text", async () => {
-		const { context, page } = await open('/setup/worktree/store-front/main');
+		const { context, page } = await open('/setup/workstream/store-front/main');
 		// The server that died opens by itself.
 		await page.getByRole('region', { name: 'api log' }).waitFor({ timeout: 5000 });
 		await page.locator('.srv-line[data-server="web"]').click({ timeout: 5000 });
@@ -676,7 +676,7 @@ describe('workstreams', () => {
 	}, 20_000);
 
 	it('Verify on running servers asks first: Stop and verify runs dev stop, then verify; Cancel runs nothing', async () => {
-		const { context, page } = await open('/setup/worktree/store-front/main');
+		const { context, page } = await open('/setup/workstream/store-front/main');
 		const card = page.locator('section.srv-card[data-mode="died"]');
 		await card.getByRole('button', { name: 'Verify' }).click({ timeout: 5000 });
 		const confirm = card.locator('.srv-confirm');
@@ -703,7 +703,7 @@ describe('workstreams', () => {
 
 	it('Stop and verify where crew refuses the stop → no verify on top of running servers', async () => {
 		server.crew.refuseCommand('dev_stop', 'Error: tmux is not answering');
-		const { context, page } = await open('/setup/worktree/store-front/main');
+		const { context, page } = await open('/setup/workstream/store-front/main');
 		const card = page.locator('section.srv-card[data-mode="died"]');
 		await card.getByRole('button', { name: 'Verify' }).click({ timeout: 5000 });
 		await card.locator('.srv-confirm').getByRole('button', { name: 'Stop and verify' }).click();
@@ -718,7 +718,7 @@ describe('workstreams', () => {
 		server.crew.machines.local!.worktrees.find(
 			(row) => row.ref === 'store-front/main',
 		)!.devRunning = false;
-		const { context, page } = await open('/setup/worktree/store-front/main');
+		const { context, page } = await open('/setup/workstream/store-front/main');
 		const card = page.locator('section.srv-card[data-mode="stopped"]');
 		await card.getByRole('button', { name: 'Verify' }).click({ timeout: 5000 });
 		await waitUntil(() => commandsOf('verify').length === 1);
@@ -729,7 +729,7 @@ describe('workstreams', () => {
 	}, 20_000);
 
 	it('a failed install: its project listed with its install log open; Install again re-runs it once', async () => {
-		const { context, page } = await open('/setup/worktree/store-front/wrk1');
+		const { context, page } = await open('/setup/workstream/store-front/wrk1');
 		const card = page.locator('section.srv-card[data-mode="setup-failed"]');
 		await card.locator('section.log-pane').waitFor({ timeout: 5000 });
 		expect(
@@ -755,7 +755,7 @@ describe('workstreams', () => {
 			(row) => row.ref === 'store-front/wrk1',
 		)!;
 		wrk1.issues = (wrk1.issues ?? []).filter((issue) => issue.stage === 'smoke');
-		const { context, page } = await open('/setup/worktree/store-front/wrk1');
+		const { context, page } = await open('/setup/workstream/store-front/wrk1');
 		const card = page.locator('section.srv-card[data-mode="verify-failed"]');
 		const pane = card.locator('section.log-pane');
 		await pane.getByText('web tried by the runner').waitFor({ timeout: 5000 });
@@ -777,6 +777,7 @@ describe('workstreams', () => {
 			const { context, page } = await open(path);
 			await page.locator('section.srv-card').waitFor({ timeout: 5000 });
 			expect(await page.locator('.title-row h1').innerText()).toBe('main');
+			expect(new URL(page.url()).pathname).toBe('/setup/workstream/store-front/main');
 			await context.close();
 		}
 	}, 20_000);
@@ -789,16 +790,17 @@ describe('workstreams', () => {
 		);
 
 		await page.keyboard.press('Escape');
-		await page.waitForURL('**/setup/worktree/store-front/main');
+		await page.waitForURL('**/setup/workstream/store-front/main');
 		await page.keyboard.press('Escape');
 		await page.waitForURL((url) => url.pathname === '/setup');
 		await context.close();
 	}, 20_000);
 
-	it("a project's old address shows the board", async () => {
+	it("a project's old address shows the board, with the board's own address", async () => {
 		for (const path of ['/setup/workspace/store-front', '/setup/workspace/admin/edit']) {
 			const { context, page } = await open(path);
 			await page.locator('tr[data-workstream="store-front/main"]').waitFor({ timeout: 5000 });
+			expect(new URL(page.url()).pathname).toBe('/setup');
 			await context.close();
 		}
 	}, 20_000);
@@ -806,14 +808,14 @@ describe('workstreams', () => {
 	it('Set up never says workspace or worktree', async () => {
 		for (const path of [
 			'/setup',
-			'/setup/projects',
-			'/setup/workspaces/new',
-			'/setup/worktree/store-front/main',
-			'/setup/worktree/store-front/main/duplicate',
-			'/setup/worktree/store-front/wrk1/rename',
-			'/setup/project/store-front',
-			'/setup/project/store-front/edit',
-			'/setup/projects/new',
+			'/setup/repos',
+			'/setup/workstreams/new',
+			'/setup/workstream/store-front/main',
+			'/setup/workstream/store-front/main/duplicate',
+			'/setup/workstream/store-front/wrk1/rename',
+			'/setup/repo/store-front',
+			'/setup/repo/store-front/edit',
+			'/setup/repos/new',
 			'/setup/settings',
 			'/setup/export',
 		]) {
@@ -840,11 +842,11 @@ describe('workstreams', () => {
 	}, 60_000);
 
 	it('a deep link survives a reload: the same page, on the same machine', async () => {
-		const { context, page } = await open('/setup/project/signals');
+		const { context, page } = await open('/setup/repo/signals');
 		await page.locator('h1', { hasText: 'signals' }).waitFor({ timeout: 5000 });
 		await page.reload();
 		await page.locator('h1', { hasText: 'signals' }).waitFor({ timeout: 5000 });
-		expect(new URL(page.url()).pathname).toBe('/setup/project/signals');
+		expect(new URL(page.url()).pathname).toBe('/setup/repo/signals');
 		await context.close();
 	}, 20_000);
 });
@@ -1468,14 +1470,14 @@ describe('first run', () => {
 
 	const currentStep = (flow: Locator) => flow.locator('.fr-progress [aria-current="step"]');
 
-	// Past the projects step with every found checkout added, the workspace named.
-	const makeWorkspace = async (flow: Locator, name?: string) => {
+	// Past the repos step with every found checkout added, the workstream's project named.
+	const makeWorkstream = async (flow: Locator, name?: string) => {
 		await flow.locator('[data-row="checkout-api"]').waitFor({ timeout: 5000 });
-		await flow.getByRole('button', { name: 'Add 3 projects' }).click();
-		await flow.getByRole('heading', { name: 'Make a workspace' }).waitFor({ timeout: 5000 });
+		await flow.getByRole('button', { name: 'Add 3 repos' }).click();
+		await flow.getByRole('heading', { name: 'Make a workstream' }).waitFor({ timeout: 5000 });
 
 		if (name) {
-			await flow.getByRole('textbox', { name: 'Name' }).fill(name);
+			await flow.getByRole('textbox', { name: 'Project' }).fill(name);
 		}
 	};
 
@@ -1489,14 +1491,14 @@ describe('first run', () => {
 		server.store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 	};
 
-	it('opening → pick checkouts → a workspace → an install fails → Retry → ready → Open Voice OS on its session', async () => {
+	it('opening → pick checkouts → a workstream → an install fails → Retry → ready → Open Voice OS on its session', async () => {
 		server.crew.reset('empty');
 		server.crew.failInstall('infra-ops');
 		const { context, page, flow } = await startFirstRun();
-		expect(await currentStep(flow).innerText()).toBe('Projects');
+		expect(await currentStep(flow).innerText()).toBe('Repos');
 		expect(await flow.getByText('Import from another machine').count()).toBe(0);
 
-		await makeWorkspace(flow);
+		await makeWorkstream(flow);
 		// Found checkouts come in by their remote (crew clones its own); one with none, by its folder.
 		expect(commandsOf('add_project')).toEqual([
 			{ type: 'add_project', name: 'store-front', url: 'git@github.com:example/store-front.git' },
@@ -1507,18 +1509,18 @@ describe('first run', () => {
 			},
 			{ type: 'add_project', name: 'infra-ops', path: '/Users/dev/repos/infra-ops' },
 		]);
-		expect(await currentStep(flow).innerText()).toBe('Workspace');
+		expect(await currentStep(flow).innerText()).toBe('Workstream');
 		expect(await flow.getByText('your session: store-front/main').count()).toBe(1);
 
-		await flow.getByRole('button', { name: 'Create store-front' }).click();
+		await flow.getByRole('button', { name: 'Create store-front/main' }).click();
 		await flow
 			.getByRole('heading', { name: 'Getting store-front/main ready' })
 			.waitFor({ timeout: 5000 });
-		expect(commandsOf('add_workspace')).toEqual([
+		expect(commandsOf('add_workstream')).toEqual([
 			{
-				type: 'add_workspace',
-				name: 'store-front',
-				projects: ['store-front', 'checkout-api', 'infra-ops'],
+				type: 'add_workstream',
+				ref: 'store-front/main',
+				repos: ['store-front', 'checkout-api', 'infra-ops'],
 			},
 		]);
 		expect(await currentStep(flow).innerText()).toBe('Getting it ready');
@@ -1530,7 +1532,7 @@ describe('first run', () => {
 		await flow
 			.getByRole('heading', { name: 'store-front/main is ready' })
 			.waitFor({ timeout: 10_000 });
-		expect(await flow.getByText('3 projects checked out and installed.').count()).toBe(1);
+		expect(await flow.getByText('3 repos checked out and installed.').count()).toBe(1);
 		// Reaching the last step is the first run done: it never opens again.
 		await waitUntil(() => server.store.state.onboarded);
 		expect(commandsOf('setup_rerun')).toEqual([
@@ -1549,8 +1551,8 @@ describe('first run', () => {
 	it('Open Voice OS on a worktree Voice OS has not listed yet → it is read at once, activated and shown', async () => {
 		server.crew.reset('empty');
 		const { context, page, flow } = await startFirstRun();
-		await makeWorkspace(flow, 'checkout-api');
-		await flow.getByRole('button', { name: 'Create checkout-api' }).click();
+		await makeWorkstream(flow, 'checkout-api');
+		await flow.getByRole('button', { name: 'Create checkout-api/main' }).click();
 		await flow
 			.getByRole('heading', { name: 'checkout-api/main is ready' })
 			.waitFor({ timeout: 10_000 });
@@ -1580,8 +1582,8 @@ describe('first run', () => {
 		server.crew.failInstall('infra-ops');
 		await waitUntil(() => server.store.state.sessions.setup?.status === 'idle');
 		const { context, page, flow } = await startFirstRun();
-		await makeWorkspace(flow);
-		await flow.getByRole('button', { name: 'Create store-front' }).click();
+		await makeWorkstream(flow);
+		await flow.getByRole('button', { name: 'Create store-front/main' }).click();
 		await flow
 			.locator('.fail')
 			.getByText(/infra-ops: install failed/)
@@ -1589,7 +1591,7 @@ describe('first run', () => {
 
 		await flow.getByRole('button', { name: 'Continue' }).click();
 		await flow
-			.getByText('2 of 3 projects installed; infra-ops failed: Set up shows it.')
+			.getByText('2 of 3 repos installed; infra-ops failed: Set up shows it.')
 			.waitFor({ timeout: 5000 });
 		await flow.getByRole('button', { name: /Go to Set up/ }).click();
 		await page.waitForURL((url) => url.pathname === '/setup');
@@ -1611,8 +1613,8 @@ describe('first run', () => {
 		server.crew.failInstall('infra-ops');
 		await waitUntil(() => server.store.state.sessions.setup?.status === 'idle');
 		const { context, page, flow } = await startFirstRun();
-		await makeWorkspace(flow);
-		await flow.getByRole('button', { name: 'Create store-front' }).click();
+		await makeWorkstream(flow);
+		await flow.getByRole('button', { name: 'Create store-front/main' }).click();
 		const fail = flow.locator('.fail');
 		await fail.getByText(/infra-ops: install failed/).waitFor({ timeout: 10_000 });
 
@@ -1647,54 +1649,27 @@ describe('first run', () => {
 		await context.close();
 	}, 20_000);
 
-	it('projects already added → the opening goes to the workspace; Back, nothing new ticked → Continue', async () => {
+	it('repos already added → the opening goes to the workstream; Back, nothing new ticked → Continue', async () => {
 		server.crew.reset('empty');
 		const first = await startFirstRun();
-		await makeWorkspace(first.flow);
+		await makeWorkstream(first.flow);
 		await first.context.close();
 
 		const { context, flow } = await startFirstRun();
-		await flow.getByRole('heading', { name: 'Make a workspace' }).waitFor({ timeout: 5000 });
+		await flow.getByRole('heading', { name: 'Make a workstream' }).waitFor({ timeout: 5000 });
 		await flow.getByRole('button', { name: 'Back' }).click();
 		await flow.locator('[data-row="infra-ops"]').waitFor({ timeout: 5000 });
 		await flow.getByRole('button', { name: 'Continue' }).click();
-		await flow.getByRole('heading', { name: 'Make a workspace' }).waitFor({ timeout: 5000 });
+		await flow.getByRole('heading', { name: 'Make a workstream' }).waitFor({ timeout: 5000 });
 		expect(commandsOf('add_project')).toHaveLength(3);
-		await context.close();
-	}, 30_000);
-
-	it('a workspace made earlier with no worktree → Create joins it and makes its main', async () => {
-		server.crew.reset('empty');
-		const { context, flow } = await startFirstRun();
-		await makeWorkspace(flow);
-		// As `crew add workspace store-front` from a terminal with no members would leave it.
-		server.crew.machines.local?.workspaces.push({
-			name: 'store-front',
-			projects: [{ name: 'store-front', mode: 'worktree' }],
-			worktrees: [],
-		});
-		// The step reads crew's workspaces as it opens: back and forward again reads them.
-		await flow.getByRole('button', { name: 'Back' }).click();
-		await flow.getByRole('button', { name: 'Continue' }).click();
-		await flow.getByRole('heading', { name: 'Make a workspace' }).waitFor({ timeout: 5000 });
-
-		// Create waits for crew's workspaces, so it knows to join the one there.
-		await flow.getByRole('button', { name: 'Create store-front' }).click();
-		await flow
-			.getByRole('heading', { name: 'Getting store-front/main ready' })
-			.waitFor({ timeout: 5000 });
-		expect(commandsOf('add_workspace')).toEqual([
-			{ type: 'add_workspace', name: 'store-front', projects: ['checkout-api', 'infra-ops'] },
-		]);
-		expect(commandsOf('add_worktree')).toEqual([{ type: 'add_worktree', ref: 'store-front/main' }]);
 		await context.close();
 	}, 30_000);
 
 	it('reopened while its worktree installs → straight back to its progress, then ready', async () => {
 		server.crew.reset('empty');
 		const first = await startFirstRun();
-		await makeWorkspace(first.flow);
-		await first.flow.getByRole('button', { name: 'Create store-front' }).click();
+		await makeWorkstream(first.flow);
+		await first.flow.getByRole('button', { name: 'Create store-front/main' }).click();
 		await first.flow
 			.getByRole('heading', { name: 'Getting store-front/main ready' })
 			.waitFor({ timeout: 5000 });
@@ -1862,7 +1837,7 @@ describe('first run', () => {
 		await page.goto(server.url('/'));
 		await page.locator('.intro').waitFor({ state: 'detached', timeout: 6000 });
 		await page.getByRole('button', { name: /Set it up step by step/ }).click();
-		await page.getByRole('heading', { name: 'Pick your projects' }).waitFor({ timeout: 5000 });
+		await page.getByRole('heading', { name: 'Pick your repos' }).waitFor({ timeout: 5000 });
 		await context.close();
 	}, 20_000);
 
@@ -1873,9 +1848,9 @@ describe('first run', () => {
 		await flow.locator('[data-row="checkout-api"]').waitFor({ timeout: 5000 });
 		expect(await width()).toBe(390);
 
-		await makeWorkspace(flow);
+		await makeWorkstream(flow);
 		expect(await width()).toBe(390);
-		await flow.getByRole('button', { name: 'Create store-front' }).click();
+		await flow.getByRole('button', { name: 'Create store-front/main' }).click();
 		await flow
 			.getByRole('heading', { name: 'store-front/main is ready' })
 			.waitFor({ timeout: 10_000 });
@@ -1920,7 +1895,7 @@ const writeBundle = (): string => {
 const REMOVALS: RemovalCase[] = [
 	{
 		name: 'rm project',
-		path: '/setup/project/signals',
+		path: '/setup/repo/signals',
 		arrange: () => {
 			for (const worktree of server.crew.machines.local?.worktrees ?? []) {
 				worktree.repos = worktree.repos.filter((member) => member.name !== 'signals');
@@ -1932,11 +1907,11 @@ const REMOVALS: RemovalCase[] = [
 		type: 'rm_project',
 		command: { type: 'rm_project', name: 'signals', confirm: true },
 		action: 'Remove repo',
-		after: (page) => page.waitForURL('**/setup/projects'),
+		after: (page) => page.waitForURL('**/setup/repos'),
 	},
 	{
 		name: 'rm repo',
-		path: '/setup/worktree/store-front/main',
+		path: '/setup/workstream/store-front/main',
 		open: (page) =>
 			page.getByRole('button', { name: 'Remove store-api from store-front/main' }).click(),
 		dialog: 'Take store-api out of store-front/main?',
@@ -1951,7 +1926,7 @@ const REMOVALS: RemovalCase[] = [
 	},
 	{
 		name: "the project's last workstream",
-		path: '/setup/worktree/admin/main',
+		path: '/setup/workstream/admin/main',
 		open: (page) => page.getByRole('button', { name: 'Remove', exact: true }).click(),
 		dialog: 'Remove admin/main and the admin project?',
 		cost: '2 open tasks',
@@ -2362,7 +2337,7 @@ describe('"Always open Voice OS"', () => {
 
 describe('at phone width', () => {
 	it('the board fits 390 wide: the table scrolls inside its box, the page never sideways', async () => {
-		const { context, page } = await open('/setup/projects', { width: 390, height: 844 });
+		const { context, page } = await open('/setup/repos', { width: 390, height: 844 });
 		await page.locator('tr[data-project="store-api"]').waitFor({ timeout: 5000 });
 
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

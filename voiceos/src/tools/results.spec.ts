@@ -87,7 +87,7 @@ describe('checkRef', () => {
 		expect(checkRef(createState(), 'billing main')).toEqual({
 			ok: false,
 			error:
-				'no active session "billing main". Active sessions: store-front/main. Another worktree is reached with activate.',
+				'no active session "billing main". Active sessions: store-front/main. Another workstream is reached with activate.',
 		});
 	});
 
@@ -95,7 +95,7 @@ describe('checkRef', () => {
 		expect(checkRef(createState({ active: [] }), 'billing main')).toEqual({
 			ok: false,
 			error:
-				'no active session "billing main". No sessions are active. Another worktree is reached with activate.',
+				'no active session "billing main". No sessions are active. Another workstream is reached with activate.',
 		});
 	});
 

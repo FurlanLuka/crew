@@ -206,7 +206,7 @@ describe('remove_session', () => {
 		expect(calls).toEqual([{ machine: 'vm1', command: { type: 'chat_rm', id: CHAT } }]);
 	});
 
-	it('a worktree → never removed by voice', async () => {
+	it('a workstream → never removed by voice', async () => {
 		const { context, actions, calls } = withChat();
 
 		const result = await executeTool(
@@ -216,7 +216,7 @@ describe('remove_session', () => {
 		);
 
 		expect(result.ok).toBe(false);
-		expect(result.content).toContain('worktree');
+		expect(result.content).toContain('workstream');
 		expect(actions).toEqual([]);
 		expect(calls).toEqual([]);
 	});

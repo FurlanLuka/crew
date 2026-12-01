@@ -1,9 +1,10 @@
 // Voice OS on a phone: the same state, components and tokens as the desktop, arranged for a narrow
-// touch screen — Home as a list of sessions, a top bar with back, the name and ⋯ instead of the tab
+// touch screen — Home as a list of workstreams, a top bar with back, the name and ⋯ instead of the tab
 // strip, a session that is only its conversation, and one bar for every listening mode. Screens slide
 // by depth and go back with a swipe or the phone's back. The view is still the server's, shared with
 // every tab: words said here go to the session on screen. ⋯ is this page's alone.
 import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { isTaskRef } from '../../../shared/machine-ref.js';
 import type { ClientMessage, State } from '../../../shared/protocol.js';
 import type { Dispatch } from '../../types.js';
 import type { KeptDictation } from '../../use-connection.js';
@@ -120,7 +121,7 @@ export const PhoneVoiceOS = ({
 	}
 
 	return (
-		<div className="vo phone" ref={rootRef}>
+		<div className={`vo phone ${session && isTaskRef(session.ref) ? 'is-task' : ''}`} ref={rootRef}>
 			{underState && (
 				<div className="ph-under" aria-hidden="true" inert>
 					<PhoneTopBar

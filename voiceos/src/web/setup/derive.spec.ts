@@ -104,8 +104,8 @@ describe('the board from crew goldens', () => {
 		const problems = listProblems(WORKTREES);
 
 		expect(problems.map((problem) => [problem.name, problem.fix])).toEqual([
-			['store-front/wrk1', { page: 'worktree', ref: 'store-front/wrk1' }],
-			['store-api', { page: 'project', name: 'store-api' }],
+			['store-front/wrk1', { page: 'workstream', ref: 'store-front/wrk1' }],
+			['store-api', { page: 'repo', name: 'store-api' }],
 		]);
 		expect(problems[0]?.what).toBe('store-api install failed · ERR_PNPM_NO_MATCHING_VERSION');
 	});

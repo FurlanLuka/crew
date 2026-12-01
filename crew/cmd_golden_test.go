@@ -393,7 +393,7 @@ func TestGoldenCrewLines(t *testing.T) {
 		"pool_removal_trashed":  workspace.PoolRemovalLine(workspace.PoolRemoval{Path: filepath.Join(home, ".crew/projects/store-api"), Clone: workspace.CloneTrashed}),
 		"pool_removal_kept":     workspace.PoolRemovalLine(workspace.PoolRemoval{Path: filepath.Join(home, ".crew/projects/store-api"), Clone: workspace.CloneKept}),
 		"pool_removal_adopted":  workspace.PoolRemovalLine(workspace.PoolRemoval{Path: filepath.Join(home, "code/signals"), Clone: workspace.CloneUntouched}),
-		"pool_removal_refused":  workspace.PoolRemovalAllowed(project.Project{Name: "store-api"}, []string{"store-front"}, false).Error(),
+		"pool_removal_refused":  workspace.PoolRemovalAllowed(project.Project{Name: "store-api"}, []string{"store-front/main"}, false).Error(),
 		"setup_running":         workspace.SetupRunningError(ref).Error(),
 		"invalid_project_name":  project.ValidateName("Store API").Error(),
 		"invalid_worktree_name": workspace.ValidateName("worktree", "wrk--1").Error(),

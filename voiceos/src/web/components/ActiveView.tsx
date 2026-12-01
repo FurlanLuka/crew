@@ -1,269 +1,267 @@
-// Home, where Voice OS opens: one row per active session, each with its own status, what waits on you
-// first; beside them every machine, each a way into its page, and the words that do the same. A
-// session that asked says so in its row and its tab's dot; there is no separate alert.
-import { isActive, listActiveMissing, listActiveRefs } from '../../shared/active.js';
-import { LOCAL_MACHINE, readMachine } from '../../shared/machine-ref.js';
+// Home, where Voice OS opens: every workstream under its project, each with what its main session is
+// doing and its task counts; an inactive one activates from its row. Beside them what waits on you
+// (sessions that asked, tasks done or stuck), every machine as a way into its page, and the words
+// that do the same.
+import { listActiveMissing } from '../../shared/active.js';
+import { baseRef, LOCAL_MACHINE, readMachine } from '../../shared/machine-ref.js';
 import {
 	isMachineReachable,
 	listMachineIds,
+	listWaitingRefs,
 	readMachineTitle,
 	readSessionLabel,
 } from '../../shared/machines.js';
 import type { State } from '../../shared/protocol.js';
-import { readWorkLabel } from '../../shared/work-label.js';
-import { describeWork } from '../../state/working.js';
+import { TASK_STATUS_LABELS } from '../../shared/tasks.js';
+import { countOf } from '../count.js';
 import {
 	describeCounts,
 	describeMissingActive,
 	describeSessionBadge,
-	isWaiting,
-	readLastLine,
 	readRefTitle,
 } from '../derive.js';
 import type { Dispatch } from '../types.js';
-import { useNow } from '../use-now.js';
-import { countOf } from '../count.js';
-import { PlusIcon } from './icons.js';
-import { SkipBadge } from './ModeChip.js';
-import { readMode } from '../../shared/modes.js';
+import {
+	describeHomeLead,
+	describeNow,
+	describeTaskCounts,
+	type HomeWorkstream,
+	listHomeProjects,
+	listTasksWaitingOnYou,
+	TASK_DOT,
+} from '../workstream.js';
+import { UpgradeNotice } from './UpgradeNotice.js';
 
 interface ActiveViewProps {
 	state: State;
 	dispatch: Dispatch;
-	onNewSession: () => void;
+	onNewWorkstream: () => void;
 }
-
-const CHIP_BY_DOT: Record<string, string> = {
-	blocked: 'ask',
-	needs: 'ask',
-	running: 'run',
-	starting: 'run',
-};
-
-export const countMachines = (refs: string[]): number =>
-	new Set(refs.map((ref) => readMachine(ref))).size;
 
 // Things to say that do what this page's buttons do.
-const SAY_IT = [
-	'“New session on Build box called logs”',
-	'“Activate store main”',
-	'“What’s waiting on me?”',
-];
-
-// What waits on you first; otherwise the developer's own order.
-export const sortForHome = (state: State, refs: string[]): string[] => [
-	...refs.filter((ref) => isWaiting(state, ref)),
-	...refs.filter((ref) => !isWaiting(state, ref)),
-];
-
-export interface HomeSection {
-	refs: string[];
-	// Active sessions not here (out of reach, gone).
-	missing: string[];
-}
-
-// Home's list: the active sessions, waiting first, then those not here.
-export const listHomeSections = (state: State): HomeSection[] =>
-	[{ refs: sortForHome(state, listActiveRefs(state)), missing: listActiveMissing(state) }].filter(
-		(section) => section.refs.length > 0 || section.missing.length > 0,
-	);
+const SAY_IT = ['“Open checkout”', '“What’s waiting on me?”', '“New task: check the cart totals”'];
 
 interface RowProps {
 	state: State;
 	dispatch: Dispatch;
-	sessionRef: string;
-	now: number;
+	row: HomeWorkstream;
 }
 
-const SessionRow = ({ state, dispatch, sessionRef: ref, now }: RowProps) => {
-	const session = state.sessions[ref];
+const WorkstreamRow = ({ state, dispatch, row }: RowProps) => {
+	const session = state.sessions[row.ref];
 
 	if (!session) {
 		return null;
 	}
 
 	const badge = describeSessionBadge(session, state.asks);
-	const work = describeWork(session, now);
-	const age = work.waitingFor ?? work.for;
-	const label = readSessionLabel(state, ref);
-	const where = [
-		session.label !== label ? session.label : '',
-		readMachineTitle(state, readMachine(ref)),
-	]
-		.filter(Boolean)
-		.join(' · ');
-	const ask = state.asks.find((candidate) => candidate.ref === ref);
-	const line =
-		session.status === 'stopped' && session.error
-			? 'Claude stopped unexpectedly · nothing you said was lost'
-			: ask?.kind === 'question'
-				? `Asks: ${ask.questions[0]?.question ?? ''}`
-				: (session.needsUser?.text ?? readLastLine(session, label, isActive(state, ref)) ?? '');
+	const machine = readMachine(row.ref);
+	const open = () => dispatch({ type: 'switch_view', view: { kind: 'session', ref: row.ref } });
 
 	return (
-		<button
-			type="button"
-			className={`box-row as-link vo-row ${badge.isAlarm ? 'waiting' : ''}`}
-			data-ref={ref}
-			title={readRefTitle(state, ref)}
-			onClick={() => dispatch({ type: 'switch_view', view: { kind: 'session', ref } })}
+		<div
+			className={['ws-home-row', row.isActive ? '' : 'off', badge.isAlarm ? 'waiting' : '']
+				.filter(Boolean)
+				.join(' ')}
+			data-ref={row.ref}
 		>
-			<span className={`dot ${badge.dot}`} />
-			<span className="sub">
-				<b>{label}</b>
-				{readMode(state, ref) === 'skip' && <SkipBadge />}
-				<span className="m">{where}</span>
-			</span>
-			<span className="sub">
-				{/* Waiting on you: what it asks leads, how long it has waited under it. */}
-				<b className="topic">
-					{badge.isAlarm && line ? line : (readWorkLabel(session) ?? 'Nothing asked yet')}
+			<button
+				type="button"
+				className="ws-home-open"
+				title={readRefTitle(state, row.ref)}
+				onClick={open}
+			>
+				<i className={`dot ${row.isActive ? badge.dot : 'ring'}`} />
+				<b>
+					{row.name}
+					{machine !== LOCAL_MACHINE && (
+						<small className="ws-home-mach">{readMachineTitle(state, machine)}</small>
+					)}
 				</b>
-				<span className="m">
-					{badge.isAlarm && line
-						? `Waiting on you${age ? ` · ${age}` : ''}`
-						: line || 'Ready. Nothing sent yet.'}
-				</span>
-			</span>
-			{badge.isAlarm ? (
-				<span className="btn sm vo-answer">Answer</span>
-			) : (
-				<span className={`chip ${CHIP_BY_DOT[badge.dot] ?? ''}`}>
-					{session.error && session.status === 'stopped' ? 'crashed' : badge.label}
-					{age ? ` · ${age}` : ''}
-				</span>
+				<span className="ws-home-now">{describeNow(state, row.ref)}</span>
+				<span className="ws-home-cnt">{describeTaskCounts(row)}</span>
+			</button>
+			{!row.isActive && (
+				<button
+					type="button"
+					className="btn sm"
+					onClick={() => dispatch({ type: 'activate', ref: row.ref })}
+				>
+					Activate
+				</button>
 			)}
-		</button>
+		</div>
 	);
 };
 
-const MissingRow = ({ state, dispatch, sessionRef: ref }: Omit<RowProps, 'now'>) => (
-	<div className="box-row vo-row missing" data-ref={ref}>
-		<span className="dot ring" />
-		<span className="sub">
-			<b>{readSessionLabel(state, ref)}</b>
-			<span className="m">{describeMissingActive(state, ref)}</span>
-		</span>
-		<span className="sub">
-			<span className="m">Starts again when it's back.</span>
-		</span>
-		<button
-			type="button"
-			className="btn sm ghost"
-			onClick={() => dispatch({ type: 'deactivate', ref })}
-		>
-			Deactivate
-		</button>
-	</div>
+// Sessions that asked, then tasks done or stuck: each opens where it waits.
+const WaitingList = ({ state, dispatch }: { state: State; dispatch: Dispatch }) => {
+	const sessions = listWaitingRefs(state).filter((ref) => state.sessions[ref]);
+	const tasks = listTasksWaitingOnYou(state).filter(({ ref }) => !sessions.includes(ref));
+
+	if (sessions.length === 0 && tasks.length === 0) {
+		return null;
+	}
+
+	const open = (ref: string) => dispatch({ type: 'switch_view', view: { kind: 'session', ref } });
+
+	return (
+		<section className="ws-home-side" aria-label="Waiting on you">
+			<h2>Waiting on you</h2>
+			{sessions.map((ref) => (
+				<button key={ref} type="button" className="ws-wait" onClick={() => open(ref)}>
+					<i className="dot needs" />
+					<span>
+						<b>{readSessionLabel(state, ref)}</b>
+						<small>{describeNow(state, ref)}</small>
+					</span>
+				</button>
+			))}
+			{tasks.map(({ ref, task }) => (
+				<button key={ref} type="button" className="ws-wait" onClick={() => open(ref)}>
+					<i className={`dot ${TASK_DOT[task.status]}`} />
+					<span>
+						<b>{task.title}</b>
+						<small>
+							{readSessionLabel(state, baseRef(ref))} ·{' '}
+							{task.status === 'done'
+								? 'done, ready to hand over'
+								: TASK_STATUS_LABELS[task.status].toLowerCase()}
+						</small>
+					</span>
+				</button>
+			))}
+		</section>
+	);
+};
+
+// Active sessions crew no longer lists here (their machine out of reach, gone): each comes back
+// when it is listed again, or is deactivated.
+const MissingList = ({ state, dispatch }: { state: State; dispatch: Dispatch }) => {
+	const missing = listActiveMissing(state);
+
+	if (missing.length === 0) {
+		return null;
+	}
+
+	return (
+		<section className="ws-home-group" aria-label="Not here">
+			<div className="ws-home-gh">
+				<h2>Not here</h2>
+				<span>Each starts again when it's back</span>
+			</div>
+			<div className="ws-home-grp">
+				{missing.map((ref) => (
+					<div key={ref} className="ws-home-row off missing" data-ref={ref}>
+						<span className="ws-home-open">
+							<i className="dot ring" />
+							<b>{readSessionLabel(state, ref)}</b>
+							<span className="ws-home-now">{describeMissingActive(state, ref)}</span>
+							<span />
+						</span>
+						<button
+							type="button"
+							className="btn sm ghost"
+							onClick={() => dispatch({ type: 'deactivate', ref })}
+						>
+							Deactivate
+						</button>
+					</div>
+				))}
+			</div>
+		</section>
+	);
+};
+
+const Machines = ({ state, dispatch }: { state: State; dispatch: Dispatch }) => (
+	<section className="vo-machines" aria-label="Machines">
+		<h2>Machines</h2>
+		{listMachineIds(state).map((id) => {
+			const isLocal = id === LOCAL_MACHINE;
+			const isUp = isLocal || isMachineReachable(state, id);
+
+			return (
+				<button
+					type="button"
+					key={id}
+					className="vo-machine-card"
+					data-machine={id}
+					onClick={() => dispatch({ type: 'switch_view', view: { kind: 'activate', machine: id } })}
+				>
+					<span className="vo-machine-top">
+						<span className={`dot ${isUp ? 'ok' : 'ask'}`} />
+						<b>{readMachineTitle(state, id)}</b>
+						{isLocal ? (
+							<span className="chip ok">main</span>
+						) : (
+							<span className="vo-host">{state.machines[id]?.host}</span>
+						)}
+					</span>
+					<span className="vo-machine-counts">
+						{isUp ? describeCounts(state, id) : (state.machines[id]?.detail ?? 'not reachable')}
+					</span>
+				</button>
+			);
+		})}
+	</section>
 );
 
-export const ActiveView = ({ state, dispatch, onNewSession }: ActiveViewProps) => {
-	const now = useNow();
-	const refs = listActiveRefs(state);
-	const sections = listHomeSections(state);
-	const total = refs.length;
-	const machines = countMachines(refs);
-
-	const waiting = refs.filter((ref) => isWaiting(state, ref)).length;
+export const ActiveView = ({ state, dispatch, onNewWorkstream }: ActiveViewProps) => {
+	const projects = listHomeProjects(state);
 
 	return (
 		<section className="vo-view vo-home" aria-label="Home">
+			<UpgradeNotice state={state} dispatch={dispatch} />
 			<div className="vo-head">
 				<div className="vo-head-text">
 					<h1>Home</h1>
-					<span className="vo-lead">
-						{total === 0
-							? 'Nothing active yet.'
-							: `${countOf(total, 'session')} on ${countOf(machines, 'machine')}.${waiting > 0 ? ` ${waiting === 1 ? 'One needs' : `${waiting} need`} you.` : ''}`}
-					</span>
+					<span className="vo-lead">{describeHomeLead(state)}</span>
 				</div>
 				<div className="row-actions">
-					<button
-						type="button"
-						className="btn big"
-						onClick={() => dispatch({ type: 'switch_view', view: { kind: 'activate' } })}
-					>
-						Activate a worktree
-					</button>
-					<button type="button" className="btn big primary" onClick={onNewSession}>
-						<PlusIcon />
-						New session
+					<button type="button" className="btn big" onClick={onNewWorkstream}>
+						New workstream
 					</button>
 				</div>
 			</div>
 			<div className="vo-home-body">
 				<div className="vo-home-main">
-					{sections.length === 0 ? (
+					{projects.length === 0 ? (
 						<div className="vo-empty">
-							<b>Nothing active</b>
+							<b>No workstreams yet</b>
 							<p>
-								An active worktree has its own Claude and a tab up top. Pick the ones you're working
-								on, or start a plain session in any folder.
+								A workstream is a line of work: its repos, one checkout and a main session, with
+								tasks beside it. Make one in Set up.
 							</p>
-							<button
-								type="button"
-								className="btn primary"
-								onClick={() => dispatch({ type: 'switch_view', view: { kind: 'activate' } })}
-							>
-								Activate a worktree
+							<button type="button" className="btn primary" onClick={onNewWorkstream}>
+								New workstream
 							</button>
 						</div>
 					) : (
-						sections.map(({ refs: members, missing }) => (
-							<section key="plain" className="vo-hgroup plain" aria-label="Sessions">
-								<div className="box vo-list">
-									{members.map((ref) => (
-										<SessionRow
-											key={ref}
-											state={state}
-											dispatch={dispatch}
-											sessionRef={ref}
-											now={now}
-										/>
-									))}
-									{missing.map((ref) => (
-										<MissingRow key={ref} state={state} dispatch={dispatch} sessionRef={ref} />
+						projects.map((project) => (
+							<section
+								key={project.name}
+								className="ws-home-group"
+								aria-label={project.name || 'Plain sessions'}
+							>
+								<div className="ws-home-gh">
+									<h2>{project.name || 'Plain sessions'}</h2>
+									<span>
+										{countOf(project.workstreams.length, project.name ? 'workstream' : 'session')}
+									</span>
+								</div>
+								<div className="ws-home-grp">
+									{project.workstreams.map((row) => (
+										<WorkstreamRow key={row.ref} state={state} dispatch={dispatch} row={row} />
 									))}
 								</div>
 							</section>
 						))
 					)}
+					<MissingList state={state} dispatch={dispatch} />
 				</div>
 				<aside className="vo-home-side">
-					<section className="vo-machines" aria-label="Machines">
-						<h2>Machines</h2>
-						{listMachineIds(state).map((id) => {
-							const isLocal = id === LOCAL_MACHINE;
-							const isUp = isLocal || isMachineReachable(state, id);
-
-							return (
-								<button
-									type="button"
-									key={id}
-									className="vo-machine-card"
-									data-machine={id}
-									onClick={() =>
-										dispatch({ type: 'switch_view', view: { kind: 'activate', machine: id } })
-									}
-								>
-									<span className="vo-machine-top">
-										<span className={`dot ${isUp ? 'ok' : 'ask'}`} />
-										<b>{readMachineTitle(state, id)}</b>
-										{isLocal ? (
-											<span className="chip ok">main</span>
-										) : (
-											<span className="vo-host">{state.machines[id]?.host}</span>
-										)}
-									</span>
-									<span className="vo-machine-counts">
-										{isUp
-											? describeCounts(state, id)
-											: (state.machines[id]?.detail ?? 'not reachable')}
-									</span>
-								</button>
-							);
-						})}
-					</section>
+					<WaitingList state={state} dispatch={dispatch} />
+					<Machines state={state} dispatch={dispatch} />
 					<section className="vo-say" aria-label="Or just say it">
 						<h2>Or just say it</h2>
 						{SAY_IT.map((line) => (

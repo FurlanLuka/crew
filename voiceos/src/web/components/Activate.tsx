@@ -239,7 +239,7 @@ export const Activate = ({
 							? 'Here · runs crew’s server'
 							: oneConfig
 								? `${oneConfig.host}${oneConfig.detail ? ` · ${oneConfig.detail}` : ''}`
-								: 'Every worktree and plain session. An active one gets a tab and its own Claude.'}
+								: 'Every workstream and plain session. An active one gets a tab and its own Claude.'}
 					</span>
 				</div>
 				{one && (
@@ -263,8 +263,8 @@ export const Activate = ({
 			<div className="vb-filter">
 				<input
 					type="search"
-					placeholder="Find a session or worktree"
-					aria-label="Find a worktree or topic"
+					placeholder="Find a session or workstream"
+					aria-label="Find a workstream or topic"
 					autoComplete="off"
 					value={query}
 					onChange={(event) => setQuery(event.target.value)}
@@ -272,7 +272,7 @@ export const Activate = ({
 			</div>
 			<div className="vo-lib vb-lib">
 				{sections.length === 0 && (
-					<p className="vb-empty">No worktree matches. Worktrees are made in Set up.</p>
+					<p className="vb-empty">No workstream matches. Workstreams are made in Set up.</p>
 				)}
 				{sections.map((section) => {
 					const plain = section.groups.find((group) => group.workspace === CHAT_WORKSPACE);
@@ -298,7 +298,7 @@ export const Activate = ({
 							<div className="ws">
 								<div className="ws-h-row">
 									<b>{describeGroup(CHAT_WORKSPACE)}</b>
-									<span className="m">Claude in a folder, no worktree</span>
+									<span className="m">Claude in a folder, no repos</span>
 								</div>
 								<div className="box">
 									{plain && (
@@ -323,13 +323,13 @@ export const Activate = ({
 								</div>
 							</div>
 							{workspaces.length === 0 && (
-								<p className="vb-empty">No worktrees here yet. Worktrees are made in Set up.</p>
+								<p className="vb-empty">No workstreams here yet. Workstreams are made in Set up.</p>
 							)}
 							{workspaces.map((group) => (
 								<div key={group.workspace} className="ws">
 									<div className="ws-h-row">
 										<b>{group.workspace}</b>
-										<span className="m">{countOf(group.refs.length, 'worktree')}</span>
+										<span className="m">{countOf(group.refs.length, 'workstream')}</span>
 									</div>
 									<div className="box">
 										<Rows state={state} dispatch={dispatch} section={section} refs={group.refs} />

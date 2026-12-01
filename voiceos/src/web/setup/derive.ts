@@ -190,7 +190,7 @@ export const listProblems = (worktrees: CrewWorktree[]): Problem[] =>
 					key: worktree.ref,
 					name: project,
 					what: `check failed at ${issue.stage} · ${readLastLine(issue.detail)}`,
-					fix: { page: 'project', name: project },
+					fix: { page: 'repo', name: project },
 					ask: `Fix ${project}: its check failed at ${issue.stage} (${describeIssue(issue)}).`,
 				},
 			];
@@ -201,7 +201,7 @@ export const listProblems = (worktrees: CrewWorktree[]): Problem[] =>
 				key: worktree.ref,
 				name: worktree.ref,
 				what: describeIssue(issue),
-				fix: { page: 'worktree', ref: worktree.ref },
+				fix: { page: 'workstream', ref: worktree.ref },
 				ask: `In ${worktree.ref}: ${describeIssue(issue)}. Fix it.`,
 			},
 		];

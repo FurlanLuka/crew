@@ -23,12 +23,12 @@ type Ref struct {
 // needs the workspace on disk, so it happens in Resolve rather than here.
 func ParseRef(s string) (Ref, error) {
 	if s == "" {
-		return Ref{}, fmt.Errorf("empty workspace reference")
+		return Ref{}, fmt.Errorf("empty workstream reference")
 	}
 
 	parts := strings.Split(s, "/")
 	if len(parts) > 2 {
-		return Ref{}, fmt.Errorf("invalid reference '%s' — expected <workspace> or <workspace>/<worktree>", s)
+		return Ref{}, fmt.Errorf("invalid reference '%s' — expected <project> or <project>/<workstream>", s)
 	}
 
 	ref := Ref{Workspace: parts[0]}

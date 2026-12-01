@@ -2,6 +2,7 @@
 // and voice, wired as the app wires them. What the developer hears is the list of clips that played
 // to the end, in order, with their own words marked in between.
 import type { RunSetupCommand } from '../../src/crew/api.js';
+import type { SetupCommand } from '../../src/crew/commands.js';
 import { englishJudge } from './english-judge.js';
 import type { Judge } from '../../src/judge/judge.js';
 import { mkdtempSync } from 'node:fs';
@@ -12,6 +13,7 @@ import { Kernel } from '../../src/router/kernel.js';
 import { UtteranceRouter } from '../../src/router/router.js';
 import { createAsideNarrator, createTurnNarrator } from '../../src/narrator/turn.js';
 import type { Input, MachineConfig, WorktreeInfo } from '../../src/shared/protocol.js';
+import type { TaskInfo, ToolInfo } from '../../src/shared/tasks.js';
 import { connectSpeech, speakKernelReplies } from '../../src/speech/connect.js';
 import { VoiceOut, type VoiceOutOptions } from '../../src/speech/voice-out.js';
 import { Store } from '../../src/state/store.js';
@@ -24,8 +26,9 @@ export const toolUse = (id: string, name: string, input: Record<string, unknown>
 
 export const reply = (text: string): Block => ({ type: 'text', text }) as unknown as Block;
 
-const worktree = (ref: string): WorktreeInfo => ({
+const worktree = (ref: string, tasks?: TaskInfo[]): WorktreeInfo => ({
 	ref,
+	...(tasks ? { tasks, root: `/w/${ref}` } : {}),
 	// Another machine's worktree is labelled as crew there labels it, without the machine.
 	label: ref.slice(ref.indexOf(':') + 1),
 	branch: '',
@@ -58,6 +61,9 @@ interface CreateConversationParams {
 	writeFollowUp?: VoiceOutOptions['writeFollowUp'];
 	// crew on a machine, as Set up's door runs it (plain sessions are made through it).
 	runCrewOn?: RunSetupCommand;
+	// Each workstream's tasks as crew lists them, by its ref; and the saved tools.
+	tasks?: Record<string, TaskInfo[]>;
+	tools?: ToolInfo[];
 }
 
 export const createConversation = ({
@@ -70,18 +76,32 @@ export const createConversation = ({
 	hasInstantAck = false,
 	writeFollowUp,
 	runCrewOn,
+	tasks = {},
+	tools = [],
 }: CreateConversationParams) => {
 	let now = 1_000_000;
 	const clock = () => now;
 	const store = new Store(clock);
 	const inputs: Input[] = [];
 	store.subscribe((stamped) => inputs.push(stamped.input));
+	// crew's task and tool commands as the reducer asked for them: nothing runs them here.
+	const crewCommands: SetupCommand[] = [];
+	store.onEffect((effect) => {
+		if (effect.type === 'crew_task') {
+			crewCommands.push(effect.command);
+		}
+	});
 
 	if (machines.length > 0) {
 		store.dispatch({ type: 'machines', machines });
 	}
 
-	store.dispatch({ type: 'worktrees', worktrees: refs.map(worktree) });
+	store.dispatch({ type: 'worktrees', worktrees: refs.map((ref) => worktree(ref, tasks[ref])) });
+
+	if (tools.length > 0) {
+		store.dispatch({ type: 'tools', tools });
+	}
+
 	// Loaded as at boot: the active ones start (and wait, starting, until a test says they are up).
 	store.dispatch({ type: 'active_loaded', refs: refs.filter((ref) => !inactive.includes(ref)) });
 
@@ -256,6 +276,7 @@ export const createConversation = ({
 	return {
 		store,
 		inputs,
+		crewCommands,
 		heard,
 		kernelSaw,
 		voiceOut,

@@ -152,7 +152,7 @@ func FormatConflicts(conflicts []Conflict) string {
 				c.Port, c.Stale.Project, c.Stale.Server, c.Stale.ActualPort, c.Project)
 			continue
 		}
-		fmt.Fprintf(&b, "    :%d is %s/%s in worktree %s\n",
+		fmt.Fprintf(&b, "    :%d is %s/%s in workstream %s\n",
 			c.Port, c.Owner.Project, c.Owner.Server, DisplayRef(c.Owner.Slug))
 	}
 	return b.String()

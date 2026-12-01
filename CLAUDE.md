@@ -1,47 +1,68 @@
 # crew
 
-CLI workspace manager for coding agents, with a web page for setting it up and talking to its
+CLI workstream manager for coding agents, with a web page for setting it up and talking to its
 sessions (Claude Code gets the launch extras and the plugin; the CLI is agent-agnostic — docs
 say "agent" unless the thing is literally Claude).
-Workspaces hold projects; worktrees are isolated working copies of them, each with stable
-dev-server ports and env bindings that point projects at each other. Go, Bubbletea, module `github.com/FurlanLuka/crew/crew`, source under `crew/`.
+A workstream is a set of repos in one isolated checkout with stable dev-server ports and env
+bindings that point the repos at each other, one main session, and the tasks it hands out;
+projects only group workstreams. Go, Bubbletea, module `github.com/FurlanLuka/crew/crew`, source under `crew/`.
 Agent-first: every action is a command with a non-interactive form and `--json`; crew's page
 (Set up, served by `voiceos/`) composes them, and the one TUI left launches Claude. Example names in code, tests and docs are the generic store-front / store-api /
 checkout-api / signals / admin / infra-ops set — never a real product.
 
 ## Model
 
-- **Project** — a repo in the global pool (`~/.crew/projects.json`): name, path, dev servers,
+Words (8.0): **repo** is a git repo in the pool (the Go type is still `project.Project`);
+**project** is only the name workstreams are grouped under (the Go type is still
+`workspace.Workspace`, one file per project); **workstream** is a `workspace.Worktree`
+record with its own repos; **main session** is the workstream's one session with the real
+checkout and dev servers; **task** is `<ref>#<n>`. The old command words (`project`,
+`workspace`, `worktree`, `chat`) stay as aliases (`oldWordNote`, one note at a tty) and their
+7.x `--json` shapes stay pinned by goldens, because a 7.x Voice OS keeps calling the new binary
+until it restarts.
+
+- **Repo** — a git repo in the global pool (`~/.crew/projects.json`): name, path, dev servers,
   **bindings**, an optional **setup** command and an optional **env command** (`EnvCmd`,
   `--env-cmd`): `exec.SetupSteps(dir, setup, envCmd)` = `mise install?` → the install →
   `env: <cmd>`, so the env command is one more setup step with the same streaming, evidence
   and failure rules; the `.env` copy at checkout is the baseline it overwrites. **The git
-  remote is the identity, the path is where crew keeps the clone.** `add project <name>
-  <url>` (`exec.IsGitURL`: full URLs only) clones under `config.ProjectsDir`
+  remote is the identity, the path is where crew keeps the clone.** `add repo <name>
+  <url>` (alias `add project`) (`exec.IsGitURL`: full URLs only) clones under `config.ProjectsDir`
   (`~/.crew/projects/<name>`, `project.CrewOwned`); `--path=<dir>` adopts a checkout the
   user already has (a bare path is refused — `addProjectTarget`). The remote is never
   stored: `project.RemoteOf(p)` = `exec.OriginURL(p.Path)`, read when asked (`ls projects`
   third column, export, import matching), so it cannot drift from the clone; equality is by
   `exec.RepoKey` (transport, `user@`, `.git`, trailing `/` stripped, scp form folded, host
   lower-cased). `project.CloneAllowed(name)` is the one clone-dir rule for add and import.
-  `rm project` is `workspace.RemoveFromPool(name, TrashClone|KeepClone)` (`pool.go`):
-  `PoolRemovalAllowed` (not a member anywhere, no check kept — always, `--keep-clone`
-  included) → `project.Remove` → a crew-owned clone to the trash unless kept, an adopted
+  `rm repo <name>` (alias `rm project`) is `workspace.RemoveFromPool(name, TrashClone|KeepClone)`
+  (`pool.go`): `PoolRemovalAllowed` (in no workstream — `WorkstreamsWith` names them, each
+  with its `crew rm repo <ref> <repo>` — no check kept; always, `--keep-clone` included) → `project.Remove` → a crew-owned clone to the trash unless kept, an adopted
   path never moved; `PoolRemovalLine` is the one wording, printed by the CLI (the page shows it).
   `--purge` still parses (a note, then the default). `trash.Put` accepts `WorkspacesDir`
   or `ProjectsDir`.
-- **Workspace** — membership: which projects, each `worktree` (default) or `direct`
-  (`WorkspaceProject{Name, Mode}`, `ModeLabel`; a `role` key in a pre-4.0 file is ignored
-  and dropped on the next save). Pure config, nothing of its own on disk.
-  `~/.crew/workspaces/<ws>.json`. `CreateWith(name, specs, opts)` = `Create` +
-  `AddProjects` with the empty workspace taken back on a pre-flight failure — only the
-  pre-8.0 `add workspace` alias creates through it; `add workstream` and an import go
-  through `AddWorkstream`. `directRefusal` (pure) is the one reading of why
-  a project cannot join `ws` directly (held directly by another workstream, not a repo);
-  `validateSpecs` reads it.
-- **Worktree** — one working copy of a workspace's projects, at
-  `~/.crew/workspaces/<ws>/<wt>/<project>`, branch `crew/<ws>/<wt>/<project>`. Owns its
-  **overrides** and its reserved **ports**. Everything crew keys per running unit — route
+- **Project** — `workspace.Workspace{Name, LegacyProjects, Worktrees}` in
+  `~/.crew/workspaces/<project>.json`: only the name its workstreams are grouped under. It
+  exists while it has a workstream — no command creates one (`AddWorkstream` makes the file
+  for the first, `ensureProjectFile`), and removing its last workstream deletes the file.
+  `LegacyProjects` (`json:"projects"`) is the pre-8.0 shared repo list: `Load` copies it onto
+  each worktree in memory, so nothing else reads it. `AllMembers` is every repo any of its
+  workstreams holds, once (the bases table, `ls workspaces`). `CreateWith(name, specs, opts)`
+  = `Create` + `AddProjects` — only the pre-8.0 `add workspace` alias creates through it.
+- **Workstream** — `workspace.Worktree{Name, Projects, Dir, Title, Created, Overrides, Ports,
+  Health}`: its own repos (`Projects`, each `worktree` (default) or `direct` —
+  `WorkspaceProject{Name, Mode}`, `ModeLabel`; `ownMembers(wt)` reads them, falling back to
+  the legacy list for an un-migrated file), or a folder (`Dir`, no repos: its sessions and
+  tasks run there; `Title` is its given name). `crew add workstream <project>/<name> [<repo>…]
+  [--like=<ref>] [--dir=<folder>] [--name=<title>] [--direct] [--pull] [--wait]` is `AddWorkstream(ref,
+  WorkstreamSpec{Repos, Like, Dir, Title}, opts)` (every check before anything is written,
+  then the runners); `--like` copies another's repos and overrides. `add|rm repo <ref> <repo>`
+  (`AddRepos`, `RemoveRepo`), `rm workstream [--dry-run]` (its tasks closed first and counted
+  in the cost; `cmd_rm_cost.go` says when it is the project's last), `ls workstreams [--json]`
+  (`cmd_workstream.go`), `rename workstream`. Direct mode has one owner per repo, keyed by full
+  ref: `directRefusal` (pure) is the one reading of why a repo cannot join directly,
+  `validateSpecs` reads it. Checkouts at `~/.crew/workspaces/<project>/<workstream>/<repo>`,
+  branch `crew/<project>/<workstream>/<repo>`. Owns its **overrides** and its reserved
+  **ports**. Everything crew keys per running unit — route
   file, log dir, tmux session, prompt, `.code-workspace` — is keyed by the worktree's
   **slug** `<ws>--<wt>` (`dev.Slug`, a distinct type so a bare workspace name cannot reach
   those helpers). `RenameWorktree` (`rename.go`) is the one way a name changes: under the
@@ -50,7 +71,8 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   any from/to ref: git worktree move, the crew branch renamed in place or in the repo,
   venv relocation, mise trust) → `moveSlugArtifacts` (setup and dev logs move, never
   merge; routes/prompt/.code-workspace dropped for both slugs) → the record last.
-- **Ref** — how the user names a worktree: `<ws>/<wt>`, or bare `<ws>` when it has one.
+- **Ref** — how the user names a workstream: `<project>/<workstream>`, or bare `<project>` when it
+  has one; a task is `<ref>#<n>`. The Go fields keep the old names (`Ref{Workspace, Worktree}`).
   `/` is user-facing; `--` appears only where crew does not render (hostnames, filenames,
   tmux). Anything printed for a human goes through `dev.DisplayRef`.
 - **Binding** — `{var, value, server?}` on a project. `value` is a template over `{{proj[/server]}}`
@@ -90,7 +112,7 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   is unresolved (`has no port`, `TemplateContext.Portless`), and the smoke's `reached`
   takes alive as the verdict. `--proxy` is
   opt-in; default URLs are `localhost:<port>`.
-- **Bundle** (`Version` 2) — `crew export` writes projects by remote (`Exported{Project
+- **Bundle** (`Version` 3 exports workstreams, each with its repos; v2 still imports) — `crew export` writes repos by remote (`Exported{Project
   with Path blanked, Remote}` — no path; `WithoutRemote` names the config-only ones, said
   through `human` and as `no_remote` in `--json`) and workspace *membership* (projects
   and modes) to one JSON file; never worktrees, ports or overrides. A v1 bundle still
@@ -431,9 +453,9 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   `activate`, `deactivate`, `list_sessions` (counts first) are Voice OS commands even on a
   session's screen; "Voice OS, …" always reaches the kernel. `state.names` (full ref → name,
   unique; an empty name clears). Persisted in `~/.crew/voiceos/active.json` (`pinned.json` read
-  only when it is missing, then migrated) / `names.json`, the screen in `view.json`. Groups are
-  gone in 8.0 (workstreams group by project); a 7.x `groups.json` is read once, for the upgrade
-  notice (`memory/upgrade-notice.ts`), and never again. An active
+  only when it is missing, then migrated) / `names.json`, the screen in `view.json`. The first 8.0
+  start says what changed once (`memory/upgrade-notice.ts`, which reads a 7.x `groups.json` for
+  it and nothing else). An active
   session opens as `{kind:'session', from:'active'}` (`toShownView`), so its tabs are the active
   set and Esc goes back to Active (`parentView`); `readSessionLabel` (`shared/machines.ts`) is the
   one label rule — a name, else the crew label — and a named session is never prefixed with its
@@ -454,13 +476,13 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   (less chatter). **Speech off** (`State.speechOff`, `set_speech_off`, Settings → Voice, `speech-off.json`)
   is the listening half kept: every line goes to the page unplayed and unsynthesized (`isSilent` in
   `voice-out.ts`, the same path voice off takes), the line being spoken is cut (`followSpeechOff`).
-  **Plain sessions** (`internal/chat`, `cmd_chat.go`): `crew chat add [--dir] [--name]` / `chat rm` /
-  `ls chats` keep `~/.crew/chats.json` per machine (the folder must exist; `chat` is a reserved
-  workspace name). Voice OS lists each as `chat/<id>` beside the worktrees (`CrewAdapter.listWorktrees`
-  appends them, so remotes report theirs), `isChat` on the session: no crew orientation, no
-  `CREW_REF`, no dev-server reads; the crew name is its given name (`readGivenName`). Made and removed
-  through Set up's door (`chat_add`/`chat_rm`, the kernel's `new_session`/`remove_session` via
-  `runCrewOn`); a new ref's activation is held until it is listed.
+  **Plain sessions** are folder workstreams of the chat project (`workspace/chats.go`:
+  `ChatProject`, `AddChat`, `RemoveChat`, `ListChats`): ref `chat/<id>`, `Dir` set, no repos, the
+  given name in `Title`. `crew chat add [--dir] [--name]` / `chat rm` / `ls chats` (`cmd_chat.go`)
+  keep their 7.x shapes. Voice OS lists each beside the workstreams, `isChat` on the session: no
+  crew orientation, no `CREW_REF`, no dev-server reads; the crew name is its given name
+  (`readGivenName`). Made and removed through Set up's door (`chat_add`/`chat_rm`, the kernel's
+  `new_session`/`remove_session` via `runCrewOn`); a new ref's activation is held until it is listed.
   **Sessions asking sessions** (`sessions/session-ask-tools.ts`, `session-ask-fork.ts`, `fork.ts`,
   `peer-paths.ts`, `secrets.ts`, `state/session-asks.ts`): every non-setup session gets an in-process
   MCP server `voiceos` (`ask_session`, `request_secret`, `open_task`, and `search_files` —
@@ -473,15 +495,14 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   reducer decides the name (asker's machine first, else a refusal listing candidates), the limit
   (3 per turn) and the asker's `session_ask` card. An ask (`toMain`: the asker's own main session)
   runs a read-only fork on the target's machine (`session_fork` → `runSessionAskFork`, secret paths
-  denied by `decideForkTool`) → `session_fork_settled`; `needs_work` answers "open a task there" —
-  there is no held work ask, no `tell_session`, no peer note on queued words (all gone in 8.0). The
+  denied by `decideForkTool`) → `session_fork_settled`; `needs_work` answers "open a task there". The
   asked session shows a `PeerRun` (`state/peer-runs.ts`). `open_task` becomes a `crew_task` effect
   (`task add … --from=<asker as that machine names it>`). A secret opens a held `secret` ask; Allow
   → `secret_transfer` to the target's machine, which reads it and sends the bytes beside the state
   into a 0600 temp file under `voiceos/secrets/<ref>/` (gone when the session stops, swept after 24 h);
   only the path reaches the asker. Handed-over files cross machines as `attachment_chunk`s both ways.
 - **Tasks in Voice OS** (`shared/tasks.ts`, `state/tasks.ts`, `sessions/task-run.ts`,
-  `crew/task-effects.ts`): a task's session is `<ref>#<n>` (`splitRef(...).task`, `baseRef` strips
+  `crew/task-effects.ts`, `tools/tasks.ts`): a task's session is `<ref>#<n>` (`splitRef(...).task`, `baseRef` strips
   it before crew calls and dev reads), a `Session` outside `state.order` and the active set;
   `canRun` takes it while its workstream is known. Tasks ride on the worktrees list
   (`WorktreeInfo.tasks`, from `task ls --all --json`, with `root`/`isRepoless` from `ls workstreams
@@ -492,27 +513,47 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   task worktree …` and a PreToolUse `refuseInTask` (installs, `crew dev`); each turn writes
   `--spent-run`, a stop `task stop`. A closed task owing a report to another machine is delivered by
   the main (`deliverReports`: `task add … --about --about-closed --done` there, then `task set
-  --reported`; `reportsInFlight` and crew's `--about-closed` dedupe keep it once).
-- A workspace with no `worktrees` predates 2.0. It keeps flat paths and a bare slug until
-  `crew migrate` runs; `crew add worktree` is the one thing that refuses it.
+  --reported`; `reportsInFlight` and crew's `--about-closed` dedupe keep it once). By voice the
+  kernel's `new_task`, `open_task`, `hand_task`, `close_task`, `run_tool` (`tools/tasks.ts`)
+  dispatch the same `TaskAction`s the page does; the kernel's message lists the screen
+  workstream's open tasks and the tool names. A task on screen is reachable by voice though it
+  is never active (`forward.ts`: words start it).
+- **The 8.0 migration** (`cmd_upgrade.go`, `workspace/schema.go`): `~/.crew/schema.json`
+  holds the version; `MigrationPending` = below 8 with old state present. `decideMigration(pending,
+  trigger, up)` (pure) runs it at a launch (crew's server or a remote daemon starting, the old
+  process gone), on `crew migrate --yes`, or inline on any command when no server or daemon is
+  up (`migrateInline`, `skipsMigration`); with one up, `migrate --yes` refuses and other commands
+  stay read-only: `requireMigrated` is the write gate (`ErrMigrationPending`, naming `crew server
+  restart` and `crew migrate --yes`). `migrateNow` takes the backup first (of
+  `release.NewestBefore(8)`), then `Migrate8`: the pre-2.0 flat layout moved (each moved
+  worktree its own repos; only that step needs dev servers stopped, `FlatMovesBlocked`), every
+  project file saved in the new shape, `chats.json` made folder workstreams of the chat project
+  (`migrateChats`), the schema written last. Idempotent. A pre-2.0 flat file (no `worktrees`)
+  keeps flat paths and a bare slug until then.
 
 ## Structure
 
 ```
 crew/
-  main.go              dispatch, mustResolve, the add|rm|ls noun trio
-  cmd_dev.go           crew dev …          cmd_worktree.go   worktree/binding/override/setup cmds
-  cmd_run.go           crew env, crew run  cmd_migrate.go    crew migrate
-  cmd_procs.go         crew ps, crew kill  cmd_uninstall.go  crew uninstall
+  main.go              dispatch, mustResolve, the add|rm|ls noun trio (old words as aliases)
+  cmd_workstream.go    add|rm|ls workstream(s), add|rm repo, oldWordNote
+  cmd_worktree.go      the worktree aliases, binding/override/setup/verify/fix cmds, landOn
+  cmd_task.go          crew task …         cmd_tool.go       crew tool …
+  cmd_upgrade.go       the 8.0 migration trigger, crew backup, ls backups
+  cmd_restore.go       crew restore, crew _restore          cmd_chat.go   crew chat (folder workstreams)
+  cmd_dev.go           crew dev …          cmd_migrate.go    crew migrate
+  cmd_run.go           crew env, crew run  cmd_uninstall.go  crew uninstall
+  cmd_procs.go         crew ps, crew kill  cmd_doctor.go     crew doctor
   cmd_transfer.go      crew export, crew import (parseImportArgs: --plan | project | workspace | --all)
   cmd_launch.go        crew launch, claude, edit          cmd_trash.go  crew trash
   cmd_housekeeping.go  crew clean          cmd_server*.go  bare crew, crew server (+ the crew voice alias), keys, phones + tailscale
-  cmd_scan.go          crew add project --scan             cmd_binding_preview.go  add binding --dry-run, ls bindings --preview
-  cmd_rm_cost.go       rm workspace|worktree --dry-run     cmd_update.go  crew update [--check]
+  cmd_scan.go          crew add repo --scan                cmd_binding_preview.go  add binding --dry-run, ls bindings --preview
+  cmd_rm_cost.go       rm workstream|repo --dry-run        cmd_update.go  crew update [--check]
   cmd_golden_test.go   the Go-written goldens in voiceos/testdata/ the web's Set up reads
   cmd_setup_runner.go  crew _setup — the hidden per-project runner (exempt from help/SKILL)
   internal/
     app/        Bubbletea shell, styles, MoveCursor/RowPrefix/RowName
+    backup/     crew backup: Keeps, Take, ApplyFiles, manifests
     config/     ~/.crew paths, settings.json
     debug/      debug.log, its tail and parser
     dev/        ports, routes, proxy, binding resolution, conflicts, scan proposals, formatters
@@ -526,14 +567,19 @@ crew/
                 cli.go (PlanRows, ApplyProject, RenameWarning, CountPhrase)
     trash/      removed checkouts: rename into ~/.crew/trash, detached rm, sweep on start
     uninstall/  crew uninstall
-    release/    crew's GitHub release assets: AssetURL, InstallBinary (crew update and Voice OS)
+    release/    crew's GitHub release assets: AssetURL, InstallBinary, InstallFile, StashPrevious
+    task/       tasks: records, pure rules (rules.go), scratch copies — never imports workspace
+    tool/       saved tools (~/.crew/tools.json)
+    words/      the one plural rule for printed counts
     voice/      Voice OS lifecycle (tmux session, remembered port, proxy route, login link), its
                 install (install.go), requirements (requirements.go), API keys (keys.go), phone
                 links (phones.go) and Tailscale serve (tailscale.go)
-    workspace/  Ref/Resolved, worktree CRUD, migration, base branches, smoke start, the launch picker
-                and the worktree (launch) page; check.go (the check target, VerdictFor), setup_job.go
-                (the runner), store.go (loadFor/updateFor), pool.go (RemoveFromPool, WorkspacesWith),
-                direct.go (directRefusal), wires.go (BindingWires), removal_cost.go (rm --dry-run)
+    workspace/  Ref/Resolved, workstream CRUD, migration (migrate.go, schema.go), base branches,
+                smoke start, the launch picker and the worktree (launch) page; check.go (the check
+                target, VerdictFor), setup_job.go (the runner), store.go (loadFor/updateFor),
+                pool.go (RemoveFromPool, WorkspacesWith, WorkstreamsWith), direct.go
+                (directRefusal), wires.go (BindingWires), removal_cost.go (rm --dry-run), chats.go
+                (the chat project), tasks.go (what tasks need of a workstream), restore.go
 ```
 
 Import boundaries that shape the packages: `dev` cannot import `workspace` (it declares its own
@@ -567,12 +613,12 @@ table and "configure in the browser: run crew" (`cmdRemovedTUI`), bare `crew con
 `config show`, bare `crew export` is everything to the default file, `crew import <file>` is
 the plan; creation (`landOn`) prints the runners' table and the page URL, never a TUI.
 
-### New worktree
+### New workstream
 
-`AddWorktree`: base-branch table with behind-origin counts (fetches in parallel; `--pull`
+`AddWorkstream` (and the `AddWorktree` alias path): base-branch table with behind-origin counts (fetches in parallel; `--pull`
 (Set up's "Pull" button) fast-forwards local bases without touching a checked-out feature branch — in the
-foreground, before the runners) → the worktree recorded, ports reserved → one runner per
-project in the background. Each: git worktree (`git -c core.hooksPath=/dev/null worktree
+foreground, before the runners) → the workstream recorded, ports reserved → one runner per
+repo in the background. Each: git worktree (`git -c core.hooksPath=/dev/null worktree
 add`, the error is git's last stderr line, `mise trust` when there is a `mise.toml`) →
 `.env` copied from the canonical repo or a sibling worktree → install (`mise trust && mise
 install`, then the lockfile-detected package manager (uv.lock, pnpm-lock.yaml, yarn.lock, bun.lock[b], package-lock.json, in that order) or the project's `Setup`; a failure ends

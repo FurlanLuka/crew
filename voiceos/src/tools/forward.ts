@@ -4,6 +4,7 @@ import { createLogger } from '../log.js';
 import type { State } from '../shared/protocol.js';
 import { isDeliverWish } from '../state/delivery.js';
 import { isActive } from '../shared/active.js';
+import { isTaskRef } from '../shared/machine-ref.js';
 import { SAID_TO_VOICE_OS, isSaidToVoiceOs } from './said-to-voice-os.js';
 import { refuseInactive } from './activate.js';
 import { type ToolResult, fail } from './results.js';
@@ -63,8 +64,9 @@ export const sendRecorded = async ({
 		return fail(SAID_TO_VOICE_OS);
 	}
 
-	// An inactive session gets nothing: "Activate it?" keeps the words for it.
-	if (!isActive(state, ref)) {
+	// An inactive session gets nothing: "Activate it?" keeps the words for it. A task is never in the
+	// active set: its session runs when it is started, and words to it start it.
+	if (!isActive(state, ref) && !isTaskRef(ref)) {
 		return refuseInactive({ ref, toolContext, words: words.text });
 	}
 
@@ -116,6 +118,11 @@ const TOOLS_THAT_TAKE_WORDS: ToolName[] = [
 	'open_doc',
 	'debug_note',
 	'note',
+	'new_task',
+	'open_task',
+	'hand_task',
+	'close_task',
+	'run_tool',
 ];
 
 interface ForwardChosenParams {

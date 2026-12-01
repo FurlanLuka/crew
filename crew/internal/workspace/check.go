@@ -157,7 +157,7 @@ func ListChecks() ([]Check, error) {
 func StartCheck(projName string, opts CheckoutOptions) error {
 	p := project.Get(projName)
 	if p == nil {
-		return fmt.Errorf("project '%s' not found in pool", projName)
+		return fmt.Errorf("repo '%s' not found in pool", projName)
 	}
 	if err := ValidateName("worktree", projName); err != nil {
 		// A project name may hold "--"; a check ref may not.

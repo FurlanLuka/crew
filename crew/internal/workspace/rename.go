@@ -92,7 +92,7 @@ func renameAllowed(ws *Workspace, members []WorkspaceProject, from, to Ref) erro
 		return err
 	}
 	if to.Worktree == from.Worktree {
-		return fmt.Errorf("'%s' is already the worktree's name", from.Worktree)
+		return fmt.Errorf("'%s' is already the workstream's name", from.Worktree)
 	}
 	if worktreeIndex(ws, to.Worktree) >= 0 {
 		return fmt.Errorf("'%s' already has a workstream '%s'", ws.Name, to.Worktree)

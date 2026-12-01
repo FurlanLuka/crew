@@ -84,7 +84,7 @@ const describeSwitchOffer = (state: State): Moment | null => {
 			return {
 				key,
 				text: `${label} is working. Deactivate anyway?`,
-				say: 'its turn stops; the worktree stays',
+				say: 'its turn stops; the workstream stays',
 				answers: [
 					{ label: 'Deactivate', action: { type: 'deactivate', ref: offer.ref }, isPrimary: true },
 					{ label: 'Keep it', action: null },

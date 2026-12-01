@@ -12,7 +12,7 @@ import (
 
 func TestPoolRemovalAllowed(t *testing.T) {
 	p := project.Project{Name: "api", Path: "/home/me/api"}
-	if err := PoolRemovalAllowed(p, []string{"store", "admin"}, false); err == nil || !strings.Contains(err.Error(), "workspace store, admin — crew rm workspace store api; crew rm workspace admin api first") {
+	if err := PoolRemovalAllowed(p, []string{"store/main", "admin/main"}, false); err == nil || !strings.Contains(err.Error(), "repo 'api' is still in store/main, admin/main — crew rm repo store/main api; crew rm repo admin/main api first") {
 		t.Errorf("members: %v", err)
 	}
 	if err := PoolRemovalAllowed(p, nil, true); err == nil || !strings.Contains(err.Error(), "rm worktree check/api") {
@@ -78,7 +78,7 @@ func TestRemoveFromPool_RefusedKeepsEverything(t *testing.T) {
 	Save(&Workspace{Name: "ws", LegacyProjects: []WorkspaceProject{{Name: "api"}}, Worktrees: []Worktree{{Name: "main"}}})
 
 	_, err := RemoveFromPool("api", TrashClone)
-	if err == nil || !strings.Contains(err.Error(), "crew rm workspace ws api") {
+	if err == nil || !strings.Contains(err.Error(), "crew rm repo ws/main api") {
 		t.Fatalf("err = %v", err)
 	}
 	if project.Get("api") == nil {

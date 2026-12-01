@@ -57,8 +57,7 @@ export const WorktreeEnvironment = ({
 	return (
 		<>
 			<div className="label">
-				Environment{' '}
-				<span className="m label-note">a value set here wins over the project's own</span>
+				Environment <span className="m label-note">a value set here wins over the repo's own</span>
 			</div>
 			<div className="box env-card">
 				{lines.map((line) => {
@@ -107,7 +106,7 @@ export const WorktreeEnvironment = ({
 						value={project}
 						onChange={(event) => setProject(event.target.value)}
 					>
-						<option value="">every project</option>
+						<option value="">every repo</option>
 						{members.map((member) => (
 							<option key={member.name} value={member.name}>
 								{member.name}

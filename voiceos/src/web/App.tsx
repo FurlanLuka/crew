@@ -310,6 +310,7 @@ const App = () => {
 							onClaimMain={claimMain}
 							onHome={goHome}
 							onSetUp={openSetup}
+							onNewWorkstream={() => goSetup({ page: 'workstream-new' })}
 						/>
 					)}
 					{route.half === 'setup' && (

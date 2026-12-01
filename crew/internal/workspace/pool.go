@@ -46,8 +46,7 @@ func RemoveFromPool(name string, clone CloneDisposition) (PoolRemoval, error) {
 	if p == nil {
 		return PoolRemoval{}, fmt.Errorf("project '%s' not found", name)
 	}
-	members, _ := WorkspacesWith(name)
-	if err := PoolRemovalAllowed(*p, members, CheckExists(name)); err != nil {
+	if err := PoolRemovalAllowed(*p, WorkstreamsWith(name), CheckExists(name)); err != nil {
 		return PoolRemoval{}, err
 	}
 	if err := project.Remove(name); err != nil {
@@ -72,16 +71,16 @@ func RemoveFromPool(name string, clone CloneDisposition) (PoolRemoval, error) {
 	return r, nil
 }
 
-// PoolRemovalAllowed: a project still listed by a workspace cannot leave
-// the pool — the workspace names it and would no longer resolve — and
-// neither can one with a check kept. Pure.
+// PoolRemovalAllowed: a repo a workstream still holds cannot leave the
+// pool — the workstream names it and would no longer resolve — and neither
+// can one with a check kept. members are the workstreams' refs. Pure.
 func PoolRemovalAllowed(p project.Project, members []string, hasCheck bool) error {
 	if len(members) > 0 {
 		hints := make([]string, 0, len(members))
 		for _, m := range members {
-			hints = append(hints, "crew rm workspace "+m+" "+p.Name)
+			hints = append(hints, "crew rm repo "+m+" "+p.Name)
 		}
-		return fmt.Errorf("project '%s' is still in workspace %s — %s first", p.Name, strings.Join(members, ", "), strings.Join(hints, "; "))
+		return fmt.Errorf("repo '%s' is still in %s — %s first", p.Name, strings.Join(members, ", "), strings.Join(hints, "; "))
 	}
 	if hasCheck {
 		return fmt.Errorf("a check of '%s' is kept — crew rm worktree check/%s first", p.Name, p.Name)
@@ -114,6 +113,32 @@ func WorkspacesWith(projName string) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// WorkstreamsWith is the ref of every workstream holding projName, in file
+// order: what a refused pool removal names. A pre-2.0 flat file is its bare
+// name.
+func WorkstreamsWith(projName string) []string {
+	names, _ := List()
+	var out []string
+	for _, name := range names {
+		ws, err := Load(name)
+		if err != nil {
+			continue
+		}
+		if len(ws.Worktrees) == 0 {
+			if hasProject(ws, projName) {
+				out = append(out, name)
+			}
+			continue
+		}
+		for _, wt := range ws.Worktrees {
+			if _, ok := memberOf(ws.ownMembers(wt), projName); ok {
+				out = append(out, name+"/"+wt.Name)
+			}
+		}
+	}
+	return out
 }
 
 func hasProject(ws *Workspace, projName string) bool {

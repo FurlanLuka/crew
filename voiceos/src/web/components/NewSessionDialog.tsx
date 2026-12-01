@@ -97,7 +97,7 @@ export const NewSessionDialog = ({ state, machine, dispatch, onClose }: NewSessi
 				<div className="nsd-head">
 					<h2>New session</h2>
 					<p>
-						A plain Claude conversation in a folder. No worktree, no crew context. It starts active.
+						A plain Claude conversation in a folder. No repos, no crew context. It starts active.
 					</p>
 				</div>
 				{offered.length > 1 && (

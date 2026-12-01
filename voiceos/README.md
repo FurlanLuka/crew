@@ -1,7 +1,7 @@
 # Voice OS
 
 crew's server and its web page. The page has two halves behind one Home: **Voice OS**, a voice and
-web cockpit that runs one Claude Code session per worktree through the
+web cockpit that runs a Claude Code session for each workstream (its main session) and each task through the
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), streams their output to the browser,
 and lets you answer permissions and questions, dictate, and hear "done" and "waiting on you", by
 voice or by click; and **Set up**, which configures crew through its CLI (`POST /api/crew`). crew
@@ -11,8 +11,8 @@ is the same command, forever. What one machine runs on another (`crew voice _att
 purpose: an older crew on the other end knows only that one.
 
 **Using Voice OS?** Read the [Voice OS guide](../docs/guides/voice-os.md): install, keys, Set up,
-Home and machine pages, listening modes, voice off, active sessions, approvals, other machines, troubleshooting and
-privacy. [Voice OS commands](../docs/guides/voice-os-commands.md) lists every kernel tool with
+Home and machine pages, listening modes, voice off, active sessions, approvals, tasks and tools, other machines,
+troubleshooting and privacy. [Voice OS commands](../docs/guides/voice-os-commands.md) lists every kernel tool with
 things to say; a tool change updates its section (`src/tools/definitions.spec.ts` checks each has
 one). This README is for working on Voice OS itself. [CONTRIBUTING.md](../CONTRIBUTING.md)
 covers the repository-wide rules.
@@ -42,7 +42,7 @@ last — detached, so it survives the restart. `crew server dev status` follows 
 
 To run from source with its own state (token, sessions, active set, logs) instead of your real
 `~/.crew/voiceos`, point its config folders at a scratch directory and sign in with the token it
-writes. The crew CLI it calls still reads your real `~/.crew`, so it shows your real worktrees. Use
+writes. The crew CLI it calls still reads your real `~/.crew`, so it shows your real workstreams. Use
 a throwaway `HOME` (see [CONTRIBUTING.md](../CONTRIBUTING.md)) to isolate crew too.
 
 ```bash
@@ -107,7 +107,7 @@ stamped inputs, so every tab and device shows the same thing.
 browser (src/web) ──ws──▶ gateway ──▶ router ──▶ kernel (Haiku, src/tools) ──▶ store/reducer
                                                                                     │ effects
               speech in/out (Soniox) ◀── voice-in / voice-out ◀── narrator ◀────────┤
-                                                   sessions (Agent SDK, one per worktree)
+                                                   sessions (Agent SDK: main sessions, tasks)
                                                    remote machines (SSH links)
 ```
 
@@ -118,19 +118,19 @@ browser (src/web) ──ws──▶ gateway ──▶ router ──▶ kernel (H
 | `src/app.ts` | The cockpit's wiring: paths, keys, store, sessions, speech, kernel, gateway, persistence, shutdown. |
 | `src/main.ts` | One binary, two roles: no arguments is the cockpit, `remote serve` / `remote attach` a remote. |
 | `src/config.ts` | Paths under `~/.crew/voiceos/`, key lookup, the sign-in token. |
-| `src/state/reducer.ts` | The reducer and its effects. The inputs are split by concern into `asks.ts` (permissions, plans, questions, allow-once), `delivery.ts` (send, queue, aside, now), `held-lines.ts` (what a session off screen may say), `machines.ts`, `active.ts` (activate, deactivate, `active_loaded`), `names.ts`, `commands.ts` (`/clear`, `/compact`), `redirect.ts`, `take-back.ts`, `continuation.ts`, `subagents.ts` (the running sub-agents and their transcripts, `subagentRuns`, capped: every browser replays them). `store.ts` stamps and fans out. |
-| `src/shared/` | Types and pure helpers shared by server and page: `protocol.ts` (state, inputs, messages), `machine-ref.ts` (`vm1:store-front/main`), `active.ts` (`isActive`, `listActiveRefs`: the one reading of the active set), `machines.ts` (labels, `parentView`, waiting lists), `spoken.ts` / `spoken-tags.ts`, `notes.ts`, `route-chip.ts`. |
+| `src/state/reducer.ts` | The reducer and its effects. The inputs are split by concern into `asks.ts` (permissions, plans, questions, allow-once), `delivery.ts` (send, queue, aside, now), `held-lines.ts` (what a session off screen may say), `machines.ts`, `active.ts` (activate, deactivate, `active_loaded`), `names.ts`, `commands.ts` (`/clear`, `/compact`), `redirect.ts`, `take-back.ts`, `continuation.ts`, `subagents.ts` (the running sub-agents and their transcripts, `subagentRuns`, capped: every browser replays them), `tasks.ts` (task and tool actions, see below), `session-asks.ts` and `peer-runs.ts` (sessions asking sessions). `store.ts` stamps and fans out. |
+| `src/shared/` | Types and pure helpers shared by server and page: `protocol.ts` (state, inputs, messages), `machine-ref.ts` (`vm1:store-front/main`), `active.ts` (`isActive`, `listActiveRefs`: the one reading of the active set), `machines.ts` (labels, `parentView`, waiting lists), `tasks.ts` (crew's task and tool shapes, statuses, reports owed), `spoken.ts` / `spoken-tags.ts`, `notes.ts`, `route-chip.ts`. |
 | `src/router/` | `router.ts` routes each utterance, one at a time. Typed text on a session page goes straight to that session, and everything else goes to the kernel. `kernel.ts` is the Haiku kernel and its prompt. `refs.ts` resolves spoken names to sessions. |
-| `src/tools/` | The kernel's tools: `definitions.ts` (schemas, and the order is part of the prompt), `tools.ts` (execution), and one file per tool that has rules of its own (`answer.ts`, `send.ts`, `queued.ts`, `activate.ts`, `chats.ts` (plain sessions: `new_session`, `remove_session`), `list-sessions.ts`, `rename.ts`, `machines.ts`, `docs.ts`, `hands-free.ts`). `call-lines.ts` and `recent-action.ts` decide what the kernel remembers of its own calls. |
-| `src/sessions/` | One Agent SDK session per worktree (`worker.ts`), started, resumed and stopped by `manager.ts`, with session ids kept in `registry.ts`. `events.ts` maps SDK messages to observations, `permissions.ts` bridges `canUseTool` to the page, `side-answer.ts` runs asides, `history.ts` rebuilds streams from Claude Code's transcripts at boot, `media.ts` stores images, `doc-links.ts` finds docs, `setup-session.ts` defines the setup session, and `voice-context.ts` holds the orientation every session gets. |
+| `src/tools/` | The kernel's tools: `definitions.ts` (schemas, and the order is part of the prompt), `tools.ts` (execution), and one file per tool that has rules of its own (`answer.ts`, `send.ts`, `queued.ts`, `activate.ts`, `chats.ts` (plain sessions: `new_session`, `remove_session`), `list-sessions.ts`, `rename.ts`, `machines.ts`, `docs.ts`, `hands-free.ts`, `tasks.ts` (`new_task`, `open_task`, `hand_task`, `close_task`, `run_tool`)). `call-lines.ts` and `recent-action.ts` decide what the kernel remembers of its own calls. |
+| `src/sessions/` | One Agent SDK session per workstream's main session and per running task (`worker.ts`), started, resumed and stopped by `manager.ts`, with session ids kept in `registry.ts`. `events.ts` maps SDK messages to observations, `permissions.ts` bridges `canUseTool` to the page, `side-answer.ts` runs asides, `history.ts` rebuilds streams from Claude Code's transcripts at boot, `media.ts` stores images, `doc-links.ts` finds docs, `setup-session.ts` defines the setup session, `task-run.ts` what makes a task's session different (Claude Code's worktree hooks, `refuseInTask`), `session-ask-tools.ts` the `voiceos` MCP server every session gets, and `voice-context.ts` holds the orientation every session gets. |
 | `src/judge/` | `judge.ts`: one narrow Haiku question about what the developer's words mean, in any language (`JUDGE_QUESTIONS`, a forced `verdict` tool with an enum answer). Asked only by a guard about to act; a timeout or failure is `unclear`, every guard's safe side. It logs the question key, verdict and ms, never the words. Specs use `test/support/english-judge.ts`. |
 | `src/narrator/` | After a turn, `turn.ts` speaks the session's own spoken line, or asks the Sonnet narrator (`narrator.ts`, `prompt.ts`) to summarize one without it. `about.ts` names what a session's question is about (Haiku). |
 | `src/speech/` | `voice-in.ts` handles push to talk and dictation (a press held open until sent), and `listener.ts` the always-listening modes, with `wake.ts` (on demand), `turns.ts` (when a turn ends, "end of turn"), `echo.ts` (its own voice heard back) and `stt.ts` (Soniox STT). `voice-out.ts` and `queue.ts` handle what is said and when (alerts first, never over your voice, reminders, mute), and `tts.ts` streams Soniox TTS over one kept-open WebSocket. `instant-ack.ts` is Voice OS's own filler (see below). |
 | `src/recap/` | The status update (`status_update`): `recap.ts` (pure: what goes in — each session's waits, unheard update and recorded turns in the time asked about — the prompt, and the plain recap said without a model) and `writer.ts` (Haiku, one try, 6 s timeout). Written only when asked; the updates it covers are heard (`recap_heard`). |
 | `src/voice-lines/` | Haiku words Voice OS's follow-up lines ("Sent to X. Switch there?"): `prompt.ts` (pure: the prompt, the message, the rules a worded line must keep) and `writer.ts` (one try, short timeout, `createFallbackWriter` without a key). |
-| `src/memory/` | Files that outlive a restart: `journal.ts`, `view.ts`, `active.ts`, `names.ts`, `notes.ts`, `debug-notes.ts`. Writes go through `json-file.ts` (atomic). |
+| `src/memory/` | Files that outlive a restart: `journal.ts`, `view.ts`, `active.ts`, `names.ts`, `modes.ts`, `voice-off.ts`, `onboarded.ts`, `notes.ts`, `debug-notes.ts`, `upgrade-notice.ts` (the 8.0 notice, said once). Writes go through `json-file.ts` (atomic). |
 | `src/dev/` | Dev servers through crew: `servers.ts` and `watch.ts` (crash detection, the fix offer). |
-| `src/crew/` | `adapter.ts`: Voice OS's own calls into the crew CLI (`ls worktrees`, `show`, `dev …`, `fix --print`) and `spawnRunner` (stdin, a timeout that kills). `commands.ts`: Set up's `SetupCommand` union (zod, browser-safe), the pure `toCrewArgv`, per-variant traits (timeout, local-only, detached, json); `test/fixtures/shared/setup-argv.json` is one sample per variant, walked through crew's help tree by a Go test. `api.ts`: `POST /api/crew` (`checkRequest`, validation, status codes) and `createSetupRunner` (here, detached, or over a machine's link). |
+| `src/crew/` | `adapter.ts`: Voice OS's own calls into the crew CLI (`ls worktrees` with `ls workstreams` and `task ls --all` for each workstream's folder and tasks, `tool ls`, `ls chats`, `show`, `dev …`, `fix --print`) and `spawnRunner` (stdin, a timeout that kills). `task-effects.ts` runs the reducer's task and tool commands on the workstream's machine. `commands.ts`: Set up's `SetupCommand` union (zod, browser-safe), the pure `toCrewArgv`, per-variant traits (timeout, local-only, detached, json); `test/fixtures/shared/setup-argv.json` is one sample per variant, walked through crew's help tree by a Go test. `api.ts`: `POST /api/crew` (`checkRequest`, validation, status codes) and `createSetupRunner` (here, detached, or over a machine's link). |
 | `src/keyed-services.ts` | Everything built from the Anthropic and Soniox keys, held behind getters and rebuilt when a key file changes. |
 | `src/gateway/` | HTTP and WebSocket on 127.0.0.1. `/`, `/voice…` and `/setup…` all serve the one page (its router picks the half). `auth.ts` handles sign-in (a host-only cookie set from `~/.crew/voiceos/token`) and the exact Origin check; `checkRequest` (`crew/api.ts`) is shared by `/ws` and `/api/crew`, which also wants `Content-Type: application/json` and never echoes a body. `validate.ts` checks inbound messages, and `/media` serves the media folder and nothing else. |
 | `src/remote/` | Other machines (see below). |
@@ -183,7 +183,7 @@ browser (src/web) ──ws──▶ gateway ──▶ router ──▶ kernel (H
   while "switch to it" right after it switches at once (`refuseAnnouncedOnly`).
 - **Words go to the screen, or to a session named in them.** Nothing guesses that words were "really"
   for another session. `send_to` X from a session's screen goes through only when X is named in the
-  developer's words, checked in code (`isRefNamedIn`: its ref, its workspace — shared by siblings, so
+  developer's words, checked in code (`isRefNamedIn`: its ref, its project — shared by siblings, so
   ambiguous still counts as named — or the developer's own name for it, on the machine said if one
   is), and the judge's `spoken_to` says they speak to X rather than mention it
   (`tools/send-guard.ts`). Unnamed, the code forwards them to the screen itself (`forwardChosen`,
@@ -238,7 +238,7 @@ browser (src/web) ──ws──▶ gateway ──▶ router ──▶ kernel (H
   removing a machine. `machine_resynced` matches a remote up on every connect: active and stopped starts,
   inactive and running stops. Words to an inactive session wait in its queue behind "X isn't active. Activate
   it?" (`state.switchOffer` with kind `activate`); a yes activates it and its start sends them.
-  An `activate` for a worktree Voice OS has not listed yet (Set up's "Open Voice OS" moments after
+  An `activate` for a workstream Voice OS has not listed yet (Set up's "Open Voice OS" moments after
   crew made it; `open: true` also shows it) is held in `state.pendingActivations` and answered with
   a `refresh_worktrees` effect (crew's `ls worktrees` read at once); the next list that has it
   applies it, and one older than `PENDING_ACTIVATION_MS` is let go.
@@ -253,6 +253,28 @@ browser (src/web) ──ws──▶ gateway ──▶ router ──▶ kernel (H
   `activate` refuses it, `showView` never opens it, and `active_loaded` drops a stored one. On the
   wire it is still `Session.isPinned` (older remotes read it); `SETUP_ORIENTATION` tells it it is
   Set up's chat.
+- **Tasks are crew's, never Voice OS's.** A task's session is `<ref>#<n>` (`splitRef(...).task`;
+  `baseRef` strips it before crew calls and dev reads), a `Session` outside `state.order` and the
+  active set, which `canRun` takes while its workstream is known. Tasks ride on crew's `ls worktrees` list
+  (`WorktreeInfo.tasks`) into `state.tasks`, so remotes report theirs unchanged, and every action,
+  from the page or the kernel's task tools, is a `TaskAction` (`shared/protocol.ts`) that becomes one
+  `crew_task` effect on the workstream's machine, answered by `crew_task_done`; the next listing is
+  the truth. The manager claims the task (`task start --owner=<pid>`) before Claude starts, in the
+  workstream's folder, with `CREW_TASK`, `maxBudgetUsd` set to what is left, the WorktreeCreate and
+  WorktreeRemove hooks calling `crew task worktree …` and a PreToolUse rule (`refuseInTask`) keeping
+  installs and `crew dev` with the main session. Each turn writes `--spent-run`; a stop is `task
+  stop`. A closed task that owes a report to another machine is delivered by the main
+  (`deliverReports`), once. Hand-over text goes to the main session's queue as information.
+- **Sessions asking sessions** (`sessions/session-ask-tools.ts`, `state/session-asks.ts`): every
+  session but setup gets the in-process MCP server `voiceos` with `ask_session`, `request_secret`,
+  `open_task` and `search_files`, and a task's session also `set_status`, `ask_main` and
+  `hand_over`. Names and descriptions are constant and the server is declared on forks too, so the
+  prompt cache holds. An ask, a secret or a new task waits (190 s) for the main's reducer, which
+  resolves the name (the asker's machine first), applies the limit (3 per turn) and keeps the
+  asker's card. An ask runs a read-only fork on the target's machine (`session-ask-fork.ts`); one
+  that would need work answers "open a task there". `open_task` is a `crew_task` effect (`task add
+  … --from=<asker>`), so the task waits Not started on that workstream. A secret is the one request
+  held for the developer's Allow. The asked session's side shows a `PeerRun` (`state/peer-runs.ts`).
 - **The active set and names are cockpit preferences**, not crew state, and have no CLI form. Both
   are keyed by machine ref, dropped at load for machines the state does not know, and saved only
   after the saved list has been merged (`memory/active.ts`, `memory/names.ts`). `active.json` is
@@ -371,11 +393,12 @@ Everything is under `~/.crew/voiceos/` (`src/config.ts`, `resolvePaths`):
 | `view.json` | The last view shown — saved whenever the view moves (a switch, or an activation that opens its session). |
 | `active.json` | Active refs, in activation order. `pinned.json` is read once, only when this file does not exist. |
 | `names.json` | Session names by ref. |
-| `groups.json` | The top bar's groups (`{groups, openGroup}`), merged after `active.json` (`memory/groups.ts`): groups made since boot win, members no longer active are dropped, and each group stays one block in the active order (`state/groups.ts` `reconcileGroups`). |
 | `voice-off.json` | Voice off (the top bar's "voice"): read before Discord starts, so the bot never joins only to leave. `speech/voice-off.ts` lets go of every listener, the playing clip, the TTS socket and the Discord channel; `VoiceOut` drains lines to the page unplayed. |
-| `onboarded.json` | Set up's first run went by on this Mac (finished, skipped, or crew already had worktrees): Home never opens it again, even with nothing set up. |
+| `modes.json` | Each session's permission mode (absent is Auto). |
+| `onboarded.json` | Set up's first run went by on this Mac (finished, skipped, or crew already had workstreams): Home never opens it again, even with nothing set up. |
+| `upgrade-8.json` | The 8.0 notice was made (`memory/upgrade-notice.ts`): written on the first 8.0 start whether or not there was anything to say. The notice reads a 7.x `groups.json` for the group names, and nothing else reads that file any more. |
 | `journal/<ref>.jsonl` | Append-only: every turn's ask, result, cost and HEAD, used by `read_history`. |
-| `notes/<workspace>.md`, `notes/_general.md` | The developer's notes, one line each (`crew server notes`). |
+| `notes/<project>.md`, `notes/_general.md` | The developer's notes, one line each (`crew server notes`). |
 | `media/` | Images by content hash, swept after 30 days. |
 | `attachments/` | Files the developer attached, `<sha16>/<name>`, swept after 30 days. |
 | `machines.json` | Other machines (crew writes it). |

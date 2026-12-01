@@ -21,7 +21,7 @@ export const RenameWorkstream = ({ ctx, workstreamRef }: RenameWorkstreamProps) 
 			next &&
 			isOk(await action.run({ type: 'rename_workstream', ref: workstreamRef, name: next }))
 		) {
-			ctx.go({ page: 'worktree', ref: `${project}/${next}` });
+			ctx.go({ page: 'workstream', ref: `${project}/${next}` });
 		}
 	};
 
@@ -55,7 +55,7 @@ export const RenameWorkstream = ({ ctx, workstreamRef }: RenameWorkstreamProps) 
 					<button
 						type="button"
 						className="btn ghost"
-						onClick={() => ctx.go({ page: 'worktree', ref: workstreamRef })}
+						onClick={() => ctx.go({ page: 'workstream', ref: workstreamRef })}
 					>
 						Cancel
 					</button>

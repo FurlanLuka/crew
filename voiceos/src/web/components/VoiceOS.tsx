@@ -2,8 +2,7 @@
 // Settings), the docked voice bar and the New session dialog. The view is the server's (every tab
 // shows the same); the URL follows it.
 import { useEffect, useRef, useState } from 'react';
-import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
-import { parentView } from '../../shared/machines.js';
+import { isTaskRef, LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { ClientMessage, State } from '../../shared/protocol.js';
 import { isInDialog } from '../in-dialog.js';
 import type { Dispatch, ListenCommand, MicStatus } from '../types.js';
@@ -12,6 +11,7 @@ import type { ConnectionStatus, KeptDictation, OpenRequest } from '../use-connec
 import type { PcmPlayer } from '../use-speech-player.js';
 import { IS_PHONE, IS_PHONE_LINK, shouldShowInstall } from '../phone.js';
 import { useVoiceInput } from '../use-voice-input.js';
+import { readParentView } from '../workstream.js';
 import { Activate } from './Activate.js';
 import { ActiveView } from './ActiveView.js';
 import { BeforeYouTalk, listMissingKeys } from './BeforeYouTalk.js';
@@ -52,6 +52,8 @@ interface VoiceOSProps {
 	onClaimMain: () => void;
 	onHome: () => void;
 	onSetUp: (machine: string) => void;
+	// Set up's New workstream page.
+	onNewWorkstream: () => void;
 }
 
 // "Before you talk": "Not now" holds for the tab, through a reconnect and the reload a server
@@ -91,6 +93,7 @@ export const VoiceOS = ({
 	onClaimMain,
 	onHome,
 	onSetUp,
+	onNewWorkstream,
 }: VoiceOSProps) => {
 	const [micStatus, setMicStatus] = useState<MicStatus>('idle');
 	// The New session dialog: the machine it opens on, or null while it is closed.
@@ -174,10 +177,11 @@ export const VoiceOS = ({
 
 			// A dialog's own Esc closes the dialog only, and a menu's closes the menu.
 			if (event.key === 'Escape' && !isInField && !isInDialog(event) && !event.defaultPrevented) {
-				// Up one level: a session → Home (or the machine's page it came from).
+				// Up one level: a task → its main session, a session → Home (or the machine's page it came
+				// from).
 				send({
 					type: 'action',
-					action: { type: 'switch_view', view: parentView(stateRef.current) },
+					action: { type: 'switch_view', view: readParentView(stateRef.current) },
 				});
 			}
 		};
@@ -298,7 +302,7 @@ export const VoiceOS = ({
 	}
 
 	return (
-		<div className="vo">
+		<div className={`vo ${session && isTaskRef(session.ref) ? 'is-task' : ''}`}>
 			<TopBar
 				state={state}
 				dispatch={dispatch}
@@ -327,7 +331,7 @@ export const VoiceOS = ({
 						onSetUpMachine={(machine) => onSetUp(machine)}
 					/>
 				) : (
-					<ActiveView state={state} dispatch={dispatch} onNewSession={() => openNewSession()} />
+					<ActiveView state={state} dispatch={dispatch} onNewWorkstream={onNewWorkstream} />
 				)}
 			</main>
 			<BottomBar

@@ -118,7 +118,7 @@ export const describeOverride = (
 	return {
 		key,
 		name,
-		scope: project ? `${project} only` : 'every project',
+		scope: project ? `${project} only` : 'every repo',
 		instead:
 			replaced.length > 1
 				? `instead of the values of ${countOf(replaced.length, 'project')}`

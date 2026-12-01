@@ -1,6 +1,7 @@
 // A session as the phone's Home row says it: its initials and dot, its name, the machine when it
 // isn't this one, how long it has been at it, and one line of where it stands — never its latest
 // work, which is what the session's own screen is for.
+import { isActive } from '../shared/active.js';
 import { LOCAL_MACHINE, readMachine } from '../shared/machine-ref.js';
 import { readMachineTitle, readSessionLabel } from '../shared/machines.js';
 import type { PendingAsk, Session, State } from '../shared/protocol.js';
@@ -18,12 +19,14 @@ export interface PhoneCard {
 	// How long it has worked or waited ("7m"); none while it is idle.
 	age?: string;
 	isWaiting: boolean;
+	// Not active: no Claude runs for it; its row says so and dims.
+	isActive: boolean;
 }
 
 const firstLetter = (text: string): string =>
 	[...text.replace(/[^\p{L}\p{N}]/gu, '')][0]?.toUpperCase() ?? '';
 
-// A worktree's project and worktree ("store-front/main" → "SM"), so two worktrees of one project
+// A workstream's project and name ("store-front/main" → "SM"), so two workstreams of one project
 // differ; any other name, its first two words.
 export const readInitials = (title: string): string => {
 	const parts = title.includes('/')
@@ -78,20 +81,24 @@ export const describePhoneCard = (state: State, ref: string, now: number): Phone
 	}
 
 	const badge = describeSessionBadge(session, state.asks);
+	const isOn = isActive(state, ref);
 	const machine = readMachine(ref);
 	const title = readSessionLabel(state, ref);
 	const work = describeWork(session, now);
 	const age = badge.isAlarm ? (work.waitingFor ?? work.for) : work.for;
 
 	return {
-		dot: badge.dot,
+		dot: isOn ? badge.dot : 'ring',
 		title,
 		initials: readInitials(title),
 		...(machine !== LOCAL_MACHINE ? { machine: readMachineTitle(state, machine) } : {}),
 		line: badge.isAlarm
 			? describeWait(session, pickAsk(state.asks.filter((ask) => ask.ref === ref)))
-			: describeStanding(session, badge.dot),
-		...(age ? { age } : {}),
+			: isOn
+				? describeStanding(session, badge.dot)
+				: 'Not active',
+		...(age && isOn ? { age } : {}),
 		isWaiting: badge.isAlarm,
+		isActive: isOn,
 	};
 };

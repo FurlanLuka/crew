@@ -193,6 +193,55 @@ describe('UtteranceRouter', () => {
 		expect(harness.store.state.voiceLog['store-front/main']).toBeUndefined();
 	});
 
+	it("typed into a task's box → sent to it, never an activate offer: a task runs when written to", async () => {
+		const harness = createHarness();
+		const TASK = 'store-front/main#3';
+
+		harness.store.dispatch({
+			type: 'worktrees',
+			worktrees: [
+				...Object.values(harness.store.state.sessions)
+					.filter((session) => !session.ref.includes('#'))
+					.map(({ ref, label, branch, cwd, dirs, isPinned }) => ({
+						ref,
+						label,
+						branch,
+						cwd,
+						dirs,
+						isPinned,
+					})),
+			].map((info) =>
+				info.ref === 'store-front/main'
+					? {
+							...info,
+							tasks: [
+								{
+									n: 3,
+									id: 'a1b2c3',
+									title: 'Fix it',
+									status: 'not_started' as const,
+									budget: { spent: 0 },
+									rounds: { count: 1 },
+									created: '2026-10-02T09:30:00Z',
+									updated: '2026-10-02T09:30:00Z',
+								},
+							],
+						}
+					: info,
+			),
+		});
+		harness.view(TASK);
+		const before = harness.inputs.length;
+
+		await harness.router.handle('and the tests', 'typed');
+
+		expect(harness.kernelCalls).toEqual([]);
+		expect(harness.inputs.slice(before)).toEqual([
+			{ type: 'send', ref: TASK, text: 'and the tests' },
+		]);
+		expect(harness.store.state.switchOffer).toBeNull();
+	});
+
 	it("typed into an inactive session's box → kept for it, Voice OS asks to activate it; nothing sent, no kernel", async () => {
 		const harness = createHarness();
 		harness.view('store-front/main');

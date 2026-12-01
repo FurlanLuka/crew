@@ -88,7 +88,7 @@ export const MachinePage = ({ ctx }: { ctx: SetupContext }) => {
 							key={project.name}
 							className="box-row as-link one-line"
 							title={project.name}
-							onClick={() => ctx.go({ page: 'project', name: project.name })}
+							onClick={() => ctx.go({ page: 'repo', name: project.name })}
 						>
 							<span className={`dot ${state === 'failed' ? 'ask' : ''}`} />
 							<span className="sub">
@@ -130,7 +130,7 @@ export const MachinePage = ({ ctx }: { ctx: SetupContext }) => {
 						actionLabel="Remove machine"
 						run={local.run}
 						onCancel={() => setIsRemoving(false)}
-						onDone={() => ctx.go({ page: 'board', tab: 'workspaces' })}
+						onDone={() => ctx.go({ page: 'board', tab: 'workstreams' })}
 					/>
 				) : (
 					<div className="row-actions">
@@ -156,7 +156,7 @@ export const AddMachine = ({ ctx }: { ctx: SetupContext }) => {
 		event.preventDefault();
 
 		if (command && isOk(await action.run(command))) {
-			ctx.go({ page: 'board', tab: 'workspaces' });
+			ctx.go({ page: 'board', tab: 'workstreams' });
 		}
 	};
 
@@ -216,7 +216,7 @@ export const AddMachine = ({ ctx }: { ctx: SetupContext }) => {
 					<button
 						type="button"
 						className="btn ghost"
-						onClick={() => ctx.go({ page: 'board', tab: 'workspaces' })}
+						onClick={() => ctx.go({ page: 'board', tab: 'workstreams' })}
 					>
 						Cancel
 					</button>

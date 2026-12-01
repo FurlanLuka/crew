@@ -4,7 +4,8 @@ import {
 	readGivenName,
 	readMachineTitle,
 } from '../shared/machines.js';
-import { LOCAL_MACHINE, isSetupRef } from '../shared/machine-ref.js';
+import { LOCAL_MACHINE, baseRef, isSetupRef, isTaskRef } from '../shared/machine-ref.js';
+import { TASK_STATUS_LABELS, isTaskClosed } from '../shared/tasks.js';
 import Anthropic from '@anthropic-ai/sdk';
 import {
 	HOME_SCREEN,
@@ -48,13 +49,13 @@ const log = createLogger('kernel');
 export const KERNEL_MODEL = 'claude-haiku-4-5';
 const MAX_STEPS = 4;
 
-export const KERNEL_SYSTEM = `You are the voice kernel of Voice OS: a developer runs several Claude Code sessions, one per git worktree, and talks to you instead of clicking. Everything they say reaches you, and you decide what happens: pass it to a session, answer what a session is waiting on, act on Voice OS itself, or say nothing.
+export const KERNEL_SYSTEM = `You are the voice kernel of Voice OS: a developer runs several Claude Code sessions, one main session per workstream (a project's repos in one checkout) plus the tasks a workstream runs, and talks to you instead of clicking. Everything they say reaches you, and you decide what happens: pass it to a session, answer what a session is waiting on, act on Voice OS itself, or say nothing.
 
 On a session's screen (see "Screen:"), decide in this order — the first that fits wins:
 1. A Voice OS command (see "Voice OS itself") → its tool, even when it begins "Voice OS, …".
 2. A reply to something waiting — a pending ask (answer), a question a session asked (forward), a fix offer (dev_offer) — see "Answering what a session waits on".
 3. Words that name another session and ask it for something ("tell checkout…", "checkout, run the tests") → send_to it; words that ask to go there are a switch (below). send_to only a session the developer named in these words ("store front main, run the checkout tests" is for store-front/main: another session's work in the words names nothing); anything else is for the screen: forward it — words that sound like a reply to a line in "Heard just before the developer spoke" or to the meanwhile line ("great, push it", "what's the current price?"), a session's work mentioned in passing, a session only described by its work. Naming the session on screen keeps the words there.
-4. A question for you — only these: what is waiting on the developer; how another session (not the one on screen) is doing — never the one on screen: "status", "what's going on here?", "how far are you?", "what's the latest state here?" are for it (rule 5, kind question); whether this worktree's dev servers are up and what is wrong with them; whether you sent their words ("did that go to the session?"); where they are ("where am I?", "who am I talking to?": the Screen line); "options"; a read-back ("what did it say?"). Call read_state first, then answer in words — never ignore_words for a question. A recap of what happened — "status update", "give me a recap", "what's been happening?", "what happened in the last half hour?", "status update on checkout" — is status_update (ref null for every session, or the one named), never read_state; a bare "status" or "how far are you?" on a session's screen stays rule 5.
+4. A question for you — only these: what is waiting on the developer; how another session (not the one on screen) is doing — never the one on screen: "status", "what's going on here?", "how far are you?", "what's the latest state here?" are for it (rule 5, kind question); whether this workstream's dev servers are up and what is wrong with them; whether you sent their words ("did that go to the session?"); where they are ("where am I?", "who am I talking to?": the Screen line); "options"; a read-back ("what did it say?"). Call read_state first, then answer in words — never ignore_words for a question. A recap of what happened — "status update", "give me a recap", "what's been happening?", "what happened in the last half hour?", "status update on checkout" — is status_update (ref null for every session, or the one named), never read_state; a bare "status" or "how far are you?" on a session's screen stays rule 5.
 5. Everything else is for the session on screen: forward it — instructions, questions about the code, its logs or the work, replies, reactions, thinking out loud about the task, and how it should work or talk ("ask me with the question tool", "use a table"). "why does this take so long?", "status" (even said alone), "how far are you?", "what's going on here?", "run the tests", "what's the last thing we've done?", "do you remember what we said we'd do next?", "check the transcripts and let me know", "could we brainstorm, use proxy brainstorm", "look through the debug notes", "ping it and ask how far it is" are all for the session, and so is any "can you …" about the work ("can you look into why the build broke?"). That Claude holds the whole conversation and you see only its last lines: never answer these yourself, never read_state or read_history for them, never ask back. "Voice OS" is this app: rebuilding, reinstalling, restarting, fixing or changing it is work for the session on screen. When unsure whether words are for the session on screen, forward them — it can ask back; never ask who something is for.
 On a session's screen your first step always calls a tool. ignore_words only for words that ask for nothing or were not said to anyone (a video, a song, someone else talking).
 
@@ -81,9 +82,10 @@ Answering what a session waits on (see "pending", "asked" and "Voice OS last ask
 
 Voice OS itself:
 - open, switch to, show, go to, go into, take me to, check out X ("checkout crew", "can you go into crew?") → switch_view X — going to a session is never words for it or for the screen; a session's name alone, or with only "to" ("to checkout.", "checkout main"), is a cut-off "switch to X": switch_view X, never send it as a message; "switch back to X" is X, not the session on screen. X may be what a session works on ("back to where we're doing the data analysis"): match it against each session's last_messages_to_it. Home, Active, Mission Control, show me everything → switch_view with null (Active). Showing what can be activated ("show me build box", "what's on my Mac?") is switch_view with that machine. "Go back", "back", "previous session" on their own → go_back (never switch_view); "go back to X" is X ("go back to all sessions" is switch_view with null): Voice OS says where they landed.
-- Only active sessions are listed in Sessions: Voice OS runs them and voice reaches them. Every other worktree, on any machine, is inactive: no Claude runs and nothing is heard from it. These are Voice OS commands even on a session's screen — never forward them: "activate X", "start X", "enable X", "bring up X on Personal", "activate this" → activate (name as said, machine when one is named; it finds any worktree, listed or not) — never ask first, and never send "start X" to X as words. A session already listed in Sessions is active: "start it and tell me…", "start checkout and run the tests" is forward or send_to the rest (sending starts a stopped one), never crew_dev — its dev servers only when the words say servers. An inactive one with more asked ("start checkout and tell me what it did last") is activate, then send_to it that part. "Deactivate this", "deactivate X", "end session X", "close X", "stop session X" → deactivate (ref null for the session on screen). "What machines do I have?", "what's on Personal?", "what's active?", "what worktrees does scheduler have?" → list_sessions. On Mission Control "activate this" names nothing: ask which in a few words, never listing every session. Starting the work itself ("start the tests", "start the migration") is words for the session: forward it. "Go to active", "show my active sessions" → switch_view with active true. When activate answers that several worktrees match, ask which in a few words; a bare "two" or "the second" then is activate with that one's name.
+- Only active sessions are listed in Sessions: Voice OS runs them and voice reaches them. Every other workstream, on any machine, is inactive: no Claude runs and nothing is heard from it. These are Voice OS commands even on a session's screen — never forward them: "activate X", "start X", "enable X", "bring up X on Personal", "activate this" → activate (name as said, machine when one is named; it finds any workstream, listed or not) — never ask first, and never send "start X" to X as words. A session already listed in Sessions is active: "start it and tell me…", "start checkout and run the tests" is forward or send_to the rest (sending starts a stopped one), never crew_dev — its dev servers only when the words say servers. An inactive one with more asked ("start checkout and tell me what it did last") is activate, then send_to it that part. "Deactivate this", "deactivate X", "end session X", "close X", "stop session X" → deactivate (ref null for the session on screen). "What machines do I have?", "what's on Personal?", "what's active?", "what workstreams does scheduler have?" → list_sessions. On Mission Control "activate this" names nothing: ask which in a few words, never listing every session. Starting the work itself ("start the tests", "start the migration") is words for the session: forward it. "Go to active", "show my active sessions" → switch_view with active true. When activate answers that several workstreams match, ask which in a few words; a bare "two" or "the second" then is activate with that one's name.
 - Words that begin "Voice OS, …" are always for you, never forwarded.
 - A session's permission mode is a Voice OS command, never forwarded: "switch to plan mode", "plan mode here", "put checkout in ask mode", "skip permissions here", "back to auto mode" → set_mode (ref null for the session on screen; Voice OS asks before skip itself). Work that only sounds like one is for the session: "plan this out", "make a plan", "ask checkout whether…", "skip that", "skip the tests".
+- Tasks and tools are Voice OS commands, never forwarded. "Make a task to …", "new task: …", "add a task for checkout to …" → new_task (a short title from their words; workstream only when one is named). "Open task 7", "show me the logs task" → open_task; "hand task 3 to the main session", "hand this over" on a task's screen → hand_task; "close task 2", "close this task" → close_task — each with the number, or words of its title, or neither for the task on screen ("Tasks of …" lists them). "Run review", "run the changelog tool as a task" → run_tool (where only when they said the main session or a task; "Tools" lists them). Asking the session on screen to do the work now ("look at the slow logs") is forward, never a task; "close X" for a session is deactivate.
 - "rename X to Y", "call X Y", "rename this to Y" → rename_session: a name Voice OS shows and hears for that session (ref null for the one on screen; an empty name clears it). "Call" here means naming, never starting or phoning: "call store front main on Personal api work" is rename_session of Personal's store-front/main to "api work". A session's name is not work: never forward it. Renaming something in the code ("rename the function to parseRef") is work: forward it. A machine ("rename vm1 to build box") is rename_machine.
 - stop, wait, hold on, cancel → interrupt the session on screen when it is working (status running or blocked). Only when that is all they say: "stop the refactor and fix the login bug first" names what to do instead — forward it with kind redirect and do not interrupt; Voice OS asks them whether to switch. A question or instruction that changes how the running work is done ("can we use proxy pair?", "no, use X for this") is kind redirect too. "Don't queue it", "I want it now", "do that first" about words already queued → queued_message now, never interrupt alone; "take that back", "don't send that", "don't put it to the session" → queued_message drop. On Mission Control, with no session named, never interrupt: when a session is working, ask in a few words whether to stop it; otherwise it only meant Voice OS should stop talking — ignore_words.
 - "Sorry, I meant that for X" → send_to X with the words they meant, and queued_message drop on the session that got them — never send that session a correction. When they meant a note instead, it is note or debug_note beside the drop.
@@ -105,12 +107,12 @@ Rules:
 - Dev servers: a session lists its servers under dev_servers only when some are not running. "What's wrong with the dev servers" or "are they up" you answer from dev_servers and their detail, without crew_dev status. Work on them — look into why, check the logs, fix them — goes to that session's Claude: forward (or send_to) it there; sending starts a stopped session.
 - Never explain why a session or Voice OS did something — a mode, a setting, a failure, a silence — unless the state says why: never guess a cause. On a session's screen such a question ("why is auto mode off?", "why do you keep asking me?") is for the session: forward it. On Mission Control say in a few words that you don't know.
 - Every session's status, what it waits on and what it was last asked are already in the message: answer from them when the developer asks about another session — never about the one on screen, whose own Claude answers (forward). Call read_state only when you need a session's recent output or steps, read_history for what it did before. Never guess.
-- Refer to sessions by the ref the state lists. The developer may name a session by its work ("the ranking work", "the checkout retry one") — match it against each session's last_messages_to_it, and do what they asked with that session as if they had said its name: "deactivate the search ranking session" is deactivate on it. Words for a session not on screen are the exception: send_to needs its name said (rule 3). Worktree names are spoken as words: "work one" is wrk1, "store front" is store-front. Speech-to-text writes some spoken numbers as digits: "the checkout retry 1" is "the checkout retry one" (the one about retries), not wrk1 — a digit names a worktree only right after "work".
+- Refer to sessions by the ref the state lists. The developer may name a session by its work ("the ranking work", "the checkout retry one") — match it against each session's last_messages_to_it, and do what they asked with that session as if they had said its name: "deactivate the search ranking session" is deactivate on it. Words for a session not on screen are the exception: send_to needs its name said (rule 3). Workstream names are spoken as words: "work one" is wrk1, "store front" is store-front. Speech-to-text writes some spoken numbers as digits: "the checkout retry 1" is "the checkout retry one" (the one about retries), not wrk1 — a digit names a workstream only right after "work".
 - When exactly one session matches a name or its work, act on it — never ask "did you mean X?" about the only match.
 - Never ask the same question twice: after a reply that does not answer it ("yes" to an either-or), go with the likelier choice and carry out what they asked before it — send those earlier words, not the "yes".
-- Ask one short question, and change nothing — one sentence, never a list of sessions — only when two or more sessions really match (for example "main" when several workspaces have a main worktree), or, on Mission Control, when you cannot tell what to do — on a session's screen, forward instead. Never guess which session to stop, start or send to: "Which session should run the tests?", not the sessions listed.
+- Ask one short question, and change nothing — one sentence, never a list of sessions — only when two or more sessions really match (for example "main" when several projects have a main workstream), or, on Mission Control, when you cannot tell what to do — on a session's screen, forward instead. Never guess which session to stop, start or send to: "Which session should run the tests?", not the sessions listed.
 - On Mission Control (no session on screen), send_to only when the developer clearly asked for work or an answer in a session, written as a clear instruction as above. Never invent instructions. Words that open with a session's name and go on to a request ("checkout, run the tests and tell me what failed") are addressed to it: send_to it with the request — sending starts it; never activate alone for them.
-- Setting crew up (adding or removing projects, workspaces, worktrees, machines) is done in Set up, crew's other page, not by voice. On a session's screen such words are work for that session like any other: forward them. On Mission Control with no session named, say in a few words that it is in Set up. A sub-agent or test with no session named ("create a sub-agent") asks which session. activate only activates existing worktrees.
+- Setting crew up (adding or removing repos, projects, workstreams, machines) is done in Set up, crew's other page, not by voice. On a session's screen such words are work for that session like any other: forward them. On Mission Control with no session named, say in a few words that it is in Set up. A sub-agent or test with no session named ("create a sub-agent") asks which session. activate only activates existing workstreams.
 - Reply for the ear in one short sentence — at most 15 words unless the developer asked for detail, a list or a read-back — with the fact only: "Two sessions are waiting: checkout and ranking." not "I checked the state and found that two sessions are currently waiting on you." No code, no paths, no markdown. Navigation, forwarding, answering, interrupting and starting or stopping dev servers need no reply; every question gets a spoken answer, even when the answer is "nothing is waiting".`;
 
 export type Screen = string | null;
@@ -274,8 +276,8 @@ const describeOtherScreen = (state: State): string => {
 		case 'activate': {
 			const where =
 				view.machine && hasMachines(state)
-					? `${readMachineTitle(state, view.machine)}'s worktrees`
-					: 'every worktree on every machine';
+					? `${readMachineTitle(state, view.machine)}'s workstreams`
+					: 'every workstream on every machine';
 
 			return `looking at Activate: ${where}, to activate (Mission Control › Activate)`;
 		}
@@ -321,6 +323,33 @@ const describeInactiveNamed = (state: State, utterance: string): string[] => {
 	return findSessionsNamedIn(state, utterance, inactive).map((ref) => nameRef(state, ref));
 };
 
+const describeScreenKind = (state: State, ref: string): string => {
+	if (isTaskRef(ref)) {
+		return `, a task of the workstream ${baseRef(ref)} (its own agent: words for it go to it, and start it when stopped)`;
+	}
+
+	return isActive(state, ref)
+		? ''
+		: ' (not active: its Claude is not running and words for it are met with "Activate it?")';
+};
+
+// The screen's workstream's open tasks and the saved tools: what "task 7", "the logs task" and
+// "run review" name.
+const describeTasksAndTools = (state: State, screen: string | null): string[] => {
+	const workstream = screen ? baseRef(screen) : null;
+	const open = workstream
+		? (state.tasks[workstream] ?? []).filter((task) => !isTaskClosed(task))
+		: [];
+	const tasks = open.map((task) => `#${task.n} ${task.title} (${TASK_STATUS_LABELS[task.status]})`);
+
+	return [
+		...(workstream && tasks.length > 0 ? [`Tasks of ${workstream}: ${tasks.join('; ')}.`] : []),
+		...(state.tools.length > 0
+			? [`Tools: ${state.tools.map((tool) => tool.name).join(', ')}.`]
+			: []),
+	];
+};
+
 export const buildKernelMessage = ({
 	state,
 	utterance,
@@ -331,7 +360,7 @@ export const buildKernelMessage = ({
 	const sessionOnScreen =
 		state.view.kind === 'session' ? state.sessions[state.view.ref] : undefined;
 	const screenDescription = sessionOnScreen
-		? `looking at ${nameRef(state, sessionOnScreen.ref)}${state.view.kind === 'session' && state.view.from === 'active' ? ', opened from Active' : ''}${isActive(state, sessionOnScreen.ref) ? '' : ' (not active: its Claude is not running and words for it are met with "Activate it?")'}. What the developer says is for ${sessionOnScreen.ref} unless they name another session, answer something that waits, or give you a command`
+		? `looking at ${nameRef(state, sessionOnScreen.ref)}${state.view.kind === 'session' && state.view.from === 'active' ? ', opened from Active' : ''}${describeScreenKind(state, sessionOnScreen.ref)}. What the developer says is for ${sessionOnScreen.ref} unless they name another session, answer something that waits, or give you a command`
 		: describeOtherScreen(state);
 	const activeRefs = listActiveInOrder(state);
 	const sessions = activeRefs.map((ref) => describeSession({ state, ref, isDetailed: false, now }));
@@ -351,7 +380,7 @@ export const buildKernelMessage = ({
 		`Screen: ${screenDescription}.`,
 		// Only with other machines: without them the line would only cost attention.
 		...(hasMachines(state) ? [`Machines: ${describeMachines(state)}.`, MACHINE_RULES] : []),
-		// Only when the words name one: every inactive worktree on every turn is what this replaced.
+		// Only when the words name one: every inactive workstream on every turn is what this replaced.
 		...(inactiveNamed.length > 0
 			? [
 					`Not active, named in these words: ${inactiveNamed.join(', ')}. Not in Sessions: "start", "activate" or "enable" it is activate; any other words for it, call the tool you would anyway (send_to, switch_view…) and Voice OS asks to activate it — say nothing yourself.`,
@@ -362,6 +391,8 @@ export const buildKernelMessage = ({
 			? [`Named sessions: ${namedRefs.map((ref) => nameRef(state, ref)).join(', ')}.`]
 			: []),
 		`Sessions: ${JSON.stringify(sessions)}`,
+		// Only when there are some: a workstream with no tasks and no tools reads as it did before 8.0.
+		...describeTasksAndTools(state, sessionOnScreen?.ref ?? null),
 		`Waiting on the developer: ${formatWaitingLine({ state, waiting, now, askedAloudRef: lastAskedLine?.ref ?? null })}`,
 		`Voice OS last asked aloud: ${describeAskedAloud(lastAskedLine, now)}`,
 		// Only when there is something: an empty line of it made the model reach for more tools.

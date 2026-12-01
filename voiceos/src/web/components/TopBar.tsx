@@ -4,11 +4,12 @@
 // are the active set in its order: drag one, or Alt+← →, to move it.
 import { type KeyboardEvent, useCallback, useState } from 'react';
 import { listActiveRefs } from '../../shared/active.js';
-import { machineOf } from '../../shared/machine-ref.js';
-import { hasMachines, isNamed, readMachineName, readSessionLabel } from '../../shared/machines.js';
+import { baseRef, machineOf } from '../../shared/machine-ref.js';
+import { hasMachines, isNamed, readMachineName } from '../../shared/machines.js';
 import type { State } from '../../shared/protocol.js';
 import { describeSessionBadge, readRefTitle } from '../derive.js';
 import type { Dispatch } from '../types.js';
+import { readTabParts } from '../workstream.js';
 import { readMode } from '../../shared/modes.js';
 import { type Spot, useMenuPress } from '../use-menu-press.js';
 import { type BarItem, readItemKey, readKeyMove } from './bar-moves.js';
@@ -68,6 +69,7 @@ const SessionTab = ({
 			? readMachineName(state, sessionRef)
 			: null;
 	const { view } = state;
+	const tab = readTabParts(state, sessionRef);
 
 	return (
 		<button
@@ -78,12 +80,14 @@ const SessionTab = ({
 			{...drag}
 			{...press}
 			onKeyDown={onKeyDown}
-			aria-current={view.kind === 'session' && view.ref === sessionRef}
+			// A task's screen is its workstream's tab too.
+			aria-current={view.kind === 'session' && baseRef(view.ref) === sessionRef}
 			title={readRefTitle(state, sessionRef) ?? `${badge.label}`}
 			onClick={onOpen}
 		>
 			<span className={`dot ${badge.dot}`} />
-			{readSessionLabel(state, sessionRef)}
+			{tab.name}
+			{tab.project && <span className="vo-tab-proj">{tab.project}</span>}
 			{machine && <small>{machine}</small>}
 			{readMode(state, sessionRef) === 'skip' && <SkipBadge />}
 		</button>

@@ -89,7 +89,7 @@ export const NewMenu = ({ state, dispatch, onNewSession }: NewMenuProps) => {
 							<BranchIcon />
 						</span>
 						<span className="nm-text">
-							Activate a worktree
+							Activate a workstream
 							<small>Give one a tab and its own Claude</small>
 						</span>
 					</button>

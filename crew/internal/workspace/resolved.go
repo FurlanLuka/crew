@@ -45,7 +45,7 @@ func Resolve(ref Ref) (*Resolved, error) {
 		if IsCheck(ref) {
 			return nil, err
 		}
-		return nil, fmt.Errorf("workspace '%s' not found", ref.Workspace)
+		return nil, fmt.Errorf("project '%s' not found", ref.Workspace)
 	}
 
 	wt, err := selectWorktree(ws, ref.Worktree)

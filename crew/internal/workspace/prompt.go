@@ -52,7 +52,7 @@ func RenderPrompt(res *Resolved, branches map[string]string) string {
 		// config; the agent is here to make that config pass, not to build.
 		fmt.Fprintf(&b, "You are working in crew's check of `%s` (ref `%s`): a fresh checkout made to prove the project installs and its servers start from nothing. Fix the project's config — its setup command, env command, dev server command — not this checkout alone; it is thrown away once the check passes.\n\n", res.Ref.Worktree, res.Ref)
 	} else {
-		fmt.Fprintf(&b, "You are working in the `%s` workspace.\n\n", res.Ref)
+		fmt.Fprintf(&b, "You are working in the `%s` workstream.\n\n", res.Ref)
 	}
 	b.WriteString("It contains the following projects:\n\n")
 
@@ -113,7 +113,7 @@ const DiscordSendLine = "- `crew server discord send --text=\"…\" [--file=<pat
 func renderCrewSection(ref Ref, extras []string) string {
 	var b strings.Builder
 	b.WriteString("## crew\n\n")
-	fmt.Fprintf(&b, "This worktree is managed by crew (`crew` on PATH; ref `%s`, also in `$CREW_REF`). Drive the dev servers and their env through it — never start a server by hand:\n\n", ref)
+	fmt.Fprintf(&b, "This workstream is managed by crew (`crew` on PATH; ref `%s`, also in `$CREW_REF`). Drive the dev servers and their env through it — never start a server by hand:\n\n", ref)
 	fmt.Fprintf(&b, "- `crew dev status %s` · `crew dev start %s` · `crew dev restart %s` · `crew dev stop %s` — servers on stable ports, bindings exported; read the `!` lines it prints\n", ref, ref, ref, ref)
 	fmt.Fprintf(&b, "- `crew dev check %s` — a few seconds after a start: which server died or never listened\n", ref)
 	fmt.Fprintf(&b, "- `crew dev logs %s <server> --lines=50` — a server's output (never `-f`, it follows forever)\n", ref)

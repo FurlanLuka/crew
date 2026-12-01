@@ -738,7 +738,7 @@ func runFlat(ref Ref, jobs []ProjectJob) error {
 	for _, job := range jobs {
 		p := project.Get(job.Project)
 		if p == nil {
-			return fmt.Errorf("project '%s' not found in pool", job.Project)
+			return fmt.Errorf("repo '%s' not found in pool", job.Project)
 		}
 		if !dirExists(WorktreePath(ref, p.Name)) {
 			if err := createProjectWorktree(ref, *p); err != nil {

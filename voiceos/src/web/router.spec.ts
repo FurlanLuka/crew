@@ -33,22 +33,79 @@ describe('matchRoute', () => {
 		[
 			'/setup',
 			'',
-			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'workspaces' } },
+			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'workstreams' } },
+		],
+		[
+			'/setup/repos',
+			'',
+			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'repos' } },
+		],
+		[
+			'/setup/workstreams',
+			'?on=vm1',
+			{ half: 'setup', machine: 'vm1', page: { page: 'board', tab: 'workstreams' } },
+		],
+		[
+			'/setup/repo/signals/edit',
+			'',
+			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'repo-edit', name: 'signals' } },
+		],
+		[
+			'/setup/workstream/store-front/main',
+			'',
+			{
+				half: 'setup',
+				machine: LOCAL_MACHINE,
+				page: { page: 'workstream', ref: 'store-front/main' },
+			},
+		],
+		[
+			'/setup/workstream/store-front/main/duplicate',
+			'',
+			{
+				half: 'setup',
+				machine: LOCAL_MACHINE,
+				page: { page: 'duplicate', ref: 'store-front/main' },
+			},
+		],
+		[
+			'/setup/workstreams/new/store-front',
+			'',
+			{
+				half: 'setup',
+				machine: LOCAL_MACHINE,
+				page: { page: 'workstream-new', project: 'store-front' },
+			},
 		],
 		[
 			'/setup/projects',
 			'',
-			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'projects' } },
+			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'repos' } },
 		],
 		[
 			'/setup/workspaces',
 			'?on=vm1',
-			{ half: 'setup', machine: 'vm1', page: { page: 'board', tab: 'workspaces' } },
+			{ half: 'setup', machine: 'vm1', page: { page: 'board', tab: 'workstreams' } },
+		],
+		[
+			'/setup/workspaces/new',
+			'',
+			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'workstream-new' } },
+		],
+		[
+			'/setup/workspace/admin',
+			'',
+			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'workstreams' } },
 		],
 		[
 			'/setup/project/signals/edit',
 			'',
-			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'project-edit', name: 'signals' } },
+			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'repo-edit', name: 'signals' } },
+		],
+		[
+			'/setup/project/signals/check',
+			'',
+			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'check', name: 'signals' } },
 		],
 		[
 			'/setup/worktree/store-front/main/logs',
@@ -56,7 +113,7 @@ describe('matchRoute', () => {
 			{
 				half: 'setup',
 				machine: LOCAL_MACHINE,
-				page: { page: 'worktree', ref: 'store-front/main' },
+				page: { page: 'workstream', ref: 'store-front/main' },
 			},
 		],
 		[
@@ -65,8 +122,13 @@ describe('matchRoute', () => {
 			{
 				half: 'setup',
 				machine: LOCAL_MACHINE,
-				page: { page: 'worktree', ref: 'store-front/main' },
+				page: { page: 'workstream', ref: 'store-front/main' },
 			},
+		],
+		[
+			'/setup/worktree/store-front/main/rename',
+			'',
+			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'rename', ref: 'store-front/main' } },
 		],
 		[
 			'/setup/workspace/store-front/new-worktree',
@@ -74,7 +136,7 @@ describe('matchRoute', () => {
 			{
 				half: 'setup',
 				machine: LOCAL_MACHINE,
-				page: { page: 'worktree-new', workspace: 'store-front' },
+				page: { page: 'workstream-new', project: 'store-front' },
 			},
 		],
 	])('%s%s → the route', (path, search, route) => expect(matchRoute(path, search)).toEqual(route));
@@ -87,9 +149,21 @@ describe('buildPath', () => {
 		{ half: 'voice', view: { kind: 'session', ref: 'vm1:store-front/main' } },
 		{ half: 'voice', view: { kind: 'activate', machine: 'vm1' } },
 		{ half: 'voice', view: { kind: 'settings' } },
-		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'projects' } },
-		{ half: 'setup', machine: 'vm1', page: { page: 'project', name: 'infra-ops' } },
-		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'workspaces' } },
+		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'repos' } },
+		{ half: 'setup', machine: 'vm1', page: { page: 'repo', name: 'infra-ops' } },
+		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'workstreams' } },
+		{
+			half: 'setup',
+			machine: LOCAL_MACHINE,
+			page: { page: 'workstream', ref: 'store-front/main' },
+		},
+		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'workstream-new' } },
+		{
+			half: 'setup',
+			machine: LOCAL_MACHINE,
+			page: { page: 'workstream-new', project: 'store-front' },
+		},
+		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'duplicate', ref: 'store-front/main' } },
 		{
 			half: 'setup',
 			machine: LOCAL_MACHINE,

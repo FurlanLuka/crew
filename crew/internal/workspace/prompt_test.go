@@ -24,7 +24,7 @@ func TestRenderPrompt_Golden(t *testing.T) {
 	got := RenderPrompt(mixedResolved(), map[string]string{"infra": "main"})
 
 	want := strings.Join([]string{
-		"You are working in the `store-front/wrk2` workspace.",
+		"You are working in the `store-front/wrk2` workstream.",
 		"",
 		"It contains the following projects:",
 		"",
@@ -39,7 +39,7 @@ func TestRenderPrompt_Golden(t *testing.T) {
 		"",
 		"## crew",
 		"",
-		"This worktree is managed by crew (`crew` on PATH; ref `store-front/wrk2`, also in `$CREW_REF`). Drive the dev servers and their env through it — never start a server by hand:",
+		"This workstream is managed by crew (`crew` on PATH; ref `store-front/wrk2`, also in `$CREW_REF`). Drive the dev servers and their env through it — never start a server by hand:",
 		"",
 		"- `crew dev status store-front/wrk2` · `crew dev start store-front/wrk2` · `crew dev restart store-front/wrk2` · `crew dev stop store-front/wrk2` — servers on stable ports, bindings exported; read the `!` lines it prints",
 		"- `crew dev check store-front/wrk2` — a few seconds after a start: which server died or never listened",
@@ -71,7 +71,7 @@ func TestRenderPrompt_DetachedHeadDirectProject(t *testing.T) {
 func TestRenderPrompt_HeaderUsesTheRef(t *testing.T) {
 	got := RenderPrompt(mixedResolved(), nil)
 
-	if !strings.Contains(got, "`store-front/wrk2` workspace") {
+	if !strings.Contains(got, "`store-front/wrk2` workstream") {
 		t.Errorf("header should carry the ref:\n%s", got)
 	}
 	if strings.Contains(got, "store-front--wrk2") {

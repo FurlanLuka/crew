@@ -53,7 +53,7 @@ export const ProblemsStrip = ({ ctx, problems }: { ctx: SetupContext; problems: 
 							onClick={() =>
 								ctx.askClaude(
 									problem.ask,
-									problem.fix.page === 'worktree' ? problem.fix.ref : undefined,
+									problem.fix.page === 'workstream' ? problem.fix.ref : undefined,
 								)
 							}
 						>
@@ -99,7 +99,7 @@ const CheckCell = ({ ctx, project, worktrees }: CheckCellProps) => {
 				type="button"
 				className="cell-fail"
 				title={failure ? `failed at ${failure.stage}` : undefined}
-				onClick={() => ctx.go({ page: 'project', name: project })}
+				onClick={() => ctx.go({ page: 'repo', name: project })}
 			>
 				<span className="chip ask">check failed</span>
 			</button>
@@ -158,7 +158,7 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 	const worktreeRows = worktrees.data ?? [];
 	const workstreamRows = workstreams.data ?? [];
 	const problems = listProblems(toProblemRows(workstreamRows, worktreeRows));
-	const isProjects = tab === 'projects';
+	const isProjects = tab === 'repos';
 	const failure =
 		[workstreams.reply, projects.reply].find((reply) => reply && reply.code !== 0) ?? null;
 
@@ -180,7 +180,7 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 						type="button"
 						role="tab"
 						aria-selected={!isProjects}
-						onClick={() => ctx.go({ page: 'board', tab: 'workspaces' }, { replace: true })}
+						onClick={() => ctx.go({ page: 'board', tab: 'workstreams' }, { replace: true })}
 					>
 						Workstreams
 					</button>
@@ -188,7 +188,7 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 						type="button"
 						role="tab"
 						aria-selected={isProjects}
-						onClick={() => ctx.go({ page: 'board', tab: 'projects' }, { replace: true })}
+						onClick={() => ctx.go({ page: 'board', tab: 'repos' }, { replace: true })}
 					>
 						Repos
 					</button>
@@ -196,7 +196,7 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 				<button
 					type="button"
 					className="btn primary board-add"
-					onClick={() => ctx.go(isProjects ? { page: 'project-new' } : { page: 'workspace-new' })}
+					onClick={() => ctx.go(isProjects ? { page: 'repo-new' } : { page: 'workstream-new' })}
 				>
 					{isProjects ? 'Add repo' : 'New workstream'}
 				</button>
@@ -251,14 +251,14 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 										key={project.name}
 										className="row-link"
 										data-project={project.name}
-										onClick={followRow(() => ctx.go({ page: 'project', name: project.name }))}
+										onClick={followRow(() => ctx.go({ page: 'repo', name: project.name }))}
 									>
 										<td>
 											<button
 												type="button"
 												className="rowname"
 												title={project.name}
-												onClick={() => ctx.go({ page: 'project', name: project.name })}
+												onClick={() => ctx.go({ page: 'repo', name: project.name })}
 											>
 												<b>{project.name}</b>
 											</button>

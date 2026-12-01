@@ -1,10 +1,10 @@
 # Working with Voice OS
 
-In [the first tutorial](1-install-and-first-worktree.md) you made the `store` workspace with
-store-front and store-api, checked out `store/main` and then
-[a second worktree](1-install-and-first-worktree.md#a-second-worktree), `store/wrk1`. Both run
+In [the first tutorial](1-install-and-first-worktree.md) you made the `store/main` workstream with
+store-front and store-api, and then
+[a second workstream](1-install-and-first-worktree.md#a-second-workstream), `store/wrk1`. Both run
 their dev servers on their own ports. This one is about the other half of crew's page, Voice OS,
-where each of those worktrees gets its own Claude Code session and you drive them by talking,
+where each of those workstreams gets its own Claude Code session, its main session, and you drive them by talking,
 typing or clicking. We'll fix a real bug in store-api along the way. Your own repos work the same
 way.
 
@@ -32,15 +32,15 @@ set without ever showing them. A key saved while the server runs is used from yo
 restart. Don't export `ANTHROPIC_API_KEY` in your shell instead: it would also move your own
 Claude Code onto per-token billing.
 
-## Opening Voice OS and activating the worktrees
+## Opening Voice OS and activating the workstreams
 
 Run `crew` and the page opens on **Home**. Pick **Voice OS**.
 
-Nothing talks yet, because only **active** sessions exist for voice. An inactive worktree has no
-Claude process and says nothing; activating one starts its Claude Code session in that worktree,
-with crew's orientation prompt, and gives it a tab. Open **New → Activate a worktree** (or the same
-button on Home). That page lists every worktree on the machine grouped by workspace, and each row
-has **Activate**. Activate `store/main` and `store/wrk1`.
+Nothing talks yet, because only **active** sessions exist for voice. An inactive workstream has no
+Claude process and says nothing; activating one starts its main session in that workstream's
+checkout, with crew's orientation prompt, and gives it a tab. Open **New → Activate a workstream**
+(or the same button on Home). That page lists every workstream on the machine under its project,
+and each row has **Activate**. Activate `store/main` and `store/wrk1`.
 
 ![All machines: This Mac and Build box, each with its plain sessions and its store worktrees, all active with Open](../images/voice-os/activate.png)
 
@@ -55,21 +55,8 @@ right is a card per machine with what it holds.
 
 ![Home: store/wrk1 waiting on you first with Answer, store/main running on This Mac and on Build box, store/wrk2 waiting for Lab box, and a card for each machine](../images/voice-os/active.png)
 
-The bar along the top has a tab for each active session with a state dot. Drag a tab to reorder it
-(Home's list follows the bar's order). Drop a tab onto the middle of another tab instead and the two
-become a **group**: an outline shows you're about to group rather than move, and you're asked for a
-name. When both sessions are in one workspace it suggests that workspace's name, so here it offers
-`store`. Each group gets its own colour (blue, violet, pink, teal, sand or slate, the first one not
-already taken), and you can change it from the group's right-click menu, where you also rename or
-ungroup it. On the bar a group is one chip with its sessions' dots and a count; click it and the
-bar holds only that group until you press **‹** or Esc.
-
-Home shows one list per group, in its colour and in the bar's order, with the sessions in no group
-last.
-
-![Home with a Store group: store/wrk1 and store/main listed together under the group's name in blue, 1 needs you, and Build box's store/main under Not in a group](../images/tutorials/home-groups.png)
-
-Groups are a page thing only. Voice doesn't know about them, so you still talk to sessions by name.
+The bar along the top has a tab for each active session with a state dot. Drag a tab to reorder it,
+and Home's list follows the bar's order.
 
 ## Giving a session a name
 
@@ -101,7 +88,7 @@ Open `store/main`, hold Space, and say:
 
 > Find out why searching for mug shows nothing.
 
-The words go to `store/main` exactly as you said them. The session knows it is in a crew worktree,
+The words go to `store/main` exactly as you said them. The session knows it is in a crew workstream,
 so it reads the API's log through crew rather than guessing, and finds the line `search q='mug' -> 0 products` next to `q='Mug' -> 2 products`. From there it
 opens `app/catalog.py` in store-api, where `search` compares `query in product.name`, which is case
 sensitive, and proposes to compare both sides lowercased. It speaks a short line when it has
@@ -181,7 +168,7 @@ Up to 20 MB each, ten at a time; a session on another machine gets its own copy.
 ## Notes and debug notes
 
 Say "note: search should ignore accents too" and Voice OS replies "Noted.", saving it to the
-workspace on screen, `store` here. "What are my notes?" reads them back.
+project on screen, `store` here. "What are my notes?" reads them back.
 
 A **debug note** is for when Voice OS itself gets something wrong: it misheard, sent words to the
 wrong session, talked at a bad moment. Say "debug note: it sent that to wrk1 when I was on main"
@@ -190,20 +177,38 @@ problem can be traced later. Include them if you report a bug.
 
 ## Plain sessions
 
-Not everything is a worktree. **New → New session** opens a dialog: the machine, a folder (home when
+Not everything is in a repo. **New → New session** opens a dialog: the machine, a folder (home when
 you name none) and a name. It starts a plain Claude conversation there, no crew instructions and no
 dev servers, active at once. Saying "start a new session called research in my notes folder" does
 the same. **Remove** on its page, or
-"remove research", drops it and leaves the folder alone.
+"remove research", drops it and leaves the folder alone. Underneath, a plain session is a folder
+workstream of the project `chat`, so it can have tasks too.
 
 ![The New session dialog over Home: This Mac picked over Build box, ~/notes as the folder, research as the name, and Start session](../images/voice-os/new-session.png)
 
+## Tasks
+
+While `store/main` works on search, the cart rounds totals wrong in euros. That doesn't need its
+own workstream, it needs a task. Say "new task: cart totals round wrong in euros", or press **New
+task** in the workstream's side panel and give it a title and what you know. A task is saved as a
+note until you start it, numbered in its workstream: this one is `store/main#1`, task 1.
+
+Open it and tell it to start. An agent works on it in its own scratch copy of the workstream's
+repos, a git worktree of each on a branch of its own, with no install and no ports: servers stay
+with the main session. When it's done it hands its work over to `store/main`, and closing the task
+trashes the copy and deletes its branch, keeping a handed one until it's merged. A task opened from
+another workstream reports back there when it closes.
+
+The side panel also has **Tools**, prompts you saved on a button. **Add a tool** asks for the name
+on the button and what it sends, say "Tighten the tests" with what that means to you, and each tool
+runs here, in the main session, or in a new task.
+
 ## Sessions asking each other
 
-Sessions can reach each other too. Tell `store/wrk1` "ask store main how it fixed the search" and
+Sessions can reach each other in two ways: they ask, and they open tasks. Tell `store/wrk1` "ask
+store main how it fixed the search" and
 it asks: a read-only copy of `store/main` answers from what that session knows and its files,
-without interrupting it. If the answer needs real work (running the tests, say), you're asked to
-**Allow** it first, and a session asking for a secret always asks you. Each request is a card in the
+without interrupting it. Work goes as a task, never as an ask, and a session asking for a secret always asks you first. Each request is a card in the
 asking session's stream, with where it stands and what came back.
 
 ![An ask card in store/main's stream: it asked store/wrk1 which image URLs the order confirmation email uses, answered in 12s, with the answer and the files it read](../images/tutorials/ask-cards.png)

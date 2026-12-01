@@ -21,6 +21,7 @@ import type {
 	WorktreeInfo,
 } from '../../src/shared/protocol.js';
 import { isActive } from '../../src/shared/active.js';
+import type { TaskInfo, TaskStatus } from '../../src/shared/tasks.js';
 import { Store } from '../../src/state/store.js';
 import { createFakeCrew } from '../support/fake-crew.js';
 
@@ -267,7 +268,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('Home → Voice OS plays its moment, then Active: one row per active session, never the setup session', async () => {
+	it('Home → Voice OS plays its moment, then Home: one row per workstream under its project, never the setup session', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const context = await browser.newContext({ permissions: ['microphone'] });
 		const page = await context.newPage();
@@ -285,9 +286,13 @@ describe('voice os ui', () => {
 		expect(new URL(page.url()).pathname).toBe('/voice');
 
 		const refs = await page
-			.locator('.vo-row')
+			.locator('.ws-home-row')
 			.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-ref')));
-		expect(refs).toEqual(['store-front/main', 'checkout-api/main']);
+		expect(refs).toEqual(['checkout-api/main', 'store-front/main']);
+		expect(await page.locator('.ws-home-gh h2').allInnerTexts()).toEqual([
+			'checkout-api',
+			'store-front',
+		]);
 		expect(await page.locator('.vo-tab[data-ref]').count()).toBe(2);
 		await context.close();
 	}, 20_000);
@@ -310,10 +315,10 @@ describe('voice os ui', () => {
 		const firstTab = await signIn();
 		const secondTab = await signIn();
 		// The tab opened last is the main screen; the first follows its view under its overlay.
-		await secondTab.page.locator('.vo-row[data-ref="store-front/main"]').click();
+		await secondTab.page.locator('.ws-home-row[data-ref="store-front/main"] .ws-home-open').click();
 
 		await firstTab.page
-			.locator('.vo-tab[aria-current="true"]', { hasText: 'store-front/main' })
+			.locator('.vo-tab[aria-current="true"][data-ref="store-front/main"]')
 			.waitFor({ timeout: 5000 });
 		// Active, so it opens inside Active.
 		expect(store.state.view).toEqual({ kind: 'session', ref: 'store-front/main', from: 'active' });
@@ -1418,7 +1423,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('what a session shows: an image through /media, a doc card, the docs list', async () => {
+	it('what a session shows: an image through /media, a doc card', async () => {
 		const { context, page } = await signIn();
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		const name = `${'c'.repeat(32)}.png`;
@@ -1436,9 +1441,6 @@ describe('voice os ui', () => {
 		expect(await image.getAttribute('src')).toBe(`/media?name=${name}`);
 		const card = stream.locator('.doc-card', { hasText: 'Retry plan' }).first();
 		expect(await card.getAttribute('href')).toBe('https://claude.ai/code/artifact/ui-doc');
-		expect(await page.locator('[aria-label="docs"]').getByText('Retry plan').isVisible()).toBe(
-			true,
-		);
 		// Debug note 48: the link is as wide as its image, so a click beside it opens nothing.
 		const link = await stream.locator('.shown-image').first().boundingBox();
 		const row = await stream.boundingBox();
@@ -1593,32 +1595,29 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('few panels at 1440×900 → the panels and their divider run down to the bottom of the history', async () => {
+	it("the workstream's sidebar at 1440×900 → beside the whole session column, its divider down to the bottom of the history", async () => {
 		const { context, page } = await signIn();
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await ensureIdle('store-front/main');
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
-		await page.locator('.vo-panels').waitFor({ timeout: 5000 });
+		await page.locator('.ws-side').waitFor({ timeout: 5000 });
 
 		const layout = await page.evaluate(() => {
-			const aside = document.querySelector('.vo-panels') as HTMLElement;
+			const aside = document.querySelector('.ws-side') as HTMLElement;
+			const column = document.querySelector('.ws-col') as HTMLElement;
 			const stream = document.querySelector('.vo-stream') as HTMLElement;
-			const panels = [...aside.children].at(-1) as HTMLElement;
 			const style = getComputedStyle(aside);
 
 			return {
-				isFewPanels: panels.getBoundingClientRect().bottom < aside.getBoundingClientRect().bottom,
 				asideTop: Math.round(aside.getBoundingClientRect().top),
-				streamTop: Math.round(stream.getBoundingClientRect().top),
+				columnTop: Math.round(column.getBoundingClientRect().top),
 				asideBottom: Math.round(aside.getBoundingClientRect().bottom),
 				streamBottom: Math.round(stream.getBoundingClientRect().bottom),
 				border: `${style.borderLeftWidth} ${style.borderLeftStyle}`,
 			};
 		});
 
-		expect(layout.isFewPanels).toBe(true);
-		expect(layout.asideTop).toBe(layout.streamTop);
-		// The border is the aside's own, so it spans the aside's height, which is the stream's.
+		expect(layout.asideTop).toBe(layout.columnTop);
 		expect(layout.asideBottom).toBe(layout.streamBottom);
 		expect(layout.border).toBe('1px solid');
 		await context.close();
@@ -2474,7 +2473,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('a turn that needs you → no strip of its own: the question is in the stream, its Active row says so', async () => {
+	it('a turn that needs you → no strip of its own: the question is in the stream, its Home row says so', async () => {
 		const { context, page } = await signIn();
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		store.dispatch({ type: 'assistant_text', ref: 'store-front/main', text: 'Ready: push it?' });
@@ -2508,9 +2507,13 @@ describe('voice os ui', () => {
 			kind: 'done',
 			about: 'the tests pass',
 		});
-		// The waiting one says so in its own row, first and with Answer; the updates wait for the quiet, in the moments row.
+		// The waiting one says so in its own row and leads Waiting on you; the updates wait for the
+		// quiet, in the moments row.
 		await page
-			.locator('.vo-row.waiting[data-ref="checkout-api/main"]', { hasText: 'Answer' })
+			.locator('.ws-home-row.waiting[data-ref="checkout-api/main"]', { hasText: 'merge it?' })
+			.waitFor({ timeout: 5000 });
+		await page
+			.locator('section[aria-label="Waiting on you"]', { hasText: 'checkout-api/main' })
 			.waitFor({ timeout: 5000 });
 		await page.getByText('2 updates from other sessions').waitFor({ timeout: 5000 });
 
@@ -2588,132 +2591,7 @@ describe('voice os ui', () => {
 		expect(done()).not.toContain('clip-long');
 	});
 
-	it("the side panel is this screen's voice log: what was said, what Voice OS did and said; another screen's stays there", async () => {
-		const { context, page } = await signIn();
-		const loggedAt = Date.now();
-		store.dispatch({
-			type: 'voice_logged',
-			screen: 'home',
-			entry: {
-				utterance: 'Open checkout.',
-				did: ['switch_view checkout-api/main'],
-				reply: '',
-				at: loggedAt,
-			},
-		});
-		store.dispatch({
-			type: 'voice_logged',
-			screen: 'checkout-api/main',
-			entry: {
-				utterance: 'Run the tests.',
-				did: ['forward "Run the tests."'],
-				reply: 'Sent.',
-				at: loggedAt,
-			},
-		});
-		store.dispatch({
-			type: 'voice_logged',
-			screen: 'checkout-api/main',
-			entry: { utterance: 'Hmm.', did: [], reply: '', at: loggedAt, isIgnored: true },
-		});
-
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
-		const log = page.locator('[aria-label="voice log"]');
-		await log.getByText('you: Run the tests.').waitFor({ timeout: 5000 });
-		const text = await log.innerText();
-		expect(text).toContain('→ forwarded "Run the tests."');
-		expect(text).toContain('◂ “Sent.”');
-		expect(text).toContain('· no reply needed');
-		expect(text).not.toContain('Open checkout.');
-		// Newest first.
-		expect(text.indexOf('Hmm.')).toBeLessThan(text.indexOf('Run the tests.'));
-		expect(await page.getByText('you asked', { exact: true }).count()).toBe(0);
-		// Plain rows like the other panels': no entry line is a card of its own.
-		const lines = await log.locator('.entry > *').evaluateAll((elements) =>
-			elements.map((element) => {
-				const style = getComputedStyle(element);
-
-				return {
-					isRow: element.classList.contains('row'),
-					background: style.backgroundColor,
-					shadow: style.boxShadow,
-					radius: style.borderRadius,
-				};
-			}),
-		);
-		expect(lines.length).toBeGreaterThan(0);
-		expect(new Set(lines.map((line) => JSON.stringify(line)))).toEqual(
-			new Set([
-				JSON.stringify({
-					isRow: true,
-					background: 'rgba(0, 0, 0, 0)',
-					shadow: 'none',
-					radius: '0px',
-				}),
-			]),
-		);
-		await context.close();
-	}, 20_000);
-
-	it('elsewhere lists another session at work, never the setup session; clicking it opens that session', async () => {
-		const { context, page } = await signIn();
-		await ensureIdle('checkout-api/main');
-		store.dispatch({
-			type: 'send',
-			ref: 'checkout-api/main',
-			text: 'Make the retries back off instead of hammering the provider.',
-		});
-		store.dispatch({
-			type: 'send',
-			ref: 'setup',
-			text: 'Set up a new worktree wrk3 for the store front.',
-		});
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
-
-		const row = page.locator('[aria-label="elsewhere"] .elsewhere-row', {
-			hasText: 'checkout-api/main',
-		});
-		await row.waitFor({ timeout: 5000 });
-		expect(await row.innerText()).toContain('Make the retries back off');
-		expect(await page.locator('[aria-label="elsewhere"]').innerText()).not.toContain('wrk3');
-		await row.click();
-		await waitUntil(
-			() => store.state.view.kind === 'session' && store.state.view.ref === 'checkout-api/main',
-		);
-		// On its own screen it is not "elsewhere".
-		await page
-			.locator('[aria-label="elsewhere"] .elsewhere-row', { hasText: 'checkout-api/main' })
-			.waitFor({ state: 'detached', timeout: 5000 });
-		store.dispatch({ type: 'turn_ended', ref: 'checkout-api/main', costUsd: 0, text: 'Done.' });
-		store.dispatch({ type: 'turn_ended', ref: 'setup', costUsd: 0, text: 'Done.' });
-		await context.close();
-	}, 20_000);
-
-	it('dev servers → a panel beside the stream; a died server shows red', async () => {
-		const { context, page } = await signIn();
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		store.dispatch({
-			type: 'dev_servers',
-			ref: 'checkout-api/main',
-			servers: [
-				{ name: 'api', port: 51049, url: 'http://localhost:51049', state: 'running', detail: null },
-				{ name: 'worker', port: 0, url: null, state: 'died', detail: null },
-			],
-			isSettled: true,
-		});
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
-		const panel = page.locator('[aria-label="dev servers"]');
-		await panel.waitFor({ timeout: 5000 });
-		expect(await panel.locator('[data-server="worker"]').getAttribute('data-state')).toBe('died');
-		const link = panel.getByRole('link', { name: 'Open api (localhost:51049)' });
-		expect(await link.getAttribute('href')).toBe('http://localhost:51049');
-		expect(await link.getAttribute('target')).toBe('_blank');
-		// The URL is the link's tooltip, never text in the row.
-		expect(await panel.locator('[data-server="api"]').innerText()).not.toContain('localhost');
-		await context.close();
-	}, 20_000);
-
-	it('the side panels never scroll sideways: long paths, URLs, voice lines and agent names wrap', async () => {
+	it("the workstream's sidebar never scrolls sideways: long server, tool, task and agent names stay inside it", async () => {
 		const ref = 'store-front/overflow';
 		const long = (stem: string) => `${stem}${'x'.repeat(160)}`;
 		const listed = store.state.order.flatMap((listedRef) => {
@@ -2763,14 +2641,8 @@ describe('voice os ui', () => {
 			isSettled: true,
 		});
 		store.dispatch({
-			type: 'voice_logged',
-			screen: ref,
-			entry: {
-				utterance: long('say-'),
-				did: [long('did-')],
-				reply: long('reply-'),
-				at: Date.now(),
-			},
+			type: 'tools',
+			tools: [{ id: 'wide', name: long('tool-'), prompt: long('prompt-') }],
 		});
 		store.dispatch({ type: 'send', ref, text: 'go' });
 		store.dispatch({
@@ -2794,13 +2666,13 @@ describe('voice os ui', () => {
 			await page.goto(`http://localhost:${gateway.port}/voice`);
 			await page.locator('[aria-label="sub-agents"]').waitFor({ timeout: 5000 });
 			await page.locator('[aria-label="dev servers"] [data-server]').waitFor({ timeout: 5000 });
-			await page.locator('[aria-label="voice log"] .said').waitFor({ timeout: 5000 });
-			const panels = await page.locator('.vo-panels').evaluate((element) => ({
+			await page.locator('.ws-tool').first().waitFor({ timeout: 5000 });
+			const panels = await page.locator('.ws-side').evaluate((element) => ({
 				scroll: element.scrollWidth,
 				client: element.clientWidth,
 				width: element.getBoundingClientRect().width,
 			}));
-			const split = await page.locator('.vo-split').evaluate((element) => element.clientWidth);
+			const split = await page.locator('.ws-cols').evaluate((element) => element.clientWidth);
 
 			expect(panels.scroll).toBeLessThanOrEqual(panels.client);
 			// The panels keep their column: the stream is not squeezed by them.
@@ -2986,10 +2858,8 @@ describe('voice os ui', () => {
 
 		try {
 			const before = crew.calls.filter((call) => call.command.type === 'chat_add').length;
-			await page
-				.locator('section[aria-label="Home"]')
-				.getByRole('button', { name: 'New session' })
-				.click();
+			await page.locator('.vo-new').click();
+			await page.getByRole('menuitem', { name: /New session/ }).click();
 			const form = page.getByRole('form', { name: /New session on/ });
 			await form.getByRole('textbox', { name: 'Name' }).fill('Checkout');
 			await form.getByRole('button', { name: 'Start session' }).click();
@@ -2999,15 +2869,8 @@ describe('voice os ui', () => {
 			});
 			expect(crew.calls.filter((call) => call.command.type === 'chat_add').length).toBe(before);
 			await page.keyboard.press('Escape');
-			// Focus is back on what opened it.
-			await page.waitForFunction(() => {
-				const focused = document.activeElement;
-
-				return (
-					focused?.matches('section[aria-label="Home"] button') === true &&
-					focused.textContent?.trim() === 'New session'
-				);
-			});
+			// Focus is back on New, which opened it (the menu item is gone by then).
+			await page.waitForFunction(() => document.activeElement?.matches('.vo-new') === true);
 		} finally {
 			// A taken name left behind would refuse it in every test after this one.
 			store.dispatch({ type: 'rename_session', ref: 'checkout-api/main', name: '' });
@@ -3056,7 +2919,7 @@ describe('voice os ui', () => {
 		await banner.waitFor({ state: 'detached', timeout: 5000 });
 
 		const before = received.length;
-		await page.locator('.vo-row[data-ref="checkout-api/main"]').click();
+		await page.locator('.ws-home-row[data-ref="checkout-api/main"] .ws-home-open').click();
 		await waitUntil(() =>
 			received
 				.slice(before)
@@ -3079,9 +2942,9 @@ describe('voice os ui', () => {
 		await waitUntil(
 			() => store.state.view.kind === 'session' && store.state.view.ref === 'checkout-api/main',
 		);
-		await page.locator('.vo-head h1', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
+		await page.locator('.vo-head .m', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
 		await page.reload();
-		await page.locator('.vo-head h1', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
+		await page.locator('.vo-head .m', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
 		await context.close();
 	}, 20_000);
 
@@ -3102,7 +2965,9 @@ describe('active', () => {
 	const REMOTE = 'vm1:api/main';
 
 	const readRowRefs = (page: Page): Promise<(string | null)[]> =>
-		page.locator('.vo-row').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-ref')));
+		page
+			.locator('.ws-home-row')
+			.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-ref')));
 
 	const readTabs = (page: Page): Promise<string[]> =>
 		page.locator('.vo-tab[data-ref]').allInnerTexts();
@@ -3126,14 +2991,18 @@ describe('active', () => {
 		store.dispatch({ type: 'machine_resynced', id: 'vm1', inputs: [] });
 	});
 
-	it('nothing activated → Active is empty and offers "Activate a worktree"', async () => {
+	it('nothing activated → Home still lists every workstream, each with Activate; Activate starts it in place', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const { context, page } = await signIn();
-		const empty = page.locator('.vo-empty');
+		const row = page.locator('.ws-home-row[data-ref="store-front/main"]');
 
-		await empty.getByText('Nothing active').waitFor({ timeout: 5000 });
-		await empty.getByRole('button', { name: 'Activate a worktree' }).click();
-		await waitUntil(() => store.state.view.kind === 'activate');
+		await row.waitFor({ timeout: 5000 });
+		expect(await page.locator('.ws-home-row.off').count()).toBe(3);
+		await row.getByRole('button', { name: 'Activate' }).click();
+		await waitUntil(() => isActive(store.state, 'store-front/main'));
+		await page.locator('.vo-tab[data-ref="store-front/main"]').waitFor({ timeout: 5000 });
+		expect(store.state.view).toEqual({ kind: 'active' });
+		store.dispatch({ type: 'deactivate', ref: 'store-front/main' });
 		await context.close();
 	}, 20_000);
 
@@ -3254,11 +3123,11 @@ describe('active', () => {
 		await context.close();
 	}, 20_000);
 
-	it('"New" → Activate a worktree: every worktree by machine; Activate gives it a tab and a row without leaving the page', async () => {
+	it('"New" → Activate a workstream: every workstream by machine; Activate gives it a tab and a row without leaving the page', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const { context, page } = await signIn();
 		await page.locator('.vo-top').getByRole('button', { name: 'New' }).click();
-		await page.getByRole('menuitem', { name: /Activate a worktree/ }).click();
+		await page.getByRole('menuitem', { name: /Activate a workstream/ }).click();
 		await page.locator('section[aria-label="Machines"]').waitFor({ timeout: 5000 });
 		await page.locator('.vb-machine b').nth(1).waitFor({ timeout: 5000 });
 
@@ -3271,25 +3140,29 @@ describe('active', () => {
 		await row.locator('.chip', { hasText: 'active' }).waitFor({ timeout: 5000 });
 		expect(store.state.view).toEqual({ kind: 'activate' });
 
-		await page.getByLabel('Find a worktree or topic').fill('api');
+		await page.getByLabel('Find a workstream or topic').fill('api');
 		expect(await page.locator('.vb-machine b').allInnerTexts()).toEqual(['This Mac', 'Build box']);
-		await page.getByLabel('Find a worktree or topic').fill('store');
+		await page.getByLabel('Find a workstream or topic').fill('store');
 		expect(await page.locator('.vb-machine b').allInnerTexts()).toEqual(['This Mac']);
 		await context.close();
 	}, 20_000);
 
-	it('Active → the active sessions from every machine in the order activated, another machine named', async () => {
+	it('Home → every workstream, from every machine, under its project; another machine named; the tabs in the order activated', async () => {
 		store.dispatch({ type: 'activate', ref: REMOTE });
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const { context, page } = await signIn();
-		await page.locator(`.vo-row[data-ref="${REMOTE}"]`).waitFor({ timeout: 5000 });
+		await page.locator(`.ws-home-row[data-ref="${REMOTE}"]`).waitFor({ timeout: 5000 });
 
-		expect(await readRowRefs(page)).toEqual(['store-front/main', REMOTE]);
-		expect(await page.locator(`.vo-row[data-ref="${REMOTE}"]`).innerText()).toContain('Build box');
-		expect(await page.locator('.vo-head .vo-lead').innerText()).toBe('2 sessions on 2 machines.');
+		expect(await readRowRefs(page)).toEqual(['checkout-api/main', 'store-front/main', REMOTE]);
+		expect(await page.locator(`.ws-home-row[data-ref="${REMOTE}"]`).innerText()).toContain(
+			'Build box',
+		);
+		expect(await page.locator('.vo-head .vo-lead').innerText()).toBe(
+			'3 workstreams in 3 projects.',
+		);
 		expect(await readTabs(page)).toEqual([
-			expect.stringContaining('store-front/main'),
-			expect.stringMatching(/api\/main\s*Build box/),
+			expect.stringMatching(/main\s*store-front/),
+			expect.stringMatching(/main\s*api\s*Build box/),
 		]);
 		await context.close();
 	}, 20_000);
@@ -3300,7 +3173,7 @@ describe('active', () => {
 		await page.locator(`.vo-tab[data-ref="${REMOTE}"]`).click();
 		await waitUntil(() => store.state.view.kind === 'session' && store.state.view.ref === REMOTE);
 		expect(store.state.view).toEqual({ kind: 'session', ref: REMOTE, from: 'active' });
-		await page.locator('.vo-head h1', { hasText: 'api/main' }).waitFor({ timeout: 5000 });
+		await page.locator('.vo-head .m', { hasText: 'api/main' }).waitFor({ timeout: 5000 });
 
 		await page.locator('body').click();
 		await page.keyboard.press('Escape');
@@ -3312,7 +3185,7 @@ describe('active', () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
 		const { context, page } = await signIn();
 		const input = page.getByLabel('Say or type a command');
-		await page.locator('.vo-head h1', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
+		await page.locator('.vo-head .m', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
 
 		// The earlier tests' lines stay readable: inactive is browsable, only not driven.
 		expect(await page.locator('.vo-stream .line').count()).toBeGreaterThan(0);
@@ -3338,7 +3211,7 @@ describe('active', () => {
 		store.dispatch({ type: 'active_loaded', refs: ['vm1:api/wrk2'] });
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const { context, page } = await signIn();
-		const placeholder = page.locator('.vo-row.missing[data-ref="vm1:api/wrk2"]');
+		const placeholder = page.locator('.ws-home-row.missing[data-ref="vm1:api/wrk2"]');
 
 		await placeholder.waitFor({ timeout: 5000 });
 		expect(await placeholder.innerText()).toContain('api/wrk2 · Build box out of reach');
@@ -3558,8 +3431,8 @@ describe('named sessions', () => {
 		await page.getByLabel('session name').press('Enter');
 		await waitUntil(() => store.state.names[REMOTE] === 'voice os dev');
 
-		await page.locator('.vo-head h1', { hasText: 'voice os dev' }).waitFor({ timeout: 5000 });
-		expect(await page.locator('.vo-head h1').getAttribute('title')).toBe(REMOTE);
+		await page.locator('.vo-head .m', { hasText: 'voice os dev' }).waitFor({ timeout: 5000 });
+		expect(await page.locator('.vo-head .m').getAttribute('title')).toBe(REMOTE);
 		// A name stands alone: no machine beside it.
 		expect(await page.locator(`.vo-tab[data-ref="${REMOTE}"]`).innerText()).toBe('voice os dev');
 
@@ -3659,7 +3532,7 @@ describe('layout', () => {
 		const layout = await page.evaluate(() => ({
 			width: document.documentElement.scrollWidth,
 			split: getComputedStyle(
-				document.querySelector('.vo-split') as HTMLElement,
+				document.querySelector('.ws-cols') as HTMLElement,
 			).gridTemplateColumns.split(' ').length,
 			barBottom: Math.round(
 				(document.querySelector('.vo-bar') as HTMLElement).getBoundingClientRect().bottom,
@@ -5219,14 +5092,15 @@ describe('phone', () => {
 		await context.close();
 	}, 20_000);
 
-	it('⋯ opens the side panel full screen; × closes it, and the other tabs never move', async () => {
+	it("⋯ opens the workstream's sidebar full screen: its tools and a new task; Done closes it, and the other tabs never move", async () => {
 		await ensureIdle(REF);
 		const { context, page } = await openPhone(onSession);
 
 		await page.getByRole('button', { name: 'More' }).click();
 		const more = page.getByRole('region', { name: 'Session details' });
 		await more.waitFor({ timeout: 5000 });
-		expect(await more.getByText('Session', { exact: true }).isVisible()).toBe(true);
+		expect(await more.getByRole('region', { name: 'Tools' }).isVisible()).toBe(true);
+		expect(await more.getByRole('button', { name: 'New task' }).isVisible()).toBe(true);
 		expect(await more.getByRole('button', { name: 'Rename' }).isVisible()).toBe(true);
 		expect(await more.getByRole('button', { name: 'Deactivate' }).isVisible()).toBe(true);
 		expect(await isNotWider(page)).toBe(true);
@@ -5494,6 +5368,154 @@ describe('phone', () => {
 		expect(await section.getByText('Reached at').isVisible()).toBe(true);
 		expect(await section.getByText('Recommended').isVisible()).toBe(true);
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
+		await context.close();
+	}, 20_000);
+});
+
+describe('workstreams', () => {
+	const MAIN = 'store-front/main';
+	const DONE = `${MAIN}#4`;
+	const task = (n: number, status: TaskStatus, title: string): TaskInfo => ({
+		n,
+		id: `ui${n}`,
+		title,
+		status,
+		budget: { spent: 0 },
+		rounds: { count: status === 'not_started' ? 0 : 1 },
+		...(status === 'done' ? { summary: 'The cart checks stock before checkout.' } : {}),
+		created: '2026-12-01T10:00:00Z',
+		updated: '2026-12-01T10:00:00Z',
+	});
+
+	const listActions = <T extends Action['type']>(type: T) =>
+		received.flatMap((entry) =>
+			entry.message.type === 'action' && entry.message.action.type === type
+				? [entry.message.action as Extract<Action, { type: T }>]
+				: [],
+		);
+
+	beforeAll(() => {
+		const listed = store.state.order.flatMap((ref) => {
+			const session = store.state.sessions[ref];
+
+			return session
+				? [
+						{
+							ref,
+							label: session.label,
+							branch: session.branch,
+							cwd: session.cwd,
+							dirs: session.dirs,
+							isPinned: session.isPinned,
+							...(ref === MAIN
+								? {
+										tasks: [
+											task(4, 'done', 'Semantic cart validation'),
+											task(5, 'not_started', 'Barge-in when the caller coughs'),
+										],
+									}
+								: {}),
+						},
+					]
+				: [];
+		});
+		store.dispatch({ type: 'worktrees', worktrees: listed });
+		store.dispatch({
+			type: 'tools',
+			tools: [{ id: 'ui-tool', name: 'Research', prompt: 'Research it.', last: 'task' }],
+		});
+		store.dispatch({ type: 'activate', ref: MAIN });
+	});
+
+	it('a tool opens on where it ran last; Enter runs it there, for the workstream on screen', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN } });
+		const { context, page } = await signIn();
+		await page.locator('.ws-tool', { hasText: 'Research' }).click();
+		const chooser = page.getByRole('form', { name: 'Run Research' });
+
+		await chooser.waitFor({ timeout: 5000 });
+		expect(await chooser.getByRole('radio', { name: /In a new task/ }).isChecked()).toBe(true);
+		const before = listActions('tool_run').length;
+		await page.keyboard.press('Enter');
+		await waitUntil(() => listActions('tool_run').length > before);
+		expect(listActions('tool_run').at(-1)).toEqual({
+			type: 'tool_run',
+			toolId: 'ui-tool',
+			where: 'task',
+			workstream: MAIN,
+		});
+		await chooser.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	}, 20_000);
+
+	it('New task → a sheet of title, text and workstream; Save sends task_add for it', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN } });
+		const { context, page } = await signIn();
+		await page.getByRole('button', { name: 'New task' }).click();
+		const sheet = page.getByRole('dialog', { name: 'New task' });
+
+		await sheet.getByRole('textbox', { name: 'Title' }).fill('Cart totals round wrong');
+		await sheet
+			.getByRole('textbox', { name: 'What it is about' })
+			.fill('Three at 9.99 shows 29.96.');
+		await sheet.getByRole('button', { name: 'Save task' }).click();
+		await waitUntil(() => listActions('task_add').length > 0);
+		expect(listActions('task_add').at(-1)).toEqual({
+			type: 'task_add',
+			workstream: MAIN,
+			title: 'Cart totals round wrong',
+			body: 'Three at 9.99 shows 29.96.',
+		});
+		await sheet.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	}, 20_000);
+
+	it('a task opens as its own tinted screen with its status block; Hand over sends task_hand; Esc goes back to the main session', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN } });
+		const { context, page } = await signIn();
+		await page.locator(`.ws-row[data-ref="${DONE}"]`).click();
+		await waitUntil(() => store.state.view.kind === 'session' && store.state.view.ref === DONE);
+		const status = page.getByRole('region', { name: 'Status' });
+
+		await status.getByText('The cart checks stock before checkout.').waitFor({ timeout: 5000 });
+		const tint = await page.evaluate(() => ({
+			column: getComputedStyle(document.querySelector('.ws-col') as HTMLElement).backgroundColor,
+			tab: document.querySelector('.vo-tab[aria-current="true"]')?.getAttribute('data-ref'),
+		}));
+		expect(tint).toEqual({ column: 'rgb(15, 18, 32)', tab: MAIN });
+
+		await status.getByRole('button', { name: 'Hand to the main session' }).click();
+		await waitUntil(() => listActions('task_hand').length > 0);
+		expect(listActions('task_hand').at(-1)).toEqual({ type: 'task_hand', ref: DONE });
+
+		await page.locator('body').click();
+		await page.keyboard.press('Escape');
+		await waitUntil(() => store.state.view.kind === 'session' && store.state.view.ref === MAIN);
+		await context.close();
+	}, 20_000);
+
+	it('on a phone: a workstream is its main session with its tasks above; a task is a tinted screen, back returns', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN, from: 'active' } });
+		const context = await browser.newContext({
+			permissions: ['microphone'],
+			viewport: { width: 390, height: 844 },
+			hasTouch: true,
+		});
+		const page = await context.newPage();
+		watchErrors(page);
+		await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
+		await page.goto(`http://localhost:${gateway.port}/voice`);
+		const row = page.locator(`.vo.phone .ph-tasks .ws-row[data-ref="${DONE}"]`);
+
+		await row.waitFor({ timeout: 5000 });
+		await row.click();
+		await page.locator('.vo.phone.is-task').waitFor({ timeout: 5000 });
+		await page.getByRole('region', { name: 'Status' }).waitFor({ timeout: 5000 });
+		expect(await page.locator('.mtop .ttl b').innerText()).toBe('4 · Semantic cart validation');
+
+		await page.getByRole('button', { name: 'Back' }).click();
+		await waitUntil(() => store.state.view.kind === 'session' && store.state.view.ref === MAIN);
+		await page.locator('.vo.phone.is-task').waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	}, 20_000);
 });

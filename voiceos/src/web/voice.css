@@ -1218,53 +1218,7 @@
 	background: rgba(255, 255, 255, 0.08);
 	color: #fff;
 }
-/* Each entry is plain rows like the other panels': no class here may share a name with Set up's
-   (its .reply is the chat's floating composer). */
-.voice-log .entry {
-	display: grid;
-	gap: 2px;
-}
-.voice-log .entry.old {
-	opacity: 0.5;
-}
-.voice-log .row {
-	align-items: baseline;
-}
-.voice-log .said {
-	color: #fff;
-}
-.voice-log .row.c-dim {
-	color: var(--label-3);
-}
-.voice-log .row.c-crit {
-	color: var(--crit-text);
-}
-.elsewhere-row {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	gap: 2px 8px;
-	padding: 4px 0;
-	border: 0;
-	background: none;
-	text-align: left;
-	font-size: 12.5px;
-}
-.elsewhere-row .c-dim {
-	grid-column: 1 / -1;
-}
-.notes-toggle {
-	padding: 0;
-	border: 0;
-	background: none;
-	text-align: left;
-}
-.note,
 .subagent .row {
-	font-size: 12.5px;
-}
-.doc-row {
-	color: #fff;
-	text-decoration: none;
 	font-size: 12.5px;
 }
 

@@ -148,3 +148,18 @@
 .vo.phone .ph-home .vo-empty {
 	margin: 0;
 }
+
+/* Each project's heading over its workstreams; a workstream's task counts under its line. */
+.vo.phone .ph-cap {
+	margin: 0 0 8px 6px;
+	font: 600 13px var(--sys);
+	color: var(--label-2);
+}
+.vo.phone .ph-counts {
+	display: block;
+	font-size: 12px;
+	color: var(--label-3);
+}
+.vo.phone .ph-row.off .ph-title b {
+	color: var(--label-2);
+}

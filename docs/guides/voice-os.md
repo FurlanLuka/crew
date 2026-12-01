@@ -1,15 +1,16 @@
 # Voice OS
 
-Voice OS is the half of crew's web page that runs one Claude Code session per crew worktree and lets
-you drive all of them by talking, typing or clicking. The other half, **Set up**, is where projects,
-workspaces, worktrees and machines are configured; bare `crew` starts the server and opens the page
+Voice OS is the half of crew's web page that runs a Claude Code session for each crew workstream,
+and for each of its tasks, and lets you drive all of them by talking, typing or clicking. The other
+half, **Set up**, is where repos, projects, workstreams and machines are configured; bare `crew`
+starts the server and opens the page
 on **Home**, where you pick one. You say what you want. A small router (the **kernel**)
 decides where your words go, and most of the time that is the session on your screen. Sessions
 talk back in short spoken lines, answer questions, ask for permission and report when they are done.
 You don't have to watch a terminal.
 
 It runs on your machine, next to crew. The sessions are ordinary Claude Code sessions on your own
-Claude Code login, working in crew's worktrees.
+Claude Code login, working in crew's workstreams.
 
 Every command, with things you can say for each: [Voice OS commands](voice-os-commands.md). New to
 it? [Working with Voice OS](../tutorials/2-voice-os.md) walks through it step by step, after
@@ -37,6 +38,7 @@ it? [Working with Voice OS](../tutorials/2-voice-os.md) walks through it step by
 - [Docs, images and sub-agents](#docs-images-and-sub-agents)
 - [Attaching files](#attaching-files)
 - [Sessions asking each other](#sessions-asking-each-other)
+- [Tasks and tools](#tasks-and-tools)
 - [Model and working line](#model-and-working-line)
 - [Context meter](#context-meter)
 - [Slash commands](#slash-commands)
@@ -75,8 +77,8 @@ milliseconds and a fraction of a cent there, and nothing to a plain message to a
 
 ## What you need
 
-- **crew**, installed. Voice OS shows crew's worktrees and adds nothing of its own. With no
-  worktree yet, [Set up](#set-up-and-the-setup-session) makes one for you (or type it out with
+- **crew**, installed. Voice OS shows crew's workstreams and adds nothing of its own. With no
+  workstream yet, [Set up](#set-up-and-the-setup-session) makes one for you (or type it out with
   [the first tutorial](../tutorials/1-install-and-first-worktree.md)).
 - **tmux**, because Voice OS runs in a tmux session that crew keeps alive.
 - **Claude Code** (`claude` on your PATH), signed in. Every session is Claude Code on your login,
@@ -140,14 +142,14 @@ restart.
 and a Soniox key from your Soniox account at [soniox.com](https://soniox.com). Both are billed per
 use (see [Privacy and cost](#privacy-and-cost)).
 
-**On a fresh crew**, Home greys out Voice OS until a project exists: open **Set up**, pick your
-checkouts and make a workspace, and [the walkthrough](#from-two-repos-to-a-working-feature) goes
+**On a fresh crew**, Home greys out Voice OS until a workstream exists: open **Set up**, pick your
+checkouts and make a workstream, and [the walkthrough](#from-two-repos-to-a-working-feature) goes
 from there to a working feature.
 
 ## Set up and the setup session
 
-**Set up** is where crew is configured, one machine at a time: projects (install, dev servers,
-environment), workspaces, worktrees, machines and settings, each a form that runs a `crew` command
+**Set up** is where crew is configured, one machine at a time: repos (install, dev servers,
+environment), projects and their workstreams, machines, backups and settings, each a form that runs a `crew` command
 and shows it. Beside the forms, each machine has its own **setup session**: a Claude Code session in
 your home folder, with the crew CLI, that you type to in Set up's **Setup with Claude** chat. It
 reads a repo, works out its install and dev servers, asks only what it can't know and records it
@@ -156,16 +158,16 @@ with crew commands; the chat shows each command it recorded.
 The setup session is not part of voice. Voice OS never routes words to it, never says what it does,
 never puts it in the meanwhile line or offers to switch to it, and its questions and permissions
 are answered in the chat, not aloud. It still runs on every machine, started with Voice OS and kept
-running, so the chat answers whenever you open it. Asked by voice to add a project or make a
-worktree, Voice OS says it is done in Set up; on a session's screen such words go to that session,
+running, so the chat answers whenever you open it. Asked by voice to add a repo or make a
+workstream, Voice OS says it is done in Set up; on a session's screen such words go to that session,
 like any other work. [The Set up guide](setup.md) walks every page and the chat.
 
 It runs in auto mode like every session, and it asks before anything destructive. crew moves a
-removed checkout to its trash and empties it in the background, and deletes the worktree's `crew/…`
+removed checkout to its trash and empties it in the background, and deletes the workstream's `crew/…`
 branches, so treat a removal as final.
 
-A new worktree shows up under **Activate a worktree** (its machine's page) by itself within a few seconds, because
-Voice OS rereads crew's worktrees every 10 seconds. It starts inactive: activate it to talk to it.
+A new workstream shows up on the page by itself within a few seconds, because Voice OS rereads
+crew's workstreams every 10 seconds. It starts inactive: activate it to talk to its main session.
 
 ## From two repos to a working feature
 
@@ -173,16 +175,16 @@ This is the whole loop by voice, on two small repos: `store-api` serves products
 lists them from `API_URL`. Each dev command must listen on the port crew hands it in `$PORT`
 ([Tutorial 1](../tutorials/1-install-and-first-worktree.md#dev-servers) says how).
 
-1. **Set it up.** In Set up, tick both checkouts and make a `store-front` workspace with them, then
+1. **Set it up.** In Set up, tick both checkouts and make a `store-front/main` workstream with them, then
    ask Setup with Claude: "Work out the dev servers for store api and store app, and wire the store
    app's API URL to the store API." The setup session reads each repo, records its dev server with
    `crew dev add` and the binding with `crew add binding`, and runs `crew check project` until each
    passes.
 2. **It reports back** in the chat, with a line for each crew command it recorded.
-3. **The worktree appears.** `store-front/main` shows up under Activate a worktree.
+3. **The workstream appears.** `store-front/main` shows up on the page, under its project.
 4. **Activate it and start its servers.** "Activate store front main." "Activated
    store-front/main. Switch there?" "Yes." "Start the dev servers." Both come up on this
-   worktree's own ports.
+   workstream's own ports.
 5. **Build something.** "Add a search box to the store app's product page that filters the
    products by name as you type. When it works, take a screenshot of the page and show it to me."
    The session writes the code, restarts the servers through crew and checks its work.
@@ -193,58 +195,48 @@ lists them from `API_URL`. Each dev command must listen on the port crew hands i
 
 ## Home, machines and Settings
 
-Voice OS opens on **Home**. On the left are your active sessions, one row each, from every machine,
-each with its state. Whatever waits on you comes first, tinted, with **Answer**. Up top sit the two
-ways to start something: **New session** and **Activate a worktree**. On the right is a card for
-each machine with what it holds (worktrees, how many are active, plain sessions), and under them a
-few things you can simply say instead.
+Voice OS opens on **Home**. It lists your workstreams grouped by project, from every machine, each
+with its state, and whatever waits on you comes first. A workstream is one line of work: its main
+session (the one with the real checkout and the dev servers) and the tasks beside it (see
+[Tasks and tools](#tasks-and-tools)). From Home you activate a workstream, open one, or start a new
+plain session.
 
 ![Home: store/wrk1 asks where the worker should pick up the order emails, so it sits first and tinted with Answer ringed; under it store/main on This Mac and on Build box, and on the right a card for This Mac and Build box](../images/voice-os/answer.png)
 
 The bar along the top has the crew mark (back to crew's Home), **Home** with its count, a tab for
 each active session with its state dot (and its machine when it is not This Mac), and **New**. New
-opens a menu: New session, Activate a worktree, and each machine, which opens that machine's page.
+opens a menu: New session, Activate a workstream, and each machine, which opens that machine's page.
 Your Claude usage (weekly and 5-hour), **voice** and the settings gear are on the right; the gear
 becomes a **Settings** tab while Settings is open.
 
-![The New menu open under the top bar: New session, Activate a worktree, then This Mac and Build box with what each holds](../images/voice-os/new-menu.png)
+![The New menu open under the top bar: New session, Activate a workstream, then This Mac and Build box with what each holds](../images/voice-os/new-menu.png)
 
 Drag a session's tab to put it somewhere else, or focus it and press **Alt+←** / **Alt+→**. A white
 line shows where it will land. Home's list follows the same order, and it is kept across restarts.
 
 ![Build box's store/main tab being dragged in the top bar, dimmed, with a white line between Home and This Mac's store/main where it will land](../images/voice-os/tab-drag.png)
 
-**Groups** keep a long bar short. Drop a tab on the middle of another tab (an outline shows it, where
-the edge shows a line) and name the group; it gets its own colour, which you can change. Drop a tab
-on the middle of a group to add it. A group is one chip: its sessions' dots, the one that needs you
-first, its name, and how many it holds, the count red when one of them needs you. Click it and the
-bar holds only that group, its tabs inside its colour, with **‹** at the end to bring the rest back;
-Esc closes it too, and a red dot on **‹** says a session outside it needs you. Opening a session
-outside the group, or activating one, closes it. Right-click a tab (a long press on a phone) to add
-it to a group, start one with another tab, or take it out; right-click a group to open, rename,
-recolour or ungroup it. A group left with one session turns back into a tab, a deactivated session
-leaves its group, and groups are the same in every browser and kept across restarts. Voice doesn't
-know about groups.
-
 **A machine's page** is where you go into a remote. A switcher on top moves between All machines and
 each machine. A machine's header says whether it is connected, its host, **Open in Set up** for a
-remote, and **New session on …**. Below a search field come its plain sessions, then its worktrees
-grouped by workspace. A worktree with words waiting for it shows them ("1 waiting: …"); a machine
-out of reach has its rows dimmed and says why. **Activate** on a row starts that worktree's Claude:
-it gets a tab and a row on Home, and the page stays where it is. Worktrees are made in Set up, not
-here.
+remote, and **New session on …**. Below a search field come its plain sessions, then its workstreams
+grouped by project. A workstream with words waiting for it shows them ("1 waiting: …"); a machine
+out of reach has its rows dimmed and says why. **Activate** on a row starts that workstream's main
+session: it gets a tab and a row on Home, and the page stays where it is. Workstreams are made in Set
+up, not here.
 
 ![Build box's page: the machine switcher, Build box connected at dev@store-vm, Open in Set up, and New session on Build box ringed, then its plain sessions and store/main, active](../images/voice-os/machine.png)
 
-![All machines: This Mac and Build box, each with its plain sessions and its store worktrees, every one active with Open](../images/voice-os/activate.png)
+![All machines: This Mac and Build box, each with its plain sessions and its store workstreams, every one active with Open](../images/voice-os/activate.png)
 
-**Plain sessions.** Not everything is a worktree. **New session** (on Home, in the New menu, or on a
+**Plain sessions.** Not everything needs repos. **New session** (on Home, in the New menu, or on a
 machine's page) opens a dialog: pick the machine, a folder there (your recent ones are a click
 away; home when you name none) and a name. Saying "start a new session called research in my notes
 folder" does the same. It is a plain Claude conversation with no crew instructions and no dev
 servers, and it is active at once. Talk to it by its name like any session; **Remove** on its page,
 or "remove research", stops it and drops it from the list, leaving the folder alone. crew keeps
-them per machine (`crew chat add`, `crew ls chats`, `crew chat rm`).
+them per machine as folder workstreams of the reserved `chat` project, so each is `chat/<id>`
+(`crew ls workstreams chat`; the older `crew chat add`, `crew ls chats` and `crew chat rm` still
+work).
 
 ![The New session dialog over Home: This Mac picked over Build box, ~/notes as the folder, research as the name, and Start session ringed](../images/voice-os/new-session.png)
 
@@ -270,9 +262,10 @@ there), and from a machine's page or Settings to Home.
 
 The session page shows the conversation as it streams, what the session waits on (a question with
 its options, a plan, a permission) docked right above the voice bar, what went wrong under its
-header (a blocked call, a remote that dropped, a crash with Restart), and side panels: status
-and cost, sub-agents, dev servers, what you said here, notes, docs, and **elsewhere** (sessions on
-other screens that need you). Only the stream scrolls.
+header (a blocked call, a remote that dropped, a crash with Restart), and beside it the
+workstream: its tools, its main session, its tasks, its dev servers, the sub-agents at work and
+other sessions' asks. The same side is there on the main session and on every task. Only the
+stream scrolls.
 
 ![A session page: store/main on This Mac with its stream and a diff, its spoken line, its web, api and worker dev servers, and store/wrk1 and Build box's store/main elsewhere](../images/voice-os/session.png)
 
@@ -280,7 +273,7 @@ By voice:
 
 - "Home." · "Go to active." · "Show me everything." · "Go back."
 - "Open store front main." · "Show me the checkout one." · "Switch back to store front main."
-- "Show me the locale work." Sessions can be named by their worktree or by what they are working
+- "Show me the locale work." Sessions can be named by their workstream or by what they are working
   on.
 
 ## Listening modes
@@ -486,14 +479,14 @@ and Esc goes back to Home.
   isn't active. Activate it?". A yes activates it and delivers your words once it is up. Dictation
   and typing on an inactive page are kept the same way.
 - **Asking what there is:** "What machines do I have?" · "What's on Build box?" · "What's active?"
-  · "What's in the store front workspace?" You hear counts first ("Build box has 11 worktrees in 6
-  workspaces; none active"), and names when the list is short.
+  · "What's in the store front project?" You hear counts first ("Build box has 11 workstreams in 6
+  projects; none active"), and names when the list is short.
 - These are Voice OS commands even on a session's screen: they are answered, never forwarded.
   "What's running in the tests?" is about the work, so it still goes to the session. Starting with
   "Voice OS, …" always reaches Voice OS.
 - On a machine that is out of reach, activating adds the session to the set and you hear "Build box
   is out of reach; it starts when it's back". Its row stays on Home ("… · Build box out of
-  reach"); if the worktree was removed, the row reads "gone". Deactivate it to let it go.
+  reach"); if the workstream was removed, the row reads "gone". Deactivate it to let it go.
 - A setup session is never active: it runs for Set up's chat (see
   [Set up and the setup session](#set-up-and-the-setup-session)). An `active.json` from an earlier
   release that listed one is read without it.
@@ -503,7 +496,7 @@ and Esc goes back to Home.
 
 ## Session names
 
-By default a session is called by its worktree (`store-front/main`). You can give it a name you
+By default a session is called by its workstream (`store-front/main`). You can give it a name you
 would rather say, such as "api work". Voice OS shows that name everywhere and answers to it.
 
 - Click **rename** on a session's header, or under Names in Settings, type the name and press Enter. An empty
@@ -566,7 +559,7 @@ looking at. If two things are waiting and it is unclear which you mean, Voice OS
 `/clear` and `/compact`, typed or said ("slash compact"), wait for a yes before they reach the
 session: **Clear** or **Compact**, or **Keep it**.
 
-Another session's request for work, or for a secret, docks and is answered the same way. See
+Another session's request for a secret docks and is answered the same way. See
 [Sessions asking each other](#sessions-asking-each-other).
 
 ## Permission modes
@@ -621,7 +614,7 @@ session. Voice OS does not guess at causes.
 ## Queued messages
 
 A session works on one thing at a time. What you send while it is busy waits in its queue, folded
-into the text box as **2 queued** (with an amber dot when one came from another session). Click it to
+into the text box as **2 queued**. Click it to
 see them in order, each with **▲ now** and **✕ cancel**. Each message goes in order when the current
 work ends.
 
@@ -654,7 +647,7 @@ Instructions always queue, unless you say they go now ("tell it right now to sto
 - A screenshot, chart or diagram that a session makes shows inline in its stream. Voice OS stores
   the image and serves it itself, so it shows on your phone too. Images are kept for 30 days.
 - Docs and artifacts a session links (claude.ai artifacts, Google Docs, Sheets and Slides, Drive
-  files, Notion pages) become cards, and the session's **docs** panel keeps them together.
+  files, Notion pages) become cards in its stream.
 - "Open the doc" opens the session's newest doc, and "open the risks doc" opens the one you name,
   in the browser tab you spoke from. If the browser blocks the new tab (phones usually do), a
   banner offers the link to tap.
@@ -691,59 +684,100 @@ restart, and the files themselves are kept for 30 days.
 
 ## Sessions asking each other
 
-Your sessions can reach each other, on the same machine or across machines. Each one has three tools
-for it, and they use them when the work needs another session's knowledge or files. You can also
-just tell a session to: "ask checkout which retry limit it used", "pass the new schema to checkout".
+Your sessions can reach each other, on the same machine or across machines, in two ways: they
+**ask** a question, or they open a **task** for work. Each session has a tool for each, and one for
+secrets, and they use them when the work needs another workstream. You can also just tell a session
+to: "ask checkout which retry limit it used", "open a task on checkout to add the new field".
 Names work the way they do when you talk: "checkout" means the session on the asking session's own
 machine first, and a name that still matches two sessions comes back as a question to you ("Checkout
 on This Mac or on Build box?").
 
 **Asking.** `ask_session` gets an answer without interrupting the other session. Voice OS makes a
-copy of that session's conversation, and the copy answers from what the session knows. When it has
-to look something up it can read and search files in that session's own folders and its Claude
-memory, nothing else: it cannot run commands, change files or reach another worktree. Its search is
-Voice OS's own, so it works whatever search tools your Claude Code has. The asking session waits for the
-answer, up to three minutes, and can get files back with it. The other session never notices.
+copy of that workstream's main session, and the copy answers from what the session knows. When it
+has to look something up it can read and search files in that session's own folders and its Claude
+memory, nothing else: it cannot run commands, change files or reach another workstream. Its search
+is Voice OS's own, so it works whatever search tools your Claude Code has. The asking session waits
+for the answer, up to three minutes, and can get files back with it. The other session never
+notices. If answering would mean running something (the tests, a server, a query), the copy says so
+instead, and the asking session opens a task there or asks you.
 
-**When an answer needs real work.** If the copy would have to run something (the tests, a server, a
-query), it says so instead of answering, and Voice OS asks you: "Store front wants checkout to run
-the staging check. Allow?" The request docks above the box on the asking session's screen, like a
-permission, and a bare "yes" or "no" answers it from anywhere. Allow, and the work goes to checkout as
-store front's request; when that turn ends, checkout's reply goes back to store front as a message.
-No, or 15 minutes without an answer, and nothing happens.
-
-**Telling.** `tell_session` hands the other session a message and files after its current work, the
-way your own queued words wait. It arrives marked as coming from that session, and it is information,
-not a task: the session uses it if it fits what you asked it to do and never starts other work
-because of it. Its card says who sent it, and it is never merged with your own queued words.
+**Opening a task.** `open_task` puts a task on a workstream: the asking session's own when it names
+none, or the one you named. The task waits there as Not started until you start it. Nothing runs on
+the other workstream by itself, and its main session isn't interrupted. When the task is closed,
+what it did comes back to the session that opened it, as a done task in that session's workstream,
+on whichever machine it is. A report like that starts nothing either. See
+[Tasks and tools](#tasks-and-tools).
 
 **Secrets.** Files that look like secrets (`.env`, keys, certificates, credentials) never go through
-asks or tells, and the copy never reads them. A session that needs one asks with `request_secret`,
+asks or tasks, and the copy never reads them. A session that needs one asks with `request_secret`,
 naming an env variable (`STRIPE_KEY`) or a file in the other session's folders, and you are always
-asked first: "Store front wants a copy of checkout's STRIPE_KEY. Allow?" Allow, and Voice OS copies
-it straight from one machine to the other into a temp file only you can read. The asking session
-gets the path and copies or sources it from there; neither Claude, the page, the voice log nor the
-log ever holds the value. The copy is deleted when that session stops, and after a day at the latest.
+asked first: "Store front wants a copy of checkout's STRIPE_KEY. Allow?" The request docks above the
+box on the asking session's screen, like a permission, and a bare "yes" or "no" answers it from
+anywhere. Allow, and Voice OS copies it straight from one machine to the other into a temp file only
+you can read. The asking session gets the path and copies or sources it from there; neither Claude,
+the page, the voice log nor the log ever holds the value. The copy is deleted when that session
+stops, and after a day at the latest.
 
 **On the page.** The asking session keeps the whole exchange, because the answer is in its own
 conversation. Each request is a card: who it went to, a pill for where it stands, the question, and
 what came back. An ask shows **Waiting** with what the copy is doing right now ("search for
 MAX_RETRIES") and a timer, then **Answered** with how long it took, the answer, the files it read
-and **View steps**. A tell goes **Queued** until the other session starts on it, then **Delivered**
-(or **Not delivered** if it left the queue unsent). A secret shows a lock and the name, then
-**Copied** with the private file it went to, never the value, or **Refused**.
+and **View steps**. A task request says which workstream it opened the task for. A secret shows a
+lock and the name, then **Copied** with the private file it went to, never the value, or
+**Refused**.
 
-The asked session shows asks and secrets in its side panel, under **Asked by other sessions**, beside
-sub-agents: who asked, the question (or "copy of STRIPE_KEY"), and the step the copy is on. Its own
-conversation stays clean, since it never saw them. Click an ask's row, or **View steps** on the
-asking card, to see the copy's steps: every read and search, what it said along the way, and the
-answer that went back. A row fades ten minutes after it ends. A tell is the one that does show in the
-asked session's conversation, as a **From store front** card, because it really is a message to it.
+The asked session shows asks and secrets beside its stream: who asked, the question (or "copy of
+STRIPE_KEY"), and the step the copy is on. Its own conversation stays clean, since it never saw
+them. Click an ask's row, or **View steps** on the asking card, to see the copy's steps: every read
+and search, what it said along the way, and the answer that went back. A row fades ten minutes
+after it ends.
 
 A "btw" question you ask a busy session shows as its own small grey bubble, not like another session
-talking. Voice stays quiet unless something needs your Allow. A session can make three requests to
-other sessions per turn, and a session told something by another cannot tell it back in the same
-turn, so two sessions never keep each other going while you are away.
+talking. Voice stays quiet unless a secret needs your Allow. A session can make three requests to
+other sessions per turn, so two sessions never keep each other going while you are away.
+
+## Tasks and tools
+
+A **task** is a piece of a workstream's work with an agent of its own. It is numbered within the
+workstream, so `store-front/main#7` is "task 7" of store front main. The task's agent works in its
+own scratch copy of the workstream's repos, made from the main checkout on a branch of its own. The
+copy has no `.env`, no install and no ports: installs and dev servers stay with the main session, and
+a task that needs one asks the main session or says so in its status. A workstream that is just a
+folder has no copy to make, so its tasks work in the folder.
+
+A task is Not started, Working, Waiting (on something outside), Needs you or Done. Its agent keeps
+that status current, with one sentence on where it stands and a few lines such as a branch or a PR,
+and the task's screen shows them on top. A task's screen is tinted, so you can tell it from the main
+session at a glance. Its side is the workstream's, the same as beside the main session.
+
+You make a task from the workstream's side on the page, by voice ("make a task to look at the slow
+logs"), or with `crew task add`. The page can save it Not started or start it at once; by voice and
+from the CLI it is saved Not started. Opening a task and talking to it starts it. A task's agent has three tools of its own besides the ones every
+session has: `set_status` for its status, `ask_main` to ask its workstream's main session a
+question (a read-only copy answers, as with `ask_session`), and `hand_over`.
+
+When the work is done there are two ways out. **Hand over** gives the main session what the task
+found and the branch it made, queued like any message. It arrives as information, not an
+instruction: the main session tells you what came back and merges only when you ask. **Close**
+ends the task: crew trashes its scratch copy and deletes its branch, unless the task was handed
+over and the branch isn't merged yet. A closed task stays listed for a week, folded away, and can
+be reopened. Removing a workstream closes its tasks first.
+
+**Ask or task.** Another session asks a question when it only needs to know something: the answer
+comes back in a few minutes and nothing changes over there. It opens a task when something has to be
+done in another workstream. That task waits on that workstream, Not started, until you start it;
+when it is closed, its result comes back to the session that opened it (see
+[Sessions asking each other](#sessions-asking-each-other)).
+
+A **tool** is a prompt you saved once to run again, such as a review or a changelog. Tools belong to
+the machine and show on every workstream's side. Running one sends its prompt to the workstream's
+main session, or makes a new task with it that starts at once, and it offers the place it ran last.
+Make and edit tools on the page or with `crew tool add` and `crew tool set`.
+
+By voice, `new_task`, `open_task`, `hand_task`, `close_task` and `run_tool` do the same:
+[Tasks and tools](voice-os-commands.md#tasks-and-tools) in Voice OS commands has what to say. crew
+keeps every task and tool (`crew task ls`, `crew tool ls`); Voice OS only shows them and runs the
+commands.
 
 ## Model and working line
 
@@ -790,17 +824,17 @@ only: saying them still goes to Voice OS's own understanding of your words.
 
 ## Dev servers
 
-Voice OS starts, stops and watches each worktree's dev servers through crew, on that worktree's own
-ports. The session page's **dev servers** panel shows each server with its state and two small
-icons at the row's end: its log, and the open icon (its URL is the icon's tooltip). A worktree whose
-projects have no dev servers has no panel: a project without servers (a library, infra) is a whole
-project.
+Voice OS starts, stops and watches each workstream's dev servers through crew, on that workstream's
+own ports. They belong to the main session: a task has none of its own. Beside the session, the
+**dev servers** list shows each server with its state and two small icons at the row's end: its
+log, and the open icon (its URL is the icon's tooltip). A workstream whose repos have no dev servers
+has no list: a repo without servers (a library, infra) is a whole repo.
 
 ![The dev servers panel: web and api with a logs icon and an open icon, worker with a logs icon only, web's logs icon ringed, then Restart and Stop](../images/voice-os/dev-servers.png)
 
 The logs icon opens that server's log in a window with a tab for each server. It follows new lines
 every two seconds, marks error lines in red, and stays where you are when you scroll up. **Pause**
-stops following, **Copy** takes the lines, and **Restart dev servers** restarts the worktree's
+stops following, **Copy** takes the lines, and **Restart dev servers** restarts the workstream's
 servers. Esc closes it.
 
 ![web's log in its window over store/main's page: running on localhost:54010, tabs for web, api and worker, Vite's output with its hmr updates, and Pause, Copy, Restart dev servers and Close](../images/voice-os/dev-logs.png)
@@ -812,22 +846,22 @@ servers. Esc closes it.
   them with `crew dev logs`.
 
 When a server dies after a start, Voice OS says so and asks whether Claude should fix it. Say
-"yes" (or click **Fix …**) to hand that worktree's session the failure, with its log.
+"yes" (or click **Fix …**) to hand that workstream's main session the failure, with its log.
 
 ## Notes and debug notes
 
-**Notes** are your own ideas and reminders, said out loud. Voice OS keeps them per workspace in a
+**Notes** are your own ideas and reminders, said out loud. Voice OS keeps them per project in a
 plain Markdown file.
 
-- "Note: try a different tone per session." Saved to the workspace on screen. Off a session's screen it
+- "Note: try a different tone per session." Saved to the project on screen. Off a session's screen it
   goes to your general notes. Voice OS replies "Noted."
-- "Note for store front: check the image sizes." Saved to that workspace.
+- "Note for store front: check the image sizes." Saved to that project.
 - "What are my notes?" · "Read my store front notes." Reads them back briefly.
 - "Go through my notes and pick one to build next." That is work: the session reads the file
   itself.
 
-The notes panel on the page shows them. The files are `~/.crew/voiceos/notes/<workspace>.md`, and
-general notes go in `_general.md`. A workspace's notes are shared by every machine.
+The files are `~/.crew/voiceos/notes/<project>.md`, and general notes go in `_general.md`. A
+project's notes are shared by every machine.
 
 **Debug notes** are for when Voice OS itself gets something wrong: it misheard, sent your words to
 the wrong session, or talked at the wrong moment.
@@ -893,7 +927,7 @@ From then on, open it from the home screen.
 
 ### The phone layout
 
-**Home** lists your active sessions, one row each, grouped like your groups on the desktop. The one
+**Home** lists your workstreams under their projects, one row each. The one
 waiting on you comes first, its line in red with what it asks. Each row says how long the session
 has been working or waiting. **+** and the gear are at the top. Tap a session to open it.
 
@@ -913,17 +947,17 @@ the bar; tap it to see them, with **Send now** and **Cancel** for each.
 
 ![store/wrk1 on a phone waiting on a question at the end of its stream: where should the worker pick up the order emails from, with A Redis queue, A jobs table in Postgres, Send them inline for now and Something else](../images/voice-os/phone-question.png)
 
-**⋯** opens everything the desktop shows beside the stream: the session's status and cost, **Stop
-turn**, the permission mode, model and context chips, the dev servers with their logs, links,
-**Restart** and **Stop**, what you said, notes, the other sessions and where the session works.
-**Done** at the top right closes it.
+**⋯** opens what the desktop keeps beside the stream, full screen: the session's mode, model and
+context, the workstream's tools and a new task, its dev servers and agents, and where it runs, then
+rename and deactivate (a task has neither, since it belongs to its workstream). **Done** at the top
+right closes it.
 
 ![⋯ for store/main: status running, cost $0.64, Stop turn, Auto, Opus 5.5 1M and 412k of 1M; the web, api and worker dev servers with Restart and Stop; the last thing said; notes; store/wrk1 waiting and Build box's store/main working elsewhere; and where it works](../images/voice-os/phone-more.png)
 
-**Settings** (the gear on Home) is one scroll of groups, like the phone's own settings: the
+**Settings** (the gear on Home) is one scroll of sections, like the phone's own settings: the
 listening mode, voice on or off, keys, Discord, names and machines.
 
-![Settings on a phone: Your phone, then Listening with Push to talk ticked, Voice, Keys and the other groups, each a rounded block](../images/voice-os/phone-settings.png)
+![Settings on a phone: Your phone, then Listening with Push to talk ticked, Voice, Keys and the other sections, each a rounded block](../images/voice-os/phone-settings.png)
 
 The bar at the bottom changes with the listening mode, which the round button on its left picks.
 
@@ -964,7 +998,7 @@ SSH. You keep talking to the Voice OS on your own machine (the **main**). The ot
 3. **On your machine:** `crew server machines add store-vm --name="Build box"`, or add it in Set up
    (or Voice OS's Settings).
 
-The machine's page (New → its name) then lists its worktrees, with what runs there and what waits
+The machine's page (New → its name) then lists its workstreams, with what runs there and what waits
 on you; its active sessions get tabs and rows on Home like this Mac's. Say its name to open its page.
 
 - "Show me Build box." · "Switch to the personal server." · "Go to this Mac."
@@ -1034,7 +1068,7 @@ conversations, another machine's once its link is up; nothing resumes mid-task, 
 until you speak to them. Inactive sessions stay stopped.
 
 > A restart ends every running Claude session, even one that is in the middle of work. `crew kill`
-> and `crew dev stop` without a workspace name stop dev servers only: the server runs in its own
+> and `crew dev stop` without a workstream stop dev servers only: the server runs in its own
 > tmux session (`crew-server`), which they leave alone.
 
 **Updating.** `crew update` also updates Voice OS to the matching version, but never restarts it,
@@ -1045,6 +1079,12 @@ older release than this Voice OS, Voice OS runs `crew update` there over SSH and
 says "Updating …" while that runs, and Set up shows a command that machine's crew can't run yet as
 "Build box runs crew X — it updates from this Mac". A remote on a *newer* release is never
 downgraded; Settings tells you to update this machine instead.
+
+**From 7.x to 8.0.** crew moves its records to the new words on its own the first time the server
+starts on 8.0, with a backup first (`crew ls backups`, `crew restore` to go back). Voice OS then
+says once what changed: worktrees are workstreams, groups are gone because Home groups workstreams
+by project, and what one session had queued for another, or a work ask waiting on your OK, did not
+carry over. Sessions open a task for that now.
 
 ## Where state lives
 
@@ -1057,9 +1097,10 @@ downgraded; Settings tells you to update this machine instead.
 | `~/.crew/voiceos/sessions.json` | Which Claude Code conversation each session resumes. There is no time limit: a session keeps its conversation until you clear it or Claude Code no longer has it. |
 | `~/.crew/voiceos/view.json` | The screen you were on, restored after a restart (one saved by an earlier release opens as Home, or the machine's page for a machine's grid). |
 | `~/.crew/voiceos/voice-off.json` | Whether voice is off (the top bar's **voice**). |
-| `~/.crew/voiceos/active.json`, `names.json`, `modes.json`, `groups.json` | Your active sessions, session names, each session's permission mode and the top bar's groups (with the one open). An older `pinned.json` is read once, when `active.json` does not exist yet. |
+| `~/.crew/voiceos/active.json`, `names.json`, `modes.json` | Your active sessions, session names and each session's permission mode. An older `pinned.json` is read once, when `active.json` does not exist yet. |
 | `~/.crew/voiceos/journal/` | One file per session of what was asked and done in each turn, used for "what did checkout do yesterday". |
-| `~/.crew/voiceos/notes/` | Your notes, one Markdown file per workspace. |
+| `~/.crew/voiceos/notes/` | Your notes, one Markdown file per project. |
+| `~/.crew/tasks/`, `~/.crew/tools.json` | crew's own records of the tasks and tools Voice OS shows (`crew task ls`, `crew tool ls`). Each task's scratch copy is under `~/.crew/tasks/scratch/`. |
 | `~/.crew/voiceos/media/` | Images sessions showed, kept for 30 days. |
 | `~/.crew/voiceos/attachments/` | Files you attached, kept for 30 days. |
 | `~/.crew/voiceos/machines.json` | The other machines. |

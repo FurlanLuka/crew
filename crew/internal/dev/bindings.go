@@ -537,7 +537,7 @@ func (ctx TemplateContext) expand(tok Token) (string, error) {
 // lookupPort resolves a "proj[/server]" reference against the running servers.
 func (ctx TemplateContext) lookupPort(target TargetRef) (int, error) {
 	if !ctx.InWorktree[target.Project] {
-		return 0, fmt.Errorf("%s not in workspace", target.Project)
+		return 0, fmt.Errorf("%s is not in this workstream", target.Project)
 	}
 
 	if target.HasServer {

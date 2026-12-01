@@ -88,7 +88,7 @@ export const CheckPage = ({ ctx, name }: CheckPageProps) => {
 						<button
 							type="button"
 							className="btn"
-							onClick={() => ctx.go({ page: 'project-edit', name })}
+							onClick={() => ctx.go({ page: 'repo-edit', name })}
 						>
 							Edit setup
 						</button>
@@ -114,7 +114,7 @@ export const CheckPage = ({ ctx, name }: CheckPageProps) => {
 						<button
 							type="button"
 							className="btn"
-							onClick={() => ctx.go({ page: 'project-edit', name })}
+							onClick={() => ctx.go({ page: 'repo-edit', name })}
 						>
 							Edit setup
 						</button>
@@ -141,7 +141,7 @@ export const CheckPage = ({ ctx, name }: CheckPageProps) => {
 						<button
 							type="button"
 							className="btn primary"
-							onClick={() => ctx.go({ page: 'board', tab: 'projects' })}
+							onClick={() => ctx.go({ page: 'board', tab: 'repos' })}
 						>
 							Back to the board
 						</button>
@@ -149,7 +149,7 @@ export const CheckPage = ({ ctx, name }: CheckPageProps) => {
 							<button
 								type="button"
 								className="btn ghost"
-								onClick={() => ctx.go({ page: 'workspace-new' })}
+								onClick={() => ctx.go({ page: 'workstream-new' })}
 							>
 								Put it in a workstream
 							</button>

@@ -367,7 +367,7 @@ const ProjectFormLoaded = ({ ctx, project, projects, onSaved }: LoadedProps) => 
 					<button
 						type="button"
 						className="btn ghost"
-						onClick={() => ctx.go({ page: 'project', name: project.name })}
+						onClick={() => ctx.go({ page: 'repo', name: project.name })}
 					>
 						Cancel
 					</button>

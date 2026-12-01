@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { PendingAsk, State } from '../../shared/protocol.js';
 import { createInitialState, createSession } from '../../state/reducer.js';
 import { Activate, describeGroup, listActivateSections } from './Activate.js';
-import { ActiveView, listHomeSections, sortForHome } from './ActiveView.js';
+import { ActiveView } from './ActiveView.js';
 import { listRecentFolders, NewSessionDialog } from './NewSessionDialog.js';
 import { Cockpit } from './Cockpit.js';
 import { DevLogsDialog, isErrorLine } from './DevLogsDialog.js';
@@ -217,34 +217,34 @@ describe('Home', () => {
 		asks: [asking],
 	});
 	const render = (state: State) =>
-		renderToStaticMarkup(<ActiveView state={state} dispatch={noop} onNewSession={noop} />);
+		renderToStaticMarkup(<ActiveView state={state} dispatch={noop} onNewWorkstream={noop} />);
 
-	it('what waits on you first, tinted, with Answer; the rest in the order activated', () => {
-		expect(sortForHome(home, ['store-front/main', 'checkout-api/main'])).toEqual([
-			'checkout-api/main',
-			'store-front/main',
-		]);
-
+	it('every workstream under its project, in the page order; an inactive one has Activate', () => {
 		const html = render(home);
 
-		expect(html.indexOf('data-ref="checkout-api/main"')).toBeLessThan(
-			html.indexOf('data-ref="store-front/main"'),
+		expect(html).toMatch(
+			/aria-label="store-front"[\s\S]*?<b>main<\/b>[\s\S]*?<b>wrk1<\/b>[\s\S]*?aria-label="checkout-api"/,
 		);
-		expect(html).toMatch(/vo-row waiting[^>]*data-ref="checkout-api\/main"[\s\S]*?>Answer</);
-		expect(html).toContain('2 sessions on 1 machine. One needs you.');
+		expect(html).toMatch(/ws-home-row off[^>]*data-ref="store-front\/wrk1"[\s\S]*?>Activate</);
+		expect(html).not.toContain('data-ref="setup"');
+		expect(html).toContain('4 workstreams in 3 projects. One thing waits on you.');
 	});
 
-	it('New session and Activate a worktree up top; a card per machine with what it holds', () => {
+	it('a session that asked leads Waiting on you, and its row says what it asks', () => {
 		const html = render(home);
 
-		expect(html).toContain('>New session</button>');
-		expect(html).toContain('>Activate a worktree</button>');
 		expect(html).toMatch(
-			/data-machine="local"[\s\S]*?This Mac[\s\S]*?main[\s\S]*?3 worktrees · 2 active/,
+			/Waiting on you[\s\S]*?checkout-api\/main[\s\S]*?Asks: Postgres or SQLite\?/,
 		);
-		expect(html).toMatch(
-			/data-machine="vm1"[\s\S]*?Build box[\s\S]*?dev@vm1[\s\S]*?1 worktree · 0 active/,
-		);
+		expect(html).toMatch(/ws-home-row waiting" data-ref="checkout-api\/main"/);
+	});
+
+	it('New workstream up top; a card per machine with what it holds', () => {
+		const html = render(home);
+
+		expect(html).toContain('>New workstream</button>');
+		expect(html).toMatch(/data-machine="local"[\s\S]*?This Mac[\s\S]*?main/);
+		expect(html).toMatch(/data-machine="vm1"[\s\S]*?Build box[\s\S]*?dev@vm1/);
 		expect(html).toContain('Or just say it');
 	});
 
@@ -266,16 +266,18 @@ describe('Home', () => {
 			),
 		).toMatch(/data-machine="vm1"[\s\S]*?dot ask[\s\S]*?not reachable · last seen 2h ago/));
 
-	it('one list: waiting first, then the rest; those out of reach beside them; nothing active → none', () => {
-		const state = createState({
-			active: ['store-front/main', 'store-front/wrk1', 'gone/main'],
-			asks: [{ ...asking, id: 'q-wrk1', ref: 'store-front/wrk1' }],
-		});
+	it('an active session crew no longer lists → Not here, with Deactivate', () =>
+		expect(render(createState({ active: ['gone/main'] }))).toMatch(
+			/Not here[\s\S]*?data-ref="gone\/main"[\s\S]*?>Deactivate</,
+		));
 
-		expect(listHomeSections(state)).toEqual([
-			{ refs: ['store-front/wrk1', 'store-front/main'], missing: ['gone/main'] },
-		]);
-		expect(listHomeSections(createState({ active: [] }))).toEqual([]);
+	it('the 8.0 notice, its first line leading, until it is read', () => {
+		const html = render(createState({ upgradeNotice: 'crew 8.0: workstreams.\nGroups are gone.' }));
+
+		expect(html).toMatch(
+			/ws-upgrade[\s\S]*?<b>crew 8.0: workstreams.<\/b><p>Groups are gone.<\/p>[\s\S]*?>Got it</,
+		);
+		expect(render(createState())).not.toContain('ws-upgrade');
 	});
 });
 

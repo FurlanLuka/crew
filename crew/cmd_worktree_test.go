@@ -96,7 +96,7 @@ func TestHealthWarningLineAndCreationSummary(t *testing.T) {
 		"      d",
 		"      e",
 		"      f",
-		"    crew fix ws/wt     Claude in the worktree with this failure",
+		"    crew fix ws/wt     Claude in the workstream with this failure",
 		"    crew verify ws/wt  finish what is missing and check again",
 		"",
 	}, "\n")
@@ -185,14 +185,14 @@ func TestCreationDocs(t *testing.T) {
 func TestRenderStarted(t *testing.T) {
 	ref := workspace.Ref{Workspace: "ws", Worktree: "wt"}
 	got := renderStarted(ref, "Created ws/wt", 3, "", "")
-	want := "Created ws/wt — 3 projects installing in the background.\n  crew setup status ws/wt [--wait]   what each runner has done; --wait stays until every one is done\n  crew setup logs ws/wt <project>    what an install is printing\n"
+	want := "Created ws/wt — 3 repos installing in the background.\n  crew setup status ws/wt [--wait]   what each runner has done; --wait stays until every one is done\n  crew setup logs ws/wt <repo>    what an install is printing\n"
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 	// The table as it stands and the page, when the server runs; the page
 	// link never carries the sign-in token.
 	got = renderStarted(ref, "Created ws/wt", 1, "  ▸ api  ▸ checkout\n", "http://localhost:7300/")
-	want = "Created ws/wt — 1 project installing in the background.\n  ▸ api  ▸ checkout\n  crew setup status ws/wt [--wait]   what each runner has done; --wait stays until every one is done\n  crew setup logs ws/wt <project>    what an install is printing\n  http://localhost:7300/   follow it in crew\n"
+	want = "Created ws/wt — 1 repo installing in the background.\n  ▸ api  ▸ checkout\n  crew setup status ws/wt [--wait]   what each runner has done; --wait stays until every one is done\n  crew setup logs ws/wt <repo>    what an install is printing\n  http://localhost:7300/   follow it in crew\n"
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}

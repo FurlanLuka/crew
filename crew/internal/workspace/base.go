@@ -139,9 +139,9 @@ func StaleWarning(statuses []BaseStatus) string {
 		return ""
 	}
 	if len(behind) == 1 {
-		return fmt.Sprintf("! %s is behind origin — the worktree branches from the local base. Pull first for the latest.", behind[0])
+		return fmt.Sprintf("! %s is behind origin — the workstream branches from the local base. Pull first for the latest.", behind[0])
 	}
-	return fmt.Sprintf("! %d of %d projects behind origin — worktrees branch from the local base. Pull first for the latest.",
+	return fmt.Sprintf("! %d of %d repos behind origin — workstreams branch from the local base. Pull first for the latest.",
 		len(behind), len(statuses))
 }
 

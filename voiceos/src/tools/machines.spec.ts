@@ -88,7 +88,7 @@ describe('switch_view with a machine', () => {
 
 		for (const input of [{ ref: null, machine: 'build box' }, { ref: 'Build box' }]) {
 			expect((await executeTool('switch_view', input, tools)).content).toBe(
-				"showing that machine's worktrees; nothing waits there — say nothing",
+				"showing that machine's workstreams; nothing waits there — say nothing",
 			);
 		}
 	});
@@ -100,7 +100,7 @@ describe('switch_view with a machine', () => {
 		const result = await executeTool('switch_view', { ref: null, machine: 'build box' }, tools);
 
 		expect(result.content).toBe(
-			"showing that machine's worktrees; Voice OS says what waits there — say nothing",
+			"showing that machine's workstreams; Voice OS says what waits there — say nothing",
 		);
 	});
 
@@ -218,7 +218,7 @@ describe('remote notes', () => {
 		expect(result).toEqual({
 			ok: false,
 			content:
-				'No worktree called "the cloud session". Say so in a few words; list_sessions lists what there is.',
+				'No workstream called "the cloud session". Say so in a few words; list_sessions lists what there is.',
 		});
 	});
 

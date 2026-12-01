@@ -31,7 +31,7 @@ const describeActive = (state: State): string => {
 	const names = refs.map((ref) => toSpokenName(readLabel(state, ref)));
 
 	if (refs.length === 0) {
-		return 'No sessions are active. A worktree is reached once it is activated.';
+		return 'No sessions are active. A workstream is reached once it is activated.';
 	}
 
 	if (refs.length <= MAX_NAMES_SAID) {
@@ -50,7 +50,7 @@ const describeMachines = (state: State): string => {
 			const active = worktrees.filter((ref) => isActive(state, ref)).length;
 			const reach = isReachableMachine(state, machine) ? '' : ', out of reach';
 
-			return `${readMachineTitle(state, machine)}: ${plural(worktrees.length, 'worktree')}, ${active} active${reach}`;
+			return `${readMachineTitle(state, machine)}: ${plural(worktrees.length, 'workstream')}, ${active} active${reach}`;
 		})
 		.join('; ')}.`;
 };
@@ -66,11 +66,11 @@ const describeWorktrees = (
 
 	if (refs.length <= MAX_NAMES_SAID) {
 		return refs.length === 0
-			? `${place} has no worktrees.`
+			? `${place} has no workstreams.`
 			: `${place} has ${refs.map((ref) => sayName(state, ref, isMachineSaid)).join(', ')}.`;
 	}
 
-	return `${place} has ${plural(refs.length, 'worktree')} in ${plural(workspaces.length, 'workspace')}; ${active === 0 ? 'none' : active} active. Workspaces: ${workspaces.map((name) => (name === CHAT_WORKSPACE ? 'plain sessions' : name)).join(', ')}. Ask which workspace.`;
+	return `${place} has ${plural(refs.length, 'workstream')} in ${plural(workspaces.length, 'project')}; ${active === 0 ? 'none' : active} active. Projects: ${workspaces.map((name) => (name === CHAT_WORKSPACE ? 'plain sessions' : name)).join(', ')}. Ask which project.`;
 };
 
 interface DescribeSessionListParams {

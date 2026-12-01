@@ -18,7 +18,7 @@ func TestParseRef(t *testing.T) {
 	}{
 		{input: "store-front", want: Ref{Workspace: "store-front"}},
 		{input: "store-front/wrk2", want: Ref{Workspace: "store-front", Worktree: "wrk2"}},
-		{input: "a/b/c", wantErr: "expected <workspace>"},
+		{input: "a/b/c", wantErr: "expected <project>"},
 		{input: "", wantErr: "empty"},
 		{input: "ws/", wantErr: "worktree name is empty"},
 		{input: "/wt", wantErr: "workspace name is empty"},
@@ -141,7 +141,7 @@ func TestResolve_BareRefNeedsDisambiguation(t *testing.T) {
 	if err == nil {
 		t.Fatal("bare ref with two worktrees should not resolve")
 	}
-	for _, want := range []string{"wrk1", "wrk2", "ws/<worktree>"} {
+	for _, want := range []string{"wrk1", "wrk2", "ws/<workstream>"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q should mention %q", err, want)
 		}

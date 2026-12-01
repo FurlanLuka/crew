@@ -2,14 +2,12 @@ import { describe, expect, it } from 'bun:test';
 import type {
 	Machine,
 	MachineStatus,
-	MeanwhileItem,
 	PendingAsk,
 	Session,
 	State,
 	SubagentRun,
 } from '../shared/protocol.js';
 import { createInitialState, createSession } from '../state/reducer.js';
-import { GENERAL_NOTES } from '../shared/notes.js';
 import { findCurrentAsk, describeRouteChip } from '../shared/route-chip.js';
 import { isRemembered, VOICE_MEMORY_MS } from '../shared/protocol.js';
 
@@ -18,13 +16,9 @@ import {
 	findRunFor,
 	isRunRunning,
 	splitRunReport,
-	readWorkingOn,
-	labelAcrossMachines,
 	readRefTitle,
 	describeMissingActive,
 	formatDidLine,
-	readNotesFor,
-	listOtherSessions,
 	readLastLine,
 	describeSessionBadge,
 	describePeerCard,
@@ -35,7 +29,6 @@ import {
 	readSessionColor,
 	SESSION_COLORS,
 	classifyDiffLine,
-	listDocs,
 } from './derive.js';
 import { describeToolCall } from '../tools/call-lines.js';
 
@@ -245,12 +238,6 @@ describe('describeMissingActive', () => {
 describe('named sessions', () => {
 	const named = createActiveState({ names: { 'vm1:api/main': 'voice os dev' } });
 
-	it("another machine's session, named → the name alone, no machine prefix", () =>
-		expect(labelAcrossMachines(named, 'vm1:api/main', null)).toBe('voice os dev'));
-	it("another machine's session, unnamed → its machine's name before crew's label", () =>
-		expect(labelAcrossMachines(createActiveState(), 'vm1:api/main', null)).toBe(
-			'Build box · api/main',
-		));
 	it('a named session → the crew ref on hover; an unnamed one → none', () => {
 		expect(readRefTitle(named, 'vm1:api/main')).toBe('vm1:api/main');
 		expect(readRefTitle(named, 'store/main')).toBeUndefined();
@@ -294,54 +281,6 @@ describe('formatDidLine', () => {
 		['deactivate store/main (failed)', 'deactivated store/main — failed'],
 		['something_new x', 'something_new x'],
 	])('%p → %p', (did, text) => expect(formatDidLine(did)).toBe(text));
-});
-
-describe('listOtherSessions', () => {
-	const createState = (): State => {
-		const initialState = createInitialState();
-		const main = createTestSession({ ref: 'store/main', label: 'store/main' });
-		const wrk1 = createTestSession({
-			ref: 'store/wrk1',
-			label: 'store/wrk1',
-			status: 'running',
-			requests: [{ text: 'set up wrk3', at: 0 }],
-		});
-		const wrk2 = createTestSession({
-			ref: 'store/wrk2',
-			label: 'store/wrk2',
-			status: 'idle',
-			needsUser: { text: 'asks: push it?', at: 60_000 },
-		});
-		const wrk3 = createTestSession({ ref: 'store/wrk3', label: 'store/wrk3', status: 'idle' });
-
-		return {
-			...initialState,
-			sessions: { 'store/main': main, 'store/wrk1': wrk1, 'store/wrk2': wrk2, 'store/wrk3': wrk3 },
-			order: ['store/main', 'store/wrk1', 'store/wrk2', 'store/wrk3'],
-		};
-	};
-
-	it('waiting sessions first with what they ask, then working ones with their task; idle and the screen itself left out', () =>
-		expect(listOtherSessions(createState(), 'store/main', 180_000)).toEqual([
-			{
-				ref: 'store/wrk2',
-				label: 'store/wrk2',
-				isWaiting: true,
-				text: 'asks: push it?',
-				age: '2m',
-			},
-			{ ref: 'store/wrk1', label: 'store/wrk1', isWaiting: false, text: 'set up wrk3', age: '3m' },
-		]));
-
-	it('a pending ask is described by its kind', () => {
-		const withAsk = { ...createState(), asks: [createTestAsk('p1', 'store/wrk3')] };
-		expect(
-			listOtherSessions(withAsk, 'store/main', 0).find((row) => row.ref === 'store/wrk3'),
-		).toMatchObject({
-			isWaiting: true,
-			text: 'wants to run x',
-		});
-	});
 });
 
 describe('describeRouteChip', () => {
@@ -485,56 +424,6 @@ describe('isRemembered', () => {
 	});
 	it('words the kernel ignored are never remembered', () =>
 		expect(isRemembered(createEntry(0, true), now)).toBe(false));
-});
-
-describe('readNotesFor', () => {
-	it('the workspace on screen, newest first, the state left as it was; Mission Control → general', () => {
-		const state: State = {
-			...createInitialState(),
-			notes: { store: ['- a', '- b'], [GENERAL_NOTES]: ['- loose'] },
-		};
-
-		expect(readNotesFor(state, 'store/main')).toEqual(['- b', '- a']);
-		expect(state.notes.store).toEqual(['- a', '- b']);
-		expect(readNotesFor(state, null)).toEqual(['- loose']);
-		expect(readNotesFor(state, 'checkout/main')).toEqual([]);
-	});
-});
-
-describe('listDocs', () => {
-	it('newest first, each doc once', () => {
-		const stream = [
-			{ id: 'a', at: 1, kind: 'doc' as const, url: 'https://claude.ai/a', title: 'A' },
-			{ id: 'b', at: 2, kind: 'doc' as const, url: 'https://claude.ai/b', title: 'B' },
-			{ id: 'c', at: 3, kind: 'doc' as const, url: 'https://claude.ai/a', title: 'A' },
-		];
-
-		expect(listDocs({ stream })).toEqual([
-			{ url: 'https://claude.ai/a', title: 'A' },
-			{ url: 'https://claude.ai/b', title: 'B' },
-		]);
-	});
-});
-
-describe('readWorkingOn', () => {
-	const requests = [
-		{ text: 'add the login page', at: 1 },
-		{ text: 'line 17: a long paragraph', at: 2 },
-	];
-
-	it.each([
-		['running', 'line 17: a long paragraph'],
-		['blocked', 'line 17: a long paragraph'],
-		['idle', null],
-		['stopped', null],
-		['starting', null],
-	] as const)('%s → %p', (status, want) => {
-		expect(readWorkingOn({ status, requests })).toBe(want);
-	});
-
-	it('running with nothing asked yet → nothing', () => {
-		expect(readWorkingOn({ status: 'running', requests: [] })).toBeNull();
-	});
 });
 
 describe('sub-agent transcripts', () => {

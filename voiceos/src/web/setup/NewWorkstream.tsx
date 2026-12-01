@@ -95,7 +95,7 @@ export const NewWorkstream = ({ ctx, project: given, like }: NewWorkstreamProps)
 		event.preventDefault();
 
 		if (command && isOk(await action.run(command))) {
-			ctx.go({ page: 'worktree', ref: `${project.trim()}/${name.trim()}` });
+			ctx.go({ page: 'workstream', ref: `${project.trim()}/${name.trim()}` });
 		}
 	};
 
@@ -289,7 +289,9 @@ export const NewWorkstream = ({ ctx, project: given, like }: NewWorkstreamProps)
 						type="button"
 						className="btn ghost"
 						onClick={() =>
-							ctx.go(like ? { page: 'worktree', ref: like } : { page: 'board', tab: 'workspaces' })
+							ctx.go(
+								like ? { page: 'workstream', ref: like } : { page: 'board', tab: 'workstreams' },
+							)
 						}
 					>
 						Cancel

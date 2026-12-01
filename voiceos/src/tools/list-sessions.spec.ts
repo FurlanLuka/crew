@@ -57,7 +57,7 @@ describe('describeSessionList', () => {
 				workspace: null,
 				isActiveOnly: false,
 			}),
-		).toContain('Workspaces: signals, admin, plain sessions.');
+		).toContain('Projects: signals, admin, plain sessions.');
 	});
 
 	it('machines → each with its worktrees and how many are active; one out of reach said so', () => {
@@ -72,7 +72,7 @@ describe('describeSessionList', () => {
 		expect(
 			describeSessionList({ state, machine: null, workspace: null, isActiveOnly: false }),
 		).toBe(
-			'This Mac: 2 worktrees, 1 active; Build box: 1 worktree, 0 active; Spare: no worktrees, 0 active, out of reach.',
+			'This Mac: 2 workstreams, 1 active; Build box: 1 workstream, 0 active; Spare: no workstreams, 0 active, out of reach.',
 		);
 	});
 
@@ -94,7 +94,7 @@ describe('describeSessionList', () => {
 		expect(
 			describeSessionList({ state, machine: 'vm1', workspace: null, isActiveOnly: false }),
 		).toBe(
-			'Build box has 7 worktrees in 2 workspaces; none active. Workspaces: signals, admin. Ask which workspace.',
+			'Build box has 7 workstreams in 2 projects; none active. Projects: signals, admin. Ask which project.',
 		);
 	});
 
@@ -103,7 +103,7 @@ describe('describeSessionList', () => {
 
 		expect(
 			describeSessionList({ state, machine: 'vm1', workspace: null, isActiveOnly: false }),
-		).toBe('Build box has no worktrees.');
+		).toBe('Build box has no workstreams.');
 	});
 
 	it('a machine out of reach → named as such, with what was last known', () => {
@@ -146,7 +146,7 @@ describe('describeSessionList', () => {
 		const state = createState(['store-front/main'], { active: [] });
 
 		expect(describeSessionList({ state, machine: null, workspace: null, isActiveOnly: true })).toBe(
-			'No sessions are active. A worktree is reached once it is activated.',
+			'No sessions are active. A workstream is reached once it is activated.',
 		);
 	});
 

@@ -561,6 +561,6 @@ func updateWorktree(ref Ref, fn func(*Worktree)) error {
 			fn(&ws.Worktrees[i])
 			return nil
 		}
-		return fmt.Errorf("workspace '%s' has no worktree '%s'", ref.Workspace, wt.Name)
+		return fmt.Errorf("project '%s' has no workstream '%s'", ref.Workspace, wt.Name)
 	})
 }

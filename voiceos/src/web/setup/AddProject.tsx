@@ -68,7 +68,7 @@ export const AddProject = ({ ctx }: { ctx: SetupContext }) => {
 				`Set up ${name}: work out its install and dev servers, record them, and run the check.`,
 			);
 		} else {
-			ctx.go({ page: 'project-edit', name });
+			ctx.go({ page: 'repo-edit', name });
 		}
 	};
 
@@ -158,7 +158,7 @@ export const AddProject = ({ ctx }: { ctx: SetupContext }) => {
 					<button
 						type="button"
 						className="btn ghost"
-						onClick={() => ctx.go({ page: 'board', tab: 'projects' })}
+						onClick={() => ctx.go({ page: 'board', tab: 'repos' })}
 					>
 						Cancel
 					</button>

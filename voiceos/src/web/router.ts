@@ -4,20 +4,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { View } from '../shared/protocol.js';
 
-export type BoardTab = 'projects' | 'workspaces';
+export type BoardTab = 'repos' | 'workstreams';
 
+// A workstream's pages are under its ref; a repo's under its name. A project is only the name its
+// workstreams are grouped under: it has no page of its own.
 export type SetupPage =
 	| { page: 'board'; tab: BoardTab }
 	| { page: 'chat' }
-	| { page: 'project'; name: string }
-	| { page: 'project-new' }
-	| { page: 'project-edit'; name: string }
+	| { page: 'repo'; name: string }
+	| { page: 'repo-new' }
+	| { page: 'repo-edit'; name: string }
 	| { page: 'check'; name: string }
-	| { page: 'workspace'; name: string }
-	| { page: 'workspace-new' }
-	| { page: 'workspace-edit'; name: string }
-	| { page: 'worktree'; ref: string }
-	| { page: 'worktree-new'; workspace: string }
+	| { page: 'workstream'; ref: string }
+	// project: the project it opens in, when it was started from one.
+	| { page: 'workstream-new'; project?: string }
 	| { page: 'rename'; ref: string }
 	| { page: 'duplicate'; ref: string }
 	| { page: 'machine' }
@@ -39,9 +39,9 @@ export type Route =
 	| { half: 'setup'; machine: string; page: SetupPage };
 
 export const HOME_ROUTE: Route = { half: 'home' };
-// Workspaces are where the work is: the board opens on them.
-export const BOARD: SetupPage = { page: 'board', tab: 'workspaces' };
-export const PROJECTS_BOARD: SetupPage = { page: 'board', tab: 'projects' };
+// Workstreams are where the work is: the board opens on them.
+export const BOARD: SetupPage = { page: 'board', tab: 'workstreams' };
+export const REPOS_BOARD: SetupPage = { page: 'board', tab: 'repos' };
 
 const decode = (segment: string): string => {
 	try {
@@ -75,6 +75,41 @@ const matchVoice = (parts: string[]): VoiceRoute => {
 	return { kind: 'active' };
 };
 
+const toNewWorkstream = (project: string | undefined): SetupPage =>
+	project ? { page: 'workstream-new', project } : { page: 'workstream-new' };
+
+// A workstream's page and the ones under it, from the path after its ref.
+const matchWorkstream = (
+	project: string | undefined,
+	name: string | undefined,
+	below?: string,
+): SetupPage => {
+	if (!project || !name) {
+		return BOARD;
+	}
+
+	const ref = `${project}/${name}`;
+
+	// Its progress and its logs were pages of their own: both are on the workstream's page now.
+	return below === 'rename' || below === 'duplicate'
+		? { page: below, ref }
+		: { page: 'workstream', ref };
+};
+
+const matchRepo = (name: string | undefined, below?: string): SetupPage => {
+	if (!name) {
+		return REPOS_BOARD;
+	}
+
+	return below === 'edit'
+		? { page: 'repo-edit', name }
+		: below === 'check'
+			? { page: 'check', name }
+			: { page: 'repo', name };
+};
+
+// Old addresses (before 8.0: workspaces, worktrees and projects) still land where they meant; the
+// page then shows its new address (useRoute replaces it).
 const matchSetup = (parts: string[]): SetupPage => {
 	const [first, second, third, fourth] = parts;
 
@@ -83,10 +118,13 @@ const matchSetup = (parts: string[]): SetupPage => {
 		// The first run moved to Home; an old link to it lands on the board, which sends a first run
 		// there.
 		case 'welcome':
+			return BOARD;
+		case 'workstreams':
 		case 'workspaces':
-			return second === 'new' ? { page: 'workspace-new' } : BOARD;
+			return second === 'new' ? toNewWorkstream(third) : BOARD;
+		case 'repos':
 		case 'projects':
-			return second === 'new' ? { page: 'project-new' } : PROJECTS_BOARD;
+			return second === 'new' ? { page: 'repo-new' } : REPOS_BOARD;
 		case 'chat':
 		case 'machine':
 		case 'settings':
@@ -95,43 +133,15 @@ const matchSetup = (parts: string[]): SetupPage => {
 			return { page: first };
 		case 'machines':
 			return second === 'new' ? { page: 'machine-new' } : { page: 'machine' };
+		case 'repo':
 		case 'project':
-			if (!second) {
-				return PROJECTS_BOARD;
-			}
-
-			return third === 'edit'
-				? { page: 'project-edit', name: second }
-				: third === 'check'
-					? { page: 'check', name: second }
-					: { page: 'project', name: second };
+			return matchRepo(second, third);
+		// A workspace was a project: its page was the board, its new worktree a new workstream in it.
 		case 'workspace':
-			if (!second) {
-				return BOARD;
-			}
-
-			return third === 'edit'
-				? { page: 'workspace-edit', name: second }
-				: third === 'new-worktree'
-					? { page: 'worktree-new', workspace: second }
-					: { page: 'workspace', name: second };
-		case 'worktree': {
-			if (!second || !third) {
-				return BOARD;
-			}
-
-			const ref = `${second}/${third}`;
-
-			// Its progress and its logs were pages of their own: both are on the worktree's page now.
-			switch (fourth) {
-				case 'rename':
-				case 'duplicate':
-					return { page: fourth, ref };
-				default:
-					return { page: 'worktree', ref };
-			}
-		}
-
+			return second && third === 'new-worktree' ? toNewWorkstream(second) : BOARD;
+		case 'workstream':
+		case 'worktree':
+			return matchWorkstream(second, third, fourth);
 		default:
 			return BOARD;
 	}
@@ -163,7 +173,7 @@ export const matchRoute = (pathname: string, search = ''): Route => {
 const setupPath = (page: SetupPage): string => {
 	switch (page.page) {
 		case 'board':
-			return page.tab === 'projects' ? '/setup/projects' : '/setup';
+			return page.tab === 'repos' ? '/setup/repos' : '/setup';
 		case 'chat':
 		case 'machine':
 		case 'settings':
@@ -172,27 +182,23 @@ const setupPath = (page: SetupPage): string => {
 			return `/setup/${page.page}`;
 		case 'machine-new':
 			return '/setup/machines/new';
-		case 'project-new':
-			return '/setup/projects/new';
-		case 'workspace-new':
-			return '/setup/workspaces/new';
-		case 'project':
-			return `/setup/project/${encode(page.name)}`;
-		case 'project-edit':
-			return `/setup/project/${encode(page.name)}/edit`;
+		case 'repo-new':
+			return '/setup/repos/new';
+		case 'workstream-new':
+			return page.project
+				? `/setup/workstreams/new/${encode(page.project)}`
+				: '/setup/workstreams/new';
+		case 'repo':
+			return `/setup/repo/${encode(page.name)}`;
+		case 'repo-edit':
+			return `/setup/repo/${encode(page.name)}/edit`;
 		case 'check':
-			return `/setup/project/${encode(page.name)}/check`;
-		case 'workspace':
-			return `/setup/workspace/${encode(page.name)}`;
-		case 'workspace-edit':
-			return `/setup/workspace/${encode(page.name)}/edit`;
-		case 'worktree-new':
-			return `/setup/workspace/${encode(page.workspace)}/new-worktree`;
-		case 'worktree':
-			return `/setup/worktree/${encodeRef(page.ref)}`;
+			return `/setup/repo/${encode(page.name)}/check`;
+		case 'workstream':
+			return `/setup/workstream/${encodeRef(page.ref)}`;
 		case 'rename':
 		case 'duplicate':
-			return `/setup/worktree/${encodeRef(page.ref)}/${page.page}`;
+			return `/setup/workstream/${encodeRef(page.ref)}/${page.page}`;
 	}
 };
 
@@ -246,7 +252,18 @@ export const viewKey = (view: View): string => voicePath(toVoiceRoute(view));
 
 export type Navigate = (route: Route, options?: { replace?: boolean }) => void;
 
-const readLocation = (): Route => matchRoute(location.pathname, location.search);
+// The route the address names; an old address (a pre-8.0 Set up page) is replaced by the new one in
+// place, so a bookmark keeps working and the bar shows the words the page uses.
+const readLocation = (): Route => {
+	const route = matchRoute(location.pathname, location.search);
+	const path = buildPath(route);
+
+	if (route.half === 'setup' && path !== `${location.pathname}${location.search}`) {
+		history.replaceState(null, '', path);
+	}
+
+	return route;
+};
 
 export const useRoute = (): { route: Route; navigate: Navigate } => {
 	const [route, setRoute] = useState<Route>(readLocation);

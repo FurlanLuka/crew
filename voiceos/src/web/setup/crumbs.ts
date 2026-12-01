@@ -1,6 +1,4 @@
-// Set up's breadcrumbs, pure: the trail after the machine's name, and where Esc goes. The router's
-// page names are older than the words: a 'worktree' page is a workstream, 'workspace' a project,
-// 'project' a repo.
+// Set up's breadcrumbs, pure: the trail after the machine's name, and where Esc goes.
 import { BOARD, type SetupPage } from '../router.js';
 
 export interface Crumb {
@@ -9,11 +7,11 @@ export interface Crumb {
 	page?: SetupPage;
 }
 
-const repos = (): Crumb => ({ label: 'Repos', page: { page: 'board', tab: 'projects' } });
+const repos = (): Crumb => ({ label: 'Repos', page: { page: 'board', tab: 'repos' } });
 const workstreams = (): Crumb => ({ label: 'Workstreams', page: BOARD });
 // A project is only a name: its crumb is the board, where its workstreams are grouped.
 const projectCrumb = (name: string): Crumb => ({ label: name, page: BOARD });
-const repoCrumb = (name: string): Crumb => ({ label: name, page: { page: 'project', name } });
+const repoCrumb = (name: string): Crumb => ({ label: name, page: { page: 'repo', name } });
 
 const workstreamCrumbs = (ref: string, here?: string): Crumb[] => {
 	const [project = ref, workstream = ref] = ref.split('/');
@@ -21,7 +19,7 @@ const workstreamCrumbs = (ref: string, here?: string): Crumb[] => {
 	return here
 		? [
 				projectCrumb(project),
-				{ label: workstream, page: { page: 'worktree', ref } },
+				{ label: workstream, page: { page: 'workstream', ref } },
 				{ label: here },
 			]
 		: [projectCrumb(project), { label: workstream }];
@@ -31,26 +29,22 @@ const workstreamCrumbs = (ref: string, here?: string): Crumb[] => {
 export const crumbsFor = (page: SetupPage): Crumb[] => {
 	switch (page.page) {
 		case 'board':
-		// A project's own address shows the board.
-		case 'workspace':
-		case 'workspace-edit':
 			return [];
 		case 'chat':
 			return [{ label: 'Setup with Claude' }];
-		case 'project':
+		case 'repo':
 			return [repos(), { label: page.name }];
-		case 'project-new':
+		case 'repo-new':
 			return [repos(), { label: 'Add repo' }];
-		case 'project-edit':
+		case 'repo-edit':
 			return [repos(), repoCrumb(page.name), { label: 'Edit setup' }];
 		case 'check':
 			return [repos(), repoCrumb(page.name), { label: 'Check' }];
-		case 'workspace-new':
-		case 'worktree-new':
+		case 'workstream-new':
 			return [workstreams(), { label: 'New workstream' }];
 		case 'duplicate':
 			return workstreamCrumbs(page.ref, 'New like this');
-		case 'worktree':
+		case 'workstream':
 			return workstreamCrumbs(page.ref);
 		case 'rename':
 			return workstreamCrumbs(page.ref, 'Rename');

@@ -11,7 +11,7 @@ func mixedResolutions() []Resolution {
 	return []Resolution{
 		{Project: "checkout-api", Var: "STORE_API_URL", Value: "https://dev-api.store.com", Source: SourceOverride, Detail: "worktree override"},
 		{Project: "checkout-api", Var: "SIGNALS_AGENT_NAME", Value: "wrk2", Source: SourceBinding, Detail: "{{worktree}}"},
-		{Project: "checkout-api", Var: "CHECKOUT_API_URL", Source: SourceUnresolved, Detail: "store-partner not in workspace"},
+		{Project: "checkout-api", Var: "CHECKOUT_API_URL", Source: SourceUnresolved, Detail: "store-partner is not in this workstream"},
 		{Project: "store-api", Var: "TUTOR_URL", Value: "http://localhost:54088", Source: SourceBinding, Detail: "from checkout-api"},
 	}
 }
@@ -23,7 +23,7 @@ func TestFormatResolutions_Golden(t *testing.T) {
 		"Resolved env  3 vars across 2 projects",
 		"",
 		"  checkout-api",
-		"    CHECKOUT_API_URL  left alone — store-partner not in workspace",
+		"    CHECKOUT_API_URL  left alone — store-partner is not in this workstream",
 		"",
 	}, "\n")
 
@@ -62,7 +62,7 @@ func TestFormatConflicts_Golden(t *testing.T) {
 	want := strings.Join([]string{
 		"",
 		"  ! checkout-api/.env: CHECKOUT_API_URL=http://localhost:3000",
-		"    :3000 is admin/homepage in worktree admin/main",
+		"    :3000 is admin/homepage in workstream admin/main",
 		"",
 	}, "\n")
 
@@ -80,12 +80,12 @@ func TestFormatConflicts_Empty(t *testing.T) {
 func TestFormatEnvTable_Golden(t *testing.T) {
 	rs := []Resolution{
 		{Project: "checkout-api", Var: "STORE_API_URL", Value: "http://localhost:54021", Source: SourceBinding},
-		{Project: "checkout-api", Var: "GONE", Source: SourceUnresolved, Detail: "not in workspace"},
+		{Project: "checkout-api", Var: "GONE", Source: SourceUnresolved, Detail: "is not in this workstream"},
 	}
 
 	want := strings.Join([]string{
 		"  STORE_API_URL  http://localhost:54021",
-		"  GONE           left alone — not in workspace",
+		"  GONE           left alone — is not in this workstream",
 		"",
 	}, "\n")
 
@@ -132,13 +132,13 @@ func TestGroupResolutions(t *testing.T) {
 // A scoped row is labelled VAR (server) wherever a var is shown, and the
 // column is as wide as the label.
 func TestFormat_ScopedRowsAreLabelled(t *testing.T) {
-	rs := append(mixedResolutions(), Resolution{Project: "checkout-api", Var: "Q", Server: "worker", Source: SourceUnresolved, Detail: "queue not in workspace"})
+	rs := append(mixedResolutions(), Resolution{Project: "checkout-api", Var: "Q", Server: "worker", Source: SourceUnresolved, Detail: "queue is not in this workstream"})
 	want := strings.Join([]string{
 		"Resolved env  3 vars across 2 projects",
 		"",
 		"  checkout-api",
-		"    CHECKOUT_API_URL  left alone — store-partner not in workspace",
-		"    Q (worker)        left alone — queue not in workspace",
+		"    CHECKOUT_API_URL  left alone — store-partner is not in this workstream",
+		"    Q (worker)        left alone — queue is not in this workstream",
 		"",
 	}, "\n")
 	if got := FormatResolutions(rs); got != want {

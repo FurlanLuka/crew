@@ -113,7 +113,7 @@ func TestFormatBaseStatuses_Golden(t *testing.T) {
 	}
 
 	warn := StaleWarning([]BaseStatus{{Project: "store-api", Behind: 3}, {Project: "web", Behind: 1}, {Project: "ok"}})
-	if !strings.HasPrefix(warn, "! 2 of 3 projects behind origin") {
+	if !strings.HasPrefix(warn, "! 2 of 3 repos behind origin") {
 		t.Errorf("StaleWarning = %q", warn)
 	}
 	if StaleWarning([]BaseStatus{{Project: "ok"}}) != "" {

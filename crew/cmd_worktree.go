@@ -278,9 +278,9 @@ func reportVerdict(ref workspace.Ref, render func(workspace.Status, *workspace.H
 // when it runs. Pure.
 func renderStarted(ref workspace.Ref, created string, projects int, table, pageURL string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s — %s installing in the background.\n", created, words.Count(projects, "project"))
+	fmt.Fprintf(&b, "%s — %s installing in the background.\n", created, words.Count(projects, "repo"))
 	b.WriteString(table)
-	fmt.Fprintf(&b, "  crew setup status %s [--wait]   what each runner has done; --wait stays until every one is done\n  crew setup logs %s <project>    what an install is printing\n", ref, ref)
+	fmt.Fprintf(&b, "  crew setup status %s [--wait]   what each runner has done; --wait stays until every one is done\n  crew setup logs %s <repo>    what an install is printing\n", ref, ref)
 	if pageURL != "" {
 		fmt.Fprintf(&b, "  %s   follow it in crew\n", pageURL)
 	}
@@ -572,7 +572,7 @@ func printSmokeTails(results []workspace.SmokeResult) {
 func printFixHint(ref workspace.Ref) { fmt.Fprint(human, fixHint(ref)) }
 
 func fixHint(ref workspace.Ref) string {
-	return fmt.Sprintf("    crew fix %s     Claude in the worktree with this failure\n    crew verify %s  finish what is missing and check again\n", ref, ref)
+	return fmt.Sprintf("    crew fix %s     Claude in the workstream with this failure\n    crew verify %s  finish what is missing and check again\n", ref, ref)
 }
 
 // printHealthWarning is the CLI's version of the locked page: say what is

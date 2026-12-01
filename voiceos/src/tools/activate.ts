@@ -175,7 +175,7 @@ export const activateSession = async ({
 	const screen = readScreenRef(state);
 
 	if (!name && !screen) {
-		return fail('no session on screen: ask which worktree to activate');
+		return fail('no session on screen: ask which workstream to activate');
 	}
 
 	const machine = readMachineAsked({ state, input, toolContext });
@@ -197,12 +197,12 @@ export const activateSession = async ({
 	switch (decision.kind) {
 		case 'none':
 			return fail(
-				`No worktree called "${name}"${machine ? ` on ${readMachineTitle(state, machine)}` : ''}. Say so in a few words; list_sessions lists what there is.`,
+				`No workstream called "${name}"${machine ? ` on ${readMachineTitle(state, machine)}` : ''}. Say so in a few words; list_sessions lists what there is.`,
 			);
 
 		case 'several':
 			return fail(
-				`Several worktrees answer to "${name}": ${decision.refs.join(', ')}. Nothing was activated. Ask which in a few words: "${describeSeveral(state, decision.refs)}. Which?"`,
+				`Several workstreams answer to "${name}": ${decision.refs.join(', ')}. Nothing was activated. Ask which in a few words: "${describeSeveral(state, decision.refs)}. Which?"`,
 			);
 
 		case 'already': {

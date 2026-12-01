@@ -1,7 +1,7 @@
 # Set up
 
-**Set up** is the half of crew's page where crew is configured: projects, workspaces, worktrees,
-machines and crew's own settings. Every form runs a `crew` command, so nothing here is out of reach
+**Set up** is the half of crew's page where crew is configured: repos, workstreams, machines and
+crew's own settings. Every form runs a `crew` command, so nothing here is out of reach
 of the terminal (or of an agent). The other half is [Voice OS](voice-os.md), where you talk to the
 sessions.
 
@@ -12,11 +12,10 @@ Use your own repos.
 
 - [Opening it](#opening-it)
 - [The board](#the-board)
-- [A project](#a-project)
-- [Checking a project](#checking-a-project)
-- [Workspaces](#workspaces)
-- [Worktrees](#worktrees)
-- [A new worktree](#a-new-worktree)
+- [A repo](#a-repo)
+- [Checking a repo](#checking-a-repo)
+- [A workstream](#a-workstream)
+- [A new workstream](#a-new-workstream)
 - [Setup with Claude](#setup-with-claude)
 - [Machines](#machines)
 - [Settings](#settings)
@@ -37,7 +36,7 @@ terminal, over SSH or with `--no-open`, it prints the link instead. The page ope
 
 Pick **Set up**. Each card says what is waiting there ("2 things need you" is the board's problems
 strip). Enter opens the highlighted one. Ticking **Always open Voice OS** skips Home when you open
-the page fresh, once there is a worktree to talk to (the very first time, Home is the
+the page fresh, once there is a workstream to talk to (the very first time, Home is the
 [first run](#first-run));
 the crew mark at the top left always brings you back to it, and Voice OS's settings turn it off.
 
@@ -47,151 +46,148 @@ you open the menu) and the breadcrumbs of where you are. **Esc** goes up one bre
 
 ## The board
 
-The board is the machine's front page: what it has, and what needs you.
-
-![The board on This Mac on its Projects tab: Setup with Claude, then store-front with web :5173 and store-api with api :8000 and worker, both in store](../images/setup/board.png)
+The board is the machine's front page: what it has, and what needs you. A line under the
+machine's name counts it up ("4 workstreams in 3 projects, over 3 repos. Nothing needs you.").
 
 From the top:
 
+- **Workstreams** and **Repos** — two tabs over one table, Workstreams first because that is
+  where you work, with **New workstream** or **Add repo** beside them. A line under the tabs says
+  what each one is.
 - **Setup with Claude** — a box to ask the machine's Claude anything about setting it up. **Open**
   goes to the [whole conversation](#setup-with-claude).
-- **The problems strip** — one row per thing that needs you: a worktree whose install or servers
-  failed, or a project whose check failed. Each row has **Fix**
-  (the page where the failure is shown, with its evidence) and **Fix with Claude** (the same
-  failure handed to Setup with Claude). Nothing broken, no strip.
-- **Workspaces** and **Projects** — two tabs over one table, Workspaces first because that is
-  where you work. A line under the tabs says what each one is.
+- **The problems strip** — one row per thing that needs you: a workstream whose install or servers
+  failed, or a repo whose check failed. Each row has **Fix** (the page where the failure is shown,
+  with its evidence) and **Fix with Claude** (the same failure handed to Setup with Claude).
+  Nothing broken, no strip.
 
-**Workspaces** lists each workspace with its projects and its worktrees as chips: green when
-ready, red with what failed, "+N" for the rest, and **+ new** to make another. **New workspace**
-opens the form. With no workspace yet, the tab offers the three ways to start instead: **New
-workspace**, **Import** (from another machine's export) and **Ask Claude**.
+**Workstreams** lists every workstream on the machine, grouped under its project: each project is a
+heading with how many workstreams it has and **+ new**, and under it one row per workstream with
+its repos (or its folder) and its state. A click on a row opens the workstream. With nothing set up
+yet, the tab offers the three ways to start instead: **New workstream**, **Import** (from another
+machine's export) and **Ask Claude**.
 
-![The Workspaces tab: the store workspace with store-front and store-api, its worktrees main and wrk1 as chips, and + new](../images/setup/workspaces.png)
-
-**Projects** lists every project on the machine, one line each: its install, its dev servers with
-their ports, the workspaces it is in, and its state — **Check** (never checked), check failed, or
+**Repos** lists every repo on the machine, one line each: its install, its dev servers with their
+ports, the workstreams it is in, and its state — **Check** (never checked), check failed, or
 ready. A long cell ends in "…" and shows the whole of it on hover; a list says its first entries and
-how many more ("web :3000 · api :4000 +2", "store-front +1"). A click anywhere on a row opens the
-project; its own buttons do only their own thing. **Add project** clones a git URL into crew's own
-folder; **Use a folder on this Mac** is there for a repo with no remote, and crew's worktrees then
-branch from your checkout.
+how many more ("web :3000 · api :4000 +2", "store/main +1"). A click anywhere on a row opens the
+repo; its own buttons do only their own thing. **Add repo** clones a git URL into crew's own
+folder; **Folder** is there for a repo with no remote, and crew's copies then branch from your
+checkout.
 
-A project with no dev servers (a library, infra) is a whole project: nothing flags it, and its
+A repo with no dev servers (a library, infra) is a whole repo: nothing flags it, and its
 sessions read, change and test its code like any other.
 
-## A project
+## A repo
 
-Click a project for its page: what crew recorded, one line per fact — its install and env
-command, each dev server, each Environment variable, the workspaces it is in, where its code comes
+Click a repo for its page: what crew recorded, one line per fact — its install and env
+command, each dev server, each Environment variable, the workstreams it is in, where its code comes
 from and where it is. A long value ends in "…" with the whole of it on hover.
 
-![store-api's page, not checked yet, with Edit setup, Ask Claude and Check; under it what crew recorded, one line per fact: the env command, the api and worker dev servers, CORS_ORIGIN from store-front's URL, the store workspace, its remote and its path](../images/setup/project.png)
+![store-api's page, not checked yet, with Edit setup, Ask Claude and Check; under it what crew recorded, one line per fact: the env command, the api and worker dev servers, CORS_ORIGIN from store-front's URL, the store workstreams, its remote and its path](../images/setup/project.png)
 
 When its last check failed, the page opens on that: the step it stopped at (checkout, install or
-servers), the end of the log, and what it means ("its worktrees keep their code, and the project
+servers), the end of the log, and what it means ("its workstreams keep their code, and the repo
 stays as it was set up"). **Fix with Claude**, **Edit setup**, **Check again** and **Full log**
 sit under it.
 
-**Remove project** at the bottom takes it out of crew. It asks first, and says what goes with it:
-a clone crew made goes to crew's trash, a folder you added is never touched.
+**Remove repo** at the bottom takes it out of crew. It asks first, and says what goes with it:
+a clone crew made goes to crew's trash, a folder you added is never touched. A repo that a
+workstream still holds can't be removed; take it out of those workstreams first.
 
 ### Edit setup
 
-**Edit setup** opens the project's form:
+**Edit setup** opens the repo's form:
 
 ![The form for store-front: the install detected from the lockfile, no env command, one dev server web running npm run dev on port 5173, and VITE_API_URL from store-api's URL in its Environment](../images/setup/project-form.png)
 
-- **Install** runs in every new worktree. Empty means crew picks the package manager from the
+- **Install** runs in every new checkout of the repo. Empty means crew picks the package manager from the
   lockfile. The **env command** runs after it, for env files that come from a vault
   (`op inject -i .env.tpl -o .env`).
 - **Dev servers** — a name, the command, the folder it runs in and a port. The command must listen
-  on `$PORT`: every worktree gets its own port, and the one here is only a reference. A server with
+  on `$PORT`: every workstream gets its own port, and the one here is only a reference. A server with
   no port is a process that doesn't listen (a worker, a watcher). Renaming a server keeps its
   environment.
-- **Environment** — variables crew sets in every worktree of the project, pointing it at the other
-  projects of the same worktree. Pick the variable, where its value comes from (`store-api's URL`,
+- **Environment** — variables crew sets wherever the repo is checked out, pointing it at the other
+  repos of the same workstream. Pick the variable, where its value comes from (`store-api's URL`,
   its host, its port, or your own text with those inside it, like `ws://{{signals.host}}/rtc`) and
-  which server gets it. Before you save, each line shows the value it would get in every worktree;
-  one that can't resolve says why. In the terminal, `crew add binding <project> --scan` proposes
-  the `localhost` lines of the project's `.env` files.
+  which server gets it. Before you save, each line shows the value it would get in every workstream;
+  one that can't resolve says why. In the terminal, `crew add binding <repo> --scan` proposes
+  the `localhost` lines of the repo's `.env` files.
 
 Save records it. Stuck? **Ask Claude** sends the
-form's project to Setup with Claude, which picks up from there. In the terminal, the Environment
+form's repo to Setup with Claude, which picks up from there. In the terminal, the Environment
 is `crew add binding`.
 
-## Checking a project
+## Checking a repo
 
-**Check** (on the board) or **Check again** (on the page) proves the project works from nothing: a
+**Check** (on the board) or **Check again** (on the page) proves the repo works from nothing: a
 clean checkout, the install, then every dev server has to answer. The check page follows it step
-by step while it runs. A pass is a green line on the project; a failure stays on the project page
+by step while it runs. A pass is a green line on the repo; a failure stays on the repo's page
 with its evidence until you fix it and check again. It touches nothing you work in — the check has
 its own scratch checkout, cleared once it passes. Terminal: `crew check project store-api --wait`.
 
-## Workspaces
+## A workstream
 
-A workspace is the projects you work on together. Each worktree gets a copy of every one, wired to
-each other.
+A workstream is one line of work: the repos it needs, each on its own branch and ports, and one
+main session in Voice OS. Its page has its name and state, which project it is in, how many repos
+and its size on disk:
 
-**New workspace** asks for a name and the projects. Each project is in a worktree of its own
-(**worktree**, the default) or **direct** — its one checkout, shared, for a project you never
-branch. One that can't be direct (it is already direct in another workspace, or has worktrees)
-says why when you save. **How they connect** lists which Environment lines between the ticked
-projects resolve. Creating it also makes its first worktree, **main**, with every server tried.
-
-A workspace's page is its worktrees, one card each: its state, its size on disk and its dev
-servers as chips (red for one that died), with **Start** and **Open in Voice OS**. The gear beside
-the name opens the workspace's **settings**: its projects, where you add or take one out (every
-worktree gets the change), and **Remove workspace**. Taking a project out, or removing the
-workspace, opens a confirm that says, per checkout, what would go — uncommitted files, commits that
-are not on the base branch and the space on disk — before anything is removed.
-
-## Worktrees
-
-A worktree's page is one working copy of the workspace:
-
-![store/wrk1: rename and duplicate beside its name, Open in Voice OS; the Dev servers card stopped, with Start and Verify over web, api and worker; the Environment card for values set for this worktree](../images/setup/worktree.png)
-
-- Its name, with **Rename** and **Duplicate** as small icons beside it, and **Open in Voice OS** on
-  the right.
+- **Open in Voice OS** opens its main session. **New like this** starts a
+  [new workstream](#a-new-workstream) with the same repos and values. **Rename** moves its
+  checkouts and renames crew's branches; it is refused while its servers run or setup is busy with
+  it. **Remove** is on the right.
+- **Repos** — each repo with its branch (`crew/store/main/store-front`) and how it is held: **own
+  copy** (its own checkout, the default) or **direct** (your checkout as it is, one workstream at a
+  time, for a repo you never branch). **Add a repo to this workstream…** at the bottom adds one,
+  with its install and servers tried like at creation. **Remove** next to a repo takes it out of
+  this workstream only; the confirm says what goes (uncommitted files, commits not on the base, the
+  space on disk) before anything is removed.
 - **Dev servers** — one card for everything about its servers. Its top line says what is going on
   (running, a server that died, verifying, installing, a failed install) and has the buttons that
   fit: **Start**, **Stop**, **Restart**, **Verify**, or **Install again** after a failed install,
-  and **Fix with Claude** whenever something failed. Under it each server, with its state and,
-  while it runs, its URL. Click one and its log opens beside the list, following its output; a
-  server that died opens its log by itself.
+  and **Fix with Claude** whenever something failed. Under it each server, with its repo, its
+  command and, while it runs, its URL. Click one and its log opens beside the list, following its
+  output; a server that died opens its log by itself.
 - **Verify** checks that each server comes up from scratch, and it happens right in the card: each
   server's line turns green as it answers, and its log is the output of that try. Servers that are
   running are stopped first (the card asks before it does), and they stay stopped after.
-- While a worktree is being made or a project installs again, the card lists its projects instead,
-  each with the step it is on, and a project's line opens what its install is printing. A failed
+- While a workstream is being made or a repo installs again, the card lists its repos instead,
+  each with the step it is on, and a repo's line opens what its install is printing. A failed
   install stays that way, with its output, until **Install again** or Claude fixes it.
-- **Environment** — one card: the values set for this worktree only, for every project or one of
-  them (`STRIPE_KEY=sk_test_…`). Each says **set for this worktree** and what it replaces ("instead
-  of store-front's value: store-api api's URL"): it wins over the project's Environment, scoped
-  values included. The form at the bottom of the card sets one, and **What each server gets** opens
-  to show the final set, server by server. Terminal: `crew add override`.
-- **On disk** — its size and folder, and how each project is in it.
+- **Environment** — the values set for this workstream only, for every repo or one of them
+  (`STRIPE_KEY=sk_test_…`). Each says what it replaces ("instead of store-front's value: store-api
+  api's URL"): it wins over the repo's Environment, scoped values included. The form at the top of
+  the card sets one, and **What each server gets** opens to show the final set, server by server.
+  Terminal: `crew add override`.
 
-**Rename** moves its checkouts and renames crew's branches; it is refused while its servers run or
-setup is busy with it. **Duplicate** makes fresh checkouts of the same projects on new ports, with
-the values set for this worktree copied across. **Remove worktree** shows what would go first, like
-a workspace; removing a workspace's last worktree removes the workspace too.
+**Remove** shows what would go first: its checkouts go to the trash, crew's branches are deleted
+(commits not on the base stay in git's reflog) and its tasks are closed. Removing a project's last
+workstream removes the project too, since a project is only the name its workstreams are grouped
+under.
 
-## A new worktree
+A folder workstream has no repos, so its page is the folder Claude works in.
 
-**+ new** on a workspace, or **New worktree** on its page:
+## A new workstream
 
-![New worktree in store: a name, the branch it makes, and the base branch of each project (store-front 3 behind main, store-api up to date) with "pull first" ticked](../images/setup/new-worktree.png)
+**New workstream** on the board, **+ new** under a project, or **New like this** on a workstream:
 
-**Start from** shows each project's base branch and how far it is behind origin. **Pull first**
-fast-forwards the bases before branching (it never touches a branch you have checked out). Each
-project gets a `crew/store-front/<name>/<project>` branch.
+- **Project** and **Name** — pick a project or type a new one; a new name makes the project with
+  this workstream. The line under them shows the ref and the branches it makes
+  (`store/latency · branches crew/store/latency/<repo>`).
+- **Start from** — **Repos** (the ones ticked below, default settings), **Like main** or like any
+  other workstream of the project (the same repos and values, new branches), or **A folder** (no
+  repos: Claude works in a folder you have).
+- **Repos** — tick the ones this line of work needs, each with its dev servers, and pick **own
+  copy** or **direct** for each. Two workstreams of one project can hold different repos.
+- **Pull the bases first** fast-forwards each repo's base branch before branching (it never touches
+  a branch you have checked out).
 
-**Create worktree** takes you to the new worktree's page, where its Dev servers card follows crew's
-runners: each project with the step it is on (checkout, install, servers tried), then its servers
-as they answer. A project that fails stops there with its output and **Fix with Claude**; the
-others keep what they have.
+**Create workstream** takes you to the new workstream's page, where its Dev servers card follows
+crew's runners: each repo with the step it is on (checkout, install, servers tried), then its
+servers as they answer. A repo that fails stops there with its output and **Fix with Claude**; the
+others keep what they have. Terminal: `crew add workstream store/latency store-front store-api`,
+`--like=store/main` or `--dir=<folder>`.
 
 ## Setup with Claude
 
@@ -201,7 +197,7 @@ crew CLI, always on, one conversation.
 ![Setup with Claude adding store-front and store-api: each crew command it ran, a green "recorded" line under the ones that recorded something, and its answer that store/main is set up](../images/setup/chat.png)
 
 Ask it anything you would do in the forms, or what you don't know how to do: "add the signals repo
-to crew and give it a worktree", "why does store-api's install fail?", "check this machine". It
+to crew and give it a workstream", "why does store-api's install fail?", "check this machine". It
 reads the repo, works out the install and the dev servers, asks only what it can't know, and
 records it with crew commands. Each crew command that recorded something gets a **✓ recorded**
 line, taken from the command it ran — not from what Claude says about it.
@@ -216,13 +212,13 @@ say why…**); a `/clear` or `/compact` to confirm. Words you send while it work
 stops the turn. **Fix with Claude** and **Ask Claude** anywhere in Set up start here, with the
 failure or the form already said.
 
-While Claude works on a worktree, that worktree shows beside the chat: its Dev servers card, live,
+While Claude works on a workstream, that workstream shows beside the chat: its Dev servers card, live,
 so you see servers stop, restart and answer as Claude changes things, and their logs a click away.
-It picks the worktree up from the crew commands Claude runs and the messages you send, and moves
-when Claude moves to another one; **Fix with Claude** from a worktree opens it at once. **×** closes
-it until the next worktree is named.
+It picks the workstream up from the crew commands Claude runs and the messages you send, and moves
+when Claude moves to another one; **Fix with Claude** from a workstream opens it at once. **×** closes
+it until the next workstream is named.
 
-Type **@** in the box for this machine's worktrees and projects: pick one and its name goes into
+Type **@** in the box for this machine's workstreams and repos: pick one and its name goes into
 your message, spelled as crew spells it.
 
 It is not part of voice: what you type goes straight to the setup session, never through Voice OS's
@@ -238,19 +234,24 @@ into with no password) and a **Name**, and press **Connect without Claude**, or 
 Claude** to have Setup with Claude do it. [A remote machine](../tutorials/3-remote-machine.md) has
 the whole path.
 
-A machine's page says how it is reached, which crew it runs and what is on it — each project with
-its state and worktree count. **Check with Claude** asks that machine's Claude to look at the
-connection, tools, disk and projects; **Rename** and **Remove machine** are there too. Everything
+A machine's page says how it is reached, which crew it runs and what is on it — each repo with
+its state and how many workstreams hold it. **Check with Claude** asks that machine's Claude to look at the
+connection, tools, disk and repos; **Rename** and **Remove machine** are there too. Everything
 else in Set up — the board, the forms, Setup with Claude — works on another machine the same way
 as on this one: pick it in the picker. A machine that runs an older crew says so in place; crew
 updates it from here.
 
-![This Mac's machine page: crew 6.10.0 runs here, Check with Claude, and store-front and store-api with 2 worktrees each](../images/setup/machines.png)
+![This Mac's machine page: crew 6.10.0 runs here, Check with Claude, and store-front and store-api in 2 workstreams each](../images/setup/machines.png)
 
 ## Settings
 
 ![Settings on This Mac: crew v6.10.0 up to date; This machine with Server IP 192.168.1.20, SSH host dev-mac, an empty Proxy domain, HTTP port 80 and HTTPS 443, proxy answering, Save and Trust on other devices; Disk with Trash (3 removed checkouts, 2.1 GB) and Empty now, Left behind and Clean up; Move to another machine with Export… and Import…; crew's log](../images/setup/settings.png)
 
+- **Backups** — crew's records and its binaries, never your checkouts, newest first. **Back up
+  now** takes one (`crew backup`). **Restore…** on one says what it would do and asks first:
+  crew's server and its dev servers stop, the backup's records and that crew and Voice OS go
+  back, and crew starts again on the old version while the page reconnects. Terminal: `crew ls
+  backups`, `crew restore <id>`.
 - **Update** — on This Mac's settings, when a newer crew is out. crew's server keeps running until
   you restart it; other machines are updated from here after. A build from source says so: `crew
   update` replaces it with the latest release.
@@ -259,47 +260,47 @@ updates it from here.
   phone too. **Trust on other devices** shows how to trust crew's certificate, once per device.
 - **Disk** — **Trash** is removed checkouts waiting to be deleted (crew empties it in the
   background; **Empty now** does it now). **Left behind** is what crew can clear: old checks, logs
-  of removed worktrees, stale locks. crew sweeps these on its own at most hourly; **Clean up**
+  of removed workstreams, stale locks. crew sweeps these on its own at most hourly; **Clean up**
   runs it now. Both say what they will remove before they do.
 - **Move to another machine** — **Export…** and **Import…** (below).
-- **From before crew 2.0** — only when a workspace still has the old flat layout: **Migrate**
-  shows what moves, then moves it.
 - **crew log** — the end of crew's debug log on that machine.
 - **Uninstall** — stops every dev server and crew's server, and removes crew. Your config and
-  worktrees in `~/.crew` stay, so a reinstall picks up where you left off; **Uninstall and
+  checkouts in `~/.crew` stay, so a reinstall picks up where you left off; **Uninstall and
   purge…** deletes them too. Either wants the word typed first. It ends on a "crew is uninstalled"
   screen.
 
 ## Moving to another machine
 
-**Export…** (Settings) is its own page: tick workspaces and the projects in them come along;
-projects in no workspace are ticked on their own. A project with no git remote goes as setup only,
-and the other machine points it at a folder. The page says what goes with the file (projects by
-remote, their install and env commands, dev servers, bindings, workspace membership) and what
-stays (worktrees, ports, worktree values, .env files), and **Save crew-export.json** downloads it.
+**Export…** (Settings) is its own page: tick projects and the repos their workstreams hold come
+along; repos in no workstream are ticked on their own. A repo with no git remote goes as setup only,
+and the other machine points it at a folder. The page says what goes with the file (repos by
+remote, their install and env commands, dev servers, bindings, each project's workstreams and
+their repos) and what stays (checkouts, ports, the values set per workstream, .env files), and **Save crew-export.json** downloads it.
 
-![Export: the store workspace ticked with store-front and store-api under it, each going by its remote, what goes with the file and what stays on This Mac, and Save crew-export.json](../images/setup/export.png)
+![Export: the store project ticked with store-front and store-api under it, each going by its remote, what goes with the file and what stays on This Mac, and Save crew-export.json](../images/setup/export.png)
 
 **Import…** on the other machine takes the file (drop it, or choose it) and shows crew's plan with
 every choice up front:
 
 ![Import's first step: drop crew-export.json here, or Choose a file, with the File, Choose and Getting it ready steps above](../images/setup/import.png)
 
-- **Needs a choice** — a project with no remote: **Point at a folder** or **Skip**. A name taken by
+- **Needs a choice** — a repo with no remote: **Point at a folder** or **Skip**. A name taken by
   a different repo here: **Import as store-api-2**, **Replace mine** (offered only when no
-  workspace here uses yours) or **Skip**. A clone folder already taken: point at a folder, import
+  workstream here holds yours) or **Skip**. A clone folder already taken: point at a folder, import
   under another name, or skip.
 - **Will be done** — the clones. A repo you already have checked out in your code folders is
   cloned too: crew keeps its own copy, so its branches never land in yours.
-- **Workspaces** — each is made with its main worktree. One whose project is skipped or renamed
-  can't be made (crew makes a workspace from its members' exported names) and says so.
+- **Projects** — each is made with its workstreams. One whose repo is skipped or renamed
+  can't be made (crew makes a workstream from its repos' exported names) and says so. An export
+  from crew 7.x still imports; each of its workspaces comes in as a project with one workstream,
+  `main`.
 - **Already here** — folded; kept as they are, or **Replace mine** with the export's setup.
 
 **Import** stays off until every choice is made (Skip counts), then runs everything at once: the
-projects, then each workspace, with its install shown the way the first run shows it. A replace
-asks first. It ends on **Open Voice OS** (the first workspace's session) or **Go to the board**.
+repos, then each project's workstreams, with its install shown the way the first run shows it. A replace
+asks first. It ends on **Open Voice OS** (the first workstream's main session) or **Go to the board**.
 Terminal: `crew import <file>` prints the same plan (`found` is a checkout you already have), and
-`crew import <file> project <name> --path=<dir>` uses it instead of a clone.
+`crew import <file> project <name> --path=<dir>` uses it for that repo instead of a clone.
 
 ## First run
 
@@ -313,28 +314,28 @@ ways in.
   with Claude does it for you.
 
 The first run shows once. Whichever way you pick, Home is the launcher from then on, even if you
-later remove every workspace. A machine that already had worktrees when crew got this never sees
+later remove every workstream. A machine that already had workstreams when crew got this never sees
 it.
 
-![The first run's projects step: store-front and store-api found as git checkouts on this Mac, both ticked, each cloned from its remote](../images/setup/first-run.png)
+![The first run's repos step: store-front and store-api found as git checkouts on this Mac, both ticked, each cloned from its remote](../images/setup/first-run.png)
 
-1. **Pick your projects.** crew lists the git checkouts in your usual code folders (`~/code`,
+1. **Pick your repos.** crew lists the git checkouts in your usual code folders (`~/code`,
    `~/projects`, `~/dev`, `~/src`, `~/Developer`, `~/work`, `~/repos`). Tick the ones you work on:
    each is cloned fresh from its remote into crew's own folder, and yours is never touched (one
-   with no remote is used where it is). **Add by URL** or **Use a folder on this Mac** for anything
-   else.
-2. **Make a workspace.** Name it and tick its projects; the page shows the session it makes
-   (`<name>/main`).
-3. **Getting it ready.** Its `main` worktree is checked out, its `.env` copied and each project
-   installed, one row per project. It moves on by itself; an install that fails stays on screen
-   with its last lines, **Fix with Claude**, **Retry** and **Continue**.
+   with no remote is used where it is). **Add by URL** or **Add a folder** for anything else.
+2. **Make a workstream.** Give it a project (the first repo's name to start with) and a name
+   (`main`); the page shows the session it makes (`<project>/<workstream>`). **Create** runs
+   `crew add workstream` with the ticked repos.
+3. **Getting it ready.** Each repo is checked out, its `.env` copied and installed, one row per
+   repo. It moves on by itself; an install that fails stays on screen with its last lines, **Fix
+   with Claude**, **Retry** and **Continue**.
 
-![The first run's last screen: store/main is ready, 2 projects checked out and installed, with Open Voice OS and Go to Set up](../images/tutorials/ready.png)
+![The first run's last screen: store/main is ready, 2 repos checked out and installed, with Open Voice OS and Go to Set up](../images/tutorials/ready.png)
 
-Then **Open Voice OS** opens that worktree's session, or **Go to Set up** opens the board. A
-project's dev servers, when it has any, go on its **Edit setup** form, or Setup with Claude works
-them out. crew's own state says where the steps start, so projects added with a terminal `crew add
-project` are already there, and reopening the page while the worktree installs comes back to its
+Then **Open Voice OS** opens that workstream's main session, or **Go to Set up** opens the board. A
+repo's dev servers, when it has any, go on its **Edit setup** form, or Setup with Claude works
+them out. crew's own state says where the steps start, so repos added with a terminal `crew add
+repo` are already there, and reopening the page while the workstream installs comes back to its
 progress.
 
 ## On a phone
@@ -342,7 +343,7 @@ progress.
 The page works at phone width: the toolbar, the strip and the forms stack, and the tables scroll
 sideways.
 
-![The board on a phone: Setup with Claude stacked under the tabs and the projects table scrolling sideways](../images/setup/board-phone.png)
+![The board on a phone: Setup with Claude stacked under the tabs and the table scrolling sideways](../images/setup/board-phone.png)
 
 To reach it from a phone, set the proxy domain in Settings and trust crew's certificate on the
 phone ([Other devices](../concepts.md#other-devices) has the details).
