@@ -37,7 +37,7 @@ checkout-api / signals / admin / infra-ops set — never a real product.
   `AddProjects` with the empty workspace taken back on a pre-flight failure — only the
   pre-8.0 `add workspace` alias creates through it; `add workstream` and an import go
   through `AddWorkstream`. `directRefusal` (pure) is the one reading of why
-  a project cannot join `ws` directly (held elsewhere, >1 worktree, not a repo);
+  a project cannot join `ws` directly (held directly by another workstream, not a repo);
   `validateSpecs` reads it.
 - **Worktree** — one working copy of a workspace's projects, at
   `~/.crew/workspaces/<ws>/<wt>/<project>`, branch `crew/<ws>/<wt>/<project>`. Owns its

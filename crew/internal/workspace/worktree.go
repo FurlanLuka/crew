@@ -241,11 +241,14 @@ func AddWorktree(wsName, name string, opts CheckoutOptions) error {
 func copyRefusal(what string, members []WorkspaceProject) error {
 	for _, wp := range members {
 		if IsDirect(wp) {
-			return fmt.Errorf("%s holds '%s' directly, which only one workstream can do", what, wp.Name)
+			return fmt.Errorf("%s holds '%s' directly, which only one workstream can do: %w", what, wp.Name, ErrDirectRepo)
 		}
 	}
 	return nil
 }
+
+// ErrDirectRepo is a copy refused because the source holds a repo directly.
+var ErrDirectRepo = errors.New("a direct repo cannot be copied")
 
 // copySource is a workstream's repos and overrides, ready to copy into a new
 // one: --like and crew duplicate. Refused while the source is still being
@@ -349,8 +352,11 @@ func workstreamMembers(ref Ref, spec WorkstreamSpec) ([]WorkspaceProject, map[st
 			return nil, nil, errors.New("--like copies the source's repos — leave out the repo names")
 		}
 		members, overrides, err := copySource(*spec.Like)
-		if err != nil {
+		if errors.Is(err, ErrDirectRepo) {
 			return nil, nil, fmt.Errorf("%w — name the repos instead of --like", err)
+		}
+		if err != nil {
+			return nil, nil, err
 		}
 		return members, overrides, nil
 	}
