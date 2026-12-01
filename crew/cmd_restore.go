@@ -101,6 +101,9 @@ func planRestore(m backup.Manifest, asked string) (restorePlan, error) {
 		return restorePlan{}, err
 	}
 	p := restorePlan{Backup: m, ID: m.ID, Version: version, Files: backup.PlanFiles(m.Files, current), Binaries: m.Binaries}
+	if p.Binaries == nil {
+		p.Binaries = []string{}
+	}
 	p.Checkouts = workspace.CheckoutsMadeSince(backup.StateDir(m.ID))
 	if p.Checkouts == nil {
 		p.Checkouts = []workspace.Checkout{}

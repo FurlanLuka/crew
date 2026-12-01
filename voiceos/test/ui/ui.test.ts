@@ -4308,7 +4308,7 @@ describe('phone', () => {
 		const row = page.locator(`.ph-row[data-ref="${REF}"]`);
 
 		await row.waitFor({ timeout: 5000 });
-		expect(await page.locator('.vo-row').count()).toBe(0);
+		expect(await page.locator('.ws-home-row').count()).toBe(0);
 		expect(await row.locator('.ph-line').innerText()).toBe('Ready');
 		expect(await isNotWider(page)).toBe(true);
 		await row.click();

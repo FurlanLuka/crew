@@ -1,10 +1,8 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -23,9 +21,9 @@ import (
 const taskUsage = `Usage: crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]
        crew task ls [<ref>] [--all]
        crew task show <ref>#<n>
-       crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported]
-       crew task start <ref>#<n> --owner=<pid> [--session=<id>]
-       crew task stop <ref>#<n>
+       crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported] [--attached=<pid>|--detached]
+       crew task start <ref>#<n> --owner=<pid> [--resume] [--session=<id>]
+       crew task stop <ref>#<n> [--idle] [--run=<id>]
        crew task hand <ref>#<n>
        crew task close <ref>#<n>
        crew task reopen <ref>#<n>
@@ -89,76 +87,6 @@ func cmdTask() {
 	}
 }
 
-// taskArgs splits a command's arguments into positionals and --flag=value
-// pairs; a flag with no = is "true". A flag given twice keeps every value.
-func taskArgs(args []string) ([]string, map[string][]string) {
-	var pos []string
-	flags := map[string][]string{}
-	for _, a := range args {
-		if !strings.HasPrefix(a, "--") {
-			pos = append(pos, a)
-			continue
-		}
-		k, v, ok := strings.Cut(strings.TrimPrefix(a, "--"), "=")
-		if !ok {
-			v = "true"
-		}
-		flags[k] = append(flags[k], v)
-	}
-	return pos, flags
-}
-
-// checkFlags refuses a flag the command does not take.
-func checkFlags(flags map[string][]string, allowed ...string) error {
-	ok := map[string]bool{}
-	for _, a := range allowed {
-		ok[a] = true
-	}
-	for k := range flags {
-		if !ok[k] {
-			return fmt.Errorf("unknown flag '--%s'", k)
-		}
-	}
-	return nil
-}
-
-func lastFlag(flags map[string][]string, k string) (string, bool) {
-	v := flags[k]
-	if len(v) == 0 {
-		return "", false
-	}
-	return v[len(v)-1], true
-}
-
-// textFlag reads a text flag; "-" is stdin.
-func textFlag(flags map[string][]string, k string) (string, bool, error) {
-	v, ok := lastFlag(flags, k)
-	if !ok || v != "-" {
-		return v, ok, nil
-	}
-	data, err := io.ReadAll(os.Stdin)
-	return strings.TrimRight(string(data), "\n"), true, err
-}
-
-// underTask refuses what a task's own session may not do to itself.
-func underTask(what string) error {
-	if os.Getenv("CREW_TASK") != "" {
-		return fmt.Errorf("a task cannot change its own %s — the developer sets it", what)
-	}
-	return nil
-}
-
-func oneTask(pos []string) workspace.TaskRef {
-	if len(pos) != 1 {
-		taskFail(errors.New("name one task: <project>/<workstream>#<n>"))
-	}
-	tr, err := workspace.ParseTaskRef(pos[0], true)
-	if err != nil {
-		taskFail(err)
-	}
-	return tr
-}
-
 // defaultFrom is who a new task reports to when --from is not given: the
 // task asking, else the session asking when it is another workstream's —
 // either only when it is a workstream here (crew reports to its own; Voice OS
@@ -177,6 +105,9 @@ func defaultFrom(target workspace.Ref, local func(string) bool) string {
 func cmdTaskAdd(args []string) {
 	pos, flags := taskArgs(args)
 	if err := checkFlags(flags, "body", "from", "budget", "rounds", "about", "about-closed", "summary", "fact", "done"); err != nil {
+		taskFail(err)
+	}
+	if err := taskSetRefusal(flags, inTask()); err != nil {
 		taskFail(err)
 	}
 	if len(pos) != 2 {
@@ -230,9 +161,6 @@ func readReport(flags map[string][]string, nt *workspace.NewTask) error {
 		}
 		return nil
 	}
-	if err := underTask("reports"); err != nil {
-		return err
-	}
 	if !done {
 		return errors.New("a report is added done: --about needs --done")
 	}
@@ -255,45 +183,6 @@ func readReport(flags map[string][]string, nt *workspace.NewTask) error {
 	// A report owes none back.
 	nt.About, nt.AboutClosed, nt.Done, nt.Facts, nt.From = about, &closed, true, facts, ""
 	nt.Summary, _ = lastFlag(flags, "summary")
-	return nil
-}
-
-// readFacts reads every --fact=<label>=<value>.
-func readFacts(flags map[string][]string) ([]task.Fact, error) {
-	var facts []task.Fact
-	for _, v := range flags["fact"] {
-		label, value, ok := strings.Cut(v, "=")
-		if !ok || strings.TrimSpace(label) == "" {
-			return nil, fmt.Errorf("--fact is <label>=<value>: %s", v)
-		}
-		facts = append(facts, task.Fact{Label: strings.TrimSpace(label), Value: strings.TrimSpace(value)})
-	}
-	return facts, nil
-}
-
-// readLimits reads --budget and --rounds into budget and rounds, refused for
-// a task's own session.
-func readLimits(flags map[string][]string, budget *float64, rounds *int) error {
-	if v, ok := lastFlag(flags, "budget"); ok {
-		if err := underTask("budget"); err != nil {
-			return err
-		}
-		f, err := strconv.ParseFloat(strings.TrimPrefix(v, "$"), 64)
-		if err != nil || f < 0 {
-			return fmt.Errorf("--budget is dollars: %s", v)
-		}
-		*budget = f
-	}
-	if v, ok := lastFlag(flags, "rounds"); ok {
-		if err := underTask("rounds"); err != nil {
-			return err
-		}
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 0 {
-			return fmt.Errorf("--rounds is a count: %s", v)
-		}
-		*rounds = n
-	}
 	return nil
 }
 
@@ -323,6 +212,11 @@ func cmdTaskLs(args []string) {
 	out := []taskOut{}
 	for _, ref := range refs {
 		tasks, err := workspace.ListTasks(ref)
+		// Every workstream's listing is not lost to one bad file.
+		if err != nil && len(pos) == 0 {
+			fmt.Fprintf(os.Stderr, "Skipped %s's tasks: %v\n", ref, err)
+			continue
+		}
 		if err != nil {
 			taskFail(err)
 		}
@@ -417,92 +311,21 @@ func formatTask(t taskOut) string {
 
 func cmdTaskSet(args []string) {
 	pos, flags := taskArgs(args)
-	if err := checkFlags(flags, "status", "summary", "fact", "replace-facts", "title", "body", "budget", "rounds", "session", "spent-run", "reported"); err != nil {
+	if err := checkFlags(flags, "status", "summary", "fact", "replace-facts", "title", "body", "budget", "rounds", "session", "spent-run", "reported", "attached", "detached"); err != nil {
 		taskFail(err)
 	}
 	if len(flags) == 0 {
 		taskFail(errors.New("nothing to set — see crew task set's flags"))
 	}
+	if err := taskSetRefusal(flags, inTask()); err != nil {
+		taskFail(err)
+	}
 	tr := oneTask(pos)
-	var status task.Status
-	if v, ok := lastFlag(flags, "status"); ok {
-		s, err := task.ParseStatus(v)
-		if err != nil {
-			taskFail(err)
-		}
-		status = s
-	}
-	facts, err := readFacts(flags)
+	edit, err := parseEdit(flags)
 	if err != nil {
 		taskFail(err)
 	}
-	_, reported := flags["reported"]
-	if reported {
-		if err := underTask("reports"); err != nil {
-			taskFail(err)
-		}
-	}
-	body, hasBody, err := textFlag(flags, "body")
-	if err != nil {
-		taskFail(err)
-	}
-	budget, rounds := -1.0, -1
-	if err := readLimits(flags, &budget, &rounds); err != nil {
-		taskFail(err)
-	}
-	var spent float64
-	if v, ok := lastFlag(flags, "spent-run"); ok {
-		if err := underTask("spend"); err != nil {
-			taskFail(err)
-		}
-		if spent, err = strconv.ParseFloat(v, 64); err != nil || spent < 0 {
-			taskFail(fmt.Errorf("--spent-run is dollars: %s", v))
-		}
-	}
-	t, err := workspace.UpdateTask(tr, func(t *task.Task) error {
-		now := time.Now().UTC()
-		// The one change a closed task takes: Voice OS delivered its report.
-		if reported {
-			task.MarkReported(t)
-			if len(flags) == 1 {
-				return nil
-			}
-		}
-		if status != "" {
-			if err := task.SetStatus(t, status, now); err != nil {
-				return err
-			}
-		} else if t.IsClosed() {
-			return task.ErrClosed
-		}
-		if v, ok := lastFlag(flags, "summary"); ok {
-			t.Summary = v
-		}
-		if v, ok := lastFlag(flags, "title"); ok && strings.TrimSpace(v) != "" {
-			t.Title = strings.TrimSpace(v)
-		}
-		if hasBody {
-			t.Body = body
-		}
-		_, replace := flags["replace-facts"]
-		if len(facts) > 0 || replace {
-			task.SetFacts(t, facts, replace)
-		}
-		if budget >= 0 {
-			t.Budget.Limit = budget
-		}
-		if rounds >= 0 {
-			t.Rounds.Limit = rounds
-		}
-		if v, ok := lastFlag(flags, "session"); ok {
-			t.Session = v
-		}
-		if _, ok := flags["spent-run"]; ok {
-			t.Budget.Run = spent
-		}
-		t.Updated = now
-		return nil
-	})
+	t, err := workspace.UpdateTask(tr, func(t *task.Task) error { return task.Apply(t, edit, time.Now().UTC()) })
 	if err != nil {
 		taskFail(err)
 	}
@@ -533,32 +356,56 @@ func cmdTaskChange(args []string, verb string, fn func(workspace.TaskRef) (task.
 
 // cmdTaskStop ends the run: stopped by someone, or (--idle) its turn ended and
 // its agent waits for words — Voice OS releases the claim between turns.
+// --run=<id> releases only that claim: a stop that arrives after a newer run
+// claimed the task leaves the newer one alone.
 func cmdTaskStop(args []string) {
 	pos, flags := taskArgs(args)
-	if err := checkFlags(flags, "idle"); err != nil {
+	if err := checkFlags(flags, "idle", "run"); err != nil {
 		taskFail(err)
 	}
 	_, idle := lastFlag(flags, "idle")
+	runID, byRun := lastFlag(flags, "run")
 	end := task.Stop
 	if idle {
 		end = task.Idle
 	}
 	tr := oneTask(pos)
+	released := false
 	t, err := workspace.UpdateTask(tr, func(t *task.Task) error {
+		if byRun && (t.Run == nil || t.Run.ID != runID) {
+			return nil
+		}
 		end(t, time.Now().UTC())
+		released = true
 		return nil
 	})
 	if err != nil {
 		taskFail(err)
+	}
+	if !byRun {
+		reportTask(tr, t, "Stopped")
+		return
+	}
+	if jsonOutput {
+		printJSON(struct {
+			taskOut
+			Released bool `json:"released"`
+		}{outTask(tr.Ref, t), released})
+		return
+	}
+	if !released {
+		fmt.Fprintf(human, "Not stopped %s: run %s is not its current run\n", tr, runID)
+		return
 	}
 	reportTask(tr, t, "Stopped")
 }
 
 func cmdTaskStart(args []string) {
 	pos, flags := taskArgs(args)
-	if err := checkFlags(flags, "owner", "session"); err != nil {
+	if err := checkFlags(flags, "owner", "session", "resume"); err != nil {
 		taskFail(err)
 	}
+	_, resume := flags["resume"]
 	tr := oneTask(pos)
 	// Required: a default (the caller's parent) would be the shell an agent's
 	// Bash tool runs it in, gone at once — and the run read as interrupted.
@@ -569,7 +416,7 @@ func cmdTaskStart(args []string) {
 	}
 	var claimErr error
 	t, err := workspace.UpdateTask(tr, func(t *task.Task) error {
-		claimErr = task.Claim(t, owner, task.NewID(), time.Now().UTC(), task.Alive)
+		claimErr = task.Claim(t, owner, task.NewID(), resume, time.Now().UTC(), task.Alive)
 		if v, ok := lastFlag(flags, "session"); ok && claimErr == nil {
 			t.Session = v
 		}
@@ -617,11 +464,12 @@ func cmdTaskClose(args []string) {
 	}
 	if jsonOutput {
 		printJSON(struct {
-			Task     taskOut  `json:"task"`
-			Deleted  []string `json:"deleted_branches"`
-			Kept     []string `json:"kept_branches"`
-			Reported string   `json:"reported,omitempty"`
-		}{outTask(tr.Ref, res.Task), res.Deleted, res.Kept, res.Reported})
+			Task        taskOut  `json:"task"`
+			Deleted     []string `json:"deleted_branches"`
+			Kept        []string `json:"kept_branches"`
+			Reported    string   `json:"reported,omitempty"`
+			Undelivered string   `json:"undelivered,omitempty"`
+		}{outTask(tr.Ref, res.Task), res.Deleted, res.Kept, res.Reported, res.Undelivered})
 		return
 	}
 	fmt.Fprint(human, formatClosed(tr, res))
@@ -644,51 +492,10 @@ func formatClosed(tr workspace.TaskRef, res workspace.ClosedTask) string {
 	switch {
 	case res.Reported != "":
 		fmt.Fprintf(&b, "  reported to %s\n", res.Reported)
+	case res.Undelivered != "":
+		fmt.Fprintf(&b, "  report not delivered: %s\n", res.Undelivered)
 	case res.Task.Report != nil && res.Task.Report.Pending:
 		fmt.Fprintf(&b, "  report to %s waits for Voice OS\n", res.Task.Report.To)
 	}
 	return b.String()
-}
-
-// hookInput is the part of a Claude Code hook's stdin crew reads.
-type hookInput struct {
-	Event        string `json:"hook_event_name"`
-	Name         string `json:"name"`
-	WorktreePath string `json:"worktree_path"`
-}
-
-// cmdTaskWorktree is what a task session's WorktreeCreate and WorktreeRemove
-// hooks run: create prints the folder to work in on stdout (a command hook's
-// answer), remove takes the copy away. The task is CREW_TASK, never the name
-// Claude chose, so a session can only ever reach its own copy.
-func cmdTaskWorktree(args []string) {
-	if len(args) != 1 || (args[0] != "create" && args[0] != "remove") {
-		taskFail(errors.New("crew task worktree create|remove (JSON on stdin)"))
-	}
-	ref := os.Getenv("CREW_TASK")
-	if ref == "" {
-		taskFail(errors.New("CREW_TASK is not set — this is a task session's hook"))
-	}
-	tr, err := workspace.ParseTaskRef(ref, true)
-	if err != nil {
-		taskFail(err)
-	}
-	var in hookInput
-	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
-		taskFail(fmt.Errorf("hook input: %w", err))
-	}
-	if args[0] == "create" {
-		path, err := workspace.TaskWorkdir(tr)
-		if err != nil {
-			taskFail(err)
-		}
-		fmt.Println(path)
-		return
-	}
-	if in.WorktreePath == "" {
-		taskFail(errors.New("hook input has no worktree_path"))
-	}
-	if err := workspace.DropTaskScratch(tr, in.WorktreePath); err != nil {
-		taskFail(err)
-	}
 }

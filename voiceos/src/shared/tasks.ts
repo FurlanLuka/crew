@@ -36,6 +36,8 @@ export interface TaskInfo {
 	scratch?: { path?: string; branch: string; repos: string[] };
 	session?: string;
 	run?: { id: string; owner: number; started: string };
+	// The Voice OS process whose session of it is open: crew refuses a close meanwhile.
+	attached?: number;
 	from?: string;
 	about?: string;
 	handed?: string;
@@ -46,6 +48,17 @@ export interface TaskInfo {
 	updated: string;
 	closed?: string;
 }
+
+// The one set of limits on a task's text, crew's (test/fixtures/shared/task-limits.json is the
+// contract): Set up's commands refuse what crew would, and a task crew kept always crosses machines.
+export const TASK_LIMITS = {
+	title: 200,
+	summary: 1000,
+	body: 20_000,
+	factLabel: 40,
+	factValue: 300,
+	facts: 20,
+} as const;
 
 export type ToolWhere = 'main' | 'task';
 

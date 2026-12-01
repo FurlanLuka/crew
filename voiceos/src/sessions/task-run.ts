@@ -5,6 +5,7 @@
 import type { HookCallbackMatcher, HookEvent, HookInput } from '@anthropic-ai/claude-agent-sdk';
 import { createLogger } from '../log.js';
 import { crewBinary } from '../crew/adapter.js';
+import { readCrewReason } from '../crew/reason.js';
 
 const log = createLogger('task');
 
@@ -168,11 +169,71 @@ const isRefusedCommand = (words: string[]): boolean => {
 	return INSTALLS.some((install) => install.tool === name && install.verbs.includes(verb));
 };
 
+export const TASK_OWN_REFUSAL =
+	"Not in a task: its budget, rounds, spend and session marks are the developer's and Voice OS's, and CREW_TASK stays as it is. Say in your status what should change.";
+
+// crew's task flags only the developer and Voice OS set: the limits, the spend, the report and the
+// open-session mark. crew refuses the first three under CREW_TASK; these stay refused without it.
+const TASK_OWN_FLAGS = [
+	'--budget',
+	'--rounds',
+	'--spent-run',
+	'--reported',
+	'--attached',
+	'--detached',
+];
+const TASK_OWN_VERBS = new Set(['set', 'add', 'start']);
+
+const isTaskOwnCommand = (words: string[]): boolean => {
+	const [tool, ...rest] = words;
+
+	if (tool?.split('/').pop() !== 'crew') {
+		return false;
+	}
+
+	const [noun, verb, ...args] = skipFlags(rest);
+
+	return (
+		noun === 'task' &&
+		TASK_OWN_VERBS.has(verb ?? '') &&
+		args.some((arg) => TASK_OWN_FLAGS.some((flag) => arg === flag || arg.startsWith(`${flag}=`)))
+	);
+};
+
+// What would run with CREW_TASK unset or replaced, and so outside the task's rules: an assignment,
+// unset, env -u, or env with an emptied environment.
+const isTaskEnvOverride = (part: string): boolean => {
+	const words = part
+		.split(/\s+/)
+		.filter(Boolean)
+		.map((word) => word.replace(/^['"(]+|['")]+$/g, ''));
+
+	return words.some((word, at) => {
+		const before = words[at - 1];
+
+		return (
+			word.startsWith(`${TASK_ENV}=`) ||
+			word === `--unset=${TASK_ENV}` ||
+			word === `-u${TASK_ENV}` ||
+			(word === TASK_ENV &&
+				(words.includes('unset') || before === '-u' || before === '--unset' || before === '-n')) ||
+			(words.includes('env') && (word === '-i' || word === '--ignore-environment' || word === '-'))
+		);
+	});
+};
+
 // Why a task session may not run a Bash command, or null when it may: installs, dev servers and
 // crew's commands on the real checkout belong to the main session, whose checkout has the .env, the
-// ports and the install. Pure.
-export const refuseInTask = (command: string): string | null =>
-	splitCommands(command).some((part) => isRefusedCommand(readWords(part))) ? IN_TASK_REFUSAL : null;
+// ports and the install; a task's own limits and its CREW_TASK are never its to change. Pure.
+export const refuseInTask = (command: string): string | null => {
+	const parts = splitCommands(command);
+
+	if (parts.some((part) => isTaskEnvOverride(part) || isTaskOwnCommand(readWords(part)))) {
+		return TASK_OWN_REFUSAL;
+	}
+
+	return parts.some((part) => isRefusedCommand(readWords(part))) ? IN_TASK_REFUSAL : null;
+};
 
 // Told to the task's Claude on every start, after crew's orientation: it is a task, it works in its
 // copy, and how it reports. Constant per task, so a resumed task reads the same prompt.
@@ -251,9 +312,6 @@ export interface CreateTaskHooksParams {
 	spawn?: SpawnCrew;
 }
 
-const reasonOf = (stderr: string, code: number): string =>
-	stderr.trim().replace(/^Error:\s*/, '') || `crew exited ${code}`;
-
 // The fixture's command for each event: crew task worktree create|remove, the hook's JSON on stdin.
 export const TASK_HOOK_COMMANDS = {
 	WorktreeCreate: ['task', 'worktree', 'create'],
@@ -280,7 +338,7 @@ export const createTaskHooks = ({
 						const path = result.stdout.trim();
 
 						if (result.code !== 0 || !path) {
-							const reason = reasonOf(result.stderr, result.code);
+							const reason = readCrewReason(result.stderr, result.code);
 
 							log.warn('scratch copy not made', { ref, reason });
 
@@ -307,7 +365,7 @@ export const createTaskHooks = ({
 						if (result.code !== 0) {
 							log.warn('scratch copy not removed', {
 								ref,
-								reason: reasonOf(result.stderr, result.code),
+								reason: readCrewReason(result.stderr, result.code),
 							});
 						}
 

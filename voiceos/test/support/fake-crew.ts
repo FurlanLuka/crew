@@ -6,7 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CrewFailureReason, SetupReply, RunSetupCommand } from '../../src/crew/api.js';
-import { type SetupCommand, traitsOf } from '../../src/crew/commands.js';
+import type { CrewRunResult } from '../../src/crew/adapter.js';
+import { type SetupCommand, parseSetupCommand, traitsOf } from '../../src/crew/commands.js';
 import { LOCAL_MACHINE, baseRef, taskNumberOf } from '../../src/shared/machine-ref.js';
 import type { TaskInfo } from '../../src/shared/tasks.js';
 import type {
@@ -133,8 +134,8 @@ export interface FakeMachine {
 	worktreesDir: string;
 	// crew ls backups, newest first.
 	backups: CrewBackup[];
-	// Each workstream's tasks, by its ref here: what task add, set --reported and ls see. Only the
-	// report delivery's commands are modelled; the rest answer unhandled.
+	// Each workstream's tasks, by its ref here: what task add, set, start, stop, close and ls see —
+	// the report delivery, a claim by its run, and the open-session mark a close is refused under.
 	tasks: Record<string, TaskInfo[]>;
 }
 
@@ -156,6 +157,8 @@ export interface FakeCrewOptions {
 
 export interface FakeCrew {
 	runCrew: RunSetupCommand;
+	// A session manager's crew (CrewRunner): its task argv on this machine's fake.
+	runTaskArgv: (argv: string[]) => Promise<CrewRunResult>;
 	machines: Record<string, FakeMachine>;
 	calls: { machine: string; command: SetupCommand }[];
 	// The next install of these projects fails, with crew's real pnpm error.
@@ -274,6 +277,77 @@ const refuse = (line: string): SetupReply => ({
 	kind: 'ran',
 	result: { code: 1, stdout: '', stderr: `Error: ${line}\n` },
 });
+
+const findFakeTask = (machine: FakeMachine, ref: string): TaskInfo | undefined => {
+	const n = taskNumberOf(ref);
+
+	return machine.tasks[baseRef(ref)]?.find((listed) => listed.n === n);
+};
+
+// The task commands a session manager runs as argv (crew task start|stop|set|show), read back into
+// Set up's commands so the same fake answers them. null: not one of those.
+export const readTaskArgv = (
+	argv: string[],
+): SetupCommand | { type: 'task_show'; ref: string } | null => {
+	const [noun, verb, ref, ...rest] = argv.filter((arg) => arg !== '--json');
+
+	if (noun !== 'task' || !ref) {
+		return null;
+	}
+
+	const flags = new Map(
+		rest.map((arg) => {
+			const [name = '', ...value] = arg.replace(/^--/, '').split('=');
+
+			return [name, value.length ? value.join('=') : true] as const;
+		}),
+	);
+
+	const text = (name: string) => {
+		const value = flags.get(name);
+
+		return typeof value === 'string' ? value : undefined;
+	};
+
+	const number = (name: string) => (text(name) === undefined ? undefined : Number(text(name)));
+	const on = (name: string) => (flags.has(name) ? (true as const) : undefined);
+
+	const checked = (command: Record<string, unknown>): SetupCommand | null => {
+		const parsed = parseSetupCommand(
+			Object.fromEntries(Object.entries(command).filter(([, value]) => value !== undefined)),
+		);
+
+		return parsed.ok ? parsed.command : null;
+	};
+
+	switch (verb) {
+		case 'show':
+			return { type: 'task_show', ref };
+		case 'start':
+			return checked({
+				type: 'task_start',
+				ref,
+				owner: number('owner') ?? 0,
+				resume: on('resume'),
+			});
+		case 'stop':
+			return checked({ type: 'task_stop', ref, idle: on('idle'), run: text('run') });
+		case 'set':
+			return checked({
+				type: 'task_set',
+				ref,
+				attached: number('attached'),
+				detached: on('detached'),
+				spent_run: number('spent-run'),
+				status: text('status'),
+				summary: text('summary'),
+			});
+		case 'close':
+			return { type: 'task_close', ref };
+		default:
+			return null;
+	}
+};
 
 const said = (line: string): SetupReply => ({
 	kind: 'ran',
@@ -435,6 +509,8 @@ export const createFakeCrew = ({
 	const refusedCommands = new Map<string, string>();
 	const failing = new Map<string, MachineFailure>();
 	const answers = new Map<string, unknown>();
+	// Each claim's run id: r1, r2, …
+	let runs = 0;
 
 	const reset = (next: 'golden' | 'empty' = seed) => {
 		devLogs.clear();
@@ -1822,8 +1898,7 @@ export const createFakeCrew = ({
 				};
 			}
 			case 'task_set': {
-				const n = taskNumberOf(command.ref);
-				const task = machine.tasks[baseRef(command.ref)]?.find((listed) => listed.n === n);
+				const task = findFakeTask(machine, command.ref);
 
 				if (!task) {
 					return refuse(`no task ${command.ref}`);
@@ -1833,7 +1908,66 @@ export const createFakeCrew = ({
 					task.report = { ...task.report, pending: false };
 				}
 
+				if (command.attached) {
+					task.attached = command.attached;
+				}
+
+				if (command.detached) {
+					delete task.attached;
+				}
+
 				return said(`Updated ${command.ref}`);
+			}
+			// A claim: refused while another owner's run holds it; a fresh start counts a round, a
+			// --resume after an idle release does not.
+			case 'task_start': {
+				const task = findFakeTask(machine, command.ref);
+
+				if (!task) {
+					return refuse(`no task ${command.ref}`);
+				}
+
+				if (task.run && task.run.owner !== command.owner) {
+					return refuse(`task ${task.n} is already running (process ${task.run.owner})`);
+				}
+
+				runs++;
+				task.run = { id: `r${runs}`, owner: command.owner, started: new Date(now).toISOString() };
+				task.status = 'working';
+				task.rounds = { ...task.rounds, count: task.rounds.count + (command.resume ? 0 : 1) };
+
+				return json(task);
+			}
+			// --run releases only that claim: another run's is left, and crew says so.
+			case 'task_stop': {
+				const task = findFakeTask(machine, command.ref);
+
+				if (!task) {
+					return refuse(`no task ${command.ref}`);
+				}
+
+				if (command.run && task.run?.id !== command.run) {
+					return said(`${command.ref}: not released, another run holds it`);
+				}
+
+				delete task.run;
+
+				return said(`Stopped ${command.ref}`);
+			}
+			case 'task_close': {
+				const task = findFakeTask(machine, command.ref);
+
+				if (!task) {
+					return refuse(`no task ${command.ref}`);
+				}
+
+				if (task.attached) {
+					return refuse(`${command.ref} has a session open in Voice OS — stop it there first`);
+				}
+
+				task.closed = new Date(now).toISOString();
+
+				return json(task);
 			}
 			case 'task_ls':
 				return json(
@@ -1845,10 +1979,7 @@ export const createFakeCrew = ({
 			case 'fix':
 			case 'doctor':
 			// The rest of tasks and tools are Voice OS's own: its tests stub crew for them.
-			case 'task_start':
-			case 'task_stop':
 			case 'task_hand':
-			case 'task_close':
 			case 'task_reopen':
 			case 'tool_ls':
 			case 'tool_add':
@@ -1879,20 +2010,46 @@ export const createFakeCrew = ({
 			? { kind: 'ran', result: { ...reply.result, stdout: reply.result.stderr, stderr: '' } }
 			: reply;
 
+	const runCrew: RunSetupCommand = async (machine, command) => {
+		calls.push({ machine, command });
+
+		if (command.type === 'dev_logs') {
+			await heldLogs.get(command.server)?.promise;
+		}
+
+		await heldCommands.get(command.type)?.promise;
+
+		const refusal = refusedCommands.get(command.type);
+
+		return refusal ? refuse(refusal) : asCrewPrints(command, run(machine, command));
+	};
+
+	const runTaskArgv = async (argv: string[]): Promise<CrewRunResult> => {
+		const command = readTaskArgv(argv);
+		const machine = machines[LOCAL_MACHINE] as FakeMachine;
+
+		if (!command) {
+			return { code: 2, stdout: '', stderr: `fake crew: unhandled ${argv.join(' ')}\n` };
+		}
+
+		if (command.type === 'task_show') {
+			const task = findFakeTask(machine, command.ref);
+
+			return task
+				? { code: 0, stdout: JSON.stringify(task), stderr: '' }
+				: { code: 1, stdout: '', stderr: `Error: no task ${command.ref}\n` };
+		}
+
+		const reply = await runCrew(LOCAL_MACHINE, command);
+
+		return reply.kind === 'ran'
+			? reply.result
+			: { code: 1, stdout: '', stderr: reply.kind === 'failed' ? reply.error : '' };
+	};
+
 	return {
-		runCrew: async (machine, command) => {
-			calls.push({ machine, command });
-
-			if (command.type === 'dev_logs') {
-				await heldLogs.get(command.server)?.promise;
-			}
-
-			await heldCommands.get(command.type)?.promise;
-
-			const refusal = refusedCommands.get(command.type);
-
-			return refusal ? refuse(refusal) : asCrewPrints(command, run(machine, command));
-		},
+		runCrew,
+		runTaskArgv,
 		machines,
 		calls,
 		failInstall: (project) => failNext.add(project),

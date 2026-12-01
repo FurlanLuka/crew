@@ -14,6 +14,10 @@ import { BUDGET_STOP_SUMMARY, IN_TASK_REFUSAL } from './task-run.js';
 import type { CrewRunner } from '../crew/adapter.js';
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { createFakeQuery, type FakeQueryParams } from '../../test/support/fake-query.js';
+import { createFakeCrew, type FakeMachine } from '../../test/support/fake-crew.js';
+import { createTaskEffects } from '../crew/task-effects.js';
+import { LOCAL_MACHINE } from '../shared/machine-ref.js';
+import type { TaskInfo } from '../shared/tasks.js';
 
 configureLog({ quiet: true });
 
@@ -1195,6 +1199,8 @@ describe('a task session', () => {
 		updated: '2026-10-02T09:30:00Z',
 	};
 
+	const RUN = { id: 'r1', owner: 4242, started: '2026-10-02T09:30:00Z' };
+
 	type CrewAnswer = { code: number; stdout: string; stderr: string };
 
 	interface TaskHarnessParams extends FakeQueryParams {
@@ -1221,6 +1227,9 @@ describe('a task session', () => {
 		const hookCalls: { args: string[]; stdin: string; env: Record<string, string | undefined> }[] =
 			[];
 
+		// Each claim crew gives is a new run: r1, r2, …
+		let runs = 0;
+
 		const runCrew: CrewRunner = async (args) => {
 			crewCalls.push(args);
 
@@ -1238,10 +1247,19 @@ describe('a task session', () => {
 				};
 			}
 
+			if (args[1] === 'start') {
+				runs++;
+
+				return {
+					code: 0,
+					stdout: JSON.stringify({ ...claimed, budget, run: { ...RUN, id: `r${runs}` } }),
+					stderr: '',
+				};
+			}
+
 			return {
 				code: 0,
-				stdout:
-					args[1] === 'start' || args[1] === 'show' ? JSON.stringify({ ...claimed, budget }) : '',
+				stdout: args[1] === 'show' ? JSON.stringify({ ...claimed, budget }) : '',
 				stderr: '',
 			};
 		};
@@ -1304,8 +1322,11 @@ describe('a task session', () => {
 		return { store, manager, fake, options, crewCalls, hookCalls, root, registryFile, released };
 	};
 
-	const spends = (calls: string[][]) => calls.filter((args) => args[1] === 'set');
+	const spends = (calls: string[][]) =>
+		calls.filter((args) => args[1] === 'set' && args[3]?.startsWith('--spent-run='));
 	const isStop = (args: string[]) => args[1] === 'stop';
+	const ATTACHED = ['task', 'set', TASK, '--attached=4242'];
+	const DETACHED = ['task', 'set', TASK, '--detached'];
 
 	it('started → claimed for this process, then crew makes its copy and its Claude starts there, never in the real checkouts', async () => {
 		const harness = createTaskHarness();
@@ -1363,11 +1384,12 @@ describe('a task session', () => {
 			kind: 'notice',
 			text: 'Not started: crew could not make its copy: store-api: checkout missing',
 		});
-		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK]);
+		// Its own claim, by the run crew gave it: never another's.
+		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK, '--run=r1']);
 		expect(harness.released).toEqual([TASK]);
 	});
 
-	it("each turn's total → crew task set --spent-run from the running total, released between turns and claimed again by the next words; the stop after the last spend", async () => {
+	it("each turn's total → crew task set --spent-run from the running total, released between turns and claimed again (--resume, no round) by the next words; stopped, its session marked closed and nothing left to release", async () => {
 		// Totals 0.4, 0.8: the SDK's running total for the query.
 		const harness = createTaskHarness({ costUsd: 0.4 });
 
@@ -1379,12 +1401,13 @@ describe('a task session', () => {
 		await waitTick();
 
 		expect(harness.crewCalls.slice(1)).toEqual([
+			ATTACHED,
 			['task', 'set', TASK, '--spent-run=0.4'],
-			['task', 'stop', TASK, '--idle'],
-			['task', 'start', TASK, '--owner=4242', '--json'],
+			['task', 'stop', TASK, '--idle', '--run=r1'],
+			['task', 'start', TASK, '--owner=4242', '--resume', '--json'],
 			['task', 'set', TASK, '--spent-run=0.4'],
-			['task', 'stop', TASK, '--idle'],
-			['task', 'stop', TASK],
+			['task', 'stop', TASK, '--idle', '--run=r2'],
+			DETACHED,
 		]);
 		expect(harness.store.state.sessions[TASK]?.status).toBe('stopped');
 		expect(harness.released).toEqual([TASK, TASK, TASK]);
@@ -1416,7 +1439,7 @@ describe('a task session', () => {
 		let isFirstSet = true;
 		const harness = createTaskHarness({
 			answer: (args) => {
-				if (args[1] === 'set' && isFirstSet) {
+				if (args[3]?.startsWith('--spent-run=') && isFirstSet) {
 					isFirstSet = false;
 
 					return gate.promise;
@@ -1433,7 +1456,10 @@ describe('a task session', () => {
 		harness.store.dispatch({ type: 'task_stop', ref: TASK });
 		await waitTick();
 
-		expect(harness.crewCalls.slice(1)).toEqual([['task', 'set', TASK, '--spent-run=0.4']]);
+		expect(harness.crewCalls.slice(1)).toEqual([
+			ATTACHED,
+			['task', 'set', TASK, '--spent-run=0.4'],
+		]);
 
 		// No claim yet: the words never reached Claude.
 		expect(harness.fake.sent).not.toContain('and the tests');
@@ -1441,12 +1467,14 @@ describe('a task session', () => {
 		gate.resolve({ code: 0, stdout: '', stderr: '' });
 		await waitTick();
 
-		// Stopped before its claim was answered: the words never ran.
+		// Stopped before its claim was answered: the words never ran, and that claim is released.
 		expect(harness.crewCalls.slice(1)).toEqual([
+			ATTACHED,
 			['task', 'set', TASK, '--spent-run=0.4'],
-			['task', 'stop', TASK, '--idle'],
-			['task', 'start', TASK, '--owner=4242', '--json'],
-			['task', 'stop', TASK],
+			['task', 'stop', TASK, '--idle', '--run=r1'],
+			['task', 'start', TASK, '--owner=4242', '--resume', '--json'],
+			DETACHED,
+			['task', 'stop', TASK, '--run=r2'],
 		]);
 		expect(harness.fake.sent).not.toContain('and the tests');
 	});
@@ -1475,7 +1503,9 @@ describe('a task session', () => {
 		await waitTick();
 
 		// Only the newer run's own release once its turn ended idle: never the stale start's.
-		expect(harness.crewCalls.filter(isStop)).toEqual([['task', 'stop', TASK, '--idle']]);
+		expect(harness.crewCalls.filter(isStop)).toEqual([
+			['task', 'stop', TASK, '--idle', '--run=r1'],
+		]);
 		expect(harness.manager.listRunning()).toEqual([TASK]);
 		// The newer run keeps its record: its turns' spend still goes to crew.
 		expect(spends(harness.crewCalls)).toEqual([['task', 'set', TASK, '--spent-run=0.4']]);
@@ -1507,8 +1537,9 @@ describe('a task session', () => {
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'go on' });
 		await waitTick();
 
+		// The claim it left, by its run; then a fresh run (a new start counts a round).
 		expect(harness.crewCalls.slice(0, 2)).toEqual([
-			['task', 'stop', TASK],
+			['task', 'stop', TASK, '--run=r1'],
 			['task', 'start', TASK, '--owner=4242', '--json'],
 		]);
 		harness.manager.stopAll();
@@ -1562,7 +1593,7 @@ describe('a task session', () => {
 			kind: 'notice',
 			text: 'Not started: its budget is spent — raise it with crew task set --budget',
 		});
-		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK]);
+		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK, '--run=r1']);
 	});
 
 	it('Claude Code stops a run at its budget → the task Needs you, saying why, after its spend; then stopped and released', async () => {
@@ -1572,9 +1603,11 @@ describe('a task session', () => {
 		await waitTick();
 
 		expect(harness.crewCalls.slice(1)).toEqual([
+			ATTACHED,
 			['task', 'set', TASK, '--spent-run=0.4'],
 			['task', 'set', TASK, '--status=needs_you', `--summary=${BUDGET_STOP_SUMMARY}`],
-			['task', 'stop', TASK],
+			DETACHED,
+			['task', 'stop', TASK, '--run=r1'],
 		]);
 		expect(harness.manager.listRunning()).toEqual([]);
 		expect(harness.store.state.sessions[TASK]?.status).toBe('stopped');
@@ -1601,6 +1634,39 @@ describe('a task session', () => {
 		expect(closes).toEqual([{ calls: 1 }]);
 	});
 
+	it("closed from the page while it runs → stopped and marked closed first, so crew's refusal of a close under an open session never meets it", async () => {
+		const crew = createFakeCrew({ seed: 'empty' });
+		const local = crew.machines[LOCAL_MACHINE] as FakeMachine;
+
+		local.tasks[STORE] = [
+			{ ...(claimed as TaskInfo), status: 'not_started', rounds: { count: 0 } },
+		];
+
+		const harness = createTaskHarness({ holdTurns: true, answer: crew.runTaskArgv });
+
+		harness.store.onEffect(
+			createTaskEffects({
+				runSetupCommand: crew.runCrew,
+				dispatch: (input) => harness.store.dispatch(input),
+				listTools: async () => [],
+			}),
+		);
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		// Open in Voice OS: crew itself would refuse a close now.
+		expect(local.tasks[STORE]?.[0]?.attached).toBe(4242);
+		expect(await crew.runTaskArgv(['task', 'close', TASK])).toMatchObject({ code: 1 });
+
+		harness.store.dispatch({ type: 'task_close', ref: TASK });
+		await waitTick();
+		await waitTick();
+
+		expect(local.tasks[STORE]?.[0]).toMatchObject({ closed: expect.any(String) });
+		expect(local.tasks[STORE]?.[0]?.attached).toBeUndefined();
+		expect(local.tasks[STORE]?.[0]?.run).toBeUndefined();
+	});
+
 	it('its turn ends idle → the claim released (--idle), so crew can close it; the next words claim again before Claude reads them', async () => {
 		const gate = Promise.withResolvers<CrewAnswer>();
 		let starts = 0;
@@ -1611,22 +1677,63 @@ describe('a task session', () => {
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
 		await waitTick();
 
-		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK, '--idle']);
+		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK, '--idle', '--run=r1']);
 		expect(harness.released).toEqual([TASK]);
 		expect(harness.manager.listRunning()).toEqual([TASK]);
 
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'and the tests' });
 		await waitTick();
 
-		expect(harness.crewCalls.at(-1)).toEqual(['task', 'start', TASK, '--owner=4242', '--json']);
+		expect(harness.crewCalls.at(-1)).toEqual([
+			'task',
+			'start',
+			TASK,
+			'--owner=4242',
+			'--resume',
+			'--json',
+		]);
 		expect(harness.fake.sent).not.toContain('and the tests');
 
-		gate.resolve({ code: 0, stdout: JSON.stringify(claimed), stderr: '' });
+		gate.resolve({
+			code: 0,
+			stdout: JSON.stringify({ ...claimed, run: { ...RUN, id: 'r2' } }),
+			stderr: '',
+		});
 		await waitTick();
 
 		expect(harness.fake.sent.at(-1)).toBe('and the tests');
-		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK, '--idle']);
+		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK, '--idle', '--run=r2']);
 		harness.manager.stopAll();
+	});
+
+	it('Claude Code answers two sends in one turn, nothing left queued → the claim is still released between turns', async () => {
+		const harness = createTaskHarness({ foldOn: 'first' });
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.crewCalls.length = 0;
+
+		void harness.manager.handle({ type: 'worker_send', ref: TASK, text: 'first this' });
+		void harness.manager.handle({ type: 'worker_send', ref: TASK, text: 'then that' });
+		await waitTick();
+
+		expect(harness.fake.sent.slice(-2)).toEqual(['first this', 'then that']);
+		// One turn for both sends: released all the same, so a close is not held by a claim nobody uses.
+		expect(harness.crewCalls.filter(isStop)).toEqual([
+			['task', 'stop', TASK, '--idle', '--run=r2'],
+		]);
+		expect(harness.manager.listRunning()).toEqual([TASK]);
+		harness.manager.stopAll();
+	});
+
+	it("a stop for a task this manager never claimed → no crew task stop (the claim may be another run's); a waiting close still hears it released", async () => {
+		const harness = createTaskHarness();
+
+		harness.manager.handle({ type: 'worker_stop', ref: TASK });
+		await waitTick();
+
+		expect(harness.crewCalls).toEqual([]);
+		expect(harness.released).toEqual([TASK]);
 	});
 
 	it('the next words refused their claim (a limit) → never sent; the session stops saying why', async () => {
@@ -1661,13 +1768,15 @@ describe('a task session', () => {
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
 		await waitTick();
 
-		expect(harness.crewCalls).toEqual([['task', 'show', TASK, '--json']]);
+		// Its session is open all the same: crew refuses a close meanwhile.
+		expect(harness.crewCalls).toEqual([['task', 'show', TASK, '--json'], ATTACHED]);
 		expect(harness.manager.listRunning()).toEqual([TASK]);
 
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'and the tests' });
 		await waitTick();
 
-		expect(harness.crewCalls.slice(1, 2)).toEqual([
+		// A fresh run of this session: no --resume, its round counted.
+		expect(harness.crewCalls.slice(2, 3)).toEqual([
 			['task', 'start', TASK, '--owner=4242', '--json'],
 		]);
 		expect(harness.fake.sent.at(-1)).toBe('and the tests');

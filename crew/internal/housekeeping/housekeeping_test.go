@@ -566,3 +566,50 @@ func TestPlan_Tasks(t *testing.T) {
 		t.Errorf("with an unreadable file: %v", got)
 	}
 }
+
+// The real sweep over a real copy: a task's scratch copy made through
+// workspace.TaskWorkdir is recorded and stays, .git and all; an unrecorded
+// folder beside it, as old, goes.
+func TestSweep_KeepsARecordedTaskCopy(t *testing.T) {
+	tmp := setupTestConfig(t)
+	repo := filepath.Join(tmp, "repos", "api")
+	os.MkdirAll(repo, 0o755)
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init"}} {
+		if _, err := exec.RunGitCommand(repo, args...); err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+	}
+	project.Add(project.Project{Name: "api", Path: repo})
+	prevSpawn := workspace.SpawnRunner
+	workspace.SpawnRunner = func(ref workspace.Ref, job workspace.ProjectJob) error { return workspace.RunProjectSetup(ref, job) }
+	t.Cleanup(func() { workspace.SpawnRunner = prevSpawn })
+	ref := workspace.Ref{Workspace: "ws", Worktree: "main"}
+	if err := workspace.AddWorkstream(ref, workspace.WorkstreamSpec{Repos: []workspace.ProjectSpec{{Name: "api"}}}, workspace.CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	added, err := workspace.AddTask(ref, workspace.NewTask{Title: "Fix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copyDir, err := workspace.TaskWorkdir(workspace.TaskRef{Ref: ref, N: added.N})
+	if err != nil {
+		t.Fatal(err)
+	}
+	orphan := filepath.Join(config.ScratchDir(), "0rphan")
+	os.MkdirAll(filepath.Join(orphan, "api"), 0o755)
+	old := time.Now().Add(-2 * time.Hour)
+	for _, p := range []string{copyDir, orphan} {
+		os.Chtimes(p, old, old)
+	}
+
+	acts := Sweep(Options{})
+	if got := paths(acts, KindScratch); len(got) != 1 || got[0] != orphan {
+		t.Errorf("scratch swept = %v", got)
+	}
+	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
+		t.Error("the unrecorded folder is still there")
+	}
+	if _, err := os.Stat(filepath.Join(copyDir, "api", ".git")); err != nil {
+		t.Errorf("the task's copy lost its .git: %v", err)
+	}
+}

@@ -8,6 +8,7 @@ import type { Observation } from '../shared/protocol.js';
 import type { ToolInfo } from '../shared/tasks.js';
 import type { Effect } from '../state/reducer.js';
 import type { RunSetupCommand, SetupReply } from './api.js';
+import { readCrewReason } from './reason.js';
 
 const log = createLogger('tasks');
 
@@ -33,11 +34,7 @@ export const readReply = (
 
 	return code === 0
 		? { ok: true, stdout, error: null }
-		: {
-				ok: false,
-				stdout,
-				error: stderr.trim().replace(/^Error:\s*/, '') || `crew exited ${code}`,
-			};
+		: { ok: false, stdout, error: readCrewReason(stderr, code) };
 };
 
 export const createTaskEffects = ({

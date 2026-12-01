@@ -11,6 +11,7 @@ import {
 	type SetupCommandType,
 } from './commands.js';
 import { JSON_EVIDENCE } from '../../test/support/json-evidence.js';
+import { TASK_LIMITS } from '../shared/tasks.js';
 
 const BUNDLE = '{"version":2,"projects":[]}';
 
@@ -236,6 +237,10 @@ const SECOND_SAMPLES: SetupCommand[] = [
 	},
 	{ type: 'task_set', ref: 'store-front/main#3', reported: true },
 	{ type: 'task_stop', ref: 'store-front/main#3', idle: true },
+	{ type: 'task_stop', ref: 'store-front/main#3', idle: true, run: 'r7f2' },
+	{ type: 'task_start', ref: 'store-front/main#3', owner: 4242, resume: true },
+	{ type: 'task_set', ref: 'store-front/main#3', attached: 4242 },
+	{ type: 'task_set', ref: 'store-front/main#3', detached: true },
 	{ type: 'task_ls' },
 	{ type: 'tool_set', id: 'Logs', last: 'main' },
 ];
@@ -347,8 +352,55 @@ describe('parseSetupCommand', () => {
 		['not an object', 'ls projects'],
 		['flag value with a newline', { type: 'config_set', key: 'domain', value: 'a\nb' }],
 		['config value that is a flag', { type: 'config_set', key: 'domain', value: '--help' }],
+		[
+			'attached and detached at once',
+			{ type: 'task_set', ref: 'a/b#1', attached: 42, detached: true },
+		],
 	])('%s → refused', (_, input) => {
 		expect(refused(input)).not.toBeNull();
+	});
+
+	describe("a task's text: crew's own limits (the shared fixture), no more and no less", () => {
+		const { note: _note, ...LIMITS } = JSON.parse(
+			readFileSync(
+				join(import.meta.dir, '..', '..', 'test', 'fixtures', 'shared', 'task-limits.json'),
+				'utf8',
+			),
+		) as { note: string } & Record<keyof typeof TASK_LIMITS, number>;
+		const REF = 'store-front/main';
+		const text = (length: number) => 'x'.repeat(length);
+		const facts = (count: number, label = 'PR', value = '#1') =>
+			Array.from({ length: count }, () => ({ label, value }));
+		const withField = (field: Record<string, unknown>) => ({
+			type: 'task_add',
+			ref: REF,
+			title: 'Fix it',
+			...field,
+		});
+
+		it.each([
+			['title', { title: text(LIMITS.title) }, { title: text(LIMITS.title + 1) }],
+			['summary', { summary: text(LIMITS.summary) }, { summary: text(LIMITS.summary + 1) }],
+			['body', { body: text(LIMITS.body) }, { body: text(LIMITS.body + 1) }],
+			['facts', { facts: facts(LIMITS.facts) }, { facts: facts(LIMITS.facts + 1) }],
+			[
+				'a fact label',
+				{ facts: facts(1, text(LIMITS.factLabel)) },
+				{ facts: facts(1, text(LIMITS.factLabel + 1)) },
+			],
+			[
+				'a fact value',
+				{ facts: facts(1, 'PR', text(LIMITS.factValue)) },
+				{ facts: facts(1, 'PR', text(LIMITS.factValue + 1)) },
+			],
+		])('%s at the limit → accepted; one over → refused', (_, atLimit, over) => {
+			expect(refused(withField(atLimit))).toBeNull();
+			expect(refused(withField(over))).not.toBeNull();
+		});
+
+		it('the limits are the ones Voice OS reads for what crosses machines', () => {
+			expect<Record<string, number>>(TASK_LIMITS).toEqual(LIMITS);
+		});
 	});
 
 	it('names the fields, never the values', () => {

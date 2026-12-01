@@ -352,7 +352,7 @@ func TestRunningTask_RefusesCloseAndRemoval(t *testing.T) {
 	task.Alive = func(pid int) bool { return pid == 4242 }
 	t.Cleanup(func() { task.Alive = prev })
 	tr := addTask(t, other, "x")
-	UpdateTask(tr, func(tk *task.Task) error { return task.Claim(tk, 4242, "r", tk.Created, task.Alive) })
+	UpdateTask(tr, func(tk *task.Task) error { return task.Claim(tk, 4242, "r", false, tk.Created, task.Alive) })
 
 	if _, err := CloseTask(tr); err == nil || !strings.Contains(err.Error(), "running") {
 		t.Errorf("close: %v", err)
@@ -392,5 +392,89 @@ func TestCloseTask_CountsWhatItDeletes(t *testing.T) {
 	res, _ := CloseTask(tr)
 	if len(res.Deleted) != 2 || !strings.Contains(res.Deleted[0], "2 commits not in the main checkout") || strings.Contains(res.Deleted[1], "commit") {
 		t.Errorf("deleted = %v", res.Deleted)
+	}
+}
+
+// A task whose session Voice OS has open keeps its copy and its name: close,
+// rm workstream, rm <project> and rename refuse in the contract's words; a
+// dead attached pid counts as detached.
+func TestAttachedTask_RefusesCloseRemovalAndRename(t *testing.T) {
+	_, other := taskStream(t)
+	prev := task.Alive
+	task.Alive = func(pid int) bool { return pid == 4242 }
+	t.Cleanup(func() { task.Alive = prev })
+	tr := addTask(t, other, "x")
+	attached := 4242
+	UpdateTask(tr, func(tk *task.Task) error { return task.Apply(tk, task.Edit{Attached: &attached}, tk.Created) })
+
+	want := tr.String() + " has a session open in Voice OS — stop it there first"
+	if _, err := CloseTask(tr); err == nil || err.Error() != want {
+		t.Errorf("close: %v", err)
+	}
+	if err := RemoveWorktree("ws", "other"); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("rm workstream: %v", err)
+	}
+	if err := Remove("ws"); err == nil || !strings.Contains(err.Error(), "session open in Voice OS") {
+		t.Errorf("rm project: %v", err)
+	}
+	if _, _, err := RenameWorktree(other, "renamed"); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("rename: %v", err)
+	}
+	task.Alive = func(int) bool { return false }
+	if _, err := CloseTask(tr); err != nil {
+		t.Errorf("a dead attached pid still refused: %v", err)
+	}
+}
+
+// A rename never lands on a task file another workstream left at the new
+// name; a running task refuses it too.
+func TestRename_RefusesTaskFileAtTheNewName(t *testing.T) {
+	_, other := taskStream(t)
+	addTask(t, other, "mine")
+	stale := Ref{Workspace: "ws", Worktree: "renamed"}
+	task.Update(stale.Slug(), func(f *task.File) error {
+		f.Tasks = append(f.Tasks, task.Task{ID: "abcdef", N: 1, Title: "left behind"})
+		return nil
+	})
+	if _, _, err := RenameWorktree(other, "renamed"); err == nil || !strings.Contains(err.Error(), "already has tasks") {
+		t.Errorf("rename: %v", err)
+	}
+	if tasks, _ := ListTasks(other); len(tasks) != 1 || tasks[0].Title != "mine" {
+		t.Errorf("tasks moved: %+v", tasks)
+	}
+}
+
+// A report is left once however often the close's delivery runs, and one
+// whose sender is gone is settled, said, never retried.
+func TestDeliverReport_OnceAndGoneSender(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	tr := TaskRef{Ref: main, N: tk.N}
+	res, err := CloseTask(tr)
+	if err != nil || res.Reported != other.String() {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if _, err := deliverReport(tr, res.Task); err != nil {
+		t.Fatal(err)
+	}
+	if tasks, _ := ListTasks(other); len(tasks) != 1 || tasks[0].AboutClosed == nil || !tasks[0].AboutClosed.Equal(*res.Task.Closed) {
+		t.Errorf("sender has %+v", tasks)
+	}
+
+	gone, _ := AddTask(main, NewTask{Title: "For nobody", From: "ws/gone"})
+	res, err = CloseTask(TaskRef{Ref: main, N: gone.N})
+	if err != nil || res.Reported != "" || !strings.Contains(res.Undelivered, "ws/gone is gone") || res.Task.Report == nil || res.Task.Report.Pending {
+		t.Errorf("gone sender: %+v %v", res, err)
+	}
+}
+
+// One unreadable task file is an error naming it, never a hang.
+func TestFreeTaskID_UnreadableFile(t *testing.T) {
+	setupTestConfig(t)
+	os.MkdirAll(config.TasksDir(), 0o755)
+	bad := task.Path("bad--main")
+	os.WriteFile(bad, []byte("{"), 0o644)
+	if _, err := freeTaskID(); err == nil || !strings.Contains(err.Error(), bad) {
+		t.Errorf("err = %v", err)
 	}
 }

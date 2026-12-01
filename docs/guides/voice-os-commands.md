@@ -94,11 +94,11 @@ are. A short answer is said at once, with the session's name; a longer one comes
 
 **In practice:**
 
-- A session is named by its worktree ("store front work one") or the name you gave it, never by its
+- A session is named by its workstream ("store front work one") or the name you gave it, never by its
   work.
 - A follow-up like "and the lint?" names no session, so it goes to the one on screen. Name checkout
   again, or switch there.
-- Crew setup work ("add a project", "create a worktree") is never sent to a setup session: on a
+- Crew setup work ("add a repo", "make a workstream") is never sent to a setup session: on a
   session's screen it goes to that session like any other work; on Active, Voice OS says it is done
   in Set up.
 - A bare "yes" or "no" right after Voice OS asked something of its own reaches a session only when
@@ -137,7 +137,7 @@ Voice OS asks which one.
 - "Switch to checkout." · "Go to store front work one." · "Open crew main on Build box."
 - "Home." · "Mission Control." · "Go to active." · "Show my active sessions." All open Active, the
   home view.
-- "Show me Build box." Opens Activate on that machine's worktrees (with other machines only).
+- "Show me Build box." Opens Activate on that machine's workstreams (with other machines only).
 - "Switch to it." Right after a session's line, opens that session.
 - "Switch to checkout and ask it to run the release checklist." Switches, then sends the rest.
 
@@ -200,9 +200,9 @@ asked first: "checkout is working. Deactivate anyway?"
 - "What machines do I have?"
 - "What's on Build box?"
 - "What's active?"
-- "What worktrees does store front have?"
+- "What workstreams does store front have?"
 
-**What happens:** counts first ("Build box has 11 worktrees in 6 workspaces; none active"), then
+**What happens:** counts first ("Build box has 11 workstreams in 6 projects; none active. Projects: …"), then
 names when the list is short. These are answered even on a session's screen. "What's running in the
 tests?" is about the work, so it still goes to the session.
 
@@ -213,7 +213,7 @@ tests?" is about the work, so it still goes to the session.
 - "New session on Build box, call it scratch."
 
 **What happens:** "Started research." A plain session is a Claude conversation of its own, not a
-worktree: it runs in the folder you name on that machine (your home folder when you name none), with
+workstream: it runs in the folder you name on that machine (your home folder when you name none), with
 no crew instructions and no dev servers. It is active at once and starts a few seconds later; talk
 to it by its name like any session. A folder that does not exist there is refused, never created.
 
@@ -284,7 +284,7 @@ When a dev server dies, Voice OS asks whether Claude should fix it.
 - "Yes, fix it." · "Sure."
 - "No, leave it."
 
-**What happens:** yes hands the worktree's session the failure with its log; no lets it go.
+**What happens:** yes hands the workstream's session the failure with its log; no lets it go.
 
 ## Asking how things are
 
@@ -398,7 +398,7 @@ where it ran last. Tools are saved on the page (or with `crew tool add`), never 
 - "Restart checkout's dev servers."
 - "What's wrong with the dev servers here?"
 
-**What happens:** Voice OS runs it through crew on the worktree's own ports and says how it went:
+**What happens:** Voice OS runs it through crew on the workstream's own ports and says how it went:
 which server died, and which never started listening. If one fails after a start, it offers a fix
 (`dev_offer`).
 
@@ -414,7 +414,7 @@ with `crew dev logs`. See [Dev servers](voice-os.md#dev-servers).
 - "Note for store front: check the image sizes."
 - "Add this too: …" Right after a note, adds to it.
 
-**What happens:** "Noted." The note goes to the workspace on screen, the one you name, or your
+**What happens:** "Noted." The note goes to the project on screen, the one you name, or your
 general notes off a session's screen.
 
 ### Read notes back — `read_notes`

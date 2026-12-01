@@ -164,7 +164,7 @@
 	},
 	{
 		"type": "rm_project",
-		"argv": ["rm", "project", "signals", "--keep-clone"]
+		"argv": ["rm", "repo", "signals", "--keep-clone"]
 	},
 	{
 		"type": "dev_add",
@@ -567,6 +567,22 @@
 	{
 		"type": "task_stop",
 		"argv": ["task", "stop", "store-front/main#3", "--idle"]
+	},
+	{
+		"type": "task_stop",
+		"argv": ["task", "stop", "store-front/main#3", "--idle", "--run=r7f2"]
+	},
+	{
+		"type": "task_start",
+		"argv": ["task", "start", "store-front/main#3", "--owner=4242", "--resume"]
+	},
+	{
+		"type": "task_set",
+		"argv": ["task", "set", "store-front/main#3", "--attached=4242"]
+	},
+	{
+		"type": "task_set",
+		"argv": ["task", "set", "store-front/main#3", "--detached"]
 	},
 	{
 		"type": "task_ls",

@@ -23,6 +23,7 @@ import { resolveAttachment, storeAttachment } from './attachments.js';
 import { checkSharedPath, type SessionRoots, withMemoryDir } from './peer-paths.js';
 import { SEARCH_TOOL, searchFiles } from './peer-search.js';
 import type { CrewRunner } from '../crew/adapter.js';
+import { readCrewReason } from '../crew/reason.js';
 import { toCrewArgv } from '../crew/commands.js';
 import { TASK_STATUSES } from '../shared/tasks.js';
 
@@ -56,9 +57,6 @@ export interface TaskToolContext {
 	ref: string;
 	runCrew: CrewRunner;
 }
-
-const crewFailure = (stderr: string, code: number): string =>
-	stderr.trim().replace(/^Error:\s*/, '') || `exit ${code}`;
 
 export interface PeerToolResult {
 	text: string;
@@ -225,7 +223,9 @@ export class SessionAskBridge {
 						path: z
 							.string()
 							.optional()
-							.describe('Where to start, inside your folders; your worktree when left out'),
+							.describe(
+								'Where to start, inside your folders; the folder you work in when left out',
+							),
 					},
 					async ({ pattern, name, path }) => {
 						const params = {
@@ -284,7 +284,9 @@ export class SessionAskBridge {
 					log.info('task status', { ref, ok: result.code === 0 });
 
 					return toResult(
-						result.code === 0 ? 'Saved.' : `Not saved: ${crewFailure(result.stderr, result.code)}`,
+						result.code === 0
+							? 'Saved.'
+							: `Not saved: ${readCrewReason(result.stderr, result.code)}`,
 					);
 				},
 			),
@@ -306,7 +308,7 @@ export class SessionAskBridge {
 					const result = await task.runCrew(['task', 'hand', task.ref]);
 
 					if (result.code !== 0) {
-						return toResult(`Not handed over: ${crewFailure(result.stderr, result.code)}`);
+						return toResult(`Not handed over: ${readCrewReason(result.stderr, result.code)}`);
 					}
 
 					this.options.emit({ type: 'task_handed', ref, text: result.stdout });

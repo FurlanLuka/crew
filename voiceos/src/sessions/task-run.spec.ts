@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
 	IN_TASK_REFUSAL,
+	TASK_OWN_REFUSAL,
 	addCostTotal,
 	buildTaskOrientation,
 	readRunSpent,
@@ -76,6 +77,32 @@ describe('refuseInTask', () => {
 	});
 
 	it.each([
+		'crew task set store-front/main#3 --budget=50',
+		'crew task set store-front/main#3 --rounds 9',
+		'crew task set store-front/main#3 --spent-run=0',
+		'crew task set store-front/main#3 --reported',
+		'crew task set store-front/main#3 --attached=1',
+		'crew task set store-front/main#3 --detached',
+		'crew task add store-front/main "More" --budget=100',
+		'crew task start store-front/main#3 --owner=1 --rounds=99',
+		'crew --json task set store-front/main#3 --budget=50',
+		'git status && crew task set store-front/main#3 --spent-run=0',
+		// CREW_TASK unset or replaced: whatever runs is outside the task's rules.
+		'env -u CREW_TASK crew task set store-front/main#3 --budget=50',
+		'env -uCREW_TASK crew dev start store-front/main',
+		'env --unset=CREW_TASK crew task ls',
+		'env -i PATH=/usr/bin crew task set store-front/main#3 --status=done',
+		'CREW_TASK= crew task set store-front/main#3 --budget=50',
+		'CREW_TASK=store-front/main#1 crew task set store-front/main#1 --status=done',
+		'export CREW_TASK=other/main#1',
+		'unset CREW_TASK; crew task set store-front/main#3 --budget=50',
+		'export -n CREW_TASK',
+		'sh -c "unset CREW_TASK && crew task ls"',
+	])("%s → refused: a task's limits and CREW_TASK are not its own", (command) => {
+		expect(refuseInTask(command)).toBe(TASK_OWN_REFUSAL);
+	});
+
+	it.each([
 		'git status',
 		'npm test',
 		'npm run build',
@@ -84,6 +111,10 @@ describe('refuseInTask', () => {
 		'go test ./...',
 		'cargo build',
 		'crew task set store-front/main#3 --status=waiting',
+		'crew task set store-front/main#3 --summary="budget is fine" --fact=PR=#4',
+		'echo $CREW_TASK',
+		'env | grep CREW',
+		'crew task show store-front/main#3 --json',
 		'crew ls workstreams',
 		'grep -r "npm install" README.md',
 		'echo install',

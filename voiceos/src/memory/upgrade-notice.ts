@@ -1,6 +1,6 @@
-// What 8.0 changed, said once on its first start on a Mac that ran 7.x: worktrees are workstreams,
-// groups are gone (projects group them now), and what one session had waiting for another did not
-// carry over. A 7.x Voice OS kept queues and held asks in memory only, so the restart into 8.0 is
+// What 8.0 changed, said once on its first start on a Mac that ran 7.x: workspaces are projects and
+// worktrees workstreams, the 7.x setup was backed up first (and how to go back), groups are gone
+// (projects group them now), and what one session had waiting for another did not carry over. A 7.x Voice OS kept queues and held asks in memory only, so the restart into 8.0 is
 // what dropped them: they cannot be listed by session after the fact, only said to be gone. The
 // group names are read from the 7.x groups.json, which 8.0 never reads otherwise.
 import { existsSync, readFileSync } from 'node:fs';
@@ -22,10 +22,11 @@ export const describeUpgrade = ({ hasRunBefore, groups }: UpgradeFacts): string 
 	}
 
 	const lines = [
-		'crew 8.0: worktrees are now workstreams — each one its repos, its checkout and one main session, with tasks beside it.',
+		'crew 8.0: workspaces are now projects, and worktrees are workstreams — each one its repos, its checkout and one main session, with tasks beside it.',
+		'crew backed up your 7.x setup first: Settings → Backups → Restore goes back to it.',
 		groups.length
-			? `Groups are gone: workstreams group by project now. Yours were ${groups.join(', ')}.`
-			: 'Groups are gone: workstreams group by project now.',
+			? `Your groups (${groups.join(', ')}) are gone — workstreams group by project now.`
+			: 'Groups are gone — workstreams group by project now.',
 		'Messages one session had queued for another, and work asks waiting on your OK, did not carry over: sessions now open a task for that.',
 	];
 

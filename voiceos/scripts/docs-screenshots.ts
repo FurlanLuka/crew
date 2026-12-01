@@ -1323,7 +1323,7 @@ const SHOTS: Shot[] = [
 		view: { kind: 'active' },
 		world: { isWrk1Asking: true },
 		height: OVERVIEW_HEIGHT,
-		highlight: ['.vo-row.waiting .vo-answer'],
+		highlight: ['.ws-home-row.waiting'],
 	},
 	{
 		name: 'new-menu',
@@ -1417,8 +1417,6 @@ const SHOTS: Shot[] = [
 		},
 		around: ['.vo-top'],
 	},
-	{ name: 'board', dir: 'setup', path: '/setup/projects' },
-	{ name: 'workspaces', dir: 'setup', path: '/setup' },
 	{ name: 'project', dir: 'setup', path: '/setup/project/store-api' },
 	{ name: 'project-form', dir: 'setup', path: '/setup/project/store-front/edit' },
 	{ name: 'worktree', dir: 'setup', path: '/setup/worktree/store/wrk1' },
@@ -1531,7 +1529,6 @@ const SHOTS: Shot[] = [
 				.waitFor({ timeout: 15_000 });
 		},
 	},
-	{ name: 'board', dir: 'tutorials', path: '/setup' },
 	{ name: 'project-form', dir: 'tutorials', path: '/setup/project/store-api/edit' },
 	{
 		name: 'binding-preview',

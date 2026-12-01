@@ -87,7 +87,7 @@ const JUDGE_QUESTIONS = {
 		answers: ['yes', 'no'],
 	},
 	session_work: {
-		ask: 'A coding session is on screen, and Voice OS can read its output. Are these words for the session itself — asking it to do work, or asking it about its work (its progress, status, code, tests, what it found) — rather than for Voice OS: telling the developer what the session said or asked ("what did it say?", "tell me what the session said"), which sessions, worktrees or machines exist, switching or opening one, listening, muting, or what Voice OS itself just did?',
+		ask: 'A coding session is on screen, and Voice OS can read its output. Are these words for the session itself — asking it to do work, or asking it about its work (its progress, status, code, tests, what it found) — rather than for Voice OS: telling the developer what the session said or asked ("what did it say?", "tell me what the session said"), which sessions, workstreams or machines exist, switching or opening one, listening, muting, or what Voice OS itself just did?',
 		answers: ['yes', 'no'],
 	},
 	target_answer: {

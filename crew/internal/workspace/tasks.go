@@ -92,6 +92,9 @@ func AddTask(ref Ref, nt NewTask) (task.Task, error) {
 	if strings.TrimSpace(nt.Title) == "" {
 		return task.Task{}, errors.New("a task needs a title")
 	}
+	if err := task.CheckText(strings.TrimSpace(nt.Title), nt.Summary, nt.Body, nt.Facts); err != nil {
+		return task.Task{}, err
+	}
 	if _, _, err := requireWorkstream(ref); err != nil {
 		return task.Task{}, err
 	}
@@ -101,9 +104,13 @@ func AddTask(ref Ref, nt NewTask) (task.Task, error) {
 			added = *existing
 			return nil
 		}
+		id, err := freeTaskID()
+		if err != nil {
+			return err
+		}
 		now := time.Now().UTC()
 		added = task.Task{
-			ID:          freeTaskID(),
+			ID:          id,
 			N:           f.Next,
 			Title:       strings.TrimSpace(nt.Title),
 			Body:        nt.Body,
@@ -130,15 +137,20 @@ func AddTask(ref Ref, nt NewTask) (task.Task, error) {
 
 // freeTaskID is a random id nothing has used: no task record, no scratch
 // folder, no task/<id> branch in a pool repo — a closed task's kept branch
-// must never become a new task's.
-func freeTaskID() string {
+// must never become a new task's. The records are read once; the attempts
+// are capped, so a full space is an error, never a hang.
+func freeTaskID() (string, error) {
+	used, err := task.UsedIDs()
+	if err != nil {
+		return "", err
+	}
 	pool, _ := project.List()
-	for {
+	for range maxIDAttempts {
 		id := task.NewID()
-		if _, err := os.Stat(task.ScratchPath(id)); !errors.Is(err, os.ErrNotExist) {
+		if used[id] {
 			continue
 		}
-		if task.UsedID(id) {
+		if _, err := os.Stat(task.ScratchPath(id)); !errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		taken := false
@@ -149,10 +161,15 @@ func freeTaskID() string {
 			}
 		}
 		if !taken {
-			return id
+			return id, nil
 		}
 	}
+	return "", fmt.Errorf("no free task id after %d tries", maxIDAttempts)
 }
+
+// maxIDAttempts bounds freeTaskID: 16.7M ids, so reaching it means
+// something answers "taken" to every one.
+const maxIDAttempts = 64
 
 // ListTasks is a workstream's tasks, interrupted runs noticed on the way.
 // A read writes only when it noticed one: Voice OS reads every few seconds.
@@ -315,6 +332,8 @@ type ClosedTask struct {
 	Deleted  []string  `json:"deleted_branches"`
 	Kept     []string  `json:"kept_branches"`
 	Reported string    `json:"reported,omitempty"`
+	// Undelivered says why a report owed went nowhere: its sender is gone.
+	Undelivered string `json:"undelivered,omitempty"`
 }
 
 // CloseTask finishes a task: its copy trashed, its branches deleted unless
@@ -328,6 +347,9 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 	out := ClosedTask{Deleted: []string{}, Kept: []string{}}
 	t, err := UpdateTask(tr, func(t *task.Task) error {
 		// Its session is working in the copy this would trash.
+		if task.SessionOpen(*t, task.Alive) {
+			return sessionOpenError(tr.String())
+		}
 		if t.Run != nil && task.Alive(t.Run.Owner) {
 			return fmt.Errorf("%s is running — stop it first (crew task stop)", tr)
 		}
@@ -342,19 +364,25 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 	}
 	out.Task = t
 	if t.Report != nil && t.Report.Pending {
-		if to, err := deliverReport(tr, t); err == nil {
+		to, err := deliverReport(tr, t)
+		switch {
+		case err == nil:
 			out.Reported = to
-			delivered, err := UpdateTask(tr, func(t *task.Task) error {
-				t.Report.Pending = false
-				return nil
-			})
-			if err != nil {
-				debug.Log("task", "%s report delivered, not recorded: %v", tr, err)
-			} else {
-				out.Task = delivered
-			}
-		} else {
+		case errors.Is(err, errSenderGone):
+			// Nowhere to deliver it, ever: done with, said once here.
+			out.Undelivered = fmt.Sprintf("%s is gone, so the report was not left anywhere", t.Report.To)
+		default:
 			debug.Log("task", "%s report to %s left pending: %v", tr, t.Report.To, err)
+			return out, nil
+		}
+		delivered, err := UpdateTask(tr, func(t *task.Task) error {
+			task.MarkReported(t)
+			return nil
+		})
+		if err != nil {
+			debug.Log("task", "%s report settled, not recorded: %v", tr, err)
+		} else {
+			out.Task = delivered
 		}
 	}
 	return out, nil
@@ -412,9 +440,14 @@ func closeScratch(t *task.Task, repos []task.RepoCheckout, out *ClosedTask) {
 	}
 }
 
+// errSenderGone is a report with nowhere to go: the workstream that opened
+// the task is no longer here, and never will be again under that record.
+var errSenderGone = errors.New("the workstream that opened it is gone")
+
 // deliverReport leaves a done task in the sender's workstream with what the
 // closed one found. It starts nothing: a reply is something to read. A
-// sender on another machine (machine:ref) is Voice OS's to deliver.
+// sender on another machine (machine:ref) is Voice OS's to deliver. A report
+// of this closing already there is the one delivery — a retry adds nothing.
 func deliverReport(tr TaskRef, t task.Task) (string, error) {
 	to := t.Report.To
 	if strings.Contains(to, ":") {
@@ -422,30 +455,54 @@ func deliverReport(tr TaskRef, t task.Task) (string, error) {
 	}
 	sender, err := ParseTaskRef(to, false)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %v", errSenderGone, err)
 	}
-	if _, _, err := requireWorkstream(sender.Ref); err != nil {
+	if err := senderHere(sender.Ref); err != nil {
 		return "", err
 	}
 	err = task.Update(sender.Ref.Slug(), func(f *task.File) error {
+		if task.FindReport(f.Tasks, tr.String(), t.Closed) != nil {
+			return nil
+		}
+		id, err := freeTaskID()
+		if err != nil {
+			return err
+		}
 		now := time.Now().UTC()
 		f.Tasks = append(f.Tasks, task.Task{
-			ID:      freeTaskID(),
-			N:       f.Next,
-			Title:   task.ReportTitle(tr.Ref.String(), t),
-			Body:    t.Body,
-			Status:  task.Done,
-			Summary: t.Summary,
-			Facts:   t.Facts,
-			About:   tr.String(),
-			Created: now,
-			Updated: now,
-			Closed:  &now,
+			ID:          id,
+			N:           f.Next,
+			Title:       task.ReportTitle(tr.Ref.String(), t),
+			Body:        t.Body,
+			Status:      task.Done,
+			Summary:     t.Summary,
+			Facts:       t.Facts,
+			About:       tr.String(),
+			AboutClosed: t.Closed,
+			Created:     now,
+			Updated:     now,
+			Closed:      &now,
 		})
 		f.Next++
 		return nil
 	})
 	return sender.Ref.String(), err
+}
+
+// senderHere tells a sender that is gone (errSenderGone) from one that could
+// not be read just now, which stays pending.
+func senderHere(ref Ref) error {
+	ws, err := Load(ref.Workspace)
+	if errors.Is(err, os.ErrNotExist) {
+		return errSenderGone
+	}
+	if err != nil {
+		return err
+	}
+	if worktreeIndex(ws, ref.Worktree) < 0 {
+		return errSenderGone
+	}
+	return nil
 }
 
 // HandTask marks a task's work handed to the main session and returns what
@@ -488,12 +545,28 @@ func closeTasksOf(ref Ref) {
 	}
 }
 
-// refuseRunningTasks is what removing workstreams checks first: a running
-// task's session works in a copy the removal would trash.
+// refuseRunningTasks is what removing or renaming workstreams checks first:
+// a task whose session Voice OS has open, or whose run is live, works in a
+// copy the removal would trash and under a name the rename would change.
 func refuseRunningTasks(refs ...Ref) error {
-	var running []string
+	var open, running []string
 	for _, ref := range refs {
-		running = append(running, RunningTasks(ref)...)
+		f, err := task.Load(ref.Slug())
+		if err != nil {
+			continue
+		}
+		for _, t := range f.Tasks {
+			name := fmt.Sprintf("%s#%d", ref, t.N)
+			switch {
+			case task.SessionOpen(t, task.Alive):
+				open = append(open, name)
+			case t.Run != nil && task.Alive(t.Run.Owner):
+				running = append(running, name)
+			}
+		}
+	}
+	if len(open) > 0 {
+		return sessionOpenError(open...)
 	}
 	if len(running) > 0 {
 		return fmt.Errorf("task %s is running — stop it first (crew task stop)", strings.Join(running, ", "))
@@ -501,20 +574,13 @@ func refuseRunningTasks(refs ...Ref) error {
 	return nil
 }
 
-// RunningTasks names a workstream's tasks with a live run — what a removal
-// of the workstream refuses on.
-func RunningTasks(ref Ref) []string {
-	f, err := task.Load(ref.Slug())
-	if err != nil {
-		return nil
+// sessionOpenError is the contract's words for a task Voice OS holds open.
+func sessionOpenError(names ...string) error {
+	verb := "has a session"
+	if len(names) > 1 {
+		verb = "have sessions"
 	}
-	var out []string
-	for _, t := range f.Tasks {
-		if t.Run != nil && task.Alive(t.Run.Owner) {
-			out = append(out, fmt.Sprintf("%s#%d", ref, t.N))
-		}
-	}
-	return out
+	return fmt.Errorf("%s %s open in Voice OS — stop it there first", strings.Join(names, ", "), verb)
 }
 
 // OpenTasks counts a workstream's tasks that are not closed.

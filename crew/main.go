@@ -395,6 +395,9 @@ func cmdLs() {
 
 	switch os.Args[2] {
 	case "projects", "repos":
+		if os.Args[2] == "projects" {
+			oldWordNote("crew ls projects", "crew ls repos")
+		}
 		cmdLsProjects()
 	case "workstreams":
 		cmdLsWorkstreams()
@@ -669,6 +672,15 @@ func cmdRm() {
 			cmdRmRepo()
 			return
 		}
+		if os.Args[2] == "project" {
+			oldWordNote("crew rm project <name>", "crew rm repo <name>")
+			if len(os.Args) > 3 {
+				if err := rmProjectAmbiguity(os.Args[3]); err != nil {
+					fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+					os.Exit(1)
+				}
+			}
+		}
 		cmdRmProject()
 		return
 	case "workstream":
@@ -690,12 +702,21 @@ func cmdRm() {
 		return
 	}
 
-	// Default: remove entire workspace
-	wsName := os.Args[2]
+	// Default: remove a whole project, every workstream of it.
+	args, dryRun := extractFlag(os.Args, "--dry-run")
+	if len(args) != 3 {
+		fmt.Fprintf(os.Stderr, "Usage: crew rm <project> [--dry-run]\n")
+		os.Exit(1)
+	}
+	wsName := args[2]
 
 	if !workspace.Exists(wsName) {
-		fmt.Fprintf(os.Stderr, "Error: workspace '%s' not found\n", wsName)
+		fmt.Fprintf(os.Stderr, "Error: project '%s' not found\n", wsName)
 		os.Exit(1)
+	}
+	if dryRun {
+		printRemovalCost(workspace.WorkspaceRemovalCost(wsName))
+		return
 	}
 
 	if ws, err := workspace.Load(wsName); err == nil {
@@ -712,7 +733,19 @@ func cmdRm() {
 		os.Exit(1)
 	}
 
-	fmt.Printf("Removed workspace: %s\n", wsName)
+	fmt.Printf("Removed project: %s\n", wsName)
+}
+
+// rmProjectAmbiguity refuses crew rm project <name> when <name> is also a
+// project with workstreams: since 8.0 "project" is the group, and the old
+// spelling would remove the repo of the same name instead. Each meaning is
+// named so the developer picks.
+func rmProjectAmbiguity(name string) error {
+	ws, err := workspace.Load(name)
+	if err != nil || len(ws.Worktrees) == 0 {
+		return nil
+	}
+	return fmt.Errorf("'%s' is a project with workstreams and a repo — crew rm %s removes the project (every workstream of it), crew rm repo %s removes the repo from the pool", name, name, name)
 }
 
 func cmdRmProject() {
@@ -793,6 +826,9 @@ func cmdAdd() {
 		if os.Args[2] == "repo" && len(os.Args) > 3 && strings.Contains(os.Args[3], "/") {
 			cmdAddRepo()
 			return
+		}
+		if os.Args[2] == "project" {
+			oldWordNote("crew add project", "crew add repo")
 		}
 		cmdAddProject()
 	case "workstream":

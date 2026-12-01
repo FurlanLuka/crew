@@ -434,7 +434,7 @@ func TestGeneratePrompt(t *testing.T) {
 		t.Fatalf("GeneratePrompt: %v", err)
 	}
 
-	if !containsAll(text, "**api** [worktree]", "**web** [worktree]") {
+	if !containsAll(text, "**api** [own copy]", "**web** [own copy]") {
 		t.Error("prompt should list each project with its mode")
 	}
 	if !containsAll(text, "worktree") {
@@ -809,7 +809,7 @@ func TestGeneratePrompt_DirectModeFraming(t *testing.T) {
 	if !containsAll(text, "[direct]", "CAUTION", "NOT isolated") {
 		t.Errorf("direct-mode prompt missing direct framing:\n%s", text)
 	}
-	if strings.Contains(text, "IMPORTANT: `[worktree]`") {
+	if strings.Contains(text, "IMPORTANT: `[own copy]`") {
 		t.Errorf("direct-only workspace should not include worktree framing:\n%s", text)
 	}
 }
@@ -835,7 +835,7 @@ func TestGeneratePrompt_MixedModes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GeneratePrompt: %v", err)
 	}
-	if !containsAll(text, "[direct]", "[worktree]", "CAUTION", "IMPORTANT") {
+	if !containsAll(text, "[direct]", "[own copy]", "CAUTION", "IMPORTANT") {
 		t.Errorf("mixed-mode prompt missing both framings:\n%s", text)
 	}
 }

@@ -18,10 +18,10 @@ dumps the whole tree. Never guess state — run the command.
 
 Every action has a non-interactive form. **Configuration lives on crew's page in the
 browser**: bare `crew` starts crew's server when needed and opens it — Home, then **Set up**
-(projects, workspaces, worktrees, machines, settings, import, a Setup with Claude chat per
+(repos, projects, workstreams, machines, settings, import, a Setup with Claude chat per
 machine) or **Voice OS**. Every form on that page runs one of the commands below and shows
 it, so anything the user did there you can do here. The terminal keeps one interactive view,
-for launching: `crew launch` / `crew <ref>` / `crew dev tui` (pick a worktree, then Claude or
+for launching: `crew launch` / `crew <ref>` / `crew dev tui` (pick a workstream, then Claude or
 an editor on it) — the **user's to run**, not yours, like the commands that replace the
 process (`crew claude`, `crew open`; bare `crew fix` prints when there is no terminal) and
 bare `crew debug` (follows the log). `crew workspace` and `crew project` print the tables
@@ -29,7 +29,7 @@ and point at the page; bare `crew config` is `config show`. Everything below is 
 and `--json` works everywhere; under `--json` progress goes to stderr and stdout is the
 document.
 
-**If you are inside a crew worktree** (`$CREW_REF` is set, or the session opened with a
+**If you are inside a crew workstream** (`$CREW_REF` is set, or the session opened with a
 "## crew" section in its first message): that ref is yours. Servers, env, logs and checks go
 through crew — never start a server by hand, never `-f`.
 
@@ -78,7 +78,7 @@ crew                                                       start crew's server i
 crew [--no-open]                                           prints the link instead: crew is running: <url>
 crew workspace                                             the workspaces table + "configure in the browser: run crew"
 crew project                                               the projects table + the same line
-crew ls workstreams [<project>]                            <ref>\t<repos or folder path>\t<running|stopped>
+crew ls workstreams [<project>]                            <ref>\t<repos, or [<title> · ]folder <path>>\t<running|stopped>
                                                          --json: [{ref, project, workstream, title?, path, repos: [{name, mode}], dev_running, installing, health?, wires}]
 crew ls repos                                              <name>\t<path>\t<remote|->   (= ls projects)
 crew ls backups                                            <id>\t<version>\t<at>\t<size>   --json: [{id, version, at, files, bytes}]
@@ -156,7 +156,10 @@ crew add project --scan                                                         
 crew add project <name> --path=<dir> [--setup=<cmd>] [--env-cmd=<cmd>]           adopts a checkout you already have
 crew add project <name> [--setup=<cmd>] [--env-cmd=<cmd>] [--path=<dir>]         re-run on an existing project updates it
 crew rm project <name> [--keep-clone]                          the clone crew made goes to the trash; an adopted path is left alone
-crew check project <name> [--pull] [--no-smoke] [--wait]        one runner; crew setup status check/<name> watches it
+crew check repo <name> [--pull] [--no-smoke] [--wait]           one runner; crew setup status check/<name> watches it
+crew check repo <name> [--status]
+crew check repo <name> --status
+crew check project <name> [--pull] [--no-smoke] [--wait]        the pre-8.0 spelling of check repo
 crew check project <name> [--status]
 crew check project <name> --status                               --status: <project>\t<none|running|passed|failed>[\t<verdict>][\t<when>][\t<recorded failure>]
 crew dev add <repo> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>]     no --port: a process that does not listen — no $PORT, no URL, smoke = stays alive
@@ -165,7 +168,12 @@ crew dev rm <repo> <server-name>
 crew dev setup <repo> [--apply --port=<port>]               <detected|added>\t<name>\t<command>
 ```
 
-- Project names: `a-z 0-9 -`, and not `worktree`, `workspace`, `url`, `host`, `port` — they
+- **Since 8.0 these are repos.** `add project`, `rm project`, `ls projects` and `check project`
+  are the pre-8.0 spellings of `add repo`, `rm repo`, `ls repos` and `check repo` — the same
+  commands, with a one-line note at a terminal. `crew rm project <name>` is refused when
+  `<name>` is also a project with workstreams: `crew rm <name>` removes that project, `crew rm
+  repo <name>` the repo.
+- Repo names: `a-z 0-9 -`, and not `worktree`, `workspace`, `url`, `host`, `port` — they
   are token words.
 - **A project is its git remote.** The default is a **git URL** (`git@…`, `https://…`,
   `ssh://…`, `file://…` — the full URL, never `owner/repo`): cloned into
@@ -313,7 +321,7 @@ crew restore [<backup>] [--version=<v>] [--dry-run] [--yes] [--wait]   Restore <
 crew add workspace <name> [<project> ...] [--direct] [--wait]     <project>\t<added|failed>\t<worktree|direct>\t<detail>
 crew rm workspace <workspace> <project> [--dry-run]                remove a project from a workspace
                                                                    --dry-run: <ref>\t<project>\t<path>\t<n> uncommitted\t<n> commits not on the base\t<size>
-crew rm <project>                                                the whole workspace, every worktree
+crew rm <project> [--dry-run]                                    Removed project: <project>   the whole project, every workstream; --dry-run lists what it takes
 crew add worktree <workspace>/<name> [--pull] [--no-install] [--no-smoke] [--wait]
 crew duplicate <project>[/<workstream>] <new-workstream> [--no-install] [--no-smoke] [--wait]
 crew rename worktree <workspace>/<worktree> <new-name>            Renamed <workspace>/<worktree> → <workspace>/<new-name>   --json: {from, to, warnings: []}
@@ -443,7 +451,13 @@ install, no ports; servers and installs belong to the main session). It is `<ref
 `not_started`, `working`, `waiting` (on something outside), `needs_you` (blocked on the
 developer), `done`. A task opened from another workstream's session reports back there as a done
 task when it closes; a report starts nothing. A task session has `CREW_TASK=<ref>#<n>` and cannot
-change its own `--budget`, `--rounds` or `--spent-run`. A sender on another machine is
+change its own `--budget`, `--rounds`, `--spent-run`, `--about`, `--reported` or `--attached` — a
+nudge, not a boundary (the agent could edit the file). Text limits: title 200 characters, summary
+1000, body 20000, fact label 40, value 300, 20 facts; a title or fact is one line. A round is a
+fresh start: `task start --resume` (the next words after an idle release) counts none. While
+Voice OS has a task's session open (`task set --attached=<pid>`), `task close`, `rm workstream`,
+`rm <project>` and `rename workstream` refuse: "<ref>#<n> has a session open in Voice OS — stop
+it there first". A sender on another machine is
 `<machine>:<ref>`: Voice OS on the main machine delivers that report (`task add … --about --done`,
 the same closing never twice) and marks it delivered (`task set --reported`).
 
@@ -452,12 +466,12 @@ crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>
                                                                    <ref>#<n>\t<status>\t<title>   --json: the task
 crew task ls [<ref>] [--all]                                       <ref>#<n>\t<status|closed>\t<title>\t<summary|->   --json: [task]
 crew task show <ref>#<n>                                           <ref>#<n>  <title> and its status block
-crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported]
-                                                                   Updated <ref>#<n>: <status>
-crew task start <ref>#<n> --owner=<pid> [--session=<id>]           Started <ref>#<n>: Working   (refused while a live run holds it, or at a limit)
-crew task stop <ref>#<n> [--idle]                                  Stopped <ref>#<n>: <status>
+crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported] [--attached=<pid>|--detached]
+                                                                   Updated <ref>#<n>: <status>   (a closed task takes --reported / --detached alone)
+crew task start <ref>#<n> --owner=<pid> [--resume] [--session=<id>]   Started <ref>#<n>: Working   (refused while a live run holds it, or at a limit)
+crew task stop <ref>#<n> [--idle] [--run=<id>]                     Stopped <ref>#<n>: <status>   (--run: only that claim; --json adds released)
 crew task hand <ref>#<n>                                           Task <ref>#<n> hands its work over: … (--json: {text, task})
-crew task close <ref>#<n>                                          Closed <ref>#<n>, the branches deleted and kept, and where it reported   --json: {task, deleted_branches, kept_branches, reported}
+crew task close <ref>#<n>                                          Closed <ref>#<n>, the branches deleted and kept, and where it reported   --json: {task, deleted_branches, kept_branches, reported, undelivered}
 crew task reopen <ref>#<n>                                         Reopened <ref>#<n>: Not started
 crew task worktree create|remove                                   create: <folder>   (a task session's WorktreeCreate/WorktreeRemove hook: JSON on stdin, CREW_TASK set)
 crew tool add <name> --prompt=<text>|-                             Added tool <name>

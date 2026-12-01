@@ -38,7 +38,10 @@ until it restarts.
   (`pool.go`): `PoolRemovalAllowed` (in no workstream — `WorkstreamsWith` names them, each
   with its `crew rm repo <ref> <repo>` — no check kept; always, `--keep-clone` included) → `project.Remove` → a crew-owned clone to the trash unless kept, an adopted
   path never moved; `PoolRemovalLine` is the one wording, printed by the CLI (the page shows it).
-  `--purge` still parses (a note, then the default). `trash.Put` accepts `WorkspacesDir`
+  `--purge` still parses (a note, then the default). `rm project <name>` (the pre-8.0 spelling of
+  `rm repo <name>`) is refused when `<name>` is also a project with workstreams
+  (`rmProjectAmbiguity`, naming `crew rm <name>` and `crew rm repo <name>`); bare `crew rm
+  <project> [--dry-run]` removes a project (`WorkspaceRemovalCost` for the dry run). `trash.Put` accepts `WorkspacesDir`
   or `ProjectsDir`.
 - **Project** — `workspace.Workspace{Name, LegacyProjects, Worktrees}` in
   `~/.crew/workspaces/<project>.json`: only the name its workstreams are grouped under. It
@@ -224,7 +227,7 @@ until it restarts.
   prompts), `migrate --yes`, `uninstall --yes`, `debug --tail=N`, `dev logs --lines=N`,
   `dev check`, `import --plan|project|workspace|--all` (`-` = stdin), `setup status [--wait]`, `setup
   logs --lines=N`, `add project --scan`, `add binding … --dry-run`, `ls bindings --preview`,
-  `ls bases`, `rm worktree|workspace … --dry-run`, `check project --status`, `update --check`,
+  `ls bases`, `rm worktree|workspace … --dry-run`, `check repo --status`, `update --check`,
   `export -` (stdout); every creating command returns at once and takes `--wait`. `human` (`main.go`) is where
   progress and narration go: stdout normally, stderr under `--json` (and under `fix
   --print`) so the document on stdout stays parseable. Empty lists marshal as `[]`, never
@@ -235,7 +238,7 @@ until it restarts.
   namespace; commits not on the base are counted into the debug log and stay in the reflog),
   and a detached `rm -rf` clears the trash — a full build in a checkout can be 100+ GB. `main` sweeps leftovers on every start; Settings shows the size and
   can empty it.
-- **Check** — `crew check project <name>` proves a project reproduces from nothing: the
+- **Check** — `crew check repo <name>` (`check project`, its pre-8.0 spelling) proves a repo reproduces from nothing: the
   target `check/<name>` (`CheckWorkspace` is reserved in `Create` only, so `ParseRef`
   passes), checkout at `~/.crew/workspaces/check/<name>/<name>`, slug `check--<name>`,
   record `~/.crew/checks/<name>.json` = `Check{project, at, worktree}` with the `Worktree`
@@ -253,14 +256,17 @@ until it restarts.
   keeps the target locked with its evidence; `RemoveWorktree("check", name)` →
   `RemoveCheck`. `Addressable(ref)` is what the `crew <ref>` shortcut asks.
 - **Tasks** — `internal/task` (data, pure rules, scratch git; never imports `workspace`) +
-  `workspace/tasks.go` (what needs the workstream's repos) + `cmd_task.go`. One file per
+  `workspace/tasks.go` (what needs the workstream's repos) + `cmd_task.go` (`cmd_task_flags.go` the flag reading, `cmd_task_hook.go` the hook). One file per
   workstream `~/.crew/tasks/<slug>.json` `{next, tasks}` under flock (`task.Update`); a task is
   `<ref>#<n>` (`ParseTaskRef`, numbers never reused) with a random 6-hex `id` naming its copy
   `~/.crew/tasks/scratch/<id>/<repo>` (a git worktree of every member from the main checkout's
   HEAD on `task/<id>`; nothing else — no `.env`, install or ports; `MakeScratch` rolls back a
   partial copy; a repo-less workstream works in its `Dir`). Rules in `rules.go`, table-tested:
   `SetStatus` (closed only reopens), `Claim` (a live owner's run, budget = `Spent+Run` vs
-  `Limit`, rounds → refused, a limit sets `needs_you`), `Release`/`Reconcile` (a dead owner →
+  `Limit`, rounds → refused, a limit sets `needs_you`; a `resume` claim counts no round and only
+  the budget stops it), `Apply` (one `crew task set` edit, whole or not at all: a closed task takes
+  only `Reported`/detach, text over `Limits` — `limits.go`, the numbers of
+  `voiceos/test/fixtures/shared/task-limits.json` — refused; `ReportTitle` truncates), `Release`/`Reconcile` (a dead owner →
   needs_you "Interrupted", run on every read), `Close` (a `From` sender owes a `Report`),
   `BranchesToDelete` (all, unless handed — then only merged ones), `HandOver`. `CloseTask`
   trashes the copy, deletes branches by that rule and delivers the report as a done task
@@ -269,8 +275,11 @@ until it restarts.
   (stdin JSON, task from `CREW_TASK`, create prints the folder; contract pinned by
   `voiceos/test/fixtures/shared/task-hook.json`); Voice OS runs create itself (stdin `{}`) before a
   task's Claude starts and starts it in that folder — never the real checkouts; a failure refuses
-  the start and releases the claim. Voice OS holds a task's claim only while a turn runs: an idle turn end is `crew task stop --idle` (a task left Working → needs_you, waiting for words) and the next words claim again, so `--rounds` counts turns. Under `CREW_TASK`, `--budget`, `--rounds`,
-  `--spent-run` are refused. Removing a workstream closes its tasks first (`closeTasksOf`),
+  the start and releases the claim. Voice OS holds a task's claim only while a turn runs: an idle turn end is `crew task stop --idle` (a task left Working → needs_you, waiting for words) and the next words claim again with `crew task start --resume`, so `--rounds` counts fresh starts, never turns; `task stop --run=<id>` releases only that claim. `--attached=<pid>` marks the Voice OS worker holding the task's session open (`--detached` clears it; a dead pid counts as detached): `task close`, `rm workstream`/`rm <project>` (`refuseRunningTasks`) and `rename workstream` refuse while it is alive. Under `CREW_TASK`, `--budget`, `--rounds`,
+  `--spent-run`, `--about`, `--reported` and `--attached` are refused (`taskSetRefusal`, pure). That
+  is an accepted risk, a nudge and not a boundary: the agent's own session could edit the task file
+  directly; nothing crew enforces is built on it. A report is left once per closing (`AboutClosed`,
+  `FindReport`); a local sender that is gone settles the report and the close says so. Removing a workstream closes its tasks first (`closeTasksOf`),
   rename moves the file, `rm repo` refuses while a copy of it exists (`ScratchCopiesOf`),
   housekeeping sweeps task files of gone workstreams and unrecorded copies older than an hour,
   restore trashes every copy. `trash.Put` accepts `config.ScratchDir()`.
@@ -396,7 +405,7 @@ until it restarts.
   (`audio-session.ts`) and the speech player wakes or remakes its context, logging under `speech`,
   `PhoneSession` (`AskDock`/`DenialSheet` as the stream's last children, `PhoneQueue`'s "N queued"
   row and sheet under it), `PhoneMore` (⋯, built on
-  `SessionPanels`, shared with `Cockpit`), `PhoneBar` (mode sheet left; words or a box in the
+  `SessionExtras`, shared with `Cockpit`), `PhoneBar` (mode sheet left; words or a box in the
   middle; hold mic for push, send for dictation and text, nothing for the always-listening modes),
   `InstallGuide` (a `/phone/` link not standalone: iOS steps or Android's install prompt). The
   `text` input mode (`INPUT_MODES`, "Text only") has no mic or stream, and a server `listen_off`
@@ -540,7 +549,7 @@ crew/
   main.go              dispatch, mustResolve, the add|rm|ls noun trio (old words as aliases)
   cmd_workstream.go    add|rm|ls workstream(s), add|rm repo, oldWordNote
   cmd_worktree.go      the worktree aliases, binding/override/setup/verify/fix cmds, landOn
-  cmd_task.go          crew task …         cmd_tool.go       crew tool …
+  cmd_task*.go         crew task … (+ _flags, _hook)          cmd_tool.go  crew tool …
   cmd_upgrade.go       the 8.0 migration trigger, crew backup, ls backups
   cmd_restore.go       crew restore, crew _restore          cmd_chat.go   crew chat (folder workstreams)
   cmd_dev.go           crew dev …          cmd_migrate.go    crew migrate

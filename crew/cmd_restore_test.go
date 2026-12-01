@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
@@ -304,5 +305,21 @@ func TestPlanRestore_RefusesFlat(t *testing.T) {
 	m, _ := backup.Take("7.0.6", nil)
 	if _, err := planRestore(m, ""); err == nil || !strings.Contains(err.Error(), "old") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// A backup an older crew took with no binaries plans "binaries": [] — the
+// page reads restore --dry-run --json.
+func TestPlanRestore_NoBinariesIsEmptyList(t *testing.T) {
+	cliConfig(t)
+	m, _ := backup.Take("7.0.6", nil)
+	m.Binaries = nil
+	plan, err := planRestore(m, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(plan)
+	if !strings.Contains(string(data), `"binaries":[]`) {
+		t.Errorf("plan %s", data)
 	}
 }

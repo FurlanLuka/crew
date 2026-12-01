@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Observation } from '../shared/protocol.js';
 import { configureLog } from '../log.js';
 import { createLineDecoder, encodeLine, parseMainLine, parseRemoteLine } from './protocol.js';
@@ -149,6 +151,34 @@ describe('parseRemoteLine', () => {
 					? parsed.message.snapshot.worktrees[0]?.tasks?.map((listed) => listed.n)
 					: null,
 			).toEqual([3]);
+		});
+
+		it("a task at every one of crew's limits (the shared fixture) → it crosses whole", () => {
+			const limits = JSON.parse(
+				readFileSync(
+					join(import.meta.dir, '..', '..', 'test', 'fixtures', 'shared', 'task-limits.json'),
+					'utf8',
+				),
+			) as Record<'title' | 'summary' | 'body' | 'factLabel' | 'factValue' | 'facts', number>;
+			const full = {
+				...task,
+				title: 't'.repeat(limits.title),
+				summary: 's'.repeat(limits.summary),
+				body: 'b'.repeat(limits.body),
+				facts: Array.from({ length: limits.facts }, (_, at) => ({
+					label: `${at}`.padEnd(limits.factLabel, 'l'),
+					value: 'v'.repeat(limits.factValue),
+				})),
+			};
+			const parsed = parseRemoteLine(
+				helloWith([{ ...workstream, root: '/home/dev/store', tasks: [full] }]),
+			);
+
+			expect(
+				parsed.ok && parsed.message.type === 'hello'
+					? parsed.message.snapshot.worktrees[0]?.tasks
+					: null,
+			).toEqual([full as never]);
 		});
 
 		it('a 7.x remote (no root, no tasks in its listing) → its snapshot reads as before', () => {

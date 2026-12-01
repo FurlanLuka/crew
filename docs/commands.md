@@ -271,13 +271,13 @@ List workstreams, repos, bindings, overrides, a project's base branches or backu
 
 ### `crew ls workstreams`
 
-Every workstream, or one project's: its ref, its repos (direct ones marked) or, for a folder workstream, its folder, and whether its dev servers run. --json adds the title, the path, each repo with its mode, whether a setup runner is installing, the recorded health and the binding wires between its repos.
+Every workstream, or one project's: its ref, its repos (direct ones marked) or, for a folder workstream, its folder (after its title when it has one — a plain session, chat/<id>, is known by its given name), and whether its dev servers run. --json adds the title, the path, each repo with its mode, whether a setup runner is installing, the recorded health and the binding wires between its repos.
 
 ```
 crew ls workstreams [<project>]
 ```
 
-Output: `<ref>\t<repos or folder path>\t<running|stopped>`
+Output: `<ref>\t<repos, or [<title> · ]folder <path>>\t<running|stopped>`
 
 --json: [{ref, project, workstream, title?, path, repos: [{name, mode}], dev_running, installing, health?, wires}]
 
@@ -807,11 +807,15 @@ crew dev tui store-front/wrk1
 
 ## `crew rm`
 
-Remove a workstream, a repo from a workstream or from the pool, a binding or an override. Bare crew rm <project> removes a project with every workstream of it (stops dev servers, checkouts to the trash, the record).
+Remove a workstream, a repo from a workstream or from the pool, a binding or an override. Bare crew rm <project> removes a project with every workstream of it (stops dev servers, checkouts to the trash, the record); refused while a task of it runs or has its session open in Voice OS.
 
 ```
-crew rm <project>
+crew rm <project> [--dry-run]
 ```
+
+Output: `Removed project: <project>`
+
+- `--dry-run` — Remove nothing; list every checkout of every workstream it would take with its uncommitted files, commits not on the base and size. --json as rm workstream --dry-run
 
 ```bash
 crew rm feature-auth
@@ -845,15 +849,17 @@ crew rm repo <project>/<workstream> <repo> [--dry-run]
 Output: `--dry-run: <ref>\t<project>\t<path>\t<n> uncommitted\t<n> commits not on the base\t<size>`
 
 - `--dry-run` — Remove nothing; print what the checkout holds. --json as rm workstream --dry-run
+- `--keep-clone` — The pool form (no slash): remove the pool entry but leave crew's clone where it is
 
 ```bash
 crew rm repo store-front/main signals
 crew rm repo store-front/main signals --dry-run
+crew rm repo signals --keep-clone
 ```
 
 ### `crew rm project`
 
-Remove a repo (crew rm repo <name> is the same command) from the global pool, and with it the clone crew made under ~/.crew/projects (to the trash — never a path of yours, which is left alone and said so). Refused while any workspace lists the project or a check of it is kept — the workspace names it, and every worktree is a git worktree off that clone: crew rm workspace <ws> <name> first.
+The pre-8.0 spelling of crew rm repo <name>, kept working: a repo out of the global pool, and with it the clone crew made under ~/.crew/projects (to the trash — never a path of yours, which is left alone and said so). Refused while any workstream has the repo or a check of it is kept — every checkout is a git worktree off that clone: crew rm repo <project>/<workstream> <name> first. Since 8.0 a project is the group of workstreams, so when <name> is also a project with workstreams this is refused, naming crew rm <name> (the project) and crew rm repo <name> (the repo).
 
 ```
 crew rm project <name> [--keep-clone]
@@ -934,7 +940,7 @@ crew rename workstream <project>/<workstream> <new-name>
 
 ### `crew rename workstream`
 
-Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, on a check target, and when the new name or a branch it would take already exists. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.
+Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, while a task of it runs or has its session open in Voice OS, on a check target, and when the new name, a branch it would take or a task file under the new name already exists. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.
 
 ```
 crew rename workstream <project>/<workstream> <new-name>
@@ -1070,7 +1076,9 @@ A workstream's tasks: notes, or agents that work beside its main session in a th
 
 A task's scratch copy is a git worktree of every repo of the workstream from the main checkout's HEAD, under ~/.crew/tasks/scratch/<id> — no .env, no install, no ports: servers and installs belong to the main session. A workstream with no repos works in its folder.
 
-A task session has CREW_TASK=<ref>#<n>; under it --budget, --rounds, --spent-run, --about and --reported are refused.
+A task session has CREW_TASK=<ref>#<n>; under it --budget, --rounds, --spent-run, --about, --reported and --attached are refused. A nudge, not a boundary: the agent could edit the task file itself.
+
+Text limits (the same as Voice OS's, voiceos/test/fixtures/shared/task-limits.json): title 200 characters, summary 1000, body 20000, fact label 40, fact value 300, 20 facts; a title or a fact is one line.
 
 ### `crew task add`
 
@@ -1082,7 +1090,7 @@ crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>
 
 Output: `<ref>#<n>\t<status>\t<title>`
 
---json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, from, about, about_closed, handed, report, created, updated, closed}
+--json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, attached, from, about, about_closed, handed, report, created, updated, closed}
 
 --about … --done is a report Voice OS on the main machine delivers from a task closed on another machine: a done task about it. --about-closed is when that task closed; the same closing delivered again returns the report already there.
 
@@ -1126,10 +1134,10 @@ crew task show store-front/main#3 --json
 
 ### `crew task set`
 
-Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it. --reported records that a closed task's report to another machine was delivered (Voice OS on the main machine), the one change a closed task takes.
+Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it. --reported records that a closed task's report to another machine was delivered (Voice OS on the main machine). --attached=<pid> is the Voice OS worker that has the task's session open (cleared with --detached): close, removal and rename wait for it. A closed task takes --reported and --detached alone; with anything else the whole change is refused. -- ends the flags.
 
 ```
-crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported]
+crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported] [--attached=<pid>|--detached]
 ```
 
 Output: `Updated <ref>#<n>: <status>`
@@ -1141,10 +1149,10 @@ crew task set store-front/main#3 --budget=10
 
 ### `crew task start`
 
-Claim a run of the task for the process that runs it (--owner, required: Voice OS's worker): refused while a live run holds it, and at its budget or round limit (which sets it to needs_you, saying why). Counts the round.
+Claim a run of the task for the process that runs it (--owner, required: Voice OS's worker): refused while a live run holds it, and at its budget or round limit (which sets it to needs_you, saying why). A fresh start counts a round; --resume (the developer's next words after an idle release) claims again without one, stopped only by the budget.
 
 ```
-crew task start <ref>#<n> --owner=<pid> [--session=<id>]
+crew task start <ref>#<n> --owner=<pid> [--resume] [--session=<id>]
 ```
 
 Output: `Started <ref>#<n>: Working`
@@ -1158,12 +1166,13 @@ crew task start store-front/main#3 --owner=4242
 End the current run: its spend counted, the claim released. A task still Working — its agent never set where it got to — becomes Needs you (stopped before it finished; with --idle, its turn ended and it waits for words, which is how Voice OS releases a task between turns); any other status stays.
 
 ```
-crew task stop <ref>#<n> [--idle]
+crew task stop <ref>#<n> [--idle] [--run=<id>]
 ```
 
 Output: `Stopped <ref>#<n>: <status>`
 
 - `--idle` — Its turn ended and it waits for words: the next words claim a new run
+- `--run=<id>` — Release only when the current claim is that run; else change nothing and succeed. --json then adds released: true|false to the task
 
 ```bash
 crew task stop store-front/main#3
@@ -1186,7 +1195,7 @@ crew task hand store-front/main#3
 
 ### `crew task close`
 
-Finish a task (refused while it runs): Done, its scratch copy to the trash, task/<id> deleted in each repo unless handed and not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS). A report starts nothing.
+Finish a task (refused while it runs or Voice OS has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless handed and not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.
 
 ```
 crew task close <ref>#<n>
@@ -1194,7 +1203,7 @@ crew task close <ref>#<n>
 
 Output: `Closed <ref>#<n>, the branches deleted and kept, and where it reported`
 
---json: {task, deleted_branches, kept_branches, reported}
+--json: {task, deleted_branches, kept_branches, reported, undelivered}
 
 ```bash
 crew task close store-front/main#3
@@ -1348,10 +1357,23 @@ crew import - --plan --json < crew.json
 
 ## `crew check`
 
-Prove a project reproduces from nothing, before it joins a workspace.
+Prove a repo reproduces from nothing, before a workstream takes it.
 
 ```
-crew check project <name> [--status]
+crew check repo <name> [--status]
+```
+
+### `crew check repo`
+
+The 8.0 name of crew check project, the same command: a fresh checkout of the repo's canonical clone through the setup runner as check/<repo>.
+
+```
+crew check repo <name> [--pull] [--no-smoke] [--wait] | crew check repo <name> --status
+```
+
+```bash
+crew check repo signals --wait
+crew check repo signals --status --json
 ```
 
 ### `crew check project`
@@ -1705,7 +1727,7 @@ crew server debug-notes show 3 --around=2m --json
 
 ### `crew server notes`
 
-Your own notes said to Voice OS ("note for store front: …"), one list per workspace. Bare, the general notes; a workspace is named as Voice OS names it (any case, spaces become dashes); --all lists every workspace's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.
+Your own notes said to Voice OS ("note for store front: …"), one list per project. Bare, the general notes; a project is named as Voice OS names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.
 
 ```
 crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]

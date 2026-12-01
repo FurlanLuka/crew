@@ -1,9 +1,11 @@
 package backup
 
 import (
+	"encoding/json"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
@@ -31,6 +33,9 @@ func TestKeeps(t *testing.T) {
 		"debug.log":                          false,
 		"setup/speak--main/speak-api.json":   true,
 		"chats.json":                         true,
+		"tasks/.speak--main.json.123456":     false,
+		"voiceos/.active.json.abc":           false,
+		"voiceos/view.json.tmp":              false,
 	} {
 		isDir := filepath.Ext(rel) == "" && rel != "trash/1-x" && rel != "bin/voiceos"
 		if got := Keeps(rel, isDir); got != want {
@@ -85,5 +90,58 @@ func TestTake_CopiesStateAndBinariesOnly(t *testing.T) {
 	}
 	if _, err := Read("../x"); err == nil {
 		t.Error("a path in the id should be refused")
+	}
+}
+
+// Two backups in one second get their own folders, and a failed second one
+// leaves the first alone.
+func TestTake_SameSecondGetsItsOwnFolder(t *testing.T) {
+	config.ConfigDir = t.TempDir()
+	os.WriteFile(filepath.Join(config.ConfigDir, "projects.json"), []byte("[]"), 0o644)
+	first, err := Take("8.0.0", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The second walks into an unreadable folder and fails.
+	bad := filepath.Join(config.ConfigDir, "voiceos")
+	os.MkdirAll(filepath.Join(bad, "x"), 0o755)
+	os.Chmod(bad, 0o000)
+	t.Cleanup(func() { os.Chmod(bad, 0o755) })
+	if _, err := Take("8.0.0", nil); err == nil {
+		t.Fatal("a walk that cannot read a folder should fail")
+	}
+	os.Chmod(bad, 0o755)
+	if _, err := Read(first.ID); err != nil {
+		t.Fatalf("the first backup is gone: %v", err)
+	}
+	second, err := Take("8.0.0", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.ID == first.ID {
+		t.Errorf("both backups are %s", first.ID)
+	}
+	a, _ := claimID("20260101-000000-8.0.0")
+	b, _ := claimID("20260101-000000-8.0.0")
+	if a != "20260101-000000-8.0.0" || b != "20260101-000000-8.0.0-2" {
+		t.Errorf("claimed %s then %s", a, b)
+	}
+}
+
+// A backup with no binaries says [] — restore --dry-run --json prints it.
+func TestTake_EmptyListsAreEmptyNotNull(t *testing.T) {
+	config.ConfigDir = t.TempDir()
+	m, err := Take("8.0.0", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(m)
+	if strings.Contains(string(data), "null") {
+		t.Errorf("manifest %s", data)
+	}
+	os.WriteFile(filepath.Join(Dir(), m.ID, manifestName), []byte(`{"id":"`+m.ID+`","binaries":null,"files":null}`), 0o600)
+	read, _ := Read(m.ID)
+	if read.Binaries == nil || read.Files == nil {
+		t.Errorf("read %+v", read)
 	}
 }

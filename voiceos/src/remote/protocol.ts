@@ -14,7 +14,7 @@ import type {
 } from '../shared/protocol.js';
 import type { HandsEffect } from './mapping.js';
 import type { SetupCommand } from '../crew/commands.js';
-import { TASK_STATUSES, type TaskInfo } from '../shared/tasks.js';
+import { TASK_LIMITS, TASK_STATUSES, type TaskInfo } from '../shared/tasks.js';
 import { createLogger } from '../log.js';
 
 const log = createLogger('remote');
@@ -172,10 +172,11 @@ const looseObject = z.object({}).passthrough();
 const taskSchema = looseObject.extend({
 	n: z.number().int().positive(),
 	id: z.string().max(40),
-	title: z.string().max(2000),
+	// crew's own limits: a task it kept always crosses.
+	title: z.string().max(TASK_LIMITS.title),
 	status: z.enum(TASK_STATUSES),
-	body: z.string().max(100_000).optional(),
-	summary: z.string().max(4000).optional(),
+	body: z.string().max(TASK_LIMITS.body).optional(),
+	summary: z.string().max(TASK_LIMITS.summary).optional(),
 	budget: looseObject.extend({ spent: z.number() }),
 	rounds: looseObject.extend({ count: z.number() }),
 	report: z.object({ to: z.string().max(400), pending: z.boolean() }).optional(),

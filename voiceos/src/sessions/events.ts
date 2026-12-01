@@ -37,6 +37,7 @@ export interface RawMessage {
 	patch?: { status?: string; is_backgrounded?: boolean };
 	content?: string;
 	total_cost_usd?: number;
+	queued_turn_count?: number;
 	is_error?: boolean;
 	rate_limit_info?: { rateLimitType?: string; utilization?: number; resetsAt?: number };
 	// system/status: 'compacting' while the context is compacted, null when that ends.
@@ -391,6 +392,9 @@ export const mapMessage = (
 					costUsd: message.total_cost_usd ?? 0,
 					text: readString(message.result),
 					...(message.subtype === 'error_max_budget_usd' ? { isBudgetSpent: true as const } : {}),
+					...(typeof message.queued_turn_count === 'number'
+						? { queuedSends: message.queued_turn_count }
+						: {}),
 				},
 			];
 

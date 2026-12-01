@@ -5,7 +5,7 @@
 
 import { MAX_NAME_LENGTH } from '../state/names.js';
 import { z } from 'zod';
-import { TASK_STATUSES } from '../shared/tasks.js';
+import { TASK_LIMITS, TASK_STATUSES } from '../shared/tasks.js';
 
 const MINUTE = 60_000;
 const READ_MS = 30_000;
@@ -13,17 +13,22 @@ const WRITE_MS = 2 * MINUTE;
 const LONG_MS = 10 * MINUTE;
 
 // A positional argument: never empty, never a flag, never a second line.
-const word = z
-	.string()
-	.min(1)
-	.max(500)
-	.refine((value) => !value.startsWith('-') && !/[\0\n\r]/.test(value), 'not a plain argument');
+const plainArgument = (max: number) =>
+	z
+		.string()
+		.min(1)
+		.max(max)
+		.refine((value) => !value.startsWith('-') && !/[\0\n\r]/.test(value), 'not a plain argument');
 
 // A flag's value: may be empty (an empty --setup= clears it) but never a second line.
-const flagValue = z
-	.string()
-	.max(4000)
-	.refine((value) => !/[\0\n\r]/.test(value), 'one line only');
+const oneLine = (max: number) =>
+	z
+		.string()
+		.max(max)
+		.refine((value) => !/[\0\n\r]/.test(value), 'one line only');
+
+const word = plainArgument(500);
+const flagValue = oneLine(4000);
 
 const lines = z.number().int().min(1).max(1000);
 // crew dev add --port=0: a server that does not listen — how a rename clears the port it had.
@@ -34,9 +39,16 @@ const stdinText = z.string().min(1).max(5_000_000);
 
 // A status-block line: crew splits label from value at the first '='.
 const taskFact = z.object({
-	label: flagValue.refine((value) => value.trim() !== '' && !value.includes('='), 'a label'),
-	value: flagValue,
+	label: oneLine(TASK_LIMITS.factLabel).refine(
+		(value) => value.trim() !== '' && !value.includes('='),
+		'a label',
+	),
+	value: oneLine(TASK_LIMITS.factValue),
 });
+const taskFacts = z.array(taskFact).max(TASK_LIMITS.facts);
+const taskTitle = plainArgument(TASK_LIMITS.title);
+const taskSummary = oneLine(TASK_LIMITS.summary);
+const taskBody = stdinText.max(TASK_LIMITS.body);
 
 const variant = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
 	z.strictObject({ type: z.literal(type), ...shape });
@@ -250,31 +262,37 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('task_ls', { ref: word.optional(), all: z.boolean().optional() }),
 	variant('task_add', {
 		ref: word,
-		title: word,
-		body: stdinText.optional(),
+		title: taskTitle,
+		body: taskBody.optional(),
 		from: word.optional(),
 		about: word.optional(),
 		about_closed: word.optional(),
-		summary: flagValue.optional(),
-		facts: z.array(taskFact).max(50).optional(),
+		summary: taskSummary.optional(),
+		facts: taskFacts.optional(),
 		done: z.literal(true).optional(),
 	}),
 	variant('task_set', {
 		ref: word,
 		status: z.enum(TASK_STATUSES).optional(),
-		summary: flagValue.optional(),
-		facts: z.array(taskFact).max(50).optional(),
+		summary: taskSummary.optional(),
+		facts: taskFacts.optional(),
 		session: word.optional(),
 		spent_run: z.number().nonnegative().optional(),
 		reported: z.literal(true).optional(),
+		// Its session is open in Voice OS (this pid's), or no longer: crew refuses a close meanwhile.
+		attached: z.number().int().positive().optional(),
+		detached: z.literal(true).optional(),
 	}),
 	variant('task_start', {
 		ref: word,
 		owner: z.number().int().positive(),
 		session: word.optional(),
+		// A claim again after an idle release: the same run goes on, no round counted.
+		resume: z.literal(true).optional(),
 	}),
 	// idle: its turn ended and it waits for words (released between turns), not stopped by someone.
-	variant('task_stop', { ref: word, idle: z.literal(true).optional() }),
+	// run: only that claim is released; another's is left alone.
+	variant('task_stop', { ref: word, idle: z.literal(true).optional(), run: word.optional() }),
 	variant('task_hand', { ref: word }),
 	variant('task_close', { ref: word }),
 	variant('task_reopen', { ref: word }),
@@ -305,6 +323,10 @@ const crossFieldRefusal = (command: SetupCommand): string | null => {
 		}
 
 		return command.name || command.url ? null : 'a name or a url';
+	}
+
+	if (command.type === 'task_set' && command.attached && command.detached) {
+		return 'attached and detached: one or the other';
 	}
 
 	return null;
@@ -614,8 +636,9 @@ const baseArgv = (command: SetupCommand): string[] => {
 				...flag('setup', command.setup),
 				...flag('env-cmd', command.env_cmd),
 			];
+		// A repo out of the pool: rm project is refused when the name is also a project's (8.0).
 		case 'rm_project':
-			return ['rm', 'project', command.name, ...when(command.keep_clone, '--keep-clone')];
+			return ['rm', 'repo', command.name, ...when(command.keep_clone, '--keep-clone')];
 		case 'dev_add':
 			return [
 				'dev',
@@ -821,6 +844,8 @@ const baseArgv = (command: SetupCommand): string[] => {
 				...flag('session', command.session),
 				...flag('spent-run', command.spent_run),
 				...when(command.reported, '--reported'),
+				...flag('attached', command.attached),
+				...when(command.detached, '--detached'),
 			];
 		case 'task_start':
 			return [
@@ -828,10 +853,17 @@ const baseArgv = (command: SetupCommand): string[] => {
 				'start',
 				command.ref,
 				`--owner=${command.owner}`,
+				...when(command.resume, '--resume'),
 				...flag('session', command.session),
 			];
 		case 'task_stop':
-			return ['task', 'stop', command.ref, ...when(command.idle, '--idle')];
+			return [
+				'task',
+				'stop',
+				command.ref,
+				...when(command.idle, '--idle'),
+				...flag('run', command.run),
+			];
 		case 'task_hand':
 		case 'task_close':
 		case 'task_reopen':

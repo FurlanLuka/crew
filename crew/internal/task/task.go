@@ -125,7 +125,10 @@ type Task struct {
 	Scratch *Scratch `json:"scratch,omitempty"`
 	Session string   `json:"session,omitempty"`
 	Run     *Run     `json:"run,omitempty"`
-	From    string   `json:"from,omitempty"`
+	// Attached is the Voice OS worker that has the task's session open, set
+	// while it runs: close, removal and rename wait for it to go.
+	Attached int    `json:"attached,omitempty"`
+	From     string `json:"from,omitempty"`
 	// About is the task a report is of: a done task crew left in the
 	// sender's workstream when the one it opened closed. It owes no report.
 	About string `json:"about,omitempty"`
@@ -243,22 +246,21 @@ func Remove(slug dev.Slug) error {
 	return nil
 }
 
-// UsedID reports whether any task file records id — a closed task's kept
-// branch is task/<id> too, so a new task never takes an id once used.
-func UsedID(id string) bool {
+// UsedIDs is every id a task file records — a closed task's kept branch is
+// task/<id> too, so a new task never takes an id once used. An unreadable
+// file is an error naming it: its ids are unknown, so none can be called free.
+func UsedIDs() (map[string]bool, error) {
+	used := map[string]bool{}
 	for _, slug := range Slugs() {
 		f, err := Load(slug)
 		if err != nil {
-			// Unreadable: its ids are unknown, so none is free.
-			return true
+			return nil, fmt.Errorf("task file %s is unreadable, so a new task id cannot be checked against it: %w", Path(slug), err)
 		}
 		for _, t := range f.Tasks {
-			if t.ID == id {
-				return true
-			}
+			used[t.ID] = true
 		}
 	}
-	return false
+	return used, nil
 }
 
 // Slugs is every workstream with a task file.

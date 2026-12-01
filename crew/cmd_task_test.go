@@ -93,17 +93,30 @@ func TestTaskWorktreeHook_Contract(t *testing.T) {
 	}
 }
 
-// A task's own session cannot raise its limits or lower its spend.
-func TestTaskLimits_RefusedUnderCrewTask(t *testing.T) {
-	t.Setenv("CREW_TASK", "store/main#1")
-	var budget float64
-	var rounds int
-	for _, flags := range []map[string][]string{{"budget": {"5"}}, {"rounds": {"3"}}} {
-		if err := readLimits(flags, &budget, &rounds); err == nil {
-			t.Errorf("%v accepted under CREW_TASK", flags)
+// A task's own session cannot raise its limits, lower its spend, fake a
+// report or claim the open session; outside a task every flag passes.
+func TestTaskSetRefusal(t *testing.T) {
+	for _, tt := range []struct {
+		flags  map[string][]string
+		inTask bool
+		refuse bool
+	}{
+		{map[string][]string{"budget": {"5"}}, true, true},
+		{map[string][]string{"rounds": {"3"}}, true, true},
+		{map[string][]string{"spent-run": {"1"}}, true, true},
+		{map[string][]string{"about": {"vm1:a/b#1"}}, true, true},
+		{map[string][]string{"reported": {"true"}}, true, true},
+		{map[string][]string{"attached": {"42"}}, true, true},
+		{map[string][]string{"detached": {"true"}, "summary": {"x"}, "status": {"done"}}, true, false},
+		{map[string][]string{"budget": {"5"}, "rounds": {"3"}, "reported": {"true"}, "attached": {"4"}}, false, false},
+	} {
+		err := taskSetRefusal(tt.flags, tt.inTask)
+		if (err != nil) != tt.refuse {
+			t.Errorf("%v in task %v: %v", tt.flags, tt.inTask, err)
 		}
 	}
-	t.Setenv("CREW_TASK", "")
+	var budget float64
+	var rounds int
 	if err := readLimits(map[string][]string{"budget": {"$5"}, "rounds": {"3"}}, &budget, &rounds); err != nil || budget != 5 || rounds != 3 {
 		t.Errorf("%v %v %v", budget, rounds, err)
 	}
@@ -157,6 +170,10 @@ func TestTaskArgs(t *testing.T) {
 	}
 	if err := checkFlags(flags, "fact", "summary"); err == nil {
 		t.Error("an unknown flag passed")
+	}
+	pos, flags = taskArgs([]string{"store/main", "--body=x", "--", "--not a flag"})
+	if strings.Join(pos, ",") != "store/main,--not a flag" || len(flags) != 1 {
+		t.Errorf("after --: %v %v", pos, flags)
 	}
 }
 
@@ -228,10 +245,6 @@ func TestReadReport(t *testing.T) {
 	if err := readReport(ok, &workspace.NewTask{}); err != nil {
 		t.Error(err)
 	}
-	t.Setenv("CREW_TASK", "a/b#2")
-	if err := readReport(ok, &workspace.NewTask{}); err == nil {
-		t.Error("a report accepted under CREW_TASK")
-	}
 }
 
 // --like with repo names is refused by the parser, before anything prints.
@@ -241,5 +254,156 @@ func TestParseAddWorkstreamArgs_LikeWithRepos(t *testing.T) {
 	}
 	if _, err := parseAddWorkstreamArgs([]string{"store/two", "--like=store/main"}); err != nil {
 		t.Errorf("like alone: %v", err)
+	}
+}
+
+// taskWorkstream makes store/main with one repo for the CLI tests.
+func taskWorkstream(t *testing.T) workspace.Ref {
+	t.Helper()
+	tmp := cliConfig(t)
+	repo := filepath.Join(tmp, "repos", "api")
+	os.MkdirAll(repo, 0o755)
+	git(t, repo, "init", "-q", "-b", "main")
+	git(t, repo, "commit", "-q", "--allow-empty", "-m", "init")
+	project.Add(project.Project{Name: "api", Path: repo})
+	prevSpawn := workspace.SpawnRunner
+	workspace.SpawnRunner = func(ref workspace.Ref, job workspace.ProjectJob) error { return workspace.RunProjectSetup(ref, job) }
+	t.Cleanup(func() { workspace.SpawnRunner = prevSpawn })
+	ref := workspace.Ref{Workspace: "store", Worktree: "main"}
+	if err := workspace.AddWorkstream(ref, workspace.WorkstreamSpec{Repos: []workspace.ProjectSpec{{Name: "api"}}}, workspace.CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CREW_TASK", "")
+	t.Setenv("CREW_REF", "")
+	return ref
+}
+
+func withJSON(t *testing.T) {
+	prev := jsonOutput
+	jsonOutput = true
+	t.Cleanup(func() { jsonOutput = prev })
+}
+
+// A stop for a run that is no longer the claim leaves the newer run alone,
+// and says so; the matching run's stop releases it.
+func TestTaskStop_ByRun(t *testing.T) {
+	ref := taskWorkstream(t)
+	withJSON(t)
+	added, _ := workspace.AddTask(ref, workspace.NewTask{Title: "Fix"})
+	name := fmt.Sprintf("%s#%d", ref, added.N)
+	runCLI(t, []string{"task", "start", name, fmt.Sprintf("--owner=%d", os.Getpid())}, cmdTask)
+	claimed, _ := workspace.ShowTask(workspace.TaskRef{Ref: ref, N: added.N})
+	if claimed.Run == nil {
+		t.Fatal("not claimed")
+	}
+	out, _ := runCLI(t, []string{"task", "stop", name, "--idle", "--run=older"}, cmdTask)
+	var got struct {
+		Released bool      `json:"released"`
+		Run      *task.Run `json:"run"`
+	}
+	json.Unmarshal([]byte(out), &got)
+	if got.Released || got.Run == nil || got.Run.ID != claimed.Run.ID {
+		t.Errorf("a stale stop: %s", out)
+	}
+	out, _ = runCLI(t, []string{"task", "stop", name, "--idle", "--run=" + claimed.Run.ID}, cmdTask)
+	got = struct {
+		Released bool      `json:"released"`
+		Run      *task.Run `json:"run"`
+	}{}
+	json.Unmarshal([]byte(out), &got)
+	if !got.Released || got.Run != nil {
+		t.Errorf("the run's own stop: %s", out)
+	}
+	// A resume claims again without a round.
+	runCLI(t, []string{"task", "start", name, fmt.Sprintf("--owner=%d", os.Getpid()), "--resume"}, cmdTask)
+	if again, _ := workspace.ShowTask(workspace.TaskRef{Ref: ref, N: added.N}); again.Rounds.Count != 1 || again.Run == nil {
+		t.Errorf("after a resume: %+v %+v", again.Rounds, again.Run)
+	}
+}
+
+// crew task ls over every workstream skips a task file it cannot read.
+func TestTaskLs_SkipsAnUnreadableFile(t *testing.T) {
+	ref := taskWorkstream(t)
+	withJSON(t)
+	workspace.AddTask(ref, workspace.NewTask{Title: "Fix"})
+	os.WriteFile(task.Path("other--main"), []byte("{not json"), 0o644)
+	out, _ := runCLI(t, []string{"task", "ls"}, cmdTask)
+	var rows []taskOut
+	if err := json.Unmarshal([]byte(out), &rows); err != nil || len(rows) != 1 || rows[0].Title != "Fix" {
+		t.Errorf("ls: %s %v", out, err)
+	}
+}
+
+// Text over the shared limits is refused at add, before anything is saved.
+func TestTaskAdd_RefusesOverLimit(t *testing.T) {
+	ref := taskWorkstream(t)
+	if _, err := workspace.AddTask(ref, workspace.NewTask{Title: strings.Repeat("x", task.Limits.Title+1)}); err == nil {
+		t.Error("a long title was added")
+	}
+	if _, err := workspace.AddTask(ref, workspace.NewTask{Title: "a\nb"}); err == nil {
+		t.Error("a two-line title was added")
+	}
+	if tasks, _ := workspace.ListTasks(ref); len(tasks) != 0 {
+		t.Errorf("%d tasks", len(tasks))
+	}
+}
+
+// A folder workstream's --json is the document alone on stdout.
+func TestAddWorkstream_FolderJSONStdoutIsJSON(t *testing.T) {
+	cliConfig(t)
+	withJSON(t)
+	dir := t.TempDir()
+	out, narration := runCLI(t, []string{"add", "workstream", "notes/main", "--dir=" + dir}, cmdAddWorkstream)
+	var got map[string]string
+	if err := json.Unmarshal([]byte(out), &got); err != nil || got["ref"] != "notes/main" {
+		t.Errorf("stdout %q: %v", out, err)
+	}
+	if !strings.Contains(narration, "Created notes/main") {
+		t.Errorf("narration %q", narration)
+	}
+}
+
+// crew rm project <name> on a name that is also a project with workstreams
+// is refused, naming both meanings; a repo alone passes.
+func TestRmProjectAmbiguity(t *testing.T) {
+	ref := taskWorkstream(t)
+	if err := rmProjectAmbiguity("api"); err != nil {
+		t.Errorf("a repo alone: %v", err)
+	}
+	err := rmProjectAmbiguity(ref.Workspace)
+	if err == nil || !strings.Contains(err.Error(), "crew rm store removes the project") || !strings.Contains(err.Error(), "crew rm repo store removes the repo") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// Bare crew rm <project> --dry-run removes nothing and lists every
+// checkout; without it the project goes, said in 8.0 words.
+func TestRmBareProject_DryRunThenRemoved(t *testing.T) {
+	ref := taskWorkstream(t)
+	withJSON(t)
+	out, _ := runCLI(t, []string{"rm", ref.Workspace, "--dry-run"}, cmdRm)
+	var cost workspace.RemovalCost
+	if err := json.Unmarshal([]byte(out), &cost); err != nil || len(cost.Checkouts) != 1 || !cost.Last {
+		t.Errorf("dry run: %s %v", out, err)
+	}
+	if !workspace.Exists(ref.Workspace) {
+		t.Fatal("the dry run removed the project")
+	}
+	jsonOutput = false
+	out, _ = runCLI(t, []string{"rm", ref.Workspace}, cmdRm)
+	if out != "Removed project: store\n" || workspace.Exists(ref.Workspace) {
+		t.Errorf("rm: %q", out)
+	}
+}
+
+// A plain session's row carries its given name before its folder.
+func TestWorkstreamLine(t *testing.T) {
+	chat := workstreamOut{Ref: "chat/3fa9c1", Title: "research", Path: "/Users/dev", Repos: []memberOut{}}
+	if got := workstreamLine(chat); got != "chat/3fa9c1\tresearch · folder /Users/dev\tstopped" {
+		t.Errorf("chat: %q", got)
+	}
+	ws := workstreamOut{Ref: "store/main", Repos: []memberOut{{Name: "api", Mode: "worktree"}, {Name: "infra", Mode: workspace.ModeDirect}}, DevRunning: true}
+	if got := workstreamLine(ws); got != "store/main\tapi, infra (direct)\t"+runningWord(true) {
+		t.Errorf("repos: %q", got)
 	}
 }

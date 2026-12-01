@@ -5,35 +5,16 @@ import { readSecret, removeSessionSecrets, type SecretCopy } from './secrets.js'
 import { SessionAskBridge, storeSessionFiles } from './session-ask-tools.js';
 import { createLogger } from '../log.js';
 import { PermissionBridge } from './permissions.js';
-import {
-	forgetSession,
-	loadRegistry,
-	markBriefed,
-	recordCostTotal,
-	recordSession,
-} from './registry.js';
+import { forgetSession, loadRegistry, markBriefed, recordSession } from './registry.js';
 import { isChangingWork, runSideAnswer } from './side-answer.js';
 import { Worker, buildWorkerEnv, type WorkerOptions } from './worker.js';
 import { BRIEFING_VERSION, appendVoiceContext } from './voice-context.js';
 import { describeAttached, resolveAttachment, writeChunk } from './attachments.js';
-import { mkdirSync } from 'node:fs';
 import { isTaskRef } from '../shared/machine-ref.js';
-import { readBudgetLeft, type TaskInfo } from '../shared/tasks.js';
-import { toCrewArgv } from '../crew/commands.js';
+import { readBudgetLeft } from '../shared/tasks.js';
 import { spawnRunner, type CrewRunner } from '../crew/adapter.js';
-import {
-	BUDGET_STOP_SUMMARY,
-	TASK_ENV,
-	TASK_HOOK_COMMANDS,
-	addCostTotal,
-	buildTaskOrientation,
-	createTaskHooks,
-	readRunSpent,
-	spawnCrewHook,
-	startRunSpend,
-	type RunSpend,
-	type SpawnCrew,
-} from './task-run.js';
+import { buildTaskOrientation, createTaskHooks, type SpawnCrew } from './task-run.js';
+import { TaskClaims } from './task-claims.js';
 
 const log = createLogger('sessions');
 
@@ -97,42 +78,6 @@ export interface SessionManagerOptions {
 	releaseRetryMs?: number[];
 }
 
-// A release crew refused is tried again after these waits; still refused, the next start of that
-// task releases first.
-const RELEASE_RETRY_MS = [1_000, 4_000, 15_000];
-
-interface PrepareTaskParams {
-	ref: string;
-	generation: number;
-	env: Record<string, string | undefined>;
-	costTotal: number;
-	isIdle: boolean;
-}
-
-interface TaskRun {
-	// What this run cost so far, read off the SDK's running totals: written as crew's --spent-run.
-	spend: RunSpend;
-}
-
-const crewFailed = (error: unknown) => ({ code: -1, stdout: '', stderr: String(error) });
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const parseTask = (stdout: string): TaskInfo | null => {
-	try {
-		const parsed = JSON.parse(stdout) as unknown;
-
-		return typeof parsed === 'object' && parsed !== null && 'n' in parsed
-			? (parsed as TaskInfo)
-			: null;
-	} catch {
-		return null;
-	}
-};
-
-const crewReason = (stderr: string, code: number): string =>
-	stderr.trim().replace(/^Error:\s*/, '') || `crew exited ${code}`;
-
 export class SessionManager {
 	// Owns processes, never state: every change it observes goes back through emit.
 	private workers = new Map<string, Worker>();
@@ -140,22 +85,7 @@ export class SessionManager {
 	// Each session's mode, from the main: what its worker starts in.
 	private modes = new Map<string, SdkMode>();
 	private generation = 0;
-	// Each running task's spend this run, by ref.
-	private taskRuns = new Map<string, TaskRun>();
-	// The newest start of each task: only it may release the task's claim.
-	private latestStarts = new Map<string, number>();
-	// Each task's crew calls, one after another: a claim, its spends, its release, in the order made.
-	private crewChains = new Map<string, Promise<void>>();
-	// Tasks whose release crew kept refusing: their next start releases first.
-	private unreleased = new Set<string>();
-	// A task holds its claim only while it works: each live task's turns sent and not yet ended,
-	// released (crew task stop --idle) when none is left, claimed again by the next words.
-	private openTurns = new Map<string, number>();
-	// Live task workers waiting for words with no claim, and the conversation's total when they
-	// were released: where the next run counts its spend from.
-	private idleTasks = new Map<string, number>();
-	// A claim on its way for words sent to an idle task: every send meanwhile goes after it.
-	private claims = new Map<string, Promise<boolean>>();
+	private tasks: TaskClaims;
 	readonly permissions: PermissionBridge;
 	readonly peers: SessionAskBridge;
 
@@ -170,6 +100,16 @@ export class SessionManager {
 			emit,
 			...(options.attachmentsDir ? { attachmentsDir: options.attachmentsDir } : {}),
 			...(options.mediaDir ? { mediaDir: options.mediaDir } : {}),
+		});
+		this.tasks = new TaskClaims({
+			runCrew: (args) => this.crew(args),
+			emit,
+			registryFile: options.registryFile,
+			stopSession: (ref) => this.stop(ref),
+			...(options.spawnHook ? { spawnHook: options.spawnHook } : {}),
+			...(options.ownerPid ? { ownerPid: options.ownerPid } : {}),
+			...(options.onTasksChanged ? { onTasksChanged: options.onTasksChanged } : {}),
+			...(options.releaseRetryMs ? { releaseRetryMs: options.releaseRetryMs } : {}),
 		});
 	}
 
@@ -219,8 +159,7 @@ export class SessionManager {
 		}
 	};
 
-	// A task takes words only under a claim: an idle one claims a new run first (crew refusing it at a
-	// limit stops it), and words sent meanwhile wait behind that claim, in order.
+	// A task takes words only under a claim (task-claims.ts); any other session takes them at once.
 	private send(effect: Extract<Effect, { type: 'worker_send' }>): void | Promise<void> {
 		const { ref } = effect;
 		const worker = this.workers.get(ref);
@@ -231,62 +170,9 @@ export class SessionManager {
 
 		const deliver = () => worker.send(effect.text, this.noteFor(effect));
 
-		if (!isTaskRef(ref)) {
-			return deliver();
-		}
-
-		this.openTurns.set(ref, (this.openTurns.get(ref) ?? 0) + 1);
-
-		const idleTotal = this.idleTasks.get(ref);
-
-		if (idleTotal !== undefined) {
-			this.idleTasks.delete(ref);
-			this.claims.set(ref, this.reclaim(ref, worker, idleTotal));
-		}
-
-		const claim = this.claims.get(ref);
-
-		if (!claim) {
-			return deliver();
-		}
-
-		return claim.then((isClaimed) => {
-			if (isClaimed && this.workers.get(ref) === worker) {
-				deliver();
-			}
-		});
-	}
-
-	private async reclaim(ref: string, worker: Worker, costTotal: number): Promise<boolean> {
-		const info = await this.claimTask(ref, this.latestStarts.get(ref) ?? 0, costTotal);
-
-		if (this.claims.get(ref)) {
-			this.claims.delete(ref);
-		}
-
-		// Refused (a limit, a run elsewhere): the words do not run, and the session stops saying why.
-		if (!info && this.workers.get(ref) === worker) {
-			this.stop(ref);
-		}
-
-		return info !== null;
-	}
-
-	// A task's turn ended: with none left open, the claim goes until the next words.
-	private turnEnded(ref: string, costUsd: number): void {
-		const open = Math.max(0, (this.openTurns.get(ref) ?? 0) - 1);
-
-		this.openTurns.set(ref, open);
-
-		if (open > 0 || this.idleTasks.has(ref) || this.claims.has(ref) || !this.workers.has(ref)) {
-			return;
-		}
-
-		const total = this.taskRuns.get(ref)?.spend.last ?? costUsd;
-
-		log.info('task idle: claim released', { ref });
-		this.idleTasks.set(ref, total);
-		void this.releaseTask(ref, { isIdle: true });
+		return isTaskRef(ref)
+			? this.tasks.send(ref, deliver, () => this.workers.get(ref) === worker)
+			: deliver();
 	}
 
 	// The words' note and where their files are on this machine, read ahead of the words.
@@ -461,7 +347,7 @@ export class SessionManager {
 		this.pendingStarts.set(ref, generation);
 
 		if (isTaskRef(ref)) {
-			this.latestStarts.set(ref, generation);
+			this.tasks.noteStart(ref, generation);
 		}
 
 		const env = buildWorkerEnv({
@@ -473,15 +359,16 @@ export class SessionManager {
 		const record = loadRegistry(registryFile)[ref];
 		const resumeId = record?.sessionId ?? null;
 		const orientation = await this.loadOrientation(ref);
+		const costTotal = record?.costTotal ?? 0;
 		const task = isTaskRef(ref)
-			? await this.prepareTask({ ref, generation, env, costTotal: record?.costTotal ?? 0, isIdle })
+			? await this.tasks.prepare({ ref, generation, env, costTotal, isIdle })
 			: null;
 
 		if (this.pendingStarts.get(ref) !== generation) {
 			log.info('start cancelled while preparing', { ref });
 
 			if (task) {
-				this.releaseIfLatest(ref, generation);
+				this.tasks.releaseIfLatest(ref, generation);
 			}
 
 			return;
@@ -493,7 +380,7 @@ export class SessionManager {
 
 		if (!session || session.status === 'stopped' || task === false) {
 			if (task) {
-				this.releaseIfLatest(ref, generation);
+				this.tasks.releaseIfLatest(ref, generation);
 			}
 
 			return;
@@ -523,16 +410,13 @@ export class SessionManager {
 				}
 
 				if (observation.type === 'turn_ended') {
-					this.recordSpend(ref, observation.costUsd);
+					this.tasks.recordSpend(ref, observation.costUsd);
 				}
 
 				this.options.emit(observation);
 
-				// Claude Code stopped the run at the task's budget: the developer decides what next.
-				if (observation.type === 'turn_ended' && observation.isBudgetSpent && task) {
-					this.stopForBudget(ref);
-				} else if (observation.type === 'turn_ended' && task) {
-					this.turnEnded(ref, observation.costUsd);
+				if (observation.type === 'turn_ended' && task && this.workers.get(ref) === worker) {
+					this.tasks.turnEnded(ref, observation);
 				}
 			},
 			onSessionId: (sessionId) =>
@@ -572,9 +456,8 @@ export class SessionManager {
 
 		this.workers.set(ref, worker);
 
-		// Started with nothing to say: no claim until its first words.
-		if (task?.isIdle) {
-			this.idleTasks.set(ref, record?.costTotal ?? 0);
+		if (task) {
+			this.tasks.opened(ref, { isIdle: task.isIdle, costTotal });
 		}
 
 		worker.start();
@@ -585,10 +468,10 @@ export class SessionManager {
 		const worker = this.workers.get(ref);
 
 		if (!worker) {
-			// Nothing runs and no start will release it: a claim left behind is released all the same,
-			// and whoever waits for the release (a close) hears of it.
+			// Nothing runs and no start will release it: a claim this manager left behind goes, and
+			// whoever waits for the release (a close) hears of it.
 			if (!wasPending && isTaskRef(ref)) {
-				void this.releaseTask(ref);
+				this.tasks.releaseLeftover(ref);
 			}
 
 			return;
@@ -603,263 +486,12 @@ export class SessionManager {
 		return this.options.runCrew ?? spawnRunner;
 	}
 
-	// A task's crew calls run one after another, in the order they were made: a stale claim's answer
-	// never lands after a newer run's spend, and the final spend lands before the stop.
-	private queueCrew<T>(ref: string, job: () => Promise<T>): Promise<T> {
-		const chained = (this.crewChains.get(ref) ?? Promise.resolve()).then(job);
-
-		this.crewChains.set(
-			ref,
-			chained.then(
-				() => undefined,
-				() => undefined,
-			),
-		);
-
-		return chained;
-	}
-
-	private runCrewArgs(args: string[]) {
-		return this.crew(args).catch(crewFailed);
-	}
-
-	// Before its Claude starts: crew's claim on the run (refused at a limit or a live run elsewhere),
-	// then the folder it works in. Either failing, it never starts and the page says why. false: not
-	// started.
-	private async prepareTask({
-		ref,
-		generation,
-		env,
-		costTotal,
-		isIdle,
-	}: PrepareTaskParams): Promise<{ info: TaskInfo; workdir: string; isIdle: boolean } | false> {
-		// An idle start only reads the task: the claim comes with its first words.
-		const info = isIdle
-			? await this.readTask(ref)
-			: await this.claimTask(ref, generation, costTotal);
-
-		if (!info) {
-			return false;
-		}
-
-		const refuse = (reason: string): false => {
-			log.info('task not started', { ref, reason });
-			this.options.emit({ type: 'task_start_refused', ref, reason });
-
-			if (!isIdle) {
-				this.releaseIfLatest(ref, generation);
-			}
-
-			return false;
-		};
-
-		// readBudgetLeft's 0 is a budget with nothing left, never "no cap".
-		if (readBudgetLeft(info) === 0) {
-			return refuse('its budget is spent — raise it with crew task set --budget');
-		}
-
-		const workdir = await this.queueCrew(ref, () => this.openWorkdir(ref, env));
-
-		return workdir.ok ? { info, workdir: workdir.path, isIdle } : refuse(workdir.reason);
-	}
-
-	// The task as crew keeps it, with no claim; null (said on the page) when crew cannot read it.
-	private readTask(ref: string): Promise<TaskInfo | null> {
-		return this.queueCrew(ref, async () => {
-			const result = await this.runCrewArgs(['task', 'show', ref, '--json']);
-			const task = result.code === 0 ? parseTask(result.stdout) : null;
-
-			if (!task) {
-				const reason =
-					result.code === 0 ? 'crew answered nothing' : crewReason(result.stderr, result.code);
-
-				log.info('task not started', { ref, reason });
-				this.options.emit({ type: 'task_start_refused', ref, reason });
-			}
-
-			return task;
-		});
-	}
-
-	// crew's claim on a task's run. The task as crew returned it; null when refused.
-	private claimTask(ref: string, generation: number, costTotal: number): Promise<TaskInfo | null> {
-		const owner = this.options.ownerPid ?? process.pid;
-
-		return this.queueCrew(ref, async () => {
-			// A release crew refused earlier: the claim it left (this process's) goes first.
-			if (this.unreleased.has(ref)) {
-				const released = await this.runCrewArgs(toCrewArgv({ type: 'task_stop', ref }));
-
-				if (released.code === 0) {
-					this.unreleased.delete(ref);
-				}
-			}
-
-			const result = await this.runCrewArgs([
-				...toCrewArgv({ type: 'task_start', ref, owner }),
-				'--json',
-			]);
-			const task = result.code === 0 ? parseTask(result.stdout) : null;
-
-			this.options.onTasksChanged?.();
-
-			if (!task) {
-				const reason =
-					result.code === 0 ? 'crew answered nothing' : crewReason(result.stderr, result.code);
-
-				log.info('task not started', { ref, reason });
-				this.options.emit({ type: 'task_start_refused', ref, reason });
-
-				return null;
-			}
-
-			log.info('task claimed', { ref, owner });
-
-			// Only the newest start keeps a run record: a stale one never replaces it. A resumed
-			// conversation's totals start from what it had spent before this run.
-			if (this.latestStarts.get(ref) === generation) {
-				this.taskRuns.set(ref, { spend: startRunSpend(costTotal) });
-			}
-
-			return task;
-		});
-	}
-
-	// The folder crew gives the task (its scratch copy; a repo-less workstream's own folder), asked
-	// the way its WorktreeCreate hook asks, so the hook answers the same folder later.
-	private async openWorkdir(
-		ref: string,
-		env: Record<string, string | undefined>,
-	): Promise<{ ok: true; path: string } | { ok: false; reason: string }> {
-		const spawn = this.options.spawnHook ?? spawnCrewHook;
-		const result = await spawn([...TASK_HOOK_COMMANDS.WorktreeCreate], {
-			stdin: '{}',
-			env: { ...env, [TASK_ENV]: ref },
-		}).catch(crewFailed);
-		const path = result.code === 0 ? result.stdout.trim() : '';
-
-		if (!path) {
-			return {
-				ok: false,
-				reason: `crew could not make its copy: ${crewReason(result.stderr, result.code)}`,
-			};
-		}
-
-		// A folder workstream's folder may be new.
-		try {
-			mkdirSync(path, { recursive: true });
-		} catch (error) {
-			log.warn('task folder not made', { ref, error: String(error) });
-		}
-
-		log.info('task folder', { ref, path });
-
-		return { ok: true, path };
-	}
-
-	private recordSpend(ref: string, costUsd: number): void {
-		const run = this.taskRuns.get(ref);
-
-		if (!run) {
-			return;
-		}
-
-		const before = readRunSpent(run.spend);
-
-		run.spend = addCostTotal(run.spend, costUsd);
-
-		// Where the next run of this conversation starts counting from.
-		if (costUsd > 0) {
-			recordCostTotal(this.options.registryFile, ref, costUsd);
-		}
-
-		const spent = readRunSpent(run.spend);
-
-		if (spent === before) {
-			return;
-		}
-
-		void this.queueCrew(ref, async () => {
-			const result = await this.runCrewArgs(
-				toCrewArgv({ type: 'task_set', ref, spent_run: spent }),
-			);
-
-			if (result.code !== 0) {
-				log.warn('task spend not saved', { ref, reason: crewReason(result.stderr, result.code) });
-			}
-		});
-	}
-
-	// Claude Code stopped the run at what was left of the budget: Needs you, saying so, then stopped
-	// (which releases the claim, its spend first).
-	private stopForBudget(ref: string): void {
-		log.info('task stopped at its budget', { ref });
-		void this.queueCrew(ref, async () => {
-			const result = await this.runCrewArgs(
-				toCrewArgv({ type: 'task_set', ref, status: 'needs_you', summary: BUDGET_STOP_SUMMARY }),
-			);
-
-			if (result.code !== 0) {
-				log.warn('task status not saved', { ref, reason: crewReason(result.stderr, result.code) });
-			}
-		});
-		this.options.emit({ type: 'session_notice', ref, text: BUDGET_STOP_SUMMARY });
-		this.stop(ref);
-	}
-
-	private releaseIfLatest(ref: string, generation: number): void {
-		if (this.latestStarts.get(ref) === generation) {
-			void this.releaseTask(ref);
-		} else {
-			log.info('stale start: the newer run keeps the claim', { ref });
-		}
-	}
-
-	// crew task stop, after every spend already queued; retried while crew refuses it. task_released
-	// tells the main it is done (a close waits for it).
-	private releaseTask(ref: string, { isIdle = false }: { isIdle?: boolean } = {}): Promise<void> {
-		this.taskRuns.delete(ref);
-
-		return this.queueCrew(ref, async () => {
-			const waits = this.options.releaseRetryMs ?? RELEASE_RETRY_MS;
-
-			for (let attempt = 0; ; attempt++) {
-				const result = await this.runCrewArgs(
-					toCrewArgv({ type: 'task_stop', ref, ...(isIdle ? { idle: true as const } : {}) }),
-				);
-
-				if (result.code === 0) {
-					this.unreleased.delete(ref);
-					break;
-				}
-
-				const reason = crewReason(result.stderr, result.code);
-				const wait = waits[attempt];
-
-				if (wait === undefined) {
-					log.warn('task not released', { ref, reason, attempts: attempt + 1 });
-					this.unreleased.add(ref);
-					break;
-				}
-
-				log.info('task release refused, retrying', { ref, reason, wait });
-				await sleep(wait);
-			}
-
-			this.options.onTasksChanged?.();
-			this.options.emit({ type: 'task_released', ref });
-		});
-	}
-
 	// Stopped or exited, it waits on no other session any more, and its secret copies go.
 	private ended(ref: string): void {
 		this.peers.settleRef(ref, 'The session ended.');
 
 		if (isTaskRef(ref)) {
-			this.openTurns.delete(ref);
-			this.idleTasks.delete(ref);
-			this.claims.delete(ref);
-			void this.releaseTask(ref);
+			this.tasks.closed(ref);
 		}
 
 		if (this.options.secretsDir) {

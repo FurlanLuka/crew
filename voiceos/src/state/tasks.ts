@@ -156,6 +156,13 @@ const refusal = (state: State, ref: string, text: string, stamped: Stamped): Red
 
 const readTool = (state: State, id: string) => state.tools.find((tool) => tool.id === id);
 
+// A task's session with a worker (starting, working or idle): it stops through it.
+const isRunning = (state: State, ref: string): boolean => {
+	const status = state.sessions[ref]?.status;
+
+	return status !== undefined && status !== 'stopped';
+};
+
 const refuseUnknownTask = (state: State, ref: string, stamped: Stamped): ReducerResult | null =>
 	isTaskRef(ref) && state.sessions[baseRef(ref)]
 		? null
@@ -205,7 +212,7 @@ export const reduceTaskAction = (
 
 			// A session that runs stops through its worker (which releases the claim); one that does
 			// not still has its claim released, in case a run was left behind.
-			if (state.sessions[input.ref] && state.sessions[input.ref]?.status !== 'stopped') {
+			if (isRunning(state, input.ref)) {
 				return stopWorker(state, input.ref);
 			}
 
@@ -232,7 +239,7 @@ export const reduceTaskAction = (
 
 			// crew never closes a task whose run is live (its copy would go under it): the session
 			// stops first, and the close goes once its claim is released.
-			if (state.sessions[input.ref] && state.sessions[input.ref]?.status !== 'stopped') {
+			if (isRunning(state, input.ref)) {
 				const stopped = stopWorker(state, input.ref);
 
 				return {

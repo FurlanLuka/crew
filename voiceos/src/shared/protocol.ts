@@ -906,6 +906,9 @@ export type Observation =
 			text: string;
 			// Claude Code ended the turn at the run's maxBudgetUsd.
 			isBudgetSpent?: true;
+			// The sends Claude Code still holds for later turns (queued_turn_count): 0 when none is left,
+			// however many sends this turn answered.
+			queuedSends?: number;
 			turnId?: string;
 			head?: string | null;
 	  }

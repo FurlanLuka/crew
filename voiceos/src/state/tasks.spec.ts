@@ -455,6 +455,83 @@ describe('a report owed to another machine', () => {
 		expect(reportEffects(run([listed([], [delivered])], { start: base() }).effects)).toEqual([]);
 	});
 
+	it('from one remote to another (vm1 to vm2) → left on vm2, about the closed one as vm1:<ref>#<n>', () => {
+		const REMOTE2 = 'vm2:admin/main';
+		const toVm2 = { ...owed, report: { to: 'vm2:admin/main', pending: true } };
+		const start = run([
+			{
+				type: 'machines',
+				machines: [
+					{ id: 'vm1', host: 'dev@vm1', name: 'Build box' },
+					{ id: 'vm2', host: 'dev@vm2', name: 'GPU box' },
+				],
+			},
+			{
+				type: 'worktrees',
+				worktrees: [workstream(STORE), workstream(REMOTE), workstream(REMOTE2)],
+			},
+		]).state;
+		const { effects } = run(
+			[
+				{
+					type: 'worktrees',
+					worktrees: [workstream(STORE), workstream(REMOTE, [toVm2]), workstream(REMOTE2)],
+				},
+			],
+			{ start },
+		);
+
+		expect(reportEffects(effects)).toEqual([
+			expect.objectContaining({
+				ref: REMOTE2,
+				command: expect.objectContaining({
+					type: 'task_add',
+					ref: 'admin/main',
+					about: `${REMOTE}#4`,
+					about_closed: CLOSED,
+				}),
+			}),
+		]);
+	});
+
+	it('closed, reported, reopened and closed again → a second report, for the new closing', () => {
+		const KEY = `${REMOTE}#4@${CLOSED}`;
+		const first = run([listed([], [owed])], { start: base() });
+		const done = (id: string, next: Extract<Input, { type: 'crew_task_done' }>['next']): Input => ({
+			type: 'crew_task_done',
+			id,
+			ref: STORE,
+			ok: true,
+			stdout: `${STORE}#9\tdone\t…\n`,
+			error: null,
+			next,
+		});
+		const reported = run(
+			[
+				done('report', { kind: 'report_left', origin: `${REMOTE}#4`, key: KEY }),
+				done('mark', { kind: 'report_marked', key: KEY }),
+				listed([], [delivered]),
+			],
+			{ start: first.state },
+		);
+		const CLOSED_AGAIN = '2026-10-03T08:00:00Z';
+		const again = run([listed([], [{ ...owed, closed: CLOSED_AGAIN }])], {
+			start: reported.state,
+		});
+
+		expect(reportEffects(reported.effects)).toEqual([]);
+		expect(reportEffects(again.effects)).toEqual([
+			expect.objectContaining({
+				command: expect.objectContaining({ about: `${REMOTE}#4`, about_closed: CLOSED_AGAIN }),
+				next: {
+					kind: 'report_left',
+					origin: `${REMOTE}#4`,
+					key: `${REMOTE}#4@${CLOSED_AGAIN}`,
+				},
+			}),
+		]);
+	});
+
 	it('from this Mac to a remote → about the closed one as main:<ref>#<n>', () => {
 		const fromMain = { ...owed, report: { to: `vm1:checkout-api/main`, pending: true } };
 		const { effects } = run([listed([fromMain])], { start: base() });

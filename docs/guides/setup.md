@@ -177,7 +177,8 @@ A folder workstream has no repos, so its page is the folder Claude works in.
   (`store/latency · branches crew/store/latency/<repo>`).
 - **Start from** — **Repos** (the ones ticked below, default settings), **Like main** or like any
   other workstream of the project (the same repos and values, new branches), or **A folder** (no
-  repos: Claude works in a folder you have).
+  repos: Claude works in a folder you have, with crew's instructions — unlike a plain session,
+  `chat/<id>`, which Voice OS's **New session** makes as a bare conversation).
 - **Repos** — tick the ones this line of work needs, each with its dev servers, and pick **own
   copy** or **direct** for each. Two workstreams of one project can hold different repos.
 - **Pull the bases first** fast-forwards each repo's base branch before branching (it never touches

@@ -121,6 +121,25 @@ func WorktreeRemovalCost(ref Ref) (RemovalCost, error) {
 	return cost, nil
 }
 
+// WorkspaceRemovalCost is bare crew rm <project> --dry-run: every checkout
+// of every workstream of the project, which all go with it.
+func WorkspaceRemovalCost(wsName string) (RemovalCost, error) {
+	ws, err := Load(wsName)
+	if err != nil {
+		return RemovalCost{}, err
+	}
+	cost := RemovalCost{Checkouts: []CheckoutCost{}, Last: true}
+	for _, ref := range Refs(ws) {
+		one, err := WorktreeRemovalCost(ref)
+		if err != nil {
+			continue
+		}
+		cost.Checkouts = append(cost.Checkouts, one.Checkouts...)
+		cost.Tasks += one.Tasks
+	}
+	return cost, nil
+}
+
 // ProjectRemovalCost is crew rm workspace <ws> <project> --dry-run: the
 // project's checkout in every worktree of the workspace.
 func ProjectRemovalCost(wsName, projName string) (RemovalCost, error) {

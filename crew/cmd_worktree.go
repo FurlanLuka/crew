@@ -816,13 +816,17 @@ func cmdLsWorktrees() {
 	}
 }
 
-// cmdCheck is `crew check project <name>`: prove the project reproduces
-// from nothing — a fresh checkout of its canonical repo through the setup
-// runner, as the target check/<name>. Ends the way add worktree does.
+// cmdCheck is `crew check repo <name>` (`check project`, its pre-8.0
+// spelling): prove the repo reproduces from nothing — a fresh checkout of
+// its canonical clone through the setup runner, as the target check/<name>.
+// Ends the way add worktree does.
 func cmdCheck() {
-	if len(os.Args) < 4 || os.Args[2] != "project" {
-		fmt.Fprintf(os.Stderr, "Usage: crew check project <name> [--pull] [--no-smoke] [--wait] | crew check project <name> --status\n")
+	if len(os.Args) < 4 || (os.Args[2] != "repo" && os.Args[2] != "project") {
+		fmt.Fprintf(os.Stderr, "Usage: crew check repo <name> [--pull] [--no-smoke] [--wait] | crew check repo <name> --status\n")
 		os.Exit(1)
+	}
+	if os.Args[2] == "project" {
+		oldWordNote("crew check project", "crew check repo")
 	}
 	name := os.Args[3]
 	if rest, status := extractFlag(os.Args[4:], "--status"); status {
@@ -831,7 +835,7 @@ func cmdCheck() {
 			os.Exit(1)
 		}
 		if project.Get(name) == nil {
-			fmt.Fprintf(os.Stderr, "Error: project '%s' not found\n", name)
+			fmt.Fprintf(os.Stderr, "Error: repo '%s' not found\n", name)
 			os.Exit(1)
 		}
 		doc := checkStatusDoc(name, workspace.InspectCheck(name))
@@ -845,7 +849,7 @@ func cmdCheck() {
 	f := parseSetupFlags(os.Args[4:], false)
 	p := project.Get(name)
 	if p == nil {
-		fmt.Fprintf(os.Stderr, "Error: project '%s' not found\n", name)
+		fmt.Fprintf(os.Stderr, "Error: repo '%s' not found\n", name)
 		os.Exit(1)
 	}
 	// StartCheck refuses this too; asking first spares the base fetch.
@@ -854,7 +858,7 @@ func cmdCheck() {
 		os.Exit(1)
 	}
 	printBases([]workspace.WorkspaceProject{{Name: name}}, f.pull,
-		fmt.Sprintf("crew check project %s --pull fast-forwards the local base first.", name))
+		fmt.Sprintf("crew check repo %s --pull fast-forwards the local base first.", name))
 	fmt.Fprintln(human)
 	if err := workspace.StartCheck(name, workspace.CheckoutOptions{Install: true, Smoke: f.smoke}); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)

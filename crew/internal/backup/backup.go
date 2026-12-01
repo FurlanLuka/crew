@@ -6,6 +6,7 @@ package backup
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -68,7 +69,14 @@ func Keeps(rel string, isDir bool) bool {
 		return true
 	}
 	name := parts[len(parts)-1]
-	return !strings.HasSuffix(name, ".lock") && !strings.HasSuffix(name, ".log") && !strings.HasSuffix(name, ".tmp")
+	return !strings.HasSuffix(name, ".lock") && !strings.HasSuffix(name, ".log") && !strings.HasSuffix(name, ".tmp") && !atomicTemp(name)
+}
+
+// atomicTemp is a half-written record: crew's atomic writes stage
+// ".<name>.json.<random>" beside the file and rename it over — one caught
+// mid-write is neither state nor still there a moment later.
+func atomicTemp(name string) bool {
+	return strings.HasPrefix(name, ".") && strings.Contains(name, ".json.")
 }
 
 // Take copies crew's state and the running binaries into a new backup and
@@ -76,12 +84,22 @@ func Keeps(rel string, isDir bool) bool {
 // crew's own executable and Voice OS's — so a restore needs no download.
 func Take(version string, binaries []string) (Manifest, error) {
 	now := time.Now().UTC()
-	m := Manifest{ID: now.Format("20060102-150405") + "-" + safe(version), Version: version, At: now}
-	dest := filepath.Join(Dir(), m.ID)
-	if err := os.MkdirAll(filepath.Join(dest, "state"), 0o700); err != nil {
+	id, err := claimID(now.Format("20060102-150405") + "-" + safe(version))
+	if err != nil {
 		return Manifest{}, err
 	}
-	err := filepath.WalkDir(config.ConfigDir, func(path string, d fs.DirEntry, err error) error {
+	m := Manifest{ID: id, Version: version, At: now, Files: []string{}, Binaries: []string{}}
+	dest := filepath.Join(Dir(), m.ID)
+	if err := os.MkdirAll(filepath.Join(dest, "state"), 0o700); err != nil {
+		os.RemoveAll(dest)
+		return Manifest{}, err
+	}
+	err = filepath.WalkDir(config.ConfigDir, func(path string, d fs.DirEntry, err error) error {
+		// Voice OS and the runners keep writing while a backup walks: a file
+		// renamed or removed since it was listed is not state any more.
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -100,6 +118,10 @@ func Take(version string, binaries []string) (Manifest, error) {
 			return nil // sockets, links and pipes are not state
 		}
 		n, err := copyFile(path, filepath.Join(dest, "state", filepath.FromSlash(rel)))
+		if errors.Is(err, fs.ErrNotExist) {
+			os.Remove(filepath.Join(dest, "state", filepath.FromSlash(rel)))
+			return nil
+		}
 		if err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
@@ -138,6 +160,28 @@ func Take(version string, binaries []string) (Manifest, error) {
 	return m, nil
 }
 
+// claimID makes the backup's folder under the first free id: base, then
+// base-2, base-3… Two backups in one second must not share a folder — a
+// failed second one would remove the first. os.Mkdir is the claim, so two
+// processes never both take one.
+func claimID(base string) (string, error) {
+	if err := os.MkdirAll(Dir(), 0o700); err != nil {
+		return "", err
+	}
+	id := base
+	for i := 2; i <= 100; i++ {
+		err := os.Mkdir(filepath.Join(Dir(), id), 0o700)
+		if err == nil {
+			return id, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+		id = fmt.Sprintf("%s-%d", base, i)
+	}
+	return "", fmt.Errorf("no free backup id for %s under %s", base, Dir())
+}
+
 // List is every finished backup, newest first.
 func List() ([]Manifest, error) {
 	entries, err := os.ReadDir(Dir())
@@ -174,6 +218,13 @@ func Read(id string) (Manifest, error) {
 	var m Manifest
 	if err := json.Unmarshal(data, &m); err != nil {
 		return Manifest{}, fmt.Errorf("backup %s: %w", id, err)
+	}
+	// An older crew wrote null for a backup with none.
+	if m.Files == nil {
+		m.Files = []string{}
+	}
+	if m.Binaries == nil {
+		m.Binaries = []string{}
 	}
 	return m, nil
 }

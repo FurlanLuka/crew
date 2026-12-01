@@ -1,6 +1,7 @@
 package task
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -52,7 +53,7 @@ func TestClaim(t *testing.T) {
 		{"just under budget", Task{N: 8, Budget: Budget{Limit: 2, Spent: 1.99}}, 10, nil, "", Working},
 	} {
 		tk := tt.task
-		err := Claim(&tk, tt.owner, "r1", now, alive(tt.live...))
+		err := Claim(&tk, tt.owner, "r1", false, now, alive(tt.live...))
 		if tt.wantErr == "" && err != nil || tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
 			t.Errorf("%s: err = %v", tt.name, err)
 		}
@@ -65,23 +66,44 @@ func TestClaim(t *testing.T) {
 	}
 }
 
+// A resume — the next words after an idle release — never counts a round,
+// so the last round's conversation goes on; the budget still stops it.
+func TestClaim_ResumeCountsNoRound(t *testing.T) {
+	tk := Task{N: 1, Rounds: Rounds{Limit: 1}}
+	if err := Claim(&tk, 10, "a", false, now, alive()); err != nil || tk.Rounds.Count != 1 {
+		t.Fatalf("fresh: %v %+v", err, tk.Rounds)
+	}
+	Idle(&tk, now)
+	if err := Claim(&tk, 10, "b", true, now, alive()); err != nil || tk.Rounds.Count != 1 || tk.Run == nil {
+		t.Errorf("resume: %v %+v", err, tk.Rounds)
+	}
+	Idle(&tk, now)
+	if err := Claim(&tk, 10, "c", false, now, alive()); err == nil {
+		t.Error("a second fresh start past the limit started")
+	}
+	tk = Task{N: 2, Budget: Budget{Limit: 1, Spent: 1}}
+	if err := Claim(&tk, 10, "d", true, now, alive()); err == nil {
+		t.Error("a resume over budget started")
+	}
+}
+
 // Spend adds up across runs, and a run's last saved figure counts even when
 // it never released (a crash).
 func TestBudget_AddsUpAcrossRuns(t *testing.T) {
 	tk := Task{N: 1, Budget: Budget{Limit: 3}}
-	Claim(&tk, 10, "a", now, alive())
+	Claim(&tk, 10, "a", false, now, alive())
 	tk.Budget.Run = 1.2
 	Release(&tk, now)
-	Claim(&tk, 10, "b", now, alive())
+	Claim(&tk, 10, "b", false, now, alive())
 	tk.Budget.Run = 1.0 // crashed here: no release
-	if err := Claim(&tk, 11, "c", now, alive()); err != nil {
+	if err := Claim(&tk, 11, "c", false, now, alive()); err != nil {
 		t.Fatal(err)
 	}
 	if tk.Budget.Spent != 2.2 || tk.Budget.Run != 0 {
 		t.Errorf("budget = %+v", tk.Budget)
 	}
 	tk.Budget.Run = 0.9
-	if err := Claim(&tk, 12, "d", now, alive()); err == nil {
+	if err := Claim(&tk, 12, "d", false, now, alive()); err == nil {
 		t.Error("over budget started")
 	}
 }
@@ -89,7 +111,7 @@ func TestBudget_AddsUpAcrossRuns(t *testing.T) {
 // The same owner claiming again folds the run before and counts a round.
 func TestClaim_SameOwnerAgain(t *testing.T) {
 	tk := Task{N: 1, Run: &Run{Owner: 10}, Budget: Budget{Spent: 1, Run: 0.5}, Rounds: Rounds{Count: 1}}
-	if err := Claim(&tk, 10, "b", now, alive(10)); err != nil {
+	if err := Claim(&tk, 10, "b", false, now, alive(10)); err != nil {
 		t.Fatal(err)
 	}
 	if tk.Budget.Spent != 1.5 || tk.Budget.Run != 0 || tk.Rounds.Count != 2 || tk.Run.ID != "b" {
@@ -284,3 +306,58 @@ func TestMarkReported(t *testing.T) {
 		t.Error("a report appeared")
 	}
 }
+
+func TestApply(t *testing.T) {
+	str := func(s string) *string { return &s }
+	pid := func(n int) *int { return &n }
+	working := Working
+	open := func() Task {
+		return Task{N: 1, Title: "Fix", Status: NotStarted, Report: &Report{To: "a/b", Pending: true}}
+	}
+	closedReported := func() Task { tk := closed(); tk.Report = &Report{To: "a/b", Pending: true}; tk.Attached = 9; return tk }
+	for _, tt := range []struct {
+		name    string
+		task    Task
+		edit    Edit
+		wantErr string
+		check   func(Task) bool
+	}{
+		{"open takes a status and a summary", open(), Edit{Status: &working, Summary: str("on it")}, "",
+			func(tk Task) bool { return tk.Status == Working && tk.Summary == "on it" && tk.Updated.Equal(now) }},
+		{"a blank title is ignored", open(), Edit{Title: str("  ")}, "", func(tk Task) bool { return tk.Title == "Fix" }},
+		{"attached then detached", open(), Edit{Attached: pid(42)}, "", func(tk Task) bool { return tk.Attached == 42 }},
+		{"closed takes reported alone", closedReported(), Edit{Reported: true}, "",
+			func(tk Task) bool { return !tk.Report.Pending && tk.Attached == 9 }},
+		{"closed takes detached", closedReported(), Edit{Reported: true, Attached: pid(0)}, "",
+			func(tk Task) bool { return !tk.Report.Pending && tk.Attached == 0 }},
+		{"closed refuses reported with a summary, whole", closedReported(), Edit{Reported: true, Summary: str("x")}, "closed",
+			func(tk Task) bool { return tk.Report.Pending && tk.Summary == "" }},
+		{"closed refuses attaching", closedReported(), Edit{Attached: pid(5)}, "closed", nil},
+		{"closed refuses a status", closedReported(), Edit{Status: &working}, "closed", nil},
+		{"a title with a newline", open(), Edit{Title: str("a\nb")}, "newline", func(tk Task) bool { return tk.Title == "Fix" }},
+		{"a summary over the limit", open(), Edit{Summary: str(strings.Repeat("x", 1001))}, "at most 1000", nil},
+		{"too many facts after the merge", Task{N: 1, Title: "x", Facts: manyFacts(20)}, Edit{Facts: []Fact{{"new", "1"}}}, "21 facts", nil},
+	} {
+		tk := tt.task
+		err := Apply(&tk, tt.edit, now)
+		if tt.wantErr == "" && err != nil || tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
+			t.Errorf("%s: err = %v", tt.name, err)
+		}
+		if tt.wantErr != "" && tt.check == nil && !reflectEqual(tk, tt.task) {
+			t.Errorf("%s: a refused edit changed the task: %+v", tt.name, tk)
+		}
+		if tt.check != nil && !tt.check(tk) {
+			t.Errorf("%s: %+v", tt.name, tk)
+		}
+	}
+}
+
+func manyFacts(n int) []Fact {
+	out := make([]Fact, n)
+	for i := range out {
+		out[i] = Fact{Label: "l" + strconv.Itoa(i), Value: "v"}
+	}
+	return out
+}
+
+func reflectEqual(a, b Task) bool { return fmt.Sprintf("%+v", a) == fmt.Sprintf("%+v", b) }

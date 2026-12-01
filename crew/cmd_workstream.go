@@ -111,7 +111,7 @@ func cmdAddWorkstream() {
 	}
 	res, err := workspace.Resolve(a.ref)
 	if err != nil || len(res.Projects) == 0 {
-		fmt.Printf("Created %s\n", a.ref)
+		fmt.Fprintf(human, "Created %s\n", a.ref)
 		if jsonOutput {
 			printJSON(map[string]string{"ref": a.ref.String()})
 		}
@@ -254,20 +254,29 @@ func cmdLsWorkstreams() {
 		return
 	}
 	for _, r := range rows {
-		repos := make([]string, 0, len(r.Repos))
-		for _, m := range r.Repos {
-			if m.Mode == workspace.ModeDirect {
-				repos = append(repos, m.Name+" (direct)")
-			} else {
-				repos = append(repos, m.Name)
-			}
-		}
-		what := strings.Join(repos, ", ")
-		if what == "" {
-			what = "folder " + r.Path
-		}
-		fmt.Printf("%s\t%s\t%s\n", r.Ref, what, runningWord(r.DevRunning))
+		fmt.Println(workstreamLine(r))
 	}
+}
+
+// workstreamLine is one row of crew ls workstreams. Pure.
+func workstreamLine(r workstreamOut) string {
+	repos := make([]string, 0, len(r.Repos))
+	for _, m := range r.Repos {
+		if m.Mode == workspace.ModeDirect {
+			repos = append(repos, m.Name+" (direct)")
+		} else {
+			repos = append(repos, m.Name)
+		}
+	}
+	what := strings.Join(repos, ", ")
+	if what == "" {
+		what = "folder " + r.Path
+		// A plain session (chat/<id>) is known by the name it was given.
+		if r.Title != "" {
+			what = r.Title + " · " + what
+		}
+	}
+	return fmt.Sprintf("%s\t%s\t%s", r.Ref, what, runningWord(r.DevRunning))
 }
 
 // workstreamRow is the row of one workstream. Pure given what it is told.

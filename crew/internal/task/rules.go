@@ -23,13 +23,14 @@ func SetStatus(t *Task, to Status, now time.Time) error {
 	return nil
 }
 
-// LimitReached says why a task may not start another run, "" when it may.
-func LimitReached(t Task) string {
+// limitReached says why a task may not start another run, "" when it may.
+// A resume starts no round, so only the budget can stop it.
+func limitReached(t Task, resume bool) string {
 	b := t.Budget
 	if b.Limit > 0 && b.Spent+b.Run >= b.Limit {
 		return fmt.Sprintf("its budget is spent ($%.2f of $%.2f)", b.Spent+b.Run, b.Limit)
 	}
-	if t.Rounds.Limit > 0 && t.Rounds.Count >= t.Rounds.Limit {
+	if !resume && t.Rounds.Limit > 0 && t.Rounds.Count >= t.Rounds.Limit {
 		return fmt.Sprintf("it has run its %d rounds", t.Rounds.Limit)
 	}
 	return ""
@@ -37,8 +38,10 @@ func LimitReached(t Task) string {
 
 // Claim starts a run of the task for owner: refused when closed, when a live
 // run holds it, or at a limit (which also sets it to Needs you, saying why).
-// The spend of the run before is folded in and the round counted.
-func Claim(t *Task, owner int, runID string, now time.Time, alive func(int) bool) error {
+// The spend of the run before is folded in. A round is one fresh start: a
+// resume — the developer's next words after an idle release — claims again
+// without counting one, so rounds never count turns.
+func Claim(t *Task, owner int, runID string, resume bool, now time.Time, alive func(int) bool) error {
 	if t.IsClosed() {
 		return ErrClosed
 	}
@@ -46,11 +49,13 @@ func Claim(t *Task, owner int, runID string, now time.Time, alive func(int) bool
 		return fmt.Errorf("task %d is already running (process %d)", t.N, t.Run.Owner)
 	}
 	foldRun(t)
-	if why := LimitReached(*t); why != "" {
+	if why := limitReached(*t, resume); why != "" {
 		t.Run, t.Status, t.Summary, t.Updated = nil, NeedsYou, "Stopped: "+why, now
 		return fmt.Errorf("task %d not started: %s — raise it with crew task set", t.N, why)
 	}
-	t.Rounds.Count++
+	if !resume {
+		t.Rounds.Count++
+	}
 	t.Run = &Run{ID: runID, Owner: owner, Started: now}
 	t.Status, t.Updated = Working, now
 	return nil
@@ -219,7 +224,99 @@ func FindReport(tasks []Task, about string, closed *time.Time) *Task {
 }
 
 // ReportTitle is the title of the done task a closed one leaves in its
-// sender's workstream. Pure.
+// sender's workstream, cut to the title limit: the ref in front can push a
+// full-length title over. Pure.
 func ReportTitle(fromRef string, t Task) string {
-	return fmt.Sprintf("%s#%d: %s", fromRef, t.N, t.Title)
+	return truncate(fmt.Sprintf("%s#%d: %s", fromRef, t.N, t.Title), Limits.Title)
+}
+
+// SessionOpen reports whether Voice OS has the task's session open: an
+// attached process that still runs. A dead one counts as detached.
+func SessionOpen(t Task, alive func(int) bool) bool {
+	return t.Attached > 0 && alive(t.Attached)
+}
+
+// Edit is one crew task set: each field set is a change. Attached 0 detaches.
+type Edit struct {
+	Status                        *Status
+	Summary, Title, Body, Session *string
+	Facts                         []Fact
+	ReplaceFacts                  bool
+	BudgetLimit                   *float64
+	RoundsLimit                   *int
+	SpentRun                      *float64
+	Reported                      bool
+	Attached                      *int
+}
+
+// onlyBookkeeping is an edit a closed task still takes: Voice OS marking its
+// report delivered, or its session closing.
+func (e Edit) onlyBookkeeping() bool {
+	rest := e
+	rest.Reported = false
+	if e.Attached != nil && *e.Attached == 0 {
+		rest.Attached = nil
+	}
+	return rest.Status == nil && rest.Summary == nil && rest.Title == nil && rest.Body == nil &&
+		rest.Session == nil && rest.Facts == nil && !rest.ReplaceFacts && rest.BudgetLimit == nil &&
+		rest.RoundsLimit == nil && rest.SpentRun == nil && rest.Attached == nil
+}
+
+// Apply makes one edit, whole or not at all: a closed task takes only the
+// bookkeeping (reported, detached) and refuses anything more, and text over
+// the limits is refused after the change is made. Pure.
+func Apply(t *Task, e Edit, now time.Time) error {
+	if t.IsClosed() {
+		if !e.onlyBookkeeping() {
+			return ErrClosed
+		}
+		if e.Reported {
+			MarkReported(t)
+		}
+		if e.Attached != nil {
+			t.Attached = 0
+		}
+		return nil
+	}
+	next := *t
+	next.Facts = append([]Fact(nil), t.Facts...)
+	if e.Status != nil {
+		next.Status = *e.Status
+	}
+	if e.Summary != nil {
+		next.Summary = *e.Summary
+	}
+	if e.Title != nil && strings.TrimSpace(*e.Title) != "" {
+		next.Title = strings.TrimSpace(*e.Title)
+	}
+	if e.Body != nil {
+		next.Body = *e.Body
+	}
+	if len(e.Facts) > 0 || e.ReplaceFacts {
+		SetFacts(&next, e.Facts, e.ReplaceFacts)
+	}
+	if e.BudgetLimit != nil {
+		next.Budget.Limit = *e.BudgetLimit
+	}
+	if e.RoundsLimit != nil {
+		next.Rounds.Limit = *e.RoundsLimit
+	}
+	if e.Session != nil {
+		next.Session = *e.Session
+	}
+	if e.SpentRun != nil {
+		next.Budget.Run = *e.SpentRun
+	}
+	if e.Attached != nil {
+		next.Attached = *e.Attached
+	}
+	if e.Reported {
+		MarkReported(&next)
+	}
+	if err := CheckText(next.Title, next.Summary, next.Body, next.Facts); err != nil {
+		return err
+	}
+	next.Updated = now
+	*t = next
+	return nil
 }

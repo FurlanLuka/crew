@@ -126,6 +126,14 @@ func renameAllowed(ws *Workspace, members []WorkspaceProject, from, to Ref) erro
 	if SetupRunning(from) || exec.TmuxSessionExists(dev.SetupSessionName(slug)) {
 		return SetupRunningError(from)
 	}
+	if err := refuseRunningTasks(from); err != nil {
+		return err
+	}
+	// Both files there is a leftover under the new name that the move would
+	// replace; the new one alone is an earlier rename's, moved and resumed.
+	if fileExists(task.Path(to.Slug())) && fileExists(task.Path(from.Slug())) {
+		return fmt.Errorf("%s already has tasks on record (%s) — a removed workstream's; move it aside first", to, task.Path(to.Slug()))
+	}
 	return nil
 }
 

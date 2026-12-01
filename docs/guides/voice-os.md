@@ -235,8 +235,10 @@ folder" does the same. It is a plain Claude conversation with no crew instructio
 servers, and it is active at once. Talk to it by its name like any session; **Remove** on its page,
 or "remove research", stops it and drops it from the list, leaving the folder alone. crew keeps
 them per machine as folder workstreams of the reserved `chat` project, so each is `chat/<id>`
-(`crew ls workstreams chat`; the older `crew chat add`, `crew ls chats` and `crew chat rm` still
-work).
+(`crew ls workstreams chat` lists each by its name; the older `crew chat add`, `crew ls chats` and
+`crew chat rm` still work). Set up's **New workstream → A folder** makes the same kind of folder
+workstream under a project and name you pick, and that one is a crew session: it gets crew's
+instructions and a workstream page, where a plain session (`chat/<id>`) is a bare conversation.
 
 ![The New session dialog over Home: This Mac picked over Build box, ~/notes as the folder, research as the name, and Start session ringed](../images/voice-os/new-session.png)
 
@@ -1049,7 +1051,7 @@ to the release.
 | `crew server status` | Prints `up`, `up (not answering)` or `down`, with the port and both links. |
 | `crew server logs [--since=…] [--level=…] [--machine=…]` | The log of every machine, filtered and merged by time (80 lines by default). See [Reading the log](#troubleshooting). |
 | `crew server debug-notes [show <n>]` | Lists your debug notes, or prints one with the log around it. |
-| `crew server notes [<workspace>\|--all]` | Prints your notes. |
+| `crew server notes [<project>\|--all] [--since=] [--grep=] [--lines=<n>]` | Prints your notes. |
 | `crew server keys` | Shows which keys are set and where (never their values). |
 | `crew server keys set <anthropic\|soniox>` | Sets a key from stdin, for example `pbpaste \| crew server keys set soniox`. |
 | `crew server machines [ls\|add\|rm\|rename]` | Manages the other machines. |

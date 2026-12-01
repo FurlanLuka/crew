@@ -231,9 +231,9 @@ var Root = CommandInfo{
 			Subcommands: []CommandInfo{
 				{
 					Name:         "workstreams",
-					Description:  "Every workstream, or one project's: its ref, its repos (direct ones marked) or, for a folder workstream, its folder, and whether its dev servers run. --json adds the title, the path, each repo with its mode, whether a setup runner is installing, the recorded health and the binding wires between its repos.",
+					Description:  "Every workstream, or one project's: its ref, its repos (direct ones marked) or, for a folder workstream, its folder (after its title when it has one — a plain session, chat/<id>, is known by its given name), and whether its dev servers run. --json adds the title, the path, each repo with its mode, whether a setup runner is installing, the recorded health and the binding wires between its repos.",
 					Usage:        "crew ls workstreams [<project>]",
-					OutputFormat: "<ref>\\t<repos or folder path>\\t<running|stopped>",
+					OutputFormat: "<ref>\\t<repos, or [<title> · ]folder <path>>\\t<running|stopped>",
 					Notes:        []string{"--json: [{ref, project, workstream, title?, path, repos: [{name, mode}], dev_running, installing, health?, wires}]"},
 					Examples:     []string{"crew ls workstreams", "crew ls workstreams store-front", "crew ls workstreams --json"},
 				},
@@ -535,9 +535,13 @@ var Root = CommandInfo{
 			},
 		},
 		{
-			Name:        "rm",
-			Description: "Remove a workstream, a repo from a workstream or from the pool, a binding or an override. Bare crew rm <project> removes a project with every workstream of it (stops dev servers, checkouts to the trash, the record).",
-			Usage:       "crew rm <project>",
+			Name:         "rm",
+			Description:  "Remove a workstream, a repo from a workstream or from the pool, a binding or an override. Bare crew rm <project> removes a project with every workstream of it (stops dev servers, checkouts to the trash, the record); refused while a task of it runs or has its session open in Voice OS.",
+			Usage:        "crew rm <project> [--dry-run]",
+			OutputFormat: "Removed project: <project>",
+			Flags: []FlagInfo{
+				{Name: "--dry-run", Description: "Remove nothing; list every checkout of every workstream it would take with its uncommitted files, commits not on the base and size. --json as rm workstream --dry-run"},
+			},
 			Subcommands: []CommandInfo{
 				{
 					Name:         "workstream",
@@ -556,12 +560,13 @@ var Root = CommandInfo{
 					OutputFormat: "--dry-run: <ref>\\t<project>\\t<path>\\t<n> uncommitted\\t<n> commits not on the base\\t<size>",
 					Flags: []FlagInfo{
 						{Name: "--dry-run", Description: "Remove nothing; print what the checkout holds. --json as rm workstream --dry-run"},
+						{Name: "--keep-clone", Description: "The pool form (no slash): remove the pool entry but leave crew's clone where it is"},
 					},
-					Examples: []string{"crew rm repo store-front/main signals", "crew rm repo store-front/main signals --dry-run"},
+					Examples: []string{"crew rm repo store-front/main signals", "crew rm repo store-front/main signals --dry-run", "crew rm repo signals --keep-clone"},
 				},
 				{
 					Name:        "project",
-					Description: "Remove a repo (crew rm repo <name> is the same command) from the global pool, and with it the clone crew made under ~/.crew/projects (to the trash — never a path of yours, which is left alone and said so). Refused while any workspace lists the project or a check of it is kept — the workspace names it, and every worktree is a git worktree off that clone: crew rm workspace <ws> <name> first.",
+					Description: "The pre-8.0 spelling of crew rm repo <name>, kept working: a repo out of the global pool, and with it the clone crew made under ~/.crew/projects (to the trash — never a path of yours, which is left alone and said so). Refused while any workstream has the repo or a check of it is kept — every checkout is a git worktree off that clone: crew rm repo <project>/<workstream> <name> first. Since 8.0 a project is the group of workstreams, so when <name> is also a project with workstreams this is refused, naming crew rm <name> (the project) and crew rm repo <name> (the repo).",
 					Usage:       "crew rm project <name> [--keep-clone]",
 					Flags: []FlagInfo{
 						{Name: "--keep-clone", Description: "Remove the pool entry but leave crew's clone where it is"},
@@ -609,7 +614,7 @@ var Root = CommandInfo{
 			Subcommands: []CommandInfo{
 				{
 					Name:         "workstream",
-					Description:  "Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, on a check target, and when the new name or a branch it would take already exists. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.",
+					Description:  "Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, while a task of it runs or has its session open in Voice OS, on a check target, and when the new name, a branch it would take or a task file under the new name already exists. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.",
 					Usage:        "crew rename workstream <project>/<workstream> <new-name>",
 					OutputFormat: "Renamed <project>/<workstream> → <project>/<new-name>",
 					Notes:        []string{"--json: {from, to, warnings: []}"},
@@ -684,7 +689,8 @@ var Root = CommandInfo{
 			Description: "A workstream's tasks: notes, or agents that work beside its main session in a throwaway scratch copy and hand their result back. Each is <project>/<workstream>#<n>, numbered per workstream and never reused; its random id only names the copy and its branch task/<id>. Statuses: not_started, working, waiting (on something outside), needs_you (blocked on the developer), done.",
 			Notes: []string{
 				"A task's scratch copy is a git worktree of every repo of the workstream from the main checkout's HEAD, under ~/.crew/tasks/scratch/<id> — no .env, no install, no ports: servers and installs belong to the main session. A workstream with no repos works in its folder.",
-				"A task session has CREW_TASK=<ref>#<n>; under it --budget, --rounds, --spent-run, --about and --reported are refused.",
+				"A task session has CREW_TASK=<ref>#<n>; under it --budget, --rounds, --spent-run, --about, --reported and --attached are refused. A nudge, not a boundary: the agent could edit the task file itself.",
+				"Text limits (the same as Voice OS's, voiceos/test/fixtures/shared/task-limits.json): title 200 characters, summary 1000, body 20000, fact label 40, fact value 300, 20 facts; a title or a fact is one line.",
 			},
 			Subcommands: []CommandInfo{
 				{
@@ -693,7 +699,7 @@ var Root = CommandInfo{
 					Usage:        "crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]",
 					OutputFormat: "<ref>#<n>\\t<status>\\t<title>",
 					Notes: []string{
-						"--json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, from, about, about_closed, handed, report, created, updated, closed}",
+						"--json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, attached, from, about, about_closed, handed, report, created, updated, closed}",
 						"--about … --done is a report Voice OS on the main machine delivers from a task closed on another machine: a done task about it. --about-closed is when that task closed; the same closing delivered again returns the report already there.",
 					},
 					Examples: []string{"crew task add store-front/main \"Fix the cart total\"", "crew task add store-front/main \"Check the logs\" --body=- --budget=3", "crew task add store-front/main \"vm1:search/main#4: Check the logs\" --about=vm1:search/main#4 --about-closed=2026-10-02T11:30:00Z --summary=\"no errors\" --done"},
@@ -715,25 +721,28 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "set",
-					Description:  "Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it. --reported records that a closed task's report to another machine was delivered (Voice OS on the main machine), the one change a closed task takes.",
-					Usage:        "crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported]",
+					Description:  "Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it. --reported records that a closed task's report to another machine was delivered (Voice OS on the main machine). --attached=<pid> is the Voice OS worker that has the task's session open (cleared with --detached): close, removal and rename wait for it. A closed task takes --reported and --detached alone; with anything else the whole change is refused. -- ends the flags.",
+					Usage:        "crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported] [--attached=<pid>|--detached]",
 					OutputFormat: "Updated <ref>#<n>: <status>",
 					Examples:     []string{"crew task set store-front/main#3 --status=waiting --summary=\"PR open, CI running\" --fact=PR=#412", "crew task set store-front/main#3 --budget=10"},
 				},
 				{
 					Name:         "start",
-					Description:  "Claim a run of the task for the process that runs it (--owner, required: Voice OS's worker): refused while a live run holds it, and at its budget or round limit (which sets it to needs_you, saying why). Counts the round.",
-					Usage:        "crew task start <ref>#<n> --owner=<pid> [--session=<id>]",
+					Description:  "Claim a run of the task for the process that runs it (--owner, required: Voice OS's worker): refused while a live run holds it, and at its budget or round limit (which sets it to needs_you, saying why). A fresh start counts a round; --resume (the developer's next words after an idle release) claims again without one, stopped only by the budget.",
+					Usage:        "crew task start <ref>#<n> --owner=<pid> [--resume] [--session=<id>]",
 					OutputFormat: "Started <ref>#<n>: Working",
 					Examples:     []string{"crew task start store-front/main#3 --owner=4242"},
 				},
 				{
 					Name:         "stop",
 					Description:  "End the current run: its spend counted, the claim released. A task still Working — its agent never set where it got to — becomes Needs you (stopped before it finished; with --idle, its turn ended and it waits for words, which is how Voice OS releases a task between turns); any other status stays.",
-					Usage:        "crew task stop <ref>#<n> [--idle]",
+					Usage:        "crew task stop <ref>#<n> [--idle] [--run=<id>]",
 					OutputFormat: "Stopped <ref>#<n>: <status>",
-					Flags:        []FlagInfo{{Name: "--idle", Description: "Its turn ended and it waits for words: the next words claim a new run"}},
-					Examples:     []string{"crew task stop store-front/main#3", "crew task stop store-front/main#3 --idle"},
+					Flags: []FlagInfo{
+						{Name: "--idle", Description: "Its turn ended and it waits for words: the next words claim a new run"},
+						{Name: "--run=<id>", Description: "Release only when the current claim is that run; else change nothing and succeed. --json then adds released: true|false to the task"},
+					},
+					Examples: []string{"crew task stop store-front/main#3", "crew task stop store-front/main#3 --idle"},
 				},
 				{
 					Name:         "hand",
@@ -744,10 +753,10 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "close",
-					Description:  "Finish a task (refused while it runs): Done, its scratch copy to the trash, task/<id> deleted in each repo unless handed and not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS). A report starts nothing.",
+					Description:  "Finish a task (refused while it runs or Voice OS has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless handed and not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.",
 					Usage:        "crew task close <ref>#<n>",
 					OutputFormat: "Closed <ref>#<n>, the branches deleted and kept, and where it reported",
-					Notes:        []string{"--json: {task, deleted_branches, kept_branches, reported}"},
+					Notes:        []string{"--json: {task, deleted_branches, kept_branches, reported, undelivered}"},
 					Examples:     []string{"crew task close store-front/main#3"},
 				},
 				{
@@ -845,9 +854,15 @@ var Root = CommandInfo{
 		},
 		{
 			Name:        "check",
-			Description: "Prove a project reproduces from nothing, before it joins a workspace.",
-			Usage:       "crew check project <name> [--status]",
+			Description: "Prove a repo reproduces from nothing, before a workstream takes it.",
+			Usage:       "crew check repo <name> [--status]",
 			Subcommands: []CommandInfo{
+				{
+					Name:        "repo",
+					Description: "The 8.0 name of crew check project, the same command: a fresh checkout of the repo's canonical clone through the setup runner as check/<repo>.",
+					Usage:       "crew check repo <name> [--pull] [--no-smoke] [--wait] | crew check repo <name> --status",
+					Examples:    []string{"crew check repo signals --wait", "crew check repo signals --status --json"},
+				},
 				{
 					Name:         "project",
 					Description:  "A fresh checkout of the project's canonical repo run through the setup runner — mise, install, env command, a smoke of its own servers — as the target check/<project>: one runner in the background, crew setup status check/<project> to watch. A pass removes the checkout, its branch and the record, and keeps the result files so that status still shows the ✓ table. A failure keeps the target: crew ls worktrees lists check/<project> with what failed, crew fix check/<project> --print carries the evidence and the checkout, crew verify check/<project> re-runs it in place (a pass removes it), crew check project <name> again replaces it from nothing, crew rm worktree check/<project> removes it. Refuses while a check of the project is running. Returns once the runner starts, printing its table and the way to watch; --wait stays until the verdict, exit 1 on a failure. --status is the check at rest: none, running, passed (and whether it smoked) or failed with its record. What crew dev check does for running servers, this does for a project's config.",
@@ -1057,7 +1072,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "notes",
-					Description:  "Your own notes said to Voice OS (\"note for store front: …\"), one list per workspace. Bare, the general notes; a workspace is named as Voice OS names it (any case, spaces become dashes); --all lists every workspace's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.",
+					Description:  "Your own notes said to Voice OS (\"note for store front: …\"), one list per project. Bare, the general notes; a project is named as Voice OS names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.",
 					Usage:        "crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]",
 					OutputFormat: "<workspace>\\t<date time>\\t<text>",
 					Flags: []FlagInfo{
