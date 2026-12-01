@@ -7,7 +7,7 @@ const createLine = (text: string, endedAt: number | null = NOW_MS - 1000) => ({ 
 
 describe('isEcho', () => {
 	it('the line Voice OS just said, whole or its start → echo', () => {
-		const spoken = [createLine('store front, main: all tests pass. Want me to push?')];
+		const spoken = [createLine('store front main: all tests pass. Want me to push?')];
 		expect(
 			isEcho({ heard: 'store front main all tests pass want me to push', spoken, now: NOW_MS }),
 		).toBe(true);
@@ -191,7 +191,7 @@ describe('isEcho', () => {
 		expect(
 			isEcho({
 				heard: 'store front main all tests past want me to push',
-				spoken: [createLine('store front, main: all tests pass. Want me to push?')],
+				spoken: [createLine('store front main: all tests pass. Want me to push?')],
 				now: NOW_MS,
 			}),
 		).toBe(true));

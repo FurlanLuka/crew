@@ -100,7 +100,8 @@ export type AskResult =
 	| { behavior: 'deny'; message: string };
 
 export type Effect =
-	| { type: 'worker_start'; ref: string; mode: SdkMode }
+	// isIdle: a task started with no words to send: its claim waits for the first words.
+	| { type: 'worker_start'; ref: string; mode: SdkMode; isIdle?: true }
 	| { type: 'worker_send'; ref: string; text: string; note?: string; attachments?: Attachment[] }
 	// One piece of an attached file for a session on another machine, ahead of its worker_send: the
 	// link's outbox keeps them in order and resends them, the remote reassembles the file.
@@ -347,8 +348,14 @@ const reconcileWorktrees = (state: State, worktrees: WorktreeInfo[]): State => {
 		)
 		.map((session) => session.ref);
 	const gone = state.view.kind === 'session' && !sessions[state.view.ref] ? state.view : null;
-	// A session that is gone falls back to Active, where an active one stays as a "gone" tile.
-	const view: View = gone ? { kind: 'active' } : state.view;
+	// A session that is gone falls back to Active, where an active one stays as a "gone" tile; a task
+	// that is gone (closed) to its workstream's main session, where its work goes on.
+	const workstream = gone && isTaskRef(gone.ref) ? baseRef(gone.ref) : null;
+	const view: View = !gone
+		? state.view
+		: workstream && sessions[workstream]
+			? { kind: 'session', ref: workstream, from: 'active' }
+			: { kind: 'active' };
 	const focus = state.focus && sessions[state.focus] ? state.focus : null;
 	const voiceLog = Object.fromEntries(
 		Object.entries(state.voiceLog).filter(([screen]) => screen === HOME_SCREEN || sessions[screen]),

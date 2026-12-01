@@ -48,6 +48,9 @@ import { isActive, listActiveInOrder, listHeardAsks } from '../shared/active.js'
 const log = createLogger('kernel');
 export const KERNEL_MODEL = 'claude-haiku-4-5';
 const MAX_STEPS = 4;
+const OUT_OF_STEPS_NUDGE =
+	'No more tools this turn. In one short sentence, tell the developer what did not work, from the results above. Never say you are still checking or about to do something.';
+const OUT_OF_STEPS_LINE = "Sorry, I couldn't get that done.";
 
 export const KERNEL_SYSTEM = `You are the voice kernel of Voice OS: a developer runs several Claude Code sessions, one main session per workstream (a project's repos in one checkout) plus the tasks a workstream runs, and talks to you instead of clicking. Everything they say reaches you, and you decide what happens: pass it to a session, answer what a session is waiting on, act on Voice OS itself, or say nothing.
 
@@ -85,7 +88,7 @@ Voice OS itself:
 - Only active sessions are listed in Sessions: Voice OS runs them and voice reaches them. Every other workstream, on any machine, is inactive: no Claude runs and nothing is heard from it. These are Voice OS commands even on a session's screen — never forward them: "activate X", "start X", "enable X", "bring up X on Personal", "activate this" → activate (name as said, machine when one is named; it finds any workstream, listed or not) — never ask first, and never send "start X" to X as words. A session already listed in Sessions is active: "start it and tell me…", "start checkout and run the tests" is forward or send_to the rest (sending starts a stopped one), never crew_dev — its dev servers only when the words say servers. An inactive one with more asked ("start checkout and tell me what it did last") is activate, then send_to it that part. "Deactivate this", "deactivate X", "end session X", "close X", "stop session X" → deactivate (ref null for the session on screen). "What machines do I have?", "what's on Personal?", "what's active?", "what workstreams does scheduler have?" → list_sessions. On Mission Control "activate this" names nothing: ask which in a few words, never listing every session. Starting the work itself ("start the tests", "start the migration") is words for the session: forward it. "Go to active", "show my active sessions" → switch_view with active true. When activate answers that several workstreams match, ask which in a few words; a bare "two" or "the second" then is activate with that one's name.
 - Words that begin "Voice OS, …" are always for you, never forwarded.
 - A session's permission mode is a Voice OS command, never forwarded: "switch to plan mode", "plan mode here", "put checkout in ask mode", "skip permissions here", "back to auto mode" → set_mode (ref null for the session on screen; Voice OS asks before skip itself). Work that only sounds like one is for the session: "plan this out", "make a plan", "ask checkout whether…", "skip that", "skip the tests".
-- Tasks and tools are Voice OS commands, never forwarded. "Make a task to …", "new task: …", "add a task for checkout to …" → new_task (a short title from their words; workstream only when one is named). "Open task 7", "show me the logs task" → open_task; "hand task 3 to the main session", "hand this over" on a task's screen → hand_task; "close task 2", "close this task" → close_task — each with the number, or words of its title, or neither for the task on screen ("Tasks of …" lists them). "Run review", "run the changelog tool as a task" → run_tool (where only when they said the main session or a task; "Tools" lists them). Asking the session on screen to do the work now ("look at the slow logs") is forward, never a task; "close X" for a session is deactivate.
+- Tasks and tools are Voice OS commands, never forwarded. "Make a task to …", "new task: …", "add a task for checkout to …" → new_task (a short title from their words; workstream only when one is named). "Open task 7", "show me the logs task" → open_task; "hand task 3 to the main session", "hand this over" on a task's screen → hand_task; "close task 2", "close this task" → close_task — each with the number, or words of its title, or neither for the task on screen ("Tasks of …" and "Open tasks by workstream" list them; a number is only ever one the developer said, never one you pick). "Run review", "run the changelog tool as a task" → run_tool (where only when they said the main session or a task; "Tools" lists them). Asking the session on screen to do the work now ("look at the slow logs") is forward, never a task; "close X" for a session is deactivate.
 - "rename X to Y", "call X Y", "rename this to Y" → rename_session: a name Voice OS shows and hears for that session (ref null for the one on screen; an empty name clears it). "Call" here means naming, never starting or phoning: "call store front main on Personal api work" is rename_session of Personal's store-front/main to "api work". A session's name is not work: never forward it. Renaming something in the code ("rename the function to parseRef") is work: forward it. A machine ("rename vm1 to build box") is rename_machine.
 - stop, wait, hold on, cancel → interrupt the session on screen when it is working (status running or blocked). Only when that is all they say: "stop the refactor and fix the login bug first" names what to do instead — forward it with kind redirect and do not interrupt; Voice OS asks them whether to switch. A question or instruction that changes how the running work is done ("can we use proxy pair?", "no, use X for this") is kind redirect too. "Don't queue it", "I want it now", "do that first" about words already queued → queued_message now, never interrupt alone; "take that back", "don't send that", "don't put it to the session" → queued_message drop. On Mission Control, with no session named, never interrupt: when a session is working, ask in a few words whether to stop it; otherwise it only meant Voice OS should stop talking — ignore_words.
 - "Sorry, I meant that for X" → send_to X with the words they meant, and queued_message drop on the session that got them — never send that session a correction. When they meant a note instead, it is note or debug_note beside the drop.
@@ -333,17 +336,34 @@ const describeScreenKind = (state: State, ref: string): string => {
 		: ' (not active: its Claude is not running and words for it are met with "Activate it?")';
 };
 
-// The screen's workstream's open tasks and the saved tools: what "task 7", "the logs task" and
-// "run review" name.
+const describeOpenTasks = (state: State, workstream: string, isBrief: boolean): string[] =>
+	(state.tasks[workstream] ?? [])
+		.filter((task) => !isTaskClosed(task))
+		.map((task) =>
+			isBrief
+				? `#${task.n} ${task.title}`
+				: `#${task.n} ${task.title} (${TASK_STATUS_LABELS[task.status]})`,
+		);
+
+// The open tasks and the saved tools: what "task 7", "the logs task" and "run review" name. On a
+// workstream's screen, its tasks; elsewhere every active workstream's, briefly, so a number said
+// on Home is one that exists.
 const describeTasksAndTools = (state: State, screen: string | null): string[] => {
 	const workstream = screen ? baseRef(screen) : null;
-	const open = workstream
-		? (state.tasks[workstream] ?? []).filter((task) => !isTaskClosed(task))
-		: [];
-	const tasks = open.map((task) => `#${task.n} ${task.title} (${TASK_STATUS_LABELS[task.status]})`);
+	const tasks = workstream ? describeOpenTasks(state, workstream, false) : [];
+	const everyActive = workstream
+		? []
+		: listActiveInOrder(state)
+				.filter((ref) => !isTaskRef(ref))
+				.flatMap((ref) => {
+					const open = describeOpenTasks(state, ref, true);
+
+					return open.length > 0 ? [`${ref} ${open.join(', ')}`] : [];
+				});
 
 	return [
 		...(workstream && tasks.length > 0 ? [`Tasks of ${workstream}: ${tasks.join('; ')}.`] : []),
+		...(everyActive.length > 0 ? [`Open tasks by workstream: ${everyActive.join('; ')}.`] : []),
 		...(state.tools.length > 0
 			? [`Tools: ${state.tools.map((tool) => tool.name).join(', ')}.`]
 			: []),
@@ -601,6 +621,8 @@ export class Kernel {
 		const refusals = new Map<string, string>();
 		// Where the step that last forwarded began: failures before it were recovered by that forward.
 		let forwardStepStart: number | null = null;
+		// The last step still asked for tools: its text was a line between steps ("Let me check…").
+		let isOutOfSteps = false;
 
 		for (let step = 0; step < MAX_STEPS; step++) {
 			const stepStart = calls.length;
@@ -706,7 +728,8 @@ export class Kernel {
 					hasMoreToDo = true;
 				}
 
-				if (result.ok && result.reply !== undefined) {
+				// A final refusal may carry its own line too: the question Voice OS asks back, word for word.
+				if (result.reply !== undefined && (result.ok || result.isFinal)) {
 					fixedReply = result.reply;
 				}
 
@@ -743,6 +766,8 @@ export class Kernel {
 				isSilent = true;
 				break;
 			}
+
+			isOutOfSteps = step === MAX_STEPS - 1;
 		}
 
 		const ending = decideEnding({
@@ -784,10 +809,20 @@ export class Kernel {
 						calls: calls.map((call) => call.name),
 					},
 				);
-				reply = await this.answerNow(messages, forwardTo);
+				reply = isOutOfSteps
+					? (await this.answerNow(messages, forwardTo, OUT_OF_STEPS_NUDGE)) || OUT_OF_STEPS_LINE
+					: await this.answerNow(messages, forwardTo);
 				break;
 			case 'keep':
-				reply = fixedReply ?? reply;
+				if (fixedReply !== null || !isOutOfSteps) {
+					reply = fixedReply ?? reply;
+					break;
+				}
+
+				// Never the filler of a step that wanted more tools: what did not work is said instead.
+				log.warn('out of steps', { calls: calls.map((call) => call.name) });
+				reply =
+					(await this.answerNow(messages, forwardTo, OUT_OF_STEPS_NUDGE)) || OUT_OF_STEPS_LINE;
 				break;
 		}
 
@@ -840,12 +875,10 @@ export class Kernel {
 	private async answerNow(
 		messages: Anthropic.MessageParam[],
 		forwardTo: string | null,
+		nudgeText = 'Now answer the developer out loud in one short sentence.',
 	): Promise<string> {
 		const lastMessage = messages.at(-1);
-		const nudge = {
-			type: 'text' as const,
-			text: 'Now answer the developer out loud in one short sentence.',
-		};
+		const nudge = { type: 'text' as const, text: nudgeText };
 		const messagesWithNudge: Anthropic.MessageParam[] =
 			lastMessage?.role === 'user' && Array.isArray(lastMessage.content)
 				? [...messages.slice(0, -1), { role: 'user', content: [...lastMessage.content, nudge] }]

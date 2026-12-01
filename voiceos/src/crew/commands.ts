@@ -273,7 +273,8 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 		owner: z.number().int().positive(),
 		session: word.optional(),
 	}),
-	variant('task_stop', { ref: word }),
+	// idle: its turn ended and it waits for words (released between turns), not stopped by someone.
+	variant('task_stop', { ref: word, idle: z.literal(true).optional() }),
 	variant('task_hand', { ref: word }),
 	variant('task_close', { ref: word }),
 	variant('task_reopen', { ref: word }),
@@ -830,6 +831,7 @@ const baseArgv = (command: SetupCommand): string[] => {
 				...flag('session', command.session),
 			];
 		case 'task_stop':
+			return ['task', 'stop', command.ref, ...when(command.idle, '--idle')];
 		case 'task_hand':
 		case 'task_close':
 		case 'task_reopen':

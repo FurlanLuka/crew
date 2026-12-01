@@ -23,7 +23,7 @@ describe('readTargetAnswer', () => {
 			return 'yes' as never;
 		};
 
-		expect(await readTargetAnswer(judge, 'Checkout.', 'checkout api, main')).toBe('yes');
-		expect(asked).toEqual(['The session asked about: checkout api, main']);
+		expect(await readTargetAnswer(judge, 'Checkout.', 'checkout api main')).toBe('yes');
+		expect(asked).toEqual(['The session asked about: checkout api main']);
 	});
 });

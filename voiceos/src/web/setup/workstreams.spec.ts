@@ -9,6 +9,7 @@ import {
 	describeRepos,
 	describeWorkstreamTags,
 	groupByProject,
+	listProjectWorkstreams,
 	listWorkstreamsOf,
 	planWorkstream,
 	readWorkstreamName,
@@ -75,12 +76,21 @@ describe('the board from crew ls workstreams --json', () => {
 	});
 
 	it('the lead counts workstreams, projects and repos, then what needs you', () => {
+		// The chat project's plain session is Voice OS's, never counted as a project's workstream.
 		expect(describeBoardLead(ROWS, 0)).toBe(
-			'4 workstreams in 3 projects, over 3 repos. Nothing needs you.',
+			'3 workstreams in 2 projects, over 3 repos. Nothing needs you.',
 		);
 		expect(describeBoardLead(ROWS.slice(0, 1), 1)).toBe(
 			'1 workstream in 1 project, over 3 repos. One thing needs you.',
 		);
+	});
+
+	it('the plain sessions of the chat project → never a project of the board or the picker', () => {
+		expect(ROWS.some((row) => row.project === 'chat')).toBe(true);
+		expect(groupByProject(listProjectWorkstreams(ROWS)).map((group) => group.project)).toEqual([
+			'store-front',
+			'admin',
+		]);
 	});
 
 	it('a workstream with issues is a problem; a kept check from ls worktrees is too', () => {

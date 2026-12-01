@@ -217,3 +217,13 @@ func TestReadReport(t *testing.T) {
 		t.Error("a report accepted under CREW_TASK")
 	}
 }
+
+// --like with repo names is refused by the parser, before anything prints.
+func TestParseAddWorkstreamArgs_LikeWithRepos(t *testing.T) {
+	if _, err := parseAddWorkstreamArgs([]string{"store/two", "store-api", "--like=store/main"}); err == nil || !strings.Contains(err.Error(), "leave out the repo names") {
+		t.Errorf("err = %v", err)
+	}
+	if _, err := parseAddWorkstreamArgs([]string{"store/two", "--like=store/main"}); err != nil {
+		t.Errorf("like alone: %v", err)
+	}
+}

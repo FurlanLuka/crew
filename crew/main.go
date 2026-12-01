@@ -529,7 +529,7 @@ func workspaceRow(ws *workspace.Workspace, pool []project.Project, running func(
 
 func cmdOpen() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew open <workspace>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew open <project>\n")
 		os.Exit(1)
 	}
 
@@ -561,7 +561,7 @@ func cmdOpen() {
 
 func cmdCode() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew code <workspace>[/<worktree>]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew code <project>[/<workstream>]\n")
 		os.Exit(1)
 	}
 
@@ -583,7 +583,7 @@ func cmdCode() {
 
 func cmdShow() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew show <workspace>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew show <project>\n")
 		os.Exit(1)
 	}
 
@@ -620,7 +620,7 @@ func showRows(res *workspace.Resolved) []wsProjectOut {
 
 func cmdStart() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew start <workspace>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew start <project>\n")
 		os.Exit(1)
 	}
 
@@ -640,7 +640,7 @@ func cmdStart() {
 // of the same projects — and a worktree is now the thing that is.
 func cmdDuplicate() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew duplicate <workspace>[/<worktree>] <new-worktree> [--no-install] [--no-smoke] [--wait]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew duplicate <project>[/<workstream>] <new-workstream> [--no-install] [--no-smoke] [--wait]\n")
 		os.Exit(1)
 	}
 
@@ -659,7 +659,7 @@ func cmdDuplicate() {
 
 func cmdRm() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew rm <workspace> | crew rm project <name> | crew rm workspace <ws> <project>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew rm <project> | crew rm workstream <project>/<name> | crew rm repo <project>/<workstream> <repo> | crew rm project <name>\n")
 		os.Exit(1)
 	}
 

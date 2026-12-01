@@ -85,6 +85,7 @@ func TestLogFilterMatch(t *testing.T) {
 		{"grep never reads the keys", LogFilter{Grep: "level"}, line("2026-09-30T08:00:00.000Z", "info", "a", "open signals"), false},
 		{"grep reads quotes as said", LogFilter{Grep: `say "hi"`}, line("2026-09-30T08:00:00.000Z", "info", "a", `Say "Hi" to admin`), true},
 		{"grep reads a backslash as said", LogFilter{Grep: `C:\x`}, line("2026-09-30T08:00:00.000Z", "info", "a", `path C:\x`), true},
+		{"grep reads the category", LogFilter{Grep: "tts"}, line("2026-09-30T08:00:00.000Z", "info", "tts", "socket open"), true},
 		{"grep reads a field's value", LogFilter{Grep: "store-front"}, []byte(`{"ts":"2026-09-30T08:00:00.000Z","level":"info","cat":"a","msg":"m","ref":"store-front/main"}`), true},
 		{"grep reads a field's quoted value", LogFilter{Grep: `"x"`}, []byte(`{"ts":"2026-09-30T08:00:00.000Z","level":"info","cat":"a","msg":"m","said":"the \"x\" one"}`), true},
 		{"since is inclusive", LogFilter{Since: at("2026-09-30T08:00:00Z")}, line("2026-09-30T08:00:00.000Z", "info", "a", "m"), true},

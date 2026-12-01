@@ -101,6 +101,14 @@ export interface SessionManagerOptions {
 // task releases first.
 const RELEASE_RETRY_MS = [1_000, 4_000, 15_000];
 
+interface PrepareTaskParams {
+	ref: string;
+	generation: number;
+	env: Record<string, string | undefined>;
+	costTotal: number;
+	isIdle: boolean;
+}
+
 interface TaskRun {
 	// What this run cost so far, read off the SDK's running totals: written as crew's --spent-run.
 	spend: RunSpend;
@@ -140,6 +148,14 @@ export class SessionManager {
 	private crewChains = new Map<string, Promise<void>>();
 	// Tasks whose release crew kept refusing: their next start releases first.
 	private unreleased = new Set<string>();
+	// A task holds its claim only while it works: each live task's turns sent and not yet ended,
+	// released (crew task stop --idle) when none is left, claimed again by the next words.
+	private openTurns = new Map<string, number>();
+	// Live task workers waiting for words with no claim, and the conversation's total when they
+	// were released: where the next run counts its spend from.
+	private idleTasks = new Map<string, number>();
+	// A claim on its way for words sent to an idle task: every send meanwhile goes after it.
+	private claims = new Map<string, Promise<boolean>>();
 	readonly permissions: PermissionBridge;
 	readonly peers: SessionAskBridge;
 
@@ -162,9 +178,9 @@ export class SessionManager {
 			case 'worker_start':
 				this.modes.set(effect.ref, effect.mode);
 
-				return this.start(effect.ref);
+				return this.start(effect.ref, Boolean(effect.isIdle));
 			case 'worker_send':
-				return this.workers.get(effect.ref)?.send(effect.text, this.noteFor(effect));
+				return this.send(effect);
 			case 'attachment_chunk':
 				return this.receiveChunk(effect);
 			case 'worker_stop':
@@ -202,6 +218,76 @@ export class SessionManager {
 				return;
 		}
 	};
+
+	// A task takes words only under a claim: an idle one claims a new run first (crew refusing it at a
+	// limit stops it), and words sent meanwhile wait behind that claim, in order.
+	private send(effect: Extract<Effect, { type: 'worker_send' }>): void | Promise<void> {
+		const { ref } = effect;
+		const worker = this.workers.get(ref);
+
+		if (!worker) {
+			return;
+		}
+
+		const deliver = () => worker.send(effect.text, this.noteFor(effect));
+
+		if (!isTaskRef(ref)) {
+			return deliver();
+		}
+
+		this.openTurns.set(ref, (this.openTurns.get(ref) ?? 0) + 1);
+
+		const idleTotal = this.idleTasks.get(ref);
+
+		if (idleTotal !== undefined) {
+			this.idleTasks.delete(ref);
+			this.claims.set(ref, this.reclaim(ref, worker, idleTotal));
+		}
+
+		const claim = this.claims.get(ref);
+
+		if (!claim) {
+			return deliver();
+		}
+
+		return claim.then((isClaimed) => {
+			if (isClaimed && this.workers.get(ref) === worker) {
+				deliver();
+			}
+		});
+	}
+
+	private async reclaim(ref: string, worker: Worker, costTotal: number): Promise<boolean> {
+		const info = await this.claimTask(ref, this.latestStarts.get(ref) ?? 0, costTotal);
+
+		if (this.claims.get(ref)) {
+			this.claims.delete(ref);
+		}
+
+		// Refused (a limit, a run elsewhere): the words do not run, and the session stops saying why.
+		if (!info && this.workers.get(ref) === worker) {
+			this.stop(ref);
+		}
+
+		return info !== null;
+	}
+
+	// A task's turn ended: with none left open, the claim goes until the next words.
+	private turnEnded(ref: string, costUsd: number): void {
+		const open = Math.max(0, (this.openTurns.get(ref) ?? 0) - 1);
+
+		this.openTurns.set(ref, open);
+
+		if (open > 0 || this.idleTasks.has(ref) || this.claims.has(ref) || !this.workers.has(ref)) {
+			return;
+		}
+
+		const total = this.taskRuns.get(ref)?.spend.last ?? costUsd;
+
+		log.info('task idle: claim released', { ref });
+		this.idleTasks.set(ref, total);
+		void this.releaseTask(ref, { isIdle: true });
+	}
 
 	// The words' note and where their files are on this machine, read ahead of the words.
 	private noteFor({ ref, note, attachments }: Extract<Effect, { type: 'worker_send' }>) {
@@ -362,7 +448,7 @@ export class SessionManager {
 		}
 	}
 
-	private async start(ref: string): Promise<void> {
+	private async start(ref: string, isIdle = false): Promise<void> {
 		const { readSession, registryFile, home } = this.options;
 
 		if (!readSession(ref) || this.workers.has(ref) || this.pendingStarts.has(ref)) {
@@ -388,7 +474,7 @@ export class SessionManager {
 		const resumeId = record?.sessionId ?? null;
 		const orientation = await this.loadOrientation(ref);
 		const task = isTaskRef(ref)
-			? await this.prepareTask(ref, generation, env, record?.costTotal ?? 0)
+			? await this.prepareTask({ ref, generation, env, costTotal: record?.costTotal ?? 0, isIdle })
 			: null;
 
 		if (this.pendingStarts.get(ref) !== generation) {
@@ -445,6 +531,8 @@ export class SessionManager {
 				// Claude Code stopped the run at the task's budget: the developer decides what next.
 				if (observation.type === 'turn_ended' && observation.isBudgetSpent && task) {
 					this.stopForBudget(ref);
+				} else if (observation.type === 'turn_ended' && task) {
+					this.turnEnded(ref, observation.costUsd);
 				}
 			},
 			onSessionId: (sessionId) =>
@@ -483,6 +571,12 @@ export class SessionManager {
 		});
 
 		this.workers.set(ref, worker);
+
+		// Started with nothing to say: no claim until its first words.
+		if (task?.isIdle) {
+			this.idleTasks.set(ref, record?.costTotal ?? 0);
+		}
+
 		worker.start();
 	}
 
@@ -532,13 +626,17 @@ export class SessionManager {
 	// Before its Claude starts: crew's claim on the run (refused at a limit or a live run elsewhere),
 	// then the folder it works in. Either failing, it never starts and the page says why. false: not
 	// started.
-	private async prepareTask(
-		ref: string,
-		generation: number,
-		env: Record<string, string | undefined>,
-		costTotal: number,
-	): Promise<{ info: TaskInfo; workdir: string } | false> {
-		const info = await this.claimTask(ref, generation, costTotal);
+	private async prepareTask({
+		ref,
+		generation,
+		env,
+		costTotal,
+		isIdle,
+	}: PrepareTaskParams): Promise<{ info: TaskInfo; workdir: string; isIdle: boolean } | false> {
+		// An idle start only reads the task: the claim comes with its first words.
+		const info = isIdle
+			? await this.readTask(ref)
+			: await this.claimTask(ref, generation, costTotal);
 
 		if (!info) {
 			return false;
@@ -547,7 +645,10 @@ export class SessionManager {
 		const refuse = (reason: string): false => {
 			log.info('task not started', { ref, reason });
 			this.options.emit({ type: 'task_start_refused', ref, reason });
-			this.releaseIfLatest(ref, generation);
+
+			if (!isIdle) {
+				this.releaseIfLatest(ref, generation);
+			}
 
 			return false;
 		};
@@ -559,7 +660,25 @@ export class SessionManager {
 
 		const workdir = await this.queueCrew(ref, () => this.openWorkdir(ref, env));
 
-		return workdir.ok ? { info, workdir: workdir.path } : refuse(workdir.reason);
+		return workdir.ok ? { info, workdir: workdir.path, isIdle } : refuse(workdir.reason);
+	}
+
+	// The task as crew keeps it, with no claim; null (said on the page) when crew cannot read it.
+	private readTask(ref: string): Promise<TaskInfo | null> {
+		return this.queueCrew(ref, async () => {
+			const result = await this.runCrewArgs(['task', 'show', ref, '--json']);
+			const task = result.code === 0 ? parseTask(result.stdout) : null;
+
+			if (!task) {
+				const reason =
+					result.code === 0 ? 'crew answered nothing' : crewReason(result.stderr, result.code);
+
+				log.info('task not started', { ref, reason });
+				this.options.emit({ type: 'task_start_refused', ref, reason });
+			}
+
+			return task;
+		});
 	}
 
 	// crew's claim on a task's run. The task as crew returned it; null when refused.
@@ -698,14 +817,16 @@ export class SessionManager {
 
 	// crew task stop, after every spend already queued; retried while crew refuses it. task_released
 	// tells the main it is done (a close waits for it).
-	private releaseTask(ref: string): Promise<void> {
+	private releaseTask(ref: string, { isIdle = false }: { isIdle?: boolean } = {}): Promise<void> {
 		this.taskRuns.delete(ref);
 
 		return this.queueCrew(ref, async () => {
 			const waits = this.options.releaseRetryMs ?? RELEASE_RETRY_MS;
 
 			for (let attempt = 0; ; attempt++) {
-				const result = await this.runCrewArgs(toCrewArgv({ type: 'task_stop', ref }));
+				const result = await this.runCrewArgs(
+					toCrewArgv({ type: 'task_stop', ref, ...(isIdle ? { idle: true as const } : {}) }),
+				);
 
 				if (result.code === 0) {
 					this.unreleased.delete(ref);
@@ -735,6 +856,9 @@ export class SessionManager {
 		this.peers.settleRef(ref, 'The session ended.');
 
 		if (isTaskRef(ref)) {
+			this.openTurns.delete(ref);
+			this.idleTasks.delete(ref);
+			this.claims.delete(ref);
 			void this.releaseTask(ref);
 		}
 

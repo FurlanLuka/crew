@@ -235,6 +235,7 @@ const SECOND_SAMPLES: SetupCommand[] = [
 		done: true,
 	},
 	{ type: 'task_set', ref: 'store-front/main#3', reported: true },
+	{ type: 'task_stop', ref: 'store-front/main#3', idle: true },
 	{ type: 'task_ls' },
 	{ type: 'tool_set', id: 'Logs', last: 'main' },
 ];

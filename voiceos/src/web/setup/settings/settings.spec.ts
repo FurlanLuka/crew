@@ -41,6 +41,18 @@ describe('describeUpdate', () => {
 		});
 	});
 
+	it('a dev build → never a release to install, even one crew called available', () => {
+		expect(
+			describeUpdate({
+				current: 'dev-abc123',
+				latest: '7.0.6',
+				available: true,
+				dev: true,
+				line: 'crew (dev build abc123) — l',
+			}),
+		).toEqual({ kind: 'line', text: 'crew (dev build abc123) — l' });
+	});
+
 	it("anything but a release to install → crew's own line, word for word", () => {
 		expect(
 			describeUpdate({

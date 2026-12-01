@@ -989,8 +989,8 @@ describe('VoiceOut', () => {
 			isNamed: true,
 		});
 		await flush();
-		expect(harness.listSynthesized().at(-1)).toBe('store, main: tests pass.');
-		expect(harness.store.state.spoken.at(-1)?.text).toBe('store, main: tests pass.');
+		expect(harness.listSynthesized().at(-1)).toBe('store main: tests pass.');
+		expect(harness.store.state.spoken.at(-1)?.text).toBe('store main: tests pass.');
 	});
 
 	it('the name is decided when the line plays, not when it was queued', async () => {
@@ -1019,13 +1019,13 @@ describe('VoiceOut', () => {
 		});
 		await flush();
 		expect(harness.voiceOut.listRecentSpeech()).toEqual([
-			{ text: 'store, main: tests pass.', endedAt: null },
+			{ text: 'store main: tests pass.', endedAt: null },
 		]);
 
 		harness.tick(1000);
 		harness.voiceOut.clipDone(harness.getLastClip().id);
 		expect(harness.voiceOut.listRecentSpeech()).toEqual([
-			{ text: 'store, main: tests pass.', endedAt: 1000 },
+			{ text: 'store main: tests pass.', endedAt: 1000 },
 		]);
 
 		harness.tick(10_001);
@@ -1939,7 +1939,7 @@ describe('filler and worded lines', () => {
 					isAck: true,
 					isNamed: true,
 					ref: 'store/wrk1',
-					facts: { kind: 'queued', label: 'store, work 1', offersSwitch: false },
+					facts: { kind: 'queued', label: 'store work 1', offersSwitch: false },
 				});
 				await flush();
 

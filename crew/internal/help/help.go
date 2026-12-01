@@ -145,7 +145,7 @@ var Root = CommandInfo{
 				{
 					Name:        "binding",
 					Description: "Declare an env variable a project needs, and how crew computes it at dev-server start. Value is a template: {{proj}} is http://localhost:<port> of that project's dev server, {{proj.host}} is localhost:<port> (for ws://, https://, or a path), {{proj.port}} the number; write {{proj/server}} when the project has more than one. {{worktree}} and {{workspace}} are the names. Resolved values are injected into the process env — env files are never rewritten. Name the owner as <project> for every dev server of the project, or <project>/<server> for that server alone — a monorepo's web app and its worker want different siblings; a scoped binding wins over the project-wide one for its server. With --scan, propose bindings from the project's own .env — under the server's dir when an owner server is named.",
-					Usage:       "crew add binding <project>[/<server>] --var=<VAR> (--url=<proj[/server]> | --host=<proj[/server]> | --port=<proj[/server]> | --value=<template>) [--dry-run] | --scan [--apply]",
+					Usage:       "crew add binding <repo>[/<server>] --var=<VAR> (--url=<proj[/server]> | --host=<proj[/server]> | --port=<proj[/server]> | --value=<template>) [--dry-run] | --scan [--apply]",
 					Flags: []FlagInfo{
 						{Name: "--var=<VAR>", Description: "Environment variable to set"},
 						{Name: "--url=<p[/s]>", Description: "Shorthand for --value='{{p/s}}' — http://localhost:<port> of that dev server"},
@@ -169,7 +169,7 @@ var Root = CommandInfo{
 				{
 					Name:        "override",
 					Description: "Pin a variable for one worktree. Beats whatever the binding would resolve, and is the acknowledgement for a binding that legitimately never resolves here — it stops printing as an anomaly on every start. Key is VAR, or project.VAR to pin one project when two share a name.",
-					Usage:       "crew add override <workspace>/<worktree> <VAR>=<value>",
+					Usage:       "crew add override <project>/<workstream> <VAR>=<value>",
 					Examples: []string{
 						"crew add override store-front/wrk2 STORE_API_URL=https://dev-api.store.com",
 						"crew add override store-front/wrk2 checkout-api.API_URL=https://tutor.dev",
@@ -276,7 +276,7 @@ var Root = CommandInfo{
 				{
 					Name:         "bindings",
 					Description:  "List a project's bindings as declared: the var, the server it is scoped to (- when it applies to every server), the template. With --check, resolve each against a real worktree and show the value it would get there, or why it would be left alone.",
-					Usage:        "crew ls bindings <project> [--check=<workspace>[/<worktree>]] [--preview]",
+					Usage:        "crew ls bindings <repo> [--check=<project>[/<workstream>]] [--preview]",
 					OutputFormat: "<var>\\t<server|->\\t<template>[\\t<resolved value>][\\t→ <preview>]",
 					Flags: []FlagInfo{
 						{Name: "--check=<ref>", Description: "Resolve against this worktree"},
@@ -287,14 +287,14 @@ var Root = CommandInfo{
 				{
 					Name:         "overrides",
 					Description:  "List a worktree's overrides",
-					Usage:        "crew ls overrides <workspace>/<worktree>",
+					Usage:        "crew ls overrides <project>/<workstream>",
 					OutputFormat: "<key>\\t<value>",
 					Examples:     []string{"crew ls overrides store-front/wrk2"},
 				},
 				{
 					Name:         "bases",
 					Description:  "The base branches a new worktree of the workspace branches from — the table crew add worktree opens with: each project's base, how many commits it is behind origin (fetched now; -1 when unknown), and the branch the canonical checkout is on. crew add worktree <ws>/<name> --pull fast-forwards them first.",
-					Usage:        "crew ls bases <workspace>",
+					Usage:        "crew ls bases <project>",
 					OutputFormat: "<project>  <base>  <n behind origin/<base>|up to date>[   (checkout is on <branch>)]",
 					Notes:        []string{"--json: [{project, base, current, behind, ahead, error?}]"},
 					Examples:     []string{"crew ls bases store-front", "crew ls bases store-front --json"},
@@ -339,14 +339,14 @@ var Root = CommandInfo{
 		{
 			Name:         "show",
 			Description:  "Show all projects in a workspace with their paths in that worktree and their mode",
-			Usage:        "crew show <workspace>[/<worktree>]",
+			Usage:        "crew show <project>[/<workstream>]",
 			OutputFormat: "<name>\\t<path>\\t<worktree|direct>",
 			Examples:     []string{"crew show feature-auth"},
 		},
 		{
 			Name:        "verify",
 			Description: "Check a worktree the way creating it does, one runner per project in the background: a project with no checkout is checked out and installed, one whose last install failed is installed again, and every project's servers are smoked — started, watched until each listens, dies, or a minute passes, stopped. Each runner writes or clears its own project's verdict. Name projects to verify only those — the one you just fixed — while the rest keep their record. Returns at once with crew setup status <ref> as the way to watch; --wait stays to the end and exits 1 if anything is recorded. Refuses while the worktree's servers are running (it would restart them) or while a setup is already running on it.",
-			Usage:       "crew verify <workspace>[/<worktree>] [<project>...] [--wait]",
+			Usage:       "crew verify <project>[/<workstream>] [<repo>...] [--wait]",
 			Flags: []FlagInfo{
 				{Name: "<project>...", Description: "Only these projects; the others keep whatever is recorded"},
 				{Name: "--wait", Description: "Stay until every runner is done; then the issues, exit 1 on any"},
@@ -356,7 +356,7 @@ var Root = CommandInfo{
 		{
 			Name:        "fix",
 			Description: "Open Claude Code in the worktree with what failed in front of it: each issue with its stage (checkout, install, smoke), the error or log tail, the env anomalies, and the instruction to fix the cause and run crew verify. With nothing recorded it checks the running servers (crew dev check) or, with none running, runs verify first, so it is one command either way. Replaces the crew process. --print writes that same prompt to stdout instead — for an agent that is already here; without a terminal that is what happens anyway. --json is the recorded health as data.",
-			Usage:       "crew fix <workspace>[/<worktree>] [--print]",
+			Usage:       "crew fix <project>[/<workstream>] [--print]",
 			Flags: []FlagInfo{
 				{Name: "--print", Description: "Print the fix prompt (issues, evidence, anomalies) instead of opening Claude; no terminal needed"},
 			},
@@ -365,13 +365,13 @@ var Root = CommandInfo{
 		{
 			Name:        "claude",
 			Description: "Run Claude Code in the worktree, in this terminal — the worktree page's 'Claude in terminal'. Permissions skipped, every project passed with --add-dir, the orientation prompt injected (the projects, their paths, and a crew section on driving the servers). Replaces the crew process.",
-			Usage:       "crew claude <workspace>[/<worktree>]",
+			Usage:       "crew claude <project>[/<workstream>]",
 			Examples:    []string{"crew claude store-front/wrk1"},
 		},
 		{
 			Name:        "edit",
 			Description: "Open the worktree in the local editor (Cursor, else VS Code) with the orientation prompt written and Claude wired up — the worktree page's 'Editor + Claude'. For a remote-SSH URL instead, see crew code.",
-			Usage:       "crew edit <workspace>[/<worktree>] [--editor=cursor|code]",
+			Usage:       "crew edit <project>[/<workstream>] [--editor=cursor|code]",
 			Flags: []FlagInfo{
 				{Name: "--editor=<cursor|code>", Description: "Which editor; detected when omitted"},
 			},
@@ -380,25 +380,25 @@ var Root = CommandInfo{
 		{
 			Name:        "open",
 			Description: "Start a shell in the worktree directory — the worktree page's 'Shell here'. Replaces the crew process; exit returns to where you were.",
-			Usage:       "crew open <workspace>[/<worktree>]",
+			Usage:       "crew open <project>[/<workstream>]",
 			Examples:    []string{"crew open store-front/wrk1"},
 		},
 		{
 			Name:        "code",
 			Description: "Print the remote-SSH URL that opens the worktree in Cursor/VS Code on another machine. Requires ssh_host (crew config set ssh_host <host>). For multi-project worktrees, generates a .code-workspace file. To open the local editor, see crew edit.",
-			Usage:       "crew code <workspace>[/<worktree>]",
+			Usage:       "crew code <project>[/<workstream>]",
 			Examples:    []string{"crew code feature-auth"},
 		},
 		{
 			Name:        "start",
 			Description: "Generate and print the orientation prompt for a workspace — the project list, working directories, and worktree/direct framing. Ends with a crew section: the ref, and the commands that session should drive the servers with. Every launch (crew claude, crew edit, the page) injects it; paste it into a Claude opened some other way.",
-			Usage:       "crew start <workspace>[/<worktree>]",
+			Usage:       "crew start <project>[/<workstream>]",
 			Examples:    []string{"crew start feature-auth"},
 		},
 		{
 			Name:        "launch",
 			Description: "The terminal's one interactive view: pick a worktree (bare), then launch on it — Editor + Claude or Claude in this terminal (both skip permissions), remote editor, shell. Its servers show read-only, with l for their logs; starting, stopping, verifying and fixing are crew's page (run crew) or the commands. crew <ref> opens the same page.",
-			Usage:       "crew launch [<workspace>[/<worktree>]]",
+			Usage:       "crew launch [<project>[/<workstream>]]",
 			TUI:         true,
 			Notes: []string{
 				"Without a terminal: crew claude <ref> and crew edit <ref> are the launch rows as commands; crew ls worktrees lists what there is to pick.",
@@ -413,7 +413,7 @@ var Root = CommandInfo{
 				{
 					Name:         "setup",
 					Description:  "Detect a dev server for a project from package.json (a dev script, else start) and print it; --apply records it as a server named after the project. Detection cannot know the port, so --apply needs --port. crew dev add is the full form.",
-					Usage:        "crew dev setup <project> [--apply --port=<port>]",
+					Usage:        "crew dev setup <repo> [--apply --port=<port>]",
 					OutputFormat: "<detected|added>\\t<name>\\t<command>",
 					Flags: []FlagInfo{
 						{Name: "--apply", Description: "Record the detected server; needs --port"},
@@ -424,7 +424,7 @@ var Root = CommandInfo{
 				{
 					Name:        "add",
 					Description: "Add a dev server to a project. The --port is for reference only — at runtime, crew assigns a random free port via the PORT env var. Without --port the process does not listen (a worker, a queue consumer): crew runs it with no PORT, hands out no URL, and a smoke only checks it stays alive.",
-					Usage:       "crew dev add <project> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>] | crew dev add <project> --name=<new> --rename=<old> [--port=<port>] [--cmd=<command>] [--dir=<subdir>]",
+					Usage:       "crew dev add <repo> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>] | crew dev add <repo> --name=<new> --rename=<old> [--port=<port>] [--cmd=<command>] [--dir=<subdir>]",
 					Flags: []FlagInfo{
 						{Name: "--name=<n>", Description: "Server name (used as subdomain)", Required: true},
 						{Name: "--port=<p>", Description: "The port the server conventionally uses — reference only. Crew always allocates a free port and passes it as $PORT. Leave it out (or --port=0, which with --rename clears the old port) for a process that does not listen"},
@@ -446,20 +446,20 @@ var Root = CommandInfo{
 				{
 					Name:        "rm",
 					Description: "Remove a dev server configuration from a project. Bindings scoped to that server go with it, and are named.",
-					Usage:       "crew dev rm <project> <server-name>",
+					Usage:       "crew dev rm <repo> <server-name>",
 					Examples:    []string{"crew dev rm my-api api"},
 				},
 				{
 					Name:         "show",
 					Description:  "Show configured dev servers for a project (not necessarily running)",
-					Usage:        "crew dev show <project>",
+					Usage:        "crew dev show <repo>",
 					OutputFormat: "<server-name>\\t<port>\\t<command>[\\t<dir>]",
 					Examples:     []string{"crew dev show my-api"},
 				},
 				{
 					Name:        "start",
 					Description: "Start all dev servers for a worktree in tmux windows. Ports are always allocated fresh — the configured --port is reference only — and a worktree keeps its ports across restarts, so any number of worktrees can run at once. URLs are http://localhost:<port>. With --proxy the shared reverse proxy starts too and URLs become http://<server>--<workspace>--<worktree>.<domain>, reachable from other devices on the LAN. Bindings are resolved after ports are allocated and injected into each server's env; anything left alone or pointing at a port crew gave to another project is printed.",
-					Usage:       "crew dev start <workspace>[/<worktree>] [--proxy]",
+					Usage:       "crew dev start <project>[/<workstream>] [--proxy]",
 					Flags: []FlagInfo{
 						{Name: "--proxy", Description: "Also run the shared reverse proxy and address servers by hostname"},
 					},
@@ -475,13 +475,13 @@ var Root = CommandInfo{
 				{
 					Name:        "stop",
 					Description: "Stop dev servers. Without an argument, stops every running dev server (crew's server is not one — crew server stop). A bare workspace name stops all of its worktrees.",
-					Usage:       "crew dev stop [<workspace>[/<worktree>]]",
+					Usage:       "crew dev stop [<project>[/<workstream>]]",
 					Examples:    []string{"crew dev stop", "crew dev stop feature-auth"},
 				},
 				{
 					Name:        "restart",
 					Description: "Stop and restart dev servers for a worktree",
-					Usage:       "crew dev restart <workspace>[/<worktree>] [--proxy]",
+					Usage:       "crew dev restart <project>[/<workstream>] [--proxy]",
 					Flags: []FlagInfo{
 						{Name: "--proxy", Description: "Also run the shared reverse proxy and address servers by hostname"},
 					},
@@ -490,14 +490,14 @@ var Root = CommandInfo{
 				{
 					Name:         "status",
 					Description:  "Show running dev servers and their URLs. Without an argument, shows all. A bare workspace name shows all of its worktrees. A proxied worktree whose proxy is down gets a ! line on stderr.",
-					Usage:        "crew dev status [<workspace>[/<worktree>]]",
+					Usage:        "crew dev status [<project>[/<workstream>]]",
 					OutputFormat: "<workspace>/<worktree>\\t<server>\\t<port>\\t<url>",
 					Examples:     []string{"crew dev status", "crew dev status feature-auth"},
 				},
 				{
 					Name:         "check",
 					Description:  "Look at a worktree's running servers the way the smoke does: a pane that exited is died; one that runs without anything accepting on its port is not listening — a failure when some binding points at it, a note when nothing does. Bare, it is one look; --wait watches each server until it listens, dies, or a minute passes — the thing to run right after a start. Exit 1 on any failure; crew fix <ref> --print then carries the evidence. To prove a project's config from a fresh checkout instead, crew check project.",
-					Usage:        "crew dev check <workspace>[/<worktree>] [--wait]",
+					Usage:        "crew dev check <project>[/<workstream>] [--wait]",
 					OutputFormat: "<project>/<server>\\t<running|died|not listening>\\t<port>\\t<took>\\t<detail>",
 					Flags: []FlagInfo{
 						{Name: "--wait", Description: "Keep looking until every server has a verdict (up to a minute) instead of one look now"},
@@ -517,7 +517,7 @@ var Root = CommandInfo{
 				{
 					Name:        "logs",
 					Description: "Print the log for a dev server. Logs are truncated each time the server starts, so they only cover the current run. Use -f to follow live output, --lines for just the end. --json: {ref, server, lines: []} — the lines as clean text (terminal escape sequences, carriage-return redraws and pure-control lines removed); not with -f.",
-					Usage:       "crew dev logs <workspace>[/<worktree>] <server> [-f|--follow] [--lines=<n>]",
+					Usage:       "crew dev logs <project>[/<workstream>] <server> [-f|--follow] [--lines=<n>]",
 					Flags: []FlagInfo{
 						{Name: "-f, --follow", Description: "Stream new output as it arrives (tail -f)"},
 						{Name: "--lines=<n>", Description: "Only the last n lines"},
@@ -527,7 +527,7 @@ var Root = CommandInfo{
 				{
 					Name:        "tui",
 					Description: "The launch page for a worktree — the same as crew launch <ref>: launch rows, its servers read-only, l for their logs",
-					Usage:       "crew dev tui <workspace>[/<worktree>]",
+					Usage:       "crew dev tui <project>[/<workstream>]",
 					TUI:         true,
 					Notes:       []string{"Starting and stopping are crew dev start / stop / restart, or crew's page (run crew)."},
 					Examples:    []string{"crew dev tui store-front/wrk1"},
@@ -537,7 +537,7 @@ var Root = CommandInfo{
 		{
 			Name:        "rm",
 			Description: "Remove a workstream, a repo from a workstream or from the pool, a binding or an override. Bare crew rm <project> removes a project with every workstream of it (stops dev servers, checkouts to the trash, the record).",
-			Usage:       "crew rm <workspace>",
+			Usage:       "crew rm <project>",
 			Subcommands: []CommandInfo{
 				{
 					Name:         "workstream",
@@ -590,13 +590,13 @@ var Root = CommandInfo{
 				{
 					Name:        "binding",
 					Description: "Remove a binding from a project — the project-wide one, or with <project>/<server> the one scoped to that server. A var bound only per server is refused by the bare form, naming the servers.",
-					Usage:       "crew rm binding <project>[/<server>] <var>",
+					Usage:       "crew rm binding <repo>[/<server>] <var>",
 					Examples:    []string{"crew rm binding checkout-api STORE_API_URL", "crew rm binding admin/homepage STORE_API_URL"},
 				},
 				{
 					Name:        "override",
 					Description: "Remove a worktree override; the binding applies again",
-					Usage:       "crew rm override <workspace>/<worktree> <VAR>",
+					Usage:       "crew rm override <project>/<workstream> <VAR>",
 					Examples:    []string{"crew rm override store-front/wrk2 STORE_API_URL"},
 				},
 			},
@@ -628,20 +628,20 @@ var Root = CommandInfo{
 		{
 			Name:        "duplicate",
 			Description: "Duplicate a worktree within its workspace — fresh checkouts of the same projects, with the source worktree's overrides copied across before its runners start. Made the way crew add worktree makes one: in the background, one runner per project; --wait stays to the end.",
-			Usage:       "crew duplicate <workspace>[/<worktree>] <new-worktree> [--no-install] [--no-smoke] [--wait]",
+			Usage:       "crew duplicate <project>[/<workstream>] <new-workstream> [--no-install] [--no-smoke] [--wait]",
 			Examples:    []string{"crew duplicate store-front/wrk1 wrk3"},
 		},
 		{
 			Name:         "env",
 			Description:  "Print a project's resolved env for a worktree, against the dev servers currently running there. stdout is pure KEY=VALUE so it can be eval'd; the full table and any variables left alone go to stderr. <project> is the project-wide set; <project>/<server> is what that one dev server gets (its scoped bindings included) — the table under a bare <project> says which vars are bound per server. Values are point-in-time — prefer `crew run` over pasting them anywhere.",
-			Usage:        "crew env <workspace>[/<worktree>] <project>[/<server>]",
+			Usage:        "crew env <project>[/<workstream>] <repo>[/<server>]",
 			OutputFormat: "<VAR>=<value>",
 			Examples:     []string{"crew env store-front/wrk1 checkout-api", "crew env store-front/wrk1 admin/homepage", "eval \"$(crew env store-front/wrk1 checkout-api)\""},
 		},
 		{
 			Name:        "run",
 			Description: "Run a command inside a project's checkout with its bindings resolved into the environment — the project-wide set, or one dev server's with <project>/<server>. This is how evals, scripts and CLIs that crew does not start get the same URLs the dev servers got. Everything after -- is the command, untouched.",
-			Usage:       "crew run <workspace>[/<worktree>] <project>[/<server>] -- <command...>",
+			Usage:       "crew run <project>[/<workstream>] <repo>[/<server>] -- <command...>",
 			Examples: []string{
 				"crew run store-front/wrk1 checkout-api -- make eval",
 				"crew run store-front/wrk2 checkout-api -- uv run python -m tests.smoke",
@@ -729,10 +729,11 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "stop",
-					Description:  "End the current run: its spend counted, the claim released; the status stays what was last set.",
-					Usage:        "crew task stop <ref>#<n>",
+					Description:  "End the current run: its spend counted, the claim released. A task still Working — its agent never set where it got to — becomes Needs you (stopped before it finished; with --idle, its turn ended and it waits for words, which is how Voice OS releases a task between turns); any other status stays.",
+					Usage:        "crew task stop <ref>#<n> [--idle]",
 					OutputFormat: "Stopped <ref>#<n>: <status>",
-					Examples:     []string{"crew task stop store-front/main#3"},
+					Flags:        []FlagInfo{{Name: "--idle", Description: "Its turn ended and it waits for words: the next words claim a new run"}},
+					Examples:     []string{"crew task stop store-front/main#3", "crew task stop store-front/main#3 --idle"},
 				},
 				{
 					Name:         "hand",
@@ -904,7 +905,7 @@ var Root = CommandInfo{
 		{
 			Name:        "setup",
 			Description: "Re-run every project's install steps in a worktree (or the named projects'), one runner per project in the background: mise install, then the lockfile's package manager (uv sync, pnpm install, yarn, bun install, npm ci) or the project's explicit setup command, then the project's env command when it has one, then a smoke of that project's servers. Idempotent — the fix for an install that failed when the worktree was created. Returns at once; crew setup status <ref> is how to watch, --wait stays to the end. Refuses while the worktree's servers are running (the smoke would restart them; --no-smoke) or while a setup is already running on it.",
-			Usage:       "crew setup <workspace>[/<worktree>] [<project>...] [--no-smoke] [--wait]",
+			Usage:       "crew setup <project>[/<workstream>] [<repo>...] [--no-smoke] [--wait]",
 			Flags: []FlagInfo{
 				{Name: "<project>...", Description: "Only these projects"},
 				{Name: "--no-smoke", Description: "Skip the smoke start"},
@@ -915,7 +916,7 @@ var Root = CommandInfo{
 				{
 					Name:         "status",
 					Description:  "What each project's runner has done on a worktree — creation, a verify or a setup, still going or finished: one row per project with its state (starting, running, ok, failed, interrupted), its steps in order with how long each took, the running one marked, a failed one with its reason. A runner that vanished without a verdict (a killed window, a reboot) reads as interrupted and is recorded on the worktree as a failure. Exit 2 while any runner is alive, 1 once all stopped with anything recorded, 0 otherwise — an agent polls this and acts on the first failure while the rest still install. --wait stays until no runner is left (then 1 or 0).",
-					Usage:        "crew setup status <workspace>[/<worktree>] [--wait]",
+					Usage:        "crew setup status <project>[/<workstream>] [--wait]",
 					OutputFormat: "✓|✗|▸ <project>  <step> <took> · <step> <took> · ▸ <running step> | <step> — <reason>",
 					Flags: []FlagInfo{
 						{Name: "--wait", Description: "Stay until every runner is done, the table live in a terminal"},
@@ -925,7 +926,7 @@ var Root = CommandInfo{
 				{
 					Name:        "logs",
 					Description: "The last lines of one project's runner log: its steps as they finished and everything its install printed — live while it runs, kept afterwards. What to read when a step is taking long. <project>/<server> is what that server printed while setup or verify tried it, kept after the try stopped it — where a server that died during verify says why. --json: {ref, project, server?, lines: []}, cleaned as dev logs --json cleans them.",
-					Usage:       "crew setup logs <workspace>[/<worktree>] <project>[/<server>] [--lines=<n>]",
+					Usage:       "crew setup logs <project>[/<workstream>] <repo>[/<server>] [--lines=<n>]",
 					Flags: []FlagInfo{
 						{Name: "--lines=<n>", Description: "How many lines from the end (default 50)"},
 					},
@@ -1017,7 +1018,7 @@ var Root = CommandInfo{
 						{Name: "--until=<when>", Description: "Up to this time, same forms; before --since is an error"},
 						{Name: "--cat=<c,…>", Description: "Only these categories, e.g. gateway, kernel, router, worker, speech, remote; an unknown one matches nothing"},
 						{Name: "--level=<level>", Description: "This level and above: warn is warn and error"},
-						{Name: "--grep=<text>", Description: "Lines whose message or a field's value holds this text, any case (never the keys)"},
+						{Name: "--grep=<text>", Description: "Lines whose category, message or a field's value holds this text, any case (never the keys)"},
 						{Name: "--lines=<n>", Description: "The newest n across every machine, printed oldest first (at most 1000)", Default: "80"},
 						{Name: "--machine=<id|name|main,…>", Description: "Only these machines; main is the main's own log — --machine=main is the fast look, no SSH"},
 						{Name: "--exclude=<id|name|main,…>", Description: "Every machine but these"},
@@ -1057,7 +1058,7 @@ var Root = CommandInfo{
 				{
 					Name:         "notes",
 					Description:  "Your own notes said to Voice OS (\"note for store front: …\"), one list per workspace. Bare, the general notes; a workspace is named as Voice OS names it (any case, spaces become dashes); --all lists every workspace's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.",
-					Usage:        "crew server notes [<workspace>|--all] [--since=] [--grep=] [--lines=<n>] [--json]",
+					Usage:        "crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]",
 					OutputFormat: "<workspace>\\t<date time>\\t<text>",
 					Flags: []FlagInfo{
 						{Name: "--all", Description: "Every workspace with notes, one after another"},
@@ -1258,7 +1259,7 @@ var Root = CommandInfo{
 			Name:         "update",
 			Description:  "Update crew to the latest release (and an installed Voice OS with it, never restarting a running server — crew server restart does that). --check only asks whether there is one.",
 			Usage:        "crew update [--check]",
-			OutputFormat: "--check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — crew update installs the latest release (v<latest>)",
+			OutputFormat: "--check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — a dev build, never offered an update (latest release v<latest>)",
 			Flags: []FlagInfo{
 				{Name: "--check", Description: "Install nothing; --json: {current, latest, available, dev, error?, line} (line: the text form) — offline is available false with the error, not a failure; a dev build is never available and says dev true (crew update replaces it with the latest release), one ahead of the latest is up to date (crew update never downgrades). Bare crew update --json: {from, to, updated}, narration on stderr"},
 			},

@@ -46,7 +46,7 @@ describe('task tools', () => {
 			toolContext: { ...tools, utterance: 'new task: bump the SDK' },
 		});
 
-		expect(result.reply).toBe('New task for store front, main: Bump the SDK.');
+		expect(result.reply).toBe('New task for store front main: Bump the SDK.');
 		expect(actions).toEqual([
 			{
 				type: 'task_add',
@@ -116,13 +116,14 @@ describe('task tools', () => {
 		expect(actions).toEqual([]);
 	});
 
-	it('a number on Active → which workstream is asked', () => {
+	it('a number on Active → the one workstream with that open task; none has it → said, never silent', () => {
 		const { tools } = createToolContext(onScreen(null));
+		const open = (number: number) =>
+			openTask({ state: tools.getState(), input: { ...NAMED, number }, toolContext: tools });
 
-		expect(
-			openTask({ state: tools.getState(), input: { ...NAMED, number: 1 }, toolContext: tools })
-				.content,
-		).toContain('Which workstream');
+		// Found as store front's task 1, never asked about (with no session for it here, read as closed).
+		expect(open(1).reply).toBe('Task 1 is closed.');
+		expect(open(9)).toMatchObject({ ok: false, reply: 'No workstream has an open task 9.' });
 	});
 
 	it('close_task of a closed one → said so, nothing sent; hand_task → task_hand', () => {
@@ -139,7 +140,7 @@ describe('task tools', () => {
 		});
 
 		expect(closed.reply).toBe('Task 3 is closed.');
-		expect(handed.reply).toBe("Handed task 1 to store front, main's main session.");
+		expect(handed.reply).toBe("Handed task 1 to store front main's main session.");
 		expect(actions).toEqual([{ type: 'task_hand', ref: `${STORE}#1` }]);
 	});
 

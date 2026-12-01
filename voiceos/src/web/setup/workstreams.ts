@@ -2,6 +2,7 @@
 // by project, each one's state in a few tags, the row the servers card and the problems strip take,
 // and the crew add workstream a form makes.
 import type { SetupCommand } from '../../crew/commands.js';
+import { CHAT_WORKSPACE } from '../../shared/machine-ref.js';
 import { countOf } from '../count.js';
 import { isCheckRef } from './derive.js';
 import type { CrewIssue, CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
@@ -31,6 +32,11 @@ export const groupByProject = (rows: CrewWorkstream[]): ProjectGroup[] =>
 
 		return groups;
 	}, []);
+
+// crew's chat project holds the plain sessions, which Voice OS lists as sessions: never a project of
+// the board, its counts or the new-workstream picker (crew reserves the name).
+export const listProjectWorkstreams = (rows: CrewWorkstream[]): CrewWorkstream[] =>
+	rows.filter((row) => row.project !== CHAT_WORKSPACE);
 
 export const isFolder = (row: Pick<CrewWorkstream, 'repos'>): boolean => row.repos.length === 0;
 
@@ -119,8 +125,10 @@ export const toProblemRows = (
 export const listWorkstreamsOf = (rows: CrewWorkstream[], repo: string): string[] =>
 	rows.filter((row) => row.repos.some((member) => member.name === repo)).map((row) => row.ref);
 
-// The board's lead: what this machine holds and what needs the developer.
-export const describeBoardLead = (rows: CrewWorkstream[], needs: number): string => {
+// The board's lead: what this machine holds and what needs the developer, counted as Voice OS's Home
+// counts it (plain sessions apart; the repos the workstreams use).
+export const describeBoardLead = (listed: CrewWorkstream[], needs: number): string => {
+	const rows = listProjectWorkstreams(listed);
 	const projects = new Set(rows.map((row) => row.project)).size;
 	const repos = new Set(rows.flatMap((row) => row.repos.map((repo) => repo.name))).size;
 	const holds = `${countOf(rows.length, 'workstream')} in ${countOf(projects, 'project')}${repos ? `, over ${countOf(repos, 'repo')}` : ''}.`;

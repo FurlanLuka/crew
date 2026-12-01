@@ -365,7 +365,7 @@ describe('the answer fallback: words for a session that asked nothing pending', 
 				? [
 						{
 							id: 'asked',
-							text: 'checkout api, main asks: deploy the fix to staging?',
+							text: 'checkout api main asks: deploy the fix to staging?',
 							source: 'narrator',
 							at: -9_000,
 							endedAt: -6_000,

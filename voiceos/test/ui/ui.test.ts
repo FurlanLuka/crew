@@ -2437,11 +2437,11 @@ describe('voice os ui', () => {
 
 		store.dispatch({
 			type: 'spoken',
-			text: 'checkout api, main is running the tests.',
+			text: 'checkout api main is running the tests.',
 			source: 'narrator',
 		});
 		await page
-			.locator('.speech .said', { hasText: 'checkout api, main is running the tests.' })
+			.locator('.speech .said', { hasText: 'checkout api main is running the tests.' })
 			.waitFor({ timeout: 5000 });
 		store.dispatch({ type: 'turn_ended', ref: 'checkout-api/main', costUsd: 0, text: 'Done.' });
 		await context.close();

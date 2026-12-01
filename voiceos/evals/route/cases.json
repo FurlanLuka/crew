@@ -219,7 +219,7 @@
 				"view": "store-front/main",
 				"heard": [
 					{
-						"text": "checkout api, main is done: the retry backoff.",
+						"text": "checkout api main is done: the retry backoff.",
 						"ref": "checkout-api/main",
 						"secondsAgo": 6,
 						"endedSecondsAgo": 3,
@@ -243,7 +243,7 @@
 					"ref": "checkout-api/main",
 					"secondsAgo": 4,
 					"update": true,
-					"text": "Meanwhile, checkout api, main said: The retry backoff is in, and every retry test passes. Switch there?"
+					"text": "Meanwhile, checkout api main said: The retry backoff is in, and every retry test passes. Switch there?"
 				},
 				"update": {
 					"ref": "checkout-api/main",
@@ -1156,7 +1156,7 @@
 			"context": {
 				"view": "store-front/main",
 				"needs": "store-front/main",
-				"asked": "store front, main asks: should the confirmation play every time, or only when the answer won't come back quickly?",
+				"asked": "store front main asks: should the confirmation play every time, or only when the answer won't come back quickly?",
 				"said": "Should a spoken confirmation play every time, or only when the answer won't come back quickly?"
 			},
 			"label": "session",
@@ -1168,7 +1168,7 @@
 			"context": {
 				"view": "store-front/main",
 				"needs": "store-front/main",
-				"asked": "store front, main asks: should the confirmation play every time, or only when the answer won't come back quickly?",
+				"asked": "store front main asks: should the confirmation play every time, or only when the answer won't come back quickly?",
 				"said": "Should a spoken confirmation play every time, or only when the answer won't come back quickly?"
 			},
 			"label": "session",
@@ -1268,7 +1268,7 @@
 					"secondsAgo": 20
 				},
 				"alert": {
-					"text": "store front, main's api server died. Want Claude to fix it?",
+					"text": "store front main's api server died. Want Claude to fix it?",
 					"secondsAgo": 15,
 					"ref": "store-front/main"
 				},
@@ -1287,7 +1287,7 @@
 					"secondsAgo": 20
 				},
 				"alert": {
-					"text": "store front, main's api server died. Want Claude to fix it?",
+					"text": "store front main's api server died. Want Claude to fix it?",
 					"secondsAgo": 15,
 					"ref": "store-front/main"
 				},
@@ -2090,7 +2090,7 @@
 					"ref": "checkout-api/main",
 					"secondsAgo": 4,
 					"update": true,
-					"text": "Meanwhile, checkout api, main said: The retry backoff is in, and every retry test passes. Switch there?"
+					"text": "Meanwhile, checkout api main said: The retry backoff is in, and every retry test passes. Switch there?"
 				}
 			},
 			"label": "session",
@@ -2105,7 +2105,7 @@
 					"ref": "checkout-api/main",
 					"secondsAgo": 3,
 					"update": true,
-					"text": "Meanwhile, checkout api, main said: The retry backoff is in, and every retry test passes. Switch there?"
+					"text": "Meanwhile, checkout api main said: The retry backoff is in, and every retry test passes. Switch there?"
 				}
 			},
 			"label": "voiceos",
@@ -2192,7 +2192,7 @@
 				"switchOffer": {
 					"ref": "checkout-api/main",
 					"secondsAgo": 3,
-					"text": "Sent to checkout api, main. Switch there?"
+					"text": "Sent to checkout api main. Switch there?"
 				}
 			},
 			"label": "voiceos",
@@ -3721,7 +3721,7 @@
 				"view": "store-front/main",
 				"needs": "store-front/main",
 				"said": "Should I push this to staging?",
-				"asked": "store front, main asks: should I push this to staging?"
+				"asked": "store front main asks: should I push this to staging?"
 			},
 			"label": "session",
 			"source": "pairs"
@@ -3746,7 +3746,7 @@
 				"view": "store-front/main",
 				"needs": "store-front/main",
 				"said": "Should I add a new table for events?",
-				"asked": "store front, main asks: should I add a new table?"
+				"asked": "store front main asks: should I add a new table?"
 			},
 			"label": "session",
 			"source": "pairs"
@@ -3773,7 +3773,7 @@
 				"view": "store-front/main",
 				"needs": "store-front/main",
 				"said": "Want me to push?",
-				"asked": "store front, main asks: push?"
+				"asked": "store front main asks: push?"
 			},
 			"label": "session",
 			"source": "pairs"

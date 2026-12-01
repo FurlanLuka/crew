@@ -65,7 +65,7 @@ func openWorktreePage(ref workspace.Ref) {
 // same claude invocation, replacing this process.
 func cmdClaude() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew claude <workspace>[/<worktree>]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew claude <project>[/<workstream>]\n")
 		os.Exit(1)
 	}
 	requireTerminal("claude", "crew start <ref> prints the prompt it would open with")
@@ -91,7 +91,7 @@ func cmdClaude() {
 // worktree with the orientation prompt and Claude task in place.
 func cmdEdit() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew edit <workspace>[/<worktree>] [--editor=cursor|code]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew edit <project>[/<workstream>] [--editor=cursor|code]\n")
 		os.Exit(1)
 	}
 	editor := ""

@@ -63,6 +63,28 @@ func Release(t *Task, now time.Time) {
 	t.Run, t.Updated = nil, now
 }
 
+// Stop ends a run someone stopped: released, and a task still Working —
+// its agent never said where it got to — needs the developer.
+func Stop(t *Task, now time.Time) {
+	Release(t, now)
+	if t.Status == Working {
+		t.Status, t.Summary = NeedsYou, "Stopped before it finished"
+	}
+}
+
+// Idle ends a run whose turn ended with the agent waiting for words: released,
+// and a task still Working — its agent never said where it got to — waits on
+// the developer. The next words claim a new run.
+func Idle(t *Task, now time.Time) {
+	Release(t, now)
+	if t.Status == Working {
+		t.Status, t.Summary = NeedsYou, IdleSummary
+	}
+}
+
+// IdleSummary is what an idle task that set no status of its own says.
+const IdleSummary = "Its turn ended: it waits for your words"
+
 func foldRun(t *Task) {
 	t.Budget.Spent += t.Budget.Run
 	t.Budget.Run = 0

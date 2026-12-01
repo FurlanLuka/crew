@@ -412,7 +412,7 @@ const startTask = (
 				isSpoken: false,
 				stamped,
 			})
-		: startWorker(withSession, ref);
+		: startWorker(withSession, ref, { isIdle: session.queue.length === 0 });
 };
 
 const addTaskSession = (state: State, ref: string, title: string): State => {

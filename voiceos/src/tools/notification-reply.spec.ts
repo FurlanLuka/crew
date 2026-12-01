@@ -38,7 +38,7 @@ const notified = (extra: Parameters<typeof createFixtureState>[0] = {}) =>
 		{
 			view: SCREEN,
 			heard: [
-				{ text: 'checkout api, main is done: the retry backoff.', ref: NOTIFIER, secondsAgo: 6 },
+				{ text: 'checkout api main is done: the retry backoff.', ref: NOTIFIER, secondsAgo: 6 },
 			],
 			update: { ref: NOTIFIER, text: 'Backoff now doubles, capped at thirty.' },
 			...extra,

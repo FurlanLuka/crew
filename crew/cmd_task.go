@@ -64,12 +64,7 @@ func cmdTask() {
 	case "start":
 		cmdTaskStart(args)
 	case "stop":
-		cmdTaskChange(args, "Stopped", func(tr workspace.TaskRef) (task.Task, error) {
-			return workspace.UpdateTask(tr, func(t *task.Task) error {
-				task.Release(t, time.Now().UTC())
-				return nil
-			})
-		})
+		cmdTaskStop(args)
 	case "reopen":
 		cmdTaskChange(args, "Reopened", func(tr workspace.TaskRef) (task.Task, error) {
 			return workspace.UpdateTask(tr, func(t *task.Task) error { return task.Reopen(t, time.Now().UTC()) })
@@ -526,6 +521,29 @@ func cmdTaskChange(args []string, verb string, fn func(workspace.TaskRef) (task.
 		taskFail(err)
 	}
 	reportTask(tr, t, verb)
+}
+
+// cmdTaskStop ends the run: stopped by someone, or (--idle) its turn ended and
+// its agent waits for words — Voice OS releases the claim between turns.
+func cmdTaskStop(args []string) {
+	pos, flags := taskArgs(args)
+	if err := checkFlags(flags, "idle"); err != nil {
+		taskFail(err)
+	}
+	_, idle := lastFlag(flags, "idle")
+	end := task.Stop
+	if idle {
+		end = task.Idle
+	}
+	tr := oneTask(pos)
+	t, err := workspace.UpdateTask(tr, func(t *task.Task) error {
+		end(t, time.Now().UTC())
+		return nil
+	})
+	if err != nil {
+		taskFail(err)
+	}
+	reportTask(tr, t, "Stopped")
 }
 
 func cmdTaskStart(args []string) {

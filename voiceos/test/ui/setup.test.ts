@@ -101,8 +101,9 @@ describe('the board', () => {
 			expect(board).not.toContain(words);
 		}
 
+		// Counted as Voice OS's Home counts them: the chat project's plain sessions are not a project's.
 		expect(await page.locator('.lead').innerText()).toBe(
-			'5 workstreams in 3 projects, over 3 repos. 2 things need you.',
+			'3 workstreams in 2 projects, over 3 repos. 2 things need you.',
 		);
 		expect(await signals.getByRole('button', { name: /Set up/ }).count()).toBe(0);
 		// The workstreams column: the first one, "+N" for the rest, every one in the title.
@@ -122,10 +123,9 @@ describe('the board', () => {
 		expect(await broken.locator('.tag.crit').innerText()).toBe('2 issues');
 		const main = group.locator('tr[data-workstream="store-front/main"]');
 		expect(await main.locator('.tag').allInnerTexts()).toEqual(['ready', '3 servers running']);
-		// A plain session is a folder workstream: its title, its folder.
-		const folder = page.locator('tr[data-workstream="chat/3fa9c1"]');
-		expect(await folder.locator('td').first().innerText()).toBe('research');
-		expect(await folder.locator('td').nth(1).innerText()).toBe('folder /Users/dev');
+		// Plain sessions (crew's chat project) are Voice OS's: never a project here, never "+ new".
+		expect(await page.locator('tbody[data-project="chat"]').count()).toBe(0);
+		expect(await page.locator('tr[data-workstream="chat/3fa9c1"]').count()).toBe(0);
 		expect(await page.getByRole('button', { name: 'New workstream', exact: true }).count()).toBe(1);
 		await context.close();
 	}, 20_000);
@@ -509,6 +509,11 @@ describe('workstreams', () => {
 		]);
 
 		await page.goto(server.url('/setup/workstreams/new'));
+		// crew's chat project (plain sessions, a reserved name) is never offered, nor the default.
+		const projectPicker = page.getByLabel('Project');
+		await projectPicker.waitFor({ timeout: 5000 });
+		expect(await projectPicker.locator('option').allInnerTexts()).not.toContain('chat');
+		expect(await projectPicker.inputValue()).not.toBe('chat');
 		await page.getByLabel('Project').selectOption({ label: 'New project…' });
 		await page.getByLabel('New project', { exact: true }).fill('notes');
 		await page.getByLabel('Name', { exact: true }).fill('research');

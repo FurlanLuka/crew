@@ -551,7 +551,7 @@ describe('denials', () => {
 			},
 			{
 				type: 'speak',
-				text: 'Allowed. store, main retries it.',
+				text: 'Allowed. store main retries it.',
 				source: 'kernel',
 				isReply: true,
 				ref: 'store/main',
@@ -701,7 +701,7 @@ describe('denials', () => {
 		const { effects } = allow(deny(idleSession()));
 
 		expect(effects.filter((effect) => effect.type === 'speak')).toEqual([
-			expect.objectContaining({ text: 'Allowed. store, main retries it.', ref: 'store/main' }),
+			expect.objectContaining({ text: 'Allowed. store main retries it.', ref: 'store/main' }),
 		]);
 	});
 

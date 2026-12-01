@@ -14,6 +14,7 @@ import {
 	type StartFrom,
 	describeBlocker,
 	groupByProject,
+	listProjectWorkstreams,
 	planWorkstream,
 	readWorkstreamName,
 } from './workstreams.js';
@@ -53,7 +54,7 @@ export const NewWorkstream = ({ ctx, project: given, like }: NewWorkstreamProps)
 	const [dir, setDir] = useState('');
 	const [title, setTitle] = useState('');
 	const [isPull, setIsPull] = useState(true);
-	const groups = groupByProject(workstreams.data ?? []);
+	const groups = groupByProject(listProjectWorkstreams(workstreams.data ?? []));
 	const projectChoice = picked ?? given ?? like?.split('/')[0] ?? groups[0]?.project ?? NEW_PROJECT;
 	const isNewProject = projectChoice === NEW_PROJECT;
 	// The projects offered: those with a workstream here, and the one asked for while crew is read.

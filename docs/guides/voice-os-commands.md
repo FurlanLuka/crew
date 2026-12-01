@@ -335,15 +335,17 @@ Only off a session's screen: on one, the session remembers its own past.
 A task is a piece of a workstream's work with its own agent, in its own scratch copy of the
 workstream's repos, numbered within the workstream ("task 7"). A tool is a prompt you saved once to
 run again. Both are kept by crew; see [Tasks and tools](voice-os.md#tasks-and-tools). The kernel
-sees the open tasks of the workstream on screen and the names of your tools, so it can tell which
-one you mean.
+sees the open tasks of the workstream on screen (elsewhere, those of every active workstream) and
+the names of your tools, so it can tell which one you mean. Name a workstream as you name its
+session ("qa main", or "qa" when the project has only that one); "here", "this one" and "the main
+session" are the workstream on screen.
 
 ### Make a task — `new_task`
 
 - "Make a task to look at the slow logs." · "New task: bump the SDK."
 - "Add a task for checkout to clean up the test fixtures."
 
-**What happens:** "New task for store front, main: Look at the slow logs." The task goes into the
+**What happens:** "New task for store front main: Look at the slow logs." The task goes into the
 workstream on screen, or the one you named, as Not started. What you said is its body, word for
 word; the title is a few words from it. It doesn't start on its own: open it and talk to it, or
 start it from the page. Asking the session on screen to do something now ("look at the slow logs")
@@ -355,13 +357,15 @@ is still just words for it.
 
 **What happens:** the task's session comes on screen and you hear "Task 7: Look at the slow logs."
 From there, what you say goes to the task's agent, and the first words start it. Name a task by its
-number or by words of its title; with several matches Voice OS asks which.
+number or by words of its title; with several matches Voice OS asks which. Said away from a
+workstream, "open task 7" opens the one workstream with an open task 7; when several have one you
+hear "Task 7 of which workstream: store front main or qa main?"
 
 ### Hand a task to the main session — `hand_task`
 
 - "Hand task 3 to the main session." · "Hand this over." On a task's screen.
 
-**What happens:** "Handed task 3 to store front, main's main session." crew writes what the task
+**What happens:** "Handed task 3 to store front main's main session." crew writes what the task
 found and the branches it made, and the main session gets that as information, not as an
 instruction: it tells you what came back and merges only when you ask it to.
 
@@ -381,8 +385,8 @@ task: that deactivates it.
 
 - "Run review." · "Run the changelog tool as a task." · "Run review in the main session."
 
-**What happens:** "Running review in store front, main's main session." or "Running review as a new
-task in store front, main." The tool's prompt goes to the main session of the workstream on screen,
+**What happens:** "Running review in store front main's main session." or "Running review as a new
+task in store front main." The tool's prompt goes to the main session of the workstream on screen,
 or the one you named, or becomes a new task that starts at once. When you don't say which, it runs
 where it ran last. Tools are saved on the page (or with `crew tool add`), never by voice.
 

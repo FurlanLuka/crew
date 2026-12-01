@@ -31,4 +31,21 @@ describe('StreamLine: what a session shows', () => {
 		expect(html).toContain('Retry plan');
 		expect(html).toContain('claude.ai');
 	});
+
+	it("a task's hand-over keeps its lines", () => {
+		const html = renderToStaticMarkup(
+			<StreamLine
+				item={{
+					id: 'u1',
+					at: 1,
+					kind: 'user',
+					from: 'task #3',
+					text: 'Task #3: pwd check\nStatus: Done — it prints the folder\nBranch task/a1b2c3',
+				}}
+			/>,
+		);
+
+		expect(html).toContain('pwd check<br/>');
+		expect(html).toContain('Status: Done — it prints the folder<br/>');
+	});
 });

@@ -1,6 +1,9 @@
 // Tasks and tools by voice, heard end to end: the real store, kernel, router and voice, the model
 // scripted. What crew is asked to do is the commands the reducer sent; nothing runs them here.
 import { describe, expect, it } from 'bun:test';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { configureLog } from '../log.js';
 import { createConversation, reply, toolUse } from '../../test/support/conversation.js';
 import type { TaskInfo, ToolInfo } from '../shared/tasks.js';
@@ -37,7 +40,7 @@ describe('tasks and tools by voice', () => {
 
 		expect(convo.heard).toEqual([
 			`> ${said}`,
-			'New task for store front, main: Look at the slow checkout logs.',
+			'New task for store front main: Look at the slow checkout logs.',
 		]);
 		expect(convo.crewCommands).toEqual([
 			{ type: 'task_add', ref: STORE, title: 'Look at the slow checkout logs', body: said },
@@ -124,6 +127,34 @@ describe('tasks and tools by voice', () => {
 		await answerCrew(convo, effects, { ok: true });
 
 		expect(convo.heard.at(-1)).toBe('Closed task 2: Clean up the fixtures.');
+	});
+
+	it('"close this task" on its screen → once crew lists it gone, the workstream\'s main session is on screen, never Home', async () => {
+		const convo = createConversation({
+			refs: REFS,
+			view: `${STORE}#2`,
+			tasks: { [STORE]: [task(2, 'Clean up the fixtures')] },
+		});
+		const effects = crewEffects(convo);
+
+		convo.script([toolUse('t1', 'close_task', { number: null, title: null, workstream: null })]);
+		await convo.say('close this task');
+		await answerCrew(convo, effects, { ok: true });
+		convo.store.dispatch({
+			type: 'worktrees',
+			worktrees: REFS.map((ref) => ({
+				ref,
+				label: ref,
+				branch: '',
+				cwd: `/w/${ref}`,
+				dirs: [],
+				isPinned: false,
+				root: `/w/${ref}`,
+				tasks: [],
+			})),
+		});
+
+		expect(convo.store.state.view).toEqual({ kind: 'session', ref: STORE, from: 'active' });
 	});
 
 	it('"close task 2" refused by crew → said why, never "Closed"', async () => {
@@ -238,7 +269,7 @@ describe('tasks and tools by voice', () => {
 		expect(convo.kernelSaw()).toContain('Tools: Review.');
 		expect(convo.heard).toEqual([
 			'> run review',
-			'Running Review as a new task in store front, main.',
+			'Running Review as a new task in store front main.',
 		]);
 		expect(convo.crewCommands).toEqual([
 			{ type: 'task_add', ref: STORE, title: 'Review', body: 'Review the open PR.' },
@@ -248,7 +279,7 @@ describe('tasks and tools by voice', () => {
 		convo.script([toolUse('t2', 'run_tool', { tool: 'review', where: 'main', workstream: null })]);
 		await convo.say('run review in the main session');
 
-		expect(convo.heard.at(-1)).toBe("Running Review in store front, main's main session.");
+		expect(convo.heard.at(-1)).toBe("Running Review in store front main's main session.");
 		expect(sends).toEqual([
 			expect.objectContaining({ type: 'worker_send', ref: STORE, text: 'Review the open PR.' }),
 		]);
@@ -274,5 +305,146 @@ describe('tasks and tools by voice', () => {
 		expect(effects).toContainEqual(
 			expect.objectContaining({ type: 'worker_start', ref: `${STORE}#1` }),
 		);
+	});
+});
+
+describe('naming a task by voice', () => {
+	const QA = 'qa/main';
+	const WORKSTREAMS = [STORE, QA, 'checkout-api/main'];
+
+	it('"open task 7" on Home, one workstream has it → that task opens; the kernel saw every active workstream\'s tasks', async () => {
+		const convo = createConversation({
+			refs: WORKSTREAMS,
+			view: null,
+			tasks: { [STORE]: [task(1, 'Bump the SDK')], [QA]: [task(7, 'Check the pwd page')] },
+		});
+
+		convo.script([toolUse('t1', 'open_task', { number: 7, title: null, workstream: null })]);
+		await convo.say('open task 7');
+
+		expect(convo.kernelSaw()).toContain(
+			'Open tasks by workstream: qa/main #7 Check the pwd page; store-front/main #1 Bump the SDK.',
+		);
+		expect(convo.store.state.view).toEqual({ kind: 'session', ref: `${QA}#7` });
+		expect(convo.heard.at(-1)).toBe('Task 7: Check the pwd page.');
+	});
+
+	it('"open task 7" on Home, two workstreams have one → "Task 7 of which workstream: …?", nothing opened', async () => {
+		const convo = createConversation({
+			refs: WORKSTREAMS,
+			view: null,
+			tasks: { [STORE]: [task(7, 'Bump the SDK')], [QA]: [task(7, 'Check the pwd page')] },
+		});
+
+		convo.script([toolUse('t1', 'open_task', { number: 7, title: null, workstream: null })]);
+		await convo.say('open task 7');
+
+		expect(convo.heard).toEqual([
+			'> open task 7',
+			'Task 7 of which workstream: store front main or qa main?',
+		]);
+		expect(convo.store.state.view.kind).not.toBe('session');
+	});
+
+	it('"open task 7" on Home, none has it → said so, never silence', async () => {
+		const convo = createConversation({ refs: WORKSTREAMS, view: null });
+
+		convo.script([toolUse('t1', 'open_task', { number: 7, title: null, workstream: null })]);
+		await convo.say('open task 7');
+
+		expect(convo.heard).toEqual(['> open task 7', 'No workstream has an open task 7.']);
+	});
+
+	it.each(['qa main', 'in qa main', 'qa/main', 'qa', "qa main's", 'the qa main workstream'])(
+		'"open task 7 in …" with the workstream said as %p → qa main\'s task 7',
+		async (said) => {
+			const convo = createConversation({
+				refs: WORKSTREAMS,
+				view: STORE,
+				tasks: { [STORE]: [task(7, 'Bump the SDK')], [QA]: [task(7, 'Check the pwd page')] },
+			});
+			await convo.startSessions(STORE);
+
+			convo.script([toolUse('t1', 'open_task', { number: 7, title: null, workstream: said })]);
+			await convo.say(`open task 7 in ${said}`);
+
+			expect(convo.store.state.view).toEqual({ kind: 'session', ref: `${QA}#7` });
+		},
+	);
+
+	it('a project said alone with two workstreams → asked which of them', async () => {
+		const convo = createConversation({
+			refs: [...WORKSTREAMS, 'qa/wrk1'],
+			view: STORE,
+			tasks: { [QA]: [task(7, 'Check the pwd page')] },
+		});
+		await convo.startSessions(STORE);
+
+		convo.script([toolUse('t1', 'open_task', { number: 7, title: null, workstream: 'qa' })]);
+		await convo.say('open task 7 in qa');
+
+		expect(convo.heard.at(-1)).toBe("Which of qa's workstreams: qa main or qa work 1?");
+	});
+
+	it.each(['here', 'this one', 'the main session', 'in the main session'])(
+		"%p on a task's screen → the workstream on screen",
+		async (said) => {
+			const convo = createConversation({
+				refs: WORKSTREAMS,
+				view: `${QA}#7`,
+				tasks: { [QA]: [task(7, 'Check the pwd page'), task(8, 'Tidy the logs')] },
+				tools: [REVIEW],
+			});
+
+			convo.script([toolUse('t1', 'open_task', { number: 8, title: null, workstream: said })]);
+			await convo.say(`open task 8 ${said}`);
+
+			expect(convo.store.state.view).toEqual({ kind: 'session', ref: `${QA}#8` });
+
+			convo.script([
+				toolUse('t2', 'run_tool', { tool: 'review', where: 'main', workstream: said }),
+			]);
+			await convo.say(`run review ${said}`);
+
+			expect(convo.heard.at(-1)).toBe("Running Review in qa main's main session.");
+		},
+	);
+
+	it('out of steps on a tool call → what did not work is said, never the filler between steps', async () => {
+		const convo = createConversation({ refs: WORKSTREAMS, view: null });
+		const attempt = (id: string, workstream: string) =>
+			toolUse(id, 'open_task', { number: 3, title: null, workstream });
+
+		convo.script(
+			[attempt('t1', 'billing')],
+			[attempt('t2', 'billing main')],
+			[attempt('t3', 'billing api')],
+			[reply('Let me check the other workstreams…'), attempt('t4', 'the billing one')],
+			[reply('There is no billing workstream.')],
+		);
+		await convo.say('open task 3 in billing');
+
+		expect(convo.heard).toEqual(['> open task 3 in billing', 'There is no billing workstream.']);
+	});
+
+	it('each task tool call is logged with its input and why it was refused', async () => {
+		const file = join(mkdtempSync(join(tmpdir(), 'voiceos-tasks-log-')), 'voiceos.log');
+		configureLog({ file, quiet: true });
+		const convo = createConversation({ refs: WORKSTREAMS, view: null });
+
+		try {
+			convo.script([toolUse('t1', 'open_task', { number: 7, title: null, workstream: 'billing' })]);
+			await convo.say('open task 7 in billing');
+		} finally {
+			configureLog({ quiet: true });
+		}
+
+		const line = readFileSync(file, 'utf8')
+			.split('\n')
+			.find((logged) => logged.includes('"msg":"open_task"'));
+
+		expect(line).toContain('"cat":"tools"');
+		expect(line).toContain('"workstream":"billing"');
+		expect(line).toContain('No workstream \\"billing\\"');
 	});
 });

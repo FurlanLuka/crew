@@ -85,17 +85,17 @@ crew ls backups                                            <id>\t<version>\t<at>
 crew ls workspaces                                         <name>\t<n> projects\t<worktree>,<worktree>   --json adds projects[{name, mode}], wires[{var, from, to, ok}]
 crew ls worktrees [<workspace>] [--size]                   <workspace>/<worktree>\t<path>\t[<size>\t][dev|installing][\t<recorded failure>]   --json adds issues[], installing
 crew ls projects                                           <name>\t<path>\t<remote|->
-crew ls bindings <project> [--check=<workspace>[/<worktree>]] [--preview]   <var>\t<server|->\t<template>[\t<resolved value>][\t→ <preview>]
-crew ls bases <workspace>                                  <project>  <base>  <n behind origin/<base>|up to date>[   (checkout is on <branch>)]
-crew ls overrides <workspace>/<worktree>                   <key>\t<value>
+crew ls bindings <repo> [--check=<project>[/<workstream>]] [--preview]   <var>\t<server|->\t<template>[\t<resolved value>][\t→ <preview>]
+crew ls bases <project>                                  <project>  <base>  <n behind origin/<base>|up to date>[   (checkout is on <branch>)]
+crew ls overrides <project>/<workstream>                   <key>\t<value>
 crew ls chats [--json]                                     chat/<id>\t<name>\t<folder>
 crew chat add [--dir=<path>] [--name=<name>] | rm <id>
 crew chat add [--dir=<path>] [--name=<name>]               added\tchat/<id>\t<folder>
 crew chat rm <id>                                          removed\tchat/<id>\t(the folder <folder> is untouched)
-crew show <workspace>[/<worktree>]                         <name>\t<path>\t<worktree|direct>
-crew dev status [<workspace>[/<worktree>]]                 <workspace>/<worktree>\t<server>\t<port>\t<url>
-crew dev show <project>                                    <server-name>\t<port>\t<command>[\t<dir>]
-crew env <workspace>[/<worktree>] <project>[/<server>]     <VAR>=<value>
+crew show <project>[/<workstream>]                         <name>\t<path>\t<worktree|direct>
+crew dev status [<project>[/<workstream>]]                 <workspace>/<worktree>\t<server>\t<port>\t<url>
+crew dev show <repo>                                    <server-name>\t<port>\t<command>[\t<dir>]
+crew env <project>[/<workstream>] <repo>[/<server>]     <VAR>=<value>
 crew ps [--json]                                           <kind>\t<pid>\t<session|cwd>\t<command>
 crew trash [empty]                                         <path>\t<size>\t<n> entries\t<note>  |  <path>\tempty
 crew config [show|set|refresh]                             bare: show
@@ -110,7 +110,7 @@ crew server logs [--since=] [--until=] [--cat=<c,…>] [--level=<debug|info|warn
                                                          <ts>\t<machine>\t<level>\t<cat>\t<msg>\t<other fields as JSON>
 crew server debug-notes [--since=] [--until=] [--grep=] [--lines=<n>] [--json]   <n>\t<at>\t<view>\t<text>
 crew server debug-notes show <n> [--around=30s] [--json]   debug note <n>\t<at>\t<view>, the note's parts, then log <from> … <to>: and the log rows
-crew server notes [<workspace>|--all] [--since=] [--grep=] [--lines=<n>] [--json]   <workspace>\t<date time>\t<text>
+crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]   <workspace>\t<date time>\t<text>
 crew server remote [status|stop]                            <up|down>\t<version>\t<busy|idle>\t<socket>
 crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>   <id>\t<name>\t<host>\t<status>
 crew server machines ls      crew server machines add <ssh host> [--name=<name>]      crew server machines rm <id>      crew server machines rename <id> <name>
@@ -159,10 +159,10 @@ crew rm project <name> [--keep-clone]                          the clone crew ma
 crew check project <name> [--pull] [--no-smoke] [--wait]        one runner; crew setup status check/<name> watches it
 crew check project <name> [--status]
 crew check project <name> --status                               --status: <project>\t<none|running|passed|failed>[\t<verdict>][\t<when>][\t<recorded failure>]
-crew dev add <project> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>]     no --port: a process that does not listen — no $PORT, no URL, smoke = stays alive
-crew dev add <project> --name=<new> --rename=<old> [--port=<port>] [--cmd=<command>] [--dir=<subdir>]   rename in place; scoped bindings follow; --port=0 clears the port (does not listen)
-crew dev rm <project> <server-name>
-crew dev setup <project> [--apply --port=<port>]               <detected|added>\t<name>\t<command>
+crew dev add <repo> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>]     no --port: a process that does not listen — no $PORT, no URL, smoke = stays alive
+crew dev add <repo> --name=<new> --rename=<old> [--port=<port>] [--cmd=<command>] [--dir=<subdir>]   rename in place; scoped bindings follow; --port=0 clears the port (does not listen)
+crew dev rm <repo> <server-name>
+crew dev setup <repo> [--apply --port=<port>]               <detected|added>\t<name>\t<command>
 ```
 
 - Project names: `a-z 0-9 -`, and not `worktree`, `workspace`, `url`, `host`, `port` — they
@@ -255,14 +255,14 @@ in a binding: bindings are exported. `{{url:x}}` / `{{port:x}}` is the pre-2.1 s
 still valid, never written by crew.
 
 ```
-crew add binding <project>[/<server>] --var=<VAR> (--url=<proj[/server]> | --host=<proj[/server]> | --port=<proj[/server]> | --value=<template>) [--dry-run] | --scan [--apply]
-crew rm binding <project>[/<server>] <var>
-crew ls bindings <project> [--check=<workspace>[/<worktree>]] [--preview]
-crew add override <workspace>/<worktree> <VAR>=<value>
-crew rm override <workspace>/<worktree> <VAR>
-crew ls overrides <workspace>/<worktree>
-crew env <workspace>[/<worktree>] <project>[/<server>]
-crew run <workspace>[/<worktree>] <project>[/<server>] -- <command...>
+crew add binding <repo>[/<server>] --var=<VAR> (--url=<proj[/server]> | --host=<proj[/server]> | --port=<proj[/server]> | --value=<template>) [--dry-run] | --scan [--apply]
+crew rm binding <repo>[/<server>] <var>
+crew ls bindings <repo> [--check=<project>[/<workstream>]] [--preview]
+crew add override <project>/<workstream> <VAR>=<value>
+crew rm override <project>/<workstream> <VAR>
+crew ls overrides <project>/<workstream>
+crew env <project>[/<workstream>] <repo>[/<server>]
+crew run <project>[/<workstream>] <repo>[/<server>] -- <command...>
 ```
 
 - `--url=x` writes `{{x}}`, `--host=x` writes `{{x.host}}`, `--port=x` writes `{{x.port}}`;
@@ -313,17 +313,17 @@ crew restore [<backup>] [--version=<v>] [--dry-run] [--yes] [--wait]   Restore <
 crew add workspace <name> [<project> ...] [--direct] [--wait]     <project>\t<added|failed>\t<worktree|direct>\t<detail>
 crew rm workspace <workspace> <project> [--dry-run]                remove a project from a workspace
                                                                    --dry-run: <ref>\t<project>\t<path>\t<n> uncommitted\t<n> commits not on the base\t<size>
-crew rm <workspace>                                                the whole workspace, every worktree
+crew rm <project>                                                the whole workspace, every worktree
 crew add worktree <workspace>/<name> [--pull] [--no-install] [--no-smoke] [--wait]
-crew duplicate <workspace>[/<worktree>] <new-worktree> [--no-install] [--no-smoke] [--wait]
+crew duplicate <project>[/<workstream>] <new-workstream> [--no-install] [--no-smoke] [--wait]
 crew rename worktree <workspace>/<worktree> <new-name>            Renamed <workspace>/<worktree> → <workspace>/<new-name>   --json: {from, to, warnings: []}
-crew setup <workspace>[/<worktree>] [<project>...] [--no-smoke] [--wait]
-crew setup status <workspace>[/<worktree>] [--wait]               ✓|✗|▸ <project>  <step> <took> · <step> <took> · ▸ <running step> | <step> — <reason>
-crew setup logs <workspace>[/<worktree>] <project>[/<server>] [--lines=<n>]
-crew verify <workspace>[/<worktree>] [<project>...] [--wait]
-crew fix <workspace>[/<worktree>] [--print]
+crew setup <project>[/<workstream>] [<repo>...] [--no-smoke] [--wait]
+crew setup status <project>[/<workstream>] [--wait]               ✓|✗|▸ <project>  <step> <took> · <step> <took> · ▸ <running step> | <step> — <reason>
+crew setup logs <project>[/<workstream>] <repo>[/<server>] [--lines=<n>]
+crew verify <project>[/<workstream>] [<repo>...] [--wait]
+crew fix <project>[/<workstream>] [--print]
 crew rm worktree <workspace>/<name> [--dry-run]
-crew ls bases <workspace>
+crew ls bases <project>
 crew migrate [--dry-run] [--yes]
 ```
 
@@ -455,7 +455,7 @@ crew task show <ref>#<n>                                           <ref>#<n>  <t
 crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported]
                                                                    Updated <ref>#<n>: <status>
 crew task start <ref>#<n> --owner=<pid> [--session=<id>]           Started <ref>#<n>: Working   (refused while a live run holds it, or at a limit)
-crew task stop <ref>#<n>                                           Stopped <ref>#<n>: <status>
+crew task stop <ref>#<n> [--idle]                                  Stopped <ref>#<n>: <status>
 crew task hand <ref>#<n>                                           Task <ref>#<n> hands its work over: … (--json: {text, task})
 crew task close <ref>#<n>                                          Closed <ref>#<n>, the branches deleted and kept, and where it reported   --json: {task, deleted_branches, kept_branches, reported}
 crew task reopen <ref>#<n>                                         Reopened <ref>#<n>: Not started
@@ -473,13 +473,13 @@ scratch copy cannot leave its workstream.
 ## 6. Dev servers
 
 ```
-crew dev start <workspace>[/<worktree>] [--proxy]
-crew dev stop [<workspace>[/<worktree>]]
-crew dev restart <workspace>[/<worktree>] [--proxy]
-crew dev logs <workspace>[/<worktree>] <server> [-f|--follow] [--lines=<n>]
-crew dev check <workspace>[/<worktree>] [--wait]                  <project>/<server>\t<running|died|not listening>\t<port>\t<took>\t<detail>
+crew dev start <project>[/<workstream>] [--proxy]
+crew dev stop [<project>[/<workstream>]]
+crew dev restart <project>[/<workstream>] [--proxy]
+crew dev logs <project>[/<workstream>] <server> [-f|--follow] [--lines=<n>]
+crew dev check <project>[/<workstream>] [--wait]                  <project>/<server>\t<running|died|not listening>\t<port>\t<took>\t<detail>
 crew dev proxy [status|trust [--install]|stop]
-crew dev tui <workspace>[/<worktree>]                              the launch page (TUI), as crew launch <ref>
+crew dev tui <project>[/<workstream>]                              the launch page (TUI), as crew launch <ref>
 ```
 
 - Every server runs in a tmux window of session `crew-dev-<ws>--<wt>` with `PORT` set and
@@ -532,12 +532,12 @@ detected, the domain can flip between LAN and Tailscale IPs, and each domain has
 ## 7. Launching
 
 ```
-crew claude <workspace>[/<worktree>]                     Claude Code in this terminal, in the worktree
-crew edit <workspace>[/<worktree>] [--editor=cursor|code]   local editor on the worktree, prompt + Claude wired
-crew open <workspace>[/<worktree>]                       a shell in the worktree directory
-crew code <workspace>[/<worktree>]                       remote-SSH URL for Cursor/VS Code (needs ssh_host)
-crew start <workspace>[/<worktree>]                      print the orientation prompt
-crew launch [<workspace>[/<worktree>]]                   TUI: with a ref, the launch page; bare, a worktree picker
+crew claude <project>[/<workstream>]                     Claude Code in this terminal, in the worktree
+crew edit <project>[/<workstream>] [--editor=cursor|code]   local editor on the worktree, prompt + Claude wired
+crew open <project>[/<workstream>]                       a shell in the worktree directory
+crew code <project>[/<workstream>]                       remote-SSH URL for Cursor/VS Code (needs ssh_host)
+crew start <project>[/<workstream>]                      print the orientation prompt
+crew launch [<project>[/<workstream>]]                   TUI: with a ref, the launch page; bare, a worktree picker
 ```
 
 - `claude` and `open` replace the crew process and refuse without a terminal — the user runs
@@ -769,7 +769,7 @@ crew ps [--json]
 crew kill [--dry-run]
 crew config show | crew config set <key> <value> | crew config refresh
 crew debug [--tail=<n>]                                  bare: follow the log; --tail prints and returns
-crew update [--check]                                   --check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — crew update installs the latest release (v<latest>)
+crew update [--check]                                   --check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — a dev build, never offered an update (latest release v<latest>)
 crew uninstall [--purge] [--yes]
 crew help [<command>] [<subcommand>] [--json]
 ```

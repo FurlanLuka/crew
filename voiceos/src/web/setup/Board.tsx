@@ -20,7 +20,12 @@ import { EmptyBoard } from './EmptyBoard.js';
 import { WorkstreamsTable } from './WorkstreamsTable.js';
 import type { CrewCheckStatus, CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
 import { countOf } from '../count.js';
-import { describeBoardLead, listWorkstreamsOf, toProblemRows } from './workstreams.js';
+import {
+	describeBoardLead,
+	listProjectWorkstreams,
+	listWorkstreamsOf,
+	toProblemRows,
+} from './workstreams.js';
 
 interface BoardProps {
 	ctx: SetupContext;
@@ -156,7 +161,7 @@ export const Board = ({ ctx, tab, onFirstRun }: BoardProps) => {
 
 	const projectRows = projects.data ?? [];
 	const worktreeRows = worktrees.data ?? [];
-	const workstreamRows = workstreams.data ?? [];
+	const workstreamRows = listProjectWorkstreams(workstreams.data ?? []);
 	const problems = listProblems(toProblemRows(workstreamRows, worktreeRows));
 	const isProjects = tab === 'repos';
 	const failure =

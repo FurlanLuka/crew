@@ -151,7 +151,7 @@ crew add worktree store-front/wrk3 --no-install
 Declare an env variable a project needs, and how crew computes it at dev-server start. Value is a template: {{proj}} is http://localhost:<port> of that project's dev server, {{proj.host}} is localhost:<port> (for ws://, https://, or a path), {{proj.port}} the number; write {{proj/server}} when the project has more than one. {{worktree}} and {{workspace}} are the names. Resolved values are injected into the process env — env files are never rewritten. Name the owner as <project> for every dev server of the project, or <project>/<server> for that server alone — a monorepo's web app and its worker want different siblings; a scoped binding wins over the project-wide one for its server. With --scan, propose bindings from the project's own .env — under the server's dir when an owner server is named.
 
 ```
-crew add binding <project>[/<server>] --var=<VAR> (--url=<proj[/server]> | --host=<proj[/server]> | --port=<proj[/server]> | --value=<template>) [--dry-run] | --scan [--apply]
+crew add binding <repo>[/<server>] --var=<VAR> (--url=<proj[/server]> | --host=<proj[/server]> | --port=<proj[/server]> | --value=<template>) [--dry-run] | --scan [--apply]
 ```
 
 - `--var=<VAR>` — Environment variable to set
@@ -178,7 +178,7 @@ crew add binding checkout-api --var=STORE_API_URL --url=store-api --dry-run --js
 Pin a variable for one worktree. Beats whatever the binding would resolve, and is the acknowledgement for a binding that legitimately never resolves here — it stops printing as an anomaly on every start. Key is VAR, or project.VAR to pin one project when two share a name.
 
 ```
-crew add override <workspace>/<worktree> <VAR>=<value>
+crew add override <project>/<workstream> <VAR>=<value>
 ```
 
 ```bash
@@ -358,7 +358,7 @@ Output: `<name>\t<path>\t<remote|->`
 List a project's bindings as declared: the var, the server it is scoped to (- when it applies to every server), the template. With --check, resolve each against a real worktree and show the value it would get there, or why it would be left alone.
 
 ```
-crew ls bindings <project> [--check=<workspace>[/<worktree>]] [--preview]
+crew ls bindings <repo> [--check=<project>[/<workstream>]] [--preview]
 ```
 
 Output: `<var>\t<server|->\t<template>[\t<resolved value>][\t→ <preview>]`
@@ -377,7 +377,7 @@ crew ls bindings checkout-api --preview --json
 List a worktree's overrides
 
 ```
-crew ls overrides <workspace>/<worktree>
+crew ls overrides <project>/<workstream>
 ```
 
 Output: `<key>\t<value>`
@@ -391,7 +391,7 @@ crew ls overrides store-front/wrk2
 The base branches a new worktree of the workspace branches from — the table crew add worktree opens with: each project's base, how many commits it is behind origin (fetched now; -1 when unknown), and the branch the canonical checkout is on. crew add worktree <ws>/<name> --pull fast-forwards them first.
 
 ```
-crew ls bases <workspace>
+crew ls bases <project>
 ```
 
 Output: `<project>  <base>  <n behind origin/<base>|up to date>[   (checkout is on <branch>)]`
@@ -468,7 +468,7 @@ crew chat rm chat/3fa9c1
 Show all projects in a workspace with their paths in that worktree and their mode
 
 ```
-crew show <workspace>[/<worktree>]
+crew show <project>[/<workstream>]
 ```
 
 Output: `<name>\t<path>\t<worktree|direct>`
@@ -482,7 +482,7 @@ crew show feature-auth
 Check a worktree the way creating it does, one runner per project in the background: a project with no checkout is checked out and installed, one whose last install failed is installed again, and every project's servers are smoked — started, watched until each listens, dies, or a minute passes, stopped. Each runner writes or clears its own project's verdict. Name projects to verify only those — the one you just fixed — while the rest keep their record. Returns at once with crew setup status <ref> as the way to watch; --wait stays to the end and exits 1 if anything is recorded. Refuses while the worktree's servers are running (it would restart them) or while a setup is already running on it.
 
 ```
-crew verify <workspace>[/<worktree>] [<project>...] [--wait]
+crew verify <project>[/<workstream>] [<repo>...] [--wait]
 ```
 
 - `<project>...` — Only these projects; the others keep whatever is recorded
@@ -499,7 +499,7 @@ crew verify store-front/wrk2 store-api
 Open Claude Code in the worktree with what failed in front of it: each issue with its stage (checkout, install, smoke), the error or log tail, the env anomalies, and the instruction to fix the cause and run crew verify. With nothing recorded it checks the running servers (crew dev check) or, with none running, runs verify first, so it is one command either way. Replaces the crew process. --print writes that same prompt to stdout instead — for an agent that is already here; without a terminal that is what happens anyway. --json is the recorded health as data.
 
 ```
-crew fix <workspace>[/<worktree>] [--print]
+crew fix <project>[/<workstream>] [--print]
 ```
 
 - `--print` — Print the fix prompt (issues, evidence, anomalies) instead of opening Claude; no terminal needed
@@ -515,7 +515,7 @@ crew fix store-front/wrk2 --json
 Run Claude Code in the worktree, in this terminal — the worktree page's 'Claude in terminal'. Permissions skipped, every project passed with --add-dir, the orientation prompt injected (the projects, their paths, and a crew section on driving the servers). Replaces the crew process.
 
 ```
-crew claude <workspace>[/<worktree>]
+crew claude <project>[/<workstream>]
 ```
 
 ```bash
@@ -527,7 +527,7 @@ crew claude store-front/wrk1
 Open the worktree in the local editor (Cursor, else VS Code) with the orientation prompt written and Claude wired up — the worktree page's 'Editor + Claude'. For a remote-SSH URL instead, see crew code.
 
 ```
-crew edit <workspace>[/<worktree>] [--editor=cursor|code]
+crew edit <project>[/<workstream>] [--editor=cursor|code]
 ```
 
 - `--editor=<cursor|code>` — Which editor; detected when omitted
@@ -542,7 +542,7 @@ crew edit store-front/wrk1 --editor=code
 Start a shell in the worktree directory — the worktree page's 'Shell here'. Replaces the crew process; exit returns to where you were.
 
 ```
-crew open <workspace>[/<worktree>]
+crew open <project>[/<workstream>]
 ```
 
 ```bash
@@ -554,7 +554,7 @@ crew open store-front/wrk1
 Print the remote-SSH URL that opens the worktree in Cursor/VS Code on another machine. Requires ssh_host (crew config set ssh_host <host>). For multi-project worktrees, generates a .code-workspace file. To open the local editor, see crew edit.
 
 ```
-crew code <workspace>[/<worktree>]
+crew code <project>[/<workstream>]
 ```
 
 ```bash
@@ -566,7 +566,7 @@ crew code feature-auth
 Generate and print the orientation prompt for a workspace — the project list, working directories, and worktree/direct framing. Ends with a crew section: the ref, and the commands that session should drive the servers with. Every launch (crew claude, crew edit, the page) injects it; paste it into a Claude opened some other way.
 
 ```
-crew start <workspace>[/<worktree>]
+crew start <project>[/<workstream>]
 ```
 
 ```bash
@@ -580,7 +580,7 @@ crew start feature-auth
 The terminal's one interactive view: pick a worktree (bare), then launch on it — Editor + Claude or Claude in this terminal (both skip permissions), remote editor, shell. Its servers show read-only, with l for their logs; starting, stopping, verifying and fixing are crew's page (run crew) or the commands. crew <ref> opens the same page.
 
 ```
-crew launch [<workspace>[/<worktree>]]
+crew launch [<project>[/<workstream>]]
 ```
 
 Without a terminal: crew claude <ref> and crew edit <ref> are the launch rows as commands; crew ls worktrees lists what there is to pick.
@@ -602,7 +602,7 @@ Manage dev servers and reverse proxy. Each project can have named dev servers th
 Detect a dev server for a project from package.json (a dev script, else start) and print it; --apply records it as a server named after the project. Detection cannot know the port, so --apply needs --port. crew dev add is the full form.
 
 ```
-crew dev setup <project> [--apply --port=<port>]
+crew dev setup <repo> [--apply --port=<port>]
 ```
 
 Output: `<detected|added>\t<name>\t<command>`
@@ -620,7 +620,7 @@ crew dev setup web --apply --port=3000
 Add a dev server to a project. The --port is for reference only — at runtime, crew assigns a random free port via the PORT env var. Without --port the process does not listen (a worker, a queue consumer): crew runs it with no PORT, hands out no URL, and a smoke only checks it stays alive.
 
 ```
-crew dev add <project> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>] | crew dev add <project> --name=<new> --rename=<old> [--port=<port>] [--cmd=<command>] [--dir=<subdir>]
+crew dev add <repo> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>] | crew dev add <repo> --name=<new> --rename=<old> [--port=<port>] [--cmd=<command>] [--dir=<subdir>]
 ```
 
 - `--name=<n>` — Server name (used as subdomain) (required)
@@ -645,7 +645,7 @@ crew dev add my-api --name=api --rename=server
 Remove a dev server configuration from a project. Bindings scoped to that server go with it, and are named.
 
 ```
-crew dev rm <project> <server-name>
+crew dev rm <repo> <server-name>
 ```
 
 ```bash
@@ -657,7 +657,7 @@ crew dev rm my-api api
 Show configured dev servers for a project (not necessarily running)
 
 ```
-crew dev show <project>
+crew dev show <repo>
 ```
 
 Output: `<server-name>\t<port>\t<command>[\t<dir>]`
@@ -671,7 +671,7 @@ crew dev show my-api
 Start all dev servers for a worktree in tmux windows. Ports are always allocated fresh — the configured --port is reference only — and a worktree keeps its ports across restarts, so any number of worktrees can run at once. URLs are http://localhost:<port>. With --proxy the shared reverse proxy starts too and URLs become http://<server>--<workspace>--<worktree>.<domain>, reachable from other devices on the LAN. Bindings are resolved after ports are allocated and injected into each server's env; anything left alone or pointing at a port crew gave to another project is printed.
 
 ```
-crew dev start <workspace>[/<worktree>] [--proxy]
+crew dev start <project>[/<workstream>] [--proxy]
 ```
 
 - `--proxy` — Also run the shared reverse proxy and address servers by hostname
@@ -698,7 +698,7 @@ crew dev start store-front/wrk2 --json
 Stop dev servers. Without an argument, stops every running dev server (crew's server is not one — crew server stop). A bare workspace name stops all of its worktrees.
 
 ```
-crew dev stop [<workspace>[/<worktree>]]
+crew dev stop [<project>[/<workstream>]]
 ```
 
 ```bash
@@ -711,7 +711,7 @@ crew dev stop feature-auth
 Stop and restart dev servers for a worktree
 
 ```
-crew dev restart <workspace>[/<worktree>] [--proxy]
+crew dev restart <project>[/<workstream>] [--proxy]
 ```
 
 - `--proxy` — Also run the shared reverse proxy and address servers by hostname
@@ -726,7 +726,7 @@ crew dev restart store-front/wrk2 --proxy
 Show running dev servers and their URLs. Without an argument, shows all. A bare workspace name shows all of its worktrees. A proxied worktree whose proxy is down gets a ! line on stderr.
 
 ```
-crew dev status [<workspace>[/<worktree>]]
+crew dev status [<project>[/<workstream>]]
 ```
 
 Output: `<workspace>/<worktree>\t<server>\t<port>\t<url>`
@@ -741,7 +741,7 @@ crew dev status feature-auth
 Look at a worktree's running servers the way the smoke does: a pane that exited is died; one that runs without anything accepting on its port is not listening — a failure when some binding points at it, a note when nothing does. Bare, it is one look; --wait watches each server until it listens, dies, or a minute passes — the thing to run right after a start. Exit 1 on any failure; crew fix <ref> --print then carries the evidence. To prove a project's config from a fresh checkout instead, crew check project.
 
 ```
-crew dev check <workspace>[/<worktree>] [--wait]
+crew dev check <project>[/<workstream>] [--wait]
 ```
 
 Output: `<project>/<server>\t<running|died|not listening>\t<port>\t<took>\t<detail>`
@@ -777,7 +777,7 @@ crew dev proxy stop
 Print the log for a dev server. Logs are truncated each time the server starts, so they only cover the current run. Use -f to follow live output, --lines for just the end. --json: {ref, server, lines: []} — the lines as clean text (terminal escape sequences, carriage-return redraws and pure-control lines removed); not with -f.
 
 ```
-crew dev logs <workspace>[/<worktree>] <server> [-f|--follow] [--lines=<n>]
+crew dev logs <project>[/<workstream>] <server> [-f|--follow] [--lines=<n>]
 ```
 
 - `-f, --follow` — Stream new output as it arrives (tail -f)
@@ -796,7 +796,7 @@ crew dev logs feature-auth api --lines=50
 The launch page for a worktree — the same as crew launch <ref>: launch rows, its servers read-only, l for their logs
 
 ```
-crew dev tui <workspace>[/<worktree>]
+crew dev tui <project>[/<workstream>]
 ```
 
 Starting and stopping are crew dev start / stop / restart, or crew's page (run crew).
@@ -810,7 +810,7 @@ crew dev tui store-front/wrk1
 Remove a workstream, a repo from a workstream or from the pool, a binding or an override. Bare crew rm <project> removes a project with every workstream of it (stops dev servers, checkouts to the trash, the record).
 
 ```
-crew rm <workspace>
+crew rm <project>
 ```
 
 ```bash
@@ -904,7 +904,7 @@ crew rm worktree store-front/wrk3 --dry-run
 Remove a binding from a project — the project-wide one, or with <project>/<server> the one scoped to that server. A var bound only per server is refused by the bare form, naming the servers.
 
 ```
-crew rm binding <project>[/<server>] <var>
+crew rm binding <repo>[/<server>] <var>
 ```
 
 ```bash
@@ -917,7 +917,7 @@ crew rm binding admin/homepage STORE_API_URL
 Remove a worktree override; the binding applies again
 
 ```
-crew rm override <workspace>/<worktree> <VAR>
+crew rm override <project>/<workstream> <VAR>
 ```
 
 ```bash
@@ -971,7 +971,7 @@ crew rename worktree store-front/wrk2 payments --json
 Duplicate a worktree within its workspace — fresh checkouts of the same projects, with the source worktree's overrides copied across before its runners start. Made the way crew add worktree makes one: in the background, one runner per project; --wait stays to the end.
 
 ```
-crew duplicate <workspace>[/<worktree>] <new-worktree> [--no-install] [--no-smoke] [--wait]
+crew duplicate <project>[/<workstream>] <new-workstream> [--no-install] [--no-smoke] [--wait]
 ```
 
 ```bash
@@ -983,7 +983,7 @@ crew duplicate store-front/wrk1 wrk3
 Print a project's resolved env for a worktree, against the dev servers currently running there. stdout is pure KEY=VALUE so it can be eval'd; the full table and any variables left alone go to stderr. <project> is the project-wide set; <project>/<server> is what that one dev server gets (its scoped bindings included) — the table under a bare <project> says which vars are bound per server. Values are point-in-time — prefer `crew run` over pasting them anywhere.
 
 ```
-crew env <workspace>[/<worktree>] <project>[/<server>]
+crew env <project>[/<workstream>] <repo>[/<server>]
 ```
 
 Output: `<VAR>=<value>`
@@ -999,7 +999,7 @@ eval "$(crew env store-front/wrk1 checkout-api)"
 Run a command inside a project's checkout with its bindings resolved into the environment — the project-wide set, or one dev server's with <project>/<server>. This is how evals, scripts and CLIs that crew does not start get the same URLs the dev servers got. Everything after -- is the command, untouched.
 
 ```
-crew run <workspace>[/<worktree>] <project>[/<server>] -- <command...>
+crew run <project>[/<workstream>] <repo>[/<server>] -- <command...>
 ```
 
 ```bash
@@ -1155,16 +1155,19 @@ crew task start store-front/main#3 --owner=4242
 
 ### `crew task stop`
 
-End the current run: its spend counted, the claim released; the status stays what was last set.
+End the current run: its spend counted, the claim released. A task still Working — its agent never set where it got to — becomes Needs you (stopped before it finished; with --idle, its turn ended and it waits for words, which is how Voice OS releases a task between turns); any other status stays.
 
 ```
-crew task stop <ref>#<n>
+crew task stop <ref>#<n> [--idle]
 ```
 
 Output: `Stopped <ref>#<n>: <status>`
 
+- `--idle` — Its turn ended and it waits for words: the next words claim a new run
+
 ```bash
 crew task stop store-front/main#3
+crew task stop store-front/main#3 --idle
 ```
 
 ### `crew task hand`
@@ -1450,7 +1453,7 @@ crew debug --tail=200 --json
 Re-run every project's install steps in a worktree (or the named projects'), one runner per project in the background: mise install, then the lockfile's package manager (uv sync, pnpm install, yarn, bun install, npm ci) or the project's explicit setup command, then the project's env command when it has one, then a smoke of that project's servers. Idempotent — the fix for an install that failed when the worktree was created. Returns at once; crew setup status <ref> is how to watch, --wait stays to the end. Refuses while the worktree's servers are running (the smoke would restart them; --no-smoke) or while a setup is already running on it.
 
 ```
-crew setup <workspace>[/<worktree>] [<project>...] [--no-smoke] [--wait]
+crew setup <project>[/<workstream>] [<repo>...] [--no-smoke] [--wait]
 ```
 
 - `<project>...` — Only these projects
@@ -1467,7 +1470,7 @@ crew setup store-front/wrk3 store-api --wait
 What each project's runner has done on a worktree — creation, a verify or a setup, still going or finished: one row per project with its state (starting, running, ok, failed, interrupted), its steps in order with how long each took, the running one marked, a failed one with its reason. A runner that vanished without a verdict (a killed window, a reboot) reads as interrupted and is recorded on the worktree as a failure. Exit 2 while any runner is alive, 1 once all stopped with anything recorded, 0 otherwise — an agent polls this and acts on the first failure while the rest still install. --wait stays until no runner is left (then 1 or 0).
 
 ```
-crew setup status <workspace>[/<worktree>] [--wait]
+crew setup status <project>[/<workstream>] [--wait]
 ```
 
 Output: `✓|✗|▸ <project>  <step> <took> · <step> <took> · ▸ <running step> | <step> — <reason>`
@@ -1485,7 +1488,7 @@ crew setup status store-front/wrk3 --json
 The last lines of one project's runner log: its steps as they finished and everything its install printed — live while it runs, kept afterwards. What to read when a step is taking long. <project>/<server> is what that server printed while setup or verify tried it, kept after the try stopped it — where a server that died during verify says why. --json: {ref, project, server?, lines: []}, cleaned as dev logs --json cleans them.
 
 ```
-crew setup logs <workspace>[/<worktree>] <project>[/<server>] [--lines=<n>]
+crew setup logs <project>[/<workstream>] <repo>[/<server>] [--lines=<n>]
 ```
 
 - `--lines=<n>` — How many lines from the end (default 50)
@@ -1645,7 +1648,7 @@ Output: `<ts>\t<machine>\t<level>\t<cat>\t<msg>\t<other fields as JSON>`
 - `--until=<when>` — Up to this time, same forms; before --since is an error
 - `--cat=<c,…>` — Only these categories, e.g. gateway, kernel, router, worker, speech, remote; an unknown one matches nothing
 - `--level=<level>` — This level and above: warn is warn and error
-- `--grep=<text>` — Lines whose message or a field's value holds this text, any case (never the keys)
+- `--grep=<text>` — Lines whose category, message or a field's value holds this text, any case (never the keys)
 - `--lines=<n>` — The newest n across every machine, printed oldest first (at most 1000) (default 80)
 - `--machine=<id|name|main,…>` — Only these machines; main is the main's own log — --machine=main is the fast look, no SSH
 - `--exclude=<id|name|main,…>` — Every machine but these
@@ -1705,7 +1708,7 @@ crew server debug-notes show 3 --around=2m --json
 Your own notes said to Voice OS ("note for store front: …"), one list per workspace. Bare, the general notes; a workspace is named as Voice OS names it (any case, spaces become dashes); --all lists every workspace's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.
 
 ```
-crew server notes [<workspace>|--all] [--since=] [--grep=] [--lines=<n>] [--json]
+crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]
 ```
 
 Output: `<workspace>\t<date time>\t<text>`
@@ -2076,7 +2079,7 @@ Update crew to the latest release (and an installed Voice OS with it, never rest
 crew update [--check]
 ```
 
-Output: `--check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — crew update installs the latest release (v<latest>)`
+Output: `--check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — a dev build, never offered an update (latest release v<latest>)`
 
 - `--check` — Install nothing; --json: {current, latest, available, dev, error?, line} (line: the text form) — offline is available false with the error, not a failure; a dev build is never available and says dev true (crew update replaces it with the latest release), one ahead of the latest is up to date (crew update never downgrades). Bare crew update --json: {from, to, updated}, narration on stderr
 

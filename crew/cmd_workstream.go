@@ -82,6 +82,10 @@ func parseAddWorkstreamArgs(args []string) (addWorkstreamArgs, error) {
 	if direct && len(a.spec.Repos) == 0 {
 		return a, errors.New("--direct needs the repos to use directly")
 	}
+	// Refused before anything is printed: "Creating" ahead of a refusal reads as half done.
+	if a.spec.Like != nil && len(a.spec.Repos) > 0 {
+		return a, errors.New("--like copies the source's repos — leave out the repo names")
+	}
 	return a, nil
 }
 

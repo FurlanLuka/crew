@@ -78,7 +78,7 @@ describe('set_mode', () => {
 		expect(actions).toEqual([
 			{ type: 'set_mode', ref: 'checkout-api/main', mode: 'ask', by: 'voice' },
 		]);
-		expect(result).toMatchObject({ reply: 'checkout api, main is in Ask mode.' });
+		expect(result).toMatchObject({ reply: 'checkout api main is in Ask mode.' });
 	});
 
 	it('Skip → Voice OS asks first, nothing switched', async () => {
@@ -108,7 +108,7 @@ describe('set_mode', () => {
 
 		expect(
 			await executeTool('set_mode', { ref: 'checkout-api/main', mode: 'skip' }, tools),
-		).toMatchObject({ reply: 'checkout api, main is skipping permissions.' });
+		).toMatchObject({ reply: 'checkout api main is skipping permissions.' });
 	});
 
 	it('a Skip confirm for another session, or one gone stale → asked again, nothing switched', async () => {
@@ -133,7 +133,7 @@ describe('set_mode', () => {
 		expect(actions).toEqual([
 			{ type: 'set_mode', ref: 'checkout-api/main', mode: 'plan', by: 'voice' },
 		]);
-		expect(result).toMatchObject({ reply: 'checkout api, main is in Plan mode.' });
+		expect(result).toMatchObject({ reply: 'checkout api main is in Plan mode.' });
 	});
 
 	it('the mode it already has → said, nothing dispatched', async () => {
@@ -143,7 +143,7 @@ describe('set_mode', () => {
 		const result = await executeTool('set_mode', { ref: null, mode: 'plan' }, tools);
 
 		expect(actions).toEqual([]);
-		expect(result).toMatchObject({ reply: 'store front, main is already in Plan.' });
+		expect(result).toMatchObject({ reply: 'store front main is already in Plan.' });
 	});
 
 	it.each([

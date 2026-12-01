@@ -82,8 +82,8 @@ func TestRmCommand(t *testing.T) {
 		t.Fatal("rm command not found")
 	}
 
-	if rm.Usage != "crew rm <workspace>" {
-		t.Errorf("rm Usage = %q, want %q", rm.Usage, "crew rm <workspace>")
+	if rm.Usage != "crew rm <project>" {
+		t.Errorf("rm Usage = %q, want %q", rm.Usage, "crew rm <project>")
 	}
 
 	expected := []string{"project", "workspace"}

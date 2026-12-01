@@ -23,7 +23,7 @@
   "still_bound": "Removed binding SIGNALS_URL from store-api (still bound for all servers)",
   "update_available": "crew v4.1.0 — v4.2.0 is available (crew update)",
   "update_current": "crew v4.2.0 — up to date (latest v4.2.0)",
-  "update_dev": "crew (dev build abc123) — crew update installs the latest release (v4.2.0)",
+  "update_dev": "crew (dev build abc123) — a dev build, never offered an update (latest release v4.2.0)",
   "update_offline": "crew v4.1.0 — could not ask for the latest release: could not reach github.com",
   "voice_alias_note": "note: crew voice is crew server now (crew voice keeps working); bare crew starts it and opens the page"
 }

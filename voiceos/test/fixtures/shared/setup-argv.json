@@ -565,6 +565,10 @@
 		"argv": ["task", "set", "store-front/main#3", "--reported"]
 	},
 	{
+		"type": "task_stop",
+		"argv": ["task", "stop", "store-front/main#3", "--idle"]
+	},
+	{
 		"type": "task_ls",
 		"argv": ["task", "ls", "--json"]
 	},

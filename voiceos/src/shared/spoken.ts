@@ -20,11 +20,13 @@ export const toSpokenPart = (part: string): string => {
 	return part.replace(/^wrk(\d+)$/, 'work $1').replace(/-/g, ' ');
 };
 
+// "qa main", never "qa, main": the comma is read as a pause that splits one name in two
+// ("Meanwhile, qa, main said…").
 export const toSpokenName = (label: string): string => {
 	const { workspace, worktree } = splitRef(label);
 	const spokenWorkspace = toSpokenPart(workspace);
 
-	return worktree ? `${spokenWorkspace}, ${toSpokenPart(worktree)}` : spokenWorkspace;
+	return worktree ? `${spokenWorkspace} ${toSpokenPart(worktree)}` : spokenWorkspace;
 };
 
 export const stripSessionName = (text: string): string => {

@@ -174,7 +174,7 @@ func updateCheckLine(d updateCheckDoc) string {
 	case d.Available:
 		return fmt.Sprintf("crew v%s — v%s is available (crew update)", d.Current, d.Latest)
 	case d.Dev:
-		return fmt.Sprintf("crew (%s) — crew update installs the latest release (v%s)", devBuildLabel(d.Current), d.Latest)
+		return fmt.Sprintf("crew (%s) — a dev build, never offered an update (latest release v%s)", devBuildLabel(d.Current), d.Latest)
 	}
 	return fmt.Sprintf("crew v%s — up to date (latest v%s)", d.Current, d.Latest)
 }

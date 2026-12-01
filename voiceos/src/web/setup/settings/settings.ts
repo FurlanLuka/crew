@@ -9,6 +9,8 @@ export interface UpdateCheck {
 	current?: string;
 	latest?: string;
 	available?: boolean;
+	// A dev build (dev, dev-*): never offered a release, which would be a downgrade.
+	dev?: boolean;
 	error?: string;
 	// The text crew update --check prints.
 	line?: string;
@@ -93,7 +95,7 @@ export const describeUpdate = (check: UpdateCheck): UpdateState | null => {
 		return null;
 	}
 
-	if (check.available && check.latest && !check.error) {
+	if (check.available && check.latest && !check.error && !check.dev) {
 		return { kind: 'available', current: check.current, latest: check.latest };
 	}
 

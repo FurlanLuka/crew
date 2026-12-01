@@ -44,7 +44,7 @@ export const StreamLine = ({ item, onOpen, peerRun, runningSince }: StreamLinePr
 							<SessionBadge label={item.from} />
 						</div>
 						<div className="pc-q">
-							<Markdown text={item.text} />
+							<Markdown text={item.text} keepsLines />
 						</div>
 						{item.attachments?.length ? (
 							<div className="pc-foot">

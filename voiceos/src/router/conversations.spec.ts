@@ -23,7 +23,7 @@ const REFS = ['store-front/main', 'checkout-api/main', 'signals/main'];
 const UPDATE =
 	'The retry backoff now doubles from one second up to thirty, and every retry test passes again.';
 const MEANWHILE_LINE =
-	'Meanwhile, checkout api, main said: The retry backoff now doubles from one second up to thirty, and every retry test passes again.';
+	'Meanwhile, checkout api main said: The retry backoff now doubles from one second up to thirty, and every retry test passes again.';
 
 const hearUpdate = async (convo: ReturnType<typeof createConversation>): Promise<void> => {
 	await convo.answer('checkout-api/main', UPDATE);
@@ -93,8 +93,8 @@ describe('conversations', () => {
 
 		expect(convo.heard).toEqual([
 			'> checkout api, is the build green?',
-			'Sent to checkout api, main. Switch there?',
-			'checkout api, main: Yes, all 214 tests pass.',
+			'Sent to checkout api main. Switch there?',
+			'checkout api main: Yes, all 214 tests pass.',
 		]);
 	});
 	it('with the instant ack on: a question gets "One sec." while the kernel decides, never a yes; the worded "Sent to …", then the answer', async () => {
@@ -119,8 +119,8 @@ describe('conversations', () => {
 		expect(convo.heard).toEqual([
 			'> checkout api, is the build green?',
 			expect.stringMatching(/^\[warm\] (One sec|Let me check)\.$/),
-			'Passed that to checkout api, main. Want to go there?',
-			'checkout api, main: Yes, all 214 tests pass.',
+			'Passed that to checkout api main. Want to go there?',
+			'checkout api main: Yes, all 214 tests pass.',
 		]);
 		expect(convo.store.state.switchOffer?.ref).toBe('checkout-api/main');
 	});
@@ -181,7 +181,7 @@ describe('conversations', () => {
 
 		expect(convo.heard).toEqual([
 			'> Run the tests.',
-			'Meanwhile, store front, main said: The whole suite ran in four minutes, all 214 tests pass, and the flaky cart test is gone. Switch there?',
+			'Meanwhile, store front main said: The whole suite ran in four minutes, all 214 tests pass, and the flaky cart test is gone. Switch there?',
 		]);
 	});
 
@@ -199,11 +199,11 @@ describe('conversations', () => {
 
 		expect(convo.heard).toEqual([
 			'> Switch to checkout api.',
-			'Switching to checkout api, main.',
+			'Switching to checkout api main.',
 			'> Now signals.',
-			'Switching to signals, main.',
+			'Switching to signals main.',
 			'> Go back.',
-			'checkout api, main stopped. Back to store front, main.',
+			'checkout api main stopped. Back to store front main.',
 		]);
 		expect(convo.store.state.view).toEqual({
 			kind: 'session',
@@ -220,12 +220,12 @@ describe('conversations', () => {
 		// A switch is silent: the model's text beside it is the reply, with no second call.
 		convo.script([
 			toolUse('t1', 'switch_view', { ref: 'checkout-api/main' }),
-			reply('Switching to checkout api, main.'),
+			reply('Switching to checkout api main.'),
 		]);
 		await convo.say('Switch to checkout api.');
 		await convo.wait(2_000);
 
-		expect(convo.heard).toEqual(['> Switch to checkout api.', 'Switching to checkout api, main.']);
+		expect(convo.heard).toEqual(['> Switch to checkout api.', 'Switching to checkout api main.']);
 	});
 
 	it('two quick sends to the same session → each "Sent to …" heard', async () => {
@@ -237,9 +237,9 @@ describe('conversations', () => {
 		convo.script([toolUse('t2', 'send_to', { ref: 'checkout-api/main', kind: 'instruction' })]);
 		await convo.say('Checkout api, and the linter.');
 
-		expect(
-			convo.heard.filter((line) => line.startsWith('Sent to checkout api, main')),
-		).toHaveLength(2);
+		expect(convo.heard.filter((line) => line.startsWith('Sent to checkout api main'))).toHaveLength(
+			2,
+		);
 	});
 
 	it('words that name another session without speaking to it → "For …?"; no keeps them on the screen', async () => {
@@ -252,9 +252,9 @@ describe('conversations', () => {
 
 		expect(convo.heard).toEqual([
 			'> Okay, can you do a deep review of the checkout api changes?',
-			'For checkout api, main?',
+			'For checkout api main?',
 			'> No.',
-			'Kept on store front, main.',
+			'Kept on store front main.',
 		]);
 		expect(convo.inputs).toContainEqual(
 			expect.objectContaining({
@@ -302,7 +302,7 @@ describe('conversations', () => {
 		});
 		const asked = convo.store.dispatch({
 			type: 'spoken',
-			text: 'For checkout api, main?',
+			text: 'For checkout api main?',
 			source: 'kernel',
 			ref: 'checkout-api/main',
 			isAsking: true,
@@ -423,12 +423,12 @@ describe('conversations', () => {
 
 		expect(convo.heard).toEqual([
 			'> Can you review all of the checkout api changes?',
-			'For checkout api, main?',
+			'For checkout api main?',
 			'> Yes.',
-			'Sent to checkout api, main. Switch there?',
+			'Sent to checkout api main. Switch there?',
 			'> And the checkout api docs too?',
-			'For checkout api, main?',
-			'Kept on store front, main.',
+			'For checkout api main?',
+			'Kept on store front main.',
 		]);
 	});
 	it("Set up's chat working the setup session meanwhile → nothing of it heard, never in meanwhile, never a switch target", async () => {
@@ -498,7 +498,7 @@ describe('conversations', () => {
 		await convo.wait(6_000);
 
 		expect(convo.heard.at(-1)).toBe(
-			'Meanwhile, checkout api, main said: The retry backoff now doubles from one second up to thirty, and every retry test passes again. Switch there?',
+			'Meanwhile, checkout api main said: The retry backoff now doubles from one second up to thirty, and every retry test passes again. Switch there?',
 		);
 		expect(convo.store.state.meanwhile).toEqual([]);
 	});
@@ -515,9 +515,9 @@ describe('conversations', () => {
 			'212 of 214 pass; the two failures are in the retry jitter tests, both timing out on the slow runner.';
 		await convo.answer('checkout-api/main', answer);
 
-		expect(convo.heard).not.toContain(`checkout api, main: ${answer}`);
+		expect(convo.heard).not.toContain(`checkout api main: ${answer}`);
 		await convo.wait(9_000);
-		expect(convo.heard.at(-1)).toStartWith('Meanwhile, checkout api, main said: 212 of 214 pass');
+		expect(convo.heard.at(-1)).toStartWith('Meanwhile, checkout api main said: 212 of 214 pass');
 		expect(convo.heard.at(-1)).toEndWith('Switch there?');
 	});
 	it('an update waiting for the quiet, then the developer switches there → heard once, never again in the meanwhile line', async () => {
@@ -556,13 +556,13 @@ describe('conversations', () => {
 			'The retry backoff now doubles from one second up to thirty, and every retry test passes again.',
 		);
 		await convo.wait(9_000);
-		expect(convo.heard.at(-1)).toStartWith('Meanwhile, checkout api, main said:');
+		expect(convo.heard.at(-1)).toStartWith('Meanwhile, checkout api main said:');
 
 		convo.script([reply('')]);
 		await convo.say('Great, push it.');
 
 		// Context for "switch to it" and read-backs; where words go is the screen's or a name's.
-		expect(convo.kernelSaw()).toMatch(/checkout-api\/main[^\n]*Meanwhile, checkout api, main said/);
+		expect(convo.kernelSaw()).toMatch(/checkout-api\/main[^\n]*Meanwhile, checkout api main said/);
 		expect(convo.kernelSaw()).not.toContain('Replying to');
 	});
 
@@ -593,7 +593,7 @@ describe('conversations', () => {
 		expect(convo.heard).toEqual([
 			'> How is the checkout api doing?',
 			'Checkout api is running the release checklist.',
-			'Switch to checkout api, main?',
+			'Switch to checkout api main?',
 		]);
 		expect(convo.store.state.switchOffer?.ref).toBe('checkout-api/main');
 	});
@@ -828,7 +828,7 @@ describe('conversations', () => {
 		convo.script([toolUse('t1', 'send_to', { ref: 'checkout-api/main', kind: 'question' })]);
 		await convo.say('Checkout api, is the build green?');
 
-		expect(convo.heard.at(-1)).toBe('Sent to checkout api, main. Switch there?');
+		expect(convo.heard.at(-1)).toBe('Sent to checkout api main. Switch there?');
 
 		// Spoken to, its waiting update is settled: no meanwhile line repeats it later.
 		await convo.wait(20_000);
@@ -857,7 +857,7 @@ describe('conversations', () => {
 			'The ingest queue drains in under a minute now, and the dashboard shows it live.',
 		);
 		await convo.wait(9_000);
-		expect(convo.heard.at(-1)).toContain('signals, main said:');
+		expect(convo.heard.at(-1)).toContain('signals main said:');
 		expect(convo.heard.at(-1)).not.toContain('Switch there?');
 		expect(convo.store.state.switchOffer).toBeNull();
 
@@ -950,7 +950,7 @@ describe('conversations', () => {
 			convo.store.dispatch({ type: 'ask_opened', ask: permission() });
 			await convo.wait(3_100);
 
-			expect(convo.heard.at(-1)).toBe('Meanwhile, checkout api, main wants to run git push.');
+			expect(convo.heard.at(-1)).toBe('Meanwhile, checkout api main wants to run git push.');
 
 			convo.script([toolUse('t1', 'answer', { ref: CHECKOUT, decision: 'yes', text: '' })]);
 			await convo.say('Yes.');
@@ -964,7 +964,7 @@ describe('conversations', () => {
 			convo.store.dispatch({ type: 'ask_opened', ask: question('Postgres or SQLite?') });
 			await convo.wait(3_100);
 
-			expect(convo.heard.at(-1)).toBe('Meanwhile, checkout api, main asks: Postgres or SQLite?');
+			expect(convo.heard.at(-1)).toBe('Meanwhile, checkout api main asks: Postgres or SQLite?');
 
 			convo.script([
 				toolUse('t1', 'answer', { ref: CHECKOUT, decision: 'choose', text: 'Postgres' }),
@@ -981,7 +981,7 @@ describe('conversations', () => {
 			await convo.wait(3_100);
 
 			expect(convo.heard.at(-1)).toBe(
-				'Meanwhile, checkout api, main has a plan ready: Retry backoff with jitter. Switch there?',
+				'Meanwhile, checkout api main has a plan ready: Retry backoff with jitter. Switch there?',
 			);
 
 			// The model reaches for the plan: a yes to the offer only opens it.
@@ -1017,7 +1017,7 @@ describe('conversations', () => {
 			await convo.wait(3_100);
 
 			expect(convo.heard.at(-1)).toBe(
-				'Meanwhile, checkout api, main wants to run git push, and signals, main asks: Ship tonight?',
+				'Meanwhile, checkout api main wants to run git push, and signals main asks: Ship tonight?',
 			);
 
 			convo.script([reply('For which one?')]);
@@ -1057,7 +1057,7 @@ describe('conversations', () => {
 			await convo.wait(3_100);
 
 			const lines = convo.heard.filter((line) => line.startsWith('Meanwhile'));
-			expect(lines).toEqual(['Meanwhile, checkout api, main wants to run git push.']);
+			expect(lines).toEqual(['Meanwhile, checkout api main wants to run git push.']);
 		});
 
 		it('"switch to it" long after the line → no longer about it: not switched, the kernel says what waits', async () => {
@@ -1088,7 +1088,7 @@ describe('conversations', () => {
 			convo.store.dispatch({ type: 'ask_opened', ask: question('Postgres or SQLite?') });
 			await convo.wait(3_100);
 
-			expect(convo.heard.at(-1)).toBe('Meanwhile, checkout api, main asks: Postgres or SQLite?');
+			expect(convo.heard.at(-1)).toBe('Meanwhile, checkout api main asks: Postgres or SQLite?');
 			expect(convo.store.state.view).toMatchObject({ kind: 'session', ref: 'store-front/main' });
 		});
 	});
@@ -1124,9 +1124,9 @@ describe('conversations', () => {
 
 			expect(convo.heard.slice(-4)).toEqual([
 				READ_BACK,
-				'Switch to checkout api, main?',
+				'Switch to checkout api main?',
 				'> Tell checkout api to push.',
-				'Sent to checkout api, main. Switch there?',
+				'Sent to checkout api main. Switch there?',
 			]);
 
 			await convo.wait(60_000);
@@ -1177,7 +1177,7 @@ describe('conversations', () => {
 			convo.script([toolUse('t1', 'read_state', { ref: 'checkout-api/main' })], [reply(READ_BACK)]);
 			await convo.say("Where's the status?");
 			await replyToCheckout(convo);
-			expect(convo.heard.at(-1)).toBe('Sent to checkout api, main. Switch there?');
+			expect(convo.heard.at(-1)).toBe('Sent to checkout api main. Switch there?');
 
 			// The model reaches for the permission: the guard sends it to the offer instead.
 			convo.script(
@@ -1269,7 +1269,7 @@ describe('conversations', () => {
 
 		expect(convo.heard).toEqual([
 			'> Give me a status update.',
-			'checkout api, main: all retry tests pass.',
+			'checkout api main: all retry tests pass.',
 		]);
 		expect(convo.store.state.meanwhile).toEqual([]);
 
@@ -1291,11 +1291,11 @@ describe('conversations', () => {
 		convo.script([toolUse('t1', 'status_update', { ref: 'checkout-api/main', minutes: null })]);
 		await convo.say('Status update on checkout.');
 
-		expect(convo.heard.at(-1)).toBe('checkout api, main: all retry tests pass.');
+		expect(convo.heard.at(-1)).toBe('checkout api main: all retry tests pass.');
 		expect(convo.store.state.meanwhile.map((item) => item.ref)).toEqual(['store-front/main']);
 
 		await convo.wait(60_000);
-		expect(convo.heard.at(-1)).toStartWith('Meanwhile, store front, main');
+		expect(convo.heard.at(-1)).toStartWith('Meanwhile, store front main');
 	});
 
 	it('"what did I miss?" → the waiting updates now, without waiting for the quiet', async () => {
@@ -1313,7 +1313,7 @@ describe('conversations', () => {
 
 		expect(convo.heard).toEqual([
 			'> What did I miss?',
-			'Meanwhile, checkout api, main said: all retry tests pass. Switch there?',
+			'Meanwhile, checkout api main said: all retry tests pass. Switch there?',
 		]);
 	});
 
@@ -1354,7 +1354,7 @@ describe('conversations', () => {
 
 		// On another session's screen the ask comes in the meanwhile line after a breath, said in full:
 		// what the call does, never the whole command.
-		expect(convo.heard.at(-1)).toBe('Meanwhile, checkout api, main wants to run git push.');
+		expect(convo.heard.at(-1)).toBe('Meanwhile, checkout api main wants to run git push.');
 	});
 
 	// "Can you approve?" is a yes to the plan on screen, not a question about it.
@@ -1442,7 +1442,7 @@ describe('conversations', () => {
 				`> ${said}`,
 				'For Admin Main?',
 				'> No.',
-				'Kept on signals, main.',
+				'Kept on signals main.',
 			]);
 			expect(sendsOf(convo)).toEqual([[SIGNALS, said]]);
 		});
@@ -1537,7 +1537,7 @@ describe('conversations', () => {
 				ref: 'checkout-api/main',
 				from: 'active',
 			});
-			expect(convo.heard.slice(-2)).toEqual(['> Yes.', 'Switching to checkout api, main.']);
+			expect(convo.heard.slice(-2)).toEqual(['> Yes.', 'Switching to checkout api main.']);
 		});
 
 		// Debug note 13: a "no" to the offer reached the kernel, which asked "For …?" about it.
@@ -1922,7 +1922,7 @@ describe('conversations', () => {
 
 			await convo.wait(3_100);
 			expect(convo.heard).toEqual([
-				'Meanwhile, checkout api, main said: all retry tests pass. Switch there?',
+				'Meanwhile, checkout api main said: all retry tests pass. Switch there?',
 			]);
 		});
 
@@ -1947,13 +1947,13 @@ describe('conversations', () => {
 			}
 
 			const meanwhileAt = convo.heard.indexOf(
-				'Meanwhile, checkout api, main said: all retry tests pass. Switch there?',
+				'Meanwhile, checkout api main said: all retry tests pass. Switch there?',
 			);
 
 			// Never 8 s of quiet, but at 50 s the gap after "line at 45" is the one.
 			expect(convo.heard.slice(meanwhileAt - 1, meanwhileAt + 2)).toEqual([
 				'line at 45',
-				'Meanwhile, checkout api, main said: all retry tests pass. Switch there?',
+				'Meanwhile, checkout api main said: all retry tests pass. Switch there?',
 				'line at 50',
 			]);
 		});
@@ -1982,9 +1982,9 @@ describe('conversations', () => {
 
 			expect(convo.heard).toEqual([
 				'> Activate the scheduler workspace on Personal.',
-				'Activated scheduler, main on Personal. Switch there?',
+				'Activated scheduler main on Personal. Switch there?',
 				'> Yes.',
-				'Switching to scheduler, main on Personal.',
+				'Switching to scheduler main on Personal.',
 			]);
 			expect(convo.store.state.view).toEqual({
 				kind: 'session',
@@ -2006,7 +2006,7 @@ describe('conversations', () => {
 
 			expect(convo.heard).toEqual([
 				'> checkout api, is the build green?',
-				"checkout api, main isn't active. Activate it?",
+				"checkout api main isn't active. Activate it?",
 			]);
 			expect(convo.store.state.sessions['checkout-api/main']?.status).toBe('stopped');
 
@@ -2076,14 +2076,14 @@ describe('conversations', () => {
 
 			expect(convo.heard).toEqual([
 				'> End the checkout api session.',
-				'checkout api, main is working. Deactivate anyway?',
+				'checkout api main is working. Deactivate anyway?',
 			]);
 			expect(convo.store.state.active).toContain('checkout-api/main');
 
 			convo.script([toolUse('t2', 'deactivate', { ref: 'checkout-api/main' })]);
 			await convo.say('Yes.');
 
-			expect(convo.heard.slice(-2)).toEqual(['> Yes.', 'Deactivated checkout api, main.']);
+			expect(convo.heard.slice(-2)).toEqual(['> Yes.', 'Deactivated checkout api main.']);
 			expect(convo.store.state.active).not.toContain('checkout-api/main');
 			expect(convo.store.state.sessions['checkout-api/main']?.status).toBe('stopped');
 		});
@@ -2112,7 +2112,7 @@ describe('permission modes', () => {
 
 		expect(convo.heard).toEqual([
 			'> Put checkout api in ask mode.',
-			'checkout api, main is in Ask mode.',
+			'checkout api main is in Ask mode.',
 		]);
 		expect(convo.store.state.modes).toEqual({ 'checkout-api/main': { mode: 'ask' } });
 		expect(convo.inputs).not.toContainEqual(expect.objectContaining({ type: 'send' }));
@@ -2127,17 +2127,14 @@ describe('permission modes', () => {
 
 		expect(convo.heard).toEqual([
 			'> Skip permissions for checkout api.',
-			'Skip permissions for checkout api, main?',
+			'Skip permissions for checkout api main?',
 		]);
 		expect(convo.store.state.modes).toEqual({});
 
 		convo.script([toolUse('t2', 'set_mode', { ref: 'checkout-api/main', mode: 'skip' })]);
 		await convo.say('Yes.');
 
-		expect(convo.heard.slice(-2)).toEqual([
-			'> Yes.',
-			'checkout api, main is skipping permissions.',
-		]);
+		expect(convo.heard.slice(-2)).toEqual(['> Yes.', 'checkout api main is skipping permissions.']);
 		expect(convo.store.state.modes).toEqual({ 'checkout-api/main': { mode: 'skip' } });
 	});
 });
@@ -2275,7 +2272,7 @@ describe('voice off', () => {
 
 			expect(convo.heard).toEqual([
 				'> checkout api, look at these',
-				'Sent to checkout api, main with 2 files. Switch there?',
+				'Sent to checkout api main with 2 files. Switch there?',
 			]);
 		});
 	});

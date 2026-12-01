@@ -269,7 +269,7 @@ until it restarts.
   (stdin JSON, task from `CREW_TASK`, create prints the folder; contract pinned by
   `voiceos/test/fixtures/shared/task-hook.json`); Voice OS runs create itself (stdin `{}`) before a
   task's Claude starts and starts it in that folder — never the real checkouts; a failure refuses
-  the start and releases the claim. Under `CREW_TASK`, `--budget`, `--rounds`,
+  the start and releases the claim. Voice OS holds a task's claim only while a turn runs: an idle turn end is `crew task stop --idle` (a task left Working → needs_you, waiting for words) and the next words claim again, so `--rounds` counts turns. Under `CREW_TASK`, `--budget`, `--rounds`,
   `--spent-run` are refused. Removing a workstream closes its tasks first (`closeTasksOf`),
   rename moves the file, `rm repo` refuses while a copy of it exists (`ScratchCopiesOf`),
   housekeeping sweeps task files of gone workstreams and unrecorded copies older than an hour,

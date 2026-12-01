@@ -3,5 +3,5 @@
   "latest": "4.2.0",
   "available": false,
   "dev": true,
-  "line": "crew (dev build abc123) — crew update installs the latest release (v4.2.0)"
+  "line": "crew (dev build abc123) — a dev build, never offered an update (latest release v4.2.0)"
 }

@@ -169,7 +169,7 @@ func printBases(members []workspace.WorkspaceProject, pull bool, pullHint string
 // branch the canonical checkout is on. crew add worktree --pull pulls.
 func cmdLsBases() {
 	if len(os.Args) != 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew ls bases <workspace>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew ls bases <project>\n")
 		os.Exit(1)
 	}
 	ws, err := workspace.Load(os.Args[3])
@@ -336,7 +336,7 @@ func renderIssues(h *workspace.Health) string {
 // runners, `crew setup logs <ref> <project>` tails one.
 func cmdSetup() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew setup <workspace>[/<worktree>] [<project>…] [--no-smoke] [--wait]\n       crew setup status <workspace>[/<worktree>] [--wait]\n       crew setup logs <workspace>[/<worktree>] <project> [--lines=N]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew setup <project>[/<workstream>] [<repo>…] [--no-smoke] [--wait]\n       crew setup status <project>[/<workstream>] [--wait]\n       crew setup logs <project>[/<workstream>] <project> [--lines=N]\n")
 		os.Exit(1)
 	}
 	switch os.Args[2] {
@@ -450,7 +450,7 @@ func mustSetupRef(arg string) workspace.Ref {
 // 1 once all stopped with a failure, 0 otherwise; --wait stays to the end.
 func cmdSetupStatus() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew setup status <workspace>[/<worktree>] [--wait]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew setup status <project>[/<workstream>] [--wait]\n")
 		os.Exit(1)
 	}
 	ref := mustSetupRef(os.Args[3])
@@ -494,7 +494,7 @@ func cmdSetupStatus() {
 // printed while the runner tried it.
 func cmdSetupLogs() {
 	if len(os.Args) < 5 {
-		fmt.Fprintf(os.Stderr, "Usage: crew setup logs <workspace>[/<worktree>] <project>[/<server>] [--lines=N]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew setup logs <project>[/<workstream>] <repo>[/<server>] [--lines=N]\n")
 		os.Exit(1)
 	}
 	ref := mustSetupRef(os.Args[3])
@@ -599,7 +599,7 @@ func startVerifyOrExit(res *workspace.Resolved, only []string) {
 
 func cmdVerify() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew verify <workspace>[/<worktree>] [<project>…] [--wait]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew verify <project>[/<workstream>] [<repo>…] [--wait]\n")
 		os.Exit(1)
 	}
 	res := mustResolve(os.Args[2])
@@ -638,7 +638,7 @@ func fixPlan(health *workspace.Health, hasServers, running bool) fixAction {
 // fixing it itself needs the evidence, not another Claude.
 func cmdFix() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew fix <workspace>[/<worktree>] [--print]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew fix <project>[/<workstream>] [--print]\n")
 		os.Exit(1)
 	}
 	printPrompt := false
@@ -937,7 +937,7 @@ func worktreeRow(ref, path string, sizeBytes int64, withSize, running, installin
 
 func cmdAddBinding() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew add binding <project>[/<server>] --var=<VAR> --url=<proj>[/<server>]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew add binding <repo>[/<server>] --var=<VAR> --url=<proj>[/<server>]\n")
 		fmt.Fprintf(os.Stderr, "       crew add binding <project>[/<server>] --var=<VAR> --value=<template>\n")
 		fmt.Fprintf(os.Stderr, "       crew add binding <project>[/<server>] --scan [--apply]\n")
 		os.Exit(1)
@@ -1082,7 +1082,7 @@ func bindingValue(url, host, port, value string) (string, error) {
 
 func cmdRmBinding() {
 	if len(os.Args) < 5 {
-		fmt.Fprintf(os.Stderr, "Usage: crew rm binding <project>[/<server>] <var>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew rm binding <repo>[/<server>] <var>\n")
 		os.Exit(1)
 	}
 
@@ -1117,7 +1117,7 @@ func stillBoundNote(bindings []project.Binding, varName, removedServer string) s
 
 func cmdLsBindings() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew ls bindings <project> [--check=<workspace>/<worktree>] [--preview]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew ls bindings <repo> [--check=<project>/<workstream>] [--preview]\n")
 		os.Exit(1)
 	}
 
@@ -1317,7 +1317,7 @@ func scanRows(proposals []dev.Proposal, declared map[string]bool, add func(dev.P
 // printing as an anomaly on every start.
 func cmdAddOverride() {
 	if len(os.Args) < 5 {
-		fmt.Fprintf(os.Stderr, "Usage: crew add override <workspace>/<worktree> <VAR>=<value>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew add override <project>/<workstream> <VAR>=<value>\n")
 		fmt.Fprintf(os.Stderr, "       crew add override <workspace>/<worktree> <project>.<VAR>=<value>\n")
 		os.Exit(1)
 	}
@@ -1338,7 +1338,7 @@ func cmdAddOverride() {
 
 func cmdRmOverride() {
 	if len(os.Args) < 5 {
-		fmt.Fprintf(os.Stderr, "Usage: crew rm override <workspace>/<worktree> <VAR>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew rm override <project>/<workstream> <VAR>\n")
 		os.Exit(1)
 	}
 
@@ -1356,7 +1356,7 @@ func cmdRmOverride() {
 
 func cmdLsOverrides() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew ls overrides <workspace>/<worktree>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew ls overrides <project>/<workstream>\n")
 		os.Exit(1)
 	}
 

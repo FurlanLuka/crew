@@ -105,7 +105,7 @@ describe('what Voice OS says when it passes words on', () => {
 			isNamed: true,
 			priority: 'high',
 			isAck: true,
-			facts: { kind: 'queued', label: 'store, main', offersSwitch: false },
+			facts: { kind: 'queued', label: 'store main', offersSwitch: false },
 		});
 		expect(state.sessions[REF]?.queue[0]?.reportOwed).toBe(true);
 		expect(isOwed(state)).toBe(false);
@@ -124,7 +124,7 @@ describe('what Voice OS says when it passes words on', () => {
 
 		expect(effects).toContainEqual(
 			expect.objectContaining({
-				facts: { kind: 'queued', label: 'crew, main', offersSwitch: false },
+				facts: { kind: 'queued', label: 'crew main', offersSwitch: false },
 			}),
 		);
 	});

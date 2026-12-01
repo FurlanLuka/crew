@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { stripMarkdown } from './markdown.js';
+import { keepLineBreaks, stripMarkdown } from './markdown.js';
 
 describe('stripMarkdown', () => {
 	it.each([
@@ -26,4 +26,13 @@ describe('stripMarkdown', () => {
 		'cat a.log | grep err',
 		'a || b',
 	])('%p stays as written', (text) => expect(stripMarkdown(text)).toBe(text));
+});
+
+describe('keepLineBreaks', () => {
+	it('single line breaks become hard breaks; blank lines and fenced code are left alone', () => {
+		expect(keepLineBreaks('Task #3: pwd check\nStatus: Done\n\nBranch task/a1')).toBe(
+			'Task #3: pwd check  \nStatus: Done\n\nBranch task/a1',
+		);
+		expect(keepLineBreaks('```\nls\npwd\n```')).toBe('```\nls\npwd\n```');
+	});
 });

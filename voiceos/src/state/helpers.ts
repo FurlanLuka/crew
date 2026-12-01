@@ -270,12 +270,23 @@ export const isWorkerUp = (status: SessionStatus | undefined): boolean =>
 
 // Only an active session (or a setup session, for Set up's chat) runs: words sent to an inactive
 // one wait in its queue until it is activated.
-export const startWorker = (state: State, ref: string): ReducerResult => {
+export const startWorker = (
+	state: State,
+	ref: string,
+	{ isIdle = false }: { isIdle?: boolean } = {},
+): ReducerResult => {
 	if (!canRun(state, ref)) {
 		return withoutEffects(state);
 	}
 
-	const effects: Effect[] = [{ type: 'worker_start', ref, mode: toSdkMode(readMode(state, ref)) }];
+	const effects: Effect[] = [
+		{
+			type: 'worker_start',
+			ref,
+			mode: toSdkMode(readMode(state, ref)),
+			...(isIdle ? { isIdle: true as const } : {}),
+		},
+	];
 
 	return {
 		state: updateSession(state, ref, (session) => ({

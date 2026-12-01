@@ -65,7 +65,7 @@ describe('turn narrator', () => {
 			speak: true,
 			needs_user: true,
 			priority: 'high',
-			text: 'checkout api, main asks: deploy to staging?',
+			text: 'checkout api main asks: deploy to staging?',
 		});
 		await harness.handle({
 			type: 'narrate',
@@ -80,9 +80,9 @@ describe('turn narrator', () => {
 		});
 
 		expect(harness.store.state.sessions['checkout-api/main']).toMatchObject({
-			needsUser: { text: 'checkout api, main asks: deploy to staging?' },
+			needsUser: { text: 'checkout api main asks: deploy to staging?' },
 		});
-		expect(harness.spoken).toEqual(['checkout api, main asks: deploy to staging?']);
+		expect(harness.spoken).toEqual(['checkout api main asks: deploy to staging?']);
 		expect(harness.asking).toEqual([true]);
 		expect(
 			readHistory(harness.journalDir, { ref: 'checkout-api/main', query: null, limit: 5 }),
@@ -91,7 +91,7 @@ describe('turn narrator', () => {
 				ts: '2026-09-25T02:00:00.000Z',
 				ref: 'checkout-api/main',
 				asked: 'add backoff',
-				did: 'checkout api, main asks: deploy to staging?',
+				did: 'checkout api main asks: deploy to staging?',
 				costUsd: 0,
 				head: 'abc1234',
 			},
@@ -103,7 +103,7 @@ describe('turn narrator', () => {
 			speak: true,
 			needs_user: false,
 			priority: 'normal',
-			text: 'checkout api, main: tests pass.',
+			text: 'checkout api main: tests pass.',
 		});
 		await harness.handle({
 			type: 'narrate',
@@ -116,7 +116,7 @@ describe('turn narrator', () => {
 			isHeld: false,
 			hasBackgroundAgents: false,
 		});
-		expect(harness.spoken).toEqual(['checkout api, main: tests pass.']);
+		expect(harness.spoken).toEqual(['checkout api main: tests pass.']);
 		expect(harness.asking).toEqual([false]);
 	});
 
@@ -175,7 +175,7 @@ describe('turn narrator', () => {
 			speak: true,
 			needs_user: true,
 			priority: 'high',
-			text: 'checkout api, main asks: what should it research?',
+			text: 'checkout api main asks: what should it research?',
 		});
 		harness.store.dispatch({ type: 'session_started', ref: 'checkout-api/main' });
 		const narrated = harness.handle({

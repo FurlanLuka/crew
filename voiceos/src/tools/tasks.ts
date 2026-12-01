@@ -2,7 +2,15 @@
 // task to the main session", "close task 2", "run review as a task". Each is the reducer action the
 // page dispatches (shared/protocol.ts TaskAction): crew does the work on the workstream's machine,
 // and the next listing shows what it did. A refusal comes back as a notice, never guessed here.
-import { baseRef, isTaskRef, taskNumberOf, toTaskRef } from '../shared/machine-ref.js';
+import {
+	baseRef,
+	isChatRef,
+	isSetupRef,
+	isTaskRef,
+	splitRef,
+	taskNumberOf,
+	toTaskRef,
+} from '../shared/machine-ref.js';
 import type { State } from '../shared/protocol.js';
 import { toSpokenName } from '../shared/spoken.js';
 import { isTaskClosed, type TaskInfo, type ToolInfo, type ToolWhere } from '../shared/tasks.js';
@@ -30,26 +38,91 @@ const readText = (value: unknown): string | null =>
 
 const sayWorkstream = (state: State, ref: string): string => toSpokenName(readLabel(state, ref));
 
+// Words that name the workstream on screen rather than another: "here", "this one", "the main
+// session" (on a task's screen, its workstream's).
+const SCREEN_PHRASES = new Set([
+	'here',
+	'this',
+	'this one',
+	'this workstream',
+	'this session',
+	'main',
+	'main session',
+	'the main session',
+	'the main one',
+	'its main session',
+]);
+
+// "in qa main", "qa main's", "the qa main workstream" → "qa main".
+const readWorkstreamPhrase = (said: string): string =>
+	said
+		.toLowerCase()
+		.replace(/[.,!?]+/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim()
+		.replace(/^(?:in|on|for|to|of|from)\s+/, '')
+		.replace(/'s$/, '')
+		.replace(/\s+(?:workstream|project)$/, '')
+		.trim();
+
+// Every workstream crew lists, active or not: never a task, a plain session or setup.
+const listWorkstreams = (state: State): string[] =>
+	state.order.filter((ref) => !isTaskRef(ref) && !isSetupRef(ref) && !isChatRef(ref));
+
+const joinAlternatives = (names: string[]): string =>
+	names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : (names[0] ?? '');
+
+// A workstream as said, matched the way session names are ("qa main", "qa/main", its given name),
+// else its project alone when the project has one workstream.
+const resolveWorkstream = (state: State, said: string): Found<string> => {
+	const phrase = readWorkstreamPhrase(said);
+	const workstreams = listWorkstreams(state);
+	const ref = resolveRef(state, phrase, workstreams);
+
+	if (ref) {
+		return { ok: true, value: ref };
+	}
+
+	const wanted = normalizeName(phrase.replace(/^the\s+/, ''));
+	const ofProject = workstreams.filter(
+		(listed) => normalizeName(splitRef(listed).workspace) === wanted,
+	);
+
+	if (ofProject.length === 1 && ofProject[0]) {
+		return { ok: true, value: ofProject[0] };
+	}
+
+	if (ofProject.length > 1) {
+		const question = `Which of ${toSpokenName(phrase)}'s workstreams: ${joinAlternatives(ofProject.map((listed) => sayWorkstream(state, listed)))}?`;
+
+		return { ok: false, result: askBack(question) };
+	}
+
+	return {
+		ok: false,
+		result: fail(`No workstream "${said}". Ask which workstream, in a few words.`),
+	};
+};
+
 // The workstream named in the words, any of them, active or not; else the one on screen (a task's
 // screen is its workstream's). null with nothing named off a session: the caller decides.
 const findWorkstream = (state: State, named: unknown): Found<string | null> => {
 	const name = readText(named);
+	const screen = readScreenRef(state);
 
-	if (!name) {
-		const screen = readScreenRef(state);
-
+	if (!name || SCREEN_PHRASES.has(readWorkstreamPhrase(name))) {
 		return { ok: true, value: screen ? baseRef(screen) : null };
 	}
 
-	const ref = resolveRef(state, name, state.order);
-
-	return ref
-		? { ok: true, value: ref }
-		: {
-				ok: false,
-				result: fail(`No workstream "${name}". Ask which workstream, in a few words.`),
-			};
+	return resolveWorkstream(state, name);
 };
+
+// A question Voice OS asks itself, word for word: the turn ends on it, nothing guessed.
+const askBack = (question: string): ToolResult => ({
+	...fail(`Voice OS asked "${question}": say nothing.`),
+	isFinal: true,
+	reply: question,
+});
 
 interface FoundTask {
 	ref: string;
@@ -107,10 +180,7 @@ const findTask = (state: State, input: Record<string, unknown>): Found<FoundTask
 
 	if (number !== null) {
 		if (workstream === null) {
-			return {
-				ok: false,
-				result: fail(`Which workstream's task ${number}? Ask in a few words.`),
-			};
+			return findNumberAnywhere(state, number);
 		}
 
 		const task = findListed(state, toTaskRef(workstream, number));
@@ -145,6 +215,26 @@ const findTask = (state: State, input: Record<string, unknown>): Found<FoundTask
 	};
 };
 
+// "Open task 7" off any workstream's screen: the one workstream with an open task 7, else asked.
+const findNumberAnywhere = (state: State, number: number): Found<FoundTask> => {
+	const matches = listOpenTasks(state, null).filter(({ task }) => task.n === number);
+
+	if (matches.length === 1 && matches[0]) {
+		return { ok: true, value: matches[0] };
+	}
+
+	if (matches.length > 1) {
+		const names = matches.map(({ ref }) => sayWorkstream(state, baseRef(ref)));
+
+		return {
+			ok: false,
+			result: askBack(`Task ${number} of which workstream: ${joinAlternatives(names)}?`),
+		};
+	}
+
+	return { ok: false, result: askBack(`No workstream has an open task ${number}.`) };
+};
+
 const findListed = (state: State, ref: string): FoundTask | null => {
 	const n = taskNumberOf(ref);
 	const task = state.tasks[baseRef(ref)]?.find((listed) => listed.n === n);
@@ -163,10 +253,26 @@ const refuseClosed = ({ task }: FoundTask): ToolResult => ({
 	reply: `Task ${task.n} is closed.`,
 });
 
+// Each call's input and, when refused, why: "open task 7 said nothing" is answered from the log.
+// The inputs are numbers, a few title words, a workstream and a tool name: nothing secret.
+const logCall =
+	(name: string, run: (params: TaskToolParams) => ToolResult) =>
+	(params: TaskToolParams): ToolResult => {
+		const result = run(params);
+
+		log.info(name, {
+			input: params.input,
+			ok: result.ok,
+			...(result.ok ? {} : { reason: result.content }),
+		});
+
+		return result;
+	};
+
 // "Make a task to look at the slow logs": a new task, Not started, in the workstream on screen
 // unless one is named. Its body is the developer's words as heard: the task's agent reads them, and
 // the kernel never writes what a session reads.
-export const newTask = ({ state, input, toolContext }: TaskToolParams): ToolResult => {
+export const newTask = logCall('new_task', ({ state, input, toolContext }) => {
 	const title = readText(input.title)?.slice(0, MAX_TITLE_CHARS);
 
 	if (!title) {
@@ -187,7 +293,6 @@ export const newTask = ({ state, input, toolContext }: TaskToolParams): ToolResu
 	const body = toolContext.utterance?.trim() || title;
 
 	toolContext.dispatch({ type: 'task_add', workstream, title, body });
-	log.info('task added by voice', { workstream });
 
 	return {
 		...succeed(
@@ -196,10 +301,10 @@ export const newTask = ({ state, input, toolContext }: TaskToolParams): ToolResu
 		reply: `New task for ${sayWorkstream(state, workstream)}: ${title}.`,
 		recordAs: { name: 'new_task', input: { ...input, workstream } },
 	};
-};
+});
 
 // "Open task 7", "show me the logs task": the task's session on screen.
-export const openTask = ({ state, input, toolContext }: TaskToolParams): ToolResult => {
+export const openTask = logCall('open_task', ({ state, input, toolContext }) => {
 	const found = findTask(state, input);
 
 	if (!found.ok) {
@@ -219,11 +324,11 @@ export const openTask = ({ state, input, toolContext }: TaskToolParams): ToolRes
 		reply: `Task ${task.n}: ${task.title}.`,
 		recordAs: { name: 'open_task', input: { ...input, ref } },
 	};
-};
+});
 
 // "Hand the logs task to the main session": crew's hand-over text goes to the workstream's main
 // session as information, never an instruction.
-export const handTask = ({ state, input, toolContext }: TaskToolParams): ToolResult => {
+export const handTask = logCall('hand_task', ({ state, input, toolContext }) => {
 	const found = findTask(state, input);
 
 	if (!found.ok) {
@@ -243,12 +348,12 @@ export const handTask = ({ state, input, toolContext }: TaskToolParams): ToolRes
 		reply: `Handed task ${task.n} to ${sayWorkstream(state, baseRef(ref))}'s main session.`,
 		recordAs: { name: 'hand_task', input: { ...input, ref } },
 	};
-};
+});
 
 // "Close task 2": crew trashes its scratch copy and decides its branches. One still working is
 // asked about first: closing stops its agent, and crew closes it once its run is released. Either
 // way "Closed" is said only when crew has closed it (state/tasks.ts reduceClosed).
-export const closeTask = ({ state, input, toolContext }: TaskToolParams): ToolResult => {
+export const closeTask = logCall('close_task', ({ state, input, toolContext }) => {
 	const found = findTask(state, input);
 
 	if (!found.ok) {
@@ -278,7 +383,7 @@ export const closeTask = ({ state, input, toolContext }: TaskToolParams): ToolRe
 		reply: isWorking ? `Stopping task ${task.n}, then closing it.` : `Closing task ${task.n}.`,
 		recordAs: { name: 'close_task', input: { ...input, ref } },
 	};
-};
+});
 
 // A tool by its name as said: the exact name first, then the one whose name holds the words.
 const findTool = (tools: ToolInfo[], said: string): ToolInfo[] => {
@@ -292,7 +397,7 @@ const isToolWhere = (value: unknown): value is ToolWhere => value === 'main' || 
 
 // "Run review", "run review as a task": a saved tool's prompt in the workstream's main session, or as
 // a new task that starts at once. Where it ran last is the default.
-export const runTool = ({ state, input, toolContext }: TaskToolParams): ToolResult => {
+export const runTool = logCall('run_tool', ({ state, input, toolContext }) => {
 	const name = readText(input.tool);
 
 	if (!name) {
@@ -326,7 +431,6 @@ export const runTool = ({ state, input, toolContext }: TaskToolParams): ToolResu
 	const where = isToolWhere(input.where) ? input.where : (tool.last ?? 'main');
 
 	toolContext.dispatch({ type: 'tool_run', toolId: tool.id, where, workstream });
-	log.info('tool run by voice', { workstream, where });
 
 	const spoken = sayWorkstream(state, workstream);
 
@@ -338,4 +442,4 @@ export const runTool = ({ state, input, toolContext }: TaskToolParams): ToolResu
 				: `Running ${tool.name} in ${spoken}'s main session.`,
 		recordAs: { name: 'run_tool', input: { ...input, workstream, where } },
 	};
-};
+});

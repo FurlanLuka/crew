@@ -97,6 +97,36 @@ func TestClaim_SameOwnerAgain(t *testing.T) {
 	}
 }
 
+// A stopped run its agent never reported on needs the developer; one that
+// said where it got to keeps that.
+func TestStop(t *testing.T) {
+	tk := Task{N: 1, Status: Working, Run: &Run{Owner: 1}}
+	Stop(&tk, now)
+	if tk.Run != nil || tk.Status != NeedsYou || tk.Summary != "Stopped before it finished" {
+		t.Errorf("%+v", tk)
+	}
+	waiting := Task{N: 2, Status: Waiting, Summary: "PR open", Run: &Run{Owner: 1}}
+	Stop(&waiting, now)
+	if waiting.Status != Waiting || waiting.Summary != "PR open" {
+		t.Errorf("%+v", waiting)
+	}
+}
+
+// A turn that ended without a status waits on the developer; one that said
+// where it got to keeps that.
+func TestIdle(t *testing.T) {
+	tk := Task{N: 1, Status: Working, Run: &Run{Owner: 1}, Budget: Budget{Run: 0.5}}
+	Idle(&tk, now)
+	if tk.Run != nil || tk.Status != NeedsYou || tk.Summary != IdleSummary || tk.Budget.Spent != 0.5 {
+		t.Errorf("%+v", tk)
+	}
+	done := Task{N: 2, Status: Done, Summary: "Fixed", Run: &Run{Owner: 1}}
+	Idle(&done, now)
+	if done.Run != nil || done.Status != Done || done.Summary != "Fixed" {
+		t.Errorf("%+v", done)
+	}
+}
+
 func TestReconcile_InterruptedRunNeedsYou(t *testing.T) {
 	tk := Task{N: 1, Status: Working, Run: &Run{Owner: 20}, Budget: Budget{Run: 0.5}}
 	if Reconcile(&tk, now, alive(20)) {
