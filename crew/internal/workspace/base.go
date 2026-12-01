@@ -177,7 +177,7 @@ func UpdateBase(p project.Project) error {
 	return nil
 }
 
-// UpdateBases pulls every behind project in a workspace, in parallel, and
+// UpdateBases pulls every behind repo in the statuses, in parallel, and
 // returns the failures. Projects already up to date, direct, or unknown are
 // left alone.
 func UpdateBases(statuses []BaseStatus) []error {

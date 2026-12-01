@@ -50,17 +50,12 @@ var ErrMigrationPending = errors.New("crew 8.0 has not finished updating its rec
 // to reads.
 var migrating bool
 
-// MigrationPending reports whether ~/.crew holds records the migration has
-// not rewritten yet: pre-8.0 files with no schema record, or a pre-2.0 flat
-// workspace. A fresh install has nothing, so it is never pending.
+// MigrationPending reports whether ~/.crew holds pre-8.0 records the
+// migration has not rewritten yet: something to migrate and no schema
+// record. A fresh install has nothing, so it is never pending. Read on every
+// command, so it never opens the project files.
 func MigrationPending() bool {
-	if readSchema() < SchemaVersion {
-		return legacyStatePresent()
-	}
-	// A pre-2.0 flat workspace written by hand into an 8.0 tree still has its
-	// one move to make.
-	plan, err := PlanMigration()
-	return err == nil && len(plan.Moves) > 0
+	return readSchema() < SchemaVersion && legacyStatePresent()
 }
 
 func legacyStatePresent() bool {
@@ -108,7 +103,7 @@ func FlatMovesBlocked() ([]string, error) {
 // every project file saved in the new shape (Load already reads members
 // per workstream), chats made folder workstreams, and the schema record
 // written last.
-func Migrate8(backupDir string) error {
+func Migrate8() error {
 	migrating = true
 	defer func() { migrating = false }()
 
@@ -117,7 +112,7 @@ func Migrate8(backupDir string) error {
 		return err
 	}
 	if len(plan.Moves) > 0 {
-		if err := ApplyMigration(plan, backupDir); err != nil {
+		if err := ApplyMigration(plan); err != nil {
 			return fmt.Errorf("the pre-2.0 layout: %w", err)
 		}
 	}

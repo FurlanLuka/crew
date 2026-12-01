@@ -386,10 +386,6 @@ func ImportProject(original string, p project.Project, replace bool) error {
 	return project.Add(p)
 }
 
-// Members is every repo the membership's workstreams hold — what the
-// base-branch helpers read before anything exists on disk.
-func (m Membership) Members() []workspace.WorkspaceProject { return m.Projects }
-
 // ImportWorkspace creates the project's workstreams the way crew add
 // workstream does: every repo checked before anything happens, then one
 // runner per repo, each failure recorded as it lands. Returns the first

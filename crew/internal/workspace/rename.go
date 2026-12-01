@@ -41,6 +41,11 @@ func RenameWorktree(from Ref, newName string) (Ref, []string, error) {
 // here may go through Update: it takes the same flock. Returns the new
 // ref and the members, for the warnings.
 func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
+	// Before anything moves: a rename refused at the save would have moved
+	// the checkouts already.
+	if err := requireMigrated(); err != nil {
+		return Ref{}, nil, err
+	}
 	unlock, err := lockWorkspace(from.Workspace)
 	if err != nil {
 		return Ref{}, nil, err

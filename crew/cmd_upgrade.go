@@ -25,23 +25,73 @@ import (
 // A var: tests share the developer's tmux server and must not see theirs.
 var serverUp = func() bool { return voice.CockpitRunning() || voice.RemoteRunning() }
 
-// skipsInlineMigration are the commands that never migrate on their own:
-// the ones with their own path to it, the hidden ones crew runs itself, and
-// the ones that must work on whatever state is there.
-var skipsInlineMigration = map[string]bool{
-	"": true, "--version": true, "-v": true, "help": true, "--help": true, "-h": true,
-	"migrate": true, "server": true, "voice": true, "update": true, "uninstall": true,
-	"backup": true, "restore": true, "_setup": true,
+// takeBackup is backup.Take; a var so a test can make the backup fail.
+var takeBackup = backup.Take
+
+// migrationTrigger is where a migration is being considered.
+type migrationTrigger int
+
+const (
+	// triggerCommand is any ordinary command.
+	triggerCommand migrationTrigger = iota
+	// triggerLaunch is crew's server or a remote daemon about to start, its
+	// old process already gone.
+	triggerLaunch
+	// triggerExplicit is crew migrate --yes.
+	triggerExplicit
+)
+
+// migrationVerdict is what to do about the 8.0 migration now.
+type migrationVerdict int
+
+const (
+	migrationNone   migrationVerdict = iota // nothing to migrate, or not here
+	migrationRun                            // take the backup and migrate
+	migrationRefuse                         // asked for, but an old server may be reading
+)
+
+// decideMigration is when the migration runs. Pure. Only where nothing old
+// can be reading: a launch (the old process is gone), or a command or an
+// explicit ask with no server up. An explicit ask while a server runs is
+// refused out loud; an ordinary command then just stays read-only.
+func decideMigration(pending bool, trigger migrationTrigger, up bool) migrationVerdict {
+	switch {
+	case !pending:
+		return migrationNone
+	case trigger == triggerLaunch:
+		return migrationRun
+	case up && trigger == triggerExplicit:
+		return migrationRefuse
+	case up:
+		return migrationNone
+	}
+	return migrationRun
 }
 
-// migrateInline is the migration on an ordinary command when no server is
-// up, so a machine used only from the CLI migrates on first use. A failure
-// leaves the records as they were; the command still runs, read-only.
-func migrateInline(cmd string) {
-	if skipsInlineMigration[cmd] || (cmd == "dev" && len(os.Args) > 2 && os.Args[2] == "_proxy") {
+// skipsMigration reports whether a command line never migrates on its own:
+// the commands with their own path to it, the hidden ones crew runs itself,
+// and the ones that must work on whatever state is there. Pure.
+func skipsMigration(args []string) bool {
+	if len(args) == 0 {
+		return true
+	}
+	switch args[0] {
+	case "--version", "-v", "help", "--help", "-h", "migrate", "server", "voice", "update", "uninstall", "backup", "restore", "_setup":
+		return true
+	case "dev":
+		return len(args) > 1 && args[1] == "_proxy"
+	}
+	return false
+}
+
+// migrateInline is the migration on an ordinary command, so a machine used
+// only from the CLI migrates on first use. A failure leaves the records as
+// they were; the command still runs, read-only.
+func migrateInline(args []string) {
+	if skipsMigration(args) {
 		return
 	}
-	if !workspace.MigrationPending() || serverUp() {
+	if decideMigration(workspace.MigrationPending(), triggerCommand, serverUp()) != migrationRun {
 		return
 	}
 	if m, err := migrateNow(); err != nil {
@@ -55,7 +105,7 @@ func migrateInline(cmd string) {
 // before they start, after the old process is gone. Returns a warning for
 // the status line; a failure never stops the start.
 func migrateBeforeLaunch() string {
-	if !workspace.MigrationPending() {
+	if decideMigration(workspace.MigrationPending(), triggerLaunch, false) != migrationRun {
 		return ""
 	}
 	m, err := migrateNow()
@@ -69,6 +119,7 @@ func migrateBeforeLaunch() string {
 
 // migrateNow takes the backup and runs the migration. Only the pre-2.0
 // flat layout moves checkouts, so only it waits for dev servers to stop.
+// A failed backup changes nothing.
 func migrateNow() (backup.Manifest, error) {
 	blocked, err := workspace.FlatMovesBlocked()
 	if err != nil {
@@ -77,11 +128,11 @@ func migrateNow() (backup.Manifest, error) {
 	if len(blocked) > 0 {
 		return backup.Manifest{}, fmt.Errorf("stop these first: %s", strings.Join(blocked, ", "))
 	}
-	m, err := backup.Take(Version, backupBinaries())
+	m, err := takeBackup(Version, backupBinaries())
 	if err != nil {
 		return backup.Manifest{}, fmt.Errorf("backup failed, nothing was changed: %w", err)
 	}
-	if err := workspace.Migrate8(filepath.Join(backup.Dir(), m.ID, "flat")); err != nil {
+	if err := workspace.Migrate8(); err != nil {
 		return m, fmt.Errorf("%w — the backup %s has the previous state (crew restore %s)", err, m.ID, m.ID)
 	}
 	return m, nil

@@ -88,9 +88,6 @@ type Workspace struct {
 	Worktrees      []Worktree         `json:"worktrees,omitempty"`
 }
 
-// Members is a workstream's repos.
-func (wt Worktree) Members() []WorkspaceProject { return wt.Projects }
-
 // membersOf is the repos of one workstream of ws, by name. A pre-2.0 flat
 // workspace has no worktree records: its one unnamed checkout holds the
 // legacy list.
@@ -466,6 +463,10 @@ func RemoveRepo(ref Ref, projName string) error {
 }
 
 func removeMember(wsName string, refs []Ref, projName string) error {
+	// Refused before any checkout goes to the trash.
+	if err := requireMigrated(); err != nil {
+		return err
+	}
 	ws, err := Load(wsName)
 	if err != nil {
 		return err
@@ -511,6 +512,9 @@ func removeMember(wsName string, refs []Ref, projName string) error {
 // for worktree-mode entries (direct-mode entries are left alone), deletes the
 // workspace directory and JSON.
 func Remove(name string) error {
+	if err := requireMigrated(); err != nil {
+		return err
+	}
 	os.Remove(legacyNoTeamsPromptFilePath(name))
 
 	ws, err := Load(name)

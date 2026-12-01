@@ -153,15 +153,26 @@ func RemoveChat(id string) (Chat, error) {
 	return removed, nil
 }
 
-// addFolderRecord appends a folder workstream to project, making the
-// project's file when it is the first.
-func addFolderRecord(project string, wt Worktree) error {
+// ensureProjectFile makes project's file when its first workstream is about
+// to be recorded.
+func ensureProjectFile(project string) error {
 	if _, err := os.Stat(config.WorkspaceFile(project)); os.IsNotExist(err) {
-		if err := Save(&Workspace{Name: project}); err != nil {
-			return err
-		}
+		return Save(&Workspace{Name: project})
+	}
+	return nil
+}
+
+// addFolderRecord appends a folder workstream to project, making the
+// project's file when it is the first. A name already there is
+// ErrWorkstreamExists.
+func addFolderRecord(project string, wt Worktree) error {
+	if err := ensureProjectFile(project); err != nil {
+		return err
 	}
 	return Update(project, func(ws *Workspace) error {
+		if worktreeIndex(ws, wt.Name) >= 0 {
+			return ErrWorkstreamExists
+		}
 		if err := WorktreeAddRefusal(*ws, wt.Name); err != nil {
 			return err
 		}
@@ -169,6 +180,9 @@ func addFolderRecord(project string, wt Worktree) error {
 		return nil
 	})
 }
+
+// ErrWorkstreamExists is a folder workstream whose name is taken.
+var ErrWorkstreamExists = errors.New("that workstream already exists")
 
 // migrateChats makes every chat in the pre-8.0 chats.json a workstream of
 // the chat project, keeping its id so Voice OS's saved refs still match,
@@ -188,7 +202,7 @@ func migrateChats() error {
 	}
 	for _, c := range chats {
 		wt := Worktree{Name: c.ID, Dir: c.Dir, Title: c.Name, Created: c.Created}
-		if err := addFolderRecord(ChatProject, wt); err != nil && !strings.Contains(err.Error(), "already has a workstream") {
+		if err := addFolderRecord(ChatProject, wt); err != nil && !errors.Is(err, ErrWorkstreamExists) {
 			return fmt.Errorf("chat %s: %w", c.ID, err)
 		}
 	}

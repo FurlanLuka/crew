@@ -271,12 +271,12 @@ func workstreamRow(ref workspace.Ref, wt workspace.Worktree, pool []project.Proj
 	row := workstreamOut{
 		Ref: ref.String(), Project: ref.Workspace, Workstream: ref.Worktree, Title: wt.Title,
 		Path: workspace.WorktreeDir(ref), Repos: []memberOut{}, DevRunning: running, Installing: installing,
-		Health: wt.Health, Wires: workspace.MemberWires(pool, wt.Members()),
+		Health: wt.Health, Wires: workspace.MemberWires(pool, wt.Projects),
 	}
 	if wt.Dir != "" {
 		row.Path = wt.Dir
 	}
-	for _, wp := range wt.Members() {
+	for _, wp := range wt.Projects {
 		row.Repos = append(row.Repos, memberOut{Name: wp.Name, Mode: workspace.ModeLabel(wp.Mode)})
 	}
 	return row

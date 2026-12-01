@@ -113,7 +113,7 @@ func main() {
 
 	housekeeping.SweepOnStart(os.Args[1:])
 	voice.BeforeLaunch = migrateBeforeLaunch
-	migrateInline(cmd)
+	migrateInline(os.Args[1:])
 	workspace.PromptExtras = discordPromptExtras
 	checkRequirementsOnStart(os.Args[1:])
 

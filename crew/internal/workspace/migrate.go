@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
@@ -33,9 +32,8 @@ type MigrationMove struct {
 
 // MigrationPlan is the whole migration, decided before anything is touched.
 type MigrationPlan struct {
-	Moves     []MigrationMove
-	Merges    map[string][]string // new workspace → old workspaces folded into it
-	Conflicts []string
+	Moves  []MigrationMove
+	Merges map[string][]string // new workspace → old workspaces folded into it
 }
 
 // SplitWorkspaceName maps an old workspace name to its workspace and worktree.
@@ -95,11 +93,7 @@ func planFrom(workspaces []*Workspace) *MigrationPlan {
 			Projects:     ws.LegacyProjects,
 		})
 		plan.Merges[wsName] = append(plan.Merges[wsName], ws.Name)
-
 	}
-
-	sort.Strings(plan.Conflicts)
-	plan.Conflicts = dedupe(plan.Conflicts)
 	return plan
 }
 
@@ -109,16 +103,6 @@ func relWorkspaces(path string) string {
 		return rel
 	}
 	return path
-}
-
-func dedupe(in []string) []string {
-	var out []string
-	for i, s := range in {
-		if i == 0 || s != in[i-1] {
-			out = append(out, s)
-		}
-	}
-	return out
 }
 
 // FormatPlan renders the migration for review before it runs.
@@ -164,18 +148,7 @@ func FormatPlan(plan *MigrationPlan) string {
 		}
 	}
 
-	if len(plan.Conflicts) > 0 {
-		b.WriteString("\nConflicts — these must be resolved first\n\n")
-		for _, c := range plan.Conflicts {
-			fmt.Fprintf(&b, "  ! %s\n", c)
-		}
-	}
 	return b.String()
-}
-
-// BackupDir is where ApplyMigration copies state before touching anything.
-func BackupDir(now time.Time) string {
-	return filepath.Join(config.ConfigDir, "backup-"+now.Format("20060102-150405"))
 }
 
 // ApplyMigration performs the plan. Destructive: it moves git worktrees and
@@ -186,15 +159,7 @@ func BackupDir(now time.Time) string {
 // each move creates only the destination's parent, never the leaf: `git
 // worktree move` onto an existing directory nests inside it and exits 0, which
 // on a one-shot migration is worse than failing.
-func ApplyMigration(plan *MigrationPlan, backup string) error {
-	if len(plan.Conflicts) > 0 {
-		return fmt.Errorf("plan has %d unresolved conflicts", len(plan.Conflicts))
-	}
-
-	if err := backupState(backup); err != nil {
-		return fmt.Errorf("backup: %w", err)
-	}
-
+func ApplyMigration(plan *MigrationPlan) error {
 	for _, m := range plan.Moves {
 		dev.StopAll(dev.Slug(m.OldWorkspace))
 	}
@@ -237,23 +202,6 @@ func ApplyMigration(plan *MigrationPlan, backup string) error {
 		}
 	}
 	return nil
-}
-
-// unionProjects merges project lists by name; the first entry seen wins.
-func unionProjects(into, from []WorkspaceProject) []WorkspaceProject {
-	for _, wp := range from {
-		seen := false
-		for _, e := range into {
-			if e.Name == wp.Name {
-				seen = true
-				break
-			}
-		}
-		if !seen {
-			into = append(into, wp)
-		}
-	}
-	return into
 }
 
 // moveCheckouts relocates every non-direct checkout of one worktree to
@@ -349,37 +297,6 @@ func moveLooseEntries(oldDir, newDir string) error {
 		if err := os.Rename(src, dst); err != nil {
 			return fmt.Errorf("moving %s: %w", src, err)
 		}
-	}
-	return nil
-}
-
-// backupState copies workspace JSONs and route files aside. Migration moves
-// real repositories, so there has to be something to read afterwards.
-func backupState(dir string) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-
-	patterns := []string{
-		filepath.Join(config.WorkspacesDir, "*.json"),
-		filepath.Join(config.ConfigDir, "dev-routes-*.json"),
-	}
-	for _, pattern := range patterns {
-		matches, _ := filepath.Glob(pattern)
-		for _, src := range matches {
-			data, err := os.ReadFile(src)
-			if err != nil {
-				continue
-			}
-			if err := os.WriteFile(filepath.Join(dir, filepath.Base(src)), data, 0o644); err != nil {
-				return err
-			}
-		}
-	}
-
-	pool, err := os.ReadFile(filepath.Join(config.ConfigDir, "projects.json"))
-	if err == nil {
-		os.WriteFile(filepath.Join(dir, "projects.json"), pool, 0o644)
 	}
 	return nil
 }

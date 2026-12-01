@@ -34,20 +34,15 @@ func cmdMigrate() {
 		// crew's page reads the moves; the plan text is narration, on stderr under --json.
 		fmt.Fprint(human, workspace.FormatPlan(plan))
 		printJSON(migrationRows(plan))
-		if len(plan.Conflicts) > 0 {
-			os.Exit(1)
-		}
 		return
 	}
 
 	// Under --json the narration is on stderr and stdout carries one
 	// document: how many pre-2.0 workspaces moved.
 	fmt.Fprint(human, workspace.FormatPlan(plan))
-	if len(plan.Conflicts) > 0 {
-		fmt.Fprintf(os.Stderr, "\nMigration stopped — resolve the conflicts above first.\n")
-		os.Exit(1)
-	}
-	if !workspace.MigrationPending() {
+	// A pre-2.0 flat workspace written into an 8.0 tree still has its move.
+	pending := workspace.MigrationPending() || len(plan.Moves) > 0
+	if !pending {
 		fmt.Fprintln(human, "crew's records are already in the 8.0 shape.")
 		printMigrated(0)
 		return
@@ -56,7 +51,7 @@ func cmdMigrate() {
 		fmt.Fprintf(human, "\nDry run — nothing was changed. Re-run without --dry-run to update crew's records to 8.0.\n")
 		return
 	}
-	if serverUp() {
+	if decideMigration(pending, triggerExplicit, serverUp()) == migrationRefuse {
 		fmt.Fprintln(os.Stderr, "Error: crew's server is running and may still be the old version — crew server restart migrates once it has stopped")
 		os.Exit(1)
 	}

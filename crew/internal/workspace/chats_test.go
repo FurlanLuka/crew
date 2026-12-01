@@ -100,7 +100,7 @@ func TestMigrateChats_KeepsIdsAndConverges(t *testing.T) {
 	if !MigrationPending() {
 		t.Fatal("a chats.json alone is something to migrate")
 	}
-	if err := Migrate8(t.TempDir()); err != nil {
+	if err := Migrate8(); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	if MigrationPending() {
@@ -114,7 +114,7 @@ func TestMigrateChats_KeepsIdsAndConverges(t *testing.T) {
 		t.Error("chats.json should be gone")
 	}
 	os.WriteFile(LegacyChatsFile(), data, 0o644)
-	if err := Migrate8(t.TempDir()); err != nil {
+	if err := Migrate8(); err != nil {
 		t.Fatalf("rerun: %v", err)
 	}
 	if chats, _ := ListChats(); len(chats) != 2 {

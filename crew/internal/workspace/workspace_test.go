@@ -401,7 +401,7 @@ func TestLoad_LegacyRoleIgnoredAndDropped(t *testing.T) {
 	if err := Update("ws", func(*Workspace) error { return nil }); err != ErrMigrationPending {
 		t.Fatalf("a write before the migration: %v", err)
 	}
-	if err := Migrate8(t.TempDir()); err != nil {
+	if err := Migrate8(); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(config.WorkspaceFile("ws"))
