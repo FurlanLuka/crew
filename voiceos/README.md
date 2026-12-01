@@ -264,7 +264,8 @@ browser (src/web) ──ws──▶ gateway ──▶ router ──▶ kernel (H
   WorktreeRemove hooks calling `crew task worktree …` and a PreToolUse rule (`refuseInTask`,
   `sessions/task-shell.ts`) keeping installs and `crew dev` with the main session, refusing root and
   any command with the text `CREW_TASK` in it but the plain reads (`echo $CREW_TASK`, `printenv
-  CREW_TASK`). Each turn writes `--spent-run`; a stop is `task
+  CREW_TASK`) — a nudge: names built by expansion or indirection (`${v}_TASK`, `$'…'`) are out of
+  its reach. Each turn writes `--spent-run`; a stop is `task
   stop`. A closed task that owes a report to another machine is delivered by the main
   (`deliverReports`), once. Hand-over text goes to the main session's queue as information.
 - **Sessions asking sessions** (`sessions/session-ask-tools.ts`, `state/session-asks.ts`): every

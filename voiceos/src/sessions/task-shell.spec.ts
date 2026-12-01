@@ -338,4 +338,33 @@ describe('refuseInTask', () => {
 			expect(refuseInTask('eval "npm install \\\\ x"')).toBe(`${IN_TASK_REFUSAL}${STRICT_HINT}`);
 		});
 	});
+
+	describe('a shell further on in a command runs its -c string', () => {
+		it.each([
+			["xargs sh -c 'npm install'", IN_TASK_REFUSAL],
+			["find . -name x -exec sh -c 'sudo ls' +", ROOT_REFUSAL],
+			["xargs -0 bash -lc 'crew task stop store-front/main#3'", TASK_OWN_REFUSAL],
+			["fish -c 'npm install'", IN_TASK_REFUSAL],
+			["mksh -c 'npm install'", IN_TASK_REFUSAL],
+			["ash -c 'npm install'", IN_TASK_REFUSAL],
+			["tcsh -c 'npm install'", IN_TASK_REFUSAL],
+			["csh -c 'npm install'", IN_TASK_REFUSAL],
+			// Read strictly (a trailing backslash): refused outright, by where the shell stands.
+			['xargs -0 sh -c ls \\', STRING_COMMAND_REFUSAL],
+			['find . -execdir zsh -c ls \\;', STRING_COMMAND_REFUSAL],
+			['nice -n 5 fish -c ls \\', STRING_COMMAND_REFUSAL],
+		])('%s → refused', (command, refusal) => {
+			expect(readKind(refuseInTask(command))).toBe(refusal);
+		});
+
+		it.each([
+			"xargs sh -c 'git status'",
+			"find . -exec sh -c 'wc -l' +",
+			'grep sh -c file',
+			'grep sh -c file \\',
+			'ls scripts/sh -lc \\',
+		])('%s → allowed', (command) => {
+			expect(refuseInTask(command)).toBeNull();
+		});
+	});
 });

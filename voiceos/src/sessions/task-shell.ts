@@ -1,7 +1,9 @@
 // What a task session's Bash commands may not do, read off the command text: installs, dev servers
 // and crew's commands on the real checkout (the main session's), root, its own claim and limits,
 // and CREW_TASK. A nudge that keeps the task's Claude on its own work, as CLAUDE.md records — not a
-// security boundary: a determined command gets past any reading of shell. Pure.
+// security boundary: a determined command gets past any reading of shell. Names built by expansion
+// or indirection (${v}_TASK, $'…', a variable holding a command) are out of its reach on purpose:
+// the accepted risk CLAUDE.md records. Pure.
 
 export const TASK_ENV = 'CREW_TASK';
 
@@ -247,7 +249,11 @@ const readEnvFlags = (words: Word[], from: number): { next: number; isCleared: b
 };
 
 const ROOT_TOOLS = new Set(['sudo', 'doas', 'su', 'pkexec', 'run0']);
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'mksh', 'ash', 'fish', 'tcsh', 'csh']);
+// Words that run the command after them: a shell after one of these is a command, not an argument.
+const LAUNCHERS = new Set(['xargs', 'env', 'nohup', 'time', 'nice', 'timeout', 'exec', 'eval']);
+const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir']);
+const isShellFlag = (text: string): boolean => /^-[a-z]*c[a-z]*$/.test(text);
 
 const INSTALLS: { tool: string; verbs: string[] }[] = [
 	{ tool: 'npm', verbs: ['install', 'i', 'ci', 'add', 'update'] },
@@ -429,12 +435,21 @@ const refuseCommand = (words: Word[]): string | null => {
 		return ROOT_REFUSAL;
 	}
 
-	// sh -c "…", bash -lc '…', eval "…": the command inside, read the same way.
-	if (SHELLS.has(name)) {
-		const flagAt = args.findIndex((arg) => !arg.isQuoted && /^-[a-z]*c[a-z]*$/.test(arg.text));
+	// sh -c "…", bash -lc '…', and a shell further on (xargs sh -c '…', find … -exec sh -c '…' +):
+	// the string after its -c, read the same way. eval "…": all of it.
+	const shellAt = [name, ...args.map((arg) => (arg.isQuoted ? '' : nameOf(arg)))].findIndex(
+		(word) => SHELLS.has(word),
+	);
+	const flagAt =
+		shellAt < 0
+			? -1
+			: args.findIndex((arg, index) => index >= shellAt && !arg.isQuoted && isShellFlag(arg.text));
 
-		if (flagAt >= 0) {
-			return refuseInTask(args[flagAt + 1]?.text ?? '');
+	if (flagAt >= 0) {
+		const inside = refuseInTask(args[flagAt + 1]?.text ?? '');
+
+		if (inside || shellAt === 0) {
+			return inside;
 		}
 	}
 
@@ -502,14 +517,23 @@ const refuseStrictly = (line: string): string | null => {
 			return ROOT_REFUSAL;
 		}
 
-		// A string run as a command: a shell with a -c after it anywhere in the part (bash -l -c,
-		// xargs sh -c), or env -S by its command word. Its text cannot be read reliably here.
+		// A string run as a command: a shell as the command, or after a word that runs one (xargs,
+		// env, find -exec …), with a -c after it (bash -l -c); or env -S. Its text cannot be read
+		// reliably here.
 		const { at } = findCommandWord(words);
 		const after = words.slice(at + 1).map((word) => word.text);
-		const shellAt = words.findIndex((word) => SHELLS.has(nameOf(word)));
+		const isShellRun = words.some(
+			(word, index) =>
+				SHELLS.has(nameOf(word)) &&
+				(index === at ||
+					words
+						.slice(0, index)
+						.some((before) => LAUNCHERS.has(nameOf(before)) || FIND_EXEC.has(before.text))) &&
+				texts.slice(index + 1).some(isShellFlag),
+		);
 
 		if (
-			(shellAt >= 0 && texts.slice(shellAt + 1).some((text) => /^-[a-z]*c[a-z]*$/.test(text))) ||
+			isShellRun ||
 			(nameOf(words[at]) === 'env' &&
 				after.some((text) => /^(?:-[A-Za-z]*S|--split-string)/.test(text)))
 		) {

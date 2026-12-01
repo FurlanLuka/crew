@@ -869,3 +869,44 @@ func TestSameClose(t *testing.T) {
 		t.Error("sameClose")
 	}
 }
+
+// A task reopened before its close delivers leaves nothing in the sender's
+// workstream.
+func TestCloseTask_ReopenedBeforeDeliveryDeliversNothing(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	tr := TaskRef{Ref: main, N: tk.N}
+	prev := showTask
+	showTask = func(tr TaskRef) (task.Task, error) {
+		got, err := prev(tr)
+		got.Closed = nil
+		return got, err
+	}
+	t.Cleanup(func() { showTask = prev })
+	res, err := CloseTask(tr)
+	if err != nil || res.Reported != "" {
+		t.Errorf("%+v %v", res, err)
+	}
+	if tasks, _ := ListTasks(other); len(tasks) != 0 {
+		t.Errorf("the sender got %+v", tasks)
+	}
+}
+
+// A close whose settle did not apply — the task reopened right after the
+// report went — says nothing of where it reported.
+func TestCloseTask_SaysOnlyWhatItSettled(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String()})
+	tr := TaskRef{Ref: main, N: tk.N}
+	prev := deliver
+	deliver = func(tr TaskRef, t task.Task) (string, error) {
+		to, err := prev(tr, t)
+		UpdateTask(tr, func(t *task.Task) error { return task.Reopen(t, time.Now()) })
+		return to, err
+	}
+	t.Cleanup(func() { deliver = prev })
+	res, err := CloseTask(tr)
+	if err != nil || res.Reported != "" || res.Undelivered != "" {
+		t.Errorf("%+v %v", res, err)
+	}
+}

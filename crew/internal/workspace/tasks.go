@@ -368,7 +368,11 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 		// What it owed when it closed: the record read again below may have
 		// been reopened meanwhile and owe nothing.
 		owed, closedAt := t.Report.To, *t.Closed
-		to, err := deliverReport(tr, t)
+		// Reopened (and maybe closed again) since: this close owes nothing.
+		if latest, err := showTask(tr); err != nil || !sameClose(latest, closedAt) {
+			return out, nil
+		}
+		to, err := deliver(tr, t)
 		if errors.Is(err, errSenderGone) {
 			// A sender that looks gone may be a rename stopped before its refs
 			// moved: finish it first, then deliver to the name it has now.
@@ -377,31 +381,38 @@ func CloseTask(tr TaskRef) (ClosedTask, error) {
 				out.Task = latest
 			}
 		}
+		var reported, undelivered string
 		switch {
 		case errors.Is(err, errReopened):
 			// Reopened meanwhile: this close owes nothing any more.
 			return out, nil
 		case err == nil:
-			out.Reported = to
+			reported = to
 		case errors.Is(err, errSenderGone):
 			// Nowhere to deliver it, ever: done with, said once here.
-			out.Undelivered = fmt.Sprintf("%s is gone, so the report was not left anywhere", owed)
+			undelivered = fmt.Sprintf("%s is gone, so the report was not left anywhere", owed)
 		default:
 			debug.Log("task", "%s report to %s left pending: %v", tr, owed, err)
 			return out, nil
 		}
+		settled := false
 		delivered, err := UpdateTask(tr, func(t *task.Task) error {
 			// Only the report of this close: a reopen and close since owe
 			// their own.
 			if sameClose(*t, closedAt) {
 				task.MarkReported(t)
+				settled = true
 			}
 			return nil
 		})
 		if err != nil {
 			debug.Log("task", "%s report settled, not recorded: %v", tr, err)
-		} else {
-			out.Task = delivered
+			return out, nil
+		}
+		out.Task = delivered
+		// Said only for the close it settled.
+		if settled {
+			out.Reported, out.Undelivered = reported, undelivered
 		}
 	}
 	return out, nil
@@ -442,6 +453,10 @@ var errReopened = errors.New("reopened meanwhile")
 func sameClose(t task.Task, closedAt time.Time) bool {
 	return t.Closed != nil && t.Closed.Equal(closedAt)
 }
+
+// deliver is deliverReport; a var so a test can stand in a reopen racing
+// the close.
+var deliver = deliverReport
 
 // showTask is ShowTask; a var so a test can stand in a concurrent change.
 var showTask = ShowTask

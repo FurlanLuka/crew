@@ -307,8 +307,8 @@ func readRaw(path string) (map[string]json.RawMessage, error) {
 	return raw, nil
 }
 
-// ErrUnreadable is a task file that will not parse or can never be read
-// (permissions, a folder in its place): nothing in it can be rewritten.
+// ErrUnreadable is a task file that will not parse or can never be read (a
+// folder in its place): nothing in it can be rewritten.
 var ErrUnreadable = errors.New("task file unreadable")
 
 // RenameRefsIn points every task of slug's file that names from (or
@@ -325,15 +325,16 @@ func RenameRefsIn(slug dev.Slug, from, to string) error {
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	// A transient error (EMFILE, EIO…) may pass: returned as itself, the
-	// rename stays pending. A permanent one (EACCES, EISDIR…) is like a file
-	// that will not parse — it will never be rewritten, so it must not hold
-	// every later rename.
+	// Only a structural error — a folder where the file should be, or a
+	// path through a file — can never fix itself; like a file that will not
+	// parse, it must not hold every later rename. Anything else (EACCES,
+	// ETIMEDOUT, ESTALE, an error not known here) keeps the rename pending,
+	// and its refusal names the file to fix.
 	if err != nil {
-		if transient(err) {
-			return err
+		if structural(err) {
+			return fmt.Errorf("%w: %v", ErrUnreadable, err)
 		}
-		return fmt.Errorf("%w: %v", ErrUnreadable, err)
+		return err
 	}
 	out, changed, err := renameRawRefs(data, from, to)
 	if err != nil {
@@ -345,15 +346,10 @@ func RenameRefsIn(slug dev.Slug, from, to string) error {
 	return writeAtomic(Path(slug), out)
 }
 
-// transient is a read error that may pass on its own: out of descriptors,
-// an I/O hiccup, an interrupted call.
-func transient(err error) bool {
-	for _, e := range []error{syscall.EMFILE, syscall.ENFILE, syscall.EIO, syscall.EAGAIN, syscall.EINTR} {
-		if errors.Is(err, e) {
-			return true
-		}
-	}
-	return false
+// structural is a read error no wait or fix of permissions mends: the path
+// is a folder, or runs through a file.
+func structural(err error) bool {
+	return errors.Is(err, syscall.EISDIR) || errors.Is(err, syscall.ENOTDIR)
 }
 
 // renameRawRefs is RenameRefs over a task file's raw JSON: from, about and

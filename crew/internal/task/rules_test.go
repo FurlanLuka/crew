@@ -453,8 +453,8 @@ func TestRenameRefsIn_KeepsUnknownFields(t *testing.T) {
 }
 
 // A file that will not parse, or can never be read (a folder in its place),
-// is ErrUnreadable; a read error that may pass is returned as itself.
-func TestRenameRefsIn_PermanentAndTransientErrors(t *testing.T) {
+// is ErrUnreadable; any other read error is returned as itself.
+func TestRenameRefsIn_StructuralAndFixableErrors(t *testing.T) {
 	config.ConfigDir = t.TempDir()
 	os.MkdirAll(Path("ws--dir"), 0o755) // reading a folder fails with EISDIR
 	if err := RenameRefsIn("ws--dir", "ws/a", "ws/b"); !errors.Is(err, ErrUnreadable) {
@@ -468,15 +468,24 @@ func TestRenameRefsIn_PermanentAndTransientErrors(t *testing.T) {
 		err  error
 		want bool
 	}{
-		{&os.PathError{Op: "open", Path: "x", Err: syscall.EMFILE}, true},
-		{&os.PathError{Op: "read", Path: "x", Err: syscall.EIO}, true},
-		{syscall.EINTR, true},
+		{&os.PathError{Op: "read", Path: "x", Err: syscall.EISDIR}, true},
+		{&os.PathError{Op: "open", Path: "x", Err: syscall.ENOTDIR}, true},
 		{&os.PathError{Op: "open", Path: "x", Err: syscall.EACCES}, false},
 		{syscall.EPERM, false},
-		{syscall.EISDIR, false},
+		{syscall.ETIMEDOUT, false},
+		{syscall.ESTALE, false},
+		{syscall.EMFILE, false},
+		{errors.New("something new"), false},
 	} {
-		if got := transient(tt.err); got != tt.want {
+		if got := structural(tt.err); got != tt.want {
 			t.Errorf("%v: %v", tt.err, got)
 		}
 	}
+	if os.Geteuid() != 0 {
+		os.WriteFile(Path("ws--locked"), []byte(`{"tasks":[]}`), 0o000)
+		if err := RenameRefsIn("ws--locked", "ws/a", "ws/b"); err == nil || errors.Is(err, ErrUnreadable) {
+			t.Errorf("a file without permission is fixable, kept pending: %v", err)
+		}
+	}
+
 }
