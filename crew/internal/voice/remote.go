@@ -39,14 +39,6 @@ func RemoteLogFile() string { return filepath.Join(RemoteDir(), "logs", "voiceos
 
 func daemonFile() string { return filepath.Join(RemoteDir(), "daemon.json") }
 
-// RemoteRecorded reports whether a remote daemon's record is here: written
-// while it serves and removed when it shuts down, so it outlives only a
-// daemon that died — this machine is still a remote a main drives.
-func RemoteRecorded() bool {
-	_, err := os.Stat(daemonFile())
-	return err == nil
-}
-
 // Daemon is what the running daemon writes about itself (voiceos remote serve).
 type Daemon struct {
 	PID       int    `json:"pid"`

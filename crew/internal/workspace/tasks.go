@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
@@ -179,12 +178,6 @@ func ListTasks(ref Ref) ([]task.Task, error) {
 	f, err := task.Load(ref.Slug())
 	if err != nil {
 		return nil, err
-	}
-	// A finished rename rewrote files, this one among them: read it again.
-	if finishRename(ref, f) {
-		if f, err = task.Load(ref.Slug()); err != nil {
-			return nil, err
-		}
 	}
 	if !needsReconcile(f) {
 		return f.Tasks, nil
@@ -593,62 +586,56 @@ func sessionOpenError(names ...string) error {
 
 // finishRename completes a rename that stopped after its record was
 // written: its task file still carries the moved mark, so the refs naming
-// the old name were not all pointed here yet. Every read of the tasks
-// (Voice OS reads every few seconds) and the next rename finish it. Before
-// the record names the workstream it is a rename under way, left alone; an
-// old name that is a workstream again keeps its refs, the stale mark alone
-// goes. Idempotent. Reports whether it changed anything.
-func finishRename(ref Ref, f *task.File) (changed bool) {
+// the old name were not all pointed here yet. Run by the next rename of the
+// workstream and by housekeeping's sweep (FinishRenames) — never by a read,
+// which Voice OS makes every few seconds. Before the record names the
+// workstream it is a rename under way, left alone; an old name that is a
+// workstream again keeps its refs, the stale mark alone goes. Idempotent.
+// Returns why it is still pending, nil once the mark is gone.
+func finishRename(ref Ref, f *task.File) error {
 	if f.MovedFrom == "" || f.MovedFrom == ref.Slug() {
-		return false
+		return nil
 	}
 	if _, _, err := requireWorkstream(ref); err != nil {
-		return false
+		return nil
 	}
 	old, err := ParseRef(dev.DisplayRef(f.MovedFrom))
 	if err != nil {
-		return false
+		return nil
 	}
 	switch err := senderHere(old); {
 	case errors.Is(err, errSenderGone):
-		changed = true
 		if !renameTaskRefs(old, ref) {
-			// The mark stays: the next read tries the files again.
-			return changed
+			return fmt.Errorf("tasks naming %s are not all pointed at %s yet (crew debug has which file)", old, ref)
 		}
 	case err != nil:
-		// Not known whether the old name is gone: decide on a later read.
-		logOnce(ref.String()+"|"+string(f.MovedFrom), err.Error(), func() {
-			debug.Log("task", "%s: rename from %s not finished, its record %s unreadable: %v", ref, old, config.WorkspaceFile(old.Workspace), err)
-		})
-		return false
+		return fmt.Errorf("whether %s is gone is unknown — its record %s cannot be read: %v", old, config.WorkspaceFile(old.Workspace), err)
 	default:
 		debug.Log("task", "%s: dropped the moved mark from %s — %s is a workstream again, so tasks naming it were left alone", ref, old, old)
 	}
 	if err := task.FinishMove(ref.Slug()); err != nil {
-		debug.Log("task", "%s: moved mark not cleared: %v", ref, err)
-		return changed
+		return fmt.Errorf("its moved mark cannot be cleared: %v", err)
 	}
-	return true
+	return nil
 }
 
-// logged keeps what logOnce last said per key: Voice OS reads the tasks
-// every few seconds, and a record that stays unreadable is one line.
-var (
-	loggedMu sync.Mutex
-	logged   = map[string]string{}
-)
-
-// logOnce runs log the first time key is seen with this value, and again
-// only when the value changes.
-func logOnce(key, value string, log func()) {
-	loggedMu.Lock()
-	defer loggedMu.Unlock()
-	if logged[key] == value {
-		return
+// FinishRenames is housekeeping's half of finishRename: every task file
+// still marked, finished where it can be, one line each for what is still
+// pending.
+func FinishRenames() {
+	for _, slug := range task.Slugs() {
+		f, err := task.Load(slug)
+		if err != nil || f.MovedFrom == "" {
+			continue
+		}
+		ref, err := ParseRef(dev.DisplayRef(slug))
+		if err != nil {
+			continue
+		}
+		if err := finishRename(ref, f); err != nil {
+			debug.Log("task", "%s: rename from %s not finished: %v", ref, dev.DisplayRef(f.MovedFrom), err)
+		}
 	}
-	logged[key] = value
-	log()
 }
 
 // renameTaskRefs points every local task that names a renamed workstream —

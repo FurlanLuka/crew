@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'bun:test';
-import { IN_TASK_REFUSAL, ROOT_REFUSAL, TASK_OWN_REFUSAL, refuseInTask } from './task-shell.js';
+import {
+	IN_TASK_REFUSAL,
+	ROOT_REFUSAL,
+	STRICT_HINT,
+	TASK_OWN_REFUSAL,
+	isUnmodelled,
+	refuseInTask,
+} from './task-shell.js';
+
+// Which refusal, the strict reading's hint aside.
+const readKind = (refusal: string | null) => refusal?.replace(STRICT_HINT, '') ?? null;
 
 describe('refuseInTask', () => {
 	it.each([
@@ -73,7 +83,7 @@ describe('refuseInTask', () => {
 		'pnpm exec vite',
 		'cd web && npm run dev -- --port 3001',
 	])('%s → refused: it belongs to the main session', (command) => {
-		expect(refuseInTask(command)).toBe(IN_TASK_REFUSAL);
+		expect(readKind(refuseInTask(command))).toBe(IN_TASK_REFUSAL);
 	});
 
 	it.each([
@@ -142,7 +152,7 @@ describe('refuseInTask', () => {
 		'export CREW_TASK=other/main#1',
 		'bash -c "FOO=1 CREW_TASK= crew task ls"',
 	])("%s → refused: a task's limits and CREW_TASK are not its own", (command) => {
-		expect(refuseInTask(command)).toBe(TASK_OWN_REFUSAL);
+		expect(readKind(refuseInTask(command))).toBe(TASK_OWN_REFUSAL);
 	});
 
 	it.each([
@@ -183,7 +193,7 @@ describe('refuseInTask', () => {
 		'echo $(sudo whoami)',
 		'echo "$(sudo whoami)"',
 	])('%s → refused: a task never needs root', (command) => {
-		expect(refuseInTask(command)).toBe(ROOT_REFUSAL);
+		expect(readKind(refuseInTask(command))).toBe(ROOT_REFUSAL);
 	});
 
 	it.each([
@@ -248,11 +258,73 @@ describe('refuseInTask', () => {
 		'echo $CREW_TASK > /tmp/x',
 		'rg -n "CREW_TASK" src',
 		'git commit -m "drop sudo; fix CREW_TASK refusal"',
-		"git commit -m 'unset CREW_TASK && npm install'",
 		'kubectl exec -c app pod -- ls',
 		'echo "sudo is refused" | tee notes.txt',
 		'env -u HOME crew task ls',
 	])('%s → allowed', (command) => {
 		expect(refuseInTask(command)).toBeNull();
+	});
+
+	describe('what the quote-aware reading does not model → the strict reading, which fails closed', () => {
+		it.each([
+			// Quoted values: the name= before the quote is what assigns.
+			['NODE_ENV="production" npm install', IN_TASK_REFUSAL],
+			['CREW_TASK="" crew task ls', TASK_OWN_REFUSAL],
+			["CREW_TASK='x' crew task ls", TASK_OWN_REFUSAL],
+			// Builtins read by their arguments' text, quoted or not.
+			['export CREW_TASK="x"', TASK_OWN_REFUSAL],
+			['unset "CREW_TASK"', TASK_OWN_REFUSAL],
+			['CREW_TASK+=x crew task ls', TASK_OWN_REFUSAL],
+			['read CREW_TASK < /tmp/x', TASK_OWN_REFUSAL],
+			['printf -v CREW_TASK x', TASK_OWN_REFUSAL],
+			['mapfile CREW_TASK < /tmp/x', TASK_OWN_REFUSAL],
+			['readarray -t CREW_TASK < /tmp/x', TASK_OWN_REFUSAL],
+			['for CREW_TASK in x; do crew task ls; done', TASK_OWN_REFUSAL],
+			// A backslash, a heredoc, a substitution: read strictly.
+			['echo \\"; sudo ls; echo \\"', ROOT_REFUSAL],
+			['cat <<EOF\nhi\nEOF\nsudo ls', ROOT_REFUSAL],
+			['echo $(true) && crew task set store-front/main#3 --budget=5', TASK_OWN_REFUSAL],
+			['echo $( (cd x); sudo ls )', ROOT_REFUSAL],
+			['echo "unbalanced; sudo ls', ROOT_REFUSAL],
+			['env -S "sudo ls"', ROOT_REFUSAL],
+			['env --split-string "unset CREW_TASK" true', TASK_OWN_REFUSAL],
+			["git commit -m 'unset CREW_TASK && npm install'", TASK_OWN_REFUSAL],
+		])('%s → refused', (command, refusal) => {
+			expect(readKind(refuseInTask(command))).toBe(refusal);
+		});
+
+		it('a strict refusal says how to commit text that only names these', () => {
+			expect(refuseInTask('git commit -m "unset CREW_TASK"')).toBe(
+				`${TASK_OWN_REFUSAL}${STRICT_HINT}`,
+			);
+			expect(STRICT_HINT).toContain('git commit -F');
+		});
+
+		it.each([
+			'echo \\"hello\\"',
+			'git commit -m "it\'s done"',
+			'cat <<EOF\nhello\nEOF',
+			'echo $(git rev-parse HEAD)',
+			'grep -rn "CREW_TASK" src | head',
+			'env -C /tmp ls',
+			'env --chdir=/tmp ls',
+			'NODE_ENV="production" npm test',
+		])('%s → still allowed', (command) => {
+			expect(refuseInTask(command)).toBeNull();
+		});
+
+		it.each([
+			['plain', 'git status', false],
+			['a backslash', 'echo a\\ b', true],
+			['a heredoc', 'cat <<EOF', true],
+			['a substitution', 'echo $(date)', true],
+			['backticks', 'echo `date`', true],
+			['an append', 'X+=1', true],
+			['an odd quote', 'echo "x', true],
+			['a writer with CREW_TASK', 'read CREW_TASK', true],
+			['a writer without it', 'read line', false],
+		])('isUnmodelled: %s', (_, command, isStrict) => {
+			expect(isUnmodelled(command)).toBe(isStrict);
+		});
 	});
 });

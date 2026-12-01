@@ -495,8 +495,8 @@ func TestTaskLsRefs(t *testing.T) {
 	}
 }
 
-// A remote whose daemon died still warns (its record is left), one stopped
-// cleanly does not, and a machine list that cannot be read warns.
+// A remote with its daemon stopped still warns (its folder is a lasting
+// sign), and a machine list that cannot be read warns.
 func TestRemoteReportsOwed_LastingSigns(t *testing.T) {
 	cliConfig(t)
 	prev := remoteRunning
@@ -506,12 +506,8 @@ func TestRemoteReportsOwed_LastingSigns(t *testing.T) {
 		t.Error("nothing here and it warned")
 	}
 	os.MkdirAll(voice.RemoteDir(), 0o755)
-	if remoteReportsOwed() {
-		t.Error("a folder left by a remote stopped cleanly warned")
-	}
-	os.WriteFile(filepath.Join(voice.RemoteDir(), "daemon.json"), []byte(`{"pid":1}`), 0o644)
 	if !remoteReportsOwed() {
-		t.Error("a remote whose daemon died did not warn")
+		t.Error("a remote with its daemon stopped did not warn")
 	}
 	os.RemoveAll(voice.RemoteDir())
 	os.WriteFile(voice.MachinesFile(), []byte("{torn"), 0o644)

@@ -365,6 +365,11 @@ func Sweep(o Options) []Action {
 	if o.Keep == 0 {
 		o.Keep = KeepChecks
 	}
+	if !o.DryRun {
+		// A rename stopped after its record: its refs follow here, at most
+		// hourly, never on every read of the tasks.
+		workspace.FinishRenames()
+	}
 	actions := plan(collect(o.Prune), o.Now, o.Keep)
 	for i := range actions {
 		apply(&actions[i], o.DryRun)

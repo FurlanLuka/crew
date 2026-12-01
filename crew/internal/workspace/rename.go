@@ -72,9 +72,12 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 		return Ref{}, nil, err
 	}
 	// An earlier rename of it that stopped after its record finishes first:
-	// its refs point here before they move on again.
+	// its refs point here before they move on again. One that cannot finish
+	// refuses this one — its mark would be overwritten and its refs lost.
 	if f, err := task.Load(from.Slug()); err == nil {
-		finishRename(from, f)
+		if err := finishRename(from, f); err != nil {
+			return Ref{}, nil, fmt.Errorf("an earlier rename of %s to %s has not finished: %w — fix that, then rename again", dev.DisplayRef(f.MovedFrom), from, err)
+		}
 	}
 	debug.Log("git", "rename %s → %s", from, to)
 	if err := moveCheckouts(from, to, members); err != nil {
@@ -88,8 +91,8 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	}
 	// Only now is the new name the workstream's: what names the old one
 	// follows, and the moved file is no longer a rename in progress.
-	// A file not rewritten keeps the mark, so the next read of the tasks
-	// tries again (finishRename).
+	// A file not rewritten keeps the mark: the next rename of it or the
+	// housekeeping sweep tries again (finishRename).
 	if renameTaskRefs(from, to) {
 		if err := task.FinishMove(to.Slug()); err != nil {
 			debug.Log("task", "rename: %s's moved mark not cleared: %v", to, err)

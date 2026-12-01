@@ -13,6 +13,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
 	"github.com/FurlanLuka/crew/crew/internal/project"
+	"github.com/FurlanLuka/crew/crew/internal/task"
 	"github.com/FurlanLuka/crew/crew/internal/trash"
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
@@ -611,5 +612,39 @@ func TestSweep_KeepsARecordedTaskCopy(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(copyDir, "api", ".git")); err != nil {
 		t.Errorf("the task's copy lost its .git: %v", err)
+	}
+}
+
+// The sweep finishes a rename killed after its record: the refs naming the
+// old name follow and the mark goes; a dry run leaves it.
+func TestSweep_FinishesAnInterruptedRename(t *testing.T) {
+	setupTestConfig(t)
+	if err := workspace.Create("ws"); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspace.Update("ws", func(ws *workspace.Workspace) error {
+		ws.Worktrees = []workspace.Worktree{{Name: "a"}, {Name: "b"}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a, b := workspace.Ref{Workspace: "ws", Worktree: "a"}, workspace.Ref{Workspace: "ws", Worktree: "b"}
+	sender := workspace.Ref{Workspace: "ws", Worktree: "old"}
+	task.Update(a.Slug(), func(f *task.File) error {
+		f.Tasks = append(f.Tasks, task.Task{ID: "abcdef", N: 1, Title: "x", From: sender.String() + "#2"})
+		return nil
+	})
+	// b was ws/old: moved, its record written, then the process died.
+	task.Update(b.Slug(), func(f *task.File) error { f.MovedFrom = sender.Slug(); return nil })
+	Sweep(Options{DryRun: true})
+	if f, _ := task.Load(b.Slug()); f.MovedFrom == "" {
+		t.Fatal("a dry run finished it")
+	}
+	Sweep(Options{})
+	if f, _ := task.Load(b.Slug()); f.MovedFrom != "" {
+		t.Error("the mark stayed")
+	}
+	if f, _ := task.Load(a.Slug()); f.Tasks[0].From != b.String()+"#2" {
+		t.Errorf("from = %s", f.Tasks[0].From)
 	}
 }

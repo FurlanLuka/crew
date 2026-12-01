@@ -1419,12 +1419,16 @@ func cmdRename() {
 // so tests decide.
 var remoteRunning = voice.RemoteRunning
 
-// isRemote is whether this machine is a remote a main drives: its daemon
-// runs, or its record (~/.crew/voiceos/remote/daemon.json) says one died
-// without shutting down. A machine that once ran crew server remote and
-// stopped it cleanly is not one.
+// isRemote is whether this machine is, or may be, a remote a main drives:
+// its daemon runs, or its folder (~/.crew/voiceos/remote/) is here — a
+// lasting sign that outlives a stopped daemon. A laptop that tried remote
+// once warns too; the line says "may".
 func isRemote() bool {
-	return remoteRunning() || voice.RemoteRecorded()
+	if remoteRunning() {
+		return true
+	}
+	info, err := os.Stat(voice.RemoteDir())
+	return err == nil && info.IsDir()
 }
 
 // remoteReportsOwed is when a rename warns about other machines' tasks: a
@@ -1446,7 +1450,7 @@ func remoteReportsOwed() bool {
 
 // remoteReportsLine is what a rename says then. Pure.
 func remoteReportsLine(from, to workspace.Ref) string {
-	return fmt.Sprintf("tasks on other machines that report to %s are not updated — their reports go to the old name; ask there for anything they owe %s", from, to)
+	return fmt.Sprintf("tasks on other machines may report to %s and are not updated — their reports go to the old name; ask there for anything they owe %s", from, to)
 }
 
 // parseRenameArgs reads `worktree <ws>[/<wt>] <new-name>`: the one noun

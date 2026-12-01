@@ -12,13 +12,15 @@ export const TASK_OWN_REFUSAL =
 	"Not in a task: its claim, budget, rounds, spend and session marks are the developer's and Voice OS's, and CREW_TASK stays as it is. Say in your status what should change.";
 
 export const ROOT_REFUSAL =
-	'Not in a task: a task never needs root (sudo, doas, su). Say in your status what needs it; the main session or the developer runs it.';
+	'Not in a task: a task never needs root (sudo, doas, su, pkexec, run0). Say in your status what needs it; the main session or the developer runs it.';
 
 // One word as the shell reads it: its text without quotes, and whether any of it was quoted (then
 // it is data — a message, a pattern — never a command or an assignment).
 interface Word {
 	text: string;
 	isQuoted: boolean;
+	// What comes before its first quote: an assignment's name= is read from here alone.
+	bare: string;
 }
 
 // A command line split into commands at its unquoted separators (; & | newline, and a $(…) or
@@ -27,6 +29,7 @@ export const readCommands = (line: string): Word[][] => {
 	const commands: Word[][] = [];
 	let words: Word[] = [];
 	let text = '';
+	let bare = '';
 	let isQuoted = false;
 	let hasWord = false;
 	let quote: '"' | "'" | null = null;
@@ -35,10 +38,11 @@ export const readCommands = (line: string): Word[][] => {
 
 	const endWord = () => {
 		if (hasWord) {
-			words.push({ text, isQuoted });
+			words.push({ text, isQuoted, bare });
 		}
 
 		text = '';
+		bare = '';
 		isQuoted = false;
 		hasWord = false;
 	};
@@ -106,6 +110,7 @@ export const readCommands = (line: string): Word[][] => {
 			endWord();
 		} else {
 			text += char;
+			bare += isQuoted ? '' : char;
 			hasWord = true;
 		}
 	}
@@ -115,8 +120,7 @@ export const readCommands = (line: string): Word[][] => {
 	return commands;
 };
 
-const isAssignment = (word: Word): boolean =>
-	!word.isQuoted && /^[A-Za-z_][A-Za-z0-9_]*=/.test(word.text);
+const isAssignment = (word: Word): boolean => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word.bare);
 
 const nameOf = (word: Word | undefined): string => word?.text.split('/').pop() ?? '';
 
@@ -201,6 +205,9 @@ const findCommandWord = (words: Word[]): CommandStart => {
 	return { at, assignments, isCleared };
 };
 
+// env's options that take the next word as their value: -C dir, -P path (-S is read strictly).
+const ENV_VALUE_FLAGS = new Set(['-C', '--chdir', '-P', '-S', '--split-string']);
+
 // env's options up to the command it runs: -i (also inside a group: -iv) or - empties the
 // environment; -u takes a value (also glued: -uHOME). Where its command starts.
 const readEnvFlags = (
@@ -219,6 +226,8 @@ const readEnvFlags = (
 			next++;
 		} else if (word.text === '--unset' || word.text === '-u') {
 			unsets.push(words[next + 1]?.text ?? '');
+			next += 2;
+		} else if (ENV_VALUE_FLAGS.has(word.text)) {
 			next += 2;
 		} else if (word.text.startsWith('--unset=')) {
 			unsets.push(word.text.slice('--unset='.length));
@@ -273,7 +282,8 @@ const isTaskEnvRead = (name: string, args: Word[]): boolean => {
 // The builtins that set, unset, shadow or un-export a shell variable.
 const VARIABLE_BUILTINS = new Set(['export', 'declare', 'typeset', 'local', 'readonly', 'unset']);
 
-const namesTaskEnv = (word: Word): boolean => !word.isQuoted && word.text.includes(TASK_ENV);
+// A builtin's argument names CREW_TASK quoted or not: unset "CREW_TASK" unsets it all the same.
+const namesTaskEnv = (word: Word): boolean => word.text.includes(TASK_ENV);
 
 const ROOT_TOOLS = new Set(['sudo', 'doas', 'su', 'pkexec', 'run0']);
 const SHELLS = new Set(['sh', 'bash', 'zsh']);
@@ -482,7 +492,7 @@ const refuseCommand = (words: Word[]): string | null => {
 		return refuseInTask(args.map((arg) => arg.text).join(' '));
 	}
 
-	const isTaskEnvSet = args.some((arg) => !arg.isQuoted && arg.text.startsWith(`${TASK_ENV}=`));
+	const isTaskEnvSet = args.some((arg) => arg.text.startsWith(`${TASK_ENV}=`));
 
 	if (
 		VARIABLE_BUILTINS.has(name) &&
@@ -503,13 +513,72 @@ const refuseCommand = (words: Word[]): string | null => {
 
 // Why a task session may not run a Bash command, or null when it may: each command of the line
 // read in turn; root is said first, then the task's own, then the main session's.
-export const refuseInTask = (line: string): string | null => {
-	const refusals = readCommands(line).map(refuseCommand);
+const pickRefusal = (refusals: (string | null)[]): string | null =>
+	refusals.find((refusal) => refusal === ROOT_REFUSAL) ??
+	refusals.find((refusal) => refusal === TASK_OWN_REFUSAL) ??
+	refusals.find((refusal) => refusal !== null) ??
+	null;
 
-	return (
-		refusals.find((refusal) => refusal === ROOT_REFUSAL) ??
-		refusals.find((refusal) => refusal === TASK_OWN_REFUSAL) ??
-		refusals.find((refusal) => refusal !== null) ??
-		null
-	);
+// What the quote-aware reading does not model; a line with any of it is read strictly instead.
+const UNMODELLED = [
+	/\\/, // a backslash escape
+	/<</, // a heredoc, which hides the lines after it
+	/\$\(|`/, // a command substitution
+	/\+=/, // an append
+	/\benv\b.*\s(?:-S|--split-string)\b/, // env -S runs a string as a command
+];
+const VARIABLE_WRITERS =
+	/\b(?:read|printf|mapfile|readarray|for|declare|typeset|local|export|unset|readonly)\b/;
+
+const countOf = (line: string, char: string): number => line.split(char).length - 1;
+
+export const isUnmodelled = (line: string): boolean =>
+	UNMODELLED.some((pattern) => pattern.test(line)) ||
+	countOf(line, '"') % 2 === 1 ||
+	countOf(line, "'") % 2 === 1 ||
+	(line.includes(TASK_ENV) && VARIABLE_WRITERS.test(line));
+
+// The commands that only read CREW_TASK, for the strict reading.
+const TASK_ENV_READS = [
+	/^echo\s+"?\$\{?CREW_TASK\}?"?$/,
+	/^printenv\s+CREW_TASK$/,
+	/^(?:declare|typeset)(?:\s+-[A-Za-z]+)*\s+-[A-Za-z]*p[A-Za-z]*(?:\s+-[A-Za-z]+)*\s+CREW_TASK$/,
+	/^(?:export|readonly)\s+CREW_TASK$/,
+	/^(?:grep|egrep|rg)\s/,
+];
+
+export const STRICT_HINT =
+	' If this is only text (a commit message), write it to a file and use git commit -F.';
+
+// The strict reading: quotes ignored, the line split at every separator, a heredoc's lines and a
+// substitution's text read as commands too; any root tool, any CREW_TASK outside a plain read, and
+// the usual command-word checks.
+const refuseStrictly = (line: string): string | null => {
+	const parts = line
+		.split(/&&|\|\||[;&|\n()`]|\$\(|<</)
+		.map((part) => part.trim())
+		.filter(Boolean);
+	const refusals = parts.map((part): string | null => {
+		const texts = part
+			.split(/\s+/)
+			.map((word) => word.replace(/[\\'"]/g, ''))
+			.filter(Boolean);
+		const words = texts.map((text) => ({ text, isQuoted: false, bare: text }));
+
+		if (words.some((word) => ROOT_TOOLS.has(nameOf(word)))) {
+			return ROOT_REFUSAL;
+		}
+
+		if (part.includes(TASK_ENV) && !TASK_ENV_READS.some((read) => read.test(texts.join(' ')))) {
+			return TASK_OWN_REFUSAL;
+		}
+
+		return refuseCommand(words);
+	});
+	const refusal = pickRefusal(refusals);
+
+	return refusal ? `${refusal}${STRICT_HINT}` : null;
 };
+
+export const refuseInTask = (line: string): string | null =>
+	isUnmodelled(line) ? refuseStrictly(line) : pickRefusal(readCommands(line).map(refuseCommand));
