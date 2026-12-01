@@ -28,6 +28,9 @@ type CheckoutCost struct {
 	// reflog keeps them, nothing else does.
 	Commits   int   `json:"commits"`
 	SizeBytes int64 `json:"size_bytes"`
+	// Unknown is why what this workstream holds could not be read: the
+	// removal still takes it, so the dry run lists it rather than hide it.
+	Unknown string `json:"unknown,omitempty"`
 }
 
 // RemovalCost is a removal's dry run: the checkouts it takes, and whether
@@ -130,8 +133,9 @@ func WorkspaceRemovalCost(wsName string) (RemovalCost, error) {
 	}
 	cost := RemovalCost{Checkouts: []CheckoutCost{}, Last: true}
 	for _, ref := range Refs(ws) {
-		one, err := WorktreeRemovalCost(ref)
+		one, err := worktreeCost(ref)
 		if err != nil {
+			cost.Checkouts = append(cost.Checkouts, CheckoutCost{Ref: ref.String(), Path: WorktreeDir(ref), Unknown: err.Error()})
 			continue
 		}
 		cost.Checkouts = append(cost.Checkouts, one.Checkouts...)
@@ -139,6 +143,9 @@ func WorkspaceRemovalCost(wsName string) (RemovalCost, error) {
 	}
 	return cost, nil
 }
+
+// worktreeCost is one workstream's cost; a var so a test can make one fail.
+var worktreeCost = WorktreeRemovalCost
 
 // ProjectRemovalCost is crew rm workspace <ws> <project> --dry-run: the
 // project's checkout in every worktree of the workspace.

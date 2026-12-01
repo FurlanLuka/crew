@@ -47,6 +47,7 @@ const taskFact = z.object({
 });
 const taskFacts = z.array(taskFact).max(TASK_LIMITS.facts);
 const taskTitle = plainArgument(TASK_LIMITS.title);
+const toolName = plainArgument(TASK_LIMITS.toolName);
 const taskSummary = oneLine(TASK_LIMITS.summary);
 const taskBody = stdinText.max(TASK_LIMITS.body);
 
@@ -297,11 +298,12 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('task_close', { ref: word }),
 	variant('task_reopen', { ref: word }),
 	variant('tool_ls', {}),
-	variant('tool_add', { name: word, prompt: stdinText }),
+	// A tool runs as a task's title and body: it keeps to their limits, or a task from it would not.
+	variant('tool_add', { name: toolName, prompt: taskBody }),
 	variant('tool_set', {
 		id: word,
-		name: word.optional(),
-		prompt: stdinText.optional(),
+		name: toolName.optional(),
+		prompt: taskBody.optional(),
 		last: z.enum(['main', 'task']).optional(),
 	}),
 	variant('tool_rm', { id: word }),
@@ -553,6 +555,7 @@ const baseArgv = (command: SetupCommand): string[] => {
 				scoped(command.project, command.server),
 				...flag('lines', command.lines),
 			];
+		// check project, not its 8.0 name check repo: an older remote's crew knows only this one.
 		case 'check_status':
 			return ['check', 'project', command.project, '--status'];
 		case 'dev_status':
@@ -664,6 +667,7 @@ const baseArgv = (command: SetupCommand): string[] => {
 			return ['add', 'binding', command.project, '--scan', '--apply'];
 		case 'rm_binding':
 			return ['rm', 'binding', scoped(command.project, command.server), command.var];
+		// Its pre-8.0 name, for the same reason as check_status.
 		case 'check_project':
 			return [
 				'check',

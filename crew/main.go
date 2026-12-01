@@ -736,16 +736,18 @@ func cmdRm() {
 	fmt.Printf("Removed project: %s\n", wsName)
 }
 
-// rmProjectAmbiguity refuses crew rm project <name> when <name> is also a
-// project with workstreams: since 8.0 "project" is the group, and the old
-// spelling would remove the repo of the same name instead. Each meaning is
-// named so the developer picks.
+// rmProjectAmbiguity refuses crew rm project <name> when <name> is a
+// project: since 8.0 "project" is the group, and the old spelling removes
+// the repo of that name instead — or, with none, nothing the developer
+// meant. Each meaning that exists is named so the developer picks.
 func rmProjectAmbiguity(name string) error {
-	ws, err := workspace.Load(name)
-	if err != nil || len(ws.Worktrees) == 0 {
+	if !workspace.Exists(name) {
 		return nil
 	}
-	return fmt.Errorf("'%s' is a project with workstreams and a repo — crew rm %s removes the project (every workstream of it), crew rm repo %s removes the repo from the pool", name, name, name)
+	if project.Get(name) == nil {
+		return fmt.Errorf("'%s' is a project, not a repo — crew rm %s removes the project (every workstream of it)", name, name)
+	}
+	return fmt.Errorf("'%s' is a project and a repo — crew rm %s removes the project (every workstream of it), crew rm repo %s removes the repo from the pool", name, name, name)
 }
 
 func cmdRmProject() {

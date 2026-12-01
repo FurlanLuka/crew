@@ -311,6 +311,7 @@ func TestApply(t *testing.T) {
 	str := func(s string) *string { return &s }
 	pid := func(n int) *int { return &n }
 	working := Working
+	spent := 0.5
 	open := func() Task {
 		return Task{N: 1, Title: "Fix", Status: NotStarted, Report: &Report{To: "a/b", Pending: true}}
 	}
@@ -336,6 +337,10 @@ func TestApply(t *testing.T) {
 		{"closed refuses a status", closedReported(), Edit{Status: &working}, "closed", nil},
 		{"a title with a newline", open(), Edit{Title: str("a\nb")}, "newline", func(tk Task) bool { return tk.Title == "Fix" }},
 		{"a summary over the limit", open(), Edit{Summary: str(strings.Repeat("x", 1001))}, "at most 1000", nil},
+		{"text stored over the limits still takes a status and a spend", Task{N: 1, Title: strings.Repeat("x", 300), Summary: strings.Repeat("s", 2000)}, Edit{Status: &working, SpentRun: &spent, Session: str("s1"), Attached: pid(3)}, "",
+			func(tk Task) bool { return tk.Status == Working && tk.Budget.Run == 0.5 && tk.Attached == 3 }},
+		{"a new fact beside stored long ones is checked alone", Task{N: 1, Title: "x", Facts: []Fact{{"l", strings.Repeat("v", 400)}}}, Edit{Facts: []Fact{{"PR", "#4"}}}, "",
+			func(tk Task) bool { return len(tk.Facts) == 2 }},
 		{"too many facts after the merge", Task{N: 1, Title: "x", Facts: manyFacts(20)}, Edit{Facts: []Fact{{"new", "1"}}}, "21 facts", nil},
 	} {
 		tk := tt.task
@@ -361,3 +366,19 @@ func manyFacts(n int) []Fact {
 }
 
 func reflectEqual(a, b Task) bool { return fmt.Sprintf("%+v", a) == fmt.Sprintf("%+v", b) }
+
+func TestRenameRefs(t *testing.T) {
+	tk := Task{From: "ws/a#2", About: "ws/a#7", Report: &Report{To: "ws/a"}}
+	if !NamesRef(tk, "ws/a") || NamesRef(tk, "ws/ab") {
+		t.Errorf("names: %+v", tk)
+	}
+	RenameRefs(&tk, "ws/a", "ws/b")
+	if tk.From != "ws/b#2" || tk.About != "ws/b#7" || tk.Report.To != "ws/b" {
+		t.Errorf("%+v %+v", tk, tk.Report)
+	}
+	other := Task{From: "ws/ab", About: "vm1:ws/a#1"}
+	RenameRefs(&other, "ws/a", "ws/b")
+	if other.From != "ws/ab" || other.About != "vm1:ws/a#1" {
+		t.Errorf("touched another ref: %+v", other)
+	}
+}

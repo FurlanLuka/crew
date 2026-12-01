@@ -1,7 +1,7 @@
 // A tool is a name on a button and the prompt it sends. Where it runs is picked each time it is
 // clicked, so the sheet asks for neither a place nor a session. Editing one is the same sheet.
 import { useState } from 'react';
-import type { ToolInfo } from '../../../shared/tasks.js';
+import { TASK_LIMITS, type ToolInfo } from '../../../shared/tasks.js';
 import type { Dispatch } from '../../types.js';
 import { Sheet } from './Sheet.js';
 
@@ -15,7 +15,14 @@ interface AddToolSheetProps {
 export const AddToolSheet = ({ dispatch, tool, onClose }: AddToolSheetProps) => {
 	const [name, setName] = useState(tool?.name ?? '');
 	const [prompt, setPrompt] = useState(tool?.prompt ?? '');
-	const isReady = name.trim() !== '' && prompt.trim() !== '';
+	// A tool runs as a task's title and body: over their limits it is said here, never cut.
+	const tooLong =
+		name.trim().length > TASK_LIMITS.toolName
+			? `The name is over ${TASK_LIMITS.toolName} characters.`
+			: prompt.trim().length > TASK_LIMITS.body
+				? `What it sends is over ${TASK_LIMITS.body} characters.`
+				: '';
+	const isReady = name.trim() !== '' && prompt.trim() !== '' && !tooLong;
 
 	const save = () => {
 		if (!isReady) {
@@ -67,7 +74,7 @@ export const AddToolSheet = ({ dispatch, tool, onClose }: AddToolSheetProps) => 
 						Delete
 					</button>
 				) : null}
-				<span className="nsd-hint" />
+				<span className="nsd-hint">{tooLong}</span>
 				<button type="button" className="btn ghost" onClick={onClose}>
 					Cancel
 				</button>

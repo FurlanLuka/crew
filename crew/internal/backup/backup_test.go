@@ -2,6 +2,7 @@ package backup
 
 import (
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -143,5 +144,21 @@ func TestTake_EmptyListsAreEmptyNotNull(t *testing.T) {
 	read, _ := Read(m.ID)
 	if read.Binaries == nil || read.Files == nil {
 		t.Errorf("read %+v", read)
+	}
+}
+
+// Every id up to base-100 is tried, the last one too.
+func TestClaimID_TriesTheLastSuffix(t *testing.T) {
+	config.ConfigDir = t.TempDir()
+	base := "20260101-000000-8.0.0"
+	os.MkdirAll(filepath.Join(Dir(), base), 0o700)
+	for i := 2; i < maxSameSecond; i++ {
+		os.Mkdir(filepath.Join(Dir(), fmt.Sprintf("%s-%d", base, i)), 0o700)
+	}
+	if id, err := claimID(base); err != nil || id != base+"-100" {
+		t.Errorf("%s %v", id, err)
+	}
+	if _, err := claimID(base); err == nil {
+		t.Error("a full second claimed an id")
 	}
 }

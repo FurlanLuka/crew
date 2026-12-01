@@ -19,7 +19,7 @@ import (
 // its own limits.
 
 const taskUsage = `Usage: crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]
-       crew task ls [<ref>] [--all]
+       crew task ls [<project>[/<workstream>]] [--all]
        crew task show <ref>#<n>
        crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported] [--attached=<pid>|--detached]
        crew task start <ref>#<n> --owner=<pid> [--resume] [--session=<id>]
@@ -58,6 +58,9 @@ func cmdTask() {
 		os.Exit(1)
 	}
 	args := os.Args[3:]
+	if err := taskCommandRefusal(os.Args[2], inTask()); err != nil {
+		taskFail(err)
+	}
 	switch os.Args[2] {
 	case "add":
 		cmdTaskAdd(args)
@@ -201,19 +204,16 @@ func cmdTaskLs(args []string) {
 			}
 		}
 	case 1:
-		tr, err := workspace.ParseTaskRef(pos[0], false)
-		if err != nil {
-			taskFail(err)
-		}
-		refs = []workspace.Ref{tr.Ref}
+		refs = taskLsRefs(pos[0])
 	default:
-		taskFail(errors.New("crew task ls [<ref>] [--all]"))
+		taskFail(errors.New("crew task ls [<project>[/<workstream>]] [--all]"))
 	}
+	// Over several workstreams, one bad file does not lose the others.
+	several := len(pos) == 0 || !strings.Contains(pos[0], "/")
 	out := []taskOut{}
 	for _, ref := range refs {
 		tasks, err := workspace.ListTasks(ref)
-		// Every workstream's listing is not lost to one bad file.
-		if err != nil && len(pos) == 0 {
+		if err != nil && several {
 			fmt.Fprintf(os.Stderr, "Skipped %s's tasks: %v\n", ref, err)
 			continue
 		}
@@ -233,6 +233,23 @@ func cmdTaskLs(args []string) {
 	for _, t := range out {
 		fmt.Println(taskRow(t))
 	}
+}
+
+// taskLsRefs is what crew task ls <arg> lists: one workstream, or every
+// workstream of a project.
+func taskLsRefs(arg string) []workspace.Ref {
+	if !strings.Contains(arg, "/") && !strings.Contains(arg, "#") {
+		ws, err := workspace.Load(arg)
+		if err != nil {
+			taskFail(fmt.Errorf("no project '%s'", arg))
+		}
+		return workspace.Refs(ws)
+	}
+	tr, err := workspace.ParseTaskRef(arg, false)
+	if err != nil {
+		taskFail(err)
+	}
+	return []workspace.Ref{tr.Ref}
 }
 
 // taskRow is one line of crew task ls. Pure.

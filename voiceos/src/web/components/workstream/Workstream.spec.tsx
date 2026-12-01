@@ -178,6 +178,19 @@ describe('the sheets', () => {
 		expect(html).toMatch(/disabled=""[^>]*>Add tool</);
 	});
 
+	it("a tool over a task's limits → said, and it cannot be saved (a task from it would be refused)", () => {
+		const html = renderToStaticMarkup(
+			<AddToolSheet
+				dispatch={noop}
+				tool={{ ...(TOOLS[0] as ToolInfo), name: 'n'.repeat(41) }}
+				onClose={noop}
+			/>,
+		);
+
+		expect(html).toContain('The name is over 40 characters.');
+		expect(html).toMatch(/disabled=""[^>]*>Save</);
+	});
+
 	it('Edit tool: filled in, with Delete', () => {
 		const html = renderToStaticMarkup(
 			<AddToolSheet dispatch={noop} tool={TOOLS[0] as ToolInfo} onClose={noop} />,

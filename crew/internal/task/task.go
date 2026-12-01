@@ -150,6 +150,9 @@ func (t Task) IsClosed() bool { return t.Closed != nil }
 type File struct {
 	Next  int    `json:"next"`
 	Tasks []Task `json:"tasks"`
+	// MovedFrom is the workstream a rename moved this file from: what tells a
+	// resumed rename's file from one a removed workstream left behind.
+	MovedFrom dev.Slug `json:"moved_from,omitempty"`
 }
 
 // Find is the task numbered n.
@@ -210,8 +213,10 @@ func Update(slug dev.Slug, fn func(*File) error) error {
 	return writeAtomic(Path(slug), data)
 }
 
-// Move renames a workstream's task file with the workstream; nothing there
-// is nothing to move.
+// Move moves a workstream's task file with the workstream, marked with where
+// it came from; nothing there is nothing to move. The new file is written
+// before the old one goes, so a rename stopped between the two finds both
+// and moves again.
 // Both locks are held, so a writer that took the old one first finishes
 // before the file moves, and one that comes after waits and finds it gone.
 func Move(from, to dev.Slug) error {
@@ -225,11 +230,50 @@ func Move(from, to dev.Slug) error {
 		return err
 	}
 	defer unlockTo()
-	if err := os.Rename(Path(from), Path(to)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(Path(from)); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	f, err := Load(from)
+	if err != nil {
 		return err
 	}
-	return nil
+	f.MovedFrom = from
+	data, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := writeAtomic(Path(to), data); err != nil {
+		return err
+	}
+	return os.Remove(Path(from))
 }
+
+// NamesRef reports whether a task's sender, report or report-of is ref or
+// one of its tasks (ref#<n>). A ref on another machine (machine:ref) is not
+// a local workstream's. Pure.
+func NamesRef(t Task, ref string) bool {
+	if refersTo(t.From, ref) || refersTo(t.About, ref) {
+		return true
+	}
+	return t.Report != nil && refersTo(t.Report.To, ref)
+}
+
+// RenameRefs points what NamesRef finds at a renamed workstream: from and
+// from#<n> become to and to#<n>. Pure.
+func RenameRefs(t *Task, from, to string) {
+	move := func(v string) string {
+		if refersTo(v, from) {
+			return to + v[len(from):]
+		}
+		return v
+	}
+	t.From, t.About = move(t.From), move(t.About)
+	if t.Report != nil {
+		t.Report.To = move(t.Report.To)
+	}
+}
+
+func refersTo(v, ref string) bool { return v == ref || strings.HasPrefix(v, ref+"#") }
 
 // Remove drops a workstream's task file, its tasks already closed, under
 // its lock. The lock file stays: removing it would let a waiting writer and

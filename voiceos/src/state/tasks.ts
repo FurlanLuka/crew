@@ -25,6 +25,8 @@ import {
 	toTaskSessionInfo,
 	nameFromMachine,
 	readPendingReport,
+	TASK_LIMITS,
+	truncateTo,
 	type TaskInfo,
 } from '../shared/tasks.js';
 import type { SetupCommand } from '../crew/commands.js';
@@ -125,7 +127,8 @@ export const deliverReports = (state: State, at: number): ReducerResult => {
 					command: {
 						type: 'task_add',
 						ref: toLocalRef(report.to),
-						title: `${about}: ${task.title}`,
+						// As crew's ReportTitle: a sender name and a long title together can pass the limit.
+						title: truncateTo(`${about}: ${task.title}`, TASK_LIMITS.title),
 						...(task.body?.trim() ? { body: task.body } : {}),
 						about,
 						about_closed: report.closed,

@@ -109,6 +109,11 @@ export class TaskClaims {
 	// Each live task's sends Claude Code has not answered yet: released when none is left.
 	private openTurns = new Map<string, number>();
 	private idleTasks = new Map<string, IdleTask>();
+	// Tasks whose claim crew refused again mid-session: their words never run unclaimed.
+	private refused = new Set<string>();
+	// Tasks whose --detached crew kept refusing: crew would refuse their close while this process
+	// lives, so their next start or stop clears the mark first.
+	private undetached = new Set<string>();
 	// A claim on its way for words sent to an idle task: every send meanwhile goes after it.
 	private claims = new Map<string, Promise<boolean>>();
 
@@ -164,18 +169,31 @@ export class TaskClaims {
 	// Its worker runs: crew marks the session open (a close waits for it), and one started with
 	// nothing to say takes no claim until its first words.
 	opened(ref: string, { isIdle, costTotal }: { isIdle: boolean; costTotal: number }): void {
+		this.refused.delete(ref);
+
 		if (isIdle) {
 			this.idleTasks.set(ref, { total: costTotal, isResume: false });
 		}
 
-		void this.queueCrew(ref, () =>
-			this.saveTask(ref, { type: 'task_set', ref, attached: this.owner }, 'task not marked open'),
-		);
+		void this.queueCrew(ref, async () => {
+			await this.detachLeftover(ref);
+			await this.saveTask(
+				ref,
+				{ type: 'task_set', ref, attached: this.owner },
+				'task not marked open',
+			);
+		});
 	}
 
 	// A task takes words only under a claim: an idle one claims again first (crew refusing it at a
 	// limit stops it), and words sent meanwhile wait behind that claim, in order.
 	send(ref: string, deliver: () => void, isCurrent: () => boolean): void | Promise<void> {
+		if (this.refused.has(ref)) {
+			log.info('words not sent: the task has no claim', { ref });
+
+			return;
+		}
+
 		this.openTurns.set(ref, (this.openTurns.get(ref) ?? 0) + 1);
 
 		const idle = this.idleTasks.get(ref);
@@ -208,7 +226,12 @@ export class TaskClaims {
 
 		this.claims.delete(ref);
 
-		// Refused (a limit, a run elsewhere): the words do not run, and the session stops saying why.
+		// Refused (a limit, a run elsewhere): no words run without a claim, and the session stops
+		// saying why.
+		if (!info) {
+			this.refused.add(ref);
+		}
+
 		if (!info && isCurrent()) {
 			this.options.stopSession(ref);
 		}
@@ -244,8 +267,9 @@ export class TaskClaims {
 	}
 
 	// A task's turn ended: at its budget the developer decides what next; with nothing left to answer,
-	// the claim goes until the next words. Claude Code may answer several queued sends in one turn,
-	// so its own count of what is still queued wins over ours.
+	// the claim goes until the next words. One turn may answer several sends (Claude Code folds
+	// queued ones in: it names them), and a send pushed but not yet read is in no count of Claude
+	// Code's: ours, less what this turn answered, and Claude Code's queue must both be empty.
 	turnEnded(ref: string, turn: Extract<Observation, { type: 'turn_ended' }>): void {
 		if (turn.isBudgetSpent) {
 			this.stopForBudget(ref);
@@ -253,11 +277,15 @@ export class TaskClaims {
 			return;
 		}
 
-		const open = turn.queuedSends ?? Math.max(0, (this.openTurns.get(ref) ?? 0) - 1);
+		const ours = Math.max(0, (this.openTurns.get(ref) ?? 0) - (turn.answeredSends ?? 1));
 
-		this.openTurns.set(ref, open);
+		this.openTurns.set(ref, ours);
 
-		if (open > 0 || this.idleTasks.has(ref) || this.claims.has(ref)) {
+		if (
+			Math.max(ours, turn.queuedSends ?? 0) > 0 ||
+			this.idleTasks.has(ref) ||
+			this.claims.has(ref)
+		) {
 			return;
 		}
 
@@ -288,16 +316,59 @@ export class TaskClaims {
 		this.openTurns.delete(ref);
 		this.idleTasks.delete(ref);
 		this.claims.delete(ref);
-		void this.queueCrew(ref, () =>
-			this.saveTask(ref, { type: 'task_set', ref, detached: true }, 'task not marked closed'),
-		);
+		this.refused.delete(ref);
+		this.undetached.add(ref);
 		void this.release(ref);
 	}
 
-	// A stop with no worker here: a claim this manager left (a release crew refused) goes; one it
-	// never made is not its to release. Whoever waits for the release (a close) hears of it either way.
+	// A stop with no worker here: a claim this manager left (a release crew refused) goes, and an
+	// open mark it could not clear; what it never made is not its to release. Whoever waits for the
+	// release (a close) hears of it either way.
 	releaseLeftover(ref: string): void {
 		void this.release(ref);
+	}
+
+	// crew task set --detached for a task whose session this manager closed and crew has not heard
+	// of yet; retried while crew refuses it.
+	private async detachLeftover(ref: string): Promise<void> {
+		if (!this.undetached.has(ref)) {
+			return;
+		}
+
+		const isDone = await this.retryCrew(
+			ref,
+			toCrewArgv({ type: 'task_set', ref, detached: true }),
+			'task not marked closed',
+		);
+
+		if (isDone) {
+			this.undetached.delete(ref);
+		}
+	}
+
+	// One crew call, tried again after each of the waits while crew refuses it. true: it ran.
+	private async retryCrew(ref: string, argv: string[], failure: string): Promise<boolean> {
+		const waits = this.options.releaseRetryMs ?? RELEASE_RETRY_MS;
+
+		for (let attempt = 0; ; attempt++) {
+			const result = await this.runCrew(argv);
+
+			if (result.code === 0) {
+				return true;
+			}
+
+			const reason = readCrewReason(result.stderr, result.code);
+			const wait = waits[attempt];
+
+			if (wait === undefined) {
+				log.warn(failure, { ref, reason, attempts: attempt + 1 });
+
+				return false;
+			}
+
+			log.info(`${failure}, retrying`, { ref, reason, wait });
+			await sleep(wait);
+		}
 	}
 
 	releaseIfLatest(ref: string, generation: number): void {
@@ -457,44 +528,41 @@ export class TaskClaims {
 	}
 
 	// crew task stop of the claim this manager holds, by its run id, after every spend already
-	// queued; retried while crew refuses it. task_released tells the main it is done (a close waits
-	// for it), a claim held here or not.
+	// queued; retried while crew refuses it. Once the worker is gone (not an idle release between
+	// turns), its open mark goes first, and task_released tells the main it is done: a close waits
+	// for it, a claim held here or not.
 	private release(ref: string, { isIdle = false }: { isIdle?: boolean } = {}): Promise<void> {
 		this.spends.delete(ref);
 
 		return this.queueCrew(ref, async () => {
-			const waits = this.options.releaseRetryMs ?? RELEASE_RETRY_MS;
+			if (!isIdle) {
+				await this.detachLeftover(ref);
+			}
+
 			const isHeld = this.held.has(ref) || this.unreleased.has(ref);
 			const run = this.held.get(ref) ?? this.unreleased.get(ref) ?? null;
 
 			this.held.delete(ref);
 
-			for (let attempt = 0; isHeld; attempt++) {
-				const result = await this.runCrew(this.stopArgv(ref, run, isIdle));
-
-				if (result.code === 0) {
-					this.unreleased.delete(ref);
-					break;
-				}
-
-				const reason = readCrewReason(result.stderr, result.code);
-				const wait = waits[attempt];
-
-				if (wait === undefined) {
-					log.warn('task not released', { ref, reason, attempts: attempt + 1 });
-					this.unreleased.set(ref, run);
-					break;
-				}
-
-				log.info('task release refused, retrying', { ref, reason, wait });
-				await sleep(wait);
-			}
-
 			if (isHeld) {
+				const isDone = await this.retryCrew(
+					ref,
+					this.stopArgv(ref, run, isIdle),
+					'task not released',
+				);
+
+				if (isDone) {
+					this.unreleased.delete(ref);
+				} else {
+					this.unreleased.set(ref, run);
+				}
+
 				this.options.onTasksChanged?.();
 			}
 
-			this.options.emit({ type: 'task_released', ref });
+			if (!isIdle) {
+				this.options.emit({ type: 'task_released', ref });
+			}
 		});
 	}
 }

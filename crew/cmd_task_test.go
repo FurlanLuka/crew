@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/project"
 	"github.com/FurlanLuka/crew/crew/internal/task"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
@@ -107,12 +108,23 @@ func TestTaskSetRefusal(t *testing.T) {
 		{map[string][]string{"about": {"vm1:a/b#1"}}, true, true},
 		{map[string][]string{"reported": {"true"}}, true, true},
 		{map[string][]string{"attached": {"42"}}, true, true},
-		{map[string][]string{"detached": {"true"}, "summary": {"x"}, "status": {"done"}}, true, false},
+		{map[string][]string{"detached": {"true"}}, true, true},
+		{map[string][]string{"session": {"abc"}}, true, true},
+		{map[string][]string{"summary": {"x"}, "status": {"done"}, "fact": {"PR=#4"}}, true, false},
 		{map[string][]string{"budget": {"5"}, "rounds": {"3"}, "reported": {"true"}, "attached": {"4"}}, false, false},
 	} {
 		err := taskSetRefusal(tt.flags, tt.inTask)
 		if (err != nil) != tt.refuse {
 			t.Errorf("%v in task %v: %v", tt.flags, tt.inTask, err)
+		}
+	}
+	for _, tt := range []struct {
+		sub    string
+		inTask bool
+		refuse bool
+	}{{"start", true, true}, {"stop", true, true}, {"set", true, false}, {"start", false, false}, {"stop", false, false}} {
+		if err := taskCommandRefusal(tt.sub, tt.inTask); (err != nil) != tt.refuse {
+			t.Errorf("%s in task %v: %v", tt.sub, tt.inTask, err)
 		}
 	}
 	var budget float64
@@ -363,16 +375,26 @@ func TestAddWorkstream_FolderJSONStdoutIsJSON(t *testing.T) {
 	}
 }
 
-// crew rm project <name> on a name that is also a project with workstreams
-// is refused, naming both meanings; a repo alone passes.
+// crew rm project <name> on a name that is a project is refused, naming the
+// repo too only when there is one; a repo alone passes. A flat pre-2.0
+// project (no workstreams) counts.
 func TestRmProjectAmbiguity(t *testing.T) {
 	ref := taskWorkstream(t)
 	if err := rmProjectAmbiguity("api"); err != nil {
 		t.Errorf("a repo alone: %v", err)
 	}
 	err := rmProjectAmbiguity(ref.Workspace)
+	if err == nil || !strings.Contains(err.Error(), "is a project, not a repo") || strings.Contains(err.Error(), "rm repo") {
+		t.Errorf("project only: %v", err)
+	}
+	project.Add(project.Project{Name: "store", Path: t.TempDir()})
+	err = rmProjectAmbiguity(ref.Workspace)
 	if err == nil || !strings.Contains(err.Error(), "crew rm store removes the project") || !strings.Contains(err.Error(), "crew rm repo store removes the repo") {
-		t.Errorf("err = %v", err)
+		t.Errorf("both: %v", err)
+	}
+	os.WriteFile(config.WorkspaceFile("flat"), []byte(`{"name":"flat","projects":[{"name":"api"}]}`), 0o644)
+	if err := rmProjectAmbiguity("flat"); err == nil {
+		t.Error("a flat project passed")
 	}
 }
 
@@ -405,5 +427,23 @@ func TestWorkstreamLine(t *testing.T) {
 	ws := workstreamOut{Ref: "store/main", Repos: []memberOut{{Name: "api", Mode: "worktree"}, {Name: "infra", Mode: workspace.ModeDirect}}, DevRunning: true}
 	if got := workstreamLine(ws); got != "store/main\tapi, infra (direct)\t"+runningWord(true) {
 		t.Errorf("repos: %q", got)
+	}
+}
+
+// crew task ls <project> lists every workstream of it, skipping a file it
+// cannot read.
+func TestTaskLs_ProjectSkipsAnUnreadableFile(t *testing.T) {
+	ref := taskWorkstream(t)
+	withJSON(t)
+	workspace.AddTask(ref, workspace.NewTask{Title: "Fix"})
+	second := workspace.Ref{Workspace: ref.Workspace, Worktree: "two"}
+	if err := workspace.AddWorkstream(second, workspace.WorkstreamSpec{Dir: t.TempDir()}, workspace.CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(task.Path(second.Slug()), []byte("{not json"), 0o644)
+	out, _ := runCLI(t, []string{"task", "ls", ref.Workspace}, cmdTask)
+	var rows []taskOut
+	if err := json.Unmarshal([]byte(out), &rows); err != nil || len(rows) != 1 || rows[0].Title != "Fix" {
+		t.Errorf("ls: %s %v", out, err)
 	}
 }

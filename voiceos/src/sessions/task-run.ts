@@ -170,7 +170,7 @@ const isRefusedCommand = (words: string[]): boolean => {
 };
 
 export const TASK_OWN_REFUSAL =
-	"Not in a task: its budget, rounds, spend and session marks are the developer's and Voice OS's, and CREW_TASK stays as it is. Say in your status what should change.";
+	"Not in a task: its claim, budget, rounds, spend and session marks are the developer's and Voice OS's, and CREW_TASK stays as it is. Say in your status what should change.";
 
 // crew's task flags only the developer and Voice OS set: the limits, the spend, the report and the
 // open-session mark. crew refuses the first three under CREW_TASK; these stay refused without it.
@@ -182,7 +182,9 @@ const TASK_OWN_FLAGS = [
 	'--attached',
 	'--detached',
 ];
-const TASK_OWN_VERBS = new Set(['set', 'add', 'start']);
+const TASK_FLAGGED_VERBS = new Set(['set', 'add']);
+// The claim on a run is Voice OS's: a task never takes or drops one itself.
+const TASK_CLAIM_VERBS = new Set(['start', 'stop']);
 
 const isTaskOwnCommand = (words: string[]): boolean => {
 	const [tool, ...rest] = words;
@@ -191,35 +193,91 @@ const isTaskOwnCommand = (words: string[]): boolean => {
 		return false;
 	}
 
-	const [noun, verb, ...args] = skipFlags(rest);
+	const [noun, verb = '', ...args] = skipFlags(rest);
+
+	if (noun !== 'task') {
+		return false;
+	}
 
 	return (
-		noun === 'task' &&
-		TASK_OWN_VERBS.has(verb ?? '') &&
-		args.some((arg) => TASK_OWN_FLAGS.some((flag) => arg === flag || arg.startsWith(`${flag}=`)))
+		TASK_CLAIM_VERBS.has(verb) ||
+		(TASK_FLAGGED_VERBS.has(verb) &&
+			args.some((arg) => TASK_OWN_FLAGS.some((flag) => arg === flag || arg.startsWith(`${flag}=`))))
 	);
 };
 
-// What would run with CREW_TASK unset or replaced, and so outside the task's rules: an assignment,
-// unset, env -u, or env with an emptied environment.
+const isTaskAssignment = (word: string): boolean => word.startsWith(`${TASK_ENV}=`);
+const isAssignment = (word: string): boolean => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word);
+// Wrappers before the command word: `sudo env -u …` is still env.
+const COMMAND_WRAPPERS = new Set(['sudo', 'command', 'exec']);
+
+// env's own options up to the command it runs: one that unsets CREW_TASK, empties the environment
+// or sets CREW_TASK anew.
+const isEnvOverride = (args: string[]): boolean => {
+	for (let at = 0; at < args.length; at++) {
+		const arg = args[at] as string;
+
+		if (
+			arg === '-i' ||
+			arg === '--ignore-environment' ||
+			arg === '-' ||
+			arg === `-u${TASK_ENV}` ||
+			arg === `--unset=${TASK_ENV}` ||
+			((arg === '-u' || arg === '--unset') && args[at + 1] === TASK_ENV) ||
+			isTaskAssignment(arg)
+		) {
+			return true;
+		}
+
+		if (!arg.startsWith('-') && !isAssignment(arg)) {
+			return false;
+		}
+	}
+
+	return false;
+};
+
+// What would run with CREW_TASK unset or replaced, and so outside the task's rules: CREW_TASK= as an
+// assignment ahead of a command (or alone, or exported), unset CREW_TASK, or env unsetting or
+// emptying it. Only as the shell reads a command: a word in a grep pattern or a file name is not one.
 const isTaskEnvOverride = (part: string): boolean => {
 	const words = part
 		.split(/\s+/)
 		.filter(Boolean)
 		.map((word) => word.replace(/^['"(]+|['")]+$/g, ''));
+	let at = 0;
 
-	return words.some((word, at) => {
-		const before = words[at - 1];
+	while (at < words.length && isAssignment(words[at] as string)) {
+		if (isTaskAssignment(words[at] as string)) {
+			return true;
+		}
 
-		return (
-			word.startsWith(`${TASK_ENV}=`) ||
-			word === `--unset=${TASK_ENV}` ||
-			word === `-u${TASK_ENV}` ||
-			(word === TASK_ENV &&
-				(words.includes('unset') || before === '-u' || before === '--unset' || before === '-n')) ||
-			(words.includes('env') && (word === '-i' || word === '--ignore-environment' || word === '-'))
-		);
-	});
+		at++;
+	}
+
+	while (at < words.length && COMMAND_WRAPPERS.has(words[at] as string)) {
+		at++;
+	}
+
+	const [command = '', ...args] = words.slice(at);
+
+	// sh -c "unset CREW_TASK; …": the command inside (already split at its separators).
+	if (SHELLS.has(command.split('/').pop() ?? '')) {
+		const inside = args.findIndex((word) => /^-[a-z]*c[a-z]*$/.test(word));
+
+		return inside >= 0 && isTaskEnvOverride(args.slice(inside + 1).join(' '));
+	}
+
+	switch (command) {
+		case 'env':
+			return isEnvOverride(args);
+		case 'unset':
+			return args.includes(TASK_ENV);
+		case 'export':
+			return args.some(isTaskAssignment);
+		default:
+			return false;
+	}
 };
 
 // Why a task session may not run a Bash command, or null when it may: installs, dev servers and

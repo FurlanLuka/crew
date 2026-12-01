@@ -1,9 +1,10 @@
 {
-	"note": "The one set of limits on a task's text, enforced by crew (crew/cmd_task.go: task add|set refuse what is over, a title or fact has no newline) and read by Voice OS for what crosses machines (voiceos/src/remote/protocol.ts taskSchema, the Set up command schema). task.ReportTitle truncates to title.",
+	"note": "The one set of limits on a task's text, enforced by crew (crew/cmd_task.go: task add|set refuse what is over, a title or fact has no newline) and read by Voice OS for what crosses machines (voiceos/src/remote/protocol.ts taskSchema, the Set up command schema). task.ReportTitle truncates to title. A tool's name (crew/internal/tool MaxName, the tool sheet and the tool_add/tool_set schema) is at most toolName; its prompt becomes a task body.",
 	"title": 200,
 	"summary": 1000,
 	"body": 20000,
 	"factLabel": 40,
 	"factValue": 300,
-	"facts": 20
+	"facts": 20,
+	"toolName": 40
 }

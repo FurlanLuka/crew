@@ -12,6 +12,7 @@ import {
 	type SlashCommand,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { Observation, SdkMode, SessionCommand, SessionModel } from '../shared/protocol.js';
+import { randomUUID } from 'node:crypto';
 import { createLogger } from '../log.js';
 import { readGuardedCommand } from '../state/commands.js';
 import { createMapContext, mapMessage, readDenial, type RawMessage } from './events.js';
@@ -75,10 +76,12 @@ class InputChannel implements AsyncIterable<SDKUserMessage> {
 	private isClosed = false;
 
 	push(text: string): void {
+		// Its own id: the turn that answers it names it, so a task knows which sends are answered.
 		const message: SDKUserMessage = {
 			type: 'user',
 			message: { role: 'user', content: text },
 			parent_tool_use_id: null,
+			uuid: randomUUID(),
 		};
 
 		if (this.waiting) {

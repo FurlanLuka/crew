@@ -464,7 +464,7 @@ the same closing never twice) and marks it delivered (`task set --reported`).
 ```
 crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]
                                                                    <ref>#<n>\t<status>\t<title>   --json: the task
-crew task ls [<ref>] [--all]                                       <ref>#<n>\t<status|closed>\t<title>\t<summary|->   --json: [task]
+crew task ls [<project>[/<workstream>]] [--all]                    <ref>#<n>\t<status|closed>\t<title>\t<summary|->   --json: [task]
 crew task show <ref>#<n>                                           <ref>#<n>  <title> and its status block
 crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported] [--attached=<pid>|--detached]
                                                                    Updated <ref>#<n>: <status>   (a closed task takes --reported / --detached alone)

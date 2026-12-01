@@ -129,12 +129,26 @@ func renameAllowed(ws *Workspace, members []WorkspaceProject, from, to Ref) erro
 	if err := refuseRunningTasks(from); err != nil {
 		return err
 	}
-	// Both files there is a leftover under the new name that the move would
-	// replace; the new one alone is an earlier rename's, moved and resumed.
-	if fileExists(task.Path(to.Slug())) && fileExists(task.Path(from.Slug())) {
-		return fmt.Errorf("%s already has tasks on record (%s) — a removed workstream's; move it aside first", to, task.Path(to.Slug()))
+	if err := refuseLeftoverTasks(from, to); err != nil {
+		return err
 	}
 	return nil
+}
+
+// refuseLeftoverTasks refuses a rename onto a task file that is not this
+// rename's own: only a file Move marked as moved from `from` is a resumed
+// rename. Anything else — a removed workstream's tasks, an unreadable file —
+// would be adopted by the renamed workstream.
+func refuseLeftoverTasks(from, to Ref) error {
+	path := task.Path(to.Slug())
+	if !fileExists(path) {
+		return nil
+	}
+	f, err := task.Load(to.Slug())
+	if err == nil && f.MovedFrom == from.Slug() {
+		return nil
+	}
+	return fmt.Errorf("%s already has tasks on record (%s) — not this workstream's; move it aside first", to, path)
 }
 
 // dirState is what the two directories say about the rename.
@@ -187,6 +201,7 @@ func moveSlugArtifacts(from, to Ref) {
 	if err := task.Move(from.Slug(), to.Slug()); err != nil {
 		debug.Log("task", "rename: tasks of %s not moved: %v", from, err)
 	}
+	renameTaskRefs(from, to)
 	for _, ref := range []Ref{from, to} {
 		os.Remove(dev.RoutesFilePath(ref.Slug()))
 		os.Remove(PromptFilePath(ref))

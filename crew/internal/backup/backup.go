@@ -168,8 +168,11 @@ func claimID(base string) (string, error) {
 	if err := os.MkdirAll(Dir(), 0o700); err != nil {
 		return "", err
 	}
-	id := base
-	for i := 2; i <= 100; i++ {
+	for i := 1; i <= maxSameSecond; i++ {
+		id := base
+		if i > 1 {
+			id = fmt.Sprintf("%s-%d", base, i)
+		}
 		err := os.Mkdir(filepath.Join(Dir(), id), 0o700)
 		if err == nil {
 			return id, nil
@@ -177,10 +180,13 @@ func claimID(base string) (string, error) {
 		if !errors.Is(err, fs.ErrExist) {
 			return "", err
 		}
-		id = fmt.Sprintf("%s-%d", base, i)
 	}
 	return "", fmt.Errorf("no free backup id for %s under %s", base, Dir())
 }
+
+// maxSameSecond is how many backups one second may hold: base, base-2 …
+// base-100.
+const maxSameSecond = 100
 
 // List is every finished backup, newest first.
 func List() ([]Manifest, error) {

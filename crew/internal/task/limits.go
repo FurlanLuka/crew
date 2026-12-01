@@ -52,6 +52,9 @@ func oneLine(what, s string, limit int) error {
 
 func units(s string) int { return len(utf16.Encode([]rune(s))) }
 
+// Length is s's length as the limits count it: UTF-16 units.
+func Length(s string) int { return units(s) }
+
 // truncate cuts s to at most limit UTF-16 units, an ellipsis last when cut.
 func truncate(s string, limit int) string {
 	if units(s) <= limit {

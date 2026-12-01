@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import { readTaskReply } from './task-claims.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { configureLog } from '../log.js';
+import { TaskClaims, readTaskReply } from './task-claims.js';
+
+configureLog({ quiet: true });
 
 describe('readTaskReply', () => {
 	const task = { n: 3, id: 'a1b2c3', title: 'Fix the cart total', run: { id: 'r1' } };
@@ -18,5 +24,37 @@ describe('readTaskReply', () => {
 		],
 	])('%s', (_, result, reply) => {
 		expect(readTaskReply(result)).toEqual(reply as never);
+	});
+});
+
+describe('TaskClaims', () => {
+	it('a claim crew refuses again mid-session → no words run without one: not those waiting, not the next', async () => {
+		const REF = 'store-front/main#3';
+		const stopped: string[] = [];
+		const claims = new TaskClaims({
+			runCrew: async (args) =>
+				args[1] === 'start'
+					? { code: 1, stdout: '', stderr: 'Error: task 3 not started: 3 runs, its limit\n' }
+					: { code: 0, stdout: '', stderr: '' },
+			emit: () => undefined,
+			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-claims-')), 'sessions.json'),
+			// The stop is the manager's: until it lands, the worker is still there to send to.
+			stopSession: (ref) => void stopped.push(ref),
+			releaseRetryMs: [],
+		});
+		const delivered: string[] = [];
+		const send = (text: string) =>
+			claims.send(
+				REF,
+				() => void delivered.push(text),
+				() => true,
+			);
+
+		claims.opened(REF, { isIdle: true, costTotal: 0 });
+		await send('first');
+		await send('second');
+
+		expect(stopped).toEqual([REF]);
+		expect(delivered).toEqual([]);
 	});
 });

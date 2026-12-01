@@ -36,12 +36,12 @@ export interface FakeQueryParams {
 	// A message containing these words ends its turn at the run's maxBudgetUsd.
 	budgetStopOn?: string;
 	// A message containing these words gets no turn of its own: Claude Code folds it into the next
-	// message's, one result for both, saying nothing is left queued.
+	// message's, one result naming both.
 	foldOn?: string;
 }
 
 interface FakeQueryCall {
-	prompt: AsyncIterable<{ message: { content: string } }>;
+	prompt: AsyncIterable<{ message: { content: string }; uuid?: string }>;
 	options: {
 		abortController: AbortController;
 		cwd: string;
@@ -134,14 +134,18 @@ export const createFakeQuery = ({
 			// Nothing is waiting yet.
 		};
 
-		let isFolding = false;
+		// The sends the next result answers, by their ids: as Claude Code's user_message_uuids.
+		let answering: string[] = [];
 
 		void (async () => {
 			for await (const message of call.prompt) {
 				sent.push(message.message.content);
 
+				if (message.uuid) {
+					answering.push(message.uuid);
+				}
+
 				if (foldOn && message.message.content.includes(foldOn)) {
-					isFolding = true;
 					continue;
 				}
 
@@ -170,9 +174,11 @@ export const createFakeQuery = ({
 								: 'success',
 						result: 'ok',
 						total_cost_usd: total,
-						...(isFolding ? { queued_turn_count: 0 } : {}),
+						// What it holds for later turns: never a send it has not read yet.
+						queued_turn_count: 0,
+						...(answering.length ? { user_message_uuids: answering } : {}),
 					});
-					isFolding = false;
+					answering = [];
 				}
 
 				wake();

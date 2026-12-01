@@ -80,7 +80,22 @@ var ownedFlags = []struct{ flag, what string }{
 	{"spent-run", "spend"},
 	{"about", "reports"},
 	{"reported", "reports"},
-	{"attached", "session"},
+	{"attached", "open session"},
+	{"detached", "open session"},
+	{"session", "session"},
+}
+
+// voiceOSCommands are crew task's claims, which only Voice OS makes: a task
+// session starting or stopping a run would fake its own claim.
+var voiceOSCommands = map[string]bool{"start": true, "stop": true}
+
+// taskCommandRefusal refuses, under CREW_TASK, a crew task command only
+// Voice OS runs. Pure.
+func taskCommandRefusal(sub string, inTask bool) error {
+	if inTask && voiceOSCommands[sub] {
+		return fmt.Errorf("crew task %s is Voice OS's — a task cannot claim or release its own runs", sub)
+	}
+	return nil
 }
 
 // taskSetRefusal refuses, under CREW_TASK, a flag a task may not set on

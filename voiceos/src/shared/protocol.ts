@@ -909,6 +909,9 @@ export type Observation =
 			// The sends Claude Code still holds for later turns (queued_turn_count): 0 when none is left,
 			// however many sends this turn answered.
 			queuedSends?: number;
+			// How many of Voice OS's sends this turn answered (user_message_uuids): one, or more when
+			// Claude Code folded queued ones in. Absent from older producers.
+			answeredSends?: number;
 			turnId?: string;
 			head?: string | null;
 	  }

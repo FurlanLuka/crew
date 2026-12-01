@@ -1410,7 +1410,8 @@ describe('a task session', () => {
 			DETACHED,
 		]);
 		expect(harness.store.state.sessions[TASK]?.status).toBe('stopped');
-		expect(harness.released).toEqual([TASK, TASK, TASK]);
+		// Only the release after its worker stopped is the one a close waits for.
+		expect(harness.released).toEqual([TASK]);
 	});
 
 	it('a resumed conversation → its total goes on from the last run, and only what this run adds is its spend', async () => {
@@ -1634,7 +1635,14 @@ describe('a task session', () => {
 		expect(closes).toEqual([{ calls: 1 }]);
 	});
 
-	it("closed from the page while it runs → stopped and marked closed first, so crew's refusal of a close under an open session never meets it", async () => {
+	// A task session over the fake crew: crew's own refusal of a close while the session is open,
+	// the page's close through Set up's door. answer: a call held or refused before the fake runs it.
+	const createClosingHarness = ({
+		answer,
+		...params
+	}: Omit<TaskHarnessParams, 'answer'> & {
+		answer?: (args: string[]) => Promise<CrewAnswer | undefined> | CrewAnswer | undefined;
+	} = {}) => {
 		const crew = createFakeCrew({ seed: 'empty' });
 		const local = crew.machines[LOCAL_MACHINE] as FakeMachine;
 
@@ -1642,7 +1650,10 @@ describe('a task session', () => {
 			{ ...(claimed as TaskInfo), status: 'not_started', rounds: { count: 0 } },
 		];
 
-		const harness = createTaskHarness({ holdTurns: true, answer: crew.runTaskArgv });
+		const harness = createTaskHarness({
+			...params,
+			answer: async (args) => (await answer?.(args)) ?? crew.runTaskArgv(args),
+		});
 
 		harness.store.onEffect(
 			createTaskEffects({
@@ -1651,20 +1662,123 @@ describe('a task session', () => {
 				listTools: async () => [],
 			}),
 		);
+
+		const settle = async () => {
+			for (let tick = 0; tick < 4; tick++) {
+				await waitTick();
+			}
+		};
+
+		return { harness, crew, task: () => local.tasks[STORE]?.[0], settle };
+	};
+
+	it("closed from the page while it runs → stopped and marked closed first, so crew's refusal of a close under an open session never meets it", async () => {
+		const { harness, crew, task, settle } = createClosingHarness({ holdTurns: true });
+
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
 		await waitTick();
 
 		// Open in Voice OS: crew itself would refuse a close now.
-		expect(local.tasks[STORE]?.[0]?.attached).toBe(4242);
+		expect(task()?.attached).toBe(4242);
 		expect(await crew.runTaskArgv(['task', 'close', TASK])).toMatchObject({ code: 1 });
 
 		harness.store.dispatch({ type: 'task_close', ref: TASK });
+		await settle();
+
+		expect(task()).toMatchObject({ closed: expect.any(String) });
+		expect(task()?.attached).toBeUndefined();
+		expect(task()?.run).toBeUndefined();
+	});
+
+	it('closed while its idle release is still on its way → the close waits for the release after its worker stopped, never the idle one', async () => {
+		const gate = Promise.withResolvers<void>();
+		const { harness, task, settle } = createClosingHarness({
+			answer: async (args) => {
+				if (args.includes('--idle')) {
+					await gate.promise;
+				}
+
+				return undefined;
+			},
+		});
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
 		await waitTick();
+		harness.store.dispatch({ type: 'task_close', ref: TASK });
+		await waitTick();
+		gate.resolve();
+		await settle();
+
+		expect(task()).toMatchObject({ closed: expect.any(String) });
+		expect(
+			harness.store.state.sessions[TASK]?.stream.some(
+				(item) => item.kind === 'notice' && item.text.includes('session open'),
+			),
+		).toBe(false);
+	});
+
+	it('crew refuses --detached once → tried again, and the close goes through', async () => {
+		let refusals = 1;
+		const { harness, task, settle } = createClosingHarness({
+			holdTurns: true,
+			answer: (args) =>
+				args.includes('--detached') && refusals-- > 0
+					? { code: 1, stdout: '', stderr: 'Error: task file locked\n' }
+					: undefined,
+		});
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.store.dispatch({ type: 'task_close', ref: TASK });
+		await settle();
+
+		expect(task()).toMatchObject({ closed: expect.any(String) });
+	});
+
+	it('crew keeps refusing --detached → the next start of that task clears the stale mark before marking it open again', async () => {
+		let refusals = 3;
+		const { harness, settle } = createClosingHarness({
+			holdTurns: true,
+			answer: (args) =>
+				args.includes('--detached') && refusals-- > 0
+					? { code: 1, stdout: '', stderr: 'Error: task file locked\n' }
+					: undefined,
+		});
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.store.dispatch({ type: 'task_stop', ref: TASK });
+		await settle();
+		harness.crewCalls.length = 0;
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await settle();
+
+		const marks = harness.crewCalls.filter(
+			(args) => args[3] === DETACHED[3] || args[3] === ATTACHED[3],
+		);
+
+		expect(marks.slice(0, 2)).toEqual([DETACHED, ATTACHED]);
+		harness.manager.stopAll();
+	});
+
+	it("a send pushed but not read when a turn ends (Claude Code's queue says 0) → the claim stays until that send is answered too", async () => {
+		const harness = createTaskHarness();
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+		harness.crewCalls.length = 0;
+
+		void harness.manager.handle({ type: 'worker_send', ref: TASK, text: 'one' });
+		void harness.manager.handle({ type: 'worker_send', ref: TASK, text: 'two' });
 		await waitTick();
 
-		expect(local.tasks[STORE]?.[0]).toMatchObject({ closed: expect.any(String) });
-		expect(local.tasks[STORE]?.[0]?.attached).toBeUndefined();
-		expect(local.tasks[STORE]?.[0]?.run).toBeUndefined();
+		// Both turns' spend under the claim, then one release.
+		expect(harness.crewCalls.slice(1)).toEqual([
+			['task', 'set', TASK, '--spent-run=0.4'],
+			['task', 'set', TASK, '--spent-run=0.8'],
+			['task', 'stop', TASK, '--idle', '--run=r2'],
+		]);
+		harness.manager.stopAll();
 	});
 
 	it('its turn ends idle → the claim released (--idle), so crew can close it; the next words claim again before Claude reads them', async () => {
@@ -1678,7 +1792,8 @@ describe('a task session', () => {
 		await waitTick();
 
 		expect(harness.crewCalls.at(-1)).toEqual(['task', 'stop', TASK, '--idle', '--run=r1']);
-		expect(harness.released).toEqual([TASK]);
+		// Between turns: no close waits on this release, its session is still open.
+		expect(harness.released).toEqual([]);
 		expect(harness.manager.listRunning()).toEqual([TASK]);
 
 		harness.store.dispatch({ type: 'send', ref: TASK, text: 'and the tests' });

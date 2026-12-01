@@ -262,6 +262,28 @@ func (e Edit) onlyBookkeeping() bool {
 		rest.RoundsLimit == nil && rest.SpentRun == nil && rest.Attached == nil
 }
 
+// checkEdit holds what the edit changes to the limits, and only that: text an
+// older build stored over them must not refuse a status, a spend or a mark.
+func checkEdit(e Edit, next Task) error {
+	var title, summary, body string
+	if e.Title != nil {
+		title = strings.TrimSpace(*e.Title)
+	}
+	if e.Summary != nil {
+		summary = *e.Summary
+	}
+	if e.Body != nil {
+		body = *e.Body
+	}
+	if err := CheckText(title, summary, body, e.Facts); err != nil {
+		return err
+	}
+	if len(e.Facts) > 0 && len(next.Facts) > Limits.Facts {
+		return fmt.Errorf("%d facts — at most %d", len(next.Facts), Limits.Facts)
+	}
+	return nil
+}
+
 // Apply makes one edit, whole or not at all: a closed task takes only the
 // bookkeeping (reported, detached) and refuses anything more, and text over
 // the limits is refused after the change is made. Pure.
@@ -313,7 +335,7 @@ func Apply(t *Task, e Edit, now time.Time) error {
 	if e.Reported {
 		MarkReported(&next)
 	}
-	if err := CheckText(next.Title, next.Summary, next.Body, next.Facts); err != nil {
+	if err := checkEdit(e, next); err != nil {
 		return err
 	}
 	next.Updated = now

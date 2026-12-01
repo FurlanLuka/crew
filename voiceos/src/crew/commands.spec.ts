@@ -398,6 +398,17 @@ describe('parseSetupCommand', () => {
 			expect(refused(withField(over))).not.toBeNull();
 		});
 
+		it("a tool's name is a button label (toolName); its prompt a task's body, since a tool runs as a task", () => {
+			const at = { name: text(LIMITS.toolName), prompt: text(LIMITS.body) };
+
+			expect(refused({ type: 'tool_add', ...at })).toBeNull();
+			expect(refused({ type: 'tool_set', id: 'a1', ...at })).toBeNull();
+			expect(refused({ type: 'tool_add', ...at, name: text(LIMITS.toolName + 1) })).not.toBeNull();
+			expect(refused({ type: 'tool_add', ...at, prompt: text(LIMITS.body + 1) })).not.toBeNull();
+			expect(refused({ type: 'tool_set', id: 'a1', name: text(LIMITS.toolName + 1) })).not.toBeNull();
+			expect(refused({ type: 'tool_set', id: 'a1', prompt: text(LIMITS.body + 1) })).not.toBeNull();
+		});
+
 		it('the limits are the ones Voice OS reads for what crosses machines', () => {
 			expect<Record<string, number>>(TASK_LIMITS).toEqual(LIMITS);
 		});

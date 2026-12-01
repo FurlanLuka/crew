@@ -109,6 +109,7 @@ describe('searchFiles', () => {
 	it('a listing over two hundred files → the first two hundred and a line saying it stopped', async () => {
 		const { cwd, roots } = makeTree();
 		mkdirSync(join(cwd, 'many'));
+
 		for (let index = 0; index < 210; index++) {
 			writeFileSync(join(cwd, 'many', `f${index}.txt`), '');
 		}

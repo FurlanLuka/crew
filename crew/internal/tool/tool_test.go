@@ -1,6 +1,9 @@
 package tool
 
 import (
+	"encoding/json"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
@@ -45,5 +48,34 @@ func TestTools(t *testing.T) {
 	}
 	if list, _ := List(); len(list) != 1 || list[0].Name != "Logs" {
 		t.Errorf("left %+v", list)
+	}
+}
+
+// A tool fits the task it becomes when run as one: the shared limits.
+func TestLimits_FitATask(t *testing.T) {
+	data, err := os.ReadFile("../../../voiceos/test/fixtures/shared/task-limits.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct{ Title, Body, ToolName int }
+	json.Unmarshal(data, &f)
+	if MaxName != f.ToolName || MaxName > f.Title || MaxPrompt != f.Body {
+		t.Errorf("name %d (title %d), prompt %d (body %d)", MaxName, f.Title, MaxPrompt, f.Body)
+	}
+	saved := config.ConfigDir
+	config.ConfigDir = t.TempDir()
+	t.Cleanup(func() { config.ConfigDir = saved })
+	if _, err := Add("Long", strings.Repeat("x", f.Body+1)); err == nil || !strings.Contains(err.Error(), "at most 20000") {
+		t.Errorf("add: %v", err)
+	}
+	if _, err := Add("a\nb", "p"); err == nil {
+		t.Error("a two-line name was added")
+	}
+	if _, err := Add("Ok", strings.Repeat("x", f.Body)); err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("y", f.Body+1)
+	if _, err := Set("Ok", nil, &long, nil); err == nil {
+		t.Error("set took an over-limit prompt")
 	}
 }

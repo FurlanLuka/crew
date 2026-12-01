@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { run, worktree } from '../../test/support/reduce.js';
 import type { Input, State, WorktreeInfo } from '../shared/protocol.js';
-import type { TaskInfo } from '../shared/tasks.js';
+import { TASK_LIMITS, type TaskInfo } from '../shared/tasks.js';
+import { parseSetupCommand } from '../crew/commands.js';
 import type { Effect } from './reducer.js';
 import { HAND_NOTE, REPORT_RETRY_MS, readAddedTaskRef } from './tasks.js';
 
@@ -453,6 +454,17 @@ describe('a report owed to another machine', () => {
 
 		expect(reportEffects(run([listed([], [local])], { start: base() }).effects)).toEqual([]);
 		expect(reportEffects(run([listed([], [delivered])], { start: base() }).effects)).toEqual([]);
+	});
+
+	it("a long title → the report's title cut to crew's limit with an ellipsis, so crew takes it", () => {
+		const long = { ...owed, title: 't'.repeat(190) };
+		const [report] = reportEffects(run([listed([], [long])], { start: base() }).effects);
+		const title = report?.command.type === 'task_add' ? report.command.title : '';
+
+		expect(title).toHaveLength(TASK_LIMITS.title);
+		expect(title.startsWith(`${REMOTE}#4: ttt`)).toBe(true);
+		expect(title.endsWith('…')).toBe(true);
+		expect(parseSetupCommand(report?.command).ok).toBe(true);
 	});
 
 	it('from one remote to another (vm1 to vm2) → left on vm2, about the closed one as vm1:<ref>#<n>', () => {

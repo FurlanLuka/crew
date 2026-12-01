@@ -1102,10 +1102,10 @@ crew task add store-front/main "vm1:search/main#4: Check the logs" --about=vm1:s
 
 ### `crew task ls`
 
-Open tasks of a workstream, or of every workstream on this machine; --all includes closed ones. A run whose process is gone shows as needs_you, interrupted.
+Open tasks of a workstream, of every workstream of a project, or of every workstream on this machine; --all includes closed ones. A run whose process is gone shows as needs_you, interrupted. Over several workstreams a task file that cannot be read is skipped, one stderr line naming it.
 
 ```
-crew task ls [<ref>] [--all]
+crew task ls [<project>[/<workstream>]] [--all]
 ```
 
 Output: `<ref>#<n>\t<status|closed>\t<title>\t<summary|->`
@@ -1114,6 +1114,7 @@ Output: `<ref>#<n>\t<status|closed>\t<title>\t<summary|->`
 
 ```bash
 crew task ls
+crew task ls store-front
 crew task ls store-front/main --all --json
 ```
 
@@ -1239,7 +1240,7 @@ CREW_TASK=store-front/main#3 crew task worktree create < hook.json
 
 ## `crew tool`
 
-Saved prompts. A tool is a name and the prompt it sends; where it runs — the main session or a new task — is picked when it is used, and --last remembers the pick.
+Saved prompts. A tool is a name and the prompt it sends; where it runs — the main session or a new task — is picked when it is used, and --last remembers the pick. A name is one line of at most 40 characters; a prompt at most 20000, what the task it becomes takes as its body.
 
 ### `crew tool add`
 

@@ -58,7 +58,29 @@ export const TASK_LIMITS = {
 	factLabel: 40,
 	factValue: 300,
 	facts: 20,
+	// A tool is a label on a button; its prompt becomes a task body when run as one.
+	toolName: 40,
 } as const;
+
+// Text cut to a limit counted as crew counts it (UTF-16 units, JS's own length), an ellipsis in
+// place of what is cut: crew's truncate. Pure.
+export const truncateTo = (text: string, limit: number): string => {
+	if (text.length <= limit) {
+		return text;
+	}
+
+	let out = '';
+
+	for (const char of text) {
+		if (out.length + char.length > limit - 1) {
+			break;
+		}
+
+		out += char;
+	}
+
+	return `${out}…`;
+};
 
 export type ToolWhere = 'main' | 'task';
 

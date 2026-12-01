@@ -427,20 +427,50 @@ func TestAttachedTask_RefusesCloseRemovalAndRename(t *testing.T) {
 }
 
 // A rename never lands on a task file another workstream left at the new
-// name; a running task refuses it too.
+// name — whether or not the renamed one has tasks; a file the rename itself
+// moved there (a resumed rename) is its own.
 func TestRename_RefusesTaskFileAtTheNewName(t *testing.T) {
 	_, other := taskStream(t)
-	addTask(t, other, "mine")
 	stale := Ref{Workspace: "ws", Worktree: "renamed"}
 	task.Update(stale.Slug(), func(f *task.File) error {
 		f.Tasks = append(f.Tasks, task.Task{ID: "abcdef", N: 1, Title: "left behind"})
 		return nil
 	})
 	if _, _, err := RenameWorktree(other, "renamed"); err == nil || !strings.Contains(err.Error(), "already has tasks") {
+		t.Errorf("rename with no tasks of its own: %v", err)
+	}
+	addTask(t, other, "mine")
+	if _, _, err := RenameWorktree(other, "renamed"); err == nil || !strings.Contains(err.Error(), "already has tasks") {
 		t.Errorf("rename: %v", err)
 	}
 	if tasks, _ := ListTasks(other); len(tasks) != 1 || tasks[0].Title != "mine" {
 		t.Errorf("tasks moved: %+v", tasks)
+	}
+	// What a rename stopped after the move leaves: its own file, marked.
+	os.Remove(task.Path(stale.Slug()))
+	if err := task.Move(other.Slug(), stale.Slug()); err != nil {
+		t.Fatal(err)
+	}
+	if err := refuseLeftoverTasks(other, stale); err != nil {
+		t.Errorf("a resumed rename refused: %v", err)
+	}
+}
+
+// A rename carries the reports owed to the workstream: a task elsewhere that
+// it opened reports to the new name when it closes.
+func TestRename_ReportsFollowTheNewName(t *testing.T) {
+	main, other := taskStream(t)
+	tk, _ := AddTask(main, NewTask{Title: "Check", From: other.String() + "#1"})
+	to, _, err := RenameWorktree(other, "renamed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown, _ := ShowTask(TaskRef{Ref: main, N: tk.N}); shown.From != to.String()+"#1" {
+		t.Fatalf("from = %s", shown.From)
+	}
+	res, err := CloseTask(TaskRef{Ref: main, N: tk.N})
+	if err != nil || res.Reported != to.String() || res.Undelivered != "" {
+		t.Errorf("%+v %v", res, err)
 	}
 }
 

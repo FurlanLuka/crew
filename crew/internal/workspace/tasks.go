@@ -583,6 +583,38 @@ func sessionOpenError(names ...string) error {
 	return fmt.Errorf("%s %s open in Voice OS — stop it there first", strings.Join(names, ", "), verb)
 }
 
+// renameTaskRefs points every local task that names a renamed workstream —
+// its sender, the report it owes, the task a report is of — at the new
+// name, each file under its own lock; else a report owed to it would find
+// its sender gone. A file only read: one with nothing to change is never
+// written.
+func renameTaskRefs(from, to Ref) {
+	for _, slug := range task.Slugs() {
+		f, err := task.Load(slug)
+		if err != nil || !namesRef(f, from) {
+			continue
+		}
+		err = task.Update(slug, func(f *task.File) error {
+			for i := range f.Tasks {
+				task.RenameRefs(&f.Tasks[i], from.String(), to.String())
+			}
+			return nil
+		})
+		if err != nil {
+			debug.Log("task", "rename: tasks of %s still name %s: %v", slug, from, err)
+		}
+	}
+}
+
+func namesRef(f *task.File, ref Ref) bool {
+	for _, t := range f.Tasks {
+		if task.NamesRef(t, ref.String()) {
+			return true
+		}
+	}
+	return false
+}
+
 // OpenTasks counts a workstream's tasks that are not closed.
 func OpenTasks(ref Ref) int {
 	f, err := task.Load(ref.Slug())

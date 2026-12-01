@@ -280,7 +280,9 @@ until it restarts.
   is an accepted risk, a nudge and not a boundary: the agent's own session could edit the task file
   directly; nothing crew enforces is built on it. A report is left once per closing (`AboutClosed`,
   `FindReport`); a local sender that is gone settles the report and the close says so. Removing a workstream closes its tasks first (`closeTasksOf`),
-  rename moves the file, `rm repo` refuses while a copy of it exists (`ScratchCopiesOf`),
+  rename moves the file (`task.Move` marks it `moved_from`: a file at the new slug is adopted only
+  when so marked — a resumed rename — never a removed workstream's leftover) and points every local
+  task's `From`/`Report.To`/`About` naming the old ref at the new one (`renameTaskRefs`), `rm repo` refuses while a copy of it exists (`ScratchCopiesOf`),
   housekeeping sweeps task files of gone workstreams and unrecorded copies older than an hour,
   restore trashes every copy. `trash.Put` accepts `config.ScratchDir()`.
 - **Tools** — `internal/tool`: `~/.crew/tools.json` `[{id, name, prompt, last}]`, names unique

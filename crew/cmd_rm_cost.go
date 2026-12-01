@@ -37,6 +37,8 @@ func printRemovalCost(cost workspace.RemovalCost, err error) {
 func costLine(c workspace.CheckoutCost) string {
 	what := fmt.Sprintf("%d uncommitted\t%d commits not on the base\t%s", c.Uncommitted, c.Commits, app.FormatBytes(c.SizeBytes))
 	switch {
+	case c.Unknown != "":
+		what = "unknown — " + c.Unknown + "\t-\t-"
 	case c.Direct:
 		what = "direct — the canonical checkout is kept\t-\t-"
 	case c.Missing:

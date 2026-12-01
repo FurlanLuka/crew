@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
+	"github.com/FurlanLuka/crew/crew/internal/task"
 )
 
 // Where a tool last ran.
@@ -31,8 +32,13 @@ type Tool struct {
 	Last   string `json:"last,omitempty"`
 }
 
-// MaxName keeps a tool's name a label, not a sentence.
+// MaxName keeps a tool's name a label, not a sentence — and within the
+// title of the task it becomes when run as one.
 const MaxName = 40
+
+// MaxPrompt is the body limit of the task a tool becomes when run as one:
+// a longer prompt would be a tool that cannot run there.
+var MaxPrompt = task.Limits.Body
 
 func path() string { return filepath.Join(config.ConfigDir, "tools.json") }
 
@@ -134,10 +140,14 @@ func validate(name, prompt string) error {
 	switch {
 	case strings.TrimSpace(name) == "":
 		return errors.New("a tool needs a name")
-	case len([]rune(name)) > MaxName:
+	case strings.ContainsAny(name, "\r\n"):
+		return errors.New("a tool's name is one line")
+	case task.Length(name) > MaxName:
 		return fmt.Errorf("a tool's name is at most %d characters", MaxName)
 	case strings.TrimSpace(prompt) == "":
 		return errors.New("a tool needs a prompt")
+	case task.Length(prompt) > MaxPrompt:
+		return fmt.Errorf("a tool's prompt is %d characters — at most %d, what a task's body takes", task.Length(prompt), MaxPrompt)
 	}
 	return nil
 }
