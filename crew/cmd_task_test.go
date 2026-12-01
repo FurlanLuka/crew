@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/project"
 	"github.com/FurlanLuka/crew/crew/internal/task"
@@ -131,6 +132,21 @@ func TestTaskRow(t *testing.T) {
 	row := taskRow(taskOut{Ref: "store/main#3", Task: task.Task{N: 3, Title: "Fix the cart", Status: task.NeedsYou}})
 	if row != "store/main#3\tneeds_you\tFix the cart\t-" {
 		t.Errorf("row = %q", row)
+	}
+}
+
+// A handed task's row carries crew's hand-over text, so Voice OS can deliver
+// a hand made from the CLI; an unhanded one carries none.
+func TestOutTask_HandText(t *testing.T) {
+	ref := workspace.Ref{Workspace: "store", Worktree: "main"}
+	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	handed := task.Task{N: 3, Title: "Fix the cart", Status: task.Done, Handed: &now}
+	if got := outTask(ref, handed).HandText; got != task.HandOver("store/main", handed) || got == "" {
+		t.Errorf("hand text = %q", got)
+	}
+	data, _ := json.Marshal(outTask(ref, task.Task{N: 4, Title: "x"}))
+	if strings.Contains(string(data), "hand_text") {
+		t.Errorf("unhanded row: %s", data)
 	}
 }
 

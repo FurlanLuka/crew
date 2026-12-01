@@ -39,6 +39,8 @@ export interface TaskInfo {
 	from?: string;
 	about?: string;
 	handed?: string;
+	// What the hand-over tells the main session (crew's own text), while it is handed.
+	hand_text?: string;
 	report?: { to: string; pending: boolean };
 	created: string;
 	updated: string;

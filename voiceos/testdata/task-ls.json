@@ -38,7 +38,8 @@
     "from": "checkout-api/main",
     "handed": "2026-10-02T10:30:00Z",
     "created": "2026-10-02T09:30:00Z",
-    "updated": "2026-10-02T09:30:00Z"
+    "updated": "2026-10-02T09:30:00Z",
+    "hand_text": "Task store-front/main#3 hands its work over: Fix the cart total\nStatus: Working — found it, writing the test\nPR: #412\nBranch task/a1b2c3 in store-api, store-front — merge it into this checkout, or review it first.\n"
   },
   {
     "ref": "checkout-api/main#1",

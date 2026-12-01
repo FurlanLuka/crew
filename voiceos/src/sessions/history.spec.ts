@@ -4,6 +4,7 @@ import { Store } from '../state/store.js';
 import { convertHistoryToStream, restoreHistory, type TranscriptMessage } from './history.js';
 import { createMediaHooks } from './media.js';
 import { describeAttached } from './attachments.js';
+import { HAND_NOTE } from '../state/tasks.js';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -129,6 +130,28 @@ describe('convertHistoryToStream', () => {
 				now: 0,
 			}),
 		).toEqual([{ id: 'h:a9:0', at, kind: 'text', text: 'All 96.' }]));
+
+	it("a task's hand-over → its From card again, crew's lines kept, the note left out", () =>
+		expect(
+			convertHistoryToStream({
+				messages: [
+					createUserMessage(
+						'u7',
+						`${HAND_NOTE}\n\nTask store-front/main#3 hands its work over: pwd check\nStatus: Done\nBranch task/a1b2c3`,
+					),
+				],
+				ref: 'store-front/main',
+				now: 0,
+			}),
+		).toEqual([
+			{
+				id: 'h:u7',
+				at,
+				kind: 'user',
+				text: 'Task store-front/main#3 hands its work over: pwd check\nStatus: Done\nBranch task/a1b2c3',
+				from: 'task #3',
+			},
+		]));
 
 	it('empty transcript → empty stream', () =>
 		expect(convertHistoryToStream({ messages: [], ref: 'r', now: 0 })).toEqual([]));

@@ -48,6 +48,7 @@ import { isActive, listActiveInOrder, listHeardAsks } from '../shared/active.js'
 const log = createLogger('kernel');
 export const KERNEL_MODEL = 'claude-haiku-4-5';
 const MAX_STEPS = 4;
+const TASK_TOOL_NAMES = new Set(['new_task', 'open_task', 'hand_task', 'close_task', 'run_tool']);
 const OUT_OF_STEPS_NUDGE =
 	'No more tools this turn. In one short sentence, tell the developer what did not work, from the results above. Never say you are still checking or about to do something.';
 const OUT_OF_STEPS_LINE = "Sorry, I couldn't get that done.";
@@ -717,6 +718,11 @@ export class Kernel {
 					ok: result.ok,
 					// Why words were ignored is the first question when a developer says they were lost.
 					...(toolUse.name === 'ignore_words' ? { reason: input.reason } : {}),
+					// A task or tool call: what the model passed and, refused, why. Numbers, title words,
+					// a workstream and a tool name: nothing secret.
+					...(TASK_TOOL_NAMES.has(toolUse.name)
+						? { input, ...(result.ok ? {} : { refused: result.content }) }
+						: {}),
 					...(isBlocked ? { blocked: true } : {}),
 				});
 

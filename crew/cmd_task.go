@@ -35,10 +35,18 @@ const taskUsage = `Usage: crew task add <ref> <title> [--body=<text>|-] [--from=
 type taskOut struct {
 	Ref string `json:"ref"`
 	task.Task
+	// HandText is what a handed task tells its main session (crew task hand's
+	// text): Voice OS delivers a hand-over it finds in the listing, from the
+	// page, a task's own tool or this CLI alike.
+	HandText string `json:"hand_text,omitempty"`
 }
 
 func outTask(ref workspace.Ref, t task.Task) taskOut {
-	return taskOut{Ref: fmt.Sprintf("%s#%d", ref, t.N), Task: t}
+	out := taskOut{Ref: fmt.Sprintf("%s#%d", ref, t.N), Task: t}
+	if t.Handed != nil {
+		out.HandText = task.HandOver(ref.String(), t)
+	}
+	return out
 }
 
 func taskFail(err error) {

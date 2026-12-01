@@ -31,6 +31,7 @@ import { createAsideNarrator, createTurnNarrator, readGitHead } from './narrator
 import { persistView, shouldAnnounceRestart } from './memory/view.js';
 import { persistActive } from './memory/active.js';
 import { persistNames } from './memory/names.js';
+import { persistHands } from './memory/hands.js';
 import { persistModes } from './memory/modes.js';
 import { persistSpeechOff, persistVoiceOff } from './memory/voice-off.js';
 import { persistOnboarded } from './memory/onboarded.js';
@@ -428,6 +429,8 @@ persistModes({ store, file: paths.modesFile });
 // the active sessions of this Mac; a remote's start when its link is up.
 persistActive({ store, file: paths.activeFile, legacyFile: paths.pinnedFile });
 persistNames({ store, file: paths.namesFile });
+// After the first listing: a hand-over made while Voice OS was down (crew task hand) goes now.
+persistHands({ store, file: paths.handsFile });
 const hadSavedView = persistView({ store, file: paths.viewFile });
 
 const pollTimer = setInterval(async () => {

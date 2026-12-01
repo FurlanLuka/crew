@@ -141,15 +141,19 @@ describe('page actions', () => {
 		).toEqual([expect.objectContaining({ command: { type: 'task_stop', ref: `${STORE}#3` } })]);
 	});
 
-	it('task_hand → crew task hand; its text reaches the main session as information, labelled, not the developer’s', () => {
+	const HANDED = '2026-10-02T10:00:00Z';
+	const HAND_TEXT = 'Task store-front/main#3 hands its work over: Fix it\nStatus: Done';
+	const handed = (at = HANDED) => task({ n: 3, status: 'done', handed: at, hand_text: HAND_TEXT });
+	const loaded = (delivered: Record<string, string> = {}, isFresh = false): Input => ({
+		type: 'hands_loaded',
+		delivered,
+		isFresh,
+	});
+
+	it('task_hand → crew task hand, then the listing that shows it handed gives its text to the main session as information, labelled', () => {
 		const start = run(
-			[
-				{ type: 'activate', ref: STORE },
-				{ type: 'session_started', ref: STORE },
-			],
-			{
-				start: base([task({ n: 3 })]),
-			},
+			[{ type: 'activate', ref: STORE }, { type: 'session_started', ref: STORE }, loaded()],
+			{ start: base([task({ n: 3 })]) },
 		).state;
 		const asked = run([{ type: 'task_hand', ref: `${STORE}#3` }], { start });
 
@@ -165,7 +169,7 @@ describe('page actions', () => {
 					id: 'h1',
 					ref: `${STORE}#3`,
 					ok: true,
-					stdout: 'Task store-front/main#3 hands its work over: Fix it\n',
+					stdout: `${HAND_TEXT}\n`,
 					error: null,
 					next: { kind: 'hand', to: STORE },
 				},
@@ -173,26 +177,64 @@ describe('page actions', () => {
 			{ start: asked.state },
 		);
 
-		expect(done.effects).toContainEqual(
+		expect(done.effects).toEqual([{ type: 'refresh_worktrees' }]);
+
+		const relisted = run([listed([handed()])], { start: done.state });
+
+		expect(relisted.effects).toContainEqual(
 			expect.objectContaining({ type: 'worker_send', ref: STORE, note: HAND_NOTE }),
 		);
-		expect(done.state.sessions[STORE]?.stream.at(-1)).toMatchObject({
+		expect(relisted.state.sessions[STORE]?.stream.at(-1)).toMatchObject({
 			kind: 'user',
 			from: 'task #3',
+			text: HAND_TEXT,
 		});
+		expect(relisted.state.handsDelivered).toEqual({ [`${STORE}#3`]: HANDED });
+
+		// Listed again: never given twice.
+		const again = run([listed([handed()])], { start: relisted.state });
+
+		expect(again.state.sessions[STORE]?.queue ?? []).toHaveLength(0);
+		expect(again.effects.some((effect) => effect.type === 'worker_send')).toBe(false);
 	});
 
-	it('a hand-over to a main session that is not active → it waits in its queue; nothing starts it', () => {
-		const { state, effects } = run(
-			[
-				{
-					type: 'task_handed',
-					ref: `${STORE}#3`,
-					text: 'Task store-front/main#3 hands its work over',
-				},
-			],
-			{ start: base([task({ n: 3 })]) },
-		);
+	it('handed from the CLI (crew task hand) → delivered from the listing; handed again later → delivered again', () => {
+		const start = run([loaded()], { start: base() }).state;
+		const first = run([listed([handed()])], { start });
+
+		expect(first.state.sessions[STORE]?.queue[0]).toMatchObject({
+			info: 'task #3',
+			text: HAND_TEXT,
+		});
+
+		const later = run([listed([handed('2026-10-02T11:00:00Z')])], { start: first.state });
+
+		expect(later.state.sessions[STORE]?.queue).toHaveLength(2);
+	});
+
+	it('after a restart → what hands.json says was given is not given again; one handed while Voice OS was down goes', () => {
+		const listedNow = base([handed(), task({ n: 4, handed: HANDED, hand_text: 'Task 4' })]);
+		const restarted = run([loaded({ [`${STORE}#3`]: HANDED })], { start: listedNow });
+
+		expect(restarted.state.sessions[STORE]?.queue.map((message) => message.info)).toEqual([
+			'task #4',
+		]);
+	});
+
+	it('the first start with no hands.json → everything listed counts as given; nothing is delivered', () => {
+		const fresh = run([loaded({}, true)], { start: base([handed()]) });
+
+		expect(fresh.state.sessions[STORE]?.queue ?? []).toHaveLength(0);
+		expect(fresh.state.handsDelivered).toEqual({ [`${STORE}#3`]: HANDED });
+	});
+
+	it("a task's own hand_over tool (task_handed) → the listing delivers it; nothing starts the main session", () => {
+		const start = run([loaded()], { start: base([task({ n: 3 })]) }).state;
+		const told = run([{ type: 'task_handed', ref: `${STORE}#3`, text: HAND_TEXT }], { start });
+
+		expect(told.effects).toEqual([{ type: 'refresh_worktrees' }]);
+
+		const { state, effects } = run([listed([handed()])], { start: told.state });
 
 		expect(effects.some((effect) => effect.type === 'worker_start')).toBe(false);
 		expect(state.sessions[STORE]?.queue[0]).toMatchObject({ info: 'task #3' });

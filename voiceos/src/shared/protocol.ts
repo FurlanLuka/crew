@@ -642,6 +642,10 @@ export interface State {
 	// Reports from a closed task on one machine to a workstream on another, on their way (keys of
 	// shared/tasks.ts readPendingReport): a listing that still shows one pending sends nothing twice.
 	reportsInFlight: { key: string; at: number }[];
+	// Each handed task's hand-over already given to its main session: the task's full ref → its
+	// handed time then. A listing with a newer one delivers it (from the page, a task's tool or the
+	// CLI alike). null until loaded (hands.json): nothing is delivered twice across a restart.
+	handsDelivered: Record<string, string> | null;
 	// What 8.0 changed, said once on its first start (memory/upgrade-notice.ts); null once read.
 	upgradeNotice: string | null;
 }
@@ -1033,7 +1037,10 @@ export type Observation =
 	// The names saved before a restart.
 	| { type: 'names_loaded'; names: Record<string, string> }
 	// The modes saved before a restart; loaded before the active set, so sessions start in theirs.
-	| { type: 'modes_loaded'; modes: Record<string, SessionModeEntry> };
+	| { type: 'modes_loaded'; modes: Record<string, SessionModeEntry> }
+	// The hand-overs delivered before a restart; isFresh: no record yet, so those listed now count
+	// as delivered (they were, by the Voice OS before this one).
+	| { type: 'hands_loaded'; delivered: Record<string, string>; isFresh: boolean };
 
 export type Input = Action | Observation;
 

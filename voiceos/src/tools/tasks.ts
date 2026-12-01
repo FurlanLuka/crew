@@ -17,6 +17,7 @@ import { isTaskClosed, type TaskInfo, type ToolInfo, type ToolWhere } from '../s
 import { normalizeName, resolveRef } from '../router/refs.js';
 import { readLabel, readScreenRef } from '../state/helpers.js';
 import { createLogger } from '../log.js';
+import { toPlainWords } from './session-naming.js';
 import { fail, succeed, type ToolResult } from './results.js';
 import type { ToolContext } from './tools.js';
 
@@ -72,9 +73,37 @@ const listWorkstreams = (state: State): string[] =>
 const joinAlternatives = (names: string[]): string =>
 	names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : (names[0] ?? '');
 
+// A workstream said in full in the words: "qa main", "qa three", "qa/main", or its given name.
+const isSaidIn = (state: State, ref: string, utterance: string): boolean => {
+	const plain = toPlainWords(utterance);
+	const { local } = splitRef(ref);
+	const forms = [toSpokenName(local), local, state.names[ref] ?? ''].filter(Boolean);
+
+	return utterance.trim() !== '' && forms.some((form) => plain.includes(toPlainWords(form)));
+};
+
+// "here", "this one", "the main session" in the developer's own words: the workstream on screen,
+// whatever project the model also passed.
+const SCREEN_WORDS = /\b(?:here|this one|this workstream|the main session)\b/i;
+
+interface ResolveWorkstreamParams {
+	state: State;
+	said: string;
+	// The workstream on screen (a task's screen is its workstream's).
+	screen: string | null;
+	// The workstreams the developer's words name.
+	namedInWords: string[];
+}
+
 // A workstream as said, matched the way session names are ("qa main", "qa/main", its given name),
-// else its project alone when the project has one workstream.
-const resolveWorkstream = (state: State, said: string): Found<string> => {
+// else a project alone: its one workstream, the one on screen when it is the project's, or the one
+// of them the developer's words named. Asked only when none of those settles it.
+const resolveWorkstream = ({
+	state,
+	said,
+	screen,
+	namedInWords,
+}: ResolveWorkstreamParams): Found<string> => {
 	const phrase = readWorkstreamPhrase(said);
 	const workstreams = listWorkstreams(state);
 	const ref = resolveRef(state, phrase, workstreams);
@@ -87,9 +116,18 @@ const resolveWorkstream = (state: State, said: string): Found<string> => {
 	const ofProject = workstreams.filter(
 		(listed) => normalizeName(splitRef(listed).workspace) === wanted,
 	);
+	const inWords = namedInWords.filter((listed) => ofProject.includes(listed));
+	const settled =
+		ofProject.length === 1
+			? ofProject[0]
+			: screen && ofProject.includes(screen)
+				? screen
+				: inWords.length === 1
+					? inWords[0]
+					: undefined;
 
-	if (ofProject.length === 1 && ofProject[0]) {
-		return { ok: true, value: ofProject[0] };
+	if (settled) {
+		return { ok: true, value: settled };
 	}
 
 	if (ofProject.length > 1) {
@@ -106,15 +144,23 @@ const resolveWorkstream = (state: State, said: string): Found<string> => {
 
 // The workstream named in the words, any of them, active or not; else the one on screen (a task's
 // screen is its workstream's). null with nothing named off a session: the caller decides.
-const findWorkstream = (state: State, named: unknown): Found<string | null> => {
+const findWorkstream = (state: State, named: unknown, utterance = ''): Found<string | null> => {
 	const name = readText(named);
-	const screen = readScreenRef(state);
+	const screenRef = readScreenRef(state);
+	const screen = screenRef ? baseRef(screenRef) : null;
 
 	if (!name || SCREEN_PHRASES.has(readWorkstreamPhrase(name))) {
-		return { ok: true, value: screen ? baseRef(screen) : null };
+		return { ok: true, value: screen };
 	}
 
-	return resolveWorkstream(state, name);
+	const namedInWords = listWorkstreams(state).filter((ref) => isSaidIn(state, ref, utterance));
+
+	// "Run the logs tool here" with a project passed beside it: here is the screen's workstream.
+	if (screen && SCREEN_WORDS.test(utterance) && namedInWords.length === 0) {
+		return { ok: true, value: screen };
+	}
+
+	return resolveWorkstream({ state, said: name, screen, namedInWords });
 };
 
 // A question Voice OS asks itself, word for word: the turn ends on it, nothing guessed.
@@ -144,8 +190,12 @@ const describeMatches = (matches: FoundTask[]): string =>
 // The task the words name: by its number ("task 7"), by words of its title ("the logs task"), or,
 // named neither way, the task on screen — unless the words name another workstream, whose task is
 // then asked about. A closed one is found too, so "close task 2" twice says so.
-const findTask = (state: State, input: Record<string, unknown>): Found<FoundTask> => {
-	const named = findWorkstream(state, input.workstream);
+const findTask = (
+	state: State,
+	input: Record<string, unknown>,
+	utterance = '',
+): Found<FoundTask> => {
+	const named = findWorkstream(state, input.workstream, utterance);
 
 	if (!named.ok) {
 		return named;
@@ -279,7 +329,7 @@ export const newTask = logCall('new_task', ({ state, input, toolContext }) => {
 		return fail('A task needs a title: a few words of what the developer asked.');
 	}
 
-	const named = findWorkstream(state, input.workstream);
+	const named = findWorkstream(state, input.workstream, toolContext.utterance);
 
 	if (!named.ok) {
 		return named.result;
@@ -305,7 +355,7 @@ export const newTask = logCall('new_task', ({ state, input, toolContext }) => {
 
 // "Open task 7", "show me the logs task": the task's session on screen.
 export const openTask = logCall('open_task', ({ state, input, toolContext }) => {
-	const found = findTask(state, input);
+	const found = findTask(state, input, toolContext.utterance);
 
 	if (!found.ok) {
 		return found.result;
@@ -329,7 +379,7 @@ export const openTask = logCall('open_task', ({ state, input, toolContext }) => 
 // "Hand the logs task to the main session": crew's hand-over text goes to the workstream's main
 // session as information, never an instruction.
 export const handTask = logCall('hand_task', ({ state, input, toolContext }) => {
-	const found = findTask(state, input);
+	const found = findTask(state, input, toolContext.utterance);
 
 	if (!found.ok) {
 		return found.result;
@@ -354,7 +404,7 @@ export const handTask = logCall('hand_task', ({ state, input, toolContext }) => 
 // asked about first: closing stops its agent, and crew closes it once its run is released. Either
 // way "Closed" is said only when crew has closed it (state/tasks.ts reduceClosed).
 export const closeTask = logCall('close_task', ({ state, input, toolContext }) => {
-	const found = findTask(state, input);
+	const found = findTask(state, input, toolContext.utterance);
 
 	if (!found.ok) {
 		return found.result;
@@ -417,7 +467,7 @@ export const runTool = logCall('run_tool', ({ state, input, toolContext }) => {
 		);
 	}
 
-	const named = findWorkstream(state, input.workstream);
+	const named = findWorkstream(state, input.workstream, toolContext.utterance);
 
 	if (!named.ok) {
 		return named.result;

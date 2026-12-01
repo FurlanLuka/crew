@@ -410,6 +410,57 @@ describe('naming a task by voice', () => {
 		},
 	);
 
+	describe('the kernel passing the project alone ("qa")', () => {
+		const LOGS: ToolInfo = { id: 't2', name: 'Logs', prompt: 'Show the logs.', last: 'main' };
+		const QA_REFS = [STORE, QA, 'qa/three'];
+
+		it('"open task 8 in qa main" on Home → the workstream the words named, never asked', async () => {
+			const convo = createConversation({
+				refs: QA_REFS,
+				view: null,
+				tasks: { [QA]: [task(8, 'Check the pwd page')], 'qa/three': [task(8, 'Other')] },
+			});
+
+			convo.script([toolUse('t1', 'open_task', { number: 8, title: null, workstream: 'qa' })]);
+			await convo.say('open task 8 in qa main');
+
+			expect(convo.store.state.view).toEqual({ kind: 'session', ref: `${QA}#8` });
+		});
+
+		it('"Voice OS, run the Logs tool here" on qa main → qa main, the one on screen', async () => {
+			const convo = createConversation({ refs: QA_REFS, view: QA, tools: [LOGS] });
+			await convo.startSessions(QA);
+
+			convo.script([toolUse('t1', 'run_tool', { tool: 'logs', where: null, workstream: 'qa' })]);
+			await convo.say('Voice OS, run the Logs tool here');
+
+			expect(convo.heard.at(-1)).toBe("Running Logs in qa main's main session.");
+		});
+
+		it('"run the Logs tool here" on another project\'s screen → here wins over the project passed', async () => {
+			const convo = createConversation({ refs: QA_REFS, view: STORE, tools: [LOGS] });
+			await convo.startSessions(STORE);
+
+			convo.script([toolUse('t1', 'run_tool', { tool: 'logs', where: null, workstream: 'qa' })]);
+			await convo.say('run the Logs tool here');
+
+			expect(convo.heard.at(-1)).toBe("Running Logs in store front main's main session.");
+		});
+
+		it('"open task 8 in qa" on Home, nothing more said → asked which of qa\'s workstreams', async () => {
+			const convo = createConversation({
+				refs: QA_REFS,
+				view: null,
+				tasks: { [QA]: [task(8, 'Check the pwd page')] },
+			});
+
+			convo.script([toolUse('t1', 'open_task', { number: 8, title: null, workstream: 'qa' })]);
+			await convo.say('open task 8 in qa');
+
+			expect(convo.heard.at(-1)).toBe("Which of qa's workstreams: qa main or qa three?");
+		});
+	});
+
 	it('out of steps on a tool call → what did not work is said, never the filler between steps', async () => {
 		const convo = createConversation({ refs: WORKSTREAMS, view: null });
 		const attempt = (id: string, workstream: string) =>
@@ -445,6 +496,13 @@ describe('naming a task by voice', () => {
 
 		expect(line).toContain('"cat":"tools"');
 		expect(line).toContain('"workstream":"billing"');
+		// The kernel's own line for the call carries its input and why it was refused too.
+		const kernelLine = readFileSync(file, 'utf8')
+			.split('\n')
+			.find((logged) => logged.includes('"msg":"tool"') && logged.includes('open_task'));
+
+		expect(kernelLine).toContain('"input":{"number":7');
+		expect(kernelLine).toContain('"refused":"No workstream');
 		expect(line).toContain('No workstream \\"billing\\"');
 	});
 });

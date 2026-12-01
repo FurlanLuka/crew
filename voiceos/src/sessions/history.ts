@@ -7,6 +7,7 @@ import { createLogger } from '../log.js';
 import { createMapContext, mapMessage, type MediaHooks, type RawMessage } from './events.js';
 import { createMediaHooks, type ImageSource } from './media.js';
 import { splitAttachedNote, toPastAttachment } from './attachments.js';
+import { HAND_NOTE } from '../state/tasks.js';
 
 const log = createLogger('history');
 
@@ -75,7 +76,8 @@ export const convertHistoryToStream = ({
 			// Harness text is what Claude Code adds to the user's turn that the developer never typed.
 			if (prompt.trim() && !HARNESS_TEXT_PATTERN.test(prompt)) {
 				// The files' note is Voice OS's, never the developer's words: it comes back as chips.
-				const attached = splitAttachedNote(prompt);
+				const handed = readHandOver(prompt);
+				const attached = splitAttachedNote(handed?.text ?? prompt);
 				const { text } = attached;
 				const paths = attached.paths;
 
@@ -84,6 +86,8 @@ export const convertHistoryToStream = ({
 					at,
 					kind: 'user',
 					text,
+					// A task's hand-over comes back as its card, labelled as live, never as the developer's.
+					...(handed ? { from: handed.from } : {}),
 					// The transcript keeps no flag: the retry's own words are what mark it.
 					...(isRetryText(text) ? { isApproval: true as const } : {}),
 					...(paths.length > 0 ? { attachments: paths.map(toPastAttachment) } : {}),
@@ -106,6 +110,19 @@ export const convertHistoryToStream = ({
 	}
 
 	return items.slice(-STREAM_ITEMS_KEPT);
+};
+
+// The transcript keeps the hand-over as Claude read it: Voice OS's note, then crew's text, which
+// opens with the task ("Task store-front/main#3 hands its work over: …").
+const readHandOver = (prompt: string): { text: string; from: string } | null => {
+	if (!prompt.startsWith(HAND_NOTE)) {
+		return null;
+	}
+
+	const text = prompt.slice(HAND_NOTE.length).trim();
+	const n = text.match(/^Task \S*#(\d+)/)?.[1];
+
+	return { text, from: n ? `task #${n}` : 'a task' };
 };
 
 export type LoadTranscript = (sessionId: string, cwd: string) => Promise<TranscriptMessage[]>;

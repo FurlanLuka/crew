@@ -556,8 +556,10 @@ export const reduceCrewTaskDone = (
 		};
 	}
 
+	// The listing that follows shows it handed, and delivers it (deliverListedHands): one path for the
+	// page, a task's own tool and the CLI.
 	if (next.kind === 'hand') {
-		return handTo(state, { from: input.ref, to: next.to, text: input.stdout, stamped });
+		return { state, effects: [{ type: 'refresh_worktrees' }] };
 	}
 
 	if (next.kind === 'start') {
@@ -595,6 +597,58 @@ const reduceClosed = (
 			...refreshAfter(input),
 		],
 	};
+};
+
+// Every hand-over the listing shows that its main session has not had yet: delivered once, the
+// handed time remembered (hands.json) so a restart never gives it again. A main session not listed
+// yet waits for a later listing.
+export const deliverListedHands = (state: State, stamped: Stamped): ReducerResult => {
+	if (state.handsDelivered === null) {
+		return withoutEffects(state);
+	}
+
+	let delivered = state.handsDelivered;
+	let current = state;
+	const effects: Effect[] = [];
+
+	for (const [workstream, tasks] of Object.entries(state.tasks)) {
+		for (const task of tasks) {
+			const ref = toTaskRef(workstream, task.n);
+			const isNew = task.handed !== undefined && task.handed > (delivered[ref] ?? '');
+
+			if (!isNew || !task.handed || !task.hand_text || !current.sessions[workstream]) {
+				continue;
+			}
+
+			const given = handTo(current, { from: ref, to: workstream, text: task.hand_text, stamped });
+
+			current = given.state;
+			effects.push(...given.effects.filter((effect) => effect.type !== 'refresh_worktrees'));
+			delivered = { ...delivered, [ref]: task.handed };
+		}
+	}
+
+	return { state: { ...current, handsDelivered: delivered }, effects };
+};
+
+// Each task's handed time as listed now: what a first start of this version counts as delivered.
+const readListedHands = (state: State): Record<string, string> =>
+	Object.fromEntries(
+		Object.entries(state.tasks).flatMap(([workstream, tasks]) =>
+			tasks.flatMap((task) => (task.handed ? [[toTaskRef(workstream, task.n), task.handed]] : [])),
+		),
+	);
+
+export const reduceHandsLoaded = (
+	state: State,
+	input: Extract<Input, { type: 'hands_loaded' }>,
+	stamped: Stamped,
+): ReducerResult => {
+	const delivered = input.isFresh
+		? { ...readListedHands(state), ...input.delivered }
+		: { ...input.delivered, ...(state.handsDelivered ?? {}) };
+
+	return deliverListedHands({ ...state, handsDelivered: delivered }, stamped);
 };
 
 interface HandToParams {

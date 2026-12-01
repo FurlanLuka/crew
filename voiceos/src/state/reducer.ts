@@ -37,8 +37,9 @@ import {
 	reduceSessionForkSettled,
 } from './session-asks.js';
 import {
+	deliverListedHands,
 	deliverReports,
-	handTo,
+	reduceHandsLoaded,
 	readListedTasks,
 	reduceCrewTaskDone,
 	reduceTaskAction,
@@ -255,6 +256,7 @@ export const createInitialState = (): State => ({
 	tasks: {},
 	tools: [],
 	reportsInFlight: [],
+	handsDelivered: null,
 	upgradeNotice: null,
 });
 
@@ -576,10 +578,15 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 				startAppeared(state, reconcileWorktrees(state, input.worktrees)),
 				stamped,
 			);
-			// Read from the list just applied: a closed task's report owed elsewhere goes now.
+			// Read from the list just applied: a closed task's report owed elsewhere goes now, and a
+			// hand-over not yet given to its main session.
 			const reported = deliverReports(listed.state, stamped.at);
+			const handed = deliverListedHands(reported.state, stamped);
 
-			return { state: reported.state, effects: [...listed.effects, ...reported.effects] };
+			return {
+				state: handed.state,
+				effects: [...listed.effects, ...reported.effects, ...handed.effects],
+			};
 		}
 
 		case 'send':
@@ -1187,8 +1194,11 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 			return withoutEffects({ ...state, upgradeNotice: input.text });
 		case 'crew_task_done':
 			return reduceCrewTaskDone(state, input, stamped);
+		// Delivered from the listing that shows it handed, as every hand-over is.
 		case 'task_handed':
-			return handTo(state, { from: input.ref, to: baseRef(input.ref), text: input.text, stamped });
+			return { state, effects: [{ type: 'refresh_worktrees' }] };
+		case 'hands_loaded':
+			return reduceHandsLoaded(state, input, stamped);
 		case 'task_released':
 			return reduceTaskReleased(state, input, stamped);
 		case 'task_start_refused':
