@@ -318,7 +318,8 @@ until it restarts.
   setup tmux session is alive — `liveSessions`, which for the voice slug adds the server's
   `voice.SessionName`/legacy name — never parsed back from the name), `lock` (no record behind
   it, older than an hour — creation holds the lock before the file exists), `trash`,
-  `prune` (`crew clean` only). `SweepOnStart(args)` in `main` runs it at most hourly
+  `retired` (`voice.RetiredFiles`: the voice-off, speech-off and Discord status files the
+  stripped voice left; `journal/` stays), `prune` (`crew clean` only). `SweepOnStart(args)` in `main` runs it at most hourly
   (stamp `~/.crew/housekeeping.json`), never for `_setup`, `dev _proxy`, `clean`,
   `update` — those, and a start within the hour, get `trash.Sweep` alone; `uninstall`
   gets nothing. `crew clean

@@ -648,3 +648,31 @@ func TestSweep_FinishesAnInterruptedRename(t *testing.T) {
 		t.Errorf("from = %s", f.Tasks[0].From)
 	}
 }
+
+// Voice's state files go once; the journal is the developer's history and stays.
+func TestSweep_RemovesVoiceLeftovers(t *testing.T) {
+	setupTestConfig(t)
+	journal := filepath.Join(voice.Dir(), "journal", "2026-11-30.jsonl")
+	os.MkdirAll(filepath.Dir(journal), 0o755)
+	os.WriteFile(journal, []byte("{}\n"), 0o644)
+	for _, path := range voice.RetiredFiles() {
+		os.WriteFile(path, []byte("{}"), 0o644)
+	}
+
+	removed := paths(Sweep(Options{}), KindRetired)
+
+	if len(removed) != len(voice.RetiredFiles()) {
+		t.Errorf("retired = %v, want %v", removed, voice.RetiredFiles())
+	}
+	for _, path := range voice.RetiredFiles() {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Errorf("%s is still there", path)
+		}
+	}
+	if _, err := os.Stat(journal); err != nil {
+		t.Errorf("journal: %v", err)
+	}
+	if again := paths(Sweep(Options{}), KindRetired); len(again) != 0 {
+		t.Errorf("second sweep = %v, want nothing", again)
+	}
+}

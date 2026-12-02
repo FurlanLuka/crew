@@ -50,6 +50,7 @@ const (
 	KindPrune   Kind = "prune"   // git worktree prune on a pool repo (clean only)
 	KindTasks   Kind = "tasks"   // the task file of a workstream that no longer exists
 	KindScratch Kind = "scratch" // a task's scratch copy no task records
+	KindRetired Kind = "retired" // a file Voice OS's voice wrote that nothing reads now
 )
 
 // Action is one thing the sweep does. Path is what goes — for a check its
@@ -90,6 +91,7 @@ type State struct {
 	TaskFiles []TaskFile // ~/.crew/tasks/<slug>.json
 	Scratch   []Scratch  // ~/.crew/tasks/scratch/<id>
 	Repos     []string   // pool repo paths, for prune
+	Retired   []string   // voice.RetiredFiles that exist
 }
 
 // TaskFile is one workstream's task file: how many of its tasks are open,
@@ -186,6 +188,9 @@ func plan(s State, now time.Time, keep time.Duration) []Action {
 	}
 	for _, repo := range s.Repos {
 		out = append(out, Action{Kind: KindPrune, Path: repo})
+	}
+	for _, path := range s.Retired {
+		out = append(out, Action{Kind: KindRetired, Path: path})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Kind != out[j].Kind {
@@ -290,6 +295,11 @@ func collect(prune bool) State {
 			}
 			path := filepath.Join(config.ScratchDir(), e.Name())
 			s.Scratch = append(s.Scratch, Scratch{Path: path, Recorded: recorded[path], Modified: info.ModTime()})
+		}
+	}
+	for _, path := range voice.RetiredFiles() {
+		if _, err := os.Stat(path); err == nil {
+			s.Retired = append(s.Retired, path)
 		}
 	}
 	if prune {
@@ -401,7 +411,7 @@ func apply(a *Action, dryRun bool) {
 	case KindScratch:
 		_, err = trash.Put(a.Path)
 		trash.Sweep()
-	case KindTasks:
+	case KindTasks, KindRetired:
 		err = os.Remove(a.Path)
 	default:
 		err = os.RemoveAll(a.Path)

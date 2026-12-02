@@ -369,6 +369,24 @@ func TestRemoveDiscord(t *testing.T) {
 	}
 }
 
+// Discord voice's status file outlives the voice it reported on: turning
+// Discord off takes it too.
+func TestRemoveDiscord_TakesTheOldVoiceStatus(t *testing.T) {
+	isolateKeys(t)
+	os.MkdirAll(Dir(), 0o755)
+	os.WriteFile(discordStatusFile(), []byte(`{"connected":true}`), 0o644)
+
+	removed, err := RemoveDiscord()
+
+	if err != nil || len(removed) != 1 || removed[0] != discordStatusFile() {
+		t.Errorf("removed %v %v, want the status file", removed, err)
+	}
+	again, err := RemoveDiscord()
+	if err != nil || len(again) != 0 {
+		t.Errorf("second off: %v %v", again, err)
+	}
+}
+
 func equalRows(a, b [][2]string) bool {
 	if len(a) != len(b) {
 		return false

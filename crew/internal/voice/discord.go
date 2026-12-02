@@ -428,10 +428,11 @@ func describeMessagesChannel(cfg DiscordConfig) string {
 	return "#" + cfg.TextChannelName + " (" + cfg.TextChannel + ")"
 }
 
-// RemoveDiscord drops discord.json and the token; it returns the paths it removed.
+// RemoveDiscord drops discord.json, the token and an old voice status file;
+// it returns the paths it removed.
 func RemoveDiscord() ([]string, error) {
 	removed := []string{}
-	for _, path := range []string{DiscordFile(), KeyPath(DiscordKey)} {
+	for _, path := range []string{DiscordFile(), KeyPath(DiscordKey), discordStatusFile()} {
 		debug.Log("voice", "discord off: rm %s", path)
 		err := os.Remove(path)
 		switch {

@@ -58,6 +58,19 @@ type savedState struct {
 
 func Dir() string { return filepath.Join(config.ConfigDir, "voiceos") }
 
+// discordStatusFile is what Discord voice reported back; nothing writes it since voice went.
+func discordStatusFile() string { return filepath.Join(Dir(), "discord-status.json") }
+
+// RetiredFiles are what Voice OS's voice wrote and nothing reads: housekeeping
+// removes them. journal/ is the developer's history and stays.
+func RetiredFiles() []string {
+	return []string{
+		filepath.Join(Dir(), "voice-off.json"),
+		filepath.Join(Dir(), "speech-off.json"),
+		discordStatusFile(),
+	}
+}
+
 func LogFile() string { return filepath.Join(Dir(), "logs", "voiceos.log") }
 
 // DebugNotesFile and NotesDir live on the main, where Voice OS writes them
