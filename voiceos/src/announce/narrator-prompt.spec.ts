@@ -5,13 +5,8 @@ import {
 	buildNarratorMessage,
 	NARRATOR_SYSTEM,
 	type NarratorOutput,
-} from './prompt.js';
-import {
-	cleanSpokenText,
-	toSpokenName,
-	prefixSessionName,
-	stripSessionName,
-} from '../shared/spoken.js';
+} from './narrator-prompt.js';
+import { cleanSpokenText } from './speech-text.js';
 
 const input = { label: 'store-front/main', asked: 'run the tests', focused: false };
 
@@ -129,32 +124,6 @@ describe('createFallbackNarration', () => {
 			speak: false,
 			needs_user: false,
 		}));
-});
-
-describe('toSpokenName', () => {
-	it('ref → how it is said', () => {
-		expect(toSpokenName('store-front/wrk1')).toBe('store front work 1');
-		expect(toSpokenName('checkout-api/main')).toBe('checkout api main');
-		expect(toSpokenName('qa/main')).toBe('qa main');
-		expect(toSpokenName('voiceos')).toBe('voiceos');
-	});
-	it('prefixSessionName prefixes, and an empty body stays empty', () => {
-		expect(prefixSessionName('store-front/main', 'tests pass.')).toBe(
-			'store front main: tests pass.',
-		);
-		expect(prefixSessionName('store-front/main', '  ')).toBe('');
-		expect(prefixSessionName('store-front/main', 'Asks: push it?')).toBe(
-			'store front main asks: push it?',
-		);
-	});
-});
-
-describe('stripSessionName', () => {
-	it('the session on screen → no name, an "asks" line becomes the question itself', () => {
-		expect(stripSessionName('asks: push the branch now?')).toBe('Push the branch now?');
-		expect(stripSessionName('tests pass.')).toBe('Tests pass.');
-		expect(stripSessionName('  ')).toBe('');
-	});
 });
 
 describe('NARRATOR_SYSTEM', () => {

@@ -9,7 +9,7 @@ import {
 	FOLLOW_UP_SYSTEM,
 	type FollowUpInput,
 	VOICE_LINES_MODEL,
-} from './prompt.js';
+} from './follow-up-prompt.js';
 
 const log = createLogger('voice-lines');
 

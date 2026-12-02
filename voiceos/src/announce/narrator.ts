@@ -10,7 +10,7 @@ import {
 	buildNarratorMessage,
 	type Narration,
 	type NarratorInput,
-} from './prompt.js';
+} from './narrator-prompt.js';
 
 const log = createLogger('narrator');
 

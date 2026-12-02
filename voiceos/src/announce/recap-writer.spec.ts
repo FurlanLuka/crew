@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type Anthropic from '@anthropic-ai/sdk';
 import { configureLog } from '../log.js';
 import type { RecapInput } from './recap.js';
-import { createRecapWriter } from './writer.js';
+import { createRecapWriter } from './recap-writer.js';
 
 configureLog({ quiet: true });
 

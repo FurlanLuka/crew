@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import type Anthropic from '@anthropic-ai/sdk';
 import { configureLog } from '../log.js';
-import type { FollowUpInput } from './prompt.js';
-import { createFallbackWriter, createVoiceLineWriter } from './writer.js';
+import type { FollowUpInput } from './follow-up-prompt.js';
+import { createFallbackWriter, createVoiceLineWriter } from './follow-up-writer.js';
 
 configureLog({ quiet: true });
 

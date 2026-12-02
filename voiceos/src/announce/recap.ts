@@ -1,19 +1,12 @@
-// "Status update": a short spoken recap of what happened, written when the developer asks — over
-// Discord, with no page open, the updates pile up and one recap beats hearing each. Pure: what goes
-// in, the prompt, and the plain line said when no model is at hand.
-import { listActiveInOrder } from '../shared/active.js';
-import type { SessionStatus, State } from '../shared/protocol.js';
-import { stripTags } from '../shared/spoken.js';
-import type { HistoryEntry } from '../tools/tools.js';
-import { describeAskForMeanwhile } from '../state/asks.js';
-import { sayRef } from '../state/helpers.js';
-import { formatAge } from '../state/working.js';
+// "Status update": a short spoken recap of what happened, written when the developer asks: with the
+// updates piled up, one recap beats hearing each. Pure: what goes in, the prompt, and the plain line
+// said when no model is at hand. The caller gathers the sessions; this module never reads state.
+import { stripTags } from './speech-text.js';
+
+export type RecapStatus = 'stopped' | 'starting' | 'idle' | 'running' | 'blocked';
 
 // A few sentences, fast: Haiku. Its latency is what the developer waits through.
 export const RECAP_MODEL = 'claude-haiku-5-5';
-// The turns read per session: older ones in the window add length, not news.
-export const MAX_TURNS_PER_SESSION = 4;
-const MAX_DID_CHARS = 300;
 
 export interface RecapTurn {
 	asked: string | null;
@@ -25,7 +18,7 @@ export interface RecapTurn {
 export interface RecapSession {
 	ref: string;
 	label: string;
-	status: SessionStatus;
+	status: RecapStatus;
 	// What it waits on the developer for, in a few words ("asks: push to main?").
 	waits: string[];
 	// What it said that the developer has not heard yet.
@@ -52,80 +45,6 @@ export const describeWindow = (minutes: number): string => {
 
 const clip = (text: string, max: number): string =>
 	text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
-
-const readUnheard = (state: State, ref: string): string | null => {
-	const held = state.sessions[ref]?.heldLine;
-
-	if (held?.kind === 'line') {
-		return stripTags(held.text);
-	}
-
-	const waiting = state.meanwhile.find((item) => item.ref === ref && item.askId === undefined);
-
-	return waiting?.about ?? null;
-};
-
-interface GatherRecapParams {
-	state: State;
-	history: HistoryEntry[];
-	// null: every active session.
-	ref: string | null;
-	minutes: number;
-	now: number;
-}
-
-// The sessions a recap covers: the one named, or every active one.
-export const listRecapRefs = (state: State, ref: string | null): string[] =>
-	ref ? [ref] : listActiveInOrder(state);
-
-// Sessions with nothing to say in the window are left out: a recap names what moved.
-export const gatherRecap = ({
-	state,
-	history,
-	ref,
-	minutes,
-	now,
-}: GatherRecapParams): RecapInput => {
-	const since = now - minutes * 60_000;
-	const refs = listRecapRefs(state, ref);
-	const sessions = refs.flatMap((sessionRef): RecapSession[] => {
-		const session = state.sessions[sessionRef];
-
-		if (!session) {
-			return [];
-		}
-
-		const waits = state.asks
-			.filter((ask) => ask.ref === sessionRef)
-			.map((ask) => describeAskForMeanwhile(ask).phrase);
-		const turns = history
-			.filter((entry) => entry.ref === sessionRef && Date.parse(entry.ts) >= since)
-			.slice(0, MAX_TURNS_PER_SESSION)
-			.map((entry) => ({
-				asked: entry.asked,
-				did: clip(entry.did, MAX_DID_CHARS),
-				ago: formatAge(now - Date.parse(entry.ts)),
-			}));
-		const unheard = readUnheard(state, sessionRef);
-		const isWorking = session.status === 'running' || session.status === 'blocked';
-
-		return ref || waits.length > 0 || turns.length > 0 || unheard || isWorking
-			? [
-					{
-						ref: sessionRef,
-						// The spoken form, as every other line names it: "checkout api, main".
-						label: sayRef(state, sessionRef),
-						status: session.status,
-						waits,
-						unheard,
-						turns,
-					},
-				]
-			: [];
-	});
-
-	return { window: describeWindow(minutes), isOneSession: ref !== null, sessions };
-};
 
 export const RECAP_SYSTEM = `You write the short status update Voice OS, a voice assistant for coding sessions, says aloud when the developer asks what has been happening. The developer is listening, often away from the screen, so it must sound like a person catching them up, not a report.
 

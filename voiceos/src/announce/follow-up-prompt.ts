@@ -1,10 +1,11 @@
 // The small lines Voice OS words with Haiku: its follow-up on what it just did ("Sent to checkout.
 // Switch there?"). Pure: the prompt, the message, and the rules a worded line must keep — one that
 // breaks a rule is never said; the fixed line is.
-import { type FollowUpFacts, listFollowUpLabels, offersSwitch } from '../shared/follow-up.js';
-import { endsInQuestion } from '../shared/spoken.js';
-import { countSpokenWords } from '../state/helpers.js';
-import { findWakePhrase } from '../speech/wake.js';
+import { type FollowUpFacts, listFollowUpLabels, offersSwitch } from './facts.js';
+import { countSpokenWords, endsInQuestion } from './speech-text.js';
+
+// Its own name said back would wake a listener that waits for it.
+const WAKE_PATTERN = /\bvoice[\s-]*o\.?\s*s\b/i;
 
 // A few words, fast: Haiku. Its latency is what the developer waits through.
 export const VOICE_LINES_MODEL = 'claude-haiku-4-5';
@@ -83,7 +84,7 @@ const findLineProblem = (line: string): string | null => {
 		return 'tags';
 	}
 
-	if (findWakePhrase(line) !== null) {
+	if (WAKE_PATTERN.test(line)) {
 		return 'wake word';
 	}
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import type { FollowUpFacts } from '../shared/follow-up.js';
-import { buildFollowUpMessage, cleanWordedLine, findFollowUpProblem } from './prompt.js';
+import type { FollowUpFacts } from './facts.js';
+import { buildFollowUpMessage, cleanWordedLine, findFollowUpProblem } from './follow-up-prompt.js';
 
 const SENT: FollowUpFacts = { kind: 'sent', label: 'checkout main', offersSwitch: false };
 const OFFERED: FollowUpFacts = { ...SENT, offersSwitch: true };

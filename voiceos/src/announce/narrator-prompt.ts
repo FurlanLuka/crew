@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cleanSpokenText } from '../shared/spoken.js';
+import { cleanSpokenText } from './speech-text.js';
 
 // Sonnet: it held every narration rule where Haiku slipped, for about a second more per line.
 export const NARRATOR_MODEL = 'claude-sonnet-5';
