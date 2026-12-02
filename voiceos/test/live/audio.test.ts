@@ -139,67 +139,34 @@ describe.skipIf(!isLive || !sonioxKey || process.env.VOICEOS_AUDIO === '0')(
 			expect(Math.max(...finalizeTimes)).toBeLessThan(1000);
 		}, 60_000);
 
-		it('hands-free → two commands a pause apart come back as two turns from one stream', async () => {
-			// Soniox's endpoint detection must end each turn on its own, with no finalize.
+		it('a dictation with a long pause → one transcript at the release: a pause ends nothing', async () => {
 			const [first, second] = cases.slice(0, 2);
 			const loadCleanClip = (audioCase: AudioCase | undefined) =>
 				loadFixture(`${audioCase?.id}`, 'clean');
 			const createSilence = (seconds: number) => new Int16Array(Math.round(16000 * seconds));
-			const parts = [
-				loadCleanClip(first),
-				createSilence(2.5),
-				loadCleanClip(second),
-				createSilence(2.5),
-			];
-			const segments: { text: string; at: number }[] = [];
-			const errors: string[] = [];
-			const session = new SttSession({
-				apiKey: sonioxKey as string,
-				terms: buildContextTerms({ refs: FIXTURE_REFS }),
-				onPartial: () => {},
-				onFinal: () => {},
-				onError: (message) => errors.push(message),
-				onSegment: (text) => segments.push({ text, at: Date.now() }),
-			});
-			const startedAt = Date.now();
+			const parts = [loadCleanClip(first), createSilence(2.5), loadCleanClip(second)];
+			const pcm = new Int16Array(parts.reduce((total, part) => total + part.length, 0));
+			let offset = 0;
 
 			for (const part of parts) {
-				const bytes = new Uint8Array(part.buffer, part.byteOffset, part.byteLength);
-
-				for (let i = 0; i < bytes.byteLength; i += 3200) {
-					session.send(bytes.subarray(i, i + 3200));
-					await Bun.sleep(100);
-				}
+				pcm.set(part, offset);
+				offset += part.length;
 			}
 
-			const deadline = Date.now() + 4000;
-
-			while (segments.length < 2 && Date.now() < deadline) {
-				await Bun.sleep(50);
-			}
-
-			session.cancel();
-
-			console.log(
-				'hands-free turns:',
-				segments.map((segment) => `${segment.text} (+${segment.at - startedAt} ms)`),
-			);
-			expect(errors).toEqual([]);
-			expect(segments).toHaveLength(2);
-			const splitWords = (text: string | undefined) =>
-				(text ?? '')
+			const { text } = await transcribe(pcm, sonioxKey as string, 1);
+			const splitWords = (words: string | undefined) =>
+				(words ?? '')
 					.toLowerCase()
 					.replace(/[^a-z0-9 ]/g, '')
 					.split(' ')
 					.filter(Boolean);
+			const heard = splitWords(text);
+			const expected = [...splitWords(first?.text), ...splitWords(second?.text)];
 
-			for (const [i, audioCase] of [first, second].entries()) {
-				const heard = splitWords(segments[i]?.text);
-				const expected = splitWords(audioCase?.text);
-				expect(
-					expected.filter((word) => heard.includes(word)).length / expected.length,
-				).toBeGreaterThanOrEqual(0.6);
-			}
+			console.log('dictated across a pause:', text);
+			expect(
+				expected.filter((word) => heard.includes(word)).length / expected.length,
+			).toBeGreaterThanOrEqual(0.6);
 		}, 60_000);
 	},
 );

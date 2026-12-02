@@ -122,9 +122,6 @@ export const AddProject = ({ ctx }: { ctx: SetupContext }) => {
 						value={typedName ?? derived}
 						onChange={(event) => setTypedName(event.target.value)}
 					/>
-					<small>
-						how you'll say it: <b>{name || 'payments'}, run the tests</b>
-					</small>
 				</label>
 				<p className="m">On {ctx.machineTitle}. Switch machines in the toolbar.</p>
 				<label className="field">

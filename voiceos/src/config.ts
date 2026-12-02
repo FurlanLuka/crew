@@ -12,7 +12,6 @@ export interface Paths {
 	stateFile: string;
 	logFile: string;
 	debugNotesFile: string;
-	notesDir: string;
 	debugAudioDir: string;
 	viewFile: string;
 	activeFile: string;
@@ -49,7 +48,6 @@ export const resolvePaths = (env: Record<string, string | undefined> = process.e
 		stateFile: join(voiceDir, 'state.json'),
 		logFile: join(voiceDir, 'logs', 'voiceos.log'),
 		debugNotesFile: join(voiceDir, 'logs', 'debug-notes.jsonl'),
-		notesDir: join(voiceDir, 'notes'),
 		debugAudioDir: join(voiceDir, 'debug'),
 		viewFile: join(voiceDir, 'view.json'),
 		activeFile: join(voiceDir, 'active.json'),

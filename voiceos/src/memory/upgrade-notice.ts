@@ -3,7 +3,7 @@
 // session had waiting for another did not carry over. A 7.x Voice OS kept queues and held asks in
 // memory only, so the restart into 8.0 is what dropped them: they cannot be listed by session after
 // the fact, only said to be gone. Groups carry over unchanged (groups.json), so the notice is silent
-// on them.
+// on them. Voice is gone in this build: the page is typed to, and its mic only dictates.
 import { existsSync, readFileSync } from 'node:fs';
 import { createLogger } from '../log.js';
 import { writeJsonAtomic } from './json-file.js';
@@ -25,6 +25,7 @@ export const describeUpgrade = ({ hasRunBefore }: UpgradeFacts): string | null =
 		'crew 8.0: workspaces are now projects, and worktrees are workstreams — each one its repos, its checkout and one main session, with tasks beside it.',
 		'crew backed up your 7.x setup first: Settings → Backups → Restore goes back to it.',
 		'Messages one session had queued for another, and work asks waiting on your OK, did not carry over: sessions now open a task for that.',
+		'Voice is gone in this build: type to a session, or dictate into its box with the mic.',
 	];
 
 	return lines.join('\n');

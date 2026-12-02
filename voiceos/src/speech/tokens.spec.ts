@@ -38,39 +38,19 @@ describe('TranscriptAccumulator', () => {
 	});
 });
 
-describe('TranscriptAccumulator in segment mode', () => {
-	it('<end> closes a turn; the next one starts empty', () => {
-		const accumulator = new TranscriptAccumulator({ isSegmented: true });
+describe('TranscriptAccumulator with control tokens', () => {
+	it('<end> and <fin> are never words; <fin> says the batch is final', () => {
+		const accumulator = new TranscriptAccumulator();
+
 		expect(
 			accumulator.push([
 				{ text: 'go', is_final: true },
+				{ text: '<end>', is_final: true },
 				{ text: ' home', is_final: true },
-				{ text: '<end>', is_final: true },
+				{ text: '<fin>', is_final: true },
 			]),
-		).toEqual({ isFinished: false, segments: ['go home'] });
-		accumulator.push([{ text: 'open', is_final: false }]);
-		expect(accumulator.text).toBe('open');
-	});
-
-	it('two turns in one batch → both, in order', () => {
-		const accumulator = new TranscriptAccumulator({ isSegmented: true });
-		const { segments } = accumulator.push([
-			{ text: 'stop', is_final: true },
-			{ text: '<end>', is_final: true },
-			{ text: 'go home', is_final: true },
-			{ text: '<end>', is_final: true },
-		]);
-		expect(segments).toEqual(['stop', 'go home']);
-	});
-
-	it('<end> with nothing final before it → no empty turn', () => {
-		const accumulator = new TranscriptAccumulator({ isSegmented: true });
-		expect(
-			accumulator.push([
-				{ text: '<end>', is_final: true },
-				{ text: 'um', is_final: false },
-			]).segments,
-		).toEqual([]);
+		).toEqual({ isFinished: true });
+		expect(accumulator.finalText).toBe('go home');
 	});
 });
 

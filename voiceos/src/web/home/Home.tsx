@@ -134,7 +134,7 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 							strokeWidth="1.5"
 							aria-hidden="true"
 						>
-							<path d="M3 12h3.5l2-6 3.5 12 2-6H21" />
+							<path d="M4 5.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5v-3.5H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />
 						</svg>
 						<b>Chat</b>
 						<span>Work with your sessions on every machine: answer, follow along, switch.</span>

@@ -1,28 +1,7 @@
 // What a spoken line may hold: Soniox reads bracketed cues as delivery and anything else aloud, so a
-// line is cleaned before it would be said. Copied from shared/spoken.ts when voice left the app:
-// this module is parked and must not depend on what the running app keeps or drops.
-
-// Soniox reads these bracketed cues as delivery, not words. Only these: an unknown tag may be read
-// aloud, and SSML (<break time="1s"/>) is read aloud as markup.
-export const ALLOWED_TAGS = [
-	'laughs',
-	'chuckles',
-	'sighs',
-	'pause',
-	'warm',
-	'reassuringly',
-	'excited',
-	'curious',
-	'relieved',
-] as const;
-
-const ALLOWED_TAG_PATTERN = new RegExp(`\\s*\\[(?:${ALLOWED_TAGS.join('|')})\\]`, 'gi');
-
-// Tags are for the voice only: what is stored, counted or matched reads the words.
-export const stripTags = (text: string): string => text.replace(ALLOWED_TAG_PATTERN, '').trim();
-
-// A question read aloud often closes on its quote or bracket: 'asks "which one?"'.
-export const endsInQuestion = (text: string): boolean => /\?["'”’)\]]*$/.test(stripTags(text));
+// line is cleaned before it would be said. The tag grammar is shared/spoken-tags.ts and
+// shared/spoken.ts, the same the page reads.
+import { ALLOWED_TAGS } from '../shared/spoken.js';
 
 export const countSpokenWords = (text: string): number =>
 	text
@@ -103,30 +82,3 @@ export const cleanSpokenText = (text: string, maxWords = 70): string => {
 
 	return cutAtSentence(words, maxWords);
 };
-
-// Only a runaway is cut: the session wrote its line to be heard, closing question included.
-const SESSION_LINE_MAX_WORDS = 200;
-
-export const cleanSessionLine = (text: string): string =>
-	cleanSpokenText(text, SESSION_LINE_MAX_WORDS);
-
-// A session opens a message for the developer with <spoken>…</spoken>; <spoken asks> marks a
-// question it waits on. Only a tag at the very top counts (copied from shared/spoken-tags.ts).
-export interface SpokenTag {
-	text: string;
-	isAsking: boolean;
-}
-
-// A session sometimes closes <spoken asks> with </spoken asks>: the same tag.
-const LEADING_TAG_PATTERN = /^\s*<spoken(\s+asks)?\s*>([\s\S]*?)<\/spoken(?:\s+asks)?\s*>/i;
-
-export const readSpokenTag = (text: string): SpokenTag | null => {
-	const match = LEADING_TAG_PATTERN.exec(text);
-	const spoken = match?.[2]?.trim();
-
-	// A line ending in a question waits on the developer even when the session forgot "asks".
-	return spoken ? { text: spoken, isAsking: Boolean(match?.[1]) || endsInQuestion(spoken) } : null;
-};
-
-export const stripSpokenTag = (text: string): string =>
-	text.replace(LEADING_TAG_PATTERN, '').trim();

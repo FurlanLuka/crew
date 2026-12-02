@@ -1,7 +1,7 @@
 // "Status update": a short spoken recap of what happened, written when the developer asks: with the
 // updates piled up, one recap beats hearing each. Pure: what goes in, the prompt, and the plain line
 // said when no model is at hand. The caller gathers the sessions; this module never reads state.
-import { stripTags } from './speech-text.js';
+import { stripTags } from '../shared/spoken.js';
 
 export type RecapStatus = 'stopped' | 'starting' | 'idle' | 'running' | 'blocked';
 

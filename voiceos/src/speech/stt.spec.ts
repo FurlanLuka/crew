@@ -15,7 +15,6 @@ type Script = (socket: FakeSocket, frames: (string | number)[]) => void;
 interface CreateSessionParams {
 	sampleRate?: number;
 	finalizeTimeoutMs?: number;
-	onSegment?: (text: string) => void;
 }
 
 // A local stand-in for Soniox's WebSocket: records frames (text as-is, binary as byte length).
@@ -215,60 +214,13 @@ describe('SttSession', () => {
 		expect(captured.finals).toEqual([]);
 	});
 
-	it('hands-free → endpoint detection on; each <end> hands over one turn and the stream stays open', async () => {
-		const fake = createFakeSoniox((socket, frames) => {
-			if (frames.length === 2) {
-				socket.send(
-					JSON.stringify({
-						tokens: [
-							{ text: 'go home', is_final: true },
-							{ text: '<end>', is_final: true },
-							{ text: 'open', is_final: false },
-						],
-					}),
-				);
-			}
-
-			if (frames.length === 3) {
-				socket.send(
-					JSON.stringify({
-						tokens: [
-							{ text: 'open store front', is_final: true },
-							{ text: '<end>', is_final: true },
-						],
-					}),
-				);
-			}
-		});
-		stop = fake.stop;
-		const segments: string[] = [];
-		const { session, captured } = createSession(fake.url, {
-			onSegment: (text) => segments.push(text),
-		});
-		session.send(new Uint8Array(10));
-		await waitUntil(() => segments.length === 1);
-		expect(captured.partials.at(-1)).toBe('open');
-		session.send(new Uint8Array(10));
-		await waitUntil(() => segments.length === 2);
-		await Bun.sleep(20);
-
-		expect(JSON.parse(String(fake.frames[0]))).toMatchObject({
-			enable_endpoint_detection: true,
-			max_endpoint_delay_ms: 1500,
-		});
-		expect(segments).toEqual(['go home', 'open store front']);
-		expect(captured.finals).toEqual([]);
-		expect(fake.frames).not.toContain('');
-		session.cancel();
-	});
-
-	it('push-to-talk → endpoint detection off', async () => {
+	it('a dictation → no endpoint detection: a pause ends nothing, only the release does', async () => {
 		const fake = createFakeSoniox(() => {});
 		stop = fake.stop;
 		const { session } = createSession(fake.url);
 		await waitUntil(() => fake.frames.length === 1);
 		const config = JSON.parse(String(fake.frames[0]));
-		expect(config.enable_endpoint_detection).toBe(false);
+		expect(config.enable_endpoint_detection).toBeUndefined();
 		expect(config.max_endpoint_delay_ms).toBeUndefined();
 		session.cancel();
 	});

@@ -1,5 +1,12 @@
+import type { SpokenTag } from '../shared/spoken-tags.js';
 import type { Narration } from './narrator-prompt.js';
-import { cleanSessionLine, cleanSpokenText, type SpokenTag } from './speech-text.js';
+import { cleanSpokenText } from './speech-text.js';
+
+// Only a runaway is cut: the session wrote its line to be heard, closing question included.
+const SESSION_LINE_MAX_WORDS = 200;
+
+export const cleanSessionLine = (text: string): string =>
+	cleanSpokenText(text, SESSION_LINE_MAX_WORDS);
 
 const OWED_FALLBACK_WORDS = 30;
 

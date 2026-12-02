@@ -2,7 +2,8 @@
 // Switch there?"). Pure: the prompt, the message, and the rules a worded line must keep — one that
 // breaks a rule is never said; the fixed line is.
 import { type FollowUpFacts, listFollowUpLabels, offersSwitch } from './facts.js';
-import { countSpokenWords, endsInQuestion } from './speech-text.js';
+import { endsInQuestion } from '../shared/spoken.js';
+import { countSpokenWords } from './speech-text.js';
 
 // Its own name said back would wake a listener that waits for it.
 const WAKE_PATTERN = /\bvoice[\s-]*o\.?\s*s\b/i;

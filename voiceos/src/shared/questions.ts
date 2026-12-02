@@ -22,9 +22,3 @@ export const findOpenQuestion = (ask: QuestionAsk): OpenQuestion | null => {
 
 	return question ? { question, index: ask.questions.indexOf(question) } : null;
 };
-
-export const hasOpenQuestionMoved = (heard: PendingAsk, live: PendingAsk): boolean =>
-	// Answered meanwhile (a click, or an earlier call this turn): words heard for the old one are not for the next.
-	heard.kind === 'question' &&
-	live.kind === 'question' &&
-	findOpenQuestion(heard)?.index !== findOpenQuestion(live)?.index;

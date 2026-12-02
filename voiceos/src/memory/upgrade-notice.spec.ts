@@ -9,13 +9,14 @@ describe('describeUpgrade', () => {
 		expect(describeUpgrade({ hasRunBefore: false })).toBeNull();
 	});
 
-	it('a 7.x Mac → the new words, the backup and the way back, and what did not carry over; nothing on groups, which carry over', () => {
+	it('a 7.x Mac → the new words, the backup and the way back, what did not carry over, and that voice is gone; nothing on groups, which carry over', () => {
 		const notice = describeUpgrade({ hasRunBefore: true }) ?? '';
 
 		expect(notice.split('\n')).toEqual([
 			'crew 8.0: workspaces are now projects, and worktrees are workstreams — each one its repos, its checkout and one main session, with tasks beside it.',
 			'crew backed up your 7.x setup first: Settings → Backups → Restore goes back to it.',
 			'Messages one session had queued for another, and work asks waiting on your OK, did not carry over: sessions now open a task for that.',
+			'Voice is gone in this build: type to a session, or dictate into its box with the mic.',
 		]);
 	});
 });

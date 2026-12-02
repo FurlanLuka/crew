@@ -411,7 +411,7 @@ export interface DevOffer {
 	at: number;
 }
 
-// Only the newest offer counts, and it goes stale so a late "yes" fixes nothing.
+// Only the newest offer counts, and it goes stale: a Fix clicked on an old one fixes nothing.
 export const OFFER_TTL_MS = 2 * 60_000;
 
 export const isOfferFresh = (offer: DevOffer | null, now: number): offer is DevOffer =>
@@ -432,8 +432,6 @@ export interface State {
 	devServers: Record<string, DevServer[]>;
 	devStarting: string[];
 	devOffer: DevOffer | null;
-	// The developer's own notes, by workspace key (shared/notes.ts), newest last.
-	notes: Record<string, string[]>;
 	// Other machines, by id. Empty: Voice OS drives this Mac alone, as before machines existed.
 	machines: Record<string, Machine>;
 	// What the last change to the machines could not do (an add or remove refused, machines.json not
@@ -632,8 +630,6 @@ export type Observation =
 	// A session's slash commands, at its start and whenever Claude Code's list changes.
 	| { type: 'commands_listed'; ref: string; commands: SessionCommand[] }
 	| { type: 'models_listed'; ref: string; models: SessionModel[] }
-	// The developer's notes of a workspace as they now stand (its newest lines), for the page.
-	| { type: 'notes'; workspace: string; lines: string[] }
 	| { type: 'session_started'; ref: string }
 	// How full its context is now: after each turn, a compaction, a clear, or a start.
 	| { type: 'context_usage'; ref: string; used: number; max: number; compactAt?: number }

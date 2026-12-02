@@ -131,7 +131,7 @@ export const useDictation = ({
 			return;
 		}
 
-		microphone.press(() => send({ type: 'ptt_start', sampleRate }), { withPreRoll: false });
+		microphone.press(() => send({ type: 'ptt_start', sampleRate }));
 		setMicStatus('live');
 		setStartedAt(Date.now());
 	}, [send, sendBinary, letGo, dismissError]);

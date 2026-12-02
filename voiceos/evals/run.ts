@@ -25,6 +25,7 @@ const narratorModel = process.argv
 	?.slice('--narrator-model='.length);
 const shouldUpdateBaseline =
 	process.argv.includes('--update-baseline') && !onlyIds && !narratorModel;
+
 // The evals' own key: Voice OS reads none of Anthropic's while the narrator is parked.
 const readAnthropicKey = (): string | null => {
 	try {
@@ -33,6 +34,7 @@ const readAnthropicKey = (): string | null => {
 		return null;
 	}
 };
+
 const apiKey = process.env.VOICEOS_ANTHROPIC_API_KEY || readAnthropicKey();
 
 if (!apiKey) {

@@ -174,7 +174,7 @@ export const describeBackup = (backup: CrewBackup): string =>
 // crew restore --dry-run --json, said as what the restore will do, one line each, before anyone says
 // yes. Only what it touches: an empty part says nothing.
 export const describeRestorePlan = (plan: CrewRestorePlan): string[] => [
-	`crew and Voice OS go back to ${plan.version}${plan.binaries.length ? '' : ' (downloaded: this backup kept no binaries)'}`,
+	`crew and Chat go back to ${plan.version}${plan.binaries.length ? '' : ' (downloaded: this backup kept no binaries)'}`,
 	`${countOf(plan.files.write.length, 'record')} put back${plan.files.delete.length ? `, ${countOf(plan.files.delete.length, 'record')} made since removed` : ''}`,
 	...(plan.workstreams.length
 		? [`workstreams made since, removed: ${plan.workstreams.join(', ')}`]

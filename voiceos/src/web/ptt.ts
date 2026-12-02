@@ -1,4 +1,3 @@
-export const PRE_ROLL_MS = 300;
 export const TAIL_MS = 250;
 
 export interface PushResult {
@@ -6,26 +5,20 @@ export interface PushResult {
 	shouldStop: boolean;
 }
 
-export interface PressParams {
-	withPreRoll?: boolean;
-}
-
 export interface PressResult {
-	preRoll: Int16Array[];
 	shouldStopFirst: boolean;
 }
 
 type PttPhase = 'idle' | 'talking' | 'tail';
 
+// A dictation's audio: nothing before the press, everything while it lasts, and a short tail after
+// the release so the last word is not cut off.
 export class PttBuffer {
-	private ring: Int16Array[] = [];
-	private ringSamples = 0;
 	private phase: PttPhase = 'idle';
 	private tailSamplesLeft = 0;
 
 	constructor(
 		private sampleRate: number,
-		private preRollMs = PRE_ROLL_MS,
 		private tailMs = TAIL_MS,
 	) {}
 
@@ -33,16 +26,12 @@ export class PttBuffer {
 		return this.phase === 'talking' || this.phase === 'tail';
 	}
 
-	press({ withPreRoll = true }: PressParams = {}): PressResult {
-		// A press in the previous tail ends it now: two utterances never share a stream.
+	press(): PressResult {
+		// A press in the previous tail ends it now: two dictations never share a stream.
 		const shouldStopFirst = this.phase === 'tail';
-		// The pre-roll holds the syllable spoken as the key went down, unless speech just played.
-		const preRoll = withPreRoll ? this.ring : [];
-		this.ring = [];
-		this.ringSamples = 0;
 		this.phase = 'talking';
 
-		return { preRoll, shouldStopFirst };
+		return { shouldStopFirst };
 	}
 
 	release(): void {
@@ -50,7 +39,6 @@ export class PttBuffer {
 			return;
 		}
 
-		// The tail keeps the last word from being cut off.
 		this.phase = 'tail';
 		this.tailSamplesLeft = Math.round((this.sampleRate * this.tailMs) / 1000);
 	}
@@ -58,8 +46,6 @@ export class PttBuffer {
 	push(chunk: Int16Array): PushResult {
 		switch (this.phase) {
 			case 'idle':
-				this.keepPreRoll(chunk);
-
 				return { send: [], shouldStop: false };
 			case 'talking':
 				return { send: [chunk], shouldStop: false };
@@ -75,19 +61,6 @@ export class PttBuffer {
 
 				return { send: [chunk], shouldStop: true };
 			}
-		}
-	}
-
-	private keepPreRoll(chunk: Int16Array): void {
-		this.ring.push(chunk);
-		this.ringSamples += chunk.length;
-		const preRollSamples = Math.round((this.sampleRate * this.preRollMs) / 1000);
-
-		while (
-			this.ring.length > 1 &&
-			this.ringSamples - (this.ring[0]?.length ?? 0) >= preRollSamples
-		) {
-			this.ringSamples -= this.ring.shift()?.length ?? 0;
 		}
 	}
 }

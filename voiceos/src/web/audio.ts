@@ -1,6 +1,6 @@
 import { clientLog, describeError } from './client-log.js';
 import { IS_PHONE } from './phone.js';
-import { PttBuffer, type PressParams } from './ptt.js';
+import { PttBuffer } from './ptt.js';
 
 const WORKLET_SOURCE = `
 class Pcm16 extends AudioWorkletProcessor {
@@ -111,23 +111,19 @@ export class Mic {
 		this.device = null;
 	}
 
-	press(begin: () => void, { withPreRoll = true }: PressParams = {}): void {
+	press(begin: () => void): void {
 		if (!this.buffer) {
 			return;
 		}
 
-		// Stop, announce, then pre-roll, in that order, so no audio lands in the wrong utterance.
-		const { preRoll, shouldStopFirst } = this.buffer.press({ withPreRoll });
+		// Stop, then announce, in that order, so no audio lands in the wrong dictation.
+		const { shouldStopFirst } = this.buffer.press();
 
 		if (shouldStopFirst) {
 			this.events.onStop();
 		}
 
 		begin();
-
-		for (const chunk of preRoll) {
-			this.events.onAudio(copyChunk(chunk));
-		}
 	}
 
 	release(): void {
@@ -223,13 +219,3 @@ const releaseDevice = ({ stream, context }: Device): void => {
 
 const copyChunk = (chunk: Int16Array): ArrayBuffer =>
 	chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer;
-
-export const isMicAllowed = async (): Promise<boolean> => {
-	try {
-		const permission = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-
-		return permission.state === 'granted';
-	} catch {
-		return false;
-	}
-};

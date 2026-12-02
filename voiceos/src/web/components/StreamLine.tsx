@@ -13,7 +13,6 @@ const ASIDE_STATUS_TEXT = {
 	answered: 'answered',
 	queued: 'queued: needs its tools',
 	failed: 'could not answer aside: queued',
-	withdrawn: 'replaced by what you said next',
 } as const;
 
 // The bubble already says BTW: the words that made it one are not repeated.

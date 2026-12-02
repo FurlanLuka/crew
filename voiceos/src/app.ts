@@ -20,7 +20,6 @@ import {
 	createSetupWorktree,
 } from './sessions/setup-session.js';
 import { createDebugNote, saveDebugNote } from './memory/debug-notes.js';
-import { createNotesStore } from './memory/notes.js';
 import { persistView } from './memory/view.js';
 import { persistActive } from './memory/active.js';
 import { persistNames } from './memory/names.js';
@@ -114,17 +113,6 @@ const manager = new SessionManager({
 	// A claim or a status changed here: the list shows it without waiting for the poll.
 	onTasksChanged: () => void machines.refreshWorktrees(),
 });
-
-const NOTES_ON_PAGE = 50;
-const notesFiles = createNotesStore(paths.notesDir);
-
-const loadedNotes = Object.entries(notesFiles.readAll(NOTES_ON_PAGE));
-
-for (const [workspace, lines] of loadedNotes) {
-	store.dispatch({ type: 'notes', workspace, lines });
-}
-
-log.info('notes loaded', { workspaces: loadedNotes.length });
 
 // A key saved while Voice OS runs (the page's keys sheet, crew server keys set) is used from the next
 // dictation on, and the page's missing list follows.

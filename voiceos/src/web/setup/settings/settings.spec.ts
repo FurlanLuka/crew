@@ -190,7 +190,7 @@ describe('backups and a restore (crew ls backups / restore --dry-run goldens)', 
 		const plan = read<CrewRestorePlan>('restore-dry-run.json');
 
 		expect(describeRestorePlan(plan)).toEqual([
-			'crew and Voice OS go back to 7.0.6',
+			'crew and Chat go back to 7.0.6',
 			'2 records put back, 2 records made since removed',
 			'workstreams made since, removed: store-front/latency',
 			'1 checkout made since, to the trash: store-front/latency store-api',
@@ -210,7 +210,7 @@ describe('backups and a restore (crew ls backups / restore --dry-run goldens)', 
 				remotes: [],
 			}),
 		).toEqual([
-			'crew and Voice OS go back to 7.0.6 (downloaded: this backup kept no binaries)',
+			'crew and Chat go back to 7.0.6 (downloaded: this backup kept no binaries)',
 			'2 records put back',
 		]);
 	});

@@ -5,8 +5,6 @@ import { splitRef } from './machine-ref.js';
 // Never a workspace's key (toNotesKey turns parentheses into dashes): a workspace named "general" keeps its own.
 export const GENERAL_NOTES = '(general)';
 
-export const nameNotes = (key: string): string => (key === GENERAL_NOTES ? 'general' : key);
-
 const UNSAFE_PATTERN = /[^a-z0-9._-]+/g;
 
 export const toNotesKey = (name: string): string =>
@@ -33,9 +31,3 @@ export const fromNotesFileName = (fileName: string): string | null => {
 
 	return fileName === '_general.md' ? GENERAL_NOTES : fileName.slice(0, -'.md'.length);
 };
-
-const STAMP_PATTERN = /^- \d{4}-\d{2}-\d{2} \d{2}:\d{2} — /;
-
-export const readNoteText = (line: string): string =>
-	// Read back, a note is its words: no dash, date or time.
-	line.replace(STAMP_PATTERN, '').replace(/^- /, '');

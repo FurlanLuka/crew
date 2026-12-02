@@ -1203,16 +1203,6 @@ const SHOTS: Shot[] = [
 			await page.getByRole('region', { name: 'Session details' }).waitFor();
 		},
 	},
-	{
-		name: 'phone-modes',
-		view: MAIN_VIEW,
-		viewport: PHONE,
-		stage: withMainLine,
-		prepare: async (page) => {
-			await page.getByRole('button', { name: 'Listening mode' }).click();
-			await page.getByRole('menu', { name: 'Listening mode' }).waitFor();
-		},
-	},
 	{ name: 'phone-settings', view: { kind: 'settings' }, viewport: PHONE },
 	{ name: 'phone-install-iphone', viewport: PHONE, phoneLink: 'iphone' },
 	{

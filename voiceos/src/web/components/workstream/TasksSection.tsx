@@ -61,9 +61,7 @@ export const TasksSection = ({
 				</button>
 			</h3>
 			{open.length === 0 && closed.length === 0 && (
-				<p className="ws-hint ws-pad">
-					Notes you save, and work an agent hands back, show up here.
-				</p>
+				<p className="ws-hint ws-pad">Tasks you add, and work an agent hands back, show up here.</p>
 			)}
 			{open.map((task) => {
 				const ref = toTaskRef(workstream, task.n);

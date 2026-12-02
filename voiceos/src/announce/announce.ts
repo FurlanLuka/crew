@@ -7,8 +7,9 @@ import { composeRecapFallback, type RecapInput } from './recap.js';
 import { createVoiceLineWriter } from './follow-up-writer.js';
 import type { FollowUpInput } from './follow-up-prompt.js';
 import type { FollowUpFacts } from './facts.js';
-import { narrateFromTag, settleOwedReport } from './turn.js';
-import { cleanSessionLine, cleanSpokenText, readSpokenTag, stripSpokenTag } from './speech-text.js';
+import { readSpokenTag, stripSpokenTag } from '../shared/spoken-tags.js';
+import { cleanSessionLine, narrateFromTag, settleOwedReport } from './turn.js';
+import { cleanSpokenText } from './speech-text.js';
 
 export type AnnouncePriority = 'high' | 'normal' | 'low';
 

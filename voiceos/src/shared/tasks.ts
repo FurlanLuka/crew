@@ -93,8 +93,6 @@ export interface ToolInfo {
 	last?: ToolWhere;
 }
 
-export const isTaskClosed = (task: TaskInfo): boolean => Boolean(task.closed);
-
 // How long a closed task stays listed: long enough to read what it did.
 export const CLOSED_TASK_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 

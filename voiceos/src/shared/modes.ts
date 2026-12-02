@@ -31,15 +31,3 @@ export const readMode = (state: State, ref: string): SessionMode =>
 // The setup sessions are crew's own: they keep Auto, out of the chip's reach.
 export const canChooseMode = (state: State, ref: string): boolean =>
 	Boolean(state.sessions[ref]) && !isSetupRef(ref) && !state.sessions[ref]?.isPinned;
-
-// What Voice OS says once a mode is set: "Plan mode." for the session on screen, "Checkout is in
-// Plan mode." for another. Skip is said as what it does.
-export const describeModeSet = (mode: SessionMode, label: string | null): string => {
-	if (label === null) {
-		return mode === 'skip' ? 'Skipping permissions.' : `${MODE_LABELS[mode]} mode.`;
-	}
-
-	return mode === 'skip'
-		? `${label} is skipping permissions.`
-		: `${label} is in ${MODE_LABELS[mode]} mode.`;
-};

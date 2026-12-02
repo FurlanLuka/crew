@@ -9,12 +9,6 @@ export interface SonioxToken {
 export interface TranscriptPushResult {
 	// The batch carried <fin>, so every token before it is final.
 	isFinished: boolean;
-	// The turns the batch closed, in order (segment mode only).
-	segments: string[];
-}
-
-interface TranscriptAccumulatorOptions {
-	isSegmented?: boolean;
 }
 
 const CONTROL_TOKENS = new Set(['<end>', '<fin>']);
@@ -24,26 +18,12 @@ export class TranscriptAccumulator {
 	private finals = '';
 	private tail = '';
 
-	constructor(private options: TranscriptAccumulatorOptions = {}) {}
-
 	push(tokens: SonioxToken[]): TranscriptPushResult {
 		// Soniox sends finals once; each response's non-final tail replaces the previous one.
 		let tail = '';
 		const hasFin = tokens.some((token) => token.text === '<fin>');
-		const segments: string[] = [];
 
 		for (const token of tokens) {
-			// In segment mode each <end> closes one turn, every token before it final.
-			if (token.text === '<end>' && this.options.isSegmented) {
-				const segment = this.finalText;
-
-				if (segment) {
-					segments.push(segment);
-				}
-
-				this.finals = '';
-			}
-
 			if (CONTROL_TOKENS.has(token.text)) {
 				continue;
 			}
@@ -57,7 +37,7 @@ export class TranscriptAccumulator {
 
 		this.tail = tail;
 
-		return { isFinished: hasFin, segments };
+		return { isFinished: hasFin };
 	}
 
 	get text(): string {
@@ -83,8 +63,9 @@ export const buildContextTerms = ({
 	sessionNames = [],
 }: BuildContextTermsParams): string[] => {
 	// Each term goes in as it is said: one spelled but never said biases toward mishearing it.
-	// "debug note" is a Voice OS tool the developer names; misheard, it reached a session as words.
-	// The developer calls the sessions "Claude"; a name outside the terms is heard as a nearby word.
+	// A dictation names sessions, machines and Claude; a name outside the terms is heard as a nearby
+	// word.
+	// "debug note" stays: a dictated /debug note names it.
 	const terms = new Set<string>([
 		'Voice OS',
 		'debug note',

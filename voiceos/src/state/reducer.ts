@@ -147,7 +147,6 @@ export const createInitialState = (): State => ({
 	devServers: {},
 	devStarting: [],
 	devOffer: null,
-	notes: {},
 	machines: {},
 	machineNotice: null,
 	active: [],
@@ -605,12 +604,6 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 					: stopped,
 			);
 		}
-
-		case 'notes':
-			return withoutEffects({
-				...state,
-				notes: { ...state.notes, [input.workspace]: input.lines },
-			});
 
 		case 'limits':
 			return withoutEffects({ ...state, limits: input.limits });
