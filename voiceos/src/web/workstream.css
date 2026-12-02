@@ -1,6 +1,6 @@
 /* A workstream on screen: the session column and the workstream's sidebar. A task takes one cool
    tint on its column, its sidebar (a shade deeper, so the session still reads as the front), its
-   marked row and the voice bar's route. */
+   marked row. */
 .vo {
 	--tint: #969df8;
 	--tint-fill: rgba(150, 157, 248, 0.14);
@@ -354,10 +354,6 @@ button.ws-row:hover {
 }
 .ws-cockpit.is-task .ws-row.on {
 	background: var(--tint-fill);
-}
-.vo.is-task .vo-route {
-	background: var(--tint-fill);
-	color: var(--tint);
 }
 
 /* The New task and New tool sheets. */

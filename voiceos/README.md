@@ -147,12 +147,17 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
   same tab) is ended and its words kept the same way; a tab that goes away drops its dictation.
   Without a Soniox key the tab gets `{ type: 'error', message: 'Dictation needs a Soniox key' }`.
   `simulate_speech` (behind `VOICEOS_DEBUG_SPEECH=1`) brings words back the same way, without a mic.
-  Speech-to-text sends Soniox no `language_hints`: it detects the language itself.
+  Speech-to-text sends Soniox no `language_hints`: it detects the language itself. On the page
+  (`web/use-dictation.ts`) the composer's mic, and the phone bar's, starts one: the mic opens for
+  that dictation and is let go after it, the live words show after what is typed, Done sends
+  `ptt_stop` and Discard `ptt_cancel` (a second click once words were heard), and the kept words are
+  appended to the box (`web/dictation.ts`, `appendDictation`). Without a Soniox key the mic is
+  disabled and a notice points at Settings, whose only key is Soniox's.
 - **Spoken tags stay.** Every message a session writes for the developer opens with
   `<spoken>…</spoken>` (`<spoken asks>` for a question), as `sessions/voice-context.ts` tells it;
   `BRIEFING_VERSION` hashes that text, so a change briefs every resumed session once. The page shows
-  messages without their tag (`readShownText`, `stripStreamingTag`), and stored and matched text
-  goes through `stripTags`. A turn whose final message opens with `<spoken asks>` sets
+  the tag's line as the message's first line, with only the markup gone (`readShownText`, and
+  `readShownDraft` while it streams); stored and matched text goes through `stripTags`. A turn whose final message opens with `<spoken asks>` sets
   `Session.needsUser` at `turn_ended` (a plain tag or none clears it); the next words to it clear it
   too.
 - **Artifacts.** Workers get the SDK's Artifact tools (`CLAUDE_CODE_ARTIFACT=1` in `buildWorkerEnv`; a
@@ -242,7 +247,9 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
   and `app.ts` appends the note with a snapshot of what Voice OS showed (the view, each session's
   status and queue, the open asks, the fix offer) to `logs/debug-notes.jsonl`
   (`memory/debug-notes.ts`). Older notes there also carry `said`, `heardHere` and `spoken`;
-  `crew server debug-notes` reads both.
+  `crew server debug-notes` reads both. The page saves one with `/debug <what went wrong>`.
+- **Notes** are read-only now: the page has no notes view and nothing in Voice OS writes them (the
+  kernel did); `notes/` is loaded at boot into `state.notes` and `crew server notes` reads it.
 - **Attached files.** The page uploads each file to `POST /api/attach?ref=` (`gateway/attach.ts`:
   the raw body, its name in `x-file-name`, cookie and exact origin as `/api/crew`, read in a stream
   that stops at 20 MB with or without a Content-Length). `sessions/attachments.ts` stores it by
@@ -292,7 +299,10 @@ socket. `voiceos remote attach` bridges an SSH login to it, and `crew voice _att
     and relays `{code, stdout, stderr}` as they are; output over 2 MB comes back as an error.
 
 The machine list is `~/.crew/voiceos/machines.json`. It is written only by `crew server machines`
-(the page goes through it) and watched while running (`cockpit-machines.ts`).
+(the page goes through it) and watched while running (`cockpit-machines.ts`). What a change could
+not do (a host already connected or one ssh cannot reach, words dropped with a removed machine, or
+crew's reason when the file was not saved: `machine_notice`) is `State.machineNotice`, shown on
+every screen until `dismiss_machine_notice`.
 
 ### State on disk
 

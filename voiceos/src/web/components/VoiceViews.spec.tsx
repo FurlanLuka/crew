@@ -269,7 +269,7 @@ describe('Home', () => {
 		expect(html).toContain('>New workstream</button>');
 		expect(html).toMatch(/data-machine="local"[\s\S]*?This Mac[\s\S]*?main/);
 		expect(html).toMatch(/data-machine="vm1"[\s\S]*?Build box[\s\S]*?dev@vm1/);
-		expect(html).toContain('Or just say it');
+		expect(html).not.toContain('Or just say it');
 	});
 
 	it('a machine out of reach → its card says why instead of counts', () =>
@@ -555,7 +555,7 @@ describe("the session's Dev servers panel", () => {
 		);
 
 		expect(html).toContain('not running');
-		expect(html).toContain('Start · “start dev servers”');
+		expect(html).toContain('>Start</button>');
 		expect(html).not.toContain('Set up');
 	});
 });

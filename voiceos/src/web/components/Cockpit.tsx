@@ -143,7 +143,6 @@ const MainHead = ({ session, state, dispatch, now }: HeadProps) => {
 					<button
 						type="button"
 						className="btn sm"
-						title="Or say “stop”"
 						onClick={() => dispatch({ type: 'interrupt', ref: session.ref })}
 					>
 						Stop turn

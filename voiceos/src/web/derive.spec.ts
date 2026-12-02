@@ -217,7 +217,7 @@ describe('named sessions', () => {
 		));
 	it('a stopped named session → its last line says to activate it by its name', () =>
 		expect(readLastLine(createTestSession({ status: 'stopped' }), 'voice os dev', false)).toBe(
-			'Not running. Activate it, or say “activate voice os dev”.',
+			'Not running: activate voice os dev to start it.',
 		));
 });
 

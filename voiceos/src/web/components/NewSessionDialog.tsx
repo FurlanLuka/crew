@@ -154,16 +154,12 @@ export const NewSessionDialog = ({ state, machine, dispatch, onClose }: NewSessi
 						onChange={(event) => setName(event.target.value)}
 					/>
 				</label>
-				<p className="nsd-hint">
-					What you say to reach it: “{name.trim() || 'research'}, what did you find?”
-				</p>
 				{line && (
 					<p className="nsd-line" role="alert">
 						{line}
 					</p>
 				)}
 				<div className="nsd-actions">
-					<span className="nsd-hint">Or say: “new session on {title} called research”</span>
 					<button type="button" className="btn ghost" disabled={isBusy} onClick={() => onClose('')}>
 						Cancel
 					</button>

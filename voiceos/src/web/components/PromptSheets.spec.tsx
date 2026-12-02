@@ -82,14 +82,14 @@ describe('the permission sheet', () => {
 			'Allow',
 		]));
 
-	it('the words that answer it by voice, once', () => {
+	it('nothing to say aloud: only the answers', () => {
 		const html = render(permission());
 
-		expect(html).toContain('<span class="sh-say">Say yes, always or no</span>');
-		expect(html).not.toContain('“yes”');
+		expect(html).not.toContain('sh-say');
+		expect(html).not.toContain('Say yes');
 	});
 
-	it('only a mode change to remember → no Always button, and "always" is not offered by voice', () => {
+	it('only a mode change to remember → no Always button', () => {
 		const html = render(
 			permission({
 				suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }],
@@ -97,7 +97,6 @@ describe('the permission sheet', () => {
 		);
 
 		expect(buttons(html)).toEqual(['Deny and say why…', 'Deny', 'Allow']);
-		expect(html).toContain('Say yes or no');
 	});
 
 	it('two rules → "+1 more", the whole list in its tooltip', () => {
@@ -163,7 +162,7 @@ describe('the permission sheet', () => {
 		expect(html).toContain('<pre class="sh-cmd plain">src/api/orders.ts</pre>');
 	});
 
-	it('a setup session → the same answers, nothing to say aloud', () => {
+	it('a setup session → the same answers', () => {
 		for (const ref of ['setup', 'vm1:setup']) {
 			const html = render(permission({ ref }), 'setup');
 
@@ -174,19 +173,20 @@ describe('the permission sheet', () => {
 });
 
 describe('the question sheet', () => {
-	it('the question, its options as numbered rows with the word that picks each, then "Something else…"', () => {
+	it('the question, its options as numbered rows, then "Something else…"; no words to say', () => {
 		const html = render(question());
 
 		expect(html).toContain('aria-label="question"');
 		expect(html).toContain('A new events table, or a column on orders?');
 		expect(buttons(html)).toEqual([
 			'✕',
-			'1A new events tableOne row per event“one”',
-			'2A column on orders“two”',
+			'1A new events tableOne row per event',
+			'2A column on orders',
 			'Something else…',
 		]);
 		expect(html).toContain('aria-label="Decline the question"');
-		expect(html).toContain('Say an option, or your own answer');
+		expect(html).not.toContain('Say an option');
+		expect(html).not.toContain('sh-foot');
 	});
 
 	it('several questions → which one of how many, with a bar each', () => {
@@ -222,7 +222,7 @@ describe('the question sheet', () => {
 		expect(html).toMatch(/<button type="button" class="btn primary" disabled="">Send<\/button>/);
 	});
 
-	it('a setup session, here or on another machine → no words to say and no foot at all', () => {
+	it('a setup session, here or on another machine → no foot either', () => {
 		for (const ref of ['setup', 'vm1:setup']) {
 			const html = render(question({ ref }), 'setup');
 
@@ -248,7 +248,6 @@ describe('the plan sheet', () => {
 		expect(html).toContain('Plan ready');
 		expect(html).toContain('Wait for totals');
 		expect(buttons(html)).toEqual(['Read it all', 'Change the plan…', 'Approve']);
-		expect(html).toContain('Say approve, or what to change');
 	});
 });
 
@@ -267,7 +266,6 @@ describe('the confirm sheet', () => {
 		expect(html).toContain('Clear the conversation?');
 		expect(html).toContain('It starts fresh. Files and commits stay.');
 		expect(buttons(html)).toEqual(['Keep it', 'Clear']);
-		expect(html).toContain('<span class="sh-say">Say yes or no</span>');
 	});
 
 	it('/compact with instructions → they show, and it is no longer one row', () => {
@@ -301,7 +299,6 @@ describe('the switch sheet', () => {
 		expect(html).toContain('store-front/main stops what it is doing');
 		expect(html).toContain('also check the totals on mobile');
 		expect(buttons(html)).toEqual(['After this', 'Switch now']);
-		expect(html).toContain('Say yes to switch now, or no for after');
 	});
 });
 
@@ -342,7 +339,6 @@ describe('the blocked sheet', () => {
 		expect(html).toContain('class="sheet denied row"');
 		expect(html).toContain('store-front/main tried to run rm -rf node_modules/.cache');
 		expect(buttons(html)).toEqual(['Leave it blocked', 'Allow once']);
-		expect(html).toContain('Say allow it');
 	});
 
 	it("a setup session's, here or on another machine → nothing to say aloud", () => {

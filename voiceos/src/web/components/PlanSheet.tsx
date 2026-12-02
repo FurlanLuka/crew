@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { PendingAsk } from '../../shared/protocol.js';
 import type { Dispatch } from '../types.js';
-import { SAY } from '../prompts.js';
 import { Markdown } from './Markdown.js';
 import { OwnAnswer, Sheet, SheetFoot, useOwnAnswer } from './PromptSheet.js';
 
@@ -40,7 +39,7 @@ export const PlanSheet = ({ ask, dispatch }: PlanSheetProps) => {
 					onCancel={change.cancel}
 				/>
 			) : (
-				<SheetFoot sessionRef={ask.ref} say={SAY.plan}>
+				<SheetFoot>
 					<button type="button" className="btn ghost" onClick={() => setIsExpanded(!isExpanded)}>
 						{isExpanded ? 'Show less' : 'Read it all'}
 					</button>

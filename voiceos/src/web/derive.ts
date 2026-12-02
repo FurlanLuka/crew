@@ -132,7 +132,7 @@ export const readLastLine = (session: Session, label: string, isSessionActive: b
 		return '';
 	}
 
-	return isSessionActive ? 'Not running.' : `Not running. Activate it, or say “activate ${label}”.`;
+	return isSessionActive ? 'Not running.' : `Not running: activate ${label} to start it.`;
 };
 
 // An active ref with no session: its machine is out of reach (it may come back), or the worktree is gone.

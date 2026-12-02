@@ -45,9 +45,6 @@ interface ActiveViewProps {
 	onNewWorkstream: () => void;
 }
 
-// Things to say that do what this page's buttons do.
-const SAY_IT = ['“Open checkout”', '“What’s waiting on me?”', '“New task: check the cart totals”'];
-
 interface RowProps {
 	state: State;
 	dispatch: Dispatch;
@@ -338,12 +335,6 @@ export const ActiveView = ({ state, dispatch, onNewWorkstream }: ActiveViewProps
 				<aside className="vo-home-side">
 					<WaitingList state={state} dispatch={dispatch} />
 					<Machines state={state} dispatch={dispatch} />
-					<section className="vo-say" aria-label="Or just say it">
-						<h2>Or just say it</h2>
-						{SAY_IT.map((line) => (
-							<p key={line}>{line}</p>
-						))}
-					</section>
 				</aside>
 			</div>
 			{menu?.kind === 'menu' && menuGroup && (

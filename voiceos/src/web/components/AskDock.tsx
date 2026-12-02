@@ -2,7 +2,7 @@
 // per kind. Each is keyed by the ask, so a field left open on one ask never carries over to the next.
 import type { PendingAsk } from '../../shared/protocol.js';
 import type { Dispatch } from '../types.js';
-import { describeConfirm, SAY } from '../prompts.js';
+import { describeConfirm } from '../prompts.js';
 import { PeerSheet } from './PeerSheet.js';
 import { PermissionSheet } from './PermissionSheet.js';
 import { PlanSheet } from './PlanSheet.js';
@@ -38,7 +38,7 @@ const ConfirmSheet = ({ ask, dispatch }: ConfirmSheetProps) => {
 			isRow={!copy.extra}
 		>
 			{copy.extra ? <p className="sh-quote">{copy.extra}</p> : null}
-			<SheetFoot sessionRef={ask.ref} say={SAY.confirm}>
+			<SheetFoot>
 				<button type="button" className="btn ghost" onClick={() => answer(false)}>
 					Keep it
 				</button>
@@ -69,7 +69,7 @@ const RedirectSheet = ({ ask, label, dispatch }: RedirectSheetProps) => {
 			reason={`${label} stops what it is doing`}
 		>
 			<p className="sh-quote">{ask.text}</p>
-			<SheetFoot sessionRef={ask.ref} say={SAY.redirect}>
+			<SheetFoot>
 				<button type="button" className="btn" onClick={() => answer(false)}>
 					After this
 				</button>

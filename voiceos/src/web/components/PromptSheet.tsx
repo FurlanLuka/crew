@@ -1,8 +1,7 @@
-// The parts every prompt docked above the voice bar is built from: the raised sheet with its dot,
-// title and reason, the one line of words that answer it by voice, a command drawn for reading, and
-// the field that opens inside the sheet for an answer in your own words.
+// The parts every prompt docked above the bar is built from: the raised sheet with its dot, title
+// and reason, its answers, a command drawn for reading, and the field that opens inside the sheet for
+// an answer in your own words.
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from 'react';
-import { isSetupRef } from '../../shared/machine-ref.js';
 import type { CommandSegment } from '../prompts.js';
 import { focusOnMount } from './focus-on-mount.js';
 
@@ -49,15 +48,11 @@ export const Sheet = ({
 );
 
 interface SheetFootProps {
-	sessionRef: string;
-	say: string;
 	children: ReactNode;
 }
 
-// A setup session's prompts are answered in Set up's chat and never heard: no words to say.
-export const SheetFoot = ({ sessionRef, say, children }: SheetFootProps) => (
+export const SheetFoot = ({ children }: SheetFootProps) => (
 	<div className="sh-foot">
-		{isSetupRef(sessionRef) ? null : <span className="sh-say">{say}</span>}
 		<div className="sh-btns">{children}</div>
 	</div>
 );

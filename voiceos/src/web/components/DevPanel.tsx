@@ -93,7 +93,7 @@ export const DevPanel = ({ worktree, servers, isStarting, offer, dispatch }: Dev
 						className="btn sm"
 						onClick={() => dispatch({ type: 'dev_start', ref: worktree })}
 					>
-						Start · “start dev servers”
+						Start
 					</button>
 				)}
 				{servers.length > 0 && (
@@ -120,7 +120,7 @@ export const DevPanel = ({ worktree, servers, isStarting, offer, dispatch }: Dev
 						className="btn sm danger"
 						onClick={() => dispatch({ type: 'fix_dev', ref: worktree })}
 					>
-						Fix {offer.servers.join(', ')} · “yes”
+						Fix {offer.servers.join(', ')}
 					</button>
 				)}
 			</div>

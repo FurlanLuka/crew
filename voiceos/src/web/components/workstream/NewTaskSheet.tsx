@@ -89,7 +89,6 @@ export const NewTaskSheet = ({ state, dispatch, workstream, onClose }: NewTaskSh
 				</label>
 			)}
 			<div className="nsd-actions">
-				<span className="nsd-hint">Or say: “new task: cart totals round wrong in euros”</span>
 				<button type="button" className="btn ghost" onClick={onClose}>
 					Cancel
 				</button>

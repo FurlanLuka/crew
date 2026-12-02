@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { isSetupRef } from '../../shared/machine-ref.js';
 import type { Dispatch } from '../types.js';
 import { findOpenQuestion, type QuestionAsk } from '../../shared/questions.js';
-import { readOptionWord, SAY } from '../prompts.js';
+
 import { PencilIcon } from './icons.js';
 import { OwnAnswer, Sheet, SheetFoot, useOwnAnswer } from './PromptSheet.js';
 
@@ -25,7 +24,6 @@ const MULTI_SEPARATOR = ', ';
 const QuestionBody = ({ ask, question, dispatch }: QuestionBodyProps) => {
 	const own = useOwnAnswer();
 	const [picked, setPicked] = useState<string[]>([]);
-	const isSpeakable = !isSetupRef(ask.ref);
 
 	const handleAnswer = (value: string) =>
 		dispatch({ type: 'answer_question', askId: ask.id, answers: { [question.question]: value } });
@@ -52,7 +50,6 @@ const QuestionBody = ({ ask, question, dispatch }: QuestionBodyProps) => {
 			<div className="sh-body sh-options">
 				{question.options.map((option, optionIndex) => {
 					const isPicked = picked.includes(option.label);
-					const word = isSpeakable ? readOptionWord(optionIndex) : null;
 
 					return (
 						<button
@@ -69,7 +66,6 @@ const QuestionBody = ({ ask, question, dispatch }: QuestionBodyProps) => {
 								<b>{option.label}</b>
 								{option.description ? <span>{option.description}</span> : null}
 							</span>
-							{word ? <span className="w">“{word}”</span> : null}
 						</button>
 					);
 				})}
@@ -89,18 +85,16 @@ const QuestionBody = ({ ask, question, dispatch }: QuestionBodyProps) => {
 					onSubmit={handleAnswer}
 					onCancel={own.cancel}
 				/>
-			) : question.multiSelect || isSpeakable ? (
-				<SheetFoot sessionRef={ask.ref} say={SAY.question}>
-					{question.multiSelect ? (
-						<button
-							type="button"
-							className="btn primary"
-							disabled={pickedInOrder.length === 0}
-							onClick={() => handleAnswer(pickedInOrder.join(MULTI_SEPARATOR))}
-						>
-							Send
-						</button>
-					) : null}
+			) : question.multiSelect ? (
+				<SheetFoot>
+					<button
+						type="button"
+						className="btn primary"
+						disabled={pickedInOrder.length === 0}
+						onClick={() => handleAnswer(pickedInOrder.join(MULTI_SEPARATOR))}
+					>
+						Send
+					</button>
 				</SheetFoot>
 			) : null}
 		</>
@@ -108,7 +102,7 @@ const QuestionBody = ({ ask, question, dispatch }: QuestionBodyProps) => {
 };
 
 export const QuestionSheet = ({ ask, dispatch }: QuestionSheetProps) => {
-	// Answers live on the server, so one given by voice shows here too.
+	// Answers live on the server, so one given in another tab shows here too.
 	const open = findOpenQuestion(ask);
 
 	if (!open) {

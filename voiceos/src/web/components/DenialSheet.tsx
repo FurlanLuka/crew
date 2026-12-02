@@ -2,7 +2,6 @@
 // it once, or leave it blocked.
 import type { Denial } from '../../shared/protocol.js';
 import type { Dispatch } from '../types.js';
-import { SAY } from '../prompts.js';
 import { Sheet, SheetFoot } from './PromptSheet.js';
 
 interface DenialSheetProps {
@@ -21,7 +20,7 @@ export const DenialSheet = ({ denial, label, dispatch }: DenialSheetProps) => (
 		meta={<span className="sh-tool">{denial.toolName}</span>}
 		isRow
 	>
-		<SheetFoot sessionRef={denial.ref} say={SAY.denied}>
+		<SheetFoot>
 			<button
 				type="button"
 				className="btn ghost"

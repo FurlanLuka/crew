@@ -1,7 +1,6 @@
 // Another session's request waiting on the developer: a secret it wants copied into a private file.
 import type { PendingAsk } from '../../shared/protocol.js';
 import type { Dispatch } from '../types.js';
-import { SAY } from '../prompts.js';
 import { LockIcon } from './icons.js';
 import { SessionBadge } from './PeerCard.js';
 import { Sheet, SheetFoot } from './PromptSheet.js';
@@ -31,7 +30,7 @@ export const PeerSheet = ({ ask, dispatch }: PeerSheetProps) => {
 			}
 			reason={`It goes into a private file only ${ask.fromLabel} can read. Neither session sees the value.`}
 		>
-			<SheetFoot sessionRef={ask.ref} say={SAY.peer}>
+			<SheetFoot>
 				<button type="button" className="btn deny" onClick={() => answer(false)}>
 					No
 				</button>
