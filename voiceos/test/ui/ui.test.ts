@@ -49,22 +49,12 @@ interface MicTab extends SignedInTab {
 	client: string;
 }
 
-interface SpeakerTab {
-	page: Page;
-	client: string;
-	done: () => string[];
-}
-
 let browser: Browser;
 let gateway: Gateway;
 let store: Store;
 const received: ReceivedMessage[] = [];
 let heldActions: Action[] | null = null;
-// Which client claimed the main screen, in order: the gateway takes claim_main itself.
-const claims: string[] = [];
 const audioChunks: number[] = [];
-// Which client each audio chunk came from, in the same order.
-const audioClients: string[] = [];
 const effects: string[] = [];
 
 const waitUntil = async (check: () => boolean, timeoutMs = 5000): Promise<void> => {
@@ -117,7 +107,6 @@ const startServer = (port = 0): Gateway => {
 	return startGateway({
 		runCrew: crew.runCrew,
 		findPhone: phones.findPhone,
-		onMainConnection: (client) => claims.push(client),
 		recordPhoneSeen: phones.recordSeen,
 		attachFile: attachFileTo({
 			readState: () => store.state,
@@ -147,9 +136,8 @@ const startServer = (port = 0): Gateway => {
 				}
 			}
 		},
-		onAudio: (chunk, client) => {
+		onAudio: (chunk) => {
 			audioChunks.push(chunk.byteLength);
-			audioClients.push(client);
 		},
 		readHealth: () => ({}),
 		// No hot reload: its socket would push every file another process saves into pages the test already closed.
@@ -165,23 +153,6 @@ const watchErrors = (page: Page): void => {
 		pageErrors.push(`${error.message}\n${(error.stack ?? '').slice(0, 900)}`),
 	);
 };
-
-// A tab opened after this one took the main screen: this one is used here again, so it listens,
-// speaks and takes clicks.
-const takeMainScreen = async (page: Page): Promise<void> => {
-	const button = page.getByRole('button', { name: 'Use here' });
-
-	await button.click({ timeout: 5000 });
-	await button.waitFor({ state: 'detached', timeout: 5000 });
-};
-
-const chooseMode = async (page: Page, name: string): Promise<void> => {
-	await page.getByRole('button', { name: 'Listening mode' }).click();
-	await page.getByRole('menuitemradio', { name }).click();
-};
-
-const readMode = (page: Page): Promise<string | null> =>
-	page.locator('.mode-button').getAttribute('data-mode');
 
 const signIn = async (beforeLoad?: () => void): Promise<SignedInTab> => {
 	const context = await browser.newContext({ permissions: ['microphone'] });
@@ -240,11 +211,6 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
-	// A test that failed with voice off must not fail every mic test after it.
-	if (store.state.voiceOff) {
-		store.dispatch({ type: 'set_voice_off', voiceOff: false });
-	}
-
 	const errors = pageErrors.splice(0);
 	expect(errors).toEqual([]);
 });
@@ -294,19 +260,6 @@ describe('voice os ui', () => {
 			'store-front',
 		]);
 		expect(await page.locator('.vo-tab[data-ref]').count()).toBe(2);
-		await context.close();
-	}, 20_000);
-
-	it('Home → Voice OS while voice is off → its moment with "Voice" struck through', async () => {
-		store.dispatch({ type: 'set_voice_off', voiceOff: true });
-		const context = await browser.newContext({ permissions: ['microphone'] });
-		const page = await context.newPage();
-		watchErrors(page);
-		await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
-		await page.getByRole('main', { name: 'Home' }).waitFor({ timeout: 10_000 });
-
-		await page.locator('.launch-choice', { hasText: 'Voice OS' }).click();
-		await page.locator('.vo-moment .struck', { hasText: 'Voice' }).waitFor({ timeout: 5000 });
 		await context.close();
 	}, 20_000);
 
@@ -553,7 +506,6 @@ describe('voice os ui', () => {
 		const first = await signIn();
 		const second = await signIn();
 		const { page } = first;
-		await takeMainScreen(page);
 
 		try {
 			await page.locator('.vo-tab[data-ref="store-front/main"]').click({ button: 'right' });
@@ -597,7 +549,6 @@ describe('voice os ui', () => {
 
 			await page.locator('.vo-gchip').click();
 			await second.page.locator('.vo-gbox').waitFor({ timeout: 5000 });
-			await takeMainScreen(second.page);
 			await second.page.getByRole('button', { name: 'Close all three' }).last().click();
 			await page.locator('.vo-gchip').waitFor({ timeout: 5000 });
 		} finally {
@@ -889,15 +840,11 @@ describe('voice os ui', () => {
 		}
 	}, 25_000);
 
-	it('typed command → sent as an utterance; the chip shows this session for plain text, Voice OS when addressed to another', async () => {
+	it('typed command → sent as an utterance, as typed', async () => {
 		const { context, page } = await signIn();
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
-		const input = page.getByLabel('Say or type a command');
-		await input.fill('run the tests');
-		expect(await page.locator('.route').innerText()).toBe('→ store-front/main');
-		// Addressed to another session: not this Claude's input, Voice OS routes it.
+		const input = page.getByLabel('Type a message');
 		await input.fill('checkout-api/main, run the tests');
-		expect(await page.locator('.route').innerText()).toBe('→ Voice OS');
 		await input.press('Enter');
 
 		await waitUntil(() => received.some((entry) => entry.message.type === 'utterance'));
@@ -945,315 +892,23 @@ describe('voice os ui', () => {
 		await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
 		await page.goto(`http://localhost:${gateway.port}/voice`);
 		await page.waitForSelector('.vo-top');
+		const view = store.state.view;
 		const before = received.length;
 		await page.locator('body').click();
 		await page.keyboard.press('Escape');
-		// The page's client id is whatever sent its first message.
+		// The page's client id is whatever sent its first message; the Esc went up a level, so the
+		// screen is put back.
 		await waitUntil(() => received.length > before);
+		const client = received.at(-1)?.client ?? '';
+		store.dispatch({ type: 'switch_view', view });
 
-		return { context, page, client: received.at(-1)?.client ?? '' };
+		return { context, page, client };
 	};
 
-	it('hold Space → ptt_start carries the device rate, ~100 ms frames at that rate, one ptt_stop after the tail', async () => {
-		const { context, page, client } = await openMicTab();
-		const firstChunk = audioChunks.length;
-		await page.keyboard.down('Space');
-		await Bun.sleep(1200);
-		await page.keyboard.up('Space');
-		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
-		await Bun.sleep(300);
-
-		const starts = listFromClient(client, 'ptt_start');
-		expect(starts).toHaveLength(1);
-		expect(listFromClient(client, 'ptt_stop')).toHaveLength(1);
-		const rate = (starts[0]!.message as { sampleRate?: number }).sampleRate ?? 0;
-		expect(rate).toBeGreaterThanOrEqual(16000);
-		const frames = audioChunks.slice(firstChunk);
-		expect(frames.length).toBeGreaterThan(8);
-		// A live frame is ~100 ms at the device rate (flushed on 128-sample quanta).
-		const frame = frames.at(-1) ?? 0;
-		expect(frame).toBeGreaterThanOrEqual((rate / 10) * 2);
-		expect(frame).toBeLessThan((rate / 10) * 2 + 256);
-		await context.close();
-	}, 20_000);
-
-	it('mic stays open: the next press opens no new device, and a quick tap still carries the pre-roll and the tail', async () => {
-		const { context, page, client } = await openMicTab();
-		await page.keyboard.down('Space');
-		await Bun.sleep(400);
-		await page.keyboard.up('Space');
-		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
-		await Bun.sleep(600);
-
-		const tapStart = audioChunks.length;
-		await page.keyboard.down('Space');
-		await page.keyboard.up('Space');
-		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 2);
-
-		const rate =
-			(listFromClient(client, 'ptt_start')[1]!.message as { sampleRate?: number }).sampleRate ?? 0;
-		const bytes = audioChunks.slice(tapStart).reduce((total, chunk) => total + chunk, 0);
-		// 300 ms before the press plus 250 ms after the release.
-		expect(bytes / 2 / rate).toBeGreaterThan(0.45);
-		expect(await page.evaluate(() => (window as unknown as { __gum: number }).__gum)).toBe(1);
-		expect(listFromClient(client, 'ptt_start')).toHaveLength(2);
-		await context.close();
-	}, 20_000);
-
-	it('a held press ends when the window loses focus, when the page is hidden, and on a Space key-up in the text box', async () => {
-		const { context, page, client } = await openMicTab();
-		await page.keyboard.down('Space');
-		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
-		await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
-		await page.keyboard.up('Space');
-
-		await page.keyboard.down('Space');
-		await waitUntil(() => listFromClient(client, 'ptt_start').length === 2);
-		await page.evaluate(() => {
-			Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-			document.dispatchEvent(new Event('visibilitychange'));
-			Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
-		});
-		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 2);
-		await page.keyboard.up('Space');
-
-		// Focus moved into the input mid-press: its key-up still ends the press.
-		await page.keyboard.down('Space');
-		await waitUntil(() => listFromClient(client, 'ptt_start').length === 3);
-		await page.locator('textarea').focus();
-		await page.keyboard.up('Space');
-		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 3);
-		expect(listFromClient(client, 'ptt_start')).toHaveLength(3);
-		await context.close();
-	}, 20_000);
-
-	it('spoken replies off in Settings: the server stops speaking, listening carries on; back on', async () => {
-		const { context, page, client } = await openMicTab();
-		const other = await signIn();
-		await takeMainScreen(page);
-		await chooseMode(page, 'Hands-free');
-		await waitUntil(() => listFromClient(client, 'listen_start').length === 1);
-		store.dispatch({ type: 'switch_view', view: { kind: 'settings' } });
-		const row = page.locator('[data-setting="speech"]');
-		await row.waitFor({ timeout: 5000 });
-
-		try {
-			await row.getByRole('button', { name: 'Turn off' }).click();
-			await waitUntil(() => store.state.speechOff);
-			await row.getByText('Spoken replies are off').waitFor({ timeout: 5000 });
-			// Only the replies: voice stays on and the tab keeps listening.
-			expect(store.state.voiceOff).toBe(false);
-			expect(listFromClient(client, 'listen_stop')).toHaveLength(0);
-
-			await row.getByRole('button', { name: 'Turn on' }).click();
-			await waitUntil(() => !store.state.speechOff);
-		} finally {
-			store.dispatch({ type: 'set_speech_off', speechOff: false });
-			await chooseMode(page, 'Push to talk');
-			await context.close();
-			await other.context.close();
-		}
-	}, 20_000);
-
-	it('voice off from the top bar → listening stops, "Voice" struck in the moment, no press, typing still sends; back on → listening again, the moment whole', async () => {
-		const { context, page, client } = await openMicTab();
-		const other = await signIn();
-		await takeMainScreen(page);
-		await chooseMode(page, 'Hands-free');
-		await waitUntil(() => listFromClient(client, 'listen_start').length === 1);
-
-		await page.locator('.vo-top').getByRole('button', { name: 'Mute voice' }).click();
-		await waitUntil(() => store.state.voiceOff);
-		await waitUntil(() => listFromClient(client, 'listen_stop').length === 1);
-		await page.locator('.vo-moment .struck').waitFor({ timeout: 5000 });
-		// Every tab showing Voice OS plays it; one loaded while voice is off does not.
-		await other.page.locator('.vo-moment .struck').waitFor({ timeout: 5000 });
-		await other.page.reload();
-		await other.page.waitForSelector('.vo-top');
-		await Bun.sleep(800);
-		expect(await other.page.locator('.vo-moment').count()).toBe(0);
-		expect(
-			await other.page.locator('.vo-top').getByRole('button', { name: 'Turn voice on' }).count(),
-		).toBe(1);
-		await other.context.close();
-		// The reloaded tab took the main screen and keeps it once closed (a tab, not a connection): this
-		// one is used here again.
-		await takeMainScreen(page);
-		await page.locator('.vo-bar').getByRole('button', { name: 'Turn voice on' }).waitFor();
-		expect(await page.getByRole('button', { name: 'Listening mode' }).count()).toBe(0);
-
-		await page.locator('body').click();
-		await page.keyboard.down('Space');
-		await Bun.sleep(200);
-		await page.keyboard.up('Space');
-		await Bun.sleep(300);
-		expect(listFromClient(client, 'ptt_start')).toHaveLength(0);
-		expect(listFromClient(client, 'listen_start')).toHaveLength(1);
-
-		const field = page.getByRole('textbox', { name: 'Say or type a command' });
-		await field.fill('what is running');
-		await field.press('Enter');
-		await waitUntil(() =>
-			received.some(
-				(entry) => entry.message.type === 'utterance' && entry.message.text === 'what is running',
-			),
-		);
-
-		await page.locator('.vo-top').getByRole('button', { name: 'Turn voice on' }).click();
-		await waitUntil(() => !store.state.voiceOff);
-		// The tab comes back in the mode it had.
-		await waitUntil(() => listFromClient(client, 'listen_start').length === 2);
-		expect(await readMode(page)).toBe('hands-free');
-		await page.locator('.vo-moment').waitFor({ timeout: 5000 });
-		expect(await page.locator('.vo-moment .struck').count()).toBe(0);
-		await context.close();
-	}, 20_000);
-
-	it('push to talk, voice off → the device let go (the recording light out), Space starts nothing; back on → Space talks again', async () => {
-		const { context, page, client } = await openMicTab();
-
-		const hold = async () => {
-			await page.locator('body').click();
-			await page.keyboard.down('Space');
-			await Bun.sleep(200);
-			await page.keyboard.up('Space');
-		};
-
-		await hold();
-		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
-
-		await page.locator('.vo-top').getByRole('button', { name: 'Mute voice' }).click();
-		await page.waitForFunction(
-			() =>
-				(window as unknown as { __streams: MediaStream[] }).__streams.every((stream) =>
-					stream.getTracks().every((track) => track.readyState === 'ended'),
-				),
-			null,
-			{ timeout: 5000 },
-		);
-		await hold();
-		await Bun.sleep(300);
-		expect(listFromClient(client, 'ptt_start')).toHaveLength(1);
-
-		await page.locator('.vo-top').getByRole('button', { name: 'Turn voice on' }).click();
-		await waitUntil(() => !store.state.voiceOff);
-		await hold();
-		await waitUntil(() => listFromClient(client, 'ptt_start').length === 2);
-		await context.close();
-	}, 20_000);
-
-	it('hands-free chosen → echo-cancelled mic, listen_start at the device rate with the mode, audio with no key held; Space starts no press; push to talk → listen_stop', async () => {
-		const { context, page, client } = await openMicTab();
-		await chooseMode(page, 'Hands-free');
-		await waitUntil(() => listFromClient(client, 'listen_start').length === 1);
-		const firstChunk = audioChunks.length;
-		await Bun.sleep(600);
-		expect(audioChunks.length - firstChunk).toBeGreaterThan(3);
-		expect(await readMode(page)).toBe('hands-free');
-		const start = listFromClient(client, 'listen_start')[0]!.message as {
-			sampleRate: number;
-			mode: string;
-		};
-		expect(start.sampleRate).toBeGreaterThanOrEqual(16000);
-		expect(start.mode).toBe('hands-free');
-		expect(
-			await page.evaluate(() => (window as unknown as { __echo: unknown[] }).__echo.at(-1)),
-		).toBe(true);
-
-		await page.locator('body').click();
-		await page.keyboard.down('Space');
-		await Bun.sleep(200);
-		await page.keyboard.up('Space');
-		await Bun.sleep(400);
-		expect(listFromClient(client, 'ptt_start')).toHaveLength(0);
-
-		await chooseMode(page, 'Push to talk');
-		await waitUntil(() => listFromClient(client, 'listen_stop').length === 1);
-		// Back to the raw mic for push-to-talk.
-		await page.waitForFunction(
-			() => (window as unknown as { __echo: unknown[] }).__echo.at(-1) === false,
-			null,
-			{ timeout: 5000 },
-		);
-		await context.close();
-	}, 20_000);
-
-	it('hands-free, then on demand from the menu → the stream reopens in the new mode', async () => {
-		const { context, page, client } = await openMicTab();
-		await chooseMode(page, 'Hands-free');
-		await waitUntil(() => listFromClient(client, 'listen_start').length === 1);
-
-		await chooseMode(page, 'On demand');
-		await waitUntil(() => listFromClient(client, 'listen_start').length === 2);
-		expect(listFromClient(client, 'listen_stop')).toHaveLength(1);
-		expect((listFromClient(client, 'listen_start').at(-1)!.message as { mode: string }).mode).toBe(
-			'on-demand',
-		);
-		expect(
-			await page
-				.getByRole('textbox', { name: 'Say or type a command' })
-				.getAttribute('placeholder'),
-		).toContain('Say “Voice OS”');
-		await context.close();
-	}, 20_000);
-
-	it('server turns listening off (another tab took it) → back to push to talk; a reload of the tab keeps its own choice', async () => {
-		const { context, page, client } = await openMicTab();
-		await chooseMode(page, 'Hands-free');
-		await waitUntil(() => listFromClient(client, 'listen_start').length === 1);
-		const listListenStarts = () =>
-			received.filter((entry) => entry.message.type === 'listen_start');
-		const before = listListenStarts().length;
-		await page.reload();
-		await page.waitForSelector('.vo-top');
-		await waitUntil(() => listListenStarts().length > before);
-		const reloadedClient = listListenStarts().at(-1)?.client ?? '';
-		expect(reloadedClient).not.toBe(client);
-
-		gateway.send(reloadedClient, { type: 'listen_off', reason: 'listening moved to another tab' });
-		await page.waitForFunction(
-			(value) => document.querySelector('.mode-button')?.getAttribute('data-mode') === value,
-			'push',
-			{ timeout: 5000 },
-		);
-		await context.close();
-	}, 20_000);
-
-	it('the mode menu → opens on the chosen mode; arrows move, Enter picks, Esc closes back to the button, a click outside closes', async () => {
-		const { context, page } = await openMicTab();
-		const button = page.getByRole('button', { name: 'Listening mode' });
-		const menu = page.getByRole('menu', { name: 'Listening mode' });
-
-		await button.click();
-		expect(await menu.getByRole('menuitemradio', { checked: true }).innerText()).toContain(
-			'Push to talk',
-		);
-		expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-checked'))).toBe(
-			'true',
-		);
-		await page.keyboard.press('ArrowDown');
-		await page.keyboard.press('ArrowDown');
-		await page.keyboard.press('ArrowDown');
-		await page.keyboard.press('Enter');
-		await menu.waitFor({ state: 'detached' });
-		expect(await readMode(page)).toBe('dictation');
-
-		await button.click();
-		await page.keyboard.press('Escape');
-		await menu.waitFor({ state: 'detached' });
-		expect(await page.evaluate(() => document.activeElement?.className)).toContain('mode-button');
-
-		await button.click();
-		await page.locator('.vo-top').click();
-		await menu.waitFor({ state: 'detached' });
-		expect(await readMode(page)).toBe('dictation');
-		await context.close();
-	}, 20_000);
-
 	it('the input grows with the words up to six lines, then scrolls; Shift+Enter is a new line, Enter sends', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		const { context, page, client } = await openMicTab();
-		const field = page.getByRole('textbox', { name: 'Say or type a command' });
+		const field = page.getByRole('textbox', { name: 'Type a message' });
 		const height = () => field.evaluate((element) => element.getBoundingClientRect().height);
 		const oneLine = await height();
 
@@ -1283,8 +938,9 @@ describe('voice os ui', () => {
 	}, 20_000);
 
 	it('text over the limit → not sent, kept in the field, and the page says why', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		const { context, page, client } = await openMicTab();
-		const field = page.getByRole('textbox', { name: 'Say or type a command' });
+		const field = page.getByRole('textbox', { name: 'Type a message' });
 		const sentBefore = listFromClient(client, 'utterance').length;
 		const long = 'x'.repeat(20_001);
 
@@ -1308,44 +964,31 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('dictation → click the mic starts a dictation press; Send ends it; Space starts one too; the mode is kept across a reload', async () => {
+	it('dictation → the mic sends ptt_start at the device rate; a pause ends nothing; Done sends ptt_stop after the tail', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		const { context, page, client } = await openMicTab();
-		await chooseMode(page, 'Dictation');
-		const mic = page.getByRole('button', { name: 'Start dictating' });
 
-		await mic.click();
+		await page.getByRole('button', { name: 'Dictate' }).click();
 		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
-		expect(listFromClient(client, 'ptt_start')[0]!.message).toMatchObject({ dictation: true });
-		// A pause is not an end: it keeps going until Send.
+		const start = listFromClient(client, 'ptt_start')[0]!.message as { sampleRate?: number };
+		expect(start.sampleRate).toBeGreaterThan(0);
+		expect(start).not.toHaveProperty('dictation');
+		// A pause is not an end: it keeps going until Done.
 		await Bun.sleep(700);
 		expect(listFromClient(client, 'ptt_stop')).toHaveLength(0);
 		expect(await page.locator('.dictation-clock').isVisible()).toBe(true);
-		expect(await page.locator('.route').innerText()).toBe('Stays in the box');
 
-		await page.getByRole('button', { name: 'Send', exact: true }).click();
+		await page.getByRole('button', { name: 'Done', exact: true }).click();
 		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
 		expect(await page.locator('.dictation-clock').count()).toBe(0);
-
-		await page.locator('body').click();
-		await page.keyboard.down('Space');
-		await page.keyboard.up('Space');
-		await waitUntil(() => listFromClient(client, 'ptt_start').length === 2);
-		await Bun.sleep(400);
-		// Space starts a dictation; letting go of it ends nothing.
-		expect(listFromClient(client, 'ptt_stop')).toHaveLength(1);
-		await page.getByRole('button', { name: 'Send the dictation' }).click();
-		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 2);
-
-		await page.reload();
-		await page.waitForSelector('.vo-top');
-		expect(await readMode(page)).toBe('dictation');
+		await page.getByRole('button', { name: 'Dictate' }).waitFor({ timeout: 5000 });
 		await context.close();
 	}, 20_000);
 
 	it('dictation discarded → nothing heard yet goes at once; with words, a second click confirms; ptt_cancel either way', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		const { context, page, client } = await openMicTab();
-		await chooseMode(page, 'Dictation');
-		const mic = page.getByRole('button', { name: 'Start dictating' });
+		const mic = page.getByRole('button', { name: 'Dictate' });
 
 		await mic.click();
 		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
@@ -1356,9 +999,9 @@ describe('voice os ui', () => {
 		await waitUntil(() => listFromClient(client, 'ptt_start').length === 2);
 		store.dispatch({
 			type: 'transcript',
-			transcript: { text: 'so the retries should back off longer', isFinal: false, target: null },
+			transcript: { text: 'so the retries should back off longer', isFinal: false },
 		});
-		const field = page.getByRole('textbox', { name: 'Say or type a command' });
+		const field = page.getByRole('textbox', { name: 'Type a message' });
 		await page.waitForFunction(
 			() =>
 				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value ===
@@ -1375,30 +1018,27 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('a dictation with nowhere to go comes back into the input, to send from there', async () => {
+	it("a dictation's words → into the box word for word, never sent", async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		const { context, page, client } = await openMicTab();
-		gateway.send(client, {
-			type: 'dictation_kept',
-			text: 'the whole brain dump',
-			reason: 'no session on screen',
-		});
+		const sentBefore = listFromClient(client, 'utterance').length;
+		gateway.send(client, { type: 'dictation_kept', text: 'Ship it, then  tell me' });
 		await page.waitForFunction(
 			() =>
 				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value ===
-				'the whole brain dump',
+				'Ship it, then  tell me',
 		);
+		await Bun.sleep(200);
+		expect(listFromClient(client, 'utterance')).toHaveLength(sentBefore);
 		await context.close();
 	}, 20_000);
 
 	it('words kept while something is typed → appended after it, the typed words first', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		const { context, page, client } = await openMicTab();
-		const field = page.getByRole('textbox', { name: 'Say or type a command' });
+		const field = page.getByRole('textbox', { name: 'Type a message' });
 		await field.fill('check the retries');
-		gateway.send(client, {
-			type: 'dictation_kept',
-			text: 'and the backoff test',
-			reason: 'the press reached its limit',
-		});
+		gateway.send(client, { type: 'dictation_kept', text: 'and the backoff test' });
 		await page.waitForFunction(
 			() =>
 				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value ===
@@ -1407,69 +1047,53 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('a dictation survives leaving the page: blur and a hidden page send no ptt_stop', async () => {
-		const { context, page, client } = await openMicTab();
-		await chooseMode(page, 'Dictation');
-		await page.getByRole('button', { name: 'Start dictating' }).click();
-		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+	it('no Soniox key → the mic is disabled and a notice points at Settings', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		store.dispatch({ type: 'setup', missing: ['~/.config/crew-voiceos/soniox.key'] });
+		const { context, page } = await signIn();
 
-		await page.evaluate(() => {
-			window.dispatchEvent(new Event('blur'));
-			Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-			document.dispatchEvent(new Event('visibilitychange'));
-			Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		try {
+			const mic = page.getByRole('button', { name: 'Dictation needs a Soniox key' });
+			await mic.waitFor({ timeout: 5000 });
+			expect(await mic.isDisabled()).toBe(true);
+			await page
+				.locator('.vo-notice', { hasText: 'Dictation needs a Soniox key' })
+				.waitFor({ timeout: 5000 });
+		} finally {
+			store.dispatch({ type: 'setup', missing: [] });
+			await context.close();
+		}
+	}, 20_000);
+
+	it("a session's spoken line → the first line of its message, never the tag", async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page } = await signIn();
+		store.dispatch({
+			type: 'assistant_text',
+			ref: 'store-front/main',
+			text: '<spoken>Tests pass.</spoken>\n\nAll 96 green.',
 		});
-		await Bun.sleep(500);
-		expect(listFromClient(client, 'ptt_stop')).toHaveLength(0);
-		expect(await page.locator('.dictation-clock').isVisible()).toBe(true);
-
-		await page.getByRole('button', { name: 'Send', exact: true }).click();
-		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
+		const line = page.locator('.stream', { hasText: 'All 96 green.' });
+		await line.waitFor({ timeout: 5000 });
+		const text = await page.locator('.stream').innerText();
+		expect(text).not.toContain('<spoken');
+		expect(text.indexOf('Tests pass.')).toBeGreaterThanOrEqual(0);
+		expect(text.indexOf('Tests pass.')).toBeLessThan(text.indexOf('All 96 green.'));
 		await context.close();
 	}, 20_000);
 
-	it('on demand turned on by voice (listen_on) → the menu shows it and the mic streams in that mode; a call shows "listening to you"', async () => {
-		const { context, page, client } = await openMicTab();
-		const before = listFromClient(client, 'listen_start').length;
+	it('a change to the machines not saved → a notice with why; its ✕ dismisses it', async () => {
+		const { context, page } = await signIn();
+		store.dispatch({
+			type: 'machine_notice',
+			text: 'That change to your machines was not saved: disk full.',
+		});
+		const notice = page.getByRole('alert').filter({ hasText: 'was not saved: disk full.' });
+		await notice.waitFor({ timeout: 5000 });
 
-		gateway.send(client, { type: 'listen_on', mode: 'on-demand' });
-		await page.waitForFunction(
-			(value) => document.querySelector('.mode-button')?.getAttribute('data-mode') === value,
-			'on-demand',
-			{ timeout: 5000 },
-		);
-		await waitUntil(() => listFromClient(client, 'listen_start').length === before + 1);
-		expect((listFromClient(client, 'listen_start').at(-1)!.message as { mode: string }).mode).toBe(
-			'on-demand',
-		);
-		const input = page.getByRole('textbox', { name: 'Say or type a command' });
-		expect(await input.getAttribute('placeholder')).toContain('Say “Voice OS”');
-
-		gateway.send(client, { type: 'listen_state', isAwake: true });
-		await page.waitForFunction(
-			(text) =>
-				document
-					.querySelector<HTMLTextAreaElement>('footer textarea')
-					?.placeholder.includes(text) === true,
-			'Listening to you',
-			{ timeout: 5000 },
-		);
-		gateway.send(client, { type: 'listen_state', isAwake: false });
-		await page.waitForFunction(
-			(text) =>
-				document
-					.querySelector<HTMLTextAreaElement>('footer textarea')
-					?.placeholder.includes(text) === true,
-			'Say “Voice OS”',
-			{ timeout: 5000 },
-		);
-
-		gateway.send(client, { type: 'listen_off', reason: 'turned off by voice' });
-		await page.waitForFunction(
-			(value) => document.querySelector('.mode-button')?.getAttribute('data-mode') === value,
-			'push',
-			{ timeout: 5000 },
-		);
+		await page.locator('.machine-notice').getByRole('button', { name: 'Dismiss' }).click();
+		await waitUntil(() => store.state.machineNotice === null);
+		await notice.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	}, 20_000);
 
@@ -1564,7 +1188,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it("a sub-agent → its Agent row and its card open its transcript, live; Esc closes only it; Space there doesn't talk", async () => {
+	it('a sub-agent → its Agent row and its card open its transcript, live; Esc closes only it', async () => {
 		const { context, page } = await signIn();
 		const ref = 'checkout-api/main';
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref } });
@@ -1607,8 +1231,7 @@ describe('voice os ui', () => {
 		});
 		await dialog.getByText('The backoff lives in src/retry.ts.').waitFor({ timeout: 5000 });
 
-		// Space on the focused Close is the dialog's: it closes it, and never talks.
-		const talksBefore = received.filter((entry) => entry.message.type === 'ptt_start').length;
+		// Space on the focused Close is the dialog's: it closes it.
 		expect(
 			await dialog
 				.getByRole('button', { name: 'Close' })
@@ -1618,9 +1241,6 @@ describe('voice os ui', () => {
 		await Bun.sleep(300);
 		await page.keyboard.up('Space');
 		await dialog.waitFor({ state: 'detached', timeout: 5000 });
-		expect(received.filter((entry) => entry.message.type === 'ptt_start')).toHaveLength(
-			talksBefore,
-		);
 
 		await page.getByRole('button', { name: /start a subagent: Find the retry code/ }).click();
 		await dialog.waitFor({ timeout: 5000 });
@@ -1774,56 +1394,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('"open the doc" where the browser blocks a new tab → a banner to tap, with the link', async () => {
-		const { context, page } = await signIn(() => {
-			window.open = () => null;
-		});
-
-		gateway.broadcast({
-			type: 'open_url',
-			url: 'https://claude.ai/code/artifact/ui-doc',
-			title: 'Retry plan',
-		});
-
-		const banner = page.locator('.vo-notice a', { hasText: 'Open Retry plan' });
-		await banner.waitFor({ timeout: 5000 });
-		expect(await banner.getAttribute('href')).toBe('https://claude.ai/code/artifact/ui-doc');
-		await context.close();
-	}, 20_000);
-
-	it('"open the doc" where the browser allows it → opened in a new tab, cut off from the cockpit', async () => {
-		const { context, page } = await signIn(() => {
-			const record = window as unknown as { opened: unknown[] };
-			record.opened = [];
-			window.open = ((url: string, target: string) => {
-				const opened = { url, target, opener: 'cockpit' };
-				record.opened.push(opened);
-
-				return opened;
-			}) as unknown as typeof window.open;
-		});
-
-		gateway.broadcast({
-			type: 'open_url',
-			url: 'https://claude.ai/code/artifact/ui-doc',
-			title: 'Retry plan',
-		});
-
-		await page.waitForFunction(
-			() => (window as unknown as { opened: unknown[] }).opened.length > 0,
-			null,
-			{
-				timeout: 5000,
-			},
-		);
-		expect(await page.evaluate(() => (window as unknown as { opened: unknown[] }).opened)).toEqual([
-			{ url: 'https://claude.ai/code/artifact/ui-doc', target: '_blank', opener: null },
-		]);
-		expect(await page.locator('.vo-notice', { hasText: 'Open Retry plan' }).count()).toBe(0);
-		await context.close();
-	}, 20_000);
-
-	it('an open permission docks above the voice bar, below the stream that stays on screen', async () => {
+	it('an open permission docks above the bar, below the stream that stays on screen', async () => {
 		const { context, page } = await signIn();
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		store.dispatch({ type: 'assistant_text', ref: 'store-front/main', text: 'push the fix next' });
@@ -1855,7 +1426,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it("a question docks below the stream, right above the voice bar's mic row; its X declines it", async () => {
+	it("a question docks below the stream, right above the bar's box; its X declines it", async () => {
 		const { context, page } = await signIn();
 		await page.setViewportSize({ width: 1440, height: 900 });
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
@@ -2540,47 +2111,6 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it("Space on a sheet's own button → clicks it, never starts the mic", async () => {
-		const { context, page, client } = await openMicTab();
-		// The mic tab's own Esc leaves whatever screen it opened on: the session comes after.
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
-		openPermission('ui-perm-space');
-		const allow = page
-			.locator('section[aria-label="permission"]')
-			.getByRole('button', { name: 'Allow', exact: true });
-		await allow.waitFor({ timeout: 5000 });
-		const starts = listFromClient(client, 'ptt_start').length;
-
-		await allow.focus();
-		await page.keyboard.press('Space');
-		await waitUntil(() =>
-			listSentActions('answer_permission').some(
-				(action) => 'askId' in action && action.askId === 'ui-perm-space',
-			),
-		);
-		expect(listSentActions('answer_permission').at(-1)).toEqual({
-			type: 'answer_permission',
-			askId: 'ui-perm-space',
-			decision: 'allow',
-		});
-		await Bun.sleep(300);
-		expect(listFromClient(client, 'ptt_start')).toHaveLength(starts);
-		await context.close();
-	}, 20_000);
-
-	it('the mode menu → Esc closes it and stays on the session', async () => {
-		const { context, page } = await signIn();
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
-		await page.locator('.perm-chip').click();
-		const menu = page.locator('.perm-menu');
-		await menu.waitFor({ timeout: 5000 });
-		await page.keyboard.press('Escape');
-		await menu.waitFor({ state: 'detached', timeout: 5000 });
-		await Bun.sleep(300);
-		expect(store.state.view).toMatchObject({ kind: 'session', ref: 'store-front/main' });
-		await context.close();
-	}, 20_000);
-
 	it('a narrow window (390, loaded wide): a long command, its open field, a long question and a whole plan → nothing scrolls sideways, the answers stay on screen', async () => {
 		// Loaded wide, then narrowed: the desktop arrangement at 390. A page that opens that narrow is
 		// a phone, and gets the phone's own layout (the phone block).
@@ -2682,7 +2212,7 @@ describe('voice os ui', () => {
 		}
 	}, 20_000);
 
-	it('queued messages → "2 queued" in the box; its list cancels exactly that one; the spoken line shows what Voice OS last said', async () => {
+	it('queued messages → "2 queued" in the box; its list cancels exactly that one', async () => {
 		const { context, page } = await signIn();
 		// Whatever state earlier tests left checkout in, a message sent behind a turn waits in its queue.
 		store.dispatch({ type: 'activate', ref: 'checkout-api/main' });
@@ -2761,161 +2291,30 @@ describe('voice os ui', () => {
 		await chip.waitFor({ state: 'detached', timeout: 5000 });
 		expect(await page.locator('.qchip-pop').count()).toBe(0);
 
-		store.dispatch({
-			type: 'spoken',
-			text: 'checkout api main is running the tests.',
-			source: 'narrator',
-		});
-		await page
-			.locator('.speech .said', { hasText: 'checkout api main is running the tests.' })
-			.waitFor({ timeout: 5000 });
 		store.dispatch({ type: 'turn_ended', ref: 'checkout-api/main', costUsd: 0, text: 'Done.' });
 		await context.close();
 	}, 20_000);
 
-	it("the spoken line on a session's screen → another session's narration hidden; Voice OS and alerts shown; Active shows all", async () => {
+	it('a turn that ends on a question → no strip of its own: the question is in the stream, its Home row says so', async () => {
 		const { context, page } = await signIn();
-		const said = page.locator('.speech .said');
-		const speak = (text: string, source: 'narrator' | 'kernel' | 'alert', ref?: string) =>
-			store.dispatch({ type: 'spoken', text, source, ...(ref ? { ref } : {}) });
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
+		const question = '<spoken asks>Merge it?</spoken asks>\n\nThe branch is green.';
+		store.dispatch({ type: 'assistant_text', ref: 'checkout-api/main', text: question });
+		store.dispatch({ type: 'turn_ended', ref: 'checkout-api/main', costUsd: 0, text: question });
+		await page.locator('.stream', { hasText: 'Merge it?' }).waitFor({ timeout: 5000 });
 
-		speak('Store front: the tests pass.', 'narrator', 'store-front/main');
-		speak('Checkout: the migration is written.', 'narrator', 'checkout-api/main');
-		await said.getByText('Store front: the tests pass.').waitFor({ timeout: 5000 });
-
-		speak('Nothing else is waiting.', 'kernel');
-		await said.getByText('Nothing else is waiting.').waitFor({ timeout: 5000 });
-
-		speak('Checkout wants to push. Allow?', 'alert', 'checkout-api/main');
-		await said.getByText('Checkout wants to push. Allow?').waitFor({ timeout: 5000 });
-
-		speak('Checkout: pushed.', 'narrator', 'checkout-api/main');
-		await Bun.sleep(200);
-		expect(await said.innerText()).toBe('Checkout wants to push. Allow?');
-
+		// The waiting one says so in its own row and leads Waiting on you.
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		await said.getByText('Checkout: pushed.').waitFor({ timeout: 5000 });
-		await context.close();
-	}, 20_000);
-
-	it('a turn that needs you → no strip of its own: the question is in the stream, its Home row says so', async () => {
-		const { context, page } = await signIn();
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
-		store.dispatch({ type: 'assistant_text', ref: 'store-front/main', text: 'Ready: push it?' });
-		store.dispatch({
-			type: 'narration',
-			ref: 'store-front/main',
-			needsUser: true,
-			text: 'store front asks: push it?',
-		});
-		await page.locator('.stream', { hasText: 'push it?' }).waitFor({ timeout: 5000 });
-		store.dispatch({ type: 'narration', ref: 'store-front/main', needsUser: false, text: '' });
-
-		// One session waiting on you and another's plain update: each counted once, the waiting one not
-		// also as an update.
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		store.dispatch({
-			type: 'narration',
-			ref: 'checkout-api/main',
-			needsUser: true,
-			text: 'checkout api asks: merge it?',
-		});
-		store.dispatch({
-			type: 'meanwhile_added',
-			ref: 'checkout-api/main',
-			kind: 'needs',
-			about: 'merge it?',
-		});
-		store.dispatch({
-			type: 'meanwhile_added',
-			ref: 'store-front/main',
-			kind: 'done',
-			about: 'the tests pass',
-		});
-		// The waiting one says so in its own row and leads Waiting on you; the updates wait for the
-		// quiet, in the moments row.
 		await page
-			.locator('.ws-home-row.waiting[data-ref="checkout-api/main"]', { hasText: 'merge it?' })
+			.locator('.ws-home-row.waiting[data-ref="checkout-api/main"]', { hasText: 'Merge it?' })
 			.waitFor({ timeout: 5000 });
 		await page
 			.locator('section[aria-label="Waiting on you"]', { hasText: 'checkout-api/main' })
 			.waitFor({ timeout: 5000 });
-		await page.getByText('2 updates from other sessions').waitFor({ timeout: 5000 });
-
-		store.dispatch({ type: 'narration', ref: 'checkout-api/main', needsUser: false, text: '' });
-		store.dispatch({ type: 'play_meanwhile' });
+		store.dispatch({ type: 'send', ref: 'checkout-api/main', text: 'yes' });
+		store.dispatch({ type: 'turn_ended', ref: 'checkout-api/main', costUsd: 0, text: 'Merged.' });
 		await context.close();
 	}, 20_000);
-
-	const openSpeakerTab = async (): Promise<SpeakerTab> => {
-		const { page } = await signIn();
-		const before = received.length;
-		await page.locator('body').click();
-		await page.keyboard.press('Escape');
-		await waitUntil(() => received.length > before);
-		const client = received.at(-1)?.client ?? '';
-		// Done only once the audio has actually played out.
-		const done = () =>
-			received
-				.filter((entry) => entry.client === client && entry.message.type === 'audio_done')
-				.map((entry) => (entry.message as { id: string }).id);
-
-		return { page, client, done };
-	};
-
-	const createSilence = (seconds: number) =>
-		Buffer.alloc(Math.round(seconds * 24_000) * 2).toString('base64');
-
-	it('streamed speech → chunks play back to back, audio_done only after playback ends', async () => {
-		const { client, done } = await openSpeakerTab();
-		gateway.send(client, {
-			type: 'audio',
-			id: 'clip-a',
-			base64: createSilence(0.4),
-			isLast: false,
-		});
-		gateway.send(client, {
-			type: 'audio',
-			id: 'clip-a',
-			base64: createSilence(0.4),
-			isLast: false,
-		});
-		const ended = Date.now();
-		gateway.send(client, { type: 'audio', id: 'clip-a', base64: '', isLast: true });
-
-		await waitUntil(() => done().includes('clip-a'), 5000);
-		expect(Date.now() - ended).toBeGreaterThanOrEqual(600);
-	});
-
-	it('audio_cancel → the clip stops without audio_done, and the next clip plays at once', async () => {
-		const { client, done } = await openSpeakerTab();
-
-		for (let i = 0; i < 4; i++) {
-			gateway.send(client, {
-				type: 'audio',
-				id: 'clip-long',
-				base64: createSilence(1),
-				isLast: false,
-			});
-		}
-
-		await Bun.sleep(200);
-		gateway.send(client, { type: 'audio_cancel', id: 'clip-long' });
-		gateway.send(client, {
-			type: 'audio',
-			id: 'clip-alert',
-			base64: createSilence(0.2),
-			isLast: false,
-		});
-		const sent = Date.now();
-		gateway.send(client, { type: 'audio', id: 'clip-alert', base64: '', isLast: true });
-
-		await waitUntil(() => done().includes('clip-alert'), 5000);
-		expect(Date.now() - sent).toBeLessThan(1500);
-		await Bun.sleep(300);
-		expect(done()).not.toContain('clip-long');
-	});
 
 	it("the workstream's sidebar never scrolls sideways: long server, tool, task and agent names stay inside it", async () => {
 		const ref = 'store-front/overflow';
@@ -3060,28 +2459,6 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('press while speech plays → it stops at once and is never reported done', async () => {
-		const { client, page, done } = await openSpeakerTab();
-
-		for (let i = 0; i < 3; i++) {
-			gateway.send(client, {
-				type: 'audio',
-				id: 'clip-talk',
-				base64: createSilence(1),
-				isLast: false,
-			});
-		}
-
-		gateway.send(client, { type: 'audio', id: 'clip-talk', base64: '', isLast: true });
-		await Bun.sleep(200);
-		await page.keyboard.down('Space');
-		await Bun.sleep(300);
-		await page.keyboard.up('Space');
-		await Bun.sleep(3500);
-		expect(done()).not.toContain('clip-talk');
-		await page.context().close();
-	}, 20_000);
-
 	it('opening an inactive session only shows it: no input box, and its Activate is what starts it', async () => {
 		store.dispatch({
 			type: 'worktrees',
@@ -3099,12 +2476,12 @@ describe('voice os ui', () => {
 		await page.getByText(/^Not active: its history only/).waitFor({ timeout: 5000 });
 		expect(store.state.sessions['admin/main']?.status).toBe('stopped');
 		expect(effects.slice(before)).not.toContain('worker_start');
-		expect(await page.getByLabel('Say or type a command').count()).toBe(0);
+		expect(await page.getByLabel('Type a message').count()).toBe(0);
 
 		await page.locator('.vo-bar').getByRole('button', { name: 'Activate' }).click();
 		await waitUntil(() => store.state.sessions['admin/main']?.status === 'idle');
 		expect(effects.slice(before)).toContain('worker_start');
-		await page.getByLabel('Say or type a command').waitFor({ timeout: 5000 });
+		await page.getByLabel('Type a message').waitFor({ timeout: 5000 });
 		store.dispatch({ type: 'deactivate', ref: 'admin/main' });
 		await context.close();
 	}, 20_000);
@@ -3271,18 +2648,6 @@ describe('voice os ui', () => {
 		await page.locator('.vo-head .m', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
 		await page.reload();
 		await page.locator('.vo-head .m', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
-		await context.close();
-	}, 20_000);
-
-	it('leaving Voice OS stops listening: the crew mark goes Home and the stream is closed', async () => {
-		const { context, page, client } = await openMicTab();
-		await chooseMode(page, 'Hands-free');
-		await waitUntil(() => listFromClient(client, 'listen_start').length === 1);
-
-		await page.locator('.vo-brand').click();
-		await page.getByRole('main', { name: 'Home' }).waitFor({ timeout: 5000 });
-		await waitUntil(() => listFromClient(client, 'listen_stop').length >= 1);
-		expect(new URL(page.url()).pathname).toBe('/');
 		await context.close();
 	}, 20_000);
 });
@@ -3510,7 +2875,7 @@ describe('active', () => {
 	it('an inactive session → its history, no input box; Activate in its header starts it; Deactivate takes it back', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
 		const { context, page } = await signIn();
-		const input = page.getByLabel('Say or type a command');
+		const input = page.getByLabel('Type a message');
 		await page.locator('.vo-head .m', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
 
 		// The earlier tests' lines stay readable: inactive is browsable, only not driven.
@@ -3566,40 +2931,7 @@ describe('active', () => {
 		await context.close();
 	}, 20_000);
 
-	it('a moment above the spoken line: "Sent to X. Switch there?" → Switch goes there; "For X?" → settle_target', async () => {
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		const { context, page } = await signIn();
-		store.dispatch({ type: 'offer_switch', ref: 'store-front/main' });
-		const offer = page.locator('.vo-offer');
-		await offer.getByText('Sent to store-front/main. Switch there?').waitFor({ timeout: 5000 });
-		await offer.getByRole('button', { name: 'Switch' }).click();
-		await waitUntil(
-			() => store.state.view.kind === 'session' && store.state.view.ref === 'store-front/main',
-		);
-
-		store.dispatch({
-			type: 'ask_which',
-			ref: REMOTE,
-			screen: 'store-front/main',
-			text: 'run the tests',
-		});
-		await offer.getByText('For api/main?').waitFor({ timeout: 5000 });
-		const before = received.length;
-		await offer.getByRole('button', { name: 'No, here' }).click();
-		await waitUntil(() =>
-			received
-				.slice(before)
-				.some(
-					(entry) =>
-						entry.message.type === 'action' &&
-						entry.message.action.type === 'settle_target' &&
-						!entry.message.action.toTarget,
-				),
-		);
-		await context.close();
-	}, 20_000);
-
-	it("settings: the gear opens them; a listening mode chosen there is the voice bar's too", async () => {
+	it('settings: the gear opens them; the side menu reaches every section, none about listening or voice', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const { context, page } = await signIn();
 		await page.getByRole('button', { name: 'Voice OS settings' }).click();
@@ -3623,37 +2955,24 @@ describe('active', () => {
 				document.querySelector('nav[aria-label="Settings sections"] button[aria-current="true"]')
 					?.textContent === 'Keys',
 		);
-		// Scrolled back up by hand, not through the menu: the menu follows the page.
-		await page.evaluate(() => document.getElementById('vs-listening')?.scrollIntoView());
-		await page.waitForFunction(
-			() =>
-				document.querySelector('nav[aria-label="Settings sections"] button[aria-current="true"]')
-					?.textContent === 'Listening',
-		);
-
-		await settings.getByRole('button', { name: /^Dictation/ }).click();
-		expect(await readMode(page)).toBe('dictation');
-		await settings.getByRole('button', { name: /^Push to talk/ }).click();
-		expect(await readMode(page)).toBe('push');
-
-		await settings.getByRole('button', { name: 'Mute voice' }).click();
-		await waitUntil(() => store.state.voiceOff);
-		await settings.locator('#vs-voice').getByRole('button', { name: 'Turn voice on' }).click();
-		await waitUntil(() => !store.state.voiceOff);
+		expect(await nav.getByRole('button').allInnerTexts()).toEqual([
+			'Your phone',
+			'Keys',
+			'Discord',
+			'Names',
+			'Machines',
+			'Opening crew',
+		]);
+		expect(await settings.locator('#vs-listening, #vs-voice').count()).toBe(0);
+		expect(
+			await settings
+				.locator('.key-row')
+				.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-key'))),
+		).toEqual(['soniox']);
 		await context.close();
 	}, 20_000);
 
 	it("settings → Discord: the messages channel is picked from the server's channels and saved through crew", async () => {
-		store.dispatch({
-			type: 'discord_presence',
-			presence: {
-				isConnected: true,
-				isOwnerIn: true,
-				isHearing: true,
-				channelName: 'Voice OS',
-				mode: 'hands-free',
-			},
-		});
 		store.dispatch({ type: 'switch_view', view: { kind: 'settings' } });
 		const { context, page } = await signIn();
 		const picker = page.getByRole('combobox', { name: 'Messages channel' });
@@ -3671,76 +2990,6 @@ describe('active', () => {
 			),
 		);
 
-		store.dispatch({ type: 'discord_presence', presence: null });
-		await context.close();
-	}, 20_000);
-
-	it('"Not now" → the sheet closes and Voice OS stays, its keys notice kept; the server dropping stacks its banner with it, never over it', async () => {
-		store.dispatch({ type: 'setup', missing: ['/k/anthropic.key', '/k/soniox.key'] });
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-
-		for (const viewport of [
-			{ width: 1280, height: 800 },
-			{ width: 390, height: 844 },
-		]) {
-			const context = await browser.newContext({ permissions: ['microphone'], viewport });
-			const page = await context.newPage();
-			watchErrors(page);
-			await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
-			await page.goto(`http://localhost:${gateway.port}/voice`);
-			const sheet = page.getByRole('dialog', { name: 'Before you talk' });
-			await sheet.waitFor({ timeout: 5000 });
-			await sheet.getByRole('button', { name: 'Not now' }).click();
-			await sheet.waitFor({ state: 'detached', timeout: 5000 });
-
-			expect(new URL(page.url()).pathname).toBe('/voice');
-			const notice = page.locator('.vo-notice', { hasText: 'Voice is off until its keys are set' });
-			await notice.getByRole('button', { name: 'Add them' }).waitFor({ timeout: 5000 });
-
-			const previousPort = gateway.port;
-			gateway.stop();
-			const banner = page.locator('.conn', { hasText: "crew's server stopped" });
-			await banner.waitFor({ timeout: 5000 });
-			const [bannerBox, noticeBox] = await Promise.all([
-				banner.boundingBox(),
-				notice.boundingBox(),
-			]);
-			expect(bannerBox && noticeBox && bannerBox.y + bannerBox.height <= noticeBox.y + 0.5).toBe(
-				true,
-			);
-			expect(bannerBox && bannerBox.x >= 0 && bannerBox.x + bannerBox.width <= viewport.width).toBe(
-				true,
-			);
-
-			gateway = startServer(previousPort);
-			await banner.waitFor({ state: 'detached', timeout: 15_000 });
-
-			// The reload a server restart brings: "Not now" still holds for this tab — the notice,
-			// shown only while the sheet is closed, is what the page opens on.
-			await page.reload();
-			await notice.getByRole('button', { name: 'Add them' }).waitFor({ timeout: 5000 });
-			expect(await sheet.count()).toBe(0);
-			await context.close();
-		}
-
-		store.dispatch({ type: 'setup', missing: [] });
-	}, 60_000);
-
-	it('a key Voice OS lacks → "Before you talk"; a rejected key says crew\'s own words and saves nothing', async () => {
-		store.dispatch({ type: 'setup', missing: ['/k/anthropic.key'] });
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		const { context, page } = await signIn();
-		const sheet = page.getByRole('dialog', { name: 'Before you talk' });
-		await sheet.waitFor({ timeout: 5000 });
-		await sheet.getByPlaceholder('sk-ant-…').fill('sess-not-an-api-key');
-		await sheet.getByRole('button', { name: 'Start Voice OS' }).click();
-		await sheet.getByText('rejected that key').waitFor({ timeout: 5000 });
-
-		await sheet.getByPlaceholder('sk-ant-…').fill('sk-ant-api03-good');
-		await sheet.getByRole('button', { name: 'Start Voice OS' }).click();
-		await sheet.waitFor({ state: 'detached', timeout: 5000 });
-		expect(crew.calls.filter((call) => call.command.type === 'keys_set')).toHaveLength(2);
-		store.dispatch({ type: 'setup', missing: [] });
 		await context.close();
 	}, 20_000);
 });
@@ -3771,7 +3020,7 @@ describe('named sessions', () => {
 });
 
 describe('layout', () => {
-	it('a session at 1440×900: only the history scrolls; header, panels and the voice bar stay put', async () => {
+	it('a session at 1440×900: only the history scrolls; header, panels and the bar stay put', async () => {
 		store.dispatch({ type: 'activate', ref: 'store-front/main' });
 		await ensureIdle('store-front/main');
 
@@ -3816,7 +3065,7 @@ describe('layout', () => {
 		await context.close();
 	}, 20_000);
 
-	it('a narrow window (390, loaded wide): one column, nothing wider than the screen, the voice bar docked, the mode menu stepped aside', async () => {
+	it('a narrow window (390, loaded wide): one column, nothing wider than the screen, the bar docked', async () => {
 		// Enough active tabs to overflow 390px whatever earlier tests left active; taken back after.
 		const listed = store.state.order.flatMap((ref) => {
 			const session = store.state.sessions[ref];
@@ -3863,10 +3112,9 @@ describe('layout', () => {
 			barBottom: Math.round(
 				(document.querySelector('.vo-bar') as HTMLElement).getBoundingClientRect().bottom,
 			),
-			mode: getComputedStyle(document.querySelector('.mode-wrap') as HTMLElement).display,
 		}));
 
-		expect(layout).toEqual({ width: 390, split: 1, barBottom: 844, mode: 'none' });
+		expect(layout).toEqual({ width: 390, split: 1, barBottom: 844 });
 
 		// The active tabs scroll; "New" stays in the bar, on top, whatever they add up to.
 		const add = await page.evaluate(() => {
@@ -3939,7 +3187,6 @@ describe('attaching files', () => {
 	it('a pasted image → a thumbnail chip on every tab; ✕ takes it off', async () => {
 		const { context, page } = await openSession();
 		const other = await signIn();
-		await takeMainScreen(page);
 
 		await handOver(page, 'paste', [{ name: 'image.png', type: 'image/png', base64: PNG_BASE64 }]);
 		await page.locator('.att-chip.thumb img').waitFor({ timeout: 5000 });
@@ -3955,7 +3202,7 @@ describe('attaching files', () => {
 
 	it('a dropped file → a chip with its name and size, never its path in the box', async () => {
 		const { context, page } = await openSession();
-		const field = page.getByRole('textbox', { name: 'Say or type a command' });
+		const field = page.getByRole('textbox', { name: 'Type a message' });
 
 		await handOver(page, 'drop', [
 			{ name: 'trace, full.log', type: 'text/plain', base64: btoa('x'.repeat(2048)) },
@@ -3979,7 +3226,7 @@ describe('attaching files', () => {
 		await page.locator('.att-chip', { hasText: 'report.pdf' }).waitFor({ timeout: 5000 });
 
 		const before = received.length;
-		await page.getByRole('textbox', { name: 'Say or type a command' }).press('Enter');
+		await page.getByRole('textbox', { name: 'Type a message' }).press('Enter');
 		await waitUntil(() =>
 			received
 				.slice(before)
@@ -4013,7 +3260,7 @@ describe('attaching files', () => {
 		await page.locator('.att-chip.uploading', { hasText: 'slow.txt' }).waitFor({ timeout: 5000 });
 
 		const before = received.length;
-		const field = page.getByRole('textbox', { name: 'Say or type a command' });
+		const field = page.getByRole('textbox', { name: 'Type a message' });
 		await field.fill('read this');
 		await field.press('Enter');
 		await page.getByText('sending once uploaded…').waitFor({ timeout: 5000 });
@@ -4115,7 +3362,7 @@ describe('slash commands', () => {
 		return signIn();
 	};
 
-	const fieldOf = (page: Page) => page.getByRole('textbox', { name: 'Say or type a command' });
+	const fieldOf = (page: Page) => page.getByRole('textbox', { name: 'Type a message' });
 
 	it('"/" → the session\'s commands, then Voice OS\'s; typing narrows it; Enter fills it in', async () => {
 		const { context, page } = await openWithCommands();
@@ -4153,14 +3400,14 @@ describe('slash commands', () => {
 		await context.close();
 	}, 20_000);
 
-	it('/mute → the mute message and a line; /reload-plugins picked from the menu → the reload action', async () => {
+	it('/debug → a debug note saved and a line; /reload-plugins picked from the menu → the reload action', async () => {
 		const { context, page } = await openWithCommands();
 		const field = fieldOf(page);
 		const before = received.length;
 
-		await field.fill('/mute');
+		await field.fill('/debug it asked twice');
 		await field.press('Enter');
-		await page.getByText('Muted: only what needs you is said.').waitFor({ timeout: 5000 });
+		await page.getByText('Debug note saved').waitFor({ timeout: 5000 });
 
 		await field.fill('/reload-p');
 		await page.getByRole('option', { name: /reload-plugins/ }).dispatchEvent('mousedown');
@@ -4177,7 +3424,12 @@ describe('slash commands', () => {
 		expect(
 			received
 				.slice(before)
-				.some((entry) => entry.message.type === 'mute' && entry.message.isMuted),
+				.some(
+					(entry) =>
+						entry.message.type === 'action' &&
+						entry.message.action.type === 'save_debug_note' &&
+						entry.message.action.text === 'it asked twice',
+				),
 		).toBe(true);
 		expect(received.slice(before).some((entry) => entry.message.type === 'utterance')).toBe(false);
 		await context.close();
@@ -4200,7 +3452,7 @@ describe('slash commands', () => {
 		await context.close();
 	}, 20_000);
 
-	it('typed whole and sent: /model, /mode, /reload-plugins force and /voice run here, none reaches Claude', async () => {
+	it('typed whole and sent: /model, /mode and /reload-plugins force run here, none reaches Claude', async () => {
 		const { context, page } = await openWithCommands();
 		const field = fieldOf(page);
 		const before = received.length;
@@ -4209,26 +3461,20 @@ describe('slash commands', () => {
 				.slice(before)
 				.flatMap((entry) => (entry.message.type === 'action' ? [entry.message.action] : []));
 
-		for (const text of ['/model opus', '/mode plan', '/reload-plugins force', '/voice off']) {
+		for (const text of ['/model opus', '/mode plan', '/reload-plugins force']) {
 			await field.fill(text);
 			await field.press('Enter');
 			await page.waitForFunction(() => document.querySelector('textarea')?.value === '');
 		}
 
-		await page.getByText('Voice is off.').waitFor({ timeout: 5000 });
-		await waitUntil(() => actions().length >= 4);
+		await waitUntil(() => actions().length >= 3);
 		expect(actions()).toEqual([
 			{ type: 'set_model', ref: REF, model: 'opus' },
 			{ type: 'set_mode', ref: REF, mode: 'plan', by: 'page' },
 			{ type: 'reload_session', ref: REF, kind: 'plugins', force: true },
-			{ type: 'set_voice_off', voiceOff: true },
 		]);
 		expect(received.slice(before).some((entry) => entry.message.type === 'utterance')).toBe(false);
 		expect(await field.inputValue()).toBe('');
-
-		await field.fill('/voice on');
-		await field.press('Enter');
-		await waitUntil(() => !store.state.voiceOff);
 		store.dispatch({ type: 'set_mode', ref: REF, mode: 'auto', by: 'page' });
 		await context.close();
 	}, 20_000);
@@ -4531,14 +3777,6 @@ describe('phone', () => {
 			() => (history.state as { voiceosPhone?: boolean } | null)?.voiceosPhone === true,
 		);
 
-	const countGetUserMedia = (page: Page) =>
-		page.evaluate(() => (window as unknown as { __gum: number }).__gum);
-
-	const chooseOnPhone = async (page: Page, name: RegExp) => {
-		await page.getByRole('button', { name: 'Listening mode' }).click();
-		await page.getByRole('menuitemradio', { name }).click();
-	};
-
 	const onSession: View = { kind: 'session', ref: REF };
 
 	const isNotWider = (page: Page) =>
@@ -4553,32 +3791,6 @@ describe('phone', () => {
 		expect(await isNotWider(page)).toBe(true);
 		await context.close();
 	}, 20_000);
-
-	it('hands-free on a phone: the mic sends nothing while Voice OS speaks, and again once it is quiet', async () => {
-		await ensureIdle(REF);
-		const { context, page, client } = await openPhone(onSession);
-		const chunksFrom = () => audioClients.filter((from) => from === client).length;
-
-		await chooseOnPhone(page, /Hands-free/);
-		await waitUntil(() => fromClient(client, 'listen_start').length === 1);
-		await waitUntil(() => chunksFrom() > 3);
-
-		// 1.5 s of speech at the speech rate (a quiet tone, so it really plays).
-		const samples = new Int16Array(36_000).map((_, index) => Math.round(Math.sin(index / 8) * 800));
-		const base64 = Buffer.from(samples.buffer).toString('base64');
-		gateway.broadcast({ type: 'audio', id: 'ui-echo-clip', base64, isLast: false });
-		gateway.broadcast({ type: 'audio', id: 'ui-echo-clip', base64: '', isLast: true });
-		await Bun.sleep(300);
-		const during = chunksFrom();
-		await Bun.sleep(900);
-		expect(chunksFrom()).toBe(during);
-
-		// Over, and past its echo: the mic sends again.
-		await Bun.sleep(1200);
-		await waitUntil(() => chunksFrom() > during + 2);
-		await chooseOnPhone(page, /Push to talk/);
-		await context.close();
-	}, 30_000);
 
 	it('edge to edge: the page colour reaches the bottom of the screen, under the bar, on html and body too', async () => {
 		await ensureIdle(REF);
@@ -5027,7 +4239,7 @@ describe('phone', () => {
 		await context.close();
 	}, 20_000);
 
-	it('Settings on a phone: one scroll of groups, no section menu, nothing sideways; a mode row picks the mode', async () => {
+	it('Settings on a phone: one scroll of groups, no section menu, nothing sideways', async () => {
 		const { context, page } = await openPhone({ kind: 'settings' });
 		await page.getByRole('region', { name: 'Voice OS settings' }).waitFor({ timeout: 5000 });
 
@@ -5035,17 +4247,7 @@ describe('phone', () => {
 			false,
 		);
 		expect(await isNotWider(page)).toBe(true);
-		// A phone has no "voice" in its top bar: the row says what it does instead.
-		const settings = page.getByRole('region', { name: 'Voice OS settings' });
-		expect(await settings.innerText()).toContain('Voice OS listens and speaks.');
-		expect(await settings.innerText()).not.toContain('click “voice”');
-		const dictation = page.locator('.vs-mode', { hasText: 'Dictation' });
-		expect(await dictation.innerText()).toContain('Send when you are done.');
-		await dictation.click();
-		await page
-			.locator('.vs-mode[aria-pressed="true"]', { hasText: 'Dictation' })
-			.waitFor({ timeout: 5000 });
-		await chooseOnPhone(page, /Push to talk/);
+		expect(await page.locator('.vs-mode').count()).toBe(0);
 		await context.close();
 	}, 20_000);
 
@@ -5071,6 +4273,7 @@ describe('phone', () => {
 
 		const widths = await page.evaluate(() => {
 			const stream = document.querySelector('.vo-stream') as HTMLElement;
+
 			const scrolls = (selector: string) => {
 				const node = stream.querySelector(selector) as HTMLElement;
 
@@ -5103,9 +4306,11 @@ describe('phone', () => {
 
 	it('queued messages on a phone: "N queued" above the bar; its sheet sends one now or cancels it', async () => {
 		await ensureIdle(REF);
+
 		for (const text of ['run the tests', 'then deploy to staging', 'and post the link']) {
 			store.dispatch({ type: 'send', ref: REF, text });
 		}
+
 		// The first may have started a turn of its own: the rest wait.
 		const queue = () => store.state.sessions[REF]?.queue ?? [];
 		await waitUntil(() => queue().length >= 2);
@@ -5148,11 +4353,14 @@ describe('phone', () => {
 		for (const item of queue()) {
 			store.dispatch({ type: 'cancel_queued', ref: REF, queuedId: item.id });
 		}
+
 		await page.locator('.ph-queue').waitFor({ state: 'detached', timeout: 5000 });
 		expect(await sheet.count()).toBe(0);
+
 		if (store.state.sessions[REF]?.status !== 'running') {
 			store.dispatch({ type: 'turn_started', ref: REF });
 		}
+
 		store.dispatch({ type: 'send', ref: REF, text: 'one more' });
 		await row.waitFor({ timeout: 5000 });
 		expect(await row.getAttribute('aria-expanded')).toBe('false');
@@ -5162,6 +4370,7 @@ describe('phone', () => {
 		for (const item of queue()) {
 			store.dispatch({ type: 'cancel_queued', ref: REF, queuedId: item.id });
 		}
+
 		await ensureIdle(REF);
 	}, 20_000);
 
@@ -5181,6 +4390,7 @@ describe('phone', () => {
 			for (const item of store.state.sessions[REF]?.queue ?? []) {
 				store.dispatch({ type: 'cancel_queued', ref: REF, queuedId: item.id });
 			}
+
 			store.dispatch({ type: 'activate', ref: REF });
 			await context.close();
 		}
@@ -5273,150 +4483,8 @@ describe('phone', () => {
 		await context.close();
 	}, 20_000);
 
-	it('push to talk on a phone: leaving the app lets go of the mic, coming back opens nothing, the next press opens it', async () => {
-		await ensureIdle(REF);
-		const { context, page, client } = await openPhone(onSession);
-		const mic = page.getByRole('button', { name: 'Hold to talk' });
-		await mic.waitFor({ timeout: 5000 });
-		// Allowed already: the mic opens at load, for the first press's pre-roll.
-		await page.waitForFunction(() => (window as unknown as { __gum: number }).__gum === 1);
-
-		const setVisibility = (state: 'hidden' | 'visible') =>
-			page.evaluate((value) => {
-				Object.defineProperty(document, 'visibilityState', { value, configurable: true });
-				document.dispatchEvent(new Event('visibilitychange'));
-			}, state);
-		const isHeld = () =>
-			page.evaluate(() =>
-				(window as unknown as { __streams: MediaStream[] }).__streams.some((stream) =>
-					stream.getTracks().some((track) => track.readyState === 'live'),
-				),
-			);
-
-		expect(await isHeld()).toBe(true);
-		await setVisibility('hidden');
-		await page.waitForFunction(
-			() =>
-				!(window as unknown as { __streams: MediaStream[] }).__streams.some((stream) =>
-					stream.getTracks().some((track) => track.readyState === 'live'),
-				),
-		);
-		await setVisibility('visible');
-		await Bun.sleep(300);
-		expect(await countGetUserMedia(page)).toBe(1);
-		expect(await isHeld()).toBe(false);
-
-		const box = await mic.boundingBox();
-		await page.mouse.move((box?.x ?? 0) + 18, (box?.y ?? 0) + 18);
-		await page.mouse.down();
-		await waitUntil(() => fromClient(client, 'ptt_start').length === 1);
-		expect(await countGetUserMedia(page)).toBe(2);
-		await page.mouse.up();
-		await waitUntil(() => fromClient(client, 'ptt_stop').length === 1);
-		await context.close();
-	}, 20_000);
-
-	it('push to talk on a phone, left mid-press or right after: each press still ends with its ptt_stop', async () => {
-		await ensureIdle(REF);
-		const { context, page, client } = await openPhone(onSession);
-		const mic = page.getByRole('button', { name: 'Hold to talk' });
-		await mic.waitFor({ timeout: 5000 });
-		const box = await mic.boundingBox();
-
-		await page.mouse.move((box?.x ?? 0) + 18, (box?.y ?? 0) + 18);
-		await page.mouse.down();
-		await waitUntil(() => fromClient(client, 'ptt_start').length === 1);
-		await page.evaluate(() => {
-			Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-			document.dispatchEvent(new Event('visibilitychange'));
-		});
-		await waitUntil(() => fromClient(client, 'ptt_stop').length === 1);
-		await Bun.sleep(300);
-		expect(fromClient(client, 'ptt_stop')).toHaveLength(1);
-		await page.mouse.up();
-
-		// Let go, then left at once: the press's tail is still streaming, and still ends with its stop.
-		await page.evaluate(() => {
-			Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
-			document.dispatchEvent(new Event('visibilitychange'));
-		});
-		await page.mouse.down();
-		await waitUntil(() => fromClient(client, 'ptt_start').length === 2);
-		await page.mouse.up();
-		await page.evaluate(() => {
-			Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-			document.dispatchEvent(new Event('visibilitychange'));
-		});
-		await waitUntil(() => fromClient(client, 'ptt_stop').length === 2);
-		await context.close();
-	}, 20_000);
-
-	it('holding the mic sends ptt_start, letting go ptt_stop; the bar lights up while held', async () => {
-		await ensureIdle(REF);
-		const { context, page, client } = await openPhone(onSession);
-		const mic = page.getByRole('button', { name: 'Hold to talk' });
-		await mic.waitFor({ timeout: 5000 });
-		const box = await mic.boundingBox();
-
-		await page.mouse.move((box?.x ?? 0) + 18, (box?.y ?? 0) + 18);
-		await page.mouse.down();
-		await waitUntil(() => fromClient(client, 'ptt_start').length === 1);
-		await page.locator('.mbar.hot').waitFor({ timeout: 5000 });
-		await Bun.sleep(400);
-		await page.mouse.up();
-		await waitUntil(() => fromClient(client, 'ptt_stop').length === 1);
-		await context.close();
-	}, 20_000);
-
-	it('text only: a message box that sends what is typed, and no audio at all', async () => {
-		await ensureIdle(REF);
-		const { context, page, client } = await openPhone(onSession);
-		const chunks = audioChunks.length;
-
-		await chooseOnPhone(page, /Text only/);
-		const gumAfterChoosing = await countGetUserMedia(page);
-		const box = page.getByRole('textbox', { name: 'Type a message' });
-		await box.waitFor({ timeout: 5000 });
-		expect(await box.getAttribute('placeholder')).toBe(`Message ${REF}`);
-		await box.fill('run the catalog tests again');
-		await page.getByRole('button', { name: 'Send', exact: true }).click();
-		await waitUntil(() =>
-			fromClient(client, 'utterance').some(
-				(entry) => (entry.message as { text?: string }).text === 'run the catalog tests again',
-			),
-		);
-		await page.keyboard.down('Space');
-		await Bun.sleep(300);
-		await page.keyboard.up('Space');
-		await Bun.sleep(300);
-		expect(fromClient(client, 'ptt_start')).toHaveLength(0);
-		expect(audioChunks.length).toBe(chunks);
-		// Nothing asks for the mic once Text only is chosen.
-		expect(await countGetUserMedia(page)).toBe(gumAfterChoosing);
-		await context.close();
-	}, 20_000);
-
-	it('text only from the first load opens no mic at all, and a server listen_off leaves it alone', async () => {
-		await ensureIdle(REF);
-		const { context, page } = await openPhone(onSession);
-
-		await chooseOnPhone(page, /Text only/);
-		await page.reload();
-		await page.getByRole('textbox', { name: 'Type a message' }).waitFor({ timeout: 5000 });
-		await Bun.sleep(500);
-		expect(await countGetUserMedia(page)).toBe(0);
-
-		// Another tab took listening: the server tells this one to go back to push to talk.
-		gateway.broadcast({ type: 'listen_off', reason: 'another tab is listening' });
-		await Bun.sleep(400);
-		expect(await page.getByRole('textbox', { name: 'Type a message' }).isVisible()).toBe(true);
-		expect(await page.getByRole('button', { name: 'Hold to talk' }).count()).toBe(0);
-		expect(await countGetUserMedia(page)).toBe(0);
-		await context.close();
-	}, 20_000);
-
-	it("a phone's link in the browser, keys missing: the install guide, never the keys sheet over it", async () => {
-		store.dispatch({ type: 'setup', missing: ['/k/anthropic.key', '/k/soniox.key'] });
+	it("a phone's link in the browser, its key missing: the install guide first, then the notice", async () => {
+		store.dispatch({ type: 'setup', missing: ['/k/soniox.key'] });
 		const context = await browser.newContext({
 			viewport: { width: 390, height: 844 },
 			hasTouch: true,
@@ -5431,31 +4499,75 @@ describe('phone', () => {
 			await page
 				.getByRole('heading', { name: 'Put Voice OS on your home screen' })
 				.waitFor({ timeout: 5000 });
-			await Bun.sleep(300);
-			expect(await page.getByRole('dialog', { name: 'Before you talk' }).count()).toBe(0);
+			expect(await page.locator('.vo-notice').count()).toBe(0);
 
-			// Waved away: Voice OS in the browser, and the keys can ask now.
+			// Waved away: Voice OS in the browser, with what dictation needs.
 			await page.getByRole('button', { name: 'Use it in Safari instead' }).click();
-			await page.getByRole('dialog', { name: 'Before you talk' }).waitFor({ timeout: 5000 });
+			await page
+				.locator('.vo-notice', { hasText: 'Dictation needs a Soniox key' })
+				.waitFor({ timeout: 5000 });
 		} finally {
 			store.dispatch({ type: 'setup', missing: [] });
 			await context.close();
 		}
 	}, 20_000);
 
-	it('dictation: the mic starts it, Send ends it — ptt_start with dictation, then ptt_stop', async () => {
+	it('dictation: the mic starts it, Done ends it — ptt_start, then ptt_stop; Discard sends ptt_cancel', async () => {
 		await ensureIdle(REF);
 		const { context, page, client } = await openPhone(onSession);
 
-		await chooseOnPhone(page, /Dictation/);
-		await page.getByRole('button', { name: 'Start dictating' }).click();
+		await page.getByRole('button', { name: 'Dictate' }).click();
 		await waitUntil(() => fromClient(client, 'ptt_start').length === 1);
-		expect(fromClient(client, 'ptt_start')[0]?.message).toMatchObject({ dictation: true });
+		expect(fromClient(client, 'ptt_start')[0]?.message).not.toHaveProperty('dictation');
 		await page.locator('.mbar.tall').waitFor({ timeout: 5000 });
 		await Bun.sleep(400);
-		await page.getByRole('button', { name: 'Send the dictation' }).click();
+		await page.getByRole('button', { name: 'Done' }).click();
 		await waitUntil(() => fromClient(client, 'ptt_stop').length === 1);
-		await page.getByRole('button', { name: 'Start dictating' }).waitFor({ timeout: 5000 });
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => fromClient(client, 'ptt_start').length === 2);
+		await page.getByRole('button', { name: 'Discard' }).click();
+		await waitUntil(() => fromClient(client, 'ptt_cancel').length === 1);
+		await page.getByRole('button', { name: 'Dictate' }).waitFor({ timeout: 5000 });
+		await context.close();
+	}, 20_000);
+
+	it("a dictation's words → into the phone's box word for word, after what is typed, never sent", async () => {
+		await ensureIdle(REF);
+		const { context, page, client } = await openPhone(onSession);
+		const field = page.getByRole('textbox', { name: 'Type a message' });
+		const sentBefore = fromClient(client, 'utterance').length;
+
+		gateway.send(client, { type: 'dictation_kept', text: 'Ship it, then  tell me' });
+		await page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('.phone-bar textarea')?.value ===
+				'Ship it, then  tell me',
+		);
+		await field.fill('check the retries');
+		gateway.send(client, { type: 'dictation_kept', text: 'and the backoff test' });
+		await page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('.phone-bar textarea')?.value ===
+				'check the retries and the backoff test',
+		);
+		await Bun.sleep(200);
+		expect(fromClient(client, 'utterance')).toHaveLength(sentBefore);
+		await context.close();
+	}, 20_000);
+
+	it('a change to the machines not saved → the notice on the phone too', async () => {
+		const { context, page } = await openPhone();
+		store.dispatch({
+			type: 'machine_notice',
+			text: 'That change to your machines was not saved: disk full.',
+		});
+		await page
+			.getByRole('alert')
+			.filter({ hasText: 'was not saved: disk full.' })
+			.waitFor({ timeout: 5000 });
+		store.dispatch({ type: 'dismiss_machine_notice' });
+		await page.locator('.machine-notice').waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	}, 20_000);
 
@@ -5512,159 +4624,7 @@ describe('phone', () => {
 		await context.close();
 	}, 20_000);
 
-	it('one main screen: the page opened last takes it, the other steps aside; Use here moves it back', async () => {
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		const first = await signIn();
-		const overlayOf = (page: Page) =>
-			page.getByRole('dialog', { name: 'Voice OS is open elsewhere' });
-
-		await Bun.sleep(300);
-		expect(await overlayOf(first.page).count()).toBe(0);
-
-		const second = await signIn();
-		await overlayOf(first.page).waitFor({ timeout: 5000 });
-		expect(await overlayOf(first.page).innerText()).toContain('Voice OS is open on');
-		expect(await overlayOf(second.page).count()).toBe(0);
-
-		// Aside, the first neither talks nor listens: Space opens nothing.
-		const starts = received.filter((entry) => entry.message.type === 'ptt_start').length;
-		await first.page.keyboard.down('Space');
-		await Bun.sleep(300);
-		await first.page.keyboard.up('Space');
-		await Bun.sleep(200);
-		expect(received.filter((entry) => entry.message.type === 'ptt_start')).toHaveLength(starts);
-
-		await first.page.getByRole('button', { name: 'Use here' }).click();
-		await overlayOf(first.page).waitFor({ state: 'detached', timeout: 5000 });
-		await overlayOf(second.page).waitFor({ timeout: 5000 });
-
-		// The main screen is a tab, not a connection: closing it leaves the other aside until Use here.
-		await first.context.close();
-		await Bun.sleep(300);
-		expect(await overlayOf(second.page).count()).toBe(1);
-		await second.context.close();
-	}, 30_000);
-
-	it('the phone opened last is the main screen: its mic works; the Mac tab behind it steps aside', async () => {
-		await ensureIdle(REF);
-		const mac = await signIn();
-		const { context, page, client } = await openPhone(onSession);
-
-		await mac.page
-			.getByRole('dialog', { name: 'Voice OS is open elsewhere' })
-			.waitFor({ timeout: 5000 });
-		const mic = page.getByRole('button', { name: 'Hold to talk' });
-		await mic.waitFor({ timeout: 5000 });
-		const box = await mic.boundingBox();
-		await page.mouse.move((box?.x ?? 0) + 18, (box?.y ?? 0) + 18);
-		await page.mouse.down();
-		await waitUntil(() => fromClient(client, 'ptt_start').length === 1);
-		await page.mouse.up();
-		await waitUntil(() => fromClient(client, 'ptt_stop').length === 1);
-		await context.close();
-		await mac.context.close();
-	}, 30_000);
-
-	const overlayOn = (page: Page) =>
-		page.getByRole('dialog', { name: 'Voice OS is open elsewhere' });
-
-	// The page's client id: whatever its next message comes from (Esc sends one).
-	const readClientId = async (page: Page): Promise<string> => {
-		const before = received.length;
-		await page.keyboard.press('Escape');
-		await waitUntil(() => received.length > before);
-
-		return received.at(-1)?.client ?? '';
-	};
-
-	it('a server restart: only the tab that was main claims it back; the other stays aside, no claim on its reconnect', async () => {
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		const aside = await signIn();
-		const main = await signIn();
-		await overlayOn(aside.page).waitFor({ timeout: 5000 });
-
-		const port = gateway.port;
-		gateway.stop();
-		gateway = startServer(port);
-
-		// Both tabs come back (a restarted server reloads them). The former main takes it again; the
-		// other never claims, so it is aside again, and the main one has no overlay.
-		await main.page.locator('.vo-top').waitFor({ timeout: 15_000 });
-		await Bun.sleep(1500);
-		await overlayOn(aside.page).waitFor({ timeout: 10_000 });
-		expect(await overlayOn(main.page).count()).toBe(0);
-		// Counted, not inferred from the overlays: the aside tab's new connection never claimed.
-		const asideId = await readClientId(aside.page);
-		expect(claims.filter((client) => client === asideId)).toEqual([]);
-		expect(await main.page.getByText('Voice is on no screen right now.').count()).toBe(0);
-		await aside.context.close();
-		await main.context.close();
-	}, 40_000);
-
-	it('a duplicated tab (its sessionStorage copied) is told tab_taken, takes its own id and stays aside', async () => {
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		const original = await signIn();
-		const readTabId = (page: Page) => page.evaluate(() => sessionStorage.getItem('voiceos-tab-id'));
-		const copiedId = await readTabId(original.page);
-		expect(copiedId).toBeTruthy();
-
-		// "Duplicate tab": the copy loads with the original's sessionStorage. Copied once, so the
-		// id the page makes for itself is what its later loads read.
-		const context = await browser.newContext({ permissions: ['microphone'] });
-		const page = await context.newPage();
-		watchErrors(page);
-		await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
-		await context.addInitScript((id: string) => {
-			if (!sessionStorage.getItem('ui-duplicated')) {
-				sessionStorage.setItem('ui-duplicated', '1');
-				sessionStorage.setItem('voiceos-tab-id', id);
-				sessionStorage.setItem('voiceos-was-main', '1');
-			}
-		}, copiedId ?? '');
-		await page.goto(`http://localhost:${gateway.port}/voice`);
-		await page.waitForSelector('.vo-top');
-
-		await page.waitForFunction((id) => sessionStorage.getItem('voiceos-tab-id') !== id, copiedId, {
-			timeout: 5000,
-		});
-		await overlayOn(page).waitFor({ timeout: 5000 });
-		expect(await overlayOn(original.page).count()).toBe(0);
-		expect(await page.evaluate(() => sessionStorage.getItem('voiceos-was-main'))).toBeNull();
-
-		// Its new id was said again: Use here works from it, and the original steps aside.
-		await takeMainScreen(page);
-		await overlayOn(original.page).waitFor({ timeout: 5000 });
-		await original.context.close();
-		await context.close();
-	}, 30_000);
-
-	it('a tab aside plays nothing and reports no audio_done; the main one does', async () => {
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		const aside = await signIn();
-		const asideId = await readClientId(aside.page);
-		const main = await signIn();
-		const mainId = await readClientId(main.page);
-		await overlayOn(aside.page).waitFor({ timeout: 5000 });
-
-		// 0.2 s of silence at the speech rate.
-		const pcm = Buffer.alloc(9600).toString('base64');
-		gateway.broadcast({ type: 'audio', id: 'ui-aside-clip', base64: pcm, isLast: false });
-		gateway.broadcast({ type: 'audio', id: 'ui-aside-clip', base64: '', isLast: true });
-		const doneFrom = (client: string) =>
-			received.filter(
-				(entry) =>
-					entry.client === client &&
-					entry.message.type === 'audio_done' &&
-					entry.message.id === 'ui-aside-clip',
-			);
-		await waitUntil(() => doneFrom(mainId).length === 1, 5000);
-		await Bun.sleep(300);
-		expect(doneFrom(asideId)).toHaveLength(0);
-		await aside.context.close();
-		await main.context.close();
-	}, 30_000);
-
-	it('the hold mic asks for the microphone inside the press itself, before anything waits (iOS), echo and noise cancelled', async () => {
+	it('the mic asks for the microphone inside the tap itself, before anything waits (iOS), echo and noise cancelled', async () => {
 		await ensureIdle(REF);
 		// No microphone permission granted ahead: nothing opens the mic at load, the press is first.
 		const context = await browser.newContext({
@@ -5681,9 +4641,9 @@ describe('phone', () => {
 			probe.__gumInPress = [];
 			probe.__audio = [];
 			// Capture on window runs first; the bubbling one on window runs after React's own handler
-			// (on the root), so between the two is the press's own turn.
-			window.addEventListener('pointerdown', () => (probe.__inPress = true), { capture: true });
-			window.addEventListener('pointerdown', () => (probe.__inPress = false));
+			// (on the root), so between the two is the tap's own turn.
+			window.addEventListener('click', () => (probe.__inPress = true), { capture: true });
+			window.addEventListener('click', () => (probe.__inPress = false));
 			const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
 
 			navigator.mediaDevices.getUserMedia = (constraints) => {
@@ -5699,20 +4659,16 @@ describe('phone', () => {
 		await page.getByRole('button', { name: 'Use it in the browser instead' }).click();
 		await page.waitForSelector('.vo.phone .mtop');
 		store.dispatch({ type: 'switch_view', view: onSession });
-		const mic = page.getByRole('button', { name: 'Hold to talk' });
+		const mic = page.getByRole('button', { name: 'Dictate' });
 		await mic.waitFor({ timeout: 5000 });
-		const box = await mic.boundingBox();
-
-		await page.mouse.move((box?.x ?? 0) + 18, (box?.y ?? 0) + 18);
-		await page.mouse.down();
+		await mic.click();
 		await page.waitForFunction(
 			() => (window as unknown as { __gumInPress: boolean[] }).__gumInPress.length > 0,
 		);
-		await page.mouse.up();
 		expect(
 			await page.evaluate(() => (window as unknown as { __gumInPress: boolean[] }).__gumInPress),
 		).toEqual([true]);
-		// A phone's speaker sits next to its mic: cancelling on even in push to talk.
+		// A phone is held in a room's noise, next to its own speaker: cancelling on.
 		expect(
 			await page.evaluate(() => (window as unknown as { __audio: unknown[] }).__audio),
 		).toEqual([
