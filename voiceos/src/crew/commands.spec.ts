@@ -192,6 +192,7 @@ const SAMPLES: { [T in SetupCommandType]: Extract<SetupCommand, { type: T }> } =
 		title: 'Fix the cart total',
 		body: 'The total ignores the discount.',
 		from: 'vm1:checkout-api/main',
+		fork_main: true,
 	},
 	task_set: {
 		type: 'task_set',

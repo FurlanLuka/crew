@@ -979,3 +979,17 @@ func TestRenameTaskRefsFailed_WhatKeepsItPending(t *testing.T) {
 		}
 	}
 }
+
+// A task added to start from the main session's conversation keeps that on its record.
+func TestAddTask_KeepsForkMain(t *testing.T) {
+	main, _ := taskStream(t)
+	tr, err := AddTask(main, NewTask{Title: "forked", ForkMain: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := task.Load(main.Slug())
+	got, _ := f.Find(tr.N)
+	if !got.ForkMain {
+		t.Error("fork_main not kept on the record")
+	}
+}

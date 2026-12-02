@@ -1,21 +1,22 @@
-// Dragging in the top bar: a tab to another place. The carried tab dims; a line shows where it
-// lands.
+// Dragging in the top bar: a tab or a group to another place, a tab onto a group to join it, a tab
+// onto a loose tab to start one. The carried item dims; a line shows where it lands, an outline
+// what it joins.
 import { type DragEvent, useState } from 'react';
+import type { BarItem } from '../../shared/groups.js';
+import type { SessionGroup } from '../../shared/protocol.js';
 import type { Dispatch } from '../types.js';
-import {
-	type BarItem,
-	type DropZone,
-	readDropTarget,
-	readDropZone,
-	readItemKey,
-} from './bar-moves.js';
+import { canJoin, type DropZone, readDrop, readDropZone, readItemKey } from './bar-moves.js';
 
 // Its own type, so a tab dropped on the text box never pastes its ref there.
 const DRAG_TYPE = 'application/x-voiceos-ref';
 
 interface UseBarDragParams {
 	items: BarItem[];
+	groups: SessionGroup[];
+	isOpenBox: boolean;
 	dispatch: Dispatch;
+	// A tab dropped on the middle of a loose tab: the group is named before it is made.
+	onName: (target: string, dragged: string, anchor: DOMRect) => void;
 }
 
 export interface BarDragProps {
@@ -32,7 +33,13 @@ export interface BarDrag {
 	onNavDragLeave: (event: DragEvent<HTMLElement>) => void;
 }
 
-export const useBarDrag = ({ items, dispatch }: UseBarDragParams): BarDrag => {
+export const useBarDrag = ({
+	items,
+	groups,
+	isOpenBox,
+	dispatch,
+	onName,
+}: UseBarDragParams): BarDrag => {
 	const [dragged, setDragged] = useState<string | null>(null);
 	const [drop, setDrop] = useState<{ key: string; zone: DropZone } | null>(null);
 
@@ -43,14 +50,27 @@ export const useBarDrag = ({ items, dispatch }: UseBarDragParams): BarDrag => {
 		setDrop(null);
 	};
 
-	const land = (target: BarItem, zone: DropZone) => {
+	const land = (target: BarItem, zone: DropZone, anchor: DOMRect) => {
 		if (!draggedItem) {
 			return;
 		}
 
-		const before = readDropTarget(items, readItemKey(draggedItem), readItemKey(target), zone);
+		const action = readDrop({ items, dragged: draggedItem, target, zone });
 
-		dispatch({ type: 'move_active', ref: draggedItem.ref, before });
+		switch (action.kind) {
+			case 'join':
+				dispatch({ type: 'join_group', id: action.id, ref: action.ref });
+				break;
+			case 'name':
+				onName(action.target, action.dragged, anchor);
+				break;
+			case 'move_group':
+				dispatch({ type: 'move_group', id: action.id, before: action.before });
+				break;
+			case 'move_active':
+				dispatch({ type: 'move_active', ref: action.ref, before: action.before });
+				break;
+		}
 	};
 
 	const propsFor = (item: BarItem): BarDragProps => {
@@ -77,7 +97,11 @@ export const useBarDrag = ({ items, dispatch }: UseBarDragParams): BarDrag => {
 
 				event.preventDefault();
 				const rect = event.currentTarget.getBoundingClientRect();
-				const zone = readDropZone(event.clientX - rect.left, rect.width);
+				const zone = readDropZone(
+					event.clientX - rect.left,
+					rect.width,
+					canJoin({ dragged: draggedItem, target: item, groups, isOpenBox }),
+				);
 
 				if (drop?.key !== key || drop.zone !== zone) {
 					setDrop({ key, zone });
@@ -87,7 +111,7 @@ export const useBarDrag = ({ items, dispatch }: UseBarDragParams): BarDrag => {
 				event.preventDefault();
 
 				if (drop?.key === key) {
-					land(item, drop.zone);
+					land(item, drop.zone, event.currentTarget.getBoundingClientRect());
 				}
 
 				endDrag();

@@ -57,6 +57,26 @@ describe('task tools', () => {
 		]);
 	});
 
+	it('new_task "with the main session\'s context" → task_add with forkMain', () => {
+		const { tools, actions } = createToolContext(onScreen(STORE));
+
+		newTask({
+			state: tools.getState(),
+			input: { title: 'Split the cart', workstream: null, with_main_context: true },
+			toolContext: tools,
+		});
+
+		expect(actions).toEqual([
+			{
+				type: 'task_add',
+				workstream: STORE,
+				title: 'Split the cart',
+				body: 'Split the cart',
+				forkMain: true,
+			},
+		]);
+	});
+
 	it('new_task for a workstream named → that one; on Active with none named → asks which', () => {
 		const named = createToolContext(onScreen(STORE));
 		newTask({

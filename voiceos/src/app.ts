@@ -31,6 +31,7 @@ import { createAsideNarrator, createTurnNarrator, readGitHead } from './narrator
 import { persistView, shouldAnnounceRestart } from './memory/view.js';
 import { persistActive } from './memory/active.js';
 import { persistNames } from './memory/names.js';
+import { persistGroups } from './memory/groups.js';
 import { persistHands } from './memory/hands.js';
 import { persistModes } from './memory/modes.js';
 import { persistSpeechOff, persistVoiceOff } from './memory/voice-off.js';
@@ -429,6 +430,9 @@ persistModes({ store, file: paths.modesFile });
 // the active sessions of this Mac; a remote's start when its link is up.
 persistActive({ store, file: paths.activeFile, legacyFile: paths.pinnedFile });
 persistNames({ store, file: paths.namesFile });
+// After the active set (groups keep only active members), before the view: a saved session view
+// outside the open group then closes it once.
+persistGroups({ store, file: paths.groupsFile });
 // After the first listing: a hand-over made while Voice OS was down (crew task hand) goes now.
 persistHands({ store, file: paths.handsFile });
 const hadSavedView = persistView({ store, file: paths.viewFile });
@@ -461,11 +465,9 @@ const taskEffects = createTaskEffects({
 store.onEffect(taskEffects);
 await taskEffects({ type: 'refresh_tools' });
 
-// Before the active set is read: a 7.x groups.json is read for the notice, then never again.
 const upgradeNotice = takeUpgradeNotice({
 	markerFile: join(paths.voiceDir, 'upgrade-8.json'),
 	sessionsFile: paths.sessionsFile,
-	groupsFile: join(paths.voiceDir, 'groups.json'),
 });
 
 if (upgradeNotice) {

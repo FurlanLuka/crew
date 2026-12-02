@@ -122,7 +122,7 @@ browser (src/web) ──ws──▶ gateway ──▶ router ──▶ kernel (H
 | `src/shared/` | Types and pure helpers shared by server and page: `protocol.ts` (state, inputs, messages), `machine-ref.ts` (`vm1:store-front/main`), `active.ts` (`isActive`, `listActiveRefs`: the one reading of the active set), `machines.ts` (labels, `parentView`, waiting lists), `tasks.ts` (crew's task and tool shapes, statuses, reports owed), `spoken.ts` / `spoken-tags.ts`, `notes.ts`, `route-chip.ts`. |
 | `src/router/` | `router.ts` routes each utterance, one at a time. Typed text on a session page goes straight to that session, and everything else goes to the kernel. `kernel.ts` is the Haiku kernel and its prompt. `refs.ts` resolves spoken names to sessions. |
 | `src/tools/` | The kernel's tools: `definitions.ts` (schemas, and the order is part of the prompt), `tools.ts` (execution), and one file per tool that has rules of its own (`answer.ts`, `send.ts`, `queued.ts`, `activate.ts`, `chats.ts` (plain sessions: `new_session`, `remove_session`), `list-sessions.ts`, `rename.ts`, `machines.ts`, `docs.ts`, `hands-free.ts`, `tasks.ts` (`new_task`, `open_task`, `hand_task`, `close_task`, `run_tool`)). `call-lines.ts` and `recent-action.ts` decide what the kernel remembers of its own calls. |
-| `src/sessions/` | One Agent SDK session per workstream's main session and per running task (`worker.ts`), started, resumed and stopped by `manager.ts`, with session ids kept in `registry.ts`. `events.ts` maps SDK messages to observations, `permissions.ts` bridges `canUseTool` to the page, `side-answer.ts` runs asides, `history.ts` rebuilds streams from Claude Code's transcripts at boot, `media.ts` stores images, `doc-links.ts` finds docs, `setup-session.ts` defines the setup session, `task-run.ts` what makes a task's session different (Claude Code's worktree hooks), `task-shell.ts` the commands it refuses (`refuseInTask`), `session-ask-tools.ts` the `voiceos` MCP server every session gets, and `voice-context.ts` holds the orientation every session gets. |
+| `src/sessions/` | One Agent SDK session per workstream's main session and per running task (`worker.ts`), started, resumed and stopped by `manager.ts`, with session ids kept in `registry.ts`. `events.ts` maps SDK messages to observations, `permissions.ts` bridges `canUseTool` to the page, `side-answer.ts` runs asides, `history.ts` rebuilds streams from Claude Code's transcripts at boot, `media.ts` stores images, `doc-links.ts` finds docs, `setup-session.ts` defines the setup session, `task-run.ts` what makes a task's session different (Claude Code's worktree hooks, its guard, the fork's `/compact`), `task-shell.ts` the commands it refuses (`refuseInTask`), `task-edits.ts` the file edits it refuses outside its folder (`refuseEdit`), `session-ask-tools.ts` the `voiceos` MCP server every session gets, and `voice-context.ts` holds the orientation every session gets. |
 | `src/judge/` | `judge.ts`: one narrow Haiku question about what the developer's words mean, in any language (`JUDGE_QUESTIONS`, a forced `verdict` tool with an enum answer). Asked only by a guard about to act; a timeout or failure is `unclear`, every guard's safe side. It logs the question key, verdict and ms, never the words. Specs use `test/support/english-judge.ts`. |
 | `src/narrator/` | After a turn, `turn.ts` speaks the session's own spoken line, or asks the Sonnet narrator (`narrator.ts`, `prompt.ts`) to summarize one without it. `about.ts` names what a session's question is about (Haiku). |
 | `src/speech/` | `voice-in.ts` handles push to talk and dictation (a press held open until sent), and `listener.ts` the always-listening modes, with `wake.ts` (on demand), `turns.ts` (when a turn ends, "end of turn"), `echo.ts` (its own voice heard back) and `stt.ts` (Soniox STT). `voice-out.ts` and `queue.ts` handle what is said and when (alerts first, never over your voice, reminders, mute), and `tts.ts` streams Soniox TTS over one kept-open WebSocket. `instant-ack.ts` is Voice OS's own filler (see below). |
@@ -262,10 +262,18 @@ browser (src/web) ──ws──▶ gateway ──▶ router ──▶ kernel (H
   the truth. The manager claims the task (`task start --owner=<pid>`) before Claude starts, in the
   workstream's folder, with `CREW_TASK`, `maxBudgetUsd` set to what is left, the WorktreeCreate and
   WorktreeRemove hooks calling `crew task worktree …` and a PreToolUse rule (`refuseInTask`,
-  `sessions/task-shell.ts`) keeping installs and `crew dev` with the main session, refusing root and
-  any command with the text `CREW_TASK` in it but the plain reads (`echo $CREW_TASK`, `printenv
-  CREW_TASK`) — a nudge: names built by expansion or indirection (`${v}_TASK`, `$'…'`) are out of
-  its reach. Each turn writes `--spent-run`; a stop is `task
+  `sessions/task-shell.ts`) keeping installs and `crew dev` with the main session, refusing root,
+  obvious writes into the main checkout (a `>`/`>>` into it, `cd` into it, `git -C` it with a
+  writing subcommand) and any command with the text `CREW_TASK` in it but the plain reads (`echo
+  $CREW_TASK`, `printenv CREW_TASK`) — a nudge: names built by expansion or indirection
+  (`${v}_TASK`, `$'…'`) are out of its reach. A second PreToolUse rule (`refuseEdit`,
+  `sessions/task-edits.ts`) refuses Edit, Write, MultiEdit and NotebookEdit outside the task's own
+  folder, resolved through realpath (Claude Code's plans folder stays writable for Plan mode). A
+  task added with `fork_main` (the sheet's "Start with the main session's context", the kernel's
+  `with_main_context`, `crew task add --fork-main`) whose session has no conversation of its own yet
+  starts from the main session's: `resume` its id with `forkSession`, then `/compact` with the task
+  and its folder (`buildForkCompact`) as a send of its own ahead of the task's first words; no main
+  conversation, a fresh start and a notice. Each turn writes `--spent-run`; a stop is `task
   stop`. A closed task that owes a report to another machine is delivered by the main
   (`deliverReports`), once. Hand-over text goes to the main session's queue as information.
 - **Sessions asking sessions** (`sessions/session-ask-tools.ts`, `state/session-asks.ts`): every
@@ -396,10 +404,11 @@ Everything is under `~/.crew/voiceos/` (`src/config.ts`, `resolvePaths`):
 | `view.json` | The last view shown — saved whenever the view moves (a switch, or an activation that opens its session). |
 | `active.json` | Active refs, in activation order. `pinned.json` is read once, only when this file does not exist. |
 | `names.json` | Session names by ref. |
+| `groups.json` | The top bar's groups (`{groups, openGroup}`, the 7.x format unchanged), merged after `active.json` (`memory/groups.ts`): groups made since boot win, members no longer active are dropped, and each group stays one block in the active order (`state/groups.ts` `reconcileGroups`). The page's alone: voice never reads it. |
 | `voice-off.json` | Voice off (the top bar's "voice"): read before Discord starts, so the bot never joins only to leave. `speech/voice-off.ts` lets go of every listener, the playing clip, the TTS socket and the Discord channel; `VoiceOut` drains lines to the page unplayed. |
 | `modes.json` | Each session's permission mode (absent is Auto). |
 | `onboarded.json` | Set up's first run went by on this Mac (finished, skipped, or crew already had workstreams): Home never opens it again, even with nothing set up. |
-| `upgrade-8.json` | The 8.0 notice was made (`memory/upgrade-notice.ts`): written on the first 8.0 start whether or not there was anything to say. The notice reads a 7.x `groups.json` for the group names, and nothing else reads that file any more. |
+| `upgrade-8.json` | The 8.0 notice was made (`memory/upgrade-notice.ts`): written on the first 8.0 start whether or not there was anything to say. Groups carry over, so it says nothing of them; a saved notice from an earlier 8.0 build loses its "groups are gone" line when it is read. |
 | `journal/<ref>.jsonl` | Append-only: every turn's ask, result, cost and HEAD, used by `read_history`. |
 | `notes/<project>.md`, `notes/_general.md` | The developer's notes, one line each (`crew server notes`). |
 | `media/` | Images by content hash, swept after 30 days. |

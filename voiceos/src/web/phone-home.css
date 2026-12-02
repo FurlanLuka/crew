@@ -24,7 +24,8 @@
 .vo.phone .ph-section + .ph-section {
 	margin-top: 26px;
 }
-/* One block per section, as iOS lists are: rows divided by hairlines that start at the text. */
+/* One block per section, as iOS lists are: rows divided by hairlines that start at the text; a
+   group's colour on its tiles. */
 .vo.phone .ph-list {
 	overflow: hidden;
 	border-radius: 14px;
@@ -151,9 +152,22 @@
 
 /* Each project's heading over its workstreams; a workstream's task counts under its line. */
 .vo.phone .ph-cap {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 	margin: 0 0 8px 6px;
 	font: 600 13px var(--sys);
 	color: var(--label-2);
+}
+.vo.phone .ph-section[data-color] .ph-cap {
+	color: color-mix(in srgb, var(--g) 75%, #fff);
+}
+.vo.phone .ph-swatch {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+	background: var(--g);
 }
 .vo.phone .ph-counts {
 	display: block;

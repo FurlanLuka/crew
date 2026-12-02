@@ -47,6 +47,7 @@ interface FakeQueryCall {
 		cwd: string;
 		resume?: string;
 		forkSession?: boolean;
+		persistSession?: boolean;
 		permissionMode?: string;
 		systemPrompt: { append: string };
 		canUseTool?: (
@@ -93,7 +94,9 @@ export const createFakeQuery = ({
 	const decisions: string[] = [];
 
 	const runQuery = ((call: FakeQueryCall) => {
-		if (call.options.forkSession) {
+		// A side answer's fork keeps no transcript; a session started from another's (a task forked from
+		// its main session) is a session like any other.
+		if (call.options.forkSession && call.options.persistSession === false) {
 			forks.push(call.options);
 			forkPrompts.push(call.prompt);
 

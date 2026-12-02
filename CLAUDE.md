@@ -258,7 +258,7 @@ until it restarts.
 - **Tasks** — `internal/task` (data, pure rules, scratch git; never imports `workspace`) +
   `workspace/tasks.go` (what needs the workstream's repos) + `cmd_task.go` (`cmd_task_flags.go` the flag reading, `cmd_task_hook.go` the hook). One file per
   workstream `~/.crew/tasks/<slug>.json` `{next, tasks}` under flock (`task.Update`); a task is
-  `<ref>#<n>` (`ParseTaskRef`, numbers never reused) with a random 6-hex `id` naming its copy
+  `<ref>#<n>` (`ParseTaskRef`, numbers never reused) with a random 6-hex `id` naming its copy (and `fork_main`, which only Voice OS reads)
   `~/.crew/tasks/scratch/<id>/<repo>` (a git worktree of every member from the main checkout's
   HEAD on `task/<id>`; nothing else — no `.env`, install or ports; `MakeScratch` rolls back a
   partial copy; a repo-less workstream works in its `Dir`). Rules in `rules.go`, table-tested:
@@ -475,9 +475,18 @@ until it restarts.
   `activate`, `deactivate`, `list_sessions` (counts first) are Voice OS commands even on a
   session's screen; "Voice OS, …" always reaches the kernel. `state.names` (full ref → name,
   unique; an empty name clears). Persisted in `~/.crew/voiceos/active.json` (`pinned.json` read
-  only when it is missing, then migrated) / `names.json`, the screen in `view.json`. The first 8.0
-  start says what changed once (`memory/upgrade-notice.ts`, which reads a 7.x `groups.json` for
-  it and nothing else). An active
+  only when it is missing, then migrated) / `names.json`, the screen in `view.json`. **Groups**
+  (`state.groups`, `state.openGroup`, `groups.json` in the 7.x format; `shared/groups.ts` pure,
+  `state/groups.ts`) are the page's alone, never voice's: a membership over the active set (main and
+  plain sessions; a task is never active, so never in one), each group one block in `state.active`
+  (bar position = its first member), kept so by `reconcileGroups`, which `reduce()` runs after every
+  input (members no longer active leave, one left dissolves, the open group closes when a session
+  outside it comes on screen or is activated — a member's task on screen is its member's, by
+  `baseRef`); ids are the lowest free `g<n>`. The bar draws `layoutBar` (a chip per group with two
+  or more members present, an open group as the whole bar); Home and the phone's Home list each
+  drawn group first, then the other workstreams by project (`listHomeSections`, `web/workstream.ts`).
+  The first 8.0 start says what changed once (`memory/upgrade-notice.ts`; silent on groups, which
+  carry over, and a saved notice loses an earlier build's "groups are gone" line). An active
   session opens as `{kind:'session', from:'active'}` (`toShownView`), so its tabs are the active
   set and Esc goes back to Active (`parentView`); `readSessionLabel` (`shared/machines.ts`) is the
   one label rule — a name, else the crew label — and a named session is never prefixed with its
@@ -532,8 +541,8 @@ until it restarts.
   effect (a typed `SetupCommand`, run on the workstream's machine) answered by `crew_task_done`.
   The manager claims (`task start --owner=<pid> --json`) before Claude starts, in the workstream
   folder, with `CREW_TASK`, `maxBudgetUsd` = what is left, SDK hooks WorktreeCreate/Remove → `crew
-  task worktree …` and a PreToolUse `refuseInTask` (installs, `crew dev`, root — `sudo`, `doas`, `su`, `pkexec`, `run0` — and any command containing the text `CREW_TASK` except the plain reads `echo $CREW_TASK`, `echo "$CREW_TASK"`, `echo ${CREW_TASK}`, `printenv CREW_TASK`; lines it cannot model fall back to a strict reading that refuses any shell with a `-c` after it and `env -S`, while the quote-aware reading reads a shell's `-c` string only after the command word or a launcher (`xargs`, `find -exec`, `env`, `nohup`…); names built by expansion or indirection (`${v}_TASK`, `$'…'`) are out of scope; a nudge, not a boundary, like crew's own `CREW_TASK` refusals — `voiceos/src/sessions/task-shell.ts`); each turn writes
-  `--spent-run`, a stop `task stop`. A closed task owing a report to another machine is delivered by
+  task worktree …` and a PreToolUse `refuseInTask` (installs, `crew dev`, obvious writes into the main checkout — a `>`/`>>` into it, `cd` into it, `git -C` it with a writing subcommand —, root — `sudo`, `doas`, `su`, `pkexec`, `run0` — and any command containing the text `CREW_TASK` except the plain reads `echo $CREW_TASK`, `echo "$CREW_TASK"`, `echo ${CREW_TASK}`, `printenv CREW_TASK`; lines it cannot model fall back to a strict reading that refuses any shell with a `-c` after it and `env -S`, while the quote-aware reading reads a shell's `-c` string only after the command word or a launcher (`xargs`, `find -exec`, `env`, `nohup`…); names built by expansion or indirection (`${v}_TASK`, `$'…'`) are out of scope; a nudge, not a boundary, like crew's own `CREW_TASK` refusals — `voiceos/src/sessions/task-shell.ts`), and a PreToolUse `refuseEdit` (`task-edits.ts`: Edit, Write, MultiEdit, NotebookEdit refused when the path resolves — realpath, symlinks, `..` — outside the task's folder, its scratch copy or a repo-less workstream's folder; Claude Code's `plans/` stays writable); each turn writes
+  `--spent-run`, a stop `task stop`. A task added `--fork-main` (`fork_main` on the record: the New task sheet's "Start with the main session's context (summarised)", the kernel's `new_task` `with_main_context`) whose session has no conversation of its own starts from the main session's registry id with `forkSession` (the main's untouched), its first send `/compact` naming the task and its folder (`buildForkCompact`) as a send of its own ahead of the task's words; no main conversation → a fresh start and `FORK_UNAVAILABLE_NOTICE`. The New task sheet has a workstream picker only when no workstream is given (none is on screen). A closed task owing a report to another machine is delivered by
   the main (`deliverReports`: `task add … --about --about-closed --done` there, then `task set
   --reported`; `reportsInFlight` and crew's `--about-closed` dedupe keep it once). By voice the
   kernel's `new_task`, `open_task`, `hand_task`, `close_task`, `run_tool` (`tools/tasks.ts`)

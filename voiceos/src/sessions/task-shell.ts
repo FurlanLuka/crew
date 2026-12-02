@@ -1,9 +1,11 @@
 // What a task session's Bash commands may not do, read off the command text: installs, dev servers
-// and crew's commands on the real checkout (the main session's), root, its own claim and limits,
-// and CREW_TASK. A nudge that keeps the task's Claude on its own work, as CLAUDE.md records — not a
+// and crew's commands on the real checkout (the main session's), obvious writes into the main
+// checkout (a redirect into it, cd into it, git -C it with a writing subcommand), root, its own
+// claim and limits, and CREW_TASK. A nudge that keeps the task's Claude on its own work, as CLAUDE.md records — not a
 // security boundary: a determined command gets past any reading of shell. Names built by expansion
 // or indirection (${v}_TASK, $'…', a variable holding a command) are out of its reach on purpose:
 // the accepted risk CLAUDE.md records. Pure.
+import { resolve as resolvePath } from 'node:path';
 
 export const TASK_ENV = 'CREW_TASK';
 
@@ -15,6 +17,17 @@ export const TASK_OWN_REFUSAL =
 
 export const STRING_COMMAND_REFUSAL =
 	'Not in a task: a command run from a string (sh -c, env -S) beside shell this guard does not read is refused. Run the command itself.';
+
+export const MAIN_CHECKOUT_REFUSAL =
+	"Not in a task: the main checkout is the main session's. Work in your own copy, the folder you started in; for a change there, ask the main session with ask_main.";
+
+// The workstream's main checkouts, resolved, and what a path in a command is read against: the
+// folder the task runs in, and HOME for ~.
+export interface MainCheckouts {
+	paths: string[];
+	cwd: string;
+	home: string;
+}
 
 export const ROOT_REFUSAL =
 	'Not in a task: a task never needs root (sudo, doas, su, pkexec, run0). Say in your status what needs it; the main session or the developer runs it.';
@@ -404,8 +417,100 @@ const isTaskOwnCommand = (words: string[]): boolean => {
 	);
 };
 
+// git's subcommands that change a checkout (or what it holds and pushes): never run on the main one.
+const GIT_WRITES = new Set([
+	'add',
+	'am',
+	'apply',
+	'checkout',
+	'cherry-pick',
+	'clean',
+	'commit',
+	'merge',
+	'mv',
+	'pull',
+	'push',
+	'rebase',
+	'reset',
+	'restore',
+	'revert',
+	'rm',
+	'stash',
+	'switch',
+	'worktree',
+]);
+// git's options before its subcommand that take the next word as their value.
+const GIT_VALUE_FLAGS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
+const REDIRECT = /^(?:\d*|&)>>?/;
+
+const expandHome = (text: string, home: string): string =>
+	text === '~' || text === '$HOME' ? home : text.replace(/^(?:~|\$HOME|\$\{HOME\})\//, `${home}/`);
+
+const isMainCheckout = (text: string, checkouts: MainCheckouts): boolean => {
+	const path = resolvePath(checkouts.cwd, expandHome(text, checkouts.home));
+
+	return checkouts.paths.some((root) => path === root || path.startsWith(`${root}/`));
+};
+
+// git -C <main checkout> … with a writing subcommand: the paths its -C options name, then the
+// subcommand past its options.
+const isGitWriteInMain = (args: Word[], checkouts: MainCheckouts): boolean => {
+	let isInMain = false;
+	let at = 0;
+
+	while (at < args.length && args[at]?.text.startsWith('-')) {
+		const flag = args[at]?.text ?? '';
+		const value = GIT_VALUE_FLAGS.has(flag) ? args[at + 1]?.text : undefined;
+
+		if (flag === '-C' && value !== undefined) {
+			isInMain ||= isMainCheckout(value, checkouts);
+		}
+
+		at += value === undefined ? 1 : 2;
+	}
+
+	return isInMain && GIT_WRITES.has(args[at]?.text ?? '');
+};
+
+// An obvious write into the main checkout: a > or >> into it (anywhere in the command), cd or
+// pushd into it, git -C it with a writing subcommand.
+const writesMainCheckout = (
+	words: Word[],
+	name: string,
+	args: Word[],
+	checkouts: MainCheckouts | undefined,
+): boolean => {
+	if (!checkouts?.paths.length) {
+		return false;
+	}
+
+	const isRedirectInMain = words.some((word, index) => {
+		const operator = REDIRECT.exec(word.bare)?.[0];
+
+		if (!operator) {
+			return false;
+		}
+
+		const target = word.text.slice(operator.length) || words[index + 1]?.text || '';
+
+		return target !== '' && isMainCheckout(target, checkouts);
+	});
+
+	if (isRedirectInMain) {
+		return true;
+	}
+
+	if (name === 'cd' || name === 'pushd') {
+		const target = args.find((arg) => !arg.text.startsWith('-'))?.text;
+
+		return target !== undefined && isMainCheckout(target, checkouts);
+	}
+
+	return name === 'git' && isGitWriteInMain(args, checkouts);
+};
+
 // One command's refusal, or null: what it runs, read from its command word on.
-const refuseCommand = (words: Word[]): string | null => {
+const refuseCommand = (words: Word[], checkouts?: MainCheckouts): string | null => {
 	const start = findCommandWord(words);
 
 	let at = start.at;
@@ -435,6 +540,10 @@ const refuseCommand = (words: Word[]): string | null => {
 		return ROOT_REFUSAL;
 	}
 
+	if (writesMainCheckout(words, name, args, checkouts)) {
+		return MAIN_CHECKOUT_REFUSAL;
+	}
+
 	// sh -c "…", bash -lc '…', and a shell after a word that runs one (xargs sh -c '…', find …
 	// -exec sh -c '…' +): the string after its -c, read the same way. A shell that is only an
 	// argument (echo bash -c …, grep sh -c …) runs nothing. eval "…": all of it.
@@ -451,7 +560,7 @@ const refuseCommand = (words: Word[]): string | null => {
 			: args.findIndex((arg, index) => index >= shellAt && !arg.isQuoted && isShellFlag(arg.text));
 
 	if (flagAt >= 0) {
-		const inside = refuseInTask(args[flagAt + 1]?.text ?? '');
+		const inside = refuseInTask(args[flagAt + 1]?.text ?? '', checkouts);
 
 		if (inside || shellAt === 0) {
 			return inside;
@@ -459,7 +568,7 @@ const refuseCommand = (words: Word[]): string | null => {
 	}
 
 	if (name === 'eval') {
-		return refuseInTask(args.map((arg) => arg.text).join(' '));
+		return refuseInTask(args.map((arg) => arg.text).join(' '), checkouts);
 	}
 
 	const texts = words.slice(at).map((word) => word.text);
@@ -472,7 +581,13 @@ const refuseCommand = (words: Word[]): string | null => {
 };
 
 // The refusals, worst first: root, then the task's own, then the main session's.
-const REFUSAL_RANK = [ROOT_REFUSAL, TASK_OWN_REFUSAL, STRING_COMMAND_REFUSAL, IN_TASK_REFUSAL];
+const REFUSAL_RANK = [
+	ROOT_REFUSAL,
+	TASK_OWN_REFUSAL,
+	STRING_COMMAND_REFUSAL,
+	MAIN_CHECKOUT_REFUSAL,
+	IN_TASK_REFUSAL,
+];
 
 // Which refusal a line gets of its commands': the worst one, as it was said (with the strict
 // reading's hint when a command read inside another produced it).
@@ -506,7 +621,7 @@ export const STRICT_HINT =
 // The strict reading: quotes ignored, the line split at every separator, a heredoc's lines and a
 // substitution's text read as commands too; any root tool, a string run as a command, and the usual
 // command-word checks.
-const refuseStrictly = (line: string): string | null => {
+const refuseStrictly = (line: string, checkouts?: MainCheckouts): string | null => {
 	const parts = line
 		.split(/&&|\|\||[;&|\n()`]|\$\(|<</)
 		.map((part) => part.trim())
@@ -539,7 +654,7 @@ const refuseStrictly = (line: string): string | null => {
 			return STRING_COMMAND_REFUSAL;
 		}
 
-		return refuseCommand(words);
+		return refuseCommand(words, checkouts);
 	});
 
 	return withHint(pickRefusal(refusals));
@@ -567,10 +682,10 @@ const namesTaskEnv = (line: string): boolean =>
 				!TASK_ENV_READS.has(part),
 		);
 
-export const refuseInTask = (line: string): string | null => {
+export const refuseInTask = (line: string, checkouts?: MainCheckouts): string | null => {
 	const refusal = isUnmodelled(line)
-		? refuseStrictly(line)
-		: pickRefusal(readCommands(line).map(refuseCommand));
+		? refuseStrictly(line, checkouts)
+		: pickRefusal(readCommands(line).map((words) => refuseCommand(words, checkouts)));
 	const isTaskEnvNamed = namesTaskEnv(line);
 
 	return isTaskEnvNamed ? pickRefusal([refusal, withHint(TASK_OWN_REFUSAL)]) : refusal;

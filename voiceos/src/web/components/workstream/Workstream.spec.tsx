@@ -200,15 +200,26 @@ describe('the sheets', () => {
 		expect(html).toContain('>Delete</button>');
 	});
 
-	it('New task: a title, what it is about, its workstream (the one on screen), by project', () => {
+	it('New task on a workstream: a title, what it is about, the context box unticked, no workstream picker', () => {
 		const html = renderToStaticMarkup(
 			<NewTaskSheet state={stateOf()} dispatch={noop} workstream="store/checkout" onClose={noop} />,
 		);
 
 		expect(html).toContain('<h2>New task</h2>');
 		expect(html).toMatch(
+			/<input type="checkbox"\/>Start with the main session&#x27;s context \(summarised\)/,
+		);
+		expect(html).not.toContain('<select');
+		expect(html).toMatch(/disabled=""[^>]*>Save task</);
+	});
+
+	it('New task with no workstream on screen → a workstream picker, by project', () => {
+		const html = renderToStaticMarkup(
+			<NewTaskSheet state={stateOf()} dispatch={noop} onClose={noop} />,
+		);
+
+		expect(html).toMatch(
 			/<optgroup label="store"><option value="store\/checkout" selected="">checkout<\/option><\/optgroup><optgroup label="admin">/,
 		);
-		expect(html).toMatch(/disabled=""[^>]*>Save task</);
 	});
 });

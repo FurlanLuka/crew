@@ -696,13 +696,14 @@ var Root = CommandInfo{
 				{
 					Name:         "add",
 					Description:  "Record a new task, Not started. Opened by another workstream's session (CREW_REF) or by a task (CREW_TASK), it reports back there when it closes; --from names the sender instead.",
-					Usage:        "crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]",
+					Usage:        "crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--fork-main] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]",
 					OutputFormat: "<ref>#<n>\\t<status>\\t<title>",
 					Notes: []string{
-						"--json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, attached, from, about, about_closed, handed, report, created, updated, closed}",
+						"--json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, fork_main, attached, from, about, about_closed, handed, report, created, updated, closed}",
 						"--about … --done is a report Voice OS on the main machine delivers from a task closed on another machine: a done task about it. --about-closed is when that task closed; the same closing delivered again returns the report already there.",
+						"--fork-main: the task's first run in Voice OS starts from the workstream's main session's conversation, compacted to what the task needs, then works in its own copy; the main session is not changed. Kept on the task as fork_main.",
 					},
-					Examples: []string{"crew task add store-front/main \"Fix the cart total\"", "crew task add store-front/main \"Check the logs\" --body=- --budget=3", "crew task add store-front/main \"vm1:search/main#4: Check the logs\" --about=vm1:search/main#4 --about-closed=2026-10-02T11:30:00Z --summary=\"no errors\" --done"},
+					Examples: []string{"crew task add store-front/main \"Fix the cart total\"", "crew task add store-front/main \"Check the logs\" --body=- --budget=3", "crew task add store-front/main \"Split the cart module\" --fork-main", "crew task add store-front/main \"vm1:search/main#4: Check the logs\" --about=vm1:search/main#4 --about-closed=2026-10-02T11:30:00Z --summary=\"no errors\" --done"},
 				},
 				{
 					Name:         "ls",

@@ -216,6 +216,21 @@ line shows where it will land. Home's list follows the same order, and it is kep
 
 ![Build box's store/main tab being dragged in the top bar, dimmed, with a white line between Home and This Mac's store/main where it will land](../images/voice-os/tab-drag.png)
 
+**Groups** keep a long bar short, and let you keep sets of sessions apart (say Work and Personal)
+across projects. Drop a tab on the middle of another tab (an outline shows it, where the edge shows a
+line) and name the group; it gets its own colour, which you can change. Drop a tab on the middle of a
+group to add it. A group is one chip: its sessions' dots, the one that needs you first, its name, and
+how many it holds, the count red when one of them needs you. Click it and the bar holds only that
+group, its tabs inside its colour, with **‹** at the end to bring the rest back; Esc closes it too,
+and a red dot on **‹** says a session outside it needs you. Opening a session outside the group, or
+activating one, closes it; a task of one of its sessions keeps it open. Right-click a tab (a long
+press on a touch screen) to add it to a group, start one with another tab, or take it out;
+right-click a group to open, rename, recolour or ungroup it. Home lists each group first, in its
+colour and in the bar's order, with **Open group ›**; the workstreams in no group stay under their
+projects. A group holds main sessions and plain sessions, never a task. A group left with one session
+turns back into a tab, a deactivated session leaves its group, and groups are the same in every
+browser and kept across restarts. Voice doesn't know about groups.
+
 **A machine's page** is where you go into a remote. A switcher on top moves between All machines and
 each machine. A machine's header says whether it is connected, its host, **Open in Set up** for a
 remote, and **New session on …**. Below a search field come its plain sessions, then its workstreams
@@ -747,13 +762,27 @@ copy has no `.env`, no install and no ports: installs and dev servers stay with 
 a task that needs one asks the main session or says so in its status. A workstream that is just a
 folder has no copy to make, so its tasks work in the folder.
 
+A task's agent edits only its own folder. Voice OS refuses its Edit, Write and NotebookEdit on any
+file that resolves outside the copy (symlinks and `..` followed), naming the folder it may write
+in, and refuses the obvious shell writes into the main checkout: a `>` or `>>` into it, `cd` into
+it, `git -C <checkout>` with a command that changes it. Like the refusal of installs, it keeps the
+agent on its copy; it is not a wall a determined command can't get past.
+
+A task can start with what the main session already knows. Tick **Start with the main session's
+context (summarised)** in the New task sheet, or say "with the main session's context" when you make
+it by voice. Its first run then starts from a copy of the main session's conversation, compacted
+first to what the task needs and told that it now works in its own copy, not the main checkout; then
+it reads the task. The main session itself is never changed. When the main session has no
+conversation yet, the task starts fresh and says so on its screen.
+
 A task is Not started, Working, Waiting (on something outside), Needs you or Done. Its agent keeps
 that status current, with one sentence on where it stands and a few lines such as a branch or a PR,
 and the task's screen shows them on top. A task's screen is tinted, so you can tell it from the main
 session at a glance. Its side is the workstream's, the same as beside the main session.
 
 You make a task from the workstream's side on the page, by voice ("make a task to look at the slow
-logs"), or with `crew task add`. The page can save it Not started or start it at once; by voice and
+logs"), or with `crew task add`. Made from a workstream's side or a task's screen, the New task sheet
+is for that workstream and asks no other; it asks which workstream only where none is on screen. The page can save it Not started or start it at once; by voice and
 from the CLI it is saved Not started. Opening a task and talking to it starts it. A task's agent has three tools of its own besides the ones every
 session has: `set_status` for its status, `ask_main` to ask its workstream's main session a
 question (a read-only copy answers, as with `ask_session`), and `hand_over`.
@@ -929,7 +958,8 @@ From then on, open it from the home screen.
 
 ### The phone layout
 
-**Home** lists your workstreams under their projects, one row each. The one
+**Home** lists your workstreams under their projects, one row each, with the groups you made on the
+desktop first, each under its name in its colour. The one
 waiting on you comes first, its line in red with what it asks. Each row says how long the session
 has been working or waiting. **+** and the gear are at the top. Tap a session to open it.
 
@@ -1084,9 +1114,9 @@ downgraded; Settings tells you to update this machine instead.
 
 **From 7.x to 8.0.** crew moves its records to the new words on its own the first time the server
 starts on 8.0, with a backup first (`crew ls backups`, `crew restore` to go back). Voice OS then
-says once what changed: worktrees are workstreams, groups are gone because Home groups workstreams
-by project, and what one session had queued for another, or a work ask waiting on your OK, did not
-carry over. Sessions open a task for that now.
+says once what changed: worktrees are workstreams, workspaces are projects, and what one session
+had queued for another, or a work ask waiting on your OK, did not carry over. Sessions open a task
+for that now. Your top bar's groups come along unchanged.
 
 ## Where state lives
 
@@ -1099,7 +1129,7 @@ carry over. Sessions open a task for that now.
 | `~/.crew/voiceos/sessions.json` | Which Claude Code conversation each session resumes. There is no time limit: a session keeps its conversation until you clear it or Claude Code no longer has it. |
 | `~/.crew/voiceos/view.json` | The screen you were on, restored after a restart (one saved by an earlier release opens as Home, or the machine's page for a machine's grid). |
 | `~/.crew/voiceos/voice-off.json` | Whether voice is off (the top bar's **voice**). |
-| `~/.crew/voiceos/active.json`, `names.json`, `modes.json` | Your active sessions, session names and each session's permission mode. An older `pinned.json` is read once, when `active.json` does not exist yet. |
+| `~/.crew/voiceos/active.json`, `names.json`, `modes.json`, `groups.json` | Your active sessions, session names, each session's permission mode and the top bar's groups (with the one open; a 7.x file loads as it is). An older `pinned.json` is read once, when `active.json` does not exist yet. |
 | `~/.crew/voiceos/journal/` | One file per session of what was asked and done in each turn, used for "what did checkout do yesterday". |
 | `~/.crew/voiceos/notes/` | Your notes, one Markdown file per project. |
 | `~/.crew/tasks/`, `~/.crew/tools.json` | crew's own records of the tasks and tools Voice OS shows (`crew task ls`, `crew tool ls`). Each task's scratch copy is under `~/.crew/tasks/scratch/`. |

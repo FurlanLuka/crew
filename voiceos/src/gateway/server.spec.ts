@@ -383,6 +383,18 @@ describe('parseClientMessage', () => {
 		set_speech_off: { type: 'set_speech_off', speechOff: true },
 		set_onboarded: { type: 'set_onboarded', onboarded: true },
 		move_active: { type: 'move_active', ref: 'store/main', before: null },
+		create_group: {
+			type: 'create_group',
+			refs: ['store/main', 'vm1:store/wrk1'],
+			name: 'store',
+			color: 'teal',
+		},
+		join_group: { type: 'join_group', id: 'g1', ref: 'store/wrk2' },
+		leave_group: { type: 'leave_group', ref: 'store/wrk2' },
+		update_group: { type: 'update_group', id: 'g1', name: 'shop', color: 'pink' },
+		ungroup: { type: 'ungroup', id: 'g12' },
+		open_group: { type: 'open_group', id: null },
+		move_group: { type: 'move_group', id: 'g1', before: 'admin/main' },
 		offer_switch: { type: 'offer_switch', ref: 'store/main' },
 		ask_which: {
 			type: 'ask_which',
@@ -466,13 +478,22 @@ describe('parseClientMessage', () => {
 		});
 	});
 
-	it('the 7.x group actions (groups are gone in 8.0) → refused', () => {
+	it('a page loading groups, a group with other than two refs, an unknown colour, a name empty or past 40 characters, an id not g<n> → refused', () => {
 		const refused = [
+			// The saved groups come from the server's own file, never from a page.
 			{ type: 'groups_loaded', groups: [], openGroup: null },
-			{ type: 'create_group', refs: ['a/main', 'b/main'], name: 'store', color: 'blue' },
-			{ type: 'join_group', id: 'g1', ref: 'a/main' },
-			{ type: 'open_group', id: null },
-			{ type: 'move_group', id: 'g1', before: null },
+			{ type: 'create_group', refs: ['store/main'], name: 'store', color: 'blue' },
+			{ type: 'create_group', refs: ['a/main', 'b/main', 'c/main'], name: 'store', color: 'blue' },
+			{ type: 'create_group', refs: ['a/main', ''], name: 'store', color: 'blue' },
+			{ type: 'create_group', refs: ['a/main', 'b/main'], name: 'store', color: 'red' },
+			{ type: 'create_group', refs: ['a/main', 'b/main'], name: '', color: 'blue' },
+			{ type: 'create_group', refs: ['a/main', 'b/main'], name: 'x'.repeat(41), color: 'blue' },
+			{ type: 'update_group', id: 'g1', color: 'green' },
+			{ type: 'update_group', id: 'g1', name: 'x'.repeat(41) },
+			{ type: 'join_group', id: '../g1', ref: 'a/main' },
+			{ type: 'open_group', id: 3 },
+			{ type: 'open_group' },
+			{ type: 'move_group', id: 'group-1', before: null },
 		];
 
 		for (const action of refused) {

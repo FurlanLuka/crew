@@ -86,6 +86,7 @@ import {
 	toShownView,
 } from './active.js';
 import { isNameInput, reduceName } from './names.js';
+import { isGroupInput, reconcileGroups, reduceGroup } from './groups.js';
 import { reduceForkItem } from './peer-runs.js';
 import { isModeInput, reduceSessionMode } from './session-modes.js';
 import { isActive } from '../shared/active.js';
@@ -246,6 +247,8 @@ export const createInitialState = (): State => ({
 	machines: {},
 	active: [],
 	names: {},
+	groups: [],
+	openGroup: null,
 	modes: {},
 	attachments: {},
 	voiceOff: false,
@@ -512,6 +515,11 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 	// Names are this Voice OS's own too: a session out of reach is renamed like any other.
 	if (isNameInput(input)) {
 		return reduceName(state, input);
+	}
+
+	// Groups are the page's own arrangement: a member out of reach is grouped like any other.
+	if (isGroupInput(input)) {
+		return reduceGroup(state, input);
 	}
 
 	// A mode is kept for a session out of reach too: its start, or the resync, applies it when it is back.
@@ -1222,6 +1230,6 @@ export const reduce = (state: State, stamped: Stamped): ReducerResult => {
 
 	return {
 		...result,
-		state: settleMeanwhile(before, result.state, stamped.input),
+		state: reconcileGroups(before, settleMeanwhile(before, result.state, stamped.input)),
 	};
 };

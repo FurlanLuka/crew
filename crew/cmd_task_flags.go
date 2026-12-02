@@ -220,3 +220,19 @@ func parseEdit(flags map[string][]string) (task.Edit, error) {
 	}
 	return e, nil
 }
+
+// readForkMain reads --fork-main: the first run starts from the main
+// session's conversation. A report is done on arrival and never runs. Pure.
+func readForkMain(flags map[string][]string, isReport bool) (bool, error) {
+	v, ok := lastFlag(flags, "fork-main")
+	if !ok {
+		return false, nil
+	}
+	if v != "true" {
+		return false, fmt.Errorf("--fork-main takes no value: %s", v)
+	}
+	if isReport {
+		return false, errors.New("a report never runs: --fork-main is not one of its flags")
+	}
+	return true, nil
+}

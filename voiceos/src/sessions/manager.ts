@@ -10,10 +10,17 @@ import { isChangingWork, runSideAnswer } from './side-answer.js';
 import { Worker, buildWorkerEnv, type WorkerOptions } from './worker.js';
 import { BRIEFING_VERSION, appendVoiceContext } from './voice-context.js';
 import { describeAttached, resolveAttachment, writeChunk } from './attachments.js';
-import { isTaskRef } from '../shared/machine-ref.js';
-import { readBudgetLeft } from '../shared/tasks.js';
+import { baseRef, isTaskRef } from '../shared/machine-ref.js';
+import { readBudgetLeft, type TaskInfo } from '../shared/tasks.js';
 import { spawnRunner, type CrewRunner } from '../crew/adapter.js';
-import { buildTaskOrientation, createTaskHooks, type SpawnCrew } from './task-run.js';
+import {
+	FORK_UNAVAILABLE_NOTICE,
+	buildForkCompact,
+	buildTaskGuard,
+	buildTaskOrientation,
+	createTaskHooks,
+	type SpawnCrew,
+} from './task-run.js';
 import { TaskClaims } from './task-claims.js';
 
 const log = createLogger('sessions');
@@ -84,6 +91,8 @@ export class SessionManager {
 	private pendingStarts = new Map<string, number>();
 	// Each session's mode, from the main: what its worker starts in.
 	private modes = new Map<string, SdkMode>();
+	// A forked task's /compact, sent ahead of its first words to that worker.
+	private firstInputs = new Map<string, { worker: Worker; text: string }>();
 	private generation = 0;
 	private tasks: TaskClaims;
 	readonly permissions: PermissionBridge;
@@ -159,7 +168,8 @@ export class SessionManager {
 		}
 	};
 
-	// A task takes words only under a claim (task-claims.ts); any other session takes them at once.
+	// A task takes words only under a claim (task-claims.ts); any other session takes them at once. A
+	// forked task's /compact goes first, as a send of its own: each is one turn the claim counts.
 	private send(effect: Extract<Effect, { type: 'worker_send' }>): void | Promise<void> {
 		const { ref } = effect;
 		const worker = this.workers.get(ref);
@@ -168,11 +178,39 @@ export class SessionManager {
 			return;
 		}
 
-		const deliver = () => worker.send(effect.text, this.noteFor(effect));
+		const first = this.firstInputs.get(ref);
+
+		this.firstInputs.delete(ref);
+
+		const compacted = first?.worker === worker ? this.deliver(ref, worker, first.text) : undefined;
+		const sent = this.deliver(ref, worker, effect.text, this.noteFor(effect));
+
+		return compacted || sent ? Promise.all([compacted, sent]).then(() => undefined) : undefined;
+	}
+
+	private deliver(ref: string, worker: Worker, text: string, note?: string): void | Promise<void> {
+		const deliver = () => worker.send(text, note);
 
 		return isTaskRef(ref)
 			? this.tasks.send(ref, deliver, () => this.workers.get(ref) === worker)
 			: deliver();
+	}
+
+	// The main session's conversation a task's first run starts from: only when the task asks for
+	// it and has no conversation of its own yet. Said on its stream when the main has none.
+	private readForkSource(ref: string, info: TaskInfo, hasOwn: boolean): string | null {
+		if (!info.fork_main || hasOwn) {
+			return null;
+		}
+
+		const main = loadRegistry(this.options.registryFile)[baseRef(ref)]?.sessionId ?? null;
+
+		if (!main) {
+			log.info('fork: the main session has no conversation', { ref });
+			this.options.emit({ type: 'session_notice', ref, text: FORK_UNAVAILABLE_NOTICE });
+		}
+
+		return main;
 	}
 
 	// The words' note and where their files are on this machine, read ahead of the words.
@@ -387,6 +425,18 @@ export class SessionManager {
 		}
 
 		const budgetLeft = task ? readBudgetLeft(task.info) : null;
+		const forkFrom = task ? this.readForkSource(ref, task.info, Boolean(resumeId)) : null;
+		const guard = task
+			? buildTaskGuard({
+					folder: task.workdir,
+					isRepoless: Boolean(session.isRepoless),
+					checkouts: [session, readSession(baseRef(ref))].flatMap((facts) =>
+						facts ? [facts.cwd, ...facts.dirs] : [],
+					),
+					home,
+					claudeConfigDir: env.CLAUDE_CONFIG_DIR,
+				})
+			: null;
 		const taskOrientation = task
 			? buildTaskOrientation({ ref, id: task.info.id, isRepoless: Boolean(session.isRepoless) })
 			: '';
@@ -401,6 +451,7 @@ export class SessionManager {
 			// Even without crew's orientation, a session must know it is driven by voice.
 			orientation: appendVoiceContext([orientation, taskOrientation].filter(Boolean).join('\n\n')),
 			resumeId,
+			...(forkFrom ? { forkFrom } : {}),
 			env,
 			permissions: this.permissions,
 			emit: (observation) => {
@@ -430,11 +481,12 @@ export class SessionManager {
 			model: this.options.model,
 			// A task's budget is crew's: what is left of it caps this run (never 0: refused above).
 			maxBudgetUsd: budgetLeft ?? this.options.maxBudgetUsd,
-			...(task
+			...(guard
 				? {
 						hooks: createTaskHooks({
 							ref,
 							env,
+							guard,
 							...(this.options.spawnHook ? { spawn: this.options.spawnHook } : {}),
 						}),
 					}
@@ -455,6 +507,14 @@ export class SessionManager {
 		});
 
 		this.workers.set(ref, worker);
+
+		if (task && forkFrom) {
+			log.info('task forked from its main session', { ref });
+			this.firstInputs.set(ref, {
+				worker,
+				text: buildForkCompact({ ref, title: task.info.title, folder: task.workdir }),
+			});
+		}
 
 		if (task) {
 			this.tasks.opened(ref, { isIdle: task.isIdle, costTotal });
@@ -488,6 +548,7 @@ export class SessionManager {
 
 	// Stopped or exited, it waits on no other session any more, and its secret copies go.
 	private ended(ref: string): void {
+		this.firstInputs.delete(ref);
 		this.peers.settleRef(ref, 'The session ended.');
 
 		if (isTaskRef(ref)) {

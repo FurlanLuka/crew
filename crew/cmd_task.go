@@ -108,7 +108,7 @@ func defaultFrom(target workspace.Ref, local func(string) bool) string {
 
 func cmdTaskAdd(args []string) {
 	pos, flags := taskArgs(args)
-	if err := checkFlags(flags, "body", "from", "budget", "rounds", "about", "about-closed", "summary", "fact", "done"); err != nil {
+	if err := checkFlags(flags, "body", "from", "budget", "rounds", "about", "about-closed", "summary", "fact", "done", "fork-main"); err != nil {
 		taskFail(err)
 	}
 	if err := taskSetRefusal(flags, inTask()); err != nil {
@@ -138,6 +138,9 @@ func cmdTaskAdd(args []string) {
 		taskFail(err)
 	}
 	if err := readReport(flags, &nt); err != nil {
+		taskFail(err)
+	}
+	if nt.ForkMain, err = readForkMain(flags, nt.About != ""); err != nil {
 		taskFail(err)
 	}
 	t, err := workspace.AddTask(tr.Ref, nt)

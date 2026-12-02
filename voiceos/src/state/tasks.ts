@@ -197,6 +197,7 @@ export const reduceTaskAction = (
 							ref: toLocalRef(input.workstream),
 							title,
 							...(input.body?.trim() ? { body: input.body } : {}),
+							...(input.forkMain ? { fork_main: true as const } : {}),
 						},
 					}),
 				],

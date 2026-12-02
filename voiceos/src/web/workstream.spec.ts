@@ -12,6 +12,7 @@ import {
 	describeTaskMeta,
 	describeTaskRow,
 	listHomeProjects,
+	listHomeSections,
 	listTaskActions,
 	listTasksWaitingOnYou,
 	listWorkstreamTasks,
@@ -251,6 +252,34 @@ describe("Home's projects", () => {
 			['admin', ['main']],
 			['', ['research (off)']],
 		]));
+
+	it('a group the bar draws → its own section first, in the bar order, its members out of their projects', () => {
+		const grouped = stateOf({
+			active: ['store/checkout', 'admin/main', 'chat/3fa9c1'],
+			groups: [{ id: 'g1', name: 'Work', color: 'teal', refs: ['admin/main', 'chat/3fa9c1'] }],
+		});
+		const { groups, projects } = listHomeSections(grouped);
+
+		expect(
+			groups.map(({ group, workstreams }) => [group.name, workstreams.map((row) => row.ref)]),
+		).toEqual([['Work', ['admin/main', 'chat/3fa9c1']]]);
+		expect(
+			projects.map((project) => [project.name, project.workstreams.map((row) => row.name)]),
+		).toEqual([['store', ['checkout', 'search']]]);
+	});
+
+	it('no groups, or one with a single member here → no group section, every project as before', () => {
+		const lone = stateOf({
+			groups: [{ id: 'g1', name: 'Work', color: 'teal', refs: ['admin/main', 'vm1:store/main'] }],
+		});
+
+		expect(listHomeSections(stateOf())).toEqual({
+			groups: [],
+			projects: listHomeProjects(stateOf()),
+		});
+		expect(listHomeSections(lone).groups).toEqual([]);
+		expect(listHomeSections(lone).projects).toEqual(listHomeProjects(lone));
+	});
 
 	it("a row's counts: what needs you and what is done lead", () => {
 		const [store] = listHomeProjects(stateOf());

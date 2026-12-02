@@ -528,6 +528,51 @@ button.ws-row:hover {
 	color: var(--label-3);
 	white-space: nowrap;
 }
+/* A group's list: its head opens it, its name and ring in the group's colour. */
+.ws-home-ghead {
+	width: 100%;
+	align-items: center;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--label);
+	text-align: left;
+	font: inherit;
+	cursor: pointer;
+}
+.ws-home-ghead h2 {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: color-mix(in srgb, var(--g) 75%, #fff);
+}
+.ws-home-swatch {
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	background: var(--g);
+}
+.ws-home-ghead .ws-home-gopen {
+	flex: none;
+	margin-left: auto;
+	padding: 3px 10px;
+	border-radius: 12px;
+	font-size: 12.5px;
+	color: color-mix(in srgb, var(--g) 70%, #fff);
+	background: color-mix(in srgb, var(--g) 14%, transparent);
+}
+.ws-home-ghead:hover .ws-home-gopen {
+	background: color-mix(in srgb, var(--g) 24%, transparent);
+}
+.ws-home-group[data-color] .ws-home-grp {
+	background: color-mix(in srgb, var(--g) 5%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 32%, transparent);
+}
+.ws-home-group[data-color] .ws-home-row {
+	border-top-color: color-mix(in srgb, var(--g) 16%, transparent);
+}
 .ws-home-side {
 	display: grid;
 	gap: 12px;

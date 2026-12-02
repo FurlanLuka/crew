@@ -451,7 +451,8 @@
 			"store-front/main",
 			"Fix the cart total",
 			"--body=-",
-			"--from=vm1:checkout-api/main"
+			"--from=vm1:checkout-api/main",
+			"--fork-main"
 		]
 	},
 	{

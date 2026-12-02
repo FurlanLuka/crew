@@ -172,6 +172,9 @@ export interface WorkerOptions {
 	dirs: string[];
 	orientation: string;
 	resumeId: string | null;
+	// With no conversation of its own to resume: another session's to start from, copied (a task
+	// started from its main session's). That one is never changed.
+	forkFrom?: string;
 	env: Record<string, string | undefined>;
 	permissions: PermissionBridge;
 	emit: (observation: Observation) => void;
@@ -260,8 +263,10 @@ export class Worker {
 	private mode: SdkMode;
 	private isCompacting = false;
 	private canSkip: boolean;
+	private forkFrom: string | null;
 
 	constructor(private options: WorkerOptions) {
+		this.forkFrom = options.forkFrom ?? null;
 		this.isBriefingPending = options.briefing?.pending ?? false;
 		this.canSkip = !(options.isRootOutsideSandbox ?? isRootOutsideSandbox());
 		this.mode = options.permissionMode ?? 'auto';
@@ -562,8 +567,9 @@ export class Worker {
 				: undefined,
 		);
 		const runQuery = this.options.runQuery ?? sdkQuery;
+		const forkFrom = resumeId ? null : this.forkFrom;
 
-		log.info('starting', { ref, cwd, resume: Boolean(resumeId) });
+		log.info('starting', { ref, cwd, resume: Boolean(resumeId), fork: Boolean(forkFrom) });
 
 		try {
 			this.activeQuery = runQuery({
@@ -582,6 +588,8 @@ export class Worker {
 					// A sub-agent's own text and results: its transcript on the page.
 					forwardSubagentText: true,
 					...(resumeId ? { resume: resumeId } : {}),
+					// A copy of the other conversation under a new id: its own transcript is untouched.
+					...(forkFrom ? { resume: forkFrom, forkSession: true } : {}),
 					...(this.options.maxBudgetUsd ? { maxBudgetUsd: this.options.maxBudgetUsd } : {}),
 					...(this.options.hooks ? { hooks: this.options.hooks } : {}),
 				},
@@ -656,9 +664,19 @@ export class Worker {
 			// Only Claude saying the conversation is gone starts a fresh one. A kill or crash while it
 			// reopens (a restart, memory pressure) keeps the id, so the next start resumes the same
 			// conversation and its history.
-			if (resumeId && !this.isInitialized && isMissingConversation(message)) {
-				log.warn('resume failed, starting a fresh session', { ref, error: message });
-				this.options.onResumeFailed();
+			if ((resumeId || forkFrom) && !this.isInitialized && isMissingConversation(message)) {
+				log.warn(
+					resumeId
+						? 'resume failed, starting a fresh session'
+						: 'fork source gone, starting a fresh session',
+					{ ref, error: message },
+				);
+
+				if (resumeId) {
+					this.options.onResumeFailed();
+				}
+
+				this.forkFrom = null;
 
 				// The fresh session's prompt carries the context; no briefing on top.
 				this.isBriefingPending = false;

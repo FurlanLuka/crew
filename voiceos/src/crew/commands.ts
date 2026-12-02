@@ -271,6 +271,7 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 		summary: taskSummary.optional(),
 		facts: taskFacts.optional(),
 		done: z.literal(true).optional(),
+		fork_main: z.literal(true).optional(),
 	}),
 	variant('task_set', {
 		ref: word,
@@ -836,6 +837,7 @@ const baseArgv = (command: SetupCommand): string[] => {
 				...flag('summary', command.summary),
 				...factFlags(command.facts),
 				...when(command.done, '--done'),
+				...when(command.fork_main, '--fork-main'),
 			];
 		case 'task_set':
 			return [

@@ -182,8 +182,8 @@ replaces under `~/.crew/bin/previous/`.
 
 **Updating to 8.0.** Worktrees are now workstreams, each with its own repos; workspaces are
 projects, which only group them; the chats are folder workstreams of the `chat` project. Sessions
-hand work out as tasks and keep prompts as tools, they talk to each other only by ask and task, and
-the top bar's groups are gone. Before it changes anything, crew backs up its records and the
+hand work out as tasks and keep prompts as tools, and they talk to each other only by ask and task;
+the top bar's groups carry over. Before it changes anything, crew backs up its records and the
 previous binaries (never your clones or checkouts). The migration runs when crew's server or a
 remote's daemon starts, on `crew migrate --yes`, or on any command when no server is running; until
 then 8.0 only reads and asks for `crew server restart`. To go back, `crew ls backups` lists the

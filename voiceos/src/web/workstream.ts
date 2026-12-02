@@ -1,6 +1,7 @@
 // What the page says about a workstream and its tasks: the sidebar's rows, a task's status block and
-// actions, Home's projects. crew owns every task record (state.tasks); this only reads it. Pure.
+// actions, Home's groups and projects. crew owns every task record (state.tasks); this only reads it. Pure.
 import { isActive } from '../shared/active.js';
+import { layoutBar } from '../shared/groups.js';
 import {
 	baseRef,
 	isChatRef,
@@ -10,7 +11,7 @@ import {
 	toTaskRef,
 } from '../shared/machine-ref.js';
 import { listWaitingRefs, parentView, readSessionLabel } from '../shared/machines.js';
-import type { Session, State, View } from '../shared/protocol.js';
+import type { Session, SessionGroup, State, View } from '../shared/protocol.js';
 import {
 	findTask,
 	TASK_STATUS_LABELS,
@@ -296,6 +297,47 @@ export const listHomeProjects = (state: State): HomeProject[] => {
 		...named.map(([name, workstreams]) => ({ name, workstreams })),
 		...(plain.length ? [{ name: '', workstreams: plain }] : []),
 	];
+};
+
+export interface HomeGroup {
+	group: SessionGroup;
+	// Its members present now, in the bar's order.
+	workstreams: HomeWorkstream[];
+}
+
+export interface HomeSections {
+	groups: HomeGroup[];
+	// Every other workstream, under its project.
+	projects: HomeProject[];
+}
+
+// Home's lists: each group the bar draws, in the bar's order, then every other workstream under its
+// project. A workstream is listed once; a group the bar draws as a plain tab (one member here) is no
+// section.
+export const listHomeSections = (state: State): HomeSections => {
+	const groups = layoutBar(state).flatMap((item) =>
+		item.kind === 'group'
+			? [
+					{
+						group: item.group,
+						// A group spans projects: each row says whose it is, as its tab does.
+						workstreams: item.refs.map((ref) => ({
+							...toHomeWorkstream(state, ref),
+							name: readSessionLabel(state, ref),
+						})),
+					},
+				]
+			: [],
+	);
+	const grouped = new Set(groups.flatMap((section) => section.workstreams.map((row) => row.ref)));
+	const projects = listHomeProjects(state)
+		.map((project) => ({
+			...project,
+			workstreams: project.workstreams.filter((row) => !grouped.has(row.ref)),
+		}))
+		.filter((project) => project.workstreams.length > 0);
+
+	return { groups, projects };
 };
 
 // The task counts a workstream's Home row ends with.

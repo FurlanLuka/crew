@@ -91,6 +91,19 @@ describe('page actions', () => {
 		]);
 	});
 
+	it('task_add with the main session’s context → crew task add --fork-main', () => {
+		const { effects } = run(
+			[{ type: 'task_add', workstream: STORE, title: 'Split the cart', forkMain: true }],
+			{ start: base() },
+		);
+
+		expect(crewTasks(effects)).toEqual([
+			expect.objectContaining({
+				command: { type: 'task_add', ref: STORE, title: 'Split the cart', fork_main: true },
+			}),
+		]);
+	});
+
 	it('task_start of a fresh task → its session starts on the task itself', () => {
 		const { state, effects } = run([{ type: 'task_start', ref: `${STORE}#3` }], {
 			start: base([task({ n: 3, title: 'Fix the cart', body: 'It ignores discounts.' })]),

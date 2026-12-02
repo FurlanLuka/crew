@@ -515,3 +515,26 @@ func TestRemoteReportsOwed_LastingSigns(t *testing.T) {
 		t.Error("an unreadable machine list did not warn")
 	}
 }
+
+// --fork-main is a bare flag a task carries to its first run; a report never runs.
+func TestReadForkMain(t *testing.T) {
+	cases := []struct {
+		name     string
+		args     []string
+		isReport bool
+		want     bool
+		err      string
+	}{
+		{"absent", []string{"ws/main", "t"}, false, false, ""},
+		{"set", []string{"ws/main", "t", "--fork-main"}, false, true, ""},
+		{"a value", []string{"ws/main", "t", "--fork-main=no"}, false, false, "takes no value"},
+		{"on a report", []string{"ws/main", "t", "--fork-main"}, true, false, "a report never runs"},
+	}
+	for _, c := range cases {
+		_, flags := taskArgs(c.args)
+		got, err := readForkMain(flags, c.isReport)
+		if got != c.want || (c.err == "") != (err == nil) || (err != nil && !strings.Contains(err.Error(), c.err)) {
+			t.Errorf("%s: %v %v", c.name, got, err)
+		}
+	}
+}

@@ -230,6 +230,30 @@ describe('Home', () => {
 		expect(html).toContain('4 workstreams in 3 projects. One thing waits on you.');
 	});
 
+	it('a group the bar draws → its own list first, in its colour, its members out of their projects', () => {
+		const html = render(
+			createState({
+				active: ['store-front/main', 'checkout-api/main'],
+				groups: [
+					{
+						id: 'g1',
+						name: 'Work',
+						color: 'teal',
+						refs: ['store-front/main', 'checkout-api/main'],
+					},
+				],
+			}),
+		);
+
+		expect(html).toMatch(
+			/data-group="g1" data-color="teal" aria-label="Work"[\s\S]*?<h2>Work<\/h2><span>2 sessions<\/span>[\s\S]*?Open group ›[\s\S]*?data-ref="store-front\/main"[\s\S]*?data-ref="checkout-api\/main"[\s\S]*?aria-label="store-front"[\s\S]*?data-ref="store-front\/wrk1"/,
+		);
+		expect(html).not.toContain('aria-label="checkout-api"');
+	});
+
+	it('no groups → no group list, as before', () =>
+		expect(render(home)).not.toContain('data-group'));
+
 	it('a session that asked leads Waiting on you, and its row says what it asks', () => {
 		const html = render(home);
 
@@ -272,10 +296,10 @@ describe('Home', () => {
 		));
 
 	it('the 8.0 notice, its first line leading, until it is read', () => {
-		const html = render(createState({ upgradeNotice: 'crew 8.0: workstreams.\nGroups are gone.' }));
+		const html = render(createState({ upgradeNotice: 'crew 8.0: workstreams.\nBacked up first.' }));
 
 		expect(html).toMatch(
-			/ws-upgrade[\s\S]*?<b>crew 8.0: workstreams.<\/b><p>Groups are gone.<\/p>[\s\S]*?>Got it</,
+			/ws-upgrade[\s\S]*?<b>crew 8.0: workstreams.<\/b><p>Backed up first.<\/p>[\s\S]*?>Got it</,
 		);
 		expect(render(createState())).not.toContain('ws-upgrade');
 	});

@@ -341,14 +341,21 @@ export const newTask = logCall('new_task', ({ state, input, toolContext }) => {
 
 	const workstream = named.value;
 	const body = toolContext.utterance?.trim() || title;
+	const isForked = input.with_main_context === true;
 
-	toolContext.dispatch({ type: 'task_add', workstream, title, body });
+	toolContext.dispatch({
+		type: 'task_add',
+		workstream,
+		title,
+		body,
+		...(isForked ? { forkMain: true as const } : {}),
+	});
 
 	return {
 		...succeed(
 			`task "${title}" added to ${workstream}, Not started; Voice OS said so: say nothing`,
 		),
-		reply: `New task for ${sayWorkstream(state, workstream)}: ${title}.`,
+		reply: `New task for ${sayWorkstream(state, workstream)}${isForked ? ", with the main session's context" : ''}: ${title}.`,
 		recordAs: { name: 'new_task', input: { ...input, workstream } },
 	};
 });

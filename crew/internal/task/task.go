@@ -125,6 +125,9 @@ type Task struct {
 	Scratch *Scratch `json:"scratch,omitempty"`
 	Session string   `json:"session,omitempty"`
 	Run     *Run     `json:"run,omitempty"`
+	// ForkMain: the task's first run starts from its workstream's main
+	// session's conversation, compacted — Voice OS reads it; crew only keeps it.
+	ForkMain bool `json:"fork_main,omitempty"`
 	// Attached is the Voice OS worker that has the task's session open, set
 	// while it runs: close, removal and rename wait for it to go.
 	Attached int    `json:"attached,omitempty"`

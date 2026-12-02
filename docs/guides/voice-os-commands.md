@@ -344,12 +344,16 @@ session" are the workstream on screen.
 
 - "Make a task to look at the slow logs." · "New task: bump the SDK."
 - "Add a task for checkout to clean up the test fixtures."
+- "New task with the main session's context: split the cart module." · "Make a task to write the
+  migration, fork the main session."
 
 **What happens:** "New task for store front main: Look at the slow logs." The task goes into the
 workstream on screen, or the one you named, as Not started. What you said is its body, word for
 word; the title is a few words from it. It doesn't start on its own: open it and talk to it, or
-start it from the page. Asking the session on screen to do something now ("look at the slow logs")
-is still just words for it.
+start it from the page. Said "with the main session's context" or "fork the main session", you hear
+"New task for store front main, with the main session's context: …", and its first run starts from
+a compacted copy of the main session's conversation, the main session untouched. Asking the session
+on screen to do something now ("look at the slow logs") is still just words for it.
 
 ### Open a task — `open_task`
 

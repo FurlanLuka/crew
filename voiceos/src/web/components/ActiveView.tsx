@@ -1,8 +1,11 @@
 // Home, where Voice OS opens: every workstream under its project, each with what its main session is
-// doing and its task counts; an inactive one activates from its row. Beside them what waits on you
+// doing and its task counts; an inactive one activates from its row. The groups the top bar draws
+// come first, each its own list in its colour, in the bar's order. Beside them what waits on you
 // (sessions that asked, tasks done or stuck), every machine as a way into its page, and the words
 // that do the same.
+import { useCallback, useState } from 'react';
 import { listActiveMissing } from '../../shared/active.js';
+import { findGroup } from '../../shared/groups.js';
 import { baseRef, LOCAL_MACHINE, readMachine } from '../../shared/machine-ref.js';
 import {
 	isMachineReachable,
@@ -11,7 +14,7 @@ import {
 	readMachineTitle,
 	readSessionLabel,
 } from '../../shared/machines.js';
-import type { State } from '../../shared/protocol.js';
+import type { SessionGroup, State } from '../../shared/protocol.js';
 import { TASK_STATUS_LABELS } from '../../shared/tasks.js';
 import { countOf } from '../count.js';
 import {
@@ -21,15 +24,19 @@ import {
 	readRefTitle,
 } from '../derive.js';
 import type { Dispatch } from '../types.js';
+import { type Spot, useMenuPress } from '../use-menu-press.js';
 import {
 	describeHomeLead,
 	describeNow,
 	describeTaskCounts,
+	type HomeGroup,
 	type HomeWorkstream,
-	listHomeProjects,
+	listHomeSections,
 	listTasksWaitingOnYou,
 	TASK_DOT,
 } from '../workstream.js';
+import { GroupNamePopover } from './GroupNamePopover.js';
+import { GroupMenu } from './TabMenu.js';
 import { UpgradeNotice } from './UpgradeNotice.js';
 
 interface ActiveViewProps {
@@ -93,6 +100,51 @@ const WorkstreamRow = ({ state, dispatch, row }: RowProps) => {
 		</div>
 	);
 };
+
+interface GroupSectionProps {
+	state: State;
+	dispatch: Dispatch;
+	section: HomeGroup;
+	onOpen: () => void;
+	onMenu: (spot: Spot) => void;
+}
+
+// Its head opens the group (a right-click or long press: its menu), as its chip in the bar does.
+const GroupSection = ({ state, dispatch, section, onOpen, onMenu }: GroupSectionProps) => {
+	const press = useMenuPress(onMenu);
+	const { group, workstreams } = section;
+
+	return (
+		<section
+			className="ws-home-group"
+			data-group={group.id}
+			data-color={group.color}
+			aria-label={group.name}
+		>
+			<button
+				type="button"
+				className="ws-home-gh ws-home-ghead"
+				title={`Open ${group.name}`}
+				{...press}
+				onClick={onOpen}
+			>
+				<span className="ws-home-swatch" aria-hidden="true" />
+				<h2>{group.name}</h2>
+				<span>{countOf(workstreams.length, 'session')}</span>
+				<span className="ws-home-gopen">Open group ›</span>
+			</button>
+			<div className="ws-home-grp">
+				{workstreams.map((row) => (
+					<WorkstreamRow key={row.ref} state={state} dispatch={dispatch} row={row} />
+				))}
+			</div>
+		</section>
+	);
+};
+
+type HomeMenu =
+	| { kind: 'menu'; id: string; spot: Spot }
+	| { kind: 'rename'; id: string; spot: Spot };
 
 // Sessions that asked, then tasks done or stuck: each opens where it waits.
 const WaitingList = ({ state, dispatch }: { state: State; dispatch: Dispatch }) => {
@@ -207,7 +259,21 @@ const Machines = ({ state, dispatch }: { state: State; dispatch: Dispatch }) => 
 );
 
 export const ActiveView = ({ state, dispatch, onNewWorkstream }: ActiveViewProps) => {
-	const projects = listHomeProjects(state);
+	const { groups, projects } = listHomeSections(state);
+	const [menu, setMenu] = useState<HomeMenu | null>(null);
+	const closeMenu = useCallback(() => setMenu(null), []);
+	const menuGroup = menu ? findGroup(state.groups, menu.id) : null;
+
+	// Opening a group from Home also brings its first member on screen: the bar alone changing would
+	// read as nothing happening.
+	const openGroup = (group: SessionGroup) => {
+		dispatch({ type: 'open_group', id: group.id });
+		const first = groups.find((section) => section.group.id === group.id)?.workstreams[0];
+
+		if (first) {
+			dispatch({ type: 'switch_view', view: { kind: 'session', ref: first.ref } });
+		}
+	};
 
 	return (
 		<section className="vo-view vo-home" aria-label="Home">
@@ -225,7 +291,17 @@ export const ActiveView = ({ state, dispatch, onNewWorkstream }: ActiveViewProps
 			</div>
 			<div className="vo-home-body">
 				<div className="vo-home-main">
-					{projects.length === 0 ? (
+					{groups.map((section) => (
+						<GroupSection
+							key={section.group.id}
+							state={state}
+							dispatch={dispatch}
+							section={section}
+							onOpen={() => openGroup(section.group)}
+							onMenu={(spot) => setMenu({ kind: 'menu', id: section.group.id, spot })}
+						/>
+					))}
+					{groups.length === 0 && projects.length === 0 ? (
 						<div className="vo-empty">
 							<b>No workstreams yet</b>
 							<p>
@@ -270,6 +346,29 @@ export const ActiveView = ({ state, dispatch, onNewWorkstream }: ActiveViewProps
 					</section>
 				</aside>
 			</div>
+			{menu?.kind === 'menu' && menuGroup && (
+				<GroupMenu
+					state={state}
+					dispatch={dispatch}
+					group={menuGroup}
+					spot={menu.spot}
+					onClose={closeMenu}
+					onOpen={() => openGroup(menuGroup)}
+					onRename={() => setMenu({ kind: 'rename', id: menuGroup.id, spot: menu.spot })}
+				/>
+			)}
+			{menu?.kind === 'rename' && menuGroup && (
+				<GroupNamePopover
+					mode="rename"
+					spot={menu.spot}
+					initialName={menuGroup.name}
+					onSubmit={(name) => {
+						dispatch({ type: 'update_group', id: menuGroup.id, name });
+						closeMenu();
+					}}
+					onCancel={closeMenu}
+				/>
+			)}
 		</section>
 	);
 };

@@ -10,8 +10,9 @@ import { writeSecretFile } from './secrets.js';
 import { BRIEFING_VERSION } from './voice-context.js';
 import { describeAttached, resolveAttachment, storeAttachment } from './attachments.js';
 import { PEER_ALLOWED_TOOLS } from './session-ask-tools.js';
-import { BUDGET_STOP_SUMMARY } from './task-run.js';
-import { IN_TASK_REFUSAL } from './task-shell.js';
+import { BUDGET_STOP_SUMMARY, FORK_UNAVAILABLE_NOTICE, buildForkCompact } from './task-run.js';
+import { IN_TASK_REFUSAL, MAIN_CHECKOUT_REFUSAL } from './task-shell.js';
+import { describeEditRefusal } from './task-edits.js';
 import type { CrewRunner } from '../crew/adapter.js';
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { createFakeQuery, type FakeQueryParams } from '../../test/support/fake-query.js';
@@ -1211,6 +1212,10 @@ describe('a task session', () => {
 		answer?: (args: string[]) => Promise<CrewAnswer> | CrewAnswer | undefined;
 		workdir?: CrewAnswer;
 		registry?: Record<string, unknown>;
+		// The task asks to start from its main session's conversation (crew's fork_main).
+		forkMain?: boolean;
+		// The main session's conversation, as this machine's registry has it.
+		mainSession?: string;
 	}
 
 	const createTaskHarness = ({
@@ -1219,9 +1224,12 @@ describe('a task session', () => {
 		answer,
 		workdir = { code: 0, stdout: `${SCRATCH}\n`, stderr: '' },
 		registry,
+		forkMain = false,
+		mainSession,
 		costUsd = 0.4,
 		...query
 	}: TaskHarnessParams = {}) => {
+		const listed = { ...claimed, ...(forkMain ? { fork_main: true } : {}) };
 		const root = join(mkdtempSync(join(tmpdir(), 'voiceos-task-')), 'store-front', 'main');
 		const store = new Store();
 		const crewCalls: string[][] = [];
@@ -1253,14 +1261,14 @@ describe('a task session', () => {
 
 				return {
 					code: 0,
-					stdout: JSON.stringify({ ...claimed, budget, run: { ...RUN, id: `r${runs}` } }),
+					stdout: JSON.stringify({ ...listed, budget, run: { ...RUN, id: `r${runs}` } }),
 					stderr: '',
 				};
 			}
 
 			return {
 				code: 0,
-				stdout: args[1] === 'show' ? JSON.stringify({ ...claimed, budget }) : '',
+				stdout: args[1] === 'show' ? JSON.stringify({ ...listed, budget }) : '',
 				stderr: '',
 			};
 		};
@@ -1274,8 +1282,14 @@ describe('a task session', () => {
 		}) as typeof fake.runQuery;
 		const registryFile = join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json');
 
-		if (registry) {
-			writeFileSync(registryFile, JSON.stringify({ [TASK]: registry }));
+		if (registry || mainSession) {
+			writeFileSync(
+				registryFile,
+				JSON.stringify({
+					...(registry ? { [TASK]: registry } : {}),
+					...(mainSession ? { [STORE]: { sessionId: mainSession, updatedAt: '' } } : {}),
+				}),
+			);
 		}
 
 		store.dispatch({
@@ -1959,5 +1973,120 @@ describe('a task session', () => {
 		});
 		expect(await bash('git status')).toEqual({});
 		harness.manager.stopAll();
+	});
+
+	it('its file edits stay in its copy and its shell out of the main checkout, on every task', async () => {
+		const harness = createTaskHarness();
+
+		harness.store.dispatch({ type: 'task_start', ref: TASK });
+		await waitTick();
+
+		const hooks = harness.options[0]?.hooks as Record<string, HookCallbackMatcher[]>;
+		const signal = new AbortController().signal;
+
+		const call = (tool_name: string, tool_input: Record<string, unknown>) => {
+			const matcher = hooks.PreToolUse?.find((row) =>
+				new RegExp(`^(?:${row.matcher})$`).test(tool_name),
+			);
+
+			return matcher?.hooks[0]?.(
+				{ hook_event_name: 'PreToolUse', tool_name, tool_input } as never,
+				undefined,
+				{ signal },
+			);
+		};
+
+		expect(await call('Write', { file_path: '/w/store-front/cart.ts' })).toMatchObject({
+			hookSpecificOutput: {
+				permissionDecision: 'deny',
+				permissionDecisionReason: describeEditRefusal(SCRATCH, '/w/store-front/cart.ts'),
+			},
+		});
+		expect(await call('Edit', { file_path: `${SCRATCH}/store-api/cart.ts` })).toEqual({});
+		expect(await call('Bash', { command: 'cd /w/store-front && ls' })).toMatchObject({
+			hookSpecificOutput: { permissionDecisionReason: MAIN_CHECKOUT_REFUSAL },
+		});
+		harness.manager.stopAll();
+	});
+
+	describe('started from its main session', () => {
+		it("fork_main → the main session's conversation copied, /compact with the task and its copy first, then the task; the main's own untouched", async () => {
+			const harness = createTaskHarness({ forkMain: true, mainSession: 's-main' });
+
+			harness.store.dispatch({ type: 'task_start', ref: TASK });
+			await waitTick();
+
+			expect(harness.options[0]).toMatchObject({ resume: 's-main', forkSession: true });
+			expect(harness.fake.sent[0]).toBe(
+				buildForkCompact({ ref: TASK, title: 'Fix the cart total', folder: SCRATCH }),
+			);
+			expect(harness.fake.sent[0]).toStartWith('/compact ');
+			expect(harness.fake.sent[0]).toContain(SCRATCH);
+			expect(harness.fake.sent[1]).toBe('Task #3: Fix the cart total');
+			// The fork's own conversation is the task's; the main session keeps its own.
+			expect(loadRegistry(harness.registryFile)[TASK]?.sessionId).toBe('s-1');
+			expect(loadRegistry(harness.registryFile)[STORE]?.sessionId).toBe('s-main');
+			harness.manager.stopAll();
+		});
+
+		it('fork_main with no main conversation → a fresh start, said on its stream', async () => {
+			const harness = createTaskHarness({ forkMain: true });
+
+			harness.store.dispatch({ type: 'task_start', ref: TASK });
+			await waitTick();
+
+			expect(harness.options[0]?.forkSession).toBeUndefined();
+			expect(harness.fake.sent).toEqual(['Task #3: Fix the cart total']);
+			expect(
+				harness.store.state.sessions[TASK]?.stream.some(
+					(item) => item.kind === 'notice' && item.text === FORK_UNAVAILABLE_NOTICE,
+				),
+			).toBe(true);
+			harness.manager.stopAll();
+		});
+
+		it('fork_main with a conversation of its own → it resumes that, never the main again', async () => {
+			const harness = createTaskHarness({
+				forkMain: true,
+				mainSession: 's-main',
+				registry: { sessionId: 's-own', updatedAt: '' },
+			});
+
+			harness.store.dispatch({ type: 'task_start', ref: TASK });
+			await waitTick();
+
+			expect(harness.options[0]).toMatchObject({ resume: 's-own' });
+			expect(harness.options[0]?.forkSession).toBeUndefined();
+			expect(harness.fake.sent.some((text) => text.startsWith('/compact'))).toBe(false);
+			harness.manager.stopAll();
+		});
+
+		it('no fork_main → never the main session’s conversation', async () => {
+			const harness = createTaskHarness({ mainSession: 's-main' });
+
+			harness.store.dispatch({ type: 'task_start', ref: TASK });
+			await waitTick();
+
+			expect(harness.options[0]?.resume).toBeUndefined();
+			expect(harness.fake.sent).toEqual(['Task #3: Fix the cart total']);
+			harness.manager.stopAll();
+		});
+
+		it('the main conversation gone from Claude’s store → a fresh session, the words replayed', async () => {
+			const harness = createTaskHarness({
+				forkMain: true,
+				mainSession: 's-main',
+				failResume: true,
+			});
+
+			harness.store.dispatch({ type: 'task_start', ref: TASK });
+			await waitTick();
+
+			expect(harness.fake.started).toEqual([SCRATCH]);
+			expect(harness.options.at(-1)?.resume).toBeUndefined();
+			expect(harness.fake.sent.at(-1)).toBe('Task #3: Fix the cart total');
+			expect(loadRegistry(harness.registryFile)[STORE]?.sessionId).toBe('s-main');
+			harness.manager.stopAll();
+		});
 	});
 });

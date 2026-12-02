@@ -456,7 +456,11 @@ nudge, not a boundary (the agent could edit the file). Voice OS also refuses a t
 `crew dev`, root (`sudo`, `doas`, `su`, `pkexec`, `run0`) and any command with the text `CREW_TASK`
 in it (quoted or not) other than the plain reads `echo $CREW_TASK` and `printenv CREW_TASK` — the
 same kind of nudge: a name built by expansion or indirection (`${v}_TASK`, `$'…'`) is out of its
-reach. Text limits: title 200 characters, summary
+reach. It refuses a task's Edit, Write and NotebookEdit outside the task's own folder, and Bash
+writes into the main checkout (a `>`/`>>` redirect into it, `cd` into it, `git -C <checkout>` with
+a writing subcommand). `task add --fork-main` (`fork_main` on the task) starts its first run in
+Voice OS from the main session's conversation, compacted to what the task needs; the main session
+is not changed. Text limits: title 200 characters, summary
 1000, body 20000, fact label 40, value 300, 20 facts; a title or fact is one line. A round is a
 fresh start: `task start --resume` (the next words after an idle release) counts none. While
 Voice OS has a task's session open (`task set --attached=<pid>`), `task close`, `rm workstream`,
@@ -466,7 +470,7 @@ it there first". A sender on another machine is
 the same closing never twice) and marks it delivered (`task set --reported`).
 
 ```
-crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]
+crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--fork-main] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]
                                                                    <ref>#<n>\t<status>\t<title>   --json: the task
 crew task ls [<project>[/<workstream>]] [--all]                    <ref>#<n>\t<status|closed>\t<title>\t<summary|->   --json: [task]
 crew task show <ref>#<n>                                           <ref>#<n>  <title> and its status block

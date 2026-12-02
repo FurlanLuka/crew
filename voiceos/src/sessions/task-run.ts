@@ -1,12 +1,26 @@
 // What makes a task's session different from a workstream's main session: Claude Code's worktree
 // hooks hand it crew's scratch copy (test/fixtures/shared/task-hook.json is the contract; the manager
-// asks the same command for the folder its Claude starts in), and a PreToolUse rule (task-shell.ts)
-// keeps installs and dev servers with the main session. The hooks only spawn crew.
-import type { HookCallbackMatcher, HookEvent, HookInput } from '@anthropic-ai/claude-agent-sdk';
+// asks the same command for the folder its Claude starts in), and PreToolUse rules keep installs,
+// dev servers and the main checkout with the main session (task-shell.ts) and its file edits in its
+// own folder (task-edits.ts). The hooks only spawn crew.
+import type {
+	HookCallbackMatcher,
+	HookEvent,
+	HookInput,
+	HookJSONOutput,
+} from '@anthropic-ai/claude-agent-sdk';
+import { join, resolve } from 'node:path';
 import { createLogger } from '../log.js';
 import { crewBinary } from '../crew/adapter.js';
 import { readCrewReason } from '../crew/reason.js';
-import { TASK_ENV, refuseInTask } from './task-shell.js';
+import {
+	WRITE_TOOL_MATCHER,
+	isInside,
+	refuseEdit,
+	resolveReal,
+	type EditGuard,
+} from './task-edits.js';
+import { TASK_ENV, refuseInTask, type MainCheckouts } from './task-shell.js';
 
 const log = createLogger('task');
 
@@ -28,6 +42,67 @@ export const buildTaskOrientation = ({ ref, id, isRepoless }: TaskBriefing): str
 		'Keep your status block current with set_status (status, one sentence, label/value lines such as a PR or a branch). When the work is done, set_status done and hand_over: the main session gets your status and branch as information.',
 		'Work for another workstream is open_task there, never done here.',
 	].join('\n');
+
+// A task started from its main session's conversation: its first input, ahead of the task's own
+// words, compacts that conversation to what the task needs and says where it works now. Pure.
+export interface ForkCompact {
+	ref: string;
+	title: string;
+	folder: string;
+}
+
+export const buildForkCompact = ({ ref, title, folder }: ForkCompact): string =>
+	`/compact This conversation goes on as task ${ref} ("${title}"), no longer as the workstream's main session. Keep what that task needs from it: the decisions made, the files and code involved, what is known about the problem. The task now works in its own copy at ${folder}, not in the main checkout: every file it changes is under that folder.`;
+
+// Said on a task's stream when it asked for the main session's context and there is none to copy.
+export const FORK_UNAVAILABLE_NOTICE =
+	"Started without the main session's context: the main session has no conversation yet.";
+
+// Where a task may write: its file tools in its own folder (and Claude Code's plan files, which
+// Plan mode writes), its shell kept out of the main checkouts. A repo-less workstream's task works
+// in the workstream's own folder: there is no other checkout to keep it out of.
+export interface TaskGuard {
+	edits: EditGuard;
+	checkouts: MainCheckouts;
+}
+
+export interface BuildTaskGuardParams {
+	folder: string;
+	isRepoless: boolean;
+	// The main session's folders: its checkouts and the workstream's root.
+	checkouts: string[];
+	home: string;
+	claudeConfigDir?: string | undefined;
+}
+
+export const buildTaskGuard = ({
+	folder,
+	isRepoless,
+	checkouts,
+	home,
+	claudeConfigDir,
+}: BuildTaskGuardParams): TaskGuard => {
+	const own = resolveReal(folder);
+	// As written and as the file system resolves it: a command may name either.
+	const paths = isRepoless
+		? []
+		: [...new Set(checkouts.flatMap((path) => [resolve(path), resolveReal(path)]))].filter(
+				(path) => !isInside(own, path) && !isInside(path, own),
+			);
+
+	return {
+		edits: { folder, allowed: [folder, join(claudeConfigDir ?? join(home, '.claude'), 'plans')] },
+		checkouts: { paths, cwd: folder, home },
+	};
+};
+
+const deny = (reason: string): HookJSONOutput => ({
+	hookSpecificOutput: {
+		hookEventName: 'PreToolUse',
+		permissionDecision: 'deny',
+		permissionDecisionReason: reason,
+	},
+});
 
 // What a task's status says when Claude Code stopped its run at the budget.
 export const BUDGET_STOP_SUMMARY = 'Stopped: its budget for this run is spent';
@@ -84,6 +159,7 @@ export interface CreateTaskHooksParams {
 	// The task as this machine knows it: CREW_TASK.
 	ref: string;
 	env: Record<string, string | undefined>;
+	guard: TaskGuard;
 	spawn?: SpawnCrew;
 }
 
@@ -96,6 +172,7 @@ export const TASK_HOOK_COMMANDS = {
 export const createTaskHooks = ({
 	ref,
 	env,
+	guard,
 	spawn = spawnCrewHook,
 }: CreateTaskHooksParams): Partial<Record<HookEvent, HookCallbackMatcher[]>> => {
 	const run = (event: keyof typeof TASK_HOOK_COMMANDS, input: HookInput) =>
@@ -158,7 +235,7 @@ export const createTaskHooks = ({
 							input.hook_event_name === 'PreToolUse'
 								? String((input.tool_input as { command?: unknown } | undefined)?.command ?? '')
 								: '';
-						const refusal = refuseInTask(command);
+						const refusal = refuseInTask(command, guard.checkouts);
 
 						if (!refusal) {
 							return {};
@@ -166,13 +243,28 @@ export const createTaskHooks = ({
 
 						log.info('refused in a task', { ref });
 
-						return {
-							hookSpecificOutput: {
-								hookEventName: 'PreToolUse',
-								permissionDecision: 'deny',
-								permissionDecisionReason: refusal,
-							},
-						};
+						return deny(refusal);
+					},
+				],
+			},
+			{
+				matcher: WRITE_TOOL_MATCHER,
+				hooks: [
+					async (input) => {
+						const tool = input.hook_event_name === 'PreToolUse' ? input.tool_name : '';
+						const refusal =
+							input.hook_event_name === 'PreToolUse'
+								? refuseEdit(guard.edits, tool, input.tool_input)
+								: null;
+
+						if (!refusal) {
+							return {};
+						}
+
+						// The tool only: the path is the developer's.
+						log.info('edit refused outside the task folder', { ref, tool });
+
+						return deny(refusal);
 					},
 				],
 			},

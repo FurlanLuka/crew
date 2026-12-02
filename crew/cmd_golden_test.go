@@ -438,7 +438,7 @@ func TestGoldenTasks(t *testing.T) {
 		Rounds:  task.Rounds{Count: 2},
 		Scratch: &task.Scratch{Path: "/Users/dev/.crew/tasks/scratch/a1b2c3", Branch: "task/a1b2c3", Repos: []string{"store-api", "store-front"}},
 		Session: "4f1c", Run: &task.Run{ID: "9e8d7c", Owner: 4242, Started: goldenAt},
-		From: "checkout-api/main", Handed: &handed,
+		From: "checkout-api/main", Handed: &handed, ForkMain: true,
 		Created: goldenAt, Updated: goldenAt,
 	}
 	closedAt := goldenAt.Add(2 * time.Hour)

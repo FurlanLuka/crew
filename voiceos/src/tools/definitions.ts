@@ -547,7 +547,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 	{
 		name: 'new_task',
 		description:
-			'"Make a task to look at the slow logs", "new task: bump the SDK", "add a task for checkout to clean up the fixtures": a new task in a workstream — the one on screen unless one is named — Not started, kept in its list. The developer\'s words are its body, as heard. Voice OS says it was added: say nothing. Not for work the developer wants done now in the session on screen: that is forward.',
+			'"Make a task to look at the slow logs", "new task: bump the SDK", "add a task for checkout to clean up the fixtures": a new task in a workstream — the one on screen unless one is named — Not started, kept in its list. The developer\'s words are its body, as heard. "With the main session\'s context", "fork the main session": with_main_context true. Voice OS says it was added: say nothing. Not for work the developer wants done now in the session on screen: that is forward.',
 		input_schema: {
 			type: 'object',
 			properties: {
@@ -559,6 +559,11 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 				workstream: {
 					type: ['string', 'null'],
 					description: 'A workstream named, as said ("for checkout"); null for the one on screen.',
+				},
+				with_main_context: {
+					type: 'boolean',
+					description:
+						'true when they said "with the main session\'s context" or "fork the main session": its first run starts from the main session\'s conversation, compacted. Omit otherwise.',
 				},
 			},
 			required: ['title', 'workstream'],

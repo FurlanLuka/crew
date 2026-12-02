@@ -36,6 +36,8 @@ export interface TaskInfo {
 	scratch?: { path?: string; branch: string; repos: string[] };
 	session?: string;
 	run?: { id: string; owner: number; started: string };
+	// Its first run starts from the main session's conversation, compacted (crew task add --fork-main).
+	fork_main?: boolean;
 	// The Voice OS process whose session of it is open: crew refuses a close meanwhile.
 	attached?: number;
 	from?: string;

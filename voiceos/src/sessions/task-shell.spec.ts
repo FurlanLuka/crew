@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
 	IN_TASK_REFUSAL,
+	MAIN_CHECKOUT_REFUSAL,
 	ROOT_REFUSAL,
 	STRICT_HINT,
 	STRING_COMMAND_REFUSAL,
@@ -373,5 +374,62 @@ describe('refuseInTask', () => {
 		])('%s → allowed', (command) => {
 			expect(refuseInTask(command)).toBeNull();
 		});
+	});
+});
+
+describe('refuseInTask: writes into the main checkout', () => {
+	const MAIN = '/w/store-front/main/store-api';
+	const CHECKOUTS = {
+		paths: [MAIN],
+		cwd: '/h/.crew/tasks/scratch/a1b2c3',
+		home: '/h',
+	};
+
+	it.each([
+		`echo x > ${MAIN}/notes.md`,
+		`echo x >> ${MAIN}/notes.md`,
+		`echo x >${MAIN}/notes.md`,
+		`printf x 2> ${MAIN}/err.log`,
+		`cat a &> ${MAIN}/out`,
+		`echo x > "${MAIN}/quoted name.md"`,
+		`cd ${MAIN}`,
+		`cd ${MAIN}/src && vim a.ts`,
+		`pushd ${MAIN}`,
+		`cd /w/store-front/main/store-api/../store-api`,
+		`git -C ${MAIN} commit -am wip`,
+		`git -C ${MAIN} checkout -b other`,
+		`git -c core.pager=cat -C ${MAIN} reset --hard`,
+		`ls; git -C ${MAIN} stash`,
+		`sh -c "cd ${MAIN}"`,
+		`echo $(cd ${MAIN})`,
+	])('%s → refused', (line) => {
+		expect(readKind(refuseInTask(line, CHECKOUTS))).toBe(MAIN_CHECKOUT_REFUSAL);
+	});
+
+	it('~ and $HOME are read as HOME', () => {
+		const home = { paths: ['/h/work/api'], cwd: '/tmp', home: '/h' };
+
+		expect(refuseInTask('cd ~/work/api', home)).toBe(MAIN_CHECKOUT_REFUSAL);
+		expect(refuseInTask('echo x > $HOME/work/api/a', home)).toBe(MAIN_CHECKOUT_REFUSAL);
+	});
+
+	it.each([
+		`git -C ${MAIN} status`,
+		`git -C ${MAIN} log --oneline`,
+		`git -C ${MAIN} diff`,
+		`cat ${MAIN}/package.json`,
+		`grep -r cart ${MAIN}/src`,
+		`echo "${MAIN}" > notes.md`,
+		`echo x > ${MAIN}-old/notes.md`,
+		'cd ../other && ls',
+		'git commit -am wip',
+		'echo x > out.txt',
+	])('%s → allowed', (line) => {
+		expect(refuseInTask(line, CHECKOUTS)).toBeNull();
+	});
+
+	it('no checkouts given (a repo-less workstream) → only the usual refusals', () => {
+		expect(refuseInTask(`cd ${MAIN}`)).toBeNull();
+		expect(refuseInTask(`cd ${MAIN}`, { ...CHECKOUTS, paths: [] })).toBeNull();
 	});
 });

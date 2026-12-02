@@ -1,21 +1,32 @@
 // Voice OS's top bar, docked: the crew mark (crew's Home), Voice OS's Home with its count, one tab per
-// active session, "New" for every way in; on the right Discord, Claude
+// active session or a chip per group of them, "New" for every way in; on the right Discord, Claude
 // usage, "voice" (off and on) and the settings gear, a labelled tab while Settings is open. The tabs
-// are the active set in its order: drag one, or Alt+← →, to move it.
+// are the active set in its order: drag one, or Alt+← →, to move it; drop one on another to group
+// them. An open group is the whole bar until ‹ closes it.
 import { type KeyboardEvent, useCallback, useState } from 'react';
 import { listActiveRefs } from '../../shared/active.js';
+import {
+	findGroup,
+	layoutBar,
+	nextGroupColor,
+	readOpenGroup,
+	suggestGroupName,
+	type BarItem,
+} from '../../shared/groups.js';
 import { baseRef, machineOf } from '../../shared/machine-ref.js';
-import { hasMachines, isNamed, readMachineName } from '../../shared/machines.js';
-import type { State } from '../../shared/protocol.js';
-import { describeSessionBadge, readRefTitle } from '../derive.js';
+import { hasMachines, isNamed, readMachineName, readSessionLabel } from '../../shared/machines.js';
+import type { SessionGroup, State } from '../../shared/protocol.js';
+import { describeGroup, describeSessionBadge, hasHiddenAlarm, readRefTitle } from '../derive.js';
 import type { Dispatch } from '../types.js';
 import { readTabParts } from '../workstream.js';
 import { readMode } from '../../shared/modes.js';
 import { type Spot, useMenuPress } from '../use-menu-press.js';
-import { type BarItem, readItemKey, readKeyMove } from './bar-moves.js';
+import { readItemKey, readKeyMove } from './bar-moves.js';
+import { GroupBox, GroupChip } from './GroupChip.js';
+import { GroupNamePopover } from './GroupNamePopover.js';
 import { SkipBadge } from './ModeChip.js';
 import { NewMenu } from './NewMenu.js';
-import { TabMenu } from './TabMenu.js';
+import { GroupMenu, TabMenu } from './TabMenu.js';
 import { type BarDragProps, useBarDrag } from './use-bar-drag.js';
 import { VoiceToggle } from './VoiceToggle.js';
 import { GearIcon } from './GearIcon.js';
@@ -27,14 +38,25 @@ interface TopBarProps {
 	onNewSession: () => void;
 }
 
-interface BarMenuState {
-	ref: string;
-	spot: Spot;
-}
+type BarMenuState =
+	| { kind: 'tab'; ref: string; spot: Spot }
+	| { kind: 'group'; id: string; spot: Spot };
 
-// What the bar draws: one tab per active session, in the active order.
-export const readShownItems = (state: State): BarItem[] =>
-	listActiveRefs(state).map((ref) => ({ kind: 'session', ref }));
+type Naming =
+	| { kind: 'create'; refs: [string, string]; spot: Spot }
+	| { kind: 'rename'; id: string; spot: Spot };
+
+// Under what was dropped on; the popover keeps itself on screen.
+const spotUnder = (rect: DOMRect): Spot => ({ x: rect.left, y: rect.bottom + 8 });
+
+// What the bar draws: everything, or with a group open, only that group's tabs.
+export const readShownItems = (state: State): { items: BarItem[]; open: SessionGroup | null } => {
+	const open = readOpenGroup(state);
+
+	return open
+		? { items: open.refs.map((ref) => ({ kind: 'session', ref })), open: open.group }
+		: { items: layoutBar(state), open: null };
+};
 
 interface SessionTabProps {
 	state: State;
@@ -102,11 +124,20 @@ export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) =
 	// With other machines, the usage shown is this Mac's own Claude login.
 	const usageOwner = hasMachines(state) ? 'This Mac’s ' : '';
 	const activeCount = listActiveRefs(state).length;
-	const items = readShownItems(state);
+	const { items, open } = readShownItems(state);
 	const [menu, setMenu] = useState<BarMenuState | null>(null);
+	const [naming, setNaming] = useState<Naming | null>(null);
 	const closeMenu = useCallback(() => setMenu(null), []);
+	const cancelNaming = useCallback(() => setNaming(null), []);
 
-	const drag = useBarDrag({ items, dispatch });
+	const drag = useBarDrag({
+		items,
+		groups: state.groups,
+		isOpenBox: open !== null,
+		dispatch,
+		onName: (target, dragged, anchor) =>
+			setNaming({ kind: 'create', refs: [target, dragged], spot: spotUnder(anchor) }),
+	});
 
 	const handleKey = (event: KeyboardEvent<HTMLButtonElement>, item: BarItem) => {
 		if (!event.altKey || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) {
@@ -121,10 +152,14 @@ export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) =
 			return;
 		}
 
-		dispatch({ type: 'move_active', ref: item.ref, before: move.before });
+		dispatch(
+			item.kind === 'group'
+				? { type: 'move_group', id: item.group.id, before: move.before }
+				: { type: 'move_active', ref: item.ref, before: move.before },
+		);
 	};
 
-	const renderTab = (item: BarItem) => (
+	const renderTab = (item: Extract<BarItem, { kind: 'session' }>) => (
 		<SessionTab
 			key={item.ref}
 			state={state}
@@ -133,9 +168,35 @@ export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) =
 			drag={drag.propsFor(item)}
 			onKeyDown={(event) => handleKey(event, item)}
 			onOpen={() => dispatch({ type: 'switch_view', view: { kind: 'session', ref: item.ref } })}
-			onMenu={(spot) => setMenu({ ref: item.ref, spot })}
+			onMenu={(spot) => setMenu({ kind: 'tab', ref: item.ref, spot })}
 		/>
 	);
+
+	const renderItem = (item: BarItem) => {
+		if (item.kind === 'session') {
+			return renderTab(item);
+		}
+
+		return (
+			<GroupChip
+				key={item.group.id}
+				group={item.group}
+				look={describeGroup(state, item.refs)}
+				count={item.refs.length}
+				dragClass={drag.classFor(item)}
+				drag={drag.propsFor(item)}
+				keyProps={{
+					onKeyDown: (event) => handleKey(event, item),
+					'aria-keyshortcuts': 'Alt+ArrowLeft Alt+ArrowRight',
+				}}
+				onOpen={() => dispatch({ type: 'open_group', id: item.group.id })}
+				onMenu={(spot) => setMenu({ kind: 'group', id: item.group.id, spot })}
+			/>
+		);
+	};
+
+	const menuGroup = menu?.kind === 'group' ? findGroup(state.groups, menu.id) : null;
+	const renamed = naming?.kind === 'rename' ? findGroup(state.groups, naming.id) : null;
 
 	const isSettings = view.kind === 'settings';
 
@@ -155,16 +216,69 @@ export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) =
 					{activeCount > 0 && <span className="vo-count">{activeCount}</span>}
 				</button>
 				<span className="vo-sep" />
-				{items.map(renderTab)}
+				{open ? (
+					<GroupBox
+						group={open}
+						hasHiddenAlarm={hasHiddenAlarm(
+							state,
+							items.map((item) => readItemKey(item)),
+						)}
+						onClose={() => dispatch({ type: 'open_group', id: null })}
+						onMenu={(spot) => setMenu({ kind: 'group', id: open.id, spot })}
+					>
+						{items.map(renderItem)}
+					</GroupBox>
+				) : (
+					items.map(renderItem)
+				)}
 				<NewMenu state={state} dispatch={dispatch} onNewSession={onNewSession} />
 			</nav>
-			{menu && state.sessions[menu.ref] && (
+			{menu?.kind === 'tab' && state.sessions[menu.ref] && (
 				<TabMenu
 					state={state}
 					dispatch={dispatch}
 					sessionRef={menu.ref}
 					spot={menu.spot}
 					onClose={closeMenu}
+					onNewGroup={(partner) =>
+						setNaming({ kind: 'create', refs: [partner, menu.ref], spot: menu.spot })
+					}
+				/>
+			)}
+			{menuGroup && menu && (
+				<GroupMenu
+					state={state}
+					dispatch={dispatch}
+					group={menuGroup}
+					spot={menu.spot}
+					onClose={closeMenu}
+					onRename={() => setNaming({ kind: 'rename', id: menuGroup.id, spot: menu.spot })}
+				/>
+			)}
+			{naming?.kind === 'create' && (
+				<GroupNamePopover
+					mode="create"
+					spot={naming.spot}
+					initialName={suggestGroupName(naming.refs)}
+					initialColor={nextGroupColor(state.groups)}
+					members={naming.refs.map((ref) => readSessionLabel(state, ref)).join(' + ')}
+					onSubmit={(name, color) => {
+						dispatch({ type: 'create_group', refs: naming.refs, name, color });
+						setNaming(null);
+					}}
+					onCancel={cancelNaming}
+				/>
+			)}
+			{renamed && naming && (
+				<GroupNamePopover
+					mode="rename"
+					spot={naming.spot}
+					initialName={renamed.name}
+					onSubmit={(name) => {
+						dispatch({ type: 'update_group', id: renamed.id, name });
+						setNaming(null);
+					}}
+					onCancel={cancelNaming}
 				/>
 			)}
 			<div className="vo-right">

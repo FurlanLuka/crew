@@ -83,6 +83,7 @@ type NewTask struct {
 	Facts             []task.Fact
 	Done              bool
 	AboutClosed       *time.Time
+	ForkMain          bool
 }
 
 // AddTask records a new task, Not started (or a done report), numbered
@@ -123,6 +124,7 @@ func AddTask(ref Ref, nt NewTask) (task.Task, error) {
 			AboutClosed: nt.AboutClosed,
 			Budget:      task.Budget{Limit: nt.Budget},
 			Rounds:      task.Rounds{Limit: nt.Rounds},
+			ForkMain:    nt.ForkMain,
 			Created:     now,
 			Updated:     now,
 		}

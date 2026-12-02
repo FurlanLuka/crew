@@ -71,6 +71,32 @@ describe('PhoneHome', () => {
 		expect(html).toMatch(/ph-row off" data-ref="store-front\/search"[\s\S]*?Not active/);
 	});
 
+	it('groups first, in their colour; the rest under their projects', () => {
+		const html = render(
+			stateOf({
+				groups: [
+					{
+						id: 'g1',
+						name: 'Work',
+						color: 'blue',
+						refs: ['checkout-api/main', 'store-front/main'],
+					},
+				],
+				active: ['checkout-api/main', 'store-front/main'],
+			}),
+		);
+
+		expect(html).toContain(
+			'data-color="blue" aria-label="Work"><h2 class="ph-cap"><span class="ph-swatch" aria-hidden="true"></span>Work</h2>',
+		);
+		expect([...html.matchAll(/data-ref="([^"]+)"/g)].map((match) => match[1])).toEqual([
+			'checkout-api/main',
+			'store-front/main',
+			'store-front/search',
+		]);
+		expect(html).not.toContain('aria-label="checkout-api"');
+	});
+
 	it('no workstreams: the empty state', () =>
 		expect(render(stateOf({ sessions: {}, order: [] }))).toContain('No workstreams yet'));
 });

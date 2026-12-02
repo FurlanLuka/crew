@@ -1,6 +1,6 @@
-// A new task: a title, what it is about, and the workstream it belongs to (the one on screen unless
-// another is picked). Saved Not started, or started at once; crew numbers it and the next listing
-// shows it in the sidebar.
+// A new task: a title, what it is about, whether its first run starts from the main session's
+// conversation, and the workstream it belongs to: the one on screen, picked only where none is (no
+// workstream given). Saved Not started; crew numbers it and the next listing shows it in the sidebar.
 import { useState } from 'react';
 import type { State } from '../../../shared/protocol.js';
 import type { Dispatch } from '../../types.js';
@@ -10,18 +10,21 @@ import { Sheet } from './Sheet.js';
 interface NewTaskSheetProps {
 	state: State;
 	dispatch: Dispatch;
-	workstream: string;
+	// The workstream on screen; absent, the sheet asks which.
+	workstream?: string;
 	onClose: () => void;
 }
 
 export const NewTaskSheet = ({ state, dispatch, workstream, onClose }: NewTaskSheetProps) => {
 	const [title, setTitle] = useState('');
 	const [body, setBody] = useState('');
-	const [target, setTarget] = useState(workstream);
+	const [isForked, setIsForked] = useState(false);
 	const projects = listHomeProjects(state);
+	const [picked, setPicked] = useState(projects[0]?.workstreams[0]?.ref ?? '');
+	const target = workstream ?? picked;
 
 	const save = () => {
-		if (!title.trim()) {
+		if (!title.trim() || !target) {
 			return;
 		}
 
@@ -30,6 +33,7 @@ export const NewTaskSheet = ({ state, dispatch, workstream, onClose }: NewTaskSh
 			workstream: target,
 			title: title.trim(),
 			...(body.trim() ? { body: body.trim() } : {}),
+			...(isForked ? { forkMain: true as const } : {}),
 		});
 		onClose();
 	};
@@ -60,26 +64,36 @@ export const NewTaskSheet = ({ state, dispatch, workstream, onClose }: NewTaskSh
 					onChange={(event) => setBody(event.target.value)}
 				/>
 			</label>
-			<label className="nsd-field">
-				<span className="nsd-label">Workstream</span>
-				<select value={target} onChange={(event) => setTarget(event.target.value)}>
-					{projects.map((project) => (
-						<optgroup key={project.name} label={project.name || 'Plain sessions'}>
-							{project.workstreams.map((row) => (
-								<option key={row.ref} value={row.ref}>
-									{row.name}
-								</option>
-							))}
-						</optgroup>
-					))}
-				</select>
+			<label className="check-line">
+				<input
+					type="checkbox"
+					checked={isForked}
+					onChange={(event) => setIsForked(event.target.checked)}
+				/>
+				Start with the main session's context (summarised)
 			</label>
+			{workstream === undefined && (
+				<label className="nsd-field">
+					<span className="nsd-label">Workstream</span>
+					<select value={picked} onChange={(event) => setPicked(event.target.value)}>
+						{projects.map((project) => (
+							<optgroup key={project.name} label={project.name || 'Plain sessions'}>
+								{project.workstreams.map((row) => (
+									<option key={row.ref} value={row.ref}>
+										{row.name}
+									</option>
+								))}
+							</optgroup>
+						))}
+					</select>
+				</label>
+			)}
 			<div className="nsd-actions">
 				<span className="nsd-hint">Or say: “new task: cart totals round wrong in euros”</span>
 				<button type="button" className="btn ghost" onClick={onClose}>
 					Cancel
 				</button>
-				<button type="submit" className="btn primary" disabled={!title.trim()}>
+				<button type="submit" className="btn primary" disabled={!title.trim() || !target}>
 					Save task
 				</button>
 			</div>
