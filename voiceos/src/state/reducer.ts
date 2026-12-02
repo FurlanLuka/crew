@@ -142,7 +142,6 @@ export const createInitialState = (): State => ({
 	focus: null,
 	asks: [],
 	denials: [],
-	transcript: null,
 	limits: { fiveHour: null, sevenDay: null, resetsAt: null },
 	setup: { missing: [] },
 	devServers: {},
@@ -672,9 +671,6 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 			return withoutEffects(
 				pushNotice({ state, ref: input.ref, text: input.text, stamped, suffix: 'notice' }),
 			);
-
-		case 'transcript':
-			return withoutEffects({ ...state, transcript: input.transcript });
 
 		case 'setup':
 			return withoutEffects({ ...state, setup: { missing: input.missing } });

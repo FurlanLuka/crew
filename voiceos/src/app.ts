@@ -11,8 +11,8 @@ import { listAllowedOrigins } from './gateway/auth.js';
 import { startGateway } from './gateway/server.js';
 import { createPhones, createTailscaleHostReader } from './gateway/phones.js';
 import { attachFileTo } from './gateway/attach.js';
+import { createClientMessageHandler } from './gateway/client-messages.js';
 import { configureLog, createLogger } from './log.js';
-import { routeTyped } from './router/router.js';
 import {
 	LEGACY_SETUP_REF,
 	SETUP_ORIENTATION,
@@ -177,6 +177,7 @@ const voiceIn = new VoiceInput({
 	get apiKey() {
 		return services.current.keys.soniox;
 	},
+	onWords: (client, text) => void gateway?.send(client, { type: 'dictation_words', text }),
 	onKept: (client, text) => void gateway?.send(client, { type: 'dictation_kept', text }),
 	onError: (client, message) => void gateway?.send(client, { type: 'error', message }),
 	debugAudioDir: process.env.VOICEOS_DEBUG_AUDIO === '1' ? paths.debugAudioDir : null,
@@ -297,45 +298,7 @@ gateway = startGateway({
 			proxyHttpsPort,
 			tailscaleHost: readTailscaleHost(),
 		}),
-	onMessage: (message, client) => {
-		switch (message.type) {
-			case 'action':
-				// Several pages can be open; the view is shared, so a switch names the page that made it.
-				if (message.action.type === 'switch_view') {
-					log.info('view switched', { client, view: message.action.view });
-				}
-
-				store.dispatch(message.action);
-
-				return;
-			case 'utterance':
-				routeTyped(store, message.text);
-
-				return;
-			case 'ptt_start':
-				voiceIn.start(client, message.sampleRate);
-
-				return;
-			case 'ptt_stop':
-				voiceIn.stop(client);
-
-				return;
-			case 'ptt_cancel':
-				voiceIn.cancel(client);
-
-				return;
-			case 'simulate_speech':
-				if (!isSpeechSimulated) {
-					log.warn('simulated speech refused: VOICEOS_DEBUG_SPEECH is not set');
-
-					return;
-				}
-
-				voiceIn.simulate(client, message.text, message.holdMs);
-
-				return;
-		}
-	},
+	onMessage: createClientMessageHandler({ store, voiceIn, isSpeechSimulated }),
 	onAudio: (chunk, client) => voiceIn.pushAudio(client, chunk),
 	onDisconnect: (client) => voiceIn.disconnect(client),
 	readHealth: () => ({

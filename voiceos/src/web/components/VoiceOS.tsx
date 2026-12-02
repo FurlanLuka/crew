@@ -7,7 +7,7 @@ import { isTaskRef, LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { ClientMessage, State } from '../../shared/protocol.js';
 import { isInDialog } from '../in-dialog.js';
 import type { Dispatch } from '../types.js';
-import type { ConnectionStatus, KeptDictation } from '../use-connection.js';
+import type { ConnectionStatus, DictationFeed } from '../use-connection.js';
 import { IS_PHONE, IS_PHONE_LINK, shouldShowInstall } from '../phone.js';
 import { useDictation } from '../use-dictation.js';
 import { readParentView } from '../workstream.js';
@@ -32,7 +32,7 @@ interface VoiceOSProps {
 	connectionStatus: ConnectionStatus;
 	send: (message: ClientMessage) => void;
 	sendBinary: (chunk: ArrayBuffer) => void;
-	keptDictation: KeptDictation | null;
+	dictationFeed: DictationFeed;
 	onHome: () => void;
 	onSetUp: (machine: string) => void;
 	// Set up's New workstream page.
@@ -65,7 +65,7 @@ export const VoiceOS = ({
 	connectionStatus,
 	send,
 	sendBinary,
-	keptDictation,
+	dictationFeed,
 	onHome,
 	onSetUp,
 	onNewWorkstream,
@@ -98,7 +98,13 @@ export const VoiceOS = ({
 	const stateRef = useRef(state);
 	stateRef.current = state;
 	const dispatch: Dispatch = (action) => send({ type: 'action', action });
-	const dictation = useDictation({ state, isConnected, send, sendBinary });
+	const dictation = useDictation({
+		state,
+		isConnected,
+		feed: dictationFeed,
+		send,
+		sendBinary,
+	});
 
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
@@ -207,7 +213,6 @@ export const VoiceOS = ({
 					dispatch={dispatch}
 					send={send}
 					dictation={dictation}
-					keptDictation={keptDictation}
 					notices={notices}
 					isInstallShown={isInstallShown}
 					onInstallDismissed={() => setIsInstallShown(false)}
@@ -250,7 +255,7 @@ export const VoiceOS = ({
 					<ActiveView state={state} dispatch={dispatch} onNewWorkstream={onNewWorkstream} />
 				)}
 			</main>
-			<BottomBar state={state} dictation={dictation} keptDictation={keptDictation} send={send} />
+			<BottomBar state={state} dictation={dictation} send={send} />
 			{dialogs}
 		</div>
 	);

@@ -13,6 +13,10 @@ const dictation = (extra: Partial<Dictation> = {}): Dictation => ({
 	isDictating: false,
 	startedAt: null,
 	liveWords: null,
+	kept: null,
+	takeKept: () => undefined,
+	error: null,
+	dismissError: () => undefined,
 	isDiscardArmed: false,
 	start: async () => undefined,
 	stop: () => undefined,
@@ -42,18 +46,20 @@ const onSession = (): State => {
 };
 
 const render = (input: Dictation, state: State = onSession()): string =>
-	renderToStaticMarkup(
-		<PhoneBar state={state} dictation={input} keptDictation={null} send={() => undefined} />,
-	);
+	renderToStaticMarkup(<PhoneBar state={state} dictation={input} send={() => undefined} />);
 
 describe('PhoneBar', () => {
-	it('on a session: a message box named after it, and the mic on the right; no mode button', () => {
+	it('on a session: a message box named after it, and the mic on the right', () => {
 		const html = render(dictation());
 
 		expect(html).toContain('placeholder="Message store-front/main"');
 		expect(html).toContain('aria-label="Dictate"');
-		expect(html).not.toContain('Listening mode');
-		expect(html).not.toContain('Hold to talk');
+	});
+
+	it('a dictation the server could not run → why, above the bar', () => {
+		const html = render(dictation({ error: { message: 'Dictation needs a Soniox key' } }));
+
+		expect(html).toContain('role="alert">Dictation needs a Soniox key');
 	});
 
 	it('dictating: the live words in the middle, the bar lit, Discard and Done on the right', () => {
@@ -95,13 +101,7 @@ describe('PhoneBar', () => {
 		expect(html).toContain('aria-label="Dictate"');
 	});
 
-	it('no attachments, no route chip, no spoken line', () => {
-		const html = render(dictation());
-
-		expect(html).not.toContain('att-clip');
-		expect(html).not.toContain('vo-route');
-		expect(html).not.toContain('vo-spoken');
-	});
+	it('no attachments', () => expect(render(dictation())).not.toContain('att-clip'));
 
 	it('a refused mic: what to do, above the bar', () => {
 		const html = render(dictation({ micStatus: 'denied' }));

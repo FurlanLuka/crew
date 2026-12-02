@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import index from '../../src/web/index.html';
 import { listAllowedOrigins } from '../../src/gateway/auth.js';
+import { createClientMessageHandler } from '../../src/gateway/client-messages.js';
 import { startGateway, type Gateway } from '../../src/gateway/server.js';
 import { attachFileTo } from '../../src/gateway/attach.js';
 import { createPhones } from '../../src/gateway/phones.js';
@@ -24,6 +25,7 @@ import { isActive } from '../../src/shared/active.js';
 import type { TaskInfo, TaskStatus } from '../../src/shared/tasks.js';
 import { Store } from '../../src/state/store.js';
 import { createFakeCrew } from '../support/fake-crew.js';
+import { createTestVoiceInput } from './page-server.js';
 
 const TOKEN = 'b'.repeat(64);
 const createWorktree = (ref: string, isPinned = false): WorktreeInfo => ({
@@ -104,6 +106,12 @@ writeFileSync(
 const phones = createPhones({ phonesFile, seenFile: join(filesRoot, 'phones-seen.json') });
 
 const startServer = (port = 0): Gateway => {
+	const handleMessage = createClientMessageHandler({
+		store,
+		voiceIn: createTestVoiceInput(store, () => gateway),
+		isSpeechSimulated: true,
+	});
+
 	return startGateway({
 		runCrew: crew.runCrew,
 		findPhone: phones.findPhone,
@@ -127,14 +135,14 @@ const startServer = (port = 0): Gateway => {
 		onMessage: (message, client) => {
 			received.push({ message, client });
 
-			if (message.type === 'action') {
-				// A slow server, for the tests of what a page shows before the server answers.
-				if (heldActions) {
-					heldActions.push(message.action);
-				} else {
-					store.dispatch(message.action);
-				}
+			// A slow server, for the tests of what a page shows before the server answers.
+			if (message.type === 'action' && heldActions) {
+				heldActions.push(message.action);
+
+				return;
 			}
+
+			handleMessage(message, client);
 		},
 		onAudio: (chunk) => {
 			audioChunks.push(chunk.byteLength);
@@ -997,9 +1005,9 @@ describe('voice os ui', () => {
 
 		await mic.click();
 		await waitUntil(() => listFromClient(client, 'ptt_start').length === 2);
-		store.dispatch({
-			type: 'transcript',
-			transcript: { text: 'so the retries should back off longer', isFinal: false },
+		gateway.send(client, {
+			type: 'dictation_words',
+			text: 'so the retries should back off longer',
 		});
 		const field = page.getByRole('textbox', { name: 'Type a message' });
 		await page.waitForFunction(
@@ -1014,7 +1022,6 @@ describe('voice os ui', () => {
 		expect(listFromClient(client, 'ptt_cancel')).toHaveLength(1);
 		await page.getByRole('button', { name: 'Discard all?' }).click();
 		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 2);
-		store.dispatch({ type: 'transcript', transcript: null });
 		await context.close();
 	}, 20_000);
 
@@ -1044,6 +1051,166 @@ describe('voice os ui', () => {
 				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value ===
 				'check the retries and the backoff test',
 		);
+		await context.close();
+	}, 20_000);
+
+	it("typed words → into the on-screen session's stream, the box emptied", async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		await ensureIdle('store-front/main');
+		const { context, page } = await openMicTab();
+		const field = page.getByRole('textbox', { name: 'Type a message' });
+
+		await field.fill('tidy the retry module');
+		await field.press('Enter');
+
+		await page
+			.locator('.line.user', { hasText: 'tidy the retry module' })
+			.waitFor({ timeout: 5000 });
+		const session = store.state.sessions['store-front/main'];
+		expect(
+			[...(session?.stream ?? []), ...(session?.queue ?? [])].some(
+				(item) => 'text' in item && item.text === 'tidy the retry module',
+			),
+		).toBe(true);
+		expect(await field.inputValue()).toBe('');
+		await context.close();
+	}, 20_000);
+
+	it('typed "yes" while a permission waits → nothing answered; the words stay and the page says why', async () => {
+		const ref = 'store-front/main';
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref } });
+		await ensureIdle(ref);
+		store.dispatch({
+			type: 'ask_opened',
+			ask: {
+				id: 'ui-typed-yes',
+				ref,
+				at: 1,
+				kind: 'permission',
+				toolName: 'Bash',
+				summary: 'run git push',
+				input: { command: 'git push' },
+				suggestions: [],
+			},
+		});
+		const { context, page, client } = await openMicTab();
+		const field = page.getByRole('textbox', { name: 'Type a message' });
+
+		await field.fill('yes');
+		await page.getByText('Answer it with the buttons above').waitFor({ timeout: 5000 });
+		await field.press('Enter');
+		await Bun.sleep(200);
+
+		expect(listFromClient(client, 'utterance')).toHaveLength(0);
+		expect(await field.inputValue()).toBe('yes');
+		expect(store.state.asks.map((ask) => ask.id)).toContain('ui-typed-yes');
+		store.dispatch({ type: 'answer_permission', askId: 'ui-typed-yes', decision: 'allow' });
+		await context.close();
+	}, 20_000);
+
+	it("a dictation's live words and its kept words → only the tab that pressed, with two tabs open", async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const pressing = await openMicTab();
+		const watching = await openMicTab();
+		const boxOf = (tab: MicTab) => tab.page.getByRole('textbox', { name: 'Type a message' });
+
+		await pressing.page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(pressing.client, 'ptt_start').length === 1);
+		await pressing.page.evaluate(() =>
+			(
+				window as unknown as { voiceos: { say: (text: string, holdMs: number) => void } }
+			).voiceos.say('only for the first tab', 800),
+		);
+		await pressing.page.waitForFunction(() =>
+			document
+				.querySelector<HTMLTextAreaElement>('footer textarea')
+				?.value.includes('only for the first tab'),
+		);
+		expect(await boxOf(watching).inputValue()).toBe('');
+
+		await pressing.page.getByRole('button', { name: 'Done', exact: true }).click();
+		await pressing.page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value ===
+				'only for the first tab',
+		);
+		await Bun.sleep(300);
+		expect(await boxOf(watching).inputValue()).toBe('');
+		await pressing.context.close();
+		await watching.context.close();
+	}, 20_000);
+
+	it('kept words sent, then away to Home and back → the box is empty: kept words land once', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		await ensureIdle('store-front/main');
+		const { context, page, client } = await openMicTab();
+		const field = page.getByRole('textbox', { name: 'Type a message' });
+
+		gateway.send(client, { type: 'dictation_kept', text: 'land this once' });
+		await page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value === 'land this once',
+		);
+		await field.press('Enter');
+		await waitUntil(() => listFromClient(client, 'utterance').length === 1);
+
+		await page.locator('.vo-brand').click();
+		await page.locator('.launch-choice', { hasText: 'Chat' }).click();
+		await field.waitFor({ timeout: 5000 });
+		await Bun.sleep(300);
+
+		expect(await field.inputValue()).toBe('');
+		await context.close();
+	}, 20_000);
+
+	it('a dictation the server cannot run → why, beside the box; the dictation is over', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page, client } = await openMicTab();
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+		await page.locator('.dictation-clock').waitFor({ timeout: 5000 });
+		gateway.send(client, { type: 'error', message: 'Speech recognition failed: bad key' });
+
+		await page
+			.getByRole('alert')
+			.filter({ hasText: 'Speech recognition failed: bad key' })
+			.waitFor({ timeout: 5000 });
+		expect(await page.locator('.dictation-clock').count()).toBe(0);
+		await page.getByRole('button', { name: 'Dictate' }).waitFor({ timeout: 5000 });
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 2);
+		expect(await page.getByRole('alert').filter({ hasText: 'bad key' }).count()).toBe(0);
+		await page.getByRole('button', { name: 'Discard' }).click();
+		await context.close();
+	}, 20_000);
+
+	it('leaving Chat mid-dictation → ptt_cancel: no words come back to a box that is gone', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page, client } = await openMicTab();
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+		await page.locator('.dictation-clock').waitFor({ timeout: 5000 });
+		await page.locator('.vo-brand').click();
+
+		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 1);
+		await context.close();
+	}, 20_000);
+
+	it('words typed with no session on screen → they stay, and the page says to open one', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
+		const { context, page, client } = await openMicTab();
+		const field = page.getByRole('textbox', { name: 'Type a message' });
+
+		await field.fill('keep me');
+		await page.getByText('Open a session to send it').waitFor({ timeout: 5000 });
+		await field.press('Enter');
+		await Bun.sleep(200);
+
+		expect(listFromClient(client, 'utterance')).toHaveLength(0);
+		expect(await field.inputValue()).toBe('keep me');
 		await context.close();
 	}, 20_000);
 
@@ -3273,9 +3440,10 @@ describe('attaching files', () => {
 				.slice(before)
 				.some((entry) => entry.message.type === 'utterance' && entry.message.text === 'read this'),
 		);
-		expect(store.state.attachments[REF]?.map((attachment) => attachment.name)).toEqual([
-			'slow.txt',
-		]);
+		// The words took the file along: it went with them, none waits for the next.
+		const line = page.locator('.line.user', { hasText: 'read this' });
+		await line.locator('.att-chip', { hasText: 'slow.txt' }).waitFor({ timeout: 5000 });
+		expect(store.state.attachments[REF]).toBeUndefined();
 		await context.close();
 	}, 20_000);
 

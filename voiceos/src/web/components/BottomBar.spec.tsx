@@ -11,6 +11,10 @@ const idle: Dictation = {
 	isDictating: false,
 	startedAt: null,
 	liveWords: null,
+	kept: null,
+	takeKept: () => undefined,
+	error: null,
+	dismissError: () => undefined,
 	isDiscardArmed: false,
 	start: async () => undefined,
 	stop: () => undefined,
@@ -18,9 +22,7 @@ const idle: Dictation = {
 };
 
 const render = (state: State, dictation: Dictation = idle): string =>
-	renderToStaticMarkup(
-		<BottomBar state={state} dictation={dictation} keptDictation={null} send={() => undefined} />,
-	);
+	renderToStaticMarkup(<BottomBar state={state} dictation={dictation} send={() => undefined} />);
 
 const STORE = 'store-front/main';
 
@@ -42,15 +44,22 @@ const onSession = (): State => ({
 });
 
 describe('BottomBar', () => {
-	it('docked: the box for the session on screen and its mic; nothing of voice', () => {
+	it('docked: the box for the session on screen and its mic', () => {
 		const html = render(onSession());
 
 		expect(html).toContain('aria-label="Type a message"');
 		expect(html).toContain(`placeholder="Message ${STORE}…"`);
 		expect(html).toContain('aria-label="Dictate"');
-		expect(html).not.toContain('vo-route');
-		expect(html).not.toContain('Listening mode');
-		expect(html).not.toContain('Hold to talk');
+	});
+
+	it('a dictation the server could not run → why, beside the box', () => {
+		const html = render(onSession(), {
+			...idle,
+			error: { message: 'Speech recognition failed: bad key' },
+		});
+
+		expect(html).toContain('role="alert">Speech recognition failed: bad key');
+		expect(html).toContain('Dismiss');
 	});
 
 	it('off a session → the box says to open one; the mic still dictates into it', () => {

@@ -6,9 +6,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attachFileTo } from '../../src/gateway/attach.js';
+import { createClientMessageHandler } from '../../src/gateway/client-messages.js';
 import { startGateway, type Gateway } from '../../src/gateway/server.js';
 import { storeAttachment } from '../../src/sessions/attachments.js';
 import type { ClientMessage, WorktreeInfo } from '../../src/shared/protocol.js';
+import { VoiceInput } from '../../src/speech/voice-in.js';
 import { Store } from '../../src/state/store.js';
 import { createFakeCrew, type FakeCrew, type FakeCrewOptions } from '../support/fake-crew.js';
 
@@ -22,6 +24,24 @@ export const createWorktree = (ref: string, isPinned = false): WorktreeInfo => (
 	dirs: [],
 	isPinned,
 });
+
+/**
+ * The server's dictation with a Soniox that never answers: a press opens nothing real, and a test
+ * drives the words with window.voiceos.say (simulate_speech) or by sending them itself.
+ */
+export const createTestVoiceInput = (store: Store, gateway: () => Gateway | null): VoiceInput =>
+	new VoiceInput({
+		store,
+		apiKey: 'test-key',
+		onWords: (client, text) => void gateway()?.send(client, { type: 'dictation_words', text }),
+		onKept: (client, text) => void gateway()?.send(client, { type: 'dictation_kept', text }),
+		onError: (client, message) => void gateway()?.send(client, { type: 'error', message }),
+		createSession: () => ({
+			send: () => undefined,
+			end: async () => undefined,
+			cancel: () => undefined,
+		}),
+	});
 
 export interface PageServer {
 	gateway: Gateway;
@@ -101,6 +121,12 @@ export const startPageServer = ({
 		}
 	});
 
+	let started: Gateway | null = null;
+	const handleMessage = createClientMessageHandler({
+		store,
+		voiceIn: createTestVoiceInput(store, () => started),
+		isSpeechSimulated: true,
+	});
 	const gateway = startGateway({
 		store,
 		token: PAGE_TOKEN,
@@ -110,10 +136,7 @@ export const startPageServer = ({
 			listAllowedOrigins({ port: serverPort, proxyHost: null, proxyPort: null }),
 		onMessage: (message, client) => {
 			received.push({ message, client });
-
-			if (message.type === 'action') {
-				store.dispatch(message.action);
-			}
+			handleMessage(message, client);
 		},
 		onAudio: () => undefined,
 		readHealth: () => ({}),
@@ -131,6 +154,7 @@ export const startPageServer = ({
 		// No hot reload: its socket would push every file another process saves into pages the test already closed.
 		development: false,
 	});
+	started = gateway;
 	const base = `http://localhost:${gateway.port}`;
 
 	return {

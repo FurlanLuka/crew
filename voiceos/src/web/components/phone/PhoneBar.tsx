@@ -13,11 +13,12 @@ import {
 import { canRun } from '../../../shared/active.js';
 import { readSessionLabel } from '../../../shared/machines.js';
 import { type ClientMessage, MAX_TEXT_CHARS, type State } from '../../../shared/protocol.js';
+import { isAwaitingButtons } from '../../../state/asks.js';
 import { readScreenRef } from '../../../state/helpers.js';
+import { readBlockedHint } from '../../box-hint.js';
 import { appendDictation, readDictatingField } from '../../dictation.js';
 import { describeMicHelp, readPlatform } from '../../phone.js';
 import { useSlashCommands } from '../../use-slash-commands.js';
-import type { KeptDictation } from '../../use-connection.js';
 import type { Dictation } from '../../use-dictation.js';
 import { isStandalone } from './InstallGuide.js';
 import { SlashMenu } from '../SlashMenu.js';
@@ -26,7 +27,6 @@ import { CloseIcon, HoldMicIcon, SendIcon } from './phone-icons.js';
 interface PhoneBarProps {
 	state: State;
 	dictation: Dictation;
-	keptDictation: KeptDictation | null;
 	send: (message: ClientMessage) => void;
 }
 
@@ -37,7 +37,7 @@ const readInactiveScreen = (state: State): string | null => {
 	return ref && state.sessions[ref] && !canRun(state, ref) ? ref : null;
 };
 
-export const PhoneBar = ({ state, dictation, keptDictation, send }: PhoneBarProps) => {
+export const PhoneBar = ({ state, dictation, send }: PhoneBarProps) => {
 	const [draft, setDraft] = useState('');
 	const fieldRef = useRef<HTMLTextAreaElement | null>(null);
 	const { isDictating, liveWords, micStatus } = dictation;
@@ -49,12 +49,17 @@ export const PhoneBar = ({ state, dictation, keptDictation, send }: PhoneBarProp
 	const inactiveRef = isShowingWords ? null : readInactiveScreen(state);
 	// Words in the box are never hidden: a kept dictation shows off a session too.
 	const isTyping = sessionRef !== null || draft.length > 0;
+	const isAskOpen = sessionRef !== null && isAwaitingButtons(state, sessionRef);
+	const blockedHint = readBlockedHint({ draft, hasSession: sessionRef !== null, isAskOpen });
+	const { kept, takeKept } = dictation;
 
+	// Taken once: a bar mounted later (back from Home) never gets the same words again.
 	useEffect(() => {
-		if (keptDictation) {
-			setDraft((typed) => appendDictation(typed, keptDictation.text));
+		if (kept) {
+			takeKept();
+			setDraft((typed) => appendDictation(typed, kept.text));
 		}
-	}, [keptDictation]);
+	}, [kept, takeKept]);
 
 	useLayoutEffect(() => {
 		const field = fieldRef.current;
@@ -78,8 +83,8 @@ export const PhoneBar = ({ state, dictation, keptDictation, send }: PhoneBarProp
 			return;
 		}
 
-		// Off a session the words have nowhere to go: they stay in the box.
-		if (!sessionRef) {
+		// Off a session, or while it waits on its buttons, the words stay in the box.
+		if (!sessionRef || isAskOpen) {
 			return;
 		}
 
@@ -158,7 +163,7 @@ export const PhoneBar = ({ state, dictation, keptDictation, send }: PhoneBarProp
 				Done
 			</button>
 		</>
-	) : isShowingWords ? null : draft.trim() ? (
+	) : isShowingWords ? null : blockedHint ? null : draft.trim() ? (
 		<button type="submit" className="send-btn" aria-label="Send">
 			<SendIcon />
 		</button>
@@ -188,6 +193,19 @@ export const PhoneBar = ({ state, dictation, keptDictation, send }: PhoneBarProp
 				{middle}
 				{right}
 			</form>
+			{blockedHint && !isShowingWords && !isTooLong && (
+				<p className="phone-note" role="status">
+					{blockedHint}
+				</p>
+			)}
+			{dictation.error && !isDictating && (
+				<p className="phone-note dictation-error" role="alert">
+					{dictation.error.message}
+					<button type="button" className="btn sm ghost" onClick={dictation.dismissError}>
+						Dismiss
+					</button>
+				</p>
+			)}
 			{isTooLong && (
 				<p className="phone-note" role="alert">
 					Too long to send: {draft.trim().length.toLocaleString('en')} of{' '}

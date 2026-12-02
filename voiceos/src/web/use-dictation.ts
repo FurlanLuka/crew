@@ -1,5 +1,5 @@
 // This tab's dictation: the mic button starts it, Done ends it and its words come back into the box
-// (dictation_kept), Discard throws it away. The mic opens per dictation and is let go after it, so the
+// (dictation_kept), Discard throws it away. Its live words come to this tab alone (dictation_words). The mic opens per dictation and is let go after it, so the
 // browser's recording light is on only while words are taken.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMessage, State } from '../shared/protocol.js';
@@ -7,6 +7,7 @@ import { Mic } from './audio.js';
 import { clientLog } from './client-log.js';
 import { canDictate } from './keys.js';
 import type { MicStatus } from './types.js';
+import type { DictationFeed } from './use-connection.js';
 
 // Discard asks once more: a misclick must not throw away a long dictation.
 const DISCARD_CONFIRM_MS = 3000;
@@ -17,14 +18,23 @@ const SETTLE_MAX_MS = 10_000;
 interface UseDictationParams {
 	state: State;
 	isConnected: boolean;
+	feed: DictationFeed;
 	send: (message: ClientMessage) => void;
 	sendBinary: (chunk: ArrayBuffer) => void;
 }
 
-export const useDictation = ({ state, isConnected, send, sendBinary }: UseDictationParams) => {
+export const useDictation = ({
+	state,
+	isConnected,
+	feed,
+	send,
+	sendBinary,
+}: UseDictationParams) => {
 	const micRef = useRef<Mic | null>(null);
 	// Set synchronously on press and Done: a Done while the mic is still opening must not be lost.
 	const isPressedRef = useRef(false);
+	// Mirrors isSettling for the unmount clean-up, which sees only the first render's values.
+	const isSettlingRef = useRef(false);
 	const [micStatus, setMicStatus] = useState<MicStatus>('idle');
 	const [startedAt, setStartedAt] = useState<number | null>(null);
 	// Done was pressed: the words heard so far stay until the final ones come back.
@@ -32,15 +42,45 @@ export const useDictation = ({ state, isConnected, send, sendBinary }: UseDictat
 	const [isDiscardArmed, setIsDiscardArmed] = useState(false);
 	const isDictating = startedAt !== null;
 	const isAvailable = canDictate(state);
-	const hasLiveWords = Boolean(state.transcript?.text);
+	const hasLiveWords = Boolean(feed.words);
+	const { error, dismissError } = feed;
+
+	isSettlingRef.current = isSettling;
 
 	const letGo = useCallback(() => {
 		micRef.current?.close();
 		micRef.current = null;
 	}, []);
 
-	// Leaving Voice OS lets go of the device: the browser's recording light goes out.
-	useEffect(() => letGo, [letGo]);
+	const reset = useCallback(() => {
+		isPressedRef.current = false;
+		letGo();
+		setStartedAt(null);
+		setIsDiscardArmed(false);
+		setIsSettling(false);
+		setMicStatus('idle');
+	}, [letGo]);
+
+	// Leaving the page lets go of the device, and of the dictation: words heard for a box that is
+	// gone would come back to nothing.
+	useEffect(
+		() => () => {
+			if (isPressedRef.current || isSettlingRef.current) {
+				send({ type: 'ptt_cancel' });
+			}
+
+			letGo();
+		},
+		[send, letGo],
+	);
+
+	// The server could not run the dictation (no key, Soniox failed): it is over, the box says why.
+	useEffect(() => {
+		if (error) {
+			clientLog('warn', 'mic', 'dictation refused by the server');
+			reset();
+		}
+	}, [error, reset]);
 
 	const start = useCallback(async () => {
 		// The previous dictation's tail still streams: its words are on their way.
@@ -52,6 +92,7 @@ export const useDictation = ({ state, isConnected, send, sendBinary }: UseDictat
 
 		isPressedRef.current = true;
 		setIsSettling(false);
+		dismissError();
 		// The mic opens first, in this same turn: iOS asks for it and starts its audio only inside the
 		// gesture, and anything awaited before it would end the gesture.
 		const microphone = new Mic({
@@ -93,7 +134,7 @@ export const useDictation = ({ state, isConnected, send, sendBinary }: UseDictat
 		microphone.press(() => send({ type: 'ptt_start', sampleRate }), { withPreRoll: false });
 		setMicStatus('live');
 		setStartedAt(Date.now());
-	}, [send, sendBinary, letGo]);
+	}, [send, sendBinary, letGo, dismissError]);
 
 	const stop = useCallback(() => {
 		if (!isPressedRef.current) {
@@ -104,6 +145,7 @@ export const useDictation = ({ state, isConnected, send, sendBinary }: UseDictat
 		setStartedAt(null);
 		setIsDiscardArmed(false);
 		setMicStatus('idle');
+		isSettlingRef.current = true;
 		setIsSettling(true);
 		// A touch's release is the gesture iOS counts: a device still suspended starts here.
 		micRef.current?.wake();
@@ -119,14 +161,9 @@ export const useDictation = ({ state, isConnected, send, sendBinary }: UseDictat
 			return;
 		}
 
-		isPressedRef.current = false;
 		send({ type: 'ptt_cancel' });
-		letGo();
-		setStartedAt(null);
-		setIsDiscardArmed(false);
-		setIsSettling(false);
-		setMicStatus('idle');
-	}, [hasLiveWords, isDiscardArmed, send, letGo]);
+		reset();
+	}, [hasLiveWords, isDiscardArmed, send, reset]);
 
 	useEffect(() => {
 		if (!isDiscardArmed) {
@@ -158,21 +195,21 @@ export const useDictation = ({ state, isConnected, send, sendBinary }: UseDictat
 	// A tab that drops loses its dictation on the server: this page only has to stop recording.
 	useEffect(() => {
 		if (!isConnected && (isDictating || micRef.current)) {
-			isPressedRef.current = false;
-			letGo();
-			setStartedAt(null);
-			setIsSettling(false);
-			setMicStatus('idle');
+			reset();
 		}
-	}, [isConnected, isDictating, letGo]);
+	}, [isConnected, isDictating, reset]);
 
 	return {
 		isAvailable,
 		micStatus,
 		isDictating,
 		startedAt,
-		// The live words belong to this tab's dictation (another tab's show nowhere here).
-		liveWords: isDictating || isSettling ? (state.transcript?.text ?? null) : null,
+		// Only this tab's dictation's words ever reach it.
+		liveWords: isDictating || isSettling ? feed.words : null,
+		kept: feed.kept,
+		takeKept: feed.takeKept,
+		error,
+		dismissError,
 		isDiscardArmed,
 		start,
 		stop,

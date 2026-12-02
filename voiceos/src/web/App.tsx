@@ -49,7 +49,7 @@ const useIsLate = (isWaiting: boolean, ms: number): boolean => {
 
 const App = () => {
 	const { route, navigate } = useRoute();
-	const { state, status, send, dispatch, sendBinary, keptDictation } = useConnection();
+	const { state, status, send, dispatch, sendBinary, dictationFeed } = useConnection();
 	// The "Voice OS" wordmark moment, played going into Voice OS.
 	const [isMomentShown, setIsMomentShown] = useState(false);
 	// Stable, so a state message mid-moment does not restart its timers.
@@ -243,7 +243,7 @@ const App = () => {
 							connectionStatus={status}
 							send={send}
 							sendBinary={sendBinary}
-							keptDictation={keptDictation}
+							dictationFeed={dictationFeed}
 							onHome={goHome}
 							onSetUp={openSetup}
 							onNewWorkstream={() => goSetup({ page: 'workstream-new' })}

@@ -11,6 +11,7 @@ import {
 import { canRun } from '../../shared/active.js';
 import { readSessionLabel } from '../../shared/machines.js';
 import { MAX_TEXT_CHARS, type ClientMessage, type State } from '../../shared/protocol.js';
+import { readBlockedHint } from '../box-hint.js';
 import { appendDictation, formatElapsed, readDictatingField } from '../dictation.js';
 import { AttachButton } from './AttachmentChips.js';
 import { SlashMenu } from './SlashMenu.js';
@@ -18,17 +19,16 @@ import { ModeChip } from './ModeChip.js';
 import { ModelChip } from './ModelChip.js';
 import { ContextMeter } from './ContextMeter.js';
 import { QueueChip } from './QueueChip.js';
+import { isAwaitingButtons } from '../../state/asks.js';
 import { readScreenRef } from '../../state/helpers.js';
 import { useSlashCommands } from '../use-slash-commands.js';
 import { ATTACHED_ONLY_TEXT, type Attachments } from '../use-attachments.js';
-import type { KeptDictation } from '../use-connection.js';
 import type { Dictation } from '../use-dictation.js';
 import { MicIcon } from './icons.js';
 
 interface ComposerProps {
 	state: State;
 	dictation: Dictation;
-	keptDictation: KeptDictation | null;
 	attachments: Attachments;
 	send: (message: ClientMessage) => void;
 }
@@ -91,7 +91,7 @@ const MicButton = ({ dictation }: MicButtonProps) => {
 	);
 };
 
-export const Composer = ({ state, dictation, keptDictation, attachments, send }: ComposerProps) => {
+export const Composer = ({ state, dictation, attachments, send }: ComposerProps) => {
 	const [draft, setDraft] = useState('');
 	// Enter pressed while a file still uploads: sent once it is in, so the words take it along.
 	const [isHeld, setIsHeld] = useState(false);
@@ -119,18 +119,24 @@ export const Composer = ({ state, dictation, keptDictation, attachments, send }:
 		send,
 	});
 
+	const { kept, takeKept } = dictation;
+
+	// Taken once: a box mounted later (back from Home) never gets the same words again.
 	useEffect(() => {
-		if (keptDictation) {
-			setDraft((typed) => appendDictation(typed, keptDictation.text));
+		if (kept) {
+			takeKept();
+			setDraft((typed) => appendDictation(typed, kept.text));
 			fieldRef.current?.focus();
 		}
-	}, [keptDictation]);
+	}, [kept, takeKept]);
 
 	const draftChars = draft.trim().length;
 	// Sent anyway, the gateway refused it and the words were gone: they stay in the field instead.
 	const isTooLong = draftChars > MAX_TEXT_CHARS;
 
 	const hasFiles = attachments.waiting.length > 0 || attachments.isUploading;
+	const isAskOpen = screenRef !== null && isAwaitingButtons(state, screenRef);
+	const blockedHint = readBlockedHint({ draft, hasSession: screenRef !== null, isAskOpen });
 
 	const submitDraft = () => {
 		if ((!draft.trim() && !hasFiles) || isTooLong || isDictating) {
@@ -143,8 +149,8 @@ export const Composer = ({ state, dictation, keptDictation, attachments, send }:
 			return;
 		}
 
-		// Off a session the words have nowhere to go: they stay in the box.
-		if (!screenRef) {
+		// Off a session, or while it waits on its buttons, the words stay in the box.
+		if (!screenRef || isAskOpen) {
 			return;
 		}
 
@@ -266,6 +272,19 @@ export const Composer = ({ state, dictation, keptDictation, attachments, send }:
 				) : null}
 				{isHeld ? <span className="c-dim">sending once uploaded…</span> : null}
 				{!isDictating && attachments.ref ? <AttachButton attachments={attachments} /> : null}
+				{blockedHint && !isDictating && !isTooLong ? (
+					<span className="composer-hint" role="status">
+						{blockedHint}
+					</span>
+				) : null}
+				{dictation.error && !isDictating ? (
+					<span className="too-long dictation-error" role="alert">
+						{dictation.error.message}
+						<button type="button" className="btn sm ghost" onClick={dictation.dismissError}>
+							Dismiss
+						</button>
+					</span>
+				) : null}
 				{isTooLong ? (
 					<span className="too-long" role="alert">
 						Too long to send: {draftChars.toLocaleString('en')} of{' '}

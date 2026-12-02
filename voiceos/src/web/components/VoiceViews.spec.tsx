@@ -358,14 +358,6 @@ describe('Settings', () => {
 	const render = (state: State) =>
 		renderToStaticMarkup(<Settings state={state} dispatch={noop} onSetUpMachine={noop} />);
 
-	it('nothing of voice: no listening modes, no voice or spoken-reply switch', () => {
-		const html = render(createState());
-
-		for (const name of ['Push to talk', 'Hands-free', 'Mute voice', 'Spoken replies']) {
-			expect(html).not.toContain(name);
-		}
-	});
-
 	it('the one key is Soniox, for dictation: missing → red with Add; set → Replace', () => {
 		const missing = render(
 			createState({ setup: { missing: ['/home/dev/.config/crew-voiceos/soniox.key'] } }),

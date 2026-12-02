@@ -13,6 +13,8 @@ export interface VoiceInputOptions {
 	store: Store;
 	// Read at each press: a key saved while Voice OS runs is used from the next one.
 	apiKey: string | null;
+	// A dictation's words so far, for that tab alone; null when they stop showing.
+	onWords: (client: string, text: string | null) => void;
 	// A dictation ended: its words, as heard, for that tab's input alone. Never routed anywhere.
 	onKept: (client: string, text: string) => void;
 	// A dictation that could not run (no key, Soniox failed), for that tab to show.
@@ -88,7 +90,7 @@ export class VoiceInput {
 			sampleRate,
 			onPartial: (text) => {
 				if (this.live.get(client) === dictation) {
-					this.showPartial(text);
+					this.options.onWords(client, text);
 				}
 			},
 			onFinal: (text) => {
@@ -157,9 +159,9 @@ export class VoiceInput {
 	// without a microphone or Soniox. app.ts only lets this through behind a flag.
 	simulate(client: string, text: string, holdMs = SIMULATED_TALK_MS): void {
 		log.info('simulated dictation', { client, chars: text.length });
-		this.showPartial(text);
+		this.options.onWords(client, text);
 		setTimeout(() => {
-			this.clearTranscript(client);
+			this.options.onWords(client, null);
 			this.options.onKept(client, text);
 		}, holdMs);
 	}
@@ -183,17 +185,6 @@ export class VoiceInput {
 			((sessionOptions: SttSessionOptions) => new SttSession(sessionOptions));
 
 		return createSession({ ...options, terms });
-	}
-
-	private showPartial(text: string): void {
-		this.options.store.dispatch({ type: 'transcript', transcript: { text, isFinal: false } });
-	}
-
-	private clearTranscript(client: string): void {
-		// Another tab's press may still be showing its words.
-		if (!this.live.has(client)) {
-			this.options.store.dispatch({ type: 'transcript', transcript: null });
-		}
 	}
 
 	// Ends the press; its words come back once the stream has finalized them.
@@ -231,7 +222,12 @@ export class VoiceInput {
 		dictation.text = text;
 		clearTimeout(dictation.pressCap);
 		this.release(dictation);
-		this.clearTranscript(dictation.client);
+
+		// A newer press of the same tab may be showing its own words by now.
+		if (!this.live.has(dictation.client)) {
+			this.options.onWords(dictation.client, null);
+		}
+
 		this.flush(dictation.client);
 	}
 

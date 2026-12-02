@@ -343,11 +343,6 @@ export interface Machine extends MachineConfig {
 	since: number;
 }
 
-export interface Transcript {
-	text: string;
-	isFinal: boolean;
-}
-
 export interface Limits {
 	fiveHour: number | null;
 	sevenDay: number | null;
@@ -432,7 +427,6 @@ export interface State {
 	focus: string | null;
 	asks: PendingAsk[];
 	denials: Denial[];
-	transcript: Transcript | null;
 	limits: Limits;
 	setup: Setup;
 	devServers: Record<string, DevServer[]>;
@@ -678,7 +672,6 @@ export type Observation =
 	| { type: 'ask_closed'; askId: string }
 	| { type: 'worker_exited'; ref: string; error: string | null }
 	| { type: 'limits'; limits: Limits }
-	| { type: 'transcript'; transcript: Transcript | null }
 	| { type: 'setup'; missing: string[] }
 	// The view saved before a restart, put back without a word: nobody asked to look anywhere.
 	| { type: 'restore_view'; view: View }
@@ -811,6 +804,8 @@ export type ServerMessage =
 	// A dictation ended (released, or a press whose release never came): its words, as heard, go
 	// into this tab's input alone, to send from there.
 	| { type: 'dictation_kept'; text: string }
+	// A dictation's words so far, to the tab that dictates alone; null when they stop showing.
+	| { type: 'dictation_words'; text: string | null }
 	| { type: 'error'; message: string };
 
 export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error';

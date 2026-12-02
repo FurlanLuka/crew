@@ -1925,6 +1925,19 @@
 	font-size: 12px;
 	white-space: nowrap;
 }
+/* Why the words wait in the box: a session to open, or an ask to answer with its buttons. */
+.composer-hint {
+	color: var(--label-2);
+	font-size: 12px;
+	white-space: nowrap;
+}
+/* The server could not run the dictation: what went wrong, beside the box. */
+.dictation-error {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: normal;
+}
 .btn.armed {
 	color: var(--crit-text);
 	background: rgba(224, 108, 95, 0.14);

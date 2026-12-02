@@ -41,6 +41,7 @@ const createHarness = ({
 
 	const sessions: SttSessionOptions[] = [];
 	const kept: { client: string; text: string }[] = [];
+	const words: { client: string; text: string | null }[] = [];
 	const errors: { client: string; message: string }[] = [];
 	const cancelled: number[] = [];
 	const inputTypes: string[] = [];
@@ -51,6 +52,7 @@ const createHarness = ({
 	const input = new VoiceInput({
 		store,
 		apiKey,
+		onWords: (client, text) => words.push({ client, text }),
 		onKept: (client, text) => kept.push({ client, text }),
 		onError: (client, message) => errors.push({ client, message }),
 		debugAudioDir,
@@ -75,6 +77,7 @@ const createHarness = ({
 		input,
 		sessions,
 		kept,
+		words,
 		errors,
 		cancelled,
 		inputTypes,
@@ -93,18 +96,15 @@ describe('dictation', () => {
 
 		harness.input.start('tab-1');
 		harness.sessions[0]?.onPartial('okay so the checkout');
-		expect(harness.store.state.transcript).toEqual({
-			text: 'okay so the checkout',
-			isFinal: false,
-		});
+		expect(harness.words).toEqual([{ client: 'tab-1', text: 'okay so the checkout' }]);
 
 		harness.input.stop('tab-1');
 		expect(harness.ends).toBe(1);
 		harness.sessions[0]?.onFinal(DUMP);
 
 		expect(harness.kept).toEqual([{ client: 'tab-1', text: DUMP }]);
-		expect(harness.store.state.transcript).toBeNull();
-		expect(harness.inputTypes).not.toContain('send');
+		expect(harness.words.at(-1)).toEqual({ client: 'tab-1', text: null });
+		expect(harness.inputTypes).toEqual([]);
 		expect(harness.store.state.sessions['store-front/main']?.queue).toEqual([]);
 	});
 
@@ -127,7 +127,29 @@ describe('dictation', () => {
 
 		expect(harness.cancelled).toEqual([0]);
 		expect(harness.kept).toEqual([]);
-		expect(harness.store.state.transcript).toBeNull();
+		expect(harness.words).toEqual([
+			{ client: 'tab-1', text: 'never mind' },
+			{ client: 'tab-1', text: null },
+		]);
+	});
+
+	it("two tabs dictating → each tab's live words go to that tab alone, never into the state", () => {
+		const harness = createHarness();
+
+		harness.input.start('tab-1');
+		harness.input.start('tab-2');
+		harness.sessions[0]?.onPartial('the retries');
+		harness.sessions[1]?.onPartial('the search');
+		harness.input.stop('tab-1');
+		harness.sessions[0]?.onFinal('the retries');
+
+		expect(harness.words).toEqual([
+			{ client: 'tab-1', text: 'the retries' },
+			{ client: 'tab-2', text: 'the search' },
+			{ client: 'tab-1', text: null },
+		]);
+		expect(harness.kept).toEqual([{ client: 'tab-1', text: 'the retries' }]);
+		expect(harness.inputTypes).toEqual([]);
 	});
 
 	it('no Soniox key → the tab is told, and no stream opens', () => {
@@ -190,7 +212,7 @@ describe('dictation', () => {
 		const harness = createHarness();
 
 		harness.input.simulate('tab-1', DUMP, 5);
-		expect(harness.store.state.transcript?.text).toBe(DUMP);
+		expect(harness.words).toEqual([{ client: 'tab-1', text: DUMP }]);
 
 		await Bun.sleep(20);
 		expect(harness.kept).toEqual([{ client: 'tab-1', text: DUMP }]);

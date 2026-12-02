@@ -100,9 +100,11 @@ export const useConnection = () => {
 	const outbox = useRef<ClientMessage[]>([]);
 	const stateRef = useRef<State | null>(null);
 	const serverIdRef = useRef<string | null>(null);
-	// A dictation's words, back for this tab's input: a fresh object each time, so the same words
-	// twice land twice.
+	// This tab's dictation, as the server reports it to this tab alone.
+	const [dictationWords, setDictationWords] = useState<string | null>(null);
+	// A fresh object each time, so the same words twice land twice; taken once by the box.
 	const [keptDictation, setKeptDictation] = useState<KeptDictation | null>(null);
+	const [serverError, setServerError] = useState<ServerError | null>(null);
 
 	useEffect(() => {
 		const lifetime = new AbortController();
@@ -146,8 +148,22 @@ export const useConnection = () => {
 			webSocket.onmessage = (event) => {
 				const message = JSON.parse(String(event.data)) as ServerMessage;
 
+				if (message.type === 'dictation_words') {
+					setDictationWords(message.text);
+
+					return;
+				}
+
 				if (message.type === 'dictation_kept') {
+					setDictationWords(null);
 					setKeptDictation({ text: message.text });
+
+					return;
+				}
+
+				if (message.type === 'error') {
+					setDictationWords(null);
+					setServerError({ message: message.message });
 
 					return;
 				}
@@ -178,6 +194,8 @@ export const useConnection = () => {
 
 			webSocket.onclose = () => {
 				socket.current = null;
+				// The server drops a dictation whose tab went away: nothing more of it comes.
+				setDictationWords(null);
 
 				if (lifetime.signal.aborted) {
 					return;
@@ -242,16 +260,41 @@ export const useConnection = () => {
 		}
 	}, []);
 
+	const takeKept = useCallback(() => setKeptDictation(null), []);
+	const dismissError = useCallback(() => setServerError(null), []);
+	const dictationFeed: DictationFeed = {
+		words: dictationWords,
+		kept: keptDictation,
+		error: serverError,
+		takeKept,
+		dismissError,
+	};
+
 	return {
 		state,
 		status,
 		send,
 		dispatch,
 		sendBinary,
-		keptDictation,
+		dictationFeed,
 	};
 };
 
 export interface KeptDictation {
 	text: string;
+}
+
+// A fresh object each time, so the same refusal twice shows twice.
+export interface ServerError {
+	message: string;
+}
+
+/** What the server tells this tab alone about its dictation, and the box's ways to settle it. */
+export interface DictationFeed {
+	words: string | null;
+	kept: KeptDictation | null;
+	error: ServerError | null;
+	// The box took the kept words: a box mounted later never takes them again.
+	takeKept: () => void;
+	dismissError: () => void;
 }

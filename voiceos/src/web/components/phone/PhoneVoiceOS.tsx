@@ -7,7 +7,6 @@ import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { isTaskRef } from '../../../shared/machine-ref.js';
 import type { ClientMessage, State } from '../../../shared/protocol.js';
 import type { Dispatch } from '../../types.js';
-import type { KeptDictation } from '../../use-connection.js';
 import { isIosApp } from '../../phone.js';
 import { readBackView, readDepth, readViewKey } from '../../phone-nav.js';
 import { usePendingView } from '../../use-phone-pending.js';
@@ -29,7 +28,6 @@ interface PhoneVoiceOSProps {
 	dispatch: Dispatch;
 	send: (message: ClientMessage) => void;
 	dictation: Dictation;
-	keptDictation: KeptDictation | null;
 	// Voice OS's notices (connection, the mic, the dictation key, machines): the same on every layout.
 	notices: ReactNode;
 	// A phone's link opened in the browser: the install guide, until it is saved or waved away.
@@ -44,7 +42,6 @@ export const PhoneVoiceOS = ({
 	dispatch: serverDispatch,
 	send,
 	dictation,
-	keptDictation,
 	notices,
 	isInstallShown,
 	onInstallDismissed,
@@ -171,7 +168,7 @@ export const PhoneVoiceOS = ({
 					)}
 				</main>
 			</div>
-			<PhoneBar state={state} dictation={dictation} keptDictation={keptDictation} send={send} />
+			<PhoneBar state={state} dictation={dictation} send={send} />
 		</div>
 	);
 };
