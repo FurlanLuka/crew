@@ -118,7 +118,7 @@ describe('convertHistoryToStream', () => {
 			},
 		]));
 
-	it('a message with its spoken line → restored without the tag', () =>
+	it('a message with its spoken line → restored with that line first, without the tag', () =>
 		expect(
 			convertHistoryToStream({
 				messages: [
@@ -129,7 +129,7 @@ describe('convertHistoryToStream', () => {
 				ref: 'store-front/main',
 				now: 0,
 			}),
-		).toEqual([{ id: 'h:a9:0', at, kind: 'text', text: 'All 96.' }]));
+		).toEqual([{ id: 'h:a9:0', at, kind: 'text', text: 'Tests pass.\n\nAll 96.' }]));
 
 	it("a task's hand-over → its From card again, crew's lines kept, the note left out", () =>
 		expect(

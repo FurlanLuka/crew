@@ -1,5 +1,5 @@
 import { readApprovalSummary } from '../shared/approval.js';
-import { stripStreamingTag } from '../shared/spoken-tags.js';
+import { readShownDraft } from '../shared/spoken-tags.js';
 import {
 	isHeldAsk,
 	type PeerRequestStatus,
@@ -98,7 +98,7 @@ export const describeSessionBadge = (session: Session, asks: PendingAsk[]): Badg
 // label: what the session is called on screen, for the line that says how to activate it.
 // isSessionActive: an active one stopped (a crash, its machine away) needs no "activate".
 export const readLastLine = (session: Session, label: string, isSessionActive: boolean): string => {
-	const draft = stripStreamingTag(session.draft);
+	const draft = readShownDraft(session.draft);
 
 	if (draft) {
 		return stripMarkdown(draft);

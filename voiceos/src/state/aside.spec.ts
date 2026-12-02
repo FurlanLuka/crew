@@ -86,14 +86,14 @@ describe('aside_settled', () => {
 		);
 	};
 
-	it('a tagged answer → the page keeps the text without the tag', () => {
+	it('a tagged answer → the page keeps its spoken line as the first line, without the tag', () => {
 		const { state } = settle(
 			askAside(runningSession()).state,
 			'answered',
 			'<spoken>The router.</spoken>\nIn src/router.ts.',
 		);
 
-		expect(asidesOf(state)[0]).toMatchObject({ answer: 'In src/router.ts.' });
+		expect(asidesOf(state)[0]).toMatchObject({ answer: 'The router.\n\nIn src/router.ts.' });
 	});
 
 	it('answered → the item holds the answer, nothing else happens', () => {

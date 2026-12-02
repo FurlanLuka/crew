@@ -4,7 +4,7 @@
 // slots.
 import type { ReactNode } from 'react';
 import type { PeerRun, Session, StreamItem } from '../../shared/protocol.js';
-import { stripStreamingTag } from '../../shared/spoken-tags.js';
+import { readShownDraft } from '../../shared/spoken-tags.js';
 import { useStickToBottom } from '../use-stick-to-bottom.js';
 import { CompactingLine } from './CompactingLine.js';
 import { Markdown } from './Markdown.js';
@@ -46,7 +46,7 @@ export const SessionStream = ({
 }: SessionStreamProps) => {
 	// The compaction bar is added at the end of the stream too: it comes into view like a line.
 	const streamRef = useStickToBottom<HTMLElement>(sessionRef);
-	const draft = session ? stripStreamingTag(session.draft) : '';
+	const draft = session ? readShownDraft(session.draft) : '';
 	const working = session ? readWorkingState(session, hasAsk) : null;
 	const runningToolId = working?.kind === 'tool' ? working.itemId : null;
 
