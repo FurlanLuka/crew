@@ -6,11 +6,15 @@ import {
 	authorizeRequest,
 	createSessionCookie,
 	areTokensEqual,
+	authorizeKey,
 	checkRequest,
 	isSecureRequest,
+	readBearerKey,
 	type Authorization,
 } from './auth.js';
 import { writeClientLog } from './client-log.js';
+import { API_PREFIX } from '../api/schema.js';
+import { createChatApi, type ApiCaller } from '../api/http.js';
 import {
 	describeDevice,
 	deviceFromUserAgent,
@@ -63,6 +67,13 @@ export interface GatewayOptions {
 	// How often open phone sockets are checked against phones.json; tests shorten it.
 	phoneSweepMs?: number;
 	development?: boolean;
+	// How long the chat API gathers change events before sending them; tests shorten it.
+	apiFlushMs?: number;
+	// How often an event stream is pinged and its phone checked; tests shorten it.
+	apiHeartbeatMs?: number;
+	// The most event streams open at once.
+	apiMaxStreams?: number;
+	apiMaxStreamsPerCaller?: number;
 }
 
 export interface Gateway {
@@ -70,6 +81,8 @@ export interface Gateway {
 	broadcast: (message: ServerMessage) => void;
 	send: (client: string, message: ServerMessage) => boolean;
 	countClients: () => number;
+	// The chat API's open event streams.
+	countApiStreams: () => number;
 	stop: () => void;
 }
 
@@ -109,6 +122,40 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		return authorization;
 	};
 
+	// The chat API's callers: the page's cookie, or the same token or a phone key as a bearer.
+	const authorizeApi = (request: Request): ApiCaller | null => {
+		const bearer = readBearerKey(request);
+		const authorization = bearer
+			? authorizeKey(bearer, token, options.findPhone)
+			: authorize(request);
+
+		if (!authorization) {
+			return null;
+		}
+
+		const phoneId = authorization === 'token' ? null : authorization.id;
+
+		if (bearer && phoneId) {
+			options.recordPhoneSeen?.(phoneId, deviceFromUserAgent(request.headers.get('user-agent')));
+		}
+
+		return { via: bearer ? 'bearer' : 'cookie', phoneId };
+	};
+
+	const chatApi = createChatApi({
+		store,
+		readOrigins,
+		authorize: authorizeApi,
+		isStillAuthorized: (caller) => !caller.phoneId || (options.hasPhone?.(caller.phoneId) ?? true),
+		...(options.runCrew ? { runCrew: options.runCrew } : {}),
+		...(options.apiFlushMs === undefined ? {} : { flushMs: options.apiFlushMs }),
+		...(options.apiHeartbeatMs === undefined ? {} : { heartbeatMs: options.apiHeartbeatMs }),
+		...(options.apiMaxStreams === undefined ? {} : { maxStreams: options.apiMaxStreams }),
+		...(options.apiMaxStreamsPerCaller === undefined
+			? {}
+			: { maxStreamsPerCaller: options.apiMaxStreamsPerCaller }),
+	});
+
 	const phoneRoutes = createPhoneRoutes({
 		// The app's page is Bun's bundle; asking our own / is the one way to get its built HTML.
 		fetchAppHtml: () => fetch(`http://127.0.0.1:${listenPort}/`),
@@ -146,6 +193,11 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 					runCrew,
 				});
 			},
+			// The chat API (src/api): domain reads, actions and the event stream, beside the page's snapshot.
+			[API_PREFIX]: (request: Request, bunServer: Server<ClientData>) =>
+				chatApi.handle(request, bunServer),
+			[`${API_PREFIX}/*`]: (request: Request, bunServer: Server<ClientData>) =>
+				chatApi.handle(request, bunServer),
 			'/api/attach': (request: Request) => {
 				const { attachFile } = options;
 
@@ -320,6 +372,8 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 						socket.close(REVOKED_CLOSE_CODE, 'phone removed');
 					}
 				}
+
+				chatApi.endRevoked();
 			}, options.phoneSweepMs ?? PHONE_SWEEP_MS)
 		: null;
 
@@ -342,12 +396,14 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 			return true;
 		},
 		countClients: () => clients.size,
+		countApiStreams: chatApi.countStreams,
 		stop: () => {
 			if (sweep) {
 				clearInterval(sweep);
 			}
 
 			unsubscribe();
+			chatApi.stop();
 			server.stop(true);
 		},
 	};

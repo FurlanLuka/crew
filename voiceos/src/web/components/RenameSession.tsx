@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { MAX_NAME_LENGTH, toSessionName } from '../../state/names.js';
+import { toSessionName } from '../../state/names.js';
+import { MAX_NAME_LENGTH } from '../../shared/fields.js';
 import type { Dispatch } from '../types.js';
 import { focusOnMount } from './focus-on-mount.js';
 

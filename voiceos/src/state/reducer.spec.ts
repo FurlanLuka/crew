@@ -1165,6 +1165,29 @@ describe('dev servers', () => {
 		expect(run([{ type: 'fix_dev', ref: 'store/wrk1' }], withOffer).effects).toEqual([]);
 	});
 
+	it("fix named servers → only the failed ones; another ref's offer kept, its own spent", () => {
+		const servers = [web('died'), { ...web('running'), name: 'api' }];
+		const listed = run(
+			[{ type: 'dev_servers', ref: 'store/main', servers, isSettled: true }],
+			idleSession(),
+		).state;
+		const other = { ref: 'store/wrk1', servers: ['web'], at: 1 };
+		const own = { ref: 'store/main', servers: ['web'], at: 1 };
+		const fix: Input = { type: 'fix_dev_servers', ref: 'store/main', servers: ['web', 'api'] };
+		const withOther = run([fix], run([{ type: 'dev_offer', offer: other }], listed).state);
+		const withOwn = run([fix], run([{ type: 'dev_offer', offer: own }], listed).state);
+
+		expect(withOther.effects).toEqual([{ type: 'fix_dev', ref: 'store/main', servers: ['web'] }]);
+		expect(withOther.state.devOffer).toEqual(other);
+		expect(withOwn.state.devOffer).toBeNull();
+		expect(
+			run([{ type: 'fix_dev_servers', ref: 'store/main', servers: ['api'] }], listed).effects,
+		).toEqual([]);
+		expect(
+			run([{ type: 'fix_dev_servers', ref: 'nope/main', servers: ['web'] }], listed).effects,
+		).toEqual([]);
+	});
+
 	it('unknown worktree → start and stop ignored', () => {
 		expect(run([{ type: 'dev_start', ref: 'nope/main' }], idleSession()).effects).toEqual([]);
 		expect(run([{ type: 'dev_stop', ref: 'nope/main' }], idleSession()).effects).toEqual([]);

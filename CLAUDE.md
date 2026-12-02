@@ -467,6 +467,15 @@ until it restarts.
   mic is disabled and everything else works. The narrator eval (the one suite left, for the parked
   announcer) costs money: never in CI, run locally when asked — the `voiceos-evals` project skill
   (`.claude/skills/voiceos-evals/`) has the command, cost and rules.
+  **Chat API** (`voiceos/src/api/`, README "Chat API"): `/api/v1` beside the page's snapshot, for a
+  generative-ui front end — domain reads off the State (`read.ts`, field by field, never screen
+  state), requests checked then dispatched as the page's own Actions (`act.ts`; a send follows
+  `routeTyped`'s rules — `409 ASK_WAITING` while an ask holds typed words, "by the way" aside, an
+  inactive workstream's session activated; an answer names its ask, a stale one is `409
+  ASK_NOT_OPEN`; an unreachable machine `503`, words to it queued; taking back queued words is
+  `cancel_queued`), `/events` as SSE of id-only events diffed off two States (`events.ts`,
+  `event-stream.ts`); the page's cookie or the token/phone key as a bearer (`http.ts`); zod shapes
+  in `schema.ts`, field shapes shared with `validate.ts` in `shared/fields.ts`.
   **Active sessions and names** are Voice OS's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process, gets no dev fix offer
   (`dev/watch.ts`) and is browsed and activated on the page. `shared/active.ts` is the one
