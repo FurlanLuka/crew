@@ -349,8 +349,11 @@ the page would send, so the reducer decides what they do and a ref on another ma
 its link like a click on the page; nothing here is a second implementation. Each answers `202
 {ok: true}` or `{error: {code, message}}` with a typed code (`SESSION_NOT_FOUND`, `ASK_NOT_OPEN`,
 `ASK_KIND_MISMATCH`, `TASK_CLOSED`, `NAME_TAKEN`, `INVALID_BODY`, `INVALID_QUERY`, …;
-`API_ERROR_CODES`). An action for a session on a machine out of reach is `503 UNAVAILABLE`, except
-words sent to it: `202 {ok: true, queued: true}`, kept in its queue until the machine is back.
+`API_ERROR_CODES`). On a machine out of reach, what the reducer refuses there (an interrupt, a send
+now, an answer, an allowed call, a dev action, dev logs; a secret by the machine that holds it) is
+`503 UNAVAILABLE`; the rest (take back, rename, mode, activate) goes through as on the page.
+`202 {ok: true, queued: true}` means the words did not go yet: they wait in the session's queue
+until its machine is back or, for an inactive session, until it is activated.
 Activate and deactivate take a workstream's session (main or plain) only, never a task or setup.
 
 | Endpoint | What it is |
@@ -364,7 +367,7 @@ Activate and deactivate take a workstream's session (main or plain) only, never 
 | `GET /tasks?status=&workstream=`, `GET /tasks/:ref`; `POST /tasks` `{workstream, title, body?, forkMain?}`; `POST /tasks/:ref/start` \| `stop` \| `hand` \| `close` | Tasks; `status` takes crew's statuses, `open` and `closed`, comma-separated. |
 | `GET /tools`; `POST /tools/:id/run` `{workstream}` | Saved tools; a run always starts a task. |
 | `GET /workstreams/:ref/servers`; `.../servers/:name/logs?lines=`; `POST .../servers/start` \| `stop` \| `restart`; `POST .../servers/:name/fix` | Dev servers: status, `crew dev logs` on the workstream's machine, the lifecycle, and crew's fix prompt to the workstream's session for a server that died or is not listening. Ports and bindings stay in Set up. |
-| `GET /events` | Server-sent events, each a `data:` line of one `ApiEvent`: `hello {seq}` first, then `session_added`/`removed`/`changed {ref}`, `ask_opened`/`ask_answered {askId, ref}`, `denial_opened`/`closed {denialId, ref}`, `task_changed {ref, workstream}`, `server_changed {workstream}`, `tool_changed {id}`, `machine_changed {id}`. Read off two States, gathered per 100 ms and sent once each, only events after the stream's own `hello`; a client refetches what they name. `hello` (also after a reconnect) means refetch everything: there are no resume ids. At most 32 streams (`503` beyond); one that stops reading is ended. |
+| `GET /events` | Server-sent events, each a `data:` line of one `ApiEvent`: `hello {seq}` first, then `session_added`/`removed`/`changed {ref}`, `ask_opened`/`ask_answered {askId, ref}`, `denial_opened`/`closed {denialId, ref}`, `task_changed {ref, workstream}`, `server_changed {workstream}`, `tool_changed {id}`, `machine_changed {id}`. Read off two States, gathered per 100 ms and sent once each, only events after the stream's own `hello`; a client refetches what they name. `hello` (also after a reconnect) means refetch everything: there are no resume ids. At most 32 streams, 8 per phone or for the main token (`503` beyond); one that stops reading is ended, and a removed phone's at the next phones sweep (2 s). |
 
 Logs (`api`) carry the method, route pattern, status, time and phone id (refusals too), never a
 body.

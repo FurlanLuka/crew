@@ -72,13 +72,22 @@ interface Booted {
 interface BootOptions {
 	heartbeatMs?: number;
 	maxStreams?: number;
+	maxStreamsPerCaller?: number;
+	phoneSweepMs?: number;
 	flushMs?: number;
 	runCrew?: RunSetupCommand;
 }
 
 // A main with a local workstream (two tasks, a died api server), a plain session with a task, a
 // connected vm1 workstream with a task, an unreachable vm2 one, and one tool.
-const boot = ({ heartbeatMs, maxStreams, flushMs = 5, runCrew }: BootOptions = {}): Booted => {
+const boot = ({
+	heartbeatMs,
+	maxStreams,
+	maxStreamsPerCaller,
+	phoneSweepMs,
+	flushMs = 5,
+	runCrew,
+}: BootOptions = {}): Booted => {
 	const store = new Store();
 	const effects: Effect[] = [];
 	const phones = new Map([[PHONE_KEY, PHONE]]);
@@ -140,6 +149,8 @@ const boot = ({ heartbeatMs, maxStreams, flushMs = 5, runCrew }: BootOptions = {
 		hasPhone: (id) => [...phones.values()].some((phone) => phone.id === id),
 		apiFlushMs: flushMs,
 		...(heartbeatMs ? { apiHeartbeatMs: heartbeatMs } : {}),
+		...(maxStreamsPerCaller ? { apiMaxStreamsPerCaller: maxStreamsPerCaller } : {}),
+		...(phoneSweepMs ? { phoneSweepMs } : {}),
 		...(maxStreams ? { apiMaxStreams: maxStreams } : {}),
 	});
 
@@ -651,7 +662,7 @@ describe('session actions', () => {
 		});
 	});
 
-	it('send to a machine out of reach → 202 queued; any other action there → 503', async () => {
+	it('send to a machine out of reach → 202 queued; what the reducer gates there → 503', async () => {
 		const booted = boot();
 		const response = await post(booted, sessionPath(AWAY, 'send'), { text: 'later' });
 
@@ -666,6 +677,44 @@ describe('session actions', () => {
 			503,
 			'UNAVAILABLE',
 		);
+
+		const [queued] = booted.store.state.sessions[AWAY]!.queue;
+
+		await expectError(
+			await post(booted, `sessions/${path(AWAY)}/queue/${queued!.id}/send-now`),
+			503,
+			'UNAVAILABLE',
+		);
+		await expectError(
+			await call({ booted, route: `workstreams/${path(AWAY)}/servers/api/logs` }),
+			503,
+			'UNAVAILABLE',
+		);
+		expect(booted.crew.calls.filter((made) => made.command.type === 'dev_logs')).toEqual([]);
+	});
+
+	it('out of reach, what the page may still do → taken: take back, rename, mode, activate', async () => {
+		const booted = boot();
+
+		await post(booted, sessionPath(AWAY, 'send'), { text: 'later' });
+
+		const [queued] = booted.store.state.sessions[AWAY]!.queue;
+
+		await expectAccepted(
+			await call({ booted, route: `sessions/${path(AWAY)}/queue/${queued!.id}`, method: 'DELETE' }),
+		);
+		expect(booted.store.state.sessions[AWAY]!.queue).toEqual([]);
+		await expectAccepted(await post(booted, sessionPath(AWAY, 'name'), { name: 'Far' }));
+		await expectAccepted(await post(booted, sessionPath(AWAY, 'mode'), { mode: 'plan' }));
+		await expectAccepted(await post(booted, sessionPath(AWAY, 'activate')));
+		expect(booted.store.state.active).toContain(AWAY);
+	});
+
+	it('send to an inactive session → 202 queued: its words wait for its activation', async () => {
+		const booted = boot();
+		const response = await post(booted, sessionPath(CHAT, 'send'), { text: 'hello' });
+
+		expect(await response.json()).toEqual({ ok: true, queued: true });
 	});
 
 	it('interrupt, model, mode → the page actions', async () => {
@@ -869,6 +918,30 @@ describe('answers', () => {
 		});
 		await expectAccepted(await answer(booted, 's-1', { kind: 'secret', isApproved: false }));
 		expect(booted.store.state.asks).toEqual([]);
+	});
+
+	it('a secret held on a machine out of reach → 503, whoever asked', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({
+			type: 'ask_opened',
+			ask: {
+				id: 's-2',
+				ref: REF,
+				at: 1,
+				kind: 'secret',
+				to: AWAY,
+				fromLabel: 'a',
+				toLabel: 'b',
+				what: 'API_KEY',
+				requestId: 'r2',
+			},
+		});
+		await expectError(
+			await answer(booted, 's-2', { kind: 'secret', isApproved: true }),
+			503,
+			'UNAVAILABLE',
+		);
 	});
 
 	it("a remote session's ask → its resolve routed to that machine", async () => {
@@ -1197,6 +1270,25 @@ describe('events', () => {
 		await reader.cancel();
 		await Bun.sleep(30);
 		expect(gateway?.countApiStreams()).toBe(0);
+	});
+
+	it("a removed phone's stream ends with the phone sweep, before any heartbeat", async () => {
+		const booted = boot({ phoneSweepMs: 20 });
+		const { reader } = await openEvents(booted, 'phone-bearer');
+
+		booted.phones.clear();
+
+		expect(await reader.waitFor(() => false)).toBe(false);
+	});
+
+	it("past one caller's cap → 503 for it, another caller still opens", async () => {
+		const booted = boot({ maxStreamsPerCaller: 1 });
+		const token = await openEvents(booted);
+		const phone = await openEvents(booted, 'phone-bearer');
+
+		await expectError(await call({ booted, route: 'events' }), 503, 'UNAVAILABLE');
+		await token.reader.cancel();
+		await phone.reader.cancel();
 	});
 
 	it('past the cap → 503 UNAVAILABLE', async () => {

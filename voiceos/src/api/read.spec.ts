@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import type { Input, State } from '../shared/protocol.js';
 import { REF, permissionAsk, run, worktree } from '../../test/support/reduce.js';
-import { listSessions, listTasks, readSession } from './read.js';
-import { sessionSchema } from './schema.js';
+import { listSessions, listTasks, readDevServers, readSession } from './read.js';
+import { devServersSchema, sessionSchema } from './schema.js';
 
 const withStream = (count: number): State => {
 	const inputs: Input[] = [
@@ -153,7 +153,18 @@ describe('no voice fields', () => {
 						},
 					],
 					queue: [
-						{ id: 'q1', text: 'later', at: 4, note: 'aside', isSpoken: true, isFollowUp: true },
+						{
+							id: 'q1',
+							text: 'later',
+							at: 4,
+							note: 'aside',
+							isSpoken: true,
+							isFollowUp: true,
+							// A field the State may gain later: copied by name, it never reaches the wire.
+							attachments: [
+								{ id: 'f1', name: 'a.png', kind: 'image', bytes: 1, extra: 1 } as never,
+							],
+						},
 					],
 					subagents: [
 						{
@@ -168,10 +179,18 @@ describe('no voice fields', () => {
 					spokenInTurn: ['said'],
 				},
 			},
+			denials: [{ id: 'd1', ref: REF, toolName: 'Bash', summary: 'rm', at: 6, extra: 1 } as never],
+			devServers: {
+				[REF]: [
+					{ name: 'api', port: 1, url: null, state: 'died', detail: null, extra: 1 } as never,
+				],
+			},
 		};
 		const raw = readSession({ state, ref: REF, limit: 50 });
+		const servers = readDevServers(state, REF);
 
 		expect(raw).toStrictEqual(sessionSchema.parse(raw));
+		expect(servers).toStrictEqual(devServersSchema.parse(servers));
 	});
 });
 

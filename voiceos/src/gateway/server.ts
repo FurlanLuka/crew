@@ -85,6 +85,7 @@ export interface GatewayOptions {
 	apiHeartbeatMs?: number;
 	// The most event streams open at once.
 	apiMaxStreams?: number;
+	apiMaxStreamsPerCaller?: number;
 }
 
 export interface Gateway {
@@ -211,6 +212,9 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		...(options.apiFlushMs === undefined ? {} : { flushMs: options.apiFlushMs }),
 		...(options.apiHeartbeatMs === undefined ? {} : { heartbeatMs: options.apiHeartbeatMs }),
 		...(options.apiMaxStreams === undefined ? {} : { maxStreams: options.apiMaxStreams }),
+		...(options.apiMaxStreamsPerCaller === undefined
+			? {}
+			: { maxStreamsPerCaller: options.apiMaxStreamsPerCaller }),
 	});
 
 	const phoneRoutes = createPhoneRoutes({
@@ -440,6 +444,8 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 						socket.close(REVOKED_CLOSE_CODE, 'phone removed');
 					}
 				}
+
+				chatApi.endRevoked();
 			}, options.phoneSweepMs ?? PHONE_SWEEP_MS)
 		: null;
 

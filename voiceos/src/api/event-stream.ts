@@ -14,6 +14,8 @@ const FLUSH_MS = 100;
 // A comment line this often keeps proxies from closing a quiet stream, and checks a phone's key.
 const HEARTBEAT_MS = 15_000;
 const MAX_STREAMS = 32;
+// Per caller (a phone, or the main token): one device's tabs never take every stream.
+const MAX_STREAMS_PER_CALLER = 8;
 // What a stream may hold unread before it counts as gone: a client that stopped reading.
 const MAX_QUEUED_BYTES = 256 * 1024;
 
@@ -45,6 +47,7 @@ interface CreateEventHubOptions {
 	flushMs?: number;
 	heartbeatMs?: number;
 	maxStreams?: number;
+	maxStreamsPerCaller?: number;
 }
 
 interface OpenStreamParams {
@@ -54,11 +57,15 @@ interface OpenStreamParams {
 }
 
 interface EventHub {
-	// null: as many streams are open as the hub takes.
+	// null: as many streams are open as the hub takes, in all or for this caller.
 	open: (params: OpenStreamParams) => Response | null;
 	count: () => number;
+	// Ends the streams of callers no longer allowed (a phone removed): run when phones.json is read.
+	endRevoked: () => void;
 	stop: () => void;
 }
+
+const callerKey = (caller: StreamCaller): string => caller.phoneId ?? 'token';
 
 const toChunk = (events: ApiEvent[]): string =>
 	events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
@@ -115,7 +122,13 @@ export const createEventHub = (options: CreateEventHubOptions): EventHub => {
 	});
 
 	const open = ({ request, caller, server }: OpenStreamParams): Response | null => {
-		if (streams.size >= (options.maxStreams ?? MAX_STREAMS)) {
+		const key = callerKey(caller);
+		const ofCaller = [...streams].filter((stream) => callerKey(stream.caller) === key).length;
+
+		if (
+			streams.size >= (options.maxStreams ?? MAX_STREAMS) ||
+			ofCaller >= (options.maxStreamsPerCaller ?? MAX_STREAMS_PER_CALLER)
+		) {
 			return null;
 		}
 
@@ -208,9 +221,19 @@ export const createEventHub = (options: CreateEventHubOptions): EventHub => {
 		});
 	};
 
+	const endRevoked = () => {
+		for (const stream of [...streams]) {
+			if (!options.isStillAuthorized(stream.caller)) {
+				log.info('event stream revoked', { phone: stream.caller.phoneId });
+				stream.end();
+			}
+		}
+	};
+
 	return {
 		open,
 		count: () => streams.size,
+		endRevoked,
 		stop: () => {
 			unsubscribe();
 

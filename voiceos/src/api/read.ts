@@ -13,7 +13,15 @@ import {
 } from '../shared/machine-ref.js';
 import { readGivenName, readSessionLabel } from '../shared/machines.js';
 import { readMode } from '../shared/modes.js';
-import type { PendingAsk, Session, State, StreamItem } from '../shared/protocol.js';
+import type {
+	Attachment,
+	Denial,
+	DevServer,
+	PendingAsk,
+	Session,
+	State,
+	StreamItem,
+} from '../shared/protocol.js';
 import { findTask, isTaskClosed, type TaskInfo } from '../shared/tasks.js';
 import { isRunning } from '../state/tasks.js';
 import type {
@@ -88,8 +96,42 @@ export const toApiAsk = (ask: PendingAsk): ApiAsk => {
 export const isAskOf = (ask: PendingAsk, ref: string): boolean =>
 	ask.ref === ref || (ask.kind === 'secret' && ask.to === ref);
 
+const toApiAttachment = ({ id, name, kind, bytes, mediaName }: Attachment) => ({
+	id,
+	name,
+	kind,
+	bytes,
+	...(mediaName === undefined ? {} : { mediaName }),
+});
+
+const toApiDenial = ({ id, ref, toolName, summary, at }: Denial) => ({
+	id,
+	ref,
+	toolName,
+	summary,
+	at,
+});
+
+const toApiDevServer = ({ name, port, url, state, detail }: DevServer) => ({
+	name,
+	port,
+	url,
+	state,
+	detail,
+});
+
 const toStreamItem = (item: StreamItem): ApiStreamItem => {
 	switch (item.kind) {
+		case 'user':
+			return {
+				id: item.id,
+				at: item.at,
+				kind: item.kind,
+				text: item.text,
+				...(item.isApproval ? { isApproval: true as const } : {}),
+				...(item.attachments ? { attachments: item.attachments.map(toApiAttachment) } : {}),
+				...(item.from === undefined ? {} : { from: item.from }),
+			};
 		case 'aside':
 			return {
 				id: item.id,
@@ -237,16 +279,16 @@ export const readSession = ({
 		...toApiSessionSummary(state, session),
 		cwd: session.cwd,
 		asks: state.asks.filter((ask) => isAskOf(ask, ref)).map(toApiAsk),
-		denials: state.denials.filter((denial) => denial.ref === ref),
+		denials: state.denials.filter((denial) => denial.ref === ref).map(toApiDenial),
 		queue: session.queue.map((queued) => ({
 			id: queued.id,
 			text: queued.text,
 			at: queued.at,
-			...(queued.attachments ? { attachments: queued.attachments } : {}),
+			...(queued.attachments ? { attachments: queued.attachments.map(toApiAttachment) } : {}),
 			...(queued.info === undefined ? {} : { info: queued.info }),
 			...(queued.isRetry ? { isRetry: true as const } : {}),
 		})),
-		attachments: ownEntry(state.attachments, ref) ?? [],
+		attachments: (ownEntry(state.attachments, ref) ?? []).map(toApiAttachment),
 		subagents: session.subagents.map(
 			({ taskId, agentType, description, startedAt, step, isBackground }) => ({
 				taskId,
@@ -268,7 +310,7 @@ export const readSession = ({
 export const readDevServers = (state: State, workstream: string): ApiDevServers => ({
 	workstream,
 	isStarting: state.devStarting.includes(workstream),
-	servers: ownEntry(state.devServers, workstream) ?? [],
+	servers: (ownEntry(state.devServers, workstream) ?? []).map(toApiDevServer),
 });
 
 // Every workstream crew lists, on every machine: the sessions that are neither tasks nor setup.
@@ -291,7 +333,7 @@ export const listWorkstreams = (state: State): ApiWorkstream[] =>
 			status: session.status,
 			isActive: isActive(state, session.ref),
 			openTasks: (state.tasks[session.ref] ?? []).filter((task) => !isTaskClosed(task)).length,
-			servers: state.devServers[session.ref] ?? [],
+			servers: (state.devServers[session.ref] ?? []).map(toApiDevServer),
 		}));
 
 export const listTools = (state: State): ApiTool[] =>

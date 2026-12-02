@@ -8,6 +8,7 @@ import type { RunSetupCommand } from '../crew/api.js';
 import { readReply } from '../crew/task-effects.js';
 import { serverNameSchema } from '../shared/fields.js';
 import { readMachine, toLocalRef } from '../shared/machine-ref.js';
+import { isReachable } from '../shared/machines.js';
 import type { Store } from '../state/store.js';
 import {
 	planAllowDenial,
@@ -96,11 +97,13 @@ interface CreateChatApiOptions {
 	flushMs?: number;
 	heartbeatMs?: number;
 	maxStreams?: number;
+	maxStreamsPerCaller?: number;
 }
 
 interface ChatApi {
 	handle: (request: Request, server?: StreamServer) => Promise<Response>;
 	countStreams: () => number;
+	endRevoked: () => void;
 	stop: () => void;
 }
 
@@ -260,6 +263,9 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		...(options.flushMs === undefined ? {} : { flushMs: options.flushMs }),
 		...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
 		...(options.maxStreams === undefined ? {} : { maxStreams: options.maxStreams }),
+		...(options.maxStreamsPerCaller === undefined
+			? {}
+			: { maxStreamsPerCaller: options.maxStreamsPerCaller }),
 	});
 
 	// Synchronous with the check before it: nothing else dispatches in between, so an ask found open
@@ -300,6 +306,10 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		const { runCrew } = options;
 
 		requireWorkstream(workstream);
+
+		if (!isReachable(store.state, workstream)) {
+			throw new ApiFailure('UNAVAILABLE', `${workstream} is on a machine out of reach.`);
+		}
 
 		if (!runCrew) {
 			throw new ApiFailure('UNAVAILABLE', 'crew is not available here');
@@ -619,5 +629,5 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		}
 	};
 
-	return { handle, countStreams: hub.count, stop: hub.stop };
+	return { handle, countStreams: hub.count, endRevoked: hub.endRevoked, stop: hub.stop };
 };

@@ -3,6 +3,7 @@
 // What they do is the reducer's to decide; remote/mapping.ts takes their effects to another
 // machine. Pure.
 import { baseRef, isTaskRef } from '../shared/machine-ref.js';
+import { canRun } from '../shared/active.js';
 import { isReachable } from '../shared/machines.js';
 import type { Action, Input, PendingAsk, SessionMode, State } from '../shared/protocol.js';
 import { findTask, isTaskClosed } from '../shared/tasks.js';
@@ -22,7 +23,9 @@ const accept = (...inputs: Input[]): ActPlan => ({ ok: true, inputs });
 const refuseWorkstream = (ref: string): ActPlan =>
 	refuse('WORKSTREAM_NOT_FOUND', `There is no workstream ${ref}.`);
 
-// The reducer refuses an action for an unreachable machine aloud; the API says so in its answer.
+// The reducer refuses aloud what its guardUnreachable gates (an interrupt, a send now, an answer,
+// an allowed call, a dev action) when the machine is out of reach; the API says so in its answer.
+// Everything else goes through as from the page.
 const refuseUnreachable = (state: State, ref: string): ActPlan | null =>
 	isReachable(state, ref) ? null : refuse('UNAVAILABLE', `${ref} is on a machine out of reach.`);
 
@@ -54,33 +57,27 @@ export const planSessionAction = (state: State, ref: string, request: SessionReq
 		return refuse('WORKSTREAM_NOT_FOUND', `${ref} is not a workstream's session.`);
 	}
 
-	if (request.type === 'send') {
-		const send: Input = { type: 'send', ref, text: request.text };
-
-		// The reducer keeps the words until the machine is back: taken, not refused.
-		return isReachable(state, ref) ? accept(send) : { ok: true, inputs: [send], isQueued: true };
-	}
-
-	const unreachable = refuseUnreachable(state, ref);
-
-	if (unreachable) {
-		return unreachable;
-	}
-
 	switch (request.type) {
+		case 'send': {
+			const send: Input = { type: 'send', ref, text: request.text };
+			// The reducer keeps the words in its queue until the machine is back, or the session is
+			// activated: taken, not refused.
+			const isWaiting = !isReachable(state, ref) || !canRun(state, ref);
+
+			return isWaiting ? { ok: true, inputs: [send], isQueued: true } : accept(send);
+		}
 		case 'interrupt':
-			return accept({ type: 'interrupt', ref });
+			return refuseUnreachable(state, ref) ?? accept({ type: 'interrupt', ref });
 		case 'send_queued_now':
 		case 'take_back_queued': {
 			if (!session.queue.some((queued) => queued.id === request.queuedId)) {
 				return refuse('QUEUED_NOT_FOUND', 'That message is no longer queued.');
 			}
 
-			return accept(
-				request.type === 'send_queued_now'
-					? { type: 'promote_queued', ref, queuedId: request.queuedId }
-					: { type: 'cancel_queued', ref, queuedId: request.queuedId },
-			);
+			return request.type === 'send_queued_now'
+				? (refuseUnreachable(state, ref) ??
+						accept({ type: 'promote_queued', ref, queuedId: request.queuedId }))
+				: accept({ type: 'cancel_queued', ref, queuedId: request.queuedId });
 		}
 		case 'set_model':
 			return accept({ type: 'set_model', ref, model: request.model });
@@ -151,7 +148,10 @@ export const planAnswer = (state: State, askId: string, body: AnswerBody): ActPl
 		return refuse('ASK_KIND_MISMATCH', `That ask is a ${ask.kind}, not a ${body.kind}.`);
 	}
 
-	return refuseUnreachable(state, ask.ref) ?? accept(toAnswer(ask, body));
+	// A secret is read on the machine that holds it: that is the one that must be in reach.
+	const holder = ask.kind === 'secret' ? ask.to : ask.ref;
+
+	return refuseUnreachable(state, holder) ?? accept(toAnswer(ask, body));
 };
 
 export const planAllowDenial = (state: State, denialId: string): ActPlan => {
@@ -178,16 +178,13 @@ export const planTaskCreate = (state: State, request: TaskCreateRequest): ActPla
 		return refuseWorkstream(request.workstream);
 	}
 
-	return (
-		refuseUnreachable(state, request.workstream) ??
-		accept({
-			type: 'task_add',
-			workstream: request.workstream,
-			title: request.title,
-			...(request.body ? { body: request.body } : {}),
-			...(request.forkMain ? { forkMain: true as const } : {}),
-		})
-	);
+	return accept({
+		type: 'task_add',
+		workstream: request.workstream,
+		title: request.title,
+		...(request.body ? { body: request.body } : {}),
+		...(request.forkMain ? { forkMain: true as const } : {}),
+	});
 };
 
 type TaskVerb = 'start' | 'stop' | 'hand' | 'close';
@@ -206,7 +203,7 @@ export const planTaskAction = (state: State, ref: string, verb: TaskVerb): ActPl
 		return refuse('TASK_CLOSED', `Task ${ref} is closed.`);
 	}
 
-	return refuseUnreachable(state, ref) ?? accept({ type: `task_${verb}`, ref });
+	return accept({ type: `task_${verb}`, ref });
 };
 
 // A saved tool from the API always runs as a task, never in the main session's conversation.
@@ -219,10 +216,7 @@ export const planToolRun = (state: State, toolId: string, workstream: string): A
 		return refuseWorkstream(workstream);
 	}
 
-	return (
-		refuseUnreachable(state, workstream) ??
-		accept({ type: 'tool_run', toolId, where: 'task', workstream })
-	);
+	return accept({ type: 'tool_run', toolId, where: 'task', workstream });
 };
 
 // --- Dev servers ---
