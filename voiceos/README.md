@@ -133,6 +133,7 @@ browser (src/web) ──ws──▶ gateway ──▶ router ──▶ kernel (H
 | `src/crew/` | `adapter.ts`: Voice OS's own calls into the crew CLI (`ls worktrees` with `ls workstreams` and `task ls --all` for each workstream's folder and tasks, `tool ls`, `ls chats`, `show`, `dev …`, `fix --print`) and `spawnRunner` (stdin, a timeout that kills). `task-effects.ts` runs the reducer's task and tool commands on the workstream's machine. `commands.ts`: Set up's `SetupCommand` union (zod, browser-safe), the pure `toCrewArgv`, per-variant traits (timeout, local-only, detached, json); `test/fixtures/shared/setup-argv.json` is one sample per variant, walked through crew's help tree by a Go test. `api.ts`: `POST /api/crew` (`checkRequest`, validation, status codes) and `createSetupRunner` (here, detached, or over a machine's link). |
 | `src/keyed-services.ts` | Everything built from the Anthropic and Soniox keys, held behind getters and rebuilt when a key file changes. |
 | `src/gateway/` | HTTP and WebSocket on 127.0.0.1. `/`, `/voice…` and `/setup…` all serve the one page (its router picks the half). `auth.ts` handles sign-in (a host-only cookie set from `~/.crew/voiceos/token`) and the exact Origin check; `checkRequest` (`crew/api.ts`) is shared by `/ws` and `/api/crew`, which also wants `Content-Type: application/json` and never echoes a body. `validate.ts` checks inbound messages, and `/media` serves the media folder and nothing else. |
+| `src/api/` | The chat API at `/api/v1` (see below): `schema.ts` (the zod wire shapes a front end imports), `read.ts` (State → domain data), `act.ts` (each request checked, then the page's own Action), `events.ts` (change events off two States), `routes.ts` (HTTP, auth, the event stream). |
 | `src/remote/` | Other machines (see below). |
 | `src/discord/` | The Discord voice channel (see below). |
 | `src/web/` | The React page, bundled by Bun: `App.tsx`, `components/`, `derive.ts` (pure view logic), `use-connection.ts`, the mic (`audio.ts`, `ptt.ts`, `listen-mode.ts`) and the player (`use-speech-player.ts`, `pcm.ts`). The design reference is `design/crew-web.html`: the prototype of every screen, with its design brief. |
@@ -326,6 +327,41 @@ browser (src/web) ──ws──▶ gateway ──▶ router ──▶ kernel (H
   call: `deliver`, `my_notes` (required, so it is always decided), `about_last_action`. The speech layer (`speech/turns.ts` stop words and "end of turn", `wake.ts`, filler)
   and typed keywords stay English on purpose. Speech-to-text sends Soniox no `language_hints`: it
   detects the spoken language itself (hints would only bias it).
+
+### Chat API
+
+`/api/v1` lets a front end other than the page (one built on generative-ui) load what it shows
+piece by piece and hear what changed, beside the page's whole-State snapshot on `/ws`, which stays
+as it is. It serves domain data only: which session is on screen, view history and everything
+voice keeps (spoken lines, listening, the kernel) are not in it. The shapes are the zod schemas in
+`src/api/schema.ts`, browser-safe, so the client parses with the same ones.
+
+Auth is the page's: its cookie, or the same token or a phone key as `Authorization: Bearer`. A
+write with the cookie must carry the page's own Origin (as `/api/crew`); a bearer cannot be sent
+cross-site without a preflight nothing answers, so it needs none. A removed phone is refused on its
+next request, and its event stream ends at the next heartbeat. Refs and ask ids go in the path
+URL-encoded (`store-front%2Fmain`, `vm1%3Astore-front%2Fmain%231`).
+
+Reads come off the store's State. Actions are checked against it, then dispatched as the Action
+the page would send, so the reducer decides what they do and a ref on another machine goes over
+its link like a click on the page; nothing here is a second implementation. Each answers `202
+{ok: true}` or `{error: {code, message}}` with a typed code (`SESSION_NOT_FOUND`, `ASK_NOT_OPEN`,
+`ASK_KIND_MISMATCH`, `TASK_CLOSED`, `NAME_TAKEN`, …; `API_ERROR_CODES`).
+
+| Endpoint | What it is |
+| --- | --- |
+| `GET /machines`, `/workstreams`, `/sessions` | Every machine; every workstream with its main session's status, open tasks and dev servers; every session (main, task, chat, setup) with status, model, mode, context use, counts of asks and queued words. |
+| `GET /sessions/:ref?before=&limit=` | One session: asks, blocked calls (`denials`), queue, attachments, sub-agents, models, its workstream's tasks, and its stream newest last, one page (`stream.before` is the cursor for the page before). |
+| `POST /sessions/:ref/send` `{text}`, `/interrupt`, `/model` `{model}`, `/mode` `{mode}`, `/name` `{name}`, `/activate`, `/deactivate` | The page's actions on a session. |
+| `POST /sessions/:ref/queue/:id/send-now`, `DELETE /sessions/:ref/queue/:id` | Send queued words now, or take them back. |
+| `GET /asks`; `POST /asks/:id/answer` `{kind, …}` | Every open ask; an answer names the ask by id and its kind (`permission` `{decision}`, `question` `{answers}` or `{decline}`, `plan` `{isApproved}`, `command`, `redirect`, `secret`). One already answered — from another device — is `409 ASK_NOT_OPEN`, never carried to the next ask. |
+| `POST /denials/:id/allow` | Allow a blocked call once. |
+| `GET /tasks?status=&workstream=`, `GET /tasks/:ref`; `POST /tasks` `{workstream, title, body?, forkMain?}`; `POST /tasks/:ref/start` \| `stop` \| `hand` \| `close` | Tasks; `status` takes crew's statuses, `open` and `closed`, comma-separated. |
+| `GET /tools`; `POST /tools/:id/run` `{workstream}` | Saved tools; a run always starts a task. |
+| `GET /workstreams/:ref/servers`; `.../servers/:name/logs?lines=`; `POST .../servers/start` \| `stop` \| `restart`; `POST .../servers/:name/fix` | Dev servers: status, `crew dev logs` on the workstream's machine, the lifecycle, and crew's fix prompt to the workstream's session. Ports and bindings stay in Set up. |
+| `GET /events` | Server-sent events, each a `data:` line of one `ApiEvent`: `hello {seq}` first, then `session_added`/`removed`/`changed {ref}`, `ask_opened`/`ask_answered {askId, ref}`, `denial_opened`/`closed {denialId, ref}`, `task_changed {ref, workstream}`, `server_changed {workstream}`, `tool_changed {id}`, `machine_changed {id}`. Read off two States, gathered per 100 ms and sent once each; a client refetches what they name. |
+
+Logs (`api`) carry the method, route pattern, status, time and phone id, never a body.
 
 ### Remote machines
 
