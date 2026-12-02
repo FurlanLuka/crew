@@ -50,19 +50,28 @@ export type Authorization<P> = 'token' | P | null;
 // The main token, or the key of a phone still in phones.json: looked up per request, so a removed
 // phone gets no new request or connection (its open sockets are swept in server.ts). One lookup,
 // and the caller learns which.
-export const authorizeRequest = <P>(
-	request: Request,
+export const authorizeKey = <P>(
+	provided: string | null | undefined,
 	token: string,
 	findPhone?: (key: string) => P | null,
 ): Authorization<P> => {
-	const provided = readSessionCookie(request);
-
 	if (areTokensEqual(provided, token)) {
 		return 'token';
 	}
 
 	return (provided && findPhone?.(provided)) || null;
 };
+
+export const authorizeRequest = <P>(
+	request: Request,
+	token: string,
+	findPhone?: (key: string) => P | null,
+): Authorization<P> => authorizeKey(readSessionCookie(request), token, findPhone);
+
+// `Authorization: Bearer <token or phone key>`, the chat API's other way in: a cross-site page cannot
+// send it without a CORS preflight, which nothing here answers, so it needs no Origin check.
+export const readBearerKey = (request: Request): string | undefined =>
+	request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
 
 // Behind Tailscale or crew's TLS proxy the gateway itself sees plain http; the proxy says what the phone used.
 export const isSecureRequest = (request: Request): boolean =>
