@@ -546,13 +546,17 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 			// An allowance still waiting ends with the turn: the next one runs in its own mode again.
 			const effects: Effect[] = restoreModeEffects(state, session);
 			// The final message's own <spoken asks> line is what the session waits on the developer for.
+			// Without one the flag stands: the developer's own send already cleared it, and a turn the
+			// session started itself answers nothing it asked.
 			const spoken = readSpokenTag(input.text);
 			const ended = updateSession(state, input.ref, (current) => ({
 				...current,
 				status: 'idle',
 				draft: '',
 				allowOnce: null,
-				needsUser: spoken?.isAsking ? { text: stripTags(spoken.text), at: stamped.at } : null,
+				needsUser: spoken?.isAsking
+					? { text: stripTags(spoken.text), at: stamped.at }
+					: current.needsUser,
 				peerRequestsInTurn: 0,
 				currentSendId: null,
 				// The SDK's running total, not this turn's cost: the latest is what the session cost. A

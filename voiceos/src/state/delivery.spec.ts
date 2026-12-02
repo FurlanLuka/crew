@@ -87,6 +87,45 @@ describe('the session note', () => {
 			text: 'check the logs',
 		});
 	});
+
+	it('a stopped session: the note rides on the worker_send its start makes; the next send has none', () => {
+		const stopped = withServers(
+			run([
+				{ type: 'worktrees', worktrees: [worktree(REF)] },
+				{ type: 'activate', ref: REF },
+			]).state,
+			down,
+		);
+		const started = run(
+			[
+				{ type: 'send', ref: REF, text: 'check the logs' },
+				{ type: 'session_started', ref: REF },
+			],
+			{ start: stopped },
+		);
+		const first = started.effects.find((effect) => effect.type === 'worker_send');
+
+		expect(first).toMatchObject({
+			text: 'check the logs',
+			note: expect.stringContaining('api died'),
+		});
+		expect(started.state.sessions[REF]?.stream.at(-1)).toMatchObject({
+			kind: 'user',
+			text: 'check the logs',
+		});
+
+		const next = run(
+			[
+				{ type: 'turn_ended', ref: REF, costUsd: 0, text: 'Looked.' },
+				{ type: 'send', ref: REF, text: 'and the tests' },
+			],
+			{ start: started.state },
+		);
+		const second = next.effects.find((effect) => effect.type === 'worker_send');
+
+		expect(second).toMatchObject({ text: 'and the tests' });
+		expect(second).not.toHaveProperty('note');
+	});
 });
 
 describe('words for a session waiting on an answer', () => {

@@ -517,18 +517,26 @@ describe("a machine's sessions matched up when its link connects", () => {
 		expect(starts(effects)).toEqual(['vm1:setup']);
 	});
 
-	it('inactive and running there → stopped', () => {
+	it('inactive and running there → stopped, and the page says so', () => {
 		const { state, effects } = resynced(known(), [REMOTE]);
 
 		expect(stops(effects)).toEqual([REMOTE]);
 		expect(state.sessions[REMOTE]?.status).toBe('stopped');
+		expect(state.machineNotice).toBe("Stopped 1 session on Build box that aren't active.");
 	});
 
 	it('first start after the update: the pins are the set → the others running there stopped', () => {
 		const loaded = known([{ type: 'active_loaded', refs: [LOCAL] }]);
-		const { effects } = resynced(loaded, [REMOTE, REMOTE_OTHER]);
+		const { state, effects } = resynced(loaded, [REMOTE, REMOTE_OTHER]);
 
 		expect(stops(effects)).toEqual([REMOTE, REMOTE_OTHER]);
+		expect(state.machineNotice).toBe("Stopped 2 sessions on Build box that aren't active.");
+	});
+
+	it('nothing to stop → no notice', () => {
+		expect(
+			resynced(known([{ type: 'activate', ref: REMOTE }]), [REMOTE]).state.machineNotice,
+		).toBeNull();
 	});
 
 	it('out of reach → nothing matched until it is back', () => {

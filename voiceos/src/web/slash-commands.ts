@@ -2,6 +2,7 @@
 // which run here instead. Pure, so the menu and what Enter does are tested without a page.
 import { z } from 'zod';
 import {
+	MAX_TEXT_CHARS,
 	MODEL_ID_PATTERN,
 	type ClientMessage,
 	type SessionCommand,
@@ -194,9 +195,17 @@ export const parseVoiceOsCommand = (text: string, hasSession: boolean): SlashAct
 		case 'stop':
 			return { kind: 'stop' };
 		case 'debug':
-			return argument
-				? { kind: 'debug', text: argument }
-				: { kind: 'usage', text: 'Say what went wrong: /debug it asked twice.' };
+			if (!argument) {
+				return { kind: 'usage', text: 'Say what went wrong: /debug it asked twice.' };
+			}
+
+			// Refused by the server, it would be gone while the page said it was saved.
+			return argument.length > MAX_TEXT_CHARS
+				? {
+						kind: 'usage',
+						text: `Too long for a debug note: ${argument.length.toLocaleString('en')} of ${MAX_TEXT_CHARS.toLocaleString('en')} characters.`,
+					}
+				: { kind: 'debug', text: argument };
 		case 'update':
 			return { kind: 'update' };
 		case 'restart':

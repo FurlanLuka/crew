@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import type { Action, ClientMessage, ServerMessage, State } from '../shared/protocol.js';
+import {
+	MAX_TEXT_CHARS,
+	type Action,
+	type ClientMessage,
+	type ServerMessage,
+	type State,
+} from '../shared/protocol.js';
 import { Store } from '../state/store.js';
 import { applyServerMessage, shouldKeepWhileOffline } from '../web/use-connection.js';
 import {
@@ -451,6 +457,17 @@ describe('parseClientMessage', () => {
 		for (const action of refused) {
 			expect(parseClientMessage(JSON.stringify({ type: 'action', action })).ok).toBe(false);
 		}
+	});
+
+	it('a debug note as long as the box allows → taken; one longer → refused', () => {
+		const note = (length: number) =>
+			JSON.stringify({
+				type: 'action',
+				action: { type: 'save_debug_note', text: 'x'.repeat(length) },
+			});
+
+		expect(parseClientMessage(note(MAX_TEXT_CHARS)).ok).toBe(true);
+		expect(parseClientMessage(note(MAX_TEXT_CHARS + 1)).ok).toBe(false);
 	});
 
 	it('a dictation flag from an older page → dropped: every press is a dictation', () =>

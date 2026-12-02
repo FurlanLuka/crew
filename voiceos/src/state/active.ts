@@ -1,6 +1,6 @@
 // The active set: which sessions run (shared/active.ts reads it).
 import { canRun, isActive } from '../shared/active.js';
-import { isKnownMachineRef, isReachable } from '../shared/machines.js';
+import { isKnownMachineRef, isReachable, readMachineTitle } from '../shared/machines.js';
 import { isSetupRef, isTaskRef, machineOf } from '../shared/machine-ref.js';
 import type { Input, State, View } from '../shared/protocol.js';
 import type { Effect, ReducerResult } from './reducer.js';
@@ -170,17 +170,30 @@ export const matchMachine = (state: State, machine: string): ReducerResult => {
 		refs.filter((ref) => canRun(state, ref)),
 	);
 
-	for (const ref of refs) {
-		if (canRun(result.state, ref) || result.state.sessions[ref]?.status === 'stopped') {
-			continue;
-		}
+	const stopped = refs.filter(
+		(ref) => !canRun(result.state, ref) && result.state.sessions[ref]?.status !== 'stopped',
+	);
 
+	for (const ref of stopped) {
 		const next = stopWorker(result.state, ref, { keepQueue: true });
 
 		result = { state: next.state, effects: [...result.effects, ...next.effects] };
 	}
 
-	return result;
+	if (stopped.length === 0) {
+		return result;
+	}
+
+	// Stopped without being asked: the developer hears why those sessions went quiet.
+	const sessions = stopped.length === 1 ? '1 session' : `${stopped.length} sessions`;
+
+	return {
+		...result,
+		state: {
+			...result.state,
+			machineNotice: `Stopped ${sessions} on ${readMachineTitle(result.state, machine)} that aren't active.`,
+		},
+	};
 };
 
 // ref just before another ref, or at the end with null; anything not in the list leaves it as it was.

@@ -86,6 +86,17 @@ describe('parseVoiceOsCommand', () => {
 		}
 	});
 
+	it('/debug longer than the box allows → why, never "saved"; a long one within it → a note', () => {
+		expect(parseVoiceOsCommand(`/debug ${'x'.repeat(20_001)}`, true)).toEqual({
+			kind: 'usage',
+			text: 'Too long for a debug note: 20,001 of 20,000 characters.',
+		});
+		expect(parseVoiceOsCommand(`/debug ${'x'.repeat(5000)}`, true)).toEqual({
+			kind: 'debug',
+			text: 'x'.repeat(5000),
+		});
+	});
+
 	it('a session command with no session on screen says so', () => {
 		expect(parseVoiceOsCommand('/stop', false)).toEqual({
 			kind: 'usage',

@@ -804,6 +804,42 @@ describe('turn_ended', () => {
 		expect(sent.sessions['store/main']?.needsUser).toBeNull();
 	});
 
+	it('needs the developer, then a turn it started itself ends with no tag → it still waits on them', () => {
+		const waiting = ended('<spoken asks>Ship it?</spoken>');
+		const selfStarted = run(
+			[
+				{ type: 'turn_started', ref: 'store/main' },
+				{
+					type: 'turn_ended',
+					ref: 'store/main',
+					costUsd: 0,
+					text: 'The background build finished.',
+				},
+			],
+			waiting,
+		).state;
+
+		expect(selfStarted.sessions['store/main']?.needsUser).toEqual({ text: 'Ship it?', at: 1001 });
+	});
+
+	it('needs the developer, then a newer <spoken asks> → the newer one replaces it', () => {
+		const waiting = ended('<spoken asks>Ship it?</spoken>');
+		const replaced = run(
+			[
+				{ type: 'turn_started', ref: 'store/main' },
+				{
+					type: 'turn_ended',
+					ref: 'store/main',
+					costUsd: 0,
+					text: '<spoken asks>Tag it too?</spoken>',
+				},
+			],
+			waiting,
+		).state;
+
+		expect(replaced.sessions['store/main']?.needsUser?.text).toBe('Tag it too?');
+	});
+
 	it("cost is the SDK's latest running total, never a sum; a zeroed result keeps it", () => {
 		const { state } = run(
 			[
