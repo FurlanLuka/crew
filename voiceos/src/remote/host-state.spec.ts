@@ -50,7 +50,6 @@ describe('host state', () => {
 			costUsd: 1,
 			text: 'Done.',
 			turnId: 'x-1',
-			head: 'abc',
 		});
 
 		expect(isBusy(state)).toBe(false);
@@ -58,7 +57,7 @@ describe('host state', () => {
 			{
 				ref: 'a/b',
 				status: 'idle',
-				lastTurn: { id: 'x-1', text: 'Done.', costUsd: 1, head: 'abc' },
+				lastTurn: { id: 'x-1', text: 'Done.', costUsd: 1 },
 			},
 		]);
 	});
@@ -119,7 +118,7 @@ describe("a session's commands on the remote", () => {
 			{
 				ref: 'store/main',
 				status: 'idle',
-				lastTurn: { id: 't1', text: 'ok', costUsd: 0, head: null },
+				lastTurn: { id: 't1', text: 'ok', costUsd: 0 },
 				commands: [REVIEW],
 			},
 		]);

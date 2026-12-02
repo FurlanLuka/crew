@@ -110,7 +110,7 @@ describe('planResync', () => {
 					{
 						ref: 'store/main',
 						status: 'idle',
-						lastTurn: { id: 't9', text: 'old', costUsd: 1, head: null },
+						lastTurn: { id: 't9', text: 'old', costUsd: 1 },
 					},
 				],
 			}),
@@ -132,14 +132,14 @@ describe('planResync', () => {
 					{
 						ref: 'store/main',
 						status: 'idle',
-						lastTurn: { id: 't1', text: 'Done.', costUsd: 0.3, head: 'abc' },
+						lastTurn: { id: 't1', text: 'Done.', costUsd: 0.3 },
 					},
 				],
 			}),
 		);
 
 		expect(inputs).toEqual([
-			{ type: 'turn_ended', ref: REMOTE, costUsd: 0.3, text: 'Done.', turnId: 't1', head: 'abc' },
+			{ type: 'turn_ended', ref: REMOTE, costUsd: 0.3, text: 'Done.', turnId: 't1' },
 		]);
 		expect(finished).toEqual([REMOTE]);
 	});
@@ -157,7 +157,7 @@ describe('planResync', () => {
 					{
 						ref: 'store/main',
 						status: 'idle',
-						lastTurn: { id: 't1', text: 'Done.', costUsd: 0, head: null },
+						lastTurn: { id: 't1', text: 'Done.', costUsd: 0 },
 					},
 				],
 			}),
@@ -235,7 +235,7 @@ describe('the active set across a resync', () => {
 		expect(state.active).toEqual([REMOTE, 'vm1:store/wrk9']);
 	});
 
-	it('vm1 back running a session that is not active → stopped there, and said', () => {
+	it('vm1 back running a session that is not active → stopped there', () => {
 		const main = mainWith();
 		const { inputs } = planResync(
 			main,
@@ -248,12 +248,6 @@ describe('the active set across a resync', () => {
 
 		expect(state.sessions[REMOTE]?.status).toBe('stopped');
 		expect(effects).toContainEqual({ type: 'worker_stop', ref: REMOTE });
-		expect(effects).toContainEqual(
-			expect.objectContaining({
-				type: 'speak',
-				text: "Stopped one session on Build box that isn't active.",
-			}),
-		);
 	});
 });
 

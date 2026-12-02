@@ -29,8 +29,8 @@ describe('toMachinesArgs', () => {
 });
 
 describe('connectMachines', () => {
-	it('crew refuses a change → the reason said aloud, and the machines go back to what the file holds', async () => {
-		const said: string[] = [];
+	it('crew refuses a change → the machines go back to what the file holds', async () => {
+		let calls = 0;
 		const store = new Store();
 		const machines = connectMachines({
 			store,
@@ -40,14 +40,12 @@ describe('connectMachines', () => {
 			secretsDir: '/h/secrets',
 			attachmentsDir: '/h/attachments',
 			crew: { listWorktrees: async () => [] } as unknown as CrewAdapter,
-			runCrew: async () => ({
-				code: 1,
-				stdout: '',
-				stderr: 'Error: vm1 already connects to vm1\n',
-			}),
+			runCrew: async () => {
+				calls++;
+
+				return { code: 1, stdout: '', stderr: 'Error: vm1 already connects to vm1\n' };
+			},
 			manager: { handle: () => undefined, listRunning: () => [] } as unknown as SessionManager,
-			say: (text) => said.push(text),
-			sayLine: () => undefined,
 			onStatusesChanged: () => undefined,
 			// Never a real SSH login from a test.
 			open: () => ({ write: () => undefined, close: () => undefined }),
@@ -55,11 +53,12 @@ describe('connectMachines', () => {
 
 		try {
 			store.dispatch({ type: 'add_machine', host: 'vm1', name: 'Build box' });
-			await until(() => said.length > 0, 'the refusal said');
+			expect(store.state.machines.vm1).toBeDefined();
+			await until(
+				() => calls > 0 && Object.keys(store.state.machines).length === 0,
+				'the change undone',
+			);
 
-			expect(said).toEqual([
-				'That change to your machines was not saved: vm1 already connects to vm1.',
-			]);
 			expect(store.state.machines).toEqual({});
 		} finally {
 			machines.stop();
@@ -88,8 +87,6 @@ describe('connectMachines', () => {
 			} as unknown as CrewAdapter,
 			runCrew: async () => ({ code: 0, stdout: '', stderr: '' }),
 			manager: { handle: () => undefined, listRunning: () => [] } as unknown as SessionManager,
-			say: () => undefined,
-			sayLine: () => undefined,
 			onStatusesChanged: () => undefined,
 			open: () => ({ write: () => undefined, close: () => undefined }),
 		});
@@ -124,8 +121,6 @@ describe('a secret copy arriving on the main', () => {
 			crew: { listWorktrees: async () => [] } as unknown as CrewAdapter,
 			runCrew: async () => ({ code: 0, stdout: '', stderr: '' }),
 			manager: { handle: () => undefined, listRunning: () => [] } as unknown as SessionManager,
-			say: () => undefined,
-			sayLine: () => undefined,
 			onStatusesChanged: () => undefined,
 			open: () => ({ write: () => undefined, close: () => undefined }),
 		});

@@ -93,7 +93,10 @@ describe('dictation', () => {
 
 		harness.input.start('tab-1');
 		harness.sessions[0]?.onPartial('okay so the checkout');
-		expect(harness.store.state.transcript).toEqual({ text: 'okay so the checkout', isFinal: false });
+		expect(harness.store.state.transcript).toEqual({
+			text: 'okay so the checkout',
+			isFinal: false,
+		});
 
 		harness.input.stop('tab-1');
 		expect(harness.ends).toBe(1);
@@ -208,6 +211,8 @@ describe('dictation', () => {
 
 		expect(decodeWav(new Uint8Array(bytes)).length).toBe(4800);
 		expect(new DataView(bytes.buffer).getUint32(24, true)).toBe(48000);
-		expect(readFileSync(join(directory, wav.replace('.wav', '.txt')), 'utf8')).toBe('hello there\n');
+		expect(readFileSync(join(directory, wav.replace('.wav', '.txt')), 'utf8')).toBe(
+			'hello there\n',
+		);
 	});
 });

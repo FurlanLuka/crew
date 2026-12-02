@@ -194,10 +194,7 @@ const allowDenied = (state: State, denialId: string, stamped: Stamped): ReducerR
 					isApproval: true,
 				}),
 			),
-			effects: [
-				setModeEffect,
-				{ type: 'worker_send', ref: denial.ref, text: retryText },
-			],
+			effects: [setModeEffect, { type: 'worker_send', ref: denial.ref, text: retryText }],
 		};
 	}
 
@@ -386,10 +383,14 @@ export const reduceAsk = (state: State, input: AskInput, stamped: Stamped): Redu
 					})
 				: { state: withoutCommand, effects: [] };
 			const cleared = released.state;
-			const next = updateSession({ ...cleared, asks: [...cleared.asks, ask] }, ask.ref, (session) => ({
-				...session,
-				status: 'blocked',
-			}));
+			const next = updateSession(
+				{ ...cleared, asks: [...cleared.asks, ask] },
+				ask.ref,
+				(session) => ({
+					...session,
+					status: 'blocked',
+				}),
+			);
 
 			return { state: next, effects: released.effects };
 		}

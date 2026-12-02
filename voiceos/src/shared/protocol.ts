@@ -811,13 +811,13 @@ export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error';
 // Handled by the gateway alone, as connection state and logging: never the reducer's.
 export type GatewayClientMessage =
 	// The page's own facts into Voice OS's log (cat ≤ 40, msg ≤ 300 chars, fields ≤ 2 KB as JSON).
-	| {
-			type: 'client_log';
-			level: ClientLogLevel;
-			cat: string;
-			msg: string;
-			fields?: Record<string, unknown>;
-	  };
+	{
+		type: 'client_log';
+		level: ClientLogLevel;
+		cat: string;
+		msg: string;
+		fields?: Record<string, unknown>;
+	};
 
 export type ClientMessage =
 	| { type: 'action'; action: Action }

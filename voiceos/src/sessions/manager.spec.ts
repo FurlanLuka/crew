@@ -372,60 +372,6 @@ describe('SessionManager', () => {
 		});
 	});
 
-	it('spoken follow-ups while Claude replies → one interrupt, then the rest of the request as one message', async () => {
-		const store = new Store();
-		store.dispatch({
-			type: 'worktrees',
-			worktrees: [
-				{
-					ref: 'store-front/main',
-					label: 'store-front/main',
-					branch: '',
-					cwd: '/w/main',
-					dirs: [],
-					isPinned: false,
-				},
-			],
-		});
-		const fake = createFakeQuery({ holdTurns: true });
-		const manager = new SessionManager({
-			...connectStore(store),
-			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
-			home: '/h',
-			fetchOrientation: async () => '',
-			runQuery: fake.runQuery,
-		});
-		store.onEffect(manager.handle);
-		store.dispatch({ type: 'activate', ref: 'store-front/main' });
-		await waitTick();
-		store.dispatch({
-			type: 'send',
-			ref: 'store-front/main',
-			text: 'run the tests',
-			isSpoken: true,
-		});
-		await waitTick();
-		store.dispatch({
-			type: 'send',
-			ref: 'store-front/main',
-			text: 'only the checkout ones',
-			isSpoken: true,
-		});
-		store.dispatch({
-			type: 'send',
-			ref: 'store-front/main',
-			text: 'and skip the slow ones',
-			isSpoken: true,
-		});
-		await waitTick();
-		await waitTick();
-
-		expect(fake.interrupts()).toBe(1);
-		expect(fake.sent).toEqual(['run the tests', 'only the checkout ones and skip the slow ones']);
-		expect(store.state.sessions['store-front/main']?.status).toBe('running');
-		manager.stopAll();
-	});
-
 	describe('side answers', () => {
 		const createAsideHarness = (sideReply: FakeQueryParams['sideReply']) => {
 			const store = new Store();
@@ -1640,7 +1586,7 @@ describe('a task session', () => {
 		});
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
 		await waitTick();
-		harness.store.dispatch({ type: 'task_close', ref: TASK, isSpoken: true });
+		harness.store.dispatch({ type: 'task_close', ref: TASK });
 
 		expect(closes).toEqual([]);
 

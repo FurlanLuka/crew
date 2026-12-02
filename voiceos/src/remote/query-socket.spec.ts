@@ -51,7 +51,6 @@ const startRemote = ({ queryTimeoutMs }: RemoteOptions = {}) => {
 		createManager: () => ({ handle: () => undefined, listRunning: () => [] }),
 		listWorktrees: async () => [],
 		runCrew: async () => ({ code: 0, stdout: '', stderr: '' }),
-		readGitHead: async () => null,
 		readMedia: () => null,
 		restoreHistory: async () => undefined,
 		...(queryTimeoutMs ? { queryTimeoutMs } : {}),
@@ -101,7 +100,6 @@ const startMain = (host: RemoteHost, runLocalCrew: CrewRunner) => {
 		getState: () => store.state,
 		dispatch: (input) => store.dispatch(input),
 		storeMedia: () => true,
-		say: () => undefined,
 		handleLocal: () => undefined,
 		retryMs: 60_000,
 	});

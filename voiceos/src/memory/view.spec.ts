@@ -6,13 +6,7 @@ import { configureLog } from '../log.js';
 import type { Machine, MachineStatus, State, View, WorktreeInfo } from '../shared/protocol.js';
 import { createInitialState, createSession, type Effect } from '../state/reducer.js';
 import { Store } from '../state/store.js';
-import {
-	VIEW_RESTORE_MS,
-	loadView,
-	migrateSavedView,
-	persistView,
-	restoredView,
-} from './view.js';
+import { VIEW_RESTORE_MS, loadView, migrateSavedView, persistView, restoredView } from './view.js';
 
 configureLog({ quiet: true });
 
@@ -195,7 +189,7 @@ describe('persistView', () => {
 		expect(restarted.state.view).toEqual(store.state.view);
 	});
 
-	it('boot with a saved session → restored silently, nothing said', async () => {
+	it('boot with a saved session → restored, with no effect', async () => {
 		const file = createViewFile({ kind: 'session', ref: 'store/main' });
 		const { store, effects } = bootStore(['store/main']);
 
@@ -204,7 +198,7 @@ describe('persistView', () => {
 
 		expect(store.state.view).toEqual({ kind: 'session', ref: 'store/main' });
 		expect(store.state.focus).toBe('store/main');
-		expect(effects.filter((effect) => effect.type === 'speak')).toEqual([]);
+		expect(effects).toEqual([]);
 	});
 
 	const bootWithRemote = (saved: View): Store => {
@@ -250,13 +244,6 @@ describe('persistView', () => {
 		await flush();
 
 		expect(store.state.view).toEqual({ kind: 'active' });
-	});
-
-	it('boot with and without view.json → persistView says which', () => {
-		expect(
-			persistView({ store: bootStore([]).store, file: createViewFile({ kind: 'settings' }) }),
-		).toBe(true);
-		expect(persistView({ store: bootStore([]).store, file: createViewFile() })).toBe(false);
 	});
 
 	it('the developer switches before a remote view arrives → their view stays', async () => {

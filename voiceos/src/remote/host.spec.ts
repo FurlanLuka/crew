@@ -49,7 +49,6 @@ const createHost = ({
 			stdout: [args.join(' '), ...(options?.stdin ? [`< ${options.stdin}`] : [])].join(' '),
 			stderr: '',
 		}),
-		readGitHead: async () => 'abc123',
 		readMedia: (name) => (name === 'shot.png' ? PNG : null),
 		restoreHistory: async () => undefined,
 		now: () => clock.now,
@@ -194,7 +193,7 @@ describe('RemoteHost', () => {
 		expect(kinds.slice(1)).toEqual(['media', 'image', 'image', 'turn_ended']);
 		expect(main.received.at(-1)).toMatchObject({
 			type: 'input',
-			input: { type: 'turn_ended', head: 'abc123', turnId: expect.stringMatching(/-1$/) },
+			input: { type: 'turn_ended', turnId: expect.stringMatching(/-1$/) },
 		});
 	});
 

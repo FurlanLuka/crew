@@ -243,6 +243,7 @@ export const createFixtureState = (context: FixtureContext = {}, now = Date.now(
 			return [ref, { ...session, label: toLocalRef(ref) }];
 		}),
 	);
+
 	return {
 		...createInitialState(),
 		sessions,

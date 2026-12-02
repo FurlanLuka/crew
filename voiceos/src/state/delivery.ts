@@ -226,7 +226,9 @@ export type Delivery = 'send' | 'aside';
 // A working session, or one waiting on a plan or permission, answers "by the way" aside: the work is
 // not disturbed and the ask keeps waiting. Anything else is a message.
 export const decideDelivery = ({ status, utterance }: DecideDeliveryParams): Delivery =>
-	(status === 'running' || status === 'blocked') && ASIDE_PATTERN.test(utterance) ? 'aside' : 'send';
+	(status === 'running' || status === 'blocked') && ASIDE_PATTERN.test(utterance)
+		? 'aside'
+		: 'send';
 
 interface SendFirstParams {
 	state: State;

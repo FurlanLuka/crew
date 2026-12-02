@@ -51,11 +51,8 @@ describe('routeEffect', () => {
 		expect(routeEffect(effect)).toEqual({ kind: 'local', effect });
 	});
 
-	it('speech and dev work stay with the main', () => {
+	it('dev work stays with the main', () => {
 		expect(routeEffect({ type: 'dev', ref: 'vm1:store/main', action: 'start' })).toEqual({
-			kind: 'other',
-		});
-		expect(routeEffect({ type: 'drop_speech', ref: 'vm1:store/main', before: 1 })).toEqual({
 			kind: 'other',
 		});
 	});
