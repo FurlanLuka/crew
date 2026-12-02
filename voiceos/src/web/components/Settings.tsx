@@ -1,30 +1,24 @@
-// Voice OS settings (the gear): one page with a side menu — your phone, how this tab listens, voice
-// off, the two keys, Discord, the names you gave sessions, the machines, and whether crew opens into
-// Voice OS.
+// Voice OS settings (the gear): one page with a side menu — your phone, the dictation key, Discord,
+// the names you gave sessions, the machines, and whether crew opens into Voice OS.
 import { type FormEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { MachineStatus, State } from '../../shared/protocol.js';
 import { readAlwaysVoice, writeAlwaysVoice } from '../home/prefs.js';
-import { INPUT_MODES, type InputMode } from '../listen-mode.js';
-import { IS_PHONE, IS_PHONE_LINK } from '../phone.js';
+import { isKeyMissing, type KeyName } from '../keys.js';
+import { IS_PHONE_LINK } from '../phone.js';
 import { isOk, readCrewLine, runCrew, useCrew } from '../setup/api.js';
 import type { Dispatch } from '../types.js';
-import { isKeyMissing, type KeyName } from './BeforeYouTalk.js';
-import { MODE_COPY, PHONE_DESCRIPTIONS } from './ModeMenu.js';
 import { RenameSession } from './RenameSession.js';
 import { YourPhone } from './YourPhone.js';
 
 interface SettingsProps {
 	state: State;
 	dispatch: Dispatch;
-	listenMode: InputMode;
-	onListenMode: (mode: InputMode) => void;
 	onSetUpMachine: (machine: string) => void;
 }
 
 const KEYS: { name: KeyName; title: string; what: string }[] = [
-	{ name: 'soniox', title: 'Soniox', what: 'speech in and out' },
-	{ name: 'anthropic', title: 'Anthropic', what: 'works out which session your words are for' },
+	{ name: 'soniox', title: 'Soniox', what: 'dictation: your words, as text in the box' },
 ];
 
 const MACHINE_WORDS: Record<MachineStatus, string> = {
@@ -81,7 +75,7 @@ const KeyRow = ({
 							type="password"
 							autoComplete="off"
 							aria-label={`${title} key`}
-							placeholder={name === 'anthropic' ? 'sk-ant-…' : 'Soniox API key'}
+							placeholder="Soniox API key"
 							value={value}
 							onChange={(event) => setValue(event.target.value)}
 						/>
@@ -102,6 +96,11 @@ const KeyRow = ({
 		</div>
 	);
 };
+
+// crew server discord status --json: whether a bot is set up to post with.
+interface DiscordStatus {
+	set_up: boolean;
+}
 
 // crew server discord channels --json: where a message can go.
 interface DiscordChannelRow {
@@ -176,16 +175,19 @@ const MessagesChannel = () => {
 	);
 };
 
-const DiscordSection = ({ state }: { state: State }) => {
+const DiscordSection = () => {
+	const status = useCrew<DiscordStatus>(LOCAL_MACHINE, { type: 'discord_status' });
 	const [line, setLine] = useState<string | null>(null);
 	const [isConfirming, setIsConfirming] = useState(false);
-	const discord = state.discord;
+	const lead = (
+		<p className="vs-lead">Sessions post messages and files to your Discord when you ask them.</p>
+	);
 
-	if (!discord) {
+	if (status.data && !status.data.set_up) {
 		return (
 			<div className="vs-sec" id="vs-discord">
 				<h2>Discord</h2>
-				<p className="vs-lead">Talk to Voice OS from a private voice channel, on your phone.</p>
+				{lead}
 				<div className="box">
 					<div className="box-row">
 						<span className="dot ring" />
@@ -196,8 +198,8 @@ const DiscordSection = ({ state }: { state: State }) => {
 					</div>
 				</div>
 				<p className="vs-note">
-					Four steps: make a private server with a voice channel, create a bot in Discord's
-					developer portal, invite it with View Channel, Connect and Speak, then run{' '}
+					Four steps: make a private server with a channel, create a bot in Discord's developer
+					portal, invite it with View Channel, Send Messages and Attach Files, then run{' '}
 					<code>crew server discord setup</code> in a terminal and paste its token.
 				</p>
 			</div>
@@ -208,21 +210,19 @@ const DiscordSection = ({ state }: { state: State }) => {
 		const reply = await runCrew(LOCAL_MACHINE, { type: 'discord_off' });
 		setIsConfirming(false);
 		setLine(readCrewLine(reply) || (isOk(reply) ? 'Discord turned off.' : 'Not turned off.'));
+		status.refresh();
 	};
 
 	return (
 		<div className="vs-sec" id="vs-discord">
 			<h2>Discord</h2>
-			<p className="vs-lead">Talk to Voice OS from a private voice channel, on your phone.</p>
+			{lead}
 			<div className="box">
 				<div className="box-row">
-					<span className={`dot ${discord.isConnected ? 'ok' : 'run'}`} />
+					<span className={`dot ${status.data ? 'ok' : 'run'}`} />
 					<span className="sub">
-						<b>{discord.isConnected ? 'Connected' : 'Connecting'}</b>
-						<span className="m">
-							{discord.channelName} ·{' '}
-							{discord.isOwnerIn ? "you're in the channel" : 'only your voice is heard'}
-						</span>
+						<b>{status.data ? 'Set up' : 'Checking'}</b>
+						<span className="m">crew server discord send posts there</span>
 					</span>
 					<span className="row-actions">
 						{isConfirming ? (
@@ -259,13 +259,9 @@ const NamesSection = ({ state, dispatch }: { state: State; dispatch: Dispatch })
 	return (
 		<div className="vs-sec" id="vs-names">
 			<h2>Names</h2>
-			<p className="vs-lead">
-				What you call a session out loud. A name replaces the ref everywhere.
-			</p>
+			<p className="vs-lead">What you call a session. A name replaces the ref everywhere.</p>
 			{names.length === 0 ? (
-				<p className="vs-note">
-					No names yet. Rename a session from its page, or say “call checkout payments”.
-				</p>
+				<p className="vs-note">No names yet. Rename a session from its page.</p>
 			) : (
 				<div className="box">
 					{names.map(([ref, name]) => (
@@ -307,8 +303,6 @@ const NamesSection = ({ state, dispatch }: { state: State; dispatch: Dispatch })
 // The side menu: each entry scrolls to its section on the one page, so nothing is hidden behind it.
 const SECTIONS = [
 	{ id: 'vs-phone', title: 'Your phone' },
-	{ id: 'vs-listening', title: 'Listening' },
-	{ id: 'vs-voice', title: 'Voice' },
 	{ id: 'vs-keys', title: 'Keys' },
 	{ id: 'vs-discord', title: 'Discord' },
 	{ id: 'vs-names', title: 'Names' },
@@ -319,8 +313,6 @@ const SECTIONS = [
 export const Settings = ({
 	state,
 	dispatch,
-	listenMode,
-	onListenMode,
 	onSetUpMachine,
 }: SettingsProps) => {
 	const [isAlwaysVoice, setIsAlwaysVoice] = useState(readAlwaysVoice);
@@ -382,74 +374,6 @@ export const Settings = ({
 			</nav>
 			<div className="vs-set">
 				<YourPhone isPhoneLink={IS_PHONE_LINK} />
-				<div className="vs-sec" id="vs-listening">
-					<h2>Listening</h2>
-					<p className="vs-lead">
-						How your turn starts and ends. The menu in the voice bar sets the same thing.
-					</p>
-					<div className="vs-modes">
-						{INPUT_MODES.map((mode) => (
-							<button
-								key={mode}
-								type="button"
-								className="vs-mode"
-								aria-pressed={listenMode === mode}
-								onClick={() => onListenMode(mode)}
-							>
-								<b>{MODE_COPY[mode].name}</b>
-								<span>{(IS_PHONE && PHONE_DESCRIPTIONS[mode]) || MODE_COPY[mode].description}</span>
-							</button>
-						))}
-					</div>
-				</div>
-				<div className="vs-sec" id="vs-voice">
-					<h2>Voice</h2>
-					<p className="vs-lead">
-						Turn every voice thing off at once, or only its spoken replies. Typing keeps working.
-					</p>
-					<div className="box">
-						<div className="box-row">
-							<span className={`dot ${state.voiceOff ? '' : 'ok'}`} />
-							<span className="sub">
-								<b>{state.voiceOff ? 'Voice is off' : 'Voice is on'}</b>
-								<span className="m">
-									{state.voiceOff
-										? 'Nothing listens or speaks. Discord’s bot is out of its channel.'
-										: IS_PHONE
-											? 'Voice OS listens and speaks.'
-											: 'Also in the top bar: click “voice”.'}
-								</span>
-							</span>
-							<button
-								type="button"
-								className="btn"
-								onClick={() => dispatch({ type: 'set_voice_off', voiceOff: !state.voiceOff })}
-							>
-								{state.voiceOff ? 'Turn voice on' : 'Mute voice'}
-							</button>
-						</div>
-						<div className="box-row" data-setting="speech">
-							<span className={`dot ${state.speechOff || state.voiceOff ? '' : 'ok'}`} />
-							<span className="sub">
-								<b>{state.speechOff ? 'Spoken replies are off' : 'Spoken replies are on'}</b>
-								<span className="m">
-									{state.voiceOff
-										? 'Voice is off, so nothing is spoken.'
-										: state.speechOff
-											? 'Voice OS still listens; its answers show on screen, never aloud.'
-											: 'Voice OS reads its answers aloud.'}
-								</span>
-							</span>
-							<button
-								type="button"
-								className="btn"
-								onClick={() => dispatch({ type: 'set_speech_off', speechOff: !state.speechOff })}
-							>
-								{state.speechOff ? 'Turn on' : 'Turn off'}
-							</button>
-						</div>
-					</div>
-				</div>
 				<div className="vs-sec" id="vs-keys">
 					<h2>Keys</h2>
 					<p className="vs-lead">
@@ -461,7 +385,7 @@ export const Settings = ({
 						))}
 					</div>
 				</div>
-				<DiscordSection state={state} />
+				<DiscordSection />
 				<NamesSection state={state} dispatch={dispatch} />
 				<div className="vs-sec" id="vs-machines">
 					<h2>Machines</h2>

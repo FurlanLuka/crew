@@ -32,8 +32,6 @@ export interface MicEvents {
 	onStop: () => void;
 }
 
-export type MicMode = 'raw' | 'handsFree';
-
 interface Device {
 	stream: MediaStream;
 	context: AudioContext;
@@ -46,12 +44,11 @@ export interface MicConstraints {
 	autoGainControl: false;
 }
 
-// A desktop opens the mic raw like Soniox's own SDK (call processing smears consonants), echo
-// cancelling only hands-free. A phone's speaker sits next to its mic: cancelling and noise
-// suppression on in every mode.
-export const readMicConstraints = (mode: MicMode, isPhone: boolean): MicConstraints => ({
+// A desktop opens the mic raw like Soniox's own SDK (call processing smears consonants). A phone is
+// held in a room's noise, next to its own speaker: cancelling and noise suppression on.
+export const readMicConstraints = (isPhone: boolean): MicConstraints => ({
 	channelCount: 1,
-	echoCancellation: isPhone || mode === 'handsFree',
+	echoCancellation: isPhone,
 	noiseSuppression: isPhone,
 	autoGainControl: false,
 });
@@ -60,7 +57,6 @@ export class Mic {
 	private buffer: PttBuffer | null = null;
 	private opening: Promise<number> | null = null;
 	private device: Device | null = null;
-	private mode: MicMode = 'raw';
 	private generation = 0;
 
 	constructor(private events: MicEvents) {}
@@ -70,24 +66,18 @@ export class Mic {
 		return this.buffer?.isTalking ?? false;
 	}
 
-	ensure(mode: MicMode = 'raw'): Promise<number> {
-		if (this.opening && this.mode !== mode) {
-			this.close();
-		}
-
-		this.mode = mode;
-
+	ensure(): Promise<number> {
 		if (!this.opening) {
-			const constraints = readMicConstraints(mode, IS_PHONE);
-			clientLog('info', 'mic', 'ensure start', { mode });
-			this.opening = this.open(mode, constraints).then(
+			const constraints = readMicConstraints(IS_PHONE);
+			clientLog('info', 'mic', 'ensure start');
+			this.opening = this.open(constraints).then(
 				(sampleRate) => {
-					clientLog('info', 'mic', 'ensure open', { mode, sampleRate, ...constraints });
+					clientLog('info', 'mic', 'ensure open', { sampleRate, ...constraints });
 
 					return sampleRate;
 				},
 				(error: unknown) => {
-					clientLog('warn', 'mic', 'ensure failed', { mode, ...describeError(error) });
+					clientLog('warn', 'mic', 'ensure failed', describeError(error));
 					this.opening = null;
 					throw error;
 				},
@@ -106,22 +96,6 @@ export class Mic {
 				// Still suspended: the next gesture tries again.
 			});
 		}
-	}
-
-	listen(begin: () => void): void {
-		if (!this.buffer) {
-			return;
-		}
-
-		if (this.buffer.listen().shouldStopFirst) {
-			this.events.onStop();
-		}
-
-		begin();
-	}
-
-	unlisten(): void {
-		this.buffer?.unlisten();
 	}
 
 	close(): void {
@@ -163,7 +137,7 @@ export class Mic {
 	// Not async on purpose: getUserMedia and the AudioContext must start in the caller's own turn,
 	// inside the press, before anything awaits — iOS asks for the mic and starts audio only from a
 	// gesture, and a press that awaited first is no longer one.
-	private open(mode: MicMode, constraints: MicConstraints): Promise<number> {
+	private open(constraints: MicConstraints): Promise<number> {
 		const generation = this.generation;
 
 		if (!navigator.mediaDevices?.getUserMedia) {
@@ -180,14 +154,13 @@ export class Mic {
 			// Resumed by the next press (wake).
 		});
 
-		return this.connect(streaming, context, generation, mode);
+		return this.connect(streaming, context, generation);
 	}
 
 	private async connect(
 		streaming: Promise<MediaStream>,
 		context: AudioContext,
 		generation: number,
-		mode: MicMode,
 	): Promise<number> {
 		let stream: MediaStream;
 
@@ -234,7 +207,7 @@ export class Mic {
 
 		source.connect(node);
 		this.buffer = buffer;
-		console.info('[mic] open', { sampleRate: context.sampleRate, mode });
+		console.info('[mic] open', { sampleRate: context.sampleRate });
 
 		return context.sampleRate;
 	}

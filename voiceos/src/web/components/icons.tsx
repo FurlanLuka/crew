@@ -46,20 +46,18 @@ export const PencilIcon = () => (
 	</svg>
 );
 
-// Voice OS's spoken line: a still waveform, so the caption reads as something said aloud.
-export const WaveIcon = () => (
+// The box's mic: a dictation's words land in the box.
+export const MicIcon = () => (
 	<svg
-		className="wave-icon"
-		width="14"
-		height="12"
-		viewBox="0 0 14 12"
-		fill="currentColor"
+		width="16"
+		height="16"
+		viewBox="0 0 16 16"
+		fill="none"
+		stroke="currentColor"
+		strokeWidth="1.5"
 		aria-hidden="true"
 	>
-		<rect x="0" y="4" width="2" height="4" rx="1" />
-		<rect x="3" y="2" width="2" height="8" rx="1" />
-		<rect x="6" y="0" width="2" height="12" rx="1" />
-		<rect x="9" y="3" width="2" height="6" rx="1" />
-		<rect x="12" y="5" width="2" height="2" rx="1" />
+		<rect x="6" y="2" width="4" height="8" rx="2" />
+		<path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14" />
 	</svg>
 );

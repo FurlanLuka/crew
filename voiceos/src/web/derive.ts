@@ -167,33 +167,6 @@ export const classifyDiffLine = (line: string): 'add' | 'del' | 'h' | 'ctx' => {
 	return 'ctx';
 };
 
-export const formatDidLine = (did: string): string => {
-	const isFailed = did.endsWith(' (failed)');
-	const line = isFailed ? did.slice(0, -' (failed)'.length) : did;
-	const [name = '', ...rest] = line.split(' ');
-	const tail = rest.join(' ');
-	const readableByName: Record<string, string> = {
-		forward: `forwarded ${tail}`,
-		send_to: `sent to ${tail}`,
-		switch_view:
-			tail === 'mission control' || tail === 'active' ? 'went to Active' : `opened ${tail}`,
-		activate: `activated ${tail}`,
-		// No ref: the session that was on screen.
-		deactivate: `deactivated ${tail || 'this session'}`,
-		crew_dev: `dev servers: ${tail}`,
-		answer: `answered ${tail}`,
-		interrupt: `stopped ${tail}'s turn`,
-		mute: 'went quiet',
-		dev_offer: `${rest[0] === 'accepted' ? 'accepted' : 'declined'} the fix offer`,
-		allow_denied: `allowed ${tail} once`,
-		debug_note: `noted for debugging ${tail}`,
-		note: `noted ${tail}`,
-		hands_free: `listening: ${tail || 'changed'}`,
-	};
-
-	return `${readableByName[name] ?? line}${isFailed ? ' — failed' : ''}`;
-};
-
 // A sub-agent's transcript, by the Agent call that started it: its row in the history opens it.
 export const findRunFor = (
 	session: Pick<Session, 'subagentRuns'>,

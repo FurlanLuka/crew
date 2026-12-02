@@ -84,34 +84,4 @@ describe('PttBuffer', () => {
 		expect(buffer.press({ withPreRoll: false }).preRoll).toEqual([]);
 		expect(readIds(buffer.push(createChunk(5)).send)).toEqual([5]);
 	});
-
-	it('listening → every chunk sent, no pre-roll kept; off → idle again', () => {
-		const buffer = new PttBuffer(1000);
-
-		for (let i = 1; i <= 3; i++) {
-			buffer.push(createChunk(i));
-		}
-
-		expect(buffer.listen()).toEqual({ shouldStopFirst: false });
-		expect(readIds(buffer.push(createChunk(4)).send)).toEqual([4]);
-		expect(readIds(buffer.push(createChunk(5)).send)).toEqual([5]);
-		buffer.unlisten();
-		expect(buffer.push(createChunk(6)).send).toEqual([]);
-		expect(readIds(buffer.press().preRoll)).toEqual([6]);
-	});
-
-	it('a press while listening → ignored: no pre-roll, the stream stays hands-free', () => {
-		const buffer = new PttBuffer(1000);
-		buffer.listen();
-		expect(buffer.press()).toEqual({ preRoll: [], shouldStopFirst: false });
-		buffer.release();
-		expect(buffer.push(createChunk(1))).toEqual({ send: [createChunk(1)], shouldStop: false });
-	});
-
-	it('hands-free on during a press tail → that press ends first', () => {
-		const buffer = new PttBuffer(1000);
-		buffer.press();
-		buffer.release();
-		expect(buffer.listen()).toEqual({ shouldStopFirst: true });
-	});
 });

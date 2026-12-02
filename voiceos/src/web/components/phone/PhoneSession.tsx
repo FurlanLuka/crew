@@ -7,7 +7,7 @@ import { isActive } from '../../../shared/active.js';
 import { baseRef, isTaskRef } from '../../../shared/machine-ref.js';
 import type { ClientMessage, Session, State } from '../../../shared/protocol.js';
 import { readLabel } from '../../../state/helpers.js';
-import { readScreenAsk, readScreenDenial } from '../../moments.js';
+import { readScreenAsk, readScreenDenial } from '../../screen-asks.js';
 import type { Dispatch } from '../../types.js';
 import { useNow } from '../../use-now.js';
 import { readTask } from '../../workstream.js';

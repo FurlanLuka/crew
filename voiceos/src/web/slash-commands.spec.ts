@@ -52,9 +52,7 @@ describe('filterCommands', () => {
 
 	it('no session on screen: only the Voice OS commands that need none', () => {
 		expect(filterCommands('', [], false).map((entry) => entry.name)).toEqual([
-			'mute',
-			'unmute',
-			'voice',
+			'debug',
 			'update',
 			'restart',
 		]);
@@ -76,10 +74,8 @@ describe('parseVoiceOsCommand', () => {
 		['/mode', { kind: 'usage', text: 'Say which mode: /mode auto, plan, ask or skip.' }],
 		['/mode bypass', { kind: 'usage', text: 'Say which mode: /mode auto, plan, ask or skip.' }],
 		['/stop', { kind: 'stop' }],
-		['/mute', { kind: 'mute', isMuted: true }],
-		['/unmute', { kind: 'mute', isMuted: false }],
-		['/voice off', { kind: 'voice', isOff: true }],
-		['/voice loud', { kind: 'usage', text: '/voice off or /voice on.' }],
+		['/debug it asked twice', { kind: 'debug', text: 'it asked twice' }],
+		['/debug', { kind: 'usage', text: 'Say what went wrong: /debug it asked twice.' }],
 		['/update', { kind: 'update' }],
 		['/restart', { kind: 'restart' }],
 	])('%p → %p', (text, action) => expect(parseVoiceOsCommand(text, true)).toEqual(action as never));
@@ -148,25 +144,11 @@ describe('planSlash', () => {
 		],
 		[{ kind: 'stop' }, null, { messages: [], line: null, crew: null }],
 		[
-			{ kind: 'mute', isMuted: true },
+			{ kind: 'debug', text: 'it asked twice' },
 			null,
 			{
-				messages: [{ type: 'mute', isMuted: true }],
-				line: { text: 'Muted: only what needs you is said.' },
-				crew: null,
-			},
-		],
-		[
-			{ kind: 'mute', isMuted: false },
-			null,
-			{ messages: [{ type: 'mute', isMuted: false }], line: { text: 'Unmuted.' }, crew: null },
-		],
-		[
-			{ kind: 'voice', isOff: true },
-			null,
-			{
-				messages: [act({ type: 'set_voice_off', voiceOff: true })] as never,
-				line: { text: 'Voice is off.' },
+				messages: [act({ type: 'save_debug_note', text: 'it asked twice' })] as never,
+				line: { text: 'Debug note saved (crew server debug-notes).' },
 				crew: null,
 			},
 		],

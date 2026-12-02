@@ -1,8 +1,8 @@
 // Voice OS on a phone: the same state, components and tokens as the desktop, arranged for a narrow
 // touch screen — Home as a list of workstreams, a top bar with back, the name and ⋯ instead of the tab
-// strip, a session that is only its conversation, and one bar for every listening mode. Screens slide
-// by depth and go back with a swipe or the phone's back. The view is still the server's, shared with
-// every tab: words said here go to the session on screen. ⋯ is this page's alone.
+// strip, a session that is only its conversation, and one bar to type or dictate. Screens slide by
+// depth and go back with a swipe or the phone's back. The view is still the server's, shared with
+// every tab: words typed here go to the session on screen. ⋯ is this page's alone.
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { isTaskRef } from '../../../shared/machine-ref.js';
 import type { ClientMessage, State } from '../../../shared/protocol.js';
@@ -15,7 +15,7 @@ import { usePhoneHistory } from '../../use-phone-history.js';
 import { usePhoneTransition } from '../../use-phone-transition.js';
 import { usePhoneViewport } from '../../use-phone-viewport.js';
 import { type BackResult, useSwipeBack } from '../../use-swipe-back.js';
-import type { VoiceInput } from '../../use-voice-input.js';
+import type { Dictation } from '../../use-dictation.js';
 import { Activate } from '../Activate.js';
 import { Settings } from '../Settings.js';
 import { InstallGuide } from './InstallGuide.js';
@@ -28,10 +28,9 @@ interface PhoneVoiceOSProps {
 	state: State;
 	dispatch: Dispatch;
 	send: (message: ClientMessage) => void;
-	voice: VoiceInput;
-	isAwake: boolean;
+	dictation: Dictation;
 	keptDictation: KeptDictation | null;
-	// Voice OS's notices (connection, a held-back link, the mic, keys): the same on every layout.
+	// Voice OS's notices (connection, the mic, the dictation key, machines): the same on every layout.
 	notices: ReactNode;
 	// A phone's link opened in the browser: the install guide, until it is saved or waved away.
 	isInstallShown: boolean;
@@ -44,8 +43,7 @@ export const PhoneVoiceOS = ({
 	state: serverState,
 	dispatch: serverDispatch,
 	send,
-	voice,
-	isAwake,
+	dictation,
 	keptDictation,
 	notices,
 	isInstallShown,
@@ -167,25 +165,13 @@ export const PhoneVoiceOS = ({
 							onSetUpMachine={onSetUp}
 						/>
 					) : view.kind === 'settings' ? (
-						<Settings
-							state={state}
-							dispatch={dispatch}
-							listenMode={voice.listenMode}
-							onListenMode={voice.chooseMode}
-							onSetUpMachine={onSetUp}
-						/>
+						<Settings state={state} dispatch={dispatch} onSetUpMachine={onSetUp} />
 					) : (
 						<PhoneHome state={state} dispatch={dispatch} />
 					)}
 				</main>
 			</div>
-			<PhoneBar
-				state={state}
-				voice={voice}
-				isAwake={isAwake}
-				keptDictation={keptDictation}
-				send={send}
-			/>
+			<PhoneBar state={state} dictation={dictation} keptDictation={keptDictation} send={send} />
 		</div>
 	);
 };

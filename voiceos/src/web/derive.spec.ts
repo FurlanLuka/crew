@@ -8,8 +8,6 @@ import type {
 	SubagentRun,
 } from '../shared/protocol.js';
 import { createInitialState, createSession } from '../state/reducer.js';
-import { findCurrentAsk, describeRouteChip } from '../shared/route-chip.js';
-import { isRemembered, VOICE_MEMORY_MS } from '../shared/protocol.js';
 
 import {
 	describeRunStatus,
@@ -18,7 +16,6 @@ import {
 	splitRunReport,
 	readRefTitle,
 	describeMissingActive,
-	formatDidLine,
 	readLastLine,
 	describeSessionBadge,
 	describePeerCard,
@@ -30,7 +27,6 @@ import {
 	SESSION_COLORS,
 	classifyDiffLine,
 } from './derive.js';
-import { describeToolCall } from '../tools/call-lines.js';
 
 const createTestSession = (patch: Partial<Session> = {}): Session => ({
 	...createSession({
@@ -141,9 +137,9 @@ describe('readLastLine', () => {
 	it('streaming draft wins', () =>
 		expect(lastLineOf(createTestSession({ draft: 'Typing…' }))).toBe('Typing…'));
 
-	it('a draft shows without its spoken line, closed or still streaming', () => {
+	it('a draft shows its spoken line first, never the tag, closed or still streaming', () => {
 		expect(lastLineOf(createTestSession({ draft: '<spoken>Tests pass.</spoken>\nAll 40' }))).toBe(
-			'All 40',
+			'Tests pass.\nAll 40',
 		);
 		expect(
 			lastLineOf(
@@ -152,7 +148,7 @@ describe('readLastLine', () => {
 					stream: [{ id: 't', at: 1, kind: 'text', text: 'Earlier reply.' }],
 				}),
 			),
-		).toBe('Earlier reply.');
+		).toBe('Tests pa');
 	});
 	it('a Markdown reply → its words, without the signs', () =>
 		expect(
@@ -166,32 +162,6 @@ describe('readLastLine', () => {
 		expect(lastLineOf(createTestSession())).toContain('activate store/main'));
 });
 
-describe('findCurrentAsk', () => {
-	it('viewing a session → its ask first even if another is older', () => {
-		const state: State = {
-			...createInitialState(),
-			view: { kind: 'session', ref: 'b/x' },
-			asks: [createTestAsk('1', 'a/x'), createTestAsk('2', 'b/x')],
-		};
-		expect(findCurrentAsk(state)?.id).toBe('2');
-	});
-	it("viewing a session → never another session's ask", () => {
-		const state: State = {
-			...createInitialState(),
-			view: { kind: 'session', ref: 'b/x' },
-			asks: [createTestAsk('1', 'a/x')],
-		};
-		expect(findCurrentAsk(state)).toBeNull();
-	});
-	it('no session on screen → oldest ask anywhere', () => {
-		expect(
-			findCurrentAsk({
-				...createInitialState(),
-				asks: [createTestAsk('1', 'a/x'), createTestAsk('2', 'b/x')],
-			})?.id,
-		).toBe('1');
-	});
-});
 
 const createTestMachine = (status: MachineStatus): Machine => ({
 	id: 'vm1',
@@ -260,170 +230,6 @@ describe('classifyDiffLine', () => {
 			'del',
 			'ctx',
 		]));
-});
-
-describe('formatDidLine', () => {
-	it.each([
-		['forward store/main: run the tests', 'forwarded store/main: run the tests'],
-		['switch_view mission control', 'went to Active'],
-		['switch_view store/wrk1', 'opened store/wrk1'],
-		['switch_view active', 'went to Active'],
-		['activate vm1:store/main', 'activated vm1:store/main'],
-		['deactivate store/main', 'deactivated store/main'],
-		['deactivate', 'deactivated this session'],
-		['answer yes store/main', 'answered yes store/main'],
-		['dev_offer accepted', 'accepted the fix offer'],
-		['dev_offer declined', 'declined the fix offer'],
-		['mute', 'went quiet'],
-		['hands_free push', 'listening: push'],
-		['debug_note "it re-asked"', 'noted for debugging "it re-asked"'],
-		['note "try a tone"', 'noted "try a tone"'],
-		['deactivate store/main (failed)', 'deactivated store/main — failed'],
-		['something_new x', 'something_new x'],
-	])('%p → %p', (did, text) => expect(formatDidLine(did)).toBe(text));
-});
-
-describe('describeRouteChip', () => {
-	const showScreen = (state: State, ref: string | null): State => ({
-		...state,
-		view: ref ? { kind: 'session', ref } : { kind: 'active' },
-	});
-	const createBaseState = (): State => ({
-		...createInitialState(),
-		sessions: {
-			'store/main': createTestSession(),
-			'store/wrk1': createTestSession({ ref: 'store/wrk1', label: 'store/wrk1' }),
-		},
-		order: ['store/main', 'store/wrk1'],
-		active: ['store/main', 'store/wrk1'],
-	});
-
-	it('nothing pending → Voice OS decides, spoken or typed off a session', () => {
-		expect(describeRouteChip(showScreen(createBaseState(), null))).toEqual({
-			label: '→ Voice OS',
-			isAnswering: false,
-			isForKernel: true,
-		});
-		expect(describeRouteChip(showScreen(createBaseState(), 'store/main'))).toEqual({
-			label: '→ Voice OS',
-			isAnswering: false,
-			isForKernel: true,
-		});
-		expect(
-			describeRouteChip(showScreen(createBaseState(), null), { draft: 'run the tests' })
-				.isForKernel,
-		).toBe(true);
-	});
-	it("typed into a session's own box → that session; addressed to another → Voice OS decides", () => {
-		expect(
-			describeRouteChip(showScreen(createBaseState(), 'store/main'), { draft: 'run the tests' })
-				.label,
-		).toBe('→ store/main');
-		expect(
-			describeRouteChip(showScreen(createBaseState(), 'store/main'), {
-				draft: 'store/wrk1, run the tests',
-			}).label,
-		).toBe('→ Voice OS');
-		expect(
-			describeRouteChip(showScreen(createBaseState(), 'store/main'), {
-				draft: 'store/main, run the tests',
-			}).label,
-		).toBe('→ store/main');
-		expect(
-			describeRouteChip(showScreen(createBaseState(), 'store/main'), {
-				draft: 'well, run the tests',
-			}).label,
-		).toBe('→ store/main');
-	});
-	it("an ask is pending → answering it, the screen's own first", () => {
-		const withAsks = {
-			...showScreen(createBaseState(), 'store/main'),
-			asks: [createTestAsk('a', 'store/wrk1'), createTestAsk('b', 'store/main')],
-		};
-		expect(describeRouteChip(withAsks).label).toBe('answering store/main');
-		expect(describeRouteChip(showScreen(withAsks, null)).label).toBe('answering store/wrk1');
-	});
-});
-
-describe("routeChip: typing beats another session's ask", () => {
-	const createBaseState = (): State => ({
-		...createInitialState(),
-		sessions: {
-			'store/main': createTestSession(),
-			'store/wrk1': createTestSession({ ref: 'store/wrk1', label: 'store/wrk1' }),
-		},
-		order: ['store/main', 'store/wrk1'],
-		active: ['store/main', 'store/wrk1'],
-		view: { kind: 'session', ref: 'store/main' },
-	});
-
-	it('another session waits, typing here → this session (the router sends it here)', () =>
-		expect(
-			describeRouteChip(
-				{ ...createBaseState(), asks: [createTestAsk('p', 'store/wrk1')] },
-				{ draft: 'run the tests' },
-			).label,
-		).toBe('→ store/main'));
-	it('same, nothing typed → Voice OS: that ask waits for a switch there', () =>
-		expect(
-			describeRouteChip({ ...createBaseState(), asks: [createTestAsk('p', 'store/wrk1')] }).label,
-		).toBe('→ Voice OS'));
-	it('this session waits, typing "yes" → answering it', () =>
-		expect(
-			describeRouteChip(
-				{ ...createBaseState(), asks: [createTestAsk('p', 'store/main')] },
-				{ draft: 'yes' },
-			).label,
-		).toBe('answering store/main'));
-});
-
-describe('formatDidLine reads what describeToolCall writes', () => {
-	it.each([
-		[
-			{
-				name: 'answer',
-				input: { ref: 'store/main', decision: 'no', text: 'use a branch' },
-				ok: true,
-			},
-			'answered no store/main "use a branch"',
-		],
-		[{ name: 'interrupt', input: { ref: 'store/main' }, ok: true }, "stopped store/main's turn"],
-		[
-			{ name: 'crew_dev', input: { ref: 'store/main', action: 'restart' }, ok: true },
-			'dev servers: restart store/main',
-		],
-		[
-			{ name: 'forward', input: { text: 'Run the tests.' }, ok: true },
-			'forwarded "Run the tests."',
-		],
-		[{ name: 'dev_offer', input: { accept: false }, ok: true }, 'declined the fix offer'],
-		[
-			{ name: 'debug_note', input: { text: 'it re-asked' }, ok: true },
-			'noted for debugging "it re-asked"',
-		],
-		[
-			{ name: 'deactivate', input: { ref: 'store/main' }, ok: false },
-			'deactivated store/main — failed',
-		],
-	])('%j → %p', (call, text) => expect(formatDidLine(describeToolCall(call) ?? '')).toBe(text));
-});
-
-describe('isRemembered', () => {
-	const now = 10 * VOICE_MEMORY_MS;
-	const createEntry = (ago: number, isIgnored = false) => ({
-		utterance: 'x',
-		did: [],
-		reply: '',
-		at: now - ago,
-		...(isIgnored ? { isIgnored: true as const } : {}),
-	});
-	it('fresh → remembered', () => expect(isRemembered(createEntry(0), now)).toBe(true));
-	it('exactly 30 minutes → remembered; a millisecond more → not', () => {
-		expect(isRemembered(createEntry(VOICE_MEMORY_MS), now)).toBe(true);
-		expect(isRemembered(createEntry(VOICE_MEMORY_MS + 1), now)).toBe(false);
-	});
-	it('words the kernel ignored are never remembered', () =>
-		expect(isRemembered(createEntry(0, true), now)).toBe(false));
 });
 
 describe('sub-agent transcripts', () => {

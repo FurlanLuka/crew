@@ -1,7 +1,7 @@
-/* The phone's bar (PhoneBar) and its listening-mode sheet: the mode on the left, the words in the
-   middle, the mode's one action on the right. Under .vo.phone like the rest of phone.css. */
+/* The phone's bar (PhoneBar): the words in the middle, send or the mic on the right, Discard and
+   Done while dictating. Under .vo.phone like the rest of phone.css. */
 
-/* The bar: mode left, words middle, the mode's one action right. Full width, under the stream. */
+/* The bar: words middle, one action right. Full width, under the stream. */
 .vo.phone .phone-bar {
 	padding: 6px 18px max(12px, env(safe-area-inset-bottom, 0px));
 	background: transparent;
@@ -32,7 +32,7 @@ html[data-keyboard] .vo.phone .phone-bar {
 	align-items: flex-end;
 	border-radius: 22px;
 }
-/* Holding or hearing: the outline brightens a little; nothing turns green. */
+/* Dictating: the outline brightens a little; nothing turns green. */
 .vo.phone .mbar.hot {
 	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
@@ -40,7 +40,7 @@ html[data-keyboard] .vo.phone .phone-bar {
 	padding-left: 14px;
 	justify-content: space-between;
 }
-.vo.phone .mbar .mode-btn,
+.vo.phone .mbar .discard-btn,
 .vo.phone .mbar .talk-btn,
 .vo.phone .mbar .send-btn {
 	width: 36px;
@@ -52,17 +52,21 @@ html[data-keyboard] .vo.phone .phone-bar {
 	border: 0;
 	padding: 0;
 }
-.vo.phone .mbar .mode-btn {
+.vo.phone .mbar .discard-btn {
 	background: var(--fill);
 	color: #fff;
 }
-.vo.phone .mbar .mode-btn svg {
-	width: 16px;
-	height: 16px;
+.vo.phone .mbar .discard-btn.armed {
+	width: auto;
+	padding: 0 12px;
+	color: var(--crit-text);
+	font: 600 13px var(--sys);
 }
-.vo.phone .mbar .mode-btn.open {
-	background: #fff;
-	color: #000;
+/* Done is a word, not an icon: it ends the dictation and sends nothing. */
+.vo.phone .mbar .send-btn:not(:has(svg)) {
+	width: auto;
+	padding: 0 14px;
+	font: 600 14px var(--sys);
 }
 .vo.phone .mbar .talk-btn,
 .vo.phone .mbar .send-btn {
@@ -72,17 +76,13 @@ html[data-keyboard] .vo.phone .phone-bar {
 .vo.phone .mbar .send-btn:disabled {
 	opacity: 0.45;
 }
-/* Held, not tapped: no selection, no callout, no scrolling the page from it. */
+/* Tapped: no selection or callout from a thumb that lingers. */
 .vo.phone .mbar .talk-btn {
-	touch-action: none;
 	user-select: none;
 	-webkit-user-select: none;
 	-webkit-touch-callout: none;
 }
-.vo.phone .mbar .talk-btn.live {
-	box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.14);
-}
-.vo.phone .mbar.tall .mode-btn,
+.vo.phone .mbar.tall .discard-btn,
 .vo.phone .mbar.tall .send-btn,
 .vo.phone .mbar.tall .talk-btn {
 	align-self: flex-end;
@@ -124,7 +124,7 @@ html[data-keyboard] .vo.phone .phone-bar {
 	font-size: 12px;
 }
 
-/* The listening modes, as a sheet over the conversation. */
+/* A sheet over the conversation (the queue's). */
 .vo.phone .mscrim {
 	position: fixed;
 	inset: 0;
@@ -137,19 +137,6 @@ html[data-keyboard] .vo.phone .phone-bar {
 	right: 10px;
 	bottom: calc(70px + max(12px, env(safe-area-inset-bottom, 0px)));
 	z-index: 41;
-}
-.vo.phone .msheet .mode-menu {
-	position: static;
-	width: auto;
-}
-.vo.phone .msheet .mode-item {
-	min-height: 58px;
-}
-.vo.phone .msheet .mode-name {
-	font-size: 15px;
-}
-.vo.phone .msheet .mode-desc {
-	font-size: 13.5px;
 }
 /* What to do about a refused microphone, above the bar it stops. */
 .vo.phone .phone-note.mic-help {

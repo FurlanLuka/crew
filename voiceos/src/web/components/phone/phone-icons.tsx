@@ -1,4 +1,4 @@
-// The phone layout's own drawings: back, ⋯, close, send, the hold mic, and the browser's Share and
+// The phone layout's own drawings: back, ⋯, send, close, the mic, and the browser's Share and
 // Add to Home Screen marks the install guide points at.
 export const BackIcon = () => (
 	<svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true">
@@ -30,6 +30,18 @@ export const SendIcon = () => (
 			strokeWidth="2.6"
 			strokeLinecap="round"
 			strokeLinejoin="round"
+		/>
+	</svg>
+);
+
+export const CloseIcon = () => (
+	<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+		<path
+			d="M6 6l12 12M18 6 6 18"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2.6"
+			strokeLinecap="round"
 		/>
 	</svg>
 );

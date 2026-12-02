@@ -19,30 +19,7 @@ import {
 	viewKey,
 } from './router.js';
 import { SetupShell } from './setup/SetupShell.js';
-import { useConnection, type OpenRequest } from './use-connection.js';
-import { useSpeechPlayer } from './use-speech-player.js';
-
-// "Open the doc" by voice: a new tab when the browser allows it; a phone, or any browser that
-// wants a tap first, gets a banner to tap instead.
-const useOpenRequest = (request: OpenRequest | null): OpenRequest | null => {
-	const [blocked, setBlocked] = useState<OpenRequest | null>(null);
-
-	useEffect(() => {
-		if (!request) {
-			return;
-		}
-
-		const opened = window.open(request.url, '_blank');
-
-		if (opened) {
-			opened.opener = null;
-		}
-
-		setBlocked(opened ? null : request);
-	}, [request]);
-
-	return blocked;
-};
+import { useConnection } from './use-connection.js';
 
 // Read once: a fresh load of / is the only place the opening plays and "Always open Voice OS" applies.
 const FIRST_ROUTE = matchRoute(location.pathname, location.search);
@@ -72,62 +49,29 @@ const useIsLate = (isWaiting: boolean, ms: number): boolean => {
 
 const App = () => {
 	const { route, navigate } = useRoute();
-	const player = useSpeechPlayer();
-	const {
-		state,
-		status,
-		send,
-		dispatch,
-		sendBinary,
-		listenCommand,
-		isAwake,
-		ignoredAt,
-		openRequest,
-		keptDictation,
-		mainState,
-		mainDevice,
-		claimMain,
-	} = useConnection((message) => player.receive(message));
-	// The "Voice OS" wordmark moment: "Voice" struck through while voice is off.
-	const [moment, setMoment] = useState<{ isStruck: boolean } | null>(null);
-	const voiceOff = state?.voiceOff ?? null;
-	const seenVoiceOff = useRef<boolean | null>(null);
+	const { state, status, send, dispatch, sendBinary, keptDictation } = useConnection();
+	// The "Voice OS" wordmark moment, played going into Voice OS.
+	const [isMomentShown, setIsMomentShown] = useState(false);
 	// Stable, so a state message mid-moment does not restart its timers.
-	const endMoment = useCallback(() => setMoment(null), []);
+	const endMoment = useCallback(() => setIsMomentShown(false), []);
 	// Going into Voice OS plays its moment once per page load: after that the crew mark and the
 	// Voice OS card just go there (a reload plays it again).
 	const hasEnteredVoice = useRef(false);
-	const enterVoiceMoment = useCallback((isStruck: boolean) => {
+	const enterVoiceMoment = useCallback(() => {
 		if (hasEnteredVoice.current || isReducedMotion()) {
 			return;
 		}
 
 		hasEnteredVoice.current = true;
-		setMoment({ isStruck });
+		setIsMomentShown(true);
 	}, []);
 	// "Fix with Claude" from the first run: Set up's chat takes it, through its own busy check.
 	const [pendingAsk, setPendingAsk] = useState<string | null>(null);
-	const blockedOpen = useOpenRequest(openRequest);
 	const viewNow = state ? viewKey(state.view) : null;
 	const lastPushed = useRef<string | null>(null);
 
-	// Voice turned off or on while Voice OS shows: its moment again, struck or whole. Never for the
-	// value the page loaded with.
-	useEffect(() => {
-		const before = seenVoiceOff.current;
-		seenVoiceOff.current = voiceOff;
-
-		if (before === null || voiceOff === null || before === voiceOff) {
-			return;
-		}
-
-		if (route.half === 'voice' && !isReducedMotion()) {
-			setMoment({ isStruck: voiceOff });
-		}
-	}, [voiceOff, route.half]);
-
-	// Demos and screenshots: window.voiceos.say("…") is heard like speech. The server ignores it
-	// unless it runs with VOICEOS_DEBUG_SPEECH=1.
+	// Demos and screenshots: window.voiceos.say("…") comes back as a dictation's words, into this
+	// tab's box. The server ignores it unless it runs with VOICEOS_DEBUG_SPEECH=1.
 	useEffect(() => {
 		const debug = {
 			say: (text: string, holdMs?: number) => send({ type: 'simulate_speech', text, holdMs }),
@@ -167,7 +111,7 @@ const App = () => {
 		// Only when the address changes, or the first state arrives.
 	}, [routeViewKey, state === null]);
 
-	// The server's view moved (a click, a voice command, another tab): the address follows it.
+	// The server's view moved (a click, another tab): the address follows it.
 	useEffect(() => {
 		if (route.half !== 'voice' || !state || viewNow === null || IS_PHONE_LINK) {
 			return;
@@ -223,7 +167,7 @@ const App = () => {
 				return;
 			}
 
-			enterVoiceMoment(state?.voiceOff ?? false);
+			enterVoiceMoment();
 			navigate({ half: 'voice', view: state ? toVoiceRoute(state.view) : { kind: 'active' } });
 		},
 		[navigate, state, enterVoiceMoment],
@@ -246,7 +190,7 @@ const App = () => {
 	const openVoiceFromHome = (ref: string) => {
 		writeLastHalf('voice');
 
-		enterVoiceMoment(state?.voiceOff ?? false);
+		enterVoiceMoment();
 		openVoice(ref);
 	};
 
@@ -299,15 +243,7 @@ const App = () => {
 							connectionStatus={status}
 							send={send}
 							sendBinary={sendBinary}
-							listenCommand={listenCommand}
-							isAwake={isAwake}
-							ignoredAt={ignoredAt}
 							keptDictation={keptDictation}
-							blockedOpen={blockedOpen}
-							player={player}
-							mainState={mainState}
-							mainDevice={mainDevice}
-							onClaimMain={claimMain}
 							onHome={goHome}
 							onSetUp={openSetup}
 							onNewWorkstream={() => goSetup({ page: 'workstream-new' })}
@@ -325,13 +261,7 @@ const App = () => {
 						/>
 					)}
 					{route.half !== 'voice' && <ConnectionBanner status={status} />}
-					{moment && (
-						<VoiceMoment
-							key={String(moment.isStruck)}
-							isStruck={moment.isStruck}
-							onDone={endMoment}
-						/>
-					)}
+					{isMomentShown && <VoiceMoment onDone={endMoment} />}
 				</>
 			) : (
 				!isOpening &&

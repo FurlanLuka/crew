@@ -6,10 +6,6 @@ export interface PushResult {
 	shouldStop: boolean;
 }
 
-export interface ListenResult {
-	shouldStopFirst: boolean;
-}
-
 export interface PressParams {
 	withPreRoll?: boolean;
 }
@@ -19,7 +15,7 @@ export interface PressResult {
 	shouldStopFirst: boolean;
 }
 
-type PttPhase = 'idle' | 'talking' | 'tail' | 'listening';
+type PttPhase = 'idle' | 'talking' | 'tail';
 
 export class PttBuffer {
 	private ring: Int16Array[] = [];
@@ -37,28 +33,7 @@ export class PttBuffer {
 		return this.phase === 'talking' || this.phase === 'tail';
 	}
 
-	listen(): ListenResult {
-		// Hands-free takes over from a press, held or in its tail, which ends now.
-		const shouldStopFirst = this.isTalking;
-		this.ring = [];
-		this.ringSamples = 0;
-		this.phase = 'listening';
-
-		return { shouldStopFirst };
-	}
-
-	unlisten(): void {
-		if (this.phase === 'listening') {
-			this.phase = 'idle';
-		}
-	}
-
 	press({ withPreRoll = true }: PressParams = {}): PressResult {
-		// The same audio already streams hands-free.
-		if (this.phase === 'listening') {
-			return { preRoll: [], shouldStopFirst: false };
-		}
-
 		// A press in the previous tail ends it now: two utterances never share a stream.
 		const shouldStopFirst = this.phase === 'tail';
 		// The pre-roll holds the syllable spoken as the key went down, unless speech just played.
@@ -87,7 +62,6 @@ export class PttBuffer {
 
 				return { send: [], shouldStop: false };
 			case 'talking':
-			case 'listening':
 				return { send: [chunk], shouldStop: false };
 
 			case 'tail': {

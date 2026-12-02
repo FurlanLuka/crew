@@ -1,6 +1,6 @@
 // Voice OS's top bar, docked: the crew mark (crew's Home), Voice OS's Home with its count, one tab per
-// active session or a chip per group of them, "New" for every way in; on the right Discord, Claude
-// usage, "voice" (off and on) and the settings gear, a labelled tab while Settings is open. The tabs
+// active session or a chip per group of them, "New" for every way in; on the right Claude
+// usage and the settings gear, a labelled tab while Settings is open. The tabs
 // are the active set in its order: drag one, or Alt+← →, to move it; drop one on another to group
 // them. An open group is the whole bar until ‹ closes it.
 import { type KeyboardEvent, useCallback, useState } from 'react';
@@ -28,7 +28,6 @@ import { SkipBadge } from './ModeChip.js';
 import { NewMenu } from './NewMenu.js';
 import { GroupMenu, TabMenu } from './TabMenu.js';
 import { type BarDragProps, useBarDrag } from './use-bar-drag.js';
-import { VoiceToggle } from './VoiceToggle.js';
 import { GearIcon } from './GearIcon.js';
 
 interface TopBarProps {
@@ -119,7 +118,6 @@ const SessionTab = ({
 export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) => {
 	const { view } = state;
 	const { sevenDay, fiveHour } = state.limits;
-	const discord = state.discord?.isOwnerIn ? state.discord : null;
 	const usage = [sevenDay, fiveHour].filter((value) => value !== null).map((value) => `${value}%`);
 	// With other machines, the usage shown is this Mac's own Claude login.
 	const usageOwner = hasMachines(state) ? 'This Mac’s ' : '';
@@ -282,26 +280,11 @@ export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) =
 				/>
 			)}
 			<div className="vo-right">
-				{discord && (
-					<span
-						className="vo-discord"
-						title={
-							discord.isHearing
-								? 'You are in the Discord voice channel: Voice OS hears and speaks there; this page shows and types.'
-								: 'You are in the Discord voice channel, but Voice OS is not hearing you: pick a mode to try again.'
-						}
-					>
-						<span className={`dot ${discord.isHearing ? 'ok' : 'ask'}`} />
-						Voice via Discord · {discord.channelName}
-						{discord.isHearing ? '' : ' · not hearing'}
-					</span>
-				)}
 				{usage.length > 0 && (
 					<span className="vo-usage" title={`${usageOwner}Claude usage: this week, 5-hour window`}>
 						{usage.join(' · ')}
 					</span>
 				)}
-				<VoiceToggle isOff={state.voiceOff} dispatch={dispatch} />
 				{/* A quiet icon until Settings is open; then a labelled tab, like the page it is on. */}
 				<button
 					type="button"

@@ -14,7 +14,7 @@ import { useSlashCommands } from '../use-slash-commands.js';
 import { QueueList } from '../components/QueueList.js';
 import { SessionStream } from '../components/SessionStream.js';
 import { SubagentsPanel } from '../components/SubagentsPanel.js';
-import { readSessionAsk } from '../moments.js';
+import { readSessionAsk } from '../screen-asks.js';
 import { useCrew } from './api.js';
 import type { SetupContext } from './common.js';
 import { type AskedFocus, findFocus, pickFocus } from './focus.js';

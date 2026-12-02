@@ -1,5 +1,5 @@
-// The field in the voice bar: typed words, live words as they are heard, a dictation's controls, and
-// the chip that says where the words go.
+// The box in the bar: typed words for the session on screen, and the mic. A dictation shows its live
+// words after what is typed and, once Done, leaves its words in the box, verbatim, to send from there.
 import {
 	type FormEvent,
 	type KeyboardEvent as ReactKeyboardEvent,
@@ -11,9 +11,7 @@ import {
 import { canRun } from '../../shared/active.js';
 import { readSessionLabel } from '../../shared/machines.js';
 import { MAX_TEXT_CHARS, type ClientMessage, type State } from '../../shared/protocol.js';
-import { describeRouteChip } from '../../shared/route-chip.js';
-import { describeListening, isListeningMode } from '../listen-mode.js';
-import { readScreenAsk } from '../moments.js';
+import { appendDictation, formatElapsed, readDictatingField } from '../dictation.js';
 import { AttachButton } from './AttachmentChips.js';
 import { SlashMenu } from './SlashMenu.js';
 import { ModeChip } from './ModeChip.js';
@@ -24,23 +22,16 @@ import { readScreenRef } from '../../state/helpers.js';
 import { useSlashCommands } from '../use-slash-commands.js';
 import { ATTACHED_ONLY_TEXT, type Attachments } from '../use-attachments.js';
 import type { KeptDictation } from '../use-connection.js';
-import type { VoiceInput } from '../use-voice-input.js';
+import type { Dictation } from '../use-dictation.js';
+import { MicIcon } from './icons.js';
 
 interface ComposerProps {
 	state: State;
-	voice: VoiceInput;
-	isAwake: boolean;
-	isOnDiscord: boolean;
+	dictation: Dictation;
 	keptDictation: KeptDictation | null;
 	attachments: Attachments;
 	send: (message: ClientMessage) => void;
 }
-
-const formatElapsed = (ms: number): string => {
-	const seconds = Math.max(0, Math.floor(ms / 1000));
-
-	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-};
 
 // The session on screen when it cannot run: nothing to type to, only to activate. A task runs
 // whenever its workstream is known, active or not.
@@ -48,17 +39,6 @@ const readInactiveScreen = (state: State): string | null => {
 	const ref = state.view.kind === 'session' ? state.view.ref : null;
 
 	return ref && state.sessions[ref] && !canRun(state, ref) ? ref : null;
-};
-
-// Where a dictation goes when sent: the session on screen, unless it waits on an answer.
-const describeDictationTarget = (state: State): string => {
-	const ref = state.view.kind === 'session' ? state.view.ref : null;
-
-	if (!ref || !state.sessions[ref]) {
-		return 'Stays in the box';
-	}
-
-	return state.asks.some((ask) => ask.ref === ref) ? 'Stays in the box' : `→ ${ref}`;
 };
 
 const useElapsed = (since: number | null): number => {
@@ -78,11 +58,42 @@ const useElapsed = (since: number | null): number => {
 	return since === null ? 0 : now - since;
 };
 
+interface MicButtonProps {
+	dictation: Dictation;
+}
+
+// One click starts a dictation; without a Soniox key there is nothing to send the words to.
+const MicButton = ({ dictation }: MicButtonProps) => {
+	if (!dictation.isAvailable) {
+		return (
+			<button
+				type="button"
+				className="composer-mic"
+				disabled
+				aria-label="Dictation needs a Soniox key"
+				title="Dictation needs a Soniox key: add it in Settings"
+			>
+				<MicIcon />
+			</button>
+		);
+	}
+
+	return (
+		<button
+			type="button"
+			className={`composer-mic ${dictation.micStatus === 'denied' ? 'off' : ''}`}
+			aria-label="Dictate"
+			title="Dictate: your words land in the box, to send from there"
+			onClick={() => void dictation.start()}
+		>
+			<MicIcon />
+		</button>
+	);
+};
+
 export const Composer = ({
 	state,
-	voice,
-	isAwake,
-	isOnDiscord,
+	dictation,
 	keptDictation,
 	attachments,
 	send,
@@ -91,12 +102,8 @@ export const Composer = ({
 	// Enter pressed while a file still uploads: sent once it is in, so the words take it along.
 	const [isHeld, setIsHeld] = useState(false);
 	const fieldRef = useRef<HTMLTextAreaElement | null>(null);
-	const { listenMode, micStatus, isDictating } = voice;
-	const elapsedMs = useElapsed(voice.dictationStartedAt);
-	const route = describeRouteChip(state, { draft });
-	// The sheet docked above is the alarm: the box still says where words go, without the red.
-	const isAlarm = route.isAnswering && !isDictating && !readScreenAsk(state);
-	const discord = isOnDiscord ? state.discord : null;
+	const { isDictating, liveWords } = dictation;
+	const elapsedMs = useElapsed(dictation.startedAt);
 	const onScreen = readScreenRef(state);
 	const screenRef = onScreen && state.sessions[onScreen] ? onScreen : null;
 	const screenContext = screenRef ? (state.sessions[screenRef]?.context ?? null) : null;
@@ -120,10 +127,7 @@ export const Composer = ({
 
 	useEffect(() => {
 		if (keptDictation) {
-			// After anything already typed: a stuck press can end while the developer types.
-			setDraft((typed) =>
-				typed.trim() ? `${typed.trimEnd()} ${keptDictation.text}` : keptDictation.text,
-			);
+			setDraft((typed) => appendDictation(typed, keptDictation.text));
 			fieldRef.current?.focus();
 		}
 	}, [keptDictation]);
@@ -135,13 +139,18 @@ export const Composer = ({
 	const hasFiles = attachments.waiting.length > 0 || attachments.isUploading;
 
 	const submitDraft = () => {
-		if ((!draft.trim() && !hasFiles) || isTooLong) {
+		if ((!draft.trim() && !hasFiles) || isTooLong || isDictating) {
 			return;
 		}
 
 		if (slash.runTyped(draft)) {
 			setDraft('');
 
+			return;
+		}
+
+		// Off a session the words have nowhere to go: they stay in the box.
+		if (!screenRef) {
 			return;
 		}
 
@@ -179,10 +188,8 @@ export const Composer = ({
 		}
 	};
 
-	const transcript = state.transcript;
-	const isListening = isListeningMode(listenMode) && micStatus === 'live';
-	const isShowingTranscript = (micStatus === 'live' || discord !== null) && Boolean(transcript);
-	const fieldValue = isShowingTranscript && transcript ? transcript.text : draft;
+	const isShowingWords = isDictating || liveWords !== null;
+	const fieldValue = isShowingWords ? readDictatingField(draft, liveWords) : draft;
 
 	// Grows with the words up to its CSS max height, then scrolls; live words keep their end in view.
 	useLayoutEffect(() => {
@@ -195,22 +202,13 @@ export const Composer = ({
 		field.style.height = 'auto';
 		field.style.height = `${field.scrollHeight}px`;
 
-		if (isShowingTranscript) {
+		if (isShowingWords) {
 			field.scrollTop = field.scrollHeight;
 		}
-	}, [fieldValue, isShowingTranscript]);
+	}, [fieldValue, isShowingWords]);
 
-	const isDictationMode = listenMode === 'dictation';
-	// A dictation or live words already under way keep their box: what was said is never hidden.
-	const inactiveRef = isDictating || isShowingTranscript ? null : readInactiveScreen(state);
-	const routeLabel = isDictationMode ? describeDictationTarget(state) : route.label;
-	const routeClass = isDictationMode
-		? 'dictation'
-		: isAlarm
-			? 'alarm'
-			: route.isForKernel
-				? 'kernel'
-				: '';
+	// A dictation under way keeps its box: what was said is never hidden.
+	const inactiveRef = isShowingWords ? null : readInactiveScreen(state);
 
 	if (inactiveRef) {
 		return (
@@ -232,12 +230,7 @@ export const Composer = ({
 	}
 
 	return (
-		<form
-			className={`vo-field composer ${isDictating ? 'dictating' : ''} ${isShowingTranscript ? 'hearing' : ''} ${
-				isAlarm ? 'alarm' : ''
-			} ${discord ? 'discord' : ''}`}
-			onSubmit={handleSubmit}
-		>
+		<form className={`vo-field composer ${isDictating ? 'dictating' : ''}`} onSubmit={handleSubmit}>
 			<SlashMenu slash={slash} onPicked={() => fieldRef.current?.focus()} />
 			{screenRef ? <ModeChip state={state} sessionRef={screenRef} send={send} /> : null}
 			{screenRef ? <ModelChip state={state} sessionRef={screenRef} send={send} /> : null}
@@ -245,23 +238,17 @@ export const Composer = ({
 				ref={fieldRef}
 				rows={1}
 				value={fieldValue}
-				readOnly={isDictating}
+				readOnly={isShowingWords}
 				onChange={(event) => setDraft(event.target.value)}
 				onKeyDown={handleFieldKey}
 				placeholder={
-					state.voiceOff
-						? 'Voice is off · type a command'
-						: discord
-							? discord.isHearing
-								? 'Listening on Discord · what you say shows here as you speak'
-								: 'Not hearing you in Discord: pick a mode to try again, or type'
-							: describeListening({
-									mode: isListening || isDictationMode ? listenMode : 'push',
-									isAwake,
-									isDictating,
-								})
+					isDictating
+						? 'Dictating: take your time, pauses are fine. Done when you are…'
+						: screenRef
+							? `Message ${readSessionLabel(state, screenRef)}…`
+							: 'Open a session to write to it, or type / for commands…'
 				}
-				aria-label="Say or type a command"
+				aria-label="Type a message"
 			/>
 			<div className="composer-side">
 				{queueChip}
@@ -273,13 +260,13 @@ export const Composer = ({
 						</span>
 						<button
 							type="button"
-							className={`btn sm ghost ${voice.isDiscardArmed ? 'armed' : ''}`}
-							onClick={voice.handleDiscard}
+							className={`btn sm ghost ${dictation.isDiscardArmed ? 'armed' : ''}`}
+							onClick={dictation.discard}
 						>
-							{voice.isDiscardArmed ? 'Discard all?' : 'Discard'}
+							{dictation.isDiscardArmed ? 'Discard all?' : 'Discard'}
 						</button>
-						<button type="button" className="btn sm primary" onClick={voice.handleTalkStop}>
-							Send
+						<button type="button" className="btn sm primary" onClick={dictation.stop}>
+							Done
 						</button>
 					</>
 				) : null}
@@ -294,7 +281,7 @@ export const Composer = ({
 				{!isDictating && screenRef && screenContext ? (
 					<ContextMeter sessionRef={screenRef} context={screenContext} send={send} />
 				) : null}
-				<span className={`vo-route route ${routeClass}`}>{routeLabel}</span>
+				{isShowingWords ? null : <MicButton dictation={dictation} />}
 			</div>
 		</form>
 	);
