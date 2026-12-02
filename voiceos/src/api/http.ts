@@ -1,10 +1,12 @@
 // /api/v1: the chat API's HTTP side. Reads come off the store's State (read.ts), actions are checked
 // against it and dispatched as the page's own Actions (act.ts), and /events streams what changed
-// (events.ts) as server-sent events. Logs carry the route, the status and the time — never a body,
-// which holds the developer's words.
+// (event-stream.ts). Logs carry the route, the status, the time and the phone — never a body, which
+// holds the developer's words.
 import { z } from 'zod';
 import { createLogger } from '../log.js';
 import type { RunSetupCommand } from '../crew/api.js';
+import { readReply } from '../crew/task-effects.js';
+import { serverNameSchema } from '../shared/fields.js';
 import { readMachine, toLocalRef } from '../shared/machine-ref.js';
 import type { Store } from '../state/store.js';
 import {
@@ -19,9 +21,10 @@ import {
 	type ActPlan,
 	type SessionRequest,
 } from './act.js';
-import { dedupeEvents, diffStates } from './events.js';
+import { createEventHub, type StreamCaller, type StreamServer } from './event-stream.js';
 import {
 	findApiTask,
+	isWorkstream,
 	listMachines,
 	listSessions,
 	listTasks,
@@ -44,17 +47,12 @@ import {
 	taskQuerySchema,
 	toolRunBodySchema,
 	type ApiErrorCode,
-	type ApiEvent,
 } from './schema.js';
 
 const log = createLogger('api');
 
 // The largest body is a task's: 20 000 characters of text, up to four bytes each.
 const MAX_BODY_BYTES = 128 * 1024;
-// Events are gathered this long and sent once each: a turn's text deltas are one change, not hundreds.
-const FLUSH_MS = 100;
-// A comment line this often keeps proxies from closing a quiet stream, and checks a phone's key.
-const HEARTBEAT_MS = 15_000;
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	UNAUTHORIZED: 401,
@@ -64,6 +62,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	UNSUPPORTED_MEDIA_TYPE: 415,
 	BODY_TOO_LARGE: 413,
 	INVALID_BODY: 400,
+	INVALID_QUERY: 400,
 	SESSION_NOT_FOUND: 404,
 	WORKSTREAM_NOT_FOUND: 404,
 	ASK_NOT_OPEN: 409,
@@ -86,25 +85,20 @@ export interface ApiCaller {
 	phoneId: string | null;
 }
 
-// Bun's server, as far as an event stream needs it.
-export interface StreamServer {
-	timeout: (request: Request, seconds: number) => void;
-}
-
-export interface CreateChatApiOptions {
+interface CreateChatApiOptions {
 	store: Store;
 	readOrigins: () => string[];
 	authorize: (request: Request) => ApiCaller | null;
 	// A phone removed since its stream opened: that stream ends at the next heartbeat.
-	isStillAuthorized: (caller: ApiCaller) => boolean;
+	isStillAuthorized: (caller: StreamCaller) => boolean;
 	// Dev logs; without it they answer 503.
 	runCrew?: RunSetupCommand;
-	now?: () => number;
 	flushMs?: number;
 	heartbeatMs?: number;
+	maxStreams?: number;
 }
 
-export interface ChatApi {
+interface ChatApi {
 	handle: (request: Request, server?: StreamServer) => Promise<Response>;
 	countStreams: () => number;
 	stop: () => void;
@@ -119,10 +113,10 @@ class ApiFailure extends Error {
 	}
 }
 
-const fail = (code: ApiErrorCode, message: string): Response =>
-	Response.json({ error: { code, message } }, { status: STATUS_BY_CODE[code] });
+const fail = (code: ApiErrorCode, message: string, headers?: Record<string, string>): Response =>
+	Response.json({ error: { code, message } }, { status: STATUS_BY_CODE[code], headers });
 
-const accepted = (): Response => Response.json({ ok: true }, { status: 202 });
+type Method = 'GET' | 'POST' | 'DELETE';
 
 interface RouteContext {
 	request: Request;
@@ -133,11 +127,16 @@ interface RouteContext {
 }
 
 interface Route {
-	method: 'GET' | 'POST' | 'DELETE';
+	method: Method;
 	// Segments after /api/v1; ':' marks a parameter, decoded (a ref's '/' and '#' come encoded).
 	pattern: string[];
 	run: (context: RouteContext) => Response | Promise<Response>;
 }
+
+type RouteMatch =
+	| { kind: 'found'; route: Route; params: string[] }
+	| { kind: 'wrong_method'; allow: Method[] }
+	| { kind: 'none' };
 
 const matchRoute = (route: Route, segments: string[]): string[] | null => {
 	if (route.pattern.length !== segments.length) {
@@ -159,48 +158,6 @@ const matchRoute = (route: Route, segments: string[]): string[] | null => {
 	return params;
 };
 
-const readQuery = <T extends z.ZodType>(url: URL, schema: T): z.infer<T> => {
-	const parsed = schema.safeParse(Object.fromEntries(url.searchParams));
-
-	if (!parsed.success) {
-		throw new ApiFailure('INVALID_BODY', parsed.error.issues[0]?.message ?? 'invalid query');
-	}
-
-	return parsed.data;
-};
-
-const readBody = async <T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> => {
-	if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
-		throw new ApiFailure('UNSUPPORTED_MEDIA_TYPE', 'expected application/json');
-	}
-
-	if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
-		throw new ApiFailure('BODY_TOO_LARGE', 'body too large');
-	}
-
-	const text = await request.text();
-
-	if (text.length > MAX_BODY_BYTES) {
-		throw new ApiFailure('BODY_TOO_LARGE', 'body too large');
-	}
-
-	let value: unknown;
-
-	try {
-		value = JSON.parse(text);
-	} catch {
-		throw new ApiFailure('INVALID_BODY', 'invalid JSON');
-	}
-
-	const parsed = schema.safeParse(value);
-
-	if (!parsed.success) {
-		throw new ApiFailure('INVALID_BODY', parsed.error.issues[0]?.message ?? 'invalid body');
-	}
-
-	return parsed.data;
-};
-
 // null: a segment that is not valid percent-encoding.
 const decodeSegments = (path: string): string[] | null => {
 	try {
@@ -210,21 +167,100 @@ const decodeSegments = (path: string): string[] | null => {
 	}
 };
 
-const devLogsReplySchema = z.object({ lines: z.array(z.string()) });
+const readQuery = <T extends z.ZodType>(url: URL, schema: T): z.infer<T> => {
+	const parsed = schema.safeParse(Object.fromEntries(url.searchParams));
 
-interface StreamClient {
-	caller: ApiCaller;
-	write: (chunk: string) => void;
-	close: () => void;
-}
+	if (!parsed.success) {
+		throw new ApiFailure('INVALID_QUERY', parsed.error.issues[0]?.message ?? 'invalid query');
+	}
+
+	return parsed.data;
+};
+
+// Counted as it arrives: a chunked body with no content-length stops at the limit too.
+const readBodyText = async (request: Request): Promise<string> => {
+	if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
+		throw new ApiFailure('BODY_TOO_LARGE', 'body too large');
+	}
+
+	const chunks: Uint8Array[] = [];
+	let bytes = 0;
+
+	if (request.body) {
+		const reader = request.body.getReader();
+
+		for (;;) {
+			const { value, done } = await reader.read();
+
+			if (done) {
+				break;
+			}
+
+			bytes += value.byteLength;
+
+			if (bytes > MAX_BODY_BYTES) {
+				await reader.cancel();
+
+				throw new ApiFailure('BODY_TOO_LARGE', 'body too large');
+			}
+
+			chunks.push(value);
+		}
+	}
+
+	return new TextDecoder().decode(Buffer.concat(chunks));
+};
+
+const parseJson = (text: string): { value: unknown } | null => {
+	try {
+		return { value: JSON.parse(text) };
+	} catch {
+		// Not JSON: the caller answers for it.
+		return null;
+	}
+};
+
+const readBody = async <T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> => {
+	if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
+		throw new ApiFailure('UNSUPPORTED_MEDIA_TYPE', 'expected application/json');
+	}
+
+	const json = parseJson(await readBodyText(request));
+
+	if (!json) {
+		throw new ApiFailure('INVALID_BODY', 'invalid JSON');
+	}
+
+	const parsed = schema.safeParse(json.value);
+
+	if (!parsed.success) {
+		throw new ApiFailure('INVALID_BODY', parsed.error.issues[0]?.message ?? 'invalid body');
+	}
+
+	return parsed.data;
+};
+
+const readServerName = (raw: string): string => {
+	const parsed = serverNameSchema.safeParse(raw);
+
+	if (!parsed.success) {
+		throw new ApiFailure('INVALID_QUERY', 'not a server name');
+	}
+
+	return parsed.data;
+};
+
+const devLogsReplySchema = z.object({ lines: z.array(z.string()) });
 
 export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 	const { store } = options;
-	const now = options.now ?? Date.now;
-	const streams = new Set<StreamClient>();
-	let pending: ApiEvent[] = [];
-	let flushTimer: ReturnType<typeof setTimeout> | null = null;
-	let previous = store.state;
+	const hub = createEventHub({
+		store,
+		isStillAuthorized: options.isStillAuthorized,
+		...(options.flushMs === undefined ? {} : { flushMs: options.flushMs }),
+		...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
+		...(options.maxStreams === undefined ? {} : { maxStreams: options.maxStreams }),
+	});
 
 	// Synchronous with the check before it: nothing else dispatches in between, so an ask found open
 	// is still the one answered.
@@ -237,7 +273,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			store.dispatch(input);
 		}
 
-		return accepted();
+		return Response.json({ ok: true, ...(plan.isQueued ? { queued: true } : {}) }, { status: 202 });
 	};
 
 	const sessionAction =
@@ -252,13 +288,18 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		({ params }: RouteContext): Response =>
 			apply(planSessionAction(store.state, params[0] ?? '', sessionRequest));
 
+	const requireWorkstream = (ref: string): void => {
+		if (!isWorkstream(store.state, ref)) {
+			throw new ApiFailure('WORKSTREAM_NOT_FOUND', `There is no workstream ${ref}.`);
+		}
+	};
+
 	const readDevLogs = async ({ params, url }: RouteContext): Promise<Response> => {
-		const [workstream = '', server = ''] = params;
+		const workstream = params[0] ?? '';
+		const server = readServerName(params[1] ?? '');
 		const { runCrew } = options;
 
-		if (!store.state.sessions[workstream]) {
-			throw new ApiFailure('WORKSTREAM_NOT_FOUND', `There is no workstream ${workstream}.`);
-		}
+		requireWorkstream(workstream);
 
 		if (!runCrew) {
 			throw new ApiFailure('UNAVAILABLE', 'crew is not available here');
@@ -266,90 +307,36 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 
 		const { lines } = readQuery(url, logsQuerySchema);
 		// Set up's door: crew on the workstream's own machine, through its link when that is a remote.
-		const reply = await runCrew(readMachine(workstream), {
-			type: 'dev_logs',
-			ref: toLocalRef(workstream),
-			server,
-			lines,
-		});
+		const reply = readReply(
+			await runCrew(readMachine(workstream), {
+				type: 'dev_logs',
+				ref: toLocalRef(workstream),
+				server,
+				lines,
+			}),
+		);
 
-		if (reply.kind !== 'ran' || reply.result.code !== 0) {
-			const message =
-				reply.kind === 'failed'
-					? reply.error
-					: reply.kind === 'ran'
-						? reply.result.stderr.trim() || `crew exited ${reply.result.code}`
-						: 'crew did not answer';
-
-			throw new ApiFailure('CREW_FAILED', message);
+		if (!reply.ok) {
+			throw new ApiFailure('CREW_FAILED', reply.error ?? 'crew failed');
 		}
 
-		const parsed = devLogsReplySchema.safeParse(JSON.parse(reply.result.stdout || 'null'));
+		const parsed = devLogsReplySchema.safeParse(parseJson(reply.stdout)?.value);
 
-		return Response.json({ workstream, server, lines: parsed.success ? parsed.data.lines : [] });
+		if (!parsed.success) {
+			throw new ApiFailure('CREW_FAILED', 'crew answered something other than a log');
+		}
+
+		return Response.json({ workstream, server, lines: parsed.data.lines });
 	};
 
 	const openStream = ({ request, caller, server }: RouteContext): Response => {
-		// Bun closes a connection idle for 10 s by default: an event stream is idle by nature.
-		server?.timeout(request, 0);
+		const response = hub.open({ request, caller, ...(server ? { server } : {}) });
 
-		let client: StreamClient | null = null;
-		let heartbeat: ReturnType<typeof setInterval> | null = null;
-		const encoder = new TextEncoder();
+		if (!response) {
+			throw new ApiFailure('UNAVAILABLE', 'too many event streams are open');
+		}
 
-		const end = () => {
-			if (heartbeat) {
-				clearInterval(heartbeat);
-			}
-
-			if (client) {
-				streams.delete(client);
-				log.info('event stream closed', { phone: caller.phoneId, streams: streams.size });
-				client = null;
-			}
-		};
-
-		const body = new ReadableStream<Uint8Array>({
-			start(controller) {
-				const opened: StreamClient = {
-					caller,
-					write: (chunk) => controller.enqueue(encoder.encode(chunk)),
-					close: () => {
-						end();
-						controller.close();
-					},
-				};
-
-				client = opened;
-				streams.add(opened);
-				opened.write(
-					`retry: 2000\ndata: ${JSON.stringify({ type: 'hello', seq: store.state.seq })}\n\n`,
-				);
-				heartbeat = setInterval(() => {
-					if (!options.isStillAuthorized(caller)) {
-						log.info('event stream revoked', { phone: caller.phoneId });
-						opened.close();
-
-						return;
-					}
-
-					opened.write(': ping\n\n');
-				}, options.heartbeatMs ?? HEARTBEAT_MS);
-				heartbeat.unref?.();
-				log.info('event stream opened', { phone: caller.phoneId, streams: streams.size });
-			},
-			cancel: end,
-		});
-
-		request.signal.addEventListener('abort', end);
-
-		return new Response(body, {
-			headers: {
-				'content-type': 'text/event-stream; charset=utf-8',
-				'cache-control': 'no-store',
-				'x-accel-buffering': 'no',
-			},
-		});
+		return response;
 	};
 
 	const routes: Route[] = [
@@ -512,9 +499,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			run: ({ params }) => {
 				const workstream = params[0] ?? '';
 
-				if (!store.state.sessions[workstream]) {
-					throw new ApiFailure('WORKSTREAM_NOT_FOUND', `There is no workstream ${workstream}.`);
-				}
+				requireWorkstream(workstream);
 
 				return Response.json(readDevServers(store.state, workstream));
 			},
@@ -535,20 +520,13 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'POST',
 			pattern: ['workstreams', ':ref', 'servers', ':name', 'fix'],
 			run: ({ params }) =>
-				apply(
-					planDevFix({
-						state: store.state,
-						workstream: params[0] ?? '',
-						server: params[1] ?? '',
-						now: now(),
-					}),
-				),
+				apply(planDevFix(store.state, params[0] ?? '', readServerName(params[1] ?? ''))),
 		},
 		{ method: 'GET', pattern: ['events'], run: openStream },
 	];
 
-	const findRoute = (method: string, segments: string[]) => {
-		let isPathKnown = false;
+	const findRoute = (method: string, segments: string[]): RouteMatch => {
+		const allow: Method[] = [];
 
 		for (const route of routes) {
 			const params = matchRoute(route, segments);
@@ -558,63 +536,38 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			}
 
 			if (route.method === method) {
-				return { route, params };
+				return { kind: 'found', route, params };
 			}
 
-			isPathKnown = true;
+			allow.push(route.method);
 		}
 
-		return isPathKnown ? 'METHOD_NOT_ALLOWED' : 'NOT_FOUND';
+		return allow.length > 0 ? { kind: 'wrong_method', allow } : { kind: 'none' };
 	};
-
-	const flush = () => {
-		flushTimer = null;
-
-		const events = dedupeEvents(pending);
-
-		pending = [];
-
-		if (events.length === 0) {
-			return;
-		}
-
-		const chunk = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
-
-		for (const stream of streams) {
-			stream.write(chunk);
-		}
-
-		log.debug('events sent', { count: events.length, streams: streams.size });
-	};
-
-	const unsubscribe = store.subscribe((_stamped, state) => {
-		const events = diffStates(previous, state);
-
-		previous = state;
-
-		if (events.length === 0 || streams.size === 0) {
-			return;
-		}
-
-		pending.push(...events);
-		flushTimer ??= setTimeout(flush, options.flushMs ?? FLUSH_MS);
-	});
 
 	const handle = async (request: Request, server?: StreamServer): Promise<Response> => {
-		const startedAt = now();
+		const startedAt = Date.now();
 		const url = new URL(request.url);
 		const path = url.pathname.slice(API_PREFIX.length).replace(/^\/|\/$/g, '');
 		const segments = decodeSegments(path);
-		const found = segments ? findRoute(request.method, segments) : 'NOT_FOUND';
-		const label = typeof found === 'string' ? 'unknown' : found.route.pattern.join('/');
-
-		const refuse = (code: ApiErrorCode, message: string): Response => {
-			log.warn('api refused', { method: request.method, route: label, code });
-
-			return fail(code, message);
-		};
-
+		const found: RouteMatch = segments ? findRoute(request.method, segments) : { kind: 'none' };
+		const label = found.kind === 'found' ? found.route.pattern.join('/') : 'unknown';
 		const caller = options.authorize(request);
+
+		const refuse = (
+			code: ApiErrorCode,
+			message: string,
+			headers?: Record<string, string>,
+		): Response => {
+			log.warn('api refused', {
+				method: request.method,
+				route: label,
+				code,
+				phone: caller?.phoneId ?? null,
+			});
+
+			return fail(code, message, headers);
+		};
 
 		if (!caller) {
 			return refuse('UNAUTHORIZED', 'unauthorized');
@@ -629,8 +582,12 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			return refuse('ORIGIN_NOT_ALLOWED', 'origin not allowed');
 		}
 
-		if (typeof found === 'string') {
-			return refuse(found, found === 'NOT_FOUND' ? 'not found' : 'method not allowed');
+		if (found.kind === 'none') {
+			return refuse('NOT_FOUND', 'not found');
+		}
+
+		if (found.kind === 'wrong_method') {
+			return refuse('METHOD_NOT_ALLOWED', 'method not allowed', { allow: found.allow.join(', ') });
 		}
 
 		try {
@@ -646,7 +603,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 				method: request.method,
 				route: label,
 				status: response.status,
-				ms: now() - startedAt,
+				ms: Date.now() - startedAt,
 				phone: caller.phoneId,
 			});
 
@@ -662,19 +619,5 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		}
 	};
 
-	return {
-		handle,
-		countStreams: () => streams.size,
-		stop: () => {
-			unsubscribe();
-
-			if (flushTimer) {
-				clearTimeout(flushTimer);
-			}
-
-			for (const stream of [...streams]) {
-				stream.close();
-			}
-		},
-	};
+	return { handle, countStreams: hub.count, stop: hub.stop };
 };

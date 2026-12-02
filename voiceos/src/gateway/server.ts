@@ -13,7 +13,7 @@ import {
 	type Authorization,
 } from './auth.js';
 import { API_PREFIX } from '../api/schema.js';
-import { createChatApi, type ApiCaller } from '../api/routes.js';
+import { createChatApi, type ApiCaller } from '../api/http.js';
 import { createMainClient } from './main-client.js';
 import {
 	describeDevice,
@@ -81,6 +81,10 @@ export interface GatewayOptions {
 	development?: boolean;
 	// How long the chat API gathers change events before sending them; tests shorten it.
 	apiFlushMs?: number;
+	// How often an event stream is pinged and its phone checked; tests shorten it.
+	apiHeartbeatMs?: number;
+	// The most event streams open at once.
+	apiMaxStreams?: number;
 }
 
 export interface Gateway {
@@ -88,6 +92,8 @@ export interface Gateway {
 	broadcast: (message: ServerMessage) => void;
 	send: (client: string, message: ServerMessage) => boolean;
 	countClients: () => number;
+	// The chat API's open event streams.
+	countApiStreams: () => number;
 	stop: () => void;
 }
 
@@ -203,6 +209,8 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		isStillAuthorized: (caller) => !caller.phoneId || (options.hasPhone?.(caller.phoneId) ?? true),
 		...(options.runCrew ? { runCrew: options.runCrew } : {}),
 		...(options.apiFlushMs === undefined ? {} : { flushMs: options.apiFlushMs }),
+		...(options.apiHeartbeatMs === undefined ? {} : { heartbeatMs: options.apiHeartbeatMs }),
+		...(options.apiMaxStreams === undefined ? {} : { maxStreams: options.apiMaxStreams }),
 	});
 
 	const phoneRoutes = createPhoneRoutes({
@@ -243,6 +251,8 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 				});
 			},
 			// The chat API (src/api): domain reads, actions and the event stream, beside the page's snapshot.
+			[API_PREFIX]: (request: Request, bunServer: Server<ClientData>) =>
+				chatApi.handle(request, bunServer),
 			[`${API_PREFIX}/*`]: (request: Request, bunServer: Server<ClientData>) =>
 				chatApi.handle(request, bunServer),
 			'/api/attach': (request: Request) => {
@@ -452,6 +462,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 			return true;
 		},
 		countClients: () => clients.size,
+		countApiStreams: chatApi.countStreams,
 		stop: () => {
 			if (sweep) {
 				clearInterval(sweep);

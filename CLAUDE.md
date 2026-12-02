@@ -436,10 +436,12 @@ until it restarts.
   notes fail. `main` is a reserved machine id. The notes key rule (`ToNotesKey`) and the socket
   lines are pinned by `voiceos/test/fixtures/shared/`.
   **Chat API** (`voiceos/src/api/`, README "Chat API"): `/api/v1` beside the page's snapshot, for a
-  generative-ui front end — domain reads off the State (`read.ts`, never screen or voice state),
-  actions checked then dispatched as the page's own Actions (`act.ts`; an answer names its ask, a
-  stale one is `409 ASK_NOT_OPEN`), `/events` as SSE of id-only events (`events.ts`, diffed off two
-  States); the page's cookie or the token/phone key as a bearer; zod shapes in `schema.ts`.
+  generative-ui front end — domain reads off the State (`read.ts`, field by field, never screen or
+  voice state), requests checked then dispatched as the page's own Actions (`act.ts`; an answer
+  names its ask, a stale one is `409 ASK_NOT_OPEN`; an unreachable machine `503`, words to it
+  queued), `/events` as SSE of id-only events diffed off two States (`events.ts`,
+  `event-stream.ts`); the page's cookie or the token/phone key as a bearer (`http.ts`); zod shapes
+  in `schema.ts`, field shapes shared with `validate.ts` in `shared/fields.ts`.
   **Conversations:** words go to the session on screen, or to a session named in them — never
   guessed (a `send_to` whose session is not named in the words is forwarded to the screen in code,
   and the judge's `spoken_to` tells speaking to a named one from mentioning it:

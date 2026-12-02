@@ -160,7 +160,7 @@ const refusal = (state: State, ref: string, text: string, stamped: Stamped): Red
 const readTool = (state: State, id: string) => state.tools.find((tool) => tool.id === id);
 
 // A task's session with a worker (starting, working or idle): it stops through it.
-const isRunning = (state: State, ref: string): boolean => {
+export const isRunning = (state: State, ref: string): boolean => {
 	const status = state.sessions[ref]?.status;
 
 	return status !== undefined && status !== 'stopped';

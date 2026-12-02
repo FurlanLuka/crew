@@ -3,8 +3,17 @@
 // state: which session is on screen is the client's own. Browser-safe (zod only), so the client
 // imports these same schemas.
 import { z } from 'zod';
-import { MAX_TEXT_CHARS, MODEL_ID_PATTERN, SESSION_MODES } from '../shared/protocol.js';
-import { TASK_LIMITS, TASK_STATUSES } from '../shared/tasks.js';
+import {
+	MAX_ANSWER_CHARS,
+	MAX_PLAN_MESSAGE_CHARS,
+	refSchema,
+	sessionNameSchema,
+	taskBodySchema,
+	taskTitleSchema,
+	textSchema,
+} from '../shared/fields.js';
+import { MODEL_ID_PATTERN, SESSION_MODES } from '../shared/protocol.js';
+import { TASK_STATUSES } from '../shared/tasks.js';
 
 export const API_PREFIX = '/api/v1';
 
@@ -18,6 +27,7 @@ export const API_ERROR_CODES = [
 	'UNSUPPORTED_MEDIA_TYPE',
 	'BODY_TOO_LARGE',
 	'INVALID_BODY',
+	'INVALID_QUERY',
 	'SESSION_NOT_FOUND',
 	'WORKSTREAM_NOT_FOUND',
 	'ASK_NOT_OPEN',
@@ -43,7 +53,8 @@ export const apiErrorSchema = z.object({
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
 // Every action answers this once Voice OS has taken it: what it does next arrives as events.
-export const acceptedSchema = z.object({ ok: z.literal(true) });
+// queued: words for a session whose machine is out of reach, waiting in its queue until it is back.
+export const acceptedSchema = z.object({ ok: z.literal(true), queued: z.literal(true).optional() });
 
 export type Accepted = z.infer<typeof acceptedSchema>;
 
@@ -361,7 +372,7 @@ export const taskQuerySchema = z.object({
 		.transform((value) => value.split(',').filter(Boolean))
 		.pipe(z.array(z.enum([...TASK_STATUSES, 'open', 'closed'])))
 		.optional(),
-	workstream: z.string().min(1).max(200).optional(),
+	workstream: refSchema.optional(),
 });
 
 export type TaskQuery = z.infer<typeof taskQuerySchema>;
@@ -372,26 +383,24 @@ export const logsQuerySchema = z.object({
 
 // --- Action bodies ---
 
-const isOneLine = (value: string): boolean => !/[\0\n\r]/.test(value);
-
-export const sendBodySchema = z.object({ text: z.string().min(1).max(MAX_TEXT_CHARS) });
+export const sendBodySchema = z.object({ text: textSchema });
 export const modelBodySchema = z.object({ model: z.string().regex(MODEL_ID_PATTERN) });
 export const modeBodySchema = z.object({ mode: z.enum(SESSION_MODES) });
 // An empty name clears it.
-export const nameBodySchema = z.object({ name: z.string().max(60).refine(isOneLine) });
+export const nameBodySchema = z.object({ name: sessionNameSchema });
 
 // The answer names the kind it answers, so one meant for a plan never lands on a permission.
 export const answerBodySchema = z.discriminatedUnion('kind', [
 	z.object({
 		kind: z.literal('permission'),
 		decision: z.enum(['allow', 'always', 'deny']),
-		message: z.string().max(2000).optional(),
+		message: z.string().max(MAX_ANSWER_CHARS).optional(),
 	}),
 	// Answers by question text (several are answered one at a time), or declined.
 	z
 		.object({
 			kind: z.literal('question'),
-			answers: z.record(z.string(), z.string().max(2000)).optional(),
+			answers: z.record(z.string(), z.string().max(MAX_ANSWER_CHARS)).optional(),
 			decline: z.literal(true).optional(),
 		})
 		.refine((body) => (body.answers === undefined) !== (body.decline === undefined), {
@@ -400,36 +409,28 @@ export const answerBodySchema = z.discriminatedUnion('kind', [
 	z.object({
 		kind: z.literal('plan'),
 		isApproved: z.boolean(),
-		message: z.string().max(4000).optional(),
+		message: z.string().max(MAX_PLAN_MESSAGE_CHARS).optional(),
 	}),
 	z.object({ kind: z.literal('command'), isApproved: z.boolean() }),
 	z.object({
 		kind: z.literal('redirect'),
 		isApproved: z.boolean(),
-		message: z.string().max(4000).optional(),
+		message: z.string().max(MAX_PLAN_MESSAGE_CHARS).optional(),
 	}),
 	z.object({ kind: z.literal('secret'), isApproved: z.boolean() }),
 ]);
 
 export type AnswerBody = z.infer<typeof answerBodySchema>;
 
-// A title is one line crew takes as an argument: never a flag.
-const taskTitleSchema = z
-	.string()
-	.trim()
-	.min(1)
-	.max(TASK_LIMITS.title)
-	.refine((value) => isOneLine(value) && !value.startsWith('-'), 'one line, not a flag');
-
 export const taskCreateBodySchema = z.object({
-	workstream: z.string().min(1).max(200),
+	workstream: refSchema,
 	title: taskTitleSchema,
-	body: z.string().min(1).max(TASK_LIMITS.body).optional(),
+	body: taskBodySchema.optional(),
 	// Start from the main session's conversation, compacted.
 	forkMain: z.literal(true).optional(),
 });
 
-export const toolRunBodySchema = z.object({ workstream: z.string().min(1).max(200) });
+export const toolRunBodySchema = z.object({ workstream: refSchema });
 
 // --- Events (GET /events, text/event-stream) ---
 

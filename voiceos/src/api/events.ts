@@ -1,7 +1,8 @@
 // The chat API's change events: what changed between two States, as small id-only events. Read off
 // the States, never off the input that changed them, so every way a session changes (a page, voice,
-// a remote's report) is heard the same. The reducer replaces what it changes and keeps the rest by
-// reference, so most comparisons are by identity. Pure.
+// a remote's report) is heard the same. Each record is skipped while its reference is unchanged;
+// one a poll rebuilds (sessions, tasks, servers, tools) is then compared by content, so a listing
+// that says the same is no event. Pure.
 import { toTaskRef } from '../shared/machine-ref.js';
 import type { Session, State } from '../shared/protocol.js';
 import { isAskOf } from './read.js';

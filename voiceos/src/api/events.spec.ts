@@ -110,4 +110,115 @@ describe('diffStates', () => {
 
 		expect(diffStates(start, listed)).toEqual([{ type: 'tool_changed', id: 't1' }]);
 	});
+
+	it('a blocked call → denial opened, its session changed; dismissed → closed', () => {
+		const start = idleSession();
+		const denied = after(start, [{ type: 'denied', ref: REF, toolName: 'Bash', summary: 'rm' }]);
+		const id = denied.denials[0]!.id;
+		const dismissed = after(denied, [{ type: 'dismiss_denial', denialId: id }]);
+
+		expect(diffStates(start, denied)).toEqual(
+			expect.arrayContaining([
+				{ type: 'denial_opened', denialId: id, ref: REF },
+				{ type: 'session_changed', ref: REF },
+			]),
+		);
+		expect(diffStates(denied, dismissed)).toContainEqual({
+			type: 'denial_closed',
+			denialId: id,
+			ref: REF,
+		});
+	});
+
+	it('a machine added → machine changed', () => {
+		const start = idleSession();
+		const added = after(start, [
+			{ type: 'machines', machines: [{ id: 'vm1', host: 'h', name: 'Box' }] },
+		]);
+
+		expect(diffStates(start, added)).toContainEqual({ type: 'machine_changed', id: 'vm1' });
+	});
+
+	it('a new server list → server changed; the same list again → nothing', () => {
+		const listed = (state: 'running' | 'died'): Input => ({
+			type: 'dev_servers',
+			ref: REF,
+			servers: [{ name: 'api', port: 1, url: null, state, detail: null }],
+			isSettled: true,
+		});
+		const start = after(idleSession(), [listed('running')]);
+
+		expect(diffStates(start, after(start, [listed('running')]))).toEqual([]);
+		expect(diffStates(start, after(start, [listed('died')]))).toEqual([
+			{ type: 'server_changed', workstream: REF },
+		]);
+	});
+
+	it('a secret ask → the asked session changed too', () => {
+		const start = idleSession();
+		const asked = after(start, [
+			{
+				type: 'ask_opened',
+				ask: {
+					id: 's1',
+					ref: REF,
+					at: 1,
+					kind: 'secret',
+					to: 'store/wrk1',
+					fromLabel: 'a',
+					toLabel: 'b',
+					what: 'KEY',
+					requestId: 'r1',
+				},
+			},
+		]);
+
+		expect(diffStates(start, asked)).toContainEqual({ type: 'session_changed', ref: 'store/wrk1' });
+	});
+
+	it('activate → its session changed', () => {
+		const start = idleSession();
+
+		expect(
+			diffStates(start, after(start, [{ type: 'activate', ref: 'store/wrk1' }])),
+		).toContainEqual({ type: 'session_changed', ref: 'store/wrk1' });
+	});
+
+	it('a task gone from the listing, and a remote task → task changed with its full ref', () => {
+		const task = {
+			n: 1,
+			id: 'id1',
+			title: 'T',
+			status: 'working' as const,
+			budget: { spent: 0 },
+			rounds: { count: 0 },
+			created: '',
+			updated: '',
+		};
+		const remote = 'vm1:store/main';
+		const listed = (tasks: (typeof task)[]): Input => ({
+			type: 'worktrees',
+			worktrees: [
+				{ ...worktree(REF), tasks },
+				worktree('store/wrk1'),
+				{ ...worktree(remote), tasks },
+			],
+		});
+		const start = after(idleSession(), [
+			{ type: 'machines', machines: [{ id: 'vm1', host: 'h', name: 'Box' }] },
+			listed([]),
+		]);
+		const withTask = after(start, [listed([task])]);
+
+		expect(diffStates(start, withTask)).toContainEqual({
+			type: 'task_changed',
+			ref: `${remote}#1`,
+			workstream: remote,
+		});
+		expect(diffStates(withTask, after(withTask, [listed([])]))).toContainEqual({
+			type: 'task_changed',
+			ref: `${REF}#1`,
+			workstream: REF,
+		});
+	});
 });

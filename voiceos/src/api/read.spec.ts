@@ -67,6 +67,114 @@ describe('readSession', () => {
 	});
 });
 
+describe('readSession paging', () => {
+	const walk = (state: State, limit: number): string[] => {
+		const seen: string[] = [];
+		let before: string | undefined;
+
+		for (;;) {
+			const page = readSession({ state, ref: REF, limit, ...(before ? { before } : {}) })!.stream;
+
+			seen.unshift(...page.items.map((item) => item.id));
+
+			if (!page.before) {
+				return seen;
+			}
+
+			before = page.before;
+		}
+	};
+
+	it('walking every page → each item once, in order', () => {
+		const state = withStream(11);
+
+		expect(walk(state, 3)).toEqual(state.sessions[REF]!.stream.map((item) => item.id));
+	});
+
+	it('a limit past the stream → all of it, before null', () => {
+		const state = withStream(4);
+		const page = readSession({ state, ref: REF, limit: 200 })!.stream;
+
+		expect(page.items).toHaveLength(state.sessions[REF]!.stream.length);
+		expect(page.before).toBeNull();
+	});
+
+	it('an unknown before → an empty page', () => {
+		expect(textsOf(withStream(4), 'gone')).toEqual({ items: [], before: null });
+	});
+
+	it('new items do not shift an older page', () => {
+		const state = withStream(6);
+		const cursor = textsOf(state)!.before!;
+		const older = textsOf(state, cursor);
+		const grown = run([{ type: 'session_notice', ref: REF, text: 'newer' }], {
+			start: state,
+		}).state;
+
+		expect(textsOf(grown, cursor)).toEqual(older);
+	});
+});
+
+describe('no voice fields', () => {
+	it('the raw read → exactly what the schema keeps, even from items and queue entries voice marks', () => {
+		const start = withStream(0);
+		const session = start.sessions[REF]!;
+		const state: State = {
+			...start,
+			sessions: {
+				...start.sessions,
+				[REF]: {
+					...session,
+					stream: [
+						{
+							id: 'a1',
+							at: 1,
+							kind: 'aside',
+							question: 'Why?',
+							answer: 'Because.',
+							status: 'answered',
+							note: 'voice context',
+							askedOnScreen: true,
+						},
+						{
+							id: 'p1',
+							at: 2,
+							kind: 'session_ask',
+							requestId: 'r1',
+							request: 'ask',
+							peer: 'checkout',
+							peerRef: 'checkout/main',
+							text: 'Which port?',
+							status: 'answered',
+							answer: '4100',
+							files: [],
+							read: ['a.ts'],
+							settledAt: 3,
+						},
+					],
+					queue: [
+						{ id: 'q1', text: 'later', at: 4, note: 'aside', isSpoken: true, isFollowUp: true },
+					],
+					subagents: [
+						{
+							taskId: 't1',
+							agentType: null,
+							description: 'look',
+							startedAt: 5,
+							step: null,
+							isBackground: false,
+						},
+					],
+					spokenInTurn: ['said'],
+				},
+			},
+		};
+		const raw = readSession({ state, ref: REF, limit: 50 });
+
+		expect(raw).toStrictEqual(sessionSchema.parse(raw));
+	});
+});
+
 describe('listSessions', () => {
 	it('the setup session and a chat → their kinds', () => {
 		const { state } = run([

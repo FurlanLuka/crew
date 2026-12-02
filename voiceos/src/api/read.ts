@@ -1,6 +1,7 @@
-// The chat API's reads: the store's State as the wire shapes in schema.ts. Pure, browser-safe, and
-// the one place a State field becomes an API field, so what voice keeps (spoken lines, listening,
-// the kernel's memory) never leaks out by accident.
+// The chat API's reads: the store's State as the wire shapes in schema.ts. Pure, and the one place a
+// State field becomes an API field: each is copied by name, so what voice keeps (spoken lines,
+// listening, the kernel's memory) never leaks out by accident. Every lookup by a ref from a URL goes
+// through `hasOwn`: a ref named `constructor` is no session.
 import { isActive } from '../shared/active.js';
 import {
 	baseRef,
@@ -10,10 +11,11 @@ import {
 	machineOf,
 	toTaskRef,
 } from '../shared/machine-ref.js';
-import { readSessionLabel } from '../shared/machines.js';
+import { readGivenName, readSessionLabel } from '../shared/machines.js';
 import { readMode } from '../shared/modes.js';
 import type { PendingAsk, Session, State, StreamItem } from '../shared/protocol.js';
-import { isTaskClosed, type TaskInfo } from '../shared/tasks.js';
+import { findTask, isTaskClosed, type TaskInfo } from '../shared/tasks.js';
+import { isRunning } from '../state/tasks.js';
 import type {
 	ApiAsk,
 	ApiDevServers,
@@ -26,6 +28,17 @@ import type {
 	ApiWorkstream,
 	TaskQuery,
 } from './schema.js';
+
+// A State record read by a key from outside: its own entries only, never Object.prototype's.
+export const ownEntry = <T>(record: Record<string, T>, key: string): T | undefined =>
+	Object.hasOwn(record, key) ? record[key] : undefined;
+
+export const sessionOf = (state: State, ref: string): Session | undefined =>
+	ownEntry(state.sessions, ref);
+
+// A workstream: a main or plain session crew lists, never a task's or a setup session.
+export const isWorkstream = (state: State, ref: string): boolean =>
+	Boolean(sessionOf(state, ref)) && !isTaskRef(ref) && !isSetupRef(ref);
 
 const kindOf = (ref: string): ApiSessionSummary['kind'] => {
 	if (isSetupRef(ref)) {
@@ -103,13 +116,13 @@ const toStreamItem = (item: StreamItem): ApiStreamItem => {
 	}
 };
 
-export const toApiSessionSummary = (state: State, session: Session): ApiSessionSummary => ({
+const toApiSessionSummary = (state: State, session: Session): ApiSessionSummary => ({
 	ref: session.ref,
 	machine: machineOf(session.ref),
 	kind: kindOf(session.ref),
 	workstream: baseRef(session.ref),
 	label: readSessionLabel(state, session.ref),
-	name: state.names[session.ref] ?? session.chatName ?? null,
+	name: readGivenName(state, session.ref) ?? null,
 	branch: session.branch,
 	status: session.status,
 	isActive: isActive(state, session.ref),
@@ -126,9 +139,8 @@ export const toApiSessionSummary = (state: State, session: Session): ApiSessionS
 export const listSessions = (state: State): ApiSessionSummary[] =>
 	Object.values(state.sessions).map((session) => toApiSessionSummary(state, session));
 
-export const toApiTask = (state: State, workstream: string, task: TaskInfo): ApiTask => {
+const toApiTask = (state: State, workstream: string, task: TaskInfo): ApiTask => {
 	const ref = toTaskRef(workstream, task.n);
-	const status = state.sessions[ref]?.status;
 
 	return {
 		ref,
@@ -145,7 +157,7 @@ export const toApiTask = (state: State, workstream: string, task: TaskInfo): Api
 		rounds: task.rounds,
 		isClosed: isTaskClosed(task),
 		isHanded: Boolean(task.handed),
-		isRunning: status !== undefined && status !== 'stopped',
+		isRunning: isRunning(state, ref),
 		...(task.from === undefined ? {} : { from: task.from }),
 		created: task.created,
 		updated: task.updated,
@@ -177,15 +189,19 @@ export const listTasks = (state: State, query: TaskQuery = {}): ApiTask[] =>
 		.flatMap(([workstream, tasks]) => tasks.map((task) => toApiTask(state, workstream, task)))
 		.filter((task) => matchesStatus(task, query.status));
 
-export const findApiTask = (state: State, ref: string): ApiTask | undefined =>
-	listTasks(state, { workstream: baseRef(ref) }).find((task) => task.ref === ref);
+export const findApiTask = (state: State, ref: string): ApiTask | undefined => {
+	const workstream = baseRef(ref);
+	const task = Object.hasOwn(state.tasks, workstream) ? findTask(state.tasks, ref) : undefined;
+
+	return task ? toApiTask(state, workstream, task) : undefined;
+};
 
 interface StreamPageParams {
 	before?: string;
 	limit: number;
 }
 
-// Newest last. An unknown `before` (an item trimmed since) starts from the oldest kept.
+// Newest last. An unknown `before` (an item trimmed since) is past the oldest kept: an empty page.
 const pageStream = (stream: StreamItem[], { before, limit }: StreamPageParams) => {
 	const index = before === undefined ? -1 : stream.findIndex((item) => item.id === before);
 	const end = before === undefined ? stream.length : Math.max(index, 0);
@@ -198,7 +214,7 @@ const pageStream = (stream: StreamItem[], { before, limit }: StreamPageParams) =
 	};
 };
 
-export interface ReadSessionParams {
+interface ReadSessionParams {
 	state: State;
 	ref: string;
 	before?: string;
@@ -211,7 +227,7 @@ export const readSession = ({
 	before,
 	limit,
 }: ReadSessionParams): ApiSession | undefined => {
-	const session = state.sessions[ref];
+	const session = sessionOf(state, ref);
 
 	if (!session) {
 		return undefined;
@@ -230,12 +246,21 @@ export const readSession = ({
 			...(queued.info === undefined ? {} : { info: queued.info }),
 			...(queued.isRetry ? { isRetry: true as const } : {}),
 		})),
-		attachments: state.attachments[ref] ?? [],
-		subagents: session.subagents,
+		attachments: ownEntry(state.attachments, ref) ?? [],
+		subagents: session.subagents.map(
+			({ taskId, agentType, description, startedAt, step, isBackground }) => ({
+				taskId,
+				agentType,
+				description,
+				startedAt,
+				step,
+				isBackground,
+			}),
+		),
 		compactingSince: session.compactingSince,
 		models: (session.models ?? []).map(({ id, name, description }) => ({ id, name, description })),
-		// A main session's are its workstream's; a task's session has none of its own.
-		tasks: kindOf(ref) === 'main' ? listTasks(state, { workstream: ref }) : [],
+		// A workstream's session (main or plain) shows the workstream's; a task's has none of its own.
+		tasks: isWorkstream(state, ref) ? listTasks(state, { workstream: ref }) : [],
 		stream: pageStream(session.stream, { before, limit }),
 	};
 };
@@ -243,22 +268,22 @@ export const readSession = ({
 export const readDevServers = (state: State, workstream: string): ApiDevServers => ({
 	workstream,
 	isStarting: state.devStarting.includes(workstream),
-	servers: state.devServers[workstream] ?? [],
+	servers: ownEntry(state.devServers, workstream) ?? [],
 });
 
 // Every workstream crew lists, on every machine: the sessions that are neither tasks nor setup.
 export const listWorkstreams = (state: State): ApiWorkstream[] =>
 	state.order
 		.flatMap((ref) => {
-			const session = state.sessions[ref];
+			const session = sessionOf(state, ref);
 
-			return session && !isSetupRef(ref) ? [session] : [];
+			return session && isWorkstream(state, ref) ? [session] : [];
 		})
 		.map((session) => ({
 			ref: session.ref,
 			machine: machineOf(session.ref),
 			label: readSessionLabel(state, session.ref),
-			name: state.names[session.ref] ?? session.chatName ?? null,
+			name: readGivenName(state, session.ref) ?? null,
 			branch: session.branch,
 			isChat: Boolean(session.isChat),
 			isRepoless: Boolean(session.isRepoless),

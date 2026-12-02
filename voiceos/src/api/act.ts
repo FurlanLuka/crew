@@ -1,19 +1,30 @@
-// The chat API's actions as the page's own: each request is checked against the State it would act
-// on, then becomes the Action the page would send. Nothing here decides what the action does — the
-// reducer does, on whichever machine the ref is (remote/mapping.ts routes its effects). Pure.
-import { isTaskRef } from '../shared/machine-ref.js';
+// The chat API's actions: each request is checked against the State it would act on (the ref is
+// there, the ask still open, the machine in reach), then becomes the Actions the page would send.
+// What they do is the reducer's to decide; remote/mapping.ts takes their effects to another
+// machine. Pure.
+import { baseRef, isTaskRef } from '../shared/machine-ref.js';
+import { isReachable } from '../shared/machines.js';
 import type { Action, Input, PendingAsk, SessionMode, State } from '../shared/protocol.js';
 import { findTask, isTaskClosed } from '../shared/tasks.js';
 import { isNameTaken, toSessionName } from '../state/names.js';
+import { isWorkstream, ownEntry, sessionOf } from './read.js';
 import type { AnswerBody, ApiErrorCode } from './schema.js';
 
+// isQueued: words for a session whose machine is out of reach, kept in its queue until it is back.
 export type ActPlan =
-	| { ok: true; inputs: Input[] }
+	| { ok: true; inputs: Input[]; isQueued?: true }
 	| { ok: false; code: ApiErrorCode; message: string };
 
 const refuse = (code: ApiErrorCode, message: string): ActPlan => ({ ok: false, code, message });
 
 const accept = (...inputs: Input[]): ActPlan => ({ ok: true, inputs });
+
+const refuseWorkstream = (ref: string): ActPlan =>
+	refuse('WORKSTREAM_NOT_FOUND', `There is no workstream ${ref}.`);
+
+// The reducer refuses an action for an unreachable machine aloud; the API says so in its answer.
+const refuseUnreachable = (state: State, ref: string): ActPlan | null =>
+	isReachable(state, ref) ? null : refuse('UNAVAILABLE', `${ref} is on a machine out of reach.`);
 
 // --- Sessions ---
 
@@ -28,16 +39,35 @@ export type SessionRequest =
 	| { type: 'deactivate' }
 	| { type: 'rename'; name: string };
 
+// Only a workstream's session (main or plain) is in the active set: a task runs when it is started,
+// and a setup session lives in Set up.
+const ACTIVE_SET_REQUESTS = new Set<SessionRequest['type']>(['activate', 'deactivate']);
+
 export const planSessionAction = (state: State, ref: string, request: SessionRequest): ActPlan => {
-	const session = state.sessions[ref];
+	const session = sessionOf(state, ref);
 
 	if (!session) {
 		return refuse('SESSION_NOT_FOUND', `There is no session ${ref}.`);
 	}
 
+	if (ACTIVE_SET_REQUESTS.has(request.type) && !isWorkstream(state, ref)) {
+		return refuse('WORKSTREAM_NOT_FOUND', `${ref} is not a workstream's session.`);
+	}
+
+	if (request.type === 'send') {
+		const send: Input = { type: 'send', ref, text: request.text };
+
+		// The reducer keeps the words until the machine is back: taken, not refused.
+		return isReachable(state, ref) ? accept(send) : { ok: true, inputs: [send], isQueued: true };
+	}
+
+	const unreachable = refuseUnreachable(state, ref);
+
+	if (unreachable) {
+		return unreachable;
+	}
+
 	switch (request.type) {
-		case 'send':
-			return accept({ type: 'send', ref, text: request.text });
 		case 'interrupt':
 			return accept({ type: 'interrupt', ref });
 		case 'send_queued_now':
@@ -121,20 +151,22 @@ export const planAnswer = (state: State, askId: string, body: AnswerBody): ActPl
 		return refuse('ASK_KIND_MISMATCH', `That ask is a ${ask.kind}, not a ${body.kind}.`);
 	}
 
-	return accept(toAnswer(ask, body));
+	return refuseUnreachable(state, ask.ref) ?? accept(toAnswer(ask, body));
 };
 
-export const planAllowDenial = (state: State, denialId: string): ActPlan =>
-	state.denials.some((denial) => denial.id === denialId)
-		? accept({ type: 'allow_denied', denialId })
-		: refuse('DENIAL_NOT_FOUND', 'That blocked call is no longer waiting.');
+export const planAllowDenial = (state: State, denialId: string): ActPlan => {
+	const denial = state.denials.find((waiting) => waiting.id === denialId);
+
+	if (!denial) {
+		return refuse('DENIAL_NOT_FOUND', 'That blocked call is no longer waiting.');
+	}
+
+	return refuseUnreachable(state, denial.ref) ?? accept({ type: 'allow_denied', denialId });
+};
 
 // --- Tasks and tools ---
 
-const isWorkstream = (state: State, ref: string): boolean =>
-	Boolean(state.sessions[ref]) && !isTaskRef(ref);
-
-export interface TaskCreateRequest {
+interface TaskCreateRequest {
 	workstream: string;
 	title: string;
 	body?: string;
@@ -143,22 +175,28 @@ export interface TaskCreateRequest {
 
 export const planTaskCreate = (state: State, request: TaskCreateRequest): ActPlan => {
 	if (!isWorkstream(state, request.workstream)) {
-		return refuse('WORKSTREAM_NOT_FOUND', `There is no workstream ${request.workstream}.`);
+		return refuseWorkstream(request.workstream);
 	}
 
-	return accept({
-		type: 'task_add',
-		workstream: request.workstream,
-		title: request.title,
-		...(request.body ? { body: request.body } : {}),
-		...(request.forkMain ? { forkMain: true as const } : {}),
-	});
+	return (
+		refuseUnreachable(state, request.workstream) ??
+		accept({
+			type: 'task_add',
+			workstream: request.workstream,
+			title: request.title,
+			...(request.body ? { body: request.body } : {}),
+			...(request.forkMain ? { forkMain: true as const } : {}),
+		})
+	);
 };
 
-export type TaskVerb = 'start' | 'stop' | 'hand' | 'close';
+type TaskVerb = 'start' | 'stop' | 'hand' | 'close';
 
 export const planTaskAction = (state: State, ref: string, verb: TaskVerb): ActPlan => {
-	const task = findTask(state.tasks, ref);
+	const task =
+		isTaskRef(ref) && Object.hasOwn(state.tasks, baseRef(ref))
+			? findTask(state.tasks, ref)
+			: undefined;
 
 	if (!task) {
 		return refuse('TASK_NOT_FOUND', `There is no task ${ref}.`);
@@ -168,7 +206,7 @@ export const planTaskAction = (state: State, ref: string, verb: TaskVerb): ActPl
 		return refuse('TASK_CLOSED', `Task ${ref} is closed.`);
 	}
 
-	return accept({ type: `task_${verb}`, ref });
+	return refuseUnreachable(state, ref) ?? accept({ type: `task_${verb}`, ref });
 };
 
 // A saved tool from the API always runs as a task, never in the main session's conversation.
@@ -178,44 +216,41 @@ export const planToolRun = (state: State, toolId: string, workstream: string): A
 	}
 
 	if (!isWorkstream(state, workstream)) {
-		return refuse('WORKSTREAM_NOT_FOUND', `There is no workstream ${workstream}.`);
+		return refuseWorkstream(workstream);
 	}
 
-	return accept({ type: 'tool_run', toolId, where: 'task', workstream });
+	return (
+		refuseUnreachable(state, workstream) ??
+		accept({ type: 'tool_run', toolId, where: 'task', workstream })
+	);
 };
 
 // --- Dev servers ---
 
-export type DevVerb = 'start' | 'stop' | 'restart';
+type DevVerb = 'start' | 'stop' | 'restart';
 
 export const planDevAction = (state: State, workstream: string, verb: DevVerb): ActPlan => {
 	if (!isWorkstream(state, workstream)) {
-		return refuse('WORKSTREAM_NOT_FOUND', `There is no workstream ${workstream}.`);
+		return refuseWorkstream(workstream);
 	}
 
-	return accept({ type: `dev_${verb}`, ref: workstream });
+	return refuseUnreachable(state, workstream) ?? accept({ type: `dev_${verb}`, ref: workstream });
 };
 
-export interface PlanDevFixParams {
-	state: State;
-	workstream: string;
-	server: string;
-	now: number;
-}
-
-// The page fixes only what Voice OS offered to; the API names the server, so it makes that offer
-// itself (silent) and takes it: the workstream's session gets crew's fix prompt, as from the page.
-export const planDevFix = ({ state, workstream, server, now }: PlanDevFixParams): ActPlan => {
+// Only a server that failed is fixed: the workstream's session gets crew's fix prompt for it.
+export const planDevFix = (state: State, workstream: string, server: string): ActPlan => {
 	if (!isWorkstream(state, workstream)) {
-		return refuse('WORKSTREAM_NOT_FOUND', `There is no workstream ${workstream}.`);
+		return refuseWorkstream(workstream);
 	}
 
-	if (!state.devServers[workstream]?.some((running) => running.name === server)) {
-		return refuse('SERVER_NOT_FOUND', `${workstream} has no server ${server} running.`);
+	const listed = ownEntry(state.devServers, workstream)?.find((each) => each.name === server);
+
+	if (!listed || (listed.state !== 'died' && listed.state !== 'not listening')) {
+		return refuse('SERVER_NOT_FOUND', `${workstream} has no failed server ${server}.`);
 	}
 
-	return accept(
-		{ type: 'dev_offer', offer: { ref: workstream, servers: [server], at: now } },
-		{ type: 'fix_dev', ref: workstream },
+	return (
+		refuseUnreachable(state, workstream) ??
+		accept({ type: 'fix_dev_servers', ref: workstream, servers: [server] })
 	);
 };
