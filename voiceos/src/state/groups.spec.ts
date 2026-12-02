@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { Input, SessionGroup, State } from '../shared/protocol.js';
+import type { TaskInfo } from '../shared/tasks.js';
 import { run, worktree } from '../../test/support/reduce.js';
 
 const VM1 = { id: 'vm1', host: 'dev@vm1.example.com', name: 'Build box' };
@@ -29,6 +30,17 @@ const create = (target: string, dragged: string, name = 'store'): Input => ({
 	refs: [target, dragged],
 	name,
 	color: 'blue',
+});
+
+const taskOf = (n: number): TaskInfo => ({
+	id: `id${n}`,
+	n,
+	title: `Task ${n}`,
+	status: 'not_started',
+	budget: { spent: 0 },
+	rounds: { count: 0 },
+	created: '2026-10-02T09:30:00Z',
+	updated: '2026-10-02T09:30:00Z',
 });
 
 const then = (state: State, inputs: Input[]): State => run(inputs, { start: state }).state;
@@ -248,6 +260,41 @@ describe('the open group', () => {
 
 	it('its group dissolved → closed', () =>
 		expect(open([{ type: 'leave_group', ref: B }]).openGroup).toBeNull());
+
+	it("a member's task on screen → stays open; another workstream's task → closed", () => {
+		const withTasks: Input = {
+			type: 'worktrees',
+			worktrees: [A, B, C, D].map((ref) => ({ ...worktree(ref), tasks: [taskOf(2)] })),
+		};
+
+		const onTask = open([
+			withTasks,
+			{ type: 'switch_view', view: { kind: 'session', ref: `${B}#2` } },
+		]);
+
+		expect(onTask.view).toMatchObject({ kind: 'session', ref: `${B}#2` });
+		expect(onTask.openGroup).toBe('g1');
+		expect(
+			open([withTasks, { type: 'switch_view', view: { kind: 'session', ref: `${C}#2` } }])
+				.openGroup,
+		).toBeNull();
+	});
+});
+
+describe('tasks', () => {
+	it('a task session is never active, so never grouped or joined', () => {
+		const state = booted([
+			{
+				type: 'worktrees',
+				worktrees: [A, B, C, D].map((ref) => ({ ...worktree(ref), tasks: [taskOf(2)] })),
+			},
+			create(A, `${B}#2`),
+			create(A, B),
+			{ type: 'join_group', id: 'g1', ref: `${C}#2` },
+		]);
+
+		expect(membersOf(state)).toEqual({ store: [A, B] });
+	});
 });
 
 describe('order', () => {

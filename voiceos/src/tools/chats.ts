@@ -134,7 +134,7 @@ export const removeChat = async ({
 
 	if (!isChatRef(ref)) {
 		return fail(
-			`${ref} is a worktree, not a plain session: worktrees are removed in Set up. Say so; deactivate is what stops one.`,
+			`${ref} is a workstream, not a plain session: workstreams are removed in Set up. Say so; deactivate is what stops one.`,
 		);
 	}
 

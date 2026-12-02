@@ -69,7 +69,7 @@ describe('words sent to a session not on screen', () => {
 	it('spoken → "Sent to …. Switch there?", one line, and the offer opens', () => {
 		const result = reduceAt(onScreen(), 10, said(OTHER));
 
-		expect(spokenTexts(result)).toEqual(['Sent to checkout, main. Switch there?']);
+		expect(spokenTexts(result)).toEqual(['Sent to checkout main. Switch there?']);
 		expect(result.effects).toContainEqual(
 			expect.objectContaining({ type: 'speak', ref: OTHER, isAsking: true }),
 		);
@@ -97,7 +97,7 @@ describe('words sent to a session not on screen', () => {
 	it('typed → only "Sent to": nobody is listening for a question', () => {
 		const result = reduceAt(onScreen(), 10, { type: 'send', ref: OTHER, text: 'hi' });
 
-		expect(spokenTexts(result)).toEqual(['Sent to checkout, main.']);
+		expect(spokenTexts(result)).toEqual(['Sent to checkout main.']);
 		expect(result.state.switchOffer).toBeNull();
 	});
 
@@ -163,10 +163,10 @@ describe('the facts a worded follow-up is made from', () => {
 
 	it('"Sent to …" → the label as said, and the switch offered only when it is asked', () => {
 		expect(factsOf(reduceAt(onScreen(), 10, said(OTHER)))).toEqual([
-			{ kind: 'sent', label: 'checkout, main', offersSwitch: true },
+			{ kind: 'sent', label: 'checkout main', offersSwitch: true },
 		]);
 		expect(factsOf(reduceAt(onScreen(), 10, { type: 'send', ref: OTHER, text: 'hi' }))).toEqual([
-			{ kind: 'sent', label: 'checkout, main', offersSwitch: false },
+			{ kind: 'sent', label: 'checkout main', offersSwitch: false },
 		]);
 	});
 
@@ -185,7 +185,7 @@ describe('the facts a worded follow-up is made from', () => {
 
 		expect(spokenTexts(result)).toEqual(['Okay, after its current work. Switch there?']);
 		expect(factsOf(result)).toEqual([
-			{ kind: 'queued', label: 'checkout, main', offersSwitch: true },
+			{ kind: 'queued', label: 'checkout main', offersSwitch: true },
 		]);
 		expect(result.state.switchOffer?.ref).toBe(OTHER);
 	});
@@ -198,7 +198,7 @@ describe('the switch offer', () => {
 		const result = reduceAt(onScreen(), 10, { type: 'offer_switch', ref: OTHER });
 
 		expect(result.state.switchOffer).toEqual({ ref: OTHER, at: 10 });
-		expect(spokenTexts(result)).toEqual(['Switch to checkout, main?']);
+		expect(spokenTexts(result)).toEqual(['Switch to checkout main?']);
 	});
 
 	it('a switch closes it; a stale close for an older offer changes nothing', () => {
@@ -220,7 +220,7 @@ describe('the switch offer', () => {
 					40,
 					{
 						type: 'spoken',
-						text: 'Switch to checkout, main?',
+						text: 'Switch to checkout main?',
 						source: 'kernel',
 						ref: OTHER,
 						isAsking: true,
@@ -272,7 +272,7 @@ describe('the activate and deactivate offers', () => {
 		expect(result.effects).toEqual([
 			expect.objectContaining({
 				type: 'speak',
-				text: "store front, work 1 isn't active. Activate it?",
+				text: "store front work 1 isn't active. Activate it?",
 				isAck: true,
 				isAsking: true,
 				ref: 'store-front/wrk1',
@@ -320,7 +320,7 @@ describe('the activate and deactivate offers', () => {
 			at: 10,
 			kind: 'deactivate',
 		});
-		expect(spokenTexts(result)).toEqual(['store front, main is working. Deactivate anyway?']);
+		expect(spokenTexts(result)).toEqual(['store front main is working. Deactivate anyway?']);
 	});
 
 	it('a fresh switch offer open → replaced: it answers what was just asked', () => {
@@ -371,7 +371,7 @@ describe('the meanwhile line', () => {
 		expect(played.effects).toEqual([
 			expect.objectContaining({
 				type: 'speak',
-				text: 'Meanwhile, checkout, main said: tests pass. Switch there?',
+				text: 'Meanwhile, checkout main said: tests pass. Switch there?',
 				ref: OTHER,
 				refs: [OTHER],
 				isAsking: true,
@@ -389,7 +389,7 @@ describe('the meanwhile line', () => {
 					21,
 					{
 						type: 'spoken',
-						text: 'Meanwhile, checkout, main said: tests pass. Switch there?',
+						text: 'Meanwhile, checkout main said: tests pass. Switch there?',
 						source: 'narrator',
 						ref: OTHER,
 						isAsking: true,
@@ -458,7 +458,7 @@ describe('the meanwhile line', () => {
 			expect.objectContaining({
 				type: 'speak',
 				refs: [OTHER],
-				text: 'Meanwhile, checkout, main said: tests pass. Switch there?',
+				text: 'Meanwhile, checkout main said: tests pass. Switch there?',
 			}),
 		]);
 		expect(played.state.meanwhile).toEqual([]);

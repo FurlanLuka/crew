@@ -146,8 +146,8 @@ describe('listSources', () => {
 		expect(listSources(PROJECTS, 'store-api').map((source) => source.label)).toEqual([
 			"store-front's URL",
 			"store-front's port",
-			"the worktree's name",
-			"the workspace's name",
+			"the workstream's name",
+			"the project's name",
 			'a fixed value',
 		]);
 	});

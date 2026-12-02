@@ -1,12 +1,12 @@
-// The form that records a new project: cloned from a URL, or an existing checkout adopted, and
-// optionally put in a workspace.
+// The form that records a new repo: cloned from a URL, or an existing checkout adopted, and
+// optionally put in a workstream (a new one of its own, or one already here).
 import { type FormEvent, useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
 import { isOk, useCrew, useCrewAction } from './api.js';
 import { PageHead, ResultLine, type SetupContext } from './common.js';
-import type { CrewWorkspace } from './types.js';
+import type { CrewWorkstream } from './types.js';
 
-// The name crew gives a project from its URL when none is typed.
+// The name crew gives a repo from its URL when none is typed.
 export const nameFromUrl = (url: string): string =>
 	url
 		.trim()
@@ -19,13 +19,13 @@ export const nameFromPath = (path: string): string =>
 	path.trim().replace(/\/+$/, '').split('/').at(-1) ?? '';
 
 export const AddProject = ({ ctx }: { ctx: SetupContext }) => {
-	const workspaces = useCrew<CrewWorkspace[]>(ctx.machine, { type: 'ls_workspaces' });
+	const workstreams = useCrew<CrewWorkstream[]>(ctx.machine, { type: 'ls_workstreams' });
 	const action = useCrewAction(ctx.machine);
 	const [source, setSource] = useState<'url' | 'path'>('url');
 	const [url, setUrl] = useState('');
 	const [path, setPath] = useState('');
 	const [typedName, setTypedName] = useState<string | null>(null);
-	const [workspace, setWorkspace] = useState('new');
+	const [joins, setJoins] = useState('new');
 	const derived = source === 'url' ? nameFromUrl(url) : nameFromPath(path);
 	const name = (typedName ?? derived).trim();
 	const addProject: SetupCommand | null =
@@ -34,10 +34,13 @@ export const AddProject = ({ ctx }: { ctx: SetupContext }) => {
 				? { type: 'add_project', name, url: url.trim() }
 				: { type: 'add_project', name, path: path.trim() }
 			: null;
-	const addWorkspace: SetupCommand | null =
-		!name || workspace === 'none'
+	// A new workstream of its own is <repo>/main, the way crew names a project's first one.
+	const join: SetupCommand | null =
+		!name || joins === 'none'
 			? null
-			: { type: 'add_workspace', name: workspace === 'new' ? name : workspace, projects: [name] };
+			: joins === 'new'
+				? { type: 'add_workstream', ref: `${name}/main`, repos: [name] }
+				: { type: 'add_repo', ref: joins, repos: [name] };
 
 	const submit = async (event: FormEvent, withClaude = false) => {
 		event.preventDefault();
@@ -52,8 +55,8 @@ export const AddProject = ({ ctx }: { ctx: SetupContext }) => {
 			return;
 		}
 
-		if (addWorkspace) {
-			const joined = await action.run(addWorkspace);
+		if (join) {
+			const joined = await action.run(join);
 
 			if (!isOk(joined)) {
 				return;
@@ -65,14 +68,14 @@ export const AddProject = ({ ctx }: { ctx: SetupContext }) => {
 				`Set up ${name}: work out its install and dev servers, record them, and run the check.`,
 			);
 		} else {
-			ctx.go({ page: 'project-edit', name });
+			ctx.go({ page: 'repo-edit', name });
 		}
 	};
 
 	return (
-		<section className="page" aria-label="Add a project">
+		<section className="page" aria-label="Add a repo">
 			<PageHead
-				title="Add a project"
+				title="Add a repo"
 				lead="Its sessions can work on the code at once. Then set it up: fill in the install and dev servers yourself (prefilled with what crew finds), or let Claude work them out and ask you only what it can't."
 			/>
 			<form onSubmit={(event) => void submit(event)}>
@@ -108,9 +111,7 @@ export const AddProject = ({ ctx }: { ctx: SetupContext }) => {
 							value={path}
 							onChange={(event) => setPath(event.target.value)}
 						/>
-						<small>
-							used where it is, for a repo with no remote: crew's worktrees branch from it
-						</small>
+						<small>used where it is, for a repo with no remote: crew's copies branch from it</small>
 					</label>
 				)}
 				<label className="field">
@@ -127,17 +128,19 @@ export const AddProject = ({ ctx }: { ctx: SetupContext }) => {
 				</label>
 				<p className="m">On {ctx.machineTitle}. Switch machines in the toolbar.</p>
 				<label className="field">
-					<span>Workspace</span>
-					<select value={workspace} onChange={(event) => setWorkspace(event.target.value)}>
-						<option value="new">a new one, also called {name || '<name>'}</option>
-						{(workspaces.data ?? []).map((row) => (
-							<option key={row.name} value={row.name}>
-								add to {row.name}
-							</option>
-						))}
+					<span>Workstream</span>
+					<select value={joins} onChange={(event) => setJoins(event.target.value)}>
+						<option value="new">a new one, {name || '<name>'}/main</option>
+						{(workstreams.data ?? [])
+							.filter((row) => row.repos.length > 0)
+							.map((row) => (
+								<option key={row.ref} value={row.ref}>
+									add to {row.ref}
+								</option>
+							))}
 						<option value="none">none for now</option>
 					</select>
-					<small>sessions run in a workspace's worktrees</small>
+					<small>sessions work on a repo in a workstream</small>
 				</label>
 				<ResultLine reply={action.last && !isOk(action.last) ? action.last : null} />
 				<div className="form-actions">
@@ -155,7 +158,7 @@ export const AddProject = ({ ctx }: { ctx: SetupContext }) => {
 					<button
 						type="button"
 						className="btn ghost"
-						onClick={() => ctx.go({ page: 'board', tab: 'projects' })}
+						onClick={() => ctx.go({ page: 'board', tab: 'repos' })}
 					>
 						Cancel
 					</button>

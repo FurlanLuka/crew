@@ -67,6 +67,6 @@ export const checkRef = (state: State, value: unknown): RefCheck => {
 
 	return {
 		ok: false,
-		error: `no active session "${value}". ${active.length ? `Active sessions: ${active.join(', ')}.` : 'No sessions are active.'} Another worktree is reached with activate.`,
+		error: `no active session "${value}". ${active.length ? `Active sessions: ${active.join(', ')}.` : 'No sessions are active.'} Another workstream is reached with activate.`,
 	};
 };

@@ -3,14 +3,7 @@
 // recorded.ts.
 import { countOf } from '../count.js';
 import type { SetupPage } from '../router.js';
-import type {
-	CrewCheckStatus,
-	CrewIssue,
-	CrewMember,
-	CrewProject,
-	CrewWorkspace,
-	CrewWorktree,
-} from './types.js';
+import type { CrewCheckStatus, CrewIssue, CrewMember, CrewProject, CrewWorktree } from './types.js';
 
 // crew check project <p> keeps its target as check/<p>: a worktree only crew makes.
 const CHECK_PREFIX = 'check/';
@@ -129,10 +122,6 @@ export const summarizeList = (items: string[], shown: number): string =>
 export const describeServer = (server: { name: string; port?: number }): string =>
 	server.port ? `${server.name} :${server.port}` : server.name;
 
-// The workspaces a project is a member of.
-export const listWorkspacesOf = (workspaces: CrewWorkspace[], project: string): CrewWorkspace[] =>
-	workspaces.filter((workspace) => workspace.projects?.some((member) => member.name === project));
-
 export const deriveProjectState = (
 	project: CrewProject,
 	worktrees: CrewWorktree[],
@@ -174,17 +163,6 @@ export const readWorktreeState = (
 				? 'running'
 				: 'stopped';
 
-// After a worktree's name on the board: what failed in it, or that it is installing.
-export const describeWorktreePill = (row: Pick<CrewWorktree, 'issues' | 'installing'>): string => {
-	const issue = row.issues?.[0];
-
-	if (issue) {
-		return ` · ${issue.server ?? issue.project} ${issue.stage === 'smoke' ? 'died' : 'failed'}`;
-	}
-
-	return row.installing ? ' · installing' : '';
-};
-
 export interface Problem {
 	key: string;
 	name: string;
@@ -212,7 +190,7 @@ export const listProblems = (worktrees: CrewWorktree[]): Problem[] =>
 					key: worktree.ref,
 					name: project,
 					what: `check failed at ${issue.stage} · ${readLastLine(issue.detail)}`,
-					fix: { page: 'project', name: project },
+					fix: { page: 'repo', name: project },
 					ask: `Fix ${project}: its check failed at ${issue.stage} (${describeIssue(issue)}).`,
 				},
 			];
@@ -223,7 +201,7 @@ export const listProblems = (worktrees: CrewWorktree[]): Problem[] =>
 				key: worktree.ref,
 				name: worktree.ref,
 				what: describeIssue(issue),
-				fix: { page: 'worktree', ref: worktree.ref },
+				fix: { page: 'workstream', ref: worktree.ref },
 				ask: `In ${worktree.ref}: ${describeIssue(issue)}. Fix it.`,
 			},
 		];
@@ -232,13 +210,13 @@ export const listProblems = (worktrees: CrewWorktree[]): Problem[] =>
 // How many things need the developer on a machine (the machine menu and Home say this).
 export const countNeedsYou = (worktrees: CrewWorktree[]): number => listProblems(worktrees).length;
 
-// Home's Set up card: what needs the developer, else how many projects this machine has.
+// Home's Set up card: what needs the developer, else how many repos this machine has.
 export const describeSetupMeta = (projects: CrewProject[], worktrees: CrewWorktree[]): string => {
 	const needs = countNeedsYou(worktrees);
 
 	return needs > 0
 		? `${countOf(needs, 'thing needs', 'things need')} you`
-		: `${countOf(projects.length, 'project')} on This Mac`;
+		: `${countOf(projects.length, 'repo')} on This Mac`;
 };
 
 // A recorded failure's place in a worktree's making: the stages before it passed, the rest never ran.

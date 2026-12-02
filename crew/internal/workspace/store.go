@@ -21,7 +21,24 @@ func Load(name string) (*Workspace, error) {
 	if err := json.Unmarshal(data, &ws); err != nil {
 		return nil, err
 	}
+	upgradeMembers(&ws)
 	return &ws, nil
+}
+
+// upgradeMembers is a pre-8.0 file read as 8.0: the one repo list every
+// worktree shared is copied onto each worktree, so every reader sees
+// per-workstream members whether or not the file was migrated yet. A
+// pre-2.0 flat file has no worktree records and keeps the list where it is.
+func upgradeMembers(ws *Workspace) {
+	if len(ws.Worktrees) == 0 || len(ws.LegacyProjects) == 0 {
+		return
+	}
+	for i := range ws.Worktrees {
+		if ws.Worktrees[i].Projects == nil && ws.Worktrees[i].Dir == "" {
+			ws.Worktrees[i].Projects = append([]WorkspaceProject(nil), ws.LegacyProjects...)
+		}
+	}
+	ws.LegacyProjects = nil
 }
 
 // Save writes the workspace whole. Atomic — written beside the file and
@@ -29,6 +46,10 @@ func Load(name string) (*Workspace, error) {
 // runners write health per project while the list, the page and `crew
 // setup status` read the same file every couple of seconds.
 func Save(ws *Workspace) error {
+	if err := requireMigrated(); err != nil {
+		return err
+	}
+	upgradeMembers(ws)
 	data, err := json.MarshalIndent(ws, "", "  ")
 	if err != nil {
 		return err
@@ -43,6 +64,11 @@ func Save(ws *Workspace) error {
 // would silently drop the others' writes. fn returning an error saves
 // nothing.
 func Update(name string, fn func(*Workspace) error) error {
+	// Refused before fn runs: fn may make directories a refused save would
+	// leave behind.
+	if err := requireMigrated(); err != nil {
+		return err
+	}
 	unlock, err := lockWorkspace(name)
 	if err != nil {
 		return err
@@ -216,7 +242,7 @@ func summariesOf(ws *Workspace) []Summary {
 			Workspace:    ref.Workspace,
 			Worktree:     ref.Worktree,
 			Path:         WorktreeDir(ref),
-			ProjectCount: len(ws.Projects),
+			ProjectCount: len(ws.membersOf(ref.Worktree)),
 			DevRunning:   dev.Running(ref.Slug()),
 			Installing:   SetupRunning(ref),
 		}

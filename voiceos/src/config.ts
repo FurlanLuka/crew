@@ -22,6 +22,7 @@ export interface Paths {
 	namesFile: string;
 	groupsFile: string;
 	modesFile: string;
+	handsFile: string;
 	voiceOffFile: string;
 	speechOffFile: string;
 	onboardedFile: string;
@@ -60,6 +61,7 @@ export const resolvePaths = (env: Record<string, string | undefined> = process.e
 		namesFile: join(voiceDir, 'names.json'),
 		groupsFile: join(voiceDir, 'groups.json'),
 		modesFile: join(voiceDir, 'modes.json'),
+		handsFile: join(voiceDir, 'hands.json'),
 		voiceOffFile: join(voiceDir, 'voice-off.json'),
 		speechOffFile: join(voiceDir, 'speech-off.json'),
 		onboardedFile: join(voiceDir, 'onboarded.json'),

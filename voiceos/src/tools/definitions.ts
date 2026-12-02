@@ -30,7 +30,12 @@ export type ToolName =
 	| 'queued_message'
 	| 'hands_free'
 	| 'rename_machine'
-	| 'open_doc';
+	| 'open_doc'
+	| 'new_task'
+	| 'open_task'
+	| 'hand_task'
+	| 'close_task'
+	| 'run_tool';
 
 export const MUTATING_TOOLS: ToolName[] = [
 	'forward',
@@ -53,6 +58,10 @@ export const MUTATING_TOOLS: ToolName[] = [
 	'rename_machine',
 	'rename_session',
 	'set_mode',
+	'new_task',
+	'hand_task',
+	'close_task',
+	'run_tool',
 ];
 
 interface JsonSchema {
@@ -134,6 +143,26 @@ const PART_PROPERTY = {
 	description:
 		'Leave out: Voice OS sends everything the developer said, exactly as heard. Only when the same words also did something else (a switch, a note, words for another session): the part for this session, copied word for word from what they said — never reworded, shortened or cleaned up. To resend their earlier words ("I meant this for store front main", or a yes to your own "want me to ask it?"): those words, copied word for word.',
 };
+
+// One way to name a task for every task tool: its number, words of its title, or neither for the
+// task on screen.
+const TASK_PROPERTIES = {
+	number: {
+		type: ['integer', 'null'],
+		description: 'The task\'s number when the developer said one ("task 7" → 7), else null.',
+	},
+	title: {
+		type: ['string', 'null'],
+		description:
+			'Words of its title when they named it that way ("the logs task" → "logs"), else null.',
+	},
+	workstream: {
+		type: ['string', 'null'],
+		description: 'A workstream named with it, as said; null for the one on screen.',
+	},
+};
+
+const TASK_REQUIRED = ['number', 'title', 'workstream'];
 
 export const TOOL_DEFINITIONS: ToolDefinition[] = [
 	// ignore_words must be listed first: listed later, the model narrates its silence instead.
@@ -258,14 +287,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 	{
 		name: 'activate',
 		description:
-			'Activate a worktree on any machine, so Voice OS runs its Claude and voice reaches it ("activate scheduler on Personal", "start checkout", "enable crew main", "activate this"); also the yes to Voice OS\'s "…isn\'t active. Activate it?". It looks the name up across every worktree, so it works for one not in Sessions. Voice OS says "Activated X. Switch there?" itself. Not for creating worktrees.',
+			'Activate a workstream on any machine, so Voice OS runs its main session and voice reaches it ("activate scheduler on Personal", "start checkout", "enable crew main", "activate this"); also the yes to Voice OS\'s "…isn\'t active. Activate it?". It looks the name up across every workstream, so it works for one not in Sessions. Voice OS says "Activated X. Switch there?" itself. Not for creating workstreams.',
 		input_schema: {
 			type: 'object',
 			properties: {
 				name: {
 					type: ['string', 'null'],
 					description:
-						'The worktree as said ("scheduler work one", "crew main", "the scheduler workspace"), or null for the session on screen.',
+						'The workstream as said ("scheduler work one", "crew main", "the scheduler project"), or null for the session on screen.',
 				},
 				machine: {
 					type: 'string',
@@ -290,12 +319,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 	{
 		name: 'list_sessions',
 		description:
-			'Read which machines and worktrees there are, all of them, active or not: machines ("what machines do I have?"), one machine\'s worktrees ("what\'s on Personal?"), one workspace\'s ("what worktrees does scheduler have?"), or the active ones ("what\'s active?"). Say what it returns in a few words.',
+			'Read which machines and workstreams there are, all of them, active or not: machines ("what machines do I have?"), one machine\'s workstreams ("what\'s on Personal?"), one project\'s ("what workstreams does scheduler have?"), or the active ones ("what\'s active?"). Say what it returns in a few words.',
 		input_schema: {
 			type: 'object',
 			properties: {
 				machine: { type: 'string', description: 'A machine named, if any.' },
-				workspace: { type: 'string', description: 'A workspace named, if any.' },
+				workspace: { type: 'string', description: 'A project named, if any.' },
 				active_only: { type: 'boolean', description: 'true for "what\'s active?".' },
 			},
 			required: [],
@@ -305,7 +334,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 	{
 		name: 'new_session',
 		description:
-			'"Start a new session", "open a plain Claude session called research", "new session in my notes folder on Build box": a plain Claude conversation, not a worktree — no crew, no dev servers — in a folder on a machine (home when none is named), with the name the developer gave. It is activated and starts by itself. Voice OS says it started: say nothing. Not for a worktree (activate) and never for work in an existing session.',
+			'"Start a new session", "open a plain Claude session called research", "new session in my notes folder on Build box": a plain Claude conversation, not a workstream — no repos, no dev servers — in a folder on a machine (home when none is named), with the name the developer gave. It is activated and starts by itself. Voice OS says it started: say nothing. Not for a workstream (activate) and never for work in an existing session.',
 		input_schema: {
 			type: 'object',
 			properties: {
@@ -327,7 +356,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 	{
 		name: 'remove_session',
 		description:
-			'"Remove research", "delete that plain session": stops a plain session and drops it from the list; its folder stays. Only plain sessions (new_session); a worktree is deactivated, never removed here. A working one is asked about first: on a yes, call again with force true.',
+			'"Remove research", "delete that plain session": stops a plain session and drops it from the list; its folder stays. Only plain sessions (new_session); a workstream is deactivated, never removed here. A working one is asked about first: on a yes, call again with force true.',
 		input_schema: {
 			type: 'object',
 			properties: {
@@ -343,7 +372,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 	},
 	{
 		name: 'crew_dev',
-		description: 'Start, stop, restart or check the dev servers of a worktree.',
+		description: 'Start, stop, restart or check the dev servers of a workstream.',
 		input_schema: {
 			type: 'object',
 			properties: {
@@ -440,7 +469,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 	{
 		name: 'note',
 		description:
-			'The developer\'s own note — an idea or a reminder ("note: try a tone per session", "add a note to check the retries", "note that…"). Saved as plain text in a workspace\'s notes. Not a debug note: that is for something that went wrong — and words that add to a debug_note just taken ("add this to notes too", "like the debug note") are debug_note again, not this. More words for the note just taken ("add this too") are this tool again, with those words. text: their words after the trigger, as said. workspace: only when they name one ("note for store front: …"), else null for the one on screen. Reply "Noted."',
+			'The developer\'s own note — an idea or a reminder ("note: try a tone per session", "add a note to check the retries", "note that…"). Saved as plain text in a project\'s notes. Not a debug note: that is for something that went wrong — and words that add to a debug_note just taken ("add this to notes too", "like the debug note") are debug_note again, not this. More words for the note just taken ("add this too") are this tool again, with those words. text: their words after the trigger, as said. workspace: the project, only when they name one ("note for store front: …"), else null for the one on screen. Reply "Noted."',
 		input_schema: {
 			type: 'object',
 			properties: {
@@ -454,7 +483,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 	{
 		name: 'read_notes',
 		description:
-			'The developer\'s recent notes for a workspace ("what are my notes?", "read my crew notes"): read them back briefly, newest last. Only to hear them: asking to go through them, pick one, or work from them ("go through my notes and pick one") is work for the session — forward it. workspace: only when named, else null for the one on screen.',
+			'The developer\'s recent notes for a project ("what are my notes?", "read my crew notes"): read them back briefly, newest last. Only to hear them: asking to go through them, pick one, or work from them ("go through my notes and pick one") is work for the session — forward it. workspace: the project, only when named, else null for the one on screen.',
 		input_schema: {
 			type: 'object',
 			properties: { workspace: { type: ['string', 'null'] } },
@@ -514,6 +543,90 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 			additionalProperties: false,
 		},
 	},
+	// New in 8.0, after every tool the evals ordered: the order is prompt.
+	{
+		name: 'new_task',
+		description:
+			'"Make a task to look at the slow logs", "new task: bump the SDK", "add a task for checkout to clean up the fixtures": a new task in a workstream — the one on screen unless one is named — Not started, kept in its list. The developer\'s words are its body, as heard. "With the main session\'s context", "fork the main session": with_main_context true. Voice OS says it was added: say nothing. Not for work the developer wants done now in the session on screen: that is forward.',
+		input_schema: {
+			type: 'object',
+			properties: {
+				title: {
+					type: 'string',
+					description:
+						'A few words naming the task, from what they said ("Look at the slow logs").',
+				},
+				workstream: {
+					type: ['string', 'null'],
+					description: 'A workstream named, as said ("for checkout"); null for the one on screen.',
+				},
+				with_main_context: {
+					type: 'boolean',
+					description:
+						'true when they said "with the main session\'s context" or "fork the main session": its first run starts from the main session\'s conversation, compacted. Omit otherwise.',
+				},
+			},
+			required: ['title', 'workstream'],
+			additionalProperties: false,
+		},
+	},
+	{
+		name: 'open_task',
+		description:
+			'"Open task 7", "show me the logs task", "go to task 2": a task\'s session on screen. Voice OS says which: say nothing.',
+		input_schema: {
+			type: 'object',
+			properties: TASK_PROPERTIES,
+			required: TASK_REQUIRED,
+			additionalProperties: false,
+		},
+	},
+	{
+		name: 'hand_task',
+		description:
+			'"Hand task 3 to the main session", "hand this over", "give the logs task to main": the task\'s findings and branches go to its workstream\'s main session, as information. Voice OS says so: say nothing.',
+		input_schema: {
+			type: 'object',
+			properties: TASK_PROPERTIES,
+			required: TASK_REQUIRED,
+			additionalProperties: false,
+		},
+	},
+	{
+		name: 'close_task',
+		description:
+			'"Close task 2", "close this task", "we\'re done with the logs task": the task is closed, its scratch copy removed. A working one is asked about first: on a yes, call again with force true. Never for a session or workstream ("close crew main" is deactivate). Voice OS says so: say nothing.',
+		input_schema: {
+			type: 'object',
+			properties: {
+				...TASK_PROPERTIES,
+				force: {
+					type: 'boolean',
+					description: 'true after the developer said yes to closing a working one.',
+				},
+			},
+			required: TASK_REQUIRED,
+			additionalProperties: false,
+		},
+	},
+	{
+		name: 'run_tool',
+		description:
+			'"Run review", "run the changelog tool as a task", "run review in the main session": one of the developer\'s saved tools (a saved prompt, listed as Tools), in a workstream — the one on screen unless named. where: main (its main session gets the prompt) or task (a new task with it starts); null when they did not say, for where it ran last. Voice OS says so: say nothing.',
+		input_schema: {
+			type: 'object',
+			properties: {
+				tool: { type: 'string', description: "The tool's name, as said." },
+				where: { type: ['string', 'null'], enum: ['main', 'task', null] },
+				workstream: {
+					type: ['string', 'null'],
+					description: 'A workstream named, as said; null for the one on screen.',
+				},
+			},
+			required: ['tool', 'where', 'workstream'],
+			additionalProperties: false,
+		},
+	},
 ];
 
 export const FORWARD_TOOL: ToolDefinition = {
@@ -541,7 +654,7 @@ export const MACHINE_TOOL_DEFINITIONS: ToolDefinition[] = [
 	{
 		name: 'switch_view',
 		description:
-			'Show one session on screen; or, with ref null, one machine\'s worktrees to activate (Activate) when machine names one, else Active (home). A session with its machine named ("crew main on my Mac") → that ref and that machine.',
+			'Show one session on screen; or, with ref null, one machine\'s workstreams to activate (Activate) when machine names one, else Active (home). A session with its machine named ("crew main on my Mac") → that ref and that machine.',
 		input_schema: {
 			type: 'object',
 			properties: {
@@ -549,7 +662,7 @@ export const MACHINE_TOOL_DEFINITIONS: ToolDefinition[] = [
 				machine: {
 					type: 'string',
 					description:
-						'A machine\'s name or id, or "this Mac": its worktrees to activate (ref null), or the session named on it.',
+						'A machine\'s name or id, or "this Mac": its workstreams to activate (ref null), or the session named on it.',
 				},
 				active: ACTIVE_VIEW_PROPERTY,
 				skip_held: SKIP_HELD_PROPERTY,

@@ -191,7 +191,8 @@ func slots(words []string) (n int, variadic bool) {
 	for _, w := range words {
 		t := strings.Trim(w, "[]()")
 		switch {
-		case strings.Contains(t, "..."):
+		// Usage lines spell it either way: <command...> and <repo>….
+		case strings.Contains(t, "..."), strings.Contains(t, "…"):
 			variadic = true
 		case t == "", strings.HasPrefix(t, "-") && t != "-":
 		default:

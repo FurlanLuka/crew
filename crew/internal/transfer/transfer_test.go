@@ -99,7 +99,7 @@ func TestCollect(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
-	if strings.Contains(string(data), `"path"`) || !strings.Contains(string(data), `"version": 2`) {
+	if strings.Contains(string(data), `"path"`) || !strings.Contains(string(data), `"version": 3`) || !strings.Contains(string(data), `"workstreams"`) {
 		t.Errorf("bundle on disk:\n%s", data)
 	}
 }
@@ -118,7 +118,7 @@ func TestWrite_Golden(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	want := strings.Join([]string{
 		"{",
-		`  "version": 2,`,
+		`  "version": 3,`,
 		`  "projects": [`,
 		"    {",
 		`      "name": "store-api",`,
@@ -155,7 +155,7 @@ func TestWrite_Golden(t *testing.T) {
 }
 
 func TestUncovered(t *testing.T) {
-	ws := &workspace.Workspace{Name: "both", Projects: []workspace.WorkspaceProject{{Name: "a"}, {Name: "b", Mode: workspace.ModeDirect}}}
+	ws := &workspace.Workspace{Name: "both", LegacyProjects: []workspace.WorkspaceProject{{Name: "a"}, {Name: "b", Mode: workspace.ModeDirect}}}
 	if missing := Uncovered(ws, map[string]bool{"a": true}); len(missing) != 1 || missing[0] != "b" {
 		t.Errorf("Uncovered = %v", missing)
 	}
@@ -296,7 +296,7 @@ func TestMembershipWorkspace_BaseStatuses(t *testing.T) {
 	_, clone := repoWithOrigin(t, tmp, "api")
 	project.Add(project.Project{Name: "api", Path: clone})
 	m := Membership{Name: "ws", Projects: []workspace.WorkspaceProject{{Name: "api"}, {Name: "ghost"}}}
-	st := workspace.BaseStatuses(m.Workspace())
+	st := workspace.BaseStatuses(m.Projects)
 	if len(st) != 2 || st[0].Project != "api" || st[0].Err != "" || st[1].Err == "" {
 		t.Errorf("statuses = %+v", st)
 	}
@@ -409,5 +409,34 @@ func TestProjectStatus_SameRemote(t *testing.T) {
 	}
 	if (ProjectStatus{Exists: false, LocalRemote: "git@github.com:o/r.git"}).SameRemote("git@github.com:o/r.git") {
 		t.Error("not here is not the same as here")
+	}
+}
+
+// A v3 bundle keeps each workstream's own repos; a v2 one imports as one
+// workstream holding its list.
+func TestCollect_CarriesEachWorkstreamsRepos(t *testing.T) {
+	setupTestConfig(t)
+	project.Add(project.Project{Name: "api", Path: "/repos/api"})
+	project.Add(project.Project{Name: "web", Path: "/repos/web"})
+	workspace.Save(&workspace.Workspace{Name: "ws", Worktrees: []workspace.Worktree{
+		{Name: "main", Projects: []workspace.WorkspaceProject{{Name: "api"}}},
+		{Name: "wrk2", Projects: []workspace.WorkspaceProject{{Name: "web"}}},
+	}})
+	b, err := Collect([]string{"api", "web"}, []string{"ws"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := b.Workspaces[0]
+	if len(m.Projects) != 2 || len(m.Workstreams) != 2 || m.Workstreams[0].Projects[0].Name != "api" || m.Workstreams[1].Projects[0].Name != "web" {
+		t.Fatalf("membership = %+v", m)
+	}
+	data, _ := Encode(b)
+	back, err := Decode("test", data)
+	if err != nil || len(back.Workspaces[0].Workstreams) != 2 {
+		t.Errorf("round trip = %+v (%v)", back.Workspaces, err)
+	}
+	v2 := Membership{Name: "ws", Projects: []workspace.WorkspaceProject{{Name: "api"}, {Name: "web"}}}
+	if ws := v2.workstreams(); len(ws) != 1 || ws[0].Name != "main" || len(ws[0].Projects) != 2 {
+		t.Errorf("v2 workstreams = %+v", ws)
 	}
 }

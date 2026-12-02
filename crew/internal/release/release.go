@@ -58,17 +58,58 @@ func InstallBinary(url, entry, target string) error {
 		debug.Log("release", "extract failed: %v", err)
 		return fmt.Errorf("unpacking %s: %w", entry, err)
 	}
-	// Signed before the swap: an unsigned binary in place would pass for
-	// installed and be killed at start.
+	if err := swapIn(staged, target); err != nil {
+		return fmt.Errorf("installing %s: %w", entry, err)
+	}
+	debug.Log("release", "installed %s at %s", entry, target)
+	return nil
+}
+
+// InstallFile puts a binary already on disk at target the same way a
+// download is installed: copied beside it, signed, renamed over it. What crew
+// restore reinstalls a backup's binaries with — offline, and for a dev build
+// no release has.
+func InstallFile(src, target string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return err
+	}
+	staged := target + ".new"
+	out, err := os.OpenFile(staged, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(staged)
+		return err
+	}
+	if err := swapIn(staged, target); err != nil {
+		return err
+	}
+	debug.Log("release", "installed %s at %s", src, target)
+	return nil
+}
+
+// swapIn signs a staged binary and renames it over target. Signed before the
+// swap: an unsigned binary in place would pass for installed and be killed
+// at start. A failure removes the staged file and leaves target as it was.
+func swapIn(staged, target string) error {
 	if err := Sign(staged); err != nil {
 		os.Remove(staged)
 		return err
 	}
 	if err := os.Rename(staged, target); err != nil {
 		os.Remove(staged)
-		return fmt.Errorf("installing %s: %w", entry, err)
+		return err
 	}
-	debug.Log("release", "installed %s at %s", entry, target)
 	return nil
 }
 

@@ -175,12 +175,14 @@ export const searchFiles = async (params: SearchParams, roots: SessionRoots): Pr
 
 	// Walked paths are real ones (a /tmp worktree is /private/tmp on a Mac): shown from the real cwd.
 	const base = await realpath(roots.cwd).catch(() => roots.cwd);
+
 	// Inside the worktree, relative; elsewhere (the memory folder) absolute, as Read takes it.
 	const shown = (file: string): string => {
 		const rel = relative(base, file);
 
 		return rel && !rel.startsWith('..') ? rel : file;
 	};
+
 	const deadline = Date.now() + MAX_SEARCH_MS;
 	const nameRegex = name ? toNameRegex(name) : null;
 	const lineRegex = pattern ? toLineRegex(pattern) : null;

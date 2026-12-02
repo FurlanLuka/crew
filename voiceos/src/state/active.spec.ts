@@ -59,12 +59,12 @@ describe('activate', () => {
 		});
 
 		expect(starts(effects)).toEqual([OTHER]);
-		expect(said(effects)).toEqual(['Activated store, work 1. Switch there?']);
+		expect(said(effects)).toEqual(['Activated store work 1. Switch there?']);
 		expect(effects).toContainEqual(
 			expect.objectContaining({
 				isAsking: true,
 				ref: OTHER,
-				facts: { kind: 'activated', label: 'store, work 1', hasWaitingWords: false },
+				facts: { kind: 'activated', label: 'store work 1', hasWaitingWords: false },
 			}),
 		);
 		expect(state.switchOffer).toEqual({ ref: OTHER, at: 50 });
@@ -80,7 +80,7 @@ describe('activate', () => {
 		);
 
 		expect(starts(effects)).toEqual([OTHER]);
-		expect(said(effects)).toEqual(['Activated store, work 1.']);
+		expect(said(effects)).toEqual(['Activated store work 1.']);
 		expect(state.switchOffer).toBeNull();
 		expect(state.view).toEqual({ kind: 'session', ref: OTHER, from: 'active' });
 		expect(parentView(state)).toEqual({ kind: 'active' });
@@ -99,7 +99,7 @@ describe('activate', () => {
 		expect(state.sessions[REMOTE]?.status).toBe('stopped');
 		expect(starts(effects)).toEqual([]);
 		expect(said(effects)).toEqual([
-			"Build box is out of reach; store, main on Build box starts when it's back.",
+			"Build box is out of reach; store main on Build box starts when it's back.",
 		]);
 		expect(state.switchOffer).toBeNull();
 	});
@@ -651,7 +651,7 @@ describe('words kept for an inactive session', () => {
 
 		expect(starts(activated.effects)).toEqual([LOCAL]);
 		expect(said(activated.effects)).toEqual([
-			"Activated store, main; your words go once it's up. Switch there?",
+			"Activated store main; your words go once it's up. Switch there?",
 		]);
 
 		const up = run([{ type: 'session_started', ref: LOCAL }], { start: activated.state });

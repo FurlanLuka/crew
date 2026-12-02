@@ -52,6 +52,15 @@ describe('describeCost (crew rm … --dry-run --json)', () => {
 		]);
 	});
 
+	it("a project's removal with a workstream crew could not read → why, never 'nothing uncommitted'", () => {
+		expect(describeCost(readGolden('rm-project-dry-run.json'))).toEqual([
+			{ label: 'store-front/main · store-front', detail: '1 uncommitted file · 105 MB' },
+			{ label: 'store-front/main · signals', detail: 'your own checkout: left alone' },
+			{ label: 'store-front/wrk1', detail: "cost not read: project 'store-front' not found" },
+			{ label: '3 open tasks', detail: 'closed with it' },
+		]);
+	});
+
 	it('a worktree with work in it → what each checkout loses', () => {
 		const rows = describeCost(readGolden('rm-worktree-dry-run.json'));
 

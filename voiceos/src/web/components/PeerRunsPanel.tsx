@@ -12,9 +12,7 @@ const ELAPSED_TICK_MS = 1000;
 const DOT: Partial<Record<PeerRun['status'], string>> = {
 	asking: 'running',
 	waiting_ok: 'running',
-	needs_work: 'running',
 	answered: 'ok',
-	queued: 'ok',
 };
 
 interface PeerRunsPanelProps {

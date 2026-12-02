@@ -133,17 +133,18 @@ describe('createFallbackNarration', () => {
 
 describe('toSpokenName', () => {
 	it('ref → how it is said', () => {
-		expect(toSpokenName('store-front/wrk1')).toBe('store front, work 1');
-		expect(toSpokenName('checkout-api/main')).toBe('checkout api, main');
+		expect(toSpokenName('store-front/wrk1')).toBe('store front work 1');
+		expect(toSpokenName('checkout-api/main')).toBe('checkout api main');
+		expect(toSpokenName('qa/main')).toBe('qa main');
 		expect(toSpokenName('voiceos')).toBe('voiceos');
 	});
 	it('prefixSessionName prefixes, and an empty body stays empty', () => {
 		expect(prefixSessionName('store-front/main', 'tests pass.')).toBe(
-			'store front, main: tests pass.',
+			'store front main: tests pass.',
 		);
 		expect(prefixSessionName('store-front/main', '  ')).toBe('');
 		expect(prefixSessionName('store-front/main', 'Asks: push it?')).toBe(
-			'store front, main asks: push it?',
+			'store front main asks: push it?',
 		);
 	});
 });

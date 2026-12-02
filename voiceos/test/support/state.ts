@@ -269,7 +269,7 @@ const createFixtureSession = ({ ref, context, asks, now }: CreateFixtureSessionP
 							? context.asked
 							: context.said
 								? 'asks: which approach should I take? Say options to hear them.'
-								: 'checkout api, main asks: deploy the fix to staging?',
+								: 'checkout api main asks: deploy the fix to staging?',
 					at: now - (announced?.secondsAgo ?? context.needsSecondsAgo ?? 60) * 1000,
 				}
 			: null,

@@ -64,14 +64,14 @@ export const ExportPage = ({ ctx }: { ctx: SetupContext }) => {
 		<section className="page move" aria-label="Export">
 			<PageHead
 				title="Export to another machine"
-				lead="Pick workspaces and the projects in them come along. The other machine clones each project from its git remote, so nothing here is copied but the setup."
+				lead="Pick projects and the repos in them come along. The other machine clones each repo from its git remote, so nothing here is copied but the setup."
 			/>
 			{(spaces.length > 0 || loose.length > 0) && (
 				<div className="fr-group">
 					{spaces.length > 0 && (
 						<div className="fr-group-h">
-							<span>Workspaces and their projects</span>
-							<span>worktrees stay here</span>
+							<span>Projects and their repos</span>
+							<span>checkouts stay here</span>
 						</div>
 					)}
 					{spaces.map((workspace) => {
@@ -81,8 +81,8 @@ export const ExportPage = ({ ctx }: { ctx: SetupContext }) => {
 							<div key={workspace.name} className="fr-nest">
 								<TickRow
 									name={workspace.name}
-									sub={countOf(membersOf(workspace).length, 'project')}
-									side="workspace"
+									sub={countOf(membersOf(workspace).length, 'repo')}
+									side="project"
 									isOn={isOn}
 									onToggle={() => setUnpickedWorkspaces(toggle(unpickedWorkspaces, workspace.name))}
 								/>
@@ -108,7 +108,7 @@ export const ExportPage = ({ ctx }: { ctx: SetupContext }) => {
 					})}
 					{loose.length > 0 && (
 						<div className="fr-group-h">
-							<span>Projects in no workspace</span>
+							<span>Repos in no project</span>
 						</div>
 					)}
 					{loose.map((name) => (
@@ -116,7 +116,7 @@ export const ExportPage = ({ ctx }: { ctx: SetupContext }) => {
 							key={name}
 							name={name}
 							sub={describeRemote(byName(name))}
-							side={byName(name)?.remote ? 'project' : 'setup only'}
+							side={byName(name)?.remote ? 'repo' : 'setup only'}
 							isOn={pickedLoose.includes(name)}
 							onToggle={() => setUnpickedLoose(toggle(unpickedLoose, name))}
 						/>
@@ -124,27 +124,28 @@ export const ExportPage = ({ ctx }: { ctx: SetupContext }) => {
 				</div>
 			)}
 			{projects.data && pool.length === 0 && (
-				<p className="fr-lead">Nothing to export yet: this machine has no projects.</p>
+				<p className="fr-lead">Nothing to export yet: this machine has no repos.</p>
 			)}
 			<div className="fr-group fr-facts">
 				<div>
 					<b>Goes with it</b>
 					<span className="fr-fact-note">
-						Projects by git remote, their install and env commands, dev servers and bindings, and
-						which workspaces they're in.
+						Repos by git remote, their install and env commands, dev servers and bindings, and which
+						projects they're in.
 					</span>
 				</div>
 				<div>
 					<b>Stays on {ctx.machineTitle}</b>
 					<span className="fr-fact-note">
-						Worktrees, ports, worktree values and .env files. The other machine makes its own.
+						Checkouts, ports, values set per workstream and .env files. The other machine makes its
+						own.
 					</span>
 				</div>
 			</div>
 			<div className="fr-actions">
 				<span className="m">
 					{exported.length
-						? `${countOf(pickedWorkspaces.length, 'workspace')}, ${countOf(exported.length, 'project')}${noRemote.length ? ` · ${noRemote.join(', ')} ${noRemote.length === 1 ? 'has' : 'have'} no remote: the other machine points ${noRemote.length === 1 ? 'it' : 'them'} at a folder` : ''}`
+						? `${countOf(pickedWorkspaces.length, 'project')}, ${countOf(exported.length, 'repo')}${noRemote.length ? ` · ${noRemote.join(', ')} ${noRemote.length === 1 ? 'has' : 'have'} no remote: the other machine points ${noRemote.length === 1 ? 'it' : 'them'} at a folder` : ''}`
 						: 'Pick something to export.'}
 				</span>
 				<button

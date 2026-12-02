@@ -6,14 +6,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CrewFailureReason, SetupReply, RunSetupCommand } from '../../src/crew/api.js';
-import { type SetupCommand, traitsOf } from '../../src/crew/commands.js';
-import { LOCAL_MACHINE } from '../../src/shared/machine-ref.js';
+import type { CrewRunResult } from '../../src/crew/adapter.js';
+import { type SetupCommand, parseSetupCommand, traitsOf } from '../../src/crew/commands.js';
+import { LOCAL_MACHINE, baseRef, taskNumberOf } from '../../src/shared/machine-ref.js';
+import type { TaskInfo } from '../../src/shared/tasks.js';
 import type {
+	CrewBackup,
 	CrewIssue,
 	CrewProject,
 	CrewProjectStatus,
 	CrewSetupStatus,
 	CrewWire,
+	CrewWorkstream,
 } from '../../src/web/setup/types.js';
 
 const TESTDATA = join(import.meta.dir, '..', '..', 'testdata');
@@ -39,8 +43,17 @@ interface FakeRun {
 	kept: CrewProjectStatus[];
 }
 
+interface FakeRepo {
+	name: string;
+	mode: string;
+}
+
+// A workstream (8.0): its own repos, or a folder and none.
 interface FakeWorktree {
 	ref: string;
+	repos: FakeRepo[];
+	dir?: string;
+	title?: string;
 	devRunning: boolean;
 	sizeBytes: number;
 	overrides: Record<string, string>;
@@ -119,6 +132,11 @@ export interface FakeMachine {
 	installSteps: Record<string, string[]>;
 	// Where its worktrees' checkouts are, as ls worktrees and show print them.
 	worktreesDir: string;
+	// crew ls backups, newest first.
+	backups: CrewBackup[];
+	// Each workstream's tasks, by its ref here: what task add, set, start, stop, close and ls see —
+	// the report delivery, a claim by its run, and the open-session mark a close is refused under.
+	tasks: Record<string, TaskInfo[]>;
 }
 
 interface MachineFailure {
@@ -139,6 +157,8 @@ export interface FakeCrewOptions {
 
 export interface FakeCrew {
 	runCrew: RunSetupCommand;
+	// A session manager's crew (CrewRunner): its task argv on this machine's fake.
+	runTaskArgv: (argv: string[]) => Promise<CrewRunResult>;
 	machines: Record<string, FakeMachine>;
 	calls: { machine: string; command: SetupCommand }[];
 	// The next install of these projects fails, with crew's real pnpm error.
@@ -185,7 +205,9 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			chats: [],
 			flatWorkspaces: [],
 			installSteps: {},
+			tasks: {},
 			worktreesDir: '/w',
+			backups: [],
 		};
 	}
 
@@ -195,6 +217,9 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			'ls-worktrees-setup.json',
 		);
 	const overrides = readGolden<Record<string, string>>('ls-overrides.json');
+	// Each workstream's own repos, as crew 8.0 lists them; one the golden leaves out has its
+	// project's members.
+	const workstreams = readGolden<CrewWorkstream[]>('ls-workstreams.json');
 
 	return {
 		projects: readGolden<CrewProject[]>('ls-projects.json'),
@@ -207,6 +232,11 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			.filter((row) => !row.ref.startsWith('check/'))
 			.map((row) => ({
 				ref: row.ref,
+				repos: (
+					workstreams.find((stream) => stream.ref === row.ref)?.repos ??
+					workspaces.find((workspace) => row.ref.startsWith(`${workspace.name}/`))?.projects ??
+					[]
+				).map((repo) => ({ ...repo })),
 				devRunning: row.dev_running,
 				sizeBytes: row.size_bytes ?? 0,
 				overrides: row.ref === 'store-front/main' ? { ...overrides } : {},
@@ -227,7 +257,9 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 		chats: readGolden<FakeChat[]>('ls-chats.json'),
 		flatWorkspaces: [],
 		installSteps: {},
+		tasks: {},
 		worktreesDir: '/w',
+		backups: readGolden<CrewBackup[]>('ls-backups.json'),
 	};
 };
 
@@ -245,6 +277,77 @@ const refuse = (line: string): SetupReply => ({
 	kind: 'ran',
 	result: { code: 1, stdout: '', stderr: `Error: ${line}\n` },
 });
+
+const findFakeTask = (machine: FakeMachine, ref: string): TaskInfo | undefined => {
+	const n = taskNumberOf(ref);
+
+	return machine.tasks[baseRef(ref)]?.find((listed) => listed.n === n);
+};
+
+// The task commands a session manager runs as argv (crew task start|stop|set|show), read back into
+// Set up's commands so the same fake answers them. null: not one of those.
+export const readTaskArgv = (
+	argv: string[],
+): SetupCommand | { type: 'task_show'; ref: string } | null => {
+	const [noun, verb, ref, ...rest] = argv.filter((arg) => arg !== '--json');
+
+	if (noun !== 'task' || !ref) {
+		return null;
+	}
+
+	const flags = new Map(
+		rest.map((arg) => {
+			const [name = '', ...value] = arg.replace(/^--/, '').split('=');
+
+			return [name, value.length ? value.join('=') : true] as const;
+		}),
+	);
+
+	const text = (name: string) => {
+		const value = flags.get(name);
+
+		return typeof value === 'string' ? value : undefined;
+	};
+
+	const number = (name: string) => (text(name) === undefined ? undefined : Number(text(name)));
+	const on = (name: string) => (flags.has(name) ? (true as const) : undefined);
+
+	const checked = (command: Record<string, unknown>): SetupCommand | null => {
+		const parsed = parseSetupCommand(
+			Object.fromEntries(Object.entries(command).filter(([, value]) => value !== undefined)),
+		);
+
+		return parsed.ok ? parsed.command : null;
+	};
+
+	switch (verb) {
+		case 'show':
+			return { type: 'task_show', ref };
+		case 'start':
+			return checked({
+				type: 'task_start',
+				ref,
+				owner: number('owner') ?? 0,
+				resume: on('resume'),
+			});
+		case 'stop':
+			return checked({ type: 'task_stop', ref, idle: on('idle'), run: text('run') });
+		case 'set':
+			return checked({
+				type: 'task_set',
+				ref,
+				attached: number('attached'),
+				detached: on('detached'),
+				spent_run: number('spent-run'),
+				status: text('status'),
+				summary: text('summary'),
+			});
+		case 'close':
+			return { type: 'task_close', ref };
+		default:
+			return null;
+	}
+};
 
 const said = (line: string): SetupReply => ({
 	kind: 'ran',
@@ -406,6 +509,8 @@ export const createFakeCrew = ({
 	const refusedCommands = new Map<string, string>();
 	const failing = new Map<string, MachineFailure>();
 	const answers = new Map<string, unknown>();
+	// Each claim's run id: r1, r2, …
+	let runs = 0;
 
 	const reset = (next: 'golden' | 'empty' = seed) => {
 		devLogs.clear();
@@ -487,14 +592,20 @@ export const createFakeCrew = ({
 			settle(machine, worktree, now);
 		}
 
-		const addWorktree = (ref: string, workspace: FakeWorkspace) => {
+		// A new workstream: the repos it is given (its project's members by default), each one runner.
+		const addWorktree = (
+			ref: string,
+			workspace: FakeWorkspace,
+			repos: FakeRepo[] = workspace.projects,
+		) => {
 			const worktree: FakeWorktree = {
 				ref,
+				repos: repos.map((repo) => ({ ...repo })),
 				devRunning: false,
 				sizeBytes: 104_857_600,
 				overrides: {},
 				issues: [],
-				run: startRun(workspace.projects.map((project) => project.name)),
+				run: repos.length ? startRun(repos.map((repo) => repo.name)) : null,
 			};
 
 			machine.worktrees.push(worktree);
@@ -727,18 +838,92 @@ export const createFakeCrew = ({
 				return json(command.workspace ? rows : [...rows, ...checks]);
 			}
 			case 'show': {
-				const [workspaceName = ''] = command.ref.split('/');
-				const workspace = findWorkspace(workspaceName);
+				// A ref only its project lists (a pre-8.0 record): its project's members, as crew's load
+				// upgrades it.
+				const [project = ''] = command.ref.split('/');
+				const repos = findWorktree(command.ref)?.repos ?? findWorkspace(project)?.projects;
 
-				return workspace
+				return repos
 					? json(
-							workspace.projects.map((project) => ({
-								name: project.name,
-								path: `${machine.worktreesDir}/${command.ref}/${project.name}`,
-								mode: project.mode,
+							repos.map((repo) => ({
+								name: repo.name,
+								path: `${machine.worktreesDir}/${command.ref}/${repo.name}`,
+								mode: repo.mode,
 							})),
 						)
-					: refuse(`no worktree ${command.ref}`);
+					: refuse(`no workstream ${command.ref}`);
+			}
+			case 'ls_workstreams': {
+				const isInstalling = (worktree: FakeWorktree) =>
+					worktree.run !== null && now - worktree.run.startedAt < runMs;
+				const rows: CrewWorkstream[] = machine.worktrees.map((worktree) => {
+					const [project = '', name = ''] = worktree.ref.split('/');
+					const members = worktree.repos.map((repo) => repo.name);
+
+					return {
+						ref: worktree.ref,
+						project,
+						workstream: name,
+						...(worktree.title ? { title: worktree.title } : {}),
+						path: worktree.dir ?? `${machine.worktreesDir}/${worktree.ref}`,
+						repos: worktree.repos.map((repo) => ({ ...repo })),
+						dev_running: worktree.devRunning,
+						installing: isInstalling(worktree),
+						...(worktree.issues.length
+							? { health: { at: new Date(now).toISOString(), issues: worktree.issues } }
+							: {}),
+						wires: machine.projects
+							.filter((candidate) => members.includes(candidate.name))
+							.flatMap((candidate) =>
+								(candidate.bindings ?? []).flatMap((binding) => {
+									const to = /\{\{\s*([^}./\s]+)/.exec(binding.value)?.[1];
+
+									return to
+										? [{ var: binding.var, from: candidate.name, to, ok: members.includes(to) }]
+										: [];
+								}),
+							),
+					};
+				});
+				// Since 8.0 a plain session is a folder workstream chat/<id>, its name the title.
+				const chats: CrewWorkstream[] = machine.chats.map((chat) => ({
+					ref: `chat/${chat.id}`,
+					project: 'chat',
+					workstream: chat.id,
+					...(chat.name ? { title: chat.name } : {}),
+					path: chat.dir,
+					repos: [],
+					dev_running: false,
+					installing: false,
+					wires: [],
+				}));
+
+				return json(
+					[...rows, ...chats].filter((row) => !command.project || row.project === command.project),
+				);
+			}
+			case 'ls_backups':
+				return json(machine.backups);
+			case 'rm_workstream_dry_run': {
+				const [project = ''] = command.ref.split('/');
+				const isLast = (findWorkspace(project)?.worktrees.length ?? 0) <= 1;
+
+				return findWorktree(command.ref)
+					? json({ ...readGolden<object>('rm-workstream-dry-run.json'), last: isLast })
+					: refuse(`no workstream ${command.ref}`);
+			}
+			case 'rm_repo_dry_run':
+				return json(readGolden('rm-repo-dry-run.json'));
+			case 'restore_dry_run': {
+				const backup = machine.backups.find((row) => row.id === command.backup);
+
+				return backup
+					? json({
+							...readGolden<object>('restore-dry-run.json'),
+							backup: backup.id,
+							version: backup.version,
+						})
+					: refuse(`no backup ${command.backup} (crew ls backups)`);
 			}
 			case 'ls_overrides':
 				return json(findWorktree(command.ref)?.overrides ?? {});
@@ -1017,12 +1202,12 @@ export const createFakeCrew = ({
 			}
 			case 'rm_project':
 				if (
-					machine.workspaces.some((workspace) =>
-						workspace.projects.some((project) => project.name === command.name),
+					machine.worktrees.some((worktree) =>
+						worktree.repos.some((repo) => repo.name === command.name),
 					)
 				) {
 					return refuse(
-						`project '${command.name}' is still in a workspace — crew rm workspace <ws> ${command.name} first`,
+						`repo '${command.name}' is still in a workstream — crew rm repo <ref> ${command.name} first`,
 					);
 				}
 
@@ -1267,8 +1452,7 @@ export const createFakeCrew = ({
 					return refuse(`no worktree ${command.ref}`);
 				}
 
-				const [workspaceName = ''] = command.ref.split('/');
-				const members = findWorkspace(workspaceName)?.projects.map((project) => project.name) ?? [];
+				const members = worktree.repos.map((repo) => repo.name);
 				const projects = command.projects?.length ? command.projects : members;
 				const before = worktree.run ? readWorktreeRun(worktree.run, machine, clock()) : [];
 				worktree.run = {
@@ -1516,9 +1700,291 @@ export const createFakeCrew = ({
 					`Wrote the bundle to stdout — ${plural(projects.length, 'project')}, ${plural(workspaces.length, 'workspace')}\n`,
 				);
 			}
+			case 'add_workstream': {
+				const [project = '', name = ''] = command.ref.split('/');
+
+				if (!name) {
+					return refuse(`'${command.ref}' needs a name: <project>/<name>`);
+				}
+
+				if (findWorktree(command.ref)) {
+					return refuse(`workstream ${command.ref} exists`);
+				}
+
+				const like = command.like ? findWorktree(command.like) : null;
+
+				if (command.like && !like) {
+					return refuse(`no workstream ${command.like}`);
+				}
+
+				const missing = (command.repos ?? []).find((repo) => !findProject(repo));
+
+				if (missing) {
+					return refuse(`no repo '${missing}' (crew ls repos)`);
+				}
+
+				const mode = command.direct ? 'direct' : 'worktree';
+				const repos: FakeRepo[] = command.dir
+					? []
+					: (like?.repos ?? (command.repos ?? []).map((repo) => ({ name: repo, mode })));
+				let workspace = findWorkspace(project);
+
+				if (!workspace) {
+					workspace = { name: project, projects: [], worktrees: [] };
+					machine.workspaces.push(workspace);
+				}
+
+				for (const repo of repos) {
+					if (!workspace.projects.some((member) => member.name === repo.name)) {
+						workspace.projects.push({ ...repo });
+					}
+				}
+
+				const made = addWorktree(command.ref, workspace, repos);
+				made.overrides = { ...(like?.overrides ?? {}) };
+
+				if (command.dir) {
+					made.dir = command.dir;
+				}
+
+				if (command.title) {
+					made.title = command.title;
+				}
+
+				return said(`Created ${command.ref}`);
+			}
+			case 'rm_workstream': {
+				const [project = '', name] = command.ref.split('/');
+				const workspace = findWorkspace(project);
+
+				if (!findWorktree(command.ref)) {
+					return refuse(`no workstream ${command.ref}`);
+				}
+
+				machine.worktrees = machine.worktrees.filter((worktree) => worktree.ref !== command.ref);
+
+				if (workspace) {
+					workspace.worktrees = workspace.worktrees.filter((other) => other !== name);
+
+					// A project exists while it has a workstream.
+					if (workspace.worktrees.length === 0) {
+						machine.workspaces = machine.workspaces.filter((other) => other !== workspace);
+					}
+				}
+
+				machine.trashBytes += 524_288_000;
+
+				return said(`Removed workstream ${command.ref}`);
+			}
+			case 'rename_workstream': {
+				const worktree = findWorktree(command.ref);
+				const [project = '', name] = command.ref.split('/');
+
+				if (!worktree) {
+					return refuse(`no workstream ${command.ref}`);
+				}
+
+				if (worktree.devRunning) {
+					return refuse(`${command.ref}: its servers run — crew dev stop ${command.ref} first`);
+				}
+
+				worktree.ref = `${project}/${command.name}`;
+				const workspace = findWorkspace(project);
+
+				if (workspace) {
+					workspace.worktrees = workspace.worktrees.map((other) =>
+						other === name ? command.name : other,
+					);
+				}
+
+				return said(`Renamed ${command.ref} → ${worktree.ref}`);
+			}
+			case 'add_repo': {
+				const worktree = findWorktree(command.ref);
+
+				if (!worktree) {
+					return refuse(`no workstream ${command.ref}`);
+				}
+
+				const missing = command.repos.find((repo) => !findProject(repo));
+
+				if (missing) {
+					return refuse(`no repo '${missing}' (crew ls repos)`);
+				}
+
+				const held = command.repos.find((repo) =>
+					worktree.repos.some((member) => member.name === repo),
+				);
+
+				if (held) {
+					return refuse(`${held} is already in ${command.ref}`);
+				}
+
+				const mode = command.direct ? 'direct' : 'worktree';
+				worktree.repos.push(...command.repos.map((repo) => ({ name: repo, mode })));
+				const before = worktree.run ? readWorktreeRun(worktree.run, machine, now) : [];
+				worktree.run = { ...startRun(command.repos), kept: before };
+
+				return said(`Added ${command.repos.join(', ')} to ${command.ref}`);
+			}
+			case 'rm_repo': {
+				const worktree = findWorktree(command.ref);
+
+				if (!worktree?.repos.some((repo) => repo.name === command.repo)) {
+					return refuse(`${command.repo} is not in ${command.ref}`);
+				}
+
+				worktree.repos = worktree.repos.filter((repo) => repo.name !== command.repo);
+				worktree.issues = worktree.issues.filter((issue) => issue.project !== command.repo);
+
+				return said(`Removed ${command.repo} from ${command.ref}`);
+			}
+			case 'backup': {
+				const taken = readGolden<CrewBackup>('backup.json');
+				const at = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
+				const backup: CrewBackup = {
+					...taken,
+					id: `${at.slice(0, 10).replaceAll('-', '')}-${at.slice(11, 19).replaceAll(':', '')}-${taken.version}`,
+					at,
+				};
+				machine.backups = [backup, ...machine.backups.filter((row) => row.id !== backup.id)];
+
+				return json(backup);
+			}
+			case 'restore':
+				return machine.backups.some((row) => row.id === command.backup)
+					? said(`Restoring ${command.backup} in the background (tmux session crew-restore).`)
+					: refuse(`no backup ${command.backup} (crew ls backups)`);
+			// A report's delivery (state/tasks.ts deliverReports): crew's AddTask returns the report of
+			// the same closing instead of adding a second, so a retry is safe.
+			case 'task_add': {
+				const tasks = machine.tasks[command.ref] ?? [];
+				const existing = command.about
+					? tasks.find(
+							(task) =>
+								task.about === command.about &&
+								command.about_closed !== undefined &&
+								task.closed === command.about_closed,
+						)
+					: undefined;
+				const at = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
+				const added: TaskInfo = existing ?? {
+					n: tasks.reduce((last, task) => Math.max(last, task.n), 0) + 1,
+					id: `t${tasks.length + 1}`,
+					title: command.title,
+					...(command.body ? { body: command.body } : {}),
+					status: command.done ? 'done' : 'not_started',
+					...(command.summary ? { summary: command.summary } : {}),
+					budget: { spent: 0 },
+					rounds: { count: 0 },
+					...(command.about ? { about: command.about } : {}),
+					created: at,
+					updated: at,
+					// Kept as the closing it reports, the way crew's FindReport matches it.
+					...(command.done ? { closed: command.about_closed ?? at } : {}),
+				};
+
+				if (!existing) {
+					machine.tasks[command.ref] = [...tasks, added];
+				}
+
+				return {
+					kind: 'ran',
+					result: {
+						code: 0,
+						stdout: `${command.ref}#${added.n}\t${added.status}\t${added.title}\n`,
+						stderr: '',
+					},
+				};
+			}
+			case 'task_set': {
+				const task = findFakeTask(machine, command.ref);
+
+				if (!task) {
+					return refuse(`no task ${command.ref}`);
+				}
+
+				if (command.reported && task.report) {
+					task.report = { ...task.report, pending: false };
+				}
+
+				if (command.attached) {
+					task.attached = command.attached;
+				}
+
+				if (command.detached) {
+					delete task.attached;
+				}
+
+				return said(`Updated ${command.ref}`);
+			}
+			// A claim: refused while another owner's run holds it; a fresh start counts a round, a
+			// --resume after an idle release does not.
+			case 'task_start': {
+				const task = findFakeTask(machine, command.ref);
+
+				if (!task) {
+					return refuse(`no task ${command.ref}`);
+				}
+
+				if (task.run && task.run.owner !== command.owner) {
+					return refuse(`task ${task.n} is already running (process ${task.run.owner})`);
+				}
+
+				runs++;
+				task.run = { id: `r${runs}`, owner: command.owner, started: new Date(now).toISOString() };
+				task.status = 'working';
+				task.rounds = { ...task.rounds, count: task.rounds.count + (command.resume ? 0 : 1) };
+
+				return json(task);
+			}
+			// --run releases only that claim: another run's is left, and crew says so.
+			case 'task_stop': {
+				const task = findFakeTask(machine, command.ref);
+
+				if (!task) {
+					return refuse(`no task ${command.ref}`);
+				}
+
+				if (command.run && task.run?.id !== command.run) {
+					return said(`${command.ref}: not released, another run holds it`);
+				}
+
+				delete task.run;
+
+				return said(`Stopped ${command.ref}`);
+			}
+			case 'task_close': {
+				const task = findFakeTask(machine, command.ref);
+
+				if (!task) {
+					return refuse(`no task ${command.ref}`);
+				}
+
+				if (task.attached) {
+					return refuse(`${command.ref} has a session open in Voice OS — stop it there first`);
+				}
+
+				task.closed = new Date(now).toISOString();
+
+				return json(task);
+			}
+			case 'task_ls':
+				return json(
+					Object.entries(machine.tasks)
+						.filter(([ref]) => !command.ref || ref === command.ref)
+						.flatMap(([ref, tasks]) => tasks.map((task) => ({ ref: `${ref}#${task.n}`, ...task }))),
+				);
 			// No TS reader: crew's goldens for these are Go-only.
 			case 'fix':
 			case 'doctor':
+			// The rest of tasks and tools are Voice OS's own: its tests stub crew for them.
+			case 'task_hand':
+			case 'task_reopen':
+			case 'tool_ls':
+			case 'tool_add':
+			case 'tool_set':
+			case 'tool_rm':
 				return {
 					kind: 'ran',
 					result: { code: 2, stdout: '', stderr: `fake crew: unhandled ${command.type}\n` },
@@ -1544,20 +2010,46 @@ export const createFakeCrew = ({
 			? { kind: 'ran', result: { ...reply.result, stdout: reply.result.stderr, stderr: '' } }
 			: reply;
 
+	const runCrew: RunSetupCommand = async (machine, command) => {
+		calls.push({ machine, command });
+
+		if (command.type === 'dev_logs') {
+			await heldLogs.get(command.server)?.promise;
+		}
+
+		await heldCommands.get(command.type)?.promise;
+
+		const refusal = refusedCommands.get(command.type);
+
+		return refusal ? refuse(refusal) : asCrewPrints(command, run(machine, command));
+	};
+
+	const runTaskArgv = async (argv: string[]): Promise<CrewRunResult> => {
+		const command = readTaskArgv(argv);
+		const machine = machines[LOCAL_MACHINE] as FakeMachine;
+
+		if (!command) {
+			return { code: 2, stdout: '', stderr: `fake crew: unhandled ${argv.join(' ')}\n` };
+		}
+
+		if (command.type === 'task_show') {
+			const task = findFakeTask(machine, command.ref);
+
+			return task
+				? { code: 0, stdout: JSON.stringify(task), stderr: '' }
+				: { code: 1, stdout: '', stderr: `Error: no task ${command.ref}\n` };
+		}
+
+		const reply = await runCrew(LOCAL_MACHINE, command);
+
+		return reply.kind === 'ran'
+			? reply.result
+			: { code: 1, stdout: '', stderr: reply.kind === 'failed' ? reply.error : '' };
+	};
+
 	return {
-		runCrew: async (machine, command) => {
-			calls.push({ machine, command });
-
-			if (command.type === 'dev_logs') {
-				await heldLogs.get(command.server)?.promise;
-			}
-
-			await heldCommands.get(command.type)?.promise;
-
-			const refusal = refusedCommands.get(command.type);
-
-			return refusal ? refuse(refusal) : asCrewPrints(command, run(machine, command));
-		},
+		runCrew,
+		runTaskArgv,
 		machines,
 		calls,
 		failInstall: (project) => failNext.add(project),

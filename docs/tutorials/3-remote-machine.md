@@ -21,7 +21,7 @@ the VM, because the page can't reach a machine before both are done.
 - SSH access from the main with a key, never a password.
 - crew, which brings git and tmux with it.
 - Claude Code, signed in. The sessions run on that machine's Claude Code login.
-- Access to your git host, so crew can clone the projects there.
+- Access to your git host, so crew can clone the repos there.
 
 ## SSH without prompts
 
@@ -75,7 +75,7 @@ crew doctor --install
 `crew doctor --install` shows each install command (apt-get, dnf or pacman) and asks before it
 runs it. It asks about Claude Code separately, say yes. Then run `claude` once and sign in.
 
-The VM also needs its own access to your repos, because crew clones them there. My projects use
+The VM also needs its own access to your repos, because crew clones them there. My repos use
 `git@github.com:` remotes, so I give the VM a key of its own and add it to GitHub (Settings → SSH
 and GPG keys, or a deploy key per repo if you'd rather keep it narrow):
 
@@ -117,44 +117,44 @@ connects, or when something's wrong, the line under its name says why and it can
 ## Set up the store there
 
 There's nothing new to learn here. Every form in Set up works on the machine picked in the picker,
-so pick **Build box** and do what you did in the first tutorial: **Add project** for store-front
-and store-api by URL, their servers and bindings in **Edit setup**, and the `store` workspace. crew
+so pick **Build box** and do what you did in the first tutorial: **Add repo** for store-front
+and store-api by URL, their servers and bindings in **Edit setup**, and the `store/main` workstream. crew
 clones into `~/.crew/projects` on the VM, with the VM's git access, and makes `store/main` there.
 
 Each machine also has its own **Setup with Claude**. With Build box picked, the chat is a Claude
 session on the VM, in its home folder, with the VM's crew. So "set up the store on this box and
 start main" sets up the VM, not the laptop. This is how I usually do it.
 
-![Setup with Claude with Build box picked: Claude added store-front and store-api on the VM, made the store workspace and started store/main, which shows beside the chat with 3 of 3 listening](../images/tutorials/machine-chat.png)
+![Setup with Claude with Build box picked: Claude added store-front and store-api on the VM, made the store/main workstream and started it, which shows beside the chat with 3 of 3 listening](../images/tutorials/machine-chat.png)
 
 If the laptop already has the store set up, you can move it across instead. With **This Mac**
 picked, go to **Settings** in the machine picker and press **Export…** under Move to another
 machine. Then pick **Build box**, open its **Settings** and press **Import…** with the file. The
-file carries projects by their git remote, so the VM clones them itself.
+file carries repos by their git remote, and each project's workstreams with them, so the VM clones them itself.
 [Moving to another machine](../guides/setup.md#moving-to-another-machine) walks through both pages.
 
 **Connection** in the machine picker opens the machine's own page. It says how it's reached, which
-crew it runs and each project on it with its worktree count. **Check with Claude** has that
-machine's Claude look at the connection, tools, disk and projects, which is the first thing I press
+crew it runs and each repo on it with how many workstreams hold it. **Check with Claude** has that
+machine's Claude look at the connection, tools, disk and repos, which is the first thing I press
 when something on the VM feels off.
 
 ![This Mac's machine page: crew 6.10.0 runs here, Check with Claude, and store-front and store-api with 2 worktrees each](../images/setup/machines.png)
 
 ## Its sessions in Voice OS
 
-Once the VM has worktrees, open Voice OS. Home gets a card for Build box, and the **New** menu in
+Once the VM has workstreams, open Voice OS. Home gets a card for Build box, and the **New** menu in
 the top bar has Build box under Machines.
 
-![The New menu open under the top bar: New session, Activate a worktree, then This Mac and Build box with what each holds](../images/voice-os/new-menu.png)
+![The New menu open under the top bar: New session, Activate a workstream, then This Mac and Build box with what each holds](../images/voice-os/new-menu.png)
 
 Pick Build box there and you get its page: whether it's connected, **Open in Set up**, **New
-session on Build box**, its plain sessions and its worktrees grouped by workspace. Press
+session on Build box**, its plain sessions and its workstreams under their projects. Press
 **Activate** on `store/main` and it gets a tab like a local session, with Build box next to its
 name. Once it's active the row says so and the button turns into **Open**.
 
 ![Build box's page in Voice OS: connected at dev@store-vm, Open in Set up and New session on Build box, its plain sessions, and the VM's store/main, active with Open](../images/voice-os/machine.png)
 
-Talking to it works the same as before. If the same worktree exists on both machines, the name means
+Talking to it works the same as before. If the same workstream exists on both machines, the name means
 the one on the machine you're looking at, and you name the machine to reach the other ("store main
 on Build box, run the tests"). Its dev servers are the VM's own, so their links are the VM's
 addresses. [The next tutorial](4-from-anywhere.md) is about reaching those.
@@ -184,7 +184,7 @@ Claude**, and **Remove machine** is at the bottom. Saying "rename store-vm to Bu
 ![Build box's Connection page: ssh dev@store-vm, connected, the crew version it runs, Check with Claude, Rename and Remove machine](../images/tutorials/machine-connection.png)
 
 Removing a machine only stops the main driving it. The page asks first, and says so: its sessions,
-worktrees and projects stay on the VM, and adding it back picks them up again.
+workstreams and repos stay on the VM, and adding it back picks them up again.
 
 ## Troubleshooting
 

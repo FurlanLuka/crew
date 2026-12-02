@@ -140,7 +140,6 @@ export const buildAnswerActions = ({
 			};
 		}
 
-		case 'work':
 		case 'secret': {
 			if (decision === 'choose' || decision === 'always') {
 				return { ok: false, error: "another session's request is answered yes or no" };

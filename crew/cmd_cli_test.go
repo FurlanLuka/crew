@@ -31,8 +31,11 @@ func cliConfig(t *testing.T) string {
 	// The import plan scans home for checkouts: never the developer's.
 	t.Setenv("HOME", filepath.Join(tmp, "home"))
 	trash.DisableSweepForTest(t)
+	prevUp := serverUp
+	serverUp = func() bool { return false }
 	t.Cleanup(func() {
 		config.ConfigDir, config.WorkspacesDir, config.ProjectsDir, config.TrashDir = prev[0], prev[1], prev[2], prev[3]
+		serverUp = prevUp
 	})
 	return tmp
 }
@@ -70,7 +73,7 @@ func git(t *testing.T, dir string, args ...string) {
 func TestRemovedTUIEntryPoints(t *testing.T) {
 	cliConfig(t)
 	project.Add(project.Project{Name: "store-api", Path: "/repos/store-api"})
-	workspace.Save(&workspace.Workspace{Name: "store-front", Projects: []workspace.WorkspaceProject{{Name: "store-api"}}, Worktrees: []workspace.Worktree{{Name: "main"}}})
+	workspace.Save(&workspace.Workspace{Name: "store-front", LegacyProjects: []workspace.WorkspaceProject{{Name: "store-api"}}, Worktrees: []workspace.Worktree{{Name: "main"}}})
 
 	out, narr := runCLI(t, []string{"project"}, func() { cmdRemovedTUI("project") })
 	if out != "store-api\t/repos/store-api\t-\n" || narr != configureInBrowser+"\n" {
@@ -119,7 +122,7 @@ func TestExportImportRoundTripOverStdio(t *testing.T) {
 	git(t, repo, "commit", "-q", "--allow-empty", "-m", "init")
 	git(t, repo, "remote", "add", "origin", "git@github.com:example/store-api.git")
 	project.Add(project.Project{Name: "store-api", Path: repo, Setup: "make"})
-	workspace.Save(&workspace.Workspace{Name: "store-front", Projects: []workspace.WorkspaceProject{{Name: "store-api"}}, Worktrees: []workspace.Worktree{{Name: "main"}}})
+	workspace.Save(&workspace.Workspace{Name: "store-front", LegacyProjects: []workspace.WorkspaceProject{{Name: "store-api"}}, Worktrees: []workspace.Worktree{{Name: "main"}}})
 
 	out, narr := runCLI(t, []string{"export", "-"}, cmdExport)
 	if !strings.HasPrefix(out, "{\n") || !strings.Contains(narr, "Wrote the bundle to stdout — 1 project, 1 workspace") {
@@ -219,15 +222,15 @@ func TestPrintBases_StaleThenPulled(t *testing.T) {
 	git(t, seed, "commit", "-q", "--allow-empty", "-m", "upstream")
 	git(t, seed, "push", "-q", "origin", "main")
 	project.Add(project.Project{Name: "store-api", Path: clone})
-	ws := &workspace.Workspace{Name: "store-front", Projects: []workspace.WorkspaceProject{{Name: "store-api"}}}
+	ws := &workspace.Workspace{Name: "store-front", LegacyProjects: []workspace.WorkspaceProject{{Name: "store-api"}}}
 
 	_, narr := runCLI(t, nil, func() {
-		printBases(ws, false, "crew add worktree store-front/wrk2 --pull fast-forwards the local bases first.")
+		printBases(ws.AllMembers(), false, "crew add worktree store-front/wrk2 --pull fast-forwards the local bases first.")
 	})
 	if !strings.Contains(narr, "Branching from") || !strings.Contains(narr, "1 behind origin/main") || !strings.Contains(narr, "--pull fast-forwards the local bases first.") {
 		t.Errorf("stale table:\n%s", narr)
 	}
-	_, narr = runCLI(t, nil, func() { printBases(ws, true, "unused") })
+	_, narr = runCLI(t, nil, func() { printBases(ws.AllMembers(), true, "unused") })
 	if !strings.Contains(narr, "Pulling latest…") || !strings.Contains(narr, "up to date") || strings.Contains(narr, "unused") {
 		t.Errorf("pulled table:\n%s", narr)
 	}
@@ -239,7 +242,7 @@ func TestPrintBases_StaleThenPulled(t *testing.T) {
 func TestSetupLogsJSONCleansTheWholeLogBeforeCounting(t *testing.T) {
 	cliConfig(t)
 	project.Add(project.Project{Name: "api", Path: "/repos/api"})
-	workspace.Save(&workspace.Workspace{Name: "ws", Projects: []workspace.WorkspaceProject{{Name: "api"}}, Worktrees: []workspace.Worktree{{Name: "wt"}}})
+	workspace.Save(&workspace.Workspace{Name: "ws", LegacyProjects: []workspace.WorkspaceProject{{Name: "api"}}, Worktrees: []workspace.Worktree{{Name: "wt"}}})
 	ref := workspace.Ref{Workspace: "ws", Worktree: "wt"}
 	logFile := workspace.RunnerLogFile(ref, "api")
 	os.MkdirAll(filepath.Dir(logFile), 0o755)

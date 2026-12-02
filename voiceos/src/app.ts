@@ -32,11 +32,14 @@ import { persistView, shouldAnnounceRestart } from './memory/view.js';
 import { persistActive } from './memory/active.js';
 import { persistNames } from './memory/names.js';
 import { persistGroups } from './memory/groups.js';
+import { persistHands } from './memory/hands.js';
 import { persistModes } from './memory/modes.js';
 import { persistSpeechOff, persistVoiceOff } from './memory/voice-off.js';
 import { persistOnboarded } from './memory/onboarded.js';
 import { followSpeechOff, followVoiceOff } from './speech/voice-off.js';
 import { resolveClaudeBin, isCompiled } from './sessions/claude-bin.js';
+import { createTaskEffects } from './crew/task-effects.js';
+import { dismissUpgradeNotice, takeUpgradeNotice } from './memory/upgrade-notice.js';
 import { SessionManager, connectStore } from './sessions/manager.js';
 import { type SecretCopy, startSecretSweep } from './sessions/secrets.js';
 import { loadTranscript, restoreHistory } from './sessions/history.js';
@@ -126,6 +129,9 @@ const manager = new SessionManager({
 	home: paths.home,
 	fetchOrientation: (ref) =>
 		ref === SETUP_REF ? Promise.resolve(SETUP_ORIENTATION) : crew.fetchOrientation(ref),
+	runCrew: spawnRunner,
+	// A claim or a status changed here: the list shows it without waiting for the poll.
+	onTasksChanged: () => void machines.refreshWorktrees(),
 });
 
 const NOTES_ON_PAGE = 50;
@@ -427,11 +433,15 @@ persistNames({ store, file: paths.namesFile });
 // After the active set (groups keep only active members), before the view: a saved session view
 // outside the open group then closes it once.
 persistGroups({ store, file: paths.groupsFile });
+// After the first listing: a hand-over made while Voice OS was down (crew task hand) goes now.
+persistHands({ store, file: paths.handsFile });
 const hadSavedView = persistView({ store, file: paths.viewFile });
 
 const pollTimer = setInterval(async () => {
 	machines.loadMachines();
 	await machines.refreshWorktrees();
+	// Tools on the same cadence: one added with crew tool add from a terminal shows without a restart.
+	await taskEffects({ type: 'refresh_tools' });
 	await machines.monitorDevServers();
 }, WORKTREE_POLL_MS);
 
@@ -444,6 +454,32 @@ const runSetupCommand = createSetupRunner({
 	startLocal: startDetached,
 	getLink: machines.getLink,
 });
+
+// Tasks and tools: the reducer's crew commands, on the workstream's machine.
+const taskEffects = createTaskEffects({
+	runSetupCommand,
+	dispatch: (input) => store.dispatch(input),
+	listTools: () => crew.listTools(),
+});
+
+store.onEffect(taskEffects);
+await taskEffects({ type: 'refresh_tools' });
+
+const upgradeNotice = takeUpgradeNotice({
+	markerFile: join(paths.voiceDir, 'upgrade-8.json'),
+	sessionsFile: paths.sessionsFile,
+});
+
+if (upgradeNotice) {
+	store.dispatch({ type: 'upgrade_notice', text: upgradeNotice });
+
+	const unsubscribe = store.subscribe((_stamped, state) => {
+		if (state.upgradeNotice === null) {
+			dismissUpgradeNotice(join(paths.voiceDir, 'upgrade-8.json'));
+			unsubscribe();
+		}
+	});
+}
 
 const phones = createPhones({ phonesFile: paths.phonesFile, seenFile: paths.phonesSeenFile });
 const readTailscaleHost = createTailscaleHostReader(paths.tailscaleFile);

@@ -554,7 +554,7 @@ describe('VoiceInput hands-free', () => {
 
 	it('Voice OS heard through the mic → no barge-in, no transcript, the turn dropped', () => {
 		const harness = createHarness({
-			listSpokenLines: () => createSpoken('store front, main: tests pass. Want me to push?'),
+			listSpokenLines: () => createSpoken('store front main: tests pass. Want me to push?'),
 			now: () => 1000,
 		});
 		harness.input.listen('c1');

@@ -23,6 +23,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/housekeeping"
 	"github.com/FurlanLuka/crew/crew/internal/project"
 	"github.com/FurlanLuka/crew/crew/internal/release"
+	"github.com/FurlanLuka/crew/crew/internal/voice"
 	"github.com/FurlanLuka/crew/crew/internal/words"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
 )
@@ -111,6 +112,8 @@ func main() {
 	}
 
 	housekeeping.SweepOnStart(os.Args[1:])
+	voice.BeforeLaunch = migrateBeforeLaunch
+	migrateInline(os.Args[1:])
 	workspace.PromptExtras = discordPromptExtras
 	checkRequirementsOnStart(os.Args[1:])
 
@@ -196,6 +199,26 @@ func main() {
 
 	case "migrate":
 		cmdMigrate()
+		return
+
+	case "task":
+		cmdTask()
+		return
+
+	case "tool":
+		cmdTool()
+		return
+
+	case "backup":
+		cmdBackup()
+		return
+
+	case "restore":
+		cmdRestore()
+		return
+
+	case "_restore":
+		cmdRestoreRun()
 		return
 
 	case "export":
@@ -366,13 +389,20 @@ func mustResolve(arg string) *workspace.Resolved {
 
 func cmdLs() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew ls [projects|workspaces|worktrees|bindings|overrides|bases|chats]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew ls [workstreams|repos|bindings|overrides|bases|backups]\n")
 		os.Exit(1)
 	}
 
 	switch os.Args[2] {
-	case "projects":
+	case "projects", "repos":
+		if os.Args[2] == "projects" {
+			oldWordNote("crew ls projects", "crew ls repos")
+		}
 		cmdLsProjects()
+	case "workstreams":
+		cmdLsWorkstreams()
+	case "backups":
+		cmdLsBackups()
 	case "workspaces":
 		cmdLsWorkspaces()
 	case "worktrees":
@@ -386,7 +416,7 @@ func cmdLs() {
 	case "chats":
 		cmdLsChats()
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown ls target '%s'.\nUsage: crew ls [projects|workspaces|worktrees|bindings|overrides|bases|chats]\n", os.Args[2])
+		fmt.Fprintf(os.Stderr, "Unknown ls target '%s'.\nUsage: crew ls [workstreams|repos|bindings|overrides|bases|backups]\n", os.Args[2])
 		os.Exit(1)
 	}
 }
@@ -447,6 +477,10 @@ func cmdLsWorkspaces() {
 
 	out := []workspaceOut{}
 	for _, name := range names {
+		// The pre-8.0 lists never showed chats here: crew ls chats has them.
+		if name == workspace.ChatProject {
+			continue
+		}
 		ws, err := workspace.Load(name)
 		if err != nil {
 			continue
@@ -482,8 +516,9 @@ type memberOut struct {
 
 // workspaceRow builds the row; running is asked per worktree. Pure given it.
 func workspaceRow(ws *workspace.Workspace, pool []project.Project, running func(workspace.Ref) bool) workspaceOut {
-	row := workspaceOut{Name: ws.Name, ProjectCount: len(ws.Projects), Projects: []memberOut{}, Worktrees: []string{}, Wires: workspace.MemberWires(pool, ws)}
-	for _, wp := range ws.Projects {
+	members := ws.AllMembers()
+	row := workspaceOut{Name: ws.Name, ProjectCount: len(members), Projects: []memberOut{}, Worktrees: []string{}, Wires: workspace.MemberWires(pool, members)}
+	for _, wp := range members {
 		row.Projects = append(row.Projects, memberOut{Name: wp.Name, Mode: workspace.ModeLabel(wp.Mode)})
 	}
 	for _, ref := range workspace.Refs(ws) {
@@ -497,7 +532,7 @@ func workspaceRow(ws *workspace.Workspace, pool []project.Project, running func(
 
 func cmdOpen() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew open <workspace>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew open <project>\n")
 		os.Exit(1)
 	}
 
@@ -529,7 +564,7 @@ func cmdOpen() {
 
 func cmdCode() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew code <workspace>[/<worktree>]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew code <project>[/<workstream>]\n")
 		os.Exit(1)
 	}
 
@@ -551,7 +586,7 @@ func cmdCode() {
 
 func cmdShow() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew show <workspace>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew show <project>\n")
 		os.Exit(1)
 	}
 
@@ -588,7 +623,7 @@ func showRows(res *workspace.Resolved) []wsProjectOut {
 
 func cmdStart() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew start <workspace>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew start <project>\n")
 		os.Exit(1)
 	}
 
@@ -608,7 +643,7 @@ func cmdStart() {
 // of the same projects — and a worktree is now the thing that is.
 func cmdDuplicate() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew duplicate <workspace>[/<worktree>] <new-worktree> [--no-install] [--no-smoke] [--wait]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew duplicate <project>[/<workstream>] <new-workstream> [--no-install] [--no-smoke] [--wait]\n")
 		os.Exit(1)
 	}
 
@@ -627,18 +662,36 @@ func cmdDuplicate() {
 
 func cmdRm() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew rm <workspace> | crew rm project <name> | crew rm workspace <ws> <project>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew rm <project> | crew rm workstream <project>/<name> | crew rm repo <project>/<workstream> <repo> | crew rm project <name>\n")
 		os.Exit(1)
 	}
 
 	switch os.Args[2] {
-	case "project":
+	case "project", "repo":
+		if os.Args[2] == "repo" && len(os.Args) > 3 && strings.Contains(os.Args[3], "/") {
+			cmdRmRepo()
+			return
+		}
+		if os.Args[2] == "project" {
+			oldWordNote("crew rm project <name>", "crew rm repo <name>")
+			if len(os.Args) > 3 {
+				if err := rmProjectAmbiguity(os.Args[3]); err != nil {
+					fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+					os.Exit(1)
+				}
+			}
+		}
 		cmdRmProject()
 		return
+	case "workstream":
+		cmdRmWorkstream()
+		return
 	case "workspace":
+		oldWordNote("crew rm workspace <ws> <p>", "crew rm repo <project>/<workstream> <repo>")
 		cmdRmWorkspaceProject()
 		return
 	case "worktree":
+		oldWordNote("crew rm worktree", "crew rm workstream")
 		cmdRmWorktree()
 		return
 	case "binding":
@@ -649,12 +702,21 @@ func cmdRm() {
 		return
 	}
 
-	// Default: remove entire workspace
-	wsName := os.Args[2]
+	// Default: remove a whole project, every workstream of it.
+	args, dryRun := extractFlag(os.Args, "--dry-run")
+	if len(args) != 3 {
+		fmt.Fprintf(os.Stderr, "Usage: crew rm <project> [--dry-run]\n")
+		os.Exit(1)
+	}
+	wsName := args[2]
 
 	if !workspace.Exists(wsName) {
-		fmt.Fprintf(os.Stderr, "Error: workspace '%s' not found\n", wsName)
+		fmt.Fprintf(os.Stderr, "Error: project '%s' not found\n", wsName)
 		os.Exit(1)
+	}
+	if dryRun {
+		printRemovalCost(workspace.WorkspaceRemovalCost(wsName))
+		return
 	}
 
 	if ws, err := workspace.Load(wsName); err == nil {
@@ -671,7 +733,21 @@ func cmdRm() {
 		os.Exit(1)
 	}
 
-	fmt.Printf("Removed workspace: %s\n", wsName)
+	fmt.Printf("Removed project: %s\n", wsName)
+}
+
+// rmProjectAmbiguity refuses crew rm project <name> when <name> is a
+// project: since 8.0 "project" is the group, and the old spelling removes
+// the repo of that name instead — or, with none, nothing the developer
+// meant. Each meaning that exists is named so the developer picks.
+func rmProjectAmbiguity(name string) error {
+	if !workspace.Exists(name) {
+		return nil
+	}
+	if project.Get(name) == nil {
+		return fmt.Errorf("'%s' is a project, not a repo — crew rm %s removes the project (every workstream of it)", name, name)
+	}
+	return fmt.Errorf("'%s' is a project and a repo — crew rm %s removes the project (every workstream of it), crew rm repo %s removes the repo from the pool", name, name, name)
 }
 
 func cmdRmProject() {
@@ -748,18 +824,29 @@ func cmdAdd() {
 	}
 
 	switch os.Args[2] {
-	case "project":
+	case "project", "repo":
+		if os.Args[2] == "repo" && len(os.Args) > 3 && strings.Contains(os.Args[3], "/") {
+			cmdAddRepo()
+			return
+		}
+		if os.Args[2] == "project" {
+			oldWordNote("crew add project", "crew add repo")
+		}
 		cmdAddProject()
+	case "workstream":
+		cmdAddWorkstream()
 	case "workspace":
+		oldWordNote("crew add workspace", "crew add workstream <project>/main")
 		cmdAddWorkspace()
 	case "worktree":
+		oldWordNote("crew add worktree", "crew add workstream --like=<ref>")
 		cmdAddWorktree()
 	case "binding":
 		cmdAddBinding()
 	case "override":
 		cmdAddOverride()
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown add target '%s'.\nUsage: crew add [project|workspace|worktree|binding|override]\n", os.Args[2])
+		fmt.Fprintf(os.Stderr, "Unknown add target '%s'.\nUsage: crew add [workstream|repo|binding|override]\n", os.Args[2])
 		os.Exit(1)
 	}
 }

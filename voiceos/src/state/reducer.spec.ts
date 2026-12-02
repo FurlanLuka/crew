@@ -551,7 +551,7 @@ describe('denials', () => {
 			},
 			{
 				type: 'speak',
-				text: 'Allowed. store, main retries it.',
+				text: 'Allowed. store main retries it.',
 				source: 'kernel',
 				isReply: true,
 				ref: 'store/main',
@@ -701,7 +701,7 @@ describe('denials', () => {
 		const { effects } = allow(deny(idleSession()));
 
 		expect(effects.filter((effect) => effect.type === 'speak')).toEqual([
-			expect.objectContaining({ text: 'Allowed. store, main retries it.', ref: 'store/main' }),
+			expect.objectContaining({ text: 'Allowed. store main retries it.', ref: 'store/main' }),
 		]);
 	});
 
@@ -865,16 +865,17 @@ describe('turn_ended', () => {
 		});
 	});
 
-	it('cost accumulates across turns', () => {
+	it("cost is the SDK's latest running total, never a sum; a zeroed result keeps it", () => {
 		const { state } = run(
 			[
 				{ type: 'turn_ended', ref: 'store/main', costUsd: 0.1, text: '' },
 				{ type: 'turn_ended', ref: 'store/main', costUsd: 0.25, text: '' },
+				{ type: 'turn_ended', ref: 'store/main', costUsd: 0, text: '' },
 			],
 			idleSession(),
 		);
 
-		expect(state.sessions['store/main']?.costUsd).toBeCloseTo(0.35);
+		expect(state.sessions['store/main']?.costUsd).toBeCloseTo(0.25);
 	});
 });
 

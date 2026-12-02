@@ -48,7 +48,7 @@ describe('go back', () => {
 
 		// Active sessions open inside Active, wherever they are gone back to from.
 		expect(once.state.view).toEqual({ kind: 'session', ref: CHECKOUT, from: 'active' });
-		expect(said(once.effects)).toEqual(['Back to checkout, main.']);
+		expect(said(once.effects)).toEqual(['Back to checkout main.']);
 		expect(twice.state.view).toEqual({ kind: 'session', ref: CREW, from: 'active' });
 	});
 
@@ -60,7 +60,7 @@ describe('go back', () => {
 		const back = runAt([[20, { type: 'go_back' }]], stopped);
 
 		expect(back.state.view).toEqual({ kind: 'session', ref: CREW, from: 'active' });
-		expect(said(back.effects)).toEqual(['checkout, main stopped. Back to crew, main.']);
+		expect(said(back.effects)).toEqual(['checkout main stopped. Back to crew main.']);
 	});
 
 	it('a session that was never running when left → still gone back to', () => {
@@ -75,7 +75,7 @@ describe('go back', () => {
 		const back = runAt([[20, { type: 'go_back' }]], idle);
 
 		expect(back.state.view).toEqual({ kind: 'session', ref: CREW });
-		expect(said(back.effects)).toEqual(['Back to crew, main.']);
+		expect(said(back.effects)).toEqual(['Back to crew main.']);
 	});
 
 	it('nowhere to go → said, nothing moves', () => {
@@ -93,8 +93,8 @@ describe('go back', () => {
 		const voiced = runAt([[20, { ...show(CREW), announce: true }]], walked());
 		const clicked = runAt([[20, show(CREW)]], walked());
 
-		expect(said(voiced.effects)[0]).toBe('Switching to crew, main.');
-		expect(said(clicked.effects)).not.toContain('Switching to crew, main.');
+		expect(said(voiced.effects)[0]).toBe('Switching to crew main.');
+		expect(said(clicked.effects)).not.toContain('Switching to crew main.');
 	});
 
 	it('what a worded line keeps: the place, and every session passed over; nothing to go back to → fixed', () => {
@@ -110,10 +110,10 @@ describe('go back', () => {
 		).state;
 
 		expect(factsOf(runAt([[20, { ...show(CREW), announce: true }]], walked()).effects)).toEqual([
-			{ kind: 'switching', label: 'crew, main' },
+			{ kind: 'switching', label: 'crew main' },
 		]);
 		expect(factsOf(runAt([[20, { type: 'go_back' }]], stopped).effects)).toEqual([
-			{ kind: 'back', label: 'crew, main', skipped: ['checkout, main'] },
+			{ kind: 'back', label: 'crew main', skipped: ['checkout main'] },
 		]);
 		expect(factsOf(runAt([[20, { type: 'go_back' }]], empty).effects)).toEqual([]);
 	});
@@ -127,7 +127,7 @@ describe('a correction', () => {
 			sent,
 		);
 
-		expect(said(effects)).toEqual(['Stopped checkout, main.']);
+		expect(said(effects)).toEqual(['Stopped checkout main.']);
 		expect(effects).toContainEqual({ type: 'worker_interrupt', ref: CHECKOUT });
 	});
 });

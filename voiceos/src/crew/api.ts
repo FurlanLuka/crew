@@ -22,7 +22,7 @@ const log = createLogger('crew-api');
 // A bundle is the largest thing the page sends.
 const MAX_BODY_BYTES = 6 * 1024 * 1024;
 
-export type CrewFailureReason = 'unknown_machine' | 'local_only' | CallFailureReason;
+export type CrewFailureReason = 'invalid' | 'unknown_machine' | 'local_only' | CallFailureReason;
 
 export type SetupReply =
 	| { kind: 'ran'; result: CrewRunResult }
@@ -65,7 +65,18 @@ const toReply = (result: CrewRunResult, timeoutMs: number): SetupReply =>
 
 export const createSetupRunner =
 	({ runLocal, startLocal, getLink }: CreateSetupRunnerParams): RunSetupCommand =>
-	async (machine, command) => {
+	async (machine, unchecked) => {
+		// Checked here too, not only at the page's door: the reducer builds commands from a model's
+		// words (a task's title), and a title that reads as a flag must never reach crew's argv.
+		const parsed = parseSetupCommand(unchecked);
+
+		if (!parsed.ok) {
+			log.warn('crew command refused', { type: unchecked.type, machine });
+
+			return { kind: 'failed', reason: 'invalid', error: parsed.error };
+		}
+
+		const { command } = parsed;
 		const traits = traitsOf(command);
 
 		if (machine !== LOCAL_MACHINE) {
@@ -121,6 +132,7 @@ const bodySchema = z.strictObject({
 });
 
 const STATUS_BY_REASON: Record<CrewFailureReason, number> = {
+	invalid: 400,
 	unknown_machine: 404,
 	local_only: 409,
 	offline: 502,

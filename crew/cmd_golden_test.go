@@ -8,11 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/FurlanLuka/crew/crew/internal/chat"
+	"github.com/FurlanLuka/crew/crew/internal/backup"
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/housekeeping"
 	"github.com/FurlanLuka/crew/crew/internal/project"
+	"github.com/FurlanLuka/crew/crew/internal/task"
+	"github.com/FurlanLuka/crew/crew/internal/tool"
 	"github.com/FurlanLuka/crew/crew/internal/transfer"
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
@@ -53,18 +55,18 @@ func goldenHealth() *workspace.Health {
 func TestGoldenLsProjects(t *testing.T) {
 	remotes := map[string]string{"store-front": "git@github.com:example/store-front.git", "store-api": "git@github.com:example/store-api.git"}
 	checkGolden(t, "ls-projects.json", projectRows(goldenPool(), func(p project.Project) string { return remotes[p.Name] }))
-	checkGolden(t, "ls-chats.json", []chat.Chat{
+	checkGolden(t, "ls-chats.json", []workspace.Chat{
 		{ID: "3fa9c1", Dir: "/Users/dev", Name: "research", Created: "2026-10-02T15:00:00Z"},
 		{ID: "a0b1c2", Dir: "/Users/dev/notes", Name: "", Created: "2026-10-02T15:05:00Z"},
 	})
-	checkGolden(t, "chat-add.json", chat.Chat{ID: "3fa9c1", Dir: "/Users/dev", Name: "research", Created: "2026-10-02T15:00:00Z"})
+	checkGolden(t, "chat-add.json", workspace.Chat{ID: "3fa9c1", Dir: "/Users/dev", Name: "research", Created: "2026-10-02T15:00:00Z"})
 }
 
 func TestGoldenLsWorkspaces(t *testing.T) {
 	ws := &workspace.Workspace{Name: "store-front",
-		Projects:  []workspace.WorkspaceProject{{Name: "store-front"}, {Name: "store-api"}, {Name: "signals", Mode: workspace.ModeDirect}},
-		Worktrees: []workspace.Worktree{{Name: "main"}, {Name: "wrk1"}}}
-	lone := &workspace.Workspace{Name: "admin", Projects: []workspace.WorkspaceProject{{Name: "store-front"}}, Worktrees: []workspace.Worktree{{Name: "main"}}}
+		LegacyProjects: []workspace.WorkspaceProject{{Name: "store-front"}, {Name: "store-api"}, {Name: "signals", Mode: workspace.ModeDirect}},
+		Worktrees:      []workspace.Worktree{{Name: "main"}, {Name: "wrk1"}}}
+	lone := &workspace.Workspace{Name: "admin", LegacyProjects: []workspace.WorkspaceProject{{Name: "store-front"}}, Worktrees: []workspace.Worktree{{Name: "main"}}}
 	running := func(ref workspace.Ref) bool { return ref.Worktree == "main" && ref.Workspace == "store-front" }
 	checkGolden(t, "ls-workspaces.json", []workspaceOut{
 		workspaceRow(ws, goldenPool(), running),
@@ -391,7 +393,7 @@ func TestGoldenCrewLines(t *testing.T) {
 		"pool_removal_trashed":  workspace.PoolRemovalLine(workspace.PoolRemoval{Path: filepath.Join(home, ".crew/projects/store-api"), Clone: workspace.CloneTrashed}),
 		"pool_removal_kept":     workspace.PoolRemovalLine(workspace.PoolRemoval{Path: filepath.Join(home, ".crew/projects/store-api"), Clone: workspace.CloneKept}),
 		"pool_removal_adopted":  workspace.PoolRemovalLine(workspace.PoolRemoval{Path: filepath.Join(home, "code/signals"), Clone: workspace.CloneUntouched}),
-		"pool_removal_refused":  workspace.PoolRemovalAllowed(project.Project{Name: "store-api"}, []string{"store-front"}, false).Error(),
+		"pool_removal_refused":  workspace.PoolRemovalAllowed(project.Project{Name: "store-api"}, []string{"store-front/main"}, false).Error(),
 		"setup_running":         workspace.SetupRunningError(ref).Error(),
 		"invalid_project_name":  project.ValidateName("Store API").Error(),
 		"invalid_worktree_name": workspace.ValidateName("worktree", "wrk--1").Error(),
@@ -424,4 +426,86 @@ func errOf[T any](_ T, err error) string {
 		return ""
 	}
 	return err.Error()
+}
+
+func TestGoldenTasks(t *testing.T) {
+	handed := goldenAt.Add(time.Hour)
+	working := task.Task{
+		ID: "a1b2c3", N: 3, Title: "Fix the cart total", Body: "The total ignores the discount.",
+		Status: task.Working, Summary: "found it, writing the test",
+		Facts:   []task.Fact{{Label: "PR", Value: "#412"}},
+		Budget:  task.Budget{Limit: 5, Spent: 1.25, Run: 0.4},
+		Rounds:  task.Rounds{Count: 2},
+		Scratch: &task.Scratch{Path: "/Users/dev/.crew/tasks/scratch/a1b2c3", Branch: "task/a1b2c3", Repos: []string{"store-api", "store-front"}},
+		Session: "4f1c", Run: &task.Run{ID: "9e8d7c", Owner: 4242, Started: goldenAt},
+		From: "checkout-api/main", Handed: &handed, ForkMain: true,
+		Created: goldenAt, Updated: goldenAt,
+	}
+	closedAt := goldenAt.Add(2 * time.Hour)
+	report := task.Task{
+		ID: "d4e5f6", N: 1, Title: "store-front/main#2: Check the logs", Status: task.Done,
+		Summary: "no errors since the deploy", About: "store-front/main#2",
+		Created: closedAt, Updated: closedAt, Closed: &closedAt,
+	}
+	ref := workspace.Ref{Workspace: "store-front", Worktree: "main"}
+	checkGolden(t, "task-ls.json", []taskOut{outTask(ref, working), outTask(workspace.Ref{Workspace: "checkout-api", Worktree: "main"}, report)})
+	checkGolden(t, "task-close.json", struct {
+		Task     taskOut  `json:"task"`
+		Deleted  []string `json:"deleted_branches"`
+		Kept     []string `json:"kept_branches"`
+		Reported string   `json:"reported,omitempty"`
+	}{outTask(ref, working), []string{"store-api: task/a1b2c3"}, []string{"store-front: task/a1b2c3"}, "checkout-api/main"})
+}
+
+func TestGoldenTools(t *testing.T) {
+	checkGolden(t, "tool-ls.json", []tool.Tool{
+		{ID: "0a1b2c", Name: "Review PR", Prompt: "Review the open PR and list what to fix.", Last: tool.InTask},
+		{ID: "3d4e5f", Name: "Logs", Prompt: "Read the last hour of logs and say what is wrong."},
+	})
+}
+
+// The 8.0 reads Set up's board, workstream page and Settings take:
+// workstreams with their own repos (a folder one too), removal costs with
+// the tasks they close, backups and a restore's plan.
+func TestGoldenWorkstreams(t *testing.T) {
+	withWorkspacesDir(t)
+	main := workspace.Worktree{Name: "main", Projects: []workspace.WorkspaceProject{{Name: "store-front"}, {Name: "store-api"}, {Name: "signals", Mode: workspace.ModeDirect}}}
+	wrk1 := workspace.Worktree{Name: "wrk1", Projects: []workspace.WorkspaceProject{{Name: "store-front"}, {Name: "store-api"}}, Health: goldenHealth()}
+	admin := workspace.Worktree{Name: "main", Projects: []workspace.WorkspaceProject{{Name: "store-front"}}}
+	folder := workspace.Worktree{Name: "3fa9c1", Dir: "/Users/dev", Title: "research"}
+	checkGolden(t, "ls-workstreams.json", []workstreamOut{
+		workstreamRow(workspace.Ref{Workspace: "store-front", Worktree: "main"}, main, goldenPool(), true, false),
+		workstreamRow(workspace.Ref{Workspace: "store-front", Worktree: "wrk1"}, wrk1, goldenPool(), false, false),
+		workstreamRow(workspace.Ref{Workspace: "admin", Worktree: "main"}, admin, goldenPool(), false, true),
+		workstreamRow(workspace.Ref{Workspace: "chat", Worktree: "3fa9c1"}, folder, goldenPool(), false, false),
+	})
+	checkGolden(t, "rm-workstream-dry-run.json", workspace.RemovalCost{Tasks: 2, Checkouts: []workspace.CheckoutCost{
+		{Ref: "store-front/wrk1", Project: "store-front", Path: "/w/store-front/wrk1/store-front", Uncommitted: 2, Commits: 1, SizeBytes: 524288000},
+		{Ref: "store-front/wrk1", Project: "store-api", Path: "/w/store-front/wrk1/store-api", SizeBytes: 209715200},
+	}})
+	// Bare crew rm <project> --dry-run: a workstream whose cost could not be
+	// read is a row of its own, unknown, its tasks still counted.
+	checkGolden(t, "rm-project-dry-run.json", workspace.RemovalCost{Tasks: 3, Last: true, Checkouts: []workspace.CheckoutCost{
+		{Ref: "store-front/main", Project: "store-front", Path: "/w/store-front/main/store-front", Uncommitted: 1, SizeBytes: 104857600},
+		{Ref: "store-front/main", Project: "signals", Path: "/repos/signals", Direct: true},
+		{Ref: "store-front/wrk1", Path: "/w/store-front/wrk1", Unknown: "project 'store-front' not found"},
+	}})
+	checkGolden(t, "rm-repo-dry-run.json", workspace.RemovalCost{Checkouts: []workspace.CheckoutCost{
+		{Ref: "store-front/main", Project: "store-api", Path: "/w/store-front/main/store-api", Uncommitted: 1, SizeBytes: 209715200},
+	}})
+
+	taken := backup.Manifest{ID: "20261201-093000-7.0.6", Version: "7.0.6", At: goldenAt, Files: []string{"projects.json", "workspaces/store-front.json"}, Binaries: []string{"crew", "voiceos"}, Bytes: 48213}
+	later := backup.Manifest{ID: "20261201-101500-8.0.0", Version: "8.0.0", At: goldenAt.Add(45 * time.Minute), Files: []string{"projects.json", "workspaces/store-front.json", "tools.json"}, Binaries: []string{"crew", "voiceos"}, Bytes: 51200}
+	checkGolden(t, "ls-backups.json", []backupOut{backupRow(later), backupRow(taken)})
+	checkGolden(t, "backup.json", backupRow(later))
+	checkGolden(t, "restore-dry-run.json", restorePlan{
+		Backup: taken, ID: taken.ID, Version: taken.Version,
+		Files:       backup.FilePlan{Write: taken.Files, Delete: []string{"tools.json", "tasks/store-front--main.json"}},
+		Checkouts:   []workspace.Checkout{{Ref: workspace.Ref{Workspace: "store-front", Worktree: "latency"}, Repo: "store-api", Path: "/w/store-front/latency/store-api"}},
+		Workstreams: []string{"store-front/latency"},
+		Binaries:    taken.Binaries,
+		Branches:    []string{"store-api: task/a1b2c3"},
+		Scratch:     1,
+		Remotes:     []string{"vm1"},
+	})
 }

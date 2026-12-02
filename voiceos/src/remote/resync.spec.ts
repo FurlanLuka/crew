@@ -353,6 +353,89 @@ describe('planResync keeps to its machine', () => {
 		]);
 	});
 
+	describe('a task session (kept out of the worktree order, so read from every session)', () => {
+		const TASK_REF = `${REMOTE}#3`;
+		const withTask = (inputs: Input[]): State =>
+			run(
+				[
+					{
+						type: 'worktrees',
+						worktrees: [
+							{
+								...worktree(REMOTE),
+								root: '/work/store',
+								tasks: [
+									{
+										n: 3,
+										id: 'a1b2c3',
+										title: 'Fix the cart total',
+										status: 'working',
+										budget: { spent: 0 },
+										rounds: { count: 1 },
+										created: '2026-10-02T09:30:00Z',
+										updated: '2026-10-02T09:30:00Z',
+									},
+								],
+							},
+						],
+					},
+					{ type: 'session_started', ref: TASK_REF },
+					...inputs,
+				],
+				{ start: mainWith() },
+			).state;
+
+		it('running here, gone from the snapshot there → exited', () => {
+			const state = withTask([]);
+
+			expect(state.sessions[TASK_REF]?.status).not.toBe('stopped');
+
+			const { inputs } = planResync(state, 'vm1', snapshot());
+
+			expect(inputs).toEqual([expect.objectContaining({ type: 'worker_exited', ref: TASK_REF })]);
+		});
+
+		it('an aside on it, gone there → failed', () => {
+			const state = withTask([]);
+			const task = state.sessions[TASK_REF]!;
+			const asking: State = {
+				...state,
+				sessions: {
+					...state.sessions,
+					[TASK_REF]: {
+						...task,
+						stream: [
+							{
+								id: 'aside-2',
+								at: 5,
+								kind: 'aside',
+								question: 'done?',
+								answer: null,
+								status: 'asking',
+							},
+						],
+					},
+				},
+			};
+			const { inputs } = planResync(
+				asking,
+				'vm1',
+				snapshot({ sessions: [{ ref: 'store/main#3', status: 'idle', lastTurn: null }] }),
+			);
+
+			expect(inputs).toEqual([
+				{
+					type: 'aside_settled',
+					ref: TASK_REF,
+					itemId: 'aside-2',
+					question: 'done?',
+					status: 'failed',
+					answer: null,
+				},
+			]);
+		});
+	});
+
 	it('a session still starting there → left to its own start report', () => {
 		const { inputs } = planResync(
 			mainWith(),

@@ -17,6 +17,7 @@ commands to learn. Any language you speak works the same way (see
 - [Active sessions](#active-sessions): `activate`, `deactivate`, `list_sessions`, `new_session`, `remove_session`, `set_mode`
 - [Answering what waits on you](#answering-what-waits-on-you): `answer`, `allow_denied`, `dev_offer`
 - [Asking how things are](#asking-how-things-are): `read_state`, `status_update`, `read_history`
+- [Tasks and tools](#tasks-and-tools): `new_task`, `open_task`, `hand_task`, `close_task`, `run_tool`
 - [Dev servers](#dev-servers): `crew_dev`
 - [Notes and debug notes](#notes-and-debug-notes): `note`, `read_notes`, `debug_note`
 - [Docs](#docs): `open_doc`
@@ -33,7 +34,7 @@ commands to learn. Any language you speak works the same way (see
 - **Off a session's screen** (Active, Activate, Settings — the kernel calls these Mission Control)
   there is no session in front of you, so words reach a session only when you name it ("checkout,
   run the tests").
-- **Setting crew up is not voice's job.** Projects, workspaces, worktrees and machines are made in
+- **Setting crew up is not voice's job.** Repos, projects, workstreams and machines are made in
   **Set up**, crew's other page, where each machine's setup session is a chat you type to. Voice OS
   never routes words to a setup session, never says what it does and never counts its questions.
 - **The kernel never answers questions about your work.** "Why is this slow?" or "what did we do
@@ -43,7 +44,7 @@ commands to learn. Any language you speak works the same way (see
   that only mention another session get "For checkout?" first.
 - **Some tools only exist in some places.** `forward` exists only while a session is on screen.
   `read_history` exists only off a session's screen, because a session remembers its own past.
-  `rename_machine`, and showing one machine's worktrees on Activate, appear once you have
+  `rename_machine`, and showing one machine's workstreams on Activate, appear once you have
   [other machines](voice-os.md#other-machines).
 
 ## Talking to sessions
@@ -93,11 +94,11 @@ are. A short answer is said at once, with the session's name; a longer one comes
 
 **In practice:**
 
-- A session is named by its worktree ("store front work one") or the name you gave it, never by its
+- A session is named by its workstream ("store front work one") or the name you gave it, never by its
   work.
 - A follow-up like "and the lint?" names no session, so it goes to the one on screen. Name checkout
   again, or switch there.
-- Crew setup work ("add a project", "create a worktree") is never sent to a setup session: on a
+- Crew setup work ("add a repo", "make a workstream") is never sent to a setup session: on a
   session's screen it goes to that session like any other work; on Active, Voice OS says it is done
   in Set up.
 - A bare "yes" or "no" right after Voice OS asked something of its own reaches a session only when
@@ -136,7 +137,7 @@ Voice OS asks which one.
 - "Switch to checkout." · "Go to store front work one." · "Open crew main on Build box."
 - "Home." · "Mission Control." · "Go to active." · "Show my active sessions." All open Active, the
   home view.
-- "Show me Build box." Opens Activate on that machine's worktrees (with other machines only).
+- "Show me Build box." Opens Activate on that machine's workstreams (with other machines only).
 - "Switch to it." Right after a session's line, opens that session.
 - "Switch to checkout and ask it to run the release checklist." Switches, then sends the rest.
 
@@ -170,7 +171,7 @@ you hear that nothing is new. Clicking **N updates waiting** in the top bar does
 
 Only active sessions exist for voice (see [Active sessions](voice-os.md#active-sessions)).
 
-### Activate a worktree — `activate`
+### Activate a workstream — `activate`
 
 - "Activate checkout." · "Start checkout." · "Enable crew main."
 - "Activate the scheduler on Build box."
@@ -179,10 +180,10 @@ Only active sessions exist for voice (see [Active sessions](voice-os.md#active-s
 
 **What happens:** "Activated checkout. Switch there?" Its Claude starts and resumes its
 conversation. On its own screen you hear just "Activated checkout." (no screen to watch over
-Discord). If two worktrees match, Voice OS asks which one.
+Discord). If two workstreams match, Voice OS asks which one.
 
 **In practice:** "Start checkout and tell me what it did last" activates it, then sends it the rest
-once it is up. Activating never creates a worktree: make one in Set up. A setup session is never
+once it is up. Activating never creates a workstream: make one in Set up. A setup session is never
 activated; it runs by itself for Set up's chat.
 
 ### Deactivate a session — `deactivate`
@@ -199,9 +200,9 @@ asked first: "checkout is working. Deactivate anyway?"
 - "What machines do I have?"
 - "What's on Build box?"
 - "What's active?"
-- "What worktrees does store front have?"
+- "What workstreams does store front have?"
 
-**What happens:** counts first ("Build box has 11 worktrees in 6 workspaces; none active"), then
+**What happens:** counts first ("Build box has 11 workstreams in 6 projects; none active. Projects: …"), then
 names when the list is short. These are answered even on a session's screen. "What's running in the
 tests?" is about the work, so it still goes to the session.
 
@@ -212,7 +213,7 @@ tests?" is about the work, so it still goes to the session.
 - "New session on Build box, call it scratch."
 
 **What happens:** "Started research." A plain session is a Claude conversation of its own, not a
-worktree: it runs in the folder you name on that machine (your home folder when you name none), with
+workstream: it runs in the folder you name on that machine (your home folder when you name none), with
 no crew instructions and no dev servers. It is active at once and starts a few seconds later; talk
 to it by its name like any session. A folder that does not exist there is refused, never created.
 
@@ -283,7 +284,7 @@ When a dev server dies, Voice OS asks whether Claude should fix it.
 - "Yes, fix it." · "Sure."
 - "No, leave it."
 
-**What happens:** yes hands the worktree's session the failure with its log; no lets it go.
+**What happens:** yes hands the workstream's session the failure with its log; no lets it go.
 
 ## Asking how things are
 
@@ -329,6 +330,70 @@ on you, then each session's latest line.
 **What happens:** Voice OS searches the turns it recorded, across restarts, and answers briefly.
 Only off a session's screen: on one, the session remembers its own past.
 
+## Tasks and tools
+
+A task is a piece of a workstream's work with its own agent, in its own scratch copy of the
+workstream's repos, numbered within the workstream ("task 7"). A tool is a prompt you saved once to
+run again. Both are kept by crew; see [Tasks and tools](voice-os.md#tasks-and-tools). The kernel
+sees the open tasks of the workstream on screen (elsewhere, those of every active workstream) and
+the names of your tools, so it can tell which one you mean. Name a workstream as you name its
+session ("qa main", or "qa" when the project has only that one); "here", "this one" and "the main
+session" are the workstream on screen.
+
+### Make a task — `new_task`
+
+- "Make a task to look at the slow logs." · "New task: bump the SDK."
+- "Add a task for checkout to clean up the test fixtures."
+- "New task with the main session's context: split the cart module." · "Make a task to write the
+  migration, fork the main session."
+
+**What happens:** "New task for store front main: Look at the slow logs." The task goes into the
+workstream on screen, or the one you named, as Not started. What you said is its body, word for
+word; the title is a few words from it. It doesn't start on its own: open it and talk to it, or
+start it from the page. Said "with the main session's context" or "fork the main session", you hear
+"New task for store front main, with the main session's context: …", and its first run starts from
+a compacted copy of the main session's conversation, the main session untouched. Asking the session
+on screen to do something now ("look at the slow logs") is still just words for it.
+
+### Open a task — `open_task`
+
+- "Open task 7." · "Show me the logs task." · "Go to task 2."
+
+**What happens:** the task's session comes on screen and you hear "Task 7: Look at the slow logs."
+From there, what you say goes to the task's agent, and the first words start it. Name a task by its
+number or by words of its title; with several matches Voice OS asks which. Said away from a
+workstream, "open task 7" opens the one workstream with an open task 7; when several have one you
+hear "Task 7 of which workstream: store front main or qa main?"
+
+### Hand a task to the main session — `hand_task`
+
+- "Hand task 3 to the main session." · "Hand this over." On a task's screen.
+
+**What happens:** "Handed task 3 to store front main's main session." crew writes what the task
+found and the branches it made, and the main session gets that as information, not as an
+instruction: it tells you what came back and merges only when you ask it to.
+
+### Close a task — `close_task`
+
+- "Close task 2." · "Close this task." · "We're done with the logs task."
+
+**What happens:** "Closing task 2.", then "Closed task 2: Look at the slow logs." once crew has
+done it, or why it didn't. crew removes its scratch copy and deletes its branch, unless the task was
+handed over and the branch isn't merged yet. If the task is still working you are asked first; on
+"close it anyway" you hear "Stopping task 2, then closing it.", its agent stops, and crew closes it
+once the run is released. On a task's screen, "close this task" is that task, unless you name
+another workstream: then Voice OS asks which of its tasks. "Close crew main" names a session, not a
+task: that deactivates it.
+
+### Run a saved tool — `run_tool`
+
+- "Run review." · "Run the changelog tool as a task." · "Run review in the main session."
+
+**What happens:** "Running review in store front main's main session." or "Running review as a new
+task in store front main." The tool's prompt goes to the main session of the workstream on screen,
+or the one you named, or becomes a new task that starts at once. When you don't say which, it runs
+where it ran last. Tools are saved on the page (or with `crew tool add`), never by voice.
+
 ## Dev servers
 
 ### Start, stop, restart or check them — `crew_dev`
@@ -337,7 +402,7 @@ Only off a session's screen: on one, the session remembers its own past.
 - "Restart checkout's dev servers."
 - "What's wrong with the dev servers here?"
 
-**What happens:** Voice OS runs it through crew on the worktree's own ports and says how it went:
+**What happens:** Voice OS runs it through crew on the workstream's own ports and says how it went:
 which server died, and which never started listening. If one fails after a start, it offers a fix
 (`dev_offer`).
 
@@ -353,7 +418,7 @@ with `crew dev logs`. See [Dev servers](voice-os.md#dev-servers).
 - "Note for store front: check the image sizes."
 - "Add this too: …" Right after a note, adds to it.
 
-**What happens:** "Noted." The note goes to the workspace on screen, the one you name, or your
+**What happens:** "Noted." The note goes to the project on screen, the one you name, or your
 general notes off a session's screen.
 
 ### Read notes back — `read_notes`

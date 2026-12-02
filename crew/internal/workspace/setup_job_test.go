@@ -271,7 +271,11 @@ func TestRunner_SmokeNotStarted(t *testing.T) {
 	project.Add(project.Project{Name: "api", Path: t.TempDir()})
 	project.AddDevServer("api", project.DevServer{Name: "api", Port: 3000, Command: "sleep 30"})
 	r, _ = NewRunner(ref, ProjectJob{Project: "api", Smoke: true})
-	Update("ws", func(ws *Workspace) error { ws.Worktrees = nil; return nil })
+	Update("ws", func(ws *Workspace) error {
+		ws.Worktrees = nil
+		ws.LegacyProjects = []WorkspaceProject{{Name: "api"}}
+		return nil
+	})
 	if err := r.Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -453,7 +457,7 @@ func TestRunFlat(t *testing.T) {
 	os.MkdirAll(repo, 0o755)
 	initRepo(t, repo)
 	project.Add(project.Project{Name: "api", Path: repo})
-	Save(&Workspace{Name: "flat", Projects: []WorkspaceProject{{Name: "api"}}})
+	Save(&Workspace{Name: "flat", LegacyProjects: []WorkspaceProject{{Name: "api"}}})
 	ref := Ref{Workspace: "flat"}
 	os.MkdirAll(WorktreeDir(ref), 0o755)
 
@@ -661,7 +665,7 @@ func TestSetupRunning_Refusals(t *testing.T) {
 	if err := RemoveProject("ws", "api"); !errors.Is(err, ErrSetupRunning) {
 		t.Errorf("rm workspace <p> while installing = %v", err)
 	}
-	if ws, _ := Load("ws"); len(ws.Projects) != 2 {
+	if ws, _ := Load("ws"); len(ws.AllMembers()) != 2 {
 		t.Error("the refused removal must keep the member")
 	}
 	if err := StartSetup(ref, []ProjectJob{{Project: "web"}}); err != nil {

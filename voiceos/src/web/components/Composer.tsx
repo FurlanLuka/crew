@@ -8,7 +8,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { isActive } from '../../shared/active.js';
+import { canRun } from '../../shared/active.js';
 import { readSessionLabel } from '../../shared/machines.js';
 import { MAX_TEXT_CHARS, type ClientMessage, type State } from '../../shared/protocol.js';
 import { describeRouteChip } from '../../shared/route-chip.js';
@@ -42,11 +42,12 @@ const formatElapsed = (ms: number): string => {
 	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 };
 
-// The session on screen when it is not active: nothing to type to, only to activate.
+// The session on screen when it cannot run: nothing to type to, only to activate. A task runs
+// whenever its workstream is known, active or not.
 const readInactiveScreen = (state: State): string | null => {
 	const ref = state.view.kind === 'session' ? state.view.ref : null;
 
-	return ref && state.sessions[ref] && !isActive(state, ref) ? ref : null;
+	return ref && state.sessions[ref] && !canRun(state, ref) ? ref : null;
 };
 
 // Where a dictation goes when sent: the session on screen, unless it waits on an answer.

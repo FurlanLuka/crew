@@ -157,6 +157,8 @@ func InstallScript(version string, isMain bool, crewPath, voicePath string) stri
 		`if [ "$(uname)" = Darwin ]; then codesign --sign - -f "$C.new" "$V.new" >/dev/null 2>&1 || { rm -f "$C.new" "$V.new"; echo "codesign failed"; exit 1; }; fi`,
 		// The new crew must run and be this push's before it replaces the one that works.
 		`[ "$("$C.new" --version 2>/dev/null)" = "crew "` + q(version) + ` ] || { rm -f "$C.new" "$V.new"; echo "the new crew does not run here"; exit 1; }`,
+		// What is about to be replaced is kept for crew restore, once per version.
+		`P="$HOME/.crew/bin/previous/$("$C" --version 2>/dev/null | sed 's/^crew //')"; if [ "$P" != "$HOME/.crew/bin/previous/" ] && [ ! -d "$P" ]; then mkdir -p "$P" && cp "$C" "$P/crew" && { [ ! -f "$V" ] || cp "$V" "$P/voiceos"; }; fi`,
 		`mv -f "$C.new" "$C" && mv -f "$V.new" "$V"`,
 		"printf '%s\\n' " + q(version) + ` > "$V.version"`,
 		`rm -rf "$D"`,

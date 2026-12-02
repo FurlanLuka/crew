@@ -187,6 +187,10 @@ const demoCrew = (crew: FakeCrew): void => {
 		];
 		machine.worktrees = names.map((name) => ({
 			ref: `store/${name}`,
+			repos: [
+				{ name: 'store-front', mode: 'worktree' },
+				{ name: 'store-api', mode: 'worktree' },
+			],
 			devRunning: name === 'main',
 			sizeBytes: name === 'main' ? 1_503_238_553 : 912_261_120,
 			overrides: {},
@@ -1008,25 +1012,6 @@ const activeOffline = (world: State): State =>
 		world,
 	);
 
-// Two groups in the top bar: the store on this Mac, and the build box's.
-const twoGroups = (world: State): State =>
-	play(
-		[
-			{
-				input: {
-					type: 'groups_loaded',
-					groups: [
-						{ id: 'g1', name: 'Store', color: 'blue', refs: [MAIN, WRK1] },
-						{ id: 'g2', name: 'Build box', color: 'teal', refs: [REMOTE_SETUP, REMOTE_MAIN] },
-					],
-					openGroup: null,
-				},
-				secondsAgo: 30,
-			},
-		],
-		world,
-	);
-
 // store/main asks store/wrk1 how the order email is built, and the copy of wrk1 answers.
 const askWrk1 = (world: State): State =>
 	play(
@@ -1338,7 +1323,7 @@ const SHOTS: Shot[] = [
 		view: { kind: 'active' },
 		world: { isWrk1Asking: true },
 		height: OVERVIEW_HEIGHT,
-		highlight: ['.vo-row.waiting .vo-answer'],
+		highlight: ['.ws-home-row.waiting'],
 	},
 	{
 		name: 'new-menu',
@@ -1432,8 +1417,6 @@ const SHOTS: Shot[] = [
 		},
 		around: ['.vo-top'],
 	},
-	{ name: 'board', dir: 'setup', path: '/setup/projects' },
-	{ name: 'workspaces', dir: 'setup', path: '/setup' },
 	{ name: 'project', dir: 'setup', path: '/setup/project/store-api' },
 	{ name: 'project-form', dir: 'setup', path: '/setup/project/store-front/edit' },
 	{ name: 'worktree', dir: 'setup', path: '/setup/worktree/store/wrk1' },
@@ -1546,7 +1529,6 @@ const SHOTS: Shot[] = [
 				.waitFor({ timeout: 15_000 });
 		},
 	},
-	{ name: 'board', dir: 'tutorials', path: '/setup' },
 	{ name: 'project-form', dir: 'tutorials', path: '/setup/project/store-api/edit' },
 	{
 		name: 'binding-preview',
@@ -1634,7 +1616,6 @@ const SHOTS: Shot[] = [
 		around: ['#vs-discord'],
 		tight: true,
 	},
-	{ name: 'home-groups', dir: 'tutorials', view: { kind: 'active' }, stage: twoGroups },
 	{
 		name: 'composer-chips',
 		dir: 'tutorials',

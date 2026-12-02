@@ -21,12 +21,12 @@ export const MigrateSection = ({ ctx }: { ctx: SetupContext }) => {
 				<span className="label">From before crew 2.0</span>
 			</div>
 			<p className="fail-why">
-				{countOf(count, 'workspace has', 'workspaces have')} the flat layout: no worktrees can be
+				{countOf(count, 'project has', 'projects have')} the flat layout: no workstreams can be
 				added until it moves.
 			</p>
 			{isConfirming ? (
 				<Confirm
-					title="Migrate to worktrees?"
+					title="Migrate to workstreams?"
 					// Under --json the moves are the document and the plan text is crew's narration.
 					why={<pre className="log">{plan.reply?.stderr ?? ''}</pre>}
 					command={{ type: 'migrate', confirm: true }}

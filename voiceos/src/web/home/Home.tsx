@@ -157,7 +157,7 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 							<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
 						</svg>
 						<b>Set up</b>
-						<span>Projects, workspaces and machines, with Claude to help.</span>
+						<span>Repos, workstreams and machines, with Claude to help.</span>
 						<small>{setupMeta}</small>
 					</button>
 				</div>

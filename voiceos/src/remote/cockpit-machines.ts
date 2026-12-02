@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { watch } from 'node:fs';
 import { join } from 'node:path';
 import type { CrewAdapter, CrewRunner } from '../crew/adapter.js';
+import { readCrewReason } from '../crew/reason.js';
 import { DevWatch, type DevSay } from '../dev/watch.js';
 import { createLogger } from '../log.js';
 import { storeMediaBytes } from '../sessions/media.js';
@@ -186,7 +187,7 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 		}));
 
 		if (result.code !== 0) {
-			const reason = result.stderr.trim().replace(/^Error:\s*/, '') || `exit ${result.code}`;
+			const reason = readCrewReason(result.stderr, result.code);
 
 			log.error('machines not saved', { change: change.kind, reason });
 			options.say(`That change to your machines was not saved: ${reason}.`);

@@ -11,7 +11,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { isActive } from '../../../shared/active.js';
+import { canRun } from '../../../shared/active.js';
 import { readSessionLabel } from '../../../shared/machines.js';
 import { type ClientMessage, MAX_TEXT_CHARS, type State } from '../../../shared/protocol.js';
 import { readScreenRef } from '../../../state/helpers.js';
@@ -71,10 +71,11 @@ interface PhoneBarProps {
 	send: (message: ClientMessage) => void;
 }
 
+// The screen's session when it cannot run: a task runs whenever its workstream is known.
 const readInactiveScreen = (state: State): string | null => {
 	const ref = readScreenRef(state);
 
-	return ref && state.sessions[ref] && !isActive(state, ref) ? ref : null;
+	return ref && state.sessions[ref] && !canRun(state, ref) ? ref : null;
 };
 
 interface HoldMicProps {

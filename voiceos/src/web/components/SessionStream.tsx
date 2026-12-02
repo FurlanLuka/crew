@@ -27,6 +27,8 @@ interface SessionStreamProps {
 	peerRunFor?: (item: StreamItem) => PeerRun | null;
 	// A question or a permission is open for it: its foot says it waits on you.
 	hasAsk?: boolean;
+	// Drawn before the stream: a task's status block.
+	leading?: ReactNode;
 	// Drawn after the stream: a note about the session's state.
 	children?: ReactNode;
 }
@@ -39,6 +41,7 @@ export const SessionStream = ({
 	openFor,
 	peerRunFor,
 	hasAsk = false,
+	leading,
 	children,
 }: SessionStreamProps) => {
 	// The compaction bar is added at the end of the stream too: it comes into view like a line.
@@ -49,6 +52,7 @@ export const SessionStream = ({
 
 	return (
 		<section className={className} aria-label="stream" ref={streamRef}>
+			{leading}
 			{session?.stream.map((item) => {
 				const after = renderAfter?.(item);
 				const onOpen = openFor?.(item);

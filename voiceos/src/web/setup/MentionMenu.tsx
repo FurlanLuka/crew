@@ -15,7 +15,7 @@ export const MentionMenu = ({ mentions, isBelow = false, onPicked }: MentionMenu
 		<div
 			className={`slash-menu ${isBelow ? 'below' : ''}`}
 			role="listbox"
-			aria-label="Worktrees and projects"
+			aria-label="Workstreams and repos"
 		>
 			{mentions.entries.map((entry, index) => (
 				<div
@@ -32,7 +32,9 @@ export const MentionMenu = ({ mentions, isBelow = false, onPicked }: MentionMenu
 					}}
 				>
 					<span className="slash-name">{entry.value}</span>
-					<span className="slash-description">{entry.kind}</span>
+					<span className="slash-description">
+						{entry.kind === 'worktree' ? 'workstream' : 'repo'}
+					</span>
 				</div>
 			))}
 		</div>

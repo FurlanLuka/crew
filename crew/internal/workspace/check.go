@@ -54,9 +54,9 @@ func checkFile(project string) string { return filepath.Join(ChecksDir(), projec
 func (c *Check) asWorkspace() *Workspace {
 	wt := c.Worktree
 	wt.Name = c.Project
+	wt.Projects = []WorkspaceProject{{Name: c.Project}}
 	return &Workspace{
 		Name:      CheckWorkspace,
-		Projects:  []WorkspaceProject{{Name: c.Project}},
 		Worktrees: []Worktree{wt},
 	}
 }
@@ -157,7 +157,7 @@ func ListChecks() ([]Check, error) {
 func StartCheck(projName string, opts CheckoutOptions) error {
 	p := project.Get(projName)
 	if p == nil {
-		return fmt.Errorf("project '%s' not found in pool", projName)
+		return fmt.Errorf("repo '%s' not found in pool", projName)
 	}
 	if err := ValidateName("worktree", projName); err != nil {
 		// A project name may hold "--"; a check ref may not.

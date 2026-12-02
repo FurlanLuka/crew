@@ -26,7 +26,22 @@ describe('"✓ recorded" lines', () => {
 			'run crew add binding signals/worker --var=REDIS_URL --value=x',
 			'Environment: REDIS_URL (worker only)',
 		],
-		['run crew add workspace payments payments', 'Workspace: payments (payments)'],
+		['run crew add workspace payments payments', 'Project: payments (payments)'],
+		[
+			'run crew add workstream store-front/latency store-front store-api --pull',
+			'Workstream: store-front/latency (store-front, store-api)',
+		],
+		[
+			'run crew add workstream store-front/wrk2 --like=store-front/main',
+			'Workstream: store-front/wrk2 (like store-front/main)',
+		],
+		['run crew add repo store-front/main signals --direct', 'Added signals to store-front/main'],
+		['run crew add repo payments https://github.com/acme/payments.git', 'Added payments'],
+		['run crew rm worktree store-front/wrk1', 'Removed workstream store-front/wrk1'],
+		[
+			'run crew rename workstream store-front/wrk1 checkout',
+			'Renamed store-front/wrk1 to checkout',
+		],
 		[
 			'run crew add override store-front/main store-front.STRIPE_KEY=sk_test',
 			'Set for store-front/main: STRIPE_KEY',

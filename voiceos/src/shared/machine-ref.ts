@@ -1,6 +1,8 @@
 // A session on another machine is known by its ref there, prefixed with the machine's id:
 // "vm1:store-front/wrk1". crew never allows ':' in a workspace or worktree name, so the prefix
 // cannot be confused with a local ref, and an ask id ("ask-<ref>-…") takes the same prefix.
+// A task's session is its workstream's ref and the task's number: "vm1:store-front/wrk1#3"
+// (crew never allows '#' in a name either).
 
 // The setup session's ref (sessions/setup-session.ts re-exports it for the server side).
 export const SETUP_REF = 'setup';
@@ -12,25 +14,53 @@ export const LOCAL_MACHINE = 'local';
 export const MAIN_MACHINE = 'main';
 
 const SEPARATOR = ':';
+const TASK_MARK = '#';
 
 export interface RefParts {
 	// null: this Mac.
 	machine: string | null;
-	// The ref as the machine that runs the session knows it.
+	// The ref as the machine that runs the session knows it (a task's keeps its #n).
 	local: string;
 	workspace: string;
-	// '' for the setup session.
+	// '' for the setup session; never the #n.
 	worktree: string;
+	// A task session's number; null for every other session.
+	task: number | null;
 }
+
+const readTaskNumber = (text: string): number | null => {
+	const n = Number(text);
+
+	return Number.isInteger(n) && n > 0 ? n : null;
+};
 
 export const splitRef = (ref: string): RefParts => {
 	const at = ref.indexOf(SEPARATOR);
 	const machine = at < 0 ? null : ref.slice(0, at);
 	const local = at < 0 ? ref : ref.slice(at + 1);
-	const [workspace = '', worktree = ''] = local.split('/');
+	const mark = local.lastIndexOf(TASK_MARK);
+	const task = mark < 0 ? null : readTaskNumber(local.slice(mark + 1));
+	const path = task === null ? local : local.slice(0, mark);
+	const [workspace = '', worktree = ''] = path.split('/');
 
-	return { machine, local, workspace, worktree };
+	return { machine, local, workspace, worktree, task };
 };
+
+// The workstream a ref is of: a task's ref without its #n, any other ref as it is. Everything keyed
+// by workstream — crew's ref, dev servers, per-ref files — goes through it.
+export const baseRef = (ref: string): string => {
+	const { machine, local, task } = splitRef(ref);
+
+	return task === null ? ref : joinRef(machine, local.slice(0, local.lastIndexOf(TASK_MARK)));
+};
+
+export const isTaskRef = (ref: string): boolean => splitRef(ref).task !== null;
+
+export const taskNumberOf = (ref: string): number | null => splitRef(ref).task;
+
+// A task's session ref from its workstream's ref (machine prefix kept) and its number.
+export const toTaskRef = (workstream: string, n: number): string =>
+	`${baseRef(workstream)}${TASK_MARK}${n}`;
 
 export const joinRef = (machine: string | null, local: string): string =>
 	machine ? `${machine}${SEPARATOR}${local}` : local;

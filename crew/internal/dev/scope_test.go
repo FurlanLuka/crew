@@ -76,7 +76,7 @@ func TestScope_ScopedRowsAndEnvFor(t *testing.T) {
 		{"scoped over duplicates replaces the first, the last export still wins", []Binding{{Var: "D", Value: "first"}, {Var: "D", Value: "second"}, {Var: "D", Value: "web", Server: "web"}},
 			"D=first,D (web)=web", "D=first,D=second", "D=first,D=second"},
 		{"unresolved scoped leaves the var alone, no fallback", []Binding{{Var: "API_URL", Value: "x"}, {Var: "API_URL", Value: "{{ghost}}", Server: "web"}},
-			"API_URL (web)!ghost not in workspace", "API_URL=x", "API_URL=x"},
+			"API_URL (web)!ghost is not in this workstream", "API_URL=x", "API_URL=x"},
 		{"dangling scope is unresolved", []Binding{{Var: "API_URL", Value: "{{api}}", Server: "gone"}},
 			"", "", ""},
 	} {

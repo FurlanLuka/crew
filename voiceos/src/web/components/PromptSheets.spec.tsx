@@ -315,17 +315,6 @@ describe('the sheet for another session', () => {
 		requestId: 'r1',
 	};
 
-	it('work → both sessions, the route, and the task as plain text', () => {
-		const html = render({ ...base, id: 'r1:ok', kind: 'work', text: 'run the staging check' });
-
-		expect(html).toContain('aria-label="request from another session"');
-		expect(html).toContain('>SF</span>store-front/main');
-		expect(html).toContain('to do this and report back');
-		expect(html).toContain('<p class="sh-task">run the staging check</p>');
-		expect(buttons(html)).toEqual(['No', 'Allow']);
-		expect(html).toContain('<span class="sh-say">Say yes or no</span>');
-	});
-
 	it("a secret → a lock, the secret's name, and where it goes", () => {
 		const html = render({ ...base, id: 'r1:ok', kind: 'secret', what: 'STRIPE_KEY' });
 

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { configureLog } from '../log.js';
-import type { Observation } from '../shared/protocol.js';
+import type { Observation, WorktreeInfo } from '../shared/protocol.js';
+import type { TaskInfo } from '../shared/tasks.js';
 import { worktree } from '../../test/support/reduce.js';
 import {
 	RemoteHost,
 	describeVersionRefusal,
+	findSessionInfo,
 	isAllowedCrewCall,
 	planCrewCall,
 	type HandsManager,
@@ -17,7 +19,11 @@ configureLog({ quiet: true });
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
 // A host with a stand-in manager: records what it was asked, and reports through `emit`.
-const createHost = () => {
+const createHost = ({
+	listWorktrees = async () => [worktree('store/main')],
+}: {
+	listWorktrees?: () => Promise<WorktreeInfo[]>;
+} = {}) => {
 	const clock = { now: 1_000 };
 	const handled: HandsEffect[] = [];
 	const running = new Set<string>();
@@ -36,7 +42,7 @@ const createHost = () => {
 
 			return manager;
 		},
-		listWorktrees: async () => [worktree('store/main')],
+		listWorktrees,
 		// Echoes what it was asked: the argv, and what came on stdin after a '<'.
 		runCrew: async (args, options) => ({
 			code: 0,
@@ -265,6 +271,93 @@ describe("Set up's typed commands from the main", () => {
 		]) {
 			expect(await answerTo({ command })).toMatchObject({ ok: false });
 		}
+	});
+});
+
+describe('a task or tool command from the main', () => {
+	it('→ this machine lists its worktrees again at once, so the main sees the change before the next poll', async () => {
+		let tasks: TaskInfo[] = [];
+		const { host } = createHost({
+			listWorktrees: async () => [{ ...worktree('store/main'), root: '/work/store', tasks }],
+		});
+		const main = connect(host);
+
+		await host.refreshWorktrees();
+		main.say(hello());
+		await tick();
+
+		const listings = () => main.received.filter((message) => message.type === 'worktrees');
+		const before = listings().length;
+		const added = { ...TASK, n: 4, title: 'Check the logs' };
+
+		// crew adds it; a read that is not a task's changes nothing to send.
+		tasks = [added];
+		main.say({ type: 'call', id: 1, method: 'crew', args: [], command: { type: 'ls_projects' } });
+		await tick();
+
+		expect(listings()).toHaveLength(before);
+
+		main.say({
+			type: 'call',
+			id: 2,
+			method: 'crew',
+			args: [],
+			command: { type: 'task_add', ref: 'store/main', title: 'Check the logs' },
+		});
+		await tick();
+
+		expect(listings()).toHaveLength(before + 1);
+		expect(listings().at(-1)).toMatchObject({ worktrees: [{ tasks: [{ n: 4 }] }] });
+	});
+});
+
+const TASK: TaskInfo = {
+	n: 3,
+	id: 'a1b2c3',
+	title: 'Fix the cart total',
+	status: 'working',
+	budget: { spent: 0 },
+	rounds: { count: 1 },
+	created: '2026-10-02T09:30:00Z',
+	updated: '2026-10-02T09:30:00Z',
+};
+
+describe('findSessionInfo', () => {
+	const store = { ...worktree('store/main'), root: '/work/store', tasks: [TASK] };
+	const listed = [worktree('admin/main'), store];
+
+	it.each([
+		['a listed worktree', 'admin/main', worktree('admin/main')],
+		[
+			'a task its workstream lists → in its folder, by its title',
+			'store/main#3',
+			{
+				ref: 'store/main#3',
+				label: '#3 Fix the cart total',
+				branch: '',
+				cwd: '/work/store',
+				dirs: [],
+				isPinned: false,
+				root: '/work/store',
+			},
+		],
+		[
+			'a task not listed yet → still startable, titled Task',
+			'store/main#9',
+			{
+				ref: 'store/main#9',
+				label: '#9 Task',
+				branch: '',
+				cwd: '/work/store',
+				dirs: [],
+				isPinned: false,
+				root: '/work/store',
+			},
+		],
+		['a task of a workstream not here', 'notes/research#1', undefined],
+		['a worktree not here', 'store/wrk7', undefined],
+	])('%s', (_, ref, info) => {
+		expect(findSessionInfo(listed, ref)).toEqual(info);
 	});
 });
 

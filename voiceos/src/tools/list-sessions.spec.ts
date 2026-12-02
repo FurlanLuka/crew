@@ -57,7 +57,7 @@ describe('describeSessionList', () => {
 				workspace: null,
 				isActiveOnly: false,
 			}),
-		).toContain('Workspaces: signals, admin, plain sessions.');
+		).toContain('Projects: signals, admin, plain sessions.');
 	});
 
 	it('machines → each with its worktrees and how many are active; one out of reach said so', () => {
@@ -72,7 +72,7 @@ describe('describeSessionList', () => {
 		expect(
 			describeSessionList({ state, machine: null, workspace: null, isActiveOnly: false }),
 		).toBe(
-			'This Mac: 2 worktrees, 1 active; Build box: 1 worktree, 0 active; Spare: no worktrees, 0 active, out of reach.',
+			'This Mac: 2 workstreams, 1 active; Build box: 1 workstream, 0 active; Spare: no workstreams, 0 active, out of reach.',
 		);
 	});
 
@@ -84,7 +84,7 @@ describe('describeSessionList', () => {
 		expect(
 			describeSessionList({ state, machine: 'vm1', workspace: null, isActiveOnly: false }),
 		).toBe(
-			'Build box has signals, work 1, admin, work 2 (active), signals, work 3, admin, work 4, signals, work 5, admin, work 6.',
+			'Build box has signals work 1, admin work 2 (active), signals work 3, admin work 4, signals work 5, admin work 6.',
 		);
 	});
 
@@ -94,7 +94,7 @@ describe('describeSessionList', () => {
 		expect(
 			describeSessionList({ state, machine: 'vm1', workspace: null, isActiveOnly: false }),
 		).toBe(
-			'Build box has 7 worktrees in 2 workspaces; none active. Workspaces: signals, admin. Ask which workspace.',
+			'Build box has 7 workstreams in 2 projects; none active. Projects: signals, admin. Ask which project.',
 		);
 	});
 
@@ -103,7 +103,7 @@ describe('describeSessionList', () => {
 
 		expect(
 			describeSessionList({ state, machine: 'vm1', workspace: null, isActiveOnly: false }),
-		).toBe('Build box has no worktrees.');
+		).toBe('Build box has no workstreams.');
 	});
 
 	it('a machine out of reach → named as such, with what was last known', () => {
@@ -113,7 +113,7 @@ describe('describeSessionList', () => {
 
 		expect(
 			describeSessionList({ state, machine: 'vm1', workspace: null, isActiveOnly: false }),
-		).toBe('Build box is out of reach; last known: Build box has signals, work 1.');
+		).toBe('Build box is out of reach; last known: Build box has signals work 1.');
 	});
 
 	it('one workspace → its worktrees, its machine said once when they share one', () => {
@@ -121,7 +121,7 @@ describe('describeSessionList', () => {
 
 		expect(
 			describeSessionList({ state, machine: null, workspace: 'signals', isActiveOnly: false }),
-		).toBe('signals on Build box has signals, work 1, signals, work 3.');
+		).toBe('signals on Build box has signals work 1, signals work 3.');
 	});
 
 	it('one workspace on two machines → each worktree with its machine', () => {
@@ -129,7 +129,7 @@ describe('describeSessionList', () => {
 
 		expect(
 			describeSessionList({ state, machine: null, workspace: 'store front', isActiveOnly: false }),
-		).toBe('store front has store front, main, Build box store front, main.');
+		).toBe('store front has store front main, Build box store front main.');
 	});
 
 	it(`the active ones, at most ${MAX_NAMES_SAID} → named, another machine's with it, never setup`, () => {
@@ -138,7 +138,7 @@ describe('describeSessionList', () => {
 		const state = createState(remote, { active: [...remote, 'setup'] });
 
 		expect(describeSessionList({ state, machine: null, workspace: null, isActiveOnly: true })).toBe(
-			'Active: Build box signals, work 1, Build box admin, work 2, Build box signals, work 3, Build box admin, work 4, Build box signals, work 5.',
+			'Active: Build box signals work 1, Build box admin work 2, Build box signals work 3, Build box admin work 4, Build box signals work 5.',
 		);
 	});
 
@@ -146,7 +146,7 @@ describe('describeSessionList', () => {
 		const state = createState(['store-front/main'], { active: [] });
 
 		expect(describeSessionList({ state, machine: null, workspace: null, isActiveOnly: true })).toBe(
-			'No sessions are active. A worktree is reached once it is activated.',
+			'No sessions are active. A workstream is reached once it is activated.',
 		);
 	});
 
@@ -168,7 +168,7 @@ describe('listSessions', () => {
 
 		expect(listSessions(state, { machine: 'the build box' })).toEqual({
 			ok: true,
-			content: 'Build box has signals, work 1. Say this in a few words.',
+			content: 'Build box has signals work 1. Say this in a few words.',
 		});
 	});
 

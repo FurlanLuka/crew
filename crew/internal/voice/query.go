@@ -203,10 +203,10 @@ type LogLine struct {
 	Fields  map[string]json.RawMessage `json:"fields"`
 }
 
-// searchText is what --grep reads: the message and the fields' values, strings
-// as said, not as JSON spells them; never the keys.
+// searchText is what --grep reads: the category, the message and the fields'
+// values, strings as said, not as JSON spells them; never the keys.
 func searchText(l LogLine) string {
-	parts := []string{l.Msg}
+	parts := []string{l.Cat, l.Msg}
 	for _, v := range l.Fields {
 		var text string
 		if json.Unmarshal(v, &text) == nil {

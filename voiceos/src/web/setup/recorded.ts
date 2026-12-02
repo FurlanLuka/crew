@@ -47,7 +47,7 @@ const readFlag = (args: string[], name: string): string | null => {
 const positional = (args: string[]): string[] => args.filter((arg) => !arg.startsWith('-'));
 
 // What a successful crew command recorded, in Set up's words; null for a read. Never a value:
-// bindings and worktree values can carry credentials, so only their names are said.
+// bindings and workstream values can carry credentials, so only their names are said.
 export const describeRecorded = (command: string): string | null => {
 	const words = splitCommandLine(command.replace(/^run\s+/, '').trim());
 	const start = words.indexOf('crew');
@@ -59,7 +59,12 @@ export const describeRecorded = (command: string): string | null => {
 	const [verb, noun, ...rest] = words.slice(start + 1);
 	const args = positional(rest);
 
-	if (verb === 'add' && noun === 'project') {
+	// crew add repo without a slash is crew add project; with one it adds repos to a workstream.
+	if (verb === 'add' && noun === 'repo' && args[0]?.includes('/')) {
+		return args.length > 1 ? `Added ${args.slice(1).join(', ')} to ${args[0]}` : null;
+	}
+
+	if (verb === 'add' && (noun === 'project' || noun === 'repo')) {
 		const setup = readFlag(rest, 'setup');
 		const envCmd = readFlag(rest, 'env-cmd');
 
@@ -67,7 +72,7 @@ export const describeRecorded = (command: string): string | null => {
 			return setup !== null ? `Install: ${setup || 'none'}` : 'Env command recorded';
 		}
 
-		return args[0] ? `Added ${args[0]}` : 'Added a project';
+		return args[0] ? `Added ${args[0]}` : 'Added a repo';
 	}
 
 	if (verb === 'add' && noun === 'binding') {
@@ -77,14 +82,28 @@ export const describeRecorded = (command: string): string | null => {
 		return name ? `Environment: ${name}${scope}` : 'Environment recorded';
 	}
 
+	if (verb === 'add' && noun === 'workstream') {
+		const like = readFlag(rest, 'like');
+		const what = like
+			? ` (like ${like})`
+			: args.length > 1
+				? ` (${args.slice(1).join(', ')})`
+				: readFlag(rest, 'dir') !== null
+					? ' (a folder)'
+					: '';
+
+		return args[0] ? `Workstream: ${args[0]}${what}` : null;
+	}
+
+	// The pre-8.0 spellings, said in today's words: a workspace was the project, with its repos.
 	if (verb === 'add' && noun === 'workspace') {
 		return args[0]
-			? `Workspace: ${args[0]}${args.length > 1 ? ` (${args.slice(1).join(', ')})` : ''}`
+			? `Project: ${args[0]}${args.length > 1 ? ` (${args.slice(1).join(', ')})` : ''}`
 			: null;
 	}
 
 	if (verb === 'add' && noun === 'worktree') {
-		return args[0] ? `Worktree: ${args[0]}` : null;
+		return args[0] ? `Workstream: ${args[0]}` : null;
 	}
 
 	if (verb === 'add' && noun === 'override') {
@@ -112,14 +131,16 @@ export const describeRecorded = (command: string): string | null => {
 	}
 
 	if (verb === 'rm' && noun) {
-		return `Removed ${noun}${args[0] ? ` ${args.join(' ')}` : ''}`;
+		const what = noun === 'worktree' ? 'workstream' : noun === 'workspace' ? 'project' : noun;
+
+		return `Removed ${what}${args[0] ? ` ${args.join(' ')}` : ''}`;
 	}
 
 	if (verb === 'check' && noun === 'project') {
 		return args[0] ? `Checked ${args[0]}` : null;
 	}
 
-	if (verb === 'rename' && noun === 'worktree') {
+	if (verb === 'rename' && (noun === 'worktree' || noun === 'workstream')) {
 		return args[0] && args[1] ? `Renamed ${args[0]} to ${args[1]}` : null;
 	}
 

@@ -13,6 +13,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
 	"github.com/FurlanLuka/crew/crew/internal/project"
+	"github.com/FurlanLuka/crew/crew/internal/task"
 	"github.com/FurlanLuka/crew/crew/internal/trash"
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
@@ -527,5 +528,123 @@ func TestCollect_ServerSessionKeepsItsRoute(t *testing.T) {
 	exec.KillTmuxSession(voice.SessionName)
 	if got := Sweep(Options{DryRun: true}); len(paths(got, KindRoutes)) != 1 {
 		t.Errorf("server gone: its route is a leftover: %+v", got)
+	}
+}
+
+// Task leftovers: only a gone workstream's file with nothing open goes, and
+// only an unrecorded copy past the grace — none at all while a task file
+// cannot be read.
+func TestPlan_Tasks(t *testing.T) {
+	setupTestConfig(t)
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	old, young := now.Add(-2*time.Hour), now.Add(-10*time.Minute)
+	scratch := func(id string, recorded bool, at time.Time) Scratch {
+		return Scratch{Path: filepath.Join(config.ScratchDir(), id), Recorded: recorded, Modified: at}
+	}
+	s := State{
+		LiveSlugs: map[dev.Slug]bool{"ws--main": true},
+		TaskFiles: []TaskFile{
+			{Slug: "ws--main", Open: 2},
+			{Slug: "ws--gone", Open: 0},
+			{Slug: "ws--gone-open", Open: 1},
+		},
+		Scratch: []Scratch{scratch("orphan", false, old), scratch("young", false, young), scratch("recorded", true, old)},
+	}
+	var got []string
+	for _, a := range plan(s, now, KeepChecks) {
+		got = append(got, string(a.Kind)+" "+filepath.Base(a.Path))
+	}
+	if strings.Join(got, ", ") != "scratch orphan, tasks ws--gone.json" {
+		t.Errorf("plan = %v", got)
+	}
+
+	s.TaskFiles = append(s.TaskFiles, TaskFile{Slug: "ws--torn", Unreadable: true})
+	got = nil
+	for _, a := range plan(s, now, KeepChecks) {
+		got = append(got, string(a.Kind)+" "+filepath.Base(a.Path))
+	}
+	if strings.Join(got, ", ") != "tasks ws--gone.json" {
+		t.Errorf("with an unreadable file: %v", got)
+	}
+}
+
+// The real sweep over a real copy: a task's scratch copy made through
+// workspace.TaskWorkdir is recorded and stays, .git and all; an unrecorded
+// folder beside it, as old, goes.
+func TestSweep_KeepsARecordedTaskCopy(t *testing.T) {
+	tmp := setupTestConfig(t)
+	repo := filepath.Join(tmp, "repos", "api")
+	os.MkdirAll(repo, 0o755)
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init"}} {
+		if _, err := exec.RunGitCommand(repo, args...); err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+	}
+	project.Add(project.Project{Name: "api", Path: repo})
+	prevSpawn := workspace.SpawnRunner
+	workspace.SpawnRunner = func(ref workspace.Ref, job workspace.ProjectJob) error { return workspace.RunProjectSetup(ref, job) }
+	t.Cleanup(func() { workspace.SpawnRunner = prevSpawn })
+	ref := workspace.Ref{Workspace: "ws", Worktree: "main"}
+	if err := workspace.AddWorkstream(ref, workspace.WorkstreamSpec{Repos: []workspace.ProjectSpec{{Name: "api"}}}, workspace.CheckoutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	added, err := workspace.AddTask(ref, workspace.NewTask{Title: "Fix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copyDir, err := workspace.TaskWorkdir(workspace.TaskRef{Ref: ref, N: added.N})
+	if err != nil {
+		t.Fatal(err)
+	}
+	orphan := filepath.Join(config.ScratchDir(), "0rphan")
+	os.MkdirAll(filepath.Join(orphan, "api"), 0o755)
+	old := time.Now().Add(-2 * time.Hour)
+	for _, p := range []string{copyDir, orphan} {
+		os.Chtimes(p, old, old)
+	}
+
+	acts := Sweep(Options{})
+	if got := paths(acts, KindScratch); len(got) != 1 || got[0] != orphan {
+		t.Errorf("scratch swept = %v", got)
+	}
+	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
+		t.Error("the unrecorded folder is still there")
+	}
+	if _, err := os.Stat(filepath.Join(copyDir, "api", ".git")); err != nil {
+		t.Errorf("the task's copy lost its .git: %v", err)
+	}
+}
+
+// The sweep finishes a rename killed after its record: the refs naming the
+// old name follow and the mark goes; a dry run leaves it.
+func TestSweep_FinishesAnInterruptedRename(t *testing.T) {
+	setupTestConfig(t)
+	if err := workspace.Create("ws"); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspace.Update("ws", func(ws *workspace.Workspace) error {
+		ws.Worktrees = []workspace.Worktree{{Name: "a"}, {Name: "b"}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a, b := workspace.Ref{Workspace: "ws", Worktree: "a"}, workspace.Ref{Workspace: "ws", Worktree: "b"}
+	sender := workspace.Ref{Workspace: "ws", Worktree: "old"}
+	task.Update(a.Slug(), func(f *task.File) error {
+		f.Tasks = append(f.Tasks, task.Task{ID: "abcdef", N: 1, Title: "x", From: sender.String() + "#2"})
+		return nil
+	})
+	// b was ws/old: moved, its record written, then the process died.
+	task.Update(b.Slug(), func(f *task.File) error { f.MovedFrom = sender.Slug(); return nil })
+	Sweep(Options{DryRun: true})
+	if f, _ := task.Load(b.Slug()); f.MovedFrom == "" {
+		t.Fatal("a dry run finished it")
+	}
+	Sweep(Options{})
+	if f, _ := task.Load(b.Slug()); f.MovedFrom != "" {
+		t.Error("the mark stayed")
+	}
+	if f, _ := task.Load(a.Slug()); f.Tasks[0].From != b.String()+"#2" {
+		t.Errorf("from = %s", f.Tasks[0].From)
 	}
 }

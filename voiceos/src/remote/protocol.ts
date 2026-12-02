@@ -14,6 +14,10 @@ import type {
 } from '../shared/protocol.js';
 import type { HandsEffect } from './mapping.js';
 import type { SetupCommand } from '../crew/commands.js';
+import { TASK_LIMITS, TASK_STATUSES, type TaskInfo } from '../shared/tasks.js';
+import { createLogger } from '../log.js';
+
+const log = createLogger('remote');
 
 // Both ends of a link: the main pings this often, and either end gives up on a side this silent
 // (an SSH link can look open long after the network under it went).
@@ -158,9 +162,49 @@ export const REMOTE_OBSERVATIONS = new Set<Observation['type']>([
 	'conversation_reset',
 	'compacting',
 	'session_notice',
+	'task_handed',
+	'task_start_refused',
+	'task_released',
 ]);
 
 const looseObject = z.object({}).passthrough();
+// A task as crew lists it on that machine: the fields Voice OS reads are checked, the rest kept.
+const taskSchema = looseObject.extend({
+	n: z.number().int().positive(),
+	id: z.string().max(40),
+	// crew's own limits: a task it kept always crosses.
+	title: z.string().max(TASK_LIMITS.title),
+	status: z.enum(TASK_STATUSES),
+	body: z.string().max(TASK_LIMITS.body).optional(),
+	summary: z.string().max(TASK_LIMITS.summary).optional(),
+	budget: looseObject.extend({ spent: z.number() }),
+	rounds: looseObject.extend({ count: z.number() }),
+	report: z.object({ to: z.string().max(400), pending: z.boolean() }).optional(),
+	closed: z.string().max(60).optional(),
+});
+// A task Voice OS cannot read (a status from a newer crew, a field missing) is left out, said in the
+// log: never the whole snapshot, or that machine would not connect at all.
+const tasksSchema = z
+	.array(z.unknown())
+	.max(500)
+	.transform((tasks) =>
+		tasks.flatMap((task) => {
+			const parsed = taskSchema.safeParse(task);
+
+			if (parsed.success) {
+				return [parsed.data as unknown as TaskInfo];
+			}
+
+			const n = (task as { n?: unknown } | null)?.n;
+
+			log.warn('remote task skipped', {
+				n: typeof n === 'number' ? n : null,
+				issue: parsed.error.issues[0]?.path.join('.') ?? 'unknown',
+			});
+
+			return [];
+		}),
+	);
 const worktreeSchema = z.object({
 	ref: z.string().min(1).max(200),
 	label: z.string().max(200),
@@ -170,6 +214,10 @@ const worktreeSchema = z.object({
 	isPinned: z.boolean(),
 	isChat: z.literal(true).optional(),
 	chatName: z.string().max(200).optional(),
+	// 8.0: the workstream's folder and its tasks. Absent from an older remote.
+	root: z.string().max(4000).optional(),
+	isRepoless: z.literal(true).optional(),
+	tasks: tasksSchema.optional(),
 });
 
 const snapshotSchema = z.object({

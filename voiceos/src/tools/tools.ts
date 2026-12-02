@@ -48,6 +48,7 @@ import { guardSendTo } from './send-guard.js';
 import { findVoiceOsQuestion } from './asked-aloud.js';
 import { forwardChosen, sendRecorded } from './forward.js';
 import { renameSession } from './rename.js';
+import { closeTask, handTask, newTask, openTask, runTool } from './tasks.js';
 import { handleQueuedMessage } from './queued.js';
 import { findDocToOpen, type OpenUrl } from './docs.js';
 import type { HistoryQuery } from '../memory/journal.js';
@@ -818,6 +819,21 @@ export const executeTool = async (
 
 		case 'set_mode':
 			return setSessionMode({ state, input, toolContext });
+
+		case 'new_task':
+			return newTask({ state, input, toolContext });
+
+		case 'open_task':
+			return openTask({ state, input, toolContext });
+
+		case 'hand_task':
+			return handTask({ state, input, toolContext });
+
+		case 'close_task':
+			return closeTask({ state, input, toolContext });
+
+		case 'run_tool':
+			return runTool({ state, input, toolContext });
 
 		case 'rename_session':
 			// A misheard "commit directly to main" came back as a rename to "directly to main": only words

@@ -6,7 +6,7 @@ import {
 	firstStepFor,
 	isCleanFinish,
 	listRunnerRows,
-	planFirstWorkspace,
+	planFirstWorkstream,
 	progressOf,
 	toAddCommand,
 } from './first-run.js';
@@ -21,69 +21,30 @@ const rowText = (doc: CrewSetupStatus | null): string[] =>
 	);
 
 describe('where the first run starts after the opening', () => {
-	it('nothing added → pick projects; projects already here → make a workspace', () => {
-		expect(firstStepFor([])).toBe('projects');
+	it('nothing added → pick repos; repos already here → make a workstream', () => {
+		expect(firstStepFor([])).toBe('repos');
 		expect(firstStepFor([{ name: 'store-front', path: '/code/store-front', remote: '' }])).toBe(
-			'workspace',
+			'workstream',
 		);
 	});
 });
 
-describe('planFirstWorkspace', () => {
-	const existing = (projects: string[]) => ({
-		name: 'store',
-		project_count: projects.length,
-		projects: projects.map((name) => ({ name, mode: 'worktree' })),
-		worktrees: [],
-		dev_running: false,
+describe('planFirstWorkstream', () => {
+	const plan = { project: 'store', workstream: 'main', repos: ['store-api'], exists: false };
+
+	it('no project, no name or no repo ticked → nothing to run', () => {
+		expect(planFirstWorkstream({ ...plan, project: '' })).toEqual([]);
+		expect(planFirstWorkstream({ ...plan, workstream: '' })).toEqual([]);
+		expect(planFirstWorkstream({ ...plan, repos: [] })).toEqual([]);
 	});
 
-	it('no name, or no project ticked → nothing to run', () => {
-		expect(
-			planFirstWorkspace({ workspace: '', members: ['store-api'], existing: undefined }),
-		).toEqual([]);
-		expect(planFirstWorkspace({ workspace: 'store', members: [], existing: undefined })).toEqual(
-			[],
-		);
-	});
-
-	it('a new workspace → made with its projects (crew makes main with it)', () =>
-		expect(
-			planFirstWorkspace({ workspace: 'store', members: ['store-api'], existing: undefined }),
-		).toEqual([{ type: 'add_workspace', name: 'store', projects: ['store-api'] }]));
-
-	it('one made earlier with every member → only its main', () =>
-		expect(
-			planFirstWorkspace({
-				workspace: 'store',
-				members: ['store-api'],
-				existing: existing(['store-api']),
-			}),
-		).toEqual([{ type: 'add_worktree', ref: 'store/main' }]));
-
-	it('one made earlier whose projects crew did not list → every member joins, then its main', () =>
-		expect(
-			planFirstWorkspace({
-				workspace: 'store',
-				members: ['store-api'],
-				existing: { ...existing([]), projects: undefined },
-			}),
-		).toEqual([
-			{ type: 'add_workspace', name: 'store', projects: ['store-api'] },
-			{ type: 'add_worktree', ref: 'store/main' },
+	it('a new workstream → made with its repos (its main session comes with it)', () =>
+		expect(planFirstWorkstream(plan)).toEqual([
+			{ type: 'add_workstream', ref: 'store/main', repos: ['store-api'] },
 		]));
 
-	it('one made earlier, a member missing → that member joins, then its main', () =>
-		expect(
-			planFirstWorkspace({
-				workspace: 'store',
-				members: ['store-api', 'store-front'],
-				existing: existing(['store-api']),
-			}),
-		).toEqual([
-			{ type: 'add_workspace', name: 'store', projects: ['store-front'] },
-			{ type: 'add_worktree', ref: 'store/main' },
-		]));
+	it('one crew has already → never made twice', () =>
+		expect(planFirstWorkstream({ ...plan, exists: true })).toEqual([]));
 });
 
 describe('a checkout found on this Mac, added (crew add project --scan golden)', () => {
@@ -107,7 +68,7 @@ describe('a checkout found on this Mac, added (crew add project --scan golden)',
 	});
 });
 
-describe("a worktree being made, as the first run draws it (crew's setup status goldens)", () => {
+describe("a workstream being made, as the first run draws it (crew's setup status goldens)", () => {
 	it('ok → every row ready with its steps done; moves on by itself', () => {
 		const doc = status('setup-status-ok');
 
@@ -164,15 +125,15 @@ describe('what the last step says', () => {
 	const ok = status('setup-status-ok');
 	const failed = status('setup-status-failed');
 
-	it('every project installed → counted, Voice OS first', () =>
+	it('every repo installed → counted, Voice OS first', () =>
 		expect(describeReady(ok)).toEqual({
-			lead: '1 project checked out and installed.',
+			lead: '1 repo checked out and installed.',
 			isNothingInstalled: false,
 		}));
 
 	it('one failed among them → how many installed and which failed', () =>
 		expect(describeReady(failed)).toEqual({
-			lead: '1 of 2 projects installed; store-api failed: Set up shows it.',
+			lead: '1 of 2 repos installed; store-api failed: Set up shows it.',
 			isNothingInstalled: false,
 		}));
 

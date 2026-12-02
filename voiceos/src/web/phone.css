@@ -387,3 +387,27 @@ html[data-keyboard] .vo.phone {
 	color: var(--label-3);
 	text-align: center;
 }
+
+/* A task on a phone: the same cool tint as on the desktop, on its screen and its top bar. */
+.vo.phone.is-task .ph-screen,
+.vo.phone.is-task .mtop {
+	background: var(--task-ground);
+}
+.vo.phone .ph-tasks {
+	flex: none;
+	max-height: 34vh;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 0 10px;
+	border-bottom: 1px solid var(--hair);
+}
+.vo.phone .ph-tasks .ws-tasks {
+	padding: 12px 0 8px;
+	border-bottom: 0;
+}
+.vo.phone .ws-pin {
+	margin-bottom: 12px;
+}
+.vo.phone .mpanel .ws-side {
+	border: 0;
+}

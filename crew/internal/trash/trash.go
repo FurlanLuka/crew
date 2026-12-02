@@ -31,7 +31,7 @@ func Put(path string) (string, error) {
 		return "", err
 	}
 	if !underCrewRoot(abs) {
-		return "", fmt.Errorf("refusing to trash %s: not under %s or %s", abs, config.WorkspacesDir, config.ProjectsDir)
+		return "", fmt.Errorf("refusing to trash %s: not under %s, %s or %s", abs, config.WorkspacesDir, config.ProjectsDir, config.ScratchDir())
 	}
 	if _, err := os.Lstat(abs); errors.Is(err, os.ErrNotExist) {
 		return "", nil
@@ -54,7 +54,7 @@ func Put(path string) (string, error) {
 
 // underCrewRoot: strictly inside one of the two roots, never a root itself.
 func underCrewRoot(abs string) bool {
-	return config.Under(abs, config.WorkspacesDir) || config.Under(abs, config.ProjectsDir)
+	return config.Under(abs, config.WorkspacesDir) || config.Under(abs, config.ProjectsDir) || config.Under(abs, config.ScratchDir())
 }
 
 // Sweep starts a detached delete of every trash entry and returns without

@@ -61,7 +61,7 @@ func cmdDev() {
 // died, which run without listening while something points at them.
 func cmdDevCheck() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew dev check <workspace>[/<worktree>] [--wait]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew dev check <project>[/<workstream>] [--wait]\n")
 		os.Exit(1)
 	}
 	wait := false
@@ -173,7 +173,7 @@ func cmdDevProxyCtl() {
 // port is always the caller's to give.
 func cmdDevSetup() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew dev setup <project> [--apply --port=<port>]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew dev setup <repo> [--apply --port=<port>]\n")
 		os.Exit(1)
 	}
 	projName := os.Args[3]
@@ -232,7 +232,7 @@ type setupProposal struct {
 
 func cmdDevAdd() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew dev add <project> --name=<n> [--port=<p>] --cmd=<c> [--dir=<d>] [--rename=<old>]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew dev add <repo> --name=<n> [--port=<p>] --cmd=<c> [--dir=<d>] [--rename=<old>]\n")
 		os.Exit(1)
 	}
 	a, err := parseDevAddArgs(os.Args[4:])
@@ -363,7 +363,7 @@ func applyDevAdd(projName string, a devAddArgs) (string, error) {
 
 func cmdDevRm() {
 	if len(os.Args) < 5 {
-		fmt.Fprintf(os.Stderr, "Usage: crew dev rm <project> <server-name>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew dev rm <repo> <server-name>\n")
 		os.Exit(1)
 	}
 
@@ -400,7 +400,7 @@ func droppedBindingsLine(server string, dropped []project.Binding) string {
 
 func cmdDevShow() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew dev show <project>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew dev show <repo>\n")
 		os.Exit(1)
 	}
 
@@ -516,7 +516,7 @@ func parseProxyFlag(args []string) (noProxy bool) {
 
 func cmdDevStart() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew dev start <workspace>[/<worktree>] [--proxy]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew dev start <project>[/<workstream>] [--proxy]\n")
 		os.Exit(1)
 	}
 	startDev(os.Args[3], parseProxyFlag(os.Args[4:]), false)
@@ -654,7 +654,7 @@ func slugsFor(arg string) []dev.Slug {
 
 func cmdDevRestart() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew dev restart <workspace>[/<worktree>] [--proxy]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew dev restart <project>[/<workstream>] [--proxy]\n")
 		os.Exit(1)
 	}
 	startDev(os.Args[3], parseProxyFlag(os.Args[4:]), true)
@@ -662,7 +662,7 @@ func cmdDevRestart() {
 
 func cmdDevLogs() {
 	if len(os.Args) < 5 {
-		fmt.Fprintf(os.Stderr, "Usage: crew dev logs <workspace>[/<worktree>] <server> [-f|--follow]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew dev logs <project>[/<workstream>] <server> [-f|--follow]\n")
 		os.Exit(1)
 	}
 
@@ -747,7 +747,7 @@ func cleanTail(text string, n int) []string {
 
 func cmdDevTui() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew dev tui <workspace>[/<worktree>]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew dev tui <project>[/<workstream>]\n")
 		os.Exit(1)
 	}
 

@@ -25,8 +25,8 @@ const hanging: Create = (_params, { signal }) =>
 	});
 
 const FOLLOW_UP: FollowUpInput = {
-	facts: { kind: 'sent', label: 'checkout, main', offersSwitch: true },
-	fixedText: 'Sent to checkout, main. Switch there?',
+	facts: { kind: 'sent', label: 'checkout main', offersSwitch: true },
+	fixedText: 'Sent to checkout main. Switch there?',
 	lastAck: 'Okay.',
 };
 
@@ -43,7 +43,7 @@ describe('the follow-up writer', () => {
 	it.each([
 		['the label changed', 'Checkout has it. Go there?'],
 		['the offered question dropped', 'Checkout, main has it.'],
-		['the wake word', 'Voice OS gave checkout, main the words. Go there?'],
+		['the wake word', 'Voice OS gave checkout main the words. Go there?'],
 		['over 25 words', `Checkout, main has it ${'and more words here '.repeat(6)}. Go there?`],
 	])('%s → null: the fixed line is said', async (_, line) => {
 		const writer = createVoiceLineWriter({ apiKey: 'k', client: clientWith(answering(line)) });

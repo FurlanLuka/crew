@@ -57,7 +57,7 @@ func runBindingDryRun(owner bindingOwner, b project.Binding, valueErr error) {
 			fmt.Println(previewLine(p))
 		}
 		if len(doc.Previews) == 0 {
-			fmt.Fprintf(human, "%s is in no worktree yet — nothing to resolve against\n", owner.Target.Project)
+			fmt.Fprintf(human, "%s is in no workstream yet — nothing to resolve against\n", owner.Target.Project)
 		}
 	}
 	if doc.Error != "" {

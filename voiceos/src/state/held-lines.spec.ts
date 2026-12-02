@@ -381,12 +381,12 @@ describe('asks off screen', () => {
 			said(
 				run([{ type: 'play_meanwhile' }], { start: open(twoQuestions, elsewhere).state }).effects,
 			),
-		).toEqual(['Meanwhile, store, main asks: Ship tonight?']);
+		).toEqual(['Meanwhile, store main asks: Ship tonight?']);
 
 		const empty = run([{ type: 'play_meanwhile' }], {
 			start: open(noneOpen, elsewhere).state,
 		}).effects;
-		expect(said(empty)).toEqual(['Meanwhile, store, main has a question. Switch there?']);
+		expect(said(empty)).toEqual(['Meanwhile, store main has a question. Switch there?']);
 		expect(empty[0]).not.toHaveProperty('toldAsks');
 	});
 
@@ -1005,8 +1005,7 @@ describe('a held line whose start the meanwhile line said (debug note 42)', () =
 		return run([{ type: 'spoken_ended', lineId, isCut }], { start: spoken }).state;
 	};
 
-	const lineFor = (held: string) =>
-		`Meanwhile, store, main said: ${describeDoneAbout(held) ?? ''}.`;
+	const lineFor = (held: string) => `Meanwhile, store main said: ${describeDoneAbout(held) ?? ''}.`;
 
 	it('the line said all of it → nothing is held, so a switch says nothing again', () =>
 		expect(heldOf(hear(elsewhere(FIRST), lineFor(FIRST)))).toBeNull());
@@ -1070,7 +1069,7 @@ describe('a held line whose start the meanwhile line said (debug note 42)', () =
 	it('a question, a line cut short, or a line that said something else → held as it was', () => {
 		expect(heldOf(hear(elsewhere(FIRST, true), lineFor(FIRST)))).toMatchObject({ text: FIRST });
 		expect(heldOf(hear(elsewhere(FIRST), lineFor(FIRST), true))).toMatchObject({ text: FIRST });
-		expect(heldOf(hear(elsewhere(FIRST), 'Meanwhile, store, main finished.'))).toMatchObject({
+		expect(heldOf(hear(elsewhere(FIRST), 'Meanwhile, store main finished.'))).toMatchObject({
 			text: FIRST,
 		});
 	});

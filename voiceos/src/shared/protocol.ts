@@ -1,6 +1,7 @@
 // Shared by the server and the browser: every type here must stay serializable.
 
 import type { SendAck } from './ack.js';
+import type { TaskInfo, TaskStatus, ToolInfo, ToolWhere } from './tasks.js';
 
 export type SessionStatus = 'stopped' | 'starting' | 'idle' | 'running' | 'blocked';
 
@@ -32,8 +33,8 @@ export type StreamItem = {
 			// Asked while its session was on screen: an answer the developer has left by then is held.
 			askedOnScreen?: true;
 	  }
-	// This session asked, told or asked a secret of another: the exchange lives here, where its answer
-	// is. The asked session shows it as a PeerRun in its side panel, never in its conversation.
+	// This session asked another, asked a secret of it, or opened a task for a workstream: the
+	// exchange lives here, where its answer is. The asked session shows it as a PeerRun in its side panel, never in its conversation.
 	| {
 			kind: 'session_ask';
 			requestId: string;
@@ -55,20 +56,11 @@ export type StreamItem = {
 	  }
 );
 
-// ask: answered by a read-only copy of the other session. tell: information queued for it.
+// ask: answered by a read-only copy of the other session (a workstream's main session).
 // secret: a value or file copied into a private temp file, only with the developer's OK.
-export type PeerRequestKind = 'ask' | 'tell' | 'secret';
-// queued → delivered: a tell, or work the developer allowed, waiting in the other session's queue
-// until it starts on it.
-export type PeerRequestStatus =
-	| 'asking'
-	| 'answered'
-	| 'queued'
-	| 'delivered'
-	| 'needs_work'
-	| 'waiting_ok'
-	| 'refused'
-	| 'failed';
+// task: a task opened for a workstream (the open_task tool), which waits there.
+export type PeerRequestKind = 'ask' | 'secret' | 'task';
+export type PeerRequestStatus = 'asking' | 'answered' | 'waiting_ok' | 'refused' | 'failed';
 
 export interface PeerRequest {
 	id: string;
@@ -167,17 +159,9 @@ export interface QueuedMessage {
 	isRetry?: true;
 	// The files that go with these words.
 	attachments?: Attachment[];
-	// Another session's words (a tell, or the answer to its Allowed work), never the developer's.
-	from?: PeerFrom;
-	// The turn that handles these words owes its final text to this session (work the developer allowed).
-	replyTo?: string;
-}
-
-export interface PeerFrom {
-	ref: string;
-	label: string;
-	// The tell or allowed work it carries: its delivery marks the asker's card.
-	requestId?: string;
+	// Voice OS's own information (a task's hand-over), labelled with where it is from: never the
+	// developer's words.
+	info?: string;
 }
 
 export interface QuestionOption {
@@ -221,16 +205,8 @@ export type PendingAsk = { id: string; ref: string; at: number } & (
 			target: string | null;
 			attachments?: Attachment[];
 	  }
-	// Voice OS's own, for another session (ref: the session that asked; to: the one that would act):
-	// work its copy could not do without running something, or a secret it wants copied.
-	| {
-			kind: 'work';
-			to: string;
-			fromLabel: string;
-			toLabel: string;
-			text: string;
-			requestId: string;
-	  }
+	// Voice OS's own, for another session (ref: the session that asked; to: the one that has it): a
+	// secret it wants copied.
 	| {
 			kind: 'secret';
 			to: string;
@@ -242,12 +218,11 @@ export type PendingAsk = { id: string; ref: string; at: number } & (
 	  }
 );
 
-export type HeldAsk = Extract<PendingAsk, { kind: 'command' | 'redirect' | 'work' | 'secret' }>;
-export type PeerAsk = Extract<PendingAsk, { kind: 'work' | 'secret' }>;
+export type HeldAsk = Extract<PendingAsk, { kind: 'command' | 'redirect' | 'secret' }>;
+export type PeerAsk = Extract<PendingAsk, { kind: 'secret' }>;
 export type SdkAsk = Exclude<PendingAsk, HeldAsk>;
 
-export const isPeerAsk = (ask: PendingAsk): ask is PeerAsk =>
-	ask.kind === 'work' || ask.kind === 'secret';
+export const isPeerAsk = (ask: PendingAsk): ask is PeerAsk => ask.kind === 'secret';
 
 export const isHeldAsk = (ask: PendingAsk): ask is HeldAsk =>
 	ask.kind === 'command' || ask.kind === 'redirect' || isPeerAsk(ask);
@@ -299,6 +274,10 @@ export interface Session {
 	isChat?: true;
 	// The name it was given when made (crew chat add --name).
 	chatName?: string;
+	// The workstream's folder and whether it has no repos (WorktreeInfo); a task's are its
+	// workstream's.
+	root?: string;
+	isRepoless?: true;
 	status: SessionStatus;
 	queue: QueuedMessage[];
 	stream: StreamItem[];
@@ -321,17 +300,14 @@ export interface Session {
 	peerRuns: PeerRun[];
 	// The running turn handles an instruction: its end is reported aloud.
 	reportOwed: boolean;
+	// A task stopped to be closed: crew closes it once its claim is released (task_released).
+	// isSpoken: the developer asked by voice, and hears whether it closed.
+	closeWhenReleased?: { isSpoken: boolean };
 	// The session's own spoken lines already said this turn, so none is said twice.
 	spokenInTurn: string[];
 	// Which message the running turn is working on: a continuation or a redirect replaces it.
 	currentSendId: string | null;
-	// The session whose words started the running turn: it is not told back from this turn, so two
-	// sessions never keep each other going.
-	turnFrom: string | null;
-	// The running turn does work another session asked for and the developer allowed: its final text
-	// goes back to that session.
-	replyOwed: string | null;
-	// Asks and tells this session made during its running turn: a few at most.
+	// Asks, secret requests and tasks this session made during its running turn: a few at most.
 	peerRequestsInTurn: number;
 	// Asides replaced by a continuation, remembered past the stream's trim: their answer never plays.
 	withdrawnAsides: string[];
@@ -673,6 +649,21 @@ export interface State {
 	// Activations of worktrees crew has made but Voice OS has not listed yet (Set up's "Open Voice
 	// OS" right after creating one): applied when a worktrees list has them, dropped after a while.
 	pendingActivations: PendingActivation[];
+	// Each workstream's tasks as crew last listed them (crew task ls --json on its machine), by the
+	// workstream's full ref; a task's session is <ref>#<n>. Closed ones are kept while recent or
+	// while a report from them is owed elsewhere.
+	tasks: Record<string, TaskInfo[]>;
+	// This machine's saved prompts (crew tool ls --json).
+	tools: ToolInfo[];
+	// Reports from a closed task on one machine to a workstream on another, on their way (keys of
+	// shared/tasks.ts readPendingReport): a listing that still shows one pending sends nothing twice.
+	reportsInFlight: { key: string; at: number }[];
+	// Each handed task's hand-over already given to its main session: the task's full ref → its
+	// handed time then. A listing with a newer one delivers it (from the page, a task's tool or the
+	// CLI alike). null until loaded (hands.json): nothing is delivered twice across a restart.
+	handsDelivered: Record<string, string> | null;
+	// What 8.0 changed, said once on its first start (memory/upgrade-notice.ts); null once read.
+	upgradeNotice: string | null;
 }
 
 export interface PendingActivation {
@@ -813,7 +804,46 @@ export type Action =
 	// Voice OS asks "For X?" and holds the words until the developer says which.
 	| { type: 'ask_which'; ref: string; screen: string; text: string }
 	// toTarget: yes, send them to X; otherwise they are kept on the screen. `at` names the ask.
-	| { type: 'settle_target'; at: number; toTarget: boolean };
+	| { type: 'settle_target'; at: number; toTarget: boolean }
+	| TaskAction;
+
+// Tasks and tools from the page (and the kernel, later). Each runs one crew command on the
+// workstream's machine; the next listing shows what it did, and a refusal is said as a notice on
+// the workstream's main session.
+//   task_add        {workstream, title, body?,  crew task add <ref> <title> --body=…, Not started;
+//                    forkMain?}                 forkMain: --fork-main, its first run starts from
+//                                               the main session's conversation, compacted
+//   task_start      {ref: <ref>#<n>}            claims it (crew task start --owner) and starts its
+//                                               session in the workstream folder; a limit refuses
+//   task_stop       {ref}                       stops its session (crew task stop)
+//   task_close      {ref}                       crew task close: copy trashed, branches decided,
+//                                               its report delivered (another machine's by the main);
+//                                               a running one is stopped first, closed once released
+//   task_hand       {ref}                       crew task hand; the text goes to the main session
+//                                               as information, never an instruction
+//   task_reopen     {ref}                       crew task reopen
+//   task_set_status {ref, status, summary?}     crew task set --status [--summary]
+//   tool_run        {toolId, where, workstream} main: the prompt sent to the main session;
+//                                               task: a new task with the prompt, started. Saves
+//                                               where it ran as the tool's last.
+//   tool_add        {name, prompt}              crew tool add
+//   tool_set        {id, name?, prompt?}        crew tool set
+//   tool_rm         {id}                        crew tool rm
+//   dismiss_upgrade_notice {}                   the 8.0 notice read
+export type TaskAction =
+	| { type: 'task_add'; workstream: string; title: string; body?: string; forkMain?: true }
+	| { type: 'task_start'; ref: string }
+	| { type: 'task_stop'; ref: string }
+	// isSpoken: asked by voice; whether it closed is said aloud.
+	| { type: 'task_close'; ref: string; isSpoken?: true }
+	| { type: 'task_hand'; ref: string }
+	| { type: 'task_reopen'; ref: string }
+	| { type: 'task_set_status'; ref: string; status: TaskStatus; summary?: string }
+	| { type: 'tool_run'; toolId: string; where: ToolWhere; workstream: string }
+	| { type: 'tool_add'; name: string; prompt: string }
+	| { type: 'tool_set'; id: string; name?: string; prompt?: string }
+	| { type: 'tool_rm'; id: string }
+	| { type: 'dismiss_upgrade_notice' };
 
 export interface WorktreeInfo {
 	ref: string;
@@ -827,7 +857,30 @@ export interface WorktreeInfo {
 	isChat?: true;
 	// The name it was given when made (crew chat add --name): its given name unless Voice OS has one.
 	chatName?: string;
+	// The workstream's own folder (~/.crew/workspaces/<project>/<workstream>, or a folder
+	// workstream's dir): where its task sessions start.
+	root?: string;
+	// A workstream with no repos: its tasks work in its folder, with no scratch copy to enter.
+	isRepoless?: true;
+	// Its tasks, as crew lists them on its machine. Moved into State.tasks, never kept on a Session.
+	tasks?: TaskInfo[];
 }
+
+// What the reducer does with a task command's output (Observation crew_task_done).
+export type CrewTaskNext =
+	| { kind: 'none' }
+	// A task was added for a tool run: start it (its ref is the first column crew printed).
+	| { kind: 'start'; workstream: string; title: string; body: string }
+	// crew task hand's text, queued to the workstream's main session as information.
+	| { kind: 'hand'; to: string }
+	// A report was left on the sender's machine: mark the closed task delivered on its own.
+	| { kind: 'report_left'; origin: string; key: string }
+	// The closed task is marked delivered: the report is done.
+	| { kind: 'report_marked'; key: string }
+	// A session's open_task call: its answer.
+	| { kind: 'answer'; ref: string; id: string }
+	// crew task close: said aloud when it was asked by voice.
+	| { kind: 'closed'; isSpoken: boolean };
 
 export type Observation =
 	// What the server observes: never sent by a client.
@@ -876,8 +929,17 @@ export type Observation =
 	| {
 			type: 'turn_ended';
 			ref: string;
+			// The SDK's running total for the session's query (total_cost_usd), not this turn's cost.
 			costUsd: number;
 			text: string;
+			// Claude Code ended the turn at the run's maxBudgetUsd.
+			isBudgetSpent?: true;
+			// The sends Claude Code still holds for later turns (queued_turn_count): 0 when none is left,
+			// however many sends this turn answered.
+			queuedSends?: number;
+			// How many of Voice OS's sends this turn answered (user_message_uuids): one, or more when
+			// Claude Code folded queued ones in. Absent from older producers.
+			answeredSends?: number;
 			turnId?: string;
 			head?: string | null;
 	  }
@@ -938,16 +1000,21 @@ export type Observation =
 			// The fork found the question means the current work should change: a switch, not a queue.
 			isChangingWork?: boolean;
 	  }
-	// A session's tool asked, told or requested a secret from another session (ref: the asker).
+	// A session's tool asked another session, requested a secret from it, or opened a task (ref: the
+	// asker). toMain: ask_main, the asker's own workstream's main session whatever session says.
 	| {
 			type: 'session_ask_requested';
 			ref: string;
 			id: string;
 			kind: PeerRequestKind;
-			// The other session as the asking Claude wrote it.
+			// The other session (or for a task, the workstream; '' its own) as the asking Claude wrote it.
 			session: string;
+			// The question, the secret's name, or the task's title.
 			text: string;
 			files: Attachment[];
+			toMain?: true;
+			// A task's body.
+			body?: string;
 	  }
 	// The copy of the asked session (ref) settled an ask.
 	| {
@@ -968,6 +1035,27 @@ export type Observation =
 	// The session's context is being compacted (true), or that ended (false).
 	| { type: 'compacting'; ref: string; isCompacting: boolean }
 	| { type: 'session_notice'; ref: string; text: string }
+	// This machine's tools as crew lists them.
+	| { type: 'tools'; tools: ToolInfo[] }
+	// What 8.0 changed, on its first start (memory/upgrade-notice.ts).
+	| { type: 'upgrade_notice'; text: string }
+	// A task or tool command ran (effect crew_task): what it printed, or why it failed. ref: the task
+	// or workstream it was for (full ref); then: what the reducer does next with its output.
+	| {
+			type: 'crew_task_done';
+			id: string;
+			ref: string;
+			ok: boolean;
+			stdout: string;
+			error: string | null;
+			next: CrewTaskNext;
+	  }
+	// A task session handed its work over (its hand_over tool): the text goes to its main session.
+	| { type: 'task_handed'; ref: string; text: string }
+	// crew refused a task's start (a limit, a live run elsewhere): it does not run.
+	| { type: 'task_start_refused'; ref: string; reason: string }
+	// A task's claim was released (crew task stop ran, or gave up): a close waiting for it goes on.
+	| { type: 'task_released'; ref: string }
 	// A held /clear or /compact went unanswered for COMMAND_TTL_MS.
 	| { type: 'command_expired'; askId: string }
 	// A request between sessions, or the developer's Allow for one, ran out of time.
@@ -985,7 +1073,10 @@ export type Observation =
 	// The groups saved before a restart; loaded after the active set.
 	| { type: 'groups_loaded'; groups: SessionGroup[]; openGroup: string | null }
 	// The modes saved before a restart; loaded before the active set, so sessions start in theirs.
-	| { type: 'modes_loaded'; modes: Record<string, SessionModeEntry> };
+	| { type: 'modes_loaded'; modes: Record<string, SessionModeEntry> }
+	// The hand-overs delivered before a restart; isFresh: no record yet, so those listed now count
+	// as delivered (they were, by the Voice OS before this one).
+	| { type: 'hands_loaded'; delivered: Record<string, string>; isFresh: boolean };
 
 export type Input = Action | Observation;
 

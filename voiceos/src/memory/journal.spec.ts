@@ -90,8 +90,8 @@ describe('journal', () => {
 	});
 
 	it('describeTurnOutcome: the spoken line, else the first sentence clipped', () => {
-		expect(describeTurnOutcome('store front, main: tests pass.', 'long text')).toBe(
-			'store front, main: tests pass.',
+		expect(describeTurnOutcome('store front main: tests pass.', 'long text')).toBe(
+			'store front main: tests pass.',
 		);
 		expect(describeTurnOutcome('', 'Fixed the flake. Then more detail.')).toBe('Fixed the flake.');
 		expect(describeTurnOutcome('', 'x'.repeat(300)).length).toBe(200);

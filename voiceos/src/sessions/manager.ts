@@ -10,12 +10,24 @@ import { isChangingWork, runSideAnswer } from './side-answer.js';
 import { Worker, buildWorkerEnv, type WorkerOptions } from './worker.js';
 import { BRIEFING_VERSION, appendVoiceContext } from './voice-context.js';
 import { describeAttached, resolveAttachment, writeChunk } from './attachments.js';
+import { baseRef, isTaskRef } from '../shared/machine-ref.js';
+import { readBudgetLeft, type TaskInfo } from '../shared/tasks.js';
+import { spawnRunner, type CrewRunner } from '../crew/adapter.js';
+import {
+	FORK_UNAVAILABLE_NOTICE,
+	buildForkCompact,
+	buildTaskGuard,
+	buildTaskOrientation,
+	createTaskHooks,
+	type SpawnCrew,
+} from './task-run.js';
+import { TaskClaims } from './task-claims.js';
 
 const log = createLogger('sessions');
 
 // What the manager needs to know of a session to start it: the cockpit reads its store, a remote
 // host its own worktree list.
-export type SessionFacts = Pick<Session, 'cwd' | 'dirs' | 'isPinned' | 'status'>;
+export type SessionFacts = Pick<Session, 'cwd' | 'dirs' | 'isPinned' | 'status' | 'isRepoless'>;
 
 interface StoreLike {
 	readonly state: State;
@@ -61,6 +73,16 @@ export interface SessionManagerOptions {
 	secretsDir?: string;
 	// A secret the developer allowed, read here: its bytes go to the asker's machine beside the state.
 	onSecret?: (copy: SecretCopy) => void;
+	// crew on this machine, for a task's claim, spend and tools (tests stub it).
+	runCrew?: CrewRunner;
+	// What a task's worktree hooks spawn (tests stub it).
+	spawnHook?: SpawnCrew;
+	// The process a task's claim names: crew reads the run as interrupted once it is gone.
+	ownerPid?: number;
+	// A task's record changed here (a claim, its status): the list shows it sooner.
+	onTasksChanged?: () => void;
+	// The waits before each retry of a task's release that crew refused (tests shorten them).
+	releaseRetryMs?: number[];
 }
 
 export class SessionManager {
@@ -69,7 +91,10 @@ export class SessionManager {
 	private pendingStarts = new Map<string, number>();
 	// Each session's mode, from the main: what its worker starts in.
 	private modes = new Map<string, SdkMode>();
+	// A forked task's /compact, sent ahead of its first words to that worker.
+	private firstInputs = new Map<string, { worker: Worker; text: string }>();
 	private generation = 0;
+	private tasks: TaskClaims;
 	readonly permissions: PermissionBridge;
 	readonly peers: SessionAskBridge;
 
@@ -85,6 +110,16 @@ export class SessionManager {
 			...(options.attachmentsDir ? { attachmentsDir: options.attachmentsDir } : {}),
 			...(options.mediaDir ? { mediaDir: options.mediaDir } : {}),
 		});
+		this.tasks = new TaskClaims({
+			runCrew: (args) => this.crew(args),
+			emit,
+			registryFile: options.registryFile,
+			stopSession: (ref) => this.stop(ref),
+			...(options.spawnHook ? { spawnHook: options.spawnHook } : {}),
+			...(options.ownerPid ? { ownerPid: options.ownerPid } : {}),
+			...(options.onTasksChanged ? { onTasksChanged: options.onTasksChanged } : {}),
+			...(options.releaseRetryMs ? { releaseRetryMs: options.releaseRetryMs } : {}),
+		});
 	}
 
 	handle = (effect: Effect): void | Promise<void> => {
@@ -92,9 +127,9 @@ export class SessionManager {
 			case 'worker_start':
 				this.modes.set(effect.ref, effect.mode);
 
-				return this.start(effect.ref);
+				return this.start(effect.ref, Boolean(effect.isIdle));
 			case 'worker_send':
-				return this.workers.get(effect.ref)?.send(effect.text, this.noteFor(effect));
+				return this.send(effect);
 			case 'attachment_chunk':
 				return this.receiveChunk(effect);
 			case 'worker_stop':
@@ -132,6 +167,51 @@ export class SessionManager {
 				return;
 		}
 	};
+
+	// A task takes words only under a claim (task-claims.ts); any other session takes them at once. A
+	// forked task's /compact goes first, as a send of its own: each is one turn the claim counts.
+	private send(effect: Extract<Effect, { type: 'worker_send' }>): void | Promise<void> {
+		const { ref } = effect;
+		const worker = this.workers.get(ref);
+
+		if (!worker) {
+			return;
+		}
+
+		const first = this.firstInputs.get(ref);
+
+		this.firstInputs.delete(ref);
+
+		const compacted = first?.worker === worker ? this.deliver(ref, worker, first.text) : undefined;
+		const sent = this.deliver(ref, worker, effect.text, this.noteFor(effect));
+
+		return compacted || sent ? Promise.all([compacted, sent]).then(() => undefined) : undefined;
+	}
+
+	private deliver(ref: string, worker: Worker, text: string, note?: string): void | Promise<void> {
+		const deliver = () => worker.send(text, note);
+
+		return isTaskRef(ref)
+			? this.tasks.send(ref, deliver, () => this.workers.get(ref) === worker)
+			: deliver();
+	}
+
+	// The main session's conversation a task's first run starts from: only when the task asks for
+	// it and has no conversation of its own yet. Said on its stream when the main has none.
+	private readForkSource(ref: string, info: TaskInfo, hasOwn: boolean): string | null {
+		if (!info.fork_main || hasOwn) {
+			return null;
+		}
+
+		const main = loadRegistry(this.options.registryFile)[baseRef(ref)]?.sessionId ?? null;
+
+		if (!main) {
+			log.info('fork: the main session has no conversation', { ref });
+			this.options.emit({ type: 'session_notice', ref, text: FORK_UNAVAILABLE_NOTICE });
+		}
+
+		return main;
+	}
 
 	// The words' note and where their files are on this machine, read ahead of the words.
 	private noteFor({ ref, note, attachments }: Extract<Effect, { type: 'worker_send' }>) {
@@ -292,7 +372,7 @@ export class SessionManager {
 		}
 	}
 
-	private async start(ref: string): Promise<void> {
+	private async start(ref: string, isIdle = false): Promise<void> {
 		const { readSession, registryFile, home } = this.options;
 
 		if (!readSession(ref) || this.workers.has(ref) || this.pendingStarts.has(ref)) {
@@ -304,10 +384,30 @@ export class SessionManager {
 
 		this.pendingStarts.set(ref, generation);
 
+		if (isTaskRef(ref)) {
+			this.tasks.noteStart(ref, generation);
+		}
+
+		const env = buildWorkerEnv({
+			base: process.env,
+			ref,
+			home,
+			shouldKeepApiKey: this.options.shouldKeepApiKey ?? false,
+		});
+		const record = loadRegistry(registryFile)[ref];
+		const resumeId = record?.sessionId ?? null;
 		const orientation = await this.loadOrientation(ref);
+		const costTotal = record?.costTotal ?? 0;
+		const task = isTaskRef(ref)
+			? await this.tasks.prepare({ ref, generation, env, costTotal, isIdle })
+			: null;
 
 		if (this.pendingStarts.get(ref) !== generation) {
 			log.info('start cancelled while preparing', { ref });
+
+			if (task) {
+				this.tasks.releaseIfLatest(ref, generation);
+			}
 
 			return;
 		}
@@ -316,27 +416,43 @@ export class SessionManager {
 
 		const session = readSession(ref);
 
-		if (!session || session.status === 'stopped') {
+		if (!session || session.status === 'stopped' || task === false) {
+			if (task) {
+				this.tasks.releaseIfLatest(ref, generation);
+			}
+
 			return;
 		}
 
-		const record = loadRegistry(registryFile)[ref];
-		const resumeId = record?.sessionId ?? null;
+		const budgetLeft = task ? readBudgetLeft(task.info) : null;
+		const forkFrom = task ? this.readForkSource(ref, task.info, Boolean(resumeId)) : null;
+		const guard = task
+			? buildTaskGuard({
+					folder: task.workdir,
+					isRepoless: Boolean(session.isRepoless),
+					checkouts: [session, readSession(baseRef(ref))].flatMap((facts) =>
+						facts ? [facts.cwd, ...facts.dirs] : [],
+					),
+					home,
+					claudeConfigDir: env.CLAUDE_CONFIG_DIR,
+				})
+			: null;
+		const taskOrientation = task
+			? buildTaskOrientation({ ref, id: task.info.id, isRepoless: Boolean(session.isRepoless) })
+			: '';
+		// A task works in its own copy, never the real checkouts: crew made it before Claude starts.
+		const cwd = task ? task.workdir : session.cwd;
 		const worker = new Worker({
 			ref,
-			cwd: session.cwd,
+			cwd,
 			dirs: session.dirs,
 			...(this.options.mediaDir ? { mediaDir: this.options.mediaDir } : {}),
 			isPinned: session.isPinned,
 			// Even without crew's orientation, a session must know it is driven by voice.
-			orientation: appendVoiceContext(orientation),
+			orientation: appendVoiceContext([orientation, taskOrientation].filter(Boolean).join('\n\n')),
 			resumeId,
-			env: buildWorkerEnv({
-				base: process.env,
-				ref,
-				home,
-				shouldKeepApiKey: this.options.shouldKeepApiKey ?? false,
-			}),
+			...(forkFrom ? { forkFrom } : {}),
+			env,
 			permissions: this.permissions,
 			emit: (observation) => {
 				if (observation.type === 'worker_exited' && this.workers.get(ref) === worker) {
@@ -344,7 +460,15 @@ export class SessionManager {
 					this.ended(ref);
 				}
 
+				if (observation.type === 'turn_ended') {
+					this.tasks.recordSpend(ref, observation.costUsd);
+				}
+
 				this.options.emit(observation);
+
+				if (observation.type === 'turn_ended' && task && this.workers.get(ref) === worker) {
+					this.tasks.turnEnded(ref, observation);
+				}
 			},
 			onSessionId: (sessionId) =>
 				recordSession({ file: registryFile, ref, sessionId, briefing: BRIEFING_VERSION }),
@@ -355,27 +479,61 @@ export class SessionManager {
 			onResumeFailed: () => forgetSession(registryFile, ref),
 			runQuery: this.options.runQuery,
 			model: this.options.model,
-			maxBudgetUsd: this.options.maxBudgetUsd,
+			// A task's budget is crew's: what is left of it caps this run (never 0: refused above).
+			maxBudgetUsd: budgetLeft ?? this.options.maxBudgetUsd,
+			...(guard
+				? {
+						hooks: createTaskHooks({
+							ref,
+							env,
+							guard,
+							...(this.options.spawnHook ? { spawn: this.options.spawnHook } : {}),
+						}),
+					}
+				: {}),
 			permissionMode: this.modes.get(ref) ?? 'auto',
 			claudeBin: this.options.claudeBin,
 			// The setup session lives in Set up's chat, out of the other sessions' reach.
 			...(session.isPinned
 				? {}
 				: {
-						peerServer: () => this.peers.serverFor(ref, { cwd: session.cwd, dirs: session.dirs }),
+						peerServer: () =>
+							this.peers.serverFor(
+								ref,
+								{ cwd, dirs: session.dirs },
+								task ? { ref, runCrew: this.crew } : undefined,
+							),
 					}),
 		});
 
 		this.workers.set(ref, worker);
+
+		if (task && forkFrom) {
+			log.info('task forked from its main session', { ref });
+			this.firstInputs.set(ref, {
+				worker,
+				text: buildForkCompact({ ref, title: task.info.title, folder: task.workdir }),
+			});
+		}
+
+		if (task) {
+			this.tasks.opened(ref, { isIdle: task.isIdle, costTotal });
+		}
+
 		worker.start();
 	}
 
 	private stop(ref: string): void {
-		this.pendingStarts.delete(ref);
-
+		const wasPending = this.pendingStarts.delete(ref);
 		const worker = this.workers.get(ref);
 
 		if (!worker) {
+			// Nothing runs and no start will release it: a claim this manager left behind goes, and
+			// whoever waits for the release (a close) hears of it.
+			if (!wasPending && isTaskRef(ref)) {
+				this.tasks.releaseLeftover(ref);
+			}
+
 			return;
 		}
 
@@ -384,9 +542,18 @@ export class SessionManager {
 		this.ended(ref);
 	}
 
+	private get crew(): CrewRunner {
+		return this.options.runCrew ?? spawnRunner;
+	}
+
 	// Stopped or exited, it waits on no other session any more, and its secret copies go.
 	private ended(ref: string): void {
+		this.firstInputs.delete(ref);
 		this.peers.settleRef(ref, 'The session ended.');
+
+		if (isTaskRef(ref)) {
+			this.tasks.closed(ref);
+		}
 
 		if (this.options.secretsDir) {
 			removeSessionSecrets(this.options.secretsDir, ref);

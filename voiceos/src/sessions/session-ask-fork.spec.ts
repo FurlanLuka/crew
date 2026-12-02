@@ -224,7 +224,7 @@ describe('the prompt', () => {
 		expect(buildSessionAskPrompt('store-front/main', 'Which retry limit?', '/w/checkout')).toBe(
 			[
 				'Another session, store-front/main, asks you this while you work on something else. It is not a new task and not the developer. The question is about your own work and your own files unless it says otherwise.',
-				'Answer from this conversation first. If you need to look something up, use Read for a file and search_files to search or list your own folders (your worktree is /w/checkout; your memory folder is readable too); Bash and every other tool are refused here, and nothing you do here changes your work.',
+				'Answer from this conversation first. If you need to look something up, use Read for a file and search_files to search or list your own folders (the folder you work in is /w/checkout; your memory folder is readable too); Bash and every other tool are refused here, and nothing you do here changes your work.',
 				'Never repeat a secret value (a key, token or password): name the variable or the file instead.',
 				'Reply with the answer only, written for another Claude: plain and complete, a few sentences or a short list. If answering would need running something (tests, a command, a server, a database), reply NEEDS_WORK: and one line saying exactly what would have to run. To hand over files, end with a line FILES: and then one path per line, inside your folders.',
 				'',

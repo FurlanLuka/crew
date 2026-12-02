@@ -1,8 +1,8 @@
 // The machine's setup session in Set up's card, drawn with Voice OS's own session pieces: the stream
 // (with a green "✓ recorded" under every crew command that recorded something), then at the card's
 // foot its sub-agents, what it asks (options, your own words, ✕), the words queued while it works and
-// a plain composer with an "@" menu of this machine's worktrees and projects. Beside it, the
-// worktree it is on (focus.ts): its servers live while Claude works on them. Never spoken: voice
+// a plain composer with an "@" menu of this machine's workstreams and repos. Beside it, the
+// workstream it is on (focus.ts): its servers live while Claude works on them. Never spoken: voice
 // neither hears it nor talks to it, and nothing here goes through the kernel.
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import type { Action, StreamItem } from '../../shared/protocol.js';
@@ -17,12 +17,11 @@ import { SubagentsPanel } from '../components/SubagentsPanel.js';
 import { readSessionAsk } from '../moments.js';
 import { useCrew } from './api.js';
 import type { SetupContext } from './common.js';
-import { isCheckRef } from './derive.js';
 import { type AskedFocus, findFocus, pickFocus } from './focus.js';
 import { MentionMenu } from './MentionMenu.js';
 import { listRecordedLines } from './recorded.js';
 import { setupRefFor } from './SetupShell.js';
-import type { CrewProject, CrewWorktree } from './types.js';
+import type { CrewProject, CrewWorkstream } from './types.js';
 import { useMentions } from './use-mentions.js';
 import { WorktreePanel } from './WorktreePanel.js';
 
@@ -46,13 +45,13 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 		listRecordedLines(session?.stream ?? []).map((line) => [line.afterId, line.text]),
 	);
 	const isWorking = session?.status === 'running' || session?.status === 'blocked';
-	const worktrees = useCrew<CrewWorktree[]>(
+	const workstreams = useCrew<CrewWorkstream[]>(
 		ctx.machine,
-		{ type: 'ls_worktrees' },
+		{ type: 'ls_workstreams' },
 		{ pollMs: LIST_POLL_MS },
 	);
 	const projects = useCrew<CrewProject[]>(ctx.machine, { type: 'ls_projects' });
-	const refs = (worktrees.data ?? []).map((row) => row.ref).filter((ref) => !isCheckRef(ref));
+	const refs = (workstreams.data ?? []).map((row) => row.ref);
 	const found = findFocus({ stream: session?.stream ?? [], refs });
 	const [closedAt, setClosedAt] = useState<string | null>(null);
 	const focus = pickFocus({ found, asked: askedFocus, closedAt });
@@ -151,7 +150,7 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 						)}
 						{session?.stream.length === 0 && !session.draft && (
 							<p className="msg c-dim">
-								Ask anything: add a project, fix a server, check this machine.
+								Ask anything: add a repo, make a workstream, fix a server.
 							</p>
 						)}
 					</SessionStream>

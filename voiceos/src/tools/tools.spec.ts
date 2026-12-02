@@ -233,7 +233,7 @@ describe('executeTool', () => {
 		const { tools, actions } = createToolContext({ active: ['store-front/main'] });
 		const result = await executeTool('interrupt', { ref: 'checkout-api/main' }, tools);
 
-		expect(result.reply).toBe("checkout api, main isn't running.");
+		expect(result.reply).toBe("checkout api main isn't running.");
 		expect(actions).toEqual([]);
 	});
 
@@ -569,6 +569,11 @@ describe('forward', () => {
 			'hands_free',
 			'rename_session',
 			'set_mode',
+			'new_task',
+			'open_task',
+			'hand_task',
+			'close_task',
+			'run_tool',
 		];
 
 		expect(names(false)).toEqual(base);
@@ -1261,7 +1266,7 @@ describe('status_update', () => {
 				{ ...tools, ...(writeRecap ? { writeRecap } : {}) },
 			);
 
-			expect(result.reply).toBe('checkout api, main: All tests pass.');
+			expect(result.reply).toBe('checkout api main: All tests pass.');
 		}
 	});
 
@@ -1308,7 +1313,7 @@ describe('status_update', () => {
 		);
 
 		expect(result.ok).toBe(true);
-		expect(result.reply).toBe('checkout api, main: All tests pass.');
+		expect(result.reply).toBe('checkout api main: All tests pass.');
 	});
 
 	it('a session that does not exist → refused, nothing heard', async () => {

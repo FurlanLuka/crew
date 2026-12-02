@@ -31,6 +31,7 @@ const SILENT_TOOLS: ToolName[] = [
 const REMEMBERED_TOOLS: ToolName[] = [
 	...MUTATING_TOOLS,
 	'switch_view',
+	'open_task',
 	'open_doc',
 	'read_notes',
 	'list_sessions',

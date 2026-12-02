@@ -1,10 +1,10 @@
 ---
 name: crew
 description: >
-  Complete CLI reference for crew — projects, workspaces, worktrees, dev servers on stable
-  per-worktree ports, env bindings, launching Claude and editors, crew's server (the web
+  Complete CLI reference for crew — repos, projects and workstreams (workspaces and worktrees
+  before 8.0), dev servers on stable per-workstream ports, env bindings, launching Claude and editors, crew's server (the web
   page: Set up and Voice OS, its keys, remote machines), moving to another machine, disk
-  housekeeping. Use whenever the user mentions crew, a workspace, a worktree, dev servers,
+  housekeeping. Use whenever the user mentions crew, a workstream, a workspace, a worktree, dev servers,
   bindings, Voice OS, crew's page, or wants Claude or an editor opened on a checkout.
 user-invocable: true
 ---
@@ -18,10 +18,10 @@ dumps the whole tree. Never guess state — run the command.
 
 Every action has a non-interactive form. **Configuration lives on crew's page in the
 browser**: bare `crew` starts crew's server when needed and opens it — Home, then **Set up**
-(projects, workspaces, worktrees, machines, settings, import, a Setup with Claude chat per
+(repos, projects, workstreams, machines, settings, import, a Setup with Claude chat per
 machine) or **Voice OS**. Every form on that page runs one of the commands below and shows
 it, so anything the user did there you can do here. The terminal keeps one interactive view,
-for launching: `crew launch` / `crew <ref>` / `crew dev tui` (pick a worktree, then Claude or
+for launching: `crew launch` / `crew <ref>` / `crew dev tui` (pick a workstream, then Claude or
 an editor on it) — the **user's to run**, not yours, like the commands that replace the
 process (`crew claude`, `crew open`; bare `crew fix` prints when there is no terminal) and
 bare `crew debug` (follows the log). `crew workspace` and `crew project` print the tables
@@ -29,11 +29,32 @@ and point at the page; bare `crew config` is `config show`. Everything below is 
 and `--json` works everywhere; under `--json` progress goes to stderr and stdout is the
 document.
 
-**If you are inside a crew worktree** (`$CREW_REF` is set, or the session opened with a
+**If you are inside a crew workstream** (`$CREW_REF` is set, or the session opened with a
 "## crew" section in its first message): that ref is yours. Servers, env, logs and checks go
 through crew — never start a server by hand, never `-f`.
 
 ## 1. Model
+
+**Since crew 8.0 the nouns are repos, projects and workstreams.** A **workstream** (ref
+`<project>/<workstream>`) is one line of work: it owns its own repos — each a checkout of its
+own (or a repo held directly), its ports, its overrides — and is what every ref-taking command
+works on. A **project** is only the name workstreams are grouped under: it is made with its
+first workstream (`crew add workstream <project>/<name> …`) and goes with its last
+(`crew rm workstream`). A **repo** is what the pool holds (`crew ls repos`; "project" in the
+older words). Two workstreams of one project can hold different repos; `crew add repo
+<ref> <repo>…` / `crew rm repo <ref> <repo>` change one workstream only. A **folder
+workstream** (`--dir=<folder>`) has no repos — a plain Claude session in a folder; the chats
+of 7.x are these, under the reserved project `chat`. The old spellings keep working and map
+onto the new ones: `add workspace <ws>` (a new `<ws>/main`; on an existing one, repos to
+every workstream), `add worktree` (`add workstream --like`), `rm workspace <ws> <p>` (a repo
+out of every workstream), `rm worktree`, `rename worktree`, `ls workspaces`, `ls worktrees`,
+`ls projects` (= `ls repos`), `chat add|rm`, `ls chats`. Below, "workspace" and "worktree" in
+the older lines mean project and workstream.
+
+**Records migrate on their own** (`crew migrate` does it now): when crew's server or a remote
+daemon starts, and on any command when no server is up — with a backup first (`crew ls
+backups`). Until then 8.0 reads the old records and refuses changes; `crew server restart`
+is the fix when a running 7.x server holds them.
 
 - **Project** — a repo in the global pool, identified by its git remote: name, the path of
   crew's clone (or an adopted checkout), dev servers, **bindings**, optional setup and env
@@ -57,20 +78,24 @@ crew                                                       start crew's server i
 crew [--no-open]                                           prints the link instead: crew is running: <url>
 crew workspace                                             the workspaces table + "configure in the browser: run crew"
 crew project                                               the projects table + the same line
+crew ls workstreams [<project>]                            <ref>\t<repos, or [<title> · ]folder <path>>\t<running|stopped>
+                                                         --json: [{ref, project, workstream, title?, path, repos: [{name, mode}], dev_running, installing, health?, wires}]
+crew ls repos                                              <name>\t<path>\t<remote|->   (= ls projects)
+crew ls backups                                            <id>\t<version>\t<at>\t<size>   --json: [{id, version, at, files, bytes}]
 crew ls workspaces                                         <name>\t<n> projects\t<worktree>,<worktree>   --json adds projects[{name, mode}], wires[{var, from, to, ok}]
 crew ls worktrees [<workspace>] [--size]                   <workspace>/<worktree>\t<path>\t[<size>\t][dev|installing][\t<recorded failure>]   --json adds issues[], installing
 crew ls projects                                           <name>\t<path>\t<remote|->
-crew ls bindings <project> [--check=<workspace>[/<worktree>]] [--preview]   <var>\t<server|->\t<template>[\t<resolved value>][\t→ <preview>]
-crew ls bases <workspace>                                  <project>  <base>  <n behind origin/<base>|up to date>[   (checkout is on <branch>)]
-crew ls overrides <workspace>/<worktree>                   <key>\t<value>
+crew ls bindings <repo> [--check=<project>[/<workstream>]] [--preview]   <var>\t<server|->\t<template>[\t<resolved value>][\t→ <preview>]
+crew ls bases <project>                                  <project>  <base>  <n behind origin/<base>|up to date>[   (checkout is on <branch>)]
+crew ls overrides <project>/<workstream>                   <key>\t<value>
 crew ls chats [--json]                                     chat/<id>\t<name>\t<folder>
 crew chat add [--dir=<path>] [--name=<name>] | rm <id>
 crew chat add [--dir=<path>] [--name=<name>]               added\tchat/<id>\t<folder>
 crew chat rm <id>                                          removed\tchat/<id>\t(the folder <folder> is untouched)
-crew show <workspace>[/<worktree>]                         <name>\t<path>\t<worktree|direct>
-crew dev status [<workspace>[/<worktree>]]                 <workspace>/<worktree>\t<server>\t<port>\t<url>
-crew dev show <project>                                    <server-name>\t<port>\t<command>[\t<dir>]
-crew env <workspace>[/<worktree>] <project>[/<server>]     <VAR>=<value>
+crew show <project>[/<workstream>]                         <name>\t<path>\t<worktree|direct>
+crew dev status [<project>[/<workstream>]]                 <workspace>/<worktree>\t<server>\t<port>\t<url>
+crew dev show <repo>                                    <server-name>\t<port>\t<command>[\t<dir>]
+crew env <project>[/<workstream>] <repo>[/<server>]     <VAR>=<value>
 crew ps [--json]                                           <kind>\t<pid>\t<session|cwd>\t<command>
 crew trash [empty]                                         <path>\t<size>\t<n> entries\t<note>  |  <path>\tempty
 crew config [show|set|refresh]                             bare: show
@@ -85,7 +110,7 @@ crew server logs [--since=] [--until=] [--cat=<c,…>] [--level=<debug|info|warn
                                                          <ts>\t<machine>\t<level>\t<cat>\t<msg>\t<other fields as JSON>
 crew server debug-notes [--since=] [--until=] [--grep=] [--lines=<n>] [--json]   <n>\t<at>\t<view>\t<text>
 crew server debug-notes show <n> [--around=30s] [--json]   debug note <n>\t<at>\t<view>, the note's parts, then log <from> … <to>: and the log rows
-crew server notes [<workspace>|--all] [--since=] [--grep=] [--lines=<n>] [--json]   <workspace>\t<date time>\t<text>
+crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]   <workspace>\t<date time>\t<text>
 crew server remote [status|stop]                            <up|down>\t<version>\t<busy|idle>\t<socket>
 crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>   <id>\t<name>\t<host>\t<status>
 crew server machines ls      crew server machines add <ssh host> [--name=<name>]      crew server machines rm <id>      crew server machines rename <id> <name>
@@ -131,16 +156,24 @@ crew add project --scan                                                         
 crew add project <name> --path=<dir> [--setup=<cmd>] [--env-cmd=<cmd>]           adopts a checkout you already have
 crew add project <name> [--setup=<cmd>] [--env-cmd=<cmd>] [--path=<dir>]         re-run on an existing project updates it
 crew rm project <name> [--keep-clone]                          the clone crew made goes to the trash; an adopted path is left alone
-crew check project <name> [--pull] [--no-smoke] [--wait]        one runner; crew setup status check/<name> watches it
+crew check repo <name> [--pull] [--no-smoke] [--wait]           one runner; crew setup status check/<name> watches it
+crew check repo <name> [--status]
+crew check repo <name> --status
+crew check project <name> [--pull] [--no-smoke] [--wait]        the pre-8.0 spelling of check repo
 crew check project <name> [--status]
 crew check project <name> --status                               --status: <project>\t<none|running|passed|failed>[\t<verdict>][\t<when>][\t<recorded failure>]
-crew dev add <project> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>]     no --port: a process that does not listen — no $PORT, no URL, smoke = stays alive
-crew dev add <project> --name=<new> --rename=<old> [--port=<port>] [--cmd=<command>] [--dir=<subdir>]   rename in place; scoped bindings follow; --port=0 clears the port (does not listen)
-crew dev rm <project> <server-name>
-crew dev setup <project> [--apply --port=<port>]               <detected|added>\t<name>\t<command>
+crew dev add <repo> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>]     no --port: a process that does not listen — no $PORT, no URL, smoke = stays alive
+crew dev add <repo> --name=<new> --rename=<old> [--port=<port>] [--cmd=<command>] [--dir=<subdir>]   rename in place; scoped bindings follow; --port=0 clears the port (does not listen)
+crew dev rm <repo> <server-name>
+crew dev setup <repo> [--apply --port=<port>]               <detected|added>\t<name>\t<command>
 ```
 
-- Project names: `a-z 0-9 -`, and not `worktree`, `workspace`, `url`, `host`, `port` — they
+- **Since 8.0 these are repos.** `add project`, `rm project`, `ls projects` and `check project`
+  are the pre-8.0 spellings of `add repo`, `rm repo`, `ls repos` and `check repo` — the same
+  commands, with a one-line note at a terminal. `crew rm project <name>` is refused when
+  `<name>` is also a project with workstreams: `crew rm <name>` removes that project, `crew rm
+  repo <name>` the repo.
+- Repo names: `a-z 0-9 -`, and not `worktree`, `workspace`, `url`, `host`, `port` — they
   are token words.
 - **A project is its git remote.** The default is a **git URL** (`git@…`, `https://…`,
   `ssh://…`, `file://…` — the full URL, never `owner/repo`): cloned into
@@ -230,14 +263,14 @@ in a binding: bindings are exported. `{{url:x}}` / `{{port:x}}` is the pre-2.1 s
 still valid, never written by crew.
 
 ```
-crew add binding <project>[/<server>] --var=<VAR> (--url=<proj[/server]> | --host=<proj[/server]> | --port=<proj[/server]> | --value=<template>) [--dry-run] | --scan [--apply]
-crew rm binding <project>[/<server>] <var>
-crew ls bindings <project> [--check=<workspace>[/<worktree>]] [--preview]
-crew add override <workspace>/<worktree> <VAR>=<value>
-crew rm override <workspace>/<worktree> <VAR>
-crew ls overrides <workspace>/<worktree>
-crew env <workspace>[/<worktree>] <project>[/<server>]
-crew run <workspace>[/<worktree>] <project>[/<server>] -- <command...>
+crew add binding <repo>[/<server>] --var=<VAR> (--url=<proj[/server]> | --host=<proj[/server]> | --port=<proj[/server]> | --value=<template>) [--dry-run] | --scan [--apply]
+crew rm binding <repo>[/<server>] <var>
+crew ls bindings <repo> [--check=<project>[/<workstream>]] [--preview]
+crew add override <project>/<workstream> <VAR>=<value>
+crew rm override <project>/<workstream> <VAR>
+crew ls overrides <project>/<workstream>
+crew env <project>[/<workstream>] <repo>[/<server>]
+crew run <project>[/<workstream>] <repo>[/<server>] -- <command...>
 ```
 
 - `--url=x` writes `{{x}}`, `--host=x` writes `{{x.host}}`, `--port=x` writes `{{x.port}}`;
@@ -274,27 +307,38 @@ crew run <workspace>[/<worktree>] <project>[/<server>] -- <command...>
   servers got: cwd is the project's checkout, env is resolved, everything after `--` is the
   command untouched (`crew run … -- child --json` keeps the child's flag).
 
-## 5. Workspaces and worktrees
+## 5. Workstreams (and the pre-8.0 workspaces and worktrees)
 
 ```
+crew add workstream <project>/<name> [<repo>…] [--direct] [--like=<ref>] [--dir=<folder>] [--name=<title>] [--pull] [--no-install] [--no-smoke] [--wait]
+crew add repo <project>/<workstream> <repo>… [--direct] [--wait]   repos into one workstream (no slash: crew add project)
+crew rm workstream <project>/<name> [--dry-run]                    the last one takes the project with it
+crew rm repo <project>/<workstream> <repo> [--dry-run]             a repo out of one workstream (no slash: crew rm project)
+crew rename workstream <project>/<workstream> <new-name>          Renamed <project>/<workstream> → <project>/<new-name>   --json: {from, to, warnings: []}
+crew backup                                                        backup\t<id>\t<n files>\t<size>   --json: {id, version, at, files, bytes}
+crew restore [<backup>] [--version=<v>] [--dry-run] [--yes] [--wait]   Restore <id> (crew <version>, taken <at>) and the plan; with --wait, Restored. and each remote's line
+                                                                   back to a backup: records, binaries (downloaded when none kept), remotes; checkouts made since trashed
 crew add workspace <name> [<project> ...] [--direct] [--wait]     <project>\t<added|failed>\t<worktree|direct>\t<detail>
 crew rm workspace <workspace> <project> [--dry-run]                remove a project from a workspace
                                                                    --dry-run: <ref>\t<project>\t<path>\t<n> uncommitted\t<n> commits not on the base\t<size>
-crew rm <workspace>                                                the whole workspace, every worktree
+crew rm <project> [--dry-run]                                    Removed project: <project>   the whole project, every workstream; --dry-run lists what it takes
 crew add worktree <workspace>/<name> [--pull] [--no-install] [--no-smoke] [--wait]
-crew duplicate <workspace>[/<worktree>] <new-worktree> [--no-install] [--no-smoke] [--wait]
+crew duplicate <project>[/<workstream>] <new-workstream> [--no-install] [--no-smoke] [--wait]
 crew rename worktree <workspace>/<worktree> <new-name>            Renamed <workspace>/<worktree> → <workspace>/<new-name>   --json: {from, to, warnings: []}
-crew setup <workspace>[/<worktree>] [<project>...] [--no-smoke] [--wait]
-crew setup status <workspace>[/<worktree>] [--wait]               ✓|✗|▸ <project>  <step> <took> · <step> <took> · ▸ <running step> | <step> — <reason>
-crew setup logs <workspace>[/<worktree>] <project>[/<server>] [--lines=<n>]
-crew verify <workspace>[/<worktree>] [<project>...] [--wait]
-crew fix <workspace>[/<worktree>] [--print]
+crew setup <project>[/<workstream>] [<repo>...] [--no-smoke] [--wait]
+crew setup status <project>[/<workstream>] [--wait]               ✓|✗|▸ <project>  <step> <took> · <step> <took> · ▸ <running step> | <step> — <reason>
+crew setup logs <project>[/<workstream>] <repo>[/<server>] [--lines=<n>]
+crew verify <project>[/<workstream>] [<repo>...] [--wait]
+crew fix <project>[/<workstream>] [--print]
 crew rm worktree <workspace>/<name> [--dry-run]
-crew ls bases <workspace>
+crew ls bases <project>
 crew migrate [--dry-run] [--yes]
 ```
 
-- **A worktree is made in the background, one runner per project.** `add worktree`,
+- **A new workstream names its repos, copies another's (`--like=<ref>`, overrides too), or
+  is a folder (`--dir`).** `--direct` holds the named repos' canonical checkouts — not
+  isolated, one workstream at a time per repo. `--name` is a title for the page.
+- **A worktree is made in the background, one runner per project.** `add workstream`, `add repo`, `add worktree`,
   `duplicate`, `setup`, `verify`, `add workspace <ws> <p>…` and `import … workspace` record
   what they are about to make, reserve the worktree's ports, start one runner per project
   (a window of tmux session `crew-setup-<ws>--<wt>`: checkout → `.env` → `mise trust` →
@@ -399,16 +443,65 @@ crew migrate [--dry-run] [--yes]
   `[{workspace, ref}]` (`[]` when there is nothing to migrate), the plan text on stderr;
   `--yes --json` is `{migrated: <n>}`, everything else on stderr.
 
+### Tasks and tools
+
+A task is a note, or an agent working beside a workstream's main session in a throwaway scratch
+copy (a git worktree of every repo on `task/<id>` from the main checkout's HEAD — no `.env`, no
+install, no ports; servers and installs belong to the main session). It is `<ref>#<n>`. Statuses:
+`not_started`, `working`, `waiting` (on something outside), `needs_you` (blocked on the
+developer), `done`. A task opened from another workstream's session reports back there as a done
+task when it closes; a report starts nothing. A task session has `CREW_TASK=<ref>#<n>` and cannot
+change its own `--budget`, `--rounds`, `--spent-run`, `--about`, `--reported` or `--attached` — a
+nudge, not a boundary (the agent could edit the file). Voice OS also refuses a task session installs,
+`crew dev`, root (`sudo`, `doas`, `su`, `pkexec`, `run0`) and any command with the text `CREW_TASK`
+in it (quoted or not) other than the plain reads `echo $CREW_TASK` and `printenv CREW_TASK` — the
+same kind of nudge: a name built by expansion or indirection (`${v}_TASK`, `$'…'`) is out of its
+reach. It refuses a task's Edit, Write and NotebookEdit outside the task's own folder, and Bash
+writes into the main checkout (a `>`/`>>` redirect into it, `cd` into it, `git -C <checkout>` with
+a writing subcommand). `task add --fork-main` (`fork_main` on the task) starts its first run in
+Voice OS from the main session's conversation, compacted to what the task needs; the main session
+is not changed. Text limits: title 200 characters, summary
+1000, body 20000, fact label 40, value 300, 20 facts; a title or fact is one line. A round is a
+fresh start: `task start --resume` (the next words after an idle release) counts none. While
+Voice OS has a task's session open (`task set --attached=<pid>`), `task close`, `rm workstream`,
+`rm <project>` and `rename workstream` refuse: "<ref>#<n> has a session open in Voice OS — stop
+it there first". A sender on another machine is
+`<machine>:<ref>`: Voice OS on the main machine delivers that report (`task add … --about --done`,
+the same closing never twice) and marks it delivered (`task set --reported`).
+
+```
+crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--fork-main] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]
+                                                                   <ref>#<n>\t<status>\t<title>   --json: the task
+crew task ls [<project>[/<workstream>]] [--all]                    <ref>#<n>\t<status|closed>\t<title>\t<summary|->   --json: [task]
+crew task show <ref>#<n>                                           <ref>#<n>  <title> and its status block
+crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported] [--attached=<pid>|--detached]
+                                                                   Updated <ref>#<n>: <status>   (a closed task takes --reported / --detached alone)
+crew task start <ref>#<n> --owner=<pid> [--resume] [--session=<id>]   Started <ref>#<n>: Working   (refused while a live run holds it, or at a limit)
+crew task stop <ref>#<n> [--idle] [--run=<id>]                     Stopped <ref>#<n>: <status>   (--run: only that claim; --json adds released)
+crew task hand <ref>#<n>                                           Task <ref>#<n> hands its work over: … (--json: {text, task})
+crew task close <ref>#<n>                                          Closed <ref>#<n>, the branches deleted and kept, and where it reported   --json: {task, deleted_branches, kept_branches, reported, undelivered}
+crew task reopen <ref>#<n>                                         Reopened <ref>#<n>: Not started
+crew task worktree create|remove                                   create: <folder>   (a task session's WorktreeCreate/WorktreeRemove hook: JSON on stdin, CREW_TASK set)
+crew tool add <name> --prompt=<text>|-                             Added tool <name>
+crew tool ls                                                       <id>\t<name>\t<main|task|->\t<prompt's first line>   --json: [{id, name, prompt, last}]
+crew tool set <name|id> [--name=<n>] [--prompt=<text>|-] [--last=main|task]   Updated tool <name>
+crew tool rm <name|id>                                             Removed tool <name>
+```
+
+Closing a task trashes its copy and deletes `task/<id>` in each repo unless it was handed (`crew task
+hand`) and that branch is not merged yet. Removing a workstream closes its tasks; a repo with a live
+scratch copy cannot leave its workstream.
+
 ## 6. Dev servers
 
 ```
-crew dev start <workspace>[/<worktree>] [--proxy]
-crew dev stop [<workspace>[/<worktree>]]
-crew dev restart <workspace>[/<worktree>] [--proxy]
-crew dev logs <workspace>[/<worktree>] <server> [-f|--follow] [--lines=<n>]
-crew dev check <workspace>[/<worktree>] [--wait]                  <project>/<server>\t<running|died|not listening>\t<port>\t<took>\t<detail>
+crew dev start <project>[/<workstream>] [--proxy]
+crew dev stop [<project>[/<workstream>]]
+crew dev restart <project>[/<workstream>] [--proxy]
+crew dev logs <project>[/<workstream>] <server> [-f|--follow] [--lines=<n>]
+crew dev check <project>[/<workstream>] [--wait]                  <project>/<server>\t<running|died|not listening>\t<port>\t<took>\t<detail>
 crew dev proxy [status|trust [--install]|stop]
-crew dev tui <workspace>[/<worktree>]                              the launch page (TUI), as crew launch <ref>
+crew dev tui <project>[/<workstream>]                              the launch page (TUI), as crew launch <ref>
 ```
 
 - Every server runs in a tmux window of session `crew-dev-<ws>--<wt>` with `PORT` set and
@@ -461,12 +554,12 @@ detected, the domain can flip between LAN and Tailscale IPs, and each domain has
 ## 7. Launching
 
 ```
-crew claude <workspace>[/<worktree>]                     Claude Code in this terminal, in the worktree
-crew edit <workspace>[/<worktree>] [--editor=cursor|code]   local editor on the worktree, prompt + Claude wired
-crew open <workspace>[/<worktree>]                       a shell in the worktree directory
-crew code <workspace>[/<worktree>]                       remote-SSH URL for Cursor/VS Code (needs ssh_host)
-crew start <workspace>[/<worktree>]                      print the orientation prompt
-crew launch [<workspace>[/<worktree>]]                   TUI: with a ref, the launch page; bare, a worktree picker
+crew claude <project>[/<workstream>]                     Claude Code in this terminal, in the worktree
+crew edit <project>[/<workstream>] [--editor=cursor|code]   local editor on the worktree, prompt + Claude wired
+crew open <project>[/<workstream>]                       a shell in the worktree directory
+crew code <project>[/<workstream>]                       remote-SSH URL for Cursor/VS Code (needs ssh_host)
+crew start <project>[/<workstream>]                      print the orientation prompt
+crew launch [<project>[/<workstream>]]                   TUI: with a ref, the launch page; bare, a worktree picker
 ```
 
 - `claude` and `open` replace the crew process and refuse without a terminal — the user runs
@@ -698,7 +791,7 @@ crew ps [--json]
 crew kill [--dry-run]
 crew config show | crew config set <key> <value> | crew config refresh
 crew debug [--tail=<n>]                                  bare: follow the log; --tail prints and returns
-crew update [--check]                                   --check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — crew update installs the latest release (v<latest>)
+crew update [--check]                                   --check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — a dev build, never offered an update (latest release v<latest>)
 crew uninstall [--purge] [--yes]
 crew help [<command>] [<subcommand>] [--json]
 ```

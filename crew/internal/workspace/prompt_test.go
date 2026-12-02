@@ -24,31 +24,31 @@ func TestRenderPrompt_Golden(t *testing.T) {
 	got := RenderPrompt(mixedResolved(), map[string]string{"infra": "main"})
 
 	want := strings.Join([]string{
-		"You are working in the `store-front/wrk2` workspace.",
+		"You are working in the `store-front/wrk2` workstream.",
 		"",
-		"It contains the following projects:",
+		"It holds these repos:",
 		"",
-		"- **api** [worktree] (/w/store-front/wrk2/api)",
+		"- **api** [own copy] (/w/store-front/wrk2/api)",
 		"- **infra** [direct] (/repos/infra)",
 		"",
-		"IMPORTANT: `[worktree]` projects are git worktrees — isolated working copies with their own branches.",
-		"All changes in worktree projects stay isolated from the main codebase until explicitly merged.",
+		"IMPORTANT: `[own copy]` repos are this workstream's own git worktrees — isolated working copies on their own branches.",
+		"All changes there stay isolated from the main checkout until explicitly merged.",
 		"",
-		"CAUTION: `[direct]` projects point at the canonical repository — changes are NOT isolated. Confirm with the user before committing or switching branches in a direct project.",
+		"CAUTION: `[direct]` repos are the canonical checkout itself — changes are NOT isolated. Confirm with the user before committing or switching branches in a direct repo.",
 		"  - **infra** is currently on branch `main` at /repos/infra.",
 		"",
 		"## crew",
 		"",
-		"This worktree is managed by crew (`crew` on PATH; ref `store-front/wrk2`, also in `$CREW_REF`). Drive the dev servers and their env through it — never start a server by hand:",
+		"This workstream is managed by crew (`crew` on PATH; ref `store-front/wrk2`, also in `$CREW_REF`). Drive the dev servers and their env through it — never start a server by hand:",
 		"",
 		"- `crew dev status store-front/wrk2` · `crew dev start store-front/wrk2` · `crew dev restart store-front/wrk2` · `crew dev stop store-front/wrk2` — servers on stable ports, bindings exported; read the `!` lines it prints",
 		"- `crew dev check store-front/wrk2` — a few seconds after a start: which server died or never listened",
 		"- `crew dev logs store-front/wrk2 <server> --lines=50` — a server's output (never `-f`, it follows forever)",
-		"- `crew env store-front/wrk2 <project>` · `crew run store-front/wrk2 <project> -- <cmd>` — the resolved env; run tests, scripts and evals through `crew run` so they see the same URLs the servers got",
+		"- `crew env store-front/wrk2 <repo>` · `crew run store-front/wrk2 <repo> -- <cmd>` — the resolved env; run tests, scripts and evals through `crew run` so they see the same URLs the servers got",
 		"- `crew fix store-front/wrk2 --print` — when something is recorded as failed: every issue with its evidence",
 		"- `crew help <command>` for the rest; the `crew` skill if your agent has it (`/crew:crew` in Claude Code)",
 		"",
-		"cd into the relevant project's directory before running commands or editing files there.",
+		"cd into the relevant repo's directory before running commands or editing files there.",
 		"Wait for my instructions on what to build.",
 		"",
 	}, "\n")
@@ -71,7 +71,7 @@ func TestRenderPrompt_DetachedHeadDirectProject(t *testing.T) {
 func TestRenderPrompt_HeaderUsesTheRef(t *testing.T) {
 	got := RenderPrompt(mixedResolved(), nil)
 
-	if !strings.Contains(got, "`store-front/wrk2` workspace") {
+	if !strings.Contains(got, "`store-front/wrk2` workstream") {
 		t.Errorf("header should carry the ref:\n%s", got)
 	}
 	if strings.Contains(got, "store-front--wrk2") {
@@ -89,7 +89,7 @@ func TestRenderPrompt_WorktreeOnlyHasNoCaution(t *testing.T) {
 	if strings.Contains(got, "CAUTION") {
 		t.Errorf("worktree-only prompt should have no CAUTION block:\n%s", got)
 	}
-	if !strings.Contains(got, "IMPORTANT: `[worktree]`") {
+	if !strings.Contains(got, "IMPORTANT: `[own copy]`") {
 		t.Errorf("worktree framing missing:\n%s", got)
 	}
 }
@@ -102,7 +102,7 @@ func TestRenderPrompt_CrewSection(t *testing.T) {
 		"## crew",
 		"ref `store-front/wrk2`, also in `$CREW_REF`",
 		"`crew dev check store-front/wrk2`",
-		"`crew run store-front/wrk2 <project> -- <cmd>`",
+		"`crew run store-front/wrk2 <repo> -- <cmd>`",
 		"`crew fix store-front/wrk2 --print`",
 		"never `-f`",
 	} {
@@ -140,7 +140,7 @@ func TestRenderPrompt_Check(t *testing.T) {
 	ref := CheckRef("api")
 	res := &Resolved{Ref: ref, Slug: ref.Slug(), Projects: []ResolvedProject{{Name: "api", Path: "/w/check/api/api"}}}
 	got := RenderPrompt(res, nil)
-	want := "You are working in crew's check of `api` (ref `check/api`): a fresh checkout made to prove the project installs and its servers start from nothing. Fix the project's config — its setup command, env command, dev server command — not this checkout alone; it is thrown away once the check passes.\n\nIt contains the following projects:\n\n- **api** [worktree] (/w/check/api/api)\n"
+	want := "You are working in crew's check of `api` (ref `check/api`): a fresh checkout made to prove the repo installs and its servers start from nothing. Fix the repo's config — its setup command, env command, dev server command — not this checkout alone; it is thrown away once the check passes.\n\nIt holds these repos:\n\n- **api** [own copy] (/w/check/api/api)\n"
 	if !strings.HasPrefix(got, want) {
 		t.Errorf("RenderPrompt(check) =\n%s\nwant prefix\n%s", got, want)
 	}

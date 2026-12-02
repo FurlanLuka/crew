@@ -41,8 +41,8 @@ func TestBindingWires(t *testing.T) {
 }
 
 func TestMemberWires(t *testing.T) {
-	ws := &Workspace{Name: "store-front", Projects: []WorkspaceProject{{Name: "store-front"}, {Name: "signals"}}}
-	got := MemberWires(wiresPool(), ws)
+	ws := &Workspace{Name: "store-front", LegacyProjects: []WorkspaceProject{{Name: "store-front"}, {Name: "signals"}}}
+	got := MemberWires(wiresPool(), ws.AllMembers())
 	want := []BindingWire{
 		{Var: "STORE_API_URL", From: "store-front", To: "store-api", OK: false},
 		{Var: "SIGNALS_URL", From: "store-front", To: "signals", OK: true},

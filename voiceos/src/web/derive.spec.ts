@@ -2,41 +2,33 @@ import { describe, expect, it } from 'bun:test';
 import type {
 	Machine,
 	MachineStatus,
-	MeanwhileItem,
 	PendingAsk,
 	Session,
 	State,
 	SubagentRun,
 } from '../shared/protocol.js';
 import { createInitialState, createSession } from '../state/reducer.js';
-import { GENERAL_NOTES } from '../shared/notes.js';
 import { findCurrentAsk, describeRouteChip } from '../shared/route-chip.js';
-import { GROUP_COLORS, isRemembered, VOICE_MEMORY_MS } from '../shared/protocol.js';
+import { isRemembered, VOICE_MEMORY_MS } from '../shared/protocol.js';
 
 import {
 	describeRunStatus,
 	findRunFor,
 	isRunRunning,
 	splitRunReport,
-	readWorkingOn,
-	labelAcrossMachines,
 	readRefTitle,
 	describeMissingActive,
 	formatDidLine,
-	readNotesFor,
-	listOtherSessions,
 	readLastLine,
 	describeSessionBadge,
-	describeGroup,
 	describePeerCard,
 	describePeerRunStatus,
 	listShownRuns,
 	PEER_RUN_SHOWN_MS,
 	readInitials,
 	readSessionColor,
-	hasHiddenAlarm,
+	SESSION_COLORS,
 	classifyDiffLine,
-	listDocs,
 } from './derive.js';
 import { describeToolCall } from '../tools/call-lines.js';
 
@@ -246,12 +238,6 @@ describe('describeMissingActive', () => {
 describe('named sessions', () => {
 	const named = createActiveState({ names: { 'vm1:api/main': 'voice os dev' } });
 
-	it("another machine's session, named → the name alone, no machine prefix", () =>
-		expect(labelAcrossMachines(named, 'vm1:api/main', null)).toBe('voice os dev'));
-	it("another machine's session, unnamed → its machine's name before crew's label", () =>
-		expect(labelAcrossMachines(createActiveState(), 'vm1:api/main', null)).toBe(
-			'Build box · api/main',
-		));
 	it('a named session → the crew ref on hover; an unnamed one → none', () => {
 		expect(readRefTitle(named, 'vm1:api/main')).toBe('vm1:api/main');
 		expect(readRefTitle(named, 'store/main')).toBeUndefined();
@@ -295,54 +281,6 @@ describe('formatDidLine', () => {
 		['deactivate store/main (failed)', 'deactivated store/main — failed'],
 		['something_new x', 'something_new x'],
 	])('%p → %p', (did, text) => expect(formatDidLine(did)).toBe(text));
-});
-
-describe('listOtherSessions', () => {
-	const createState = (): State => {
-		const initialState = createInitialState();
-		const main = createTestSession({ ref: 'store/main', label: 'store/main' });
-		const wrk1 = createTestSession({
-			ref: 'store/wrk1',
-			label: 'store/wrk1',
-			status: 'running',
-			requests: [{ text: 'set up wrk3', at: 0 }],
-		});
-		const wrk2 = createTestSession({
-			ref: 'store/wrk2',
-			label: 'store/wrk2',
-			status: 'idle',
-			needsUser: { text: 'asks: push it?', at: 60_000 },
-		});
-		const wrk3 = createTestSession({ ref: 'store/wrk3', label: 'store/wrk3', status: 'idle' });
-
-		return {
-			...initialState,
-			sessions: { 'store/main': main, 'store/wrk1': wrk1, 'store/wrk2': wrk2, 'store/wrk3': wrk3 },
-			order: ['store/main', 'store/wrk1', 'store/wrk2', 'store/wrk3'],
-		};
-	};
-
-	it('waiting sessions first with what they ask, then working ones with their task; idle and the screen itself left out', () =>
-		expect(listOtherSessions(createState(), 'store/main', 180_000)).toEqual([
-			{
-				ref: 'store/wrk2',
-				label: 'store/wrk2',
-				isWaiting: true,
-				text: 'asks: push it?',
-				age: '2m',
-			},
-			{ ref: 'store/wrk1', label: 'store/wrk1', isWaiting: false, text: 'set up wrk3', age: '3m' },
-		]));
-
-	it('a pending ask is described by its kind', () => {
-		const withAsk = { ...createState(), asks: [createTestAsk('p1', 'store/wrk3')] };
-		expect(
-			listOtherSessions(withAsk, 'store/main', 0).find((row) => row.ref === 'store/wrk3'),
-		).toMatchObject({
-			isWaiting: true,
-			text: 'wants to run x',
-		});
-	});
 });
 
 describe('describeRouteChip', () => {
@@ -488,56 +426,6 @@ describe('isRemembered', () => {
 		expect(isRemembered(createEntry(0, true), now)).toBe(false));
 });
 
-describe('readNotesFor', () => {
-	it('the workspace on screen, newest first, the state left as it was; Mission Control → general', () => {
-		const state: State = {
-			...createInitialState(),
-			notes: { store: ['- a', '- b'], [GENERAL_NOTES]: ['- loose'] },
-		};
-
-		expect(readNotesFor(state, 'store/main')).toEqual(['- b', '- a']);
-		expect(state.notes.store).toEqual(['- a', '- b']);
-		expect(readNotesFor(state, null)).toEqual(['- loose']);
-		expect(readNotesFor(state, 'checkout/main')).toEqual([]);
-	});
-});
-
-describe('listDocs', () => {
-	it('newest first, each doc once', () => {
-		const stream = [
-			{ id: 'a', at: 1, kind: 'doc' as const, url: 'https://claude.ai/a', title: 'A' },
-			{ id: 'b', at: 2, kind: 'doc' as const, url: 'https://claude.ai/b', title: 'B' },
-			{ id: 'c', at: 3, kind: 'doc' as const, url: 'https://claude.ai/a', title: 'A' },
-		];
-
-		expect(listDocs({ stream })).toEqual([
-			{ url: 'https://claude.ai/a', title: 'A' },
-			{ url: 'https://claude.ai/b', title: 'B' },
-		]);
-	});
-});
-
-describe('readWorkingOn', () => {
-	const requests = [
-		{ text: 'add the login page', at: 1 },
-		{ text: 'line 17: a long paragraph', at: 2 },
-	];
-
-	it.each([
-		['running', 'line 17: a long paragraph'],
-		['blocked', 'line 17: a long paragraph'],
-		['idle', null],
-		['stopped', null],
-		['starting', null],
-	] as const)('%s → %p', (status, want) => {
-		expect(readWorkingOn({ status, requests })).toBe(want);
-	});
-
-	it('running with nothing asked yet → nothing', () => {
-		expect(readWorkingOn({ status: 'running', requests: [] })).toBeNull();
-	});
-});
-
 describe('sub-agent transcripts', () => {
 	const run = {
 		taskId: 't1',
@@ -598,55 +486,6 @@ describe('sub-agent transcripts', () => {
 		} as const satisfies SubagentRun;
 
 		expect(splitRunReport(cut, false)).toEqual({ lines: cut.items, report: null });
-	});
-});
-
-describe('session groups', () => {
-	const sessionAt = (ref: string, patch: Partial<Session> = {}): Session =>
-		createTestSession({ ref, label: ref, ...patch });
-	const state = (patch: Partial<State> = {}): State => ({
-		...createInitialState(),
-		sessions: {
-			'a/main': sessionAt('a/main', { status: 'idle' }),
-			'b/main': sessionAt('b/main', { status: 'running' }),
-			'c/main': sessionAt('c/main', { status: 'idle' }),
-			'd/main': sessionAt('d/main', { status: 'stopped' }),
-			'e/main': sessionAt('e/main', { status: 'idle' }),
-		},
-		active: ['a/main', 'b/main', 'c/main', 'd/main', 'e/main'],
-		...patch,
-	});
-
-	it("its members' dots, the one needing the developer first, then working, idle, the rest; four at most", () => {
-		const look = describeGroup(state({ asks: [createTestAsk('q1', 'e/main', 'question')] }), [
-			'a/main',
-			'b/main',
-			'c/main',
-			'd/main',
-			'e/main',
-		]);
-
-		expect(look.dots).toEqual(['blocked', 'running', 'idle', 'idle']);
-		expect(look.isAlarm).toBe(true);
-	});
-
-	it('nobody needs the developer → no alarm; the session on screen a member → it holds the screen', () => {
-		const look = describeGroup(state({ view: { kind: 'session', ref: 'b/main' } }), [
-			'a/main',
-			'b/main',
-		]);
-
-		expect(look.isAlarm).toBe(false);
-		expect(look.holdsScreen).toBe(true);
-		expect(describeGroup(state(), ['a/main', 'b/main']).holdsScreen).toBe(false);
-	});
-
-	it('a hidden active session needs the developer → a hidden alarm; one shown does not count', () => {
-		const asking = state({ asks: [createTestAsk('p1', 'e/main')] });
-
-		expect(hasHiddenAlarm(asking, ['a/main', 'b/main'])).toBe(true);
-		expect(hasHiddenAlarm(asking, ['a/main', 'e/main'])).toBe(false);
-		expect(hasHiddenAlarm(state(), ['a/main'])).toBe(false);
 	});
 });
 
@@ -730,7 +569,7 @@ describe('sessions asking sessions', () => {
 		];
 
 		for (const ref of refs) {
-			expect(GROUP_COLORS).toContain(readSessionColor(ref));
+			expect(SESSION_COLORS).toContain(readSessionColor(ref));
 			expect(readSessionColor(ref)).toBe(readSessionColor(ref));
 		}
 
@@ -739,23 +578,18 @@ describe('sessions asking sessions', () => {
 
 	it.each<[string, string, Record<string, unknown>, string]>([
 		['ask', 'asking', {}, 'Waiting'],
-		['ask', 'needs_work', {}, 'Needs your OK'],
-		['ask', 'queued', {}, 'Allowed · queued'],
-		['ask', 'delivered', {}, 'Allowed · sent'],
 		['ask', 'refused', {}, 'Not asked'],
-		['ask', 'refused', { peerRef: 'checkout' }, 'Not allowed'],
 		['ask', 'failed', {}, 'No answer'],
 		['ask', 'answered', {}, 'Answered'],
-		['tell', 'queued', {}, 'Queued'],
-		['tell', 'delivered', {}, 'Delivered'],
-		['tell', 'failed', {}, 'Not delivered'],
-		['tell', 'refused', {}, 'Not sent'],
+		['task', 'asking', {}, 'Opening'],
+		['task', 'answered', {}, 'Opened'],
+		['task', 'failed', {}, 'Not opened'],
 		['secret', 'waiting_ok', {}, 'Needs your OK'],
 		['secret', 'asking', {}, 'Copying'],
 		['secret', 'answered', {}, 'Copied'],
 		['secret', 'refused', {}, 'Refused'],
 		['secret', 'failed', {}, 'Not copied'],
-		['tell', 'needs_work', {}, '…'],
+		['task', 'waiting_ok', {}, '…'],
 	])('%s %s %o → %s', (request, status, patch, label) =>
 		expect(describePeerCard(card({ request, status, ...patch })).pill.label).toBe(label),
 	);

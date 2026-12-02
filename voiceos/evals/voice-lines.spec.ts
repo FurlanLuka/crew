@@ -27,15 +27,15 @@ describe('the voice-lines cases', () => {
 			{
 				id: 'dup',
 				kind: 'follow_up',
-				facts: { kind: 'sent', label: 'checkout api, main', offersSwitch: true },
-				fixedText: 'Sent to checkout api, main.',
+				facts: { kind: 'sent', label: 'checkout api main', offersSwitch: true },
+				fixedText: 'Sent to checkout api main.',
 				lastAck: 'Hello.',
 			},
 			{
 				id: 'dup',
 				kind: 'follow_up',
-				facts: { kind: 'sent', label: 'signals, main', offersSwitch: false },
-				fixedText: 'Sent to signals, main.',
+				facts: { kind: 'sent', label: 'signals main', offersSwitch: false },
+				fixedText: 'Sent to signals main.',
 				lastAck: null,
 			},
 		];
@@ -53,25 +53,25 @@ describe('checkCaseLine', () => {
 	const sent: VoiceLineCase = {
 		id: 'sent',
 		kind: 'follow_up',
-		facts: { kind: 'sent', label: 'signals, main', offersSwitch: false },
-		fixedText: 'Sent to signals, main.',
+		facts: { kind: 'sent', label: 'signals main', offersSwitch: false },
+		fixedText: 'Sent to signals main.',
 		lastAck: 'Okay.',
 		not_starts: ['okay'],
 	};
 
 	it.each([
-		['Passed that to signals, main.', null],
-		['Okay, passed that to signals, main.', 'opens with "okay" again'],
-		['Sent to signals, main, and it is done.', 'invented "done"'],
-		['Sent to signals, main; the tests pass.', 'invented "pass"'],
-		['Sent to signals, main in 2 seconds.', 'invented "seconds"'],
+		['Passed that to signals main.', null],
+		['Okay, passed that to signals main.', 'opens with "okay" again'],
+		['Sent to signals main, and it is done.', 'invented "done"'],
+		['Sent to signals main; the tests pass.', 'invented "pass"'],
+		['Sent to signals main in 2 seconds.', 'invented "seconds"'],
 	])('%p → %p', (line, problem) => expect(checkCaseLine(sent, line)).toBe(problem));
 
 	it('includes: a stem, either way it is put', () => {
 		const including: VoiceLineCase = { ...sent, includes: ['pass|sent'] };
 
-		expect(checkCaseLine(including, 'Passed that to signals, main.')).toBeNull();
-		expect(checkCaseLine(including, 'Sent to signals, main.')).toBeNull();
+		expect(checkCaseLine(including, 'Passed that to signals main.')).toBeNull();
+		expect(checkCaseLine(including, 'Sent to signals main.')).toBeNull();
 		expect(checkCaseLine(including, 'Signals, main has it.')).toBe('missing "pass|sent"');
 	});
 });

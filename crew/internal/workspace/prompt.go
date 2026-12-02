@@ -36,12 +36,12 @@ func directBranches(res *Resolved) map[string]string {
 }
 
 // RenderPrompt builds the orientation prompt text. It orients a single Claude
-// instance to every project in the worktree by listing names and working
+// instance to every repo of the workstream by listing names and working
 // directories.
 //
-// Projects are labelled [worktree] or [direct] because the distinction changes
-// what is safe to do: worktree projects are isolated copies, while direct
-// projects point at the canonical repository, so a mistaken commit or branch
+// Repos are labelled [own copy] or [direct] because the distinction changes
+// what is safe to do: an own copy is isolated, while a direct repo points at
+// the canonical repository, so a mistaken commit or branch
 // switch there lands in the user's real repo. Both launch modes run Claude with
 // permissions skipped, which makes this framing the only thing warning it off
 // the user's working tree.
@@ -50,34 +50,34 @@ func RenderPrompt(res *Resolved, branches map[string]string) string {
 	if IsCheck(res.Ref) {
 		// A check is a scratch checkout crew made to prove the project's
 		// config; the agent is here to make that config pass, not to build.
-		fmt.Fprintf(&b, "You are working in crew's check of `%s` (ref `%s`): a fresh checkout made to prove the project installs and its servers start from nothing. Fix the project's config — its setup command, env command, dev server command — not this checkout alone; it is thrown away once the check passes.\n\n", res.Ref.Worktree, res.Ref)
+		fmt.Fprintf(&b, "You are working in crew's check of `%s` (ref `%s`): a fresh checkout made to prove the repo installs and its servers start from nothing. Fix the repo's config — its setup command, env command, dev server command — not this checkout alone; it is thrown away once the check passes.\n\n", res.Ref.Worktree, res.Ref)
 	} else {
-		fmt.Fprintf(&b, "You are working in the `%s` workspace.\n\n", res.Ref)
+		fmt.Fprintf(&b, "You are working in the `%s` workstream.\n\n", res.Ref)
 	}
-	b.WriteString("It contains the following projects:\n\n")
+	b.WriteString("It holds these repos:\n\n")
 
-	hasWorktree := false
+	hasCopy := false
 	hasDirect := false
 	for _, p := range res.Projects {
-		modeLabel := ModeWorktree
+		label := "own copy"
 		if p.Direct {
-			modeLabel = ModeDirect
+			label = ModeDirect
 			hasDirect = true
 		} else {
-			hasWorktree = true
+			hasCopy = true
 		}
-		fmt.Fprintf(&b, "- **%s** [%s] (%s)\n", p.Name, modeLabel, p.Path)
+		fmt.Fprintf(&b, "- **%s** [%s] (%s)\n", p.Name, label, p.Path)
 	}
 	b.WriteString("\n")
 
-	if hasWorktree {
-		b.WriteString("IMPORTANT: `[worktree]` projects are git worktrees — isolated working copies with their own branches.\n")
-		b.WriteString("All changes in worktree projects stay isolated from the main codebase until explicitly merged.\n\n")
+	if hasCopy {
+		b.WriteString("IMPORTANT: `[own copy]` repos are this workstream's own git worktrees — isolated working copies on their own branches.\n")
+		b.WriteString("All changes there stay isolated from the main checkout until explicitly merged.\n\n")
 	}
 
 	if hasDirect {
-		b.WriteString("CAUTION: `[direct]` projects point at the canonical repository — changes are NOT isolated. ")
-		b.WriteString("Confirm with the user before committing or switching branches in a direct project.\n")
+		b.WriteString("CAUTION: `[direct]` repos are the canonical checkout itself — changes are NOT isolated. ")
+		b.WriteString("Confirm with the user before committing or switching branches in a direct repo.\n")
 		for _, p := range res.Projects {
 			if !p.Direct {
 				continue
@@ -93,15 +93,15 @@ func RenderPrompt(res *Resolved, branches map[string]string) string {
 
 	b.WriteString(renderCrewSection(res.Ref, PromptExtras()))
 
-	b.WriteString("cd into the relevant project's directory before running commands or editing files there.\n")
+	b.WriteString("cd into the relevant repo's directory before running commands or editing files there.\n")
 	b.WriteString("Wait for my instructions on what to build.\n")
 
 	return b.String()
 }
 
-// renderCrewSection tells Claude it is inside a crew worktree and that the
+// renderCrewSection tells Claude it is inside a crew workstream and that the
 // servers, their env and their logs are crew's to drive — the session was
-// opened by crew, so the CLI is there and `CREW_REF` names the worktree.
+// opened by crew, so the CLI is there and `CREW_REF` names the workstream.
 // PromptExtras are lines the crew section adds for what this machine can do beyond a worktree's own
 // commands: main sets it (workspace cannot import voice), so Discord is named only when it is set up.
 var PromptExtras = func() []string { return nil }
@@ -113,11 +113,11 @@ const DiscordSendLine = "- `crew server discord send --text=\"…\" [--file=<pat
 func renderCrewSection(ref Ref, extras []string) string {
 	var b strings.Builder
 	b.WriteString("## crew\n\n")
-	fmt.Fprintf(&b, "This worktree is managed by crew (`crew` on PATH; ref `%s`, also in `$CREW_REF`). Drive the dev servers and their env through it — never start a server by hand:\n\n", ref)
+	fmt.Fprintf(&b, "This workstream is managed by crew (`crew` on PATH; ref `%s`, also in `$CREW_REF`). Drive the dev servers and their env through it — never start a server by hand:\n\n", ref)
 	fmt.Fprintf(&b, "- `crew dev status %s` · `crew dev start %s` · `crew dev restart %s` · `crew dev stop %s` — servers on stable ports, bindings exported; read the `!` lines it prints\n", ref, ref, ref, ref)
 	fmt.Fprintf(&b, "- `crew dev check %s` — a few seconds after a start: which server died or never listened\n", ref)
 	fmt.Fprintf(&b, "- `crew dev logs %s <server> --lines=50` — a server's output (never `-f`, it follows forever)\n", ref)
-	fmt.Fprintf(&b, "- `crew env %s <project>` · `crew run %s <project> -- <cmd>` — the resolved env; run tests, scripts and evals through `crew run` so they see the same URLs the servers got\n", ref, ref)
+	fmt.Fprintf(&b, "- `crew env %s <repo>` · `crew run %s <repo> -- <cmd>` — the resolved env; run tests, scripts and evals through `crew run` so they see the same URLs the servers got\n", ref, ref)
 	fmt.Fprintf(&b, "- `crew fix %s --print` — when something is recorded as failed: every issue with its evidence\n", ref)
 	for _, line := range extras {
 		b.WriteString(line)

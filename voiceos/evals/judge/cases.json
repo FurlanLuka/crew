@@ -235,7 +235,7 @@
 		{
 			"key": "target_answer",
 			"utterance": "The checkout one.",
-			"context": "The session asked about: checkout api, main",
+			"context": "The session asked about: checkout api main",
 			"expect": "yes"
 		},
 		{

@@ -91,7 +91,6 @@ export const AskDock = ({ ask, label, dispatch }: AskDockProps) => {
 			return <ConfirmSheet key={ask.id} ask={ask} dispatch={dispatch} />;
 		case 'redirect':
 			return <RedirectSheet key={ask.id} ask={ask} label={label} dispatch={dispatch} />;
-		case 'work':
 		case 'secret':
 			return <PeerSheet key={ask.id} ask={ask} dispatch={dispatch} />;
 		case 'question':

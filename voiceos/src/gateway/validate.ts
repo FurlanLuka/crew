@@ -8,6 +8,7 @@ import {
 } from '../shared/protocol.js';
 import { isValidHost } from '../shared/machines.js';
 import { GROUP_ID_PATTERN, MAX_GROUP_NAME_LENGTH } from '../shared/groups.js';
+import { TASK_STATUSES } from '../shared/tasks.js';
 
 export const MAX_CLIENT_LOG_CAT = 40;
 export const MAX_CLIENT_LOG_MSG = 300;
@@ -16,6 +17,16 @@ const sampleRateSchema = z.number().int().min(8000).max(192000);
 const refSchema = z.string().min(1).max(200);
 const machineIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 const groupIdSchema = z.string().regex(GROUP_ID_PATTERN);
+const isOneLine = (value: string): boolean => !/[\0\n\r]/.test(value);
+// A title or a tool's name is one line crew takes as an argument: never a flag.
+const taskTitleSchema = z
+	.string()
+	.trim()
+	.min(1)
+	.max(200)
+	.refine((value) => isOneLine(value) && !value.startsWith('-'), 'one line, not a flag');
+const taskBodySchema = z.string().min(1).max(MAX_TEXT_CHARS);
+const toolIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const viewSchema = z.discriminatedUnion('kind', [
 	z.object({ kind: z.literal('active') }),
 	z.object({ kind: z.literal('session'), ref: refSchema, from: z.literal('active').optional() }),
@@ -145,6 +156,40 @@ const actionSchema = z.discriminatedUnion('type', [
 		text: z.string().min(1).max(MAX_TEXT_CHARS),
 	}),
 	z.object({ type: z.literal('settle_target'), at: z.number(), toTarget: z.boolean() }),
+	// Tasks and tools (shared/protocol.ts TaskAction). crew checks them again where they run.
+	z.object({
+		type: z.literal('task_add'),
+		workstream: refSchema,
+		title: taskTitleSchema,
+		body: taskBodySchema.optional(),
+		forkMain: z.literal(true).optional(),
+	}),
+	z.object({ type: z.literal('task_start'), ref: refSchema }),
+	z.object({ type: z.literal('task_stop'), ref: refSchema }),
+	z.object({ type: z.literal('task_close'), ref: refSchema }),
+	z.object({ type: z.literal('task_hand'), ref: refSchema }),
+	z.object({ type: z.literal('task_reopen'), ref: refSchema }),
+	z.object({
+		type: z.literal('task_set_status'),
+		ref: refSchema,
+		status: z.enum(TASK_STATUSES),
+		summary: z.string().max(4000).refine(isOneLine).optional(),
+	}),
+	z.object({
+		type: z.literal('tool_run'),
+		toolId: toolIdSchema,
+		where: z.enum(['main', 'task']),
+		workstream: refSchema,
+	}),
+	z.object({ type: z.literal('tool_add'), name: taskTitleSchema, prompt: taskBodySchema }),
+	z.object({
+		type: z.literal('tool_set'),
+		id: toolIdSchema,
+		name: taskTitleSchema.optional(),
+		prompt: taskBodySchema.optional(),
+	}),
+	z.object({ type: z.literal('tool_rm'), id: toolIdSchema }),
+	z.object({ type: z.literal('dismiss_upgrade_notice') }),
 ]);
 
 const clientMessageSchema = z.discriminatedUnion('type', [

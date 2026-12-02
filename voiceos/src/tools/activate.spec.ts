@@ -187,7 +187,7 @@ describe('activate', () => {
 
 		expect(await executeTool('activate', { name: null }, tools)).toEqual({
 			ok: false,
-			content: 'no session on screen: ask which worktree to activate',
+			content: 'no session on screen: ask which workstream to activate',
 		});
 		expect(actions).toEqual([]);
 	});
@@ -244,7 +244,7 @@ describe('activate', () => {
 			ok: true,
 			content: 'crew/main is already active',
 			recordAs: { name: 'activate', input: { name: 'crew/main' } },
-			reply: 'crew, main is already active.',
+			reply: 'crew main is already active.',
 		});
 		expect(actions).toEqual([]);
 	});
@@ -257,7 +257,7 @@ describe('activate', () => {
 		expect(actions).toEqual([]);
 		expect(result.ok).toBe(false);
 		expect(result.content).toBe(
-			'Several worktrees answer to "signals": vm1:signals/wrk1, vm1:signals/wrk2. Nothing was activated. Ask which in a few words: "Build box has signals, work 1 and signals, work 2. Which?"',
+			'Several workstreams answer to "signals": vm1:signals/wrk1, vm1:signals/wrk2. Nothing was activated. Ask which in a few words: "Build box has signals work 1 and signals work 2. Which?"',
 		);
 	});
 
@@ -267,7 +267,7 @@ describe('activate', () => {
 		const result = await executeTool('activate', { name: 'store front main' }, tools);
 
 		expect(result.content).toBe(
-			'Several worktrees answer to "store front main": store-front/main, vm1:store-front/main. Nothing was activated. Ask which in a few words: "store front, main on This Mac and store front, main on Build box. Which?"',
+			'Several workstreams answer to "store front main": store-front/main, vm1:store-front/main. Nothing was activated. Ask which in a few words: "store front main on This Mac and store front main on Build box. Which?"',
 		);
 	});
 
@@ -278,7 +278,7 @@ describe('activate', () => {
 			{
 				ok: false,
 				content:
-					'No worktree called "billing" on Build box. Say so in a few words; list_sessions lists what there is.',
+					'No workstream called "billing" on Build box. Say so in a few words; list_sessions lists what there is.',
 			},
 		);
 		expect(actions).toEqual([]);
@@ -327,7 +327,7 @@ describe('deactivate', () => {
 		expect(result).toEqual({
 			ok: true,
 			content: 'deactivated crew/main',
-			reply: 'Deactivated crew, main.',
+			reply: 'Deactivated crew main.',
 			recordAs: { name: 'deactivate', input: { ref: 'crew/main' } },
 		});
 	});
@@ -355,7 +355,7 @@ describe('deactivate', () => {
 		expect(result).toEqual({
 			ok: false,
 			content:
-				'Not deactivated yet: crew/main is working, and Voice OS asked "crew, main is working. Deactivate anyway?" itself: say nothing.',
+				'Not deactivated yet: crew/main is working, and Voice OS asked "crew main is working. Deactivate anyway?" itself: say nothing.',
 			isFinal: true,
 			note: 'activate offered',
 			// The session meant, as resolved: "deactivate this" is logged with its ref.
@@ -395,7 +395,7 @@ describe('deactivate', () => {
 		expect(await executeTool('deactivate', { ref: 'store-front/wrk1' }, tools)).toEqual({
 			ok: true,
 			content: 'store-front/wrk1 is not active',
-			reply: "store front, work 1 isn't active.",
+			reply: "store front work 1 isn't active.",
 		});
 		expect(actions).toEqual([]);
 	});

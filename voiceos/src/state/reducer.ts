@@ -23,21 +23,30 @@ import {
 	type View,
 	type VoiceEntry,
 	type WorktreeInfo,
+	type CrewTaskNext,
 } from '../shared/protocol.js';
 import { isAskInput, reduceAsk, restoreModeEffects, settleAsksForSession } from './asks.js';
 import { isAsideInput, reduceAside } from './aside.js';
 import { isCommandInput, reduceCommand } from './commands.js';
 import { isPeerAsk } from '../shared/protocol.js';
-import { endsInQuestion } from '../shared/spoken.js';
 import {
-	carryReplyOwed,
 	reduceAnswerPeer,
 	reducePeerRequestExpired,
 	reduceSecretTransferred,
 	reduceSessionAskRequested,
 	reduceSessionForkSettled,
-	settleReplyBack,
 } from './session-asks.js';
+import {
+	deliverListedHands,
+	deliverReports,
+	reduceHandsLoaded,
+	readListedTasks,
+	reduceCrewTaskDone,
+	reduceTaskAction,
+	reduceTaskStartRefused,
+	reduceTaskReleased,
+} from './tasks.js';
+import type { SetupCommand } from '../crew/commands.js';
 import { findRedirectAsk, isRedirectInput, queueHeldRedirect, reduceRedirect } from './redirect.js';
 import { hasBackgroundWork, isSubagentInput, reduceSubagent } from './subagents.js';
 import { isDevInput, reduceDev } from './dev.js';
@@ -53,6 +62,7 @@ import {
 	updateSession,
 	withoutEffects,
 	isShownAlready,
+	createSession,
 } from './helpers.js';
 import { hasFollowUpWaiting, promoteAllQueued, promoteQueued } from './delivery.js';
 import { reduceTakeBack } from './take-back.js';
@@ -67,7 +77,7 @@ import { cleanSessionLine } from '../shared/spoken.js';
 import { clearHeldLine, holdLine, isOnScreen, markHeard, replayHeldLine } from './held-lines.js';
 import { describeSwitch, guardUnreachable, isMachineInput, reduceMachine } from './machines.js';
 import { HOME_VIEW } from '../shared/machines.js';
-import { isSetupRef, machineOf } from '../shared/machine-ref.js';
+import { baseRef, isSetupRef, isTaskRef, machineOf } from '../shared/machine-ref.js';
 import {
 	PENDING_ACTIVATION_MS,
 	isActiveInput,
@@ -77,7 +87,6 @@ import {
 } from './active.js';
 import { isNameInput, reduceName } from './names.js';
 import { isGroupInput, reconcileGroups, reduceGroup } from './groups.js';
-import { settleLeftQueues } from './peer-cards.js';
 import { reduceForkItem } from './peer-runs.js';
 import { isModeInput, reduceSessionMode } from './session-modes.js';
 import { isActive } from '../shared/active.js';
@@ -93,7 +102,8 @@ export type AskResult =
 	| { behavior: 'deny'; message: string };
 
 export type Effect =
-	| { type: 'worker_start'; ref: string; mode: SdkMode }
+	// isIdle: a task started with no words to send: its claim waits for the first words.
+	| { type: 'worker_start'; ref: string; mode: SdkMode; isIdle?: true }
 	| { type: 'worker_send'; ref: string; text: string; note?: string; attachments?: Attachment[] }
 	// One piece of an attached file for a session on another machine, ahead of its worker_send: the
 	// link's outbox keeps them in order and resends them, the remote reassembles the file.
@@ -194,7 +204,12 @@ export type Effect =
 	// crew server machines writes it to machines.json (crew is the one writer, under its lock).
 	| { type: 'machines_changed'; change: MachineChange }
 	// Read crew's worktrees now rather than at the next poll: an activation waits for one.
-	| { type: 'refresh_worktrees' };
+	| { type: 'refresh_worktrees' }
+	// This machine's tools changed: list them again.
+	| { type: 'refresh_tools' }
+	// A task or tool command (state/tasks.ts), run on the machine of ref (a task's, a workstream's,
+	// or '' for this machine's tools); its result comes back as crew_task_done.
+	| { type: 'crew_task'; id: string; ref: string; command: SetupCommand; next: CrewTaskNext };
 
 export type MachineChange =
 	| { kind: 'add'; host: string; name: string }
@@ -241,39 +256,15 @@ export const createInitialState = (): State => ({
 	onboarded: false,
 	discord: null,
 	pendingActivations: [],
+	tasks: {},
+	tools: [],
+	reportsInFlight: [],
+	handsDelivered: null,
+	upgradeNotice: null,
 });
 
-export const createSession = (info: WorktreeInfo): Session => ({
-	...info,
-	status: 'stopped',
-	queue: [],
-	stream: [],
-	draft: '',
-	needsUser: null,
-	allowOnce: null,
-	costUsd: 0,
-	error: null,
-	voiceTurnAt: null,
-	isFresh: false,
-	requests: [],
-	subagents: [],
-	subagentRuns: [],
-	peerRuns: [],
-	compactingSince: null,
-	context: null,
-	model: null,
-	reportOwed: false,
-	turnFrom: null,
-	replyOwed: null,
-	peerRequestsInTurn: 0,
-	spokenInTurn: [],
-	currentSendId: null,
-	heldLine: null,
-	lineBeforeAsk: null,
-	askedByLine: null,
-	withdrawnAsides: [],
-	lastTurnId: null,
-});
+// Made in helpers.ts (task sessions are made outside the reducer too); kept here for its readers.
+export { createSession } from './helpers.js';
 
 // The tools that open a question or a plan: they follow the line that announced them.
 const ASK_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
@@ -333,8 +324,10 @@ const findLastUserText = (session: Session): string | null => {
 
 const reconcileWorktrees = (state: State, worktrees: WorktreeInfo[]): State => {
 	const sessions: Record<string, Session> = {};
+	const listed = readListedTasks(worktrees);
 
-	for (const info of worktrees) {
+	// A task's session joins the sessions, never the list: the list's tasks live in state.tasks.
+	for (const { tasks: _tasks, ...info } of [...worktrees, ...listed.sessions]) {
 		const existing = state.sessions[info.ref];
 
 		sessions[info.ref] = existing ? { ...existing, ...info } : createSession(info);
@@ -347,8 +340,10 @@ const reconcileWorktrees = (state: State, worktrees: WorktreeInfo[]): State => {
 		}
 	}
 
-	// This Mac's sessions first, then each machine's; within one, the setup session leads.
+	// This Mac's sessions first, then each machine's; within one, the setup session leads. Tasks are
+	// their workstream's, never the list's.
 	const order = Object.values(sessions)
+		.filter((session) => !isTaskRef(session.ref))
 		.sort(
 			(left, right) =>
 				Number(machineOf(left.ref) !== null) - Number(machineOf(right.ref) !== null) ||
@@ -358,8 +353,14 @@ const reconcileWorktrees = (state: State, worktrees: WorktreeInfo[]): State => {
 		)
 		.map((session) => session.ref);
 	const gone = state.view.kind === 'session' && !sessions[state.view.ref] ? state.view : null;
-	// A session that is gone falls back to Active, where an active one stays as a "gone" tile.
-	const view: View = gone ? { kind: 'active' } : state.view;
+	// A session that is gone falls back to Active, where an active one stays as a "gone" tile; a task
+	// that is gone (closed) to its workstream's main session, where its work goes on.
+	const workstream = gone && isTaskRef(gone.ref) ? baseRef(gone.ref) : null;
+	const view: View = !gone
+		? state.view
+		: workstream && sessions[workstream]
+			? { kind: 'session', ref: workstream, from: 'active' }
+			: { kind: 'active' };
 	const focus = state.focus && sessions[state.focus] ? state.focus : null;
 	const voiceLog = Object.fromEntries(
 		Object.entries(state.voiceLog).filter(([screen]) => screen === HOME_SCREEN || sessions[screen]),
@@ -378,6 +379,7 @@ const reconcileWorktrees = (state: State, worktrees: WorktreeInfo[]): State => {
 	return {
 		...state,
 		sessions,
+		tasks: listed.tasks,
 		order,
 		view,
 		focus,
@@ -579,11 +581,21 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 	}
 
 	switch (input.type) {
-		case 'worktrees':
-			return applyPendingActivations(
+		case 'worktrees': {
+			const listed = applyPendingActivations(
 				startAppeared(state, reconcileWorktrees(state, input.worktrees)),
 				stamped,
 			);
+			// Read from the list just applied: a closed task's report owed elsewhere goes now, and a
+			// hand-over not yet given to its main session.
+			const reported = deliverReports(listed.state, stamped.at);
+			const handed = deliverListedHands(reported.state, stamped);
+
+			return {
+				state: handed.state,
+				effects: [...listed.effects, ...reported.effects, ...handed.effects],
+			};
+		}
 
 		case 'send':
 			return reduceSend(state, input, stamped);
@@ -836,14 +848,7 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 			// A turn nobody sent (a background agent reporting back) speaks only through its own tag: its
 			// untagged "still waiting" lines, narrated one after another, were noise.
 			const isSelfStarted = session.currentSendId === null && !session.reportOwed;
-			// A turn another session started is between the two of them: heard only through its own tag,
-			// unless it ends asking the developer something.
-			const isPeerStarted =
-				session.turnFrom !== null &&
-				!session.reportOwed &&
-				// Claude often bolds a closing question: the emphasis is not what ends it.
-				!endsInQuestion(input.text.replace(/[*_`]+\s*$/, ''));
-			const isSilent = (isSelfStarted || isPeerStarted) && spoken === null;
+			const isSilent = isSelfStarted && spoken === null;
 
 			// A promised report is given even for a turn that wrote nothing.
 			if ((input.text.trim() || session.reportOwed) && !isCutOff && !isSilent) {
@@ -870,33 +875,26 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 				allowOnce: null,
 				voiceTurnAt: null,
 				reportOwed: false,
-				turnFrom: null,
-				replyOwed: null,
 				peerRequestsInTurn: 0,
 				spokenInTurn: [],
 				lineBeforeAsk: null,
 				askedByLine: null,
 				currentSendId: null,
-				costUsd: current.costUsd + input.costUsd,
+				// The SDK's running total, not this turn's cost: the latest is what the session cost. A
+				// zeroed one (an interrupt, a crash) says nothing.
+				costUsd: input.costUsd > 0 ? input.costUsd : current.costUsd,
 				lastTurnId: input.turnId ?? current.lastTurnId,
 				// A foreground sub-agent blocks the turn's tool call, so the turn's end is its end too.
 				subagents: current.subagents.filter((subagent) => subagent.isBackground),
 				compactingSince: null,
 			}));
-			// Work another session asked for: its reply goes back, or to the follow-up that cut it (read
-			// before a held switch takes the queue's head).
-			const followUp = ended.sessions[input.ref]?.queue[0];
-			const repaid =
-				session.replyOwed && isCutOff && followUp && !followUp.replyTo
-					? withoutEffects(carryReplyOwed(ended, input.ref, session.replyOwed))
-					: settleReplyBack(session, ended, input.text, stamped);
 			// The work a held switch asked about is over: what it wanted goes next, ahead of the queue.
-			const switched = moveHeldRedirectAhead(repaid.state, input.ref, stamped);
+			const switched = moveHeldRedirectAhead(ended, input.ref, stamped);
 			const dispatched = dispatchQueueHead(switched, input.ref, stamped);
 
 			return {
 				state: dispatched.state,
-				effects: [...effects, ...repaid.effects, ...dispatched.effects],
+				effects: [...effects, ...dispatched.effects],
 			};
 		}
 
@@ -1185,6 +1183,35 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 				? withoutEffects(state)
 				: withoutEffects({ ...state, onboarded: input.onboarded });
 
+		case 'task_add':
+		case 'task_start':
+		case 'task_stop':
+		case 'task_close':
+		case 'task_hand':
+		case 'task_reopen':
+		case 'task_set_status':
+		case 'tool_run':
+		case 'tool_add':
+		case 'tool_set':
+		case 'tool_rm':
+		case 'dismiss_upgrade_notice':
+			return reduceTaskAction(state, input, stamped);
+		case 'tools':
+			return withoutEffects({ ...state, tools: input.tools });
+		case 'upgrade_notice':
+			return withoutEffects({ ...state, upgradeNotice: input.text });
+		case 'crew_task_done':
+			return reduceCrewTaskDone(state, input, stamped);
+		// Delivered from the listing that shows it handed, as every hand-over is.
+		case 'task_handed':
+			return { state, effects: [{ type: 'refresh_worktrees' }] };
+		case 'hands_loaded':
+			return reduceHandsLoaded(state, input, stamped);
+		case 'task_released':
+			return reduceTaskReleased(state, input, stamped);
+		case 'task_start_refused':
+			return reduceTaskStartRefused(state, input, stamped);
+
 		// followSends (sends.ts) owns these.
 		case 'offer_switch':
 		case 'switch_offer_closed':
@@ -1203,10 +1230,6 @@ export const reduce = (state: State, stamped: Stamped): ReducerResult => {
 
 	return {
 		...result,
-		state: settleLeftQueues(
-			before,
-			reconcileGroups(before, settleMeanwhile(before, result.state, stamped.input)),
-			stamped.at,
-		),
+		state: reconcileGroups(before, settleMeanwhile(before, result.state, stamped.input)),
 	};
 };

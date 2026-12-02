@@ -251,7 +251,7 @@ describe('Kernel', () => {
 					view: 'store-front/main',
 					needs: 'checkout-api/main',
 					alert: {
-						text: 'checkout api, main asks: deploy the fix to staging?',
+						text: 'checkout api main asks: deploy the fix to staging?',
 						secondsAgo: 5,
 						ref: 'checkout-api/main',
 					},
@@ -1022,7 +1022,7 @@ describe('Kernel', () => {
 				spoken: [
 					{
 						id: 's',
-						text: 'store front, main wants to run git push. Allow?',
+						text: 'store front main wants to run git push. Allow?',
 						source: 'alert' as const,
 						at: 4000,
 						ref: 'store-front/main',
@@ -1050,7 +1050,7 @@ describe('Kernel', () => {
 			await kernel.handle('Yes.', { screen: null });
 
 			expect(probe.prompts[0]).toContain(
-				'Voice OS last asked aloud: "store front, main wants to run git push. Allow?" (about store-front/main, 6s ago)',
+				'Voice OS last asked aloud: "store front main wants to run git push. Allow?" (about store-front/main, 6s ago)',
 			);
 			expect(probe.prompts[0]).toContain('store-front/main (pending, 10s ago, just asked aloud)');
 		});
@@ -1181,7 +1181,7 @@ describe('Kernel', () => {
 				spoken: [
 					{
 						id: 's',
-						text: 'store front, main wants to run git push. Allow?',
+						text: 'store front main wants to run git push. Allow?',
 						source: 'alert' as const,
 						at: 4000,
 						ref: 'store-front/main',
@@ -1200,7 +1200,7 @@ describe('Kernel', () => {
 			const message = buildKernelMessage({ state, utterance: 'Yes.', memory: [], now: 10_000 });
 
 			expect(message).toContain(
-				'Voice OS last asked aloud: "store front, main wants to run git push. Allow?" (about store-front/main, 6s ago)',
+				'Voice OS last asked aloud: "store front main wants to run git push. Allow?" (about store-front/main, 6s ago)',
 			);
 			expect(message).toContain('store-front/main (pending, 10s ago, just asked aloud)');
 		});
@@ -1211,7 +1211,7 @@ describe('Kernel', () => {
 				spoken: [
 					{
 						id: 's',
-						text: 'store front, main wants to run git push. Allow?',
+						text: 'store front main wants to run git push. Allow?',
 						source: 'alert' as const,
 						at: 4000,
 						ref: 'store-front/main',

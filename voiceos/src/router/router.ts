@@ -9,7 +9,8 @@ import {
 	type VoiceEntry,
 } from '../shared/protocol.js';
 import { createLogger } from '../log.js';
-import { isActive } from '../shared/active.js';
+import { canRun, isActive } from '../shared/active.js';
+import { isTaskRef } from '../shared/machine-ref.js';
 import { decideDelivery, readSendNowAction } from '../state/delivery.js';
 import { hasQuestionSince } from '../state/asks.js';
 import type { HandsFreeResult } from '../tools/hands-free.js';
@@ -215,9 +216,17 @@ export class UtteranceRouter {
 		const typedTarget = source === 'typed' ? resolveTypedTarget(store.state, trimmedText) : null;
 
 		// Typed or dictated to a session that is not active: kept for it, and Voice OS asks to activate it.
+		// A task is never active, yet runs when written to: its words go straight to it.
 		const writtenTo = typedTarget ?? (source === 'dictated' ? screen : null);
+		const isRunnableTask =
+			writtenTo !== null && isTaskRef(writtenTo) && canRun(store.state, writtenTo);
 
-		if (writtenTo && store.state.sessions[writtenTo] && !isActive(store.state, writtenTo)) {
+		if (
+			writtenTo &&
+			store.state.sessions[writtenTo] &&
+			!isActive(store.state, writtenTo) &&
+			!isRunnableTask
+		) {
 			log.info('words for an inactive session: asked to activate', { source, ref: writtenTo });
 			// Its queue keeps them (nothing starts it); a yes activates it and its start sends them.
 			store.dispatch({

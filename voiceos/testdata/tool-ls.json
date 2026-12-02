@@ -1,0 +1,13 @@
+[
+  {
+    "id": "0a1b2c",
+    "name": "Review PR",
+    "prompt": "Review the open PR and list what to fix.",
+    "last": "task"
+  },
+  {
+    "id": "3d4e5f",
+    "name": "Logs",
+    "prompt": "Read the last hour of logs and say what is wrong."
+  }
+]

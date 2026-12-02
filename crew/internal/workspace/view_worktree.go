@@ -381,7 +381,7 @@ func (v WorktreeView) launch(withEditor bool) tea.Cmd {
 			return errMsg{err}
 		}
 		if len(res.Projects) == 0 {
-			return errMsg{fmt.Errorf("workspace '%s' has no projects", ref)}
+			return errMsg{fmt.Errorf("workstream '%s' has no repos", ref)}
 		}
 		if withEditor {
 			editor := exec.DetectEditor()

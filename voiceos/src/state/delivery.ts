@@ -2,7 +2,6 @@ import {
 	type Action,
 	type Attachment,
 	FOLLOW_UP_MS,
-	type PeerFrom,
 	type QueuedMessage,
 	type Session,
 	type SessionStatus,
@@ -117,8 +116,8 @@ interface FoldIntoTurnParams {
 	attachments: Attachment[] | undefined;
 	stamped: Stamped;
 	isOwed: boolean;
-	// Another session's words keep who they are from and who is owed the reply.
-	peer?: Pick<QueuedMessage, 'from' | 'replyTo'>;
+	// Voice OS's own information keeps its label.
+	info?: string;
 }
 
 const foldIntoTurn = ({
@@ -129,7 +128,7 @@ const foldIntoTurn = ({
 	attachments,
 	stamped,
 	isOwed,
-	peer,
+	info,
 }: FoldIntoTurnParams): ReducerResult =>
 	sendNow({
 		state,
@@ -137,12 +136,11 @@ const foldIntoTurn = ({
 		text,
 		note,
 		attachments,
-		isSpoken: !peer?.from,
+		isSpoken: !info,
 		itemId: stamped.id,
 		at: stamped.at,
 		reportOwed: Boolean(state.sessions[ref]?.reportOwed) || isOwed,
-		...(peer?.from ? { from: peer.from } : {}),
-		...(peer?.replyTo ? { replyTo: peer.replyTo } : {}),
+		...(info ? { info } : {}),
 	});
 
 const queueFollowUp = ({
@@ -267,10 +265,9 @@ export interface DeliverSendParams {
 	ack?: SendAck;
 	// Said to go right now: a running turn is replaced instead of queued behind.
 	isNow?: boolean;
-	// Another session's words (a tell, or work the developer allowed for it), never the developer's.
-	from?: PeerFrom;
-	// The turn that handles these words owes its final text to this session.
-	replyTo?: string;
+	// Voice OS's own information (a task's hand-over, a secret's path), labelled with where it is
+	// from: never the developer's words.
+	info?: string;
 }
 
 const withEffects = (result: ReducerResult, effects: Effect[]): ReducerResult => ({
@@ -299,10 +296,9 @@ const deliverWords = ({
 	shouldStart = true,
 	ack,
 	isNow = false,
-	from,
-	replyTo,
+	info,
 }: DeliverSendParams): ReducerResult => {
-	const peer = { ...(from ? { from } : {}), ...(replyTo ? { replyTo } : {}) };
+	const labelled = info ? { info } : {};
 	// Words that reach the session itself: sent now, cut into the running reply, or queued behind it.
 	const session = state.sessions[ref];
 
@@ -324,7 +320,7 @@ const deliverWords = ({
 				itemId: stamped.id,
 				at: stamped.at,
 				reportOwed: isOwed,
-				...peer,
+				...labelled,
 			}),
 			effects,
 		);
@@ -379,12 +375,12 @@ const deliverWords = ({
 		...(attachments?.length ? { attachments } : {}),
 		...(isSpoken && isStarting ? { isSpoken: true as const } : {}),
 		...(isOwed ? { reportOwed: true as const } : {}),
-		...peer,
+		...labelled,
 	};
 	const queued = updateSession(state, ref, (current) => ({
 		...current,
-		// Another session's words answer nothing the developer was asked.
-		needsUser: from ? current.needsUser : null,
+		// Voice OS's own information answers nothing the developer was asked.
+		needsUser: info ? current.needsUser : null,
 		queue: [...current.queue, queuedMessage],
 	}));
 
@@ -402,8 +398,8 @@ interface ReplaceRunningParams {
 	attachments: Attachment[] | undefined;
 	stamped: Stamped;
 	isOwed: boolean;
-	// Another session's words moved to the front keep who they are from and who is owed the reply.
-	peer?: Pick<QueuedMessage, 'from' | 'replyTo'>;
+	// Voice OS's own information moved to the front keeps its label.
+	info?: string;
 }
 
 export const replaceRunning = ({
@@ -414,7 +410,7 @@ export const replaceRunning = ({
 	attachments,
 	stamped,
 	isOwed,
-	peer,
+	info,
 }: ReplaceRunningParams): ReducerResult => {
 	// The running turn's work is replaced, not added to: it is cut like a follow-up cuts it (never
 	// narrated), and these words go first; whatever else waits keeps its place behind them.
@@ -433,7 +429,7 @@ export const replaceRunning = ({
 			attachments,
 			stamped,
 			isOwed,
-			...(peer ? { peer } : {}),
+			...(info ? { info } : {}),
 		});
 	}
 
@@ -442,8 +438,7 @@ export const replaceRunning = ({
 		text,
 		at: stamped.at,
 		isFollowUp: true,
-		...(peer?.from ? { from: peer.from } : {}),
-		...(peer?.replyTo ? { replyTo: peer.replyTo } : {}),
+		...(info ? { info } : {}),
 		...(note ? { note } : {}),
 		...(attachments?.length ? { attachments } : {}),
 		...(session.reportOwed || isOwed ? { reportOwed: true as const } : {}),
@@ -452,8 +447,8 @@ export const replaceRunning = ({
 	return {
 		state: updateSession(state, ref, (current) => ({
 			...current,
-			// Another session's words answer nothing the developer was asked.
-			needsUser: peer?.from ? current.needsUser : null,
+			// Voice OS's own information answers nothing the developer was asked.
+			needsUser: info ? current.needsUser : null,
 			reportOwed: false,
 			queue: [message, ...current.queue],
 		})),
@@ -578,10 +573,7 @@ const sendFirst = ({ state, ref, message, stamped }: SendFirstParams): ReducerRe
 			attachments: message.attachments,
 			stamped: { ...stamped, id: message.id },
 			isOwed: true,
-			peer: {
-				...(message.from ? { from: message.from } : {}),
-				...(message.replyTo ? { replyTo: message.replyTo } : {}),
-			},
+			...(message.info ? { info: message.info } : {}),
 		});
 	}
 
@@ -621,10 +613,10 @@ export const promoteQueued = ({
 	return sendFirst({ state: rest, ref, message, stamped });
 };
 
-// Voice OS's retries and other sessions' words are not the developer's: never merged into theirs,
+// Voice OS's retries and its own information are not the developer's: never merged into theirs,
 // promoted with theirs or taken back as theirs.
 export const isDevelopersMessage = (message: QueuedMessage): boolean =>
-	!message.isRetry && !message.from;
+	!message.isRetry && !message.info;
 
 // The yes to "Send it now?", spoken or clicked: with more than one of theirs waiting they all go now,
 // as one (as "send it now" by voice does), else the words it was asked about.

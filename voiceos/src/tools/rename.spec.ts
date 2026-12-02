@@ -78,7 +78,7 @@ describe('rename_session', () => {
 		);
 
 		expect(actions).toEqual([{ type: 'rename_session', ref: 'crew/main', name: 'voice os dev' }]);
-		expect(result).toMatchObject({ ok: true, reply: 'Renamed crew, main to voice os dev.' });
+		expect(result).toMatchObject({ ok: true, reply: 'Renamed crew main to voice os dev.' });
 		expect(result.recordAs).toEqual({
 			name: 'rename_session',
 			input: { ref: 'crew/main', name: ' voice os dev ' },
@@ -106,7 +106,7 @@ describe('rename_session', () => {
 		const result = await executeTool('rename_session', { ref: null, name: '' }, tools);
 
 		expect(actions).toEqual([{ type: 'rename_session', ref: 'crew/main', name: '' }]);
-		expect(result.reply).toBe('Cleared the name of crew, main.');
+		expect(result.reply).toBe('Cleared the name of crew main.');
 	});
 
 	it('an empty name for a session with no name → fails, nothing dispatched', async () => {
@@ -114,7 +114,7 @@ describe('rename_session', () => {
 
 		expect(await executeTool('rename_session', { ref: null, name: '' }, tools)).toEqual({
 			ok: false,
-			content: 'crew, main has no name to clear',
+			content: 'crew main has no name to clear',
 		});
 		expect(actions).toEqual([]);
 	});
@@ -167,7 +167,7 @@ describe('rename_session', () => {
 		const result = await executeTool('rename_session', { ref: 'ghost', name: '' }, tools);
 
 		expect(actions).toEqual([{ type: 'rename_session', ref: 'crew/wrk9', name: '' }]);
-		expect(result).toMatchObject({ ok: true, reply: 'Cleared the name of crew, work 9.' });
+		expect(result).toMatchObject({ ok: true, reply: 'Cleared the name of crew work 9.' });
 	});
 
 	it('"rename ghost to spirit" for a session that is gone → renamed by the name', async () => {

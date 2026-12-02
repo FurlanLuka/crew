@@ -1,12 +1,12 @@
 import type {
 	Attachment,
 	Observation,
-	PeerFrom,
 	Session,
 	SessionStatus,
 	Stamped,
 	State,
 	StreamItem,
+	WorktreeInfo,
 } from '../shared/protocol.js';
 import type { Effect, ReducerResult } from './reducer.js';
 import { readShownText } from '../shared/spoken-tags.js';
@@ -14,7 +14,37 @@ import { toSpokenName } from '../shared/spoken.js';
 import { isReachable, readElsewhereMachine, readSessionLabel } from '../shared/machines.js';
 import { canRun } from '../shared/active.js';
 import { readMode, toSdkMode } from '../shared/modes.js';
-import { markDelivered } from './peer-cards.js';
+
+// A session as a worktrees list (or a task of one) first shows it: stopped, nothing said yet.
+export const createSession = (info: WorktreeInfo): Session => ({
+	...info,
+	status: 'stopped',
+	queue: [],
+	stream: [],
+	draft: '',
+	needsUser: null,
+	allowOnce: null,
+	costUsd: 0,
+	error: null,
+	voiceTurnAt: null,
+	isFresh: false,
+	requests: [],
+	subagents: [],
+	subagentRuns: [],
+	peerRuns: [],
+	compactingSince: null,
+	context: null,
+	model: null,
+	reportOwed: false,
+	peerRequestsInTurn: 0,
+	spokenInTurn: [],
+	currentSendId: null,
+	heldLine: null,
+	lineBeforeAsk: null,
+	askedByLine: null,
+	withdrawnAsides: [],
+	lastTurnId: null,
+});
 
 // Withdrawn side questions remembered, so a late answer to one is never said or queued.
 export const WITHDRAWN_KEPT = 20;
@@ -166,10 +196,9 @@ export interface SendNowParams {
 	sendId?: string;
 	// Voice OS's retry of a call the developer allowed once: shown as the approval, not as their words.
 	isApproval?: boolean;
-	// Another session's words: labelled with it on the page, and that session is not told back from this turn.
-	from?: PeerFrom;
-	// This turn's final text goes back to that session (work the developer allowed for it).
-	replyTo?: string;
+	// Voice OS's own information (a task's hand-over, a secret's path), labelled on the page with
+	// where it is from: never the developer's words.
+	info?: string;
 }
 
 // A turn the session began by itself (a background agent reported back) is work under way, though
@@ -189,8 +218,7 @@ export const sendNow = ({
 	reportOwed = false,
 	sendId,
 	isApproval = false,
-	from,
-	replyTo,
+	info,
 }: SendNowParams): ReducerResult => {
 	// The note goes to the worker only: the stream records what the developer said.
 	const next = updateSession(state, ref, (session) =>
@@ -198,13 +226,11 @@ export const sendNow = ({
 			{
 				...session,
 				status: 'running',
-				// Another session's words answer nothing the developer was asked.
-				needsUser: from ? session.needsUser : null,
+				// Voice OS's own information answers nothing the developer was asked.
+				needsUser: info ? session.needsUser : null,
 				voiceTurnAt: isSpoken ? at : null,
 				isFresh: false,
 				reportOwed,
-				turnFrom: from?.ref ?? null,
-				replyOwed: replyTo ?? null,
 				peerRequestsInTurn: 0,
 				spokenInTurn: [],
 				currentSendId: sendId ?? itemId,
@@ -219,14 +245,13 @@ export const sendNow = ({
 				text,
 				...(isApproval ? { isApproval: true as const } : {}),
 				...(attachments?.length ? { attachments } : {}),
-				...(from ? { from: from.label } : {}),
+				...(info ? { from: info } : {}),
 			},
 		),
 	);
 
 	return {
-		// A tell or allowed work reached the session: the asker's card says Delivered.
-		state: markDelivered(next, from),
+		state: next,
 		effects: [
 			{
 				type: 'worker_send',
@@ -245,12 +270,23 @@ export const isWorkerUp = (status: SessionStatus | undefined): boolean =>
 
 // Only an active session (or a setup session, for Set up's chat) runs: words sent to an inactive
 // one wait in its queue until it is activated.
-export const startWorker = (state: State, ref: string): ReducerResult => {
+export const startWorker = (
+	state: State,
+	ref: string,
+	{ isIdle = false }: { isIdle?: boolean } = {},
+): ReducerResult => {
 	if (!canRun(state, ref)) {
 		return withoutEffects(state);
 	}
 
-	const effects: Effect[] = [{ type: 'worker_start', ref, mode: toSdkMode(readMode(state, ref)) }];
+	const effects: Effect[] = [
+		{
+			type: 'worker_start',
+			ref,
+			mode: toSdkMode(readMode(state, ref)),
+			...(isIdle ? { isIdle: true as const } : {}),
+		},
+	];
 
 	return {
 		state: updateSession(state, ref, (session) => ({
@@ -284,8 +320,7 @@ export const dispatchQueueHead = (state: State, ref: string, stamped: Stamped): 
 		reportOwed: head.reportOwed === true,
 		sendId: head.id,
 		isApproval: head.isRetry === true,
-		...(head.from ? { from: head.from } : {}),
-		...(head.replyTo ? { replyTo: head.replyTo } : {}),
+		...(head.info ? { info: head.info } : {}),
 		itemId: `${stamped.id}:q`,
 		at: stamped.at,
 	});

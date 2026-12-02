@@ -38,7 +38,7 @@ func ClaudeTaskFor(res *Resolved) *exec.ClaudeTask {
 // remote-open path passes nil because it only produces a link.
 func EditorRemotePath(res *Resolved, claude *exec.ClaudeTask) (string, error) {
 	if len(res.Projects) == 0 {
-		return "", fmt.Errorf("workspace '%s' has no projects", res.Ref)
+		return "", fmt.Errorf("workstream '%s' has no repos", res.Ref)
 	}
 	if !res.MultiProject() {
 		return res.Projects[0].Path, nil

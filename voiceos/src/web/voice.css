@@ -273,7 +273,7 @@
 	gap: 8px;
 }
 
-/* Groups: each in its own colour, kept clear of the status dots' green, amber and red. */
+/* Group and avatar colours, kept clear of the status dots' green, amber and red. */
 [data-color="blue"] {
 	--g: #6f9cff;
 }
@@ -527,34 +527,13 @@
 	font: 600 18px var(--sys);
 }
 
-/* Active: one full-width row per session, every row with its own status. */
-.vo-view > .box,
-.vo-list {
+/* A view's boxed list, inset from the page's edges. */
+.vo-view > .box {
 	margin: 16px 24px;
 	border-radius: 12px;
 	overflow: hidden;
 	background: transparent;
 	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
-}
-.vo-row {
-	grid-template-columns: 10px 240px minmax(0, 1fr) 150px;
-	gap: 14px;
-}
-.vo-row .topic {
-	font: 600 14px var(--sys);
-}
-.vo-row .sub .m {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.vo-row > .sub + .sub .m {
-	font: 13px var(--sys);
-	color: var(--label-2);
-}
-.vo-row > .chip,
-.vo-row > .btn {
-	justify-self: end;
 }
 .vo-empty {
 	margin: 24px;
@@ -619,7 +598,6 @@
 	display: grid;
 	gap: 22px;
 }
-.vo-home-main .vo-list,
 .vo-home-main .vo-empty {
 	margin: 0;
 }
@@ -680,77 +658,6 @@
 .vo-say p {
 	margin: 0;
 	color: var(--label);
-}
-.vo-row.waiting {
-	background: var(--crit-fill);
-}
-.vo-row.waiting .topic {
-	color: var(--crit-text);
-}
-.vo-answer {
-	pointer-events: none;
-}
-/* Home with groups: one list per group, always open, its name and ring in the group's colour. */
-.vo-hgroup {
-	display: grid;
-	gap: 8px;
-	min-width: 0;
-}
-.vo-hgroup-head {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-	padding: 0 4px;
-	border: 0;
-	background: none;
-	color: var(--label);
-	text-align: left;
-	font: inherit;
-}
-.vo-hgroup-head b {
-	font: 650 15px var(--sys);
-	color: color-mix(in srgb, var(--g) 75%, #fff);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.vo-hgroup.plain .vo-hgroup-head b {
-	color: var(--label-2);
-}
-.vo-hgroup-swatch {
-	flex: none;
-	width: 10px;
-	height: 10px;
-	border-radius: 3px;
-	background: var(--g);
-}
-.vo-hgroup-count {
-	flex: none;
-	font-size: 13px;
-	color: var(--label-3);
-}
-.vo-hgroup-count.alarm {
-	color: var(--crit-text);
-}
-.vo-hgroup-open {
-	flex: none;
-	margin-left: auto;
-	padding: 3px 10px;
-	border-radius: 12px;
-	font-size: 12.5px;
-	color: color-mix(in srgb, var(--g) 70%, #fff);
-	background: color-mix(in srgb, var(--g) 14%, transparent);
-}
-.vo-hgroup-head:hover .vo-hgroup-open {
-	background: color-mix(in srgb, var(--g) 24%, transparent);
-}
-.vo-hgroup[data-color] .vo-list {
-	background: color-mix(in srgb, var(--g) 5%, transparent);
-	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 32%, transparent);
-}
-.vo-hgroup[data-color] .box-row + .box-row {
-	box-shadow: inset 0 1px 0 color-mix(in srgb, var(--g) 16%, transparent);
 }
 
 /* A machine's page: which machine, what it is, then its plain sessions and worktrees. */
@@ -993,12 +900,6 @@
 }
 
 /* A session: the header, its state row, then the stream beside the panels. */
-.vo-split {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) 360px;
-	align-items: stretch;
-	min-height: 100%;
-}
 .vo-stream {
 	display: grid;
 	/* One column the stream's own width: an auto column grew to the widest line (a long path, a
@@ -1368,17 +1269,6 @@
 	border-bottom: 1px solid var(--hair);
 	font-size: 13px;
 }
-.vo-panel .kv {
-	display: flex;
-	justify-content: space-between;
-	gap: 10px;
-	min-width: 0;
-	color: var(--label-2);
-}
-.vo-panel .kv b {
-	color: #fff;
-	font-weight: 500;
-}
 .vo-panel p {
 	margin: 0;
 }
@@ -1442,53 +1332,7 @@
 	background: rgba(255, 255, 255, 0.08);
 	color: #fff;
 }
-/* Each entry is plain rows like the other panels': no class here may share a name with Set up's
-   (its .reply is the chat's floating composer). */
-.voice-log .entry {
-	display: grid;
-	gap: 2px;
-}
-.voice-log .entry.old {
-	opacity: 0.5;
-}
-.voice-log .row {
-	align-items: baseline;
-}
-.voice-log .said {
-	color: #fff;
-}
-.voice-log .row.c-dim {
-	color: var(--label-3);
-}
-.voice-log .row.c-crit {
-	color: var(--crit-text);
-}
-.elsewhere-row {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	gap: 2px 8px;
-	padding: 4px 0;
-	border: 0;
-	background: none;
-	text-align: left;
-	font-size: 12.5px;
-}
-.elsewhere-row .c-dim {
-	grid-column: 1 / -1;
-}
-.notes-toggle {
-	padding: 0;
-	border: 0;
-	background: none;
-	text-align: left;
-}
-.note,
 .subagent .row {
-	font-size: 12.5px;
-}
-.doc-row {
-	color: #fff;
-	text-decoration: none;
 	font-size: 12.5px;
 }
 
@@ -1644,7 +1488,6 @@
 }
 .sh-cmd,
 .sh-fields,
-.sh-task,
 .sh-plan {
 	margin: 0;
 	padding: 11px 14px;
@@ -1686,12 +1529,6 @@
 .sh-fields dd {
 	margin: 0;
 	color: #fff;
-	overflow-wrap: anywhere;
-}
-.sh-task {
-	color: #fff;
-	font-size: 14px;
-	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 .sh-quote {
@@ -2490,13 +2327,6 @@
 		grid-template-rows: auto auto minmax(0, 1fr);
 		grid-row: -2;
 	}
-	/* The last row by line, not by count: with no state row the split would take its auto row and
-	   end where its taller column does. */
-	.vo-session .vo-split {
-		grid-row: -2;
-		min-height: 0;
-		height: 100%;
-	}
 	.vo-session .vo-stream {
 		min-height: 0;
 		overflow-y: auto;
@@ -2520,10 +2350,6 @@
 
 /* Phone: one column, the page scrolls, every bar stays inside the screen. */
 @media (max-width: 860px) {
-	/* The header itself opens the group: the pill would cut the name short. */
-	.vo-hgroup-open {
-		display: none;
-	}
 	.vo-top {
 		padding-left: 14px;
 		padding-right: 8px;
@@ -2535,9 +2361,6 @@
 	.model-wrap,
 	.mode-wrap {
 		display: none;
-	}
-	.vo-split {
-		grid-template-columns: minmax(0, 1fr);
 	}
 	.vo-stream {
 		padding: 16px;
@@ -2572,31 +2395,8 @@
 		padding-right: 16px;
 	}
 	.vo-view > .box,
-	.vo-list,
 	.vo-empty {
 		margin-inline: 16px;
-	}
-	.vo-row {
-		grid-template-columns: 10px minmax(0, 1fr) auto;
-		row-gap: 6px;
-	}
-	.vo-row > .dot,
-	.vo-row > .chip {
-		grid-row: 1;
-	}
-	.vo-row > .chip {
-		grid-column: 3;
-	}
-	.vo-row > .dot + .sub {
-		grid-row: 1;
-		grid-column: 2;
-	}
-	.vo-row > .sub + .sub {
-		grid-column: 2 / 4;
-		grid-row: 2;
-	}
-	.vo-row .sub .m {
-		white-space: normal;
 	}
 	.box-row .row-actions {
 		flex-wrap: wrap;

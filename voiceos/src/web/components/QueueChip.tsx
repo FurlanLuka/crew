@@ -13,9 +13,7 @@ interface QueueChipProps {
 
 // Another session's tell waits in the queue too: the chip says so, since the rows are folded away.
 export const describePeers = (session: Session): string | null => {
-	const labels = [
-		...new Set(session.queue.flatMap((item) => (item.from ? [item.from.label] : []))),
-	];
+	const labels = [...new Set(session.queue.flatMap((item) => (item.info ? [item.info] : [])))];
 
 	return labels.length > 0 ? labels.join(', ') : null;
 };

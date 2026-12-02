@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -74,5 +75,36 @@ func TestCountLines(t *testing.T) {
 	}
 	if got := countLines(""); got != 0 {
 		t.Errorf("empty = %d", got)
+	}
+}
+
+// A workstream whose cost cannot be read is listed as unknown, never left
+// out of the dry run of a removal that still takes it.
+func TestWorkspaceRemovalCost_ListsAnUnreadableWorkstream(t *testing.T) {
+	main, other := taskStream(t)
+	addTask(t, other, "open")
+	prev := worktreeCost
+	worktreeCost = func(ref Ref) (RemovalCost, error) {
+		if ref == other {
+			return RemovalCost{}, errors.New("cannot read it")
+		}
+		return prev(ref)
+	}
+	t.Cleanup(func() { worktreeCost = prev })
+	cost, err := WorkspaceRemovalCost("ws")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var unknown, known int
+	for _, c := range cost.Checkouts {
+		switch {
+		case c.Ref == other.String() && c.Unknown == "cannot read it":
+			unknown++
+		case c.Ref == main.String():
+			known++
+		}
+	}
+	if unknown != 1 || known != 2 || !cost.Last || cost.Tasks != 1 {
+		t.Errorf("%+v", cost)
 	}
 }
