@@ -367,9 +367,27 @@ func ParseDebugNotes(data []byte) []DebugNote {
 			continue
 		}
 		note.N = n
-		notes = append(notes, note)
+		notes = append(notes, withEmptyLists(note))
 	}
 	return notes
+}
+
+// withEmptyLists: a note written since voice went has no heardHere or spoken,
+// and --json says [] for a list, never null. Pure.
+func withEmptyLists(note DebugNote) DebugNote {
+	if note.HeardHere == nil {
+		note.HeardHere = []HeardLine{}
+	}
+	if note.Sessions == nil {
+		note.Sessions = []SessionSnapshot{}
+	}
+	if note.Asks == nil {
+		note.Asks = []AskSnapshot{}
+	}
+	if note.Spoken == nil {
+		note.Spoken = []SpokenLine{}
+	}
+	return note
 }
 
 // FindDebugNote is note n as crew server debug-notes numbered it. Pure.
