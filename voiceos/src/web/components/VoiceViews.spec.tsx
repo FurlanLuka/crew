@@ -1,5 +1,5 @@
-// Voice OS's views, drawn from a state: Activate, Settings, the moments row, the ask dock and the
-// state row.
+// Voice OS's views, drawn from a state: Activate, Settings, the machines notice, the ask dock and
+// the state row.
 import { describe, expect, it } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PendingAsk, State } from '../../shared/protocol.js';
@@ -10,7 +10,7 @@ import { listRecentFolders, NewSessionDialog } from './NewSessionDialog.js';
 import { Cockpit } from './Cockpit.js';
 import { DevLogsDialog, isErrorLine } from './DevLogsDialog.js';
 import { DevPanel } from './DevPanel.js';
-import { MomentsRow } from './MomentsRow.js';
+import { MachineNotice } from './MachineNotice.js';
 import { SessionStateRow } from './SessionStateRow.js';
 import { Settings } from './Settings.js';
 
@@ -356,63 +356,45 @@ describe('New session dialog', () => {
 
 describe('Settings', () => {
 	const render = (state: State) =>
-		renderToStaticMarkup(
-			<Settings
-				state={state}
-				dispatch={noop}
-				listenMode="hands-free"
-				onListenMode={noop}
-				onSetUpMachine={noop}
-			/>,
-		);
+		renderToStaticMarkup(<Settings state={state} dispatch={noop} onSetUpMachine={noop} />);
 
-	it('the four listening modes, the chosen one pressed; no language list (Soniox detects it)', () => {
+	it('nothing of voice: no listening modes, no voice or spoken-reply switch', () => {
 		const html = render(createState());
 
-		for (const name of ['Push to talk', 'On demand', 'Hands-free', 'Dictation']) {
-			expect(html).toContain(name);
+		for (const name of ['Push to talk', 'Hands-free', 'Mute voice', 'Spoken replies']) {
+			expect(html).not.toContain(name);
 		}
-
-		expect(html).toMatch(/aria-pressed="true"><b>Hands-free<\/b>/);
-		expect(html).not.toContain('Languages you speak');
 	});
 
-	it('a missing key → red with Add; a set one → Replace', () => {
-		const html = render(
-			createState({ setup: { missing: ['/home/dev/.config/crew-voiceos/anthropic.key'] } }),
+	it('the one key is Soniox, for dictation: missing → red with Add; set → Replace', () => {
+		const missing = render(
+			createState({ setup: { missing: ['/home/dev/.config/crew-voiceos/soniox.key'] } }),
 		);
 
-		expect(html).toMatch(/data-key="anthropic"[\s\S]*?dot ask[\s\S]*?Add<\/button>/);
-		expect(html).toMatch(/data-key="soniox"[\s\S]*?dot ok[\s\S]*?Replace<\/button>/);
+		expect(missing).toMatch(/data-key="soniox"[\s\S]*?dot ask[\s\S]*?Add<\/button>/);
+		expect(missing).toContain('dictation');
+		expect(missing).not.toContain('data-key="anthropic"');
+		expect(render(createState())).toMatch(
+			/data-key="soniox"[\s\S]*?dot ok[\s\S]*?Replace<\/button>/,
+		);
 	});
 
-	it('Discord not set up → the four steps; set up → connected with Turn off', () => {
-		expect(render(createState())).toContain('crew server discord setup');
-		expect(
-			render(
-				createState({
-					discord: {
-						isConnected: true,
-						isOwnerIn: false,
-						isHearing: true,
-						channelName: 'Voice OS',
-						mode: 'hands-free',
-					},
-				}),
-			),
-		).toContain('Turn off');
-	});
-
-	it('a side menu to every section; Voice says whether it is on, with its one button', () => {
+	it("Discord is for posting: read from crew's discord status, checking until it answers", () => {
 		const html = render(createState());
 
-		for (const name of ['Listening', 'Voice', 'Keys', 'Discord', 'Names', 'Machines']) {
+		expect(html).toContain('Sessions post messages and files to your Discord');
+		expect(html).toContain('<b>Checking</b>');
+	});
+
+	it('a side menu to every section', () => {
+		const html = render(createState());
+
+		for (const name of ['Your phone', 'Keys', 'Discord', 'Names', 'Machines', 'Opening crew']) {
 			expect(html).toContain(`>${name}</button>`);
 		}
 
-		expect(html).toContain('<b>Voice is on</b>');
-		expect(html).toContain('>Mute voice</button>');
-		expect(render(createState({ voiceOff: true }))).toContain('>Turn voice on</button>');
+		expect(html).not.toContain('>Listening</button>');
+		expect(html).not.toContain('>Voice</button>');
 	});
 
 	it('names, and the machines with how they are reached', () => {
@@ -424,23 +406,22 @@ describe('Settings', () => {
 	});
 });
 
-describe('MomentsRow', () => {
-	it('a switch offer → its words, what to say, and the answers as buttons', () => {
+describe('MachineNotice', () => {
+	it('a change to the machines that failed → its words, with a ✕ that dismisses it', () => {
 		const html = renderToStaticMarkup(
-			<MomentsRow
-				state={createState({ switchOffer: { ref: 'checkout-api/main', at: 1 } })}
+			<MachineNotice
+				state={createState({ machineNotice: 'That change to your machines was not saved: busy.' })}
 				dispatch={noop}
 			/>,
 		);
 
-		expect(html).toContain('Sent to checkout-api/main. Switch there?');
-		expect(html).toContain('say yes, or keep talking');
-		expect(html).toContain('>Switch</button>');
-		expect(html).toContain('>Stay here</button>');
+		expect(html).toContain('role="alert"');
+		expect(html).toContain('That change to your machines was not saved: busy.');
+		expect(html).toContain('aria-label="Dismiss"');
 	});
 
-	it('nothing asked → nothing drawn', () =>
-		expect(renderToStaticMarkup(<MomentsRow state={createState()} dispatch={noop} />)).toBe(''));
+	it('nothing went wrong → nothing drawn', () =>
+		expect(renderToStaticMarkup(<MachineNotice state={createState()} dispatch={noop} />)).toBe(''));
 });
 
 const QUESTION: PendingAsk = {
@@ -459,7 +440,7 @@ const QUESTION: PendingAsk = {
 };
 
 describe('SessionStateRow', () => {
-	it('an open ask → no row: it is docked above the voice bar', () =>
+	it('an open ask → no row: it is docked above the bar', () =>
 		expect(
 			renderToStaticMarkup(
 				<SessionStateRow

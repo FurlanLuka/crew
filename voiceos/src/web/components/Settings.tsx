@@ -310,11 +310,7 @@ const SECTIONS = [
 	{ id: 'vs-opening', title: 'Opening crew' },
 ] as const;
 
-export const Settings = ({
-	state,
-	dispatch,
-	onSetUpMachine,
-}: SettingsProps) => {
+export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => {
 	const [isAlwaysVoice, setIsAlwaysVoice] = useState(readAlwaysVoice);
 	const [shown, setShown] = useState<string>(SECTIONS[0].id);
 

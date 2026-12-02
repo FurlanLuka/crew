@@ -167,11 +167,7 @@ export const PhoneBar = ({ state, dictation, keptDictation, send }: PhoneBarProp
 	);
 
 	const isTall = isShowingWords || draft.includes('\n');
-	const fieldClass = [
-		'vo-field composer mbar',
-		isDictating ? 'hot' : '',
-		isTall ? 'tall' : '',
-	]
+	const fieldClass = ['vo-field composer mbar', isDictating ? 'hot' : '', isTall ? 'tall' : '']
 		.filter(Boolean)
 		.join(' ');
 

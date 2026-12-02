@@ -2,134 +2,98 @@ import { describe, expect, it } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PendingAsk, Session, State } from '../../shared/protocol.js';
 import { createInitialState, createSession } from '../../state/reducer.js';
-import type { VoiceInput } from '../use-voice-input.js';
+import type { Dictation } from '../use-dictation.js';
 import { BottomBar } from './BottomBar.js';
 
-const voice: VoiceInput = {
-	listenMode: 'push',
-	chooseMode: () => undefined,
+const idle: Dictation = {
+	isAvailable: true,
 	micStatus: 'idle',
 	isDictating: false,
-	dictationStartedAt: null,
+	startedAt: null,
+	liveWords: null,
 	isDiscardArmed: false,
-	handleTalkStart: async () => undefined,
-	handleTalkStop: () => undefined,
-	handleDiscard: () => undefined,
+	start: async () => undefined,
+	stop: () => undefined,
+	discard: () => undefined,
 };
 
-const render = (state: State, input: VoiceInput = voice): string =>
+const render = (state: State, dictation: Dictation = idle): string =>
 	renderToStaticMarkup(
-		<BottomBar
-			state={state}
-			voice={input}
-			isAwake={false}
-			isIgnored={false}
-			keptDictation={null}
-			send={() => undefined}
-		/>,
+		<BottomBar state={state} dictation={dictation} keptDictation={null} send={() => undefined} />,
 	);
-
-const DISCORD = {
-	isConnected: true,
-	isHearing: true,
-	isOwnerIn: true,
-	channelName: 'Voice OS',
-	mode: 'on-demand',
-} as const;
-
-const onDiscord: State = {
-	...createInitialState(),
-	discord: DISCORD,
-	transcript: { text: 'what is checkout doing', isFinal: false, target: null },
-};
 
 const STORE = 'store-front/main';
 
+const onSession = (): State => ({
+	...createInitialState(),
+	view: { kind: 'session', ref: STORE },
+	active: [STORE],
+	order: [STORE],
+	sessions: {
+		[STORE]: createSession({
+			ref: STORE,
+			label: STORE,
+			branch: 'b',
+			cwd: '/w',
+			dirs: [],
+			isPinned: false,
+		}),
+	},
+});
+
 describe('BottomBar', () => {
-	it('docked: the mic, the field with where the words go, and the listening mode by name', () => {
+	it('docked: the box for the session on screen and its mic; nothing of voice', () => {
+		const html = render(onSession());
+
+		expect(html).toContain('aria-label="Type a message"');
+		expect(html).toContain(`placeholder="Message ${STORE}…"`);
+		expect(html).toContain('aria-label="Dictate"');
+		expect(html).not.toContain('vo-route');
+		expect(html).not.toContain('Listening mode');
+		expect(html).not.toContain('Hold to talk');
+	});
+
+	it('off a session → the box says to open one; the mic still dictates into it', () => {
 		const html = render(createInitialState());
 
-		expect(html).toContain('aria-label="Hold to talk"');
-		expect(html).toContain('→ Voice OS');
-		expect(html).toContain('Push to talk');
-		expect(html).toContain('aria-label="Listening mode"');
+		expect(html).toContain('Open a session to write to it');
+		expect(html).toContain('aria-label="Dictate"');
 	});
 
-	it('voice off → "voice" struck where the mic was, the way back on; no mode menu; typing says so', () => {
-		const html = render({ ...createInitialState(), voiceOff: true });
+	it('no Soniox key → the mic is there but disabled, saying why', () => {
+		const html = render(onSession(), { ...idle, isAvailable: false });
 
-		expect(html).toContain('aria-label="Turn voice on"');
-		expect(html).toContain('vo-voice off');
-		expect(html).not.toContain('aria-label="Hold to talk"');
-		expect(html).not.toContain('aria-label="Listening mode"');
-		expect(html).toContain('placeholder="Voice is off · type a command"');
+		expect(html).toContain('aria-label="Dictation needs a Soniox key"');
+		expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Dictation needs a Soniox key"/);
 	});
 
-	it('voice off in the Discord voice channel → still the way back on, no Discord badge', () => {
-		const html = render({ ...onDiscord, voiceOff: true });
-
-		expect(html).toContain('aria-label="Turn voice on"');
-		expect(html).not.toContain('aria-label="Voice via Discord"');
-	});
-
-	it('in the voice channel → a Discord badge, not a mic to press; what is heard in the box', () => {
-		const html = render(onDiscord);
-
-		expect(html).toContain('aria-label="Voice via Discord"');
-		expect(html).not.toContain('aria-label="Hold to talk"');
-		expect(html).toContain('what is checkout doing');
-	});
-
-	it('connected but not in the channel → the page mic as always', () => {
-		const html = render({ ...onDiscord, discord: { ...DISCORD, isOwnerIn: false } });
-
-		expect(html).toContain('aria-label="Hold to talk"');
-		expect(html).not.toContain('Voice via Discord');
-		expect(html).not.toContain('what is checkout doing');
-	});
-
-	it('in the channel but not hearing → said on the badge and in the box, with how to retry', () => {
-		const html = render({
-			...onDiscord,
-			transcript: null,
-			discord: { ...DISCORD, isHearing: false },
+	it('dictating → the live words in the box, read-only, with the clock, Discard and Done; no mic', () => {
+		const html = render(onSession(), {
+			...idle,
+			micStatus: 'live',
+			isDictating: true,
+			startedAt: Date.now(),
+			liveWords: 'ship it, then tell me',
 		});
 
-		expect(html).toContain('aria-label="Voice via Discord, not hearing"');
-		expect(html).toContain('pick a mode to try again');
+		expect(html).toContain('ship it, then tell me</textarea>');
+		expect(html).toContain('readOnly=""');
+		expect(html).toContain('dictation-clock');
+		expect(html).toContain('>Discard</button>');
+		expect(html).toContain('>Done</button>');
+		expect(html).not.toContain('aria-label="Dictate"');
 	});
 
-	it('the last spoken line → a caption over the box: a waveform, "Voice OS", the line', () => {
-		const html = render({
-			...createInitialState(),
-			spoken: [{ id: 's1', text: 'Store front is ready.', source: 'kernel', at: Date.now() }],
-		});
-
-		expect(html).toContain('wave-icon');
-		expect(html).toContain(
-			'<span class="who">Voice OS</span><p class="said">Store front is ready.</p>',
-		);
-		expect(html.indexOf('Store front is ready.')).toBeLessThan(html.indexOf('vo-composer'));
-	});
-
-	it('voice off → the line without the waveform: nothing was played', () =>
+	it('a second Discard while words were heard → it asks first', () =>
 		expect(
-			render({
-				...createInitialState(),
-				voiceOff: true,
-				spoken: [{ id: 's1', text: 'Store front is ready.', source: 'kernel', at: Date.now() }],
+			render(onSession(), {
+				...idle,
+				isDictating: true,
+				startedAt: Date.now(),
+				liveWords: 'a long thought',
+				isDiscardArmed: true,
 			}),
-		).not.toContain('wave-icon'));
-
-	it('a line older than a minute → no caption', () =>
-		expect(
-			render({
-				...createInitialState(),
-				spoken: [
-					{ id: 's1', text: 'Store front is ready.', source: 'kernel', at: Date.now() - 61_000 },
-				],
-			}),
-		).not.toContain('Store front is ready.'));
+		).toContain('>Discard all?</button>'));
 
 	describe('the queue of the session on screen', () => {
 		const withQueue = (patch: Partial<Session> = {}, active: string[] = [STORE]): State => ({
@@ -208,7 +172,7 @@ describe('BottomBar', () => {
 			],
 		};
 
-		it('docked first in the bar, above the spoken line and the mic, with an X to decline it', () => {
+		it('docked first in the bar, above the box, with an X to decline it', () => {
 			const html = render({
 				...createInitialState(),
 				view: { kind: 'session', ref: 'store-front/main' },
@@ -219,24 +183,6 @@ describe('BottomBar', () => {
 			expect(html.indexOf('aria-label="question"')).toBeLessThan(html.indexOf('vo-composer'));
 			expect(html).toContain('A column on orders');
 			expect(html).toContain('aria-label="Decline the question"');
-		});
-
-		it('docked on screen → the box still says it answers, without the alarm: the sheet is the alarm', () => {
-			const html = render({
-				...createInitialState(),
-				view: { kind: 'session', ref: 'store-front/main' },
-				asks: [question],
-			});
-
-			expect(html).toContain('answering store-front/main');
-			expect(html).not.toContain('alarm');
-		});
-
-		it('off its screen (Home) → the box answers it, in red: nothing docked says so', () => {
-			const html = render({ ...createInitialState(), view: { kind: 'active' }, asks: [question] });
-
-			expect(html).not.toContain('aria-label="question"');
-			expect(html).toContain('vo-route route alarm');
 		});
 
 		it('a blocked call and a question together → the blocked one first, both above the box', () => {

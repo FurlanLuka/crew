@@ -261,7 +261,10 @@ export const reduceMachine = (
 
 			return queued.length > 0
 				? {
-						state: { ...dropped, machineNotice: `Removed ${machine.name}. Messages waiting for it were dropped.` },
+						state: {
+							...dropped,
+							machineNotice: `Removed ${machine.name}. Messages waiting for it were dropped.`,
+						},
 						effects: removed.effects,
 					}
 				: { state: dropped, effects: removed.effects };

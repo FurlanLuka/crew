@@ -162,7 +162,6 @@ describe('readLastLine', () => {
 		expect(lastLineOf(createTestSession())).toContain('activate store/main'));
 });
 
-
 const createTestMachine = (status: MachineStatus): Machine => ({
 	id: 'vm1',
 	host: 'vm1',

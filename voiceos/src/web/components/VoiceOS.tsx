@@ -250,12 +250,7 @@ export const VoiceOS = ({
 					<ActiveView state={state} dispatch={dispatch} onNewWorkstream={onNewWorkstream} />
 				)}
 			</main>
-			<BottomBar
-				state={state}
-				dictation={dictation}
-				keptDictation={keptDictation}
-				send={send}
-			/>
+			<BottomBar state={state} dictation={dictation} keptDictation={keptDictation} send={send} />
 			{dialogs}
 		</div>
 	);

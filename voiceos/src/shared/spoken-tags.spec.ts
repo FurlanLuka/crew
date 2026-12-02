@@ -48,7 +48,6 @@ describe('stripping', () => {
 			'Use a < b, or <spoken> in prose.',
 		);
 	});
-
 });
 
 describe('readShownDraft', () => {

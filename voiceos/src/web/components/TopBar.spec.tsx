@@ -34,14 +34,6 @@ const render = (state: State): string =>
 		/>,
 	);
 
-const DISCORD = {
-	isConnected: true,
-	isHearing: true,
-	isOwnerIn: true,
-	channelName: 'Voice OS',
-	mode: 'hands-free',
-} as const;
-
 describe('TopBar', () => {
 	it('the crew mark, Home with its count, one tab per active session, then New; never an inactive one', () => {
 		const html = render(
@@ -102,20 +94,12 @@ describe('TopBar', () => {
 			render({ ...withSessions([]), limits: { sevenDay: 34, fiveHour: 12, resetsAt: null } }),
 		).toContain('34% · 12%'));
 
-	it('the owner in the voice channel → "Voice via Discord" with its name', () =>
-		expect(render({ ...withSessions([]), discord: DISCORD })).toContain(
-			'Voice via Discord · Voice OS',
-		));
+	it('nothing of voice on the right: no voice toggle, no Discord pill', () => {
+		const html = render(withSessions([]));
 
-	it('the bot connected, the owner elsewhere → no pill', () =>
-		expect(
-			render({ ...withSessions([]), discord: { ...DISCORD, isOwnerIn: false } }),
-		).not.toContain('Voice via Discord'));
-
-	it('in the channel but not hearing → the pill says so', () =>
-		expect(render({ ...withSessions([]), discord: { ...DISCORD, isHearing: false } })).toContain(
-			'Voice via Discord · Voice OS · not hearing',
-		));
+		expect(html).not.toContain('vo-voice');
+		expect(html).not.toContain('Voice via Discord');
+	});
 });
 
 describe('moving a tab', () => {

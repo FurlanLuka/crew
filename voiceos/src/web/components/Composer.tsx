@@ -91,13 +91,7 @@ const MicButton = ({ dictation }: MicButtonProps) => {
 	);
 };
 
-export const Composer = ({
-	state,
-	dictation,
-	keptDictation,
-	attachments,
-	send,
-}: ComposerProps) => {
+export const Composer = ({ state, dictation, keptDictation, attachments, send }: ComposerProps) => {
 	const [draft, setDraft] = useState('');
 	// Enter pressed while a file still uploads: sent once it is in, so the words take it along.
 	const [isHeld, setIsHeld] = useState(false);
