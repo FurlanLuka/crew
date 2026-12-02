@@ -3,8 +3,8 @@
 So far everything ran on one computer. This tutorial adds a second one, a Linux VM I call the
 Build box, reached as `dev@store-vm`. Once it's added, the crew on my laptop (the **main**) drives
 it: I set up the store there from my laptop's Set up page, its Claude Code sessions show up in
-Voice OS next to the local ones, and I talk to them the same way. The VM itself runs no page, no
-keys and no voice. It only runs the sessions and the dev servers.
+Voice OS next to the local ones, and I work with them the same way. The VM itself runs no page and
+no keys. It only runs the sessions and the dev servers.
 
 Any machine you can SSH into works, a cloud VM, a box under your desk or a second laptop. It
 assumes you went through [the first tutorial](1-install-and-first-worktree.md) and
@@ -101,8 +101,8 @@ top left with **This Mac** in it. Open it and pick **Add a machine…** at the b
 
 ![The machine picker open: This Mac, Build box, Connection, Settings and Add a machine…](../images/tutorials/machine-picker.png)
 
-Fill in the **SSH address** (`store-vm`, or `dev@store-vm`) and a **Name**. The name is what you
-call it, out loud too, so I pick something I'd say: Build box.
+Fill in the **SSH address** (`store-vm`, or `dev@store-vm`) and a **Name**. The name is what the
+page shows, so I pick something I'll recognise: Build box.
 
 ![The Add a machine page in Set up: a note to install crew and run crew server remote on that machine first, the SSH address field with dev@store-vm, the Name field with Build box, and the Connect with Claude and Connect without Claude buttons](../images/tutorials/add-machine.png)
 
@@ -154,13 +154,11 @@ name. Once it's active the row says so and the button turns into **Open**.
 
 ![Build box's page in Voice OS: connected at dev@store-vm, Open in Set up and New session on Build box, its plain sessions, and the VM's store/main, active with Open](../images/voice-os/machine.png)
 
-Talking to it works the same as before. If the same workstream exists on both machines, the name means
-the one on the machine you're looking at, and you name the machine to reach the other ("store main
-on Build box, run the tests"). Its dev servers are the VM's own, so their links are the VM's
+Writing to it works the same as before: open its session and type. Its dev servers are the VM's own, so their links are the VM's
 addresses. [The next tutorial](4-from-anywhere.md) is about reaching those.
 
 When the link drops, the sessions on the VM keep working. The machine shows as out of reach, what
-you say to it waits, and when it's back you hear one line about what happened meanwhile.
+you send it waits, and it goes when the link is back.
 
 ## Updates
 
@@ -212,4 +210,4 @@ its page is the quickest way to find out what else is wrong there.
 Everything on these pages is also a crew command, listed in [every command](../commands.md).
 
 Next: [From anywhere](4-from-anywhere.md), for crew's page on another computer or your phone, and
-Voice OS in Discord.
+sessions posting to Discord.

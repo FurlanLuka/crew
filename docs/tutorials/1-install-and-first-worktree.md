@@ -218,7 +218,7 @@ does.
 
 ## Next
 
-[Tutorial 2](2-voice-os.md) opens Voice OS on these workstreams and fixes the search bug by talking
+[Tutorial 2](2-voice-os.md) opens Voice OS on these workstreams and fixes the search bug by writing
 to them. [Set up](../guides/setup.md) has every page in detail, and
 [how crew works](../concepts.md) the model underneath. Every button here is also a crew command,
 listed in [the command reference](../commands.md).

@@ -2,7 +2,7 @@
 
 **Set up** is the half of crew's page where crew is configured: repos, workstreams, machines and
 crew's own settings. Every form runs a `crew` command, so nothing here is out of reach
-of the terminal (or of an agent). The other half is [Voice OS](voice-os.md), where you talk to the
+of the terminal (or of an agent). The other half is [Voice OS](voice-os.md), where you work with the
 sessions.
 
 The examples use a store: `store-front` (the web app), `store-api`, `checkout-api` and `signals`.
@@ -205,8 +205,8 @@ line, taken from the command it ran — not from what Claude says about it.
 
 It is drawn with the same pieces as a session in Voice OS: its steps, the reply as it arrives (with
 a caret), a bar while it compacts its context, and the sub-agents it has running. What it waits on
-is docked at the foot of the card, right above where you type, as Voice OS docks it above the voice
-bar: a question with its options as rows, **Something else…** for your own answer and **✕** to
+is docked at the foot of the card, right above where you type, as Voice OS docks it above the
+box: a question with its options as rows, **Something else…** for your own answer and **✕** to
 decline it; a plan to approve or change; a permission as Allow / Always allow … / Deny (or **Deny and
 say why…**); a `/clear` or `/compact` to confirm. Words you send while it works wait in the queue under the ask —
 **▲ now** sends one at once, **✕ cancel** drops it — and go in order when the turn ends; **Stop**
@@ -222,9 +222,8 @@ it until the next workstream is named.
 Type **@** in the box for this machine's workstreams and repos: pick one and its name goes into
 your message, spelled as crew spells it.
 
-It is not part of voice: what you type goes straight to the setup session, never through Voice OS's
-kernel; Voice OS never routes your words to it, speaks for it or shows its questions, and no button
-here has a word to say. On another machine, its chat is that machine's setup session, and its
+It belongs to Set up alone: what you type goes straight to the setup session, it never gets a tab
+in Voice OS, and its questions are answered here. On another machine, its chat is that machine's setup session, and its
 questions are answered the same way.
 
 ## Machines

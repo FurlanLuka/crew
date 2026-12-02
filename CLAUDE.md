@@ -341,8 +341,12 @@ until it restarts.
   without its sign-in token — what a terminal line may print.
 - **Voice OS** — `voiceos/` (Bun/TypeScript, its own README and tests) is crew's server: Home,
   Set up (every config form, each running one crew command, plus a Setup with Claude chat per
-  machine) and Voice OS, the voice and web cockpit — one Claude Code session per worktree, a
-  Haiku kernel routing speech, Soniox for speech in and out. Set up's `--json` reads are
+  machine) and Voice OS, the web cockpit — one Claude Code session per worktree and per task,
+  typed to (or dictated into its box) and answered on the page. Nothing is spoken: sessions still
+  open their messages with `<spoken>` tags (the page shows the tag's text as the message's first
+  line), and the narrator, the status recap and the worded follow-ups are parked in
+  `voiceos/src/announce/` (`createAnnouncer` → `announce(event)`: a session event in, `{text,
+  priority} | null` out), called by nothing yet. Set up's `--json` reads are
   pinned by Go-written goldens in `voiceos/testdata/` (`cmd_golden_test.go`, `-update-golden`;
   `crew-lines.json` is crew's own mutation and refusal lines), and every argv it builds
   (`voiceos/test/fixtures/shared/setup-argv.json`) must walk `help.Root`
@@ -372,12 +376,13 @@ until it restarts.
   effects and prefixes reports, and a reconnect is a snapshot the main reconciles (`remote/resync.ts`),
   never an event replay; unacked effects ride in the next hello. A remote behind the main's release is
   updated by the main (`crew update` over SSH, once per version; never a downgrade). `~/.crew/voiceos/machines.json` is
-  the machine list (`crew server machines`, the page, voice), watched by the running Voice OS.
-  **Discord** (optional): `crew server discord setup` (`cmd_server_discord.go`,
+  the machine list (`crew server machines`, the page), watched by the running Voice OS; what a
+  change could not do is `State.machineNotice`, shown on every screen until dismissed.
+  **Discord** (optional, text only): `crew server discord setup` (`cmd_server_discord.go`,
   `internal/voice/discord.go`) takes only the bot token (stdin), checks it against Discord REST
   v10, saves it as `discord.key` beside the other keys (not in `KeyNames`, so the first `crew
-  server start` never asks) and writes `~/.crew/voiceos/discord.json` (guild, channel, owner) atomically,
-  which the running Voice OS watches; Voice OS reports back in `discord-status.json`.
+  server start` never asks) and writes `~/.crew/voiceos/discord.json` (guild, channel, owner)
+  atomically. Voice OS has no bot of its own any more; only crew posts.
   `crew server discord send` (`discord_send.go`) posts with that token by REST — to `text_channel`
   when one was picked (`--text-channel`, kept across reruns), else the voice channel's own chat
   (`MessagesChannel`); every limit is checked before anything goes. A remote has no token: it stages
@@ -406,21 +411,19 @@ until it restarts.
   it. `listAllowedOrigins` is re-evaluated per check and adds `https://<host>` from it.
   **Phone layout** (`web/phone.ts`, `components/phone/*`): `isPhone` = a `/phone/` path, the server's
   mark, or a viewport ≤ 600 px at load, decided once. `PhoneVoiceOS` swaps only the tree inside
-  `VoiceOS` (voice input, notices and dialogs stay): `PhoneTopBar`, Home = `PhoneHome` (a grouped
+  `VoiceOS` (dictation, notices and dialogs stay): `PhoneTopBar`, Home = `PhoneHome` (a grouped
   list, `describePhoneCard`), each screen a `.ph-screen` that slides by depth (`phone-nav.ts`: one back
   rule, `parentView`), swiped back from the left edge in the installed iPhone app (`use-swipe-back.ts`: Home drawn underneath, hidden, whenever the swipe is armed; one transform and one opacity write per frame) and
   popped by the browser's back through one history entry (`use-phone-history.ts`), moved at once
   before the server answers (`use-phone-pending.ts`: each unanswered `switch_view` queued in order,
   any other server view wins, 3 s timeout), sized to the
-  visual viewport (`use-phone-viewport.ts`: height and offset, `data-keyboard` when it is up); a phone's audio session is `play-and-record`
-  (`audio-session.ts`) and the speech player wakes or remakes its context, logging under `speech`,
+  visual viewport (`use-phone-viewport.ts`: height and offset, `data-keyboard` when it is up),
   `PhoneSession` (`AskDock`/`DenialSheet` as the stream's last children, `PhoneQueue`'s "N queued"
   row and sheet under it), `PhoneMore` (⋯, built on
-  `SessionExtras`, shared with `Cockpit`), `PhoneBar` (mode sheet left; words or a box in the
-  middle; hold mic for push, send for dictation and text, nothing for the always-listening modes),
-  `InstallGuide` (a `/phone/` link not standalone: iOS steps or Android's install prompt). The
-  `text` input mode (`INPUT_MODES`, "Text only") has no mic or stream, and a server `listen_off`
-  leaves it alone. `phone.css` is scoped under `.vo.phone`. Settings → Your phone
+  `SessionExtras`, shared with `Cockpit`), `PhoneBar` (one field: the box in the middle, send for
+  what is typed or the mic to dictate on the right; a dictation shows its live words with Discard
+  and Done; no box off a session), `InstallGuide` (a `/phone/` link not standalone: iOS steps or
+  Android's install prompt). `phone.css` is scoped under `.vo.phone`. Settings → Your phone
   (`YourPhone.tsx`, `your-phone.ts`) is the QR code, the Tailscale checklist and Revoke, each a
   crew command.
   **Queries** (`cmd_server_query.go`, `internal/voice/query*.go`, `remote_query.go`): `crew server
@@ -435,49 +438,42 @@ until it restarts.
   relays its stdout, stderr and code verbatim; with no main, logs fall back to its own files and
   notes fail. `main` is a reserved machine id. The notes key rule (`ToNotesKey`) and the socket
   lines are pinned by `voiceos/test/fixtures/shared/`.
-  **Conversations:** words go to the session on screen, or to a session named in them — never
-  guessed (a `send_to` whose session is not named in the words is forwarded to the screen in code,
-  and the judge's `spoken_to` tells speaking to a named one from mentioning it:
-  `tools/send-guard.ts`). State keeps a five-view `viewHistory` for "go
-  back", a `switchOffer` ("Sent to checkout. Switch there?", or the meanwhile line about one
-  session), a `targetAsk` ("For checkout?" for words that only mention it) and a `meanwhile` list of
-  other sessions' updates said together once it is quiet — how an off-screen session's long
-  answer is heard; `voiceos/test/support/conversation.ts` runs whole spoken
-  conversations (real store, kernel with a scripted model, router, voice) for the tests. Its keys
-  live in `~/.config/crew-voiceos/*.key` (0600), never in the environment: the page asks for
-  them, `crew server keys set` takes one on stdin, and `crew server start` at a tty asks for
-  missing ones — each checked (`CheckKey`: 401/403 is a rejection, anything
-  else saves with a warning). Its prompt evals cost money: never in CI, run locally when asked —
-  the `voiceos-evals` project skill (`.claude/skills/voiceos-evals/`) has the suites, commands,
-  costs and rules; the `route` suite is classification-only and never part of `all`.
-  **Any language:** a guard that reads what the developer means asks the judge
-  (`voiceos/src/judge/`, one narrow Haiku question, `unclear` on timeout = the safe side), never an
-  English regex; the speech layer (stop words, "end of turn", the wake word) stays English.
+  **Typed words and dictation:** typed text goes to the session on screen and nowhere else
+  (`router/router.ts`, `routeTyped`; off a session's screen it is dropped and logged). "By the
+  way"/"btw" to a working or blocked session asks aside (`state/delivery.ts`, `decideDelivery`);
+  words to a session waiting on a question, plan or permission answer it (`state/asks.ts`,
+  `answerInWords`). **Dictation** is speech-to-text only (`speech/voice-in.ts`, Soniox through
+  `speech/stt.ts`, no `language_hints`): the composer's mic (or the phone bar's) sends `ptt_start`,
+  partial words ride in `state.transcript`, `ptt_stop` sends the final words to that tab alone as
+  `dictation_kept`, appended to its box verbatim (`web/dictation.ts`, `appendDictation`;
+  `web/use-dictation.ts`) — nothing heard is ever sent to a session; `ptt_cancel` throws it away.
+  Its one key lives in `~/.config/crew-voiceos/soniox.key` (0600), never in the environment
+  (`anthropic.key` is still read, for the parked announcer): the page asks for it, `crew server
+  keys set` takes one on stdin, and `crew server start` at a tty asks for missing ones — each
+  checked (`CheckKey`: 401/403 is a rejection, anything else saves with a warning). Without it the
+  mic is disabled and everything else works. The narrator eval (the one suite left, for the parked
+  announcer) costs money: never in CI, run locally when asked — the `voiceos-evals` project skill
+  (`.claude/skills/voiceos-evals/`) has the command, cost and rules.
   **Active sessions and names** are Voice OS's own preferences, with no crew command. Only an
-  active session exists for voice: its Claude runs and it is in the kernel's turn; an inactive one
-  has no process, says nothing (gates in `speech/connect.ts`, `dev/watch.ts`, the reconnect
-  recap, `addMeanwhile`) and is browsed and activated on the page. `shared/active.ts` is the one
-  reading of `state.active` outside the reducer and its persistence: `isActive` (what voice says
-  and hears — never a setup session, this Mac's `setup` or a remote's `vm1:setup`: those live in
-  Set up's chat, never spoken to), `canRun` (what may have a running Claude — an active session or
-  any machine's setup session; only the lifecycle sites ask it: `startWorker` in
-  `state/helpers.ts` refuses a ref it rejects — every implicit start: send, "now", reconnect —
-  and start, stop, resync and delivery go by it), `listActiveRefs` (the active set in the
-  developer's order, setup sessions never in it). `state/active.ts` reduces
-  `activate` ("Activated X. Switch there?" by voice, silent from the page), `deactivate` (out of
-  the set first, then `stopWorker` — the machine-removal clean-up; "X is working. Deactivate
-  anyway?" first) and `active_loaded` (starts actives present and stopped); `machine_resynced`
-  (`state/machines.ts`) runs `matchMachine` on every connect: active+stopped starts,
-  inactive+running stops ("Stopped N sessions on X that aren't active"). Words to an inactive
-  session wait in its queue (nothing starts it) behind `switchOffer` kind `activate` ("X isn't
-  active. Activate it?"); activating starts it and its start sends them; a remote's setup session runs for its own Set up
-  chat, never replaced by the main's. Kernel tools
-  `activate`, `deactivate`, `list_sessions` (counts first) are Voice OS commands even on a
-  session's screen; "Voice OS, …" always reaches the kernel. `state.names` (full ref → name,
-  unique; an empty name clears). Persisted in `~/.crew/voiceos/active.json` (`pinned.json` read
+  active session's Claude runs; an inactive one has no process, gets no dev fix offer
+  (`dev/watch.ts`) and is browsed and activated on the page. `shared/active.ts` is the one
+  reading of `state.active` outside the reducer and its persistence: `isActive` (never a setup
+  session, this Mac's `setup` or a remote's `vm1:setup`: those live in Set up's chat), `canRun`
+  (what may have a running Claude — an active session or any machine's setup session; only the
+  lifecycle sites ask it: `startWorker` in `state/helpers.ts` refuses a ref it rejects — every
+  implicit start: send, "now", reconnect — and start, stop, resync and delivery go by it),
+  `listActiveRefs` (the active set in the developer's order, setup sessions never in it).
+  `state/active.ts` reduces `activate`, `deactivate` (out of the set first, then `stopWorker` —
+  the machine-removal clean-up) and `active_loaded` (starts actives present and stopped);
+  `machine_resynced` (`state/machines.ts`) runs `matchMachine` on every connect: active+stopped
+  starts, inactive+running stops. Words typed to an inactive session wait in its queue and the
+  session is activated; its start sends them. An `activate` for a workstream not listed yet is held
+  in `state.pendingActivations` (`PENDING_ACTIVATION_MS`). A remote's setup session runs for its own
+  Set up chat, never replaced by the main's. `state.names` (full ref → name, unique; an empty name
+  clears). Persisted in `~/.crew/voiceos/active.json` (`pinned.json` read
   only when it is missing, then migrated) / `names.json`, the screen in `view.json`. **Groups**
   (`state.groups`, `state.openGroup`, `groups.json` in the 7.x format; `shared/groups.ts` pure,
-  `state/groups.ts`) are the page's alone, never voice's: a membership over the active set (main and
+  `state/groups.ts`) are the page's alone: a membership over the active set (main and
   plain sessions; a task is never active, so never in one), each group one block in `state.active`
   (bar position = its first member), kept so by `reconcileGroups`, which `reduce()` runs after every
   input (members no longer active leave, one left dissolves, the open group closes when a session
@@ -494,26 +490,27 @@ until it restarts.
   setup only): the name stays because it is on the wire to remotes. Each session has a permission
   mode (`State.modes`, `modes.json`, `state/session-modes.ts`; absent = Auto): Auto, Plan, Ask, Skip
   = Claude Code's `auto`/`plan`/`default`/`bypassPermissions` (`shared/modes.ts`), picked by the
-  composer's chip, `/mode`, or the kernel's `set_mode` (Skip by voice asks first, `skip_mode` offer);
+  composer's chip or `/mode` (both a `set_mode` action);
   it rides on `worker_start`, the manager keeps it through the start window, a resync re-sends it,
   an approved plan returns to `beforePlan` (carried on the allow as `setMode`), an allow-once restores
   it, "always" drops `setMode` suggestions, forks never inherit it, and a worker as root refuses Skip
   (`mode_refused`). Setup sessions stay Auto. **Context meter:** the worker reads `getContextUsage({detail:'summary'})` after its init, each
   turn, a finished compaction and a clear (`context_usage` → `Session.context`, cleared by
   `conversation_reset`); the composer's `ContextMeter` shows it and sends `/compact` or `/clear`,
-  which go through the held-command confirm. **Voice off** (`State.voiceOff`, `set_voice_off`, the top bar's
-  struck "voice", `voice-off.json`) is server-wide: no listener or TTS socket, Discord's bot out of
-  its channel (`pause`/`resume`), lines to the page unplayed; distinct from the kernel's `mute`
-  (less chatter). **Speech off** (`State.speechOff`, `set_speech_off`, Settings → Voice, `speech-off.json`)
-  is the listening half kept: every line goes to the page unplayed and unsynthesized (`isSilent` in
-  `voice-out.ts`, the same path voice off takes), the line being spoken is cut (`followSpeechOff`).
+  which go through the held-command confirm. **Slash commands:** the worker lists a session's
+  commands (`commands_listed` → `Session.commands`); the page's "/" menu (`web/slash-commands.ts`,
+  `VOICE_OS_COMMANDS`) adds Voice OS's own, run on the page and never sent to Claude:
+  `/reload-plugins [force]`, `/reload-skills`, `/model`, `/mode`, `/stop`, `/debug <text>` (a
+  `save_debug_note` action: the note plus a snapshot of the page into `logs/debug-notes.jsonl`),
+  `/update` and `/restart` (Set up's `update` and `server_restart` on the main). **Notes** are
+  read-only now: nothing writes them, `notes/` is loaded into `state.notes` and `crew server notes`
+  reads it.
   **Plain sessions** are folder workstreams of the chat project (`workspace/chats.go`:
   `ChatProject`, `AddChat`, `RemoveChat`, `ListChats`): ref `chat/<id>`, `Dir` set, no repos, the
   given name in `Title`. `crew chat add [--dir] [--name]` / `chat rm` / `ls chats` (`cmd_chat.go`)
   keep their 7.x shapes. Voice OS lists each beside the workstreams, `isChat` on the session: no
   crew orientation, no `CREW_REF`, no dev-server reads; the crew name is its given name
-  (`readGivenName`). Made and removed through Set up's door (`chat_add`/`chat_rm`, the kernel's
-  `new_session`/`remove_session` via `runCrewOn`); a new ref's activation is held until it is listed.
+  (`readGivenName`). Made and removed through Set up's door (`chat_add`/`chat_rm`); a new ref's activation is held until it is listed.
   **Sessions asking sessions** (`sessions/session-ask-tools.ts`, `session-ask-fork.ts`, `fork.ts`,
   `peer-paths.ts`, `secrets.ts`, `state/session-asks.ts`): every non-setup session gets an in-process
   MCP server `voiceos` (`ask_session`, `request_secret`, `open_task`, and `search_files` —
@@ -533,7 +530,7 @@ until it restarts.
   into a 0600 temp file under `voiceos/secrets/<ref>/` (gone when the session stops, swept after 24 h);
   only the path reaches the asker. Handed-over files cross machines as `attachment_chunk`s both ways.
 - **Tasks in Voice OS** (`shared/tasks.ts`, `state/tasks.ts`, `sessions/task-run.ts`,
-  `crew/task-effects.ts`, `tools/tasks.ts`): a task's session is `<ref>#<n>` (`splitRef(...).task`, `baseRef` strips
+  `crew/task-effects.ts`): a task's session is `<ref>#<n>` (`splitRef(...).task`, `baseRef` strips
   it before crew calls and dev reads), a `Session` outside `state.order` and the active set;
   `canRun` takes it while its workstream is known. Tasks ride on the worktrees list
   (`WorktreeInfo.tasks`, from `task ls --all --json`, with `root`/`isRepoless` from `ls workstreams
@@ -542,13 +539,10 @@ until it restarts.
   The manager claims (`task start --owner=<pid> --json`) before Claude starts, in the workstream
   folder, with `CREW_TASK`, `maxBudgetUsd` = what is left, SDK hooks WorktreeCreate/Remove → `crew
   task worktree …` and a PreToolUse `refuseInTask` (installs, `crew dev`, obvious writes into the main checkout — a `>`/`>>` into it, `cd` into it, `git -C` it with a writing subcommand —, root — `sudo`, `doas`, `su`, `pkexec`, `run0` — and any command containing the text `CREW_TASK` except the plain reads `echo $CREW_TASK`, `echo "$CREW_TASK"`, `echo ${CREW_TASK}`, `printenv CREW_TASK`; lines it cannot model fall back to a strict reading that refuses any shell with a `-c` after it and `env -S`, while the quote-aware reading reads a shell's `-c` string only after the command word or a launcher (`xargs`, `find -exec`, `env`, `nohup`…); names built by expansion or indirection (`${v}_TASK`, `$'…'`) are out of scope; a nudge, not a boundary, like crew's own `CREW_TASK` refusals — `voiceos/src/sessions/task-shell.ts`), and a PreToolUse `refuseEdit` (`task-edits.ts`: Edit, Write, MultiEdit, NotebookEdit refused when the path resolves — realpath, symlinks, `..` — outside the task's folder, its scratch copy or a repo-less workstream's folder; Claude Code's `plans/` stays writable); each turn writes
-  `--spent-run`, a stop `task stop`. A task added `--fork-main` (`fork_main` on the record: the New task sheet's "Start with the main session's context (summarised)", the kernel's `new_task` `with_main_context`) whose session has no conversation of its own starts from the main session's registry id with `forkSession` (the main's untouched), its first send `/compact` naming the task and its folder (`buildForkCompact`) as a send of its own ahead of the task's words; no main conversation → a fresh start and `FORK_UNAVAILABLE_NOTICE`. The New task sheet has a workstream picker only when no workstream is given (none is on screen). A closed task owing a report to another machine is delivered by
+  `--spent-run`, a stop `task stop`. A task added `--fork-main` (`fork_main` on the record: the New task sheet's "Start with the main session's context (summarised)") whose session has no conversation of its own starts from the main session's registry id with `forkSession` (the main's untouched), its first send `/compact` naming the task and its folder (`buildForkCompact`) as a send of its own ahead of the task's words; no main conversation → a fresh start and `FORK_UNAVAILABLE_NOTICE`. The New task sheet has a workstream picker only when no workstream is given (none is on screen). A closed task owing a report to another machine is delivered by
   the main (`deliverReports`: `task add … --about --about-closed --done` there, then `task set
-  --reported`; `reportsInFlight` and crew's `--about-closed` dedupe keep it once). By voice the
-  kernel's `new_task`, `open_task`, `hand_task`, `close_task`, `run_tool` (`tools/tasks.ts`)
-  dispatch the same `TaskAction`s the page does; the kernel's message lists the screen
-  workstream's open tasks and the tool names. A task on screen is reachable by voice though it
-  is never active (`forward.ts`: words start it).
+  --reported`; `reportsInFlight` and crew's `--about-closed` dedupe keep it once). A task on
+  screen is written to though it is never active (`routeTyped`: words start it).
 - **The 8.0 migration** (`cmd_upgrade.go`, `workspace/schema.go`): `~/.crew/schema.json`
   holds the version; `MigrationPending` = below 8 with old state present. `decideMigration(pending,
   trigger, up)` (pure) runs it at a launch (crew's server or a remote daemon starting, the old
@@ -670,10 +664,9 @@ the runners are done; `l` opens the runner logs (`NewSetupLogsView`).
   generated from the same tree (`help.RenderMarkdown`; `TestCommandsDocIsCurrent` fails when it
   is stale — `UPDATE_DOCS=1 go test ./internal/help -run TestCommandsDocIsCurrent`). The guides
   (`docs/guides/`), `docs/concepts.md`, the README and the plugin files (`agents/crew.md`,
-  `skills/*/SKILL.md`) follow by hand. A change to a Voice OS kernel tool
-  (`voiceos/src/tools/definitions.ts`: a new or renamed tool, new words that reach it, or what it
-  does) updates its section in `docs/guides/voice-os-commands.md` in the same change, examples
-  included; `voiceos/src/tools/definitions.spec.ts` fails when a tool has no section.
+  `skills/*/SKILL.md`) follow by hand. A change to the page's own slash
+  commands (`voiceos/src/web/slash-commands.ts`) updates `docs/guides/voice-os-commands.md` in the
+  same change.
 - **Tab-separated output** for CLI list commands; `--json` everywhere via the global flag
   stripper (`extractFlag` stops at `--` so `crew run … -- child --json` keeps the child's flag).
 - **Bubbletea** for the launch view; arrows/enter/esc; letters as accelerators. Every other

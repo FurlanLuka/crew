@@ -37,7 +37,7 @@ print a note with the new spelling.
 
 ## Tasks and tools
 
-A **task** is `<ref>#<n>`, "task 7" when spoken. It is an agent working beside the main session
+A **task** is `<ref>#<n>`, "task 7" for short. It is an agent working beside the main session
 in a scratch copy of the workstream's repos: a git worktree of each on `task/<id>` from the main
 checkout's HEAD, and nothing else, no `.env`, no install, no ports. Servers and installs belong to
 the main session, so a task session that tries one is refused. When the work is done the task
@@ -225,59 +225,57 @@ workstream it is working on shown beside it. The terminal keeps one interactive 
 
 ## Voice OS
 
-Voice OS is the voice and web cockpit half of crew's page. It holds one main session per
-workstream, and its tasks, runs them through the Claude Agent SDK on your own Claude Code login, and
-puts them in one page you can talk to. [The guide](guides/voice-os.md) is how to use it; this is
+Voice OS is the cockpit half of crew's page. It holds one main session per workstream, and its
+tasks, runs them through the Claude Agent SDK on your own Claude Code login, and puts them in one
+page you type to. [The guide](guides/voice-os.md) is how to use it; this is
 the model underneath.
 
 - **Sessions.** A workstream's main session runs in its checkout, opened with the same
   orientation prompt `crew claude` gets, and an active one resumes where it left off after a
   restart. A task's session (`<ref>#<n>`) runs in the task's scratch copy and is started when
-  you open the task. The setup session (Set up's chat) is neither: it never speaks and is never
-  routed to by voice. Dev servers belong to each workstream's main session.
-- **Kernel and narrator.** Every spoken sentence goes to the **kernel** (a small, fast model
-  with tools), which decides what it is: words for a session, an answer to what a session is
-  waiting on, a switch of view, a note. Anything about the work is forwarded in your words,
-  never acted on by the kernel itself. Sessions write their own short spoken lines; when a
-  reply comes without one, the **narrator** decides what to say and whether the session now
-  waits on you. Both run on your Anthropic API key; speech in and out runs on Soniox.
-- **Permission modes.** Each session has its own mode, picked on the chip by its text box, with
-  `/mode` or by voice, and kept across restarts: **Auto** (the default; Claude Code's auto mode,
+  you open the task. The setup session (Set up's chat) is neither: it has no tab and lives in
+  Set up's chat. Dev servers belong to each workstream's main session.
+- **Typing and dictation.** What you type goes to the session on screen, word for word, and
+  nowhere else; nothing in between decides what it means. "By the way" to a working session asks
+  aside, a throwaway fork that answers beside the work. Dictation (Soniox speech-to-text) only
+  fills the box: you send what it heard yourself. Sessions still open each message with a short
+  `<spoken>` line, which the page shows as the message's first line; the narrator that will speak
+  from those lines again is parked, unused, in Voice OS's `src/announce/`.
+- **Permission modes.** Each session has its own mode, picked on the chip by its text box or with
+  `/mode`, and kept across restarts: **Auto** (the default; Claude Code's auto mode,
   where routine steps go ahead and its own safety check blocks what looks risky), **Plan**
   (plans, changes nothing; an approved plan returns to the mode before it), **Ask** (every
-  permission comes to you) and **Skip** (Claude Code's skip-permissions; asked first by voice,
-  refused when Claude runs as root). In Auto a blocked action is shown and said with its reason;
-  "allow it" approves exactly that one retried call and then auto mode is back. Plans
+  permission comes to you) and **Skip** (Claude Code's skip-permissions,
+  refused when Claude runs as root). In Auto a blocked action is shown with its reason; **Allow
+  once** approves exactly that one retried call and then auto mode is back. Plans
   (`ExitPlanMode`) and questions (`AskUserQuestion`) always wait for you. Set up's chat stays in
   Auto.
-- **Active sessions and names.** Only **active** sessions exist for voice: Voice OS runs their
-  Claude, starts them again after a restart (a remote's when its link is up) and hears from
-  them. An inactive session has no process and says nothing; you browse it on the page and
-  activate it there or by voice ("activate checkout"). Deactivating stops it and keeps its
+- **Active sessions and names.** Only **active** sessions run: Voice OS runs their Claude and
+  starts them again after a restart (a remote's when its link is up). An inactive session has no
+  process; you browse it on the page and activate it there. Deactivating stops it and keeps its
   conversation for next time. **Home**
   gathers them from every machine. A name you give a session replaces its crew ref everywhere
-  on the page and in what you can say. Both are Voice OS preferences, not crew state: they have
+  on the page. Both are Voice OS preferences, not crew state: they have
   no crew command, and crew never sees them.
 - **Other machines.** Voice OS can drive the sessions of another machine's workstreams — a VM,
   a second computer. That machine is a **remote**: `crew server remote` there starts a daemon
-  that runs only the sessions (no voice, no kernel) and outlives any connection. Your Mac is
+  that runs only the sessions (no page, no keys) and outlives any connection. Your Mac is
   the **main**: `crew server machines add <ssh host>` (or **Add machine** on the page), and it
   connects with `ssh <host> … crew voice _attach`, so the host only needs to be reachable with
   your keys — LAN, VPN or an SSH alias, its choice. Its sessions show under the machine
   (`store-vm:store-front/main`), its dev servers are its own crew's, and a dropped link stops
-  nothing there: the main reconnects, catches up from a snapshot and says one line about what
-  happened. A machine is a main or a remote, never both. [The
+  nothing there: the main reconnects, catches up from a snapshot. A machine is a main or a remote, never both. [The
   guide](guides/voice-os.md#other-machines) has the steps.
 
 **Where its state lives.** `~/.crew/voiceos/`: `token` (the page's sign-in, owner-only),
 `sessions.json` (which Claude session each workstream resumes), `active.json`, `names.json`,
-`modes.json` (each session's permission mode), `voice-off.json`, `view.json` (the screen a restart comes back to), `machines.json` (written by
-`crew server machines`), `discord.json` and `discord-status.json` (when Discord is set up),
-`notes/<project>.md`, `journal/` (every turn, for "what did checkout do yesterday"), `media/`
+`modes.json` (each session's permission mode), `groups.json`, `view.json` (the screen a restart comes back to), `machines.json` (written by
+`crew server machines`), `discord.json` (when Discord is set up), `notes/<project>.md` (notes from earlier releases,
+read by `crew server notes`), `media/`
 (images sessions showed, swept after 30 days), `attachments/` (files you attached, 30 days),
 `secrets/` (secrets one session copied for another, gone when it stops) and `logs/` (the log and
 your debug notes). A remote keeps its own under `~/.crew/voiceos/remote/`. The binary is
-`~/.crew/bin/voiceos`, and the API keys are in `~/.config/crew-voiceos/` (owner-only, never in
+`~/.crew/bin/voiceos`, and the dictation key is in `~/.config/crew-voiceos/` (owner-only, never in
 the environment: an exported `ANTHROPIC_API_KEY` would switch every Claude Code session to
 per-token billing).
 
@@ -356,5 +354,5 @@ last background check for a newer release (at most once a day; `crew update` alw
 fresh).
 
 Voice OS has no settings of its own in `crew config`: its state is in `~/.crew/voiceos/` and
-its API keys in `~/.config/crew-voiceos/` (see [Voice OS](#voice-os)); `crew server keys` shows
+its dictation key in `~/.config/crew-voiceos/` (see [Voice OS](#voice-os)); `crew server keys` shows
 which keys are set, and `crew server logs` reads its log.
