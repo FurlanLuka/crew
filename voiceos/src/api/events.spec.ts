@@ -20,6 +20,15 @@ describe('diffStates', () => {
 		]);
 	});
 
+	it('a worktree listing that says the same → nothing', () => {
+		const start = idleSession();
+		const polled = after(start, [
+			{ type: 'worktrees', worktrees: [worktree(REF), worktree('store/wrk1')] },
+		]);
+
+		expect(diffStates(start, polled)).toEqual([]);
+	});
+
 	it('a new worktree → session added; gone → removed', () => {
 		const start = idleSession();
 		const grown = after(start, [

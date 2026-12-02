@@ -3,7 +3,7 @@
 // a remote's report) is heard the same. The reducer replaces what it changes and keeps the rest by
 // reference, so most comparisons are by identity. Pure.
 import { toTaskRef } from '../shared/machine-ref.js';
-import type { State } from '../shared/protocol.js';
+import type { Session, State } from '../shared/protocol.js';
 import { isAskOf } from './read.js';
 import type { ApiEvent } from './schema.js';
 
@@ -17,6 +17,29 @@ const isSessionAroundChanged = (prev: State, next: State, ref: string): boolean 
 	prev.attachments[ref] !== next.attachments[ref] ||
 	prev.active.includes(ref) !== next.active.includes(ref);
 
+// Every worktree listing rebuilds each session with the same facts: field by field, so a poll is not
+// a change. The stream is compared by identity alone: it is the big field, and replaced only when
+// an item comes.
+const isSessionChanged = (before: Session, after: Session): boolean => {
+	if (before === after) {
+		return false;
+	}
+
+	const fields = new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof Session>;
+
+	for (const field of fields) {
+		if (before[field] === after[field]) {
+			continue;
+		}
+
+		if (field === 'stream' || JSON.stringify(before[field]) !== JSON.stringify(after[field])) {
+			return true;
+		}
+	}
+
+	return false;
+};
+
 const diffSessions = (prev: State, next: State, events: ApiEvent[]): void => {
 	for (const ref of keysOf(prev.sessions, next.sessions)) {
 		const before = prev.sessions[ref];
@@ -26,7 +49,10 @@ const diffSessions = (prev: State, next: State, events: ApiEvent[]): void => {
 			events.push({ type: 'session_added', ref });
 		} else if (before && !after) {
 			events.push({ type: 'session_removed', ref });
-		} else if (before !== after || isSessionAroundChanged(prev, next, ref)) {
+		} else if (
+			(before && after && isSessionChanged(before, after)) ||
+			isSessionAroundChanged(prev, next, ref)
+		) {
 			events.push({ type: 'session_changed', ref });
 		}
 	}
