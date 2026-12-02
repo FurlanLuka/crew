@@ -30,8 +30,8 @@ export interface Paths {
 	keysDir: string;
 }
 
+// Dictation's key: the one key Voice OS reads.
 export interface Keys {
-	anthropic: string | null;
 	soniox: string | null;
 }
 
@@ -81,18 +81,9 @@ export const loadKeys = (
 	paths: Paths,
 	env: Record<string, string | undefined> = process.env,
 ): Keys => {
-	// Keys live in files: an exported ANTHROPIC_API_KEY would switch every Claude Code session to per-token billing.
-	return {
-		anthropic:
-			env.VOICEOS_ANTHROPIC_API_KEY ||
-			readTrimmedFile(join(paths.keysDir, 'anthropic.key')) ||
-			env.ANTHROPIC_API_KEY ||
-			null,
-		soniox: env.SONIOX_API_KEY || readTrimmedFile(join(paths.keysDir, 'soniox.key')),
-	};
+	return { soniox: env.SONIOX_API_KEY || readTrimmedFile(join(paths.keysDir, 'soniox.key')) };
 };
 
-// Only dictation needs a key now: the Anthropic one is still read, for nothing that runs yet.
 export const findMissingKeys = (keys: Keys, paths: Paths): string[] =>
 	keys.soniox ? [] : [join(paths.keysDir, 'soniox.key')];
 

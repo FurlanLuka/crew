@@ -13,22 +13,23 @@ describe('shouldRecordState', () => {
 describe('missingFor', () => {
 	const paths = resolvePaths({ HOME: '/h', VOICEOS_KEYS_DIR: '/h/keys' });
 
-	it('no keys, no claude → the Soniox key file and claude; the Anthropic key is never asked for', () => {
-		expect(missingFor({ keys: { anthropic: null, soniox: null }, paths, claudeBin: null })).toEqual(
-			['/h/keys/soniox.key', CLAUDE_MISSING],
-		);
+	it('no key, no claude → the Soniox key file and claude', () => {
+		expect(missingFor({ keys: { soniox: null }, paths, claudeBin: null })).toEqual([
+			'/h/keys/soniox.key',
+			CLAUDE_MISSING,
+		]);
 	});
 
-	it('keys set while claude is still missing → the key entries clear, the claude entry stays', () => {
-		expect(
-			missingFor({ keys: { anthropic: 'sk-ant', soniox: 'sk-son' }, paths, claudeBin: null }),
-		).toEqual([CLAUDE_MISSING]);
+	it('the key set while claude is still missing → the key entry clears, the claude entry stays', () => {
+		expect(missingFor({ keys: { soniox: 'sk-son' }, paths, claudeBin: null })).toEqual([
+			CLAUDE_MISSING,
+		]);
 	});
 
 	it('everything there → nothing', () => {
 		expect(
 			missingFor({
-				keys: { anthropic: 'sk-ant', soniox: 'sk-son' },
+				keys: { soniox: 'sk-son' },
 				paths,
 				claudeBin: '/bin/claude',
 			}),
@@ -36,14 +37,12 @@ describe('missingFor', () => {
 	});
 
 	it("from source (undefined: the SDK's own claude) → claude is not missing", () => {
-		expect(
-			missingFor({ keys: { anthropic: 'sk-ant', soniox: 'sk-son' }, paths, claudeBin: undefined }),
-		).toEqual([]);
+		expect(missingFor({ keys: { soniox: 'sk-son' }, paths, claudeBin: undefined })).toEqual([]);
 	});
 
-	it('one key → only the other', () => {
-		expect(
-			missingFor({ keys: { anthropic: 'sk-ant', soniox: null }, paths, claudeBin: '/bin/claude' }),
-		).toEqual(['/h/keys/soniox.key']);
+	it('claude there, no key → only the key', () => {
+		expect(missingFor({ keys: { soniox: null }, paths, claudeBin: '/bin/claude' })).toEqual([
+			'/h/keys/soniox.key',
+		]);
 	});
 });

@@ -2,7 +2,7 @@
 // Every run bills the Anthropic key: iterate with --only (no scores, no baseline), full suite before review.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadKeys, resolvePaths } from '../src/config.js';
+import { resolvePaths } from '../src/config.js';
 import { configureLog } from '../src/log.js';
 import { createNarrator } from '../src/announce/narrator.js';
 import {
@@ -25,7 +25,15 @@ const narratorModel = process.argv
 	?.slice('--narrator-model='.length);
 const shouldUpdateBaseline =
 	process.argv.includes('--update-baseline') && !onlyIds && !narratorModel;
-const apiKey = loadKeys(resolvePaths()).anthropic;
+// The evals' own key: Voice OS reads none of Anthropic's while the narrator is parked.
+const readAnthropicKey = (): string | null => {
+	try {
+		return readFileSync(join(resolvePaths().keysDir, 'anthropic.key'), 'utf8').trim() || null;
+	} catch {
+		return null;
+	}
+};
+const apiKey = process.env.VOICEOS_ANTHROPIC_API_KEY || readAnthropicKey();
 
 if (!apiKey) {
 	console.error(

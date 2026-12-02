@@ -4,7 +4,7 @@ import { readMediaFile, sweepMedia } from './sessions/media.js';
 import { ATTACHMENTS_KEPT_MS, storeAttachment, sweepAttachments } from './sessions/attachments.js';
 import index from './web/index.html';
 import { ensureToken, missingFor, resolvePaths, shouldRecordState, type Keys } from './config.js';
-import { holdKeyedServices } from './keyed-services.js';
+import { watchKeys } from './key-watcher.js';
 import { CrewAdapter, spawnRunner, startDetached } from './crew/adapter.js';
 import { createSetupRunner } from './crew/api.js';
 import { listAllowedOrigins } from './gateway/auth.js';
@@ -128,13 +128,9 @@ log.info('notes loaded', { workspaces: loadedNotes.length });
 
 // A key saved while Voice OS runs (the page's keys sheet, crew server keys set) is used from the next
 // dictation on, and the page's missing list follows.
-const services = holdKeyedServices({
-	paths,
-	build: (keys) => ({ keys }),
-	onChange: (next) => reportMissing(next.keys),
-});
+const keys = watchKeys({ paths, onChange: reportMissing });
 
-reportMissing(services.current.keys);
+reportMissing(keys.current);
 connectTimers(store);
 
 // The page's debug notes: what it showed then, beside the developer's words (crew server debug-notes).
@@ -175,7 +171,7 @@ deliverSecret = machines.deliverSecret;
 const voiceIn = new VoiceInput({
 	store,
 	get apiKey() {
-		return services.current.keys.soniox;
+		return keys.current.soniox;
 	},
 	onWords: (client, text) => void gateway?.send(client, { type: 'dictation_words', text }),
 	onKept: (client, text) => void gateway?.send(client, { type: 'dictation_kept', text }),
@@ -334,7 +330,7 @@ const shutdown = (signal: string): void => {
 	clearInterval(pollTimer);
 	manager.stopAll();
 	machines.stop();
-	services.stop();
+	keys.stop();
 	gateway?.stop();
 	process.exit(0);
 };

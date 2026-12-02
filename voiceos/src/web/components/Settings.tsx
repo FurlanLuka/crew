@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { MachineStatus, State } from '../../shared/protocol.js';
 import { readAlwaysVoice, writeAlwaysVoice } from '../home/prefs.js';
+import { type DiscordStatus, readDiscordView } from '../discord-status.js';
 import { isKeyMissing, type KeyName } from '../keys.js';
 import { IS_PHONE_LINK } from '../phone.js';
 import { isOk, readCrewLine, runCrew, useCrew } from '../setup/api.js';
@@ -97,11 +98,6 @@ const KeyRow = ({
 	);
 };
 
-// crew server discord status --json: whether a bot is set up to post with.
-interface DiscordStatus {
-	set_up: boolean;
-}
-
 // crew server discord channels --json: where a message can go.
 interface DiscordChannelRow {
 	id: string;
@@ -177,13 +173,48 @@ const MessagesChannel = () => {
 
 const DiscordSection = () => {
 	const status = useCrew<DiscordStatus>(LOCAL_MACHINE, { type: 'discord_status' });
+	const view = readDiscordView(status);
 	const [line, setLine] = useState<string | null>(null);
 	const [isConfirming, setIsConfirming] = useState(false);
 	const lead = (
 		<p className="vs-lead">Sessions post messages and files to your Discord when you ask them.</p>
 	);
 
-	if (status.data && !status.data.set_up) {
+	const turnOff = async () => {
+		const reply = await runCrew(LOCAL_MACHINE, { type: 'discord_off' });
+		setIsConfirming(false);
+		setLine(readCrewLine(reply) || (isOk(reply) ? 'Discord turned off.' : 'Not turned off.'));
+		status.refresh();
+	};
+
+	if (view.kind === 'loading' || view.kind === 'error') {
+		return (
+			<div className="vs-sec" id="vs-discord">
+				<h2>Discord</h2>
+				{lead}
+				<div className="box">
+					<div className="box-row">
+						<span className={`dot ${view.kind === 'loading' ? 'run' : 'ask'}`} />
+						<span className="sub">
+							<b>{view.kind === 'loading' ? 'Checking' : "Couldn't read Discord's setup"}</b>
+							<span className={`m ${view.kind === 'error' ? 'c-crit' : ''}`}>
+								{view.kind === 'error' ? view.line : 'crew server discord status'}
+							</span>
+						</span>
+						{view.kind === 'error' && (
+							<span className="row-actions">
+								<button type="button" className="btn sm" onClick={status.refresh}>
+									Try again
+								</button>
+							</span>
+						)}
+					</div>
+				</div>
+			</div>
+		);
+	}
+
+	if (view.kind === 'off') {
 		return (
 			<div className="vs-sec" id="vs-discord">
 				<h2>Discord</h2>
@@ -202,16 +233,10 @@ const DiscordSection = () => {
 					portal, invite it with View Channel, Send Messages and Attach Files, then run{' '}
 					<code>crew server discord setup</code> in a terminal and paste its token.
 				</p>
+				{line && <p className="vs-note">{line}</p>}
 			</div>
 		);
 	}
-
-	const turnOff = async () => {
-		const reply = await runCrew(LOCAL_MACHINE, { type: 'discord_off' });
-		setIsConfirming(false);
-		setLine(readCrewLine(reply) || (isOk(reply) ? 'Discord turned off.' : 'Not turned off.'));
-		status.refresh();
-	};
 
 	return (
 		<div className="vs-sec" id="vs-discord">
@@ -219,9 +244,9 @@ const DiscordSection = () => {
 			{lead}
 			<div className="box">
 				<div className="box-row">
-					<span className={`dot ${status.data ? 'ok' : 'run'}`} />
+					<span className="dot ok" />
 					<span className="sub">
-						<b>{status.data ? 'Set up' : 'Checking'}</b>
+						<b>Set up</b>
 						<span className="m">crew server discord send posts there</span>
 					</span>
 					<span className="row-actions">
