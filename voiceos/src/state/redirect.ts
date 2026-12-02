@@ -6,73 +6,18 @@ import {
 	type Stamped,
 	type State,
 } from '../shared/protocol.js';
-import type { Effect, ReducerResult } from './reducer.js';
+import type { ReducerResult } from './reducer.js';
 import { deliverSend, replaceRunning } from './delivery.js';
-import {
-	pointLastSpokenAt,
-	pushNotice,
-	readLabel,
-	updateSession,
-	withoutEffects,
-} from './helpers.js';
+import { pushNotice, updateSession, withoutEffects } from './helpers.js';
 
 export type RedirectAsk = Extract<PendingAsk, { kind: 'redirect' }>;
 
 type RedirectInput = Extract<Input, { type: 'answer_redirect' }>;
 
-const MAX_REQUEST_WORDS = 12;
-const DANGLING_WORDS = new Set([
-	'the',
-	'a',
-	'an',
-	'and',
-	'or',
-	'of',
-	'to',
-	'in',
-	'on',
-	'for',
-	'with',
-	'then',
-]);
-
 export const findRedirectAsk = (state: State, ref: string): RedirectAsk | null => {
 	const ask = state.asks.find((pending) => pending.ref === ref && pending.kind === 'redirect');
 
 	return ask?.kind === 'redirect' ? ask : null;
-};
-
-const describeCurrentWork = (request: string | undefined): string => {
-	// Cut where the first clause ends: a phrase broken mid-way reads badly aloud.
-	const clause = request
-		?.trim()
-		.split(/[.;:!?]|,\s/)[0]
-		?.trim();
-
-	if (!clause) {
-		return 'its current work';
-	}
-
-	const words = clause.split(/\s+/);
-
-	if (words.length <= MAX_REQUEST_WORDS) {
-		return clause;
-	}
-
-	// Cut short, it must not end on a word that promises more ("…rename all the").
-	const kept = words.slice(0, MAX_REQUEST_WORDS);
-
-	while (kept.length > 1 && DANGLING_WORDS.has(kept.at(-1)?.toLowerCase() ?? '')) {
-		kept.pop();
-	}
-
-	return kept.join(' ');
-};
-
-export const describeRedirectAloud = (state: State, ref: string): string => {
-	const request = state.sessions[ref]?.requests.at(-1)?.text;
-
-	return `${readLabel(state, ref)} is still on ${describeCurrentWork(request)}. Stop it and switch? Say yes, or it goes after.`;
 };
 
 interface OpenRedirectParams {
@@ -92,7 +37,7 @@ export const openRedirect = ({
 	attachments,
 	stamped,
 }: OpenRedirectParams): ReducerResult => {
-	// Stopping work the developer started is theirs to confirm; the question is the only thing said.
+	// Stopping work the developer started is theirs to confirm: the page asks, and the words wait.
 	const ask: RedirectAsk = {
 		id: stamped.id,
 		ref,
@@ -106,16 +51,7 @@ export const openRedirect = ({
 
 	return {
 		state: { ...state, asks: [...state.asks, ask] },
-		effects: [
-			{
-				type: 'speak',
-				text: describeRedirectAloud(state, ref),
-				source: 'alert',
-				ref,
-				isAsking: true,
-			},
-			{ type: 'expire_command', askId: ask.id },
-		],
+		effects: [{ type: 'expire_command', askId: ask.id }],
 	};
 };
 
@@ -128,8 +64,6 @@ interface ReleaseRedirectParams {
 	state: State;
 	ask: RedirectAsk;
 	stamped: Stamped;
-	// Said aloud when the developer did not choose where it went (a no, a lapse, a permission).
-	isAnnounced: boolean;
 	// A stopped session keeps it for its next start instead of being started for it.
 	shouldStart?: boolean;
 }
@@ -138,24 +72,18 @@ export const releaseRedirect = ({
 	state,
 	ask,
 	stamped,
-	isAnnounced,
 	shouldStart = true,
 }: ReleaseRedirectParams): ReducerResult => {
 	// Not switching is never dropping: the instruction waits behind the current work.
 	const delivered = deliverSend({
-		state: pointLastSpokenAt(removeAsk(state, ask), ask.id, stamped.id),
+		state: removeAsk(state, ask),
 		ref: ask.ref,
 		text: ask.text,
 		note: ask.note,
 		attachments: ask.attachments,
-		isSpoken: false,
 		stamped,
 		shouldStart,
-		ack: { kind: 'instruction' },
 	});
-	const effects: Effect[] = isAnnounced
-		? delivered.effects
-		: delivered.effects.filter((effect) => effect.type !== 'speak');
 
 	return {
 		state: pushNotice({
@@ -165,7 +93,7 @@ export const releaseRedirect = ({
 			stamped,
 			suffix: 'kept',
 		}),
-		effects,
+		effects: delivered.effects,
 	};
 };
 
@@ -183,7 +111,6 @@ export const queueHeldRedirect = ({ state, ask, at, isFirst }: QueueHeldRedirect
 		id: ask.id,
 		text: ask.text,
 		at,
-		reportOwed: true as const,
 		...(ask.note ? { note: ask.note } : {}),
 		...(ask.attachments ? { attachments: ask.attachments } : {}),
 	};
@@ -221,7 +148,6 @@ const switchTo = ({ state, ask, text, stamped }: SwitchToParams): ReducerResult 
 			note: ask.note,
 			attachments: ask.attachments,
 			stamped,
-			isOwed: true,
 		});
 	}
 
@@ -231,9 +157,7 @@ const switchTo = ({ state, ask, text, stamped }: SwitchToParams): ReducerResult 
 		text,
 		note: ask.note,
 		attachments: ask.attachments,
-		isSpoken: false,
 		stamped,
-		ack: { kind: 'instruction' },
 	});
 };
 
@@ -249,7 +173,7 @@ export const reduceRedirect = (
 	}
 
 	if (input.type === 'command_expired' || stamped.at - ask.at > COMMAND_TTL_MS) {
-		return releaseRedirect({ state, ask, stamped, isAnnounced: true });
+		return releaseRedirect({ state, ask, stamped });
 	}
 
 	const added = input.message?.trim();
@@ -259,7 +183,7 @@ export const reduceRedirect = (
 	}
 
 	if (!added) {
-		return releaseRedirect({ state, ask, stamped, isAnnounced: true });
+		return releaseRedirect({ state, ask, stamped });
 	}
 
 	// "No, do X instead": X replaces the redirect, which is dropped.
@@ -275,8 +199,6 @@ export const reduceRedirect = (
 		state: dropped,
 		ref: ask.ref,
 		text: added,
-		isSpoken: false,
 		stamped,
-		ack: { kind: 'instruction' },
 	});
 };

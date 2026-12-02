@@ -13,7 +13,6 @@ export interface Paths {
 	logFile: string;
 	debugNotesFile: string;
 	notesDir: string;
-	journalDir: string;
 	debugAudioDir: string;
 	viewFile: string;
 	activeFile: string;
@@ -23,8 +22,6 @@ export interface Paths {
 	groupsFile: string;
 	modesFile: string;
 	handsFile: string;
-	voiceOffFile: string;
-	speechOffFile: string;
 	onboardedFile: string;
 	// crew writes phones.json and tailscale.json; Voice OS writes phones-seen.json.
 	phonesFile: string;
@@ -53,7 +50,6 @@ export const resolvePaths = (env: Record<string, string | undefined> = process.e
 		logFile: join(voiceDir, 'logs', 'voiceos.log'),
 		debugNotesFile: join(voiceDir, 'logs', 'debug-notes.jsonl'),
 		notesDir: join(voiceDir, 'notes'),
-		journalDir: join(voiceDir, 'journal'),
 		debugAudioDir: join(voiceDir, 'debug'),
 		viewFile: join(voiceDir, 'view.json'),
 		activeFile: join(voiceDir, 'active.json'),
@@ -62,8 +58,6 @@ export const resolvePaths = (env: Record<string, string | undefined> = process.e
 		groupsFile: join(voiceDir, 'groups.json'),
 		modesFile: join(voiceDir, 'modes.json'),
 		handsFile: join(voiceDir, 'hands.json'),
-		voiceOffFile: join(voiceDir, 'voice-off.json'),
-		speechOffFile: join(voiceDir, 'speech-off.json'),
 		onboardedFile: join(voiceDir, 'onboarded.json'),
 		phonesFile: join(voiceDir, 'phones.json'),
 		phonesSeenFile: join(voiceDir, 'phones-seen.json'),
@@ -98,23 +92,13 @@ export const loadKeys = (
 	};
 };
 
-export const findMissingKeys = (keys: Keys, paths: Paths): string[] => {
-	const missing: string[] = [];
-
-	if (!keys.anthropic) {
-		missing.push(join(paths.keysDir, 'anthropic.key'));
-	}
-
-	if (!keys.soniox) {
-		missing.push(join(paths.keysDir, 'soniox.key'));
-	}
-
-	return missing;
-};
+// Only dictation needs a key now: the Anthropic one is still read, for nothing that runs yet.
+export const findMissingKeys = (keys: Keys, paths: Paths): string[] =>
+	keys.soniox ? [] : [join(paths.keysDir, 'soniox.key')];
 
 export const CLAUDE_MISSING = 'claude on PATH (install Claude Code, or set VOICEOS_CLAUDE_BIN)';
 
-// What the page's "before you talk" sheet lists: the keys not set, and claude when it was not found
+// What the page's setup sheet lists: the keys not set, and claude when it was not found
 // (null; undefined is the SDK's own claude, run from source). Read again whenever a key changes;
 // claude is only looked for at start, so its entry stays.
 export interface MissingForParams {

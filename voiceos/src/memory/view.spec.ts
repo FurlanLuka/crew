@@ -7,13 +7,11 @@ import type { Machine, MachineStatus, State, View, WorktreeInfo } from '../share
 import { createInitialState, createSession, type Effect } from '../state/reducer.js';
 import { Store } from '../state/store.js';
 import {
-	RESTART_ANNOUNCE_MS,
 	VIEW_RESTORE_MS,
 	loadView,
 	migrateSavedView,
 	persistView,
 	restoredView,
-	shouldAnnounceRestart,
 } from './view.js';
 
 configureLog({ quiet: true });
@@ -149,29 +147,6 @@ describe('restoredView', () => {
 			kind: 'apply',
 			view: saved,
 		});
-	});
-});
-
-describe('shouldAnnounceRestart', () => {
-	const bootAt = 1_000_000;
-
-	const announce = (patch: { now: number; isSaid?: boolean; hadSavedView?: boolean }): boolean =>
-		shouldAnnounceRestart({ bootAt, isSaid: false, hadSavedView: true, ...patch });
-
-	it('the first page after a restart → announced', () => {
-		expect(announce({ now: bootAt + 5_000 })).toBe(true);
-	});
-
-	it('a second page → not again', () => {
-		expect(announce({ now: bootAt + 6_000, isSaid: true })).toBe(false);
-	});
-
-	it('a page at 2:01 → opened fresh, nothing said', () => {
-		expect(announce({ now: bootAt + RESTART_ANNOUNCE_MS + 1_000 })).toBe(false);
-	});
-
-	it('no saved view at boot (a first start) → nothing said', () => {
-		expect(announce({ now: bootAt + 5_000, hadSavedView: false })).toBe(false);
 	});
 });
 

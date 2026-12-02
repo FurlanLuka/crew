@@ -1,82 +1,14 @@
-// Everything that needs the Anthropic or Soniox key, built from the keys at hand and built again when
-// a key file changes (Set up's keys sheet, or `crew server keys set` in a terminal): a key added to a
-// running Voice OS is heard on the next utterance, with no restart.
+// The Anthropic and Soniox keys, read again when a key file changes (Set up's keys sheet, or `crew
+// server keys set` in a terminal): a key added to a running Voice OS is used from the next dictation,
+// with no restart, and the page's missing list follows.
 import { mkdirSync, watch } from 'node:fs';
 import { loadKeys, type Keys, type Paths } from './config.js';
-import { createJudge, type Judge } from './judge/judge.js';
 import { createLogger } from './log.js';
-import { createAboutWriter, type WriteAbout } from './narrator/about.js';
-import { createNarrator, type NarrateFunction } from './narrator/narrator.js';
-import { SonioxTts } from './speech/tts.js';
-import { createVoiceLineWriter, type VoiceLineWriter } from './voice-lines/writer.js';
 
 const log = createLogger('keys');
 
 const KEY_FILES = new Set(['anthropic.key', 'soniox.key']);
 const SETTLE_MS = 150;
-
-export interface KeyedServices<K> {
-	keys: Keys;
-	tts: SonioxTts | null;
-	judge: Judge;
-	narrate: NarrateFunction;
-	writeAbout: WriteAbout;
-	voiceLines: VoiceLineWriter;
-	kernel: K | null;
-}
-
-export interface BuildKeyedServicesParams<K> {
-	keys: Keys;
-	// The kernel's tools close over the judge built beside it.
-	createKernel: (apiKey: string, judge: Judge) => K;
-	// What the keys built last time: whatever a key that did not change built is kept as it is (an open
-	// TTS socket, a kernel mid-turn).
-	previous?: KeyedServices<K> | null;
-}
-
-type AnthropicServices<K> = Pick<
-	KeyedServices<K>,
-	'judge' | 'narrate' | 'writeAbout' | 'voiceLines' | 'kernel'
->;
-
-const buildAnthropicServices = <K>(
-	apiKey: string | null,
-	createKernel: (apiKey: string, judge: Judge) => K,
-): AnthropicServices<K> => {
-	const judge = createJudge({ apiKey });
-
-	return {
-		judge,
-		narrate: createNarrator(apiKey),
-		writeAbout: createAboutWriter(apiKey),
-		voiceLines: createVoiceLineWriter({ apiKey }),
-		kernel: apiKey ? createKernel(apiKey, judge) : null,
-	};
-};
-
-export const buildKeyedServices = <K>({
-	keys,
-	createKernel,
-	previous = null,
-}: BuildKeyedServicesParams<K>): KeyedServices<K> => {
-	const isSonioxSame = previous !== null && previous.keys.soniox === keys.soniox;
-	const isAnthropicSame = previous !== null && previous.keys.anthropic === keys.anthropic;
-	const anthropic: AnthropicServices<K> = isAnthropicSame
-		? {
-				judge: previous.judge,
-				narrate: previous.narrate,
-				writeAbout: previous.writeAbout,
-				voiceLines: previous.voiceLines,
-				kernel: previous.kernel,
-			}
-		: buildAnthropicServices(keys.anthropic, createKernel);
-
-	return {
-		keys,
-		tts: isSonioxSame ? previous.tts : keys.soniox ? new SonioxTts({ apiKey: keys.soniox }) : null,
-		...anthropic,
-	};
-};
 
 const isSameKeys = (first: Keys, second: Keys): boolean =>
 	first.anthropic === second.anthropic && first.soniox === second.soniox;
@@ -93,7 +25,7 @@ export interface HoldKeyedServicesParams<S> {
 	env?: Record<string, string | undefined>;
 	// previous: what the last keys built, for the parts of it a change leaves alone.
 	build: (keys: Keys, previous: S | null) => S;
-	// After a rebuild: what was replaced is let go here (a TTS socket closed).
+	// After a rebuild: what was replaced is let go here.
 	onChange: (next: S, previous: S) => void;
 	// Tests drive reload themselves.
 	isWatched?: boolean;

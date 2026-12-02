@@ -9,7 +9,6 @@ import type { Socket } from 'bun';
 import { resolvePaths } from '../config.js';
 import { CrewAdapter, spawnRunner } from '../crew/adapter.js';
 import { configureLog, createLogger } from '../log.js';
-import { readGitHead } from '../narrator/turn.js';
 import { resolveClaudeBin, isCompiled } from '../sessions/claude-bin.js';
 import { loadTranscript, restoreHistory } from '../sessions/history.js';
 import { startSecretSweep, writeSecretSafely } from '../sessions/secrets.js';
@@ -136,7 +135,6 @@ const serve = async (): Promise<void> => {
 			}),
 		listWorktrees,
 		runCrew: spawnRunner,
-		readGitHead,
 		readMedia: (name) => readMediaBytes(name, remote.mediaDir),
 		readAttachment: (id) => readAttachmentBytes(remote.attachmentsDir, id),
 		writeSecret: (copy) =>

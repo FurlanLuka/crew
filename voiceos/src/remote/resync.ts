@@ -84,7 +84,6 @@ export const planResync = (state: State, machine: string, snapshot: Snapshot): R
 				costUsd: lastTurn.costUsd,
 				text: lastTurn.text,
 				turnId: lastTurn.id,
-				head: lastTurn.head,
 			});
 			finished.push(ref);
 		} else if (wasWorking) {

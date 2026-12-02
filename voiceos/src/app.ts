@@ -2,11 +2,9 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readMediaFile, sweepMedia } from './sessions/media.js';
 import { ATTACHMENTS_KEPT_MS, storeAttachment, sweepAttachments } from './sessions/attachments.js';
-import type { OpenUrl } from './tools/docs.js';
 import index from './web/index.html';
 import { ensureToken, missingFor, resolvePaths, shouldRecordState, type Keys } from './config.js';
-import { type KeyedServices, buildKeyedServices, holdKeyedServices } from './keyed-services.js';
-import type { Judge } from './judge/judge.js';
+import { holdKeyedServices } from './keyed-services.js';
 import { CrewAdapter, spawnRunner, startDetached } from './crew/adapter.js';
 import { createSetupRunner } from './crew/api.js';
 import { listAllowedOrigins } from './gateway/auth.js';
@@ -14,29 +12,23 @@ import { startGateway } from './gateway/server.js';
 import { createPhones, createTailscaleHostReader } from './gateway/phones.js';
 import { attachFileTo } from './gateway/attach.js';
 import { configureLog, createLogger } from './log.js';
-import { UtteranceRouter } from './router/router.js';
-import { Kernel } from './router/kernel.js';
+import { routeTyped } from './router/router.js';
 import {
 	LEGACY_SETUP_REF,
 	SETUP_ORIENTATION,
 	SETUP_REF,
 	createSetupWorktree,
 } from './sessions/setup-session.js';
-import { readHistory } from './memory/journal.js';
-import { createRecapWriter } from './recap/writer.js';
 import { createDebugNote, saveDebugNote } from './memory/debug-notes.js';
 import { createNotesStore, type NotesStore } from './memory/notes.js';
 import { toNotesKey } from './shared/notes.js';
-import { createAsideNarrator, createTurnNarrator, readGitHead } from './narrator/turn.js';
-import { persistView, shouldAnnounceRestart } from './memory/view.js';
+import { persistView } from './memory/view.js';
 import { persistActive } from './memory/active.js';
 import { persistNames } from './memory/names.js';
 import { persistGroups } from './memory/groups.js';
 import { persistHands } from './memory/hands.js';
 import { persistModes } from './memory/modes.js';
-import { persistSpeechOff, persistVoiceOff } from './memory/voice-off.js';
 import { persistOnboarded } from './memory/onboarded.js';
-import { followSpeechOff, followVoiceOff } from './speech/voice-off.js';
 import { resolveClaudeBin, isCompiled } from './sessions/claude-bin.js';
 import { createTaskEffects } from './crew/task-effects.js';
 import { dismissUpgradeNotice, takeUpgradeNotice } from './memory/upgrade-notice.js';
@@ -45,21 +37,11 @@ import { type SecretCopy, startSecretSweep } from './sessions/secrets.js';
 import { loadTranscript, restoreHistory } from './sessions/history.js';
 import { loadRegistry, renameSession } from './sessions/registry.js';
 import { Store } from './state/store.js';
-import { createListenSwitch } from './speech/hands-free-switch.js';
 import { VoiceInput } from './speech/voice-in.js';
-import { VoiceOut } from './speech/voice-out.js';
-import { applyPageAction } from './router/page-actions.js';
-import { connectSpeech, speakKernelReplies } from './speech/connect.js';
-import { DevWatch } from './dev/watch.js';
+import { connectTimers } from './state/timers.js';
 import { connectMachines, readMachineStatuses } from './remote/cockpit-machines.js';
-import { DISCORD_CLIENT } from './discord/bridge.js';
-import { DISCORD_SAMPLE_RATE } from './discord/audio.js';
-import { startDiscordVoice } from './discord/discord.js';
-import { SpeakerSeat, decidePageMic } from './discord/seat.js';
-import type { ServerMessage } from './shared/protocol.js';
 
 const WORKTREE_POLL_MS = 10_000;
-const REMINDER_INTERVAL_MS = 30_000;
 
 const paths = resolvePaths();
 
@@ -68,7 +50,7 @@ configureLog({ file: paths.logFile });
 const log = createLogger('main');
 
 const token = ensureToken(paths);
-// Lets a page inject heard words (window.voiceos.say) — demos and screenshots, never by default.
+// Lets a page inject dictated words (window.voiceos.say) — demos and screenshots, never by default.
 const isSpeechSimulated = process.env.VOICEOS_DEBUG_SPEECH === '1';
 const store = new Store();
 
@@ -78,7 +60,7 @@ const claudeBin = resolveClaudeBin({
 	which: (command) => Bun.which(command),
 });
 
-// What the page's "before you talk" sheet lists: the keys, again whenever they change, and claude.
+// What the page's setup sheet lists: the Soniox key, again whenever it changes, and claude.
 const reportMissing = (keys: Keys): void => {
 	store.dispatch({ type: 'setup', missing: missingFor({ keys, paths, claudeBin }) });
 };
@@ -156,95 +138,36 @@ for (const [workspace, lines] of loadedNotes) {
 
 log.info('notes loaded', { workspaces: loadedNotes.length });
 
-const createKernel = (apiKey: string, keyedJudge: Judge): Kernel =>
-	new Kernel({
-		apiKey,
-		tools: {
-			getState: () => store.state,
-			dispatch: (action) => store.dispatch(action),
-			readHistory: (query) => readHistory(paths.journalDir, query),
-			// Defined below, with the machines' links; a turn only runs once they exist.
-			runCrewOn: (machine, command) => runSetupCommand(machine, command),
-			// Built with the kernel, so a new Anthropic key reaches it too.
-			writeRecap: createRecapWriter({ apiKey }),
-			mute: () => voiceOut.mute(),
-			notes,
-			judge: keyedJudge,
-			saveDebugNote: ({ text, said }) => {
-				const note = createDebugNote({ state: store.state, text, said, now: Date.now() });
-
-				log.warn('debug note', { text, said, view: note.view });
-
-				try {
-					saveDebugNote(paths.debugNotesFile, note);
-				} catch (error) {
-					log.error('debug note not saved', { error: String(error) });
-				}
-			},
-		},
-	});
-
 // A key saved while Voice OS runs (the page's keys sheet, crew server keys set) is used from the next
-// utterance on: the services are rebuilt and the page's missing list follows.
-const services = holdKeyedServices<KeyedServices<Kernel>>({
+// dictation on, and the page's missing list follows.
+const services = holdKeyedServices({
 	paths,
-	build: (keys, previous) => buildKeyedServices({ keys, createKernel, previous }),
-	onChange: (next, previous) => {
-		// Only a replaced voice is closed: one whose key did not change is still the one speaking.
-		if (previous.tts !== next.tts) {
-			previous.tts?.close();
-		}
-
-		reportMissing(next.keys);
-	},
+	build: (keys) => ({ keys }),
+	onChange: (next) => reportMissing(next.keys),
 });
 
 reportMissing(services.current.keys);
+connectTimers(store);
 
-// Audio plays in the main screen's tab, or in the voice channel; the others show the line.
-const seat = new SpeakerSeat();
-// Assigned once the gateway starts below; speech reaches the tabs through it.
+// The page's debug notes: what it showed then, beside the developer's words (crew server debug-notes).
+store.onEffect((effect) => {
+	if (effect.type !== 'save_debug_note') {
+		return;
+	}
+
+	const note = createDebugNote({ state: store.state, text: effect.text, now: Date.now() });
+
+	log.warn('debug note', { text: effect.text, view: note.view });
+
+	try {
+		saveDebugNote(paths.debugNotesFile, note);
+	} catch (error) {
+		log.error('debug note not saved', { error: String(error) });
+	}
+});
+
+// Assigned once the gateway starts below; dictated words reach their tab through it.
 let gateway: ReturnType<typeof startGateway> | null = null;
-
-// The voice channel is one more client: what is sent to it goes to Discord, everything else to a page.
-// discord is assigned below, before anything is said or heard.
-const sendToClient = (client: string, message: ServerMessage): boolean =>
-	client === DISCORD_CLIENT ? discord.send(message) : (gateway?.send(client, message) ?? false);
-
-const voiceOut: VoiceOut = new VoiceOut({
-	store,
-	get synthesize() {
-		return services.current.tts?.synthesize ?? null;
-	},
-	play: sendToClient,
-	speaker: () => seat.current,
-	hasPage: () => (gateway?.countClients() ?? 0) > 0 || discord.isOwnerIn(),
-	// voiceIn is assigned below; it is only asked once speech is under way.
-	isListening: () => voiceIn.isListening(),
-	// Words Voice OS's follow-ups; without the Anthropic key, the fixed lines.
-	writeFollowUp: (input) => services.current.voiceLines.followUp(input),
-});
-// One judge for the kernel's guards and the router's "For X?", whichever key is current.
-const judge: Judge = (params) => services.current.judge(params);
-
-const narrateTurn = createTurnNarrator({
-	store,
-	narrate: (input) => services.current.narrate(input),
-	writeAbout: (input) => services.current.writeAbout(input),
-	say: (line) => voiceOut.say(line),
-	journalDir: paths.journalDir,
-	readGitHead,
-});
-
-const narrateAside = createAsideNarrator({
-	store,
-	narrate: (input) => services.current.narrate(input),
-	say: (line) => voiceOut.say(line),
-});
-
-connectSpeech({ store, voiceOut, narrateTurn, narrateAside, isRouting: () => router.isRouting });
-
-const reminderTimer = setInterval(() => voiceOut.remind(store.state), REMINDER_INTERVAL_MS);
 
 const machines = connectMachines({
 	store,
@@ -256,145 +179,24 @@ const machines = connectMachines({
 	crew,
 	runCrew: spawnRunner,
 	manager,
-	say: (text) => voiceOut.say({ text, priority: 'high', source: 'kernel' }),
-	sayLine: (line) => voiceOut.say(line),
 	onStatusesChanged: () => recordState(),
 });
 
 deliverSecret = machines.deliverSecret;
 
-// "Open the doc" opens in the tab that asked: the developer may be on a phone, far from this Mac.
-const openUrlFor =
-	(client: string): OpenUrl =>
-	(url, title) => {
-		const isSent = sendToClient(client, { type: 'open_url', url, title });
-
-		log.info(isSent ? 'doc sent to open' : 'doc not opened: tab gone', { client, title });
-
-		return isSent;
-	};
-
-const listenSwitchFor = createListenSwitch({
-	// voiceIn is assigned below; a switch only runs once an utterance arrived through it.
-	modeOf: (client) => voiceIn.listenModeOf(client),
-	unlisten: (client) => voiceIn.unlisten(client),
-	send: sendToClient,
-	say: (text) => voiceOut.say({ text, priority: 'high', source: 'kernel', isReply: true }),
-});
-
-const router = new UtteranceRouter({
-	store,
-	judge,
-	get kernel() {
-		const { kernel } = services.current;
-
-		return kernel
-			? speakKernelReplies((text, options) => kernel.handle(text, options), voiceOut)
-			: null;
-	},
-	onKernelTurn: (turn) => voiceOut.kernelTurnStarted(turn),
-});
-const voiceIn: VoiceInput = new VoiceInput({
+const voiceIn = new VoiceInput({
 	store,
 	get apiKey() {
 		return services.current.keys.soniox;
 	},
-	onUtterance: (text, client, startedAt, { isDictated }) =>
-		void router.handle(text, isDictated ? 'dictated' : 'voice', {
-			setListenMode: listenSwitchFor(client),
-			openUrl: openUrlFor(client),
-			heardFrom: startedAt,
-			keepDictation: (kept, reason) =>
-				void sendToClient(client, { type: 'dictation_kept', text: kept, reason }),
-		}),
-	onTalkStart: () => voiceOut.talkStarted(),
-	onTalkEnd: () => voiceOut.talkEnded(),
-	onListenOff: (client, reason) => void sendToClient(client, { type: 'listen_off', reason }),
-	onListenState: (client, isAwake) => void sendToClient(client, { type: 'listen_state', isAwake }),
-	onHeardIgnored: (client) => void sendToClient(client, { type: 'heard_ignored' }),
-	onKept: (text, client, reason) =>
-		void sendToClient(client, { type: 'dictation_kept', text, reason }),
-	listSpokenLines: () => voiceOut.listRecentSpeech(),
+	onKept: (client, text) => void gateway?.send(client, { type: 'dictation_kept', text }),
+	onError: (client, message) => void gateway?.send(client, { type: 'error', message }),
 	debugAudioDir: process.env.VOICEOS_DEBUG_AUDIO === '1' ? paths.debugAudioDir : null,
 });
 
-// Before Discord starts: with voice off its bot never joins the channel only to leave it.
-persistVoiceOff({ store, file: paths.voiceOffFile });
-persistSpeechOff({ store, file: paths.speechOffFile });
 persistOnboarded({ store, file: paths.onboardedFile });
 
-const DISCORD_GREETING_DELAY_MS = 1500;
-// One greeting at a time: leaving and coming back inside the delay must not say it twice.
-let discordGreeting: ReturnType<typeof setTimeout> | null = null;
-
-const discord = startDiscordVoice({
-	store,
-	voiceDir: paths.voiceDir,
-	keysDir: paths.keysDir,
-	startPaused: store.state.voiceOff,
-	onOwnerIn: (mode) => {
-		if (store.state.voiceOff) {
-			return;
-		}
-
-		voiceIn.listen(DISCORD_CLIENT, DISCORD_SAMPLE_RATE, mode);
-
-		// Called again on a mode change: the channel already has the seat, nothing to announce.
-		if (!seat.discordJoined()) {
-			return;
-		}
-
-		// Said once the channel has settled: right on joining, Discord was still keying the new member
-		// in and the start of the line was lost (debug note 47).
-		if (discordGreeting) {
-			clearTimeout(discordGreeting);
-		}
-
-		discordGreeting = setTimeout(() => {
-			discordGreeting = null;
-
-			if (store.state.voiceOff || !seat.isOnDiscord) {
-				return;
-			}
-
-			voiceOut.say({
-				text: "You're on Discord now: Voice OS listens here.",
-				priority: 'high',
-				source: 'kernel',
-			});
-		}, DISCORD_GREETING_DELAY_MS);
-	},
-	onOwnerOut: () => {
-		if (discordGreeting) {
-			clearTimeout(discordGreeting);
-			discordGreeting = null;
-		}
-
-		voiceIn.disconnect(DISCORD_CLIENT);
-		seat.discordLeft();
-	},
-	onAudio: (mono) => voiceIn.pushAudio(DISCORD_CLIENT, mono),
-	onClipDone: (id) => voiceOut.clipDone(id),
-});
-
-// Voice off lets go of everything that talks to Soniox or Discord's voice; the page lets go of its mic.
-followVoiceOff({
-	store,
-	onOff: () => {
-		voiceIn.disconnectAll('voice off');
-		voiceOut.voiceTurnedOff();
-		services.current.tts?.close();
-		discord.pause();
-	},
-	// Each page announces its own listening again; Discord's owner is heard once the bot is back.
-	onOn: () => discord.resume(),
-});
-followSpeechOff({ store, onOff: () => voiceOut.voiceTurnedOff() });
-
-const bootAt = Date.now();
-const startedAt = new Date(bootAt).toISOString();
-// Pages reconnect by themselves after a restart: the first one hears why the page blinked.
-let isRestartSaid = false;
+const startedAt = new Date().toISOString();
 
 // crew reads the port and pid from here, and `crew server machines ls` each machine's status.
 function recordState(): void {
@@ -435,7 +237,7 @@ persistNames({ store, file: paths.namesFile });
 persistGroups({ store, file: paths.groupsFile });
 // After the first listing: a hand-over made while Voice OS was down (crew task hand) goes now.
 persistHands({ store, file: paths.handsFile });
-const hadSavedView = persistView({ store, file: paths.viewFile });
+persistView({ store, file: paths.viewFile });
 
 const pollTimer = setInterval(async () => {
 	machines.loadMachines();
@@ -448,7 +250,7 @@ const pollTimer = setInterval(async () => {
 const proxyPort = Number(process.env.VOICEOS_PROXY_PORT) || null;
 const proxyHttpsPort = Number(process.env.VOICEOS_PROXY_HTTPS_PORT) || null;
 
-// Set up's door to crew on any machine; plain sessions are made and removed through it by voice too.
+// Set up's door to crew on any machine.
 const runSetupCommand = createSetupRunner({
 	runLocal: spawnRunner,
 	startLocal: startDetached,
@@ -515,27 +317,15 @@ gateway = startGateway({
 					log.info('view switched', { client, view: message.action.view });
 				}
 
-				applyPageAction(store, message.action);
+				store.dispatch(message.action);
 
 				return;
 			case 'utterance':
-				void router.handle(message.text, 'typed', {
-					setListenMode: listenSwitchFor(client),
-					openUrl: openUrlFor(client),
-				});
+				routeTyped(store, message.text);
 
 				return;
 			case 'ptt_start':
-				if (decidePageMic('ptt_start', seat.isOnDiscord, store.state.voiceOff) !== 'allow') {
-					log.info('page mic ignored', {
-						client,
-						why: store.state.voiceOff ? 'voice off' : 'voice is on Discord',
-					});
-
-					return;
-				}
-
-				voiceIn.start(client, message.sampleRate, { isDictation: message.dictation === true });
+				voiceIn.start(client, message.sampleRate);
 
 				return;
 			case 'ptt_stop':
@@ -556,61 +346,10 @@ gateway = startGateway({
 				voiceIn.simulate(client, message.text, message.holdMs);
 
 				return;
-			// The listening tab also plays speech, so its echo canceller knows what to remove.
-			case 'listen_start': {
-				const listenVerdict = decidePageMic('listen_start', seat.isOnDiscord, store.state.voiceOff);
-
-				if (listenVerdict === 'refuse') {
-					log.info('page mic refused: voice is on Discord', { client });
-					sendToClient(client, { type: 'listen_off', reason: 'voice is on Discord' });
-
-					return;
-				}
-
-				if (listenVerdict === 'ignore') {
-					log.info('page listening ignored: voice off', { client });
-
-					return;
-				}
-
-				voiceIn.listen(client, message.sampleRate, message.mode ?? 'hands-free');
-
-				return;
-			}
-			case 'listen_stop':
-				voiceIn.unlisten(client);
-
-				return;
-			case 'audio_done':
-				voiceOut.clipDone(message.id);
-
-				return;
-			case 'discord_listen':
-				discord.setMode(message.mode);
-
-				return;
-			case 'mute':
-				log.info('mute from the page', { client, isMuted: message.isMuted });
-				voiceOut.mute(message.isMuted);
-
-				return;
 		}
 	},
 	onAudio: (chunk, client) => voiceIn.pushAudio(client, chunk),
-	onConnect: () => {
-		if (!shouldAnnounceRestart({ bootAt, now: Date.now(), isSaid: isRestartSaid, hadSavedView })) {
-			return;
-		}
-
-		isRestartSaid = true;
-		voiceOut.say({ text: 'Voice OS restarted.', priority: 'high', source: 'kernel' });
-	},
-	// The main screen is the speaker seat: one record, so the muted pages never hold the audio.
-	onMainConnection: (client) => seat.claim(client),
-	onDisconnect: (client) => {
-		voiceIn.disconnect(client);
-		seat.pageClosed(client);
-	},
+	onDisconnect: (client) => voiceIn.disconnect(client),
 	readHealth: () => ({
 		pid: process.pid,
 		seq: store.state.seq,
@@ -642,12 +381,9 @@ void restoreHistory({
 const shutdown = (signal: string): void => {
 	log.info('shutting down', { signal });
 	clearInterval(pollTimer);
-	clearInterval(reminderTimer);
 	manager.stopAll();
 	machines.stop();
-	discord.stop();
 	services.stop();
-	services.current.tts?.close();
 	gateway?.stop();
 	process.exit(0);
 };

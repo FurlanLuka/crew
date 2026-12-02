@@ -5,9 +5,6 @@ import type { Machine, State } from './protocol.js';
 import { createInitialState, createSession } from '../state/reducer.js';
 import {
 	currentMachine,
-	describeMachineWaiting,
-	describeRecap,
-	isRecapNews,
 	diffMachines,
 	HOME_VIEW,
 	isKnownMachineRef,
@@ -228,57 +225,5 @@ describe('listWaitingRefs', () => {
 	it('one machine → only its sessions', () => {
 		expect(listWaitingRefs(state, 'vm1')).toEqual(['vm1:store/main']);
 		expect(listWaitingRefs(state, 'local')).toEqual(['store/wrk1']);
-	});
-
-	it('describeMachineWaiting names them, or says nothing when nothing waits', () => {
-		expect(describeMachineWaiting(state, 'vm1')).toBe('vm1. store/main is waiting on you.');
-		expect(describeMachineWaiting({ ...state, asks: [] }, 'vm1')).toBe('');
-	});
-});
-
-describe('describeRecap', () => {
-	it('what finished, then what waits', () => {
-		expect(
-			describeRecap({ name: 'Build box', finished: ['store/wrk2'], waiting: ['store/wrk3'] }),
-		).toBe('Build box is back: store/wrk2 finished, store/wrk3 is waiting on you.');
-	});
-
-	it('several → joined with and', () => {
-		expect(describeRecap({ name: 'Build box', finished: ['a', 'b', 'c'], waiting: [] })).toBe(
-			'Build box is back: a, b and c finished.',
-		);
-	});
-
-	it('nothing happened → only that it is back', () => {
-		expect(describeRecap({ name: 'Build box', finished: [], waiting: [] })).toBe(
-			'Build box is back.',
-		);
-	});
-});
-
-describe('isRecapNews', () => {
-	it('nothing finished, nothing waiting → no news (the page shows it is back)', () => {
-		expect(isRecapNews({ finished: [], waiting: [], waitingSaid: [] })).toBe(false);
-	});
-
-	it('the same sessions still waiting as at the last connect → no news', () => {
-		expect(isRecapNews({ finished: [], waiting: ['checkout'], waitingSaid: ['checkout'] })).toBe(
-			false,
-		);
-	});
-
-	it('a turn finished, or a session newly waiting → news', () => {
-		expect(isRecapNews({ finished: ['store'], waiting: [], waitingSaid: [] })).toBe(true);
-		expect(
-			isRecapNews({ finished: [], waiting: ['checkout', 'signals'], waitingSaid: ['checkout'] }),
-		).toBe(true);
-	});
-
-	it('fewer sessions waiting than last time → no news', () => {
-		expect(isRecapNews({ finished: [], waiting: ['a'], waitingSaid: ['a', 'b'] })).toBe(false);
-	});
-
-	it('nothing waiting any more → no news', () => {
-		expect(isRecapNews({ finished: [], waiting: [], waitingSaid: ['a'] })).toBe(false);
 	});
 });

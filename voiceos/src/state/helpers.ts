@@ -10,7 +10,6 @@ import type {
 } from '../shared/protocol.js';
 import type { Effect, ReducerResult } from './reducer.js';
 import { readShownText } from '../shared/spoken-tags.js';
-import { toSpokenName } from '../shared/spoken.js';
 import { isReachable, readElsewhereMachine, readSessionLabel } from '../shared/machines.js';
 import { canRun } from '../shared/active.js';
 import { readMode, toSdkMode } from '../shared/modes.js';
@@ -26,7 +25,6 @@ export const createSession = (info: WorktreeInfo): Session => ({
 	allowOnce: null,
 	costUsd: 0,
 	error: null,
-	voiceTurnAt: null,
 	isFresh: false,
 	requests: [],
 	subagents: [],
@@ -35,19 +33,10 @@ export const createSession = (info: WorktreeInfo): Session => ({
 	compactingSince: null,
 	context: null,
 	model: null,
-	reportOwed: false,
 	peerRequestsInTurn: 0,
-	spokenInTurn: [],
 	currentSendId: null,
-	heldLine: null,
-	lineBeforeAsk: null,
-	askedByLine: null,
-	withdrawnAsides: [],
 	lastTurnId: null,
 });
-
-// Withdrawn side questions remembered, so a late answer to one is never said or queued.
-export const WITHDRAWN_KEPT = 20;
 
 export const STREAM_ITEMS_KEPT = 400;
 
@@ -56,7 +45,7 @@ const MAX_REQUEST_CHARS = 200;
 
 export const withoutEffects = (state: State): ReducerResult => ({ state, effects: [] });
 
-// How a session is named aloud: prefixed with its machine when readElsewhereMachine says so.
+// How a session is named in a line: prefixed with its machine when readElsewhereMachine says so.
 export const readLabel = (state: State, ref: string): string => {
 	const label = readSessionLabel(state, ref);
 	const machine = readElsewhereMachine(state, ref);
@@ -64,50 +53,19 @@ export const readLabel = (state: State, ref: string): string => {
 	return machine ? `${machine} ${label}` : label;
 };
 
-type SpeakEffect = Extract<Effect, { type: 'speak' }>;
-
 // The session on screen; null on Active, Activate or Settings.
 export const readScreenRef = (state: State): string | null =>
 	state.view.kind === 'session' ? state.view.ref : null;
 
-// Voice OS's own word on what it just did ("Sent to checkout.", "Back to crew."): the answer to the
-// developer, heard before older lines.
-export const sayAck = (text: string, extra: Partial<SpeakEffect> = {}): Effect => ({
-	type: 'speak',
-	text,
-	source: 'kernel',
-	isReply: true,
-	isAck: true,
-	priority: 'high',
-	...extra,
-});
-
-// How Voice OS names a session aloud: its name, and its machine when the developer is elsewhere.
-export const sayRef = (state: State, ref: string): string => {
-	const machine = readElsewhereMachine(state, ref);
-	const name = toSpokenName(readSessionLabel(state, ref));
-
-	return machine ? `${name} on ${machine}` : name;
-};
-
 // What Voice OS holds for sessions that are gone — stopped by a deactivate, or their machine removed:
-// offers, the update waiting for the meanwhile line, denials, the last words to continue. Nothing of
-// theirs is said, asked or sent later.
+// the fix offer and denials. Nothing of theirs is asked or sent later.
 export const releaseRefs = (state: State, isGone: (ref: string) => boolean): State => {
 	const isKept = (ref: string): boolean => !isGone(ref);
 
 	return {
 		...state,
-		lastSpokenSend:
-			state.lastSpokenSend && isKept(state.lastSpokenSend.ref) ? state.lastSpokenSend : null,
 		devOffer: state.devOffer && isKept(state.devOffer.ref) ? state.devOffer : null,
-		switchOffer: state.switchOffer && isKept(state.switchOffer.ref) ? state.switchOffer : null,
-		targetAsk:
-			state.targetAsk && isKept(state.targetAsk.ref) && isKept(state.targetAsk.screen)
-				? state.targetAsk
-				: null,
 		denials: state.denials.filter((denial) => isKept(denial.ref)),
-		meanwhile: state.meanwhile.filter((item) => isKept(item.ref)),
 	};
 };
 
@@ -187,11 +145,8 @@ export interface SendNowParams {
 	note?: string;
 	// The files that go with these words: given explicitly, so Voice OS's own sends never take any.
 	attachments?: Attachment[];
-	isSpoken?: boolean;
 	itemId: string;
 	at: number;
-	// An instruction: this turn's end is reported aloud.
-	reportOwed?: boolean;
 	// Which message this turn works on (its queue id, or the send's id when sent at once).
 	sendId?: string;
 	// Voice OS's retry of a call the developer allowed once: shown as the approval, not as their words.
@@ -202,7 +157,7 @@ export interface SendNowParams {
 }
 
 // A turn the session began by itself (a background agent reported back) is work under way, though
-// nothing was sent: never a spoken turn, so the developer's words do not cut into it.
+// nothing was sent.
 export const markSelfStarted = (session: Session): Session =>
 	session.status === 'idle' ? { ...session, status: 'running' } : session;
 
@@ -212,10 +167,8 @@ export const sendNow = ({
 	text,
 	note,
 	attachments,
-	isSpoken = false,
 	itemId,
 	at,
-	reportOwed = false,
 	sendId,
 	isApproval = false,
 	info,
@@ -228,11 +181,8 @@ export const sendNow = ({
 				status: 'running',
 				// Voice OS's own information answers nothing the developer was asked.
 				needsUser: info ? session.needsUser : null,
-				voiceTurnAt: isSpoken ? at : null,
 				isFresh: false,
-				reportOwed,
 				peerRequestsInTurn: 0,
-				spokenInTurn: [],
 				currentSendId: sendId ?? itemId,
 				requests: [...session.requests, { text: truncateText(text, MAX_REQUEST_CHARS), at }].slice(
 					-REQUESTS_KEPT,
@@ -316,8 +266,6 @@ export const dispatchQueueHead = (state: State, ref: string, stamped: Stamped): 
 		text: head.text,
 		note: head.note,
 		attachments: head.attachments,
-		isSpoken: head.isFollowUp === true || head.isSpoken === true,
-		reportOwed: head.reportOwed === true,
 		sendId: head.id,
 		isApproval: head.isRetry === true,
 		...(head.info ? { info: head.info } : {}),
@@ -346,24 +294,9 @@ export const pushNotice = ({ state, ref, text, stamped, suffix }: PushNoticePara
 	);
 };
 
-// Words in any script, punctuation and dashes not counted: the one measure the language-neutral
-// checks use ("a word or two", "a few words at most").
-export const countSpokenWords = (text: string): number =>
-	text
-		.replace(/[^\p{L}\p{N}\s']+/gu, ' ')
-		.split(/\s+/)
-		.filter(Boolean).length;
-
 // How the same words are recognised when said twice: case and spacing do not count.
 export const normalizeSaid = (text: string): string =>
 	text.trim().replace(/\s+/g, ' ').toLowerCase();
-
-export const pointLastSpokenAt = (state: State, from: string, to: string): State =>
-	// The developer's words moved into another carrier (a held switch or an aside became a message, an
-	// aside became a switch): a continuation or a take-back still finds them.
-	state.lastSpokenSend?.id === from
-		? { ...state, lastSpokenSend: { ...state.lastSpokenSend, id: to } }
-		: state;
 
 // A doc linked again, or the same picture shown again, adds no second line: live, and when a
 // history is restored.

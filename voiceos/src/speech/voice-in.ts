@@ -1,9 +1,5 @@
 import { createLogger } from '../log.js';
-import { writeSpokenRefs } from '../router/refs.js';
-import type { ListenMode, ListeningMode } from '../shared/protocol.js';
-import { describeRouteChip } from '../shared/route-chip.js';
-import { isEcho, type SpokenRecord } from './echo.js';
-import { Listener, type ListenerOptions } from './listener.js';
+import type { Store } from '../state/store.js';
 import {
 	DEFAULT_SAMPLE_RATE_HZ,
 	SttSession,
@@ -13,311 +9,166 @@ import {
 import { buildContextTerms } from './tokens.js';
 import { saveDebugWav } from './wav.js';
 
-// store, apiKey, the clock and the listening settings come from ListenerOptions.
-export type VoiceInputOptions = ListenerOptions & {
-	// client: the tab whose microphone heard it.
-	// startedAt: when the developer began saying it (a joined turn: its first words); lines Voice OS
-	// started after that were not heard before they spoke.
-	// isDictated: a dictation, sent word for word to the session on screen rather than routed.
-	onUtterance: (
-		text: string,
-		client: string,
-		startedAt: number,
-		heard: { isDictated: boolean },
-	) => void;
-	onTalkStart: () => void;
-	// Nobody is pressing and no listened turn is under way: speech may play again.
-	onTalkEnd?: () => void;
-	// VOICEOS_DEBUG_AUDIO=1: each utterance is saved here as a WAV, to replay a bad transcript.
+export interface VoiceInputOptions {
+	store: Store;
+	// Read at each press: a key saved while Voice OS runs is used from the next one.
+	apiKey: string | null;
+	// A dictation ended: its words, as heard, for that tab's input alone. Never routed anywhere.
+	onKept: (client: string, text: string) => void;
+	// A dictation that could not run (no key, Soniox failed), for that tab to show.
+	onError: (client: string, message: string) => void;
+	now?: () => number;
+	// VOICEOS_DEBUG_AUDIO=1: each dictation is saved here as a WAV, to replay a bad transcript.
 	debugAudioDir?: string | null;
 	// A press whose release never arrives (a key-up lost on blur) is ended after this, its words kept.
 	maxPressMs?: number;
-	// A dictation is sent after this, never dropped.
-	maxDictationMs?: number;
 	createSession?: (options: SttSessionOptions) => SttHandle;
-	// What Voice OS said lately: heard again through the open mic, it is echo.
-	listSpokenLines?: () => SpokenRecord[];
-	// On demand: a call opened or closed, and speech left alone, for the tab to show.
-	onListenState?: (client: string, isAwake: boolean) => void;
-	onHeardIgnored?: (client: string) => void;
-	// A press that never got its release: its words go back to the tab's input, never to a session.
-	onKept?: (text: string, client: string, reason: string) => void;
-};
+}
 
-type Outcome = { state: 'streaming' } | { state: 'settled'; text: string | null };
-
-interface Utterance {
-	outcome: Outcome;
+interface Dictation {
 	client: string;
 	stream: SttHandle;
 	sampleRate: number;
 	chunks: Uint8Array[] | null;
 	pressCap: ReturnType<typeof setTimeout>;
-	// When the press began: what Voice OS started saying after that, the developer had not heard.
 	startedAt: number;
-	// A dictation: held open until sent, and never dropped with its words — ended and sent instead.
-	isDictation: boolean;
+	// undefined while it streams; null when it heard nothing, was cancelled or failed.
+	text: string | null | undefined;
 	// Released (or ended for it): its stream is finalizing, and ending it again would do nothing good.
 	isReleased: boolean;
-	// Why its words are kept for the input instead of routed; null for a press that was released.
-	keptReason: string | null;
 }
-
-type Pending =
-	| { kind: 'press'; utterance: Utterance }
-	| { kind: 'turn'; text: string; startedAt: number };
 
 const log = createLogger('voice-in');
 
-// A held button: long enough for a long thought said in one go; past it the press is taken as stuck.
-export const MAX_PRESS_MS = 2 * 60_000;
-
 // A brain dump runs long; Soniox takes 300 minutes a stream, so this cap is about a forgotten mic.
-const MAX_DICTATION_MS = 30 * 60_000;
+export const MAX_PRESS_MS = 30 * 60_000;
 
-export interface StartOptions {
-	isDictation?: boolean;
-}
+export const NO_KEY_MESSAGE = 'Dictation needs a Soniox key';
 
-// Long enough for the heard words to be seen (and captured) before they are routed.
+// Long enough for the heard words to be seen (and captured) before they come back.
 const SIMULATED_TALK_MS = 1_200;
 
+/**
+ * Dictation: a press opens Soniox speech-to-text for its tab, and its words go back into that tab's
+ * input when it ends. Nothing heard is ever sent to a session.
+ */
 export class VoiceInput {
-	private livePresses = new Map<string, Utterance>();
-	private pendingByClient = new Map<string, Pending[]>();
-	private listener: Listener;
+	private live = new Map<string, Dictation>();
+	// Each tab's dictations in press order: one that finalizes early still waits its turn.
+	private pendingByClient = new Map<string, Dictation[]>();
 	private now: () => number;
 
 	constructor(private options: VoiceInputOptions) {
 		this.now = options.now ?? Date.now;
-		this.listener = new Listener(options, {
-			openStream: (streamOptions) => this.openStream(streamOptions),
-			isEcho: (heard, isPartial) =>
-				isEcho({
-					heard,
-					spoken: this.options.listSpokenLines?.() ?? [],
-					now: this.now(),
-					isPartial,
-				}),
-			showPartial: (text, label) => this.showPartial(text, label),
-			clearTranscript: (client) => this.clearTranscript(client),
-			queueTurn: (client, text, startedAt) => this.queue(client, { kind: 'turn', text, startedAt }),
-			onTalkStarted: () => this.options.onTalkStart(),
-			onTalkMaybeOver: () => this.talkMaybeOver(),
-			onListenState: (client, isAwake) => this.options.onListenState?.(client, isAwake),
-			onHeardIgnored: (client) => this.options.onHeardIgnored?.(client),
-		});
 	}
 
-	start(
-		client: string,
-		sampleRate = DEFAULT_SAMPLE_RATE_HZ,
-		{ isDictation = false }: StartOptions = {},
-	): void {
-		const { store, apiKey } = this.options;
+	start(client: string, sampleRate = DEFAULT_SAMPLE_RATE_HZ): void {
+		const { apiKey } = this.options;
 
 		if (!apiKey) {
-			this.announceMissingKey();
+			log.info('dictation refused: no Soniox key', { client });
+			this.options.onError(client, NO_KEY_MESSAGE);
 
 			return;
 		}
 
-		// The tab's mic already streams (on demand or hands-free); a press would send the same audio twice.
-		if (this.listener.hasClient(client)) {
-			log.info('push-to-talk ignored while listening', { client });
-
-			return;
-		}
-
-		// A press without a release before it (a lost key-up): that stream is abandoned.
-		// Taken out of live first: the new press follows at once, so talk never ends in between.
-		const abandoned = this.livePresses.get(client);
+		// A press without a release before it (a lost key-up): that one ends and keeps its words.
+		const abandoned = this.live.get(client);
 
 		if (abandoned) {
-			this.livePresses.delete(client);
-			this.endStuck(abandoned, 'a new press began');
+			log.warn('dictation ended without a release: kept', { client, why: 'a new press began' });
+			this.finish(abandoned);
 		}
 
-		const startedAt = this.now();
-		this.options.onTalkStart();
-
-		log.info(isDictation ? 'dictation start' : 'talk start', { client, sampleRate });
+		log.info('dictation start', { client, sampleRate });
 		// The callbacks only run after the stream exists, so they can close over it.
-		let utterance: Utterance;
+		let dictation: Dictation;
 		const stream = this.openStream({
 			apiKey,
 			sampleRate,
 			onPartial: (text) => {
-				if (this.livePresses.get(client) === utterance) {
+				if (this.live.get(client) === dictation) {
 					this.showPartial(text);
 				}
 			},
 			onFinal: (text) => {
-				this.saveRecording(utterance, text);
-				this.settle(utterance, text.trim() ? text : null);
+				this.saveRecording(dictation, text);
+				this.settle(dictation, text.trim() ? text : null);
 			},
 			onError: (message) => {
-				store.dispatch({
-					type: 'spoken',
-					text: `Speech recognition failed: ${message}`,
-					source: 'alert',
-				});
-				this.settle(utterance, null);
+				log.warn('dictation failed', { client, message });
+				this.options.onError(client, `Speech recognition failed: ${message}`);
+				this.settle(dictation, null);
 			},
 		});
-		const pressCap = setTimeout(
-			() => {
-				if (this.livePresses.get(client) !== utterance) {
-					return;
-				}
+		const pressCap = setTimeout(() => {
+			if (this.live.get(client) === dictation) {
+				log.warn('dictation ended without a release: kept', { client, why: 'its limit' });
+				this.finish(dictation);
+			}
+		}, this.options.maxPressMs ?? MAX_PRESS_MS);
 
-				this.endStuck(utterance, 'the press reached its limit');
-			},
-			isDictation
-				? (this.options.maxDictationMs ?? MAX_DICTATION_MS)
-				: (this.options.maxPressMs ?? MAX_PRESS_MS),
-		);
-		utterance = {
+		dictation = {
 			client,
 			stream,
 			sampleRate,
 			chunks: this.options.debugAudioDir ? [] : null,
-			outcome: { state: 'streaming' },
 			pressCap,
-			startedAt,
-			isDictation,
+			startedAt: this.now(),
+			text: undefined,
 			isReleased: false,
-			keptReason: null,
 		};
-		this.livePresses.set(client, utterance);
-		this.queue(client, { kind: 'press', utterance });
-	}
-
-	listen(
-		client: string,
-		sampleRate = DEFAULT_SAMPLE_RATE_HZ,
-		mode: ListeningMode = 'hands-free',
-	): void {
-		const { apiKey, onListenOff } = this.options;
-		const dictation = this.livePresses.get(client);
-
-		// Listening takes the mic's audio from here on: a dictation under way is sent, not starved.
-		if (dictation?.isDictation) {
-			this.letGo(dictation, 'listening turned on');
-		}
-
-		if (!apiKey) {
-			this.announceMissingKey();
-			onListenOff?.(client, 'no Soniox key');
-
-			return;
-		}
-
-		this.listener.listen(client, apiKey, sampleRate, mode);
-	}
-
-	isListening(): boolean {
-		return this.listener.hasListeners;
-	}
-
-	listenModeOf(client: string): ListenMode {
-		return this.listener.modeOf(client) ?? 'push';
-	}
-
-	unlisten(client: string): void {
-		this.listener.unlisten(client);
+		this.live.set(client, dictation);
+		this.pendingByClient.set(client, [...(this.pendingByClient.get(client) ?? []), dictation]);
 	}
 
 	pushAudio(client: string, chunk: Uint8Array): void {
-		if (this.listener.hasClient(client)) {
-			this.listener.pushAudio(client, chunk);
+		const dictation = this.live.get(client);
 
+		if (!dictation) {
 			return;
 		}
 
-		const utterance = this.livePresses.get(client);
-
-		if (!utterance) {
-			return;
-		}
-
-		utterance.stream.send(chunk);
-		utterance.chunks?.push(new Uint8Array(chunk));
+		dictation.stream.send(chunk);
+		dictation.chunks?.push(new Uint8Array(chunk));
 	}
 
 	stop(client: string): void {
-		const utterance = this.livePresses.get(client);
+		const dictation = this.live.get(client);
 
-		if (!utterance) {
-			return;
+		if (dictation) {
+			this.finish(dictation);
 		}
-
-		this.finish(utterance);
 	}
 
-	// Discard: the dictation (or press) under way is thrown away, nothing is routed.
+	// Discard: the dictation under way is thrown away, nothing comes back.
 	cancel(client: string): void {
-		const utterance = this.livePresses.get(client);
+		const dictation = this.live.get(client);
 
-		if (!utterance) {
+		if (!dictation) {
 			return;
 		}
 
-		log.info(utterance.isDictation ? 'dictation discarded' : 'talk discarded', {
-			client,
-			durationMs: this.now() - utterance.startedAt,
-		});
-		this.drop(utterance);
+		log.info('dictation discarded', { client, durationMs: this.now() - dictation.startedAt });
+		this.drop(dictation);
 	}
 
-	// Debug: words go the way a finished spoken turn goes — shown as heard while "said", then
-	// routed — without a microphone or Soniox. main.ts only lets this through behind a flag.
+	// Debug: the words come back as a dictation's would — shown as heard while "said", then kept —
+	// without a microphone or Soniox. app.ts only lets this through behind a flag.
 	simulate(client: string, text: string, holdMs = SIMULATED_TALK_MS): void {
-		const startedAt = this.now();
-
-		log.info('simulated speech', { client, chars: text.length });
-		this.options.onTalkStart();
+		log.info('simulated dictation', { client, chars: text.length });
 		this.showPartial(text);
 		setTimeout(() => {
 			this.clearTranscript(client);
-			this.queue(client, { kind: 'turn', text, startedAt });
-			this.talkMaybeOver();
+			this.options.onKept(client, text);
 		}, holdMs);
 	}
 
-	disconnect(client: string, why = 'the tab went away'): void {
-		this.listener.unlisten(client);
-
-		// A copy: settling an utterance shifts the queue this walks.
-		// Only presses stream; a listened turn is queued already settled.
-		for (const pending of [...(this.pendingByClient.get(client) ?? [])]) {
-			if (pending.kind === 'press' && pending.utterance.outcome.state === 'streaming') {
-				this.letGo(pending.utterance, why);
-			}
+	// The tab went away: nobody is left to take its words.
+	disconnect(client: string): void {
+		for (const dictation of [...(this.pendingByClient.get(client) ?? [])]) {
+			this.drop(dictation);
 		}
-	}
-
-	// Voice off: every tab and Discord stops being heard, so no Soniox stream stays open. A dictation
-	// under way is sent, as when its tab goes.
-	disconnectAll(why: string): void {
-		const clients = new Set([
-			...this.listener.listClients(),
-			...this.livePresses.keys(),
-			...this.pendingByClient.keys(),
-		]);
-
-		for (const client of clients) {
-			this.disconnect(client, why);
-		}
-	}
-
-	private talkMaybeOver(): void {
-		// Speech may play again only once nobody is pressing and no listened turn is under way.
-		if (this.livePresses.size > 0 || this.listener.isTalking) {
-			return;
-		}
-
-		this.options.onTalkEnd?.();
 	}
 
 	private openStream(options: Omit<SttSessionOptions, 'terms'>): SttHandle {
@@ -334,137 +185,66 @@ export class VoiceInput {
 		return createSession({ ...options, terms });
 	}
 
-	private showPartial(text: string, label?: string): void {
-		const { store } = this.options;
-		const target = label ?? describeRouteChip(store.state).label;
-		const shown = writeSpokenRefs({ text, refs: store.state.order });
-		store.dispatch({ type: 'transcript', transcript: { text: shown, isFinal: false, target } });
+	private showPartial(text: string): void {
+		this.options.store.dispatch({ type: 'transcript', transcript: { text, isFinal: false } });
 	}
 
 	private clearTranscript(client: string): void {
 		// Another tab's press may still be showing its words.
-		if (!this.livePresses.has(client)) {
+		if (!this.live.has(client)) {
 			this.options.store.dispatch({ type: 'transcript', transcript: null });
 		}
 	}
 
-	private announceMissingKey(): void {
-		this.options.store.dispatch({
-			type: 'spoken',
-			text: 'Voice input needs a Soniox key — see the banner.',
-			source: 'alert',
+	// Ends the press; its words come back once the stream has finalized them.
+	private finish(dictation: Dictation): void {
+		if (dictation.isReleased) {
+			return;
+		}
+
+		dictation.isReleased = true;
+		log.info('dictation stop', {
+			client: dictation.client,
+			durationMs: this.now() - dictation.startedAt,
 		});
+		clearTimeout(dictation.pressCap);
+		this.release(dictation);
+		void dictation.stream.end();
 	}
 
-	private endPress(client: string): void {
-		this.livePresses.delete(client);
-		this.talkMaybeOver();
+	private drop(dictation: Dictation): void {
+		dictation.stream.cancel();
+		this.settle(dictation, null);
 	}
 
-	// Ends the press and sends what it heard.
-	private finish(utterance: Utterance): void {
-		if (utterance.isReleased) {
+	private release(dictation: Dictation): void {
+		if (this.live.get(dictation.client) === dictation) {
+			this.live.delete(dictation.client);
+		}
+	}
+
+	private settle(dictation: Dictation, text: string | null): void {
+		if (dictation.text !== undefined) {
 			return;
 		}
 
-		utterance.isReleased = true;
-		log.info(utterance.isDictation ? 'dictation stop' : 'talk stop', {
-			client: utterance.client,
-			durationMs: this.now() - utterance.startedAt,
-		});
-		clearTimeout(utterance.pressCap);
-
-		if (this.livePresses.get(utterance.client) === utterance) {
-			this.endPress(utterance.client);
-		}
-
-		void utterance.stream.end();
-	}
-
-	// A press whose release never came (its cap, or a new press from the same tab): a dictation is
-	// sent as it always is. A plain press was not let go, so what it heard is not taken as a turn —
-	// it may be a minute of the room — but neither is it lost (debug note 30): its words go to the
-	// input, to send from there.
-	private endStuck(utterance: Utterance, why: string): void {
-		if (utterance.isDictation) {
-			log.warn('dictation ended without a release: sent', { client: utterance.client, why });
-			this.finish(utterance);
-
-			return;
-		}
-
-		log.warn('press ended without a release: kept', { client: utterance.client, why });
-		utterance.keptReason = why;
-		this.finish(utterance);
-	}
-
-	// A press cut short by something else: a dictation's words are sent, a plain press is dropped.
-	private letGo(utterance: Utterance, why: string): void {
-		if (utterance.isDictation) {
-			log.info('dictation ended early: sent', { client: utterance.client, why });
-			this.finish(utterance);
-
-			return;
-		}
-
-		this.drop(utterance);
-	}
-
-	private drop(utterance: Utterance): void {
-		utterance.stream.cancel();
-		this.settle(utterance, null);
-	}
-
-	private settle(utterance: Utterance, text: string | null): void {
-		if (utterance.outcome.state === 'settled') {
-			return;
-		}
-
-		utterance.outcome = { state: 'settled', text };
-		clearTimeout(utterance.pressCap);
-
-		if (this.livePresses.get(utterance.client) === utterance) {
-			this.endPress(utterance.client);
-		}
-
-		this.clearTranscript(utterance.client);
-		this.flush(utterance.client);
-	}
-
-	private queue(client: string, pending: Pending): void {
-		this.pendingByClient.set(client, [...(this.pendingByClient.get(client) ?? []), pending]);
-		this.flush(client);
+		dictation.text = text;
+		clearTimeout(dictation.pressCap);
+		this.release(dictation);
+		this.clearTranscript(dictation.client);
+		this.flush(dictation.client);
 	}
 
 	private flush(client: string): void {
-		// Routed in each tab's press order: a quick "stop" that finalizes early still waits its turn.
 		const queue = this.pendingByClient.get(client) ?? [];
 
-		for (let head = queue[0]; head; head = queue[0]) {
-			const text =
-				head.kind === 'turn'
-					? head.text
-					: head.utterance.outcome.state === 'settled'
-						? head.utterance.outcome.text
-						: undefined;
-
-			// A press still streaming holds the rest of the queue.
-			if (text === undefined) {
-				break;
-			}
-
+		// One still streaming holds the rest of the queue.
+		for (let head = queue[0]; head && head.text !== undefined; head = queue[0]) {
 			queue.shift();
 
-			// null: nothing to route (silence, an error, a cancelled stream).
-			if (text && head.kind === 'press' && head.utterance.keptReason) {
-				this.keep(text, client, head.utterance.keptReason);
-			} else if (text) {
-				this.options.onUtterance(
-					text,
-					client,
-					head.kind === 'turn' ? head.startedAt : head.utterance.startedAt,
-					{ isDictated: head.kind === 'press' && head.utterance.isDictation },
-				);
+			if (head.text) {
+				log.info('dictation kept in the input', { client, chars: head.text.length });
+				this.options.onKept(client, head.text);
 			}
 		}
 
@@ -473,20 +253,10 @@ export class VoiceInput {
 		}
 	}
 
-	private keep(text: string, client: string, reason: string): void {
-		log.info('press kept in the input', { client, reason, chars: text.length });
-		this.options.onKept?.(text, client, reason);
-		this.options.store.dispatch({
-			type: 'spoken',
-			text: 'Not sent — what you said is in the text box.',
-			source: 'alert',
-		});
-	}
-
-	private saveRecording(utterance: Utterance, text: string): void {
+	private saveRecording(dictation: Dictation, text: string): void {
 		const directory = this.options.debugAudioDir;
 
-		if (!utterance.chunks || !directory) {
+		if (!dictation.chunks || !directory) {
 			return;
 		}
 
@@ -495,8 +265,8 @@ export class VoiceInput {
 				'debug audio saved',
 				saveDebugWav({
 					dir: directory,
-					chunks: utterance.chunks,
-					sampleRate: utterance.sampleRate,
+					chunks: dictation.chunks,
+					sampleRate: dictation.sampleRate,
 					text,
 				}),
 			);

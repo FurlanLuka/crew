@@ -1,14 +1,12 @@
-// The active set: which sessions run and are driven by voice (shared/active.ts reads it).
+// The active set: which sessions run (shared/active.ts reads it).
 import { canRun, isActive } from '../shared/active.js';
-import { isKnownMachineRef, isReachable, readMachineTitle } from '../shared/machines.js';
+import { isKnownMachineRef, isReachable } from '../shared/machines.js';
 import { isSetupRef, machineOf } from '../shared/machine-ref.js';
 import type { Input, State, View } from '../shared/protocol.js';
 import type { Effect, ReducerResult } from './reducer.js';
 import { settleAsksForSession } from './asks.js';
 import {
 	readScreenRef,
-	sayAck,
-	sayRef,
 	releaseRefs,
 	startWorker,
 	updateSession,
@@ -45,7 +43,7 @@ const startIfStopped = (state: State, ref: string): ReducerResult =>
 	canRun(state, ref) && isStartable(state, ref) ? startWorker(state, ref) : withoutEffects(state);
 
 // Stops a session and lets go of everything Voice OS still holds for it: nothing it had waiting is
-// said, asked or sent later. Its conversation stays in sessions.json for its next start. keepQueue:
+// asked or sent later. Its conversation stays in sessions.json for its next start. keepQueue:
 // words waiting for it stay for its next start (a stop it did not ask for, on reconnect).
 export const stopWorker = (
 	state: State,
@@ -70,31 +68,17 @@ export const stopWorker = (
 		queue: keepQueue ? current.queue : [],
 		draft: '',
 		needsUser: null,
-		voiceTurnAt: null,
 		compactingSince: null,
 		allowOnce: null,
-		reportOwed: false,
 		currentSendId: null,
-		heldLine: null,
-		lineBeforeAsk: null,
-		askedByLine: null,
 	}));
 	const effects: Effect[] = [
 		...settled.effects,
-		// Whatever it still had queued to say is dropped with it.
-		{ type: 'drop_speech', ref, before: Number.MAX_SAFE_INTEGER },
 		...(session.status === 'stopped' ? [] : [{ type: 'worker_stop' as const, ref }]),
 	];
 
 	return { state: stopped, effects };
 };
-
-const describeOutOfReach = (state: State, ref: string): Effect | null =>
-	isReachable(state, ref)
-		? null
-		: sayAck(
-				`${readMachineTitle(state, machineOf(ref) ?? '')} is out of reach; ${sayRef(state, ref)} starts when it's back.`,
-			);
 
 // How long an activation of a worktree Voice OS has not listed yet waits for a list that has it:
 // crew made it moments ago (Set up), so the next read has it; a remote's list comes on its own poll.
@@ -125,7 +109,7 @@ const activate = (
 ): ReducerResult => {
 	const { ref } = input;
 
-	// A setup session belongs to Set up: it runs for its chat and is never part of voice.
+	// A setup session belongs to Set up: it runs for its chat and is never active.
 	if (!isKnownMachineRef(state, ref) || isSetupRef(ref)) {
 		return withoutEffects(state);
 	}
@@ -145,43 +129,8 @@ const activate = (
 						? { kind: 'session', ref, from: 'active' }
 						: state.view,
 			};
-	const started = startIfStopped(added, ref);
 
-	if (!input.announce) {
-		return started;
-	}
-
-	const outOfReach = describeOutOfReach(added, ref);
-
-	if (outOfReach) {
-		return { state: started.state, effects: [...started.effects, outOfReach] };
-	}
-
-	const label = sayRef(state, ref);
-
-	// On screen already: no switch to offer, but it is said all the same — over Discord there is no
-	// screen to see it start (debug note 32).
-	if (readScreenRef(state) === ref) {
-		return {
-			state: started.state,
-			effects: [...started.effects, sayAck(`Activated ${label}.`, { ref })],
-		};
-	}
-
-	const hasWaitingWords = (state.sessions[ref]?.queue.length ?? 0) > 0;
-
-	return {
-		state: { ...started.state, switchOffer: { ref, at } },
-		effects: [
-			...started.effects,
-			sayAck(
-				hasWaitingWords
-					? `Activated ${label}; your words go once it's up. Switch there?`
-					: `Activated ${label}. Switch there?`,
-				{ isAsking: true, ref, facts: { kind: 'activated', label, hasWaitingWords } },
-			),
-		],
-	};
+	return startIfStopped(added, ref);
 };
 
 const deactivate = (state: State, ref: string): ReducerResult => {
@@ -219,7 +168,6 @@ export const matchMachine = (state: State, machine: string): ReducerResult => {
 		state,
 		refs.filter((ref) => canRun(state, ref)),
 	);
-	const stopped: string[] = [];
 
 	for (const ref of refs) {
 		if (canRun(result.state, ref) || result.state.sessions[ref]?.status === 'stopped') {
@@ -228,28 +176,10 @@ export const matchMachine = (state: State, machine: string): ReducerResult => {
 
 		const next = stopWorker(result.state, ref, { keepQueue: true });
 
-		stopped.push(ref);
 		result = { state: next.state, effects: [...result.effects, ...next.effects] };
 	}
 
-	if (stopped.length === 0) {
-		return result;
-	}
-
-	const count = stopped.length === 1 ? 'one session' : `${stopped.length} sessions`;
-	const verb = stopped.length === 1 ? "isn't" : "aren't";
-
-	return {
-		state: result.state,
-		effects: [
-			...result.effects,
-			{
-				type: 'speak',
-				text: `Stopped ${count} on ${readMachineTitle(state, machine)} that ${verb} active.`,
-				source: 'kernel',
-			},
-		],
-	};
+	return result;
 };
 
 // ref just before another ref, or at the end with null; anything not in the list leaves it as it was.

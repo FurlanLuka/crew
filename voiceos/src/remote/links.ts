@@ -26,7 +26,6 @@ export interface MachineLinksOptions {
 	readAttachment?: (id: string) => Buffer | null;
 	writeAttachmentChunk?: RemoteLinkOptions['writeAttachmentChunk'];
 	receiveSecret?: RemoteLinkOptions['receiveSecret'];
-	say: (text: string) => void;
 	updateRemote: UpdateRemote;
 	// This machine's crew, for what a remote asks the main.
 	runLocalCrew: CrewRunner;
@@ -84,7 +83,6 @@ export class MachineLinks {
 					? { writeAttachmentChunk: this.options.writeAttachmentChunk }
 					: {}),
 				...(this.options.receiveSecret ? { receiveSecret: this.options.receiveSecret } : {}),
-				say: (text) => this.options.say(text),
 				updateRemote: this.options.updateRemote,
 				runLocalCrew: this.options.runLocalCrew,
 				...(this.options.retryMs !== undefined ? { retryMs: this.options.retryMs } : {}),

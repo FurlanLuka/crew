@@ -28,7 +28,6 @@ export interface LastTurn {
 	id: string;
 	text: string;
 	costUsd: number;
-	head: string | null;
 }
 
 export interface SessionSnapshot {
@@ -232,7 +231,6 @@ const snapshotSchema = z.object({
 						id: z.string().max(200),
 						text: z.string(),
 						costUsd: z.number(),
-						head: z.string().max(200).nullable(),
 					})
 					.nullable(),
 				commands: z

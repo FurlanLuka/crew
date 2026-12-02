@@ -10,7 +10,7 @@ import {
 	isSecureRequest,
 	type Authorization,
 } from './auth.js';
-import { createMainClient } from './main-client.js';
+import { writeClientLog } from './client-log.js';
 import {
 	describeDevice,
 	deviceFromUserAgent,
@@ -33,17 +33,11 @@ export interface ClientData {
 	phoneId?: string;
 	// The "open on <device>" label, read from the handshake's User-Agent.
 	device: string;
-	// The page's own id from hello_tab: which tab this connection is, across reconnects.
-	tabId?: string;
-	hasPendingClaim?: boolean;
-	isTabRefused?: boolean;
 }
 
 // A close code the page reads as "signed out", not a network drop to reconnect from.
 export const REVOKED_CLOSE_CODE = 4401;
 const PHONE_SWEEP_MS = 2000;
-// How long a connection has to answer a ping before it counts as dropped.
-const PROBE_MS = 2000;
 
 export interface GatewayOptions {
 	store: Store;
@@ -52,13 +46,9 @@ export interface GatewayOptions {
 	listAllowedOrigins: (port: number) => string[];
 	index: Bun.HTMLBundle | Response;
 	onMessage: (message: AppClientMessage, clientId: string) => void;
+	// A dictation's microphone audio, from the tab that holds the press.
 	onAudio: (chunk: Uint8Array, clientId: string) => void;
-	// After the snapshot is sent: a page (re)connected, so anything said now has a tab to play in.
-	onConnect?: (clientId: string) => void;
 	onDisconnect?: (clientId: string) => void;
-	// The main tab's live connection changed (a claim, or that tab back on a new connection):
-	// speech moves to it.
-	onMainConnection?: (clientId: string) => void;
 	readHealth: () => Record<string, unknown>;
 	// A stored image by its name in Voice OS's media folder — nothing else on disk is ever served.
 	readMedia?: (name: string) => MediaFile;
@@ -72,8 +62,6 @@ export interface GatewayOptions {
 	recordPhoneSeen?: RecordPhoneSeen;
 	// How often open phone sockets are checked against phones.json; tests shorten it.
 	phoneSweepMs?: number;
-	// How long a ping waits for its pong when two pages say the same tab id; tests shorten it.
-	probeMs?: number;
 	development?: boolean;
 }
 
@@ -107,56 +95,6 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 	let listenPort = options.port;
 	const readOrigins = () => options.listAllowedOrigins(listenPort);
 	const clients = new Map<string, ServerWebSocket<ClientData>>();
-	// Pings out to a connection whose tab id another page said: resolved by its pong or the timeout.
-	const probes = new Map<string, (isAlive: boolean) => void>();
-	// One ping per connection at a time: a second one would leave the first timer to terminate a
-	// connection whose pong only reached the second.
-	const pendingProbes = new Map<string, Promise<boolean>>();
-
-	const probe = (clientId: string): Promise<boolean> => {
-		const socket = clients.get(clientId);
-
-		if (!socket) {
-			return Promise.resolve(false);
-		}
-
-		const pending = pendingProbes.get(clientId);
-
-		if (pending) {
-			return pending;
-		}
-
-		const answer = new Promise<boolean>((resolve) => {
-			const timer = setTimeout(() => {
-				probes.delete(clientId);
-				pendingProbes.delete(clientId);
-				log.info('connection silent, closed', { client: clientId });
-				// Dropped without a close (iOS): nothing would ever end it otherwise.
-				socket.terminate();
-				resolve(false);
-			}, options.probeMs ?? PROBE_MS);
-
-			probes.set(clientId, (isAlive) => {
-				clearTimeout(timer);
-				probes.delete(clientId);
-				pendingProbes.delete(clientId);
-				resolve(isAlive);
-			});
-			socket.ping();
-		});
-
-		pendingProbes.set(clientId, answer);
-
-		return answer;
-	};
-
-	const mainClient = createMainClient({
-		broadcast: (message) => server.publish(TOPIC, JSON.stringify(message)),
-		send: (clientId, message) => clients.get(clientId)?.send(JSON.stringify(message)),
-		probe,
-		onMainConnection: options.onMainConnection,
-	});
-
 	const authorize = (request: Request): Authorization<Phone> => {
 		const authorization = authorizeRequest(request, token, options.findPhone);
 
@@ -315,13 +253,11 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 				);
 				socket.subscribe(TOPIC);
 				clients.set(socket.data.id, socket);
-				socket.send(JSON.stringify(mainClient.message()));
 				log.info('client connected', {
 					client: socket.data.id,
 					seq: store.state.seq,
 					phone: socket.data.phoneId ?? null,
 				});
-				options.onConnect?.(socket.data.id);
 			},
 			message(socket, raw) {
 				if (typeof raw !== 'string') {
@@ -343,26 +279,17 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 
 				const { message } = parsed;
 
-				if (
-					message.type === 'client_log' ||
-					message.type === 'hello_tab' ||
-					message.type === 'claim_main'
-				) {
-					void mainClient.handle(message, socket.data);
+				if (message.type === 'client_log') {
+					writeClientLog(message, { client: socket.data.id, phone: socket.data.phoneId ?? null });
 
 					return;
 				}
 
 				options.onMessage(message, socket.data.id);
 			},
-			pong(socket) {
-				probes.get(socket.data.id)?.(true);
-			},
 			close(socket) {
 				clients.delete(socket.data.id);
 				log.info('client disconnected', { client: socket.data.id });
-				probes.get(socket.data.id)?.(false);
-				mainClient.disconnected(socket.data);
 				options.onDisconnect?.(socket.data.id);
 			},
 		},

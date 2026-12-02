@@ -13,9 +13,9 @@ describe('shouldRecordState', () => {
 describe('missingFor', () => {
 	const paths = resolvePaths({ HOME: '/h', VOICEOS_KEYS_DIR: '/h/keys' });
 
-	it('no keys, no claude → both key files and claude', () => {
+	it('no keys, no claude → the Soniox key file and claude; the Anthropic key is never asked for', () => {
 		expect(missingFor({ keys: { anthropic: null, soniox: null }, paths, claudeBin: null })).toEqual(
-			['/h/keys/anthropic.key', '/h/keys/soniox.key', CLAUDE_MISSING],
+			['/h/keys/soniox.key', CLAUDE_MISSING],
 		);
 	});
 

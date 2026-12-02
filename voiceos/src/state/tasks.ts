@@ -239,8 +239,6 @@ export const reduceTaskAction = (
 				return unknown;
 			}
 
-			const isSpoken = Boolean(input.isSpoken);
-
 			// crew never closes a task whose run is live (its copy would go under it): the session
 			// stops first, and the close goes once its claim is released.
 			if (isRunning(state, input.ref)) {
@@ -249,13 +247,13 @@ export const reduceTaskAction = (
 				return {
 					state: updateSession(stopped.state, input.ref, (session) => ({
 						...session,
-						closeWhenReleased: { isSpoken },
+						closeWhenReleased: true,
 					})),
 					effects: stopped.effects,
 				};
 			}
 
-			return { state, effects: [closeTask(id, input.ref, isSpoken)] };
+			return { state, effects: [closeTask(id, input.ref)] };
 		}
 
 		case 'task_hand':
@@ -349,20 +347,18 @@ export const reduceTaskAction = (
 	}
 };
 
-const closeTask = (id: string, ref: string, isSpoken: boolean): Effect =>
+const closeTask = (id: string, ref: string): Effect =>
 	crewTask({
 		id,
 		ref,
 		command: { type: 'task_close', ref: toLocalRef(ref) },
-		next: { kind: 'closed', isSpoken },
+		next: { kind: 'closed' },
 	});
 
 // A close waiting for the task's claim to go (task_close of a running task): it goes now. Also
 // when the stopped start never claimed it.
 const closeWaiting = (state: State, ref: string, stamped: Stamped): ReducerResult => {
-	const waiting = state.sessions[ref]?.closeWhenReleased;
-
-	if (!waiting) {
+	if (!state.sessions[ref]?.closeWhenReleased) {
 		return withoutEffects(state);
 	}
 
@@ -372,7 +368,7 @@ const closeWaiting = (state: State, ref: string, stamped: Stamped): ReducerResul
 		return rest;
 	});
 
-	return { state: cleared, effects: [closeTask(stamped.id, ref, waiting.isSpoken)] };
+	return { state: cleared, effects: [closeTask(stamped.id, ref)] };
 };
 
 export const reduceTaskReleased = (
@@ -420,7 +416,6 @@ const startTask = (
 				state: withSession,
 				ref,
 				text: describeTaskPrompt(task ?? { n, title: session.label }),
-				isSpoken: false,
 				stamped,
 			})
 		: startWorker(withSession, ref, { isIdle: session.queue.length === 0 });
@@ -479,7 +474,7 @@ const runTool = (
 		};
 	}
 
-	const sent = deliverSend({ state, ref: workstream, text: tool.prompt, isSpoken: false, stamped });
+	const sent = deliverSend({ state, ref: workstream, text: tool.prompt, stamped });
 
 	return { state: sent.state, effects: [...sent.effects, remember] };
 };
@@ -555,7 +550,7 @@ export const reduceCrewTaskDone = (
 	}
 
 	if (next.kind === 'closed') {
-		return reduceClosed(state, input, next.isSpoken, stamped);
+		return reduceClosed(state, input, stamped);
 	}
 
 	if (!input.ok) {
@@ -586,27 +581,13 @@ export const reduceCrewTaskDone = (
 	return { state, effects: refreshAfter(input) };
 };
 
-// crew's answer to a close: asked by voice, the developer hears whether it closed, only now.
-const reduceClosed = (
-	state: State,
-	input: CrewTaskDone,
-	isSpoken: boolean,
-	stamped: Stamped,
-): ReducerResult => {
-	const n = taskNumberOf(input.ref);
-	const title = findTask(state.tasks, input.ref)?.title;
+// crew's answer to a close: a refusal is a notice; the next listing shows a close.
+const reduceClosed = (state: State, input: CrewTaskDone, stamped: Stamped): ReducerResult => {
 	const reason = input.error ?? 'crew failed';
-	const noticed = input.ok ? state : noticeOn(state, input.ref, `crew: ${reason}`, stamped);
-	const text = input.ok
-		? `Closed task ${n}${title ? `: ${title}` : ''}.`
-		: `Task ${n} is not closed: ${reason}.`;
 
 	return {
-		state: noticed,
-		effects: [
-			...(isSpoken ? [{ type: 'speak' as const, text, source: 'kernel' as const }] : []),
-			...refreshAfter(input),
-		],
+		state: input.ok ? state : noticeOn(state, input.ref, `crew: ${reason}`, stamped),
+		effects: refreshAfter(input),
 	};
 };
 
@@ -685,7 +666,6 @@ export const handTo = (state: State, { from, to, text, stamped }: HandToParams):
 		text: said,
 		note: HAND_NOTE,
 		info: n === null ? 'a task' : `task #${n}`,
-		isSpoken: false,
 		shouldStart: false,
 		stamped,
 	});

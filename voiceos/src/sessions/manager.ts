@@ -39,20 +39,7 @@ export const connectStore = (
 	store: StoreLike,
 ): Pick<SessionManagerOptions, 'readSession' | 'emit'> => ({
 	readSession: (ref) => store.state.sessions[ref],
-	emit: (observation) => {
-		const next = store.dispatch(observation);
-
-		// Said already in the session's own line: Voice OS did not ask it again (see asks.ts).
-		if (
-			observation.type === 'ask_opened' &&
-			next.sessions[observation.ask.ref]?.askedByLine === observation.ask.id
-		) {
-			log.info('ask not read: the session asked it', {
-				ref: observation.ask.ref,
-				kind: observation.ask.kind,
-			});
-		}
-	},
+	emit: (observation) => void store.dispatch(observation),
 });
 
 export interface SessionManagerOptions {
@@ -135,7 +122,7 @@ export class SessionManager {
 			case 'worker_stop':
 				return this.stop(effect.ref);
 			case 'worker_interrupt':
-				return this.workers.get(effect.ref)?.interrupt(effect.reason);
+				return this.workers.get(effect.ref)?.interrupt();
 			case 'worker_set_mode':
 				// Kept even before the worker exists: a start still waiting on its orientation uses it.
 				this.modes.set(effect.ref, effect.mode);

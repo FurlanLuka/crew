@@ -316,10 +316,8 @@ export class Worker {
 		this.options.emit({ type: 'turn_started', ref: this.options.ref });
 	}
 
-	async interrupt(reason?: 'follow-up'): Promise<void> {
-		log.info(reason === 'follow-up' ? 'follow-up interrupts the reply' : 'interrupt', {
-			ref: this.options.ref,
-		});
+	async interrupt(): Promise<void> {
+		log.info('interrupt', { ref: this.options.ref });
 
 		const receipt = await this.activeQuery
 			?.interrupt()

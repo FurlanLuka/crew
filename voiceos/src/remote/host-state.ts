@@ -91,7 +91,6 @@ export const trackObservation = (state: HostState, observation: Observation): Ho
 									id: observation.turnId,
 									text: observation.text,
 									costUsd: observation.costUsd,
-									head: observation.head ?? null,
 								},
 							},
 						},

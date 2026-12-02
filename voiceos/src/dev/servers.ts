@@ -1,5 +1,4 @@
 import type { DevServer, DevServerState } from '../shared/protocol.js';
-import { NUMBER_WORDS } from '../shared/spoken.js';
 
 export interface CheckRow {
 	// One row of `crew dev check --json`: what crew saw of a server, not a verdict.
@@ -158,58 +157,9 @@ export const decideStartReply = (servers: DevServer[] | undefined): StartReply =
 	return brokenNames.length > 0 ? { kind: 'failing', servers: brokenNames } : { kind: 'up' };
 };
 
-export const joinNames = (names: string[]): string => {
-	if (names.length <= 1) {
-		return names[0] ?? '';
-	}
-
-	return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-};
-
-const countInWords = (amount: number): string => {
-	return NUMBER_WORDS[amount] ?? String(amount);
-};
-
-interface VerdictLine {
-	text: string;
-	failing: string[];
-}
-
-export const formatVerdictLine = (servers: DevServer[]): VerdictLine => {
-	// Spoken without the worktree's name: it is added when that worktree is not on screen.
-	const diedNames = servers
-		.filter((server) => server.state === 'died')
-		.map((server) => server.name);
-	const silentNames = servers
-		.filter((server) => server.state === 'not listening')
-		.map((server) => server.name);
-	const brokenNames = [...diedNames, ...silentNames];
-
-	if (servers.length === 0) {
-		return { text: 'no dev servers came up.', failing: [] };
-	}
-
-	if (brokenNames.length === 0) {
-		return {
-			text:
-				servers.length === 1
-					? 'the dev server is up.'
-					: servers.length === 2
-						? 'both dev servers are up.'
-						: `all ${countInWords(servers.length)} dev servers are up.`,
-			failing: [],
-		};
-	}
-
-	const parts = [
-		diedNames.length ? `${joinNames(diedNames)} died` : '',
-		silentNames.length
-			? `${joinNames(silentNames)} ${silentNames.length === 1 ? 'is' : 'are'} not answering`
-			: '',
-	].filter(Boolean);
-
-	return { text: `${parts.join(', and ')}. Want Claude to fix it?`, failing: brokenNames };
-};
+// The servers a start's verdict found down: what the fix offer names.
+export const listFailingNames = (servers: DevServer[]): string[] =>
+	filterFailing(servers).map((server) => server.name);
 
 interface BuildFallbackFixPromptParams {
 	ref: string;

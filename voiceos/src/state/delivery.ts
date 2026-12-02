@@ -1,27 +1,14 @@
-import {
-	type Action,
-	type Attachment,
-	FOLLOW_UP_MS,
-	type QueuedMessage,
-	type Session,
-	type SessionStatus,
-	type Stamped,
-	type State,
+import type {
+	Attachment,
+	DevServer,
+	QueuedMessage,
+	Session,
+	SessionStatus,
+	Stamped,
+	State,
 } from '../shared/protocol.js';
-import { toSpokenName } from '../shared/spoken.js';
-import { readSessionLabel } from '../shared/machines.js';
-import type { Effect, ReducerResult } from './reducer.js';
-import {
-	pointLastSpokenAt,
-	sendNow,
-	startWorker,
-	updateSession,
-	withoutEffects,
-} from './helpers.js';
-import { composeAckText, type SendAck, type SendTiming } from '../shared/ack.js';
-import { canRun } from '../shared/active.js';
-import { openRedirect } from './redirect.js';
-import { clearHeldLine } from './held-lines.js';
+import type { ReducerResult } from './reducer.js';
+import { sendNow, startWorker, updateSession, withoutEffects } from './helpers.js';
 import { joinAttachments } from './attachments.js';
 
 export const joinNotes = (
@@ -36,72 +23,34 @@ export const joinNotes = (
 	return `${carried}\n\n${added}`;
 };
 
-export const hasFollowUpWaiting = (session: Session): boolean => {
-	// The one signal that the running reply is being cut: the developer's follow-up waits at the head.
-	return session.queue[0]?.isFollowUp === true;
-};
+export const buildSituationNote = (servers: DevServer[]): string => {
+	// Read by the session's Claude only; never shown as the developer's words.
+	const downServers = servers.filter(
+		(server) => server.state === 'died' || server.state === 'not listening',
+	);
 
-const isFollowUp = (session: Session, at: number): boolean =>
-	session.status === 'running' &&
-	session.voiceTurnAt !== null &&
-	at - session.voiceTurnAt < FOLLOW_UP_MS;
-
-interface AckOutcome {
-	effects: Effect[];
-	isOwed: boolean;
-}
-
-export const NO_ACK: AckOutcome = { effects: [], isOwed: false };
-
-interface DecideAckParams {
-	ref: string;
-	ack: SendAck | undefined;
-	timing: SendTiming;
-	// The session as said aloud: the worded "after its current work" must leave it to the code.
-	label?: string;
-}
-
-export const decideAck = ({ ref, ack, timing, label }: DecideAckParams): AckOutcome => {
-	// Said from the branch the words actually took, so "after its current work" is always true.
-	// An instruction's turn must end with a spoken report.
-	if (!ack) {
-		return NO_ACK;
+	if (downServers.length === 0) {
+		return '';
 	}
 
-	const text = composeAckText(ack, timing);
+	const down = downServers
+		.map((server) => `${server.name} ${server.state}${server.detail ? ` (${server.detail})` : ''}`)
+		.join('; ');
 
-	return {
-		effects: text
-			? [
-					{
-						type: 'speak',
-						text,
-						source: 'kernel',
-						isReply: true,
-						ref,
-						isNamed: true,
-						priority: 'high',
-						isAck: true,
-						// The one ack worth wording: "Starting it up." is said as it is.
-						...(timing === 'queued' && label !== undefined
-							? { facts: { kind: 'queued', label, offersSwitch: false } }
-							: {}),
-					},
-				]
-			: [],
-		isOwed: ack.kind !== 'question',
-	};
+	return `(Voice OS, not the developer — context for the message below: dev servers down: ${down}.)`;
 };
 
-interface QueueFollowUpParams {
-	state: State;
-	ref: string;
-	text: string;
-	note: string | undefined;
-	attachments: Attachment[] | undefined;
-	stamped: Stamped;
-	isOwed: boolean;
-}
+/** A session's first message since it started carries what only Voice OS knows: its servers down. */
+export const buildSessionNote = (state: State, session: Session): string | undefined => {
+	const isFirstMessage =
+		session.status === 'stopped' || (session.isFresh && session.queue.length === 0);
+
+	if (!isFirstMessage) {
+		return undefined;
+	}
+
+	return buildSituationNote(state.devServers[session.ref] ?? []) || undefined;
+};
 
 // Interrupting a turn stops every agent it started, so words for a session whose agents still run
 // are folded into its turn instead: Claude Code reads them between tool rounds and the agents finish.
@@ -115,7 +64,6 @@ interface FoldIntoTurnParams {
 	note: string | undefined;
 	attachments: Attachment[] | undefined;
 	stamped: Stamped;
-	isOwed: boolean;
 	// Voice OS's own information keeps its label.
 	info?: string;
 }
@@ -127,7 +75,6 @@ const foldIntoTurn = ({
 	note,
 	attachments,
 	stamped,
-	isOwed,
 	info,
 }: FoldIntoTurnParams): ReducerResult =>
 	sendNow({
@@ -136,120 +83,10 @@ const foldIntoTurn = ({
 		text,
 		note,
 		attachments,
-		isSpoken: !info,
 		itemId: stamped.id,
 		at: stamped.at,
-		reportOwed: Boolean(state.sessions[ref]?.reportOwed) || isOwed,
 		...(info ? { info } : {}),
 	});
-
-const queueFollowUp = ({
-	state,
-	ref,
-	text,
-	note,
-	attachments,
-	stamped,
-	isOwed,
-}: QueueFollowUpParams): ReducerResult => {
-	// Only the first of a burst interrupts; later words join it, so Claude reads the request once.
-	const session = state.sessions[ref];
-
-	if (hasRunningAgents(session)) {
-		return foldIntoTurn({ state, ref, text, note, attachments, stamped, isOwed });
-	}
-
-	const head = session?.queue[0];
-
-	// Another session's words moved to the front, cutting the turn: they go first as they are, and the
-	// developer's go right after them, apart. The turn is already being cut: no second interrupt.
-	if (session && head && hasFollowUpWaiting(session) && !isDevelopersMessage(head)) {
-		const earlier = session.queue[1];
-		// More words in the same burst join the developer's first ones, as they would at the head.
-		const joins = earlier && earlier.isSpoken && isDevelopersMessage(earlier);
-		const mergedAttachments = joins
-			? joinAttachments(earlier.attachments, attachments)
-			: attachments;
-		const behind: QueuedMessage = joins
-			? {
-					...earlier,
-					text: `${earlier.text} ${text}`,
-					...(earlier.note || note ? { note: joinNotes(earlier.note, note) } : {}),
-					...(mergedAttachments ? { attachments: mergedAttachments } : {}),
-					...(earlier.reportOwed || isOwed ? { reportOwed: true as const } : {}),
-				}
-			: {
-					id: stamped.id,
-					text,
-					at: stamped.at,
-					isSpoken: true,
-					...(note ? { note } : {}),
-					...(attachments?.length ? { attachments } : {}),
-					...(isOwed ? { reportOwed: true as const } : {}),
-				};
-
-		return withoutEffects(
-			updateSession(state, ref, (current) => ({
-				...current,
-				queue: [head, behind, ...current.queue.slice(joins ? 2 : 1)],
-			})),
-		);
-	}
-
-	if (session && head && hasFollowUpWaiting(session)) {
-		const mergedAttachments = joinAttachments(head.attachments, attachments);
-		const mergedHead = {
-			...head,
-			text: `${head.text} ${text}`,
-			...(head.note || note ? { note: joinNotes(head.note, note) } : {}),
-			...(mergedAttachments ? { attachments: mergedAttachments } : {}),
-			...(head.reportOwed || isOwed ? { reportOwed: true as const } : {}),
-		};
-
-		return withoutEffects(
-			updateSession(state, ref, (current) => ({
-				...current,
-				queue: [mergedHead, ...current.queue.slice(1)],
-			})),
-		);
-	}
-
-	// Words spoken while the session was starting begin this same request: they go first, in order.
-	const queue = session?.queue ?? [];
-	const firstTypedIndex = queue.findIndex((message) => !message.isSpoken);
-	const spokenEarlier = firstTypedIndex === -1 ? queue : queue.slice(0, firstTypedIndex);
-	const firstSpoken = spokenEarlier[0];
-	const carriedNote = [...spokenEarlier.map((message) => message.note), note].reduce(
-		joinNotes,
-		undefined,
-	);
-	// The cut-off turn is never narrated, so what it owed is reported with the follow-up.
-	const isReportOwed =
-		session?.reportOwed || spokenEarlier.some((message) => message.reportOwed) || isOwed;
-	const carriedAttachments = [
-		...spokenEarlier.map((message) => message.attachments),
-		attachments,
-	].reduce(joinAttachments, undefined);
-	const followUpMessage: QueuedMessage = {
-		id: firstSpoken?.id ?? stamped.id,
-		text: [...spokenEarlier.map((message) => message.text), text].join(' '),
-		at: firstSpoken?.at ?? stamped.at,
-		isFollowUp: true,
-		...(carriedNote ? { note: carriedNote } : {}),
-		...(carriedAttachments ? { attachments: carriedAttachments } : {}),
-		...(isReportOwed ? { reportOwed: true as const } : {}),
-	};
-
-	return {
-		state: updateSession(state, ref, (current) => ({
-			...current,
-			needsUser: null,
-			reportOwed: false,
-			queue: [followUpMessage, ...current.queue.slice(spokenEarlier.length)],
-		})),
-		effects: [{ type: 'worker_interrupt', ref, reason: 'follow-up' }],
-	};
-};
 
 export interface DeliverSendParams {
 	state: State;
@@ -258,48 +95,26 @@ export interface DeliverSendParams {
 	note?: string;
 	// The developer's attached files that go with these words.
 	attachments?: Attachment[];
-	isSpoken: boolean;
 	stamped: Stamped;
 	// A stopped session is started for it; false only queues it (a question set aside earlier).
 	shouldStart?: boolean;
-	ack?: SendAck;
-	// Said to go right now: a running turn is replaced instead of queued behind.
-	isNow?: boolean;
 	// Voice OS's own information (a task's hand-over, a secret's path), labelled with where it is
 	// from: never the developer's words.
 	info?: string;
 }
 
-const withEffects = (result: ReducerResult, effects: Effect[]): ReducerResult => ({
-	state: result.state,
-	effects: [...effects, ...result.effects],
-});
-
-export const deliverSend = (params: DeliverSendParams): ReducerResult => {
-	// The developer moved on: a line held from before these words would answer something older.
-	const delivered = deliverWords({ ...params, state: clearHeldLine(params.state, params.ref) });
-
-	// Whatever it still had to say predates these words: said now, it would answer something older.
-	return params.isSpoken && params.state.sessions[params.ref]
-		? withEffects(delivered, [{ type: 'drop_speech', ref: params.ref, before: params.stamped.at }])
-		: delivered;
-};
-
-const deliverWords = ({
+// Words that reach the session itself: sent now, or queued behind the running work.
+export const deliverSend = ({
 	state,
 	ref,
 	text,
 	note,
 	attachments,
-	isSpoken,
 	stamped,
 	shouldStart = true,
-	ack,
-	isNow = false,
 	info,
 }: DeliverSendParams): ReducerResult => {
 	const labelled = info ? { info } : {};
-	// Words that reach the session itself: sent now, cut into the running reply, or queued behind it.
 	const session = state.sessions[ref];
 
 	if (!session) {
@@ -307,74 +122,24 @@ const deliverWords = ({
 	}
 
 	if (session.status === 'idle') {
-		const { effects, isOwed } = decideAck({ ref, ack, timing: 'now' });
-
-		return withEffects(
-			sendNow({
-				state,
-				ref,
-				text,
-				note,
-				attachments,
-				isSpoken,
-				itemId: stamped.id,
-				at: stamped.at,
-				reportOwed: isOwed,
-				...labelled,
-			}),
-			effects,
-		);
+		return sendNow({
+			state,
+			ref,
+			text,
+			note,
+			attachments,
+			itemId: stamped.id,
+			at: stamped.at,
+			...labelled,
+		});
 	}
 
-	// A follow-up already waiting behind the interrupted reply takes the rest of what is said, whatever the time.
-	const hasWaitingFollowUp = session.status === 'running' && hasFollowUpWaiting(session);
-
-	if (isSpoken && (hasWaitingFollowUp || isFollowUp(session, stamped.at))) {
-		const { effects, isOwed } = decideAck({ ref, ack, timing: 'now' });
-
-		return withEffects(
-			queueFollowUp({ state, ref, text, note, attachments, stamped, isOwed }),
-			effects,
-		);
-	}
-
-	// The developer already said to go now: no switch question, the running turn is replaced.
-	if (isNow && session.status === 'running') {
-		const { effects, isOwed } = decideAck({ ref, ack, timing: 'now' });
-
-		return withEffects(
-			replaceRunning({ state, ref, text, note, attachments, stamped, isOwed }),
-			effects,
-		);
-	}
-
-	// Changing what a working session is doing is the developer's call: they are asked first.
-	if (ack?.kind === 'redirect' && session.status === 'running') {
-		return openRedirect({ state, ref, text, note, attachments, stamped });
-	}
-
-	const isStarting = session.status === 'stopped' || session.status === 'starting';
-	const timing: SendTiming =
-		session.status === 'stopped' && !canRun(state, ref)
-			? 'inactive'
-			: isStarting
-				? 'starting'
-				: 'queued';
-	// The bare name, not "X on vm1": a worded line that says the name alone still names it twice.
-	const { effects, isOwed } = decideAck({
-		ref,
-		ack,
-		timing,
-		label: toSpokenName(readSessionLabel(state, ref)),
-	});
 	const queuedMessage: QueuedMessage = {
 		id: stamped.id,
 		text,
 		at: stamped.at,
 		...(note ? { note } : {}),
 		...(attachments?.length ? { attachments } : {}),
-		...(isSpoken && isStarting ? { isSpoken: true as const } : {}),
-		...(isOwed ? { reportOwed: true as const } : {}),
 		...labelled,
 	};
 	const queued = updateSession(state, ref, (current) => ({
@@ -384,10 +149,9 @@ const deliverWords = ({
 		queue: [...current.queue, queuedMessage],
 	}));
 
-	return withEffects(
-		session.status === 'stopped' && shouldStart ? startWorker(queued, ref) : withoutEffects(queued),
-		effects,
-	);
+	return session.status === 'stopped' && shouldStart
+		? startWorker(queued, ref)
+		: withoutEffects(queued);
 };
 
 interface ReplaceRunningParams {
@@ -397,7 +161,6 @@ interface ReplaceRunningParams {
 	note: string | undefined;
 	attachments: Attachment[] | undefined;
 	stamped: Stamped;
-	isOwed: boolean;
 	// Voice OS's own information moved to the front keeps its label.
 	info?: string;
 }
@@ -409,11 +172,10 @@ export const replaceRunning = ({
 	note,
 	attachments,
 	stamped,
-	isOwed,
 	info,
 }: ReplaceRunningParams): ReducerResult => {
-	// The running turn's work is replaced, not added to: it is cut like a follow-up cuts it (never
-	// narrated), and these words go first; whatever else waits keeps its place behind them.
+	// The running turn's work is replaced, not added to: it is interrupted, and these words go first;
+	// whatever else waits keeps its place behind them.
 	const session = state.sessions[ref];
 
 	if (!session) {
@@ -428,7 +190,6 @@ export const replaceRunning = ({
 			note,
 			attachments,
 			stamped,
-			isOwed,
 			...(info ? { info } : {}),
 		});
 	}
@@ -437,11 +198,9 @@ export const replaceRunning = ({
 		id: stamped.id,
 		text,
 		at: stamped.at,
-		isFollowUp: true,
 		...(info ? { info } : {}),
 		...(note ? { note } : {}),
 		...(attachments?.length ? { attachments } : {}),
-		...(session.reportOwed || isOwed ? { reportOwed: true as const } : {}),
 	};
 
 	return {
@@ -449,105 +208,25 @@ export const replaceRunning = ({
 			...current,
 			// Voice OS's own information answers nothing the developer was asked.
 			needsUser: info ? current.needsUser : null,
-			reportOwed: false,
 			queue: [message, ...current.queue],
 		})),
-		effects: [{ type: 'worker_interrupt', ref, reason: 'follow-up' }],
+		effects: [{ type: 'worker_interrupt', ref }],
 	};
 };
 
 const ASIDE_PATTERN = /\b(?:by the way|btw)\b/i;
-const QUEUE_PATTERN = /\bqueue it\b/i;
-// "ask it right now: …", "tell it directly to …", "send this to it immediately", "send it now: …".
-// Only the unambiguous words may stand a few words off: a bare "now" further along is content
-// ("tell them the build now passes"), and so is anything after "that" or a question word ("tell it
-// that right now the tests are red", "ask it why tests fail right now").
-const NOW_PATTERN =
-	/\b(?:send|ask|tell)\s+(?:it|them|claude|this|that)\b(?:(?:\s+(?!(?:that|why|what|how|whether|if|when|where|which|who)\b)\w+){0,3}?\s+(?:right now|directly|immediately)|\s+now)\b/i;
-// The phrase alone ("send it now") names no words: that is the queued message, not new content.
-const MIN_NOW_CONTENT_WORDS = 2;
-
-const isSendNow = (utterance: string): boolean => {
-	const phrase = NOW_PATTERN.exec(utterance);
-
-	if (!phrase) {
-		return false;
-	}
-
-	const content = utterance.replace(phrase[0], ' ').match(/[\p{L}\p{N}']+/gu) ?? [];
-
-	return content.length >= MIN_NOW_CONTENT_WORDS;
-};
-
-// What the judge heard them want; unclear or default is the kernel's reading of the words.
-const decideWanted = (
-	status: SessionStatus,
-	kind: DecideDeliveryParams['kind'],
-	wanted: NonNullable<DecideDeliveryParams['wanted']>,
-): Delivery => {
-	switch (wanted) {
-		case 'aside':
-			return 'aside';
-		case 'queue':
-			return 'send';
-		case 'now':
-			// A blocked session waits on the developer: their words already go at once.
-			return status === 'running' ? 'now' : 'send';
-		default:
-			return kind === 'question' ? 'aside' : 'send';
-	}
-};
-
-export const DELIVER_WISHES = ['aside', 'queue', 'now'] as const;
-export type DeliverWish = (typeof DELIVER_WISHES)[number];
-
-export const isDeliverWish = (value: unknown): value is DeliverWish =>
-	DELIVER_WISHES.includes(value as DeliverWish);
 
 export interface DecideDeliveryParams {
 	status: SessionStatus;
-	// The kernel's reading of the words; absent for typed text, which goes aside only when asked to.
-	kind?: 'question' | 'instruction' | 'redirect';
-	// What the developer actually said: typed words go aside on "by the way", queue on "queue it".
 	utterance: string;
-	// Spoken words, read by the kernel in their own language (its deliver argument): no keywords read.
-	wanted?: DeliverWish | 'default';
 }
 
-export type Delivery = 'send' | 'aside' | 'now';
+export type Delivery = 'send' | 'aside';
 
-export const decideDelivery = ({
-	status,
-	kind,
-	utterance,
-	wanted,
-}: DecideDeliveryParams): Delivery => {
-	// A working session, or one waiting on a plan or permission, answers a question aside: the work
-	// is not disturbed and the ask keeps waiting. An idle one answers the question itself, at once.
-	if (status !== 'running' && status !== 'blocked') {
-		return 'send';
-	}
-
-	if (wanted !== undefined) {
-		return decideWanted(status, kind, wanted);
-	}
-
-	if (ASIDE_PATTERN.test(utterance)) {
-		return 'aside';
-	}
-
-	if (QUEUE_PATTERN.test(utterance)) {
-		return 'send';
-	}
-
-	// Said to go right now: the running turn is replaced, not queued behind. A blocked session is
-	// waiting on the developer, so its words already go at once.
-	if (status === 'running' && isSendNow(utterance)) {
-		return 'now';
-	}
-
-	return kind === 'question' ? 'aside' : 'send';
-};
+// A working session, or one waiting on a plan or permission, answers "by the way" aside: the work is
+// not disturbed and the ask keeps waiting. Anything else is a message.
+export const decideDelivery = ({ status, utterance }: DecideDeliveryParams): Delivery =>
+	(status === 'running' || status === 'blocked') && ASIDE_PATTERN.test(utterance) ? 'aside' : 'send';
 
 interface SendFirstParams {
 	state: State;
@@ -572,7 +251,6 @@ const sendFirst = ({ state, ref, message, stamped }: SendFirstParams): ReducerRe
 			note: message.note,
 			attachments: message.attachments,
 			stamped: { ...stamped, id: message.id },
-			isOwed: true,
 			...(message.info ? { info: message.info } : {}),
 		});
 	}
@@ -618,17 +296,6 @@ export const promoteQueued = ({
 export const isDevelopersMessage = (message: QueuedMessage): boolean =>
 	!message.isRetry && !message.info;
 
-// The yes to "Send it now?", spoken or clicked: with more than one of theirs waiting they all go now,
-// as one (as "send it now" by voice does), else the words it was asked about.
-export const readSendNowAction = (
-	state: State,
-	ref: string,
-	queuedId: string,
-): Extract<Action, { type: 'promote_queued' | 'promote_all_queued' }> =>
-	(state.sessions[ref]?.queue.filter(isDevelopersMessage).length ?? 0) > 1
-		? { type: 'promote_all_queued', ref, answersOffer: true }
-		: { type: 'promote_queued', ref, queuedId, answersOffer: true };
-
 interface PromoteAllQueuedParams {
 	state: State;
 	ref: string;
@@ -640,7 +307,7 @@ export const promoteAllQueued = ({
 	ref,
 	stamped,
 }: PromoteAllQueuedParams): ReducerResult => {
-	// "Send both now": the developer's queued messages become one, in the order they were said, so
+	// Send all now: the developer's queued messages become one, in the order they were said, so
 	// Claude reads the request once. A retry Voice OS queued keeps its place: it was never theirs.
 	const waiting = state.sessions[ref]?.queue.filter(isDevelopersMessage) ?? [];
 	const [first] = waiting;
@@ -659,17 +326,11 @@ export const promoteAllQueued = ({
 		at: first.at,
 		...(note ? { note } : {}),
 		...(attachments ? { attachments } : {}),
-		...(waiting.some((message) => message.reportOwed) ? { reportOwed: true as const } : {}),
 	};
 	const rest = updateSession(state, ref, (current) => ({
 		...current,
 		queue: current.queue.filter((message) => !isDevelopersMessage(message)),
 	}));
-	// "Take that back" after the merge takes back the merged words, whichever of them it pointed at.
-	const pointed = waiting.reduce(
-		(current, message) => pointLastSpokenAt(current, message.id, merged.id),
-		rest,
-	);
 
-	return sendFirst({ state: pointed, ref, message: merged, stamped });
+	return sendFirst({ state: rest, ref, message: merged, stamped });
 };

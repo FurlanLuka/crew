@@ -9,8 +9,6 @@ const log = createLogger('view');
 
 // A remote machine's worktrees arrive only once it reconnects; past this its session is not coming.
 export const VIEW_RESTORE_MS = 60_000;
-// A page that connects later than this after boot opened fresh, not after a restart it lived through.
-export const RESTART_ANNOUNCE_MS = 2 * 60_000;
 
 export type ViewRestore = { kind: 'apply'; view: View } | { kind: 'wait' } | { kind: 'drop' };
 
@@ -105,31 +103,13 @@ export const restoredView = (saved: View, state: State, waitedMs = 0): ViewResto
 	return hasArrived ? { kind: 'drop' } : { kind: 'wait' };
 };
 
-interface AnnounceRestartParams {
-	bootAt: number;
-	now: number;
-	isSaid: boolean;
-	// view.json is written only by a Voice OS that ran and was looked at: without one this boot is a
-	// first start, and "restarted" would be news about nothing.
-	hadSavedView: boolean;
-}
-
-export const shouldAnnounceRestart = ({
-	bootAt,
-	now,
-	isSaid,
-	hadSavedView,
-}: AnnounceRestartParams): boolean =>
-	hadSavedView && !isSaid && now - bootAt <= RESTART_ANNOUNCE_MS;
-
 interface PersistViewParams {
 	store: Store;
 	file: string;
 	now?: () => number;
 }
 
-// Returns whether a saved view was there at boot: that is what tells a restart from a first start.
-export const persistView = ({ store, file, now = Date.now }: PersistViewParams): boolean => {
+export const persistView = ({ store, file, now = Date.now }: PersistViewParams): void => {
 	// crew rewrites state.json at every launch, so the view keeps its own file.
 	const saved = loadView(file);
 	const startedAt = now();
@@ -183,6 +163,4 @@ export const persistView = ({ store, file, now = Date.now }: PersistViewParams):
 	});
 
 	settle(store.state);
-
-	return saved !== null;
 };

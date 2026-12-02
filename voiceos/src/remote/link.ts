@@ -1,15 +1,9 @@
 // The main's end of one machine's link: SSH to it, keep it up, and carry effects out and reports in.
 
 import { createLogger } from '../log.js';
-import { isActive } from '../shared/active.js';
 import type { CrewRunOptions, CrewRunResult, CrewRunner } from '../crew/adapter.js';
 import { toCrewArgv, traitsOf, type SetupCommand } from '../crew/commands.js';
-import {
-	describeRecap,
-	isRecapNews,
-	listWaitingRefs,
-	readSessionLabel,
-} from '../shared/machines.js';
+
 import type { MachineConfig, Observation, State, WorktreeInfo } from '../shared/protocol.js';
 import type { HandsEffect } from './mapping.js';
 import { toMainInput } from './mapping.js';
@@ -110,7 +104,6 @@ export interface RemoteLinkOptions {
 	}) => void;
 	// A secret read there, for an asker anywhere: the main sends it on.
 	receiveSecret?: (copy: SecretCopy) => void;
-	say: (text: string) => void;
 	// crew update on that machine, when it runs an older release than this one.
 	updateRemote: UpdateRemote;
 	// This machine's own crew, for what a remote asks the main (crew server logs there).
@@ -131,7 +124,6 @@ export class RemoteLink {
 	private isReady = false;
 	private isStopped = false;
 	// The waiting sessions as of its last connect: the same ones again are no news.
-	private waitingSaid: string[] = [];
 	private attempt = 0;
 	private lastHeard = 0;
 	private refusedDetail: string | null = null;
@@ -488,8 +480,6 @@ export class RemoteLink {
 	}
 
 	private ready(snapshot: Snapshot): void {
-		const { machine } = this.options;
-
 		// Its refs exist on the main before anything about them is applied.
 		this.options.setWorktrees(this.id, snapshot.worktrees);
 
@@ -500,26 +490,11 @@ export class RemoteLink {
 		this.attempt = 0;
 		this.options.dispatch({ type: 'machine_resynced', id: this.id, inputs: plan.inputs });
 
-		const after = this.options.getState();
-		const labelOf = (ref: string): string => readSessionLabel(after, ref);
-		// The recap tells only what voice drives: an inactive session's news is not said.
-		const isHeard = (ref: string): boolean => isActive(after, ref);
-		const finished = plan.finished.filter(isHeard).map(labelOf);
-		const waiting = listWaitingRefs(after, this.id).filter(isHeard).map(labelOf);
-
 		log.info('connected', {
 			machine: this.id,
 			inputs: plan.inputs.length,
-			finished: finished.length,
-			waiting: waiting.length,
 			pending: this.outbox.unacked.length,
 		});
-
-		if (isRecapNews({ finished, waiting, waitingSaid: this.waitingSaid })) {
-			this.options.say(describeRecap({ name: machine.name, finished, waiting }));
-		}
-
-		this.waitingSaid = waiting;
 	}
 
 	private disconnected(): void {

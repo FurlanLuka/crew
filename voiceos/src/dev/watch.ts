@@ -3,16 +3,14 @@ import { isActive } from '../shared/active.js';
 import type { DevServer } from '../shared/protocol.js';
 import type { Effect } from '../state/reducer.js';
 import type { Store } from '../state/store.js';
-import type { SpeechPriority } from '../speech/queue.js';
 import { createLogger } from '../log.js';
 import { machineOf } from '../shared/machine-ref.js';
 import {
 	confirmServersDown,
 	buildFallbackFixPrompt,
-	joinNames,
 	decideStartReply,
 	toServers,
-	formatVerdictLine,
+	listFailingNames,
 	type RouteRow,
 	type Suspect,
 } from './servers.js';
@@ -25,37 +23,15 @@ export type DevCrew = Pick<
 	'runDev' | 'checkServers' | 'readDevRoutes' | 'readFixPrompt'
 >;
 
-interface DevLine {
-	text: string;
-	priority: SpeechPriority;
-	ref: string;
-	// Said with the worktree's name only when it is not on screen.
-	isNamed: true;
-	// Said right after the developer asked; the verdict that comes later is an announcement.
-	isReply: boolean;
-	isAsking: boolean;
-}
-
-export type DevSay = (line: DevLine) => void;
-
 export interface DevWatchOptions {
 	store: Store;
 	crew: DevCrew;
-	say: DevSay;
 	now?: () => number;
 	fixPromptTimeoutMs?: number;
 	// One watch per machine: which refs are its own (default: this Mac's), and whether that machine
 	// can be asked now. A machine out of reach clears nothing and announces no crash.
 	isMine?: (ref: string) => boolean;
 	isAvailable?: () => boolean;
-}
-
-interface SayParams {
-	ref: string;
-	text: string;
-	priority: SpeechPriority;
-	isReply?: boolean;
-	isAsking?: boolean;
 }
 
 export class DevWatch {
@@ -158,12 +134,6 @@ export class DevWatch {
 				if (announce.length > 0) {
 					log.warn('dev server went down', { ref, died: announce });
 					this.offer(ref, announce);
-					this.say({
-						ref,
-						text: `${joinNames(announce)} went down. Want Claude to fix it?`,
-						priority: 'high',
-						isAsking: true,
-					});
 				}
 			} catch (error) {
 				log.warn('dev check failed', { ref, error: String(error) });
@@ -179,10 +149,9 @@ export class DevWatch {
 		if (action === 'stop') {
 			try {
 				await crew.runDev(ref, 'stop');
-				this.say({ ref, text: 'dev servers stopped.', priority: 'normal', isReply: true });
 			} catch (error) {
 				log.warn('dev stop failed', { ref, error: String(error) });
-				this.say({ ref, text: 'could not stop the dev servers.', priority: 'high', isReply: true });
+				this.notice(ref, 'Could not stop the dev servers.');
 			}
 
 			return;
@@ -193,12 +162,6 @@ export class DevWatch {
 
 			if (startReply.kind === 'up') {
 				this.settle(ref);
-				this.say({
-					ref,
-					text: 'dev servers are already up.',
-					priority: 'normal',
-					isReply: true,
-				});
 
 				return;
 			}
@@ -206,58 +169,32 @@ export class DevWatch {
 			if (startReply.kind === 'failing') {
 				this.settle(ref);
 				this.offer(ref, startReply.servers);
-				this.say({
-					ref,
-					text: `${joinNames(startReply.servers)} ${startReply.servers.length === 1 ? 'is' : 'are'} failing. Want Claude to fix it?`,
-					priority: 'high',
-					isReply: true,
-					isAsking: true,
-				});
 
 				return;
 			}
 		}
-
-		this.say({
-			ref,
-			text: action === 'start' ? 'starting dev servers.' : 'restarting dev servers.',
-			priority: 'low',
-			isReply: true,
-		});
 
 		try {
 			await crew.runDev(ref, action);
 		} catch (error) {
 			log.warn('dev start failed', { ref, action, error: String(error) });
 			this.settle(ref);
-			this.say({
-				ref,
-				text: `the dev servers did not ${action}. crew said: ${String(error).slice(0, 120)}`,
-				priority: 'high',
-			});
+			this.notice(ref, `The dev servers did not ${action}. crew said: ${String(error).slice(0, 120)}`);
 
 			return;
 		}
 
 		const servers = await this.look(ref);
-		const verdict = formatVerdictLine(servers);
+		const failing = listFailingNames(servers);
 
 		log.info('dev verdict', {
 			ref,
 			states: servers.map((server) => `${server.name}:${server.state}`),
 		});
 
-		if (verdict.failing.length > 0) {
-			this.offer(ref, verdict.failing);
+		if (failing.length > 0) {
+			this.offer(ref, failing);
 		}
-
-		// A failing verdict ends with the fix offer, so it asks.
-		this.say({
-			ref,
-			text: verdict.text,
-			priority: verdict.failing.length > 0 ? 'high' : 'normal',
-			isAsking: verdict.failing.length > 0,
-		});
 	}
 
 	private async look(ref: string): Promise<DevServer[]> {
@@ -304,15 +241,6 @@ export class DevWatch {
 
 		store.dispatch({ type: 'send', ref, text: prompt });
 		log.info('dev fix sent', { ref, failing, status });
-
-		const progressLine =
-			status === 'stopped'
-				? 'starting its Claude to fix it.'
-				: status === 'idle'
-					? 'Claude is on it.'
-					: 'the fix is queued behind its current turn.';
-
-		this.say({ ref, text: `fixing ${joinNames(failing)}: ${progressLine}`, priority: 'normal' });
 	}
 
 	private settle(ref: string): void {
@@ -326,7 +254,7 @@ export class DevWatch {
 		});
 	}
 
-	// An inactive session's servers run on (crew owns them), and Voice OS says nothing about them.
+	// An inactive session's servers run on (crew owns them), and Voice OS offers no fix for them.
 	private offer(ref: string, servers: string[]): void {
 		if (!isActive(this.options.store.state, ref)) {
 			return;
@@ -335,11 +263,8 @@ export class DevWatch {
 		this.options.store.dispatch({ type: 'dev_offer', offer: { ref, servers, at: this.now() } });
 	}
 
-	private say({ ref, text, priority, isReply = false, isAsking = false }: SayParams): void {
-		if (!isActive(this.options.store.state, ref)) {
-			return;
-		}
-
-		this.options.say({ text, priority, ref, isNamed: true, isReply, isAsking });
+	// Only what the page would not show otherwise: a crew command that failed.
+	private notice(ref: string, text: string): void {
+		this.options.store.dispatch({ type: 'session_notice', ref, text });
 	}
 }

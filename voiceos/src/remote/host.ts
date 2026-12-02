@@ -168,7 +168,6 @@ export interface RemoteHostOptions {
 	writeSecret?: (copy: SecretCopy) => string | null;
 	listWorktrees: () => Promise<WorktreeInfo[]>;
 	runCrew: CrewRunner;
-	readGitHead: (cwd: string) => Promise<string | null>;
 	readMedia: (name: string) => Uint8Array | null;
 	// Sends each recorded session's history through dispatch, for a main that has none yet.
 	restoreHistory: (dispatch: (observation: Observation) => void) => Promise<void>;
@@ -543,11 +542,7 @@ export class RemoteHost {
 	private async deliver(observation: Observation): Promise<void> {
 		const stamped =
 			observation.type === 'turn_ended'
-				? {
-						...observation,
-						turnId: `${this.bootId}-${++this.turnCount}`,
-						head: await this.readHead(observation.ref),
-					}
+				? { ...observation, turnId: `${this.bootId}-${++this.turnCount}` }
 				: observation;
 
 		this.state = trackObservation(this.state, stamped);
@@ -639,12 +634,6 @@ export class RemoteHost {
 			this.send(attachment, { type: 'media', name, base64: Buffer.from(bytes).toString('base64') });
 			attachment.mediaSent.add(name);
 		}
-	}
-
-	private async readHead(ref: string): Promise<string | null> {
-		const cwd = this.worktrees.find((worktree) => worktree.ref === ref)?.cwd;
-
-		return cwd ? this.options.readGitHead(cwd) : null;
 	}
 
 	private noteBusy(): void {

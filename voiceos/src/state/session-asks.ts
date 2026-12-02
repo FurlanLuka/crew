@@ -28,7 +28,7 @@ import type {
 } from '../shared/protocol.js';
 import { findRefsByName } from '../router/refs.js';
 import { deliverSend } from './delivery.js';
-import { pushStreamItem, sayRef, updateSession, withoutEffects } from './helpers.js';
+import { pushStreamItem, updateSession, withoutEffects } from './helpers.js';
 import type { Effect, ReducerResult } from './reducer.js';
 import { patchPeerRun, settlePeerRun, settleRunsOf, startPeerRun } from './peer-runs.js';
 
@@ -70,13 +70,6 @@ export const patchCard = (
 
 	return { ...state, sessions: { ...state.sessions, [ref]: { ...session, stream } } };
 };
-
-// What Voice OS says when another session's secret request waits on the developer's Allow.
-// names: the two sessions as they are said aloud ("store front, main"), else their labels.
-export const describePeerAskAloud = (
-	ask: PeerAsk,
-	names: { from: string; to: string } = { from: ask.fromLabel, to: ask.toLabel },
-): string => `${names.from} wants a copy of ${names.to}'s ${ask.what}. Allow?`;
 
 // What Voice OS itself tells a session (a secret's path), so it is never read as the developer's.
 const VOICE_OS_NOTE =
@@ -269,17 +262,8 @@ interface OpenPeerAskParams {
 
 const openPeerAsk = ({ state, ask }: OpenPeerAskParams): ReducerResult => ({
 	state: { ...state, asks: [...state.asks, ask] },
-	effects: [
-		// Said wherever the developer is: it waits on them, and lapses if nobody answers.
-		{
-			type: 'speak',
-			text: describePeerAskAloud(ask, { from: sayRef(state, ask.ref), to: sayRef(state, ask.to) }),
-			source: 'alert',
-			ref: ask.ref,
-			isAsking: true,
-		},
-		{ type: 'expire_peer', key: ask.id, ms: PEER_ASK_TTL_MS },
-	],
+	// It waits on the developer, and lapses if nobody answers.
+	effects: [{ type: 'expire_peer', key: ask.id, ms: PEER_ASK_TTL_MS }],
 });
 
 export const reduceSessionAskRequested = (
@@ -650,7 +634,6 @@ export const reduceSecretTransferred = (
 		text,
 		note: VOICE_OS_NOTE,
 		info: 'Voice OS',
-		isSpoken: false,
 		stamped,
 	});
 };

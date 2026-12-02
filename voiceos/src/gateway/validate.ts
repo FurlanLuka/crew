@@ -41,18 +41,8 @@ const actionSchema = z.discriminatedUnion('type', [
 		text: z.string().min(1).max(MAX_TEXT_CHARS),
 	}),
 	z.object({ type: z.literal('cancel_queued'), ref: refSchema, queuedId: z.string() }),
-	z.object({
-		type: z.literal('promote_queued'),
-		ref: refSchema,
-		queuedId: z.string(),
-		answersOffer: z.literal(true).optional(),
-	}),
-	z.object({
-		type: z.literal('promote_all_queued'),
-		ref: refSchema,
-		answersOffer: z.literal(true).optional(),
-	}),
-	z.object({ type: z.literal('take_back'), ref: refSchema, id: z.string() }),
+	z.object({ type: z.literal('promote_queued'), ref: refSchema, queuedId: z.string() }),
+	z.object({ type: z.literal('promote_all_queued'), ref: refSchema }),
 	// An id is a 16-hex hash, a slash and up to 120 characters, each up to two UTF-16 units.
 	z.object({ type: z.literal('attachment_removed'), ref: refSchema, id: z.string().max(300) }),
 	z.object({
@@ -71,9 +61,8 @@ const actionSchema = z.discriminatedUnion('type', [
 		type: z.literal('set_mode'),
 		ref: refSchema,
 		mode: z.enum(SESSION_MODES),
-		by: z.enum(['page', 'voice']),
+		by: z.literal('page'),
 	}),
-	z.object({ type: z.literal('held_line_heard'), ref: refSchema, id: z.string() }),
 	z.object({
 		type: z.literal('answer_permission'),
 		askId: z.string(),
@@ -101,7 +90,7 @@ const actionSchema = z.discriminatedUnion('type', [
 	}),
 	z.object({ type: z.literal('answer_peer'), askId: z.string(), isApproved: z.boolean() }),
 	z.object({ type: z.literal('switch_view'), view: viewSchema }),
-	// From the page: silent, so no announce. open: Set up's "Open Voice OS" shows it too.
+	// open: Set up's "Open Voice OS" shows it too.
 	z.object({ type: z.literal('activate'), ref: refSchema, open: z.literal(true).optional() }),
 	z.object({ type: z.literal('deactivate'), ref: refSchema }),
 	z.object({ type: z.literal('move_active'), ref: refSchema, before: refSchema.nullable() }),
@@ -142,20 +131,8 @@ const actionSchema = z.discriminatedUnion('type', [
 	}),
 	z.object({ type: z.literal('remove_machine'), id: machineIdSchema }),
 	z.object({ type: z.literal('rename_session'), ref: refSchema, name: z.string().max(60) }),
-	z.object({ type: z.literal('go_back') }),
-	z.object({ type: z.literal('play_meanwhile') }),
-	z.object({ type: z.literal('recap_heard'), refs: z.array(refSchema).max(200) }),
-	z.object({ type: z.literal('set_voice_off'), voiceOff: z.boolean() }),
-	z.object({ type: z.literal('set_speech_off'), speechOff: z.boolean() }),
 	z.object({ type: z.literal('set_onboarded'), onboarded: z.boolean() }),
-	z.object({ type: z.literal('offer_switch'), ref: refSchema }),
-	z.object({
-		type: z.literal('ask_which'),
-		ref: refSchema,
-		screen: refSchema,
-		text: z.string().min(1).max(MAX_TEXT_CHARS),
-	}),
-	z.object({ type: z.literal('settle_target'), at: z.number(), toTarget: z.boolean() }),
+	z.object({ type: z.literal('save_debug_note'), text: z.string().trim().min(1).max(4000) }),
 	// Tasks and tools (shared/protocol.ts TaskAction). crew checks them again where they run.
 	z.object({
 		type: z.literal('task_add'),
@@ -198,7 +175,6 @@ const clientMessageSchema = z.discriminatedUnion('type', [
 	z.object({
 		type: z.literal('ptt_start'),
 		sampleRate: sampleRateSchema.optional(),
-		dictation: z.literal(true).optional(),
 	}),
 	z.object({ type: z.literal('ptt_stop') }),
 	z.object({ type: z.literal('ptt_cancel') }),
@@ -207,15 +183,6 @@ const clientMessageSchema = z.discriminatedUnion('type', [
 		text: z.string().min(1).max(MAX_TEXT_CHARS),
 		holdMs: z.number().int().min(0).max(30_000).optional(),
 	}),
-	z.object({
-		type: z.literal('listen_start'),
-		sampleRate: sampleRateSchema,
-		mode: z.enum(['on-demand', 'hands-free']).optional(),
-	}),
-	z.object({ type: z.literal('listen_stop') }),
-	z.object({ type: z.literal('audio_done'), id: z.string() }),
-	z.object({ type: z.literal('discord_listen'), mode: z.enum(['on-demand', 'hands-free']) }),
-	z.object({ type: z.literal('mute'), isMuted: z.boolean() }),
 	// Capped rather than refused: a long message is still worth its first words in the log.
 	z.object({
 		type: z.literal('client_log'),
@@ -224,8 +191,6 @@ const clientMessageSchema = z.discriminatedUnion('type', [
 		msg: z.string().transform((value) => value.slice(0, MAX_CLIENT_LOG_MSG)),
 		fields: z.record(z.string(), z.unknown()).optional(),
 	}),
-	z.object({ type: z.literal('hello_tab'), tabId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }),
-	z.object({ type: z.literal('claim_main') }),
 ]) satisfies z.ZodType<ClientMessage>;
 
 export type ParseResult = { ok: true; message: ClientMessage } | { ok: false; error: string };

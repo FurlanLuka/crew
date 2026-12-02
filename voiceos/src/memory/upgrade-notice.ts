@@ -1,4 +1,4 @@
-// What 8.0 changed, said once on its first start on a Mac that ran 7.x: workspaces are projects and
+// What 8.0 changed, shown once on its first start on a Mac that ran 7.x: workspaces are projects and
 // worktrees workstreams, the 7.x setup was backed up first (and how to go back), and what one
 // session had waiting for another did not carry over. A 7.x Voice OS kept queues and held asks in
 // memory only, so the restart into 8.0 is what dropped them: they cannot be listed by session after
