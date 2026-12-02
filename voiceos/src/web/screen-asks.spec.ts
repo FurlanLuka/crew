@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { run, worktree } from '../../test/support/reduce.js';
-import { listHeardAsks } from '../shared/active.js';
+import { listOpenAsks } from '../shared/active.js';
 import type { PendingAsk, State } from '../shared/protocol.js';
 import { createInitialState, createSession, type Effect } from '../state/reducer.js';
 import {
@@ -93,7 +93,7 @@ describe("a setup session's ask: Set up's to answer, never Voice OS's", () => {
 	it('readable for Set up on each machine, never docked in Voice OS', () => {
 		const { state } = opened();
 
-		expect(listHeardAsks(state)).toEqual([]);
+		expect(listOpenAsks(state)).toEqual([]);
 
 		for (const ref of SETUP_REFS) {
 			expect(readSessionAsk(state, ref)?.id).toBe(`q-${ref}`);

@@ -12,7 +12,7 @@ import {
 	type State,
 } from '../shared/protocol.js';
 import { buildRetryText } from '../shared/approval.js';
-import { findOpenQuestion, readOpenQuestions } from '../shared/questions.js';
+import { findOpenQuestion } from '../shared/questions.js';
 import type { AskResult, Effect, ReducerResult } from './reducer.js';
 import { cancelCommand, findCommandAsk } from './commands.js';
 import { pushStreamItem, sendNow, updateSession, withoutEffects } from './helpers.js';
@@ -39,9 +39,15 @@ const ASK_INPUT_SET = new Set<string>(ASK_INPUTS);
 const DENIALS_KEPT = 20;
 const QUESTION_DECLINED = 'The developer declined to answer this question.';
 
-export const completesAsk = (ask: PendingAsk): boolean =>
-	// Words for an ask reach the session only once they settle it: one open question or none left.
-	ask.kind !== 'question' || readOpenQuestions(ask).length <= 1;
+const BUTTON_ASKS = new Set<PendingAsk['kind']>(['permission', 'question', 'plan', 'command']);
+
+/**
+ * The session waits on buttons: a permission, plan, question, held /clear or /compact, or a call auto
+ * mode blocked. Typed words never answer one: a "yes" meant for the session must not approve it.
+ */
+export const isAwaitingButtons = (state: State, ref: string): boolean =>
+	state.asks.some((ask) => ask.ref === ref && BUTTON_ASKS.has(ask.kind)) ||
+	state.denials.some((denial) => denial.ref === ref);
 
 export const isAskInput = (input: Input): input is AskInput => ASK_INPUT_SET.has(input.type);
 

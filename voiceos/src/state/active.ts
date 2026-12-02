@@ -1,7 +1,7 @@
 // The active set: which sessions run (shared/active.ts reads it).
 import { canRun, isActive } from '../shared/active.js';
 import { isKnownMachineRef, isReachable } from '../shared/machines.js';
-import { isSetupRef, machineOf } from '../shared/machine-ref.js';
+import { isSetupRef, isTaskRef, machineOf } from '../shared/machine-ref.js';
 import type { Input, State, View } from '../shared/protocol.js';
 import type { Effect, ReducerResult } from './reducer.js';
 import { settleAsksForSession } from './asks.js';
@@ -109,8 +109,9 @@ const activate = (
 ): ReducerResult => {
 	const { ref } = input;
 
-	// A setup session belongs to Set up: it runs for its chat and is never active.
-	if (!isKnownMachineRef(state, ref) || isSetupRef(ref)) {
+	// A setup session belongs to Set up: it runs for its chat and is never active. A task is never
+	// active either: it runs while its workstream is known.
+	if (!isKnownMachineRef(state, ref) || isSetupRef(ref) || isTaskRef(ref)) {
 		return withoutEffects(state);
 	}
 

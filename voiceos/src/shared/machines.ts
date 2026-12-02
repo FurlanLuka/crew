@@ -9,7 +9,7 @@ import {
 	toLocalRef,
 } from './machine-ref.js';
 import type { MachineConfig, State, View } from './protocol.js';
-import { listHeardAsks } from './active.js';
+import { listOpenAsks } from './active.js';
 
 // What ssh is given as its destination: a host alias or user@host, never something it would read as
 // an option.
@@ -160,7 +160,7 @@ export const parentView = (state: State): View => {
 // machine: undefined for every machine, LOCAL_MACHINE or an id for one.
 export const listWaitingRefs = (state: State, machine?: string): string[] => {
 	const waiting = new Set([
-		...listHeardAsks(state).map((ask) => ask.ref),
+		...listOpenAsks(state).map((ask) => ask.ref),
 		...Object.values(state.sessions)
 			.filter((session) => session.needsUser && !isSetupRef(session.ref))
 			.map((session) => session.ref),

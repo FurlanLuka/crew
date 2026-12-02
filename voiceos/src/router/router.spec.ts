@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { configureLog } from '../log.js';
-import type { Input, WorktreeInfo } from '../shared/protocol.js';
+import type { Input, State, WorktreeInfo } from '../shared/protocol.js';
+import type { Effect } from '../state/reducer.js';
 import { Store } from '../state/store.js';
 import { routeTyped } from './router.js';
 
@@ -20,6 +21,11 @@ const createWorktree = (ref: string): WorktreeInfo => ({
 const createHarness = () => {
 	const store = new Store();
 	const inputs: Input[] = [];
+	const effects: Effect[] = [];
+
+	store.onEffect((effect) => {
+		effects.push(effect);
+	});
 
 	store.dispatch({
 		type: 'worktrees',
@@ -51,9 +57,25 @@ const createHarness = () => {
 			view: ref ? { kind: 'session', ref } : { kind: 'active' },
 		});
 		inputs.length = 0;
+		effects.length = 0;
 	};
 
-	return { store, inputs, view };
+	return { store, inputs, effects, view };
+};
+
+// A store standing in for one whose state the reducer never reaches: what routeTyped reads and dispatches.
+const createFakeStore = (state: State, inputs: Input[]): Store =>
+	({ state, dispatch: (input: Input) => inputs.push(input) }) as unknown as Store;
+
+const PERMISSION = {
+	id: 'p1',
+	ref: 'store-front/main',
+	at: 1,
+	kind: 'permission' as const,
+	toolName: 'Bash',
+	summary: 'run git push',
+	input: { command: 'git push' },
+	suggestions: [],
 };
 
 describe('routeTyped', () => {
@@ -98,6 +120,17 @@ describe('routeTyped', () => {
 		expect(harness.store.state.sessions['store-front/main']?.queue.map((m) => m.text)).toEqual([
 			'run the tests',
 		]);
+
+		harness.store.dispatch({ type: 'session_started', ref: 'store-front/main' });
+
+		expect(harness.effects).toContainEqual(
+			expect.objectContaining({
+				type: 'worker_send',
+				ref: 'store-front/main',
+				text: 'run the tests',
+			}),
+		);
+		expect(harness.store.state.sessions['store-front/main']?.queue).toEqual([]);
 	});
 
 	it("typed into a task's box → sent to it, never activated: a task runs when written to", () => {
@@ -107,6 +140,64 @@ describe('routeTyped', () => {
 		routeTyped(harness.store, 'and the tests');
 
 		expect(harness.inputs).toEqual([{ type: 'send', ref: TASK, text: 'and the tests' }]);
+		expect(harness.effects).toContainEqual(
+			expect.objectContaining({ type: 'worker_start', ref: TASK }),
+		);
+		expect(harness.store.state.active).not.toContain(TASK);
+	});
+
+	it("typed into a task's box whose workstream is gone → dropped, never activated", () => {
+		const harness = createHarness();
+
+		harness.view(TASK);
+		const { [`store-front/main`]: _gone, ...sessions } = harness.store.state.sessions;
+		const inputs: Input[] = [];
+		routeTyped(createFakeStore({ ...harness.store.state, sessions }, inputs), 'and the tests');
+
+		expect(inputs).toEqual([]);
+	});
+
+	it('typed "yes" while a permission is open → nothing sent, the ask still waits for its buttons', () => {
+		const harness = createHarness();
+
+		harness.view('store-front/main');
+		harness.store.dispatch({ type: 'ask_opened', ask: PERMISSION });
+		harness.inputs.length = 0;
+		harness.effects.length = 0;
+		routeTyped(harness.store, 'yes');
+
+		expect(harness.inputs).toEqual([]);
+		expect(harness.effects).toEqual([]);
+		expect(harness.store.state.asks.map((ask) => ask.id)).toEqual(['p1']);
+	});
+
+	it('typed while a question, plan, held /clear or blocked call waits → nothing sent', () => {
+		const ref = 'store-front/main';
+		const waits: Pick<State, 'asks' | 'denials'>[] = [
+			{
+				asks: [{ id: 'q', ref, at: 1, kind: 'question', input: {}, questions: [] }],
+				denials: [],
+			},
+			{ asks: [{ id: 'pl', ref, at: 1, kind: 'plan', input: {}, plan: 'Do it' }], denials: [] },
+			{
+				asks: [{ id: 'c', ref, at: 1, kind: 'command', command: 'clear', text: '/clear' }],
+				denials: [],
+			},
+			{
+				asks: [],
+				denials: [{ id: 'd', ref, at: 1, toolName: 'Bash', summary: 'rm -rf' }],
+			},
+		];
+
+		for (const wait of waits) {
+			const harness = createHarness();
+			const inputs: Input[] = [];
+
+			harness.view(ref);
+			routeTyped(createFakeStore({ ...harness.store.state, ...wait }, inputs), 'no, stop');
+
+			expect(inputs).toEqual([]);
+		}
 	});
 
 	it('no session on screen, or blank words → nothing dispatched', () => {

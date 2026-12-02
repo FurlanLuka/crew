@@ -26,7 +26,7 @@ import type {
 	State,
 	StreamItem,
 } from '../shared/protocol.js';
-import { findRefsByName } from '../router/refs.js';
+import { findRefsByName } from './refs.js';
 import { deliverSend } from './delivery.js';
 import { pushStreamItem, updateSession, withoutEffects } from './helpers.js';
 import type { Effect, ReducerResult } from './reducer.js';

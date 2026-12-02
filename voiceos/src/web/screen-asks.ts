@@ -1,6 +1,6 @@
 // What the session on screen waits on, as the page shows it: the ask docked above the bar and the
 // state row under a session's header. Pure: the components only draw what these return.
-import { listHeardAsks } from '../shared/active.js';
+import { listOpenAsks } from '../shared/active.js';
 import { isReachable, readMachineTitle } from '../shared/machines.js';
 import { machineOf } from '../shared/machine-ref.js';
 import type { Denial, PendingAsk, State } from '../shared/protocol.js';
@@ -15,7 +15,7 @@ export const readScreenAsk = (state: State): PendingAsk | null => {
 	const { view } = state;
 
 	return view.kind === 'session'
-		? (listHeardAsks(state).find((ask) => ask.ref === view.ref) ?? null)
+		? (listOpenAsks(state).find((ask) => ask.ref === view.ref) ?? null)
 		: null;
 };
 

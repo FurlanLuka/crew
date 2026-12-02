@@ -133,6 +133,42 @@ describe('activate', () => {
 			expect(effects).toEqual([]);
 		}
 	});
+
+	it('a task, its workstream here or gone → refused: a task is never active', () => {
+		const withTask = run(
+			[
+				{
+					type: 'worktrees',
+					worktrees: [
+						{
+							...worktree(LOCAL),
+							tasks: [
+								{
+									n: 3,
+									id: 'a1b2c3',
+									title: 'Fix it',
+									status: 'not_started',
+									budget: { spent: 0 },
+									rounds: { count: 1 },
+									created: '2026-10-02T09:30:00Z',
+									updated: '2026-10-02T09:30:00Z',
+								},
+							],
+						},
+					],
+				},
+			],
+			{ start: connected() },
+		).state;
+
+		for (const ref of [`${LOCAL}#3`, `${OTHER}#9`]) {
+			const { state, effects } = run([{ type: 'activate', ref }], { start: withTask });
+
+			expect(state.active).toEqual([]);
+			expect(state.pendingActivations).toEqual([]);
+			expect(effects).toEqual([]);
+		}
+	});
 });
 
 describe('deactivate', () => {

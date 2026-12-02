@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { State, WorktreeInfo } from '../shared/protocol.js';
-import { createInitialState, createSession } from '../state/reducer.js';
+import { createInitialState, createSession } from './reducer.js';
 import { findRefsByName, normalizeName } from './refs.js';
 
 const createWorktreeInfo = (ref: string, isPinned = false): WorktreeInfo => ({

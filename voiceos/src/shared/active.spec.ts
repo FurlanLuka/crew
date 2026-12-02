@@ -8,7 +8,7 @@ import {
 	listActiveInOrder,
 	listActiveMissing,
 	listActiveRefs,
-	listHeardAsks,
+	listOpenAsks,
 	listVoiceRefsOn,
 } from './active.js';
 
@@ -94,7 +94,7 @@ describe('listActiveMissing', () => {
 	});
 });
 
-describe('listHeardAsks', () => {
+describe('listOpenAsks', () => {
 	it("a setup session's asks are answered in Set up, never heard", () => {
 		const ask = (ref: string) => ({ id: `ask-${ref}`, ref, kind: 'permission', at: 1 });
 		const state = {
@@ -102,7 +102,7 @@ describe('listHeardAsks', () => {
 			asks: [ask('setup'), ask('store-front/main'), ask('vm1:setup')],
 		} as unknown as State;
 
-		expect(listHeardAsks(state).map((heard) => heard.ref)).toEqual(['store-front/main']);
+		expect(listOpenAsks(state).map((heard) => heard.ref)).toEqual(['store-front/main']);
 	});
 });
 

@@ -2,6 +2,7 @@ import type { Store } from '../state/store.js';
 import { createLogger } from '../log.js';
 import { canRun, isActive } from '../shared/active.js';
 import { isTaskRef } from '../shared/machine-ref.js';
+import { isAwaitingButtons } from '../state/asks.js';
 import { decideDelivery } from '../state/delivery.js';
 import { readScreenRef } from '../state/helpers.js';
 
@@ -25,10 +26,21 @@ export const routeTyped = (store: Store, text: string): void => {
 		return;
 	}
 
-	// A task is never active, yet runs when written to: its words go straight to it.
-	const isRunnableTask = isTaskRef(ref) && canRun(store.state, ref);
+	// What it waits on is answered with its buttons: typed words never approve, deny or cancel it.
+	if (isAwaitingButtons(store.state, ref)) {
+		log.info('typed text while an ask is open: dropped', { ref, chars: trimmed.length });
 
-	if (!isActive(store.state, ref) && !isRunnableTask) {
+		return;
+	}
+
+	// A task is never active: it runs while its workstream is known, and is never activated.
+	if (isTaskRef(ref)) {
+		if (!canRun(store.state, ref)) {
+			log.info('typed text for a task whose workstream is gone: dropped', { ref });
+
+			return;
+		}
+	} else if (!isActive(store.state, ref)) {
 		log.info('words for an inactive session: queued and activated', { ref });
 		store.dispatch({ type: 'send', ref, text: trimmed });
 		store.dispatch({ type: 'activate', ref });

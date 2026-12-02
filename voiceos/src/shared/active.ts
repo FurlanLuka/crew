@@ -55,5 +55,5 @@ export const listActiveMissing = (state: State): string[] =>
 	state.active.filter((ref) => !isSetupRef(ref) && !state.sessions[ref]);
 
 // The asks the cockpit shows: a setup session's are answered in Set up's chat.
-export const listHeardAsks = (state: State): PendingAsk[] =>
+export const listOpenAsks = (state: State): PendingAsk[] =>
 	state.asks.filter((ask) => !isSetupRef(ask.ref));

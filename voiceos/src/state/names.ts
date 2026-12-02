@@ -1,6 +1,6 @@
 import { isKnownMachineRef, readGivenName } from '../shared/machines.js';
 import type { Input, State } from '../shared/protocol.js';
-import { normalizeName } from '../router/refs.js';
+import { normalizeName } from './refs.js';
 import type { ReducerResult } from './reducer.js';
 import { withoutEffects } from './helpers.js';
 
