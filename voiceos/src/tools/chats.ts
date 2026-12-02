@@ -18,7 +18,8 @@ import { readLabel } from '../state/helpers.js';
 import { findMachine, findMachineSaid } from './machines.js';
 import { checkRef, fail, succeed, type ToolResult } from './results.js';
 import { findNamedRefs } from './session-naming.js';
-import { findNamedRef, MAX_NAME_LENGTH } from '../state/names.js';
+import { findNamedRef } from '../state/names.js';
+import { MAX_NAME_LENGTH } from '../shared/fields.js';
 import type { ToolContext } from './tools.js';
 
 const log = createLogger('tools');

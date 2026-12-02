@@ -1,6 +1,7 @@
 import { isKnownMachineRef, readGivenName } from '../shared/machines.js';
 import type { Input, State } from '../shared/protocol.js';
 import { normalizeName } from '../router/refs.js';
+import { MAX_NAME_LENGTH } from '../shared/fields.js';
 import type { ReducerResult } from './reducer.js';
 import { withoutEffects } from './helpers.js';
 
@@ -27,9 +28,6 @@ export const isNameTaken = (state: State, ref: string, name: string): boolean =>
 
 	return owner !== null && owner !== ref;
 };
-
-// The page's field allows as much; voice has no field, so the reducer holds the same line.
-export const MAX_NAME_LENGTH = 60;
 
 // A name as kept: spacing folded, as the field and voice would both leave it; "" is no name.
 export const toSessionName = (raw: string): string =>

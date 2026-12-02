@@ -1235,6 +1235,21 @@ describe('dev servers', () => {
 		expect(run([{ type: 'fix_dev', ref: 'store/wrk1' }], withOffer).effects).toEqual([]);
 	});
 
+	it('fix named servers → their fix, the offer left as it was; an unknown worktree → nothing', () => {
+		const offer = { ref: 'store/wrk1', servers: ['web'], at: 1 };
+		const withOffer = run([{ type: 'dev_offer', offer }], idleSession()).state;
+		const fixed = run(
+			[{ type: 'fix_dev_servers', ref: 'store/main', servers: ['api'] }],
+			withOffer,
+		);
+
+		expect(fixed.effects).toEqual([{ type: 'fix_dev', ref: 'store/main', servers: ['api'] }]);
+		expect(fixed.state.devOffer).toEqual(offer);
+		expect(
+			run([{ type: 'fix_dev_servers', ref: 'nope/main', servers: ['api'] }], withOffer).effects,
+		).toEqual([]);
+	});
+
 	it('unknown worktree → start and stop ignored', () => {
 		expect(run([{ type: 'dev_start', ref: 'nope/main' }], idleSession()).effects).toEqual([]);
 		expect(run([{ type: 'dev_stop', ref: 'nope/main' }], idleSession()).effects).toEqual([]);

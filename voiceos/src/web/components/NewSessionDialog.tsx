@@ -11,7 +11,8 @@ import {
 } from '../../shared/machine-ref.js';
 import { isMachineReachable, listMachineIds, readMachineTitle } from '../../shared/machines.js';
 import type { State } from '../../shared/protocol.js';
-import { findNamedRef, MAX_NAME_LENGTH } from '../../state/names.js';
+import { findNamedRef } from '../../state/names.js';
+import { MAX_NAME_LENGTH } from '../../shared/fields.js';
 import { isOk, readCrewLine, runCrew } from '../setup/api.js';
 import type { Dispatch } from '../types.js';
 

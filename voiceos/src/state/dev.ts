@@ -10,6 +10,7 @@ const DEV_INPUTS = [
 	'dev_offer',
 	'dismiss_dev_offer',
 	'fix_dev',
+	'fix_dev_servers',
 ] as const;
 
 type DevInput = Extract<Input, { type: (typeof DEV_INPUTS)[number] }>;
@@ -72,6 +73,15 @@ export const reduceDev = (state: State, input: DevInput, stamped: Stamped): Redu
 
 		case 'dismiss_dev_offer':
 			return withoutEffects({ ...state, devOffer: null });
+
+		// Named by the caller, so no offer is taken and the one voice made stays as it was.
+		case 'fix_dev_servers':
+			return state.sessions[input.ref]
+				? {
+						state,
+						effects: [{ type: 'fix_dev', ref: input.ref, servers: input.servers }],
+					}
+				: withoutEffects(state);
 
 		// Consumed once: a second "yes" or click has nothing left to fix.
 		case 'fix_dev': {

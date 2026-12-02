@@ -374,6 +374,7 @@ describe('parseClientMessage', () => {
 		dev_stop: { type: 'dev_stop', ref: 'store/main' },
 		dev_restart: { type: 'dev_restart', ref: 'store/main' },
 		fix_dev: { type: 'fix_dev', ref: 'store/main' },
+		fix_dev_servers: { type: 'fix_dev_servers', ref: 'store/main', servers: ['api'] },
 		dismiss_dev_offer: { type: 'dismiss_dev_offer' },
 		rename_session: { type: 'rename_session', ref: 'vm1:store/main', name: 'voice os dev' },
 		go_back: { type: 'go_back' },

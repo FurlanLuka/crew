@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import type { Input, State } from '../shared/protocol.js';
 import { run, worktree } from '../../test/support/reduce.js';
-import { findNamedRef, isNameTaken, MAX_NAME_LENGTH, toSessionName } from './names.js';
+import { findNamedRef, isNameTaken, toSessionName } from './names.js';
+import { MAX_NAME_LENGTH } from '../shared/fields.js';
 
 const VM1 = { id: 'vm1', host: 'dev@vm1.example.com', name: 'Personal' };
 const REMOTE = 'vm1:crew/main';

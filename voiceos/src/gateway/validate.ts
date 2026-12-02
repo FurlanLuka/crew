@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
 	GROUP_COLORS,
-	MAX_TEXT_CHARS,
 	MODEL_ID_PATTERN,
 	SESSION_MODES,
 	type ClientMessage,
@@ -9,24 +8,25 @@ import {
 import { isValidHost } from '../shared/machines.js';
 import { GROUP_ID_PATTERN, MAX_GROUP_NAME_LENGTH } from '../shared/groups.js';
 import { TASK_STATUSES } from '../shared/tasks.js';
+import {
+	MAX_ANSWER_CHARS,
+	MAX_PLAN_MESSAGE_CHARS,
+	isOneLine,
+	refSchema,
+	serverNamesSchema,
+	sessionNameSchema,
+	taskBodySchema,
+	taskTitleSchema,
+	textSchema,
+	toolIdSchema,
+} from '../shared/fields.js';
 
 export const MAX_CLIENT_LOG_CAT = 40;
 export const MAX_CLIENT_LOG_MSG = 300;
 
 const sampleRateSchema = z.number().int().min(8000).max(192000);
-const refSchema = z.string().min(1).max(200);
 const machineIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 const groupIdSchema = z.string().regex(GROUP_ID_PATTERN);
-const isOneLine = (value: string): boolean => !/[\0\n\r]/.test(value);
-// A title or a tool's name is one line crew takes as an argument: never a flag.
-const taskTitleSchema = z
-	.string()
-	.trim()
-	.min(1)
-	.max(200)
-	.refine((value) => isOneLine(value) && !value.startsWith('-'), 'one line, not a flag');
-const taskBodySchema = z.string().min(1).max(MAX_TEXT_CHARS);
-const toolIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const viewSchema = z.discriminatedUnion('kind', [
 	z.object({ kind: z.literal('active') }),
 	z.object({ kind: z.literal('session'), ref: refSchema, from: z.literal('active').optional() }),
@@ -38,7 +38,7 @@ const actionSchema = z.discriminatedUnion('type', [
 	z.object({
 		type: z.literal('send'),
 		ref: refSchema,
-		text: z.string().min(1).max(MAX_TEXT_CHARS),
+		text: textSchema,
 	}),
 	z.object({ type: z.literal('cancel_queued'), ref: refSchema, queuedId: z.string() }),
 	z.object({
@@ -78,26 +78,26 @@ const actionSchema = z.discriminatedUnion('type', [
 		type: z.literal('answer_permission'),
 		askId: z.string(),
 		decision: z.enum(['allow', 'always', 'deny']),
-		message: z.string().max(2000).optional(),
+		message: z.string().max(MAX_ANSWER_CHARS).optional(),
 	}),
 	z.object({
 		type: z.literal('answer_question'),
 		askId: z.string(),
-		answers: z.record(z.string(), z.string().max(2000)),
+		answers: z.record(z.string(), z.string().max(MAX_ANSWER_CHARS)),
 	}),
 	z.object({ type: z.literal('decline_question'), askId: z.string() }),
 	z.object({
 		type: z.literal('answer_plan'),
 		askId: z.string(),
 		isApproved: z.boolean(),
-		message: z.string().max(4000).optional(),
+		message: z.string().max(MAX_PLAN_MESSAGE_CHARS).optional(),
 	}),
 	z.object({ type: z.literal('answer_command'), askId: z.string(), isApproved: z.boolean() }),
 	z.object({
 		type: z.literal('answer_redirect'),
 		askId: z.string(),
 		isApproved: z.boolean(),
-		message: z.string().max(4000).optional(),
+		message: z.string().max(MAX_PLAN_MESSAGE_CHARS).optional(),
 	}),
 	z.object({ type: z.literal('answer_peer'), askId: z.string(), isApproved: z.boolean() }),
 	z.object({ type: z.literal('switch_view'), view: viewSchema }),
@@ -129,6 +129,7 @@ const actionSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('dev_stop'), ref: refSchema }),
 	z.object({ type: z.literal('dev_restart'), ref: refSchema }),
 	z.object({ type: z.literal('fix_dev'), ref: refSchema }),
+	z.object({ type: z.literal('fix_dev_servers'), ref: refSchema, servers: serverNamesSchema }),
 	z.object({ type: z.literal('dismiss_dev_offer') }),
 	z.object({
 		type: z.literal('add_machine'),
@@ -141,7 +142,7 @@ const actionSchema = z.discriminatedUnion('type', [
 		name: z.string().min(1).max(60),
 	}),
 	z.object({ type: z.literal('remove_machine'), id: machineIdSchema }),
-	z.object({ type: z.literal('rename_session'), ref: refSchema, name: z.string().max(60) }),
+	z.object({ type: z.literal('rename_session'), ref: refSchema, name: sessionNameSchema }),
 	z.object({ type: z.literal('go_back') }),
 	z.object({ type: z.literal('play_meanwhile') }),
 	z.object({ type: z.literal('recap_heard'), refs: z.array(refSchema).max(200) }),
@@ -153,7 +154,7 @@ const actionSchema = z.discriminatedUnion('type', [
 		type: z.literal('ask_which'),
 		ref: refSchema,
 		screen: refSchema,
-		text: z.string().min(1).max(MAX_TEXT_CHARS),
+		text: textSchema,
 	}),
 	z.object({ type: z.literal('settle_target'), at: z.number(), toTarget: z.boolean() }),
 	// Tasks and tools (shared/protocol.ts TaskAction). crew checks them again where they run.
@@ -194,7 +195,7 @@ const actionSchema = z.discriminatedUnion('type', [
 
 const clientMessageSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('action'), action: actionSchema }),
-	z.object({ type: z.literal('utterance'), text: z.string().min(1).max(MAX_TEXT_CHARS) }),
+	z.object({ type: z.literal('utterance'), text: textSchema }),
 	z.object({
 		type: z.literal('ptt_start'),
 		sampleRate: sampleRateSchema.optional(),
@@ -204,7 +205,7 @@ const clientMessageSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('ptt_cancel') }),
 	z.object({
 		type: z.literal('simulate_speech'),
-		text: z.string().min(1).max(MAX_TEXT_CHARS),
+		text: textSchema,
 		holdMs: z.number().int().min(0).max(30_000).optional(),
 	}),
 	z.object({

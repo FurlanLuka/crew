@@ -335,6 +335,7 @@ const readActionRef = (state: State, input: Input): string | null => {
 		case 'dev_stop':
 		case 'dev_restart':
 		case 'fix_dev':
+		case 'fix_dev_servers':
 			return input.ref;
 		case 'answer_permission':
 		case 'answer_question':

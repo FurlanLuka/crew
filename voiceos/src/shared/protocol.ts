@@ -778,6 +778,8 @@ export type Action =
 	| { type: 'dev_stop'; ref: string }
 	| { type: 'dev_restart'; ref: string }
 	| { type: 'fix_dev'; ref: string }
+	// Fix these servers now, with no offer: the chat API names them itself (api/act.ts).
+	| { type: 'fix_dev_servers'; ref: string; servers: string[] }
 	| { type: 'dismiss_dev_offer' }
 	| { type: 'add_machine'; host: string; name?: string }
 	| { type: 'rename_machine'; id: string; name: string }

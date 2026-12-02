@@ -3,7 +3,7 @@
 // argv with toCrewArgv, so nothing the browser types reaches crew as a flag or a second command.
 // Browser-safe on purpose (zod only): the page builds its commands with these types.
 
-import { MAX_NAME_LENGTH } from '../state/names.js';
+import { MAX_NAME_LENGTH } from '../shared/fields.js';
 import { z } from 'zod';
 import { TASK_LIMITS, TASK_STATUSES } from '../shared/tasks.js';
 
