@@ -1,7 +1,6 @@
 // One Voice OS build for crew server dev push: `bun scripts/build-dev.ts <bun target> <version> <outfile>`.
 // The same flags as a release, stamped with the push's version so every machine of it matches.
 import { join } from 'node:path';
-import { COMPILE_FLAGS } from './compile-flags.js';
 
 const [target, version, outfile] = process.argv.slice(2);
 
@@ -17,7 +16,6 @@ const exitCode = await Bun.spawn(
 		'--compile',
 		'--minify',
 		'--sourcemap',
-		...COMPILE_FLAGS,
 		`--target=${target}`,
 		`--define=VOICEOS_VERSION=${JSON.stringify(version)}`,
 		join(import.meta.dir, '..', 'src', 'main.ts'),
