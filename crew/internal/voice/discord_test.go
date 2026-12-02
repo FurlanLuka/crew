@@ -14,8 +14,8 @@ import (
 
 const goodToken = "bot-token-test"
 
-// allPerms is View Channel | Connect | Speak.
-const allPerms = "3146752"
+// allPerms is View Channel | Send Messages | Attach Files.
+const allPerms = "35840"
 
 type fakeDiscord struct {
 	guilds   []discordGuild
@@ -256,19 +256,19 @@ func TestSetupDiscord_UserOverridesOwner(t *testing.T) {
 	}
 }
 
-func TestSetupDiscord_MissingSpeak(t *testing.T) {
+func TestSetupDiscord_MissingAttachFiles(t *testing.T) {
 	isolateKeys(t)
 	f := oneGuild()
-	f.guilds[0].Permissions = "1049600" // View Channel | Connect
+	f.guilds[0].Permissions = "3072" // View Channel | Send Messages
 	f.serve(t)
 
 	_, err := SetupDiscord(goodToken, DiscordOptions{})
 
-	if err == nil || !strings.Contains(err.Error(), "Speak") || strings.Contains(err.Error(), "lacks Connect") {
+	if err == nil || !strings.Contains(err.Error(), "lacks Attach Files on") {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := os.Stat(DiscordFile()); !os.IsNotExist(err) {
-		t.Error("discord.json written for a bot that cannot speak")
+		t.Error("discord.json written for a bot that cannot post")
 	}
 }
 
@@ -295,24 +295,18 @@ func TestDiscordStatusRows_NotSetUp(t *testing.T) {
 	want := [][2]string{
 		{"setup", "not set up (crew server discord setup)"},
 		{"token", "missing"},
-		{"live", "Voice OS has not reported"},
 	}
 	if !equalRows(got, want) {
 		t.Errorf("rows\n%v\nwant\n%v", got, want)
 	}
 }
 
-func TestDiscordStatusRows_SetUpAndReported(t *testing.T) {
+func TestDiscordStatusRows_SetUp(t *testing.T) {
 	isolateKeys(t)
 	oneGuild().serve(t)
 	if _, err := SetupDiscord(goodToken, DiscordOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	live := `{"connected":true,"owner_in_channel":false,"error":"","at":"2026-10-01T10:00:00Z"}`
-	if err := os.WriteFile(DiscordStatusFile(), []byte(live), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
 	report, err := InspectDiscord()
 	if err != nil {
 		t.Fatal(err)
@@ -325,9 +319,6 @@ func TestDiscordStatusRows_SetUpAndReported(t *testing.T) {
 		{"channel", "General (2)"},
 		{"messages", "the voice channel's chat (2)"},
 		{"owner", "226"},
-		{"connected", "yes"},
-		{"owner_in_channel", "no"},
-		{"at", "2026-10-01T10:00:00Z"},
 	}
 	if got := DiscordStatusRows(report); !equalRows(got, want) {
 		t.Errorf("rows\n%v\nwant\n%v", got, want)
@@ -337,7 +328,7 @@ func TestDiscordStatusRows_SetUpAndReported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantJSON := `{"set_up":true,"token":true,"config":{"guild":"155","channel":"2","channel_name":"General","guild_name":"Private","owner":"226"},"live":{"connected":true,"owner_in_channel":false,"error":"","at":"2026-10-01T10:00:00Z"}}`
+	wantJSON := `{"set_up":true,"token":true,"config":{"guild":"155","channel":"2","channel_name":"General","guild_name":"Private","owner":"226"}}`
 	if string(data) != wantJSON {
 		t.Errorf("json\n%s\nwant\n%s", data, wantJSON)
 	}
@@ -352,7 +343,7 @@ func TestDiscordReport_JSONWithNothing(t *testing.T) {
 	}
 
 	data, _ := json.Marshal(report)
-	if string(data) != `{"set_up":false,"token":false,"config":null,"live":null}` {
+	if string(data) != `{"set_up":false,"token":false,"config":null}` {
 		t.Errorf("json %s", data)
 	}
 }
@@ -432,7 +423,7 @@ func TestSetupDiscord_UnparseablePermissionsNameAll(t *testing.T) {
 	if err == nil {
 		t.Fatal("setup passed with unreadable permissions")
 	}
-	if !strings.Contains(err.Error(), "lacks View Channel, Connect, Speak on Private") {
+	if !strings.Contains(err.Error(), "lacks View Channel, Send Messages, Attach Files on Private") {
 		t.Fatalf("err = %v, want all three permissions named", err)
 	}
 	if _, err := os.Stat(DiscordFile()); !os.IsNotExist(err) {
@@ -462,7 +453,7 @@ func TestSetupDiscord_ServerErrorIsNotRejection(t *testing.T) {
 
 // discordFiles is the contract shared with Voice OS:
 // voiceos/src/discord reads the same fixture.
-func discordFiles(t *testing.T) (config, status json.RawMessage) {
+func discordConfigFixture(t *testing.T) json.RawMessage {
 	t.Helper()
 	data, err := os.ReadFile("../../../voiceos/test/fixtures/shared/discord-files.json")
 	if err != nil {
@@ -470,16 +461,15 @@ func discordFiles(t *testing.T) (config, status json.RawMessage) {
 	}
 	var files struct {
 		Config json.RawMessage `json:"config"`
-		Status json.RawMessage `json:"status"`
 	}
 	if err := json.Unmarshal(data, &files); err != nil {
 		t.Fatal(err)
 	}
-	return files.Config, files.Status
+	return files.Config
 }
 
 func TestDiscordConfig_SharedFixtureRoundTrips(t *testing.T) {
-	raw, _ := discordFiles(t)
+	raw := discordConfigFixture(t)
 	var cfg DiscordConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		t.Fatal(err)
@@ -502,16 +492,13 @@ func TestDiscordConfig_SharedFixtureRoundTrips(t *testing.T) {
 	}
 }
 
-func TestInspectDiscord_SharedFixtureStatus(t *testing.T) {
+func TestInspectDiscord_SharedFixtureConfig(t *testing.T) {
 	isolateKeys(t)
-	config, status := discordFiles(t)
+	config := discordConfigFixture(t)
 	if err := os.MkdirAll(Dir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(DiscordFile(), config, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(DiscordStatusFile(), status, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := SaveKey(DiscordKey, goodToken); err != nil {
@@ -523,10 +510,6 @@ func TestInspectDiscord_SharedFixtureStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantLive := DiscordLive{Connected: true, OwnerInChannel: true, Error: "", At: "2026-10-01T10:00:00.000Z"}
-	if report.Live == nil || *report.Live != wantLive {
-		t.Fatalf("live %+v, want %+v", report.Live, wantLive)
-	}
 	want := [][2]string{
 		{"setup", "ready"},
 		{"token", "set"},
@@ -534,9 +517,6 @@ func TestInspectDiscord_SharedFixtureStatus(t *testing.T) {
 		{"channel", "Voice OS (2002)"},
 		{"messages", "the voice channel's chat (2002)"},
 		{"owner", "3003"},
-		{"connected", "yes"},
-		{"owner_in_channel", "yes"},
-		{"at", "2026-10-01T10:00:00.000Z"},
 	}
 	if got := DiscordStatusRows(report); !equalRows(got, want) {
 		t.Errorf("rows\n%v\nwant\n%v", got, want)

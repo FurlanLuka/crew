@@ -116,7 +116,7 @@ crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <i
 crew server machines ls      crew server machines add <ssh host> [--name=<name>]      crew server machines rm <id>      crew server machines rename <id> <name>
 crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
 crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>]
-                                                         server: <name> (<id>) / you: <who> (<id>) / channel: <name> (<id>) / messages: the voice channel's chat | #<name> (<id>) / ready: Voice OS joins it while it runs
+                                                         server: <name> (<id>) / you: <who> (<id>) / channel: <name> (<id>) / messages: the voice channel's chat | #<name> (<id>) / ready: crew server discord send posts there
 crew server discord status [--json]                         <field>\t<value>
 crew server discord channels [--json]                       <id>\t<name>\t<text|voice>[, voice channel][, messages go here]
 crew server discord send [--text=<message>] [--file=<path>]…   sent to <#channel | the voice channel's chat>: <link>
@@ -588,9 +588,9 @@ the first run, asks at a terminal for a missing key), `stop`, `restart`, `status
 `crew voice …` is the same command under its old name and works for good (bare `crew voice`
 still starts it); at a terminal it notes the new name. **Set up** is every configuration
 form — each runs a crew command from this reference and shows it — plus a per-machine
-**Setup with Claude** chat; **Voice OS** is the voice and web cockpit that holds one Claude
+**Setup with Claude** chat; **Voice OS** is the web cockpit that holds one Claude
 Code session per worktree, streams their output, and takes permission answers, questions
-and dictation by voice or click.
+and messages typed or dictated.
 
 It runs in tmux session `crew-server` (outside `crew-dev-*`, so `crew dev stop` and `crew
 kill` never stop it; one started before the rename, `crew-dev-os`, is still recognised and
@@ -608,13 +608,13 @@ The first start downloads Voice OS (25–40 MB) from the release matching this c
 update` refreshes it once it is installed (a version stamp beside the binary says which
 release it is) and never restarts a running one (`crew server restart` picks the new version
 up). A dev build of crew has no release to take it from: `cd voiceos && bun run install-dev`.
-Voice needs two API keys, stored in `~/.config/crew-voiceos` (owner-only, never exported to
+Voice OS uses two API keys, stored in `~/.config/crew-voiceos` (owner-only, never exported to
 a shell — an exported `ANTHROPIC_API_KEY` would bill every Claude Code session per token):
-Anthropic for the kernel and narrator, Soniox for speech. The page asks for them; `crew
+Anthropic for Voice OS's helpers, Soniox for speech-to-text (dictation). The page asks for them; `crew
 server keys` lists them (`<name>\t<set (file|env)|missing>\t<path>`, never a value) and `crew
 server keys set <anthropic|soniox>` reads one from stdin — a rejected key is not saved
 (`Anthropic rejected that key — check it and try again.`), one that could not be checked
-(offline) is. A running server picks a new key up from the next words.
+(offline) is. A running server picks a new key up on its next use.
 
 **Other machines.** One Voice OS (the main) can drive the sessions of another machine's
 worktrees — a VM, a second computer — over SSH. On that machine (the remote), install crew and
@@ -625,7 +625,7 @@ in `~/.crew/voiceos/machines.json`, and a running Voice OS connects within a sec
 `ssh <host> … crew voice _attach` (the alias — an older remote knows only that name) — BatchMode, so the host must be reachable with your keys and
 its host key trusted (run `ssh <host>` once). How the machine is reachable is its own business:
 LAN, a VPN, an SSH config alias. Its sessions show under their machine (`vm1:store-front/main`,
-named aloud with the machine's name), its dev servers are its own crew's, and a dropped link
+shown with the machine's name), its dev servers are its own crew's, and a dropped link
 never stops them: the main reconnects, catches up from a snapshot and says one recap line.
 `crew server machines` lists `<id>\t<name>\t<host>\t<status>` (status as the running Voice OS
 last saw it, `stopped` when it is not running). A machine is a main or a remote, never both.
@@ -637,25 +637,24 @@ folder must exist, home when none is given, `~` is home; nothing is created) and
 `crew ls chats` lists them (`chat/<id>\t<name>\t<folder>`, `--json` `[{id, dir, name, created}]`);
 `crew chat rm <id>` drops the record and never touches the folder. Voice OS lists each as `chat/<id>`
 (`vm1:chat/<id>` on a remote) beside the worktrees; the user usually makes them from Voice OS
-(Activate → New session, or by voice). `chat` is a reserved workspace name.
+(Activate → New session). `chat` is a reserved workspace name.
 
-**Discord.** Optional: while Voice OS runs, a bot of the user's own joins one voice channel of
-their Discord server and takes only one person's voice there (the server owner, or `--user`).
-The user makes the bot (Discord Developer Portal → app → Bot → copy the token) and invites it
-with View Channel, Connect and Speak; then `crew server discord setup` reads the token from stdin
+**Discord.** Optional: a bot of the user's own on their Discord server, which `crew server discord
+send` posts through (below). The user makes the bot (Discord Developer Portal → app → Bot → copy
+the token) and invites it with View Channel, Send Messages and Attach Files; then `crew server discord setup` reads the token from stdin
 (hidden at a terminal — hand the user `pbpaste | crew server discord setup`, never put the token
 in a command line or your reply). A rejected token is not saved; an accepted one goes to
 `~/.config/crew-voiceos/discord.key` (owner-only). It then decides the server (the only one the
-bot is in, else `--guild=<id>`), the voice (the server owner, else `--user=<id>`) and the channel
-(one named `Voice OS`, else the only voice channel, else `--channel=<name|id>`), checks the bot's
-View Channel, Connect and Speak, and writes `~/.crew/voiceos/discord.json`
-(`{guild,channel,channel_name,guild_name,owner}`), which a running Voice OS watches. Each
+bot is in, else `--guild=<id>`), the owner (the server owner, else `--user=<id>`) and the voice
+channel whose chat messages go to when no text channel is picked (one named `Voice OS`, else the
+only voice channel, else `--channel=<name|id>`), checks the bot's View Channel, Send Messages and
+Attach Files, and writes `~/.crew/voiceos/discord.json`
+(`{guild,channel,channel_name,guild_name,owner,text_channel?,text_channel_name?}`). Each
 decision is one line (`server: Private (155…)`, `you: the server owner (226…)`, `channel:
 General (155…)`, `ready: …`); a choice it cannot make lists `<id>\t<name>` and exits 1, and a
 rerun with nothing pasted reuses the saved token. With no token at all it prints the four setup
 steps. `crew server discord status` prints `<field>\t<value>` rows — setup, token, server,
-channel, owner, then what Voice OS last reported (connected, owner_in_channel, error, at) or
-`live\tVoice OS has not reported`; `--json`: `{set_up, token, config|null, live|null}`. `crew
+channel, messages, owner; `--json`: `{set_up, token, config|null}`. `crew
 server discord off` removes discord.json and the token (`removed\t<path>` per file).
 
 **Posting to the user's Discord: `crew server discord send`.** Only when the user asks you to send
@@ -710,7 +709,7 @@ another machine):
 - `crew server logs` — the log from every machine at once, merged by time, newest `--lines`
   (80) printed oldest first. Filters: `--since`/`--until` (a span back `10m`/`2h`/`3d`, a clock
   time `10:02` — one still ahead means yesterday — or an ISO time; converted to UTC where you
-  typed it), `--cat=router,kernel`, `--level=warn` (and above), `--grep` (the message and field values, any case),
+  typed it), `--cat=gateway,worker`, `--level=warn` (and above), `--grep` (the message and field values, any case),
   `--machine=`/`--exclude=` (an id, a name, or `main`). On the main it asks each remote over SSH
   in parallel (20 s each; `! asking 2 machines…` on stderr): a machine that does not answer is a
   `! vm2 (build box) unreachable: …` line on stderr and a row in `unreachable`, the others still
@@ -722,7 +721,7 @@ another machine):
   `--json`: `{"lines":[{ts,machine,level,cat,msg,fields}],"unreachable":[{machine,name,reason}]}`.
 - `crew server debug-notes` — what the developer flagged (`n` is the note's line in
   `debug-notes.jsonl` and survives filters); `debug-notes show <n>` prints the whole note (said,
-  the kernel's words, heard here, sessions, asks, spoken) and then the main's log within
+  heard here, sessions, asks, spoken) and then the main's log within
   `at ± --around` (30s), saying so when that stretch has rotated out. `--json`:
   `{"notes":[{n,at,view,text}]}` / `{"note":{…},"lines":[…]}`.
 - `crew server notes [<workspace>|--all]` — the developer's own notes (bare: the general ones; a

@@ -438,7 +438,7 @@ crew chat add [--dir=<path>] [--name=<name>]
 Output: `added\tchat/<id>\t<folder>`
 
 - `--dir=<path>` — The folder it runs in; must exist (default home)
-- `--name=<name>` — What it is called aloud and on the page (at most 60 characters)
+- `--name=<name>` — What it is called on the page (at most 60 characters)
 
 --json: {"id","dir","name","created"}; the line goes to stderr. A folder is never created.
 
@@ -1543,7 +1543,7 @@ crew uninstall --purge
 
 ## `crew server`
 
-crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Voice OS, the voice and web cockpit for the Claude Code sessions of every worktree. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads Voice OS from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Voice needs an Anthropic key (kernel and narrator) and a Soniox key (speech): the page asks for them, crew server keys set takes one on stdin, and crew server start at a terminal asks for any that is missing; a running server picks a new key up from your next words. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.
+crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Voice OS, the web cockpit (with dictation) for the Claude Code sessions of every worktree. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads Voice OS from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Voice OS uses an Anthropic key (its helpers) and a Soniox key (speech-to-text for dictation): the page asks for them, crew server keys set takes one on stdin, and crew server start at a terminal asks for any that is missing; a running server picks a new key up on its next use. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.
 
 ```
 crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]
@@ -1626,7 +1626,7 @@ crew server status --json
 
 ### `crew server keys`
 
-Voice OS's API keys: bare (or status) lists each with whether it is set and where — never its value; set reads one from stdin (hidden at a terminal), checks it with the service, and saves it owner-only — a rejected key is not saved. A running server picks it up from your next words.
+Voice OS's API keys: bare (or status) lists each with whether it is set and where — never its value; set reads one from stdin (hidden at a terminal), checks it with the service, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.
 
 ```
 crew server keys [status] | crew server keys set <anthropic|soniox>
@@ -1672,7 +1672,7 @@ Output: `<ts>\t<machine>\t<level>\t<cat>\t<msg>\t<other fields as JSON>`
 
 - `--since=<when>` — From this time: a span back (10m, 2h, 3d), a clock time today (10:02; one still ahead is yesterday's) or an ISO time (local without a zone). Converted to UTC where you typed it, so every machine reads the same moment
 - `--until=<when>` — Up to this time, same forms; before --since is an error
-- `--cat=<c,…>` — Only these categories, e.g. gateway, kernel, router, worker, speech, remote; an unknown one matches nothing
+- `--cat=<c,…>` — Only these categories, e.g. gateway, worker, speech, remote; an unknown one matches nothing
 - `--level=<level>` — This level and above: warn is warn and error
 - `--grep=<text>` — Lines whose category, message or a field's value holds this text, any case (never the keys)
 - `--lines=<n>` — The newest n across every machine, printed oldest first (at most 1000) (default 80)
@@ -1683,7 +1683,7 @@ Output: `<ts>\t<machine>\t<level>\t<cat>\t<msg>\t<other fields as JSON>`
 
 ```bash
 crew server logs --since=10m --level=warn
-crew server logs --since=10:02 --until=10:05 --cat=router,kernel
+crew server logs --since=10:02 --until=10:05 --cat=gateway,worker
 crew server logs --machine=main --grep=signals --lines=200
 crew server logs --machine=vm1 --json
 ```
@@ -1712,7 +1712,7 @@ crew server debug-notes --since=2h --grep=speech
 
 #### `crew server debug-notes show`
 
-One debug note whole — what was said, the kernel's words, what was heard on that screen, the sessions, what was waiting, what was said last — then the main's log lines within its time ± --around. Says so when that stretch of the log has rotated out.
+One debug note whole — what was said, what was heard on that screen, the sessions, what was waiting, what was said last — then the main's log lines within its time ± --around. Says so when that stretch of the log has rotated out.
 
 ```
 crew server debug-notes show <n> [--around=30s] [--json]
@@ -1754,7 +1754,7 @@ crew server notes --all --since=3d
 
 ### `crew server remote`
 
-Make this machine a remote: another machine's Voice OS (the main) drives the Claude sessions of its worktrees over SSH, and it runs no voice or kernel of its own. Bare, it checks tmux and Claude Code, installs Voice OS if needed, and starts the daemon (a tmux session that outlives any SSH link, listening on a socket only you can open); status reports it, stop ends it and every session it runs. A machine is a main or a remote, never both: each refuses while the other runs. After crew update the daemon moves to the new release on the next connect, at once (sessions at work are cut off and resume on the new release); a main on a newer release runs crew update here itself when this machine is behind. The main reaches it with ssh <host> … crew voice _attach (the alias, which every remote knows) — a hidden command that prints nothing on stdout but the link.
+Make this machine a remote: another machine's Voice OS (the main) drives the Claude sessions of its worktrees over SSH, and it serves no page of its own. Bare, it checks tmux and Claude Code, installs Voice OS if needed, and starts the daemon (a tmux session that outlives any SSH link, listening on a socket only you can open); status reports it, stop ends it and every session it runs. A machine is a main or a remote, never both: each refuses while the other runs. After crew update the daemon moves to the new release on the next connect, at once (sessions at work are cut off and resume on the new release); a main on a newer release runs crew update here itself when this machine is behind. The main reaches it with ssh <host> … crew voice _attach (the alias, which every remote knows) — a hidden command that prints nothing on stdout but the link.
 
 ```
 crew server remote [status|stop]
@@ -1770,7 +1770,7 @@ crew server remote stop
 
 ### `crew server machines`
 
-The other machines this Voice OS drives (~/.crew/voiceos/machines.json; Set up's Add machine and "rename vm1 to build box" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what you call it aloud. A running Voice OS picks a change up within a second. ls shows each machine's status as the running Voice OS last saw it (connecting, syncing, connected, unreachable, error), or stopped when Voice OS is not running. rm stops driving that machine; its sessions keep running there.
+The other machines this Voice OS drives (~/.crew/voiceos/machines.json; Set up's Add machine and "rename vm1 to build box" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running Voice OS picks a change up within a second. ls shows each machine's status as the running Voice OS last saw it (connecting, syncing, connected, unreachable, error), or stopped when Voice OS is not running. rm stops driving that machine; its sessions keep running there.
 
 ```
 crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>
@@ -1823,7 +1823,7 @@ crew server machines rename <id> <name>
 
 ### `crew server discord`
 
-Voice OS in a Discord voice channel: while Voice OS runs, a bot of your own joins one channel of one server and takes only your voice there (the server owner's, or --user's). Sessions on any machine can post there with send. Optional — crew server start never asks for it.
+Messages to your Discord: a bot of your own on one server, and sessions on any machine post there with send — to the text channel picked, else the chat of one voice channel. Optional — crew server start never asks for it.
 
 ```
 crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
@@ -1831,22 +1831,20 @@ crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<
 
 #### `crew server discord setup`
 
-Checks the bot token with Discord (rejected → nothing saved), saves it to ~/.config/crew-voiceos/discord.key (owner-only), then decides the server (the only one the bot is in, else --guild), whose voice it takes (the server owner, else --user), and the channel (one named Voice OS, else the only voice channel, else --channel by name or id), checks the bot may View Channel, Connect and Speak there, and writes ~/.crew/voiceos/discord.json, which a running Voice OS watches. Each decision prints as one line; a choice it cannot make lists the options (<id>\t<name>) and exits 1. With no token and nothing saved it prints the four setup steps and exits 1.
+Checks the bot token with Discord (rejected → nothing saved), saves it to ~/.config/crew-voiceos/discord.key (owner-only), then decides the server (the only one the bot is in, else --guild), you (the server owner, else --user), and the voice channel whose chat messages go to when no text channel is picked (one named Voice OS, else the only voice channel, else --channel by name or id), checks the bot may View Channel, Send Messages and Attach Files there, and writes ~/.crew/voiceos/discord.json. Each decision prints as one line; a choice it cannot make lists the options (<id>\t<name>) and exits 1. With no token and nothing saved it prints the four setup steps and exits 1.
 
 ```
 crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>]
 ```
 
-Output: `server: <name> (<id>) / you: <who> (<id>) / channel: <name> (<id>) / messages: the voice channel's chat | #<name> (<id>) / ready: Voice OS joins it while it runs`
+Output: `server: <name> (<id>) / you: <who> (<id>) / channel: <name> (<id>) / messages: the voice channel's chat | #<name> (<id>) / ready: crew server discord send posts there`
 
 - `--guild=<id>` — The server, when the bot is in several
 - `--channel=<name|id>` — The voice channel, when there are several and none is named Voice OS
-- `--user=<id>` — Whose voice Voice OS takes (default the server owner)
-- `--text-channel=<name|id|voice>` — Where crew server discord send posts: a text channel (checks the bot may View Channel, Send Messages and Attach Files); voice goes back to the voice channel's own chat (default kept from the last setup; at first the voice channel's chat)
+- `--user=<id>` — Your Discord user id, recorded as owner (default the server owner)
+- `--text-channel=<name|id|voice>` — Where crew server discord send posts: a text channel; voice goes back to the voice channel's own chat (default kept from the last setup; at first the voice channel's chat)
 
 The token is read from stdin (hidden at a terminal), never from an argument; it is never printed or logged. A rerun with nothing pasted reuses the saved token, so --guild or --channel after an error needs no paste.
-
-Only the one user's voice is heard: Voice OS ignores everyone else in the channel.
 
 --json: the discord.json object {guild,channel,channel_name,guild_name,owner,text_channel?,text_channel_name?}; the lines go to stderr.
 
@@ -1857,7 +1855,7 @@ crew server discord setup --guild=155 --channel="Voice OS"
 
 #### `crew server discord status`
 
-The setup (server, channel, owner, whether the token is saved) and what Voice OS last reported from ~/.crew/voiceos/discord-status.json: connected, whether the owner is in the channel, its error.
+The setup: server, channel, where messages go, owner, and whether the token is saved.
 
 ```
 crew server discord status [--json]
@@ -1865,7 +1863,7 @@ crew server discord status [--json]
 
 Output: `<field>\t<value>`
 
---json: {"set_up":bool,"token":bool,"config":{guild,channel,channel_name,guild_name,owner}|null,"live":{connected,owner_in_channel,error,at}|null}. live null: Voice OS has not reported.
+--json: {"set_up":bool,"token":bool,"config":{guild,channel,channel_name,guild_name,owner,text_channel?,text_channel_name?}|null}.
 
 ```bash
 crew server discord status
@@ -1912,7 +1910,7 @@ git log -5 --oneline | crew server discord send
 
 #### `crew server discord off`
 
-Voice OS leaves Discord: removes discord.json and the saved token.
+Stops posting to Discord: removes discord.json and the saved token.
 
 ```
 crew server discord off

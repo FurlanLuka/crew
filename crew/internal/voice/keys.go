@@ -23,8 +23,8 @@ var keyEnv = map[string][]string{
 }
 
 var keyUse = map[string]string{
-	"anthropic": "the kernel and narrator (Claude API)",
-	"soniox":    "speech in and out (Soniox)",
+	"anthropic": "Voice OS's helpers (Claude API)",
+	"soniox":    "speech-to-text for dictation (Soniox)",
 }
 
 // ErrKeyRejected is the service saying no: the key is wrong, not the network.

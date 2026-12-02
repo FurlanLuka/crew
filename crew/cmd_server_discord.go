@@ -16,10 +16,10 @@ const discordUsage = "Usage: crew server discord setup [--guild=<id>] [--channel
 
 // discordSteps is what a first setup needs before crew can do anything; the
 // last step is how the token comes in, which depends on who is asking.
-const discordSteps = `Voice OS in Discord needs a bot of your own:
-  1. A Discord server you own, with a voice channel (one named "Voice OS" is picked first).
+const discordSteps = `crew posts to Discord through a bot of your own:
+  1. A Discord server you own, with a voice channel (one named "Voice OS" is picked first; messages go to its chat unless you pick a text channel).
   2. In the Discord Developer Portal (discord.com/developers/applications), create an app, open Bot, and copy its token (Reset Token).
-  3. Invite the bot to your server: OAuth2 → URL Generator, scope bot, permissions View Channel, Connect, Speak.
+  3. Invite the bot to your server: OAuth2 → URL Generator, scope bot, permissions View Channel, Send Messages, Attach Files.
 `
 
 const (
@@ -126,7 +126,7 @@ func discordSetup(args []string) {
 	} else {
 		fmt.Fprintf(human, "messages: #%s (%s)\n", cfg.TextChannelName, cfg.TextChannel)
 	}
-	fmt.Fprintln(human, "ready: Voice OS joins it while it runs")
+	fmt.Fprintln(human, "ready: crew server discord send posts there")
 	if jsonOutput {
 		printJSON(cfg)
 	}
@@ -176,7 +176,7 @@ func discordOff() {
 	for _, path := range removed {
 		fmt.Printf("removed\t%s\n", path)
 	}
-	fmt.Fprintln(human, "Voice OS leaves Discord; crew server discord setup brings it back.")
+	fmt.Fprintln(human, "crew no longer posts to Discord; crew server discord setup brings it back.")
 }
 
 // parseDiscordSendArgs: --text and any number of --file. Pure.

@@ -4,13 +4,13 @@
     "set": true,
     "source": "file",
     "path": "/Users/dev/.config/crew-voiceos/anthropic.key",
-    "use": "the kernel and the narrator"
+    "use": "Voice OS's helpers (Claude API)"
   },
   {
     "name": "soniox",
     "set": false,
     "source": "",
     "path": "/Users/dev/.config/crew-voiceos/soniox.key",
-    "use": "speech in and out"
+    "use": "speech-to-text for dictation (Soniox)"
   }
 ]

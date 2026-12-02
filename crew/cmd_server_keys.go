@@ -25,11 +25,11 @@ func askMissingKeys() {
 		return
 	}
 	if jsonOutput || !term.IsTerminal(os.Stdin.Fd()) {
-		fmt.Fprintf(os.Stderr, "! Voice OS has no %s key yet: voice stays off until one is set (crew server keys set <%s>)\n",
+		fmt.Fprintf(os.Stderr, "! Voice OS has no %s key yet: what it is for stays off until one is set (crew server keys set <%s>)\n",
 			strings.Join(missing, " or "), strings.Join(voice.KeyNames, "|"))
 		return
 	}
-	fmt.Println("Voice OS needs two API keys to hear and speak. They are stored on this machine only, readable by you alone.")
+	fmt.Println("Voice OS uses two API keys: Anthropic for its helpers, Soniox for dictation. They are stored on this machine only, readable by you alone.")
 	for _, name := range missing {
 		for try := 1; try <= maxKeyTries; try++ {
 			fmt.Printf("%s key (%s, hidden as you paste): ", keyLabel(name), keyUseOf(name))

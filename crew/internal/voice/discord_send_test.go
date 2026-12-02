@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// postPerms is View Channel | Connect | Speak | Send Messages | Attach Files.
-const postPerms = "3181568"
+// postPerms is View Channel | Send Messages | Attach Files.
+const postPerms = "35840"
 
 func setUpDiscord(t *testing.T, cfg DiscordConfig) {
 	t.Helper()
@@ -231,7 +231,9 @@ func TestSetupDiscord_TextChannelPickedKeptAndCleared(t *testing.T) {
 
 func TestSetupDiscord_TextChannelNeedsPostPermissions(t *testing.T) {
 	isolateKeys(t)
-	oneGuild().serve(t)
+	f := oneGuild()
+	f.guilds[0].Permissions = "1024" // View Channel
+	f.serve(t)
 
 	_, err := SetupDiscord(goodToken, DiscordOptions{TextChannel: "general"})
 

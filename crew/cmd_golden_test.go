@@ -353,12 +353,12 @@ func TestGoldenServer(t *testing.T) {
 	}))
 	checkGolden(t, "server-machines-empty.json", machineRows(nil))
 	checkGolden(t, "server-keys.json", []voice.KeyStatus{
-		{Name: "anthropic", Set: true, Source: "file", Path: "/Users/dev/.config/crew-voiceos/anthropic.key", Use: "the kernel and the narrator"},
-		{Name: "soniox", Set: false, Path: "/Users/dev/.config/crew-voiceos/soniox.key", Use: "speech in and out"},
+		{Name: "anthropic", Set: true, Source: "file", Path: "/Users/dev/.config/crew-voiceos/anthropic.key", Use: "Voice OS's helpers (Claude API)"},
+		{Name: "soniox", Set: false, Path: "/Users/dev/.config/crew-voiceos/soniox.key", Use: "speech-to-text for dictation (Soniox)"},
 	})
 	checkGolden(t, "server-discord-status.json", voice.DiscordReport{SetUp: true, Token: true,
 		Config: &voice.DiscordConfig{Guild: "155", Channel: "226", ChannelName: "Voice OS", GuildName: "Example", Owner: "99", TextChannel: "1001", TextChannelName: "general"},
-		Live:   &voice.DiscordLive{Connected: true, OwnerInChannel: false, At: "2026-10-02T09:30:00Z"}})
+	})
 	checkGolden(t, "server-discord-off.json", voice.DiscordReport{})
 	checkGolden(t, "server-discord-setup.json", voice.DiscordConfig{Guild: "155", Channel: "226", ChannelName: "Voice OS", GuildName: "Example", Owner: "99", TextChannel: "1001", TextChannelName: "general"})
 	checkGolden(t, "server-discord-channels.json", []voice.DiscordChannelRow{

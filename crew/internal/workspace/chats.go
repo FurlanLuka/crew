@@ -39,7 +39,7 @@ var validChatID = regexp.MustCompile(`^[0-9a-f]{6}$`)
 // IsChatID is what chat rm takes, bare or as its ref.
 func IsChatID(id string) bool { return validChatID.MatchString(id) }
 
-// MaxChatName is the longest name a chat keeps; Voice OS says it aloud.
+// MaxChatName is the longest name a chat keeps; Voice OS shows it in tabs and lists.
 const MaxChatName = 60
 
 // LegacyChatsFile is where chats lived before 8.0. Read only by the migration.

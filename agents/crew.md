@@ -99,8 +99,8 @@ reference; `crew help <cmd> [<sub>]` is authoritative when it is not enough.
   keys set anthropic` (or `soniox`) — or the page, which asks. Never put a key in a command
   line, a file or your reply, and never echo one back; if the user pastes one to you, don't
   repeat it — give them the line instead. A rejected key is not saved; a running server picks
-  a new one up from the next words.
-- Voice OS in Discord: the user makes and invites the bot (`crew server discord setup` with
+  a new one up on its next use.
+- Discord (for `crew server discord send`): the user makes and invites the bot (`crew server discord setup` with
   nothing piped prints the steps). The token goes in on stdin only — hand them `pbpaste | crew
   server discord setup`; when it lists servers or channels, rerun with `--guild=`/`--channel=`
   (the saved token is reused, no paste). `crew server discord status` / `off`.

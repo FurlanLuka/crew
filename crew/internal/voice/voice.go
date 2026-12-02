@@ -60,7 +60,7 @@ func Dir() string { return filepath.Join(config.ConfigDir, "voiceos") }
 
 func LogFile() string { return filepath.Join(Dir(), "logs", "voiceos.log") }
 
-// DebugNotesFile and NotesDir live on the main, where the kernel writes them
+// DebugNotesFile and NotesDir live on the main, where Voice OS writes them
 // (voiceos/src/config.ts).
 func DebugNotesFile() string { return filepath.Join(Dir(), "logs", "debug-notes.jsonl") }
 
