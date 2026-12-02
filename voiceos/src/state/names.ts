@@ -21,17 +21,17 @@ export const findNamedRef = (state: State, name: string): string | null => {
 	return [...refs].find((ref) => normalizeName(readGivenName(state, ref) ?? '') === wanted) ?? null;
 };
 
-// A name is what voice routes by: two sessions under one name would leave "go to X" guessing.
+// A name is what sessions ask each other by: two sessions under one name would leave it guessing.
 export const isNameTaken = (state: State, ref: string, name: string): boolean => {
 	const owner = findNamedRef(state, name);
 
 	return owner !== null && owner !== ref;
 };
 
-// The page's field allows as much; voice has no field, so the reducer holds the same line.
+// The page's field allows as much; the reducer holds the same line.
 export const MAX_NAME_LENGTH = 60;
 
-// A name as kept: spacing folded, as the field and voice would both leave it; "" is no name.
+// A name as kept: spacing folded; "" is no name.
 export const toSessionName = (raw: string): string =>
 	raw.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME_LENGTH).trim();
 

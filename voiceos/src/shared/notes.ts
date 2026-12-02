@@ -37,5 +37,5 @@ export const fromNotesFileName = (fileName: string): string | null => {
 const STAMP_PATTERN = /^- \d{4}-\d{2}-\d{2} \d{2}:\d{2} — /;
 
 export const readNoteText = (line: string): string =>
-	// Read back aloud, a note is its words: no dash, date or time.
+	// Read back, a note is its words: no dash, date or time.
 	line.replace(STAMP_PATTERN, '').replace(/^- /, '');

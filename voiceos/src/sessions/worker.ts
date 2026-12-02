@@ -44,8 +44,8 @@ export const buildWorkerEnv = ({
 	shouldKeepApiKey,
 }: BuildWorkerEnvParams): Record<string, string | undefined> => {
 	// The SDK offers its Artifact tools to a non-interactive session only with CLAUDE_CODE_ARTIFACT
-	// set (the enableArtifact setting alone does not): sessions make docs the developer opens by
-	// voice. A developer's own value, 0 included, stands.
+	// set (the enableArtifact setting alone does not): sessions make docs the developer opens from
+	// the page. A developer's own value, 0 included, stands.
 	const env: Record<string, string | undefined> = {
 		CLAUDE_CODE_ARTIFACT: '1',
 		...base,

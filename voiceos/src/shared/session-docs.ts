@@ -5,8 +5,7 @@ export interface SessionDoc {
 	title: string;
 }
 
-// A session's docs, newest first, each once: the Docs panel, "open the doc" and what the kernel
-// is told all read the same list.
+// A session's docs, newest first, each once: what the Docs panel lists.
 export const listSessionDocs = (stream: StreamItem[]): SessionDoc[] => {
 	const seen = new Set<string>();
 	const docs: SessionDoc[] = [];

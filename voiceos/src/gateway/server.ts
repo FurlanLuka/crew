@@ -95,6 +95,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 	let listenPort = options.port;
 	const readOrigins = () => options.listAllowedOrigins(listenPort);
 	const clients = new Map<string, ServerWebSocket<ClientData>>();
+
 	const authorize = (request: Request): Authorization<Phone> => {
 		const authorization = authorizeRequest(request, token, options.findPhone);
 

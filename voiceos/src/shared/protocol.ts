@@ -552,9 +552,8 @@ export type Action =
 	| { type: 'save_debug_note'; text: string }
 	| TaskAction;
 
-// Tasks and tools from the page (and the kernel, later). Each runs one crew command on the
-// workstream's machine; the next listing shows what it did, and a refusal is said as a notice on
-// the workstream's main session.
+// Tasks and tools from the page. Each runs one crew command on the workstream's machine; the next
+// listing shows what it did, and a refusal is a notice on the workstream's main session.
 //   task_add        {workstream, title, body?,  crew task add <ref> <title> --body=…, Not started;
 //                    forkMain?}                 forkMain: --fork-main, its first run starts from
 //                                               the main session's conversation, compacted

@@ -223,19 +223,8 @@ describe('the open group', () => {
 		expect(open([{ type: 'switch_view', view: { kind: 'active' } }]).openGroup).toBe('g1');
 	});
 
-	it('a session outside it comes on screen (a click, voice, go back) → closed', () => {
+	it('a session outside it comes on screen → closed', () => {
 		expect(open([{ type: 'switch_view', view: { kind: 'session', ref: C } }]).openGroup).toBeNull();
-
-		const backFromC = booted([
-			create(A, B),
-			{ type: 'switch_view', view: { kind: 'session', ref: C } },
-			{ type: 'switch_view', view: { kind: 'session', ref: A } },
-			{ type: 'open_group', id: 'g1' },
-			{ type: 'go_back' },
-		]);
-
-		expect(backFromC.view).toEqual({ kind: 'session', ref: C, from: 'active' });
-		expect(backFromC.openGroup).toBeNull();
 	});
 
 	it('opened while a session outside it is on screen → open; it closes at the next view change', () => {

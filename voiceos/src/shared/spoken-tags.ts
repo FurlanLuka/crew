@@ -1,7 +1,7 @@
 import { endsInQuestion } from './spoken.js';
 
-// A session opens a message for the developer with <spoken>…</spoken>, what Voice OS says aloud;
-// <spoken asks> marks a question it waits on. The rest of the message is for the screen. Only a
+// A session opens a message for the developer with <spoken>…</spoken>, its line for a future
+// narrator; <spoken asks> marks a question it waits on. The rest of the message is for the screen. Only a
 // tag at the very top counts: one quoted further down (in code, in an explanation) is just text.
 
 export interface SpokenTag {

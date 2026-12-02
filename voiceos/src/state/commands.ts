@@ -18,7 +18,7 @@ const CLEAR_PATTERN = /^\/(?:clear|reset|new)$/i;
 const COMPACT_PATTERN = /^\/compact(?:\s[\s\S]*)?$/i;
 
 export const readGuardedCommand = (text: string): GuardedCommand | null => {
-	// Both throw away or rewrite what the session remembers: a misheard word must not run them.
+	// Both throw away or rewrite what the session remembers: they wait for the developer's yes.
 	const trimmed = text.trim();
 
 	if (CLEAR_PATTERN.test(trimmed)) {

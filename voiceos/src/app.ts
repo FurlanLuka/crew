@@ -20,8 +20,7 @@ import {
 	createSetupWorktree,
 } from './sessions/setup-session.js';
 import { createDebugNote, saveDebugNote } from './memory/debug-notes.js';
-import { createNotesStore, type NotesStore } from './memory/notes.js';
-import { toNotesKey } from './shared/notes.js';
+import { createNotesStore } from './memory/notes.js';
 import { persistView } from './memory/view.js';
 import { persistActive } from './memory/active.js';
 import { persistNames } from './memory/names.js';
@@ -118,17 +117,6 @@ const manager = new SessionManager({
 
 const NOTES_ON_PAGE = 50;
 const notesFiles = createNotesStore(paths.notesDir);
-
-const notes: NotesStore = {
-	...notesFiles,
-	save: (words) => {
-		notesFiles.save(words);
-
-		const workspace = toNotesKey(words.workspace);
-		log.info('note saved', { workspace, chars: words.text.length });
-		store.dispatch({ type: 'notes', workspace, lines: notesFiles.read(workspace, NOTES_ON_PAGE) });
-	},
-};
 
 const loadedNotes = Object.entries(notesFiles.readAll(NOTES_ON_PAGE));
 

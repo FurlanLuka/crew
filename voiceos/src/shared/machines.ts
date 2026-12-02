@@ -1,4 +1,4 @@
-// Other machines, read the same way by the server, the kernel's tools and the page.
+// Other machines, read the same way by the server and the page.
 
 import {
 	LOCAL_MACHINE,
@@ -73,7 +73,7 @@ export const hasMachines = (state: State): boolean => Object.keys(state.machines
 export const toMachineConfigs = (state: State): MachineConfig[] =>
 	Object.values(state.machines).map(({ id, host, name }) => ({ id, host, name }));
 
-// What a machine is called, this Mac included: the one spelling for speech, the page and the kernel.
+// What a machine is called, this Mac included: the one spelling for the server and the page.
 export const readMachineTitle = (state: State, machine: string): string =>
 	machine === LOCAL_MACHINE ? 'This Mac' : (state.machines[machine]?.name ?? machine);
 

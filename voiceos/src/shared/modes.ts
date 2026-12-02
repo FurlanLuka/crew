@@ -1,4 +1,4 @@
-// A session's permission mode as the page, the kernel and the reducer name it, and the Claude Code
+// A session's permission mode as the page and the reducer name it, and the Claude Code
 // mode a worker runs for it.
 import { isSetupRef } from './machine-ref.js';
 import { SESSION_MODES, type SdkMode, type SessionMode, type State } from './protocol.js';

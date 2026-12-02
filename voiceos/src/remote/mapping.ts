@@ -22,7 +22,7 @@ const HANDS_EFFECTS = [
 	'secret_transfer',
 ] as const;
 
-// What a session manager does; everything else (speech, narration, dev) stays with the main.
+// What a session manager does; everything else (dev servers, the page) stays with the main.
 export type HandsEffect = Extract<Effect, { type: (typeof HANDS_EFFECTS)[number] }>;
 
 const HANDS_EFFECT_SET = new Set<string>(HANDS_EFFECTS);

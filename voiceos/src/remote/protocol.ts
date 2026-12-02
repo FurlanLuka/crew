@@ -126,7 +126,7 @@ export type CallResult =
 	| { type: 'result'; id: number; ok: true; value: CrewCallResult }
 	| { type: 'result'; id: number; ok: false; error: string };
 
-// What a remote may report. Anything else (limits, narration, the cockpit's own inputs) is dropped.
+// What a remote may report. Anything else (limits, the cockpit's own inputs) is dropped.
 export const REMOTE_OBSERVATIONS = new Set<Observation['type']>([
 	'session_started',
 	'context_usage',

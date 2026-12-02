@@ -1,5 +1,5 @@
-// The top bar's groups: the page's own arrangement of the active set. Nothing starts, stops or is
-// said; groups.json follows (memory/groups.ts).
+// The top bar's groups: the page's own arrangement of the active set. Nothing starts or stops;
+// groups.json follows (memory/groups.ts).
 import { isActive } from '../shared/active.js';
 import {
 	compactBlocks,

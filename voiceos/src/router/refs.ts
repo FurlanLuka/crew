@@ -41,7 +41,7 @@ const listAliases = (session: Session, machineName: string | null, name?: string
 
 // Every session among refs answering to the name. Exact alias matches only: anything fuzzier ("the
 // checkout work") matches nothing. "the crew main session" names crew/main as much as "crew main".
-// A setup session never answers: it lives in Set up's chat, out of voice's reach.
+// A setup session never answers: it lives in Set up's chat.
 export const findRefsByName = (state: State, phrase: string, refs: string[]): string[] => {
 	const wantedName = normalizeName(
 		phrase.replace(/^the\s+/, '').replace(/\s+(?:session|worktree|workspace)$/, ''),

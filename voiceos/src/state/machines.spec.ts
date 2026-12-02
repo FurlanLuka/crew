@@ -58,18 +58,13 @@ describe('add_machine / rename_machine / remove_machine', () => {
 		expect(state.machines.gpu?.name).toBe('gpu');
 	});
 
-	it('add the same host again → refused aloud, nothing saved', () => {
+	it('add the same host again → nothing saved', () => {
 		const { effects } = run([
 			{ type: 'add_machine', host: VM1.host },
 			{ type: 'add_machine', host: VM1.host },
 		]);
 
-		expect(effects).toEqual([
-			expect.objectContaining({
-				type: 'speak',
-				text: 'vm1 already connects to dev@vm1.example.com.',
-			}),
-		]);
+		expect(effects).toEqual([]);
 	});
 
 	it('add a host ssh would read as an option → nothing', () => {
@@ -96,7 +91,7 @@ describe('add_machine / rename_machine / remove_machine', () => {
 		expect(state.modes).toEqual({});
 	});
 
-	it('remove with words waiting for it → saved, and the dropped words said', () => {
+	it('remove with words waiting for it → saved, the words dropped with its sessions', () => {
 		const offline = connected([
 			{ type: 'machine_status', id: 'vm1', status: 'unreachable', detail: 'The link closed.' },
 			{ type: 'send', ref: REMOTE, text: 'run the tests' },
@@ -104,10 +99,7 @@ describe('add_machine / rename_machine / remove_machine', () => {
 		const { state, effects } = run([{ type: 'remove_machine', id: 'vm1' }], { start: offline });
 
 		expect(state.sessions[REMOTE]).toBeUndefined();
-		expect(effects).toEqual([
-			{ type: 'machines_changed', change: { kind: 'remove', id: 'vm1' } },
-			expect.objectContaining({ text: 'Removed Build box. Messages waiting for it were dropped.' }),
-		]);
+		expect(effects).toEqual([{ type: 'machines_changed', change: { kind: 'remove', id: 'vm1' } }]);
 	});
 
 	it('remove the machine on screen → back home to Active, from Activate or a session', () => {
@@ -155,7 +147,7 @@ describe('machine_resynced', () => {
 			{ type: 'send', ref: REMOTE, text: 'then run the tests' },
 		]);
 
-	it('a turn that ended out of reach → reported quietly, the queue head sent once', () => {
+	it('a turn that ended out of reach → recorded, the queue head sent once', () => {
 		const { state, effects } = run(
 			[
 				{
@@ -168,7 +160,6 @@ describe('machine_resynced', () => {
 							costUsd: 0.2,
 							text: 'Refactored.',
 							turnId: 't1',
-							head: 'abc123',
 						},
 					],
 				},
@@ -182,13 +173,9 @@ describe('machine_resynced', () => {
 			lastTurnId: 't1',
 			queue: [],
 		});
-		expect(effects.filter((effect) => effect.type === 'narrate')).toEqual([
-			expect.objectContaining({ ref: REMOTE, isQuiet: true, head: 'abc123' }),
-		]);
 		expect(effects.filter((effect) => effect.type === 'worker_send')).toEqual([
 			{ type: 'worker_send', ref: REMOTE, text: 'then run the tests' },
 		]);
-		expect(effects.some((effect) => effect.type === 'speak')).toBe(false);
 	});
 
 	it('nothing new there → connected, the waiting words go', () => {
@@ -213,7 +200,6 @@ describe('machine_resynced', () => {
 		});
 
 		expect(picked.state.modes[REMOTE]).toEqual({ mode: 'plan' });
-		expect(picked.effects.some((effect) => effect.type === 'speak')).toBe(false);
 		expect(
 			run([{ type: 'machine_resynced', id: 'vm1', inputs: [] }], { start: picked.state }).effects,
 		).toContainEqual({ type: 'worker_set_mode', ref: REMOTE, mode: 'plan' });
@@ -238,21 +224,16 @@ describe('guardUnreachable', () => {
 			{ type: 'machine_status', id: 'vm1', status: 'unreachable', detail: 'The link closed.' },
 		]);
 
-	it('words for a machine out of reach → queued, and said so; nothing sent', () => {
+	it('words for a machine out of reach → queued; nothing sent', () => {
 		const { state, effects } = run([{ type: 'send', ref: REMOTE, text: 'run the tests' }], {
 			start: offline(),
 		});
 
 		expect(state.sessions[REMOTE]?.queue.map((message) => message.text)).toEqual(['run the tests']);
-		expect(effects).toEqual([
-			expect.objectContaining({
-				type: 'speak',
-				text: "Build box is out of reach. I'll send it when it's back.",
-			}),
-		]);
+		expect(effects).toEqual([]);
 	});
 
-	it('anything else for it → refused aloud, state untouched', () => {
+	it('anything else for it → refused with a notice on the session, nothing done', () => {
 		const start = offline();
 
 		for (const input of [
@@ -261,10 +242,12 @@ describe('guardUnreachable', () => {
 		] satisfies Input[]) {
 			const { state, effects } = run([input], { start });
 
-			expect(state.sessions).toEqual(start.sessions);
-			expect(effects).toEqual([
-				expect.objectContaining({ type: 'speak', text: 'Build box is out of reach right now.' }),
-			]);
+			expect(state.sessions[REMOTE]?.status).toBe(start.sessions[REMOTE]?.status);
+			expect(state.sessions[REMOTE]?.stream.at(-1)).toMatchObject({
+				kind: 'notice',
+				text: 'Build box is out of reach right now: not done.',
+			});
+			expect(effects).toEqual([]);
 		}
 	});
 
@@ -285,7 +268,7 @@ describe('guardUnreachable', () => {
 });
 
 describe('switch_view to a machine', () => {
-	it('from elsewhere, nothing waiting → nothing said', () => {
+	it('from elsewhere → no effect', () => {
 		const { effects } = run([{ type: 'switch_view', view: { kind: 'activate', machine: 'vm1' } }], {
 			start: connected(),
 		});
@@ -293,21 +276,7 @@ describe('switch_view to a machine', () => {
 		expect(effects).toEqual([]);
 	});
 
-	it('from elsewhere, a session there waiting → names it', () => {
-		const start: State = {
-			...connected(),
-			asks: [{ id: 'a', ref: REMOTE, at: 1, kind: 'plan', input: {}, plan: 'p' }],
-		};
-		const { effects } = run([{ type: 'switch_view', view: { kind: 'activate', machine: 'vm1' } }], {
-			start,
-		});
-
-		expect(effects).toEqual([
-			expect.objectContaining({ type: 'speak', text: 'Build box. store/main is waiting on you.' }),
-		]);
-	});
-
-	it('up from one of its sessions → nothing more to say', () => {
+	it('up from one of its sessions → no effect', () => {
 		const { effects } = run(
 			[
 				{ type: 'switch_view', view: { kind: 'session', ref: REMOTE } },
@@ -374,7 +343,7 @@ describe('words waiting for a stopped session there', () => {
 });
 
 describe('answers to what Voice OS holds, for a machine out of reach', () => {
-	it('a yes to a held /clear there → refused aloud, the ask kept', () => {
+	it('a yes to a held /clear there → refused with a notice, the ask kept', () => {
 		const held = connected([
 			{
 				type: 'ask_opened',
@@ -397,9 +366,8 @@ describe('answers to what Voice OS holds, for a machine out of reach', () => {
 		);
 
 		expect(state.asks.map((ask) => ask.id)).toEqual(['held-1']);
-		expect(effects).toEqual([
-			expect.objectContaining({ text: 'Build box is out of reach right now.' }),
-		]);
+		expect(effects).toEqual([]);
+		expect(state.sessions[REMOTE]?.stream.at(-1)).toMatchObject({ kind: 'notice' });
 	});
 
 	const cases: [string, PendingAsk, Input][] = [
@@ -440,7 +408,7 @@ describe('answers to what Voice OS holds, for a machine out of reach', () => {
 	];
 
 	for (const [what, ask, answer] of cases) {
-		it(`${what} there, answered (${answer.type}) → refused aloud, the ask kept, nothing resolved`, () => {
+		it(`${what} there, answered (${answer.type}) → refused with a notice, the ask kept, nothing resolved`, () => {
 			const held = connected([
 				{ type: 'ask_opened', ask },
 				{ type: 'machine_status', id: 'vm1', status: 'unreachable' },
@@ -448,9 +416,11 @@ describe('answers to what Voice OS holds, for a machine out of reach', () => {
 			const { state, effects } = run([answer], { start: held });
 
 			expect(state.asks.map((open) => open.id)).toEqual(['a1']);
-			expect(effects).toEqual([
-				expect.objectContaining({ type: 'speak', text: 'Build box is out of reach right now.' }),
-			]);
+			expect(effects).toEqual([]);
+			expect(state.sessions[REMOTE]?.stream.at(-1)).toMatchObject({
+				kind: 'notice',
+				text: 'Build box is out of reach right now: not done.',
+			});
 		});
 	}
 });

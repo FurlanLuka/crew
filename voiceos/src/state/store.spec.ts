@@ -29,18 +29,21 @@ describe('Store', () => {
 		const readWarnings = captureWarnings();
 		const store = new Store();
 		store.subscribe((stamped) => {
-			if (stamped.input.type === 'meanwhile_added') {
-				store.dispatch({ type: 'play_meanwhile' });
+			if (stamped.input.type === 'limits') {
+				store.dispatch({ type: 'dismiss_dev_offer' });
 			}
 		});
 
-		store.dispatch({ type: 'meanwhile_added', ref: 'store/main', kind: 'done', about: null });
+		store.dispatch({
+			type: 'limits',
+			limits: { fiveHour: null, sevenDay: null, resetsAt: null },
+		});
 
 		expect(readWarnings()).toEqual([
 			expect.objectContaining({
 				msg: 'dispatch inside a listener: pages may see it out of order',
-				type: 'play_meanwhile',
-				during: 'meanwhile_added',
+				type: 'dismiss_dev_offer',
+				during: 'limits',
 			}),
 		]);
 	});
@@ -65,7 +68,7 @@ describe('Store', () => {
 		store.onEffect(() => {
 			if (!dispatched) {
 				dispatched = true;
-				store.dispatch({ type: 'play_meanwhile' });
+				store.dispatch({ type: 'dismiss_dev_offer' });
 			}
 		});
 		store.subscribe(() => {});

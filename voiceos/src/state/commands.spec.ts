@@ -34,23 +34,14 @@ describe('readGuardedCommand', () => {
 });
 
 describe('held commands', () => {
-	it('/clear on an idle session → held as a confirm, nothing sent, asked aloud', () => {
+	it('/clear on an idle session → held as a confirm, nothing sent', () => {
 		const { state, effects } = run([{ type: 'send', ref: REF, text: '/clear' }], {
 			start: idleSession(),
 		});
 
 		expect(commandAskOf(state)).toMatchObject({ ref: REF, command: 'clear', text: '/clear' });
 		expect(state.sessions[REF]?.status).toBe('idle');
-		expect(effects).toEqual([
-			{
-				type: 'speak',
-				text: "Clear store/main's context? Say yes to confirm.",
-				source: 'alert',
-				ref: REF,
-				isAsking: true,
-			},
-			{ type: 'expire_command', askId: commandAskOf(state)?.id ?? '' },
-		]);
+		expect(effects).toEqual([{ type: 'expire_command', askId: commandAskOf(state)?.id ?? '' }]);
 	});
 
 	it('left unanswered → it lapses with a notice, and words reach the session again', () => {
@@ -213,9 +204,6 @@ describe('held commands', () => {
 		const { state, effects } = run([{ type: 'deactivate', ref: REF }], { start: held });
 
 		expect(state.asks).toEqual([]);
-		expect(effects).toEqual([
-			{ type: 'drop_speech', ref: REF, before: Number.MAX_SAFE_INTEGER },
-			{ type: 'worker_stop', ref: REF },
-		]);
+		expect(effects).toEqual([{ type: 'worker_stop', ref: REF }]);
 	});
 });

@@ -179,7 +179,10 @@ export class DevWatch {
 		} catch (error) {
 			log.warn('dev start failed', { ref, action, error: String(error) });
 			this.settle(ref);
-			this.notice(ref, `The dev servers did not ${action}. crew said: ${String(error).slice(0, 120)}`);
+			this.notice(
+				ref,
+				`The dev servers did not ${action}. crew said: ${String(error).slice(0, 120)}`,
+			);
 
 			return;
 		}
