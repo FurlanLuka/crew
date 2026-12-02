@@ -34,9 +34,6 @@ const known = (extra: Input[] = []): State =>
 const connected = (extra: Input[] = []): State =>
 	known([{ type: 'machine_resynced', id: 'vm1', inputs: [] }, ...extra]);
 
-const said = (effects: Effect[]): string[] =>
-	effects.flatMap((effect) => (effect.type === 'speak' ? [effect.text] : []));
-
 const starts = (effects: Effect[]): string[] =>
 	effects.flatMap((effect) => (effect.type === 'worker_start' ? [effect.ref] : []));
 
@@ -44,7 +41,7 @@ const stops = (effects: Effect[]): string[] =>
 	effects.flatMap((effect) => (effect.type === 'worker_stop' ? [effect.ref] : []));
 
 describe('activate', () => {
-	it('from the page → added and started, nothing said', () => {
+	it('from the page → added and started', () => {
 		const { state, effects } = run([{ type: 'activate', ref: OTHER }], { start: connected() });
 
 		expect(state.active).toEqual([OTHER]);
@@ -52,59 +49,21 @@ describe('activate', () => {
 		expect(effects).toEqual([{ type: 'worker_start', ref: OTHER, mode: 'auto' }]);
 	});
 
-	it('by voice → started, "Activated X. Switch there?" and the switch offer open', () => {
-		const { state, effects } = run([{ type: 'activate', ref: OTHER, announce: true }], {
-			start: connected(),
-			at: 50,
-		});
-
-		expect(starts(effects)).toEqual([OTHER]);
-		expect(said(effects)).toEqual(['Activated store work 1. Switch there?']);
-		expect(effects).toContainEqual(
-			expect.objectContaining({
-				isAsking: true,
-				ref: OTHER,
-				facts: { kind: 'activated', label: 'store work 1', hasWaitingWords: false },
-			}),
-		);
-		expect(state.switchOffer).toEqual({ ref: OTHER, at: 50 });
-	});
-
-	it('by voice, already on screen → started, "Activated X." with no switch offered, opened from Active now (debug note 32)', () => {
+	it('already on screen → started, opened from Active now', () => {
 		const { state, effects } = run(
 			[
 				{ type: 'switch_view', view: { kind: 'session', ref: OTHER } },
-				{ type: 'activate', ref: OTHER, announce: true },
+				{ type: 'activate', ref: OTHER },
 			],
 			{ start: connected() },
 		);
 
 		expect(starts(effects)).toEqual([OTHER]);
-		expect(said(effects)).toEqual(['Activated store work 1.']);
-		expect(state.switchOffer).toBeNull();
 		expect(state.view).toEqual({ kind: 'session', ref: OTHER, from: 'active' });
 		expect(parentView(state)).toEqual({ kind: 'active' });
 	});
 
-	it('by voice, its machine out of reach → added, not started, and said when it starts', () => {
-		const { state, effects } = run(
-			[
-				{ type: 'machine_status', id: 'vm1', status: 'unreachable', detail: 'timeout' },
-				{ type: 'activate', ref: REMOTE, announce: true },
-			],
-			{ start: connected() },
-		);
-
-		expect(state.active).toEqual([REMOTE]);
-		expect(state.sessions[REMOTE]?.status).toBe('stopped');
-		expect(starts(effects)).toEqual([]);
-		expect(said(effects)).toEqual([
-			"Build box is out of reach; store main on Build box starts when it's back.",
-		]);
-		expect(state.switchOffer).toBeNull();
-	});
-
-	it('from the page, its machine out of reach → added, nothing said, nothing sent', () => {
+	it('from the page, its machine out of reach → added, nothing sent', () => {
 		const { state, effects } = run(
 			[
 				{ type: 'machine_status', id: 'vm1', status: 'unreachable', detail: 'timeout' },
@@ -151,7 +110,7 @@ describe('activate', () => {
 		expect(effects).toEqual([{ type: 'refresh_worktrees' }]);
 	});
 
-	it('a setup session, here or remote → refused: it belongs to Set up, never to voice', () => {
+	it('a setup session, here or remote → refused: it belongs to Set up', () => {
 		const start = run(
 			[
 				{
@@ -168,7 +127,7 @@ describe('activate', () => {
 		).state;
 
 		for (const ref of ['setup', 'vm1:setup']) {
-			const { state, effects } = run([{ type: 'activate', ref, announce: true }], { start });
+			const { state, effects } = run([{ type: 'activate', ref }], { start });
 
 			expect(state.active).toEqual([]);
 			expect(effects).toEqual([]);
@@ -185,17 +144,14 @@ describe('deactivate', () => {
 			...extra,
 		]);
 
-	it('→ removed from the set, the rest keep their order; stopped, its speech dropped', () => {
+	it('→ removed from the set, the rest keep their order; stopped', () => {
 		const { state, effects } = run([{ type: 'deactivate', ref: OTHER }], {
 			start: activeIdle(),
 		});
 
 		expect(state.active).toEqual([LOCAL]);
 		expect(state.sessions[OTHER]?.status).toBe('stopped');
-		expect(effects).toEqual([
-			{ type: 'drop_speech', ref: OTHER, before: Number.MAX_SAFE_INTEGER },
-			{ type: 'worker_stop', ref: OTHER },
-		]);
+		expect(effects).toEqual([{ type: 'worker_stop', ref: OTHER }]);
 	});
 
 	it('its worktree gone → still removed from the set', () => {
@@ -250,18 +206,6 @@ describe('deactivate', () => {
 			expect(effects).toEqual([]);
 		}
 	});
-
-	it('a late event from it → no update waits for the meanwhile line', () => {
-		const { state } = run(
-			[
-				{ type: 'deactivate', ref: OTHER },
-				{ type: 'meanwhile_added', ref: OTHER, kind: 'done', about: 'tests pass' },
-			],
-			{ start: activeIdle() },
-		);
-
-		expect(state.meanwhile).toEqual([]);
-	});
 });
 
 describe('stopWorker', () => {
@@ -278,23 +222,12 @@ describe('stopWorker', () => {
 				askOn: WORKING,
 				denied: WORKING,
 				offer: { ref: WORKING, secondsAgo: 2 },
-				update: { ref: WORKING, text: 'Tests pass.' },
-				switchOffer: { ref: WORKING, secondsAgo: 1 },
-				meanwhile: [
-					{ ref: WORKING, kind: 'done', about: 'tests pass' },
-					{ ref: 'checkout-api/main', kind: 'done', about: 'retries' },
-				],
 				work: [{ ref: WORKING, request: 'Run the tests.', minutesAgo: 2, queued: ['then lint'] }],
 			},
 			NOW,
 		);
 
-		return {
-			...state,
-			focus: WORKING,
-			lastSpokenSend: { ref: WORKING, id: 'queued-0', text: 'then lint', at: NOW - 5000 },
-			targetAsk: { ref: WORKING, screen: SCREEN, text: 'review it', at: NOW - 1000 },
-		};
+		return { ...state, focus: WORKING };
 	};
 
 	it('→ everything held for it let go; the others keep theirs', () => {
@@ -304,21 +237,16 @@ describe('stopWorker', () => {
 		expect(session).toMatchObject({
 			status: 'stopped',
 			queue: [],
-			heldLine: null,
 			needsUser: null,
 			currentSendId: null,
 		});
 		expect(state.asks).toEqual([]);
 		expect(state.denials).toEqual([]);
 		expect(state.devOffer).toBeNull();
-		expect(state.switchOffer).toBeNull();
-		expect(state.targetAsk).toBeNull();
-		expect(state.lastSpokenSend).toBeNull();
 		expect(state.focus).toBeNull();
-		expect(state.meanwhile.map((item) => item.ref)).toEqual(['checkout-api/main']);
 	});
 
-	it('→ its asks denied, its speech dropped, its worker stopped', () => {
+	it('→ its asks denied, its worker stopped', () => {
 		const { effects } = stopWorker(holding(), WORKING);
 
 		expect(effects).toEqual([
@@ -328,7 +256,6 @@ describe('stopWorker', () => {
 				askId: 'ask-1',
 				result: { behavior: 'deny', message: 'The session was stopped.' },
 			},
-			{ type: 'drop_speech', ref: WORKING, before: Number.MAX_SAFE_INTEGER },
 			{ type: 'worker_stop', ref: WORKING },
 		]);
 	});
@@ -339,21 +266,10 @@ describe('stopWorker', () => {
 		expect(stopWorker(onScreen, WORKING).state.focus).toBe(WORKING);
 	});
 
-	it('a target ask made on its screen → gone too', () => {
-		const asked: State = {
-			...holding(),
-			targetAsk: { ref: SCREEN, screen: WORKING, text: 'review it', at: NOW - 1000 },
-		};
-
-		expect(stopWorker(asked, WORKING).state.targetAsk).toBeNull();
-	});
-
 	it('already stopped → no worker_stop; a ref crew does not have → nothing', () => {
 		const stopped = createFixtureState({ stopped: [WORKING] }, NOW);
 
-		expect(stopWorker(stopped, WORKING).effects).toEqual([
-			{ type: 'drop_speech', ref: WORKING, before: Number.MAX_SAFE_INTEGER },
-		]);
+		expect(stopWorker(stopped, WORKING).effects).toEqual([]);
 		expect(stopWorker(stopped, 'gone/main')).toEqual({ state: stopped, effects: [] });
 	});
 });
@@ -460,7 +376,7 @@ describe('a switch to an active session', () => {
 		expect(parentView(state)).toEqual({ kind: 'activate', machine: 'local' });
 	});
 
-	it('switch to Active → nothing said', () => {
+	it('switch to Active → no effects', () => {
 		const { effects } = run([{ type: 'switch_view', view: { kind: 'active' } }], {
 			start: active(),
 		});
@@ -523,10 +439,9 @@ describe("a machine's sessions matched up when its link connects", () => {
 		const { effects } = resynced(known([{ type: 'activate', ref: REMOTE }]), []);
 
 		expect(starts(effects)).toEqual([REMOTE]);
-		expect(said(effects)).toEqual([]);
 	});
 
-	it('active and running there → left running, nothing said, its mode told again', () => {
+	it('active and running there → left running, its mode told again', () => {
 		const { state, effects } = resynced(known([{ type: 'activate', ref: REMOTE }]), [REMOTE]);
 
 		expect(state.sessions[REMOTE]?.status).toBe('idle');
@@ -552,7 +467,7 @@ describe("a machine's sessions matched up when its link connects", () => {
 			},
 		]);
 
-	it('its setup session running there → left running, nothing said, never in the set', () => {
+	it('its setup session running there → left running, never in the set', () => {
 		const { state, effects } = resynced(withSetup(), ['vm1:setup']);
 
 		expect(state.sessions['vm1:setup']?.status).toBe('idle');
@@ -564,23 +479,20 @@ describe("a machine's sessions matched up when its link connects", () => {
 		const { effects } = resynced(withSetup(), []);
 
 		expect(starts(effects)).toEqual(['vm1:setup']);
-		expect(said(effects)).toEqual([]);
 	});
 
-	it('inactive and running there → stopped, and said: "Stopped one session on X that isn\'t active."', () => {
+	it('inactive and running there → stopped', () => {
 		const { state, effects } = resynced(known(), [REMOTE]);
 
 		expect(stops(effects)).toEqual([REMOTE]);
 		expect(state.sessions[REMOTE]?.status).toBe('stopped');
-		expect(said(effects)).toEqual(["Stopped one session on Build box that isn't active."]);
 	});
 
-	it('first start after the update: the pins are the set → the others running there stopped, counted', () => {
+	it('first start after the update: the pins are the set → the others running there stopped', () => {
 		const loaded = known([{ type: 'active_loaded', refs: [LOCAL] }]);
 		const { effects } = resynced(loaded, [REMOTE, REMOTE_OTHER]);
 
 		expect(stops(effects)).toEqual([REMOTE, REMOTE_OTHER]);
-		expect(said(effects)).toEqual(["Stopped 2 sessions on Build box that aren't active."]);
 	});
 
 	it('out of reach → nothing matched until it is back', () => {
@@ -607,7 +519,6 @@ describe("a machine's sessions matched up when its link connects", () => {
 
 		expect(state.active).toEqual([]);
 		expect(stops(effects)).toEqual([REMOTE]);
-		expect(said(effects)).toEqual(["Stopped one session on Build box that isn't active."]);
 	});
 
 	it('every reconnect → matched again; nothing started twice', () => {
@@ -645,14 +556,11 @@ describe('words kept for an inactive session', () => {
 		expect(state.sessions[REMOTE]?.queue.map((message) => message.text)).toEqual(['run the tests']);
 	});
 
-	it('activated by voice → said that its words go once it is up, and they go on its start', () => {
+	it('activated → started, and its words go on its start', () => {
 		const queued = known([{ type: 'send', ref: LOCAL, text: 'run the tests' }]);
-		const activated = run([{ type: 'activate', ref: LOCAL, announce: true }], { start: queued });
+		const activated = run([{ type: 'activate', ref: LOCAL }], { start: queued });
 
 		expect(starts(activated.effects)).toEqual([LOCAL]);
-		expect(said(activated.effects)).toEqual([
-			"Activated store main; your words go once it's up. Switch there?",
-		]);
 
 		const up = run([{ type: 'session_started', ref: LOCAL }], { start: activated.state });
 
@@ -670,19 +578,19 @@ describe('words for an inactive session on a machine out of reach', () => {
 			start: offline,
 		});
 
-		expect(said(effects)).toEqual([]);
+		expect(effects).toEqual([]);
 		expect(state.sessions[REMOTE]?.queue.map((message) => message.text)).toEqual(['run the tests']);
 	});
 
-	it('an active one → still told it goes when the machine is back', () => {
+	it('an active one → queued for when the machine is back, nothing sent', () => {
 		const offline = known([
 			{ type: 'activate', ref: REMOTE },
 			{ type: 'machine_status', id: 'vm1', status: 'unreachable', detail: 'timeout' },
 		]);
+		const { state, effects } = run([{ type: 'send', ref: REMOTE, text: 'hi' }], { start: offline });
 
-		expect(
-			said(run([{ type: 'send', ref: REMOTE, text: 'hi' }], { start: offline }).effects),
-		).toEqual(["Build box is out of reach. I'll send it when it's back."]);
+		expect(effects).toEqual([]);
+		expect(state.sessions[REMOTE]?.queue.map((message) => message.text)).toEqual(['hi']);
 	});
 });
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { REF, idleSession, permissionAsk, run, runningSession } from '../../test/support/reduce.js';
 import type { PendingAsk, State, StreamItem } from '../shared/protocol.js';
-import { QUEUED_ASIDE_LINE, SENT_ASIDE_LINE } from './aside.js';
 
 const asidesOf = (state: State): Extract<StreamItem, { kind: 'aside' }>[] =>
 	(state.sessions[REF]?.stream ?? []).flatMap((item) => (item.kind === 'aside' ? [item] : []));
@@ -97,43 +96,21 @@ describe('aside_settled', () => {
 		expect(asidesOf(state)[0]).toMatchObject({ answer: 'In src/router.ts.' });
 	});
 
-	it('answered → the item holds the answer and the narrator says it', () => {
+	it('answered → the item holds the answer, nothing else happens', () => {
 		const { state, effects } = settle(askAside(runningSession()).state, 'answered', 'The router.');
 
 		expect(asidesOf(state)[0]).toMatchObject({ status: 'answered', answer: 'The router.' });
-		expect(effects).toEqual([
-			{
-				type: 'narrate_aside',
-				ref: REF,
-				question: 'which file did you change?',
-				answer: 'The router.',
-			},
-		]);
+		expect(effects).toEqual([]);
 	});
 
-	it('asked with its session on screen → the answer says so, so voice-out can hold it once they leave (debug note 42)', () => {
-		const onScreen = run([{ type: 'switch_view', view: { kind: 'session', ref: REF } }], {
-			start: runningSession(),
-		}).state;
-		const asked = askAside(onScreen).state;
-
-		expect(asidesOf(asked)[0]?.askedOnScreen).toBe(true);
-		expect(settle(asked, 'answered', 'The router.').effects).toEqual([
-			expect.objectContaining({ type: 'narrate_aside', askedOnScreen: true }),
-		]);
-		expect(asidesOf(askAside(runningSession()).state)[0]?.askedOnScreen).toBeUndefined();
-	});
-
-	it('queued → it waits behind the work, and Voice OS says so', () => {
+	it('queued → it waits behind the work', () => {
 		const { state, effects } = settle(askAside(runningSession()).state, 'queued');
 
 		expect(asidesOf(state)[0]?.status).toBe('queued');
 		expect(state.sessions[REF]?.queue.map((message) => message.text)).toEqual([
 			'which file did you change?',
 		]);
-		expect(effects).toEqual([
-			{ type: 'speak', text: QUEUED_ASIDE_LINE, source: 'kernel', ref: REF, isNamed: true },
-		]);
+		expect(effects).toEqual([]);
 	});
 
 	it('queued after the turn ended → sent at once', () => {
@@ -145,7 +122,6 @@ describe('aside_settled', () => {
 
 		expect(effects).toEqual([
 			{ type: 'worker_send', ref: REF, text: 'which file did you change?' },
-			{ type: 'speak', text: SENT_ASIDE_LINE, source: 'kernel', ref: REF, isNamed: true },
 		]);
 	});
 
@@ -230,9 +206,9 @@ describe('asking aside while a question waits', () => {
 	const waitingOn = (ask: PendingAsk): State =>
 		run([{ type: 'ask_opened', ask }], { start: runningSession() }).state;
 
-	it('a question about it → denied with the words, the ask gone, its line dropped, nothing aside', () => {
+	it('a question about it → denied with the words, the ask gone, nothing aside', () => {
 		const { state, effects } = run(
-			[{ type: 'send', ref: REF, text: 'what does new do?', aside: true, isSpoken: true }],
+			[{ type: 'send', ref: REF, text: 'what does new do?', aside: true }],
 			{ start: waitingOn(questionAsk()), at: 5000 },
 		);
 
@@ -240,7 +216,6 @@ describe('asking aside while a question waits', () => {
 		expect(asidesOf(state)).toEqual([]);
 		expect(state.sessions[REF]?.status).toBe('running');
 		expect(effects).toEqual([
-			{ type: 'drop_speech', ref: REF, before: 5000 },
 			{
 				type: 'resolve_ask',
 				ref: REF,
@@ -254,28 +229,10 @@ describe('asking aside while a question waits', () => {
 		]);
 	});
 
-	it('its asking line held off screen, then a question about it → the held line dropped too', () => {
-		const held = run(
-			[
-				{ type: 'line_held', ref: REF, text: 'Which table and which index?', isAsking: true },
-				{ type: 'ask_opened', ask: questionAsk() },
-			],
-			{ start: runningSession() },
-		).state;
-		const { state } = run(
-			[{ type: 'send', ref: REF, text: 'what does new do?', aside: true, isSpoken: true }],
-			{ start: held },
-		);
-
-		expect(held.sessions[REF]?.heldLine).toMatchObject({ text: 'Which table and which index?' });
-		expect(state.sessions[REF]?.heldLine).toBeNull();
-	});
-
 	it('answers already given on a multi-question ask → kept in the denial', () => {
-		const { effects } = run(
-			[{ type: 'send', ref: REF, text: 'why partial?', aside: true, isSpoken: true }],
-			{ start: waitingOn(questionAsk({ 'Which table?': 'New' })) },
-		);
+		const { effects } = run([{ type: 'send', ref: REF, text: 'why partial?', aside: true }], {
+			start: waitingOn(questionAsk({ 'Which table?': 'New' })),
+		});
 
 		expect(effects).toContainEqual(
 			expect.objectContaining({
@@ -372,23 +329,7 @@ describe('an aside that changes the work', () => {
 			expect.objectContaining({ kind: 'redirect', text: 'can we use proxy pair?' }),
 		]);
 		expect(state.sessions[REF]?.queue).toEqual([]);
-		expect(effects).toContainEqual(
-			expect.objectContaining({
-				type: 'speak',
-				isAsking: true,
-				text: expect.stringContaining('Stop it and switch?'),
-			}),
-		);
-	});
-
-	it("the developer's words stay findable as the switch question (a take-back finds it)", () => {
-		const asked = run(
-			[{ type: 'send', ref: REF, text: 'can we use proxy pair?', aside: true, isSpoken: true }],
-			{ start: runningSession() },
-		).state;
-		const { state } = settle(asked, { isChangingWork: true });
-
-		expect(state.lastSpokenSend?.id).toBe(state.asks[0]?.id);
+		expect(effects).toContainEqual({ type: 'expire_command', askId: state.asks[0]?.id ?? '' });
 	});
 
 	it('its turn ended while the fork thought → sent at once, no switch question', () => {
@@ -426,82 +367,5 @@ describe('an aside that changes the work', () => {
 				'can we use proxy pair?',
 			]);
 		}
-	});
-});
-
-describe('take_back', () => {
-	it('a side question still asking → withdrawn: its answer is never said or queued', () => {
-		const asked = askAside(runningSession()).state;
-		const itemId = asidesOf(asked)[0]?.id ?? '';
-		const taken = run([{ type: 'take_back', ref: REF, id: itemId }], { start: asked }).state;
-		const late = run(
-			[
-				{
-					type: 'aside_settled',
-					ref: REF,
-					itemId,
-					question: 'which file did you change?',
-					status: 'queued',
-					answer: null,
-				},
-			],
-			{ start: taken },
-		);
-
-		expect(asidesOf(taken)[0]?.status).toBe('withdrawn');
-		expect(late.effects).toEqual([]);
-		expect(late.state.sessions[REF]?.queue).toEqual([]);
-	});
-
-	it('a queued message or a held switch → removed; the rest stays', () => {
-		const queued = run(
-			[
-				{ type: 'send', ref: REF, text: 'first' },
-				{ type: 'send', ref: REF, text: 'second' },
-			],
-			{ start: runningSession() },
-		).state;
-		const first = queued.sessions[REF]?.queue[0]?.id ?? '';
-		const held = run(
-			[{ type: 'send', ref: REF, text: 'use proxy pair', ack: { kind: 'redirect' } }],
-			{
-				start: runningSession(),
-			},
-		).state;
-		const heldId = held.asks[0]?.id ?? '';
-
-		expect(
-			run([{ type: 'take_back', ref: REF, id: first }], { start: queued }).state.sessions[
-				REF
-			]?.queue.map((message) => message.text),
-		).toEqual(['second']);
-		expect(run([{ type: 'take_back', ref: REF, id: heldId }], { start: held }).state.asks).toEqual(
-			[],
-		);
-	});
-
-	it("a side question that became a queued message keeps the developer's words findable", () => {
-		const asked = run(
-			[{ type: 'send', ref: REF, text: 'which file?', aside: true, isSpoken: true }],
-			{
-				start: runningSession(),
-			},
-		).state;
-		const itemId = asidesOf(asked)[0]?.id ?? '';
-		const queued = run(
-			[
-				{
-					type: 'aside_settled',
-					ref: REF,
-					itemId,
-					question: 'which file?',
-					status: 'queued',
-					answer: null,
-				},
-			],
-			{ start: asked },
-		).state;
-
-		expect(queued.lastSpokenSend?.id).toBe(queued.sessions[REF]?.queue[0]?.id);
 	});
 });
