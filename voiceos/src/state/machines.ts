@@ -39,6 +39,8 @@ const MACHINE_INPUTS = [
 	'add_machine',
 	'rename_machine',
 	'remove_machine',
+	'machine_notice',
+	'dismiss_machine_notice',
 ] as const;
 
 type MachineInput = Extract<Input, { type: (typeof MACHINE_INPUTS)[number] }>;
@@ -49,6 +51,10 @@ export const isMachineInput = (input: Input): input is MachineInput =>
 	MACHINE_INPUT_SET.has(input.type);
 
 export type ReduceInner = (state: State, stamped: Stamped) => ReducerResult;
+
+// What a change to the machines could not do, for the page: the latest replaces the one before.
+const withNotice = (state: State, text: string): ReducerResult =>
+	withoutEffects({ ...state, machineNotice: text });
 
 // A removed machine's sessions leave this Voice OS; they keep running there.
 const dropMachineSessions = (state: State, removed: string[]): State => {
@@ -199,8 +205,12 @@ export const reduceMachine = (
 			const host = input.host.trim();
 			const existing = Object.values(state.machines).find((machine) => machine.host === host);
 
-			if (!isValidHost(host) || existing) {
-				return withoutEffects(state);
+			if (existing) {
+				return withNotice(state, `${existing.name} already connects to ${host}.`);
+			}
+
+			if (!isValidHost(host)) {
+				return withNotice(state, `${host || 'That'} is not a host ssh can reach: not added.`);
 			}
 
 			const id = machineIdFor(host, Object.keys(state.machines));
@@ -237,6 +247,9 @@ export const reduceMachine = (
 				return withoutEffects(state);
 			}
 
+			const queued = state.order.filter(
+				(ref) => machineOf(ref) === input.id && (state.sessions[ref]?.queue.length ?? 0) > 0,
+			);
 			const removed = withChange(
 				state,
 				toMachineConfigs(state).filter((config) => config.id !== input.id),
@@ -244,8 +257,21 @@ export const reduceMachine = (
 				{ kind: 'remove', id: input.id },
 			);
 
-			return { state: dropMachineAttachments(removed.state, input.id), effects: removed.effects };
+			const dropped = dropMachineAttachments(removed.state, input.id);
+
+			return queued.length > 0
+				? {
+						state: { ...dropped, machineNotice: `Removed ${machine.name}. Messages waiting for it were dropped.` },
+						effects: removed.effects,
+					}
+				: { state: dropped, effects: removed.effects };
 		}
+
+		case 'machine_notice':
+			return withNotice(state, input.text);
+
+		case 'dismiss_machine_notice':
+			return withoutEffects({ ...state, machineNotice: null });
 
 		case 'machine_status': {
 			const machine = state.machines[input.id];

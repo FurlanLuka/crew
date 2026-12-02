@@ -335,6 +335,7 @@ describe('parseClientMessage', () => {
 		add_machine: { type: 'add_machine', host: 'dev@vm1.example.com', name: 'Build box' },
 		rename_machine: { type: 'rename_machine', id: 'vm1', name: 'Build box' },
 		remove_machine: { type: 'remove_machine', id: 'vm1' },
+		dismiss_machine_notice: { type: 'dismiss_machine_notice' },
 		cancel_queued: { type: 'cancel_queued', ref: 'store/main', queuedId: 'q1' },
 		promote_queued: { type: 'promote_queued', ref: 'store/main', queuedId: 'q1' },
 		promote_all_queued: { type: 'promote_all_queued', ref: 'store/main' },

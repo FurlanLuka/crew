@@ -186,6 +186,10 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 			const reason = readCrewReason(result.stderr, result.code);
 
 			log.error('machines not saved', { change: change.kind, reason });
+			store.dispatch({
+				type: 'machine_notice',
+				text: `That change to your machines was not saved: ${reason}.`,
+			});
 		} else {
 			log.info('machines saved', { change: change.kind });
 		}

@@ -58,20 +58,34 @@ describe('add_machine / rename_machine / remove_machine', () => {
 		expect(state.machines.gpu?.name).toBe('gpu');
 	});
 
-	it('add the same host again → nothing saved', () => {
-		const { effects } = run([
-			{ type: 'add_machine', host: VM1.host },
+	it('add the same host again → nothing saved; the page is told which machine has it', () => {
+		const { state, effects } = run([
+			{ type: 'add_machine', host: VM1.host, name: 'Build box' },
 			{ type: 'add_machine', host: VM1.host },
 		]);
 
 		expect(effects).toEqual([]);
+		expect(state.machineNotice).toBe('Build box already connects to dev@vm1.example.com.');
 	});
 
-	it('add a host ssh would read as an option → nothing', () => {
+	it('add a host ssh would read as an option → nothing saved; the page says so', () => {
 		const { state, effects } = run([{ type: 'add_machine', host: '-oProxyCommand=x' }]);
 
 		expect(state.machines).toEqual({});
 		expect(effects).toEqual([]);
+		expect(state.machineNotice).toBe('-oProxyCommand=x is not a host ssh can reach: not added.');
+	});
+
+	it("machines.json not saved → crew's reason on the page until dismissed; a newer one replaces it", () => {
+		const { state } = run([
+			{ type: 'machine_notice', text: 'That change to your machines was not saved: disk full.' },
+			{ type: 'machine_notice', text: 'That change to your machines was not saved: busy.' },
+		]);
+
+		expect(state.machineNotice).toBe('That change to your machines was not saved: busy.');
+		expect(
+			run([{ type: 'dismiss_machine_notice' }], { start: state }).state.machineNotice,
+		).toBeNull();
 	});
 
 	it('rename → saved with the new name', () => {
@@ -91,7 +105,7 @@ describe('add_machine / rename_machine / remove_machine', () => {
 		expect(state.modes).toEqual({});
 	});
 
-	it('remove with words waiting for it → saved, the words dropped with its sessions', () => {
+	it('remove with words waiting for it → saved, the words dropped with its sessions, the page told', () => {
 		const offline = connected([
 			{ type: 'machine_status', id: 'vm1', status: 'unreachable', detail: 'The link closed.' },
 			{ type: 'send', ref: REMOTE, text: 'run the tests' },
@@ -100,7 +114,13 @@ describe('add_machine / rename_machine / remove_machine', () => {
 
 		expect(state.sessions[REMOTE]).toBeUndefined();
 		expect(effects).toEqual([{ type: 'machines_changed', change: { kind: 'remove', id: 'vm1' } }]);
+		expect(state.machineNotice).toBe('Removed Build box. Messages waiting for it were dropped.');
 	});
+
+	it('remove with nothing waiting → no notice', () =>
+		expect(
+			run([{ type: 'remove_machine', id: 'vm1' }], { start: connected() }).state.machineNotice,
+		).toBeNull());
 
 	it('remove the machine on screen → back home to Active, from Activate or a session', () => {
 		const removeFrom = (view: View): View =>

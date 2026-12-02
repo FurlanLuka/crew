@@ -130,6 +130,7 @@ const actionSchema = z.discriminatedUnion('type', [
 		name: z.string().min(1).max(60),
 	}),
 	z.object({ type: z.literal('remove_machine'), id: machineIdSchema }),
+	z.object({ type: z.literal('dismiss_machine_notice') }),
 	z.object({ type: z.literal('rename_session'), ref: refSchema, name: z.string().max(60) }),
 	z.object({ type: z.literal('set_onboarded'), onboarded: z.boolean() }),
 	z.object({ type: z.literal('save_debug_note'), text: z.string().trim().min(1).max(4000) }),

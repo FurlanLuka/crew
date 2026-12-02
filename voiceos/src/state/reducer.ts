@@ -150,6 +150,7 @@ export const createInitialState = (): State => ({
 	devOffer: null,
 	notes: {},
 	machines: {},
+	machineNotice: null,
 	active: [],
 	names: {},
 	groups: [],

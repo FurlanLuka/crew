@@ -442,6 +442,9 @@ export interface State {
 	notes: Record<string, string[]>;
 	// Other machines, by id. Empty: Voice OS drives this Mac alone, as before machines existed.
 	machines: Record<string, Machine>;
+	// What the last change to the machines could not do (an add or remove refused, machines.json not
+	// saved), shown on the page until dismissed; null when nothing went wrong.
+	machineNotice: string | null;
 	// Active session refs, in the order activated, from any machine; read through shared/active.ts.
 	// An active ref outlives its session (a machine out of reach): it starts when it is back.
 	active: string[];
@@ -544,6 +547,8 @@ export type Action =
 	| { type: 'add_machine'; host: string; name?: string }
 	| { type: 'rename_machine'; id: string; name: string }
 	| { type: 'remove_machine'; id: string }
+	// The machines notice read (its ✕).
+	| { type: 'dismiss_machine_notice' }
 	// An empty name clears it: the session shows its crew label again.
 	| { type: 'rename_session'; ref: string; name: string }
 	// The first run finished or skipped, or crew already had worktrees (and loaded at boot).
@@ -771,7 +776,9 @@ export type Observation =
 	// machines.json as it now stands.
 	| { type: 'machines'; machines: MachineConfig[] }
 	| { type: 'machine_status'; id: string; status: MachineStatus; detail?: string | null }
-	// A machine came back: what its snapshot says, applied as one step without speaking, then its
+	// A change to the machines did not make it into machines.json: crew's reason, for the page.
+	| { type: 'machine_notice'; text: string }
+	// A machine came back: what its snapshot says, applied as one step, then its
 	// queues move again (remote/resync.ts plans the inputs).
 	| { type: 'machine_resynced'; id: string; inputs: Observation[] }
 	// The active set saved before a restart, merged with any activated since boot.

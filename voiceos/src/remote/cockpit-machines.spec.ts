@@ -29,7 +29,7 @@ describe('toMachinesArgs', () => {
 });
 
 describe('connectMachines', () => {
-	it('crew refuses a change → the machines go back to what the file holds', async () => {
+	it('crew refuses a change → the machines go back to what the file holds, and the page is told why', async () => {
 		let calls = 0;
 		const store = new Store();
 		const machines = connectMachines({
@@ -60,6 +60,9 @@ describe('connectMachines', () => {
 			);
 
 			expect(store.state.machines).toEqual({});
+			expect(store.state.machineNotice).toBe(
+				'That change to your machines was not saved: vm1 already connects to vm1.',
+			);
 		} finally {
 			machines.stop();
 		}
