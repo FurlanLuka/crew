@@ -11,9 +11,10 @@ import {
 	useState,
 } from 'react';
 import { canRun } from '../../../shared/active.js';
+import { isTaskRef } from '../../../shared/machine-ref.js';
 import { readSessionLabel } from '../../../shared/machines.js';
 import { type ClientMessage, MAX_TEXT_CHARS, type State } from '../../../shared/protocol.js';
-import { isAwaitingButtons } from '../../../state/asks.js';
+import { holdsTypedWords } from '../../../state/asks.js';
 import { readScreenRef } from '../../../state/helpers.js';
 import { readBlockedHint } from '../../box-hint.js';
 import { appendDictation, readDictatingField } from '../../dictation.js';
@@ -34,7 +35,8 @@ interface PhoneBarProps {
 const readInactiveScreen = (state: State): string | null => {
 	const ref = readScreenRef(state);
 
-	return ref && state.sessions[ref] && !canRun(state, ref) ? ref : null;
+	// A task is never activated: one whose workstream is gone has nothing to offer here.
+	return ref && state.sessions[ref] && !isTaskRef(ref) && !canRun(state, ref) ? ref : null;
 };
 
 export const PhoneBar = ({ state, dictation, send }: PhoneBarProps) => {
@@ -49,7 +51,7 @@ export const PhoneBar = ({ state, dictation, send }: PhoneBarProps) => {
 	const inactiveRef = isShowingWords ? null : readInactiveScreen(state);
 	// Words in the box are never hidden: a kept dictation shows off a session too.
 	const isTyping = sessionRef !== null || draft.length > 0;
-	const isAskOpen = sessionRef !== null && isAwaitingButtons(state, sessionRef);
+	const isAskOpen = sessionRef !== null && holdsTypedWords(state, sessionRef, draft);
 	const blockedHint = readBlockedHint({ draft, hasSession: sessionRef !== null, isAskOpen });
 	const { kept, takeKept } = dictation;
 

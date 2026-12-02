@@ -35,7 +35,8 @@ export const createTestVoiceInput = (store: Store, gateway: () => Gateway | null
 		apiKey: 'test-key',
 		onWords: (client, text) => void gateway()?.send(client, { type: 'dictation_words', text }),
 		onKept: (client, text) => void gateway()?.send(client, { type: 'dictation_kept', text }),
-		onError: (client, message) => void gateway()?.send(client, { type: 'error', message }),
+		onError: (client, message) =>
+			void gateway()?.send(client, { type: 'dictation_error', message }),
 		createSession: () => ({
 			send: () => undefined,
 			end: async () => undefined,

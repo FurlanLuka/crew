@@ -163,7 +163,7 @@ const voiceIn = new VoiceInput({
 	},
 	onWords: (client, text) => void gateway?.send(client, { type: 'dictation_words', text }),
 	onKept: (client, text) => void gateway?.send(client, { type: 'dictation_kept', text }),
-	onError: (client, message) => void gateway?.send(client, { type: 'error', message }),
+	onError: (client, message) => void gateway?.send(client, { type: 'dictation_error', message }),
 	debugAudioDir: process.env.VOICEOS_DEBUG_AUDIO === '1' ? paths.debugAudioDir : null,
 });
 

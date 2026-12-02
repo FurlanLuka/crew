@@ -2,7 +2,7 @@ import type { Store } from '../state/store.js';
 import { createLogger } from '../log.js';
 import { canRun, isActive } from '../shared/active.js';
 import { isTaskRef } from '../shared/machine-ref.js';
-import { isAwaitingButtons } from '../state/asks.js';
+import { holdsTypedWords } from '../state/asks.js';
 import { decideDelivery } from '../state/delivery.js';
 import { readScreenRef } from '../state/helpers.js';
 
@@ -27,7 +27,8 @@ export const routeTyped = (store: Store, text: string): void => {
 	}
 
 	// What it waits on is answered with its buttons: typed words never approve, deny or cancel it.
-	if (isAwaitingButtons(store.state, ref)) {
+	// A "by the way" still goes: it is asked aside, and the ask keeps waiting.
+	if (holdsTypedWords(store.state, ref, trimmed)) {
 		log.info('typed text while an ask is open: dropped', { ref, chars: trimmed.length });
 
 		return;

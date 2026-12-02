@@ -110,6 +110,20 @@ describe('PhoneBar', () => {
 		expect(html).toContain('then tap the mic again');
 	});
 
+	it('a task on screen whose workstream is gone → never an Activate bar', () => {
+		const task = 'store-front/main#3';
+		const state = onSession();
+		const html = render(dictation(), {
+			...state,
+			sessions: { [task]: { ...state.sessions[STORE]!, ref: task } },
+			active: [],
+			view: { kind: 'session', ref: task },
+		});
+
+		expect(html).not.toContain('Activate');
+		expect(html).toContain('<textarea');
+	});
+
 	it('an inactive session on screen: only the way to activate it', () => {
 		const html = render(dictation(), { ...onSession(), active: [] });
 

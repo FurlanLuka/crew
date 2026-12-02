@@ -15,6 +15,7 @@ import { buildRetryText } from '../shared/approval.js';
 import { findOpenQuestion } from '../shared/questions.js';
 import type { AskResult, Effect, ReducerResult } from './reducer.js';
 import { cancelCommand, findCommandAsk } from './commands.js';
+import { decideDelivery } from './delivery.js';
 import { pushStreamItem, sendNow, updateSession, withoutEffects } from './helpers.js';
 import { findRedirectAsk, releaseRedirect } from './redirect.js';
 import { modeAfterPlanApproval, storeMode, withoutModeChanges } from './session-modes.js';
@@ -42,12 +43,20 @@ const QUESTION_DECLINED = 'The developer declined to answer this question.';
 const BUTTON_ASKS = new Set<PendingAsk['kind']>(['permission', 'question', 'plan', 'command']);
 
 /**
- * The session waits on buttons: a permission, plan, question, held /clear or /compact, or a call auto
- * mode blocked. Typed words never answer one: a "yes" meant for the session must not approve it.
+ * The session waits on buttons: a permission, plan, question, held /clear or /compact. Typed words
+ * never answer one: a "yes" meant for the session must not approve it. A call auto mode blocked is
+ * not one: its card has its own Allow, and the session takes words meanwhile.
  */
 export const isAwaitingButtons = (state: State, ref: string): boolean =>
-	state.asks.some((ask) => ask.ref === ref && BUTTON_ASKS.has(ask.kind)) ||
-	state.denials.some((denial) => denial.ref === ref);
+	state.asks.some((ask) => ask.ref === ref && BUTTON_ASKS.has(ask.kind));
+
+/**
+ * Typed words that wait in the box while the session waits on its buttons. A "by the way" to a
+ * working or blocked session still goes: it is answered aside, and the ask keeps waiting.
+ */
+export const holdsTypedWords = (state: State, ref: string, text: string): boolean =>
+	isAwaitingButtons(state, ref) &&
+	decideDelivery({ status: state.sessions[ref]?.status ?? 'stopped', utterance: text }) !== 'aside';
 
 export const isAskInput = (input: Input): input is AskInput => ASK_INPUT_SET.has(input.type);
 

@@ -266,10 +266,10 @@ A few things change what typed words do:
   after it, and one that would change the work asks you first: **Stop and switch to this?**, with
   **Switch now** or **After this**. Asides are not saved and are gone after a restart. Words that
   carry files never go aside.
-- **The session waits on you.** With a question, plan, permission, a held `/clear` or `/compact`, or
-  a blocked call open, you answer it with its buttons. What you type stays in the box, with **Answer
-  it with the buttons above**, so a "yes" meant for the session never approves something by
-  accident; it goes once you have answered.
+- **The session waits on you.** With a question, plan, permission, or a held `/clear` or `/compact`
+  open, you answer it with its buttons. What you type stays in the box, with **Answer it with the
+  buttons above**, so a "yes" meant for the session never approves something by accident; it goes
+  once you have answered. A "by the way" question still goes, answered aside while it waits.
 - **No session on screen.** The words stay in the box with **Open a session to send it**.
 - **A task** runs when you write to it, though it is never active.
 

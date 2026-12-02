@@ -443,10 +443,12 @@ until it restarts.
   (`router/router.ts`, `routeTyped`, behind `gateway/client-messages.ts`; off a session's screen it
   is dropped and logged, and the page keeps it with "Open a session to send it"). "By the
   way"/"btw" to a working or blocked session asks aside (`state/delivery.ts`, `decideDelivery`).
-  Typed words never answer what a session waits on: with a permission, plan, question, held
-  `/clear`/`/compact` or blocked call open (`state/asks.ts`, `isAwaitingButtons`) the page keeps
-  them in the box ("Answer it with the buttons above", `web/box-hint.ts`) and `routeTyped` drops
-  any that arrive. A task whose workstream is gone is dropped; `activate` refuses task refs.
+  Typed words never answer what a session waits on: with a permission, plan, question or held
+  `/clear`/`/compact` open (`state/asks.ts`, `isAwaitingButtons`; a blocked call is not one) the
+  page keeps them in the box ("Answer it with the buttons above", `web/box-hint.ts`) and
+  `routeTyped` drops any that arrive, a "by the way" aside excepted (`holdsTypedWords`). A task
+  whose workstream is gone is dropped; `activate` refuses task refs (a crashed task's Restart is
+  `task_start`).
   `state/refs.ts` matches written names (`findRefsByName`, `normalizeName`). **Dictation** is
   speech-to-text only (`speech/voice-in.ts`, Soniox through `speech/stt.ts`, no
   `language_hints`, no endpoint detection): the composer's mic (or the phone bar's) sends
@@ -455,7 +457,8 @@ until it restarts.
   `dictation_kept`, appended to its box verbatim once (`web/dictation.ts`, `appendDictation`;
   `web/use-connection.ts` `DictationFeed.takeKept`; `web/use-dictation.ts`) — nothing heard is
   ever sent to a session; `ptt_cancel` throws it away, and leaving the page mid-dictation sends
-  it. A server `error` shows beside the box and ends the dictation.
+  it, and after Done it also drops the dictation still finalizing. A `dictation_error` shows
+  beside the box and ends the dictation; a gateway `error` is only logged.
   Its one key lives in `~/.config/crew-voiceos/soniox.key` (0600), never in the environment
   (`KeyNames` is Soniox alone; `crew server keys set anthropic` still saves `anthropic.key`, which
   Voice OS does not read — `config.ts` `Keys` is `{ soniox }`, watched by `key-watcher.ts`): the page asks for it, `crew server keys set`

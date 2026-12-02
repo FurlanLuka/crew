@@ -154,16 +154,23 @@ export const useConnection = () => {
 					return;
 				}
 
+				// The server clears the live words (dictation_words null) before it sends these.
 				if (message.type === 'dictation_kept') {
-					setDictationWords(null);
 					setKeptDictation({ text: message.text });
 
 					return;
 				}
 
-				if (message.type === 'error') {
+				if (message.type === 'dictation_error') {
 					setDictationWords(null);
 					setServerError({ message: message.message });
+
+					return;
+				}
+
+				// A message the gateway refused: this page's bug, not the developer's to act on.
+				if (message.type === 'error') {
+					console.warn('the server refused a message', message.message);
 
 					return;
 				}

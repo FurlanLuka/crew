@@ -2,8 +2,8 @@
 // state row under a session's header. Pure: the components only draw what these return.
 import { listOpenAsks } from '../shared/active.js';
 import { isReachable, readMachineTitle } from '../shared/machines.js';
-import { machineOf } from '../shared/machine-ref.js';
-import type { Denial, PendingAsk, State } from '../shared/protocol.js';
+import { isTaskRef, machineOf } from '../shared/machine-ref.js';
+import type { Action, Denial, PendingAsk, State } from '../shared/protocol.js';
 
 // What one session waits on, whoever draws it: Set up's chat reads its setup session's ask here.
 export const readSessionAsk = (state: State, ref: string): PendingAsk | null =>
@@ -28,6 +28,10 @@ export const readScreenDenial = (state: State): Denial | null => {
 		? (state.denials.find((denial) => denial.ref === view.ref) ?? null)
 		: null;
 };
+
+// A crashed session's Restart: a task starts through its claim, never the active set.
+export const toRestartAction = (ref: string): Action =>
+	isTaskRef(ref) ? { type: 'task_start', ref } : { type: 'activate', ref };
 
 export type SessionState =
 	| { kind: 'dropped'; machine: string; detail: string | null }

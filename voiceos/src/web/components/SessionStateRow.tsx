@@ -1,7 +1,7 @@
 // One row under a session's header: a machine that dropped, or a crash — each with its way out. What
 // the session waits on, a blocked call included, is docked above the voice bar (BottomBar).
 import type { State } from '../../shared/protocol.js';
-import { describeSessionState } from '../screen-asks.js';
+import { describeSessionState, toRestartAction } from '../screen-asks.js';
 import type { Dispatch } from '../types.js';
 
 interface SessionStateRowProps {
@@ -35,7 +35,7 @@ export const SessionStateRow = ({ state, sessionRef, dispatch }: SessionStateRow
 						<button
 							type="button"
 							className="btn sm primary"
-							onClick={() => dispatch({ type: 'activate', ref: sessionRef })}
+							onClick={() => dispatch(toRestartAction(sessionRef))}
 						>
 							Restart
 						</button>

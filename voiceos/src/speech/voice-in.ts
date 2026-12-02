@@ -143,16 +143,17 @@ export class VoiceInput {
 		}
 	}
 
-	// Discard: the dictation under way is thrown away, nothing comes back.
+	// Discard: the dictation under way, and one still finalizing after Done, are thrown away; nothing
+	// of them comes back.
 	cancel(client: string): void {
-		const dictation = this.live.get(client);
+		const pending = [...(this.pendingByClient.get(client) ?? [])].filter(
+			(dictation) => dictation.text === undefined,
+		);
 
-		if (!dictation) {
-			return;
+		for (const dictation of pending) {
+			log.info('dictation discarded', { client, durationMs: this.now() - dictation.startedAt });
+			this.drop(dictation);
 		}
-
-		log.info('dictation discarded', { client, durationMs: this.now() - dictation.startedAt });
-		this.drop(dictation);
 	}
 
 	// Debug: the words come back as a dictation's would — shown as heard while "said", then kept —

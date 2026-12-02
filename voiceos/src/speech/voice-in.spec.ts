@@ -133,6 +133,19 @@ describe('dictation', () => {
 		]);
 	});
 
+	it('cancelled after Done, while it finalizes → nothing comes back later', () => {
+		const harness = createHarness();
+
+		harness.input.start('tab-1');
+		harness.sessions[0]?.onPartial('half a thought');
+		harness.input.stop('tab-1');
+		harness.input.cancel('tab-1');
+		harness.sessions[0]?.onFinal('half a thought, finished');
+
+		expect(harness.cancelled).toEqual([0]);
+		expect(harness.kept).toEqual([]);
+	});
+
 	it("two tabs dictating → each tab's live words go to that tab alone, never into the state", () => {
 		const harness = createHarness();
 

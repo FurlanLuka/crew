@@ -191,7 +191,13 @@ export const matchMachine = (state: State, machine: string): ReducerResult => {
 		...result,
 		state: {
 			...result.state,
-			machineNotice: `Stopped ${sessions} on ${readMachineTitle(result.state, machine)} that aren't active.`,
+			// Added to what the page already says: a notice nobody dismissed yet is kept.
+			machineNotice: [
+				result.state.machineNotice,
+				`Stopped ${sessions} on ${readMachineTitle(result.state, machine)} that aren't active.`,
+			]
+				.filter(Boolean)
+				.join(' '),
 		},
 	};
 };

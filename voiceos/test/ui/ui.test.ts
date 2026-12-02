@@ -1170,7 +1170,10 @@ describe('voice os ui', () => {
 		await page.getByRole('button', { name: 'Dictate' }).click();
 		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
 		await page.locator('.dictation-clock').waitFor({ timeout: 5000 });
-		gateway.send(client, { type: 'error', message: 'Speech recognition failed: bad key' });
+		gateway.send(client, {
+			type: 'dictation_error',
+			message: 'Speech recognition failed: bad key',
+		});
 
 		await page
 			.getByRole('alert')
@@ -1182,6 +1185,22 @@ describe('voice os ui', () => {
 		await page.getByRole('button', { name: 'Dictate' }).click();
 		await waitUntil(() => listFromClient(client, 'ptt_start').length === 2);
 		expect(await page.getByRole('alert').filter({ hasText: 'bad key' }).count()).toBe(0);
+		await page.getByRole('button', { name: 'Discard' }).click();
+		await context.close();
+	}, 20_000);
+
+	it('a message the gateway refused → logged only: the dictation goes on, nothing beside the box', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page, client } = await openMicTab();
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+		await page.locator('.dictation-clock').waitFor({ timeout: 5000 });
+		gateway.send(client, { type: 'error', message: 'unknown message type' });
+		await Bun.sleep(300);
+
+		expect(await page.getByRole('alert').filter({ hasText: 'unknown message' }).count()).toBe(0);
+		expect(await page.locator('.dictation-clock').count()).toBe(1);
 		await page.getByRole('button', { name: 'Discard' }).click();
 		await context.close();
 	}, 20_000);

@@ -23,9 +23,9 @@ takes `/` commands there, and other words stay in it with **Open a session to se
   "btw") to ask aside instead: a throwaway fork of its conversation answers beside the work, with
   every tool denied. A question the fork cannot answer beside the work is queued after it, and one
   that would change the work asks you first: "Stop and switch to this?", **Switch now** or **After this**.
-- **A session waiting on a question, plan, permission, held `/clear` or `/compact`, or a blocked
-  call** is answered with its buttons: your words stay in the box with **Answer it with the buttons
-  above**, and go once it is answered.
+- **A session waiting on a question, plan, permission, held `/clear` or `/compact`** is answered
+  with its buttons: your words stay in the box with **Answer it with the buttons above**, and go
+  once it is answered. A "by the way" still goes, answered aside.
 - **An inactive session** has no box, only **Activate**.
 - **A task** runs when you write to it, though it is never active.
 - **Dictation** (the mic in the box) never sends anything: the words land in the box, verbatim, for

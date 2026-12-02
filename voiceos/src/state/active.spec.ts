@@ -533,6 +533,16 @@ describe("a machine's sessions matched up when its link connects", () => {
 		expect(state.machineNotice).toBe("Stopped 2 sessions on Build box that aren't active.");
 	});
 
+	it('a notice not yet dismissed → the stop is added to it, never over it', () => {
+		const noticed = known([
+			{ type: 'machine_notice', text: 'Build box already connects to dev@build-box.' },
+		]);
+
+		expect(resynced(noticed, [REMOTE]).state.machineNotice).toBe(
+			"Build box already connects to dev@build-box. Stopped 1 session on Build box that aren't active.",
+		);
+	});
+
 	it('nothing to stop → no notice', () => {
 		expect(
 			resynced(known([{ type: 'activate', ref: REMOTE }]), [REMOTE]).state.machineNotice,

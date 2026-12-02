@@ -171,7 +171,7 @@ describe('routeTyped', () => {
 		expect(harness.store.state.asks.map((ask) => ask.id)).toEqual(['p1']);
 	});
 
-	it('typed while a question, plan, held /clear or blocked call waits → nothing sent', () => {
+	it('typed while a question, plan or held /clear waits → nothing sent', () => {
 		const ref = 'store-front/main';
 		const waits: Pick<State, 'asks' | 'denials'>[] = [
 			{
@@ -182,10 +182,6 @@ describe('routeTyped', () => {
 			{
 				asks: [{ id: 'c', ref, at: 1, kind: 'command', command: 'clear', text: '/clear' }],
 				denials: [],
-			},
-			{
-				asks: [],
-				denials: [{ id: 'd', ref, at: 1, toolName: 'Bash', summary: 'rm -rf' }],
 			},
 		];
 
@@ -198,6 +194,44 @@ describe('routeTyped', () => {
 
 			expect(inputs).toEqual([]);
 		}
+	});
+
+	it('a blocked call on its card → typed words still go: the card has its own Allow', () => {
+		const ref = 'store-front/main';
+		const harness = createHarness();
+		const inputs: Input[] = [];
+
+		harness.view(ref);
+		routeTyped(
+			createFakeStore(
+				{
+					...harness.store.state,
+					denials: [{ id: 'd', ref, at: 1, toolName: 'Bash', summary: 'rm -rf' }],
+				},
+				inputs,
+			),
+			'use git clean instead',
+		);
+
+		expect(inputs).toEqual([{ type: 'send', ref, text: 'use git clean instead' }]);
+	});
+
+	it('"btw" while a plan waits on a blocked session → asked aside; the plan keeps waiting', () => {
+		const ref = 'store-front/main';
+		const harness = createHarness();
+
+		harness.view(ref);
+		harness.store.dispatch({ type: 'session_started', ref });
+		harness.store.dispatch({ type: 'send', ref, text: 'plan the refactor' });
+		harness.store.dispatch({
+			type: 'ask_opened',
+			ask: { id: 'pl', ref, at: 1, kind: 'plan', input: {}, plan: 'Do it' },
+		});
+		harness.inputs.length = 0;
+		routeTyped(harness.store, 'btw why step 3?');
+
+		expect(harness.inputs).toEqual([{ type: 'send', ref, text: 'btw why step 3?', aside: true }]);
+		expect(harness.store.state.asks.map((ask) => ask.id)).toEqual(['pl']);
 	});
 
 	it('no session on screen, or blank words → nothing dispatched', () => {

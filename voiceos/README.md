@@ -138,9 +138,12 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
   inactive session wait in its queue and the session is activated; its start sends them. A task is
   never active, yet runs when written to, so its words go straight to it; a task whose workstream is
   gone is dropped, and `activate` refuses a task ref. Typed words never answer what a session waits
-  on: while it has an open permission, plan, question, held `/clear` or `/compact`, or a blocked call
-  (`state/asks.ts`, `isAwaitingButtons`), the page keeps the words in the box with "Answer it with
-  the buttons above" and `routeTyped` drops any that arrive. With no session on screen the page says
+  on: while it has an open permission, plan, question, held `/clear` or `/compact`
+  (`state/asks.ts`, `isAwaitingButtons`; a blocked call's card has its own Allow and does not
+  count), the page keeps the words in the box with "Answer it with the buttons above" and
+  `routeTyped` drops any that arrive — except a "by the way", which still goes aside
+  (`holdsTypedWords`). A crashed task's Restart is `task_start`, and a task never shows the
+  Activate bar. With no session on screen the page says
   "Open a session to send it" (`web/box-hint.ts`).
 - **Dictation comes back to its tab.** `ptt_start` opens a Soniox stream for that tab
   (`speech/voice-in.ts`); its live words go to that tab alone as `{ type: 'dictation_words', text }`
@@ -149,8 +152,9 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
   verbatim, into its input to send from there. Nothing heard is ever sent to a session. `ptt_cancel`
   throws it away. A press whose release never comes (a key-up lost on blur, a new press from the
   same tab) is ended and its words kept the same way; a tab that goes away drops its dictation.
-  Without a Soniox key the tab gets `{ type: 'error', message: 'Dictation needs a Soniox key' }`;
-  the page shows an `error` beside the box and ends the dictation.
+  Without a Soniox key the tab gets `{ type: 'dictation_error', message: 'Dictation needs a Soniox
+  key' }`; the page shows it beside the box and ends the dictation. A gateway `error` (a message it
+  refused) is only logged. `ptt_cancel` after Done drops the dictation still finalizing too.
   `simulate_speech` (behind `VOICEOS_DEBUG_SPEECH=1`) brings words back the same way, without a mic.
   Speech-to-text sends Soniox no `language_hints`: it detects the language itself. On the page
   (`web/use-dictation.ts`) the composer's mic, and the phone bar's, starts one: the mic opens for

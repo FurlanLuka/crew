@@ -802,6 +802,8 @@ export type ServerMessage =
 	| { type: 'dictation_kept'; text: string }
 	// A dictation's words so far, to the tab that dictates alone; null when they stop showing.
 	| { type: 'dictation_words'; text: string | null }
+	// A dictation that could not run (no key, Soniox failed): that tab shows why and ends it.
+	| { type: 'dictation_error'; message: string }
 	| { type: 'error'; message: string };
 
 export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error';

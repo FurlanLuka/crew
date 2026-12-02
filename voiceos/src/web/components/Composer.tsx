@@ -9,6 +9,7 @@ import {
 	useState,
 } from 'react';
 import { canRun } from '../../shared/active.js';
+import { isTaskRef } from '../../shared/machine-ref.js';
 import { readSessionLabel } from '../../shared/machines.js';
 import { MAX_TEXT_CHARS, type ClientMessage, type State } from '../../shared/protocol.js';
 import { readBlockedHint } from '../box-hint.js';
@@ -19,7 +20,7 @@ import { ModeChip } from './ModeChip.js';
 import { ModelChip } from './ModelChip.js';
 import { ContextMeter } from './ContextMeter.js';
 import { QueueChip } from './QueueChip.js';
-import { isAwaitingButtons } from '../../state/asks.js';
+import { holdsTypedWords } from '../../state/asks.js';
 import { readScreenRef } from '../../state/helpers.js';
 import { useSlashCommands } from '../use-slash-commands.js';
 import { ATTACHED_ONLY_TEXT, type Attachments } from '../use-attachments.js';
@@ -38,7 +39,8 @@ interface ComposerProps {
 const readInactiveScreen = (state: State): string | null => {
 	const ref = state.view.kind === 'session' ? state.view.ref : null;
 
-	return ref && state.sessions[ref] && !canRun(state, ref) ? ref : null;
+	// A task is never activated: one whose workstream is gone has nothing to offer here.
+	return ref && state.sessions[ref] && !isTaskRef(ref) && !canRun(state, ref) ? ref : null;
 };
 
 const useElapsed = (since: number | null): number => {
@@ -135,8 +137,13 @@ export const Composer = ({ state, dictation, attachments, send }: ComposerProps)
 	const isTooLong = draftChars > MAX_TEXT_CHARS;
 
 	const hasFiles = attachments.waiting.length > 0 || attachments.isUploading;
-	const isAskOpen = screenRef !== null && isAwaitingButtons(state, screenRef);
-	const blockedHint = readBlockedHint({ draft, hasSession: screenRef !== null, isAskOpen });
+	const isAskOpen = screenRef !== null && holdsTypedWords(state, screenRef, draft);
+	const blockedHint = readBlockedHint({
+		draft,
+		hasFiles,
+		hasSession: screenRef !== null,
+		isAskOpen,
+	});
 
 	const submitDraft = () => {
 		if ((!draft.trim() && !hasFiles) || isTooLong || isDictating) {

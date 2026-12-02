@@ -8,6 +8,7 @@ import {
 	readScreenAsk,
 	readScreenDenial,
 	readSessionAsk,
+	toRestartAction,
 } from './screen-asks.js';
 
 const createState = (patch: Partial<State> = {}): State => ({
@@ -197,5 +198,12 @@ describe('describeSessionState', () => {
 			readScreenDenial({ ...blocked, view: { kind: 'session', ref: 'checkout-api/main' } }),
 		).toEqual(elsewhere);
 		expect(readScreenDenial({ ...blocked, view: { kind: 'active' } })).toBeNull();
+	});
+});
+
+describe('toRestartAction', () => {
+	it('a task restarts through its claim; any other session is activated', () => {
+		expect(toRestartAction('store/main#3')).toEqual({ type: 'task_start', ref: 'store/main#3' });
+		expect(toRestartAction('store/main')).toEqual({ type: 'activate', ref: 'store/main' });
 	});
 });
