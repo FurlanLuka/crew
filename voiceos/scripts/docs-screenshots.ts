@@ -17,13 +17,7 @@ import { listAllowedOrigins } from '../src/gateway/auth.js';
 import { startGateway, type Gateway } from '../src/gateway/server.js';
 import { configureLog } from '../src/log.js';
 import { LOCAL_MACHINE } from '../src/shared/machine-ref.js';
-import {
-	HOME_SCREEN,
-	type Input,
-	type PendingAsk,
-	type State,
-	type View,
-} from '../src/shared/protocol.js';
+import type { Input, PendingAsk, State, View } from '../src/shared/protocol.js';
 import { createInitialState, reduce } from '../src/state/reducer.js';
 import { Store } from '../src/state/store.js';
 import type { CrewProject } from '../src/web/setup/types.js';
@@ -471,22 +465,6 @@ const timeline = () => {
 	return { steps, at };
 };
 
-// What was said to Voice OS on a screen: logged when it was said, so its time and the log's agree.
-const logVoice = (
-	screen: string,
-	utterance: string,
-	did: string[],
-	secondsAgo: number,
-	reply = '',
-): Step => ({
-	input: {
-		type: 'voice_logged',
-		screen,
-		entry: { utterance, reply, did, at: Date.now() - secondsAgo * 1000 },
-	},
-	secondsAgo,
-});
-
 // isPinned is the setup flag on the wire; the name predates the active set.
 const worktree = (ref: string, label = ref, isSetup = false) => {
 	const isRemote = ref.includes(':');
@@ -659,7 +637,6 @@ const buildWorld = ({ isWrk1Asking = false, isWrk1Done = false }: WorldOptions =
 			type: 'send',
 			ref: MAIN,
 			text: 'Add a search box to the catalog that filters products as you type',
-			isSpoken: true,
 		},
 		{ type: 'turn_started', ref: MAIN },
 		{
@@ -770,12 +747,12 @@ const buildWorld = ({ isWrk1Asking = false, isWrk1Done = false }: WorldOptions =
 				ref: WRK1,
 				text: 'The worker has a send_order_email job now. Before I take it out of the request: should the worker pick the emails up from a **Redis queue**, or poll a **jobs table** in Postgres?',
 			},
-			{ type: 'turn_ended', ref: WRK1, costUsd: 0.21, text: '' },
+			// Its final message asks in its own line: what the page shows as needing the developer.
 			{
-				type: 'narration',
+				type: 'turn_ended',
 				ref: WRK1,
-				needsUser: true,
-				text: 'asks: a Redis queue for the order emails, or a jobs table?',
+				costUsd: 0.21,
+				text: '<spoken asks>A Redis queue for the order emails, or a jobs table?</spoken>',
 			},
 		);
 	}
@@ -866,29 +843,6 @@ const buildWorld = ({ isWrk1Asking = false, isWrk1Done = false }: WorldOptions =
 		devServers(REMOTE_MAIN, 54010, 54012),
 	);
 
-	// What was said to Voice OS, per screen.
-	steps.push(
-		logVoice(
-			HOME_SCREEN,
-			'what is everyone doing',
-			[],
-			180,
-			'Store main is building the search box, wrk1 has a question about the order emails, and the build box is moving the product images to the CDN.',
-		),
-		logVoice(
-			MAIN,
-			'add a search box to the catalog that filters products as you type',
-			[`send_to ${MAIN}`],
-			420,
-		),
-		logVoice(
-			REMOTE_MAIN,
-			'serve the product images from the CDN, keep the local ones as a fallback',
-			[`send_to ${REMOTE_MAIN}`],
-			600,
-		),
-	);
-
 	return play(steps);
 };
 
@@ -911,8 +865,6 @@ interface Shot {
 	view?: View;
 	// Opened from a phone's link, not yet on the home screen: the install guide, as this phone sees it.
 	phoneLink?: 'iphone' | 'android';
-	// Before the page loads: the listening mode this tab kept.
-	listenMode?: 'on-demand' | 'hands-free';
 	// Runs in the page before the screenshot.
 	prepare?: (page: Page) => Promise<void>;
 	// Only the top of the page, this tall: the overviews end well above the fold.
@@ -927,13 +879,13 @@ interface Shot {
 	crewSetup?: (crew: FakeCrew) => void;
 }
 
+// The session's latest words to the developer, mid-turn.
 const say = (text: string, ref: string, secondsAgo = 4): Step => ({
-	input: { type: 'spoken', text, source: 'narrator', ref },
+	input: { type: 'assistant_text', text, ref },
 	secondsAgo,
 });
 
-const MAIN_LINE =
-	'Store main: search works in the tests, fourteen pass. Trying it in the browser now.';
+const MAIN_LINE = 'Search works in the tests, fourteen pass. Trying it in the browser now.';
 
 // A blocked call on wrk1, allowed once, then a second one waiting on the developer.
 const blockWrk1 = (world: State): State => {
@@ -941,7 +893,6 @@ const blockWrk1 = (world: State): State => {
 	const push = 'run git push origin crew/store/wrk1/store-api';
 	const started = play(
 		[
-			logVoice(ref, 'ship the email worker to staging', [`send_to ${ref}`], 240),
 			{ input: { type: 'send', ref, text: 'Ship the email worker to staging' }, secondsAgo: 240 },
 			{ input: { type: 'turn_started', ref }, secondsAgo: 238 },
 			{ input: { type: 'tool', ref, name: 'Bash', summary: 'run uv run pytest' }, secondsAgo: 230 },
@@ -958,7 +909,6 @@ const blockWrk1 = (world: State): State => {
 
 	return play(
 		[
-			logVoice(ref, 'allow it', [`allow_denied ${ref}`], 150),
 			{ input: { type: 'allow_denied', denialId: pushDenial.id }, secondsAgo: 150 },
 			{ input: { type: 'tool', ref, name: 'Bash', summary: push }, secondsAgo: 148 },
 			{
@@ -1199,40 +1149,12 @@ const SHOTS: Shot[] = [
 		name: 'question',
 		view: { kind: 'session', ref: WRK1 },
 		world: { isWrk1Asking: true },
-		stage: (world) =>
-			play(
-				[
-					logVoice(
-						WRK1,
-						'send the order confirmation emails from the worker instead of the request',
-						[`send_to ${WRK1}`],
-						900,
-					),
-					say(
-						'Store wrk1 asks: where should the worker pick up the order emails from? Say options to hear them.',
-						WRK1,
-						50,
-					),
-				],
-				world,
-			),
 	},
 	{
 		name: 'approval',
 		view: { kind: 'session', ref: WRK1 },
 		world: { isWrk1Done: true },
 		stage: blockWrk1,
-	},
-	{
-		name: 'listening-modes',
-		view: MAIN_VIEW,
-		stage: withMainLine,
-		listenMode: 'on-demand',
-		prepare: async (page) => {
-			await page.getByRole('button', { name: 'Listening mode' }).click();
-			await page.getByRole('menu', { name: 'Listening mode' }).waitFor();
-		},
-		around: ['.mode-menu', '.vo-spoken', '.vo-bar'],
 	},
 	{
 		name: 'phone',
@@ -1386,17 +1308,6 @@ const SHOTS: Shot[] = [
 		view: MAIN_VIEW,
 		stage: (world) => askToMigrate(withMainLine(world)),
 		around: ['.vo-bar'],
-	},
-	{
-		name: 'voice-off',
-		view: MAIN_VIEW,
-		stage: (world) =>
-			play(
-				[{ input: { type: 'set_voice_off', voiceOff: true }, secondsAgo: 5 }],
-				withMainLine(world),
-			),
-		around: ['.vo-top'],
-		highlight: ['.vo-top .vo-voice'],
 	},
 	{
 		name: 'tab-drag',
@@ -1585,37 +1496,6 @@ const SHOTS: Shot[] = [
 		},
 	},
 	{ name: 'machine-chat', dir: 'tutorials', path: `/setup/chat?on=${REMOTE}` },
-	{
-		name: 'discord',
-		dir: 'tutorials',
-		view: { kind: 'settings' },
-		stage: (world) =>
-			play(
-				[
-					{
-						input: {
-							type: 'discord_presence',
-							presence: {
-								isConnected: true,
-								isOwnerIn: true,
-								isHearing: true,
-								channelName: 'Voice OS',
-								mode: 'hands-free',
-							},
-						},
-						secondsAgo: 60,
-					},
-				],
-				world,
-			),
-		prepare: async (page) => {
-			await page
-				.locator('#vs-discord')
-				.evaluate((section) => section.scrollIntoView({ block: 'center' }));
-		},
-		around: ['#vs-discord'],
-		tight: true,
-	},
 	{
 		name: 'composer-chips',
 		dir: 'tutorials',
@@ -1878,12 +1758,6 @@ const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<vo
 		await context.addInitScript(() => {
 			Object.assign(window, { __VOICEOS_PHONE__: true });
 		});
-	}
-
-	if (shot.listenMode) {
-		await context.addInitScript((mode) => {
-			sessionStorage.setItem('voiceos.listenMode', mode);
-		}, shot.listenMode);
 	}
 
 	try {
