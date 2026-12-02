@@ -14,8 +14,8 @@ The page is now called Chat. Its top bar reads **crew chat**, Home's card and Se
 **Chat** (**Open Chat**, **Open in Chat**), and a phone saves it as Chat. The server behind it, its
 binary, its folder and the `crew server` commands keep the name Voice OS.
 
-Nothing is spoken any more. The page has no router, no spoken replies and no listening modes; what
-is left of voice is dictation, which turns what you say into text in the box. The page's `/`
+Nothing is spoken. The page has no router, no spoken replies and no listening modes; what is left
+of voice is dictation, which turns what you say into text in the box. The page's `/`
 commands and where each action lives: [Voice OS commands](voice-os-commands.md). New to it?
 [Working with Voice OS](../tutorials/2-voice-os.md) walks through it step by step, after
 [the first tutorial](../tutorials/1-install-and-first-worktree.md).
@@ -266,8 +266,11 @@ A few things change what typed words do:
   after it, and one that would change the work asks you first: **Stop and switch to this?**, with
   **Switch now** or **After this**. Asides are not saved and are gone after a restart. Words that
   carry files never go aside.
-- **The session waits on you.** With a question, plan or permission open, what you type answers it
-  ("no, use a new branch" declines with your reason).
+- **The session waits on you.** With a question, plan, permission, a held `/clear` or `/compact`, or
+  a blocked call open, you answer it with its buttons. What you type stays in the box, with **Answer
+  it with the buttons above**, so a "yes" meant for the session never approves something by
+  accident; it goes once you have answered.
+- **No session on screen.** The words stay in the box with **Open a session to send it**.
 - **A task** runs when you write to it, though it is never active.
 
 ## Dictation
@@ -279,8 +282,11 @@ by itself.
 Click the mic and talk as long as you like; pauses never
 end it. The words show live after what you had typed. **Done** puts them in the box; **Discard**
 throws them away (it asks once more when there are words). Each dictation opens the microphone for
-itself and lets it go after, and a tab only gets back its own words. Soniox works out which
-language you are speaking, and you can mix languages within a sentence.
+itself and lets it go after. Only the tab you dictate in sees the words, live or kept: another tab
+or device never shows them. Words you kept land in the box once; coming back to the box later does
+not bring them again. If the dictation cannot run (no key, Soniox failed), the reason shows beside
+the box and the dictation ends; leaving the page mid-dictation throws it away. Soniox works out
+which language you are speaking, and you can mix languages within a sentence.
 
 Dictation needs the Soniox key (see [First run](#first-run)) and the microphone, which browsers give
 only to `localhost` and HTTPS pages.
@@ -349,9 +355,6 @@ view. A question lists its options as rows to click, and **Something else…** o
 own answer; a question that takes several answers lets you pick more than one, then **Send**. Its
 **✕** declines it without answering: the session is told you declined, and carries on without your
 answer.
-
-You can also just type: words in the box while something waits answer it, and the session reads
-them as your answer.
 
 `/clear` and `/compact` wait for a yes before they reach the session: **Clear** or **Compact**, or
 **Keep it**.
@@ -616,7 +619,8 @@ hands that workstream's main session the failure, with its log. Asking the sessi
 
 **Debug notes** are for when Voice OS itself gets something wrong: a stream that stopped updating,
 an answer that went to the wrong card, a button that did nothing. Type `/debug` and what went wrong
-in any box (`/debug the plan card stayed after I approved it`); the page says "Debug note saved". Each
+in any box (`/debug the plan card stayed after I approved it`); the page says "Debug note saved".
+A note can be as long as the box allows (20,000 characters). Each
 note is saved with a snapshot of the moment (the screen, the sessions with their status and queue,
 what was waiting, the fix offer) to `~/.crew/voiceos/logs/debug-notes.jsonl`, next to the log.
 Include them if you report a bug.
@@ -703,7 +707,8 @@ back gesture.
 
 The bar at the bottom is the session's box: type and tap send, or tap the mic to dictate. While you
 dictate the bar shows the words as they come, with **Discard** and **Done**; Done leaves them in the
-box to send from there. Off a session (Home, Settings) there is no box.
+box to send from there. Off a session (Home, Settings) there is no box; words you dictated there
+stay, with **Open a session to send it** where the send button would be.
 
 A question, a plan or a permission sits at the end of the stream, right above the bar, so you
 answer it with your thumb. Messages waiting behind the current turn show as **2 queued** just above
@@ -930,7 +935,7 @@ five older files (`voiceos.log.1` … `.5`); `crew server logs` reads them all.
   login. See [Sessions asking each other](#sessions-asking-each-other).
 - **Discord** gets only what a session posts when you ask it to.
 
-Voice OS itself makes no Anthropic API calls any more.
+Voice OS itself makes no Anthropic API calls.
 
 **What stays on your machine:** everything under `~/.crew/voiceos/` (see
 [Where state lives](#where-state-lives)). The log records what you sent and where it went, so treat

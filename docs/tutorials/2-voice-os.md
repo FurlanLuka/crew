@@ -83,7 +83,8 @@ what you're judging, and the answers on the right.
 
 ![store/wrk1's question docked above the text box: where the worker should pick up the order emails, with three options as rows and Something else…](../images/voice-os/question.png)
 
-Click an answer, or type one the way you'd answer a person: "no, keep the exact match for SKUs". A
+Click an answer, or pick **Something else…** and write your own: "no, keep the exact match for SKUs".
+The text box below waits meanwhile: words typed there go once the card is answered. A
 question waiting on another session shows on Home first, tinted, with **Answer**.
 
 ![Home: store/wrk1 asks where the worker should pick up the order emails, so it sits first and tinted with Answer ringed, the store/main sessions under it](../images/voice-os/answer.png)

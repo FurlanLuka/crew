@@ -1,7 +1,7 @@
 # Voice OS
 
-crew's server and its web page. The page has two halves behind one Home: **Voice OS**, a web
-cockpit that runs a Claude Code session for each workstream (its main session) and each task through
+crew's server and its web page. The page is now called Chat: the code, the binary and the docs keep
+the name Voice OS. It has two halves behind one Home: **Voice OS**, a web cockpit that runs a Claude Code session for each workstream (its main session) and each task through
 the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), streams their output to the
 browser, and lets you type or dictate to them and answer their permissions and questions; and **Set
 up**, which configures crew through its CLI (`POST /api/crew`). crew owns its lifecycle: bare `crew`
@@ -10,7 +10,7 @@ forever. What one machine runs on another (`crew voice _attach`, `voice logs --l
 machines`, `voice _restart`, the dev-push handoff) keeps the `voice` spelling on purpose: an older
 crew on the other end knows only that one.
 
-Nothing is spoken any more. Sessions still open their messages with `<spoken>` tags, and the
+Nothing is spoken. Sessions still open their messages with `<spoken>` tags, and the
 narrator, the status recap and the worded follow-up lines are parked in `src/announce/` for a
 narrator that speaks from them later; nothing in the running app calls it.
 
@@ -72,7 +72,7 @@ Only the Soniox key is asked for or reported missing (`config.ts`, `findMissingK
 and `crew server start` asks at a terminal. Both check the key with its service
 (`crew/internal/voice/keys.go`). `crew server keys` lists it, and `crew server keys set
 <soniox|anthropic>` reads one from stdin. A running server
-watches the keys folder (`src/keyed-services.ts`), so a new key reaches the next dictation and the
+watches the keys folder (`src/key-watcher.ts`), so a new key reaches the next dictation and the
 page's missing list without a restart. Voice OS's own lookup (`src/config.ts`, `loadKeys`), in
 order:
 
@@ -105,7 +105,7 @@ the same stamped inputs, so every tab and device shows the same thing.
 ```
 browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──▶ store/reducer ──▶ effects
         ▲                    │                                                     │
-        └─ dictation_kept ◀── voice-in (Soniox STT)          sessions (Agent SDK: main sessions, tasks)
+        └─ dictation_* ◀───── voice-in (Soniox STT)          sessions (Agent SDK: main sessions, tasks)
                                                              remote machines (SSH links), crew CLI
 ```
 
@@ -117,16 +117,16 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
 | `src/main.ts` | One binary, two roles: no arguments is the cockpit, `remote serve` / `remote attach` a remote. |
 | `src/config.ts` | Paths under `~/.crew/voiceos/`, key lookup, the sign-in token. |
 | `src/state/reducer.ts` | The reducer and its effects. The inputs are split by concern into `asks.ts` (permissions, plans, questions, allow-once), `send.ts` and `delivery.ts` (send, queue, aside, promote), `aside.ts`, `machines.ts`, `active.ts` (activate, deactivate, `active_loaded`), `names.ts`, `groups.ts`, `session-modes.ts`, `session-commands.ts`, `commands.ts` (`/clear`, `/compact`), `redirect.ts`, `subagents.ts` (the running sub-agents and their transcripts, `subagentRuns`, capped: every browser replays them), `tasks.ts` (task and tool actions, see below), `session-asks.ts` and `peer-runs.ts` (sessions asking sessions). `store.ts` stamps and fans out; `timers.ts` turns the `expire_peer` and `expire_command` effects into the inputs that come back when they lapse. |
-| `src/shared/` | Types and pure helpers shared by server and page: `protocol.ts` (state, inputs, messages), `machine-ref.ts` (`vm1:store-front/main`), `active.ts` (`isActive`, `listActiveRefs`: the one reading of the active set), `machines.ts` (labels, `parentView`, waiting lists), `tasks.ts` (crew's task and tool shapes, statuses, reports owed), `spoken.ts` / `spoken-tags.ts` (reading and stripping the `<spoken>` tags), `notes.ts`. |
-| `src/router/` | `router.ts` (`routeTyped`): typed text goes to the session on screen, and nowhere else. `refs.ts` matches a written name to sessions (`findRefsByName`, used by sessions asking sessions, and `normalizeName` for the developer's own names). |
+| `src/shared/` | Types and pure helpers shared by server and page: `protocol.ts` (state, inputs, messages), `machine-ref.ts` (`vm1:store-front/main`), `active.ts` (`isActive`, `listActiveRefs`, `listOpenAsks`: the one reading of the active set), `machines.ts` (labels, `parentView`, waiting lists), `tasks.ts` (crew's task and tool shapes, statuses, reports owed), `spoken.ts` / `spoken-tags.ts` (reading and stripping the `<spoken>` tags), `notes.ts` (the notes key rule `crew server notes` shares). |
+| `src/router/` | `router.ts` (`routeTyped`): typed text goes to the session on screen, and nowhere else. `state/refs.ts` matches a written name to sessions (`findRefsByName`, used by sessions asking sessions, and `normalizeName` for the developer's own names). |
 | `src/sessions/` | One Agent SDK session per workstream's main session and per running task (`worker.ts`), started, resumed and stopped by `manager.ts`, with session ids kept in `registry.ts`. `events.ts` maps SDK messages to observations, `permissions.ts` bridges `canUseTool` to the page, `side-answer.ts` runs asides, `history.ts` rebuilds streams from Claude Code's transcripts at boot, `media.ts` stores images, `doc-links.ts` finds docs, `setup-session.ts` defines the setup session, `task-run.ts` what makes a task's session different (Claude Code's worktree hooks, its guard, the fork's `/compact`), `task-shell.ts` the commands it refuses (`refuseInTask`), `task-edits.ts` the file edits it refuses outside its folder (`refuseEdit`), `session-ask-tools.ts` the `voiceos` MCP server every session gets, and `voice-context.ts` holds the orientation every session gets. |
 | `src/speech/` | Dictation only: `voice-in.ts` (a press per tab, its words back to that tab), `stt.ts` (Soniox speech-to-text over a WebSocket), `tokens.ts` (the transcript and the context terms) and `wav.ts` (the debug recordings). |
 | `src/announce/` | Parked, called by nothing: the narrator, the status recap and the worded follow-ups behind one interface, `createAnnouncer({ apiKey })` → `announce(event)`, a session event in and `{ text, priority } \| null` out. It imports nothing from the reducer, the store or the sessions. The narrator eval runs against it. |
-| `src/memory/` | Files that outlive a restart: `view.ts`, `active.ts`, `names.ts`, `groups.ts`, `modes.ts`, `hands.ts`, `onboarded.ts`, `notes.ts`, `debug-notes.ts`, `upgrade-notice.ts` (the 8.0 notice, shown once). Writes go through `json-file.ts` (atomic). |
+| `src/memory/` | Files that outlive a restart: `view.ts`, `active.ts`, `names.ts`, `groups.ts`, `modes.ts`, `hands.ts`, `onboarded.ts`, `debug-notes.ts`, `upgrade-notice.ts` (the 8.0 notice, shown once, with its line that voice is gone). Writes go through `json-file.ts` (atomic). |
 | `src/dev/` | Dev servers through crew: `servers.ts` and `watch.ts` (crash detection, the fix offer; a crew command that failed becomes a notice on the session). |
 | `src/crew/` | `adapter.ts`: Voice OS's own calls into the crew CLI (`ls worktrees` with `ls workstreams` and `task ls --all` for each workstream's folder and tasks, `tool ls`, `ls chats`, `show`, `dev …`, `fix --print`) and `spawnRunner` (stdin, a timeout that kills). `task-effects.ts` runs the reducer's task and tool commands on the workstream's machine. `commands.ts`: Set up's `SetupCommand` union (zod, browser-safe), the pure `toCrewArgv`, per-variant traits (timeout, local-only, detached, json); `test/fixtures/shared/setup-argv.json` is one sample per variant, walked through crew's help tree by a Go test. `api.ts`: `POST /api/crew` (`checkRequest`, validation, status codes) and `createSetupRunner` (here, detached, or over a machine's link). |
-| `src/keyed-services.ts` | The keys, read again when a key file changes. |
-| `src/gateway/` | HTTP and WebSocket on 127.0.0.1. `/`, `/voice…` and `/setup…` all serve the one page (its router picks the half). `auth.ts` handles sign-in (a host-only cookie set from `~/.crew/voiceos/token`) and the exact Origin check; `checkRequest` (`crew/api.ts`) is shared by `/ws` and `/api/crew`, which also wants `Content-Type: application/json` and never echoes a body. `validate.ts` checks inbound messages, `client-log.ts` writes the page's `client_log` lines, binary frames are a dictation's audio, and `/media` serves the media folder and nothing else. `phones.ts` and `phone-page.ts` serve the phone links (`/phone/<key>`). |
+| `src/key-watcher.ts` | The Soniox key, read again when its file changes (`watchKeys`). |
+| `src/gateway/` | HTTP and WebSocket on 127.0.0.1. `client-messages.ts` is what a page's message does (`createClientMessageHandler`: actions to the store, typed text to `routeTyped`, dictation to `voice-in`), the one handler `app.ts` and both UI harnesses use. `/`, `/voice…` and `/setup…` all serve the one page (its router picks the half). `auth.ts` handles sign-in (a host-only cookie set from `~/.crew/voiceos/token`) and the exact Origin check; `checkRequest` (`crew/api.ts`) is shared by `/ws` and `/api/crew`, which also wants `Content-Type: application/json` and never echoes a body. `validate.ts` checks inbound messages, `client-log.ts` writes the page's `client_log` lines, binary frames are a dictation's audio, and `/media` serves the media folder and nothing else. `phones.ts` and `phone-page.ts` serve the phone links (`/phone/<key>`). |
 | `src/remote/` | Other machines (see below). |
 | `src/web/` | The React page, bundled by Bun: `App.tsx`, `components/`, `derive.ts` (pure view logic), `use-connection.ts`. The design reference is `design/crew-web.html`: the prototype of every screen, with its design brief. |
 
@@ -136,29 +136,38 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
   `send`; with no session on screen they are dropped (and logged). "By the way" (or "btw") to a
   running or blocked session asks aside (`state/delivery.ts`, `decideDelivery`). Words for an
   inactive session wait in its queue and the session is activated; its start sends them. A task is
-  never active, yet runs when written to, so its words go straight to it. Words for a session
-  waiting on a question, plan or permission answer it in words (`state/asks.ts`, `answerInWords`).
+  never active, yet runs when written to, so its words go straight to it; a task whose workstream is
+  gone is dropped, and `activate` refuses a task ref. Typed words never answer what a session waits
+  on: while it has an open permission, plan, question, held `/clear` or `/compact`, or a blocked call
+  (`state/asks.ts`, `isAwaitingButtons`), the page keeps the words in the box with "Answer it with
+  the buttons above" and `routeTyped` drops any that arrive. With no session on screen the page says
+  "Open a session to send it" (`web/box-hint.ts`).
 - **Dictation comes back to its tab.** `ptt_start` opens a Soniox stream for that tab
-  (`speech/voice-in.ts`); partial words go into `state.transcript` (`{ text, isFinal }`), and
-  `ptt_stop` ends it: the final words go to that tab alone as `{ type: 'dictation_kept', text }`,
+  (`speech/voice-in.ts`); its live words go to that tab alone as `{ type: 'dictation_words', text }`
+  (`null` when they stop showing), never into the state, so two tabs never see each other's words,
+  and `ptt_stop` ends it: the final words go to that tab alone as `{ type: 'dictation_kept', text }`,
   verbatim, into its input to send from there. Nothing heard is ever sent to a session. `ptt_cancel`
   throws it away. A press whose release never comes (a key-up lost on blur, a new press from the
   same tab) is ended and its words kept the same way; a tab that goes away drops its dictation.
-  Without a Soniox key the tab gets `{ type: 'error', message: 'Dictation needs a Soniox key' }`.
+  Without a Soniox key the tab gets `{ type: 'error', message: 'Dictation needs a Soniox key' }`;
+  the page shows an `error` beside the box and ends the dictation.
   `simulate_speech` (behind `VOICEOS_DEBUG_SPEECH=1`) brings words back the same way, without a mic.
   Speech-to-text sends Soniox no `language_hints`: it detects the language itself. On the page
   (`web/use-dictation.ts`) the composer's mic, and the phone bar's, starts one: the mic opens for
   that dictation and is let go after it, the live words show after what is typed, Done sends
   `ptt_stop` and Discard `ptt_cancel` (a second click once words were heard), and the kept words are
-  appended to the box (`web/dictation.ts`, `appendDictation`). Without a Soniox key the mic is
+  appended to the box (`web/dictation.ts`, `appendDictation`) once: `use-connection.ts` keeps them
+  in its `DictationFeed` until the box takes them (`takeKept`), so a box mounted later never gets
+  them again. Leaving the page mid-dictation sends `ptt_cancel`. Without a Soniox key the mic is
   disabled and a notice points at Settings, whose only key is Soniox's.
 - **Spoken tags stay.** Every message a session writes for the developer opens with
   `<spoken>…</spoken>` (`<spoken asks>` for a question), as `sessions/voice-context.ts` tells it;
   `BRIEFING_VERSION` hashes that text, so a change briefs every resumed session once. The page shows
   the tag's line as the message's first line, with only the markup gone (`readShownText`, and
   `readShownDraft` while it streams); stored and matched text goes through `stripTags`. A turn whose final message opens with `<spoken asks>` sets
-  `Session.needsUser` at `turn_ended` (a plain tag or none clears it); the next words to it clear it
-  too.
+  `Session.needsUser` at `turn_ended`; the developer's next words to it clear it, and a newer
+  `<spoken asks>` replaces it. A turn the session started itself, ending with no tag, leaves it as
+  it was.
 - **Artifacts.** Workers get the SDK's Artifact tools (`CLAUDE_CODE_ARTIFACT=1` in `buildWorkerEnv`; a
   developer's own value stands): docs they make show as cards on the page.
 - **Auto mode.** Workers run in the SDK's `auto` permission mode unless the developer picked another
@@ -246,9 +255,10 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
   and `app.ts` appends the note with a snapshot of what Voice OS showed (the view, each session's
   status and queue, the open asks, the fix offer) to `logs/debug-notes.jsonl`
   (`memory/debug-notes.ts`). Older notes there also carry `said`, `heardHere` and `spoken`;
-  `crew server debug-notes` reads both. The page saves one with `/debug <what went wrong>`.
-- **Notes** are read-only now: the page has no notes view and nothing in Voice OS writes them (the
-  kernel did); `notes/` is loaded at boot into `state.notes` and `crew server notes` reads it.
+  `crew server debug-notes` reads both. The page saves one with `/debug <what went wrong>`, up to
+  `MAX_TEXT_CHARS`, the same as the box; a longer one says why and is not called saved.
+- **Notes** are read-only: the page has no notes view, nothing in Voice OS reads or writes them,
+  and `crew server notes` reads the `notes/` folder earlier builds saved by voice.
 - **Attached files.** The page uploads each file to `POST /api/attach?ref=` (`gateway/attach.ts`:
   the raw body, its name in `x-file-name`, cookie and exact origin as `/api/crew`, read in a stream
   that stops at 20 MB with or without a Content-Length). `sessions/attachments.ts` stores it by
@@ -300,8 +310,9 @@ socket. `voiceos remote attach` bridges an SSH login to it, and `crew voice _att
 The machine list is `~/.crew/voiceos/machines.json`. It is written only by `crew server machines`
 (the page goes through it) and watched while running (`cockpit-machines.ts`). What a change could
 not do (a host already connected or one ssh cannot reach, words dropped with a removed machine, or
-crew's reason when the file was not saved: `machine_notice`) is `State.machineNotice`, shown on
-every screen until `dismiss_machine_notice`.
+crew's reason when the file was not saved: `machine_notice`), and the sessions a reconnect stopped
+because they are not active ("Stopped 2 sessions on Build box that aren't active.", `matchMachine`),
+is `State.machineNotice`, shown on every screen until `dismiss_machine_notice`.
 
 ### State on disk
 

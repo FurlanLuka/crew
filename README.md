@@ -1,4 +1,4 @@
-![Crew | Voice OS: talk to your coding agents, above a session on another machine with its work stream, dev servers and the sessions elsewhere that need you](docs/images/social-preview.png)
+![Crew: your coding agents on one page, a session on another machine with its work stream, dev servers and the sessions elsewhere that need you](docs/images/social-preview.png)
 
 [![Latest release](https://img.shields.io/github/v/release/FurlanLuka/crew?label=release)](https://github.com/FurlanLuka/crew/releases/latest)
 [![Platforms: macOS and Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)](#what-you-need-and-where-your-data-goes)
@@ -10,10 +10,10 @@ great until you become the bottleneck, clicking through terminals to see who's s
 on one page, and it doesn't care where the work runs: your laptop, a big VM, the box under your
 desk.
 
-crew is two things that ship together. **Voice OS** is the page, one Claude Code session per piece
-of work, on this machine or any other you can SSH into. You type to them, or dictate into the box.
-The spoken side (a router, spoken replies, listening modes) is gone for now while it moves to a new
-front end; dictation stayed. **crew** is the command line underneath
+crew is two things that ship together. **Voice OS** is the page, called Chat on the page itself:
+one Claude Code session per piece of work, on this machine or any other you can SSH into. You type to
+them, or dictate into the box. The spoken side (a router, spoken replies, listening modes) is gone
+for now while it moves to a new front end; dictation stayed. **crew** is the command line underneath
 that gives each of those sessions its own copy of your stack, with its dev servers running.
 
 [Try it](#try-it) · [Every machine](#every-machine-one-page) · [What it's like](#what-its-like-to-use) ·
@@ -30,7 +30,7 @@ That's it. `crew` starts its server and opens a page in your browser (over SSH i
 instead). The first time, you import from another machine, skip to set things up yourself, or go
 step by step: it finds the git repos you already have, you tick the ones you work on, name the
 workstream they go in, and it makes its own checkout of each of them while you watch.
-Then you open Voice OS and write to your first session.
+Then you open Chat and write to your first session.
 
 ![The first run's repos step: store-front and store-api found as git checkouts on this Mac, both ticked, each cloned from its git@github.com remote](docs/images/setup/first-run.png)
 

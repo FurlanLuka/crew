@@ -1,6 +1,6 @@
 # Voice OS commands
 
-Voice OS has no spoken commands any more. There is no router deciding what your words mean: what
+Voice OS has no spoken commands. There is no router deciding what your words mean: what
 you type goes to the session on your screen, and everything else is a click or one of the page's
 own `/` commands. This page lists those commands and where each action lives on the page. For the
 bigger picture, read the [Voice OS guide](voice-os.md). The page is now called Chat: its own
@@ -16,14 +16,16 @@ commands sit under the **Chat** heading in the `/` menu.
 ## What you type
 
 Typed text goes to the session on screen, word for word, as if you had typed it into Claude Code.
-Off a session's screen (Home, a machine's page, Settings) there is no session to write to, so the
-box only takes `/` commands there.
+Off a session's screen (Home, a machine's page, Settings) there is no session to write to: the box
+takes `/` commands there, and other words stay in it with **Open a session to send it**.
 
 - **A working session** queues what you send behind its current turn. Start with "by the way" (or
   "btw") to ask aside instead: a throwaway fork of its conversation answers beside the work, with
   every tool denied. A question the fork cannot answer beside the work is queued after it, and one
   that would change the work asks you first: "Stop and switch to this?", **Switch now** or **After this**.
-- **A session waiting on a question, plan or permission** takes your words as the answer.
+- **A session waiting on a question, plan, permission, held `/clear` or `/compact`, or a blocked
+  call** is answered with its buttons: your words stay in the box with **Answer it with the buttons
+  above**, and go once it is answered.
 - **An inactive session** has no box, only **Activate**.
 - **A task** runs when you write to it, though it is never active.
 - **Dictation** (the mic in the box) never sends anything: the words land in the box, verbatim, for

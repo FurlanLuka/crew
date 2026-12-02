@@ -383,7 +383,7 @@ until it restarts.
   `internal/voice/discord.go`) takes only the bot token (stdin), checks it against Discord REST
   v10, saves it as `discord.key` beside the other keys (not in `KeyNames`, so the first `crew
   server start` never asks) and writes `~/.crew/voiceos/discord.json` (guild, channel, owner)
-  atomically. Voice OS has no bot of its own any more; only crew posts.
+  atomically. Voice OS has no bot of its own; only crew posts.
   `crew server discord send` (`discord_send.go`) posts with that token by REST — to `text_channel`
   when one was picked (`--text-channel`, kept across reruns), else the voice channel's own chat
   (`MessagesChannel`); every limit is checked before anything goes. A remote has no token: it stages
@@ -440,17 +440,25 @@ until it restarts.
   notes fail. `main` is a reserved machine id. The notes key rule (`ToNotesKey`) and the socket
   lines are pinned by `voiceos/test/fixtures/shared/`.
   **Typed words and dictation:** typed text goes to the session on screen and nowhere else
-  (`router/router.ts`, `routeTyped`; off a session's screen it is dropped and logged). "By the
-  way"/"btw" to a working or blocked session asks aside (`state/delivery.ts`, `decideDelivery`);
-  words to a session waiting on a question, plan or permission answer it (`state/asks.ts`,
-  `answerInWords`). **Dictation** is speech-to-text only (`speech/voice-in.ts`, Soniox through
-  `speech/stt.ts`, no `language_hints`): the composer's mic (or the phone bar's) sends `ptt_start`,
-  partial words ride in `state.transcript`, `ptt_stop` sends the final words to that tab alone as
-  `dictation_kept`, appended to its box verbatim (`web/dictation.ts`, `appendDictation`;
-  `web/use-dictation.ts`) — nothing heard is ever sent to a session; `ptt_cancel` throws it away.
+  (`router/router.ts`, `routeTyped`, behind `gateway/client-messages.ts`; off a session's screen it
+  is dropped and logged, and the page keeps it with "Open a session to send it"). "By the
+  way"/"btw" to a working or blocked session asks aside (`state/delivery.ts`, `decideDelivery`).
+  Typed words never answer what a session waits on: with a permission, plan, question, held
+  `/clear`/`/compact` or blocked call open (`state/asks.ts`, `isAwaitingButtons`) the page keeps
+  them in the box ("Answer it with the buttons above", `web/box-hint.ts`) and `routeTyped` drops
+  any that arrive. A task whose workstream is gone is dropped; `activate` refuses task refs.
+  `state/refs.ts` matches written names (`findRefsByName`, `normalizeName`). **Dictation** is
+  speech-to-text only (`speech/voice-in.ts`, Soniox through `speech/stt.ts`, no
+  `language_hints`, no endpoint detection): the composer's mic (or the phone bar's) sends
+  `ptt_start`, its live words go to that tab alone as `dictation_words` (never into the state:
+  two tabs never see each other's), `ptt_stop` sends the final words to that tab alone as
+  `dictation_kept`, appended to its box verbatim once (`web/dictation.ts`, `appendDictation`;
+  `web/use-connection.ts` `DictationFeed.takeKept`; `web/use-dictation.ts`) — nothing heard is
+  ever sent to a session; `ptt_cancel` throws it away, and leaving the page mid-dictation sends
+  it. A server `error` shows beside the box and ends the dictation.
   Its one key lives in `~/.config/crew-voiceos/soniox.key` (0600), never in the environment
-  (`KeyNames` is Soniox alone; `crew server keys set anthropic` still saves `anthropic.key`, for
-  the parked announcer, which nothing reads today): the page asks for it, `crew server keys set`
+  (`KeyNames` is Soniox alone; `crew server keys set anthropic` still saves `anthropic.key`, which
+  Voice OS does not read — `config.ts` `Keys` is `{ soniox }`, watched by `key-watcher.ts`): the page asks for it, `crew server keys set`
   takes one on stdin, and `crew server start` at a tty asks when it is missing — each
   checked (`CheckKey`: 401/403 is a rejection, anything else saves with a warning). Without it the
   mic is disabled and everything else works. The narrator eval (the one suite left, for the parked
@@ -468,7 +476,8 @@ until it restarts.
   `state/active.ts` reduces `activate`, `deactivate` (out of the set first, then `stopWorker` —
   the machine-removal clean-up) and `active_loaded` (starts actives present and stopped);
   `machine_resynced` (`state/machines.ts`) runs `matchMachine` on every connect: active+stopped
-  starts, inactive+running stops. Words typed to an inactive session wait in its queue and the
+  starts, inactive+running stops, and the stops are a `machineNotice` ("Stopped N sessions on X
+  that aren't active."). Words typed to an inactive session wait in its queue and the
   session is activated; its start sends them. An `activate` for a workstream not listed yet is held
   in `state.pendingActivations` (`PENDING_ACTIVATION_MS`). A remote's setup session runs for its own
   Set up chat, never replaced by the main's. `state.names` (full ref → name, unique; an empty name
@@ -484,7 +493,8 @@ until it restarts.
   or more members present, an open group as the whole bar); Home and the phone's Home list each
   drawn group first, then the other workstreams by project (`listHomeSections`, `web/workstream.ts`).
   The first 8.0 start says what changed once (`memory/upgrade-notice.ts`; silent on groups, which
-  carry over, and a saved notice loses an earlier build's "groups are gone" line). An active
+  carry over, one line that voice is gone, and a saved notice loses an earlier build's "groups are
+  gone" line). An active
   session opens as `{kind:'session', from:'active'}` (`toShownView`), so its tabs are the active
   set and Esc goes back to Active (`parentView`); `readSessionLabel` (`shared/machines.ts`) is the
   one label rule — a name, else the crew label — and a named session is never prefixed with its
@@ -504,9 +514,9 @@ until it restarts.
   `VOICE_OS_COMMANDS`) adds Voice OS's own, run on the page and never sent to Claude:
   `/reload-plugins [force]`, `/reload-skills`, `/model`, `/mode`, `/stop`, `/debug <text>` (a
   `save_debug_note` action: the note plus a snapshot of the page into `logs/debug-notes.jsonl`),
-  `/update` and `/restart` (Set up's `update` and `server_restart` on the main). **Notes** are
-  read-only now: nothing writes them, `notes/` is loaded into `state.notes` and `crew server notes`
-  reads it.
+  `/update` and `/restart` (Set up's `update` and `server_restart` on the main); a `/debug` note
+  takes up to `MAX_TEXT_CHARS`, like the box. **Notes** are read-only: nothing in Voice OS reads or
+  writes them, and `crew server notes` reads the `notes/` earlier builds saved.
   **Plain sessions** are folder workstreams of the chat project (`workspace/chats.go`:
   `ChatProject`, `AddChat`, `RemoveChat`, `ListChats`): ref `chat/<id>`, `Dir` set, no repos, the
   given name in `Title`. `crew chat add [--dir] [--name]` / `chat rm` / `ls chats` (`cmd_chat.go`)
