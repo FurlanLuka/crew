@@ -6,9 +6,5 @@
 		"faithful": 1.0,
 		"holdoutNeedsUser": 1.0,
 		"judgeCalibration": 1.0
-	},
-	"kernel": {
-		"overall": 1.0,
-		"mutating": 1.0
 	}
 }

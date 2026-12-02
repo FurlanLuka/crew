@@ -4,8 +4,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadKeys, resolvePaths } from '../../src/config.js';
 import { configureLog } from '../../src/log.js';
-import { writeSpokenRefs } from '../../src/router/refs.js';
-import { normalizeUtterance } from '../../src/shared/spoken.js';
 import { SttSession } from '../../src/speech/stt.js';
 import { buildContextTerms } from '../../src/speech/tokens.js';
 import { decodeWav } from '../../src/speech/wav.js';
@@ -72,10 +70,13 @@ export const transcribe = (pcm: Int16Array, apiKey: string, pace = 5): Promise<T
 };
 
 export const findMissingWords = (heard: string, words: string[]): string[] => {
-	// Names count as said or as written refs; "a|b" accepts either.
-	const text = normalizeUtterance(
-		`${heard} ${writeSpokenRefs({ text: heard, refs: FIXTURE_REFS })}`,
-	);
+	// "a|b" accepts either; case, quotes and closing punctuation do not count.
+	const text = heard
+		.toLowerCase()
+		.replace(/[“”"`]/g, '')
+		.replace(/[.!?]+$/g, '')
+		.replace(/\s+/g, ' ')
+		.trim();
 	// Whole words: "now" must not pass for "no", nor "yesterday" for "yes".
 	const wasSaid = (alternative: string) =>
 		new RegExp(`(?<![\\w/-])${alternative.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`).test(

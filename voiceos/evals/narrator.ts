@@ -3,9 +3,15 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { NarrateFunction } from '../src/narrator/narrator.js';
-import { toSpokenName } from '../src/shared/spoken.js';
+import type { NarrateFunction } from '../src/announce/narrator.js';
 import { attempt, mapPool } from './pool.js';
+
+// "store-front/wrk1" → "store front work 1": how the narrator hears a session's name.
+const toSpokenName = (label: string): string =>
+	label
+		.split('/')
+		.map((part) => part.replace(/^wrk(\d+)$/, 'work $1').replace(/-/g, ' '))
+		.join(' ');
 
 interface Case {
 	id: string;
