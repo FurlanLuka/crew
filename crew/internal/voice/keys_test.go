@@ -62,48 +62,49 @@ func TestSaveKey_Refusals(t *testing.T) {
 func TestInspectKeys_FileThenEnvThenMissing(t *testing.T) {
 	isolateKeys(t)
 
-	if got := MissingKeys(); len(got) != 2 {
-		t.Fatalf("missing = %v, want both", got)
+	if got := MissingKeys(); len(got) != 1 || got[0] != "soniox" {
+		t.Fatalf("missing = %v, want soniox", got)
 	}
 
-	if err := SaveKey("anthropic", "sk-test"); err != nil {
+	if err := SaveKey("soniox", "from-file"); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("SONIOX_API_KEY", "from-env")
 
-	byName := map[string]KeyStatus{}
-	for _, st := range InspectKeys() {
-		byName[st.Name] = st
+	statuses := InspectKeys()
+	if len(statuses) != 1 || !statuses[0].Set || statuses[0].Source != "file" {
+		t.Errorf("statuses = %+v, want soniox set from file", statuses)
 	}
-	if st := byName["anthropic"]; !st.Set || st.Source != "file" {
-		t.Errorf("anthropic = %+v, want set from file", st)
+	if err := os.Remove(KeyPath("soniox")); err != nil {
+		t.Fatal(err)
 	}
-	if st := byName["soniox"]; !st.Set || st.Source != "env" {
+	if st := InspectKeys()[0]; !st.Set || st.Source != "env" {
 		t.Errorf("soniox = %+v, want set from env", st)
 	}
 	if got := MissingKeys(); len(got) != 0 {
 		t.Errorf("missing = %v, want none", got)
 	}
-
-	// Both for one key: the file is what Voice OS reads first.
-	t.Setenv("VOICEOS_ANTHROPIC_API_KEY", "from-env")
-	for _, st := range InspectKeys() {
-		if st.Name == "anthropic" && st.Source != "file" {
-			t.Errorf("anthropic with a file and env = %+v, want source file", st)
-		}
-	}
 }
 
-// An exported ANTHROPIC_API_KEY bills every Claude Code session per token: it
-// is never taken as Voice OS's key.
-func TestInspectKeys_IgnoresTheSharedAnthropicVariable(t *testing.T) {
+// Dictation is the only use left: the Anthropic key is never asked for or
+// reported missing, but crew server keys set still saves it for the parked announcer.
+func TestKeys_AnthropicIsSettableButNeverMissing(t *testing.T) {
 	isolateKeys(t)
-	t.Setenv("ANTHROPIC_API_KEY", "sk-shared")
+	t.Setenv("SONIOX_API_KEY", "from-env")
 
-	missing := MissingKeys()
-
-	if len(missing) == 0 || missing[0] != "anthropic" {
-		t.Errorf("missing = %v, want anthropic still missing", missing)
+	if got := MissingKeys(); len(got) != 0 {
+		t.Errorf("missing = %v, want none with only soniox set", got)
+	}
+	for _, st := range InspectKeys() {
+		if st.Name == "anthropic" {
+			t.Errorf("anthropic is listed: %+v", st)
+		}
+	}
+	if !IsKeyName("anthropic") {
+		t.Error("crew server keys set anthropic is refused")
+	}
+	if err := SaveKey("anthropic", "sk-test"); err != nil {
+		t.Errorf("save anthropic: %v", err)
 	}
 }
 

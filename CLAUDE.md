@@ -448,8 +448,9 @@ until it restarts.
   `dictation_kept`, appended to its box verbatim (`web/dictation.ts`, `appendDictation`;
   `web/use-dictation.ts`) — nothing heard is ever sent to a session; `ptt_cancel` throws it away.
   Its one key lives in `~/.config/crew-voiceos/soniox.key` (0600), never in the environment
-  (`anthropic.key` is still read, for the parked announcer): the page asks for it, `crew server
-  keys set` takes one on stdin, and `crew server start` at a tty asks for missing ones — each
+  (`KeyNames` is Soniox alone; `crew server keys set anthropic` still saves `anthropic.key`, for
+  the parked announcer, which nothing reads today): the page asks for it, `crew server keys set`
+  takes one on stdin, and `crew server start` at a tty asks when it is missing — each
   checked (`CheckKey`: 401/403 is a rejection, anything else saves with a warning). Without it the
   mic is disabled and everything else works. The narrator eval (the one suite left, for the parked
   announcer) costs money: never in CI, run locally when asked — the `voiceos-evals` project skill

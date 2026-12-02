@@ -1,12 +1,5 @@
 [
   {
-    "name": "anthropic",
-    "set": true,
-    "source": "file",
-    "path": "/Users/dev/.config/crew-voiceos/anthropic.key",
-    "use": "Voice OS's helpers (Claude API)"
-  },
-  {
     "name": "soniox",
     "set": false,
     "source": "",

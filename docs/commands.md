@@ -1543,7 +1543,7 @@ crew uninstall --purge
 
 ## `crew server`
 
-crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Voice OS, the web cockpit (with dictation) for the Claude Code sessions of every worktree. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads Voice OS from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Voice OS uses an Anthropic key (its helpers) and a Soniox key (speech-to-text for dictation): the page asks for them, crew server keys set takes one on stdin, and crew server start at a terminal asks for any that is missing; a running server picks a new key up on its next use. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.
+crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Voice OS, the web cockpit (with dictation) for the Claude Code sessions of every worktree. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads Voice OS from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Voice OS uses a Soniox key (speech-to-text for dictation): the page asks for it, crew server keys set takes it on stdin, and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set anthropic is still taken, for the parked announcer, and never asked for. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.
 
 ```
 crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]
@@ -1560,7 +1560,7 @@ crew
 crew server
 crew server status --json
 crew server keys
-pbpaste | crew server keys set anthropic
+pbpaste | crew server keys set soniox
 crew server stop
 ```
 
@@ -1626,10 +1626,10 @@ crew server status --json
 
 ### `crew server keys`
 
-Voice OS's API keys: bare (or status) lists each with whether it is set and where — never its value; set reads one from stdin (hidden at a terminal), checks it with the service, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.
+Voice OS's API keys: bare (or status) lists the Soniox key with whether it is set and where — never its value; set reads one from stdin (hidden at a terminal), checks it with the service, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.
 
 ```
-crew server keys [status] | crew server keys set <anthropic|soniox>
+crew server keys [status] | crew server keys set <soniox|anthropic>
 ```
 
 Output: `<name>\t<missing|set (<file|env>)>\t<path>`
@@ -1650,14 +1650,14 @@ crew server keys status
 
 #### `crew server keys set`
 
-Read a key from stdin, check it, save it. --json: {saved, path}.
+Read a key from stdin, check it, save it. --json: {saved, path}. anthropic is taken for the parked announcer; only soniox is asked for or reported missing.
 
 ```
-crew server keys set <anthropic|soniox>
+crew server keys set <soniox|anthropic>
 ```
 
 ```bash
-pbpaste | crew server keys set anthropic
+pbpaste | crew server keys set soniox
 ```
 
 ### `crew server logs`

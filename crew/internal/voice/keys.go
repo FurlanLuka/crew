@@ -14,7 +14,18 @@ import (
 
 // Voice OS reads its API keys from files, never from the shell: an exported
 // ANTHROPIC_API_KEY would switch every Claude Code session to per-token billing.
-var KeyNames = []string{"anthropic", "soniox"}
+// KeyNames are the keys Voice OS uses today: the ones listed, asked for and
+// reported missing.
+var KeyNames = []string{"soniox"}
+
+// OptionalKeyNames are still taken by crew server keys set but never asked
+// for: the parked announcer reads the Anthropic key once it is wired up.
+var OptionalKeyNames = []string{"anthropic"}
+
+// SettableKeyNames is every key crew server keys set takes.
+func SettableKeyNames() []string {
+	return append(append([]string{}, KeyNames...), OptionalKeyNames...)
+}
 
 // keyEnv is what Voice OS also accepts in its own environment, per key.
 var keyEnv = map[string][]string{
@@ -23,7 +34,7 @@ var keyEnv = map[string][]string{
 }
 
 var keyUse = map[string]string{
-	"anthropic": "Voice OS's helpers (Claude API)",
+	"anthropic": "the parked announcer (Claude API), unused today",
 	"soniox":    "speech-to-text for dictation (Soniox)",
 }
 
@@ -53,8 +64,9 @@ func KeysDir() string {
 
 func KeyPath(name string) string { return filepath.Join(KeysDir(), name+".key") }
 
+// IsKeyName says whether crew server keys set takes the name.
 func IsKeyName(name string) bool {
-	for _, known := range KeyNames {
+	for _, known := range SettableKeyNames() {
 		if name == known {
 			return true
 		}
@@ -110,7 +122,7 @@ func MissingKeys() []string {
 func SaveKey(name, value string) error {
 	value = strings.TrimSpace(value)
 	if !IsKeyName(name) && name != DiscordKey {
-		return fmt.Errorf("unknown key %q (want %s)", name, strings.Join(KeyNames, " or "))
+		return fmt.Errorf("unknown key %q (want %s)", name, strings.Join(SettableKeyNames(), " or "))
 	}
 	if value == "" {
 		return errors.New("the key is empty")

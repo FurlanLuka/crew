@@ -64,19 +64,18 @@ it (and the other keys) removed from their environment (`sessions/worker.ts`, `b
 | File | For |
 | --- | --- |
 | `~/.config/crew-voiceos/soniox.key` | dictation (Soniox speech-to-text) |
-| `~/.config/crew-voiceos/anthropic.key` | read but unused today: kept for the parked narrator in `src/announce/` |
+| `~/.config/crew-voiceos/anthropic.key` | not read today: `crew server keys set anthropic` still saves it, for the parked narrator in `src/announce/` |
 | `~/.config/crew-voiceos/discord.key` | optional: the Discord bot that `crew server discord send` posts with (crew's Go code, not Voice OS) |
 
-Only the Soniox key is reported missing (`config.ts`, `findMissingKeys`); the page asks for it (Set
-up's `keys_set` command, the value on stdin, this Mac only) and `crew server start` asks at a
-terminal. Both check each key with its service (`crew/internal/voice/keys.go`). `crew server keys`
-lists them, and `crew server keys set <anthropic|soniox>` reads one from stdin. A running server
+Only the Soniox key is asked for or reported missing (`config.ts`, `findMissingKeys`; crew's
+`KeyNames`); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
+and `crew server start` asks at a terminal. Both check the key with its service
+(`crew/internal/voice/keys.go`). `crew server keys` lists it, and `crew server keys set
+<soniox|anthropic>` reads one from stdin. A running server
 watches the keys folder (`src/keyed-services.ts`), so a new key reaches the next dictation and the
 page's missing list without a restart. Voice OS's own lookup (`src/config.ts`, `loadKeys`), in
 order:
 
-- **anthropic:** `VOICEOS_ANTHROPIC_API_KEY`, then `anthropic.key`, then `ANTHROPIC_API_KEY` in
-  Voice OS's own environment.
 - **soniox:** `SONIOX_API_KEY`, then `soniox.key`.
 
 With no Soniox key, Voice OS still starts and everything but dictation works.

@@ -104,7 +104,7 @@ crew dev proxy [status|trust [--install]|stop]            <up|up (not listening)
 crew debug [--tail=<n>]                                    <date> <time> [<category>] <message>
 crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]   <up|up (not answering)|down>\t<port>\t<localhost url>\t<proxy url>
 crew server start [--no-open]      crew server stop      crew server restart [--no-open]      crew server status
-crew server keys [status] | crew server keys set <anthropic|soniox>   <name>\t<missing|set (<file|env>)>\t<path>
+crew server keys [status] | crew server keys set <soniox|anthropic>   <name>\t<missing|set (<file|env>)>\t<path>
 crew server keys status
 crew server logs [--since=] [--until=] [--cat=<c,…>] [--level=<debug|info|warn|error>] [--grep=] [--lines=<n>] [--machine=<id|name|main,…>] [--exclude=<…>] [--json]
                                                          <ts>\t<machine>\t<level>\t<cat>\t<msg>\t<other fields as JSON>
@@ -608,12 +608,13 @@ The first start downloads Voice OS (25–40 MB) from the release matching this c
 update` refreshes it once it is installed (a version stamp beside the binary says which
 release it is) and never restarts a running one (`crew server restart` picks the new version
 up). A dev build of crew has no release to take it from: `cd voiceos && bun run install-dev`.
-Voice OS uses two API keys, stored in `~/.config/crew-voiceos` (owner-only, never exported to
-a shell — an exported `ANTHROPIC_API_KEY` would bill every Claude Code session per token):
-Anthropic for Voice OS's helpers, Soniox for speech-to-text (dictation). The page asks for them; `crew
-server keys` lists them (`<name>\t<set (file|env)|missing>\t<path>`, never a value) and `crew
-server keys set <anthropic|soniox>` reads one from stdin — a rejected key is not saved
-(`Anthropic rejected that key — check it and try again.`), one that could not be checked
+Voice OS uses one API key, Soniox for speech-to-text (dictation), stored in
+`~/.config/crew-voiceos` (owner-only, never exported to a shell — an exported
+`ANTHROPIC_API_KEY` would bill every Claude Code session per token). The page asks for it; `crew
+server keys` lists it (`<name>\t<set (file|env)|missing>\t<path>`, never a value) and `crew
+server keys set <soniox|anthropic>` reads one from stdin — `anthropic` is still taken, for the
+parked announcer, but never asked for or reported missing. A rejected key is not saved
+(`Soniox rejected that key — check it and try again.`), one that could not be checked
 (offline) is. A running server picks a new key up on its next use.
 
 **Other machines.** One Voice OS (the main) can drive the sessions of another machine's
