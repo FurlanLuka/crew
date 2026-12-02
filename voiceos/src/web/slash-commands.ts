@@ -67,7 +67,7 @@ export const VOICE_OS_COMMANDS: VoiceOsCommand[] = [
 	},
 	{
 		name: 'debug',
-		description: 'Save a debug note with what Voice OS shows now',
+		description: 'Save a debug note with what Chat shows now',
 		argumentHint: '<what went wrong>',
 		isForSession: false,
 		isArgumentRequired: true,

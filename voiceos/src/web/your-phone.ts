@@ -161,7 +161,7 @@ export const listTailscaleSteps = (status: TailscaleStatus): TailscaleStep[] => 
 		},
 		{
 			key: 'serve',
-			title: 'Put Voice OS on Tailscale',
+			title: 'Put Chat on Tailscale',
 			detail: status.host ? `makes https://${status.host}` : 'makes your Mac’s Tailscale link',
 			isDone: status.serving,
 		},

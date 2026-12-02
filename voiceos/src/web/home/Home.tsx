@@ -136,7 +136,7 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 						>
 							<path d="M3 12h3.5l2-6 3.5 12 2-6H21" />
 						</svg>
-						<b>Voice OS</b>
+						<b>Chat</b>
 						<span>Work with your sessions on every machine: answer, follow along, switch.</span>
 						<small>{describeVoiceMeta(state)}</small>
 					</button>
@@ -170,7 +170,7 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 							setIsAlwaysVoice(event.target.checked);
 						}}
 					/>{' '}
-					Always open Voice OS
+					Always open Chat
 				</label>
 				<div className="launch-say">Enter opens the highlighted one</div>
 			</div>

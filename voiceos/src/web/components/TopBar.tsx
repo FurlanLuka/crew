@@ -201,7 +201,7 @@ export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) =
 	return (
 		<header className="vo-top">
 			<button type="button" className="vo-brand" title="Home" onClick={onHome}>
-				crew <span>voice os</span>
+				crew <span>chat</span>
 			</button>
 			<nav className="vo-tabs" aria-label="Active sessions" onDragLeave={drag.onNavDragLeave}>
 				<button
@@ -289,8 +289,8 @@ export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) =
 				<button
 					type="button"
 					className={isSettings ? 'vo-tab vo-settings' : 'vo-gear'}
-					aria-label="Voice OS settings"
-					title="Voice OS settings"
+					aria-label="Chat settings"
+					title="Chat settings"
 					aria-current={isSettings}
 					onClick={() => dispatch({ type: 'switch_view', view: { kind: 'settings' } })}
 				>

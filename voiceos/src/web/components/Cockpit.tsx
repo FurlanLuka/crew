@@ -98,9 +98,7 @@ export const RemoveChat = ({ session, dispatch, state, onState }: RemoveChatProp
 export const StoppedNote = ({ session, isOn }: { session: Session; isOn: boolean }) =>
 	session.status === 'stopped' && !session.error ? (
 		<div className="line notice c-dim">
-			{isOn
-				? 'Not running yet.'
-				: 'Not active: its history only. Voice OS runs no Claude here and says nothing about it.'}
+			{isOn ? 'Not running yet.' : 'Not active: its history only. Chat runs no Claude here.'}
 		</div>
 	) : null;
 

@@ -104,7 +104,7 @@ export const NewWorkstream = ({ ctx, project: given, like }: NewWorkstreamProps)
 		<section className="page" aria-label="New workstream">
 			<PageHead
 				title="New workstream"
-				lead="Pick the repos this line of work needs. Each gets its own branch and ports, every server is started once to check it, and its main session shows up in Voice OS."
+				lead="Pick the repos this line of work needs. Each gets its own branch and ports, every server is started once to check it, and its main session shows up in Chat."
 			/>
 			<form onSubmit={(event) => void submit(event)}>
 				<div className="field-pair">

@@ -354,7 +354,7 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 	};
 
 	return (
-		<section className="vo-view vs-page" aria-label="Voice OS settings">
+		<section className="vo-view vs-page" aria-label="Chat settings">
 			<nav className="vs-nav" aria-label="Settings sections">
 				<h1>Settings</h1>
 				{SECTIONS.map((section) => (
@@ -443,7 +443,7 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 								setIsAlwaysVoice(event.target.checked);
 							}}
 						/>
-						Always open Voice OS (skip crew’s Home when crew opens)
+						Always open Chat (skip crew’s Home when crew opens)
 					</label>
 				</div>
 			</div>

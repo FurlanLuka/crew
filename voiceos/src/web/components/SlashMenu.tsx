@@ -20,7 +20,7 @@ export const SlashMenu = ({ slash, onPicked }: SlashMenuProps) => {
 		<div className="slash-menu" role="listbox" aria-label="Commands">
 			{slash.entries.map((entry, index) => (
 				<div key={`${entry.source}:${entry.name}`} className="slash-group">
-					{index === firstOurs ? <div className="slash-heading">Voice OS</div> : null}
+					{index === firstOurs ? <div className="slash-heading">Chat</div> : null}
 					<div
 						role="option"
 						tabIndex={-1}

@@ -10,6 +10,10 @@ watch a terminal.
 It runs on your machine, next to crew. The sessions are ordinary Claude Code sessions on your own
 Claude Code login, working in crew's workstreams.
 
+The page is now called Chat. Its top bar reads **crew chat**, Home's card and Set up's buttons say
+**Chat** (**Open Chat**, **Open in Chat**), and a phone saves it as Chat. The server behind it, its
+binary, its folder and the `crew server` commands keep the name Voice OS.
+
 Nothing is spoken any more. The page has no router, no spoken replies and no listening modes; what
 is left of voice is dictation, which turns what you say into text in the box. The page's `/`
 commands and where each action lives: [Voice OS commands](voice-os-commands.md). New to it?
@@ -111,7 +115,7 @@ what to do. A key saved while the server runs, on the page or with
 restart. Get one from your Soniox account at [soniox.com](https://soniox.com); it is billed per use
 (see [Privacy and cost](#privacy-and-cost)).
 
-**On a fresh crew**, Home greys out Voice OS until a workstream exists: open **Set up**, pick your
+**On a fresh crew**, Home greys out Chat until a workstream exists: open **Set up**, pick your
 checkouts and make a workstream, and [the walkthrough](#from-two-repos-to-a-working-feature) goes
 from there to a working feature.
 
@@ -161,7 +165,7 @@ from `API_URL`. Each dev command must listen on the port crew hands it in `$PORT
 
 ## Home, machines and Settings
 
-Voice OS opens on **Home**. It lists your workstreams grouped by project, from every machine, each
+Chat opens on **Home**. It lists your workstreams grouped by project, from every machine, each
 with its state, and whatever waits on you comes first. A workstream is one line of work: its main
 session (the one with the real checkout and the dev servers) and the tasks beside it (see
 [Tasks and tools](#tasks-and-tools)). From Home you activate a workstream, open one, or start a new
@@ -169,7 +173,7 @@ plain session.
 
 ![Home: store/wrk1 asks where the worker should pick up the order emails, so it sits first and tinted with Answer ringed; under it store/main on This Mac and on Build box, and on the right a card for This Mac and Build box](../images/voice-os/answer.png)
 
-The bar along the top has the crew mark (back to crew's Home), **Home** with its count, a tab for
+The bar along the top has the crew chat mark (back to crew's Home), **Home** with its count, a tab for
 each active session with its state dot (and its machine when it is not This Mac), and **New**. New
 opens a menu: New session, Activate a workstream, and each machine, which opens that machine's page.
 Your Claude usage (weekly and 5-hour) and the settings gear are on the right; the gear becomes a
@@ -223,8 +227,8 @@ one is a crew session: it gets crew's instructions and a workstream page, where 
 ![The New session dialog over Home: This Mac picked over Build box, ~/notes as the folder, research as the name, and Start session ringed](../images/voice-os/new-session.png)
 
 **Settings** is one page with a menu down the side: your phone ([On your phone](#on-your-phone)),
-the dictation key, [Discord](#discord), session names, your machines, and whether crew opens straight
-into Voice OS.
+the dictation key, [Discord](#discord), session names, your machines, and **Always open Chat**, which
+skips crew's Home.
 
 ![Settings, opened on Your phone: the side menu, no code yet with New code and the three steps, the recommended Tailscale checklist, and the phones iPhone and Work phone with Revoke](../images/voice-os/settings.png)
 
@@ -577,7 +581,7 @@ type them.
 
 Type `/` at the start of a session's box, or in Set up's chat, and a menu opens with that session's
 commands: Claude Code's own that work here, your project and user commands, skills and plugin
-commands, each with its description, then Voice OS's own. Typing narrows it, the arrow keys move,
+commands, each with its description, then the page's own under **Chat**. Typing narrows it, the arrow keys move,
 Enter or Tab picks, Esc closes. Picking one of Claude's fills it in so you can add what it should work
 on (`/review the auth change`), and it goes to the session as words, as in Claude Code. The list
 follows the session: a skill it discovers or a plugin you add shows up without a restart.
@@ -664,7 +668,7 @@ proxy only works on the same network as this machine.
 Tailscale is the way I recommend. Only your own devices reach Voice OS, it works away from home,
 and the phone gets a real certificate with nothing to trust by hand. The **Reach it with Tailscale**
 card is a checklist: Tailscale running and signed in on this Mac, HTTPS turned on for your tailnet
-(**Turn it on in Tailscale** opens the admin page), then **Set it up** to put Voice OS on Tailscale.
+(**Turn it on in Tailscale** opens the admin page), then **Set it up** (**Put Chat on Tailscale**) to put it on Tailscale.
 Install Tailscale on the phone too and sign in with the same account. Once Voice OS is on Tailscale
 the card says **On Tailscale**, with **Stop serving** to take it off, and new codes lead there.
 Make a new code after switching, since a code made before still points at the proxy.
@@ -744,7 +748,7 @@ SSH. You keep using the Voice OS on your own machine (the **main**). The other m
    answer a prompt. How the host is reached is up to you: the LAN, a VPN, or an alias in
    `~/.ssh/config`.
 3. **On your machine:** `crew server machines add store-vm --name="Build box"`, or add it in Set up
-   (or Voice OS's Settings).
+   (or Chat's Settings).
 
 The machine's page (New → its name) then lists its workstreams, with what runs there and what waits
 on you; its active sessions get tabs and rows on Home like this Mac's, with the machine's name on

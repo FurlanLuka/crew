@@ -99,7 +99,7 @@ clones. **Needs a choice** is anything crew can't decide alone, like a repo with
 (**Import as store-api-2**, **Replace mine** or **Skip**). **Already here** is folded away. Each
 project is made with its workstreams; an export from crew 7.x brings each workspace in as a project
 with one workstream, `main`. **Import** stays off until every choice is made, then
-runs it all and ends on **Open Voice OS** or **Go to the board**.
+runs it all and ends on **Open Chat** or **Go to the board**.
 
 ![The import plan: store-api to clone, store-front already here, the store workspace to make, and Import 2 items](../images/tutorials/import-plan.png)
 

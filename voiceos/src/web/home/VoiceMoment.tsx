@@ -25,7 +25,7 @@ export const VoiceMoment = ({ onDone }: VoiceMomentProps) => {
 	return (
 		<div className={`intro vo-moment ${isOut ? 'out' : ''}`} aria-hidden="true">
 			<div className="intro-mark">
-				<div className="wordmark">Voice OS</div>
+				<div className="wordmark">Chat</div>
 			</div>
 		</div>
 	);

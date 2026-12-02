@@ -68,7 +68,7 @@ const upload = async (ref: string, file: File): Promise<string | null> => {
 
 		return response.ok ? null : await readError(response);
 	} catch {
-		return 'could not reach Voice OS';
+		return 'could not reach Chat';
 	}
 };
 

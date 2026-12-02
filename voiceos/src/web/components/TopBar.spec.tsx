@@ -40,7 +40,7 @@ describe('TopBar', () => {
 			withSessions(['store-front/main', 'checkout-api/main'], ['store-front/main']),
 		);
 
-		expect(html).toContain('crew <span>voice os</span>');
+		expect(html).toContain('crew <span>chat</span>');
 		expect(html).toContain('<b>Home</b><span class="vo-count">1</span>');
 		expect(html).toContain('data-ref="store-front/main"');
 		expect(html).not.toContain('data-ref="checkout-api/main"');
@@ -83,10 +83,10 @@ describe('TopBar', () => {
 		const html = render({ ...withSessions([]), view: { kind: 'settings' } });
 
 		expect(html).toMatch(
-			/class="vo-tab vo-settings"[^>]*aria-label="Voice OS settings"[^>]*aria-current="true"/,
+			/class="vo-tab vo-settings"[^>]*aria-label="Chat settings"[^>]*aria-current="true"/,
 		);
 		expect(html).toContain('<b>Settings</b>');
-		expect(render(withSessions([]))).toMatch(/class="vo-gear"[^>]*aria-label="Voice OS settings"/);
+		expect(render(withSessions([]))).toMatch(/class="vo-gear"[^>]*aria-label="Chat settings"/);
 	});
 
 	it('Claude usage on the right, this week then the 5-hour window', () =>

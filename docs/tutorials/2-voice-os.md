@@ -23,7 +23,7 @@ server runs works from your next dictation, no restart.
 
 ## Opening Voice OS and activating the workstreams
 
-Run `crew` and the page opens on **Home**. Pick **Voice OS**.
+Run `crew` and the page opens on **Home**. Pick **Chat**, which is how the page names Voice OS.
 
 Nothing runs yet, because only **active** sessions have a Claude. An inactive workstream has no
 Claude process; activating one starts its main session in that workstream's

@@ -208,7 +208,7 @@ checked as on the first.
 ## crew's server
 
 Bare `crew` starts crew's **server** — one process in tmux session `crew-server`, on a
-remembered port — and opens its page: **Home**, then **Set up** or **Voice OS**. `crew server`
+remembered port — and opens its page: **Home**, then **Set up** or **Chat** (Voice OS). `crew server`
 is its status, `crew server start|stop|restart` its lifecycle (`crew voice …`, the old name,
 works for good). It is not a dev session: `crew dev stop` and `crew kill` leave it alone.
 Without a terminal, over SSH or with `--no-open`, `crew` prints the link instead of opening

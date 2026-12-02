@@ -1,4 +1,4 @@
-// One workstream: its name and state, Open in Voice OS, New like this, Rename and Remove; its
+// One workstream: its name and state, Open in Chat, New like this, Rename and Remove; its
 // repos (each removable, with what that costs said first, and one more added from the pool), its
 // servers card (ServersCard.tsx: actions, verify and installs followed in place, each server's log)
 // and its Environment card. A folder workstream has its folder where the repos would be.
@@ -227,7 +227,7 @@ export const WorkstreamPage = ({ ctx, workstreamRef }: WorkstreamPageProps) => {
 					className="btn primary"
 					onClick={() => ctx.openVoice(refOn(ctx.machine, workstreamRef))}
 				>
-					Open in Voice OS
+					Open in Chat
 				</button>
 				{!isFolderRow && (
 					<button

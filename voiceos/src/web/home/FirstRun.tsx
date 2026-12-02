@@ -157,9 +157,9 @@ const ReadyStep = ({ worktreeRef: ref, status, onOpenVoice, onSetUp }: ReadyStep
 					className={`launch-choice ${isNothingInstalled ? '' : 'last'}`}
 					onClick={onOpenVoice}
 				>
-					<b>Open Voice OS</b>
-					<span>Talk to your first session. It opens on {ref}.</span>
-					<small>asks for the mic and keys first</small>
+					<b>Open Chat</b>
+					<span>Write to your first session. It opens on {ref}.</span>
+					<small>type to it, or dictate</small>
 				</button>
 				<button
 					ref={setupRef}

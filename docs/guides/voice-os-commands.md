@@ -3,7 +3,8 @@
 Voice OS has no spoken commands any more. There is no router deciding what your words mean: what
 you type goes to the session on your screen, and everything else is a click or one of the page's
 own `/` commands. This page lists those commands and where each action lives on the page. For the
-bigger picture, read the [Voice OS guide](voice-os.md).
+bigger picture, read the [Voice OS guide](voice-os.md). The page is now called Chat: its own
+commands sit under the **Chat** heading in the `/` menu.
 
 ## Contents
 
@@ -32,7 +33,7 @@ box only takes `/` commands there.
 
 Type `/` at the start of the box, in a session or in Set up's chat, and a menu opens. The session's
 own commands come first: Claude Code's built-ins that work here, your project and user commands,
-skills and plugin commands, each with its description. Voice OS's own come after them. Typing
+skills and plugin commands, each with its description. The page's own come after them, under **Chat**. Typing
 narrows the list, the arrow keys move, Enter or Tab picks and Esc closes. Picking one of Claude's
 fills it in so you can add to it (`/review the auth change`), and it goes to the session as words.
 A Voice OS command of the same name hides the session's.

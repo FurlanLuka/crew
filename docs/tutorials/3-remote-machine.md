@@ -187,7 +187,7 @@ workstreams and repos stay on the VM, and adding it back picks them up again.
 ## Troubleshooting
 
 When a machine isn't connected, the reason shows under its name in Set up's machine picker, on its
-**Connection** page, and in Voice OS's **Settings** under Machines, where **In Set up** takes you to
+**Connection** page, and in Chat's **Settings** under Machines, where **In Set up** takes you to
 it. Here's each message and what fixes it. Most of these are on the VM, so they're a terminal
 again.
 

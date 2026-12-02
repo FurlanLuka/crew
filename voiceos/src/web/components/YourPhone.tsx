@@ -198,7 +198,7 @@ export const PhoneOnlyNote = ({ phones, now }: { phones: PhoneRow[]; now: number
 		<h2>Your phone</h2>
 		<p className="vs-lead">
 			This phone is signed in with its own key. New codes, Tailscale and revoking a phone are in
-			Voice OS Settings on the Mac.
+			Chat Settings on the Mac.
 		</p>
 		<PhonesList phones={phones} now={now} />
 	</div>
@@ -269,7 +269,7 @@ export const YourPhone = ({ isPhoneLink = false }: { isPhoneLink?: boolean }) =>
 		<div className="vs-sec vs-phone" id="vs-phone">
 			<h2>Your phone</h2>
 			<p className="vs-lead">
-				Voice OS on your phone, signed in with its own key. Scan the code with the phone's camera.
+				Chat on your phone, signed in with its own key. Scan the code with the phone's camera.
 			</p>
 			<Pairing
 				code={code}

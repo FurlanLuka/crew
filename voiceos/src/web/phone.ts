@@ -58,7 +58,7 @@ export const describeMicHelp = (platform: PhonePlatform, isStandalone: boolean):
 	}
 
 	return isStandalone
-		? 'Microphone blocked. Turn it on in Settings → Voice OS → Microphone, then tap the mic again.'
+		? 'Microphone blocked. Turn it on in Settings → Chat → Microphone, then tap the mic again.'
 		: 'Microphone blocked. Turn it on in Settings → Safari → Microphone, then tap the mic again.';
 };
 

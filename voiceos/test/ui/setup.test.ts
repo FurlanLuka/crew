@@ -625,7 +625,7 @@ describe('workstreams', () => {
 			'In store-front, on This Mac · 3 repos',
 		);
 		expect(await page.locator('.ws-actions button').allInnerTexts()).toEqual([
-			'Open in Voice OS',
+			'Open in Chat',
 			'New like this',
 			'Rename',
 			'Remove',
@@ -1386,7 +1386,7 @@ describe('moving to another machine', () => {
 			commandsOf('import_workspace').map((command) => 'name' in command && command.name),
 		).toEqual(['store-front', 'admin']);
 
-		await importPage.getByRole('button', { name: /Open Voice OS/ }).click();
+		await importPage.getByRole('button', { name: /Open Chat/ }).click();
 		await page.waitForURL('**/voice/session/store-front/main');
 		await waitUntil(() => server.store.state.active.includes('store-front/main'));
 		server.store.dispatch({ type: 'deactivate', ref: 'store-front/main' });
@@ -1422,7 +1422,7 @@ describe('moving to another machine', () => {
 			},
 		]);
 		await importPage.getByRole('button', { name: /Go to the board/ }).waitFor();
-		expect(await importPage.getByRole('button', { name: /Open Voice OS/ }).isDisabled()).toBe(true);
+		expect(await importPage.getByRole('button', { name: /Open Chat/ }).isDisabled()).toBe(true);
 		await importPage.getByRole('button', { name: /Go to the board/ }).click();
 		await page.waitForURL((url) => url.pathname === '/setup');
 		await page.locator('tbody[data-project="store-front"]').waitFor({ timeout: 5000 });
@@ -1543,7 +1543,7 @@ describe('first run', () => {
 		expect(commandsOf('setup_rerun')).toEqual([
 			{ type: 'setup_rerun', ref: 'store-front/main', projects: ['infra-ops'] },
 		]);
-		const voice = flow.getByRole('button', { name: /Open Voice OS/ });
+		const voice = flow.getByRole('button', { name: /Open Chat/ });
 		expect(await voice.evaluate((node) => node === document.activeElement)).toBe(true);
 
 		await page.keyboard.press('Enter');
@@ -1566,7 +1566,7 @@ describe('first run', () => {
 		// held activation's open can show it.
 		server.latency.worktreesMs = 400;
 
-		await flow.getByRole('button', { name: /Open Voice OS/ }).click();
+		await flow.getByRole('button', { name: /Open Chat/ }).click();
 		await page.waitForURL('**/voice/session/checkout-api/main');
 		await waitUntil(
 			() =>
@@ -1815,12 +1815,12 @@ describe('first run', () => {
 		await page.locator('.intro').first().waitFor({ timeout: 5000 });
 		await page.locator('.intro').waitFor({ state: 'detached', timeout: 8000 });
 
-		const voiceCard = page.locator('.launch-choice', { hasText: 'Voice OS' });
+		const voiceCard = page.locator('.launch-choice', { hasText: 'Chat' });
 		await voiceCard.click();
 		await page.locator('.vo-moment').waitFor({ timeout: 3000 });
 		await page.locator('.vo-moment').waitFor({ state: 'detached', timeout: 6000 });
 
-		await page.getByRole('button', { name: 'crew voice os' }).click();
+		await page.getByRole('button', { name: 'crew chat' }).click();
 		await page.locator('main[aria-label="Home"] .launch-choices').waitFor({ timeout: 5000 });
 		await Bun.sleep(400);
 		expect(await page.locator('.intro').count()).toBe(0);
@@ -2280,7 +2280,7 @@ describe('machines and settings', () => {
 	}, 20_000);
 });
 
-describe('"Always open Voice OS"', () => {
+describe('"Always open Chat"', () => {
 	const ALWAYS = { 'crew.alwaysVoice': '1' };
 
 	// Voice OS opens on whatever screen every tab shows: Active, for these.
@@ -2295,7 +2295,7 @@ describe('"Always open Voice OS"', () => {
 	it('a fresh load of / → Voice OS; the crew mark still shows Home', async () => {
 		const { context, page } = await open('/', undefined, ALWAYS);
 		await page.waitForURL((url) => url.pathname.startsWith('/voice'), { timeout: 5000 });
-		await page.getByRole('button', { name: 'crew voice os' }).click();
+		await page.getByRole('button', { name: 'crew chat' }).click();
 		await page.waitForURL((url) => url.pathname === '/');
 		await page.locator('main[aria-label="Home"]').waitFor({ timeout: 5000 });
 		await Bun.sleep(300);
@@ -2324,8 +2324,8 @@ describe('"Always open Voice OS"', () => {
 	it("turned off in Voice OS's settings → / is Home again", async () => {
 		const { context, page } = await open('/', undefined, ALWAYS);
 		await page.waitForURL((url) => url.pathname.startsWith('/voice'), { timeout: 5000 });
-		await page.getByRole('button', { name: 'Voice OS settings' }).click();
-		const toggle = page.getByRole('checkbox', { name: /Always open Voice OS/ });
+		await page.getByRole('button', { name: 'Chat settings' }).click();
+		const toggle = page.getByRole('checkbox', { name: /Always open Chat/ });
 		expect(await toggle.isChecked()).toBe(true);
 		await toggle.uncheck();
 		expect(await page.evaluate(() => localStorage.getItem('crew.alwaysVoice'))).toBe('0');

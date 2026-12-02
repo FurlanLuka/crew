@@ -35,7 +35,7 @@ terminal, over SSH or with `--no-open`, it prints the link instead. The page ope
 ![Home: Voice OS (3 active, 1 waiting on you) and Set up (2 projects on This Mac) side by side, and "Always open Voice OS" under them](../images/home/crew-home.png)
 
 Pick **Set up**. Each card says what is waiting there ("2 things need you" is the board's problems
-strip). Enter opens the highlighted one. Ticking **Always open Voice OS** skips Home when you open
+strip). Enter opens the highlighted one. Ticking **Always open Chat** skips Home when you open
 the page fresh, once there is a workstream to talk to (the very first time, Home is the
 [first run](#first-run));
 the crew mark at the top left always brings you back to it, and Voice OS's settings turn it off.
@@ -133,7 +133,7 @@ A workstream is one line of work: the repos it needs, each on its own branch and
 main session in Voice OS. Its page has its name and state, which project it is in, how many repos
 and its size on disk:
 
-- **Open in Voice OS** opens its main session. **New like this** starts a
+- **Open in Chat** opens its main session. **New like this** starts a
   [new workstream](#a-new-workstream) with the same repos and values. **Rename** moves its
   checkouts and renames crew's branches; it is refused while its servers run or setup is busy with
   it. **Remove** is on the right.
@@ -298,7 +298,7 @@ every choice up front:
 
 **Import** stays off until every choice is made (Skip counts), then runs everything at once: the
 repos, then each project's workstreams, with its install shown the way the first run shows it. A replace
-asks first. It ends on **Open Voice OS** (the first workstream's main session) or **Go to the board**.
+asks first. It ends on **Open Chat** (the first workstream's main session) or **Go to the board**.
 Terminal: `crew import <file>` prints the same plan (`found` is a checkout you already have), and
 `crew import <file> project <name> --path=<dir>` uses it for that repo instead of a clone.
 
@@ -332,7 +332,7 @@ it.
 
 ![The first run's last screen: store/main is ready, 2 repos checked out and installed, with Open Voice OS and Go to Set up](../images/tutorials/ready.png)
 
-Then **Open Voice OS** opens that workstream's main session, or **Go to Set up** opens the board. A
+Then **Open Chat** opens that workstream's main session, or **Go to Set up** opens the board. A
 repo's dev servers, when it has any, go on its **Edit setup** form, or Setup with Claude works
 them out. crew's own state says where the steps start, so repos added with a terminal `crew add
 repo` are already there, and reopening the page while the workstream installs comes back to its

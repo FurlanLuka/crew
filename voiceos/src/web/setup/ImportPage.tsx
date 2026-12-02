@@ -573,7 +573,7 @@ const DoneStep = ({ ctx, summary }: { ctx: SetupContext; summary: DoneSummary })
 				disabled={!first}
 				onClick={() => first && ctx.openVoice(first)}
 			>
-				<b>Open Voice OS</b>
+				<b>Open Chat</b>
 				<span>
 					{first
 						? `Talk to ${first}. The other new sessions are in Activate.`

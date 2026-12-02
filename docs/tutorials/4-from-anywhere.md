@@ -87,7 +87,7 @@ or dictate.
 
 ![store/main on a phone: back, the name and ⋯ at the top, the stream adding a search box to the catalog with a diff of CatalogPage.tsx, and the box at the bottom](../images/voice-os/phone.png)
 
-Everything starts in Voice OS's **Settings** (the gear at the top right), under **Your phone**.
+Everything starts in Chat's **Settings** (the gear at the top right), under **Your phone**.
 **New code** makes a QR code for one phone and says where it leads.
 
 ![Settings, Your phone: a QR code with three steps (scan it, add it to the home screen, open it from there), reached at voice--os.192.168.1.20.nip.io through crew's proxy, New code and Trust crew's certificate on the phone; the recommended Tailscale card with Tailscale running and signed in on this Mac, HTTPS for the tailnet still off with Turn it on in Tailscale, and Put Voice OS on Tailscale with Set it up; then two phones, iPhone and Work phone, each with Revoke](../images/voice-os/settings-your-phone.png)
@@ -109,7 +109,7 @@ to trust by hand. The **Reach it with Tailscale** card under the code is a check
    and signed in.
 2. **HTTPS for your tailnet**: Tailscale gives the link its certificate, and it's off by default.
    **Turn it on in Tailscale** opens the admin page where you switch it on.
-3. **Put Voice OS on Tailscale**: press **Set it up**. Voice OS is now at an `https://….ts.net`
+3. **Put Chat on Tailscale**: press **Set it up**. Voice OS is now at an `https://….ts.net`
    address on your tailnet, and the card says **On Tailscale**.
 
 On the phone, install Tailscale and sign in with the same account. Make the code after this, so
@@ -134,7 +134,7 @@ screenshot to Discord", "post the summary in Discord". It works for sessions on 
 remote, and the main posts it with a bot of your own. Up to 10 files of 10 MB each go in one
 message, and mentions in it never ping anyone. Nothing is posted unless you ask.
 
-Voice OS's **Settings** (the gear at the top right) has a **Discord** section. Until it's set up it
+Chat's **Settings** (the gear at the top right) has a **Discord** section. Until it's set up it
 says **Not set up** and lists the steps.
 
 ### Make the server and the bot

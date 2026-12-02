@@ -242,12 +242,12 @@ describe('voice os ui', () => {
 		await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
 		await page.getByRole('main', { name: 'Home' }).waitFor({ timeout: 10_000 });
 		expect(await page.locator('.launch-choice').allInnerTexts()).toEqual([
-			expect.stringContaining('Voice OS'),
+			expect.stringContaining('Chat'),
 			expect.stringContaining('Set up'),
 		]);
 
-		await page.locator('.launch-choice', { hasText: 'Voice OS' }).click();
-		await page.locator('.vo-moment .wordmark', { hasText: 'Voice OS' }).waitFor({ timeout: 5000 });
+		await page.locator('.launch-choice', { hasText: 'Chat' }).click();
+		await page.locator('.vo-moment .wordmark', { hasText: 'Chat' }).waitFor({ timeout: 5000 });
 		await page.locator('section[aria-label="Home"]').waitFor({ timeout: 5000 });
 		expect(new URL(page.url()).pathname).toBe('/voice');
 
@@ -2639,7 +2639,7 @@ describe('voice os ui', () => {
 		const { context, page } = await signIn();
 		await page.goto(`http://localhost:${gateway.port}/voice/settings`);
 		await waitUntil(() => store.state.view.kind === 'settings');
-		await page.locator('section[aria-label="Voice OS settings"]').waitFor({ timeout: 5000 });
+		await page.locator('section[aria-label="Chat settings"]').waitFor({ timeout: 5000 });
 
 		await page.goto(`http://localhost:${gateway.port}/voice/session/checkout-api/main`);
 		await waitUntil(
@@ -2934,9 +2934,9 @@ describe('active', () => {
 	it('settings: the gear opens them; the side menu reaches every section, none about listening or voice', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const { context, page } = await signIn();
-		await page.getByRole('button', { name: 'Voice OS settings' }).click();
+		await page.getByRole('button', { name: 'Chat settings' }).click();
 		await waitUntil(() => store.state.view.kind === 'settings');
-		const settings = page.locator('section[aria-label="Voice OS settings"]');
+		const settings = page.locator('section[aria-label="Chat settings"]');
 		await settings.waitFor({ timeout: 5000 });
 		expect(await settings.innerText()).toContain('Build box');
 
@@ -3372,7 +3372,7 @@ describe('slash commands', () => {
 		const menu = page.getByRole('listbox', { name: 'Commands' });
 		await menu.waitFor({ timeout: 5000 });
 		expect(await menu.getByRole('option').first().textContent()).toContain('/review');
-		expect(await menu.getByText('Voice OS', { exact: true }).count()).toBe(1);
+		expect(await menu.getByText('Chat', { exact: true }).count()).toBe(1);
 
 		await field.fill('/rel');
 		expect(await menu.getByRole('option').first().textContent()).toContain('/release-notes');
@@ -4241,7 +4241,7 @@ describe('phone', () => {
 
 	it('Settings on a phone: one scroll of groups, no section menu, nothing sideways', async () => {
 		const { context, page } = await openPhone({ kind: 'settings' });
-		await page.getByRole('region', { name: 'Voice OS settings' }).waitFor({ timeout: 5000 });
+		await page.getByRole('region', { name: 'Chat settings' }).waitFor({ timeout: 5000 });
 
 		expect(await page.getByRole('navigation', { name: 'Settings sections' }).isVisible()).toBe(
 			false,
@@ -4497,7 +4497,7 @@ describe('phone', () => {
 		try {
 			await page.goto(`http://localhost:${gateway.port}/phone/${PHONE_KEY}`);
 			await page
-				.getByRole('heading', { name: 'Put Voice OS on your home screen' })
+				.getByRole('heading', { name: 'Put Chat on your home screen' })
 				.waitFor({ timeout: 5000 });
 			expect(await page.locator('.vo-notice').count()).toBe(0);
 

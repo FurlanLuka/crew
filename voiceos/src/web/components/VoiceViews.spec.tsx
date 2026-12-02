@@ -402,7 +402,7 @@ describe('Settings', () => {
 
 		expect(html).toContain('<b>checkout</b>');
 		expect(html).toContain('ssh dev@vm1 · connected');
-		expect(html).toContain('Always open Voice OS');
+		expect(html).toContain('Always open Chat');
 	});
 });
 

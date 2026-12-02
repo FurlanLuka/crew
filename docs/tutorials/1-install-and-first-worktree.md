@@ -87,7 +87,7 @@ When both are done the first run says so:
 
 ![store/main is ready: 2 projects checked out and installed, with Open Voice OS highlighted and Go to Set up beside it](../images/tutorials/ready.png)
 
-**Open Voice OS** is [tutorial 2](2-voice-os.md). There's nothing to run yet though, because crew
+**Open Chat** is [tutorial 2](2-voice-os.md). There's nothing to run yet though, because crew
 doesn't know how either repo starts. So I press **Go to Set up**.
 
 ## Tell crew how each repo runs
