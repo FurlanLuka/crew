@@ -75,9 +75,15 @@ const CHANGED: MutationResult = {
 	speech: 'That changed while you clicked: look again.',
 };
 
-// A click names what its button showed; when the action now names another, the click is refused.
+// A click names what its button showed, marked: the field is a param, so a model filling it from
+// words ("always allow") must never read as a click on another ask. Only a marked value that now names
+// another is refused.
+const SHOWN_MARK = 'shown:';
+
+export const markShown = (id: string): string => `${SHOWN_MARK}${id}`;
+
 export const isShownElse = (shown: string | undefined, bound: string): MutationResult | null =>
-	shown?.trim() && shown.trim() !== bound ? CHANGED : null;
+	shown?.startsWith(SHOWN_MARK) && shown.slice(SHOWN_MARK.length) !== bound ? CHANGED : null;
 
 interface QuestionFields {
 	kind: string;

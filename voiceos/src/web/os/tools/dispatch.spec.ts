@@ -42,32 +42,32 @@ describe('toRunCall', () => {
 	it.each([
 		[
 			{ type: 'answer_permission', askId: 'a', decision: 'always' },
-			{ actionId: 'always', args: { shown: 'a' } },
+			{ actionId: 'always', args: { shown: 'shown:a' } },
 		],
 		[
 			{ type: 'answer_permission', askId: 'a', decision: 'deny', message: 'no' },
-			{ actionId: 'deny', args: { shown: 'a', message: 'no' } },
+			{ actionId: 'deny', args: { shown: 'shown:a', message: 'no' } },
 		],
 		[
 			{ type: 'answer_question', askId: 'a', answers: { 'Which?': 'new' } },
-			{ actionId: 'answer', args: { shown: 'a', shownQuestion: 'Which?', answer: 'new' } },
+			{ actionId: 'answer', args: { shown: 'shown:a', shownQuestion: 'shown:Which?', answer: 'new' } },
 		],
 		[
 			{ type: 'answer_plan', askId: 'a', isApproved: false },
-			{ actionId: 'reject_plan', args: { shown: 'a' } },
+			{ actionId: 'reject_plan', args: { shown: 'shown:a' } },
 		],
 		[
 			{ type: 'answer_command', askId: 'a', isApproved: true },
-			{ actionId: 'approve', args: { shown: 'a' } },
+			{ actionId: 'approve', args: { shown: 'shown:a' } },
 		],
 		[
 			{ type: 'answer_peer', askId: 'a', isApproved: false },
-			{ actionId: 'refuse', args: { shown: 'a' } },
+			{ actionId: 'refuse', args: { shown: 'shown:a' } },
 		],
 		[{ type: 'promote_queued', ref: 'r', queuedId: 'q1' }, { actionId: 'send_now:q1' }],
 		[
 			{ type: 'dismiss_denial', denialId: 'd' },
-			{ actionId: 'dismiss_denied', args: { shown: 'd' } },
+			{ actionId: 'dismiss_denied', args: { shown: 'shown:d' } },
 		],
 	] as const)('%j → %j', (action, call) => expect(toRunCall(action as never)).toEqual(call));
 

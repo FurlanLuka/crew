@@ -9,6 +9,7 @@ import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js'
 import {
 	answerAsk,
 	decideQueued,
+	markShown,
 	type MUTATIONS,
 	sendWords,
 	serversLifecycle,
@@ -206,8 +207,8 @@ describe('the session pane’s actions, run', () => {
 
 	it('Allow on a permission → that ask answered once; a click on another ask → refused, nothing sent', async () => {
 		const allow = byId(withAsk(permission), 'allow');
-		const sent = await click(allow, { given: { shown: permission.id } });
-		const stale = await click(allow, { given: { shown: 'an-older-ask' } });
+		const sent = await click(allow, { given: { shown: markShown(permission.id) } });
+		const stale = await click(allow, { given: { shown: markShown('an-older-ask') } });
 
 		expect(sent.acts).toEqual([
 			{
@@ -273,11 +274,11 @@ describe('the session pane’s actions, run', () => {
 		const reads = { asks: { asks: [ask] } };
 		const stale = await click(answer, {
 			reads,
-			given: { shown: 'qq', shownQuestion: 'Which cart?', answer: 'old' },
+			given: { shown: markShown('qq'), shownQuestion: markShown('Which cart?'), answer: 'old' },
 		});
 		const fresh = await click(answer, {
 			reads,
-			given: { shown: 'qq', shownQuestion: 'Ship today?', answer: 'yes' },
+			given: { shown: markShown('qq'), shownQuestion: markShown('Ship today?'), answer: 'yes' },
 		});
 
 		expect(stale.result.status).toBe('conflict');

@@ -124,9 +124,9 @@ describe('the mutations', () => {
 			label: 'A',
 			kind: 'permission',
 			decision: 'allow',
-			shown: 'a1',
+			shown: 'shown:a1',
 		});
-		const denial = runOf(decideDenial, { denialId: 'd2', label: 'A', verb: 'allow', shown: 'd1' });
+		const denial = runOf(decideDenial, { denialId: 'd2', label: 'A', verb: 'allow', shown: 'shown:d1' });
 
 		expect(await stale.result).toEqual({
 			status: 'conflict',
@@ -136,13 +136,40 @@ describe('the mutations', () => {
 		expect([...stale.acts, ...denial.acts]).toEqual([]);
 	});
 
+	it('words a model wrote into the shown field (“Always allow”) → answered, never read as a click', async () => {
+		const said = runOf(answerAsk, {
+			askId: 'a1',
+			label: 'A',
+			kind: 'permission',
+			decision: 'always',
+			shown: 'Always allow',
+		});
+		const question = runOf(
+			answerAsk,
+			{
+				askId: 'q1',
+				label: 'A',
+				kind: 'question',
+				question: 'Which?',
+				answer: 'new',
+				shownQuestion: 'the first one',
+			},
+			undefined,
+			{ asks: { asks: [QUESTION] } },
+		);
+
+		expect((await said.result).status).toBe('done');
+		expect(said.acts).toHaveLength(1);
+		expect((await question.result).status).toBe('done');
+	});
+
 	it('a click on the ask the pane holds, or words that name none → answered', async () => {
 		const shown = runOf(answerAsk, {
 			askId: 'a1',
 			label: 'A',
 			kind: 'plan',
 			isApproved: true,
-			shown: 'a1',
+			shown: 'shown:a1',
 		});
 		const said = runOf(answerAsk, {
 			askId: 'a1',

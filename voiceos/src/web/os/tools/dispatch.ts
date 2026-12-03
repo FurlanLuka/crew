@@ -4,6 +4,7 @@
 // the id of what its sheet showed (shown), so the mutation refuses it when the pane now holds another.
 import type { Args } from '@furlanluka/gen-ui-workspace/protocol';
 import type { Action } from '../../../shared/protocol.js';
+import { markShown } from './mutations.js';
 
 export interface RunCall {
 	actionId: string;
@@ -12,7 +13,7 @@ export interface RunCall {
 
 const answering = (actionId: string, shown: string, message?: string): RunCall => ({
 	actionId,
-	args: { shown, ...(message ? { message } : {}) },
+	args: { shown: markShown(shown), ...(message ? { message } : {}) },
 });
 
 export const toRunCall = (action: Action): RunCall | null => {
@@ -28,7 +29,11 @@ export const toRunCall = (action: Action): RunCall | null => {
 			return entry
 				? {
 						actionId: 'answer',
-						args: { shown: action.askId, shownQuestion: entry[0], answer: entry[1] },
+						args: {
+							shown: markShown(action.askId),
+							shownQuestion: markShown(entry[0]),
+							answer: entry[1],
+						},
 					}
 				: null;
 		}
