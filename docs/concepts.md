@@ -185,7 +185,7 @@ is actually answering. Tailscale users: `crew config set server_ip $(tailscale i
 A phone gets Voice OS through a link of its own, `<base>/phone/<key>`, made by Settings → Your
 phone (`crew server phones add`) and saved to its home screen. crew keeps only the key's hash, and
 revoking the phone (`crew server phones rm <id>`) cuts it off on its next request. The base is
-Voice OS on your tailnet when `crew server tailscale serve` shares it there (HTTPS from anywhere,
+Chat on your tailnet when `crew server tailscale serve` shares it there (HTTPS from anywhere,
 nothing to trust), else crew's proxy on the same network, after the phone trusts crew's
 certificate.
 

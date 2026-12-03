@@ -677,7 +677,7 @@ func sessionOpenError(names ...string) error {
 	if len(names) > 1 {
 		verb = "have sessions"
 	}
-	return fmt.Errorf("%s %s open in Voice OS — stop it there first", strings.Join(names, ", "), verb)
+	return fmt.Errorf("%s %s open in Chat — stop it there first", strings.Join(names, ", "), verb)
 }
 
 // finishRename completes a rename that stopped after its record was

@@ -463,8 +463,8 @@ Voice OS from the main session's conversation, compacted to what the task needs;
 is not changed. Text limits: title 200 characters, summary
 1000, body 20000, fact label 40, value 300, 20 facts; a title or fact is one line. A round is a
 fresh start: `task start --resume` (the next words after an idle release) counts none. While
-Voice OS has a task's session open (`task set --attached=<pid>`), `task close`, `rm workstream`,
-`rm <project>` and `rename workstream` refuse: "<ref>#<n> has a session open in Voice OS — stop
+Chat has a task's session open (`task set --attached=<pid>`), `task close`, `rm workstream`,
+`rm <project>` and `rename workstream` refuse: "<ref>#<n> has a session open in Chat — stop
 it there first". A sender on another machine is
 `<machine>:<ref>`: Voice OS on the main machine delivers that report (`task add … --about --done`,
 the same closing never twice) and marks it delivered (`task set --reported`).
@@ -683,7 +683,7 @@ this machine only). The name defaults to `Phone`, then `Phone 2`…. `crew serve
 <id>` stops that link at once. Hand the user the link — it is a sign-in; never paste it anywhere else.
 
 **Tailscale.** `crew server tailscale` checks installed, running, signed in, HTTPS certificates
-on for the tailnet, and whether crew serves Voice OS there, as `<check>\t<value>` rows with a
+on for the tailnet, and whether crew serves Chat there, as `<check>\t<value>` rows with a
 `detail` row naming what is in the way (`--json`: `{installed, running, signed_in, user, host,
 https, serving, url, detail}`). `crew server tailscale serve` refuses until all of those hold, then
 runs `tailscale serve --bg --https=443 http://127.0.0.1:<Voice OS port>`, records

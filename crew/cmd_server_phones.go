@@ -86,7 +86,7 @@ func phonesRm(args []string) {
 		printJSON(map[string]string{"removed": args[0]})
 		return
 	}
-	fmt.Printf("Removed %s. Its link no longer opens Voice OS.\n", args[0])
+	fmt.Printf("Removed %s. Its link no longer opens Chat.\n", args[0])
 }
 
 // voiceTailscale: crew server tailscale [status] | serve | off.
@@ -116,7 +116,7 @@ func voiceTailscale(args []string) {
 			return
 		}
 		fmt.Println(serve.URL)
-		fmt.Fprintln(human, "Voice OS is on your tailnet over HTTPS; crew server phones add makes a link that opens it there.")
+		fmt.Fprintln(human, "Chat is on your tailnet over HTTPS; crew server phones add makes a link that opens it there.")
 	case "off":
 		removed, err := voice.TailscaleOff()
 		if err != nil {
@@ -128,13 +128,13 @@ func voiceTailscale(args []string) {
 			return
 		}
 		if len(removed) == 0 {
-			fmt.Println("Voice OS was not served on Tailscale: nothing to stop.")
+			fmt.Println("Chat was not served on Tailscale: nothing to stop.")
 			return
 		}
 		for _, path := range removed {
 			fmt.Printf("removed\t%s\n", path)
 		}
-		fmt.Fprintln(human, "Voice OS is off your tailnet; phone links made for it stop working until crew server tailscale serve.")
+		fmt.Fprintln(human, "Chat is off your tailnet; phone links made for it stop working until crew server tailscale serve.")
 	default:
 		fmt.Fprintln(os.Stderr, tailscaleUsage)
 		os.Exit(1)

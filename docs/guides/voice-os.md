@@ -806,7 +806,7 @@ to the release.
 | `crew server machines [ls\|add\|rm\|rename]` | Manages the other machines. |
 | `crew server remote [status\|stop]` | Makes this machine a remote, or reports or stops it. |
 | `crew server phones [ls\|add\|rm]` | Lists your phones, makes a phone's link, or revokes one. Settings → Your phone runs these. |
-| `crew server tailscale [status\|serve\|off]` | Shows whether Tailscale is ready, puts Voice OS on your tailnet, or takes it off. |
+| `crew server tailscale [status\|serve\|off]` | Shows whether Tailscale is ready, puts Chat on your tailnet, or takes it off. |
 | `crew server discord [setup\|send\|channels\|off]` | Sets up, uses or turns off posting to your Discord. |
 
 Add `--no-open` to `start` or `restart` to skip opening the browser. `--json` gives
@@ -856,7 +856,7 @@ for that now. Your top bar's groups come along unchanged.
 | `~/.crew/voiceos/discord.json`, `~/.config/crew-voiceos/discord.key` | Where Discord messages go, and the bot's token. |
 | `~/.crew/voiceos/phones.json` | Your phones, each with a hash of its key (the key itself is only in the phone's link). |
 | `~/.crew/voiceos/phones-seen.json` | When Voice OS last saw each phone, and what kind it is. |
-| `~/.crew/voiceos/tailscale.json` | Where Voice OS is on your tailnet, while `crew server tailscale serve` shares it. |
+| `~/.crew/voiceos/tailscale.json` | Where Chat is on your tailnet, while `crew server tailscale serve` shares it. |
 | `~/.crew/voiceos/logs/voiceos.log` | The log, rotated into `.1` … `.5` (`crew server logs`). |
 | `~/.crew/voiceos/logs/debug-notes.jsonl` | Debug notes (`crew server debug-notes`). |
 | `~/.crew/voiceos/remote/` | A remote's own daemon state, socket and log. |

@@ -1962,7 +1962,7 @@ export const createFakeCrew = ({
 				}
 
 				if (task.attached) {
-					return refuse(`${command.ref} has a session open in Voice OS — stop it there first`);
+					return refuse(`${command.ref} has a session open in Chat — stop it there first`);
 				}
 
 				task.closed = new Date(now).toISOString();

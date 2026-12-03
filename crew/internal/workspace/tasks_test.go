@@ -411,14 +411,14 @@ func TestAttachedTask_RefusesCloseRemovalAndRename(t *testing.T) {
 	attached := 4242
 	UpdateTask(tr, func(tk *task.Task) error { return task.Apply(tk, task.Edit{Attached: &attached}, tk.Created) })
 
-	want := tr.String() + " has a session open in Voice OS — stop it there first"
+	want := tr.String() + " has a session open in Chat — stop it there first"
 	if _, err := CloseTask(tr); err == nil || err.Error() != want {
 		t.Errorf("close: %v", err)
 	}
 	if err := RemoveWorktree("ws", "other"); err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("rm workstream: %v", err)
 	}
-	if err := Remove("ws"); err == nil || !strings.Contains(err.Error(), "session open in Voice OS") {
+	if err := Remove("ws"); err == nil || !strings.Contains(err.Error(), "session open in Chat") {
 		t.Errorf("rm project: %v", err)
 	}
 	if _, _, err := RenameWorktree(other, "renamed"); err == nil || !strings.Contains(err.Error(), want) {

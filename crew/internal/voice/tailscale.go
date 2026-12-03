@@ -162,7 +162,7 @@ func InspectTailscale() TailscaleStatus {
 		}
 	}
 	if st.Detail == "" && !st.Serving {
-		st.Detail = "ready, not serving Voice OS yet: crew server tailscale serve"
+		st.Detail = "ready, not serving Chat yet: crew server tailscale serve"
 	}
 	return st
 }

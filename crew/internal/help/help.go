@@ -32,7 +32,7 @@ type FlagInfo struct {
 
 var Root = CommandInfo{
 	Name:        "crew",
-	Description: "Workstreams for coding agents: each workstream (<project>/<workstream>) is one line of work with its own checkouts of the repos it needs, dev servers on stable ports, env bindings between repos, and Claude Code and editors launched in place. A project is only the name its workstreams are grouped under. Every command prints rows or --json. Bare crew starts crew's server when needed and opens its page — Set up (repos, projects, workstreams, machines, settings) and Voice OS — in the browser; with no terminal, over SSH or with --no-open it prints the link.",
+	Description: "Workstreams for coding agents: each workstream (<project>/<workstream>) is one line of work with its own checkouts of the repos it needs, dev servers on stable ports, env bindings between repos, and Claude Code and editors launched in place. A project is only the name its workstreams are grouped under. Every command prints rows or --json. Bare crew starts crew's server when needed and opens its page — Set up (repos, projects, workstreams, machines, settings) and Chat — in the browser; with no terminal, over SSH or with --no-open it prints the link.",
 	Usage:       "crew [--no-open]",
 	Subcommands: []CommandInfo{
 		{
@@ -72,7 +72,7 @@ var Root = CommandInfo{
 						{Name: "--no-smoke", Description: "Skip the smoke start"},
 						{Name: "--wait", Description: "Stay until every runner is done; exit 1 if anything is recorded"},
 					},
-					Notes: []string{"The names check and chat are reserved projects: check is where crew check project runs, and chat holds the folder workstreams Voice OS lists as plain sessions (crew chat add makes one under a random id)."},
+					Notes: []string{"The names check and chat are reserved projects: check is where crew check project runs, and chat holds the folder workstreams Chat lists as plain sessions (crew chat add makes one under a random id)."},
 					Examples: []string{
 						"crew add workstream store-front/main store-api store-app checkout-api",
 						"crew add workstream store-front/payments --like=store-front/main",
@@ -311,12 +311,12 @@ var Root = CommandInfo{
 		},
 		{
 			Name:        "chat",
-			Description: "Plain Claude sessions for Voice OS, the pre-8.0 spelling kept working: since 8.0 a chat is a folder workstream of the chat project (chat/<id>) — no repos, no crew orientation. crew add workstream <project>/<name> --dir=<folder> makes the same kind under a name of your choosing.",
+			Description: "Plain Claude sessions for Chat, the pre-8.0 spelling kept working: since 8.0 a chat is a folder workstream of the chat project (chat/<id>) — no repos, no crew orientation. crew add workstream <project>/<name> --dir=<folder> makes the same kind under a name of your choosing.",
 			Usage:       "crew chat add [--dir=<path>] [--name=<name>] | rm <id>",
 			Subcommands: []CommandInfo{
 				{
 					Name:         "add",
-					Description:  "A folder workstream chat/<id> under a random id, like crew add workstream chat/<id> --dir=<path> --name=<name>. Records a plain session in a folder that already exists (home when none is given; ~ is home) and prints its ref. Voice OS lists it within seconds; activate it there to start its Claude.",
+					Description:  "A folder workstream chat/<id> under a random id, like crew add workstream chat/<id> --dir=<path> --name=<name>. Records a plain session in a folder that already exists (home when none is given; ~ is home) and prints its ref. Chat lists it within seconds; activate it there to start its Claude.",
 					Usage:        "crew chat add [--dir=<path>] [--name=<name>]",
 					OutputFormat: "added\\tchat/<id>\\t<folder>",
 					Flags: []FlagInfo{
@@ -328,7 +328,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "rm",
-					Description:  "The same as crew rm workstream chat/<id>. Drops a plain session's record (chat/<id> or <id>). Its folder is never touched; Voice OS stops listing it.",
+					Description:  "The same as crew rm workstream chat/<id>. Drops a plain session's record (chat/<id> or <id>). Its folder is never touched; Chat stops listing it.",
 					Usage:        "crew chat rm <id>",
 					OutputFormat: "removed\\tchat/<id>\\t(the folder <folder> is untouched)",
 					Notes:        []string{"--json: the removed {\"id\",\"dir\",\"name\",\"created\"}."},
@@ -506,7 +506,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "proxy",
-					Description:  "The shared reverse proxy: whether its session is up and answering, what domain and port it was launched with, its status page URL, and whether HTTPS answers. The proxy also serves every hostname over HTTPS (default port 443) with a certificate from crew's own CA, one CA per domain, which can only vouch for that domain. trust prints the CA, its SHA-256 and the steps to trust it on a Mac, iPhone or Android — needed once per device, for example for the microphone in Voice OS; --install trusts it on this Mac. stop kills the proxy alone — worktrees keep running on their ports; crew dev restart <ref> --proxy brings the hostnames back.",
+					Description:  "The shared reverse proxy: whether its session is up and answering, what domain and port it was launched with, its status page URL, and whether HTTPS answers. The proxy also serves every hostname over HTTPS (default port 443) with a certificate from crew's own CA, one CA per domain, which can only vouch for that domain. trust prints the CA, its SHA-256 and the steps to trust it on a Mac, iPhone or Android — needed once per device, for example for the microphone in Chat; --install trusts it on this Mac. stop kills the proxy alone — worktrees keep running on their ports; crew dev restart <ref> --proxy brings the hostnames back.",
 					Usage:        "crew dev proxy [status|trust [--install]|stop]",
 					OutputFormat: "<up|up (not listening)|down>\\t<domain>\\t<port>\\t<status url>\\thttps <up|not listening|off>\\t<https port>",
 					Flags: []FlagInfo{
@@ -536,7 +536,7 @@ var Root = CommandInfo{
 		},
 		{
 			Name:         "rm",
-			Description:  "Remove a workstream, a repo from a workstream or from the pool, a binding or an override. Bare crew rm <project> removes a project with every workstream of it (stops dev servers, checkouts to the trash, the record); refused while a task of it runs or has its session open in Voice OS.",
+			Description:  "Remove a workstream, a repo from a workstream or from the pool, a binding or an override. Bare crew rm <project> removes a project with every workstream of it (stops dev servers, checkouts to the trash, the record); refused while a task of it runs or has its session open in Chat.",
 			Usage:        "crew rm <project> [--dry-run]",
 			OutputFormat: "Removed project: <project>",
 			Flags: []FlagInfo{
@@ -614,7 +614,7 @@ var Root = CommandInfo{
 			Subcommands: []CommandInfo{
 				{
 					Name:         "workstream",
-					Description:  "Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, while a task of it runs or has its session open in Voice OS, on a check target, and when the new name, a branch it would take or a task file under the new name already exists, or its own task file cannot be read. Local tasks that name it (sender, report) follow the new name once it is on record; on a main with machines listed, or a machine that is or was a remote, a warning says tasks on other machines are not updated: their reports go to the old name. A rename stopped after its record is finished by the next rename of it (refused, saying what is pending, while it cannot finish) or the hourly housekeeping sweep. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.",
+					Description:  "Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, while a task of it runs or has its session open in Chat, on a check target, and when the new name, a branch it would take or a task file under the new name already exists, or its own task file cannot be read. Local tasks that name it (sender, report) follow the new name once it is on record; on a main with machines listed, or a machine that is or was a remote, a warning says tasks on other machines are not updated: their reports go to the old name. A rename stopped after its record is finished by the next rename of it (refused, saying what is pending, while it cannot finish) or the hourly housekeeping sweep. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.",
 					Usage:        "crew rename workstream <project>/<workstream> <new-name>",
 					OutputFormat: "Renamed <project>/<workstream> → <project>/<new-name>",
 					Notes:        []string{"--json: {from, to, warnings: []}"},
@@ -754,7 +754,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "close",
-					Description:  "Finish a task (refused while it runs or Voice OS has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless handed and not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.",
+					Description:  "Finish a task (refused while it runs or Chat has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless handed and not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.",
 					Usage:        "crew task close <ref>#<n>",
 					OutputFormat: "Closed <ref>#<n>, the branches deleted and kept, and where it reported",
 					Notes:        []string{"--json: {task, deleted_branches, kept_branches, reported, undelivered}"},
@@ -962,7 +962,7 @@ var Root = CommandInfo{
 		},
 		{
 			Name:         "server",
-			Description:  "crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Voice OS, the web cockpit (with dictation) for the Claude Code sessions of every worktree. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads Voice OS from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Voice OS uses a Soniox key (speech-to-text for dictation): the page asks for it, crew server keys set takes it on stdin, and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set anthropic is still taken, for the parked announcer, and never asked for. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.",
+			Description:  "crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Chat, the web cockpit (with dictation) for the Claude Code sessions of every worktree. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads Voice OS from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat uses a Soniox key (speech-to-text for dictation): the page asks for it, crew server keys set takes it on stdin, and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set anthropic is still taken, for the parked announcer, and never asked for. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.",
 			Usage:        "crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]",
 			OutputFormat: "<up|up (not answering)|down>\\t<port>\\t<localhost url>\\t<proxy url>",
 			Notes: []string{
@@ -1172,7 +1172,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "phones",
-					Description:  "Phones that open Voice OS by a link of their own (~/.crew/voiceos/phones.json, which a running Voice OS watches). add makes the link once — only the key's sha256 is kept, so it is never shown again — and ls shows each phone with the device and the time Voice OS last saw it (~/.crew/voiceos/phones-seen.json). rm stops a phone's link at once.",
+					Description:  "Phones that open Chat by a link of their own (~/.crew/voiceos/phones.json, which a running Voice OS watches). add makes the link once — only the key's sha256 is kept, so it is never shown again — and ls shows each phone with the device and the time Voice OS last saw it (~/.crew/voiceos/phones-seen.json). rm stops a phone's link at once.",
 					Usage:        "crew server phones [ls] | add [--name=<name>] | rm <id>",
 					OutputFormat: "<id>\\t<name>\\t<created>\\t<device|->\\t<last_seen|->",
 					Examples:     []string{"crew server phones add", "crew server phones add --name=\"Work phone\" --json", "crew server phones", "crew server phones rm p3fa9c1"},
@@ -1187,7 +1187,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:         "add",
-							Description:  "Adds a phone and prints its link, <base>/phone/<key>, the one time it exists. The base is Voice OS on your tailnet when crew server tailscale serve shares it (HTTPS from anywhere), else the dev proxy when it answers for Voice OS under a name other devices resolve (the same network), else localhost (this machine only). A second line says which.",
+							Description:  "Adds a phone and prints its link, <base>/phone/<key>, the one time it exists. The base is Chat on your tailnet when crew server tailscale serve shares it (HTTPS from anywhere), else the dev proxy when it answers for Voice OS under a name other devices resolve (the same network), else localhost (this machine only). A second line says which.",
 							Usage:        "crew server phones add [--name=<name>] [--json]",
 							OutputFormat: "<link> / <name> (<id>) via <Tailscale|the dev proxy|localhost>: …",
 							Flags: []FlagInfo{
@@ -1201,7 +1201,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:        "rm",
-							Description: "Removes a phone; its link no longer opens Voice OS. An unknown id lists the ids there are.",
+							Description: "Removes a phone; its link no longer opens Chat. An unknown id lists the ids there are.",
 							Usage:       "crew server phones rm <id>",
 							Examples:    []string{"crew server phones rm p3fa9c1"},
 						},
@@ -1209,14 +1209,14 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "tailscale",
-					Description:  "Voice OS on your tailnet over HTTPS, so a phone link works from anywhere your phone is signed in to Tailscale. Uses the tailscale CLI (on PATH, or inside the Mac app). Optional — nothing else needs it.",
+					Description:  "Chat on your tailnet over HTTPS, so a phone link works from anywhere your phone is signed in to Tailscale. Uses the tailscale CLI (on PATH, or inside the Mac app). Optional — nothing else needs it.",
 					Usage:        "crew server tailscale [status] | serve | off",
 					OutputFormat: "<check>\\t<value>",
 					Examples:     []string{"crew server tailscale", "crew server tailscale serve", "crew server tailscale off"},
 					Subcommands: []CommandInfo{
 						{
 							Name:         "status",
-							Description:  "Whether Tailscale is installed, running and signed in, whether HTTPS certificates are on for the tailnet, and whether crew serves Voice OS there; detail names the first thing in the way in plain words.",
+							Description:  "Whether Tailscale is installed, running and signed in, whether HTTPS certificates are on for the tailnet, and whether crew serves Chat there; detail names the first thing in the way in plain words.",
 							Usage:        "crew server tailscale status [--json]",
 							OutputFormat: "<check>\\t<value>",
 							Notes:        []string{"--json: {\"installed\",\"running\",\"signed_in\",\"user\",\"host\",\"https\",\"serving\",\"url\",\"detail\"}."},
@@ -1232,7 +1232,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:         "off",
-							Description:  "Stops serving Voice OS on the tailnet (tailscale serve --https=443 off) and removes tailscale.json. With nothing recorded it leaves 443 alone.",
+							Description:  "Stops serving Chat on the tailnet (tailscale serve --https=443 off) and removes tailscale.json. With nothing recorded it leaves 443 alone.",
 							Usage:        "crew server tailscale off",
 							OutputFormat: "removed\\t<path>",
 							Examples:     []string{"crew server tailscale off"},
