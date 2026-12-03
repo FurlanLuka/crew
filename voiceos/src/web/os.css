@@ -453,6 +453,10 @@
 	color: var(--label-3);
 	font: 14.5px / 1.5 var(--sys);
 }
+/* A phone has room for the label alone; the commands are the same said ones. */
+.os-phone .os-dictation-hint {
+	display: none;
+}
 .os-icon-btn.os-mic.is-capturing {
 	background: var(--crit-fill);
 	color: var(--crit-text);
