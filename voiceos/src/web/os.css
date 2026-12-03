@@ -243,6 +243,10 @@
 	gap: 12px;
 	padding: 0 24px 18px;
 }
+/* The last request's caption gets its own room: the list or stream above ends clear of it. */
+.os-dock:has(> .os-turn) {
+	padding-top: 10px;
+}
 .os-dock .sheet {
 	max-height: 48vh;
 }
@@ -973,6 +977,9 @@
 	padding: 0 10px 10px;
 	gap: 8px;
 }
+.os-phone .os-dock:has(> .os-turn) {
+	padding-top: 8px;
+}
 .os-phone .os-composer {
 	padding: 6px;
 	gap: 6px;
@@ -1021,6 +1028,12 @@
 	border-radius: 24px 24px 0 0;
 	border-width: 1px 0 0;
 	animation: os-up 0.4s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+/* Above the message box it floats: rounded all round, the box and its voice button below it. */
+.os-phone .os-sheet-wrap[data-above="box"] .os-side {
+	margin: 0 8px;
+	border-width: 1px;
+	border-radius: 24px;
 }
 @keyframes os-up {
 	from {

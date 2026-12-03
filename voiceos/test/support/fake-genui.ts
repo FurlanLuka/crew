@@ -74,6 +74,8 @@ export interface FakeGenui {
 		sessionId: string,
 		news: { id: string; text: string; open?: { tool: string; args: Args } },
 	) => void;
+	// A spoken request and Voice OS's reply, as the caption above the box shows them.
+	sayTurn: (sessionId: string, heard: string, reply: string) => void;
 	// Ends the socket the way a dropped network does: the browser reconnects.
 	drop: (sessionId: string) => void;
 	// Ends the session on purpose, with the sentence the page shows.
@@ -628,6 +630,21 @@ export const startFakeGenui = ({
 				priority: 'normal',
 				openLabel: news.open ? 'Open it' : null,
 			});
+		},
+		sayTurn: (sessionId, heard, text) => {
+			const session = sessions.get(sessionId);
+
+			if (session) {
+				send(session, {
+					type: 'turn',
+					turnId: nextId('u'),
+					phase: 'idle',
+					heard,
+					reply: text,
+					via: 'transcript',
+					call: '',
+				});
+			}
 		},
 		drop: (sessionId) => sessions.get(sessionId)?.socket?.close(1011, 'dropped'),
 		end: (sessionId, reason) => {

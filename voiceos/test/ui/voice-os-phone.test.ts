@@ -48,8 +48,10 @@ describe('phone', () => {
 
 		await sheet.waitFor({ timeout: 5000 });
 		const sheetBox = await sheet.boundingBox();
+		const box = await bigCard(page).locator('.os-composer').boundingBox();
 
-		expect(sheetBox && Math.round(sheetBox.y + sheetBox.height)).toBe(844);
+		// From the bottom, as far as the message box: it stops just above it.
+		expect(sheetBox && box && Math.round(box.y - (sheetBox.y + sheetBox.height))).toBe(8);
 
 		await sheet.getByRole('button', { name: 'web logs' }).click();
 		const logs = page.getByRole('dialog', { name: 'web logs' });
@@ -90,6 +92,31 @@ describe('phone', () => {
 		// Back has run out: the next one leaves the tab, never bouncing back to a list.
 		await page.goBack();
 		await waitUntil(() => !new URL(page.url()).pathname.startsWith('/os'));
+		await context.close();
+	});
+
+	it('a bottom card stops above the message box: voice turns on and off with the card up', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
+		await page.getByRole('dialog', { name: 'Dev servers' }).waitFor({ timeout: 5000 });
+		const voice = bigCard(page).locator('.os-composer .os-voice');
+		const isOnTop = () =>
+			voice.evaluate((button) => {
+				const box = button.getBoundingClientRect();
+
+				return button.contains(
+					document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+				);
+			});
+
+		expect(await isOnTop()).toBe(true);
+		await voice.click();
+		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
+		expect(await page.getByRole('dialog', { name: 'Dev servers' }).isVisible()).toBe(true);
+		await voice.click();
+		await bigCard(page).locator('.os-voice[data-voice="off"]').waitFor({ timeout: 5000 });
 		await context.close();
 	});
 });

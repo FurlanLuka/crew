@@ -308,6 +308,60 @@ describe('words and voice', () => {
 		await waitForTitle(page, FRONT);
 		await context.close();
 	});
+
+	it("the last request's caption has its own room: the list above it ends clear, and so does a stream", async () => {
+		const { context, page } = await open('/os/tasks', { width: 1728, height: 700 });
+
+		await waitForTitle(page, 'All tasks');
+		h.genui.sayTurn(await sessionIdOf(page), 'is checkout retry done', 'Checkout retry is done.');
+		const caption = bigCard(page).locator('.os-turn');
+
+		await caption.waitFor({ timeout: 5000 });
+		const list = bigCard(page).locator('.os-list');
+
+		await list.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const [listBox, captionBox, lastBox] = await Promise.all([
+			list.boundingBox(),
+			caption.boundingBox(),
+			list.locator('> *').last().boundingBox(),
+		]);
+
+		expect(captionBox!.y - (listBox!.y + listBox!.height)).toBeGreaterThanOrEqual(8);
+		expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(captionBox!.y);
+
+		await page.goto(h.server.url(`/os/session/${FRONT}`));
+		await waitForTitle(page, FRONT);
+		h.genui.sayTurn(await sessionIdOf(page), 'is checkout retry done', 'Checkout retry is done.');
+		await caption.waitFor({ timeout: 5000 });
+		const stream = bigCard(page).locator('.os-stream');
+		const [streamBox, sessionCaption] = await Promise.all([
+			stream.boundingBox(),
+			caption.boundingBox(),
+		]);
+
+		expect(sessionCaption!.y).toBeGreaterThanOrEqual(streamBox!.y + streamBox!.height);
+		// The stream follows its end as the caption takes room: its last line stays in view.
+		await stream.evaluate(
+			(element) =>
+				new Promise<void>((resolve, reject) => {
+					const ends = () =>
+						element.lastElementChild!.getBoundingClientRect().bottom <=
+						element.getBoundingClientRect().bottom;
+					const started = Date.now();
+					const look = () =>
+						ends()
+							? resolve()
+							: Date.now() - started > 3000
+								? reject(new Error('the stream end is hidden'))
+								: requestAnimationFrame(look);
+
+					look();
+				}),
+		);
+		await context.close();
+	});
 });
 
 describe('side cards', () => {
