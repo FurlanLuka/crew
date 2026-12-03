@@ -5,6 +5,7 @@ import { Card } from './components/Card.js';
 import { ConnectionBanner } from './components/ConnectionBanner.js';
 import { VoiceOS } from './components/VoiceOS.js';
 import { Home } from './home/Home.js';
+import { OsTab } from './os/OsTab.js';
 import { Opening, isReducedMotion } from './home/Opening.js';
 import { IS_PHONE_LINK } from './phone.js';
 import { type Half, readAlwaysVoice, shouldOpenVoice, writeLastHalf } from './home/prefs.js';
@@ -12,6 +13,8 @@ import { VoiceMoment } from './home/VoiceMoment.js';
 import {
 	BOARD,
 	type SetupPage,
+	type Navigate,
+	type Route,
 	matchRoute,
 	toView,
 	toVoiceRoute,
@@ -24,6 +27,9 @@ import { useConnection } from './use-connection.js';
 // Read once: a fresh load of / is the only place the opening plays and "Always open Voice OS" applies.
 const FIRST_ROUTE = matchRoute(location.pathname, location.search);
 const isFreshHome = FIRST_ROUTE.half === 'home';
+// Coming back from the Voice OS tab mounts Chat and Set up again: the opening and "Always open Chat"
+// still belong to the first Home of the load only.
+const once = { hasOpened: !isFreshHome, isFreshLoad: isFreshHome };
 
 // How long a page waits for crew's server before it says so.
 const SLOW_CONNECT_MS = 1_000;
@@ -47,8 +53,13 @@ const useIsLate = (isWaiting: boolean, ms: number): boolean => {
 	return isLate;
 };
 
-const App = () => {
-	const { route, navigate } = useRoute();
+interface HalvesProps {
+	route: Exclude<Route, { half: 'os' }>;
+	navigate: Navigate;
+}
+
+// Home, Chat and Set up: the halves that read the page's State over its WebSocket.
+const Halves = ({ route, navigate }: HalvesProps) => {
 	const { state, status, send, dispatch, sendBinary, dictationFeed } = useConnection();
 	// The "Voice OS" wordmark moment, played going into Voice OS.
 	const [isMomentShown, setIsMomentShown] = useState(false);
@@ -128,24 +139,27 @@ const App = () => {
 
 	// crew's title opens a fresh load of / once: leaving Home, or its fade ending, is the end of it,
 	// so the crew mark never plays it again until the next reload.
-	const [hasOpened, setHasOpened] = useState(!isFreshHome);
+	const [hasOpened, setHasOpened] = useState(once.hasOpened);
 	const isOpening = route.half === 'home' && !hasOpened;
-	const endOpening = useCallback(() => setHasOpened(true), []);
+	const endOpening = useCallback(() => {
+		once.hasOpened = true;
+		setHasOpened(true);
+	}, []);
 
 	useEffect(() => {
 		if (route.half !== 'home') {
+			once.hasOpened = true;
 			setHasOpened(true);
 		}
 	}, [route.half]);
 	const isSlowToConnect = useIsLate(state === null, SLOW_CONNECT_MS);
 
 	// Only the first Home of a fresh load of / may be replaced: the crew mark always shows Home.
-	const isFreshLoad = useRef(isFreshHome);
 	const openVoiceIfAlways = useCallback(
 		(isFirstRun: boolean) => {
-			const isFresh = isFreshLoad.current;
+			const isFresh = once.isFreshLoad;
 
-			isFreshLoad.current = false;
+			once.isFreshLoad = false;
 
 			if (
 				state &&
@@ -163,6 +177,12 @@ const App = () => {
 
 			if (half === 'setup') {
 				navigate({ half: 'setup', machine: LOCAL_MACHINE, page: BOARD });
+
+				return;
+			}
+
+			if (half === 'os') {
+				navigate({ half: 'os', screen: null });
 
 				return;
 			}
@@ -273,6 +293,18 @@ const App = () => {
 			)}
 			{isOpening && <Opening isHeld={state === null} onDone={endOpening} />}
 		</>
+	);
+};
+
+const App = () => {
+	const { route, navigate } = useRoute();
+	const goHome = useCallback(() => navigate({ half: 'home' }), [navigate]);
+
+	// The Voice OS tab reads only the chat API: it never opens the page's WebSocket.
+	return route.half === 'os' ? (
+		<OsTab screen={route.screen} onHome={goHome} />
+	) : (
+		<Halves route={route} navigate={navigate} />
 	);
 };
 

@@ -3,7 +3,7 @@
 const ALWAYS_VOICE_KEY = 'crew.alwaysVoice';
 const LAST_HALF_KEY = 'crew.lastHalf';
 
-export type Half = 'voice' | 'setup';
+export type Half = 'voice' | 'setup' | 'os';
 
 const read = (key: string): string | null => {
 	try {
@@ -25,7 +25,11 @@ export const readAlwaysVoice = (): boolean => read(ALWAYS_VOICE_KEY) === '1';
 
 export const writeAlwaysVoice = (isOn: boolean): void => write(ALWAYS_VOICE_KEY, isOn ? '1' : '0');
 
-export const readLastHalf = (): Half => (read(LAST_HALF_KEY) === 'setup' ? 'setup' : 'voice');
+export const readLastHalf = (): Half => {
+	const last = read(LAST_HALF_KEY);
+
+	return last === 'setup' || last === 'os' ? last : 'voice';
+};
 
 export const writeLastHalf = (half: Half): void => write(LAST_HALF_KEY, half);
 

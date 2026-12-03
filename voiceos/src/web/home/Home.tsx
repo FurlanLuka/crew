@@ -1,4 +1,4 @@
-// Home: the crew wordmark and two frosted cards, Voice OS and Set up. The last choice is outlined
+// Home: the crew wordmark and three frosted cards, Chat, Set up and Voice OS. The last choice is outlined
 // and focused, so Enter goes straight in. On a first run Home is the first run instead.
 import { useEffect, useRef, useState } from 'react';
 import { listActiveRefs } from '../../shared/active.js';
@@ -107,10 +107,13 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 	const last = readLastHalf();
 	const voiceRef = useRef<HTMLButtonElement | null>(null);
 	const setupRef = useRef<HTMLButtonElement | null>(null);
+	const osRef = useRef<HTMLButtonElement | null>(null);
 	const [isAlwaysVoice, setIsAlwaysVoice] = useState(readAlwaysVoice);
 
 	useEffect(() => {
-		(last === 'setup' ? setupRef : voiceRef).current?.focus({ preventScroll: true });
+		(last === 'setup' ? setupRef : last === 'os' ? osRef : voiceRef).current?.focus({
+			preventScroll: true,
+		});
 	}, [last]);
 
 	return (
@@ -159,6 +162,26 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 						<b>Set up</b>
 						<span>Repos, workstreams and machines, with Claude to help.</span>
 						<small>{setupMeta}</small>
+					</button>
+					<button
+						ref={osRef}
+						type="button"
+						className={`launch-choice ${last === 'os' ? 'last' : ''}`}
+						onClick={() => onPick('os')}
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.5"
+							aria-hidden="true"
+						>
+							<rect x="3" y="5" width="13" height="14" rx="2" />
+							<path d="M19 7v10M22 9v6" />
+						</svg>
+						<b>Voice OS</b>
+						<span>One session at a time, with its servers, tasks and tools beside it.</span>
+						<small>{describeVoiceMeta(state)}</small>
 					</button>
 				</div>
 				<label className="launch-skip">

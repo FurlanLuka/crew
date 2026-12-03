@@ -46,7 +46,7 @@
 	display: grid;
 	justify-items: center;
 	gap: 36px;
-	width: min(680px, 100%);
+	width: min(960px, 100%);
 }
 .home-title {
 	display: grid;
@@ -62,7 +62,7 @@
 }
 .launch-choices {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: repeat(3, 1fr);
 	gap: 14px;
 	width: 100%;
 }
