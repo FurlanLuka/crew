@@ -1218,6 +1218,52 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
+	it('another session opened mid-dictation → ptt_cancel; its words land in neither box', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page, client } = await openMicTab();
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+		gateway.send(client, { type: 'dictation_words', text: 'for the store front' });
+		await page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value ===
+				'for the store front',
+		);
+
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
+		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 1);
+		await page.getByRole('button', { name: 'Dictate' }).waitFor({ timeout: 5000 });
+		expect(await page.locator('.dictation-clock').count()).toBe(0);
+		expect(await page.locator('footer textarea').inputValue()).toBe('');
+
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		await Bun.sleep(200);
+		expect(await page.locator('footer textarea').inputValue()).toBe('');
+		await context.close();
+	}, 20_000);
+
+	it('another session opened after Done, its words still finalizing → ptt_cancel too', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page, client } = await openMicTab();
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+		gateway.send(client, { type: 'dictation_words', text: 'still finalizing' });
+		await page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value ===
+				'still finalizing',
+		);
+		await page.getByRole('button', { name: 'Done', exact: true }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
+
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
+		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 1);
+		expect(await page.locator('footer textarea').inputValue()).toBe('');
+		await context.close();
+	}, 20_000);
+
 	it('words typed with no session on screen → they stay, and the page says to open one', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const { context, page, client } = await openMicTab();

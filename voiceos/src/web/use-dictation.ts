@@ -17,6 +17,8 @@ const SETTLE_MAX_MS = 10_000;
 
 interface UseDictationParams {
 	state: State;
+	// readDictationScreen of the view: a dictation belongs to the screen it started on.
+	screen: string;
 	isConnected: boolean;
 	feed: DictationFeed;
 	send: (message: ClientMessage) => void;
@@ -25,6 +27,7 @@ interface UseDictationParams {
 
 export const useDictation = ({
 	state,
+	screen,
 	isConnected,
 	feed,
 	send,
@@ -35,6 +38,8 @@ export const useDictation = ({
 	const isPressedRef = useRef(false);
 	// Mirrors isSettling for the unmount clean-up, which sees only the first render's values.
 	const isSettlingRef = useRef(false);
+	// The screen the dictation started on; null while none is under way.
+	const startedOnRef = useRef<string | null>(null);
 	const [micStatus, setMicStatus] = useState<MicStatus>('idle');
 	const [startedAt, setStartedAt] = useState<number | null>(null);
 	// Done was pressed: the words heard so far stay until the final ones come back.
@@ -43,7 +48,7 @@ export const useDictation = ({
 	const isDictating = startedAt !== null;
 	const isAvailable = canDictate(state);
 	const hasLiveWords = Boolean(feed.words);
-	const { error, dismissError } = feed;
+	const { error, dismissError, takeKept } = feed;
 
 	isSettlingRef.current = isSettling;
 
@@ -54,6 +59,7 @@ export const useDictation = ({
 
 	const reset = useCallback(() => {
 		isPressedRef.current = false;
+		startedOnRef.current = null;
 		letGo();
 		setStartedAt(null);
 		setIsDiscardArmed(false);
@@ -91,6 +97,7 @@ export const useDictation = ({
 		}
 
 		isPressedRef.current = true;
+		startedOnRef.current = screen;
 		setIsSettling(false);
 		dismissError();
 		// The mic opens first, in this same turn: iOS asks for it and starts its audio only inside the
@@ -134,7 +141,7 @@ export const useDictation = ({
 		microphone.press(() => send({ type: 'ptt_start', sampleRate }));
 		setMicStatus('live');
 		setStartedAt(Date.now());
-	}, [send, sendBinary, letGo, dismissError]);
+	}, [screen, send, sendBinary, letGo, dismissError]);
 
 	const stop = useCallback(() => {
 		if (!isPressedRef.current) {
@@ -192,6 +199,24 @@ export const useDictation = ({
 		return () => clearTimeout(timer);
 	}, [isSettling, hasLiveWords]);
 
+	// Another screen: the dictation was for the box it left. Cancelled, Done or not, so its words
+	// land nowhere — never in the box now on screen.
+	useEffect(() => {
+		const startedOn = startedOnRef.current;
+
+		if (startedOn === null || startedOn === screen) {
+			return;
+		}
+
+		if (isPressedRef.current || isSettlingRef.current || micRef.current) {
+			clientLog('info', 'mic', 'dictation cancelled', { reason: 'the screen changed' });
+			send({ type: 'ptt_cancel' });
+			takeKept();
+		}
+
+		reset();
+	}, [screen, send, takeKept, reset]);
+
 	// A tab that drops loses its dictation on the server: this page only has to stop recording.
 	useEffect(() => {
 		if (!isConnected && (isDictating || micRef.current)) {
@@ -207,7 +232,7 @@ export const useDictation = ({
 		// Only this tab's dictation's words ever reach it.
 		liveWords: isDictating || isSettling ? feed.words : null,
 		kept: feed.kept,
-		takeKept: feed.takeKept,
+		takeKept,
 		error,
 		dismissError,
 		isDiscardArmed,

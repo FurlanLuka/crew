@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { appendDictation, formatElapsed, readDictatingField } from './dictation.js';
+import {
+	appendDictation,
+	formatElapsed,
+	readDictatingField,
+	readDictationScreen,
+} from './dictation.js';
 
 describe('appendDictation', () => {
 	it('an empty box → the words exactly as heard', () =>
@@ -25,5 +30,17 @@ describe('formatElapsed', () => {
 	it('minutes and seconds', () => {
 		expect(formatElapsed(0)).toBe('0:00');
 		expect(formatElapsed(75_400)).toBe('1:15');
+	});
+});
+
+describe('readDictationScreen', () => {
+	it('another session → another screen; the same one opened from Active → the same', () => {
+		const store = readDictationScreen({ kind: 'session', ref: 'store-front/main' });
+
+		expect(readDictationScreen({ kind: 'session', ref: 'checkout-api/main' })).not.toBe(store);
+		expect(readDictationScreen({ kind: 'session', ref: 'store-front/main', from: 'active' })).toBe(
+			store,
+		);
+		expect(readDictationScreen({ kind: 'active' })).not.toBe(store);
 	});
 });

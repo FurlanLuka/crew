@@ -163,7 +163,9 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
   `ptt_stop` and Discard `ptt_cancel` (a second click once words were heard), and the kept words are
   appended to the box (`web/dictation.ts`, `appendDictation`) once: `use-connection.ts` keeps them
   in its `DictationFeed` until the box takes them (`takeKept`), so a box mounted later never gets
-  them again. Leaving the page mid-dictation sends `ptt_cancel`. Without a Soniox key the mic is
+  them again. Leaving the page mid-dictation sends `ptt_cancel`, and so does moving to another
+  screen (`readDictationScreen`): a dictation belongs to the box it started in, Done or not, and its
+  words land nowhere else. Without a Soniox key the mic is
   disabled and a notice points at Settings, whose only key is Soniox's.
 - **Spoken tags stay.** Every message a session writes for the developer opens with
   `<spoken>…</spoken>` (`<spoken asks>` for a question), as `sessions/voice-context.ts` tells it;

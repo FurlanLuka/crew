@@ -9,6 +9,7 @@ import { isInDialog } from '../in-dialog.js';
 import type { Dispatch } from '../types.js';
 import type { ConnectionStatus, DictationFeed } from '../use-connection.js';
 import { IS_PHONE, IS_PHONE_LINK, shouldShowInstall } from '../phone.js';
+import { readDictationScreen } from '../dictation.js';
 import { useDictation } from '../use-dictation.js';
 import { readParentView } from '../workstream.js';
 import { Activate } from './Activate.js';
@@ -100,6 +101,7 @@ export const VoiceOS = ({
 	const dispatch: Dispatch = (action) => send({ type: 'action', action });
 	const dictation = useDictation({
 		state,
+		screen: readDictationScreen(state.view),
 		isConnected,
 		feed: dictationFeed,
 		send,

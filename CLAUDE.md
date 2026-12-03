@@ -456,8 +456,8 @@ until it restarts.
   two tabs never see each other's), `ptt_stop` sends the final words to that tab alone as
   `dictation_kept`, appended to its box verbatim once (`web/dictation.ts`, `appendDictation`;
   `web/use-connection.ts` `DictationFeed.takeKept`; `web/use-dictation.ts`) — nothing heard is
-  ever sent to a session; `ptt_cancel` throws it away, and leaving the page mid-dictation sends
-  it, and after Done it also drops the dictation still finalizing. A `dictation_error` shows
+  ever sent to a session; `ptt_cancel` throws it away, and leaving the page or the screen
+  (`readDictationScreen`: a dictation belongs to the box it started in) mid-dictation sends it, and after Done it also drops the dictation still finalizing. A `dictation_error` shows
   beside the box and ends the dictation; a gateway `error` is only logged.
   Its one key lives in `~/.config/crew-voiceos/soniox.key` (0600), never in the environment
   (`KeyNames` is Soniox alone; `crew server keys set anthropic` still saves `anthropic.key`, which

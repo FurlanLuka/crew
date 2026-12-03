@@ -285,7 +285,8 @@ throws them away (it asks once more when there are words). Each dictation opens 
 itself and lets it go after. Only the tab you dictate in sees the words, live or kept: another tab
 or device never shows them. Words you kept land in the box once; coming back to the box later does
 not bring them again. If the dictation cannot run (no key, Soniox failed), the reason shows beside
-the box and the dictation ends; leaving the page mid-dictation throws it away. Soniox works out
+the box and the dictation ends; leaving the page, or opening another screen, mid-dictation throws it
+away, even after Done: a dictation belongs to the box you started it in. Soniox works out
 which language you are speaking, and you can mix languages within a sentence.
 
 Dictation needs the Soniox key (see [First run](#first-run)) and the microphone, which browsers give
