@@ -221,6 +221,20 @@ describe('the session pane’s actions, run', () => {
 		expect(stale.acts).toEqual([]);
 	});
 
+	it('Deny said alone → no reason sent; said with one → only the person’s words, never a model’s', async () => {
+		const deny = byId(withAsk(permission), 'deny');
+		const plain = await click(deny, { given: { message: 'Deny.' } });
+		const withReason = await click(deny, { given: { message: 'use pnpm instead' } });
+
+		expect(deny.params?.message).toMatchObject({ type: 'text', verbatim: true });
+		expect(plain.acts[0]?.body).toEqual({ kind: 'permission', decision: 'deny' });
+		expect(withReason.acts[0]?.body).toEqual({
+			kind: 'permission',
+			decision: 'deny',
+			message: 'use pnpm instead',
+		});
+	});
+
 	it('Always allow, a held command and a secret ask for a yes first; Allow once does not', () => {
 		const command = {
 			id: 'co',

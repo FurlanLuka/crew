@@ -11,6 +11,7 @@ import {
 	decideDenial,
 	decideQueued,
 	type MUTATIONS,
+	reasonOf,
 	sendWords,
 	serversLifecycle,
 	taskVerb,
@@ -78,6 +79,17 @@ describe('the mutations', () => {
 			{ method: 'POST', path: '/sessions/vm1%3Aa%2Fmain%232/send', body: { text: 'hi' } },
 		]);
 	});
+
+	it.each([
+		['Deny.', 'Deny Bash for A', null],
+		['deny bash', 'Deny Bash for A', null],
+		['', 'Deny Bash for A', null],
+		[undefined, 'Deny Bash for A', null],
+		['Deny, use pnpm instead.', 'Deny Bash for A', 'Deny, use pnpm instead.'],
+		[' no ', undefined, 'no'],
+	])('reasonOf(%j, %j) → %j', (message, label, reason) =>
+		expect(reasonOf(message, label)).toBe(reason),
+	);
 
 	it('a permission answer and a question answer → the ask’s answer body', async () => {
 		const denied = runOf(answerAsk, {

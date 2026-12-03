@@ -85,6 +85,17 @@ export const markShown = (id: string): string => `${SHOWN_MARK}${id}`;
 export const isShownElse = (shown: string | undefined, bound: string): MutationResult | null =>
 	shown?.startsWith(SHOWN_MARK) && shown.slice(SHOWN_MARK.length) !== bound ? CHANGED : null;
 
+const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+// The reason a refusal carries: a verbatim param copies the request whole, so "Deny." alone would
+// arrive as the reason. Words that only repeat the action's label are dropped; anything more stays.
+export const reasonOf = (message: string | undefined, label = ''): string | null => {
+	const text = message?.trim() ?? '';
+	const own = new Set(wordsOf(label));
+
+	return wordsOf(text).some((word) => !own.has(word)) ? text : null;
+};
+
 interface QuestionFields {
 	kind: string;
 	askId: string;
@@ -124,6 +135,8 @@ export const answerAsk = defineMutation({
 		shown: z.string().optional(),
 		// And the question it showed, for a question.
 		shownQuestion: z.string().optional(),
+		// The action's own label: a reason made only of its words is no reason.
+		words: z.string().optional(),
 	}),
 	run: async ({ fields, api }) => {
 		const refusal =
@@ -135,7 +148,8 @@ export const answerAsk = defineMutation({
 			return refusal;
 		}
 
-		const message = fields.message?.trim() ? { message: fields.message.trim() } : {};
+		const reason = reasonOf(fields.message, fields.words);
+		const message = reason ? { message: reason } : {};
 		const body = (() => {
 			switch (fields.kind) {
 				case 'permission':

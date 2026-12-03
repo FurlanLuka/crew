@@ -125,6 +125,12 @@ export const describeSession = (data: SessionPaneData) => {
 // Voice leaves it empty, and the action's own id decides.
 const SHOWN = { shown: param.text('Leave empty') };
 
+// A reason is the person's own words, copied, never written by a model: a plain "deny" said alone
+// is no reason, and the mutation drops it (reasonOf).
+const reasonParam = (description: string) => ({
+	message: param.text(`${description}, in the person's own words`, { verbatim: true }),
+});
+
 const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 	const base = { askId: ask.id, label, kind: ask.kind };
 	const answer = (
@@ -154,10 +160,8 @@ const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 				answer(
 					'deny',
 					`Deny ${ask.toolName} for ${label}`,
-					{ decision: 'deny' },
-					{
-						params: { message: param.text('Why it was denied, when said') },
-					},
+					{ decision: 'deny', words: `Deny ${ask.toolName} for ${label}` },
+					{ params: reasonParam('Why it was denied') },
 				),
 			];
 		case 'plan':
@@ -166,10 +170,8 @@ const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 				answer(
 					'reject_plan',
 					`Reject ${label}'s plan`,
-					{ isApproved: false },
-					{
-						params: { message: param.text('What to change, when said') },
-					},
+					{ isApproved: false, words: `Reject ${label}'s plan` },
+					{ params: reasonParam('What to change') },
 				),
 			];
 		case 'question': {
@@ -217,12 +219,10 @@ const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 				answer(
 					'refuse',
 					`Say no to ${label}`,
-					{ isApproved: false },
+					{ isApproved: false, words: `Say no to ${label}` },
 					{
 						hint: ASK_KIND_WORDS[ask.kind],
-						...(ask.kind === 'redirect'
-							? { params: { message: param.text('Why not, when said') } }
-							: {}),
+						...(ask.kind === 'redirect' ? { params: reasonParam('Why not') } : {}),
 					},
 				),
 			];
