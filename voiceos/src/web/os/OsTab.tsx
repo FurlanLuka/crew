@@ -3,6 +3,7 @@
 // Back. Its data comes only through the chat API (client.ts); never the page's State or WebSocket.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../components/Card.js';
+import { countOf } from '../count.js';
 import { IS_PHONE } from '../phone.js';
 import { type ActResult, createOsClient } from './client.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
@@ -225,7 +226,7 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 								onClick={() => actions.toggleSide({ kind: 'needs' })}
 							>
 								<span className="dot ask" />
-								{needs.length} {needs.length === 1 ? 'needs' : 'need'} you
+								{countOf(needs.length, 'needs', 'need')} you
 							</button>
 						)}
 						{!IS_PHONE && (

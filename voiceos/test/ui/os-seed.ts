@@ -30,16 +30,24 @@ const task = (n: number, title: string, overrides: Partial<TaskInfo> = {}): Task
 // Ten minutes ago: a running tool's clock reads like a real one.
 let at = Date.now() - 10 * 60_000;
 
-const line = (kind: 'user' | 'text', text: string): StreamItem => {
+const nextAt = (): number => {
 	at += 1;
 
-	return { id: `s${at}`, at, kind, text };
+	return at;
+};
+
+const line = (kind: 'user' | 'text', text: string, from?: string): StreamItem => {
+	const id = nextAt();
+
+	return kind === 'user' && from
+		? { id: `s${id}`, at: id, kind, text, from }
+		: { id: `s${id}`, at: id, kind, text };
 };
 
 const tool = (name: string, summary: string, toolUseId?: string): StreamItem => {
-	at += 1;
+	const id = nextAt();
 
-	return { id: `s${at}`, at, kind: 'tool', name, summary, ...(toolUseId ? { toolUseId } : {}) };
+	return { id: `s${id}`, at: id, kind: 'tool', name, summary, ...(toolUseId ? { toolUseId } : {}) };
 };
 
 const FRONT_STREAM: StreamItem[] = [
@@ -54,7 +62,7 @@ const FRONT_STREAM: StreamItem[] = [
 	tool('Write', 'Write src/cart/useCheckout.ts'),
 	{
 		id: 'diff-1',
-		at: (at += 1),
+		at: nextAt(),
 		kind: 'diff',
 		filePath: 'src/cart/useCheckout.ts',
 		lines: [
@@ -85,13 +93,11 @@ const SIGNALS_STREAM: StreamItem[] = [
 ];
 
 const CHECKOUT_STREAM: StreamItem[] = [
-	{
-		...line(
-			'user',
-			'write tests for the checkout retry: card declines, timeouts, and the three-retry limit',
-		),
-		from: FRONT,
-	},
+	line(
+		'user',
+		'write tests for the checkout retry: card declines, timeouts, and the three-retry limit',
+		FRONT,
+	),
 	tool('Read', 'Read src/cart/useCheckout.ts'),
 	tool('Write', 'Write src/cart/useCheckout.test.ts'),
 	tool('Bash', 'Bash pnpm test useCheckout'),

@@ -349,7 +349,7 @@
 	padding: 0;
 	border-radius: 10px;
 }
-.os-send svg {
+.os .os-send svg {
 	width: 15px;
 	height: 15px;
 	fill: none;
@@ -708,7 +708,7 @@
 	align-items: center;
 	gap: 7px;
 }
-.os-mini-title b {
+.os .os-mini-title b {
 	font-size: 13px;
 	font-weight: 600;
 	overflow: hidden;
@@ -807,7 +807,7 @@
 	width: 118px;
 	animation: none;
 }
-.os-phone .os-mini-frame {
+.os.os-phone .os-mini-frame {
 	width: 118px;
 	height: 74px;
 	border-radius: 12px;
