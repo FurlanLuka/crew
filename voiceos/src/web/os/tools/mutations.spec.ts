@@ -138,7 +138,12 @@ describe('the mutations', () => {
 			decision: 'allow',
 			shown: 'shown:a1',
 		});
-		const denial = runOf(decideDenial, { denialId: 'd2', label: 'A', verb: 'allow', shown: 'shown:d1' });
+		const denial = runOf(decideDenial, {
+			denialId: 'd2',
+			label: 'A',
+			verb: 'allow',
+			shown: 'shown:d1',
+		});
 
 		expect(await stale.result).toEqual({
 			status: 'conflict',

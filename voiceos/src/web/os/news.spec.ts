@@ -17,7 +17,11 @@ const viewOf = (...groups: { tool: string; ref: string }[][]): WorkspaceView =>
 		groups: groups.map((panes, index) => ({
 			id: `g${index}`,
 			title: '',
-			panes: panes.map((pane, at) => ({ id: `p${index}${at}`, tool: pane.tool, args: { ref: pane.ref } })),
+			panes: panes.map((pane, at) => ({
+				id: `p${index}${at}`,
+				tool: pane.tool,
+				args: { ref: pane.ref },
+			})),
 		})),
 	}) as unknown as WorkspaceView;
 
@@ -36,7 +40,11 @@ describe('news ids', () => {
 
 describe('listOpenNewsToasts', () => {
 	it('news of the session that is the big card → dismissed; of one parked or elsewhere → kept', () => {
-		const toasts = [news('chat/ab12', 'open'), news('checkout/main', 'parked'), news('signals/main', 'off')];
+		const toasts = [
+			news('chat/ab12', 'open'),
+			news('checkout/main', 'parked'),
+			news('signals/main', 'off'),
+		];
 		const view = viewOf(
 			[
 				{ tool: 'session', ref: 'chat/ab12' },
