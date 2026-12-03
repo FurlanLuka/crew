@@ -17,8 +17,6 @@ export interface NeedRow {
 	sub: string;
 	at: number;
 	screen: SessionScreen;
-	// A failing server opens its workstream's servers card, where Fix is.
-	side?: 'servers';
 }
 
 interface NeedsParams {
@@ -78,7 +76,6 @@ export const listNeeds = ({
 				sub: `${workstream.label} · dev server`,
 				at: Number.MAX_SAFE_INTEGER,
 				screen: { kind: 'session', ref: workstream.ref },
-				side: 'servers',
 			}),
 		),
 	);

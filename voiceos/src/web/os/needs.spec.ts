@@ -45,7 +45,6 @@ describe('listNeeds', () => {
 			['Run pnpm add @stripe/stripe-js?', 'store-front/main · permission'],
 			['worker died · EADDRINUSE', 'signals/wrk1 · dev server'],
 		]);
-		expect(rows.at(-1)?.side).toBe('servers');
 	});
 
 	it('a secret goes to the session that holds it; a task with an ask is listed once', () => {

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { stateOfTask, toneOfTask } from './look.js';
 import { useOverview, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
+import { useTurnGuard } from './use-turn-guard.js';
 import { openTasksOf, type TasksPaneData } from './tools/side-tools.js';
 
 export const TasksCard = ({
@@ -14,6 +15,7 @@ export const TasksCard = ({
 }: ToolViewProps<TasksPaneData, { workstream: string }>) => {
 	const overview = useOverview();
 	const { run } = usePane();
+	const guard = useTurnGuard();
 	const [title, setTitle] = useState<string | null>(null);
 	const { label } = loaded;
 	// Only what it follows live is reported: a report becomes the pane's data, so one built from that
@@ -35,7 +37,7 @@ export const TasksCard = ({
 		const words = title?.trim();
 
 		if (words) {
-			run('new_task', { title: words });
+			guard.hold('new_task', () => run('new_task', { title: words }));
 			setTitle(null);
 		}
 	};
@@ -83,7 +85,11 @@ export const TasksCard = ({
 						/>
 					</label>
 					<div className="os-btns">
-						<button type="submit" className="btn sm primary" disabled={!title.trim()}>
+						<button
+							type="submit"
+							className="btn sm primary"
+							disabled={!title.trim() || guard.isHeld('new_task')}
+						>
 							Add task
 						</button>
 						<button type="button" className="btn sm ghost" onClick={() => setTitle(null)}>

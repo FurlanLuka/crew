@@ -5,6 +5,7 @@ import { usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
 import type { ToolsPaneData } from './tools/side-tools.js';
 import { useResource } from './use-os.js';
+import { useTurnGuard } from './use-turn-guard.js';
 
 export const ToolsCard = ({
 	data: loaded,
@@ -12,6 +13,7 @@ export const ToolsCard = ({
 }: ToolViewProps<ToolsPaneData, { workstream: string }>) => {
 	const entry = useResource({ kind: 'tools' });
 	const { run } = usePane();
+	const guard = useTurnGuard();
 	const live = entry?.data;
 	const tools = live?.tools ?? loaded.tools;
 
@@ -30,7 +32,12 @@ export const ToolsCard = ({
 				<div key={tool.id} className="os-item">
 					<div className="os-row">
 						<b className="os-grow">{tool.name}</b>
-						<button type="button" className="btn sm" onClick={() => run(`run:${tool.id}`)}>
+						<button
+							type="button"
+							className="btn sm"
+							disabled={guard.isHeld(tool.id)}
+							onClick={() => guard.hold(tool.id, () => run(`run:${tool.id}`))}
+						>
 							Run
 						</button>
 					</div>

@@ -1,13 +1,7 @@
 // The Voice OS tab draws the page's own stream lines and ask sheets; they speak the page's State
 // types and dispatch its Actions. Here, pure: the chat API's shapes become those types, and an Action
 // a sheet dispatches becomes the API request that does the same.
-import type {
-	ApiAsk,
-	ApiSession,
-	ApiSessionRuns,
-	ApiStreamItem,
-	AnswerBody,
-} from '../../api/schema.js';
+import type { ApiAsk, ApiSession, ApiSessionRuns, ApiStreamItem } from '../../api/schema.js';
 import type {
 	Action,
 	AsideStatus,
@@ -115,61 +109,19 @@ export const activateRequest = (ref: string): ApiRequest => ({
 	path: `${sessionPath(ref)}/activate`,
 });
 
-const answer = (askId: string, body: AnswerBody): ApiRequest => ({
+// Words for a session: the message box's, the context meter's /compact and /clear, and a send.
+export const sendRequest = (ref: string, text: string): ApiRequest => ({
 	method: 'POST',
-	path: `/asks/${part(askId)}/answer`,
-	body,
+	path: `${sessionPath(ref)}/send`,
+	body: { text },
 });
 
-// null: an Action this tab has no API for; it is never dispatched from the sheets it draws.
+// What the sheets and chips dispatch that is not a pane action (tools/dispatch.ts has those): the
+// box's own words, the model, the mode, a file taken back. null for anything else.
 export const toApiRequest = (action: Action): ApiRequest | null => {
 	switch (action.type) {
-		case 'answer_permission':
-			return answer(action.askId, {
-				kind: 'permission',
-				decision: action.decision,
-				...(action.message ? { message: action.message } : {}),
-			});
-		case 'answer_question':
-			return answer(action.askId, { kind: 'question', answers: action.answers });
-		case 'decline_question':
-			return answer(action.askId, { kind: 'question', decline: true });
-		case 'answer_plan':
-			return answer(action.askId, {
-				kind: 'plan',
-				isApproved: action.isApproved,
-				...(action.message ? { message: action.message } : {}),
-			});
-		case 'answer_command':
-			return answer(action.askId, { kind: 'command', isApproved: action.isApproved });
-		case 'answer_redirect':
-			return answer(action.askId, {
-				kind: 'redirect',
-				isApproved: action.isApproved,
-				...(action.message ? { message: action.message } : {}),
-			});
-		case 'answer_peer':
-			return answer(action.askId, { kind: 'secret', isApproved: action.isApproved });
-		case 'allow_denied':
-			return { method: 'POST', path: `/denials/${part(action.denialId)}/allow` };
-		case 'dismiss_denial':
-			return { method: 'POST', path: `/denials/${part(action.denialId)}/dismiss` };
-		case 'promote_queued':
-			return {
-				method: 'POST',
-				path: `${sessionPath(action.ref)}/queue/${part(action.queuedId)}/send-now`,
-			};
-		case 'cancel_queued':
-			return {
-				method: 'DELETE',
-				path: `${sessionPath(action.ref)}/queue/${part(action.queuedId)}`,
-			};
 		case 'send':
-			return {
-				method: 'POST',
-				path: `${sessionPath(action.ref)}/send`,
-				body: { text: action.text },
-			};
+			return sendRequest(action.ref, action.text);
 		case 'set_model':
 			return {
 				method: 'POST',
@@ -187,10 +139,6 @@ export const toApiRequest = (action: Action): ApiRequest | null => {
 				method: 'DELETE',
 				path: `${sessionPath(action.ref)}/attachments/${part(action.id)}`,
 			};
-		case 'interrupt':
-			return { method: 'POST', path: `${sessionPath(action.ref)}/interrupt` };
-		case 'activate':
-			return activateRequest(action.ref);
 		default:
 			return null;
 	}

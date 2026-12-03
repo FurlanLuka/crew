@@ -11,6 +11,7 @@ import {
 	fixServerRequest,
 	part,
 	serversRequest,
+	sendRequest,
 	sessionPath,
 	taskCreateRequest,
 	taskRequest,
@@ -38,11 +39,7 @@ export const sendWords = defineMutation({
 	name: 'send-words',
 	fields: z.object({ ref, label: z.string(), text: z.string().min(1) }),
 	run: async ({ fields, api }) => {
-		const result = await run(api, {
-			method: 'POST',
-			path: `${sessionPath(fields.ref)}/send`,
-			body: { text: fields.text },
-		});
+		const result = await run(api, sendRequest(fields.ref, fields.text));
 
 		return outcomeOf(
 			result,

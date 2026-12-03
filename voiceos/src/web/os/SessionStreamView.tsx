@@ -158,13 +158,11 @@ export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 	const renderAfter = (item: StreamItem) => {
 		const cards = cardsAfter.get(item.id);
 
-		return cards ? (
-			<>
-				{cards.map((task) => (
+		return cards
+			? cards.map((task) => (
 					<TaskCard key={task.ref} task={task} onOpen={() => run('open_task', { ref: task.ref })} />
-				))}
-			</>
-		) : null;
+				))
+			: null;
 	};
 
 	return (

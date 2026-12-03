@@ -6,9 +6,6 @@ export type Screen =
 
 export type SessionScreen = Extract<Screen, { kind: 'session' }>;
 
-export const screenId = (screen: Screen): string =>
-	screen.kind === 'session' ? `session:${screen.ref}` : `list:${screen.list}`;
-
 // The address follows the screen: a reload lands where it was.
 export const screenPath = (screen: Screen | null): string => {
 	if (!screen) {

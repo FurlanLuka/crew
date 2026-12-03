@@ -12,7 +12,7 @@ import { ModeChip } from '../components/ModeChip.js';
 import { ModelChip } from '../components/ModelChip.js';
 import type { Dispatch } from '../types.js';
 import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
-import { sessionPath } from './adapt.js';
+import { sendRequest } from './adapt.js';
 import { useOsActions } from './os-context.js';
 import { useOsClient } from './use-os.js';
 import { VoiceButton } from './VoiceButton.js';
@@ -80,11 +80,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		}
 
 		setIsSending(true);
-		const result = await act({
-			method: 'POST',
-			path: `${sessionPath(ref)}/send`,
-			body: { text: words || ATTACHED_ONLY_TEXT },
-		});
+		const result = await act(sendRequest(ref, words || ATTACHED_ONLY_TEXT));
 
 		setIsSending(false);
 
