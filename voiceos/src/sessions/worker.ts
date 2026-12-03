@@ -452,14 +452,24 @@ export class Worker {
 	}
 
 	// How full the context is, for the box's meter. 'summary' answers from the last response's usage:
-	// no token-count calls on every turn.
-	private async readContext(): Promise<void> {
+	// no token-count calls on every turn. withModel: a resumed session's first reading, before any
+	// words — its init (and the model it names) comes only with them, so the chip would stay empty.
+	private async readContext({ withModel = false } = {}): Promise<void> {
 		const { ref, emit } = this.options;
 
 		try {
 			const usage = await this.activeQuery?.getContextUsage({ detail: 'summary' });
 
 			if (!usage) {
+				return;
+			}
+
+			if (withModel && usage.model) {
+				emit({ type: 'session_model', ref, model: usage.model });
+			}
+
+			// Read before init, a conversation the CLI has not loaded reads as empty: no reading beats a wrong one.
+			if (withModel && usage.totalTokens === 0) {
 				return;
 			}
 
@@ -598,6 +608,11 @@ export class Worker {
 			// is wanted before them.
 			void this.listCommands();
 			void this.listModels();
+
+			// After a restart the meter and the model chip are wanted before the first words, too.
+			if (resumeId) {
+				void this.readContext({ withModel: true });
+			}
 
 			for await (const message of this.activeQuery) {
 				const raw = message as unknown as InitMessage;

@@ -264,6 +264,58 @@ describe('Worker', () => {
 			]);
 		});
 
+		it('a resumed session → read at once, before any words: the meter and the model chip after a restart', async () => {
+			const usage = withUsage([], async () => ({
+				totalTokens: 41_600,
+				rawMaxTokens: 200_000,
+				model: 'claude-opus-5-5[1m]',
+			}));
+			const { worker, observations, finished } = createWorker([], {
+				runQuery: usage.runQuery,
+				resumeId: 's1',
+			});
+
+			worker.start();
+			await finished;
+			await Bun.sleep(1);
+
+			expect(observations).toContainEqual({
+				type: 'session_model',
+				ref: 'store/main',
+				model: 'claude-opus-5-5[1m]',
+			});
+			expect(observations).toContainEqual({
+				type: 'context_usage',
+				ref: 'store/main',
+				used: 41_600,
+				max: 200_000,
+			});
+		});
+
+		it('a resumed session read as empty before its init → no meter reading', async () => {
+			const usage = withUsage([], async () => ({
+				totalTokens: 0,
+				rawMaxTokens: 200_000,
+				model: 'm',
+			}));
+			const { worker, observations, finished } = createWorker([], {
+				runQuery: usage.runQuery,
+				resumeId: 's1',
+			});
+
+			worker.start();
+			await finished;
+			await Bun.sleep(1);
+
+			expect(observations.some((observation) => observation.type === 'context_usage')).toBe(false);
+		});
+
+		it('a fresh session → nothing read before its first turn', async () => {
+			const { asked } = await run([]);
+
+			expect(asked).toEqual([]);
+		});
+
 		it('the reading fails → nothing reported, the session goes on', async () => {
 			const { observations } = await run([turnEnded], async () => {
 				throw new Error('control request timed out');

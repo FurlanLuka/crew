@@ -519,7 +519,9 @@ until it restarts.
   an approved plan returns to `beforePlan` (carried on the allow as `setMode`), an allow-once restores
   it, "always" drops `setMode` suggestions, forks never inherit it, and a worker as root refuses Skip
   (`mode_refused`). Setup sessions stay Auto. **Context meter:** the worker reads `getContextUsage({detail:'summary'})` after its init, each
-  turn, a finished compaction and a clear (`context_usage` → `Session.context`, cleared by
+  turn, a finished compaction and a clear, and a resumed session once at its start, before any words
+  (its init comes only with them; that reading also names the model for the chip, and an empty one
+  is skipped) (`context_usage` → `Session.context`, cleared by
   `conversation_reset`); the composer's `ContextMeter` shows it and sends `/compact` or `/clear`,
   which go through the held-command confirm. **Slash commands:** the worker lists a session's
   commands (`commands_listed` → `Session.commands`); the page's "/" menu (`web/slash-commands.ts`,
