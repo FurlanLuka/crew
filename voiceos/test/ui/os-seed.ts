@@ -279,7 +279,7 @@ export const seedVoiceOs = (store: Store): void => {
 			type: 'denied',
 			ref: SIGNALS,
 			toolName: 'Bash',
-			summary: 'git push --force-with-lease origin wrk1/late-events',
+			summary: 'run git push --force-with-lease origin wrk1/late-events',
 		},
 		{
 			type: 'dev_servers',

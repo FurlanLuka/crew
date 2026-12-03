@@ -137,6 +137,8 @@
 }
 .os-card-head {
 	display: flex;
+	/* A narrow card puts its buttons under the title rather than squeezing the name letter by letter. */
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px;
 	padding: 16px 14px 14px 22px;
@@ -144,7 +146,7 @@
 }
 .os-head-text {
 	flex: 1;
-	min-width: 0;
+	min-width: min(220px, 100%);
 }
 .os-card-head h2 {
 	margin: 0;
@@ -309,6 +311,12 @@
 }
 .os-box textarea::placeholder {
 	color: rgba(235, 240, 245, 0.45);
+}
+/* A narrow box cuts its hint short instead of wrapping it: the box measures one line when empty. */
+.os-box textarea:placeholder-shown {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 .os-voice,
 .os-icon-btn {
@@ -631,11 +639,13 @@
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
-	margin: -20px -20px -24px -28px;
-	padding: 20px 20px 24px 28px;
+	margin: -20px -20px 0 -28px;
+	padding: 20px 20px 16px 28px;
 	overflow-y: auto;
+	/* The newest miniature comes in at the top: the list stays scrolled to it, not to the old ones. */
+	overflow-anchor: none;
 	scrollbar-width: none;
-	mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 20px), transparent);
+	mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 16px), transparent);
 }
 .os-rail-minis::-webkit-scrollbar {
 	display: none;
@@ -713,6 +723,12 @@
 	border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 	font: 650 32px var(--sys);
 	color: #fff;
+}
+.os-mini-head span:first-child {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .os-mini-head .dot {
 	width: 16px;
