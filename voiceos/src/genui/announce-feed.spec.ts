@@ -26,24 +26,28 @@ describe('readTurnNews', () => {
 			readTurnNews(
 				stampedOf(turnEnded('store-front/main', 'Done.')),
 				stateWith({ 'store-front/main': 'Store' }),
+				'b1',
 			),
 		).toEqual({
 			ref: 'store-front/main',
-			id: 'turn:store-front/main:i7',
+			id: 'turn:b1:store-front/main:i7',
 			label: 'Store',
 			text: 'Done.',
 		}));
 
 	it("a remote turn's id → its own turn id, so a reconnect reports it once", () =>
 		expect(
-			readTurnNews(stampedOf(turnEnded('vm1:store-front/main', 'Done.', 'tu-1')), stateWith())?.id,
-		).toBe('turn:vm1:store-front/main:tu-1'));
+			readTurnNews(stampedOf(turnEnded('vm1:store-front/main', 'Done.', 'tu-1')), stateWith(), 'b1')
+				?.id,
+		).toBe('turn:b1:vm1:store-front/main:tu-1'));
 
 	it('a setup session, an empty reply, another input → not news', () => {
-		expect(readTurnNews(stampedOf(turnEnded('setup', 'Done.')), stateWith())).toBeNull();
-		expect(readTurnNews(stampedOf(turnEnded('store-front/main', '  ')), stateWith())).toBeNull();
+		expect(readTurnNews(stampedOf(turnEnded('setup', 'Done.')), stateWith(), 'b1')).toBeNull();
 		expect(
-			readTurnNews(stampedOf({ type: 'turn_started', ref: 'store-front/main' }), stateWith()),
+			readTurnNews(stampedOf(turnEnded('store-front/main', '  ')), stateWith(), 'b1'),
+		).toBeNull();
+		expect(
+			readTurnNews(stampedOf({ type: 'turn_started', ref: 'store-front/main' }), stateWith(), 'b1'),
 		).toBeNull();
 	});
 });
@@ -73,7 +77,11 @@ describe('toNews', () => {
 });
 
 describe('startAnnounceFeed', () => {
-	const run = async (isOn: boolean, line: string | null) => {
+	const run = async (
+		isOn: boolean,
+		line: string | null,
+		{ isReady = true, rejects = false } = {},
+	) => {
 		let listener: ((stamped: Stamped, state: State) => void) | null = null;
 		const events: SessionEvent[] = [];
 		const posted: GenuiNews[] = [];
@@ -81,11 +89,16 @@ describe('startAnnounceFeed', () => {
 		const announce: Announce = async (event) => {
 			events.push(event);
 
+			if (rejects) {
+				throw new Error('the narrator timed out');
+			}
+
 			return line ? { text: line, priority: 'normal' } : null;
 		};
 
 		const poster: AnnouncePoster = {
 			setSession: () => undefined,
+			isReady: () => isReady,
 			post: async (news) => {
 				posted.push(news);
 
@@ -102,6 +115,7 @@ describe('startAnnounceFeed', () => {
 			announce,
 			poster,
 			isOn: () => isOn,
+			boot: 'b1',
 		});
 		(listener as unknown as (stamped: Stamped, state: State) => void)(
 			stampedOf(turnEnded('store-front/main', 'Pushed it. Anything else?')),
@@ -118,7 +132,7 @@ describe('startAnnounceFeed', () => {
 		expect(events.map((event) => event.kind)).toEqual(['turn_ended']);
 		expect(posted).toEqual([
 			{
-				id: 'turn:store-front/main:i7',
+				id: 'turn:b1:store-front/main:i7',
 				text: 'store-front/main: Store front pushed it.',
 				priority: 'normal',
 				open: { tool: 'session', args: { ref: 'store-front/main' } },
@@ -128,6 +142,20 @@ describe('startAnnounceFeed', () => {
 
 	it('nothing worth saying → nothing posted', async () =>
 		expect((await run(true, null)).posted).toEqual([]));
+
+	it('nowhere to post (no session id yet, or it is gone) → not worded: no model call spent', async () => {
+		const { events, posted } = await run(true, 'Store front pushed it.', { isReady: false });
+
+		expect(events).toEqual([]);
+		expect(posted).toEqual([]);
+	});
+
+	it('the narrator throws or times out → nothing posted, and the feed keeps going', async () => {
+		const { events, posted } = await run(true, 'Store front pushed it.', { rejects: true });
+
+		expect(events.length).toBe(1);
+		expect(posted).toEqual([]);
+	});
 
 	it('a key missing → not even worded', async () => {
 		const { events, posted } = await run(false, 'Store front pushed it.');

@@ -60,9 +60,14 @@ export const readVerdict = (status: number, retryAfter: string | null): PostVerd
 	return { kind: 'failed', status };
 };
 
+// There is one news target: the session id the last browser posted. A second browser on the tab
+// takes it over, as gen-ui's own second tab takes the session over.
 export interface AnnouncePoster {
 	// The page's current session id; a new one is posted to even after the last one was gone.
 	setSession: (sessionId: string) => void;
+	// Something posted now could land: the key is set and the session id is not one already gone.
+	// Asked before any wording is paid for.
+	isReady: () => boolean;
 	post: (news: GenuiNews) => Promise<PostVerdict | null>;
 }
 
@@ -105,6 +110,7 @@ export const createAnnouncePoster = ({
 		setSession: (next) => {
 			sessionId = next;
 		},
+		isReady: () => Boolean(readKey() && sessionId && !gone.has(sessionId)),
 		post: async (news) => {
 			const key = readKey();
 			const id = sessionId;
@@ -118,7 +124,17 @@ export const createAnnouncePoster = ({
 
 			if (verdict.kind === 'retry') {
 				await wait(verdict.afterMs);
-				verdict = await send(id, key, body);
+
+				// The wait can outlast the key (removed) or the session (a new tab posted its own): the
+				// news goes where they point now, or nowhere.
+				const keyNow = readKey();
+				const idNow = sessionId;
+
+				if (!keyNow || !idNow || gone.has(idNow)) {
+					return null;
+				}
+
+				verdict = await send(idNow, keyNow, body);
 			}
 
 			if (verdict.kind === 'sent') {

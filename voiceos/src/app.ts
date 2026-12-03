@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readMediaFile, sweepMedia } from './sessions/media.js';
@@ -153,6 +154,7 @@ startAnnounceFeed({
 	},
 	poster: announcePoster,
 	isOn: () => Boolean(keys.current.genui && keys.current.genuiAnnounce),
+	boot: randomBytes(3).toString('hex'),
 });
 
 // The page's debug notes: what it showed then, beside the developer's words (crew server debug-notes).

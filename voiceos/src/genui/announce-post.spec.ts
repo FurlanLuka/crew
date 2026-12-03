@@ -185,6 +185,74 @@ describe('createAnnouncePoster', () => {
 		expect(server.calls.length).toBe(2);
 	});
 
+	it('isReady → only with a key and a session id that is not gone', async () => {
+		const server = fakeServer([{ status: 404 }]);
+		let key: string | null = null;
+		const poster = createAnnouncePoster({
+			url: 'https://gen.example',
+			readKey: () => key,
+			fetchImpl: server.fetchImpl,
+		});
+
+		expect(poster.isReady()).toBe(false);
+		key = 'announce-test-key';
+		expect(poster.isReady()).toBe(false);
+		poster.setSession('s1');
+		expect(poster.isReady()).toBe(true);
+		await poster.post(NEWS);
+		expect(poster.isReady()).toBe(false);
+		poster.setSession('s2');
+		expect(poster.isReady()).toBe(true);
+	});
+
+	it('429, then 404 on the retry → the session is gone, said once', async () => {
+		const server = fakeServer([{ status: 429, retryAfter: '1' }, { status: 404 }]);
+		const poster = createAnnouncePoster({
+			url: 'https://gen.example',
+			readKey: () => 'announce-test-key',
+			fetchImpl: server.fetchImpl,
+			wait: async () => undefined,
+		});
+
+		poster.setSession('s1');
+
+		expect(await poster.post(NEWS)).toEqual({ kind: 'gone' });
+		expect(await poster.post(NEWS)).toBeNull();
+		expect(readLog().filter((line) => line.includes('announce refused')).length).toBe(1);
+	});
+
+	it('the key removed, or a new session posted, during the 429 wait → the retry follows them', async () => {
+		const server = fakeServer([{ status: 429, retryAfter: '1' }, { status: 202 }]);
+		let key: string | null = 'announce-test-key';
+		const poster = createAnnouncePoster({
+			url: 'https://gen.example',
+			readKey: () => key,
+			fetchImpl: server.fetchImpl,
+			wait: async () => {
+				poster.setSession('s2');
+			},
+		});
+
+		poster.setSession('s1');
+		expect(await poster.post(NEWS)).toEqual({ kind: 'sent' });
+		expect(server.calls.map((call) => call.url)).toEqual([
+			'https://gen.example/sessions/s1/announce',
+			'https://gen.example/sessions/s2/announce',
+		]);
+
+		const dropped = createAnnouncePoster({
+			url: 'https://gen.example',
+			readKey: () => key,
+			fetchImpl: fakeServer([{ status: 429, retryAfter: '1' }]).fetchImpl,
+			wait: async () => {
+				key = null;
+			},
+		});
+
+		dropped.setSession('s1');
+		expect(await dropped.post(NEWS)).toBeNull();
+	});
+
 	it('the key and the session id → never in the log', async () => {
 		const server = fakeServer([{ status: 404 }]);
 		const poster = createAnnouncePoster({

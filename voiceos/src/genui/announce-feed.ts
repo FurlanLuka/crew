@@ -25,8 +25,9 @@ export interface TurnNews {
 	text: string;
 }
 
-// null: not news for the tab (a setup session's turn, an empty reply).
-export const readTurnNews = (stamped: Stamped, state: State): TurnNews | null => {
+// null: not news for the tab (a setup session's turn, an empty reply). boot: this Voice OS start's
+// own mark, so an id read again after a restart (the store's seq starts over) is new news.
+export const readTurnNews = (stamped: Stamped, state: State, boot: string): TurnNews | null => {
 	const { input } = stamped;
 
 	if (input.type !== 'turn_ended' || isSetupRef(input.ref) || !input.text.trim()) {
@@ -35,7 +36,7 @@ export const readTurnNews = (stamped: Stamped, state: State): TurnNews | null =>
 
 	return {
 		ref: input.ref,
-		id: `turn:${input.ref}:${input.turnId ?? stamped.id}`,
+		id: `turn:${boot}:${input.ref}:${input.turnId ?? stamped.id}`,
 		label: readSessionLabel(state, input.ref),
 		text: input.text,
 	};
@@ -60,6 +61,7 @@ interface StartAnnounceFeedParams {
 	poster: AnnouncePoster;
 	// Both generative-ui keys set: with either missing nothing is worded or posted.
 	isOn: () => boolean;
+	boot: string;
 }
 
 export const startAnnounceFeed = ({
@@ -67,9 +69,11 @@ export const startAnnounceFeed = ({
 	announce,
 	poster,
 	isOn,
+	boot,
 }: StartAnnounceFeedParams): (() => void) =>
 	subscribe((stamped, state) => {
-		const turn = isOn() ? readTurnNews(stamped, state) : null;
+		// Nothing is worded (a model call) when it could not be posted.
+		const turn = isOn() && poster.isReady() ? readTurnNews(stamped, state, boot) : null;
 
 		if (!turn) {
 			return;
