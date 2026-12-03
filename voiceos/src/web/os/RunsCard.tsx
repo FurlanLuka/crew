@@ -55,6 +55,17 @@ export const RunsCard = ({ sessionRef, id, isOther }: RunsCardProps) => {
 		);
 	}
 
+	// Another session's exchange whose steps it no longer keeps: never this session's own list.
+	if (isOther) {
+		return (
+			<SideFrame label="Transcript" title="Not found" sub={sessionRef}>
+				<div className="os-item c-dim">
+					{entry?.data ? `${sessionRef} no longer keeps that exchange's steps.` : 'Loading…'}
+				</div>
+			</SideFrame>
+		);
+	}
+
 	return (
 		<SideFrame
 			label="Sub-agents"

@@ -51,8 +51,9 @@ export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 	const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
 	const [peerRuns, setPeerRuns] = useState<Record<string, ApiSessionRuns>>({});
 	const newest = session.stream.items;
-	const items = kept ? mergePages(kept.items, newest) : newest;
-	const before = kept ? kept.before : session.stream.before;
+	const merged = kept ? mergePages(kept.items, newest) : null;
+	const items = merged ?? newest;
+	const before = kept && merged ? kept.before : session.stream.before;
 	const asking = [
 		...new Set(
 			newest.flatMap((item) =>
@@ -70,9 +71,12 @@ export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 
 	// As the newest page slides, what slid out stays kept.
 	useEffect(() => {
-		setKept((current) =>
-			current ? { ...current, items: mergePages(current.items, newest) } : current,
-		);
+		setKept((current) => {
+			const items = current ? mergePages(current.items, newest) : null;
+
+			// A jump past everything kept: back to the newest page, its own cursor loads the rest.
+			return current && items ? { ...current, items } : null;
+		});
 	}, [newest]);
 
 	const loadEarlier = async () => {

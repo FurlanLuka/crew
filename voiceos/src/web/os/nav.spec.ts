@@ -121,6 +121,24 @@ describe('forgetScreen', () => {
 		expect(goBack(forgotten).screen).toEqual(session('store-front/main'));
 		expect(canGoBack(goBack(forgotten))).toBe(false);
 	});
+
+	it('steps left side by side the same, or the same as the screen shown, become one', () => {
+		// a → b → a → b → c, then b is gone: a, a, (c) leaves one a; Back from c lands on it once.
+		const nav = [
+			session('b/main'),
+			session('store-front/main'),
+			session('b/main'),
+			session('c/main'),
+		].reduce((acc: Nav, screen) => openScreen(acc, screen), START);
+		const forgotten = forgetScreen(nav, isB);
+
+		expect(forgotten.history.map((step) => step.screen)).toEqual([session('store-front/main')]);
+
+		// a → b → a, b gone: the step left is the screen already shown, so Back has nothing to undo.
+		const onA = openScreen(openScreen(START, session('b/main')), session('store-front/main'));
+
+		expect(canGoBack(forgetScreen(onA, isB))).toBe(false);
+	});
 });
 
 describe('the address', () => {

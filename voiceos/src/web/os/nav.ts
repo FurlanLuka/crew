@@ -93,24 +93,39 @@ export const goBack = (nav: Nav): Nav => {
 	return previous ? { ...previous, history: nav.history.slice(0, -1) } : nav;
 };
 
+const isSameStep = (a: Snapshot, b: Snapshot | Nav | undefined): boolean =>
+	b !== undefined &&
+	(a.screen === null ? b.screen === null : isSame(a.screen, b.screen)) &&
+	(a.side?.kind ?? null) === (b.side?.kind ?? null);
+
 // A screen that is gone (a session removed, a task closed and swept) leaves the miniatures, and
-// every step Back could land on: a step whose screen is gone is dropped, the others lose it too.
+// every step Back could land on: a step whose screen is gone is dropped, the others lose it too,
+// and steps that now say the same (side by side, or the screen already shown) become one, so Back
+// always moves.
 export const forgetScreen = (nav: Nav, isGone: (screen: Screen) => boolean): Nav => {
 	const prune = (snapshot: Snapshot): Snapshot => ({
 		...snapshot,
 		recent: snapshot.recent.filter((screen) => !isGone(screen)),
 	});
-	const history = nav.history
+	const pruned = nav.history
 		.filter((snapshot) => !snapshot.screen || !isGone(snapshot.screen))
 		.map(prune);
+	const collapsed = pruned.filter((snapshot, index) => !isSameStep(snapshot, pruned[index + 1]));
+
+	while (collapsed.length > 0 && isSameStep(collapsed[collapsed.length - 1] as Snapshot, nav)) {
+		collapsed.pop();
+	}
+
 	const recent = nav.recent.filter((screen) => !isGone(screen));
 	const isSameHistory =
-		history.length === nav.history.length &&
-		history.every(
+		collapsed.length === nav.history.length &&
+		collapsed.every(
 			(snapshot, index) => snapshot.recent.length === nav.history[index]?.recent.length,
 		);
 
-	return recent.length === nav.recent.length && isSameHistory ? nav : { ...nav, recent, history };
+	return recent.length === nav.recent.length && isSameHistory
+		? nav
+		: { ...nav, recent, history: collapsed };
 };
 
 // The address follows the screen: a reload lands where it was.

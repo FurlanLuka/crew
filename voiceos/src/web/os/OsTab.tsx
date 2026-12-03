@@ -203,7 +203,13 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 	const back = useCallback(() => setNav(goBack), []);
 
 	// A phone's own back (Android's gesture, Safari's edge swipe) goes back a step while there is one.
-	usePhoneHistory(IS_PHONE && canGoBack(nav) ? 1 : 0, back);
+	// Its own pop lands on the entry under the held one, whose address is an older screen's.
+	const screenNow = useRef(nav.screen);
+
+	screenNow.current = nav.screen;
+	usePhoneHistory(IS_PHONE && canGoBack(nav) ? 1 : 0, back, () =>
+		history.replaceState(history.state, '', screenPath(screenNow.current)),
+	);
 
 	const actions = useMemo<OsActions>(
 		() => ({

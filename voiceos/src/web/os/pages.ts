@@ -3,13 +3,20 @@
 // still shown, once, in order.
 import type { ApiStreamItem } from '../../api/schema.js';
 
-// kept: every line shown so far, oldest first; newest: the newest page now.
-export const mergePages = (kept: ApiStreamItem[], newest: ApiStreamItem[]): ApiStreamItem[] => {
-	const fresh = new Set(newest.map((item) => item.id));
+// kept: every line shown so far, oldest first; newest: the newest page now. null: the newest page
+// starts past everything kept (it jumped more than a page), so the lines between are not known:
+// what was kept goes, and the newest page shows with its own cursor to load them.
+export const mergePages = (
+	kept: ApiStreamItem[],
+	newest: ApiStreamItem[],
+): ApiStreamItem[] | null => {
 	const first = newest[0];
-	// What was kept before the newest page's first line, plus anything kept the page no longer holds.
-	const start = first ? kept.findIndex((item) => item.id === first.id) : -1;
-	const before = (start === -1 ? kept : kept.slice(0, start)).filter((item) => !fresh.has(item.id));
 
-	return [...before, ...newest];
+	if (!first || kept.length === 0) {
+		return first ? newest : kept;
+	}
+
+	const start = kept.findIndex((item) => item.id === first.id);
+
+	return start === -1 ? null : [...kept.slice(0, start), ...newest];
 };

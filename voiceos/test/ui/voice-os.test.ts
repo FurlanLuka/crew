@@ -14,7 +14,8 @@ import {
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { configureLog } from '../../src/log.js';
 import { Store } from '../../src/state/store.js';
-import { type PageServer, startPageServer } from './page-server.js';
+import { COOKIE_NAME } from '../../src/gateway/auth.js';
+import { PAGE_TOKEN, type PageServer, startPageServer } from './page-server.js';
 import { API, FRONT, SIGNALS, seedVoiceOs } from './os-seed.js';
 
 // A real browser, and one test restarts the server under it.
@@ -141,8 +142,17 @@ describe('the tab', () => {
 	});
 
 	it('opens on the oldest thing that needs you, reads only the chat API, and never opens the WebSocket', async () => {
-		const { context, page, sockets } = await open('/os');
+		// Signed in by its cookie, never through /login: that lands on Home, whose Chat half opens a
+		// WebSocket of its own.
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 
+		await context.addCookies([{ name: COOKIE_NAME, value: PAGE_TOKEN, url: server.url('/') }]);
+		const page = await context.newPage();
+		const sockets: string[] = [];
+
+		page.on('pageerror', (error) => pageErrors.push(error.message));
+		page.on('websocket', (socket) => sockets.push(socket.url()));
+		await page.goto(server.url('/os'));
 		await waitUntil(() => page.url().endsWith(`/os/session/${FRONT}`));
 		expect(await titleOf(page)).toBe(FRONT);
 		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(1);
@@ -388,6 +398,32 @@ describe('asks', () => {
 		await context.close();
 	});
 
+	it('a file alone, sent while it still uploads → it goes once it is in', async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		let release: () => void = () => undefined;
+		const uploaded = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+
+		await page.route('**/api/attach**', async (route) => {
+			await uploaded;
+			await route.continue();
+		});
+		await bigCard(page)
+			.locator('input[type="file"]')
+			.setInputFiles({ name: 'shot.png', mimeType: 'image/png', buffer: Buffer.from('png') });
+		await bigCard(page).getByRole('button', { name: 'Send', exact: true }).click();
+		await bigCard(page).getByText('sending once uploaded…').waitFor({ timeout: 5000 });
+
+		release();
+		await waitUntil(() =>
+			sessionOf(SIGNALS).queue.some((queued) =>
+				queued.attachments?.some((file) => file.name === 'shot.png'),
+			),
+		);
+		await context.close();
+	});
+
 	it('queued words: Send now asks for them now; Take back removes them', async () => {
 		const { context, page } = await open(`/os/session/${SIGNALS}`);
 		const queued = page.getByRole('region', { name: 'queued' });
@@ -504,6 +540,18 @@ describe('phone', () => {
 		expect((await logs.boundingBox())?.width).toBe(390);
 		await logs.getByRole('button', { name: 'Close web logs' }).click();
 		await logs.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
+	it('Back to the first screen puts its address back', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+
+		await waitForTitle(page, FRONT);
+		await page.locator('.os-rail-lists').getByRole('button', { name: 'All tasks' }).click();
+		await waitForTitle(page, 'All tasks');
+		await page.getByRole('button', { name: 'Back', exact: true }).click();
+		await waitForTitle(page, FRONT);
+		await waitUntil(() => page.url().endsWith(`/os/session/${FRONT}`));
 		await context.close();
 	});
 

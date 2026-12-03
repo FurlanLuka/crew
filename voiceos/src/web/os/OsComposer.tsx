@@ -62,10 +62,13 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		}
 	}, [text]);
 
-	const send = async () => {
+	// wasHeld: a send pressed while a file uploaded. The file is in now, though the session's read
+	// may not show it yet: it goes all the same.
+	const send = async (wasHeld = false) => {
 		const words = text.trim();
+		const hasFiles = attachments.waiting.length > 0 || attachments.isUploading || wasHeld;
 
-		if ((!words && attachments.waiting.length === 0 && !attachments.isUploading) || isSending) {
+		if ((!words && !hasFiles) || isSending) {
 			return;
 		}
 
@@ -97,7 +100,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	useEffect(() => {
 		if (isHeld && !attachments.isUploading) {
 			setIsHeld(false);
-			void send();
+			void send(true);
 		}
 	}, [isHeld, attachments.isUploading]);
 
