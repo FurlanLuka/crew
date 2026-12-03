@@ -31,6 +31,10 @@ jobs:
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.voiceos == 'true'
     runs-on: ubuntu-latest
+    # The generative-ui packages come from GitHub Packages (voiceos/.npmrc reads GITHUB_TOKEN).
+    permissions:
+      contents: read
+      packages: read
     defaults:
       run:
         working-directory: voiceos
@@ -40,6 +44,8 @@ jobs:
         with:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: bun run check
       - run: bunx tsc --noEmit
       - run: bun test src evals
