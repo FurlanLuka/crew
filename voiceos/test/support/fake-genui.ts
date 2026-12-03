@@ -841,11 +841,31 @@ export const startFakeGenui = ({
 					return;
 				}
 
-				// Taken into the field: nothing is being heard any more, and nothing is said back.
+				// Taken into the field: nothing is said back. As the hosted server does, the utterance
+				// is thought over, the turn ends, and it is said again as still being heard, which the
+				// box must not show as new words.
+				send(session, {
+					type: 'turn',
+					turnId: 'voice',
+					phase: 'thinking',
+					heard,
+					reply: '',
+					via: 'transcript',
+					call: '',
+				});
 				send(session, {
 					type: 'turn',
 					turnId: nextId('u'),
 					phase: 'idle',
+					heard: '',
+					reply: '',
+					via: 'transcript',
+					call: '',
+				});
+				send(session, {
+					type: 'turn',
+					turnId: 'voice',
+					phase: 'listening',
 					heard,
 					reply: '',
 					via: 'transcript',

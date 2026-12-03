@@ -19,7 +19,7 @@ import { ModelChip } from '../components/ModelChip.js';
 import type { Dispatch } from '../types.js';
 import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
 import { sendRequest } from './adapt.js';
-import { isDictatingHere, placeholderOf, SEND_ACTION } from './composer.js';
+import { isDictatingHere, liveWordsOf, placeholderOf, SEND_ACTION } from './composer.js';
 import { useOsActions, usePane } from './os-context.js';
 import { useOsClient } from './use-os.js';
 import { VoiceButton } from './VoiceButton.js';
@@ -41,7 +41,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const { act, toast, isPhone } = useOsActions();
 	const pane = usePane();
 	const genui = useSessionClient();
-	const { voice, connection } = useWorkspace();
+	const { voice, connection, turn } = useWorkspace();
 	const found = useDictation();
 	const dictation = found && isDictatingHere(found.capture, pane.id) ? found : null;
 	const ref = session.ref;
@@ -58,6 +58,15 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	});
 
 	const isDictating = dictation !== null;
+	// The utterance the session server took last: it says it again as still being heard.
+	const [lastTaken, setLastTaken] = useState('');
+	const liveWords = dictation ? liveWordsOf(dictation.hearing, lastTaken) : '';
+
+	useEffect(() => {
+		if (turn.phase === 'thinking') {
+			setLastTaken(turn.heard.trim());
+		}
+	}, [turn.phase, turn.heard]);
 
 	// Words typed before the mic was tapped are where the dictation starts, not left behind.
 	useEffect(() => {
@@ -219,9 +228,9 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 						onBlur={dictation?.commit}
 						onKeyDown={onKeyDown}
 					/>
-					{dictation?.hearing && (
+					{liveWords && (
 						<span className="os-hearing" aria-live="polite">
-							{dictation.hearing}…
+							{liveWords}…
 						</span>
 					)}
 				</label>

@@ -85,6 +85,9 @@ describe('dictation in the box', () => {
 		await waitForValue(page, 'Run the retry tests. Then the backoff ones.');
 		await h.genui.speak(sessionId, 'Undo that.');
 		await waitForValue(page, 'Run the retry tests.');
+		// The server says a command again as still being heard: it is not words for the box.
+		await Bun.sleep(200);
+		expect(await bigCard(page).locator('.os-hearing').count()).toBe(0);
 		await h.genui.speak(sessionId, 'Send me the logs.');
 		await waitForValue(page, 'Run the retry tests. Send me the logs.');
 

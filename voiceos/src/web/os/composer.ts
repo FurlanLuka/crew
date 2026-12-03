@@ -23,3 +23,11 @@ export const placeholderOf = ({ title, isPhone, isDictating }: PlaceholderParams
 // A dictation belongs to one pane's action: another pane's, or another action's, is not this box's.
 export const isDictatingHere = (capture: Capture | null | undefined, paneId: string): boolean =>
 	capture?.paneId === paneId && capture.actionId === SEND_ACTION;
+
+// The words still being heard, for under the box. The session server says an utterance again as
+// "listening" once it has been taken (as text or as a command), so the last one taken is not new.
+export const liveWordsOf = (hearing: string, lastTaken: string): string => {
+	const words = hearing.trim();
+
+	return words && words !== lastTaken ? words : '';
+};

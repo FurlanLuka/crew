@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { isDictatingHere, placeholderOf } from './composer.js';
+import { isDictatingHere, liveWordsOf, placeholderOf } from './composer.js';
 
 describe('placeholderOf', () => {
 	it.each([
@@ -33,5 +33,16 @@ describe('isDictatingHere', () => {
 		['nothing dictated → no', null, 'p1', false],
 	])('%s', (_name, given, paneId, expected) => {
 		expect(isDictatingHere(given, paneId)).toBe(expected);
+	});
+});
+
+describe('liveWordsOf', () => {
+	it.each([
+		['words not taken yet → shown', ' Then the', 'Run the tests.', 'Then the'],
+		['the last utterance said again once taken → none', 'Then lint.', 'Then lint.', ''],
+		['a command said again once taken → none', 'Undo that.', 'Undo that.', ''],
+		['nothing heard → none', '', 'Run the tests.', ''],
+	])('%s', (_name, hearing, lastTaken, expected) => {
+		expect(liveWordsOf(hearing, lastTaken)).toBe(expected);
 	});
 });
