@@ -837,6 +837,7 @@
 }
 .os-phone .os-rail {
 	width: auto;
+	margin-top: -2px;
 	flex-direction: row;
 	gap: 10px;
 	/* Room above and at the ends for the frames' ring, which the scroller would cut. */
@@ -1003,6 +1004,110 @@
 }
 .os-phone .os-side-foot .btn {
 	min-height: 40px;
+}
+/* The phone board's controls: 40px buttons, 34px small ones, and its bottom card's own head. */
+.os-phone .btn {
+	min-height: 40px;
+	padding: 0 16px;
+	border-radius: 20px;
+	font-size: 14px;
+}
+.os-phone .btn.sm {
+	min-height: 34px;
+	padding: 0 12px;
+	font-size: 13px;
+}
+.os-phone .btn.os-send {
+	padding: 0;
+	border-radius: 11px;
+}
+.os-phone .os-card-head h2 {
+	line-height: normal;
+}
+.os-phone .os-sub {
+	margin-top: 1px;
+}
+.os-phone .os-pane-btns {
+	gap: 6px;
+}
+.os-phone .os-pane-btn {
+	padding: 0 11px;
+	color: rgba(235, 240, 245, 0.85);
+}
+.os-phone .os-side .os-card-head {
+	padding: 8px 8px 6px 18px;
+	border-bottom: 0;
+}
+.os-phone .os-side .os-card-head h3 {
+	font-size: 16px;
+}
+.os-phone .os-side .os-card-head > .btn {
+	width: 40px;
+	min-height: 40px;
+	padding: 0;
+	border-radius: 11px;
+}
+.os-phone .os-side-body {
+	gap: 8px;
+	padding: 4px 12px 20px;
+}
+.os-phone .os-item {
+	padding: 12px;
+}
+.os-phone .os-item .os-row {
+	min-height: 28px;
+}
+.os-phone .os-item b,
+.os-phone .os-row-btn .os-row-text b {
+	font-size: 14px;
+}
+.os-phone .os-row-btn {
+	min-height: 52px;
+}
+.os-phone .os-side .os-icon-btn.sm {
+	width: 36px;
+	height: 36px;
+	border-radius: 9px;
+}
+.os-phone .os-side .os-icon-btn.sm svg {
+	width: 15px;
+	height: 15px;
+	stroke-width: 1.5;
+}
+.os-phone .os-side-body > .os-btns {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+/* Logs on a phone fill the screen: a bigger title, a tighter log, three equal buttons. */
+.os-phone .os-side.full .os-card-head h3 {
+	font-size: 19px;
+	font-weight: 650;
+}
+.os-phone .os-side.full .os-logs {
+	padding: 10px 12px;
+	border-radius: 10px;
+	box-shadow: none;
+	font-size: 11.5px;
+	line-height: 1.6;
+}
+.os-phone .os-side.full .os-side-foot {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+	padding: 12px;
+}
+.os-phone .os-side.full .os-side-foot .os-grow {
+	display: none;
+}
+.os-phone .os-side.full .os-side-foot .btn.ghost {
+	background: rgba(255, 255, 255, 0.08);
+	color: var(--label);
+}
+.os-phone .os-side-body > .os-btns .btn {
+	min-height: 40px;
+	padding: 0 16px;
+	font-size: 14px;
 }
 .os-phone .os-toasts {
 	left: 12px;

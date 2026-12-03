@@ -293,6 +293,7 @@
 .os-phone .sheet .sh-btns .btn {
 	min-height: 40px;
 	border-radius: 999px;
+	font-size: 14px;
 }
 .os-phone .sheet .sh-btns .btn.primary {
 	grid-column: 1 / -1;

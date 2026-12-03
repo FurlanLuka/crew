@@ -4,7 +4,7 @@ import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
 import { useEffect, useState } from 'react';
 import { isErrorLine } from '../components/DevLogsDialog.js';
 import { isServerFailing } from './look.js';
-import { usePane } from './os-context.js';
+import { useOsActions, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
 import type { LogsPaneData } from './tools/side-tools.js';
 import { useOsClient, useResource } from './use-os.js';
@@ -34,6 +34,7 @@ export const LogsCard = ({
 	const { label } = data;
 	const client = useOsClient();
 	const { run } = usePane();
+	const { isPhone } = useOsActions();
 	const servers = useResource({ kind: 'servers', workstream });
 	const key = { kind: 'logs', workstream, server } as const;
 	const entry = useResource(key);
@@ -93,8 +94,13 @@ export const LogsCard = ({
 						{isCopied ? 'Copied' : 'Copy'}
 					</button>
 					<span className="os-grow" />
-					<button type="button" className="btn sm" onClick={() => run('restart')}>
-						Restart dev servers
+					{/* The phone board's full-screen logs end in three equal buttons, Restart the white one. */}
+					<button
+						type="button"
+						className={isPhone ? 'btn primary' : 'btn sm'}
+						onClick={() => run('restart')}
+					>
+						{isPhone ? 'Restart' : 'Restart dev servers'}
 					</button>
 				</>
 			}
