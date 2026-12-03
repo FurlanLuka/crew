@@ -488,7 +488,8 @@ until it restarts.
   with `GITHUB_TOKEN`) in its own layout — the group in play is the big card (main pane: a session,
   a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
   server's log, tasks, tools, Needs you, sub-agents); parked groups are the miniatures
-  (`HistoryRail`); Back focuses the newest parked group, ⌘Z and a toast's Undo undo. Every card is a
+  (`HistoryRail`, drawn only once one exists: until then the card has the width and Sessions / All
+  tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo. Every card is a
   tool (`tools/`: views, collections and mutations, `registry.ts` with the roots; names in
   `shared/genui-tools.ts`, which the server's news uses too): clicks and voice take one path through
   the session server (hosted `https://api.voiceos.lukafurlan.com`, `VOICEOS_GENUI_URL`), which picks

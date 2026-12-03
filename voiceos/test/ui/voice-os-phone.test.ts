@@ -33,6 +33,13 @@ describe('phone', () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
+		// Nothing parked: no empty strip row, and the phone's top bar keeps to its board.
+		expect(await page.getByRole('navigation', { name: 'Recently open' }).count()).toBe(0);
+		expect(await page.locator('.os-top .os-lists').count()).toBe(0);
+		const top = await page.locator('.os-top').boundingBox();
+		const first = await bigCard(page).boundingBox();
+
+		expect(top && first && Math.round(first.y - (top.y + top.height))).toBeLessThan(12);
 		// The phone's strip has no list buttons: a list is asked for.
 		await sayTo(page, 'open all tasks');
 		await waitForTitle(page, 'All tasks');

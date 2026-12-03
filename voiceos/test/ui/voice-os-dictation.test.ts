@@ -151,7 +151,7 @@ describe('dictation in the box', () => {
 
 		await h.genui.speak(sessionId, 'half a message');
 		await waitForValue(page, 'half a message');
-		await page.locator('.os-rail-lists').getByRole('button', { name: 'Sessions' }).click();
+		await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).click();
 		await waitForTitle(page, 'Sessions');
 		await page
 			.locator('.os-toast', { hasText: 'Dictation ended: the pane it was for changed.' })

@@ -752,8 +752,10 @@ session to the page's own address, so the key alone opens nothing elsewhere. Aft
 phone, set a new `genui` key too: the phone's browser had the old one.
 
 One big card in the middle holds what you are working on: a session, a task, or a list (**Sessions**
-or **All tasks**, at the bottom left). It opens on the oldest thing that needs you. Opening
-something else parks what was there as a live miniature on the left; click one to bring it back.
+or **All tasks**, beside the wordmark at the top until something is parked, then at the bottom
+left). It opens on the oldest thing that needs you. Opening something else parks what was there as a
+live miniature on the left, and the rail slides in with it; click one to bring it back. Until then
+the big card has the whole width, and on a phone there is no strip above it.
 **Back** brings the newest of them back. ⌘Z (when you are not typing) and a toast's **Undo** undo the
 last step instead; a change that cannot be undone (words sent, an answer, a server restart) says
 so. The top bar counts what needs you; click it for the list beside the big card, oldest first.

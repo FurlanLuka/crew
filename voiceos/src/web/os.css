@@ -681,7 +681,8 @@
 	padding: 0;
 }
 
-/* Left: the history of the big card, as miniatures of what it showed. */
+/* Left: the history of the big card, as miniatures of what it showed. It comes in with the first
+   miniature: until then the big card has the width and the lists sit in the top bar. */
 .os-rail {
 	position: relative;
 	width: 220px;
@@ -691,6 +692,24 @@
 	flex-direction: column;
 	gap: 16px;
 	padding-left: 4px;
+	animation: os-rail-in 0.45s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+/* The rail's width and the gap after it, so the card gives its room up as the rail slides in. */
+@keyframes os-rail-in {
+	from {
+		margin-left: -244px;
+		opacity: 0;
+	}
+}
+.os-top-lists {
+	display: flex;
+	gap: 6px;
+	margin-left: 10px;
+}
+.os-top-lists .os-pane-btn {
+	height: 28px;
+	padding: 0 10px;
+	font-size: 12px;
 }
 .os-rail-line {
 	position: absolute;
@@ -959,6 +978,7 @@
 }
 .os-phone .os-rail {
 	width: auto;
+	animation-name: os-strip-in;
 	margin-top: -2px;
 	flex-direction: row;
 	gap: 10px;
@@ -967,6 +987,12 @@
 	overflow-x: auto;
 	overflow-y: hidden;
 	scrollbar-width: none;
+}
+@keyframes os-strip-in {
+	from {
+		margin-bottom: -86px;
+		opacity: 0;
+	}
 }
 .os-phone .os-rail::-webkit-scrollbar {
 	display: none;
@@ -1228,4 +1254,11 @@
 	bottom: auto;
 	align-items: stretch;
 	z-index: 70;
+}
+
+/* Last, so it wins over the rail's own rule and the phone strip's. */
+@media (prefers-reduced-motion: reduce) {
+	.os .os-rail {
+		animation: none;
+	}
 }

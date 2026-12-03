@@ -212,14 +212,14 @@ describe('confirmations and final changes', () => {
 		const effects = h.server.effects.length;
 
 		expect(
-			await page.locator('.os-rail-lists').getByRole('button', { name: 'Sessions' }).isDisabled(),
+			await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).isDisabled(),
 		).toBe(true);
 		await confirm.getByRole('button', { name: 'Cancel' }).click();
 		await confirm.waitFor({ state: 'detached', timeout: 5000 });
 		await page.getByRole('status').filter({ hasText: "Okay, I won't." }).waitFor({ timeout: 5000 });
 		expect(h.server.effects.length).toBe(effects);
 		expect(
-			await page.locator('.os-rail-lists').getByRole('button', { name: 'Sessions' }).isDisabled(),
+			await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).isDisabled(),
 		).toBe(false);
 		await context.close();
 	});

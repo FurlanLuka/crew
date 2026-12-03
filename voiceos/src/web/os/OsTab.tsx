@@ -15,7 +15,7 @@ import { type ActResult, createOsClient, type OsClient } from './client.js';
 import { backTarget, followCentre } from './back-stack.js';
 import { ConnectionLine } from './ConnectionLine.js';
 import { addressRootRef, GenuiWorkspace } from './GenuiWorkspace.js';
-import { HistoryRail } from './HistoryRail.js';
+import { HistoryRail, hasMiniatures, ListButtons } from './HistoryRail.js';
 import { pickStart } from './lists.js';
 import { LoadingCard } from './LoadingCard.js';
 import { type Screen, screenPath } from './nav.js';
@@ -195,6 +195,8 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const needs = useMemo(() => listNeeds(overview), [overview]);
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
 	const [centre, ...parked] = view?.groups ?? [];
+	// No rail until something is parked: the big card takes the width, the lists sit in the top bar.
+	const hasRail = hasMiniatures(parked);
 	const main = centre?.panes[0];
 	const side = centre?.panes[1];
 	const hasStarted = useRef(false);
@@ -308,6 +310,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 				<button type="button" className="os-brand" title="Home" onClick={onHome}>
 					crew <span>Voice OS</span>
 				</button>
+				{!hasRail && !IS_PHONE && <ListButtons className="os-top-lists" />}
 				<span className="os-grow" />
 				{needs.length > 0 && (
 					<button
@@ -349,8 +352,8 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 					</button>
 				</div>
 			)}
-			<div className="os-body">
-				<HistoryRail parked={parked} />
+			<div className="os-body" data-rail={hasRail ? 'on' : 'off'}>
+				{hasRail && <HistoryRail parked={parked} />}
 				{main ? (
 					<PaneView key={main.id} pane={main} isMain side={side ?? null} />
 				) : (

@@ -1,6 +1,7 @@
 // The left of the Voice OS tab: the parked generative-ui groups, each a live miniature of the screen
 // its main pane shows, newest first; a click brings that group back into play. Sessions and All tasks
-// run their root actions. On a phone it is a strip above the card.
+// run their root actions, at the rail's foot, or in the top bar while there is no rail (nothing
+// parked yet). On a phone it is a strip above the card, with no list buttons.
 import { useSessionClient } from '@furlanluka/gen-ui-react/use-workspace';
 import type { WorkspaceView } from '@furlanluka/gen-ui-workspace/protocol';
 import type { ApiSession } from '../../api/schema.js';
@@ -171,13 +172,41 @@ const MiniPane = ({ look, onOpen }: { look: MiniLook; onOpen: () => void }) => {
 	);
 };
 
+// What the rail draws: a parked group with no pane draws nothing.
+export const hasMiniatures = (parked: Group[]): boolean =>
+	parked.some((group) => group.panes.length > 0);
+
+export const ListButtons = ({ className }: { className: string }) => {
+	const roots = useRootChip();
+
+	return (
+		<div className={`os-lists ${className}`}>
+			<button
+				type="button"
+				className="os-pane-btn"
+				disabled={!roots.has(ROOT.sessions)}
+				onClick={() => roots.run(ROOT.sessions)}
+			>
+				Sessions
+			</button>
+			<button
+				type="button"
+				className="os-pane-btn"
+				disabled={!roots.has(ROOT.tasks)}
+				onClick={() => roots.run(ROOT.tasks)}
+			>
+				All tasks
+			</button>
+		</div>
+	);
+};
+
 interface HistoryRailProps {
 	parked: Group[];
 }
 
 export const HistoryRail = ({ parked }: HistoryRailProps) => {
 	const client = useSessionClient();
-	const roots = useRootChip();
 
 	return (
 		<nav className="os-rail" aria-label="Recently open">
@@ -197,24 +226,7 @@ export const HistoryRail = ({ parked }: HistoryRailProps) => {
 					) : null;
 				})}
 			</div>
-			<div className="os-rail-lists">
-				<button
-					type="button"
-					className="os-pane-btn"
-					disabled={!roots.has(ROOT.sessions)}
-					onClick={() => roots.run(ROOT.sessions)}
-				>
-					Sessions
-				</button>
-				<button
-					type="button"
-					className="os-pane-btn"
-					disabled={!roots.has(ROOT.tasks)}
-					onClick={() => roots.run(ROOT.tasks)}
-				>
-					All tasks
-				</button>
-			</div>
+			<ListButtons className="os-rail-lists" />
 		</nav>
 	);
 };

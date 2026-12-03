@@ -90,12 +90,42 @@ describe('the tab', () => {
 describe('the big card', () => {
 	useFreshServer();
 
+	it('nothing parked → no rail: the big card spans the width, the lists sit in the top bar; the first miniature brings the rail and its lists back', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const rail = page.getByRole('navigation', { name: 'Recently open' });
+
+		await waitForTitle(page, FRONT);
+		expect(await rail.count()).toBe(0);
+		expect(await page.locator('.os-top .os-lists .os-pane-btn').allInnerTexts()).toEqual([
+			'Sessions',
+			'All tasks',
+		]);
+		const body = await page.locator('.os-body').boundingBox();
+		const wide = await bigCard(page).boundingBox();
+
+		// The body's own padding on both sides, nothing else.
+		expect(body && wide && Math.round(body.width - wide.width)).toBe(48);
+
+		await page.locator('.os-top .os-lists').getByRole('button', { name: 'Sessions' }).click();
+		await waitForTitle(page, 'Sessions');
+		await rail.waitFor({ timeout: 5000 });
+		expect(await page.locator('.os-top .os-lists').count()).toBe(0);
+		expect(await rail.locator('.os-rail-lists .os-pane-btn').allInnerTexts()).toEqual([
+			'Sessions',
+			'All tasks',
+		]);
+		const narrow = await bigCard(page).boundingBox();
+
+		expect(narrow && wide && narrow.x > wide.x + 200).toBe(true);
+		await context.close();
+	});
+
 	it('opening a list parks the session on the left; Back walks back what was open, each once; ⌘Z undoes; a miniature brings its group back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 
-		await page.locator('.os-rail-lists').getByRole('button', { name: 'Sessions' }).click();
+		await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).click();
 		await waitForTitle(page, 'Sessions');
 		await waitUntil(() => page.url().endsWith('/os/sessions'));
 
@@ -122,7 +152,7 @@ describe('the big card', () => {
 		await page.keyboard.press('ControlOrMeta+z');
 		await waitForTitle(page, 'Sessions');
 
-		await page.locator('.os-rail-lists').getByRole('button', { name: 'All tasks' }).click();
+		await page.locator('.os-lists').getByRole('button', { name: 'All tasks' }).click();
 		await waitForTitle(page, 'All tasks');
 		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
 		await waitForTitle(page, FRONT);
@@ -195,7 +225,7 @@ describe('the big card', () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
-		await page.locator('.os-rail-lists').getByRole('button', { name: 'Sessions' }).click();
+		await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).click();
 		await waitForTitle(page, 'Sessions');
 		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
 		await waitForTitle(page, FRONT);
