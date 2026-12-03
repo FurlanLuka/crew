@@ -608,15 +608,18 @@ The first start downloads Voice OS (25–40 MB) from the release matching this c
 update` refreshes it once it is installed (a version stamp beside the binary says which
 release it is) and never restarts a running one (`crew server restart` picks the new version
 up). A dev build of crew has no release to take it from: `cd voiceos && bun run install-dev`.
-Voice OS uses one API key, Soniox for speech-to-text (dictation), stored in
+Voice OS asks for one API key, Soniox for speech-to-text (dictation), stored in
 `~/.config/crew-voiceos` (owner-only, never exported to a shell — an exported
 `ANTHROPIC_API_KEY` would bill every Claude Code session per token). The page asks for it; `crew
 server keys` lists it (`<name>\t<set (file|env)|missing>\t<path>`, never a value) and `crew
 server keys set <soniox|anthropic|genui|genui-announce>` reads one from stdin. The Voice OS tab
-runs through a generative-ui session server: `genui` is its browser key (handed to the page,
-which the server binds to the page's origin) and `genui-announce` the server-only key Voice OS
-posts session news with; `anthropic` words that news (plain lines without it). They are listed
-(`--json` marks them `optional`) but never asked for or reported missing. A rejected key is not saved
+runs through a generative-ui session server (`VOICEOS_GENUI_URL`, else the hosted one): `genui`
+is its browser key (handed to the page; the server ties each session to the page's origin — set a
+new one after revoking a phone) and `genui-announce` the server-only key Voice OS posts session
+news with, to the last browser that opened the tab; `anthropic` words that news (without it only
+a session's questions are news). They are listed (`--json` marks them `optional`) but never asked
+for or reported missing; Soniox's and Anthropic's are checked with their service, the genui ones
+saved as given. A rejected key is not saved
 (`Soniox rejected that key — check it and try again.`), one that could not be checked
 (offline) is. A running server picks a new key up on its next use.
 

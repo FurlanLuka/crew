@@ -239,8 +239,8 @@ the model underneath.
   nowhere else; nothing in between decides what it means. "By the way" to a working session asks
   aside, a throwaway fork that answers beside the work. Dictation (Soniox speech-to-text) only
   fills the box: you send what it heard yourself. Sessions still open each message with a short
-  `<spoken>` line, which the page shows as the message's first line; the narrator that will speak
-  from those lines again is parked, unused, in Voice OS's `src/announce/`.
+  `<spoken>` line, which the page shows as the message's first line; the narrator in Voice OS's
+  `src/announce/` words from those lines the news the Voice OS tab shows.
 - **Permission modes.** Each session has its own mode, picked on the chip by its text box or with
   `/mode`, and kept across restarts: **Auto** (the default; Claude Code's auto mode,
   where routine steps go ahead and its own safety check blocks what looks risky), **Plan**

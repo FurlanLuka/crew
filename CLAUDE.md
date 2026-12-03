@@ -343,11 +343,11 @@ until it restarts.
 - **Voice OS** — `voiceos/` (Bun/TypeScript, its own README and tests) is crew's server: Home,
   Set up (every config form, each running one crew command, plus a Setup with Claude chat per
   machine) and Voice OS, the web cockpit — one Claude Code session per worktree and per task,
-  typed to (or dictated into its box) and answered on the page. Nothing is spoken: sessions still
-  open their messages with `<spoken>` tags (the page shows the tag's text as the message's first
-  line), and the narrator, the status recap and the worded follow-ups are parked in
+  typed to (or dictated into its box) and answered on the page. Sessions open their messages with
+  `<spoken>` tags (the page shows the tag's text as the message's first line); the narrator in
   `voiceos/src/announce/` (`createAnnouncer` → `announce(event)`: a session event in, `{text,
-  priority} | null` out), called by nothing yet. Set up's `--json` reads are
+  priority} | null` out) words each finished turn as news for the Voice OS tab (`src/genui/`); the
+  status recap and the worded follow-ups there are still called by nothing. Set up's `--json` reads are
   pinned by Go-written goldens in `voiceos/testdata/` (`cmd_golden_test.go`, `-update-golden`;
   `crew-lines.json` is crew's own mutation and refusal lines), and every argv it builds
   (`voiceos/test/fixtures/shared/setup-argv.json`) must walk `help.Root`
@@ -459,13 +459,16 @@ until it restarts.
   ever sent to a session; `ptt_cancel` throws it away, and leaving the page or the screen
   (`readDictationScreen`: a dictation belongs to the box it started in) mid-dictation sends it, and after Done it also drops the dictation still finalizing. A `dictation_error` shows
   beside the box and ends the dictation; a gateway `error` is only logged.
-  Its one key lives in `~/.config/crew-voiceos/soniox.key` (0600), never in the environment
-  (`KeyNames` is Soniox alone; `crew server keys set anthropic` still saves `anthropic.key`, which
-  Voice OS does not read — `config.ts` `Keys` is `{ soniox }`, watched by `key-watcher.ts`): the page asks for it, `crew server keys set`
-  takes one on stdin, and `crew server start` at a tty asks when it is missing — each
-  checked (`CheckKey`: 401/403 is a rejection, anything else saves with a warning). Without it the
-  mic is disabled and everything else works. The narrator eval (the one suite left, for the parked
-  announcer) costs money: never in CI, run locally when asked — the `voiceos-evals` project skill
+  Its keys live in `~/.config/crew-voiceos/*.key` (0600), never in the environment. `KeyNames` is
+  Soniox alone (dictation); `OptionalKeyNames` are `anthropic` (words the tab's news), `genui` (the
+  tab's browser key) and `genui-announce` (the server-only key news is posted with) — listed by
+  `crew server keys` (`--json` marks them `optional`), never asked for or reported missing.
+  `config.ts` `Keys` is `{ soniox, genui, genuiAnnounce, anthropic }`, watched by `key-watcher.ts`.
+  The page asks for Soniox's, `crew server keys set` takes any on stdin, and `crew server start` at
+  a tty asks for Soniox's when it is missing; Soniox's and Anthropic's are checked (`CheckKey`:
+  401/403 is a rejection, anything else saves with a warning), the genui ones are saved as given
+  (the session server's only question is a new session). Without Soniox's the mic is disabled and
+  everything else works. The narrator eval (the one suite left, for the announcer) costs money: never in CI, run locally when asked — the `voiceos-evals` project skill
   (`.claude/skills/voiceos-evals/`) has the command, cost and rules.
   **Chat API** (`voiceos/src/api/`, README "Chat API"): `/api/v1` beside the page's snapshot, for a
   generative-ui front end — domain reads off the State (`read.ts`, field by field, never screen
@@ -480,15 +483,30 @@ until it restarts.
   it), `GET /denials`, `POST /denials/:id/dismiss` (leave a blocked call blocked) and `DELETE
   /sessions/:ref/attachments/:id` (take back a waiting file); files are added through the page's
   `POST /api/attach`.
-  **The Voice OS tab** (`voiceos/src/web/os/`, route `/os…`): Home's third tab — one big card (a
-  session, a task, All tasks, Sessions), the cards it replaced as miniatures (`HistoryRail`), one
-  side card (dev servers and their logs, tasks, tools, Needs you, sub-agents), Back and ⌘Z
-  (`nav.ts`, pure). It never reads the State snapshot or opens the page's WebSocket: `client.ts` is
-  its one data door — the chat API's reads cached by key, its actions, and `/events`; `cache.ts`
-  (pure) says which keys an event makes stale and only what something on screen wants is read again.
-  It draws the page's own stream (`SessionStream` over a `StreamView`), ask sheets, mode and model
-  chips and attachments, fed by `adapt.ts` (API shapes → the page's types, the sheets' Actions →
-  API requests). Its voice button and dictation are disabled: dictation runs over the WebSocket.
+  **The Voice OS tab** (`voiceos/src/web/os/`, route `/os…`): Home's third tab, a generative-ui
+  workspace (`@furlanluka/gen-ui-react`/`-workspace` 0.1.0 from GitHub Packages, `voiceos/.npmrc`
+  with `GITHUB_TOKEN`) in its own layout — the group in play is the big card (main pane: a session,
+  a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
+  server's log, tasks, tools, Needs you, sub-agents); parked groups are the miniatures
+  (`HistoryRail`); Back focuses the newest parked group, ⌘Z and a toast's Undo undo. Every card is a
+  tool (`tools/`: views, collections and mutations, `registry.ts` with the roots; names in
+  `shared/genui-tools.ts`, which the server's news uses too): clicks and voice take one path through
+  the session server (hosted `https://api.voiceos.lukafurlan.com`, `VOICEOS_GENUI_URL`), which picks
+  the action; the browser runs it against the chat API through `client.ts`, its one data door (reads
+  cached by key, its actions, `/events`; `cache.ts`, pure, says which keys an event makes stale).
+  Cards follow the cache live and report it back (`useLiveReport`), so voice reads what is shown; a
+  click waits for its pane's last report to go (`PaneView`, `holdFor`), and every answer carries the
+  id its sheet showed (`tools/dispatch.ts`), so a mutation refuses a click on what is no longer
+  there. The page gets `{url, token}` from `GET /api/v1/genui` (`404 GENUI_OFF` without the `genui`
+  key: the tab shows one card naming it) and posts its session id to `POST /api/v1/genui/session`
+  (again when crew's stream returns); Voice OS posts news for it with the `genui-announce` key
+  (`src/genui/`: `announce-feed.ts` words a finished turn only when it can be posted,
+  `announce-post.ts` posts it — a 404 logged once per session id, a 429 waits its Retry-After
+  once). It draws the page's own stream, ask sheets (with `SayHintsContext`: the words that answer
+  them), mode and model chips and attachments, fed by `adapt.ts`. Voice is gen-ui's (`VoiceButton`);
+  dictation into the box is disabled (it runs over the page's WebSocket, which this tab never
+  opens). UI tests run it against `voiceos/test/support/fake-genui.ts` (`fake-genui-screen.ts` its
+  pure screen rules), a small session server on gen-ui-workspace's protocol.
   **Active sessions and names** are Voice OS's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process, gets no dev fix offer
   (`dev/watch.ts`) and is browsed and activated on the page. `shared/active.ts` is the one

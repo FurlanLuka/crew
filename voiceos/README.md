@@ -9,11 +9,14 @@ configures crew through its CLI (`POST /api/crew`). **Voice OS** (`/os`) is the 
 [generative-ui](https://github.com/FurlanLuka/generative-ui) workspace in its own layout: one session,
 task or list in a big card (the group's main pane), the card beside it (its side pane: dev servers,
 a server's log, tasks, tools, what needs you, sub-agents), the parked groups as miniatures on the
-left, Back and ⌘Z as undo. Every card is a gen-ui tool (`src/web/os/tools/`): a click, words said and
-the session server's pick take one path, and the browser runs the tool against the chat API
-(`/api/v1`) and its event stream, never the State snapshot or the page's WebSocket; its files go up
-through the page's own `POST /api/attach`. The words typed in a session's box go straight to the
-session, never through gen-ui. crew owns its lifecycle: bare `crew`
+left. Back brings the newest of them back; ⌘Z and a toast's Undo undo. Every card is a gen-ui tool
+(`src/web/os/tools/`, names in `src/shared/genui-tools.ts`): a click, words said and the session
+server's pick take one path, and the browser runs the tool against the chat API (`/api/v1`) and its
+event stream, never the State snapshot or the page's WebSocket; its files go up through the page's
+own `POST /api/attach`. The words typed in a session's box go straight to the session, never
+through gen-ui; dictation into the box is off in this tab (it runs over the page's WebSocket), voice
+is gen-ui's. Its UI tests run against `test/support/fake-genui.ts`, a small session server on
+gen-ui-workspace's protocol. crew owns its lifecycle: bare `crew`
 starts it and opens the page, `crew server …` manages it. `crew voice …` is the same command,
 forever. What one machine runs on another (`crew voice _attach`, `voice logs --local`, `voice
 machines`, `voice _restart`, the dev-push handoff) keeps the `voice` spelling on purpose: an older
@@ -21,9 +24,11 @@ crew on the other end knows only that one.
 
 The session server (hosted at `https://api.voiceos.lukafurlan.com`, `VOICEOS_GENUI_URL` to point
 elsewhere) listens and speaks for the tab. Sessions open their messages with `<spoken>` tags; each
-finished turn goes through the parked narrator in `src/announce/` and, when it has a line, is posted
-to the tab's gen-ui session as news (`src/genui/`): a toast whose Open brings that session up. The
-status recap and the worded follow-ups are still parked there.
+finished turn goes through the narrator in `src/announce/` and, when it has a line, is posted to the
+tab's gen-ui session as news (`src/genui/`): a toast whose Open brings that session up. Nothing is
+worded while it cannot be posted (a key missing, no session id, or one already gone). There is one
+news target: the session id the last browser posted. The status recap and the worded follow-ups
+are still called by nothing.
 
 **Using Voice OS?** Read the [Voice OS guide](../docs/guides/voice-os.md). This README is for working
 on Voice OS itself. [CONTRIBUTING.md](../CONTRIBUTING.md) covers the repository-wide rules.
@@ -75,13 +80,13 @@ it (and the other keys) removed from their environment (`sessions/worker.ts`, `b
 | File | For |
 | --- | --- |
 | `~/.config/crew-voiceos/soniox.key` | dictation (Soniox speech-to-text) |
-| `~/.config/crew-voiceos/genui.key` | optional: the Voice OS tab's browser key for the generative-ui session server. The page gets it from `GET /api/v1/genui`; the session server binds each session to the origin that made it |
+| `~/.config/crew-voiceos/genui.key` | optional: the Voice OS tab's browser key for the generative-ui session server. The page gets it from `GET /api/v1/genui`; the session server binds each session to the origin that made it. Set a new one after revoking a phone: its browser had this one |
 | `~/.config/crew-voiceos/genui-announce.key` | optional: the server-only key Voice OS posts the tab's news with; it never reaches the page |
 | `~/.config/crew-voiceos/anthropic.key` | optional: words that news with Claude (`src/announce/`); plain lines without it |
 | `~/.config/crew-voiceos/discord.key` | optional: the Discord bot that `crew server discord send` posts with (crew's Go code, not Voice OS) |
 
 Only the Soniox key is asked for or reported missing (`config.ts`, `findMissingKeys`; crew's
-`KeyNames`; the others are crew's `OptionalKeyNames`, listed as optional and saved without a check); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
+`KeyNames`; the others are crew's `OptionalKeyNames`, listed as optional; Anthropic's is checked, the genui ones saved as given); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
 and `crew server start` asks at a terminal. Both check the key with its service
 (`crew/internal/voice/keys.go`). `crew server keys` lists them, and `crew server keys set
 <soniox|anthropic|genui|genui-announce>` reads one from stdin. A running server
@@ -144,7 +149,8 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
 | `src/api/` | The chat API at `/api/v1` (see below): `schema.ts` (the zod wire shapes a front end imports), `read.ts` (State → domain data), `act.ts` (each request checked, then the page's own Action), `events.ts` (change events off two States), `http.ts` (routes, auth, bodies, refusals), `event-stream.ts` (the SSE streams: gathering, caps, heartbeats). |
 | `src/remote/` | Other machines (see below). |
 | `src/web/` | The React page, bundled by Bun: `App.tsx`, `components/`, `derive.ts` (pure view logic), `use-connection.ts`. The design reference is `design/crew-web.html`: the prototype of every screen, with its design brief. |
-| `src/web/os/` | The Voice OS tab. `client.ts` is its one data door: the chat API's reads, actions and `/events`, each read cached by key; `cache.ts` (pure) says which keys an event makes stale (`keysToRefetch`) and the client refetches the ones something on screen wants. `nav.ts` (pure) is the big card, the side card, the miniatures and the steps Back and ⌘Z undo; `derive.ts` (pure) the colours, Needs you and the lists; `adapt.ts` (pure) turns API shapes into the page's own stream lines and ask sheets, and the Actions those sheets dispatch into API requests. The cards are `OsTab`, `HistoryRail`, `SessionCard` (with `SessionStreamView`, `OsComposer`), `ListCard` and `SideCards`; `os.css` draws the frame. Its voice button and dictation are disabled: dictation runs over the page's WebSocket, which this tab never opens. |
+| `src/web/os/` | The Voice OS tab, a gen-ui workspace. `tools/` are its gen-ui tools (`session-tools`, `list-tools`, `side-tools`, `mutations`, `registry` with the roots, `dispatch` mapping the sheets' clicks to pane actions); `OsTab` the layout (`GenuiWorkspace` keeps one workspace per key for the page, `PaneView` holds a click until its pane's report has gone, `ConnectionLine`, `OsToasts`, `HistoryRail` for the parked groups); the cards (`SessionCard` with `SessionStreamView` and `OsComposer`, `ListCard`, `ServersCard`, `LogsCard`, `TasksCard`, `ToolsCard`, `NeedsCard`, `RunsCard`, `FindCard`) follow `client.ts` live and report back (`useLiveReport`). `client.ts` is its one data door: the chat API's reads, actions and `/events`, each read cached by key; `cache.ts` (pure) says which keys an event makes stale. `nav.ts` is the address; `look.ts`, `lists.ts`, `needs.ts` (pure) the colours, the predicates the actions and buttons share, Needs you and the lists; `adapt.ts` (pure) turns API shapes into the page's stream lines and ask sheets. `os.css` draws the frame, `os-genui.css` the gen-ui pieces. Dictation is disabled: it runs over the page's WebSocket, which this tab never opens. |
+| `src/genui/` | The tab's generative-ui link on the server: `link.ts` (the URL and the browser config), `announce-feed.ts` (a finished turn worded as news, only when it can be posted, ids marked per start), `announce-post.ts` (posted with the server key: a 404 once per session id, a 429 once after its Retry-After). |
 
 ### Behaviours worth knowing before you change them
 
@@ -446,7 +452,7 @@ cent.
 
 ## Evals
 
-The one suite left is the parked narrator's (`src/announce/`), tested against the real model. Every
+The one suite left is the narrator's (`src/announce/`), tested against the real model. Every
 run bills your Anthropic key, so work with `--only` and run the full suite once before review:
 
 ```bash

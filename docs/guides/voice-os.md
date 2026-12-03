@@ -743,30 +743,51 @@ working on its next request, even in the saved app. From a terminal it's
 
 ## The Voice OS tab
 
-Home has a third card, **Voice OS**, beside Chat and Set up. It opens `/os`: the start of the
-voice-first page, with the same sessions Chat shows. Voice itself is not in it yet, so its voice
-button and its dictation mic are there but greyed out.
+Home has a third card, **Voice OS**, beside Chat and Set up. It opens `/os`, the voice-first page,
+with the same sessions Chat shows. It runs through a generative-ui session server (hosted at
+`https://api.voiceos.lukafurlan.com`; `VOICEOS_GENUI_URL` points it elsewhere), which needs its
+browser key: `pbpaste | crew server keys set genui`, or Settings → Keys. Without the key the tab shows
+one card saying so, and Chat works as before. The key reaches the page; the session server ties each
+session to the page's own address, so the key alone opens nothing elsewhere. After you revoke a
+phone, set a new `genui` key too: the phone's browser had the old one.
 
 One big card in the middle holds what you are working on: a session, a task, or a list (**Sessions**
 or **All tasks**, at the bottom left). It opens on the oldest thing that needs you. Opening
-something else replaces the big card, and what it replaced shrinks to a live miniature on the left;
-click one to bring it back. **Back** in the top bar, or ⌘Z when you are not typing, goes back one
-step. The top bar also counts what needs you; click it for the list, oldest first.
+something else parks what was there as a live miniature on the left; click one to bring it back.
+**Back** brings the newest of them back. ⌘Z (when you are not typing) and a toast's **Undo** undo the
+last step instead; a change that cannot be undone (words sent, an answer, a server restart) says
+so. The top bar counts what needs you; click it for the list beside the big card, oldest first.
 
-Inside a session you see its stream as Chat draws it, and what it waits on (a permission, a plan, a
-question, a blocked call, queued words) at full width above the box. The box has the session's mode,
-model and context meter, a paperclip for files, and send. **Show earlier** at the top of the stream
-reads the lines before the ones shown.
+Every button is also something you can say. The voice button left of the box turns voice on: say
+"open all tasks", "show the dev servers", "allow", "approve the plan", and the session server picks
+the same action the button would run. A line above the box says what it heard and did. Things that
+cannot be taken back ask first, clicked or said: always allowing a call, running a held command,
+copying a secret, restarting or stopping the dev servers, closing a task. Words typed in the box
+still go straight to the session, word for word. Dictation into the box is off in this tab (use
+Chat for it).
+
+Inside a session you see its stream as Chat draws it, with the tasks it opened as cards where it
+opened them, and what it waits on (a permission, a plan, a question, a blocked call, queued words) at
+full width above the box, with the words that answer it ('Say "allow", "always allow" or "deny"').
+The box has the model, the mode and how much of the context is used, a paperclip for files, and
+send. **Show earlier** at the top of the stream reads the lines before the ones shown.
 
 Beside the big card, one side card at a time: **Dev servers** (each server's log and link, Start,
 Restart, Stop, and Fix for one that died, which asks the session to fix it), the workstream's
-**Tasks** (New task adds one), **Tools** (each run starts a task), and **Sub-agents** (what ran
-beside the session; an Agent call's line in the stream opens its transcript). Esc closes it. A
-session on a machine out of reach says so, and words you send wait until it is back; while the page
-has lost crew's server it says it is reconnecting and keeps what it showed.
+**Tasks** (New task adds one), **Tools** (each run starts a task), **Needs you**, and what ran beside
+the session (an Agent call's line in the stream opens its transcript). Esc closes it.
+
+When a session finishes a turn worth hearing about, the tab shows it as news ("store-front asks:
+push it now?") with **Open**, once `crew server keys set genui-announce` is set too (an `anthropic`
+key words the news; without it only a session's questions are news). The news goes to the last
+browser that opened the tab.
+
+A session on a machine out of reach says so, and words you send wait until it is back. While the
+page has lost crew's server or the session server it says it is reconnecting and keeps what it
+showed; a second tab takes the session over (the first offers **Use it here**).
 
 On a phone the miniatures are a strip above the card, side cards slide up from the bottom, logs take
-the whole screen, and the phone's own back goes back a step.
+the whole screen, and the phone's own back is **Back**.
 
 ## Other machines
 
