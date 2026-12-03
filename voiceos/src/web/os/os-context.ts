@@ -38,6 +38,8 @@ export interface OsActions {
 // One pane's own: its actions (the same path a request in words takes), its close, and what sits
 // beside it.
 export interface PaneActions {
+	// The pane's id on the session server: a dictation names the pane it fills.
+	id: string;
 	tool: string;
 	// What the pane says about itself (its describe()): the card's head reads it.
 	title: string;

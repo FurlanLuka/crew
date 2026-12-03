@@ -394,6 +394,74 @@
 	bottom: calc(100% + 8px);
 	top: auto;
 }
+/* A dictation in the box: the board has no element for it, so its label is drawn at the chips' size. */
+.os-dictation {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 0 4px;
+	color: var(--label-3);
+	font: 12px var(--sys);
+}
+.os-dictation-dot {
+	flex: none;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--crit);
+	animation: os-dictation-pulse 1.4s ease-in-out infinite;
+}
+@keyframes os-dictation-pulse {
+	50% {
+		opacity: 0.35;
+	}
+}
+.os-dictation-label,
+.os-dictation-hint {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.os-dictation-label {
+	flex: 0 1 auto;
+	color: var(--label-2);
+}
+/* The hint gives its room up first: on a phone the label stays readable. */
+.os-dictation-hint {
+	flex: 0 100 auto;
+}
+.os-dictation-cancel {
+	flex: none;
+	margin-left: auto;
+	padding: 3px 10px;
+	border: 0;
+	border-radius: 9px;
+	background: var(--fill);
+	color: var(--label-2);
+	font: 12px var(--sys);
+	cursor: pointer;
+}
+.os-dictation-cancel:hover {
+	background: var(--fill-hover);
+	color: var(--label);
+}
+.os-hearing {
+	display: block;
+	padding-top: 2px;
+	color: var(--label-3);
+	font: 14.5px / 1.5 var(--sys);
+}
+.os-icon-btn.os-mic.is-capturing {
+	background: var(--crit-fill);
+	color: var(--crit-text);
+}
+@media (prefers-reduced-motion: reduce) {
+	.os-dictation-dot {
+		animation: none;
+	}
+}
 
 /* Lists opened as the big card. */
 .os-list {

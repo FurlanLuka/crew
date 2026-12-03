@@ -1,7 +1,13 @@
 // The message box of a session in the Voice OS tab: voice (generative-ui's, for the whole tab), the words,
-// the page's own mode, model and context chips and its files, dictation (coming with voice) and
-// send. Files go up through the page's /api/attach; every other change is a chat API action, and
-// what the session takes shows when its read comes back.
+// the page's own mode, model and context chips and its files, dictation and send. Typed words go
+// straight to the session as a chat API action; files go up through the page's /api/attach. The mic
+// opens generative-ui's dictation of the pane's send action: while it runs the box is its field, the
+// session server holds the text, and "send", "cancel" and "undo that" said alone are its commands.
+import {
+	useDictation,
+	useSessionClient,
+	useWorkspace,
+} from '@furlanluka/gen-ui-react/use-workspace';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { ApiSession } from '../../api/schema.js';
 import type { ClientMessage } from '../../shared/protocol.js';
@@ -13,7 +19,8 @@ import { ModelChip } from '../components/ModelChip.js';
 import type { Dispatch } from '../types.js';
 import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
 import { sendRequest } from './adapt.js';
-import { useOsActions } from './os-context.js';
+import { isDictatingHere, placeholderOf, SEND_ACTION } from './composer.js';
+import { useOsActions, usePane } from './os-context.js';
 import { useOsClient } from './use-os.js';
 import { VoiceButton } from './VoiceButton.js';
 
@@ -32,6 +39,11 @@ const drafts = new Map<string, string>();
 export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const client = useOsClient();
 	const { act, toast, isPhone } = useOsActions();
+	const pane = usePane();
+	const genui = useSessionClient();
+	const { voice, connection } = useWorkspace();
+	const found = useDictation();
+	const dictation = found && isDictatingHere(found.capture, pane.id) ? found : null;
 	const ref = session.ref;
 	const [text, setText] = useState(() => drafts.get(ref) ?? '');
 	const [isSending, setIsSending] = useState(false);
@@ -44,6 +56,15 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		remove: (id) => dispatch({ type: 'attachment_removed', ref, id }),
 		upload: client.upload,
 	});
+
+	const isDictating = dictation !== null;
+
+	// Words typed before the mic was tapped are where the dictation starts, not left behind.
+	useEffect(() => {
+		if (isDictating && !dictation.capture.text && text.trim() && genui.setDictation(text.trim())) {
+			setText('');
+		}
+	}, [isDictating]);
 
 	useEffect(() => {
 		if (text) {
@@ -61,7 +82,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 			box.style.height = 'auto';
 			box.style.height = `${Math.min(box.scrollHeight, MAX_BOX_PX)}px`;
 		}
-	}, [text]);
+	}, [text, dictation?.text]);
 
 	// wasHeld: a send pressed while a file uploaded. The file is in now, though the session's read
 	// may not show it yet: it goes all the same.
@@ -102,9 +123,36 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	}, [isHeld, attachments.isUploading]);
 
 	const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+		if (dictation && event.key === 'Escape') {
+			event.preventDefault();
+			dictation.cancel();
+
+			return;
+		}
+
 		if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !isPhone) {
 			event.preventDefault();
-			void send();
+
+			if (dictation) {
+				sendDictation();
+			} else {
+				void send();
+			}
+		}
+	};
+
+	const sendDictation = () => {
+		if (dictation?.text.trim()) {
+			dictation.send();
+		}
+	};
+
+	// Speech needs voice: the mic turns it on along with opening the box.
+	const startDictation = () => {
+		pane.run(SEND_ACTION);
+
+		if (voice.status === 'off' || voice.status === 'error') {
+			genui.setVoice(true);
 		}
 	};
 
@@ -139,11 +187,23 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 			)}
 		</>
 	);
-	const hasNothing = !text.trim() && attachments.waiting.length === 0 && !attachments.isUploading;
+	const hasNothing = dictation
+		? !dictation.text.trim()
+		: !text.trim() && attachments.waiting.length === 0 && !attachments.isUploading;
 
 	return (
 		<div className="os-composer-wrap">
 			<AttachmentChips attachments={attachments} />
+			{dictation && (
+				<div className="os-dictation" role="status">
+					<span className="os-dictation-dot" aria-hidden="true" />
+					<span className="os-dictation-label">{dictation.capture.label}</span>
+					<span className="os-dictation-hint">say “send”, “undo that” or “cancel”</span>
+					<button type="button" className="os-dictation-cancel" onClick={dictation.cancel}>
+						Cancel
+					</button>
+				</div>
+			)}
 			<div className="os-composer">
 				<VoiceButton />
 				<label className="os-box">
@@ -151,28 +211,32 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					<textarea
 						ref={boxRef}
 						rows={1}
-						value={text}
-						placeholder={
-							isPhone
-								? 'Message, or tap the mic'
-								: // The board adds "· the mic dictates word for word" once dictation works here.
-									`Message ${title} · Enter sends`
+						value={dictation ? dictation.text : text}
+						placeholder={placeholderOf({ title, isPhone, isDictating })}
+						onChange={(event) =>
+							dictation ? dictation.edit(event.target.value) : setText(event.target.value)
 						}
-						onChange={(event) => setText(event.target.value)}
+						onBlur={dictation?.commit}
 						onKeyDown={onKeyDown}
 					/>
+					{dictation?.hearing && (
+						<span className="os-hearing" aria-live="polite">
+							{dictation.hearing}…
+						</span>
+					)}
 				</label>
 				{!isPhone && chips}
 				{isHeld && <span className="c-dim os-held">sending once uploaded…</span>}
 				<AttachButton attachments={attachments} />
-				{/* Dictation runs over the page's WebSocket, which this tab never opens, and generative-ui has
-				none: words said go to Voice OS, not into the box. */}
+				{/* Tapped again it stops, as "stop dictating" does: the text goes with it. */}
 				<button
 					type="button"
-					className="os-icon-btn"
-					disabled
-					aria-label="Dictate (not in this tab)"
-					title="Dictation is not in this tab: say it to Voice OS, or use Chat"
+					className={`os-icon-btn os-mic${dictation ? ' is-capturing' : ''}`}
+					aria-pressed={isDictating}
+					aria-label={isDictating ? 'Stop dictating' : 'Dictate word for word'}
+					title={isDictating ? 'Stop dictating: drops the text' : 'Dictate word for word'}
+					disabled={connection !== 'open'}
+					onClick={() => (dictation ? dictation.cancel() : startDictation())}
 				>
 					<MicIcon />
 				</button>
@@ -180,8 +244,8 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					type="button"
 					className="btn primary os-send"
 					aria-label="Send"
-					disabled={isSending || isHeld || hasNothing}
-					onClick={() => void send()}
+					disabled={dictation ? hasNothing : isSending || isHeld || hasNothing}
+					onClick={() => (dictation ? sendDictation() : void send())}
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						<path d="M12 19V5M6 11l6-6 6 6" />

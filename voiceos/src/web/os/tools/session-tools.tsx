@@ -22,6 +22,7 @@ import {
 	toneOfTask,
 } from '../look.js';
 import type { Overview } from '../os-context.js';
+import { SEND_ACTION } from '../composer.js';
 import { SessionCard } from '../SessionCard.js';
 import { defineTool } from './kit.js';
 import {
@@ -285,8 +286,9 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			},
 		),
 		...openByRefActions(),
-		action('send', `Send a message to ${label}`, sendWords.with({ ref, label }), {
-			params: { text: param.text('The words for the session', { verbatim: true }) },
+		action(SEND_ACTION, `Send a message to ${label}`, sendWords.with({ ref, label }), {
+			// Dictated: the action opens the box and everything said goes in until "send".
+			params: { text: param.text('The message', { dictate: true }) },
 		}),
 		isWorking(session) &&
 			action('interrupt', `Stop ${label}`, interruptSession.with({ ref, label })),

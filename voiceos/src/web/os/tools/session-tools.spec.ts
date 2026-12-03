@@ -87,7 +87,7 @@ describe('the session view', () => {
 			args: { workstream: 'store-front/main' },
 		});
 		expect(byId(actions, 'send').params).toEqual({
-			text: { type: 'text', description: 'The words for the session', verbatim: true },
+			text: { type: 'text', description: 'The message', verbatim: true, dictate: true },
 		});
 		expect(byId(actions, 'servers').label).toBe("Show store-front's dev servers");
 	});

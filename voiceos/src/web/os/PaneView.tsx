@@ -94,6 +94,7 @@ export const PaneView = ({ pane, isMain, side }: PaneViewProps) => {
 
 	const { Component, props } = content;
 	const actions: PaneActions = {
+		id: pane.id,
 		tool: pane.tool,
 		title: pane.title,
 		subtitle: pane.subtitle,
