@@ -10,10 +10,10 @@ import { createWorktree } from './page-server.js';
 export const FRONT = 'store-front/main';
 export const API = 'store-api/main';
 export const SIGNALS = 'vm1:signals/wrk1';
-export const ADMIN = 'vm2:admin/main';
-export const CREW = 'crew/main';
-export const CHECKOUT_TASK = `${FRONT}#2`;
-export const EXPORT_TASK = `${API}#1`;
+const ADMIN = 'vm2:admin/main';
+const CREW = 'crew/main';
+const CHECKOUT_TASK = `${FRONT}#2`;
+const EXPORT_TASK = `${API}#1`;
 
 const task = (n: number, title: string, overrides: Partial<TaskInfo> = {}): TaskInfo => ({
 	n,

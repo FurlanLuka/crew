@@ -10,8 +10,8 @@ import type { ClientMessage, Session, State } from '../../../shared/protocol.js'
 import type { Dispatch } from '../../types.js';
 import { type Removal, RemoveChat } from '../Cockpit.js';
 import { ContextMeter } from '../ContextMeter.js';
-import { ModeChip } from '../ModeChip.js';
-import { ModelChip } from '../ModelChip.js';
+import { ModeChip, readModeChipProps } from '../ModeChip.js';
+import { ModelChip, readModelChipProps } from '../ModelChip.js';
 import { RenameSession } from '../RenameSession.js';
 import type { SessionDialogs } from '../use-session-dialogs.js';
 import { SessionExtras } from '../workstream/SessionExtras.js';
@@ -63,8 +63,8 @@ export const PhoneMore = ({
 			<div className={`scroll ws-side vo-panels ${isTask ? 'is-task' : ''}`}>
 				<section className="ws-sec" aria-label="Session">
 					<div className="mchips">
-						<ModeChip state={state} sessionRef={session.ref} send={send} />
-						<ModelChip state={state} sessionRef={session.ref} send={send} />
+						<ModeChip {...readModeChipProps(state, session.ref, send)} />
+						<ModelChip {...readModelChipProps(state, session.ref, send)} />
 						{session.context && (
 							<ContextMeter sessionRef={session.ref} context={session.context} send={send} />
 						)}

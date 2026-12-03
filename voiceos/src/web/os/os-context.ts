@@ -11,7 +11,7 @@ import type {
 } from '../../api/schema.js';
 import type { ActResult } from './client.js';
 import type { ApiRequest } from './adapt.js';
-import type { Tone } from './derive.js';
+import type { Tone } from './look.js';
 import type { Screen, Side } from './nav.js';
 
 export interface Overview {
@@ -21,8 +21,10 @@ export interface Overview {
 	workstreams: ApiWorkstream[];
 	tasks: ApiTask[];
 	machines: ApiMachine[];
-	// Every list above has been read once.
+	// Every list above has been read once, or refused.
 	isLoaded: boolean;
+	// The first list that could not be read, said in the big card.
+	error: string | null;
 }
 
 export interface OsActions {

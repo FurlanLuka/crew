@@ -35,6 +35,8 @@ export interface OsClient {
 	// Keeps the key fresh while something shows it; the returned function lets it go.
 	want: (key: ResourceKey) => () => void;
 	refetch: (key: ResourceKey) => void;
+	// A read again unless one is already on its way: a poll never queues behind itself.
+	refresh: (key: ResourceKey) => void;
 	act: (method: HttpMethod, path: string, body?: unknown) => Promise<ActResult>;
 	// A read outside the cache: an older page of a stream, which no event changes.
 	read: <T>(path: string, schema: z.ZodType<T>) => Promise<T>;
@@ -49,6 +51,8 @@ interface CreateOsClientOptions {
 	createEventSource?: (url: string) => EventSource;
 	// Events arriving together are read once: a burst refetches each key once.
 	gatherMs?: number;
+	// How long to wait before the next try at a stream the browser gave up on.
+	retryDelay?: (attempt: number) => number;
 }
 
 const acceptedSchema = z.object({ ok: z.literal(true), queued: z.literal(true).optional() });
@@ -89,6 +93,7 @@ export const createOsClient = ({
 	fetchImpl = (input, init) => fetch(input, init),
 	createEventSource = (url) => new EventSource(url),
 	gatherMs = 30,
+	retryDelay: delayFor = retryDelay,
 }: CreateOsClientOptions = {}): OsClient => {
 	const entries = new Map<string, Entry>();
 	// Every key read so far, by its id: an event marks the ones nothing shows stale.
@@ -245,7 +250,7 @@ export const createOsClient = ({
 								connect();
 							}
 						});
-				}, retryDelay(attempts));
+				}, delayFor(attempts));
 				attempts += 1;
 			}
 		};
@@ -267,11 +272,15 @@ export const createOsClient = ({
 
 			if (retryTimer) {
 				clearTimeout(retryTimer);
+				retryTimer = null;
 			}
 
 			if (gatherTimer) {
 				clearTimeout(gatherTimer);
+				gatherTimer = null;
 			}
+
+			gathered = [];
 		},
 		readStatus: () => status,
 		readEntry: (key) => entries.get(keyId(key)),
@@ -300,6 +309,11 @@ export const createOsClient = ({
 			};
 		},
 		refetch: load,
+		refresh: (key) => {
+			if (!inFlight.has(keyId(key))) {
+				load(key);
+			}
+		},
 		act: async (method, path, body) => {
 			try {
 				const response = await fetchImpl(`${base}${path}`, {

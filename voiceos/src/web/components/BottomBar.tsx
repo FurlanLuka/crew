@@ -19,10 +19,15 @@ interface BottomBarProps {
 
 export const BottomBar = ({ state, dictation, send }: BottomBarProps) => {
 	const viewed = state.view.kind === 'session' ? state.sessions[state.view.ref] : undefined;
+	const viewedRef = viewed?.ref ?? null;
 	const attachments = useAttachments({
-		state,
-		sessionRef: viewed?.ref ?? null,
-		send,
+		sessionRef: viewedRef,
+		waiting: viewedRef ? (state.attachments[viewedRef] ?? []) : [],
+		remove: (id) => {
+			if (viewedRef) {
+				send({ type: 'action', action: { type: 'attachment_removed', ref: viewedRef, id } });
+			}
+		},
 	});
 	const ask = readScreenAsk(state);
 	const denial = readScreenDenial(state);

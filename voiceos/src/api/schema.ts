@@ -228,6 +228,8 @@ export const streamItemSchema = z.discriminatedUnion('kind', [
 		requestId: z.string(),
 		request: z.enum(['ask', 'secret', 'task']),
 		peer: z.string(),
+		// The other session's full ref, when one was found: its runs hold the copy's steps.
+		peerRef: z.string().optional(),
 		text: z.string(),
 		status: z.string(),
 		answer: z.string().optional(),
@@ -289,7 +291,15 @@ export const sessionSchema = sessionSummarySchema.extend({
 	// The reply still arriving, as the page shows it; empty between replies.
 	draft: z.string(),
 	// The models and slash commands its Claude Code offers; empty until it has started once.
-	models: z.array(z.object({ id: z.string(), name: z.string(), description: z.string() })),
+	// resolved: the full id an alias runs on ("opus" → "claude-opus-5-5"), to say it as the chip does.
+	models: z.array(
+		z.object({
+			id: z.string(),
+			name: z.string(),
+			description: z.string(),
+			resolved: z.string().optional(),
+		}),
+	),
 	tasks: z.array(taskSchema),
 	stream: z.object({
 		items: z.array(streamItemSchema),

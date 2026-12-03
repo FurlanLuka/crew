@@ -153,6 +153,7 @@ const toStreamItem = (item: StreamItem): ApiStreamItem => {
 				requestId: item.requestId,
 				request: item.request,
 				peer: item.peer,
+				...(item.peerRef === undefined ? {} : { peerRef: item.peerRef }),
 				text: item.text,
 				status: item.status,
 				...(item.answer === undefined ? {} : { answer: item.answer }),
@@ -305,7 +306,12 @@ export const readSession = ({
 		),
 		compactingSince: session.compactingSince,
 		draft: readShownDraft(session.draft),
-		models: (session.models ?? []).map(({ id, name, description }) => ({ id, name, description })),
+		models: (session.models ?? []).map(({ id, name, description, resolved }) => ({
+			id,
+			name,
+			description,
+			...(resolved === undefined ? {} : { resolved }),
+		})),
 		// A workstream's session (main or plain) shows the workstream's; a task's has none of its own.
 		tasks: isWorkstream(state, ref) ? listTasks(state, { workstream: ref }) : [],
 		stream: pageStream(session.stream, { before, limit }),

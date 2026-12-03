@@ -16,8 +16,8 @@ import { readBlockedHint } from '../box-hint.js';
 import { appendDictation, formatElapsed, readDictatingField } from '../dictation.js';
 import { AttachButton } from './AttachmentChips.js';
 import { SlashMenu } from './SlashMenu.js';
-import { ModeChip } from './ModeChip.js';
-import { ModelChip } from './ModelChip.js';
+import { ModeChip, readModeChipProps } from './ModeChip.js';
+import { ModelChip, readModelChipProps } from './ModelChip.js';
 import { ContextMeter } from './ContextMeter.js';
 import { QueueChip } from './QueueChip.js';
 import { holdsTypedWords } from '../../state/asks.js';
@@ -242,8 +242,8 @@ export const Composer = ({ state, dictation, attachments, send }: ComposerProps)
 	return (
 		<form className={`vo-field composer ${isDictating ? 'dictating' : ''}`} onSubmit={handleSubmit}>
 			<SlashMenu slash={slash} onPicked={() => fieldRef.current?.focus()} />
-			{screenRef ? <ModeChip state={state} sessionRef={screenRef} send={send} /> : null}
-			{screenRef ? <ModelChip state={state} sessionRef={screenRef} send={send} /> : null}
+			{screenRef ? <ModeChip {...readModeChipProps(state, screenRef, send)} /> : null}
+			{screenRef ? <ModelChip {...readModelChipProps(state, screenRef, send)} /> : null}
 			<textarea
 				ref={fieldRef}
 				rows={1}

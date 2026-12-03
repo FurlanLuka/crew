@@ -1,6 +1,7 @@
-// A session's stream in the big card, drawn by the page's own stream lines: its newest page from the
-// chat API, earlier pages on request, the reply arriving with its caret, and the line that says it is
-// at work. An Agent call whose transcript is kept opens it in the side card.
+// A session's stream in the big card, drawn by the page's own SessionStream: the chat API's newest
+// page, earlier pages on request (mergePages keeps what slid out), and a Show earlier button. An
+// Agent call opens its transcript in the side card; an exchange with another session shows the
+// copy's live step and opens its steps there.
 import { useEffect, useState } from 'react';
 import {
 	type ApiSession,
@@ -8,43 +9,71 @@ import {
 	type ApiStreamItem,
 	sessionSchema,
 } from '../../api/schema.js';
-import { CompactingLine } from '../components/CompactingLine.js';
-import { Markdown } from '../components/Markdown.js';
-import { StreamLine } from '../components/StreamLine.js';
-import { ThinkingLine, WaitingLine } from '../components/WorkingLine.js';
-import { useStickToBottom } from '../use-stick-to-bottom.js';
-import { toStreamItem } from './adapt.js';
-import { readApiWorking } from './derive.js';
+import type { StreamItem } from '../../shared/protocol.js';
+import { SessionStream } from '../components/SessionStream.js';
+import { sessionPath, toPeerRun, toStreamItem, toStreamView } from './adapt.js';
 import { useOsActions } from './os-context.js';
-import { useOsClient } from './use-os.js';
+import { mergePages } from './pages.js';
+import { useOsClient, useResource } from './use-os.js';
 
-interface Earlier {
-	items: ApiStreamItem[];
-	before: string | null;
+const EARLIER_PAGE = 50;
+
+// Calls whose transcript a session keeps: their line opens it.
+const AGENT_TOOLS = new Set(['Agent', 'Task']);
+
+interface PeerWatchProps {
+	sessionRef: string;
+	onRuns: (ref: string, runs: ApiSessionRuns) => void;
 }
+
+// Keeps one asked session's runs read while an exchange with it is still asking.
+const PeerWatch = ({ sessionRef, onRuns }: PeerWatchProps) => {
+	const entry = useResource({ kind: 'runs', ref: sessionRef });
+
+	useEffect(() => {
+		if (entry?.data) {
+			onRuns(sessionRef, entry.data);
+		}
+	}, [entry?.data, sessionRef]);
+
+	return null;
+};
 
 interface SessionStreamViewProps {
 	session: ApiSession;
-	runs: ApiSessionRuns | null;
 }
 
-export const SessionStreamView = ({ session, runs }: SessionStreamViewProps) => {
+export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 	const client = useOsClient();
-	const { toggleSide, setSide } = useOsActions();
-	const scrollRef = useStickToBottom<HTMLElement>(session.ref);
-	const [earlier, setEarlier] = useState<Earlier | null>(null);
+	const { setSide } = useOsActions();
+	// Every line shown once Show earlier was used; null: the newest page alone.
+	const [kept, setKept] = useState<{ items: ApiStreamItem[]; before: string | null } | null>(null);
 	const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
-	const working = readApiWorking(session);
-	const runningToolId = working?.kind === 'tool' ? working.itemId : null;
-	const shown = session.stream.items.map((item) => item.id);
-	// The earlier pages, without what the newest page now holds.
-	const older = (earlier?.items ?? []).filter((item) => !shown.includes(item.id));
-	const before = earlier ? earlier.before : session.stream.before;
-	const byToolUse = new Map(
-		(runs?.subagents ?? []).flatMap((run) => (run.toolUseId ? [[run.toolUseId, run.taskId]] : [])),
-	);
+	const [peerRuns, setPeerRuns] = useState<Record<string, ApiSessionRuns>>({});
+	const newest = session.stream.items;
+	const items = kept ? mergePages(kept.items, newest) : newest;
+	const before = kept ? kept.before : session.stream.before;
+	const asking = [
+		...new Set(
+			newest.flatMap((item) =>
+				item.kind === 'session_ask' && item.peerRef && item.status === 'asking'
+					? [item.peerRef]
+					: [],
+			),
+		),
+	];
 
-	useEffect(() => setEarlier(null), [session.ref]);
+	useEffect(() => {
+		setKept(null);
+		setPeerRuns({});
+	}, [session.ref]);
+
+	// As the newest page slides, what slid out stays kept.
+	useEffect(() => {
+		setKept((current) =>
+			current ? { ...current, items: mergePages(current.items, newest) } : current,
+		);
+	}, [newest]);
 
 	const loadEarlier = async () => {
 		if (!before) {
@@ -55,12 +84,12 @@ export const SessionStreamView = ({ session, runs }: SessionStreamViewProps) => 
 
 		try {
 			const page = await client.read(
-				`/sessions/${encodeURIComponent(session.ref)}?before=${encodeURIComponent(before)}&limit=50`,
+				`${sessionPath(session.ref)}?before=${encodeURIComponent(before)}&limit=${EARLIER_PAGE}`,
 				sessionSchema,
 			);
 
-			setEarlier((current) => ({
-				items: [...page.stream.items, ...(current?.items ?? [])],
+			setKept((current) => ({
+				items: [...page.stream.items, ...(current?.items ?? newest)],
 				before: page.stream.before,
 			}));
 		} catch {
@@ -70,51 +99,65 @@ export const SessionStreamView = ({ session, runs }: SessionStreamViewProps) => 
 		}
 	};
 
-	return (
-		<section className="vo-stream os-stream" aria-label="stream" ref={scrollRef}>
-			{before && (
-				<button
-					type="button"
-					className="btn sm ghost os-earlier"
-					disabled={isLoadingEarlier}
-					onClick={() => void loadEarlier()}
-				>
-					{isLoadingEarlier ? 'Loading…' : 'Show earlier'}
-				</button>
-			)}
-			{[...older, ...session.stream.items].map((item) => {
-				const taskId =
-					item.kind === 'tool' && item.toolUseId ? byToolUse.get(item.toolUseId) : undefined;
-				const onOpen = taskId ? () => toggleSide({ kind: 'runs', id: taskId }) : undefined;
-				const peer =
-					item.kind === 'session_ask'
-						? runs?.peers.find((run) => run.requestId === item.requestId)
-						: undefined;
+	const peerRunFor = (item: StreamItem) => {
+		if (item.kind !== 'session_ask' || !item.peerRef) {
+			return null;
+		}
 
-				return (
-					<StreamLine
-						key={item.id}
-						item={toStreamItem(item)}
-						{...(onOpen ? { onOpen } : {})}
-						{...(peer ? { onOpen: () => setSide({ kind: 'runs', id: peer.requestId }) } : {})}
-						{...(item.id === runningToolId && working?.kind === 'tool'
-							? { runningSince: working.since }
-							: {})}
-					/>
-				);
-			})}
-			{session.draft && (
-				<div className="line text">
-					<Markdown text={session.draft} />
-					<span className="caret" />
-				</div>
-			)}
-			{session.compactingSince !== null && <CompactingLine since={session.compactingSince} />}
-			{working?.kind === 'thinking' && <ThinkingLine since={working.since} />}
-			{working?.kind === 'waiting' && <WaitingLine />}
-			{session.stream.items.length === 0 && !session.draft && (
-				<div className="os-empty-stream c-dim">Nothing said here yet. Write below to start.</div>
-			)}
-		</section>
+		const run = peerRuns[item.peerRef]?.peers.find((peer) => peer.requestId === item.requestId);
+
+		return run ? toPeerRun(run) : null;
+	};
+
+	const openFor = (item: StreamItem) => {
+		if (item.kind === 'tool' && item.toolUseId && AGENT_TOOLS.has(item.name)) {
+			const id = item.toolUseId;
+
+			return () => setSide({ kind: 'runs', id });
+		}
+
+		if (item.kind === 'session_ask' && item.peerRef && item.request === 'ask') {
+			const ref = item.peerRef;
+			const id = item.requestId;
+
+			return () => setSide({ kind: 'runs', id, ref });
+		}
+
+		return null;
+	};
+
+	return (
+		<>
+			{asking.map((ref) => (
+				<PeerWatch
+					key={ref}
+					sessionRef={ref}
+					onRuns={(peerRef, runs) => setPeerRuns((current) => ({ ...current, [peerRef]: runs }))}
+				/>
+			))}
+			<SessionStream
+				sessionRef={session.ref}
+				stream={{ ...toStreamView(session), items: items.map(toStreamItem) }}
+				className="vo-stream os-stream"
+				openFor={openFor}
+				peerRunFor={peerRunFor}
+				leading={
+					before ? (
+						<button
+							type="button"
+							className="btn sm ghost os-earlier"
+							disabled={isLoadingEarlier}
+							onClick={() => void loadEarlier()}
+						>
+							{isLoadingEarlier ? 'Loading…' : 'Show earlier'}
+						</button>
+					) : null
+				}
+			>
+				{newest.length === 0 && !session.draft && (
+					<div className="os-empty-stream c-dim">Nothing said here yet. Write below to start.</div>
+				)}
+			</SessionStream>
+		</>
 	);
 };

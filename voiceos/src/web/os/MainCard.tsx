@@ -5,11 +5,19 @@ import { SessionCard } from './SessionCard.js';
 
 interface MainCardProps {
 	screen: Screen | null;
+	// What could not be read while nothing is open yet.
+	error: string | null;
 }
 
-export const MainCard = ({ screen }: MainCardProps) => {
+export const MainCard = ({ screen, error }: MainCardProps) => {
 	if (!screen) {
-		return (
+		return error ? (
+			<section className="os-card os-main" aria-label="Not read">
+				<div className="os-empty c-crit" role="alert">
+					{error}
+				</div>
+			</section>
+		) : (
 			<section className="os-card os-main" aria-label="Loading" aria-busy="true">
 				<div className="os-empty">Loading…</div>
 			</section>

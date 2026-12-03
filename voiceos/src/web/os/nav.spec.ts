@@ -103,13 +103,23 @@ describe('goBack', () => {
 });
 
 describe('forgetScreen', () => {
+	const isB = (screen: Screen) => screen.kind === 'session' && screen.ref === 'b/main';
+
 	it('a session that is gone leaves the miniatures', () => {
 		const nav = openScreen(openScreen(START, session('b/main')), session('c/main'));
 
-		expect(
-			forgetScreen(nav, (screen) => screen.kind === 'session' && screen.ref === 'b/main').recent,
-		).toEqual([session('store-front/main')]);
+		expect(forgetScreen(nav, isB).recent).toEqual([session('store-front/main')]);
 		expect(forgetScreen(nav, () => false)).toBe(nav);
+	});
+
+	it('Back never lands on it: its steps go, and the others forget it too', () => {
+		const nav = openScreen(openScreen(START, session('b/main')), session('c/main'));
+		const forgotten = forgetScreen(nav, isB);
+
+		expect(forgotten.history.map((step) => step.screen)).toEqual([session('store-front/main')]);
+		expect(forgotten.history.flatMap((step) => step.recent)).toEqual([]);
+		expect(goBack(forgotten).screen).toEqual(session('store-front/main'));
+		expect(canGoBack(goBack(forgotten))).toBe(false);
 	});
 });
 

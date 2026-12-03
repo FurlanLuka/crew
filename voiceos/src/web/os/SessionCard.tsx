@@ -8,21 +8,22 @@ import { AskDock } from '../components/AskDock.js';
 import { DenialSheet } from '../components/DenialSheet.js';
 import { QueuedText } from '../components/QueueList.js';
 import type { Dispatch } from '../types.js';
-import { toApiRequest, toPendingAsk } from './adapt.js';
+import { taskRequest, toApiRequest, toPendingAsk } from './adapt.js';
 import {
 	describeSessionSub,
 	isOffline,
+	isServerFailing,
 	lookOfSession,
 	machineTitle,
 	stateOfTask,
 	toneOfTask,
-} from './derive.js';
+} from './look.js';
+import { sideGroupOf } from './nav.js';
 import { OsComposer } from './OsComposer.js';
 import { useOsActions, useOverview } from './os-context.js';
 import { SessionStreamView } from './SessionStreamView.js';
+import { usePending } from './use-pending.js';
 import { useResource } from './use-os.js';
-
-const part = (value: string): string => encodeURIComponent(value);
 
 // The sheets the page draws dispatch its Actions; here each becomes its API request.
 const useApiDispatch = (): Dispatch => {
@@ -43,14 +44,17 @@ const useApiDispatch = (): Dispatch => {
 interface HeadProps {
 	session: ApiSession;
 	task: ApiTask | undefined;
-	runCount: number;
+	dispatch: Dispatch;
 }
 
-const SessionHead = ({ session, task, runCount }: HeadProps) => {
+const SessionHead = ({ session, task, dispatch }: HeadProps) => {
 	const overview = useOverview();
 	const { open, toggleSide, act, side } = useOsActions();
+	const pending = usePending();
 	const ref = session.ref;
-	const pressed = side?.kind === 'logs' ? 'servers' : side?.kind;
+	const pressed = side ? sideGroupOf(side) : null;
+	const taskAct = (verb: 'start' | 'hand' | 'close', done: string) =>
+		pending.run(verb, () => act(taskRequest(ref, verb), done));
 	const look = lookOfSession({
 		session,
 		asks: overview.asks,
@@ -64,13 +68,7 @@ const SessionHead = ({ session, task, runCount }: HeadProps) => {
 		: null;
 	const workstream = overview.workstreams.find((each) => each.ref === baseRef(ref));
 	const servers = workstream?.servers ?? [];
-	const serversTone = servers.some(
-		(server) => server.state === 'died' || server.state === 'not listening',
-	)
-		? 'needs'
-		: servers.length > 0
-			? 'good'
-			: 'off';
+	const serversTone = servers.some(isServerFailing) ? 'needs' : servers.length > 0 ? 'good' : 'off';
 	const openTasks = overview.tasks.filter(
 		(each) => each.workstream === baseRef(ref) && !each.isClosed,
 	).length;
@@ -103,9 +101,8 @@ const SessionHead = ({ session, task, runCount }: HeadProps) => {
 					<button
 						type="button"
 						className="btn"
-						onClick={() =>
-							void act({ method: 'POST', path: `/tasks/${part(ref)}/start` }, 'Started')
-						}
+						disabled={pending.isPending('start')}
+						onClick={() => void taskAct('start', 'Started')}
 					>
 						Start
 					</button>
@@ -115,25 +112,19 @@ const SessionHead = ({ session, task, runCount }: HeadProps) => {
 						<button
 							type="button"
 							className="btn"
-							onClick={() =>
-								void act(
-									{ method: 'POST', path: `/tasks/${part(ref)}/hand` },
-									'Handed over to the main session',
-								)
-							}
+							disabled={pending.isPending('hand')}
+							onClick={() => void taskAct('hand', 'Handed over to the main session')}
 						>
 							Hand over
 						</button>
 						<button
 							type="button"
 							className="btn ghost"
+							disabled={pending.isPending('close')}
 							onClick={async () => {
-								const result = await act(
-									{ method: 'POST', path: `/tasks/${part(ref)}/close` },
-									'Closed',
-								);
+								const result = await taskAct('close', 'Closed');
 
-								if (result.ok && parent) {
+								if (result?.ok && parent) {
 									open({ kind: 'session', ref: parent });
 								}
 							}}
@@ -146,17 +137,13 @@ const SessionHead = ({ session, task, runCount }: HeadProps) => {
 					<button
 						type="button"
 						className="btn ghost os-stop"
-						onClick={() => void act({ method: 'POST', path: `/sessions/${part(ref)}/interrupt` })}
+						onClick={() => dispatch({ type: 'interrupt', ref })}
 					>
 						Stop
 					</button>
 				)}
 				{!session.isActive && (session.kind === 'main' || session.kind === 'chat') && (
-					<button
-						type="button"
-						className="btn"
-						onClick={() => void act({ method: 'POST', path: `/sessions/${part(ref)}/activate` })}
-					>
+					<button type="button" className="btn" onClick={() => dispatch({ type: 'activate', ref })}>
 						Activate
 					</button>
 				)}
@@ -189,16 +176,15 @@ const SessionHead = ({ session, task, runCount }: HeadProps) => {
 						>
 							Tools
 						</button>
-						{runCount > 0 && (
-							<button
-								type="button"
-								className="os-pane-btn"
-								aria-pressed={pressed === 'runs'}
-								onClick={() => toggleSide({ kind: 'runs', id: null })}
-							>
-								Sub-agents <span className="c-dim">{runCount}</span>
-							</button>
-						)}
+						{/* Its runs are read only while their card is open: the button is always there. */}
+						<button
+							type="button"
+							className="os-pane-btn"
+							aria-pressed={pressed === 'runs'}
+							onClick={() => toggleSide({ kind: 'runs', id: null })}
+						>
+							Sub-agents
+						</button>
 					</div>
 				)}
 			</div>
@@ -253,11 +239,9 @@ const Dock = ({ session }: { session: ApiSession }) => {
 export const SessionCard = ({ sessionRef }: { sessionRef: string }) => {
 	const overview = useOverview();
 	const entry = useResource({ kind: 'session', ref: sessionRef });
-	const runs = useResource({ kind: 'runs', ref: sessionRef });
 	const dispatch = useApiDispatch();
 	const session = entry?.data ?? null;
 	const task = overview.tasks.find((each) => each.ref === sessionRef);
-	const runCount = (runs?.data?.subagents.length ?? 0) + (runs?.data?.peers.length ?? 0);
 
 	if (!session) {
 		const isGone = entry?.status === 'error' && entry.code === 'SESSION_NOT_FOUND';
@@ -282,14 +266,14 @@ export const SessionCard = ({ sessionRef }: { sessionRef: string }) => {
 			className="os-card os-main os-screen os-session"
 			aria-label={task?.title ?? session.label}
 		>
-			<SessionHead session={session} task={task} runCount={runCount} />
+			<SessionHead session={session} task={task} dispatch={dispatch} />
 			{offline && (
 				<div className="os-offline" role="status">
 					{machineTitle(overview.machines, session.machine)} is offline. Words you send wait in its
 					queue until it is back.
 				</div>
 			)}
-			<SessionStreamView session={session} runs={runs?.data ?? null} />
+			<SessionStreamView session={session} />
 			<div className="os-dock">
 				<Dock session={session} />
 				<OsComposer session={session} title={task?.title ?? session.label} dispatch={dispatch} />

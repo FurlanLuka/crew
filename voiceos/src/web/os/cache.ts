@@ -16,6 +16,7 @@ import {
 	toolListSchema,
 	workstreamListSchema,
 } from '../../api/schema.js';
+import { part } from './adapt.js';
 
 export type ResourceKey =
 	| { kind: 'sessions' }
@@ -25,7 +26,8 @@ export type ResourceKey =
 	| { kind: 'machines' }
 	| { kind: 'tools' }
 	| { kind: 'tasks' }
-	| { kind: 'session'; ref: string }
+	// limit: a page smaller than the API's default (a miniature's last few lines).
+	| { kind: 'session'; ref: string; limit?: number }
 	| { kind: 'runs'; ref: string }
 	| { kind: 'servers'; workstream: string }
 	| { kind: 'logs'; workstream: string; server: string };
@@ -56,8 +58,9 @@ export const schemaOf = (key: ResourceKey): z.ZodType => SCHEMAS[key.kind];
 export const keyId = (key: ResourceKey): string => {
 	switch (key.kind) {
 		case 'session':
+			return key.limit === undefined ? `session:${key.ref}` : `session:${key.ref}:${key.limit}`;
 		case 'runs':
-			return `${key.kind}:${key.ref}`;
+			return `runs:${key.ref}`;
 		case 'servers':
 			return `servers:${key.workstream}`;
 		case 'logs':
@@ -67,13 +70,13 @@ export const keyId = (key: ResourceKey): string => {
 	}
 };
 
-const part = (value: string): string => encodeURIComponent(value);
-
 // The path under /api/v1.
 export const pathOf = (key: ResourceKey): string => {
 	switch (key.kind) {
 		case 'session':
-			return `/sessions/${part(key.ref)}`;
+			return key.limit === undefined
+				? `/sessions/${part(key.ref)}`
+				: `/sessions/${part(key.ref)}?limit=${key.limit}`;
 		case 'runs':
 			return `/sessions/${part(key.ref)}/runs`;
 		case 'servers':

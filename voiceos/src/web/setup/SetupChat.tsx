@@ -12,7 +12,7 @@ import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
 import { SlashMenu } from '../components/SlashMenu.js';
 import { useSlashCommands } from '../use-slash-commands.js';
 import { QueueList } from '../components/QueueList.js';
-import { SessionStream } from '../components/SessionStream.js';
+import { SessionStream, readSessionStream } from '../components/SessionStream.js';
 import { SubagentsPanel } from '../components/SubagentsPanel.js';
 import { readSessionAsk } from '../screen-asks.js';
 import { useCrew } from './api.js';
@@ -64,9 +64,9 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 	});
 	const dispatch = (action: Action) => ctx.send({ type: 'action', action });
 	const attachments = useAttachments({
-		state: ctx.state,
 		sessionRef: session ? ref : null,
-		send: ctx.send,
+		waiting: session ? (ctx.state.attachments[ref] ?? []) : [],
+		remove: (id) => dispatch({ type: 'attachment_removed', ref, id }),
 	});
 
 	// Taken whenever it arrives: a "Fix with Claude" from outside Set up lands while the chat is
@@ -136,10 +136,9 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 				<div className="ss-main">
 					<SessionStream
 						sessionRef={ref}
-						session={session}
+						stream={session ? readSessionStream(session, ask !== null) : null}
 						className="chat"
 						renderAfter={renderRecorded}
-						hasAsk={ask !== null}
 					>
 						{!session && (
 							<p className="msg c-dim">

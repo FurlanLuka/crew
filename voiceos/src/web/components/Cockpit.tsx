@@ -14,7 +14,7 @@ import { useNow } from '../use-now.js';
 import { describeTaskMeta, readTask, TASK_DOT } from '../workstream.js';
 import { RenameSession } from './RenameSession.js';
 import { SessionStateRow } from './SessionStateRow.js';
-import { SessionStream } from './SessionStream.js';
+import { SessionStream, readSessionStream } from './SessionStream.js';
 import { useSessionDialogs } from './use-session-dialogs.js';
 import { NewTaskSheet } from './workstream/NewTaskSheet.js';
 import { SessionExtras } from './workstream/SessionExtras.js';
@@ -208,9 +208,11 @@ export const Cockpit = ({ session, state, dispatch }: CockpitProps) => {
 					<SessionStateRow state={state} sessionRef={session.ref} dispatch={dispatch} />
 					<SessionStream
 						sessionRef={session.ref}
-						session={session}
+						stream={readSessionStream(
+							session,
+							state.asks.some((ask) => ask.ref === session.ref),
+						)}
 						className="vo-stream stream"
-						hasAsk={state.asks.some((ask) => ask.ref === session.ref)}
 						openFor={dialogs.openFor}
 						peerRunFor={dialogs.peerRunFor}
 						leading={

@@ -5,14 +5,17 @@ export type Screen =
 	| { kind: 'session'; ref: string }
 	| { kind: 'list'; list: 'tasks' | 'sessions' };
 
+export type SessionScreen = Extract<Screen, { kind: 'session' }>;
+
 export type Side =
 	| { kind: 'servers' }
 	| { kind: 'logs'; server: string }
 	| { kind: 'tasks' }
 	| { kind: 'tools' }
 	| { kind: 'needs' }
-	// Sub-agents and other sessions' asks; id: the one whose transcript is open.
-	| { kind: 'runs'; id: string | null };
+	// Sub-agents and other sessions' asks; id: the one open (a task id, a request id or the Agent
+	// call's tool use id); ref: another session's runs (an exchange this one started), else its own.
+	| { kind: 'runs'; id: string | null; ref?: string };
 
 interface Snapshot {
 	screen: Screen | null;
@@ -68,12 +71,13 @@ export const openScreen = (nav: Nav, screen: Screen, side?: Side): Nav => {
 	};
 };
 
-const sideKey = (side: Side): string => (side.kind === 'logs' ? 'servers' : side.kind);
+// Logs are the servers' card turned to one server: one group, one pressed button.
+export const sideGroupOf = (side: Side): string => (side.kind === 'logs' ? 'servers' : side.kind);
 
 // The same card again closes it; logs are the servers' card turned to one server.
 export const toggleSide = (nav: Nav, side: Side): Nav =>
 	nav.side &&
-	sideKey(nav.side) === sideKey(side) &&
+	sideGroupOf(nav.side) === sideGroupOf(side) &&
 	side.kind !== 'logs' &&
 	nav.side.kind !== 'logs'
 		? { ...nav, side: null }
@@ -89,11 +93,24 @@ export const goBack = (nav: Nav): Nav => {
 	return previous ? { ...previous, history: nav.history.slice(0, -1) } : nav;
 };
 
-// A screen that is gone (a session removed, a task closed and swept) leaves the miniatures.
+// A screen that is gone (a session removed, a task closed and swept) leaves the miniatures, and
+// every step Back could land on: a step whose screen is gone is dropped, the others lose it too.
 export const forgetScreen = (nav: Nav, isGone: (screen: Screen) => boolean): Nav => {
+	const prune = (snapshot: Snapshot): Snapshot => ({
+		...snapshot,
+		recent: snapshot.recent.filter((screen) => !isGone(screen)),
+	});
+	const history = nav.history
+		.filter((snapshot) => !snapshot.screen || !isGone(snapshot.screen))
+		.map(prune);
 	const recent = nav.recent.filter((screen) => !isGone(screen));
+	const isSameHistory =
+		history.length === nav.history.length &&
+		history.every(
+			(snapshot, index) => snapshot.recent.length === nav.history[index]?.recent.length,
+		);
 
-	return recent.length === nav.recent.length ? nav : { ...nav, recent };
+	return recent.length === nav.recent.length && isSameHistory ? nav : { ...nav, recent, history };
 };
 
 // The address follows the screen: a reload lands where it was.

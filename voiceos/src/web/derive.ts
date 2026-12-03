@@ -185,7 +185,7 @@ export const describeRunStatus = (run: SubagentRun, isRunning: boolean, now: num
 // Its last words are what it hands back: once it has ended on text, that text is its report and is
 // not shown again among its lines. One that ended on a call or a result (killed, failed) has none.
 export const splitRunReport = (
-	run: SubagentRun,
+	run: Pick<SubagentRun, 'items'>,
 	isRunning: boolean,
 ): { lines: SubagentItem[]; report: string | null } => {
 	const last = run.items.at(-1);

@@ -4,7 +4,7 @@ import type { SubagentRun } from '../../shared/protocol.js';
 import { SubagentDialog } from './SubagentDialog.js';
 import { SubagentsPanel } from './SubagentsPanel.js';
 import { StreamLine } from './StreamLine.js';
-import { SessionStream } from './SessionStream.js';
+import { SessionStream, readSessionStream } from './SessionStream.js';
 import { createSession } from '../../state/reducer.js';
 
 const RUN: SubagentRun = {
@@ -95,7 +95,7 @@ describe('what opens a transcript', () => {
 			const html = renderToStaticMarkup(
 				<SessionStream
 					sessionRef="r"
-					session={session}
+					stream={readSessionStream(session, false)}
 					className="stream"
 					renderAfter={() => <span>recorded</span>}
 				/>,
@@ -108,7 +108,7 @@ describe('what opens a transcript', () => {
 			const html = renderToStaticMarkup(
 				<SessionStream
 					sessionRef="r"
-					session={session}
+					stream={readSessionStream(session, false)}
 					className="stream"
 					openFor={(item) => (item.id === 'kept' ? () => undefined : null)}
 				/>,

@@ -69,6 +69,10 @@
 	color: var(--amber);
 	font-size: 13px;
 }
+.os-conn.crit {
+	background: var(--crit-fill);
+	color: var(--crit-text);
+}
 .os-offline {
 	margin: 0;
 	padding: 8px 22px;

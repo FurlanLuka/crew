@@ -4,7 +4,7 @@ import { describe, expect, it } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PendingAsk, Session, State } from '../../shared/protocol.js';
 import { createInitialState, createSession } from '../../state/reducer.js';
-import { SessionStream } from '../components/SessionStream.js';
+import { SessionStream, readSessionStream } from '../components/SessionStream.js';
 import type { SetupContext } from './common.js';
 import { SetupChat } from './SetupChat.js';
 import type { AskedFocus } from './focus.js';
@@ -74,7 +74,7 @@ describe('SessionStream', () => {
 		const html = renderToStaticMarkup(
 			<SessionStream
 				sessionRef="setup"
-				session={session}
+				stream={readSessionStream(session, false)}
 				className="chat"
 				renderAfter={(item) => (item.id === 's2' ? <i>after</i> : null)}
 			>
@@ -93,7 +93,7 @@ describe('SessionStream', () => {
 	it('no session yet → only what the page adds', () =>
 		expect(
 			renderToStaticMarkup(
-				<SessionStream sessionRef="setup" session={undefined} className="chat">
+				<SessionStream sessionRef="setup" stream={null} className="chat">
 					<p>not yet</p>
 				</SessionStream>,
 			),

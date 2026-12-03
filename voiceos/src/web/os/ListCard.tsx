@@ -1,7 +1,9 @@
 // A list opened as the big card: every workstream's tasks, or every machine's sessions. A row opens
 // its session (a task not started starts first; an inactive workstream is activated first).
-import { groupSessions, groupTasks, type ListRow } from './derive.js';
+import { activateRequest, taskRequest } from './adapt.js';
+import { groupSessions, groupTasks, type ListRow } from './lists.js';
 import { useOsActions, useOverview } from './os-context.js';
+import { usePending } from './use-pending.js';
 
 const TITLES = {
 	tasks: ['All tasks', 'every workstream, every machine · newest first'],
@@ -14,32 +16,28 @@ const ACTION_LABELS: Record<ListRow['action'], string> = {
 	activate: 'Activate',
 };
 
-const part = (value: string): string => encodeURIComponent(value);
-
 export const ListCard = ({ list }: { list: 'tasks' | 'sessions' }) => {
 	const overview = useOverview();
 	const { open, act } = useOsActions();
+	const pending = usePending();
 	const groups =
 		list === 'tasks'
 			? groupTasks(overview.tasks, overview.machines)
 			: groupSessions({ ...overview });
 	const [title, sub] = TITLES[list];
 
-	const run = async (row: ListRow) => {
-		if (row.screen.kind !== 'session') {
-			return;
-		}
+	const run = (row: ListRow) =>
+		pending.run(row.id, async () => {
+			const ref = row.screen.ref;
 
-		const ref = row.screen.ref;
+			if (row.action === 'start') {
+				await act(taskRequest(ref, 'start'));
+			} else if (row.action === 'activate') {
+				await act(activateRequest(ref));
+			}
 
-		if (row.action === 'start') {
-			await act({ method: 'POST', path: `/tasks/${part(ref)}/start` });
-		} else if (row.action === 'activate') {
-			await act({ method: 'POST', path: `/sessions/${part(ref)}/activate` });
-		}
-
-		open(row.screen);
-	};
+			open(row.screen);
+		});
 
 	return (
 		<section className="os-card os-main os-screen" aria-label={title}>
@@ -70,7 +68,12 @@ export const ListCard = ({ list }: { list: 'tasks' | 'sessions' }) => {
 									<small>{row.sub}</small>
 								</span>
 								<span className={`os-row-state tone-${row.tone}`}>{row.state}</span>
-								<button type="button" className="btn sm" onClick={() => void run(row)}>
+								<button
+									type="button"
+									className="btn sm"
+									disabled={pending.isPending(row.id)}
+									onClick={() => void run(row)}
+								>
 									{ACTION_LABELS[row.action]}
 								</button>
 							</div>

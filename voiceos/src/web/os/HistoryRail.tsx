@@ -3,22 +3,24 @@
 // above the card.
 import type { ApiSession } from '../../api/schema.js';
 import { isTaskRef } from '../../shared/machine-ref.js';
+import { groupSessions, groupTasks } from './lists.js';
 import {
 	type MiniLine,
 	type Tone,
 	askTitle,
-	groupSessions,
-	groupTasks,
 	isOffline,
 	lookOfSession,
 	miniLines,
 	screenTitle,
 	stateOfTask,
 	toneOfTask,
-} from './derive.js';
+} from './look.js';
 import { type Screen, screenId } from './nav.js';
 import { useOsActions, useOverview } from './os-context.js';
 import { useResource } from './use-os.js';
+
+// A miniature shows its last few lines: its read is a page that small.
+const MINI_LINES = 4;
 
 interface MiniLook {
 	title: string;
@@ -31,7 +33,7 @@ interface MiniLook {
 const useMiniLook = (screen: Screen): MiniLook => {
 	const overview = useOverview();
 	const entry = useResource(
-		screen.kind === 'session' ? { kind: 'session', ref: screen.ref } : null,
+		screen.kind === 'session' ? { kind: 'session', ref: screen.ref, limit: MINI_LINES } : null,
 	);
 	const title = screenTitle(screen, overview.sessions, overview.tasks);
 
@@ -73,7 +75,7 @@ const useMiniLook = (screen: Screen): MiniLook => {
 		title,
 		tone: task && look.tone !== 'needs' ? toneOfTask(task) : look.tone,
 		state,
-		lines: miniLines(session),
+		lines: miniLines(session, MINI_LINES),
 		ask: firstAsk ? askTitle(firstAsk) : session?.denials[0] ? 'A call was blocked' : null,
 	};
 };

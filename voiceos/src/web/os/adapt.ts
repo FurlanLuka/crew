@@ -1,14 +1,23 @@
 // The Voice OS tab draws the page's own stream lines and ask sheets; they speak the page's State
 // types and dispatch its Actions. Here, pure: the chat API's shapes become those types, and an Action
 // a sheet dispatches becomes the API request that does the same.
-import type { ApiAsk, ApiStreamItem, AnswerBody } from '../../api/schema.js';
+import type {
+	ApiAsk,
+	ApiSession,
+	ApiSessionRuns,
+	ApiStreamItem,
+	AnswerBody,
+} from '../../api/schema.js';
 import type {
 	Action,
 	AsideStatus,
 	PeerRequestStatus,
+	PeerRun,
 	PendingAsk,
 	StreamItem,
 } from '../../shared/protocol.js';
+import type { StreamView } from '../components/SessionStream.js';
+import { readWorkingState } from '../working-line.js';
 import type { HttpMethod } from './client.js';
 
 // What only the server needs (an ask's raw input, a secret's request id) is not on the wire; the
@@ -53,13 +62,57 @@ export const toStreamItem = (item: ApiStreamItem): StreamItem => {
 	}
 };
 
+// Another session's ask of this one, as the page's exchange card shows its live step.
+export const toPeerRun = (run: ApiSessionRuns['peers'][number]): PeerRun => ({
+	...run,
+	status: oneOf(PEER_STATUSES, run.status, 'asking'),
+});
+
 export interface ApiRequest {
 	method: HttpMethod;
 	path: string;
 	body?: unknown;
 }
 
-const part = (value: string): string => encodeURIComponent(value);
+// A ref, an id or a server name as one path segment: "vm1:store/main#2" stays one.
+export const part = (value: string): string => encodeURIComponent(value);
+
+type TaskVerb = 'start' | 'stop' | 'hand' | 'close';
+type ServersVerb = 'start' | 'stop' | 'restart';
+
+export const taskRequest = (ref: string, verb: TaskVerb): ApiRequest => ({
+	method: 'POST',
+	path: `/tasks/${part(ref)}/${verb}`,
+});
+
+export const taskCreateRequest = (workstream: string, title: string): ApiRequest => ({
+	method: 'POST',
+	path: '/tasks',
+	body: { workstream, title },
+});
+
+export const serversRequest = (workstream: string, verb: ServersVerb): ApiRequest => ({
+	method: 'POST',
+	path: `/workstreams/${part(workstream)}/servers/${verb}`,
+});
+
+export const fixServerRequest = (workstream: string, server: string): ApiRequest => ({
+	method: 'POST',
+	path: `/workstreams/${part(workstream)}/servers/${part(server)}/fix`,
+});
+
+export const toolRunRequest = (toolId: string, workstream: string): ApiRequest => ({
+	method: 'POST',
+	path: `/tools/${part(toolId)}/run`,
+	body: { workstream },
+});
+
+export const sessionPath = (ref: string): string => `/sessions/${part(ref)}`;
+
+export const activateRequest = (ref: string): ApiRequest => ({
+	method: 'POST',
+	path: `${sessionPath(ref)}/activate`,
+});
 
 const answer = (askId: string, body: AnswerBody): ApiRequest => ({
 	method: 'POST',
@@ -103,43 +156,63 @@ export const toApiRequest = (action: Action): ApiRequest | null => {
 		case 'promote_queued':
 			return {
 				method: 'POST',
-				path: `/sessions/${part(action.ref)}/queue/${part(action.queuedId)}/send-now`,
+				path: `${sessionPath(action.ref)}/queue/${part(action.queuedId)}/send-now`,
 			};
 		case 'cancel_queued':
 			return {
 				method: 'DELETE',
-				path: `/sessions/${part(action.ref)}/queue/${part(action.queuedId)}`,
+				path: `${sessionPath(action.ref)}/queue/${part(action.queuedId)}`,
 			};
 		case 'send':
 			return {
 				method: 'POST',
-				path: `/sessions/${part(action.ref)}/send`,
+				path: `${sessionPath(action.ref)}/send`,
 				body: { text: action.text },
 			};
 		case 'set_model':
 			return {
 				method: 'POST',
-				path: `/sessions/${part(action.ref)}/model`,
+				path: `${sessionPath(action.ref)}/model`,
 				body: { model: action.model },
 			};
 		case 'set_mode':
 			return {
 				method: 'POST',
-				path: `/sessions/${part(action.ref)}/mode`,
+				path: `${sessionPath(action.ref)}/mode`,
 				body: { mode: action.mode },
 			};
 		case 'attachment_removed':
 			return {
 				method: 'DELETE',
-				path: `/sessions/${part(action.ref)}/attachments/${part(action.id)}`,
+				path: `${sessionPath(action.ref)}/attachments/${part(action.id)}`,
 			};
 		case 'interrupt':
-			return { method: 'POST', path: `/sessions/${part(action.ref)}/interrupt` };
+			return { method: 'POST', path: `${sessionPath(action.ref)}/interrupt` };
 		case 'activate':
-			return { method: 'POST', path: `/sessions/${part(action.ref)}/activate` };
+			return activateRequest(action.ref);
 		default:
 			return null;
 	}
+};
+
+// The chat API's session as the page's stream draws it. The words it works on are its last user
+// line: the API has no request log.
+export const toStreamView = (session: ApiSession): StreamView => {
+	const { items } = session.stream;
+
+	return {
+		items: items.map(toStreamItem),
+		draft: session.draft,
+		compactingSince: session.compactingSince,
+		working: readWorkingState({
+			status: session.status,
+			hasAsk: session.asks.length > 0,
+			isCompacting: session.compactingSince !== null,
+			hasDraft: session.draft !== '',
+			last: items.at(-1),
+			askedAt: items.findLast((item) => item.kind === 'user')?.at ?? null,
+		}),
+	};
 };
 
 // What a refusal means for the developer, in the tab's words.

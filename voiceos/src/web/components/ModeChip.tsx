@@ -22,20 +22,32 @@ const MODE_HINTS: Record<SessionMode, string> = {
 const CHIP_LABELS: Record<SessionMode, string> = { ...MODE_LABELS, skip: 'Skip' };
 
 interface ModeChipProps {
-	state: State;
-	sessionRef: string;
-	send: (message: ClientMessage) => void;
+	mode: SessionMode;
+	// A setup session keeps Auto: no chip.
+	canChoose: boolean;
+	onPick: (mode: SessionMode) => void;
 }
 
-export const ModeChip = ({ state, sessionRef, send }: ModeChipProps) => {
+// The cockpit's State as the chip's props; the Voice OS tab gives the chat API's.
+export const readModeChipProps = (
+	state: State,
+	sessionRef: string,
+	send: (message: ClientMessage) => void,
+): ModeChipProps => ({
+	mode: readMode(state, sessionRef),
+	canChoose: canChooseMode(state, sessionRef),
+	onPick: (mode) =>
+		send({ type: 'action', action: { type: 'set_mode', ref: sessionRef, mode, by: 'page' } }),
+});
+
+export const ModeChip = ({ mode, canChoose, onPick }: ModeChipProps) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const wrapRef = useRef<HTMLDivElement | null>(null);
 	const closeMenu = useCallback(() => setIsOpen(false), []);
-	const mode = readMode(state, sessionRef);
 
 	useDismiss(isOpen, wrapRef, closeMenu);
 
-	if (!canChooseMode(state, sessionRef)) {
+	if (!canChoose) {
 		return null;
 	}
 
@@ -43,10 +55,7 @@ export const ModeChip = ({ state, sessionRef, send }: ModeChipProps) => {
 		setIsOpen(false);
 
 		if (next !== mode) {
-			send({
-				type: 'action',
-				action: { type: 'set_mode', ref: sessionRef, mode: next, by: 'page' },
-			});
+			onPick(next);
 		}
 	};
 

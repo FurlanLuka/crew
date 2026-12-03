@@ -1,22 +1,38 @@
 // A session's stream as every page draws it: its lines, the reply still arriving with its caret, the
-// compaction bar and the working line, kept at the end as it grows. Voice OS's session and Set up's
-// chat both draw it; what each adds (a line under an item, a note at the end) comes in through the
-// slots.
+// compaction bar and the working line, kept at the end as it grows. Chat's session, Set up's chat and
+// the Voice OS tab all draw it; each maps its own session onto a StreamView, and what each adds (a
+// line under an item, a note at the end) comes in through the slots.
 import type { ReactNode } from 'react';
 import type { PeerRun, Session, StreamItem } from '../../shared/protocol.js';
 import { readShownDraft } from '../../shared/spoken-tags.js';
 import { useStickToBottom } from '../use-stick-to-bottom.js';
+import { type WorkingState, readWorkingState, toWorkingInput } from '../working-line.js';
 import { CompactingLine } from './CompactingLine.js';
 import { Markdown } from './Markdown.js';
 import { StreamLine } from './StreamLine.js';
 import { ThinkingLine, WaitingLine } from './WorkingLine.js';
-import { readWorkingState } from '../working-line.js';
+
+export interface StreamView {
+	items: StreamItem[];
+	// The reply still arriving, as shown; empty between replies.
+	draft: string;
+	compactingSince: number | null;
+	working: WorkingState;
+}
+
+// The cockpit's Session as the stream draws it.
+export const readSessionStream = (session: Session, hasAsk: boolean): StreamView => ({
+	items: session.stream,
+	draft: readShownDraft(session.draft),
+	compactingSince: session.compactingSince,
+	working: readWorkingState(toWorkingInput(session, hasAsk)),
+});
 
 interface SessionStreamProps {
 	// Scrolls to the end when it changes: the session on screen.
 	sessionRef: string;
-	// Absent before the session exists: only the children show.
-	session: Session | undefined;
+	// Absent before the session exists: only the slots show.
+	stream: StreamView | null;
 	className: string;
 	// Drawn right under an item: Set up's "✓ recorded" line.
 	renderAfter?: (item: StreamItem) => ReactNode;
@@ -25,9 +41,7 @@ interface SessionStreamProps {
 	openFor?: (item: StreamItem) => (() => void) | null;
 	// The asked session's row for an exchange with another session: its live step.
 	peerRunFor?: (item: StreamItem) => PeerRun | null;
-	// A question or a permission is open for it: its foot says it waits on you.
-	hasAsk?: boolean;
-	// Drawn before the stream: a task's status block.
+	// Drawn before the stream: a task's status block, or a button for earlier lines.
 	leading?: ReactNode;
 	// Drawn after the stream: a note about the session's state.
 	children?: ReactNode;
@@ -35,25 +49,23 @@ interface SessionStreamProps {
 
 export const SessionStream = ({
 	sessionRef,
-	session,
+	stream,
 	className,
 	renderAfter,
 	openFor,
 	peerRunFor,
-	hasAsk = false,
 	leading,
 	children,
 }: SessionStreamProps) => {
 	// The compaction bar is added at the end of the stream too: it comes into view like a line.
 	const streamRef = useStickToBottom<HTMLElement>(sessionRef);
-	const draft = session ? readShownDraft(session.draft) : '';
-	const working = session ? readWorkingState(session, hasAsk) : null;
+	const working = stream?.working ?? null;
 	const runningToolId = working?.kind === 'tool' ? working.itemId : null;
 
 	return (
 		<section className={className} aria-label="stream" ref={streamRef}>
 			{leading}
-			{session?.stream.map((item) => {
+			{stream?.items.map((item) => {
 				const after = renderAfter?.(item);
 				const onOpen = openFor?.(item);
 				const peerRun = peerRunFor?.(item);
@@ -72,14 +84,14 @@ export const SessionStream = ({
 					<StreamLine key={item.id} item={item} {...opens} {...running} />
 				);
 			})}
-			{draft && (
+			{stream?.draft && (
 				<div className="line text">
-					<Markdown text={draft} />
+					<Markdown text={stream.draft} />
 					<span className="caret" />
 				</div>
 			)}
-			{session && session.compactingSince !== null && (
-				<CompactingLine since={session.compactingSince} />
+			{stream && stream.compactingSince !== null && (
+				<CompactingLine since={stream.compactingSince} />
 			)}
 			{working?.kind === 'thinking' && <ThinkingLine since={working.since} />}
 			{working?.kind === 'waiting' && <WaitingLine />}

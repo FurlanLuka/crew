@@ -1,13 +1,17 @@
 // The Voice OS tab: one big card in the middle (a session, a task or a list), the cards it replaced
 // as miniatures on the left, one side card beside it, and a top bar with only what needs you and
 // Back. Its data comes only through the chat API (client.ts); never the page's State or WebSocket.
+// Files go up through the page's /api/attach, the one upload both tabs share.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../components/Card.js';
 import { countOf } from '../count.js';
 import { IS_PHONE } from '../phone.js';
+import { usePhoneHistory } from '../use-phone-history.js';
 import { type ActResult, createOsClient } from './client.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
-import { type Tone, listNeeds, pickStart } from './derive.js';
+import { pickStart } from './lists.js';
+import type { Tone } from './look.js';
+import { listNeeds } from './needs.js';
 import { HistoryRail } from './HistoryRail.js';
 import { MainCard } from './MainCard.js';
 import {
@@ -29,6 +33,8 @@ import { SideCard } from './SideCards.js';
 import { OsClientContext, useConnectionStatus, useOsClient, useResource } from './use-os.js';
 
 const TOAST_MS = 4_000;
+// A first connect slower than this is said: crew's server is likely not running.
+const SLOW_CONNECT_MS = 1_200;
 
 interface Toast {
 	id: number;
@@ -74,12 +80,36 @@ const useOverviewData = (): Overview => {
 			workstreams: workstreams?.data?.workstreams ?? [],
 			tasks: tasks?.data?.tasks ?? [],
 			machines: machines?.data?.machines ?? [],
+			// Settled: each list has its data or its refusal; a failed one never holds the tab on Loading.
 			isLoaded: [sessions, asks, denials, workstreams, tasks, machines].every(
-				(entry) => entry?.data,
+				(entry) => entry?.status === 'ready' || entry?.status === 'error',
 			),
+			error:
+				[sessions, asks, denials, workstreams, tasks, machines].find(
+					(entry) => entry?.status === 'error',
+				)?.message ?? null,
 		}),
 		[sessions, asks, denials, workstreams, tasks, machines],
 	);
+};
+
+// True once `isWaiting` has held for `ms`: a short wait shows nothing at all.
+const useIsLate = (isWaiting: boolean, ms: number): boolean => {
+	const [isLate, setIsLate] = useState(false);
+
+	useEffect(() => {
+		if (!isWaiting) {
+			setIsLate(false);
+
+			return;
+		}
+
+		const timer = setTimeout(() => setIsLate(true), ms);
+
+		return () => clearTimeout(timer);
+	}, [isWaiting, ms]);
+
+	return isLate;
 };
 
 const isTyping = (target: EventTarget | null): boolean =>
@@ -98,18 +128,20 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 	const [nav, setNav] = useState<Nav>(() => (initial ? startAt(EMPTY_NAV, initial) : EMPTY_NAV));
 	const [toasts, setToasts] = useState<Toast[]>([]);
 	const toastId = useRef(0);
+	const toastTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+	const isSlow = useIsLate(status === 'connecting', SLOW_CONNECT_MS);
 	const needs = useMemo(() => listNeeds(overview), [overview]);
 
 	// Nothing named: it opens on the oldest thing that needs you, once the lists are in.
 	useEffect(() => {
-		if (!nav.screen && overview.isLoaded) {
+		if (!nav.screen && overview.isLoaded && !overview.error) {
 			setNav((current) => startAt(current, pickStart(needs, overview.sessions)));
 		}
 	}, [nav.screen, overview.isLoaded]);
 
-	// A session that is gone leaves the miniatures.
+	// A session that is gone leaves the miniatures and the steps Back could land on.
 	useEffect(() => {
-		if (!overview.isLoaded) {
+		if (!overview.isLoaded || overview.error) {
 			return;
 		}
 
@@ -125,7 +157,8 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 		const path = screenPath(nav.screen);
 
 		if (location.pathname.startsWith('/os') && location.pathname !== path) {
-			history.replaceState(null, '', path);
+			// The state stays: on a phone it holds the entry the phone's back pops.
+			history.replaceState(history.state, '', path);
 		}
 	}, [nav.screen]);
 
@@ -134,7 +167,22 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 		const id = toastId.current;
 
 		setToasts((current) => [...current.slice(-3), { id, text, tone }]);
-		setTimeout(() => setToasts((current) => current.filter((each) => each.id !== id)), TOAST_MS);
+		const timer = setTimeout(() => {
+			toastTimers.current.delete(timer);
+			setToasts((current) => current.filter((each) => each.id !== id));
+		}, TOAST_MS);
+
+		toastTimers.current.add(timer);
+	}, []);
+
+	useEffect(() => {
+		const timers = toastTimers.current;
+
+		return () => {
+			for (const timer of timers) {
+				clearTimeout(timer);
+			}
+		};
 	}, []);
 
 	const act = useCallback(
@@ -153,6 +201,9 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 	);
 
 	const back = useCallback(() => setNav(goBack), []);
+
+	// A phone's own back (Android's gesture, Safari's edge swipe) goes back a step while there is one.
+	usePhoneHistory(IS_PHONE && canGoBack(nav) ? 1 : 0, back);
 
 	const actions = useMemo<OsActions>(
 		() => ({
@@ -241,6 +292,12 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 							</button>
 						)}
 					</header>
+					{isSlow && (
+						<div className="os-conn crit" role="alert">
+							<span className="dot needs" /> Can't reach crew's server. Run <code>crew</code> in a
+							terminal.
+						</div>
+					)}
 					{status === 'reconnecting' && (
 						<div className="os-conn" role="status">
 							<span className="dot running" /> Reconnecting to Voice OS… what you see may be out of
@@ -249,7 +306,7 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 					)}
 					<div className="os-body">
 						<HistoryRail recent={nav.recent} />
-						<MainCard screen={nav.screen} />
+						<MainCard screen={nav.screen} error={overview.error} />
 						{nav.side && nav.screen && <SideCard side={nav.side} screen={nav.screen} />}
 					</div>
 					<div className="os-toasts" role="status">

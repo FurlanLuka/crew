@@ -109,6 +109,16 @@ describe('pathOf', () => {
 		);
 		expect(pathOf(LOGS)).toBe('/workstreams/store-front%2Fmain/servers/web/logs?lines=200');
 		expect(pathOf({ kind: 'asks' })).toBe('/asks');
+		expect(pathOf({ kind: 'session', ref: 'a/main', limit: 4 })).toBe('/sessions/a%2Fmain?limit=4');
+	});
+
+	it("a miniature's small page is its own key, refetched by its session's events", () => {
+		const mini: ResourceKey = { kind: 'session', ref: 'store-front/main', limit: 4 };
+
+		expect(keyId(mini)).toBe('session:store-front/main:4');
+		expect(keysToRefetch([{ type: 'session_changed', ref: 'store-front/main' }], [mini])).toEqual([
+			mini,
+		]);
 	});
 });
 

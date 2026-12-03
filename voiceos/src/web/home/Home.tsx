@@ -13,6 +13,7 @@ import {
 	describeSetupMeta,
 } from '../setup/derive.js';
 import type { CrewProject, CrewWorktree } from '../setup/types.js';
+import { countOf } from '../count.js';
 import { FirstRun } from './FirstRun.js';
 import { type Half, readAlwaysVoice, readLastHalf, writeAlwaysVoice } from './prefs.js';
 
@@ -37,6 +38,15 @@ const describeVoiceMeta = (state: State): string => {
 	return [`${active.length} active`, waiting > 0 ? `${waiting} waiting on you` : '']
 		.filter(Boolean)
 		.join(' · ');
+};
+
+// What waits for the developer across every machine: the Voice OS tab opens on the oldest of it.
+const describeOsMeta = (state: State): string => {
+	const waiting = listWaitingRefs(state).length;
+
+	return waiting > 0
+		? `${countOf(waiting, 'thing needs', 'things need')} you`
+		: 'Nothing needs you';
 };
 
 export const Home = ({
@@ -181,7 +191,7 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 						</svg>
 						<b>Voice OS</b>
 						<span>One session at a time, with its servers, tasks and tools beside it.</span>
-						<small>{describeVoiceMeta(state)}</small>
+						<small>{describeOsMeta(state)}</small>
 					</button>
 				</div>
 				<label className="launch-skip">

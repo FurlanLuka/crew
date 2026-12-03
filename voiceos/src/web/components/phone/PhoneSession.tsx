@@ -15,7 +15,7 @@ import { AskDock } from '../AskDock.js';
 import { StoppedNote } from '../Cockpit.js';
 import { DenialSheet } from '../DenialSheet.js';
 import { SessionStateRow } from '../SessionStateRow.js';
-import { SessionStream } from '../SessionStream.js';
+import { SessionStream, readSessionStream } from '../SessionStream.js';
 import { useSessionDialogs } from '../use-session-dialogs.js';
 import { NewTaskSheet } from '../workstream/NewTaskSheet.js';
 import { TasksSection } from '../workstream/TasksSection.js';
@@ -76,9 +76,11 @@ export const PhoneSession = ({
 			)}
 			<SessionStream
 				sessionRef={session.ref}
-				session={session}
+				stream={readSessionStream(
+					session,
+					state.asks.some((pending) => pending.ref === session.ref),
+				)}
 				className="vo-stream stream"
-				hasAsk={state.asks.some((pending) => pending.ref === session.ref)}
 				openFor={dialogs.openFor}
 				peerRunFor={dialogs.peerRunFor}
 				leading={statusBlock}
