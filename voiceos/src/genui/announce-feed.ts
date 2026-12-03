@@ -6,7 +6,7 @@ import { createLogger } from '../log.js';
 import { isSetupRef, isTaskRef } from '../shared/machine-ref.js';
 import { readSessionLabel } from '../shared/machines.js';
 import type { Stamped, State } from '../shared/protocol.js';
-import { TOOL } from '../shared/genui-tools.js';
+import { newsIdOf, TOOL } from '../shared/genui-tools.js';
 import type { AnnouncePoster, GenuiNews, NewsPriority } from './announce-post.js';
 
 const log = createLogger('genui');
@@ -36,7 +36,7 @@ export const readTurnNews = (stamped: Stamped, state: State, boot: string): Turn
 
 	return {
 		ref: input.ref,
-		id: `turn:${boot}:${input.ref}:${input.turnId ?? stamped.id}`,
+		id: newsIdOf(boot, input.ref, String(input.turnId ?? stamped.id)),
 		label: readSessionLabel(state, input.ref),
 		text: input.text,
 	};

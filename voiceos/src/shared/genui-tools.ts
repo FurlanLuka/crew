@@ -19,3 +19,14 @@ export const SIDE_SLOT = 'side';
 
 // A card beside the big one: narrow, in the one side place.
 export const SIDE = { size: 'narrow', slot: SIDE_SLOT } as const;
+
+// Crew's news ids name the session they are about, so the tab can tell a toast's session is already
+// open: `turn:<boot>:<ref>:<turn>`. A ref may carry its machine (`vm1:store-front/main`).
+export const newsIdOf = (boot: string, ref: string, turn: string): string =>
+	`turn:${boot}:${ref}:${turn}`;
+
+export const refOfNewsId = (id: string): string | null => {
+	const parts = id.split(':');
+
+	return parts[0] === 'turn' && parts.length >= 4 ? parts.slice(2, -1).join(':') : null;
+};

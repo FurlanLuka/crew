@@ -1,11 +1,19 @@
 // The toasts above the message box: generative-ui's (a change done, with its Undo; news, with its
 // Open) and the tab's own.
 import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
+import { useEffect } from 'react';
+import { listOpenNewsToasts } from './news.js';
 import type { Toast } from './use-toasts.js';
 
 export const OsToasts = ({ toasts }: { toasts: Toast[] }) => {
-	const { toasts: genuiToasts } = useWorkspace();
+	const { toasts: genuiToasts, view } = useWorkspace();
 	const genui = useSessionClient();
+
+	useEffect(() => {
+		for (const id of listOpenNewsToasts(genuiToasts, view)) {
+			genui.dismissToast(id);
+		}
+	}, [genuiToasts, view, genui]);
 
 	return (
 		<div className="os-toasts" role="status">
