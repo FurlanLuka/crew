@@ -164,6 +164,7 @@ describe('the sheets’ clicks and the session pane’s actions', () => {
 			const offered = actions.find((each) => each && each.id === call?.actionId);
 
 			expect(offered).toBeTruthy();
+
 			for (const name of Object.keys(call?.args ?? {})) {
 				expect(offered && Object.keys(offered.params)).toContain(name);
 			}

@@ -128,6 +128,16 @@ describe('the big card', () => {
 		await context.close();
 	});
 
+	it('a link to another session in a kept workspace → that session, not the one kept', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		await page.goto(h.server.url(`/os/session/${API}`));
+		await waitForTitle(page, API);
+		await waitUntil(() => page.url().endsWith(`/os/session/${API}`));
+		await context.close();
+	});
+
 	it('⌘Z in the message box undoes typing there, never goes back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 

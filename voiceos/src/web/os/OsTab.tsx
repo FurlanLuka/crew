@@ -170,7 +170,7 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 		<OverviewContext.Provider value={overview}>
 			<OsActionsContext.Provider value={actions}>
 				<GenuiWorkspace config={genui.config} start={start}>
-					<OsLayout start={start} onHome={onHome} toasts={toasts} />
+					<OsLayout start={start} address={initial} onHome={onHome} toasts={toasts} />
 				</GenuiWorkspace>
 			</OsActionsContext.Provider>
 		</OverviewContext.Provider>
@@ -179,11 +179,14 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 
 interface OsLayoutProps {
 	start: Screen;
+	// What the address named when the tab opened: a link or a reload lands on it, even when the
+	// session server kept another screen.
+	address: Screen | null;
 	onHome: () => void;
 	toasts: Toast[];
 }
 
-const OsLayout = ({ start, onHome, toasts }: OsLayoutProps) => {
+const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const { connection, notice, view, voice } = useWorkspace();
 	const genui = useSessionClient();
 	const overview = useOverview();
@@ -196,7 +199,8 @@ const OsLayout = ({ start, onHome, toasts }: OsLayoutProps) => {
 	const hasStarted = useRef(false);
 	const roots = useRootChip();
 
-	// A fresh workspace opens where it starts: the address, else the oldest thing that needs you.
+	// A fresh workspace opens where it starts: the address, else the oldest thing that needs you. A
+	// kept one opens on the address when it names another screen than the one in play.
 	useEffect(() => {
 		if (hasStarted.current || connection !== 'open' || !view) {
 			return;
@@ -204,10 +208,14 @@ const OsLayout = ({ start, onHome, toasts }: OsLayoutProps) => {
 
 		hasStarted.current = true;
 
-		if (view.groups.length === 0) {
+		const inPlay = view.groups[0]?.panes[0];
+
+		if (!inPlay) {
 			roots.run(rootOfScreen(start));
+		} else if (address && screenPath(address) !== screenPath(screenOfPane(inPlay))) {
+			roots.run(rootOfScreen(address));
 		}
-	}, [connection, view, start, roots]);
+	}, [connection, view, start, address, roots]);
 
 	// Needs you sits beside what is open, and its button closes it again.
 	const toggleNeeds = () => {
