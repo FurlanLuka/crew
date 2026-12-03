@@ -504,8 +504,10 @@ until it restarts.
   `announce-post.ts` posts it — a 404 logged once per session id, a 429 waits its Retry-After
   once). It draws the page's own stream, ask sheets (with `SayHintsContext`: the words that answer
   them), mode and model chips and attachments, fed by `adapt.ts`. Voice is gen-ui's (`VoiceButton`);
-  dictation into the box is disabled (it runs over the page's WebSocket, which this tab never
-  opens). UI tests run it against `voiceos/test/support/fake-genui.ts` (`fake-genui-screen.ts` its
+  the box's mic opens gen-ui's dictation of the pane's `send` action (`param.text(…, { dictate:
+  true })`): while `view.capture` names that pane the textarea is its field (`useDictation`: the
+  text, the live words, edits handed over on blur, Send, Escape or Cancel), and "send", "cancel",
+  "undo that" said alone are the session server's. UI tests run it against `voiceos/test/support/fake-genui.ts` (`fake-genui-screen.ts` its
   pure screen rules), a small session server on gen-ui-workspace's protocol.
   **Active sessions and names** are Voice OS's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process, gets no dev fix offer

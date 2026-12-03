@@ -763,8 +763,18 @@ Every button is also something you can say. The voice button left of the box tur
 the same action the button would run. A line above the box says what it heard and did. Things that
 cannot be taken back ask first, clicked or said: always allowing a call, running a held command,
 copying a secret, restarting or stopping the dev servers, closing a task. Words typed in the box
-still go straight to the session, word for word. Dictation into the box is off in this tab (use
-Chat for it).
+still go straight to the session, word for word.
+
+The mic in the box dictates. Tap it and everything you say lands in the box exactly as you said it,
+across pauses, with nothing said back and no action picked (asking by voice to message the session
+opens the same thing): "close everything" in the middle of a
+message is part of the message. The words still being heard show under the box as you speak, and
+you can type over what is there. Say "send" (or "send it", "done") to send it, "cancel" (or "stop
+dictating") to drop it, and "undo that" to take back the last sentence, each only as the whole thing
+you say: "send me the logs" is text. Enter or the send button sends too, Escape or Cancel drops it.
+Words you typed before tapping the mic are where it starts. If the session refuses the message (it
+waits on a permission, say), the text stays in the box for another try. Opening another card in the
+big card ends the dictation and drops its text, with a toast saying so.
 
 Inside a session you see its stream as Chat draws it, with the tasks it opened as cards where it
 opened them, and what it waits on (a permission, a plan, a question, a blocked call, queued words) at
