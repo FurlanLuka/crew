@@ -37,7 +37,9 @@ const useMiniLook = (screen: Screen): MiniLook => {
 
 	if (screen.kind === 'list') {
 		const groups =
-			screen.list === 'tasks' ? groupTasks(overview.tasks) : groupSessions({ ...overview });
+			screen.list === 'tasks'
+				? groupTasks(overview.tasks, overview.machines)
+				: groupSessions({ ...overview });
 		const rows = groups.flatMap((group) => group.rows);
 		const needs = rows.filter((row) => row.tone === 'needs').length;
 

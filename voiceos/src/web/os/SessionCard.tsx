@@ -292,7 +292,7 @@ export const SessionCard = ({ sessionRef }: { sessionRef: string }) => {
 			<SessionStreamView session={session} runs={runs?.data ?? null} />
 			<div className="os-dock">
 				<Dock session={session} />
-				<OsComposer session={session} dispatch={dispatch} />
+				<OsComposer session={session} title={task?.title ?? session.label} dispatch={dispatch} />
 			</div>
 		</section>
 	);

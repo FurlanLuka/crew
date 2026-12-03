@@ -9,7 +9,7 @@ import type {
 	ApiTask,
 	ApiWorkstream,
 } from '../../api/schema.js';
-import { baseRef, taskNumberOf } from '../../shared/machine-ref.js';
+import { baseRef, taskNumberOf, toLocalRef } from '../../shared/machine-ref.js';
 import { TASK_STATUS_LABELS } from '../../shared/tasks.js';
 import type { Screen, Side } from './nav.js';
 
@@ -186,8 +186,14 @@ interface NeedsParams {
 	tasks: ApiTask[];
 }
 
-const labelOf = (sessions: ApiSessionSummary[], ref: string): string =>
-	sessions.find((session) => session.ref === ref)?.label ?? ref;
+// A task by its workstream and number, as crew names it; a session by its label.
+const labelOf = (sessions: ApiSessionSummary[], ref: string): string => {
+	const n = taskNumberOf(ref);
+	const base = baseRef(ref);
+	const label = sessions.find((session) => session.ref === base)?.label ?? base;
+
+	return n === null ? label : `${label}#${n}`;
+};
 
 // Everything waiting on the developer, oldest first: asks, blocked calls, servers that died, tasks
 // that say they need you. A secret is answered where it is held.
@@ -270,10 +276,16 @@ export interface ListGroup {
 	rows: ListRow[];
 }
 
-const taskRow = (task: ApiTask): ListRow => ({
+const taskRow = (task: ApiTask, machines: ApiMachine[]): ListRow => ({
 	id: task.ref,
 	title: task.title,
-	sub: `${task.workstream}#${task.n}${task.summary ? ` · ${clip(task.summary, 70)}` : ''}`,
+	sub: [
+		`${toLocalRef(task.workstream)}#${task.n}`,
+		task.machine ? machineTitle(machines, task.machine) : '',
+		task.summary ? clip(task.summary, 70) : '',
+	]
+		.filter(Boolean)
+		.join(' · '),
 	tone: toneOfTask(task),
 	state: stateOfTask(task),
 	action: task.status === 'not_started' && !task.isRunning ? 'start' : 'open',
@@ -284,19 +296,20 @@ const newestFirst = (a: ApiTask, b: ApiTask): number =>
 	(Date.parse(b.updated) || 0) - (Date.parse(a.updated) || 0);
 
 // Every workstream's tasks: what needs you, then what is at work or done, then what waits to start.
-export const groupTasks = (tasks: ApiTask[]): ListGroup[] => {
+export const groupTasks = (tasks: ApiTask[], machines: ApiMachine[] = []): ListGroup[] => {
 	const sorted = [...tasks].sort(newestFirst);
+	const toRow = (task: ApiTask) => taskRow(task, machines);
 	const groups: ListGroup[] = [
-		{ head: 'needs you', rows: sorted.filter((task) => toneOfTask(task) === 'needs').map(taskRow) },
+		{ head: 'needs you', rows: sorted.filter((task) => toneOfTask(task) === 'needs').map(toRow) },
 		{
 			head: 'working and done',
 			rows: sorted
 				.filter((task) => toneOfTask(task) === 'running' || toneOfTask(task) === 'good')
-				.map(taskRow),
+				.map(toRow),
 		},
 		{
 			head: 'not started',
-			rows: sorted.filter((task) => toneOfTask(task) === 'off').map(taskRow),
+			rows: sorted.filter((task) => toneOfTask(task) === 'off').map(toRow),
 		},
 	];
 

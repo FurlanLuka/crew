@@ -108,6 +108,8 @@ const ChipMenu = <T extends string>({
 
 interface OsComposerProps {
 	session: ApiSession;
+	// What the card calls it: a task by its title.
+	title: string;
 	dispatch: Dispatch;
 }
 
@@ -116,7 +118,7 @@ const drafts = new Map<string, string>();
 
 let uploadCounter = 0;
 
-export const OsComposer = ({ session, dispatch }: OsComposerProps) => {
+export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const client = useOsClient();
 	const { act, toast, isPhone } = useOsActions();
 	const ref = session.ref;
@@ -180,7 +182,7 @@ export const OsComposer = ({ session, dispatch }: OsComposerProps) => {
 			drafts.delete(ref);
 
 			if (result.isQueued) {
-				toast(`Queued: it goes to ${session.label} once it can take it`, 'running');
+				toast(`Queued: it goes to ${title} once it can take it`, 'running');
 			}
 		}
 	};
@@ -274,12 +276,12 @@ export const OsComposer = ({ session, dispatch }: OsComposerProps) => {
 					</svg>
 				</button>
 				<label className="os-box">
-					<span className="sr-only">Message to {session.label}</span>
+					<span className="sr-only">Message to {title}</span>
 					<textarea
 						ref={boxRef}
 						rows={1}
 						value={text}
-						placeholder={`Message ${session.label}${isPhone ? '' : ' · Enter sends'}`}
+						placeholder={isPhone ? 'Message' : `Message ${title} · Enter sends`}
 						onChange={(event) => setText(event.target.value)}
 						onKeyDown={onKeyDown}
 						onPaste={onPaste}

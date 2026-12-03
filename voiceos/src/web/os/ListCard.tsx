@@ -19,7 +19,10 @@ const part = (value: string): string => encodeURIComponent(value);
 export const ListCard = ({ list }: { list: 'tasks' | 'sessions' }) => {
 	const overview = useOverview();
 	const { open, act } = useOsActions();
-	const groups = list === 'tasks' ? groupTasks(overview.tasks) : groupSessions({ ...overview });
+	const groups =
+		list === 'tasks'
+			? groupTasks(overview.tasks, overview.machines)
+			: groupSessions({ ...overview });
 	const [title, sub] = TITLES[list];
 
 	const run = async (row: ListRow) => {
