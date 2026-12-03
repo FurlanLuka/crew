@@ -15,7 +15,7 @@ import {
 	serversLifecycle,
 	taskVerb,
 } from './mutations.js';
-import { TOOL } from './names.js';
+import { TOOL } from '../../../shared/genui-tools.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
 import { screenOfPane } from './screens.js';
 import {

@@ -17,7 +17,7 @@ import { useOsActions, useOverview, usePane } from './os-context.js';
 import { SessionStreamView } from './SessionStreamView.js';
 import { TurnCaption } from './TurnCaption.js';
 import { toRunCall } from './tools/dispatch.js';
-import { TOOL } from './tools/names.js';
+import { TOOL } from '../../shared/genui-tools.js';
 import {
 	type SessionPaneData,
 	hasServers,

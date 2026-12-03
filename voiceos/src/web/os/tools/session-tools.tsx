@@ -30,7 +30,7 @@ import {
 	sendWords,
 	taskVerb,
 } from './mutations.js';
-import { TOOL } from './names.js';
+import { TOOL } from '../../../shared/genui-tools.js';
 import { needsAction } from './list-tools.js';
 import { loadOverview } from './overview.js';
 import { devServers, runsView, toolsView, workstreamTasks } from './side-tools.js';

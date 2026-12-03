@@ -15,7 +15,7 @@ import { ToolsCard } from '../ToolsCard.js';
 import type { OsClient } from '../client.js';
 import { defineCollection, defineTool } from './kit.js';
 import { createTask, fixServer, runSavedTool, serversLifecycle } from './mutations.js';
-import { SIDE_SLOT, TOOL } from './names.js';
+import { SIDE_SLOT, TOOL } from '../../../shared/genui-tools.js';
 import { viewOf } from './session-tools.js';
 
 const workstreamFields = z.object({ workstream: z.string().min(1) });

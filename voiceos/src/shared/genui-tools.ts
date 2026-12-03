@@ -1,5 +1,5 @@
-// The tools' names on the wire. Voice OS's server names the session and task views too: its news
-// opens them (genui/announce-feed.ts).
+// The Voice OS tab's generative-ui tool names, on the wire. The server names the session and task
+// views too (its news opens them: genui/announce-feed.ts), so they live here, shared, not in web/.
 export const TOOL = {
 	session: 'session',
 	task: 'task',

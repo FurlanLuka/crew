@@ -6,7 +6,7 @@ import { createLogger } from '../log.js';
 import { isSetupRef, isTaskRef } from '../shared/machine-ref.js';
 import { readSessionLabel } from '../shared/machines.js';
 import type { Stamped, State } from '../shared/protocol.js';
-import { TOOL } from '../web/os/tools/names.js';
+import { TOOL } from '../shared/genui-tools.js';
 import type { AnnouncePoster, GenuiNews, NewsPriority } from './announce-post.js';
 
 const log = createLogger('genui');

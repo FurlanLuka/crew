@@ -7,7 +7,7 @@ import type { ListRow } from './lists.js';
 import { machineTitle } from './look.js';
 import { useOverview, usePane } from './os-context.js';
 import { type ListPaneData, toSessionsList, toTasksList } from './tools/list-tools.js';
-import { TOOL } from './tools/names.js';
+import { TOOL } from '../../shared/genui-tools.js';
 import { VoiceBar } from './VoiceBar.js';
 
 const TITLES = {

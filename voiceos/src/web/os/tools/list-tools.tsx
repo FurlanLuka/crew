@@ -12,7 +12,7 @@ import type { Overview } from '../os-context.js';
 import { FindCard } from '../FindCard.js';
 import { defineCollection, defineTool } from './kit.js';
 import { activateSession, taskVerb } from './mutations.js';
-import { SIDE_SLOT, TOOL } from './names.js';
+import { SIDE_SLOT, TOOL } from '../../../shared/genui-tools.js';
 import { loadOverview } from './overview.js';
 import { viewOf } from './session-tools.js';
 

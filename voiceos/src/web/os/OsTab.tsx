@@ -22,7 +22,7 @@ import { listNeeds } from './needs.js';
 import { type OsActions, OsActionsContext, OverviewContext, useOverview } from './os-context.js';
 import { OsToasts } from './OsToasts.js';
 import { PaneView } from './PaneView.js';
-import { TOOL } from './tools/names.js';
+import { TOOL } from '../../shared/genui-tools.js';
 import { ROOT, rootOfScreen } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
 import { useGenuiConfig } from './use-genui-config.js';

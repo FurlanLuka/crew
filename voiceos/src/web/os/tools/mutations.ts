@@ -18,7 +18,7 @@ import {
 	toolRunRequest,
 } from '../adapt.js';
 import { defineMutation } from './kit.js';
-import { TOOL } from './names.js';
+import { TOOL } from '../../../shared/genui-tools.js';
 
 const ref = z.string().min(1);
 
