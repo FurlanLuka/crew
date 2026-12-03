@@ -26,6 +26,8 @@ import {
 	readSessionColor,
 	SESSION_COLORS,
 	classifyDiffLine,
+	DIFF_FOLD_LINES,
+	foldDiff,
 } from './derive.js';
 
 const createTestSession = (patch: Partial<Session> = {}): Session => ({
@@ -398,4 +400,32 @@ describe('sessions asking sessions', () => {
 	])('%s %s %o → %s', (request, status, patch, label) =>
 		expect(describePeerCard(card({ request, status, ...patch })).pill.label).toBe(label),
 	);
+});
+
+describe('foldDiff', () => {
+	const many = (n: number) => Array.from({ length: n }, (_, index) => `+line ${index}`);
+
+	it.each([
+		['a short diff → whole', 4, false, 4, 0],
+		[
+			'two over the fold → whole: folding them saves nothing',
+			DIFF_FOLD_LINES + 2,
+			false,
+			DIFF_FOLD_LINES + 2,
+			0,
+		],
+		[
+			'a long diff → cut at a line, the rest counted',
+			40,
+			false,
+			DIFF_FOLD_LINES,
+			40 - DIFF_FOLD_LINES,
+		],
+		['a long diff opened → whole', 40, true, 40, 0],
+	])('%s', (_name, count, isOpen, shown, hidden) => {
+		const folded = foldDiff(many(count), isOpen);
+
+		expect([folded.shown.length, folded.hidden]).toEqual([shown, hidden]);
+		expect(folded.shown).toEqual(many(count).slice(0, shown));
+	});
 });

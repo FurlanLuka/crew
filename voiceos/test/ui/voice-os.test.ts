@@ -466,3 +466,47 @@ describe('side cards', () => {
 		await context.close();
 	});
 });
+
+describe('diffs in the stream', () => {
+	useFreshServer('test');
+
+	it('a short diff shows whole; a long one stops at a line with the rest a click away', async () => {
+		const long = Array.from({ length: 30 }, (_, index) => `+const line${index} = ${index};`);
+
+		h.server.store.dispatch({
+			type: 'diff',
+			ref: SIGNALS,
+			filePath: 'src/long.ts',
+			lines: ['src/long.ts', ...long],
+		});
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		const short = bigCard(page).locator('.diff').first();
+
+		// The stream scrolls, and never squeezes a diff's lines to fit.
+		expect(await short.locator('.diff-lines > div').allInnerTexts()).toHaveLength(5);
+		expect(await short.evaluate((diff) => diff.scrollHeight <= diff.clientHeight)).toBe(true);
+		// Its row holds it: what follows starts below its last line, not over it.
+		const after = await short.evaluate((diff) => {
+			const next = diff.nextElementSibling?.getBoundingClientRect().top ?? Infinity;
+
+			return next >= diff.getBoundingClientRect().bottom;
+		});
+
+		expect(after).toBe(true);
+		expect(await short.getByRole('button').count()).toBe(0);
+
+		await page.goto(h.server.url(`/os/session/${SIGNALS}`));
+		await waitForTitle(page, 'signals');
+		const folded = bigCard(page).locator('.diff', { hasText: 'src/long.ts' });
+
+		await folded.scrollIntoViewIfNeeded();
+		expect(await folded.locator('.diff-lines > div').count()).toBe(12);
+		expect(await folded.evaluate((diff) => diff.scrollHeight <= diff.clientHeight)).toBe(true);
+		await folded.getByRole('button', { name: 'Show 19 more lines' }).click();
+		expect(await folded.locator('.diff-lines > div').count()).toBe(31);
+		expect(await folded.getByRole('button').count()).toBe(0);
+		await context.close();
+	});
+});

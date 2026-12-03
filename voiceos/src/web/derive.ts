@@ -151,6 +151,19 @@ export const describeMissingActive = (state: State, ref: string): string => {
 export const readRefTitle = (state: State, ref: string): string | undefined =>
 	isNamed(state, ref) ? ref : undefined;
 
+// A long diff shows this many lines until it is opened: cut at a line, never mid-line.
+export const DIFF_FOLD_LINES = 12;
+
+// What a diff shows: all of a short one, the first lines of a long one and how many wait.
+export const foldDiff = (lines: string[], isOpen: boolean): { shown: string[]; hidden: number } => {
+	// Folding off one line or two saves nothing: they show.
+	if (isOpen || lines.length <= DIFF_FOLD_LINES + 2) {
+		return { shown: lines, hidden: 0 };
+	}
+
+	return { shown: lines.slice(0, DIFF_FOLD_LINES), hidden: lines.length - DIFF_FOLD_LINES };
+};
+
 export const classifyDiffLine = (line: string): 'add' | 'del' | 'h' | 'ctx' => {
 	if (line.startsWith('@@')) {
 		return 'h';
