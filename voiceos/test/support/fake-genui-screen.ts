@@ -1,10 +1,14 @@
 // The fake session server's screen, pure: the groups of panes, where a result goes (replace, beside
 // in a slot, a new group that parks the rest, a group asked for again brought back), what closing
 // does, the chips it offers, and the fake Jev that picks an action by the words a request shares with
-// its label. The I/O around it is fake-genui.ts.
+// its label, and a dictation's rules (what an utterance does to it, when its pane has gone). The I/O
+// around it is fake-genui.ts.
 import {
 	type ActionSpec,
 	type Args,
+	type Capture,
+	dictatedParamOf,
+	MAX_DICTATION_CHARS,
 	type PaneResult,
 	type Suggestion,
 	unboundVerbatimOf,
@@ -33,11 +37,20 @@ export interface Pending {
 	args: Args;
 }
 
+// Speech taken word for word into one field of one pane's action, one piece per utterance.
+export interface Dictation {
+	paneId: string;
+	actionId: string;
+	field: string;
+	pieces: string[];
+}
+
 export interface Screen {
 	groups: Group[];
 	pending: Pending | null;
 	historyDepth: number;
 	roots: ActionSpec[];
+	dictation: Dictation | null;
 }
 
 let counter = 0;
@@ -53,9 +66,11 @@ export const groupKeyOf = (tool: string, args: Args): string => `${tool} ${JSON.
 const keyOfGroup = (group: Group | undefined): string | null =>
 	group?.panes[0] ? groupKeyOf(group.panes[0].tool, group.panes[0].args) : null;
 
-// A click has no words: an action that still needs the person's own is said, never a chip.
-const isChip = (action: ActionSpec): boolean =>
-	action.suggest !== false && unboundVerbatimOf(action).length === 0;
+// A click has no words: an action that still needs the person's own is said, never a chip, but for a
+// dictated one on a pane, whose click opens its field.
+const isChip = (action: ActionSpec, onPane = false): boolean =>
+	action.suggest !== false &&
+	(unboundVerbatimOf(action).length === 0 || (onPane && dictatedParamOf(action) !== null));
 
 // The chips, as the real server orders them: the centre's actions, then the roots (not the one in
 // play). While a confirmation waits, only its yes and cancel.
@@ -86,16 +101,18 @@ export const suggestionsOf = ({ groups, pending, roots }: Screen): Suggestion[] 
 
 	return [
 		...centre.flatMap((pane) =>
-			pane.result.actions.filter(isChip).map(
-				(action): Suggestion => ({
-					label: action.label,
-					key: `${pane.id}.${action.id}`,
-					stamp: pane.resultId,
-					from: 'pane',
-					placement: action.placement,
-					destructive: Boolean(action.destructive),
-				}),
-			),
+			pane.result.actions
+				.filter((action) => isChip(action, true))
+				.map(
+					(action): Suggestion => ({
+						label: action.label,
+						key: `${pane.id}.${action.id}`,
+						stamp: pane.resultId,
+						from: 'pane',
+						placement: action.placement,
+						destructive: Boolean(action.destructive),
+					}),
+				),
 		),
 		...roots
 			.filter((root) => isChip(root) && groupKeyOf(root.tool, root.args) !== centreKey)
@@ -110,6 +127,85 @@ export const suggestionsOf = ({ groups, pending, roots }: Screen): Suggestion[] 
 				}),
 			),
 	];
+};
+
+export const activeOf = (groups: Group[]): string | null => groups[0]?.panes[0]?.id ?? null;
+
+// The action a dictation fills, as the centre offers it now: null once its pane is gone or parked,
+// stops offering it, or another pane is the active one.
+export const dictatedActionOf = (
+	groups: Group[],
+	dictation: Dictation,
+): { pane: Pane; action: ActionSpec } | null => {
+	const pane = groups[0]?.panes.find((each) => each.id === dictation.paneId);
+	const action = pane?.result.actions.find((each) => each.id === dictation.actionId);
+
+	return pane &&
+		action &&
+		activeOf(groups) === pane.id &&
+		dictatedParamOf(action) === dictation.field
+		? { pane, action }
+		: null;
+};
+
+export const textOf = (dictation: Dictation): string => dictation.pieces.join(' ');
+
+const captureOf = (groups: Group[], dictation: Dictation | null): Capture | null => {
+	const found = dictation && dictatedActionOf(groups, dictation);
+
+	return dictation && found
+		? {
+				paneId: dictation.paneId,
+				actionId: dictation.actionId,
+				field: dictation.field,
+				label: found.action.label,
+				text: textOf(dictation),
+			}
+		: null;
+};
+
+export type DictationStep =
+	| { kind: 'append'; piece: string }
+	| { kind: 'send' | 'cancel' | 'undo' | 'ignore' };
+
+// The commands, each only as the whole utterance: "send me the logs" is text.
+const COMMANDS = {
+	send: ['send', 'send it', 'done'],
+	cancel: ['cancel', 'cancel it', 'stop dictating'],
+	undo: ['undo', 'undo that', 'scratch that'],
+} as const;
+
+const bare = (text: string): string =>
+	text
+		.toLowerCase()
+		.replace(/^[\s"'“”‘’.,!?;:…-]+|[\s"'“”‘’.,!?;:…-]+$/g, '')
+		.replace(/^(?:please\s+)|(?:\s+please)$/g, '');
+
+export const dictationStep = (dictation: Dictation, heard: string): DictationStep => {
+	const piece = heard.trim();
+	const said = bare(piece);
+
+	if (!said) {
+		return { kind: 'ignore' };
+	}
+
+	for (const kind of ['send', 'cancel', 'undo'] as const) {
+		if ((COMMANDS[kind] as readonly string[]).includes(said)) {
+			return { kind };
+		}
+	}
+
+	// A piece that does not fit whole is left out whole.
+	const room = MAX_DICTATION_CHARS - textOf(dictation).length - (dictation.pieces.length ? 1 : 0);
+
+	return piece.length > room ? { kind: 'ignore' } : { kind: 'append', piece };
+};
+
+// The box edited by hand: one piece from then on.
+export const piecesOf = (text: string): string[] => {
+	const whole = text.trim().slice(0, MAX_DICTATION_CHARS);
+
+	return whole ? [whole] : [];
 };
 
 export const toView = (screen: Screen): WorkspaceView => ({
@@ -134,12 +230,13 @@ export const toView = (screen: Screen): WorkspaceView => ({
 			};
 		}),
 	})),
-	active: screen.groups[0]?.panes[0]?.id ?? null,
+	active: activeOf(screen.groups),
 	pendingLabel: screen.pending?.action.confirm ?? null,
 	pendingId: screen.pending?.id ?? null,
 	canUndo: screen.historyDepth > 0,
 	historyDepth: screen.historyDepth,
 	suggestions: suggestionsOf(screen),
+	capture: captureOf(screen.groups, screen.dictation),
 });
 
 // Where a result goes; from: the pane its action was on (null: a root, news).

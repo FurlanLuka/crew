@@ -3,8 +3,11 @@
 // schema first) and keeps a screen as the real one does (fake-genui-screen.ts): it runs only chips it
 // offered, holds a confirmation until yes or cancel, refuses a click made for an older result, says a
 // final change is final, follows a redirect once, and opens news. Words pick an action by the words
-// they share with its label: no model, no keys. Its switches stand in for the server refusing or
-// ending a session, being newer than the page, slow, or out of voice.
+// they share with its label: no model, no keys. A dictated param opens a dictation as the protocol
+// defines it: every utterance is text for the field until "send", "cancel" or "undo that" said alone,
+// the `dictation` message is its buttons and box, `view.capture` shows it, and it ends when its pane
+// does. Its switches stand in for the server refusing or ending a session, being newer than the page,
+// slow, or out of voice.
 import {
 	type ActionSpec,
 	type Args,
@@ -12,6 +15,7 @@ import {
 	CLOSE_TOOL,
 	type ClientMessage,
 	clientMessageSchema,
+	dictatedParamOf,
 	type Manifest,
 	PROTOCOL_VERSION,
 	type ServerMessage,
@@ -21,15 +25,25 @@ import {
 import type { Server, ServerWebSocket } from 'bun';
 import {
 	close,
+	type Dictation,
+	dictatedActionOf,
+	dictationStep,
 	type Group,
 	nextId,
 	type Pane,
 	type Pending,
 	pickByWords,
+	piecesOf,
 	place,
 	suggestionsOf,
+	textOf,
 	toView,
 } from './fake-genui-screen.js';
+
+interface ExecuteOptions {
+	isConfirmed?: boolean;
+	source?: 'click' | 'typed' | 'transcript';
+}
 
 interface Step {
 	groups: Group[];
@@ -47,6 +61,7 @@ interface Session {
 	waiting: Map<string, (result: ToolRunResult | null) => void>;
 	// The news whose Open still works: its view.
 	announced: Map<string, { tool: string; args: Args }>;
+	dictation: Dictation | null;
 }
 
 export interface FakeGenuiSwitches {
@@ -76,6 +91,12 @@ export interface FakeGenui {
 	) => void;
 	// A spoken request and Voice OS's reply, as the caption above the box shows them.
 	sayTurn: (sessionId: string, heard: string, reply: string) => void;
+	// Words being heard right now, not final yet: the caption's listening phase.
+	hearing: (sessionId: string, words: string) => void;
+	// One utterance, heard whole: a request, or during a dictation its text or one of its commands.
+	speak: (sessionId: string, heard: string) => Promise<void>;
+	// The dictation the session holds, if any.
+	dictationOf: (sessionId: string) => Dictation | null;
 	// Ends the socket the way a dropped network does: the browser reconnects.
 	drop: (sessionId: string) => void;
 	// Ends the session on purpose, with the sentence the page shows.
@@ -114,15 +135,34 @@ export const startFakeGenui = ({
 		pending: session.pending,
 		historyDepth: session.history.length,
 		roots: session.manifest.roots,
+		dictation: session.dictation,
 	});
 
-	const push = (session: Session): void =>
+	// A dictation's pane closed, parked, no longer offering it, or another pane active: it ends, and
+	// text it had goes with a toast, so speech never lands somewhere unseen.
+	const dropStaleDictation = (session: Session): void => {
+		const dictation = session.dictation;
+
+		if (!dictation || dictatedActionOf(session.groups, dictation)) {
+			return;
+		}
+
+		session.dictation = null;
+
+		if (dictation.pieces.length) {
+			toast(session, 'Dictation ended: the pane it was for changed.');
+		}
+	};
+
+	const push = (session: Session): void => {
+		dropStaleDictation(session);
 		send(session, {
 			type: 'state',
 			view: toView(screenOf(session)),
 			retain: session.groups.flatMap((group) => group.panes.map((pane) => pane.resultId)),
 			turnId: null,
 		});
+	};
 
 	const reply = (
 		session: Session,
@@ -220,18 +260,39 @@ export const startFakeGenui = ({
 		push(session);
 	};
 
+	// What came of a run: a refused one keeps a dictation's text for another try.
+	type Ran = 'done' | 'refused' | 'other';
+
 	const execute = async (
 		session: Session,
 		action: ActionSpec,
 		paneId: string | null,
 		args: Args,
-		isConfirmed = false,
-	) => {
+		{ isConfirmed = false, source = 'click' }: ExecuteOptions = {},
+	): Promise<Ran> => {
+		const field = dictatedParamOf({ ...action, args });
+		const onScreen = session.groups[0]?.panes.some(
+			(pane) => pane.id === paneId && pane.result.actions.some((each) => each.id === action.id),
+		);
+
+		// Its words are still to come: the field opens for them, and "send" runs the action.
+		if (field && paneId && onScreen) {
+			session.dictation = { paneId, actionId: action.id, field, pieces: [] };
+			session.pending = null;
+			push(session);
+
+			if (source !== 'click') {
+				reply(session, '', 'Go ahead.', 'typed');
+			}
+
+			return 'other';
+		}
+
 		if (action.confirm && !isConfirmed) {
 			session.pending = { id: nextId('c'), action, paneId, args };
 			push(session);
 
-			return;
+			return 'other';
 		}
 
 		session.pending = null;
@@ -241,13 +302,13 @@ export const startFakeGenui = ({
 			session.groups = paneId ? close(session.groups, paneId) : session.groups;
 			push(session);
 
-			return;
+			return 'other';
 		}
 
 		if (kindOf(session, action.tool)?.kind !== 'mutation') {
 			await open(session, action.tool, args, action.placement, paneId);
 
-			return;
+			return 'other';
 		}
 
 		const { result } = await runTool(session, action.tool, args);
@@ -255,7 +316,12 @@ export const startFakeGenui = ({
 
 		if (!outcome) {
 			toast(session, "That didn't work.");
-		} else if (outcome.status === 'done') {
+			push(session);
+
+			return 'refused';
+		}
+
+		if (outcome.status === 'done') {
 			// No undo of its own: the step is final, and undo says so.
 			record(session, !outcome.undo);
 
@@ -281,6 +347,98 @@ export const startFakeGenui = ({
 		}
 
 		push(session);
+
+		return outcome.status === 'done' ? 'done' : 'refused';
+	};
+
+	// Runs the action with the dictated text, as a request that carried those words would.
+	const sendDictation = async (session: Session, source: ExecuteOptions['source']) => {
+		const dictation = session.dictation;
+		const found = dictation && dictatedActionOf(session.groups, dictation);
+
+		if (!dictation || !found) {
+			return;
+		}
+
+		const text = textOf(dictation);
+
+		if (!text) {
+			reply(session, '', 'There is nothing to send yet.', 'click');
+
+			return;
+		}
+
+		session.dictation = null;
+		const ran = await execute(
+			session,
+			found.action,
+			found.pane.id,
+			{ ...found.action.args, [dictation.field]: text },
+			{ source },
+		);
+
+		// Not sent: the words are still the person's.
+		if (ran === 'refused' && !session.dictation && dictatedActionOf(session.groups, dictation)) {
+			session.dictation = dictation;
+			push(session);
+		}
+	};
+
+	const cancelDictation = (session: Session): void => {
+		session.dictation = null;
+		reply(session, '', 'Cancelled.', 'click');
+		push(session);
+	};
+
+	// Said or typed during a dictation: one more piece of its text, or one of its commands.
+	const dictate = async (
+		session: Session,
+		dictation: Dictation,
+		heard: string,
+		source: ExecuteOptions['source'],
+	) => {
+		const step = dictationStep(dictation, heard);
+
+		switch (step.kind) {
+			case 'send':
+				await sendDictation(session, source);
+
+				return;
+			case 'cancel':
+				cancelDictation(session);
+
+				return;
+			case 'undo':
+				session.dictation = { ...dictation, pieces: dictation.pieces.slice(0, -1) };
+				break;
+			case 'append':
+				session.dictation = { ...dictation, pieces: [...dictation.pieces, step.piece] };
+				break;
+			case 'ignore':
+				return;
+		}
+
+		push(session);
+	};
+
+	// Words as a request: the action they pick, the rest of them its dictation's start.
+	const request = async (session: Session, heard: string, source: ExecuteOptions['source']) => {
+		if (session.dictation) {
+			await dictate(session, session.dictation, heard, source);
+
+			return;
+		}
+
+		const picked = pickByWords(heard, candidates(session));
+
+		if (!picked) {
+			reply(session, heard, "I can't do that here.", 'typed');
+
+			return;
+		}
+
+		reply(session, heard, picked.action.label, 'typed');
+		await execute(session, picked.action, picked.paneId, picked.action.args, { source });
 	};
 
 	const undo = async (session: Session): Promise<void> => {
@@ -405,18 +563,24 @@ export const startFakeGenui = ({
 
 				return;
 			}
-			case 'say': {
+			case 'say':
 				said.push(message.text);
-				const picked = pickByWords(message.text, candidates(session));
+				await request(session, message.text, 'typed');
 
-				if (!picked) {
-					reply(session, message.text, "I can't do that here.", 'typed');
-
+				return;
+			case 'dictation': {
+				if (!session.dictation) {
 					return;
 				}
 
-				reply(session, message.text, picked.action.label, 'typed');
-				await execute(session, picked.action, picked.paneId, picked.action.args);
+				if (message.op === 'send') {
+					await sendDictation(session, 'click');
+				} else if (message.op === 'cancel') {
+					cancelDictation(session);
+				} else {
+					session.dictation = { ...session.dictation, pieces: piecesOf(message.text ?? '') };
+					push(session);
+				}
 
 				return;
 			}
@@ -428,7 +592,9 @@ export const startFakeGenui = ({
 				}
 
 				if (message.answer === 'yes') {
-					await execute(session, pending.action, pending.paneId, pending.args, true);
+					await execute(session, pending.action, pending.paneId, pending.args, {
+						isConfirmed: true,
+					});
 				} else {
 					session.pending = null;
 					reply(session, '', "Okay, I won't.", 'click', 'CANCELLED');
@@ -538,6 +704,7 @@ export const startFakeGenui = ({
 			pending: null,
 			waiting: new Map(),
 			announced: new Map(),
+			dictation: null,
 		});
 
 		return Response.json({ sessionId }, { status: 201, headers: cors(request) });
@@ -646,6 +813,47 @@ export const startFakeGenui = ({
 				});
 			}
 		},
+		hearing: (sessionId, words) => {
+			const session = sessions.get(sessionId);
+
+			if (session) {
+				send(session, {
+					type: 'turn',
+					turnId: nextId('u'),
+					phase: 'listening',
+					heard: words,
+					reply: '',
+					via: 'transcript',
+					call: '',
+				});
+			}
+		},
+		speak: async (sessionId, heard) => {
+			const session = sessions.get(sessionId);
+
+			if (session) {
+				const wasDictating = session.dictation !== null;
+
+				said.push(heard);
+				await request(session, heard, 'transcript');
+
+				if (!wasDictating) {
+					return;
+				}
+
+				// Taken into the field: nothing is being heard any more, and nothing is said back.
+				send(session, {
+					type: 'turn',
+					turnId: nextId('u'),
+					phase: 'idle',
+					heard,
+					reply: '',
+					via: 'transcript',
+					call: '',
+				});
+			}
+		},
+		dictationOf: (sessionId) => sessions.get(sessionId)?.dictation ?? null,
 		drop: (sessionId) => sessions.get(sessionId)?.socket?.close(1011, 'dropped'),
 		end: (sessionId, reason) => {
 			sessions.get(sessionId)?.socket?.close(CLOSE_CODE.ENDED, reason);
