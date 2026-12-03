@@ -186,15 +186,15 @@ export const HistoryRail = ({ parked }: HistoryRailProps) => {
 			</svg>
 			<div className="os-rail-minis">
 				{parked.map((group) => {
-				const [main] = group.panes;
-				const screen = main ? screenOfPane(main) : null;
-				const onOpen = () => client.focus(group.id);
+					const [main] = group.panes;
+					const screen = main ? screenOfPane(main) : null;
+					const onOpen = () => client.focus(group.id);
 
-				return screen ? (
-					<ScreenMini key={group.id} screen={screen} onOpen={onOpen} />
-				) : main ? (
-					<MiniPane key={group.id} look={lookOfPane(main)} onOpen={onOpen} />
-				) : null;
+					return screen ? (
+						<ScreenMini key={group.id} screen={screen} onOpen={onOpen} />
+					) : main ? (
+						<MiniPane key={group.id} look={lookOfPane(main)} onOpen={onOpen} />
+					) : null;
 				})}
 			</div>
 			<div className="os-rail-lists">

@@ -284,6 +284,9 @@
 .os-phone .os-composer .att-clip {
 	display: none;
 }
+.os-phone .os-queued .btn {
+	padding: 0 10px;
+}
 .os-phone .sheet .sh-btns {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
@@ -314,9 +317,6 @@
 	gap: 8px;
 	padding: 8px 10px;
 	font-size: 12.5px;
-}
-.os-phone .os-queued .btn {
-	padding: 0 10px;
 }
 /* A side card runs the height of the big one, as on the board. */
 .os-pane.is-side > .os-side {

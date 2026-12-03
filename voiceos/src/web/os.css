@@ -645,7 +645,13 @@
 	/* The newest miniature comes in at the top: the list stays scrolled to it, not to the old ones. */
 	overflow-anchor: none;
 	scrollbar-width: none;
-	mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 16px), transparent);
+	mask-image: linear-gradient(
+		to bottom,
+		transparent,
+		#000 14px,
+		#000 calc(100% - 16px),
+		transparent
+	);
 }
 .os-rail-minis::-webkit-scrollbar {
 	display: none;
@@ -703,6 +709,10 @@
 	box-shadow:
 		0 0 0 1px rgba(95, 191, 127, 0.4),
 		0 14px 34px rgba(0, 0, 0, 0.55);
+}
+/* The focus ring follows the frame's rounding rather than drawing a square around it. */
+.os-mini:focus-visible {
+	border-radius: 16px;
 }
 .os-mini:hover .os-mini-frame {
 	transform: translateX(4px);
@@ -841,6 +851,26 @@
 .os-phone .os-top .os-icon-btn {
 	width: 40px;
 	height: 40px;
+}
+/* The phone board's controls: 40px buttons, 34px small ones, its pane buttons. */
+.os-phone .btn {
+	min-height: 40px;
+	padding: 0 16px;
+	border-radius: 20px;
+	font-size: 14px;
+}
+.os-phone .btn.sm {
+	min-height: 34px;
+	padding: 0 12px;
+	font-size: 13px;
+}
+.os-phone .btn.os-send {
+	padding: 0;
+	border-radius: 11px;
+}
+.os-phone .os-pane-btn {
+	padding: 0 11px;
+	color: rgba(235, 240, 245, 0.85);
 }
 .os-phone .os-conn {
 	padding: 6px 14px;
@@ -1021,22 +1051,7 @@
 .os-phone .os-side-foot .btn {
 	min-height: 40px;
 }
-/* The phone board's controls: 40px buttons, 34px small ones, and its bottom card's own head. */
-.os-phone .btn {
-	min-height: 40px;
-	padding: 0 16px;
-	border-radius: 20px;
-	font-size: 14px;
-}
-.os-phone .btn.sm {
-	min-height: 34px;
-	padding: 0 12px;
-	font-size: 13px;
-}
-.os-phone .btn.os-send {
-	padding: 0;
-	border-radius: 11px;
-}
+/* The phone board's bottom card's own head, its rows and items. */
 .os-phone .os-card-head h2 {
 	line-height: normal;
 }
@@ -1045,10 +1060,6 @@
 }
 .os-phone .os-pane-btns {
 	gap: 6px;
-}
-.os-phone .os-pane-btn {
-	padding: 0 11px;
-	color: rgba(235, 240, 245, 0.85);
 }
 .os-phone .os-side .os-card-head {
 	padding: 8px 8px 6px 18px;
