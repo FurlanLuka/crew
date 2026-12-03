@@ -72,7 +72,7 @@ func TestInspectKeys_FileThenEnvThenMissing(t *testing.T) {
 	t.Setenv("SONIOX_API_KEY", "from-env")
 
 	statuses := InspectKeys()
-	if len(statuses) != 1 || !statuses[0].Set || statuses[0].Source != "file" {
+	if len(statuses) != 3 || !statuses[0].Set || statuses[0].Source != "file" {
 		t.Errorf("statuses = %+v, want soniox set from file", statuses)
 	}
 	if err := os.Remove(KeyPath("soniox")); err != nil {
@@ -216,5 +216,45 @@ func TestCheckKey_SonioxBearer(t *testing.T) {
 	}
 	if gotAuth != "Bearer so-test" {
 		t.Errorf("Authorization = %q", gotAuth)
+	}
+}
+
+// The Voice OS tab's keys are listed and settable, never asked for: a first
+// start without them is not missing anything.
+func TestKeys_GenuiKeysAreListedButNeverMissing(t *testing.T) {
+	isolateKeys(t)
+	t.Setenv("SONIOX_API_KEY", "from-env")
+
+	if got := MissingKeys(); len(got) != 0 {
+		t.Errorf("missing = %v, want none without the genui keys", got)
+	}
+	listed := map[string]KeyStatus{}
+	for _, st := range InspectKeys() {
+		listed[st.Name] = st
+	}
+	for _, name := range []string{GenuiKey, GenuiAnnounceKey} {
+		st, ok := listed[name]
+		if !ok || !st.Optional || st.Set {
+			t.Errorf("%s = %+v (listed %v), want listed, optional, not set", name, st, ok)
+		}
+		if !IsKeyName(name) {
+			t.Errorf("crew server keys set %s is refused", name)
+		}
+	}
+	if listed["soniox"].Optional {
+		t.Error("soniox is marked optional")
+	}
+}
+
+// No check costs nothing for a generative-ui key: it is saved as given.
+func TestSaveChecked_GenuiKeyIsSavedUnchecked(t *testing.T) {
+	isolateKeys(t)
+
+	verified, err := SaveChecked(GenuiKey, "gk-test")
+	if err != nil || !verified {
+		t.Fatalf("SaveChecked = %v, %v; want verified", verified, err)
+	}
+	if got := readKey(GenuiKey); got != "gk-test" {
+		t.Errorf("saved %q", got)
 	}
 }

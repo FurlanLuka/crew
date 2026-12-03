@@ -104,7 +104,7 @@ crew dev proxy [status|trust [--install]|stop]            <up|up (not listening)
 crew debug [--tail=<n>]                                    <date> <time> [<category>] <message>
 crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]   <up|up (not answering)|down>\t<port>\t<localhost url>\t<proxy url>
 crew server start [--no-open]      crew server stop      crew server restart [--no-open]      crew server status
-crew server keys [status] | crew server keys set <soniox|anthropic>   <name>\t<missing|set (<file|env>)>\t<path>
+crew server keys [status] | crew server keys set <soniox|anthropic|genui|genui-announce>   <name>\t<missing|set (<file|env>)>\t<path>
 crew server keys status
 crew server logs [--since=] [--until=] [--cat=<c,…>] [--level=<debug|info|warn|error>] [--grep=] [--lines=<n>] [--machine=<id|name|main,…>] [--exclude=<…>] [--json]
                                                          <ts>\t<machine>\t<level>\t<cat>\t<msg>\t<other fields as JSON>
@@ -612,8 +612,11 @@ Voice OS uses one API key, Soniox for speech-to-text (dictation), stored in
 `~/.config/crew-voiceos` (owner-only, never exported to a shell — an exported
 `ANTHROPIC_API_KEY` would bill every Claude Code session per token). The page asks for it; `crew
 server keys` lists it (`<name>\t<set (file|env)|missing>\t<path>`, never a value) and `crew
-server keys set <soniox|anthropic>` reads one from stdin — `anthropic` is still taken, for the
-parked announcer, but never asked for or reported missing. A rejected key is not saved
+server keys set <soniox|anthropic|genui|genui-announce>` reads one from stdin. The Voice OS tab
+runs through a generative-ui session server: `genui` is its browser key (handed to the page,
+which the server binds to the page's origin) and `genui-announce` the server-only key Voice OS
+posts session news with; `anthropic` words that news (plain lines without it). They are listed
+(`--json` marks them `optional`) but never asked for or reported missing. A rejected key is not saved
 (`Soniox rejected that key — check it and try again.`), one that could not be checked
 (offline) is. A running server picks a new key up on its next use.
 

@@ -75,8 +75,13 @@ func keyRejectedLine(name string) string {
 }
 
 func keyLabel(name string) string {
-	if name == "anthropic" {
+	switch name {
+	case "anthropic":
 		return "Anthropic"
+	case voice.GenuiKey:
+		return "generative-ui"
+	case voice.GenuiAnnounceKey:
+		return "generative-ui announce"
 	}
 	return "Soniox"
 }
@@ -90,7 +95,7 @@ func keyUseOf(name string) string {
 	return ""
 }
 
-// voiceKeys: crew server keys [status] | crew server keys set <soniox|anthropic>.
+// voiceKeys: crew server keys [status] | crew server keys set <name>.
 // set reads the key from stdin (hidden at a terminal), so it never lands in
 // shell history or a process list.
 func voiceKeys(args []string) {
@@ -126,8 +131,19 @@ func voiceKeys(args []string) {
 		printJSON(keySavedDoc(name, voice.KeyPath(name)))
 	}
 	if voice.Inspect().Running {
-		fmt.Fprintln(human, "Chat picks the key up on your next dictation.")
+		fmt.Fprintln(human, keyPickedUpLine(name))
 	}
+}
+
+// keyPickedUpLine says when a running server uses a key just saved. Pure.
+func keyPickedUpLine(name string) string {
+	switch name {
+	case voice.GenuiKey:
+		return "The Voice OS tab uses the key the next time it connects (reload the page)."
+	case voice.GenuiAnnounceKey, "anthropic":
+		return "Voice OS uses the key from the next announcement."
+	}
+	return "Chat picks the key up on your next dictation."
 }
 
 // keySavedDoc is crew server keys set --json. Pure.

@@ -354,6 +354,8 @@ func TestGoldenServer(t *testing.T) {
 	checkGolden(t, "server-machines-empty.json", machineRows(nil))
 	checkGolden(t, "server-keys.json", []voice.KeyStatus{
 		{Name: "soniox", Set: false, Path: "/Users/dev/.config/crew-voiceos/soniox.key", Use: "speech-to-text for dictation (Soniox)"},
+		{Name: "genui", Set: true, Optional: true, Source: "file", Path: "/Users/dev/.config/crew-voiceos/genui.key", Use: "the Voice OS tab's generative-ui session server (browser key)"},
+		{Name: "genui-announce", Set: false, Optional: true, Path: "/Users/dev/.config/crew-voiceos/genui-announce.key", Use: "news to the Voice OS tab through generative-ui (server key, never sent to the page)"},
 	})
 	checkGolden(t, "server-discord-status.json", voice.DiscordReport{SetUp: true, Token: true,
 		Config: &voice.DiscordConfig{Guild: "155", Channel: "226", ChannelName: "Voice OS", GuildName: "Example", Owner: "99", TextChannel: "1001", TextChannelName: "general"},

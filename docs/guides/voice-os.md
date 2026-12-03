@@ -831,7 +831,7 @@ to the release.
 | `crew server debug-notes [show <n>]` | Lists your debug notes, or prints one with the log around it. |
 | `crew server notes [<project>\|--all] [--since=] [--grep=] [--lines=<n>]` | Prints your notes. |
 | `crew server keys` | Shows which keys are set and where (never their values). |
-| `crew server keys set <soniox\|anthropic>` | Sets a key from stdin, for example `pbpaste \| crew server keys set soniox`. Only Soniox is asked for; `anthropic` is kept for the parked announcer. |
+| `crew server keys set <soniox\|anthropic\|genui\|genui-announce>` | Sets a key from stdin, for example `pbpaste \| crew server keys set soniox`. Only Soniox is asked for. `genui` is the Voice OS tab's generative-ui browser key, `genui-announce` the server key Voice OS posts session news with, and `anthropic` words that news. |
 | `crew server machines [ls\|add\|rm\|rename]` | Manages the other machines. |
 | `crew server remote [status\|stop]` | Makes this machine a remote, or reports or stops it. |
 | `crew server phones [ls\|add\|rm]` | Lists your phones, makes a phone's link, or revokes one. Settings → Your phone runs these. |
@@ -870,7 +870,7 @@ for that now. Your top bar's groups come along unchanged.
 
 | Path | What |
 | --- | --- |
-| `~/.config/crew-voiceos/soniox.key` | The dictation key, readable by you only (0600). An `anthropic.key` there is kept but not read today. |
+| `~/.config/crew-voiceos/soniox.key` | The dictation key, readable by you only (0600). `genui.key`, `genui-announce.key` and `anthropic.key` beside it are the Voice OS tab's, all optional. |
 | `~/.crew/bin/voiceos` | The Voice OS binary, with a `.version` stamp beside it. |
 | `~/.crew/voiceos/token` | The sign-in token (0600). Deleting it and restarting signs every browser out. |
 | `~/.crew/voiceos/state.json` | The port and pid crew tracks, and each machine's last status. |

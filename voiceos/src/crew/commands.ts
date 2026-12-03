@@ -215,7 +215,10 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('machines_add', { host: word, name: word.optional() }),
 	variant('machines_rm', { id: word, confirm }),
 	variant('machines_rename', { id: word, name: word }),
-	variant('keys_set', { name: z.enum(['anthropic', 'soniox']), value: stdinText }),
+	variant('keys_set', {
+		name: z.enum(['anthropic', 'soniox', 'genui', 'genui-announce']),
+		value: stdinText,
+	}),
 	variant('discord_off', {}),
 	// A plain Claude session (crew chat): a folder on that machine, a name.
 	variant('chat_add', {
