@@ -26,7 +26,7 @@ export type ResourceKey =
 	| { kind: 'machines' }
 	| { kind: 'tools' }
 	| { kind: 'tasks' }
-	// limit: a page smaller than the API's default (a miniature's last few lines).
+	// limit: a page smaller than the API's default (a rail entry's few last items).
 	| { kind: 'session'; ref: string; limit?: number }
 	| { kind: 'runs'; ref: string }
 	| { kind: 'servers'; workstream: string }

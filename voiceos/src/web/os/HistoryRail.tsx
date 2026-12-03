@@ -1,22 +1,22 @@
-// The left of the Voice OS tab: the parked generative-ui groups, each a live miniature of the screen
-// its main pane shows, newest first; a click brings that group back into play. Sessions and All tasks
+// The left of the Voice OS tab: the parked generative-ui groups, each three lines of text about the
+// screen its main pane shows (its title, its state, what it waits on or last said), newest first; a
+// click brings that group back into play. Sessions and All tasks
 // run their root actions, at the rail's foot, or in the top bar while there is no rail (nothing
 // parked yet). On a phone it is a strip above the card, with no list buttons.
 import { useSessionClient } from '@furlanluka/gen-ui-react/use-workspace';
 import type { WorkspaceView } from '@furlanluka/gen-ui-workspace/protocol';
-import type { ApiSession } from '../../api/schema.js';
+import type { ApiSession, ApiTask } from '../../api/schema.js';
 import { isTaskRef } from '../../shared/machine-ref.js';
 import { countOf } from '../count.js';
 import { groupSessions, groupTasks } from './lists.js';
 import {
-	type MiniLine,
 	type Tone,
-	askTitle,
 	isOffline,
 	lookOfSession,
-	miniLines,
+	machineTitle,
 	screenTitle,
 	stateOfTask,
+	subLineOf,
 	toneOfTask,
 } from './look.js';
 import type { Screen } from './nav.js';
@@ -26,15 +26,14 @@ import { screenOfPane } from './tools/screens.js';
 import { useRootChip } from './use-root-chip.js';
 import { useResource } from './use-os.js';
 
-// A miniature shows its last few lines: its read is a page that small.
-const MINI_LINES = 4;
+// An entry's last line is the session's latest narration: a page this small nearly always holds it.
+const MINI_ITEMS = 6;
 
 interface MiniLook {
 	title: string;
 	tone: Tone;
 	state: string;
-	lines: MiniLine[];
-	ask: string | null;
+	sub: string | null;
 }
 
 interface ListMiniParams {
@@ -43,7 +42,7 @@ interface ListMiniParams {
 	machines: number;
 }
 
-// A list's miniature, in the board's words: "4 tasks · 1 needs you", "4 tasks · 2 working",
+// A list's entry, in the board's words: "4 tasks · 1 needs you", "4 tasks · 2 working",
 // "4 active · 2 machines".
 export const describeListMini = ({ isTasks, rows, machines }: ListMiniParams): string => {
 	const needs = rows.filter((row) => row.tone === 'needs').length;
@@ -58,10 +57,14 @@ export const describeListMini = ({ isTasks, rows, machines }: ListMiniParams): s
 		: `${countOf(rows.length, 'task')} · ${working} working`;
 };
 
+// A task's status from crew, with the summary it keeps current: "Working · 7 of 12 tests".
+const stateOfTaskLine = (task: ApiTask): string =>
+	[stateOfTask(task), task.summary].filter(Boolean).join(' · ');
+
 const useMiniLook = (screen: Screen): MiniLook => {
 	const overview = useOverview();
 	const entry = useResource(
-		screen.kind === 'session' ? { kind: 'session', ref: screen.ref, limit: MINI_LINES } : null,
+		screen.kind === 'session' ? { kind: 'session', ref: screen.ref, limit: MINI_ITEMS } : null,
 	);
 	const title = screenTitle(screen, overview.sessions, overview.tasks);
 
@@ -71,17 +74,14 @@ const useMiniLook = (screen: Screen): MiniLook => {
 				? groupTasks(overview.tasks, overview.machines)
 				: groupSessions({ ...overview });
 		const rows = groups.flatMap((group) => group.rows);
-		// A task's row names its ref, a session's its machine, as the board's miniature does.
-		const lines = groups
-			.flatMap((group) =>
-				group.rows.map((row) =>
-					screen.list === 'tasks'
-						? `${row.title} · ${row.sub.split(' · ')[0]}`
-						: `${row.title} · ${group.head}`,
-				),
-			)
-			.slice(0, MINI_LINES)
-			.map((text): MiniLine => ({ kind: 'row', text }));
+		// Its top row: a task's names its ref, a session's its machine.
+		const [top] = groups.flatMap((group) =>
+			group.rows.map((row) =>
+				screen.list === 'tasks'
+					? `${row.title} · ${row.sub.split(' · ')[0]}`
+					: `${row.title} · ${group.head}`,
+			),
+		);
 		const needs = rows.filter((row) => row.tone === 'needs').length;
 
 		return {
@@ -92,8 +92,7 @@ const useMiniLook = (screen: Screen): MiniLook => {
 				rows,
 				machines: overview.machines.length + 1,
 			}),
-			lines,
-			ask: null,
+			sub: top ?? null,
 		};
 	}
 
@@ -102,24 +101,32 @@ const useMiniLook = (screen: Screen): MiniLook => {
 	const task = isTaskRef(screen.ref)
 		? overview.tasks.find((each) => each.ref === screen.ref)
 		: undefined;
+	const offline = summary ? isOffline(overview.machines, summary.machine) : false;
 	const look = summary
 		? lookOfSession({
 				session: summary,
 				asks: overview.asks,
 				denials: overview.denials.filter((denial) => denial.ref === screen.ref).length,
-				isOffline: isOffline(overview.machines, summary.machine),
+				isOffline: offline,
 			})
 		: { tone: 'off' as const, state: 'Gone' };
-	const firstAsk = session?.asks[0];
-	// A task's own words say more than "Idle": its status from crew.
-	const state = task && look.tone !== 'needs' ? stateOfTask(task) : look.state;
+	const isNeeds = look.tone === 'needs';
+	// Needs you says it first; then the machine's name says which one is away, and a task's own
+	// words say more than "Idle".
+	const state =
+		isNeeds || !summary
+			? look.state
+			: offline
+				? `${machineTitle(overview.machines, summary.machine)} is offline`
+				: task
+					? stateOfTaskLine(task)
+					: look.state;
 
 	return {
 		title,
-		tone: task && look.tone !== 'needs' ? toneOfTask(task) : look.tone,
+		tone: task && !isNeeds && !offline ? toneOfTask(task) : look.tone,
 		state,
-		lines: miniLines(session, MINI_LINES),
-		ask: firstAsk ? askTitle(firstAsk) : session?.denials[0] ? 'A call was blocked' : null,
+		sub: subLineOf(session),
 	};
 };
 
@@ -131,49 +138,38 @@ const lookOfPane = (pane: Pane): MiniLook => ({
 	title: pane.title,
 	tone: 'off',
 	state: pane.summary || pane.subtitle,
-	lines: [],
-	ask: null,
+	sub: null,
 });
 
 const ScreenMini = ({ screen, onOpen }: { screen: Screen; onOpen: () => void }) => (
 	<MiniPane look={useMiniLook(screen)} onOpen={onOpen} />
 );
 
-const MiniPane = ({ look, onOpen }: { look: MiniLook; onOpen: () => void }) => {
-	return (
-		<button
-			type="button"
-			className={`os-mini tone-${look.tone}`}
-			aria-label={`Go back to ${look.title}`}
-			onClick={onOpen}
-		>
-			<div className="os-mini-frame">
-				<div className="os-mini-page" aria-hidden="true">
-					<div className="os-mini-head">
-						<span>{look.title}</span>
-						<span className={`dot ${look.tone}`} />
-					</div>
-					<div className="os-mini-lines">
-						{look.lines.map((line, index) => (
-							<div key={index} className={`os-mini-${line.kind}`}>
-								{line.text}
-							</div>
-						))}
-					</div>
-					{look.ask && <div className="os-mini-ask">{look.ask}</div>}
-				</div>
-			</div>
-			<div className="os-mini-title">
-				<span className={`dot ${look.tone}`} />
-				<b>{look.title}</b>
-			</div>
-			<small className={`os-mini-state tone-${look.tone}`}>{look.state}</small>
-		</button>
-	);
-};
+// Text only, each line cut to one with its whole text on hover.
+const MiniPane = ({ look, onOpen }: { look: MiniLook; onOpen: () => void }) => (
+	<button
+		type="button"
+		className={`os-mini tone-${look.tone}`}
+		aria-label={`Go back to ${look.title}`}
+		onClick={onOpen}
+	>
+		<span className="os-mini-title">
+			<span className={`dot ${look.tone}`} />
+			<b title={look.title}>{look.title}</b>
+		</span>
+		<small className={`os-mini-state tone-${look.tone}`} title={look.state}>
+			{look.state}
+		</small>
+		{look.sub && (
+			<small className="os-mini-sub" title={look.sub}>
+				{look.sub}
+			</small>
+		)}
+	</button>
+);
 
 // What the rail draws: a parked group with no pane draws nothing.
-export const hasMiniatures = (parked: Group[]): boolean =>
+export const hasRailEntries = (parked: Group[]): boolean =>
 	parked.some((group) => group.panes.length > 0);
 
 export const ListButtons = ({ className }: { className: string }) => {

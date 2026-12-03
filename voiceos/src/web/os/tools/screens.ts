@@ -1,4 +1,4 @@
-// Which screen a pane is, pure: the address follows the big card, and a parked group's miniature
+// Which screen a pane is, pure: the address follows the big card, and a parked group's rail entry
 // draws the screen its main pane shows. null: a pane with no address of its own (Needs you, a
 // search, a card opened alone).
 import type { Screen } from '../nav.js';

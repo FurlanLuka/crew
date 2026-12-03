@@ -124,7 +124,7 @@ export const groupSessions = ({
 									.join(' · ')
 							: 'inactive',
 						tone: look.tone,
-						// The row says only that it needs you; its miniature says what for.
+						// The row says only that it needs you; its rail entry says what for.
 						state: look.tone === 'needs' ? 'Needs you' : look.state,
 						action: session.isActive ? 'open' : 'activate',
 						screen: { kind: 'session', ref: session.ref },

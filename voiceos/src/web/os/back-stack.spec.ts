@@ -24,7 +24,7 @@ describe('followCentre and backTarget', () => {
 		expect(backTarget(stack)).toBeNull();
 	});
 
-	it('a parked group brought back by its miniature → on top, once', () => {
+	it('a parked group brought back by its rail entry → on top, once', () => {
 		expect(followCentre(['a', 'b', 'c'], 'a', false, live('a', 'b', 'c'))).toEqual(['b', 'c', 'a']);
 	});
 

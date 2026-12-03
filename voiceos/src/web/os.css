@@ -1,4 +1,4 @@
-/* The Voice OS tab (src/web/os): one big card, the cards it replaced as miniatures on the left, one
+/* The Voice OS tab (src/web/os): one big card, the cards it replaced as text entries on the left, one
    side card beside it. Its stream lines, ask sheets and chips are the page's own (voice.css); only
    the frame is drawn here. Scoped under .os. */
 .os {
@@ -681,8 +681,8 @@
 	padding: 0;
 }
 
-/* Left: the history of the big card, as miniatures of what it showed. It comes in with the first
-   miniature: until then the big card has the width and the lists sit in the top bar. */
+/* Left: the history of the big card, three lines of text each. It comes in with the first entry:
+   until then the big card has the width and the lists sit in the top bar. */
 .os-rail {
 	position: relative;
 	width: 220px;
@@ -725,25 +725,24 @@
 	stroke-dasharray: 1.5 6;
 	stroke-linecap: round;
 }
-/* The miniatures scroll; their ring, shadow and hover lean sit outside the frame, so the scroller
-   reaches past the rail into the page's padding and the gap, and fades at its ends instead of
-   cutting a ring in half. */
+/* The entries scroll; the scroller reaches a little past the rail so the focus ring is never cut,
+   and fades at its ends. */
 .os-rail-minis {
 	flex: 0 1 auto;
 	min-height: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	margin: -20px -20px 0 -28px;
-	padding: 20px 20px 16px 28px;
+	gap: 2px;
+	margin: -6px -6px 0;
+	padding: 6px 6px 16px;
 	overflow-y: auto;
-	/* The newest miniature comes in at the top: the list stays scrolled to it, not to the old ones. */
+	/* The newest entry comes in at the top: the list stays scrolled to it, not to the old ones. */
 	overflow-anchor: none;
 	scrollbar-width: none;
 	mask-image: linear-gradient(
 		to bottom,
 		transparent,
-		#000 14px,
+		#000 6px,
 		#000 calc(100% - 16px),
 		transparent
 	);
@@ -760,136 +759,57 @@
 }
 .os-mini {
 	position: relative;
-	display: block;
-	width: 212px;
+	display: grid;
+	gap: 2px;
+	min-width: 0;
 	flex: none;
-	padding: 0;
+	padding: 10px 12px;
 	border: 0;
+	border-radius: 11px;
 	background: transparent;
 	color: inherit;
 	text-align: left;
-	/* A button's own line height, as the board's (15px for the title, 14px for its state): they sit
-	   tight under the frame. */
-	line-height: 1.15;
+	line-height: 1.25;
+	transition: background-color 0.15s;
 	animation: os-mini-in 0.6s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 @keyframes os-mini-in {
 	from {
 		opacity: 0;
-		transform: translateX(60px) scale(0.9);
+		transform: translateX(60px);
 	}
 }
-.os-mini-frame {
-	width: 212px;
-	height: 134px;
-	overflow: hidden;
-	border-radius: 14px;
-	background: var(--elev-1);
-	box-shadow:
-		0 0 0 1px rgba(255, 255, 255, 0.12),
-		0 14px 34px rgba(0, 0, 0, 0.55);
-	transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.os-mini.tone-needs .os-mini-frame {
-	box-shadow:
-		0 0 0 1px rgba(224, 108, 95, 0.6),
-		0 14px 34px rgba(0, 0, 0, 0.55);
-}
-.os-mini.tone-running .os-mini-frame {
-	box-shadow:
-		0 0 0 1px rgba(240, 160, 44, 0.35),
-		0 14px 34px rgba(0, 0, 0, 0.55);
-}
-.os-mini.tone-good .os-mini-frame {
-	box-shadow:
-		0 0 0 1px rgba(95, 191, 127, 0.4),
-		0 14px 34px rgba(0, 0, 0, 0.55);
-}
-/* The focus ring follows the frame's rounding rather than drawing a square around it. */
-.os-mini:focus-visible {
-	border-radius: 16px;
-}
-.os-mini:hover .os-mini-frame {
-	transform: translateX(4px);
-}
-/* Drawn at the big card's size, then scaled down: a miniature of it, not a summary. */
-.os-mini-page {
-	width: 816px;
-	height: 516px;
-	transform: scale(0.26);
-	transform-origin: 0 0;
-	pointer-events: none;
-}
-.os-mini-head {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	padding: 24px 30px 18px;
-	border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-	font: 650 32px var(--sys);
-	color: #fff;
-}
-.os-mini-head span:first-child {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.os-mini-head .dot {
-	width: 16px;
-	height: 16px;
-}
-.os-mini-lines {
-	display: grid;
-	gap: 12px;
-	padding: 22px 30px;
-	font: 21px / 1.45 var(--sys);
-	color: #d8dee9;
-}
-.os-mini-lines > div {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.os-mini-user {
-	color: #fff;
-	font-weight: 600;
-}
-.os-mini-tool {
-	color: var(--label-3);
-	font: 18px var(--mono);
-}
-.os-mini-row {
-	padding: 10px 14px;
-	border-radius: 12px;
-	background: #1b1e23;
-}
-.os-mini-ask {
-	margin: 4px 30px;
-	padding: 20px 24px;
-	border-radius: 20px;
-	background: var(--elev-2);
-	box-shadow: 0 0 0 2px rgba(224, 108, 95, 0.5);
-	font: 600 22px var(--sys);
-	color: #fff;
+.os-mini:hover {
+	background: rgba(255, 255, 255, 0.05);
 }
 .os-mini-title {
-	margin-top: 8px;
 	display: flex;
 	align-items: center;
+	/* The dot and this gap are the 15px the lines under it are indented by. */
 	gap: 7px;
+	min-width: 0;
 }
 .os .os-mini-title b {
-	font-size: 13px;
+	min-width: 0;
+	font-size: 13.5px;
 	font-weight: 600;
+	color: #f2f5f8;
+}
+.os .os-mini-title b,
+.os-mini-state,
+.os-mini-sub {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.os-mini-state {
+.os-mini-state,
+.os-mini-sub {
 	display: block;
 	padding-left: 15px;
 	font-size: 12px;
+}
+.os-mini-sub {
+	color: var(--label-3);
 }
 
 .os-toasts {
@@ -923,7 +843,7 @@
 	}
 }
 
-/* A phone: the strip of miniatures above the card, side cards from the bottom, logs full screen. */
+/* A phone: the strip of chips above the card, side cards from the bottom, logs full screen. */
 .os-phone .os-top {
 	height: 50px;
 	padding: 0 10px 0 6px;
@@ -979,18 +899,17 @@
 .os-phone .os-rail {
 	width: auto;
 	animation-name: os-strip-in;
-	margin-top: -2px;
 	flex-direction: row;
-	gap: 10px;
-	/* Room above and at the ends for the frames' ring, which the scroller would cut. */
-	padding: 2px 4px 10px;
+	gap: 6px;
+	/* Room around the chips for the focus ring, which the scroller would cut. */
+	padding: 4px 4px 10px;
 	overflow-x: auto;
 	overflow-y: hidden;
 	scrollbar-width: none;
 }
 @keyframes os-strip-in {
 	from {
-		margin-bottom: -86px;
+		margin-bottom: -76px;
 		opacity: 0;
 	}
 }
@@ -1008,38 +927,33 @@
 	flex-wrap: nowrap;
 }
 .os-phone .os-rail-lists .os-pane-btn {
-	width: 118px;
-	height: 74px;
+	width: 96px;
+	height: 100%;
 	justify-content: center;
-	border-radius: 12px;
+	border-radius: 11px;
 	background: transparent;
 	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 .os-phone .os-mini {
-	width: 118px;
+	width: 150px;
+	padding: 8px 10px;
+	background: rgba(255, 255, 255, 0.05);
 	animation: none;
 }
-.os.os-phone .os-mini-frame {
-	width: 118px;
-	height: 74px;
-	border-radius: 12px;
-}
-.os-phone .os-mini-page {
-	transform: scale(0.1446);
-}
 .os-phone .os-mini-title {
-	margin-top: 5px;
 	gap: 6px;
 }
-.os-phone .os-mini-title b {
-	font-size: 11.5px;
+.os.os-phone .os-mini-title b {
+	font-size: 12.5px;
 }
 .os-phone .os-mini-title .dot {
 	width: 6px;
 	height: 6px;
 }
-.os-phone .os-mini-state {
-	display: none;
+.os-phone .os-mini-state,
+.os-phone .os-mini-sub {
+	padding-left: 12px;
+	font-size: 11.5px;
 }
 .os-phone .os-card-head {
 	flex-direction: column;

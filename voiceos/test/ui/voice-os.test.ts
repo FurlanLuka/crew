@@ -90,7 +90,7 @@ describe('the tab', () => {
 describe('the big card', () => {
 	useFreshServer();
 
-	it('nothing parked → no rail: the big card spans the width, the lists sit in the top bar; the first miniature brings the rail and its lists back', async () => {
+	it('nothing parked → no rail: the big card spans the width, the lists sit in the top bar; the first parked entry brings the rail and its lists back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 		const rail = page.getByRole('navigation', { name: 'Recently open' });
 
@@ -120,7 +120,7 @@ describe('the big card', () => {
 		await context.close();
 	});
 
-	it('opening a list parks the session on the left; Back walks back what was open, each once; ⌘Z undoes; a miniature brings its group back', async () => {
+	it('opening a list parks the session on the left; Back walks back what was open, each once; ⌘Z undoes; an entry brings its group back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
@@ -132,7 +132,15 @@ describe('the big card', () => {
 		const mini = page.getByRole('button', { name: `Go back to ${FRONT}` });
 
 		await mini.waitFor({ timeout: 5000 });
-		expect(await mini.innerText()).toContain('Needs you · permission');
+		// Three lines of text: its title, its state, what it waits on, each with its whole text on hover.
+		expect((await mini.innerText()).split('\n')).toEqual([
+			FRONT,
+			'Needs you · permission',
+			'Run pnpm add @stripe/stripe-js?',
+		]);
+		expect(await mini.locator('.os-mini-sub').getAttribute('title')).toBe(
+			'Run pnpm add @stripe/stripe-js?',
+		);
 
 		await bigCard(page)
 			.locator(`[data-ref="${API}"]`)

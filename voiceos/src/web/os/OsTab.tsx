@@ -1,5 +1,5 @@
 // The Voice OS tab: a generative-ui workspace drawn in the tab's own layout. The group in play is the
-// big card (its main pane) and the card beside it (its side pane); parked groups are the miniatures
+// big card (its main pane) and the card beside it (its side pane); parked groups are the rail's text entries
 // on the left. Back goes to the newest of them; ⌘Z and a toast's Undo undo. A click and words said
 // take the same path: the session server picks the tool, and the browser runs it against the chat
 // API (client.ts), never the page's State or WebSocket. Without the generative-ui key the tab says
@@ -15,7 +15,7 @@ import { type ActResult, createOsClient, type OsClient } from './client.js';
 import { backTarget, followCentre } from './back-stack.js';
 import { ConnectionLine } from './ConnectionLine.js';
 import { addressRootRef, GenuiWorkspace } from './GenuiWorkspace.js';
-import { HistoryRail, hasMiniatures, ListButtons } from './HistoryRail.js';
+import { HistoryRail, hasRailEntries, ListButtons } from './HistoryRail.js';
 import { pickStart } from './lists.js';
 import { LoadingCard } from './LoadingCard.js';
 import { type Screen, screenPath } from './nav.js';
@@ -196,7 +196,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
 	const [centre, ...parked] = view?.groups ?? [];
 	// No rail until something is parked: the big card takes the width, the lists sit in the top bar.
-	const hasRail = hasMiniatures(parked);
+	const hasRail = hasRailEntries(parked);
 	const main = centre?.panes[0];
 	const side = centre?.panes[1];
 	const hasStarted = useRef(false);
