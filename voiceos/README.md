@@ -5,19 +5,25 @@ the name Voice OS. Home leads to three tabs. **Chat** is the web cockpit that ru
 session for each workstream (its main session) and each task through the
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), streams their output to the browser,
 and lets you type or dictate to them and answer their permissions and questions. **Set up**
-configures crew through its CLI (`POST /api/crew`). **Voice OS** (`/os`) is the start of the
-voice-first page: one session, task or list in a big card, the cards it replaced as miniatures on the
-left, the workstream's dev servers, tasks and tools beside it. It reads only the chat API (`/api/v1`)
-and its event stream, never the State snapshot or the page's WebSocket; its files go up through the
-page's own `POST /api/attach`, and voice arrives in it later, from generative-ui. crew owns its lifecycle: bare `crew`
+configures crew through its CLI (`POST /api/crew`). **Voice OS** (`/os`) is the voice-first page, a
+[generative-ui](https://github.com/FurlanLuka/generative-ui) workspace in its own layout: one session,
+task or list in a big card (the group's main pane), the card beside it (its side pane: dev servers,
+a server's log, tasks, tools, what needs you, sub-agents), the parked groups as miniatures on the
+left, Back and ⌘Z as undo. Every card is a gen-ui tool (`src/web/os/tools/`): a click, words said and
+the session server's pick take one path, and the browser runs the tool against the chat API
+(`/api/v1`) and its event stream, never the State snapshot or the page's WebSocket; its files go up
+through the page's own `POST /api/attach`. The words typed in a session's box go straight to the
+session, never through gen-ui. crew owns its lifecycle: bare `crew`
 starts it and opens the page, `crew server …` manages it. `crew voice …` is the same command,
 forever. What one machine runs on another (`crew voice _attach`, `voice logs --local`, `voice
 machines`, `voice _restart`, the dev-push handoff) keeps the `voice` spelling on purpose: an older
 crew on the other end knows only that one.
 
-Nothing is spoken. Sessions still open their messages with `<spoken>` tags, and the
-narrator, the status recap and the worded follow-up lines are parked in `src/announce/` for a
-narrator that speaks from them later; nothing in the running app calls it.
+The session server (hosted at `https://api.voiceos.lukafurlan.com`, `VOICEOS_GENUI_URL` to point
+elsewhere) listens and speaks for the tab. Sessions open their messages with `<spoken>` tags; each
+finished turn goes through the parked narrator in `src/announce/` and, when it has a line, is posted
+to the tab's gen-ui session as news (`src/genui/`): a toast whose Open brings that session up. The
+status recap and the worded follow-ups are still parked there.
 
 **Using Voice OS?** Read the [Voice OS guide](../docs/guides/voice-os.md). This README is for working
 on Voice OS itself. [CONTRIBUTING.md](../CONTRIBUTING.md) covers the repository-wide rules.
@@ -69,14 +75,16 @@ it (and the other keys) removed from their environment (`sessions/worker.ts`, `b
 | File | For |
 | --- | --- |
 | `~/.config/crew-voiceos/soniox.key` | dictation (Soniox speech-to-text) |
-| `~/.config/crew-voiceos/anthropic.key` | not read today: `crew server keys set anthropic` still saves it, for the parked narrator in `src/announce/` |
+| `~/.config/crew-voiceos/genui.key` | optional: the Voice OS tab's browser key for the generative-ui session server. The page gets it from `GET /api/v1/genui`; the session server binds each session to the origin that made it |
+| `~/.config/crew-voiceos/genui-announce.key` | optional: the server-only key Voice OS posts the tab's news with; it never reaches the page |
+| `~/.config/crew-voiceos/anthropic.key` | optional: words that news with Claude (`src/announce/`); plain lines without it |
 | `~/.config/crew-voiceos/discord.key` | optional: the Discord bot that `crew server discord send` posts with (crew's Go code, not Voice OS) |
 
 Only the Soniox key is asked for or reported missing (`config.ts`, `findMissingKeys`; crew's
-`KeyNames`); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
+`KeyNames`; the others are crew's `OptionalKeyNames`, listed as optional and saved without a check); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
 and `crew server start` asks at a terminal. Both check the key with its service
-(`crew/internal/voice/keys.go`). `crew server keys` lists it, and `crew server keys set
-<soniox|anthropic>` reads one from stdin. A running server
+(`crew/internal/voice/keys.go`). `crew server keys` lists them, and `crew server keys set
+<soniox|anthropic|genui|genui-announce>` reads one from stdin. A running server
 watches the keys folder (`src/key-watcher.ts`), so a new key reaches the next dictation and the
 page's missing list without a restart. Voice OS's own lookup (`src/config.ts`, `loadKeys`), in
 order:
@@ -87,6 +95,7 @@ With no Soniox key, Voice OS still starts and everything but dictation works.
 
 | Variable | Effect |
 | --- | --- |
+| `VOICEOS_GENUI_URL` | The Voice OS tab's generative-ui session server (default `https://api.voiceos.lukafurlan.com`). |
 | `VOICEOS_KEYS_DIR` | Where the key files are (default `~/.config/crew-voiceos`). crew reads the same variable. |
 | `CREW_CONFIG_DIR` | Voice OS's view of crew's folder (default `$HOME/.crew`). Its state goes in `voiceos/` under it. The crew CLI does not read this variable. |
 | `VOICEOS_CLAUDE_BIN` | The `claude` to run. crew sets it from the `claude` it found, because the tmux server's PATH is not the caller's. |
@@ -95,7 +104,7 @@ With no Soniox key, Voice OS still starts and everything but dictation works.
 | `VOICEOS_PROXY_HOST`, `VOICEOS_PROXY_PORT`, `VOICEOS_PROXY_HTTPS_PORT` | The dev proxy's address, for the allowed WebSocket origins. |
 | `VOICEOS_RECORD_STATE=1` | Set by crew only: this instance writes `state.json`. |
 | `VOICEOS_DEBUG_AUDIO=1` | Saves every dictation as a WAV (with what was heard) under `~/.crew/voiceos/debug/`. Contributor switch for speech-to-text bugs. `crew server` never sets it, so run from source to use it. |
-| `VOICEOS_DEBUG_SPEECH=1` | Lets a page inject dictated words with `window.voiceos.say("…")`, for demos and screenshots. Refused otherwise. |
+| `VOICEOS_DEBUG_SPEECH=1` | Lets a page inject dictated words with `window.voiceos.say("…")`, and the Voice OS tab send a request in words with `window.voiceosOs.say("…")`, for demos, screenshots and the UI tests. Refused (absent) otherwise. |
 | `VOICEOS_REMOTE_EXEC` | Tests and QA: a shell command run instead of `ssh` for a machine link. |
 | `VOICEOS_REMOTE_UPDATE_EXEC` | Tests and QA: a shell command run instead of `ssh … crew update` when a remote is behind. |
 | `VOICEOS_LIVE=1` | Enables the live Claude session tests. |
@@ -335,6 +344,7 @@ Activate and deactivate take a workstream's session (main or plain) only, never 
 | `GET /tasks?status=&workstream=`, `GET /tasks/:ref`; `POST /tasks` `{workstream, title, body?, forkMain?}`; `POST /tasks/:ref/start` \| `stop` \| `hand` \| `close` | Tasks; `status` takes crew's statuses, `open` and `closed`, comma-separated. |
 | `GET /tools`; `POST /tools/:id/run` `{workstream}` | Saved tools; a run always starts a task. |
 | `GET /workstreams/:ref/servers`; `.../servers/:name/logs?lines=`; `POST .../servers/start` \| `stop` \| `restart`; `POST .../servers/:name/fix` | Dev servers: status, `crew dev logs` on the workstream's machine, the lifecycle, and crew's fix prompt to the workstream's session for a server that died or is not listening. Ports and bindings stay in Set up. |
+| `GET /genui`; `POST /genui/session` `{sessionId}` | The Voice OS tab's session server: its URL and the browser key (`404 GENUI_OFF` without the key, never cached), and the tab's gen-ui session id, which news is posted for. A 404 from the session server's announce is logged once per session id and never retried; a 429 waits its `Retry-After` once. |
 | `GET /events` | Server-sent events, each a `data:` line of one `ApiEvent`: `hello {seq}` first, then `session_added`/`removed`/`changed {ref}`, `ask_opened`/`ask_answered {askId, ref}`, `denial_opened`/`closed {denialId, ref}`, `task_changed {ref, workstream}`, `server_changed {workstream}`, `tool_changed {id}`, `machine_changed {id}`. Read off two States, gathered per 100 ms and sent once each, only events after the stream's own `hello`; a client refetches what they name. `hello` (also after a reconnect) means refetch everything: there are no resume ids. At most 32 streams, 8 per phone or for the main token (`503` beyond); one that stops reading is ended, and a removed phone's at the next phones sweep (2 s). |
 
 Logs (`api`) carry the method, route pattern, status, time and phone id (refusals too), never a

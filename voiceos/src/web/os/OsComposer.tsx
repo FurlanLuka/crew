@@ -159,7 +159,8 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 						placeholder={
 							isPhone
 								? 'Message, or tap the mic'
-								: `Message ${title} · Enter sends · the mic dictates word for word`
+								: // The board adds "· the mic dictates word for word" once dictation works here.
+									`Message ${title} · Enter sends`
 						}
 						onChange={(event) => setText(event.target.value)}
 						onKeyDown={onKeyDown}

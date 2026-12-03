@@ -1239,3 +1239,18 @@
 .os-pane.is-side > .os-side {
 	flex: 1;
 }
+/* The phone board's ask floats over the stream: the stream runs on under the sheet's top edge. */
+.os-phone .os-session .os-stream {
+	padding-bottom: 64px;
+	border-bottom: 0;
+}
+.os-phone .os-session .os-dock {
+	position: relative;
+	z-index: 2;
+	margin-top: -56px;
+}
+.os-phone .os-session .os-dock .sheet {
+	box-shadow:
+		0 0 0 1px rgba(255, 255, 255, 0.075),
+		0 -18px 40px -12px rgba(0, 0, 0, 0.85);
+}

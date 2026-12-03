@@ -3215,7 +3215,7 @@ describe('active', () => {
 			await settings
 				.locator('.key-row')
 				.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-key'))),
-		).toEqual(['soniox']);
+		).toEqual(['soniox', 'genui', 'genui-announce']);
 		await context.close();
 	}, 20_000);
 
