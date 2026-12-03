@@ -3129,6 +3129,20 @@ describe('active', () => {
 		await context.close();
 	}, 20_000);
 
+	it("an inactive session's bar → the paperclip sits beside Activate, not mid-bar", async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
+		const { context, page } = await signIn();
+		const bar = page.locator('.composer.inactive');
+		await bar.waitFor({ timeout: 5000 });
+
+		const clip = await bar.getByRole('button', { name: 'Attach files' }).boundingBox();
+		const activate = await bar.getByRole('button', { name: 'Activate', exact: true }).boundingBox();
+
+		// The gap between them is the controls' own (8px), whatever the bar's width.
+		expect(activate!.x - (clip!.x + clip!.width)).toBeLessThanOrEqual(12);
+		await context.close();
+	}, 20_000);
+
 	it('an active session whose machine is out of reach → a placeholder row; its Deactivate lets it go', async () => {
 		store.dispatch({ type: 'machine_status', id: 'vm1', status: 'unreachable' });
 		store.dispatch({ type: 'active_loaded', refs: ['vm1:api/wrk2'] });

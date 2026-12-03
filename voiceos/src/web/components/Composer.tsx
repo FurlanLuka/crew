@@ -223,15 +223,18 @@ export const Composer = ({ state, dictation, attachments, send }: ComposerProps)
 				<span className="c-dim">
 					{readSessionLabel(state, inactiveRef)} isn't active: activate it to talk to it.
 				</span>
-				{queueChip}
-				<AttachButton attachments={attachments} />
-				<button
-					type="button"
-					className="btn sm primary"
-					onClick={() => send({ type: 'action', action: { type: 'activate', ref: inactiveRef } })}
-				>
-					Activate
-				</button>
+				{/* One group on the right, as in the box: spread apart, the clip would sit mid-bar. */}
+				<div className="composer-side">
+					{queueChip}
+					<AttachButton attachments={attachments} />
+					<button
+						type="button"
+						className="btn sm primary"
+						onClick={() => send({ type: 'action', action: { type: 'activate', ref: inactiveRef } })}
+					>
+						Activate
+					</button>
+				</div>
 			</div>
 		);
 	}
