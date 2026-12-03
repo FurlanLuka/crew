@@ -36,6 +36,7 @@ import {
 	readSession,
 	readSessionRuns,
 	toApiAsk,
+	toApiDenial,
 } from './read.js';
 import {
 	API_PREFIX,
@@ -479,6 +480,11 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 
 				return apply(planAnswer(store.state, params[0] ?? '', body));
 			},
+		},
+		{
+			method: 'GET',
+			pattern: ['denials'],
+			run: () => Response.json({ denials: store.state.denials.map(toApiDenial) }),
 		},
 		{
 			method: 'POST',

@@ -16,6 +16,7 @@ import {
 	apiErrorSchema,
 	apiEventSchema,
 	askListSchema,
+	denialListSchema,
 	machineListSchema,
 	sessionListSchema,
 	sessionRunsSchema,
@@ -1086,6 +1087,9 @@ describe('answers', () => {
 
 		const [denial] = booted.store.state.denials;
 		const route = `denials/${path(denial!.id)}/dismiss`;
+		const listed = denialListSchema.parse(await (await call({ booted, route: 'denials' })).json());
+
+		expect(listed.denials).toEqual([expect.objectContaining({ id: denial!.id, ref: REF })]);
 
 		await expectAccepted(await post(booted, route));
 		expect(booted.store.state.denials).toEqual([]);

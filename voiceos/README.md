@@ -325,7 +325,7 @@ Activate and deactivate take a workstream's session (main or plain) only, never 
 | `POST /sessions/:ref/queue/:id/send-now`, `DELETE /sessions/:ref/queue/:id` | Send queued words now, or take them back. |
 | `DELETE /sessions/:ref/attachments/:id` | Take back a file waiting for the next words (`ATTACHMENT_NOT_FOUND` once it went). Files are added through the page's `POST /api/attach?ref=`. |
 | `GET /asks`; `POST /asks/:id/answer` `{kind, …}` | Every open ask; an answer names the ask by id and its kind (`permission` `{decision}`, `question` `{answers}` or `{decline}`, `plan` `{isApproved}`, `command`, `redirect`, `secret`). One already answered — from another device — is `409 ASK_NOT_OPEN`, never carried to the next ask. |
-| `POST /denials/:id/allow`, `/dismiss` | Allow a blocked call once, or leave it blocked (the card goes on every device). |
+| `GET /denials`; `POST /denials/:id/allow`, `/dismiss` | Every blocked call still waiting; allow one once, or leave it blocked (the card goes on every device). |
 | `GET /tasks?status=&workstream=`, `GET /tasks/:ref`; `POST /tasks` `{workstream, title, body?, forkMain?}`; `POST /tasks/:ref/start` \| `stop` \| `hand` \| `close` | Tasks; `status` takes crew's statuses, `open` and `closed`, comma-separated. |
 | `GET /tools`; `POST /tools/:id/run` `{workstream}` | Saved tools; a run always starts a task. |
 | `GET /workstreams/:ref/servers`; `.../servers/:name/logs?lines=`; `POST .../servers/start` \| `stop` \| `restart`; `POST .../servers/:name/fix` | Dev servers: status, `crew dev logs` on the workstream's machine, the lifecycle, and crew's fix prompt to the workstream's session for a server that died or is not listening. Ports and bindings stay in Set up. |

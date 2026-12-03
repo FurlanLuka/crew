@@ -400,12 +400,13 @@ export const devLogsSchema = z.object({
 
 export type ApiDevLogs = z.infer<typeof devLogsSchema>;
 
-// GET /sessions, /workstreams, /tasks, /tools, /asks, /machines: each wraps its list in one key.
+// GET /sessions, /workstreams, /tasks, /tools, /asks, /denials, /machines: each wraps its list in one key.
 export const sessionListSchema = z.object({ sessions: z.array(sessionSummarySchema) });
 export const workstreamListSchema = z.object({ workstreams: z.array(workstreamSchema) });
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
 export const toolListSchema = z.object({ tools: z.array(toolSchema) });
 export const askListSchema = z.object({ asks: z.array(askSchema) });
+export const denialListSchema = z.object({ denials: z.array(denialSchema) });
 export const machineListSchema = z.object({ machines: z.array(machineSchema) });
 
 // --- Queries ---

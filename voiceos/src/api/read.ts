@@ -108,7 +108,7 @@ const toApiAttachment = ({ id, name, kind, bytes, mediaName }: Attachment) => ({
 	...(mediaName === undefined ? {} : { mediaName }),
 });
 
-const toApiDenial = ({ id, ref, toolName, summary, at }: Denial) => ({
+export const toApiDenial = ({ id, ref, toolName, summary, at }: Denial) => ({
 	id,
 	ref,
 	toolName,
