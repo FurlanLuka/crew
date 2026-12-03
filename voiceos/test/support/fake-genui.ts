@@ -1,43 +1,40 @@
 // A generative-ui session server small enough to read, for the Voice OS tab's UI tests: it speaks the
 // protocol of @furlanluka/gen-ui-workspace (every frame it sends is parsed with that package's own
-// schema first) and places panes as the real one does — replace, beside in a slot, a new group that
-// parks the rest, a group asked for again brought back, undo, confirmations, a redirect once. Words
-// are matched to an action by the words they share with its label: no model, no keys.
+// schema first) and keeps a screen as the real one does (fake-genui-screen.ts): it runs only chips it
+// offered, holds a confirmation until yes or cancel, refuses a click made for an older result, says a
+// final change is final, follows a redirect once, and opens news. Words pick an action by the words
+// they share with its label: no model, no keys. Its switches stand in for the server refusing or
+// ending a session, being newer than the page, slow, or out of voice.
 import {
 	type ActionSpec,
 	type Args,
+	CLOSE_CODE,
 	CLOSE_TOOL,
 	type ClientMessage,
 	clientMessageSchema,
 	type Manifest,
 	PROTOCOL_VERSION,
-	type PaneResult,
 	type ServerMessage,
 	serverMessageSchema,
 	type ToolRunResult,
-	type ViewPane,
 } from '@furlanluka/gen-ui-workspace/protocol';
 import type { Server, ServerWebSocket } from 'bun';
+import {
+	close,
+	type Group,
+	nextId,
+	type Pane,
+	type Pending,
+	pickByWords,
+	place,
+	suggestionsOf,
+	toView,
+} from './fake-genui-screen.js';
 
-interface Pane {
-	id: string;
-	tool: string;
-	args: Args;
-	resultId: string;
-	result: PaneResult;
-	stale: boolean;
-}
-
-interface Group {
-	id: string;
-	panes: Pane[];
-}
-
-interface Pending {
-	id: string;
-	action: ActionSpec;
-	paneId: string | null;
-	args: Args;
+interface Step {
+	groups: Group[];
+	// A change that cannot be undone: undo says so instead.
+	isFinal: boolean;
 }
 
 interface Session {
@@ -45,61 +42,46 @@ interface Session {
 	socket: ServerWebSocket<{ sessionId: string }> | null;
 	manifest: Manifest;
 	groups: Group[];
-	history: { groups: Group[]; undo: { tool: string; args: Args } | null }[];
+	history: Step[];
 	pending: Pending | null;
 	waiting: Map<string, (result: ToolRunResult | null) => void>;
-	voice: boolean;
+	// The news whose Open still works: its view.
+	announced: Map<string, { tool: string; args: Args }>;
+}
+
+export interface FakeGenuiSwitches {
+	// A new session is refused with this sentence (a wrong key, a limit).
+	refuse: string | null;
+	// Session creates wait this long first.
+	createDelayMs: number;
+	// The page's protocol version is not one it accepts.
+	isNewer: boolean;
+	// Voice is asked for and fails with this sentence.
+	voiceFails: string | null;
 }
 
 export interface FakeGenui {
 	url: string;
 	token: string;
-	sessions: Map<string, Session>;
-	// Every frame the browser sent, by type.
+	switches: FakeGenuiSwitches;
+	// Every frame the browser sent, in order.
 	received: ClientMessage[];
-	// What the browser said in words, and the voice switches it sent.
+	// What the browser said in words.
 	said: string[];
-	// Pushes news the way /announce does once a quiet moment comes.
-	announce: (sessionId: string, news: { id: string; text: string; openLabel?: string }) => void;
+	sessionIds: () => string[];
+	// News, as /announce gives it once a quiet moment comes; open: the view its Open brings up.
+	announce: (
+		sessionId: string,
+		news: { id: string; text: string; open?: { tool: string; args: Args } },
+	) => void;
 	// Ends the socket the way a dropped network does: the browser reconnects.
 	drop: (sessionId: string) => void;
+	// Ends the session on purpose, with the sentence the page shows.
+	end: (sessionId: string, reason: string) => void;
+	// Loads every pane of the session again, as after a reconnect.
+	reloadAll: (sessionId: string) => Promise<void>;
 	stop: () => void;
 }
-
-let counter = 0;
-
-const nextId = (prefix: string): string => {
-	counter += 1;
-
-	return `${prefix}${counter}`;
-};
-
-const toWords = (text: string): Set<string> =>
-	new Set(
-		text
-			.toLowerCase()
-			.replace(/[^a-z0-9 ]+/g, ' ')
-			.split(' ')
-			.filter((word) => word.length > 2 && !['the', 'and', 'for', 'show', 'open'].includes(word)),
-	);
-
-// The fake Jev: the action whose label shares the most words with the request.
-const pickByWords = (text: string, actions: { action: ActionSpec; paneId: string | null }[]) => {
-	const asked = toWords(text);
-	let best: { action: ActionSpec; paneId: string | null; score: number } | null = null;
-
-	for (const each of actions) {
-		const score = [...toWords(each.action.label)].filter((word) => asked.has(word)).length;
-
-		if (score > 0 && (!best || score > best.score)) {
-			best = { ...each, score };
-		}
-	}
-
-	return best;
-};
-
-const groupKeyOf = (tool: string, args: Args): string => `${tool} ${JSON.stringify(args)}`;
 
 export const startFakeGenui = ({
 	token = 'test-genui-key',
@@ -109,6 +91,12 @@ export const startFakeGenui = ({
 	const sessions = new Map<string, Session>();
 	const received: ClientMessage[] = [];
 	const said: string[] = [];
+	const switches: FakeGenuiSwitches = {
+		refuse: null,
+		createDelayMs: 0,
+		isNewer: false,
+		voiceFails: null,
+	};
 
 	const send = (session: Session, message: ServerMessage): void => {
 		session.socket?.send(JSON.stringify(serverMessageSchema.parse(message)));
@@ -117,57 +105,62 @@ export const startFakeGenui = ({
 	const kindOf = (session: Session, tool: string) =>
 		session.manifest.tools.find((each) => each.name === tool);
 
-	const slotOf = (session: Session, tool: string): string => kindOf(session, tool)?.slot ?? tool;
+	const slotOf = (session: Session) => (tool: string) => kindOf(session, tool)?.slot ?? tool;
 
-	const toView = (session: Session) => ({
-		groups: session.groups.map((group) => ({
-			id: group.id,
-			title: group.panes[0]?.result.title ?? '',
-			panes: group.panes.map(
-				(pane): ViewPane => ({
-					id: pane.id,
-					tool: pane.tool,
-					args: pane.args,
-					resultId: pane.resultId,
-					title: pane.result.title,
-					subtitle: pane.result.subtitle,
-					summary: pane.result.summary,
-					size: pane.result.size,
-					stale: pane.stale,
-					confirm:
-						session.pending?.paneId === pane.id ? (session.pending.action.confirm ?? null) : null,
-					confirmDestructive: Boolean(session.pending?.action.destructive),
-				}),
-			),
-		})),
-		active: session.groups[0]?.panes[0]?.id ?? null,
-		pendingLabel: session.pending?.action.confirm ?? null,
-		pendingId: session.pending?.id ?? null,
-		canUndo: session.history.length > 0,
+	const screenOf = (session: Session) => ({
+		groups: session.groups,
+		pending: session.pending,
 		historyDepth: session.history.length,
-		suggestions: [],
+		roots: session.manifest.roots,
 	});
 
 	const push = (session: Session): void =>
 		send(session, {
 			type: 'state',
-			view: toView(session),
+			view: toView(screenOf(session)),
 			retain: session.groups.flatMap((group) => group.panes.map((pane) => pane.resultId)),
 			turnId: null,
 		});
 
-	const runTool = (session: Session, tool: string, args: Args, resultId = nextId('r')) =>
+	const reply = (
+		session: Session,
+		heard: string,
+		text: string,
+		via: 'typed' | 'click',
+		call = '',
+	): void =>
+		send(session, {
+			type: 'turn',
+			turnId: nextId('u'),
+			phase: 'idle',
+			heard,
+			reply: text,
+			via,
+			call,
+		});
+
+	const toast = (session: Session, text: string): void =>
+		send(session, {
+			type: 'toast',
+			id: nextId('t'),
+			text,
+			undoable: false,
+			historyDepth: session.history.length,
+		});
+
+	const runTool = (session: Session, tool: string, args: Args) =>
 		new Promise<{ resultId: string; result: ToolRunResult | null }>((resolve) => {
 			const requestId = nextId('q');
+			const resultId = nextId('r');
 
 			session.waiting.set(requestId, (result) => resolve({ resultId, result }));
 			send(session, { type: 'run_tool', requestId, turnId: null, resultId, tool, args });
 		});
 
-	const snapshot = (session: Session, undo: Session['history'][number]['undo'] = null): void => {
+	const record = (session: Session, isFinal = false): void => {
 		session.history.push({
 			groups: session.groups.map((group) => ({ ...group, panes: [...group.panes] })),
-			undo,
+			isFinal,
 		});
 	};
 
@@ -186,39 +179,7 @@ export const startFakeGenui = ({
 		return { id: nextId('p'), tool, args, resultId, result: result.result, stale: false };
 	};
 
-	const place = (session: Session, pane: Pane, placement: string, from: string | null): void => {
-		const group = session.groups.find((each) => each.panes.some((one) => one.id === from));
-
-		if (placement === 'new' || !group) {
-			const key = groupKeyOf(pane.tool, pane.args);
-			const existing = session.groups.findIndex(
-				(each) => each.panes[0] && groupKeyOf(each.panes[0].tool, each.panes[0].args) === key,
-			);
-			const kept = existing === -1 ? null : session.groups.splice(existing, 1)[0];
-
-			session.groups.unshift(
-				kept
-					? { ...kept, panes: [pane, ...kept.panes.slice(1)] }
-					: { id: nextId('g'), panes: [pane] },
-			);
-
-			return;
-		}
-
-		if (placement === 'beside') {
-			const slot = slotOf(session, pane.tool);
-			const others = group.panes.filter(
-				(each, index) => index === 0 || slotOf(session, each.tool) !== slot,
-			);
-
-			group.panes = [...others, pane].slice(0, 3);
-
-			return;
-		}
-
-		group.panes = group.panes.map((each) => (each.id === from ? pane : each));
-	};
-
+	// A load that fails keeps what the pane last showed, marked stale.
 	const reload = async (session: Session, pane: Pane): Promise<void> => {
 		const { resultId, result } = await runTool(session, pane.tool, pane.args);
 
@@ -231,44 +192,40 @@ export const startFakeGenui = ({
 		}
 	};
 
-	const close = (session: Session, paneId: string): void => {
-		session.groups = session.groups
-			.map((group) =>
-				group.panes[0]?.id === paneId
-					? { ...group, panes: [] }
-					: { ...group, panes: group.panes.filter((pane) => pane.id !== paneId) },
-			)
-			.filter((group) => group.panes.length > 0);
+	const reloadAll = async (session: Session): Promise<void> => {
+		for (const pane of session.groups.flatMap((group) => group.panes)) {
+			await reload(session, pane);
+		}
 	};
 
-	const toast = (session: Session, text: string, undoable: boolean): void =>
-		send(session, {
-			type: 'toast',
-			id: nextId('t'),
-			text,
-			undoable,
-			historyDepth: session.history.length,
-		});
+	const open = async (
+		session: Session,
+		tool: string,
+		args: Args,
+		placement: string,
+		from: string | null,
+	) => {
+		const pane = await loadView(session, tool, args);
 
-	const reply = (session: Session, heard: string, text: string, via: 'typed' | 'click'): void =>
-		send(session, {
-			type: 'turn',
-			turnId: nextId('u'),
-			phase: 'idle',
-			heard,
-			reply: text,
-			via,
-			call: '',
-		});
+		if (!pane) {
+			toast(session, "Couldn't open that.");
+
+			return;
+		}
+
+		record(session);
+		session.groups = place(session.groups, pane, placement, from, slotOf(session));
+		push(session);
+	};
 
 	const execute = async (
 		session: Session,
 		action: ActionSpec,
 		paneId: string | null,
 		args: Args,
-		confirmed = false,
+		isConfirmed = false,
 	) => {
-		if (action.confirm && !confirmed) {
+		if (action.confirm && !isConfirmed) {
 			session.pending = { id: nextId('c'), action, paneId, args };
 			push(session);
 
@@ -278,91 +235,77 @@ export const startFakeGenui = ({
 		session.pending = null;
 
 		if (action.tool === CLOSE_TOOL) {
-			snapshot(session);
-
-			if (paneId) {
-				close(session, paneId);
-			}
-
+			record(session);
+			session.groups = paneId ? close(session.groups, paneId) : session.groups;
 			push(session);
 
 			return;
 		}
 
-		if (kindOf(session, action.tool)?.kind === 'mutation') {
-			const { result } = await runTool(session, action.tool, args);
-
-			if (result?.kind !== 'mutation') {
-				toast(session, "That didn't work.", false);
-
-				return;
-			}
-
-			const outcome = result.result;
-
-			if (outcome.status === 'done') {
-				snapshot(session, outcome.undo ?? null);
-
-				if (outcome.open && paneId) {
-					const opened = await loadView(session, outcome.open.tool, outcome.open.args);
-
-					if (opened) {
-						place(session, opened, 'replace', paneId);
-					}
-				}
-
-				toast(session, outcome.toast ?? outcome.speech, Boolean(outcome.undo));
-			} else {
-				const source = session.groups
-					.flatMap((group) => group.panes)
-					.find((pane) => pane.id === paneId);
-
-				if (source) {
-					await reload(session, source);
-				}
-
-				toast(session, outcome.speech, false);
-			}
-
-			push(session);
+		if (kindOf(session, action.tool)?.kind !== 'mutation') {
+			await open(session, action.tool, args, action.placement, paneId);
 
 			return;
 		}
 
-		const pane = await loadView(session, action.tool, args);
+		const { result } = await runTool(session, action.tool, args);
+		const outcome = result?.kind === 'mutation' ? result.result : null;
 
-		if (!pane) {
-			toast(session, "Couldn't open that.", false);
+		if (!outcome) {
+			toast(session, "That didn't work.");
+		} else if (outcome.status === 'done') {
+			// No undo of its own: the step is final, and undo says so.
+			record(session, !outcome.undo);
 
-			return;
+			if (outcome.open && paneId) {
+				const opened = await loadView(session, outcome.open.tool, outcome.open.args);
+
+				if (opened) {
+					session.groups = place(session.groups, opened, 'replace', paneId, slotOf(session));
+				}
+			}
+
+			toast(session, outcome.toast ?? outcome.speech);
+		} else {
+			const source = session.groups
+				.flatMap((group) => group.panes)
+				.find((pane) => pane.id === paneId);
+
+			if (source) {
+				await reload(session, source);
+			}
+
+			toast(session, outcome.speech);
 		}
 
-		snapshot(session);
-		place(session, pane, action.placement, paneId);
 		push(session);
 	};
 
 	const undo = async (session: Session): Promise<void> => {
 		const step = session.history.pop();
 
+		session.pending = null;
+
 		if (!step) {
+			push(session);
+
 			return;
 		}
 
-		if (step.undo) {
-			await runTool(session, step.undo.tool, step.undo.args);
+		if (step.isFinal) {
+			reply(session, '', "That change is final: it can't be undone.", 'click', 'FINAL');
+			push(session);
+
+			return;
 		}
 
 		session.groups = step.groups;
-
-		for (const pane of session.groups.flatMap((group) => group.panes)) {
-			await reload(session, pane);
-		}
-
+		await reloadAll(session);
 		push(session);
 	};
 
-	const centreActions = (session: Session) => [
+	// What words can mean here: the centre's actions, then the roots.
+	const candidates = (session: Session) => [
 		...(session.groups[0]?.panes ?? []).flatMap((pane) =>
 			pane.result.actions.map((action) => ({ action, paneId: pane.id as string | null })),
 		),
@@ -377,19 +320,16 @@ export const startFakeGenui = ({
 
 		switch (message.type) {
 			case 'hello':
-				session.manifest = message.manifest;
-				send(session, { type: 'welcome', sessionId: session.id });
-
-				if (message.protocolVersion !== PROTOCOL_VERSION) {
-					session.socket?.close(4000, 'outdated');
+				// The version first: an outdated page gets no welcome, only the close.
+				if (switches.isNewer || message.protocolVersion !== PROTOCOL_VERSION) {
+					session.socket?.close(CLOSE_CODE.OUTDATED, 'outdated');
 
 					return;
 				}
 
-				for (const pane of session.groups.flatMap((group) => group.panes)) {
-					await reload(session, pane);
-				}
-
+				session.manifest = message.manifest;
+				send(session, { type: 'welcome', sessionId: session.id });
+				await reloadAll(session);
 				push(session);
 
 				return;
@@ -402,17 +342,45 @@ export const startFakeGenui = ({
 				return;
 			}
 			case 'run_suggestion': {
-				const root = session.manifest.roots.find((each) => `root.${each.id}` === message.key);
+				// Only a chip it offers, for what it was made for.
+				const offered = suggestionsOf(screenOf(session)).find(
+					(chip) => chip.key === message.key && chip.stamp === message.stamp,
+				);
 
-				// As the real server: a root it never offered as a chip is refused.
-				if (root?.suggest === false) {
-					reply(session, '', 'That changed before your click landed.', 'click');
+				if (!offered) {
+					reply(
+						session,
+						message.key,
+						'That changed before your click landed.',
+						'click',
+						'STALE_ACTION',
+					);
 
 					return;
 				}
 
-				if (root) {
-					await execute(session, { ...root, placement: 'new' }, null, root.args);
+				if (offered.placement === 'confirm') {
+					await hear(session, {
+						type: 'confirm',
+						answer: offered.key === 'confirm_yes' ? 'yes' : 'no',
+						pendingId: offered.stamp ?? '',
+					});
+
+					return;
+				}
+
+				const root = session.manifest.roots.find((each) => `root.${each.id}` === message.key);
+				const [paneId, actionId] = message.key.split('.');
+				const pane = session.groups[0]?.panes.find((each) => each.id === paneId);
+				const action = root ?? pane?.result.actions.find((each) => each.id === actionId);
+
+				if (action) {
+					await execute(
+						session,
+						root ? { ...action, placement: 'new' } : action,
+						root ? null : (pane?.id ?? null),
+						action.args,
+					);
 				}
 
 				return;
@@ -422,7 +390,7 @@ export const startFakeGenui = ({
 				const action = pane?.result.actions.find((each) => each.id === message.actionId);
 
 				if (!pane || !action || pane.resultId !== message.resultId) {
-					reply(session, '', "That's out of date: try again.", 'click');
+					reply(session, '', 'That changed before your click landed.', 'click', 'STALE_ACTION');
 
 					return;
 				}
@@ -437,7 +405,7 @@ export const startFakeGenui = ({
 			}
 			case 'say': {
 				said.push(message.text);
-				const picked = pickByWords(message.text, centreActions(session));
+				const picked = pickByWords(message.text, candidates(session));
 
 				if (!picked) {
 					reply(session, message.text, "I can't do that here.", 'typed');
@@ -461,18 +429,20 @@ export const startFakeGenui = ({
 					await execute(session, pending.action, pending.paneId, pending.args, true);
 				} else {
 					session.pending = null;
+					reply(session, '', "Okay, I won't.", 'click', 'CANCELLED');
 					push(session);
 				}
 
 				return;
 			}
 			case 'focus': {
-				const index = session.groups.findIndex((group) => group.id === message.groupId);
-				const [group] = index === -1 ? [] : session.groups.splice(index, 1);
+				const group = session.groups.find((each) => each.id === message.groupId);
+
+				session.pending = null;
 
 				if (group) {
-					snapshot(session);
-					session.groups.unshift(group);
+					record(session);
+					session.groups = [group, ...session.groups.filter((each) => each !== group)];
 				}
 
 				push(session);
@@ -480,8 +450,9 @@ export const startFakeGenui = ({
 				return;
 			}
 			case 'close':
-				snapshot(session);
-				close(session, message.paneId);
+				session.pending = null;
+				record(session);
+				session.groups = close(session.groups, message.paneId);
 				push(session);
 
 				return;
@@ -489,6 +460,19 @@ export const startFakeGenui = ({
 				await undo(session);
 
 				return;
+			case 'open_announced': {
+				const target = session.announced.get(message.announcementId);
+
+				session.announced.clear();
+
+				if (target) {
+					await open(session, target.tool, target.args, 'new', null);
+				} else {
+					reply(session, '', 'That news has gone.', 'click', 'STALE_ACTION');
+				}
+
+				return;
+			}
 			case 'report': {
 				for (const reported of message.panes) {
 					const pane = session.groups
@@ -505,16 +489,19 @@ export const startFakeGenui = ({
 				return;
 			}
 			case 'voice':
-				session.voice = message.on;
-				send(session, {
-					type: 'voice_status',
-					status: message.on ? 'connecting' : 'off',
-					message: '',
-				});
+				if (!message.on) {
+					send(session, { type: 'voice_status', status: 'off', message: '' });
 
-				if (message.on) {
-					send(session, { type: 'voice_status', status: 'on', message: '' });
+					return;
 				}
+
+				send(session, { type: 'voice_status', status: 'connecting', message: '' });
+				send(
+					session,
+					switches.voiceFails
+						? { type: 'voice_status', status: 'error', message: switches.voiceFails }
+						: { type: 'voice_status', status: 'on', message: '' },
+				);
 
 				return;
 			default:
@@ -528,39 +515,44 @@ export const startFakeGenui = ({
 		'access-control-allow-methods': 'GET, POST, OPTIONS',
 	});
 
+	const createSession = async (request: Request): Promise<Response> => {
+		await Bun.sleep(switches.createDelayMs);
+
+		if (request.headers.get('authorization') !== `Bearer ${token}` || switches.refuse) {
+			return Response.json(
+				{ code: 'UNAUTHORIZED', message: switches.refuse ?? 'Unknown key.' },
+				{ status: 401, headers: cors(request) },
+			);
+		}
+
+		const sessionId = `s${nextId('')}${'x'.repeat(24)}`;
+
+		sessions.set(sessionId, {
+			id: sessionId,
+			socket: null,
+			manifest: { tools: [], roots: [] },
+			groups: [],
+			history: [],
+			pending: null,
+			waiting: new Map(),
+			announced: new Map(),
+		});
+
+		return Response.json({ sessionId }, { status: 201, headers: cors(request) });
+	};
+
 	const server: Server<{ sessionId: string }> = Bun.serve<{ sessionId: string }>({
 		hostname: '127.0.0.1',
 		port: 0,
 		fetch: (request, bunServer) => {
-			const url = new URL(request.url);
-			const [, first, id] = url.pathname.split('/');
+			const [, first, id] = new URL(request.url).pathname.split('/');
 
 			if (request.method === 'OPTIONS') {
 				return new Response(null, { status: 204, headers: cors(request) });
 			}
 
 			if (first === 'sessions' && !id && request.method === 'POST') {
-				if (request.headers.get('authorization') !== `Bearer ${token}`) {
-					return Response.json(
-						{ code: 'UNAUTHORIZED', message: 'Unknown key.' },
-						{ status: 401, headers: cors(request) },
-					);
-				}
-
-				const sessionId = `s${nextId('')}${'x'.repeat(24)}`;
-
-				sessions.set(sessionId, {
-					id: sessionId,
-					socket: null,
-					manifest: { tools: [], roots: [] },
-					groups: [],
-					history: [],
-					pending: null,
-					waiting: new Map(),
-					voice: false,
-				});
-
-				return Response.json({ sessionId }, { status: 201, headers: cors(request) });
+				return createSession(request);
 			}
 
 			if (first === 'sessions' && id) {
@@ -581,7 +573,7 @@ export const startFakeGenui = ({
 
 				if (session) {
 					// A second tab takes the session over, as the real server does.
-					session.socket?.close(4001, 'replaced');
+					session.socket?.close(CLOSE_CODE.REPLACED, 'replaced');
 					session.socket = socket;
 				}
 			},
@@ -611,23 +603,45 @@ export const startFakeGenui = ({
 	return {
 		url: `http://127.0.0.1:${server.port}`,
 		token,
-		sessions,
+		switches,
 		received,
 		said,
+		sessionIds: () => [...sessions.keys()],
 		announce: (sessionId, news) => {
 			const session = sessions.get(sessionId);
 
-			if (session) {
-				send(session, {
-					type: 'announce',
-					id: news.id,
-					text: news.text,
-					priority: 'normal',
-					openLabel: news.openLabel ?? null,
-				});
+			if (!session) {
+				return;
 			}
+
+			// Only the newest news can be opened.
+			session.announced.clear();
+
+			if (news.open) {
+				session.announced.set(news.id, news.open);
+			}
+
+			send(session, {
+				type: 'announce',
+				id: news.id,
+				text: news.text,
+				priority: 'normal',
+				openLabel: news.open ? 'Open it' : null,
+			});
 		},
 		drop: (sessionId) => sessions.get(sessionId)?.socket?.close(1011, 'dropped'),
+		end: (sessionId, reason) => {
+			sessions.get(sessionId)?.socket?.close(CLOSE_CODE.ENDED, reason);
+			sessions.delete(sessionId);
+		},
+		reloadAll: async (sessionId) => {
+			const session = sessions.get(sessionId);
+
+			if (session) {
+				await reloadAll(session);
+				push(session);
+			}
+		},
 		stop: () => server.stop(true),
 	};
 };

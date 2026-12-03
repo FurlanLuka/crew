@@ -1,0 +1,220 @@
+// The fake session server's screen, pure: the groups of panes, where a result goes (replace, beside
+// in a slot, a new group that parks the rest, a group asked for again brought back), what closing
+// does, the chips it offers, and the fake Jev that picks an action by the words a request shares with
+// its label. The I/O around it is fake-genui.ts.
+import {
+	type ActionSpec,
+	type Args,
+	type PaneResult,
+	type Suggestion,
+	unboundVerbatimOf,
+	type ViewPane,
+	type WorkspaceView,
+} from '@furlanluka/gen-ui-workspace/protocol';
+
+export interface Pane {
+	id: string;
+	tool: string;
+	args: Args;
+	resultId: string;
+	result: PaneResult;
+	stale: boolean;
+}
+
+export interface Group {
+	id: string;
+	panes: Pane[];
+}
+
+export interface Pending {
+	id: string;
+	action: ActionSpec;
+	paneId: string | null;
+	args: Args;
+}
+
+export interface Screen {
+	groups: Group[];
+	pending: Pending | null;
+	historyDepth: number;
+	roots: ActionSpec[];
+}
+
+let counter = 0;
+
+export const nextId = (prefix: string): string => {
+	counter += 1;
+
+	return `${prefix}${counter}`;
+};
+
+export const groupKeyOf = (tool: string, args: Args): string => `${tool} ${JSON.stringify(args)}`;
+
+const keyOfGroup = (group: Group | undefined): string | null =>
+	group?.panes[0] ? groupKeyOf(group.panes[0].tool, group.panes[0].args) : null;
+
+// A click has no words: an action that still needs the person's own is said, never a chip.
+const isChip = (action: ActionSpec): boolean =>
+	action.suggest !== false && unboundVerbatimOf(action).length === 0;
+
+// The chips, as the real server orders them: the centre's actions, then the roots (not the one in
+// play). While a confirmation waits, only its yes and cancel.
+export const suggestionsOf = ({ groups, pending, roots }: Screen): Suggestion[] => {
+	if (pending) {
+		return [
+			{
+				label: 'Yes',
+				key: 'confirm_yes',
+				stamp: pending.id,
+				from: 'workspace',
+				placement: 'confirm',
+				destructive: Boolean(pending.action.destructive),
+			},
+			{
+				label: 'No, cancel',
+				key: 'confirm_no',
+				stamp: pending.id,
+				from: 'workspace',
+				placement: 'confirm',
+				destructive: false,
+			},
+		];
+	}
+
+	const centre = groups[0]?.panes ?? [];
+	const centreKey = keyOfGroup(groups[0]);
+
+	return [
+		...centre.flatMap((pane) =>
+			pane.result.actions.filter(isChip).map(
+				(action): Suggestion => ({
+					label: action.label,
+					key: `${pane.id}.${action.id}`,
+					stamp: pane.resultId,
+					from: 'pane',
+					placement: action.placement,
+					destructive: Boolean(action.destructive),
+				}),
+			),
+		),
+		...roots
+			.filter((root) => isChip(root) && groupKeyOf(root.tool, root.args) !== centreKey)
+			.map(
+				(root): Suggestion => ({
+					label: root.label,
+					key: `root.${root.id}`,
+					stamp: null,
+					from: 'root',
+					placement: 'new',
+					destructive: false,
+				}),
+			),
+	];
+};
+
+export const toView = (screen: Screen): WorkspaceView => ({
+	groups: screen.groups.map((group) => ({
+		id: group.id,
+		title: group.panes[0]?.result.title ?? '',
+		panes: group.panes.map((pane): ViewPane => {
+			const isPending = screen.pending?.paneId === pane.id;
+
+			return {
+				id: pane.id,
+				tool: pane.tool,
+				args: pane.args,
+				resultId: pane.resultId,
+				title: pane.result.title,
+				subtitle: pane.result.subtitle,
+				summary: pane.result.summary,
+				size: pane.result.size,
+				stale: pane.stale,
+				confirm: isPending ? (screen.pending?.action.confirm ?? null) : null,
+				confirmDestructive: isPending && Boolean(screen.pending?.action.destructive),
+			};
+		}),
+	})),
+	active: screen.groups[0]?.panes[0]?.id ?? null,
+	pendingLabel: screen.pending?.action.confirm ?? null,
+	pendingId: screen.pending?.id ?? null,
+	canUndo: screen.historyDepth > 0,
+	historyDepth: screen.historyDepth,
+	suggestions: suggestionsOf(screen),
+});
+
+// Where a result goes; from: the pane its action was on (null: a root, news).
+export const place = (
+	groups: Group[],
+	pane: Pane,
+	placement: string,
+	from: string | null,
+	slotOf: (tool: string) => string,
+): Group[] => {
+	const group = groups.find((each) => each.panes.some((one) => one.id === from));
+
+	if (placement === 'new' || !group) {
+		const key = groupKeyOf(pane.tool, pane.args);
+		const existing = groups.find((each) => keyOfGroup(each) === key);
+		const others = groups.filter((each) => each !== existing);
+
+		return [
+			existing
+				? { ...existing, panes: [pane, ...existing.panes.slice(1)] }
+				: { id: nextId('g'), panes: [pane] },
+			...others,
+		];
+	}
+
+	if (placement === 'beside') {
+		const slot = slotOf(pane.tool);
+		const kept = group.panes.filter((each, index) => index === 0 || slotOf(each.tool) !== slot);
+
+		return groups.map((each) =>
+			each === group ? { ...group, panes: [...kept, pane].slice(0, 3) } : each,
+		);
+	}
+
+	return groups.map((each) =>
+		each === group
+			? { ...group, panes: group.panes.map((one) => (one.id === from ? pane : one)) }
+			: each,
+	);
+};
+
+// A main pane closes its group; a side pane only itself.
+export const close = (groups: Group[], paneId: string): Group[] =>
+	groups
+		.map((group) =>
+			group.panes[0]?.id === paneId
+				? { ...group, panes: [] }
+				: { ...group, panes: group.panes.filter((pane) => pane.id !== paneId) },
+		)
+		.filter((group) => group.panes.length > 0);
+
+const toWords = (text: string): Set<string> =>
+	new Set(
+		text
+			.toLowerCase()
+			.replace(/[^a-z0-9 ]+/g, ' ')
+			.split(' ')
+			.filter((word) => word.length > 2 && !['the', 'and', 'for', 'show', 'open'].includes(word)),
+	);
+
+// The fake Jev: the action whose label shares the most words with the request.
+export const pickByWords = <T extends { action: ActionSpec }>(
+	text: string,
+	candidates: T[],
+): T | null => {
+	const asked = toWords(text);
+	let best: { candidate: T; score: number } | null = null;
+
+	for (const candidate of candidates) {
+		const score = [...toWords(candidate.action.label)].filter((word) => asked.has(word)).length;
+
+		if (score > 0 && (!best || score > best.score)) {
+			best = { candidate, score };
+		}
+	}
+
+	return best?.candidate ?? null;
+};

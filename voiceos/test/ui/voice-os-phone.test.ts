@@ -1,0 +1,88 @@
+// The Voice OS tab on a phone: the strip, the bottom cards, and the phone's own back.
+import { describe, expect, it, setDefaultTimeout } from 'bun:test';
+import { COOKIE_NAME } from '../../src/gateway/auth.js';
+import { Store } from '../../src/state/store.js';
+import { PAGE_TOKEN } from './page-server.js';
+import { API, FRONT, SIGNALS } from './os-seed.js';
+import {
+	blur,
+	bigCard,
+	h,
+	open,
+	registerHarness,
+	sayTo,
+	sessionIdOf,
+	sessionOf,
+	sideCard,
+	startSeeded,
+	titleOf,
+	useFreshServer,
+	waitForTitle,
+	waitUntil,
+	watchPageErrors,
+} from './voice-os-harness.js';
+
+// A real browser, and one test restarts the server under it.
+setDefaultTimeout(20_000);
+registerHarness();
+
+describe('phone', () => {
+	useFreshServer();
+
+	it('history is a strip above the card, side cards come from the bottom, logs take the screen', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+
+		await waitForTitle(page, FRONT);
+		// The phone's strip has no list buttons: a list is asked for.
+		await sayTo(page, 'open all tasks');
+		await waitForTitle(page, 'All tasks');
+		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
+		await waitForTitle(page, FRONT);
+		const rail = await page.getByRole('navigation', { name: 'Recently open' }).boundingBox();
+		const card = await bigCard(page).boundingBox();
+
+		expect(rail && card && rail.y + rail.height <= card.y).toBe(true);
+
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Dev servers' });
+
+		await sheet.waitFor({ timeout: 5000 });
+		const sheetBox = await sheet.boundingBox();
+
+		expect(sheetBox && Math.round(sheetBox.y + sheetBox.height)).toBe(844);
+
+		await sheet.getByRole('button', { name: 'web logs' }).click();
+		const logs = page.getByRole('dialog', { name: 'web logs' });
+
+		await logs.waitFor({ timeout: 5000 });
+		expect((await logs.boundingBox())?.width).toBe(390);
+		await logs.getByRole('button', { name: 'Close web logs' }).click();
+		await logs.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
+	it('the phone’s back undoes to the first screen and puts its address back', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+
+		await waitForTitle(page, FRONT);
+		// The phone's strip has no list buttons: a list is asked for.
+		await sayTo(page, 'open all tasks');
+		await waitForTitle(page, 'All tasks');
+		await page.goBack();
+		await waitForTitle(page, FRONT);
+		await waitUntil(() => page.url().endsWith(`/os/session/${FRONT}`));
+		await context.close();
+	});
+
+	it("the phone's own back undoes a step", async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+
+		await waitForTitle(page, FRONT);
+		// The phone's strip has no list buttons: a list is asked for.
+		await sayTo(page, 'open all tasks');
+		await waitForTitle(page, 'All tasks');
+		await page.goBack();
+		await waitForTitle(page, FRONT);
+		await context.close();
+	});
+});

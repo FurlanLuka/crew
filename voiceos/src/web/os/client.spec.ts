@@ -344,3 +344,29 @@ describe('createOsClient', () => {
 		expect(reads(harness)).toEqual(['/api/v1/tools']);
 	});
 });
+
+describe('load', () => {
+	it('a loader’s read → the data, into the same cache the cards follow, and nothing read again on want', async () => {
+		const harness = boot();
+		const data = await harness.client.load(TOOLS);
+
+		expect(data.tools.map((tool) => tool.id)).toEqual(['review']);
+		expect(harness.client.readEntry(TOOLS)).toEqual({ status: 'ready', data });
+
+		const letGo = harness.client.want(TOOLS);
+
+		expect(reads(harness)).toEqual(['/api/v1/tools']);
+		letGo();
+	});
+
+	it('a read refused → the loader throws what the API said, so the pane says why', async () => {
+		const harness = boot();
+
+		harness.reply = {
+			status: 404,
+			body: { error: { code: 'TOOL_NOT_FOUND', message: 'There is no tool x.' } },
+		};
+
+		await expect(harness.client.load(TOOLS)).rejects.toThrow('There is no tool x.');
+	});
+});

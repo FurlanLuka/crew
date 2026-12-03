@@ -198,3 +198,61 @@ describe('the session view', () => {
 		expect(viewOf('store-front/main')).toBe(sessionView);
 	});
 });
+
+describe('the session pane’s actions, run', () => {
+	const withAsk = (ask: ApiAsk) =>
+		sessionActions(toSessionPaneData({ ...main, asks: [ask] }, overview()));
+
+	it('Allow on a permission → that ask answered once; a click on another ask → refused, nothing sent', async () => {
+		const allow = byId(withAsk(permission), 'allow');
+		const sent = await click(allow, { given: { shown: permission.id } });
+		const stale = await click(allow, { given: { shown: 'an-older-ask' } });
+
+		expect(sent.acts).toEqual([
+			{
+				method: 'POST',
+				path: `/asks/${permission.id}/answer`,
+				body: { kind: 'permission', decision: 'allow' },
+			},
+		]);
+		expect(stale.result.status).toBe('conflict');
+		expect(stale.acts).toEqual([]);
+	});
+
+	it('Always allow, a held command and a secret ask for a yes first; Allow once does not', () => {
+		const command = {
+			id: 'co',
+			ref: main.ref,
+			at: 1,
+			kind: 'command',
+			command: 'clear',
+			text: '/clear',
+		} as unknown as ApiAsk;
+
+		expect(byId(withAsk(permission), 'always').confirm).toBeTruthy();
+		expect(byId(withAsk(permission), 'allow').confirm).toBeUndefined();
+		expect(byId(withAsk(command), 'approve').confirm).toBeTruthy();
+		expect(byId(withAsk(command), 'refuse').confirm).toBeUndefined();
+	});
+
+	it('Send now and Take back on queued words → their routes', async () => {
+		const actions = sessionActions(
+			toSessionPaneData({ ...main, queue: [{ id: 'q1', text: 'next', at: 1 }] }, overview()),
+		);
+
+		expect((await click(byId(actions, 'send_now:q1'))).acts[0]?.path).toBe(
+			'/sessions/store-front%2Fmain/queue/q1/send-now',
+		);
+		expect((await click(byId(actions, 'take_back:q1'))).acts[0]?.method).toBe('DELETE');
+	});
+
+	it('words to the session → sent as said', async () => {
+		const send = byId(sessionActions(toSessionPaneData(main, overview())), 'send');
+
+		expect((await click(send, { given: { text: 'run the tests' } })).acts[0]).toEqual({
+			method: 'POST',
+			path: '/sessions/store-front%2Fmain/send',
+			body: { text: 'run the tests' },
+		});
+	});
+});

@@ -26,6 +26,7 @@ import { TOOL } from '../../shared/genui-tools.js';
 import { ROOT, rootOfScreen } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
 import { useGenuiConfig } from './use-genui-config.js';
+import { useRootChip } from './use-root-chip.js';
 import { OsClientContext, useConnectionStatus, useOsClient } from './use-os.js';
 import { useOverviewData } from './use-overview.js';
 import { type Toast, useToasts } from './use-toasts.js';
@@ -193,10 +194,7 @@ const OsLayout = ({ start, onHome, toasts }: OsLayoutProps) => {
 	const side = centre?.panes[1];
 	const newestParked = parked[0] ?? null;
 	const hasStarted = useRef(false);
-	const runRoot = useCallback(
-		(id: string) => genui.runSuggestion({ key: `root.${id}`, stamp: null }),
-		[genui],
-	);
+	const roots = useRootChip();
 
 	// A fresh workspace opens where it starts: the address, else the oldest thing that needs you.
 	useEffect(() => {
@@ -207,9 +205,9 @@ const OsLayout = ({ start, onHome, toasts }: OsLayoutProps) => {
 		hasStarted.current = true;
 
 		if (view.groups.length === 0) {
-			runRoot(rootOfScreen(start));
+			roots.run(rootOfScreen(start));
 		}
-	}, [connection, view, start, runRoot]);
+	}, [connection, view, start, roots]);
 
 	// Needs you sits beside what is open, and its button closes it again.
 	const toggleNeeds = () => {
@@ -218,7 +216,7 @@ const OsLayout = ({ start, onHome, toasts }: OsLayoutProps) => {
 		} else if (main) {
 			genui.runAction(main.id, main.resultId, 'needs');
 		} else {
-			runRoot(ROOT.needs);
+			roots.run(ROOT.needs);
 		}
 	};
 

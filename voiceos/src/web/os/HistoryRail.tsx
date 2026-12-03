@@ -22,6 +22,7 @@ import type { Screen } from './nav.js';
 import { useOverview } from './os-context.js';
 import { ROOT } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
+import { useRootChip } from './use-root-chip.js';
 import { useResource } from './use-os.js';
 
 // A miniature shows its last few lines: its read is a page that small.
@@ -165,7 +166,7 @@ interface HistoryRailProps {
 
 export const HistoryRail = ({ parked }: HistoryRailProps) => {
 	const client = useSessionClient();
-	const runRoot = (id: string) => client.runSuggestion({ key: `root.${id}`, stamp: null });
+	const roots = useRootChip();
 
 	return (
 		<nav className="os-rail" aria-label="Recently open">
@@ -181,10 +182,20 @@ export const HistoryRail = ({ parked }: HistoryRailProps) => {
 				) : null;
 			})}
 			<div className="os-rail-lists">
-				<button type="button" className="os-pane-btn" onClick={() => runRoot(ROOT.sessions)}>
+				<button
+					type="button"
+					className="os-pane-btn"
+					disabled={!roots.has(ROOT.sessions)}
+					onClick={() => roots.run(ROOT.sessions)}
+				>
 					Sessions
 				</button>
-				<button type="button" className="os-pane-btn" onClick={() => runRoot(ROOT.tasks)}>
+				<button
+					type="button"
+					className="os-pane-btn"
+					disabled={!roots.has(ROOT.tasks)}
+					onClick={() => roots.run(ROOT.tasks)}
+				>
 					All tasks
 				</button>
 			</div>
