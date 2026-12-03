@@ -428,15 +428,27 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 			}
 
 			const settled = settleAsksForSession(state, input.ref, 'The user interrupted.');
+			const stopped = updateSession(settled.state, input.ref, (current) => ({
+				...current,
+				queue: [],
+				compactingSince: null,
+				allowOnce: null,
+				currentSendId: null,
+			}));
+			const dropped = session.queue.length;
 
 			return {
-				state: updateSession(settled.state, input.ref, (current) => ({
-					...current,
-					queue: [],
-					compactingSince: null,
-					allowOnce: null,
-					currentSendId: null,
-				})),
+				// A stop drops the queue with the work; saying so keeps the words from vanishing unseen.
+				state:
+					dropped > 0
+						? pushNotice({
+								state: stopped,
+								ref: input.ref,
+								text: describeDroppedQueue(dropped),
+								stamped,
+								suffix: 'queue-dropped',
+							})
+						: stopped,
 				effects: [
 					...settled.effects,
 					{ type: 'worker_interrupt', ref: input.ref },
@@ -722,3 +734,8 @@ export const reduce = (state: State, stamped: Stamped): ReducerResult => {
 
 	return { ...result, state: reconcileGroups(before, result.state) };
 };
+
+export const describeDroppedQueue = (count: number): string =>
+	count === 1
+		? 'Stopped. 1 queued message was dropped.'
+		: `Stopped. ${count} queued messages were dropped.`;

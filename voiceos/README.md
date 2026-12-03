@@ -248,6 +248,8 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
 - **Restart keeps the screen.** `memory/view.ts` saves the view whenever it moves and restores it at
   boot; `migrateSavedView` reads an earlier release's (`machines` → Active, `grid{machine}` →
   Activate). For a remote session it waits up to `VIEW_RESTORE_MS` for the machine.
+- **Stop drops the queue.** `interrupt` ends the turn and drops every queued message with it; when
+  any were queued the session's stream says so ("Stopped. 2 queued messages were dropped.").
 - `/clear` and `/compact` wait for an explicit yes (`src/state/commands.ts`).
 - **Slash commands.** The worker lists a session's commands (`supportedCommands()` after init,
   replaced on the SDK's `commands_changed` push) as `commands_listed` into `Session.commands`, not

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import type { Input, PendingAsk, State, WorktreeInfo } from '../shared/protocol.js';
-import { createInitialState, reduce, type Effect, type ReducerResult } from './reducer.js';
+import {
+	createInitialState,
+	describeDroppedQueue,
+	reduce,
+	type Effect,
+	type ReducerResult,
+} from './reducer.js';
 
 const worktree = (ref: string, overrides: Partial<WorktreeInfo> = {}): WorktreeInfo => ({
 	ref,
@@ -155,6 +161,43 @@ describe('send', () => {
 
 	it('unknown ref → ignored', () => {
 		expect(run([{ type: 'send', ref: 'nope/x', text: 'hi' }], idleSession()).effects).toEqual([]);
+	});
+});
+
+describe('interrupt', () => {
+	it('stopped with queued words → the queue is dropped and the stream says how many', () => {
+		const { state } = run(
+			[
+				{ type: 'send', ref: 'store/main', text: 'first' },
+				{ type: 'send', ref: 'store/main', text: 'second' },
+				{ type: 'send', ref: 'store/main', text: 'third' },
+				{ type: 'interrupt', ref: 'store/main' },
+			],
+			idleSession(),
+		);
+		const session = state.sessions['store/main'];
+
+		expect(session?.queue).toEqual([]);
+		expect(session?.stream.at(-1)).toMatchObject({
+			kind: 'notice',
+			text: 'Stopped. 2 queued messages were dropped.',
+		});
+	});
+
+	it('stopped with nothing queued → no notice', () => {
+		const { state } = run(
+			[
+				{ type: 'send', ref: 'store/main', text: 'first' },
+				{ type: 'interrupt', ref: 'store/main' },
+			],
+			idleSession(),
+		);
+
+		expect(state.sessions['store/main']?.stream.some((item) => item.kind === 'notice')).toBe(false);
+	});
+
+	it('one queued message → said in the singular', () => {
+		expect(describeDroppedQueue(1)).toBe('Stopped. 1 queued message was dropped.');
 	});
 });
 
