@@ -99,7 +99,10 @@ const boot = (): Harness => {
 const settled = async (harness: Harness): Promise<void> => {
 	for (let quiet = 0; quiet < 3; ) {
 		await Bun.sleep(1);
-		quiet = harness.pending === 0 && harness.client.readEntry(TOOLS)?.status !== 'loading' ? quiet + 1 : 0;
+		quiet =
+			harness.pending === 0 && harness.client.readEntry(TOOLS)?.status !== 'loading'
+				? quiet + 1
+				: 0;
 	}
 };
 
@@ -301,12 +304,14 @@ describe('createOsClient', () => {
 		});
 
 		harness.reply = { status: 409, body: { error: { code: 'ASK_NOT_OPEN', message: 'gone' } } };
-		expect(await client.act('POST', '/asks/a1/answer', { kind: 'plan', isApproved: true })).toEqual({
-			ok: false,
-			status: 409,
-			code: 'ASK_NOT_OPEN',
-			message: 'gone',
-		});
+		expect(await client.act('POST', '/asks/a1/answer', { kind: 'plan', isApproved: true })).toEqual(
+			{
+				ok: false,
+				status: 409,
+				code: 'ASK_NOT_OPEN',
+				message: 'gone',
+			},
+		);
 	});
 
 	it('a stream the browser closed → retried by the client, after a read', async () => {

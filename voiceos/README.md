@@ -1,14 +1,15 @@
 # Voice OS
 
 crew's server and its web page. The page is now called Chat: the code, the binary and the docs keep
-the name Voice OS. It has two halves behind one Home: **Voice OS**, a web cockpit that runs a Claude Code session for each workstream (its main session) and each task through
-the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), streams their output to the
-browser, and lets you type or dictate to them and answer their permissions and questions; and **Set
-up**, which configures crew through its CLI (`POST /api/crew`). A third tab, **Voice OS** (`/os`),
-is the start of the voice-first page: one session, task or list in a big card, the cards it replaced
-as miniatures on the left, the workstream's dev servers, tasks and tools beside it. It reads only the
-chat API (`/api/v1`) and its event stream, never the State snapshot or the page's WebSocket; voice
-arrives in it later, from generative-ui. crew owns its lifecycle: bare `crew`
+the name Voice OS. Home leads to three tabs. **Chat** is the web cockpit that runs a Claude Code
+session for each workstream (its main session) and each task through the
+[Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), streams their output to the browser,
+and lets you type or dictate to them and answer their permissions and questions. **Set up**
+configures crew through its CLI (`POST /api/crew`). **Voice OS** (`/os`) is the start of the
+voice-first page: one session, task or list in a big card, the cards it replaced as miniatures on the
+left, the workstream's dev servers, tasks and tools beside it. It reads only the chat API (`/api/v1`)
+and its event stream, never the State snapshot or the page's WebSocket; its files go up through the
+page's own `POST /api/attach`, and voice arrives in it later, from generative-ui. crew owns its lifecycle: bare `crew`
 starts it and opens the page, `crew server …` manages it. `crew voice …` is the same command,
 forever. What one machine runs on another (`crew voice _attach`, `voice logs --local`, `voice
 machines`, `voice _restart`, the dev-push handoff) keeps the `voice` spelling on purpose: an older

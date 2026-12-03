@@ -475,7 +475,20 @@ until it restarts.
   ASK_NOT_OPEN`; an unreachable machine `503`, words to it queued; taking back queued words is
   `cancel_queued`), `/events` as SSE of id-only events diffed off two States (`events.ts`,
   `event-stream.ts`); the page's cookie or the token/phone key as a bearer (`http.ts`); zod shapes
-  in `schema.ts`, field shapes shared with `validate.ts` in `shared/fields.ts`.
+  in `schema.ts`, field shapes shared with `validate.ts` in `shared/fields.ts`. Beyond the page's
+  own actions it serves `GET /sessions/:ref/runs` (sub-agent transcripts, other sessions' asks of
+  it), `GET /denials`, `POST /denials/:id/dismiss` (leave a blocked call blocked) and `DELETE
+  /sessions/:ref/attachments/:id` (take back a waiting file); files are added through the page's
+  `POST /api/attach`.
+  **The Voice OS tab** (`voiceos/src/web/os/`, route `/os…`): Home's third tab — one big card (a
+  session, a task, All tasks, Sessions), the cards it replaced as miniatures (`HistoryRail`), one
+  side card (dev servers and their logs, tasks, tools, Needs you, sub-agents), Back and ⌘Z
+  (`nav.ts`, pure). It never reads the State snapshot or opens the page's WebSocket: `client.ts` is
+  its one data door — the chat API's reads cached by key, its actions, and `/events`; `cache.ts`
+  (pure) says which keys an event makes stale and only what something on screen wants is read again.
+  It draws the page's own stream (`SessionStream` over a `StreamView`), ask sheets, mode and model
+  chips and attachments, fed by `adapt.ts` (API shapes → the page's types, the sheets' Actions →
+  API requests). Its voice button and dictation are disabled: dictation runs over the WebSocket.
   **Active sessions and names** are Voice OS's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process, gets no dev fix offer
   (`dev/watch.ts`) and is browsed and activated on the page. `shared/active.ts` is the one

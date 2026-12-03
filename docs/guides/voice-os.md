@@ -48,6 +48,7 @@ commands and where each action lives: [Voice OS commands](voice-os-commands.md).
 - [Notes and debug notes](#notes-and-debug-notes)
 - [Discord](#discord)
 - [On your phone](#on-your-phone)
+- [The Voice OS tab](#the-voice-os-tab)
 - [Other machines](#other-machines)
 - [Running Voice OS](#running-voice-os)
 - [Where state lives](#where-state-lives)
@@ -739,6 +740,33 @@ in progress then ends, and what you had said is kept in the box.
 Lost the phone, or done with it? Press **Revoke** next to it in Settings → Your phone. Its link stops
 working on its next request, even in the saved app. From a terminal it's
 `crew server phones rm <id>`, with the ids from `crew server phones`.
+
+## The Voice OS tab
+
+Home has a third card, **Voice OS**, beside Chat and Set up. It opens `/os`: the start of the
+voice-first page, with the same sessions Chat shows. Voice itself is not in it yet, so its voice
+button and its dictation mic are there but greyed out.
+
+One big card in the middle holds what you are working on: a session, a task, or a list (**Sessions**
+or **All tasks**, at the bottom left). It opens on the oldest thing that needs you. Opening
+something else replaces the big card, and what it replaced shrinks to a live miniature on the left;
+click one to bring it back. **Back** in the top bar, or ⌘Z when you are not typing, goes back one
+step. The top bar also counts what needs you; click it for the list, oldest first.
+
+Inside a session you see its stream as Chat draws it, and what it waits on (a permission, a plan, a
+question, a blocked call, queued words) at full width above the box. The box has the session's mode,
+model and context meter, a paperclip for files, and send. **Show earlier** at the top of the stream
+reads the lines before the ones shown.
+
+Beside the big card, one side card at a time: **Dev servers** (each server's log and link, Start,
+Restart, Stop, and Fix for one that died, which asks the session to fix it), the workstream's
+**Tasks** (New task adds one), **Tools** (each run starts a task), and **Sub-agents** (what ran
+beside the session; an Agent call's line in the stream opens its transcript). Esc closes it. A
+session on a machine out of reach says so, and words you send wait until it is back; while the page
+has lost crew's server it says it is reconnecting and keeps what it showed.
+
+On a phone the miniatures are a strip above the card, side cards slide up from the bottom, logs take
+the whole screen, and the phone's own back goes back a step.
 
 ## Other machines
 

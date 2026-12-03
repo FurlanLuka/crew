@@ -921,6 +921,11 @@
 		transform: translateY(100%);
 	}
 }
+@media (prefers-reduced-motion: reduce) {
+	.os-phone .os-sheet-wrap .os-side {
+		animation: none;
+	}
+}
 .os-grabber {
 	align-self: center;
 	width: 40px;
