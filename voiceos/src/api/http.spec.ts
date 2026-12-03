@@ -345,6 +345,7 @@ describe('auth', () => {
 
 describe('genui', () => {
 	const GENUI = { url: 'https://gen.example', token: 'gk-test' };
+
 	const linked = (config: typeof GENUI | null = GENUI) => {
 		const sessions: string[] = [];
 		const booted = boot({

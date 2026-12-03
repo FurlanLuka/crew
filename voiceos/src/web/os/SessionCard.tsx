@@ -1,190 +1,145 @@
 // A session or a task in the big card: its head (where it is, its workstream's cards), its stream as
-// the page draws it, what it waits on at full width, and the message box.
-import { useCallback } from 'react';
-import type { ApiSession, ApiTask } from '../../api/schema.js';
-import { baseRef, isTaskRef } from '../../shared/machine-ref.js';
+// the page draws it, what it waits on at full width, and the message box. It follows the session and
+// the shared lists live and reports them, so its actions and what voice reads stay what is shown.
+import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import { type ReactNode, useCallback, useEffect, useMemo } from 'react';
+import type { ApiSession } from '../../api/schema.js';
 import type { Action } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
 import { DenialSheet } from '../components/DenialSheet.js';
 import { QueuedText } from '../components/QueueList.js';
 import type { Dispatch } from '../types.js';
-import { taskRequest, toApiRequest, toPendingAsk } from './adapt.js';
-import {
-	describeSessionSub,
-	isOffline,
-	isServerFailing,
-	lookOfSession,
-	machineTitle,
-	stateOfTask,
-	toneOfTask,
-} from './look.js';
-import { sideGroupOf } from './nav.js';
+import { toApiRequest, toPendingAsk } from './adapt.js';
+import { isServerFailing, machineTitle } from './look.js';
 import { OsComposer } from './OsComposer.js';
-import { useOsActions, useOverview } from './os-context.js';
+import { useOsActions, useOverview, usePane } from './os-context.js';
 import { SessionStreamView } from './SessionStreamView.js';
-import { usePending } from './use-pending.js';
+import { toRunCall } from './tools/dispatch.js';
+import { TOOL } from './tools/names.js';
+import {
+	type SessionPaneData,
+	hasServers,
+	hasWorkstreamCards,
+	titleOf,
+	toSessionPaneData,
+} from './tools/session-tools.js';
 import { useResource } from './use-os.js';
 
-// The sheets the page draws dispatch its Actions; here each becomes its API request.
-const useApiDispatch = (): Dispatch => {
+// The sheets the page draws dispatch its Actions: a pane action when there is one (the same request
+// voice makes), the API directly for the rest.
+const usePaneDispatch = (): Dispatch => {
 	const { act } = useOsActions();
+	const { run } = usePane();
 
 	return useCallback(
 		(action: Action) => {
+			const call = toRunCall(action);
+
+			if (call) {
+				run(call.actionId, call.args);
+
+				return;
+			}
+
 			const request = toApiRequest(action);
 
 			if (request) {
 				void act(request);
 			}
 		},
-		[act],
+		[act, run],
 	);
 };
 
-interface HeadProps {
-	session: ApiSession;
-	task: ApiTask | undefined;
-	dispatch: Dispatch;
-}
+// The card beside: its button closes it when it is the one open.
+const SideButton = ({
+	tool,
+	actionId,
+	children,
+}: {
+	tool: string;
+	actionId: string;
+	children: ReactNode;
+}) => {
+	const { run, side, closeSide } = usePane();
+	const isOpen = side === tool;
 
-const SessionHead = ({ session, task, dispatch }: HeadProps) => {
-	const overview = useOverview();
-	const { open, toggleSide, act, side } = useOsActions();
-	const pending = usePending();
-	const ref = session.ref;
-	const pressed = side ? sideGroupOf(side) : null;
-	const taskAct = (verb: 'start' | 'hand' | 'close', done: string) =>
-		pending.run(verb, () => act(taskRequest(ref, verb), done));
-	const look = lookOfSession({
-		session,
-		asks: overview.asks,
-		denials: session.denials.length,
-		isOffline: isOffline(overview.machines, session.machine),
-	});
-	const tone = task && look.tone !== 'needs' ? toneOfTask(task) : look.tone;
-	const parent = isTaskRef(ref) ? baseRef(ref) : null;
-	const parentLabel = parent
-		? (overview.sessions.find((each) => each.ref === parent)?.label ?? parent)
-		: null;
-	const workstream = overview.workstreams.find((each) => each.ref === baseRef(ref));
+	return (
+		<button
+			type="button"
+			className="os-pane-btn"
+			aria-pressed={isOpen}
+			onClick={() => (isOpen ? closeSide() : run(actionId))}
+		>
+			{children}
+		</button>
+	);
+};
+
+const SessionHead = ({ data }: { data: SessionPaneData }) => {
+	const { run } = usePane();
+	const { session, task, parent, workstream } = data;
 	const servers = workstream?.servers ?? [];
 	const serversTone = servers.some(isServerFailing) ? 'needs' : servers.length > 0 ? 'good' : 'off';
-	const openTasks = overview.tasks.filter(
-		(each) => each.workstream === baseRef(ref) && !each.isClosed,
-	).length;
 	const isWorking = session.status === 'running' || session.status === 'blocked';
-	const hasWorkstreamCards =
-		session.kind === 'main' || session.kind === 'chat' || session.kind === 'task';
+	const isOpenTask = task !== null && !task.isClosed;
 
 	return (
 		<div className="os-card-head">
 			<div className="os-head-text">
 				{parent && (
-					<button
-						type="button"
-						className="btn ghost sm os-parent"
-						onClick={() => open({ kind: 'session', ref: parent })}
-					>
-						← {parentLabel}
+					<button type="button" className="btn ghost sm os-parent" onClick={() => run('parent')}>
+						← {parent.label}
 					</button>
 				)}
 				<h2>
-					{task?.title ?? session.label} <span className={`dot ${tone}`} />
+					{titleOf(data)} <span className={`dot ${data.tone}`} />
 				</h2>
-				<p className="os-sub">
-					{describeSessionSub(session, overview.machines)}
-					{task ? ` · ${stateOfTask(task)}` : ''}
-				</p>
+				<p className="os-sub">{data.sub}</p>
 			</div>
 			<div className="os-head-actions">
-				{task && !task.isClosed && task.status === 'not_started' && !task.isRunning && (
-					<button
-						type="button"
-						className="btn"
-						disabled={pending.isPending('start')}
-						onClick={() => void taskAct('start', 'Started')}
-					>
+				{isOpenTask && task.status === 'not_started' && !task.isRunning && (
+					<button type="button" className="btn" onClick={() => run('start_task')}>
 						Start
 					</button>
 				)}
-				{task && !task.isClosed && (
+				{isOpenTask && (
 					<>
-						<button
-							type="button"
-							className="btn"
-							disabled={pending.isPending('hand')}
-							onClick={() => void taskAct('hand', 'Handed over to the main session')}
-						>
+						<button type="button" className="btn" onClick={() => run('hand_task')}>
 							Hand over
 						</button>
-						<button
-							type="button"
-							className="btn ghost"
-							disabled={pending.isPending('close')}
-							onClick={async () => {
-								const result = await taskAct('close', 'Closed');
-
-								if (result?.ok && parent) {
-									open({ kind: 'session', ref: parent });
-								}
-							}}
-						>
+						<button type="button" className="btn ghost" onClick={() => run('close_task')}>
 							Close task
 						</button>
 					</>
 				)}
 				{isWorking && (
-					<button
-						type="button"
-						className="btn ghost os-stop"
-						onClick={() => dispatch({ type: 'interrupt', ref })}
-					>
+					<button type="button" className="btn ghost os-stop" onClick={() => run('interrupt')}>
 						Stop
 					</button>
 				)}
 				{!session.isActive && (session.kind === 'main' || session.kind === 'chat') && (
-					<button type="button" className="btn" onClick={() => dispatch({ type: 'activate', ref })}>
+					<button type="button" className="btn" onClick={() => run('activate')}>
 						Activate
 					</button>
 				)}
-				{hasWorkstreamCards && (
+				{hasWorkstreamCards(data) && (
 					<div className="os-pane-btns">
-						{session.kind !== 'chat' && !workstream?.isChat && (
-							<button
-								type="button"
-								className="os-pane-btn"
-								aria-pressed={pressed === 'servers'}
-								onClick={() => toggleSide({ kind: 'servers' })}
-							>
+						{hasServers(data) && (
+							<SideButton tool={TOOL.devServers} actionId="servers">
 								<span className={`dot ${serversTone}`} />
 								Dev servers
-							</button>
+							</SideButton>
 						)}
-						<button
-							type="button"
-							className="os-pane-btn"
-							aria-pressed={pressed === 'tasks'}
-							onClick={() => toggleSide({ kind: 'tasks' })}
-						>
-							Tasks <span className="c-dim">{openTasks}</span>
-						</button>
-						<button
-							type="button"
-							className="os-pane-btn"
-							aria-pressed={pressed === 'tools'}
-							onClick={() => toggleSide({ kind: 'tools' })}
-						>
+						<SideButton tool={TOOL.workstreamTasks} actionId="tasks">
+							Tasks <span className="c-dim">{data.openTasks}</span>
+						</SideButton>
+						<SideButton tool={TOOL.tools} actionId="tools">
 							Tools
-						</button>
-						{/* Its runs are read only while their card is open: the button is always there. */}
-						<button
-							type="button"
-							className="os-pane-btn"
-							aria-pressed={pressed === 'runs'}
-							onClick={() => toggleSide({ kind: 'runs', id: null })}
-						>
+						</SideButton>
+						<SideButton tool={TOOL.runs} actionId="runs">
 							Sub-agents
-						</button>
+						</SideButton>
 					</div>
 				)}
 			</div>
@@ -192,8 +147,7 @@ const SessionHead = ({ session, task, dispatch }: HeadProps) => {
 	);
 };
 
-const Dock = ({ session }: { session: ApiSession }) => {
-	const dispatch = useApiDispatch();
+const Dock = ({ session, dispatch }: { session: ApiSession; dispatch: Dispatch }) => {
 	const [ask, ...moreAsks] = session.asks;
 	const [denial] = session.denials;
 
@@ -236,47 +190,42 @@ const Dock = ({ session }: { session: ApiSession }) => {
 	);
 };
 
-export const SessionCard = ({ sessionRef }: { sessionRef: string }) => {
+export const SessionCard = ({
+	data: loaded,
+	fields,
+	report,
+}: ToolViewProps<SessionPaneData, { ref: string }>) => {
 	const overview = useOverview();
-	const entry = useResource({ kind: 'session', ref: sessionRef });
-	const dispatch = useApiDispatch();
-	const session = entry?.data ?? null;
-	const task = overview.tasks.find((each) => each.ref === sessionRef);
+	const entry = useResource({ kind: 'session', ref: fields.ref });
+	const dispatch = usePaneDispatch();
+	const live = entry?.data ?? loaded.session;
+	const data = useMemo(
+		() =>
+			overview.isLoaded && !overview.error
+				? toSessionPaneData(live, overview)
+				: { ...loaded, session: live },
+		[live, overview, loaded],
+	);
 
-	if (!session) {
-		const isGone = entry?.status === 'error' && entry.code === 'SESSION_NOT_FOUND';
+	useEffect(() => {
+		report(data);
+	}, [data, report]);
 
-		return (
-			<section className="os-card os-main" aria-label={sessionRef} aria-busy={!isGone}>
-				<div className="os-empty">
-					{isGone
-						? `${sessionRef} is gone: its workstream was removed or the task was closed.`
-						: entry?.status === 'error'
-							? entry.message
-							: 'Loading…'}
-				</div>
-			</section>
-		);
-	}
-
-	const offline = isOffline(overview.machines, session.machine);
+	const title = titleOf(data);
 
 	return (
-		<section
-			className="os-card os-main os-screen os-session"
-			aria-label={task?.title ?? session.label}
-		>
-			<SessionHead session={session} task={task} dispatch={dispatch} />
-			{offline && (
+		<section className="os-card os-main os-screen os-session" aria-label={title}>
+			<SessionHead data={data} />
+			{data.isOffline && (
 				<div className="os-offline" role="status">
-					{machineTitle(overview.machines, session.machine)} is offline. Words you send wait in its
-					queue until it is back.
+					{machineTitle(overview.machines, data.session.machine)} is offline. Words you send wait in
+					its queue until it is back.
 				</div>
 			)}
-			<SessionStreamView session={session} />
+			<SessionStreamView session={data.session} />
 			<div className="os-dock">
-				<Dock session={session} />
-				<OsComposer session={session} title={task?.title ?? session.label} dispatch={dispatch} />
+				<Dock session={data.session} dispatch={dispatch} />
+				<OsComposer session={data.session} title={title} dispatch={dispatch} />
 			</div>
 		</section>
 	);

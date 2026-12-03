@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { API_PREFIX, apiErrorSchema, apiEventSchema, type ApiEvent } from '../../api/schema.js';
 import {
 	type Entry,
+	type ResourceData,
 	type ResourceKey,
 	failLoading,
 	finishLoading,
@@ -38,6 +39,9 @@ export interface OsClient {
 	// A read again unless one is already on its way: a poll never queues behind itself.
 	refresh: (key: ResourceKey) => void;
 	act: (method: HttpMethod, path: string, body?: unknown) => Promise<ActResult>;
+	// A fresh read into the cache, for a tool's loader: it resolves with the data, or throws what the
+	// API refused, so a pane that cannot load says why.
+	load: <K extends ResourceKey>(key: K) => Promise<ResourceData[K['kind']]>;
 	// A read outside the cache: an older page of a stream, which no event changes.
 	read: <T>(path: string, schema: z.ZodType<T>) => Promise<T>;
 	// A file for a session's next words, through the page's own upload; null when it was taken.
@@ -309,6 +313,17 @@ export const createOsClient = ({
 			};
 		},
 		refetch: load,
+		load: async <K extends ResourceKey>(key: K) => {
+			const id = keyId(key);
+			const data = (await read(pathOf(key), schemaOf(key))) as ResourceData[K['kind']];
+
+			known.set(id, key);
+			fresh.add(id);
+			entries.set(id, finishLoading(data));
+			notify();
+
+			return data;
+		},
 		refresh: (key) => {
 			if (!inFlight.has(keyId(key))) {
 				load(key);

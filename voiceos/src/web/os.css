@@ -953,3 +953,98 @@
 	align-items: stretch;
 	z-index: 70;
 }
+
+/* generative-ui: the top bar's command line, the caption of a request in words, a confirmation
+   waiting for a yes, a pane that could not refresh, and voice's states. */
+.os-ask {
+	flex: 1;
+	min-width: 0;
+	max-width: 520px;
+	margin-left: 12px;
+}
+.os-ask input {
+	width: 100%;
+	height: 32px;
+	padding: 0 12px;
+	border: 1px solid var(--sep);
+	border-radius: 10px;
+	background: var(--fill);
+	color: var(--label);
+	font: 13px var(--sys);
+}
+.os-ask input::placeholder {
+	color: var(--label-3);
+}
+.os-top .os-grow,
+.os-top .os-ask {
+	margin-right: auto;
+}
+.os-turn,
+.os-confirm {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 26px;
+	border-bottom: 1px solid var(--sep);
+	font-size: 13px;
+}
+.os-confirm {
+	background: var(--amber-fill);
+	color: var(--amber);
+}
+.os-confirm span {
+	flex: 1;
+}
+.os-pane {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	min-height: 0;
+}
+.os-pane.is-main {
+	flex: 1;
+}
+.os-pane.is-side {
+	flex: none;
+}
+.os-stale {
+	padding: 6px 12px;
+	border-radius: 10px;
+	background: var(--amber-fill);
+	color: var(--amber);
+	font-size: 12px;
+}
+.os-voice.voice-on {
+	background: var(--good);
+	color: #05130b;
+}
+.os-voice.voice-connecting {
+	animation: os-voice-wait 1.2s ease-in-out infinite;
+}
+.os-voice.voice-error {
+	background: var(--crit-fill);
+	color: var(--crit-text);
+}
+@keyframes os-voice-wait {
+	50% {
+		opacity: 0.5;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.os-voice.voice-connecting {
+		animation: none;
+	}
+}
+.os-nokey {
+	padding: 40px 24px;
+	max-width: 640px;
+	margin: 0 auto;
+}
+.os-phone .os-ask {
+	margin-left: 4px;
+}
+.os-phone .os-turn,
+.os-phone .os-confirm {
+	padding: 8px 16px;
+}

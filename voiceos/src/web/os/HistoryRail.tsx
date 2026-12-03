@@ -1,6 +1,8 @@
-// The left of the Voice OS tab: what filled the big card before, each a live miniature of it, newest
-// first; a click brings it back. Sessions and All tasks open their lists. On a phone it is a strip
-// above the card.
+// The left of the Voice OS tab: the parked generative-ui groups, each a live miniature of the screen
+// its main pane shows, newest first; a click brings that group back into play. Sessions and All tasks
+// run their root actions. On a phone it is a strip above the card.
+import { useSessionClient } from '@furlanluka/gen-ui-react/use-workspace';
+import type { WorkspaceView } from '@furlanluka/gen-ui-workspace/protocol';
 import type { ApiSession } from '../../api/schema.js';
 import { isTaskRef } from '../../shared/machine-ref.js';
 import { groupSessions, groupTasks } from './lists.js';
@@ -15,8 +17,10 @@ import {
 	stateOfTask,
 	toneOfTask,
 } from './look.js';
-import { type Screen, screenId } from './nav.js';
-import { useOsActions, useOverview } from './os-context.js';
+import type { Screen } from './nav.js';
+import { useOverview } from './os-context.js';
+import { ROOT } from './tools/registry.js';
+import { screenOfPane } from './tools/screens.js';
 import { useResource } from './use-os.js';
 
 // A miniature shows its last few lines: its read is a page that small.
@@ -80,16 +84,29 @@ const useMiniLook = (screen: Screen): MiniLook => {
 	};
 };
 
-const MiniPane = ({ screen }: { screen: Screen }) => {
-	const { open } = useOsActions();
-	const look = useMiniLook(screen);
+type Group = WorkspaceView['groups'][number];
+type Pane = Group['panes'][number];
 
+// A pane with no screen of its own (Needs you, a search): its own title and one line.
+const lookOfPane = (pane: Pane): MiniLook => ({
+	title: pane.title,
+	tone: 'off',
+	state: pane.summary || pane.subtitle,
+	lines: [],
+	ask: null,
+});
+
+const ScreenMini = ({ screen, onOpen }: { screen: Screen; onOpen: () => void }) => (
+	<MiniPane look={useMiniLook(screen)} onOpen={onOpen} />
+);
+
+const MiniPane = ({ look, onOpen }: { look: MiniLook; onOpen: () => void }) => {
 	return (
 		<button
 			type="button"
 			className={`os-mini tone-${look.tone}`}
 			aria-label={`Go back to ${look.title}`}
-			onClick={() => open(screen)}
+			onClick={onOpen}
 		>
 			<div className="os-mini-frame">
 				<div className="os-mini-page" aria-hidden="true">
@@ -117,30 +134,31 @@ const MiniPane = ({ screen }: { screen: Screen }) => {
 };
 
 interface HistoryRailProps {
-	recent: Screen[];
+	parked: Group[];
 }
 
-export const HistoryRail = ({ recent }: HistoryRailProps) => {
-	const { open } = useOsActions();
+export const HistoryRail = ({ parked }: HistoryRailProps) => {
+	const client = useSessionClient();
+	const runRoot = (id: string) => client.runSuggestion({ key: `root.${id}`, stamp: null });
 
 	return (
 		<nav className="os-rail" aria-label="Recently open">
-			{recent.map((screen) => (
-				<MiniPane key={screenId(screen)} screen={screen} />
-			))}
+			{parked.map((group) => {
+				const [main] = group.panes;
+				const screen = main ? screenOfPane(main) : null;
+				const onOpen = () => client.focus(group.id);
+
+				return screen ? (
+					<ScreenMini key={group.id} screen={screen} onOpen={onOpen} />
+				) : main ? (
+					<MiniPane key={group.id} look={lookOfPane(main)} onOpen={onOpen} />
+				) : null;
+			})}
 			<div className="os-rail-lists">
-				<button
-					type="button"
-					className="os-pane-btn"
-					onClick={() => open({ kind: 'list', list: 'sessions' })}
-				>
+				<button type="button" className="os-pane-btn" onClick={() => runRoot(ROOT.sessions)}>
 					Sessions
 				</button>
-				<button
-					type="button"
-					className="os-pane-btn"
-					onClick={() => open({ kind: 'list', list: 'tasks' })}
-				>
+				<button type="button" className="os-pane-btn" onClick={() => runRoot(ROOT.tasks)}>
 					All tasks
 				</button>
 			</div>

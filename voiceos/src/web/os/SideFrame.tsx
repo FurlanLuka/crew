@@ -1,7 +1,7 @@
 // The frame every side card shares: its head (a way back, its title, close) and body; on a phone a
 // bottom card over a scrim, or the whole screen for a wide one (logs, a transcript).
 import type { ReactNode } from 'react';
-import { useOsActions } from './os-context.js';
+import { useOsActions, usePane } from './os-context.js';
 
 export interface SideFrameProps {
 	label: string;
@@ -22,7 +22,8 @@ export const SideFrame = ({
 	children,
 	foot,
 }: SideFrameProps) => {
-	const { setSide, isPhone } = useOsActions();
+	const { isPhone } = useOsActions();
+	const { close } = usePane();
 	const isFull = isPhone && isWide;
 	const card = (
 		<aside
@@ -45,7 +46,7 @@ export const SideFrame = ({
 					type="button"
 					className="btn ghost sm"
 					aria-label={`Close ${label}`}
-					onClick={() => setSide(null)}
+					onClick={close}
 				>
 					✕
 				</button>
@@ -61,12 +62,7 @@ export const SideFrame = ({
 
 	return (
 		<div className="os-sheet-wrap">
-			<button
-				type="button"
-				className="os-scrim"
-				aria-label={`Close ${label}`}
-				onClick={() => setSide(null)}
-			/>
+			<button type="button" className="os-scrim" aria-label={`Close ${label}`} onClick={close} />
 			{card}
 		</div>
 	);

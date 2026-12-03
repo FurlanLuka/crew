@@ -1,24 +1,34 @@
 // What ran beside a session: its sub-agents' transcripts and other sessions' asks of it, a list, or
 // one open with its steps and report (a sub-agent's last words, or the copy's answer).
+import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import { useEffect } from 'react';
 import { Markdown } from '../components/Markdown.js';
 import { StreamLine } from '../components/StreamLine.js';
 import { splitRunReport } from '../derive.js';
-import { useOsActions } from './os-context.js';
+import { usePane } from './os-context.js';
 import { findRun, listRuns } from './runs.js';
 import { SideFrame } from './SideFrame.js';
+import type { RunsPaneData } from './tools/side-tools.js';
 import { useResource } from './use-os.js';
 
-interface RunsCardProps {
-	sessionRef: string;
-	id: string | null;
-	// Another session's runs (an exchange the one on screen started): back leads to its own list.
-	isOther: boolean;
-}
-
-export const RunsCard = ({ sessionRef, id, isOther }: RunsCardProps) => {
+// fields.other: another session's runs (an exchange the one on screen started): no list to go back to.
+export const RunsCard = ({
+	data,
+	fields,
+	report,
+}: ToolViewProps<RunsPaneData, { ref: string; id?: string; other?: boolean }>) => {
+	const sessionRef = fields.ref;
+	const id = fields.id ?? null;
+	const isOther = fields.other === true;
 	const entry = useResource({ kind: 'runs', ref: sessionRef });
-	const { setSide } = useOsActions();
-	const runs = listRuns(entry?.data ?? null);
+	const { run: runAction } = usePane();
+	const runs = entry?.data ? listRuns(entry.data) : data.runs;
+
+	useEffect(() => {
+		if (entry?.data) {
+			report({ runs: listRuns(entry.data) });
+		}
+	}, [entry?.data, report]);
 	const open = id ? findRun(runs, id) : undefined;
 
 	if (open) {
@@ -29,9 +39,7 @@ export const RunsCard = ({ sessionRef, id, isOther }: RunsCardProps) => {
 			<SideFrame
 				label="Transcript"
 				isWide
-				{...(isOther
-					? {}
-					: { back: { label: 'Sub-agents', go: () => setSide({ kind: 'runs', id: null }) } })}
+				{...(isOther ? {} : { back: { label: 'Sub-agents', go: () => runAction('list') } })}
 				title={
 					<>
 						{open.title} <span className={`dot ${open.isRunning ? 'running' : 'good'}`} />
@@ -81,7 +89,7 @@ export const RunsCard = ({ sessionRef, id, isOther }: RunsCardProps) => {
 					key={run.id}
 					type="button"
 					className="os-row-btn"
-					onClick={() => setSide({ kind: 'runs', id: run.id })}
+					onClick={() => runAction(`open:${run.id}`)}
 				>
 					<span className={`dot ${run.isRunning ? 'running' : 'good'}`} />
 					<span className="os-row-text">

@@ -1,5 +1,4 @@
-// The lists the big card can show, pure: every task, every machine's sessions, and where the tab
-// opens.
+// The lists the big card can show, pure: every task and every machine's sessions.
 import type {
 	ApiAsk,
 	ApiDenial,
@@ -17,8 +16,7 @@ import {
 	stateOfTask,
 	toneOfTask,
 } from './look.js';
-import type { Screen, SessionScreen } from './nav.js';
-import type { NeedRow } from './needs.js';
+import type { SessionScreen } from './nav.js';
 
 export interface ListRow {
 	id: string;
@@ -129,18 +127,4 @@ export const groupSessions = ({
 			return { head: machineTitle(machines, id), ...(offline ? { isOffline: true } : {}), rows };
 		})
 		.filter((group) => group.rows.length > 0);
-};
-
-// Where the tab opens: the oldest thing that needs you, else the first active workstream, else the
-// list of sessions.
-export const pickStart = (needs: NeedRow[], sessions: ApiSessionSummary[]): Screen => {
-	const first = needs[0];
-
-	if (first) {
-		return first.screen;
-	}
-
-	const active = sessions.find((session) => session.kind === 'main' && session.isActive);
-
-	return active ? { kind: 'session', ref: active.ref } : { kind: 'list', list: 'sessions' };
 };

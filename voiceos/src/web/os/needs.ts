@@ -9,7 +9,7 @@ import type {
 } from '../../api/schema.js';
 import { baseRef, taskNumberOf } from '../../shared/machine-ref.js';
 import { ASK_KIND_WORDS, askTitle, clip, isServerFailing } from './look.js';
-import type { SessionScreen, Side } from './nav.js';
+import type { SessionScreen } from './nav.js';
 
 export interface NeedRow {
 	id: string;
@@ -17,7 +17,8 @@ export interface NeedRow {
 	sub: string;
 	at: number;
 	screen: SessionScreen;
-	side?: Side;
+	// A failing server opens its workstream's servers card, where Fix is.
+	side?: 'servers';
 }
 
 interface NeedsParams {
@@ -77,7 +78,7 @@ export const listNeeds = ({
 				sub: `${workstream.label} · dev server`,
 				at: Number.MAX_SAFE_INTEGER,
 				screen: { kind: 'session', ref: workstream.ref },
-				side: { kind: 'servers' },
+				side: 'servers',
 			}),
 		),
 	);

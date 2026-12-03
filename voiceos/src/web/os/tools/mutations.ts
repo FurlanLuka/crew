@@ -1,0 +1,252 @@
+// Every change the tab makes, as generative-ui mutations: a click and the same words said take one
+// path, through the chat API. A refusal comes back as a conflict, so the pane it ran from loads again
+// and the reason is said; only the server lifecycle can be undone, the rest says it is final.
+import type { MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import { z } from 'zod';
+import type { ActResult, OsClient } from '../client.js';
+import {
+	type ApiRequest,
+	activateRequest,
+	describeRefusal,
+	fixServerRequest,
+	part,
+	serversRequest,
+	sessionPath,
+	taskCreateRequest,
+	taskRequest,
+	toolRunRequest,
+} from '../adapt.js';
+import { defineMutation } from './kit.js';
+import { TOOL } from './names.js';
+
+const ref = z.string().min(1);
+
+const run = (api: OsClient, request: ApiRequest): Promise<ActResult> =>
+	api.act(request.method, request.path, request.body);
+
+// done: what is said and shown once the API took it.
+export const outcomeOf = (
+	result: ActResult,
+	done: string,
+	extra: Partial<Extract<MutationResult, { status: 'done' }>> = {},
+): MutationResult =>
+	result.ok
+		? { status: 'done', speech: done, toast: done, ...extra }
+		: { status: 'conflict', speech: describeRefusal(result.code, result.message) };
+
+export const sendWords = defineMutation({
+	name: 'send-words',
+	fields: z.object({ ref, label: z.string(), text: z.string().min(1) }),
+	run: async ({ fields, api }) => {
+		const result = await run(api, {
+			method: 'POST',
+			path: `${sessionPath(fields.ref)}/send`,
+			body: { text: fields.text },
+		});
+
+		return outcomeOf(
+			result,
+			result.ok && result.isQueued
+				? `Queued: it goes to ${fields.label} once it can take it.`
+				: `Sent to ${fields.label}.`,
+		);
+	},
+});
+
+export const interruptSession = defineMutation({
+	name: 'interrupt-session',
+	fields: z.object({ ref, label: z.string() }),
+	run: async ({ fields, api }) =>
+		outcomeOf(
+			await run(api, { method: 'POST', path: `${sessionPath(fields.ref)}/interrupt` }),
+			`Stopped ${fields.label}.`,
+		),
+});
+
+export const activateSession = defineMutation({
+	name: 'activate-session',
+	fields: z.object({ ref, label: z.string() }),
+	run: async ({ fields, api }) =>
+		outcomeOf(await run(api, activateRequest(fields.ref)), `Activated ${fields.label}.`),
+});
+
+// One answer to one ask, by its id: an answer to an ask already answered elsewhere is the API's 409.
+// answer: a question's answer (said, or the option clicked); message: a denial's or a rejection's
+// reason.
+export const answerAsk = defineMutation({
+	name: 'answer-ask',
+	fields: z.object({
+		askId: z.string().min(1),
+		label: z.string(),
+		kind: z.enum(['permission', 'question', 'plan', 'command', 'redirect', 'secret']),
+		decision: z.enum(['allow', 'always', 'deny']).optional(),
+		isApproved: z.boolean().optional(),
+		decline: z.boolean().optional(),
+		question: z.string().optional(),
+		answer: z.string().optional(),
+		message: z.string().optional(),
+	}),
+	run: async ({ fields, api }) => {
+		const message = fields.message?.trim() ? { message: fields.message.trim() } : {};
+		const body = (() => {
+			switch (fields.kind) {
+				case 'permission':
+					return { kind: 'permission', decision: fields.decision ?? 'deny', ...message };
+				case 'question':
+					return fields.decline || !fields.answer?.trim()
+						? { kind: 'question', decline: true }
+						: { kind: 'question', answers: { [fields.question ?? '']: fields.answer.trim() } };
+				case 'plan':
+				case 'redirect':
+					return { kind: fields.kind, isApproved: fields.isApproved === true, ...message };
+				default:
+					return { kind: fields.kind, isApproved: fields.isApproved === true };
+			}
+		})();
+
+		return outcomeOf(
+			await run(api, { method: 'POST', path: `/asks/${part(fields.askId)}/answer`, body }),
+			`Answered ${fields.label}.`,
+		);
+	},
+});
+
+export const decideDenial = defineMutation({
+	name: 'decide-denial',
+	fields: z.object({
+		denialId: z.string().min(1),
+		label: z.string(),
+		verb: z.enum(['allow', 'dismiss']),
+	}),
+	run: async ({ fields, api }) =>
+		outcomeOf(
+			await run(api, { method: 'POST', path: `/denials/${part(fields.denialId)}/${fields.verb}` }),
+			fields.verb === 'allow'
+				? `Allowed it once for ${fields.label}.`
+				: `Left it blocked for ${fields.label}.`,
+		),
+});
+
+export const decideQueued = defineMutation({
+	name: 'decide-queued',
+	fields: z.object({
+		ref,
+		label: z.string(),
+		queuedId: z.string().min(1),
+		verb: z.enum(['send-now', 'take-back']),
+	}),
+	run: async ({ fields, api }) =>
+		outcomeOf(
+			await run(
+				api,
+				fields.verb === 'send-now'
+					? {
+							method: 'POST',
+							path: `${sessionPath(fields.ref)}/queue/${part(fields.queuedId)}/send-now`,
+						}
+					: {
+							method: 'DELETE',
+							path: `${sessionPath(fields.ref)}/queue/${part(fields.queuedId)}`,
+						},
+			),
+			fields.verb === 'send-now'
+				? `Sent the queued words to ${fields.label}.`
+				: `Took the queued words back from ${fields.label}.`,
+		),
+});
+
+const SERVER_WORDS = {
+	start: 'Starting',
+	stop: 'Stopped',
+	restart: 'Restarting',
+} as const;
+
+// Start and stop undo each other; a restart is final.
+export const serversLifecycle = defineMutation({
+	name: 'servers-lifecycle',
+	fields: z.object({
+		workstream: ref,
+		label: z.string(),
+		verb: z.enum(['start', 'stop', 'restart']),
+	}),
+	run: async ({ fields, api, self }) => {
+		const result = await run(api, serversRequest(fields.workstream, fields.verb));
+		const reverse = fields.verb === 'start' ? 'stop' : fields.verb === 'stop' ? 'start' : null;
+
+		return outcomeOf(
+			result,
+			`${SERVER_WORDS[fields.verb]} ${fields.label}'s dev servers.`,
+			reverse ? { undo: self.with({ ...fields, verb: reverse }) } : {},
+		);
+	},
+});
+
+export const fixServer = defineMutation({
+	name: 'fix-server',
+	fields: z.object({ workstream: ref, label: z.string(), server: z.string().min(1) }),
+	run: async ({ fields, api }) =>
+		outcomeOf(
+			await run(api, fixServerRequest(fields.workstream, fields.server)),
+			`Asked ${fields.label} to fix ${fields.server}.`,
+		),
+});
+
+const TASK_WORDS: Record<'start' | 'stop' | 'hand' | 'close', (title: string) => string> = {
+	start: (title) => `Started ${title}.`,
+	stop: (title) => `Stopped ${title}.`,
+	hand: (title) => `Handed ${title} over to the main session.`,
+	close: (title) => `Closed ${title}.`,
+};
+
+// A close leaves the task's card for its workstream's main session (open: a view in its place).
+export const taskVerb = defineMutation({
+	name: 'task-verb',
+	fields: z.object({
+		ref,
+		title: z.string(),
+		verb: z.enum(['start', 'stop', 'hand', 'close']),
+		parent: z.string().optional(),
+	}),
+	run: async ({ fields, api }) =>
+		outcomeOf(
+			await run(api, taskRequest(fields.ref, fields.verb)),
+			TASK_WORDS[fields.verb](fields.title),
+			fields.verb === 'close' && fields.parent
+				? { open: { tool: TOOL.session, args: { ref: fields.parent } } }
+				: {},
+		),
+});
+
+export const createTask = defineMutation({
+	name: 'create-task',
+	fields: z.object({ workstream: ref, label: z.string(), title: z.string().min(1).max(200) }),
+	run: async ({ fields, api }) =>
+		outcomeOf(
+			await run(api, taskCreateRequest(fields.workstream, fields.title.trim())),
+			`Added a task to ${fields.label}.`,
+		),
+});
+
+export const runSavedTool = defineMutation({
+	name: 'run-saved-tool',
+	fields: z.object({ toolId: z.string().min(1), name: z.string(), workstream: ref }),
+	run: async ({ fields, api }) =>
+		outcomeOf(
+			await run(api, toolRunRequest(fields.toolId, fields.workstream)),
+			`${fields.name} started as a task.`,
+		),
+});
+
+export const MUTATIONS = [
+	sendWords,
+	interruptSession,
+	activateSession,
+	answerAsk,
+	decideDenial,
+	decideQueued,
+	serversLifecycle,
+	fixServer,
+	taskVerb,
+	createTask,
+	runSavedTool,
+];

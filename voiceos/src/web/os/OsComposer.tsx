@@ -1,4 +1,4 @@
-// The message box of a session in the Voice OS tab: voice (coming with generative-ui), the words,
+// The message box of a session in the Voice OS tab: voice (generative-ui's, for the whole tab), the words,
 // the page's own mode, model and context chips and its files, dictation (coming with voice) and
 // send. Files go up through the page's /api/attach; every other change is a chat API action, and
 // what the session takes shows when its read comes back.
@@ -15,6 +15,7 @@ import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
 import { sessionPath } from './adapt.js';
 import { useOsActions } from './os-context.js';
 import { useOsClient } from './use-os.js';
+import { VoiceButton } from './VoiceButton.js';
 
 const MAX_BOX_PX = 180;
 
@@ -142,17 +143,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		<div className="os-composer-wrap">
 			<AttachmentChips attachments={attachments} />
 			<div className="os-composer">
-				<button
-					type="button"
-					className="os-voice"
-					disabled
-					aria-label="Talk to Voice OS (coming soon)"
-					title="Voice is coming soon"
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2" />
-					</svg>
-				</button>
+				<VoiceButton />
 				<label className="os-box">
 					<span className="sr-only">Message to {title}</span>
 					<textarea
@@ -167,13 +158,14 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 				{!isPhone && chips}
 				{isHeld && <span className="c-dim os-held">sending once uploaded…</span>}
 				<AttachButton attachments={attachments} />
-				{/* Dictation runs over the page's WebSocket, which this tab never opens: it arrives with voice. */}
+				{/* Dictation runs over the page's WebSocket, which this tab never opens, and generative-ui has
+				none: words said go to Voice OS, not into the box. */}
 				<button
 					type="button"
 					className="os-icon-btn"
 					disabled
-					aria-label="Dictate (coming with voice)"
-					title="Dictation comes with voice"
+					aria-label="Dictate (not in this tab)"
+					title="Dictation is not in this tab: say it to Voice OS, or use Chat"
 				>
 					<MicIcon />
 				</button>

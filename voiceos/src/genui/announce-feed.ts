@@ -6,6 +6,7 @@ import { createLogger } from '../log.js';
 import { isSetupRef, isTaskRef } from '../shared/machine-ref.js';
 import { readSessionLabel } from '../shared/machines.js';
 import type { Stamped, State } from '../shared/protocol.js';
+import { TOOL } from '../web/os/tools/names.js';
 import type { AnnouncePoster, GenuiNews, NewsPriority } from './announce-post.js';
 
 const log = createLogger('genui');
@@ -15,10 +16,6 @@ const PRIORITY: Record<Announcement['priority'], NewsPriority> = {
 	normal: 'normal',
 	low: 'low',
 };
-
-// The tab's views a toast opens: a task's session has its own view, every other session one.
-export const SESSION_VIEW = 'session';
-export const TASK_VIEW = 'task';
 
 export interface TurnNews {
 	ref: string;
@@ -48,7 +45,8 @@ export const toNews = (turn: TurnNews, announcement: Announcement): GenuiNews =>
 	id: turn.id,
 	text: announcement.text,
 	priority: PRIORITY[announcement.priority],
-	open: { tool: isTaskRef(turn.ref) ? TASK_VIEW : SESSION_VIEW, args: { ref: turn.ref } },
+	// The tab's views a toast opens: a task's session has its own view, every other session one.
+	open: { tool: isTaskRef(turn.ref) ? TOOL.task : TOOL.session, args: { ref: turn.ref } },
 });
 
 interface StartAnnounceFeedParams {

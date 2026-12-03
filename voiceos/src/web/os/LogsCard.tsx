@@ -1,11 +1,12 @@
 // One dev server's log beside its session, followed while open: a log grows without an event, so
 // it is read again every few seconds (skipped while a read is still on its way).
+import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
 import { useEffect, useState } from 'react';
 import { isErrorLine } from '../components/DevLogsDialog.js';
-import { serversRequest } from './adapt.js';
 import { isServerFailing } from './look.js';
-import { useOsActions } from './os-context.js';
+import { usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
+import type { LogsPaneData } from './tools/side-tools.js';
 import { useOsClient, useResource } from './use-os.js';
 
 const FOLLOW_MS = 2_000;
@@ -26,22 +27,19 @@ const numberLines = (lines: string[]): { key: string; line: string }[] => {
 };
 
 export const LogsCard = ({
-	workstream,
-	label,
-	server,
-}: {
-	workstream: string;
-	label: string;
-	server: string;
-}) => {
+	data,
+	fields,
+}: ToolViewProps<LogsPaneData, { workstream: string; server: string }>) => {
+	const { workstream, server } = fields;
+	const { label } = data;
 	const client = useOsClient();
-	const { act, setSide } = useOsActions();
+	const { run } = usePane();
 	const servers = useResource({ kind: 'servers', workstream });
 	const key = { kind: 'logs', workstream, server } as const;
 	const entry = useResource(key);
 	const [isFollowing, setIsFollowing] = useState(true);
 	const [isCopied, setIsCopied] = useState(false);
-	const listed = servers?.data?.servers ?? [];
+	const listed = servers?.data?.servers ?? data.servers.servers;
 	const shown = listed.find((each) => each.name === server);
 	const lines = entry?.data?.lines ?? [];
 
@@ -70,7 +68,7 @@ export const LogsCard = ({
 		<SideFrame
 			label={`${server} logs`}
 			isWide
-			back={{ label: 'Dev servers', go: () => setSide({ kind: 'servers' }) }}
+			back={{ label: 'Dev servers', go: () => run('servers') }}
 			title={
 				<>
 					{server}{' '}
@@ -93,13 +91,7 @@ export const LogsCard = ({
 						{isCopied ? 'Copied' : 'Copy'}
 					</button>
 					<span className="os-grow" />
-					<button
-						type="button"
-						className="btn sm"
-						onClick={() =>
-							void act(serversRequest(workstream, 'restart'), `Restarting ${label}'s dev servers`)
-						}
-					>
+					<button type="button" className="btn sm" onClick={() => run('restart')}>
 						Restart dev servers
 					</button>
 				</>
@@ -114,7 +106,7 @@ export const LogsCard = ({
 							role="tab"
 							className="os-tab"
 							aria-selected={each.name === server}
-							onClick={() => setSide({ kind: 'logs', server: each.name })}
+							onClick={() => each.name !== server && run(`logs:${each.name}`)}
 						>
 							<span className={`dot ${isServerFailing(each) ? 'needs' : 'good'}`} />
 							{each.name}

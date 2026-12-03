@@ -1,43 +1,50 @@
-// The workstream's open tasks beside its session: one opens in the big card; New task adds one.
-import { useState } from 'react';
-import { taskCreateRequest } from './adapt.js';
+// The workstream's open tasks beside its session: one opens in the big card; New task adds one. It
+// follows the tasks live and reports them.
+import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import { useEffect, useMemo, useState } from 'react';
 import { stateOfTask, toneOfTask } from './look.js';
-import { useOsActions, useOverview } from './os-context.js';
+import { useOverview, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
-import { usePending } from './use-pending.js';
+import { openTasksOf, type TasksPaneData } from './tools/side-tools.js';
 
-export const TasksCard = ({ workstream, label }: { workstream: string; label: string }) => {
+export const TasksCard = ({
+	data: loaded,
+	fields,
+	report,
+}: ToolViewProps<TasksPaneData, { workstream: string }>) => {
 	const overview = useOverview();
-	const { open, act } = useOsActions();
-	const pending = usePending();
+	const { run } = usePane();
 	const [title, setTitle] = useState<string | null>(null);
-	const tasks = overview.tasks.filter((task) => task.workstream === workstream && !task.isClosed);
+	const data = useMemo(
+		() =>
+			overview.isLoaded
+				? { ...loaded, tasks: openTasksOf(overview.tasks, fields.workstream) }
+				: loaded,
+		[loaded, overview, fields.workstream],
+	);
 
-	const create = async () => {
+	useEffect(() => {
+		report(data);
+	}, [data, report]);
+
+	const create = () => {
 		const words = title?.trim();
 
-		if (!words) {
-			return;
-		}
-
-		const result = await pending.run('create', () =>
-			act(taskCreateRequest(workstream, words), 'Task added'),
-		);
-
-		if (result?.ok) {
+		if (words) {
+			run('new_task', { title: words });
 			setTitle(null);
 		}
 	};
 
 	return (
-		<SideFrame label="Tasks" title="Tasks" sub={`${label} · opening one takes the big card`}>
-			{tasks.length === 0 && <div className="os-item c-dim">No open tasks.</div>}
-			{tasks.map((task) => (
+		<SideFrame label="Tasks" title="Tasks" sub={`${data.label} · opening one takes the big card`}>
+			{data.tasks.length === 0 && <div className="os-item c-dim">No open tasks.</div>}
+			{data.tasks.map((task) => (
 				<button
 					key={task.ref}
 					type="button"
 					className="os-row-btn"
-					onClick={() => open({ kind: 'session', ref: task.ref })}
+					onClick={() => run(`open:${task.ref}`)}
 				>
 					<span className={`dot ${toneOfTask(task)}`} />
 					<span className="os-row-text">
@@ -58,7 +65,7 @@ export const TasksCard = ({ workstream, label }: { workstream: string; label: st
 					className="os-item"
 					onSubmit={(event) => {
 						event.preventDefault();
-						void create();
+						create();
 					}}
 				>
 					<label className="os-field">
@@ -72,11 +79,7 @@ export const TasksCard = ({ workstream, label }: { workstream: string; label: st
 						/>
 					</label>
 					<div className="os-btns">
-						<button
-							type="submit"
-							className="btn sm primary"
-							disabled={!title.trim() || pending.isPending('create')}
-						>
+						<button type="submit" className="btn sm primary" disabled={!title.trim()}>
 							Add task
 						</button>
 						<button type="button" className="btn sm ghost" onClick={() => setTitle(null)}>

@@ -1,13 +1,16 @@
 // A list opened as the big card: every workstream's tasks, or every machine's sessions. A row opens
-// its session (a task not started starts first; an inactive workstream is activated first).
-import { activateRequest, taskRequest } from './adapt.js';
-import { groupSessions, groupTasks, type ListRow } from './lists.js';
-import { useOsActions, useOverview } from './os-context.js';
-import { usePending } from './use-pending.js';
+// its session; one not started starts (a task) or is activated (a workstream) first. It follows the
+// shared lists live and reports them.
+import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import { useEffect, useMemo } from 'react';
+import type { ListRow } from './lists.js';
+import { useOverview, usePane } from './os-context.js';
+import { type ListPaneData, toSessionsList, toTasksList } from './tools/list-tools.js';
+import { TOOL } from './tools/names.js';
 
 const TITLES = {
-	tasks: ['All tasks', 'every workstream, every machine · newest first'],
-	sessions: ['Sessions', 'each machine’s workstreams and plain sessions'],
+	[TOOL.allTasks]: ['All tasks', 'every workstream, every machine · newest first'],
+	[TOOL.sessions]: ['Sessions', 'each machine’s workstreams and plain sessions'],
 } as const;
 
 const ACTION_LABELS: Record<ListRow['action'], string> = {
@@ -16,28 +19,23 @@ const ACTION_LABELS: Record<ListRow['action'], string> = {
 	activate: 'Activate',
 };
 
-export const ListCard = ({ list }: { list: 'tasks' | 'sessions' }) => {
+const actionIdOf = (row: ListRow): string =>
+	row.action === 'open' ? `open:${row.id}` : `${row.action}:${row.id}`;
+
+export const ListCard = ({ data: loaded, report }: ToolViewProps<ListPaneData, object>) => {
 	const overview = useOverview();
-	const { open, act } = useOsActions();
-	const pending = usePending();
-	const groups =
-		list === 'tasks'
-			? groupTasks(overview.tasks, overview.machines)
-			: groupSessions({ ...overview });
-	const [title, sub] = TITLES[list];
+	const { tool, run } = usePane();
+	const isTasks = tool === TOOL.allTasks;
+	const data = useMemo(
+		() =>
+			overview.isLoaded ? (isTasks ? toTasksList(overview) : toSessionsList(overview)) : loaded,
+		[overview, isTasks, loaded],
+	);
+	const [title, sub] = TITLES[isTasks ? TOOL.allTasks : TOOL.sessions];
 
-	const run = (row: ListRow) =>
-		pending.run(row.id, async () => {
-			const ref = row.screen.ref;
-
-			if (row.action === 'start') {
-				await act(taskRequest(ref, 'start'));
-			} else if (row.action === 'activate') {
-				await act(activateRequest(ref));
-			}
-
-			open(row.screen);
-		});
+	useEffect(() => {
+		report(data);
+	}, [data, report]);
 
 	return (
 		<section className="os-card os-main os-screen" aria-label={title}>
@@ -48,13 +46,12 @@ export const ListCard = ({ list }: { list: 'tasks' | 'sessions' }) => {
 				</div>
 			</div>
 			<div className="os-list">
-				{!overview.isLoaded && <div className="os-empty">Loading…</div>}
-				{overview.isLoaded && groups.length === 0 && (
+				{data.groups.length === 0 && (
 					<div className="os-empty">
-						{list === 'tasks' ? 'No tasks yet.' : 'No sessions yet. Make a workstream in Set up.'}
+						{isTasks ? 'No tasks yet.' : 'No sessions yet. Make a workstream in Set up.'}
 					</div>
 				)}
-				{groups.map((group) => (
+				{data.groups.map((group) => (
 					<section key={group.head} className="os-group" aria-label={group.head}>
 						<div className="os-lbl">
 							{group.head}
@@ -68,12 +65,7 @@ export const ListCard = ({ list }: { list: 'tasks' | 'sessions' }) => {
 									<small>{row.sub}</small>
 								</span>
 								<span className={`os-row-state tone-${row.tone}`}>{row.state}</span>
-								<button
-									type="button"
-									className="btn sm"
-									disabled={pending.isPending(row.id)}
-									onClick={() => void run(row)}
-								>
+								<button type="button" className="btn sm" onClick={() => run(actionIdOf(row))}>
 									{ACTION_LABELS[row.action]}
 								</button>
 							</div>

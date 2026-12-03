@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { groupSessions, groupTasks, pickStart } from './lists.js';
+import { groupSessions, groupTasks } from './lists.js';
 import { MACHINES, summary, task } from './spec-fixtures.js';
 
 describe('groupTasks', () => {
@@ -46,15 +46,5 @@ describe('groupSessions', () => {
 			['This Mac', false, ['open', 'activate']],
 			['studio-mini', true, ['open']],
 		]);
-	});
-});
-
-describe('pickStart', () => {
-	it('what needs you first, else the first active workstream, else Sessions', () => {
-		expect(pickStart([], [summary('chat/x'), summary('a/main')])).toEqual({
-			kind: 'session',
-			ref: 'a/main',
-		});
-		expect(pickStart([], [])).toEqual({ kind: 'list', list: 'sessions' });
 	});
 });

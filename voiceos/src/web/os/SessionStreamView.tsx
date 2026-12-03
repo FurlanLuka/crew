@@ -12,7 +12,7 @@ import {
 import type { StreamItem } from '../../shared/protocol.js';
 import { SessionStream } from '../components/SessionStream.js';
 import { sessionPath, toPeerRun, toStreamItem, toStreamView } from './adapt.js';
-import { useOsActions } from './os-context.js';
+import { usePane } from './os-context.js';
 import { mergePages } from './pages.js';
 import { useOsClient, useResource } from './use-os.js';
 
@@ -45,7 +45,7 @@ interface SessionStreamViewProps {
 
 export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 	const client = useOsClient();
-	const { setSide } = useOsActions();
+	const { run } = usePane();
 	// Every line shown once Show earlier was used; null: the newest page alone.
 	const [kept, setKept] = useState<{ items: ApiStreamItem[]; before: string | null } | null>(null);
 	const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
@@ -117,14 +117,14 @@ export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 		if (item.kind === 'tool' && item.toolUseId && AGENT_TOOLS.has(item.name)) {
 			const id = item.toolUseId;
 
-			return () => setSide({ kind: 'runs', id });
+			return () => run('open_run', { id });
 		}
 
 		if (item.kind === 'session_ask' && item.peerRef && item.request === 'ask') {
 			const ref = item.peerRef;
 			const id = item.requestId;
 
-			return () => setSide({ kind: 'runs', id, ref });
+			return () => run('open_peer_run', { ref, id });
 		}
 
 		return null;
