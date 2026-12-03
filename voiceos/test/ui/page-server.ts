@@ -50,6 +50,8 @@ export interface PageServer {
 	crew: FakeCrew;
 	received: { message: ClientMessage; client: string }[];
 	effects: string[];
+	// The session ids the Voice OS tab posted, in order.
+	genuiSessions: string[];
 	// How long the cockpit's crew ls worktrees read takes: live it is a process, slower than the
 	// page's next message, so a test that depends on that order sets it.
 	latency: { worktreesMs: number };
@@ -61,13 +63,17 @@ export interface PageServer {
 interface StartPageServerOptions extends FakeCrewOptions {
 	store?: Store;
 	port?: number;
+	// The Voice OS tab's generative-ui session server; left out, the tab has no key.
+	genui?: { url: string; token: string };
 }
 
 export const startPageServer = ({
 	store = new Store(),
 	port = 0,
+	genui,
 	...crewOptions
 }: StartPageServerOptions = {}): PageServer => {
+	const genuiSessions: string[] = [];
 	const crew = createFakeCrew(crewOptions);
 	const received: PageServer['received'] = [];
 	const effects: string[] = [];
@@ -142,6 +148,10 @@ export const startPageServer = ({
 		onAudio: () => undefined,
 		readHealth: () => ({}),
 		runCrew: crew.runCrew,
+		genui: {
+			readConfig: () => genui ?? null,
+			setSessionId: (id) => genuiSessions.push(id),
+		},
 		attachFile: attachFileTo({
 			readState: () => store.state,
 			dispatch: (observation) => store.dispatch(observation),
@@ -164,6 +174,7 @@ export const startPageServer = ({
 		crew,
 		received,
 		effects,
+		genuiSessions,
 		latency,
 		url: (path = '/') => `${base}${path}`,
 		// The login redirects to /; the page then goes where it is sent.

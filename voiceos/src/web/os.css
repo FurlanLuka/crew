@@ -1048,3 +1048,7 @@
 .os-phone .os-confirm {
 	padding: 8px 16px;
 }
+/* A toast's Open and Undo take clicks; the stack around them lets clicks through. */
+.os-toast button {
+	pointer-events: auto;
+}

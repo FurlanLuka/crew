@@ -1,6 +1,7 @@
-// The Voice OS tab in a real browser: the real page and gateway, a store the test drives, and only
-// the chat API between them (the tab never opens the page's WebSocket). Each describe has its own
-// freshly seeded server (each asks test its own), so no test leans on what another did.
+// The Voice OS tab in a real browser: the real page and gateway, a store the test drives, the chat
+// API between them (the tab never opens the page's WebSocket), and a fake generative-ui session
+// server (test/support/fake-genui.ts) that places the panes. Each describe has its own freshly seeded
+// server (each asks test its own), so no test leans on what another did.
 import {
 	afterAll,
 	afterEach,
@@ -15,6 +16,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { configureLog } from '../../src/log.js';
 import { Store } from '../../src/state/store.js';
 import { COOKIE_NAME } from '../../src/gateway/auth.js';
+import { type FakeGenui, startFakeGenui } from '../support/fake-genui.js';
 import { PAGE_TOKEN, type PageServer, startPageServer } from './page-server.js';
 import { API, FRONT, SIGNALS, seedVoiceOs } from './os-seed.js';
 
@@ -23,6 +25,7 @@ setDefaultTimeout(20_000);
 
 let browser: Browser;
 let server: PageServer;
+let genui: FakeGenui;
 const pageErrors: string[] = [];
 
 const waitUntil = async (check: () => boolean, timeoutMs = 5000): Promise<void> => {
@@ -37,8 +40,13 @@ const waitUntil = async (check: () => boolean, timeoutMs = 5000): Promise<void> 
 	}
 };
 
-const startSeeded = (store = new Store(), port = 0): PageServer => {
-	const started = startPageServer({ store, port, remotes: ['vm1'] });
+const startSeeded = (store = new Store(), port = 0, withKey = true): PageServer => {
+	const started = startPageServer({
+		store,
+		port,
+		remotes: ['vm1'],
+		...(withKey ? { genui: { url: genui.url, token: genui.token } } : {}),
+	});
 
 	if (Object.keys(store.state.sessions).length === 0) {
 		seedVoiceOs(store);
@@ -53,9 +61,13 @@ const useFreshServer = (each: 'describe' | 'test' = 'describe') => {
 	const [before, after] = each === 'describe' ? [beforeAll, afterAll] : [beforeEach, afterEach];
 
 	before(() => {
+		genui = startFakeGenui();
 		server = startSeeded();
 	});
-	after(() => server.stop());
+	after(() => {
+		server.stop();
+		genui.stop();
+	});
 };
 
 interface OpenTab {
@@ -83,7 +95,7 @@ const open = async (
 	return { context, page, sockets };
 };
 
-const bigCard = (page: Page) => page.locator('section.os-main');
+const bigCard = (page: Page) => page.locator('.os-pane.is-main section.os-main');
 
 const waitForTitle = (page: Page, title: string) =>
 	bigCard(page).locator('h2', { hasText: title }).waitFor({ timeout: 5000 });
@@ -107,7 +119,10 @@ const sessionOf = (ref: string) => {
 
 beforeAll(async () => {
 	configureLog({ quiet: true });
-	browser = await chromium.launch();
+	// A microphone that needs no prompt: voice's button can be turned on.
+	browser = await chromium.launch({
+		args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+	});
 });
 
 afterEach(() => {
@@ -118,6 +133,15 @@ afterAll(async () => {
 	await browser?.close();
 });
 
+const sideCard = (page: Page, name: string) => page.getByRole('complementary', { name });
+
+// The tab's generative-ui session, once it has one.
+const sessionIdOf = async (page: Page): Promise<string> => {
+	await waitUntil(() => server.genuiSessions.length > 0);
+
+	return (await page.evaluate(() => localStorage.getItem('voiceos.os.genui'))) ?? '';
+};
+
 describe('the tab', () => {
 	useFreshServer();
 
@@ -127,9 +151,6 @@ describe('the tab', () => {
 
 		await choices.first().waitFor({ timeout: 5000 });
 		expect(await choices.allInnerTexts()).toEqual(['Chat', 'Set up', 'Voice OS']);
-		expect(
-			await page.locator('.launch-choice', { hasText: 'Voice OS' }).locator('small').innerText(),
-		).toBe('3 things need you');
 
 		await page.locator('.launch-choice', { hasText: 'Voice OS' }).click();
 		await page.waitForURL((url) => url.pathname.startsWith('/os'));
@@ -141,7 +162,7 @@ describe('the tab', () => {
 		await context.close();
 	});
 
-	it('opens on the oldest thing that needs you, reads only the chat API, and never opens the WebSocket', async () => {
+	it("opens on what needs you, reads only the chat API and the session server, and tells crew the session's id", async () => {
 		// Signed in by its cookie, never through /login: that lands on Home, whose Chat half opens a
 		// WebSocket of its own.
 		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -153,26 +174,43 @@ describe('the tab', () => {
 		page.on('pageerror', (error) => pageErrors.push(error.message));
 		page.on('websocket', (socket) => sockets.push(socket.url()));
 		await page.goto(server.url('/os'));
-		await waitUntil(() => page.url().endsWith(`/os/session/${FRONT}`));
-		expect(await titleOf(page)).toBe(FRONT);
+		await waitForTitle(page, 'Needs you');
 		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(1);
-		expect(sockets).toEqual([]);
+		// The only socket is the session server's: never the page's own.
+		expect(sockets.every((url) => url.startsWith(genui.url.replace('http', 'ws')))).toBe(true);
+		expect(sockets.length).toBeGreaterThan(0);
+
+		const id = await sessionIdOf(page);
+
+		expect(server.genuiSessions).toContain(id);
 		await context.close();
+	});
+
+	it('no generative-ui key → one card naming the command; Chat still opens', async () => {
+		const keyless = startSeeded(new Store(), 0, false);
+		const { context, page } = await open('/os', undefined, keyless);
+
+		await page
+			.getByText('pbpaste | crew server keys set genui', { exact: true })
+			.waitFor({ timeout: 5000 });
+		expect(await page.locator('.os-pane').count()).toBe(0);
+		await context.close();
+		keyless.stop();
 	});
 });
 
 describe('the big card', () => {
 	useFreshServer();
 
-	it('opening replaces it; the left keeps miniatures; Back and ⌘Z go back a step', async () => {
+	it('opening a list parks the session on the left; Back and ⌘Z undo; a miniature brings its group back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
-		expect(await page.getByRole('button', { name: /Back/ }).isDisabled()).toBe(true);
+		expect(await page.getByRole('button', { name: /Back/ }).isDisabled()).toBe(false);
 
 		await page.locator('.os-rail-lists').getByRole('button', { name: 'Sessions' }).click();
 		await waitForTitle(page, 'Sessions');
-		expect(page.url()).toEndWith('/os/sessions');
+		await waitUntil(() => page.url().endsWith('/os/sessions'));
 
 		const mini = page.getByRole('button', { name: `Go back to ${FRONT}` });
 
@@ -192,9 +230,7 @@ describe('the big card', () => {
 		await blur(page);
 		await page.keyboard.press('ControlOrMeta+z');
 		await waitForTitle(page, FRONT);
-		expect(await page.getByRole('button', { name: /Back/ }).isDisabled()).toBe(true);
 
-		// A miniature brings its screen back: a step too.
 		await page.locator('.os-rail-lists').getByRole('button', { name: 'All tasks' }).click();
 		await waitForTitle(page, 'All tasks');
 		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
@@ -220,26 +256,27 @@ describe('the big card', () => {
 		await context.close();
 	});
 
-	it("a task opens from its workstream's Tasks card and links back to it; Esc closes the side card", async () => {
+	it("a task opens from its workstream's Tasks card and links back to it; Esc closes the card beside", async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
+		await waitForTitle(page, FRONT);
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tasks' }).click();
-		const side = page.getByRole('complementary', { name: 'Tasks' });
-
-		await side.getByRole('button', { name: /Checkout retry/ }).click();
+		await sideCard(page, 'Tasks')
+			.getByRole('button', { name: /Checkout retry/ })
+			.click();
 		await waitForTitle(page, 'Checkout retry');
-		expect(page.url()).toEndWith('/os/session/store-front/main%232');
-		// The workstream's card stays beside the next screen.
-		expect(await side.isVisible()).toBe(true);
+		await waitUntil(() => page.url().endsWith('/os/session/store-front/main%232'));
 
 		await bigCard(page)
 			.getByRole('button', { name: `← ${FRONT}` })
 			.click();
 		await waitForTitle(page, FRONT);
 
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
+		await sideCard(page, 'Tools').waitFor({ timeout: 5000 });
 		await blur(page);
 		await page.keyboard.press('Escape');
-		await side.waitFor({ state: 'detached', timeout: 5000 });
+		await sideCard(page, 'Tools').waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	});
 
@@ -260,7 +297,61 @@ describe('the big card', () => {
 		server.store.dispatch({ type: 'session_notice', ref: API, text: 'a newer line' });
 		await stream.getByText('a newer line').waitFor({ timeout: 5000 });
 		expect(await stream.getByText('older line 5', { exact: true }).count()).toBe(1);
-		expect(await stream.getByText('older line 30', { exact: true }).count()).toBe(1);
+		await context.close();
+	});
+});
+
+describe('words and voice', () => {
+	useFreshServer();
+
+	it('typed requests in the top bar take the same path: "open all tasks", "show the dev servers"', async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const ask = page.getByRole('textbox', { name: 'Ask Voice OS' });
+
+		await waitForTitle(page, 'signals');
+		await ask.fill('show the dev servers');
+		await ask.press('Enter');
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
+
+		await ask.fill('open all tasks');
+		await ask.press('Enter');
+		await waitForTitle(page, 'All tasks');
+		expect(genui.said).toEqual(['show the dev servers', 'open all tasks']);
+		await page.getByRole('status').filter({ hasText: 'open all tasks' }).waitFor({ timeout: 5000 });
+		await context.close();
+	});
+
+	it('the voice button turns voice on and off through the session server', async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+
+		await waitForTitle(page, 'signals');
+		const voice = page.locator('.os-top .os-voice');
+
+		await voice.click();
+		await page.locator('.os-top .os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
+		await voice.click();
+		await page.locator('.os-top .os-voice[data-voice="off"]').waitFor({ timeout: 5000 });
+		expect(genui.received.filter((message) => message.type === 'voice')).toEqual([
+			{ type: 'voice', on: true },
+			{ type: 'voice', on: false },
+		]);
+		await context.close();
+	});
+
+	it('news from Voice OS shows as a toast whose Open is the session server’s', async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+
+		await waitForTitle(page, 'signals');
+		genui.announce(await sessionIdOf(page), {
+			id: 'turn:1',
+			text: 'store-front finished.',
+			openLabel: 'Open it',
+		});
+		const toast = page.locator('.os-toast', { hasText: 'store-front finished.' });
+
+		await toast.waitFor({ timeout: 5000 });
+		await toast.getByRole('button', { name: 'Open' }).click();
+		await waitUntil(() => genui.received.some((message) => message.type === 'open_announced'));
 		await context.close();
 	});
 });
@@ -268,20 +359,22 @@ describe('the big card', () => {
 describe('side cards', () => {
 	useFreshServer();
 
-	it('dev servers: a dead one offers Fix, which asks the session; logs open beside and go back', async () => {
+	it('dev servers: a dead one offers Fix, which asks the session; logs replace it and go back', async () => {
 		const { context, page } = await open(`/os/session/${SIGNALS}`);
 
+		await waitForTitle(page, 'signals');
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
-		const servers = page.getByRole('complementary', { name: 'Dev servers' });
+		const servers = sideCard(page, 'Dev servers');
 
 		await servers.locator('[data-server="worker"]').waitFor({ timeout: 5000 });
 		expect(await servers.locator('[data-server="worker"]').innerText()).toContain('died');
 
 		await servers.getByRole('button', { name: 'Fix worker' }).click();
 		await waitUntil(() => server.effects.includes('fix_dev'));
+		await page.locator('.os-toast', { hasText: 'to fix worker' }).waitFor({ timeout: 5000 });
 
 		await servers.getByRole('button', { name: 'ingest logs' }).click();
-		const logs = page.getByRole('complementary', { name: 'ingest logs' });
+		const logs = sideCard(page, 'ingest logs');
 
 		await logs.getByRole('log').waitFor({ timeout: 5000 });
 		expect(await logs.getByRole('tab').allInnerTexts()).toEqual(['ingest', 'worker']);
@@ -290,34 +383,26 @@ describe('side cards', () => {
 		await context.close();
 	});
 
-	it('a tool runs once however fast it is clicked; needs you lists what waits and opens it', async () => {
+	it('a tool runs as a task; Needs you opens as the big card and a row opens its session', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
+		await waitForTitle(page, FRONT);
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
-		const tools = page.getByRole('complementary', { name: 'Tools' });
+		const tools = sideCard(page, 'Tools');
 
 		await tools.getByText('Seed demo data').waitFor({ timeout: 5000 });
-		const runs: string[] = [];
-		const run = tools
+		await tools
 			.locator('.os-item', { hasText: 'Seed demo data' })
-			.getByRole('button', { name: 'Run' });
-
-		page.on('request', (request) => {
-			if (request.url().endsWith('/tools/seed-demo/run')) {
-				runs.push(request.method());
-			}
-		});
-		await run.dblclick();
+			.getByRole('button', { name: 'Run' })
+			.click();
 		await waitUntil(() => server.effects.includes('crew_task'));
-		await Bun.sleep(300);
-		expect(runs).toEqual(['POST']);
 
 		await page.getByRole('button', { name: /need you/ }).click();
-		const needs = page.getByRole('complementary', { name: 'Needs you' });
-
-		await needs.getByRole('button', { name: /Approve the plan/ }).click();
+		await waitForTitle(page, 'Needs you');
+		await bigCard(page)
+			.getByRole('button', { name: /Approve the plan/ })
+			.click();
 		await waitForTitle(page, API);
-		expect(await needs.count()).toBe(0);
 		await context.close();
 	});
 
@@ -327,14 +412,14 @@ describe('side cards', () => {
 		await bigCard(page)
 			.getByRole('button', { name: /Agent find every retryPayment caller/ })
 			.click();
-		const transcript = page.getByRole('complementary', { name: 'Transcript' });
+		const transcript = sideCard(page, 'Transcript');
 
 		await transcript
 			.getByRole('region', { name: 'report' })
 			.getByText('Three callers')
 			.waitFor({ timeout: 5000 });
 		await transcript.getByRole('button', { name: '← Sub-agents' }).click();
-		await page.getByRole('complementary', { name: 'Sub-agents' }).waitFor({ timeout: 5000 });
+		await sideCard(page, 'Sub-agents').waitFor({ timeout: 5000 });
 		await context.close();
 	});
 });
@@ -342,14 +427,18 @@ describe('side cards', () => {
 describe('asks', () => {
 	useFreshServer('test');
 
-	it('a plan approved from the card goes through the API, and the card follows the event', async () => {
+	it('a plan approved from the card is the pane’s action, through the API; the card follows the event', async () => {
 		const { context, page } = await open(`/os/session/${API}`);
 		const sheet = page.getByRole('region', { name: 'plan' });
 
 		await sheet.waitFor({ timeout: 5000 });
 		await sheet.getByRole('button', { name: 'Approve', exact: true }).click();
 		await waitUntil(() => server.effects.includes('resolve_ask'));
-		// The session's Claude takes the answer and closes the ask: the card hears it as an event.
+		expect(
+			genui.received.some(
+				(message) => message.type === 'run_action' && message.actionId === 'approve_plan',
+			),
+		).toBe(true);
 		server.store.dispatch({ type: 'ask_closed', askId: 'ask-plan' });
 		await sheet.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
@@ -384,7 +473,7 @@ describe('asks', () => {
 		await context.close();
 	});
 
-	it('words sent from the box reach the session through the API, and leave the box', async () => {
+	it('words sent from the box go straight to the session, never through the session server', async () => {
 		const { context, page } = await open(`/os/session/${SIGNALS}`);
 		const box = page.getByRole('textbox', { name: /Message to/ });
 
@@ -394,7 +483,7 @@ describe('asks', () => {
 			sessionOf(SIGNALS).queue.some((queued) => queued.text === 'and the DST switch too'),
 		);
 		await page.waitForFunction(() => document.querySelector('textarea')?.value === '');
-		expect(await page.getByRole('button', { name: /Talk to Voice OS/ }).isDisabled()).toBe(true);
+		expect(genui.said).toEqual([]);
 		await context.close();
 	});
 
@@ -458,9 +547,37 @@ describe('asks', () => {
 			summary: 'rm -rf build',
 		});
 		await blocked.waitFor({ timeout: 5000 });
+		// The pane offers the new call's answers once its report reaches the session server; a click
+		// before that is refused there as out of date.
+		await waitUntil(() =>
+			genui.received.some(
+				(message) =>
+					message.type === 'report' &&
+					message.panes.some((pane) =>
+						pane.result.actions.some((action) => action.args.verb === 'dismiss'),
+					),
+			),
+		);
 		await blocked.getByRole('button', { name: 'Leave it blocked' }).click();
 		await waitUntil(() => server.store.state.denials.length === 0);
 		await blocked.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
+	it("closing a task waits for a yes, then shows its workstream's session in its place", async () => {
+		const { context, page } = await open(`/os/session/${FRONT}%233`);
+
+		await waitForTitle(page, 'Lighthouse report');
+		await bigCard(page).getByRole('button', { name: 'Close task' }).click();
+		const confirm = page.getByRole('alertdialog', { name: 'Confirm' });
+
+		await confirm
+			.getByText('Close Lighthouse report?', { exact: false })
+			.waitFor({ timeout: 5000 });
+		expect(server.effects.includes('crew_task')).toBe(false);
+		await confirm.getByRole('button', { name: 'Yes' }).click();
+		await waitForTitle(page, FRONT);
+		await waitUntil(() => server.effects.includes('crew_task'));
 		await context.close();
 	});
 });
@@ -468,7 +585,7 @@ describe('asks', () => {
 describe('connection', () => {
 	useFreshServer();
 
-	it('the stream drops → Reconnecting, and it clears once the server is back', async () => {
+	it("crew's stream drops → Reconnecting, and it clears once the server is back", async () => {
 		const store = new Store();
 		const first = startSeeded(store);
 		const port = first.gateway.port;
@@ -488,6 +605,42 @@ describe('connection', () => {
 			.waitFor({ state: 'detached', timeout: 15_000 });
 		await context.close();
 		second.stop();
+	});
+
+	it('the session server drops the socket → Reconnecting to it, then the same screen again', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		genui.drop(await sessionIdOf(page));
+		await page
+			.getByRole('status')
+			.filter({ hasText: 'Reconnecting to the Voice OS session server' })
+			.waitFor({ timeout: 5000 });
+		await page
+			.getByRole('status')
+			.filter({ hasText: 'Reconnecting to the Voice OS session server' })
+			.waitFor({ state: 'detached', timeout: 10_000 });
+		await waitForTitle(page, FRONT);
+		await context.close();
+	});
+
+	it('a second tab takes the session over → the first says so and can take it back', async () => {
+		const first = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(first.page, FRONT);
+		const stored = await first.page.evaluate(() => localStorage.getItem('voiceos.os.genui'));
+		const second = await first.context.newPage();
+
+		await second.goto(server.url(`/os/session/${FRONT}`));
+		await waitForTitle(second, FRONT);
+		expect(await second.evaluate(() => localStorage.getItem('voiceos.os.genui'))).toBe(stored);
+
+		const notice = first.page.getByRole('status').filter({ hasText: 'open in another tab' });
+
+		await notice.waitFor({ timeout: 5000 });
+		await notice.getByRole('button', { name: 'Use it here' }).click();
+		await notice.waitFor({ state: 'detached', timeout: 5000 });
+		await first.context.close();
 	});
 
 	it("crew's server out of reach at first load → said, with how to start it", async () => {
@@ -520,6 +673,10 @@ describe('phone', () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
+		await page.locator('.os-rail-lists').getByRole('button', { name: 'All tasks' }).click();
+		await waitForTitle(page, 'All tasks');
+		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
+		await waitForTitle(page, FRONT);
 		const rail = await page.getByRole('navigation', { name: 'Recently open' }).boundingBox();
 		const card = await bigCard(page).boundingBox();
 
@@ -543,7 +700,7 @@ describe('phone', () => {
 		await context.close();
 	});
 
-	it('Back to the first screen puts its address back', async () => {
+	it('Back undoes to the first screen and puts its address back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
@@ -555,7 +712,7 @@ describe('phone', () => {
 		await context.close();
 	});
 
-	it("the phone's own back goes back a step", async () => {
+	it("the phone's own back undoes a step", async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);

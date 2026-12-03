@@ -16,15 +16,22 @@ export const ServersCard = ({
 }: ToolViewProps<ServersPaneData, { workstream: string }>) => {
 	const { run } = usePane();
 	const entry = useResource({ kind: 'servers', workstream: fields.workstream });
-	const live = entry?.data ?? loaded.servers;
-	const data = useMemo(() => ({ ...loaded, servers: live }), [loaded, live]);
-	const { label } = data;
+	const { label } = loaded;
+	// Only what it follows live is reported: a report becomes the pane's data, so one built from that
+	// data would report itself again.
+	const fresh = useMemo(
+		() => (entry?.data ? { label, servers: entry.data } : null),
+		[label, entry?.data],
+	);
+	const live = fresh?.servers ?? loaded.servers;
 	const servers = live.servers;
 	const isBusy = live.isStarting;
 
 	useEffect(() => {
-		report(data);
-	}, [data, report]);
+		if (fresh) {
+			report(fresh);
+		}
+	}, [fresh, report]);
 
 	return (
 		<SideFrame

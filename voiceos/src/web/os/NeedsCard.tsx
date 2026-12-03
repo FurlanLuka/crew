@@ -8,14 +8,16 @@ import { type NeedsPaneData, toNeedsList } from './tools/list-tools.js';
 export const NeedsCard = ({ data: loaded, report }: ToolViewProps<NeedsPaneData, object>) => {
 	const overview = useOverview();
 	const { run } = usePane();
-	const data = useMemo(
-		() => (overview.isLoaded ? toNeedsList(overview) : loaded),
-		[overview, loaded],
-	);
+	// Only what it follows live is reported: a report becomes the pane's data, so one built from that
+	// data would report itself again.
+	const fresh = useMemo(() => (overview.isLoaded ? toNeedsList(overview) : null), [overview]);
+	const data = fresh ?? loaded;
 
 	useEffect(() => {
-		report(data);
-	}, [data, report]);
+		if (fresh) {
+			report(fresh);
+		}
+	}, [fresh, report]);
 
 	return (
 		<section className="os-card os-main os-screen" aria-label="Needs you">

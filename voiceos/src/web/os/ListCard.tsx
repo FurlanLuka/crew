@@ -26,16 +26,20 @@ export const ListCard = ({ data: loaded, report }: ToolViewProps<ListPaneData, o
 	const overview = useOverview();
 	const { tool, run } = usePane();
 	const isTasks = tool === TOOL.allTasks;
-	const data = useMemo(
-		() =>
-			overview.isLoaded ? (isTasks ? toTasksList(overview) : toSessionsList(overview)) : loaded,
-		[overview, isTasks, loaded],
+	// Only what it follows live is reported: a report becomes the pane's data, so one built from that
+	// data would report itself again.
+	const fresh = useMemo(
+		() => (overview.isLoaded ? (isTasks ? toTasksList(overview) : toSessionsList(overview)) : null),
+		[overview, isTasks],
 	);
+	const data = fresh ?? loaded;
 	const [title, sub] = TITLES[isTasks ? TOOL.allTasks : TOOL.sessions];
 
 	useEffect(() => {
-		report(data);
-	}, [data, report]);
+		if (fresh) {
+			report(fresh);
+		}
+	}, [fresh, report]);
 
 	return (
 		<section className="os-card os-main os-screen" aria-label={title}>

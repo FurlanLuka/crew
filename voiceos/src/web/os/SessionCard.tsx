@@ -198,18 +198,22 @@ export const SessionCard = ({
 	const overview = useOverview();
 	const entry = useResource({ kind: 'session', ref: fields.ref });
 	const dispatch = usePaneDispatch();
-	const live = entry?.data ?? loaded.session;
-	const data = useMemo(
+	// Only what it follows live is reported: a report becomes the pane's data, so one built from that
+	// data would report itself again.
+	const fresh = useMemo(
 		() =>
-			overview.isLoaded && !overview.error
-				? toSessionPaneData(live, overview)
-				: { ...loaded, session: live },
-		[live, overview, loaded],
+			entry?.data && overview.isLoaded && !overview.error
+				? toSessionPaneData(entry.data, overview)
+				: null,
+		[entry?.data, overview],
 	);
+	const data = fresh ?? loaded;
 
 	useEffect(() => {
-		report(data);
-	}, [data, report]);
+		if (fresh) {
+			report(fresh);
+		}
+	}, [fresh, report]);
 
 	const title = titleOf(data);
 

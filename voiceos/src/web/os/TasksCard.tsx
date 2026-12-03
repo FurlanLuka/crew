@@ -15,17 +15,21 @@ export const TasksCard = ({
 	const overview = useOverview();
 	const { run } = usePane();
 	const [title, setTitle] = useState<string | null>(null);
-	const data = useMemo(
+	const { label } = loaded;
+	// Only what it follows live is reported: a report becomes the pane's data, so one built from that
+	// data would report itself again.
+	const fresh = useMemo(
 		() =>
-			overview.isLoaded
-				? { ...loaded, tasks: openTasksOf(overview.tasks, fields.workstream) }
-				: loaded,
-		[loaded, overview, fields.workstream],
+			overview.isLoaded ? { label, tasks: openTasksOf(overview.tasks, fields.workstream) } : null,
+		[label, overview, fields.workstream],
 	);
+	const data = fresh ?? loaded;
 
 	useEffect(() => {
-		report(data);
-	}, [data, report]);
+		if (fresh) {
+			report(fresh);
+		}
+	}, [fresh, report]);
 
 	const create = () => {
 		const words = title?.trim();

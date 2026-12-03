@@ -78,7 +78,16 @@ const useGenuiConfig = (client: OsClient): GenuiState => {
 				setState(
 					code === 'GENUI_OFF'
 						? { status: 'off' }
-						: { status: 'error', message: error instanceof Error ? error.message : 'not read' },
+						: {
+								status: 'error',
+								// A read that never reached crew's server has no code of its own.
+								message:
+									code === undefined
+										? "Can't reach crew's server. Run crew in a terminal."
+										: error instanceof Error
+											? error.message
+											: 'not read',
+							},
 				);
 			},
 		);
@@ -260,7 +269,10 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 					aria-label="Loading"
 					aria-busy={genui.status === 'loading'}
 				>
-					<div className={`os-empty ${genui.status === 'error' ? 'c-crit' : ''}`} role="status">
+					<div
+						className={`os-empty ${genui.status === 'error' ? 'c-crit' : ''}`}
+						role={genui.status === 'error' ? 'alert' : 'status'}
+					>
 						{genui.status === 'error' ? genui.message : 'Loading…'}
 					</div>
 				</section>
@@ -529,7 +541,7 @@ const OsLayout = ({ initial, onHome, toasts }: OsLayoutProps) => {
 };
 
 const CONNECTION_WORDS = {
-	reconnecting: 'Reconnecting to Voice OS… what you see may be out of date.',
+	reconnecting: 'Reconnecting to the Voice OS session server…',
 	replaced: 'Voice OS is open in another tab or device.',
 	outdated: 'Voice OS was updated: reload the page.',
 } as const;
@@ -542,6 +554,17 @@ interface ConnectionLineProps {
 
 const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLineProps) => {
 	const genui = useSessionClient();
+	const crewStatus = useConnectionStatus();
+
+	// crew's own stream first: without it what the cards show may be old, whatever the session server says.
+	if (crewStatus === 'reconnecting') {
+		return (
+			<div className="os-conn" role="status">
+				<span className="dot running" /> Reconnecting to crew's server… what you see may be out of
+				date.
+			</div>
+		);
+	}
 
 	if (connection === 'connecting') {
 		return isSlow ? (
