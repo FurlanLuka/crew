@@ -48,7 +48,8 @@
 	color: var(--label);
 }
 .os-brand span {
-	margin-left: 4px;
+	/* With the space before it, the board's 12px between the two words. */
+	margin-left: 9px;
 	font-weight: 400;
 	color: var(--label-3);
 }
@@ -112,13 +113,14 @@
 		transform: translateY(10px) scale(0.99);
 	}
 }
+/* The board's widths are content boxes inside a 1px border. */
 .os-side {
-	width: 400px;
+	width: 402px;
 	flex: none;
 	animation: os-side-in 0.45s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 .os-side.wide {
-	width: 560px;
+	width: 562px;
 }
 @keyframes os-side-in {
 	from {
@@ -160,6 +162,11 @@
 	gap: 8px;
 	font: 600 15.5px var(--sys);
 }
+/* "web · running": the board's one space between the name and its state, not the title's gap. */
+.os-card-head h3 .os-log-state {
+	margin-left: -4px;
+	font-weight: 500;
+}
 .os-sub {
 	margin: 2px 0 0;
 	font-size: 12.5px;
@@ -173,14 +180,14 @@
 	flex-wrap: wrap;
 	justify-content: flex-end;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
 }
-.os-stop {
+.os .btn.os-stop {
 	color: var(--crit-text);
 }
 .os-pane-btns {
 	display: flex;
-	gap: 8px;
+	gap: 10px;
 }
 .os-pane-btn {
 	display: inline-flex;
@@ -286,7 +293,8 @@
 .os-box {
 	flex: 1;
 	min-width: 0;
-	padding: 6px 4px;
+	/* The board's box is an inline textarea on a 1.5 line, which leaves room under the words. */
+	padding: 6px 4px 11px;
 }
 .os-box textarea {
 	display: block;
@@ -396,7 +404,8 @@
 	display: flex;
 	align-items: center;
 	gap: 14px;
-	min-height: 56px;
+	/* The board's 56px is its content box, inside 12px of padding. */
+	min-height: 80px;
 	padding: 12px 14px;
 	border-radius: 14px;
 }
@@ -476,6 +485,12 @@
 	font-size: 13.5px;
 	font-weight: 600;
 }
+.os-item small.os-mono {
+	font-size: 11.5px;
+}
+.os-item small.c-dim {
+	color: rgba(235, 240, 245, 0.55);
+}
 .os-row {
 	display: flex;
 	align-items: center;
@@ -509,6 +524,8 @@
 }
 .os-row-btn .os-row-text small {
 	font-size: 11.5px;
+	/* The board's small sits on its row's 13px line. */
+	line-height: 19.5px;
 	color: var(--label-3);
 }
 .os-row-btn .os-row-state {
@@ -794,6 +811,11 @@
 }
 .os-phone .os-brand {
 	padding-left: 10px;
+}
+/* The phone board's wordmark is one bold line: "crew" and a dimmed "Voice OS". */
+.os-phone .os-brand span {
+	margin-left: 0;
+	font-weight: 600;
 }
 .os-phone .os-icon-btn svg {
 	width: 20px;

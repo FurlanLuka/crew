@@ -72,7 +72,9 @@ export const LogsCard = ({
 			title={
 				<>
 					{server}{' '}
-					<span className={shown && isServerFailing(shown) ? 'c-crit' : 'c-good'}>
+					<span
+						className={`os-log-state ${shown && isServerFailing(shown) ? 'c-crit' : 'c-good'}`}
+					>
 						· {shown?.state ?? 'stopped'}
 					</span>
 				</>

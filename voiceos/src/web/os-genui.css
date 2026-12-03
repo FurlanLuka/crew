@@ -96,6 +96,10 @@
 	text-align: left;
 	cursor: pointer;
 }
+/* The board's card is its own stream line, 10px under the words; here it shares their item. */
+.os .stream-item > .line + .task-card {
+	margin-top: 8px;
+}
 .os .task-card:hover {
 	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
@@ -123,6 +127,21 @@
 }
 .os .sh-foot .sh-btns {
 	margin-left: 0;
+}
+/* The board's sheet buttons are its plain pills, not the page's squarer sheet buttons. */
+.os .sheet .btn:not(.sh-x) {
+	min-height: 30px;
+	border-radius: 18px;
+	font-size: 13px;
+}
+.os .sheet .btn code {
+	font-size: 12px;
+}
+.os .sh-option .l b {
+	font-weight: 700;
+}
+.os .btw {
+	max-width: 784px;
 }
 .os .btn.deny {
 	background: rgba(255, 255, 255, 0.08);
@@ -166,7 +185,7 @@
 	border: 0;
 	background: transparent;
 	color: rgba(235, 240, 245, 0.5);
-	font: 11.5px var(--mono);
+	font: 11.5px / 1.5 var(--mono);
 }
 .os-voice {
 	transition:
