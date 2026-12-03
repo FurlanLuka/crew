@@ -4,9 +4,10 @@
 import { createWorkspace, type Workspace } from '@furlanluka/gen-ui-react/create-workspace';
 import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
 import { WorkspaceProvider } from '@furlanluka/gen-ui-react/WorkspaceProvider';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { ApiGenuiConfig } from '../../api/schema.js';
 import type { OsClient } from './client.js';
+import { retryDelay } from './connection.js';
 import type { Screen } from './nav.js';
 import { rootsFor, TOOLS } from './tools/registry.js';
 import { useConnectionStatus, useOsClient } from './use-os.js';
@@ -14,7 +15,16 @@ import { useConnectionStatus, useOsClient } from './use-os.js';
 // One workspace per browser for this tab: the session server keeps it across reloads.
 const STORAGE_KEY = 'voiceos.os.genui';
 
-let made: { key: string; client: OsClient; workspace: Workspace<OsClient> } | null = null;
+let made: {
+	key: string;
+	client: OsClient;
+	workspace: Workspace<OsClient>;
+	address: string | null;
+} | null = null;
+
+// The session its address root opens, fixed when the workspace was made: a later visit at another
+// address opens that one another way (OsTab).
+export const addressRootRef = (): string | null => made?.address ?? null;
 
 // The roots are fixed when it is made: where it first starts adds the address's. A later visit finds
 // the session as it left it, so it never needs another.
@@ -40,7 +50,7 @@ const workspaceFor = (
 		storageKey: STORAGE_KEY,
 	});
 
-	made = { key, client, workspace };
+	made = { key, client, workspace, address: start.kind === 'session' ? start.ref : null };
 	void workspace.client.start();
 
 	return workspace;
@@ -48,34 +58,49 @@ const workspaceFor = (
 
 // Voice OS posts news for the tab's session: it is told the id whenever it changes, and again when
 // crew's stream comes back (crew's server may have restarted and forgotten it). Only a post it took
-// counts as told.
+// counts as told; one refused or lost is tried again, a little later each time.
 const SessionIdPost = () => {
 	const genui = useSessionClient();
 	const { connection } = useWorkspace();
 	const osClient = useOsClient();
 	const crewStatus = useConnectionStatus();
-	const posted = useRef<string | null>(null);
+	// Read while rendering: the id changes with the connection, and the effect follows it.
+	const sessionId = connection === 'open' ? genui.sessionId : null;
+	const told = useRef<string | null>(null);
+	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
 		if (crewStatus !== 'open') {
-			posted.current = null;
+			told.current = null;
 		}
 	}, [crewStatus]);
 
 	useEffect(() => {
-		const id = genui.sessionId;
-
-		if (connection !== 'open' || crewStatus !== 'open' || !id || id === posted.current) {
+		if (crewStatus !== 'open' || !sessionId || sessionId === told.current) {
 			return;
 		}
 
-		posted.current = id;
-		void osClient.act('POST', '/genui/session', { sessionId: id }).then((result) => {
-			if (!result.ok && posted.current === id) {
-				posted.current = null;
+		let isAlive = true;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+
+		void osClient.act('POST', '/genui/session', { sessionId }).then((result) => {
+			if (!isAlive) {
+				return;
+			}
+
+			if (result.ok) {
+				told.current = sessionId;
+				setAttempt(0);
+			} else {
+				timer = setTimeout(() => setAttempt((count) => count + 1), retryDelay(attempt));
 			}
 		});
-	}, [connection, crewStatus, genui, osClient]);
+
+		return () => {
+			isAlive = false;
+			clearTimeout(timer);
+		};
+	}, [crewStatus, sessionId, osClient, attempt]);
 
 	return null;
 };

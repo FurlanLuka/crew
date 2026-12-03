@@ -183,6 +183,7 @@ const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 						{ question: open.question },
 						{
 							params: {
+								shownQuestion: param.text('Leave empty'),
 								answer: param.text(
 									`The answer to "${open.question}": ${open.options.map((option) => option.label).join(', ')}, or your own words`,
 								),
@@ -276,11 +277,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				suggest: false,
 			},
 		),
-		action('open_task', `Open a task ${label} started`, taskView, {
-			placement: 'new',
-			params: { ref: param.text('The task') },
-			suggest: false,
-		}),
+		...openByRefActions(),
 		action('send', `Send a message to ${label}`, sendWords.with({ ref, label }), {
 			params: { text: param.text('The words for the session', { verbatim: true }) },
 		}),
@@ -392,3 +389,24 @@ export const taskView = defineTool({
 export const viewOf = (ref: string) => (isTaskRef(ref) ? taskView : sessionView);
 
 export const openRef = (ref: string) => viewOf(ref).with({ ref });
+
+// Opening any session or task by its ref, from a click: a task card in the stream, and the address
+// of a workspace whose own address root names another (a kept workspace, a later visit). Every big
+// card offers them; never a chip, never said.
+export const OPEN_BY_REF = { session: 'open_session', task: 'open_task' } as const;
+
+export const openByRefActions = (): MaybeAction[] => [
+	action(OPEN_BY_REF.session, 'Open a session by its ref', sessionView, {
+		placement: 'new',
+		params: { ref: param.text('The session') },
+		suggest: false,
+	}),
+	action(OPEN_BY_REF.task, 'Open a task by its ref', taskView, {
+		placement: 'new',
+		params: { ref: param.text('The task') },
+		suggest: false,
+	}),
+];
+
+export const openByRefActionOf = (ref: string): string =>
+	isTaskRef(ref) ? OPEN_BY_REF.task : OPEN_BY_REF.session;

@@ -74,6 +74,7 @@ describe('the session view', () => {
 			'runs',
 			'open_run',
 			'open_peer_run',
+			'open_session',
 			'open_task',
 			'send',
 		]);
@@ -254,5 +255,33 @@ describe('the session pane’s actions, run', () => {
 			path: '/sessions/store-front%2Fmain/send',
 			body: { text: 'run the tests' },
 		});
+	});
+
+	it('a two-question ask whose first was answered elsewhere → a click still showing the first is refused', async () => {
+		const ask = {
+			id: 'qq',
+			ref: main.ref,
+			at: 1,
+			kind: 'question',
+			questions: [
+				{ question: 'Which cart?', options: [{ label: 'new' }], multiSelect: false },
+				{ question: 'Ship today?', options: [{ label: 'yes' }], multiSelect: false },
+			],
+			answers: { 'Which cart?': 'new' },
+		} as unknown as ApiAsk;
+		const answer = byId(withAsk(ask), 'answer');
+		const reads = { asks: { asks: [ask] } };
+		const stale = await click(answer, {
+			reads,
+			given: { shown: 'qq', shownQuestion: 'Which cart?', answer: 'old' },
+		});
+		const fresh = await click(answer, {
+			reads,
+			given: { shown: 'qq', shownQuestion: 'Ship today?', answer: 'yes' },
+		});
+
+		expect(stale.result.status).toBe('conflict');
+		expect(stale.acts).toEqual([]);
+		expect(fresh.acts[0]?.body).toEqual({ kind: 'question', answers: { 'Ship today?': 'yes' } });
 	});
 });

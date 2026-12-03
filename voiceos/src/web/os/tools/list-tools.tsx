@@ -14,7 +14,7 @@ import { defineCollection, defineTool } from './kit.js';
 import { activateSession, taskVerb } from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/genui-tools.js';
 import { loadOverview } from './overview.js';
-import { openRef } from './session-tools.js';
+import { openByRefActions, openRef } from './session-tools.js';
 
 export interface ListPaneData {
 	groups: ListGroup[];
@@ -121,7 +121,7 @@ const listTool = (view: ListView) =>
 			context: { pane: view.pane, total: rowsOf(data).length, needYou: needsCount(data) },
 		}),
 		rows: listRows,
-		actions: ({ data }) => [...rowActions(data), needsAction()],
+		actions: ({ data }) => [...rowActions(data), needsAction(), ...openByRefActions()],
 		component: ListCard,
 	});
 
@@ -228,13 +228,15 @@ export const findSession = defineTool({
 			spoken: match.title,
 		})),
 	}),
-	actions: ({ data }) =>
-		data.matches.map((match, index) =>
+	actions: ({ data }) => [
+		...data.matches.map((match, index) =>
 			action(`open:${match.ref}`, `Open ${match.title}`, openRef(match.ref), {
 				placement: 'new',
 				hint: `match ${index + 1}`,
 			}),
 		),
+		...openByRefActions(),
+	],
 	component: FindCard,
 });
 

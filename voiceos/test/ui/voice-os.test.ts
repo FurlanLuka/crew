@@ -90,7 +90,7 @@ describe('the tab', () => {
 describe('the big card', () => {
 	useFreshServer();
 
-	it('opening a list parks the session on the left; Back brings the newest parked group back, ⌘Z undoes; a miniature brings its group back', async () => {
+	it('opening a list parks the session on the left; Back walks back what was open, each once; ⌘Z undoes; a miniature brings its group back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
@@ -113,9 +113,10 @@ describe('the big card', () => {
 
 		await page.getByRole('button', { name: /Back/ }).click();
 		await waitForTitle(page, 'Sessions');
-		// Back again: the newest parked group is the one Back just left.
+		// Back again: back past Sessions to where it started, never back to what Back just left.
 		await page.getByRole('button', { name: /Back/ }).click();
-		await waitForTitle(page, API);
+		await waitForTitle(page, FRONT);
+		expect(await page.getByRole('button', { name: /Back/ }).isDisabled()).toBe(true);
 
 		await blur(page);
 		await page.keyboard.press('ControlOrMeta+z');
@@ -135,6 +136,58 @@ describe('the big card', () => {
 		await page.goto(h.server.url(`/os/session/${API}`));
 		await waitForTitle(page, API);
 		await waitUntil(() => page.url().endsWith(`/os/session/${API}`));
+		await context.close();
+	});
+
+	it('the tab opened again at another session, without a reload → that session, by its ref', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		await page.getByRole('button', { name: 'crew Voice OS' }).click();
+		await page.waitForURL((url) => url.pathname === '/');
+		// The page's own router, as a link inside the page moves it: the workspace is the one made for
+		// store-front, whose address root would open store-front.
+		await page.evaluate((path) => {
+			history.pushState(null, '', path);
+			window.dispatchEvent(new PopStateEvent('popstate'));
+		}, `/os/session/${API}`);
+		await waitForTitle(page, API);
+		expect(
+			h.genui.received.some(
+				(message) => message.type === 'run_action' && message.actionId === 'open_session',
+			),
+		).toBe(true);
+		await context.close();
+	});
+
+	it('the session id post refused once → posted again a moment later', async () => {
+		const before = h.server.genuiSessions.length;
+		const { context, page } = await open(
+			`/os/session/${FRONT}`,
+			undefined,
+			h.server,
+			async (tab) => {
+				let refused = false;
+
+				await tab.route('**/api/v1/genui/session', (route) => {
+					if (refused) {
+						return route.continue();
+					}
+
+					refused = true;
+
+					return route.fulfill({
+						status: 503,
+						contentType: 'application/json',
+						body: JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'busy' } }),
+					});
+				});
+			},
+		);
+
+		await waitForTitle(page, FRONT);
+		await waitUntil(() => h.server.genuiSessions.length > before, 8000);
+		expect(h.server.genuiSessions.length).toBe(before + 1);
 		await context.close();
 	});
 

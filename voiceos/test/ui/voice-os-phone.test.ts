@@ -61,7 +61,7 @@ describe('phone', () => {
 		await context.close();
 	});
 
-	it('the phone’s back undoes to the first screen and puts its address back', async () => {
+	it('the phone’s back goes back to the first screen and puts its address back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
@@ -74,15 +74,22 @@ describe('phone', () => {
 		await context.close();
 	});
 
-	it("the phone's own back undoes a step", async () => {
+	it("the phone's back walks back what was open, each once, then leaves the tab", async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
-		// The phone's strip has no list buttons: a list is asked for.
 		await sayTo(page, 'open all tasks');
+		await waitForTitle(page, 'All tasks');
+		await sayTo(page, 'show all the sessions');
+		await waitForTitle(page, 'Sessions');
+
+		await page.goBack();
 		await waitForTitle(page, 'All tasks');
 		await page.goBack();
 		await waitForTitle(page, FRONT);
+		// Back has run out: the next one leaves the tab, never bouncing back to a list.
+		await page.goBack();
+		await waitUntil(() => !new URL(page.url()).pathname.startsWith('/os'));
 		await context.close();
 	});
 });

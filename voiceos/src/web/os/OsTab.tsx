@@ -12,8 +12,9 @@ import { IS_PHONE } from '../phone.js';
 import { usePhoneHistory } from '../use-phone-history.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
 import { type ActResult, createOsClient, type OsClient } from './client.js';
+import { backTarget, followCentre } from './back-stack.js';
 import { ConnectionLine } from './ConnectionLine.js';
-import { GenuiWorkspace } from './GenuiWorkspace.js';
+import { addressRootRef, GenuiWorkspace } from './GenuiWorkspace.js';
 import { HistoryRail } from './HistoryRail.js';
 import { pickStart } from './lists.js';
 import { LoadingCard } from './LoadingCard.js';
@@ -23,7 +24,8 @@ import { type OsActions, OsActionsContext, OverviewContext, useOverview } from '
 import { OsToasts } from './OsToasts.js';
 import { PaneView } from './PaneView.js';
 import { TOOL } from '../../shared/genui-tools.js';
-import { ROOT, rootOfScreen } from './tools/registry.js';
+import { openingOf } from './tools/opening.js';
+import { ROOT } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
 import { useGenuiConfig } from './use-genui-config.js';
 import { useRootChip } from './use-root-chip.js';
@@ -195,7 +197,6 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const [centre, ...parked] = view?.groups ?? [];
 	const main = centre?.panes[0];
 	const side = centre?.panes[1];
-	const newestParked = parked[0] ?? null;
 	const hasStarted = useRef(false);
 	const roots = useRootChip();
 
@@ -209,13 +210,20 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 		hasStarted.current = true;
 
 		const inPlay = view.groups[0]?.panes[0];
+		const opening = openingOf({
+			start,
+			address,
+			inPlay: inPlay ? screenOfPane(inPlay) : null,
+			hasPane: Boolean(inPlay),
+			builtFor: addressRootRef(),
+		});
 
-		if (!inPlay) {
-			roots.run(rootOfScreen(start));
-		} else if (address && screenPath(address) !== screenPath(screenOfPane(inPlay))) {
-			roots.run(rootOfScreen(address));
+		if (opening?.kind === 'root') {
+			roots.run(opening.id);
+		} else if (opening && inPlay) {
+			genui.runAction(inPlay.id, inPlay.resultId, opening.actionId, { ref: opening.ref });
 		}
-	}, [connection, view, start, address, roots]);
+	}, [connection, view, start, address, roots, genui]);
 
 	// Needs you sits beside what is open, and its button closes it again.
 	const toggleNeeds = () => {
@@ -238,19 +246,33 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 		}
 	}, [main]);
 
-	// Back is a way through what was open, not undo: it brings the newest parked group back. Undoing a
-	// change is ⌘Z or a toast's Undo.
+	// Back is a way through what was open, not undo: it walks back the groups that were in play, each
+	// once, so it runs out (back-stack.ts). Undoing a change is ⌘Z or a toast's Undo.
+	const [stack, setStack] = useState<string[]>([]);
+	const isBacking = useRef(false);
+	const centreId = centre?.id ?? null;
+	const liveIds = (view?.groups ?? []).map((group) => group.id).join(' ');
+
+	useEffect(() => {
+		const isBack = isBacking.current;
+
+		isBacking.current = false;
+		setStack((current) => followCentre(current, centreId, isBack, new Set(liveIds.split(' '))));
+	}, [centreId, liveIds]);
+
+	const target = backTarget(stack);
 	const back = useCallback(() => {
-		if (newestParked) {
-			genui.focus(newestParked.id);
+		if (target) {
+			isBacking.current = true;
+			genui.focus(target);
 		}
-	}, [genui, newestParked]);
+	}, [genui, target]);
 
 	// A phone's own back (Android's gesture, Safari's edge swipe) is Back.
 	const mainNow = useRef(main);
 
 	mainNow.current = main;
-	usePhoneHistory(IS_PHONE && newestParked ? 1 : 0, back, () =>
+	usePhoneHistory(IS_PHONE && target ? 1 : 0, back, () =>
 		history.replaceState(
 			history.state,
 			'',
@@ -302,7 +324,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 					<button
 						type="button"
 						className="btn ghost sm os-back"
-						disabled={!newestParked}
+						disabled={!target}
 						title="Back to what was open before (⌘Z undoes)"
 						onClick={back}
 					>
