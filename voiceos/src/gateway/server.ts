@@ -14,7 +14,7 @@ import {
 } from './auth.js';
 import { writeClientLog } from './client-log.js';
 import { API_PREFIX } from '../api/schema.js';
-import { createChatApi, type ApiCaller } from '../api/http.js';
+import { createChatApi, type ApiCaller, type GenuiRoutes } from '../api/http.js';
 import {
 	describeDevice,
 	deviceFromUserAgent,
@@ -60,6 +60,8 @@ export interface GatewayOptions {
 	runCrew?: RunSetupCommand;
 	// A file attached on a session's page (POST /api/attach). Without it the route answers 503.
 	attachFile?: AttachFile;
+	// The Voice OS tab's generative-ui link (/api/v1/genui). Without it those routes answer GENUI_OFF.
+	genui?: GenuiRoutes;
 	// Phones signed in with their own key (phones.json, read per request). Without it only the token works.
 	findPhone?: FindPhone;
 	hasPhone?: (id: string) => boolean;
@@ -148,6 +150,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		authorize: authorizeApi,
 		isStillAuthorized: (caller) => !caller.phoneId || (options.hasPhone?.(caller.phoneId) ?? true),
 		...(options.runCrew ? { runCrew: options.runCrew } : {}),
+		...(options.genui ? { genui: options.genui } : {}),
 		...(options.apiFlushMs === undefined ? {} : { flushMs: options.apiFlushMs }),
 		...(options.apiHeartbeatMs === undefined ? {} : { heartbeatMs: options.apiHeartbeatMs }),
 		...(options.apiMaxStreams === undefined ? {} : { maxStreams: options.apiMaxStreams }),

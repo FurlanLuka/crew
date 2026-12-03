@@ -38,6 +38,10 @@ import { Store } from './state/store.js';
 import { VoiceInput } from './speech/voice-in.js';
 import { connectTimers } from './state/timers.js';
 import { connectMachines, readMachineStatuses } from './remote/cockpit-machines.js';
+import { createAnnouncer } from './announce/announce.js';
+import { createAnnouncePoster } from './genui/announce-post.js';
+import { startAnnounceFeed } from './genui/announce-feed.js';
+import { readGenuiUrl, toBrowserConfig } from './genui/link.js';
 
 const WORKTREE_POLL_MS = 10_000;
 
@@ -120,6 +124,36 @@ const keys = watchKeys({ paths, onChange: reportMissing });
 
 reportMissing(keys.current);
 connectTimers(store);
+
+// The Voice OS tab's generative-ui session server: the page gets its URL and the browser key; what
+// a session says reaches the tab as news, posted with the announce key, which never leaves here.
+const genuiUrl = readGenuiUrl();
+const announcePoster = createAnnouncePoster({
+	url: genuiUrl,
+	readKey: () => keys.current.genuiAnnounce,
+});
+
+// Worded by Claude when the Anthropic key is set, plain lines without it; made again when the key
+// changes, so one set while Voice OS runs is used from the next turn.
+let announcer = {
+	apiKey: keys.current.anthropic,
+	announce: createAnnouncer({ apiKey: keys.current.anthropic }),
+};
+
+startAnnounceFeed({
+	subscribe: (listener) => store.subscribe(listener),
+	announce: (event) => {
+		const apiKey = keys.current.anthropic;
+
+		if (apiKey !== announcer.apiKey) {
+			announcer = { apiKey, announce: createAnnouncer({ apiKey }) };
+		}
+
+		return announcer.announce(event);
+	},
+	poster: announcePoster,
+	isOn: () => Boolean(keys.current.genui && keys.current.genuiAnnounce),
+});
 
 // The page's debug notes: what it showed then, beside the developer's words (crew server debug-notes).
 store.onEffect((effect) => {
@@ -269,6 +303,10 @@ gateway = startGateway({
 	index,
 	readMedia: (name) => readMediaFile({ name, dir: mediaDir }),
 	runCrew: runSetupCommand,
+	genui: {
+		readConfig: () => toBrowserConfig(keys.current, genuiUrl),
+		setSessionId: announcePoster.setSession,
+	},
 	attachFile: attachFileTo({
 		readState: () => store.state,
 		dispatch: (observation) => store.dispatch(observation),

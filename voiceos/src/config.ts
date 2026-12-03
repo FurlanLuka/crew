@@ -29,10 +29,23 @@ export interface Paths {
 	keysDir: string;
 }
 
-// Dictation's key: the one key Voice OS reads.
+// Dictation's key, and the Voice OS tab's optional ones: genui is the browser key the page gets for
+// the generative-ui session server, genuiAnnounce the server-only key news is posted with, anthropic
+// what words that news (plain lines without it).
 export interface Keys {
 	soniox: string | null;
+	genui: string | null;
+	genuiAnnounce: string | null;
+	anthropic: string | null;
 }
+
+// The files the keys are read from, by name: the key watcher reads again when one changes.
+export const KEY_FILES: Record<keyof Keys, string> = {
+	soniox: 'soniox.key',
+	genui: 'genui.key',
+	genuiAnnounce: 'genui-announce.key',
+	anthropic: 'anthropic.key',
+};
 
 export const resolvePaths = (env: Record<string, string | undefined> = process.env): Paths => {
 	const home = env.HOME || homedir();
@@ -79,7 +92,14 @@ export const loadKeys = (
 	paths: Paths,
 	env: Record<string, string | undefined> = process.env,
 ): Keys => {
-	return { soniox: env.SONIOX_API_KEY || readTrimmedFile(join(paths.keysDir, 'soniox.key')) };
+	const read = (name: keyof Keys) => readTrimmedFile(join(paths.keysDir, KEY_FILES[name]));
+
+	return {
+		soniox: env.SONIOX_API_KEY || read('soniox'),
+		genui: read('genui'),
+		genuiAnnounce: read('genuiAnnounce'),
+		anthropic: read('anthropic'),
+	};
 };
 
 export const findMissingKeys = (keys: Keys, paths: Paths): string[] =>

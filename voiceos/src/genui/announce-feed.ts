@@ -1,0 +1,85 @@
+// What a session said becomes news for the Voice OS tab: each finished turn goes through the parked
+// announcer (src/announce), and a line it would say is posted to the generative-ui session server,
+// with the session or task to open. Off while either generative-ui key is missing.
+import type { Announce, Announcement } from '../announce/announce.js';
+import { createLogger } from '../log.js';
+import { isSetupRef, isTaskRef } from '../shared/machine-ref.js';
+import { readSessionLabel } from '../shared/machines.js';
+import type { Stamped, State } from '../shared/protocol.js';
+import type { AnnouncePoster, GenuiNews, NewsPriority } from './announce-post.js';
+
+const log = createLogger('genui');
+
+const PRIORITY: Record<Announcement['priority'], NewsPriority> = {
+	high: 'urgent',
+	normal: 'normal',
+	low: 'low',
+};
+
+// The tab's views a toast opens: a task's session has its own view, every other session one.
+export const SESSION_VIEW = 'session';
+export const TASK_VIEW = 'task';
+
+export interface TurnNews {
+	ref: string;
+	// Unique per turn: a retry of the same news is not shown twice.
+	id: string;
+	label: string;
+	text: string;
+}
+
+// null: not news for the tab (a setup session's turn, an empty reply).
+export const readTurnNews = (stamped: Stamped, state: State): TurnNews | null => {
+	const { input } = stamped;
+
+	if (input.type !== 'turn_ended' || isSetupRef(input.ref) || !input.text.trim()) {
+		return null;
+	}
+
+	return {
+		ref: input.ref,
+		id: `turn:${input.ref}:${input.turnId ?? stamped.id}`,
+		label: readSessionLabel(state, input.ref),
+		text: input.text,
+	};
+};
+
+export const toNews = (turn: TurnNews, announcement: Announcement): GenuiNews => ({
+	id: turn.id,
+	text: announcement.text,
+	priority: PRIORITY[announcement.priority],
+	open: { tool: isTaskRef(turn.ref) ? TASK_VIEW : SESSION_VIEW, args: { ref: turn.ref } },
+});
+
+interface StartAnnounceFeedParams {
+	subscribe: (listener: (stamped: Stamped, state: State) => void) => () => void;
+	announce: Announce;
+	poster: AnnouncePoster;
+	// Both generative-ui keys set: with either missing nothing is worded or posted.
+	isOn: () => boolean;
+}
+
+export const startAnnounceFeed = ({
+	subscribe,
+	announce,
+	poster,
+	isOn,
+}: StartAnnounceFeedParams): (() => void) =>
+	subscribe((stamped, state) => {
+		const turn = isOn() ? readTurnNews(stamped, state) : null;
+
+		if (!turn) {
+			return;
+		}
+
+		void announce({
+			kind: 'turn_ended',
+			label: turn.label,
+			text: turn.text,
+			asked: null,
+			isFocused: false,
+			isReportPromised: false,
+		})
+			.then((announcement) => (announcement ? poster.post(toNews(turn, announcement)) : null))
+			.catch((error: unknown) => log.warn('announce not worded', { error: String(error) }));
+	});

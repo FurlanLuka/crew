@@ -41,6 +41,8 @@ import {
 import {
 	API_PREFIX,
 	answerBodySchema,
+	genuiSessionBodySchema,
+	type ApiGenuiConfig,
 	logsQuerySchema,
 	modeBodySchema,
 	modelBodySchema,
@@ -82,6 +84,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	NAME_TAKEN: 409,
 	CREW_FAILED: 502,
 	UNAVAILABLE: 503,
+	GENUI_OFF: 404,
 	INTERNAL: 500,
 };
 
@@ -99,10 +102,18 @@ interface CreateChatApiOptions {
 	isStillAuthorized: (caller: StreamCaller) => boolean;
 	// Dev logs; without it they answer 503.
 	runCrew?: RunSetupCommand;
+	// The Voice OS tab's generative-ui link; without it its routes answer GENUI_OFF.
+	genui?: GenuiRoutes;
 	flushMs?: number;
 	heartbeatMs?: number;
 	maxStreams?: number;
 	maxStreamsPerCaller?: number;
+}
+
+export interface GenuiRoutes {
+	// null while the browser key is not set.
+	readConfig: () => ApiGenuiConfig | null;
+	setSessionId: (sessionId: string) => void;
 }
 
 interface ChatApi {
@@ -354,7 +365,39 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		return response;
 	};
 
+	const requireGenui = (): { routes: GenuiRoutes; config: ApiGenuiConfig } => {
+		const config = options.genui?.readConfig() ?? null;
+
+		if (!options.genui || !config) {
+			throw new ApiFailure(
+				'GENUI_OFF',
+				'The Voice OS tab has no generative-ui key: crew server keys set genui',
+			);
+		}
+
+		return { routes: options.genui, config };
+	};
+
 	const routes: Route[] = [
+		{
+			method: 'GET',
+			pattern: ['genui'],
+			// The browser key is meant for the page (the session server binds it to the page's origin);
+			// still, no cache keeps it.
+			run: () => Response.json(requireGenui().config, { headers: { 'cache-control': 'no-store' } }),
+		},
+		{
+			method: 'POST',
+			pattern: ['genui', 'session'],
+			run: async ({ request }) => {
+				const { routes: genui } = requireGenui();
+				const { sessionId } = await readBody(request, genuiSessionBodySchema);
+
+				genui.setSessionId(sessionId);
+
+				return Response.json({ ok: true }, { status: 202 });
+			},
+		},
 		{
 			method: 'GET',
 			pattern: ['machines'],

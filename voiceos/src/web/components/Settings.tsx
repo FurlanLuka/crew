@@ -5,7 +5,7 @@ import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { MachineStatus, State } from '../../shared/protocol.js';
 import { readAlwaysVoice, writeAlwaysVoice } from '../home/prefs.js';
 import { type DiscordStatus, readDiscordView } from '../discord-status.js';
-import { isKeyMissing, type KeyName } from '../keys.js';
+import { isKeyMissing, isOptionalKeyMissing, type KeyName, type KeyStatusRow } from '../keys.js';
 import { IS_PHONE_LINK } from '../phone.js';
 import { isOk, readCrewLine, runCrew, useCrew } from '../setup/api.js';
 import type { Dispatch } from '../types.js';
@@ -18,8 +18,34 @@ interface SettingsProps {
 	onSetUpMachine: (machine: string) => void;
 }
 
-const KEYS: { name: KeyName; title: string; what: string }[] = [
-	{ name: 'soniox', title: 'Soniox', what: 'dictation: your words, as text in the box' },
+interface KeyInfo {
+	name: KeyName;
+	title: string;
+	what: string;
+	placeholder: string;
+}
+
+const SONIOX_KEY: KeyInfo = {
+	name: 'soniox',
+	title: 'Soniox',
+	what: 'dictation: your words, as text in the box',
+	placeholder: 'Soniox API key',
+};
+
+// Optional: the Voice OS tab runs without voice until the browser key is set.
+const GENUI_KEYS: KeyInfo[] = [
+	{
+		name: 'genui',
+		title: 'generative-ui',
+		what: 'the Voice OS tab: clicks and voice through its session server',
+		placeholder: 'generative-ui browser key',
+	},
+	{
+		name: 'genui-announce',
+		title: 'generative-ui announce',
+		what: "the Voice OS tab's news about your sessions; never sent to the page",
+		placeholder: 'generative-ui announce key',
+	},
 ];
 
 const MACHINE_WORDS: Record<MachineStatus, string> = {
@@ -30,12 +56,12 @@ const MACHINE_WORDS: Record<MachineStatus, string> = {
 	error: 'needs a fix',
 };
 
-const KeyRow = ({
-	name,
-	title,
-	what,
-	isMissing,
-}: (typeof KEYS)[number] & { isMissing: boolean }) => {
+interface KeyRowProps extends KeyInfo {
+	isMissing: boolean;
+	onSaved?: () => void;
+}
+
+const KeyRow = ({ name, title, what, placeholder, isMissing, onSaved }: KeyRowProps) => {
 	const [value, setValue] = useState<string | null>(null);
 	const [result, setResult] = useState<{ isOk: boolean; text: string } | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
@@ -57,6 +83,7 @@ const KeyRow = ({
 
 		if (isOk(reply)) {
 			setValue(null);
+			onSaved?.();
 		}
 	};
 
@@ -76,7 +103,7 @@ const KeyRow = ({
 							type="password"
 							autoComplete="off"
 							aria-label={`${title} key`}
-							placeholder="Soniox API key"
+							placeholder={placeholder}
 							value={value}
 							onChange={(event) => setValue(event.target.value)}
 						/>
@@ -338,6 +365,7 @@ const SECTIONS = [
 export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => {
 	const [isAlwaysVoice, setIsAlwaysVoice] = useState(readAlwaysVoice);
 	const [shown, setShown] = useState<string>(SECTIONS[0].id);
+	const keyRows = useCrew<KeyStatusRow[]>(LOCAL_MACHINE, { type: 'keys_status' });
 
 	// The menu follows the page: the first section in the top band of the view is the current one.
 	// An observer reports only sections that changed, so the visible set is kept here.
@@ -398,11 +426,17 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 				<div className="vs-sec" id="vs-keys">
 					<h2>Keys</h2>
 					<p className="vs-lead">
-						Kept on This Mac, readable by you only. crew checks each one before saving it.
+						Kept on This Mac, readable by you only. crew checks the Soniox key before saving it.
 					</p>
 					<div className="box">
-						{KEYS.map((key) => (
-							<KeyRow key={key.name} {...key} isMissing={isKeyMissing(state, key.name)} />
+						<KeyRow {...SONIOX_KEY} isMissing={isKeyMissing(state, 'soniox')} />
+						{GENUI_KEYS.map((key) => (
+							<KeyRow
+								key={key.name}
+								{...key}
+								isMissing={isOptionalKeyMissing(keyRows.data, key.name)}
+								onSaved={keyRows.refresh}
+							/>
 						))}
 					</div>
 				</div>

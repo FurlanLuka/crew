@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { configureLog } from '../log.js';
 import type { RunSetupCommand } from '../crew/api.js';
+import type { GenuiRoutes } from './http.js';
 import { listAllowedOrigins, COOKIE_NAME } from '../gateway/auth.js';
 import { startGateway, type Gateway } from '../gateway/server.js';
 import type { Phone } from '../gateway/phones.js';
@@ -26,6 +27,7 @@ import {
 	toolListSchema,
 	workstreamListSchema,
 	devServersSchema,
+	genuiConfigSchema,
 	type ApiErrorCode,
 	type ApiEvent,
 } from './schema.js';
@@ -78,6 +80,7 @@ interface BootOptions {
 	phoneSweepMs?: number;
 	flushMs?: number;
 	runCrew?: RunSetupCommand;
+	genui?: GenuiRoutes;
 }
 
 // A main with a local workstream (two tasks, a died api server), a plain session with a task, a
@@ -89,6 +92,7 @@ const boot = ({
 	phoneSweepMs,
 	flushMs = 5,
 	runCrew,
+	genui,
 }: BootOptions = {}): Booted => {
 	const store = new Store();
 	const effects: Effect[] = [];
@@ -147,6 +151,7 @@ const boot = ({
 		onAudio: () => {},
 		readHealth: () => ({}),
 		runCrew: runCrew ?? crew.runCrew,
+		...(genui ? { genui } : {}),
 		findPhone: (key) => phones.get(key) ?? null,
 		hasPhone: (id) => [...phones.values()].some((phone) => phone.id === id),
 		apiFlushMs: flushMs,
@@ -336,6 +341,90 @@ describe('auth', () => {
 
 		expect(response.status).toBe(202);
 	});
+});
+
+describe('genui', () => {
+	const GENUI = { url: 'https://gen.example', token: 'gk-test' };
+	const linked = (config: typeof GENUI | null = GENUI) => {
+		const sessions: string[] = [];
+		const booted = boot({
+			genui: { readConfig: () => config, setSessionId: (id) => sessions.push(id) },
+		});
+
+		return { booted, sessions };
+	};
+
+	it('GET /genui with the key set → the URL and the browser key, never cached', async () => {
+		const response = await call({ booted: linked().booted, route: 'genui' });
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get('cache-control')).toBe('no-store');
+		expect(genuiConfigSchema.parse(await response.json())).toEqual(GENUI);
+	});
+
+	it('GET /genui by bearer or a phone → the same', async () => {
+		const { booted } = linked();
+
+		for (const auth of ['bearer', 'phone-bearer'] as const) {
+			expect((await call({ booted, route: 'genui', auth })).status).toBe(200);
+		}
+	});
+
+	it('GET /genui signed out → 401, and no key in the answer', async () => {
+		const response = await call({ booted: linked().booted, route: 'genui', auth: 'none' });
+
+		expect(response.status).toBe(401);
+		expect(await response.text()).not.toContain(GENUI.token);
+	});
+
+	it('GET /genui without the key → 404 GENUI_OFF naming the command', async () => {
+		const response = await call({ booted: linked(null).booted, route: 'genui' });
+
+		expect(response.status).toBe(404);
+		const error = await errorOf(response);
+
+		expect(error.code).toBe('GENUI_OFF');
+		expect(error.message).toContain('crew server keys set genui');
+	});
+
+	it('no genui link at all → 404 GENUI_OFF', async () =>
+		expectError(await call({ booted: boot(), route: 'genui' }), 404, 'GENUI_OFF'));
+
+	it('POST /genui/session → the id reaches the announcer', async () => {
+		const { booted, sessions } = linked();
+
+		await expectAccepted(await post(booted, 'genui/session', { sessionId: 'abc_123-x' }));
+		expect(sessions).toEqual(['abc_123-x']);
+	});
+
+	it('POST /genui/session with a bad id, or from another origin → refused, nothing kept', async () => {
+		const { booted, sessions } = linked();
+
+		await expectError(
+			await post(booted, 'genui/session', { sessionId: '../x' }),
+			400,
+			'INVALID_BODY',
+		);
+		expect(
+			(
+				await call({
+					booted,
+					route: 'genui/session',
+					method: 'POST',
+					body: { sessionId: 'abc' },
+					origin: 'https://evil.example',
+				})
+			).status,
+		).toBe(403);
+		expect(sessions).toEqual([]);
+	});
+
+	it('POST /genui/session without the key → 404 GENUI_OFF', async () =>
+		expectError(
+			await post(linked(null).booted, 'genui/session', { sessionId: 'abc' }),
+			404,
+			'GENUI_OFF',
+		));
 });
 
 describe('the address', () => {

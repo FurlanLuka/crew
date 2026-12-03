@@ -29,6 +29,8 @@ const until = async (isDone: () => boolean, what: string): Promise<void> => {
 	throw new Error(`timed out waiting for ${what}`);
 };
 
+const NO_KEYS: Keys = { soniox: null, genui: null, genuiAnnounce: null, anthropic: null };
+
 const watchers: KeyWatcher[] = [];
 
 afterEach(() => {
@@ -44,12 +46,12 @@ describe('watchKeys', () => {
 		const keys = watchKeys({ paths, env: NO_ENV, onChange: (next) => changes.push(next) });
 
 		watchers.push(keys);
-		expect(keys.current).toEqual({ soniox: null });
+		expect(keys.current).toEqual(NO_KEYS);
 
 		writeFileSync(join(paths.keysDir, 'soniox.key'), 'sk-son-new\n', { mode: 0o600 });
 		await until(() => keys.current.soniox === 'sk-son-new', 'the key read');
 
-		expect(changes.at(-1)).toEqual({ soniox: 'sk-son-new' });
+		expect(changes.at(-1)).toEqual({ ...NO_KEYS, soniox: 'sk-son-new' });
 	});
 
 	it('nothing changed → nothing reported; the key replaced → reported once', () => {
@@ -70,17 +72,24 @@ describe('watchKeys', () => {
 
 		writeFileSync(join(paths.keysDir, 'soniox.key'), 'sk-son\n');
 		expect(keys.reload()).toBe(true);
-		expect(changes).toEqual([{ soniox: 'sk-son' }]);
+		expect(changes).toEqual([{ ...NO_KEYS, soniox: 'sk-son' }]);
 	});
 
-	it('an anthropic.key file → never read: nothing here uses it', () => {
+	it('the genui keys saved while running → read and reported, soniox untouched', async () => {
 		const paths = createPaths();
+		const changes: Keys[] = [];
+		const keys = watchKeys({ paths, env: NO_ENV, onChange: (next) => changes.push(next) });
 
-		mkdirSync(paths.keysDir, { recursive: true });
-		writeFileSync(join(paths.keysDir, 'anthropic.key'), 'sk-ant\n');
+		watchers.push(keys);
+		writeFileSync(join(paths.keysDir, 'genui.key'), 'gk-browser\n', { mode: 0o600 });
+		await until(() => keys.current.genui === 'gk-browser', 'the browser key read');
+		writeFileSync(join(paths.keysDir, 'genui-announce.key'), 'gk-announce\n', { mode: 0o600 });
+		await until(() => keys.current.genuiAnnounce === 'gk-announce', 'the announce key read');
 
-		const keys = watchKeys({ paths, env: NO_ENV, isWatched: false, onChange: () => undefined });
-
-		expect(keys.current).toEqual({ soniox: null });
+		expect(changes.at(-1)).toEqual({
+			...NO_KEYS,
+			genui: 'gk-browser',
+			genuiAnnounce: 'gk-announce',
+		});
 	});
 });

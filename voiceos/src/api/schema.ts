@@ -43,6 +43,8 @@ export const API_ERROR_CODES = [
 	'NAME_TAKEN',
 	'CREW_FAILED',
 	'UNAVAILABLE',
+	// The Voice OS tab's generative-ui browser key is not set (crew server keys set genui).
+	'GENUI_OFF',
 	'INTERNAL',
 ] as const;
 
@@ -61,6 +63,20 @@ export const acceptedSchema = z.object({ ok: z.literal(true), queued: z.literal(
 export type Accepted = z.infer<typeof acceptedSchema>;
 
 // --- Reads ---
+
+// The Voice OS tab's generative-ui session server: where it is and the browser key it takes.
+export const genuiConfigSchema = z.object({ url: z.string(), token: z.string() });
+
+export type ApiGenuiConfig = z.infer<typeof genuiConfigSchema>;
+
+// The tab's session id, which Voice OS posts news for. The session server's ids are url-safe.
+export const genuiSessionBodySchema = z.object({
+	sessionId: z
+		.string()
+		.min(1)
+		.max(200)
+		.regex(/^[\w-]+$/, 'not a session id'),
+});
 
 export const SESSION_STATUSES = ['stopped', 'starting', 'idle', 'running', 'blocked'] as const;
 
