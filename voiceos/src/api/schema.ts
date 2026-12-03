@@ -128,6 +128,8 @@ export const sessionSummarySchema = z.object({
 	isActive: z.boolean(),
 	model: z.string().nullable(),
 	mode: z.enum(SESSION_MODES),
+	// What an approved plan returns to: the mode before Plan.
+	afterPlan: z.enum(SESSION_MODES),
 	context: contextSchema.nullable(),
 	costUsd: z.number(),
 	error: z.string().nullable(),

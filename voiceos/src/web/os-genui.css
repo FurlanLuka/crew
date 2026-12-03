@@ -255,6 +255,22 @@
 	color: #fff;
 	font-size: 13px;
 }
+/* The board's plan: its heading a 14px line over the steps, its code plain white mono. */
+.os .sh-plan .md h1,
+.os .sh-plan .md h2,
+.os .sh-plan .md h3,
+.os .sh-plan .md h4 {
+	margin-bottom: 6px;
+	font-size: 14px;
+	font-weight: 700;
+}
+.os .sh-plan .md :not(pre) > code {
+	padding: 0;
+	border-radius: 0;
+	background: none;
+	color: #fff;
+	font-size: 13px;
+}
 /* A working session's dot is the board's filled amber, not the page's turning ring (which reads as a
    "C" beside a title). */
 .os .dot.running {

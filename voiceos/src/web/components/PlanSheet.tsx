@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import type { PendingAsk } from '../../shared/protocol.js';
+import { createContext, useContext, useState } from 'react';
+import type { PendingAsk, SessionMode } from '../../shared/protocol.js';
 import type { Dispatch } from '../types.js';
 import { Markdown } from './Markdown.js';
-import { OwnAnswer, Sheet, SheetFoot, useOwnAnswer } from './PromptSheet.js';
+import { OwnAnswer, SayHintsContext, Sheet, SheetFoot, useOwnAnswer } from './PromptSheet.js';
 
 type PlanAsk = Extract<PendingAsk, { kind: 'plan' }>;
 
@@ -11,11 +11,17 @@ interface PlanSheetProps {
 	dispatch: Dispatch;
 }
 
+// The Voice OS tab's board words a plan as a question that keeps planning or approves into the mode
+// before Plan: what that mode is, given by the tab (null elsewhere, where the page's own words stay).
+export const PlanReturnContext = createContext<SessionMode | null>(null);
+
 // A plan is read before it is approved (debug note 45): its box scrolls, "Read it all" makes it as
 // tall as the sheet allows, and Approve stays in view either way.
 export const PlanSheet = ({ ask, dispatch }: PlanSheetProps) => {
 	const [isExpanded, setIsExpanded] = useState(false);
 	const change = useOwnAnswer();
+	const afterPlan = useContext(PlanReturnContext);
+	const isBoard = useContext(SayHintsContext) && afterPlan !== null;
 
 	const answer = (isApproved: boolean, message?: string) =>
 		dispatch({ type: 'answer_plan', askId: ask.id, isApproved, ...(message ? { message } : {}) });
@@ -24,14 +30,28 @@ export const PlanSheet = ({ ask, dispatch }: PlanSheetProps) => {
 		<Sheet
 			kind="plan"
 			label="plan"
-			tone="amber"
-			title="Plan ready"
-			reason="Read it before it starts"
+			tone={isBoard ? 'crit' : 'amber'}
+			title={isBoard ? 'Approve the plan?' : 'Plan ready'}
+			{...(isBoard
+				? { meta: <span className="sh-tool">plan</span> }
+				: { reason: 'Read it before it starts' })}
 		>
 			<div className={`sh-body sh-plan ${isExpanded ? 'open' : ''}`}>
 				<Markdown text={ask.plan} />
 			</div>
-			{change.isOpen ? (
+			{isBoard ? (
+				<SheetFoot say="Say “approve” or “keep planning”">
+					<button type="button" className="btn ghost" onClick={() => setIsExpanded(!isExpanded)}>
+						{isExpanded ? 'Show less' : 'Read it all'}
+					</button>
+					<button type="button" className="btn" onClick={() => answer(false)}>
+						Keep planning
+					</button>
+					<button type="button" className="btn primary" onClick={() => answer(true)}>
+						Approve · {afterPlan} mode
+					</button>
+				</SheetFoot>
+			) : change.isOpen ? (
 				<OwnAnswer
 					placeholder="What should change? It plans again with your words"
 					submitLabel="Send"

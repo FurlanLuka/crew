@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useMemo } from 'react';
 import type { ApiSession } from '../../api/schema.js';
 import type { Action } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
+import { PlanReturnContext } from '../components/PlanSheet.js';
 import { DenialSheet } from '../components/DenialSheet.js';
 import { SayHintsContext } from '../components/PromptSheet.js';
 import { QueuedText } from '../components/QueueList.js';
@@ -162,7 +163,9 @@ const Dock = ({ session, dispatch }: { session: ApiSession; dispatch: Dispatch }
 		<>
 			{ask && (
 				<SayHintsContext.Provider value>
-					<AskDock ask={toPendingAsk(ask)} label={session.label} dispatch={dispatch} />
+					<PlanReturnContext.Provider value={session.afterPlan}>
+						<AskDock ask={toPendingAsk(ask)} label={session.label} dispatch={dispatch} />
+					</PlanReturnContext.Provider>
 				</SayHintsContext.Provider>
 			)}
 			{moreAsks.length > 0 && (

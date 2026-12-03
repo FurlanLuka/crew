@@ -25,6 +25,7 @@ import type {
 	SubagentItem,
 } from '../shared/protocol.js';
 import { findTask, isTaskClosed, type TaskInfo } from '../shared/tasks.js';
+import { modeAfterPlanApproval } from '../state/session-modes.js';
 import { isRunning } from '../state/tasks.js';
 import type {
 	ApiAsk,
@@ -175,6 +176,7 @@ const toApiSessionSummary = (state: State, session: Session): ApiSessionSummary 
 	isActive: isActive(state, session.ref),
 	model: session.model,
 	mode: readMode(state, session.ref),
+	afterPlan: modeAfterPlanApproval(state, session.ref),
 	context: session.context,
 	costUsd: session.costUsd,
 	error: session.error,

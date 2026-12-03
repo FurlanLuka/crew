@@ -34,7 +34,7 @@ describe('asks', () => {
 		const sheet = page.getByRole('region', { name: 'plan' });
 
 		await sheet.waitFor({ timeout: 5000 });
-		await sheet.getByRole('button', { name: 'Approve', exact: true }).click();
+		await sheet.getByRole('button', { name: 'Approve · auto mode', exact: true }).click();
 		await waitUntil(() => h.server.effects.includes('resolve_ask'));
 		expect(
 			h.genui.received.some(

@@ -28,6 +28,7 @@ export const summary = (
 	needsUser: null,
 	askCount: 0,
 	queuedCount: 0,
+	afterPlan: 'auto',
 	...overrides,
 });
 
