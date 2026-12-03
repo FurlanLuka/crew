@@ -425,6 +425,7 @@ export const miniLines = (session: ApiSession | null, max = 4): MiniLine[] =>
 				case 'user':
 					return [{ kind: 'user', text: `› ${clip(item.text, 60)}` }];
 				case 'text':
+				case 'notice':
 					return [{ kind: 'text', text: clip(item.text.replace(/\s+/g, ' '), 90) }];
 				case 'tool':
 					return [{ kind: 'tool', text: `▸ ${clip(item.summary, 60)}` }];
