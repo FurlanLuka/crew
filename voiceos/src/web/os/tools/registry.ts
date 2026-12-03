@@ -35,19 +35,26 @@ export const ROOT = {
 export const rootsFor = (address: Screen | null): ActionSpec[] => [
 	root(ROOT.needs, 'Show what needs me', needsYou),
 	root(ROOT.sessions, 'Show all the sessions', sessionsList),
-	root(ROOT.tasks, 'Show all the tasks', allTasks),
+	// Hints keep the look-alikes apart: every workstream's tasks against one workstream's card, and a
+	// name said against "go back to" a session opened before (both open it; the name is what was said).
+	root(ROOT.tasks, 'Show all the tasks', allTasks, {
+		hint: "every workstream's, the All tasks list",
+	}),
 	root(ROOT.find, 'Open a session or task by name', findSession, {
 		params: FIND_PARAMS,
 		suggest: false,
+		hint: 'e.g. "open store-front", "open the checkout task", wherever it was',
 	}),
 	...(address?.kind === 'session'
 		? [
 				// A chip: the session server runs only a root it offers, and the tab clicks this one to
-				// open where it starts.
+				// open where it starts. Its label names no session, so "open <name>" is never torn
+				// between it and opening by name.
 				root(
 					ROOT.address,
-					`Open ${address.ref}, the session in the address bar`,
+					'Open the session in the address bar',
 					viewOf(address.ref).with({ ref: address.ref }),
+					{ hint: 'only when the address bar is said' },
 				),
 			]
 		: []),

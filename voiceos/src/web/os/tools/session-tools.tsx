@@ -250,6 +250,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		cards &&
 			action('tasks', `Show ${workstreamLabel}'s tasks`, workstreamTasks.with({ workstream }), {
 				placement: 'beside',
+				hint: "only this workstream's, beside this card",
 			}),
 		cards &&
 			action('tools', 'Show the saved tools', toolsView.with({ workstream }), {
