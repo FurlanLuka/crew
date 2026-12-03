@@ -64,6 +64,18 @@ describe('readSession', () => {
 		expect(session?.draft).toBe('');
 	});
 
+	it('a reply arriving → its draft as the page shows it, never the spoken markup', () => {
+		const state = run(
+			[
+				{ type: 'turn_started', ref: REF },
+				{ type: 'text_delta', ref: REF, text: '<spoken>Three timeouts in' },
+			],
+			{ start: withStream(0) },
+		).state;
+
+		expect(readSession({ state, ref: REF, limit: 10 })?.draft).toBe('Three timeouts in');
+	});
+
 	it('an unknown ref → undefined', () => {
 		expect(readSession({ state: withStream(0), ref: 'nope/main', limit: 10 })).toBeUndefined();
 	});
