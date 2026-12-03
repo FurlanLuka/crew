@@ -10,6 +10,9 @@ import type { ApiAsk, ApiSession, ApiTask, ApiWorkstream } from '../../../api/sc
 import { baseRef, isTaskRef } from '../../../shared/machine-ref.js';
 import {
 	ASK_KIND_WORDS,
+	canActivate,
+	canStartTask,
+	isWorking,
 	askTitle,
 	describeSessionSub,
 	isOffline,
@@ -82,9 +85,6 @@ export const toSessionPaneData = (session: ApiSession, overview: Overview): Sess
 };
 
 export const titleOf = (data: SessionPaneData): string => data.task?.title ?? data.session.label;
-
-const isWorking = (session: ApiSession): boolean =>
-	session.status === 'running' || session.status === 'blocked';
 
 export const hasWorkstreamCards = (data: SessionPaneData): boolean =>
 	data.session.kind === 'main' || data.session.kind === 'chat' || data.session.kind === 'task';
@@ -286,12 +286,10 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		}),
 		isWorking(session) &&
 			action('interrupt', `Stop ${label}`, interruptSession.with({ ref, label })),
-		!session.isActive &&
-			(session.kind === 'main' || session.kind === 'chat') &&
+		canActivate(session) &&
 			action('activate', `Activate ${label}`, activateSession.with({ ref, label })),
-		isOpenTask &&
-			task.status === 'not_started' &&
-			!task.isRunning &&
+		task !== null &&
+			canStartTask(task) &&
 			action(
 				'start_task',
 				`Start the task ${label}`,
@@ -390,5 +388,7 @@ export const taskView = defineTool({
 	component: SessionCard,
 });
 
-// The view a ref opens in.
+// The view a ref opens in, and that view for it.
 export const viewOf = (ref: string) => (isTaskRef(ref) ? taskView : sessionView);
+
+export const openRef = (ref: string) => viewOf(ref).with({ ref });

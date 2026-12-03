@@ -5,7 +5,7 @@ import { action, type MaybeAction, param } from '@furlanluka/gen-ui-react/define
 import { z } from 'zod';
 import type { ApiDevServers, ApiTask, ApiTool } from '../../../api/schema.js';
 import { countOf } from '../../count.js';
-import { isServerFailing, stateOfTask } from '../look.js';
+import { areServersRunning, isServerFailing, stateOfTask } from '../look.js';
 import { LogsCard } from '../LogsCard.js';
 import { RunsCard } from '../RunsCard.js';
 import { type Run, findRun, listRuns } from '../runs.js';
@@ -15,8 +15,8 @@ import { ToolsCard } from '../ToolsCard.js';
 import type { OsClient } from '../client.js';
 import { defineCollection, defineTool } from './kit.js';
 import { createTask, fixServer, runSavedTool, serversLifecycle } from './mutations.js';
-import { SIDE_SLOT, TOOL } from '../../../shared/genui-tools.js';
-import { viewOf } from './session-tools.js';
+import { SIDE, TOOL } from '../../../shared/genui-tools.js';
+import { openRef } from './session-tools.js';
 
 const workstreamFields = z.object({ workstream: z.string().min(1) });
 
@@ -67,7 +67,7 @@ export const serversActions = (
 ): MaybeAction[] => {
 	const lifecycle = (verb: 'start' | 'stop' | 'restart') =>
 		serversLifecycle.with({ workstream, label, verb });
-	const isRunning = servers.servers.length > 0;
+	const isRunning = areServersRunning(servers);
 
 	return [
 		!isRunning && action('start', `Start ${label}'s dev servers`, lifecycle('start')),
@@ -102,8 +102,7 @@ export const serversActions = (
 export const devServers = defineTool({
 	name: TOOL.devServers,
 	fields: workstreamFields,
-	size: 'narrow',
-	slot: SIDE_SLOT,
+	...SIDE,
 	load: async ({ fields, api }): Promise<ServersPaneData> => {
 		const [label, servers] = await Promise.all([
 			labelOf(api, fields.workstream),
@@ -126,8 +125,7 @@ export interface LogsPaneData {
 export const serverLogs = defineTool({
 	name: TOOL.serverLogs,
 	fields: z.object({ workstream: z.string().min(1), server: z.string().min(1) }),
-	size: 'narrow',
-	slot: SIDE_SLOT,
+	...SIDE,
 	load: async ({ fields, api }): Promise<LogsPaneData> => {
 		const [label, servers] = await Promise.all([
 			labelOf(api, fields.workstream),
@@ -190,8 +188,7 @@ export const openTasksOf = (tasks: ApiTask[], workstream: string): ApiTask[] =>
 export const workstreamTasks = defineCollection({
 	name: TOOL.workstreamTasks,
 	fields: workstreamFields,
-	size: 'narrow',
-	slot: SIDE_SLOT,
+	...SIDE,
 	load: async ({ fields, api }): Promise<TasksPaneData> => {
 		const [label, tasks] = await Promise.all([
 			labelOf(api, fields.workstream),
@@ -221,7 +218,7 @@ export const workstreamTasks = defineCollection({
 		label: (task) => task.title,
 		hint: (_task, index) => `task ${index + 1}`,
 		line: (task) => `${task.title} (#${task.n}, ${stateOfTask(task)})`,
-		open: (task) => viewOf(task.ref).with({ ref: task.ref }),
+		open: (task) => openRef(task.ref),
 		placement: 'new',
 	},
 	actions: ({ data, fields }) => [
@@ -244,8 +241,7 @@ export interface ToolsPaneData {
 export const toolsView = defineTool({
 	name: TOOL.tools,
 	fields: workstreamFields,
-	size: 'narrow',
-	slot: SIDE_SLOT,
+	...SIDE,
 	load: async ({ api }): Promise<ToolsPaneData> => ({
 		tools: (await api.load({ kind: 'tools' })).tools,
 	}),
@@ -290,8 +286,7 @@ export const runsFields = z.object({
 export const runsView = defineTool({
 	name: TOOL.runs,
 	fields: runsFields,
-	size: 'narrow',
-	slot: SIDE_SLOT,
+	...SIDE,
 	load: async ({ fields, api }): Promise<RunsPaneData> => ({
 		runs: listRuns(await api.load({ kind: 'runs', ref: fields.ref })),
 	}),

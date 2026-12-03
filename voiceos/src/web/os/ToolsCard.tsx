@@ -24,7 +24,7 @@ export const ToolsCard = ({
 	}, [live, report]);
 
 	return (
-		<SideFrame label="Tools" title="Tools" sub="Each run starts as its own task">
+		<SideFrame label="Tools">
 			{tools.length === 0 && (
 				<div className="os-item c-dim">No saved tools. Save one with crew tool add.</div>
 			)}

@@ -1,12 +1,13 @@
 // The workstream's open tasks beside its session: one opens in the big card; New task adds one. It
 // follows the tasks live and reports them.
 import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { stateOfTask, toneOfTask } from './look.js';
 import { useOverview, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
 import { useTurnGuard } from './use-turn-guard.js';
 import { openTasksOf, type TasksPaneData } from './tools/side-tools.js';
+import { useLiveReport } from './use-live-report.js';
 
 export const TasksCard = ({
 	data: loaded,
@@ -18,8 +19,6 @@ export const TasksCard = ({
 	const guard = useTurnGuard();
 	const [title, setTitle] = useState<string | null>(null);
 	const { label } = loaded;
-	// Only what it follows live is reported: a report becomes the pane's data, so one built from that
-	// data would report itself again.
 	const fresh = useMemo(
 		() =>
 			overview.isLoaded ? { label, tasks: openTasksOf(overview.tasks, fields.workstream) } : null,
@@ -27,11 +26,7 @@ export const TasksCard = ({
 	);
 	const data = fresh ?? loaded;
 
-	useEffect(() => {
-		if (fresh) {
-			report(fresh);
-		}
-	}, [fresh, report]);
+	useLiveReport(fresh, report);
 
 	const create = () => {
 		const words = title?.trim();
@@ -43,7 +38,7 @@ export const TasksCard = ({
 	};
 
 	return (
-		<SideFrame label="Tasks" title="Tasks" sub={`${data.label} · opening one takes the big card`}>
+		<SideFrame label="Tasks">
 			{data.tasks.length === 0 && <div className="os-item c-dim">No open tasks.</div>}
 			{data.tasks.map((task) => (
 				<button

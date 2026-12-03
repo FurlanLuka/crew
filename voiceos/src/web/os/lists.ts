@@ -10,6 +10,7 @@ import { toLocalRef } from '../../shared/machine-ref.js';
 import { describeModel } from '../models.js';
 import {
 	type Tone,
+	canStartTask,
 	clip,
 	isOffline,
 	lookOfSession,
@@ -49,7 +50,7 @@ const taskRow = (task: ApiTask, machines: ApiMachine[]): ListRow => ({
 		.join(' · '),
 	tone: toneOfTask(task),
 	state: stateOfTask(task),
-	action: task.status === 'not_started' && !task.isRunning ? 'start' : 'open',
+	action: canStartTask(task) ? 'start' : 'open',
 	screen: { kind: 'session', ref: task.ref },
 });
 

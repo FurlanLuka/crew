@@ -196,3 +196,17 @@ export const miniLines = (session: ApiSession | null, max = 4): MiniLine[] =>
 // session's Dev servers dot all read it the same.
 export const isServerFailing = (server: ApiDevServer): boolean =>
 	server.state === 'died' || server.state === 'not listening';
+
+// The predicates the actions and the cards share, so a button shows exactly when its action is
+// offered.
+export const isWorking = (session: Pick<ApiSessionSummary, 'status'>): boolean =>
+	session.status === 'running' || session.status === 'blocked';
+
+export const canStartTask = (task: ApiTask): boolean =>
+	!task.isClosed && task.status === 'not_started' && !task.isRunning;
+
+export const canActivate = (session: Pick<ApiSessionSummary, 'isActive' | 'kind'>): boolean =>
+	!session.isActive && (session.kind === 'main' || session.kind === 'chat');
+
+export const areServersRunning = (servers: { servers: ApiDevServer[] }): boolean =>
+	servers.servers.length > 0;

@@ -2,6 +2,7 @@
 // server-only key, for the session id the page last sent. The hosted server may have announcements
 // off (404): that is said once per session id and nothing is posted to it again, never a loop. A
 // full queue (429) is tried once more after its Retry-After.
+import type { AnnouncePriority, Announcement } from '@furlanluka/gen-ui-workspace/protocol';
 import { createLogger } from '../log.js';
 
 const log = createLogger('genui');
@@ -12,15 +13,9 @@ const MAX_TEXT = 300;
 const MAX_RETRY_AFTER_MS = 60_000;
 const DEFAULT_RETRY_AFTER_MS = 5_000;
 
-export type NewsPriority = 'urgent' | 'normal' | 'low';
-
-export interface GenuiNews {
-	id: string;
-	text: string;
-	priority: NewsPriority;
-	// The view the toast's Open (and "open it") brings up.
-	open?: { tool: string; args: Record<string, string> };
-}
+// The body gen-ui's announce endpoint takes, as its own protocol types it.
+export type GenuiNews = Announcement;
+export type NewsPriority = AnnouncePriority;
 
 export type PostVerdict =
 	| { kind: 'sent' }

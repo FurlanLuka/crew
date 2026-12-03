@@ -16,3 +16,6 @@ export const TOOL = {
 
 // Every card beside the big one shares one place: opening another replaces it, as the tab did.
 export const SIDE_SLOT = 'side';
+
+// A card beside the big one: narrow, in the one side place.
+export const SIDE = { size: 'narrow', slot: SIDE_SLOT } as const;

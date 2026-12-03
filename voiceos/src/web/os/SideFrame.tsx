@@ -5,8 +5,9 @@ import { useOsActions, usePane } from './os-context.js';
 
 export interface SideFrameProps {
 	label: string;
-	title: ReactNode;
-	sub: string;
+	// Left out: what the pane says about itself (its describe()).
+	title?: ReactNode;
+	sub?: string;
 	back?: { label: string; go: () => void };
 	isWide?: boolean;
 	children: ReactNode;
@@ -23,7 +24,10 @@ export const SideFrame = ({
 	foot,
 }: SideFrameProps) => {
 	const { isPhone } = useOsActions();
-	const { close } = usePane();
+	const pane = usePane();
+	const { close } = pane;
+	const shownTitle = title ?? pane.title;
+	const shownSub = sub ?? pane.subtitle;
 	const isFull = isPhone && isWide;
 	const card = (
 		<aside
@@ -39,8 +43,8 @@ export const SideFrame = ({
 							← {back.label}
 						</button>
 					)}
-					<h3>{title}</h3>
-					<p className="os-sub">{sub}</p>
+					<h3>{shownTitle}</h3>
+					<p className="os-sub">{shownSub}</p>
 				</div>
 				<button
 					type="button"

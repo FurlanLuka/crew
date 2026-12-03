@@ -2,12 +2,13 @@
 // Stop, and Fix for one that failed (the workstream's session gets crew's fix prompt). Every button
 // is one of the pane's actions; the list follows the servers live and reports them.
 import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
-import { useEffect, useMemo } from 'react';
-import { isServerFailing } from './look.js';
+import { useMemo } from 'react';
+import { areServersRunning, isServerFailing } from './look.js';
 import { usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
 import type { ServersPaneData } from './tools/side-tools.js';
 import { useResource } from './use-os.js';
+import { useLiveReport } from './use-live-report.js';
 
 export const ServersCard = ({
 	data: loaded,
@@ -17,8 +18,6 @@ export const ServersCard = ({
 	const { run } = usePane();
 	const entry = useResource({ kind: 'servers', workstream: fields.workstream });
 	const { label } = loaded;
-	// Only what it follows live is reported: a report becomes the pane's data, so one built from that
-	// data would report itself again.
 	const fresh = useMemo(
 		() => (entry?.data ? { label, servers: entry.data } : null),
 		[label, entry?.data],
@@ -27,20 +26,12 @@ export const ServersCard = ({
 	const servers = live.servers;
 	const isBusy = live.isStarting;
 
-	useEffect(() => {
-		if (fresh) {
-			report(fresh);
-		}
-	}, [fresh, report]);
+	useLiveReport(fresh, report);
 
 	return (
-		<SideFrame
-			label="Dev servers"
-			title="Dev servers"
-			sub={`${label} · run them here, configure them in Set up`}
-		>
+		<SideFrame label="Dev servers">
 			{entry?.status === 'error' && <div className="os-item c-crit">{entry.message}</div>}
-			{servers.length === 0 && (
+			{!areServersRunning(live) && (
 				<div className="os-item">
 					<span className="c-dim">{isBusy ? 'Starting…' : 'Not running.'}</span>
 					<div className="os-btns">
@@ -115,7 +106,7 @@ export const ServersCard = ({
 					</div>
 				</div>
 			))}
-			{servers.length > 0 && (
+			{areServersRunning(live) && (
 				<div className="os-btns">
 					<button type="button" className="btn sm" disabled={isBusy} onClick={() => run('restart')}>
 						Restart

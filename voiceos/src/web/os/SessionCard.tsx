@@ -2,7 +2,7 @@
 // the page draws it, what it waits on at full width, and the message box. It follows the session and
 // the shared lists live and reports them, so its actions and what voice reads stay what is shown.
 import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
-import { type ReactNode, useCallback, useEffect, useMemo } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 import type { ApiSession } from '../../api/schema.js';
 import type { Action } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
@@ -11,7 +11,7 @@ import { SayHintsContext } from '../components/PromptSheet.js';
 import { QueuedText } from '../components/QueueList.js';
 import type { Dispatch } from '../types.js';
 import { toApiRequest, toPendingAsk } from './adapt.js';
-import { isServerFailing, machineTitle } from './look.js';
+import { canActivate, canStartTask, isServerFailing, isWorking, machineTitle } from './look.js';
 import { OsComposer } from './OsComposer.js';
 import { useOsActions, useOverview, usePane } from './os-context.js';
 import { SessionStreamView } from './SessionStreamView.js';
@@ -26,6 +26,7 @@ import {
 	toSessionPaneData,
 } from './tools/session-tools.js';
 import { useResource } from './use-os.js';
+import { useLiveReport } from './use-live-report.js';
 
 // The sheets the page draws dispatch its Actions: a pane action when there is one (the same request
 // voice makes), the API directly for the rest.
@@ -91,7 +92,6 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const { session, task, parent, workstream } = data;
 	const servers = workstream?.servers ?? [];
 	const serversTone = servers.some(isServerFailing) ? 'needs' : servers.length > 0 ? 'good' : 'off';
-	const isWorking = session.status === 'running' || session.status === 'blocked';
 	const isOpenTask = task !== null && !task.isClosed;
 
 	return (
@@ -108,7 +108,7 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 				<p className="os-sub">{isPhone ? withoutBranch(data.sub) : data.sub}</p>
 			</div>
 			<div className="os-head-actions">
-				{isOpenTask && task.status === 'not_started' && !task.isRunning && (
+				{task && canStartTask(task) && (
 					<button type="button" className="btn" onClick={() => run('start_task')}>
 						Start
 					</button>
@@ -123,12 +123,12 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 						</button>
 					</>
 				)}
-				{isWorking && (
+				{isWorking(session) && (
 					<button type="button" className="btn ghost os-stop" onClick={() => run('interrupt')}>
 						Stop
 					</button>
 				)}
-				{!session.isActive && (session.kind === 'main' || session.kind === 'chat') && (
+				{canActivate(session) && (
 					<button type="button" className="btn" onClick={() => run('activate')}>
 						Activate
 					</button>
@@ -211,8 +211,6 @@ export const SessionCard = ({
 	const overview = useOverview();
 	const entry = useResource({ kind: 'session', ref: fields.ref });
 	const dispatch = usePaneDispatch();
-	// Only what it follows live is reported: a report becomes the pane's data, so one built from that
-	// data would report itself again.
 	const fresh = useMemo(
 		() =>
 			entry?.data && overview.isLoaded && !overview.error
@@ -222,11 +220,7 @@ export const SessionCard = ({
 	);
 	const data = fresh ?? loaded;
 
-	useEffect(() => {
-		if (fresh) {
-			report(fresh);
-		}
-	}, [fresh, report]);
+	useLiveReport(fresh, report);
 
 	const title = titleOf(data);
 

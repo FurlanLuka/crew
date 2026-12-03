@@ -12,9 +12,9 @@ import type { Overview } from '../os-context.js';
 import { FindCard } from '../FindCard.js';
 import { defineCollection, defineTool } from './kit.js';
 import { activateSession, taskVerb } from './mutations.js';
-import { SIDE_SLOT, TOOL } from '../../../shared/genui-tools.js';
+import { SIDE, TOOL } from '../../../shared/genui-tools.js';
 import { loadOverview } from './overview.js';
-import { viewOf } from './session-tools.js';
+import { openRef } from './session-tools.js';
 
 export interface ListPaneData {
 	groups: ListGroup[];
@@ -59,46 +59,74 @@ const listRows = {
 	label: (row: ListRow) => row.title,
 	hint: (_row: ListRow, index: number) => `row ${index + 1}`,
 	line: (row: ListRow) => `${row.title} (${row.state})`,
-	open: (row: ListRow) => viewOf(row.screen.ref).with({ ref: row.screen.ref }),
+	open: (row: ListRow) => openRef(row.screen.ref),
 	placement: 'new' as const,
 };
 
 const needsCount = (data: ListPaneData): number =>
 	rowsOf(data).filter((row) => row.tone === 'needs').length;
 
-export const allTasks = defineCollection({
-	name: TOOL.allTasks,
-	load: async ({ api }) => toTasksList(await loadOverview(api)),
-	describe: ({ data }) => ({
-		title: 'All tasks',
-		subtitle: 'every workstream, every machine · newest first',
-		summary: `${rowsOf(data).length} open`,
-		speech: `${countOf(rowsOf(data).length, 'open task')}${needsCount(data) > 0 ? `, ${countOf(needsCount(data), 'needs', 'need')} you` : ''}.`,
-		context: { pane: 'every open task', total: rowsOf(data).length, needYou: needsCount(data) },
-	}),
-	rows: listRows,
-	actions: ({ data }) => [...rowActions(data), needsAction()],
-	component: ListCard,
-});
+// "This Mac and studio-mini", "This Mac, studio-mini and build-box".
+export const joinNames = (names: string[]): string =>
+	names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
-export const sessionsList = defineCollection({
-	name: TOOL.sessions,
-	load: async ({ api }) => toSessionsList(await loadOverview(api)),
-	describe: ({ data }) => ({
+export interface ListView {
+	tool: string;
+	title: string;
+	// What it lists, in words: every task's, or the machines it shows.
+	subtitle: (data: ListPaneData) => string;
+	pane: string;
+	noun: string;
+	empty: string;
+	hint: string;
+	build: (overview: Overview) => ListPaneData;
+}
+
+// The two lists the big card shows: the tools and the card read the same table.
+export const LIST_VIEWS: Record<'tasks' | 'sessions', ListView> = {
+	tasks: {
+		tool: TOOL.allTasks,
+		title: 'All tasks',
+		subtitle: () => 'every workstream, every machine · newest first',
+		pane: 'every open task',
+		noun: 'open task',
+		empty: 'No tasks yet.',
+		hint: 'Say which to open: “open the checkout task”',
+		build: toTasksList,
+	},
+	sessions: {
+		tool: TOOL.sessions,
 		title: 'Sessions',
-		subtitle: 'each machine’s workstreams and plain sessions',
-		summary: `${rowsOf(data).length} listed`,
-		speech: `${countOf(rowsOf(data).length, 'session')}${needsCount(data) > 0 ? `, ${countOf(needsCount(data), 'needs', 'need')} you` : ''}.`,
-		context: {
-			pane: "every machine's sessions",
-			total: rowsOf(data).length,
-			needYou: needsCount(data),
-		},
-	}),
-	rows: listRows,
-	actions: ({ data }) => [...rowActions(data), needsAction()],
-	component: ListCard,
-});
+		subtitle: (data) => joinNames(data.groups.map((group) => group.head)),
+		pane: "every machine's sessions",
+		noun: 'session',
+		empty: 'No sessions yet. Make a workstream in Set up.',
+		hint: 'Say which to open: “open store-front”',
+		build: toSessionsList,
+	},
+};
+
+export const listViewOf = (tool: string): ListView =>
+	tool === TOOL.allTasks ? LIST_VIEWS.tasks : LIST_VIEWS.sessions;
+
+const listTool = (view: ListView) =>
+	defineCollection({
+		name: view.tool,
+		load: async ({ api }) => view.build(await loadOverview(api)),
+		describe: ({ data }) => ({
+			title: view.title,
+			subtitle: view.subtitle(data),
+			summary: `${countOf(rowsOf(data).length, view.noun)}`,
+			speech: `${countOf(rowsOf(data).length, view.noun)}${needsCount(data) > 0 ? `, ${countOf(needsCount(data), 'needs', 'need')} you` : ''}.`,
+			context: { pane: view.pane, total: rowsOf(data).length, needYou: needsCount(data) },
+		}),
+		rows: listRows,
+		actions: ({ data }) => [...rowActions(data), needsAction()],
+		component: ListCard,
+	});
+
+export const allTasks = listTool(LIST_VIEWS.tasks);
+export const sessionsList = listTool(LIST_VIEWS.sessions);
 
 export interface NeedsPaneData {
 	rows: NeedRow[];
@@ -108,7 +136,7 @@ export const toNeedsList = (overview: Overview): NeedsPaneData => ({ rows: listN
 
 // A row opens the session that answers it (a failing server's: its workstream's, where Dev servers
 // has Fix), as the big card.
-const openNeed = (row: NeedRow) => viewOf(row.screen.ref).with({ ref: row.screen.ref });
+const openNeed = (row: NeedRow) => openRef(row.screen.ref);
 
 // Beside whatever is open: what needs you, from anywhere.
 export const needsAction = () =>
@@ -119,8 +147,7 @@ export const needsAction = () =>
 
 export const needsYou = defineCollection({
 	name: TOOL.needsYou,
-	size: 'narrow',
-	slot: SIDE_SLOT,
+	...SIDE,
 	load: async ({ api }) => toNeedsList(await loadOverview(api)),
 	describe: ({ data }) => ({
 		title: 'Needs you',
@@ -184,7 +211,7 @@ export const findSession = defineTool({
 	redirect: ({ data }) => {
 		const [only, ...others] = data.matches;
 
-		return only && others.length === 0 ? viewOf(only.ref).with({ ref: only.ref }) : undefined;
+		return only && others.length === 0 ? openRef(only.ref) : undefined;
 	},
 	describe: ({ data, fields }) => ({
 		title: `“${fields.name}”`,
@@ -203,15 +230,10 @@ export const findSession = defineTool({
 	}),
 	actions: ({ data }) =>
 		data.matches.map((match, index) =>
-			action(
-				`open:${match.ref}`,
-				`Open ${match.title}`,
-				viewOf(match.ref).with({ ref: match.ref }),
-				{
-					placement: 'new',
-					hint: `match ${index + 1}`,
-				},
-			),
+			action(`open:${match.ref}`, `Open ${match.title}`, openRef(match.ref), {
+				placement: 'new',
+				hint: `match ${index + 1}`,
+			}),
 		),
 	component: FindCard,
 });
