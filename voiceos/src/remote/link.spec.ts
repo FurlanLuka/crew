@@ -66,6 +66,7 @@ const startHost = ({
 				emit,
 				registryFile,
 				home: '/h',
+				hasFolder: () => true,
 				fetchOrientation: async () => '',
 				runQuery: fake.runQuery,
 				onSecret: sendSecret,

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
 import { Store } from '../state/store.js';
-import { SessionManager, connectStore } from './manager.js';
+import { SessionManager, connectStore, describeMissingFolder } from './manager.js';
 import { loadRegistry, recordSession } from './registry.js';
 import { writeSecretFile } from './secrets.js';
 import { BRIEFING_VERSION } from './voice-context.js';
@@ -46,6 +46,7 @@ const createHarness = () => {
 		...connectStore(store),
 		registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
 		home: '/h',
+		hasFolder: () => true,
 		fetchOrientation: () => orientation.promise,
 		runQuery: fake.runQuery,
 	});
@@ -97,6 +98,7 @@ describe('SessionManager', () => {
 			...connectStore(store),
 			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
 			home: '/h',
+			hasFolder: () => true,
 			fetchOrientation: () => Promise.reject(new Error('crew start failed')),
 			runQuery: fake.runQuery,
 		});
@@ -117,6 +119,50 @@ describe('SessionManager', () => {
 		expect(harness.manager.listRunning()).toEqual(['store-front/main']);
 		expect(harness.store.state.sessions['store-front/main']?.status).toBe('idle');
 		harness.manager.stopAll();
+	});
+
+	it('its checkout folder is gone → nothing starts; the session says so and how to fix it', async () => {
+		const store = new Store();
+		const missing = join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'store-front');
+		store.dispatch({
+			type: 'worktrees',
+			worktrees: [
+				{
+					ref: 'store-front/main',
+					label: 'store-front/main',
+					branch: '',
+					cwd: missing,
+					dirs: [],
+					isPinned: false,
+				},
+			],
+		});
+		const fake = createFakeQuery();
+		const manager = new SessionManager({
+			...connectStore(store),
+			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
+			home: '/h',
+			fetchOrientation: async () => '',
+			runQuery: fake.runQuery,
+		});
+		store.onEffect(manager.handle);
+		store.dispatch({ type: 'activate', ref: 'store-front/main' });
+		await waitTick();
+
+		const text = `Its checkout is missing (${missing}). Run crew setup store-front/main or verify it in Set up.`;
+		const session = store.state.sessions['store-front/main'];
+
+		expect(fake.started).toEqual([]);
+		expect(manager.listRunning()).toEqual([]);
+		expect(session?.status).toBe('stopped');
+		expect(session?.error).toBe(text);
+		expect(session?.stream).toContainEqual(expect.objectContaining({ kind: 'notice', text }));
+	});
+
+	it('a folder workstream whose folder is gone → its folder named, no crew setup', () => {
+		expect(describeMissingFolder({ ref: 'chat/3fa9c1', cwd: '/gone', isRepoless: true })).toBe(
+			'Its folder is missing (/gone).',
+		);
 	});
 
 	it('stop while the orientation loads → no worker spawns, session stays stopped', async () => {
@@ -257,6 +303,7 @@ describe('SessionManager', () => {
 				...connectStore(store),
 				registryFile,
 				home: '/h',
+				hasFolder: () => true,
 				fetchOrientation: async () => '',
 				runQuery: fake.runQuery,
 			});
@@ -395,6 +442,7 @@ describe('SessionManager', () => {
 				...connectStore(store),
 				registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
 				home: '/h',
+				hasFolder: () => true,
 				fetchOrientation: () => Promise.resolve('## crew'),
 				runQuery: fake.runQuery,
 			});
@@ -505,6 +553,7 @@ describe('attached files', () => {
 			...connectStore(store),
 			registryFile: join(root, 'sessions.json'),
 			home: '/h',
+			hasFolder: () => true,
 			fetchOrientation: async () => '',
 			runQuery: fake.runQuery,
 			attachmentsDir,
@@ -610,6 +659,7 @@ describe('slash commands', () => {
 			...connectStore(store),
 			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-cmd-')), 'sessions.json'),
 			home: '/h',
+			hasFolder: () => true,
 			fetchOrientation: async () => '',
 			runQuery: fake.runQuery,
 		});
@@ -850,6 +900,7 @@ describe('sessions asking sessions', () => {
 			...connectStore(store),
 			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
 			home: '/h',
+			hasFolder: () => true,
 			fetchOrientation: () => Promise.resolve('## crew'),
 			runQuery,
 			...(root
@@ -1040,6 +1091,7 @@ describe('sessions asking sessions: files and secrets on this machine', () => {
 			...connectStore(store),
 			registryFile: join(root, 'sessions.json'),
 			home: '/h',
+			hasFolder: () => true,
 			fetchOrientation: () => Promise.resolve(''),
 			runQuery: fake.runQuery,
 			attachmentsDir: join(root, 'attachments'),
@@ -1266,6 +1318,7 @@ describe('a task session', () => {
 			...connectStore(store),
 			registryFile,
 			home: '/h',
+			hasFolder: () => true,
 			fetchOrientation: () => Promise.resolve('## crew'),
 			runQuery,
 			runCrew,

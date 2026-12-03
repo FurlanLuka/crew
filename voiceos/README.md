@@ -250,6 +250,10 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
 - **Restart keeps the screen.** `memory/view.ts` saves the view whenever it moves and restores it at
   boot; `migrateSavedView` reads an earlier release's (`machines` → Active, `grid{machine}` →
   Activate). For a remote session it waits up to `VIEW_RESTORE_MS` for the machine.
+- **A missing folder refuses the start.** Before a worker starts, the manager checks its folder is
+  there (`hasFolder`); a gone checkout is a notice and the session's error ("Its checkout is missing
+  (<path>). Run crew setup <ref> or verify it in Set up.", a folder workstream "Its folder is
+  missing"), never Claude Code's own misleading crash about its native binary.
 - **Stop drops the queue.** `interrupt` ends the turn and drops every queued message with it; when
   any were queued the session's stream says so ("Stopped. 2 queued messages were dropped.").
 - `/clear` and `/compact` wait for an explicit yes (`src/state/commands.ts`).

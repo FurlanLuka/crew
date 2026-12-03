@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import type { Effect } from '../state/reducer.js';
 import type { Observation, SdkMode, Session, State } from '../shared/protocol.js';
 import { runSessionAskFork } from './session-ask-fork.js';
@@ -70,7 +71,24 @@ export interface SessionManagerOptions {
 	onTasksChanged?: () => void;
 	// The waits before each retry of a task's release that crew refused (tests shorten them).
 	releaseRetryMs?: number[];
+	// Whether a session's folder is there to start in (tests with made-up paths say yes).
+	hasFolder?: (path: string) => boolean;
 }
+
+interface DescribeMissingFolderParams {
+	ref: string;
+	cwd: string;
+	isRepoless: boolean;
+}
+
+export const describeMissingFolder = ({
+	ref,
+	cwd,
+	isRepoless,
+}: DescribeMissingFolderParams): string =>
+	isRepoless
+		? `Its folder is missing (${cwd}).`
+		: `Its checkout is missing (${cwd}). Run crew setup ${baseRef(ref)} or verify it in Set up.`;
 
 export class SessionManager {
 	// Owns processes, never state: every change it observes goes back through emit.
@@ -429,6 +447,24 @@ export class SessionManager {
 			: '';
 		// A task works in its own copy, never the real checkouts: crew made it before Claude starts.
 		const cwd = task ? task.workdir : session.cwd;
+
+		// Claude Code started in a folder that is gone dies with a message about its native binary
+		// and libc: the real reason is said instead, and nothing starts.
+		if (!(this.options.hasFolder ?? existsSync)(cwd)) {
+			const text = describeMissingFolder({ ref, cwd, isRepoless: Boolean(session.isRepoless) });
+
+			log.warn('start refused: no folder', { ref, cwd });
+
+			if (task) {
+				this.tasks.releaseIfLatest(ref, generation);
+			}
+
+			this.options.emit({ type: 'session_notice', ref, text });
+			this.options.emit({ type: 'worker_exited', ref, error: text });
+
+			return;
+		}
+
 		const worker = new Worker({
 			ref,
 			cwd,
