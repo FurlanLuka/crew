@@ -753,8 +753,12 @@ phone, set a new `genui` key too: the phone's browser had the old one.
 
 One big card in the middle holds what you are working on: a session, a task, or a list (**Sessions**
 or **All tasks**, beside the wordmark at the top until something is parked, then at the bottom
-left). It opens on the oldest thing that needs you. Opening something else parks what was there as a
-live miniature on the left, and the rail slides in with it; click one to bring it back. Until then
+left). It opens on the oldest thing that needs you. Opening something else parks what was there on the
+left as three lines of text, newest first, and the rail slides in with the first: its name with its
+dot, its state in its colour ("Needs you · plan", "Working · 7 of 12 tests", "build-box is offline"),
+and in grey what it waits on ("Approve the plan?", "A call was blocked: git push") or else the last
+thing it said. A list shows its top row. A line too long for the rail ends in an ellipsis, and
+hovering it shows the whole line. Click an entry to bring it back. Until then
 the big card has the whole width, and on a phone there is no strip above it.
 **Back** brings the newest of them back. ⌘Z (when you are not typing) and a toast's **Undo** undo the
 last step instead; a change that cannot be undone (words sent, an answer, a server restart) says
@@ -798,7 +802,7 @@ A session on a machine out of reach says so, and words you send wait until it is
 page has lost crew's server or the session server it says it is reconnecting and keeps what it
 showed; a second tab takes the session over (the first offers **Use it here**).
 
-On a phone the miniatures are a strip above the card, side cards slide up from the bottom, logs take
+On a phone the same three lines are a strip of chips above the card, side cards slide up from the bottom, logs take
 the whole screen, and the phone's own back is **Back**.
 
 ## Other machines

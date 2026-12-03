@@ -487,8 +487,11 @@ until it restarts.
   workspace (`@furlanluka/gen-ui-react`/`-workspace` 0.1.0 from GitHub Packages, `voiceos/.npmrc`
   with `GITHUB_TOKEN`) in its own layout — the group in play is the big card (main pane: a session,
   a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
-  server's log, tasks, tools, Needs you, sub-agents); parked groups are the miniatures
-  (`HistoryRail`, drawn only once one exists: until then the card has the width and Sessions / All
+  server's log, tasks, tools, Needs you, sub-agents); parked groups are the rail's entries
+  (`HistoryRail`: three text lines each, no picture — title with its dot, state in its tone, then
+  `subLineOf` in grey: the first ask, a blocked call, else `latestLine`, the last narration; a list
+  its top row; each line one line with an ellipsis and its text in `title`; on a phone the same as
+  150px chips in one row; drawn only once one exists: until then the card has the width and Sessions / All
   tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo. Every card is a
   tool (`tools/`: views, collections and mutations, `registry.ts` with the roots; names in
   `shared/genui-tools.ts`, which the server's news uses too): clicks and voice take one path through
