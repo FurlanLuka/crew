@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'bun:test';
+import type { ActionSpec, MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import type { ApiAsk } from '../../../api/schema.js';
+import type { ActResult, HttpMethod, OsClient } from '../client.js';
+import type { Overview } from '../os-context.js';
+import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
+import { toRunCall } from './dispatch.js';
+import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
+import {
+	answerAsk,
+	decideQueued,
+	type MUTATIONS,
+	sendWords,
+	serversLifecycle,
+	taskVerb,
+} from './mutations.js';
+import { TOOL } from './names.js';
+import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
+import { screenOfPane } from './screens.js';
+import {
+	describeSession,
+	sessionActions,
+	sessionView,
+	taskView,
+	toSessionPaneData,
+	viewOf,
+} from './session-tools.js';
+import { devServers, describeServers, runsView, serversActions } from './side-tools.js';
+import {
+	byId,
+	click,
+	fakeApi,
+	ids,
+	main,
+	OVERVIEW_READS,
+	overview,
+	WORKSTREAM,
+} from './tool-fixtures.js';
+
+describe('the session view', () => {
+	it('a main session → its title, its state for voice, never its words', () => {
+		const data = toSessionPaneData(
+			{
+				...main,
+				asks: [permission],
+				stream: {
+					items: [{ id: 'm1', kind: 'assistant', text: 'the secret plan', at: 1 } as never],
+					before: null,
+				},
+			},
+			overview(),
+		);
+		const described = describeSession(data);
+
+		expect(described.title).toBe('store-front');
+		expect(described.speech).toBe('store-front waits on permission.');
+		expect(described.context).toMatchObject({
+			session: 'store-front',
+			status: 'idle',
+			waitingOn: ['permission'],
+		});
+		expect(JSON.stringify(described)).not.toContain('the secret plan');
+		expect(JSON.stringify(described)).not.toContain('stripe');
+	});
+
+	it("a main session → its workstream's cards beside it, a message, no task actions", () => {
+		const actions = sessionActions(toSessionPaneData(main, overview()));
+
+		expect(ids(actions)).toEqual([
+			'servers',
+			'tasks',
+			'tools',
+			'needs',
+			'runs',
+			'open_run',
+			'open_peer_run',
+			'open_task',
+			'send',
+		]);
+		expect(byId(actions, 'servers')).toMatchObject({
+			placement: 'beside',
+			tool: TOOL.devServers,
+			args: { workstream: 'store-front/main' },
+		});
+		expect(byId(actions, 'send').params).toEqual({
+			text: { type: 'text', description: 'The words for the session', verbatim: true },
+		});
+		expect(byId(actions, 'servers').label).toBe("Show store-front's dev servers");
+	});
+
+	it('a permission ask → allow, always and deny, each the answer by its id', () => {
+		const actions = sessionActions(toSessionPaneData({ ...main, asks: [permission] }, overview()));
+
+		expect(byId(actions, 'allow')).toMatchObject({
+			tool: answerAsk.name,
+			args: { askId: 'a1', kind: 'permission', decision: 'allow' },
+		});
+		expect(byId(actions, 'always').args).toMatchObject({ decision: 'always' });
+		expect(byId(actions, 'deny').label).toBe('Deny Bash for store-front');
+	});
+
+	it('a question → answer (the open question fixed, never a chip) and decline', () => {
+		const question: ApiAsk = {
+			id: 'q1',
+			ref: 'store-front/main',
+			at: 1,
+			kind: 'question',
+			questions: [
+				{
+					question: 'Which cart?',
+					options: [{ label: 'old' }, { label: 'new' }],
+					multiSelect: false,
+				},
+				{ question: 'Ship?', options: [], multiSelect: false },
+			],
+			answers: { 'Which cart?': 'new' },
+		} as ApiAsk;
+		const actions = sessionActions(toSessionPaneData({ ...main, asks: [question] }, overview()));
+
+		expect(byId(actions, 'answer')).toMatchObject({ args: { question: 'Ship?' }, suggest: false });
+		expect(ids(actions)).toContain('decline');
+	});
+
+	it('a working session, queued words and a blocked call → stop, send now / take back, allow / leave blocked', () => {
+		const actions = sessionActions(
+			toSessionPaneData(
+				{
+					...main,
+					status: 'running',
+					queue: [{ id: 'q1', text: 'next', at: 1 }],
+					denials: [{ id: 'd1', ref: main.ref, toolName: 'Bash', summary: 'rm', at: 1 }],
+				},
+				overview(),
+			),
+		);
+
+		expect(ids(actions)).toEqual(
+			expect.arrayContaining([
+				'interrupt',
+				'send_now:q1',
+				'take_back:q1',
+				'allow_denied',
+				'dismiss_denied',
+			]),
+		);
+		expect(byId(actions, 'take_back:q1').suggest).toBe(false);
+	});
+
+	it('an open task → its parent, start, hand over, and close behind a yes that names it', () => {
+		const taskSession = session({
+			ref: 'store-front/main#1',
+			kind: 'task',
+			label: 'store-front#1',
+			workstream: 'store-front/main',
+		});
+		const data = toSessionPaneData(taskSession, overview());
+		const actions = sessionActions(data);
+
+		expect(describeSession(data).title).toBe('Task 1');
+		expect(byId(actions, 'parent')).toMatchObject({
+			tool: TOOL.session,
+			args: { ref: 'store-front/main' },
+			label: 'Go to store-front',
+		});
+		expect(byId(actions, 'start_task').args).toMatchObject({ verb: 'start' });
+		expect(byId(actions, 'close_task')).toMatchObject({
+			confirm: 'Close Task 1? Its copy of the repos goes.',
+			destructive: true,
+			args: { verb: 'close', parent: 'store-front/main' },
+		});
+	});
+
+	it('an inactive workstream → activate; a plain session → no dev servers', () => {
+		const chat = session({
+			ref: 'chat/notes',
+			kind: 'chat',
+			label: 'notes',
+			isActive: false,
+			workstream: 'chat/notes',
+		});
+		const actions = sessionActions(toSessionPaneData(chat, overview()));
+
+		expect(ids(actions)).toContain('activate');
+		expect(ids(actions)).not.toContain('servers');
+	});
+
+	it('the loader → the session and the shared lists, read fresh', async () => {
+		const { api } = fakeApi({ ...OVERVIEW_READS, session: main });
+		const data = await sessionView.load({ fields: { ref: 'store-front/main' }, api });
+
+		expect(data.session).toBe(main);
+		expect(data.workstream?.ref).toBe('store-front/main');
+		expect(data.openTasks).toBe(2);
+	});
+
+	it('a ref → the view it opens in', () => {
+		expect(viewOf('store-front/main#1')).toBe(taskView);
+		expect(viewOf('store-front/main')).toBe(sessionView);
+	});
+});

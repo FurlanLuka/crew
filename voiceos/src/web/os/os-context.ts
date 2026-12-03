@@ -39,6 +39,9 @@ export interface OsActions {
 // beside it.
 export interface PaneActions {
 	tool: string;
+	// What the pane says about itself (its describe()): the card's head reads it.
+	title: string;
+	subtitle: string;
 	run: (actionId: string, args?: Args) => void;
 	close: () => void;
 	// The tool of the card beside this big one, and its close: its button shows pressed.

@@ -73,6 +73,38 @@ export const activateSession = defineMutation({
 // One answer to one ask, by its id: an answer to an ask already answered elsewhere is the API's 409.
 // answer: a question's answer (said, or the option clicked); message: a denial's or a rejection's
 // reason.
+const CHANGED: MutationResult = {
+	status: 'conflict',
+	speech: 'That changed while you clicked: look again.',
+};
+
+// A click names what its button showed; when the action now names another, the click is refused.
+export const isShownElse = (shown: string | undefined, bound: string): MutationResult | null =>
+	shown?.trim() && shown.trim() !== bound ? CHANGED : null;
+
+interface QuestionFields {
+	kind: string;
+	askId: string;
+	question?: string | undefined;
+	decline?: boolean | undefined;
+}
+
+// A question's answer must name one of the ask's own questions, however the action was built.
+const refuseQuestion = async (
+	api: OsClient,
+	fields: QuestionFields,
+): Promise<MutationResult | null> => {
+	if (fields.kind !== 'question' || fields.decline) {
+		return null;
+	}
+
+	const ask = (await api.load({ kind: 'asks' })).asks.find((each) => each.id === fields.askId);
+
+	return ask?.kind === 'question' && ask.questions.some((each) => each.question === fields.question)
+		? null
+		: CHANGED;
+};
+
 export const answerAsk = defineMutation({
 	name: 'answer-ask',
 	fields: z.object({
@@ -85,8 +117,16 @@ export const answerAsk = defineMutation({
 		question: z.string().optional(),
 		answer: z.string().optional(),
 		message: z.string().optional(),
+		// The ask the clicked button showed; empty when said.
+		shown: z.string().optional(),
 	}),
 	run: async ({ fields, api }) => {
+		const refusal = isShownElse(fields.shown, fields.askId) ?? (await refuseQuestion(api, fields));
+
+		if (refusal) {
+			return refusal;
+		}
+
 		const message = fields.message?.trim() ? { message: fields.message.trim() } : {};
 		const body = (() => {
 			switch (fields.kind) {
@@ -117,8 +157,10 @@ export const decideDenial = defineMutation({
 		denialId: z.string().min(1),
 		label: z.string(),
 		verb: z.enum(['allow', 'dismiss']),
+		shown: z.string().optional(),
 	}),
 	run: async ({ fields, api }) =>
+		isShownElse(fields.shown, fields.denialId) ??
 		outcomeOf(
 			await run(api, { method: 'POST', path: `/denials/${part(fields.denialId)}/${fields.verb}` }),
 			fields.verb === 'allow'
@@ -161,7 +203,6 @@ const SERVER_WORDS = {
 	restart: 'Restarting',
 } as const;
 
-// Start and stop undo each other; a restart is final.
 export const serversLifecycle = defineMutation({
 	name: 'servers-lifecycle',
 	fields: z.object({
@@ -169,16 +210,13 @@ export const serversLifecycle = defineMutation({
 		label: z.string(),
 		verb: z.enum(['start', 'stop', 'restart']),
 	}),
-	run: async ({ fields, api, self }) => {
-		const result = await run(api, serversRequest(fields.workstream, fields.verb));
-		const reverse = fields.verb === 'start' ? 'stop' : fields.verb === 'stop' ? 'start' : null;
-
-		return outcomeOf(
-			result,
+	// Final: undoing a start by stopping what came up (or the other way round) is a new change, not
+	// the screen going back.
+	run: async ({ fields, api }) =>
+		outcomeOf(
+			await run(api, serversRequest(fields.workstream, fields.verb)),
 			`${SERVER_WORDS[fields.verb]} ${fields.label}'s dev servers.`,
-			reverse ? { undo: self.with({ ...fields, verb: reverse }) } : {},
-		);
-	},
+		),
 });
 
 export const fixServer = defineMutation({

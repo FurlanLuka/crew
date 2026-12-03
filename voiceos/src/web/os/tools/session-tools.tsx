@@ -4,12 +4,13 @@
 // the chat API reads it, with what the card needs from the shared lists; the card follows both live
 // and reports them, so voice reads what the eye sees.
 import { action, param } from '@furlanluka/gen-ui-react/define-tool';
-import type { MaybeAction } from '@furlanluka/gen-ui-react/define-tool';
+import type { ActionOptions, MaybeAction } from '@furlanluka/gen-ui-react/define-tool';
 import { z } from 'zod';
 import type { ApiAsk, ApiSession, ApiTask, ApiWorkstream } from '../../../api/schema.js';
 import { baseRef, isTaskRef } from '../../../shared/machine-ref.js';
 import {
 	ASK_KIND_WORDS,
+	askTitle,
 	describeSessionSub,
 	isOffline,
 	lookOfSession,
@@ -120,29 +121,40 @@ export const describeSession = (data: SessionPaneData) => {
 	};
 };
 
+// The id a button showed comes with its click: an answer meant for one ask never lands on the next.
+// Voice leaves it empty, and the action's own id decides.
+const SHOWN = { shown: param.text('Leave empty') };
+
 const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 	const base = { askId: ask.id, label, kind: ask.kind };
+	const answer = (
+		id: string,
+		words: string,
+		fields: Partial<z.input<typeof answerAsk.fields>>,
+		options: ActionOptions = {},
+	) =>
+		action(id, words, answerAsk.with({ ...base, ...fields }), {
+			...options,
+			params: { ...SHOWN, ...options.params },
+		});
 
 	switch (ask.kind) {
 		case 'permission':
 			return [
-				action(
-					'allow',
-					`Allow ${ask.toolName} for ${label} this once`,
-					answerAsk.with({ ...base, decision: 'allow' }),
-				),
-				action(
+				answer('allow', `Allow ${ask.toolName} for ${label} this once`, { decision: 'allow' }),
+				answer(
 					'always',
 					`Always allow it for ${label}`,
-					answerAsk.with({ ...base, decision: 'always' }),
+					{ decision: 'always' },
 					{
 						hint: 'remembers the rule',
+						confirm: `Always allow ${ask.toolName} like this for ${label}?`,
 					},
 				),
-				action(
+				answer(
 					'deny',
 					`Deny ${ask.toolName} for ${label}`,
-					answerAsk.with({ ...base, decision: 'deny' }),
+					{ decision: 'deny' },
 					{
 						params: { message: param.text('Why it was denied, when said') },
 					},
@@ -150,15 +162,11 @@ const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 			];
 		case 'plan':
 			return [
-				action(
-					'approve_plan',
-					`Approve ${label}'s plan`,
-					answerAsk.with({ ...base, isApproved: true }),
-				),
-				action(
+				answer('approve_plan', `Approve ${label}'s plan`, { isApproved: true }),
+				answer(
 					'reject_plan',
 					`Reject ${label}'s plan`,
-					answerAsk.with({ ...base, isApproved: false }),
+					{ isApproved: false },
 					{
 						params: { message: param.text('What to change, when said') },
 					},
@@ -169,40 +177,53 @@ const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 
 			return [
 				open &&
-					action(
+					answer(
 						'answer',
 						`Answer ${label}'s question`,
-						answerAsk.with({ ...base, question: open.question }),
+						{ question: open.question },
 						{
 							params: {
 								answer: param.text(
 									`The answer to "${open.question}": ${open.options.map((option) => option.label).join(', ')}, or your own words`,
 								),
-								question: param.text('The question answered'),
 							},
 							suggest: false,
 						},
 					),
-				action(
-					'decline',
-					`Decline ${label}'s question`,
-					answerAsk.with({ ...base, decline: true }),
-				),
+				answer('decline', `Decline ${label}'s question`, { decline: true }),
 			];
 		}
 		case 'command':
 		case 'redirect':
 		case 'secret':
 			return [
-				action('approve', `Say yes to ${label}`, answerAsk.with({ ...base, isApproved: true }), {
-					hint: ASK_KIND_WORDS[ask.kind],
-				}),
-				action('refuse', `Say no to ${label}`, answerAsk.with({ ...base, isApproved: false }), {
-					hint: ASK_KIND_WORDS[ask.kind],
-					...(ask.kind === 'redirect'
-						? { params: { message: param.text('Why not, when said') } }
-						: {}),
-				}),
+				answer(
+					'approve',
+					`Say yes to ${label}`,
+					{ isApproved: true },
+					{
+						hint: ASK_KIND_WORDS[ask.kind],
+						...(ask.kind === 'redirect'
+							? {}
+							: {
+									confirm:
+										ask.kind === 'secret'
+											? `Copy ${ask.what} to ${ask.fromLabel}?`
+											: `${askTitle(ask)}`,
+								}),
+					},
+				),
+				answer(
+					'refuse',
+					`Say no to ${label}`,
+					{ isApproved: false },
+					{
+						hint: ASK_KIND_WORDS[ask.kind],
+						...(ask.kind === 'redirect'
+							? { params: { message: param.text('Why not, when said') } }
+							: {}),
+					},
+				),
 			];
 	}
 };
@@ -301,6 +322,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				'allow_denied',
 				`Allow the blocked ${denial.toolName} call once`,
 				decideDenial.with({ denialId: denial.id, label, verb: 'allow' }),
+				{ params: SHOWN },
 			),
 		!ask &&
 			denial &&
@@ -308,6 +330,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				'dismiss_denied',
 				`Leave the ${denial.toolName} call blocked`,
 				decideDenial.with({ denialId: denial.id, label, verb: 'dismiss' }),
+				{ params: SHOWN },
 			),
 		...session.queue.flatMap((queued, index) => [
 			action(

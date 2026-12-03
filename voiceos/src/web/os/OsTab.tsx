@@ -4,7 +4,6 @@
 // same path: the session server picks the tool, and the browser runs it against the chat API
 // (client.ts), never the page's State or WebSocket. Without the generative-ui key the tab says how
 // to set one; Chat stays the tab that works without it.
-import { type PaneContent, usePane as useToolPane } from '@furlanluka/gen-ui-react/use-pane';
 import { createWorkspace } from '@furlanluka/gen-ui-react/create-workspace';
 import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
 import { WorkspaceProvider } from '@furlanluka/gen-ui-react/WorkspaceProvider';
@@ -18,6 +17,7 @@ import { usePhoneHistory } from '../use-phone-history.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
 import { type ActResult, createOsClient, type OsClient } from './client.js';
 import { HistoryRail } from './HistoryRail.js';
+import { PaneView } from './PaneView.js';
 import type { Tone } from './look.js';
 import { type Screen, screenPath } from './nav.js';
 import { listNeeds } from './needs.js';
@@ -26,8 +26,6 @@ import {
 	OsActionsContext,
 	type Overview,
 	OverviewContext,
-	PaneContext,
-	type PaneActions,
 	useOverview,
 } from './os-context.js';
 import { pickStart } from './lists.js';
@@ -636,63 +634,4 @@ const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLineProps) => 
 	}
 
 	return null;
-};
-
-const paneFallback = (content: PaneContent, pane: ViewPane) =>
-	content.status === 'unknown_tool' ? (
-		<section className="os-card os-main" aria-label={pane.title}>
-			<div className="os-empty c-crit">This page is older than Voice OS: reload it.</div>
-		</section>
-	) : (
-		<section className="os-card os-main" aria-label={pane.title || 'Loading'} aria-busy="true">
-			<div className="os-empty">Loading…</div>
-		</section>
-	);
-
-interface PaneViewProps {
-	pane: ViewPane;
-	isMain: boolean;
-	// The pane beside this main one, if any: its button shows pressed.
-	side: ViewPane | null;
-}
-
-// One pane: its tool's card, with what it needs to act on itself; a reload that failed is said above
-// what it last showed.
-const PaneView = ({ pane, isMain, side }: PaneViewProps) => {
-	const genui = useSessionClient();
-	const content = useToolPane(pane);
-
-	if (content.status !== 'ready') {
-		return paneFallback(content, pane);
-	}
-
-	const { Component, props } = content;
-	const actions: PaneActions = {
-		tool: pane.tool,
-		run: props.run,
-		close: () => genui.close(pane.id),
-		side: side?.tool ?? null,
-		closeSide: () => {
-			if (side) {
-				genui.close(side.id);
-			}
-		},
-	};
-
-	return (
-		<PaneContext.Provider value={actions}>
-			<div
-				className={`os-pane ${isMain ? 'is-main' : 'is-side'}`}
-				data-tool={pane.tool}
-				data-stale={pane.stale || undefined}
-			>
-				{pane.stale && (
-					<div className="os-stale" role="status">
-						Couldn't refresh: this shows what it last read.
-					</div>
-				)}
-				<Component {...props} />
-			</div>
-		</PaneContext.Provider>
-	);
 };

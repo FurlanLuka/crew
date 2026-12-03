@@ -1,6 +1,7 @@
 // The ask sheets the tab borrows from the page dispatch the page's Actions. Here, pure: each one that
 // is a session pane's action becomes that action (so a click is the same request as the words that
-// say it); the rest (a mode, a model, a file taken back, the words in the box) go to the API directly.
+// say it); the rest (a mode, a model, a file taken back) go to the API directly. Every answer carries
+// the id of what its sheet showed (shown), so the mutation refuses it when the pane now holds another.
 import type { Args } from '@furlanluka/gen-ui-workspace/protocol';
 import type { Action } from '../../../shared/protocol.js';
 
@@ -9,35 +10,39 @@ export interface RunCall {
 	args?: Args;
 }
 
-const withMessage = (actionId: string, message: string | undefined): RunCall =>
-	message ? { actionId, args: { message } } : { actionId };
+const answering = (actionId: string, shown: string, message?: string): RunCall => ({
+	actionId,
+	args: { shown, ...(message ? { message } : {}) },
+});
 
 export const toRunCall = (action: Action): RunCall | null => {
 	switch (action.type) {
 		case 'answer_permission':
 			return action.decision === 'deny'
-				? withMessage('deny', action.message)
-				: { actionId: action.decision === 'always' ? 'always' : 'allow' };
+				? answering('deny', action.askId, action.message)
+				: answering(action.decision === 'always' ? 'always' : 'allow', action.askId);
 		case 'answer_question': {
 			const [entry] = Object.entries(action.answers);
 
-			return entry ? { actionId: 'answer', args: { question: entry[0], answer: entry[1] } } : null;
+			return entry ? { actionId: 'answer', args: { shown: action.askId, answer: entry[1] } } : null;
 		}
 		case 'decline_question':
-			return { actionId: 'decline' };
+			return answering('decline', action.askId);
 		case 'answer_plan':
 			return action.isApproved
-				? { actionId: 'approve_plan' }
-				: withMessage('reject_plan', action.message);
+				? answering('approve_plan', action.askId)
+				: answering('reject_plan', action.askId, action.message);
 		case 'answer_redirect':
-			return action.isApproved ? { actionId: 'approve' } : withMessage('refuse', action.message);
+			return action.isApproved
+				? answering('approve', action.askId)
+				: answering('refuse', action.askId, action.message);
 		case 'answer_command':
 		case 'answer_peer':
-			return { actionId: action.isApproved ? 'approve' : 'refuse' };
+			return answering(action.isApproved ? 'approve' : 'refuse', action.askId);
 		case 'allow_denied':
-			return { actionId: 'allow_denied' };
+			return answering('allow_denied', action.denialId);
 		case 'dismiss_denial':
-			return { actionId: 'dismiss_denied' };
+			return answering('dismiss_denied', action.denialId);
 		case 'promote_queued':
 			return { actionId: `send_now:${action.queuedId}` };
 		case 'cancel_queued':

@@ -71,7 +71,10 @@ export const serversActions = (
 
 	return [
 		!isRunning && action('start', `Start ${label}'s dev servers`, lifecycle('start')),
-		isRunning && action('restart', `Restart ${label}'s dev servers`, lifecycle('restart')),
+		isRunning &&
+			action('restart', `Restart ${label}'s dev servers`, lifecycle('restart'), {
+				confirm: `Restart ${label}'s dev servers?`,
+			}),
 		isRunning &&
 			action('stop', `Stop ${label}'s dev servers`, lifecycle('stop'), {
 				confirm: `Stop ${label}'s dev servers?`,
@@ -158,6 +161,7 @@ export const serverLogs = defineTool({
 			'restart',
 			`Restart ${data.label}'s dev servers`,
 			serversLifecycle.with({ workstream: fields.workstream, label: data.label, verb: 'restart' }),
+			{ confirm: `Restart ${data.label}'s dev servers?` },
 		),
 		...data.servers.servers
 			.filter((server) => server.name !== fields.server)
