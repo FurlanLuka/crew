@@ -8,14 +8,10 @@ import { type NeedsPaneData, toNeedsList } from './tools/list-tools.js';
 
 export const NeedsCard = ({ data: loaded, report }: ToolViewProps<NeedsPaneData, object>) => {
 	const overview = useOverview();
-	const { run, close } = usePane();
-
-	// The board's Needs you closes once one of its rows is opened: the group it leaves behind is
-	// parked without it.
-	const open = (id: string) => {
-		run(`open:${id}`);
-		close();
-	};
+	const { run } = usePane();
+	// One click, one step: closing the card too would be a second step for ⌘Z. It stays beside the
+	// group it was opened from, which is parked.
+	const open = (id: string) => run(`open:${id}`);
 
 	// Only what it follows live is reported: a report becomes the pane's data.
 	const fresh = useMemo(() => (overview.isLoaded ? toNeedsList(overview) : null), [overview]);

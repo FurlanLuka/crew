@@ -1254,3 +1254,14 @@
 		0 0 0 1px rgba(255, 255, 255, 0.075),
 		0 -18px 40px -12px rgba(0, 0, 0, 0.85);
 }
+/* Toasts sit above the message box, clear of its chips, at the big card's right. */
+.os .os-toasts {
+	bottom: 108px;
+	right: 44px;
+}
+.os-phone .os-toasts {
+	right: 16px;
+	left: 16px;
+	bottom: 190px;
+	align-items: stretch;
+}

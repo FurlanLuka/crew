@@ -211,7 +211,7 @@ describe('the tab', () => {
 describe('the big card', () => {
 	useFreshServer();
 
-	it('opening a list parks the session on the left; Back and ⌘Z undo; a miniature brings its group back', async () => {
+	it('opening a list parks the session on the left; Back brings the newest parked group back, ⌘Z undoes; a miniature brings its group back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
@@ -234,10 +234,13 @@ describe('the big card', () => {
 
 		await page.getByRole('button', { name: /Back/ }).click();
 		await waitForTitle(page, 'Sessions');
+		// Back again: the newest parked group is the one Back just left.
+		await page.getByRole('button', { name: /Back/ }).click();
+		await waitForTitle(page, API);
 
 		await blur(page);
 		await page.keyboard.press('ControlOrMeta+z');
-		await waitForTitle(page, FRONT);
+		await waitForTitle(page, 'Sessions');
 
 		await page.locator('.os-rail-lists').getByRole('button', { name: 'All tasks' }).click();
 		await waitForTitle(page, 'All tasks');
@@ -489,6 +492,8 @@ describe('asks', () => {
 			await route.continue();
 		});
 		await confirm.getByRole('button', { name: 'Clear' }).click();
+		// A held command asks for a yes first, clicked or said.
+		await page.getByRole('alertdialog', { name: 'Confirm' }).getByRole('button', { name: 'Yes' }).click();
 		await page.locator('.os-toast', { hasText: 'already answered' }).waitFor({ timeout: 5000 });
 		await confirm.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();

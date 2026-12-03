@@ -1,5 +1,5 @@
-// The last request and what came of it, above the message box: where it came from (said, clicked,
-// typed), what was heard, and the reply. A request still being worked out says so.
+// The last request and what came of it, above the message box: where it came from (said, typed, or
+// a click that was refused), what was heard, and the reply. A request still being worked out says so.
 import { useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
 
 const VIA = {
@@ -13,7 +13,11 @@ export const TurnCaption = () => {
 	const { turn } = useWorkspace();
 	const isThinking = turn.phase === 'thinking';
 
-	if (!isThinking && !turn.reply) {
+	// A click says nothing of its own here (its card shows what came of it), unless it was refused:
+	// then its call names why.
+	const isQuietClick = turn.via === 'click' && !turn.call;
+
+	if (isQuietClick || (!isThinking && !turn.reply)) {
 		return null;
 	}
 

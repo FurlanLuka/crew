@@ -23,17 +23,26 @@ type Props = ToolViewProps<unknown, Record<string, unknown>>;
 const useHeldActions = (props: Props | null) => {
 	const latest = useRef(props);
 	const lastReportAt = useRef(0);
-	const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+	// Clicks waiting for a report to go, each with how to send it.
+	const waiting = useRef(new Map<ReturnType<typeof setTimeout>, () => void>());
 
-	latest.current = props;
+	// The last ready props: a held click still goes if the pane reloads meanwhile.
+	if (props) {
+		latest.current = props;
+	}
 
+	// A pane drawn again from scratch (its group parked and back, a remount) sends what it held at
+	// once rather than dropping a click.
 	useEffect(() => {
-		const held = timers.current;
+		const held = waiting.current;
 
 		return () => {
-			for (const timer of held) {
+			for (const [timer, send] of held) {
 				clearTimeout(timer);
+				send();
 			}
+
+			held.clear();
 		};
 	}, []);
 
@@ -43,20 +52,21 @@ const useHeldActions = (props: Props | null) => {
 	}, []);
 
 	const run = useCallback((actionId: string, args?: Args) => {
+		const send = () => latest.current?.run(actionId, args);
 		const wait = holdFor(lastReportAt.current, Date.now());
 
 		if (wait === 0) {
-			latest.current?.run(actionId, args);
+			send();
 
 			return;
 		}
 
 		const timer = setTimeout(() => {
-			timers.current.delete(timer);
-			latest.current?.run(actionId, args);
+			waiting.current.delete(timer);
+			send();
 		}, wait);
 
-		timers.current.add(timer);
+		waiting.current.set(timer, send);
 	}, []);
 
 	return { report, run };
