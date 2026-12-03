@@ -65,7 +65,12 @@ export type Accepted = z.infer<typeof acceptedSchema>;
 // --- Reads ---
 
 // The Voice OS tab's generative-ui session server: where it is and the browser key it takes.
-export const genuiConfigSchema = z.object({ url: z.string(), token: z.string() });
+// canSimulate: the page may send words without a microphone (VOICEOS_DEBUG_SPEECH=1: tests, demos).
+export const genuiConfigSchema = z.object({
+	url: z.string(),
+	token: z.string(),
+	canSimulate: z.literal(true).optional(),
+});
 
 export type ApiGenuiConfig = z.infer<typeof genuiConfigSchema>;
 

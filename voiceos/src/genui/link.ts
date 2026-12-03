@@ -9,6 +9,7 @@ export const GENUI_DEFAULT_URL = 'https://api.voiceos.lukafurlan.com';
 export interface GenuiBrowserConfig {
 	url: string;
 	token: string;
+	canSimulate?: true;
 }
 
 export const readGenuiUrl = (env: Record<string, string | undefined> = process.env): string =>
@@ -18,4 +19,8 @@ export const readGenuiUrl = (env: Record<string, string | undefined> = process.e
 export const toBrowserConfig = (
 	keys: Pick<Keys, 'genui'>,
 	url: string,
-): GenuiBrowserConfig | null => (keys.genui ? { url, token: keys.genui } : null);
+	canSimulate = false,
+): GenuiBrowserConfig | null =>
+	keys.genui
+		? { url, token: keys.genui, ...(canSimulate ? { canSimulate: true as const } : {}) }
+		: null;

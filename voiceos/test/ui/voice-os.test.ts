@@ -133,6 +133,14 @@ afterAll(async () => {
 	await browser?.close();
 });
 
+// What voice sends, without a microphone: the page's test hook (VOICEOS_DEBUG_SPEECH).
+const sayTo = (page: Page, text: string) =>
+	page.evaluate(
+		(words) =>
+			(window as unknown as { voiceosOs: { say: (t: string) => boolean } }).voiceosOs.say(words),
+		text,
+	);
+
 const sideCard = (page: Page, name: string) => page.getByRole('complementary', { name });
 
 // The tab's generative-ui session, once it has one.
@@ -162,7 +170,7 @@ describe('the tab', () => {
 		await context.close();
 	});
 
-	it("opens on what needs you, reads only the chat API and the session server, and tells crew the session's id", async () => {
+	it("opens on the oldest thing that needs you, reads only the chat API and the session server, and tells crew the session's id", async () => {
 		// Signed in by its cookie, never through /login: that lands on Home, whose Chat half opens a
 		// WebSocket of its own.
 		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -174,7 +182,8 @@ describe('the tab', () => {
 		page.on('pageerror', (error) => pageErrors.push(error.message));
 		page.on('websocket', (socket) => sockets.push(socket.url()));
 		await page.goto(server.url('/os'));
-		await waitForTitle(page, 'Needs you');
+		await waitForTitle(page, FRONT);
+		await waitUntil(() => page.url().endsWith(`/os/session/${FRONT}`));
 		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(1);
 		// The only socket is the session server's: never the page's own.
 		expect(sockets.every((url) => url.startsWith(genui.url.replace('http', 'ws')))).toBe(true);
@@ -206,7 +215,6 @@ describe('the big card', () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
-		expect(await page.getByRole('button', { name: /Back/ }).isDisabled()).toBe(false);
 
 		await page.locator('.os-rail-lists').getByRole('button', { name: 'Sessions' }).click();
 		await waitForTitle(page, 'Sessions');
@@ -304,19 +312,27 @@ describe('the big card', () => {
 describe('words and voice', () => {
 	useFreshServer();
 
-	it('typed requests in the top bar take the same path: "open all tasks", "show the dev servers"', async () => {
+	it('requests in words take the same path as clicks: "show the dev servers", "open all tasks"', async () => {
 		const { context, page } = await open(`/os/session/${SIGNALS}`);
-		const ask = page.getByRole('textbox', { name: 'Ask Voice OS' });
+		// What voice sends, without a microphone: the page's test hook (VOICEOS_DEBUG_SPEECH).
+		const say = (text: string) =>
+			page.evaluate(
+				(words) =>
+					(window as unknown as { voiceosOs: { say: (t: string) => boolean } }).voiceosOs.say(
+						words,
+					),
+				text,
+			);
 
 		await waitForTitle(page, 'signals');
-		await ask.fill('show the dev servers');
-		await ask.press('Enter');
+		await say('show the dev servers');
 		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
 
-		await ask.fill('open all tasks');
-		await ask.press('Enter');
+		await say('open all tasks');
 		await waitForTitle(page, 'All tasks');
 		expect(genui.said).toEqual(['show the dev servers', 'open all tasks']);
+		// The list keeps voice: the box's own button in its foot, and the last request above it.
+		await bigCard(page).locator('.os-voice').waitFor({ timeout: 5000 });
 		await page.getByRole('status').filter({ hasText: 'open all tasks' }).waitFor({ timeout: 5000 });
 		await context.close();
 	});
@@ -325,12 +341,12 @@ describe('words and voice', () => {
 		const { context, page } = await open(`/os/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
-		const voice = page.locator('.os-top .os-voice');
+		const voice = bigCard(page).locator('.os-composer .os-voice');
 
 		await voice.click();
-		await page.locator('.os-top .os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
+		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
 		await voice.click();
-		await page.locator('.os-top .os-voice[data-voice="off"]').waitFor({ timeout: 5000 });
+		await bigCard(page).locator('.os-voice[data-voice="off"]').waitFor({ timeout: 5000 });
 		expect(genui.received.filter((message) => message.type === 'voice')).toEqual([
 			{ type: 'voice', on: true },
 			{ type: 'voice', on: false },
@@ -383,7 +399,7 @@ describe('side cards', () => {
 		await context.close();
 	});
 
-	it('a tool runs as a task; Needs you opens as the big card and a row opens its session', async () => {
+	it('a tool runs as a task; Needs you opens beside, its button closes it, and a row opens its session', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
@@ -397,9 +413,14 @@ describe('side cards', () => {
 			.click();
 		await waitUntil(() => server.effects.includes('crew_task'));
 
-		await page.getByRole('button', { name: /need you/ }).click();
-		await waitForTitle(page, 'Needs you');
-		await bigCard(page)
+		const needsButton = page.getByRole('button', { name: /need you/ });
+
+		await needsButton.click();
+		await sideCard(page, 'Needs you').waitFor({ timeout: 5000 });
+		await needsButton.click();
+		await sideCard(page, 'Needs you').waitFor({ state: 'detached', timeout: 5000 });
+		await needsButton.click();
+		await sideCard(page, 'Needs you')
 			.getByRole('button', { name: /Approve the plan/ })
 			.click();
 		await waitForTitle(page, API);
@@ -407,7 +428,7 @@ describe('side cards', () => {
 	});
 
 	it("an Agent call's line opens its sub-agent's transcript and report", async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/os/session/${FRONT}%232`);
 
 		await bigCard(page)
 			.getByRole('button', { name: /Agent find every retryPayment caller/ })
@@ -565,19 +586,20 @@ describe('asks', () => {
 	});
 
 	it("closing a task waits for a yes, then shows its workstream's session in its place", async () => {
-		const { context, page } = await open(`/os/session/${FRONT}%233`);
+		const { context, page } = await open(`/os/session/${API}%231`);
 
-		await waitForTitle(page, 'Lighthouse report');
+		await waitForTitle(page, 'Order export CSV');
 		await bigCard(page).getByRole('button', { name: 'Close task' }).click();
 		const confirm = page.getByRole('alertdialog', { name: 'Confirm' });
 
-		await confirm
-			.getByText('Close Lighthouse report?', { exact: false })
-			.waitFor({ timeout: 5000 });
-		expect(server.effects.includes('crew_task')).toBe(false);
+		await confirm.getByText('Close Order export CSV?', { exact: false }).waitFor({ timeout: 5000 });
+		expect(server.effects.includes('worker_stop')).toBe(false);
 		await confirm.getByRole('button', { name: 'Yes' }).click();
-		await waitForTitle(page, FRONT);
-		await waitUntil(() => server.effects.includes('crew_task'));
+		await waitForTitle(page, API);
+		// A task whose session runs is stopped first; crew closes it once its claim goes.
+		await waitUntil(
+			() => server.effects.includes('worker_stop') || server.effects.includes('crew_task'),
+		);
 		await context.close();
 	});
 });
@@ -673,7 +695,8 @@ describe('phone', () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
-		await page.locator('.os-rail-lists').getByRole('button', { name: 'All tasks' }).click();
+		// The phone's strip has no list buttons: a list is asked for.
+		await sayTo(page, 'open all tasks');
 		await waitForTitle(page, 'All tasks');
 		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
 		await waitForTitle(page, FRONT);
@@ -700,13 +723,14 @@ describe('phone', () => {
 		await context.close();
 	});
 
-	it('Back undoes to the first screen and puts its address back', async () => {
+	it('the phone’s back undoes to the first screen and puts its address back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
-		await page.locator('.os-rail-lists').getByRole('button', { name: 'All tasks' }).click();
+		// The phone's strip has no list buttons: a list is asked for.
+		await sayTo(page, 'open all tasks');
 		await waitForTitle(page, 'All tasks');
-		await page.getByRole('button', { name: 'Back', exact: true }).click();
+		await page.goBack();
 		await waitForTitle(page, FRONT);
 		await waitUntil(() => page.url().endsWith(`/os/session/${FRONT}`));
 		await context.close();
@@ -716,7 +740,8 @@ describe('phone', () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
-		await page.locator('.os-rail-lists').getByRole('button', { name: 'All tasks' }).click();
+		// The phone's strip has no list buttons: a list is asked for.
+		await sayTo(page, 'open all tasks');
 		await waitForTitle(page, 'All tasks');
 		await page.goBack();
 		await waitForTitle(page, FRONT);

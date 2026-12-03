@@ -18,6 +18,8 @@ export interface StreamView {
 	draft: string;
 	compactingSince: number | null;
 	working: WorkingState;
+	// The kind of ask it waits on, said on the waiting line.
+	waitingOn?: string;
 }
 
 // The cockpit's Session as the stream draws it.
@@ -94,7 +96,9 @@ export const SessionStream = ({
 				<CompactingLine since={stream.compactingSince} />
 			)}
 			{working?.kind === 'thinking' && <ThinkingLine since={working.since} />}
-			{working?.kind === 'waiting' && <WaitingLine />}
+			{working?.kind === 'waiting' && (
+				<WaitingLine {...(stream?.waitingOn ? { what: stream.waitingOn } : {})} />
+			)}
 			{children}
 		</section>
 	);

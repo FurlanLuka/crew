@@ -304,7 +304,7 @@ gateway = startGateway({
 	readMedia: (name) => readMediaFile({ name, dir: mediaDir }),
 	runCrew: runSetupCommand,
 	genui: {
-		readConfig: () => toBrowserConfig(keys.current, genuiUrl),
+		readConfig: () => toBrowserConfig(keys.current, genuiUrl, isSpeechSimulated),
 		setSessionId: announcePoster.setSession,
 	},
 	attachFile: attachFileTo({

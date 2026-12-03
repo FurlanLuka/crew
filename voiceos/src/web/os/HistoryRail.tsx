@@ -5,6 +5,7 @@ import { useSessionClient } from '@furlanluka/gen-ui-react/use-workspace';
 import type { WorkspaceView } from '@furlanluka/gen-ui-workspace/protocol';
 import type { ApiSession } from '../../api/schema.js';
 import { isTaskRef } from '../../shared/machine-ref.js';
+import { countOf } from '../count.js';
 import { groupSessions, groupTasks } from './lists.js';
 import {
 	type MiniLine,
@@ -34,6 +35,27 @@ interface MiniLook {
 	ask: string | null;
 }
 
+interface ListMiniParams {
+	isTasks: boolean;
+	rows: { tone: Tone; isActive?: boolean }[];
+	machines: number;
+}
+
+// A list's miniature, in the board's words: "4 tasks · 1 needs you", "4 tasks · 2 working",
+// "4 active · 2 machines".
+export const describeListMini = ({ isTasks, rows, machines }: ListMiniParams): string => {
+	const needs = rows.filter((row) => row.tone === 'needs').length;
+	const working = rows.filter((row) => row.tone === 'running').length;
+
+	if (!isTasks) {
+		return `${rows.length} active · ${countOf(machines, 'machine')}`;
+	}
+
+	return needs > 0
+		? `${countOf(rows.length, 'task')} · ${countOf(needs, 'needs', 'need')} you`
+		: `${countOf(rows.length, 'task')} · ${working} working`;
+};
+
 const useMiniLook = (screen: Screen): MiniLook => {
 	const overview = useOverview();
 	const entry = useResource(
@@ -52,7 +74,11 @@ const useMiniLook = (screen: Screen): MiniLook => {
 		return {
 			title,
 			tone: needs > 0 ? 'needs' : 'off',
-			state: needs > 0 ? `${rows.length} · ${needs} need you` : `${rows.length} listed`,
+			state: describeListMini({
+				isTasks: screen.list === 'tasks',
+				rows,
+				machines: overview.machines.length + 1,
+			}),
 			lines: rows.slice(0, 4).map((row) => ({ kind: 'text', text: row.title })),
 			ask: null,
 		};

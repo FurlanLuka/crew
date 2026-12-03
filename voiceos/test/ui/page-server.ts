@@ -149,7 +149,7 @@ export const startPageServer = ({
 		readHealth: () => ({}),
 		runCrew: crew.runCrew,
 		genui: {
-			readConfig: () => genui ?? null,
+			readConfig: () => (genui ? { ...genui, canSimulate: true } : null),
 			setSessionId: (id) => genuiSessions.push(id),
 		},
 		attachFile: attachFileTo({

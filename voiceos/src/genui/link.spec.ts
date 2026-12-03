@@ -20,3 +20,12 @@ describe('toBrowserConfig', () => {
 	it('no browser key → null', () =>
 		expect(toBrowserConfig({ genui: null }, 'https://gen.example')).toBeNull());
 });
+
+describe('toBrowserConfig with simulated speech', () => {
+	it('VOICEOS_DEBUG_SPEECH on → the page may send words without a microphone', () =>
+		expect(toBrowserConfig({ genui: 'gk-test' }, 'https://gen.example', true)).toEqual({
+			url: 'https://gen.example',
+			token: 'gk-test',
+			canSimulate: true,
+		}));
+});

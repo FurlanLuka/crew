@@ -156,7 +156,7 @@ export const describePermission = ({
 			const command = readText(input.command);
 
 			return {
-				title: 'Run this command?',
+				title: 'Run a command?',
 				reason: readText(input.description),
 				body: command
 					? { kind: 'command', segments: splitCommand(command) }

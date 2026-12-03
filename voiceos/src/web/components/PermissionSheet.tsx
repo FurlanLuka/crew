@@ -70,7 +70,7 @@ export const PermissionSheet = ({ ask, dispatch }: PermissionSheetProps) => {
 					onCancel={why.cancel}
 				/>
 			) : (
-				<SheetFoot>
+				<SheetFoot say={always ? 'Say “allow”, “always allow” or “deny”' : 'Say “allow” or “deny”'}>
 					<button type="button" className="btn ghost" ref={why.openerRef} onClick={why.open}>
 						Deny and say why…
 					</button>

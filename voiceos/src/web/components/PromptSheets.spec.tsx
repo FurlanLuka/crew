@@ -66,7 +66,7 @@ describe('the permission sheet', () => {
 
 		expect(html).toContain('aria-label="permission"');
 		expect(html).toContain('class="sheet permission"');
-		expect(html).toContain('Run this command?');
+		expect(html).toContain('Run a command?');
 		expect(html).toContain('Run the checkout tests, then push');
 		expect(html).toContain('<span class="sh-tool">Bash</span>');
 		expect(html).toContain(

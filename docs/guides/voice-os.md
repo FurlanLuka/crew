@@ -342,7 +342,7 @@ red until you answer.
 
 ![store/wrk1's question docked above the text box: where the worker should pick up the order emails, with A Redis queue, A jobs table in Postgres, Send them inline for now and Something else…](../images/voice-os/question.png)
 
-A permission says what it wants to do ("Run this command?"), why when the session said, and the
+A permission says what it wants to do ("Run a command?"), why when the session said, and the
 command itself, with each program it runs picked out.
 
 ![store/main asking to run uv run alembic upgrade head, with Deny and say why…, Deny and Allow, docked above the text box](../images/voice-os/permission.png)

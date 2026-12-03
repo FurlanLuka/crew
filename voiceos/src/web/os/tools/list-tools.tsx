@@ -12,10 +12,9 @@ import type { Overview } from '../os-context.js';
 import { FindCard } from '../FindCard.js';
 import { defineCollection, defineTool } from './kit.js';
 import { activateSession, taskVerb } from './mutations.js';
-import { TOOL } from './names.js';
+import { SIDE_SLOT, TOOL } from './names.js';
 import { loadOverview } from './overview.js';
 import { viewOf } from './session-tools.js';
-import { devServers } from './side-tools.js';
 
 export interface ListPaneData {
 	groups: ListGroup[];
@@ -78,7 +77,7 @@ export const allTasks = defineCollection({
 		context: { pane: 'every open task', total: rowsOf(data).length, needYou: needsCount(data) },
 	}),
 	rows: listRows,
-	actions: ({ data }) => rowActions(data),
+	actions: ({ data }) => [...rowActions(data), needsAction()],
 	component: ListCard,
 });
 
@@ -97,7 +96,7 @@ export const sessionsList = defineCollection({
 		},
 	}),
 	rows: listRows,
-	actions: ({ data }) => rowActions(data),
+	actions: ({ data }) => [...rowActions(data), needsAction()],
 	component: ListCard,
 });
 
@@ -107,14 +106,21 @@ export interface NeedsPaneData {
 
 export const toNeedsList = (overview: Overview): NeedsPaneData => ({ rows: listNeeds(overview) });
 
-// A failing server opens its workstream's servers card, where Fix is; the rest open their session.
-const openNeed = (row: NeedRow) =>
-	row.side === 'servers'
-		? devServers.with({ workstream: row.screen.ref })
-		: viewOf(row.screen.ref).with({ ref: row.screen.ref });
+// A row opens the session that answers it (a failing server's: its workstream's, where Dev servers
+// has Fix), as the big card.
+const openNeed = (row: NeedRow) => viewOf(row.screen.ref).with({ ref: row.screen.ref });
+
+// Beside whatever is open: what needs you, from anywhere.
+export const needsAction = () =>
+	action('needs', 'Show what needs me', needsYou, {
+		placement: 'beside',
+		hint: 'beside this card',
+	});
 
 export const needsYou = defineCollection({
 	name: TOOL.needsYou,
+	size: 'narrow',
+	slot: SIDE_SLOT,
 	load: async ({ api }) => toNeedsList(await loadOverview(api)),
 	describe: ({ data }) => ({
 		title: 'Needs you',

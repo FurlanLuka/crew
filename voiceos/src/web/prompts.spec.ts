@@ -113,7 +113,7 @@ describe('describePermission', () => {
 				summary: 'run git push',
 			}),
 		).toEqual({
-			title: 'Run this command?',
+			title: 'Run a command?',
 			reason: 'Push the fix',
 			body: {
 				kind: 'command',

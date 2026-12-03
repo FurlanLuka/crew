@@ -102,7 +102,11 @@ export const StreamLine = ({ item, onOpen, peerRun, runningSince }: StreamLinePr
 			return (
 				<div className="diff">
 					{item.lines.map((line, index) => (
-						<div key={index} className={classifyDiffLine(line)}>
+						// The file's own name heads its lines, as a hunk header does.
+						<div
+							key={index}
+							className={index === 0 && line === item.filePath ? 'h' : classifyDiffLine(line)}
+						>
 							{line || ' '}
 						</div>
 					))}

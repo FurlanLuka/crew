@@ -1,7 +1,14 @@
 // The parts every prompt docked above the bar is built from: the raised sheet with its dot, title
 // and reason, its answers, a command drawn for reading, and the field that opens inside the sheet for
 // an answer in your own words.
-import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from 'react';
+import {
+	type FormEvent,
+	type KeyboardEvent,
+	type ReactNode,
+	createContext,
+	useContext,
+	useState,
+} from 'react';
 import type { CommandSegment } from '../prompts.js';
 import { focusOnMount } from './focus-on-mount.js';
 
@@ -47,15 +54,26 @@ export const Sheet = ({
 	</section>
 );
 
+// Where the answers can also be said (the Voice OS tab, through generative-ui), each sheet's foot
+// says the words that answer it.
+export const SayHintsContext = createContext(false);
+
 interface SheetFootProps {
 	children: ReactNode;
+	// The words that answer it, when said: 'Say “allow” or “deny”'.
+	say?: string;
 }
 
-export const SheetFoot = ({ children }: SheetFootProps) => (
-	<div className="sh-foot">
-		<div className="sh-btns">{children}</div>
-	</div>
-);
+export const SheetFoot = ({ children, say }: SheetFootProps) => {
+	const showsSay = useContext(SayHintsContext) && say;
+
+	return (
+		<div className="sh-foot">
+			{showsSay ? <span className="sh-say">{say}</span> : null}
+			<div className="sh-btns">{children}</div>
+		</div>
+	);
+};
 
 export const CommandBlock = ({ segments }: { segments: CommandSegment[] }) => (
 	<pre className="sh-cmd">

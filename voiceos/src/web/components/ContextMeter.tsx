@@ -18,9 +18,22 @@ interface ContextMeterProps {
 	sessionRef: string;
 	context: ContextUsage;
 	send: (message: ClientMessage) => void;
+	// What it says: tokens used of the window ("76k / 200k"), or the share used ("38%"), with an
+	// optional word after it ("38% context").
+	shows?: 'tokens' | 'percent';
+	suffix?: string;
 }
 
-export const ContextMeter = ({ sessionRef, context, send }: ContextMeterProps) => {
+const percentOf = ({ used, max }: ContextUsage): string =>
+	`${max > 0 ? Math.round((used / max) * 100) : 0}%`;
+
+export const ContextMeter = ({
+	sessionRef,
+	context,
+	send,
+	shows = 'tokens',
+	suffix,
+}: ContextMeterProps) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const wrapRef = useRef<HTMLDivElement | null>(null);
 	const closeMenu = useCallback(() => setIsOpen(false), []);
@@ -45,7 +58,8 @@ export const ContextMeter = ({ sessionRef, context, send }: ContextMeterProps) =
 				title={title}
 				onClick={() => setIsOpen((open) => !open)}
 			>
-				{formatContextUsage(context)}
+				{shows === 'percent' ? percentOf(context) : formatContextUsage(context)}
+				{suffix ? ` ${suffix}` : ''}
 			</button>
 			{isOpen ? (
 				<div className="ctx-menu" role="menu">

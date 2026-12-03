@@ -54,7 +54,7 @@ const FRONT_STREAM: StreamItem[] = [
 	line('user', 'add stripe checkout to the cart page, and keep the retry logic from the old flow'),
 	line('text', 'Reading the cart page and the old checkout flow first.'),
 	tool('Read', 'Read src/cart/CartPage.tsx'),
-	tool('Agent', 'Agent find every retryPayment caller', 'tu-explore'),
+	tool('Grep', 'Grep retryPayment · 3 files'),
 	line(
 		'text',
 		"The old flow retries card errors up to three times, with backoff. I'll move that into a `useCheckout` hook and put Stripe Elements on the cart page, and I opened a task to write the retry tests beside it.",
@@ -73,8 +73,19 @@ const FRONT_STREAM: StreamItem[] = [
 			'+};',
 		],
 	},
+	{
+		id: 'aside-1',
+		at: nextAt(),
+		kind: 'aside',
+		question: 'does it log card numbers anywhere?',
+		answer: 'No. Only the last four digits reach the logs, through `maskCard`.',
+		status: 'answered',
+	},
 	line('text', 'I need the Stripe client package for the browser side.'),
 ];
+
+// The line that says it opened the checkout task: the task's card shows right after it.
+const OPENED_TASK_LINE = FRONT_STREAM[4] as StreamItem;
 
 const API_STREAM: StreamItem[] = [
 	line('user', 'we need to store every payment attempt, plan the migration'),
@@ -99,6 +110,7 @@ const CHECKOUT_STREAM: StreamItem[] = [
 		FRONT,
 	),
 	tool('Read', 'Read src/cart/useCheckout.ts'),
+	tool('Agent', 'Agent find every retryPayment caller', 'tu-explore'),
 	tool('Write', 'Write src/cart/useCheckout.test.ts'),
 	tool('Bash', 'Bash pnpm test useCheckout'),
 ];
@@ -127,8 +139,13 @@ export const seedVoiceOs = (store: Store): void => {
 					branch: 'main',
 					root: `/w/${FRONT}`,
 					tasks: [
-						task(2, 'Checkout retry', { status: 'working', from: FRONT }),
-						task(3, 'Lighthouse report'),
+						task(2, 'Checkout retry', {
+							status: 'working',
+							from: FRONT,
+							summary: '7 of 12 tests',
+							// Opened by the line that says so: its card shows there in the stream.
+							created: new Date(OPENED_TASK_LINE.at).toISOString(),
+						}),
 					],
 				},
 				{
@@ -142,7 +159,11 @@ export const seedVoiceOs = (store: Store): void => {
 						}),
 					],
 				},
-				{ ...createWorktree(CREW), branch: 'main' },
+				{
+					...createWorktree(CREW),
+					branch: 'main',
+					tasks: [task(2, 'Review generative-ui', { status: 'working' })],
+				},
 				{
 					...createWorktree(SIGNALS),
 					label: 'signals/wrk1',
@@ -174,9 +195,12 @@ export const seedVoiceOs = (store: Store): void => {
 		{ type: 'session_model', ref: FRONT, model: 'claude-opus-5-5' },
 		{ type: 'context_usage', ref: FRONT, used: 76_000, max: 200_000 },
 		{ type: 'session_model', ref: API, model: 'claude-opus-5-5' },
+		{ type: 'session_model', ref: SIGNALS, model: 'claude-sonnet-5-5' },
+		{ type: 'session_model', ref: CHECKOUT_TASK, model: 'claude-sonnet-5-5' },
+		{ type: 'context_usage', ref: CHECKOUT_TASK, used: 76_000, max: 200_000 },
 		{
 			type: 'subagent_started',
-			ref: FRONT,
+			ref: CHECKOUT_TASK,
 			taskId: 'sa-1',
 			agentType: 'Explore',
 			description: 'find every retryPayment caller',
@@ -185,17 +209,17 @@ export const seedVoiceOs = (store: Store): void => {
 		},
 		{
 			type: 'subagent_item',
-			ref: FRONT,
+			ref: CHECKOUT_TASK,
 			taskId: 'sa-1',
 			item: { kind: 'tool', name: 'Grep', summary: 'Grep retryPayment · 3 files' },
 		},
 		{
 			type: 'subagent_item',
-			ref: FRONT,
+			ref: CHECKOUT_TASK,
 			taskId: 'sa-1',
 			item: { kind: 'text', text: 'Three callers: CartPage, OrderRetry and the legacy checkout.' },
 		},
-		{ type: 'subagent_ended', ref: FRONT, taskId: 'sa-1' },
+		{ type: 'subagent_ended', ref: CHECKOUT_TASK, taskId: 'sa-1' },
 		{
 			type: 'ask_opened',
 			ask: {

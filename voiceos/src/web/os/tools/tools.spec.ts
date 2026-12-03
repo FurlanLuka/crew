@@ -203,9 +203,11 @@ describe('the session view', () => {
 			'servers',
 			'tasks',
 			'tools',
+			'needs',
 			'runs',
 			'open_run',
 			'open_peer_run',
+			'open_task',
 			'send',
 		]);
 		expect(byId(actions, 'servers')).toMatchObject({
@@ -392,14 +394,15 @@ describe('the lists', () => {
 		);
 	});
 
-	it("needs you → a failing server opens its workstream's servers, a task its own view", async () => {
+	it("needs you → a failing server opens its workstream's session, a task its own view", async () => {
 		const { api } = fakeApi(OVERVIEW_READS);
 		const data = await needsYou.load({ fields: {}, api });
 		const actions = needsYou.actions({ data, fields: {} });
 
 		expect(byId(actions, 'open:server:store-front/main:api')).toMatchObject({
-			tool: TOOL.devServers,
-			args: { workstream: 'store-front/main' },
+			tool: TOOL.session,
+			args: { ref: 'store-front/main' },
+			placement: 'new',
 		});
 		expect(byId(actions, 'open:task:store-front/main#2')).toMatchObject({ tool: TOOL.task });
 	});

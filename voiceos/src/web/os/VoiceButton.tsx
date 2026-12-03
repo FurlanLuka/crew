@@ -5,7 +5,7 @@ import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-wor
 const LABELS = {
 	off: 'Talk to Voice OS',
 	connecting: 'Voice is connecting…',
-	on: 'Voice is on: turn it off',
+	on: 'Voice on: listening. Turn it off',
 	error: 'Voice could not start: try again',
 } as const;
 
@@ -25,9 +25,17 @@ export const VoiceButton = () => {
 			disabled={connection !== 'open'}
 			onClick={() => client.setVoice(!isOn)}
 		>
-			<svg viewBox="0 0 24 24" aria-hidden="true">
-				<path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2" />
-			</svg>
+			{voice.status === 'on' ? (
+				<span className="os-wave" aria-hidden="true">
+					<i />
+					<i />
+					<i />
+				</span>
+			) : (
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2" />
+				</svg>
+			)}
 		</button>
 	);
 };

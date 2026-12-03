@@ -306,7 +306,7 @@ describe('voice os ui', () => {
 			},
 		});
 		const sheet = page.locator('section[aria-label="permission"]');
-		await sheet.getByText('Run this command?').waitFor({ timeout: 5000 });
+		await sheet.getByText('Run a command?').waitFor({ timeout: 5000 });
 		expect(await sheet.locator('.sh-cmd').innerText()).toBe('$git push');
 		await sheet.getByRole('button', { name: 'Allow', exact: true }).click();
 

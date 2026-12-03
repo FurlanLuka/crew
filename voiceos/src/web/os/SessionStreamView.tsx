@@ -12,7 +12,10 @@ import {
 import type { StreamItem } from '../../shared/protocol.js';
 import { SessionStream } from '../components/SessionStream.js';
 import { sessionPath, toPeerRun, toStreamItem, toStreamView } from './adapt.js';
-import { usePane } from './os-context.js';
+import { useOverview, usePane } from './os-context.js';
+import { placeTaskCards } from './task-cards.js';
+import { stateOfTask, toneOfTask } from './look.js';
+import type { ApiTask } from '../../api/schema.js';
 import { mergePages } from './pages.js';
 import { useOsClient, useResource } from './use-os.js';
 
@@ -39,6 +42,23 @@ const PeerWatch = ({ sessionRef, onRuns }: PeerWatchProps) => {
 	return null;
 };
 
+// A task the session opened, in its stream: what it is and how it is doing; it opens as the big card.
+const TaskCard = ({ task, onOpen }: { task: ApiTask; onOpen: () => void }) => (
+	<button type="button" className="task-card" onClick={onOpen}>
+		<span className={`dot ${toneOfTask(task)}`} />
+		<span className="task-card-text">
+			<b>
+				{task.title} · task #{task.n}
+			</b>
+			<small>
+				{stateOfTask(task)}
+				{task.summary ? ` · ${task.summary}` : ''}
+			</small>
+		</span>
+		<span className="task-card-open">open ›</span>
+	</button>
+);
+
 interface SessionStreamViewProps {
 	session: ApiSession;
 }
@@ -46,6 +66,9 @@ interface SessionStreamViewProps {
 export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 	const client = useOsClient();
 	const { run } = usePane();
+	const overview = useOverview();
+	// The tasks this session opened, each shown where it was opened.
+	const opened = overview.tasks.filter((task) => task.from === session.ref && !task.isClosed);
 	// Every line shown once Show earlier was used; null: the newest page alone.
 	const [kept, setKept] = useState<{ items: ApiStreamItem[]; before: string | null } | null>(null);
 	const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
@@ -130,6 +153,20 @@ export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 		return null;
 	};
 
+	const cardsAfter = placeTaskCards(items, opened);
+
+	const renderAfter = (item: StreamItem) => {
+		const cards = cardsAfter.get(item.id);
+
+		return cards ? (
+			<>
+				{cards.map((task) => (
+					<TaskCard key={task.ref} task={task} onOpen={() => run('open_task', { ref: task.ref })} />
+				))}
+			</>
+		) : null;
+	};
+
 	return (
 		<>
 			{asking.map((ref) => (
@@ -145,6 +182,7 @@ export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 				className="vo-stream os-stream"
 				openFor={openFor}
 				peerRunFor={peerRunFor}
+				renderAfter={renderAfter}
 				leading={
 					before ? (
 						<button

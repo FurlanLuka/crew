@@ -30,6 +30,7 @@ import {
 	taskVerb,
 } from './mutations.js';
 import { TOOL } from './names.js';
+import { needsAction } from './list-tools.js';
 import { loadOverview } from './overview.js';
 import { devServers, runsView, toolsView, workstreamTasks } from './side-tools.js';
 
@@ -232,6 +233,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			action('tools', 'Show the saved tools', toolsView.with({ workstream }), {
 				placement: 'beside',
 			}),
+		needsAction(),
 		cards &&
 			action('runs', `Show what ran beside ${label}`, runsView.with({ ref }), {
 				placement: 'beside',
@@ -253,6 +255,11 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				suggest: false,
 			},
 		),
+		action('open_task', `Open a task ${label} started`, taskView, {
+			placement: 'new',
+			params: { ref: param.text('The task') },
+			suggest: false,
+		}),
 		action('send', `Send a message to ${label}`, sendWords.with({ ref, label }), {
 			params: { text: param.text('The words for the session', { verbatim: true }) },
 		}),

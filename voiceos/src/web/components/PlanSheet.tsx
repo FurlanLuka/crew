@@ -39,7 +39,7 @@ export const PlanSheet = ({ ask, dispatch }: PlanSheetProps) => {
 					onCancel={change.cancel}
 				/>
 			) : (
-				<SheetFoot>
+				<SheetFoot say="Say “approve” or “change the plan”">
 					<button type="button" className="btn ghost" onClick={() => setIsExpanded(!isExpanded)}>
 						{isExpanded ? 'Show less' : 'Read it all'}
 					</button>

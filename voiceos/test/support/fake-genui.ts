@@ -67,6 +67,7 @@ export interface FakeGenui {
 }
 
 let counter = 0;
+
 const nextId = (prefix: string): string => {
 	counter += 1;
 
@@ -278,9 +279,11 @@ export const startFakeGenui = ({
 
 		if (action.tool === CLOSE_TOOL) {
 			snapshot(session);
+
 			if (paneId) {
 				close(session, paneId);
 			}
+
 			push(session);
 
 			return;

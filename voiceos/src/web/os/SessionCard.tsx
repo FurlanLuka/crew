@@ -7,6 +7,7 @@ import type { ApiSession } from '../../api/schema.js';
 import type { Action } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
 import { DenialSheet } from '../components/DenialSheet.js';
+import { SayHintsContext } from '../components/PromptSheet.js';
 import { QueuedText } from '../components/QueueList.js';
 import type { Dispatch } from '../types.js';
 import { toApiRequest, toPendingAsk } from './adapt.js';
@@ -14,6 +15,7 @@ import { isServerFailing, machineTitle } from './look.js';
 import { OsComposer } from './OsComposer.js';
 import { useOsActions, useOverview, usePane } from './os-context.js';
 import { SessionStreamView } from './SessionStreamView.js';
+import { TurnCaption } from './TurnCaption.js';
 import { toRunCall } from './tools/dispatch.js';
 import { TOOL } from './tools/names.js';
 import {
@@ -76,8 +78,16 @@ const SideButton = ({
 	);
 };
 
+// The phone's card head is a line shorter: where it runs, not its branch.
+const withoutBranch = (sub: string): string =>
+	sub
+		.split(' · ')
+		.filter((part) => !part.startsWith('branch '))
+		.join(' · ');
+
 const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const { run } = usePane();
+	const { isPhone } = useOsActions();
 	const { session, task, parent, workstream } = data;
 	const servers = workstream?.servers ?? [];
 	const serversTone = servers.some(isServerFailing) ? 'needs' : servers.length > 0 ? 'good' : 'off';
@@ -95,7 +105,7 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 				<h2>
 					{titleOf(data)} <span className={`dot ${data.tone}`} />
 				</h2>
-				<p className="os-sub">{data.sub}</p>
+				<p className="os-sub">{isPhone ? withoutBranch(data.sub) : data.sub}</p>
 			</div>
 			<div className="os-head-actions">
 				{isOpenTask && task.status === 'not_started' && !task.isRunning && (
@@ -137,9 +147,6 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 						<SideButton tool={TOOL.tools} actionId="tools">
 							Tools
 						</SideButton>
-						<SideButton tool={TOOL.runs} actionId="runs">
-							Sub-agents
-						</SideButton>
 					</div>
 				)}
 			</div>
@@ -153,12 +160,18 @@ const Dock = ({ session, dispatch }: { session: ApiSession; dispatch: Dispatch }
 
 	return (
 		<>
-			{ask && <AskDock ask={toPendingAsk(ask)} label={session.label} dispatch={dispatch} />}
+			{ask && (
+				<SayHintsContext.Provider value>
+					<AskDock ask={toPendingAsk(ask)} label={session.label} dispatch={dispatch} />
+				</SayHintsContext.Provider>
+			)}
 			{moreAsks.length > 0 && (
 				<div className="os-more-asks c-dim">{moreAsks.length} more waiting after this one</div>
 			)}
 			{!ask && denial && (
-				<DenialSheet denial={{ ...denial }} label={session.label} dispatch={dispatch} />
+				<SayHintsContext.Provider value>
+					<DenialSheet denial={{ ...denial }} label={session.label} dispatch={dispatch} />
+				</SayHintsContext.Provider>
 			)}
 			{session.queue.map((queued) => (
 				<section key={queued.id} className="os-queued" aria-label="queued">
@@ -229,6 +242,7 @@ export const SessionCard = ({
 			<SessionStreamView session={data.session} />
 			<div className="os-dock">
 				<Dock session={data.session} dispatch={dispatch} />
+				<TurnCaption />
 				<OsComposer session={data.session} title={title} dispatch={dispatch} />
 			</div>
 		</section>

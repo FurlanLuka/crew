@@ -121,19 +121,25 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 
 	const chips = (
 		<>
-			<ModeChip
-				mode={session.mode}
-				canChoose={session.kind !== 'setup'}
-				onPick={(mode) => dispatch({ type: 'set_mode', ref, mode, by: 'page' })}
-			/>
 			<ModelChip
 				model={session.model}
 				models={session.models}
 				windowTokens={session.context?.max ?? null}
 				onPick={(model) => dispatch({ type: 'set_model', ref, model })}
 			/>
+			<ModeChip
+				mode={session.mode}
+				canChoose={session.kind !== 'setup'}
+				onPick={(mode) => dispatch({ type: 'set_mode', ref, mode, by: 'page' })}
+			/>
 			{session.context && (
-				<ContextMeter sessionRef={ref} context={session.context} send={sendMessage} />
+				<ContextMeter
+					sessionRef={ref}
+					context={session.context}
+					send={sendMessage}
+					shows="percent"
+					{...(isPhone ? { suffix: 'context' } : {})}
+				/>
 			)}
 		</>
 	);
@@ -150,7 +156,11 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 						ref={boxRef}
 						rows={1}
 						value={text}
-						placeholder={isPhone ? 'Message' : `Message ${title} · Enter sends`}
+						placeholder={
+							isPhone
+								? 'Message, or tap the mic'
+								: `Message ${title} · Enter sends · the mic dictates word for word`
+						}
 						onChange={(event) => setText(event.target.value)}
 						onKeyDown={onKeyDown}
 					/>

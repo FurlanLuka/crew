@@ -38,7 +38,7 @@ const ConfirmSheet = ({ ask, dispatch }: ConfirmSheetProps) => {
 			isRow={!copy.extra}
 		>
 			{copy.extra ? <p className="sh-quote">{copy.extra}</p> : null}
-			<SheetFoot>
+			<SheetFoot say="Say “yes” or “no”">
 				<button type="button" className="btn ghost" onClick={() => answer(false)}>
 					Keep it
 				</button>
@@ -69,7 +69,7 @@ const RedirectSheet = ({ ask, label, dispatch }: RedirectSheetProps) => {
 			reason={`${label} stops what it is doing`}
 		>
 			<p className="sh-quote">{ask.text}</p>
-			<SheetFoot>
+			<SheetFoot say="Say “yes” or “no”">
 				<button type="button" className="btn" onClick={() => answer(false)}>
 					After this
 				</button>

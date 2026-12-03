@@ -4,9 +4,11 @@
 import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
 import { useEffect, useMemo } from 'react';
 import type { ListRow } from './lists.js';
+import { machineTitle } from './look.js';
 import { useOverview, usePane } from './os-context.js';
 import { type ListPaneData, toSessionsList, toTasksList } from './tools/list-tools.js';
 import { TOOL } from './tools/names.js';
+import { VoiceBar } from './VoiceBar.js';
 
 const TITLES = {
 	[TOOL.allTasks]: ['All tasks', 'every workstream, every machine · newest first'],
@@ -18,6 +20,10 @@ const ACTION_LABELS: Record<ListRow['action'], string> = {
 	start: 'Start',
 	activate: 'Activate',
 };
+
+// "This Mac and studio-mini", "This Mac, studio-mini and build-box".
+const joinNames = (names: string[]): string =>
+	names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 const actionIdOf = (row: ListRow): string =>
 	row.action === 'open' ? `open:${row.id}` : `${row.action}:${row.id}`;
@@ -33,7 +39,17 @@ export const ListCard = ({ data: loaded, report }: ToolViewProps<ListPaneData, o
 		[overview, isTasks],
 	);
 	const data = fresh ?? loaded;
-	const [title, sub] = TITLES[isTasks ? TOOL.allTasks : TOOL.sessions];
+	const [title, tasksSub] = TITLES[isTasks ? TOOL.allTasks : TOOL.sessions];
+	// The sessions are every machine's: the board names them.
+	const sub = isTasks
+		? tasksSub
+		: joinNames([
+				machineTitle(overview.machines, null),
+				...overview.machines.map((machine) => machine.name),
+			]);
+	const needs = data.groups
+		.flatMap((group) => group.rows)
+		.filter((row) => row.tone === 'needs').length;
 
 	useEffect(() => {
 		if (fresh) {
@@ -45,7 +61,9 @@ export const ListCard = ({ data: loaded, report }: ToolViewProps<ListPaneData, o
 		<section className="os-card os-main os-screen" aria-label={title}>
 			<div className="os-card-head">
 				<div className="os-head-text">
-					<h2>{title}</h2>
+					<h2>
+						{title} <span className={`dot ${needs > 0 ? 'needs' : 'off'}`} />
+					</h2>
 					<p className="os-sub">{sub}</p>
 				</div>
 			</div>
@@ -77,6 +95,13 @@ export const ListCard = ({ data: loaded, report }: ToolViewProps<ListPaneData, o
 					</section>
 				))}
 			</div>
+			<VoiceBar
+				hint={
+					isTasks
+						? 'Say which to open: “open the checkout task”'
+						: 'Say which to open: “open store-front”'
+				}
+			/>
 		</section>
 	);
 };

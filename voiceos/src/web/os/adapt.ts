@@ -19,6 +19,7 @@ import type {
 import type { StreamView } from '../components/SessionStream.js';
 import { readWorkingState } from '../working-line.js';
 import type { HttpMethod } from './client.js';
+import { ASK_KIND_WORDS } from './look.js';
 
 // What only the server needs (an ask's raw input, a secret's request id) is not on the wire; the
 // sheets do not read it.
@@ -200,8 +201,11 @@ export const toApiRequest = (action: Action): ApiRequest | null => {
 export const toStreamView = (session: ApiSession): StreamView => {
 	const { items } = session.stream;
 
+	const [ask] = session.asks;
+
 	return {
 		items: items.map(toStreamItem),
+		...(ask ? { waitingOn: ASK_KIND_WORDS[ask.kind] } : {}),
 		draft: session.draft,
 		compactingSince: session.compactingSince,
 		working: readWorkingState({

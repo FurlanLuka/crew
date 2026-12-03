@@ -7,6 +7,7 @@ import type {
 	ApiTask,
 } from '../../api/schema.js';
 import { toLocalRef } from '../../shared/machine-ref.js';
+import { describeModel } from '../models.js';
 import {
 	type Tone,
 	clip,
@@ -16,7 +17,8 @@ import {
 	stateOfTask,
 	toneOfTask,
 } from './look.js';
-import type { SessionScreen } from './nav.js';
+import type { Screen, SessionScreen } from './nav.js';
+import type { NeedRow } from './needs.js';
 
 export interface ListRow {
 	id: string;
@@ -111,14 +113,18 @@ export const groupSessions = ({
 					return {
 						id: session.ref,
 						title: session.label,
-						sub: [
-							session.kind === 'chat' ? 'plain session' : 'main session',
-							session.isActive ? '' : 'inactive',
-						]
-							.filter(Boolean)
-							.join(' · '),
+						// As the board says it: what it is and its model, or only that it is inactive.
+						sub: session.isActive
+							? [
+									session.kind === 'chat' ? 'plain session' : 'main session',
+									session.model ? describeModel(session.model) : '',
+								]
+									.filter(Boolean)
+									.join(' · ')
+							: 'inactive',
 						tone: look.tone,
-						state: look.state,
+						// The row says only that it needs you; its miniature says what for.
+						state: look.tone === 'needs' ? 'Needs you' : look.state,
 						action: session.isActive ? 'open' : 'activate',
 						screen: { kind: 'session', ref: session.ref },
 					};
@@ -127,4 +133,18 @@ export const groupSessions = ({
 			return { head: machineTitle(machines, id), ...(offline ? { isOffline: true } : {}), rows };
 		})
 		.filter((group) => group.rows.length > 0);
+};
+
+// Where the tab opens: the oldest thing that needs you, else the first active workstream, else the
+// list of sessions.
+export const pickStart = (needs: NeedRow[], sessions: ApiSessionSummary[]): Screen => {
+	const first = needs[0];
+
+	if (first) {
+		return first.screen;
+	}
+
+	const active = sessions.find((session) => session.kind === 'main' && session.isActive);
+
+	return active ? { kind: 'session', ref: active.ref } : { kind: 'list', list: 'sessions' };
 };

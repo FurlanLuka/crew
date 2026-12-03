@@ -30,10 +30,11 @@ import {
 	type PaneActions,
 	useOverview,
 } from './os-context.js';
+import { pickStart } from './lists.js';
+import { TOOL } from './tools/names.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
 import { OsClientContext, useConnectionStatus, useOsClient, useResource } from './use-os.js';
-import { VoiceButton } from './VoiceButton.js';
 
 const TOAST_MS = 4_000;
 // A first connect slower than this is said: crew's server, or the session server, is likely down.
@@ -132,9 +133,10 @@ const useOverviewData = (): Overview => {
 			workstreams: workstreams?.data?.workstreams ?? [],
 			tasks: tasks?.data?.tasks ?? [],
 			machines: machines?.data?.machines ?? [],
-			// Settled: each list has its data or its refusal; a failed one never holds the tab on Loading.
+			// Settled: each list has its data or its refusal; a failed one never holds the tab on Loading,
+			// and a list read again keeps its data meanwhile, so the tab never goes back to Loading.
 			isLoaded: [sessions, asks, denials, workstreams, tasks, machines].every(
-				(entry) => entry?.status === 'ready' || entry?.status === 'error',
+				(entry) => Boolean(entry?.data) || entry?.status === 'error',
 			),
 			error:
 				[sessions, asks, denials, workstreams, tasks, machines].find(
@@ -283,7 +285,25 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 	return (
 		<OverviewContext.Provider value={overview}>
 			<OsActionsContext.Provider value={actions}>
-				<GenuiWorkspace config={genui.config} initial={initial} onHome={onHome} toasts={toasts} />
+				{overview.isLoaded ? (
+					<GenuiWorkspace
+						config={genui.config}
+						start={
+							initial ??
+							(overview.error
+								? { kind: 'list', list: 'sessions' }
+								: pickStart(listNeeds(overview), overview.sessions))
+						}
+						onHome={onHome}
+						toasts={toasts}
+					/>
+				) : (
+					<div className="os">
+						<section className="os-card os-main" aria-label="Loading" aria-busy="true">
+							<div className="os-empty">Loading…</div>
+						</section>
+					</div>
+				)}
 			</OsActionsContext.Provider>
 		</OverviewContext.Provider>
 	);
@@ -291,19 +311,20 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 
 interface GenuiWorkspaceProps {
 	config: ApiGenuiConfig;
-	initial: Screen | null;
+	// Where a fresh workspace opens: the address, else the oldest thing that needs you.
+	start: Screen;
 	onHome: () => void;
 	toasts: Toast[];
 }
 
-const GenuiWorkspace = ({ config, initial, onHome, toasts }: GenuiWorkspaceProps) => {
+const GenuiWorkspace = ({ config, start, onHome, toasts }: GenuiWorkspaceProps) => {
 	const client = useOsClient();
-	// Made once per key: the address it opened on adds one root, so a link to a session opens it.
+	// Made once per key: where it opens adds one root, so a link to a session opens it.
 	const workspace = useMemo(
 		() =>
 			createWorkspace({
 				tools: TOOLS,
-				roots: rootsFor(initial),
+				roots: rootsFor(start),
 				api: client,
 				sessionUrl: config.url,
 				token: config.token,
@@ -315,6 +336,14 @@ const GenuiWorkspace = ({ config, initial, onHome, toasts }: GenuiWorkspaceProps
 	useEffect(() => {
 		void workspace.client.start();
 
+		// Tests and demos: a request in words, as voice sends it, without a microphone. Only when Voice
+		// OS runs with VOICEOS_DEBUG_SPEECH=1, as window.voiceos.say.
+		if (config.canSimulate) {
+			Object.assign(window, {
+				voiceosOs: { say: (text: string) => workspace.client.say(text) },
+			});
+		}
+
 		// Leaving the tab turns voice off; the session stays on the server for the next visit.
 		return () => {
 			workspace.client.setVoice(false);
@@ -323,7 +352,7 @@ const GenuiWorkspace = ({ config, initial, onHome, toasts }: GenuiWorkspaceProps
 
 	return (
 		<WorkspaceProvider workspace={workspace}>
-			<OsLayout initial={initial} onHome={onHome} toasts={toasts} />
+			<OsLayout start={start} onHome={onHome} toasts={toasts} />
 		</WorkspaceProvider>
 	);
 };
@@ -345,12 +374,12 @@ const useSessionIdPost = (connection: string) => {
 };
 
 interface OsLayoutProps {
-	initial: Screen | null;
+	start: Screen;
 	onHome: () => void;
 	toasts: Toast[];
 }
 
-const OsLayout = ({ initial, onHome, toasts }: OsLayoutProps) => {
+const OsLayout = ({ start, onHome, toasts }: OsLayoutProps) => {
 	const { connection, notice, view, turn, toasts: genuiToasts, voice } = useWorkspace();
 	const genui = useSessionClient();
 	const overview = useOverview();
@@ -368,18 +397,29 @@ const OsLayout = ({ initial, onHome, toasts }: OsLayoutProps) => {
 
 	useSessionIdPost(connection);
 
-	// A fresh workspace opens on the address, else on what needs you, else on every session.
+	// A fresh workspace opens where it starts: the address, else the oldest thing that needs you.
 	useEffect(() => {
-		if (hasStarted.current || connection !== 'open' || !view || !overview.isLoaded) {
+		if (hasStarted.current || connection !== 'open' || !view) {
 			return;
 		}
 
 		hasStarted.current = true;
 
 		if (view.groups.length === 0) {
-			runRoot(initial ? rootOfScreen(initial) : needs.length > 0 ? ROOT.needs : ROOT.sessions);
+			runRoot(rootOfScreen(start));
 		}
-	}, [connection, view, overview.isLoaded, initial, needs.length, runRoot]);
+	}, [connection, view, start, runRoot]);
+
+	// Needs you sits beside what is open, and its button closes it again.
+	const toggleNeeds = () => {
+		if (side?.tool === TOOL.needsYou) {
+			genui.close(side.id);
+		} else if (main) {
+			genui.runAction(main.id, main.resultId, 'needs');
+		} else {
+			runRoot(ROOT.needs);
+		}
+	};
 
 	// The address follows the big card, so a reload or a link lands on it.
 	useEffect(() => {
@@ -428,26 +468,21 @@ const OsLayout = ({ initial, onHome, toasts }: OsLayoutProps) => {
 		return () => window.removeEventListener('keydown', onKey);
 	}, [genui, side]);
 
-	const heard = turn.via === 'typed' || turn.via === 'transcript';
-
 	return (
 		<div className={`os ${IS_PHONE ? 'os-phone' : ''}`} data-side={side?.tool ?? ''}>
 			<header className="os-top">
-				{IS_PHONE && canUndo ? (
-					<button type="button" className="os-icon-btn" aria-label="Back" onClick={back}>
-						<svg viewBox="0 0 24 24" aria-hidden="true">
-							<path d="m15 6-6 6 6 6" />
-						</svg>
-					</button>
-				) : (
-					<button type="button" className="os-brand" title="Home" onClick={onHome}>
-						crew <span>Voice OS</span>
-					</button>
-				)}
-				<AskLine />
-				<VoiceButton />
+				{/* The phone's own back undoes a step (usePhoneHistory): its bar is the wordmark alone. */}
+				<button type="button" className="os-brand" title="Home" onClick={onHome}>
+					crew <span>Voice OS</span>
+				</button>
+				<span className="os-grow" />
 				{needs.length > 0 && (
-					<button type="button" className="btn danger sm" onClick={() => runRoot(ROOT.needs)}>
+					<button
+						type="button"
+						className="btn danger sm"
+						aria-pressed={side?.tool === TOOL.needsYou}
+						onClick={toggleNeeds}
+					>
 						<span className="dot ask" />
 						{countOf(needs.length, 'needs', 'need')} you
 					</button>
@@ -468,12 +503,6 @@ const OsLayout = ({ initial, onHome, toasts }: OsLayoutProps) => {
 			{voice.status === 'error' && (
 				<div className="os-conn crit" role="alert">
 					<span className="dot needs" /> {voice.message || 'Voice could not start.'}
-				</div>
-			)}
-			{(turn.phase === 'thinking' || (heard && turn.reply)) && (
-				<div className="os-turn" role="status" aria-live="polite">
-					{turn.heard && <span className="c-dim">“{turn.heard}” · </span>}
-					{turn.phase === 'thinking' ? 'Thinking…' : turn.reply}
 				</div>
 			)}
 			{view?.pendingLabel && (
@@ -607,37 +636,6 @@ const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLineProps) => 
 	}
 
 	return null;
-};
-
-// The tab's own command line: a request in words, the same path as voice ("open all tasks").
-const AskLine = () => {
-	const genui = useSessionClient();
-	const { connection } = useWorkspace();
-	const [text, setText] = useState('');
-
-	const submit = (event: FormEvent) => {
-		event.preventDefault();
-
-		// Cleared only once it was sent: while reconnecting, what was typed stays.
-		if (text.trim() && genui.say(text.trim())) {
-			setText('');
-		}
-	};
-
-	return (
-		<form className="os-ask" onSubmit={submit}>
-			<input
-				aria-label="Ask Voice OS"
-				placeholder={
-					IS_PHONE ? 'Ask Voice OS' : 'Ask Voice OS: open all tasks, show the dev servers'
-				}
-				value={text}
-				disabled={connection !== 'open'}
-				maxLength={500}
-				onChange={(event) => setText(event.target.value)}
-			/>
-		</form>
-	);
 };
 
 const paneFallback = (content: PaneContent, pane: ViewPane) =>

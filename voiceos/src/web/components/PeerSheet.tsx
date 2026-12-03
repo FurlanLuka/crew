@@ -30,7 +30,7 @@ export const PeerSheet = ({ ask, dispatch }: PeerSheetProps) => {
 			}
 			reason={`It goes into a private file only ${ask.fromLabel} can read. Neither session sees the value.`}
 		>
-			<SheetFoot>
+			<SheetFoot say="Say “yes” or “no”">
 				<button type="button" className="btn deny" onClick={() => answer(false)}>
 					No
 				</button>

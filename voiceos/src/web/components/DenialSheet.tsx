@@ -20,7 +20,7 @@ export const DenialSheet = ({ denial, label, dispatch }: DenialSheetProps) => (
 		meta={<span className="sh-tool">{denial.toolName}</span>}
 		isRow
 	>
-		<SheetFoot>
+		<SheetFoot say="Say “allow it once” or “leave it blocked”">
 			<button
 				type="button"
 				className="btn ghost"

@@ -2,6 +2,7 @@
 import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
 import { usePane } from './os-context.js';
 import type { FindPaneData } from './tools/list-tools.js';
+import { VoiceBar } from './VoiceBar.js';
 
 export const FindCard = ({ data, fields }: ToolViewProps<FindPaneData, { name: string }>) => {
 	const { run } = usePane();
@@ -34,6 +35,7 @@ export const FindCard = ({ data, fields }: ToolViewProps<FindPaneData, { name: s
 					</button>
 				))}
 			</div>
+			<VoiceBar hint="Say which to open" />
 		</section>
 	);
 };
