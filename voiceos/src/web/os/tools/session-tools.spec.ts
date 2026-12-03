@@ -59,6 +59,8 @@ describe('the session view', () => {
 			session: 'store-front',
 			status: 'idle',
 			waitingOn: ['permission'],
+			branch: 'main',
+			permissionMode: 'Auto',
 		});
 		expect(JSON.stringify(described)).not.toContain('the secret plan');
 		expect(JSON.stringify(described)).not.toContain('stripe');

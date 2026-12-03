@@ -34,6 +34,7 @@ import {
 	taskVerb,
 } from './mutations.js';
 import { TOOL } from '../../../shared/genui-tools.js';
+import { MODE_LABELS } from '../../../shared/modes.js';
 import { needsAction } from './list-tools.js';
 import { loadOverview } from './overview.js';
 import { devServers, runsView, toolsView, workstreamTasks } from './side-tools.js';
@@ -115,6 +116,11 @@ export const describeSession = (data: SessionPaneData) => {
 			waitingOn: session.asks.map((each) => ASK_KIND_WORDS[each.kind]),
 			blockedCalls: session.denials.length,
 			queuedWords: session.queue.length,
+			// What the card itself shows, so a question about it ("which branch?") is answered from it.
+			...(session.branch ? { branch: session.branch } : {}),
+			model: session.model,
+			permissionMode: MODE_LABELS[session.mode],
+			openTasks: data.openTasks,
 			...(task ? { task: { status: task.status, isClosed: task.isClosed } } : {}),
 			...(data.parent ? { workstream: data.parent.label } : {}),
 		},
