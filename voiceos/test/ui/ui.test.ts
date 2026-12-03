@@ -252,6 +252,7 @@ describe('voice os ui', () => {
 		expect(await page.locator('.launch-choice').allInnerTexts()).toEqual([
 			expect.stringContaining('Chat'),
 			expect.stringContaining('Set up'),
+			expect.stringContaining('Voice OS'),
 		]);
 
 		await page.locator('.launch-choice', { hasText: 'Chat' }).click();
