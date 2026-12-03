@@ -150,7 +150,7 @@ describe('routeTyped', () => {
 		const harness = createHarness();
 
 		harness.view(TASK);
-		const { [`store-front/main`]: _gone, ...sessions } = harness.store.state.sessions;
+		const { 'store-front/main': _gone, ...sessions } = harness.store.state.sessions;
 		const inputs: Input[] = [];
 		routeTyped(createFakeStore({ ...harness.store.state, sessions }, inputs), 'and the tests');
 

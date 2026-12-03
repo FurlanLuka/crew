@@ -253,6 +253,26 @@ describe('createAnnouncePoster', () => {
 		expect(await dropped.post(NEWS)).toBeNull();
 	});
 
+	it('a 404 on the retry after a new session posted during the wait → the new one is gone, the old one still open', async () => {
+		const server = fakeServer([{ status: 429, retryAfter: '1' }, { status: 404 }, { status: 202 }]);
+		const poster = createAnnouncePoster({
+			url: 'https://gen.example',
+			readKey: () => 'announce-test-key',
+			fetchImpl: server.fetchImpl,
+			wait: async () => {
+				poster.setSession('s2');
+			},
+		});
+
+		poster.setSession('s1');
+		expect(await poster.post(NEWS)).toEqual({ kind: 'gone' });
+		expect(poster.isReady()).toBe(false);
+
+		poster.setSession('s1');
+		expect(poster.isReady()).toBe(true);
+		expect(await poster.post(NEWS)).toEqual({ kind: 'sent' });
+	});
+
 	it('the key and the session id → never in the log', async () => {
 		const server = fakeServer([{ status: 404 }]);
 		const poster = createAnnouncePoster({

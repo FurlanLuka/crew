@@ -24,7 +24,13 @@ export const toRunCall = (action: Action): RunCall | null => {
 		case 'answer_question': {
 			const [entry] = Object.entries(action.answers);
 
-			return entry ? { actionId: 'answer', args: { shown: action.askId, answer: entry[1] } } : null;
+			// The question it showed too: an answer meant for one question never lands on the next.
+			return entry
+				? {
+						actionId: 'answer',
+						args: { shown: action.askId, shownQuestion: entry[0], answer: entry[1] },
+					}
+				: null;
 		}
 		case 'decline_question':
 			return answering('decline', action.askId);

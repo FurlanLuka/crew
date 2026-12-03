@@ -115,6 +115,8 @@ export const createAnnouncePoster = ({
 			}
 
 			const body = toAnnounceBody(news);
+			// The session it went to last: a retry may go to a newer one.
+			let sentTo = id;
 			let verdict = await send(id, key, body);
 
 			if (verdict.kind === 'retry') {
@@ -129,13 +131,14 @@ export const createAnnouncePoster = ({
 					return null;
 				}
 
+				sentTo = idNow;
 				verdict = await send(idNow, keyNow, body);
 			}
 
 			if (verdict.kind === 'sent') {
 				log.info('announce posted', { news: body.id, priority: body.priority });
 			} else if (verdict.kind === 'gone') {
-				gone.add(id);
+				gone.add(sentTo);
 				// The text is the developer's session's; only the news id and the status are logged.
 				log.warn('announce refused: no such session, or announcements are off there', {
 					status: 404,

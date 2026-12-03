@@ -157,7 +157,7 @@ export const useSwipeBack = ({ rootRef, isEnabled, onBack }: SwipeBackParams): v
 
 		// A cancelled touch (the system took the gesture) never goes back: the screen springs home.
 		const handleEnd = (event: TouchEvent) => {
-			if (!track || track.phase !== 'track') {
+			if (track?.phase !== 'track') {
 				track = null;
 
 				return;

@@ -116,9 +116,14 @@ export const answerAsk = defineMutation({
 		message: z.string().optional(),
 		// The ask the clicked button showed; empty when said.
 		shown: z.string().optional(),
+		// And the question it showed, for a question.
+		shownQuestion: z.string().optional(),
 	}),
 	run: async ({ fields, api }) => {
-		const refusal = isShownElse(fields.shown, fields.askId) ?? (await refuseQuestion(api, fields));
+		const refusal =
+			isShownElse(fields.shown, fields.askId) ??
+			isShownElse(fields.shownQuestion, fields.question ?? '') ??
+			(await refuseQuestion(api, fields));
 
 		if (refusal) {
 			return refusal;

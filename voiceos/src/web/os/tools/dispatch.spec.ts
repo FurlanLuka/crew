@@ -50,7 +50,7 @@ describe('toRunCall', () => {
 		],
 		[
 			{ type: 'answer_question', askId: 'a', answers: { 'Which?': 'new' } },
-			{ actionId: 'answer', args: { shown: 'a', answer: 'new' } },
+			{ actionId: 'answer', args: { shown: 'a', shownQuestion: 'Which?', answer: 'new' } },
 		],
 		[
 			{ type: 'answer_plan', askId: 'a', isApproved: false },

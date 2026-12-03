@@ -236,7 +236,9 @@
 	color: #fff;
 	font-size: 13px;
 }
-.os .task-card .dot.running {
+/* A working session's dot is the board's filled amber, not the page's turning ring (which reads as a
+   "C" beside a title). */
+.os .dot.running {
 	border: 0;
 	background: #f0a02c;
 	animation: none;

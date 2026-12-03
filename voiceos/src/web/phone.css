@@ -239,7 +239,7 @@ html[data-keyboard] .vo.phone {
 	display: none;
 }
 .vo.phone .nm-menu {
-	left: 12px !important;
+	left: 12px;
 	right: 12px;
 	width: auto;
 }
