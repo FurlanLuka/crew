@@ -70,6 +70,17 @@ const useMiniLook = (screen: Screen): MiniLook => {
 				? groupTasks(overview.tasks, overview.machines)
 				: groupSessions({ ...overview });
 		const rows = groups.flatMap((group) => group.rows);
+		// A task's row names its ref, a session's its machine, as the board's miniature does.
+		const lines = groups
+			.flatMap((group) =>
+				group.rows.map((row) =>
+					screen.list === 'tasks'
+						? `${row.title} · ${row.sub.split(' · ')[0]}`
+						: `${row.title} · ${group.head}`,
+				),
+			)
+			.slice(0, MINI_LINES)
+			.map((text): MiniLine => ({ kind: 'row', text }));
 		const needs = rows.filter((row) => row.tone === 'needs').length;
 
 		return {
@@ -80,7 +91,7 @@ const useMiniLook = (screen: Screen): MiniLook => {
 				rows,
 				machines: overview.machines.length + 1,
 			}),
-			lines: rows.slice(0, 4).map((row) => ({ kind: 'text', text: row.title })),
+			lines,
 			ask: null,
 		};
 	}
@@ -170,7 +181,11 @@ export const HistoryRail = ({ parked }: HistoryRailProps) => {
 
 	return (
 		<nav className="os-rail" aria-label="Recently open">
-			{parked.map((group) => {
+			<svg className="os-rail-line" aria-hidden="true">
+				<line x1="10" y1="20" x2="10" y2="92%" />
+			</svg>
+			<div className="os-rail-minis">
+				{parked.map((group) => {
 				const [main] = group.panes;
 				const screen = main ? screenOfPane(main) : null;
 				const onOpen = () => client.focus(group.id);
@@ -180,7 +195,8 @@ export const HistoryRail = ({ parked }: HistoryRailProps) => {
 				) : main ? (
 					<MiniPane key={group.id} look={lookOfPane(main)} onOpen={onOpen} />
 				) : null;
-			})}
+				})}
+			</div>
 			<div className="os-rail-lists">
 				<button
 					type="button"

@@ -171,7 +171,8 @@ export const askTitle = (ask: ApiAsk): string => {
 
 export interface MiniLine {
 	text: string;
-	kind: 'user' | 'text' | 'tool';
+	// A row is a list's line, drawn as the list draws it: a filled bar.
+	kind: 'user' | 'text' | 'tool' | 'row';
 }
 
 // A miniature's last few lines: what was said and done, never diffs or results.

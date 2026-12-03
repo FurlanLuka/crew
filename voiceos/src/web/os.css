@@ -583,27 +583,48 @@
 /* Left: the history of the big card, as miniatures of what it showed. */
 .os-rail {
 	position: relative;
-	width: 216px;
+	width: 220px;
 	flex: none;
+	min-height: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
 	padding-left: 4px;
-	overflow-y: auto;
-	scrollbar-width: none;
 }
-.os-rail::-webkit-scrollbar {
-	display: none;
-}
-.os-rail::before {
-	content: "";
+.os-rail-line {
 	position: absolute;
 	left: 0;
-	top: 20px;
-	bottom: 8%;
-	border-left: 1.25px dotted rgba(255, 255, 255, 0.1);
+	top: 0;
+	width: 20px;
+	height: 100%;
+	pointer-events: none;
+}
+.os-rail-line line {
+	stroke: rgba(255, 255, 255, 0.1);
+	stroke-width: 1.25;
+	stroke-dasharray: 1.5 6;
+	stroke-linecap: round;
+}
+/* The miniatures scroll; their ring, shadow and hover lean sit outside the frame, so the scroller
+   reaches past the rail into the page's padding and the gap, and fades at its ends instead of
+   cutting a ring in half. */
+.os-rail-minis {
+	flex: 0 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	margin: -20px -20px -24px -28px;
+	padding: 20px 20px 24px 28px;
+	overflow-y: auto;
+	scrollbar-width: none;
+	mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 20px), transparent);
+}
+.os-rail-minis::-webkit-scrollbar {
+	display: none;
 }
 .os-rail-lists {
+	position: relative;
 	margin-top: auto;
 	display: flex;
 	flex-wrap: wrap;
@@ -619,6 +640,9 @@
 	background: transparent;
 	color: inherit;
 	text-align: left;
+	/* A button's own line height, as the board's (15px for the title, 14px for its state): they sit
+	   tight under the frame. */
+	line-height: 1.15;
 	animation: os-mini-in 0.6s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 @keyframes os-mini-in {
@@ -696,6 +720,11 @@
 .os-mini-tool {
 	color: var(--label-3);
 	font: 18px var(--mono);
+}
+.os-mini-row {
+	padding: 10px 14px;
+	border-radius: 12px;
+	background: #1b1e23;
 }
 .os-mini-ask {
 	margin: 4px 30px;
@@ -788,12 +817,20 @@
 	width: auto;
 	flex-direction: row;
 	gap: 10px;
-	padding: 0 4px 10px;
+	/* Room above and at the ends for the frames' ring, which the scroller would cut. */
+	padding: 2px 4px 10px;
 	overflow-x: auto;
 	overflow-y: hidden;
+	scrollbar-width: none;
 }
-.os-phone .os-rail::before {
+.os-phone .os-rail::-webkit-scrollbar {
 	display: none;
+}
+.os-phone .os-rail-line {
+	display: none;
+}
+.os-phone .os-rail-minis {
+	display: contents;
 }
 .os-phone .os-rail-lists {
 	margin: 0;
