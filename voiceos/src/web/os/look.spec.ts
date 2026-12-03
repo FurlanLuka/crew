@@ -5,8 +5,9 @@ import {
 	describeSessionSub,
 	isServerFailing,
 	lookOfSession,
-	miniLines,
+	latestLine,
 	screenTitle,
+	subLineOf,
 } from './look.js';
 import { MACHINES, permission, session, summary, task } from './spec-fixtures.js';
 
@@ -100,27 +101,44 @@ describe('screenTitle', () => {
 	});
 });
 
-describe('miniLines', () => {
-	it('the last few said and done lines, never results or diffs', () => {
-		const lines = miniLines(
-			session({
-				stream: {
-					items: [
-						{ id: '1', at: 1, kind: 'user', text: 'add stripe' },
-						{ id: '2', at: 2, kind: 'tool_result', ok: false, summary: 'x' },
-						{ id: '3', at: 3, kind: 'tool', name: 'Read', summary: 'Read cart.tsx' },
-						{ id: '4', at: 4, kind: 'text', text: 'Reading\nit' },
-					],
-					before: null,
-				},
-			}),
-		);
+describe('latestLine', () => {
+	it('the last thing said, on one line; never a tool, a result or the words sent', () => {
+		const said = session({
+			stream: {
+				items: [
+					{ id: '1', at: 1, kind: 'text', text: 'Reading\n  cart.tsx' },
+					{ id: '2', at: 2, kind: 'tool', name: 'Read', summary: 'Read cart.tsx' },
+					{ id: '3', at: 3, kind: 'tool_result', ok: true, summary: 'x' },
+					{ id: '4', at: 4, kind: 'text', text: '  ' },
+					{ id: '5', at: 5, kind: 'user', text: 'add stripe' },
+				],
+				before: null,
+			},
+		});
 
-		expect(lines).toEqual([
-			{ kind: 'user', text: '› add stripe' },
-			{ kind: 'tool', text: '▸ Read cart.tsx' },
-			{ kind: 'text', text: 'Reading it' },
-		]);
+		expect(latestLine(said)).toBe('Reading cart.tsx');
+	});
+
+	it('a reply still arriving → it; nothing said → null', () => {
+		expect(latestLine(session({ draft: 'Adding the\nwebhook' }))).toBe('Adding the webhook');
+		expect(latestLine(session({}))).toBeNull();
+		expect(latestLine(null)).toBeNull();
+	});
+});
+
+describe('subLineOf', () => {
+	const said = { id: '1', at: 1, kind: 'text' as const, text: 'Done with the cart' };
+	const denial = { id: 'd1', ref: 'a/main', toolName: 'Bash', summary: 'git  push', at: 2 };
+
+	it('an ask, then a blocked call, then the latest narration', () => {
+		const stream = { items: [said], before: null };
+
+		expect(subLineOf(session({ stream, asks: [permission], denials: [denial] }))).toBe(
+			'Run pnpm add @stripe/stripe-js?',
+		);
+		expect(subLineOf(session({ stream, denials: [denial] }))).toBe('A call was blocked: git push');
+		expect(subLineOf(session({ stream }))).toBe('Done with the cart');
+		expect(subLineOf(null)).toBeNull();
 	});
 });
 

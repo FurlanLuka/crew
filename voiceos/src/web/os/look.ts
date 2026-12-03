@@ -1,11 +1,12 @@
 // What the Voice OS tab says of one thing, pure: a session's or a task's colour and state line, the
-// line under a title, an ask in a line, a server that failed, a miniature's last lines.
+// line under a title, an ask in a line, a server that failed, a rail entry's last line.
 import type {
 	ApiAsk,
 	ApiDevServer,
 	ApiMachine,
 	ApiSession,
 	ApiSessionSummary,
+	ApiStreamItem,
 	ApiTask,
 } from '../../api/schema.js';
 import { taskNumberOf } from '../../shared/machine-ref.js';
@@ -147,7 +148,7 @@ export const screenTitle = (
 export const clip = (text: string, max: number): string =>
 	text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 
-// One line naming what an ask wants, for Needs you and a miniature.
+// One line naming what an ask wants, for Needs you and the rail.
 export const askTitle = (ask: ApiAsk): string => {
 	switch (ask.kind) {
 		case 'permission':
@@ -169,29 +170,39 @@ export const askTitle = (ask: ApiAsk): string => {
 	}
 };
 
-export interface MiniLine {
-	text: string;
-	// A row is a list's line, drawn as the list draws it: a filled bar.
-	kind: 'user' | 'text' | 'tool' | 'row';
-}
+// The latest narration, on one line: the reply still arriving, else the last thing the session said.
+export const latestLine = (session: ApiSession | null): string | null => {
+	const draft = session?.draft.trim();
 
-// A miniature's last few lines: what was said and done, never diffs or results.
-export const miniLines = (session: ApiSession | null, max = 4): MiniLine[] =>
-	(session?.stream.items ?? [])
-		.flatMap((item): MiniLine[] => {
-			switch (item.kind) {
-				case 'user':
-					return [{ kind: 'user', text: `› ${clip(item.text, 60)}` }];
-				case 'text':
-				case 'notice':
-					return [{ kind: 'text', text: clip(item.text.replace(/\s+/g, ' '), 90) }];
-				case 'tool':
-					return [{ kind: 'tool', text: `▸ ${clip(item.summary, 60)}` }];
-				default:
-					return [];
-			}
-		})
-		.slice(-max);
+	if (draft) {
+		return oneLine(draft);
+	}
+
+	const said = session?.stream.items.findLast(
+		(item): item is Extract<ApiStreamItem, { kind: 'text' }> =>
+			item.kind === 'text' && item.text.trim() !== '',
+	);
+
+	return said ? oneLine(said.text) : null;
+};
+
+// A rail entry's third line: what it waits on when it needs you, else what it last said.
+export const subLineOf = (session: ApiSession | null): string | null => {
+	const ask = session?.asks[0];
+	const denial = session?.denials[0];
+
+	if (ask) {
+		return askTitle(ask);
+	}
+
+	if (denial) {
+		return `A call was blocked: ${oneLine(denial.summary)}`;
+	}
+
+	return latestLine(session);
+};
+
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
 // Died, or runs without listening where a binding points: the servers card, Needs you and the
 // session's Dev servers dot all read it the same.
