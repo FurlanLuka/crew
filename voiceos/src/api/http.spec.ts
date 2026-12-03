@@ -18,6 +18,7 @@ import {
 	askListSchema,
 	machineListSchema,
 	sessionListSchema,
+	sessionRunsSchema,
 	sessionSchema,
 	taskListSchema,
 	taskSchema,
@@ -496,6 +497,63 @@ describe('reads', () => {
 		expect(session.tasks.map((listed) => listed.ref)).toEqual([`${CHAT}#1`]);
 	});
 
+	it("one session's runs → its sub-agents' transcripts, running or ended", async () => {
+		const booted = boot();
+
+		booted.store.dispatch({
+			type: 'subagent_started',
+			ref: REF,
+			taskId: 't1',
+			agentType: 'Explore',
+			description: 'find the retry',
+			isBackground: false,
+			toolUseId: 'tu1',
+		});
+		booted.store.dispatch({
+			type: 'subagent_item',
+			ref: REF,
+			taskId: 't1',
+			item: { kind: 'tool', name: 'Read', summary: 'Read src/pay.ts' },
+		});
+
+		const runs = sessionRunsSchema.parse(
+			await (await call({ booted, route: sessionPath(REF, 'runs') })).json(),
+		);
+
+		expect(runs.subagents).toEqual([
+			expect.objectContaining({ taskId: 't1', toolUseId: 'tu1', isRunning: true }),
+		]);
+		expect(runs.subagents[0]?.items.map((item) => item.kind)).toEqual(['tool']);
+		expect(runs.peers).toEqual([]);
+
+		booted.store.dispatch({ type: 'subagent_ended', ref: REF, taskId: 't1' });
+
+		const ended = sessionRunsSchema.parse(
+			await (await call({ booted, route: sessionPath(REF, 'runs') })).json(),
+		);
+
+		expect(ended.subagents[0]?.isRunning).toBe(false);
+		await expectError(
+			await call({ booted, route: sessionPath('nope/main', 'runs') }),
+			404,
+			'SESSION_NOT_FOUND',
+		);
+	});
+
+	it("a permission ask → Claude Code's always-allow suggestions as it gave them", async () => {
+		const booted = boot();
+		const rule = { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'git push:*' }] };
+
+		booted.store.dispatch({
+			type: 'ask_opened',
+			ask: { ...permissionAsk('ask-1'), suggestions: [rule] } as PendingAsk,
+		});
+
+		const { asks } = askListSchema.parse(await (await call({ booted, route: 'asks' })).json());
+
+		expect(asks[0]).toMatchObject({ kind: 'permission', suggestions: [rule] });
+	});
+
 	it('an unknown session → 404 SESSION_NOT_FOUND', async () => {
 		await expectError(
 			await call({ booted: boot(), route: `sessions/${path('nope/main')}` }),
@@ -787,6 +845,26 @@ describe('session actions', () => {
 		);
 	});
 
+	it('a waiting file taken off → gone from the session; twice → 404 ATTACHMENT_NOT_FOUND', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({
+			type: 'attachment_added',
+			ref: REF,
+			attachment: { id: 'f1', name: 'shot.png', kind: 'image', bytes: 10 },
+		});
+
+		const route = `sessions/${path(REF)}/attachments/f1`;
+
+		await expectAccepted(await call({ booted, route, method: 'DELETE' }));
+		expect(booted.store.state.attachments[REF]).toBeUndefined();
+		await expectError(
+			await call({ booted, route, method: 'DELETE' }),
+			404,
+			'ATTACHMENT_NOT_FOUND',
+		);
+	});
+
 	it('activate and deactivate a workstream → in and out of the active set', async () => {
 		const booted = boot();
 
@@ -998,6 +1076,20 @@ describe('answers', () => {
 		const route = `denials/${path(denial!.id)}/allow`;
 
 		await expectAccepted(await post(booted, route));
+		await expectError(await post(booted, route), 404, 'DENIAL_NOT_FOUND');
+	});
+
+	it('a blocked call left blocked → gone for every device; twice → 404 DENIAL_NOT_FOUND', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({ type: 'denied', ref: REF, toolName: 'Bash', summary: 'rm -rf build' });
+
+		const [denial] = booted.store.state.denials;
+		const route = `denials/${path(denial!.id)}/dismiss`;
+
+		await expectAccepted(await post(booted, route));
+		expect(booted.store.state.denials).toEqual([]);
+		expect(effectsOf(booted, 'resolve_ask')).toEqual([]);
 		await expectError(await post(booted, route), 404, 'DENIAL_NOT_FOUND');
 	});
 });

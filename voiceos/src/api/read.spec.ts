@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import type { Input, State } from '../shared/protocol.js';
 import { REF, permissionAsk, run, worktree } from '../../test/support/reduce.js';
-import { listSessions, listTasks, readDevServers, readSession } from './read.js';
-import { devServersSchema, sessionSchema } from './schema.js';
+import { listSessions, listTasks, readDevServers, readSession, readSessionRuns } from './read.js';
+import { devServersSchema, sessionRunsSchema, sessionSchema } from './schema.js';
 
 const withStream = (count: number): State => {
 	const inputs: Input[] = [
@@ -58,8 +58,10 @@ describe('readSession', () => {
 				toolName: 'Bash',
 				summary: 'run git push',
 				input: { command: 'git push' },
+				suggestions: [],
 			},
 		]);
+		expect(session?.draft).toBe('');
 	});
 
 	it('an unknown ref → undefined', () => {
@@ -236,5 +238,42 @@ describe('listTasks', () => {
 		expect(listTasks(state, { status: ['working', 'needs_you'] }).map((task) => task.n)).toEqual([
 			1, 3,
 		]);
+	});
+});
+
+describe('readSessionRuns', () => {
+	it("another session's ask of this one → its copy's steps, copied by name", () => {
+		const start = withStream(0);
+		const session = start.sessions[REF]!;
+		const state: State = {
+			...start,
+			sessions: {
+				...start.sessions,
+				[REF]: {
+					...session,
+					peerRuns: [
+						{
+							requestId: 'r1',
+							kind: 'ask',
+							fromRef: 'checkout/main',
+							fromLabel: 'checkout/main',
+							text: 'Which port?',
+							status: 'answered',
+							startedAt: 1,
+							settledAt: 2,
+							step: null,
+							items: [{ id: 'i1', at: 1, kind: 'tool', name: 'Read', summary: 'Read a.ts' }],
+							answer: '4100',
+							extra: 1,
+						} as never,
+					],
+				},
+			},
+		};
+		const runs = readSessionRuns(state, REF);
+
+		expect(runs).toStrictEqual(sessionRunsSchema.parse(runs));
+		expect(runs?.peers.map((peer) => [peer.requestId, peer.answer])).toEqual([['r1', '4100']]);
+		expect(readSessionRuns(state, 'nope/main')).toBeUndefined();
 	});
 });

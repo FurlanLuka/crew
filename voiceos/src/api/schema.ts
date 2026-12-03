@@ -35,6 +35,7 @@ export const API_ERROR_CODES = [
 	'ASK_WAITING',
 	'DENIAL_NOT_FOUND',
 	'QUEUED_NOT_FOUND',
+	'ATTACHMENT_NOT_FOUND',
 	'TASK_NOT_FOUND',
 	'TASK_CLOSED',
 	'TOOL_NOT_FOUND',
@@ -132,6 +133,8 @@ export const askSchema = z.discriminatedUnion('kind', [
 		toolName: z.string(),
 		summary: z.string(),
 		input: z.record(z.string(), z.unknown()),
+		// Claude Code's own: the rules "always allow" would remember, as it gave them.
+		suggestions: z.array(z.record(z.string(), z.unknown())),
 	}),
 	z.object({
 		...askBase,
@@ -283,6 +286,8 @@ export const sessionSchema = sessionSummarySchema.extend({
 	attachments: z.array(attachmentSchema),
 	subagents: z.array(subagentSchema),
 	compactingSince: z.number().nullable(),
+	// The reply still arriving, as the page shows it; empty between replies.
+	draft: z.string(),
 	// The models and slash commands its Claude Code offers; empty until it has started once.
 	models: z.array(z.object({ id: z.string(), name: z.string(), description: z.string() })),
 	tasks: z.array(taskSchema),
@@ -294,6 +299,53 @@ export const sessionSchema = sessionSummarySchema.extend({
 });
 
 export type ApiSession = z.infer<typeof sessionSchema>;
+
+// What ran beside a session, kept after it ends: its sub-agents' transcripts and other sessions'
+// asks of it (a read-only copy's steps). Newest last, a few of each.
+const runItemSchema = z.discriminatedUnion('kind', [
+	z.object({ ...itemBase, kind: z.literal('text'), text: z.string() }),
+	z.object({
+		...itemBase,
+		kind: z.literal('tool'),
+		name: z.string(),
+		summary: z.string(),
+		toolUseId: z.string().optional(),
+	}),
+	z.object({ ...itemBase, kind: z.literal('tool_result'), ok: z.boolean(), summary: z.string() }),
+]);
+
+export const sessionRunsSchema = z.object({
+	ref: z.string(),
+	subagents: z.array(
+		z.object({
+			taskId: z.string(),
+			// The Agent call that started it: its line in the stream.
+			toolUseId: z.string().nullable(),
+			agentType: z.string().nullable(),
+			description: z.string(),
+			startedAt: z.number(),
+			isRunning: z.boolean(),
+			items: z.array(runItemSchema),
+		}),
+	),
+	peers: z.array(
+		z.object({
+			requestId: z.string(),
+			kind: z.enum(['ask', 'secret']),
+			fromRef: z.string(),
+			fromLabel: z.string(),
+			text: z.string(),
+			status: z.string(),
+			startedAt: z.number(),
+			settledAt: z.number().nullable(),
+			step: z.string().nullable(),
+			answer: z.string().nullable(),
+			items: z.array(runItemSchema),
+		}),
+	),
+});
+
+export type ApiSessionRuns = z.infer<typeof sessionRunsSchema>;
 
 export const devServerSchema = z.object({
 	name: z.string(),

@@ -319,11 +319,13 @@ Activate and deactivate take a workstream's session (main or plain) only, never 
 | Endpoint | What it is |
 | --- | --- |
 | `GET /machines`, `/workstreams`, `/sessions` | Every machine; every workstream with its main session's status, open tasks and dev servers; every session (main, task, chat, setup) with status, model, mode, context use, counts of asks and queued words. |
-| `GET /sessions/:ref?before=&limit=` | One session: asks, blocked calls (`denials`), queue, attachments, sub-agents, models, its workstream's tasks (a main or plain session's; a task's session has none), and its stream newest last, one page (`stream.before` is the cursor for the page before). |
+| `GET /sessions/:ref?before=&limit=` | One session: asks, blocked calls (`denials`), queue, attachments, sub-agents, models, the reply still arriving (`draft`), its workstream's tasks (a main or plain session's; a task's session has none), and its stream newest last, one page (`stream.before` is the cursor for the page before). A permission ask carries Claude Code's `suggestions` as it gave them: what "always allow" remembers. |
+| `GET /sessions/:ref/runs` | What ran beside it, newest last: its sub-agents' transcripts (`isRunning` while one runs, `toolUseId` its Agent call's line) and other sessions' asks of it (`peers`: the read-only copy's steps and answer). |
 | `POST /sessions/:ref/send` `{text}`, `/interrupt`, `/model` `{model}`, `/mode` `{mode}`, `/name` `{name}`, `/activate`, `/deactivate` | The page's actions on a session. |
 | `POST /sessions/:ref/queue/:id/send-now`, `DELETE /sessions/:ref/queue/:id` | Send queued words now, or take them back. |
+| `DELETE /sessions/:ref/attachments/:id` | Take back a file waiting for the next words (`ATTACHMENT_NOT_FOUND` once it went). Files are added through the page's `POST /api/attach?ref=`. |
 | `GET /asks`; `POST /asks/:id/answer` `{kind, …}` | Every open ask; an answer names the ask by id and its kind (`permission` `{decision}`, `question` `{answers}` or `{decline}`, `plan` `{isApproved}`, `command`, `redirect`, `secret`). One already answered — from another device — is `409 ASK_NOT_OPEN`, never carried to the next ask. |
-| `POST /denials/:id/allow` | Allow a blocked call once. |
+| `POST /denials/:id/allow`, `/dismiss` | Allow a blocked call once, or leave it blocked (the card goes on every device). |
 | `GET /tasks?status=&workstream=`, `GET /tasks/:ref`; `POST /tasks` `{workstream, title, body?, forkMain?}`; `POST /tasks/:ref/start` \| `stop` \| `hand` \| `close` | Tasks; `status` takes crew's statuses, `open` and `closed`, comma-separated. |
 | `GET /tools`; `POST /tools/:id/run` `{workstream}` | Saved tools; a run always starts a task. |
 | `GET /workstreams/:ref/servers`; `.../servers/:name/logs?lines=`; `POST .../servers/start` \| `stop` \| `restart`; `POST .../servers/:name/fix` | Dev servers: status, `crew dev logs` on the workstream's machine, the lifecycle, and crew's fix prompt to the workstream's session for a server that died or is not listening. Ports and bindings stay in Set up. |

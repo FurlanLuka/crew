@@ -13,6 +13,7 @@ import type { Store } from '../state/store.js';
 import {
 	planAllowDenial,
 	planAnswer,
+	planDismissDenial,
 	planDevAction,
 	planDevFix,
 	planSessionAction,
@@ -33,6 +34,7 @@ import {
 	listWorkstreams,
 	readDevServers,
 	readSession,
+	readSessionRuns,
 	toApiAsk,
 } from './read.js';
 import {
@@ -71,6 +73,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	ASK_WAITING: 409,
 	DENIAL_NOT_FOUND: 404,
 	QUEUED_NOT_FOUND: 404,
+	ATTACHMENT_NOT_FOUND: 404,
 	TASK_NOT_FOUND: 404,
 	TASK_CLOSED: 409,
 	TOOL_NOT_FOUND: 404,
@@ -382,6 +385,20 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			},
 		},
 		{
+			method: 'GET',
+			pattern: ['sessions', ':ref', 'runs'],
+			run: ({ params }) => {
+				const ref = params[0] ?? '';
+				const runs = readSessionRuns(store.state, ref);
+
+				if (!runs) {
+					throw new ApiFailure('SESSION_NOT_FOUND', `There is no session ${ref}.`);
+				}
+
+				return Response.json(runs);
+			},
+		},
+		{
 			method: 'POST',
 			pattern: ['sessions', ':ref', 'send'],
 			run: sessionAction(sendBodySchema, (body) => ({ type: 'send', text: body.text })),
@@ -439,6 +456,17 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 				),
 		},
 		{
+			method: 'DELETE',
+			pattern: ['sessions', ':ref', 'attachments', ':id'],
+			run: ({ params }) =>
+				apply(
+					planSessionAction(store.state, params[0] ?? '', {
+						type: 'remove_attachment',
+						attachmentId: params[1] ?? '',
+					}),
+				),
+		},
+		{
 			method: 'GET',
 			pattern: ['asks'],
 			run: () => Response.json({ asks: store.state.asks.map(toApiAsk) }),
@@ -456,6 +484,11 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'POST',
 			pattern: ['denials', ':id', 'allow'],
 			run: ({ params }) => apply(planAllowDenial(store.state, params[0] ?? '')),
+		},
+		{
+			method: 'POST',
+			pattern: ['denials', ':id', 'dismiss'],
+			run: ({ params }) => apply(planDismissDenial(store.state, params[0] ?? '')),
 		},
 		{
 			method: 'GET',

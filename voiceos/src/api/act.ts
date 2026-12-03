@@ -38,6 +38,7 @@ export type SessionRequest =
 	| { type: 'interrupt' }
 	| { type: 'send_queued_now'; queuedId: string }
 	| { type: 'take_back_queued'; queuedId: string }
+	| { type: 'remove_attachment'; attachmentId: string }
 	| { type: 'set_model'; model: string }
 	| { type: 'set_mode'; mode: SessionMode }
 	| { type: 'activate' }
@@ -106,6 +107,12 @@ export const planSessionAction = (state: State, ref: string, request: SessionReq
 						accept({ type: 'promote_queued', ref, queuedId: request.queuedId }))
 				: accept({ type: 'cancel_queued', ref, queuedId: request.queuedId });
 		}
+		case 'remove_attachment':
+			return (ownEntry(state.attachments, ref) ?? []).some(
+				(attachment) => attachment.id === request.attachmentId,
+			)
+				? accept({ type: 'attachment_removed', ref, id: request.attachmentId })
+				: refuse('ATTACHMENT_NOT_FOUND', 'That file is no longer waiting to be sent.');
 		case 'set_model':
 			return accept({ type: 'set_model', ref, model: request.model });
 		case 'set_mode':
@@ -190,6 +197,12 @@ export const planAllowDenial = (state: State, denialId: string): ActPlan => {
 
 	return refuseUnreachable(state, denial.ref) ?? accept({ type: 'allow_denied', denialId });
 };
+
+// "Leave it blocked": the call stays refused and the card goes, on every device.
+export const planDismissDenial = (state: State, denialId: string): ActPlan =>
+	state.denials.some((waiting) => waiting.id === denialId)
+		? accept({ type: 'dismiss_denial', denialId })
+		: refuse('DENIAL_NOT_FOUND', 'That blocked call is no longer waiting.');
 
 // --- Tasks and tools ---
 

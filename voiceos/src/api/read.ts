@@ -13,6 +13,7 @@ import {
 } from '../shared/machine-ref.js';
 import { readGivenName, readSessionLabel } from '../shared/machines.js';
 import { readMode } from '../shared/modes.js';
+import { readShownDraft } from '../shared/spoken-tags.js';
 import type {
 	Attachment,
 	Denial,
@@ -21,6 +22,7 @@ import type {
 	Session,
 	State,
 	StreamItem,
+	SubagentItem,
 } from '../shared/protocol.js';
 import { findTask, isTaskClosed, type TaskInfo } from '../shared/tasks.js';
 import { isRunning } from '../state/tasks.js';
@@ -29,6 +31,7 @@ import type {
 	ApiDevServers,
 	ApiMachine,
 	ApiSession,
+	ApiSessionRuns,
 	ApiSessionSummary,
 	ApiStreamItem,
 	ApiTask,
@@ -71,6 +74,7 @@ export const toApiAsk = (ask: PendingAsk): ApiAsk => {
 				toolName: ask.toolName,
 				summary: ask.summary,
 				input: ask.input,
+				suggestions: ask.suggestions,
 			};
 		case 'question':
 			return { ...base, kind: ask.kind, questions: ask.questions, answers: ask.answers ?? {} };
@@ -300,10 +304,66 @@ export const readSession = ({
 			}),
 		),
 		compactingSince: session.compactingSince,
+		draft: readShownDraft(session.draft),
 		models: (session.models ?? []).map(({ id, name, description }) => ({ id, name, description })),
 		// A workstream's session (main or plain) shows the workstream's; a task's has none of its own.
 		tasks: isWorkstream(state, ref) ? listTasks(state, { workstream: ref }) : [],
 		stream: pageStream(session.stream, { before, limit }),
+	};
+};
+
+// Copied by name, like the stream's own lines.
+const toRunItem = (item: SubagentItem): ApiSessionRuns['subagents'][number]['items'][number] => {
+	switch (item.kind) {
+		case 'text':
+			return { id: item.id, at: item.at, kind: item.kind, text: item.text };
+		case 'tool':
+			return {
+				id: item.id,
+				at: item.at,
+				kind: item.kind,
+				name: item.name,
+				summary: item.summary,
+				...(item.toolUseId === undefined ? {} : { toolUseId: item.toolUseId }),
+			};
+		case 'tool_result':
+			return { id: item.id, at: item.at, kind: item.kind, ok: item.ok, summary: item.summary };
+	}
+};
+
+export const readSessionRuns = (state: State, ref: string): ApiSessionRuns | undefined => {
+	const session = sessionOf(state, ref);
+
+	if (!session) {
+		return undefined;
+	}
+
+	const running = new Set(session.subagents.map((subagent) => subagent.taskId));
+
+	return {
+		ref,
+		subagents: session.subagentRuns.map((run) => ({
+			taskId: run.taskId,
+			toolUseId: run.toolUseId,
+			agentType: run.agentType,
+			description: run.description,
+			startedAt: run.startedAt,
+			isRunning: running.has(run.taskId),
+			items: run.items.map(toRunItem),
+		})),
+		peers: session.peerRuns.map((run) => ({
+			requestId: run.requestId,
+			kind: run.kind,
+			fromRef: run.fromRef,
+			fromLabel: run.fromLabel,
+			text: run.text,
+			status: run.status,
+			startedAt: run.startedAt,
+			settledAt: run.settledAt,
+			step: run.step,
+			answer: run.answer,
+			items: run.items.map(toRunItem),
+		})),
 	};
 };
 
