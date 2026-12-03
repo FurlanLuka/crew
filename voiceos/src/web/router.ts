@@ -1,8 +1,9 @@
-// The page's three halves from location.pathname: Home (/), Voice OS (/voice…) and Set up
-// (/setup…). matchRoute and buildPath are pure; useRoute is the pushState glue.
+// The page's halves from location.pathname: Home (/), Chat (/voice…), Set up (/setup…) and the
+// Voice OS tab (/os…). matchRoute and buildPath are pure; useRoute is the pushState glue.
 import { useCallback, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { View } from '../shared/protocol.js';
+import { type Screen, matchScreen, screenPath } from './os/nav.js';
 
 export type BoardTab = 'repos' | 'workstreams';
 
@@ -36,7 +37,9 @@ export type VoiceRoute =
 export type Route =
 	| { half: 'home' }
 	| { half: 'voice'; view: VoiceRoute }
-	| { half: 'setup'; machine: string; page: SetupPage };
+	| { half: 'setup'; machine: string; page: SetupPage }
+	// screen: what its big card shows; null: whatever it opens on.
+	| { half: 'os'; screen: Screen | null };
 
 export const HOME_ROUTE: Route = { half: 'home' };
 // Workstreams are where the work is: the board opens on them.
@@ -161,6 +164,10 @@ export const matchRoute = (pathname: string, search = ''): Route => {
 		return { half: 'voice', view: { kind: 'active' } };
 	}
 
+	if (half === 'os') {
+		return { half: 'os', screen: matchScreen(rest) };
+	}
+
 	if (half === 'setup') {
 		const machine = new URLSearchParams(search).get('on') || LOCAL_MACHINE;
 
@@ -221,6 +228,8 @@ export const buildPath = (route: Route): string => {
 			return '/';
 		case 'voice':
 			return voicePath(route.view);
+		case 'os':
+			return screenPath(route.screen);
 		case 'setup': {
 			const path = setupPath(route.page);
 

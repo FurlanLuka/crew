@@ -35,6 +35,13 @@ describe('matchRoute', () => {
 			'',
 			{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'workstreams' } },
 		],
+		['/os', '', { half: 'os', screen: null }],
+		['/os/nowhere', '', { half: 'os', screen: null }],
+		[
+			'/os/session/store-front/main%232',
+			'',
+			{ half: 'os', screen: { kind: 'session', ref: 'store-front/main#2' } },
+		],
 		[
 			'/setup/repos',
 			'',
@@ -172,6 +179,10 @@ describe('buildPath', () => {
 		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'import' } },
 		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'machine-new' } },
 		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'check', name: 'signals' } },
+		{ half: 'os', screen: null },
+		{ half: 'os', screen: { kind: 'list', list: 'tasks' } },
+		{ half: 'os', screen: { kind: 'list', list: 'sessions' } },
+		{ half: 'os', screen: { kind: 'session', ref: 'vm1:store-front/main#2' } },
 	];
 
 	it.each(routes)('%j survives a reload: matchRoute(buildPath(route)) is the route', (route) => {

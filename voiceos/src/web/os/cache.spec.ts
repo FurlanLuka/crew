@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'bun:test';
+import type { ApiEvent } from '../../api/schema.js';
+import {
+	type ResourceKey,
+	failLoading,
+	finishLoading,
+	keyId,
+	keysToRefetch,
+	pathOf,
+	startLoading,
+} from './cache.js';
+
+const SESSION: ResourceKey = { kind: 'session', ref: 'store-front/main' };
+const TASK_SESSION: ResourceKey = { kind: 'session', ref: 'store-front/main#2' };
+const OTHER: ResourceKey = { kind: 'session', ref: 'store-api/main' };
+const RUNS: ResourceKey = { kind: 'runs', ref: 'store-front/main' };
+const SERVERS: ResourceKey = { kind: 'servers', workstream: 'store-front/main' };
+const LOGS: ResourceKey = { kind: 'logs', workstream: 'store-front/main', server: 'web' };
+const LISTS: ResourceKey[] = [
+	{ kind: 'sessions' },
+	{ kind: 'workstreams' },
+	{ kind: 'asks' },
+	{ kind: 'denials' },
+	{ kind: 'machines' },
+	{ kind: 'tools' },
+	{ kind: 'tasks' },
+];
+const ALL = [...LISTS, SESSION, TASK_SESSION, OTHER, RUNS, SERVERS, LOGS];
+
+const refetched = (event: ApiEvent): string[] => keysToRefetch([event], ALL).map(keyId);
+
+describe('keysToRefetch', () => {
+	it('hello → everything shown: there are no resume ids', () => {
+		expect(refetched({ type: 'hello', seq: 1 })).toEqual(ALL.map(keyId));
+	});
+
+	it("a session's change → the lists that show it and its own reads, never another session's", () => {
+		expect(refetched({ type: 'session_changed', ref: 'store-front/main' })).toEqual([
+			'sessions',
+			'workstreams',
+			'session:store-front/main',
+			'runs:store-front/main',
+		]);
+	});
+
+	it("an ask → the asks and the asking session's read", () => {
+		expect(refetched({ type: 'ask_opened', askId: 'a1', ref: 'store-api/main' })).toEqual([
+			'asks',
+			'session:store-api/main',
+		]);
+	});
+
+	it('a blocked call → the denials and its session', () => {
+		expect(refetched({ type: 'denial_closed', denialId: 'd1', ref: 'store-front/main' })).toEqual([
+			'denials',
+			'session:store-front/main',
+		]);
+	});
+
+	it("a task → the task lists, its workstream's read (which lists it) and its own session", () => {
+		expect(
+			refetched({
+				type: 'task_changed',
+				ref: 'store-front/main#2',
+				workstream: 'store-front/main',
+			}),
+		).toEqual(['workstreams', 'tasks', 'session:store-front/main', 'session:store-front/main#2']);
+	});
+
+	it("a workstream's servers → its servers card, its logs and the workstreams list", () => {
+		expect(refetched({ type: 'server_changed', workstream: 'store-front/main' })).toEqual([
+			'workstreams',
+			'servers:store-front/main',
+			'logs:store-front/main:web',
+		]);
+		expect(refetched({ type: 'server_changed', workstream: 'store-api/main' })).toEqual([
+			'workstreams',
+		]);
+	});
+
+	it('a machine → machines and the lists whose reach it changes; a tool → tools', () => {
+		expect(refetched({ type: 'machine_changed', id: 'vm1' })).toEqual([
+			'sessions',
+			'workstreams',
+			'machines',
+		]);
+		expect(refetched({ type: 'tool_changed', id: 'review' })).toEqual(['tools']);
+	});
+
+	it('a burst → each key once', () => {
+		const events: ApiEvent[] = [
+			{ type: 'session_changed', ref: 'store-front/main' },
+			{ type: 'session_changed', ref: 'store-front/main' },
+			{ type: 'ask_opened', askId: 'a1', ref: 'store-front/main' },
+		];
+
+		expect(keysToRefetch(events, [SESSION, { kind: 'asks' }]).map(keyId)).toEqual([
+			'session:store-front/main',
+			'asks',
+		]);
+	});
+});
+
+describe('pathOf', () => {
+	it("a ref's slash and a task's # go encoded, as the API reads them", () => {
+		expect(pathOf(TASK_SESSION)).toBe('/sessions/store-front%2Fmain%232');
+		expect(pathOf({ kind: 'runs', ref: 'vm1:store/main' })).toBe(
+			'/sessions/vm1%3Astore%2Fmain/runs',
+		);
+		expect(pathOf(LOGS)).toBe('/workstreams/store-front%2Fmain/servers/web/logs?lines=200');
+		expect(pathOf({ kind: 'asks' })).toBe('/asks');
+	});
+});
+
+describe('entries', () => {
+	it('a reload keeps what was shown; a failure keeps it too, with why', () => {
+		const ready = finishLoading({ n: 1 });
+
+		expect(startLoading(ready)).toEqual({ status: 'loading', data: { n: 1 } });
+		expect(failLoading(startLoading(ready), 'UNAVAILABLE', 'out of reach')).toEqual({
+			status: 'error',
+			data: { n: 1 },
+			code: 'UNAVAILABLE',
+			message: 'out of reach',
+		});
+		expect(startLoading(undefined)).toEqual({ status: 'loading', data: null });
+	});
+});

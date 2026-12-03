@@ -169,13 +169,15 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		port: options.port,
 		development: options.development ?? false,
 		routes: {
-			// One page, three halves: the browser's router picks Home, Voice OS or Set up from the path,
+			// One page: the browser's router picks Home, Chat, Set up or the Voice OS tab from the path,
 			// so a deep link or a refresh lands where it was.
 			'/': options.index,
 			'/voice': options.index,
 			'/voice/*': options.index,
 			'/setup': options.index,
 			'/setup/*': options.index,
+			'/os': options.index,
+			'/os/*': options.index,
 			'/api/crew': (request: Request) => {
 				const { runCrew } = options;
 

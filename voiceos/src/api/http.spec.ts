@@ -859,11 +859,7 @@ describe('session actions', () => {
 
 		await expectAccepted(await call({ booted, route, method: 'DELETE' }));
 		expect(booted.store.state.attachments[REF]).toBeUndefined();
-		await expectError(
-			await call({ booted, route, method: 'DELETE' }),
-			404,
-			'ATTACHMENT_NOT_FOUND',
-		);
+		await expectError(await call({ booted, route, method: 'DELETE' }), 404, 'ATTACHMENT_NOT_FOUND');
 	});
 
 	it('activate and deactivate a workstream → in and out of the active set', async () => {
