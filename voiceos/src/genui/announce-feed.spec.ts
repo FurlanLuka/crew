@@ -3,7 +3,7 @@ import type { Announce, SessionEvent } from '../announce/announce.js';
 import type { Input, Stamped, State } from '../shared/protocol.js';
 import { createInitialState } from '../state/reducer.js';
 import type { AnnouncePoster, GenuiNews } from './announce-post.js';
-import { readTurnNews, startAnnounceFeed, toNews } from './announce-feed.js';
+import { readTurnNews, startAnnounceFeed, toNews, withSessionName } from './announce-feed.js';
 
 const stampedOf = (input: Input, seq = 7): Stamped => ({ seq, at: 0, id: `i${seq}`, input });
 
@@ -48,11 +48,18 @@ describe('readTurnNews', () => {
 	});
 });
 
+describe('withSessionName', () => {
+	it('a question → "<name> asks: …"; a report → "<name>: …"', () => {
+		expect(withSessionName('store-front', 'asks: push it?')).toBe('store-front asks: push it?');
+		expect(withSessionName('store-front', 'Pushed it.')).toBe('store-front: Pushed it.');
+	});
+});
+
 describe('toNews', () => {
 	const turn = { ref: 'store-front/main#2', id: 'turn:x', label: 'Fix the cart', text: '…' };
 
 	it("a task's turn → opens the task view; high → urgent", () =>
-		expect(toNews(turn, { text: 'Fix the cart asks: merge?', priority: 'high' })).toEqual({
+		expect(toNews(turn, { text: 'asks: merge?', priority: 'high' })).toEqual({
 			id: 'turn:x',
 			text: 'Fix the cart asks: merge?',
 			priority: 'urgent',
@@ -112,7 +119,7 @@ describe('startAnnounceFeed', () => {
 		expect(posted).toEqual([
 			{
 				id: 'turn:store-front/main:i7',
-				text: 'Store front pushed it.',
+				text: 'store-front/main: Store front pushed it.',
 				priority: 'normal',
 				open: { tool: 'session', args: { ref: 'store-front/main' } },
 			},

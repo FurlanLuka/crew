@@ -121,7 +121,9 @@ export const createAnnouncePoster = ({
 				verdict = await send(id, key, body);
 			}
 
-			if (verdict.kind === 'gone') {
+			if (verdict.kind === 'sent') {
+				log.info('announce posted', { news: body.id, priority: body.priority });
+			} else if (verdict.kind === 'gone') {
 				gone.add(id);
 				// The text is the developer's session's; only the news id and the status are logged.
 				log.warn('announce refused: no such session, or announcements are off there', {

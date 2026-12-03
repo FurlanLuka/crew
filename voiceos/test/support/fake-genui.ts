@@ -404,6 +404,13 @@ export const startFakeGenui = ({
 			case 'run_suggestion': {
 				const root = session.manifest.roots.find((each) => `root.${each.id}` === message.key);
 
+				// As the real server: a root it never offered as a chip is refused.
+				if (root?.suggest === false) {
+					reply(session, '', 'That changed before your click landed.', 'click');
+
+					return;
+				}
+
 				if (root) {
 					await execute(session, { ...root, placement: 'new' }, null, root.args);
 				}

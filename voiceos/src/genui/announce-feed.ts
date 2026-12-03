@@ -41,9 +41,14 @@ export const readTurnNews = (stamped: Stamped, state: State): TurnNews | null =>
 	};
 };
 
+// The narrator words a line without the session's name (it is said in front when the developer is
+// elsewhere): a toast always needs it. "asks: push it?" reads "store-front asks: push it?".
+export const withSessionName = (label: string, text: string): string =>
+	/^asks:/i.test(text) ? `${label} ${text}` : `${label}: ${text}`;
+
 export const toNews = (turn: TurnNews, announcement: Announcement): GenuiNews => ({
 	id: turn.id,
-	text: announcement.text,
+	text: withSessionName(turn.label, announcement.text),
 	priority: PRIORITY[announcement.priority],
 	// The tab's views a toast opens: a task's session has its own view, every other session one.
 	open: { tool: isTaskRef(turn.ref) ? TOOL.task : TOOL.session, args: { ref: turn.ref } },

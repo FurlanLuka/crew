@@ -42,13 +42,12 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 	}),
 	...(address?.kind === 'session'
 		? [
+				// A chip: the session server runs only a root it offers, and the tab clicks this one to
+				// open where it starts.
 				root(
 					ROOT.address,
 					`Open ${address.ref}, the session in the address bar`,
 					viewOf(address.ref).with({ ref: address.ref }),
-					{
-						suggest: false,
-					},
 				),
 			]
 		: []),

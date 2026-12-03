@@ -136,8 +136,9 @@ describe('the registry', () => {
 		expect(address).toMatchObject({
 			tool: TOOL.task,
 			args: { ref: 'store-front/main#2' },
-			suggest: false,
 		});
+		// The session server runs only a root it offers as a chip.
+		expect(address).not.toHaveProperty('suggest');
 		expect(rootOfScreen({ kind: 'list', list: 'tasks' })).toBe(ROOT.tasks);
 		expect(rootOfScreen({ kind: 'session', ref: 'x/main' })).toBe(ROOT.address);
 	});
