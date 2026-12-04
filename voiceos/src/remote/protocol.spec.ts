@@ -251,6 +251,7 @@ describe("a session's last turn in the snapshot", () => {
 				asides: [],
 			},
 		});
+
 	const lastTurnOf = (line: string) => {
 		const parsed = parseRemoteLine(line);
 

@@ -2,13 +2,9 @@
 // against it and dispatched as the page's own Actions (act.ts), and /events streams what changed
 // (event-stream.ts). Logs carry the route, the status, the time and the phone — never a body, which
 // holds the developer's words.
-import { z } from 'zod';
+import type { z } from 'zod';
 import { createLogger } from '../log.js';
 import type { RunSetupCommand } from '../crew/api.js';
-import { readReply } from '../crew/task-effects.js';
-import { serverNameSchema } from '../shared/fields.js';
-import { readMachine, toLocalRef } from '../shared/machine-ref.js';
-import { isReachable } from '../shared/machines.js';
 import type { Store } from '../state/store.js';
 import {
 	planAllowDenial,
@@ -23,6 +19,7 @@ import {
 	type ActPlan,
 	type SessionRequest,
 } from './act.js';
+import { readDevLogs } from './dev-logs.js';
 import { createEventHub, type StreamCaller, type StreamServer } from './event-stream.js';
 import {
 	findApiTask,
@@ -39,6 +36,18 @@ import {
 	toApiDenial,
 } from './read.js';
 import {
+	ApiFailure,
+	decodeSegments,
+	matchRoute,
+	readBody,
+	readQuery,
+	readServerName,
+	type Method,
+	type Route,
+	type RouteContext,
+	type RouteMatch,
+} from './request.js';
+import {
 	API_PREFIX,
 	answerBodySchema,
 	genuiSessionBodySchema,
@@ -52,13 +61,11 @@ import {
 	taskCreateBodySchema,
 	taskQuerySchema,
 	toolRunBodySchema,
+	type ApiError,
 	type ApiErrorCode,
 } from './schema.js';
 
 const log = createLogger('api');
-
-// The largest body is a task's: 20 000 characters of text, up to four bytes each.
-const MAX_BODY_BYTES = 128 * 1024;
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	UNAUTHORIZED: 401,
@@ -126,153 +133,11 @@ interface ChatApi {
 	stop: () => void;
 }
 
-class ApiFailure extends Error {
-	constructor(
-		readonly code: ApiErrorCode,
-		message: string,
-	) {
-		super(message);
-	}
-}
-
 const fail = (code: ApiErrorCode, message: string, headers?: Record<string, string>): Response =>
-	Response.json({ error: { code, message } }, { status: STATUS_BY_CODE[code], headers });
-
-type Method = 'GET' | 'POST' | 'DELETE';
-
-interface RouteContext {
-	request: Request;
-	params: string[];
-	url: URL;
-	caller: ApiCaller;
-	server?: StreamServer;
-}
-
-interface Route {
-	method: Method;
-	// Segments after /api/v1; ':' marks a parameter, decoded (a ref's '/' and '#' come encoded).
-	pattern: string[];
-	run: (context: RouteContext) => Response | Promise<Response>;
-}
-
-type RouteMatch =
-	| { kind: 'found'; route: Route; params: string[] }
-	| { kind: 'wrong_method'; allow: Method[] }
-	| { kind: 'none' };
-
-const matchRoute = (route: Route, segments: string[]): string[] | null => {
-	if (route.pattern.length !== segments.length) {
-		return null;
-	}
-
-	const params: string[] = [];
-
-	for (const [index, part] of route.pattern.entries()) {
-		const segment = segments[index] ?? '';
-
-		if (part.startsWith(':')) {
-			params.push(segment);
-		} else if (part !== segment) {
-			return null;
-		}
-	}
-
-	return params;
-};
-
-// null: a segment that is not valid percent-encoding.
-const decodeSegments = (path: string): string[] | null => {
-	try {
-		return path === '' ? [] : path.split('/').map((segment) => decodeURIComponent(segment));
-	} catch {
-		return null;
-	}
-};
-
-const readQuery = <T extends z.ZodType>(url: URL, schema: T): z.infer<T> => {
-	const parsed = schema.safeParse(Object.fromEntries(url.searchParams));
-
-	if (!parsed.success) {
-		throw new ApiFailure('INVALID_QUERY', parsed.error.issues[0]?.message ?? 'invalid query');
-	}
-
-	return parsed.data;
-};
-
-// Counted as it arrives: a chunked body with no content-length stops at the limit too.
-const readBodyText = async (request: Request): Promise<string> => {
-	if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
-		throw new ApiFailure('BODY_TOO_LARGE', 'body too large');
-	}
-
-	const chunks: Uint8Array[] = [];
-	let bytes = 0;
-
-	if (request.body) {
-		const reader = request.body.getReader();
-
-		for (;;) {
-			const { value, done } = await reader.read();
-
-			if (done) {
-				break;
-			}
-
-			bytes += value.byteLength;
-
-			if (bytes > MAX_BODY_BYTES) {
-				await reader.cancel();
-
-				throw new ApiFailure('BODY_TOO_LARGE', 'body too large');
-			}
-
-			chunks.push(value);
-		}
-	}
-
-	return new TextDecoder().decode(Buffer.concat(chunks));
-};
-
-const parseJson = (text: string): { value: unknown } | null => {
-	try {
-		return { value: JSON.parse(text) };
-	} catch {
-		// Not JSON: the caller answers for it.
-		return null;
-	}
-};
-
-const readBody = async <T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> => {
-	if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
-		throw new ApiFailure('UNSUPPORTED_MEDIA_TYPE', 'expected application/json');
-	}
-
-	const json = parseJson(await readBodyText(request));
-
-	if (!json) {
-		throw new ApiFailure('INVALID_BODY', 'invalid JSON');
-	}
-
-	const parsed = schema.safeParse(json.value);
-
-	if (!parsed.success) {
-		throw new ApiFailure('INVALID_BODY', parsed.error.issues[0]?.message ?? 'invalid body');
-	}
-
-	return parsed.data;
-};
-
-const readServerName = (raw: string): string => {
-	const parsed = serverNameSchema.safeParse(raw);
-
-	if (!parsed.success) {
-		throw new ApiFailure('INVALID_QUERY', 'not a server name');
-	}
-
-	return parsed.data;
-};
-
-const devLogsReplySchema = z.object({ lines: z.array(z.string()) });
+	Response.json({ error: { code, message } } satisfies ApiError, {
+		status: STATUS_BY_CODE[code],
+		headers,
+	});
 
 export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 	const { store } = options;
@@ -317,45 +182,6 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		if (!isWorkstream(store.state, ref)) {
 			throw new ApiFailure('WORKSTREAM_NOT_FOUND', `There is no workstream ${ref}.`);
 		}
-	};
-
-	const readDevLogs = async ({ params, url }: RouteContext): Promise<Response> => {
-		const workstream = params[0] ?? '';
-		const server = readServerName(params[1] ?? '');
-		const { runCrew } = options;
-
-		requireWorkstream(workstream);
-
-		if (!isReachable(store.state, workstream)) {
-			throw new ApiFailure('UNAVAILABLE', `${workstream} is on a machine out of reach.`);
-		}
-
-		if (!runCrew) {
-			throw new ApiFailure('UNAVAILABLE', 'crew is not available here');
-		}
-
-		const { lines } = readQuery(url, logsQuerySchema);
-		// Set up's door: crew on the workstream's own machine, through its link when that is a remote.
-		const reply = readReply(
-			await runCrew(readMachine(workstream), {
-				type: 'dev_logs',
-				ref: toLocalRef(workstream),
-				server,
-				lines,
-			}),
-		);
-
-		if (!reply.ok) {
-			throw new ApiFailure('CREW_FAILED', reply.error ?? 'crew failed');
-		}
-
-		const parsed = devLogsReplySchema.safeParse(parseJson(reply.stdout)?.value);
-
-		if (!parsed.success) {
-			throw new ApiFailure('CREW_FAILED', 'crew answered something other than a log');
-		}
-
-		return Response.json({ workstream, server, lines: parsed.data.lines });
 	};
 
 	const openStream = ({ request, caller, server }: RouteContext): Response => {
@@ -610,7 +436,16 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		{
 			method: 'GET',
 			pattern: ['workstreams', ':ref', 'servers', ':name', 'logs'],
-			run: readDevLogs,
+			run: async ({ params, url }) =>
+				Response.json(
+					await readDevLogs({
+						state: store.state,
+						runCrew: options.runCrew,
+						workstream: params[0] ?? '',
+						server: readServerName(params[1] ?? ''),
+						...readQuery(url, logsQuerySchema),
+					}),
+				),
 		},
 		{
 			method: 'POST',
