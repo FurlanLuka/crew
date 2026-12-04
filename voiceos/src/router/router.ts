@@ -1,58 +1,43 @@
 import type { Store } from '../state/store.js';
 import { createLogger } from '../log.js';
-import { canRun, isActive } from '../shared/active.js';
-import { isTaskRef } from '../shared/machine-ref.js';
-import { holdsTypedWords } from '../state/asks.js';
-import { decideDelivery } from '../state/delivery.js';
 import { readScreenRef } from '../state/helpers.js';
+import { planTypedSend, type TypedSendRefusal } from '../state/typed-send.js';
 
 const log = createLogger('router');
+
+const DROPPED: Record<TypedSendRefusal, string> = {
+	empty: 'blank typed text: dropped',
+	no_session: 'typed text with no session on screen: dropped',
+	ask_waiting: 'typed text while an ask is open: dropped',
+	task_gone: 'typed text for a task whose workstream is gone: dropped',
+};
 
 /**
  * Typed text goes to the session on screen, and nowhere else: off a session's screen it is dropped.
  * An inactive session keeps the words in its queue and is activated, and its start sends them.
  */
 export const routeTyped = (store: Store, text: string): void => {
-	const trimmed = text.trim();
 	const ref = readScreenRef(store.state);
+	const plan = ref ? planTypedSend(store.state, ref, text) : null;
 
-	if (!trimmed) {
-		return;
-	}
+	if (!plan?.ok) {
+		const reason = plan?.reason ?? (text.trim() ? 'no_session' : 'empty');
 
-	if (!ref || !store.state.sessions[ref]) {
-		log.info('typed text with no session on screen: dropped', { chars: trimmed.length });
-
-		return;
-	}
-
-	// What it waits on is answered with its buttons: typed words never approve, deny or cancel it.
-	// A "by the way" still goes: it is asked aside, and the ask keeps waiting.
-	if (holdsTypedWords(store.state, ref, trimmed)) {
-		log.info('typed text while an ask is open: dropped', { ref, chars: trimmed.length });
-
-		return;
-	}
-
-	// A task is never active: it runs while its workstream is known, and is never activated.
-	if (isTaskRef(ref)) {
-		if (!canRun(store.state, ref)) {
-			log.info('typed text for a task whose workstream is gone: dropped', { ref });
-
-			return;
+		if (reason !== 'empty') {
+			log.info(DROPPED[reason], { ref, chars: text.trim().length });
 		}
-	} else if (!isActive(store.state, ref)) {
-		log.info('words for an inactive session: queued and activated', { ref });
-		store.dispatch({ type: 'send', ref, text: trimmed });
-		store.dispatch({ type: 'activate', ref });
 
 		return;
 	}
 
-	// Typing is writing to that Claude: it goes aside only when the developer says "by the way".
-	const status = store.state.sessions[ref]?.status ?? 'stopped';
-	const isAside = decideDelivery({ status, utterance: trimmed }) === 'aside';
+	log.info('route', {
+		to: ref,
+		aside: plan.inputs.some((input) => input.type === 'send' && input.aside === true),
+		queued: plan.isQueued,
+		chars: text.trim().length,
+	});
 
-	log.info('route', { to: ref, aside: isAside, chars: trimmed.length });
-	store.dispatch({ type: 'send', ref, text: trimmed, ...(isAside ? { aside: true } : {}) });
+	for (const input of plan.inputs) {
+		store.dispatch(input);
+	}
 };

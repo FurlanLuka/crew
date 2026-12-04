@@ -1,5 +1,5 @@
-// What a spoken line may hold: Soniox reads bracketed cues as delivery and anything else aloud, so a
-// line is cleaned before it would be said. The tag grammar is shared/spoken-tags.ts and
+// What a news line may hold: written for the ear first (bracketed delivery cues, no markup), so a
+// line is cleaned before it is shown. The tag grammar is shared/spoken-tags.ts and
 // shared/spoken.ts, the same the page reads.
 import { ALLOWED_TAGS } from '../shared/spoken.js';
 
@@ -37,7 +37,6 @@ const SENTENCE_END_PATTERN = /[.!?]["'”’)\]]*$/;
 // "vs." "v2." "1.". A spoken list reads "1. Run the tests. 2. Push.": the number starts an item.
 const FALSE_SENTENCE_END_PATTERN =
 	/^["'“‘([]*(?:e\.g|i\.e|vs|mr|mrs|ms|dr|approx|v\d+(?:\.\d+)*|\d{1,2})\.$/i;
-const MORE_ON_SCREEN = 'More on screen.';
 
 const isSentenceEnd = (word: string): boolean =>
 	SENTENCE_END_PATTERN.test(word) && !FALSE_SENTENCE_END_PATTERN.test(word);
@@ -50,7 +49,8 @@ const cutAtSentence = (words: string[], cap: number): string => {
 		return words.join(' ');
 	}
 
-	const finish = (kept: string[], mark = '') => `${kept.join(' ')}${mark} ${MORE_ON_SCREEN}`;
+	// A toast opens the session, so the rest is a click away: nothing is added to say so.
+	const finish = (kept: string[], mark = '') => `${kept.join(' ')}${mark}`;
 	const lastEnd = words.slice(0, cap).findLastIndex(isSentenceEnd);
 
 	if (lastEnd + 1 >= cap / 2) {

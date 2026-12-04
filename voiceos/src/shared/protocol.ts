@@ -269,7 +269,7 @@ export interface Session {
 	error: string | null;
 	// No message sent to it since it started: the next one is its first (see buildSessionNote in state/delivery.ts).
 	isFresh: boolean;
-	// Its last few messages, oldest first, so "what's it doing?" can be answered from elsewhere.
+	// Its last few messages, oldest first: the last is what a reply answers (the tab's news).
 	requests: { text: string; at: number }[];
 	subagents: Subagent[];
 	// The last few sub-agents' transcripts, newest last: running ones and ended ones.
@@ -454,8 +454,8 @@ export interface State {
 	// This Mac went through Set up's first run, or skipped it: it never opens again, even with no
 	// worktree. Kept across restarts.
 	onboarded: boolean;
-	// Activations of worktrees crew has made but Voice OS has not listed yet (Set up's "Open Voice
-	// OS" right after creating one): applied when a worktrees list has them, dropped after a while.
+	// Activations of worktrees crew has made but Voice OS has not listed yet (Set up's "Open in
+	// Chat" right after creating one): applied when a worktrees list has them, dropped after a while.
 	pendingActivations: PendingActivation[];
 	// Each workstream's tasks as crew last listed them (crew task ls --json on its machine), by the
 	// workstream's full ref; a task's session is <ref>#<n>. Closed ones are kept while recent or
@@ -511,7 +511,7 @@ export type Action =
 	// Allow or refuse what another session asked for: work for a third session, or a secret copied.
 	| { type: 'answer_peer'; askId: string; isApproved: boolean }
 	| { type: 'switch_view'; view: View }
-	// open: show it too (Set up's "Open Voice OS"); a worktree Voice OS has not listed yet is held
+	// open: show it too (Set up's "Open in Chat"); a worktree Voice OS has not listed yet is held
 	// until it has.
 	| { type: 'activate'; ref: string; open?: true }
 	| { type: 'deactivate'; ref: string }

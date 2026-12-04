@@ -25,7 +25,7 @@ describe('composeNarration', () => {
 	it('a direct answer → spoken alone, whatever text added around it', () =>
 		expect(composeNarration(output({ answer: 'Port 51049.' })).text).toBe('Port 51049.'));
 
-	it('a choice → what is chosen and the options prompt, never the options', () =>
+	it('a choice → what is chosen, never the options', () =>
 		expect(
 			composeNarration(
 				output({
@@ -36,7 +36,7 @@ describe('composeNarration', () => {
 			),
 		).toMatchObject({
 			needs_user: true,
-			text: 'asks: How should rates be cached? Say options to hear them.',
+			text: 'asks: How should rates be cached?',
 		}));
 
 	it('neither → text as written, cleaned for the ear; the extra fields never reach the state', () => {
@@ -66,14 +66,10 @@ describe('cleanSpokenText', () => {
 		expect(cleanSpokenText('Updated README.md and pushed')).toBe('Updated README.md and pushed'));
 	it('strips markdown emphasis', () =>
 		expect(cleanSpokenText('**Tests pass.** _All_ green')).toBe('Tests pass. All green'));
-	it('60 words without a sentence end, cap 10 → the first 10, "…", "More on screen."', () =>
-		expect(cleanSpokenText('word '.repeat(60), 10)).toBe(
-			`${'word '.repeat(10).trim()}… More on screen.`,
-		));
+	it('60 words without a sentence end, cap 10 → the first 10 and "…"', () =>
+		expect(cleanSpokenText('word '.repeat(60), 10)).toBe(`${'word '.repeat(10).trim()}…`));
 	it('never more than 70 words by default: a TL;DR, never the whole reply', () =>
-		expect(cleanSpokenText('word '.repeat(100))).toBe(
-			`${'word '.repeat(70).trim()}… More on screen.`,
-		));
+		expect(cleanSpokenText('word '.repeat(100))).toBe(`${'word '.repeat(70).trim()}…`));
 });
 
 describe('buildNarratorMessage', () => {

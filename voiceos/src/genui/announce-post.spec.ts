@@ -6,6 +6,7 @@ import { configureLog } from '../log.js';
 import {
 	createAnnouncePoster,
 	type GenuiNews,
+	SESSION_TTL_MS,
 	readVerdict,
 	toAnnounceBody,
 } from './announce-post.js';
@@ -77,7 +78,11 @@ describe('readVerdict', () => {
 		expect(readVerdict(429, 'soon')).toEqual({ kind: 'retry', afterMs: 5000 }));
 	it('429 asking for ten minutes → a minute at most', () =>
 		expect(readVerdict(429, '600')).toEqual({ kind: 'retry', afterMs: 60_000 }));
-	it('401 → failed', () => expect(readVerdict(401, null)).toEqual({ kind: 'failed', status: 401 }));
+	it('401 or 403 → unauthorized', () => {
+		expect(readVerdict(401, null)).toEqual({ kind: 'unauthorized', status: 401 });
+		expect(readVerdict(403, null)).toEqual({ kind: 'unauthorized', status: 403 });
+	});
+	it('500 → failed', () => expect(readVerdict(500, null)).toEqual({ kind: 'failed', status: 500 }));
 });
 
 describe('toAnnounceBody', () => {
@@ -289,5 +294,102 @@ describe('createAnnouncePoster', () => {
 		expect(log).not.toContain('announce-test-key');
 		expect(log).not.toContain('session-id-secret');
 		expect(log).not.toContain(NEWS.text);
+	});
+
+	it('a fetch that throws or times out → failed, status 0; the id is not gone and the next news goes', async () => {
+		let calls = 0;
+		const poster = createAnnouncePoster({
+			url: 'https://gen.example',
+			readKey: () => 'announce-test-key',
+			fetchImpl: async () => {
+				calls += 1;
+
+				if (calls === 1) {
+					throw new Error('network down');
+				}
+
+				if (calls === 2) {
+					throw new DOMException('The operation timed out.', 'TimeoutError');
+				}
+
+				return new Response(null, { status: 202 });
+			},
+		});
+
+		poster.setSession('s1');
+
+		expect(await poster.post(NEWS)).toEqual({ kind: 'failed', status: 0 });
+		expect(poster.isReady()).toBe(true);
+		expect(await poster.post(NEWS)).toEqual({ kind: 'failed', status: 0 });
+		expect(poster.isReady()).toBe(true);
+		expect(await poster.post({ ...NEWS, id: 'turn:2' })).toEqual({ kind: 'sent' });
+	});
+
+	it('401 or 403 → said once, nothing more worded or posted until the key changes', async () => {
+		for (const status of [401, 403]) {
+			const server = fakeServer([{ status }, { status: 202 }]);
+			let key = 'announce-old-key';
+			const poster = createAnnouncePoster({
+				url: 'https://gen.example',
+				readKey: () => key,
+				fetchImpl: server.fetchImpl,
+			});
+
+			poster.setSession('s1');
+
+			expect(await poster.post(NEWS)).toEqual({ kind: 'unauthorized', status });
+			expect(poster.isReady()).toBe(false);
+			expect(await poster.post(NEWS)).toBeNull();
+			expect(server.calls.length).toBe(1);
+
+			key = 'announce-new-key';
+			expect(poster.isReady()).toBe(true);
+			expect(await poster.post(NEWS)).toEqual({ kind: 'sent' });
+		}
+
+		expect(readLog().filter((line) => line.includes('key is not accepted')).length).toBe(2);
+	});
+
+	it('a 401 on the retry after a key changed during the 429 wait → the new key is the refused one', async () => {
+		const server = fakeServer([{ status: 429, retryAfter: '1' }, { status: 401 }]);
+		let key = 'announce-old-key';
+		const poster = createAnnouncePoster({
+			url: 'https://gen.example',
+			readKey: () => key,
+			fetchImpl: server.fetchImpl,
+			wait: async () => {
+				key = 'announce-new-key';
+			},
+		});
+
+		poster.setSession('s1');
+
+		expect(await poster.post(NEWS)).toEqual({ kind: 'unauthorized', status: 401 });
+		expect(server.calls.at(-1)?.auth).toBe('Bearer announce-new-key');
+		expect(poster.isReady()).toBe(false);
+		key = 'announce-old-key';
+		expect(poster.isReady()).toBe(true);
+	});
+
+	it('a session id not posted again within its TTL → dropped; posted again → news goes to it', async () => {
+		const server = fakeServer([{ status: 202 }]);
+		let clock = 0;
+		const poster = createAnnouncePoster({
+			url: 'https://gen.example',
+			readKey: () => 'announce-test-key',
+			fetchImpl: server.fetchImpl,
+			now: () => clock,
+		});
+
+		poster.setSession('s1');
+		clock = SESSION_TTL_MS - 1;
+		expect(poster.isReady()).toBe(true);
+		clock = SESSION_TTL_MS;
+		expect(poster.isReady()).toBe(false);
+		expect(await poster.post(NEWS)).toBeNull();
+
+		poster.setSession('s1');
+		expect(await poster.post(NEWS)).toEqual({ kind: 'sent' });
+		expect(server.calls.length).toBe(1);
 	});
 });

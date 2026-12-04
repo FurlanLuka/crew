@@ -41,6 +41,12 @@ export const API_ERROR_CODES = [
 	'TOOL_NOT_FOUND',
 	'SERVER_NOT_FOUND',
 	'NAME_TAKEN',
+	// A rename to the name the session already has: nothing would change.
+	'NAME_UNCHANGED',
+	// An interrupt for a session that is not working on anything.
+	'NOT_RUNNING',
+	// A mode for a session whose mode never changes (a setup session stays in Auto).
+	'MODE_FIXED',
 	'CREW_FAILED',
 	'UNAVAILABLE',
 	// The Voice OS tab's generative-ui browser key is not set (crew server keys set genui).
@@ -528,6 +534,8 @@ export const apiEventSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('session_added'), ref: z.string() }),
 	z.object({ type: z.literal('session_removed'), ref: z.string() }),
 	z.object({ type: z.literal('session_changed'), ref: z.string() }),
+	// Only its conversation changed (a reply streaming in, a line added): refetch that alone.
+	z.object({ type: z.literal('session_streamed'), ref: z.string() }),
 	z.object({ type: z.literal('ask_opened'), askId: z.string(), ref: z.string() }),
 	z.object({ type: z.literal('ask_answered'), askId: z.string(), ref: z.string() }),
 	z.object({ type: z.literal('denial_opened'), denialId: z.string(), ref: z.string() }),

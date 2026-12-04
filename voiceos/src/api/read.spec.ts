@@ -149,6 +149,18 @@ describe('no voice fields', () => {
 							status: 'answered',
 							note: 'context',
 						},
+						// Every other kind, each with a field the State may gain later: copied by name.
+						...(
+							[
+								{ id: 't1', at: 1, kind: 'text', text: 'Hi' },
+								{ id: 't2', at: 1, kind: 'tool', name: 'Bash', summary: 'ls', toolUseId: 'u1' },
+								{ id: 't3', at: 1, kind: 'tool_result', ok: true, summary: 'ok' },
+								{ id: 't4', at: 1, kind: 'diff', filePath: 'a.ts', lines: ['+a'] },
+								{ id: 't5', at: 1, kind: 'notice', text: 'Note.' },
+								{ id: 't6', at: 1, kind: 'image', name: 'a.png', alt: 'A' },
+								{ id: 't7', at: 1, kind: 'doc', url: 'https://x.dev', title: 'X' },
+							] as const
+						).map((item) => ({ ...item, extra: 1 }) as never),
 						{
 							id: 'p1',
 							at: 2,

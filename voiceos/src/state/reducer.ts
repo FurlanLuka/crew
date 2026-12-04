@@ -45,13 +45,14 @@ import {
 	withoutEffects,
 	isShownAlready,
 	createSession,
+	truncateText,
 } from './helpers.js';
 import { promoteAllQueued, promoteQueued } from './delivery.js';
 import { reduceSessionCommand } from './session-commands.js';
 import { giveBack, reduceAttachment } from './attachments.js';
 import { reduceSend } from './send.js';
-import { readSpokenTag } from '../shared/spoken-tags.js';
-import { stripTags } from '../shared/spoken.js';
+import { readSpokenTag, stripSpokenTag } from '../shared/spoken-tags.js';
+import { endsInQuestion, stripTags } from '../shared/spoken.js';
 import { guardUnreachable, isMachineInput, reduceMachine } from './machines.js';
 import { HOME_VIEW } from '../shared/machines.js';
 import { baseRef, isSetupRef, isTaskRef, machineOf } from '../shared/machine-ref.js';
@@ -166,6 +167,27 @@ export const createInitialState = (): State => ({
 
 // Made in helpers.ts (task sessions are made outside the reducer too); kept here for its readers.
 export { createSession } from './helpers.js';
+
+// How long a closing question may be on the page's "needs you" line: a sentence, not a paragraph.
+const MAX_QUESTION_CHARS = 300;
+
+// A reply without a <spoken> tag that ends on a question waits on the developer for that question:
+// its last sentence.
+const readClosingQuestion = (text: string): string | null => {
+	const body = stripSpokenTag(text);
+
+	if (!endsInQuestion(body)) {
+		return null;
+	}
+
+	const last = stripTags(body)
+		.split(/\n+|(?<=[.!?])\s+/)
+		.filter(Boolean)
+		.at(-1)
+		?.trim();
+
+	return last ? truncateText(last, MAX_QUESTION_CHARS) : null;
+};
 
 const findAskKind = (state: State, askId: string): PendingAsk['kind'] | null =>
 	state.asks.find((ask) => ask.id === askId)?.kind ?? null;
@@ -556,18 +578,24 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 
 			// An allowance still waiting ends with the turn: the next one runs in its own mode again.
 			const effects: Effect[] = restoreModeEffects(state, session);
-			// The final message's own <spoken asks> line is what the session waits on the developer for.
-			// Without one the flag stands: the developer's own send already cleared it, and a turn the
-			// session started itself answers nothing it asked.
+			// The final message's own <spoken asks> line is what the session waits on the developer for;
+			// with no tag, a reply to the developer's send that closes on a question is. Otherwise the flag
+			// stands: the developer's own send already cleared it, and a turn the session started itself
+			// answers nothing it asked.
 			const spoken = readSpokenTag(input.text);
+			const question = spoken
+				? spoken.isAsking
+					? stripTags(spoken.text)
+					: null
+				: session.currentSendId
+					? readClosingQuestion(input.text)
+					: null;
 			const ended = updateSession(state, input.ref, (current) => ({
 				...current,
 				status: 'idle',
 				draft: '',
 				allowOnce: null,
-				needsUser: spoken?.isAsking
-					? { text: stripTags(spoken.text), at: stamped.at }
-					: current.needsUser,
+				needsUser: question ? { text: question, at: stamped.at } : current.needsUser,
 				peerRequestsInTurn: 0,
 				currentSendId: null,
 				// The SDK's running total, not this turn's cost: the latest is what the session cost. A

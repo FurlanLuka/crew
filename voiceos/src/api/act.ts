@@ -2,14 +2,16 @@
 // there, the ask still open, the machine in reach), then becomes the Actions the page would send.
 // What they do is the reducer's to decide; remote/mapping.ts takes their effects to another
 // machine. Pure.
+import { isActive } from '../shared/active.js';
 import { baseRef, isTaskRef } from '../shared/machine-ref.js';
-import { canRun, isActive } from '../shared/active.js';
 import { isReachable } from '../shared/machines.js';
+import { canChooseMode } from '../shared/modes.js';
 import type { Action, Input, PendingAsk, SessionMode, State } from '../shared/protocol.js';
 import { findTask, isTaskClosed } from '../shared/tasks.js';
-import { holdsTypedWords } from '../state/asks.js';
-import { decideDelivery } from '../state/delivery.js';
-import { isNameTaken, toSessionName } from '../state/names.js';
+import { readActionRef } from '../state/machines.js';
+import { findNamedRef, toSessionName } from '../state/names.js';
+import { normalizeName } from '../state/refs.js';
+import { planTypedSend, type TypedSendRefusal } from '../state/typed-send.js';
 import { isWorkstream, ownEntry, sessionOf } from './read.js';
 import type { AnswerBody, ApiErrorCode } from './schema.js';
 
@@ -25,11 +27,32 @@ const accept = (...inputs: Input[]): ActPlan => ({ ok: true, inputs });
 const refuseWorkstream = (ref: string): ActPlan =>
 	refuse('WORKSTREAM_NOT_FOUND', `There is no workstream ${ref}.`);
 
-// The reducer refuses what its guardUnreachable gates (an interrupt, a send now, an answer,
-// an allowed call, a dev action) when the machine is out of reach; the API says so in its answer.
-// Everything else goes through as from the page.
 const refuseUnreachable = (state: State, ref: string): ActPlan | null =>
 	isReachable(state, ref) ? null : refuse('UNAVAILABLE', `${ref} is on a machine out of reach.`);
+
+// What the reducer's guardUnreachable gates (an interrupt, a send now, an answer, an allowed call, a
+// dev action) on a machine out of reach is refused here by the same rule (readActionRef), never taken
+// and then answered with a "not done" notice; words wait in the queue (isQueued). Everything else
+// goes through as from the page.
+const guardReach = (state: State, plan: ActPlan): ActPlan => {
+	if (!plan.ok) {
+		return plan;
+	}
+
+	for (const input of plan.inputs) {
+		const ref = readActionRef(state, input);
+
+		if (ref && !isReachable(state, ref)) {
+			if (input.type !== 'send') {
+				return refuse('UNAVAILABLE', `${ref} is on a machine out of reach.`);
+			}
+
+			return { ...plan, isQueued: true };
+		}
+	}
+
+	return plan;
+};
 
 // --- Sessions ---
 
@@ -49,38 +72,47 @@ export type SessionRequest =
 // and a setup session lives in Set up.
 const ACTIVE_SET_REQUESTS = new Set<SessionRequest['type']>(['activate', 'deactivate']);
 
-// Typed words as the page's box sends them (router.ts routeTyped): never an answer to what the
-// session waits on, aside on "by the way" to a working session, and an inactive workstream's
-// session activated so its start sends them.
-const planSend = (state: State, ref: string, raw: string): ActPlan => {
-	const text = raw.trim();
-
-	if (!text) {
-		return refuse('INVALID_BODY', 'There are no words to send.');
-	}
-
-	if (holdsTypedWords(state, ref, text)) {
-		return refuse('ASK_WAITING', `${ref} waits on an ask: answer it first.`);
-	}
-
-	if (isTaskRef(ref) && !canRun(state, ref)) {
-		return refuse('UNAVAILABLE', `The workstream of ${ref} is gone.`);
-	}
-
-	const status = sessionOf(state, ref)?.status ?? 'stopped';
-	const isAside = decideDelivery({ status, utterance: text }) === 'aside';
-	const send: Input = { type: 'send', ref, text, ...(isAside ? { aside: true as const } : {}) };
-
-	// The reducer keeps the words in its queue until the machine is back, or the session's start
-	// sends them: taken, not refused.
-	if (isWorkstream(state, ref) && !isActive(state, ref)) {
-		return { ok: true, inputs: [send, { type: 'activate', ref }], isQueued: true };
-	}
-
-	return isReachable(state, ref) ? accept(send) : { ok: true, inputs: [send], isQueued: true };
+const SEND_REFUSALS: Record<TypedSendRefusal, (ref: string) => ActPlan> = {
+	empty: () => refuse('INVALID_BODY', 'There are no words to send.'),
+	no_session: (ref) => refuse('SESSION_NOT_FOUND', `There is no session ${ref}.`),
+	ask_waiting: (ref) => refuse('ASK_WAITING', `${ref} waits on an ask: answer it first.`),
+	task_gone: (ref) => refuse('UNAVAILABLE', `The workstream of ${ref} is gone.`),
 };
 
-export const planSessionAction = (state: State, ref: string, request: SessionRequest): ActPlan => {
+// Typed words as the page's box sends them: the one rule (state/typed-send.ts).
+const planSend = (state: State, ref: string, text: string): ActPlan => {
+	const plan = planTypedSend(state, ref, text);
+
+	if (!plan.ok) {
+		return SEND_REFUSALS[plan.reason](ref);
+	}
+
+	return plan.isQueued ? { ok: true, inputs: plan.inputs, isQueued: true } : accept(...plan.inputs);
+};
+
+// A rename the reducer would not take: no letter or digit left, or the name another session has.
+const planRename = (state: State, ref: string, raw: string): ActPlan => {
+	const name = toSessionName(raw);
+
+	if (name && !normalizeName(name)) {
+		return refuse('INVALID_BODY', 'A name needs a letter or a digit.');
+	}
+
+	const owner = name ? findNamedRef(state, name) : null;
+
+	if (owner !== null && owner !== ref) {
+		return refuse('NAME_TAKEN', `Another session is already called ${name}.`);
+	}
+
+	// Already its name: nothing changes, and answering so is the truth.
+	if (name && state.names[ref] === name) {
+		return refuse('NAME_UNCHANGED', `${ref} is already called ${name}.`);
+	}
+
+	return accept({ type: 'rename_session', ref, name });
+};
+
+const planSessionRequest = (state: State, ref: string, request: SessionRequest): ActPlan => {
 	const session = sessionOf(state, ref);
 
 	if (!session) {
@@ -94,8 +126,13 @@ export const planSessionAction = (state: State, ref: string, request: SessionReq
 	switch (request.type) {
 		case 'send':
 			return planSend(state, ref, request.text);
+		// Out of reach, what it is doing is not known here: guardReach says so instead.
 		case 'interrupt':
-			return refuseUnreachable(state, ref) ?? accept({ type: 'interrupt', ref });
+			return session.status === 'running' ||
+				session.status === 'blocked' ||
+				!isReachable(state, ref)
+				? accept({ type: 'interrupt', ref })
+				: refuse('NOT_RUNNING', `${ref} is not working on anything.`);
 		case 'send_queued_now':
 		case 'take_back_queued': {
 			if (!session.queue.some((queued) => queued.id === request.queuedId)) {
@@ -103,8 +140,7 @@ export const planSessionAction = (state: State, ref: string, request: SessionReq
 			}
 
 			return request.type === 'send_queued_now'
-				? (refuseUnreachable(state, ref) ??
-						accept({ type: 'promote_queued', ref, queuedId: request.queuedId }))
+				? accept({ type: 'promote_queued', ref, queuedId: request.queuedId })
 				: accept({ type: 'cancel_queued', ref, queuedId: request.queuedId });
 		}
 		case 'remove_attachment':
@@ -116,22 +152,20 @@ export const planSessionAction = (state: State, ref: string, request: SessionReq
 		case 'set_model':
 			return accept({ type: 'set_model', ref, model: request.model });
 		case 'set_mode':
-			return accept({ type: 'set_mode', ref, mode: request.mode, by: 'page' });
+			return canChooseMode(state, ref)
+				? accept({ type: 'set_mode', ref, mode: request.mode, by: 'page' })
+				: refuse('MODE_FIXED', 'Setup sessions stay in Auto.');
 		case 'activate':
 			return accept({ type: 'activate', ref });
 		case 'deactivate':
 			return accept({ type: 'deactivate', ref });
-		case 'rename': {
-			const name = toSessionName(request.name);
-
-			if (name && isNameTaken(state, ref, name)) {
-				return refuse('NAME_TAKEN', `Another session is already called ${name}.`);
-			}
-
-			return accept({ type: 'rename_session', ref, name });
-		}
+		case 'rename':
+			return planRename(state, ref, request.name);
 	}
 };
+
+export const planSessionAction = (state: State, ref: string, request: SessionRequest): ActPlan =>
+	guardReach(state, planSessionRequest(state, ref, request));
 
 // --- Asks ---
 
@@ -182,10 +216,13 @@ export const planAnswer = (state: State, askId: string, body: AnswerBody): ActPl
 		return refuse('ASK_KIND_MISMATCH', `That ask is a ${ask.kind}, not a ${body.kind}.`);
 	}
 
-	// A secret is read on the machine that holds it: that is the one that must be in reach.
-	const holder = ask.kind === 'secret' ? ask.to : ask.ref;
+	// A secret is read on the machine that holds it: that is the one that must be in reach (the
+	// reducer gates no answer_peer, so this one is the API's own).
+	if (ask.kind === 'secret') {
+		return refuseUnreachable(state, ask.to) ?? accept(toAnswer(ask, body));
+	}
 
-	return refuseUnreachable(state, holder) ?? accept(toAnswer(ask, body));
+	return guardReach(state, accept(toAnswer(ask, body)));
 };
 
 export const planAllowDenial = (state: State, denialId: string): ActPlan => {
@@ -195,7 +232,7 @@ export const planAllowDenial = (state: State, denialId: string): ActPlan => {
 		return refuse('DENIAL_NOT_FOUND', 'That blocked call is no longer waiting.');
 	}
 
-	return refuseUnreachable(state, denial.ref) ?? accept({ type: 'allow_denied', denialId });
+	return guardReach(state, accept({ type: 'allow_denied', denialId }));
 };
 
 // "Leave it blocked": the call stays refused and the card goes, on every device.
@@ -268,10 +305,12 @@ export const planDevAction = (state: State, workstream: string, verb: DevVerb): 
 		return refuseWorkstream(workstream);
 	}
 
-	return refuseUnreachable(state, workstream) ?? accept({ type: `dev_${verb}`, ref: workstream });
+	return guardReach(state, accept({ type: `dev_${verb}`, ref: workstream }));
 };
 
-// Only a server that failed is fixed: the workstream's session gets crew's fix prompt for it.
+// Only a server that failed is fixed: the workstream's session gets crew's fix prompt for it. An
+// inactive session is activated too, as for typed words: the prompt waits in its queue, and its start
+// sends it.
 export const planDevFix = (state: State, workstream: string, server: string): ActPlan => {
 	if (!isWorkstream(state, workstream)) {
 		return refuseWorkstream(workstream);
@@ -283,8 +322,12 @@ export const planDevFix = (state: State, workstream: string, server: string): Ac
 		return refuse('SERVER_NOT_FOUND', `${workstream} has no failed server ${server}.`);
 	}
 
-	return (
-		refuseUnreachable(state, workstream) ??
-		accept({ type: 'fix_dev_servers', ref: workstream, servers: [server] })
+	const fix: Input = { type: 'fix_dev_servers', ref: workstream, servers: [server] };
+
+	return guardReach(
+		state,
+		isActive(state, workstream)
+			? accept(fix)
+			: { ok: true, inputs: [fix, { type: 'activate', ref: workstream }], isQueued: true },
 	);
 };

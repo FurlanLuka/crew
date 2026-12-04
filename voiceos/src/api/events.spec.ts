@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { Input, State } from '../shared/protocol.js';
 import { REF, idleSession, permissionAsk, run, worktree } from '../../test/support/reduce.js';
-import { diffStates } from './events.js';
+import { dedupeEvents, diffStates } from './events.js';
 
 const after = (start: State, inputs: Input[]): State => run(inputs, { start }).state;
 
@@ -19,6 +19,43 @@ describe('diffStates', () => {
 			{ type: 'session_changed', ref: REF },
 		]);
 	});
+
+	it('a reply streaming in, or a notice added → session streamed, not changed', () => {
+		const running = after(idleSession(), [{ type: 'send', ref: REF, text: 'go' }]);
+
+		expect(
+			diffStates(running, after(running, [{ type: 'text_delta', ref: REF, text: 'Thr' }])),
+		).toEqual([{ type: 'session_streamed', ref: REF }]);
+		expect(
+			diffStates(running, after(running, [{ type: 'session_notice', ref: REF, text: 'Note.' }])),
+		).toEqual([{ type: 'session_streamed', ref: REF }]);
+	});
+
+	it('the turn ending (its status too) → session changed only', () => {
+		const running = after(idleSession(), [
+			{ type: 'send', ref: REF, text: 'go' },
+			{ type: 'text_delta', ref: REF, text: 'Done.' },
+		]);
+
+		expect(
+			diffStates(
+				running,
+				after(running, [{ type: 'turn_ended', ref: REF, costUsd: 0, text: 'Done.' }]),
+			),
+		).toEqual([{ type: 'session_changed', ref: REF }]);
+	});
+
+	it('streamed and changed in one batch → changed alone', () =>
+		expect(
+			dedupeEvents([
+				{ type: 'session_streamed', ref: REF },
+				{ type: 'session_changed', ref: REF },
+				{ type: 'session_streamed', ref: 'store/wrk1' },
+			]),
+		).toEqual([
+			{ type: 'session_changed', ref: REF },
+			{ type: 'session_streamed', ref: 'store/wrk1' },
+		]));
 
 	it('a worktree listing that says the same → nothing', () => {
 		const start = idleSession();

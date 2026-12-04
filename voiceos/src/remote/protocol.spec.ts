@@ -238,6 +238,36 @@ describe('parseRemoteLine', () => {
 	});
 });
 
+describe("a session's last turn in the snapshot", () => {
+	const helloWith = (lastTurn: unknown) =>
+		JSON.stringify({
+			type: 'hello',
+			version: '1.0.0',
+			host: 'vm1',
+			snapshot: {
+				worktrees: [],
+				sessions: [{ ref: 'store/main', status: 'idle', lastTurn }],
+				asks: [],
+				asides: [],
+			},
+		});
+
+	const lastTurnOf = (line: string) => {
+		const parsed = parseRemoteLine(line);
+
+		return parsed.ok && parsed.message.type === 'hello'
+			? parsed.message.snapshot.sessions[0]?.lastTurn
+			: undefined;
+	};
+
+	it("an older remote's HEAD, or none at all → read, the head dropped", () => {
+		const turn = { id: 't1', text: 'Done.', costUsd: 0.3, head: null };
+
+		expect(lastTurnOf(helloWith({ ...turn, head: 'abc123' }))).toEqual(turn);
+		expect(lastTurnOf(helloWith({ id: 't1', text: 'Done.', costUsd: 0.3 }))).toEqual(turn);
+	});
+});
+
 describe('parseMainLine', () => {
 	it('a hello with pending effects round-trips', () => {
 		const hello = {
