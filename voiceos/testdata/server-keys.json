@@ -21,5 +21,13 @@
     "source": "",
     "path": "/Users/dev/.config/crew-voiceos/genui-announce.key",
     "use": "news to the Voice OS tab through generative-ui (server key, never sent to the page)"
+  },
+  {
+    "name": "anthropic",
+    "set": false,
+    "optional": true,
+    "source": "",
+    "path": "/Users/dev/.config/crew-voiceos/anthropic.key",
+    "use": "words the Voice OS tab's announcements (Claude API); plain lines without it"
   }
 ]

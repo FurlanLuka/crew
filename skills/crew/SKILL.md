@@ -622,10 +622,9 @@ runs through a generative-ui session server (`VOICEOS_GENUI_URL`, else the hoste
 `https://platform.voiceos.lukafurlan.com`, an account and a key per origin the page is opened
 from): `genui` is its browser key (handed to the page; the server ties each session to the page's
 origin — set a new one after revoking a phone) and `genui-announce` the server-only key crew's
-server posts session news with, to the last browser that opened the tab. Both are listed (`--json`
-marks them `optional`). `anthropic` words that news with Claude Haiku (without it only a session's
-questions are news); `set` takes it and Settings → Keys has a row for it, but `crew server keys`
-does not list it. None of the three is ever asked for or reported missing, and Chat works without
+server posts session news with, to the last browser that opened the tab. `anthropic` words that
+news with Claude Haiku (without it only a session's questions are news). All three are listed
+(`--json` marks them `optional`). None of the three is ever asked for or reported missing, and Chat works without
 them; Soniox's and Anthropic's are checked with their service, the genui ones
 saved as given. A rejected key is not saved
 (`Soniox rejected that key — check it and try again.`), one that could not be checked

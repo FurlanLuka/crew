@@ -811,7 +811,7 @@ to the release.
 | `crew server debug-notes [show <n>]` | Lists your debug notes, or prints one with the log around it. |
 | `crew server notes [<project>\|--all] [--since=] [--grep=] [--lines=<n>]` | Prints your notes. |
 | `crew server keys` | Shows which keys are set and where (never their values): `soniox`, `genui` and `genui-announce`. |
-| `crew server keys set <soniox\|anthropic\|genui\|genui-announce>` | Sets a key from stdin, for example `pbpaste \| crew server keys set soniox`. Only Soniox is asked for. `genui` is the Voice OS tab's generative-ui browser key, `genui-announce` the server key crew's server posts the tab's news with, and `anthropic` words that news; `crew server keys` lists the first two, never `anthropic`. |
+| `crew server keys set <soniox\|anthropic\|genui\|genui-announce>` | Sets a key from stdin, for example `pbpaste \| crew server keys set soniox`. Only Soniox is asked for. `genui` is the Voice OS tab's generative-ui browser key, `genui-announce` the server key crew's server posts the tab's news with, and `anthropic` words that news; `crew server keys` lists all three as optional. |
 | `crew server machines [ls\|add\|rm\|rename]` | Manages the other machines. |
 | `crew server remote [status\|stop]` | Makes this machine a remote, or reports or stops it. |
 | `crew server phones [ls\|add\|rm]` | Lists your phones, makes a phone's link, or revokes one. Settings → Your phone runs these. |

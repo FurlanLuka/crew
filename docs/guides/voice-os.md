@@ -47,8 +47,7 @@ pbpaste | crew server keys set genui-announce
 pbpaste | crew server keys set anthropic
 ```
 
-`crew server keys` lists `genui` and `genui-announce` beside Soniox's; `anthropic` is set the same
-way but not listed. The Anthropic key is checked with Anthropic before it is saved; the genui ones
+`crew server keys` lists all three beside Soniox's, each set or not set. The Anthropic key is checked with Anthropic before it is saved; the genui ones
 are saved as given. A key saved while the server runs needs no restart: reload the tab.
 
 The session server is `https://api.voiceos.lukafurlan.com` unless `VOICEOS_GENUI_URL` names another

@@ -3290,16 +3290,16 @@ describe('active', () => {
 				.locator('.key-row')
 				.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-key'))),
 		).toEqual(['soniox', 'genui', 'genui-announce', 'anthropic']);
-		// A key crew does not list is neither set nor "not set"; one crew never checks says Save.
+		// crew lists the Anthropic key as optional: unset, it says so; one crew never checks says Save.
 		const anthropic = settings.locator('.key-row[data-key="anthropic"]');
-		expect(await anthropic.innerText()).not.toContain('not set');
+		expect(await anthropic.innerText()).toContain('not set');
 		await settings
 			.locator('.key-row[data-key="genui"]')
 			.getByRole('button', { name: 'Replace' })
 			.click();
 		await settings.getByRole('button', { name: 'Save', exact: true }).waitFor({ timeout: 5000 });
 		await settings.getByRole('button', { name: 'Cancel' }).click();
-		await anthropic.getByRole('button', { name: 'Add or replace' }).click();
+		await anthropic.getByRole('button', { name: 'Add', exact: true }).click();
 		await settings.getByRole('button', { name: 'Check and save' }).waitFor({ timeout: 5000 });
 		expect(
 			await settings

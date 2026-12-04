@@ -30,11 +30,10 @@ const (
 	GenuiAnnounceKey = "genui-announce"
 )
 
-// listedKeyNames are the keys crew server keys lists: the ones Voice OS reads.
-// The Anthropic key stays out of the list while nothing but the announcer's
-// wording reads it.
+// listedKeyNames are the keys crew server keys lists: every key Voice OS reads,
+// so Settings → Keys can say whether each is set.
 func listedKeyNames() []string {
-	return append(append([]string{}, KeyNames...), GenuiKey, GenuiAnnounceKey)
+	return append(append([]string{}, KeyNames...), GenuiKey, GenuiAnnounceKey, "anthropic")
 }
 
 // SettableKeyNames is every key crew server keys set takes.

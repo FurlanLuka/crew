@@ -1626,7 +1626,7 @@ crew server status --json
 
 ### `crew server keys`
 
-Voice OS's API keys: bare (or status) lists the Soniox key and the two optional generative-ui keys with whether each is set and where — never a value (--json marks the optional ones); set reads one from stdin (hidden at a terminal), checks it with the service where one can be asked, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.
+Voice OS's API keys: bare (or status) lists the Soniox key and the optional ones (the two generative-ui keys and the Anthropic key) with whether each is set and where — never a value (--json marks the optional ones); set reads one from stdin (hidden at a terminal), checks it with the service where one can be asked, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.
 
 ```
 crew server keys [status] | crew server keys set <soniox|anthropic|genui|genui-announce>

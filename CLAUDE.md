@@ -467,9 +467,9 @@ until it restarts.
   Its keys live in `~/.config/crew-voiceos/*.key` (0600), never in the environment. `KeyNames` is
   Soniox alone (dictation); `OptionalKeyNames` are `anthropic` (words the tab's news), `genui` (the
   tab's browser key) and `genui-announce` (the server-only key news is posted with), never asked for
-  or reported missing. `crew server keys` lists `genui` and `genui-announce` (`--json` marks them
-  `optional`) but not `anthropic`: `set` takes it and Settings → Keys has its row, and Voice OS
-  reads it from its file only (no env name in `keyEnv`). The genui keys come from the dashboard at
+  or reported missing. `crew server keys` lists all three after Soniox's (`--json` marks them
+  `optional`), so Settings → Keys shows each set or not set; Voice OS reads `anthropic` from its
+  file only (no env name in `keyEnv`). The genui keys come from the dashboard at
   `https://platform.voiceos.lukafurlan.com` (an account and a key per client origin).
   `config.ts` `Keys` is `{ soniox, genui, genuiAnnounce, anthropic }`, watched by `key-watcher.ts`.
   The page asks for Soniox's, `crew server keys set` takes any on stdin, and `crew server start` at

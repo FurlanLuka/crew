@@ -90,11 +90,10 @@ it (and the other keys) removed from their environment (`sessions/worker.ts`, `b
 | `~/.config/crew-voiceos/discord.key` | optional: the Discord bot that `crew server discord send` posts with (crew's Go code, not Voice OS) |
 
 Only the Soniox key is asked for or reported missing (`config.ts`, `findMissingKeys`; crew's
-`KeyNames`; the others are crew's `OptionalKeyNames`: the genui two are listed as optional,
-`anthropic` is taken by `set` and Settings → Keys but never listed; Anthropic's is checked, the genui
-ones saved as given); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
+`KeyNames`; the others are crew's `OptionalKeyNames`, listed as optional; Anthropic's is checked,
+the genui ones saved as given); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
 and `crew server start` asks at a terminal. Both check the key with its service
-(`crew/internal/voice/keys.go`). `crew server keys` lists Soniox's and the genui two, and `crew server keys set
+(`crew/internal/voice/keys.go`). `crew server keys` lists Soniox's, the genui two and Anthropic's, and `crew server keys set
 <soniox|anthropic|genui|genui-announce>` reads one from stdin. A running server
 watches the keys folder (`src/key-watcher.ts`), so a new key reaches the next dictation and the
 page's missing list without a restart. Voice OS's own lookup (`src/config.ts`, `loadKeys`), in

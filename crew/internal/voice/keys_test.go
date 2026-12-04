@@ -71,7 +71,7 @@ func TestInspectKeys_FileThenEnvThenMissing(t *testing.T) {
 	t.Setenv("SONIOX_API_KEY", "from-env")
 
 	statuses := InspectKeys()
-	if len(statuses) != 3 || !statuses[0].Set || statuses[0].Source != "file" {
+	if len(statuses) != 4 || !statuses[0].Set || statuses[0].Source != "file" {
 		t.Errorf("statuses = %+v, want soniox set from file", statuses)
 	}
 	if err := os.Remove(KeyPath("soniox")); err != nil {
@@ -85,26 +85,34 @@ func TestInspectKeys_FileThenEnvThenMissing(t *testing.T) {
 	}
 }
 
-// Dictation is the only use left: the Anthropic key is never asked for or
-// reported missing, but crew server keys set still saves it for the parked announcer.
-func TestKeys_AnthropicIsSettableButNeverMissing(t *testing.T) {
+// The Anthropic key only words the Voice OS tab's news: it is listed as optional,
+// so Settings can say whether it is set, but never asked for or reported missing.
+func TestKeys_AnthropicIsListedButNeverMissing(t *testing.T) {
 	isolateKeys(t)
 	t.Setenv("SONIOX_API_KEY", "from-env")
 
 	if got := MissingKeys(); len(got) != 0 {
 		t.Errorf("missing = %v, want none with only soniox set", got)
 	}
+	listed := false
 	for _, st := range InspectKeys() {
 		if st.Name == "anthropic" {
-			t.Errorf("anthropic is listed: %+v", st)
+			listed = true
+			if !st.Optional || st.Set {
+				t.Errorf("anthropic = %+v, want optional, not set", st)
+			}
 		}
+	}
+	if !listed {
+		t.Error("anthropic is not listed")
 	}
 	if !IsKeyName("anthropic") {
 		t.Error("crew server keys set anthropic is refused")
 	}
 	if err := SaveKey("anthropic", "sk-test"); err != nil {
 		t.Errorf("save anthropic: %v", err)
-	}	// Voice OS reads anthropic.key alone: an env name here would promise what nothing reads.
+	}
+	// Voice OS reads anthropic.key alone: an env name here would promise what nothing reads.
 	if names, ok := keyEnv["anthropic"]; ok {
 		t.Errorf("anthropic has env names %v", names)
 	}
