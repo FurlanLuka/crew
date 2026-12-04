@@ -1,4 +1,4 @@
-// What the session on screen waits on, docked above the voice bar (and in Set up's chat): one sheet
+// What the session on screen waits on, docked above the message box (and in Set up's chat): one sheet
 // per kind. Each is keyed by the ask, so a field left open on one ask never carries over to the next.
 import type { PendingAsk } from '../../shared/protocol.js';
 import type { Dispatch } from '../types.js';

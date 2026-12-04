@@ -1,5 +1,5 @@
-// A call auto mode blocked, docked above the voice bar like a permission the session asks for: allow
-// it once, or leave it blocked.
+// A call auto mode blocked, docked above the message box like a permission the session asks for
+// (the Voice OS tab's session card holds it too): allow it once, or leave it blocked.
 import { useContext } from 'react';
 import type { Denial } from '../../shared/protocol.js';
 import { splitCommand } from '../prompts.js';
