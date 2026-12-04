@@ -110,7 +110,7 @@ describe('planResync', () => {
 					{
 						ref: 'store/main',
 						status: 'idle',
-						lastTurn: { id: 't9', text: 'old', costUsd: 1 },
+						lastTurn: { id: 't9', text: 'old', costUsd: 1, head: null },
 					},
 				],
 			}),
@@ -132,7 +132,7 @@ describe('planResync', () => {
 					{
 						ref: 'store/main',
 						status: 'idle',
-						lastTurn: { id: 't1', text: 'Done.', costUsd: 0.3 },
+						lastTurn: { id: 't1', text: 'Done.', costUsd: 0.3, head: null },
 					},
 				],
 			}),
@@ -157,7 +157,7 @@ describe('planResync', () => {
 					{
 						ref: 'store/main',
 						status: 'idle',
-						lastTurn: { id: 't1', text: 'Done.', costUsd: 0 },
+						lastTurn: { id: 't1', text: 'Done.', costUsd: 0, head: null },
 					},
 				],
 			}),

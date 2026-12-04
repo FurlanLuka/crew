@@ -28,6 +28,9 @@ export interface LastTurn {
 	id: string;
 	text: string;
 	costUsd: number;
+	// Always null now (it was the turn's git HEAD, for the voice journal): still sent, because an
+	// older 8.0 main requires the field in this remote's snapshot.
+	head: null;
 }
 
 export interface SessionSnapshot {
@@ -231,7 +234,10 @@ const snapshotSchema = z.object({
 						id: z.string().max(200),
 						text: z.string(),
 						costUsd: z.number(),
+						// An older remote still sends the turn's HEAD: read, never used.
+						head: z.string().max(200).nullable().optional(),
 					})
+					.transform(({ head: _head, ...turn }): LastTurn => ({ ...turn, head: null }))
 					.nullable(),
 				commands: z
 					.array(

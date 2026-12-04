@@ -57,7 +57,7 @@ describe('host state', () => {
 			{
 				ref: 'a/b',
 				status: 'idle',
-				lastTurn: { id: 'x-1', text: 'Done.', costUsd: 1 },
+				lastTurn: { id: 'x-1', text: 'Done.', costUsd: 1, head: null },
 			},
 		]);
 	});
@@ -118,7 +118,7 @@ describe("a session's commands on the remote", () => {
 			{
 				ref: 'store/main',
 				status: 'idle',
-				lastTurn: { id: 't1', text: 'ok', costUsd: 0 },
+				lastTurn: { id: 't1', text: 'ok', costUsd: 0, head: null },
 				commands: [REVIEW],
 			},
 		]);
