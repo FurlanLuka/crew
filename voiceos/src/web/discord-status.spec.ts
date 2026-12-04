@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { CrewReply } from './setup/api.js';
-import { readDiscordView } from './discord-status.js';
+import { describeDiscordTarget, readDiscordView } from './discord-status.js';
 
 const ran = (code: number, stderr = ''): CrewReply => ({ code, stdout: '', stderr });
 
@@ -33,4 +33,25 @@ describe('readDiscordView', () => {
 			kind: 'error',
 			line: 'crew answered something this page cannot read',
 		}));
+});
+
+describe('describeDiscordTarget', () => {
+	it('a text channel picked → that channel, on its server', () =>
+		expect(
+			describeDiscordTarget({
+				set_up: true,
+				config: { channel_name: 'Voice OS', guild_name: 'Example', text_channel_name: 'general' },
+			}),
+		).toBe('#general on Example'));
+
+	it("no text channel picked → the voice channel's own chat", () =>
+		expect(
+			describeDiscordTarget({
+				set_up: true,
+				config: { channel_name: 'Voice OS', guild_name: 'Example' },
+			}),
+		).toBe("Voice OS's chat on Example"));
+
+	it('crew named nothing → your Discord, never a blank', () =>
+		expect(describeDiscordTarget({ set_up: true })).toBe('your Discord'));
 });
