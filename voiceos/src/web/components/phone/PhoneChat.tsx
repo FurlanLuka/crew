@@ -15,6 +15,7 @@ import { usePhoneTransition } from '../../use-phone-transition.js';
 import { usePhoneViewport } from '../../use-phone-viewport.js';
 import { type BackResult, useSwipeBack } from '../../use-swipe-back.js';
 import type { Dictation } from '../../use-dictation.js';
+import type { Draft } from '../../use-drafts.js';
 import { Activate } from '../Activate.js';
 import { Settings } from '../Settings.js';
 import { InstallGuide } from './InstallGuide.js';
@@ -23,11 +24,12 @@ import { PhoneHome } from './PhoneHome.js';
 import { PhoneSession } from './PhoneSession.js';
 import { PhoneTopBar } from './PhoneTopBar.js';
 
-interface PhoneVoiceOSProps {
+interface PhoneChatProps {
 	state: State;
 	dispatch: Dispatch;
 	send: (message: ClientMessage) => void;
 	dictation: Dictation;
+	box: Draft;
 	// Voice OS's notices (connection, the mic, the dictation key, machines): the same on every layout.
 	notices: ReactNode;
 	// A phone's link opened in the browser: the install guide, until it is saved or waved away.
@@ -37,17 +39,18 @@ interface PhoneVoiceOSProps {
 	onSetUp: (machine: string) => void;
 }
 
-export const PhoneVoiceOS = ({
+export const PhoneChat = ({
 	state: serverState,
 	dispatch: serverDispatch,
 	send,
 	dictation,
+	box,
 	notices,
 	isInstallShown,
 	onInstallDismissed,
 	onNewSession,
 	onSetUp,
-}: PhoneVoiceOSProps) => {
+}: PhoneChatProps) => {
 	// The screen moves before the server answers; everything below sees the view the phone shows.
 	const { state, dispatch } = usePendingView(serverState, serverDispatch);
 	// The session ⋯ was opened on: another session on screen closes it.
@@ -168,7 +171,7 @@ export const PhoneVoiceOS = ({
 					)}
 				</main>
 			</div>
-			<PhoneBar state={state} dictation={dictation} send={send} />
+			<PhoneBar state={state} dictation={dictation} box={box} send={send} />
 		</div>
 	);
 };

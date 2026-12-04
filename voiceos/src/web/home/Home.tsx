@@ -15,7 +15,7 @@ import {
 import type { CrewProject, CrewWorktree } from '../setup/types.js';
 import { countOf } from '../count.js';
 import { FirstRun } from './FirstRun.js';
-import { type Half, readAlwaysVoice, readLastHalf, writeAlwaysVoice } from './prefs.js';
+import { type Half, readAlwaysChat, readLastHalf, writeAlwaysChat } from './prefs.js';
 
 interface HomeProps {
 	state: State;
@@ -118,7 +118,7 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 	const voiceRef = useRef<HTMLButtonElement | null>(null);
 	const setupRef = useRef<HTMLButtonElement | null>(null);
 	const osRef = useRef<HTMLButtonElement | null>(null);
-	const [isAlwaysVoice, setIsAlwaysVoice] = useState(readAlwaysVoice);
+	const [isAlwaysChat, setIsAlwaysChat] = useState(readAlwaysChat);
 
 	useEffect(() => {
 		(last === 'setup' ? setupRef : last === 'os' ? osRef : voiceRef).current?.focus({
@@ -137,8 +137,8 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 					<button
 						ref={voiceRef}
 						type="button"
-						className={`launch-choice ${last === 'voice' ? 'last' : ''}`}
-						onClick={() => onPick('voice')}
+						className={`launch-choice ${last === 'chat' ? 'last' : ''}`}
+						onClick={() => onPick('chat')}
 					>
 						<svg
 							viewBox="0 0 24 24"
@@ -197,10 +197,10 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 				<label className="launch-skip">
 					<input
 						type="checkbox"
-						checked={isAlwaysVoice}
+						checked={isAlwaysChat}
 						onChange={(event) => {
-							writeAlwaysVoice(event.target.checked);
-							setIsAlwaysVoice(event.target.checked);
+							writeAlwaysChat(event.target.checked);
+							setIsAlwaysChat(event.target.checked);
 						}}
 					/>{' '}
 					Always open Chat

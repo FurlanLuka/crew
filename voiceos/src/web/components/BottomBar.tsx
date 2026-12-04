@@ -5,6 +5,7 @@ import type { Action, ClientMessage, State } from '../../shared/protocol.js';
 import { readLabel } from '../../state/helpers.js';
 import { readScreenAsk, readScreenDenial } from '../screen-asks.js';
 import type { Dictation } from '../use-dictation.js';
+import type { Draft } from '../use-drafts.js';
 import { useAttachments } from '../use-attachments.js';
 import { AskDock } from './AskDock.js';
 import { AttachmentChips } from './AttachmentChips.js';
@@ -14,10 +15,11 @@ import { Composer } from './Composer.js';
 interface BottomBarProps {
 	state: State;
 	dictation: Dictation;
+	box: Draft;
 	send: (message: ClientMessage) => void;
 }
 
-export const BottomBar = ({ state, dictation, send }: BottomBarProps) => {
+export const BottomBar = ({ state, dictation, box, send }: BottomBarProps) => {
 	const viewed = state.view.kind === 'session' ? state.sessions[state.view.ref] : undefined;
 	const viewedRef = viewed?.ref ?? null;
 	const attachments = useAttachments({
@@ -41,7 +43,13 @@ export const BottomBar = ({ state, dictation, send }: BottomBarProps) => {
 			{ask && <AskDock ask={ask} label={readLabel(state, ask.ref)} dispatch={dispatch} />}
 			<AttachmentChips attachments={attachments} />
 			<div className="vo-composer">
-				<Composer state={state} dictation={dictation} attachments={attachments} send={send} />
+				<Composer
+					state={state}
+					dictation={dictation}
+					box={box}
+					attachments={attachments}
+					send={send}
+				/>
 			</div>
 		</footer>
 	);

@@ -12,6 +12,7 @@ const idle: Dictation = {
 	startedAt: null,
 	liveWords: null,
 	kept: null,
+	isSettling: false,
 	takeKept: () => undefined,
 	error: null,
 	dismissError: () => undefined,
@@ -22,7 +23,14 @@ const idle: Dictation = {
 };
 
 const render = (state: State, dictation: Dictation = idle): string =>
-	renderToStaticMarkup(<BottomBar state={state} dictation={dictation} send={() => undefined} />);
+	renderToStaticMarkup(
+		<BottomBar
+			state={state}
+			dictation={dictation}
+			box={{ draft: '', setDraft: () => undefined }}
+			send={() => undefined}
+		/>,
+	);
 
 const STORE = 'store-front/main';
 

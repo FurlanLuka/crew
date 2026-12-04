@@ -1,6 +1,6 @@
 // crew's first run, on this Mac, as one full-screen moment: the opening's three ways in (Import,
 // step by step, Skip); step by step picks projects, makes a workspace, watches its main worktree
-// being made, then offers Voice OS or Set up. The wordmark stays at the top throughout. It shows
+// being made, then offers Chat or Set up. The wordmark stays at the top throughout. It shows
 // until it is finished or skipped (onboarded.json); crew's own state says where its steps start.
 import { useEffect, useRef, useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';

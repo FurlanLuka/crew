@@ -1773,8 +1773,13 @@
 		inset 0 0 0 1px rgba(255, 255, 255, 0.3),
 		0 0 0 3px rgba(255, 255, 255, 0.06);
 }
-.vo-field.alarm {
-	box-shadow: inset 0 0 0 1px rgba(224, 108, 95, 0.45);
+.vo .sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
 }
 .vo-field.dictating {
 	box-shadow: inset 0 0 0 1px rgba(240, 160, 44, 0.45);

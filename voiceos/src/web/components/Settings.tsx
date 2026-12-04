@@ -1,9 +1,9 @@
-// Voice OS settings (the gear): one page with a side menu — your phone, the dictation key, Discord,
-// the names you gave sessions, the machines, and whether crew opens into Voice OS.
+// Chat's settings (the gear): one page with a side menu — your phone, the keys, Discord, the names
+// you gave sessions, the machines, and whether crew opens into Chat.
 import { type FormEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { MachineStatus, State } from '../../shared/protocol.js';
-import { readAlwaysVoice, writeAlwaysVoice } from '../home/prefs.js';
+import { readAlwaysChat, writeAlwaysChat } from '../home/prefs.js';
 import { type DiscordStatus, readDiscordView } from '../discord-status.js';
 import { isKeyMissing, isOptionalKeyMissing, type KeyName, type KeyStatusRow } from '../keys.js';
 import { IS_PHONE_LINK } from '../phone.js';
@@ -363,7 +363,7 @@ const SECTIONS = [
 ] as const;
 
 export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => {
-	const [isAlwaysVoice, setIsAlwaysVoice] = useState(readAlwaysVoice);
+	const [isAlwaysChat, setIsAlwaysChat] = useState(readAlwaysChat);
 	const [shown, setShown] = useState<string>(SECTIONS[0].id);
 	const keyRows = useCrew<KeyStatusRow[]>(LOCAL_MACHINE, { type: 'keys_status' });
 
@@ -496,10 +496,10 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 					<label className="check-line">
 						<input
 							type="checkbox"
-							checked={isAlwaysVoice}
+							checked={isAlwaysChat}
 							onChange={(event) => {
-								writeAlwaysVoice(event.target.checked);
-								setIsAlwaysVoice(event.target.checked);
+								writeAlwaysChat(event.target.checked);
+								setIsAlwaysChat(event.target.checked);
 							}}
 						/>
 						Always open Chat (skip crew’s Home when crew opens)

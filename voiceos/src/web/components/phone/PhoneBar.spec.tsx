@@ -14,6 +14,7 @@ const dictation = (extra: Partial<Dictation> = {}): Dictation => ({
 	startedAt: null,
 	liveWords: null,
 	kept: null,
+	isSettling: false,
 	takeKept: () => undefined,
 	error: null,
 	dismissError: () => undefined,
@@ -46,7 +47,14 @@ const onSession = (): State => {
 };
 
 const render = (input: Dictation, state: State = onSession()): string =>
-	renderToStaticMarkup(<PhoneBar state={state} dictation={input} send={() => undefined} />);
+	renderToStaticMarkup(
+		<PhoneBar
+			state={state}
+			dictation={input}
+			box={{ draft: '', setDraft: () => undefined }}
+			send={() => undefined}
+		/>,
+	);
 
 describe('PhoneBar', () => {
 	it('on a session: a message box named after it, and the mic on the right', () => {

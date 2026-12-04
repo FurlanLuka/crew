@@ -1,4 +1,4 @@
-// Home, where Voice OS opens: every workstream under its project, each with what its main session is
+// Home, where Chat opens: every workstream under its project, each with what its main session is
 // doing and its task counts; an inactive one activates from its row. The groups the top bar draws
 // come first, each its own list in its colour, in the bar's order. Beside them what waits on you
 // (sessions that asked, tasks done or stuck), every machine as a way into its page, and the words

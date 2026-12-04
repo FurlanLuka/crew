@@ -61,11 +61,6 @@ export class Mic {
 
 	constructor(private events: MicEvents) {}
 
-	// An utterance still streaming: held, or its tail after the release, until its ptt_stop.
-	get isTalking(): boolean {
-		return this.buffer?.isTalking ?? false;
-	}
-
 	ensure(): Promise<number> {
 		if (!this.opening) {
 			const constraints = readMicConstraints(IS_PHONE);

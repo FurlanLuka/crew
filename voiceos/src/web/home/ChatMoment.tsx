@@ -1,15 +1,15 @@
-// Choosing Voice OS: "Voice OS" fades up as a wordmark, set like crew's own (no icon), then
+// Choosing Chat: "Chat" fades up as a wordmark, set like crew's own (no icon), then
 // dissolves into it. About 1.5 s; never shown with reduced motion.
 import { useEffect, useState } from 'react';
 
 const OUT_AT_MS = 1500;
 const GONE_AT_MS = 2250;
 
-interface VoiceMomentProps {
+interface ChatMomentProps {
 	onDone: () => void;
 }
 
-export const VoiceMoment = ({ onDone }: VoiceMomentProps) => {
+export const ChatMoment = ({ onDone }: ChatMomentProps) => {
 	const [isOut, setIsOut] = useState(false);
 
 	useEffect(() => {

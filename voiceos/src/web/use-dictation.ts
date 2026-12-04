@@ -11,8 +11,8 @@ import type { DictationFeed } from './use-connection.js';
 
 // Discard asks once more: a misclick must not throw away a long dictation.
 const DISCARD_CONFIRM_MS = 3000;
-// After Done the live words stay on screen until the server's final ones replace them; a server
-// that never answers lets go after this.
+// After Done the dictation is settling until the server's final words come back (or its error):
+// a server that never answers, or a dictation with nothing in it, lets go after this.
 const SETTLE_MAX_MS = 10_000;
 
 interface UseDictationParams {
@@ -42,13 +42,17 @@ export const useDictation = ({
 	const startedOnRef = useRef<string | null>(null);
 	const [micStatus, setMicStatus] = useState<MicStatus>('idle');
 	const [startedAt, setStartedAt] = useState<number | null>(null);
-	// Done was pressed: the words heard so far stay until the final ones come back.
+	// Done was pressed and the final words have not come back yet: the words heard so far stay, and
+	// the dictation still belongs to its screen.
 	const [isSettling, setIsSettling] = useState(false);
+	// Left its screen while settling: final words that were already on their way go to no box.
+	const isDroppingKeptRef = useRef(false);
 	const [isDiscardArmed, setIsDiscardArmed] = useState(false);
 	const isDictating = startedAt !== null;
 	const isAvailable = canDictate(state);
 	const hasLiveWords = Boolean(feed.words);
 	const { error, dismissError, takeKept } = feed;
+	const kept = isDroppingKeptRef.current ? null : feed.kept;
 
 	isSettlingRef.current = isSettling;
 
@@ -73,11 +77,12 @@ export const useDictation = ({
 		() => () => {
 			if (isPressedRef.current || isSettlingRef.current) {
 				send({ type: 'ptt_cancel' });
+				takeKept();
 			}
 
 			letGo();
 		},
-		[send, letGo],
+		[send, letGo, takeKept],
 	);
 
 	// The server could not run the dictation (no key, Soniox failed): it is over, the box says why.
@@ -97,6 +102,7 @@ export const useDictation = ({
 		}
 
 		isPressedRef.current = true;
+		isDroppingKeptRef.current = false;
 		startedOnRef.current = screen;
 		setIsSettling(false);
 		dismissError();
@@ -125,6 +131,9 @@ export const useDictation = ({
 		if (!isPressedRef.current) {
 			clientLog('info', 'mic', 'released before the mic opened');
 			letGo();
+			// Nothing reached the server: no words will come back to wait for.
+			isSettlingRef.current = false;
+			setIsSettling(false);
 
 			return;
 		}
@@ -182,22 +191,31 @@ export const useDictation = ({
 		return () => clearTimeout(timer);
 	}, [isDiscardArmed]);
 
-	// The server clears the live words just before it sends the final ones.
+	// Settled by the final words, not by the live ones going: a Done pressed before any live words
+	// came has none to lose, and its final words must still land only on its own screen.
+	useEffect(() => {
+		if (isSettling && feed.kept) {
+			setIsSettling(false);
+		}
+	}, [isSettling, feed.kept]);
+
 	useEffect(() => {
 		if (!isSettling) {
-			return;
-		}
-
-		if (!hasLiveWords) {
-			setIsSettling(false);
-
 			return;
 		}
 
 		const timer = setTimeout(() => setIsSettling(false), SETTLE_MAX_MS);
 
 		return () => clearTimeout(timer);
-	}, [isSettling, hasLiveWords]);
+	}, [isSettling]);
+
+	// Words that came back after their dictation was cancelled are taken here, never by a box.
+	useEffect(() => {
+		if (isDroppingKeptRef.current && feed.kept) {
+			clientLog('info', 'mic', 'late dictation words dropped', { reason: 'the screen changed' });
+			takeKept();
+		}
+	}, [feed.kept, takeKept]);
 
 	// Another screen: the dictation was for the box it left. Cancelled, Done or not, so its words
 	// land nowhere — never in the box now on screen.
@@ -212,6 +230,11 @@ export const useDictation = ({
 			clientLog('info', 'mic', 'dictation cancelled', { reason: 'the screen changed' });
 			send({ type: 'ptt_cancel' });
 			takeKept();
+			isDroppingKeptRef.current = true;
+			// The server drops a cancelled dictation; this only covers words already on their way.
+			setTimeout(() => {
+				isDroppingKeptRef.current = false;
+			}, SETTLE_MAX_MS);
 		}
 
 		reset();
@@ -231,7 +254,9 @@ export const useDictation = ({
 		startedAt,
 		// Only this tab's dictation's words ever reach it.
 		liveWords: isDictating || isSettling ? feed.words : null,
-		kept: feed.kept,
+		kept,
+		// Done pressed, its final words not back yet: the dictation is not over for Esc either.
+		isSettling,
 		takeKept,
 		error,
 		dismissError,

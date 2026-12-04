@@ -3,11 +3,11 @@ import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { View } from '../shared/protocol.js';
 import {
 	type Route,
-	type VoiceRoute,
+	type ChatRoute,
 	buildPath,
 	matchRoute,
 	toView,
-	toVoiceRoute,
+	toChatRoute,
 	viewKey,
 } from './router.js';
 
@@ -15,20 +15,20 @@ describe('matchRoute', () => {
 	it.each<[string, string, Route]>([
 		['/', '', { half: 'home' }],
 		['/nowhere', '', { half: 'home' }],
-		['/voice', '', { half: 'voice', view: { kind: 'active' } }],
-		['/voice/settings', '', { half: 'voice', view: { kind: 'settings' } }],
-		['/phone/k3f9a1c2', '', { half: 'voice', view: { kind: 'active' } }],
-		['/voice/activate', '', { half: 'voice', view: { kind: 'activate' } }],
-		['/voice/activate/vm1', '', { half: 'voice', view: { kind: 'activate', machine: 'vm1' } }],
+		['/voice', '', { half: 'chat', view: { kind: 'active' } }],
+		['/voice/settings', '', { half: 'chat', view: { kind: 'settings' } }],
+		['/phone/k3f9a1c2', '', { half: 'chat', view: { kind: 'active' } }],
+		['/voice/activate', '', { half: 'chat', view: { kind: 'activate' } }],
+		['/voice/activate/vm1', '', { half: 'chat', view: { kind: 'activate', machine: 'vm1' } }],
 		[
 			'/voice/session/store-front/main',
 			'',
-			{ half: 'voice', view: { kind: 'session', ref: 'store-front/main' } },
+			{ half: 'chat', view: { kind: 'session', ref: 'store-front/main' } },
 		],
 		[
 			'/voice/session/vm1:store-front/main',
 			'',
-			{ half: 'voice', view: { kind: 'session', ref: 'vm1:store-front/main' } },
+			{ half: 'chat', view: { kind: 'session', ref: 'vm1:store-front/main' } },
 		],
 		[
 			'/setup',
@@ -152,10 +152,10 @@ describe('matchRoute', () => {
 describe('buildPath', () => {
 	const routes: Route[] = [
 		{ half: 'home' },
-		{ half: 'voice', view: { kind: 'active' } },
-		{ half: 'voice', view: { kind: 'session', ref: 'vm1:store-front/main' } },
-		{ half: 'voice', view: { kind: 'activate', machine: 'vm1' } },
-		{ half: 'voice', view: { kind: 'settings' } },
+		{ half: 'chat', view: { kind: 'active' } },
+		{ half: 'chat', view: { kind: 'session', ref: 'vm1:store-front/main' } },
+		{ half: 'chat', view: { kind: 'activate', machine: 'vm1' } },
+		{ half: 'chat', view: { kind: 'settings' } },
 		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'repos' } },
 		{ half: 'setup', machine: 'vm1', page: { page: 'repo', name: 'infra-ops' } },
 		{ half: 'setup', machine: LOCAL_MACHINE, page: { page: 'board', tab: 'workstreams' } },
@@ -202,8 +202,8 @@ describe('buildPath', () => {
 	});
 });
 
-describe('toView / toVoiceRoute / viewKey', () => {
-	it.each<[View, VoiceRoute]>([
+describe('toView / toChatRoute / viewKey', () => {
+	it.each<[View, ChatRoute]>([
 		[{ kind: 'active' }, { kind: 'active' }],
 		[{ kind: 'settings' }, { kind: 'settings' }],
 		[{ kind: 'activate' }, { kind: 'activate' }],
@@ -216,7 +216,7 @@ describe('toView / toVoiceRoute / viewKey', () => {
 			{ kind: 'session', ref: 'vm1:store/main' },
 		],
 	])('%j ↔ %j', (view, route) => {
-		expect(toVoiceRoute(view)).toEqual(route);
+		expect(toChatRoute(view)).toEqual(route);
 		expect(toView(route)).toEqual(
 			view.kind === 'session' ? { kind: 'session', ref: view.ref } : view,
 		);
