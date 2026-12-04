@@ -26,6 +26,7 @@ import {
 	toSessionPaneData,
 } from './tools/session-tools.js';
 import { useResource } from './use-os.js';
+import { useIsDictatingHere } from './use-dictating.js';
 import { useLiveReport } from './use-live-report.js';
 
 // The sheets the page draws dispatch its Actions: a pane action when there is one (the same request
@@ -62,6 +63,7 @@ const SideButton = ({
 	children: ReactNode;
 }) => {
 	const { run, side, closeSide } = usePane();
+	const isDictating = useIsDictatingHere();
 	const isOpen = side === tool;
 
 	return (
@@ -69,6 +71,8 @@ const SideButton = ({
 			type="button"
 			className="os-pane-btn"
 			aria-pressed={isOpen}
+			disabled={isDictating && !isOpen}
+			title={isDictating && !isOpen ? 'Send or cancel the dictation first' : undefined}
 			onClick={() => (isOpen ? closeSide() : run(actionId))}
 		>
 			{children}

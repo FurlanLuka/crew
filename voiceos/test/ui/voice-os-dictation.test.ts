@@ -165,6 +165,59 @@ describe('dictation in the box', () => {
 		await context.close();
 	});
 
+	it('voice the mic turned on goes off with the dictation; the cards beside wait while it runs', async () => {
+		const { context, page } = await openDictating(SIGNALS);
+
+		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
+		// Opened beside, a card would take the dictation's place and drop its words.
+		expect(await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).isDisabled()).toBe(
+			true,
+		);
+
+		await bigCard(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+		await bigCard(page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
+		await bigCard(page).locator('.os-voice[data-voice="off"]').waitFor({ timeout: 5000 });
+		expect(await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).isDisabled()).toBe(
+			false,
+		);
+		await context.close();
+	});
+
+	it('words typed before the mic come back when the dictation ends unsent', async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+
+		await waitForTitle(page, 'signals');
+		await boxOf(page).fill('check the cart');
+		await micOf(page).click();
+		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
+		await waitForValue(page, 'check the cart');
+		await bigCard(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+		await bigCard(page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
+		await waitForValue(page, 'check the cart');
+		await context.close();
+	});
+
+	it('words typed before the mic, sent by voice with the rest → the box stays empty', async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+
+		await waitForTitle(page, 'signals');
+		const sessionId = await sessionIdOf(page);
+
+		await boxOf(page).fill('check the cart');
+		await micOf(page).click();
+		await waitUntil(() => h.genui.dictationOf(sessionId)?.pieces[0] === 'check the cart');
+		await h.genui.speak(sessionId, 'and its tests');
+		await h.genui.speak(sessionId, 'send');
+		await waitUntil(() =>
+			sessionOf(SIGNALS).queue.some((queued) => queued.text === 'check the cart and its tests'),
+		);
+		await bigCard(page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
+		// Past the grace a dictation not sent would get: the typed words stay gone.
+		await Bun.sleep(2_300);
+		expect(await textOfBox(page)).toBe('');
+		await context.close();
+	});
+
 	it('a send the session refuses keeps the text in the field for another try', async () => {
 		// The store front waits on a permission: words for it are refused until it is answered.
 		const { context, page, sessionId } = await openDictating(FRONT);

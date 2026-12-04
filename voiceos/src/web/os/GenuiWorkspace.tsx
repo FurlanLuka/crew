@@ -1,16 +1,18 @@
 // The tab's generative-ui workspace: made once per session server and key, at module level, and used
 // again when the tab is opened again, so leaving the tab and coming back never leaves a client behind
-// holding the session's socket. It tells Voice OS the session's id, which its news is posted for.
+// holding the session's socket. A new key or server reloads the page: generative-ui's client has no
+// way to let its socket go. It tells Voice OS the session's id, which its news is posted for.
 import { createWorkspace, type Workspace } from '@furlanluka/gen-ui-react/create-workspace';
 import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
 import { WorkspaceProvider } from '@furlanluka/gen-ui-react/WorkspaceProvider';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { ApiGenuiConfig } from '../../api/schema.js';
 import type { OsClient } from './client.js';
+import { LoadingCard } from './LoadingCard.js';
 import { retryDelay } from './connection.js';
 import type { Screen } from './nav.js';
 import { rootsFor, TOOLS } from './tools/registry.js';
-import { useConnectionStatus, useOsClient } from './use-os.js';
+import { useStreamStatus, useOsClient } from './use-os.js';
 
 // One workspace per browser for this tab: the session server keeps it across reloads.
 const STORAGE_KEY = 'voiceos.os.genui';
@@ -26,32 +28,58 @@ let made: {
 // address opens that one another way (OsTab).
 export const addressRootRef = (): string | null => made?.address ?? null;
 
+const keyOf = (config: ApiGenuiConfig): string => `${config.url} ${config.token}`;
+
+const madeFor = (key: string, client: OsClient): Workspace<OsClient> | null =>
+	made?.key === key && made.client === client ? made.workspace : null;
+
 // The roots are fixed when it is made: where it first starts adds the address's. A later visit finds
-// the session as it left it, so it never needs another.
-const workspaceFor = (
+// the session as it left it, so it never needs another. Made in an effect, never while rendering.
+const useWorkspaceFor = (
 	config: ApiGenuiConfig,
 	client: OsClient,
 	start: Screen,
-): Workspace<OsClient> => {
-	const key = `${config.url} ${config.token}`;
+): Workspace<OsClient> | null => {
+	const key = keyOf(config);
+	const [workspace, setWorkspace] = useState(() => madeFor(key, client));
+	const startAt = useRef(start);
 
-	if (made?.key === key && made.client === client) {
-		return made.workspace;
-	}
+	useEffect(() => {
+		const kept = madeFor(key, client);
 
-	made?.workspace.client.setVoice(false);
+		if (kept) {
+			setWorkspace(kept);
 
-	const workspace = createWorkspace({
-		tools: TOOLS,
-		roots: rootsFor(start),
-		api: client,
-		sessionUrl: config.url,
-		token: config.token,
-		storageKey: STORAGE_KEY,
-	});
+			return;
+		}
 
-	made = { key, client, workspace, address: start.kind === 'session' ? start.ref : null };
-	void workspace.client.start();
+		// Another key or server than the one connected: the old client would keep its socket.
+		if (made) {
+			made.workspace.client.setVoice(false);
+			location.reload();
+
+			return;
+		}
+
+		const opening = startAt.current;
+		const created = createWorkspace({
+			tools: TOOLS,
+			roots: rootsFor(opening),
+			api: client,
+			sessionUrl: config.url,
+			token: config.token,
+			storageKey: STORAGE_KEY,
+		});
+
+		made = {
+			key,
+			client,
+			workspace: created,
+			address: opening.kind === 'session' ? opening.ref : null,
+		};
+		void created.client.start();
+		setWorkspace(created);
+	}, [key, client, config.url, config.token]);
 
 	return workspace;
 };
@@ -63,7 +91,7 @@ const SessionIdPost = () => {
 	const genui = useSessionClient();
 	const { connection } = useWorkspace();
 	const osClient = useOsClient();
-	const crewStatus = useConnectionStatus();
+	const crewStatus = useStreamStatus();
 	// Read while rendering: the id changes with the connection, and the effect follows it.
 	const sessionId = connection === 'open' ? genui.sessionId : null;
 	const told = useRef<string | null>(null);
@@ -114,9 +142,13 @@ interface GenuiWorkspaceProps {
 
 export const GenuiWorkspace = ({ config, start, children }: GenuiWorkspaceProps) => {
 	const client = useOsClient();
-	const workspace = workspaceFor(config, client, start);
+	const workspace = useWorkspaceFor(config, client, start);
 
 	useEffect(() => {
+		if (!workspace) {
+			return;
+		}
+
 		// Tests and demos: a request in words, as voice sends it, without a microphone. Only when Voice
 		// OS runs with VOICEOS_DEBUG_SPEECH=1, as window.voiceos.say.
 		if (config.canSimulate) {
@@ -131,6 +163,14 @@ export const GenuiWorkspace = ({ config, start, children }: GenuiWorkspaceProps)
 			Reflect.deleteProperty(window, 'voiceosOs');
 		};
 	}, [workspace, config.canSimulate]);
+
+	if (!workspace) {
+		return (
+			<div className="os">
+				<LoadingCard />
+			</div>
+		);
+	}
 
 	return (
 		<WorkspaceProvider workspace={workspace}>

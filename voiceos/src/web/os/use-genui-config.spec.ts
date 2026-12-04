@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { readGenuiState } from './use-genui-config.js';
+import { readGenuiState, sameConfig } from './use-genui-config.js';
 
 describe('readGenuiState', () => {
 	it('GENUI_OFF → off: the tab names the key to set', () =>
@@ -20,4 +20,13 @@ describe('readGenuiState', () => {
 			status: 'error',
 			message: 'Voice OS answered something else',
 		}));
+});
+
+describe('sameConfig', () => {
+	const config = { url: 'https://gen.example', token: 'k1' };
+
+	it('the same server and key → the same: nothing reconnects', () =>
+		expect(sameConfig(config, { ...config })).toBe(true));
+	it('a new key → not the same: the tab connects with it', () =>
+		expect(sameConfig(config, { ...config, token: 'k2' })).toBe(false));
 });

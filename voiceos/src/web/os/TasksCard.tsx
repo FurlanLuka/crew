@@ -1,7 +1,7 @@
 // The workstream's open tasks beside its session: one opens in the big card; New task adds one. It
 // follows the tasks live and reports them.
 import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { stateOfTask, toneOfTask } from './look.js';
 import { useOverview, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
@@ -18,6 +18,9 @@ export const TasksCard = ({
 	const { run } = usePane();
 	const guard = useTurnGuard();
 	const [title, setTitle] = useState<string | null>(null);
+	// The title sent: the form stays, its words in it, until the task shows in the list. A task that
+	// never comes (refused, gone wrong) leaves them there for another try.
+	const [sent, setSent] = useState<string | null>(null);
 	const { label } = loaded;
 	const fresh = useMemo(
 		() =>
@@ -28,12 +31,24 @@ export const TasksCard = ({
 
 	useLiveReport(fresh, report);
 
+	useEffect(() => {
+		if (sent !== null && data.tasks.some((task) => task.title === sent)) {
+			setSent(null);
+			setTitle(null);
+		}
+	}, [sent, data.tasks]);
+
+	const close = () => {
+		setSent(null);
+		setTitle(null);
+	};
+
 	const create = () => {
 		const words = title?.trim();
 
 		if (words) {
+			setSent(words);
 			guard.hold('new_task', () => run('new_task', { title: words }));
-			setTitle(null);
 		}
 	};
 
@@ -87,7 +102,7 @@ export const TasksCard = ({
 						>
 							Add task
 						</button>
-						<button type="button" className="btn sm ghost" onClick={() => setTitle(null)}>
+						<button type="button" className="btn sm ghost" onClick={close}>
 							Cancel
 						</button>
 					</div>

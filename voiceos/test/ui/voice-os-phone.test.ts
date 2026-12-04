@@ -33,15 +33,14 @@ describe('phone', () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
-		// Nothing parked: no empty strip row, and the phone's top bar keeps to its board.
+		// Nothing parked: no empty strip row; the lists sit in the top bar, so they can still be reached.
 		expect(await page.getByRole('navigation', { name: 'Recently open' }).count()).toBe(0);
-		expect(await page.locator('.os-top .os-lists').count()).toBe(0);
+		expect(await page.locator('.os-top .os-lists').count()).toBe(1);
 		const top = await page.locator('.os-top').boundingBox();
 		const first = await bigCard(page).boundingBox();
 
 		expect(top && first && Math.round(first.y - (top.y + top.height))).toBeLessThan(12);
-		// The phone's strip has no list buttons: a list is asked for.
-		await sayTo(page, 'open all tasks');
+		await page.locator('.os-top .os-lists').getByRole('button', { name: 'All tasks' }).click();
 		await waitForTitle(page, 'All tasks');
 		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
 		await waitForTitle(page, FRONT);
@@ -55,7 +54,7 @@ describe('phone', () => {
 
 		await sheet.waitFor({ timeout: 5000 });
 		const sheetBox = await sheet.boundingBox();
-		const box = await bigCard(page).locator('.os-composer').boundingBox();
+		const box = await bigCard(page).locator('.os-composer-wrap').boundingBox();
 
 		// From the bottom, as far as the message box: it stops just above it.
 		expect(sheetBox && box && Math.round(box.y - (sheetBox.y + sheetBox.height))).toBe(8);
@@ -74,8 +73,7 @@ describe('phone', () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
-		// The phone's strip has no list buttons: a list is asked for.
-		await sayTo(page, 'open all tasks');
+		await page.locator('.os-top .os-lists').getByRole('button', { name: 'All tasks' }).click();
 		await waitForTitle(page, 'All tasks');
 		await page.goBack();
 		await waitForTitle(page, FRONT);

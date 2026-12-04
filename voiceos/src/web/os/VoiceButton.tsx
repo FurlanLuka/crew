@@ -20,7 +20,8 @@ export const VoiceButton = () => {
 			className={`os-voice voice-${voice.status}`}
 			data-voice={voice.status}
 			aria-pressed={voice.status === 'on'}
-			aria-label={LABELS[voice.status]}
+			// Named for what it is; pressed says whether it listens, the title says the rest.
+			aria-label="Talk"
 			title={voice.status === 'error' ? voice.message : LABELS[voice.status]}
 			disabled={connection !== 'open'}
 			onClick={() => client.setVoice(!isOn)}

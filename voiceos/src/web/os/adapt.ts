@@ -123,7 +123,7 @@ export const describeRefusal = (code: string, message: string): string => {
 		case 'UNAVAILABLE':
 			return message || 'That machine is out of reach.';
 		case 'UNREACHABLE':
-			return 'Voice OS did not answer. Is crew’s server running?';
+			return "Can't reach crew's server. Run crew in a terminal.";
 		default:
 			return message;
 	}

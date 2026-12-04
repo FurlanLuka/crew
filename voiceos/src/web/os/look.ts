@@ -108,6 +108,20 @@ export const stateOfTask = (task: ApiTask): string => {
 		: TASK_STATUS_LABELS[task.status];
 };
 
+// What a session is, in the board's words.
+export const describeKind = (kind: ApiSessionSummary['kind']): string => {
+	switch (kind) {
+		case 'chat':
+			return 'plain session';
+		case 'setup':
+			return 'setup';
+		case 'task':
+			return 'task';
+		default:
+			return 'main session';
+	}
+};
+
 // The line under a screen's title.
 export const describeSessionSub = (session: ApiSessionSummary, machines: ApiMachine[]): string => {
 	const where = machineTitle(machines, session.machine);
@@ -120,10 +134,7 @@ export const describeSessionSub = (session: ApiSessionSummary, machines: ApiMach
 			.join(' · ');
 	}
 
-	const kind =
-		session.kind === 'chat' ? 'plain session' : session.kind === 'setup' ? 'setup' : 'main session';
-
-	return [kind, offline, branch].filter(Boolean).join(' · ');
+	return [describeKind(session.kind), offline, branch].filter(Boolean).join(' · ');
 };
 
 const titleOfTask = (tasks: ApiTask[], ref: string): string | null =>

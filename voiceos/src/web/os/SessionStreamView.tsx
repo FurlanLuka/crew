@@ -17,6 +17,7 @@ import { placeTaskCards } from './task-cards.js';
 import { stateOfTask, toneOfTask } from './look.js';
 import type { ApiTask } from '../../api/schema.js';
 import { mergePages } from './pages.js';
+import { useIsDictatingHere } from './use-dictating.js';
 import { useOsClient, useResource } from './use-os.js';
 
 const EARLIER_PAGE = 50;
@@ -66,6 +67,7 @@ interface SessionStreamViewProps {
 export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 	const client = useOsClient();
 	const { run } = usePane();
+	const isDictating = useIsDictatingHere();
 	const overview = useOverview();
 	// The tasks this session opened, each shown where it was opened.
 	const opened = overview.tasks.filter((task) => task.from === session.ref && !task.isClosed);
@@ -137,6 +139,11 @@ export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 	};
 
 	const openFor = (item: StreamItem) => {
+		// A transcript opens beside, which would end the dictation in the box.
+		if (isDictating) {
+			return null;
+		}
+
 		if (item.kind === 'tool' && item.toolUseId && AGENT_TOOLS.has(item.name)) {
 			const id = item.toolUseId;
 
