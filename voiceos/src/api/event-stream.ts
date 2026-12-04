@@ -14,9 +14,11 @@ const FLUSH_MS = 100;
 // A comment line this often keeps proxies from closing a quiet stream, and checks a phone's key.
 const HEARTBEAT_MS = 15_000;
 const MAX_STREAMS = 32;
-// Per caller (a phone, or the main token): one device's tabs never take every stream. Past it the
-// caller's oldest stream is ended for the new one: a phone that lost its network leaves its streams
-// half open, and refusing would lock it out until they time out.
+// Per caller (a phone, or the main token): one device's tabs never take every stream. Past it a
+// stream of the caller's that looks dead is ended for the new one: a phone that lost its network
+// leaves its streams half open, and refusing would lock it out until they time out. A live one is
+// never ended for it: every desktop tab is the same caller, and a tab whose stream was ended opens
+// another, which would end the next tab's, round and round.
 const MAX_STREAMS_PER_CALLER = 8;
 // What a stream may hold unread before it counts as gone: a client that stopped reading.
 const MAX_QUEUED_BYTES = 256 * 1024;
@@ -36,6 +38,8 @@ interface StreamClient {
 	helloSeq: number;
 	write: (chunk: string) => boolean;
 	end: () => void;
+	// Nothing was read from it since its last heartbeat, though bytes were waiting then.
+	looksDead: () => boolean;
 }
 
 interface PendingEvent {
@@ -59,8 +63,8 @@ interface OpenStreamParams {
 }
 
 interface EventHub {
-	// null: as many streams are open as the hub takes. A caller past its own cap has its oldest
-	// stream ended instead.
+	// null: as many streams are open as the hub takes, or the caller is at its own cap with every
+	// stream of its alive. One that looks dead is ended for the new one instead.
 	open: (params: OpenStreamParams) => Response | null;
 	count: () => number;
 	// Ends the streams of callers no longer allowed (a phone removed): run when phones.json is read.
@@ -128,10 +132,16 @@ export const createEventHub = (options: CreateEventHubOptions): EventHub => {
 		const key = callerKey(caller);
 		// In the order they opened: a Set keeps insertion order.
 		const ofCaller = [...streams].filter((stream) => callerKey(stream.caller) === key);
-		const evicted = ofCaller.slice(
-			0,
-			Math.max(0, ofCaller.length - (options.maxStreamsPerCaller ?? MAX_STREAMS_PER_CALLER) + 1),
-		);
+		const over = ofCaller.length - (options.maxStreamsPerCaller ?? MAX_STREAMS_PER_CALLER) + 1;
+		const evicted = ofCaller.filter((stream) => stream.looksDead()).slice(0, Math.max(0, over));
+
+		if (over > evicted.length) {
+			log.warn('event stream refused: the caller has its cap open, all alive', {
+				phone: caller.phoneId,
+			});
+
+			return null;
+		}
 
 		for (const stream of evicted) {
 			log.info('event stream replaced by a newer one', { phone: caller.phoneId });
@@ -146,6 +156,10 @@ export const createEventHub = (options: CreateEventHubOptions): EventHub => {
 		server?.timeout(request, 0);
 
 		const encoder = new TextEncoder();
+		// What it was handed and how much of it was read by the last heartbeat: the queue's free room
+		// says how much still waits.
+		let writtenBytes = 0;
+		let readAtBeat: number | null = null;
 		let heartbeat: ReturnType<typeof setInterval> | null = null;
 		let client: StreamClient | null = null;
 
@@ -177,6 +191,12 @@ export const createEventHub = (options: CreateEventHubOptions): EventHub => {
 						}
 					};
 
+					const unread = (): number =>
+						MAX_QUEUED_BYTES - Math.max(0, controller.desiredSize ?? MAX_QUEUED_BYTES);
+
+					const looksDead = (): boolean =>
+						readAtBeat !== null && writtenBytes - unread() === readAtBeat;
+
 					const write = (chunk: string): boolean => {
 						if (controller.desiredSize !== null && controller.desiredSize <= 0) {
 							log.warn('event stream too far behind', { phone: caller.phoneId });
@@ -186,7 +206,10 @@ export const createEventHub = (options: CreateEventHubOptions): EventHub => {
 						}
 
 						try {
-							controller.enqueue(encoder.encode(chunk));
+							const bytes = encoder.encode(chunk);
+
+							controller.enqueue(bytes);
+							writtenBytes += bytes.byteLength;
 
 							return true;
 						} catch (error) {
@@ -197,7 +220,13 @@ export const createEventHub = (options: CreateEventHubOptions): EventHub => {
 						}
 					};
 
-					const opened: StreamClient = { caller, helloSeq: store.state.seq, write, end };
+					const opened: StreamClient = {
+						caller,
+						helloSeq: store.state.seq,
+						write,
+						end,
+						looksDead,
+					};
 
 					client = opened;
 					streams.add(opened);
@@ -210,6 +239,8 @@ export const createEventHub = (options: CreateEventHubOptions): EventHub => {
 							return;
 						}
 
+						// Kept only while bytes wait: a stream read to the end is alive whatever comes next.
+						readAtBeat = unread() > 0 ? writtenBytes - unread() : null;
 						write(': ping\n\n');
 					}, options.heartbeatMs ?? HEARTBEAT_MS);
 					heartbeat.unref?.();

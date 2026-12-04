@@ -1670,19 +1670,21 @@ describe('events', () => {
 		expect(await reader.waitFor(() => false)).toBe(false);
 	});
 
-	it("past one caller's cap → its oldest stream ends for the new one; another caller's stays", async () => {
-		const booted = boot({ maxStreamsPerCaller: 1 });
-		const oldest = await openEvents(booted);
-		const phone = await openEvents(booted, 'phone-bearer');
-		const newest = await openEvents(booted);
+	it("past one caller's cap with its streams alive → 503, none ended; another caller's still opens", async () => {
+		const booted = boot({ maxStreamsPerCaller: 1, heartbeatMs: 20 });
+		const first = await openEvents(booted);
 
-		expect(newest.response.status).toBe(200);
-		expect(await oldest.reader.waitFor(() => false)).toBe(false);
+		// Past a heartbeat: a stream read to the end stays alive however long it has been open.
+		await Bun.sleep(60);
+		await expectError(await call({ booted, route: 'events' }), 503, 'UNAVAILABLE');
+
+		const phone = await openEvents(booted, 'phone-bearer');
+
 		expect(gateway?.countApiStreams()).toBe(2);
 		booted.store.dispatch({ type: 'ask_opened', ask: permissionAsk('ask-1') });
-		expect(await newest.reader.waitFor((event) => event.type === 'ask_opened')).toBe(true);
+		expect(await first.reader.waitFor((event) => event.type === 'ask_opened')).toBe(true);
 		expect(await phone.reader.waitFor((event) => event.type === 'ask_opened')).toBe(true);
-		await newest.reader.cancel();
+		await first.reader.cancel();
 		await phone.reader.cancel();
 	});
 
