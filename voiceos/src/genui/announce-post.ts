@@ -1,7 +1,8 @@
 // News for the Voice OS tab, posted to the generative-ui session server's announce endpoint with the
 // server-only key, for the session id the page last sent. The hosted server may have announcements
 // off (404): that is said once per session id and nothing is posted to it again, never a loop. A
-// full queue (429) is tried once more after its Retry-After.
+// key it refuses (401/403) is said once and nothing more is worded or posted until the key changes.
+// A full queue (429) is tried once more after its Retry-After.
 import type { AnnouncePriority, Announcement } from '@furlanluka/gen-ui-workspace/protocol';
 import { createLogger } from '../log.js';
 
@@ -12,6 +13,9 @@ const MAX_ID = 200;
 const MAX_TEXT = 300;
 const MAX_RETRY_AFTER_MS = 60_000;
 const DEFAULT_RETRY_AFTER_MS = 5_000;
+// The page posts its session id each time it loads: one not posted again in this long belongs to a
+// tab long closed, so news stops going to it.
+export const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 
 // The body gen-ui's announce endpoint takes, as its own protocol types it.
 export type GenuiNews = Announcement;
@@ -21,6 +25,8 @@ export type PostVerdict =
 	| { kind: 'sent' }
 	// No such session, or announcements are off: nothing more goes to this session id.
 	| { kind: 'gone' }
+	// The key is refused: nothing more goes out until it changes.
+	| { kind: 'unauthorized'; status: number }
 	| { kind: 'retry'; afterMs: number }
 	| { kind: 'failed'; status: number };
 
@@ -44,6 +50,10 @@ export const readVerdict = (status: number, retryAfter: string | null): PostVerd
 		return { kind: 'gone' };
 	}
 
+	if (status === 401 || status === 403) {
+		return { kind: 'unauthorized', status };
+	}
+
 	if (status === 429) {
 		const seconds = Number(retryAfter);
 		const afterMs =
@@ -60,8 +70,8 @@ export const readVerdict = (status: number, retryAfter: string | null): PostVerd
 export interface AnnouncePoster {
 	// The page's current session id; a new one is posted to even after the last one was gone.
 	setSession: (sessionId: string) => void;
-	// Something posted now could land: the key is set and the session id is not one already gone.
-	// Asked before any wording is paid for.
+	// Something posted now could land: the key is set and not one refused, and the session id is
+	// recent and not one already gone. Asked before any wording is paid for.
 	isReady: () => boolean;
 	post: (news: GenuiNews) => Promise<PostVerdict | null>;
 }
@@ -72,6 +82,7 @@ interface CreateAnnouncePosterParams {
 	readKey: () => string | null;
 	fetchImpl?: (input: string, init: RequestInit) => Promise<Response>;
 	wait?: (ms: number) => Promise<void>;
+	now?: () => number;
 }
 
 export const createAnnouncePoster = ({
@@ -79,9 +90,26 @@ export const createAnnouncePoster = ({
 	readKey,
 	fetchImpl = (input, init) => fetch(input, init),
 	wait = (ms) => Bun.sleep(ms),
+	now = () => Date.now(),
 }: CreateAnnouncePosterParams): AnnouncePoster => {
-	let sessionId: string | null = null;
+	let session: { id: string; at: number } | null = null;
 	const gone = new Set<string>();
+	// The key the server refused: kept, never logged, only compared to the one read now.
+	let refusedKey: string | null = null;
+
+	const readTarget = (): { key: string; id: string } | null => {
+		const key = readKey();
+
+		if (session && now() - session.at >= SESSION_TTL_MS) {
+			session = null;
+		}
+
+		if (!key || key === refusedKey || !session || gone.has(session.id)) {
+			return null;
+		}
+
+		return { key, id: session.id };
+	};
 
 	const send = async (id: string, key: string, body: GenuiNews): Promise<PostVerdict> => {
 		try {
@@ -103,47 +131,54 @@ export const createAnnouncePoster = ({
 	return {
 		// The id opens the tab's workspace: it is never logged.
 		setSession: (next) => {
-			sessionId = next;
+			session = { id: next, at: now() };
 		},
-		isReady: () => Boolean(readKey() && sessionId && !gone.has(sessionId)),
+		isReady: () => readTarget() !== null,
 		post: async (news) => {
-			const key = readKey();
-			const id = sessionId;
+			const target = readTarget();
 
-			if (!key || !id || gone.has(id)) {
+			if (!target) {
 				return null;
 			}
 
 			const body = toAnnounceBody(news);
-			// The session it went to last: a retry may go to a newer one.
-			let sentTo = id;
-			let verdict = await send(id, key, body);
+			// Where it went last: a retry may go to a newer session, with a newer key.
+			let sentTo = target;
+			let verdict = await send(target.id, target.key, body);
 
 			if (verdict.kind === 'retry') {
 				await wait(verdict.afterMs);
 
 				// The wait can outlast the key (removed) or the session (a new tab posted its own): the
 				// news goes where they point now, or nowhere.
-				const keyNow = readKey();
-				const idNow = sessionId;
+				const targetNow = readTarget();
 
-				if (!keyNow || !idNow || gone.has(idNow)) {
+				if (!targetNow) {
 					return null;
 				}
 
-				sentTo = idNow;
-				verdict = await send(idNow, keyNow, body);
+				sentTo = targetNow;
+				verdict = await send(targetNow.id, targetNow.key, body);
 			}
 
 			if (verdict.kind === 'sent') {
 				log.info('announce posted', { news: body.id, priority: body.priority });
 			} else if (verdict.kind === 'gone') {
-				gone.add(sentTo);
+				gone.add(sentTo.id);
 				// The text is the developer's session's; only the news id and the status are logged.
 				log.warn('announce refused: no such session, or announcements are off there', {
 					status: 404,
 					news: body.id,
 				});
+			} else if (verdict.kind === 'unauthorized') {
+				refusedKey = sentTo.key;
+				log.warn(
+					'announce refused: the announce key is not accepted; nothing more until it changes',
+					{
+						status: verdict.status,
+						news: body.id,
+					},
+				);
 			} else if (verdict.kind === 'failed') {
 				log.warn('announce failed', { status: verdict.status, news: body.id });
 			} else if (verdict.kind === 'retry') {

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 import type { Announce, SessionEvent } from '../announce/announce.js';
-import type { Input, Stamped, State } from '../shared/protocol.js';
-import { createInitialState } from '../state/reducer.js';
+import type { Input, Stamped, State, WorktreeInfo } from '../shared/protocol.js';
+import { createInitialState, createSession } from '../state/reducer.js';
 import type { AnnouncePoster, GenuiNews } from './announce-post.js';
 import { readTurnNews, startAnnounceFeed, toNews, withSessionName } from './announce-feed.js';
 
-const stampedOf = (input: Input, seq = 7): Stamped => ({ seq, at: 0, id: `i${seq}`, input });
+const stampedOf = (input: Input, seq = 7): Stamped => ({
+	seq,
+	at: 0,
+	id: `i${seq}`,
+	input,
+});
 
 const turnEnded = (ref: string, text: string, turnId?: string): Input => ({
 	type: 'turn_ended',
@@ -15,40 +20,86 @@ const turnEnded = (ref: string, text: string, turnId?: string): Input => ({
 	...(turnId ? { turnId } : {}),
 });
 
+const worktree = (ref: string): WorktreeInfo => ({
+	ref,
+	label: ref,
+	branch: '',
+	cwd: '/w',
+	dirs: [],
+	isPinned: false,
+});
+
+const REFS = ['store-front/main', 'vm1:store-front/main', 'store-front/main#2', 'setup'];
+
 const stateWith = (names: Record<string, string> = {}): State => ({
 	...createInitialState(),
+	sessions: Object.fromEntries(REFS.map((ref) => [ref, createSession(worktree(ref))])),
 	names,
 });
 
+// The state before the turn's end: a send in flight, its words the last request.
+const answering = (state: State, ref: string, asked = 'push it'): State => {
+	const session = state.sessions[ref];
+
+	return session
+		? {
+				...state,
+				sessions: {
+					...state.sessions,
+					[ref]: {
+						...session,
+						currentSendId: 's1',
+						requests: [{ text: asked, at: 0 }],
+					},
+				},
+			}
+		: state;
+};
+
+const read = (
+	stamped: Stamped,
+	state: State,
+	before = answering(state, stamped.input.type === 'turn_ended' ? stamped.input.ref : ''),
+) => readTurnNews({ stamped, before, state, boot: 'b1' });
+
 describe('readTurnNews', () => {
-	it('a turn ended → news named after the session, one id per turn', () =>
+	it('a turn that answered a send → news named after the session, one id per turn, what was asked', () =>
 		expect(
-			readTurnNews(
+			read(
 				stampedOf(turnEnded('store-front/main', 'Done.')),
 				stateWith({ 'store-front/main': 'Store' }),
-				'b1',
 			),
 		).toEqual({
 			ref: 'store-front/main',
 			id: 'turn:b1:store-front/main:i7',
 			label: 'Store',
 			text: 'Done.',
+			asked: 'push it',
 		}));
 
 	it("a remote turn's id → its own turn id, so a reconnect reports it once", () =>
 		expect(
-			readTurnNews(stampedOf(turnEnded('vm1:store-front/main', 'Done.', 'tu-1')), stateWith(), 'b1')
-				?.id,
+			read(stampedOf(turnEnded('vm1:store-front/main', 'Done.', 'tu-1')), stateWith())?.id,
 		).toBe('turn:b1:vm1:store-front/main:tu-1'));
 
 	it('a setup session, an empty reply, another input → not news', () => {
-		expect(readTurnNews(stampedOf(turnEnded('setup', 'Done.')), stateWith(), 'b1')).toBeNull();
+		expect(read(stampedOf(turnEnded('setup', 'Done.')), stateWith())).toBeNull();
+		expect(read(stampedOf(turnEnded('store-front/main', '  ')), stateWith())).toBeNull();
 		expect(
-			readTurnNews(stampedOf(turnEnded('store-front/main', '  ')), stateWith(), 'b1'),
+			read(stampedOf({ type: 'turn_started', ref: 'store-front/main' }), stateWith()),
 		).toBeNull();
-		expect(
-			readTurnNews(stampedOf({ type: 'turn_started', ref: 'store-front/main' }), stateWith(), 'b1'),
-		).toBeNull();
+	});
+
+	it('a turn that answered no send (self-started, or cut off) → not news, unless it wrote its own line', () => {
+		const state = stateWith();
+		const idle = (text: string) =>
+			read(stampedOf(turnEnded('store-front/main', text)), state, state);
+
+		expect(idle('The background build finished.')).toBeNull();
+		expect(idle('<spoken>The background build finished.</spoken>')).toMatchObject({
+			ref: 'store-front/main',
+			asked: null,
+		});
 	});
 });
 
@@ -60,7 +111,13 @@ describe('withSessionName', () => {
 });
 
 describe('toNews', () => {
-	const turn = { ref: 'store-front/main#2', id: 'turn:x', label: 'Fix the cart', text: '…' };
+	const turn = {
+		ref: 'store-front/main#2',
+		id: 'turn:x',
+		label: 'Fix the cart',
+		text: '…',
+		asked: null,
+	};
 
 	it("a task's turn → opens the task view; high → urgent", () =>
 		expect(toNews(turn, { text: 'asks: merge?', priority: 'high' })).toEqual({
@@ -112,6 +169,7 @@ describe('startAnnounceFeed', () => {
 
 				return () => undefined;
 			},
+			initialState: answering(stateWith(), 'store-front/main'),
 			announce,
 			poster,
 			isOn: () => isOn,
@@ -129,7 +187,16 @@ describe('startAnnounceFeed', () => {
 	it('a turn ended with a line to say → worded, then posted', async () => {
 		const { events, posted } = await run(true, 'Store front pushed it.');
 
-		expect(events.map((event) => event.kind)).toEqual(['turn_ended']);
+		expect(events).toEqual([
+			{
+				kind: 'turn_ended',
+				label: 'store-front/main',
+				text: 'Pushed it. Anything else?',
+				asked: 'push it',
+				isFocused: false,
+				isReportPromised: false,
+			},
+		]);
 		expect(posted).toEqual([
 			{
 				id: 'turn:b1:store-front/main:i7',
@@ -144,14 +211,18 @@ describe('startAnnounceFeed', () => {
 		expect((await run(true, null)).posted).toEqual([]));
 
 	it('nowhere to post (no session id yet, or it is gone) → not worded: no model call spent', async () => {
-		const { events, posted } = await run(true, 'Store front pushed it.', { isReady: false });
+		const { events, posted } = await run(true, 'Store front pushed it.', {
+			isReady: false,
+		});
 
 		expect(events).toEqual([]);
 		expect(posted).toEqual([]);
 	});
 
 	it('the narrator throws or times out → nothing posted, and the feed keeps going', async () => {
-		const { events, posted } = await run(true, 'Store front pushed it.', { rejects: true });
+		const { events, posted } = await run(true, 'Store front pushed it.', {
+			rejects: true,
+		});
 
 		expect(events.length).toBe(1);
 		expect(posted).toEqual([]);

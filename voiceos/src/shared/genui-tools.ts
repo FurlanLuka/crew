@@ -22,11 +22,31 @@ export const SIDE = { size: 'narrow', slot: SIDE_SLOT } as const;
 
 // Crew's news ids name the session they are about, so the tab can tell a toast's session is already
 // open: `turn:<boot>:<ref>:<turn>`. A ref may carry its machine (`vm1:store-front/main`).
-export const newsIdOf = (boot: string, ref: string, turn: string): string =>
-	`turn:${boot}:${ref}:${turn}`;
+// The session server takes an id of at most 200 characters: a ref too long for that is named by its
+// hash (`~<hex>`), which still keeps one id per turn, and reads back as no ref, so its toast shows.
+const MAX_NEWS_ID = 200;
+const HASHED_REF_MARK = '~';
+
+// FNV-1a: this runs in the browser too, and an id needs no cryptographic hash.
+const hashOf = (text: string): string => {
+	let hash = 0x811c9dc5;
+
+	for (let index = 0; index < text.length; index += 1) {
+		hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+	}
+
+	return (hash >>> 0).toString(16).padStart(8, '0');
+};
+
+export const newsIdOf = (boot: string, ref: string, turn: string): string => {
+	const id = `turn:${boot}:${ref}:${turn}`;
+
+	return id.length <= MAX_NEWS_ID ? id : `turn:${boot}:${HASHED_REF_MARK}${hashOf(ref)}:${turn}`;
+};
 
 export const refOfNewsId = (id: string): string | null => {
 	const parts = id.split(':');
+	const ref = parts.slice(2, -1).join(':');
 
-	return parts[0] === 'turn' && parts.length >= 4 ? parts.slice(2, -1).join(':') : null;
+	return parts[0] === 'turn' && parts.length >= 4 && !ref.startsWith(HASHED_REF_MARK) ? ref : null;
 };

@@ -143,6 +143,7 @@ let announcer = {
 
 startAnnounceFeed({
 	subscribe: (listener) => store.subscribe(listener),
+	initialState: store.state,
 	announce: (event) => {
 		const apiKey = keys.current.anthropic;
 
