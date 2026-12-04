@@ -42,10 +42,10 @@ func SettableKeyNames() []string {
 	return append(append([]string{}, KeyNames...), OptionalKeyNames...)
 }
 
-// keyEnv is what Voice OS also accepts in its own environment, per key.
+// keyEnv is what Voice OS also accepts in its own environment, per key. Voice OS reads the Anthropic
+// key from its file alone, so it has no entry.
 var keyEnv = map[string][]string{
-	"anthropic": {"VOICEOS_ANTHROPIC_API_KEY"},
-	"soniox":    {"SONIOX_API_KEY"},
+	"soniox": {"SONIOX_API_KEY"},
 }
 
 var keyUse = map[string]string{

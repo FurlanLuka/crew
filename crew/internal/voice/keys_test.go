@@ -15,7 +15,6 @@ func isolateKeys(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("VOICEOS_KEYS_DIR", filepath.Join(dir, "keys"))
-	t.Setenv("VOICEOS_ANTHROPIC_API_KEY", "")
 	t.Setenv("SONIOX_API_KEY", "")
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	savedDir := config.ConfigDir
@@ -105,6 +104,9 @@ func TestKeys_AnthropicIsSettableButNeverMissing(t *testing.T) {
 	}
 	if err := SaveKey("anthropic", "sk-test"); err != nil {
 		t.Errorf("save anthropic: %v", err)
+	}	// Voice OS reads anthropic.key alone: an env name here would promise what nothing reads.
+	if names, ok := keyEnv["anthropic"]; ok {
+		t.Errorf("anthropic has env names %v", names)
 	}
 }
 
