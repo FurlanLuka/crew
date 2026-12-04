@@ -840,6 +840,28 @@ describe('turn_ended', () => {
 		expect(ended('All 40 pass.').sessions['store/main']?.needsUser).toBeNull();
 	});
 
+	it('no tag, a reply to a send that closes on a question → it waits on the developer for that question', () => {
+		expect(
+			ended('All 40 pass.\n\nThe branch is ready. Should I push it?').sessions['store/main']
+				?.needsUser,
+		).toEqual({ text: 'Should I push it?', at: 1001 });
+		expect(
+			ended('<spoken>Tests pass.</spoken> Should I push it?').sessions['store/main']?.needsUser,
+		).toBeNull();
+	});
+
+	it('no tag, a turn the session started itself that closes on a question → nothing new waits', () => {
+		const selfStarted = run(
+			[
+				{ type: 'turn_started', ref: 'store/main' },
+				{ type: 'turn_ended', ref: 'store/main', costUsd: 0, text: 'Build done. Deploy it?' },
+			],
+			idleSession(),
+		).state;
+
+		expect(selfStarted.sessions['store/main']?.needsUser).toBeNull();
+	});
+
 	it('needs the developer, then words sent to it → the flag clears', () => {
 		const waiting = ended('<spoken asks>Ship it?</spoken>');
 		const sent = run([{ type: 'send', ref: 'store/main', text: 'yes' }], waiting).state;
