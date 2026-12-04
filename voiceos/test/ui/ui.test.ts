@@ -3675,6 +3675,13 @@ describe('attaching files', () => {
 
 	it('Enter while a file uploads, then another session on screen → nothing sent, the words stay in their own box', async () => {
 		const OTHER = 'checkout-api/main';
+
+		// Another session with its own box: active and quiet, whatever earlier tests left.
+		if (!store.state.active.includes(OTHER)) {
+			store.dispatch({ type: 'activate', ref: OTHER });
+		}
+
+		await ensureIdle(OTHER);
 		const { context, page } = await openSession();
 		const release = Promise.withResolvers<void>();
 
