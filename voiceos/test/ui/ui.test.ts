@@ -25,7 +25,9 @@ import { isActive } from '../../src/shared/active.js';
 import type { TaskInfo, TaskStatus } from '../../src/shared/tasks.js';
 import { Store } from '../../src/state/store.js';
 import { createFakeCrew } from '../support/fake-crew.js';
-import { createTestVoiceInput } from './page-server.js';
+import { createTestVoiceInput, startPageServer } from './page-server.js';
+import { API } from './os-seed.js';
+import { h, useFreshServer } from './voice-os-harness.js';
 
 const TOKEN = 'b'.repeat(64);
 // The dev logs dialog's follow pace in these tests (window.voiceosLogFollowMs).
@@ -72,6 +74,15 @@ const waitUntil = async (check: () => boolean, timeoutMs = 5000): Promise<void> 
 		await Bun.sleep(20);
 	}
 };
+
+// Two animation frames: a scroll or a layout the page reacts to has been handled.
+const nextFrames = (page: Page): Promise<void> =>
+	page.evaluate(
+		() =>
+			new Promise<void>((resolve) => {
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+			}),
+	);
 
 const ensureIdle = async (ref: string): Promise<void> => {
 	// Earlier tests leave sessions in any state: bring this one to a quiet idle.
@@ -1245,7 +1256,11 @@ describe('voice os ui', () => {
 		expect(await page.locator('footer textarea').inputValue()).toBe('');
 
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
-		await Bun.sleep(200);
+		await page.waitForFunction(
+			() =>
+				document.querySelector('footer textarea')?.getAttribute('placeholder') ===
+				'Message store-front/main…',
+		);
 		expect(await page.locator('footer textarea').inputValue()).toBe('');
 		await context.close();
 	}, 20_000);
@@ -1672,10 +1687,10 @@ describe('voice os ui', () => {
 			element.scrollTop = 0;
 		});
 		// The scroll event lands a frame later, as it does for a hand on the wheel.
-		await Bun.sleep(100);
+		await nextFrames(page);
 		store.dispatch({ type: 'assistant_text', ref: 'store-front/main', text: 'while reading' });
 		await stream.getByText('while reading').waitFor({ timeout: 5000 });
-		await Bun.sleep(100);
+		await nextFrames(page);
 
 		expect(await stream.evaluate((element) => element.scrollTop)).toBe(0);
 		expect(await distanceFromEnd()).toBeGreaterThan(100);
@@ -2951,38 +2966,6 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it("crew's server stops under an open page → the banner says how to start it; it reconnects, gets a fresh snapshot, clicks reach the new server", async () => {
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		const { context, page } = await signIn();
-		const previousPort = gateway.port;
-		gateway.stop();
-		const banner = page.locator('.conn', { hasText: "crew's server stopped" });
-		await banner.waitFor({ timeout: 5000 });
-		expect(await banner.innerText()).toContain('run crew in a terminal');
-
-		store.dispatch({
-			type: 'rename_session',
-			ref: 'checkout-api/main',
-			name: 'retry backoff after restart',
-		});
-		gateway = startServer(previousPort);
-		await page.getByText('retry backoff after restart').first().waitFor({ timeout: 15_000 });
-		await banner.waitFor({ state: 'detached', timeout: 5000 });
-
-		const before = received.length;
-		await page.locator('.ws-home-row[data-ref="checkout-api/main"] .ws-home-open').click();
-		await waitUntil(() =>
-			received
-				.slice(before)
-				.some(
-					(entry) => entry.message.type === 'action' && entry.message.action.type === 'switch_view',
-				),
-		);
-		// The store is shared: later tests read this session by its ref.
-		store.dispatch({ type: 'rename_session', ref: 'checkout-api/main', name: '' });
-		await context.close();
-	}, 40_000);
-
 	it('a deep link reloads onto its screen: /voice/settings and /voice/session/<ref> switch the view', async () => {
 		const { context, page } = await signIn();
 		await page.goto(`http://localhost:${gateway.port}/voice/settings`);
@@ -3220,31 +3203,6 @@ describe('active', () => {
 		await context.close();
 	}, 20_000);
 
-	it('an inactive session → its history, no input box; Activate in its header starts it; Deactivate takes it back', async () => {
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
-		const { context, page } = await signIn();
-		const input = page.getByLabel('Type a message');
-		await page.locator('.vo-head .m', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
-
-		// The earlier tests' lines stay readable: inactive is browsable, only not driven.
-		expect(await page.locator('.vo-stream .line').count()).toBeGreaterThan(0);
-		expect(await input.count()).toBe(0);
-		await page
-			.locator('.vo-bar')
-			.getByText("checkout-api/main isn't active")
-			.waitFor({ timeout: 5000 });
-
-		await page.locator('.vo-head').getByRole('button', { name: 'Activate', exact: true }).click();
-		await waitUntil(() => isActive(store.state, 'checkout-api/main'));
-		await input.waitFor({ timeout: 5000 });
-
-		await page.locator('.vo-head').getByRole('button', { name: 'Deactivate' }).click();
-		await waitUntil(() => !isActive(store.state, 'checkout-api/main'));
-		await input.waitFor({ state: 'detached', timeout: 5000 });
-		expect(store.state.sessions['checkout-api/main']?.status).toBe('stopped');
-		await context.close();
-	}, 20_000);
-
 	it("an inactive session's bar → the paperclip sits beside Activate, not mid-bar", async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
 		const { context, page } = await signIn();
@@ -3436,8 +3394,16 @@ describe('layout', () => {
 
 		expect(sizes).toMatchObject({ pageScrolls: false, streamScrolls: true, barBottom: 900 });
 		await page.locator('.vo-stream').hover();
+		const scrolledFrom = await page.evaluate(
+			() => (document.querySelector('.vo-stream') as HTMLElement).scrollTop,
+		);
 		await page.mouse.wheel(0, -2000);
-		await Bun.sleep(200);
+		// The wheel moved the history: whatever moves with it has moved by now.
+		await page.waitForFunction(
+			(from) => (document.querySelector('.vo-stream') as HTMLElement).scrollTop < from,
+			scrolledFrom,
+		);
+		await nextFrames(page);
 		expect(
 			await page.evaluate(() =>
 				Math.round((document.querySelector('.vo-head') as HTMLElement).getBoundingClientRect().top),
@@ -5255,6 +5221,76 @@ describe('workstreams', () => {
 		await page.getByRole('button', { name: 'Back' }).click();
 		await waitUntil(() => store.state.view.kind === 'session' && store.state.view.ref === MAIN);
 		await page.locator('.vo.phone.is-task').waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	}, 20_000);
+});
+
+// Tests that change what every later test would read (the server itself, a session's activation),
+// each on its own seeded server.
+describe('on a fresh server', () => {
+	useFreshServer('test');
+
+	const signInFresh = async (): Promise<SignedInTab> => {
+		const context = await browser.newContext({ permissions: ['microphone'] });
+		const page = await context.newPage();
+		watchErrors(page);
+		await page.goto(h.server.loginUrl());
+		await page.goto(h.server.url('/voice'));
+		await page.waitForSelector('.vo-top');
+
+		return { context, page };
+	};
+
+	it("crew's server stops under an open page → the banner says how to start it; it reconnects, gets a fresh snapshot, clicks reach the new server", async () => {
+		const { store: fresh, gateway: first } = h.server;
+		fresh.dispatch({ type: 'switch_view', view: { kind: 'active' } });
+		const { context, page } = await signInFresh();
+		const port = first.port;
+		first.stop();
+		const banner = page.locator('.conn', { hasText: "crew's server stopped" });
+		await banner.waitFor({ timeout: 5000 });
+		expect(await banner.innerText()).toContain('run crew in a terminal');
+
+		fresh.dispatch({ type: 'rename_session', ref: API, name: 'retry backoff after restart' });
+		const restarted = startPageServer({ store: fresh, port, remotes: ['vm1'] });
+
+		try {
+			await page.getByText('retry backoff after restart').first().waitFor({ timeout: 15_000 });
+			await banner.waitFor({ state: 'detached', timeout: 5000 });
+			await page.locator(`.ws-home-row[data-ref="${API}"] .ws-home-open`).click();
+			await waitUntil(() =>
+				restarted.received.some(
+					(entry) => entry.message.type === 'action' && entry.message.action.type === 'switch_view',
+				),
+			);
+		} finally {
+			await context.close();
+			restarted.stop();
+		}
+	}, 40_000);
+
+	it('an inactive session → its history, no input box; Activate in its header starts it; Deactivate takes it back', async () => {
+		const { store: fresh } = h.server;
+		fresh.dispatch({ type: 'deactivate', ref: API });
+		await waitUntil(() => !isActive(fresh.state, API));
+		fresh.dispatch({ type: 'switch_view', view: { kind: 'session', ref: API } });
+		const { context, page } = await signInFresh();
+		const input = page.getByLabel('Type a message');
+		await page.locator('.vo-head .m', { hasText: API }).waitFor({ timeout: 5000 });
+
+		// Its history stays readable: inactive is browsable, only not driven.
+		expect(await page.locator('.vo-stream .line').count()).toBeGreaterThan(0);
+		expect(await input.count()).toBe(0);
+		await page.locator('.vo-bar').getByText(`${API} isn't active`).waitFor({ timeout: 5000 });
+
+		await page.locator('.vo-head').getByRole('button', { name: 'Activate', exact: true }).click();
+		await waitUntil(() => isActive(fresh.state, API));
+		await input.waitFor({ timeout: 5000 });
+
+		await page.locator('.vo-head').getByRole('button', { name: 'Deactivate' }).click();
+		await waitUntil(() => !isActive(fresh.state, API));
+		await input.waitFor({ state: 'detached', timeout: 5000 });
+		expect(fresh.state.sessions[API]?.status).toBe('stopped');
 		await context.close();
 	}, 20_000);
 });

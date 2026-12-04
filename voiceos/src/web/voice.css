@@ -861,6 +861,8 @@
 	padding: 18px 24px;
 	font: 14.5px / 1.5 var(--sys);
 	color: #d8dee9;
+	/* useStickToBottom keeps it at its end: the browser's own anchoring moved it up mid-burst. */
+	overflow-anchor: none;
 }
 .line {
 	white-space: pre-wrap;
