@@ -84,9 +84,14 @@ const useWorkspaceFor = (
 	return workspace;
 };
 
-// Voice OS posts news for the tab's session: it is told the id whenever it changes, and again when
-// crew's stream comes back (crew's server may have restarted and forgotten it). Only a post it took
-// counts as told; one refused or lost is tried again, a little later each time.
+// Voice OS forgets an id not posted for two hours (SESSION_TTL_MS): a tab left open says it again
+// well inside that.
+const REPOST_MS = 30 * 60 * 1000;
+
+// Voice OS posts news for the tab's session: it is told the id whenever it changes, again when
+// crew's stream comes back (crew's server may have restarted and forgotten it), every half hour and
+// when the tab is looked at again. Only a post it took counts as told; one refused or lost is tried
+// again, a little later each time.
 const SessionIdPost = () => {
 	const genui = useSessionClient();
 	const { connection } = useWorkspace();
@@ -96,12 +101,33 @@ const SessionIdPost = () => {
 	const sessionId = connection === 'open' ? genui.sessionId : null;
 	const told = useRef<string | null>(null);
 	const [attempt, setAttempt] = useState(0);
+	const [round, setRound] = useState(0);
 
 	useEffect(() => {
 		if (crewStatus !== 'open') {
 			told.current = null;
 		}
 	}, [crewStatus]);
+
+	useEffect(() => {
+		const tellAgain = () => {
+			told.current = null;
+			setRound((count) => count + 1);
+		};
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') {
+				tellAgain();
+			}
+		};
+		const timer = setInterval(tellAgain, REPOST_MS);
+
+		document.addEventListener('visibilitychange', onVisible);
+
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', onVisible);
+		};
+	}, []);
 
 	useEffect(() => {
 		if (crewStatus !== 'open' || !sessionId || sessionId === told.current) {
@@ -128,7 +154,7 @@ const SessionIdPost = () => {
 			isAlive = false;
 			clearTimeout(timer);
 		};
-	}, [crewStatus, sessionId, osClient, attempt]);
+	}, [crewStatus, sessionId, osClient, attempt, round]);
 
 	return null;
 };

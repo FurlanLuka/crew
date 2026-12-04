@@ -13,8 +13,8 @@ const MAX_ID = 200;
 const MAX_TEXT = 300;
 const MAX_RETRY_AFTER_MS = 60_000;
 const DEFAULT_RETRY_AFTER_MS = 5_000;
-// The page posts its session id each time it loads: one not posted again in this long belongs to a
-// tab long closed, so news stops going to it.
+// The page posts its session id when it loads, every half hour and when it is looked at again: one
+// not posted again in this long belongs to a tab long closed, so news stops going to it.
 export const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 
 // The body gen-ui's announce endpoint takes, as its own protocol types it.

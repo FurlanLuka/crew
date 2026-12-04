@@ -229,6 +229,42 @@ describe('the big card', () => {
 		await context.close();
 	});
 
+	it('the tab looked at again → the session id told again, so news keeps coming to an open tab', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+
+		const id = await sessionIdOf(page);
+
+		await waitUntil(() => h.server.genuiSessions.includes(id));
+
+		const before = h.server.genuiSessions.length;
+
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await waitUntil(() => h.server.genuiSessions.length > before, 5000);
+		expect(h.server.genuiSessions.at(-1)).toBe(id);
+		await context.close();
+	});
+
+	it('a tab left open half an hour → the session id told again, well inside the two hours Voice OS keeps it', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`, undefined, h.server, (tab) =>
+			tab.clock.install(),
+		);
+
+		await waitForTitle(page, FRONT);
+
+		const id = await sessionIdOf(page);
+
+		await waitUntil(() => h.server.genuiSessions.includes(id));
+
+		const before = h.server.genuiSessions.length;
+
+		await page.clock.runFor('30:01');
+		await waitUntil(() => h.server.genuiSessions.length > before, 5000);
+		expect(h.server.genuiSessions.at(-1)).toBe(id);
+		await context.close();
+	});
+
 	it('⌘Z in the message box undoes typing there, never goes back', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
