@@ -25,7 +25,7 @@ import {
 	toSessionPaneData,
 	viewOf,
 } from './session-tools.js';
-import { devServers, describeServers, runsView, serversActions } from './side-tools.js';
+import { devServers, describeServers, runsView, serversActions, toolsView } from './side-tools.js';
 import {
 	byId,
 	click,
@@ -73,5 +73,17 @@ describe('the dev servers view', () => {
 		expect(
 			ids(runsView.actions({ ...ctx, fields: { ref: 'a/main', id: 't1', other: true } })),
 		).toEqual([]);
+	});
+});
+
+describe('the tools view', () => {
+	it('a saved tool’s Run asks for a yes first: it starts a task', () => {
+		const [run] = toolsView.actions({
+			data: { tools: [{ id: 'seed', name: 'Seed demo data', prompt: 'Seed it.' }] },
+			fields: { workstream: 'store-front/main' },
+			self: toolsView,
+		} as never);
+
+		expect(run && run.confirm).toBe('Run Seed demo data? It starts as its own task.');
 	});
 });

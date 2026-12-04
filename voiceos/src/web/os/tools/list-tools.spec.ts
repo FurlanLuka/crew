@@ -73,6 +73,15 @@ describe('the lists', () => {
 		expect(byId(actions, 'open:task:store-front/main#2')).toMatchObject({ tool: TOOL.task });
 	});
 
+	it('needs you in play → a link to another session or task still opens through it', async () => {
+		const { api } = fakeApi(OVERVIEW_READS);
+		const data = await needsYou.load({ fields: {}, api });
+		const actions = ids(needsYou.actions({ data, fields: {} }));
+
+		expect(actions).toContain('open_session');
+		expect(actions).toContain('open_task');
+	});
+
 	it('a name → every session or open task holding it, any case, ref included', () => {
 		expect(findSessions(overview(), 'STORE').map((each) => each.ref)).toEqual([
 			'store-front/main',

@@ -89,12 +89,9 @@ describe('asks', () => {
 			h.server.store.dispatch({ type: 'answer_command', askId: 'ask-race', isApproved: false });
 			await route.continue();
 		});
+		// The sheet is the confirmation: its button answers, nothing asks again.
 		await confirm.getByRole('button', { name: 'Clear' }).click();
-		// A held command asks for a yes first, clicked or said.
-		await page
-			.getByRole('alertdialog', { name: 'Confirm' })
-			.getByRole('button', { name: 'Yes' })
-			.click();
+		expect(await page.getByRole('alertdialog', { name: 'Confirm' }).count()).toBe(0);
 		await page.locator('.os-toast', { hasText: 'already answered' }).waitFor({ timeout: 5000 });
 		await confirm.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
@@ -212,6 +209,21 @@ describe('asks', () => {
 		expect(await page.locator('.os-turn', { hasText: 'changed before your click' }).count()).toBe(
 			0,
 		);
+		await context.close();
+	});
+
+	it('a confirmation takes the focus, and Esc cancels it', async () => {
+		const { context, page } = await open(`/os/session/${API}%231`);
+
+		await waitForTitle(page, 'Order export CSV');
+		await bigCard(page).getByRole('button', { name: 'Close task' }).click();
+		const confirm = page.getByRole('alertdialog', { name: 'Confirm' });
+
+		await confirm.getByRole('button', { name: 'Cancel' }).waitFor({ timeout: 5000 });
+		await page.waitForFunction(() => document.activeElement?.classList.contains('os-confirm-no'));
+		await page.keyboard.press('Escape');
+		await confirm.waitFor({ state: 'detached', timeout: 5000 });
+		expect(h.server.effects.includes('crew_task')).toBe(false);
 		await context.close();
 	});
 

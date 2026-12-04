@@ -85,6 +85,27 @@ export const markShown = (id: string): string => `${SHOWN_MARK}${id}`;
 export const isShownElse = (shown: string | undefined, bound: string): MutationResult | null =>
 	shown?.startsWith(SHOWN_MARK) && shown.slice(SHOWN_MARK.length) !== bound ? CHANGED : null;
 
+const isClicked = (shown: string | undefined): boolean => shown?.startsWith(SHOWN_MARK) === true;
+
+// A rule kept for good, or a secret copied out, is the developer's click on the page: words heard
+// wrong must never do either. Allow once, a plan's approval and a denial stay sayable.
+export const needsClick = (fields: {
+	kind: string;
+	decision?: string | undefined;
+	isApproved?: boolean | undefined;
+	shown?: string | undefined;
+}): MutationResult | null =>
+	!isClicked(fields.shown) &&
+	(fields.decision === 'always' || (fields.kind === 'secret' && fields.isApproved === true))
+		? {
+				status: 'conflict',
+				speech:
+					fields.kind === 'secret'
+						? 'Copying a secret needs a click on the page.'
+						: 'Always allow needs a click on the page.',
+			}
+		: null;
+
 const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 // The reason a refusal carries: a verbatim param copies the request whole, so "Deny." alone would
@@ -140,6 +161,7 @@ export const answerAsk = defineMutation({
 	}),
 	run: async ({ fields, api }) => {
 		const refusal =
+			needsClick(fields) ??
 			isShownElse(fields.shown, fields.askId) ??
 			isShownElse(fields.shownQuestion, fields.question ?? '') ??
 			(await refuseQuestion(api, fields));

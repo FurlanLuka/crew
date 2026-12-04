@@ -169,6 +169,8 @@ export const needsYou = defineCollection({
 		open: openNeed,
 		placement: 'new',
 	},
+	// A deep link lands through the pane in play, which may be this one (opening.ts).
+	actions: () => openByRefActions(),
 	component: NeedsCard,
 });
 
