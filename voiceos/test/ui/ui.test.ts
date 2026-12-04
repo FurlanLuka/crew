@@ -3673,7 +3673,7 @@ describe('attaching files', () => {
 		await context.close();
 	}, 20_000);
 
-	it("Enter while a file uploads, then another session on screen → nothing sent, the words stay in their own box", async () => {
+	it('Enter while a file uploads, then another session on screen → nothing sent, the words stay in their own box', async () => {
 		const OTHER = 'checkout-api/main';
 		const { context, page } = await openSession();
 		const release = Promise.withResolvers<void>();

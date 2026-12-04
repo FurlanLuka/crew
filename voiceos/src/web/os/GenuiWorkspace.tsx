@@ -114,11 +114,13 @@ const SessionIdPost = () => {
 			told.current = null;
 			setRound((count) => count + 1);
 		};
+
 		const onVisible = () => {
 			if (document.visibilityState === 'visible') {
 				tellAgain();
 			}
 		};
+
 		const timer = setInterval(tellAgain, REPOST_MS);
 
 		document.addEventListener('visibilitychange', onVisible);

@@ -228,9 +228,7 @@ describe('dictation in the box', () => {
 		const unsubscribe = h.server.store.subscribe((_stamped, state) => {
 			if (state.sessions[SIGNALS]?.queue.some((queued) => queued.text === words)) {
 				unsubscribe();
-				queueMicrotask(() =>
-					h.server.store.dispatch({ type: 'promote_all_queued', ref: SIGNALS }),
-				);
+				queueMicrotask(() => h.server.store.dispatch({ type: 'promote_all_queued', ref: SIGNALS }));
 			}
 		});
 
