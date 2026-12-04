@@ -41,6 +41,12 @@ export const API_ERROR_CODES = [
 	'TOOL_NOT_FOUND',
 	'SERVER_NOT_FOUND',
 	'NAME_TAKEN',
+	// A rename to the name the session already has: nothing would change.
+	'NAME_UNCHANGED',
+	// An interrupt for a session that is not working on anything.
+	'NOT_RUNNING',
+	// A mode for a session whose mode never changes (a setup session stays in Auto).
+	'MODE_FIXED',
 	'CREW_FAILED',
 	'UNAVAILABLE',
 	// The Voice OS tab's generative-ui browser key is not set (crew server keys set genui).

@@ -14,7 +14,9 @@ const FLUSH_MS = 100;
 // A comment line this often keeps proxies from closing a quiet stream, and checks a phone's key.
 const HEARTBEAT_MS = 15_000;
 const MAX_STREAMS = 32;
-// Per caller (a phone, or the main token): one device's tabs never take every stream.
+// Per caller (a phone, or the main token): one device's tabs never take every stream. Past it the
+// caller's oldest stream is ended for the new one: a phone that lost its network leaves its streams
+// half open, and refusing would lock it out until they time out.
 const MAX_STREAMS_PER_CALLER = 8;
 // What a stream may hold unread before it counts as gone: a client that stopped reading.
 const MAX_QUEUED_BYTES = 256 * 1024;
@@ -57,7 +59,8 @@ interface OpenStreamParams {
 }
 
 interface EventHub {
-	// null: as many streams are open as the hub takes, in all or for this caller.
+	// null: as many streams are open as the hub takes. A caller past its own cap has its oldest
+	// stream ended instead.
 	open: (params: OpenStreamParams) => Response | null;
 	count: () => number;
 	// Ends the streams of callers no longer allowed (a phone removed): run when phones.json is read.
@@ -123,12 +126,19 @@ export const createEventHub = (options: CreateEventHubOptions): EventHub => {
 
 	const open = ({ request, caller, server }: OpenStreamParams): Response | null => {
 		const key = callerKey(caller);
-		const ofCaller = [...streams].filter((stream) => callerKey(stream.caller) === key).length;
+		// In the order they opened: a Set keeps insertion order.
+		const ofCaller = [...streams].filter((stream) => callerKey(stream.caller) === key);
+		const evicted = ofCaller.slice(
+			0,
+			Math.max(0, ofCaller.length - (options.maxStreamsPerCaller ?? MAX_STREAMS_PER_CALLER) + 1),
+		);
 
-		if (
-			streams.size >= (options.maxStreams ?? MAX_STREAMS) ||
-			ofCaller >= (options.maxStreamsPerCaller ?? MAX_STREAMS_PER_CALLER)
-		) {
+		for (const stream of evicted) {
+			log.info('event stream replaced by a newer one', { phone: caller.phoneId });
+			stream.end();
+		}
+
+		if (streams.size >= (options.maxStreams ?? MAX_STREAMS)) {
 			return null;
 		}
 

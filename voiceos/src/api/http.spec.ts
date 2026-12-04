@@ -238,6 +238,16 @@ const expectAccepted = async (response: Response) => {
 	expect(acceptedSchema.parse(await response.json())).toEqual({ ok: true });
 };
 
+// Polls until the condition holds, for what the server settles on its own time (a stream it notices
+// closed); a fixed sleep would be either slow or flaky.
+const until = async (condition: () => boolean, timeoutMs = 2000): Promise<void> => {
+	const deadline = Date.now() + timeoutMs;
+
+	while (!condition() && Date.now() < deadline) {
+		await Bun.sleep(2);
+	}
+};
+
 const sessionPath = (ref: string, action: string) => `sessions/${path(ref)}/${action}`;
 
 const question = (id: string): PendingAsk => ({
@@ -327,6 +337,57 @@ describe('auth', () => {
 			403,
 			'ORIGIN_NOT_ALLOWED',
 		);
+	});
+
+	it('a cookie DELETE from another origin → 403, the queue unchanged', async () => {
+		const booted = boot();
+
+		await post(booted, sessionPath(AWAY, 'send'), { text: 'later' });
+
+		const [queued] = booted.store.state.sessions[AWAY]!.queue;
+
+		await expectError(
+			await call({
+				booted,
+				route: `sessions/${path(AWAY)}/queue/${queued!.id}`,
+				method: 'DELETE',
+				origin: 'http://evil.example',
+			}),
+			403,
+			'ORIGIN_NOT_ALLOWED',
+		);
+		expect(booted.store.state.sessions[AWAY]!.queue.map((each) => each.text)).toEqual(['later']);
+	});
+
+	it('an OPTIONS preflight, and any answer → no access-control-allow-* header', async () => {
+		const booted = boot();
+		const preflight = await call({
+			booted,
+			route: sessionPath(REF, 'send'),
+			method: 'OPTIONS',
+			auth: 'none',
+			origin: 'http://evil.example',
+			headers: {
+				'access-control-request-method': 'POST',
+				'access-control-request-headers': 'content-type',
+			},
+		});
+		const answers = [
+			preflight,
+			await call({ booted, route: 'sessions', origin: 'http://evil.example' }),
+			await call({ booted, route: 'sessions', auth: 'bearer', origin: 'http://evil.example' }),
+			await post(booted, sessionPath(REF, 'send'), { text: 'go' }),
+		];
+
+		for (const response of answers) {
+			const allowHeaders = [...response.headers.keys()].filter((name) =>
+				name.toLowerCase().startsWith('access-control-allow-'),
+			);
+
+			expect(allowHeaders).toEqual([]);
+		}
+
+		expect(preflight.status).not.toBe(204);
 	});
 
 	it('a bearer write needs no origin', async () => {
@@ -1013,6 +1074,104 @@ describe('session actions', () => {
 	});
 });
 
+describe('what the reducer would ignore → refused, never 202', () => {
+	it('an interrupt for a session not working → 409 NOT_RUNNING', async () => {
+		await expectError(await post(boot(), sessionPath(REF, 'interrupt')), 409, 'NOT_RUNNING');
+	});
+
+	it("a setup session's mode → 409 MODE_FIXED, and no notice left on it", async () => {
+		const booted = boot();
+		const before = booted.store.state.sessions.setup?.stream.length;
+
+		await expectError(
+			await post(booted, sessionPath('setup', 'mode'), { mode: 'plan' }),
+			409,
+			'MODE_FIXED',
+		);
+		expect(booted.store.state.sessions.setup?.stream.length).toBe(before);
+	});
+
+	it('a rename to its own name → 409 NAME_UNCHANGED; to a name with no letter or digit → 400', async () => {
+		const booted = boot();
+
+		await expectAccepted(await post(booted, sessionPath(REF, 'name'), { name: 'Store' }));
+		await expectError(
+			await post(booted, sessionPath(REF, 'name'), { name: 'Store' }),
+			409,
+			'NAME_UNCHANGED',
+		);
+		await expectError(
+			await post(booted, sessionPath(REF, 'name'), { name: '!!!' }),
+			400,
+			'INVALID_BODY',
+		);
+		expect(booted.store.state.names[REF]).toBe('Store');
+	});
+});
+
+describe('a session out of reach', () => {
+	// Every write route on AWAY: none may answer 202 and then leave a "not done" notice.
+	const WRITES: { name: string; route: string; body?: unknown }[] = [
+		{ name: 'send', route: sessionPath(AWAY, 'send'), body: { text: 'later' } },
+		{ name: 'interrupt', route: sessionPath(AWAY, 'interrupt') },
+		{ name: 'model', route: sessionPath(AWAY, 'model'), body: { model: 'claude-opus-5-5' } },
+		{ name: 'mode', route: sessionPath(AWAY, 'mode'), body: { mode: 'plan' } },
+		{ name: 'name', route: sessionPath(AWAY, 'name'), body: { name: 'Far' } },
+		{ name: 'activate', route: sessionPath(AWAY, 'activate') },
+		{ name: 'deactivate', route: sessionPath(AWAY, 'deactivate') },
+		{ name: 'servers start', route: `workstreams/${path(AWAY)}/servers/start` },
+		{ name: 'servers stop', route: `workstreams/${path(AWAY)}/servers/stop` },
+		{ name: 'servers restart', route: `workstreams/${path(AWAY)}/servers/restart` },
+		{ name: 'fix', route: `workstreams/${path(AWAY)}/servers/api/fix` },
+		{
+			name: 'answer',
+			route: 'asks/far-ask/answer',
+			body: { kind: 'permission', decision: 'allow' },
+		},
+	];
+
+	it.each(WRITES)(
+		'$name → 503, or 202 with nothing left "not done"',
+		async ({ name, route, body }) => {
+			const booted = boot();
+
+			if (name === 'answer') {
+				booted.store.dispatch({ type: 'ask_opened', ask: permissionAsk('far-ask', AWAY) });
+			}
+
+			booted.store.dispatch({
+				type: 'dev_servers',
+				ref: AWAY,
+				servers: [{ name: 'api', port: 4100, url: null, state: 'died', detail: 'exit 1' }],
+				isSettled: true,
+			});
+
+			const response = await post(booted, route, body);
+			const notices = booted.store.state.sessions[AWAY]!.stream.filter(
+				(item) => item.kind === 'notice' && item.text.includes('not done'),
+			);
+
+			expect([202, 503]).toContain(response.status);
+			expect(notices).toEqual([]);
+
+			if (response.status === 503) {
+				expect((await errorOf(response)).code).toBe('UNAVAILABLE');
+			}
+		},
+	);
+
+	it('a blocked call there allowed → 503, the card still waiting', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({ type: 'denied', ref: AWAY, toolName: 'Bash', summary: 'rm -rf build' });
+
+		const [denial] = booted.store.state.denials;
+
+		await expectError(await post(booted, `denials/${path(denial!.id)}/allow`), 503, 'UNAVAILABLE');
+		expect(booted.store.state.denials).toHaveLength(1);
+	});
+});
+
 describe('answers', () => {
 	const answer = (booted: Booted, id: string, body: unknown) =>
 		post(booted, `asks/${path(id)}/answer`, body);
@@ -1296,6 +1455,26 @@ describe('tasks and tools', () => {
 });
 
 describe('dev servers', () => {
+	it('fix on an inactive workstream → 202 queued, and it is activated so its start sends the prompt', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({
+			type: 'dev_servers',
+			ref: CHAT,
+			servers: [{ name: 'api', port: 4100, url: null, state: 'died', detail: 'exit 1' }],
+			isSettled: true,
+		});
+
+		const response = await post(booted, `workstreams/${path(CHAT)}/servers/api/fix`);
+
+		expect(response.status).toBe(202);
+		expect(await response.json()).toEqual({ ok: true, queued: true });
+		expect(booted.store.state.active).toContain(CHAT);
+		expect(effectsOf(booted, 'fix_dev')).toEqual([
+			expect.objectContaining({ type: 'fix_dev', ref: CHAT, servers: ['api'] }),
+		]);
+	});
+
 	it('start, stop, restart → crew dev for the workstream', async () => {
 		const booted = boot();
 
@@ -1478,7 +1657,7 @@ describe('events', () => {
 
 		expect(gateway?.countApiStreams()).toBe(1);
 		await reader.cancel();
-		await Bun.sleep(30);
+		await until(() => gateway?.countApiStreams() === 0);
 		expect(gateway?.countApiStreams()).toBe(0);
 	});
 
@@ -1491,13 +1670,19 @@ describe('events', () => {
 		expect(await reader.waitFor(() => false)).toBe(false);
 	});
 
-	it("past one caller's cap → 503 for it, another caller still opens", async () => {
+	it("past one caller's cap → its oldest stream ends for the new one; another caller's stays", async () => {
 		const booted = boot({ maxStreamsPerCaller: 1 });
-		const token = await openEvents(booted);
+		const oldest = await openEvents(booted);
 		const phone = await openEvents(booted, 'phone-bearer');
+		const newest = await openEvents(booted);
 
-		await expectError(await call({ booted, route: 'events' }), 503, 'UNAVAILABLE');
-		await token.reader.cancel();
+		expect(newest.response.status).toBe(200);
+		expect(await oldest.reader.waitFor(() => false)).toBe(false);
+		expect(gateway?.countApiStreams()).toBe(2);
+		booted.store.dispatch({ type: 'ask_opened', ask: permissionAsk('ask-1') });
+		expect(await newest.reader.waitFor((event) => event.type === 'ask_opened')).toBe(true);
+		expect(await phone.reader.waitFor((event) => event.type === 'ask_opened')).toBe(true);
+		await newest.reader.cancel();
 		await phone.reader.cancel();
 	});
 

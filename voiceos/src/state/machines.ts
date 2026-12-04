@@ -303,8 +303,9 @@ export const reduceMachine = (
 	}
 };
 
-// The ref an action works on, to decide whether its machine can take it.
-const readActionRef = (state: State, input: Input): string | null => {
+// The ref an action works on, to decide whether its machine can take it: null for one that is not
+// gated. The chat API asks it too (api/act.ts), so it refuses what this reducer would.
+export const readActionRef = (state: State, input: Input): string | null => {
 	switch (input.type) {
 		case 'send':
 		case 'interrupt':
