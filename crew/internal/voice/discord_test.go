@@ -225,6 +225,42 @@ func TestSetupDiscord_SeveralVoiceChannelsTakeTheFirst(t *testing.T) {
 	}
 }
 
+func TestSetupDiscord_RerunKeepsTheSavedVoiceChannel(t *testing.T) {
+	isolateKeys(t)
+	f := severalChannels()
+	f.serve(t)
+	if _, err := SetupDiscord(goodToken, DiscordOptions{Channel: "General"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// A "Voice OS" channel made since would win a first setup; a rerun keeps the one picked.
+	f.channels["155"] = append(f.channels["155"], discordChannel{ID: "3", Name: "Voice OS", Type: 2})
+	res, err := SetupDiscord(goodToken, DiscordOptions{})
+
+	if err != nil || res.Config.Channel != "2" || res.Config.ChannelName != "General" {
+		t.Errorf("rerun picked %+v (%v), want General (2) kept", res.Config, err)
+	}
+}
+
+func TestSetupDiscord_SavedVoiceChannelGoneOrOtherServerIsNotKept(t *testing.T) {
+	isolateKeys(t)
+	f := severalChannels()
+	f.serve(t)
+
+	for _, saved := range []DiscordConfig{
+		{Guild: "155", GuildName: "Private", Channel: "88", ChannelName: "deleted"},
+		{Guild: "999", GuildName: "Other", Channel: "2", ChannelName: "General"},
+	} {
+		if err := writeDiscordConfig(saved); err != nil {
+			t.Fatal(err)
+		}
+		res, err := SetupDiscord(goodToken, DiscordOptions{})
+		if err != nil || res.Config.Channel != "4" {
+			t.Errorf("saved %+v → %+v (%v), want the default Gaming (4)", saved, res.Config, err)
+		}
+	}
+}
+
 func TestSetupDiscord_ChannelByNameAndID(t *testing.T) {
 	isolateKeys(t)
 	severalChannels().serve(t)

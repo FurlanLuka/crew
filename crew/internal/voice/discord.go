@@ -184,11 +184,11 @@ func SetupDiscord(token string, opts DiscordOptions) (DiscordSetup, error) {
 	if err := discordGet(token, "/guilds/"+guild.ID+"/channels", &channels); err != nil {
 		return DiscordSetup{}, err
 	}
-	voice, err := pickVoiceChannel(channels, guild.Name, opts.Channel)
+	kept, err := readJSONFile[DiscordConfig](DiscordFile())
 	if err != nil {
 		return DiscordSetup{}, err
 	}
-	kept, err := readJSONFile[DiscordConfig](DiscordFile())
+	voice, err := pickVoiceChannel(channels, guild.ID, guild.Name, opts.Channel, kept)
 	if err != nil {
 		return DiscordSetup{}, err
 	}
@@ -233,9 +233,10 @@ func guildList(guilds []discordGuild) string {
 	return strings.Join(lines, "\n")
 }
 
-// pickVoiceChannel: --channel by id or name; else "Voice OS"; else the first voice channel by name;
-// else none, which is fine — messages go to a text channel. Pure.
-func pickVoiceChannel(all []discordChannel, guildName, want string) (discordChannel, error) {
+// pickVoiceChannel: --channel by id or name; else the one an earlier setup on this server picked,
+// while it still exists (a rerun for another reason never moves the bot); else "Voice OS"; else the
+// first voice channel by name; else none, which is fine — messages go to a text channel. Pure.
+func pickVoiceChannel(all []discordChannel, guildID, guildName, want string, kept *DiscordConfig) (discordChannel, error) {
 	var voice []discordChannel
 	for _, c := range all {
 		if c.Type == discordVoiceChannel {
@@ -254,6 +255,13 @@ func pickVoiceChannel(all []discordChannel, guildName, want string) (discordChan
 			return discordChannel{}, fmt.Errorf("no voice channel %q on %s: it has none", want, guildName)
 		}
 		return discordChannel{}, fmt.Errorf("no voice channel %q on %s; its voice channels:\n%s", want, guildName, channelList(voice))
+	}
+	if kept != nil && kept.Guild == guildID && kept.Channel != "" {
+		for _, c := range voice {
+			if c.ID == kept.Channel {
+				return c, nil
+			}
+		}
 	}
 	for _, c := range voice {
 		if strings.EqualFold(c.Name, preferredChannel) {

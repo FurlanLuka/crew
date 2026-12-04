@@ -1841,7 +1841,7 @@ Output: `server: <name> (<id>) / messages: #<name> (<id>) | <voice channel>'s ch
 
 - `--guild=<id>` — The server, when the bot is in several
 - `--text-channel=<name|id|voice>` — Where crew server discord send posts: a text channel by name or id; voice is the voice channel's own chat (default kept from the last setup; at first voice-os, crew or the first text channel)
-- `--channel=<name|id>` — The voice channel whose chat --text-channel=voice means (default one named Voice OS, else the first by name)
+- `--channel=<name|id>` — The voice channel whose chat --text-channel=voice means (default kept from the last setup while it exists; at first one named Voice OS, else the first by name)
 
 The token is read from stdin (hidden at a terminal), never from an argument; it is never printed or logged. A rerun with nothing pasted reuses the saved token, so --guild or --text-channel after an error needs no paste.
 

@@ -1121,7 +1121,7 @@ var Root = CommandInfo{
 							Flags: []FlagInfo{
 								{Name: "--guild=<id>", Description: "The server, when the bot is in several"},
 								{Name: "--text-channel=<name|id|voice>", Description: "Where crew server discord send posts: a text channel by name or id; voice is the voice channel's own chat", Default: "kept from the last setup; at first voice-os, crew or the first text channel"},
-								{Name: "--channel=<name|id>", Description: "The voice channel whose chat --text-channel=voice means", Default: "one named Voice OS, else the first by name"},
+								{Name: "--channel=<name|id>", Description: "The voice channel whose chat --text-channel=voice means", Default: "kept from the last setup while it exists; at first one named Voice OS, else the first by name"},
 							},
 							Notes: []string{
 								"The token is read from stdin (hidden at a terminal), never from an argument; it is never printed or logged. A rerun with nothing pasted reuses the saved token, so --guild or --text-channel after an error needs no paste.",
