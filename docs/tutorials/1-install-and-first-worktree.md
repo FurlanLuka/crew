@@ -11,7 +11,7 @@ Apart from installing crew and opening its page, all of it happens in the browse
 
 crew runs on macOS and Linux. It needs git, because every repo and every workstream is a git
 checkout, and tmux, because dev servers and setup run in tmux sessions. Claude Code is what each
-workstream's main session runs, and what Voice OS and Setup with Claude use.
+workstream's main session runs, and what Chat and Setup with Claude use.
 
 If your repos use mise, it has to be activated in your shell. That one bit me, so it gets its
 own paragraph. crew runs a checkout's install through mise, so the install always finds the right
@@ -85,9 +85,9 @@ on, and moves on by itself:
 
 When both are done the first run says so:
 
-![store/main is ready: 2 projects checked out and installed, with Open Voice OS highlighted and Go to Set up beside it](../images/tutorials/ready.png)
+![store/main is ready: 2 projects checked out and installed, with Open Chat highlighted and Go to Set up beside it](../images/tutorials/ready.png)
 
-**Open Chat** is [tutorial 2](2-voice-os.md). There's nothing to run yet though, because crew
+**Open Chat** is [tutorial 2](2-chat.md). There's nothing to run yet though, because crew
 doesn't know how either repo starts. So I press **Go to Set up**.
 
 ## Tell crew how each repo runs
@@ -168,7 +168,7 @@ The card's top line says what's going on, "Running · 3 of 3 listening" here, wi
 **Restart** and **Verify**. Each server shows its command, and the two that listen show their URL.
 The worker has no URL, only the word that it answered.
 
-![store/main's page: rename and duplicate icons by the name, Open in Voice OS; Dev servers Running · 3 of 3 listening with Stop, Restart and Verify; web on localhost:54010, api on localhost:54012, worker ANSWERED; the Environment card with What each server gets open on store-front showing VITE_API_URL from {{store-api/api}}; On disk 1.5 GB](../images/tutorials/worktree.png)
+![store/main's page: rename and duplicate icons by the name, Open in Chat; Dev servers Running · 3 of 3 listening with Stop, Restart and Verify; web on localhost:54010, api on localhost:54012, worker ANSWERED; the Environment card with What each server gets open on store-front showing VITE_API_URL from {{store-api/api}}; On disk 1.5 GB](../images/tutorials/worktree.png)
 
 Under it, the **Environment** card. **What each server gets** opens the final env, repo by
 repo. Click a server and its log opens beside the list and follows it. Logs start fresh on
@@ -218,7 +218,7 @@ does.
 
 ## Next
 
-[Tutorial 2](2-voice-os.md) opens Voice OS on these workstreams and fixes the search bug by writing
+[Tutorial 2](2-chat.md) opens Chat on these workstreams and fixes the search bug by writing
 to them. [Set up](../guides/setup.md) has every page in detail, and
 [how crew works](../concepts.md) the model underneath. Every button here is also a crew command,
 listed in [the command reference](../commands.md).

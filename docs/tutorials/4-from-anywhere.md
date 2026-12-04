@@ -7,7 +7,7 @@ the page on another computer, on my phone, and sessions posting to my Discord wh
 It builds on [the first two tutorials](1-install-and-first-worktree.md), and works the same whether
 the server runs on your laptop or on a VM. The details are in
 [Other devices](../concepts.md#other-devices), [Settings](../guides/setup.md#settings) and the
-[Voice OS guide](../guides/voice-os.md).
+[Chat guide](../guides/chat.md).
 
 ## Two ways in
 
@@ -39,7 +39,7 @@ Two fields decide where the page lives:
 
 Press **Save**. Next to it, the dot says **proxy answering** once the proxy is up. A changed domain
 reaches the page's own link when crew's server starts again. Type `/restart` in any session's box in
-Voice OS to do that. It ends the running sessions until they start again, so I do it when nothing is
+Chat to do that. It ends the running sessions until they start again, so I do it when nothing is
 mid-task.
 
 On a Linux VM the proxy wants ports 80 and 443. If it can't have them, put other ones in **HTTP
@@ -81,7 +81,7 @@ you put your own alias there.
 
 ## On a phone
 
-Voice OS on my phone is an app on the home screen. It opens full screen, stays signed in, and has
+Chat on my phone is an app on the home screen. It opens full screen, stays signed in, and has
 its own layout: Home with the sessions, a session's stream, and the box at the bottom, where I type
 or dictate.
 
@@ -109,11 +109,11 @@ to trust by hand. The **Reach it with Tailscale** card under the code is a check
    and signed in.
 2. **HTTPS for your tailnet**: Tailscale gives the link its certificate, and it's off by default.
    **Turn it on in Tailscale** opens the admin page where you switch it on.
-3. **Put Chat on Tailscale**: press **Set it up**. Voice OS is now at an `https://….ts.net`
+3. **Put Chat on Tailscale**: press **Set it up**. Chat is now at an `https://….ts.net`
    address on your tailnet, and the card says **On Tailscale**.
 
 On the phone, install Tailscale and sign in with the same account. Make the code after this, so
-it leads through Tailscale. **Stop serving** on the card takes Voice OS off your tailnet again.
+it leads through Tailscale. **Stop serving** on the card takes Chat off your tailnet again.
 
 ### Save it to the home screen
 
@@ -121,11 +121,11 @@ Scan the code with the phone's camera. The page that opens shows how to save it:
 **Share** in Safari and choose **Add to Home Screen**, on Android tap **Install**. From then on I open
 it from the home screen and it's signed in.
 
-![The iPhone install guide: Put Voice OS on your home screen, step 1 Tap Share below, step 2 Choose Add to Home Screen, and Use it in Safari instead](../images/voice-os/phone-install-iphone.png)
+![The iPhone install guide: Put Chat on your home screen, step 1 Tap Share below, step 2 Choose Add to Home Screen, and Use it in Safari instead](../images/voice-os/phone-install-iphone.png)
 
 Each code is a key for one phone, shown once. The phones you added are listed under the card, with
 when each was last opened, and **Revoke** cuts one off at once, saved app included.
-[On your phone](../guides/voice-os.md#on-your-phone) in the Voice OS guide goes through the layout.
+[On your phone](../guides/chat.md#on-your-phone) in the Chat guide goes through the layout.
 
 ## Discord
 
@@ -141,9 +141,9 @@ says **Not set up** and lists the steps.
 
 These are all in Discord.
 
-1. Make a Discord server of your own, private, with a channel. crew picks a voice channel named
-   **Voice OS** first, otherwise the only voice channel, or asks; messages go to that channel's own
-   chat unless you pick a text channel.
+1. Make a Discord server of your own, private, with a text channel. crew posts to one named
+   `voice-os` or `crew` first, otherwise the first text channel; you can pick another later. There
+   is no voice in Discord, only messages and files.
 2. Open the [Discord Developer Portal](https://discord.com/developers/applications), create an
    application, open **Bot**, and press **Reset Token** to get the bot's token. Keep it for the next
    step. The bot needs no privileged intents, so you can leave those switches off.
@@ -160,15 +160,15 @@ crew server discord setup
 ```
 
 It asks for the token and hides what you paste. crew checks it with Discord first, and a rejected
-token saves nothing. Then it picks the server (the only one the bot is in), you (the server's owner)
-and the channel, and checks the bot may View Channel, Send Messages and Attach Files there. When it
+token saves nothing. Then it picks the server (the only one the bot is in) and the text channel,
+and checks the bot may View Channel, Send Messages and Attach Files there. When it
 can't decide, it lists the options and says what to run again. Settings' Discord section then says
 **Set up**.
 
-To post to a text channel instead, pick it under **Messages** in the Discord section (or run
+To post to another channel, pick it under **Messages** in the Discord section (or run
 `crew server discord setup --text-channel=<name>`). **Turn off** removes the token; it asks first,
 and **Keep it** backs out.
 
-That's the whole tour. From here, [Voice OS commands](../guides/voice-os-commands.md) lists the
+That's the whole tour. From here, [Chat and Voice OS commands](../guides/voice-os-commands.md) lists the
 page's own `/` commands. Everything on these pages is also a crew command, listed in
 [every command](../commands.md).

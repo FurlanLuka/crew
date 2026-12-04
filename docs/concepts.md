@@ -182,7 +182,7 @@ opens here but not on a phone is almost always DNS refusing `nip.io` or a differ
 `crew help dev start` has the two-minute test; `crew dev proxy status` says whether the proxy
 is actually answering. Tailscale users: `crew config set server_ip $(tailscale ip -4)`.
 
-A phone gets Voice OS through a link of its own, `<base>/phone/<key>`, made by Settings → Your
+A phone gets Chat through a link of its own, `<base>/phone/<key>`, made by Settings → Your
 phone (`crew server phones add`) and saved to its home screen. crew keeps only the key's hash, and
 revoking the phone (`crew server phones rm <id>`) cuts it off on its next request. The base is
 Chat on your tailnet when `crew server tailscale serve` shares it there (HTTPS from anywhere,
@@ -208,7 +208,7 @@ checked as on the first.
 ## crew's server
 
 Bare `crew` starts crew's **server** — one process in tmux session `crew-server`, on a
-remembered port — and opens its page: **Home**, then **Set up** or **Chat** (Voice OS). `crew server`
+remembered port — and opens its page: **Home**, then **Chat**, **Set up** or **Voice OS**. `crew server`
 is its status, `crew server start|stop|restart` its lifecycle (`crew voice …`, the old name,
 works for good). It is not a dev session: `crew dev stop` and `crew kill` leave it alone.
 Without a terminal, over SSH or with `--no-open`, `crew` prints the link instead of opening
@@ -223,12 +223,13 @@ it costs first. Each machine has a **Setup with Claude** chat — a Claude sessi
 directory with the crew CLI — for "make a workstream in store front for the search fix", with the
 workstream it is working on shown beside it. The terminal keeps one interactive view, for launching: `crew launch`.
 
-## Voice OS
+## Chat and Voice OS
 
-Voice OS is the cockpit half of crew's page. It holds one main session per workstream, and its
-tasks, runs them through the Claude Agent SDK on your own Claude Code login, and puts them in one
-page you type to. [The guide](guides/voice-os.md) is how to use it; this is
-the model underneath.
+Chat is the cockpit tab of crew's page. crew's server holds one main session per workstream, and
+its tasks, runs them through the Claude Agent SDK on your own Claude Code login, and Chat puts them
+in one page you type to. The **Voice OS** tab shows the same sessions for speaking and clicking,
+through a hosted generative-ui session server ([its guide](guides/voice-os.md)). [The Chat
+guide](guides/chat.md) is how to use Chat; this is the model underneath.
 
 - **Sessions.** A workstream's main session runs in its checkout, opened with the same
   orientation prompt `crew claude` gets, and an active one resumes where it left off after a
@@ -239,8 +240,8 @@ the model underneath.
   nowhere else; nothing in between decides what it means. "By the way" to a working session asks
   aside, a throwaway fork that answers beside the work. Dictation (Soniox speech-to-text) only
   fills the box: you send what it heard yourself. Sessions still open each message with a short
-  `<spoken>` line, which the page shows as the message's first line; the narrator in Voice OS's
-  `src/announce/` words from those lines the news the Voice OS tab shows.
+  `<spoken>` line, which the page shows as the message's first line; the narrator in the server's
+  `src/announce/` words a finished turn, with Claude Haiku, as the news the Voice OS tab shows.
 - **Permission modes.** Each session has its own mode, picked on the chip by its text box or with
   `/mode`, and kept across restarts: **Auto** (the default; Claude Code's auto mode,
   where routine steps go ahead and its own safety check blocks what looks risky), **Plan**
@@ -250,14 +251,14 @@ the model underneath.
   once** approves exactly that one retried call and then auto mode is back. Plans
   (`ExitPlanMode`) and questions (`AskUserQuestion`) always wait for you. Set up's chat stays in
   Auto.
-- **Active sessions and names.** Only **active** sessions run: Voice OS runs their Claude and
+- **Active sessions and names.** Only **active** sessions run: crew's server runs their Claude and
   starts them again after a restart (a remote's when its link is up). An inactive session has no
   process; you browse it on the page and activate it there. Deactivating stops it and keeps its
   conversation for next time. **Home**
   gathers them from every machine. A name you give a session replaces its crew ref everywhere
-  on the page. Both are Voice OS preferences, not crew state: they have
+  on the page. Both are the page's preferences, not crew state: they have
   no crew command, and crew never sees them.
-- **Other machines.** Voice OS can drive the sessions of another machine's workstreams — a VM,
+- **Other machines.** crew's server can drive the sessions of another machine's workstreams — a VM,
   a second computer. That machine is a **remote**: `crew server remote` there starts a daemon
   that runs only the sessions (no page, no keys) and outlives any connection. Your Mac is
   the **main**: `crew server machines add <ssh host>` (or **Add machine** on the page), and it
@@ -265,7 +266,7 @@ the model underneath.
   your keys — LAN, VPN or an SSH alias, its choice. Its sessions show under the machine
   (`store-vm:store-front/main`), its dev servers are its own crew's, and a dropped link stops
   nothing there: the main reconnects, catches up from a snapshot. A machine is a main or a remote, never both. [The
-  guide](guides/voice-os.md#other-machines) has the steps.
+  guide](guides/chat.md#other-machines) has the steps.
 
 **Where its state lives.** `~/.crew/voiceos/`: `token` (the page's sign-in, owner-only),
 `sessions.json` (which Claude session each workstream resumes), `active.json`, `names.json`,
@@ -298,14 +299,14 @@ trash. `crew clean [--dry-run]` runs it now and adds `git worktree prune` on eve
 ## Backups and restore
 
 `crew backup` copies crew's records and binaries to `~/.crew/backups/<id>/`: the pool, the
-project files, tasks, tools, settings and Voice OS's state, never clones, checkouts, trash, logs,
+project files, tasks, tools, settings and the server's state, never clones, checkouts, trash, logs,
 media or secrets. `crew ls backups` lists them. The 8.0 migration takes one before it changes
 anything, and every `crew update` keeps the binaries it replaces under `~/.crew/bin/previous/`
 (the last three).
 
 `crew restore [<id>] [--version=<v>]` goes back to a backup, the newest one when no id is given.
 It runs in tmux (`crew-restore`): it stops the dev servers, trashes the checkouts made since the
-backup, puts the records back, installs that backup's crew and Voice OS (downloading that release
+backup, puts the records back, installs that backup's crew and server (downloading that release
 when the backup kept no binaries), restores each remote the same way, and starts crew's server
 again if it was running. `--dry-run` prints the plan and changes nothing; `--wait` stays to the
 end.
@@ -353,6 +354,6 @@ command crew ran; binding values are never logged. `~/.crew/update-check.json` r
 last background check for a newer release (at most once a day; `crew update` always checks
 fresh).
 
-Voice OS has no settings of its own in `crew config`: its state is in `~/.crew/voiceos/` and
-its dictation key in `~/.config/crew-voiceos/` (see [Voice OS](#voice-os)); `crew server keys` shows
+crew's server has no settings of its own in `crew config`: its state is in `~/.crew/voiceos/` and
+its dictation key in `~/.config/crew-voiceos/` (see [Chat and Voice OS](#chat-and-voice-os)); `crew server keys` shows
 which keys are set, and `crew server logs` reads its log.

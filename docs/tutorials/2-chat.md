@@ -1,19 +1,20 @@
-# Working with Voice OS
+# Working in Chat
 
 In [the first tutorial](1-install-and-first-worktree.md) you made the `store/main` workstream with
 store-front and store-api, and then
 [a second workstream](1-install-and-first-worktree.md#a-second-workstream), `store/wrk1`. Both run
-their dev servers on their own ports. This one is about the other half of crew's page, Voice OS,
+their dev servers on their own ports. This one is about Chat, the tab of crew's page
 where each of those workstreams gets its own Claude Code session, its main session, and you work
 with them by typing (or dictating into the box) and clicking. We'll fix a real bug in store-api along the way. Your own repos work the same
 way.
 
-Everything here is covered in more depth in [the Voice OS guide](../guides/voice-os.md), and the
-page's `/` commands are listed in [Voice OS commands](../guides/voice-os-commands.md).
+Everything here is covered in more depth in [the Chat guide](../guides/chat.md), and the
+page's `/` commands are listed in [Chat and Voice OS commands](../guides/voice-os-commands.md).
+To work with the same sessions by voice instead, see [the Voice OS guide](../guides/voice-os.md).
 
 ## The dictation key
 
-Voice OS needs no keys to run. The sessions run on your Claude Code login, and you type to them.
+Chat needs no keys to run. The sessions run on your Claude Code login, and you type to them.
 The one key is for dictation, the mic in the box that turns what you say into text: a Soniox key,
 from your Soniox account at [soniox.com](https://soniox.com), billed by audio time while you
 dictate. Without it the mic is greyed out and a notice points at Settings → Keys, where you paste
@@ -21,9 +22,9 @@ it; crew checks it with Soniox before saving it, and a rejected one stays in red
 The key is kept in `~/.config/crew-voiceos/`, readable by you only, and a key saved while the
 server runs works from your next dictation, no restart.
 
-## Opening Voice OS and activating the workstreams
+## Opening Chat and activating the workstreams
 
-Run `crew` and the page opens on **Home**. Pick **Chat**, which is how the page names Voice OS.
+Run `crew` and the page opens on **Home**. Pick **Chat**.
 
 Nothing runs yet, because only **active** sessions have a Claude. An inactive workstream has no
 Claude process; activating one starts its main session in that workstream's
@@ -35,7 +36,7 @@ and each row has **Activate**. Activate `store/main` and `store/wrk1`.
 
 ## Home
 
-Voice OS opens on Home from now on. On the left is one row per active session, from every machine,
+Chat opens on Home from now on. On the left is one row per active session, from every machine,
 each with what it is doing. Whatever waits on you comes first, tinted, with **Answer**. On the
 right is a card per machine with what it holds.
 
@@ -47,7 +48,7 @@ and Home's list follows the bar's order.
 ## Giving a session a name
 
 `store/wrk1` says little about what it is doing. Click **Rename** on a session's header, type a
-name such as "search work" and press Enter. The name replaces the ref everywhere on the page. Names are Voice OS's own and change nothing in
+name such as "search work" and press Enter. The name replaces the ref everywhere on the page. Names are the page's own and change nothing in
 crew or git; an empty name brings the ref back. I'll keep `store/main` as it is for the rest of this.
 
 ## Typing and dictating
@@ -122,7 +123,7 @@ you in every mode.
 
 The second chip is the model ("Opus 5.5 · 1M"). Tap it to pick the model for the next turn, the
 same as `/model`. The list is the one the session's Claude Code offers your account, so a new model
-shows up there without a Voice OS update.
+shows up there without a crew update.
 
 The meter says how full the context is ("42k / 200k"). It turns amber as Claude Code nears
 compacting on its own and red just before it does. Tap it for **Compact** or **Clear**; both ask you
@@ -140,7 +141,7 @@ Up to 20 MB each, ten at a time; a session on another machine gets its own copy.
 
 ## Debug notes
 
-A **debug note** is for when Voice OS itself gets something wrong: a card that stayed after you
+A **debug note** is for when Chat itself gets something wrong: a card that stayed after you
 answered it, a stream that stopped updating. Type `/debug the plan card stayed after I approved it`
 right away. It saves a snapshot of the moment, and `crew server debug-notes show <n>` prints it with
 the log around it, so the problem can be traced later. Include them if you report a bug.
@@ -182,13 +183,16 @@ asking session's stream, with where it stands and what came back.
 
 ## The phone
 
-Voice OS has a phone layout too. Settings → **Your phone** shows a QR code: scan it, save the page
+Chat has a phone layout too. Settings → **Your phone** shows a QR code: scan it, save the page
 to the home screen, and it opens like an app, signed in ([tutorial 4](4-from-anywhere.md#on-a-phone)
 walks through it).
 
 ![store/main on a phone: back, the name and ⋯ at the top, the stream adding a search box to the catalog with a diff of CatalogPage.tsx, and the box at the bottom](../images/voice-os/phone.png)
 
 ## Next
+
+Home's third card, **Voice OS**, opens the same sessions for speaking and clicking instead of
+typing; it needs keys of its own, and [its guide](../guides/voice-os.md) says how to set it up.
 
 That's a day's work on one machine. [Tutorial 3](3-remote-machine.md) adds a second one, a
 build box over SSH, whose sessions show up on the same page next to these.

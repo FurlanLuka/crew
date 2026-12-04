@@ -1,26 +1,24 @@
-# Voice OS
+# Chat
 
-Voice OS is the half of crew's web page that runs a Claude Code session for each crew workstream,
-and for each of its tasks, and lets you work with all of them from one page: you type to a session
-(or dictate into its box), answer its questions and permissions, and watch its work stream in. The
-other half, **Set up**, is where repos, projects, workstreams and machines are configured; bare
-`crew` starts the server and opens the page on **Home**, where you pick one. You don't have to
-watch a terminal.
+Chat is the tab of crew's page that runs a Claude Code session for each crew workstream, and for
+each of its tasks, and lets you work with all of them from one page: you type to a session (or
+dictate into its box), answer its questions and permissions, and watch its work stream in. Beside
+it, **Set up** is where repos, projects, workstreams and machines are configured, and **Voice OS**
+drives the same sessions by speaking or clicking. Bare `crew` starts crew's server and opens the
+page on **Home**, where you pick one. You don't have to watch a terminal.
 
 It runs on your machine, next to crew. The sessions are ordinary Claude Code sessions on your own
-Claude Code login, working in crew's workstreams.
+Claude Code login, working in crew's workstreams. The server behind the page keeps its old name in
+its binary (`~/.crew/bin/voiceos`), its folder (`~/.crew/voiceos/`) and the `crew server` commands.
 
-The page is now called Chat. Its top bar reads **crew chat**, Home's card and Set up's buttons say
-**Chat** (**Open Chat**, **Open in Chat**), and a phone saves it as Chat. The server behind it, its
-binary, its folder and the `crew server` commands keep the name Voice OS.
-
-Nothing is spoken. The page has no router, no spoken replies and no listening modes; what is left
-of voice is dictation, which turns what you say into text in the box. The page's `/`
-commands and where each action lives: [Voice OS commands](voice-os-commands.md). New to it?
-[Working with Voice OS](../tutorials/2-voice-os.md) walks through it step by step, after
+Nothing in Chat is spoken. It has no router, no spoken replies and no listening modes; the one
+voice feature is dictation, which turns what you say into text in the box. Talking to your sessions
+is the [Voice OS tab](voice-os.md)'s job. Chat's `/` commands and where each action lives:
+[Chat and Voice OS commands](voice-os-commands.md). New to it?
+[Working in Chat](../tutorials/2-chat.md) walks through it step by step, after
 [the first tutorial](../tutorials/1-install-and-first-worktree.md).
 
-![Voice OS on store/main on Build box: its stream serving product images from the CDN, its web, api and worker dev servers, store/wrk1 waiting elsewhere, and the active sessions as tabs](../images/voice-os/hero.png)
+![Chat on store/main on Build box: its stream serving product images from the CDN, its web, api and worker dev servers, store/wrk1 waiting elsewhere, and the active sessions as tabs](../images/voice-os/hero.png)
 
 ## Contents
 
@@ -50,21 +48,21 @@ commands and where each action lives: [Voice OS commands](voice-os-commands.md).
 - [On your phone](#on-your-phone)
 - [The Voice OS tab](#the-voice-os-tab)
 - [Other machines](#other-machines)
-- [Running Voice OS](#running-voice-os)
+- [Running crew's server](#running-crews-server)
 - [Where state lives](#where-state-lives)
 - [Troubleshooting](#troubleshooting)
 - [Privacy and cost](#privacy-and-cost)
 
 ## What you need
 
-- **crew**, installed. Voice OS shows crew's workstreams and adds nothing of its own. With no
+- **crew**, installed. Chat shows crew's workstreams and adds nothing of its own. With no
   workstream yet, [Set up](#set-up-and-the-setup-session) makes one for you (or type it out with
   [the first tutorial](../tutorials/1-install-and-first-worktree.md)).
-- **tmux**, because Voice OS runs in a tmux session that crew keeps alive.
+- **tmux**, because crew's server runs in a tmux session that crew keeps alive.
 - **Claude Code** (`claude` on your PATH), signed in. Every session is Claude Code on your login,
   on whatever plan you already have.
 - **A Soniox API key**, only if you want dictation. Everything else works without it.
-- A **browser**. Voice OS works on macOS and Linux (x64 and arm64). The Linux builds need glibc, so
+- A **browser**. crew's server works on macOS and Linux (x64 and arm64). The Linux builds need glibc, so
   musl distributions such as Alpine are not supported.
 
 `crew doctor` shows what is missing, and `crew doctor --install` installs it.
@@ -96,7 +94,7 @@ up	41873	http://localhost:41873/login?token=…	https://voice--os.192.168.1.20.n
 The columns are the state, the port, the localhost link and the link through crew's dev proxy. A
 line under it says which one to open.
 
-Open the **localhost** link on the machine running Voice OS. The link signs that browser in by
+Open the **localhost** link on the machine running crew's server. The link signs that browser in by
 setting a cookie. If you lose the cookie, or want to sign in from another browser, run
 `crew` again: it reprints the links without restarting anything.
 
@@ -106,7 +104,7 @@ setting a cookie. If you lose the cookie, or want to sign in from another browse
 > crew's certificate authority (`crew dev proxy trust` shows how, once per device), or use
 > [Tailscale](#add-your-phone). Without it, everything but dictation works.
 
-On a phone Voice OS has a layout of its own, and the phone gets a link of its own that stays
+On a phone Chat has a layout of its own, and the phone gets a link of its own that stays
 signed in: see [On your phone](#on-your-phone).
 
 **The Soniox key.** Without it the mic in the box is greyed out and a notice points at Settings →
@@ -138,7 +136,7 @@ It runs in auto mode like every session, and it asks before anything destructive
 removed checkout to its trash and empties it in the background, and deletes the workstream's `crew/…`
 branches, so treat a removal as final.
 
-A new workstream shows up on the page by itself within a few seconds, because Voice OS rereads
+A new workstream shows up on the page by itself within a few seconds, because crew's server rereads
 crew's workstreams every 10 seconds. It starts inactive: activate it to work with its main session.
 
 ## From two repos to a working feature
@@ -297,16 +295,16 @@ only to `localhost` and HTTPS pages.
 
 You activate the few sessions you are working with; the rest stay stopped until you activate them.
 
-- **Active:** Voice OS runs the session's Claude. It has a tab in the top bar and a row on Home.
+- **Active:** crew's server runs the session's Claude. It has a tab in the top bar and a row on Home.
 - **Inactive:** no Claude process. You can still browse it on the page and activate it there. Its dev
-  servers keep running (crew owns them), but Voice OS offers no fix when one dies.
+  servers keep running (crew owns them), but Chat offers no fix when one dies.
 
 ![Home: store/wrk1 asking first with Answer, store/main on This Mac and on Build box, store/wrk2 dimmed because Lab box is out of reach, and a card for each machine](../images/voice-os/active.png)
 
 - **Activate** (on a row of a machine's page, on an inactive session's page, or **New → Activate a
   workstream**) starts the session and resumes its conversation. A workstream Set up has just made
-  opens once Voice OS has listed it.
-- **Deactivate** (in the session's header) stops the session and drops everything Voice OS still
+  opens once Chat has listed it.
+- **Deactivate** (in the session's header) stops the session and drops everything Chat still
   held for it (queued words, questions). Its conversation is kept for the next time. Deactivating
   the session on screen keeps you on it.
 - On a machine that is out of reach, activating adds the session to the set and it starts when the
@@ -315,22 +313,22 @@ You activate the few sessions you are working with; the rest stay stopped until 
 - A setup session is never active: it runs for Set up's chat (see
   [Set up and the setup session](#set-up-and-the-setup-session)).
 - The active set is kept in `~/.crew/voiceos/active.json` and survives restarts (see
-  [Running Voice OS](#running-voice-os)).
+  [Running crew's server](#running-crews-server)).
 
 ## Session names
 
 By default a session is called by its workstream (`store-front/main`). You can give it a name of
-your own, such as "api work", and Voice OS shows that name everywhere.
+your own, such as "api work", and Chat shows that name everywhere.
 
 - Click **Rename** on a session's header, or use Names in Settings, type the name and press Enter.
   An empty name clears it and brings back crew's label. Esc keeps the old name.
 - A name belongs to one session: a name that is already taken is refused. Names can be up to 60
   characters.
 - A named session is never shown with its machine in front: you chose the name to stand on its own.
-- Names are kept in `~/.crew/voiceos/names.json`. They are Voice OS's own and change nothing in
+- Names are kept in `~/.crew/voiceos/names.json`. They are the page's own and change nothing in
   crew or git.
 
-> The active set and names are Voice OS preferences, not crew state, so they have no `crew`
+> The active set and names are the page's preferences, not crew state, so they have no `crew`
 > command. Use the page.
 
 ## Questions, plans and permissions
@@ -387,7 +385,7 @@ Sessions start in Claude Code's **auto** permission mode. Routine work runs with
 Claude Code blocks a call it judges risky instead of running it. You do not approve every file
 edit and command. Plans and questions are different: they always wait for you, in any mode.
 
-Whether auto mode is available depends on your Claude Code account, model and settings. Voice OS
+Whether auto mode is available depends on your Claude Code account, model and settings. Chat
 asks for it but does not check what Claude Code did with the request; any permission prompt
 Claude Code raises comes to you like the others.
 
@@ -404,7 +402,7 @@ deploy-staging").
 
 > **Trust.** Auto mode is Claude Code's own safety check, and your Claude Code settings (allow and
 > deny rules, CLAUDE.md files, plugins) still apply, because sessions load your user, project and
-> local settings. Voice OS never widens what a session may do on its own: "Allow once" lets one
+> local settings. Chat never widens what a session may do on its own: "Allow once" lets one
 > call through, and "Always" saves only the rule Claude Code itself suggested. A session's
 > environment has `ANTHROPIC_API_KEY` and the Soniox key removed.
 
@@ -424,14 +422,14 @@ Questions you mark with "by the way" don't queue: they are answered aside (see
 
 ## Docs, images and sub-agents
 
-- A screenshot, chart or diagram that a session makes shows inline in its stream. Voice OS stores
+- A screenshot, chart or diagram that a session makes shows inline in its stream. crew's server stores
   the image and serves it itself, so it shows on your phone too. Images are kept for 30 days.
 - Docs and artifacts a session links (claude.ai artifacts, Google Docs, Sheets and Slides, Drive
   files, Notion pages) become cards in its stream. Click one to open it.
 - While a session runs sub-agents, the **sub-agents** panel lists each one with its current step.
 - Click a sub-agent's card, or the "start a subagent" line in the session's stream, to open its
   transcript: its calls, results and text as they happen, and its last words as its report once it
-  ends. The last ten sub-agents of each session are kept until Voice OS restarts or the conversation
+  ends. The last ten sub-agents of each session are kept until crew's server restarts or the conversation
   is cleared.
 
 ## Attaching files
@@ -464,11 +462,11 @@ to: "ask checkout which retry limit it used", "open a task on checkout to add th
 "checkout" means the session on the asking session's own machine first, and a name that still
 matches two sessions comes back to the asking session as a list to pick from.
 
-**Asking.** `ask_session` gets an answer without interrupting the other session. Voice OS makes a
+**Asking.** `ask_session` gets an answer without interrupting the other session. crew's server makes a
 copy of that workstream's main session, and the copy answers from what the session knows. When it
 has to look something up it can read and search files in that session's own folders and its Claude
 memory, nothing else: it cannot run commands, change files or reach another workstream. Its search
-is Voice OS's own, so it works whatever search tools your Claude Code has. The asking session waits
+is crew's own, so it works whatever search tools your Claude Code has. The asking session waits
 for the answer, up to three minutes, and can get files back with it. The other session never
 notices. If answering would mean running something (the tests, a server, a query), the copy says so
 instead, and the asking session opens a task there or asks you.
@@ -484,7 +482,7 @@ on whichever machine it is. A report like that starts nothing either. See
 asks or tasks, and the copy never reads them. A session that needs one asks with `request_secret`,
 naming an env variable (`STRIPE_KEY`) or a file in the other session's folders, and you are always
 asked first: "Store front wants a copy of checkout's STRIPE_KEY. Allow?" The request docks above the
-box on the asking session's screen, like a permission. Allow, and Voice OS copies it straight from
+box on the asking session's screen, like a permission. Allow, and crew copies it straight from
 one machine to the other into a temp file only you can read. The asking session gets the path and
 copies or sources it from there; neither Claude, the page nor the log ever holds the value. The copy
 is deleted when that session stops, and after a day at the latest.
@@ -515,7 +513,7 @@ copy has no `.env`, no install and no ports: installs and dev servers stay with 
 a task that needs one asks the main session or says so in its status. A workstream that is just a
 folder has no copy to make, so its tasks work in the folder.
 
-A task's agent edits only its own folder. Voice OS refuses its Edit, Write and NotebookEdit on any
+A task's agent edits only its own folder. crew's server refuses its Edit, Write and NotebookEdit on any
 file that resolves outside the copy (symlinks and `..` followed), naming the folder it may write
 in, and refuses the obvious shell writes into the main checkout: a `>` or `>>` into it, `cd` into
 it, `git -C <checkout>` with a command that changes it. Like the refusal of installs, it keeps the
@@ -557,7 +555,7 @@ A **tool** is a prompt you saved once to run again, such as a review or a change
 the machine and show on every workstream's side. Running one sends its prompt to the workstream's
 main session, or makes a new task with it that starts at once, and it offers the place it ran last.
 Make and edit tools on the page or with `crew tool add` and `crew tool set`. crew keeps every task
-and tool (`crew task ls`, `crew tool ls`); Voice OS only shows them and runs the commands.
+and tool (`crew task ls`, `crew tool ls`); Chat only shows them and runs the commands.
 
 ## Model and working line
 
@@ -579,7 +577,7 @@ Right of a session's text box, a meter says how full its context is ("42k / 200k
 window). It turns amber as Claude Code gets close to compacting on its own and red just before it
 does (hover it for the exact numbers), and it updates after every turn, a compaction or a clear. Tap
 it for **Compact** (summarize the conversation so far) or **Clear** (start a fresh one): either goes
-to the session as `/compact` or `/clear`, so Voice OS asks you to confirm first, as it does when you
+to the session as `/compact` or `/clear`, so Chat asks you to confirm first, as it does when you
 type them.
 
 ## Slash commands
@@ -591,13 +589,13 @@ Enter or Tab picks, Esc closes. Picking one of Claude's fills it in so you can a
 on (`/review the auth change`), and it goes to the session as words, as in Claude Code. The list
 follows the session: a skill it discovers or a plugin you add shows up without a restart.
 
-Voice OS's own commands run on the page instead of going to Claude: `/reload-plugins`,
+Chat's own commands run on the page instead of going to Claude: `/reload-plugins`,
 `/reload-skills`, `/model`, `/mode`, `/stop`, `/debug`, `/update` and `/restart`.
-[Voice OS commands](voice-os-commands.md#voice-oss-own--commands) says what each does.
+[Chat and Voice OS commands](voice-os-commands.md#chats-own--commands) says what each does.
 
 ## Dev servers
 
-Voice OS starts, stops and watches each workstream's dev servers through crew, on that workstream's
+Chat starts, stops and watches each workstream's dev servers through crew, on that workstream's
 own ports. They belong to the main session: a task has none of its own. Beside the session, the
 **dev servers** list shows each server with its state and two small icons at the row's end: its
 log, and the open icon (its URL is the icon's tooltip), with **Start**, **Restart** and **Stop**
@@ -619,7 +617,7 @@ hands that workstream's main session the failure, with its log. Asking the sessi
 
 ## Notes and debug notes
 
-**Debug notes** are for when Voice OS itself gets something wrong: a stream that stopped updating,
+**Debug notes** are for when Chat itself gets something wrong: a stream that stopped updating,
 an answer that went to the wrong card, a button that did nothing. Type `/debug` and what went wrong
 in any box (`/debug the plan card stayed after I approved it`); the page says "Debug note saved".
 A note can be as long as the box allows (20,000 characters). Each
@@ -642,16 +640,18 @@ Notes and debug notes live on the main. On a remote these commands ask the main 
 
 ## Discord
 
-With Discord set up, ask a session to send something there ("send that screenshot to Discord",
-"post the summary in Discord") and it runs `crew server discord send`, from this machine or any
-remote: the main posts it with your bot. Messages go to the chat of the channel picked at setup, or
-to a text channel you pick under **Settings → Discord → Messages** (or `crew server discord setup
---text-channel=<name>`). Sessions are told about it only when Discord is set up, and they post only
-when you ask. Settings → Discord walks the setup; `crew server discord off` turns it off.
+Discord is text only: crew posts messages and files there, and there is no voice in it. With it set
+up, ask a session to send something ("send that screenshot to Discord", "post the summary in
+Discord") and it runs `crew server discord send`, from this machine or any remote: the main posts
+it with your bot. Messages go to the text channel picked at setup (one named `voice-os` or `crew`,
+else the server's first text channel), or to one you pick under **Settings → Discord → Messages**
+(or `crew server discord setup --text-channel=<name>`). Sessions are told about it only when Discord
+is set up, and they post only when you ask. Settings → Discord walks the setup; `crew server discord
+off` turns it off.
 
 ## On your phone
 
-I use Voice OS on my phone as an app on the home screen. It opens full screen, stays signed in,
+I use Chat on my phone as an app on the home screen. It opens full screen, stays signed in,
 and has a layout made for one hand.
 
 ### Add your phone
@@ -660,7 +660,7 @@ Open **Settings** (the gear at the top right). **Your phone** is the first secti
 code** and it shows a QR code, and beside it where the code leads: through crew's proxy on this
 network, through Tailscale, or only this Mac, which a phone can't reach.
 
-![Settings, Your phone: a QR code with three steps (scan it, add it to the home screen, open it from there), reached at voice--os.192.168.1.20.nip.io through crew's proxy, New code and Trust crew's certificate on the phone; the recommended Tailscale card with Tailscale running and signed in on this Mac, HTTPS for the tailnet still off with Turn it on in Tailscale, and Put Voice OS on Tailscale with Set it up; then two phones, iPhone and Work phone, each with Revoke](../images/voice-os/settings-your-phone.png)
+![Settings, Your phone: a QR code with three steps (scan it, add it to the home screen, open it from there), reached at voice--os.192.168.1.20.nip.io through crew's proxy, New code and Trust crew's certificate on the phone; the recommended Tailscale card with Tailscale running and signed in on this Mac, HTTPS for the tailnet still off with Turn it on in Tailscale, and Put Chat on Tailscale with Set it up; then two phones, iPhone and Work phone, each with Revoke](../images/voice-os/settings-your-phone.png)
 
 Scan the code with the phone's camera. The link carries a key of the phone's own, so it opens
 signed in. crew keeps only a hash of that key, so the code is shown only until you leave the page,
@@ -671,11 +671,11 @@ Through crew's proxy, the phone has to trust crew's certificate first, or the pa
 microphone for dictation. **Trust crew's certificate on the phone…** says how, once per phone. The
 proxy only works on the same network as this machine.
 
-Tailscale is the way I recommend. Only your own devices reach Voice OS, it works away from home,
+Tailscale is the way I recommend. Only your own devices reach Chat, it works away from home,
 and the phone gets a real certificate with nothing to trust by hand. The **Reach it with Tailscale**
 card is a checklist: Tailscale running and signed in on this Mac, HTTPS turned on for your tailnet
 (**Turn it on in Tailscale** opens the admin page), then **Set it up** (**Put Chat on Tailscale**) to put it on Tailscale.
-Install Tailscale on the phone too and sign in with the same account. Once Voice OS is on Tailscale
+Install Tailscale on the phone too and sign in with the same account. Once Chat is on Tailscale
 the card says **On Tailscale**, with **Stop serving** to take it off, and new codes lead there.
 Make a new code after switching, since a code made before still points at the proxy.
 
@@ -686,9 +686,9 @@ Safari and choose **Add to Home Screen**. On Android, tap **Install**, or when t
 open the browser's menu and choose **Add to home screen**. **Use it in the browser instead** skips
 this.
 
-![The iPhone install guide: Put Voice OS on your home screen, step 1 Tap Share below, step 2 Choose Add to Home Screen, and Use it in Safari instead](../images/voice-os/phone-install-iphone.png)
+![The iPhone install guide: Put Chat on your home screen, step 1 Tap Share below, step 2 Choose Add to Home Screen, and Use it in Safari instead](../images/voice-os/phone-install-iphone.png)
 
-![The Android install guide: Install Voice OS with an Install button, a note to use the menu and Add to home screen when there's no button, and Use it in the browser instead](../images/voice-os/phone-install-android.png)
+![The Android install guide: Install Chat with an Install button, a note to use the menu and Add to home screen when there's no button, and Use it in the browser instead](../images/voice-os/phone-install-android.png)
 
 From then on, open it from the home screen.
 
@@ -699,7 +699,7 @@ desktop first, each under its name in its colour. The one waiting on you comes f
 red with what it asks. Each row says how long the session has been working or waiting. **+** and the
 gear are at the top. Tap a session to open it.
 
-![Voice OS Home on a phone: 3 sessions on 2 machines, one needs you; store/wrk1 asks where the worker should pick up the order emails, waiting 15 minutes; store/main on This Mac working for 7 minutes and store/main on Build box for 10](../images/voice-os/phone-home.png)
+![Chat Home on a phone: 3 sessions on 2 machines, one needs you; store/wrk1 asks where the worker should pick up the order emails, waiting 15 minutes; store/main on This Mac working for 7 minutes and store/main on Build box for 10](../images/voice-os/phone-home.png)
 
 A session is its stream, with back on the left, the name with its state in the middle and **⋯** on
 the right. To go back, swipe from the left edge of the screen as in any app, or use the phone's own
@@ -743,79 +743,22 @@ working on its next request, even in the saved app. From a terminal it's
 
 ## The Voice OS tab
 
-Home has a third card, **Voice OS**, beside Chat and Set up. It opens `/os`, the voice-first page,
-with the same sessions Chat shows. It runs through a generative-ui session server (hosted at
-`https://api.voiceos.lukafurlan.com`; `VOICEOS_GENUI_URL` points it elsewhere), which needs its
-browser key: `pbpaste | crew server keys set genui`, or Settings → Keys. Without the key the tab shows
-one card saying so, and Chat works as before. The key reaches the page; the session server ties each
-session to the page's own address, so the key alone opens nothing elsewhere. After you revoke a
-phone, set a new `genui` key too: the phone's browser had the old one.
-
-One big card in the middle holds what you are working on: a session, a task, or a list (**Sessions**
-or **All tasks**, beside the wordmark at the top until something is parked, then at the bottom
-left). It opens on the oldest thing that needs you. Opening something else parks what was there on the
-left as three lines of text, newest first, and the rail slides in with the first: its name with its
-dot, its state in its colour ("Needs you · plan", "Working · 7 of 12 tests", "build-box is offline"),
-and in grey what it waits on ("Approve the plan?", "A call was blocked: git push") or else the last
-thing it said. A list shows its top row. A line too long for the rail ends in an ellipsis, and
-hovering it shows the whole line. Click an entry to bring it back. Until then
-the big card has the whole width, and on a phone there is no strip above it.
-**Back** brings the newest of them back. ⌘Z (when you are not typing) and a toast's **Undo** undo the
-last step instead; a change that cannot be undone (words sent, an answer, a server restart) says
-so. The top bar counts what needs you; click it for the list beside the big card, oldest first.
-
-Every button is also something you can say. The voice button left of the box turns voice on: say
-"open all tasks", "show the dev servers", "allow", "approve the plan", and the session server picks
-the same action the button would run. A line above the box says what it heard and did. Things that
-cannot be taken back ask first, clicked or said: always allowing a call, running a held command,
-copying a secret, restarting or stopping the dev servers, closing a task. Words typed in the box
-still go straight to the session, word for word.
-
-The mic in the box dictates. Tap it and everything you say lands in the box exactly as you said it,
-across pauses, with nothing said back and no action picked (asking by voice to message the session
-opens the same thing): "close everything" in the middle of a
-message is part of the message. The words still being heard show under the box as you speak, and
-you can type over what is there. Say "send" (or "send it", "done") to send it, "cancel" (or "stop
-dictating") to drop it, and "undo that" to take back the last sentence, each only as the whole thing
-you say: "send me the logs" is text. Enter or the send button sends too, Escape or Cancel drops it.
-Words you typed before tapping the mic are where it starts. If the session refuses the message (it
-waits on a permission, say), the text stays in the box for another try. Opening another card in the
-big card ends the dictation and drops its text, with a toast saying so.
-
-Inside a session you see its stream as Chat draws it, with the tasks it opened as cards where it
-opened them, and what it waits on (a permission, a plan, a question, a blocked call, queued words) at
-full width above the box, with the words that answer it ('Say "allow", "always allow" or "deny"').
-The box has the model, the mode and how much of the context is used, a paperclip for files, and
-send. **Show earlier** at the top of the stream reads the lines before the ones shown.
-
-Beside the big card, one side card at a time: **Dev servers** (each server's log and link, Start,
-Restart, Stop, and Fix for one that died, which asks the session to fix it), the workstream's
-**Tasks** (New task adds one), **Tools** (each run starts a task), **Needs you**, and what ran beside
-the session (an Agent call's line in the stream opens its transcript). Esc closes it.
-
-When a session finishes a turn worth hearing about, the tab shows it as news ("store-front asks:
-push it now?") with **Open**, once `crew server keys set genui-announce` is set too (an `anthropic`
-key words the news; without it only a session's questions are news). The news goes to the last
-browser that opened the tab.
-
-A session on a machine out of reach says so, and words you send wait until it is back. While the
-page has lost crew's server or the session server it says it is reconnecting and keeps what it
-showed; a second tab takes the session over (the first offers **Use it here**).
-
-On a phone the same three lines are a strip of chips above the card, side cards slide up from the bottom, logs take
-the whole screen, and the phone's own back is **Back**.
+Home's third card, **Voice OS**, opens the same sessions in a page you can speak to or click, on a
+hosted generative-ui session server. It needs keys of its own and sends what you say there; Chat
+needs neither and works the same whether the tab is set up or not. [The Voice OS guide](voice-os.md)
+covers it.
 
 ## Other machines
 
-One Voice OS can drive the sessions on other machines too, such as a VM or a second computer, over
-SSH. You keep using the Voice OS on your own machine (the **main**). The other machine (a
+One crew server can drive the sessions on other machines too, such as a VM or a second computer, over
+SSH. You keep using the page on your own machine (the **main**). The other machine (a
 **remote**) runs its sessions and nothing else: no page and no keys.
 [The remote machine tutorial](../tutorials/3-remote-machine.md) sets one up from nothing.
 
 1. **On the other machine:** install crew, then run `crew server remote`. It checks tmux and Claude
-   Code, installs Voice OS and starts it in the background. Sign in to Claude Code there once.
+   Code, installs crew's server and starts it in the background. Sign in to Claude Code there once.
 2. **Check SSH:** from your machine, `ssh <host>` must log in with no password prompt (your key or
-   ssh-agent, and the host key accepted once). Voice OS connects with `BatchMode=yes`, so it cannot
+   ssh-agent, and the host key accepted once). crew's server connects with `BatchMode=yes`, so it cannot
    answer a prompt. How the host is reached is up to you: the LAN, a VPN, or an alias in
    `~/.ssh/config`.
 3. **On your machine:** `crew server machines add store-vm --name="Build box"`, or add it in Set up
@@ -848,27 +791,27 @@ stops driving a machine. Its sessions keep running there.
 
 A remote only talks to a main on the same version, so a build from source can't meet your remotes
 until it's released. `crew server dev push`, run in a crew checkout on any machine — the main or a
-remote — builds that checkout's crew and Voice OS for each kind of machine you have, then puts the
+remote — builds that checkout's crew and its server for each kind of machine you have, then puts the
 same build everywhere and restarts every machine, the one you pushed from last. It runs on its own,
-so it keeps going while Voice OS and your Claude session restart; `crew server dev status` shows each
+so it keeps going while crew's server and your Claude session restart; `crew server dev status` shows each
 machine's progress. If any copy fails, nothing is installed. `crew update` on a machine takes it back
 to the release.
 
-## Running Voice OS
+## Running crew's server
 
 | Command | What it does |
 | --- | --- |
-| `crew` | Starts crew's server (Set up and Voice OS) if it is not answering and opens the page, or prints the link with no browser. Safe to run any time. |
+| `crew` | Starts crew's server (Chat, Set up and Voice OS) if it is not answering and opens the page, or prints the link with no browser. Safe to run any time. |
 | `crew server` | Prints the server's status. |
 | `crew server start` | Starts it if needed and prints the sign-in links; asks for a missing key at a terminal. |
 | `crew server restart` | Stops and starts it. Use it after `crew update`; a key needs no restart. |
-| `crew server stop` | Stops Voice OS **and every Claude session it runs**. Their conversations resume the next time each session starts. |
+| `crew server stop` | Stops crew's server **and every Claude session it runs**. Their conversations resume the next time each session starts. |
 | `crew server status` | Prints `up`, `up (not answering)` or `down`, with the port and both links. |
 | `crew server logs [--since=…] [--level=…] [--machine=…]` | The log of every machine, filtered and merged by time (80 lines by default). See [Reading the log](#troubleshooting). |
 | `crew server debug-notes [show <n>]` | Lists your debug notes, or prints one with the log around it. |
 | `crew server notes [<project>\|--all] [--since=] [--grep=] [--lines=<n>]` | Prints your notes. |
-| `crew server keys` | Shows which keys are set and where (never their values). |
-| `crew server keys set <soniox\|anthropic\|genui\|genui-announce>` | Sets a key from stdin, for example `pbpaste \| crew server keys set soniox`. Only Soniox is asked for. `genui` is the Voice OS tab's generative-ui browser key, `genui-announce` the server key Voice OS posts session news with, and `anthropic` words that news. |
+| `crew server keys` | Shows which keys are set and where (never their values): `soniox`, `genui` and `genui-announce`. |
+| `crew server keys set <soniox\|anthropic\|genui\|genui-announce>` | Sets a key from stdin, for example `pbpaste \| crew server keys set soniox`. Only Soniox is asked for. `genui` is the Voice OS tab's generative-ui browser key, `genui-announce` the server key crew's server posts the tab's news with, and `anthropic` words that news; `crew server keys` lists the first two, never `anthropic`. |
 | `crew server machines [ls\|add\|rm\|rename]` | Manages the other machines. |
 | `crew server remote [status\|stop]` | Makes this machine a remote, or reports or stops it. |
 | `crew server phones [ls\|add\|rm]` | Lists your phones, makes a phone's link, or revokes one. Settings → Your phone runs these. |
@@ -878,7 +821,7 @@ to the release.
 Add `--no-open` to `start` or `restart` to skip opening the browser. `--json` gives
 machine-readable output. [Every crew command](../commands.md#crew-server) has the details.
 
-**A restart keeps your place.** Voice OS remembers the screen you were on and returns to it. For
+**A restart keeps your place.** Chat remembers the screen you were on and returns to it. For
 another machine's session, it waits up to a minute for that machine to reconnect. Open pages
 reconnect by themselves. Session streams are rebuilt from Claude Code's own transcripts. Active
 sessions start again and resume their conversations, another machine's once its link is up; nothing
@@ -888,17 +831,17 @@ resumes mid-task, so they sit idle until you write to them. Inactive sessions st
 > and `crew dev stop` without a workstream stop dev servers only: the server runs in its own
 > tmux session (`crew-server`), which they leave alone.
 
-**Updating.** `crew update` also updates Voice OS to the matching version, but never restarts it,
+**Updating.** `crew update` also updates crew's server to the matching version, but never restarts it,
 because that would end your sessions. It says so when an update is waiting. Run
 `crew server restart` when you are ready. A remote picks up the new version on its next connect,
 at once; a session at work there is cut off and resumes on the new release. You don't have to update
-a remote yourself: when one runs an older release than this Voice OS, Voice OS runs `crew update`
+a remote yourself: when one runs an older release than this machine, crew's server runs `crew update`
 there over SSH and reconnects; Settings says "Updating …" while that runs, and Set up shows a command
 that machine's crew can't run yet as "Build box runs crew X — it updates from this Mac". A remote on a
 *newer* release is never downgraded; Settings tells you to update this machine instead.
 
 **From 7.x to 8.0.** crew moves its records to the new words on its own the first time the server
-starts on 8.0, with a backup first (`crew ls backups`, `crew restore` to go back). Voice OS then
+starts on 8.0, with a backup first (`crew ls backups`, `crew restore` to go back). Chat then
 says once what changed: worktrees are workstreams, workspaces are projects, and what one session
 had queued for another, or a work ask waiting on your OK, did not carry over. Sessions open a task
 for that now. Your top bar's groups come along unchanged.
@@ -908,20 +851,20 @@ for that now. Your top bar's groups come along unchanged.
 | Path | What |
 | --- | --- |
 | `~/.config/crew-voiceos/soniox.key` | The dictation key, readable by you only (0600). `genui.key`, `genui-announce.key` and `anthropic.key` beside it are the Voice OS tab's, all optional. |
-| `~/.crew/bin/voiceos` | The Voice OS binary, with a `.version` stamp beside it. |
+| `~/.crew/bin/voiceos` | crew's server, with a `.version` stamp beside it. |
 | `~/.crew/voiceos/token` | The sign-in token (0600). Deleting it and restarting signs every browser out. |
 | `~/.crew/voiceos/state.json` | The port and pid crew tracks, and each machine's last status. |
 | `~/.crew/voiceos/sessions.json` | Which Claude Code conversation each session resumes. There is no time limit: a session keeps its conversation until you clear it or Claude Code no longer has it. |
 | `~/.crew/voiceos/view.json` | The screen you were on, restored after a restart (one saved by an earlier release opens as Home, or the machine's page for a machine's grid). |
 | `~/.crew/voiceos/active.json`, `names.json`, `modes.json`, `groups.json` | Your active sessions, session names, each session's permission mode and the top bar's groups (with the one open; a 7.x file loads as it is). An older `pinned.json` is read once, when `active.json` does not exist yet. |
 | `~/.crew/voiceos/notes/` | Your notes from earlier releases, one Markdown file per project. |
-| `~/.crew/tasks/`, `~/.crew/tools.json` | crew's own records of the tasks and tools Voice OS shows (`crew task ls`, `crew tool ls`). Each task's scratch copy is under `~/.crew/tasks/scratch/`. |
+| `~/.crew/tasks/`, `~/.crew/tools.json` | crew's own records of the tasks and tools Chat shows (`crew task ls`, `crew tool ls`). Each task's scratch copy is under `~/.crew/tasks/scratch/`. |
 | `~/.crew/voiceos/media/` | Images sessions showed, kept for 30 days. |
 | `~/.crew/voiceos/attachments/` | Files you attached, kept for 30 days. |
 | `~/.crew/voiceos/machines.json` | The other machines. |
 | `~/.crew/voiceos/discord.json`, `~/.config/crew-voiceos/discord.key` | Where Discord messages go, and the bot's token. |
 | `~/.crew/voiceos/phones.json` | Your phones, each with a hash of its key (the key itself is only in the phone's link). |
-| `~/.crew/voiceos/phones-seen.json` | When Voice OS last saw each phone, and what kind it is. |
+| `~/.crew/voiceos/phones-seen.json` | When Chat last saw each phone, and what kind it is. |
 | `~/.crew/voiceos/tailscale.json` | Where Chat is on your tailnet, while `crew server tailscale serve` shares it. |
 | `~/.crew/voiceos/logs/voiceos.log` | The log, rotated into `.1` … `.5` (`crew server logs`). |
 | `~/.crew/voiceos/logs/debug-notes.jsonl` | Debug notes (`crew server debug-notes`). |
@@ -941,18 +884,18 @@ the HTTPS proxy link after `crew dev proxy trust` on that device, or Tailscale. 
 System Settings → Privacy & Security → Microphone for your browser.
 
 **A session never starts, or stops at once with an error.** Usually Claude Code is not signed in
-on this machine: sessions run on your Claude Code login, and Voice OS removes `ANTHROPIC_API_KEY`
+on this machine: sessions run on your Claude Code login, and crew's server removes `ANTHROPIC_API_KEY`
 from their environment, so a key in your shell does not count. The page shows Claude Code's own
 error, as a **Stopped: …** line or as the session's reply. Run `claude` once in a terminal, sign
 in, then send the session something again.
 
-**"This browser has no Voice OS session."** The sign-in cookie is missing. Run `crew server` and
+**"This browser has no crew session."** The sign-in cookie is missing. Run `crew server` and
 open the link it prints.
 
-**`crew server status` says `up (not answering)`.** The tmux session exists but Voice OS does not
+**`crew server status` says `up (not answering)`.** The tmux session exists but crew's server does not
 answer. Run `crew server` to relaunch it, and `crew server logs` to see why it stopped answering.
 
-**"Voice OS needs a few things first."** tmux or `claude` is missing, or not on the PATH of the
+**"crew's server needs a few things first."** tmux or `claude` is missing, or not on the PATH of the
 shell you ran crew from. Install what it names (`crew doctor --install`), or point
 `VOICEOS_CLAUDE_BIN` at your `claude`.
 
@@ -985,7 +928,7 @@ time, newest 80 lines. Narrow it down:
 - `--machine=vm1` or `--exclude=vm2`; `--machine=main` reads the main alone, without SSH.
 - `--lines=200` for more, `--json` for a document.
 
-On the main, crew asks each remote over SSH, even while Voice OS is down. A machine that does not
+On the main, crew asks each remote over SSH, even while crew's server is down. A machine that does not
 answer is named on stderr (`! vm2 (build box) unreachable: …`) and the others still print. One on
 an older crew says `run crew update there`. On a remote, crew asks the main through the link; with
 the main away you get that machine's own log and a warning. The log rotates at 20 MB and keeps
@@ -993,7 +936,7 @@ five older files (`voiceos.log.1` … `.5`); `crew server logs` reads them all.
 
 ## Privacy and cost
 
-**What leaves your machine:**
+**What leaves your machine from Chat:**
 
 - **Audio** goes to Soniox for speech-to-text while you dictate, and only then.
 - **Your Claude Code sessions** talk to Anthropic as Claude Code always does, on your login. When
@@ -1001,15 +944,18 @@ five older files (`voiceos.log.1` … `.5`); `crew server logs` reads them all.
   login. See [Sessions asking each other](#sessions-asking-each-other).
 - **Discord** gets only what a session posts when you ask it to.
 
-Voice OS itself makes no Anthropic API calls.
+Chat makes no Anthropic API calls of its own. The [Voice OS tab](voice-os.md#privacy-and-cost) is
+the one part of the page that sends more: your voice, dictation and what its cards show go to the
+hosted session server, and its news is worded by Claude Haiku with your `anthropic` key. Without
+its keys none of that happens.
 
 **What stays on your machine:** everything under `~/.crew/voiceos/` (see
 [Where state lives](#where-state-lives)). The log records what you sent and where it went, so treat
-it as private. Voice OS does not record audio. The one exception is a contributor debug switch
-(`VOICEOS_DEBUG_AUDIO=1`, see the [Voice OS README](../../voiceos/README.md)), which is off unless
-you run Voice OS from source with it set.
+it as private. Nothing records audio. The one exception is a contributor debug switch
+(`VOICEOS_DEBUG_AUDIO=1`, see [the server's README](../../voiceos/README.md)), which is off unless
+you run the server from source with it set.
 
-**Who can open the page:** Voice OS listens on `127.0.0.1` only. Other devices reach it through
+**Who can open the page:** crew's server listens on `127.0.0.1` only. Other devices reach it through
 crew's dev proxy or Tailscale, and every request needs the sign-in cookie, which is set only by the
 link that carries your token, or a phone's own link.
 
@@ -1022,4 +968,4 @@ link that carries your token, or a phone's own link.
   ([Soniox pricing](https://soniox.com/pricing)).
 
 More: [how crew works](../concepts.md) · [every crew command](../commands.md) ·
-[the remote machine tutorial](../tutorials/3-remote-machine.md) · [how Voice OS is built](../../voiceos/README.md)
+[the remote machine tutorial](../tutorials/3-remote-machine.md) · [how crew's server is built](../../voiceos/README.md)

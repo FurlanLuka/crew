@@ -1,6 +1,6 @@
 # Everyday work and keeping things tidy
 
-By now you have a couple of workstreams and probably Voice OS. This is the rest of what
+By now you have a couple of workstreams and probably Chat. This is the rest of what
 I do day to day in Set up, one short section each. It's the `store` project from
 [tutorial 1](1-install-and-first-worktree.md) again, with `store/main` and `store/wrk1`.
 [Set up](../guides/setup.md) describes every page in full.
@@ -112,7 +112,7 @@ Settings is in the machine picker's menu at the top left.
 **Backups** come first: crew's records and its binaries, never your checkouts. crew takes one on
 its own before the 8.0 migration, and **Back up now** takes one whenever you like. **Restore…** on a
 backup says what it would do and asks first; then crew's server and its dev servers stop, the
-backup's records and that crew and Voice OS go back, and the page reconnects on the old version.
+backup's records and that crew and its server go back, and the page reconnects on the old version.
 `crew ls backups` and `crew restore <id>` do the same from a terminal.
 
 When a newer crew is out, the top row says so with **Update**. crew's server keeps running the old
@@ -123,7 +123,7 @@ runs an older crew than the main, the main updates it, once per version, and nev
 `localhost`. With a **Server IP** and a **Proxy domain** set, other devices on your network reach
 crew's page through the proxy by name, a phone included, and the line under the fields says whether
 the proxy answers. **Trust on other devices** shows how to trust crew's certificate on a Mac, iPhone or
-Android, once per device, which the phone needs for the microphone in Voice OS.
+Android, once per device, which the phone needs for the microphone in Chat.
 [Other devices](../concepts.md#other-devices) explains why.
 
 **Disk** is where removed things go. **Trash** is removed checkouts waiting to be deleted, because a

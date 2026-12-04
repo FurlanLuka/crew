@@ -1,17 +1,18 @@
-# Voice OS commands
+# Chat and Voice OS commands
 
-Voice OS has no spoken commands. There is no router deciding what your words mean: what
-you type goes to the session on your screen, and everything else is a click or one of the page's
-own `/` commands. This page lists those commands and where each action lives on the page. For the
-bigger picture, read the [Voice OS guide](voice-os.md). The page is now called Chat: its own
-commands sit under the **Chat** heading in the `/` menu.
+Chat has no spoken commands. There is no router deciding what your words mean there: what you type
+goes to the session on your screen, and everything else is a click or one of the page's own `/`
+commands. The [Voice OS tab](#what-you-say-in-the-voice-os-tab) is the other way in: there you speak
+or click, and the session server picks the action. This page lists both, and where each action lives
+in Chat. For the bigger picture, read [the Chat guide](chat.md) and [the Voice OS guide](voice-os.md).
 
 ## Contents
 
 - [What you type](#what-you-type)
 - [The / menu](#the--menu)
-- [Voice OS's own / commands](#voice-oss-own--commands)
+- [Chat's own / commands](#chats-own--commands)
 - [Where each action is](#where-each-action-is)
+- [What you say in the Voice OS tab](#what-you-say-in-the-voice-os-tab)
 
 ## What you type
 
@@ -38,12 +39,12 @@ own commands come first: Claude Code's built-ins that work here, your project an
 skills and plugin commands, each with its description. The page's own come after them, under **Chat**. Typing
 narrows the list, the arrow keys move, Enter or Tab picks and Esc closes. Picking one of Claude's
 fills it in so you can add to it (`/review the auth change`), and it goes to the session as words.
-A Voice OS command of the same name hides the session's.
+One of Chat's own of the same name hides the session's.
 
 `/clear` and `/compact` are Claude's, but they wait for your yes first (**Clear** or **Compact**,
 or **Keep it**).
 
-## Voice OS's own / commands
+## Chat's own / commands
 
 These run on the page and never reach Claude.
 
@@ -54,7 +55,7 @@ These run on the page and never reach Claude.
 | `/model <opus\|sonnet\|haiku\|model id>` | Switches the session's model for its next turn, as the model chip does. |
 | `/mode <auto\|plan\|ask\|skip>` | Switches the session's permission mode, as the mode chip does. |
 | `/stop` | Stops the session's turn. The session stays open. |
-| `/debug <what went wrong>` | Saves a debug note with a snapshot of what Voice OS shows now (`crew server debug-notes` reads it). Works anywhere, with or without a session. |
+| `/debug <what went wrong>` | Saves a debug note with a snapshot of what Chat shows now (`crew server debug-notes` reads it). Works anywhere, with or without a session. |
 | `/update` | Installs the latest crew on the main machine, whichever box you type it in, and offers to restart crew's server; it never restarts on its own. Other machines update from the main on their next connect. |
 | `/restart` | Restarts crew's server. |
 
@@ -85,3 +86,41 @@ session to use /…". A command typed wrong shows how to type it instead of goin
 | Leave a debug note | `/debug <what went wrong>`. |
 | Group tabs | Drag a tab onto another tab, or right-click (long-press) a tab. |
 | Read your notes | `crew server notes` in a terminal; the page has no notes view. |
+
+## What you say in the Voice OS tab
+
+In the [Voice OS tab](voice-os.md) every button is also something you can say, and what you say is
+matched to the buttons on screen, so the words below are examples rather than a fixed grammar: say
+it your way and the session server picks the same action the button would run. A line above the box
+says what it heard and what it did.
+
+| Say | What happens |
+| --- | --- |
+| "open all tasks" | The big card shows every task, across workstreams. |
+| "open sessions" | The big card lists the sessions. |
+| "show the dev servers" | The session's dev servers open beside the big card. |
+| "show the tasks", "show the saved tools" | The workstream's tasks, or the saved tools, open beside it. |
+| "open store-front", "open the checkout task" | Opens that session or task in the big card. |
+| "go back" | Brings back the newest entry on the rail. |
+| "allow" | Allows the permission it asks for, this once. |
+| "deny", or "deny, use the staging database instead" | Denies it; anything after "deny" is your reason, sent word for word. "deny" alone denies with no reason. |
+| "approve the plan" | Approves the plan; "reject the plan, keep the old schema" sends it back with your words. |
+| "yes" / "no" | Answers a held command, a redirect or a confirmation the tab asked ("Close store-front#3?"). |
+| "stop" | Stops the session's turn. |
+| "tell store-front …", "message the checkout task" | Opens dictation in that session's box (see below). |
+
+**Always allow** is a click only: said aloud it is refused, because it changes the rules for every
+later call. Copying a secret to another session is the same. Allow once, approve the plan, deny and
+the confirmations stay voice-able.
+
+**Dictation.** "Tell store-front …", or the mic in the box, opens dictation: everything you say then
+lands in the box word for word, across pauses, and no action is picked from it. Three phrases, each
+said on its own, end or change it:
+
+| Say | What happens |
+| --- | --- |
+| "send" ("send it", "done") | Sends what is in the box. |
+| "undo that" | Takes back the last sentence. |
+| "cancel" ("stop dictating") | Drops the dictation and its text. |
+
+Inside a sentence they are just words: "send me the logs" goes into the box.

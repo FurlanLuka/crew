@@ -1,9 +1,9 @@
 # Set up
 
-**Set up** is the half of crew's page where crew is configured: repos, workstreams, machines and
+**Set up** is the tab of crew's page where crew is configured: repos, workstreams, machines and
 crew's own settings. Every form runs a `crew` command, so nothing here is out of reach
-of the terminal (or of an agent). The other half is [Voice OS](voice-os.md), where you work with the
-sessions.
+of the terminal (or of an agent). You work with the sessions in [Chat](chat.md), or by voice in
+[Voice OS](voice-os.md).
 
 The examples use a store: `store-front` (the web app), `store-api`, `checkout-api` and `signals`.
 Use your own repos.
@@ -32,13 +32,13 @@ crew
 Bare `crew` starts crew's server if it is not running and opens the page in your browser. With no
 terminal, over SSH or with `--no-open`, it prints the link instead. The page opens on **Home**:
 
-![Home: Voice OS (3 active, 1 waiting on you) and Set up (2 projects on This Mac) side by side, and "Always open Voice OS" under them](../images/home/crew-home.png)
+![Home: Chat (3 active, 1 waiting on you) and Set up (2 projects on This Mac) side by side, and "Always open Chat" under them](../images/home/crew-home.png)
 
 Pick **Set up**. Each card says what is waiting there ("2 things need you" is the board's problems
 strip). Enter opens the highlighted one. Ticking **Always open Chat** skips Home when you open
 the page fresh, once there is a workstream to talk to (the very first time, Home is the
 [first run](#first-run));
-the crew mark at the top left always brings you back to it, and Voice OS's settings turn it off.
+the crew mark at the top left always brings you back to it, and Chat's settings turn it off.
 
 Set up shows one machine at a time. The bar along the top has the crew mark, the **machine
 picker** (This Mac, and any [other machines](#machines) — one with something broken shows it when
@@ -130,7 +130,7 @@ its own scratch checkout, cleared once it passes. Terminal: `crew check project 
 ## A workstream
 
 A workstream is one line of work: the repos it needs, each on its own branch and ports, and one
-main session in Voice OS. Its page has its name and state, which project it is in, how many repos
+main session in Chat. Its page has its name and state, which project it is in, how many repos
 and its size on disk:
 
 - **Open in Chat** opens its main session. **New like this** starts a
@@ -178,7 +178,7 @@ A folder workstream has no repos, so its page is the folder Claude works in.
 - **Start from** — **Repos** (the ones ticked below, default settings), **Like main** or like any
   other workstream of the project (the same repos and values, new branches), or **A folder** (no
   repos: Claude works in a folder you have, with crew's instructions — unlike a plain session,
-  `chat/<id>`, which Voice OS's **New session** makes as a bare conversation).
+  `chat/<id>`, which Chat's **New session** makes as a bare conversation).
 - **Repos** — tick the ones this line of work needs, each with its dev servers, and pick **own
   copy** or **direct** for each. Two workstreams of one project can hold different repos.
 - **Pull the bases first** fast-forwards each repo's base branch before branching (it never touches
@@ -203,9 +203,9 @@ reads the repo, works out the install and the dev servers, asks only what it can
 records it with crew commands. Each crew command that recorded something gets a **✓ recorded**
 line, taken from the command it ran — not from what Claude says about it.
 
-It is drawn with the same pieces as a session in Voice OS: its steps, the reply as it arrives (with
+It is drawn with the same pieces as a session in Chat: its steps, the reply as it arrives (with
 a caret), a bar while it compacts its context, and the sub-agents it has running. What it waits on
-is docked at the foot of the card, right above where you type, as Voice OS docks it above the
+is docked at the foot of the card, right above where you type, as Chat docks it above the
 box: a question with its options as rows, **Something else…** for your own answer and **✕** to
 decline it; a plan to approve or change; a permission as Allow / Always allow … / Deny (or **Deny and
 say why…**); a `/clear` or `/compact` to confirm. Words you send while it works wait in the queue under the ask —
@@ -223,7 +223,7 @@ Type **@** in the box for this machine's workstreams and repos: pick one and its
 your message, spelled as crew spells it.
 
 It belongs to Set up alone: what you type goes straight to the setup session, it never gets a tab
-in Voice OS, and its questions are answered here. On another machine, its chat is that machine's setup session, and its
+in Chat, and its questions are answered here. On another machine, its chat is that machine's setup session, and its
 questions are answered the same way.
 
 ## Machines
@@ -249,7 +249,7 @@ updates it from here.
 
 - **Backups** — crew's records and its binaries, never your checkouts, newest first. **Back up
   now** takes one (`crew backup`). **Restore…** on one says what it would do and asks first:
-  crew's server and its dev servers stop, the backup's records and that crew and Voice OS go
+  crew's server and its dev servers stop, the backup's records and that crew and its server go
   back, and crew starts again on the old version while the page reconnects. Terminal: `crew ls
   backups`, `crew restore <id>`.
 - **Update** — on This Mac's settings, when a newer crew is out. crew's server keeps running until
@@ -330,7 +330,7 @@ it.
    repo. It moves on by itself; an install that fails stays on screen with its last lines, **Fix
    with Claude**, **Retry** and **Continue**.
 
-![The first run's last screen: store/main is ready, 2 repos checked out and installed, with Open Voice OS and Go to Set up](../images/tutorials/ready.png)
+![The first run's last screen: store/main is ready, 2 repos checked out and installed, with Open Chat and Go to Set up](../images/tutorials/ready.png)
 
 Then **Open Chat** opens that workstream's main session, or **Go to Set up** opens the board. A
 repo's dev servers, when it has any, go on its **Edit setup** form, or Setup with Claude works
@@ -348,5 +348,5 @@ sideways.
 To reach it from a phone, set the proxy domain in Settings and trust crew's certificate on the
 phone ([Other devices](../concepts.md#other-devices) has the details).
 
-More: [Tutorial 1](../tutorials/1-install-and-first-worktree.md) (the same steps, on the page and as commands) · [Voice OS](voice-os.md) ·
+More: [Tutorial 1](../tutorials/1-install-and-first-worktree.md) (the same steps, on the page and as commands) · [Chat](chat.md) · [Voice OS](voice-os.md) ·
 [every command](../commands.md)

@@ -3,14 +3,14 @@
 So far everything ran on one computer. This tutorial adds a second one, a Linux VM I call the
 Build box, reached as `dev@store-vm`. Once it's added, the crew on my laptop (the **main**) drives
 it: I set up the store there from my laptop's Set up page, its Claude Code sessions show up in
-Voice OS next to the local ones, and I work with them the same way. The VM itself runs no page and
+Chat next to the local ones, and I work with them the same way. The VM itself runs no page and
 no keys. It only runs the sessions and the dev servers.
 
 Any machine you can SSH into works, a cloud VM, a box under your desk or a second laptop. It
 assumes you went through [the first tutorial](1-install-and-first-worktree.md) and
-[the second](2-voice-os.md) on the main. The reference for all of this is
+[the second](2-chat.md) on the main. The reference for all of this is
 [Machines](../guides/setup.md#machines) in the Set up guide and
-[Other machines](../guides/voice-os.md#other-machines) in the Voice OS guide.
+[Other machines](../guides/chat.md#other-machines) in the Chat guide.
 
 Most of this happens on the page. The terminal part is getting SSH right and installing crew on
 the VM, because the page can't reach a machine before both are done.
@@ -90,7 +90,7 @@ If you use mise, activate it in the VM's shell too, same as on the laptop
 the dev servers run in your normal shell.
 
 Last, while you're still on the VM, run `crew server remote`. It checks tmux and Claude Code,
-downloads the matching Voice OS and starts the part of crew that the main talks to. The main would
+downloads the matching server and starts the part of crew that the main talks to. The main would
 do the same over SSH when it connects, but running it once by hand tells you right away if
 something is missing. That's the end of the terminal. Everything from here is on the laptop's page.
 
@@ -140,9 +140,9 @@ when something on the VM feels off.
 
 ![This Mac's machine page: crew 6.10.0 runs here, Check with Claude, and store-front and store-api with 2 worktrees each](../images/setup/machines.png)
 
-## Its sessions in Voice OS
+## Its sessions in Chat
 
-Once the VM has workstreams, open Voice OS. Home gets a card for Build box, and the **New** menu in
+Once the VM has workstreams, open Chat. Home gets a card for Build box, and the **New** menu in
 the top bar has Build box under Machines.
 
 ![The New menu open under the top bar: New session, Activate a workstream, then This Mac and Build box with what each holds](../images/voice-os/new-menu.png)
@@ -152,7 +152,7 @@ session on Build box**, its plain sessions and its workstreams under their proje
 **Activate** on `store/main` and it gets a tab like a local session, with Build box next to its
 name. Once it's active the row says so and the button turns into **Open**.
 
-![Build box's page in Voice OS: connected at dev@store-vm, Open in Set up and New session on Build box, its plain sessions, and the VM's store/main, active with Open](../images/voice-os/machine.png)
+![Build box's page in Chat: connected at dev@store-vm, Open in Set up and New session on Build box, its plain sessions, and the VM's store/main, active with Open](../images/voice-os/machine.png)
 
 Writing to it works the same as before: open its session and type. Its dev servers are the VM's own, so their links are the VM's
 addresses. [The next tutorial](4-from-anywhere.md) is about reaching those.
