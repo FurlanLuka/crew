@@ -51,7 +51,7 @@ const render = (input: Dictation, state: State = onSession()): string =>
 		<PhoneBar
 			state={state}
 			dictation={input}
-			box={{ draft: '', setDraft: () => undefined }}
+			box={{ screen: 'home', draft: '', setDraft: () => undefined }}
 			send={() => undefined}
 		/>,
 	);

@@ -27,7 +27,7 @@ const render = (state: State, dictation: Dictation = idle): string =>
 		<BottomBar
 			state={state}
 			dictation={dictation}
-			box={{ draft: '', setDraft: () => undefined }}
+			box={{ screen: 'home', draft: '', setDraft: () => undefined }}
 			send={() => undefined}
 		/>,
 	);

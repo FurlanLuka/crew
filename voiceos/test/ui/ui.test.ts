@@ -3646,6 +3646,41 @@ describe('attaching files', () => {
 		await context.close();
 	}, 20_000);
 
+	it("Enter while a file uploads, then another session on screen → nothing sent, the words stay in their own box", async () => {
+		const OTHER = 'checkout-api/main';
+		const { context, page } = await openSession();
+		const release = Promise.withResolvers<void>();
+
+		await page.route('**/api/attach*', async (route) => {
+			await release.promise;
+			await route.continue();
+		});
+		await handOver(page, 'paste', [{ name: 'slow.txt', type: 'text/plain', base64: btoa('slow') }]);
+		await page.locator('.att-chip.uploading', { hasText: 'slow.txt' }).waitFor({ timeout: 5000 });
+
+		const before = received.length;
+		const field = page.getByRole('textbox', { name: 'Type a message' });
+		await field.fill('read this');
+		await field.press('Enter');
+		await page.getByText('sending once uploaded…').waitFor({ timeout: 5000 });
+
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: OTHER } });
+		await page.waitForFunction(() => document.querySelector('textarea')?.value === '');
+		await field.fill('not for store-front');
+		release.resolve();
+		await waitUntil(() => Boolean(store.state.attachments[REF]));
+		await Bun.sleep(300);
+		expect(received.slice(before).some((entry) => entry.message.type === 'utterance')).toBe(false);
+		expect(await field.inputValue()).toBe('not for store-front');
+
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: REF } });
+		await page.waitForFunction(() => document.querySelector('textarea')?.value === 'read this');
+		expect(await page.getByText('sending once uploaded…').count()).toBe(0);
+		await Bun.sleep(200);
+		expect(received.slice(before).some((entry) => entry.message.type === 'utterance')).toBe(false);
+		await context.close();
+	}, 20_000);
+
 	it('eleven files dropped at once → ten go, the last one says why', async () => {
 		const { context, page } = await openSession();
 		const files = Array.from({ length: 11 }, (_, index) => ({

@@ -9,7 +9,7 @@ export const useDraft = (screen: string) => {
 		[screen],
 	);
 
-	return { draft: readDraft(drafts, screen), setDraft };
+	return { screen, draft: readDraft(drafts, screen), setDraft };
 };
 
 export type Draft = ReturnType<typeof useDraft>;

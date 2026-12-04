@@ -98,8 +98,10 @@ const MicButton = ({ dictation }: MicButtonProps) => {
 
 export const Composer = ({ state, dictation, box, attachments, send }: ComposerProps) => {
 	const { draft, setDraft } = box;
-	// Enter pressed while a file still uploads: sent once it is in, so the words take it along.
-	const [isHeld, setIsHeld] = useState(false);
+	// Enter pressed while a file still uploads: sent once it is in, so the words take it along. Kept
+	// with the screen it was pressed on: another screen's box never sends on its behalf.
+	const [heldFor, setHeldFor] = useState<string | null>(null);
+	const isHeld = heldFor === box.screen;
 	const fieldRef = useRef<HTMLTextAreaElement | null>(null);
 	const doneRef = useRef<HTMLButtonElement | null>(null);
 	const { isDictating, liveWords } = dictation;
@@ -174,7 +176,7 @@ export const Composer = ({ state, dictation, box, attachments, send }: ComposerP
 		}
 
 		if (attachments.isUploading) {
-			setIsHeld(true);
+			setHeldFor(box.screen);
 
 			return;
 		}
@@ -183,12 +185,19 @@ export const Composer = ({ state, dictation, box, attachments, send }: ComposerP
 		setDraft('');
 	};
 
+	// Another screen came up while it waited: the hold is let go, its words stay in that screen's box.
 	useEffect(() => {
-		if (isHeld && !attachments.isUploading) {
-			setIsHeld(false);
+		if (heldFor === null) {
+			return;
+		}
+
+		if (heldFor !== box.screen) {
+			setHeldFor(null);
+		} else if (!attachments.isUploading) {
+			setHeldFor(null);
 			submitDraft();
 		}
-	}, [isHeld, attachments.isUploading]);
+	}, [heldFor, box.screen, attachments.isUploading]);
 
 	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
