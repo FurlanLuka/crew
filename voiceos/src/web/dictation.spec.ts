@@ -17,6 +17,11 @@ describe('appendDictation', () => {
 
 	it('only blanks typed → the words alone', () =>
 		expect(appendDictation('  ', 'run the tests')).toBe('run the tests'));
+
+	it('nothing heard → the box exactly as typed', () => {
+		expect(appendDictation('Also:  ', '')).toBe('Also:  ');
+		expect(appendDictation('', '')).toBe('');
+	});
 });
 
 describe('readDictatingField', () => {

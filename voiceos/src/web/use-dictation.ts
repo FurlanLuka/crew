@@ -12,8 +12,8 @@ import type { DictationFeed } from './use-connection.js';
 
 // Discard asks once more: a misclick must not throw away a long dictation.
 const DISCARD_CONFIRM_MS = 3000;
-// After Done the dictation is settling until the server's final words come back (or its error):
-// a server that never answers, or a dictation with nothing in it, lets go after this.
+// After Done the dictation is settling until the server's final words come back, empty when nothing
+// was heard (or its error): a server that never answers lets go after this.
 const SETTLE_MAX_MS = 10_000;
 
 interface UseDictationParams {

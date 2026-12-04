@@ -15,7 +15,8 @@ export interface VoiceInputOptions {
 	apiKey: string | null;
 	// A dictation's words so far, for that tab alone; null when they stop showing.
 	onWords: (client: string, text: string | null) => void;
-	// A dictation ended: its words, as heard, for that tab's input alone. Never routed anywhere.
+	// A dictation ended: its words, as heard, for that tab's input alone. Never routed anywhere. Empty
+	// when nothing was heard: the tab still hears that its Done is answered.
 	onKept: (client: string, text: string) => void;
 	// A dictation that could not run (no key, Soniox failed), for that tab to show.
 	onError: (client: string, message: string) => void;
@@ -34,7 +35,7 @@ interface Dictation {
 	chunks: Uint8Array[] | null;
 	pressCap: ReturnType<typeof setTimeout>;
 	startedAt: number;
-	// undefined while it streams; null when it heard nothing, was cancelled or failed.
+	// undefined while it streams; '' when it heard nothing; null when it was cancelled or failed.
 	text: string | null | undefined;
 	// Released (or ended for it): its stream is finalizing, and ending it again would do nothing good.
 	isReleased: boolean;
@@ -95,7 +96,7 @@ export class VoiceInput {
 			},
 			onFinal: (text) => {
 				this.saveRecording(dictation, text);
-				this.settle(dictation, text.trim() ? text : null);
+				this.settle(dictation, text.trim() ? text : '');
 			},
 			onError: (message) => {
 				log.warn('dictation failed', { client, message });
@@ -239,7 +240,7 @@ export class VoiceInput {
 		for (let head = queue[0]; head && head.text !== undefined; head = queue[0]) {
 			queue.shift();
 
-			if (head.text) {
+			if (head.text !== null) {
 				log.info('dictation kept in the input', { client, chars: head.text.length });
 				this.options.onKept(client, head.text);
 			}

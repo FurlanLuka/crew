@@ -108,14 +108,14 @@ describe('dictation', () => {
 		expect(harness.store.state.sessions['store-front/main']?.queue).toEqual([]);
 	});
 
-	it('nothing heard → nothing comes back', () => {
+	it('nothing heard → Done still answered, with no words: the tab settles at once', () => {
 		const harness = createHarness();
 
 		harness.input.start('tab-1');
 		harness.input.stop('tab-1');
 		harness.sessions[0]?.onFinal('   ');
 
-		expect(harness.kept).toEqual([]);
+		expect(harness.kept).toEqual([{ client: 'tab-1', text: '' }]);
 	});
 
 	it('cancelled → the stream is thrown away and nothing comes back', () => {

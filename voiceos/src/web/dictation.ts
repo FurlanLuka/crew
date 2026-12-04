@@ -2,8 +2,13 @@
 import type { View } from '../shared/protocol.js';
 
 // The words as heard, after anything already typed: a dictation never replaces what is in the box.
-export const appendDictation = (typed: string, words: string): string =>
-	typed.trim() ? `${typed.trimEnd()} ${words}` : words;
+export const appendDictation = (typed: string, words: string): string => {
+	if (!words.trim()) {
+		return typed;
+	}
+
+	return typed.trim() ? `${typed.trimEnd()} ${words}` : words;
+};
 
 // What the box shows while words are still coming: the typed text, then the live words after it.
 export const readDictatingField = (typed: string, live: string | null): string =>

@@ -1396,6 +1396,33 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
+	it('Done with nothing heard → the server answers with no words, the box keeps what was typed, and Esc works at once', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page, client } = await openMicTab();
+		const field = page.locator('footer textarea');
+		const views = () =>
+			listFromClient(client, 'action').filter(
+				(entry) => entry.message.type === 'action' && entry.message.action.type === 'switch_view',
+			).length;
+
+		await field.fill('typed first ');
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+		await page.getByRole('button', { name: 'Done', exact: true }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
+		gateway.send(client, { type: 'dictation_kept', text: '' });
+		await page.getByRole('button', { name: 'Dictate' }).waitFor({ timeout: 2000 });
+		expect(await field.inputValue()).toBe('typed first ');
+
+		const viewsBefore = views();
+
+		// Off the box: Esc there is the box's own.
+		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		await page.keyboard.press('Escape');
+		await waitUntil(() => views() > viewsBefore, 2000);
+		await context.close();
+	}, 20_000);
+
 	it('words typed with no session on screen → they stay, and the page says to open one', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const { context, page, client } = await openMicTab();
