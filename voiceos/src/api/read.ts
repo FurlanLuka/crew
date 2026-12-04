@@ -125,6 +125,26 @@ const toApiDevServer = ({ name, port, url, state, detail }: DevServer) => ({
 	detail,
 });
 
+// Every line copied field by field: what a front end reads is the schema's, never whatever the
+// state's item happens to hold (a note, read paths, files).
+const toRunItem = (item: SubagentItem): ApiSessionRuns['subagents'][number]['items'][number] => {
+	switch (item.kind) {
+		case 'text':
+			return { id: item.id, at: item.at, kind: item.kind, text: item.text };
+		case 'tool':
+			return {
+				id: item.id,
+				at: item.at,
+				kind: item.kind,
+				name: item.name,
+				summary: item.summary,
+				...(item.toolUseId === undefined ? {} : { toolUseId: item.toolUseId }),
+			};
+		case 'tool_result':
+			return { id: item.id, at: item.at, kind: item.kind, ok: item.ok, summary: item.summary };
+	}
+};
+
 const toStreamItem = (item: StreamItem): ApiStreamItem => {
 	switch (item.kind) {
 		case 'user':
@@ -159,8 +179,24 @@ const toStreamItem = (item: StreamItem): ApiStreamItem => {
 				status: item.status,
 				...(item.answer === undefined ? {} : { answer: item.answer }),
 			};
-		default:
-			return item;
+		case 'text':
+		case 'tool':
+		case 'tool_result':
+			return toRunItem(item);
+		case 'diff':
+			return {
+				id: item.id,
+				at: item.at,
+				kind: item.kind,
+				filePath: item.filePath,
+				lines: item.lines,
+			};
+		case 'notice':
+			return { id: item.id, at: item.at, kind: item.kind, text: item.text };
+		case 'image':
+			return { id: item.id, at: item.at, kind: item.kind, name: item.name, alt: item.alt };
+		case 'doc':
+			return { id: item.id, at: item.at, kind: item.kind, url: item.url, title: item.title };
 	}
 };
 
@@ -318,25 +354,6 @@ export const readSession = ({
 		tasks: isWorkstream(state, ref) ? listTasks(state, { workstream: ref }) : [],
 		stream: pageStream(session.stream, { before, limit }),
 	};
-};
-
-// Copied by name, like the stream's own lines.
-const toRunItem = (item: SubagentItem): ApiSessionRuns['subagents'][number]['items'][number] => {
-	switch (item.kind) {
-		case 'text':
-			return { id: item.id, at: item.at, kind: item.kind, text: item.text };
-		case 'tool':
-			return {
-				id: item.id,
-				at: item.at,
-				kind: item.kind,
-				name: item.name,
-				summary: item.summary,
-				...(item.toolUseId === undefined ? {} : { toolUseId: item.toolUseId }),
-			};
-		case 'tool_result':
-			return { id: item.id, at: item.at, kind: item.kind, ok: item.ok, summary: item.summary };
-	}
 };
 
 export const readSessionRuns = (state: State, ref: string): ApiSessionRuns | undefined => {
