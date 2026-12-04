@@ -24,10 +24,10 @@ const GUIDES: Guide[] = [
     featured: true,
   },
   {
-    slug: 'working-with-voice-os',
-    file: 'docs/tutorials/2-voice-os.md',
+    slug: 'working-in-chat',
+    file: 'docs/tutorials/2-chat.md',
     kicker: 'Tutorial 2',
-    blurb: 'Activating sessions, writing to them, answering their questions, and fixing a real bug.',
+    blurb: 'Activating sessions in Chat, writing to them, answering their questions, and fixing a real bug.',
     featured: true,
   },
   {
@@ -52,11 +52,16 @@ const GUIDES: Guide[] = [
     featured: true,
   },
   {
+    slug: 'chat',
+    file: 'docs/guides/chat.md',
+    kicker: 'Reference',
+    blurb: 'Everything Chat does: one Claude Code session per workstream, typed to or dictated to, on every machine.',
+  },
+  {
     slug: 'voice-os',
     file: 'docs/guides/voice-os.md',
     kicker: 'Reference',
-    blurb:
-      "Everything Voice OS does: one Claude Code session per worktree, typed to or dictated to, on every machine.",
+    blurb: 'The tab you speak to or click: its keys, what it understands, and what it sends where.',
   },
   {
     slug: 'setup',
@@ -69,7 +74,7 @@ const GUIDES: Guide[] = [
     slug: 'voice-os-commands',
     file: 'docs/guides/voice-os-commands.md',
     kicker: 'Reference',
-    blurb: "The page's own / commands, and where each action lives on the page.",
+    blurb: "Chat's own / commands, where each action lives, and what the Voice OS tab understands.",
   },
   {
     slug: 'concepts',
