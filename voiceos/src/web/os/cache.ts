@@ -1,7 +1,7 @@
 // The Voice OS tab's cache of chat API reads, pure: which resource a key names, which keys an event
 // makes stale, and how an entry moves from loading to data. Events are id-only, so the cache never
 // patches data from them: it refetches what they name.
-import { z } from 'zod';
+import type { z } from 'zod';
 import {
 	type ApiEvent,
 	askListSchema,
@@ -17,15 +17,6 @@ import {
 	workstreamListSchema,
 } from '../../api/schema.js';
 import { part } from './adapt.js';
-
-// Only a session's draft or stream moved on: its own reads change, never the lists that show it.
-// Here until the API's event schema carries it; the stream sends it already.
-export const sessionStreamedSchema = z.object({
-	type: z.literal('session_streamed'),
-	ref: z.string(),
-});
-
-export type CacheEvent = ApiEvent | z.infer<typeof sessionStreamedSchema>;
 
 export type ResourceKey =
 	| { kind: 'sessions' }
@@ -99,10 +90,11 @@ export const pathOf = (key: ResourceKey): string => {
 
 // A session's change touches the lists that show it and its own reads; a workstream's servers their
 // card and its logs.
-const isTouchedBy = (event: CacheEvent, key: ResourceKey): boolean => {
+const isTouchedBy = (event: ApiEvent, key: ResourceKey): boolean => {
 	switch (event.type) {
 		case 'hello':
 			return true;
+		// Only its conversation moved on: its own read changes, never the lists that show it.
 		case 'session_streamed':
 			return key.kind === 'session' && key.ref === event.ref;
 		case 'session_added':
@@ -138,7 +130,7 @@ const isTouchedBy = (event: CacheEvent, key: ResourceKey): boolean => {
 };
 
 // Of the keys something on screen wants, the ones to fetch again, each once.
-export const keysToRefetch = (events: CacheEvent[], wanted: ResourceKey[]): ResourceKey[] =>
+export const keysToRefetch = (events: ApiEvent[], wanted: ResourceKey[]): ResourceKey[] =>
 	wanted.filter((key) => events.some((event) => isTouchedBy(event, key)));
 
 export type Entry<T = unknown> =

@@ -4,9 +4,14 @@
 // read of a key is numbered: an older one landing after a newer one changes nothing, and one that
 // started before an event about its key is kept but never counted fresh.
 import { z } from 'zod';
-import { API_PREFIX, acceptedSchema, apiErrorSchema, apiEventSchema } from '../../api/schema.js';
 import {
-	type CacheEvent,
+	API_PREFIX,
+	type ApiEvent,
+	acceptedSchema,
+	apiErrorSchema,
+	apiEventSchema,
+} from '../../api/schema.js';
+import {
 	type Entry,
 	type ResourceData,
 	type ResourceKey,
@@ -16,7 +21,6 @@ import {
 	keysToRefetch,
 	pathOf,
 	schemaOf,
-	sessionStreamedSchema,
 	startLoading,
 } from './cache.js';
 import {
@@ -62,10 +66,6 @@ interface CreateOsClientOptions {
 	// How long to wait before the next try at a stream the browser gave up on.
 	retryDelay?: (attempt: number) => number;
 }
-
-// What the stream sends that this page reads: the API's events, and a session's stream moving on
-// alone (until the API's own schema names it).
-const eventSchema = z.union([apiEventSchema, sessionStreamedSchema]);
 
 const readJson = async (response: Response): Promise<unknown> => {
 	try {
@@ -124,7 +124,7 @@ export const createOsClient = ({
 	let source: EventSource | null = null;
 	let retryTimer: ReturnType<typeof setTimeout> | null = null;
 	let gatherTimer: ReturnType<typeof setTimeout> | null = null;
-	let gathered: CacheEvent[] = [];
+	let gathered: ApiEvent[] = [];
 	let attempts = 0;
 	let isStopped = true;
 
@@ -248,7 +248,7 @@ export const createOsClient = ({
 		}
 	};
 
-	const hear = (event: CacheEvent): void => {
+	const hear = (event: ApiEvent): void => {
 		if (event.type === 'hello') {
 			attempts = 0;
 			signal('hello');
@@ -271,7 +271,7 @@ export const createOsClient = ({
 			}
 
 			// A kind this page does not know is skipped: new ones come without a version bump.
-			const parsed = eventSchema.safeParse(raw);
+			const parsed = apiEventSchema.safeParse(raw);
 
 			if (parsed.success) {
 				hear(parsed.data);

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { ApiEvent } from '../../api/schema.js';
 import {
-	type CacheEvent,
 	type ResourceKey,
 	failLoading,
 	finishLoading,
@@ -28,7 +27,7 @@ const LISTS: ResourceKey[] = [
 ];
 const ALL = [...LISTS, SESSION, TASK_SESSION, OTHER, RUNS, SERVERS, LOGS];
 
-const refetched = (event: CacheEvent): string[] => keysToRefetch([event], ALL).map(keyId);
+const refetched = (event: ApiEvent): string[] => keysToRefetch([event], ALL).map(keyId);
 
 describe('keysToRefetch', () => {
 	it('hello → everything shown: there are no resume ids', () => {
