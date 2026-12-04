@@ -6,8 +6,10 @@
 // they share with its label: no model, no keys. A dictated param opens a dictation as the protocol
 // defines it: every utterance is text for the field until "send", "cancel" or "undo that" said alone,
 // the `dictation` message is its buttons and box, `view.capture` shows it, and it ends when its pane
-// does. Its switches stand in for the server refusing or ending a session, being newer than the page,
-// slow, or out of voice.
+// does, or another pane becomes the one in use. Every click gets its own turn back, as the real one
+// sends it. Its switches stand in for the server refusing or ending a session, refusing the page's
+// origin, being newer than the page, slow, or out of voice. Each rule copied from the real server
+// names the file of generative-ui's server it mirrors.
 import {
 	type ActionSpec,
 	type Args,
@@ -23,12 +25,18 @@ import {
 	type ToolRunResult,
 } from '@furlanluka/gen-ui-workspace/protocol';
 import type { Server, ServerWebSocket } from 'bun';
+import { randomBytes } from 'node:crypto';
 import {
+	acceptedArgs,
+	activeAfterClose,
 	close,
 	type Dictation,
 	dictatedActionOf,
+	dictatedWordsOf,
 	dictationStep,
 	type Group,
+	isInCentre,
+	isMissingWords,
 	nextId,
 	type Pane,
 	type Pending,
@@ -43,10 +51,43 @@ import {
 interface ExecuteOptions {
 	isConfirmed?: boolean;
 	source?: 'click' | 'typed' | 'transcript';
+	// Words said along with the request: a dictation it opens starts with them.
+	dictated?: string;
 }
+
+// client-dispatch.ts brokenResultRequestId.
+const brokenResultRequestId = (frame: unknown): string | null =>
+	frame !== null &&
+	typeof frame === 'object' &&
+	'type' in frame &&
+	frame.type === 'tool_result' &&
+	'requestId' in frame &&
+	typeof frame.requestId === 'string'
+		? frame.requestId
+		: null;
+
+// What came of a click, for the turn that answers it (outcome.ts): its speech and, when refused or
+// asked again, why.
+interface Said {
+	speech: string;
+	call: string;
+}
+
+const QUIET: Said = { speech: '', call: '' };
+
+// browser-link.ts RUN_TOOL_TIMEOUT_MS: a tool run the browser never answers fails after this.
+const RUN_TOOL_TIMEOUT_MS = 10_000;
+
+// outcome.ts SPOKEN.
+const STALE_CLICK = 'That changed before your click landed.';
+const OWN_WORDS = 'What should it say?';
+
+// account-rules.ts MESSAGES.origin, said when a key is used from a page it was not made for.
+const ORIGIN_REFUSED = 'This workspace is not available from this page.';
 
 interface Step {
 	groups: Group[];
+	active: string | null;
 	// A change that cannot be undone: undo says so instead.
 	isFinal: boolean;
 }
@@ -56,6 +97,7 @@ interface Session {
 	socket: ServerWebSocket<{ sessionId: string }> | null;
 	manifest: Manifest;
 	groups: Group[];
+	active: string | null;
 	history: Step[];
 	pending: Pending | null;
 	waiting: Map<string, (result: ToolRunResult | null) => void>;
@@ -73,6 +115,10 @@ export interface FakeGenuiSwitches {
 	isNewer: boolean;
 	// Voice is asked for and fails with this sentence.
 	voiceFails: string | null;
+	// The page origins the key was made for; null: any.
+	allowedOrigins: string[] | null;
+	// How long a tool run waits for the browser.
+	toolTimeoutMs: number;
 }
 
 export interface FakeGenui {
@@ -83,6 +129,8 @@ export interface FakeGenui {
 	received: ClientMessage[];
 	// What the browser said in words.
 	said: string[];
+	// Every session create asked for, refused ones too.
+	createsAsked: () => number;
 	sessionIds: () => string[];
 	// News, as /announce gives it once a quiet moment comes; open: the view its Open brings up.
 	announce: (
@@ -119,7 +167,10 @@ export const startFakeGenui = ({
 		createDelayMs: 0,
 		isNewer: false,
 		voiceFails: null,
+		allowedOrigins: null,
+		toolTimeoutMs: RUN_TOOL_TIMEOUT_MS,
 	};
+	let createsAsked = 0;
 
 	const send = (session: Session, message: ServerMessage): void => {
 		session.socket?.send(JSON.stringify(serverMessageSchema.parse(message)));
@@ -132,6 +183,7 @@ export const startFakeGenui = ({
 
 	const screenOf = (session: Session) => ({
 		groups: session.groups,
+		active: session.active,
 		pending: session.pending,
 		historyDepth: session.history.length,
 		roots: session.manifest.roots,
@@ -143,7 +195,7 @@ export const startFakeGenui = ({
 	const dropStaleDictation = (session: Session): void => {
 		const dictation = session.dictation;
 
-		if (!dictation || dictatedActionOf(session.groups, dictation)) {
+		if (!dictation || dictatedActionOf(session, dictation)) {
 			return;
 		}
 
@@ -181,6 +233,21 @@ export const startFakeGenui = ({
 			call,
 		});
 
+	// client-dispatch.ts clicked: a click takes the same path as voice, and the dock shows it as a turn.
+	const clicked = async (session: Session, label: string, run: () => Promise<Said>) => {
+		const outcome = await run();
+
+		send(session, {
+			type: 'turn',
+			turnId: nextId('t'),
+			phase: 'speaking',
+			heard: label,
+			reply: outcome.speech,
+			via: 'click',
+			call: outcome.call,
+		});
+	};
+
 	const toast = (session: Session, text: string): void =>
 		send(session, {
 			type: 'toast',
@@ -190,20 +257,36 @@ export const startFakeGenui = ({
 			historyDepth: session.history.length,
 		});
 
+	// A run the browser never answers fails at the timeout (browser-link.ts run).
 	const runTool = (session: Session, tool: string, args: Args) =>
 		new Promise<{ resultId: string; result: ToolRunResult | null }>((resolve) => {
 			const requestId = nextId('q');
 			const resultId = nextId('r');
+			const timer = setTimeout(() => {
+				session.waiting.delete(requestId);
+				resolve({ resultId, result: null });
+			}, switches.toolTimeoutMs);
 
-			session.waiting.set(requestId, (result) => resolve({ resultId, result }));
+			session.waiting.set(requestId, (result) => {
+				clearTimeout(timer);
+				resolve({ resultId, result });
+			});
 			send(session, { type: 'run_tool', requestId, turnId: null, resultId, tool, args });
 		});
 
 	const record = (session: Session, isFinal = false): void => {
 		session.history.push({
 			groups: session.groups.map((group) => ({ ...group, panes: [...group.panes] })),
+			active: session.active,
 			isFinal,
 		});
+	};
+
+	// workspace-rules.ts setActive: only a pane in the centre can be the one in use.
+	const setActive = (session: Session, paneId: string): void => {
+		if (isInCentre(session.groups, paneId)) {
+			session.active = paneId;
+		}
 	};
 
 	const loadView = async (session: Session, tool: string, args: Args): Promise<Pane | null> => {
@@ -257,42 +340,53 @@ export const startFakeGenui = ({
 
 		record(session);
 		session.groups = place(session.groups, pane, placement, from, slotOf(session));
+		// The pane just opened is the one in use, wherever it went (workspace-rules.ts place).
+		session.active = pane.id;
 		push(session);
 	};
 
 	// What came of a run: a refused one keeps a dictation's text for another try.
-	type Ran = 'done' | 'refused' | 'other';
+	type Ran = { ran: 'done' | 'refused' | 'other' } & Said;
+
+	const other = (said: Said = QUIET): Ran => ({ ran: 'other', ...said });
 
 	const execute = async (
 		session: Session,
 		action: ActionSpec,
 		paneId: string | null,
 		args: Args,
-		{ isConfirmed = false, source = 'click' }: ExecuteOptions = {},
+		{ isConfirmed = false, source = 'click', dictated = '' }: ExecuteOptions = {},
 	): Promise<Ran> => {
 		const field = dictatedParamOf({ ...action, args });
 		const onScreen = session.groups[0]?.panes.some(
 			(pane) => pane.id === paneId && pane.result.actions.some((each) => each.id === action.id),
 		);
 
-		// Its words are still to come: the field opens for them, and "send" runs the action.
+		// Its words are still to come: the field opens for them, starting with any said along with the
+		// request, and "send" runs the action. The pane dictated into is the one in use (session.ts).
 		if (field && paneId && onScreen) {
-			session.dictation = { paneId, actionId: action.id, field, pieces: [] };
+			session.dictation = { paneId, actionId: action.id, field, pieces: piecesOf(dictated) };
 			session.pending = null;
+			setActive(session, paneId);
 			push(session);
 
 			if (source !== 'click') {
 				reply(session, '', 'Go ahead.', 'typed');
 			}
 
-			return 'other';
+			return other();
 		}
 
 		if (action.confirm && !isConfirmed) {
 			session.pending = { id: nextId('c'), action, paneId, args };
+
+			if (paneId) {
+				setActive(session, paneId);
+			}
+
 			push(session);
 
-			return 'other';
+			return other();
 		}
 
 		session.pending = null;
@@ -300,15 +394,16 @@ export const startFakeGenui = ({
 		if (action.tool === CLOSE_TOOL) {
 			record(session);
 			session.groups = paneId ? close(session.groups, paneId) : session.groups;
+			session.active = activeAfterClose(session.groups);
 			push(session);
 
-			return 'other';
+			return other();
 		}
 
 		if (kindOf(session, action.tool)?.kind !== 'mutation') {
 			await open(session, action.tool, args, action.placement, paneId);
 
-			return 'other';
+			return other();
 		}
 
 		const { result } = await runTool(session, action.tool, args);
@@ -318,7 +413,7 @@ export const startFakeGenui = ({
 			toast(session, "That didn't work.");
 			push(session);
 
-			return 'refused';
+			return { ran: 'refused', speech: "That didn't work.", call: 'TOOL_FAILED' };
 		}
 
 		if (outcome.status === 'done') {
@@ -330,6 +425,7 @@ export const startFakeGenui = ({
 
 				if (opened) {
 					session.groups = place(session.groups, opened, 'replace', paneId, slotOf(session));
+					session.active = opened.id;
 				}
 			}
 
@@ -348,24 +444,27 @@ export const startFakeGenui = ({
 
 		push(session);
 
-		return outcome.status === 'done' ? 'done' : 'refused';
+		return outcome.status === 'done'
+			? { ran: 'done', speech: outcome.speech, call: '' }
+			: { ran: 'refused', speech: outcome.speech, call: 'CONFLICT' };
 	};
 
 	// Runs the action with the dictated text, as a request that carried those words would.
-	const sendDictation = async (session: Session, source: ExecuteOptions['source']) => {
+	const sendDictation = async (
+		session: Session,
+		source: ExecuteOptions['source'],
+	): Promise<Said> => {
 		const dictation = session.dictation;
-		const found = dictation && dictatedActionOf(session.groups, dictation);
+		const found = dictation && dictatedActionOf(session, dictation);
 
 		if (!dictation || !found) {
-			return;
+			return QUIET;
 		}
 
 		const text = textOf(dictation);
 
 		if (!text) {
-			reply(session, '', 'There is nothing to send yet.', 'click');
-
-			return;
+			return { speech: 'There is nothing to send yet.', call: '' };
 		}
 
 		session.dictation = null;
@@ -378,16 +477,19 @@ export const startFakeGenui = ({
 		);
 
 		// Not sent: the words are still the person's.
-		if (ran === 'refused' && !session.dictation && dictatedActionOf(session.groups, dictation)) {
+		if (ran.ran === 'refused' && !session.dictation && dictatedActionOf(session, dictation)) {
 			session.dictation = dictation;
 			push(session);
 		}
+
+		return ran;
 	};
 
-	const cancelDictation = (session: Session): void => {
+	const cancelDictation = (session: Session): Said => {
 		session.dictation = null;
-		reply(session, '', 'Cancelled.', 'click');
 		push(session);
+
+		return { speech: 'Cancelled.', call: '' };
 	};
 
 	// Said or typed during a dictation: one more piece of its text, or one of its commands.
@@ -400,12 +502,17 @@ export const startFakeGenui = ({
 		const step = dictationStep(dictation, heard);
 
 		switch (step.kind) {
-			case 'send':
-				await sendDictation(session, source);
+			case 'send': {
+				const said = await sendDictation(session, source);
+
+				if (said.speech) {
+					reply(session, '', said.speech, 'typed');
+				}
 
 				return;
+			}
 			case 'cancel':
-				cancelDictation(session);
+				reply(session, '', cancelDictation(session).speech, 'typed');
 
 				return;
 			case 'undo':
@@ -438,10 +545,13 @@ export const startFakeGenui = ({
 		}
 
 		reply(session, heard, picked.action.label, 'typed');
-		await execute(session, picked.action, picked.paneId, picked.action.args, { source });
+		await execute(session, picked.action, picked.paneId, picked.action.args, {
+			source,
+			dictated: dictatedWordsOf(heard),
+		});
 	};
 
-	const undo = async (session: Session): Promise<void> => {
+	const undo = async (session: Session): Promise<Said> => {
 		const step = session.history.pop();
 
 		session.pending = null;
@@ -449,19 +559,21 @@ export const startFakeGenui = ({
 		if (!step) {
 			push(session);
 
-			return;
+			return QUIET;
 		}
 
 		if (step.isFinal) {
-			reply(session, '', "That change is final: it can't be undone.", 'click', 'FINAL');
 			push(session);
 
-			return;
+			return { speech: "That change is final: it can't be undone.", call: 'FINAL' };
 		}
 
 		session.groups = step.groups;
+		session.active = step.active;
 		await reloadAll(session);
 		push(session);
+
+		return QUIET;
 	};
 
 	// What words can mean here: the centre's actions, then the roots.
@@ -508,13 +620,10 @@ export const startFakeGenui = ({
 				);
 
 				if (!offered) {
-					reply(
-						session,
-						message.key,
-						'That changed before your click landed.',
-						'click',
-						'STALE_ACTION',
-					);
+					await clicked(session, message.key, async () => ({
+						speech: STALE_CLICK,
+						call: 'STALE_ACTION',
+					}));
 
 					return;
 				}
@@ -535,11 +644,13 @@ export const startFakeGenui = ({
 				const action = root ?? pane?.result.actions.find((each) => each.id === actionId);
 
 				if (action) {
-					await execute(
-						session,
-						root ? { ...action, placement: 'new' } : action,
-						root ? null : (pane?.id ?? null),
-						action.args,
+					await clicked(session, offered.label, () =>
+						execute(
+							session,
+							root ? { ...action, placement: 'new' } : action,
+							root ? null : (pane?.id ?? null),
+							action.args,
+						),
 					);
 				}
 
@@ -549,17 +660,22 @@ export const startFakeGenui = ({
 				const pane = session.groups[0]?.panes.find((each) => each.id === message.paneId);
 				const action = pane?.result.actions.find((each) => each.id === message.actionId);
 
-				if (!pane || !action || pane.resultId !== message.resultId) {
-					reply(session, '', 'That changed before your click landed.', 'click', 'STALE_ACTION');
+				await clicked(session, message.actionId, async () => {
+					if (!pane || !action || pane.resultId !== message.resultId) {
+						push(session);
 
-					return;
-				}
+						return { speech: STALE_CLICK, call: 'STALE_ACTION' };
+					}
 
-				const given = Object.fromEntries(
-					Object.entries(message.args ?? {}).filter(([name]) => name in action.params),
-				);
+					const given = acceptedArgs(action.params, message.args ?? {});
 
-				await execute(session, action, pane.id, { ...action.args, ...given });
+					// session.ts click: the words a verbatim param needs never come with a click.
+					if (isMissingWords(action, given)) {
+						return { speech: OWN_WORDS, call: 'MISSING_VALUE' };
+					}
+
+					return execute(session, action, pane.id, { ...action.args, ...given });
+				});
 
 				return;
 			}
@@ -574,9 +690,9 @@ export const startFakeGenui = ({
 				}
 
 				if (message.op === 'send') {
-					await sendDictation(session, 'click');
+					await clicked(session, 'Send', () => sendDictation(session, 'click'));
 				} else if (message.op === 'cancel') {
-					cancelDictation(session);
+					await clicked(session, 'Cancel', async () => cancelDictation(session));
 				} else {
 					session.dictation = { ...session.dictation, pieces: piecesOf(message.text ?? '') };
 					push(session);
@@ -591,56 +707,83 @@ export const startFakeGenui = ({
 					return;
 				}
 
-				if (message.answer === 'yes') {
-					await execute(session, pending.action, pending.paneId, pending.args, {
-						isConfirmed: true,
-					});
-				} else {
+				await clicked(session, message.answer === 'yes' ? 'Yes' : 'Cancel', async () => {
+					if (message.answer === 'yes') {
+						return execute(session, pending.action, pending.paneId, pending.args, {
+							isConfirmed: true,
+						});
+					}
+
 					session.pending = null;
-					reply(session, '', "Okay, I won't.", 'click', 'CANCELLED');
+					push(session);
+
+					return { speech: "Okay, I won't.", call: 'CANCELLED' };
+				});
+
+				return;
+			}
+			case 'focus':
+				await clicked(session, 'go back', async () => {
+					const group = session.groups.find((each) => each.id === message.groupId);
+
+					session.pending = null;
+
+					if (group) {
+						record(session);
+						session.groups = [group, ...session.groups.filter((each) => each !== group)];
+						session.active = group.panes[0]?.id ?? null;
+					}
+
+					push(session);
+
+					return QUIET;
+				});
+
+				return;
+			case 'close': {
+				const title =
+					session.groups.flatMap((group) => group.panes).find((pane) => pane.id === message.paneId)
+						?.result.title ?? 'pane';
+
+				await clicked(session, `close ${title}`, async () => {
+					session.pending = null;
+					record(session);
+					session.groups = close(session.groups, message.paneId);
+					session.active = activeAfterClose(session.groups);
+					push(session);
+
+					return QUIET;
+				});
+
+				return;
+			}
+			case 'undo':
+				await clicked(session, 'Undo', () => undo(session));
+
+				return;
+			case 'set_active':
+				if (session.active !== message.paneId && isInCentre(session.groups, message.paneId)) {
+					session.active = message.paneId;
 					push(session);
 				}
 
 				return;
-			}
-			case 'focus': {
-				const group = session.groups.find((each) => each.id === message.groupId);
+			case 'open_announced':
+				await clicked(session, 'Open it', async () => {
+					const target = session.announced.get(message.announcementId);
 
-				session.pending = null;
+					session.announced.clear();
 
-				if (group) {
-					record(session);
-					session.groups = [group, ...session.groups.filter((each) => each !== group)];
-				}
+					if (!target) {
+						return { speech: 'That news has gone.', call: 'STALE_ACTION' };
+					}
 
-				push(session);
-
-				return;
-			}
-			case 'close':
-				session.pending = null;
-				record(session);
-				session.groups = close(session.groups, message.paneId);
-				push(session);
-
-				return;
-			case 'undo':
-				await undo(session);
-
-				return;
-			case 'open_announced': {
-				const target = session.announced.get(message.announcementId);
-
-				session.announced.clear();
-
-				if (target) {
 					await open(session, target.tool, target.args, 'new', null);
-				} else {
-					reply(session, '', 'That news has gone.', 'click', 'STALE_ACTION');
-				}
+
+					return QUIET;
+				});
 
 				return;
-			}
 			case 'report': {
 				for (const reported of message.panes) {
 					const pane = session.groups
@@ -683,7 +826,12 @@ export const startFakeGenui = ({
 		'access-control-allow-methods': 'GET, POST, OPTIONS',
 	});
 
+	const isOriginAllowed = (request: Request): boolean =>
+		switches.allowedOrigins === null ||
+		switches.allowedOrigins.includes(request.headers.get('origin') ?? '');
+
 	const createSession = async (request: Request): Promise<Response> => {
+		createsAsked += 1;
 		await Bun.sleep(switches.createDelayMs);
 
 		if (request.headers.get('authorization') !== `Bearer ${token}` || switches.refuse) {
@@ -693,13 +841,23 @@ export const startFakeGenui = ({
 			);
 		}
 
-		const sessionId = `s${nextId('')}${'x'.repeat(24)}`;
+		// admit.ts: a known key used from a page not on its origins is a final no, with its sentence.
+		if (!isOriginAllowed(request)) {
+			return Response.json(
+				{ code: 'FORBIDDEN_ORIGIN', message: ORIGIN_REFUSED },
+				{ status: 403, headers: cors(request) },
+			);
+		}
+
+		// session-registry.ts newSessionId: 128-bit hex.
+		const sessionId = randomBytes(16).toString('hex');
 
 		sessions.set(sessionId, {
 			id: sessionId,
 			socket: null,
 			manifest: { tools: [], roots: [] },
 			groups: [],
+			active: null,
 			history: [],
 			pending: null,
 			waiting: new Map(),
@@ -728,6 +886,11 @@ export const startFakeGenui = ({
 				return new Response(null, { status: sessions.has(id) ? 200 : 404, headers: cors(request) });
 			}
 
+			// session-server.ts: a socket from an origin not allowed is refused before anything else.
+			if (first === 'ws' && !isOriginAllowed(request)) {
+				return Response.json({ code: 'FORBIDDEN_ORIGIN' }, { status: 403 });
+			}
+
 			if (first === 'ws' && id && sessions.has(id)) {
 				return bunServer.upgrade(request, { data: { sessionId: id } })
 					? undefined
@@ -753,11 +916,27 @@ export const startFakeGenui = ({
 					return;
 				}
 
-				const parsed = clientMessageSchema.safeParse(JSON.parse(raw));
+				const value: unknown = JSON.parse(raw);
+				const parsed = clientMessageSchema.safeParse(value);
 
 				if (parsed.success) {
 					void hear(session, parsed.data);
+
+					return;
 				}
+
+				// session-server.ts onText: a tool result the browser could not shape fails its run now,
+				// not at its timeout.
+				const requestId = brokenResultRequestId(value);
+
+				if (requestId) {
+					const resolve = session.waiting.get(requestId);
+
+					session.waiting.delete(requestId);
+					resolve?.(null);
+				}
+
+				send(session, { type: 'error', code: 'MALFORMED', message: 'frame refused' });
 			},
 			close: (socket) => {
 				const session = sessions.get(socket.data.sessionId);
@@ -775,6 +954,7 @@ export const startFakeGenui = ({
 		switches,
 		received,
 		said,
+		createsAsked: () => createsAsked,
 		sessionIds: () => [...sessions.keys()],
 		announce: (sessionId, news) => {
 			const session = sessions.get(sessionId);

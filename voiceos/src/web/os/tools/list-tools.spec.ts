@@ -4,7 +4,7 @@ import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
 import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
-import { toRunCall } from './dispatch.js';
+import { toOsCall } from './dispatch.js';
 import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
 import {
 	answerAsk,
@@ -71,6 +71,15 @@ describe('the lists', () => {
 			placement: 'new',
 		});
 		expect(byId(actions, 'open:task:store-front/main#2')).toMatchObject({ tool: TOOL.task });
+	});
+
+	it('needs you in play → a link to another session or task still opens through it', async () => {
+		const { api } = fakeApi(OVERVIEW_READS);
+		const data = await needsYou.load({ fields: {}, api });
+		const actions = ids(needsYou.actions({ data, fields: {} }));
+
+		expect(actions).toContain('open_session');
+		expect(actions).toContain('open_task');
 	});
 
 	it('a name → every session or open task holding it, any case, ref included', () => {

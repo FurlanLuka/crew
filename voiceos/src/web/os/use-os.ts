@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore } from 'reac
 import type { Entry, ResourceData, ResourceKey } from './cache.js';
 import { keyId } from './cache.js';
 import type { OsClient } from './client.js';
-import type { ConnectionStatus } from './connection.js';
+import type { StreamStatus } from './connection.js';
 
 export const OsClientContext = createContext<OsClient | null>(null);
 
@@ -39,7 +39,7 @@ export const useResource = <K extends ResourceKey>(
 	);
 };
 
-export const useConnectionStatus = (): ConnectionStatus => {
+export const useStreamStatus = (): StreamStatus => {
 	const client = useOsClient();
 
 	return useSyncExternalStore(client.subscribe, client.readStatus);

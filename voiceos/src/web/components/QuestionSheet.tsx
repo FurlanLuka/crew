@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import type { Dispatch } from '../types.js';
-import { findOpenQuestion, type QuestionAsk } from '../../shared/questions.js';
+import { findOpenQuestion } from '../../shared/questions.js';
+import type { AskView } from './AskDock.js';
 import { PencilIcon } from './icons.js';
 import { OwnAnswer, Sheet, SheetFoot, useOwnAnswer } from './PromptSheet.js';
+
+type QuestionAsk = Extract<AskView, { kind: 'question' }>;
 
 interface QuestionSheetProps {
 	ask: QuestionAsk;

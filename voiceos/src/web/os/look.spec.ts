@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { ApiAsk, ApiSessionSummary } from '../../api/schema.js';
 import {
 	askTitle,
+	describeKind,
 	describeSessionSub,
 	isServerFailing,
 	lookOfSession,
@@ -151,4 +152,13 @@ describe('isServerFailing', () => {
 		expect(isServerFailing({ ...server, state: 'running' })).toBe(false);
 		expect(isServerFailing({ ...server, state: 'starting' })).toBe(false);
 	});
+});
+
+describe('describeKind', () => {
+	it.each([
+		['main', 'main session'],
+		['chat', 'plain session'],
+		['setup', 'setup'],
+		['task', 'task'],
+	] as const)('%s → %s', (kind, words) => expect(describeKind(kind)).toBe(words));
 });

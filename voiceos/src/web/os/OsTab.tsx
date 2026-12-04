@@ -4,7 +4,11 @@
 // take the same path: the session server picks the tool, and the browser runs it against the chat
 // API (client.ts), never the page's State or WebSocket. Without the generative-ui key the tab says
 // how to set one; Chat stays the tab that works without it.
-import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
+import {
+	useDictation,
+	useSessionClient,
+	useWorkspace,
+} from '@furlanluka/gen-ui-react/use-workspace';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../components/Card.js';
 import { countOf } from '../count.js';
@@ -18,7 +22,7 @@ import { addressRootRef, GenuiWorkspace } from './GenuiWorkspace.js';
 import { HistoryRail, hasRailEntries, ListButtons } from './HistoryRail.js';
 import { pickStart } from './lists.js';
 import { LoadingCard } from './LoadingCard.js';
-import { type Screen, screenPath } from './nav.js';
+import { KEYS_SETTINGS_PATH, type Screen, screenPath } from './nav.js';
 import { listNeeds } from './needs.js';
 import { type OsActions, OsActionsContext, OverviewContext, useOverview } from './os-context.js';
 import { OsToasts } from './OsToasts.js';
@@ -29,7 +33,7 @@ import { ROOT } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
 import { useGenuiConfig } from './use-genui-config.js';
 import { useRootChip } from './use-root-chip.js';
-import { OsClientContext, useConnectionStatus, useOsClient } from './use-os.js';
+import { OsClientContext, useStreamStatus, useOsClient } from './use-os.js';
 import { useOverviewData } from './use-overview.js';
 import { type Toast, useToasts } from './use-toasts.js';
 
@@ -91,18 +95,33 @@ const isTyping = (target: EventTarget | null): boolean =>
 	target instanceof HTMLElement &&
 	(target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable);
 
+// Where the generative-ui keys come from: an account there, and a key per page origin.
+const KEYS_DASHBOARD = 'https://platform.voiceos.lukafurlan.com';
+
 const NoKeyCard = () => (
 	<div className="os os-nokey">
 		<Card title="Voice OS needs its generative-ui key">
 			<p>
-				This tab runs through a generative-ui session server. Set its browser key on this Mac, then
-				reload:
+				This tab runs through a generative-ui session server. Make an account at{' '}
+				<a href={KEYS_DASHBOARD} target="_blank" rel="noreferrer">
+					{KEYS_DASHBOARD.replace('https://', '')}
+				</a>{' '}
+				and a key for this page's address, then add it in Settings → Keys, or on this Mac:
 			</p>
 			<pre>
 				<code>pbpaste | crew server keys set genui</code>
 			</pre>
+			<p>
+				<button
+					type="button"
+					className="btn primary"
+					onClick={() => location.assign(KEYS_SETTINGS_PATH)}
+				>
+					Open Settings → Keys
+				</button>
+			</p>
 			<p className="c-dim">
-				Or add it in Settings → Keys. Chat works without it. With{' '}
+				The tab picks the key up when you come back to it. Chat works without it. With{' '}
 				<code>crew server keys set genui-announce</code> too, this tab also hears what your sessions
 				finish.
 			</p>
@@ -117,7 +136,7 @@ interface OsShellProps {
 
 const OsShell = ({ initial, onHome }: OsShellProps) => {
 	const client = useOsClient();
-	const status = useConnectionStatus();
+	const status = useStreamStatus();
 	const overview = useOverviewData();
 	const genui = useGenuiConfig(client);
 	const { toasts, toast } = useToasts();
@@ -192,6 +211,11 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const { connection, notice, view, voice } = useWorkspace();
 	const genui = useSessionClient();
 	const overview = useOverview();
+	const crewStatus = useStreamStatus();
+	const isCrewDown = crewStatus === 'reconnecting';
+	// A card opened beside would end a dictation and drop its words.
+	const isDictating = useDictation() !== null;
+	const confirmRef = useRef<HTMLDivElement>(null);
 	const needs = useMemo(() => listNeeds(overview), [overview]);
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
 	const [centre, ...parked] = view?.groups ?? [];
@@ -282,17 +306,29 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 		),
 	);
 
-	// ⌘Z (Ctrl+Z) undoes a step, unless the developer is undoing their own typing; Esc closes the card
-	// beside.
+	const pendingLabel = view?.pendingLabel ?? null;
+
+	// ⌘Z (Ctrl+Z) undoes a step, unless the developer is undoing their own typing or dictating (the
+	// step back would end the dictation); Esc cancels a confirmation, else closes the card beside.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
+			if (event.key === 'Escape' && !event.defaultPrevented && pendingLabel) {
+				event.preventDefault();
+				genui.confirm('no');
+
+				return;
+			}
+
 			if (isTyping(event.target)) {
 				return;
 			}
 
 			if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
 				event.preventDefault();
-				genui.undo();
+
+				if (!isDictating) {
+					genui.undo();
+				}
 			} else if (event.key === 'Escape' && !event.defaultPrevented && side) {
 				genui.close(side.id);
 			}
@@ -301,7 +337,14 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 		window.addEventListener('keydown', onKey);
 
 		return () => window.removeEventListener('keydown', onKey);
-	}, [genui, side]);
+	}, [genui, side, pendingLabel, isDictating]);
+
+	// A confirmation takes the keyboard: Enter on its Cancel, Esc cancels it too.
+	useEffect(() => {
+		if (pendingLabel) {
+			confirmRef.current?.querySelector<HTMLButtonElement>('button.os-confirm-no')?.focus();
+		}
+	}, [pendingLabel]);
 
 	return (
 		<div className={`os ${IS_PHONE ? 'os-phone' : ''}`} data-side={side?.tool ?? ''}>
@@ -310,13 +353,14 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 				<button type="button" className="os-brand" title="Home" onClick={onHome}>
 					crew <span>Voice OS</span>
 				</button>
-				{!hasRail && !IS_PHONE && <ListButtons className="os-top-lists" />}
+				{!hasRail && <ListButtons className="os-top-lists" isDisabled={isCrewDown} />}
 				<span className="os-grow" />
 				{needs.length > 0 && (
 					<button
 						type="button"
 						className="btn danger sm"
 						aria-pressed={side?.tool === TOOL.needsYou}
+						disabled={isDictating && side?.tool !== TOOL.needsYou}
 						onClick={toggleNeeds}
 					>
 						<span className="dot ask" />
@@ -341,19 +385,29 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 					<span className="dot needs" /> {voice.message || 'Voice could not start.'}
 				</div>
 			)}
-			{view?.pendingLabel && (
-				<div className="os-confirm" role="alertdialog" aria-label="Confirm">
-					<span>{view.pendingLabel}</span>
+			{pendingLabel && (
+				<div
+					ref={confirmRef}
+					className="os-confirm"
+					role="alertdialog"
+					aria-label="Confirm"
+					aria-describedby="os-confirm-text"
+				>
+					<span id="os-confirm-text">{pendingLabel}</span>
 					<button type="button" className="btn sm primary" onClick={() => genui.confirm('yes')}>
 						Yes
 					</button>
-					<button type="button" className="btn sm ghost" onClick={() => genui.confirm('no')}>
+					<button
+						type="button"
+						className="btn sm ghost os-confirm-no"
+						onClick={() => genui.confirm('no')}
+					>
 						Cancel
 					</button>
 				</div>
 			)}
 			<div className="os-body" data-rail={hasRail ? 'on' : 'off'}>
-				{hasRail && <HistoryRail parked={parked} />}
+				{hasRail && <HistoryRail parked={parked} isOffline={isCrewDown} />}
 				{main ? (
 					<PaneView key={main.id} pane={main} isMain side={side ?? null} />
 				) : (

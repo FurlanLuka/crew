@@ -1,0 +1,338 @@
+/* The Voice OS tab on a phone, after os.css so each rule here wins over the board's own. */
+/* A phone: the strip of chips above the card, side cards from the bottom, logs full screen. */
+.os-phone .os-top {
+	height: 50px;
+	padding: 0 10px 0 6px;
+	gap: 6px;
+	border-bottom: 0;
+}
+.os-phone .os-brand {
+	padding-left: 10px;
+}
+/* The phone board's wordmark is one bold line: "crew" and a dimmed "Voice OS". */
+.os-phone .os-brand span {
+	margin-left: 0;
+	font-weight: 600;
+}
+.os-phone .os-icon-btn svg {
+	width: 20px;
+	height: 20px;
+	stroke-width: 2;
+}
+.os-phone .os-top .os-icon-btn {
+	width: 40px;
+	height: 40px;
+}
+/* The phone board's controls: 40px buttons, 34px small ones, its pane buttons. */
+.os-phone .btn {
+	min-height: 40px;
+	padding: 0 16px;
+	border-radius: 20px;
+	font-size: 14px;
+}
+.os-phone .btn.sm {
+	min-height: 34px;
+	padding: 0 12px;
+	font-size: 13px;
+}
+.os-phone .btn.os-send {
+	padding: 0;
+	border-radius: 11px;
+}
+.os-phone .os-pane-btn {
+	padding: 0 11px;
+	color: rgba(235, 240, 245, 0.85);
+}
+.os-phone .os-conn {
+	padding: 6px 14px;
+}
+.os-phone .os-body {
+	flex-direction: column;
+	gap: 0;
+	padding: 0 8px 8px;
+	background: none;
+}
+.os-phone .os-rail {
+	width: auto;
+	animation-name: os-strip-in;
+	flex-direction: row;
+	gap: 6px;
+	/* Room around the chips for the focus ring, which the scroller would cut. */
+	padding: 4px 4px 10px;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+}
+@keyframes os-strip-in {
+	from {
+		margin-bottom: -76px;
+		opacity: 0;
+	}
+}
+.os-phone .os-rail::-webkit-scrollbar {
+	display: none;
+}
+.os-phone .os-rail-line {
+	display: none;
+}
+.os-phone .os-rail-entries {
+	display: contents;
+}
+.os-phone .os-rail-lists {
+	margin: 0;
+	flex-wrap: nowrap;
+}
+.os-phone .os-rail-lists .os-pane-btn {
+	width: 96px;
+	height: 100%;
+	justify-content: center;
+	border-radius: 11px;
+	background: transparent;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.os-phone .os-entry {
+	width: 150px;
+	padding: 8px 10px;
+	background: rgba(255, 255, 255, 0.05);
+	animation: none;
+}
+.os-phone .os-entry-title {
+	gap: 6px;
+}
+.os.os-phone .os-entry-title b {
+	font-size: 12.5px;
+}
+.os-phone .os-entry-title .dot {
+	width: 6px;
+	height: 6px;
+}
+.os-phone .os-entry-state,
+.os-phone .os-entry-sub {
+	padding-left: 12px;
+	font-size: 11.5px;
+}
+.os-phone .os-card-head {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8px;
+	padding: 12px 12px 10px 16px;
+}
+.os-phone .os-card-head h2 {
+	font-size: 17px;
+	gap: 8px;
+}
+.os-phone .os-sub {
+	font-size: 12px;
+}
+.os-phone .os-head-actions {
+	flex-wrap: nowrap;
+	justify-content: flex-start;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.os-phone .os-head-actions .btn {
+	flex: none;
+}
+.os-phone .os-side .os-card-head {
+	flex-direction: row;
+	align-items: center;
+}
+.os-phone .vo-stream {
+	padding: 12px 16px;
+	font-size: 14px;
+}
+.os-phone .os-dock {
+	padding: 0 10px 10px;
+	gap: 8px;
+}
+.os-phone .os-dock:has(> .os-turn) {
+	padding-top: 8px;
+}
+.os-phone .os-composer {
+	padding: 6px;
+	gap: 6px;
+}
+.os-phone .os-voice,
+.os-phone .os-composer .os-icon-btn,
+.os-phone .os-send {
+	width: 40px;
+	height: 40px;
+	min-height: 40px;
+}
+.os-phone .os-box {
+	padding: 9px 2px;
+}
+.os-phone .os-box textarea {
+	font-size: 15px;
+}
+.os-phone .os-list {
+	padding: 10px;
+}
+.os-phone .os-list-row {
+	flex-wrap: wrap;
+	gap: 10px;
+	padding: 10px;
+	background: var(--elev-2);
+}
+.os-phone .os-row-state {
+	min-width: 0;
+}
+.os-sheet-wrap {
+	position: absolute;
+	inset: 0;
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+}
+.os-scrim {
+	flex: 1;
+	border: 0;
+	background: rgba(0, 0, 0, 0.55);
+}
+.os-phone .os-sheet-wrap .os-side {
+	width: auto;
+	max-height: 72%;
+	border-radius: 24px 24px 0 0;
+	border-width: 1px 0 0;
+	animation: os-up 0.4s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+/* Above the message box it floats: rounded all round, the box and its voice button below it. */
+.os-phone .os-sheet-wrap[data-above="box"] .os-side {
+	margin: 0 8px;
+	border-width: 1px;
+	border-radius: 24px;
+}
+@keyframes os-up {
+	from {
+		transform: translateY(100%);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.os-phone .os-sheet-wrap .os-side {
+		animation: none;
+	}
+}
+.os-grabber {
+	align-self: center;
+	width: 40px;
+	height: 5px;
+	margin-top: 8px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.2);
+}
+.os-phone .os-side.full {
+	position: absolute;
+	inset: 0;
+	z-index: 60;
+	width: auto;
+	border: 0;
+	border-radius: 0;
+}
+.os-phone .os-side-foot .btn {
+	min-height: 40px;
+}
+/* The phone board's bottom card's own head, its rows and items. */
+.os-phone .os-card-head h2 {
+	line-height: normal;
+}
+.os-phone .os-sub {
+	margin-top: 1px;
+}
+.os-phone .os-pane-btns {
+	gap: 6px;
+}
+.os-phone .os-side .os-card-head {
+	padding: 8px 8px 6px 18px;
+	border-bottom: 0;
+}
+.os-phone .os-side .os-card-head h3 {
+	font-size: 16px;
+}
+.os-phone .os-side .os-card-head > .btn {
+	width: 40px;
+	min-height: 40px;
+	padding: 0;
+	border-radius: 11px;
+}
+.os-phone .os-side-body {
+	gap: 8px;
+	padding: 4px 12px 20px;
+}
+.os-phone .os-item {
+	padding: 12px;
+}
+.os-phone .os-item .os-row {
+	min-height: 28px;
+}
+.os-phone .os-item b,
+.os-phone .os-row-btn .os-row-text b {
+	font-size: 14px;
+}
+.os-phone .os-row-btn {
+	min-height: 52px;
+}
+.os-phone .os-side .os-icon-btn.sm {
+	width: 36px;
+	height: 36px;
+	border-radius: 9px;
+}
+.os-phone .os-side .os-icon-btn.sm svg {
+	width: 15px;
+	height: 15px;
+	stroke-width: 1.5;
+}
+.os-phone .os-side-body > .os-btns {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+/* Logs on a phone fill the screen: a bigger title, a tighter log, three equal buttons. */
+.os-phone .os-side.full .os-card-head h3 {
+	font-size: 19px;
+	font-weight: 650;
+}
+.os-phone .os-side.full .os-logs {
+	padding: 10px 12px;
+	border-radius: 10px;
+	box-shadow: none;
+	font-size: 11.5px;
+	line-height: 1.6;
+}
+.os-phone .os-side.full .os-side-foot {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+	padding: 12px;
+}
+.os-phone .os-side.full .os-side-foot .os-grow {
+	display: none;
+}
+.os-phone .os-side.full .os-side-foot .btn.ghost {
+	background: rgba(255, 255, 255, 0.08);
+	color: var(--label);
+}
+.os-phone .os-side-body > .os-btns .btn {
+	min-height: 40px;
+	padding: 0 16px;
+	font-size: 14px;
+}
+.os-phone .os-toasts {
+	left: 12px;
+	right: 12px;
+	top: 54px;
+	bottom: auto;
+	align-items: stretch;
+	z-index: 70;
+}
+
+/* Last, so it wins over the rail's own rule and the phone strip's. */
+@media (prefers-reduced-motion: reduce) {
+	.os .os-rail {
+		animation: none;
+	}
+}
+/* A phone has room for the dictation's label alone; the commands are the same said ones. */
+.os-phone .os-dictation-hint {
+	display: none;
+}

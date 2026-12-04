@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { ApiEvent } from '../../api/schema.js';
 import {
+	type CacheEvent,
 	type ResourceKey,
 	failLoading,
 	finishLoading,
@@ -27,11 +28,17 @@ const LISTS: ResourceKey[] = [
 ];
 const ALL = [...LISTS, SESSION, TASK_SESSION, OTHER, RUNS, SERVERS, LOGS];
 
-const refetched = (event: ApiEvent): string[] => keysToRefetch([event], ALL).map(keyId);
+const refetched = (event: CacheEvent): string[] => keysToRefetch([event], ALL).map(keyId);
 
 describe('keysToRefetch', () => {
 	it('hello → everything shown: there are no resume ids', () => {
 		expect(refetched({ type: 'hello', seq: 1 })).toEqual(ALL.map(keyId));
+	});
+
+	it("a session's draft or stream moving on → only its own read, never the lists", () => {
+		expect(refetched({ type: 'session_streamed', ref: 'store-front/main' })).toEqual([
+			'session:store-front/main',
+		]);
 	});
 
 	it("a session's change → the lists that show it and its own reads, never another session's", () => {
@@ -113,11 +120,11 @@ describe('pathOf', () => {
 	});
 
 	it("a rail entry's small page is its own key, refetched by its session's events", () => {
-		const mini: ResourceKey = { kind: 'session', ref: 'store-front/main', limit: 4 };
+		const entry: ResourceKey = { kind: 'session', ref: 'store-front/main', limit: 4 };
 
-		expect(keyId(mini)).toBe('session:store-front/main:4');
-		expect(keysToRefetch([{ type: 'session_changed', ref: 'store-front/main' }], [mini])).toEqual([
-			mini,
+		expect(keyId(entry)).toBe('session:store-front/main:4');
+		expect(keysToRefetch([{ type: 'session_changed', ref: 'store-front/main' }], [entry])).toEqual([
+			entry,
 		]);
 	});
 });

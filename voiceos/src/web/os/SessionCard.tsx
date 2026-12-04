@@ -8,16 +8,15 @@ import type { Action } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
 import { PlanReturnContext } from '../components/PlanSheet.js';
 import { DenialSheet } from '../components/DenialSheet.js';
-import { SayHintsContext } from '../components/PromptSheet.js';
+import { SheetLookContext } from '../components/PromptSheet.js';
 import { QueuedText } from '../components/QueueList.js';
 import type { Dispatch } from '../types.js';
-import { toApiRequest, toPendingAsk } from './adapt.js';
 import { canActivate, canStartTask, isServerFailing, isWorking, machineTitle } from './look.js';
 import { OsComposer } from './OsComposer.js';
 import { useOsActions, useOverview, usePane } from './os-context.js';
 import { SessionStreamView } from './SessionStreamView.js';
 import { TurnCaption } from './TurnCaption.js';
-import { toRunCall } from './tools/dispatch.js';
+import { toOsCall } from './tools/dispatch.js';
 import { TOOL } from '../../shared/genui-tools.js';
 import {
 	type SessionPaneData,
@@ -27,6 +26,7 @@ import {
 	toSessionPaneData,
 } from './tools/session-tools.js';
 import { useResource } from './use-os.js';
+import { useIsDictatingHere } from './use-dictating.js';
 import { useLiveReport } from './use-live-report.js';
 
 // The sheets the page draws dispatch its Actions: a pane action when there is one (the same request
@@ -37,18 +37,15 @@ const usePaneDispatch = (): Dispatch => {
 
 	return useCallback(
 		(action: Action) => {
-			const call = toRunCall(action);
+			const call = toOsCall(action);
 
-			if (call) {
+			if (call?.kind === 'pane') {
 				run(call.actionId, call.args);
-
-				return;
-			}
-
-			const request = toApiRequest(action);
-
-			if (request) {
-				void act(request);
+			} else if (call) {
+				void act(call.request);
+			} else {
+				// A sheet the page grew a button on that the tab never learned: say so, never fail silently.
+				console.warn('[voice-os] an action with no pane action or API route', action.type);
 			}
 		},
 		[act, run],
@@ -66,6 +63,7 @@ const SideButton = ({
 	children: ReactNode;
 }) => {
 	const { run, side, closeSide } = usePane();
+	const isDictating = useIsDictatingHere();
 	const isOpen = side === tool;
 
 	return (
@@ -73,6 +71,8 @@ const SideButton = ({
 			type="button"
 			className="os-pane-btn"
 			aria-pressed={isOpen}
+			disabled={isDictating && !isOpen}
+			title={isDictating && !isOpen ? 'Send or cancel the dictation first' : undefined}
 			onClick={() => (isOpen ? closeSide() : run(actionId))}
 		>
 			{children}
@@ -162,19 +162,19 @@ const Dock = ({ session, dispatch }: { session: ApiSession; dispatch: Dispatch }
 	return (
 		<>
 			{ask && (
-				<SayHintsContext.Provider value>
+				<SheetLookContext.Provider value="board">
 					<PlanReturnContext.Provider value={session.afterPlan}>
-						<AskDock ask={toPendingAsk(ask)} label={session.label} dispatch={dispatch} />
+						<AskDock ask={ask} label={session.label} dispatch={dispatch} />
 					</PlanReturnContext.Provider>
-				</SayHintsContext.Provider>
+				</SheetLookContext.Provider>
 			)}
 			{moreAsks.length > 0 && (
 				<div className="os-more-asks c-dim">{moreAsks.length} more waiting after this one</div>
 			)}
 			{!ask && denial && (
-				<SayHintsContext.Provider value>
+				<SheetLookContext.Provider value="board">
 					<DenialSheet denial={{ ...denial }} label={session.label} dispatch={dispatch} />
-				</SayHintsContext.Provider>
+				</SheetLookContext.Provider>
 			)}
 			{session.queue.map((queued) => (
 				<section key={queued.id} className="os-queued" aria-label="queued">

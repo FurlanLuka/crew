@@ -4,7 +4,7 @@ import { useContext } from 'react';
 import type { Denial } from '../../shared/protocol.js';
 import { splitCommand } from '../prompts.js';
 import type { Dispatch } from '../types.js';
-import { CommandBlock, SayHintsContext, Sheet, SheetFoot } from './PromptSheet.js';
+import { CommandBlock, Sheet, SheetFoot, SheetLookContext } from './PromptSheet.js';
 
 // A blocked shell call's summary is "run <command>": the command alone is what to read.
 const SHELL_PREFIX = 'run ';
@@ -22,7 +22,7 @@ interface DenialSheetProps {
 
 export const DenialSheet = ({ denial, label, dispatch }: DenialSheetProps) => {
 	// The Voice OS tab draws a blocked command as the board does: the command to read, under the title.
-	const command = useContext(SayHintsContext) ? readCommand(denial) : null;
+	const command = useContext(SheetLookContext) === 'board' ? readCommand(denial) : null;
 
 	return (
 		<Sheet

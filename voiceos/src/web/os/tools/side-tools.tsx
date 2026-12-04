@@ -266,6 +266,7 @@ export const toolsView = defineTool({
 				`run:${tool.id}`,
 				`Run the ${tool.name} tool`,
 				runSavedTool.with({ toolId: tool.id, name: tool.name, workstream: fields.workstream }),
+				{ confirm: `Run ${tool.name}? It starts as its own task.` },
 			),
 		),
 	component: ToolsCard,

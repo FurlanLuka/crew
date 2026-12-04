@@ -1,19 +1,15 @@
-// A session or a task in the big card, as generative-ui views: what the pane says (to the eye and to
-// the voice models) and every action on it — its workstream's cards beside it, words to send, the
-// ask it waits on, its queued words, a task's start, hand-over and close. The data is the session as
-// the chat API reads it, with what the card needs from the shared lists; the card follows both live
-// and reports them, so voice reads what the eye sees.
+// A session or a task in the big card, as generative-ui views. Its description is the session's
+// state, never its words: a session's text can carry anything, and the voice models read this.
 import { action, param } from '@furlanluka/gen-ui-react/define-tool';
-import type { ActionOptions, MaybeAction } from '@furlanluka/gen-ui-react/define-tool';
+import type { MaybeAction } from '@furlanluka/gen-ui-react/define-tool';
 import { z } from 'zod';
-import type { ApiAsk, ApiSession, ApiTask, ApiWorkstream } from '../../../api/schema.js';
+import type { ApiSession, ApiTask, ApiWorkstream } from '../../../api/schema.js';
 import { baseRef, isTaskRef } from '../../../shared/machine-ref.js';
 import {
 	ASK_KIND_WORDS,
 	canActivate,
 	canStartTask,
 	isWorking,
-	askTitle,
 	describeSessionSub,
 	isOffline,
 	lookOfSession,
@@ -25,9 +21,9 @@ import type { Overview } from '../os-context.js';
 import { SEND_ACTION } from '../composer.js';
 import { SessionCard } from '../SessionCard.js';
 import { defineTool } from './kit.js';
+import { askActions, SHOWN } from './ask-actions.js';
 import {
 	activateSession,
-	answerAsk,
 	decideDenial,
 	decideQueued,
 	interruptSession,
@@ -128,114 +124,6 @@ export const describeSession = (data: SessionPaneData) => {
 	};
 };
 
-// The id a button showed comes with its click: an answer meant for one ask never lands on the next.
-// Voice leaves it empty, and the action's own id decides.
-const SHOWN = { shown: param.text('Leave empty') };
-
-// A reason is the person's own words, copied, never written by a model: a plain "deny" said alone
-// is no reason, and the mutation drops it (reasonOf).
-const reasonParam = (description: string) => ({
-	message: param.text(`${description}, in the person's own words`, { verbatim: true }),
-});
-
-const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
-	const base = { askId: ask.id, label, kind: ask.kind };
-	const answer = (
-		id: string,
-		words: string,
-		fields: Partial<z.input<typeof answerAsk.fields>>,
-		options: ActionOptions = {},
-	) =>
-		action(id, words, answerAsk.with({ ...base, ...fields }), {
-			...options,
-			params: { ...SHOWN, ...options.params },
-		});
-
-	switch (ask.kind) {
-		case 'permission':
-			return [
-				answer('allow', `Allow ${ask.toolName} for ${label} this once`, { decision: 'allow' }),
-				answer(
-					'always',
-					`Always allow it for ${label}`,
-					{ decision: 'always' },
-					{
-						hint: 'remembers the rule',
-						confirm: `Always allow ${ask.toolName} like this for ${label}?`,
-					},
-				),
-				answer(
-					'deny',
-					`Deny ${ask.toolName} for ${label}`,
-					{ decision: 'deny', words: `Deny ${ask.toolName} for ${label}` },
-					{ params: reasonParam('Why it was denied') },
-				),
-			];
-		case 'plan':
-			return [
-				answer('approve_plan', `Approve ${label}'s plan`, { isApproved: true }),
-				answer(
-					'reject_plan',
-					`Reject ${label}'s plan`,
-					{ isApproved: false, words: `Reject ${label}'s plan` },
-					{ params: reasonParam('What to change') },
-				),
-			];
-		case 'question': {
-			const open = ask.questions.find((each) => !(each.question in ask.answers));
-
-			return [
-				open &&
-					answer(
-						'answer',
-						`Answer ${label}'s question`,
-						{ question: open.question },
-						{
-							params: {
-								shownQuestion: param.text('Leave empty'),
-								answer: param.text(
-									`The answer to "${open.question}": ${open.options.map((option) => option.label).join(', ')}, or your own words`,
-								),
-							},
-							suggest: false,
-						},
-					),
-				answer('decline', `Decline ${label}'s question`, { decline: true }),
-			];
-		}
-		case 'command':
-		case 'redirect':
-		case 'secret':
-			return [
-				answer(
-					'approve',
-					`Say yes to ${label}`,
-					{ isApproved: true },
-					{
-						hint: ASK_KIND_WORDS[ask.kind],
-						...(ask.kind === 'redirect'
-							? {}
-							: {
-									confirm:
-										ask.kind === 'secret'
-											? `Copy ${ask.what} to ${ask.fromLabel}?`
-											: `${askTitle(ask)}`,
-								}),
-					},
-				),
-				answer(
-					'refuse',
-					`Say no to ${label}`,
-					{ isApproved: false, words: `Say no to ${label}` },
-					{
-						hint: ASK_KIND_WORDS[ask.kind],
-						...(ask.kind === 'redirect' ? { params: reasonParam('Why not') } : {}),
-					},
-				),
-			];
-	}
-};
-
 export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 	const { session, task, parent } = data;
 	const ref = session.ref;
@@ -306,6 +194,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				'hand_task',
 				`Hand ${label} over to the main session`,
 				taskVerb.with({ ref, title: label, verb: 'hand' }),
+				{ confirm: `Hand ${label} over to the main session?` },
 			),
 		isOpenTask &&
 			action(

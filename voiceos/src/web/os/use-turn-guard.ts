@@ -47,6 +47,8 @@ export const useTurnGuard = (): TurnGuard => {
 		}
 
 		now.current.add(key);
+		// Only a turn from here on is this click's: one still ending from an earlier click lets nothing go.
+		sawWork.current = false;
 		setHeld(new Set(now.current));
 		start();
 	}, []);

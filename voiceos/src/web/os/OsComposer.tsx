@@ -10,7 +10,7 @@ import {
 } from '@furlanluka/gen-ui-react/use-workspace';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { ApiSession } from '../../api/schema.js';
-import type { ClientMessage } from '../../shared/protocol.js';
+import { type ClientMessage, MAX_TEXT_CHARS } from '../../shared/protocol.js';
 import { AttachButton, AttachmentChips } from '../components/AttachmentChips.js';
 import { ContextMeter } from '../components/ContextMeter.js';
 import { MicIcon } from '../components/icons.js';
@@ -19,12 +19,23 @@ import { ModelChip } from '../components/ModelChip.js';
 import type { Dispatch } from '../types.js';
 import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
 import { sendRequest } from './adapt.js';
-import { isDictatingHere, liveWordsOf, placeholderOf, SEND_ACTION } from './composer.js';
+import {
+	isDictatingHere,
+	liveWordsOf,
+	placeholderOf,
+	SEND_ACTION,
+	takenAfter,
+	wasSentAs,
+} from './composer.js';
 import { useOsActions, usePane } from './os-context.js';
 import { useOsClient } from './use-os.js';
 import { VoiceButton } from './VoiceButton.js';
 
 const MAX_BOX_PX = 180;
+
+// How long a dictation that ended without this box's Send waits for its words to show in the session
+// before the words typed ahead of it come back.
+const SENT_GRACE_MS = 2_000;
 
 interface OsComposerProps {
 	session: ApiSession;
@@ -58,22 +69,78 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	});
 
 	const isDictating = dictation !== null;
+	const hearing = dictation?.hearing ?? '';
 	// The utterance the session server took last: it says it again as still being heard.
 	const [lastTaken, setLastTaken] = useState('');
-	const liveWords = dictation ? liveWordsOf(dictation.hearing, lastTaken) : '';
+	const liveWords = dictation ? liveWordsOf(hearing, lastTaken) : '';
+	// Voice the mic turned on, so it goes off again with the dictation.
+	const isVoiceForMic = useRef(false);
+	// Words typed before the mic, moved into the dictation: they come back unless it was sent.
+	const typedAhead = useRef('');
+	// The dictation's words as last shown, and whether this box's Send sent them.
+	const lastDictated = useRef('');
+	const isSentHere = useRef(false);
+	const [ended, setEnded] = useState<{ typed: string; dictated: string } | null>(null);
 
 	useEffect(() => {
 		if (turn.phase === 'thinking') {
 			setLastTaken(turn.heard.trim());
+		} else {
+			setLastTaken((current) => takenAfter(current, hearing));
 		}
-	}, [turn.phase, turn.heard]);
+	}, [turn.phase, turn.heard, hearing]);
+
+	if (dictation) {
+		lastDictated.current = dictation.text;
+	}
 
 	// Words typed before the mic was tapped are where the dictation starts, not left behind.
 	useEffect(() => {
-		if (isDictating && !dictation.capture.text && text.trim() && genui.setDictation(text.trim())) {
-			setText('');
+		if (isDictating) {
+			isSentHere.current = false;
+
+			if (!dictation.capture.text && text.trim() && genui.setDictation(text.trim())) {
+				typedAhead.current = text.trim();
+				setText('');
+			}
+
+			return;
+		}
+
+		if (isVoiceForMic.current) {
+			isVoiceForMic.current = false;
+			genui.setVoice(false);
+		}
+
+		const typed = typedAhead.current;
+
+		typedAhead.current = '';
+
+		if (typed && !isSentHere.current) {
+			setEnded({ typed, dictated: lastDictated.current });
 		}
 	}, [isDictating]);
+
+	// Ended without this box's Send: sent by voice when its words reach the session, else the typed
+	// words come back into the box.
+	useEffect(() => {
+		if (!ended) {
+			return;
+		}
+
+		if (wasSentAs(session, ended.dictated)) {
+			setEnded(null);
+
+			return;
+		}
+
+		const timer = setTimeout(() => {
+			setText((current) => current || ended.typed);
+			setEnded(null);
+		}, SENT_GRACE_MS);
+
+		return () => clearTimeout(timer);
+	}, [ended, session]);
 
 	useEffect(() => {
 		if (text) {
@@ -93,13 +160,16 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		}
 	}, [text, dictation?.text]);
 
+	// Sent anyway, the API would refuse it and the words would be gone: they stay in the box instead.
+	const isTooLong = text.trim().length > MAX_TEXT_CHARS;
+
 	// wasHeld: a send pressed while a file uploaded. The file is in now, though the session's read
 	// may not show it yet: it goes all the same.
 	const send = async (wasHeld = false) => {
 		const words = text.trim();
 		const hasFiles = attachments.waiting.length > 0 || attachments.isUploading || wasHeld;
 
-		if ((!words && !hasFiles) || isSending) {
+		if ((!words && !hasFiles) || isSending || isTooLong) {
 			return;
 		}
 
@@ -152,15 +222,17 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 
 	const sendDictation = () => {
 		if (dictation?.text.trim()) {
+			isSentHere.current = true;
 			dictation.send();
 		}
 	};
 
-	// Speech needs voice: the mic turns it on along with opening the box.
+	// Speech needs voice: the mic turns it on along with opening the box, and off when it ends.
 	const startDictation = () => {
 		pane.run(SEND_ACTION);
 
 		if (voice.status === 'off' || voice.status === 'error') {
+			isVoiceForMic.current = true;
 			genui.setVoice(true);
 		}
 	};
@@ -199,6 +271,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const hasNothing = dictation
 		? !dictation.text.trim()
 		: !text.trim() && attachments.waiting.length === 0 && !attachments.isUploading;
+	const isOnline = connection === 'open';
 
 	return (
 		<div className="os-composer-wrap">
@@ -208,7 +281,13 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					<span className="os-dictation-dot" aria-hidden="true" />
 					<span className="os-dictation-label">{dictation.capture.label}</span>
 					<span className="os-dictation-hint">say “send”, “undo that” or “cancel”</span>
-					<button type="button" className="os-dictation-cancel" onClick={dictation.cancel}>
+					{/* Offline, a cancel never reaches the session server: it and Send wait for it. */}
+					<button
+						type="button"
+						className="os-dictation-cancel"
+						disabled={!isOnline}
+						onClick={dictation.cancel}
+					>
 						Cancel
 					</button>
 				</div>
@@ -221,21 +300,33 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 						ref={boxRef}
 						rows={1}
 						value={dictation ? dictation.text : text}
-						placeholder={placeholderOf({ title, isPhone, isDictating })}
+						placeholder={placeholderOf({ title, isPhone, isDictating, canDictate: isOnline })}
 						onChange={(event) =>
 							dictation ? dictation.edit(event.target.value) : setText(event.target.value)
 						}
 						onBlur={dictation?.commit}
 						onKeyDown={onKeyDown}
 					/>
+					{/* Read out once an utterance is taken, never word by word as it is heard. */}
 					{liveWords && (
-						<span className="os-hearing" aria-live="polite">
+						<span className="os-hearing" aria-hidden="true">
 							{liveWords}…
+						</span>
+					)}
+					{dictation && (
+						<span className="sr-only" aria-live="polite">
+							{lastTaken}
 						</span>
 					)}
 				</label>
 				{!isPhone && chips}
 				{isHeld && <span className="c-dim os-held">sending once uploaded…</span>}
+				{isTooLong && !dictation && (
+					<span className="too-long" role="alert">
+						Too long to send: {text.trim().length.toLocaleString('en')} of{' '}
+						{MAX_TEXT_CHARS.toLocaleString('en')} characters
+					</span>
+				)}
 				<AttachButton attachments={attachments} />
 				{/* Tapped again it stops, as "stop dictating" does: the text goes with it. */}
 				<button
@@ -244,7 +335,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					aria-pressed={isDictating}
 					aria-label={isDictating ? 'Stop dictating' : 'Dictate word for word'}
 					title={isDictating ? 'Stop dictating: drops the text' : 'Dictate word for word'}
-					disabled={connection !== 'open'}
+					disabled={!isOnline}
 					onClick={() => (dictation ? dictation.cancel() : startDictation())}
 				>
 					<MicIcon />
@@ -253,7 +344,9 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					type="button"
 					className="btn primary os-send"
 					aria-label="Send"
-					disabled={dictation ? hasNothing : isSending || isHeld || hasNothing}
+					disabled={
+						dictation ? hasNothing || !isOnline : isSending || isHeld || hasNothing || isTooLong
+					}
 					onClick={() => (dictation ? sendDictation() : void send())}
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">

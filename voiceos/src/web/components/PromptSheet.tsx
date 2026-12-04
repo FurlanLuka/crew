@@ -54,9 +54,12 @@ export const Sheet = ({
 	</section>
 );
 
-// Where the answers can also be said (the Voice OS tab, through generative-ui), each sheet's foot
-// says the words that answer it.
-export const SayHintsContext = createContext(false);
+// How a sheet looks where it is drawn: Chat's own, or the Voice OS tab's board, where the answers can
+// also be said (each foot says the words that answer it), a plan is a question that approves into the
+// mode before Plan, and a blocked command is drawn to read.
+export type SheetLook = 'chat' | 'board';
+
+export const SheetLookContext = createContext<SheetLook>('chat');
 
 interface SheetFootProps {
 	children: ReactNode;
@@ -65,7 +68,7 @@ interface SheetFootProps {
 }
 
 export const SheetFoot = ({ children, say }: SheetFootProps) => {
-	const showsSay = useContext(SayHintsContext) && say;
+	const showsSay = useContext(SheetLookContext) === 'board' && say;
 
 	return (
 		<div className="sh-foot">

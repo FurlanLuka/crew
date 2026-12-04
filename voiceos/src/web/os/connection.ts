@@ -1,14 +1,11 @@
 // How the Voice OS tab's event stream stands, pure. The stream's hello is the one sign it is live
 // (and that everything shown must be read again); anything else that ends it is a reconnect, until
 // a read says the page is signed out.
-export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | 'unauthorized';
+export type StreamStatus = 'connecting' | 'open' | 'reconnecting' | 'unauthorized';
 
 export type ConnectionSignal = 'hello' | 'dropped' | 'unauthorized';
 
-export const nextConnection = (
-	status: ConnectionStatus,
-	signal: ConnectionSignal,
-): ConnectionStatus => {
+export const nextConnection = (status: StreamStatus, signal: ConnectionSignal): StreamStatus => {
 	if (status === 'unauthorized') {
 		return status;
 	}

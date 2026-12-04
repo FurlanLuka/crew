@@ -1,10 +1,11 @@
 import { createContext, useContext, useState } from 'react';
-import type { PendingAsk, SessionMode } from '../../shared/protocol.js';
+import type { SessionMode } from '../../shared/protocol.js';
 import type { Dispatch } from '../types.js';
+import type { AskView } from './AskDock.js';
 import { Markdown } from './Markdown.js';
-import { OwnAnswer, SayHintsContext, Sheet, SheetFoot, useOwnAnswer } from './PromptSheet.js';
+import { OwnAnswer, SheetFoot, SheetLookContext, Sheet, useOwnAnswer } from './PromptSheet.js';
 
-type PlanAsk = Extract<PendingAsk, { kind: 'plan' }>;
+type PlanAsk = Extract<AskView, { kind: 'plan' }>;
 
 interface PlanSheetProps {
 	ask: PlanAsk;
@@ -21,7 +22,7 @@ export const PlanSheet = ({ ask, dispatch }: PlanSheetProps) => {
 	const [isExpanded, setIsExpanded] = useState(false);
 	const change = useOwnAnswer();
 	const afterPlan = useContext(PlanReturnContext);
-	const isBoard = useContext(SayHintsContext) && afterPlan !== null;
+	const isBoard = useContext(SheetLookContext) === 'board' && afterPlan !== null;
 
 	const answer = (isApproved: boolean, message?: string) =>
 		dispatch({ type: 'answer_plan', askId: ask.id, isApproved, ...(message ? { message } : {}) });

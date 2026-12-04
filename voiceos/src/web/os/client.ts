@@ -1,9 +1,12 @@
 // The Voice OS tab's one door to its data: the chat API's reads, its actions, and its event stream.
 // Nothing here reads the page's State snapshot or its WebSocket. Each read is cached by key; an event
-// refetches the keys something on screen wants, and marks the others stale for the next look.
+// refetches the keys something on screen wants, and marks the others stale for the next look. Every
+// read of a key is numbered: an older one landing after a newer one changes nothing, and one that
+// started before an event about its key is kept but never counted fresh.
 import { z } from 'zod';
-import { API_PREFIX, apiErrorSchema, apiEventSchema, type ApiEvent } from '../../api/schema.js';
+import { API_PREFIX, acceptedSchema, apiErrorSchema, apiEventSchema } from '../../api/schema.js';
 import {
+	type CacheEvent,
 	type Entry,
 	type ResourceData,
 	type ResourceKey,
@@ -13,11 +16,12 @@ import {
 	keysToRefetch,
 	pathOf,
 	schemaOf,
+	sessionStreamedSchema,
 	startLoading,
 } from './cache.js';
 import {
 	type ConnectionSignal,
-	type ConnectionStatus,
+	type StreamStatus,
 	nextConnection,
 	retryDelay,
 } from './connection.js';
@@ -31,7 +35,7 @@ export type HttpMethod = 'GET' | 'POST' | 'DELETE';
 export interface OsClient {
 	start: () => void;
 	stop: () => void;
-	readStatus: () => ConnectionStatus;
+	readStatus: () => StreamStatus;
 	readEntry: (key: ResourceKey) => Entry | undefined;
 	// Keeps the key fresh while something shows it; the returned function lets it go.
 	want: (key: ResourceKey) => () => void;
@@ -59,7 +63,9 @@ interface CreateOsClientOptions {
 	retryDelay?: (attempt: number) => number;
 }
 
-const acceptedSchema = z.object({ ok: z.literal(true), queued: z.literal(true).optional() });
+// What the stream sends that this page reads: the API's events, and a session's stream moving on
+// alone (until the API's own schema names it).
+const eventSchema = z.union([apiEventSchema, sessionStreamedSchema]);
 
 const readJson = async (response: Response): Promise<unknown> => {
 	try {
@@ -108,12 +114,17 @@ export const createOsClient = ({
 	const inFlight = new Set<string>();
 	// An event landed while its read was on the way: read it once more when that one is back.
 	const again = new Set<string>();
+	// Reads are numbered in the order they start: per key, the newest landed and the newest started
+	// before an event about it.
+	let readCount = 0;
+	const landed = new Map<string, number>();
+	const touched = new Map<string, number>();
 	const listeners = new Set<() => void>();
-	let status: ConnectionStatus = 'connecting';
+	let status: StreamStatus = 'connecting';
 	let source: EventSource | null = null;
 	let retryTimer: ReturnType<typeof setTimeout> | null = null;
 	let gatherTimer: ReturnType<typeof setTimeout> | null = null;
-	let gathered: ApiEvent[] = [];
+	let gathered: CacheEvent[] = [];
 	let attempts = 0;
 	let isStopped = true;
 
@@ -148,11 +159,38 @@ export const createOsClient = ({
 		const parsed = schema.safeParse(await readJson(response));
 
 		if (!parsed.success) {
-			throw new ReadFailure(response.status, 'INVALID_REPLY', 'Voice OS answered something else');
+			throw new ReadFailure(
+				response.status,
+				'INVALID_REPLY',
+				"crew's server answered something else",
+			);
 		}
 
 		return parsed.data;
 	};
+
+	// A read's answer, kept unless a newer read of its key has landed already.
+	const land = (id: string, count: number, entry: () => Entry): boolean => {
+		if (count < (landed.get(id) ?? 0)) {
+			return false;
+		}
+
+		landed.set(id, count);
+		entries.set(id, entry());
+
+		if (count > (touched.get(id) ?? 0)) {
+			fresh.add(id);
+		} else {
+			fresh.delete(id);
+		}
+
+		return true;
+	};
+
+	const failureOf = (error: unknown): ReadFailure =>
+		error instanceof ReadFailure
+			? error
+			: new ReadFailure(0, 'UNREACHABLE', "crew's server did not answer");
 
 	const load = (key: ResourceKey): void => {
 		const id = keyId(key);
@@ -163,21 +201,22 @@ export const createOsClient = ({
 			return;
 		}
 
+		readCount += 1;
+		const count = readCount;
+
 		inFlight.add(id);
 		known.set(id, key);
+		// Counted as read already: a want meanwhile waits for this one rather than starting another.
 		fresh.add(id);
 		entries.set(id, startLoading(entries.get(id)));
 		notify();
 
 		void read(pathOf(key), schemaOf(key))
-			.then((data) => entries.set(id, finishLoading(data)))
+			.then((data) => land(id, count, () => finishLoading(data)))
 			.catch((error: unknown) => {
-				const failure =
-					error instanceof ReadFailure
-						? error
-						: new ReadFailure(0, 'UNREACHABLE', 'Voice OS did not answer');
+				const failure = failureOf(error);
 
-				entries.set(id, failLoading(entries.get(id), failure.code, failure.message));
+				land(id, count, () => failLoading(entries.get(id), failure.code, failure.message));
 			})
 			.finally(() => {
 				inFlight.delete(id);
@@ -197,6 +236,8 @@ export const createOsClient = ({
 
 		for (const key of keysToRefetch(events, [...known.values()])) {
 			fresh.delete(keyId(key));
+			// A read on its way now started before this change: what it brings is not fresh.
+			touched.set(keyId(key), readCount);
 		}
 
 		for (const key of keysToRefetch(
@@ -207,7 +248,7 @@ export const createOsClient = ({
 		}
 	};
 
-	const hear = (event: ApiEvent): void => {
+	const hear = (event: CacheEvent): void => {
 		if (event.type === 'hello') {
 			attempts = 0;
 			signal('hello');
@@ -230,7 +271,7 @@ export const createOsClient = ({
 			}
 
 			// A kind this page does not know is skipped: new ones come without a version bump.
-			const parsed = apiEventSchema.safeParse(raw);
+			const parsed = eventSchema.safeParse(raw);
 
 			if (parsed.success) {
 				hear(parsed.data);
@@ -273,6 +314,9 @@ export const createOsClient = ({
 			isStopped = true;
 			source?.close();
 			source = null;
+			// The next start connects afresh: a status or a retry count from before says nothing then.
+			status = 'connecting';
+			attempts = 0;
 
 			if (retryTimer) {
 				clearTimeout(retryTimer);
@@ -315,12 +359,17 @@ export const createOsClient = ({
 		refetch: load,
 		load: async <K extends ResourceKey>(key: K) => {
 			const id = keyId(key);
-			const data = (await read(pathOf(key), schemaOf(key))) as ResourceData[K['kind']];
+
+			readCount += 1;
+			const count = readCount;
 
 			known.set(id, key);
-			fresh.add(id);
-			entries.set(id, finishLoading(data));
-			notify();
+
+			const data = (await read(pathOf(key), schemaOf(key))) as ResourceData[K['kind']];
+
+			if (land(id, count, () => finishLoading(data))) {
+				notify();
+			}
 
 			return data;
 		},
@@ -351,7 +400,12 @@ export const createOsClient = ({
 
 				return { ok: true, isQueued: accepted.success && accepted.data.queued === true };
 			} catch {
-				return { ok: false, status: 0, code: 'UNREACHABLE', message: 'Voice OS did not answer.' };
+				return {
+					ok: false,
+					status: 0,
+					code: 'UNREACHABLE',
+					message: "crew's server did not answer.",
+				};
 			}
 		},
 		read,
@@ -376,7 +430,7 @@ export const createOsClient = ({
 
 				return typeof body?.error === 'string' ? body.error : `failed (${response.status})`;
 			} catch {
-				return 'Voice OS did not answer.';
+				return "crew's server did not answer.";
 			}
 		},
 		subscribe: (listener) => {

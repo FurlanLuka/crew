@@ -13,16 +13,17 @@ import { type PaneActions, PaneContext } from './os-context.js';
 // gen-ui gathers reports for 200 ms before sending them; the rest is the way there.
 export const REPORT_SETTLE_MS = 350;
 
-// How long a click waits after the last report, pure: nothing once it has settled.
-export const holdFor = (lastReportAt: number, now: number): number =>
-	Math.max(0, lastReportAt + REPORT_SETTLE_MS - now);
+// How long a click waits after the last report, pure: nothing once it has settled, nor before the
+// card ever reported.
+export const holdFor = (lastReportAt: number | null, now: number): number =>
+	lastReportAt === null ? 0 : Math.max(0, lastReportAt + REPORT_SETTLE_MS - now);
 
 type Props = ToolViewProps<unknown, Record<string, unknown>>;
 
 // run and report that keep their identity, as gen-ui's own do, with the hold between them.
 const useHeldActions = (props: Props | null) => {
 	const latest = useRef(props);
-	const lastReportAt = useRef(0);
+	const lastReportAt = useRef<number | null>(null);
 	// Clicks waiting for a report to go, each with how to send it.
 	const waiting = useRef(new Map<ReturnType<typeof setTimeout>, () => void>());
 

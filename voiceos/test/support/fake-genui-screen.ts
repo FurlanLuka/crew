@@ -4,6 +4,7 @@
 // its label, and a dictation's rules (what an utterance does to it, when its pane has gone). The I/O
 // around it is fake-genui.ts.
 import {
+	type ActionParam,
 	type ActionSpec,
 	type Args,
 	type Capture,
@@ -47,6 +48,8 @@ export interface Dictation {
 
 export interface Screen {
 	groups: Group[];
+	// The pane in use: the one a dictation belongs to, the last opened or acted on.
+	active: string | null;
 	pending: Pending | null;
 	historyDepth: number;
 	roots: ActionSpec[];
@@ -129,12 +132,18 @@ export const suggestionsOf = ({ groups, pending, roots }: Screen): Suggestion[] 
 	];
 };
 
-export const activeOf = (groups: Group[]): string | null => groups[0]?.panes[0]?.id ?? null;
+export const isInCentre = (groups: Group[], paneId: string): boolean =>
+	Boolean(groups[0]?.panes.some((pane) => pane.id === paneId));
+
+// After a close the pane in use is the centre's last, as workspace-rules.ts closePane has it.
+export const activeAfterClose = (groups: Group[]): string | null =>
+	groups[0]?.panes.at(-1)?.id ?? null;
 
 // The action a dictation fills, as the centre offers it now: null once its pane is gone or parked,
-// stops offering it, or another pane is the active one.
+// stops offering it, or another pane is the active one (session.ts dictatedAction and
+// dropStaleDictation).
 export const dictatedActionOf = (
-	groups: Group[],
+	{ groups, active }: Pick<Screen, 'groups' | 'active'>,
 	dictation: Dictation,
 ): { pane: Pane; action: ActionSpec } | null => {
 	const pane = groups[0]?.panes.find((each) => each.id === dictation.paneId);
@@ -142,16 +151,62 @@ export const dictatedActionOf = (
 
 	return pane &&
 		action &&
-		activeOf(groups) === pane.id &&
+		(active === null || active === pane.id) &&
 		dictatedParamOf(action) === dictation.field
 		? { pane, action }
 		: null;
 };
 
+// A hand copy of gen-ui-workspace's decide.ts acceptedArgs: a click's argument counts only for a
+// declared param it fits.
+const fits = (param: ActionParam, value: Args[string]): boolean => {
+	if (value === null) {
+		return param.type === 'enum' ? Boolean(param.clearable) : true;
+	}
+
+	switch (param.type) {
+		case 'enum':
+			return typeof value === 'string' && param.options.includes(value);
+		case 'number':
+			return (
+				typeof value === 'number' &&
+				(param.min === undefined || value >= param.min) &&
+				(param.max === undefined || value <= param.max)
+			);
+		case 'text':
+		case 'entity':
+			return typeof value === 'string';
+	}
+};
+
+export const acceptedArgs = (params: Record<string, ActionParam>, args: Args): Args =>
+	Object.fromEntries(
+		Object.entries(args).filter(([name, value]) => {
+			const param = Object.hasOwn(params, name) ? params[name] : undefined;
+
+			return param !== undefined && fits(param, value);
+		}),
+	);
+
+// A click brings no words of its own: a verbatim param it leaves unbound is asked for, but for a
+// dictated one, whose field opens (session.ts click).
+export const isMissingWords = (action: ActionSpec, args: Args): boolean => {
+	const bound = { ...action, args: { ...action.args, ...args } };
+
+	return unboundVerbatimOf(bound).length > 0 && !dictatedParamOf(bound);
+};
+
+// The words said along with a request that picked a dictated action, which its dictation starts
+// with. The real server asks a model for them (observer.ts ownPieces); here they follow a colon or
+// "saying": "message store-front: run the tests".
+export const dictatedWordsOf = (heard: string): string =>
+	/(?::|\bsaying\b)\s*(.+)$/i.exec(heard)?.[1]?.trim() ?? '';
+
 export const textOf = (dictation: Dictation): string => dictation.pieces.join(' ');
 
-const captureOf = (groups: Group[], dictation: Dictation | null): Capture | null => {
-	const found = dictation && dictatedActionOf(groups, dictation);
+const captureOf = (screen: Screen): Capture | null => {
+	const { dictation } = screen;
+	const found = dictation && dictatedActionOf(screen, dictation);
 
 	return dictation && found
 		? {
@@ -230,13 +285,13 @@ export const toView = (screen: Screen): WorkspaceView => ({
 			};
 		}),
 	})),
-	active: activeOf(screen.groups),
+	active: screen.active,
 	pendingLabel: screen.pending?.action.confirm ?? null,
 	pendingId: screen.pending?.id ?? null,
 	canUndo: screen.historyDepth > 0,
 	historyDepth: screen.historyDepth,
 	suggestions: suggestionsOf(screen),
-	capture: captureOf(screen.groups, screen.dictation),
+	capture: captureOf(screen),
 });
 
 // Where a result goes; from: the pane its action was on (null: a root, news).

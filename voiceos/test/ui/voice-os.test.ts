@@ -129,16 +129,16 @@ describe('the big card', () => {
 		await waitForTitle(page, 'Sessions');
 		await waitUntil(() => page.url().endsWith('/os/sessions'));
 
-		const mini = page.getByRole('button', { name: `Go back to ${FRONT}` });
+		const entry = page.getByRole('button', { name: `Go back to ${FRONT}` });
 
-		await mini.waitFor({ timeout: 5000 });
+		await entry.waitFor({ timeout: 5000 });
 		// Three lines of text: its title, its state, what it waits on, each with its whole text on hover.
-		expect((await mini.innerText()).split('\n')).toEqual([
+		expect((await entry.innerText()).split('\n')).toEqual([
 			FRONT,
 			'Needs you · permission',
 			'Run pnpm add @stripe/stripe-js?',
 		]);
-		expect(await mini.locator('.os-mini-sub').getAttribute('title')).toBe(
+		expect(await entry.locator('.os-entry-sub').getAttribute('title')).toBe(
 			'Run pnpm add @stripe/stripe-js?',
 		);
 
@@ -147,7 +147,7 @@ describe('the big card', () => {
 			.getByRole('button', { name: 'Open' })
 			.click();
 		await waitForTitle(page, API);
-		expect(await page.locator('.os-mini-title').allInnerTexts()).toEqual(['Sessions', FRONT]);
+		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual(['Sessions', FRONT]);
 
 		await page.getByRole('button', { name: /Back/ }).click();
 		await waitForTitle(page, 'Sessions');
@@ -240,9 +240,16 @@ describe('the big card', () => {
 
 		const box = page.getByRole('textbox', { name: /Message to/ });
 
+		const undos = () => h.genui.received.filter((message) => message.type === 'undo').length;
+		const undosBefore = undos();
+
 		await box.fill('half a thought');
 		await box.press('ControlOrMeta+z');
-		await Bun.sleep(200);
+		// A key typed after it lands: the ⌘Z before it has been handled too.
+		await box.press('End');
+		await box.press('x');
+		await page.waitForFunction(() => document.querySelector('textarea')?.value.endsWith('x'));
+		expect(undos()).toBe(undosBefore);
 		expect(await titleOf(page)).toBe(FRONT);
 		await context.close();
 	});
@@ -429,6 +436,54 @@ describe('side cards', () => {
 		await context.close();
 	});
 
+	it('Run clicked twice at once asks once and starts one task; once its turn is over, well inside the let-go, it runs again', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		let runs = 0;
+		const tasksStarted = () => runs;
+
+		page.on('request', (request) => {
+			if (/\/api\/v1\/tools\/[^/]+\/run$/.test(request.url())) {
+				runs += 1;
+			}
+		});
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
+		const run = sideCard(page, 'Tools')
+			.locator('.os-item', { hasText: 'Seed demo data' })
+			.getByRole('button', { name: 'Run' });
+
+		await run.waitFor({ timeout: 5000 });
+		const before = tasksStarted();
+		const clickedAt = Date.now();
+
+		const confirm = page.getByRole('alertdialog', { name: 'Confirm' });
+
+		// Two clicks in one frame: React has not drawn the first one's hold yet.
+		await run.evaluate((button: HTMLButtonElement) => {
+			button.click();
+			button.click();
+		});
+		await confirm.getByText('Run Seed demo data?').waitFor({ timeout: 5000 });
+		await confirm.getByRole('button', { name: 'Yes' }).click();
+		await waitUntil(() => tasksStarted() > before);
+		await page.waitForFunction(
+			() =>
+				[...document.querySelectorAll<HTMLButtonElement>('.os-side button')].some(
+					(button) => button.textContent === 'Run' && !button.disabled,
+				),
+			undefined,
+			{ timeout: 5500 },
+		);
+		// The turn's end let it go (use-turn-guard.ts), not the 6 s fallback.
+		expect(Date.now() - clickedAt).toBeLessThan(5_800);
+		expect(tasksStarted() - before).toBe(1);
+
+		await run.click();
+		await confirm.getByRole('button', { name: 'Yes' }).click();
+		await waitUntil(() => tasksStarted() - before === 2);
+		await context.close();
+	});
+
 	it('a tool runs as a task; Needs you opens beside, its button closes it, and a row opens its session', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
@@ -440,6 +495,10 @@ describe('side cards', () => {
 		await tools
 			.locator('.os-item', { hasText: 'Seed demo data' })
 			.getByRole('button', { name: 'Run' })
+			.click();
+		await page
+			.getByRole('alertdialog', { name: 'Confirm' })
+			.getByRole('button', { name: 'Yes' })
 			.click();
 		await waitUntil(() => h.server.effects.includes('crew_task'));
 

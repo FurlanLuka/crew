@@ -1,38 +1,12 @@
 // The Voice OS tab draws the page's own stream lines and ask sheets; they speak the page's State
-// types and dispatch its Actions. Here, pure: the chat API's shapes become those types, and an Action
-// a sheet dispatches becomes the API request that does the same.
-import type { ApiAsk, ApiSession, ApiSessionRuns, ApiStreamItem } from '../../api/schema.js';
-import type {
-	Action,
-	AsideStatus,
-	PeerRequestStatus,
-	PeerRun,
-	PendingAsk,
-	StreamItem,
-} from '../../shared/protocol.js';
+// types and dispatch its Actions. Here, pure: the chat API's shapes become those types, and the
+// requests the tab makes of the API (tools/dispatch.ts maps a sheet's Action to one of them).
+import type { ApiSession, ApiSessionRuns, ApiStreamItem } from '../../api/schema.js';
+import type { AsideStatus, PeerRequestStatus, PeerRun, StreamItem } from '../../shared/protocol.js';
 import type { StreamView } from '../components/SessionStream.js';
 import { readWorkingState } from '../working-line.js';
 import type { HttpMethod } from './client.js';
 import { ASK_KIND_WORDS } from './look.js';
-
-// What only the server needs (an ask's raw input, a secret's request id) is not on the wire; the
-// sheets do not read it.
-export const toPendingAsk = (ask: ApiAsk): PendingAsk => {
-	switch (ask.kind) {
-		case 'permission':
-			return { ...ask };
-		case 'question':
-			return { ...ask, input: {} };
-		case 'plan':
-			return { ...ask, input: {} };
-		case 'command':
-			return { ...ask };
-		case 'redirect':
-			return { ...ask, target: null };
-		case 'secret':
-			return { ...ask, requestId: '' };
-	}
-};
 
 const ASIDE_STATUSES: readonly AsideStatus[] = ['asking', 'answered', 'queued', 'failed'];
 const PEER_STATUSES: readonly PeerRequestStatus[] = [
@@ -116,34 +90,6 @@ export const sendRequest = (ref: string, text: string): ApiRequest => ({
 	body: { text },
 });
 
-// What the sheets and chips dispatch that is not a pane action (tools/dispatch.ts has those): the
-// box's own words, the model, the mode, a file taken back. null for anything else.
-export const toApiRequest = (action: Action): ApiRequest | null => {
-	switch (action.type) {
-		case 'send':
-			return sendRequest(action.ref, action.text);
-		case 'set_model':
-			return {
-				method: 'POST',
-				path: `${sessionPath(action.ref)}/model`,
-				body: { model: action.model },
-			};
-		case 'set_mode':
-			return {
-				method: 'POST',
-				path: `${sessionPath(action.ref)}/mode`,
-				body: { mode: action.mode },
-			};
-		case 'attachment_removed':
-			return {
-				method: 'DELETE',
-				path: `${sessionPath(action.ref)}/attachments/${part(action.id)}`,
-			};
-		default:
-			return null;
-	}
-};
-
 // The chat API's session as the page's stream draws it. The words it works on are its last user
 // line: the API has no request log.
 export const toStreamView = (session: ApiSession): StreamView => {
@@ -177,7 +123,7 @@ export const describeRefusal = (code: string, message: string): string => {
 		case 'UNAVAILABLE':
 			return message || 'That machine is out of reach.';
 		case 'UNREACHABLE':
-			return 'Voice OS did not answer. Is crew’s server running?';
+			return "Can't reach crew's server. Run crew in a terminal.";
 		default:
 			return message;
 	}

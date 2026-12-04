@@ -46,6 +46,26 @@ describe('asks', () => {
 		await context.close();
 	});
 
+	it('Deny clicked with no reason → denied once, never asked for words', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const sheet = page.getByRole('region', { name: 'permission' });
+		const answers: unknown[] = [];
+
+		page.on('request', (request) => {
+			if (request.url().endsWith('/asks/ask-perm/answer')) {
+				answers.push(request.postDataJSON());
+			}
+		});
+		await sheet.waitFor({ timeout: 5000 });
+		await sheet.getByRole('button', { name: 'Deny', exact: true }).click();
+		await waitUntil(() => answers.length > 0);
+		await sheet.waitFor({ state: 'detached', timeout: 5000 });
+		expect(answers).toEqual([{ kind: 'permission', decision: 'deny' }]);
+		expect(h.genui.received.filter((message) => message.type === 'run_action')).toHaveLength(1);
+		expect(await page.locator('.os-turn', { hasText: 'What should it say?' }).count()).toBe(0);
+		await context.close();
+	});
+
 	it('an ask answered elsewhere first → its refusal said, the card gone', async () => {
 		h.server.store.dispatch({ type: 'ask_closed', askId: 'ask-plan' });
 		h.server.store.dispatch({
@@ -69,12 +89,9 @@ describe('asks', () => {
 			h.server.store.dispatch({ type: 'answer_command', askId: 'ask-race', isApproved: false });
 			await route.continue();
 		});
+		// The sheet is the confirmation: its button answers, nothing asks again.
 		await confirm.getByRole('button', { name: 'Clear' }).click();
-		// A held command asks for a yes first, clicked or said.
-		await page
-			.getByRole('alertdialog', { name: 'Confirm' })
-			.getByRole('button', { name: 'Yes' })
-			.click();
+		expect(await page.getByRole('alertdialog', { name: 'Confirm' }).count()).toBe(0);
 		await page.locator('.os-toast', { hasText: 'already answered' }).waitFor({ timeout: 5000 });
 		await confirm.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
@@ -168,6 +185,45 @@ describe('asks', () => {
 		await blocked.getByRole('button', { name: 'Leave it blocked' }).click();
 		await waitUntil(() => h.server.store.state.denials.length === 0);
 		await blocked.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
+	it('a button that comes with a live report, clicked at once → it runs, never refused as stale', async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const blocked = page.getByRole('region', { name: 'denied' });
+
+		await blocked.waitFor({ timeout: 5000 });
+		await blocked.getByRole('button', { name: 'Allow once' }).click();
+		await blocked.waitFor({ state: 'detached', timeout: 5000 });
+
+		h.server.store.dispatch({
+			type: 'denied',
+			ref: SIGNALS,
+			toolName: 'Bash',
+			summary: 'rm -rf dist',
+		});
+		// No wait for the report: the card holds the click until its report has gone (PaneView.tsx).
+		await blocked.getByRole('button', { name: 'Leave it blocked' }).click();
+		await waitUntil(() => h.server.store.state.denials.length === 0);
+		await blocked.waitFor({ state: 'detached', timeout: 5000 });
+		expect(await page.locator('.os-turn', { hasText: 'changed before your click' }).count()).toBe(
+			0,
+		);
+		await context.close();
+	});
+
+	it('a confirmation takes the focus, and Esc cancels it', async () => {
+		const { context, page } = await open(`/os/session/${API}%231`);
+
+		await waitForTitle(page, 'Order export CSV');
+		await bigCard(page).getByRole('button', { name: 'Close task' }).click();
+		const confirm = page.getByRole('alertdialog', { name: 'Confirm' });
+
+		await confirm.getByRole('button', { name: 'Cancel' }).waitFor({ timeout: 5000 });
+		await page.waitForFunction(() => document.activeElement?.classList.contains('os-confirm-no'));
+		await page.keyboard.press('Escape');
+		await confirm.waitFor({ state: 'detached', timeout: 5000 });
+		expect(h.server.effects.includes('crew_task')).toBe(false);
 		await context.close();
 	});
 

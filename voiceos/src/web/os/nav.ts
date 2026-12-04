@@ -29,3 +29,9 @@ export const matchScreen = (parts: string[]): Screen | null => {
 
 	return kind === 'session' && rest.length > 0 ? { kind: 'session', ref: rest.join('/') } : null;
 };
+
+// The page's other places the tab sends the developer: Chat, which works without generative-ui, and
+// Settings' keys.
+export const CHAT_PATH = '/voice';
+
+export const KEYS_SETTINGS_PATH = '/voice/settings#vs-keys';

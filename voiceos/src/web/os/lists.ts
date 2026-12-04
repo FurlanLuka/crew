@@ -12,6 +12,7 @@ import {
 	type Tone,
 	canStartTask,
 	clip,
+	describeKind,
 	isOffline,
 	lookOfSession,
 	machineTitle,
@@ -116,10 +117,7 @@ export const groupSessions = ({
 						title: session.label,
 						// As the board says it: what it is and its model, or only that it is inactive.
 						sub: session.isActive
-							? [
-									session.kind === 'chat' ? 'plain session' : 'main session',
-									session.model ? describeModel(session.model) : '',
-								]
+							? [describeKind(session.kind), session.model ? describeModel(session.model) : '']
 									.filter(Boolean)
 									.join(' · ')
 							: 'inactive',

@@ -369,4 +369,83 @@ describe('load', () => {
 
 		await expect(harness.client.load(TOOLS)).rejects.toThrow('There is no tool x.');
 	});
+
+	it('an older read landing after a newer one → the newer stays', async () => {
+		const harness = boot();
+		const { client } = harness;
+		const old: ApiTool[] = [{ id: 'old', name: 'Old', prompt: 'old' }];
+		const release = hold(harness);
+		const older = client.load(TOOLS);
+
+		await Bun.sleep(0);
+		harness.gate = null;
+		harness.tools = [{ id: 'new', name: 'New', prompt: 'new' }];
+		await client.load(TOOLS);
+		harness.tools = old;
+		release();
+		await older;
+
+		expect(client.readEntry(TOOLS)?.data).toEqual({
+			tools: [{ id: 'new', name: 'New', prompt: 'new' }],
+		});
+	});
+
+	it('a read started before an event about its key → kept, but read again when next wanted', async () => {
+		const harness = boot();
+		const { client } = harness;
+		const release = hold(harness);
+
+		client.start();
+		const loading = client.load(TOOLS);
+
+		await Bun.sleep(0);
+		harness.sources[0]!.emit({ type: 'tool_changed', id: 'review' });
+		await Bun.sleep(1);
+		release();
+		await loading;
+
+		expect(client.readEntry(TOOLS)?.status).toBe('ready');
+
+		const letGo = client.want(TOOLS);
+
+		await settled(harness);
+		expect(reads(harness)).toEqual(['/api/v1/tools', '/api/v1/tools']);
+		letGo();
+	});
+});
+
+describe('session_streamed', () => {
+	it("→ the session's own read again, never the lists", async () => {
+		const harness = boot();
+		const { client } = harness;
+		const SESSION = { kind: 'session', ref: 'store/main' } as const;
+
+		client.start();
+		client.want(TOOLS);
+		client.want({ kind: 'sessions' });
+		client.want(SESSION);
+		await settled(harness);
+		const before = reads(harness).length;
+
+		harness.sources[0]!.emit(JSON.stringify({ type: 'session_streamed', ref: 'store/main' }));
+		await settled(harness);
+
+		expect(reads(harness).slice(before)).toEqual(['/api/v1/sessions/store%2Fmain']);
+	});
+});
+
+describe('stop', () => {
+	it('→ the next start connects afresh, not reconnecting', async () => {
+		const harness = boot();
+		const { client } = harness;
+
+		client.start();
+		harness.sources[0]!.emit({ type: 'hello', seq: 1 });
+		await settled(harness);
+		harness.sources[0]!.drop();
+		expect(client.readStatus()).toBe('reconnecting');
+
+		client.stop();
+		expect(client.readStatus()).toBe('connecting');
+	});
 });

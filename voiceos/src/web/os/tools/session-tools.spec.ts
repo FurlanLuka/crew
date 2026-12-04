@@ -4,7 +4,7 @@ import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
 import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
-import { toRunCall } from './dispatch.js';
+import { toOsCall } from './dispatch.js';
 import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
 import {
 	answerAsk,
@@ -237,7 +237,7 @@ describe('the session pane’s actions, run', () => {
 		});
 	});
 
-	it('Always allow, a held command and a secret ask for a yes first; Allow once does not', () => {
+	it('no answer asks again: the sheet is the confirmation', () => {
 		const command = {
 			id: 'co',
 			ref: main.ref,
@@ -247,10 +247,21 @@ describe('the session pane’s actions, run', () => {
 			text: '/clear',
 		} as unknown as ApiAsk;
 
-		expect(byId(withAsk(permission), 'always').confirm).toBeTruthy();
-		expect(byId(withAsk(permission), 'allow').confirm).toBeUndefined();
-		expect(byId(withAsk(command), 'approve').confirm).toBeTruthy();
+		for (const id of ['always', 'allow', 'deny']) {
+			expect(byId(withAsk(permission), id).confirm).toBeUndefined();
+		}
+
+		expect(byId(withAsk(command), 'approve').confirm).toBeUndefined();
 		expect(byId(withAsk(command), 'refuse').confirm).toBeUndefined();
+	});
+
+	it('handing a task over asks for a yes first', () => {
+		const taskData = toSessionPaneData(
+			session({ ref: 'store-front/main#1', kind: 'task', workstream: 'store-front/main' }),
+			overview(),
+		);
+
+		expect(byId(sessionActions(taskData), 'hand_task').confirm).toBeTruthy();
 	});
 
 	it('Send now and Take back on queued words → their routes', async () => {

@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 import type { Action } from '../../../shared/protocol.js';
-import type { ActionSpec, MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import {
+	type ActionSpec,
+	type MutationResult,
+	unboundVerbatimOf,
+} from '@furlanluka/gen-ui-workspace/protocol';
 import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
 import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
-import { toRunCall } from './dispatch.js';
+import { toOsCall } from './dispatch.js';
 import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
 import {
 	answerAsk,
@@ -38,45 +42,96 @@ import {
 	WORKSTREAM,
 } from './tool-fixtures.js';
 
-describe('toRunCall', () => {
+const pane = (actionId: string, args?: Record<string, string>) => ({
+	kind: 'pane' as const,
+	actionId,
+	...(args ? { args } : {}),
+});
+
+describe('toOsCall', () => {
 	it.each([
 		[
 			{ type: 'answer_permission', askId: 'a', decision: 'always' },
-			{ actionId: 'always', args: { shown: 'shown:a' } },
+			pane('always', { shown: 'shown:a' }),
 		],
 		[
 			{ type: 'answer_permission', askId: 'a', decision: 'deny', message: 'no' },
-			{ actionId: 'deny', args: { shown: 'shown:a', message: 'no' } },
+			pane('deny', { shown: 'shown:a', message: 'no' }),
+		],
+		[
+			{ type: 'answer_permission', askId: 'a', decision: 'deny' },
+			pane('deny', { shown: 'shown:a', message: '' }),
 		],
 		[
 			{ type: 'answer_question', askId: 'a', answers: { 'Which?': 'new' } },
-			{
-				actionId: 'answer',
-				args: { shown: 'shown:a', shownQuestion: 'shown:Which?', answer: 'new' },
-			},
+			pane('answer', { shown: 'shown:a', shownQuestion: 'shown:Which?', answer: 'new' }),
 		],
 		[
 			{ type: 'answer_plan', askId: 'a', isApproved: false },
-			{ actionId: 'reject_plan', args: { shown: 'shown:a' } },
+			pane('reject_plan', { shown: 'shown:a', message: '' }),
+		],
+		[
+			{ type: 'answer_redirect', askId: 'a', isApproved: false },
+			pane('refuse', { shown: 'shown:a', message: '' }),
 		],
 		[
 			{ type: 'answer_command', askId: 'a', isApproved: true },
-			{ actionId: 'approve', args: { shown: 'shown:a' } },
+			pane('approve', { shown: 'shown:a' }),
 		],
-		[
-			{ type: 'answer_peer', askId: 'a', isApproved: false },
-			{ actionId: 'refuse', args: { shown: 'shown:a' } },
-		],
-		[{ type: 'promote_queued', ref: 'r', queuedId: 'q1' }, { actionId: 'send_now:q1' }],
-		[
-			{ type: 'dismiss_denial', denialId: 'd' },
-			{ actionId: 'dismiss_denied', args: { shown: 'shown:d' } },
-		],
-	] as const)('%j → %j', (action, call) => expect(toRunCall(action as never)).toEqual(call));
+		[{ type: 'answer_peer', askId: 'a', isApproved: false }, pane('refuse', { shown: 'shown:a' })],
+		[{ type: 'promote_queued', ref: 'r', queuedId: 'q1' }, pane('send_now:q1')],
+		[{ type: 'dismiss_denial', denialId: 'd' }, pane('dismiss_denied', { shown: 'shown:d' })],
+	] as const)('%j → %j', (action, call) => expect(toOsCall(action as never)).toEqual(call));
 
-	it('a mode, a model, a file taken back → not a pane action: the API takes them', () => {
-		expect(toRunCall({ type: 'set_mode', ref: 'r', mode: 'plan', by: 'page' } as never)).toBeNull();
-		expect(toRunCall({ type: 'attachment_removed', ref: 'r', id: 'f' } as never)).toBeNull();
+	const ref = 'store-front/main#2';
+
+	it('the box, its chips and a file taken back → their API routes', () => {
+		expect(toOsCall({ type: 'send', ref, text: '/compact' })).toEqual({
+			kind: 'api',
+			request: {
+				method: 'POST',
+				path: '/sessions/store-front%2Fmain%232/send',
+				body: { text: '/compact' },
+			},
+		});
+		expect(toOsCall({ type: 'set_mode', ref, mode: 'plan', by: 'page' })).toMatchObject({
+			kind: 'api',
+			request: { body: { mode: 'plan' } },
+		});
+		expect(toOsCall({ type: 'set_model', ref, model: 'opus' })).toMatchObject({
+			kind: 'api',
+			request: { path: '/sessions/store-front%2Fmain%232/model' },
+		});
+		expect(toOsCall({ type: 'attachment_removed', ref, id: 'f1' })).toEqual({
+			kind: 'api',
+			request: { method: 'DELETE', path: '/sessions/store-front%2Fmain%232/attachments/f1' },
+		});
+	});
+
+	it('an Action no borrowed sheet sends → null', () => {
+		expect(toOsCall({ type: 'switch_view', view: { kind: 'active' } })).toBeNull();
+	});
+
+	// Every Action type the borrowed sheets, chips and the queue's buttons dispatch (grep their
+	// `dispatch({ type: … })`): one the tab cannot carry would be a button that does nothing.
+	it.each([
+		{ type: 'answer_permission', askId: 'a', decision: 'allow' },
+		{ type: 'answer_question', askId: 'a', answers: { 'Which?': 'A' } },
+		{ type: 'decline_question', askId: 'a' },
+		{ type: 'answer_plan', askId: 'a', isApproved: true },
+		{ type: 'answer_command', askId: 'a', isApproved: true },
+		{ type: 'answer_redirect', askId: 'a', isApproved: true },
+		{ type: 'answer_peer', askId: 'a', isApproved: true },
+		{ type: 'allow_denied', denialId: 'd' },
+		{ type: 'dismiss_denial', denialId: 'd' },
+		{ type: 'promote_queued', ref, queuedId: 'q' },
+		{ type: 'cancel_queued', ref, queuedId: 'q' },
+		{ type: 'send', ref, text: '/clear' },
+		{ type: 'set_model', ref, model: 'opus' },
+		{ type: 'set_mode', ref, mode: 'plan', by: 'page' },
+		{ type: 'attachment_removed', ref, id: 'f' },
+	] as Action[])('$type → a pane action or an API route', (action) => {
+		expect(toOsCall(action)).not.toBeNull();
 	});
 });
 
@@ -134,12 +189,12 @@ describe('the sheets’ clicks and the session pane’s actions', () => {
 		const actions = sessionActions(toSessionPaneData({ ...main, asks: [ask] }, overview()));
 
 		for (const clicked of CLICKS[ask.id] ?? []) {
-			const call = toRunCall(clicked);
-			const offered = actions.find((each) => each && each.id === call?.actionId);
+			const call = toOsCall(clicked);
+			const offered = call?.kind === 'pane' ? byId(actions, call.actionId) : null;
 
 			expect(offered).toBeTruthy();
 
-			for (const name of Object.keys(call?.args ?? {})) {
+			for (const name of Object.keys((call?.kind === 'pane' && call.args) || {})) {
 				expect(offered && Object.keys(offered.params)).toContain(name);
 			}
 		}
@@ -163,12 +218,12 @@ describe('the sheets’ clicks and the session pane’s actions', () => {
 			{ type: 'promote_queued', ref: main.ref, queuedId: 'q1' },
 			{ type: 'cancel_queued', ref: main.ref, queuedId: 'q1' },
 		] as Action[]) {
-			const call = toRunCall(clicked);
-			const offered = actions.find((each) => each && each.id === call?.actionId);
+			const call = toOsCall(clicked);
+			const offered = call?.kind === 'pane' ? byId(actions, call.actionId) : null;
 
 			expect(offered).toBeTruthy();
 
-			for (const name of Object.keys(call?.args ?? {})) {
+			for (const name of Object.keys((call?.kind === 'pane' && call.args) || {})) {
 				expect(offered && Object.keys(offered.params)).toContain(name);
 			}
 		}

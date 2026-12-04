@@ -4,7 +4,7 @@ import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
 import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
-import { toRunCall } from './dispatch.js';
+import { toOsCall } from './dispatch.js';
 import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
 import {
 	answerAsk,
@@ -153,14 +153,7 @@ describe('the mutations', () => {
 		expect([...stale.acts, ...denial.acts]).toEqual([]);
 	});
 
-	it('words a model wrote into the shown field (“Always allow”) → answered, never read as a click', async () => {
-		const said = runOf(answerAsk, {
-			askId: 'a1',
-			label: 'A',
-			kind: 'permission',
-			decision: 'always',
-			shown: 'Always allow',
-		});
+	it('words a model wrote into the shown field → never read as a click', async () => {
 		const question = runOf(
 			answerAsk,
 			{
@@ -175,9 +168,56 @@ describe('the mutations', () => {
 			{ asks: { asks: [QUESTION] } },
 		);
 
-		expect((await said.result).status).toBe('done');
-		expect(said.acts).toHaveLength(1);
 		expect((await question.result).status).toBe('done');
+	});
+
+	it('“always allow” or a secret’s yes said, not clicked → refused, nothing answered', async () => {
+		const always = runOf(answerAsk, {
+			askId: 'a1',
+			label: 'A',
+			kind: 'permission',
+			decision: 'always',
+			shown: 'Always allow',
+		});
+		const secret = runOf(answerAsk, { askId: 's1', label: 'A', kind: 'secret', isApproved: true });
+
+		expect(await always.result).toEqual({
+			status: 'conflict',
+			speech: 'Always allow needs a click on the page.',
+		});
+		expect(await secret.result).toEqual({
+			status: 'conflict',
+			speech: 'Copying a secret needs a click on the page.',
+		});
+		expect([...always.acts, ...secret.acts]).toEqual([]);
+	});
+
+	it('the same clicked, and allow once, a secret’s no said → answered', async () => {
+		const always = runOf(answerAsk, {
+			askId: 'a1',
+			label: 'A',
+			kind: 'permission',
+			decision: 'always',
+			shown: 'shown:a1',
+		});
+		const secret = runOf(answerAsk, {
+			askId: 's1',
+			label: 'A',
+			kind: 'secret',
+			isApproved: true,
+			shown: 'shown:s1',
+		});
+		const once = runOf(answerAsk, {
+			askId: 'a1',
+			label: 'A',
+			kind: 'permission',
+			decision: 'allow',
+		});
+		const no = runOf(answerAsk, { askId: 's1', label: 'A', kind: 'secret', isApproved: false });
+
+		for (const each of [always, secret, once, no]) {
+			expect((await each.result).status).toBe('done');
+		}
 	});
 
 	it('a click on the ask the pane holds, or words that name none → answered', async () => {
