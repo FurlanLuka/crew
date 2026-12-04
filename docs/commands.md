@@ -1690,7 +1690,7 @@ crew server logs --machine=vm1 --json
 
 ### `crew server debug-notes`
 
-The debug notes said to Voice OS ("debug note: …"), newest last. n is the note's position in debug-notes.jsonl, so a filtered list keeps the numbers show takes. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.
+The debug notes typed in Chat as /debug <text>, newest last. n is the note's position in debug-notes.jsonl, so a filtered list keeps the numbers show takes. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.
 
 ```
 crew server debug-notes [--since=] [--until=] [--grep=] [--lines=<n>] [--json]
@@ -1700,14 +1700,14 @@ Output: `<n>\t<at>\t<view>\t<text>`
 
 - `--since=<when>` — As on logs
 - `--until=<when>` — As on logs
-- `--grep=<text>` — Notes whose text, what was said or view holds this, any case
+- `--grep=<text>` — Notes whose text, what was said or view holds this, any case (what was said is on notes from earlier builds)
 - `--lines=<n>` — The newest n (at most 1000) (default 20)
 
 --json: {"notes":[{n,at,view,text}]}.
 
 ```bash
 crew server debug-notes
-crew server debug-notes --since=2h --grep=speech
+crew server debug-notes --since=2h --grep=checkout
 ```
 
 #### `crew server debug-notes show`
@@ -1731,7 +1731,7 @@ crew server debug-notes show 3 --around=2m --json
 
 ### `crew server notes`
 
-Your own notes said to Voice OS ("note for store front: …"), one list per project. Bare, the general notes; a project is named as Voice OS names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.
+The notes said to Voice OS in earlier builds ("note for store front: …"), one list per project; nothing adds to them now. Bare, the general notes; a project is named as Voice OS names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.
 
 ```
 crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]
@@ -1823,39 +1823,38 @@ crew server machines rename <id> <name>
 
 ### `crew server discord`
 
-Messages to your Discord: a bot of your own on one server, and sessions on any machine post there with send — to the text channel picked, else the chat of one voice channel. Optional — crew server start never asks for it.
+Messages to your Discord: a bot of your own on one server, and sessions on any machine post text and files there with send. Optional — crew server start never asks for it.
 
 ```
-crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
+crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
 ```
 
 #### `crew server discord setup`
 
-Checks the bot token with Discord (rejected → nothing saved), saves it to ~/.config/crew-voiceos/discord.key (owner-only), then decides the server (the only one the bot is in, else --guild), you (the server owner, else --user), and the voice channel whose chat messages go to when no text channel is picked (one named Voice OS, else the only voice channel, else --channel by name or id), checks the bot may View Channel, Send Messages and Attach Files there, and writes ~/.crew/voiceos/discord.json. Each decision prints as one line; a choice it cannot make lists the options (<id>\t<name>) and exits 1. With no token and nothing saved it prints the four setup steps and exits 1.
+Checks the bot token with Discord (rejected → nothing saved), saves it to ~/.config/crew-voiceos/discord.key (owner-only), then decides the server (the only one the bot is in, else --guild) and the channel messages go to (--text-channel; else the one an earlier setup on that server picked; else a text channel named voice-os or crew; else the first text channel as Discord lists them; else, on a server with only voice channels, a voice channel's own chat), checks the bot may View Channel, Send Messages and Attach Files there, and writes ~/.crew/voiceos/discord.json. A server with nowhere to post, or a --guild or --text-channel it cannot find, lists the options (<id>	<name>) and exits 1. With no token and nothing saved it prints the four setup steps and exits 1. --user, which named you for the voice channel of earlier builds, is accepted and ignored with one note.
 
 ```
-crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>]
+crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>]
 ```
 
-Output: `server: <name> (<id>) / you: <who> (<id>) / channel: <name> (<id>) / messages: the voice channel's chat | #<name> (<id>) / ready: crew server discord send posts there`
+Output: `server: <name> (<id>) / messages: #<name> (<id>) | <voice channel>'s chat (<id>) / ready: crew server discord send posts there`
 
 - `--guild=<id>` — The server, when the bot is in several
-- `--channel=<name|id>` — The voice channel, when there are several and none is named Voice OS
-- `--user=<id>` — Your Discord user id, recorded as owner (default the server owner)
-- `--text-channel=<name|id|voice>` — Where crew server discord send posts: a text channel; voice goes back to the voice channel's own chat (default kept from the last setup; at first the voice channel's chat)
+- `--text-channel=<name|id|voice>` — Where crew server discord send posts: a text channel by name or id; voice is the voice channel's own chat (default kept from the last setup; at first voice-os, crew or the first text channel)
+- `--channel=<name|id>` — The voice channel whose chat --text-channel=voice means (default one named Voice OS, else the first by name)
 
-The token is read from stdin (hidden at a terminal), never from an argument; it is never printed or logged. A rerun with nothing pasted reuses the saved token, so --guild or --channel after an error needs no paste.
+The token is read from stdin (hidden at a terminal), never from an argument; it is never printed or logged. A rerun with nothing pasted reuses the saved token, so --guild or --text-channel after an error needs no paste.
 
---json: the discord.json object {guild,channel,channel_name,guild_name,owner,text_channel?,text_channel_name?}; the lines go to stderr.
+--json: the discord.json object {guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}; the lines go to stderr. An empty text_channel means the voice channel's chat.
 
 ```bash
 pbpaste | crew server discord setup
-crew server discord setup --guild=155 --channel="Voice OS"
+crew server discord setup --guild=155 --text-channel=crew
 ```
 
 #### `crew server discord status`
 
-The setup: server, channel, where messages go, owner, and whether the token is saved.
+The setup: whether the token is saved, the server, where messages go, and the voice channel when one is recorded.
 
 ```
 crew server discord status [--json]
@@ -1863,7 +1862,7 @@ crew server discord status [--json]
 
 Output: `<field>\t<value>`
 
---json: {"set_up":bool,"token":bool,"config":{guild,channel,channel_name,guild_name,owner,text_channel?,text_channel_name?}|null}.
+--json: {"set_up":bool,"token":bool,"config":{guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}|null}.
 
 ```bash
 crew server discord status
@@ -1888,7 +1887,7 @@ crew server discord channels
 
 #### `crew server discord send`
 
-Posts a message to the developer's Discord: where messages go (the voice channel's chat, or the text channel picked with --text-channel), with the bot token. Works from the main and from any remote: a remote stages it and the main fetches and posts it. For a session to use when the developer asks it to send something there.
+Posts a message to the developer's Discord: where messages go (the text channel setup picked, or a voice channel's chat), with the bot token. Works from the main and from any remote: a remote stages it and the main fetches and posts it. For a session to use when the developer asks it to send something there.
 
 ```
 crew server discord send [--text=<message>] [--file=<path>]…

@@ -1046,17 +1046,17 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "debug-notes",
-					Description:  "The debug notes said to Voice OS (\"debug note: …\"), newest last. n is the note's position in debug-notes.jsonl, so a filtered list keeps the numbers show takes. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.",
+					Description:  "The debug notes typed in Chat as /debug <text>, newest last. n is the note's position in debug-notes.jsonl, so a filtered list keeps the numbers show takes. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.",
 					Usage:        "crew server debug-notes [--since=] [--until=] [--grep=] [--lines=<n>] [--json]",
 					OutputFormat: "<n>\\t<at>\\t<view>\\t<text>",
 					Flags: []FlagInfo{
 						{Name: "--since=<when>", Description: "As on logs"},
 						{Name: "--until=<when>", Description: "As on logs"},
-						{Name: "--grep=<text>", Description: "Notes whose text, what was said or view holds this, any case"},
+						{Name: "--grep=<text>", Description: "Notes whose text, what was said or view holds this, any case (what was said is on notes from earlier builds)"},
 						{Name: "--lines=<n>", Description: "The newest n (at most 1000)", Default: "20"},
 					},
 					Notes:    []string{"--json: {\"notes\":[{n,at,view,text}]}."},
-					Examples: []string{"crew server debug-notes", "crew server debug-notes --since=2h --grep=speech"},
+					Examples: []string{"crew server debug-notes", "crew server debug-notes --since=2h --grep=checkout"},
 					Subcommands: []CommandInfo{
 						{
 							Name:         "show",
@@ -1073,7 +1073,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "notes",
-					Description:  "Your own notes said to Voice OS (\"note for store front: …\"), one list per project. Bare, the general notes; a project is named as Voice OS names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.",
+					Description:  "The notes said to Voice OS in earlier builds (\"note for store front: …\"), one list per project; nothing adds to them now. Bare, the general notes; a project is named as Voice OS names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.",
 					Usage:        "crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]",
 					OutputFormat: "<workspace>\\t<date time>\\t<text>",
 					Flags: []FlagInfo{
@@ -1110,32 +1110,31 @@ var Root = CommandInfo{
 				},
 				{
 					Name:        "discord",
-					Description: "Messages to your Discord: a bot of your own on one server, and sessions on any machine post there with send — to the text channel picked, else the chat of one voice channel. Optional — crew server start never asks for it.",
-					Usage:       "crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>] | status | channels | send [--text=<message>] [--file=<path>]… | off",
+					Description: "Messages to your Discord: a bot of your own on one server, and sessions on any machine post text and files there with send. Optional — crew server start never asks for it.",
+					Usage:       "crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>] | status | channels | send [--text=<message>] [--file=<path>]… | off",
 					Subcommands: []CommandInfo{
 						{
 							Name:         "setup",
-							Description:  "Checks the bot token with Discord (rejected → nothing saved), saves it to ~/.config/crew-voiceos/discord.key (owner-only), then decides the server (the only one the bot is in, else --guild), you (the server owner, else --user), and the voice channel whose chat messages go to when no text channel is picked (one named Voice OS, else the only voice channel, else --channel by name or id), checks the bot may View Channel, Send Messages and Attach Files there, and writes ~/.crew/voiceos/discord.json. Each decision prints as one line; a choice it cannot make lists the options (<id>\\t<name>) and exits 1. With no token and nothing saved it prints the four setup steps and exits 1.",
-							Usage:        "crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>]",
-							OutputFormat: "server: <name> (<id>) / you: <who> (<id>) / channel: <name> (<id>) / messages: the voice channel's chat | #<name> (<id>) / ready: crew server discord send posts there",
+							Description:  "Checks the bot token with Discord (rejected → nothing saved), saves it to ~/.config/crew-voiceos/discord.key (owner-only), then decides the server (the only one the bot is in, else --guild) and the channel messages go to (--text-channel; else the one an earlier setup on that server picked; else a text channel named voice-os or crew; else the first text channel as Discord lists them; else, on a server with only voice channels, a voice channel's own chat), checks the bot may View Channel, Send Messages and Attach Files there, and writes ~/.crew/voiceos/discord.json. A server with nowhere to post, or a --guild or --text-channel it cannot find, lists the options (<id>\t<name>) and exits 1. With no token and nothing saved it prints the four setup steps and exits 1. --user, which named you for the voice channel of earlier builds, is accepted and ignored with one note.",
+							Usage:        "crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>]",
+							OutputFormat: "server: <name> (<id>) / messages: #<name> (<id>) | <voice channel>'s chat (<id>) / ready: crew server discord send posts there",
 							Flags: []FlagInfo{
 								{Name: "--guild=<id>", Description: "The server, when the bot is in several"},
-								{Name: "--channel=<name|id>", Description: "The voice channel, when there are several and none is named Voice OS"},
-								{Name: "--user=<id>", Description: "Your Discord user id, recorded as owner", Default: "the server owner"},
-								{Name: "--text-channel=<name|id|voice>", Description: "Where crew server discord send posts: a text channel; voice goes back to the voice channel's own chat", Default: "kept from the last setup; at first the voice channel's chat"},
+								{Name: "--text-channel=<name|id|voice>", Description: "Where crew server discord send posts: a text channel by name or id; voice is the voice channel's own chat", Default: "kept from the last setup; at first voice-os, crew or the first text channel"},
+								{Name: "--channel=<name|id>", Description: "The voice channel whose chat --text-channel=voice means", Default: "one named Voice OS, else the first by name"},
 							},
 							Notes: []string{
-								"The token is read from stdin (hidden at a terminal), never from an argument; it is never printed or logged. A rerun with nothing pasted reuses the saved token, so --guild or --channel after an error needs no paste.",
-								"--json: the discord.json object {guild,channel,channel_name,guild_name,owner,text_channel?,text_channel_name?}; the lines go to stderr.",
+								"The token is read from stdin (hidden at a terminal), never from an argument; it is never printed or logged. A rerun with nothing pasted reuses the saved token, so --guild or --text-channel after an error needs no paste.",
+								"--json: the discord.json object {guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}; the lines go to stderr. An empty text_channel means the voice channel's chat.",
 							},
-							Examples: []string{"pbpaste | crew server discord setup", "crew server discord setup --guild=155 --channel=\"Voice OS\""},
+							Examples: []string{"pbpaste | crew server discord setup", "crew server discord setup --guild=155 --text-channel=crew"},
 						},
 						{
 							Name:         "status",
-							Description:  "The setup: server, channel, where messages go, owner, and whether the token is saved.",
+							Description:  "The setup: whether the token is saved, the server, where messages go, and the voice channel when one is recorded.",
 							Usage:        "crew server discord status [--json]",
 							OutputFormat: "<field>\\t<value>",
-							Notes:        []string{"--json: {\"set_up\":bool,\"token\":bool,\"config\":{guild,channel,channel_name,guild_name,owner,text_channel?,text_channel_name?}|null}."},
+							Notes:        []string{"--json: {\"set_up\":bool,\"token\":bool,\"config\":{guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}|null}."},
 							Examples:     []string{"crew server discord status", "crew server discord status --json"},
 						},
 						{
@@ -1148,7 +1147,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:         "send",
-							Description:  "Posts a message to the developer's Discord: where messages go (the voice channel's chat, or the text channel picked with --text-channel), with the bot token. Works from the main and from any remote: a remote stages it and the main fetches and posts it. For a session to use when the developer asks it to send something there.",
+							Description:  "Posts a message to the developer's Discord: where messages go (the text channel setup picked, or a voice channel's chat), with the bot token. Works from the main and from any remote: a remote stages it and the main fetches and posts it. For a session to use when the developer asks it to send something there.",
 							Usage:        "crew server discord send [--text=<message>] [--file=<path>]…",
 							OutputFormat: "sent to <#channel | the voice channel's chat>: <link>",
 							Flags: []FlagInfo{

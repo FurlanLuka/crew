@@ -40,9 +40,13 @@ type discordPerm struct {
 	name string
 }
 
-// preferredChannel is the voice channel picked over any other when it exists; its chat is where
-// messages go when no text channel is picked.
+// preferredChannel is the voice channel picked over any other; its chat is where messages go only
+// when the developer asks for it or the server has no text channel.
 const preferredChannel = "Voice OS"
+
+// preferredTextChannels are picked, in this order, over the server's other text channels. Discord
+// spells a text channel "voice-os", so names are compared as textChannelKey reads them.
+var preferredTextChannels = []string{"voice os", "crew"}
 
 const (
 	discordTextChannel         = 0
@@ -60,14 +64,15 @@ var sendPerms = []discordPerm{
 	{permAttachFiles, "Attach Files"},
 }
 
-// DiscordConfig is discord.json: the server, its voice channel (whose chat messages go to unless a
-// text channel is picked) and the developer's Discord user.
+// DiscordConfig is discord.json: the server, the text channel messages go to and, when the server
+// has one, a voice channel whose chat can take them instead.
 type DiscordConfig struct {
 	Guild       string `json:"guild"`
-	Channel     string `json:"channel"`
-	ChannelName string `json:"channel_name"`
+	Channel     string `json:"channel,omitempty"`
+	ChannelName string `json:"channel_name,omitempty"`
 	GuildName   string `json:"guild_name"`
-	Owner       string `json:"owner"`
+	// The Discord user a pre-8.0 setup looked up for voice; read from old files, never written.
+	Owner string `json:"owner,omitempty"`
 	// Where crew server discord send posts; empty is the voice channel's own chat.
 	TextChannel     string `json:"text_channel,omitempty"`
 	TextChannelName string `json:"text_channel_name,omitempty"`
@@ -85,7 +90,6 @@ func MessagesChannel(cfg DiscordConfig) (id, name string) {
 type DiscordOptions struct {
 	Guild   string
 	Channel string
-	User    string
 	// Empty keeps the text channel already picked; TextChannelVoice goes back to the voice chat.
 	TextChannel string
 }
@@ -93,8 +97,6 @@ type DiscordOptions struct {
 // DiscordSetup is what setup decided, for the caller to say.
 type DiscordSetup struct {
 	Config DiscordConfig
-	// OwnerGiven: --user named the developer's Discord user, rather than the server owner.
-	OwnerGiven bool
 }
 
 // DiscordReport is `crew server discord status`: nil parts are absent.
@@ -111,9 +113,10 @@ type discordGuild struct {
 }
 
 type discordChannel struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Type int    `json:"type"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Type     int    `json:"type"`
+	Position int    `json:"position"`
 }
 
 func DiscordFile() string { return filepath.Join(Dir(), "discord.json") }
@@ -147,8 +150,8 @@ func discordGet(token, path string, out any) error {
 
 // SetupDiscord checks the token with Discord, saves it once Discord takes it
 // (so a rerun with --guild or --channel needs no paste), then decides the
-// server, the developer's user and the channel, and writes discord.json only when
-// every one is decided and the bot may post there.
+// server and the channel, and writes discord.json only when both are decided and
+// the bot may post there.
 func SetupDiscord(token string, opts DiscordOptions) (DiscordSetup, error) {
 	token = strings.TrimSpace(token)
 	if token == "" {
@@ -177,35 +180,28 @@ func SetupDiscord(token string, opts DiscordOptions) (DiscordSetup, error) {
 			strings.Join(missing, ", "), guild.Name, strings.Join(missing, ", "))
 	}
 
-	owner := strings.TrimSpace(opts.User)
-	if owner == "" {
-		var full struct {
-			OwnerID string `json:"owner_id"`
-		}
-		if err := discordGet(token, "/guilds/"+guild.ID, &full); err != nil {
-			return DiscordSetup{}, err
-		}
-		owner = full.OwnerID
-	}
-
 	var channels []discordChannel
 	if err := discordGet(token, "/guilds/"+guild.ID+"/channels", &channels); err != nil {
 		return DiscordSetup{}, err
 	}
-	channel, err := pickChannel(channels, guild.Name, opts.Channel)
+	voice, err := pickVoiceChannel(channels, guild.Name, opts.Channel)
 	if err != nil {
 		return DiscordSetup{}, err
 	}
-	text, err := decideTextChannel(channels, guild, opts.TextChannel)
+	kept, err := readJSONFile[DiscordConfig](DiscordFile())
+	if err != nil {
+		return DiscordSetup{}, err
+	}
+	text, err := decideTextChannel(channels, guild, opts.TextChannel, voice, kept)
 	if err != nil {
 		return DiscordSetup{}, err
 	}
 
-	cfg := DiscordConfig{Guild: guild.ID, GuildName: guild.Name, Channel: channel.ID, ChannelName: channel.Name, Owner: owner, TextChannel: text.ID, TextChannelName: text.Name}
+	cfg := DiscordConfig{Guild: guild.ID, GuildName: guild.Name, Channel: voice.ID, ChannelName: voice.Name, TextChannel: text.ID, TextChannelName: text.Name}
 	if err := writeDiscordConfig(cfg); err != nil {
 		return DiscordSetup{}, err
 	}
-	return DiscordSetup{Config: cfg, OwnerGiven: opts.User != ""}, nil
+	return DiscordSetup{Config: cfg}, nil
 }
 
 func pickGuild(guilds []discordGuild, want string) (discordGuild, error) {
@@ -237,8 +233,9 @@ func guildList(guilds []discordGuild) string {
 	return strings.Join(lines, "\n")
 }
 
-// pickChannel: --channel by id or name; else "Voice OS"; else the only voice channel.
-func pickChannel(all []discordChannel, guildName, want string) (discordChannel, error) {
+// pickVoiceChannel: --channel by id or name; else "Voice OS"; else the first voice channel by name;
+// else none, which is fine — messages go to a text channel. Pure.
+func pickVoiceChannel(all []discordChannel, guildName, want string) (discordChannel, error) {
 	var voice []discordChannel
 	for _, c := range all {
 		if c.Type == discordVoiceChannel {
@@ -246,15 +243,15 @@ func pickChannel(all []discordChannel, guildName, want string) (discordChannel, 
 		}
 	}
 	sort.SliceStable(voice, func(i, j int) bool { return voice[i].Name < voice[j].Name })
-	if len(voice) == 0 {
-		return discordChannel{}, fmt.Errorf("%s has no voice channel — create one (\"%s\" is picked first), then rerun", guildName, preferredChannel)
-	}
 	want = strings.TrimSpace(want)
 	if want != "" {
 		for _, c := range voice {
 			if c.ID == want || strings.EqualFold(c.Name, want) {
 				return c, nil
 			}
+		}
+		if len(voice) == 0 {
+			return discordChannel{}, fmt.Errorf("no voice channel %q on %s: it has none", want, guildName)
 		}
 		return discordChannel{}, fmt.Errorf("no voice channel %q on %s; its voice channels:\n%s", want, guildName, channelList(voice))
 	}
@@ -263,11 +260,10 @@ func pickChannel(all []discordChannel, guildName, want string) (discordChannel, 
 			return c, nil
 		}
 	}
-	if len(voice) == 1 {
+	if len(voice) > 0 {
 		return voice[0], nil
 	}
-	return discordChannel{}, fmt.Errorf("%s has %d voice channels and none named %q — say which with --channel=<name|id>:\n%s",
-		guildName, len(voice), preferredChannel, channelList(voice))
+	return discordChannel{}, nil
 }
 
 func channelList(channels []discordChannel) string {
@@ -279,25 +275,69 @@ func channelList(channels []discordChannel) string {
 }
 
 // decideTextChannel: --text-channel by name or id among the channels a message can go to; "voice"
-// clears it; nothing given keeps the one an earlier setup picked (a rerun for another reason never
-// moves where messages go). Setup has already checked the bot may post.
-func decideTextChannel(all []discordChannel, guild discordGuild, want string) (discordChannel, error) {
+// is the voice channel's own chat; nothing given keeps the one an earlier setup on this server picked
+// (a rerun for another reason never moves where messages go), else defaultTextChannel. Setup has
+// already checked the bot may post. An empty channel back is the voice channel's chat. Pure.
+func decideTextChannel(all []discordChannel, guild discordGuild, want string, voice discordChannel, kept *DiscordConfig) (discordChannel, error) {
 	want = strings.TrimSpace(want)
-	if want == "" {
-		kept, err := readJSONFile[DiscordConfig](DiscordFile())
-		if err != nil || kept == nil || kept.Guild != guild.ID {
-			return discordChannel{}, err
-		}
-		return discordChannel{ID: kept.TextChannel, Name: kept.TextChannelName}, nil
-	}
 	if strings.EqualFold(want, TextChannelVoice) {
+		if voice.ID == "" {
+			return discordChannel{}, fmt.Errorf("%s has no voice channel whose chat could take messages; pick a text channel with --text-channel=<name|id>", guild.Name)
+		}
 		return discordChannel{}, nil
 	}
-	postable := MessageChannels(all)
-	if c, ok := findMessageChannel(postable, strings.TrimPrefix(want, "#")); ok {
-		return c, nil
+	if want != "" {
+		postable := MessageChannels(all)
+		if c, ok := findMessageChannel(postable, strings.TrimPrefix(want, "#")); ok {
+			return c, nil
+		}
+		return discordChannel{}, fmt.Errorf("no channel %q on %s to post in; its channels:\n%s", want, guild.Name, channelList(postable))
 	}
-	return discordChannel{}, fmt.Errorf("no channel %q on %s to post in; its channels:\n%s", want, guild.Name, channelList(postable))
+	if kept != nil && kept.Guild == guild.ID {
+		switch {
+		case kept.TextChannel != "":
+			return discordChannel{ID: kept.TextChannel, Name: kept.TextChannelName}, nil
+		case voice.ID != "":
+			return discordChannel{}, nil
+		}
+	}
+	return defaultTextChannel(all, guild.Name, voice)
+}
+
+// defaultTextChannel: a text channel named "Voice OS" (voice-os) or "crew", else the first text
+// channel as Discord lists them, else the voice channel's chat when there is no text channel. Pure.
+func defaultTextChannel(all []discordChannel, guildName string, voice discordChannel) (discordChannel, error) {
+	var text []discordChannel
+	for _, c := range all {
+		if c.Type == discordTextChannel || c.Type == discordAnnouncementChannel {
+			text = append(text, c)
+		}
+	}
+	sort.SliceStable(text, func(i, j int) bool {
+		if text[i].Position != text[j].Position {
+			return text[i].Position < text[j].Position
+		}
+		return text[i].Name < text[j].Name
+	})
+	for _, name := range preferredTextChannels {
+		for _, c := range text {
+			if textChannelKey(c.Name) == name {
+				return c, nil
+			}
+		}
+	}
+	switch {
+	case len(text) > 0:
+		return text[0], nil
+	case voice.ID != "":
+		return discordChannel{}, nil
+	}
+	return discordChannel{}, fmt.Errorf("%s has no text channel — create one (one named voice-os or crew is picked first), then rerun", guildName)
+}
+
+// textChannelKey reads "voice-os", "Voice OS" and "voice_os" as one name.
+func textChannelKey(name string) string {
+	return strings.ToLower(strings.NewReplacer("-", " ", "_", " ").Replace(strings.TrimSpace(name)))
 }
 
 // findMessageChannel: by id, then the name as written, then the name in any case — a text channel
@@ -368,8 +408,17 @@ func writeDiscordConfig(cfg DiscordConfig) error {
 	if err := writeFileAtomic(DiscordFile(), append(data, '\n')); err != nil {
 		return err
 	}
-	debug.Log("voice", "discord.json: guild %s, channel %s", cfg.Guild, cfg.Channel)
+	debug.Log("voice", "discord.json: guild %s, messages to %s", cfg.Guild, firstID(cfg.TextChannel, cfg.Channel))
 	return nil
+}
+
+func firstID(ids ...string) string {
+	for _, id := range ids {
+		if id != "" {
+			return id
+		}
+	}
+	return ""
 }
 
 func readJSONFile[T any](path string) (*T, error) {
@@ -410,13 +459,15 @@ func DiscordStatusRows(r DiscordReport) [][2]string {
 		token = "set"
 	}
 	rows := [][2]string{{"setup", setup}, {"token", token}}
-	if r.Config != nil {
-		rows = append(rows,
-			[2]string{"server", r.Config.GuildName + " (" + r.Config.Guild + ")"},
-			[2]string{"channel", r.Config.ChannelName + " (" + r.Config.Channel + ")"},
-			[2]string{"messages", describeMessagesChannel(*r.Config)},
-			[2]string{"owner", r.Config.Owner},
-		)
+	if r.Config == nil {
+		return rows
+	}
+	rows = append(rows,
+		[2]string{"server", r.Config.GuildName + " (" + r.Config.Guild + ")"},
+		[2]string{"messages", describeMessagesChannel(*r.Config)},
+	)
+	if r.Config.Channel != "" {
+		rows = append(rows, [2]string{"voice channel", r.Config.ChannelName + " (" + r.Config.Channel + ")"})
 	}
 	return rows
 }

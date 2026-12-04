@@ -358,10 +358,10 @@ func TestGoldenServer(t *testing.T) {
 		{Name: "genui-announce", Set: false, Optional: true, Path: "/Users/dev/.config/crew-voiceos/genui-announce.key", Use: "news to the Voice OS tab through generative-ui (server key, never sent to the page)"},
 	})
 	checkGolden(t, "server-discord-status.json", voice.DiscordReport{SetUp: true, Token: true,
-		Config: &voice.DiscordConfig{Guild: "155", Channel: "226", ChannelName: "Voice OS", GuildName: "Example", Owner: "99", TextChannel: "1001", TextChannelName: "general"},
+		Config: &voice.DiscordConfig{Guild: "155", Channel: "226", ChannelName: "Voice OS", GuildName: "Example", TextChannel: "1001", TextChannelName: "general"},
 	})
 	checkGolden(t, "server-discord-off.json", voice.DiscordReport{})
-	checkGolden(t, "server-discord-setup.json", voice.DiscordConfig{Guild: "155", Channel: "226", ChannelName: "Voice OS", GuildName: "Example", Owner: "99", TextChannel: "1001", TextChannelName: "general"})
+	checkGolden(t, "server-discord-setup.json", voice.DiscordConfig{Guild: "155", Channel: "226", ChannelName: "Voice OS", GuildName: "Example", TextChannel: "1001", TextChannelName: "general"})
 	checkGolden(t, "server-discord-channels.json", []voice.DiscordChannelRow{
 		{ID: "226", Name: "Voice OS", Kind: "voice", IsVoice: true},
 		{ID: "1001", Name: "general", Kind: "text", IsCurrent: true},

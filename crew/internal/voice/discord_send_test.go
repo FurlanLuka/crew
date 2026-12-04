@@ -331,7 +331,7 @@ func TestSendDiscord_ARejectedTokenSaysSo(t *testing.T) {
 func TestSetupDiscord_AnotherServerDropsTheKeptTextChannel(t *testing.T) {
 	isolateKeys(t)
 	cfg := homeServer
-	cfg.Guild, cfg.TextChannel, cfg.TextChannelName = "999", "1", "general"
+	cfg.Guild, cfg.TextChannel, cfg.TextChannelName = "999", "77", "elsewhere"
 	if err := writeDiscordConfig(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +341,8 @@ func TestSetupDiscord_AnotherServerDropsTheKeptTextChannel(t *testing.T) {
 
 	res, err := SetupDiscord(goodToken, DiscordOptions{})
 
-	if err != nil || res.Config.TextChannel != "" {
+	// The new server's own default, never the other server's channel.
+	if err != nil || res.Config.TextChannel != "1" {
 		t.Errorf("kept %+v (%v)", res.Config, err)
 	}
 }

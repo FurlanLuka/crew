@@ -20,8 +20,8 @@ const allPerms = "35840"
 type fakeDiscord struct {
 	guilds   []discordGuild
 	channels map[string][]discordChannel
-	owners   map[string]string
 	auth     []string
+	paths    []string
 }
 
 func (f *fakeDiscord) serve(t *testing.T) {
@@ -33,6 +33,7 @@ func (f *fakeDiscord) serve(t *testing.T) {
 			return
 		}
 		path := strings.TrimPrefix(r.URL.Path, "/api/v10")
+		f.paths = append(f.paths, path)
 		switch {
 		case path == "/users/@me":
 			json.NewEncoder(w).Encode(map[string]string{"id": "900", "username": "crew"})
@@ -41,9 +42,6 @@ func (f *fakeDiscord) serve(t *testing.T) {
 		case strings.HasSuffix(path, "/channels"):
 			id := strings.TrimSuffix(strings.TrimPrefix(path, "/guilds/"), "/channels")
 			json.NewEncoder(w).Encode(f.channels[id])
-		case strings.HasPrefix(path, "/guilds/"):
-			id := strings.TrimPrefix(path, "/guilds/")
-			json.NewEncoder(w).Encode(map[string]string{"id": id, "owner_id": f.owners[id]})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -61,7 +59,6 @@ func oneGuild() *fakeDiscord {
 			{ID: "1", Name: "general", Type: 0},
 			{ID: "2", Name: "General", Type: 2},
 		}},
-		owners: map[string]string{"155": "226"},
 	}
 }
 
@@ -75,8 +72,8 @@ func TestSetupDiscord_OneGuildOneChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := DiscordConfig{Guild: "155", GuildName: "Private", Channel: "2", ChannelName: "General", Owner: "226"}
-	if res.Config != want || res.OwnerGiven {
+	want := DiscordConfig{Guild: "155", GuildName: "Private", Channel: "2", ChannelName: "General", TextChannel: "1", TextChannelName: "general"}
+	if res.Config != want {
 		t.Errorf("setup = %+v, want %+v", res, want)
 	}
 	data, err := os.ReadFile(filepath.Join(keys, "discord.key"))
@@ -94,7 +91,7 @@ func TestSetupDiscord_OneGuildOneChannel(t *testing.T) {
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		t.Fatal(err)
 	}
-	wantFields := map[string]string{"guild": "155", "channel": "2", "channel_name": "General", "guild_name": "Private", "owner": "226"}
+	wantFields := map[string]string{"guild": "155", "channel": "2", "channel_name": "General", "guild_name": "Private", "text_channel": "1", "text_channel_name": "general"}
 	for k, v := range wantFields {
 		if fields[k] != v {
 			t.Errorf("discord.json %s = %q, want %q", k, fields[k], v)
@@ -106,6 +103,11 @@ func TestSetupDiscord_OneGuildOneChannel(t *testing.T) {
 	for _, a := range f.auth {
 		if a != "Bot "+goodToken {
 			t.Errorf("Authorization %q", a)
+		}
+	}
+	for _, path := range f.paths {
+		if path == "/guilds/155" {
+			t.Error("setup looked up the server's owner")
 		}
 	}
 }
@@ -138,7 +140,6 @@ func twoGuilds() *fakeDiscord {
 	f := oneGuild()
 	f.guilds = append(f.guilds, discordGuild{ID: "377", Name: "Work", Permissions: allPerms})
 	f.channels["377"] = []discordChannel{{ID: "7", Name: "Standup", Type: 2}}
-	f.owners["377"] = "500"
 	return f
 }
 
@@ -169,7 +170,8 @@ func TestSetupDiscord_GuildPicks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Config.Guild != "377" || res.Config.Channel != "7" || res.Config.Owner != "500" {
+	// Standup is the only channel and a voice one: its chat takes the messages.
+	if res.Config.Guild != "377" || res.Config.Channel != "7" || res.Config.TextChannel != "" {
 		t.Errorf("config %+v", res.Config)
 	}
 }
@@ -209,18 +211,17 @@ func severalChannels() *fakeDiscord {
 	return f
 }
 
-func TestSetupDiscord_SeveralChannelsNeedChannel(t *testing.T) {
+func TestSetupDiscord_SeveralVoiceChannelsTakeTheFirst(t *testing.T) {
 	isolateKeys(t)
 	severalChannels().serve(t)
 
-	_, err := SetupDiscord(goodToken, DiscordOptions{})
+	res, err := SetupDiscord(goodToken, DiscordOptions{})
 
-	if err == nil || !strings.Contains(err.Error(), "--channel") ||
-		!strings.Contains(err.Error(), "2\tGeneral") || !strings.Contains(err.Error(), "4\tGaming") {
-		t.Fatalf("err = %v", err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if strings.Contains(err.Error(), "1\tgeneral") {
-		t.Error("a text channel was offered")
+	if res.Config.Channel != "4" || res.Config.TextChannel != "1" {
+		t.Errorf("config %+v, want Gaming (4) recorded and #general (1) for messages", res.Config)
 	}
 }
 
@@ -239,20 +240,6 @@ func TestSetupDiscord_ChannelByNameAndID(t *testing.T) {
 	}
 	if _, err := SetupDiscord(goodToken, DiscordOptions{Channel: "1"}); err == nil {
 		t.Error("--channel picked a text channel")
-	}
-}
-
-func TestSetupDiscord_UserOverridesOwner(t *testing.T) {
-	isolateKeys(t)
-	oneGuild().serve(t)
-
-	res, err := SetupDiscord(goodToken, DiscordOptions{User: "777"})
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Config.Owner != "777" || !res.OwnerGiven {
-		t.Errorf("owner %q given %v", res.Config.Owner, res.OwnerGiven)
 	}
 }
 
@@ -316,9 +303,8 @@ func TestDiscordStatusRows_SetUp(t *testing.T) {
 		{"setup", "ready"},
 		{"token", "set"},
 		{"server", "Private (155)"},
-		{"channel", "General (2)"},
-		{"messages", "the voice channel's chat (2)"},
-		{"owner", "226"},
+		{"messages", "#general (1)"},
+		{"voice channel", "General (2)"},
 	}
 	if got := DiscordStatusRows(report); !equalRows(got, want) {
 		t.Errorf("rows\n%v\nwant\n%v", got, want)
@@ -328,7 +314,7 @@ func TestDiscordStatusRows_SetUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantJSON := `{"set_up":true,"token":true,"config":{"guild":"155","channel":"2","channel_name":"General","guild_name":"Private","owner":"226"}}`
+	wantJSON := `{"set_up":true,"token":true,"config":{"guild":"155","channel":"2","channel_name":"General","guild_name":"Private","text_channel":"1","text_channel_name":"general"}}`
 	if string(data) != wantJSON {
 		t.Errorf("json\n%s\nwant\n%s", data, wantJSON)
 	}
@@ -420,13 +406,92 @@ func TestSetupDiscord_OnlyTextChannels(t *testing.T) {
 	f.channels["155"] = []discordChannel{{ID: "1", Name: "general", Type: 0}}
 	f.serve(t)
 
+	res, err := SetupDiscord(goodToken, DiscordOptions{})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := DiscordConfig{Guild: "155", GuildName: "Private", TextChannel: "1", TextChannelName: "general"}
+	if res.Config != want {
+		t.Errorf("config %+v, want %+v", res.Config, want)
+	}
+}
+
+func TestSetupDiscord_NoChannelToPostIn(t *testing.T) {
+	isolateKeys(t)
+	f := oneGuild()
+	f.channels["155"] = []discordChannel{{ID: "3", Name: "category", Type: 4}}
+	f.serve(t)
+
 	_, err := SetupDiscord(goodToken, DiscordOptions{})
 
-	if err == nil || !strings.Contains(err.Error(), "Private has no voice channel") {
+	if err == nil || !strings.Contains(err.Error(), "Private has no text channel") {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := os.Stat(DiscordFile()); !os.IsNotExist(err) {
-		t.Error("discord.json written for a server with no voice channel")
+		t.Error("discord.json written for a server with nowhere to post")
+	}
+}
+
+func TestSetupDiscord_VoiceChatNeedsAVoiceChannel(t *testing.T) {
+	isolateKeys(t)
+	f := oneGuild()
+	f.channels["155"] = []discordChannel{{ID: "1", Name: "general", Type: 0}}
+	f.serve(t)
+
+	_, err := SetupDiscord(goodToken, DiscordOptions{TextChannel: TextChannelVoice})
+
+	if err == nil || !strings.Contains(err.Error(), "no voice channel") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestSetupDiscord_KeptVoiceChatStays(t *testing.T) {
+	isolateKeys(t)
+	oneGuild().serve(t)
+	if _, err := SetupDiscord(goodToken, DiscordOptions{TextChannel: TextChannelVoice}); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := SetupDiscord(goodToken, DiscordOptions{})
+
+	if err != nil || res.Config.TextChannel != "" || res.Config.Channel != "2" {
+		t.Errorf("a rerun moved the messages off the voice chat: %+v (%v)", res.Config, err)
+	}
+}
+
+func TestDefaultTextChannel(t *testing.T) {
+	voice := discordChannel{ID: "2", Name: "General", Type: discordVoiceChannel}
+	cases := []struct {
+		name     string
+		channels []discordChannel
+		voice    discordChannel
+		want     string
+	}{
+		{"voice-os first", []discordChannel{
+			{ID: "1", Name: "general", Position: 0},
+			{ID: "5", Name: "crew", Position: 1},
+			{ID: "6", Name: "voice-os", Position: 2},
+		}, voice, "6"},
+		{"then crew", []discordChannel{
+			{ID: "1", Name: "general", Position: 0},
+			{ID: "5", Name: "Crew", Position: 1},
+		}, voice, "5"},
+		{"then the first as listed", []discordChannel{
+			{ID: "1", Name: "alpha", Position: 3},
+			{ID: "8", Name: "zeta", Position: 1},
+			{ID: "9", Name: "news", Type: discordAnnouncementChannel, Position: 2},
+		}, voice, "8"},
+		{"a voice channel's chat when there is no text channel", []discordChannel{voice}, voice, ""},
+	}
+	for _, c := range cases {
+		got, err := defaultTextChannel(c.channels, "Private", c.voice)
+		if err != nil || got.ID != c.want {
+			t.Errorf("%s: got %+v (%v), want %q", c.name, got, err, c.want)
+		}
+	}
+	if _, err := defaultTextChannel(nil, "Private", discordChannel{}); err == nil {
+		t.Error("no channel at all was accepted")
 	}
 }
 
@@ -532,9 +597,8 @@ func TestInspectDiscord_SharedFixtureConfig(t *testing.T) {
 		{"setup", "ready"},
 		{"token", "set"},
 		{"server", "Home (1001)"},
-		{"channel", "Voice OS (2002)"},
 		{"messages", "the voice channel's chat (2002)"},
-		{"owner", "3003"},
+		{"voice channel", "Voice OS (2002)"},
 	}
 	if got := DiscordStatusRows(report); !equalRows(got, want) {
 		t.Errorf("rows\n%v\nwant\n%v", got, want)
