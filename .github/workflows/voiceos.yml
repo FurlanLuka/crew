@@ -3,7 +3,7 @@ name: Voice OS
 on:
   push:
     branches: [main]
-    paths: ["voiceos/**", "crew/cmd_voice*.go", "crew/internal/voice/**", ".github/workflows/voiceos.yml"]
+    paths: ["voiceos/**", "crew/cmd_server*.go", "crew/internal/voice/**", ".github/workflows/voiceos.yml"]
   # Every pull request, so unit and golden always report: main requires them, and a PR that touches
   # nothing of Voice OS's gets them as skipped, which counts as passing.
   pull_request:
@@ -23,7 +23,7 @@ jobs:
           filters: |
             voiceos:
               - "voiceos/**"
-              - "crew/cmd_voice*.go"
+              - "crew/cmd_server*.go"
               - "crew/internal/voice/**"
               - ".github/workflows/voiceos.yml"
 
