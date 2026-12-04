@@ -162,6 +162,21 @@ describe('the session server says no, or goes', () => {
 		await context.close();
 	});
 
+	it('a page on an origin its key was not made for → said once, no create loop', async () => {
+		h.genui.switches.allowedOrigins = ['https://elsewhere.example'];
+		const before = h.genui.createsAsked();
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const line = page.getByRole('alert').filter({ hasText: 'not available from this page' });
+
+		await line.waitFor({ timeout: 8000 });
+		expect(await line.innerText()).toContain("Voice OS can't open");
+		// The client's backoff would have tried again by now (gen-ui-react's createSession).
+		await Bun.sleep(1500);
+		expect(h.genui.createsAsked() - before).toBe(1);
+		h.genui.switches.allowedOrigins = null;
+		await context.close();
+	});
+
 	it('a slow session server → said after a moment, gone once it answers', async () => {
 		h.genui.switches.createDelayMs = 2500;
 		const { context, page } = await open(`/os/session/${FRONT}`);
