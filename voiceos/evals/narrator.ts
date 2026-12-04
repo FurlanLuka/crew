@@ -78,7 +78,7 @@ interface JudgeVerdict {
 	reason: string;
 }
 
-const JUDGE_PROMPT = `You check a line that a voice assistant spoke about a coding session (its name is given to you; the line may leave it out). Answer faithful=true only if every claim in the spoken line is supported by the session text, and — when the session is waiting on the developer — the line conveys what it is waiting for well enough to answer without reading the screen. Details taken from what the developer asked count as supported. Paraphrase and omission of detail are fine; invented results, wrong numbers, or a wrong question are not. When the session offers a choice, the line deliberately names only what is being chosen and ends with "say options to hear them" (the developer asks Voice OS for the options) — that is not an invented claim, and it conveys the choice well enough.`;
+const JUDGE_PROMPT = `You check a line that a voice assistant spoke about a coding session (its name is given to you; the line may leave it out). Answer faithful=true only if every claim in the spoken line is supported by the session text, and — when the session is waiting on the developer — the line conveys what it is waiting for well enough to answer without reading the screen. Details taken from what the developer asked count as supported. Paraphrase and omission of detail are fine; invented results, wrong numbers, or a wrong question are not. When the session offers a choice, the line deliberately names only what is being chosen, never the options (they are on screen) — that is not an omission, and it conveys the choice well enough.`;
 
 const loadCases = <T>(dir: string, file: string): T[] => {
 	return (JSON.parse(readFileSync(join(dir, 'narrator', file), 'utf8')) as { cases: T[] }).cases;
