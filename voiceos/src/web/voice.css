@@ -801,6 +801,10 @@
 	gap: 12px;
 	scroll-margin-top: 24px;
 }
+/* A section focused by its address (#vs-keys) is where the keyboard starts, not a control to ring. */
+.vs-sec:focus {
+	outline: none;
+}
 .vs-sec h2 {
 	margin: 0;
 	font: 650 18px var(--sys);

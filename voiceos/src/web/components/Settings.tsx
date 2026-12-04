@@ -428,6 +428,13 @@ const SECTIONS = [
 	{ id: 'vs-opening', title: 'Opening crew' },
 ] as const;
 
+// The section the page was loaded on, read before anything else runs: the address loses its hash
+// while Chat's view settles on the screen it names (each move replaces the address).
+let openingSection =
+	typeof location !== 'undefined' && location.pathname.endsWith('/settings')
+		? location.hash.slice(1)
+		: '';
+
 export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => {
 	const [isAlwaysChat, setIsAlwaysChat] = useState(readAlwaysChat);
 	const [shown, setShown] = useState<string>(SECTIONS[0].id);
@@ -467,6 +474,23 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 		return () => observer.disconnect();
 	}, []);
 
+	// An address naming a section (the Voice OS tab's "Open Settings → Keys" is #vs-keys) opens on it,
+	// with focus there so the keyboard starts at that section too. Taken once, as the page loaded.
+	useEffect(() => {
+		const id = openingSection;
+		openingSection = '';
+
+		if (!SECTIONS.some((section) => section.id === id)) {
+			return;
+		}
+
+		const element = document.getElementById(id);
+
+		setShown(id);
+		element?.scrollIntoView({ block: 'start' });
+		element?.focus({ preventScroll: true });
+	}, []);
+
 	const goTo = (id: string) => {
 		setShown(id);
 		document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -489,7 +513,7 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 			</nav>
 			<div className="vs-set">
 				<YourPhone isPhoneLink={IS_PHONE_LINK} />
-				<div className="vs-sec" id="vs-keys">
+				<div className="vs-sec" id="vs-keys" tabIndex={-1}>
 					<h2>Keys</h2>
 					<p className="vs-lead">
 						Kept on This Mac, readable by you only. crew checks the Soniox and Anthropic keys before

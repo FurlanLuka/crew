@@ -2982,6 +2982,24 @@ describe('voice os ui', () => {
 		await page.locator('.vo-head .m', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
 		await context.close();
 	}, 20_000);
+
+	it("the Voice OS tab's Open Settings → Keys (/voice/settings#vs-keys) → Settings opens on Keys, focused there", async () => {
+		const { context, page } = await signIn();
+		await page.goto(`http://localhost:${gateway.port}/voice/settings#vs-keys`);
+		await waitUntil(() => store.state.view.kind === 'settings');
+		await page.waitForFunction(() => document.activeElement?.id === 'vs-keys');
+		await page.waitForFunction(() => {
+			const rect = document.getElementById('vs-keys')?.getBoundingClientRect();
+
+			return rect !== undefined && rect.top >= 0 && rect.top < window.innerHeight / 2;
+		});
+		await page.waitForFunction(
+			() =>
+				document.querySelector('nav[aria-label="Settings sections"] button[aria-current="true"]')
+					?.textContent === 'Keys',
+		);
+		await context.close();
+	}, 20_000);
 });
 
 describe('active', () => {
