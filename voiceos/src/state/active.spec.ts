@@ -555,6 +555,43 @@ describe("a machine's sessions matched up when its link connects", () => {
 		);
 	});
 
+	it("two machines' stop lines → both kept; one's link back again replaces only its own", () => {
+		const VM2 = { id: 'vm2', host: 'dev@vm2.example.com', name: 'Far box' };
+		const FAR = 'vm2:store/main';
+		const both = run([
+			{ type: 'machines', machines: [VM1, VM2] },
+			{
+				type: 'worktrees',
+				worktrees: [
+					remoteWorktree(REMOTE),
+					remoteWorktree(REMOTE_OTHER),
+					{ ...worktree(FAR), label: 'store/main' },
+				],
+			},
+		]).state;
+		const linked = (state: State, id: string, refs: string[]) =>
+			run(
+				[
+					{
+						type: 'machine_resynced',
+						id,
+						inputs: refs.map((ref): Observation => ({ type: 'session_started', ref })),
+					},
+				],
+				{ start: state },
+			).state;
+
+		const vm1Once = linked(both, 'vm1', [REMOTE]);
+		const vm2Too = linked(vm1Once, 'vm2', [FAR]);
+
+		expect(vm2Too.machineNotice).toBe(
+			"Stopped 1 session on Build box that isn't active. Stopped 1 session on Far box that isn't active.",
+		);
+		expect(linked(vm2Too, 'vm1', [REMOTE, REMOTE_OTHER]).machineNotice).toBe(
+			"Stopped 1 session on Far box that isn't active. Stopped 2 sessions on Build box that aren't active.",
+		);
+	});
+
 	it('nothing to stop → no notice', () => {
 		expect(
 			resynced(known([{ type: 'activate', ref: REMOTE }]), [REMOTE]).state.machineNotice,
