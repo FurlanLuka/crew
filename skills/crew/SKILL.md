@@ -3,7 +3,7 @@ name: crew
 description: >
   Complete CLI reference for crew — repos, projects and workstreams (workspaces and worktrees
   before 8.0), dev servers on stable per-workstream ports, env bindings, launching Claude and editors, crew's server (the web
-  page: Set up and Voice OS, its keys, remote machines), moving to another machine, disk
+  page: Chat, Set up and Voice OS, its keys, remote machines), moving to another machine, disk
   housekeeping. Use whenever the user mentions crew, a workstream, a workspace, a worktree, dev servers,
   bindings, Voice OS, crew's page, or wants Claude or an editor opened on a checkout.
 user-invocable: true
@@ -17,9 +17,10 @@ any command, in any position. `crew help <cmd> [<sub>]` is authoritative; `crew 
 dumps the whole tree. Never guess state — run the command.
 
 Every action has a non-interactive form. **Configuration lives on crew's page in the
-browser**: bare `crew` starts crew's server when needed and opens it — Home, then **Set up**
-(repos, projects, workstreams, machines, settings, import, a Setup with Claude chat per
-machine) or **Voice OS**. Every form on that page runs one of the commands below and shows
+browser**: bare `crew` starts crew's server when needed and opens it — Home, with three cards:
+**Chat** (the sessions, typed to or dictated into), **Set up** (repos, projects, workstreams,
+machines, settings, import, a Setup with Claude chat per machine) and **Voice OS** (the same
+sessions by voice or click). Every form on that page runs one of the commands below and shows
 it, so anything the user did there you can do here. The terminal keeps one interactive view,
 for launching: `crew launch` / `crew <ref>` / `crew dev tui` (pick a workstream, then Claude or
 an editor on it) — the **user's to run**, not yours, like the commands that replace the
@@ -114,9 +115,9 @@ crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json] 
 crew server remote [status|stop]                            <up|down>\t<version>\t<busy|idle>\t<socket>
 crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>   <id>\t<name>\t<host>\t<status>
 crew server machines ls      crew server machines add <ssh host> [--name=<name>]      crew server machines rm <id>      crew server machines rename <id> <name>
-crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
-crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>]
-                                                         server: <name> (<id>) / you: <who> (<id>) / channel: <name> (<id>) / messages: the voice channel's chat | #<name> (<id>) / ready: crew server discord send posts there
+crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
+crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>]
+                                                         server: <name> (<id>) / messages: #<name> (<id>) | <voice channel>'s chat (<id>) / ready: crew server discord send posts there
 crew server discord status [--json]                         <field>\t<value>
 crew server discord channels [--json]                       <id>\t<name>\t<text|voice>[, voice channel][, messages go here]
 crew server discord send [--text=<message>] [--file=<path>]…   sent to <#channel | the voice channel's chat>: <link>
@@ -574,10 +575,10 @@ crew launch [<project>[/<workstream>]]                   TUI: with a ref, the la
   its last line names where to manage the worktree — crew's page (its link without the
   sign-in token) and `crew dev start <ref>`.
 
-### crew's server: Set up and Voice OS
+### crew's server: Chat, Set up and Voice OS
 
 `crew` (bare) starts crew's server when it is not running and opens its page in the browser
-— Home, then **Set up** or **Voice OS**; with no terminal, over SSH or with `--no-open` it
+— Home, then **Chat**, **Set up** or **Voice OS**; with no terminal, over SSH or with `--no-open` it
 prints the link (over SSH: the proxy's link whenever crew's proxy reaches the server — a
 `domain` set or the automatic `<server_ip>.nip.io` — else the
 `ssh -L <port>:localhost:<port> <host>` line to run on the user's computer). It needs tmux
@@ -588,9 +589,10 @@ the first run, asks at a terminal for a missing key), `stop`, `restart`, `status
 `crew voice …` is the same command under its old name and works for good (bare `crew voice`
 still starts it); at a terminal it notes the new name. **Set up** is every configuration
 form — each runs a crew command from this reference and shows it — plus a per-machine
-**Setup with Claude** chat; **Voice OS** is the web cockpit that holds one Claude
-Code session per worktree, streams their output, and takes permission answers, questions
-and messages typed or dictated.
+**Setup with Claude** chat; **Chat** is the web cockpit that holds one Claude Code session per
+worktree, streams their output, and takes permission answers, questions and messages typed or
+dictated; **Voice OS** drives the same sessions by speaking or clicking, on a hosted
+generative-ui session server.
 
 It runs in tmux session `crew-server` (outside `crew-dev-*`, so `crew dev stop` and `crew
 kill` never stop it; one started before the rename, `crew-dev-os`, is still recognised and
@@ -607,18 +609,24 @@ with the fix for anything missing (`--json`: `{"missing":[{name, why, install}]}
 The first start downloads Voice OS (25–40 MB) from the release matching this crew; `crew
 update` refreshes it once it is installed (a version stamp beside the binary says which
 release it is) and never restarts a running one (`crew server restart` picks the new version
-up). A dev build of crew has no release to take it from: `cd voiceos && bun run install-dev`.
-Voice OS asks for one API key, Soniox for speech-to-text (dictation), stored in
+up). A dev build of crew has no release to take it from: `cd voiceos && GITHUB_TOKEN=$(gh auth
+token) bun install && bun run install-dev` (the Voice OS tab's packages come from GitHub Packages,
+so the `gh` login needs the `read:packages` scope: `gh auth refresh -s read:packages`).
+Chat asks for one API key, Soniox for speech-to-text (dictation), stored in
 `~/.config/crew-voiceos` (owner-only, never exported to a shell — an exported
 `ANTHROPIC_API_KEY` would bill every Claude Code session per token). The page asks for it; `crew
 server keys` lists it (`<name>\t<set (file|env)|missing>\t<path>`, never a value) and `crew
 server keys set <soniox|anthropic|genui|genui-announce>` reads one from stdin. The Voice OS tab
-runs through a generative-ui session server (`VOICEOS_GENUI_URL`, else the hosted one): `genui`
-is its browser key (handed to the page; the server ties each session to the page's origin — set a
-new one after revoking a phone) and `genui-announce` the server-only key Voice OS posts session
-news with, to the last browser that opened the tab; `anthropic` words that news (without it only
-a session's questions are news). They are listed (`--json` marks them `optional`) but never asked
-for or reported missing; Soniox's and Anthropic's are checked with their service, the genui ones
+runs through a generative-ui session server (`VOICEOS_GENUI_URL`, else the hosted
+`https://api.voiceos.lukafurlan.com`; keys from the dashboard at
+`https://platform.voiceos.lukafurlan.com`, an account and a key per origin the page is opened
+from): `genui` is its browser key (handed to the page; the server ties each session to the page's
+origin — set a new one after revoking a phone) and `genui-announce` the server-only key crew's
+server posts session news with, to the last browser that opened the tab. Both are listed (`--json`
+marks them `optional`). `anthropic` words that news with Claude Haiku (without it only a session's
+questions are news); `set` takes it and Settings → Keys has a row for it, but `crew server keys`
+does not list it. None of the three is ever asked for or reported missing, and Chat works without
+them; Soniox's and Anthropic's are checked with their service, the genui ones
 saved as given. A rejected key is not saved
 (`Soniox rejected that key — check it and try again.`), one that could not be checked
 (offline) is. A running server picks a new key up on its next use.
@@ -647,22 +655,25 @@ folder must exist, home when none is given, `~` is home; nothing is created) and
 (Activate → New session). `chat` is a reserved workspace name.
 
 **Discord.** Optional: a bot of the user's own on their Discord server, which `crew server discord
-send` posts through (below). The user makes the bot (Discord Developer Portal → app → Bot → copy
-the token) and invites it with View Channel, Send Messages and Attach Files; then `crew server discord setup` reads the token from stdin
-(hidden at a terminal — hand the user `pbpaste | crew server discord setup`, never put the token
-in a command line or your reply). A rejected token is not saved; an accepted one goes to
-`~/.config/crew-voiceos/discord.key` (owner-only). It then decides the server (the only one the
-bot is in, else `--guild=<id>`), the owner (the server owner, else `--user=<id>`) and the voice
-channel whose chat messages go to when no text channel is picked (one named `Voice OS`, else the
-only voice channel, else `--channel=<name|id>`), checks the bot's View Channel, Send Messages and
-Attach Files, and writes `~/.crew/voiceos/discord.json`
-(`{guild,channel,channel_name,guild_name,owner,text_channel?,text_channel_name?}`). Each
-decision is one line (`server: Private (155…)`, `you: the server owner (226…)`, `channel:
-General (155…)`, `ready: …`); a choice it cannot make lists `<id>\t<name>` and exits 1, and a
-rerun with nothing pasted reuses the saved token. With no token at all it prints the four setup
-steps. `crew server discord status` prints `<field>\t<value>` rows — setup, token, server,
-channel, messages, owner; `--json`: `{set_up, token, config|null}`. `crew
-server discord off` removes discord.json and the token (`removed\t<path>` per file).
+send` posts text and files through (below); there is no voice in Discord. The user makes the bot
+(Discord Developer Portal → app → Bot → copy the token) and invites it with View Channel, Send
+Messages and Attach Files; then `crew server discord setup` reads the token from stdin (hidden at a
+terminal — hand the user `pbpaste | crew server discord setup`, never put the token in a command
+line or your reply). A rejected token is not saved; an accepted one goes to
+`~/.config/crew-voiceos/discord.key` (owner-only). It then decides the server (the only one the bot
+is in, else `--guild=<id>`) and the channel messages go to: `--text-channel=<name|id>`, else the
+one an earlier setup on that server picked, else a text channel named `voice-os` or `crew`, else
+the first text channel as Discord lists them; a server with only voice channels gets a voice
+channel's own chat. It checks the bot's View Channel, Send Messages and Attach Files and writes
+`~/.crew/voiceos/discord.json` (`{guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}`;
+`channel` is a voice channel, recorded when there is one, whose chat `--text-channel=voice` means).
+It prints `server: Private (155…)`, `messages: #crew (1001…)`, `ready: …`; a server with nowhere
+to post, or a `--guild`/`--text-channel` it cannot find, lists `<id>\t<name>` and exits 1, and a
+rerun with nothing pasted reuses the saved token. `--user` from earlier builds is accepted and
+ignored with one note. With no token at all it prints the four setup steps. `crew server discord
+status` prints `<field>\t<value>` rows — setup, token, server, messages, and the voice channel when
+one is recorded; `--json`: `{set_up, token, config|null}`. `crew server discord off` removes
+discord.json and the token (`removed\t<path>` per file).
 
 **Posting to the user's Discord: `crew server discord send`.** Only when the user asks you to send
 something there ("send that screenshot to Discord") — never on your own. `--text=<message>` (or text
@@ -671,14 +682,14 @@ characters goes as `message.md`); every limit is checked first, so it posts whol
 and mentions never ping. It prints `sent to <where>: <link>`; `--json`: `{channel, channel_name,
 message, link, files, text_attached, is_voice_chat}`. It works the same on the main and on a remote:
 a remote stages the message under `~/.crew/discord-out/<id>/` and the main fetches it over scp and
-posts it with its token (the token never leaves the main). Messages go to the voice channel's own
-chat unless a text channel was picked: `crew server discord setup --text-channel=<name|id>` (the bot
-needs View Channel, Send Messages and Attach Files; `voice` goes back to the voice chat; a rerun
-without the flag keeps it). `crew server discord channels` lists where a message can go
+posts it with its token (the token never leaves the main). Messages go to the channel setup
+picked; `crew server discord setup --text-channel=<name|id>` moves them (the bot needs View
+Channel, Send Messages and Attach Files; `voice` is the voice channel's own chat; a rerun without
+the flag keeps it). `crew server discord channels` lists where a message can go
 (`<id>\t<name>\t<text|voice>`, marking the voice channel and the current one). A session is told
 about `send` in its orientation only when Discord is set up (on a remote, when the main says so).
 
-**Phones.** A phone opens Voice OS by a link of its own. `crew server phones add [--name=<name>]`
+**Phones.** A phone opens Chat by a link of its own. `crew server phones add [--name=<name>]`
 prints the link once (`<base>/phone/<key>`; only the key's sha256 is kept in
 `~/.crew/voiceos/phones.json`, so a lost link means rm and add again), then a line saying how it
 reaches Voice OS; `--json`: `{id, name, link, address, via}` with `via` `tailscale` (Voice OS on
@@ -726,13 +737,13 @@ another machine):
   it prints its own log after `! the main is not connected; showing only this machine's logs`
   (`! restart the remote daemon with crew server remote` for a daemon from before this).
   `--json`: `{"lines":[{ts,machine,level,cat,msg,fields}],"unreachable":[{machine,name,reason}]}`.
-- `crew server debug-notes` — what the developer flagged (`n` is the note's line in
-  `debug-notes.jsonl` and survives filters); `debug-notes show <n>` prints the whole note (said,
-  heard here, sessions, asks, spoken) and then the main's log within
+- `crew server debug-notes` — what the developer flagged, typed in Chat as `/debug <text>` (`n`
+  is the note's line in `debug-notes.jsonl` and survives filters); `debug-notes show <n>` prints
+  the whole note (sessions, asks; what was said and heard on notes from earlier builds) and then the main's log within
   `at ± --around` (30s), saying so when that stretch has rotated out. `--json`:
   `{"notes":[{n,at,view,text}]}` / `{"note":{…},"lines":[…]}`.
-- `crew server notes [<workspace>|--all]` — the developer's own notes (bare: the general ones; a
-  workspace any way Voice OS names it). `--json`: `{"notes":[{workspace,at,text}]}`.
+- `crew server notes [<workspace>|--all]` — the notes the developer said to earlier builds (bare:
+  the general ones; a workspace any way Voice OS named it); nothing adds to them now. `--json`: `{"notes":[{workspace,at,text}]}`.
 
 Notes and debug notes live on the main; on a remote they come through the link and fail with the
 reason (exit 1) when the main is not connected. Unknown flags are an error. Start from a debug
