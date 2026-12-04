@@ -28,6 +28,8 @@ import { createFakeCrew } from '../support/fake-crew.js';
 import { createTestVoiceInput } from './page-server.js';
 
 const TOKEN = 'b'.repeat(64);
+// The dev logs dialog's follow pace in these tests (window.voiceosLogFollowMs).
+const FOLLOW_MS = 100;
 const createWorktree = (ref: string, isPinned = false): WorktreeInfo => ({
 	ref,
 	label: ref,
@@ -753,7 +755,11 @@ describe('voice os ui', () => {
 		});
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		const view = store.state.view;
-		const { context, page } = await signIn();
+		// Following reads every 100 ms here: 300 ms without a read is three missed ones.
+		// The init script runs in the page: FOLLOW_MS is spelled out there.
+		const { context, page } = await signIn(() => {
+			Object.assign(window, { voiceosLogFollowMs: 100 });
+		});
 		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 		const reads = () => crew.calls.filter((call) => call.command.type === 'dev_logs');
 		crew.setDevLogs('worker', { refuse: 'no dev server worker in store-front/main' });
@@ -803,14 +809,14 @@ describe('voice os ui', () => {
 				],
 			});
 
-			// Following reads again every 2 s; closed, nothing more is asked.
+			// Following reads again; closed, nothing more is asked.
 			const followed = reads().length;
-			await waitUntil(() => reads().length > followed, 4000);
+			await waitUntil(() => reads().length > followed + 1);
 			await page.keyboard.press('Escape');
 			await dialog.waitFor({ state: 'detached', timeout: 5000 });
 			expect(store.state.view).toEqual(view);
 			const closed = reads().length;
-			await Bun.sleep(2500);
+			await Bun.sleep(FOLLOW_MS * 3);
 			expect(reads().length).toBe(closed);
 
 			// A server that has printed nothing yet says so; there is nothing to copy.
@@ -833,7 +839,7 @@ describe('voice os ui', () => {
 			expect(await dialog.getByRole('button', { name: 'Copy' }).isDisabled()).toBe(true);
 			await dialog.getByRole('button', { name: 'Pause' }).click();
 			const paused = reads().length;
-			await Bun.sleep(2500);
+			await Bun.sleep(FOLLOW_MS * 3);
 			expect(reads().length).toBe(paused);
 		} finally {
 			release();
@@ -1262,6 +1268,115 @@ describe('voice os ui', () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
 		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 1);
 		expect(await page.locator('footer textarea').inputValue()).toBe('');
+		await context.close();
+	}, 20_000);
+
+	it('Done before any words came, then another session → ptt_cancel; words already on their way land in neither box', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page, client } = await openMicTab();
+		const field = page.locator('footer textarea');
+		const placeholderIs = (text: string) =>
+			page.waitForFunction(
+				(expected) =>
+					document.querySelector('footer textarea')?.getAttribute('placeholder') === expected,
+				text,
+			);
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+		await page.getByRole('button', { name: 'Done', exact: true }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
+
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
+		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 1);
+		await placeholderIs('Message checkout-api/main…');
+		gateway.send(client, { type: 'dictation_kept', text: 'for the store front' });
+
+		// The view's state comes after the words on the same socket: once it shows, they were read.
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		await placeholderIs('Message store-front/main…');
+		expect(await field.inputValue()).toBe('');
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
+		await placeholderIs('Message checkout-api/main…');
+		expect(await field.inputValue()).toBe('');
+		await context.close();
+	}, 20_000);
+
+	it("words typed for one session stay with it: another session's box is empty, and they are back on return", async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page } = await signIn();
+		const field = page.getByRole('textbox', { name: 'Type a message' });
+		const openOn = async (ref: string) => {
+			store.dispatch({ type: 'switch_view', view: { kind: 'session', ref } });
+			await page.waitForFunction(
+				(expected) =>
+					document.querySelector('footer textarea')?.getAttribute('placeholder') === expected,
+				`Message ${ref}…`,
+			);
+		};
+
+		await openOn('store-front/main');
+		await field.fill('for the store front');
+		await openOn('checkout-api/main');
+		expect(await field.inputValue()).toBe('');
+		await field.fill('for checkout');
+
+		await openOn('store-front/main');
+		expect(await field.inputValue()).toBe('for the store front');
+		await openOn('checkout-api/main');
+		expect(await field.inputValue()).toBe('for checkout');
+		await context.close();
+	}, 20_000);
+
+	it('Esc mid-dictation → never leaves the screen: Done has the focus, Esc is Discard (armed once words came), and does nothing after Done', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page, client } = await openMicTab();
+		const field = page.locator('footer textarea');
+		const views = () =>
+			listFromClient(client, 'action').filter(
+				(entry) => entry.message.type === 'action' && entry.message.action.type === 'switch_view',
+			).length;
+
+		const viewsBefore = views();
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+		await page.waitForFunction(() => document.activeElement?.textContent === 'Done');
+		// Nothing heard yet: Esc throws away nothing, at once.
+		await page.keyboard.press('Escape');
+		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 1);
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 2);
+		gateway.send(client, { type: 'dictation_words', text: 'keep these words' });
+		await page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value ===
+				'keep these words',
+		);
+		// The words are read out to a screen reader as they come.
+		expect(await page.locator('footer [aria-live="polite"]').textContent()).toBe(
+			'keep these words',
+		);
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Discard all?' }).waitFor({ timeout: 5000 });
+		expect(listFromClient(client, 'ptt_cancel')).toHaveLength(1);
+		await page.keyboard.press('Escape');
+		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 2);
+
+		// After Done the final words are on their way: Esc waits for them.
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 3);
+		await page.getByRole('button', { name: 'Done', exact: true }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
+		await page.keyboard.press('Escape');
+		gateway.send(client, { type: 'dictation_kept', text: 'settled words' });
+		await page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value === 'settled words',
+		);
+		expect(views()).toBe(viewsBefore);
+		expect(await field.getAttribute('placeholder')).toBe('Message store-front/main…');
 		await context.close();
 	}, 20_000);
 
