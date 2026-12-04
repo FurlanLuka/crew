@@ -1,6 +1,7 @@
 // This tab's dictation: the mic button starts it, Done ends it and its words come back into the box
-// (dictation_kept), Discard throws it away. Its live words come to this tab alone (dictation_words). The mic opens per dictation and is let go after it, so the
-// browser's recording light is on only while words are taken.
+// (dictation_kept), Discard throws it away. Its live words come to this tab alone (dictation_words).
+// The mic opens per dictation and is let go after it, so the browser's recording light is on only
+// while words are taken.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMessage, State } from '../shared/protocol.js';
 import { Mic } from './audio.js';
@@ -218,7 +219,8 @@ export const useDictation = ({
 	}, [feed.kept, takeKept]);
 
 	// Another screen: the dictation was for the box it left. Cancelled, Done or not, so its words
-	// land nowhere — never in the box now on screen.
+	// land nowhere — never in the box now on screen. The view is the server's, so a session opened
+	// in another tab ends this tab's dictation too.
 	useEffect(() => {
 		const startedOn = startedOnRef.current;
 
