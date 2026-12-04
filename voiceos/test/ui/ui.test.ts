@@ -1321,6 +1321,7 @@ describe('voice os ui', () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		const { context, page } = await signIn();
 		const field = page.getByRole('textbox', { name: 'Type a message' });
+
 		const openOn = async (ref: string) => {
 			store.dispatch({ type: 'switch_view', view: { kind: 'session', ref } });
 			await page.waitForFunction(

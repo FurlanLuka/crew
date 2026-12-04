@@ -18,6 +18,7 @@ const readFollowMs = (): number => {
 
 	return typeof override === 'number' && override > 0 ? override : FOLLOW_MS;
 };
+
 const LOG_LINES = 200;
 const COPIED_MS = 1500;
 
