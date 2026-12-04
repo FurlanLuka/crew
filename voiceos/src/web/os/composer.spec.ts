@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { isDictatingHere, liveWordsOf, placeholderOf, takenAfter, wasSentAs } from './composer.js';
-import { session } from './spec-fixtures.js';
+import {
+	isDictatingHere,
+	liveWordsOf,
+	noteSent,
+	onSent,
+	placeholderOf,
+	takenAfter,
+} from './composer.js';
 
 describe('placeholderOf', () => {
 	it.each([
@@ -91,36 +97,14 @@ describe('takenAfter', () => {
 	});
 });
 
-describe('wasSentAs', () => {
-	const at = 1;
+describe('noteSent', () => {
+	it('every box listening hears the ref; one that stopped listening hears nothing', () => {
+		const heard: string[] = [];
+		const stop = onSent((ref) => heard.push(ref));
 
-	it.each([
-		['queued → sent', session({ queue: [{ id: 'q', text: 'ship it', at }] }), 'ship it', true],
-		[
-			'the newest line from the developer → sent',
-			session({
-				stream: { items: [{ id: 'u', at, kind: 'user', text: 'ship it ' }], before: null },
-			}),
-			'ship it',
-			true,
-		],
-		[
-			'an older line only → not sent',
-			session({
-				stream: {
-					items: [
-						{ id: 'u', at, kind: 'user', text: 'ship it' },
-						{ id: 'v', at, kind: 'user', text: 'and lint' },
-					],
-					before: null,
-				},
-			}),
-			'ship it',
-			false,
-		],
-		['nothing → not sent', session({}), 'ship it', false],
-		['no words → not sent', session({}), ' ', false],
-	])('%s', (_name, given, text, expected) => {
-		expect(wasSentAs(given, text)).toBe(expected);
+		noteSent('store-front/main');
+		stop();
+		noteSent('signals/wrk1');
+		expect(heard).toEqual(['store-front/main']);
 	});
 });

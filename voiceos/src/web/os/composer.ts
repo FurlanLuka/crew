@@ -1,7 +1,6 @@
-// What the message box shows, pure: its hint, whether generative-ui's dictation is this box's, the
-// words still being heard, and whether a dictation that ended went to the session.
+// What the message box shows: its hint, whether generative-ui's dictation is this box's, the words
+// still being heard, and the send action telling it that a dictation's words went.
 import type { Capture } from '@furlanluka/gen-ui-workspace/protocol';
-import type { ApiSession } from '../../api/schema.js';
 
 // The session pane's send action: its dictated text is the message (session-tools.tsx).
 export const SEND_ACTION = 'send';
@@ -51,15 +50,23 @@ export const takenAfter = (lastTaken: string, hearing: string): string => {
 	return words && words !== lastTaken ? '' : lastTaken;
 };
 
-// A dictation that ended went to the session when its words are there now: queued, or its newest
-// line from the developer.
-export const wasSentAs = (session: ApiSession, text: string): boolean => {
-	const words = text.trim();
-	const said = session.stream.items.findLast((item) => item.kind === 'user');
+// A message the send action got the session to take, by the session's ref: the dictation's own
+// outcome, so a box whose dictation ended knows its words went whatever the stream then shows (an
+// aside, words merged into a queued message). Told by the action, heard by every box on the tab.
+type SentListener = (ref: string) => void;
 
-	return (
-		words !== '' &&
-		(session.queue.some((queued) => queued.text.trim() === words) ||
-			(said?.kind === 'user' && said.text.trim() === words))
-	);
+const sentListeners = new Set<SentListener>();
+
+export const noteSent = (ref: string): void => {
+	for (const listener of sentListeners) {
+		listener(ref);
+	}
+};
+
+export const onSent = (listener: SentListener): (() => void) => {
+	sentListeners.add(listener);
+
+	return () => {
+		sentListeners.delete(listener);
+	};
 };

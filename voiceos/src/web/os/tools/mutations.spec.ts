@@ -4,6 +4,7 @@ import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
 import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
+import { onSent } from '../composer.js';
 import { toOsCall } from './dispatch.js';
 import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
 import {
@@ -78,6 +79,21 @@ describe('the mutations', () => {
 		expect(acts).toEqual([
 			{ method: 'POST', path: '/sessions/vm1%3Aa%2Fmain%232/send', body: { text: 'hi' } },
 		]);
+	});
+
+	it('words the session took → the box told they went; refused → not told', async () => {
+		const heard: string[] = [];
+		const stop = onSent((ref) => heard.push(ref));
+
+		await runOf(sendWords, { ref: 'a/main', label: 'A', text: 'hi' }, { ok: true, isQueued: false })
+			.result;
+		await runOf(
+			sendWords,
+			{ ref: 'b/main', label: 'B', text: 'hi' },
+			{ ok: false, status: 409, code: 'ASK_OPEN', message: 'It waits on you.' },
+		).result;
+		stop();
+		expect(heard).toEqual(['a/main']);
 	});
 
 	it.each([

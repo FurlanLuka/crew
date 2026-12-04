@@ -17,6 +17,7 @@ import {
 	taskRequest,
 	toolRunRequest,
 } from '../adapt.js';
+import { noteSent } from '../composer.js';
 import { defineMutation } from './kit.js';
 import { TOOL } from '../../../shared/genui-tools.js';
 
@@ -40,6 +41,10 @@ export const sendWords = defineMutation({
 	fields: z.object({ ref, label: z.string(), text: z.string().min(1) }),
 	run: async ({ fields, api }) => {
 		const result = await run(api, sendRequest(fields.ref, fields.text));
+
+		if (result.ok) {
+			noteSent(fields.ref);
+		}
 
 		return outcomeOf(
 			result,

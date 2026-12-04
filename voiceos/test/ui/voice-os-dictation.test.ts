@@ -218,6 +218,43 @@ describe('dictation in the box', () => {
 		await context.close();
 	});
 
+	it('sent by voice, then merged with what was queued before it → the typed words still stay gone', async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+
+		await waitForTitle(page, 'signals');
+		const sessionId = await sessionIdOf(page);
+		const words = 'check the cart and its tests';
+		// Sent all at once the moment it is queued: the stream never shows the words on their own.
+		const unsubscribe = h.server.store.subscribe((_stamped, state) => {
+			if (state.sessions[SIGNALS]?.queue.some((queued) => queued.text === words)) {
+				unsubscribe();
+				queueMicrotask(() =>
+					h.server.store.dispatch({ type: 'promote_all_queued', ref: SIGNALS }),
+				);
+			}
+		});
+
+		await boxOf(page).fill('check the cart');
+		await micOf(page).click();
+		await waitUntil(() => h.genui.dictationOf(sessionId)?.pieces[0] === 'check the cart');
+		await h.genui.speak(sessionId, 'and its tests');
+		await h.genui.speak(sessionId, 'send');
+		const isMerged = (text: string) => text.endsWith(words) && text !== words;
+
+		await waitUntil(() => {
+			const signals = sessionOf(SIGNALS);
+
+			return (
+				signals.queue.some((queued) => isMerged(queued.text)) ||
+				signals.stream.some((item) => item.kind === 'user' && isMerged(item.text))
+			);
+		});
+		await bigCard(page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
+		await Bun.sleep(2_300);
+		expect(await textOfBox(page)).toBe('');
+		await context.close();
+	});
+
 	it('a send the session refuses keeps the text in the field for another try', async () => {
 		// The store front waits on a permission: words for it are refused until it is answered.
 		const { context, page, sessionId } = await openDictating(FRONT);

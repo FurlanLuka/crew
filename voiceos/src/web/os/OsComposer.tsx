@@ -22,10 +22,10 @@ import { sendRequest } from './adapt.js';
 import {
 	isDictatingHere,
 	liveWordsOf,
+	onSent,
 	placeholderOf,
 	SEND_ACTION,
 	takenAfter,
-	wasSentAs,
 } from './composer.js';
 import { useOsActions, usePane } from './os-context.js';
 import { useOsClient } from './use-os.js';
@@ -33,8 +33,8 @@ import { VoiceButton } from './VoiceButton.js';
 
 const MAX_BOX_PX = 180;
 
-// How long a dictation that ended without this box's Send waits for its words to show in the session
-// before the words typed ahead of it come back.
+// How long a dictation that ended without this box's Send waits for the send action to say its words
+// went before the words typed ahead of it come back.
 const SENT_GRACE_MS = 2_000;
 
 interface OsComposerProps {
@@ -77,10 +77,9 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const isVoiceForMic = useRef(false);
 	// Words typed before the mic, moved into the dictation: they come back unless it was sent.
 	const typedAhead = useRef('');
-	// The dictation's words as last shown, and whether this box's Send sent them.
-	const lastDictated = useRef('');
+	// Whether the send action got the dictation's words to the session, by Send or by voice.
 	const isSentHere = useRef(false);
-	const [ended, setEnded] = useState<{ typed: string; dictated: string } | null>(null);
+	const [ended, setEnded] = useState<{ typed: string } | null>(null);
 
 	useEffect(() => {
 		if (turn.phase === 'thinking') {
@@ -89,10 +88,6 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 			setLastTaken((current) => takenAfter(current, hearing));
 		}
 	}, [turn.phase, turn.heard, hearing]);
-
-	if (dictation) {
-		lastDictated.current = dictation.text;
-	}
 
 	// Words typed before the mic was tapped are where the dictation starts, not left behind.
 	useEffect(() => {
@@ -117,20 +112,25 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		typedAhead.current = '';
 
 		if (typed && !isSentHere.current) {
-			setEnded({ typed, dictated: lastDictated.current });
+			setEnded({ typed });
 		}
 	}, [isDictating]);
 
-	// Ended without this box's Send: sent by voice when its words reach the session, else the typed
-	// words come back into the box.
+	// The send action's word that the words went: the dictation's, whether it ends before or after.
+	useEffect(
+		() =>
+			onSent((sentRef) => {
+				if (sentRef === ref) {
+					isSentHere.current = true;
+					setEnded(null);
+				}
+			}),
+		[ref],
+	);
+
+	// Ended with no word from the send action: unless it comes soon, the typed words come back.
 	useEffect(() => {
 		if (!ended) {
-			return;
-		}
-
-		if (wasSentAs(session, ended.dictated)) {
-			setEnded(null);
-
 			return;
 		}
 
@@ -140,7 +140,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		}, SENT_GRACE_MS);
 
 		return () => clearTimeout(timer);
-	}, [ended, session]);
+	}, [ended]);
 
 	useEffect(() => {
 		if (text) {
@@ -220,9 +220,9 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		}
 	};
 
+	// Whether it went is the send action's to say (onSent): a refused send keeps the dictation open.
 	const sendDictation = () => {
 		if (dictation?.text.trim()) {
-			isSentHere.current = true;
 			dictation.send();
 		}
 	};
