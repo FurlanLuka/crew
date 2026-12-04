@@ -27,7 +27,7 @@ export type SetupPage =
 	| { page: 'import' }
 	| { page: 'export' };
 
-export type VoiceRoute =
+export type ChatRoute =
 	| { kind: 'active' }
 	| { kind: 'session'; ref: string }
 	| { kind: 'activate'; machine?: string }
@@ -36,7 +36,7 @@ export type VoiceRoute =
 // machine: the machine Set up configures; LOCAL_MACHINE for this Mac.
 export type Route =
 	| { half: 'home' }
-	| { half: 'voice'; view: VoiceRoute }
+	| { half: 'chat'; view: ChatRoute }
 	| { half: 'setup'; machine: string; page: SetupPage }
 	// screen: what its big card shows; null: whatever it opens on.
 	| { half: 'os'; screen: Screen | null };
@@ -60,7 +60,7 @@ const encode = (segment: string): string =>
 // A ref keeps its slash as a path separator: each side is encoded on its own.
 const encodeRef = (ref: string): string => ref.split('/').map(encode).join('/');
 
-const matchVoice = (parts: string[]): VoiceRoute => {
+const matchChat = (parts: string[]): ChatRoute => {
 	const [kind, ...rest] = parts;
 
 	if (kind === 'session' && rest.length > 0) {
@@ -153,22 +153,22 @@ const matchSetup = (parts: string[]): SetupPage => {
 // search: location.search, which carries the machine Set up is on (?on=vm1).
 export const matchRoute = (pathname: string, search = ''): Route => {
 	const parts = pathname.split('/').filter(Boolean).map(decode);
-	const [half, ...rest] = parts;
+	const [first, ...rest] = parts;
 
-	if (half === 'voice') {
-		return { half: 'voice', view: matchVoice(rest) };
+	if (first === 'voice') {
+		return { half: 'chat', view: matchChat(rest) };
 	}
 
-	// A phone's link (/phone/<key>) is Voice OS showing what every tab shows; its key is not a screen.
-	if (half === 'phone') {
-		return { half: 'voice', view: { kind: 'active' } };
+	// A phone's link (/phone/<key>) is Chat showing what every tab shows; its key is not a screen.
+	if (first === 'phone') {
+		return { half: 'chat', view: { kind: 'active' } };
 	}
 
-	if (half === 'os') {
+	if (first === 'os') {
 		return { half: 'os', screen: matchScreen(rest) };
 	}
 
-	if (half === 'setup') {
+	if (first === 'setup') {
 		const machine = new URLSearchParams(search).get('on') || LOCAL_MACHINE;
 
 		return { half: 'setup', machine, page: matchSetup(rest) };
@@ -209,7 +209,7 @@ const setupPath = (page: SetupPage): string => {
 	}
 };
 
-const voicePath = (view: VoiceRoute): string => {
+const chatPath = (view: ChatRoute): string => {
 	switch (view.kind) {
 		case 'active':
 			return '/voice';
@@ -226,8 +226,8 @@ export const buildPath = (route: Route): string => {
 	switch (route.half) {
 		case 'home':
 			return '/';
-		case 'voice':
-			return voicePath(route.view);
+		case 'chat':
+			return chatPath(route.view);
 		case 'os':
 			return screenPath(route.screen);
 		case 'setup': {
@@ -240,24 +240,24 @@ export const buildPath = (route: Route): string => {
 	}
 };
 
-// A Voice OS address and the server's view name the same screens; a session's `from` (how it was
+// A Chat address and the server's view name the same screens; a session's `from` (how it was
 // opened) is not part of its address.
-export const toView = (route: VoiceRoute): View =>
+export const toView = (route: ChatRoute): View =>
 	route.kind === 'session'
 		? { kind: 'session', ref: route.ref }
 		: route.kind === 'activate' && route.machine
 			? { kind: 'activate', machine: route.machine }
 			: { kind: route.kind };
 
-export const toVoiceRoute = (view: View): VoiceRoute =>
+export const toChatRoute = (view: View): ChatRoute =>
 	view.kind === 'session'
 		? { kind: 'session', ref: view.ref }
 		: view.kind === 'activate' && view.machine
 			? { kind: 'activate', machine: view.machine }
 			: { kind: view.kind };
 
-// The same screen, whichever way it was opened: its address. A VoiceRoute is a View without `from`.
-export const viewKey = (view: View): string => voicePath(toVoiceRoute(view));
+// The same screen, whichever way it was opened: its address. A ChatRoute is a View without `from`.
+export const viewKey = (view: View): string => chatPath(toChatRoute(view));
 
 export type Navigate = (route: Route, options?: { replace?: boolean }) => void;
 

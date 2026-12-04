@@ -1,5 +1,5 @@
 // The real UI bundle and gateway, with a store the test drives instead of Claude workers and the
-// fake crew behind /api/crew. Voice OS's half; Set up's is setup.test.ts.
+// fake crew behind /api/crew. Chat's half; Set up's is setup.test.ts, the Voice OS tab's voice-os*.test.ts.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,9 +25,13 @@ import { isActive } from '../../src/shared/active.js';
 import type { TaskInfo, TaskStatus } from '../../src/shared/tasks.js';
 import { Store } from '../../src/state/store.js';
 import { createFakeCrew } from '../support/fake-crew.js';
-import { createTestVoiceInput } from './page-server.js';
+import { createTestVoiceInput, startPageServer } from './page-server.js';
+import { API } from './os-seed.js';
+import { h, useFreshServer } from './voice-os-harness.js';
 
 const TOKEN = 'b'.repeat(64);
+// The dev logs dialog's follow pace in these tests (window.voiceosLogFollowMs).
+const FOLLOW_MS = 100;
 const createWorktree = (ref: string, isPinned = false): WorktreeInfo => ({
 	ref,
 	label: ref,
@@ -70,6 +74,15 @@ const waitUntil = async (check: () => boolean, timeoutMs = 5000): Promise<void> 
 		await Bun.sleep(20);
 	}
 };
+
+// Two animation frames: a scroll or a layout the page reacts to has been handled.
+const nextFrames = (page: Page): Promise<void> =>
+	page.evaluate(
+		() =>
+			new Promise<void>((resolve) => {
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+			}),
+	);
 
 const ensureIdle = async (ref: string): Promise<void> => {
 	// Earlier tests leave sessions in any state: bring this one to a quiet idle.
@@ -171,7 +184,7 @@ const signIn = async (beforeLoad?: () => void): Promise<SignedInTab> => {
 
 	const page = await context.newPage();
 	watchErrors(page);
-	// The login lands on Home; Voice OS is /voice, on whatever screen every tab is showing.
+	// The login lands on Home; Chat is /voice, on whatever screen every tab is showing.
 	await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
 	await page.goto(`http://localhost:${gateway.port}/voice`);
 	await page.waitForSelector('.vo-top');
@@ -242,7 +255,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('Home → Voice OS plays its moment, then Home: one row per workstream under its project, never the setup session', async () => {
+	it('Home → Chat plays its moment, then Home: one row per workstream under its project, never the setup session', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const context = await browser.newContext({ permissions: ['microphone'] });
 		const page = await context.newPage();
@@ -753,7 +766,11 @@ describe('voice os ui', () => {
 		});
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
 		const view = store.state.view;
-		const { context, page } = await signIn();
+		// Following reads every 100 ms here: 300 ms without a read is three missed ones.
+		// The init script runs in the page: FOLLOW_MS is spelled out there.
+		const { context, page } = await signIn(() => {
+			Object.assign(window, { voiceosLogFollowMs: 100 });
+		});
 		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 		const reads = () => crew.calls.filter((call) => call.command.type === 'dev_logs');
 		crew.setDevLogs('worker', { refuse: 'no dev server worker in store-front/main' });
@@ -803,14 +820,14 @@ describe('voice os ui', () => {
 				],
 			});
 
-			// Following reads again every 2 s; closed, nothing more is asked.
+			// Following reads again; closed, nothing more is asked.
 			const followed = reads().length;
-			await waitUntil(() => reads().length > followed, 4000);
+			await waitUntil(() => reads().length > followed + 1);
 			await page.keyboard.press('Escape');
 			await dialog.waitFor({ state: 'detached', timeout: 5000 });
 			expect(store.state.view).toEqual(view);
 			const closed = reads().length;
-			await Bun.sleep(2500);
+			await Bun.sleep(FOLLOW_MS * 3);
 			expect(reads().length).toBe(closed);
 
 			// A server that has printed nothing yet says so; there is nothing to copy.
@@ -833,7 +850,7 @@ describe('voice os ui', () => {
 			expect(await dialog.getByRole('button', { name: 'Copy' }).isDisabled()).toBe(true);
 			await dialog.getByRole('button', { name: 'Pause' }).click();
 			const paused = reads().length;
-			await Bun.sleep(2500);
+			await Bun.sleep(FOLLOW_MS * 3);
 			expect(reads().length).toBe(paused);
 		} finally {
 			release();
@@ -1239,7 +1256,11 @@ describe('voice os ui', () => {
 		expect(await page.locator('footer textarea').inputValue()).toBe('');
 
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
-		await Bun.sleep(200);
+		await page.waitForFunction(
+			() =>
+				document.querySelector('footer textarea')?.getAttribute('placeholder') ===
+				'Message store-front/main…',
+		);
 		expect(await page.locator('footer textarea').inputValue()).toBe('');
 		await context.close();
 	}, 20_000);
@@ -1262,6 +1283,116 @@ describe('voice os ui', () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
 		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 1);
 		expect(await page.locator('footer textarea').inputValue()).toBe('');
+		await context.close();
+	}, 20_000);
+
+	it('Done before any words came, then another session → ptt_cancel; words already on their way land in neither box', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page, client } = await openMicTab();
+		const field = page.locator('footer textarea');
+		const placeholderIs = (text: string) =>
+			page.waitForFunction(
+				(expected) =>
+					document.querySelector('footer textarea')?.getAttribute('placeholder') === expected,
+				text,
+			);
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+		await page.getByRole('button', { name: 'Done', exact: true }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
+
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
+		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 1);
+		await placeholderIs('Message checkout-api/main…');
+		gateway.send(client, { type: 'dictation_kept', text: 'for the store front' });
+
+		// The view's state comes after the words on the same socket: once it shows, they were read.
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		await placeholderIs('Message store-front/main…');
+		expect(await field.inputValue()).toBe('');
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
+		await placeholderIs('Message checkout-api/main…');
+		expect(await field.inputValue()).toBe('');
+		await context.close();
+	}, 20_000);
+
+	it("words typed for one session stay with it: another session's box is empty, and they are back on return", async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page } = await signIn();
+		const field = page.getByRole('textbox', { name: 'Type a message' });
+
+		const openOn = async (ref: string) => {
+			store.dispatch({ type: 'switch_view', view: { kind: 'session', ref } });
+			await page.waitForFunction(
+				(expected) =>
+					document.querySelector('footer textarea')?.getAttribute('placeholder') === expected,
+				`Message ${ref}…`,
+			);
+		};
+
+		await openOn('store-front/main');
+		await field.fill('for the store front');
+		await openOn('checkout-api/main');
+		expect(await field.inputValue()).toBe('');
+		await field.fill('for checkout');
+
+		await openOn('store-front/main');
+		expect(await field.inputValue()).toBe('for the store front');
+		await openOn('checkout-api/main');
+		expect(await field.inputValue()).toBe('for checkout');
+		await context.close();
+	}, 20_000);
+
+	it('Esc mid-dictation → never leaves the screen: Done has the focus, Esc is Discard (armed once words came), and does nothing after Done', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store-front/main' } });
+		const { context, page, client } = await openMicTab();
+		const field = page.locator('footer textarea');
+		const views = () =>
+			listFromClient(client, 'action').filter(
+				(entry) => entry.message.type === 'action' && entry.message.action.type === 'switch_view',
+			).length;
+
+		const viewsBefore = views();
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 1);
+		await page.waitForFunction(() => document.activeElement?.textContent === 'Done');
+		// Nothing heard yet: Esc throws away nothing, at once.
+		await page.keyboard.press('Escape');
+		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 1);
+
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 2);
+		gateway.send(client, { type: 'dictation_words', text: 'keep these words' });
+		await page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value ===
+				'keep these words',
+		);
+		// The words are read out to a screen reader as they come.
+		expect(await page.locator('footer [aria-live="polite"]').textContent()).toBe(
+			'keep these words',
+		);
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Discard all?' }).waitFor({ timeout: 5000 });
+		expect(listFromClient(client, 'ptt_cancel')).toHaveLength(1);
+		await page.keyboard.press('Escape');
+		await waitUntil(() => listFromClient(client, 'ptt_cancel').length === 2);
+
+		// After Done the final words are on their way: Esc waits for them.
+		await page.getByRole('button', { name: 'Dictate' }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_start').length === 3);
+		await page.getByRole('button', { name: 'Done', exact: true }).click();
+		await waitUntil(() => listFromClient(client, 'ptt_stop').length === 1);
+		await page.keyboard.press('Escape');
+		gateway.send(client, { type: 'dictation_kept', text: 'settled words' });
+		await page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('footer textarea')?.value === 'settled words',
+		);
+		expect(views()).toBe(viewsBefore);
+		expect(await field.getAttribute('placeholder')).toBe('Message store-front/main…');
 		await context.close();
 	}, 20_000);
 
@@ -1343,7 +1474,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('the setup session never shows in Voice OS: no tab, no row, no screen; a worktree session has its dev servers', async () => {
+	it('the setup session never shows in Chat: no tab, no row, no screen; a worktree session has its dev servers', async () => {
 		const { context, page } = await signIn();
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'setup' } });
@@ -1557,10 +1688,10 @@ describe('voice os ui', () => {
 			element.scrollTop = 0;
 		});
 		// The scroll event lands a frame later, as it does for a hand on the wheel.
-		await Bun.sleep(100);
+		await nextFrames(page);
 		store.dispatch({ type: 'assistant_text', ref: 'store-front/main', text: 'while reading' });
 		await stream.getByText('while reading').waitFor({ timeout: 5000 });
-		await Bun.sleep(100);
+		await nextFrames(page);
 
 		expect(await stream.evaluate((element) => element.scrollTop)).toBe(0);
 		expect(await distanceFromEnd()).toBeGreaterThan(100);
@@ -2644,7 +2775,7 @@ describe('voice os ui', () => {
 		store.dispatch({ type: 'worktrees', worktrees: listed });
 	}, 30_000);
 
-	it('panel buttons dispatch the same dev actions as voice; Fix shows only with an offer', async () => {
+	it('panel buttons dispatch the dev actions; Fix shows only with an offer', async () => {
 		const { context, page } = await signIn();
 		store.dispatch({
 			type: 'dev_servers',
@@ -2835,38 +2966,6 @@ describe('voice os ui', () => {
 		expect(await page.locator('.vo-notice', { hasText: 'Started' }).count()).toBe(0);
 		await context.close();
 	}, 20_000);
-
-	it("crew's server stops under an open page → the banner says how to start it; it reconnects, gets a fresh snapshot, clicks reach the new server", async () => {
-		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-		const { context, page } = await signIn();
-		const previousPort = gateway.port;
-		gateway.stop();
-		const banner = page.locator('.conn', { hasText: "crew's server stopped" });
-		await banner.waitFor({ timeout: 5000 });
-		expect(await banner.innerText()).toContain('run crew in a terminal');
-
-		store.dispatch({
-			type: 'rename_session',
-			ref: 'checkout-api/main',
-			name: 'retry backoff after restart',
-		});
-		gateway = startServer(previousPort);
-		await page.getByText('retry backoff after restart').first().waitFor({ timeout: 15_000 });
-		await banner.waitFor({ state: 'detached', timeout: 5000 });
-
-		const before = received.length;
-		await page.locator('.ws-home-row[data-ref="checkout-api/main"] .ws-home-open').click();
-		await waitUntil(() =>
-			received
-				.slice(before)
-				.some(
-					(entry) => entry.message.type === 'action' && entry.message.action.type === 'switch_view',
-				),
-		);
-		// The store is shared: later tests read this session by its ref.
-		store.dispatch({ type: 'rename_session', ref: 'checkout-api/main', name: '' });
-		await context.close();
-	}, 40_000);
 
 	it('a deep link reloads onto its screen: /voice/settings and /voice/session/<ref> switch the view', async () => {
 		const { context, page } = await signIn();
@@ -3105,31 +3204,6 @@ describe('active', () => {
 		await context.close();
 	}, 20_000);
 
-	it('an inactive session → its history, no input box; Activate in its header starts it; Deactivate takes it back', async () => {
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
-		const { context, page } = await signIn();
-		const input = page.getByLabel('Type a message');
-		await page.locator('.vo-head .m', { hasText: 'checkout-api/main' }).waitFor({ timeout: 5000 });
-
-		// The earlier tests' lines stay readable: inactive is browsable, only not driven.
-		expect(await page.locator('.vo-stream .line').count()).toBeGreaterThan(0);
-		expect(await input.count()).toBe(0);
-		await page
-			.locator('.vo-bar')
-			.getByText("checkout-api/main isn't active")
-			.waitFor({ timeout: 5000 });
-
-		await page.locator('.vo-head').getByRole('button', { name: 'Activate', exact: true }).click();
-		await waitUntil(() => isActive(store.state, 'checkout-api/main'));
-		await input.waitFor({ timeout: 5000 });
-
-		await page.locator('.vo-head').getByRole('button', { name: 'Deactivate' }).click();
-		await waitUntil(() => !isActive(store.state, 'checkout-api/main'));
-		await input.waitFor({ state: 'detached', timeout: 5000 });
-		expect(store.state.sessions['checkout-api/main']?.status).toBe('stopped');
-		await context.close();
-	}, 20_000);
-
 	it("an inactive session's bar → the paperclip sits beside Activate, not mid-bar", async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
 		const { context, page } = await signIn();
@@ -3215,7 +3289,23 @@ describe('active', () => {
 			await settings
 				.locator('.key-row')
 				.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-key'))),
-		).toEqual(['soniox', 'genui', 'genui-announce']);
+		).toEqual(['soniox', 'genui', 'genui-announce', 'anthropic']);
+		// A key crew does not list is neither set nor "not set"; one crew never checks says Save.
+		const anthropic = settings.locator('.key-row[data-key="anthropic"]');
+		expect(await anthropic.innerText()).not.toContain('not set');
+		await settings
+			.locator('.key-row[data-key="genui"]')
+			.getByRole('button', { name: 'Replace' })
+			.click();
+		await settings.getByRole('button', { name: 'Save', exact: true }).waitFor({ timeout: 5000 });
+		await settings.getByRole('button', { name: 'Cancel' }).click();
+		await anthropic.getByRole('button', { name: 'Add or replace' }).click();
+		await settings.getByRole('button', { name: 'Check and save' }).waitFor({ timeout: 5000 });
+		expect(
+			await settings
+				.getByRole('link', { name: 'platform.voiceos.lukafurlan.com' })
+				.getAttribute('href'),
+		).toBe('https://platform.voiceos.lukafurlan.com');
 		await context.close();
 	}, 20_000);
 
@@ -3230,6 +3320,9 @@ describe('active', () => {
 
 		expect(await picker.locator('option').allInnerTexts()).toEqual(["Voice OS's chat", '#general']);
 		expect(await picker.inputValue()).toBe('1001');
+		await page
+			.getByText('crew server discord send posts to #general on Example')
+			.waitFor({ timeout: 5000 });
 		await picker.selectOption('voice');
 		await waitUntil(() =>
 			crew.calls.some(
@@ -3302,8 +3395,16 @@ describe('layout', () => {
 
 		expect(sizes).toMatchObject({ pageScrolls: false, streamScrolls: true, barBottom: 900 });
 		await page.locator('.vo-stream').hover();
+		const scrolledFrom = await page.evaluate(
+			() => (document.querySelector('.vo-stream') as HTMLElement).scrollTop,
+		);
 		await page.mouse.wheel(0, -2000);
-		await Bun.sleep(200);
+		// The wheel moved the history: whatever moves with it has moved by now.
+		await page.waitForFunction(
+			(from) => (document.querySelector('.vo-stream') as HTMLElement).scrollTop < from,
+			scrolledFrom,
+		);
+		await nextFrames(page);
 		expect(
 			await page.evaluate(() =>
 				Math.round((document.querySelector('.vo-head') as HTMLElement).getBoundingClientRect().top),
@@ -3612,7 +3713,7 @@ describe('slash commands', () => {
 
 	const fieldOf = (page: Page) => page.getByRole('textbox', { name: 'Type a message' });
 
-	it('"/" → the session\'s commands, then Voice OS\'s; typing narrows it; Enter fills it in', async () => {
+	it('"/" → the session\'s commands, then Chat\'s; typing narrows it; Enter fills it in', async () => {
 		const { context, page } = await openWithCommands();
 		const field = fieldOf(page);
 
@@ -3870,7 +3971,7 @@ describe('slash commands', () => {
 		await context.close();
 	}, 20_000);
 
-	it("the context meter: how full the session is, right of the box; Compact goes through Voice OS's confirm", async () => {
+	it("the context meter: how full the session is, right of the box; Compact goes through Chat's confirm", async () => {
 		store.dispatch({ type: 'conversation_reset', ref: REF });
 		const { context, page } = await openWithCommands();
 
@@ -4749,7 +4850,7 @@ describe('phone', () => {
 				.waitFor({ timeout: 5000 });
 			expect(await page.locator('.vo-notice').count()).toBe(0);
 
-			// Waved away: Voice OS in the browser, with what dictation needs.
+			// Waved away: Chat in the browser, with what dictation needs.
 			await page.getByRole('button', { name: 'Use it in Safari instead' }).click();
 			await page
 				.locator('.vo-notice', { hasText: 'Dictation needs a Soniox key' })
@@ -4938,6 +5039,16 @@ describe('phone', () => {
 			.waitFor({ timeout: 5000 });
 		expect(await section.getByText('Reached at').isVisible()).toBe(true);
 		expect(await section.getByText('Recommended').isVisible()).toBe(true);
+
+		// Revoked: the phone is gone, and the page says the Voice OS tab's key is not crew's to take back.
+		await section
+			.locator('.phones .box-row')
+			.last()
+			.getByRole('button', { name: 'Revoke' })
+			.click();
+		await section
+			.getByText("The Voice OS tab's key was on that phone too", { exact: false })
+			.waitFor({ timeout: 5000 });
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		await context.close();
 	}, 20_000);
@@ -5111,6 +5222,76 @@ describe('workstreams', () => {
 		await page.getByRole('button', { name: 'Back' }).click();
 		await waitUntil(() => store.state.view.kind === 'session' && store.state.view.ref === MAIN);
 		await page.locator('.vo.phone.is-task').waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	}, 20_000);
+});
+
+// Tests that change what every later test would read (the server itself, a session's activation),
+// each on its own seeded server.
+describe('on a fresh server', () => {
+	useFreshServer('test');
+
+	const signInFresh = async (): Promise<SignedInTab> => {
+		const context = await browser.newContext({ permissions: ['microphone'] });
+		const page = await context.newPage();
+		watchErrors(page);
+		await page.goto(h.server.loginUrl());
+		await page.goto(h.server.url('/voice'));
+		await page.waitForSelector('.vo-top');
+
+		return { context, page };
+	};
+
+	it("crew's server stops under an open page → the banner says how to start it; it reconnects, gets a fresh snapshot, clicks reach the new server", async () => {
+		const { store: fresh, gateway: first } = h.server;
+		fresh.dispatch({ type: 'switch_view', view: { kind: 'active' } });
+		const { context, page } = await signInFresh();
+		const port = first.port;
+		first.stop();
+		const banner = page.locator('.conn', { hasText: "crew's server stopped" });
+		await banner.waitFor({ timeout: 5000 });
+		expect(await banner.innerText()).toContain('run crew in a terminal');
+
+		fresh.dispatch({ type: 'rename_session', ref: API, name: 'retry backoff after restart' });
+		const restarted = startPageServer({ store: fresh, port, remotes: ['vm1'] });
+
+		try {
+			await page.getByText('retry backoff after restart').first().waitFor({ timeout: 15_000 });
+			await banner.waitFor({ state: 'detached', timeout: 5000 });
+			await page.locator(`.ws-home-row[data-ref="${API}"] .ws-home-open`).click();
+			await waitUntil(() =>
+				restarted.received.some(
+					(entry) => entry.message.type === 'action' && entry.message.action.type === 'switch_view',
+				),
+			);
+		} finally {
+			await context.close();
+			restarted.stop();
+		}
+	}, 40_000);
+
+	it('an inactive session → its history, no input box; Activate in its header starts it; Deactivate takes it back', async () => {
+		const { store: fresh } = h.server;
+		fresh.dispatch({ type: 'deactivate', ref: API });
+		await waitUntil(() => !isActive(fresh.state, API));
+		fresh.dispatch({ type: 'switch_view', view: { kind: 'session', ref: API } });
+		const { context, page } = await signInFresh();
+		const input = page.getByLabel('Type a message');
+		await page.locator('.vo-head .m', { hasText: API }).waitFor({ timeout: 5000 });
+
+		// Its history stays readable: inactive is browsable, only not driven.
+		expect(await page.locator('.vo-stream .line').count()).toBeGreaterThan(0);
+		expect(await input.count()).toBe(0);
+		await page.locator('.vo-bar').getByText(`${API} isn't active`).waitFor({ timeout: 5000 });
+
+		await page.locator('.vo-head').getByRole('button', { name: 'Activate', exact: true }).click();
+		await waitUntil(() => isActive(fresh.state, API));
+		await input.waitFor({ timeout: 5000 });
+
+		await page.locator('.vo-head').getByRole('button', { name: 'Deactivate' }).click();
+		await waitUntil(() => !isActive(fresh.state, API));
+		await input.waitFor({ state: 'detached', timeout: 5000 });
+		expect(fresh.state.sessions[API]?.status).toBe('stopped');
 		await context.close();
 	}, 20_000);
 });

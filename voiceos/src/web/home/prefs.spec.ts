@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { shouldOpenVoice } from './prefs.js';
+import { shouldOpenChat } from './prefs.js';
 
-describe('shouldOpenVoice', () => {
+describe('shouldOpenChat', () => {
 	it.each([
 		[true, true, false, true],
 		// A first run: Home stays, and Home is the first run.
@@ -13,8 +13,8 @@ describe('shouldOpenVoice', () => {
 		[true, false, false, false],
 	])(
 		'fresh %p, always %p, first run %p → %p',
-		(isFreshHome, isAlwaysVoice, isFirstRun, expected) => {
-			expect(shouldOpenVoice({ isFreshHome, isAlwaysVoice, isFirstRun })).toBe(expected);
+		(isFreshHome, isAlwaysChat, isFirstRun, expected) => {
+			expect(shouldOpenChat({ isFreshHome, isAlwaysChat, isFirstRun })).toBe(expected);
 		},
 	);
 });

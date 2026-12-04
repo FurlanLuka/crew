@@ -46,7 +46,7 @@ export const CloseIcon = () => (
 	</svg>
 );
 
-export const HoldMicIcon = () => (
+export const MicIcon = () => (
 	<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
 		<rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" />
 		<path

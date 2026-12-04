@@ -1,4 +1,4 @@
-// Voice OS, the workhorse: the docked top bar, one view (Home, a session, a machine's page,
+// Chat, the workhorse: the docked top bar, one view (Home, a session, a machine's page,
 // Settings), the docked bar and the New session dialog. The view is the server's (every tab
 // shows the same); the URL follows it.
 import { useEffect, useRef, useState } from 'react';
@@ -11,6 +11,7 @@ import type { ConnectionStatus, DictationFeed } from '../use-connection.js';
 import { IS_PHONE, IS_PHONE_LINK, shouldShowInstall } from '../phone.js';
 import { readDictationScreen } from '../dictation.js';
 import { useDictation } from '../use-dictation.js';
+import { useDraft } from '../use-drafts.js';
 import { readParentView } from '../workstream.js';
 import { Activate } from './Activate.js';
 import { ActiveView } from './ActiveView.js';
@@ -20,14 +21,14 @@ import { Cockpit } from './Cockpit.js';
 import { MachineNotice } from './MachineNotice.js';
 import { NewSessionDialog } from './NewSessionDialog.js';
 import { isStandalone, readInstallDismissed } from './phone/InstallGuide.js';
-import { PhoneVoiceOS } from './phone/PhoneVoiceOS.js';
+import { PhoneChat } from './phone/PhoneChat.js';
 import { Settings } from './Settings.js';
 import { TopBar } from './TopBar.js';
 
 // How long a New session line stays in the notices.
 const NEW_SESSION_LINE_MS = 5000;
 
-interface VoiceOSProps {
+interface ChatTabProps {
 	state: State;
 	isConnected: boolean;
 	connectionStatus: ConnectionStatus;
@@ -60,7 +61,7 @@ const writeKeyNoticeDismissed = (): void => {
 	}
 };
 
-export const VoiceOS = ({
+export const ChatTab = ({
 	state,
 	isConnected,
 	connectionStatus,
@@ -70,7 +71,7 @@ export const VoiceOS = ({
 	onHome,
 	onSetUp,
 	onNewWorkstream,
-}: VoiceOSProps) => {
+}: ChatTabProps) => {
 	// The New session dialog: the machine it opens on, or null while it is closed.
 	const [newSessionOn, setNewSessionOn] = useState<string | null>(null);
 	// What the last one left: "Started research on Build box.", for a moment.
@@ -99,14 +100,19 @@ export const VoiceOS = ({
 	const stateRef = useRef(state);
 	stateRef.current = state;
 	const dispatch: Dispatch = (action) => send({ type: 'action', action });
+	const screen = readDictationScreen(state.view);
+	const box = useDraft(screen);
 	const dictation = useDictation({
 		state,
-		screen: readDictationScreen(state.view),
+		screen,
 		isConnected,
 		feed: dictationFeed,
 		send,
 		sendBinary,
 	});
+
+	const dictationRef = useRef(dictation);
+	dictationRef.current = dictation;
 
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
@@ -115,6 +121,19 @@ export const VoiceOS = ({
 
 			// A dialog's own Esc closes the dialog only, and a menu's closes the menu.
 			if (event.key === 'Escape' && !isInField && !isInDialog(event) && !event.defaultPrevented) {
+				// Going up a level would cancel the dictation and lose its words without a word: Esc is
+				// its Discard instead (armed first once words were heard), and does nothing after Done
+				// while the final words are on their way.
+				if (dictationRef.current.isDictating) {
+					dictationRef.current.discard();
+
+					return;
+				}
+
+				if (dictationRef.current.isSettling) {
+					return;
+				}
+
 				// An open group the bar shows closes first: it is the level the bar is on. Then up one
 				// level: a task → its main session, a session → Home (or the machine's page it came from).
 				send({
@@ -210,11 +229,12 @@ export const VoiceOS = ({
 	if (IS_PHONE) {
 		return (
 			<>
-				<PhoneVoiceOS
+				<PhoneChat
 					state={state}
 					dispatch={dispatch}
 					send={send}
 					dictation={dictation}
+					box={box}
 					notices={notices}
 					isInstallShown={isInstallShown}
 					onInstallDismissed={() => setIsInstallShown(false)}
@@ -257,7 +277,7 @@ export const VoiceOS = ({
 					<ActiveView state={state} dispatch={dispatch} onNewWorkstream={onNewWorkstream} />
 				)}
 			</main>
-			<BottomBar state={state} dictation={dictation} send={send} />
+			<BottomBar state={state} dictation={dictation} box={box} send={send} />
 			{dialogs}
 		</div>
 	);

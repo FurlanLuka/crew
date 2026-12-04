@@ -8,7 +8,6 @@ import {
 	useEffect,
 	useLayoutEffect,
 	useRef,
-	useState,
 } from 'react';
 import { canRun } from '../../../shared/active.js';
 import { isTaskRef } from '../../../shared/machine-ref.js';
@@ -21,13 +20,16 @@ import { appendDictation, readDictatingField } from '../../dictation.js';
 import { describeMicHelp, readPlatform } from '../../phone.js';
 import { useSlashCommands } from '../../use-slash-commands.js';
 import type { Dictation } from '../../use-dictation.js';
+import type { Draft } from '../../use-drafts.js';
 import { isStandalone } from './InstallGuide.js';
 import { SlashMenu } from '../SlashMenu.js';
-import { CloseIcon, HoldMicIcon, SendIcon } from './phone-icons.js';
+import { CloseIcon, MicIcon, SendIcon } from './phone-icons.js';
 
 interface PhoneBarProps {
 	state: State;
 	dictation: Dictation;
+	// Held above the bar, per screen: what is typed for one session stays with it.
+	box: Draft;
 	send: (message: ClientMessage) => void;
 }
 
@@ -39,8 +41,8 @@ const readInactiveScreen = (state: State): string | null => {
 	return ref && state.sessions[ref] && !isTaskRef(ref) && !canRun(state, ref) ? ref : null;
 };
 
-export const PhoneBar = ({ state, dictation, send }: PhoneBarProps) => {
-	const [draft, setDraft] = useState('');
+export const PhoneBar = ({ state, dictation, box, send }: PhoneBarProps) => {
+	const { draft, setDraft } = box;
 	const fieldRef = useRef<HTMLTextAreaElement | null>(null);
 	const { isDictating, liveWords, micStatus } = dictation;
 	const screenRef = readScreenRef(state);
@@ -61,7 +63,7 @@ export const PhoneBar = ({ state, dictation, send }: PhoneBarProps) => {
 			takeKept();
 			setDraft((typed) => appendDictation(typed, kept.text));
 		}
-	}, [kept, takeKept]);
+	}, [kept, takeKept, setDraft]);
 
 	useLayoutEffect(() => {
 		const field = fieldRef.current;
@@ -147,7 +149,7 @@ export const PhoneBar = ({ state, dictation, send }: PhoneBarProps) => {
 			aria-label="Dictate"
 			onClick={() => void dictation.start()}
 		>
-			<HoldMicIcon />
+			<MicIcon />
 		</button>
 	) : null;
 

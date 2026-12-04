@@ -358,14 +358,17 @@ describe('Settings', () => {
 	const render = (state: State) =>
 		renderToStaticMarkup(<Settings state={state} dispatch={noop} onSetUpMachine={noop} />);
 
-	it('the one key is Soniox, for dictation: missing → red with Add; set → Replace', () => {
+	it("Soniox's key for dictation first: missing → red with Add; set → Replace; then the Voice OS tab's, read from crew", () => {
 		const missing = render(
 			createState({ setup: { missing: ['/home/dev/.config/crew-voiceos/soniox.key'] } }),
 		);
 
 		expect(missing).toMatch(/data-key="soniox"[\s\S]*?dot ask[\s\S]*?Add<\/button>/);
 		expect(missing).toContain('dictation');
-		expect(missing).not.toContain('data-key="anthropic"');
+		// The optional keys wait for crew's answer: never "not set" before it.
+		expect(missing).toMatch(/data-key="genui"[\s\S]*?reading crew/);
+		expect(missing).toContain('data-key="anthropic"');
+		expect(missing).not.toMatch(/data-key="genui"[\s\S]*?not set/);
 		expect(render(createState())).toMatch(
 			/data-key="soniox"[\s\S]*?dot ok[\s\S]*?Replace<\/button>/,
 		);

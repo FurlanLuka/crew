@@ -25,11 +25,14 @@ import { readScreenRef } from '../../state/helpers.js';
 import { useSlashCommands } from '../use-slash-commands.js';
 import { ATTACHED_ONLY_TEXT, type Attachments } from '../use-attachments.js';
 import type { Dictation } from '../use-dictation.js';
+import type { Draft } from '../use-drafts.js';
 import { MicIcon } from './icons.js';
 
 interface ComposerProps {
 	state: State;
 	dictation: Dictation;
+	// Held above the box, per screen: what is typed for one session stays with it.
+	box: Draft;
 	attachments: Attachments;
 	send: (message: ClientMessage) => void;
 }
@@ -93,11 +96,12 @@ const MicButton = ({ dictation }: MicButtonProps) => {
 	);
 };
 
-export const Composer = ({ state, dictation, attachments, send }: ComposerProps) => {
-	const [draft, setDraft] = useState('');
+export const Composer = ({ state, dictation, box, attachments, send }: ComposerProps) => {
+	const { draft, setDraft } = box;
 	// Enter pressed while a file still uploads: sent once it is in, so the words take it along.
 	const [isHeld, setIsHeld] = useState(false);
 	const fieldRef = useRef<HTMLTextAreaElement | null>(null);
+	const doneRef = useRef<HTMLButtonElement | null>(null);
 	const { isDictating, liveWords } = dictation;
 	const elapsedMs = useElapsed(dictation.startedAt);
 	const onScreen = readScreenRef(state);
@@ -130,7 +134,15 @@ export const Composer = ({ state, dictation, attachments, send }: ComposerProps)
 			setDraft((typed) => appendDictation(typed, kept.text));
 			fieldRef.current?.focus();
 		}
-	}, [kept, takeKept]);
+	}, [kept, takeKept, setDraft]);
+
+	// The mic that was clicked goes away with the dictation: Done takes the focus, so the keyboard
+	// stays in the box and Esc reaches the dictation rather than the page.
+	useEffect(() => {
+		if (isDictating) {
+			doneRef.current?.focus();
+		}
+	}, [isDictating]);
 
 	const draftChars = draft.trim().length;
 	// Sent anyway, the gateway refused it and the words were gone: they stay in the field instead.
@@ -221,7 +233,7 @@ export const Composer = ({ state, dictation, attachments, send }: ComposerProps)
 		return (
 			<div className="vo-field composer inactive">
 				<span className="c-dim">
-					{readSessionLabel(state, inactiveRef)} isn't active: activate it to talk to it.
+					{readSessionLabel(state, inactiveRef)} isn't active: activate it to write to it.
 				</span>
 				{/* One group on the right, as in the box: spread apart, the clip would sit mid-bar. */}
 				<div className="composer-side">
@@ -260,6 +272,12 @@ export const Composer = ({ state, dictation, attachments, send }: ComposerProps)
 				}
 				aria-label="Type a message"
 			/>
+			{/* The field is read-only while words come in: a screen reader hears them here, as heard. */}
+			{isShowingWords ? (
+				<span className="sr-only" aria-live="polite">
+					{liveWords ?? ''}
+				</span>
+			) : null}
 			<div className="composer-side">
 				{queueChip}
 				{isDictating ? (
@@ -275,7 +293,7 @@ export const Composer = ({ state, dictation, attachments, send }: ComposerProps)
 						>
 							{dictation.isDiscardArmed ? 'Discard all?' : 'Discard'}
 						</button>
-						<button type="button" className="btn sm primary" onClick={dictation.stop}>
+						<button ref={doneRef} type="button" className="btn sm primary" onClick={dictation.stop}>
 							Done
 						</button>
 					</>

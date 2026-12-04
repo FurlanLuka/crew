@@ -10,6 +10,15 @@ import type { Dispatch } from '../types.js';
 import { useStickToBottom } from '../use-stick-to-bottom.js';
 
 const FOLLOW_MS = 2000;
+
+// The UI tests set window.voiceosLogFollowMs before the page loads, so "nothing more is asked once
+// closed" takes a few short reads of quiet instead of a 2 s one.
+const readFollowMs = (): number => {
+	const override = (globalThis as { voiceosLogFollowMs?: unknown }).voiceosLogFollowMs;
+
+	return typeof override === 'number' && override > 0 ? override : FOLLOW_MS;
+};
+
 const LOG_LINES = 200;
 const COPIED_MS = 1500;
 
@@ -46,7 +55,7 @@ export const DevLogsDialog = ({
 		server
 			? { type: 'dev_logs', ref: toLocalRef(worktree), server: server.name, lines: LOG_LINES }
 			: null,
-		isFollowing ? { pollMs: FOLLOW_MS } : {},
+		isFollowing ? { pollMs: readFollowMs() } : {},
 	);
 	// Until the new tab's first read lands, the last reply is another server's: never shown under this one.
 	const isThisServer = (log.data as { server?: unknown } | null)?.server === server?.name;

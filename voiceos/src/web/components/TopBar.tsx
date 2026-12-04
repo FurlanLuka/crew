@@ -1,4 +1,4 @@
-// Voice OS's top bar, docked: the crew mark (crew's Home), Voice OS's Home with its count, one tab per
+// Chat's top bar, docked: the crew mark (crew's Home), Chat's Home with its count, one tab per
 // active session or a chip per group of them, "New" for every way in; on the right Claude
 // usage and the settings gear, a labelled tab while Settings is open. The tabs
 // are the active set in its order: drag one, or Alt+← →, to move it; drop one on another to group

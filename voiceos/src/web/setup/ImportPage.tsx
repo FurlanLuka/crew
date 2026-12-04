@@ -576,8 +576,8 @@ const DoneStep = ({ ctx, summary }: { ctx: SetupContext; summary: DoneSummary })
 				<b>Open Chat</b>
 				<span>
 					{first
-						? `Talk to ${first}. The other new sessions are in Activate.`
-						: 'No workstream came in to talk to.'}
+						? `Write to ${first}. The other new sessions are in Activate.`
+						: 'No workstream came in to write to.'}
 				</span>
 			</button>
 			<button

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { Dispatch } from '../types.js';
 import { findOpenQuestion, type QuestionAsk } from '../../shared/questions.js';
-
 import { PencilIcon } from './icons.js';
 import { OwnAnswer, Sheet, SheetFoot, useOwnAnswer } from './PromptSheet.js';
 
