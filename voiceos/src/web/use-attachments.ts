@@ -68,7 +68,7 @@ export const uploadToPage: UploadFile = async (ref, file) => {
 
 		return response.ok ? null : await readError(response);
 	} catch {
-		return 'could not reach Chat';
+		return "could not reach crew's server";
 	}
 };
 

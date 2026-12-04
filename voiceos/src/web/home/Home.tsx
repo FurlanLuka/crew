@@ -14,6 +14,7 @@ import {
 } from '../setup/derive.js';
 import type { CrewProject, CrewWorktree } from '../setup/types.js';
 import { countOf } from '../count.js';
+import { type KeyStatusRow, readOptionalKeyState } from '../keys.js';
 import { FirstRun } from './FirstRun.js';
 import { type Half, readAlwaysChat, readLastHalf, writeAlwaysChat } from './prefs.js';
 
@@ -31,7 +32,7 @@ interface HomeProps {
 	markOnboarded: () => void;
 }
 
-const describeVoiceMeta = (state: State): string => {
+const describeChatMeta = (state: State): string => {
 	const active = listActiveRefs(state);
 	const waiting = listWaitingRefs(state).filter((ref) => active.includes(ref)).length;
 
@@ -41,7 +42,12 @@ const describeVoiceMeta = (state: State): string => {
 };
 
 // What waits for the developer across every machine: the Voice OS tab opens on the oldest of it.
-const describeOsMeta = (state: State): string => {
+// Without its browser key the tab shows only its key card, so that comes first.
+const describeOsMeta = (state: State, isKeyMissing: boolean): string => {
+	if (isKeyMissing) {
+		return 'Needs its key';
+	}
+
 	const waiting = listWaitingRefs(state).length;
 
 	return waiting > 0
@@ -61,6 +67,7 @@ export const Home = ({
 }: HomeProps) => {
 	const projects = useCrew<CrewProject[]>(LOCAL_MACHINE, { type: 'ls_projects' });
 	const worktrees = useCrew<CrewWorktree[]>(LOCAL_MACHINE, { type: 'ls_worktrees' });
+	const keys = useCrew<KeyStatusRow[]>(LOCAL_MACHINE, { type: 'keys_status' });
 	// Decided once per visit: the first run makes a worktree, and must not be swapped for the
 	// launcher under the developer while it does.
 	const [decision, setDecision] = useState<OnboardingDecision | null>(null);
@@ -100,6 +107,7 @@ export const Home = ({
 		<Launcher
 			state={state}
 			onPick={onPick}
+			isOsKeyMissing={readOptionalKeyState(keys, 'genui').kind === 'missing'}
 			setupMeta={
 				projects.data && worktrees.data ? describeSetupMeta(projects.data, worktrees.data) : ' '
 			}
@@ -110,18 +118,19 @@ export const Home = ({
 interface LauncherProps {
 	state: State;
 	onPick: (half: Half) => void;
+	isOsKeyMissing: boolean;
 	setupMeta: string;
 }
 
-const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
+const Launcher = ({ state, onPick, isOsKeyMissing, setupMeta }: LauncherProps) => {
 	const last = readLastHalf();
-	const voiceRef = useRef<HTMLButtonElement | null>(null);
+	const chatRef = useRef<HTMLButtonElement | null>(null);
 	const setupRef = useRef<HTMLButtonElement | null>(null);
 	const osRef = useRef<HTMLButtonElement | null>(null);
 	const [isAlwaysChat, setIsAlwaysChat] = useState(readAlwaysChat);
 
 	useEffect(() => {
-		(last === 'setup' ? setupRef : last === 'os' ? osRef : voiceRef).current?.focus({
+		(last === 'setup' ? setupRef : last === 'os' ? osRef : chatRef).current?.focus({
 			preventScroll: true,
 		});
 	}, [last]);
@@ -135,7 +144,7 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 				</div>
 				<div className="launch-choices">
 					<button
-						ref={voiceRef}
+						ref={chatRef}
 						type="button"
 						className={`launch-choice ${last === 'chat' ? 'last' : ''}`}
 						onClick={() => onPick('chat')}
@@ -150,8 +159,10 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 							<path d="M4 5.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5v-3.5H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />
 						</svg>
 						<b>Chat</b>
-						<span>Work with your sessions on every machine: answer, follow along, switch.</span>
-						<small>{describeVoiceMeta(state)}</small>
+						<span>
+							Type to your sessions on every machine: tabs, groups, all of it on one page.
+						</span>
+						<small>{describeChatMeta(state)}</small>
 					</button>
 					<button
 						ref={setupRef}
@@ -190,8 +201,10 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 							<path d="M19 7v10M22 9v6" />
 						</svg>
 						<b>Voice OS</b>
-						<span>One session at a time, with its servers, tasks and tools beside it.</span>
-						<small>{describeOsMeta(state)}</small>
+						<span>
+							Say or click what you want. One session large, its servers and tasks beside it.
+						</span>
+						<small>{describeOsMeta(state, isOsKeyMissing)}</small>
 					</button>
 				</div>
 				<label className="launch-skip">

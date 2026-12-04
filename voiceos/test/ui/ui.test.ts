@@ -1,5 +1,5 @@
 // The real UI bundle and gateway, with a store the test drives instead of Claude workers and the
-// fake crew behind /api/crew. Voice OS's half; Set up's is setup.test.ts.
+// fake crew behind /api/crew. Chat's half; Set up's is setup.test.ts, the Voice OS tab's voice-os*.test.ts.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -171,7 +171,7 @@ const signIn = async (beforeLoad?: () => void): Promise<SignedInTab> => {
 
 	const page = await context.newPage();
 	watchErrors(page);
-	// The login lands on Home; Voice OS is /voice, on whatever screen every tab is showing.
+	// The login lands on Home; Chat is /voice, on whatever screen every tab is showing.
 	await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
 	await page.goto(`http://localhost:${gateway.port}/voice`);
 	await page.waitForSelector('.vo-top');
@@ -242,7 +242,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('Home → Voice OS plays its moment, then Home: one row per workstream under its project, never the setup session', async () => {
+	it('Home → Chat plays its moment, then Home: one row per workstream under its project, never the setup session', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		const context = await browser.newContext({ permissions: ['microphone'] });
 		const page = await context.newPage();
@@ -1343,7 +1343,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('the setup session never shows in Voice OS: no tab, no row, no screen; a worktree session has its dev servers', async () => {
+	it('the setup session never shows in Chat: no tab, no row, no screen; a worktree session has its dev servers', async () => {
 		const { context, page } = await signIn();
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'setup' } });
@@ -2644,7 +2644,7 @@ describe('voice os ui', () => {
 		store.dispatch({ type: 'worktrees', worktrees: listed });
 	}, 30_000);
 
-	it('panel buttons dispatch the same dev actions as voice; Fix shows only with an offer', async () => {
+	it('panel buttons dispatch the dev actions; Fix shows only with an offer', async () => {
 		const { context, page } = await signIn();
 		store.dispatch({
 			type: 'dev_servers',
@@ -3215,7 +3215,23 @@ describe('active', () => {
 			await settings
 				.locator('.key-row')
 				.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-key'))),
-		).toEqual(['soniox', 'genui', 'genui-announce']);
+		).toEqual(['soniox', 'genui', 'genui-announce', 'anthropic']);
+		// A key crew does not list is neither set nor "not set"; one crew never checks says Save.
+		const anthropic = settings.locator('.key-row[data-key="anthropic"]');
+		expect(await anthropic.innerText()).not.toContain('not set');
+		await settings
+			.locator('.key-row[data-key="genui"]')
+			.getByRole('button', { name: 'Replace' })
+			.click();
+		await settings.getByRole('button', { name: 'Save', exact: true }).waitFor({ timeout: 5000 });
+		await settings.getByRole('button', { name: 'Cancel' }).click();
+		await anthropic.getByRole('button', { name: 'Add or replace' }).click();
+		await settings.getByRole('button', { name: 'Check and save' }).waitFor({ timeout: 5000 });
+		expect(
+			await settings
+				.getByRole('link', { name: 'platform.voiceos.lukafurlan.com' })
+				.getAttribute('href'),
+		).toBe('https://platform.voiceos.lukafurlan.com');
 		await context.close();
 	}, 20_000);
 
@@ -3230,6 +3246,9 @@ describe('active', () => {
 
 		expect(await picker.locator('option').allInnerTexts()).toEqual(["Voice OS's chat", '#general']);
 		expect(await picker.inputValue()).toBe('1001');
+		await page
+			.getByText('crew server discord send posts to #general on Example')
+			.waitFor({ timeout: 5000 });
 		await picker.selectOption('voice');
 		await waitUntil(() =>
 			crew.calls.some(
@@ -3612,7 +3631,7 @@ describe('slash commands', () => {
 
 	const fieldOf = (page: Page) => page.getByRole('textbox', { name: 'Type a message' });
 
-	it('"/" → the session\'s commands, then Voice OS\'s; typing narrows it; Enter fills it in', async () => {
+	it('"/" → the session\'s commands, then Chat\'s; typing narrows it; Enter fills it in', async () => {
 		const { context, page } = await openWithCommands();
 		const field = fieldOf(page);
 
@@ -3870,7 +3889,7 @@ describe('slash commands', () => {
 		await context.close();
 	}, 20_000);
 
-	it("the context meter: how full the session is, right of the box; Compact goes through Voice OS's confirm", async () => {
+	it("the context meter: how full the session is, right of the box; Compact goes through Chat's confirm", async () => {
 		store.dispatch({ type: 'conversation_reset', ref: REF });
 		const { context, page } = await openWithCommands();
 
@@ -4749,7 +4768,7 @@ describe('phone', () => {
 				.waitFor({ timeout: 5000 });
 			expect(await page.locator('.vo-notice').count()).toBe(0);
 
-			// Waved away: Voice OS in the browser, with what dictation needs.
+			// Waved away: Chat in the browser, with what dictation needs.
 			await page.getByRole('button', { name: 'Use it in Safari instead' }).click();
 			await page
 				.locator('.vo-notice', { hasText: 'Dictation needs a Soniox key' })
@@ -4938,6 +4957,16 @@ describe('phone', () => {
 			.waitFor({ timeout: 5000 });
 		expect(await section.getByText('Reached at').isVisible()).toBe(true);
 		expect(await section.getByText('Recommended').isVisible()).toBe(true);
+
+		// Revoked: the phone is gone, and the page says the Voice OS tab's key is not crew's to take back.
+		await section
+			.locator('.phones .box-row')
+			.last()
+			.getByRole('button', { name: 'Revoke' })
+			.click();
+		await section
+			.getByText("The Voice OS tab's key was on that phone too", { exact: false })
+			.waitFor({ timeout: 5000 });
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		await context.close();
 	}, 20_000);
