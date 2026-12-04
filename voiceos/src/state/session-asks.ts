@@ -633,7 +633,7 @@ export const reduceSecretTransferred = (
 		ref: request.from,
 		text,
 		note: VOICE_OS_NOTE,
-		info: 'Chat',
+		info: 'Voice OS',
 		stamped,
 	});
 };
