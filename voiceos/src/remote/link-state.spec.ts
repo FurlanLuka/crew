@@ -32,7 +32,7 @@ describe('classifyExit', () => {
 			'crew-remote-error: cockpit-running',
 			4,
 			'error',
-			'That machine runs Voice OS as a main, not as a remote.',
+			'That machine runs the crew server as a main, not as a remote.',
 		],
 		[
 			'Host key verification failed.',
@@ -69,13 +69,13 @@ describe('classifyExit', () => {
 			'crew-remote-error: daemon-not-listening: the remote daemon exited during start',
 			5,
 			'error',
-			'Its Voice OS did not start: run crew server remote there.',
+			'Its crew server did not start: run crew server remote there.',
 		],
 		[
 			'crew-remote-error: install: no release for linux/riscv64',
 			6,
 			'error',
-			'Voice OS could not be installed there: no release for linux/riscv64.',
+			'The crew server could not be installed there: no release for linux/riscv64.',
 		],
 	] as [string, number, 'error' | 'unreachable', string][])(
 		'%s → %s',

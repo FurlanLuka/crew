@@ -198,9 +198,9 @@ again.
 | Host store-vm not found. | The alias isn't in `~/.ssh/config`, or the address doesn't resolve. If you typed it wrong, **Remove machine** and add it again. |
 | crew is not installed there: install it, then run crew server remote. | Install crew on the VM as above. crew looks in your login `PATH` and in `~/.local/bin`. |
 | Missing on that machine: tmux, claude. | Run `crew doctor --install` on the VM, then sign in to Claude Code there. |
-| That machine runs Voice OS as a main, not as a remote. | Somebody ran bare `crew` there. Run `crew server stop` on it, then `crew server remote`. |
-| Voice OS could not be installed there: … | The VM couldn't download Voice OS. Check its network, then run `crew server remote` there to see the error. |
-| Its Voice OS did not start: run crew server remote there. | Run `crew server remote` on the VM and read what it says. |
+| That machine runs the crew server as a main, not as a remote. | Somebody ran bare `crew` there. Run `crew server stop` on it, then `crew server remote`. |
+| The crew server could not be installed there: … | The VM couldn't download the crew server. Check its network, then run `crew server remote` there to see the error. |
+| Its crew server did not start: run crew server remote there. | Run `crew server remote` on the VM and read what it says. |
 | … runs Voice OS …, newer than this one …: run crew update here, then crew server restart. | Update the main from Settings, as in [Updates](#updates). |
 
 Anything else shows SSH's own last line, usually a timeout. Run `ssh -o BatchMode=yes store-vm true`

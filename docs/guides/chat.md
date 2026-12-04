@@ -910,9 +910,9 @@ picker). It shows the reason. The common ones:
 | Its host key is not trusted yet | Run `ssh <host>` once in a terminal and accept the key. |
 | SSH refused the login | Check your key and that ssh-agent has it (`ssh-add -l`). |
 | crew is not installed there | Install crew on that machine, then run `crew server remote`. |
-| Its Voice OS did not start | Run `crew server remote` there, then `crew server remote status`. |
+| Its crew server did not start | Run `crew server remote` there, then `crew server remote status`. |
 | Missing on that machine: tmux, claude | Install them there (`crew doctor --install`). |
-| That machine runs Voice OS as a main | Run `crew server stop` there, then `crew server remote`. |
+| That machine runs the crew server as a main | Run `crew server stop` there, then `crew server remote`. |
 | Host … not found | Check the host name or your `~/.ssh/config` alias. |
 
 **It did the wrong thing.** Type `/debug` and what happened right away. Then
