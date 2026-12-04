@@ -15,6 +15,7 @@ import {
 	type PhoneRow,
 	readPhoneName,
 	type TailscaleStatus,
+	REVOKED_GENUI_NOTE,
 	toQrPath,
 	VIA_LABELS,
 } from '../your-phone.js';
@@ -213,6 +214,7 @@ export const YourPhone = ({ isPhoneLink = false }: { isPhoneLink?: boolean }) =>
 	const [code, setCode] = useState<PhoneCode | null>(null);
 	const [line, setLine] = useState<string | null>(null);
 	const [trustLine, setTrustLine] = useState<string | null>(null);
+	const [hasRevoked, setHasRevoked] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const now = useNow(30_000);
 
@@ -246,7 +248,11 @@ export const YourPhone = ({ isPhoneLink = false }: { isPhoneLink?: boolean }) =>
 	};
 
 	const revoke = async (id: string) => {
-		await run({ type: 'phones_rm', id }, 'Not revoked.');
+		const reply = await run({ type: 'phones_rm', id }, 'Not revoked.');
+
+		if (isOk(reply)) {
+			setHasRevoked(true);
+		}
 
 		// The code on screen was that phone's: it no longer opens anything.
 		if (code?.id === id) {
@@ -288,6 +294,7 @@ export const YourPhone = ({ isPhoneLink = false }: { isPhoneLink?: boolean }) =>
 			)}
 			{line && <p className="vs-note">{line}</p>}
 			<PhonesList phones={phones.data ?? []} now={now} onRevoke={(id) => void revoke(id)} />
+			{hasRevoked && <p className="vs-note">{REVOKED_GENUI_NOTE}</p>}
 		</div>
 	);
 };
