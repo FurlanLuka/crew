@@ -161,6 +161,11 @@ const startActive = (state: State, refs: string[]): ReducerResult =>
 		return { state: next.state, effects: [...result.effects, ...next.effects] };
 	}, withoutEffects(state));
 
+const STOP_LINE_PATTERN = /\s*Stopped \d+ sessions? on .+? that (?:isn't|aren't) active\./g;
+
+const withoutStopLines = (notice: string | null): string =>
+	(notice ?? '').replace(STOP_LINE_PATTERN, '').trim();
+
 // A machine's link came up: its active sessions and its setup session run there, its inactive ones
 // do not. Also how a deactivate made while it was out of reach reaches it.
 export const matchMachine = (state: State, machine: string): ReducerResult => {
@@ -184,20 +189,19 @@ export const matchMachine = (state: State, machine: string): ReducerResult => {
 		return result;
 	}
 
-	// Stopped without being asked: the developer hears why those sessions went quiet.
-	const sessions = stopped.length === 1 ? '1 session' : `${stopped.length} sessions`;
+	// Stopped without being asked: the page says why those sessions went quiet.
+	const line =
+		stopped.length === 1
+			? `Stopped 1 session on ${readMachineTitle(result.state, machine)} that isn't active.`
+			: `Stopped ${stopped.length} sessions on ${readMachineTitle(result.state, machine)} that aren't active.`;
 
 	return {
 		...result,
 		state: {
 			...result.state,
-			// Added to what the page already says: a notice nobody dismissed yet is kept.
-			machineNotice: [
-				result.state.machineNotice,
-				`Stopped ${sessions} on ${readMachineTitle(result.state, machine)} that aren't active.`,
-			]
-				.filter(Boolean)
-				.join(' '),
+			// Added to what the page already says, which a notice nobody dismissed keeps; an earlier stop
+			// line is replaced, so a link that keeps coming back never grows it.
+			machineNotice: [withoutStopLines(result.state.machineNotice), line].filter(Boolean).join(' '),
 		},
 	};
 };

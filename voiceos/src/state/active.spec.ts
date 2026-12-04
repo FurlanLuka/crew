@@ -522,7 +522,7 @@ describe("a machine's sessions matched up when its link connects", () => {
 
 		expect(stops(effects)).toEqual([REMOTE]);
 		expect(state.sessions[REMOTE]?.status).toBe('stopped');
-		expect(state.machineNotice).toBe("Stopped 1 session on Build box that aren't active.");
+		expect(state.machineNotice).toBe("Stopped 1 session on Build box that isn't active.");
 	});
 
 	it('first start after the update: the pins are the set → the others running there stopped', () => {
@@ -539,7 +539,19 @@ describe("a machine's sessions matched up when its link connects", () => {
 		]);
 
 		expect(resynced(noticed, [REMOTE]).state.machineNotice).toBe(
-			"Build box already connects to dev@build-box. Stopped 1 session on Build box that aren't active.",
+			"Build box already connects to dev@build-box. Stopped 1 session on Build box that isn't active.",
+		);
+	});
+
+	it('the link comes back again before the notice is dismissed → the stop line replaced, never repeated', () => {
+		const noticed = known([
+			{ type: 'machine_notice', text: 'Build box already connects to dev@build-box.' },
+		]);
+		const once = resynced(noticed, [REMOTE]).state;
+		const twice = resynced(once, [REMOTE, REMOTE_OTHER]).state;
+
+		expect(twice.machineNotice).toBe(
+			"Build box already connects to dev@build-box. Stopped 2 sessions on Build box that aren't active.",
 		);
 	});
 
