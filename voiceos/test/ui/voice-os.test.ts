@@ -242,7 +242,11 @@ describe('the big card', () => {
 
 		await box.fill('half a thought');
 		await box.press('ControlOrMeta+z');
-		await Bun.sleep(200);
+		// A key typed after it lands: the ⌘Z before it has been handled too.
+		await box.press('End');
+		await box.press('x');
+		await page.waitForFunction(() => document.querySelector('textarea')?.value.endsWith('x'));
+		expect(h.genui.received.some((message) => message.type === 'undo')).toBe(false);
 		expect(await titleOf(page)).toBe(FRONT);
 		await context.close();
 	});
@@ -426,6 +430,49 @@ describe('side cards', () => {
 		expect(await logs.getByRole('tab').allInnerTexts()).toEqual(['ingest', 'worker']);
 		await logs.getByRole('button', { name: '← Dev servers' }).click();
 		await servers.waitFor({ timeout: 5000 });
+		await context.close();
+	});
+
+	it('Run clicked twice at once starts one task; once its turn is over, well inside the let-go, it runs again', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		let runs = 0;
+		const tasksStarted = () => runs;
+
+		page.on('request', (request) => {
+			if (/\/api\/v1\/tools\/[^/]+\/run$/.test(request.url())) {
+				runs += 1;
+			}
+		});
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
+		const run = sideCard(page, 'Tools')
+			.locator('.os-item', { hasText: 'Seed demo data' })
+			.getByRole('button', { name: 'Run' });
+
+		await run.waitFor({ timeout: 5000 });
+		const before = tasksStarted();
+		const clickedAt = Date.now();
+
+		// Two clicks in one frame: React has not drawn the first one's hold yet.
+		await run.evaluate((button: HTMLButtonElement) => {
+			button.click();
+			button.click();
+		});
+		await waitUntil(() => tasksStarted() > before);
+		await page.waitForFunction(
+			() =>
+				[...document.querySelectorAll<HTMLButtonElement>('.os-side button')].some(
+					(button) => button.textContent === 'Run' && !button.disabled,
+				),
+			undefined,
+			{ timeout: 5500 },
+		);
+		// The turn's end let it go (use-turn-guard.ts), not the 6 s fallback.
+		expect(Date.now() - clickedAt).toBeLessThan(5_800);
+		expect(tasksStarted() - before).toBe(1);
+
+		await run.click();
+		await waitUntil(() => tasksStarted() - before === 2);
 		await context.close();
 	});
 

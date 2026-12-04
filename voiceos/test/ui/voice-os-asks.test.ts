@@ -191,6 +191,30 @@ describe('asks', () => {
 		await context.close();
 	});
 
+	it('a button that comes with a live report, clicked at once → it runs, never refused as stale', async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const blocked = page.getByRole('region', { name: 'denied' });
+
+		await blocked.waitFor({ timeout: 5000 });
+		await blocked.getByRole('button', { name: 'Allow once' }).click();
+		await blocked.waitFor({ state: 'detached', timeout: 5000 });
+
+		h.server.store.dispatch({
+			type: 'denied',
+			ref: SIGNALS,
+			toolName: 'Bash',
+			summary: 'rm -rf dist',
+		});
+		// No wait for the report: the card holds the click until its report has gone (PaneView.tsx).
+		await blocked.getByRole('button', { name: 'Leave it blocked' }).click();
+		await waitUntil(() => h.server.store.state.denials.length === 0);
+		await blocked.waitFor({ state: 'detached', timeout: 5000 });
+		expect(await page.locator('.os-turn', { hasText: 'changed before your click' }).count()).toBe(
+			0,
+		);
+		await context.close();
+	});
+
 	it("closing a task waits for a yes, then shows its workstream's session in its place", async () => {
 		const { context, page } = await open(`/os/session/${API}%231`);
 
