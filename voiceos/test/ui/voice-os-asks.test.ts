@@ -46,6 +46,26 @@ describe('asks', () => {
 		await context.close();
 	});
 
+	it('Deny clicked with no reason → denied once, never asked for words', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const sheet = page.getByRole('region', { name: 'permission' });
+		const answers: unknown[] = [];
+
+		page.on('request', (request) => {
+			if (request.url().endsWith('/asks/ask-perm/answer')) {
+				answers.push(request.postDataJSON());
+			}
+		});
+		await sheet.waitFor({ timeout: 5000 });
+		await sheet.getByRole('button', { name: 'Deny', exact: true }).click();
+		await waitUntil(() => answers.length > 0);
+		await sheet.waitFor({ state: 'detached', timeout: 5000 });
+		expect(answers).toEqual([{ kind: 'permission', decision: 'deny' }]);
+		expect(h.genui.received.filter((message) => message.type === 'run_action')).toHaveLength(1);
+		expect(await page.locator('.os-turn', { hasText: 'What should it say?' }).count()).toBe(0);
+		await context.close();
+	});
+
 	it('an ask answered elsewhere first → its refusal said, the card gone', async () => {
 		h.server.store.dispatch({ type: 'ask_closed', askId: 'ask-plan' });
 		h.server.store.dispatch({

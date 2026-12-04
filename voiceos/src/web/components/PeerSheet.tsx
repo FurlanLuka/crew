@@ -1,11 +1,11 @@
 // Another session's request waiting on the developer: a secret it wants copied into a private file.
-import type { PendingAsk } from '../../shared/protocol.js';
 import type { Dispatch } from '../types.js';
 import { LockIcon } from './icons.js';
 import { SessionBadge } from './PeerCard.js';
 import { Sheet, SheetFoot } from './PromptSheet.js';
+import type { AskView } from './AskDock.js';
 
-type PeerAsk = Extract<PendingAsk, { kind: 'secret' }>;
+type PeerAsk = Extract<AskView, { kind: 'secret' }>;
 
 interface PeerSheetProps {
 	ask: PeerAsk;

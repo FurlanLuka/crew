@@ -6,53 +6,11 @@ import {
 	serversRequest,
 	taskCreateRequest,
 	taskRequest,
-	toApiRequest,
-	toPendingAsk,
 	toStreamItem,
 	toStreamView,
 	toolRunRequest,
 } from './adapt.js';
 import { permission, session } from './spec-fixtures.js';
-
-describe('toApiRequest', () => {
-	const ref = 'store-front/main#2';
-
-	it('the box, its chips and a file taken back → their routes', () => {
-		expect(toApiRequest({ type: 'send', ref, text: '/compact' })).toEqual({
-			method: 'POST',
-			path: '/sessions/store-front%2Fmain%232/send',
-			body: { text: '/compact' },
-		});
-		expect(toApiRequest({ type: 'set_mode', ref, mode: 'plan', by: 'page' })?.body).toEqual({
-			mode: 'plan',
-		});
-		expect(toApiRequest({ type: 'set_model', ref, model: 'opus' })?.path).toBe(
-			'/sessions/store-front%2Fmain%232/model',
-		);
-		expect(toApiRequest({ type: 'attachment_removed', ref, id: 'f1' })).toEqual({
-			method: 'DELETE',
-			path: '/sessions/store-front%2Fmain%232/attachments/f1',
-		});
-	});
-
-	it('an answer, a blocked call, queued words → null: they are pane actions (tools/dispatch.ts)', () => {
-		expect(toApiRequest({ type: 'answer_command', askId: 'c1', isApproved: true })).toBeNull();
-		expect(toApiRequest({ type: 'allow_denied', denialId: 'd1' })).toBeNull();
-		expect(toApiRequest({ type: 'promote_queued', ref, queuedId: 'q1' })).toBeNull();
-		expect(toApiRequest({ type: 'switch_view', view: { kind: 'active' } })).toBeNull();
-	});
-});
-
-describe('toPendingAsk', () => {
-	it('the wire ask → the shape the sheets read, nothing of the server invented', () => {
-		const ask: ApiAsk = { id: 'a1', ref: 'a/main', at: 1, kind: 'redirect', text: 'switch' };
-
-		expect(toPendingAsk(ask)).toEqual({ ...ask, target: null });
-		expect(
-			toPendingAsk({ id: 'p', ref: 'a/main', at: 1, kind: 'plan', plan: '# Plan' }),
-		).toMatchObject({ plan: '# Plan', input: {} });
-	});
-});
 
 describe('toStreamItem', () => {
 	it('a status this page does not know → its first, never a crash', () => {

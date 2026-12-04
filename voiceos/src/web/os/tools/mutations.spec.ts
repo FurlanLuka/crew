@@ -4,7 +4,7 @@ import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
 import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
-import { toRunCall } from './dispatch.js';
+import { toOsCall } from './dispatch.js';
 import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
 import {
 	answerAsk,
