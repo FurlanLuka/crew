@@ -340,14 +340,15 @@ until it restarts.
   `EnsureRemote`, and `dev.IsServerSession` keeps all of them out of `sessionsToStop` and
   marks them `Kept` in `procs`; uninstall stops them by name. `voice.PageURL()` is the page
   without its sign-in token — what a terminal line may print.
-- **Voice OS** — `voiceos/` (Bun/TypeScript, its own README and tests) is crew's server: Home,
-  Set up (every config form, each running one crew command, plus a Setup with Claude chat per
-  machine) and Voice OS, the web cockpit — one Claude Code session per worktree and per task,
-  typed to (or dictated into its box) and answered on the page. Sessions open their messages with
-  `<spoken>` tags (the page shows the tag's text as the message's first line); the narrator in
-  `voiceos/src/announce/` (`createAnnouncer` → `announce(event)`: a session event in, `{text,
-  priority} | null` out) words each finished turn as news for the Voice OS tab (`src/genui/`); the
-  status recap and the worded follow-ups there are still called by nothing. Set up's `--json` reads are
+- **Voice OS** — `voiceos/` (Bun/TypeScript, its own README and tests) is crew's server; user-facing
+  copy calls the process "crew's server" and the name Voice OS belongs to the third tab alone. Home
+  leads to Chat (the web cockpit — one Claude Code session per worktree and per task, typed to or
+  dictated into its box and answered on the page), Set up (every config form, each running one crew
+  command, plus a Setup with Claude chat per machine) and the Voice OS tab (below). Sessions open
+  their messages with `<spoken>` tags (the page shows the tag's text as the message's first line);
+  the narrator in `voiceos/src/announce/` (`createAnnouncer` → `announce(event)`: a `turn_ended`
+  event in, `{text, priority} | null` out) is live — with Claude Haiku and the `anthropic` key it
+  words each finished turn that can be posted as news for the Voice OS tab (`src/genui/`). Set up's `--json` reads are
   pinned by Go-written goldens in `voiceos/testdata/` (`cmd_golden_test.go`, `-update-golden`;
   `crew-lines.json` is crew's own mutation and refusal lines), and every argv it builds
   (`voiceos/test/fixtures/shared/setup-argv.json`) must walk `help.Root`
@@ -382,11 +383,15 @@ until it restarts.
   **Discord** (optional, text only): `crew server discord setup` (`cmd_server_discord.go`,
   `internal/voice/discord.go`) takes only the bot token (stdin), checks it against Discord REST
   v10, saves it as `discord.key` beside the other keys (not in `KeyNames`, so the first `crew
-  server start` never asks) and writes `~/.crew/voiceos/discord.json` (guild, channel, owner)
-  atomically. Voice OS has no bot of its own; only crew posts.
-  `crew server discord send` (`discord_send.go`) posts with that token by REST — to `text_channel`
-  when one was picked (`--text-channel`, kept across reruns), else the voice channel's own chat
-  (`MessagesChannel`); every limit is checked before anything goes. A remote has no token: it stages
+  server start` never asks) and writes `~/.crew/voiceos/discord.json` atomically: the guild, the
+  text channel messages go to (`--text-channel`, else the one kept from an earlier setup on that
+  guild, else `defaultTextChannel`: a text channel named voice-os or crew, else the first by
+  Discord's position) and a voice channel when the guild has one (`pickVoiceChannel`, optional; its
+  chat is `--text-channel=voice`, and the fallback for a guild with no text channel). No owner is
+  looked up; `--user` is accepted and ignored with one note (`owner` is still read from old files).
+  Voice OS has no bot of its own; only crew posts.
+  `crew server discord send` (`discord_send.go`) posts with that token by REST — to `text_channel`,
+  else the voice channel's own chat (`MessagesChannel`); every limit is checked before anything goes. A remote has no token: it stages
   the message under `~/.crew/discord-out/<id>/` and asks the main (`voice discord _send <id>`, the
   link adds `--source`), which fetches it over scp and posts (`discord_relay.go`; plain files only, the
   remote removes its own stage; the relay waits 150/160/170 s on main, daemon and remote crew, where a
@@ -461,14 +466,18 @@ until it restarts.
   beside the box and ends the dictation; a gateway `error` is only logged.
   Its keys live in `~/.config/crew-voiceos/*.key` (0600), never in the environment. `KeyNames` is
   Soniox alone (dictation); `OptionalKeyNames` are `anthropic` (words the tab's news), `genui` (the
-  tab's browser key) and `genui-announce` (the server-only key news is posted with) — listed by
-  `crew server keys` (`--json` marks them `optional`), never asked for or reported missing.
+  tab's browser key) and `genui-announce` (the server-only key news is posted with), never asked for
+  or reported missing. `crew server keys` lists `genui` and `genui-announce` (`--json` marks them
+  `optional`) but not `anthropic`: `set` takes it and Settings → Keys has its row, and Voice OS
+  reads it from its file only (no env name in `keyEnv`). The genui keys come from the dashboard at
+  `https://platform.voiceos.lukafurlan.com` (an account and a key per client origin).
   `config.ts` `Keys` is `{ soniox, genui, genuiAnnounce, anthropic }`, watched by `key-watcher.ts`.
   The page asks for Soniox's, `crew server keys set` takes any on stdin, and `crew server start` at
   a tty asks for Soniox's when it is missing; Soniox's and Anthropic's are checked (`CheckKey`:
   401/403 is a rejection, anything else saves with a warning), the genui ones are saved as given
   (the session server's only question is a new session). Without Soniox's the mic is disabled and
-  everything else works. The narrator eval (the one suite left, for the announcer) costs money: never in CI, run locally when asked — the `voiceos-evals` project skill
+  everything else works. The narrator eval (the one suite left, for the tab's news; its prompt changed in the 8.0 review,
+  so it is due a run when the developer asks) costs money: never in CI, run locally when asked — the `voiceos-evals` project skill
   (`.claude/skills/voiceos-evals/`) has the command, cost and rules.
   **Chat API** (`voiceos/src/api/`, README "Chat API"): `/api/v1` beside the page's snapshot, for a
   generative-ui front end — domain reads off the State (`read.ts`, field by field, never screen
@@ -484,8 +493,9 @@ until it restarts.
   /sessions/:ref/attachments/:id` (take back a waiting file); files are added through the page's
   `POST /api/attach`.
   **The Voice OS tab** (`voiceos/src/web/os/`, route `/os…`): Home's third tab, a generative-ui
-  workspace (`@furlanluka/gen-ui-react`/`-workspace` 0.1.0 from GitHub Packages, `voiceos/.npmrc`
-  with `GITHUB_TOKEN`) in its own layout — the group in play is the big card (main pane: a session,
+  workspace (`@furlanluka/gen-ui-react`/`-workspace` 0.2.0 from GitHub Packages, `voiceos/.npmrc`
+  with `GITHUB_TOKEN`: `GITHUB_TOKEN=$(gh auth token) bun install`, the `gh` login with
+  `read:packages`) in its own layout — the group in play is the big card (main pane: a session,
   a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
   server's log, tasks, tools, Needs you, sub-agents); parked groups are the rail's entries
   (`HistoryRail`: three text lines each, no picture — title with its dot, state in its tone, then
@@ -501,10 +511,15 @@ until it restarts.
   Cards follow the cache live and report it back (`useLiveReport`), so voice reads what is shown; a
   click waits for its pane's last report to go (`PaneView`, `holdFor`), and every answer carries the
   id its sheet showed (`tools/dispatch.ts`), so a mutation refuses a click on what is no longer
-  there. The page gets `{url, token}` from `GET /api/v1/genui` (`404 GENUI_OFF` without the `genui`
+  there. Always allow and a secret's approval are clicks only: said aloud they are refused (allow
+  once, approve plan, deny and the confirmations stay voice-able), and a Deny, Keep planning or a
+  redirect's No with no reason denies at once (an empty reason, which `reasonOf` drops). The chat
+  API's `/events` sends `session_streamed {id}` for a change that touches only a session's draft or
+  stream and `session_changed` for anything else; the tab's cache refetches only that session's
+  keys on the first. The page gets `{url, token}` from `GET /api/v1/genui` (`404 GENUI_OFF` without the `genui`
   key: the tab shows one card naming it) and posts its session id to `POST /api/v1/genui/session`
   (again when crew's stream returns); Voice OS posts news for it with the `genui-announce` key
-  (`src/genui/`: `announce-feed.ts` words a finished turn only when it can be posted,
+  (`src/genui/`: `announce-feed.ts` words a finished turn that was sent, only when it can be posted,
   `announce-post.ts` posts it — a 404 logged once per session id, a 429 waits its Retry-After
   once). It draws the page's own stream, ask sheets (with `SayHintsContext`: the words that answer
   them), mode and model chips and attachments, fed by `adapt.ts`. Voice is gen-ui's (`VoiceButton`);
@@ -727,9 +742,11 @@ the runners are done; `l` opens the runner logs (`NewSetupLogsView`).
   generated from the same tree (`help.RenderMarkdown`; `TestCommandsDocIsCurrent` fails when it
   is stale — `UPDATE_DOCS=1 go test ./internal/help -run TestCommandsDocIsCurrent`). The guides
   (`docs/guides/`), `docs/concepts.md`, the README and the plugin files (`agents/crew.md`,
-  `skills/*/SKILL.md`) follow by hand. A change to the page's own slash
-  commands (`voiceos/src/web/slash-commands.ts`) updates `docs/guides/voice-os-commands.md` in the
-  same change.
+  `skills/*/SKILL.md`) follow by hand. A change to Chat's own slash commands
+  (`voiceos/src/web/slash-commands.ts`), or to what the Voice OS tab's actions answer to
+  (`voiceos/src/web/os/tools/*.tsx`), updates `docs/guides/voice-os-commands.md` in the same
+  change. The guides are `chat.md` (Chat), `voice-os.md` (the Voice OS tab), `setup.md` and
+  `voice-os-commands.md` (both tabs' words).
 - **Tab-separated output** for CLI list commands; `--json` everywhere via the global flag
   stripper (`extractFlag` stops at `--` so `crew run … -- child --json` keeps the child's flag).
 - **Bubbletea** for the launch view; arrows/enter/esc; letters as accelerators. Every other
