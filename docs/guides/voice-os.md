@@ -34,9 +34,10 @@ start, and Chat works the same with or without them.
 
 Get the first two from the dashboard at
 [platform.voiceos.lukafurlan.com](https://platform.voiceos.lukafurlan.com): make an account, then a
-key for the address you open crew's page from (the localhost link, the proxy's HTTPS link, or your
-Tailscale address). The session server ties each session to the address that made it, so the browser
-key reaching the page opens nothing anywhere else, and a key is made per address. The Anthropic key
+key, and add each address you open crew's page from (the localhost link, the proxy's HTTPS link, your
+Tailscale address) to that key's allowed origins. crew keeps one `genui` key, and one key can allow
+several addresses. The session server ties each session to the address that made it, so the browser
+key reaching the page opens nothing anywhere else. The Anthropic key
 comes from your [Anthropic Console](https://console.anthropic.com).
 
 Set them in Settings → Keys, or from a terminal:
@@ -128,8 +129,10 @@ words; without `genui-announce` there is no news at all.
 
 The tab works on a phone too, at `/os` on the same address as Chat. The rail becomes a strip of chips
 above the card, side cards slide up from the bottom, logs take the whole screen, and the phone's own
-back is **Back**. The phone needs a key made for the address it opens the page from (see
-[Keys](#keys)). After you revoke a phone, set a new `genui` key: the phone's browser had the old one.
+back is **Back**. The phone uses the same `genui` key: add the address it opens the page from (your
+Tailscale address or the proxy's HTTPS link) to that key's allowed origins on
+[platform.voiceos.lukafurlan.com](https://platform.voiceos.lukafurlan.com) (see [Keys](#keys)).
+After you revoke a phone, set a new `genui` key: the phone's browser had the old one.
 
 ## Privacy and cost
 

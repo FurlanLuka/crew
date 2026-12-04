@@ -470,7 +470,7 @@ until it restarts.
   or reported missing. `crew server keys` lists all three after Soniox's (`--json` marks them
   `optional`), so Settings → Keys shows each set or not set; Voice OS reads `anthropic` from its
   file only (no env name in `keyEnv`). The genui keys come from the dashboard at
-  `https://platform.voiceos.lukafurlan.com` (an account and a key per client origin).
+  `https://platform.voiceos.lukafurlan.com` (an account and one key whose allowed origins list every address the page is opened from).
   `config.ts` `Keys` is `{ soniox, genui, genuiAnnounce, anthropic }`, watched by `key-watcher.ts`.
   The page asks for Soniox's, `crew server keys set` takes any on stdin, and `crew server start` at
   a tty asks for Soniox's when it is missing; Soniox's and Anthropic's are checked (`CheckKey`:

@@ -23,8 +23,8 @@ machines`, `voice _restart`, the dev-push handoff) keeps the `voice` spelling on
 crew on the other end knows only that one.
 
 The session server (hosted at `https://api.voiceos.lukafurlan.com`, `VOICEOS_GENUI_URL` to point
-elsewhere; keys from the dashboard at `https://platform.voiceos.lukafurlan.com`, an account and a key
-per origin) listens and speaks for the tab. Sessions open their messages with `<spoken>` tags; each
+elsewhere; keys from the dashboard at `https://platform.voiceos.lukafurlan.com`, an account and one key
+whose allowed origins list every address the page is opened from) listens and speaks for the tab. Sessions open their messages with `<spoken>` tags; each
 finished turn goes through the narrator in `src/announce/` and, when it has a line, is posted to the
 tab's gen-ui session as news (`src/genui/`): a toast whose Open brings that session up. The
 narrator words it with Claude Haiku on the `anthropic` key; nothing is worded while it cannot be

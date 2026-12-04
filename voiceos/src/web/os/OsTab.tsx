@@ -95,7 +95,7 @@ const isTyping = (target: EventTarget | null): boolean =>
 	target instanceof HTMLElement &&
 	(target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable);
 
-// Where the generative-ui keys come from: an account there, and a key per page origin.
+// Where the generative-ui keys come from: an account there, and one key allowing each page origin.
 const KEYS_DASHBOARD = 'https://platform.voiceos.lukafurlan.com';
 
 const NoKeyCard = () => (
@@ -106,7 +106,7 @@ const NoKeyCard = () => (
 				<a href={KEYS_DASHBOARD} target="_blank" rel="noreferrer">
 					{KEYS_DASHBOARD.replace('https://', '')}
 				</a>{' '}
-				and a key for this page's address, then add it in Settings → Keys, or on this Mac:
+				and a key that allows this page's address, then add it in Settings → Keys, or on this Mac:
 			</p>
 			<pre>
 				<code>pbpaste | crew server keys set genui</code>

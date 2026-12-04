@@ -67,7 +67,8 @@ const OPTIONAL_KEYS: KeyInfo[] = [
 	},
 ];
 
-// Where the generative-ui keys are made: an account there, and a key per page address.
+// Where the generative-ui keys are made: an account there, and one key whose allowed origins list
+// every address the page is opened from.
 const GENUI_DASHBOARD = 'https://platform.voiceos.lukafurlan.com';
 
 const MACHINE_WORDS: Record<MachineStatus, string> = {
@@ -513,7 +514,8 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 						<a href={GENUI_DASHBOARD} target="_blank" rel="noreferrer">
 							{GENUI_DASHBOARD.replace('https://', '')}
 						</a>
-						: an account there, and a key for this page's address.
+						: an account there, and a key that allows every address you open this page from (add
+						your phone's Tailscale or proxy address to its allowed origins too).
 					</p>
 				</div>
 				<DiscordSection />

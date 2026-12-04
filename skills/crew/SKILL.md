@@ -619,8 +619,8 @@ server keys` lists it (`<name>\t<set (file|env)|missing>\t<path>`, never a value
 server keys set <soniox|anthropic|genui|genui-announce>` reads one from stdin. The Voice OS tab
 runs through a generative-ui session server (`VOICEOS_GENUI_URL`, else the hosted
 `https://api.voiceos.lukafurlan.com`; keys from the dashboard at
-`https://platform.voiceos.lukafurlan.com`, an account and a key per origin the page is opened
-from): `genui` is its browser key (handed to the page; the server ties each session to the page's
+`https://platform.voiceos.lukafurlan.com`, an account and one key whose allowed origins list
+every address the page is opened from): `genui` is its browser key (handed to the page; the server ties each session to the page's
 origin — set a new one after revoking a phone) and `genui-announce` the server-only key crew's
 server posts session news with, to the last browser that opened the tab. `anthropic` words that
 news with Claude Haiku (without it only a session's questions are news). All three are listed
