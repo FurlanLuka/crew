@@ -534,6 +534,8 @@ export const apiEventSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('session_added'), ref: z.string() }),
 	z.object({ type: z.literal('session_removed'), ref: z.string() }),
 	z.object({ type: z.literal('session_changed'), ref: z.string() }),
+	// Only its conversation changed (a reply streaming in, a line added): refetch that alone.
+	z.object({ type: z.literal('session_streamed'), ref: z.string() }),
 	z.object({ type: z.literal('ask_opened'), askId: z.string(), ref: z.string() }),
 	z.object({ type: z.literal('ask_answered'), askId: z.string(), ref: z.string() }),
 	z.object({ type: z.literal('denial_opened'), denialId: z.string(), ref: z.string() }),

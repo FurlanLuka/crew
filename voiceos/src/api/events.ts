@@ -18,27 +18,40 @@ const isSessionAroundChanged = (prev: State, next: State, ref: string): boolean 
 	prev.attachments[ref] !== next.attachments[ref] ||
 	prev.active.includes(ref) !== next.active.includes(ref);
 
+// What only the conversation is: a reply streaming in (its draft) or a line added (its stream). A
+// change to these alone is session_streamed, so a client refetches the conversation, not the rest.
+const STREAM_FIELDS = new Set<keyof Session>(['draft', 'stream']);
+
+type SessionChange = 'none' | 'streamed' | 'changed';
+
 // Every worktree listing rebuilds each session with the same facts: field by field, so a poll is not
 // a change. The stream is compared by identity alone: it is the big field, and replaced only when
 // an item comes.
-const isSessionChanged = (before: Session, after: Session): boolean => {
+const readSessionChange = (before: Session, after: Session): SessionChange => {
 	if (before === after) {
-		return false;
+		return 'none';
 	}
 
 	const fields = new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof Session>;
+	let change: SessionChange = 'none';
 
 	for (const field of fields) {
 		if (before[field] === after[field]) {
 			continue;
 		}
 
-		if (field === 'stream' || JSON.stringify(before[field]) !== JSON.stringify(after[field])) {
-			return true;
+		if (field !== 'stream' && JSON.stringify(before[field]) === JSON.stringify(after[field])) {
+			continue;
 		}
+
+		if (!STREAM_FIELDS.has(field)) {
+			return 'changed';
+		}
+
+		change = 'streamed';
 	}
 
-	return false;
+	return change;
 };
 
 const diffSessions = (prev: State, next: State, events: ApiEvent[]): void => {
@@ -50,11 +63,14 @@ const diffSessions = (prev: State, next: State, events: ApiEvent[]): void => {
 			events.push({ type: 'session_added', ref });
 		} else if (before && !after) {
 			events.push({ type: 'session_removed', ref });
-		} else if (
-			(before && after && isSessionChanged(before, after)) ||
-			isSessionAroundChanged(prev, next, ref)
-		) {
-			events.push({ type: 'session_changed', ref });
+		} else if (before && after) {
+			const change = isSessionAroundChanged(prev, next, ref)
+				? 'changed'
+				: readSessionChange(before, after);
+
+			if (change !== 'none') {
+				events.push({ type: change === 'changed' ? 'session_changed' : 'session_streamed', ref });
+			}
 		}
 	}
 };
@@ -190,14 +206,18 @@ const diffMachines = (prev: State, next: State, events: ApiEvent[]): void => {
 
 const eventKey = (event: ApiEvent): string => JSON.stringify(event);
 
-// Each event once, in the order first seen.
+// Each event once, in the order first seen. A session changed is refetched whole, so its streamed
+// event in the same batch says nothing more.
 export const dedupeEvents = (events: ApiEvent[]): ApiEvent[] => {
 	const seen = new Set<string>();
+	const changed = new Set(
+		events.flatMap((event) => (event.type === 'session_changed' ? [event.ref] : [])),
+	);
 
 	return events.filter((event) => {
 		const key = eventKey(event);
 
-		if (seen.has(key)) {
+		if (seen.has(key) || (event.type === 'session_streamed' && changed.has(event.ref))) {
 			return false;
 		}
 
