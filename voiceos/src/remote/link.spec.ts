@@ -1159,7 +1159,7 @@ describe('sessions asking sessions across the link', () => {
 
 		expect(both.delivered[0]?.toRef).toBe(ASKER);
 		expect(readFileSync(path, 'utf8')).toBe('STRIPE_KEY=sk_live_never_in_state\n');
-		expect(last).toMatchObject({ kind: 'user', from: 'Chat' });
+		expect(last).toMatchObject({ kind: 'user', from: 'Voice OS' });
 		expect(
 			both.main.store.state.sessions[ASKER]?.stream.find((item) => item.kind === 'session_ask'),
 		).toMatchObject({ status: 'answered', answer: path });
