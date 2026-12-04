@@ -10,11 +10,12 @@ great until you become the bottleneck, clicking through terminals to see who's s
 on one page, and it doesn't care where the work runs: your laptop, a big VM, the box under your
 desk.
 
-crew is two things that ship together. **Voice OS** is the page, called Chat on the page itself:
-one Claude Code session per piece of work, on this machine or any other you can SSH into. You type to
-them, or dictate into the box. The spoken side (a router, spoken replies, listening modes) is gone
-for now while it moves to a new front end; dictation stayed. **crew** is the command line underneath
-that gives each of those sessions its own copy of your stack, with its dev servers running.
+crew is two things that ship together. **crew's page** holds one Claude Code session per piece of
+work, on this machine or any other you can SSH into. In **Chat** you type to them, or dictate into
+the box. In **Voice OS** you talk to them, or click: say "show the dev servers" or "allow" and it
+happens, on a hosted generative-ui session server with keys of its own. Chat works without those
+keys. **crew** is the command line underneath that gives each of those sessions its own copy of your
+stack, with its dev servers running.
 
 [Try it](#try-it) · [Every machine](#every-machine-one-page) · [What it's like](#what-its-like-to-use) ·
 [Where it stands](#where-it-stands) · [Guides](#learn-more) · [Releases](https://github.com/FurlanLuka/crew/releases) · [Website](https://getcrew.sh)
@@ -49,7 +50,7 @@ Discord.
 
 ![Home: store/wrk1 asking about the order emails first with Answer, store/main running on This Mac and on Build box, store/wrk2 waiting while Lab box is out of reach, and a card for each machine](docs/images/voice-os/active.png)
 
-[Other machines](docs/guides/voice-os.md#other-machines) has the details, and
+[Other machines](docs/guides/chat.md#other-machines) has the details, and
 [the remote machine tutorial](docs/tutorials/3-remote-machine.md) sets one up from nothing. When you want to
 move your whole setup somewhere new, **Export** saves it to a file and **Import** on the other
 machine walks you through bringing it in.
@@ -74,8 +75,9 @@ plain Claude conversation in any folder when the work isn't in a repo at all. Aw
 the page works on your phone as an app, and sessions can post screenshots and summaries to your
 Discord when you ask them.
 
-The [Voice OS guide](docs/guides/voice-os.md) has the full walkthrough, and the
-[commands page](docs/guides/voice-os-commands.md) lists the page's own `/` commands.
+The [Chat guide](docs/guides/chat.md) has the full walkthrough, the [Voice OS guide](docs/guides/voice-os.md)
+covers speaking to the same sessions, and the [commands page](docs/guides/voice-os-commands.md) lists
+Chat's own `/` commands and what Voice OS understands.
 
 ## Setting things up
 
@@ -125,11 +127,11 @@ Claude Code also gets a plugin with a reference skill, a `crew` agent and guided
 ## Where it stands
 
 I build crew with crew, every day. A lot of this repo's pull requests, including the one with this
-README, came from sessions I was working with in Voice OS. It's young and it moves fast, with new
+README, came from sessions I was working with on crew's page. It's young and it moves fast, with new
 releases often, so expect things to change and tell me when they break.
 
 What it does today is what you see above, on macOS and Linux, with Claude Code as the agent. The
-command line works with any agent that has a shell, but Voice OS drives Claude Code sessions
+command line works with any agent that has a shell, but crew's page drives Claude Code sessions
 only. Every change goes through around 3,000 unit tests, 200 browser tests against the real page, and
 crew's own Go tests before it merges, and the [release notes](https://github.com/FurlanLuka/crew/releases)
 say what changed and why. If something's missing for the way you work, [open an issue](https://github.com/FurlanLuka/crew/issues).
@@ -138,24 +140,30 @@ say what changed and why. If something's missing for the way you work, [open an 
 
 crew runs on macOS and Linux and needs git and tmux. If you're missing something, `crew doctor`
 tells you and `crew doctor --install` installs it for you (Homebrew or `xcode-select` on a Mac,
-apt-get, dnf or pacman on Linux). Voice OS's Linux builds need glibc, so on Alpine and other musl
-systems crew works but Voice OS doesn't. Every session runs on your own
+apt-get, dnf or pacman on Linux). The server's Linux builds need glibc, so on Alpine and other musl
+systems the command line works but the page doesn't. Every session runs on your own
 [Claude Code](https://code.claude.com/docs) login, and `crew doctor --install` can set that up too.
 
-Dictation needs one API key, [Soniox](https://soniox.com)'s, billed by audio time while you dictate
-([pricing](https://soniox.com/pricing)); everything else works without it. It is checked before it's
-saved and kept on your machine, readable only by you.
+Chat needs one API key, [Soniox](https://soniox.com)'s, for dictation, billed by audio time while you
+dictate ([pricing](https://soniox.com/pricing)); everything else works without it. In Chat your voice
+goes only to Soniox while you dictate, to become text, and the page makes no Anthropic calls of its
+own. The sessions talk to Anthropic through Claude Code like they always do.
 
-Your voice goes to Soniox while you dictate, to become text. The sessions talk to Anthropic through
-Claude Code like they always do. Everything else stays on your machine: the key, your notes and the
-log. Voice OS never keeps recordings of your voice.
+The Voice OS tab is optional and takes its own keys: `genui` and `genui-announce` from
+[its dashboard](https://platform.voiceos.lukafurlan.com), and an Anthropic API key that words its
+news with Claude Haiku. Using it sends your voice, your dictation and what its cards show (session
+labels, task titles, branches, the messages you dictate) to the hosted session server, and the end
+of each finished turn to Anthropic to become news. Leave its keys unset and none of that happens.
+
+The keys are kept on your machine, readable only by you, and so are your notes and the log. Nothing
+keeps recordings of your voice.
 
 ## Learn more
 
 The tutorials go in order, all with the same two repos, a React store front and a Python API:
 
 1. [Install and your first workstream](docs/tutorials/1-install-and-first-worktree.md): from nothing to the store running twice, side by side
-2. [Working with Voice OS](docs/tutorials/2-voice-os.md): writing to your sessions, answering them, fixing a bug
+2. [Working in Chat](docs/tutorials/2-chat.md): writing to your sessions, answering them, fixing a bug
 3. [A remote machine](docs/tutorials/3-remote-machine.md): a VM over SSH, its sessions next to yours
 4. [From anywhere](docs/tutorials/4-from-anywhere.md): another computer, your phone, Discord
 5. [Everyday work and keeping things tidy](docs/tutorials/5-everyday-and-maintenance.md)
@@ -163,14 +171,15 @@ The tutorials go in order, all with the same two repos, a React store front and 
 And the references:
 
 - [Set up](docs/guides/setup.md): the page for repos, workstreams and machines
-- [Voice OS](docs/guides/voice-os.md): everything Voice OS does, in detail
-- [Voice OS commands](docs/guides/voice-os-commands.md): the page's `/` commands, and where each action is
+- [Chat](docs/guides/chat.md): everything Chat does, in detail
+- [Voice OS](docs/guides/voice-os.md): the tab you speak to, its keys and what it sends where
+- [Chat and Voice OS commands](docs/guides/voice-os-commands.md): Chat's `/` commands, where each action is, and what Voice OS understands
 - [How crew works](docs/concepts.md): repos, workstreams, tasks, bindings, checks, failures, other devices, moving machines
 - [Commands](docs/commands.md): every command and its output
-- [Voice OS internals](voiceos/README.md): how it is built, keys, development
+- [crew's server internals](voiceos/README.md): how it is built, keys, development
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
-`crew update` keeps crew and Voice OS on the latest release (`crew update --check` only asks). A
+`crew update` keeps crew and its server on the latest release (`crew update --check` only asks). A
 running server keeps its version until `crew server restart`. Each update keeps the binaries it
 replaces under `~/.crew/bin/previous/`.
 

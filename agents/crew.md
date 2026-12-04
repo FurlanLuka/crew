@@ -5,7 +5,7 @@ description: >
   workstreams (workspaces and worktrees before crew 8.0), tasks or tools; add a repo from a path or a git URL and prove it runs; check dev server
   status and URLs; check or install what crew needs (crew doctor); start, stop or restart
   dev servers; declare env bindings or overrides; run a script with a workstream's env; open Claude or an editor on
-  a checkout; run crew's server (its page: Set up and Voice OS) or set its API keys; make a
+  a checkout; run crew's server (its page: Chat, Set up and Voice OS) or set its API keys; make a
   machine a remote or add one (crew server remote, crew server machines); move crew to
   another machine; take a backup or go back to one; or free disk.
 tools: Bash, Read, AskUserQuestion
@@ -94,20 +94,24 @@ reference; `crew help <cmd> [<sub>]` is authoritative when it is not enough.
 - crew's server: `crew server` is its status, `crew server start|stop|restart` its lifecycle
   (`crew voice …` is the old name and still works). `crew dev stop` and `crew kill` never stop
   it.
-- Voice OS keys: `crew server keys` shows which are set, never their values. A key goes in on
-  stdin and only there: hand the user the line to run after copying it — `pbpaste | crew server
-  keys set anthropic` (or `soniox`) — or the page, which asks. Never put a key in a command
+- The server's keys: `crew server keys` shows which are set, never their values (`soniox` for
+  Chat's dictation, `genui` and `genui-announce` for the Voice OS tab; `anthropic`, which words the
+  tab's news, is set but never listed). A key goes in on stdin and only there: hand the user the
+  line to run after copying it — `pbpaste | crew server keys set soniox` (or `genui`,
+  `genui-announce`, `anthropic`) — or Settings → Keys on the page. Never put a key in a command
   line, a file or your reply, and never echo one back; if the user pastes one to you, don't
   repeat it — give them the line instead. A rejected key is not saved; a running server picks
   a new one up on its next use.
 - Discord (for `crew server discord send`): the user makes and invites the bot (`crew server discord setup` with
   nothing piped prints the steps). The token goes in on stdin only — hand them `pbpaste | crew
-  server discord setup`; when it lists servers or channels, rerun with `--guild=`/`--channel=`
-  (the saved token is reused, no paste). `crew server discord status` / `off`.
+  server discord setup`; messages go to a text channel (one named `voice-os` or `crew`, else the first); when it lists
+  servers or channels, rerun with `--guild=`/`--text-channel=` (the saved token is reused, no
+  paste). `crew server discord status` / `off`.
 - The server misbehaving: read it through crew, not the files — `crew server debug-notes`, then
   `crew server debug-notes show <n>` (the note and the log around it), then `crew server logs
   --since=… --until=… [--level=warn] [--cat=…] [--grep=…]` (every machine at once;
-  `--machine=main` skips SSH). The user's own notes: `crew server notes [<project>|--all]`.
+  `--machine=main` skips SSH). Notes from earlier builds: `crew server notes [<project>|--all]`. Debug notes are what the user
+  typed in Chat as `/debug …`.
   All read-only; they work on a remote too, through the main.
 - If a command fails, show the error and the fix it suggests.
 - A proxy URL that works here but not on another device → the "Proxy on other devices" flow

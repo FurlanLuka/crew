@@ -1,7 +1,7 @@
 # Voice OS
 
-crew's server and its web page. The page is now called Chat: the code, the binary and the docs keep
-the name Voice OS. Home leads to three tabs. **Chat** is the web cockpit that runs a Claude Code
+crew's server and its web page. The code, the binary and this folder keep the name Voice OS; on the
+page, Voice OS is only the third tab. Home leads to three tabs. **Chat** is the web cockpit that runs a Claude Code
 session for each workstream (its main session) and each task through the
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), streams their output to the browser,
 and lets you type or dictate to them and answer their permissions and questions. **Set up**
@@ -23,15 +23,15 @@ machines`, `voice _restart`, the dev-push handoff) keeps the `voice` spelling on
 crew on the other end knows only that one.
 
 The session server (hosted at `https://api.voiceos.lukafurlan.com`, `VOICEOS_GENUI_URL` to point
-elsewhere) listens and speaks for the tab. Sessions open their messages with `<spoken>` tags; each
+elsewhere; keys from the dashboard at `https://platform.voiceos.lukafurlan.com`, an account and a key
+per origin) listens and speaks for the tab. Sessions open their messages with `<spoken>` tags; each
 finished turn goes through the narrator in `src/announce/` and, when it has a line, is posted to the
-tab's gen-ui session as news (`src/genui/`): a toast whose Open brings that session up. Nothing is
-worded while it cannot be posted (a key missing, no session id, or one already gone). There is one
-news target: the session id the last browser posted. The status recap and the worded follow-ups
-are still called by nothing.
+tab's gen-ui session as news (`src/genui/`): a toast whose Open brings that session up. The
+narrator words it with Claude Haiku on the `anthropic` key; nothing is worded while it cannot be
+posted (a key missing, no session id, or one already gone). There is one news target: the session id the last browser posted.
 
-**Using Voice OS?** Read the [Voice OS guide](../docs/guides/voice-os.md). This README is for working
-on Voice OS itself. [CONTRIBUTING.md](../CONTRIBUTING.md) covers the repository-wide rules.
+**Using it?** Read [the Chat guide](../docs/guides/chat.md) and [the Voice OS guide](../docs/guides/voice-os.md).
+This README is for working on crew's server itself. [CONTRIBUTING.md](../CONTRIBUTING.md) covers the repository-wide rules.
 
 ## Run it
 
@@ -43,9 +43,13 @@ The download matches your crew version and `crew update` keeps it current. To ru
 build instead:
 
 ```bash
-cd voiceos && bun install && bun run install-dev
+cd voiceos && GITHUB_TOKEN=$(gh auth token) bun install && bun run install-dev
 crew server restart
 ```
+
+The Voice OS tab's `@furlanluka/gen-ui-*` packages come from GitHub Packages, so `bun install`
+needs a token that can read them: `GITHUB_TOKEN=$(gh auth token) bun install`, with a `gh` login
+that has the `read:packages` scope (`gh auth refresh -s read:packages` adds it).
 
 `install-dev` compiles into `~/.crew/bin/voiceos` (or `$CREW_VOICEOS_BIN`) and removes the
 `.version` stamp, so the next `crew update` replaces it with the release.
@@ -86,9 +90,11 @@ it (and the other keys) removed from their environment (`sessions/worker.ts`, `b
 | `~/.config/crew-voiceos/discord.key` | optional: the Discord bot that `crew server discord send` posts with (crew's Go code, not Voice OS) |
 
 Only the Soniox key is asked for or reported missing (`config.ts`, `findMissingKeys`; crew's
-`KeyNames`; the others are crew's `OptionalKeyNames`, listed as optional; Anthropic's is checked, the genui ones saved as given); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
+`KeyNames`; the others are crew's `OptionalKeyNames`: the genui two are listed as optional,
+`anthropic` is taken by `set` and Settings → Keys but never listed; Anthropic's is checked, the genui
+ones saved as given); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
 and `crew server start` asks at a terminal. Both check the key with its service
-(`crew/internal/voice/keys.go`). `crew server keys` lists them, and `crew server keys set
+(`crew/internal/voice/keys.go`). `crew server keys` lists Soniox's and the genui two, and `crew server keys set
 <soniox|anthropic|genui|genui-announce>` reads one from stdin. A running server
 watches the keys folder (`src/key-watcher.ts`), so a new key reaches the next dictation and the
 page's missing list without a restart. Voice OS's own lookup (`src/config.ts`, `loadKeys`), in
@@ -140,7 +146,7 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
 | `src/router/` | `router.ts` (`routeTyped`): typed text goes to the session on screen, and nowhere else. `state/refs.ts` matches a written name to sessions (`findRefsByName`, used by sessions asking sessions, and `normalizeName` for the developer's own names). |
 | `src/sessions/` | One Agent SDK session per workstream's main session and per running task (`worker.ts`), started, resumed and stopped by `manager.ts`, with session ids kept in `registry.ts`. `events.ts` maps SDK messages to observations, `permissions.ts` bridges `canUseTool` to the page, `side-answer.ts` runs asides, `history.ts` rebuilds streams from Claude Code's transcripts at boot, `media.ts` stores images, `doc-links.ts` finds docs, `setup-session.ts` defines the setup session, `task-run.ts` what makes a task's session different (Claude Code's worktree hooks, its guard, the fork's `/compact`), `task-shell.ts` the commands it refuses (`refuseInTask`), `task-edits.ts` the file edits it refuses outside its folder (`refuseEdit`), `session-ask-tools.ts` the `voiceos` MCP server every session gets, and `voice-context.ts` holds the orientation every session gets. |
 | `src/speech/` | Dictation only: `voice-in.ts` (a press per tab, its words back to that tab), `stt.ts` (Soniox speech-to-text over a WebSocket), `tokens.ts` (the transcript and the context terms) and `wav.ts` (the debug recordings). |
-| `src/announce/` | Parked, called by nothing: the narrator, the status recap and the worded follow-ups behind one interface, `createAnnouncer({ apiKey })` → `announce(event)`, a session event in and `{ text, priority } \| null` out. It imports nothing from the reducer, the store or the sessions. The narrator eval runs against it. |
+| `src/announce/` | The narrator, which words a finished turn as the Voice OS tab's news with Claude Haiku: `createAnnouncer({ apiKey })` → `announce(event)`, a `turn_ended` event in and `{ text, priority } \| null` out, called by `src/genui/announce-feed.ts`. It imports nothing from the reducer, the store or the sessions. The narrator eval runs against it. |
 | `src/memory/` | Files that outlive a restart: `view.ts`, `active.ts`, `names.ts`, `groups.ts`, `modes.ts`, `hands.ts`, `onboarded.ts`, `debug-notes.ts`, `upgrade-notice.ts` (the 8.0 notice, shown once, with its line that voice is gone). Writes go through `json-file.ts` (atomic). |
 | `src/dev/` | Dev servers through crew: `servers.ts` and `watch.ts` (crash detection, the fix offer; a crew command that failed becomes a notice on the session). |
 | `src/crew/` | `adapter.ts`: Voice OS's own calls into the crew CLI (`ls worktrees` with `ls workstreams` and `task ls --all` for each workstream's folder and tasks, `tool ls`, `ls chats`, `show`, `dev …`, `fix --print`) and `spawnRunner` (stdin, a timeout that kills). `task-effects.ts` runs the reducer's task and tool commands on the workstream's machine. `commands.ts`: Set up's `SetupCommand` union (zod, browser-safe), the pure `toCrewArgv`, per-variant traits (timeout, local-only, detached, json); `test/fixtures/shared/setup-argv.json` is one sample per variant, walked through crew's help tree by a Go test. `api.ts`: `POST /api/crew` (`checkRequest`, validation, status codes) and `createSetupRunner` (here, detached, or over a machine's link). |
@@ -430,7 +436,7 @@ Everything is under `~/.crew/voiceos/` (`src/config.ts`, `resolvePaths`):
 ## Develop and test
 
 ```bash
-bun install
+GITHUB_TOKEN=$(gh auth token) bun install   # needs read:packages, see Run it
 bun run check                      # biome + eslint
 bun run typecheck                  # native TypeScript (tsgo)
 bunx tsc --noEmit                  # classic tsc
@@ -457,7 +463,7 @@ run bills your Anthropic key, so work with `--only` and run the full suite once 
 
 ```bash
 bun evals/run.ts narrator --only=<id>,<id>     # just the cases your change touches: no scores, no baseline
-bun evals/run.ts all                           # the narrator (Sonnet); fails below floors or baseline
+bun evals/run.ts all                           # the narrator (Haiku, judged by Sonnet); fails below floors or baseline
 bun evals/run.ts all --update-baseline         # after an intended change, full run only
 ```
 
