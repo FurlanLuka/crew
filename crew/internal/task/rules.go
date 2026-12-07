@@ -133,16 +133,16 @@ func Reopen(t *Task, now time.Time) error {
 }
 
 // BranchesToDelete is the repos whose task branch goes when the task closes:
-// all of them, unless the task was handed to the main session — then only
-// those already merged into the main checkout, so handed work is never lost.
-// merged is keyed by repo. Pure.
+// only those merged (task.Merged: in the main checkout, or no work of its
+// own), so a task's work is never lost, handed or not. merged is keyed by
+// repo. Pure.
 func BranchesToDelete(t Task, merged map[string]bool) []string {
 	if t.Scratch == nil {
 		return nil
 	}
 	var out []string
 	for _, repo := range t.Scratch.Repos {
-		if t.Handed == nil || merged[repo] {
+		if merged[repo] {
 			out = append(out, repo)
 		}
 	}

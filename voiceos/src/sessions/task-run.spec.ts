@@ -12,7 +12,8 @@ describe('buildTaskOrientation', () => {
 		expect(text).not.toContain('EnterWorktree');
 		expect(text).toContain('the folder you start in');
 		expect(text).toContain('task/a1b2c3');
-		expect(text).toContain('hand_over');
+		expect(text).toContain('Call hand_over only when the developer asks you to');
+		expect(text).not.toContain('set_status done and hand_over');
 	});
 
 	it('a repo-less workstream → its folder', () => {

@@ -137,13 +137,12 @@ func TestTaskWorkdir_FolderWorkstream(t *testing.T) {
 }
 
 // Close: the copy goes, each branch by the rule, and nothing is left on
-// disk for a task that was never handed.
+// disk for a task with no work of its own.
 func TestCloseTask_CleansUp(t *testing.T) {
 	main, _ := taskStream(t)
 
-	plain := addTask(t, main, "never handed")
+	plain := addTask(t, main, "no work")
 	path, _ := TaskWorkdir(plain)
-	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "work")
 	res, err := CloseTask(plain)
 	if err != nil {
 		t.Fatal(err)
@@ -370,32 +369,101 @@ func TestRunningTask_RefusesCloseAndRemoval(t *testing.T) {
 	_ = main
 }
 
-// Removing a workstream keeps a handed task's unmerged branch.
-func TestRemoveWorktree_KeepsHandedWork(t *testing.T) {
+// Removing a workstream keeps a task's unmerged branch.
+func TestRemoveWorktree_KeepsUnmergedWork(t *testing.T) {
 	main, other := taskStream(t)
 	tr := addTask(t, other, "x")
 	path, _ := TaskWorkdir(tr)
-	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "handed work")
-	HandTask(tr)
+	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "work")
 	tk, _ := ShowTask(tr)
 	if err := RemoveWorktree("ws", "other"); err != nil {
 		t.Fatal(err)
 	}
 	if !branchIn(WorktreePath(main, "api"), "task/"+tk.ID) {
-		t.Error("handed, unmerged work was deleted with its workstream")
+		t.Error("unmerged work was deleted with its workstream")
 	}
 }
 
-// An unhanded branch with work goes on close, and the output says how much.
-func TestCloseTask_CountsWhatItDeletes(t *testing.T) {
+// A branch with work that was never handed is kept on close; the one with
+// no work of its own goes.
+func TestCloseTask_KeepsUnhandedWork(t *testing.T) {
 	main, _ := taskStream(t)
 	tr := addTask(t, main, "x")
 	path, _ := TaskWorkdir(tr)
 	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "one")
-	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "two")
 	res, _ := CloseTask(tr)
-	if len(res.Deleted) != 2 || !strings.Contains(res.Deleted[0], "2 commits not in the main checkout") || strings.Contains(res.Deleted[1], "commit") {
-		t.Errorf("deleted = %v", res.Deleted)
+	if !branchIn(WorktreePath(main, "api"), "task/"+res.Task.ID) {
+		t.Error("unhanded, unmerged work was deleted")
+	}
+	if strings.Join(res.Kept, ",") != "api: task/"+res.Task.ID || len(res.Deleted) != 1 || !strings.HasPrefix(res.Deleted[0], "web: ") {
+		t.Errorf("kept = %v, deleted = %v", res.Kept, res.Deleted)
+	}
+}
+
+// A branch with no work of its own goes on close even after the main
+// checkout moved to a branch that doesn't hold where the task started.
+func TestCloseTask_DeletesEmptyBranchAfterCheckoutMoved(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	if _, err := TaskWorkdir(tr); err != nil {
+		t.Fatal(err)
+	}
+	api := WorktreePath(main, "api")
+	gitIn(t, api, "checkout", "-q", "--orphan", "elsewhere")
+	gitIn(t, api, "commit", "-q", "--allow-empty", "-m", "unrelated")
+	res, err := CloseTask(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if branchIn(api, "task/"+res.Task.ID) || len(res.Kept) != 0 || len(res.Deleted) != 2 {
+		t.Errorf("kept = %v, deleted = %v", res.Kept, res.Deleted)
+	}
+}
+
+// Work on a task's branch is kept on close after the main checkout moved
+// off where the task started.
+func TestCloseTask_KeepsWorkAfterCheckoutMoved(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	path, err := TaskWorkdir(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, filepath.Join(path, "api"), "commit", "-q", "--allow-empty", "-m", "work")
+	api := WorktreePath(main, "api")
+	gitIn(t, api, "checkout", "-q", "--orphan", "elsewhere")
+	gitIn(t, api, "commit", "-q", "--allow-empty", "-m", "unrelated")
+	res, err := CloseTask(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !branchIn(api, "task/"+res.Task.ID) || strings.Join(res.Kept, ",") != "api: task/"+res.Task.ID {
+		t.Errorf("kept = %v, deleted = %v", res.Kept, res.Deleted)
+	}
+}
+
+// A copy made again onto branches already there (WorktreeRemove, then
+// Create) keeps the bases the first recorded: it cannot read them again.
+func TestTaskWorkdir_KeepsBasesOnRerun(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	path, err := TaskWorkdir(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _ := ShowTask(tr)
+	if len(first.Scratch.Bases) != 2 {
+		t.Fatalf("bases = %v", first.Scratch.Bases)
+	}
+	if err := DropTaskScratch(tr, path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := TaskWorkdir(tr); err != nil {
+		t.Fatal(err)
+	}
+	again, _ := ShowTask(tr)
+	if again.Scratch.Bases["api"] != first.Scratch.Bases["api"] || len(again.Scratch.Bases) != 2 {
+		t.Errorf("bases = %v, want %v", again.Scratch.Bases, first.Scratch.Bases)
 	}
 }
 

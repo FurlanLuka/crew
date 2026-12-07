@@ -515,7 +515,7 @@ func formatClosed(tr workspace.TaskRef, res workspace.ClosedTask) string {
 			fmt.Fprintf(&b, "  branch kept: %s\n", br)
 			continue
 		}
-		fmt.Fprintf(&b, "  branch kept (handed, not merged yet): %s\n", br)
+		fmt.Fprintf(&b, "  branch kept (not merged yet): %s\n", br)
 	}
 	switch {
 	case res.Reported != "":

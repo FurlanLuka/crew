@@ -280,6 +280,18 @@ func TaskWorkdir(tr TaskRef) (string, error) {
 		if err != nil {
 			return err
 		}
+		// A rerun finds the branches already made: their bases are the
+		// first run's.
+		if t.Scratch != nil {
+			for repo, base := range t.Scratch.Bases {
+				if _, ok := sc.Bases[repo]; !ok {
+					if sc.Bases == nil {
+						sc.Bases = map[string]string{}
+					}
+					sc.Bases[repo] = base
+				}
+			}
+		}
 		t.Scratch, path = &sc, sc.Path
 		debug.Log("task", "%s scratch at %s", tr, sc.Path)
 		return nil
@@ -322,13 +334,6 @@ func samePath(a, b string) bool {
 	return resolve(a) == resolve(b)
 }
 
-func plural(n int, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	return fmt.Sprintf("%d %ss", n, word)
-}
-
 // ClosedTask is what closing a task did.
 type ClosedTask struct {
 	Task     task.Task `json:"task"`
@@ -339,8 +344,8 @@ type ClosedTask struct {
 	Undelivered string `json:"undelivered,omitempty"`
 }
 
-// CloseTask finishes a task: its copy trashed, its branches deleted unless
-// handed and not yet merged, and its report delivered when the sender's
+// CloseTask finishes a task: its copy trashed, each branch deleted unless it
+// holds work not merged yet (handed or not), and its report delivered when the sender's
 // workstream is on this machine (else left pending for Voice OS).
 func CloseTask(tr TaskRef) (ClosedTask, error) {
 	repos, _, err := taskRepos(tr.Ref)
@@ -498,11 +503,9 @@ func closeScratch(t *task.Task, repos []task.RepoCheckout, out *ClosedTask) {
 	t.Scratch.Path = ""
 	checkout := map[string]string{}
 	merged := map[string]bool{}
-	ahead := map[string]int{}
 	for _, r := range repos {
 		checkout[r.Name] = r.Checkout
-		merged[r.Name] = task.Merged(r.Checkout, t.Scratch.Branch)
-		ahead[r.Name] = task.Ahead(r.Checkout, t.Scratch.Branch)
+		merged[r.Name] = task.Merged(r.Checkout, t.Scratch.Branch, t.Scratch.Bases[r.Name])
 	}
 	deleted := map[string]bool{}
 	failed := map[string]bool{}
@@ -515,11 +518,7 @@ func closeScratch(t *task.Task, repos []task.RepoCheckout, out *ClosedTask) {
 			failed[repo] = true
 			continue
 		}
-		line := repo + ": " + t.Scratch.Branch
-		if n := ahead[repo]; n > 0 {
-			line += fmt.Sprintf(" (%s not in the main checkout, still in the reflog)", plural(n, "commit"))
-		}
-		out.Deleted = append(out.Deleted, line)
+		out.Deleted = append(out.Deleted, repo+": "+t.Scratch.Branch)
 		deleted[repo] = true
 	}
 	for _, repo := range t.Scratch.Repos {

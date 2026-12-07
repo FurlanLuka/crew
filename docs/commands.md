@@ -1185,7 +1185,7 @@ crew task stop store-front/main#3 --idle
 
 ### `crew task hand`
 
-Hand the task's work to the main session: prints what it is told (the status block and the task branch per repo). A handed task's branches survive its close until merged.
+Hand the task's work to the main session: prints what it is told (the status block and the task branch per repo).
 
 ```
 crew task hand <ref>#<n>
@@ -1199,7 +1199,7 @@ crew task hand store-front/main#3
 
 ### `crew task close`
 
-Finish a task (refused while it runs or Chat has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless handed and not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.
+Finish a task (refused while it runs or Chat has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless it is not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.
 
 ```
 crew task close <ref>#<n>

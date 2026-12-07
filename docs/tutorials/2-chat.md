@@ -163,8 +163,9 @@ note until you start it, numbered in its workstream: this one is `store/main#1`,
 
 Open it and write to it to start it. An agent works on it in its own scratch copy of the workstream's
 repos, a git worktree of each on a branch of its own, with no install and no ports: servers stay
-with the main session. When it's done it hands its work over to `store/main`, and closing the task
-trashes the copy and deletes its branch, keeping a handed one until it's merged. A task opened from
+with the main session. When it's done it says so in its status, and hands its work over to
+`store/main` when you ask it to. Closing the task trashes the copy and deletes its branch, keeping
+one that isn't merged yet. A task opened from
 another workstream reports back there when it closes.
 
 The side panel also has **Tools**, prompts you saved on a button. **Add a tool** asks for the name

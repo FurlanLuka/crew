@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
+	"github.com/FurlanLuka/crew/crew/internal/debug"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
 	"github.com/FurlanLuka/crew/crew/internal/trash"
 )
@@ -78,6 +78,18 @@ func MakeScratch(id string, repos []RepoCheckout) (Scratch, error) {
 			return sc, fmt.Errorf("%s: git worktree add failed: %w", r.Name, err)
 		}
 		done = append(done, made{r, newBranch})
+		if !newBranch {
+			continue
+		}
+		base, err := exec.RunGitCommand(r.Checkout, "rev-parse", "--verify", "--quiet", "refs/heads/"+sc.Branch)
+		if err != nil {
+			debug.Log("task", "%s: base of %s not read: %v", r.Name, sc.Branch, err)
+			continue
+		}
+		if sc.Bases == nil {
+			sc.Bases = map[string]string{}
+		}
+		sc.Bases[r.Name] = strings.TrimSpace(base)
 	}
 	return sc, nil
 }
@@ -102,13 +114,25 @@ func DropScratch(path string, repos []RepoCheckout) error {
 	return nil
 }
 
-// Merged reports whether branch is reachable from the main checkout's HEAD.
-func Merged(checkout, branch string) bool {
+// Merged reports whether deleting branch loses none of the task's work: it
+// is gone, it is reachable from the main checkout's HEAD, or it still points
+// at base — the commit it was made from, so it holds no work of its own
+// however the main checkout has moved since (switched, rebased, reset). An
+// empty base (a copy made before crew recorded one, or whose record write
+// never landed) leaves only the HEAD check, which keeps rather than deletes.
+func Merged(checkout, branch, base string) bool {
 	if !branchExists(checkout, branch) {
 		return true
 	}
-	_, err := exec.RunGitCommand(checkout, "merge-base", "--is-ancestor", branch, "HEAD")
-	return err == nil
+	ref := "refs/heads/" + branch
+	if _, err := exec.RunGitCommand(checkout, "merge-base", "--is-ancestor", ref, "HEAD"); err == nil {
+		return true
+	}
+	if base == "" {
+		return false
+	}
+	tip, err := exec.RunGitCommand(checkout, "rev-parse", "--verify", "--quiet", ref)
+	return err == nil && strings.TrimSpace(tip) == base
 }
 
 // DeleteBranch deletes a task branch; one already gone is fine. git refuses
@@ -119,17 +143,6 @@ func DeleteBranch(checkout, branch string) error {
 	}
 	_, err := exec.RunGitCommand(checkout, "branch", "-D", branch)
 	return err
-}
-
-// Ahead is how many commits branch has that the main checkout's HEAD does
-// not — what deleting it would take out of reach.
-func Ahead(checkout, branch string) int {
-	out, err := exec.RunGitCommand(checkout, "rev-list", "--count", "HEAD.."+branch)
-	if err != nil {
-		return 0
-	}
-	n, _ := strconv.Atoi(strings.TrimSpace(out))
-	return n
 }
 
 // BranchExists reports whether branch is in the repo of checkout.

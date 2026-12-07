@@ -27,7 +27,11 @@
       "repos": [
         "store-api",
         "store-front"
-      ]
+      ],
+      "bases": {
+        "store-api": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+        "store-front": "0123456789abcdef0123456789abcdef01234567"
+      }
     },
     "session": "4f1c",
     "run": {

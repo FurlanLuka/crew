@@ -747,14 +747,14 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "hand",
-					Description:  "Hand the task's work to the main session: prints what it is told (the status block and the task branch per repo). A handed task's branches survive its close until merged.",
+					Description:  "Hand the task's work to the main session: prints what it is told (the status block and the task branch per repo).",
 					Usage:        "crew task hand <ref>#<n>",
 					OutputFormat: "Task <ref>#<n> hands its work over: … (--json: {text, task})",
 					Examples:     []string{"crew task hand store-front/main#3"},
 				},
 				{
 					Name:         "close",
-					Description:  "Finish a task (refused while it runs or Chat has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless handed and not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.",
+					Description:  "Finish a task (refused while it runs or Chat has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless it is not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.",
 					Usage:        "crew task close <ref>#<n>",
 					OutputFormat: "Closed <ref>#<n>, the branches deleted and kept, and where it reported",
 					Notes:        []string{"--json: {task, deleted_branches, kept_branches, reported, undelivered}"},

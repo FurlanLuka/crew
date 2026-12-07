@@ -268,7 +268,7 @@ until it restarts.
   only `Reported`/detach, text over `Limits` — `limits.go`, the numbers of
   `voiceos/test/fixtures/shared/task-limits.json` — refused; `ReportTitle` truncates), `Release`/`Reconcile` (a dead owner →
   needs_you "Interrupted", run on every read), `Close` (a `From` sender owes a `Report`),
-  `BranchesToDelete` (all, unless handed — then only merged ones), `HandOver`. `CloseTask`
+  `BranchesToDelete` (only merged ones, handed or not), `HandOver`. `CloseTask`
   trashes the copy, deletes branches by that rule and delivers the report as a done task
   (`About` = the closed one) in the sender's workstream when it is local, else leaves it
   pending for Voice OS. `crew task worktree create|remove` is the WorktreeCreate/Remove hook
