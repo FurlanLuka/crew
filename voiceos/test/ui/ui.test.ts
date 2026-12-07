@@ -76,6 +76,18 @@ const waitUntil = async (check: () => boolean, timeoutMs = 5000): Promise<void> 
 };
 
 // Two animation frames: a scroll or a layout the page reacts to has been handled.
+// The sections a workstream's sidebar (or the phone's ⋯ sheet) draws, in order, by their labels.
+const readSections = (page: Page, container: string): Promise<string[]> =>
+	page
+		.locator(`${container} > section`)
+		.evaluateAll((sections) =>
+			sections.map((section) =>
+				section.classList.contains('ws-main')
+					? 'Main session'
+					: (section.getAttribute('aria-label') ?? ''),
+			),
+		);
+
 const nextFrames = (page: Page): Promise<void> =>
 	page.evaluate(
 		() =>
@@ -1544,42 +1556,46 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('sub-agents → a panel row with type, description and step; gone when it ends; the Stop button stays put', async () => {
+	it('a sub-agent → its Agent line in the stream says · open, the sidebar gets no section for it, and the Stop button stays put', async () => {
 		const { context, page } = await signIn();
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'checkout-api/main' } });
-		await ensureIdle('checkout-api/main');
-		store.dispatch({ type: 'send', ref: 'checkout-api/main', text: 'look around' });
+		const ref = 'checkout-api/main';
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref } });
+		await ensureIdle(ref);
+		store.dispatch({ type: 'send', ref, text: 'look around' });
 		const stop = page.getByRole('button', { name: /Stop turn/ });
 		await stop.waitFor({ timeout: 5000 });
 		const stopBefore = await stop.boundingBox();
 
 		store.dispatch({
-			type: 'subagent_started',
-			ref: 'checkout-api/main',
-			taskId: 'ui-t1',
-			agentType: 'Explore',
-			description: 'Find the retry code',
-			isBackground: false,
+			type: 'tool',
+			ref,
+			name: 'Agent',
+			summary: 'start a subagent: Map the checkout flow',
+			toolUseId: 'ui-toolu-1',
 		});
 		store.dispatch({
-			type: 'subagent_step',
-			ref: 'checkout-api/main',
+			type: 'subagent_started',
+			ref,
 			taskId: 'ui-t1',
-			step: 'read src/retry.ts',
+			agentType: 'Explore',
+			description: 'Map the checkout flow',
+			isBackground: false,
+			toolUseId: 'ui-toolu-1',
 		});
-		const panel = page.locator('section[aria-label="sub-agents"]');
-		await panel.getByText('▸ read src/retry.ts').waitFor({ timeout: 5000 });
-		expect(await panel.getByText('Explore').isVisible()).toBe(true);
-		expect(await panel.getByText('Find the retry code').isVisible()).toBe(true);
+		store.dispatch({ type: 'subagent_step', ref, taskId: 'ui-t1', step: 'read src/retry.ts' });
+		const line = page.getByRole('button', { name: /start a subagent: Map the checkout flow/ });
+		await line.waitFor({ timeout: 5000 });
+		expect(await line.locator('.opens-hint').textContent()).toBe('· open');
+		expect(await page.locator('[aria-label="sub-agents"]').count()).toBe(0);
+		expect(await readSections(page, '.ws-side')).not.toContain('sub-agents');
 		expect((await stop.boundingBox())?.y).toBe(stopBefore?.y);
 
-		store.dispatch({ type: 'subagent_ended', ref: 'checkout-api/main', taskId: 'ui-t1' });
-		await panel.waitFor({ state: 'detached', timeout: 5000 });
-		store.dispatch({ type: 'turn_ended', ref: 'checkout-api/main', costUsd: 0, text: '' });
+		store.dispatch({ type: 'subagent_ended', ref, taskId: 'ui-t1' });
+		store.dispatch({ type: 'turn_ended', ref, costUsd: 0, text: '' });
 		await context.close();
 	}, 20_000);
 
-	it('a sub-agent → its Agent row and its card open its transcript, live; Esc closes only it', async () => {
+	it('a sub-agent → its Agent row opens its transcript, live and after it ends; Esc closes only it', async () => {
 		const { context, page } = await signIn();
 		const ref = 'checkout-api/main';
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref } });
@@ -1652,10 +1668,7 @@ describe('voice os ui', () => {
 			.waitFor({ timeout: 5000 });
 		expect(await dialog.count()).toBe(0);
 
-		// Ended: the card is gone, the row still opens it, now with its report.
-		await page.locator('section[aria-label="sub-agents"]').getByRole('button').click();
-		await dialog.waitFor({ timeout: 5000 });
-		await page.keyboard.press('Escape');
+		// Ended: the row still opens it, now with its report.
 		store.dispatch({ type: 'subagent_ended', ref, taskId: 'ui-t2' });
 		await page.getByRole('button', { name: /start a subagent: Find the retry code/ }).click();
 		await dialog.getByRole('region', { name: 'report' }).waitFor({ timeout: 5000 });
@@ -1918,7 +1931,7 @@ describe('voice os ui', () => {
 				: [],
 		);
 
-	it('sessions asking sessions: a card on the asker with the live step and View steps, a side-panel row on the asked; work it would need ends the card, never an Allow', async () => {
+	it('sessions asking sessions: a card on the asker with the live step and View steps, nothing on the asked; work it would need ends the card, never an Allow', async () => {
 		const { context, page } = await signIn();
 		const ASKER = 'store-front/main';
 		const ASKED = 'checkout-api/main';
@@ -1968,17 +1981,12 @@ describe('voice os ui', () => {
 			0,
 		);
 
-		// The asked session: no card in its conversation, a row in its side panel that opens the steps.
+		// The asked session: no card in its conversation and no section in its sidebar.
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: ASKED } });
-		const row = page.locator(
-			'section[aria-label="asked by other sessions"] [data-request="ui-peer-1"]',
-		);
-
-		await row.waitFor({ timeout: 5000 });
+		await page.locator(`.ws-main [data-ref="${ASKED}"]`).waitFor({ timeout: 5000 });
 		expect(await page.locator('.stream .pc[data-request="ask"]').count()).toBe(0);
-		await row.click();
-		await steps.getByText('search for /orders').waitFor({ timeout: 5000 });
-		await page.keyboard.press('Escape');
+		expect(await page.locator('[aria-label="asked by other sessions"]').count()).toBe(0);
+		expect(await readSections(page, '.ws-side')).not.toContain('asked by other sessions');
 		await context.close();
 	}, 20_000);
 
@@ -2038,11 +2046,10 @@ describe('voice os ui', () => {
 				.evaluateAll((cards) => cards.every((card) => card.getBoundingClientRect().height > 0)),
 		).toBe(true);
 
+		// The asked session shows nothing of it.
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: ASKED } });
-		await page
-			.locator('section[aria-label="asked by other sessions"] [data-request="ui-secret-1"]')
-			.getByText('copied')
-			.waitFor({ timeout: 5000 });
+		await page.locator(`.ws-main [data-ref="${ASKED}"]`).waitFor({ timeout: 5000 });
+		expect(await page.locator('[aria-label="asked by other sessions"]').count()).toBe(0);
 		// Both took a message: their turns end so the tests after find them idle, and the asker's last
 		// words no longer name the asked session (other screens' Elsewhere rows show them).
 		store.dispatch({ type: 'turn_ended', ref: ASKED, costUsd: 0, text: 'Done.' });
@@ -2052,7 +2059,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it('a narrow window (390, loaded wide): an asking card with a wide answer, and the asked side panel, never scroll the page sideways', async () => {
+	it('a narrow window (390, loaded wide): an asking card with a wide answer, and its steps, never scroll the page sideways', async () => {
 		const ASKER = 'store-front/main';
 		const ASKED = 'checkout-api/main';
 		// Loaded wide, then narrowed: the desktop arrangement at 390. A page that opens that narrow is
@@ -2098,12 +2105,6 @@ describe('voice os ui', () => {
 				.waitFor({ timeout: 5000 });
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 			await page.keyboard.press('Escape');
-
-			store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: ASKED } });
-			await page
-				.locator('section[aria-label="asked by other sessions"]')
-				.waitFor({ timeout: 5000 });
-			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 		} finally {
 			await context.close();
 		}
@@ -2707,7 +2708,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it("the workstream's sidebar never scrolls sideways: long server, tool, task and agent names stay inside it", async () => {
+	it("the workstream's sidebar never scrolls sideways: long server, tool and task names stay inside it; a sub-agent adds no section", async () => {
 		const ref = 'store-front/overflow';
 		const long = (stem: string) => `${stem}${'x'.repeat(160)}`;
 		const listed = store.state.order.flatMap((listedRef) => {
@@ -2780,9 +2781,15 @@ describe('voice os ui', () => {
 			watchErrors(page);
 			await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
 			await page.goto(`http://localhost:${gateway.port}/voice`);
-			await page.locator('[aria-label="sub-agents"]').waitFor({ timeout: 5000 });
 			await page.locator('[aria-label="dev servers"] [data-server]').waitFor({ timeout: 5000 });
 			await page.locator('.ws-tool').first().waitFor({ timeout: 5000 });
+			// A sub-agent at work adds nothing: the sidebar is these four and only these.
+			expect(await readSections(page, '.ws-side')).toEqual([
+				'Tools',
+				'Main session',
+				'Tasks',
+				'dev servers',
+			]);
 			const panels = await page.locator('.ws-side').evaluate((element) => ({
 				scroll: element.scrollWidth,
 				client: element.clientWidth,
@@ -5023,6 +5030,61 @@ describe('phone', () => {
 		await more.getByRole('button', { name: 'Done' }).click();
 		await more.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
+	}, 20_000);
+
+	it('⋯ with a sub-agent at work and another session asking: still only the session, tools, a new task, dev servers and where', async () => {
+		const ASKER = 'checkout-api/main';
+		await ensureIdle(REF);
+		store.dispatch({ type: 'send', ref: REF, text: 'look around' });
+		store.dispatch({
+			type: 'subagent_started',
+			ref: REF,
+			taskId: 'ui-phone-t1',
+			agentType: 'Explore',
+			description: 'Find the retry code',
+			isBackground: false,
+		});
+		store.dispatch({
+			type: 'session_ask_requested',
+			ref: ASKER,
+			id: 'ui-phone-ask',
+			kind: 'ask',
+			session: REF,
+			text: 'Which retry limit?',
+			files: [],
+		});
+		await waitUntil(() => (store.state.sessions[REF]?.peerRuns.length ?? 0) > 0);
+		const { context, page } = await openPhone(onSession);
+
+		try {
+			await page.getByRole('button', { name: 'More' }).click();
+			const more = page.getByRole('region', { name: 'Session details' });
+			await more.waitFor({ timeout: 5000 });
+			const sections = await readSections(page, '.mpanel .scroll');
+
+			expect(sections.filter((section) => section !== 'dev servers')).toEqual([
+				'Session',
+				'Tools',
+				'New task',
+				'Where',
+			]);
+			expect(await more.locator('[aria-label="sub-agents"]').count()).toBe(0);
+			expect(await more.locator('[aria-label="asked by other sessions"]').count()).toBe(0);
+		} finally {
+			store.dispatch({
+				type: 'session_fork_settled',
+				ref: REF,
+				id: 'ui-phone-ask',
+				status: 'answered',
+				answer: 'Five.',
+				files: [],
+				read: [],
+			});
+			store.dispatch({ type: 'subagent_ended', ref: REF, taskId: 'ui-phone-t1' });
+			store.dispatch({ type: 'turn_ended', ref: REF, costUsd: 0, text: '' });
+			store.dispatch({ type: 'turn_ended', ref: ASKER, costUsd: 0, text: 'Done.' });
+			await context.close();
+		}
 	}, 20_000);
 
 	it('a question is the last thing in the stream, the bar under it, nothing sideways', async () => {
