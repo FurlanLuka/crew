@@ -1,5 +1,5 @@
 // ⋯ on a phone: what the desktop keeps in the workstream's sidebar, full screen — the session's mode,
-// model and context, the tools and a new task, the dev servers and agents, where it runs — then
+// model and context, the tools and a new task, the dev servers, where it runs — then
 // rename and deactivate (a task has neither: it belongs to its workstream). Local to this page:
 // opening it moves no other tab.
 import { type KeyboardEvent, useState } from 'react';
@@ -13,8 +13,7 @@ import { ContextMeter } from '../ContextMeter.js';
 import { ModeChip, readModeChipProps } from '../ModeChip.js';
 import { ModelChip, readModelChipProps } from '../ModelChip.js';
 import { RenameSession } from '../RenameSession.js';
-import type { SessionDialogs } from '../use-session-dialogs.js';
-import { SessionExtras } from '../workstream/SessionExtras.js';
+import { WorkstreamDevServers } from '../workstream/WorkstreamDevServers.js';
 import { ToolsSection } from '../workstream/ToolsSection.js';
 import { SessionTitle } from './PhoneTopBar.js';
 
@@ -23,7 +22,6 @@ interface PhoneMoreProps {
 	state: State;
 	dispatch: Dispatch;
 	send: (message: ClientMessage) => void;
-	dialogs: SessionDialogs;
 	onNewTask: () => void;
 	onClose: () => void;
 }
@@ -33,7 +31,6 @@ export const PhoneMore = ({
 	state,
 	dispatch,
 	send,
-	dialogs,
 	onNewTask,
 	onClose,
 }: PhoneMoreProps) => {
@@ -87,13 +84,7 @@ export const PhoneMore = ({
 						</section>
 					</>
 				)}
-				<SessionExtras
-					state={state}
-					main={main}
-					session={session}
-					dispatch={dispatch}
-					dialogs={dialogs}
-				/>
+				<WorkstreamDevServers state={state} main={main} session={session} dispatch={dispatch} />
 				<section className="ws-sec" aria-label="Where">
 					<h3>Where</h3>
 					<p className="m">{session.cwd}</p>

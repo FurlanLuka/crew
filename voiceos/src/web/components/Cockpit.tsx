@@ -17,7 +17,7 @@ import { SessionStateRow } from './SessionStateRow.js';
 import { SessionStream, readSessionStream } from './SessionStream.js';
 import { useSessionDialogs } from './use-session-dialogs.js';
 import { NewTaskSheet } from './workstream/NewTaskSheet.js';
-import { SessionExtras } from './workstream/SessionExtras.js';
+import { WorkstreamDevServers } from './workstream/WorkstreamDevServers.js';
 import { TaskStatusBlock } from './workstream/TaskStatusBlock.js';
 import { WorkstreamSidebar } from './workstream/WorkstreamSidebar.js';
 
@@ -237,13 +237,7 @@ export const Cockpit = ({ session, state, dispatch }: CockpitProps) => {
 					dispatch={dispatch}
 					onNewTask={() => setIsNewTaskOpen(true)}
 				>
-					<SessionExtras
-						state={state}
-						main={main}
-						session={session}
-						dispatch={dispatch}
-						dialogs={dialogs}
-					/>
+					<WorkstreamDevServers state={state} main={main} session={session} dispatch={dispatch} />
 				</WorkstreamSidebar>
 			</div>
 			{isNewTaskOpen && (

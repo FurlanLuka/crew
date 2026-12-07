@@ -1,6 +1,5 @@
 // The workstream's sidebar, the same beside its main session and beside every task: its tools, the
-// main session, its tasks, then its dev servers, the sub-agents at work on screen, and other
-// sessions' asks of it.
+// main session, its tasks, then its dev servers — and nothing else.
 import type { ReactNode } from 'react';
 import type { Session, State } from '../../../shared/protocol.js';
 import { describeSessionBadge } from '../../derive.js';
@@ -18,7 +17,7 @@ interface WorkstreamSidebarProps {
 	current: string;
 	dispatch: Dispatch;
 	onNewTask: () => void;
-	// Dev servers, agents, asks: drawn last.
+	// The dev servers, drawn last.
 	children?: ReactNode;
 }
 

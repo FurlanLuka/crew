@@ -1094,11 +1094,6 @@
 	color: var(--label-3);
 	font-size: 12.5px;
 }
-.subagent .lock-icon {
-	color: var(--amber);
-	vertical-align: -1px;
-	margin-right: 2px;
-}
 /* The block itself is no scroll container: one has no automatic minimum height, so a stream that
    scrolls would squeeze its row and cut lines in half. Its lines scroll sideways inside it. */
 .diff {
@@ -2115,10 +2110,8 @@
 	}
 }
 
-/* A sub-agent's transcript: its card in the panel and its Agent call's row open it, as a card over
-   Voice OS. It fills in while the sub-agent runs; once it ends on text, that text
+/* A sub-agent's transcript: its Agent call's row opens it, as a card over Voice OS. It fills in while the sub-agent runs; once it ends on text, that text
    is its report. */
-button.subagent,
 button.line.opens {
 	display: block;
 	width: 100%;
@@ -2128,19 +2121,10 @@ button.line.opens {
 	text-align: left;
 	cursor: pointer;
 }
-button.subagent {
-	margin: 0 -6px;
-	padding: 4px 6px;
-	border-radius: 8px;
-	color: inherit;
-	font: inherit;
-}
-button.subagent:hover,
 button.line.opens:hover {
 	background: var(--fill);
 	color: var(--label);
 }
-button.subagent:focus-visible,
 button.line.opens:focus-visible {
 	outline: 1px solid var(--focus);
 	outline-offset: 2px;

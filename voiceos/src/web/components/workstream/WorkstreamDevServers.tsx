@@ -1,5 +1,5 @@
-// The sidebar's last sections: the workstream's dev servers (beside its main session: a task has
-// none of its own), the sub-agents at work in the session on screen, and other sessions' asks of it.
+// The sidebar's last section: the workstream's dev servers, beside its main session only (a task has
+// none of its own), and only when the workstream has any.
 import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
 import type { Session, State } from '../../../shared/protocol.js';
 import { useCrew } from '../../setup/api.js';
@@ -7,9 +7,6 @@ import { hasDevServers } from '../../setup/derive.js';
 import type { CrewMember, CrewProject } from '../../setup/types.js';
 import type { Dispatch } from '../../types.js';
 import { DevPanel } from '../DevPanel.js';
-import { PeerRunsPanel } from '../PeerRunsPanel.js';
-import { SubagentsPanel } from '../SubagentsPanel.js';
-import type { SessionDialogs } from '../use-session-dialogs.js';
 
 // Whether any of the workstream's repos has a dev server recorded, from crew. A plain session has
 // none to ask about.
@@ -24,37 +21,36 @@ const useHasDevServers = (main: Session): boolean => {
 	return hasDevServers(members.data ?? [], projects.data ?? []);
 };
 
-interface SessionExtrasProps {
+interface WorkstreamDevServersProps {
 	state: State;
 	main: Session;
 	// The session on screen: the main session or a task of it.
 	session: Session;
 	dispatch: Dispatch;
-	dialogs: SessionDialogs;
 }
 
-export const SessionExtras = ({ state, main, session, dispatch, dialogs }: SessionExtrasProps) => {
+export const WorkstreamDevServers = ({
+	state,
+	main,
+	session,
+	dispatch,
+}: WorkstreamDevServersProps) => {
 	const servers = state.devServers[main.ref] ?? [];
 	const isDevStarting = state.devStarting.includes(main.ref);
 	// Running servers show even before crew's reads answer.
 	const isDevShown = useHasDevServers(main) || servers.length > 0 || isDevStarting;
 
+	if (session.ref !== main.ref || !isDevShown) {
+		return null;
+	}
+
 	return (
-		<>
-			{session.ref === main.ref && isDevShown && (
-				<DevPanel
-					worktree={main.ref}
-					servers={servers}
-					isStarting={isDevStarting}
-					offer={state.devOffer}
-					dispatch={dispatch}
-				/>
-			)}
-			<SubagentsPanel subagents={session.subagents} onOpen={dialogs.openTask} />
-			<PeerRunsPanel
-				runs={session.peerRuns}
-				onOpen={(requestId) => dialogs.openPeer({ ref: session.ref, requestId })}
-			/>
-		</>
+		<DevPanel
+			worktree={main.ref}
+			servers={servers}
+			isStarting={isDevStarting}
+			offer={state.devOffer}
+			dispatch={dispatch}
+		/>
 	);
 };

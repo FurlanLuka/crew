@@ -1,5 +1,5 @@
-// What opens from a session's stream and its sidebar: a sub-agent's transcript, an asked copy's
-// steps. The desktop and the phone draw the same dialogs.
+// What opens from a session's stream: a sub-agent's transcript from its Agent line, an asked copy's
+// steps from the asker's card. The desktop and the phone draw the same dialogs.
 import { type ReactNode, useState } from 'react';
 import { readSessionLabel } from '../../shared/machines.js';
 import type { PeerRun, Session, State, StreamItem } from '../../shared/protocol.js';
@@ -14,8 +14,6 @@ interface PeerOpen {
 }
 
 export interface SessionDialogs {
-	openTask: (taskId: string) => void;
-	openPeer: (open: PeerOpen) => void;
 	// What clicking a stream item opens, if anything.
 	openFor: (item: StreamItem) => (() => void) | null;
 	peerRunFor: (item: StreamItem) => PeerRun | null;
@@ -25,7 +23,7 @@ export interface SessionDialogs {
 export const useSessionDialogs = (session: Session, state: State): SessionDialogs => {
 	const [openTaskId, setOpenTaskId] = useState<string | null>(null);
 	const openRun = session.subagentRuns.find((run) => run.taskId === openTaskId) ?? null;
-	// A copy's steps: this session's own (another session asked it) or the asked session's (it asked).
+	// A copy's steps, kept on the asked session, opened from this session's card when it asked.
 	const [openPeer, setOpenPeer] = useState<PeerOpen | null>(null);
 	const openPeerRun = openPeer
 		? findPeerRun(state.sessions[openPeer.ref], openPeer.requestId)
@@ -68,5 +66,5 @@ export const useSessionDialogs = (session: Session, state: State): SessionDialog
 		</>
 	);
 
-	return { openTask: setOpenTaskId, openPeer: setOpenPeer, openFor, peerRunFor, dialogs };
+	return { openFor, peerRunFor, dialogs };
 };

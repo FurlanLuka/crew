@@ -71,15 +71,11 @@ describe('what opens a transcript', () => {
 		isBackground: false,
 	};
 
-	it("a running sub-agent's card is a button in Voice OS; in Set up's chat (no onOpen) a plain card", () => {
-		const opens = renderToStaticMarkup(
-			<SubagentsPanel subagents={[SUBAGENT]} onOpen={() => undefined} />,
-		);
-		const plain = renderToStaticMarkup(<SubagentsPanel subagents={[SUBAGENT]} />);
+	it("a running sub-agent in Set up's chat → a plain card, nothing to open", () => {
+		const html = renderToStaticMarkup(<SubagentsPanel subagents={[SUBAGENT]} />);
 
-		expect(opens).toContain('<button type="button" class="subagent" data-task="t1">');
-		expect(plain).toContain('<div class="subagent" data-task="t1">');
-		expect(plain).not.toContain('<button');
+		expect(html).toContain('<div class="subagent" data-task="t1">');
+		expect(html).not.toContain('<button');
 	});
 
 	describe('SessionStream', () => {

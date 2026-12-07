@@ -99,7 +99,6 @@ export const PhoneSession = ({
 					state={state}
 					dispatch={dispatch}
 					send={send}
-					dialogs={dialogs}
 					onNewTask={() => setIsNewTaskOpen(true)}
 					onClose={onCloseMore}
 				/>

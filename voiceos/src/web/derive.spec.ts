@@ -20,8 +20,6 @@ import {
 	describeSessionBadge,
 	describePeerCard,
 	describePeerRunStatus,
-	listShownRuns,
-	PEER_RUN_SHOWN_MS,
 	readInitials,
 	readSessionColor,
 	SESSION_COLORS,
@@ -346,14 +344,6 @@ describe('sessions asking sessions', () => {
 			answer: null,
 			...patch,
 		}) as Parameters<typeof describePeerRunStatus>[0];
-
-	it('a row settled ten minutes ago or more → hidden; one still going → shown however old', () => {
-		const now = PEER_RUN_SHOWN_MS;
-
-		expect(listShownRuns([run({ settledAt: 0 })], now)).toEqual([]);
-		expect(listShownRuns([run({ settledAt: 1 })], now)).toHaveLength(1);
-		expect(listShownRuns([run({ settledAt: null, status: 'asking' })], now * 10)).toHaveLength(1);
-	});
 
 	it("a row's words: a secret's are its own", () => {
 		expect(describePeerRunStatus(run({ status: 'asking' }))).toBe('looking');

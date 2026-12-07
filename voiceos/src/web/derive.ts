@@ -353,12 +353,6 @@ export const describePeerCard = (item: AskCard): PeerCardLook => {
 	};
 };
 
-// A finished row stays this long in the asked session's side panel; the asker keeps the exchange.
-export const PEER_RUN_SHOWN_MS = 10 * 60_000;
-
-export const listShownRuns = (runs: PeerRun[], now: number): PeerRun[] =>
-	runs.filter((run) => run.settledAt === null || now - run.settledAt < PEER_RUN_SHOWN_MS);
-
 const RUN_STATUS: Partial<Record<PeerRequestStatus, string>> = {
 	asking: 'looking',
 	waiting_ok: 'waiting for your OK',

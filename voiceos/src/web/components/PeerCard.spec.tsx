@@ -5,7 +5,6 @@ import { createSession } from '../../state/reducer.js';
 import { PeerCard } from './PeerCard.js';
 import { QueueList } from './QueueList.js';
 import { PeerRunDialog } from './PeerRunDialog.js';
-import { PeerRunsPanel } from './PeerRunsPanel.js';
 import { StreamLine } from './StreamLine.js';
 
 type AskCard = Extract<StreamItem, { kind: 'session_ask' }>;
@@ -132,33 +131,6 @@ describe('StreamLine', () => {
 			'<div class="btw" data-status="answered"><div class="btw-q"><b>BTW</b>which branch?',
 		);
 		expect(html).toContain('main');
-	});
-});
-
-describe('PeerRunsPanel', () => {
-	const renderPanel = (runs: PeerRun[]) =>
-		renderToStaticMarkup(<PeerRunsPanel runs={runs} onOpen={() => undefined} />);
-
-	it('nothing asked → nothing drawn', () => expect(renderPanel([])).toBe(''));
-
-	it('an ask still going → who asked, the question and its live step, a row that opens', () => {
-		const html = renderPanel([RUN]);
-
-		expect(html).toContain('asked by other sessions · 1');
-		expect(html).toContain('store-front/main');
-		expect(html).toContain('Which retry limit?');
-		expect(html).toContain('▸ search for MAX_RETRIES');
-		expect(html).toContain('<button type="button" class="subagent" data-request="r1"');
-	});
-
-	it('a secret → a lock and "copy of NAME", and no steps to open', () => {
-		const html = renderPanel([
-			{ ...RUN, kind: 'secret', text: 'STRIPE_KEY', status: 'waiting_ok', step: null },
-		]);
-
-		expect(html).toContain('copy of STRIPE_KEY');
-		expect(html).toContain('waiting for your OK');
-		expect(html).not.toContain('<button');
 	});
 });
 
