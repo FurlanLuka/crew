@@ -344,8 +344,8 @@ type ClosedTask struct {
 	Undelivered string `json:"undelivered,omitempty"`
 }
 
-// CloseTask finishes a task: its copy trashed, its branches deleted unless
-// they hold work not merged yet (handed or not), and its report delivered when the sender's
+// CloseTask finishes a task: its copy trashed, each branch deleted unless it
+// holds work not merged yet (handed or not), and its report delivered when the sender's
 // workstream is on this machine (else left pending for Voice OS).
 func CloseTask(tr TaskRef) (ClosedTask, error) {
 	repos, _, err := taskRepos(tr.Ref)

@@ -114,11 +114,12 @@ func DropScratch(path string, repos []RepoCheckout) error {
 	return nil
 }
 
-// Merged reports whether deleting branch loses no commits: it is gone, it
-// is reachable from the main checkout's HEAD, or it still points at base —
-// the commit it was made from, so it holds no work of its own however the
-// main checkout has moved since (switched, rebased, reset). An empty base (a
-// copy made before crew recorded one) leaves only the HEAD check.
+// Merged reports whether deleting branch loses none of the task's work: it
+// is gone, it is reachable from the main checkout's HEAD, or it still points
+// at base — the commit it was made from, so it holds no work of its own
+// however the main checkout has moved since (switched, rebased, reset). An
+// empty base (a copy made before crew recorded one, or whose record write
+// never landed) leaves only the HEAD check, which keeps rather than deletes.
 func Merged(checkout, branch, base string) bool {
 	if !branchExists(checkout, branch) {
 		return true

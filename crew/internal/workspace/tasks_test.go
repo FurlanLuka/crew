@@ -442,17 +442,21 @@ func TestCloseTask_KeepsWorkAfterCheckoutMoved(t *testing.T) {
 	}
 }
 
-// A second TaskWorkdir (a rerun after a crash) keeps the bases the first
-// recorded: the branches are already there, so it cannot read them again.
+// A copy made again onto branches already there (WorktreeRemove, then
+// Create) keeps the bases the first recorded: it cannot read them again.
 func TestTaskWorkdir_KeepsBasesOnRerun(t *testing.T) {
 	main, _ := taskStream(t)
 	tr := addTask(t, main, "x")
-	if _, err := TaskWorkdir(tr); err != nil {
+	path, err := TaskWorkdir(tr)
+	if err != nil {
 		t.Fatal(err)
 	}
 	first, _ := ShowTask(tr)
 	if len(first.Scratch.Bases) != 2 {
 		t.Fatalf("bases = %v", first.Scratch.Bases)
+	}
+	if err := DropTaskScratch(tr, path); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := TaskWorkdir(tr); err != nil {
 		t.Fatal(err)
