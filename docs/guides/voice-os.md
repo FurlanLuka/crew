@@ -785,13 +785,14 @@ logs"), or with `crew task add`. Made from a workstream's side or a task's scree
 is for that workstream and asks no other; it asks which workstream only where none is on screen. The page can save it Not started or start it at once; by voice and
 from the CLI it is saved Not started. Opening a task and talking to it starts it. A task's agent has three tools of its own besides the ones every
 session has: `set_status` for its status, `ask_main` to ask its workstream's main session a
-question (a read-only copy answers, as with `ask_session`), and `hand_over`.
+question (a read-only copy answers, as with `ask_session`), and `hand_over`, which it calls only
+when you ask it to. When its work is done it sets its status to Done and stops.
 
 When the work is done there are two ways out. **Hand over** gives the main session what the task
 found and the branch it made, queued like any message. It arrives as information, not an
 instruction: the main session tells you what came back and merges only when you ask. **Close**
-ends the task: crew trashes its scratch copy and deletes its branch, unless the task was handed
-over and the branch isn't merged yet. A closed task stays listed for a week, folded away, and can
+ends the task: crew trashes its scratch copy and deletes its branch, unless the branch isn't
+merged yet: handed over or not, a task's work is never deleted. A closed task stays listed for a week, folded away, and can
 be reopened. Removing a workstream closes its tasks first.
 
 **Ask or task.** Another session asks a question when it only needs to know something: the answer

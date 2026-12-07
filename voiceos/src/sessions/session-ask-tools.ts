@@ -50,7 +50,7 @@ const PEER_SERVER_TIMEOUT_MS = 200_000;
 
 // Constant on purpose: the tool list is part of the prompt's cached prefix, shared with every fork.
 const PEER_INSTRUCTIONS =
-	'Tools for reaching the developer\'s other Claude Code sessions in Voice OS, on this machine or another. ask_session: a read-only copy of a workstream\'s main session answers from what it knows and its own files; it never interrupts it. request_secret: a secret is copied file to file only after the developer allows it; never put secret values in asks. open_task: work for a workstream (yours when none is named) is a task there; it waits until the developer starts it, and its result comes back to you. Name a session or workstream as the developer does ("checkout", "store front main"); an unclear name returns the ones to pick from. Use these only when the work needs another session. search_files searches your own folders, read-only. In a task session: set_status keeps your status block current, ask_main asks your workstream\'s main session, hand_over gives it your finished work.';
+	'Tools for reaching the developer\'s other Claude Code sessions in Voice OS, on this machine or another. ask_session: a read-only copy of a workstream\'s main session answers from what it knows and its own files; it never interrupts it. request_secret: a secret is copied file to file only after the developer allows it; never put secret values in asks. open_task: work for a workstream (yours when none is named) is a task there; it waits until the developer starts it, and its result comes back to you. Name a session or workstream as the developer does ("checkout", "store front main"); an unclear name returns the ones to pick from. Use these only when the work needs another session. search_files searches your own folders, read-only. In a task session: set_status keeps your status block current, ask_main asks your workstream\'s main session, hand_over gives it your finished work, only when the developer asks.';
 
 // What a task's own tools need: the task as this machine knows it, and crew here.
 export interface TaskToolContext {
@@ -302,7 +302,7 @@ export class SessionAskBridge {
 			),
 			tool(
 				'hand_over',
-				"Hand your finished work to your workstream's main session: your status block and your branch go to it as information, queued like any message. Set your status first. It never starts anything there; the developer decides what to merge.",
+				"Hand your finished work to your workstream's main session, only when the developer asks you to: your status block and your branch go to it as information, queued like any message. Set your status first. It never starts anything there; the developer decides what to merge.",
 				{},
 				async () => {
 					const result = await task.runCrew(['task', 'hand', task.ref]);

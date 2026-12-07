@@ -488,8 +488,8 @@ crew tool set <name|id> [--name=<n>] [--prompt=<text>|-] [--last=main|task]   Up
 crew tool rm <name|id>                                             Removed tool <name>
 ```
 
-Closing a task trashes its copy and deletes `task/<id>` in each repo unless it was handed (`crew task
-hand`) and that branch is not merged yet. Removing a workstream closes its tasks; a repo with a live
+Closing a task trashes its copy and deletes `task/<id>` in each repo unless that branch is not merged
+yet, handed (`crew task hand`) or not. Removing a workstream closes its tasks; a repo with a live
 scratch copy cannot leave its workstream.
 
 ## 6. Dev servers

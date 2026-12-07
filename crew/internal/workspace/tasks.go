@@ -322,13 +322,6 @@ func samePath(a, b string) bool {
 	return resolve(a) == resolve(b)
 }
 
-func plural(n int, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	return fmt.Sprintf("%d %ss", n, word)
-}
-
 // ClosedTask is what closing a task did.
 type ClosedTask struct {
 	Task     task.Task `json:"task"`
@@ -498,11 +491,9 @@ func closeScratch(t *task.Task, repos []task.RepoCheckout, out *ClosedTask) {
 	t.Scratch.Path = ""
 	checkout := map[string]string{}
 	merged := map[string]bool{}
-	ahead := map[string]int{}
 	for _, r := range repos {
 		checkout[r.Name] = r.Checkout
 		merged[r.Name] = task.Merged(r.Checkout, t.Scratch.Branch)
-		ahead[r.Name] = task.Ahead(r.Checkout, t.Scratch.Branch)
 	}
 	deleted := map[string]bool{}
 	failed := map[string]bool{}
@@ -515,11 +506,7 @@ func closeScratch(t *task.Task, repos []task.RepoCheckout, out *ClosedTask) {
 			failed[repo] = true
 			continue
 		}
-		line := repo + ": " + t.Scratch.Branch
-		if n := ahead[repo]; n > 0 {
-			line += fmt.Sprintf(" (%s not in the main checkout, still in the reflog)", plural(n, "commit"))
-		}
-		out.Deleted = append(out.Deleted, line)
+		out.Deleted = append(out.Deleted, repo+": "+t.Scratch.Branch)
 		deleted[repo] = true
 	}
 	for _, repo := range t.Scratch.Repos {

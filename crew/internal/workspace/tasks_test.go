@@ -137,13 +137,12 @@ func TestTaskWorkdir_FolderWorkstream(t *testing.T) {
 }
 
 // Close: the copy goes, each branch by the rule, and nothing is left on
-// disk for a task that was never handed.
+// disk for a task with no work of its own.
 func TestCloseTask_CleansUp(t *testing.T) {
 	main, _ := taskStream(t)
 
-	plain := addTask(t, main, "never handed")
+	plain := addTask(t, main, "no work")
 	path, _ := TaskWorkdir(plain)
-	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "work")
 	res, err := CloseTask(plain)
 	if err != nil {
 		t.Fatal(err)
@@ -386,16 +385,19 @@ func TestRemoveWorktree_KeepsHandedWork(t *testing.T) {
 	}
 }
 
-// An unhanded branch with work goes on close, and the output says how much.
-func TestCloseTask_CountsWhatItDeletes(t *testing.T) {
+// A branch with work that was never handed is kept on close; the one with
+// no work of its own goes.
+func TestCloseTask_KeepsUnhandedWork(t *testing.T) {
 	main, _ := taskStream(t)
 	tr := addTask(t, main, "x")
 	path, _ := TaskWorkdir(tr)
 	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "one")
-	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "two")
 	res, _ := CloseTask(tr)
-	if len(res.Deleted) != 2 || !strings.Contains(res.Deleted[0], "2 commits not in the main checkout") || strings.Contains(res.Deleted[1], "commit") {
-		t.Errorf("deleted = %v", res.Deleted)
+	if !branchIn(WorktreePath(main, "api"), "task/"+res.Task.ID) {
+		t.Error("unhanded, unmerged work was deleted")
+	}
+	if strings.Join(res.Kept, ",") != "api: task/"+res.Task.ID || len(res.Deleted) != 1 || !strings.HasPrefix(res.Deleted[0], "web: ") {
+		t.Errorf("kept = %v, deleted = %v", res.Kept, res.Deleted)
 	}
 }
 

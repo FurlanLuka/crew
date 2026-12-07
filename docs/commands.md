@@ -1199,7 +1199,7 @@ crew task hand store-front/main#3
 
 ### `crew task close`
 
-Finish a task (refused while it runs or Voice OS has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless handed and not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.
+Finish a task (refused while it runs or Voice OS has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless it is not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.
 
 ```
 crew task close <ref>#<n>

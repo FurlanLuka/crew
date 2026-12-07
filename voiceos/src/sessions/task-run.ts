@@ -34,12 +34,12 @@ export interface TaskBriefing {
 
 export const buildTaskOrientation = ({ ref, id, isRepoless }: TaskBriefing): string =>
 	[
-		`You are task ${ref} of this workstream, not its main session. You work beside it and hand your result back.`,
+		`You are task ${ref} of this workstream, not its main session. You work beside it.`,
 		isRepoless
 			? 'This workstream has no repos: you work in its folder, where you are.'
 			: `You work in your scratch copy, the folder you start in: a git worktree of every repo on branch task/${id}, from the main checkout's HEAD — no .env, no install, no ports. Commit your work there; the real checkouts are the main session's.`,
 		'Installs, dev servers (crew dev) and the real checkout belong to the main session: ask it with ask_main when you need one of them.',
-		'Keep your status block current with set_status (status, one sentence, label/value lines such as a PR or a branch). When the work is done, set_status done and hand_over: the main session gets your status and branch as information.',
+		'Keep your status block current with set_status (status, one sentence, label/value lines such as a PR or a branch). When the work is done, set_status done and stop. Call hand_over only when the developer asks you to: it gives the main session your status and branch as information.',
 		'Work for another workstream is open_task there, never done here.',
 	].join('\n');
 

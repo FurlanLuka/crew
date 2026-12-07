@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
@@ -119,17 +117,6 @@ func DeleteBranch(checkout, branch string) error {
 	}
 	_, err := exec.RunGitCommand(checkout, "branch", "-D", branch)
 	return err
-}
-
-// Ahead is how many commits branch has that the main checkout's HEAD does
-// not — what deleting it would take out of reach.
-func Ahead(checkout, branch string) int {
-	out, err := exec.RunGitCommand(checkout, "rev-list", "--count", "HEAD.."+branch)
-	if err != nil {
-		return 0
-	}
-	n, _ := strconv.Atoi(strings.TrimSpace(out))
-	return n
 }
 
 // BranchExists reports whether branch is in the repo of checkout.
