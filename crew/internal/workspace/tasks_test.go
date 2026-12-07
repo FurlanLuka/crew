@@ -369,19 +369,18 @@ func TestRunningTask_RefusesCloseAndRemoval(t *testing.T) {
 	_ = main
 }
 
-// Removing a workstream keeps a handed task's unmerged branch.
-func TestRemoveWorktree_KeepsHandedWork(t *testing.T) {
+// Removing a workstream keeps a task's unmerged branch.
+func TestRemoveWorktree_KeepsUnmergedWork(t *testing.T) {
 	main, other := taskStream(t)
 	tr := addTask(t, other, "x")
 	path, _ := TaskWorkdir(tr)
-	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "handed work")
-	HandTask(tr)
+	gitIn(t, filepath.Join(path, "api"), "commit", "--allow-empty", "-m", "work")
 	tk, _ := ShowTask(tr)
 	if err := RemoveWorktree("ws", "other"); err != nil {
 		t.Fatal(err)
 	}
 	if !branchIn(WorktreePath(main, "api"), "task/"+tk.ID) {
-		t.Error("handed, unmerged work was deleted with its workstream")
+		t.Error("unmerged work was deleted with its workstream")
 	}
 }
 
@@ -397,6 +396,26 @@ func TestCloseTask_KeepsUnhandedWork(t *testing.T) {
 		t.Error("unhanded, unmerged work was deleted")
 	}
 	if strings.Join(res.Kept, ",") != "api: task/"+res.Task.ID || len(res.Deleted) != 1 || !strings.HasPrefix(res.Deleted[0], "web: ") {
+		t.Errorf("kept = %v, deleted = %v", res.Kept, res.Deleted)
+	}
+}
+
+// A branch with no work of its own goes on close even after the main
+// checkout moved to a branch that doesn't hold where the task started.
+func TestCloseTask_DeletesEmptyBranchAfterCheckoutMoved(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	if _, err := TaskWorkdir(tr); err != nil {
+		t.Fatal(err)
+	}
+	api := WorktreePath(main, "api")
+	gitIn(t, api, "checkout", "-q", "--orphan", "elsewhere")
+	gitIn(t, api, "commit", "-q", "--allow-empty", "-m", "unrelated")
+	res, err := CloseTask(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if branchIn(api, "task/"+res.Task.ID) || len(res.Kept) != 0 || len(res.Deleted) != 2 {
 		t.Errorf("kept = %v, deleted = %v", res.Kept, res.Deleted)
 	}
 }

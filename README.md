@@ -68,7 +68,7 @@ without switching to it. Sessions you aren't looking at don't read you their who
 spoken recap of where everything is.
 
 When a job can run beside it, the main session hands it out as a task: another Claude in a scratch
-copy of the same repos, which hands its work back and is closed when it's done. A prompt you run
+copy of the same repos, which reports done, hands its work back when you ask, and is closed when it's done. A prompt you run
 often can be saved as a tool.
 
 Home shows what's running and what waits on you, and **New** starts anything: a workstream, or a

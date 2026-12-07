@@ -41,8 +41,8 @@ A **task** is `<ref>#<n>`, "task 7" when spoken. It is an agent working beside t
 in a scratch copy of the workstream's repos: a git worktree of each on `task/<id>` from the main
 checkout's HEAD, and nothing else, no `.env`, no install, no ports. Servers and installs belong to
 the main session, so a task session that tries one is refused. When the work is done the task
-hands it over (`crew task hand`) and is closed (`crew task close`), which trashes the copy and
-deletes its branches, keeping a handed branch until it is merged. A task opened from another
+sets its status to Done; it hands its work over (`crew task hand`) only when you ask, and closing it
+(`crew task close`) trashes the copy and deletes its branches, keeping any branch not merged yet. A task opened from another
 workstream's session reports back there as a done task when it closes, on whichever machine that
 is. A budget (`--budget`) or a number of rounds (`--rounds`) stops a task at the limit and leaves
 it waiting on you.

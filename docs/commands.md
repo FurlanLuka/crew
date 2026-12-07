@@ -1185,7 +1185,7 @@ crew task stop store-front/main#3 --idle
 
 ### `crew task hand`
 
-Hand the task's work to the main session: prints what it is told (the status block and the task branch per repo). A handed task's branches survive its close until merged.
+Hand the task's work to the main session: prints what it is told (the status block and the task branch per repo).
 
 ```
 crew task hand <ref>#<n>

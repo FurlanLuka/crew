@@ -747,7 +747,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "hand",
-					Description:  "Hand the task's work to the main session: prints what it is told (the status block and the task branch per repo). A handed task's branches survive its close until merged.",
+					Description:  "Hand the task's work to the main session: prints what it is told (the status block and the task branch per repo).",
 					Usage:        "crew task hand <ref>#<n>",
 					OutputFormat: "Task <ref>#<n> hands its work over: … (--json: {text, task})",
 					Examples:     []string{"crew task hand store-front/main#3"},

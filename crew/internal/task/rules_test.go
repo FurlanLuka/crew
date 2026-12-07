@@ -202,6 +202,7 @@ func TestBranchesToDelete(t *testing.T) {
 		want   string
 	}{
 		{"never handed, not merged: kept", false, nil, ""},
+		{"never handed, one merged", false, map[string]bool{"web": true}, "web"},
 		{"never handed and merged: all go", false, map[string]bool{"api": true, "web": true}, "api,web"},
 		{"handed and merged: all go", true, map[string]bool{"api": true, "web": true}, "api,web"},
 		{"handed, not merged: kept", true, nil, ""},

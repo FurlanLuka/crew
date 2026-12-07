@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
@@ -100,13 +101,27 @@ func DropScratch(path string, repos []RepoCheckout) error {
 	return nil
 }
 
-// Merged reports whether branch is reachable from the main checkout's HEAD.
+// Merged reports whether deleting branch loses no commits: its tip is
+// reachable from the main checkout's HEAD or from another local branch. A
+// branch with no work of its own still sits on the one it was made from, so
+// it counts even after the main checkout has moved to another branch.
 func Merged(checkout, branch string) bool {
 	if !branchExists(checkout, branch) {
 		return true
 	}
-	_, err := exec.RunGitCommand(checkout, "merge-base", "--is-ancestor", branch, "HEAD")
-	return err == nil
+	if _, err := exec.RunGitCommand(checkout, "merge-base", "--is-ancestor", branch, "HEAD"); err == nil {
+		return true
+	}
+	out, err := exec.RunGitCommand(checkout, "for-each-ref", "--contains", branch, "--format=%(refname)", "refs/heads/")
+	if err != nil {
+		return false
+	}
+	for _, ref := range strings.Fields(out) {
+		if ref != "refs/heads/"+branch {
+			return true
+		}
+	}
+	return false
 }
 
 // DeleteBranch deletes a task branch; one already gone is fine. git refuses
