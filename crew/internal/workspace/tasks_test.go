@@ -420,6 +420,49 @@ func TestCloseTask_DeletesEmptyBranchAfterCheckoutMoved(t *testing.T) {
 	}
 }
 
+// Work on a task's branch is kept on close after the main checkout moved
+// off where the task started.
+func TestCloseTask_KeepsWorkAfterCheckoutMoved(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	path, err := TaskWorkdir(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, filepath.Join(path, "api"), "commit", "-q", "--allow-empty", "-m", "work")
+	api := WorktreePath(main, "api")
+	gitIn(t, api, "checkout", "-q", "--orphan", "elsewhere")
+	gitIn(t, api, "commit", "-q", "--allow-empty", "-m", "unrelated")
+	res, err := CloseTask(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !branchIn(api, "task/"+res.Task.ID) || strings.Join(res.Kept, ",") != "api: task/"+res.Task.ID {
+		t.Errorf("kept = %v, deleted = %v", res.Kept, res.Deleted)
+	}
+}
+
+// A second TaskWorkdir (a rerun after a crash) keeps the bases the first
+// recorded: the branches are already there, so it cannot read them again.
+func TestTaskWorkdir_KeepsBasesOnRerun(t *testing.T) {
+	main, _ := taskStream(t)
+	tr := addTask(t, main, "x")
+	if _, err := TaskWorkdir(tr); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := ShowTask(tr)
+	if len(first.Scratch.Bases) != 2 {
+		t.Fatalf("bases = %v", first.Scratch.Bases)
+	}
+	if _, err := TaskWorkdir(tr); err != nil {
+		t.Fatal(err)
+	}
+	again, _ := ShowTask(tr)
+	if again.Scratch.Bases["api"] != first.Scratch.Bases["api"] || len(again.Scratch.Bases) != 2 {
+		t.Errorf("bases = %v, want %v", again.Scratch.Bases, first.Scratch.Bases)
+	}
+}
+
 // A task whose session Voice OS has open keeps its copy and its name: close,
 // rm workstream, rm <project> and rename refuse in the contract's words; a
 // dead attached pid counts as detached.

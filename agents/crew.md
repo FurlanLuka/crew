@@ -64,8 +64,8 @@ reference; `crew help <cmd> [<sub>]` is authoritative when it is not enough.
   <repo>`. `--wait` blocks instead. `crew setup logs <ref> <repo>` is what an install
   is printing.
 - Tasks: `crew task add <ref> <title>` records one, `crew task ls <ref>` lists them, `crew task
-  close <ref>#<n>` trashes its scratch copy and deletes its branches (a handed one is kept until
-  merged). A task's session has no install and no dev servers; those belong to the main
+  close <ref>#<n>` trashes its scratch copy and deletes its branches (one not merged yet is kept,
+  handed or not). A task's session has no install and no dev servers; those belong to the main
   session. Tools are saved prompts: `crew tool ls`, `crew tool add <name> --prompt=-`.
 - Everything has a flag form; use it. Configuration otherwise lives on crew's page in the
   browser — bare `crew` opens it (the user's to run; it prints the link without a

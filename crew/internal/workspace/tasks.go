@@ -280,6 +280,18 @@ func TaskWorkdir(tr TaskRef) (string, error) {
 		if err != nil {
 			return err
 		}
+		// A rerun finds the branches already made: their bases are the
+		// first run's.
+		if t.Scratch != nil {
+			for repo, base := range t.Scratch.Bases {
+				if _, ok := sc.Bases[repo]; !ok {
+					if sc.Bases == nil {
+						sc.Bases = map[string]string{}
+					}
+					sc.Bases[repo] = base
+				}
+			}
+		}
 		t.Scratch, path = &sc, sc.Path
 		debug.Log("task", "%s scratch at %s", tr, sc.Path)
 		return nil
@@ -333,7 +345,7 @@ type ClosedTask struct {
 }
 
 // CloseTask finishes a task: its copy trashed, its branches deleted unless
-// handed and not yet merged, and its report delivered when the sender's
+// they hold work not merged yet (handed or not), and its report delivered when the sender's
 // workstream is on this machine (else left pending for Voice OS).
 func CloseTask(tr TaskRef) (ClosedTask, error) {
 	repos, _, err := taskRepos(tr.Ref)
@@ -493,7 +505,7 @@ func closeScratch(t *task.Task, repos []task.RepoCheckout, out *ClosedTask) {
 	merged := map[string]bool{}
 	for _, r := range repos {
 		checkout[r.Name] = r.Checkout
-		merged[r.Name] = task.Merged(r.Checkout, t.Scratch.Branch)
+		merged[r.Name] = task.Merged(r.Checkout, t.Scratch.Branch, t.Scratch.Bases[r.Name])
 	}
 	deleted := map[string]bool{}
 	failed := map[string]bool{}

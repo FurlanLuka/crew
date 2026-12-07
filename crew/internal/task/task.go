@@ -93,6 +93,9 @@ type Scratch struct {
 	Path   string   `json:"path,omitempty"`
 	Branch string   `json:"branch"`
 	Repos  []string `json:"repos"`
+	// Bases is the commit each repo's branch was made from: a branch still
+	// there holds no work, so close deletes it wherever the main checkout went.
+	Bases map[string]string `json:"bases,omitempty"`
 }
 
 // Run is the claim of whoever runs the task now; Owner is its process.

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
+	"github.com/FurlanLuka/crew/crew/internal/debug"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
 	"github.com/FurlanLuka/crew/crew/internal/trash"
 )
@@ -77,6 +78,18 @@ func MakeScratch(id string, repos []RepoCheckout) (Scratch, error) {
 			return sc, fmt.Errorf("%s: git worktree add failed: %w", r.Name, err)
 		}
 		done = append(done, made{r, newBranch})
+		if !newBranch {
+			continue
+		}
+		base, err := exec.RunGitCommand(r.Checkout, "rev-parse", "--verify", "--quiet", "refs/heads/"+sc.Branch)
+		if err != nil {
+			debug.Log("task", "%s: base of %s not read: %v", r.Name, sc.Branch, err)
+			continue
+		}
+		if sc.Bases == nil {
+			sc.Bases = map[string]string{}
+		}
+		sc.Bases[r.Name] = strings.TrimSpace(base)
 	}
 	return sc, nil
 }
@@ -101,27 +114,24 @@ func DropScratch(path string, repos []RepoCheckout) error {
 	return nil
 }
 
-// Merged reports whether deleting branch loses no commits: its tip is
-// reachable from the main checkout's HEAD or from another local branch. A
-// branch with no work of its own still sits on the one it was made from, so
-// it counts even after the main checkout has moved to another branch.
-func Merged(checkout, branch string) bool {
+// Merged reports whether deleting branch loses no commits: it is gone, it
+// is reachable from the main checkout's HEAD, or it still points at base —
+// the commit it was made from, so it holds no work of its own however the
+// main checkout has moved since (switched, rebased, reset). An empty base (a
+// copy made before crew recorded one) leaves only the HEAD check.
+func Merged(checkout, branch, base string) bool {
 	if !branchExists(checkout, branch) {
 		return true
 	}
-	if _, err := exec.RunGitCommand(checkout, "merge-base", "--is-ancestor", branch, "HEAD"); err == nil {
+	ref := "refs/heads/" + branch
+	if _, err := exec.RunGitCommand(checkout, "merge-base", "--is-ancestor", ref, "HEAD"); err == nil {
 		return true
 	}
-	out, err := exec.RunGitCommand(checkout, "for-each-ref", "--contains", branch, "--format=%(refname)", "refs/heads/")
-	if err != nil {
+	if base == "" {
 		return false
 	}
-	for _, ref := range strings.Fields(out) {
-		if ref != "refs/heads/"+branch {
-			return true
-		}
-	}
-	return false
+	tip, err := exec.RunGitCommand(checkout, "rev-parse", "--verify", "--quiet", ref)
+	return err == nil && strings.TrimSpace(tip) == base
 }
 
 // DeleteBranch deletes a task branch; one already gone is fine. git refuses
