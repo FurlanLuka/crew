@@ -264,7 +264,9 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
   asker's card. An ask runs a read-only fork on the target's machine (`session-ask-fork.ts`); one
   that would need work answers "open a task there". `open_task` is a `crew_task` effect (`task add
   … --from=<asker>`), so the task waits Not started on that workstream. A secret is the one request
-  held for the developer's Allow. The asked session's side shows a `PeerRun` (`state/peer-runs.ts`).
+  held for the developer's Allow. The asked session keeps a `PeerRun` (`state/peer-runs.ts`): the
+  copy's steps, opened only from the asker's card (**View steps**); Chat's sidebar has no section for
+  it, nor for sub-agents, which open from their Agent line.
 - **The active set, names and groups are cockpit preferences**, not crew state, and have no CLI
   form. All are keyed by machine ref, dropped at load for machines the state does not know, and
   saved only after the saved list has been merged (`memory/active.ts`, `memory/names.ts`,

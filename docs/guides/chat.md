@@ -241,8 +241,8 @@ there), and from a machine's page or Settings to Home.
 The session page shows the conversation as it streams, what the session waits on (a question with
 its options, a plan, a permission) docked right above the box, what went wrong under its header (a
 blocked call, a remote that dropped, a crash with Restart), and beside it the workstream: its tools,
-its main session, its tasks, its dev servers, the sub-agents at work and other sessions' asks. The
-same side is there on the main session and on every task. Only the stream scrolls.
+its main session, its tasks and its dev servers, and nothing else. The same side is there on the
+main session and on every task. Only the stream scrolls.
 
 ![A session page: store/main on This Mac with its stream and a diff, its web, api and worker dev servers, and store/wrk1 and Build box's store/main elsewhere](../images/voice-os/session.png)
 
@@ -426,10 +426,9 @@ Questions you mark with "by the way" don't queue: they are answered aside (see
   the image and serves it itself, so it shows on your phone too. Images are kept for 30 days.
 - Docs and artifacts a session links (claude.ai artifacts, Google Docs, Sheets and Slides, Drive
   files, Notion pages) become cards in its stream. Click one to open it.
-- While a session runs sub-agents, the **sub-agents** panel lists each one with its current step.
-- Click a sub-agent's card, or the "start a subagent" line in the session's stream, to open its
-  transcript: its calls, results and text as they happen, and its last words as its report once it
-  ends. The last ten sub-agents of each session are kept until crew's server restarts or the conversation
+- A sub-agent is its "start a subagent" line in the session's stream, marked **· open**. Click it to
+  open the sub-agent's transcript: its calls, results and text as they happen, and its last words as
+  its report once it ends. The last ten sub-agents of each session are kept until crew's server restarts or the conversation
   is cleared.
 
 ## Attaching files
@@ -495,11 +494,9 @@ and **View steps**. A task request says which workstream it opened the task for.
 lock and the name, then **Copied** with the private file it went to, never the value, or
 **Refused**.
 
-The asked session shows asks and secrets beside its stream: who asked, the question (or "copy of
-STRIPE_KEY"), and the step the copy is on. Its own conversation stays clean, since it never saw
-them. Click an ask's row, or **View steps** on the asking card, to see the copy's steps: every read
-and search, what it said along the way, and the answer that went back. A row fades ten minutes
-after it ends.
+The asked session shows nothing of it: its conversation stays clean, since it never saw the ask,
+and its side has no place for it either. **View steps** on the asking card shows the copy's steps:
+every read and search, what it said along the way, and the answer that went back.
 
 A session can make three requests to other sessions per turn, so two sessions never keep each other
 going while you are away.
@@ -722,7 +719,7 @@ the bar; tap it to see them, with **Send now** and **Cancel** for each.
 ![store/wrk1 on a phone waiting on a question at the end of its stream: where should the worker pick up the order emails from, with A Redis queue, A jobs table in Postgres, Send them inline for now and Something else](../images/voice-os/phone-question.png)
 
 **⋯** opens what the desktop keeps beside the stream, full screen: the session's mode, model and
-context, the workstream's tools and a new task, its dev servers and agents, and where it runs, then
+context, the workstream's tools and a new task, its dev servers, and where it runs, then
 rename and deactivate (a task has neither, since it belongs to its workstream). **Done** at the top
 right closes it.
 

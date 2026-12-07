@@ -425,8 +425,10 @@ until it restarts.
   any other server view wins, 3 s timeout), sized to the
   visual viewport (`use-phone-viewport.ts`: height and offset, `data-keyboard` when it is up),
   `PhoneSession` (`AskDock`/`DenialSheet` as the stream's last children, `PhoneQueue`'s "N queued"
-  row and sheet under it), `PhoneMore` (⋯, built on
-  `SessionExtras`, shared with `Cockpit`), `PhoneBar` (one field: the box in the middle, send for
+  row and sheet under it), `PhoneMore` (⋯: the tools, a new
+  task and `WorkstreamDevServers`, shared with `Cockpit`'s sidebar — tools, main session, tasks and
+  dev servers, nothing else; a sub-agent opens from its Agent line, an ask's steps from the
+  asker's card), `PhoneBar` (one field: the box in the middle, send for
   what is typed or the mic to dictate on the right; a dictation shows its live words with Discard
   and Done; no box off a session), `InstallGuide` (a `/phone/` link not standalone: iOS steps or
   Android's install prompt). `phone.css` is scoped under `.vo.phone`. Settings → Your phone
@@ -602,7 +604,7 @@ until it restarts.
   (3 per turn) and the asker's `session_ask` card. An ask (`toMain`: the asker's own main session)
   runs a read-only fork on the target's machine (`session_fork` → `runSessionAskFork`, secret paths
   denied by `decideForkTool`) → `session_fork_settled`; `needs_work` answers "open a task there". The
-  asked session shows a `PeerRun` (`state/peer-runs.ts`). `open_task` becomes a `crew_task` effect
+  asked session keeps a `PeerRun` (`state/peer-runs.ts`) that only the asker's card opens. `open_task` becomes a `crew_task` effect
   (`task add … --from=<asker as that machine names it>`). A secret opens a held `secret` ask; Allow
   → `secret_transfer` to the target's machine, which reads it and sends the bytes beside the state
   into a 0600 temp file under `voiceos/secrets/<ref>/` (gone when the session stops, swept after 24 h);
