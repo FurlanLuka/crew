@@ -218,7 +218,10 @@ const sessionsViewActions = (data: ListPaneData): (ActionSpec | false | null)[] 
 					`group:${group.id}`,
 					`Show only the ${group.name} group`,
 					sessionsList.with({ group: group.id }),
-					{ suggest: false, hint: `the ${group.name} sessions, a group from Chat` },
+					{
+						suggest: false,
+						hint: `only when asked to show the ${group.name} group, a group from Chat`,
+					},
 				),
 			),
 		!sessions.isShowingAll &&
@@ -226,12 +229,12 @@ const sessionsViewActions = (data: ListPaneData): (ActionSpec | false | null)[] 
 			hidden > 0 &&
 			action('all', 'Show all sessions, inactive ones too', sessionsList.with({ all: true }), {
 				suggest: false,
-				hint: `${hidden} inactive`,
+				hint: `only when asked to show the ${hidden} inactive ones too`,
 			}),
 		(sessions.isShowingAll || sessions.only) &&
 			action('active', 'Show only the active sessions', sessionsList, {
 				suggest: false,
-				hint: 'every group again, inactive ones hidden',
+				hint: 'only when asked to show the active ones again, every group',
 			}),
 	];
 };
@@ -266,9 +269,9 @@ const openNeed = (row: NeedRow) => openRef(row.screen.ref);
 
 // Beside whatever is open: what needs you, from anywhere.
 export const needsAction = () =>
-	action('needs', 'Show what needs me', needsYou, {
+	action('needs', 'Open the Needs you card', needsYou, {
 		placement: 'beside',
-		hint: 'beside this card',
+		hint: 'only when asked what needs me, or to open or show the Needs you card',
 	});
 
 export const needsYou = defineCollection({

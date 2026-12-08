@@ -79,11 +79,11 @@ bar counts what needs you; click it for the list.
 
 ## Speaking and clicking
 
-Voice turns on when the tab opens, so you can just talk. Turn it off with the voice button left of
+Voice turns on when the tab opens, so you can talk to it straight away. Turn it off with the voice button left of
 the box and this browser remembers that until you turn it on again; leaving the tab turns it off for
 the moment. A browser that won't open the mic without a tap (Safari on an iPhone, or a permission
 you said no to) gets a line saying to tap the mic. Every button on screen is also something you can
-say, and the session server picks the action the button would run, so "show the dev servers",
+say, and the session server picks the action the button would run, so "open the dev servers card",
 "open the checkout task", "go back", "allow" or "approve the plan" do what clicking them does. You
 don't need exact words: say it your way and it matches what is on screen. A line above the box shows
 your words as they are heard, then what it heard and what it did.
@@ -104,11 +104,12 @@ reason; "deny, use the staging database" sends your reason with it, word for wor
 
 ## Dictating a message
 
-With a session in the big card and voice on, just talk: a sentence that is not a command lands in the
-box as you said it, and nothing is said back. Pressing the mic does the same with voice off, and "tell
-store-front …" works from anywhere. From then on everything you say goes into the box exactly as you
-said it, across pauses. A command you clearly mean still runs ("show the dev servers"), anything less
-certain is part of the message, so "close everything" in the middle of a sentence is text. The words
+With a session in the big card and voice on, say "input" to start a message; pressing the mic does
+the same with voice off. From then on everything you say goes into the box exactly as you said it,
+across pauses, until "send". A command you clearly mean still runs ("open the dev servers card"),
+anything less certain is part of the message, so "close everything" in the middle of a sentence is
+text. For now the session server also starts a message by itself when a sentence is clearly no
+command, with nothing said back. The words
 still being heard show under the box, and you can type over what is there.
 
 Three phrases, each said on its own, finish it:

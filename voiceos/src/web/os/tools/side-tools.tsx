@@ -70,15 +70,21 @@ export const serversActions = (
 	const isRunning = areServersRunning(servers);
 
 	return [
-		!isRunning && action('start', `Start ${label}'s dev servers`, lifecycle('start')),
-		isRunning &&
-			action('restart', `Restart ${label}'s dev servers`, lifecycle('restart'), {
-				confirm: `Restart ${label}'s dev servers?`,
+		// The workstream's name stays out of the labels: words about it are no command (SEND_LABEL).
+		!isRunning &&
+			action('start', 'Start the dev servers', lifecycle('start'), {
+				hint: 'only when asked to start them',
 			}),
 		isRunning &&
-			action('stop', `Stop ${label}'s dev servers`, lifecycle('stop'), {
+			action('restart', 'Restart the dev servers', lifecycle('restart'), {
+				confirm: `Restart ${label}'s dev servers?`,
+				hint: 'only when asked to restart them',
+			}),
+		isRunning &&
+			action('stop', 'Stop the dev servers', lifecycle('stop'), {
 				confirm: `Stop ${label}'s dev servers?`,
 				destructive: true,
+				hint: 'only when asked to stop them',
 			}),
 		...servers.servers.flatMap((server): MaybeAction[] => [
 			action(
@@ -92,7 +98,7 @@ export const serversActions = (
 			isServerFailing(server) &&
 				action(
 					`fix:${server.name}`,
-					`Ask ${label} to fix ${server.name}`,
+					`Ask the session to fix ${server.name}`,
 					fixServer.with({ workstream, label, server: server.name }),
 				),
 		]),
@@ -152,14 +158,14 @@ export const serverLogs = defineTool({
 	actions: ({ data, fields }): MaybeAction[] => [
 		action(
 			'servers',
-			`Back to ${data.label}'s dev servers`,
+			'Back to the Dev servers card',
 			devServers.with({ workstream: fields.workstream }),
 		),
 		action(
 			'restart',
-			`Restart ${data.label}'s dev servers`,
+			'Restart the dev servers',
 			serversLifecycle.with({ workstream: fields.workstream, label: data.label, verb: 'restart' }),
-			{ confirm: `Restart ${data.label}'s dev servers?` },
+			{ confirm: `Restart ${data.label}'s dev servers?`, hint: 'only when asked to restart them' },
 		),
 		...data.servers.servers
 			.filter((server) => server.name !== fields.server)
@@ -224,10 +230,11 @@ export const workstreamTasks = defineCollection({
 	actions: ({ data, fields }) => [
 		action(
 			'new_task',
-			`Add a task to ${data.label}`,
+			'Add a task to this workstream',
 			createTask.with({ workstream: fields.workstream, label: data.label }),
 			{
 				params: { title: param.text('What the task should do', { verbatim: true }) },
+				hint: 'only when asked to add, create or make a task',
 			},
 		),
 	],

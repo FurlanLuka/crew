@@ -124,107 +124,129 @@ export const describeSession = (data: SessionPaneData) => {
 	};
 };
 
+// Labels say what the action does to the screen, never the session's or a task's name: a voice
+// request is matched against every label, so a name in one pulls a sentence that mentions it onto
+// that action. A message starts when "input" is said (send's voice label) and everything after it is
+// text until "send"; every other label reads as a UI command (gen-ui-react's docs/voice-labels.md).
+// The box shows its own words for send (OsComposer), never this label.
+export const SEND_LABEL = 'Input';
+
+const ONLY_ASKED = (what: string) => `only when asked to ${what}, never for words about it`;
+
 export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 	const { session, task, parent } = data;
 	const ref = session.ref;
 	const label = titleOf(data);
 	const workstream = baseRef(ref);
-	const workstreamLabel = parent?.label ?? session.label;
 	const [ask] = session.asks;
 	const [denial] = session.denials;
 	const isOpenTask = task !== null && !task.isClosed;
 	const cards = hasWorkstreamCards(data);
 
 	return [
-		parent && action('parent', `Go to ${parent.label}`, sessionView.with({ ref: parent.ref })),
+		parent &&
+			action('parent', 'Go to the main session', sessionView.with({ ref: parent.ref }), {
+				hint: ONLY_ASKED("go to this task's main session"),
+			}),
 		cards &&
 			hasServers(data) &&
-			action('servers', `Show ${workstreamLabel}'s dev servers`, devServers.with({ workstream }), {
+			action('servers', 'Open the Dev servers card', devServers.with({ workstream }), {
 				placement: 'beside',
+				hint: ONLY_ASKED('open or show the dev servers card'),
 			}),
 		cards &&
-			action('tasks', `Show ${workstreamLabel}'s tasks`, workstreamTasks.with({ workstream }), {
-				placement: 'beside',
-				hint: "only this workstream's, beside this card",
-			}),
+			action(
+				'tasks',
+				'Open the Tasks card beside this session',
+				workstreamTasks.with({ workstream }),
+				{
+					placement: 'beside',
+					hint: ONLY_ASKED("open or show this workstream's tasks card"),
+				},
+			),
 		cards &&
-			action('tools', 'Show the saved tools', toolsView.with({ workstream }), {
+			action('tools', 'Open the Tools card', toolsView.with({ workstream }), {
 				placement: 'beside',
+				hint: ONLY_ASKED('open or show the saved tools card'),
 			}),
 		needsAction(),
 		cards &&
-			action('runs', `Show what ran beside ${label}`, runsView.with({ ref }), {
+			action('runs', 'Open the Sub-agents card', runsView.with({ ref }), {
 				placement: 'beside',
-				hint: 'sub-agents and other sessions asking it',
+				hint: ONLY_ASKED('open or show what ran beside this session'),
 			}),
 		// A line in the stream opens its transcript: clicks only, the id comes with the click.
-		action('open_run', `Open a transcript of ${label}'s`, runsView.with({ ref }), {
+		action('open_run', 'Open a sub-agent transcript', runsView.with({ ref }), {
 			placement: 'beside',
 			params: { id: param.text('The run') },
 			suggest: false,
+			hint: 'a click on a line in the stream',
 		}),
-		action(
-			'open_peer_run',
-			'Open the exchange with another session',
-			runsView.with({ other: true }),
-			{
-				placement: 'beside',
-				params: { ref: param.text('The session asked'), id: param.text('The exchange') },
-				suggest: false,
-			},
-		),
+		action('open_peer_run', 'Open an exchange transcript', runsView.with({ other: true }), {
+			placement: 'beside',
+			params: { ref: param.text('The session asked'), id: param.text('The exchange') },
+			suggest: false,
+			hint: 'a click on a line in the stream',
+		}),
 		...openByRefActions(),
-		action(SEND_ACTION, `Send a message to ${label}`, sendWords.with({ ref, label }), {
-			// Dictated: the action opens the box and everything said goes in until "send". The pane's
-			// only dictated action, so words said to the card that mean no command land here by default.
+		action(SEND_ACTION, SEND_LABEL, sendWords.with({ ref, label }), {
+			// Dictated: "input" opens the box and everything said goes in until "send". The pane's only
+			// dictated action, so gen-ui 0.3.1 also lands words that clearly mean no command here.
 			params: { text: param.text('The message', { dictate: true }) },
+			hint: 'start a message to this session; say this to begin dictating',
 		}),
 		isWorking(session) &&
-			action('interrupt', `Stop ${label}`, interruptSession.with({ ref, label })),
+			action('interrupt', "Stop the session's turn", interruptSession.with({ ref, label }), {
+				hint: ONLY_ASKED('stop or interrupt it'),
+			}),
 		canActivate(session) &&
-			action('activate', `Activate ${label}`, activateSession.with({ ref, label })),
+			action('activate', 'Activate this session', activateSession.with({ ref, label }), {
+				hint: ONLY_ASKED('activate it'),
+			}),
 		task !== null &&
 			canStartTask(task) &&
-			action(
-				'start_task',
-				`Start the task ${label}`,
-				taskVerb.with({ ref, title: label, verb: 'start' }),
-			),
+			action('start_task', 'Start this task', taskVerb.with({ ref, title: label, verb: 'start' }), {
+				hint: ONLY_ASKED('start it'),
+			}),
 		isOpenTask &&
 			action(
 				'hand_task',
-				`Hand ${label} over to the main session`,
+				'Hand this task over to the main session',
 				taskVerb.with({ ref, title: label, verb: 'hand' }),
-				{ confirm: `Hand ${label} over to the main session?` },
+				{ confirm: `Hand ${label} over to the main session?`, hint: ONLY_ASKED('hand it over') },
 			),
 		isOpenTask &&
 			action(
 				'close_task',
-				`Close the task ${label}`,
+				'Close this task',
 				taskVerb.with({
 					ref,
 					title: label,
 					verb: 'close',
 					...(parent ? { parent: parent.ref } : {}),
 				}),
-				{ confirm: `Close ${label}? Its copy of the repos goes.`, destructive: true },
+				{
+					confirm: `Close ${label}? Its copy of the repos goes.`,
+					destructive: true,
+					hint: ONLY_ASKED('close it'),
+				},
 			),
 		...(ask ? askActions(ask, label) : []),
 		!ask &&
 			denial &&
 			action(
 				'allow_denied',
-				`Allow the blocked ${denial.toolName} call once`,
+				'Allow the blocked call once',
 				decideDenial.with({ denialId: denial.id, label, verb: 'allow' }),
-				{ params: SHOWN },
+				{ params: SHOWN, hint: `the blocked ${denial.toolName} call` },
 			),
 		!ask &&
 			denial &&
 			action(
 				'dismiss_denied',
-				`Leave the ${denial.toolName} call blocked`,
+				'Leave the call blocked',
 				decideDenial.with({ denialId: denial.id, label, verb: 'dismiss' }),
-				{ params: SHOWN },
+				{ params: SHOWN, hint: `the blocked ${denial.toolName} call` },
 			),
 		...session.queue.flatMap((queued, index) => [
 			action(
@@ -295,15 +317,17 @@ export const openRef = (ref: string) => viewOf(ref).with({ ref });
 export const OPEN_BY_REF = { session: 'open_session', task: 'open_task' } as const;
 
 export const openByRefActions = (): MaybeAction[] => [
-	action(OPEN_BY_REF.session, 'Open a session by its ref', sessionView, {
+	action(OPEN_BY_REF.session, 'Open a session card by its ref', sessionView, {
 		placement: 'new',
 		params: { ref: param.text('The session') },
 		suggest: false,
+		hint: 'a click on a card in the stream',
 	}),
-	action(OPEN_BY_REF.task, 'Open a task by its ref', taskView, {
+	action(OPEN_BY_REF.task, 'Open task #N', taskView, {
 		placement: 'new',
 		params: { ref: param.text('The task') },
 		suggest: false,
+		hint: 'a click on a task card in the stream',
 	}),
 ];
 

@@ -11,7 +11,7 @@ interface PlaceholderParams {
 	isDictating: boolean;
 	// The mic works: the session server is connected.
 	canDictate: boolean;
-	// Voice is on: words said to this card that mean no command open the dictation by themselves.
+	// Voice is on: "input" said to this card opens the dictation.
 	isListening: boolean;
 }
 
@@ -30,14 +30,14 @@ export const placeholderOf = ({
 
 	if (isPhone) {
 		if (isHeard) {
-			return 'Message, or just talk';
+			return 'Say “input”, then “send”';
 		}
 
 		return canDictate ? 'Message, or tap the mic' : 'Message';
 	}
 
 	if (isHeard) {
-		return `Message ${title} · Enter sends · or just talk`;
+		return 'Say “input” to start a message · “send” to send';
 	}
 
 	return `Message ${title} · Enter sends${canDictate ? ' · the mic dictates word for word' : ''}`;

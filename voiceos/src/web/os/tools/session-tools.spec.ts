@@ -89,7 +89,23 @@ describe('the session view', () => {
 		expect(byId(actions, 'send').params).toEqual({
 			text: { type: 'text', description: 'The message', verbatim: true, dictate: true },
 		});
-		expect(byId(actions, 'servers').label).toBe("Show store-front's dev servers");
+		expect(byId(actions, 'send')).toMatchObject({
+			label: 'Input',
+			hint: 'start a message to this session; say this to begin dictating',
+		});
+		expect(byId(actions, 'servers').label).toBe('Open the Dev servers card');
+		expect(byId(actions, 'tasks').label).toBe('Open the Tasks card beside this session');
+	});
+
+	it('every label is a UI command: no session name in any, a hint saying when it is meant', () => {
+		const busy = { ...main, status: 'running' as const, asks: [permission] };
+		const actions = sessionActions(toSessionPaneData(busy, overview())).filter(
+			(each): each is Exclude<typeof each, false | null | undefined> => Boolean(each),
+		);
+
+		expect(actions.filter((each) => /store-front/.test(each.label))).toEqual([]);
+		expect(byId(actions, 'interrupt').label).toBe("Stop the session's turn");
+		expect(byId(actions, 'tools').hint).toMatch(/^only when asked to/);
 	});
 
 	it('a permission ask → allow, always and deny, each the answer by its id', () => {
@@ -100,7 +116,8 @@ describe('the session view', () => {
 			args: { askId: 'a1', kind: 'permission', decision: 'allow' },
 		});
 		expect(byId(actions, 'always').args).toMatchObject({ decision: 'always' });
-		expect(byId(actions, 'deny').label).toBe('Deny Bash for store-front');
+		expect(byId(actions, 'allow').label).toBe('Allow the command');
+		expect(byId(actions, 'deny').label).toBe('Deny the command');
 	});
 
 	it('a question → answer (the open question fixed, never a chip) and decline', () => {
@@ -164,9 +181,14 @@ describe('the session view', () => {
 		expect(byId(actions, 'parent')).toMatchObject({
 			tool: TOOL.session,
 			args: { ref: 'store-front/main' },
-			label: 'Go to store-front',
+			label: 'Go to the main session',
 		});
 		expect(byId(actions, 'start_task').args).toMatchObject({ verb: 'start' });
+		expect(
+			actions
+				.filter((each) => each && /Task 1|store-front/.test(each.label))
+				.map((each) => each?.id),
+		).toEqual([]);
 		expect(byId(actions, 'close_task')).toMatchObject({
 			confirm: 'Close Task 1? Its copy of the repos goes.',
 			destructive: true,

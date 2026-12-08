@@ -281,7 +281,8 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 			{dictation && (
 				<div className="os-dictation" role="status">
 					<span className="os-dictation-dot" aria-hidden="true" />
-					<span className="os-dictation-label">{dictation.capture.label}</span>
+					{/* The send action's label is for voice (SEND_LABEL): the box says whom the words go to. */}
+					<span className="os-dictation-label">Send a message to {title}</span>
 					<span className="os-dictation-hint">end with “send”, or say “undo that” or “cancel”</span>
 					{/* Offline, a cancel never reaches the session server: it and Send wait for it. */}
 					<button

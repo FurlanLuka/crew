@@ -98,8 +98,9 @@ says what it heard and what it did.
 | --- | --- |
 | "open all tasks" | The big card shows every task, across workstreams. |
 | "open sessions" | The big card lists the sessions. |
-| "show the dev servers" | The session's dev servers open beside the big card. |
-| "show the tasks", "show the saved tools" | The workstream's tasks, or the saved tools, open beside it. |
+| "open the dev servers card" | The session's dev servers open beside the big card. |
+| "open the tasks card", "open the tools card" | The workstream's tasks, or the saved tools, open beside it. |
+| "show what needs me" | The Needs you card opens beside it. |
 | "open store-front", "open the checkout task" | Opens that session or task in the big card. |
 | "go back" | Brings back the newest entry on the rail. |
 | "allow" | Allows the permission it asks for, this once. |
@@ -107,15 +108,23 @@ says what it heard and what it did.
 | "approve the plan" | Approves the plan; "reject the plan, keep the old schema" sends it back with your words. |
 | "yes" / "no" | Answers a held command, a redirect or a confirmation the tab asked ("Close store-front#3?"). |
 | "stop" | Stops the session's turn. |
-| "tell store-front …", "message the checkout task" | Opens dictation in that session's box (see below). |
+| "input" | Starts a message in the session's box (see below). |
 
 **Always allow** is a click only: said aloud it is refused, because it changes the rules for every
 later call. Copying a secret to another session is the same. Allow once, approve the plan, deny and
 the confirmations stay voice-able.
 
-**Dictation.** "Tell store-front …", or the mic in the box, opens dictation: everything you say then
-lands in the box word for word, across pauses, and no action is picked from it. Three phrases, each
-said on its own, end or change it:
+The buttons are named the way you would ask for them, "Open the Dev servers card", "Stop the
+session's turn", "Allow the command", "Approve the plan", and none of them carries a session's,
+a task's or a server's name. Talking about the dev server or the checkout task is not asking to
+open anything, so it does not open a card.
+
+**Dictation.** Say "input", or tap the mic in the box, to start a message: everything you say then
+lands in the box word for word, across pauses, and no action is picked from it, until you say
+"send". While voice is on the box says so: "Say “input” to start a message · “send” to send". For
+now the session server also starts a message by itself when what you say is clearly no command, so
+a sentence said without "input" may land in the box too. Three phrases, each said on its own, end or
+change it:
 
 | Say | What happens |
 | --- | --- |

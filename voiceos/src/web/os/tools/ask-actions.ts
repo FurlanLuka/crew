@@ -36,31 +36,46 @@ export const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 			params: { ...SHOWN, ...options.params },
 		});
 
+	// Labels are the answer alone, never the session's name or the tool's: an answer must read as one,
+	// and a name pulls words that mention it (session-tools.tsx, SEND_LABEL).
 	switch (ask.kind) {
 		case 'permission':
 			return [
-				answer('allow', `Allow ${ask.toolName} for ${label} this once`, { decision: 'allow' }),
+				answer(
+					'allow',
+					'Allow the command',
+					{ decision: 'allow' },
+					{ hint: `answers the permission ask: the ${ask.toolName} call, this once` },
+				),
 				answer(
 					'always',
-					`Always allow it for ${label}`,
+					'Always allow the command',
 					{ decision: 'always' },
 					{ hint: 'remembers the rule, by a click only' },
 				),
 				answer(
 					'deny',
-					`Deny ${ask.toolName} for ${label}`,
-					{ decision: 'deny', words: `Deny ${ask.toolName} for ${label}` },
-					{ params: reasonParam('Why it was denied') },
+					'Deny the command',
+					{ decision: 'deny', words: 'Deny the command' },
+					{
+						hint: `answers the permission ask: the ${ask.toolName} call`,
+						params: reasonParam('Why it was denied'),
+					},
 				),
 			];
 		case 'plan':
 			return [
-				answer('approve_plan', `Approve ${label}'s plan`, { isApproved: true }),
+				answer(
+					'approve_plan',
+					'Approve the plan',
+					{ isApproved: true },
+					{ hint: 'answers the plan ask' },
+				),
 				answer(
 					'reject_plan',
-					`Reject ${label}'s plan`,
-					{ isApproved: false, words: `Reject ${label}'s plan` },
-					{ params: reasonParam('What to change') },
+					'Reject the plan',
+					{ isApproved: false, words: 'Reject the plan' },
+					{ hint: 'answers the plan ask', params: reasonParam('What to change') },
 				),
 			];
 		case 'question': {
@@ -70,7 +85,7 @@ export const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 				open &&
 					answer(
 						'answer',
-						`Answer ${label}'s question`,
+						"Answer the session's question",
 						{ question: open.question },
 						{
 							params: {
@@ -82,7 +97,12 @@ export const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 							suggest: false,
 						},
 					),
-				answer('decline', `Decline ${label}'s question`, { decline: true }),
+				answer(
+					'decline',
+					"Decline the session's question",
+					{ decline: true },
+					{ hint: 'answers the question ask: skips it' },
+				),
 			];
 		}
 		case 'command':
@@ -91,16 +111,16 @@ export const askActions = (ask: ApiAsk, label: string): MaybeAction[] => {
 			return [
 				answer(
 					'approve',
-					`Say yes to ${label}`,
+					'Say yes to the ask',
 					{ isApproved: true },
-					{ hint: ASK_KIND_WORDS[ask.kind] },
+					{ hint: `answers the ${ASK_KIND_WORDS[ask.kind]} ask` },
 				),
 				answer(
 					'refuse',
-					`Say no to ${label}`,
-					{ isApproved: false, words: `Say no to ${label}` },
+					'Say no to the ask',
+					{ isApproved: false, words: 'Say no to the ask' },
 					{
-						hint: ASK_KIND_WORDS[ask.kind],
+						hint: `answers the ${ASK_KIND_WORDS[ask.kind]} ask`,
 						...(ask.kind === 'redirect' ? { params: reasonParam('Why not') } : {}),
 					},
 				),

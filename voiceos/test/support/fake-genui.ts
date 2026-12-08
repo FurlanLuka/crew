@@ -35,6 +35,7 @@ import {
 	type Dictation,
 	dictatedActionOf,
 	defaultDictationOf,
+	isLabelAlone,
 	dictatedWordsOf,
 	dictationStep,
 	type Group,
@@ -522,12 +523,13 @@ export const startFakeGenui = ({
 		}
 	};
 
-	// A spoken command clearly meant, but never the dictated action itself: picking it is text.
-	const clearCommandOf = (session: Session, heard: string, dictated: { actionId: string }) =>
-		pickClearly(
-			heard,
-			candidates(session).filter((each) => each.action.id !== dictated.actionId),
-		);
+	// A spoken command clearly meant. The dictated action is a candidate like any other, as on the
+	// real server (observer.rs): words that pick it, or tie with it, are its text, never a command.
+	const clearCommandOf = (session: Session, heard: string, dictated: { actionId: string }) => {
+		const picked = pickClearly(heard, candidates(session));
+
+		return picked && picked.action.id !== dictated.actionId ? picked : null;
+	};
 
 	// Said or typed during a dictation: one more piece of its text, or one of its commands. True when
 	// the words were the field's (text or one of its commands), false when they ran a command.
@@ -595,10 +597,11 @@ export const startFakeGenui = ({
 		const target =
 			source === 'transcript' && session.isVoiceOn ? defaultDictationOf(session) : null;
 
-		// "Message signals: run the tests" still picks the action with its words, as a request.
+		// "Message signals: run the tests" still picks the action with its words, as a request, and so
+		// does its label said alone ("input"), which opens the field empty.
 		const isOwnRequest =
 			target !== null &&
-			dictatedWordsOf(heard) !== '' &&
+			(dictatedWordsOf(heard) !== '' || isLabelAlone(heard, target.action)) &&
 			pickByWords(heard, candidates(session))?.action.id === target.action.id;
 
 		if (

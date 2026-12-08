@@ -19,12 +19,12 @@ describe('placeholderOf', () => {
 			'Message store-front/main · Enter sends · the mic dictates word for word',
 		],
 		[
-			'desktop, voice on → just talking dictates',
+			'desktop, voice on → "input" starts a message',
 			false,
 			false,
 			true,
 			true,
-			'Message store-front/main · Enter sends · or just talk',
+			'Say “input” to start a message · “send” to send',
 		],
 		[
 			'desktop, no mic to tap → no mic hint, voice or not',
@@ -35,7 +35,7 @@ describe('placeholderOf', () => {
 			'Message store-front/main · Enter sends',
 		],
 		['phone → the short one', true, false, true, false, 'Message, or tap the mic'],
-		['phone, voice on → just talk', true, false, true, true, 'Message, or just talk'],
+		['phone, voice on → "input", then "send"', true, false, true, true, 'Say “input”, then “send”'],
 		['phone, no mic to tap → Message', true, false, false, true, 'Message'],
 		[
 			'dictating → where the words go',

@@ -401,6 +401,65 @@ describe('dictation by default (generative-ui 0.3.1)', () => {
 		await context.close();
 	});
 
+	it('"input" opens an empty box the voice way; the rambling after it is text until "send"', async () => {
+		const { context, page, sessionId } = await openListening();
+
+		await h.genui.speak(sessionId, 'input');
+		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
+		await bigCard(page)
+			.locator('.os-dictation-label', { hasText: 'Send a message to' })
+			.waitFor({ timeout: 5000 });
+		expect(h.genui.dictationOf(sessionId)).toMatchObject({ actionId: 'send', pieces: [] });
+
+		await h.genui.speak(sessionId, 'the dev server keeps dying when the tests time out');
+		await h.genui.speak(sessionId, 'and the backfill late events task should log it');
+		await h.genui.speak(sessionId, 'send');
+		await waitUntil(() =>
+			sessionOf(SIGNALS).queue.some(
+				(queued) =>
+					queued.text ===
+					'the dev server keeps dying when the tests time out and the backfill late events task should log it',
+			),
+		);
+		expect(await sideCard(page, 'Dev servers').count()).toBe(0);
+		await context.close();
+	});
+
+	// What the developer said that opened Tasks or Dev servers instead (gen-ui 0.3.1, the old labels).
+	it('long sentences about tests, servers, a task and its title go into the box, not into commands', async () => {
+		const { context, page, sessionId } = await openListening();
+		const said = [
+			'okay so the backfill late events task is failing because the tests time out on the api server',
+			'can you look at why the dev server restarts whenever the task runs',
+			'I think we should also check the tools and then see what the tasks list says about it',
+		];
+
+		for (const words of said) {
+			await h.genui.speak(sessionId, words);
+		}
+
+		await waitForValue(page, said.join(' '));
+		expect(h.genui.received.some((message) => message.type === 'run_action')).toBe(false);
+		expect(await page.locator('aside[aria-label]').count()).toBe(0);
+		await h.genui.speak(sessionId, 'send');
+		await waitUntil(() =>
+			sessionOf(SIGNALS).queue.some((queued) => queued.text === said.join(' ')),
+		);
+		await context.close();
+	});
+
+	it('"open the dev servers card" still runs, and so does "show all the tasks"', async () => {
+		const { context, page, sessionId } = await openListening();
+
+		await h.genui.speak(sessionId, 'open the dev servers card');
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
+		expect(h.genui.dictationOf(sessionId)).toBeNull();
+		await h.genui.speak(sessionId, 'show all the tasks');
+		await waitForTitle(page, 'All tasks');
+		expect(h.genui.dictationOf(sessionId)).toBeNull();
+		await context.close();
+	});
+
 	it('a clear command during a dictation runs it, and the card it opens beside ends the dictation', async () => {
 		const { context, page, sessionId } = await openListening();
 
@@ -434,7 +493,7 @@ describe('dictation on a phone', () => {
 			sessionOf(SIGNALS).queue.some((queued) => queued.text === 'ship the fix'),
 		);
 		await waitForValue(page, '');
-		expect(await boxOf(page).getAttribute('placeholder')).toBe('Message, or just talk');
+		expect(await boxOf(page).getAttribute('placeholder')).toBe('Say “input”, then “send”');
 		await context.close();
 	});
 

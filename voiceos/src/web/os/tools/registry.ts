@@ -41,25 +41,27 @@ export const ROOT = {
 } as const;
 
 export const rootsFor = (address: Screen | null): ActionSpec[] => [
-	root(ROOT.needs, 'Show what needs me', needsYou),
-	root(ROOT.sessions, 'Show my sessions', sessionsList, {
-		hint: 'the Sessions list: the active ones, by group',
+	root(ROOT.needs, 'Open the Needs you list', needsYou, {
+		hint: 'only when asked what needs me, or to open or show it',
+	}),
+	root(ROOT.sessions, 'Open the Sessions list', sessionsList, {
+		hint: 'only when asked to show or open my sessions: the active ones, by group',
 	}),
 	// A group by its name, from anywhere: "open my work sessions" names a group, not one session.
-	root(ROOT.group, 'Show a group of sessions by its name', sessionsList, {
+	root(ROOT.group, 'Open a group of sessions by its name', sessionsList, {
 		params: GROUP_PARAMS,
 		suggest: false,
-		hint: 'a group from Chat\'s top bar, e.g. "show the work group", "open my personal sessions"',
+		hint: 'only when asked to open or show a group from Chat\'s top bar, e.g. "show the work group", "open my personal sessions"',
 	}),
 	// Hints keep the look-alikes apart: every workstream's tasks against one workstream's card, and a
 	// name said against "go back to" a session opened before (both open it; the name is what was said).
-	root(ROOT.tasks, 'Show all the tasks', allTasks, {
-		hint: "every workstream's, the All tasks list",
+	root(ROOT.tasks, 'Open All tasks', allTasks, {
+		hint: "only when asked to show or open all the tasks: every workstream's",
 	}),
 	root(ROOT.find, 'Open a session or task by name', findSession, {
 		params: FIND_PARAMS,
 		suggest: false,
-		hint: 'one session, e.g. "open store-front", "open the checkout task", wherever it was',
+		hint: 'only when asked to open or go to one by name, e.g. "open store-front", "open the checkout task"',
 	}),
 	...(address?.kind === 'session'
 		? [
