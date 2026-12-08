@@ -105,7 +105,7 @@ export const AgentsBadge = ({ state, sessionRef, onOpen }: AgentsBadgeProps) => 
 	const toggle = () => {
 		const button = buttonRef.current;
 		// Under the whole row, right-aligned with the badge: the row's own lines stay readable.
-		const below = (button?.parentElement ?? button)?.getBoundingClientRect().bottom;
+		const below = (button?.closest('.ws-rowwrap') ?? button)?.getBoundingClientRect().bottom;
 		const right = button?.getBoundingClientRect().right;
 
 		setSpot(

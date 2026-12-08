@@ -5243,6 +5243,11 @@ describe('workstreams', () => {
 										tasks: [
 											task(4, 'done', 'Semantic cart validation'),
 											task(5, 'not_started', 'Barge-in when the caller coughs'),
+											task(6, 'working', 'Retry the declined cards'),
+											{
+												...task(3, 'done', 'Coupon field focus'),
+												closed: '2026-12-01T11:00:00Z',
+											},
 										],
 									}
 								: {}),
@@ -5478,6 +5483,161 @@ describe('workstreams', () => {
 		}
 
 		await mainBadge.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	}, 20_000);
+
+	const WORKING = `${MAIN}#6`;
+	const CLOSED = `${MAIN}#3`;
+	const rowWrap = (page: Page, ref: string) =>
+		page.locator(`.ws-side .ws-taskwrap:has(.ws-row[data-ref="${ref}"])`);
+	const readControls = (page: Page, ref: string) =>
+		rowWrap(page, ref)
+			.locator('.ws-rowact')
+			.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-action')));
+	const isShown = (page: Page, ref: string) =>
+		rowWrap(page, ref)
+			.locator('.ws-rowacts')
+			.evaluate((element) => getComputedStyle(element).display !== 'none');
+
+	it('a task row: its controls show on hover, per status, left of a running agents badge that still opens its list; they hide again; a press never opens the task', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN } });
+		const { context, page } = await signIn();
+		await rowWrap(page, DONE).waitFor({ timeout: 5000 });
+		await waitUntil(() => store.state.sessions[MAIN]?.status === 'idle');
+		startAgent(BUSY, 'ui-hover-a', 'Find the cough samples');
+		await rowWrap(page, BUSY).locator('.ws-agents').waitFor({ timeout: 5000 });
+
+		expect(await readControls(page, BUSY)).toEqual(['start', 'hand', 'close']);
+		expect(await readControls(page, WORKING)).toEqual(['stop', 'hand', 'close']);
+		expect(await readControls(page, DONE)).toEqual(['hand', 'close']);
+		expect(await isShown(page, BUSY)).toBe(false);
+		await page.mouse.move(5, 5);
+		const atRest = await rowWrap(page, BUSY).locator('.ws-row').boundingBox();
+		const badgeAtRest = await rowWrap(page, BUSY).locator('.ws-agents').boundingBox();
+
+		await rowWrap(page, BUSY).hover();
+		expect(await isShown(page, BUSY)).toBe(true);
+		expect(await isShown(page, DONE)).toBe(false);
+		// With agents running: the controls left of the badge, the badge where it was, the row as tall.
+		const acts = await rowWrap(page, BUSY).locator('.ws-rowacts').boundingBox();
+		const badge = await rowWrap(page, BUSY).locator('.ws-agents').boundingBox();
+		const box = await rowWrap(page, BUSY).locator('.ws-row').boundingBox();
+		expect(acts && badge && acts.x + acts.width <= badge.x).toBe(true);
+		expect(badge).toEqual(badgeAtRest);
+		expect(box?.height).toBe(atRest?.height);
+		expect(
+			await rowWrap(page, BUSY)
+				.locator('.ti')
+				.evaluate((title) => title.scrollWidth > title.clientWidth),
+		).toBe(true);
+		// The badge still opens its list.
+		await rowWrap(page, BUSY).locator('.ws-agents').click();
+		await page
+			.getByRole('dialog', { name: `1 agent running in ${BUSY}`, exact: true })
+			.getByText('Find the cough samples')
+			.waitFor({ timeout: 5000 });
+		await page.keyboard.press('Escape');
+
+		const before = listActions('task_start').length;
+		await page.getByRole('button', { name: 'Start #5' }).click();
+		await waitUntil(() => listActions('task_start').length > before);
+		expect(listActions('task_start').at(-1)).toEqual({ type: 'task_start', ref: BUSY });
+		expect(store.state.view).toMatchObject({ kind: 'session', ref: MAIN });
+		// Held until the listing answers: a second press sends nothing.
+		expect(await page.getByRole('button', { name: 'Start #5' }).isDisabled()).toBe(true);
+		expect((await rowWrap(page, BUSY).locator('.ws-row').boundingBox())?.height).toBe(box?.height);
+
+		await page.mouse.move(5, 5);
+		expect(await isShown(page, BUSY)).toBe(false);
+
+		await page.locator('.ws-tasks .ws-more').click();
+		await rowWrap(page, CLOSED).hover();
+		expect(await readControls(page, CLOSED)).toEqual(['reopen']);
+		await page.getByRole('button', { name: 'Reopen #3' }).click();
+		await waitUntil(() => listActions('task_reopen').at(-1)?.ref === CLOSED);
+
+		expect(await readSections(page, '.ws-side')).toEqual([
+			'Tools',
+			'Main session',
+			'Tasks',
+			'dev servers',
+		]);
+		store.dispatch({ type: 'subagent_ended', ref: BUSY, taskId: 'ui-hover-a' });
+		await context.close();
+	}, 20_000);
+
+	it('a task row: keyboard focus shows its controls; Hand over sends task_hand', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN } });
+		const { context, page } = await signIn();
+		await rowWrap(page, WORKING).waitFor({ timeout: 5000 });
+		expect(await isShown(page, WORKING)).toBe(false);
+		await rowWrap(page, WORKING).locator('.ws-row').focus();
+		expect(await isShown(page, WORKING)).toBe(true);
+		await page.keyboard.press('Tab');
+		await page.keyboard.press('Tab');
+		expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe(
+			'Hand over to the main session #6',
+		);
+		const before = listActions('task_hand').length;
+		await page.keyboard.press('Enter');
+		await waitUntil(() => listActions('task_hand').length > before);
+		expect(listActions('task_hand').at(-1)).toEqual({ type: 'task_hand', ref: WORKING });
+		expect(store.state.view).toMatchObject({ kind: 'session', ref: MAIN });
+		await context.close();
+	}, 20_000);
+
+	it('a task row: Close asks first, saying the branch is kept if unmerged; Keep it sends nothing, Close task closes', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN } });
+		const { context, page } = await signIn();
+		await rowWrap(page, DONE).hover();
+		const before = listActions('task_close').length;
+		await page.getByRole('button', { name: 'Close #4' }).click();
+		const ask = page.getByRole('group', { name: 'Close the task?' });
+
+		await ask.getByText(/its branch is kept if it isn't merged/).waitFor({ timeout: 5000 });
+		await ask.getByRole('button', { name: 'Keep it' }).click();
+		await ask.waitFor({ state: 'detached', timeout: 5000 });
+		expect(listActions('task_close').length).toBe(before);
+
+		await rowWrap(page, DONE).hover();
+		await page.getByRole('button', { name: 'Close #4' }).click();
+		await ask.getByRole('button', { name: 'Close task' }).click();
+		await waitUntil(() => listActions('task_close').length > before);
+		expect(listActions('task_close').at(-1)).toEqual({ type: 'task_close', ref: DONE });
+		expect(store.state.view).toMatchObject({ kind: 'session', ref: MAIN });
+		await context.close();
+	}, 20_000);
+
+	it('on a phone: a task row’s ⋯ opens a sheet of its actions; Close asks inside it, then closes', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN, from: 'active' } });
+		const context = await browser.newContext({
+			permissions: ['microphone'],
+			viewport: { width: 390, height: 844 },
+			hasTouch: true,
+		});
+		const page = await context.newPage();
+		watchErrors(page);
+		await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
+		await page.goto(`http://localhost:${gateway.port}/voice`);
+		const more = page.locator('.ph-tasks').getByRole('button', { name: 'Actions for #6' });
+
+		await more.tap();
+		const sheet = page.getByRole('dialog', { name: 'Task #6' });
+		expect(
+			await sheet
+				.locator('.ws-tasksheet-act')
+				.evaluateAll((buttons) => buttons.map((button) => button.textContent)),
+		).toEqual(['Stop', 'Hand over to the main session', 'Close']);
+		expect(store.state.view).toMatchObject({ kind: 'session', ref: MAIN });
+
+		const before = listActions('task_close').length;
+		await sheet.getByRole('button', { name: 'Close', exact: true }).tap();
+		await sheet.getByText(/its branch is kept if it isn't merged/).waitFor({ timeout: 5000 });
+		expect(listActions('task_close').length).toBe(before);
+		await sheet.getByRole('button', { name: 'Close task' }).tap();
+		await waitUntil(() => listActions('task_close').length > before);
+		expect(listActions('task_close').at(-1)).toEqual({ type: 'task_close', ref: WORKING });
+		await sheet.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	}, 20_000);
 

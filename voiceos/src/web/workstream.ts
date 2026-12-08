@@ -202,6 +202,46 @@ export const listTaskActions = (
 	return [...hand, start, { kind: 'close', label: 'Close' }];
 };
 
+// A sidebar row's own controls, shown on hover or focus (a phone's ⋯ sheet lists the same): what each
+// status allows, without the session the task's screen reads. A handed task is not handed twice.
+export type TaskRowIcon = 'play' | 'stop' | 'hand' | 'close' | 'reopen';
+
+export interface TaskRowAction {
+	action: TaskActionKind;
+	label: string;
+	icon: TaskRowIcon;
+	// Asked before it runs: what it does to the task's work.
+	confirm?: string;
+}
+
+export const describeCloseConfirm = (task: Pick<TaskInfo, 'n'>): string =>
+	`Close #${task.n}? Its copy of the repos goes to the trash; its branch is kept if it isn't merged.`;
+
+export const taskRowActions = (task: TaskInfo): TaskRowAction[] => {
+	if (task.closed) {
+		return [{ action: 'reopen', label: 'Reopen', icon: 'reopen' }];
+	}
+
+	return [
+		...(task.status === 'not_started'
+			? [{ action: 'start' as const, label: 'Start', icon: 'play' as const }]
+			: []),
+		...(task.status === 'working'
+			? [{ action: 'stop' as const, label: 'Stop', icon: 'stop' as const }]
+			: []),
+		...(task.handed
+			? []
+			: [
+					{
+						action: 'hand' as const,
+						label: 'Hand over to the main session',
+						icon: 'hand' as const,
+					},
+				]),
+		{ action: 'close', label: 'Close', icon: 'close', confirm: describeCloseConfirm(task) },
+	];
+};
+
 // The task action a button sends.
 export const toTaskAction = (kind: TaskActionKind, ref: string) => {
 	switch (kind) {

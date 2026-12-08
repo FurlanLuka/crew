@@ -428,7 +428,12 @@ until it restarts.
   row and sheet under it), `PhoneMore` (⋯: the tools, a new
   task and `WorkstreamDevServers`, shared with `Cockpit`'s sidebar — tools, main session, tasks and
   dev servers, nothing else; a sub-agent opens from its Agent line, an ask's steps from the
-  asker's card; the main row and each task row (`#n` dim before its title) carry `AgentsBadge` while
+  asker's card; each task row's right slot (`TaskRowActions.tsx`) holds its controls,
+  `taskRowActions(task)` in `web/workstream.ts` (start, stop, hand, close with a confirm, reopen):
+  shown on hover or focus-within on a desktop, left of the badge, the title giving way through the
+  row's spacer, never a taller row; one action at a time per row (`usePendingAction`, until the record
+  changes or 10 s); a phone's ⋯ opens them in a sheet (a ⋯, not a long-press: the list scrolls under
+  the thumb and a long-press is undiscoverable); the main row and each task row (`#n` dim before its title) carry `AgentsBadge` while
   that session has sub-agents running: a sibling of the row's button, its list a manual popover
   (the top layer; a bottom sheet on a phone, also in ⋯'s chips) whose entries open the transcript
   through `useSessionDialogs().openAgent(ref, taskId)`; `web/agents.ts` is the count and the rows), `PhoneBar` (one field: the box in the middle, send for
