@@ -1,10 +1,17 @@
 // Every tool the session server may run, and the root actions that work from anywhere: what needs
-// you, every session, every task, a session by name. The address the tab opened on adds one root,
-// so a link to a session opens it in a fresh workspace.
+// you, the sessions, a group of them, every task, a session by name. The address the tab opened on
+// adds one root, so a link to a session opens it in a fresh workspace.
 import { root } from '@furlanluka/gen-ui-react/define-tool';
 import type { ActionSpec } from '@furlanluka/gen-ui-workspace/protocol';
 import type { Screen } from '../nav.js';
-import { allTasks, FIND_PARAMS, findSession, needsYou, sessionsList } from './list-tools.js';
+import {
+	allTasks,
+	FIND_PARAMS,
+	findSession,
+	GROUP_PARAMS,
+	needsYou,
+	sessionsList,
+} from './list-tools.js';
 import { MUTATIONS } from './mutations.js';
 import { sessionView, taskView, viewOf } from './session-tools.js';
 import { devServers, runsView, serverLogs, toolsView, workstreamTasks } from './side-tools.js';
@@ -27,6 +34,7 @@ export const TOOLS = [
 export const ROOT = {
 	needs: 'needs',
 	sessions: 'sessions',
+	group: 'group',
 	tasks: 'tasks',
 	find: 'find',
 	address: 'address',
@@ -34,7 +42,15 @@ export const ROOT = {
 
 export const rootsFor = (address: Screen | null): ActionSpec[] => [
 	root(ROOT.needs, 'Show what needs me', needsYou),
-	root(ROOT.sessions, 'Show all the sessions', sessionsList),
+	root(ROOT.sessions, 'Show my sessions', sessionsList, {
+		hint: 'the Sessions list: the active ones, by group',
+	}),
+	// A group by its name, from anywhere: "open my work sessions" names a group, not one session.
+	root(ROOT.group, 'Show a group of sessions by its name', sessionsList, {
+		params: GROUP_PARAMS,
+		suggest: false,
+		hint: 'a group from Chat\'s top bar, e.g. "show the work group", "open my personal sessions"',
+	}),
 	// Hints keep the look-alikes apart: every workstream's tasks against one workstream's card, and a
 	// name said against "go back to" a session opened before (both open it; the name is what was said).
 	root(ROOT.tasks, 'Show all the tasks', allTasks, {
@@ -43,7 +59,7 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 	root(ROOT.find, 'Open a session or task by name', findSession, {
 		params: FIND_PARAMS,
 		suggest: false,
-		hint: 'e.g. "open store-front", "open the checkout task", wherever it was',
+		hint: 'one session, e.g. "open store-front", "open the checkout task", wherever it was',
 	}),
 	...(address?.kind === 'session'
 		? [

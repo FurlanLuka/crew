@@ -513,6 +513,22 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+.os-list-more {
+	align-self: flex-start;
+	margin: -6px 0 0;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	font: inherit;
+	font-size: 12.5px;
+	color: var(--label-3);
+	cursor: pointer;
+}
+.os-list-more:hover {
+	color: rgba(235, 240, 245, 0.85);
+	background: rgba(255, 255, 255, 0.04);
+}
 .os-row-state {
 	min-width: 110px;
 	font-size: 12.5px;

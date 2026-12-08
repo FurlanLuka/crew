@@ -46,13 +46,18 @@ describe('the registry', () => {
 		expect(names).toContain(TOOL.task);
 	});
 
-	it('the roots → needs, sessions, tasks, a search by name; an address of a session adds one', () => {
+	it('the roots → needs, sessions, a group by name, tasks, a search by name; an address of a session adds one', () => {
 		expect(rootsFor(null).map((root) => root.id)).toEqual([
 			ROOT.needs,
 			ROOT.sessions,
+			ROOT.group,
 			ROOT.tasks,
 			ROOT.find,
 		]);
+		expect(rootsFor(null).find((root) => root.id === ROOT.group)).toMatchObject({
+			tool: TOOL.sessions,
+			params: { group: { type: 'text' } },
+		});
 		const withAddress = rootsFor({ kind: 'session', ref: 'store-front/main#2' });
 		const address = withAddress.find((root) => root.id === ROOT.address);
 

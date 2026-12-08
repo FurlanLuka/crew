@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 import type { Input, State } from '../shared/protocol.js';
 import { REF, permissionAsk, run, worktree } from '../../test/support/reduce.js';
-import { listSessions, listTasks, readDevServers, readSession, readSessionRuns } from './read.js';
-import { devServersSchema, sessionRunsSchema, sessionSchema } from './schema.js';
+import {
+	listGroups,
+	listSessions,
+	listTasks,
+	readDevServers,
+	readSession,
+	readSessionRuns,
+} from './read.js';
+import { devServersSchema, groupListSchema, sessionRunsSchema, sessionSchema } from './schema.js';
 
 const withStream = (count: number): State => {
 	const inputs: Input[] = [
@@ -299,5 +306,43 @@ describe('readSessionRuns', () => {
 		expect(runs).toStrictEqual(sessionRunsSchema.parse(runs));
 		expect(runs?.peers.map((peer) => [peer.requestId, peer.answer])).toEqual([['r1', '4100']]);
 		expect(readSessionRuns(state, 'nope/main')).toBeUndefined();
+	});
+});
+
+describe('listGroups', () => {
+	const refs = ['a/main', 'b/main', 'c/main', 'd/main', 'e/main'];
+	const grouped = (): State =>
+		run([
+			{ type: 'worktrees', worktrees: refs.map(worktree) },
+			...refs.map((ref): Input => ({ type: 'activate', ref })),
+			{ type: 'create_group', refs: ['d/main', 'e/main'], name: 'work', color: 'blue' },
+			{ type: 'create_group', refs: ['b/main', 'c/main'], name: 'personal', color: 'pink' },
+		]).state;
+
+	it("the groups in the bar's order, members and active in the developer's order", () => {
+		const listed = groupListSchema.parse(listGroups(grouped()));
+
+		expect(listed.groups.map(({ name, members }) => [name, members])).toEqual([
+			['personal', ['b/main', 'c/main']],
+			['work', ['d/main', 'e/main']],
+		]);
+		expect(listed.groups[0]?.color).toBe('pink');
+		expect(listed.active).toEqual(refs);
+	});
+
+	it('no groups → an empty list, the active set still listed', () => {
+		const state = run([
+			{ type: 'worktrees', worktrees: [worktree('a/main'), worktree('b/main')] },
+			{ type: 'activate', ref: 'b/main' },
+		]).state;
+
+		expect(listGroups(state)).toEqual({ groups: [], active: ['b/main'] });
+	});
+
+	it('a member deactivated leaves; a group left with one is gone', () => {
+		const state = run([{ type: 'deactivate', ref: 'b/main' }], { start: grouped() }).state;
+
+		expect(listGroups(state).groups.map((group) => group.name)).toEqual(['work']);
+		expect(listGroups(state).active).not.toContain('b/main');
 	});
 });

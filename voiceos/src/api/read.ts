@@ -2,7 +2,7 @@
 // State field becomes an API field: each is copied by name, so what only the page keeps (the screen,
 // notices, a session's internals) never leaks out by accident. Every lookup by a ref from a URL goes
 // through `hasOwn`: a ref named `constructor` is no session.
-import { isActive } from '../shared/active.js';
+import { isActive, listActiveRefs } from '../shared/active.js';
 import {
 	baseRef,
 	isChatRef,
@@ -30,6 +30,7 @@ import { isRunning } from '../state/tasks.js';
 import type {
 	ApiAsk,
 	ApiDevServers,
+	ApiGroupList,
 	ApiMachine,
 	ApiSession,
 	ApiSessionRuns,
@@ -432,3 +433,23 @@ export const listMachines = (state: State): ApiMachine[] =>
 		status,
 		detail,
 	}));
+
+// Chat's groups over the active set, in the bar's order: a group sits where its first member does.
+// A group with no member listed now (its machine's sessions not reported yet) is left out.
+export const listGroups = (state: State): ApiGroupList => {
+	const active = listActiveRefs(state);
+	const groups = state.groups
+		.map(({ id, name, color, refs }) => ({
+			id,
+			name,
+			color,
+			members: active.filter((ref) => refs.includes(ref)),
+		}))
+		.filter((group) => group.members.length > 0)
+		.sort(
+			(left, right) =>
+				active.indexOf(left.members[0] ?? '') - active.indexOf(right.members[0] ?? ''),
+		);
+
+	return { groups, active };
+};

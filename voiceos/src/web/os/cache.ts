@@ -8,6 +8,7 @@ import {
 	denialListSchema,
 	devLogsSchema,
 	devServersSchema,
+	groupListSchema,
 	machineListSchema,
 	sessionListSchema,
 	sessionRunsSchema,
@@ -24,6 +25,7 @@ export type ResourceKey =
 	| { kind: 'asks' }
 	| { kind: 'denials' }
 	| { kind: 'machines' }
+	| { kind: 'groups' }
 	| { kind: 'tools' }
 	| { kind: 'tasks' }
 	// limit: a page smaller than the API's default (a rail entry's few last items).
@@ -40,6 +42,7 @@ const SCHEMAS = {
 	asks: askListSchema,
 	denials: denialListSchema,
 	machines: machineListSchema,
+	groups: groupListSchema,
 	tools: toolListSchema,
 	tasks: taskListSchema,
 	session: sessionSchema,
@@ -126,6 +129,8 @@ const isTouchedBy = (event: ApiEvent, key: ResourceKey): boolean => {
 			return key.kind === 'tools';
 		case 'machine_changed':
 			return key.kind === 'machines' || key.kind === 'sessions' || key.kind === 'workstreams';
+		case 'groups_changed':
+			return key.kind === 'groups';
 	}
 };
 

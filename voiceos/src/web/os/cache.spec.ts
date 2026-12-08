@@ -22,6 +22,7 @@ const LISTS: ResourceKey[] = [
 	{ kind: 'asks' },
 	{ kind: 'denials' },
 	{ kind: 'machines' },
+	{ kind: 'groups' },
 	{ kind: 'tools' },
 	{ kind: 'tasks' },
 ];
@@ -91,6 +92,10 @@ describe('keysToRefetch', () => {
 			'machines',
 		]);
 		expect(refetched({ type: 'tool_changed', id: 'review' })).toEqual(['tools']);
+	});
+
+	it("Chat's groups changed → the groups read alone", () => {
+		expect(refetched({ type: 'groups_changed' })).toEqual(['groups']);
 	});
 
 	it('a burst → each key once', () => {

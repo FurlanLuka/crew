@@ -18,6 +18,7 @@ import {
 	apiEventSchema,
 	askListSchema,
 	denialListSchema,
+	groupListSchema,
 	machineListSchema,
 	sessionListSchema,
 	sessionRunsSchema,
@@ -786,6 +787,25 @@ describe('reads', () => {
 		]);
 		expect(tools).toEqual([{ id: 'review', name: 'Review', prompt: 'Review the diff.' }]);
 		expect(asks.map((ask) => ask.id)).toEqual(['ask-1']);
+	});
+
+	it("groups → Chat's groups over the active set, in the developer's order", async () => {
+		const booted = boot();
+
+		booted.store.dispatch({ type: 'activate', ref: CHAT });
+		booted.store.dispatch({
+			type: 'create_group',
+			refs: [REF, CHAT],
+			name: 'work',
+			color: 'teal',
+		});
+
+		const listed = groupListSchema.parse(await (await call({ booted, route: 'groups' })).json());
+
+		expect(listed.groups).toEqual([
+			{ id: 'g1', name: 'work', color: 'teal', members: [REF, CHAT] },
+		]);
+		expect(listed.active).toEqual([REF, CHAT, REMOTE]);
 	});
 
 	it("a workstream's servers → its list; a task ref → 404", async () => {
