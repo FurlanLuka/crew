@@ -1,6 +1,10 @@
-// The last request and what came of it, above the message box: where it came from (said, typed, or
-// a click that was refused), what was heard, and the reply. A request still being worked out says so.
-import { useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
+// The turn above the message box (turn-line.ts): the words heard as they come, dim with a pulsing
+// dot; then those words while they are thought over; then where the request came from (said, typed,
+// or a click that was refused), what was heard, and the reply. One element throughout, so the words
+// change in place; a screen reader hears "Listening" once, never each partial, then the request whole.
+import { useDictation, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
+import { useEffect, useState } from 'react';
+import { takenOf, turnLineOf } from './turn-line.js';
 
 const VIA = {
 	transcript: 'Voice OS',
@@ -11,28 +15,48 @@ const VIA = {
 
 export const TurnCaption = () => {
 	const { turn } = useWorkspace();
-	const isThinking = turn.phase === 'thinking';
+	const isDictating = useDictation() !== null;
+	// Opened mid-conversation, what the turn holds was heard before: only words after it are live.
+	const [taken, setTaken] = useState(() => turn.heard.trim());
 
-	// A click says nothing of its own here (its card shows what came of it), unless it was refused:
-	// then its call names why.
-	const isQuietClick = turn.via === 'click' && !turn.call;
+	useEffect(() => {
+		setTaken((current) => takenOf(current, turn));
+	}, [turn]);
 
-	if (isQuietClick || (!isThinking && !turn.reply)) {
+	const line = turnLineOf({ turn, taken, isDictating });
+
+	if (!line) {
 		return null;
 	}
 
-	const via = VIA[turn.via] ?? 'Voice OS';
+	const via = line.kind === 'listening' ? 'Voice OS' : (VIA[line.via] ?? 'Voice OS');
 
 	return (
-		<div className="os-turn" role="status" aria-live="polite">
+		<div className={`os-turn is-${line.kind}`} role="status" aria-live="polite">
 			<span className={`os-via ${via === 'Voice OS' ? 'said' : ''}`}>{via}</span>
-			{turn.heard && turn.via !== 'click' && (
-				<>
-					<span className="os-heard">“{turn.heard}”</span>
-					<span>→</span>
-				</>
+			{line.kind === 'listening' ? (
+				<span className="os-turn-text">
+					<span className="os-turn-dot" aria-hidden="true" />
+					<span className="sr-only">Listening</span>
+					<span className="os-heard" aria-hidden="true">
+						{line.heard}
+					</span>
+				</span>
+			) : (
+				<span className="os-turn-text">
+					{line.heard && (
+						<>
+							<span className="os-heard">“{line.heard}”</span>
+							{line.kind === 'answered' && <span className="os-arrow"> → </span>}
+						</>
+					)}
+					{line.kind === 'thinking' ? (
+						<span className="os-thinking">{line.heard ? ' …' : 'Thinking…'}</span>
+					) : (
+						<span>{line.reply}</span>
+					)}
+				</span>
 			)}
-			<span>{isThinking ? 'Thinking…' : turn.reply}</span>
 		</div>
 	);
 };

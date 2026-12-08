@@ -148,6 +148,12 @@
 .os-phone .os-dock:has(> .os-turn) {
 	padding-top: 8px;
 }
+/* A phone keeps the turn to one line. */
+.os-phone .os-turn-text {
+	display: block;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
 .os-phone .os-composer {
 	padding: 6px;
 	gap: 6px;

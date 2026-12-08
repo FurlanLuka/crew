@@ -80,6 +80,35 @@
 .os-heard {
 	color: #fff;
 }
+/* One or two lines at most: a long request or reply ends in an ellipsis, never pushes the stream. */
+.os-turn-text {
+	flex: 1;
+	min-width: 0;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	line-height: 1.45;
+}
+/* Words still being heard: dimmer than words taken, behind a pulsing dot. */
+.os-turn.is-listening .os-heard {
+	color: rgba(235, 240, 245, 0.62);
+}
+.os-turn-dot {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-right: 8px;
+	vertical-align: 1px;
+	border-radius: 50%;
+	background: #7fd69c;
+	animation: os-dictation-pulse 1.4s ease-in-out infinite;
+}
+.os-thinking {
+	color: rgba(235, 240, 245, 0.45);
+}
 .os .task-card {
 	display: flex;
 	align-items: center;
@@ -236,6 +265,9 @@
 	.os-wave i {
 		animation: none;
 		height: 10px;
+	}
+	.os-turn-dot {
+		animation: none;
 	}
 }
 .os-voice-bar {
