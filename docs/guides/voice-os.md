@@ -105,22 +105,24 @@ reason; "deny, use the staging database" sends your reason with it, word for wor
 ## Dictating a message
 
 With a session in the big card and voice on, say "input" to start a message; pressing the mic does
-the same with voice off. From then on everything you say goes into the box exactly as you said it,
-across pauses, until "send". A command you clearly mean still runs ("open the dev servers card"),
-anything less certain is part of the message, so "close everything" in the middle of a sentence is
-text. For now the session server also starts a message by itself when a sentence is clearly no
-command, with nothing said back. The words
-still being heard show under the box, and you can type over what is there.
+the same with voice off. "Input" said on its own opens an empty box, and "input, the build is green"
+opens it with "the build is green" already in it; the word itself never lands in the message.
+Nothing else starts one, so anything you say without "input" is a request as usual. From then on
+everything you say goes into the box exactly as you said it, across pauses, until "send", and
+nothing in it is read as a command: "open the dev servers card" or "close everything" in the middle
+of a message is part of the message. Nothing is said back. The words still being heard show under
+the box, and you can type over what is there.
 
 Three phrases, each said on its own, finish it:
 
-- **"send"** (or "send it", "done") sends what is in the box.
+- **"send"** (or "send it") sends what is in the box.
 - **"undo that"** takes back the last sentence.
-- **"cancel"** (or "stop dictating") drops the dictation and its text.
+- **"cancel"** (or "cancel it") drops the dictation and its text.
 
-"Send" at the end of a sentence, after a comma or a full stop, sends too: "also check the DST switch,
-send" adds the words and sends them in one go. Inside a sentence it is just a word, so "send me the
-logs" is text. Enter or the send button sends too, Escape or Cancel drops it. If the session refuses
+"Send" at the end of a sentence, after a real pause, sends too: "also check the DST switch … send"
+adds the words and sends them in one go, and "… cancel" or "… undo that" at the end works the same
+way. Said in one breath, or inside a sentence, it is just a word, so "send me the logs" and "send it
+to the team" are text. Enter or the send button sends too, Escape or Cancel drops it. If the session refuses
 the message (it waits on a permission, say), the text stays in the box for another try. Opening
 another card, in the big card or beside it, ends the dictation and drops its text, with a toast saying
 so.

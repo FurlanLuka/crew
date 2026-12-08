@@ -195,9 +195,13 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		}),
 		...openByRefActions(),
 		action(SEND_ACTION, SEND_LABEL, sendWords.with({ ref, label }), {
-			// Dictated: "input" opens the box and everything said goes in until "send". The pane's only
-			// dictated action, so gen-ui 0.3.1 also lands words that clearly mean no command here.
-			params: { text: param.text('The message', { dictate: true }) },
+			// Dictated: "input" (alone or leading) opens the box, everything said goes in until "send",
+			// "cancel" drops it. Nothing else opens it, so a sentence without "input" stays a request.
+			params: {
+				text: param.text('The message', {
+					dictate: { start: 'input', send: 'send', cancel: 'cancel' },
+				}),
+			},
 			hint: 'start a message to this session; say this to begin dictating',
 		}),
 		isWorking(session) &&

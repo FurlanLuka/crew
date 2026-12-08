@@ -503,7 +503,7 @@ until it restarts.
   /sessions/:ref/attachments/:id` (take back a waiting file); files are added through the page's
   `POST /api/attach`.
   **The Voice OS tab** (`voiceos/src/web/os/`, route `/os…`): Home's third tab, a generative-ui
-  workspace (`@furlanluka/gen-ui-react`/`-workspace` 0.2.0 from GitHub Packages, `voiceos/.npmrc`
+  workspace (`@furlanluka/gen-ui-react`/`-workspace`/`-log` 0.4.0 from GitHub Packages, `voiceos/.npmrc`
   with `GITHUB_TOKEN`: `GITHUB_TOKEN=$(gh auth token) bun install`, the `gh` login with
   `read:packages`) in its own layout — the group in play is the big card (main pane: a session,
   a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
@@ -533,10 +533,13 @@ until it restarts.
   `announce-post.ts` posts it — a 404 logged once per session id, a 429 waits its Retry-After
   once). It draws the page's own stream, ask sheets (with `SayHintsContext`: the words that answer
   them), mode and model chips and attachments, fed by `adapt.ts`. Voice is gen-ui's (`VoiceButton`);
-  the box's mic opens gen-ui's dictation of the pane's `send` action (`param.text(…, { dictate:
-  true })`): while `view.capture` names that pane the textarea is its field (`useDictation`: the
-  text, the live words, edits handed over on blur, Send, Escape or Cancel), and "send", "cancel",
-  "undo that" said alone are the session server's. UI tests run it against `voiceos/test/support/fake-genui.ts` (`fake-genui-screen.ts` its
+  the box's mic, or its start word "input" said alone or leading ("input, run the tests" opens
+  with "run the tests"), opens gen-ui's dictation of the pane's `send` action (`param.text(…, {
+  dictate: { start: 'input', send: 'send', cancel: 'cancel' } })`; 0.4.0's dictation is explicit,
+  so nothing else opens it): while `view.capture` names that pane the textarea is its field
+  (`useDictation`: the text, the live words, edits handed over on blur, Send, Escape or Cancel),
+  everything said is text, and "send", "cancel", "undo that" said alone or last after a pause are
+  the session server's. UI tests run it against `voiceos/test/support/fake-genui.ts` (`fake-genui-screen.ts` its
   pure screen rules), a small session server on gen-ui-workspace's protocol.
   **Active sessions and names** are Voice OS's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process, gets no dev fix offer

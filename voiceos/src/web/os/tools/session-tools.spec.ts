@@ -87,7 +87,12 @@ describe('the session view', () => {
 			args: { workstream: 'store-front/main' },
 		});
 		expect(byId(actions, 'send').params).toEqual({
-			text: { type: 'text', description: 'The message', verbatim: true, dictate: true },
+			text: {
+				type: 'text',
+				description: 'The message',
+				verbatim: true,
+				dictate: { start: 'input', send: 'send', cancel: 'cancel' },
+			},
 		});
 		expect(byId(actions, 'send')).toMatchObject({
 			label: 'Input',

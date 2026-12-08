@@ -14,8 +14,8 @@ left. Back brings the newest of them back; ⌘Z and a toast's Undo undo. Every c
 server's pick take one path, and the browser runs the tool against the chat API (`/api/v1`) and its
 event stream, never the State snapshot or the page's WebSocket; its files go up through the page's
 own `POST /api/attach`. The words typed in a session's box go straight to the session, never
-through gen-ui; the box's mic is gen-ui's dictation of the session's send action, and voice
-is gen-ui's. Its UI tests run against `test/support/fake-genui.ts`, a small session server on
+through gen-ui; the box's mic, or "input" said alone or leading, opens gen-ui's dictation of the
+session's send action (0.4.0: nothing else opens it, and "send" ends it), and voice is gen-ui's. Its UI tests run against `test/support/fake-genui.ts`, a small session server on
 gen-ui-workspace's protocol. crew owns its lifecycle: bare `crew`
 starts it and opens the page, `crew server …` manages it. `crew voice …` is the same command,
 forever. What one machine runs on another (`crew voice _attach`, `voice logs --local`, `voice

@@ -9,6 +9,7 @@ import {
 	type Args,
 	type Capture,
 	dictatedParamOf,
+	type DictationWords,
 	MAX_DICTATION_CHARS,
 	type PaneResult,
 	type Suggestion,
@@ -44,6 +45,8 @@ export interface Dictation {
 	actionId: string;
 	field: string;
 	pieces: string[];
+	// What sends, cancels and opened it: the param's own, defaults filled in.
+	words: DictationWords;
 }
 
 export interface Screen {
@@ -215,6 +218,7 @@ const captureOf = (screen: Screen): Capture | null => {
 				field: dictation.field,
 				label: found.action.label,
 				text: textOf(dictation),
+				words: dictation.words,
 			}
 		: null;
 };
@@ -223,12 +227,15 @@ export type DictationStep =
 	| { kind: 'append' | 'append_send'; piece: string }
 	| { kind: 'send' | 'cancel' | 'undo' | 'ignore' };
 
-// The commands, each only as the whole utterance: "send me the logs" is text.
-const COMMANDS = {
-	send: ['send', 'send it', 'done'],
-	cancel: ['cancel', 'cancel it', 'stop dictating'],
-	undo: ['undo', 'undo that', 'scratch that'],
-} as const;
+const DEFAULT_WORDS: DictationWords = { start: 'input', send: 'send', cancel: 'cancel' };
+
+// A dictated param's words, each left out taking its default (protocol.ts dictateWordsSchema).
+export const dictationWordsOf = (action: ActionSpec, field: string): DictationWords => {
+	const param = action.params?.[field];
+	const dictate = param?.type === 'text' ? param.dictate : undefined;
+
+	return typeof dictate === 'object' ? { ...DEFAULT_WORDS, ...dictate } : DEFAULT_WORDS;
+};
 
 const bare = (text: string): string =>
 	text
@@ -236,7 +243,36 @@ const bare = (text: string): string =>
 		.replace(/^[\s"'“”‘’.,!?;:…-]+|[\s"'“”‘’.,!?;:…-]+$/g, '')
 		.replace(/^(?:please\s+)|(?:\s+please)$/g, '');
 
-export const dictationStep = (dictation: Dictation, heard: string): DictationStep => {
+const escaped = (word: string): string => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// The commands, each the whole utterance: "send me the logs" is text.
+const commandsOf = (words: DictationWords) => ({
+	send: [words.send, `${words.send} it`],
+	cancel: [words.cancel, `${words.cancel} it`],
+	undo: ['undo', 'undo that', 'scratch that'],
+});
+
+// A command said last after a real pause. The real server reads the pause from word timings
+// (about 0.7 s); here a comma or a full stop stands for it: "check the DST switch, send" sends,
+// "draft a reply and send" is text. The words before it, a full stop kept, a comma not; null when
+// the utterance does not end so.
+export const beforeTrailing = (piece: string, command: string): string | null => {
+	const found = new RegExp(`^(.*\\S)\\s*([,.…])\\s*${escaped(command)}[\\s.!]*$`, 'i').exec(piece);
+
+	if (!found?.[1]) {
+		return null;
+	}
+
+	return found[2] === '.' ? `${found[1]}.` : found[1];
+};
+
+// Said during a dictation: one more piece of its text, or one of its commands. Typed text has no
+// pauses, so only a whole command counts there.
+export const dictationStep = (
+	dictation: Dictation,
+	heard: string,
+	isSpoken = true,
+): DictationStep => {
 	const piece = heard.trim();
 	const said = bare(piece);
 
@@ -244,14 +280,30 @@ export const dictationStep = (dictation: Dictation, heard: string): DictationSte
 		return { kind: 'ignore' };
 	}
 
+	const commands = commandsOf(dictation.words);
+
 	for (const kind of ['send', 'cancel', 'undo'] as const) {
-		if ((COMMANDS[kind] as readonly string[]).includes(said)) {
+		if (commands[kind].includes(said)) {
 			return { kind };
 		}
 	}
 
-	// "…, send": the words before it go in, then it sends.
-	const before = beforeTrailingSend(piece);
+	const trailing = (kind: keyof typeof commands) =>
+		isSpoken
+			? (commands[kind].map((each) => beforeTrailing(piece, each)).find((each) => each !== null) ??
+				null)
+			: null;
+
+	// "… cancel" drops everything; "… undo that" drops only that utterance.
+	if (trailing('cancel') !== null) {
+		return { kind: 'cancel' };
+	}
+
+	if (trailing('undo') !== null) {
+		return { kind: 'ignore' };
+	}
+
+	const before = trailing('send');
 	const kept = before ?? piece;
 	// A piece that does not fit whole is left out whole.
 	const room = MAX_DICTATION_CHARS - textOf(dictation).length - (dictation.pieces.length ? 1 : 0);
@@ -263,36 +315,49 @@ export const dictationStep = (dictation: Dictation, heard: string): DictationSte
 	return before === null ? { kind: 'append', piece } : { kind: 'append_send', piece: kept };
 };
 
-// "Send" closing an utterance, set apart by a comma or a full stop: the words before it, a full stop
-// kept, a comma not. "Tell me which logs to send" is text (null).
-export const beforeTrailingSend = (piece: string): string | null => {
-	const found = /^(.*\S)\s*([,.])\s*send(?:\s+it)?[\s.!]*$/i.exec(piece);
-
-	if (!found?.[1]) {
-		return null;
-	}
-
-	return found[2] === '.' ? `${found[1]}.` : found[1];
-};
-
-// The action the active pane dictates into when nothing else is meant: its first dictated one
-// (0.3.1 dictation by default). None while a confirmation waits.
-export const defaultDictationOf = ({
-	groups,
-	active,
-	pending,
-}: Pick<Screen, 'groups' | 'active' | 'pending'>): {
+// A dictated field its start word opens: said alone ("input") or leading the utterance ("input, the
+// build is green", which opens with "the build is green"). The active pane's fields come first. None
+// while a confirmation waits. As with a trailing command, a comma or a full stop stands for the
+// pause after a leading start word: "input validation fails" is a request.
+export const openedByStartWord = (
+	{ groups, active, pending }: Pick<Screen, 'groups' | 'active' | 'pending'>,
+	heard: string,
+): {
 	pane: Pane;
 	action: ActionSpec;
 	field: string;
+	words: DictationWords;
+	rest: string;
 } | null => {
-	const pane = pending ? undefined : groups[0]?.panes.find((each) => each.id === active);
+	if (pending) {
+		return null;
+	}
 
-	for (const action of pane?.result.actions ?? []) {
-		const field = dictatedParamOf(action);
+	const panes = [...(groups[0]?.panes ?? [])].sort(
+		(a, b) => Number(b.id === active) - Number(a.id === active),
+	);
 
-		if (pane && field) {
-			return { pane, action, field };
+	for (const pane of panes) {
+		for (const action of pane.result.actions) {
+			const field = dictatedParamOf(action);
+
+			if (!field) {
+				continue;
+			}
+
+			const words = dictationWordsOf(action, field);
+
+			if (bare(heard) === words.start.toLowerCase()) {
+				return { pane, action, field, words, rest: '' };
+			}
+
+			const leading = new RegExp(`^\\s*${escaped(words.start)}\\s*[,.:;…]+\\s*(\\S.*)$`, 'is').exec(
+				heard,
+			);
+
+			if (leading?.[1]) {
+				return { pane, action, field, words, rest: leading[1].trim() };
+			}
 		}
 	}
 
@@ -394,24 +459,6 @@ const toWords = (text: string): Set<string> =>
 			.split(' ')
 			.filter((word) => word.length > 2 && !['the', 'and', 'for', 'show', 'open'].includes(word)),
 	);
-
-// A command clearly meant, as the real server's confidence threshold has it: here, two or more words
-// shared with its label, and no other label sharing as many.
-export const pickClearly = <T extends { action: ActionSpec }>(
-	text: string,
-	candidates: T[],
-): T | null => {
-	const asked = toWords(text);
-	const scored = candidates
-		.map((candidate) => ({
-			candidate,
-			score: [...toWords(candidate.action.label)].filter((word) => asked.has(word)).length,
-		}))
-		.sort((a, b) => b.score - a.score);
-	const [best, next] = scored;
-
-	return best && best.score >= 2 && (!next || next.score < best.score) ? best.candidate : null;
-};
 
 // The fake Jev: the action whose label shares the most words with the request.
 export const pickByWords = <T extends { action: ActionSpec }>(

@@ -119,18 +119,18 @@ session's turn", "Allow the command", "Approve the plan", and none of them carri
 a task's or a server's name. Talking about the dev server or the checkout task is not asking to
 open anything, so it does not open a card.
 
-**Dictation.** Say "input", or tap the mic in the box, to start a message ("input" itself stays out
-of it): everything you say then
-lands in the box word for word, across pauses, and no action is picked from it, until you say
-"send". While voice is on the box says so: "Say “input” to start a message · “send” to send". For
-now the session server also starts a message by itself when what you say is clearly no command, so
-a sentence said without "input" may land in the box too. Three phrases, each said on its own, end or
-change it:
+**Dictation.** Say "input", or tap the mic in the box, to start a message. "Input" alone opens an
+empty box; "input, run the cart tests" opens it with "run the cart tests" ("input" itself stays out
+of it). Nothing else starts a message, so whatever you say without "input" is a request. Once it is
+open, everything you say lands in the box word for word, across pauses, and no action is picked
+from it, commands included, until you say "send". While voice is on the box says so: "Say “input”
+to start a message · “send” to send". Three phrases, each said on its own or at the end of a
+sentence after a pause, end or change it:
 
 | Say | What happens |
 | --- | --- |
-| "send" ("send it", "done") | Sends what is in the box. |
+| "send" ("send it") | Sends what is in the box. |
 | "undo that" | Takes back the last sentence. |
-| "cancel" ("stop dictating") | Drops the dictation and its text. |
+| "cancel" ("cancel it") | Drops the dictation and its text. |
 
 Inside a sentence they are just words: "send me the logs" goes into the box.

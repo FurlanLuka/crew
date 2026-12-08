@@ -6,7 +6,6 @@ import {
 	onSent,
 	placeholderOf,
 	takenAfter,
-	withoutStartWord,
 } from './composer.js';
 
 describe('placeholderOf', () => {
@@ -120,18 +119,5 @@ describe('noteSent', () => {
 		stop();
 		noteSent('signals/wrk1');
 		expect(heard).toEqual(['store-front/main']);
-	});
-});
-
-describe('withoutStartWord', () => {
-	it.each([
-		['"Input." alone → nothing left', 'Input.', ''],
-		['"input" alone → nothing left', 'input', ''],
-		['"Input. Fix the cart." → the rest', 'Input. Fix the cart.', 'Fix the cart.'],
-		['"Input, check it" → the rest', 'Input, check it', 'check it'],
-		['"Input validation fails" → a message, kept', 'Input validation fails', null],
-		['words that start elsewhere → kept', 'Fix the input.', null],
-	])('%s', (_name, text, expected) => {
-		expect(withoutStartWord(text)).toBe(expected);
 	});
 });

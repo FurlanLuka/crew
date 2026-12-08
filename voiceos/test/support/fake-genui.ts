@@ -4,11 +4,12 @@
 // offered, holds a confirmation until yes or cancel, refuses a click made for an older result, says a
 // final change is final, follows a redirect once, and opens news. Words pick an action by the words
 // they share with its label: no model, no keys. A dictated param opens a dictation as the protocol
-// defines it: every utterance is text for the field until "send", "cancel" or "undo that" said alone
-// or a trailing ", send", a spoken command clearly meant still runs, the `dictation` message is its
-// buttons and box, `view.capture` shows it, and it ends when its pane does, or another pane becomes
-// the one in use. With voice on, words that clearly mean no command open the active pane's dictated
-// field by default (0.3.1). Every click gets its own turn back, as the real one
+// defines it (0.4.0, explicit): only its start word said alone or leading ("input, …"), or the
+// action picked or clicked, opens it; then every utterance is text for the field, commands included,
+// until its send, cancel or "undo that" word said alone or trailing after a pause (", send"), the
+// `dictation` message is its buttons and box, `view.capture` shows it with its words, and it ends
+// when its pane does, or another pane becomes the one in use. Every click gets its own turn back, as
+// the real one
 // sends it. Its switches stand in for the server refusing or ending a session, refusing the page's
 // origin, being newer than the page, slow, or out of voice. Each rule copied from the real server
 // names the file of generative-ui's server it mirrors.
@@ -34,9 +35,10 @@ import {
 	close,
 	type Dictation,
 	dictatedActionOf,
-	defaultDictationOf,
+	dictationWordsOf,
 	dictatedWordsOf,
 	dictationStep,
+	openedByStartWord,
 	type Group,
 	isInCentre,
 	isMissingWords,
@@ -44,7 +46,6 @@ import {
 	type Pane,
 	type Pending,
 	pickByWords,
-	pickClearly,
 	piecesOf,
 	place,
 	suggestionsOf,
@@ -108,8 +109,6 @@ interface Session {
 	// The news whose Open still works: its view.
 	announced: Map<string, { tool: string; args: Args }>;
 	dictation: Dictation | null;
-	// Voice is on: only then does the active pane take words as dictation by default.
-	isVoiceOn: boolean;
 }
 
 export interface FakeGenuiSwitches {
@@ -387,7 +386,13 @@ export const startFakeGenui = ({
 		// Its words are still to come: the field opens for them, starting with any said along with the
 		// request, and "send" runs the action. The pane dictated into is the one in use (session.ts).
 		if (field && paneId && onScreen) {
-			session.dictation = { paneId, actionId: action.id, field, pieces: piecesOf(dictated) };
+			session.dictation = {
+				paneId,
+				actionId: action.id,
+				field,
+				pieces: piecesOf(dictated),
+				words: dictationWordsOf(action, field),
+			};
 			session.pending = null;
 			setActive(session, paneId);
 			push(session);
@@ -522,34 +527,15 @@ export const startFakeGenui = ({
 		}
 	};
 
-	// A spoken command clearly meant. The dictated action is a candidate like any other, as on the
-	// real server (observer.rs): words that pick it, or tie with it, are its text, never a command.
-	const clearCommandOf = (session: Session, heard: string, dictated: { actionId: string }) => {
-		const picked = pickClearly(heard, candidates(session));
-
-		return picked && picked.action.id !== dictated.actionId ? picked : null;
-	};
-
-	// Said or typed during a dictation: one more piece of its text, or one of its commands. True when
-	// the words were the field's (text or one of its commands), false when they ran a command.
+	// Said or typed during a dictation: one more piece of its text, or one of its commands. A request
+	// in the middle of it ("open Tasks") is text too (0.4.0). Always true: the words were the field's.
 	const dictate = async (
 		session: Session,
 		dictation: Dictation,
 		heard: string,
 		source: ExecuteOptions['source'],
 	): Promise<boolean> => {
-		const step = dictationStep(dictation, heard);
-		const command =
-			source === 'transcript' && step.kind === 'append'
-				? clearCommandOf(session, heard, dictation)
-				: null;
-
-		if (command) {
-			reply(session, heard, command.action.label, 'typed');
-			await execute(session, command.action, command.paneId, command.action.args, { source });
-
-			return false;
-		}
+		const step = dictationStep(dictation, heard, source === 'transcript');
 
 		switch (step.kind) {
 			case 'send':
@@ -581,9 +567,8 @@ export const startFakeGenui = ({
 		return true;
 	};
 
-	// Words as a request: the action they pick, the rest of them its dictation's start. Spoken with
-	// voice on and no command clearly meant, the active pane's dictated field takes them, saying
-	// nothing back. True when the words went into a field.
+	// Words as a request: the action they pick, the rest of them its dictation's start; a start word
+	// opens its field, saying nothing back. True when the words went into a field.
 	const request = async (
 		session: Session,
 		heard: string,
@@ -593,32 +578,25 @@ export const startFakeGenui = ({
 			return dictate(session, session.dictation, heard, source);
 		}
 
-		const target =
-			source === 'transcript' && session.isVoiceOn ? defaultDictationOf(session) : null;
+		// Its start word, said alone or leading, opens a dictated field, never typed (0.4.0).
+		const opened = source === 'transcript' ? openedByStartWord(session, heard) : null;
 
-		// "Message signals: run the tests" still picks the action with its words, as a request. Its
-		// label said alone ("input") is dictated whole, as on the real server: the box drops the word.
-		const isOwnRequest =
-			target !== null &&
-			dictatedWordsOf(heard) !== '' &&
-			pickByWords(heard, candidates(session))?.action.id === target.action.id;
-
-		if (
-			target &&
-			heard.trim() &&
-			!isOwnRequest &&
-			!clearCommandOf(session, heard, { actionId: target.action.id })
-		) {
+		if (opened) {
 			const dictation = {
-				paneId: target.pane.id,
-				actionId: target.action.id,
-				field: target.field,
+				paneId: opened.pane.id,
+				actionId: opened.action.id,
+				field: opened.field,
 				pieces: [],
+				words: opened.words,
 			};
 
 			session.dictation = dictation;
+			session.pending = null;
+			setActive(session, opened.pane.id);
+			push(session);
 
-			return dictate(session, dictation, heard, source);
+			// The words after it are the dictation's first utterance: "input, run the tests. Send." sends.
+			return dictate(session, dictation, opened.rest, source);
 		}
 
 		const picked = pickByWords(heard, candidates(session));
@@ -887,8 +865,6 @@ export const startFakeGenui = ({
 				return;
 			}
 			case 'voice':
-				session.isVoiceOn = message.on && !switches.voiceFails;
-
 				if (!message.on) {
 					send(session, { type: 'voice_status', status: 'off', message: '' });
 
@@ -952,7 +928,6 @@ export const startFakeGenui = ({
 			waiting: new Map(),
 			announced: new Map(),
 			dictation: null,
-			isVoiceOn: false,
 		});
 
 		return Response.json({ sessionId }, { status: 201, headers: cors(request) });

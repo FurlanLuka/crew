@@ -1,10 +1,10 @@
 // The message box of a session in the Voice OS tab: voice (generative-ui's, for the whole tab), the words,
 // the page's own mode, model and context chips and its files, dictation and send. Typed words go
 // straight to the session as a chat API action; files go up through the page's /api/attach. The mic
-// opens generative-ui's dictation of the pane's send action, and with voice on so do spoken words that
-// mean no command (the card is the active pane, and send its one dictated action): while it runs the
-// box is its field, the session server holds the text, "send", "cancel" and "undo that" said alone and
-// a trailing ", send" are its commands, and a command clearly meant still runs.
+// opens generative-ui's dictation of the pane's send action, and with voice on so does its start word
+// "input" said alone or leading (nothing else does): while it runs the box is its field, the session
+// server holds the text, everything said is text, and "send", "cancel" and "undo that" said alone or
+// last after a pause are its commands.
 import {
 	useDictation,
 	useSessionClient,
@@ -27,7 +27,6 @@ import {
 	onSent,
 	placeholderOf,
 	SEND_ACTION,
-	withoutStartWord,
 	takenAfter,
 } from './composer.js';
 import { useOsActions, usePane } from './os-context.js';
@@ -118,15 +117,6 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 			setEnded({ typed });
 		}
 	}, [isDictating]);
-
-	// "Input." opened the dictation and landed in it (withoutStartWord): the box starts after it.
-	useEffect(() => {
-		const rest = dictation ? withoutStartWord(dictation.capture.text) : null;
-
-		if (rest !== null) {
-			genui.setDictation(rest);
-		}
-	}, [dictation?.capture.text]);
 
 	// The send action's word that the words went: the dictation's, whether it ends before or after.
 	useEffect(
@@ -347,7 +337,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					</span>
 				)}
 				<AttachButton attachments={attachments} />
-				{/* Tapped again it stops, as "stop dictating" does: the text goes with it. */}
+				{/* Tapped again it stops, as "cancel" does: the text goes with it. */}
 				<button
 					type="button"
 					className={`os-icon-btn os-mic${dictation ? ' is-capturing' : ''}`}
