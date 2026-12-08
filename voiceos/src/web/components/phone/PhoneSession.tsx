@@ -72,6 +72,7 @@ export const PhoneSession = ({
 						now={now}
 						onOpenAgent={dialogs.openAgent}
 						onNewTask={() => setIsNewTaskOpen(true)}
+						isPhone
 					/>
 				</div>
 			)}

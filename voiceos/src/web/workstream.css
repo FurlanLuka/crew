@@ -297,7 +297,7 @@ button.ws-row:hover {
 	white-space: nowrap;
 	font: 550 13.5px var(--sys);
 }
-/* The task's number, dim in front of its title: the row's right side is the agents badge's. */
+/* The task's number, dim in front of its title: the row's right side is its slot (badge, controls). */
 .ws-row .id {
 	font-weight: 500;
 	color: var(--label-3);
@@ -368,6 +368,93 @@ button.ws-row:hover {
 .ws-agents:focus-visible {
 	outline: 1px solid var(--label-3);
 	outline-offset: 1px;
+}
+
+/* A task row's right slot: the agents badge alone at rest; on hover or keyboard focus the row's
+   controls too, left of the badge, which keeps its place. The title's line makes room through the
+   spacer in the row's third column (the status line spans it, so only the title gives way): 24px a
+   control, from --acts on the wrap. The row's height never changes. */
+.ws-rowslot {
+	position: absolute;
+	top: 4px;
+	right: 4px;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 2px;
+}
+.ws-taskwrap:has(.ws-agents) > .ws-row {
+	padding-right: 48px;
+}
+.ws-rowacts {
+	display: none;
+	gap: 2px;
+}
+.ws-taskwrap:is(:hover, :focus-within) .ws-rowacts {
+	display: flex;
+}
+.ws-taskwrap:is(:hover, :focus-within) .ws-rowspace {
+	width: calc(var(--acts, 0) * 24px - 4px);
+}
+.vo.phone .ws-taskwrap .ws-rowspace {
+	width: 0;
+}
+.ws-rowact {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	/* The badge's height: neither moves the other. */
+	height: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--label-2);
+	cursor: pointer;
+}
+.ws-rowact:hover:not(:disabled) {
+	background: var(--fill);
+	color: var(--label);
+}
+.ws-rowact[data-action="close"]:hover:not(:disabled) {
+	color: var(--crit-text);
+}
+.ws-rowact:focus-visible {
+	outline: 1px solid var(--label-3);
+	outline-offset: -1px;
+}
+.ws-rowact:disabled {
+	cursor: default;
+	opacity: 0.45;
+}
+.ws-rowact[aria-busy="true"] {
+	opacity: 1;
+	animation: ws-rowact-busy 1.2s ease-in-out infinite;
+}
+@keyframes ws-rowact-busy {
+	50% {
+		opacity: 0.4;
+	}
+}
+
+/* Close asks under the row, in the row's own width. */
+.ws-rowconfirm {
+	min-width: 0;
+	margin: 2px 8px 6px 32px;
+	border: 0;
+	padding: 8px 10px;
+	border-radius: 9px;
+	background: var(--crit-fill);
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--label-2);
+}
+.ws-rowconfirm p {
+	margin: 0 0 8px;
+}
+.ws-rowconfirm-acts {
+	display: flex;
+	gap: 6px;
 }
 
 /* Their list, under the badge: each opens its transcript. */

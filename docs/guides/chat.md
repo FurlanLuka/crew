@@ -248,6 +248,15 @@ row shows a small agent mark and how many on its right. Click it (the row stays 
 their list: each one's type, what it was asked, its latest step and how long it has run. Click one
 to open its transcript. Esc or a click elsewhere closes the list.
 
+Point at a task row, or tab onto it, and its controls show on the row's right: **Start** while it
+hasn't started, **Stop** while it works, **Hand over** to the main session (once), **Close** while
+it's open, and **Reopen** on a closed one under the fold. With sub-agents running they sit left of
+the count, which stays where it is; the title gives them room. A press runs it without opening the
+task, and the control waits until crew answers. Close asks first: the task's copy of the repos goes
+to the trash, and its branch is kept if it isn't merged yet. On a phone there's no pointing, so each
+task row has a **⋯** at its right that opens the same actions in a sheet from the bottom, Close
+asking inside it.
+
 ![A session page: store/main on This Mac with its stream and a diff, its web, api and worker dev servers, and store/wrk1 and Build box's store/main elsewhere](../images/voice-os/session.png)
 
 ## Writing to sessions

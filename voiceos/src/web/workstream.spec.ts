@@ -19,6 +19,7 @@ import {
 	readParentView,
 	readTabParts,
 	readToolWhere,
+	taskRowActions,
 } from './workstream.js';
 
 const NOW = Date.parse('2026-12-01T10:10:00Z');
@@ -206,6 +207,32 @@ describe("a task's actions", () => {
 				(each) => each.kind === 'start',
 			)?.label,
 		).toBe('Continue'));
+});
+
+describe("a task row's hover controls", () => {
+	const actions = (patch: Partial<TaskInfo>) =>
+		taskRowActions(task(3, patch)).map(
+			(each) => `${each.action}:${each.icon}${each.confirm ? '?' : ''}`,
+		);
+
+	it.each<[string, Partial<TaskInfo>, string[]]>([
+		['not started → Start, Hand, Close', {}, ['start:play', 'hand:hand', 'close:close?']],
+		[
+			'working → Stop, Hand, Close',
+			{ status: 'working' },
+			['stop:stop', 'hand:hand', 'close:close?'],
+		],
+		['waiting → Hand, Close', { status: 'waiting' }, ['hand:hand', 'close:close?']],
+		['needs you → Hand, Close', { status: 'needs_you' }, ['hand:hand', 'close:close?']],
+		['done → Hand, Close', { status: 'done' }, ['hand:hand', 'close:close?']],
+		['handed → no second hand-over', { status: 'done', handed: 'x' }, ['close:close?']],
+		['closed → only Reopen', { status: 'done', closed: '2026-12-01T10:05:00Z' }, ['reopen:reopen']],
+	])('%s', (_name, patch, want) => expect(actions(patch)).toEqual(want));
+
+	it('Close asks first and says what happens to its branch', () =>
+		expect(taskRowActions(task(3)).find((each) => each.action === 'close')?.confirm).toBe(
+			"Close #3? Its copy of the repos goes to the trash; its branch is kept if it isn't merged.",
+		));
 });
 
 describe('readParentView', () => {
