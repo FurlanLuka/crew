@@ -141,6 +141,11 @@ export interface FakeGenui {
 	sayTurn: (sessionId: string, heard: string, reply: string) => void;
 	// Words being heard right now, not final yet: the caption's listening phase.
 	hearing: (sessionId: string, words: string) => void;
+	// An utterance heard as the real server sends it: a listening turn per word, each carrying every
+	// word so far, gapMs apart.
+	hearGrowing: (sessionId: string, utterance: string, gapMs?: number) => Promise<void>;
+	// The utterance taken and being thought over.
+	thinking: (sessionId: string, heard: string) => void;
 	// One utterance, heard whole: a request, or during a dictation its text or one of its commands.
 	speak: (sessionId: string, heard: string) => Promise<void>;
 	// The dictation the session holds, if any.
@@ -247,6 +252,17 @@ export const startFakeGenui = ({
 			call: outcome.call,
 		});
 	};
+
+	// The hosted server's turn while an utterance is heard: one turn id for the whole utterance.
+	const listeningTurn = (heard: string): ServerMessage => ({
+		type: 'turn',
+		turnId: 'voice',
+		phase: 'listening',
+		heard,
+		reply: '',
+		via: 'transcript',
+		call: '',
+	});
 
 	const toast = (session: Session, text: string): void =>
 		send(session, {
@@ -997,11 +1013,32 @@ export const startFakeGenui = ({
 			const session = sessions.get(sessionId);
 
 			if (session) {
+				send(session, listeningTurn(words));
+			}
+		},
+		hearGrowing: async (sessionId, utterance, gapMs = 60) => {
+			const words = utterance.split(/\s+/).filter(Boolean);
+
+			for (let count = 1; count <= words.length; count += 1) {
+				const session = sessions.get(sessionId);
+
+				if (!session) {
+					return;
+				}
+
+				send(session, listeningTurn(words.slice(0, count).join(' ')));
+				await Bun.sleep(gapMs);
+			}
+		},
+		thinking: (sessionId, heard) => {
+			const session = sessions.get(sessionId);
+
+			if (session) {
 				send(session, {
 					type: 'turn',
-					turnId: nextId('u'),
-					phase: 'listening',
-					heard: words,
+					turnId: 'voice',
+					phase: 'thinking',
+					heard,
 					reply: '',
 					via: 'transcript',
 					call: '',
