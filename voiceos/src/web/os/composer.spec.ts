@@ -24,7 +24,7 @@ describe('placeholderOf', () => {
 			false,
 			true,
 			true,
-			'Message store-front/main · Enter sends · or just talk, it goes in here',
+			'Message store-front/main · Enter sends · or just talk',
 		],
 		[
 			'desktop, no mic to tap → no mic hint, voice or not',

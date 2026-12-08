@@ -37,7 +37,7 @@ export const placeholderOf = ({
 	}
 
 	if (isHeard) {
-		return `Message ${title} · Enter sends · or just talk, it goes in here`;
+		return `Message ${title} · Enter sends · or just talk`;
 	}
 
 	return `Message ${title} · Enter sends${canDictate ? ' · the mic dictates word for word' : ''}`;
