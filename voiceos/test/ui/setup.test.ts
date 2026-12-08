@@ -510,11 +510,14 @@ describe('workstreams', () => {
 
 		await page.goto(server.url('/setup/workstreams/new'));
 		// crew's chat project (plain sessions, a reserved name) is never offered, nor the default.
-		const projectPicker = page.getByLabel('Project');
+		// The picker by role: until crew's projects arrive it sits on "New project…" and shows the
+		// "New project" box, which a label match also finds.
+		const projectPicker = page.getByRole('combobox', { name: /^Project/ });
 		await projectPicker.waitFor({ timeout: 5000 });
+		await projectPicker.locator('option').nth(1).waitFor({ state: 'attached', timeout: 5000 });
 		expect(await projectPicker.locator('option').allInnerTexts()).not.toContain('chat');
 		expect(await projectPicker.inputValue()).not.toBe('chat');
-		await page.getByLabel('Project').selectOption({ label: 'New project…' });
+		await projectPicker.selectOption({ label: 'New project…' });
 		await page.getByLabel('New project', { exact: true }).fill('notes');
 		await page.getByLabel('Name', { exact: true }).fill('research');
 		await page.getByRole('radio', { name: /A folder/ }).check();
