@@ -104,10 +104,12 @@ reason; "deny, use the staging database" sends your reason with it, word for wor
 
 ## Dictating a message
 
-To write to a session by voice, say "tell store-front …" or press the mic in the box. Everything you
-say from then on lands in the box exactly as you said it, across pauses, and no action is picked from
-it: "close everything" in the middle of a message is part of the message. The words still being
-heard show under the box, and you can type over what is there.
+With a session in the big card and voice on, just talk: a sentence that is not a command lands in the
+box as you said it, and nothing is said back. Pressing the mic does the same with voice off, and "tell
+store-front …" works from anywhere. From then on everything you say goes into the box exactly as you
+said it, across pauses. A command you clearly mean still runs ("show the dev servers"), anything less
+certain is part of the message, so "close everything" in the middle of a sentence is text. The words
+still being heard show under the box, and you can type over what is there.
 
 Three phrases, each said on its own, finish it:
 
@@ -115,10 +117,12 @@ Three phrases, each said on its own, finish it:
 - **"undo that"** takes back the last sentence.
 - **"cancel"** (or "stop dictating") drops the dictation and its text.
 
-Inside a sentence they are just words, so "send me the logs" is text. Enter or the send button sends
-too, Escape or Cancel drops it. If the session refuses the message (it waits on a permission, say),
-the text stays in the box for another try. Opening another card in the big card ends the dictation
-and drops its text, with a toast saying so.
+"Send" at the end of a sentence, after a comma or a full stop, sends too: "also check the DST switch,
+send" adds the words and sends them in one go. Inside a sentence it is just a word, so "send me the
+logs" is text. Enter or the send button sends too, Escape or Cancel drops it. If the session refuses
+the message (it waits on a permission, say), the text stays in the box for another try. Opening
+another card, in the big card or beside it, ends the dictation and drops its text, with a toast saying
+so.
 
 ## News
 

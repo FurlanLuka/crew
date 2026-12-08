@@ -175,7 +175,8 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		),
 		...openByRefActions(),
 		action(SEND_ACTION, `Send a message to ${label}`, sendWords.with({ ref, label }), {
-			// Dictated: the action opens the box and everything said goes in until "send".
+			// Dictated: the action opens the box and everything said goes in until "send". The pane's
+			// only dictated action, so words said to the card that mean no command land here by default.
 			params: { text: param.text('The message', { dictate: true }) },
 		}),
 		isWorking(session) &&

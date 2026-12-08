@@ -1,8 +1,10 @@
 // The message box of a session in the Voice OS tab: voice (generative-ui's, for the whole tab), the words,
 // the page's own mode, model and context chips and its files, dictation and send. Typed words go
 // straight to the session as a chat API action; files go up through the page's /api/attach. The mic
-// opens generative-ui's dictation of the pane's send action: while it runs the box is its field, the
-// session server holds the text, and "send", "cancel" and "undo that" said alone are its commands.
+// opens generative-ui's dictation of the pane's send action, and with voice on so do spoken words that
+// mean no command (the card is the active pane, and send its one dictated action): while it runs the
+// box is its field, the session server holds the text, "send", "cancel" and "undo that" said alone and
+// a trailing ", send" are its commands, and a command clearly meant still runs.
 import {
 	useDictation,
 	useSessionClient,
@@ -280,7 +282,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 				<div className="os-dictation" role="status">
 					<span className="os-dictation-dot" aria-hidden="true" />
 					<span className="os-dictation-label">{dictation.capture.label}</span>
-					<span className="os-dictation-hint">say “send”, “undo that” or “cancel”</span>
+					<span className="os-dictation-hint">end with “send”, or say “undo that” or “cancel”</span>
 					{/* Offline, a cancel never reaches the session server: it and Send wait for it. */}
 					<button
 						type="button"
@@ -300,7 +302,13 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 						ref={boxRef}
 						rows={1}
 						value={dictation ? dictation.text : text}
-						placeholder={placeholderOf({ title, isPhone, isDictating, canDictate: isOnline })}
+						placeholder={placeholderOf({
+							title,
+							isPhone,
+							isDictating,
+							canDictate: isOnline,
+							isListening: voice.status === 'on',
+						})}
 						onChange={(event) =>
 							dictation ? dictation.edit(event.target.value) : setText(event.target.value)
 						}

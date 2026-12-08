@@ -11,24 +11,36 @@ import {
 describe('placeholderOf', () => {
 	it.each([
 		[
-			'desktop → the board’s whole hint',
+			'desktop, voice off → the board’s whole hint',
 			false,
 			false,
 			true,
+			false,
 			'Message store-front/main · Enter sends · the mic dictates word for word',
 		],
 		[
-			'desktop, no mic to tap → no mic hint',
+			'desktop, voice on → just talking dictates',
+			false,
+			false,
+			true,
+			true,
+			'Message store-front/main · Enter sends · or just talk, it goes in here',
+		],
+		[
+			'desktop, no mic to tap → no mic hint, voice or not',
 			false,
 			false,
 			false,
+			true,
 			'Message store-front/main · Enter sends',
 		],
-		['phone → the short one', true, false, true, 'Message, or tap the mic'],
-		['phone, no mic to tap → Message', true, false, false, 'Message'],
+		['phone → the short one', true, false, true, false, 'Message, or tap the mic'],
+		['phone, voice on → just talk', true, false, true, true, 'Message, or just talk'],
+		['phone, no mic to tap → Message', true, false, false, true, 'Message'],
 		[
 			'dictating → where the words go',
 			false,
+			true,
 			true,
 			true,
 			'Just talk. Everything you say goes in here.',
@@ -38,12 +50,13 @@ describe('placeholderOf', () => {
 			true,
 			true,
 			true,
+			false,
 			'Just talk. Everything you say goes in here.',
 		],
-	])('%s', (_name, isPhone, isDictating, canDictate, expected) => {
-		expect(placeholderOf({ title: 'store-front/main', isPhone, isDictating, canDictate })).toBe(
-			expected,
-		);
+	])('%s', (_name, isPhone, isDictating, canDictate, isListening, expected) => {
+		expect(
+			placeholderOf({ title: 'store-front/main', isPhone, isDictating, canDictate, isListening }),
+		).toBe(expected);
 	});
 });
 
