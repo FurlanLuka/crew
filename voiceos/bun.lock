@@ -7,9 +7,9 @@
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "^0.3.322",
         "@anthropic-ai/sdk": "^0.128.0",
-        "@furlanluka/gen-ui-log": "0.2.0",
-        "@furlanluka/gen-ui-react": "0.2.0",
-        "@furlanluka/gen-ui-workspace": "0.2.0",
+        "@furlanluka/gen-ui-log": "0.3.1",
+        "@furlanluka/gen-ui-react": "0.3.1",
+        "@furlanluka/gen-ui-workspace": "0.3.1",
         "@modelcontextprotocol/sdk": "^1.30.1",
         "qrcode-generator": "^2.0.4",
         "react": "^19.3.0",
@@ -87,11 +87,11 @@
 
     "@eslint/js": ["@eslint/js@8.57.1", "", {}, "sha512-d9zaMRSTIKDLhctzH12MtXvJKSSUhaHcjV+2Z+GK+EEY7XKpP5yR4x+N3TAcHTcu963nIr+TMcCb4DBCYX1z6Q=="],
 
-    "@furlanluka/gen-ui-log": ["@furlanluka/gen-ui-log@0.2.0", "https://npm.pkg.github.com/download/@furlanluka/gen-ui-log/0.2.0/4828c4368af9f1b2f24c135b91e24a97a944077f", {}, "sha512-UnvKCqf+SO3VIZadYLJdbD6F+Thtj2rBfQObkIa0ObCaD1jkEw01f8cgkYMpJnCitRF5oh5GVWh+bAs0muNAuA=="],
+    "@furlanluka/gen-ui-log": ["@furlanluka/gen-ui-log@0.3.1", "https://npm.pkg.github.com/download/@furlanluka/gen-ui-log/0.3.1/2e645a3bc7ae137bf16c346d5bc11d3e1edadc11", {}, "sha512-PjTi2s9zKOwM2oPj6BuRHI5lgfp3Myvdz7N9j4Il9J/V1x7DaiYwUOHjrrAWnOpYth8lrUmbYKirtPWBbn8mgw=="],
 
-    "@furlanluka/gen-ui-react": ["@furlanluka/gen-ui-react@0.2.0", "https://npm.pkg.github.com/download/@furlanluka/gen-ui-react/0.2.0/1d9c65bb51f94015564e0f30730cd9cb293b1e4d", { "dependencies": { "@furlanluka/gen-ui-log": "0.2.0", "@furlanluka/gen-ui-workspace": "0.2.0" }, "peerDependencies": { "@heroui/react": "^3.2.8", "react": "^19.3.1", "react-dom": "^19.3.1", "zod": "^4.6" } }, "sha512-z7jZQAu7qz1AzJMfKzeujOY2qOBF4ibvetScAJsbd3NHHKlHw/4xJGdebFB0KMRm5iE5fBsb+hjDCJzyyzPUrw=="],
+    "@furlanluka/gen-ui-react": ["@furlanluka/gen-ui-react@0.3.1", "https://npm.pkg.github.com/download/@furlanluka/gen-ui-react/0.3.1/714fccde4a03a065fcc432ca7b50efb4b7d18d9a", { "dependencies": { "@furlanluka/gen-ui-log": "0.3.1", "@furlanluka/gen-ui-workspace": "0.3.1" }, "peerDependencies": { "@heroui/react": "^3.2.8", "react": "^19.3.1", "react-dom": "^19.3.1", "zod": "^4.6" } }, "sha512-vaS2ARD/XGRwHhF3cYT33ui/S20AD6B9xQnLYqFRXMZkCzWIDDYSdY90ybJKqzzMkST33ILhvcqPPWrLyz+z+Q=="],
 
-    "@furlanluka/gen-ui-workspace": ["@furlanluka/gen-ui-workspace@0.2.0", "https://npm.pkg.github.com/download/@furlanluka/gen-ui-workspace/0.2.0/4984b56980f8ba5f2fa5520f0d64f32ee18ab913", { "peerDependencies": { "zod": "^4.6" } }, "sha512-Mm6cpfWo8Ku3jnjozDhIA9jksPm4L04/jTSab43PBbBhKe+r0BjoyDoKEAkaqIhvPOXuWjfG9CUvF2ZNFN6AVw=="],
+    "@furlanluka/gen-ui-workspace": ["@furlanluka/gen-ui-workspace@0.3.1", "https://npm.pkg.github.com/download/@furlanluka/gen-ui-workspace/0.3.1/d396882d7a93e8c7e5a882b7bffb49f8259963cc", { "peerDependencies": { "zod": "^4.6" } }, "sha512-xiSqgg9Vha+dEm5S+pAgfXiIW6DAv1zqB5RqznGDACO2WMSLFPSYC2MjAcB71RqS+GJY6rHNMW7J9Ll9Lk2lKg=="],
 
     "@heroui/react": ["@heroui/react@3.2.8", "", { "dependencies": { "@heroui/styles": "3.2.8", "@radix-ui/react-avatar": "1.3.1", "@react-stately/utils": "3.12.1", "@react-types/color": "3.2.0", "@react-types/shared": "3.37.0", "input-otp": "1.5.0", "tailwind-variants": "4.0.2" }, "peerDependencies": { "@internationalized/date": "^3.12.4", "@react-aria/ssr": "^3.10.1", "@react-aria/utils": "^3.34.1", "react": ">=19.0.0", "react-aria": "^3.53.1", "react-aria-components": "^1.22.1", "react-dom": ">=19.0.0", "tailwindcss": ">=4.0.0" } }, "sha512-2Zz2ghu9mvi6MN1tAFrlXx10RYQYatw9u06/Co6L88uPTZ8bNM74qK1rQ3zYoFbRZ+JQfSAdMat7NvjjcB3IhA=="],
 
