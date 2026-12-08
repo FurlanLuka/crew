@@ -40,10 +40,16 @@ func Install(version string) error {
 	if err := release.InstallBinary(url, binaryName, Binary()); err != nil {
 		return err
 	}
+	WriteStamp(version)
+	return nil
+}
+
+// WriteStamp records that the Voice OS at Binary() is version's — after an
+// install, or a restore putting an older one back.
+func WriteStamp(version string) {
 	if err := os.WriteFile(stampFile(), []byte(version+"\n"), 0o644); err != nil {
 		debug.Log("voice", "version stamp not written: %v", err)
 	}
-	return nil
 }
 
 // EnsureInstalled is the first run: the Voice OS of that crew version, unless

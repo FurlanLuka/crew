@@ -222,11 +222,12 @@ func Verify(res *Resolved, opts CheckoutOptions, only []string) error {
 	if err != nil {
 		return err
 	}
-	names, err := chosenMembers(ws, only)
+	members := ws.membersOf(res.Ref.Worktree)
+	names, err := chosenMembers(res.Ref, members, only)
 	if err != nil {
 		return err
 	}
-	return StartSetup(res.Ref, verifyJobs(names, missingCheckouts(res.Ref, ws), res.Health.installIssues(), opts.Install))
+	return StartSetup(res.Ref, verifyJobs(names, missingCheckouts(res.Ref, members), res.Health.installIssues(), opts.Install))
 }
 
 // verifyJobs is what a verify runs per project: an install only where the

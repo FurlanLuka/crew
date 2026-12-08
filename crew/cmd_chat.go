@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/FurlanLuka/crew/crew/internal/chat"
+	"github.com/FurlanLuka/crew/crew/internal/workspace"
 )
 
 const chatUsage = "Usage: crew chat add [--dir=<path>] [--name=<name>] | rm <id>"
@@ -47,7 +47,7 @@ func chatAdd(args []string) {
 		fmt.Fprintf(os.Stderr, "Error: %v\n%s\n", err, chatUsage)
 		os.Exit(1)
 	}
-	added, err := chat.Add(dir, name)
+	added, err := workspace.AddChat(dir, name)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -63,7 +63,7 @@ func chatRm(args []string) {
 		fmt.Fprintln(os.Stderr, chatUsage)
 		os.Exit(1)
 	}
-	removed, err := chat.Remove(args[0])
+	removed, err := workspace.RemoveChat(args[0])
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -75,7 +75,7 @@ func chatRm(args []string) {
 }
 
 func cmdLsChats() {
-	chats, err := chat.List()
+	chats, err := workspace.ListChats()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)

@@ -55,7 +55,7 @@ func cmdAddWorktree() {
 		os.Exit(1)
 	}
 
-	printBases(ws, f.pull, fmt.Sprintf("crew add worktree %s --pull fast-forwards the local bases first.", ref))
+	printBases(ws.AllMembers(), f.pull, fmt.Sprintf("crew add worktree %s --pull fast-forwards the local bases first.", ref))
 
 	if notice := workspace.TrashNotice(); notice != "" {
 		fmt.Fprintf(human, "\n  %s\n", notice)
@@ -146,14 +146,14 @@ func watchSetup(ref workspace.Ref) workspace.Status {
 // printBases is the base-branch table every worktree creation opens with:
 // pulled first when asked and stale, the stale warning with the way to
 // pull otherwise. On the human stream, like all narration.
-func printBases(ws *workspace.Workspace, pull bool, pullHint string) {
-	statuses := workspace.BaseStatuses(ws)
+func printBases(members []workspace.WorkspaceProject, pull bool, pullHint string) {
+	statuses := workspace.BaseStatuses(members)
 	if pull && workspace.Stale(statuses) {
 		fmt.Fprintf(human, "Pulling latest…\n")
-		for _, err := range workspace.UpdateBases(ws, statuses) {
+		for _, err := range workspace.UpdateBases(statuses) {
 			fmt.Fprintf(os.Stderr, "  ! %v\n", err)
 		}
-		statuses = workspace.BaseStatuses(ws)
+		statuses = workspace.BaseStatuses(members)
 	}
 	fmt.Fprintf(human, "Branching from\n\n%s", workspace.FormatBaseStatuses(statuses))
 	if warn := workspace.StaleWarning(statuses); warn != "" {
@@ -169,7 +169,7 @@ func printBases(ws *workspace.Workspace, pull bool, pullHint string) {
 // branch the canonical checkout is on. crew add worktree --pull pulls.
 func cmdLsBases() {
 	if len(os.Args) != 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew ls bases <workspace>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew ls bases <project>\n")
 		os.Exit(1)
 	}
 	ws, err := workspace.Load(os.Args[3])
@@ -177,7 +177,7 @@ func cmdLsBases() {
 		fmt.Fprintf(os.Stderr, "Error: workspace '%s' not found\n", os.Args[3])
 		os.Exit(1)
 	}
-	statuses := baseRows(workspace.BaseStatuses(ws))
+	statuses := baseRows(workspace.BaseStatuses(ws.AllMembers()))
 	if jsonOutput {
 		printJSON(statuses)
 		return
@@ -278,9 +278,9 @@ func reportVerdict(ref workspace.Ref, render func(workspace.Status, *workspace.H
 // when it runs. Pure.
 func renderStarted(ref workspace.Ref, created string, projects int, table, pageURL string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s — %s installing in the background.\n", created, words.Count(projects, "project"))
+	fmt.Fprintf(&b, "%s — %s installing in the background.\n", created, words.Count(projects, "repo"))
 	b.WriteString(table)
-	fmt.Fprintf(&b, "  crew setup status %s [--wait]   what each runner has done; --wait stays until every one is done\n  crew setup logs %s <project>    what an install is printing\n", ref, ref)
+	fmt.Fprintf(&b, "  crew setup status %s [--wait]   what each runner has done; --wait stays until every one is done\n  crew setup logs %s <repo>    what an install is printing\n", ref, ref)
 	if pageURL != "" {
 		fmt.Fprintf(&b, "  %s   follow it in crew\n", pageURL)
 	}
@@ -336,7 +336,7 @@ func renderIssues(h *workspace.Health) string {
 // runners, `crew setup logs <ref> <project>` tails one.
 func cmdSetup() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew setup <workspace>[/<worktree>] [<project>…] [--no-smoke] [--wait]\n       crew setup status <workspace>[/<worktree>] [--wait]\n       crew setup logs <workspace>[/<worktree>] <project> [--lines=N]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew setup <project>[/<workstream>] [<repo>…] [--no-smoke] [--wait]\n       crew setup status <project>[/<workstream>] [--wait]\n       crew setup logs <project>[/<workstream>] <project> [--lines=N]\n")
 		os.Exit(1)
 	}
 	switch os.Args[2] {
@@ -450,7 +450,7 @@ func mustSetupRef(arg string) workspace.Ref {
 // 1 once all stopped with a failure, 0 otherwise; --wait stays to the end.
 func cmdSetupStatus() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew setup status <workspace>[/<worktree>] [--wait]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew setup status <project>[/<workstream>] [--wait]\n")
 		os.Exit(1)
 	}
 	ref := mustSetupRef(os.Args[3])
@@ -494,7 +494,7 @@ func cmdSetupStatus() {
 // printed while the runner tried it.
 func cmdSetupLogs() {
 	if len(os.Args) < 5 {
-		fmt.Fprintf(os.Stderr, "Usage: crew setup logs <workspace>[/<worktree>] <project>[/<server>] [--lines=N]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew setup logs <project>[/<workstream>] <repo>[/<server>] [--lines=N]\n")
 		os.Exit(1)
 	}
 	ref := mustSetupRef(os.Args[3])
@@ -572,7 +572,7 @@ func printSmokeTails(results []workspace.SmokeResult) {
 func printFixHint(ref workspace.Ref) { fmt.Fprint(human, fixHint(ref)) }
 
 func fixHint(ref workspace.Ref) string {
-	return fmt.Sprintf("    crew fix %s     Claude in the worktree with this failure\n    crew verify %s  finish what is missing and check again\n", ref, ref)
+	return fmt.Sprintf("    crew fix %s     Claude in the workstream with this failure\n    crew verify %s  finish what is missing and check again\n", ref, ref)
 }
 
 // printHealthWarning is the CLI's version of the locked page: say what is
@@ -599,7 +599,7 @@ func startVerifyOrExit(res *workspace.Resolved, only []string) {
 
 func cmdVerify() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew verify <workspace>[/<worktree>] [<project>…] [--wait]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew verify <project>[/<workstream>] [<repo>…] [--wait]\n")
 		os.Exit(1)
 	}
 	res := mustResolve(os.Args[2])
@@ -638,7 +638,7 @@ func fixPlan(health *workspace.Health, hasServers, running bool) fixAction {
 // fixing it itself needs the evidence, not another Claude.
 func cmdFix() {
 	if len(os.Args) < 3 {
-		fmt.Fprintf(os.Stderr, "Usage: crew fix <workspace>[/<worktree>] [--print]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew fix <project>[/<workstream>] [--print]\n")
 		os.Exit(1)
 	}
 	printPrompt := false
@@ -771,6 +771,10 @@ func cmdLsWorktrees() {
 
 	out := []worktreeOut{}
 	for _, wsName := range names {
+		// The pre-8.0 lists never showed chats here: crew ls chats has them.
+		if wsName == workspace.ChatProject {
+			continue
+		}
 		ws, err := workspace.Load(wsName)
 		if err != nil {
 			continue
@@ -812,13 +816,17 @@ func cmdLsWorktrees() {
 	}
 }
 
-// cmdCheck is `crew check project <name>`: prove the project reproduces
-// from nothing — a fresh checkout of its canonical repo through the setup
-// runner, as the target check/<name>. Ends the way add worktree does.
+// cmdCheck is `crew check repo <name>` (`check project`, its pre-8.0
+// spelling): prove the repo reproduces from nothing — a fresh checkout of
+// its canonical clone through the setup runner, as the target check/<name>.
+// Ends the way add worktree does.
 func cmdCheck() {
-	if len(os.Args) < 4 || os.Args[2] != "project" {
-		fmt.Fprintf(os.Stderr, "Usage: crew check project <name> [--pull] [--no-smoke] [--wait] | crew check project <name> --status\n")
+	if len(os.Args) < 4 || (os.Args[2] != "repo" && os.Args[2] != "project") {
+		fmt.Fprintf(os.Stderr, "Usage: crew check repo <name> [--pull] [--no-smoke] [--wait] | crew check repo <name> --status\n")
 		os.Exit(1)
+	}
+	if os.Args[2] == "project" {
+		oldWordNote("crew check project", "crew check repo")
 	}
 	name := os.Args[3]
 	if rest, status := extractFlag(os.Args[4:], "--status"); status {
@@ -827,7 +835,7 @@ func cmdCheck() {
 			os.Exit(1)
 		}
 		if project.Get(name) == nil {
-			fmt.Fprintf(os.Stderr, "Error: project '%s' not found\n", name)
+			fmt.Fprintf(os.Stderr, "Error: repo '%s' not found\n", name)
 			os.Exit(1)
 		}
 		doc := checkStatusDoc(name, workspace.InspectCheck(name))
@@ -841,7 +849,7 @@ func cmdCheck() {
 	f := parseSetupFlags(os.Args[4:], false)
 	p := project.Get(name)
 	if p == nil {
-		fmt.Fprintf(os.Stderr, "Error: project '%s' not found\n", name)
+		fmt.Fprintf(os.Stderr, "Error: repo '%s' not found\n", name)
 		os.Exit(1)
 	}
 	// StartCheck refuses this too; asking first spares the base fetch.
@@ -849,8 +857,8 @@ func cmdCheck() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", workspace.SetupRunningError(ref))
 		os.Exit(1)
 	}
-	printBases(&workspace.Workspace{Name: workspace.CheckWorkspace, Projects: []workspace.WorkspaceProject{{Name: name}}}, f.pull,
-		fmt.Sprintf("crew check project %s --pull fast-forwards the local base first.", name))
+	printBases([]workspace.WorkspaceProject{{Name: name}}, f.pull,
+		fmt.Sprintf("crew check repo %s --pull fast-forwards the local base first.", name))
 	fmt.Fprintln(human)
 	if err := workspace.StartCheck(name, workspace.CheckoutOptions{Install: true, Smoke: f.smoke}); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -933,7 +941,7 @@ func worktreeRow(ref, path string, sizeBytes int64, withSize, running, installin
 
 func cmdAddBinding() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew add binding <project>[/<server>] --var=<VAR> --url=<proj>[/<server>]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew add binding <repo>[/<server>] --var=<VAR> --url=<proj>[/<server>]\n")
 		fmt.Fprintf(os.Stderr, "       crew add binding <project>[/<server>] --var=<VAR> --value=<template>\n")
 		fmt.Fprintf(os.Stderr, "       crew add binding <project>[/<server>] --scan [--apply]\n")
 		os.Exit(1)
@@ -1078,7 +1086,7 @@ func bindingValue(url, host, port, value string) (string, error) {
 
 func cmdRmBinding() {
 	if len(os.Args) < 5 {
-		fmt.Fprintf(os.Stderr, "Usage: crew rm binding <project>[/<server>] <var>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew rm binding <repo>[/<server>] <var>\n")
 		os.Exit(1)
 	}
 
@@ -1113,7 +1121,7 @@ func stillBoundNote(bindings []project.Binding, varName, removedServer string) s
 
 func cmdLsBindings() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew ls bindings <project> [--check=<workspace>/<worktree>] [--preview]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew ls bindings <repo> [--check=<project>/<workstream>] [--preview]\n")
 		os.Exit(1)
 	}
 
@@ -1313,7 +1321,7 @@ func scanRows(proposals []dev.Proposal, declared map[string]bool, add func(dev.P
 // printing as an anomaly on every start.
 func cmdAddOverride() {
 	if len(os.Args) < 5 {
-		fmt.Fprintf(os.Stderr, "Usage: crew add override <workspace>/<worktree> <VAR>=<value>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew add override <project>/<workstream> <VAR>=<value>\n")
 		fmt.Fprintf(os.Stderr, "       crew add override <workspace>/<worktree> <project>.<VAR>=<value>\n")
 		os.Exit(1)
 	}
@@ -1334,7 +1342,7 @@ func cmdAddOverride() {
 
 func cmdRmOverride() {
 	if len(os.Args) < 5 {
-		fmt.Fprintf(os.Stderr, "Usage: crew rm override <workspace>/<worktree> <VAR>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew rm override <project>/<workstream> <VAR>\n")
 		os.Exit(1)
 	}
 
@@ -1352,7 +1360,7 @@ func cmdRmOverride() {
 
 func cmdLsOverrides() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew ls overrides <workspace>/<worktree>\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew ls overrides <project>/<workstream>\n")
 		os.Exit(1)
 	}
 
@@ -1392,6 +1400,9 @@ func cmdRename() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
+	if remoteReportsOwed() {
+		warnings = append(warnings, remoteReportsLine(from, to))
+	}
 	if jsonOutput {
 		printJSON(renameDoc(from, to, warnings))
 		return
@@ -1404,16 +1415,54 @@ func cmdRename() {
 	fmt.Fprintf(human, "crew verify %s re-checks it if anything baked the old path\n", to)
 }
 
+// remoteRunning is whether this machine runs the remote daemon now. A var
+// so tests decide.
+var remoteRunning = voice.RemoteRunning
+
+// isRemote is whether this machine is, or may be, a remote a main drives:
+// its daemon runs, or its folder (~/.crew/voiceos/remote/) is here — a
+// lasting sign that outlives a stopped daemon. A laptop that tried remote
+// once warns too; the line says "may".
+func isRemote() bool {
+	if remoteRunning() {
+		return true
+	}
+	info, err := os.Stat(voice.RemoteDir())
+	return err == nil && info.IsDir()
+}
+
+// remoteReportsOwed is when a rename warns about other machines' tasks: a
+// main with machines listed (a remote's tasks may report to the old name) or
+// a remote a main drives (the main's tasks may name it). crew cannot see or
+// rewrite another machine's records, so it says so rather than guess; a
+// machine list it cannot read may list some, so it warns.
+func remoteReportsOwed() bool {
+	if isRemote() {
+		return true
+	}
+	machines, err := voice.ReadMachines()
+	if err != nil {
+		debug.Log("voice", "rename: machines not read, warning anyway: %v", err)
+		return true
+	}
+	return len(machines) > 0
+}
+
+// remoteReportsLine is what a rename says then. Pure.
+func remoteReportsLine(from, to workspace.Ref) string {
+	return fmt.Sprintf("tasks on other machines may report to %s and are not updated — their reports go to the old name; ask there for anything they owe %s", from, to)
+}
+
 // parseRenameArgs reads `worktree <ws>[/<wt>] <new-name>`: the one noun
 // there is, the ref (bare when the workspace has one worktree), the name.
 // Pure.
 func parseRenameArgs(args []string) (workspace.Ref, string, error) {
-	if len(args) == 0 || args[0] != "worktree" {
+	if len(args) == 0 || (args[0] != "worktree" && args[0] != "workstream") {
 		what := "nothing"
 		if len(args) > 0 {
 			what = "'" + args[0] + "'"
 		}
-		return workspace.Ref{}, "", fmt.Errorf("crew rename takes 'worktree', not %s — crew rename worktree <workspace>/<worktree> <new-name>", what)
+		return workspace.Ref{}, "", fmt.Errorf("crew rename takes 'workstream', not %s — crew rename workstream <project>/<workstream> <new-name>", what)
 	}
 	if len(args) < 3 {
 		return workspace.Ref{}, "", errors.New("a worktree and its new name are needed")

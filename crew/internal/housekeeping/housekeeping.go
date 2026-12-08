@@ -20,6 +20,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
 	"github.com/FurlanLuka/crew/crew/internal/project"
+	"github.com/FurlanLuka/crew/crew/internal/task"
 	"github.com/FurlanLuka/crew/crew/internal/trash"
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
@@ -40,13 +41,16 @@ const (
 type Kind string
 
 const (
-	KindCheck  Kind = "check"  // a failed check past its keep time, or a passed one nobody looked at
-	KindSetup  Kind = "setup"  // runner files of a slug that no longer exists
-	KindLogs   Kind = "logs"   // dev logs of a slug that no longer exists
-	KindRoutes Kind = "routes" // a route file of a slug that no longer exists
-	KindLock   Kind = "lock"   // a lock file with no workspace or check record behind it
-	KindTrash  Kind = "trash"  // removed checkouts still in the trash
-	KindPrune  Kind = "prune"  // git worktree prune on a pool repo (clean only)
+	KindCheck   Kind = "check"   // a failed check past its keep time, or a passed one nobody looked at
+	KindSetup   Kind = "setup"   // runner files of a slug that no longer exists
+	KindLogs    Kind = "logs"    // dev logs of a slug that no longer exists
+	KindRoutes  Kind = "routes"  // a route file of a slug that no longer exists
+	KindLock    Kind = "lock"    // a lock file with no workspace or check record behind it
+	KindTrash   Kind = "trash"   // removed checkouts still in the trash
+	KindPrune   Kind = "prune"   // git worktree prune on a pool repo (clean only)
+	KindTasks   Kind = "tasks"   // the task file of a workstream that no longer exists
+	KindScratch Kind = "scratch" // a task's scratch copy no task records
+	KindRetired Kind = "retired" // a file Voice OS's voice wrote that nothing reads now
 )
 
 // Action is one thing the sweep does. Path is what goes — for a check its
@@ -84,7 +88,27 @@ type State struct {
 	Routes    []dev.Slug // dev-routes-<slug>.json
 	Locks     []Lock     // workspaces/*.json.lock, checks/*.json.lock
 	Trash     int        // entries in the trash
+	TaskFiles []TaskFile // ~/.crew/tasks/<slug>.json
+	Scratch   []Scratch  // ~/.crew/tasks/scratch/<id>
 	Repos     []string   // pool repo paths, for prune
+	Retired   []string   // voice.RetiredFiles that exist
+}
+
+// TaskFile is one workstream's task file: how many of its tasks are open,
+// and whether it could be read at all.
+type TaskFile struct {
+	Slug       dev.Slug
+	Open       int
+	Unreadable bool
+}
+
+// Scratch is one scratch folder: Recorded when a task's record holds it —
+// a copy of a task that is running, or that a crash left between its
+// folder and its record, is never swept while that is so.
+type Scratch struct {
+	Path     string
+	Recorded bool
+	Modified time.Time
 }
 
 // Lock is a record's lock file and whether the record is there.
@@ -145,8 +169,28 @@ func plan(s State, now time.Time, keep time.Duration) []Action {
 	if s.Trash > 0 {
 		out = append(out, Action{Kind: KindTrash, Path: config.TrashDir})
 	}
+	// Only a file with nothing open goes: an open task still owns a copy and
+	// branches, and an unreadable file may be one.
+	unreadable := false
+	for _, f := range s.TaskFiles {
+		unreadable = unreadable || f.Unreadable
+		if !s.LiveSlugs[f.Slug] && !f.Unreadable && f.Open == 0 {
+			out = append(out, Action{Kind: KindTasks, Path: task.Path(f.Slug)})
+		}
+	}
+	// A folder younger than the grace may be one a hook is making right now,
+	// before its record is saved; with a task file unreadable no folder is
+	// known to be unrecorded.
+	for _, sc := range s.Scratch {
+		if !unreadable && !sc.Recorded && now.Sub(sc.Modified) > lockGrace {
+			out = append(out, Action{Kind: KindScratch, Path: sc.Path})
+		}
+	}
 	for _, repo := range s.Repos {
 		out = append(out, Action{Kind: KindPrune, Path: repo})
+	}
+	for _, path := range s.Retired {
+		out = append(out, Action{Kind: KindRetired, Path: path})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Kind != out[j].Kind {
@@ -224,6 +268,40 @@ func collect(prune bool) State {
 	}
 	s.Locks = append(locks(config.WorkspacesDir), locks(workspace.ChecksDir())...)
 	s.Trash = trash.Entries()
+	recorded := map[string]bool{}
+	for _, slug := range task.Slugs() {
+		tf := TaskFile{Slug: slug}
+		f, err := task.Load(slug)
+		if err != nil {
+			tf.Unreadable = true
+			s.TaskFiles = append(s.TaskFiles, tf)
+			continue
+		}
+		for _, t := range f.Tasks {
+			if !t.IsClosed() {
+				tf.Open++
+			}
+			if t.Scratch != nil && t.Scratch.Path != "" {
+				recorded[filepath.Clean(t.Scratch.Path)] = true
+			}
+		}
+		s.TaskFiles = append(s.TaskFiles, tf)
+	}
+	if entries, err := os.ReadDir(config.ScratchDir()); err == nil {
+		for _, e := range entries {
+			info, err := e.Info()
+			if err != nil || !e.IsDir() {
+				continue
+			}
+			path := filepath.Join(config.ScratchDir(), e.Name())
+			s.Scratch = append(s.Scratch, Scratch{Path: path, Recorded: recorded[path], Modified: info.ModTime()})
+		}
+	}
+	for _, path := range voice.RetiredFiles() {
+		if _, err := os.Stat(path); err == nil {
+			s.Retired = append(s.Retired, path)
+		}
+	}
 	if prune {
 		if pool, err := project.List(); err == nil {
 			for _, p := range pool {
@@ -297,6 +375,11 @@ func Sweep(o Options) []Action {
 	if o.Keep == 0 {
 		o.Keep = KeepChecks
 	}
+	if !o.DryRun {
+		// A rename stopped after its record: its refs follow here, at most
+		// hourly, never on every read of the tasks.
+		workspace.FinishRenames()
+	}
 	actions := plan(collect(o.Prune), o.Now, o.Keep)
 	for i := range actions {
 		apply(&actions[i], o.DryRun)
@@ -325,6 +408,11 @@ func apply(a *Action, dryRun bool) {
 		exec.PruneWorktrees(a.Path)
 	case KindTrash:
 		trash.Sweep()
+	case KindScratch:
+		_, err = trash.Put(a.Path)
+		trash.Sweep()
+	case KindTasks, KindRetired:
+		err = os.Remove(a.Path)
 	default:
 		err = os.RemoveAll(a.Path)
 	}
@@ -371,7 +459,7 @@ func shouldSweepOnStart(args []string) bool {
 		return true
 	}
 	switch args[0] {
-	case "_setup", "uninstall", "clean", "update":
+	case "_setup", "uninstall", "clean", "update", "restore", "_restore":
 		return false
 	case "dev":
 		return len(args) < 2 || args[1] != "_proxy"

@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  # The generative-ui packages come from GitHub Packages (voiceos/.npmrc reads GITHUB_TOKEN).
+  packages: read
 
 jobs:
   release:
@@ -33,11 +35,13 @@ jobs:
         working-directory: crew
         run: go test ./...
 
-      # Every platform's native packages (Discord's E2EE library ships one per platform): one runner
-      # compiles all four binaries.
+      # Nothing Voice OS bundles is native: the runner's own packages are enough to compile all four
+      # binaries.
       - name: Install Voice OS dependencies
         working-directory: voiceos
-        run: bun install --frozen-lockfile --os='*' --cpu='*'
+        run: bun install --frozen-lockfile
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # The unit and offline eval suites only; the paid evals and live audio tests never run in CI.
       - name: Test Voice OS

@@ -56,7 +56,7 @@ func TestBaseStatuses_UpToDateAndBehind(t *testing.T) {
 	// web's checkout sits on a feature branch; its main is current.
 	exec.RunGitCommand(webClone, "checkout", "-q", "-b", "feature/x")
 
-	statuses := BaseStatuses(&Workspace{Name: "ws", Projects: []WorkspaceProject{{Name: "api"}, {Name: "web"}}})
+	statuses := BaseStatuses([]WorkspaceProject{{Name: "api"}, {Name: "web"}})
 	if len(statuses) != 2 {
 		t.Fatalf("got %d statuses", len(statuses))
 	}
@@ -78,10 +78,10 @@ func TestBaseStatuses_DirectAndMissing(t *testing.T) {
 	_, clone := remoteAndClone(t, "api")
 	_ = clone
 
-	statuses := BaseStatuses(&Workspace{Name: "ws", Projects: []WorkspaceProject{
+	statuses := BaseStatuses([]WorkspaceProject{
 		{Name: "api", Mode: ModeDirect},
 		{Name: "ghost"},
-	}})
+	})
 
 	if !strings.Contains(statuses[0].Base, "direct") || statuses[0].Behind != -1 {
 		t.Errorf("direct = %+v, want a direct note and no fetch", statuses[0])
@@ -113,7 +113,7 @@ func TestFormatBaseStatuses_Golden(t *testing.T) {
 	}
 
 	warn := StaleWarning([]BaseStatus{{Project: "store-api", Behind: 3}, {Project: "web", Behind: 1}, {Project: "ok"}})
-	if !strings.HasPrefix(warn, "! 2 of 3 projects behind origin") {
+	if !strings.HasPrefix(warn, "! 2 of 3 repos behind origin") {
 		t.Errorf("StaleWarning = %q", warn)
 	}
 	if StaleWarning([]BaseStatus{{Project: "ok"}}) != "" {

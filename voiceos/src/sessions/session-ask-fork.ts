@@ -4,7 +4,7 @@
 import type { HookCallback, query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
 import { createLogger } from '../log.js';
 import type { PeerForkStatus, SubagentItemContent } from '../shared/protocol.js';
-import { readShownText } from '../shared/spoken-tags.js';
+import { readSpokenTag, stripSpokenTag } from '../shared/spoken-tags.js';
 import { getContentBlocks, summarizeResult, summarizeTool } from './tool-summary.js';
 import type { RawMessage } from './events.js';
 import { dropCheckpoints, isTopLevelAssistant, readText, runFork } from './fork.js';
@@ -65,7 +65,7 @@ export const SECRET_EXCLUDING_GLOB = `!{${[
 export const buildSessionAskPrompt = (fromLabel: string, question: string, cwd: string): string =>
 	[
 		`Another session, ${fromLabel}, asks you this while you work on something else. It is not a new task and not the developer. The question is about your own work and your own files unless it says otherwise.`,
-		`Answer from this conversation first. If you need to look something up, use Read for a file and search_files to search or list your own folders (your worktree is ${cwd}; your memory folder is readable too); Bash and every other tool are refused here, and nothing you do here changes your work.`,
+		`Answer from this conversation first. If you need to look something up, use Read for a file and search_files to search or list your own folders (the folder you work in is ${cwd}; your memory folder is readable too); Bash and every other tool are refused here, and nothing you do here changes your work.`,
 		'Never repeat a secret value (a key, token or password): name the variable or the file instead.',
 		`Reply with the answer only, written for another Claude: plain and complete, a few sentences or a short list. If answering would need running something (tests, a command, a server, a database), reply ${NEEDS_WORK}: and one line saying exactly what would have to run. To hand over files, end with a line ${FILES_MARKER} and then one path per line, inside your folders.`,
 		'',
@@ -328,7 +328,9 @@ export const createForkSteps = (cwd: string, onItem: (item: SubagentItemContent)
 
 		for (const block of getContentBlocks(message)) {
 			if (block.type === 'text') {
-				const text = readShownText(typeof block.text === 'string' ? block.text : '').trim();
+				const raw = typeof block.text === 'string' ? block.text : '';
+				// A step is what the fork does: its body, or its spoken line when that is all it wrote.
+				const text = (stripSpokenTag(raw) || readSpokenTag(raw)?.text || '').trim();
 
 				if (text) {
 					held.push(text);

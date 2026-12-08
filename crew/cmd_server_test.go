@@ -86,14 +86,17 @@ func TestBrowserOpener(t *testing.T) {
 }
 
 func TestParseDiscordSetupArgs(t *testing.T) {
-	opts, err := parseDiscordSetupArgs([]string{"--guild=155", "--channel=Voice OS", "--user=226", "--text-channel= #general "})
+	opts, userGiven, err := parseDiscordSetupArgs([]string{"--guild=155", "--channel=Voice OS", "--user=226", "--text-channel= #general "})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opts.Guild != "155" || opts.Channel != "Voice OS" || opts.User != "226" || opts.TextChannel != "#general" {
-		t.Errorf("opts %+v", opts)
+	if opts.Guild != "155" || opts.Channel != "Voice OS" || opts.TextChannel != "#general" || !userGiven {
+		t.Errorf("opts %+v, user given %v", opts, userGiven)
 	}
-	if _, err := parseDiscordSetupArgs([]string{"--token=x"}); err == nil {
+	if _, userGiven, _ := parseDiscordSetupArgs([]string{"--guild=155"}); userGiven {
+		t.Error("--user noted when it was not passed")
+	}
+	if _, _, err := parseDiscordSetupArgs([]string{"--token=x"}); err == nil {
 		t.Error("an unknown flag was accepted")
 	}
 }

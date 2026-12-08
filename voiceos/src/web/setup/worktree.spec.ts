@@ -143,7 +143,7 @@ describe('describeOverride', () => {
 		expect(describeOverride('STORE_API_URL', members, projects)).toEqual({
 			key: 'STORE_API_URL',
 			name: 'STORE_API_URL',
-			scope: 'every project',
+			scope: 'every repo',
 			instead: "instead of store-front's value: store-api api's URL",
 		});
 	});

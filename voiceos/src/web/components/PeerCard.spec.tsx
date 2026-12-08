@@ -5,7 +5,6 @@ import { createSession } from '../../state/reducer.js';
 import { PeerCard } from './PeerCard.js';
 import { QueueList } from './QueueList.js';
 import { PeerRunDialog } from './PeerRunDialog.js';
-import { PeerRunsPanel } from './PeerRunsPanel.js';
 import { StreamLine } from './StreamLine.js';
 
 type AskCard = Extract<StreamItem, { kind: 'session_ask' }>;
@@ -82,25 +81,6 @@ describe('PeerCard', () => {
 		expect(html).toContain('View steps');
 	});
 
-	it('a tell → Told, Queued then Delivered; its files as chips; dropped → Not delivered with why', () => {
-		const tell = card({ request: 'tell', status: 'queued', text: 'Heads up.' });
-
-		expect(render(tell)).toContain('<span>Told</span>');
-		expect(render(tell)).toContain('<span class="pc-pill muted">Queued</span>');
-		expect(render({ ...tell, status: 'delivered' })).toContain(
-			'<span class="pc-pill ok">Delivered</span>',
-		);
-
-		const dropped = render({
-			...tell,
-			status: 'failed',
-			answer: 'not delivered: it left the queue',
-		});
-
-		expect(dropped).toContain('<span class="pc-pill bad">Not delivered</span>');
-		expect(dropped).toContain('not delivered: it left the queue');
-	});
-
 	it('a secret → a lock and the name; copied → the private file, never a value; refused → why', () => {
 		const secret = card({ request: 'secret', status: 'waiting_ok', text: 'STRIPE_KEY' });
 
@@ -154,33 +134,6 @@ describe('StreamLine', () => {
 	});
 });
 
-describe('PeerRunsPanel', () => {
-	const renderPanel = (runs: PeerRun[]) =>
-		renderToStaticMarkup(<PeerRunsPanel runs={runs} onOpen={() => undefined} />);
-
-	it('nothing asked → nothing drawn', () => expect(renderPanel([])).toBe(''));
-
-	it('an ask still going → who asked, the question and its live step, a row that opens', () => {
-		const html = renderPanel([RUN]);
-
-		expect(html).toContain('asked by other sessions · 1');
-		expect(html).toContain('store-front/main');
-		expect(html).toContain('Which retry limit?');
-		expect(html).toContain('▸ search for MAX_RETRIES');
-		expect(html).toContain('<button type="button" class="subagent" data-request="r1"');
-	});
-
-	it('a secret → a lock and "copy of NAME", and no steps to open', () => {
-		const html = renderPanel([
-			{ ...RUN, kind: 'secret', text: 'STRIPE_KEY', status: 'waiting_ok', step: null },
-		]);
-
-		expect(html).toContain('copy of STRIPE_KEY');
-		expect(html).toContain('waiting for your OK');
-		expect(html).not.toContain('<button');
-	});
-});
-
 describe('PeerRunDialog', () => {
 	it('the copy, the question, its steps, then the answer and where it went', () => {
 		const html = renderToStaticMarkup(
@@ -200,7 +153,7 @@ describe('PeerRunDialog', () => {
 });
 
 describe('QueueList', () => {
-	it("another session's queued words → labelled from it", () => {
+	it("a task's hand-over queued → labelled from it", () => {
 		const session = {
 			...createSession({
 				ref: 'checkout',
@@ -210,13 +163,11 @@ describe('QueueList', () => {
 				dirs: [],
 				isPinned: false,
 			}),
-			queue: [
-				{ id: 'q1', text: 'Heads up.', at: 1, from: { ref: 'store', label: 'store-front/main' } },
-			],
+			queue: [{ id: 'q1', text: 'Heads up.', at: 1, info: 'task #3' }],
 		};
 		const html = renderToStaticMarkup(<QueueList session={session} dispatch={() => undefined} />);
 
-		expect(html).toContain('from store-front/main · ');
+		expect(html).toContain('from task #3 · ');
 		expect(html).toContain('Heads up.');
 	});
 });

@@ -126,7 +126,7 @@ func TestResolveBindings_UnresolvableTargets(t *testing.T) {
 		value      string
 		wantDetail string
 	}{
-		{"project not in worktree", "{{url:store-partner}}", "not in workspace"},
+		{"project not in worktree", "{{url:store-partner}}", "is not in this workstream"},
 		{"named server not running", "{{url:store-api/other}}", "is not running"},
 		{"bare ref is ambiguous", "{{url:admin}}", "name one"},
 		{"server has no port", "{{signals/worker}}", "has no port"},

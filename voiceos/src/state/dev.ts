@@ -10,6 +10,7 @@ const DEV_INPUTS = [
 	'dev_offer',
 	'dismiss_dev_offer',
 	'fix_dev',
+	'fix_dev_servers',
 ] as const;
 
 type DevInput = Extract<Input, { type: (typeof DEV_INPUTS)[number] }>;
@@ -72,6 +73,28 @@ export const reduceDev = (state: State, input: DevInput, stamped: Stamped): Redu
 
 		case 'dismiss_dev_offer':
 			return withoutEffects({ ...state, devOffer: null });
+
+		// Named by the caller, so no offer is taken: only servers that failed are fixed, and an offer
+		// for the same failures is spent with them (no second fix prompt from a yes).
+		case 'fix_dev_servers': {
+			const failed = (state.sessions[input.ref] ? (state.devServers[input.ref] ?? []) : [])
+				.filter((server) => server.state === 'died' || server.state === 'not listening')
+				.map((server) => server.name)
+				.filter((name) => input.servers.includes(name));
+
+			if (failed.length === 0) {
+				return withoutEffects(state);
+			}
+
+			const offer = state.devOffer;
+			const isOfferSpent =
+				offer?.ref === input.ref && offer.servers.every((name) => failed.includes(name));
+
+			return {
+				state: isOfferSpent ? { ...state, devOffer: null } : state,
+				effects: [{ type: 'fix_dev', ref: input.ref, servers: failed }],
+			};
+		}
 
 		// Consumed once: a second "yes" or click has nothing left to fix.
 		case 'fix_dev': {

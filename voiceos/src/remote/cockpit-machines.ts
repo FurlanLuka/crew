@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { watch } from 'node:fs';
 import { join } from 'node:path';
 import type { CrewAdapter, CrewRunner } from '../crew/adapter.js';
-import { DevWatch, type DevSay } from '../dev/watch.js';
+import { readCrewReason } from '../crew/reason.js';
+import { DevWatch } from '../dev/watch.js';
 import { createLogger } from '../log.js';
 import { storeMediaBytes } from '../sessions/media.js';
 import { readAttachmentBytes, writeChunk } from '../sessions/attachments.js';
@@ -37,8 +38,6 @@ export interface CockpitMachinesOptions {
 	crew: CrewAdapter;
 	runCrew: CrewRunner;
 	manager: SessionManager;
-	say: (text: string) => void;
-	sayLine: DevSay;
 	// A machine's status changed: crew server machines ls reads it from the recorded state.
 	onStatusesChanged: () => void;
 	// How a machine is reached, and updated; SSH unless a test says otherwise.
@@ -73,7 +72,7 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 	const { store } = options;
 	const machinesFile = join(options.voiceDir, 'machines.json');
 	const devWatches = new Map<string, DevWatch>([
-		[LOCAL_MACHINE, new DevWatch({ store, crew: options.crew, say: options.sayLine })],
+		[LOCAL_MACHINE, new DevWatch({ store, crew: options.crew })],
 	]);
 
 	// A secret the developer allowed, read on any machine, for an asker on any machine: written here
@@ -150,7 +149,6 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 			}
 		},
 		receiveSecret: deliverSecret,
-		say: options.say,
 		runLocalCrew: options.runCrew,
 		handleLocal: options.manager.handle,
 		onLinkStarted: (link) => {
@@ -159,7 +157,6 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 				new DevWatch({
 					store,
 					crew: createRemoteDevCrew(link.id, link.runCrew),
-					say: options.sayLine,
 					isMine: (ref) => machineOf(ref) === link.id,
 					isAvailable: () => isMachineReachable(store.state, link.id),
 				}),
@@ -186,10 +183,13 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 		}));
 
 		if (result.code !== 0) {
-			const reason = result.stderr.trim().replace(/^Error:\s*/, '') || `exit ${result.code}`;
+			const reason = readCrewReason(result.stderr, result.code);
 
 			log.error('machines not saved', { change: change.kind, reason });
-			options.say(`That change to your machines was not saved: ${reason}.`);
+			store.dispatch({
+				type: 'machine_notice',
+				text: `That change to your machines was not saved: ${reason}.`,
+			});
 		} else {
 			log.info('machines saved', { change: change.kind });
 		}

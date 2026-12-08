@@ -6,6 +6,7 @@ import type { Session, State } from '../../../shared/protocol.js';
 import { describeSessionBadge, describeSessionMeta } from '../../derive.js';
 import type { Dispatch } from '../../types.js';
 import { useNow } from '../../use-now.js';
+import { describeTaskMeta, readTask, TASK_DOT } from '../../workstream.js';
 import { GearIcon } from '../GearIcon.js';
 import { NewMenu } from '../NewMenu.js';
 import { BackIcon, DotsIcon } from './phone-icons.js';
@@ -32,14 +33,18 @@ interface SessionTitleProps {
 export const SessionTitle = ({ state, session }: SessionTitleProps) => {
 	const now = useNow();
 	const badge = describeSessionBadge(session, state.asks);
+	// A task is titled by itself, its status beside it: never as its workstream.
+	const task = readTask(state, session.ref);
 
 	return (
 		<div className="ttl">
 			<b>
-				<i className={`dot ${badge.dot}`} aria-hidden="true" />
-				<span>{readSessionLabel(state, session.ref)}</span>
+				<i className={`dot ${task ? TASK_DOT[task.status] : badge.dot}`} aria-hidden="true" />
+				<span>{task ? `${task.n} · ${task.title}` : readSessionLabel(state, session.ref)}</span>
 			</b>
-			<span className="m">{describeSessionMeta(state, session, now)}</span>
+			<span className="m">
+				{task ? describeTaskMeta(task, now) : describeSessionMeta(state, session, now)}
+			</span>
 		</div>
 	);
 };
@@ -53,7 +58,7 @@ const readScreenTitle = (state: State): string => {
 
 	return view.kind === 'activate' && view.machine
 		? readMachineTitle(state, view.machine)
-		: 'Sessions';
+		: 'Workstreams';
 };
 
 export const PhoneTopBar = ({

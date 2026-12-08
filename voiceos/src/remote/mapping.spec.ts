@@ -51,11 +51,8 @@ describe('routeEffect', () => {
 		expect(routeEffect(effect)).toEqual({ kind: 'local', effect });
 	});
 
-	it('speech and dev work stay with the main', () => {
+	it('dev work stays with the main', () => {
 		expect(routeEffect({ type: 'dev', ref: 'vm1:store/main', action: 'start' })).toEqual({
-			kind: 'other',
-		});
-		expect(routeEffect({ type: 'drop_speech', ref: 'vm1:store/main', before: 1 })).toEqual({
 			kind: 'other',
 		});
 	});
@@ -145,6 +142,9 @@ describe('toMainInput', () => {
 		{ type: 'conversation_reset', ref: 'store/main' },
 		{ type: 'compacting', ref: 'store/main', isCompacting: true },
 		{ type: 'session_notice', ref: 'store/main', text: 'n' },
+		{ type: 'task_handed', ref: 'store/main', text: 'Task store/main#3 hands its work over' },
+		{ type: 'task_start_refused', ref: 'store/main', reason: 'its budget is spent' },
+		{ type: 'task_released', ref: 'store/main' },
 		{ type: 'context_usage', ref: 'store/main', used: 41_600, max: 200_000 },
 		{ type: 'session_model', ref: 'store/main', model: 'claude-opus-5-5[1m]' },
 		{
@@ -187,6 +187,14 @@ describe('toMainInput', () => {
 			id: 'r1',
 			item: { kind: 'text', text: 't' },
 		}));
+
+	it.each([
+		{ type: 'task_handed' as const, ref: 'store/main#3', text: 'Found it.' },
+		{ type: 'task_start_refused' as const, ref: 'store/main#3', reason: 'its budget is spent' },
+		{ type: 'task_released' as const, ref: 'store/main#3' },
+	])("$type of a task → its ref prefixed with the task's number kept", (input) =>
+		expect(toMainInput('vm1', input)).toEqual({ ...input, ref: 'vm1:store/main#3' }),
+	);
 
 	it('a report only the main makes → dropped', () => {
 		expect(

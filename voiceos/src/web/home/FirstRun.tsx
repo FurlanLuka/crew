@@ -1,6 +1,6 @@
 // crew's first run, on this Mac, as one full-screen moment: the opening's three ways in (Import,
 // step by step, Skip); step by step picks projects, makes a workspace, watches its main worktree
-// being made, then offers Voice OS or Set up. The wordmark stays at the top throughout. It shows
+// being made, then offers Chat or Set up. The wordmark stays at the top throughout. It shows
 // until it is finished or skipped (onboarded.json); crew's own state says where its steps start.
 import { useEffect, useRef, useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
@@ -11,7 +11,7 @@ import { isRunning, listFailedProjects } from '../setup/progress.js';
 import { RunnerLine, StepLine } from '../setup/flow.js';
 import type { CrewProject, CrewSetupStatus } from '../setup/types.js';
 import { ProjectsStep } from './ProjectsStep.js';
-import { WorkspaceStep } from './WorkspaceStep.js';
+import { WorkstreamStep } from './WorkstreamStep.js';
 import {
 	type FirstRunStep,
 	PROGRESS_STEPS,
@@ -60,7 +60,7 @@ const PrepareStep = ({ worktreeRef: ref, onAskClaude, onReady }: PrepareStepProp
 		<div className="fr-col">
 			<h1>Getting {ref} ready</h1>
 			<p className="fr-lead">
-				Checking out each project, copying its .env and installing its packages. This moves on by
+				Checking out each repo, copying its .env and installing its packages. This moves on by
 				itself.
 			</p>
 			<div
@@ -157,9 +157,9 @@ const ReadyStep = ({ worktreeRef: ref, status, onOpenVoice, onSetUp }: ReadyStep
 					className={`launch-choice ${isNothingInstalled ? '' : 'last'}`}
 					onClick={onOpenVoice}
 				>
-					<b>Open Voice OS</b>
-					<span>Talk to your first session. It opens on {ref}.</span>
-					<small>asks for the mic and keys first</small>
+					<b>Open Chat</b>
+					<span>Write to your first session. It opens on {ref}.</span>
+					<small>type to it, or dictate</small>
 				</button>
 				<button
 					ref={setupRef}
@@ -168,7 +168,7 @@ const ReadyStep = ({ worktreeRef: ref, status, onOpenVoice, onSetUp }: ReadyStep
 					onClick={onSetUp}
 				>
 					<b>Go to Set up</b>
-					<span>Projects, workspaces and machines. Add dev servers when you need them.</span>
+					<span>Repos, workstreams and machines. Add dev servers when you need them.</span>
 					<small>crew's Home after this</small>
 				</button>
 			</div>
@@ -207,13 +207,13 @@ const WaysIn = ({ isReady, onImport, onStepByStep, onSkip }: WaysInProps) => {
 	return (
 		<div className="fr-ways">
 			<p className="fr-lead">
-				Parallel worktrees of your projects, each on its own branch and ports, wired to each other.
-				How do you want to start?
+				Workstreams of your repos, each with its own checkouts, branches and ports, wired to each
+				other. How do you want to start?
 			</p>
 			<div className="launch-choices">
 				<button type="button" className="launch-choice" disabled={!isReady} onClick={onImport}>
 					<b>Import</b>
-					<span>Projects and workspaces from another machine's crew export.</span>
+					<span>Repos and workstreams from another machine's crew export.</span>
 					<small>a crew-export.json</small>
 				</button>
 				<button
@@ -224,9 +224,7 @@ const WaysIn = ({ isReady, onImport, onStepByStep, onSkip }: WaysInProps) => {
 					onClick={onStepByStep}
 				>
 					<b>Set it up step by step</b>
-					<span>
-						Pick projects, group them into a workspace and watch its first worktree get ready.
-					</span>
+					<span>Pick your repos, make a workstream of them and watch it get ready.</span>
 					<small>a few minutes</small>
 				</button>
 				<button type="button" className="launch-choice" onClick={onSkip}>
@@ -290,17 +288,17 @@ export const FirstRun = ({
 			)}
 			{step !== 'intro' && (
 				<section className="fr-stage" key={step}>
-					{step === 'projects' && (
+					{step === 'repos' && (
 						<ProjectsStep
 							pool={pool}
 							onPoolChanged={projects.refresh}
-							onNext={() => setStep('workspace')}
+							onNext={() => setStep('workstream')}
 						/>
 					)}
-					{step === 'workspace' && (
-						<WorkspaceStep
+					{step === 'workstream' && (
+						<WorkstreamStep
 							pool={pool}
-							onBack={() => setStep('projects')}
+							onBack={() => setStep('repos')}
 							onCreated={(ref) => {
 								setCreated(ref);
 								setStep('prepare');

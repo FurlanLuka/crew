@@ -7,8 +7,8 @@ export const MoveSection = ({ ctx }: { ctx: SetupContext }) => (
 			<span className="label">Move to another machine</span>
 		</div>
 		<p className="fail-why">
-			An export holds projects (by their git remote) and which workspaces they're in. Worktrees,
-			ports and worktree values stay here.
+			An export holds repos (by their git remote) and the projects they are in. Checkouts, ports and
+			the values set per workstream stay here.
 		</p>
 		<div className="row-actions">
 			<button type="button" className="btn" onClick={() => ctx.go({ page: 'export' })}>

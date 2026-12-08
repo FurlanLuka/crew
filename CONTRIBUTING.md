@@ -24,9 +24,13 @@ Tests never touch your real `~/.crew`. Live checks go against a throwaway home:
 
 **Voice OS** (Bun 1.4+; CI uses 1.4.2):
 
+The Voice OS tab's `@furlanluka/gen-ui-*` packages come from GitHub Packages, so `bun install` needs
+a token that can read them, from a `gh` login with the `read:packages` scope (`gh auth refresh -s
+read:packages` adds it):
+
 ```bash
 cd voiceos
-bun install
+GITHUB_TOKEN=$(gh auth token) bun install
 bun test src evals                 # unit tests and the offline eval checks (no network, no keys)
 bunx playwright install chromium   # once, for the browser tests
 bun test test/ui                   # browser tests
@@ -46,14 +50,14 @@ session name, and on your usual tmux server a `crew server stop` would stop your
 (cd crew && go build -o /tmp/crew .)  # before switching HOME: Go keeps its caches there
 export HOME=/tmp/voice-dev TMUX_TMPDIR=/tmp/voice-dev/tmux && unset TMUX
 mkdir -p "$TMUX_TMPDIR"
-(cd voiceos && bun run install-dev)   # compiles into $HOME/.crew/bin/voiceos
+(cd voiceos && GITHUB_TOKEN=$(gh auth token) bun install && bun run install-dev)   # into $HOME/.crew/bin/voiceos
 claude auth login                     # Claude Code is signed out under a new HOME
-/tmp/crew server start                # asks for the two API keys, starts it, prints the links
+/tmp/crew server start                # asks for the Soniox key (dictation), starts it, prints the links
 ```
 
 Use the localhost link: while your real crew proxy holds port 80, the throwaway one can't start.
 After a change, run `bun run install-dev` again, then `/tmp/crew server restart`; `/tmp/crew server
-logs` shows the log. To keep each utterance's audio under `$HOME/.crew/voiceos/debug/` while you
+logs` shows the log. To keep each dictation's audio under `$HOME/.crew/voiceos/debug/` while you
 chase a speech problem, export `VOICEOS_DEBUG_AUDIO=1` before the first `/tmp/crew server start` (Voice OS
 takes its environment from the tmux server, which that first start launches).
 
@@ -62,13 +66,12 @@ takes its environment from the tmux server, which that first start launches).
 Nothing in CI spends API credit, and it stays that way: never add evals, live tests or anything
 else that needs a key to a workflow.
 
-- **Evals** (`bun evals/run.ts [kernel|narrator|all]`) run the voice router and narrator against
-  the real models on your own Anthropic key. The suite has 294 cases: 245 for the kernel (Haiku,
-  one call each) and 49 for the narrator (Sonnet, three runs each, each judged by Sonnet). A full
-  run has cost around $1–2. While you iterate, run only the cases your change touches:
-  `bun evals/run.ts kernel --only=<id>,<id>` costs a few cents. Run the full suite once before
-  review, and `--update-baseline` only when the scores moved on purpose.
-- **Soniox live tests** (`VOICEOS_LIVE=1 bun test test/live/audio.test.ts`, `…/tts.test.ts`)
+- **Evals** (`bun evals/run.ts [narrator|all]`) run the narrator (`voiceos/src/announce/`, which
+  words the Voice OS tab's news with Claude Haiku) against the real model on your own Anthropic key:
+  49 cases, three runs each, each judged by Sonnet, around $1 for a full run. While you iterate,
+  run only the cases your change touches: `bun evals/run.ts narrator --only=<id>,<id>` costs a few cents. Run the
+  full suite once before review, and `--update-baseline` only when the scores moved on purpose.
+- **Soniox live tests** (`VOICEOS_LIVE=1 bun test test/live/audio.test.ts`)
   need `VOICEOS_LIVE=1` and a Soniox key (`~/.config/crew-voiceos/soniox.key` or
   `SONIOX_API_KEY`), and bill by audio time. `VOICEOS_AUDIO=0` skips the audio one.
 - **Live Claude sessions** (`VOICEOS_LIVE=1 bun test test/live/session.test.ts`) run real Claude
@@ -76,7 +79,7 @@ else that needs a key to a workflow.
 
 ## How changes are expected to look
 
-- **Every feature is a command.** The page (Set up and Voice OS) and the launch TUI compose crew
+- **Every feature is a command.** The page (Chat, Set up and Voice OS) and the launch TUI compose crew
   commands, and nothing is page-only. A new command goes in `crew/internal/help/help.go`, and its
   usage line and output format go in `skills/crew/SKILL.md` (a test checks this). Regenerate the command reference with
   `UPDATE_DOCS=1 go test ./internal/help -run TestCommandsDocIsCurrent` (from `crew/`).

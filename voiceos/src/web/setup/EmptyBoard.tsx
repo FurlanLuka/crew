@@ -1,18 +1,18 @@
-// A machine with no workspace yet, after the first run was skipped (or everything was removed):
+// A machine with no workstream yet, after the first run was skipped (or everything was removed):
 // the three ways to start, here instead of the first run.
 import type { SetupContext } from './common.js';
 
 export const EmptyBoard = ({ ctx }: { ctx: SetupContext }) => (
 	<section className="empty-board" aria-label="Nothing set up yet">
 		<div className="empty-way">
-			<b>New workspace</b>
-			<span>Pick the projects that belong together. crew clones the ones it doesn't know yet.</span>
+			<b>New workstream</b>
+			<span>Pick the repos one line of work needs, or a folder to work in.</span>
 			<button
 				type="button"
 				className="btn primary sm"
-				onClick={() => ctx.go({ page: 'workspace-new' })}
+				onClick={() => ctx.go({ page: 'workstream-new' })}
 			>
-				New workspace
+				New workstream
 			</button>
 		</div>
 		<div className="empty-way">

@@ -16,8 +16,8 @@ func TestUpdateCheck(t *testing.T) {
 		{"newer", "4.1.0", "4.2.0", nil, updateCheckDoc{Current: "4.1.0", Latest: "4.2.0", Available: true}, "crew v4.1.0 — v4.2.0 is available (crew update)"},
 		{"same", "4.2.0", "4.2.0", nil, updateCheckDoc{Current: "4.2.0", Latest: "4.2.0"}, "crew v4.2.0 — up to date (latest v4.2.0)"},
 		{"ahead of the cache", "4.3.0", "4.2.0", nil, updateCheckDoc{Current: "4.3.0", Latest: "4.2.0"}, "crew v4.3.0 — up to date (latest v4.2.0)"},
-		{"a dev build", "dev", "4.2.0", nil, updateCheckDoc{Current: "dev", Latest: "4.2.0", Dev: true}, "crew (dev build) — crew update installs the latest release (v4.2.0)"},
-		{"a pushed dev build", "dev-abc123", "4.2.0", nil, updateCheckDoc{Current: "dev-abc123", Latest: "4.2.0", Dev: true}, "crew (dev build abc123) — crew update installs the latest release (v4.2.0)"},
+		{"a dev build", "dev", "4.2.0", nil, updateCheckDoc{Current: "dev", Latest: "4.2.0", Dev: true}, "crew (dev build) — a dev build, never offered an update (latest release v4.2.0)"},
+		{"a pushed dev build", "dev-abc123", "4.2.0", nil, updateCheckDoc{Current: "dev-abc123", Latest: "4.2.0", Dev: true}, "crew (dev build abc123) — a dev build, never offered an update (latest release v4.2.0)"},
 		{"a dev build offline", "dev", "", errors.New("offline"), updateCheckDoc{Current: "dev", Dev: true, Error: "offline"}, "crew (dev build) — could not ask for the latest release: offline"},
 		{"offline", "4.1.0", "", errors.New("dial tcp: no route to host"), updateCheckDoc{Current: "4.1.0", Error: "dial tcp: no route to host"}, "crew v4.1.0 — could not ask for the latest release: dial tcp: no route to host"},
 	} {

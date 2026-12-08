@@ -9,9 +9,17 @@ const MARK = 'voiceosPhone';
 const isHeld = (): boolean =>
 	typeof history.state === 'object' && history.state !== null && MARK in history.state;
 
-export const usePhoneHistory = (depth: number, onBack: () => unknown): void => {
+// onOwnPop: called once the hook's own history.back() has landed, on the entry under the one it held:
+// a page whose address follows its screen puts it back there.
+export const usePhoneHistory = (
+	depth: number,
+	onBack: () => unknown,
+	onOwnPop?: () => void,
+): void => {
 	const onBackRef = useRef(onBack);
 	onBackRef.current = onBack;
+	const onOwnPopRef = useRef(onOwnPop);
+	onOwnPopRef.current = onOwnPop;
 	const depthRef = useRef(depth);
 	depthRef.current = depth;
 	// Our own history.back() pops too, and may land after the next screen opened: never a back.
@@ -30,6 +38,7 @@ export const usePhoneHistory = (depth: number, onBack: () => unknown): void => {
 		const handlePop = () => {
 			if (ownPops.current > 0) {
 				ownPops.current--;
+				onOwnPopRef.current?.();
 
 				// A screen opened while it was on its way: it holds an entry again.
 				if (depthRef.current > 0 && !isHeld()) {

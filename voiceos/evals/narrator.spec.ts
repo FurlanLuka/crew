@@ -15,7 +15,7 @@ describe('isFormatOk', () => {
 
 	it('an option read out when only the question should be → fails', () => {
 		expect(
-			ok('asks: which one do you want? Say options to hear them.', {
+			ok('asks: which one do you want?', {
 				notIncludes: ['idempotency'],
 			}),
 		).toBe(true);
@@ -27,10 +27,8 @@ describe('isFormatOk', () => {
 	it('a choice heard without its subject → fails; any of the alternatives is enough', () => {
 		const includes = ['confirm|pass'];
 
-		expect(
-			ok('asks: when should the spoken confirmation play? Say options to hear them.', { includes }),
-		).toBe(true);
-		expect(ok('asks: when should it play? Say options to hear them.', { includes })).toBe(false);
+		expect(ok('asks: when should the spoken confirmation play?', { includes })).toBe(true);
+		expect(ok('asks: when should it play?', { includes })).toBe(false);
 		expect(ok('asks: when should Voice OS say it passed your words on?', { includes })).toBe(true);
 	});
 });

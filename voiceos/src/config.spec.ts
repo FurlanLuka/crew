@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'bun:test';
-import { CLAUDE_MISSING, missingFor, resolvePaths, shouldRecordState } from './config.js';
+import {
+	CLAUDE_MISSING,
+	type Keys,
+	missingFor,
+	resolvePaths,
+	shouldRecordState,
+} from './config.js';
+
+const NO_KEYS: Keys = { soniox: null, genui: null, genuiAnnounce: null, anthropic: null };
 
 describe('shouldRecordState', () => {
 	it('launched by crew → records', () =>
@@ -11,24 +19,34 @@ describe('shouldRecordState', () => {
 });
 
 describe('missingFor', () => {
+	it('the genui keys missing → not missing: they are optional', () =>
+		expect(
+			missingFor({
+				keys: { ...NO_KEYS, soniox: 'sk-son' },
+				paths: resolvePaths({ HOME: '/h', VOICEOS_KEYS_DIR: '/h/keys' }),
+				claudeBin: undefined,
+			}),
+		).toEqual([]));
+
 	const paths = resolvePaths({ HOME: '/h', VOICEOS_KEYS_DIR: '/h/keys' });
 
-	it('no keys, no claude → both key files and claude', () => {
-		expect(missingFor({ keys: { anthropic: null, soniox: null }, paths, claudeBin: null })).toEqual(
-			['/h/keys/anthropic.key', '/h/keys/soniox.key', CLAUDE_MISSING],
-		);
+	it('no key, no claude → the Soniox key file and claude', () => {
+		expect(missingFor({ keys: { ...NO_KEYS }, paths, claudeBin: null })).toEqual([
+			'/h/keys/soniox.key',
+			CLAUDE_MISSING,
+		]);
 	});
 
-	it('keys set while claude is still missing → the key entries clear, the claude entry stays', () => {
-		expect(
-			missingFor({ keys: { anthropic: 'sk-ant', soniox: 'sk-son' }, paths, claudeBin: null }),
-		).toEqual([CLAUDE_MISSING]);
+	it('the key set while claude is still missing → the key entry clears, the claude entry stays', () => {
+		expect(missingFor({ keys: { ...NO_KEYS, soniox: 'sk-son' }, paths, claudeBin: null })).toEqual([
+			CLAUDE_MISSING,
+		]);
 	});
 
 	it('everything there → nothing', () => {
 		expect(
 			missingFor({
-				keys: { anthropic: 'sk-ant', soniox: 'sk-son' },
+				keys: { ...NO_KEYS, soniox: 'sk-son' },
 				paths,
 				claudeBin: '/bin/claude',
 			}),
@@ -37,13 +55,13 @@ describe('missingFor', () => {
 
 	it("from source (undefined: the SDK's own claude) → claude is not missing", () => {
 		expect(
-			missingFor({ keys: { anthropic: 'sk-ant', soniox: 'sk-son' }, paths, claudeBin: undefined }),
+			missingFor({ keys: { ...NO_KEYS, soniox: 'sk-son' }, paths, claudeBin: undefined }),
 		).toEqual([]);
 	});
 
-	it('one key → only the other', () => {
-		expect(
-			missingFor({ keys: { anthropic: 'sk-ant', soniox: null }, paths, claudeBin: '/bin/claude' }),
-		).toEqual(['/h/keys/soniox.key']);
+	it('claude there, no key → only the key', () => {
+		expect(missingFor({ keys: { ...NO_KEYS }, paths, claudeBin: '/bin/claude' })).toEqual([
+			'/h/keys/soniox.key',
+		]);
 	});
 });

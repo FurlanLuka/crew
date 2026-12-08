@@ -45,7 +45,7 @@ func Resolve(ref Ref) (*Resolved, error) {
 		if IsCheck(ref) {
 			return nil, err
 		}
-		return nil, fmt.Errorf("workspace '%s' not found", ref.Workspace)
+		return nil, fmt.Errorf("project '%s' not found", ref.Workspace)
 	}
 
 	wt, err := selectWorktree(ws, ref.Worktree)
@@ -60,8 +60,9 @@ func Resolve(ref Ref) (*Resolved, error) {
 		byName[p.Name] = p
 	}
 
-	projects := make([]ResolvedProject, 0, len(ws.Projects))
-	for _, wp := range ws.Projects {
+	members := ws.membersOf(wt.Name)
+	projects := make([]ResolvedProject, 0, len(members))
+	for _, wp := range members {
 		rp := ResolvedProject{
 			Name:   wp.Name,
 			Direct: IsDirect(wp),

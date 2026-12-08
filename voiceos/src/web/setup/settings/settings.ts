@@ -1,11 +1,16 @@
 // Settings, pure: what crew update --check means for the page, the machine fields config set takes,
-// and how many things a dry run lists.
+// how many things a dry run lists, and the backups a restore goes back to.
 import type { SetupCommand } from '../../../crew/commands.js';
+import { countOf } from '../../count.js';
+import { formatBytes } from '../readers.js';
+import type { CrewBackup, CrewRestorePlan } from '../types.js';
 
 export interface UpdateCheck {
 	current?: string;
 	latest?: string;
 	available?: boolean;
+	// A dev build (dev, dev-*): never offered a release, which would be a downgrade.
+	dev?: boolean;
 	error?: string;
 	// The text crew update --check prints.
 	line?: string;
@@ -90,7 +95,7 @@ export const describeUpdate = (check: UpdateCheck): UpdateState | null => {
 		return null;
 	}
 
-	if (check.available && check.latest && !check.error) {
+	if (check.available && check.latest && !check.error && !check.dev) {
 		return { kind: 'available', current: check.current, latest: check.latest };
 	}
 
@@ -120,9 +125,9 @@ export const planConfigSave = (
 
 const LEFTOVER_KINDS: Record<string, string> = {
 	check: 'an old check',
-	setup: 'setup results of a removed worktree',
-	logs: 'logs of a removed worktree',
-	routes: 'routes of a removed worktree',
+	setup: 'setup results of a removed workstream',
+	logs: 'logs of a removed workstream',
+	routes: 'routes of a removed workstream',
 	lock: 'a stale lock',
 	trash: 'the trash',
 };
@@ -161,3 +166,33 @@ export const describeTrust = (json: unknown): string | null => {
 		? `On the other device, open ${url} and trust crew's certificate${typeof fingerprint === 'string' && fingerprint ? ` (fingerprint ${fingerprint})` : ''}.`
 		: null;
 };
+
+// One backup as Settings lists it: when it was taken and of which crew, how much it holds.
+export const describeBackup = (backup: CrewBackup): string =>
+	[`crew ${backup.version}`, countOf(backup.files, 'file'), formatBytes(backup.bytes)].join(' · ');
+
+// crew restore --dry-run --json, said as what the restore will do, one line each, before anyone says
+// yes. Only what it touches: an empty part says nothing.
+export const describeRestorePlan = (plan: CrewRestorePlan): string[] => [
+	`crew and its server go back to ${plan.version}${plan.binaries.length ? '' : ' (downloaded: this backup kept no binaries)'}`,
+	`${countOf(plan.files.write.length, 'record')} put back${plan.files.delete.length ? `, ${countOf(plan.files.delete.length, 'record')} made since removed` : ''}`,
+	...(plan.workstreams.length
+		? [`workstreams made since, removed: ${plan.workstreams.join(', ')}`]
+		: []),
+	...(plan.checkouts.length
+		? [
+				`${countOf(plan.checkouts.length, 'checkout')} made since, to the trash: ${plan.checkouts.map((checkout) => `${checkout.ref} ${checkout.repo}`).join(', ')}`,
+			]
+		: []),
+	...(plan.scratch_copies
+		? [`${countOf(plan.scratch_copies, 'task scratch copy', 'task scratch copies')} to the trash`]
+		: []),
+	...(plan.task_branches.length
+		? [`task branches kept, to delete by hand if unwanted: ${plan.task_branches.join(', ')}`]
+		: []),
+	...(plan.remotes.length
+		? [
+				`each other machine restores its own newest ${plan.version} backup: ${plan.remotes.join(', ')}`,
+			]
+		: []),
+];

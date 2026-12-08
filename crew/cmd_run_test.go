@@ -88,13 +88,13 @@ func TestBindingRows(t *testing.T) {
 	bindings := []project.Binding{{Var: "X", Value: "{{api}}"}, {Var: "X", Value: "{{api.host}}", Server: "web"}}
 	resolved := map[dev.BindingKey]dev.Resolution{
 		{Var: "X"}:                {Var: "X", Value: "http://localhost:1", Source: dev.SourceBinding},
-		{Var: "X", Server: "web"}: {Var: "X", Server: "web", Source: dev.SourceUnresolved, Detail: "api not in workspace"},
+		{Var: "X", Server: "web"}: {Var: "X", Server: "web", Source: dev.SourceUnresolved, Detail: "api is not in this workstream"},
 	}
 	rows := bindingRows(bindings, resolved)
 	if got := rows[0].line(); got != "X\t-\t{{api}}\thttp://localhost:1" {
 		t.Errorf("project-wide row = %q", got)
 	}
-	if got := rows[1].line(); got != "X\tweb\t{{api.host}}\tleft alone — api not in workspace" {
+	if got := rows[1].line(); got != "X\tweb\t{{api.host}}\tleft alone — api is not in this workstream" {
 		t.Errorf("scoped row = %q", got)
 	}
 	if got := bindingRows(bindings, nil)[1].line(); got != "X\tweb\t{{api.host}}" {

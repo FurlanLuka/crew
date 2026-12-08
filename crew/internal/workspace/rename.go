@@ -9,6 +9,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
 	"github.com/FurlanLuka/crew/crew/internal/project"
+	"github.com/FurlanLuka/crew/crew/internal/task"
 )
 
 // RenameWorktree gives a worktree a new name: its directory, each
@@ -41,6 +42,11 @@ func RenameWorktree(from Ref, newName string) (Ref, []string, error) {
 // here may go through Update: it takes the same flock. Returns the new
 // ref and the members, for the warnings.
 func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
+	// Before anything moves: a rename refused at the save would have moved
+	// the checkouts already.
+	if err := requireMigrated(); err != nil {
+		return Ref{}, nil, err
+	}
 	unlock, err := lockWorkspace(from.Workspace)
 	if err != nil {
 		return Ref{}, nil, err
@@ -61,11 +67,20 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	i := worktreeIndex(ws, src.Name)
 	from.Worktree = src.Name
 	to := Ref{Workspace: from.Workspace, Worktree: newName}
-	if err := renameAllowed(ws, from, to); err != nil {
+	members := src.Projects
+	if err := renameAllowed(ws, members, from, to); err != nil {
 		return Ref{}, nil, err
 	}
+	// An earlier rename of it that stopped after its record finishes first:
+	// its refs point here before they move on again. One that cannot finish
+	// refuses this one — its mark would be overwritten and its refs lost.
+	if f, err := task.Load(from.Slug()); err == nil {
+		if err := finishRename(from, f); err != nil {
+			return Ref{}, nil, fmt.Errorf("an earlier rename of %s to %s has not finished: %w — fix that, then rename again", dev.DisplayRef(f.MovedFrom), from, err)
+		}
+	}
 	debug.Log("git", "rename %s → %s", from, to)
-	if err := moveCheckouts(from, to, ws.Projects); err != nil {
+	if err := moveCheckouts(from, to, members); err != nil {
 		return Ref{}, nil, err
 	}
 	moveSlugArtifacts(from, to)
@@ -74,30 +89,39 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	if err := Save(ws); err != nil {
 		return Ref{}, nil, err
 	}
-	return to, ws.Projects, nil
+	// Only now is the new name the workstream's: what names the old one
+	// follows, and the moved file is no longer a rename in progress.
+	// A file not rewritten keeps the mark: the next rename of it or the
+	// housekeeping sweep tries again (finishRename).
+	if renameTaskRefs(from, to) {
+		if err := task.FinishMove(to.Slug()); err != nil {
+			debug.Log("task", "rename: %s's moved mark not cleared: %v", to, err)
+		}
+	}
+	return to, members, nil
 }
 
 // renameAllowed is every pre-flight: the shape of the name, the records,
 // the state of the two directories, the branches a checkout would take,
 // and nothing of crew's alive on the worktree.
-func renameAllowed(ws *Workspace, from, to Ref) error {
+func renameAllowed(ws *Workspace, members []WorkspaceProject, from, to Ref) error {
 	if err := ValidateName("worktree", to.Worktree); err != nil {
 		return err
 	}
 	if to.Worktree == from.Worktree {
-		return fmt.Errorf("'%s' is already the worktree's name", from.Worktree)
+		return fmt.Errorf("'%s' is already the workstream's name", from.Worktree)
 	}
 	if worktreeIndex(ws, to.Worktree) >= 0 {
-		return fmt.Errorf("workspace '%s' already has a worktree '%s'", ws.Name, to.Worktree)
+		return fmt.Errorf("'%s' already has a workstream '%s'", ws.Name, to.Worktree)
 	}
 	strays := strayEntries(from, to)
-	switch classifyDirs(dirExists(WorktreeDir(from)), dirExists(WorktreeDir(to)), strays, hasCheckouts(ws)) {
+	switch classifyDirs(dirExists(WorktreeDir(from)), dirExists(WorktreeDir(to)), strays, hasCheckouts(members)) {
 	case dirOccupied:
 		return fmt.Errorf("%s already holds %s — move or remove it first", WorktreeDir(to), strings.Join(strays, ", "))
 	case dirLost:
 		return fmt.Errorf("nothing at %s — an earlier rename already moved it; run it again with the new name that rename used", WorktreeDir(from))
 	}
-	for _, wp := range ws.Projects {
+	for _, wp := range members {
 		if IsDirect(wp) {
 			continue
 		}
@@ -119,7 +143,36 @@ func renameAllowed(ws *Workspace, from, to Ref) error {
 	if SetupRunning(from) || exec.TmuxSessionExists(dev.SetupSessionName(slug)) {
 		return SetupRunningError(from)
 	}
+	if err := refuseRunningTasks(from); err != nil {
+		return err
+	}
+	if err := task.CheckMovable(from.Slug()); err != nil {
+		return fmt.Errorf("%w — fix or move it aside first, or its tasks would be left under the old name", err)
+	}
+	if err := refuseLeftoverTasks(from, to); err != nil {
+		return err
+	}
 	return nil
+}
+
+// refuseLeftoverTasks refuses a rename onto a task file that is not this
+// rename's own: only a file Move marked as moved from `from`, with nothing
+// left at the old name, is a resumed rename (the mark is cleared once the
+// record is written). Anything else — a removed workstream's tasks, an
+// unreadable file — would be adopted by the renamed workstream.
+func refuseLeftoverTasks(from, to Ref) error {
+	path := task.Path(to.Slug())
+	if !fileExists(path) {
+		return nil
+	}
+	f, err := task.Load(to.Slug())
+	if err == nil && f.MovedFrom == from.Slug() {
+		if !fileExists(task.Path(from.Slug())) {
+			return nil
+		}
+		return fmt.Errorf("a task was added under %s while its rename to %s was under way: the moved tasks are in %s, the new ones in %s — add those again under %s (crew task add), remove %s, then run the rename again", from, to, path, task.Path(from.Slug()), to, task.Path(from.Slug()))
+	}
+	return fmt.Errorf("%s already has tasks on record (%s) — not this workstream's; move it aside first", to, path)
 }
 
 // dirState is what the two directories say about the rename.
@@ -169,6 +222,9 @@ func strayEntries(from, to Ref) []string {
 func moveSlugArtifacts(from, to Ref) {
 	moveEvidence("setup", SetupDir(from.Slug()), SetupDir(to.Slug()))
 	moveEvidence("dev", dev.LogDir(from.Slug()), dev.LogDir(to.Slug()))
+	if err := task.Move(from.Slug(), to.Slug()); err != nil {
+		debug.Log("task", "rename: tasks of %s not moved: %v", from, err)
+	}
 	for _, ref := range []Ref{from, to} {
 		os.Remove(dev.RoutesFilePath(ref.Slug()))
 		os.Remove(PromptFilePath(ref))
@@ -222,8 +278,8 @@ func worktreeIndex(ws *Workspace, name string) int {
 
 // hasCheckouts: at least one member is a worktree-mode project, so a
 // worktree directory is expected to exist.
-func hasCheckouts(ws *Workspace) bool {
-	for _, wp := range ws.Projects {
+func hasCheckouts(members []WorkspaceProject) bool {
+	for _, wp := range members {
 		if !IsDirect(wp) {
 			return true
 		}

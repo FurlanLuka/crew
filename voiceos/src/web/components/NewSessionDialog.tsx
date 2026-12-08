@@ -11,7 +11,8 @@ import {
 } from '../../shared/machine-ref.js';
 import { isMachineReachable, listMachineIds, readMachineTitle } from '../../shared/machines.js';
 import type { State } from '../../shared/protocol.js';
-import { findNamedRef, MAX_NAME_LENGTH } from '../../state/names.js';
+import { findNamedRef } from '../../state/names.js';
+import { MAX_NAME_LENGTH } from '../../shared/fields.js';
 import { isOk, readCrewLine, runCrew } from '../setup/api.js';
 import type { Dispatch } from '../types.js';
 
@@ -97,7 +98,7 @@ export const NewSessionDialog = ({ state, machine, dispatch, onClose }: NewSessi
 				<div className="nsd-head">
 					<h2>New session</h2>
 					<p>
-						A plain Claude conversation in a folder. No worktree, no crew context. It starts active.
+						A plain Claude conversation in a folder. No repos, no crew context. It starts active.
 					</p>
 				</div>
 				{offered.length > 1 && (
@@ -154,16 +155,12 @@ export const NewSessionDialog = ({ state, machine, dispatch, onClose }: NewSessi
 						onChange={(event) => setName(event.target.value)}
 					/>
 				</label>
-				<p className="nsd-hint">
-					What you say to reach it: “{name.trim() || 'research'}, what did you find?”
-				</p>
 				{line && (
 					<p className="nsd-line" role="alert">
 						{line}
 					</p>
 				)}
 				<div className="nsd-actions">
-					<span className="nsd-hint">Or say: “new session on {title} called research”</span>
 					<button type="button" className="btn ghost" disabled={isBusy} onClick={() => onClose('')}>
 						Cancel
 					</button>

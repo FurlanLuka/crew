@@ -15,7 +15,7 @@ describe('applyServerMessage', () => {
 
 		const applied = applyServerMessage(
 			state,
-			createInputMessage(state.seq + 1, { type: 'transcript', transcript: 'hello' }),
+			createInputMessage(state.seq + 1, { type: 'setup', missing: [] }),
 		);
 
 		expect(applied.shouldResync).toBe(false);
@@ -38,7 +38,7 @@ describe('applyServerMessage', () => {
 		const state = createInitialState();
 
 		expect(
-			applyServerMessage(state, createInputMessage(state.seq + 2, { type: 'transcript' })),
+			applyServerMessage(state, createInputMessage(state.seq + 2, { type: 'setup', missing: [] })),
 		).toEqual({ state, shouldResync: true });
 	});
 });

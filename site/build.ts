@@ -24,10 +24,10 @@ const GUIDES: Guide[] = [
     featured: true,
   },
   {
-    slug: 'working-with-voice-os',
-    file: 'docs/tutorials/2-voice-os.md',
+    slug: 'working-in-chat',
+    file: 'docs/tutorials/2-chat.md',
     kicker: 'Tutorial 2',
-    blurb: 'Activating sessions, talking to them, answering their questions, and fixing a real bug by voice.',
+    blurb: 'Activating sessions in Chat, writing to them, answering their questions, and fixing a real bug.',
     featured: true,
   },
   {
@@ -41,7 +41,7 @@ const GUIDES: Guide[] = [
     slug: 'from-anywhere',
     file: 'docs/tutorials/4-from-anywhere.md',
     kicker: 'Tutorial 4',
-    blurb: "crew's page on another computer or your phone, and Voice OS in a Discord voice channel.",
+    blurb: "crew's page on another computer or your phone, and sessions posting to your Discord.",
     featured: true,
   },
   {
@@ -52,11 +52,16 @@ const GUIDES: Guide[] = [
     featured: true,
   },
   {
+    slug: 'chat',
+    file: 'docs/guides/chat.md',
+    kicker: 'Reference',
+    blurb: 'Everything Chat does: one Claude Code session per workstream, typed to or dictated to, on every machine.',
+  },
+  {
     slug: 'voice-os',
     file: 'docs/guides/voice-os.md',
     kicker: 'Reference',
-    blurb:
-      "Everything Voice OS does: one Claude Code session per worktree, driven by talking, typing or clicking, on every machine.",
+    blurb: 'The tab you speak to or click: its keys, what it understands, and what it sends where.',
   },
   {
     slug: 'setup',
@@ -69,7 +74,7 @@ const GUIDES: Guide[] = [
     slug: 'voice-os-commands',
     file: 'docs/guides/voice-os-commands.md',
     kicker: 'Reference',
-    blurb: 'Everything the router can do, one tool at a time, with things to say for each, taken from real use.',
+    blurb: "Chat's own / commands, where each action lives, and what the Voice OS tab understands.",
   },
   {
     slug: 'concepts',

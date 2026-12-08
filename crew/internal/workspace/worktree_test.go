@@ -163,62 +163,54 @@ func trashHolds(t *testing.T, base string) bool {
 	return false
 }
 
-func TestRemoveWorktree_RefusesTheLastOne(t *testing.T) {
+// A project exists only while it has a workstream: removing the last one
+// takes the project with it, so no empty file is left to read as pre-2.0.
+func TestRemoveWorktree_LastOneRemovesTheProject(t *testing.T) {
 	newRepoWorkspace(t, "ws", "api")
 
-	err := RemoveWorktree("ws", DefaultWorktree)
-	if err == nil {
-		t.Fatal("removing the last worktree should be refused")
+	if err := RemoveWorktree("ws", DefaultWorktree); err != nil {
+		t.Fatalf("RemoveWorktree: %v", err)
 	}
-	if !strings.Contains(err.Error(), "remove the workspace instead") {
-		t.Errorf("error = %q, should point at removing the workspace", err)
+	if _, err := os.Stat(config.WorkspaceFile("ws")); !os.IsNotExist(err) {
+		t.Errorf("the project file should be gone: %v", err)
+	}
+	if names, _ := List(); len(names) != 0 {
+		t.Errorf("no project should be listed: %v", names)
+	}
+	if err := AddWorkstream(Ref{Workspace: "ws", Worktree: "again"}, WorkstreamSpec{Repos: []ProjectSpec{{Name: "api"}}}, CheckoutOptions{}); err != nil {
+		t.Fatalf("the name is free again: %v", err)
 	}
 }
 
-// A direct project has one canonical checkout, so two worktrees would share it
-// — the clobbering assertNoOtherDirect prevents between workspaces. The pin is
-// enforced from both directions, since either order reaches the same state.
-func TestDirectModePin_BothDirections(t *testing.T) {
-	t.Run("worktree refused when a direct project exists", func(t *testing.T) {
-		tmp := setupTestConfig(t)
-		repo := filepath.Join(tmp, "repo")
+// A direct repo is one canonical checkout, so only one workstream may hold
+// it; other workstreams of the same project are free to hold other repos.
+func TestDirectRepo_OneOwnerPerRepo(t *testing.T) {
+	tmp := setupTestConfig(t)
+	for _, name := range []string{"api", "web"} {
+		repo := filepath.Join(tmp, name)
 		os.MkdirAll(repo, 0o755)
 		initRepo(t, repo)
-		project.Add(project.Project{Name: "api", Path: repo})
+		project.Add(project.Project{Name: name, Path: repo})
+	}
+	main := Ref{Workspace: "ws", Worktree: DefaultWorktree}
+	if err := AddWorkstream(main, WorkstreamSpec{Repos: []ProjectSpec{{Name: "api", Mode: ModeDirect}}}, CheckoutOptions{}); err != nil {
+		t.Fatalf("first direct owner: %v", err)
+	}
 
-		Create("ws")
-		if err := addProject("ws", "api", ModeDirect, CheckoutOptions{}); err != nil {
-			t.Fatalf("AddProject direct: %v", err)
-		}
-
-		err := AddWorktree("ws", "wrk2", CheckoutOptions{})
-		if err == nil {
-			t.Fatal("adding a worktree alongside a direct project should be refused")
-		}
-		if !strings.Contains(err.Error(), "direct mode") {
-			t.Errorf("error = %q, should name the direct project", err)
-		}
-	})
-
-	t.Run("direct project refused when worktrees exist", func(t *testing.T) {
-		newRepoWorkspace(t, "ws", "api")
-		if err := AddWorktree("ws", "wrk2", CheckoutOptions{}); err != nil {
-			t.Fatalf("AddWorktree: %v", err)
-		}
-
-		repo := filepath.Join(t.TempDir(), "other")
-		os.MkdirAll(repo, 0o755)
-		initRepo(t, repo)
-		project.Add(project.Project{Name: "other", Path: repo})
-
-		err := addProject("ws", "other", ModeDirect, CheckoutOptions{})
-		if err == nil {
-			t.Fatal("adding a direct project to a multi-worktree workspace should be refused")
-		}
-		if !strings.Contains(err.Error(), "worktrees") {
-			t.Errorf("error = %q, should explain the worktree count", err)
-		}
-	})
+	second := Ref{Workspace: "ws", Worktree: "wrk2"}
+	err := AddWorkstream(second, WorkstreamSpec{Repos: []ProjectSpec{{Name: "api", Mode: ModeDirect}}}, CheckoutOptions{})
+	if err == nil || !strings.Contains(err.Error(), "already used directly by ws/main") {
+		t.Errorf("a second direct owner should be refused, naming the first: %v", err)
+	}
+	if err := AddWorkstream(second, WorkstreamSpec{Repos: []ProjectSpec{{Name: "web", Mode: ModeDirect}}}, CheckoutOptions{}); err != nil {
+		t.Errorf("another repo may be direct in another workstream: %v", err)
+	}
+	if err := AddWorkstream(Ref{Workspace: "ws", Worktree: "copy"}, WorkstreamSpec{Like: &main}, CheckoutOptions{}); err == nil || !strings.Contains(err.Error(), "directly") {
+		t.Errorf("--like of a workstream with a direct repo should be refused: %v", err)
+	}
+	if err := AddWorktree("ws", "wrk3", CheckoutOptions{}); err == nil || !strings.Contains(err.Error(), "crew add workstream") {
+		t.Errorf("the old add worktree should point at add workstream: %v", err)
+	}
 }
 
 func TestSetAndClearOverride(t *testing.T) {
@@ -353,9 +345,9 @@ func TestTailLog(t *testing.T) {
 // The CLI asks before it prints the base table, so every refusal must be
 // readable without touching disk.
 func TestWorktreeAddRefusal(t *testing.T) {
-	ws := Workspace{Name: "ws", Projects: []WorkspaceProject{{Name: "api"}}, Worktrees: []Worktree{{Name: "main"}}}
-	direct := Workspace{Name: "ws", Projects: []WorkspaceProject{{Name: "api", Mode: ModeDirect}}, Worktrees: []Worktree{{Name: "main"}}}
-	flat := Workspace{Name: "ws", Projects: []WorkspaceProject{{Name: "api"}}}
+	ws := Workspace{Name: "ws", LegacyProjects: []WorkspaceProject{{Name: "api"}}, Worktrees: []Worktree{{Name: "main"}}}
+	direct := Workspace{Name: "ws", LegacyProjects: []WorkspaceProject{{Name: "api", Mode: ModeDirect}}, Worktrees: []Worktree{{Name: "main"}}}
+	flat := Workspace{Name: "ws", LegacyProjects: []WorkspaceProject{{Name: "api"}}}
 	for _, tt := range []struct {
 		name string
 		ws   Workspace
@@ -363,9 +355,9 @@ func TestWorktreeAddRefusal(t *testing.T) {
 		want string
 	}{
 		{"new name", ws, "wrk1", ""},
-		{"existing", ws, "main", "already has a worktree 'main'"},
-		{"bad name", ws, "Bad Name", "worktree"},
-		{"direct member", direct, "wrk1", "direct mode"},
+		{"existing", ws, "main", "already has a workstream 'main'"},
+		{"bad name", ws, "Bad Name", "workstream"},
+		{"a direct repo no longer pins the project", direct, "wrk1", ""},
 		{"pre-2.0", flat, "wrk1", "crew migrate"},
 	} {
 		err := WorktreeAddRefusal(tt.ws, tt.wt)

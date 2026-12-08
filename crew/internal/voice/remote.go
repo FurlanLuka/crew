@@ -159,6 +159,9 @@ func EnsureRemote() (DaemonAction, error) {
 	case DaemonRestart:
 		StopRemote()
 	}
+	if warning := BeforeLaunch(); warning != "" {
+		debug.Log("voice", "remote: %s", warning)
+	}
 	if err := os.MkdirAll(RemoteDir(), 0o700); err != nil {
 		return action, err
 	}

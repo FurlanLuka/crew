@@ -29,15 +29,25 @@ export interface FakeQueryParams {
 	controlError?: Error;
 	// As the real CLI: its init message comes only with the first words.
 	isInitLate?: boolean;
+	// What each turn costs. Its result's total_cost_usd is the query's running total, as the SDK's.
+	costUsd?: number;
+	// A resumed query's total starts from what its transcript saved, as the SDK's does.
+	resumedTotal?: number;
+	// A message containing these words ends its turn at the run's maxBudgetUsd.
+	budgetStopOn?: string;
+	// A message containing these words gets no turn of its own: Claude Code folds it into the next
+	// message's, one result naming both.
+	foldOn?: string;
 }
 
 interface FakeQueryCall {
-	prompt: AsyncIterable<{ message: { content: string } }>;
+	prompt: AsyncIterable<{ message: { content: string }; uuid?: string }>;
 	options: {
 		abortController: AbortController;
 		cwd: string;
 		resume?: string;
 		forkSession?: boolean;
+		persistSession?: boolean;
 		permissionMode?: string;
 		systemPrompt: { append: string };
 		canUseTool?: (
@@ -61,6 +71,10 @@ export const createFakeQuery = ({
 	reloadedCommands,
 	controlError,
 	isInitLate = false,
+	costUsd = 0,
+	resumedTotal = 0,
+	budgetStopOn,
+	foldOn,
 }: FakeQueryParams = {}) => {
 	const reloads: string[] = [];
 	let pushCommands: (next: unknown[]) => void = () => undefined;
@@ -80,7 +94,9 @@ export const createFakeQuery = ({
 	const decisions: string[] = [];
 
 	const runQuery = ((call: FakeQueryCall) => {
-		if (call.options.forkSession) {
+		// A side answer's fork keeps no transcript; a session started from another's (a task forked from
+		// its main session) is a session like any other.
+		if (call.options.forkSession && call.options.persistSession === false) {
 			forks.push(call.options);
 			forkPrompts.push(call.prompt);
 
@@ -111,6 +127,7 @@ export const createFakeQuery = ({
 		prompts.push(call.options.systemPrompt.append);
 
 		const { signal } = call.options.abortController;
+		let total = call.options.resume ? resumedTotal : 0;
 		const init = { type: 'system', subtype: 'init', session_id: `s-${started.length}` };
 		const queued: unknown[] = isInitLate ? [] : [init];
 		let isInitSent = !isInitLate;
@@ -120,9 +137,20 @@ export const createFakeQuery = ({
 			// Nothing is waiting yet.
 		};
 
+		// The sends the next result answers, by their ids: as Claude Code's user_message_uuids.
+		let answering: string[] = [];
+
 		void (async () => {
 			for await (const message of call.prompt) {
 				sent.push(message.message.content);
+
+				if (message.uuid) {
+					answering.push(message.uuid);
+				}
+
+				if (foldOn && message.message.content.includes(foldOn)) {
+					continue;
+				}
 
 				if (!isInitSent) {
 					isInitSent = true;
@@ -140,7 +168,20 @@ export const createFakeQuery = ({
 				}
 
 				if (!holdTurns) {
-					queued.push({ type: 'result', subtype: 'success', result: 'ok', total_cost_usd: 0 });
+					total += costUsd;
+					queued.push({
+						type: 'result',
+						subtype:
+							budgetStopOn && message.message.content.includes(budgetStopOn)
+								? 'error_max_budget_usd'
+								: 'success',
+						result: 'ok',
+						total_cost_usd: total,
+						// What it holds for later turns: never a send it has not read yet.
+						queued_turn_count: 0,
+						...(answering.length ? { user_message_uuids: answering } : {}),
+					});
+					answering = [];
 				}
 
 				wake();
@@ -166,6 +207,11 @@ export const createFakeQuery = ({
 				while (!signal.aborted) {
 					while (queued.length) {
 						yield queued.shift();
+					}
+
+					// Stopped from inside a message's handling: no abort event comes any more.
+					if (signal.aborted) {
+						break;
 					}
 
 					await new Promise<void>((resolve) => {

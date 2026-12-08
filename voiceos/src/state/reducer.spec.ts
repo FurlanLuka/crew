@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import type { Input, PendingAsk, State, WorktreeInfo } from '../shared/protocol.js';
-import { createInitialState, reduce, type Effect, type ReducerResult } from './reducer.js';
+import {
+	createInitialState,
+	describeDroppedQueue,
+	reduce,
+	type Effect,
+	type ReducerResult,
+} from './reducer.js';
 
 const worktree = (ref: string, overrides: Partial<WorktreeInfo> = {}): WorktreeInfo => ({
 	ref,
@@ -158,6 +164,43 @@ describe('send', () => {
 	});
 });
 
+describe('interrupt', () => {
+	it('stopped with queued words → the queue is dropped and the stream says how many', () => {
+		const { state } = run(
+			[
+				{ type: 'send', ref: 'store/main', text: 'first' },
+				{ type: 'send', ref: 'store/main', text: 'second' },
+				{ type: 'send', ref: 'store/main', text: 'third' },
+				{ type: 'interrupt', ref: 'store/main' },
+			],
+			idleSession(),
+		);
+		const session = state.sessions['store/main'];
+
+		expect(session?.queue).toEqual([]);
+		expect(session?.stream.at(-1)).toMatchObject({
+			kind: 'notice',
+			text: 'Stopped. 2 queued messages were dropped.',
+		});
+	});
+
+	it('stopped with nothing queued → no notice', () => {
+		const { state } = run(
+			[
+				{ type: 'send', ref: 'store/main', text: 'first' },
+				{ type: 'interrupt', ref: 'store/main' },
+			],
+			idleSession(),
+		);
+
+		expect(state.sessions['store/main']?.stream.some((item) => item.kind === 'notice')).toBe(false);
+	});
+
+	it('one queued message → said in the singular', () => {
+		expect(describeDroppedQueue(1)).toBe('Stopped. 1 queued message was dropped.');
+	});
+});
+
 describe('cancel_queued', () => {
 	it('cancel of a message already sent → no-op, nothing else removed', () => {
 		const sent = run(
@@ -197,11 +240,11 @@ describe('cancel_queued', () => {
 describe('asks', () => {
 	const blocked = () => run([{ type: 'ask_opened', ask: permissionAsk('a1') }], idleSession());
 
-	it('ask opened → session blocked and the question is spoken', () => {
+	it('ask opened → session blocked, nothing to do but wait', () => {
 		const { state, effects } = blocked();
 
 		expect(state.sessions['store/main']?.status).toBe('blocked');
-		expect(effects[0]).toMatchObject({ type: 'speak', source: 'alert' });
+		expect(effects).toEqual([]);
 	});
 
 	it('allow → resolves with the original input, session unblocked', () => {
@@ -279,7 +322,6 @@ describe('asks', () => {
 				askId: 'a1',
 				result: { behavior: 'deny', message: 'The session was stopped.' },
 			},
-			{ type: 'drop_speech', ref: 'store/main', before: Number.MAX_SAFE_INTEGER },
 			{ type: 'worker_stop', ref: 'store/main' },
 		]);
 		expect(state.asks).toEqual([]);
@@ -314,7 +356,7 @@ describe('asks', () => {
 		});
 	});
 
-	it('question declined (the X) → the ask closes, Claude is denied with why, nothing said', () => {
+	it('question declined (the X) → the ask closes, Claude is denied with why', () => {
 		const ask: PendingAsk = {
 			id: 'q1',
 			ref: 'store/main',
@@ -469,25 +511,19 @@ describe('asks', () => {
 });
 
 describe('denials', () => {
-	it('denied → recorded and announced', () => {
+	it('denied → recorded for the page', () => {
 		const { state, effects } = run(
 			[{ type: 'denied', ref: 'store/main', toolName: 'Bash', summary: 'run git push' }],
 			idleSession(),
 		);
 
 		expect(state.denials).toHaveLength(1);
-		expect(effects[0]).toMatchObject({
-			type: 'speak',
-			text: 'Auto mode blocked store/main: run git push.',
-		});
+		expect(effects).toEqual([]);
 	});
 
 	it('allow it on an idle session → mode switched for one retry, retry sent', () => {
 		const denied = run(
-			[
-				{ type: 'narration', ref: 'store/main', needsUser: true, text: 'Push it?' },
-				{ type: 'denied', ref: 'store/main', toolName: 'Bash', summary: 'run git push' },
-			],
+			[{ type: 'denied', ref: 'store/main', toolName: 'Bash', summary: 'run git push' }],
 			idleSession(),
 		).state;
 		const denialId = denied.denials[0]?.id ?? '';
@@ -530,15 +566,6 @@ describe('denials', () => {
 		ask: { ...permissionAsk(id, ref), summary } as PendingAsk,
 	});
 
-	it('denied → announced at high priority: a burst never cuts the line playing', () => {
-		const { effects } = run(
-			[{ type: 'denied', ref: 'store/main', toolName: 'Bash', summary: 'run git push' }],
-			idleSession(),
-		);
-
-		expect(effects[0]).toMatchObject({ source: 'alert', priority: 'high' });
-	});
-
 	it('allow it on a running session → pushed into the turn now, not queued', () => {
 		const { state, effects } = allow(deny(running()));
 
@@ -548,15 +575,6 @@ describe('denials', () => {
 				type: 'worker_send',
 				ref: 'store/main',
 				text: 'The user allows this once: retry "run git push" now.',
-			},
-			{
-				type: 'speak',
-				text: 'Allowed. store, main retries it.',
-				source: 'kernel',
-				isReply: true,
-				ref: 'store/main',
-				priority: 'high',
-				isAck: true,
 			},
 		]);
 		expect(state.sessions['store/main']?.queue).toEqual([]);
@@ -575,7 +593,7 @@ describe('denials', () => {
 		]);
 	});
 
-	it('the retried call asks → allowed at once, nothing said or held, auto mode back', () => {
+	it('the retried call asks → allowed at once, auto mode back', () => {
 		const allowed = allow(deny(running())).state;
 		const { state, effects } = run([opened('p1')], allowed);
 
@@ -597,7 +615,6 @@ describe('denials', () => {
 		const asked = run([opened('p2', 'run rm -rf dist')], allowed);
 
 		expect(asked.state.asks.map((ask) => ask.id)).toEqual(['p2']);
-		expect(asked.effects.some((effect) => effect.type === 'speak')).toBe(true);
 
 		const answered = run(
 			[{ type: 'answer_permission', askId: 'p2', decision: 'deny' }],
@@ -647,14 +664,10 @@ describe('denials', () => {
 		]).state;
 		const starting = allow(deny(startingState));
 
-		expect(pushed.effects.map((effect) => effect.type)).toEqual([
-			'worker_set_mode',
-			'worker_send',
-			'speak',
-		]);
+		expect(pushed.effects.map((effect) => effect.type)).toEqual(['worker_set_mode', 'worker_send']);
 		expect(pushed.state.sessions['store/main']?.queue).toEqual([]);
 		expect(starting.state.sessions['store/main']?.queue).toHaveLength(1);
-		expect(starting.effects.map((effect) => effect.type)).toEqual(['worker_set_mode', 'speak']);
+		expect(starting.effects.map((effect) => effect.type)).toEqual(['worker_set_mode']);
 	});
 
 	const RETRY = 'The user allows this once: retry "run git push" now.';
@@ -695,14 +708,6 @@ describe('denials', () => {
 			isApproval: true,
 		});
 		expect(retrySends(effects)).toEqual([{ type: 'worker_send', ref: 'store/main', text: RETRY }]);
-	});
-
-	it("allow it → Voice OS says it went through, in the session's spoken name", () => {
-		const { effects } = allow(deny(idleSession()));
-
-		expect(effects.filter((effect) => effect.type === 'speak')).toEqual([
-			expect.objectContaining({ text: 'Allowed. store, main retries it.', ref: 'store/main' }),
-		]);
 	});
 
 	it("the developer's own words → no approval flag", () => {
@@ -756,66 +761,21 @@ describe('denials', () => {
 });
 
 describe('a turn the session starts by itself (a background agent reported back)', () => {
-	it('ended without a spoken tag → not narrated; with one → narrated; a sent turn always is', () => {
-		const narrates = (inputs: Input[], start: State) =>
-			run(inputs, start).effects.some((effect) => effect.type === 'narrate');
-		const selfStarted = (text: string): Input[] => [
-			{ type: 'tool', ref: 'store/main', name: 'Read', summary: 'read the review' },
-			{ type: 'turn_ended', ref: 'store/main', costUsd: 0, text },
-		];
-
-		expect(narrates(selfStarted('Still waiting on the other reviewer.'), idleSession())).toBe(
-			false,
-		);
-		const owed = idleSession();
-		const withReportOwed: State = {
-			...owed,
-			sessions: {
-				...owed.sessions,
-				'store/main': { ...owed.sessions['store/main']!, reportOwed: true },
-			},
-		};
-		expect(narrates(selfStarted('Still waiting on the other reviewer.'), withReportOwed)).toBe(
-			true,
-		);
-		expect(
-			narrates(
-				selfStarted('<spoken>Both reviews are in; fixing their points.</spoken>'),
-				idleSession(),
-			),
-		).toBe(true);
-		expect(
-			narrates(
-				[
-					{ type: 'send', ref: 'store/main', text: 'run the tests' },
-					{ type: 'turn_ended', ref: 'store/main', costUsd: 0, text: 'All 40 pass.' },
-				],
-				idleSession(),
-			),
-		).toBe(true);
-	});
-
 	const activity: Input[] = [
 		{ type: 'text_delta', ref: 'store/main', text: 'The research is back.' },
 		{ type: 'assistant_text', ref: 'store/main', text: 'The research is back.' },
 		{ type: 'tool', ref: 'store/main', name: 'Read', summary: 'read notes.md' },
 	];
 
-	it('idle + text or a tool → running, with no spoken-turn window', () => {
+	it('idle + text or a tool → running', () => {
 		for (const input of activity) {
-			const session = run([input], idleSession()).state.sessions['store/main'];
-
-			expect(session?.status).toBe('running');
-			expect(session?.voiceTurnAt).toBeNull();
+			expect(run([input], idleSession()).state.sessions['store/main']?.status).toBe('running');
 		}
 	});
 
-	it('words said meanwhile queue behind it; they never cut into it', () => {
+	it('words typed meanwhile queue behind it; they never cut into it', () => {
 		const working = run([activity[2] as Input], idleSession()).state;
-		const { state, effects } = run(
-			[{ type: 'send', ref: 'store/main', text: 'Valid.', isSpoken: true }],
-			working,
-		);
+		const { state, effects } = run([{ type: 'send', ref: 'store/main', text: 'Valid.' }], working);
 
 		expect(state.sessions['store/main']?.queue.map((message) => message.text)).toEqual(['Valid.']);
 		expect(effects.some((effect) => effect.type === 'worker_interrupt')).toBe(false);
@@ -843,8 +803,17 @@ describe('a turn the session starts by itself (a background agent reported back)
 });
 
 describe('turn_ended', () => {
-	it('turn with text → narrate effect carries what the user asked', () => {
-		const { effects } = run(
+	const ended = (text: string): State =>
+		run(
+			[
+				{ type: 'send', ref: 'store/main', text: 'run the tests' },
+				{ type: 'turn_ended', ref: 'store/main', costUsd: 0.2, text },
+			],
+			idleSession(),
+		).state;
+
+	it('turn with text → idle, nothing more to do', () => {
+		const { state, effects } = run(
 			[
 				{ type: 'send', ref: 'store/main', text: 'run the tests' },
 				{ type: 'turn_ended', ref: 'store/main', costUsd: 0.2, text: 'All 40 pass.' },
@@ -852,29 +821,101 @@ describe('turn_ended', () => {
 			idleSession(),
 		);
 
-		expect(effects).toContainEqual({
-			type: 'narrate',
-			ref: 'store/main',
-			text: 'All 40 pass.',
-			asked: 'run the tests',
-			isOwed: false,
-			spoken: null,
-			isSpokenAlready: false,
-			isHeld: false,
-			hasBackgroundAgents: false,
-		});
+		expect(state.sessions['store/main']?.status).toBe('idle');
+		expect(effects).toEqual([]);
 	});
 
-	it('cost accumulates across turns', () => {
+	it('the final message opens with <spoken asks> → the session needs the developer, in those words', () => {
+		const session = ended('<spoken asks>Ship it?</spoken>\n\nThe build is green.').sessions[
+			'store/main'
+		];
+
+		expect(session?.needsUser).toEqual({ text: 'Ship it?', at: 1001 });
+	});
+
+	it('a plain <spoken> line, or no tag → nothing waits on the developer', () => {
+		expect(
+			ended('<spoken>Tests pass.</spoken> All 40.').sessions['store/main']?.needsUser,
+		).toBeNull();
+		expect(ended('All 40 pass.').sessions['store/main']?.needsUser).toBeNull();
+	});
+
+	it('no tag, a reply to a send that closes on a question → it waits on the developer for that question', () => {
+		expect(
+			ended('All 40 pass.\n\nThe branch is ready. Should I push it?').sessions['store/main']
+				?.needsUser,
+		).toEqual({ text: 'Should I push it?', at: 1001 });
+		expect(
+			ended('<spoken>Tests pass.</spoken> Should I push it?').sessions['store/main']?.needsUser,
+		).toBeNull();
+	});
+
+	it('no tag, a turn the session started itself that closes on a question → nothing new waits', () => {
+		const selfStarted = run(
+			[
+				{ type: 'turn_started', ref: 'store/main' },
+				{ type: 'turn_ended', ref: 'store/main', costUsd: 0, text: 'Build done. Deploy it?' },
+			],
+			idleSession(),
+		).state;
+
+		expect(selfStarted.sessions['store/main']?.needsUser).toBeNull();
+	});
+
+	it('needs the developer, then words sent to it → the flag clears', () => {
+		const waiting = ended('<spoken asks>Ship it?</spoken>');
+		const sent = run([{ type: 'send', ref: 'store/main', text: 'yes' }], waiting).state;
+
+		expect(sent.sessions['store/main']?.needsUser).toBeNull();
+	});
+
+	it('needs the developer, then a turn it started itself ends with no tag → it still waits on them', () => {
+		const waiting = ended('<spoken asks>Ship it?</spoken>');
+		const selfStarted = run(
+			[
+				{ type: 'turn_started', ref: 'store/main' },
+				{
+					type: 'turn_ended',
+					ref: 'store/main',
+					costUsd: 0,
+					text: 'The background build finished.',
+				},
+			],
+			waiting,
+		).state;
+
+		expect(selfStarted.sessions['store/main']?.needsUser).toEqual({ text: 'Ship it?', at: 1001 });
+	});
+
+	it('needs the developer, then a newer <spoken asks> → the newer one replaces it', () => {
+		const waiting = ended('<spoken asks>Ship it?</spoken>');
+		const replaced = run(
+			[
+				{ type: 'turn_started', ref: 'store/main' },
+				{
+					type: 'turn_ended',
+					ref: 'store/main',
+					costUsd: 0,
+					text: '<spoken asks>Tag it too?</spoken>',
+				},
+			],
+			waiting,
+		).state;
+
+		expect(replaced.sessions['store/main']?.needsUser?.text).toBe('Tag it too?');
+	});
+
+	it("cost is the SDK's latest running total, never a sum; a zeroed result keeps it", () => {
 		const { state } = run(
 			[
 				{ type: 'turn_ended', ref: 'store/main', costUsd: 0.1, text: '' },
 				{ type: 'turn_ended', ref: 'store/main', costUsd: 0.25, text: '' },
+				{ type: 'turn_ended', ref: 'store/main', costUsd: 0, text: '' },
 			],
 			idleSession(),
 		);
 
-		expect(state.sessions['store/main']?.costUsd).toBeCloseTo(0.35);
+		expect(state.sessions['store/main']?.costUsd).toBeCloseTo(0.25);
 	});
 });
 
@@ -947,7 +988,7 @@ describe('worktrees', () => {
 		expect(state.view).toEqual({ kind: 'active' });
 	});
 
-	it('restore_view of a known session → shown and focused, nothing said', () => {
+	it('restore_view of a known session → shown and focused, no effect', () => {
 		const { state, effects } = run(
 			[{ type: 'restore_view', view: { kind: 'session', ref: 'store/main' } }],
 			idleSession(),
@@ -966,27 +1007,6 @@ describe('worktrees', () => {
 		);
 
 		expect(state.view).toEqual(start.view);
-	});
-});
-
-describe('narration', () => {
-	it('needs_user → flagged with the spoken text', () => {
-		const { state } = run(
-			[{ type: 'narration', ref: 'store/main', needsUser: true, text: 'Push it?' }],
-			idleSession(),
-		);
-
-		expect(state.sessions['store/main']?.needsUser?.text).toBe('Push it?');
-	});
-
-	it('sending to a session clears its needs-you flag', () => {
-		const flagged = run(
-			[{ type: 'narration', ref: 'store/main', needsUser: true, text: 'Push it?' }],
-			idleSession(),
-		).state;
-		const { state } = run([{ type: 'send', ref: 'store/main', text: 'yes' }], flagged);
-
-		expect(state.sessions['store/main']?.needsUser).toBeNull();
 	});
 });
 
@@ -1020,34 +1040,10 @@ describe('compaction', () => {
 		expect(since(run([compacting(false)], again).state)).toBeNull();
 	});
 
-	it('on screen → said once when it starts; a second "compacting" or its end says nothing', () => {
-		const shown = run(
-			[{ type: 'switch_view', view: { kind: 'session', ref: 'store/main' } }],
-			idleSession(),
-		).state;
-		const started = run([compacting(true)], shown);
-		const speak = started.effects.filter((effect) => effect.type === 'speak');
-
-		expect(speak).toEqual([
-			{
-				type: 'speak',
-				text: 'Compacting the context; this takes a minute.',
-				source: 'alert',
-				ref: 'store/main',
-			},
-		]);
-		expect(
-			run([compacting(true)], started.state).effects.filter((e) => e.type === 'speak'),
-		).toEqual([]);
-		expect(
-			run([compacting(false)], started.state).effects.filter((e) => e.type === 'speak'),
-		).toEqual([]);
-	});
-
-	it('off screen → nothing said; the tile shows it', () => {
+	it('no effect: the page shows it', () => {
 		const started = run([compacting(true)], idleSession());
 
-		expect(started.effects.filter((effect) => effect.type === 'speak')).toEqual([]);
+		expect(started.effects).toEqual([]);
 		expect(since(started.state)).toBe(1000);
 	});
 
@@ -1234,464 +1230,36 @@ describe('dev servers', () => {
 		expect(run([{ type: 'fix_dev', ref: 'store/wrk1' }], withOffer).effects).toEqual([]);
 	});
 
+	it("fix named servers → only the failed ones; another ref's offer kept, its own spent", () => {
+		const servers = [web('died'), { ...web('running'), name: 'api' }];
+		const listed = run(
+			[{ type: 'dev_servers', ref: 'store/main', servers, isSettled: true }],
+			idleSession(),
+		).state;
+		const other = { ref: 'store/wrk1', servers: ['web'], at: 1 };
+		const own = { ref: 'store/main', servers: ['web'], at: 1 };
+		const fix: Input = { type: 'fix_dev_servers', ref: 'store/main', servers: ['web', 'api'] };
+		const withOther = run([fix], run([{ type: 'dev_offer', offer: other }], listed).state);
+		const withOwn = run([fix], run([{ type: 'dev_offer', offer: own }], listed).state);
+
+		expect(withOther.effects).toEqual([{ type: 'fix_dev', ref: 'store/main', servers: ['web'] }]);
+		expect(withOther.state.devOffer).toEqual(other);
+		expect(withOwn.state.devOffer).toBeNull();
+		expect(
+			run([{ type: 'fix_dev_servers', ref: 'store/main', servers: ['api'] }], listed).effects,
+		).toEqual([]);
+		expect(
+			run([{ type: 'fix_dev_servers', ref: 'nope/main', servers: ['web'] }], listed).effects,
+		).toEqual([]);
+	});
+
 	it('unknown worktree → start and stop ignored', () => {
 		expect(run([{ type: 'dev_start', ref: 'nope/main' }], idleSession()).effects).toEqual([]);
 		expect(run([{ type: 'dev_stop', ref: 'nope/main' }], idleSession()).effects).toEqual([]);
 	});
 });
 
-describe('spoken follow-ups', () => {
-	interface TimedRunResult {
-		state: State;
-		effects: Effect[][];
-	}
-
-	const runAtTimes = (inputs: [number, Input][], start: State): TimedRunResult => {
-		// Each input at its own time: the 60 s window is what is being tested.
-		let state = start;
-		const effects: Effect[][] = [];
-
-		for (const [time, input] of inputs) {
-			const result = reduce(state, {
-				seq: state.seq + 1,
-				at: time,
-				id: `i${state.seq + 1}`,
-				input,
-			});
-
-			state = result.state;
-			// What happens to the speech queue is tested with delivery: here, only what reaches the worker.
-			effects.push(result.effects.filter((effect) => effect.type !== 'drop_speech'));
-		}
-
-		return { state, effects };
-	};
-
-	const said = (text: string): Input => ({ type: 'send', ref: 'store/main', text, isSpoken: true });
-	const typed = (text: string): Input => ({ type: 'send', ref: 'store/main', text });
-	const ended: Input = {
-		type: 'turn_ended',
-		ref: 'store/main',
-		costUsd: 0,
-		text: 'I was halfway through…',
-	};
-
-	it('said again while the reply it started is running → the reply is interrupted; the words wait at the head', () => {
-		const { state, effects } = runAtTimes(
-			[
-				[1000, said('run the tests')],
-				[11_000, said('only the checkout ones')],
-			],
-			idleSession(),
-		);
-		expect(effects[1]).toEqual([
-			{ type: 'worker_interrupt', ref: 'store/main', reason: 'follow-up' },
-		]);
-		expect(state.sessions['store/main']?.queue).toEqual([
-			{ id: 'i5', text: 'only the checkout ones', at: 11_000, isFollowUp: true },
-		]);
-	});
-
-	it('more said before the reply stops → joined to the same message, one interrupt; sent once when the turn ends', () => {
-		const { state, effects } = runAtTimes(
-			[
-				[1000, said('run the tests')],
-				[5000, said('only the checkout ones')],
-				[6000, said('and skip the slow ones')],
-				[7000, ended],
-			],
-			idleSession(),
-		);
-		expect(effects[2]).toEqual([]);
-		expect(effects[3]).toEqual([
-			{
-				type: 'worker_send',
-				ref: 'store/main',
-				text: 'only the checkout ones and skip the slow ones',
-			},
-		]);
-		expect(state.sessions['store/main']?.queue).toEqual([]);
-		expect(
-			state.sessions['store/main']?.stream
-				.filter((item) => item.kind === 'user')
-				.map((item) => (item.kind === 'user' ? item.text : '')),
-		).toEqual(['run the tests', 'only the checkout ones and skip the slow ones']);
-	});
-
-	it('the cut-off reply is not narrated; the follow-up turn then is', () => {
-		const { effects } = runAtTimes(
-			[
-				[1000, said('run the tests')],
-				[5000, said('only checkout')],
-				[6000, ended],
-				[9000, ended],
-			],
-			idleSession(),
-		);
-		expect(effects[2]?.some((effect) => effect.type === 'narrate')).toBe(false);
-		expect(effects[3]?.some((effect) => effect.type === 'narrate')).toBe(true);
-	});
-
-	it('the follow-up turn is itself spoken: more words soon after interrupt it too', () => {
-		const { effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[5000, said('b')],
-				[6000, ended],
-				[8000, said('c')],
-			],
-			idleSession(),
-		);
-		expect(effects[3]).toEqual([
-			{ type: 'worker_interrupt', ref: 'store/main', reason: 'follow-up' },
-		]);
-	});
-
-	it('under 60 s after → a follow-up; at 60 s → queued behind the reply', () => {
-		expect(
-			runAtTimes(
-				[
-					[1000, said('a')],
-					[60_999, said('b')],
-				],
-				idleSession(),
-			).effects[1],
-		).toEqual([{ type: 'worker_interrupt', ref: 'store/main', reason: 'follow-up' }]);
-		const late = runAtTimes(
-			[
-				[1000, said('a')],
-				[61_000, said('b')],
-			],
-			idleSession(),
-		);
-		expect(late.effects[1]).toEqual([]);
-		expect(late.state.sessions['store/main']?.queue).toEqual([{ id: 'i5', text: 'b', at: 61_000 }]);
-	});
-
-	it('a reply started by typing is never interrupted by speech; typing never interrupts', () => {
-		expect(
-			runAtTimes(
-				[
-					[1000, typed('a')],
-					[2000, said('b')],
-				],
-				idleSession(),
-			).effects[1],
-		).toEqual([]);
-		expect(
-			runAtTimes(
-				[
-					[1000, said('a')],
-					[2000, typed('b')],
-				],
-				idleSession(),
-			).effects[1],
-		).toEqual([]);
-	});
-
-	it('a follow-up already waiting takes the rest even past the 60 s mark: one message, one interrupt', () => {
-		const { state, effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[56_000, said('b')],
-				[62_000, said('c')],
-			],
-			idleSession(),
-		);
-		expect(effects[2]).toEqual([]);
-		expect(state.sessions['store/main']?.queue.map((message) => message.text)).toEqual(['b c']);
-	});
-
-	it('words queued behind a long task are not a follow-up when they are finally sent: that reply cannot be cut', () => {
-		const { effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[90_000, said('b')],
-				[100_000, ended],
-				[101_000, said('c')],
-			],
-			idleSession(),
-		);
-		expect(effects[2]).toContainEqual({ type: 'worker_send', ref: 'store/main', text: 'b' });
-		expect(effects[3]).toEqual([]);
-	});
-
-	it('Stop while a follow-up waits → it is dropped with the rest of the queue; nothing is sent after', () => {
-		const { state, effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[2000, said('b')],
-				[2500, { type: 'interrupt', ref: 'store/main' }],
-				[3000, ended],
-			],
-			idleSession(),
-		);
-		expect(effects[3]?.filter((effect) => effect.type === 'worker_send')).toEqual([]);
-		expect(state.sessions['store/main']?.voiceTurnAt).toBeNull();
-	});
-
-	it('the worker crashes while a follow-up waits → it is sent once the session is back', () => {
-		const { effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[2000, said('b')],
-				[3000, { type: 'worker_exited', ref: 'store/main', error: 'boom' }],
-				[4000, { type: 'send', ref: 'store/main', text: 'c', isSpoken: true }],
-				[5000, { type: 'session_started', ref: 'store/main' }],
-			],
-			idleSession(),
-		);
-		expect(effects.flat().filter((effect) => effect.type === 'worker_send')).toContainEqual({
-			type: 'worker_send',
-			ref: 'store/main',
-			text: 'b',
-		});
-	});
-
-	it('no voice turn is recorded as running once it is stopped, interrupted or the worker exits', () => {
-		for (const end of [
-			{ type: 'interrupt', ref: 'store/main' },
-			{ type: 'deactivate', ref: 'store/main' },
-			{ type: 'worker_exited', ref: 'store/main', error: null },
-		] as Input[]) {
-			expect(
-				runAtTimes(
-					[
-						[1000, said('a')],
-						[2000, end],
-					],
-					idleSession(),
-				).state.sessions['store/main']?.voiceTurnAt,
-			).toBeNull();
-		}
-	});
-
-	it('a follow-up goes ahead of typed messages already waiting; they follow it', () => {
-		const { state, effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[2000, typed('b')],
-				[3000, said('c')],
-				[4000, ended],
-				[5000, ended],
-			],
-			idleSession(),
-		);
-		expect(effects[2]).toEqual([
-			{ type: 'worker_interrupt', ref: 'store/main', reason: 'follow-up' },
-		]);
-		expect(effects[3]).toContainEqual({ type: 'worker_send', ref: 'store/main', text: 'c' });
-		expect(effects[4]).toContainEqual({ type: 'worker_send', ref: 'store/main', text: 'b' });
-		expect(state.sessions['store/main']?.queue).toEqual([]);
-	});
-
-	it('an extra turn_ended after the follow-up went out sends nothing twice', () => {
-		const { effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[2000, said('b')],
-				[3000, said('c')],
-				[4000, ended],
-				[4100, ended],
-			],
-			idleSession(),
-		);
-		expect(
-			effects
-				.flat()
-				.filter((effect) => effect.type === 'worker_send')
-				.map((effect) => (effect.type === 'worker_send' ? effect.text : '')),
-		).toEqual(['a', 'b c']);
-	});
-
-	it('the follow-up cancelled on screen → the reply that was cut is narrated after all, nothing sent', () => {
-		const opened = runAtTimes(
-			[
-				[1000, said('a')],
-				[2000, said('b')],
-			],
-			idleSession(),
-		);
-		const id = opened.state.sessions['store/main']?.queue[0]?.id ?? '';
-		const { effects } = runAtTimes(
-			[
-				[2500, { type: 'cancel_queued', ref: 'store/main', queuedId: id }],
-				[3000, ended],
-			],
-			opened.state,
-		);
-		expect(effects[1]?.some((effect) => effect.type === 'narrate')).toBe(true);
-		expect(effects[1]?.some((effect) => effect.type === 'worker_send')).toBe(false);
-	});
-
-	// The reply may finish on its own just before the interrupt lands; the developer has still moved past it.
-	it('a reply that finished on its own while a follow-up waited → not narrated either', () => {
-		const { effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[2000, said('b')],
-				[
-					2100,
-					{ type: 'turn_ended', ref: 'store/main', costUsd: 0, text: 'All done, tests pass.' },
-				],
-			],
-			idleSession(),
-		);
-		expect(effects[2]?.some((effect) => effect.type === 'narrate')).toBe(false);
-	});
-
-	it('speech while the session is still starting queues as its own message (nothing to interrupt yet)', () => {
-		const stopped = run([{ type: 'worktrees', worktrees: [worktree('store/main')] }]).state;
-		const { state, effects } = runAtTimes(
-			[
-				[1000, said('start and run the tests')],
-				[2000, said('only checkout')],
-			],
-			stopped,
-		);
-		expect(effects[1]).toEqual([]);
-		expect(state.sessions['store/main']?.queue.map((message) => message.text)).toEqual([
-			'start and run the tests',
-			'only checkout',
-		]);
-	});
-
-	// Only words sent the moment they were said start an interruptible reply; words that waited in the queue do not.
-	it('spoken words that waited behind a typed turn → their reply is not cut by speech later', () => {
-		const { effects } = runAtTimes(
-			[
-				[1000, typed('a')],
-				[2000, said('b')],
-				[50_000, ended],
-				[60_000, said('c')],
-			],
-			idleSession(),
-		);
-		expect(effects[3]).toEqual([]);
-	});
-
-	it('typed words while a follow-up waits → queued behind it, not merged, no interrupt', () => {
-		const { state, effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[2000, said('b')],
-				[3000, typed('c')],
-			],
-			idleSession(),
-		);
-		expect(effects[2]).toEqual([]);
-		expect(state.sessions['store/main']?.queue.map((message) => message.text)).toEqual(['b', 'c']);
-	});
-
-	// The interrupt is in flight when the session asks something: what is said next answers the ask.
-	it('a permission opens while the follow-up waits → the next words answer it (a "no" carrying them)', () => {
-		const { effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[2000, said('b')],
-				[2100, { type: 'ask_opened', ask: permissionAsk('p9') }],
-				[3000, said('use the staging db instead')],
-			],
-			idleSession(),
-		);
-		expect(effects[3]).toContainEqual({
-			type: 'resolve_ask',
-			ref: 'store/main',
-			askId: 'p9',
-			result: { behavior: 'deny', message: 'use the staging db instead' },
-		});
-	});
-
-	// Seen in QA: the first words to a stopped session wait for it to start; their reply is still the developer's to cut.
-	it('spoken to a stopped session → sent once it starts, and a follow-up soon after interrupts that reply', () => {
-		const stopped = run([{ type: 'worktrees', worktrees: [worktree('store/main')] }]).state;
-		const { effects } = runAtTimes(
-			[
-				[1000, said('list the files')],
-				[2000, { type: 'session_started', ref: 'store/main' }],
-				[8000, said('only the tests')],
-			],
-			stopped,
-		);
-		expect(effects[1]).toContainEqual({
-			type: 'worker_send',
-			ref: 'store/main',
-			text: 'list the files',
-		});
-		expect(effects[2]).toEqual([
-			{ type: 'worker_interrupt', ref: 'store/main', reason: 'follow-up' },
-		]);
-	});
-
-	// Said a (session starting), b (still starting), then c during the reply to a: b and c are one request, in that order.
-	it('words spoken while it started and still waiting go first in the follow-up, in the order said', () => {
-		const stopped = run([{ type: 'worktrees', worktrees: [worktree('store/main')] }]).state;
-		const { state, effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[1500, said('b')],
-				[2000, { type: 'session_started', ref: 'store/main' }],
-				[5000, said('c')],
-				[6000, ended],
-				[9000, ended],
-			],
-			stopped,
-		);
-		expect(effects[3]).toEqual([
-			{ type: 'worker_interrupt', ref: 'store/main', reason: 'follow-up' },
-		]);
-		expect(effects[4]).toContainEqual({ type: 'worker_send', ref: 'store/main', text: 'b c' });
-		expect(
-			effects
-				.flat()
-				.filter((effect) => effect.type === 'worker_send')
-				.map((effect) => (effect.type === 'worker_send' ? effect.text : '')),
-		).toEqual(['a', 'b c']);
-		expect(state.sessions['store/main']?.queue).toEqual([]);
-	});
-
-	it('words spoken while it started go out as a spoken turn: that reply can be cut too', () => {
-		const stopped = run([{ type: 'worktrees', worktrees: [worktree('store/main')] }]).state;
-		const { state } = runAtTimes(
-			[
-				[1000, said('a')],
-				[1500, said('b')],
-				[2000, { type: 'session_started', ref: 'store/main' }],
-				[3000, ended],
-			],
-			stopped,
-		);
-		expect(state.sessions['store/main']?.voiceTurnAt).toBe(3000);
-	});
-
-	it('a hidden note on a follow-up rides with the merged message', () => {
-		const { effects } = runAtTimes(
-			[
-				[1000, said('a')],
-				[
-					2000,
-					{
-						type: 'send',
-						ref: 'store/main',
-						text: 'b',
-						isSpoken: true,
-						note: '(Voice OS: api died.)',
-					},
-				],
-				[3000, ended],
-			],
-			idleSession(),
-		);
-		expect(effects[2]).toContainEqual({
-			type: 'worker_send',
-			ref: 'store/main',
-			text: 'b',
-			note: '(Voice OS: api died.)',
-		});
-	});
-});
-
-describe('questions are spoken without their options', () => {
+describe('questions with several parts', () => {
 	interface QuestionSpec {
 		question: string;
 		options: string[];
@@ -1710,44 +1278,7 @@ describe('questions are spoken without their options', () => {
 		})),
 	});
 
-	it('the question alone, then how to hear the options', () => {
-		const { effects } = run(
-			[
-				{
-					type: 'ask_opened',
-					ask: question([{ question: 'Which table?', options: ['New table', 'Reuse orders'] }]),
-				},
-			],
-			idleSession(),
-		);
-		expect(effects).toEqual([
-			{
-				type: 'speak',
-				text: 'store/main asks: Which table? Answer it, or say "options".',
-				source: 'alert',
-				ref: 'store/main',
-				isAsking: true,
-				// The line stops once its question is answered (a click on the page, say).
-				askId: 'q1',
-				askQuestion: 0,
-				// Mission Control: not the session on screen, so it waits for a breath after any line.
-				priority: 'high',
-				waitsForGap: true,
-			},
-		]);
-	});
-
-	it('several questions → the first read out, with how many there are', () => {
-		const ask = question([
-			{ question: 'Which table?', options: ['A'] },
-			{ question: 'Which index?', options: ['B'] },
-		]);
-		expect(run([{ type: 'ask_opened', ask }], idleSession()).effects[0]).toMatchObject({
-			text: 'store/main asks 2 questions. First: Which table? Answer it, or say "options".',
-		});
-	});
-
-	it('several questions answered by voice → one at a time, the next read out, sent together', () => {
+	it('several questions answered one at a time → stored, then sent together', () => {
 		const ask = question([
 			{ question: 'Which table?', options: ['A', 'B'] },
 			{ question: 'Which index?', options: ['C'] },
@@ -1755,17 +1286,7 @@ describe('questions are spoken without their options', () => {
 		const opened = run([{ type: 'ask_opened', ask }], idleSession()).state;
 		const first = run([{ type: 'send', ref: 'store/main', text: 'the first one' }], opened);
 
-		expect(first.effects).toEqual([
-			{
-				type: 'speak',
-				text: 'store/main, question 2 of 2: Which index? Answer it, or say "options".',
-				source: 'alert',
-				ref: 'store/main',
-				isAsking: true,
-				askId: 'q1',
-				askQuestion: 1,
-			},
-		]);
+		expect(first.effects).toEqual([]);
 		expect(first.state.asks[0]).toMatchObject({ answers: { 'Which table?': 'the first one' } });
 
 		const second = run(
@@ -1774,7 +1295,6 @@ describe('questions are spoken without their options', () => {
 					type: 'answer_question',
 					askId: ask.id,
 					answers: { 'Which index?': 'C' },
-					isSpoken: true,
 				},
 			],
 			first.state,
@@ -1792,7 +1312,7 @@ describe('questions are spoken without their options', () => {
 		});
 	});
 
-	it('three questions → "question 2 of 3", then "3 of 3" (no options, no offer), resolved with all', () => {
+	it('three questions → each answer stored, resolved with all', () => {
 		const ask = question([
 			{ question: 'Which table?', options: ['A'] },
 			{ question: 'Which index?', options: ['B'] },
@@ -1800,15 +1320,13 @@ describe('questions are spoken without their options', () => {
 		]);
 		const opened = run([{ type: 'ask_opened', ask }], idleSession()).state;
 		const said = (answers: Record<string, string>, state: typeof opened) =>
-			run([{ type: 'answer_question', askId: ask.id, answers, isSpoken: true }], state);
+			run([{ type: 'answer_question', askId: ask.id, answers }], state);
 		const one = said({ 'Which table?': 'A' }, opened);
 		const two = said({ 'Which index?': 'B' }, one.state);
 		const three = said({ 'What name?': 'orders_idx' }, two.state);
 
-		expect(one.effects[0]).toMatchObject({
-			text: 'store/main, question 2 of 3: Which index? Answer it, or say "options".',
-		});
-		expect(two.effects[0]).toMatchObject({ text: 'store/main, question 3 of 3: What name?' });
+		expect(one.effects).toEqual([]);
+		expect(two.effects).toEqual([]);
 		expect(three.state.asks).toHaveLength(0);
 		expect(three.effects).toContainEqual(
 			expect.objectContaining({
@@ -1840,9 +1358,10 @@ describe('questions are spoken without their options', () => {
 	it('an answer for an ask that is gone → nothing happens', () => {
 		const state = idleSession();
 
-		expect(
-			run([{ type: 'answer_question', askId: 'nope', answers: { x: 'y' }, isSpoken: true }], state),
-		).toEqual({ state: expect.anything(), effects: [] });
+		expect(run([{ type: 'answer_question', askId: 'nope', answers: { x: 'y' } }], state)).toEqual({
+			state: expect.anything(),
+			effects: [],
+		});
 	});
 
 	it('a click on the page → stored quietly; an answer to a question it lacks → ignored', () => {
@@ -1865,64 +1384,6 @@ describe('questions are spoken without their options', () => {
 		expect(clicked.effects).toEqual([]);
 		expect(clicked.state.asks[0]).toMatchObject({ answers: { 'Which table?': 'A' } });
 		expect(clicked.state.asks[0]).not.toMatchObject({ answers: { 'Which view?': 'X' } });
-	});
-
-	it('a question with no options → no offer to hear them', () =>
-		expect(
-			run(
-				[
-					{
-						type: 'ask_opened',
-						ask: question([{ question: 'What should the branch be called?', options: [] }]),
-					},
-				],
-				idleSession(),
-			).effects[0],
-		).toMatchObject({
-			text: 'store/main asks: What should the branch be called?',
-		}));
-
-	it('a long question is cut short', () => {
-		const long = Array.from({ length: 40 }, (_, i) => `w${i}`).join(' ');
-		const text = (
-			run(
-				[{ type: 'ask_opened', ask: question([{ question: long, options: ['A'] }]) }],
-				// On screen: off screen a long question is only announced (held-lines.spec).
-				{ ...idleSession(), view: { kind: 'session', ref: 'store/main' } },
-			).effects[0] as { text: string }
-		).text;
-		expect(text).toContain(`${Array.from({ length: 25 }, (_, i) => `w${i}`).join(' ')}…`);
-		expect(text).not.toContain('w25');
-	});
-
-	it('a permission is said as what it does: the program, never the command and its paths', () => {
-		const command =
-			'grep -rn "unaccounted\\|vouch" packages/shared-utils/sdk-react/src apps/social/src | grep -v test';
-		const ask = {
-			...permissionAsk('a2'),
-			toolName: 'Bash',
-			summary: `run ${command}`,
-			input: { command },
-		} as PendingAsk;
-		const text = (run([{ type: 'ask_opened', ask }], idleSession()).effects[0] as { text: string })
-			.text;
-		expect(text).toBe('store/main wants to run grep. Allow?');
-	});
-
-	it("a permission with Claude's own description → that, cut short", () => {
-		const ask = {
-			...permissionAsk('a2'),
-			toolName: 'Bash',
-			input: {
-				command: 'grep -rn vouch apps',
-				description: Array.from({ length: 30 }, (_, i) => `word${i}`).join(' '),
-			},
-		} as PendingAsk;
-		const text = (run([{ type: 'ask_opened', ask }], idleSession()).effects[0] as { text: string })
-			.text;
-		expect(text).toBe(
-			`store/main wants to ${Array.from({ length: 12 }, (_, i) => `word${i}`).join(' ')}… Allow?`,
-		);
 	});
 });
 
@@ -1951,59 +1412,6 @@ describe("a session's first message since it started", () => {
 			run([{ type: 'session_started', ref: 'store/main' }], queued).state.sessions['store/main']
 				?.isFresh,
 		).toBe(false);
-	});
-});
-
-describe('voice log', () => {
-	const entry = (utterance: string) => ({ utterance, did: [], reply: '', at: 1 });
-
-	it('kept per screen, the newest eight; the screens that are not a session share one', () => {
-		const inputs: Input[] = Array.from({ length: 10 }, (_, i) => ({
-			type: 'voice_logged',
-			screen: 'store/main',
-			entry: entry(`u${i}`),
-		}));
-		const { state } = run(
-			[...inputs, { type: 'voice_logged', screen: 'home', entry: entry('home') }],
-			idleSession(),
-		);
-		expect(state.voiceLog['store/main']?.map((entry) => entry.utterance)).toEqual([
-			'u2',
-			'u3',
-			'u4',
-			'u5',
-			'u6',
-			'u7',
-			'u8',
-			'u9',
-		]);
-		expect(state.voiceLog.home?.map((entry) => entry.utterance)).toEqual(['home']);
-	});
-
-	it('long words and replies are clipped', () => {
-		const { state } = run([
-			{
-				type: 'voice_logged',
-				screen: 'home',
-				entry: { ...entry('x'.repeat(2000)), reply: 'y'.repeat(2000) },
-			},
-		]);
-		expect(state.voiceLog.home?.[0]?.utterance.length).toBeLessThanOrEqual(501);
-		expect(state.voiceLog.home?.[0]?.reply.length).toBeLessThanOrEqual(501);
-	});
-
-	it('a screen that is not a session is dropped; a worktree that goes takes its log with it, the shared one stays', () => {
-		const logged = run(
-			[
-				{ type: 'voice_logged', screen: 'nowhere/main', entry: entry('lost') },
-				{ type: 'voice_logged', screen: 'store/wrk1', entry: entry('w') },
-				{ type: 'voice_logged', screen: 'home', entry: entry('g') },
-			],
-			idleSession(),
-		).state;
-		expect(Object.keys(logged.voiceLog).sort()).toEqual(['home', 'store/wrk1']);
-		const { state } = run([{ type: 'worktrees', worktrees: [worktree('store/main')] }], logged);
-		expect(Object.keys(state.voiceLog)).toEqual(['home']);
 	});
 });
 
@@ -2049,41 +1457,6 @@ describe('an input this reducer does not know', () => {
 		).toThrow('unknown input: added_later'));
 });
 
-describe('notes', () => {
-	it("a workspace's notes are replaced as they now stand; a new workspace gets an entry", () => {
-		const { state, effects } = run([
-			{ type: 'notes', workspace: 'store', lines: ['- a'] },
-			{ type: 'notes', workspace: 'checkout', lines: ['- x'] },
-			{ type: 'notes', workspace: 'store', lines: ['- a', '- b'] },
-		]);
-
-		expect(state.notes).toEqual({ store: ['- a', '- b'], checkout: ['- x'] });
-		expect(effects).toEqual([]);
-	});
-});
-
-describe('spoken_ended', () => {
-	it('marks when the line stopped and whether it was cut; other lines untouched', () => {
-		const { state } = run([
-			{ type: 'spoken', text: 'one', source: 'narrator' },
-			{ type: 'spoken', text: 'two', source: 'narrator' },
-		]);
-		const [first, second] = state.spoken;
-		const ended = run(
-			[
-				{ type: 'spoken_ended', lineId: first?.id ?? '', isCut: false },
-				{ type: 'spoken_ended', lineId: second?.id ?? '', isCut: true },
-			],
-			state,
-		).state;
-
-		expect(ended.spoken.map(({ endedAt, isCut }) => ({ endedAt, isCut }))).toEqual([
-			{ endedAt: expect.any(Number), isCut: undefined },
-			{ endedAt: expect.any(Number), isCut: true },
-		]);
-	});
-});
-
 describe('what a session shows', () => {
 	it('an image and a doc become lines; the same doc or picture again stays one line', () => {
 		const { state } = run([
@@ -2120,30 +1493,6 @@ describe('what a session shows: the same picture in a later turn', () => {
 	});
 });
 
-describe('discord_presence', () => {
-	it('kept as told, and cleared when Discord is off', () => {
-		const presence = {
-			isConnected: true,
-			isHearing: true,
-			isOwnerIn: true,
-			channelName: 'Voice OS',
-			mode: 'on-demand',
-		} as const;
-		const on = reduce(createInitialState(), {
-			seq: 1,
-			at: 0,
-			id: 'i1',
-			input: { type: 'discord_presence', presence },
-		}).state;
-
-		expect(on.discord).toEqual(presence);
-		expect(
-			reduce(on, { seq: 2, at: 0, id: 'i2', input: { type: 'discord_presence', presence: null } })
-				.state.discord,
-		).toBeNull();
-	});
-});
-
 describe('a crash with words waiting', () => {
 	const REF_A = 'store-front/main';
 	const sent = (): State =>
@@ -2163,11 +1512,11 @@ describe('a crash with words waiting', () => {
 				seq: 2,
 				at: 1,
 				id: 'i2',
-				input: { type: 'send', ref: REF_A, text: 'list the workspaces', isSpoken: true },
+				input: { type: 'send', ref: REF_A, text: 'list the workspaces' },
 			},
 		).state;
 
-	it('the session could not start → said, named, and the words kept', () => {
+	it('the session could not start → the words kept, its error on the page, nothing else', () => {
 		const crashed = reduce(sent(), {
 			seq: 3,
 			at: 2,
@@ -2175,18 +1524,12 @@ describe('a crash with words waiting', () => {
 			input: { type: 'worker_exited', ref: REF_A, error: 'Claude Code native binary not found' },
 		});
 
-		expect(crashed.effects).toEqual([
-			expect.objectContaining({
-				type: 'speak',
-				text: "Couldn't run; your words are kept for the next start.",
-				ref: REF_A,
-				isNamed: true,
-			}),
-		]);
+		expect(crashed.effects).toEqual([]);
+		expect(crashed.state.sessions[REF_A]?.error).toBe('Claude Code native binary not found');
 		expect(crashed.state.sessions[REF_A]?.queue).toHaveLength(1);
 	});
 
-	it('a clean exit with words waiting → nothing said', () =>
+	it('a clean exit with words waiting → the words go with it', () =>
 		expect(
 			reduce(sent(), {
 				seq: 3,
@@ -2195,30 +1538,6 @@ describe('a crash with words waiting', () => {
 				input: { type: 'worker_exited', ref: REF_A, error: null },
 			}).effects,
 		).toEqual([]));
-
-	it('a report owed as well → only the unfinished line, never both', () => {
-		const start = sent();
-		const owing: State = {
-			...start,
-			sessions: { ...start.sessions, [REF_A]: { ...start.sessions[REF_A]!, reportOwed: true } },
-		};
-		const crashed = reduce(owing, {
-			seq: 3,
-			at: 2,
-			id: 'i3',
-			input: { type: 'worker_exited', ref: REF_A, error: 'exit 1' },
-		});
-
-		expect(crashed.effects).toEqual([
-			expect.objectContaining({
-				type: 'speak',
-				text: 'Stopped before it finished.',
-				isOwed: true,
-				ref: REF_A,
-			}),
-		]);
-		expect(crashed.state.sessions[REF_A]?.queue).toHaveLength(1);
-	});
 });
 
 describe('session_model', () => {
@@ -2250,44 +1569,12 @@ describe('set_onboarded', () => {
 	});
 });
 
-describe('set_speech_off', () => {
-	it('off → only the flag; a repeat changes nothing; back on → the waiting updates are dropped', () => {
-		const waiting = run([
-			{ type: 'worktrees', worktrees: [worktree('store-front/main')] },
-			{ type: 'active_loaded', refs: ['store-front/main'] },
-			{ type: 'meanwhile_added', ref: 'store-front/main', kind: 'done', about: 'tests pass' },
-		]).state;
+describe('save_debug_note', () => {
+	it("the page's note → one save_debug_note effect with its words; state untouched", () => {
+		const start = idleSession();
+		const { state, effects } = run([{ type: 'save_debug_note', text: 'it asked twice' }], start);
 
-		const off = run([{ type: 'set_speech_off', speechOff: true }], waiting);
-		expect(off.state.speechOff).toBe(true);
-		expect(off.state.voiceOff).toBe(false);
-		expect(off.state.meanwhile).toHaveLength(1);
-		const again = run([{ type: 'set_speech_off', speechOff: true }], off.state);
-		expect(again.state.speechOff).toBe(true);
-		expect(again.effects).toEqual([]);
-
-		const on = run([{ type: 'set_speech_off', speechOff: false }], off.state);
-		expect(on.state.speechOff).toBe(false);
-		expect(on.state.meanwhile).toEqual([]);
-	});
-});
-
-describe('set_voice_off', () => {
-	it('off → only the flag; back on → the updates that waited are dropped, the page showed them', () => {
-		const waiting = run([
-			{ type: 'worktrees', worktrees: [worktree('store-front/main')] },
-			{ type: 'active_loaded', refs: ['store-front/main'] },
-			{ type: 'meanwhile_added', ref: 'store-front/main', kind: 'done', about: 'tests pass' },
-		]).state;
-		expect(waiting.meanwhile).toHaveLength(1);
-
-		const off = run([{ type: 'set_voice_off', voiceOff: true }], waiting);
-		expect(off.state.voiceOff).toBe(true);
-		expect(off.state.meanwhile).toHaveLength(1);
-		expect(off.effects).toEqual([]);
-
-		const on = run([{ type: 'set_voice_off', voiceOff: false }], off.state);
-		expect(on.state.voiceOff).toBe(false);
-		expect(on.state.meanwhile).toEqual([]);
+		expect(effects).toEqual([{ type: 'save_debug_note', text: 'it asked twice' }]);
+		expect(state.sessions).toEqual(start.sessions);
 	});
 });

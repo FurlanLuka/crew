@@ -12,33 +12,14 @@ import {
 	type State,
 } from '../shared/protocol.js';
 import { buildRetryText } from '../shared/approval.js';
-import { describeSummaryAloud, describeToolAloud } from '../shared/tool-aloud.js';
-import { stripSessionName, toSpokenName } from '../shared/spoken.js';
-import { findOpenQuestion, readOpenQuestions, type QuestionAsk } from '../shared/questions.js';
+import { findOpenQuestion } from '../shared/questions.js';
 import type { AskResult, Effect, ReducerResult } from './reducer.js';
-import { cancelCommand, describeCommandAloud, findCommandAsk } from './commands.js';
-import {
-	capWords,
-	pushStreamItem,
-	readLabel,
-	sendNow,
-	updateSession,
-	withoutEffects,
-} from './helpers.js';
+import { cancelCommand, findCommandAsk } from './commands.js';
+import { decideDelivery } from './delivery.js';
+import { pushStreamItem, sendNow, updateSession, withoutEffects } from './helpers.js';
 import { findRedirectAsk, releaseRedirect } from './redirect.js';
-import { addMeanwhile } from './meanwhile.js';
 import { modeAfterPlanApproval, storeMode, withoutModeChanges } from './session-modes.js';
 import { readMode, toSdkMode } from '../shared/modes.js';
-import {
-	clearHeldAsk,
-	clearHeldLine,
-	describeAnnouncement,
-	holdLine,
-	isOnAnotherSession,
-	isOnScreen,
-	isShortLine,
-} from './held-lines.js';
-import { describePeerAskAloud } from '../shared/peer-note.js';
 
 const ASK_INPUTS = [
 	'answer_permission',
@@ -56,14 +37,26 @@ type AskInput = Extract<Input, { type: (typeof ASK_INPUTS)[number] }>;
 
 const ASK_INPUT_SET = new Set<string>(ASK_INPUTS);
 
-const MAX_SUMMARY_WORDS = 15;
-const MAX_QUESTION_WORDS = 25;
 const DENIALS_KEPT = 20;
 const QUESTION_DECLINED = 'The developer declined to answer this question.';
 
-export const completesAsk = (ask: PendingAsk): boolean =>
-	// Words for an ask reach the session only once they settle it: one open question or none left.
-	ask.kind !== 'question' || readOpenQuestions(ask).length <= 1;
+const BUTTON_ASKS = new Set<PendingAsk['kind']>(['permission', 'question', 'plan', 'command']);
+
+/**
+ * The session waits on buttons: a permission, plan, question, held /clear or /compact. Typed words
+ * never answer one: a "yes" meant for the session must not approve it. A call auto mode blocked is
+ * not one: its card has its own Allow, and the session takes words meanwhile.
+ */
+export const isAwaitingButtons = (state: State, ref: string): boolean =>
+	state.asks.some((ask) => ask.ref === ref && BUTTON_ASKS.has(ask.kind));
+
+/**
+ * Typed words that wait in the box while the session waits on its buttons. A "by the way" to a
+ * working or blocked session still goes: it is answered aside, and the ask keeps waiting.
+ */
+export const holdsTypedWords = (state: State, ref: string, text: string): boolean =>
+	isAwaitingButtons(state, ref) &&
+	decideDelivery({ status: state.sessions[ref]?.status ?? 'stopped', utterance: text }) !== 'aside';
 
 export const isAskInput = (input: Input): input is AskInput => ASK_INPUT_SET.has(input.type);
 
@@ -75,7 +68,7 @@ export const closeAsk = (state: State, askId: string): State => {
 	}
 
 	const asks = state.asks.filter((pendingAsk) => pendingAsk.id !== askId);
-	const settled = clearHeldAsk({ ...state, asks }, askId);
+	const settled = { ...state, asks };
 	// A held command never blocks the turn: only the SDK's own asks do.
 	const isStillBlocked = asks.some(
 		(pendingAsk) => pendingAsk.ref === ask.ref && isSdkAsk(pendingAsk),
@@ -122,185 +115,6 @@ export const buildPermissionResult = (
 		updatedInput: ask.input,
 		...(remembered.length > 0 ? { updatedPermissions: remembered } : {}),
 	};
-};
-
-export const describeAskAloud = (ask: PendingAsk, label: string): string => {
-	// Kept short: the developer did not ask for it.
-	switch (ask.kind) {
-		case 'permission': {
-			// The page shows the command; aloud, only what it does.
-			const summary = capWords(describeToolAloud(ask.toolName, ask.input), MAX_SUMMARY_WORDS);
-
-			return `${label} wants to ${summary}${summary.endsWith('…') ? '' : '.'} Allow?`;
-		}
-		case 'plan':
-			return `${label} has a plan ready for approval.`;
-		case 'command':
-			return describeCommandAloud(ask.command, label);
-		case 'question':
-			return describeQuestionAloud(ask, label);
-		case 'redirect':
-			return `${label} is waiting to hear whether to switch: say yes, or it goes after.`;
-		case 'work':
-		case 'secret':
-			return describePeerAskAloud(ask);
-	}
-};
-
-const ABOUT_WORDS = 6;
-const PLAN_TITLE_WORDS = 8;
-
-// A plan is long: the meanwhile line says only what it is for, from its first heading or line.
-const readPlanTitle = (plan: string): string | null => {
-	const first = plan
-		.split('\n')
-		.map((line) => line.replace(/^#+\s*/, '').trim())
-		.find(Boolean);
-
-	return first ? capWords(first, PLAN_TITLE_WORDS).replace(/[.:]+$/, '') : null;
-};
-
-interface AskForMeanwhile {
-	// After the session's name: "asks: Postgres or SQLite?".
-	phrase: string;
-	// Said in full, so a reply can answer it; a plan or a long question is only its gist.
-	isTold: boolean;
-}
-
-export const describeAskForMeanwhile = (ask: PendingAsk): AskForMeanwhile => {
-	switch (ask.kind) {
-		case 'permission': {
-			const summary = capWords(describeToolAloud(ask.toolName, ask.input), MAX_SUMMARY_WORDS);
-
-			return { phrase: `wants to ${summary.replace(/[.]+$/, '')}`, isTold: true };
-		}
-		case 'question': {
-			const open = findOpenQuestion(ask)?.question;
-
-			if (!open) {
-				return { phrase: 'has a question', isTold: false };
-			}
-
-			return isShortLine(open.question)
-				? { phrase: `asks: ${open.question.trim()}`, isTold: true }
-				: { phrase: `asks about ${describeAskAbout(ask) ?? 'something'}`, isTold: false };
-		}
-		case 'plan': {
-			const title = readPlanTitle(ask.plan);
-
-			return { phrase: title ? `has a plan ready: ${title}` : 'has a plan ready', isTold: false };
-		}
-
-		default:
-			return { phrase: 'needs you', isTold: false };
-	}
-};
-
-const describeAskAbout = (ask: PendingAsk): string | null => {
-	// What the decision is about, in a few words: enough to choose whether to switch now.
-	switch (ask.kind) {
-		case 'plan':
-			return 'a plan to approve';
-		case 'permission':
-			return `approval to ${capWords(describeToolAloud(ask.toolName, ask.input), ABOUT_WORDS).replace(/[.…]+$/, '')}`;
-		case 'question': {
-			const open = findOpenQuestion(ask)?.question;
-
-			return open
-				? open.header?.trim() || capWords(open.question, ABOUT_WORDS).replace(/[?…]+$/, '')
-				: null;
-		}
-
-		default:
-			return null;
-	}
-};
-
-const isAnnouncedOnly = (state: State, ask: PendingAsk): boolean => {
-	if (isOnScreen(state, ask.ref)) {
-		return false;
-	}
-
-	// On another session's screen a session's own asks go through the meanwhile line (ask_opened);
-	// Voice OS's own (a held /clear, a redirect) answer the developer's words and are said where they are.
-	if (isOnAnotherSession(state, ask.ref)) {
-		return false;
-	}
-
-	// Off a session is the overview: only a plan, and a question too long to take in there, wait.
-	if (ask.kind === 'plan') {
-		return true;
-	}
-
-	const open = ask.kind === 'question' ? findOpenQuestion(ask)?.question : undefined;
-
-	return open !== undefined && !isShortLine(open.question);
-};
-
-// The session's own line and the ask it announced come together; later than this, it was about
-// something else.
-const ASKED_BY_LINE_MS = 30_000;
-
-interface FindLineThatAskedParams {
-	state: State;
-	ask: PendingAsk;
-	now: number;
-}
-
-export const findLineThatAsked = ({ state, ask, now }: FindLineThatAskedParams): string | null => {
-	// A question or plan the session asked in its own line, just before opening it, that the
-	// developer heard start on screen: Voice OS does not ask it again. Returns that spoken line's id.
-	const session = state.sessions[ask.ref];
-	const line = session?.lineBeforeAsk;
-
-	if (
-		!line ||
-		(ask.kind !== 'question' && ask.kind !== 'plan') ||
-		!isOnScreen(state, ask.ref) ||
-		now - line.at > ASKED_BY_LINE_MS
-	) {
-		return null;
-	}
-
-	// That very line, not an older one that happened to start playing after it was written.
-	const heard = state.spoken.findLast(
-		(spoken) =>
-			spoken.ref === ask.ref &&
-			spoken.source === 'narrator' &&
-			spoken.at >= line.at &&
-			!spoken.isCut &&
-			stripSessionName(spoken.text).endsWith(stripSessionName(line.text)),
-	);
-
-	return heard?.id ?? null;
-};
-
-// What a line saying this ask is about: answered on the page while it plays, the line stops.
-export const toAskLine = (ask: PendingAsk): { askId: string; askQuestion?: number } => {
-	const index = ask.kind === 'question' ? findOpenQuestion(ask)?.index : undefined;
-
-	return { askId: ask.id, ...(index === undefined ? {} : { askQuestion: index }) };
-};
-
-const describeQuestionAloud = (ask: QuestionAsk, label: string): string => {
-	const open = findOpenQuestion(ask);
-
-	if (!open) {
-		return `${label} has a question.`;
-	}
-
-	// Options are read only on request, so the developer can answer in their own words first.
-	const question = capWords(open.question.question, MAX_QUESTION_WORDS);
-	const prompt = open.question.options.length > 0 ? ' Answer it, or say "options".' : '';
-	const count = ask.questions.length;
-
-	if (count === 1) {
-		return `${label} asks: ${question}${prompt}`;
-	}
-
-	return open.index === 0
-		? `${label} asks ${count} questions. First: ${question}${prompt}`
-		: `${label}, question ${open.index + 1} of ${count}: ${question}${prompt}`;
 };
 
 export const resolveAsk = (state: State, ask: PendingAsk, result: AskResult): ReducerResult => ({
@@ -356,16 +170,6 @@ const allowDenied = (state: State, denialId: string, stamped: Stamped): ReducerR
 	const retryText = buildRetryText(denial.summary);
 	// Default mode routes the retried call to Voice OS, which approves it without asking.
 	const setModeEffect: Effect = { type: 'worker_set_mode', ref: denial.ref, mode: 'default' };
-	// The retry is the session's to report: Voice OS only says the allowance went through.
-	const saidEffect: Effect = {
-		type: 'speak',
-		text: `Allowed. ${toSpokenName(readLabel(state, denial.ref))} retries it.`,
-		source: 'kernel',
-		isReply: true,
-		ref: denial.ref,
-		priority: 'high',
-		isAck: true,
-	};
 	const cleared = updateSession(
 		{ ...state, denials: state.denials.filter((entry) => entry.id !== denial.id) },
 		denial.ref,
@@ -389,7 +193,7 @@ const allowDenied = (state: State, denialId: string, stamped: Stamped): ReducerR
 			isApproval: true,
 		});
 
-		return { state: sent.state, effects: [setModeEffect, ...sent.effects, saidEffect] };
+		return { state: sent.state, effects: [setModeEffect, ...sent.effects] };
 	}
 
 	// Pushed into the running turn, which takes it at once: queued, it would run after the turn ends
@@ -405,11 +209,7 @@ const allowDenied = (state: State, denialId: string, stamped: Stamped): ReducerR
 					isApproval: true,
 				}),
 			),
-			effects: [
-				setModeEffect,
-				{ type: 'worker_send', ref: denial.ref, text: retryText },
-				saidEffect,
-			],
+			effects: [setModeEffect, { type: 'worker_send', ref: denial.ref, text: retryText }],
 		};
 	}
 
@@ -421,7 +221,7 @@ const allowDenied = (state: State, denialId: string, stamped: Stamped): ReducerR
 		],
 	}));
 
-	return { state: queued, effects: [setModeEffect, saidEffect] };
+	return { state: queued, effects: [setModeEffect] };
 };
 
 interface AnswerInWordsParams {
@@ -448,7 +248,6 @@ export const answerInWords = ({
 					type: 'answer_question',
 					askId: ask.id,
 					answers: open ? { [open.question.question]: text } : {},
-					isSpoken: true,
 				},
 				stamped,
 			);
@@ -522,22 +321,7 @@ export const reduceAsk = (state: State, input: AskInput, stamped: Stamped): Redu
 				asks: state.asks.map((pendingAsk) => (pendingAsk.id === ask.id ? answered : pendingAsk)),
 			};
 
-			// Said aloud only after a spoken answer: a click moves the page on by itself.
-			return input.isSpoken
-				? {
-						state: next,
-						effects: [
-							{
-								type: 'speak',
-								text: describeAskAloud(answered, readLabel(state, ask.ref)),
-								source: 'alert',
-								ref: ask.ref,
-								isAsking: true,
-								...toAskLine(answered),
-							},
-						],
-					}
-				: withoutEffects(next);
+			return withoutEffects(next);
 		}
 
 		case 'decline_question': {
@@ -581,7 +365,7 @@ export const reduceAsk = (state: State, input: AskInput, stamped: Stamped): Redu
 				return withoutEffects(state);
 			}
 
-			// The call the developer allowed, retried: approved at once, nothing said, nothing held.
+			// The call the developer allowed, retried: approved at once, never asked.
 			if (isAllowedOnce(state.sessions[ask.ref]?.allowOnce ?? null, ask)) {
 				const ended = endAllowOnce(state, ask.ref);
 
@@ -599,8 +383,8 @@ export const reduceAsk = (state: State, input: AskInput, stamped: Stamped): Redu
 				};
 			}
 
-			// A "yes" said next would be meant for this ask: a /clear still held must not take it, and a
-			// held switch goes after the current work (said so) rather than wait behind it.
+			// A "yes" typed next would be meant for this ask: a /clear still held must not take it, and a
+			// held switch goes after the current work rather than wait behind it.
 			const heldCommand = findCommandAsk(state, ask.ref);
 			const heldRedirect = findRedirectAsk(state, ask.ref);
 			const withoutCommand = heldCommand
@@ -611,7 +395,6 @@ export const reduceAsk = (state: State, input: AskInput, stamped: Stamped): Redu
 						state: withoutCommand,
 						ask: heldRedirect,
 						stamped: { ...stamped, id: `${stamped.id}:kept` },
-						isAnnounced: true,
 					})
 				: { state: withoutCommand, effects: [] };
 			const cleared = released.state;
@@ -621,103 +404,10 @@ export const reduceAsk = (state: State, input: AskInput, stamped: Stamped): Redu
 				(session) => ({
 					...session,
 					status: 'blocked',
-					// One line asks one question: a second question after it is asked by Voice OS.
-					...(ask.kind === 'question' || ask.kind === 'plan' ? { lineBeforeAsk: null } : {}),
 				}),
 			);
 
-			const askedBy = findLineThatAsked({ state, ask, now: stamped.at });
-
-			// Asked already in the session's own words: said once is enough. That line now counts as the
-			// question asked aloud, so a bare "yes" still finds it.
-			if (askedBy) {
-				return {
-					state: updateSession(
-						{
-							...next,
-							spoken: next.spoken.map((spoken) =>
-								spoken.id === askedBy ? { ...spoken, isAsking: true as const } : spoken,
-							),
-						},
-						ask.ref,
-						(session) => ({ ...session, askedByLine: ask.id }),
-					),
-					effects: released.effects,
-				};
-			}
-
-			const held = (): State =>
-				holdLine({
-					state: next,
-					ref: ask.ref,
-					content: { kind: 'ask', askId: ask.id },
-					stamped,
-					isAnnounced: true,
-				});
-
-			// Another session's ask while the developer is on a session's screen: held there, and said
-			// with the other waiting updates once there is a breath.
-			if (isOnAnotherSession(state, ask.ref) && isSdkAsk(ask)) {
-				return {
-					state: addMeanwhile(
-						held(),
-						{ type: 'meanwhile_added', ref: ask.ref, kind: 'needs', about: null, askId: ask.id },
-						stamped.at,
-					),
-					effects: released.effects,
-				};
-			}
-
-			if (isAnnouncedOnly(state, ask)) {
-				// High, not an alert: it never cuts off the session on screen.
-				return {
-					state: held(),
-					effects: [
-						{
-							type: 'speak',
-							text: describeAnnouncement({
-								label: readLabel(state, ask.ref),
-								kind: 'needs',
-								about: describeAskAbout(ask),
-							}),
-							source: 'alert',
-							ref: ask.ref,
-							isUpdate: true,
-							priority: 'high',
-							chime: 'needs',
-							waitsForGap: true,
-							askId: ask.id,
-						},
-						...released.effects,
-					],
-				};
-			}
-
-			// Off a session, a short question said in full now: the session's held line would only
-			// repeat it.
-			const said =
-				ask.kind === 'question' &&
-				!isOnScreen(state, ask.ref) &&
-				state.sessions[ask.ref]?.lineBeforeAsk
-					? clearHeldLine(next, ask.ref)
-					: next;
-
-			return {
-				state: said,
-				effects: [
-					{
-						type: 'speak',
-						text: describeAskAloud(ask, readLabel(state, ask.ref)),
-						source: 'alert',
-						ref: ask.ref,
-						isAsking: true,
-						...toAskLine(ask),
-						// The session on screen interrupts; another one waits for a breath after the line.
-						...(isOnScreen(state, ask.ref) ? {} : { priority: 'high' as const, waitsForGap: true }),
-					},
-					...released.effects,
-				],
-			};
+			return { state: next, effects: released.effects };
 		}
 
 		case 'ask_closed':
@@ -732,19 +422,10 @@ export const reduceAsk = (state: State, input: AskInput, stamped: Stamped): Redu
 				at: stamped.at,
 			};
 
-			return {
-				state: { ...state, denials: [...state.denials, denial].slice(-DENIALS_KEPT) },
-				effects: [
-					{
-						type: 'speak',
-						text: `Auto mode blocked ${readLabel(state, input.ref)}: ${describeSummaryAloud(input.toolName, input.summary)}.`,
-						source: 'alert',
-						ref: input.ref,
-						// Heard after the line playing, never cutting it: a burst of them cut each other off.
-						priority: 'high',
-					},
-				],
-			};
+			return withoutEffects({
+				...state,
+				denials: [...state.denials, denial].slice(-DENIALS_KEPT),
+			});
 		}
 
 		case 'allow_denied':
@@ -756,9 +437,3 @@ export const reduceAsk = (state: State, input: AskInput, stamped: Stamped): Redu
 			});
 	}
 };
-
-// A permission, plan or question a session raised after `at`: then that, not "Switch to …?", is the
-// newest thing asked, and a bare yes or no answers it.
-export const hasQuestionSince = (state: State, at: number): boolean =>
-	state.asks.some((ask) => ask.at > at) ||
-	state.order.some((ref) => (state.sessions[ref]?.needsUser?.at ?? 0) > at);

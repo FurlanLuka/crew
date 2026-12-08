@@ -3,14 +3,8 @@
 // (every tab shows it) and leaves this hook's list. What is still uploading, or was refused, lives
 // only here.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-	MAX_ATTACHMENTS,
-	MAX_ATTACHMENT_BYTES,
-	TOO_BIG_REASON,
-	type Attachment,
-	type ClientMessage,
-	type State,
-} from '../shared/protocol.js';
+import { MAX_ATTACHMENTS, type Attachment } from '../shared/protocol.js';
+import { checkAttachment } from './attachment-check.js';
 
 export interface Upload {
 	key: string;
@@ -31,11 +25,16 @@ export interface Attachments {
 	dismiss: (key: string) => void;
 }
 
+// null: it is in; otherwise why it was refused.
+export type UploadFile = (ref: string, file: File) => Promise<string | null>;
+
 interface UseAttachmentsParams {
-	state: State;
 	// The session the files are for; null when none is on screen.
 	sessionRef: string | null;
-	send: (message: ClientMessage) => void;
+	// Its files the server already has.
+	waiting: Attachment[];
+	remove: (id: string) => void;
+	upload?: UploadFile;
 }
 
 // What the box sends when it holds only files: the files are the message.
@@ -54,7 +53,8 @@ const readError = async (response: Response): Promise<string> => {
 	}
 };
 
-const upload = async (ref: string, file: File): Promise<string | null> => {
+// The page's own upload: POST /api/attach, which both tabs use.
+export const uploadToPage: UploadFile = async (ref, file) => {
 	try {
 		const response = await fetch(`/api/attach?${new URLSearchParams({ ref }).toString()}`, {
 			method: 'POST',
@@ -68,7 +68,7 @@ const upload = async (ref: string, file: File): Promise<string | null> => {
 
 		return response.ok ? null : await readError(response);
 	} catch {
-		return 'could not reach Voice OS';
+		return "could not reach crew's server";
 	}
 };
 
@@ -79,16 +79,20 @@ const hasFiles = (data: DataTransfer | null): boolean =>
 
 let uploadCounter = 0;
 
-export const useAttachments = ({ state, sessionRef, send }: UseAttachmentsParams): Attachments => {
+export const useAttachments = ({
+	sessionRef,
+	waiting,
+	remove,
+	upload = uploadToPage,
+}: UseAttachmentsParams): Attachments => {
 	const [uploads, setUploads] = useState<Upload[]>([]);
 	const [note, setNote] = useState<string | null>(null);
-	const waiting = sessionRef ? (state.attachments[sessionRef] ?? []) : [];
 	// Read by the page listeners, which are added once.
 	// A refused chip takes no room: it never reaches the session.
 	const room = MAX_ATTACHMENTS - waiting.length - uploads.filter((upload) => !upload.error).length;
-	const latest = useRef({ sessionRef, room });
+	const latest = useRef({ sessionRef, room, upload });
 
-	latest.current = { sessionRef, room };
+	latest.current = { sessionRef, room, upload };
 
 	useEffect(() => {
 		if (!note) {
@@ -104,7 +108,7 @@ export const useAttachments = ({ state, sessionRef, send }: UseAttachmentsParams
 	useEffect(() => setUploads((current) => current.filter((item) => !item.error)), [sessionRef]);
 
 	const attach = useCallback((files: File[]) => {
-		const { sessionRef: ref, room } = latest.current;
+		const { sessionRef: ref, room, upload: send } = latest.current;
 
 		if (files.length === 0) {
 			return;
@@ -121,14 +125,7 @@ export const useAttachments = ({ state, sessionRef, send }: UseAttachmentsParams
 
 		for (const file of files) {
 			const key = `u${++uploadCounter}`;
-			const refusal =
-				accepted >= room
-					? `${MAX_ATTACHMENTS} files at most`
-					: file.size > MAX_ATTACHMENT_BYTES
-						? TOO_BIG_REASON
-						: file.size === 0
-							? 'empty file'
-							: null;
+			const refusal = checkAttachment({ file, room: room - accepted });
 
 			setUploads((current) => [...current, { key, name: file.name || 'pasted', error: refusal }]);
 
@@ -137,7 +134,7 @@ export const useAttachments = ({ state, sessionRef, send }: UseAttachmentsParams
 			}
 
 			accepted++;
-			void upload(ref, file).then((error) =>
+			void send(ref, file).then((error) =>
 				setUploads((current) =>
 					error
 						? current.map((item) => (item.key === key ? { ...item, error } : item))
@@ -192,11 +189,7 @@ export const useAttachments = ({ state, sessionRef, send }: UseAttachmentsParams
 		isUploading: uploads.some((item) => !item.error),
 		note,
 		attach,
-		remove: (id) => {
-			if (sessionRef) {
-				send({ type: 'action', action: { type: 'attachment_removed', ref: sessionRef, id } });
-			}
-		},
+		remove,
 		dismiss: (key) => setUploads((current) => current.filter((item) => item.key !== key)),
 	};
 };

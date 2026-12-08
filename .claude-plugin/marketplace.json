@@ -7,8 +7,8 @@
     {
       "name": "crew",
       "source": "./",
-      "description": "Drive crew — workspaces of git worktrees, dev servers on stable ports, env bindings between projects, and Voice OS, the voice cockpit for their Claude Code sessions — from Claude Code."
+      "description": "Drive crew — workstreams with their own checkouts of your repos, dev servers on stable ports, env bindings between repos, tasks, and Voice OS, the voice cockpit for their Claude Code sessions — from Claude Code."
     }
   ],
-  "description": "crew — workspaces, worktrees and dev servers for coding agents, with Voice OS to run their Claude Code sessions by voice."
+  "description": "crew — workstreams, repos and dev servers for coding agents, with Voice OS to run their Claude Code sessions by voice."
 }

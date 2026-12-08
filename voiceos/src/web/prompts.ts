@@ -1,6 +1,6 @@
-// How the prompts docked above the voice bar read: a permission's title and body, a shell command
-// split for display, what "Always allow" would remember, a /clear or /compact confirm, and the words
-// each prompt is answered with by voice. Pure: the sheets in components/ draw what these return.
+// How the prompts docked above the bar read: a permission's title and body, a shell command split for
+// display, what "Always allow" would remember and a /clear or /compact confirm. Pure: the sheets in
+// components/ draw what these return.
 import type { GuardedCommand, PermissionSuggestion } from '../shared/protocol.js';
 import { withoutModeChanges } from '../state/session-modes.js';
 
@@ -156,7 +156,7 @@ export const describePermission = ({
 			const command = readText(input.command);
 
 			return {
-				title: 'Run this command?',
+				title: 'Run a command?',
 				reason: readText(input.description),
 				body: command
 					? { kind: 'command', segments: splitCommand(command) }
@@ -289,21 +289,3 @@ export const describeConfirm = ({
 				extra,
 			};
 };
-
-// What each prompt is answered with by voice (tools/answer.ts takes yes, always, no or the words).
-export const SAY = {
-	permission: 'Say yes, always or no',
-	permissionNoAlways: 'Say yes or no',
-	question: 'Say an option, or your own answer',
-	plan: 'Say approve, or what to change',
-	confirm: 'Say yes or no',
-	redirect: 'Say yes to switch now, or no for after',
-	denied: 'Say allow it',
-	peer: 'Say yes or no',
-} as const;
-
-// As far as tools/answer.ts takes an option by its number word.
-const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five'];
-
-// The word that picks an option by voice; options past five are said by name.
-export const readOptionWord = (index: number): string | null => NUMBER_WORDS[index] ?? null;

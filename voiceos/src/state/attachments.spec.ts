@@ -166,14 +166,6 @@ describe('words that never went give their files back', () => {
 		expect(waiting(state)).toEqual([REPORT, SHOT]);
 	});
 
-	it('taken back by voice: waiting again', () => {
-		const queued = run([send('this')], { start: withFiles(runningSession(), REPORT) }).state;
-		const id = queued.sessions[REF]?.queue[0]?.id ?? '';
-		const { state } = run([{ type: 'take_back', ref: REF, id }], { start: queued });
-
-		expect(waiting(state)).toEqual([REPORT]);
-	});
-
 	it("removing a machine drops its sessions' files", () => {
 		const ref = 'personal:crew/main';
 		const start = run([added(REPORT, ref)], {
@@ -190,18 +182,6 @@ describe('words that never went give their files back', () => {
 	});
 });
 
-describe('words sent from elsewhere', () => {
-	it('"Sent to … with 2 files." when the files went with them', () => {
-		const start = run([{ type: 'switch_view', view: { kind: 'session', ref: 'store/wrk1' } }], {
-			start: withFiles(idleSession(), REPORT, SHOT),
-		}).state;
-		const { effects } = run([send('look', { ack: { kind: 'instruction' } })], { start });
-		const spoken = effects.flatMap((effect) => (effect.type === 'speak' ? [effect.text] : []));
-
-		expect(spoken.some((text) => text.includes('with 2 files'))).toBe(true);
-	});
-});
-
 describe('a deactivated session', () => {
 	it('keeps its files: the page attaches to inactive sessions too', () => {
 		const start = withFiles(idleSession(), REPORT);
@@ -212,112 +192,29 @@ describe('a deactivated session', () => {
 });
 
 describe('the other ways words reach a working session', () => {
-	const redirect = (patch: Partial<Extract<Input, { type: 'send' }>> = {}): Input =>
-		send('Stop that and fix the login first.', {
-			isSpoken: true,
-			ack: { kind: 'redirect' },
-			...patch,
-		});
-	const askOf = (state: State) => state.asks.find((ask) => ask.kind === 'redirect');
-	const heldWithFile = () =>
-		run([redirect()], { start: withFiles(runningSession(), REPORT) }).state;
-
-	it('a redirect held for a yes keeps its files in the question', () => {
-		const state = heldWithFile();
-
-		expect(askOf(state)).toMatchObject({ attachments: [REPORT] });
-		expect(state.attachments).toEqual({});
-	});
-
-	it.each<[string, (state: State) => Input]>([
-		[
-			'yes',
-			(state) => ({ type: 'answer_redirect', askId: askOf(state)?.id ?? '', isApproved: true }),
-		],
-		[
-			'no',
-			(state) => ({ type: 'answer_redirect', askId: askOf(state)?.id ?? '', isApproved: false }),
-		],
-		['no answer in time', (state) => ({ type: 'command_expired', askId: askOf(state)?.id ?? '' })],
-	])('the redirect answered %s → its words queued with their files', (_, answer) => {
-		const state = heldWithFile();
-		const after = run([answer(state)], { start: state }).state;
-
-		expect(after.sessions[REF]?.queue[0]?.attachments).toEqual([REPORT]);
-	});
-
-	it('other words while the redirect waits → it goes after with its files, the new words with theirs', () => {
-		const state = run(
-			[added(SHOT), send('also run the linter', { ack: { kind: 'instruction' } })],
-			{
-				start: heldWithFile(),
-			},
-		).state;
-
-		expect(state.sessions[REF]?.queue.map((message) => message.attachments)).toEqual([
-			[REPORT],
-			[SHOT],
-		]);
-	});
-
-	it('the held redirect taken back → its files wait again', () => {
-		const state = heldWithFile();
-		const after = run([{ type: 'take_back', ref: REF, id: askOf(state)?.id ?? '' }], {
-			start: state,
-		}).state;
-
-		expect(waiting(after)).toEqual([REPORT]);
-	});
-
-	it('a spoken follow-up that cuts the turn → the cut words already had their files, the rest goes with its own', () => {
-		const spoken = run([send('look at the logs', { isSpoken: true })], {
-			start: withFiles(idleSession(), REPORT),
-		});
-		const { state, effects } = run([added(SHOT), send('and this screenshot', { isSpoken: true })], {
-			start: spoken.state,
-		});
-
-		expect(sendsOf(spoken.effects)[0]?.attachments).toEqual([REPORT]);
-		expect(effects).toContainEqual({ type: 'worker_interrupt', ref: REF, reason: 'follow-up' });
-		expect(state.sessions[REF]?.queue[0]?.attachments).toEqual([SHOT]);
-	});
-
-	it('more spoken words while the follow-up waits → folded into it, every file once', () => {
-		const LOGS = file('logs.txt');
-		const spoken = run([send('look at the logs', { isSpoken: true })], {
-			start: withFiles(idleSession(), REPORT),
-		}).state;
-		const cut = run([added(SHOT), send('and this screenshot', { isSpoken: true })], {
-			start: spoken,
-		}).state;
-		const { state } = run([added(SHOT), added(LOGS), send('and that too', { isSpoken: true })], {
-			start: cut,
-		});
-
-		expect(state.sessions[REF]?.queue).toHaveLength(1);
-		expect(state.sessions[REF]?.queue[0]?.attachments).toEqual([SHOT, LOGS]);
-	});
-
-	it('spoken words queued behind typed work, then more → each message with its own files', () => {
-		const first = run([send('look at the logs', { isSpoken: true })], {
+	it('promoted to go now while it works → the words that cut the work carry the files', () => {
+		const queued = run([send('use the staging table')], {
 			start: withFiles(runningSession(), REPORT),
 		}).state;
-		const { state } = run([added(SHOT), send('and this screenshot', { isSpoken: true })], {
-			start: first,
+		const id = queued.sessions[REF]?.queue[0]?.id ?? '';
+		const { state, effects } = run([{ type: 'promote_queued', ref: REF, queuedId: id }], {
+			start: queued,
 		});
 
-		expect(state.sessions[REF]?.queue.map((message) => message.attachments)).toEqual([
-			[REPORT],
-			[SHOT],
-		]);
-	});
-
-	it('"send it now" → the words that cut the work carry the files', () => {
-		const { state } = run([send('use the staging table', { isNow: true })], {
-			start: withFiles(runningSession(), REPORT),
-		});
-
+		expect(effects).toContainEqual({ type: 'worker_interrupt', ref: REF });
 		expect(state.sessions[REF]?.queue[0]?.attachments).toEqual([REPORT]);
+	});
+
+	it('typed words queued behind its work, then more → each message with its own files', () => {
+		const first = run([send('look at the logs')], {
+			start: withFiles(runningSession(), REPORT),
+		}).state;
+		const { state } = run([added(SHOT), send('and this screenshot')], { start: first });
+
+		expect(state.sessions[REF]?.queue.map((message) => message.attachments)).toEqual([
+			[REPORT],
+			[SHOT],
+		]);
 	});
 
 	it('words that answer its open question → the answer goes alone, the files keep waiting', () => {

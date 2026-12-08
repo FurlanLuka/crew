@@ -157,7 +157,7 @@ func TestSetupFailureRecordsHealthAndPassClears(t *testing.T) {
 func TestAddWorktree_CheckoutFailureIsRecorded(t *testing.T) {
 	newRepoWorkspace(t, "ws", "api")
 	ws, _ := Load("ws")
-	ws.Projects = append(ws.Projects, WorkspaceProject{Name: "ghost"})
+	ws.Worktrees[0].Projects = append(ws.Worktrees[0].Projects, WorkspaceProject{Name: "ghost"})
 	Save(ws)
 
 	if err := AddWorktree("ws", "wrk2", CheckoutOptions{}); err != nil {
@@ -248,7 +248,7 @@ func TestRenderFixPrompt_Golden(t *testing.T) {
 		{Stage: StageSmoke, Project: "store-api", Server: "store-api", Detail: "  at loadConfig (src/config.ts:12)\nError: STORE_DB_URL is not set"},
 		{Stage: StageSmoke, Project: "store-app", Server: "web", Reason: ReasonNotListening, Detail: "running but nothing listens on :54003\nvite ready"},
 	}}
-	got := RenderFixPrompt(res, h, "  store-api\n    API_URL  left alone — tutor not in workspace\n")
+	got := RenderFixPrompt(res, h, "  store-api\n    API_URL  left alone — tutor is not in this workstream\n")
 	orientation := RenderPrompt(res, directBranches(res))
 	if !strings.HasPrefix(got, orientation) {
 		t.Fatalf("the fix prompt must start with the orientation prompt:\n%s", got)
@@ -272,7 +272,7 @@ func TestRenderFixPrompt_Golden(t *testing.T) {
 		"",
 		"Env anomalies for this worktree (bindings crew could not resolve — a plain var missing from .env shows in the log above, not here):",
 		"    store-api",
-		"    API_URL  left alone — tutor not in workspace",
+		"    API_URL  left alone — tutor is not in this workstream",
 		"",
 		"Fix the cause in this checkout — .env, an override (crew add override store-front/main VAR=value), code, or git — then run: crew verify store-front/main",
 		"verify checks out anything still missing, re-runs the installs that failed, starts the servers and records what it finds; the worktree page stays locked until it passes.",

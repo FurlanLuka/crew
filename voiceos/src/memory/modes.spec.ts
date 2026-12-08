@@ -101,7 +101,7 @@ describe('persistModes', () => {
 
 		try {
 			persistModes({ store, file });
-			store.dispatch({ type: 'set_mode', ref: 'crew/wrk1', mode: 'plan', by: 'voice' });
+			store.dispatch({ type: 'set_mode', ref: 'crew/wrk1', mode: 'plan', by: 'page' });
 		} finally {
 			configureLog({ quiet: true });
 		}
@@ -113,7 +113,7 @@ describe('persistModes', () => {
 			.filter((line) => line.msg === 'mode set');
 
 		expect(lines).toEqual([
-			expect.objectContaining({ ref: 'crew/wrk1', from: 'auto', to: 'plan', by: 'voice' }),
+			expect.objectContaining({ ref: 'crew/wrk1', from: 'auto', to: 'plan', by: 'page' }),
 		]);
 	});
 
@@ -122,7 +122,7 @@ describe('persistModes', () => {
 		const store = bootStore();
 
 		persistModes({ store, file });
-		store.dispatch({ type: 'set_mode', ref: 'crew/main', mode: 'auto', by: 'voice' });
+		store.dispatch({ type: 'set_mode', ref: 'crew/main', mode: 'auto', by: 'page' });
 
 		expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({});
 	});

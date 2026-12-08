@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
-import { CHAT_WORKSPACE, isChatRef } from '../shared/machine-ref.js';
+import { CHAT_WORKSPACE, baseRef, isChatRef } from '../shared/machine-ref.js';
+import { keepListedTask, type TaskInfo, type ToolInfo } from '../shared/tasks.js';
 import type { WorktreeInfo } from '../shared/protocol.js';
 import { createLogger } from '../log.js';
 import { parseCheckRows, parseRouteRows, type CheckRow, type RouteRow } from '../dev/servers.js';
@@ -99,6 +100,79 @@ export const toChatInfo = (row: ChatRow): WorktreeInfo => {
 		isPinned: false,
 		isChat: true,
 		...(name ? { chatName: name } : {}),
+	};
+};
+
+// crew ls workstreams --json, the part Voice OS reads: where a workstream's folder is and whether it
+// has repos.
+export interface WorkstreamRow {
+	ref: string;
+	path: string;
+	repos: unknown[];
+}
+
+const isWorkstreamRow = (value: unknown): value is WorkstreamRow =>
+	typeof value === 'object' &&
+	value !== null &&
+	typeof (value as WorkstreamRow).ref === 'string' &&
+	typeof (value as WorkstreamRow).path === 'string' &&
+	Array.isArray((value as WorkstreamRow).repos);
+
+export const parseWorkstreams = (json: string): WorkstreamRow[] =>
+	parseArray(json, isWorkstreamRow);
+
+type TaskRow = TaskInfo & { ref: string };
+
+const isTaskRow = (value: unknown): value is TaskRow =>
+	typeof value === 'object' &&
+	value !== null &&
+	typeof (value as TaskRow).ref === 'string' &&
+	typeof (value as TaskRow).n === 'number' &&
+	typeof (value as TaskRow).title === 'string' &&
+	typeof (value as TaskRow).status === 'string';
+
+// crew task ls --all --json, by workstream: open tasks, and closed ones still worth showing.
+export const parseTasks = (json: string, now: number): Record<string, TaskInfo[]> => {
+	const byRef: Record<string, TaskInfo[]> = {};
+
+	for (const { ref, ...task } of parseArray(json, isTaskRow)) {
+		if (keepListedTask(task, now)) {
+			const workstream = baseRef(ref);
+
+			byRef[workstream] = [...(byRef[workstream] ?? []), task];
+		}
+	}
+
+	return byRef;
+};
+
+const isToolInfo = (value: unknown): value is ToolInfo =>
+	typeof value === 'object' &&
+	value !== null &&
+	typeof (value as ToolInfo).id === 'string' &&
+	typeof (value as ToolInfo).name === 'string' &&
+	typeof (value as ToolInfo).prompt === 'string';
+
+export const parseTools = (json: string): ToolInfo[] => parseArray(json, isToolInfo);
+
+export interface WorkstreamExtras {
+	workstreams: WorkstreamRow[];
+	tasks: Record<string, TaskInfo[]>;
+}
+
+// A workstream's folder, repos and tasks laid onto its list row. Pure.
+export const withWorkstreamExtras = (
+	info: WorktreeInfo,
+	{ workstreams, tasks }: WorkstreamExtras,
+): WorktreeInfo => {
+	const row = workstreams.find((workstream) => workstream.ref === info.ref);
+	const listed = tasks[info.ref];
+
+	return {
+		...info,
+		...(row ? { root: row.path } : {}),
+		...(row && row.repos.length === 0 ? { isRepoless: true as const } : {}),
+		...(listed?.length ? { tasks: listed } : {}),
 	};
 };
 
@@ -240,10 +314,38 @@ export class CrewAdapter {
 			}),
 		);
 
+		const extras = await this.readWorkstreamExtras();
+
 		return [
 			...infos.filter((info): info is WorktreeInfo => info !== null),
 			...(await this.listChats()),
-		];
+		].map((info) => withWorkstreamExtras(info, extras));
+	}
+
+	// A crew before 8.0 has neither: its worktrees list as before, with no tasks.
+	private async readWorkstreamExtras(): Promise<WorkstreamExtras> {
+		const [workstreams, tasks] = await Promise.all([
+			this.runJson(['ls', 'workstreams'])
+				.then(parseWorkstreams)
+				.catch((error: unknown) => {
+					log.debug('workstreams not listed', { error: String(error) });
+
+					return [];
+				}),
+			this.runJson(['task', 'ls', '--all'])
+				.then((json) => parseTasks(json, Date.now()))
+				.catch((error: unknown) => {
+					log.debug('tasks not listed', { error: String(error) });
+
+					return {};
+				}),
+		]);
+
+		return { workstreams, tasks };
+	}
+
+	async listTools(): Promise<ToolInfo[]> {
+		return parseTools(await this.runJson(['tool', 'ls']));
 	}
 
 	// An older crew has no chats: none, never a broken list.
@@ -263,7 +365,8 @@ export class CrewAdapter {
 			return '';
 		}
 
-		const result = await this.run(['start', ref]);
+		// A task's session is oriented in its workstream.
+		const result = await this.run(['start', baseRef(ref)]);
 
 		if (result.code !== 0) {
 			throw new Error(`crew start ${ref} failed: ${result.stderr.trim()}`);

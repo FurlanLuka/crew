@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { isOk, readCrewLine, runCrew, useCrew } from './api.js';
 import { FailBlock, PageHead, type SetupContext } from './common.js';
-import { describeIssue, listWorkspacesOf } from './derive.js';
+import { describeIssue } from './derive.js';
 import { ProgressBox, isRunning, listFailedProjects, listProgressLines } from './progress.js';
-import type { CrewSetupStatus, CrewWorkspace } from './types.js';
+import type { CrewSetupStatus, CrewWorkstream } from './types.js';
+import { listWorkstreamsOf } from './workstreams.js';
 
 const POLL_MS = 2000;
 
@@ -65,10 +66,10 @@ export const CheckPage = ({ ctx, name }: CheckPageProps) => {
 		};
 	}, [ctx.machine, name, ref, runId]);
 
-	const workspaces = useCrew<CrewWorkspace[]>(ctx.machine, { type: 'ls_workspaces' });
-	// Offered only to a project in no workspace yet; one already in one has its worktrees.
-	const isInAWorkspace =
-		workspaces.data === null || listWorkspacesOf(workspaces.data, name).length > 0;
+	const workstreams = useCrew<CrewWorkstream[]>(ctx.machine, { type: 'ls_workstreams' });
+	// Offered only to a repo in no workstream yet.
+	const isInAWorkstream =
+		workstreams.data === null || listWorkstreamsOf(workstreams.data, name).length > 0;
 	const data = status.data;
 	const lines = listProgressLines(data);
 	const isDone = data !== null && !isRunning(data);
@@ -87,7 +88,7 @@ export const CheckPage = ({ ctx, name }: CheckPageProps) => {
 						<button
 							type="button"
 							className="btn"
-							onClick={() => ctx.go({ page: 'project-edit', name })}
+							onClick={() => ctx.go({ page: 'repo-edit', name })}
 						>
 							Edit setup
 						</button>
@@ -97,7 +98,7 @@ export const CheckPage = ({ ctx, name }: CheckPageProps) => {
 					<FailBlock
 						title={`${name} is not ready on ${ctx.machineTitle}`}
 						log={issue?.detail}
-						why={`${issue ? `${describeIssue(issue)}. ` : ''}Nothing else changed: its worktrees keep their code, and the project stays as it was set up.`}
+						why={`${issue ? `${describeIssue(issue)}. ` : ''}Nothing else changed: its workstreams keep their code, and the repo stays as it was set up.`}
 					>
 						<button
 							type="button"
@@ -113,7 +114,7 @@ export const CheckPage = ({ ctx, name }: CheckPageProps) => {
 						<button
 							type="button"
 							className="btn"
-							onClick={() => ctx.go({ page: 'project-edit', name })}
+							onClick={() => ctx.go({ page: 'repo-edit', name })}
 						>
 							Edit setup
 						</button>
@@ -133,24 +134,24 @@ export const CheckPage = ({ ctx, name }: CheckPageProps) => {
 			{isDone && failed.length === 0 && (
 				<div className="check-done">
 					<p className="lead">
-						<span className="c-good">{name} is ready.</span> Its worktrees start these servers from
-						now on.
+						<span className="c-good">{name} is ready.</span> Its workstreams start these servers
+						from now on.
 					</p>
 					<div className="form-actions">
 						<button
 							type="button"
 							className="btn primary"
-							onClick={() => ctx.go({ page: 'board', tab: 'projects' })}
+							onClick={() => ctx.go({ page: 'board', tab: 'repos' })}
 						>
 							Back to the board
 						</button>
-						{!isInAWorkspace && (
+						{!isInAWorkstream && (
 							<button
 								type="button"
 								className="btn ghost"
-								onClick={() => ctx.go({ page: 'workspace-new' })}
+								onClick={() => ctx.go({ page: 'workstream-new' })}
 							>
-								Put it in a workspace
+								Put it in a workstream
 							</button>
 						)}
 					</div>

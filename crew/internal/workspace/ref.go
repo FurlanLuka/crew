@@ -23,12 +23,12 @@ type Ref struct {
 // needs the workspace on disk, so it happens in Resolve rather than here.
 func ParseRef(s string) (Ref, error) {
 	if s == "" {
-		return Ref{}, fmt.Errorf("empty workspace reference")
+		return Ref{}, fmt.Errorf("empty workstream reference")
 	}
 
 	parts := strings.Split(s, "/")
 	if len(parts) > 2 {
-		return Ref{}, fmt.Errorf("invalid reference '%s' — expected <workspace> or <workspace>/<worktree>", s)
+		return Ref{}, fmt.Errorf("invalid reference '%s' — expected <project> or <project>/<workstream>", s)
 	}
 
 	ref := Ref{Workspace: parts[0]}
@@ -82,8 +82,7 @@ const VoiceSlug = "os"
 var reservedNames = map[string]bool{
 	"status": true, "logs": true,
 	"project": true, "workspace": true, "worktree": true, "binding": true, "override": true,
-	// chat/<id> is a plain Claude session's ref (internal/chat): no workspace may look like one.
-	"chat": true,
+	"workstream": true, "repo": true, "task": true, "tool": true,
 }
 
 // Slug is the flat form used for route files, log directories, tmux sessions

@@ -7,28 +7,22 @@ export interface Crumb {
 	page?: SetupPage;
 }
 
-const projects = (): Crumb => ({ label: 'Projects', page: { page: 'board', tab: 'projects' } });
-const workspaces = (): Crumb => ({
-	label: 'Workspaces',
-	page: { page: 'board', tab: 'workspaces' },
-});
-const workspaceCrumb = (name: string): Crumb => ({
-	label: name,
-	page: { page: 'workspace', name },
-});
-const projectCrumb = (name: string): Crumb => ({ label: name, page: { page: 'project', name } });
+const repos = (): Crumb => ({ label: 'Repos', page: { page: 'board', tab: 'repos' } });
+const workstreams = (): Crumb => ({ label: 'Workstreams', page: BOARD });
+// A project is only a name: its crumb is the board, where its workstreams are grouped.
+const projectCrumb = (name: string): Crumb => ({ label: name, page: BOARD });
+const repoCrumb = (name: string): Crumb => ({ label: name, page: { page: 'repo', name } });
 
-const worktreeCrumbs = (ref: string, here?: string): Crumb[] => {
-	const [workspace = ref, worktree = ref] = ref.split('/');
+const workstreamCrumbs = (ref: string, here?: string): Crumb[] => {
+	const [project = ref, workstream = ref] = ref.split('/');
 
 	return here
 		? [
-				workspaces(),
-				workspaceCrumb(workspace),
-				{ label: worktree, page: { page: 'worktree', ref } },
+				projectCrumb(project),
+				{ label: workstream, page: { page: 'workstream', ref } },
 				{ label: here },
 			]
-		: [workspaces(), workspaceCrumb(workspace), { label: worktree }];
+		: [projectCrumb(project), { label: workstream }];
 };
 
 // The trail after the machine's name, following the structure (not the click history).
@@ -38,28 +32,22 @@ export const crumbsFor = (page: SetupPage): Crumb[] => {
 			return [];
 		case 'chat':
 			return [{ label: 'Setup with Claude' }];
-		case 'project':
-			return [projects(), { label: page.name }];
-		case 'project-new':
-			return [projects(), { label: 'Add project' }];
-		case 'project-edit':
-			return [projects(), projectCrumb(page.name), { label: 'Edit setup' }];
+		case 'repo':
+			return [repos(), { label: page.name }];
+		case 'repo-new':
+			return [repos(), { label: 'Add repo' }];
+		case 'repo-edit':
+			return [repos(), repoCrumb(page.name), { label: 'Edit setup' }];
 		case 'check':
-			return [projects(), projectCrumb(page.name), { label: 'Check' }];
-		case 'workspace':
-			return [workspaces(), { label: page.name }];
-		case 'workspace-new':
-			return [workspaces(), { label: 'New workspace' }];
-		case 'workspace-edit':
-			return [workspaces(), workspaceCrumb(page.name), { label: 'Settings' }];
-		case 'worktree-new':
-			return [workspaces(), workspaceCrumb(page.workspace), { label: 'New worktree' }];
-		case 'worktree':
-			return worktreeCrumbs(page.ref);
-		case 'rename':
-			return worktreeCrumbs(page.ref, 'Rename');
+			return [repos(), repoCrumb(page.name), { label: 'Check' }];
+		case 'workstream-new':
+			return [workstreams(), { label: 'New workstream' }];
 		case 'duplicate':
-			return worktreeCrumbs(page.ref, 'Duplicate');
+			return workstreamCrumbs(page.ref, 'New like this');
+		case 'workstream':
+			return workstreamCrumbs(page.ref);
+		case 'rename':
+			return workstreamCrumbs(page.ref, 'Rename');
 		case 'machine':
 			return [{ label: 'Connection' }];
 		case 'machine-new':

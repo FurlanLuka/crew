@@ -9,6 +9,9 @@ export interface SessionRecord {
 	updatedAt: string;
 	// The Voice OS context version this session has seen (voice-context.ts).
 	briefing?: string;
+	// The SDK's running cost total at its last turn (a task's): a resumed conversation's totals go on
+	// from it, so its next run counts only what it spends itself.
+	costTotal?: number;
 }
 
 export type Registry = Record<string, SessionRecord>;
@@ -46,6 +49,7 @@ export const loadRegistry = (file: string): Registry => {
 					sessionId: record.sessionId,
 					updatedAt: String(record.updatedAt ?? ''),
 					...(typeof record.briefing === 'string' ? { briefing: record.briefing } : {}),
+					...(typeof record.costTotal === 'number' ? { costTotal: record.costTotal } : {}),
 				};
 			}
 		}
@@ -79,13 +83,16 @@ export const recordSession = ({
 }: RecordSessionParams): Registry => {
 	const registry = loadRegistry(file);
 	const previous = registry[ref];
-	// A resumed session (same id) keeps the briefing it had: its prompt did not change.
-	const seenBriefing = previous?.sessionId === sessionId ? previous.briefing : briefing;
+	// A resumed session (same id) keeps the briefing it had: its prompt did not change. Its cost
+	// total too: a new conversation starts from nothing.
+	const isSame = previous?.sessionId === sessionId;
+	const seenBriefing = isSame ? previous.briefing : briefing;
 
 	registry[ref] = {
 		sessionId,
 		updatedAt: now.toISOString(),
 		...(seenBriefing ? { briefing: seenBriefing } : {}),
+		...(isSame && previous.costTotal !== undefined ? { costTotal: previous.costTotal } : {}),
 	};
 	saveRegistry(file, registry);
 
@@ -101,6 +108,18 @@ export const markBriefed = (file: string, ref: string, briefing: string): Regist
 	}
 
 	saveRegistry(file, registry);
+
+	return registry;
+};
+
+export const recordCostTotal = (file: string, ref: string, costTotal: number): Registry => {
+	const registry = loadRegistry(file);
+	const record = registry[ref];
+
+	if (record) {
+		registry[ref] = { ...record, costTotal };
+		saveRegistry(file, registry);
+	}
 
 	return registry;
 };

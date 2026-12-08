@@ -1,0 +1,560 @@
+// /api/v1: the chat API's HTTP side. Reads come off the store's State (read.ts), actions are checked
+// against it and dispatched as the page's own Actions (act.ts), and /events streams what changed
+// (event-stream.ts). Logs carry the route, the status, the time and the phone — never a body, which
+// holds the developer's words.
+import type { z } from 'zod';
+import { createLogger } from '../log.js';
+import type { RunSetupCommand } from '../crew/api.js';
+import type { Store } from '../state/store.js';
+import {
+	planAllowDenial,
+	planAnswer,
+	planDismissDenial,
+	planDevAction,
+	planDevFix,
+	planSessionAction,
+	planTaskAction,
+	planTaskCreate,
+	planToolRun,
+	type ActPlan,
+	type SessionRequest,
+} from './act.js';
+import { readDevLogs } from './dev-logs.js';
+import { createEventHub, type StreamCaller, type StreamServer } from './event-stream.js';
+import {
+	findApiTask,
+	isWorkstream,
+	listGroups,
+	listMachines,
+	listSessions,
+	listTasks,
+	listTools,
+	listWorkstreams,
+	readDevServers,
+	readSession,
+	readSessionRuns,
+	toApiAsk,
+	toApiDenial,
+} from './read.js';
+import {
+	ApiFailure,
+	decodeSegments,
+	matchRoute,
+	readBody,
+	readQuery,
+	readServerName,
+	type Method,
+	type Route,
+	type RouteContext,
+	type RouteMatch,
+} from './request.js';
+import {
+	API_PREFIX,
+	answerBodySchema,
+	genuiSessionBodySchema,
+	type ApiGenuiConfig,
+	logsQuerySchema,
+	modeBodySchema,
+	modelBodySchema,
+	nameBodySchema,
+	sendBodySchema,
+	streamQuerySchema,
+	taskCreateBodySchema,
+	taskQuerySchema,
+	toolRunBodySchema,
+	type ApiError,
+	type ApiErrorCode,
+} from './schema.js';
+
+const log = createLogger('api');
+
+const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
+	UNAUTHORIZED: 401,
+	ORIGIN_NOT_ALLOWED: 403,
+	NOT_FOUND: 404,
+	METHOD_NOT_ALLOWED: 405,
+	UNSUPPORTED_MEDIA_TYPE: 415,
+	BODY_TOO_LARGE: 413,
+	INVALID_BODY: 400,
+	INVALID_QUERY: 400,
+	SESSION_NOT_FOUND: 404,
+	WORKSTREAM_NOT_FOUND: 404,
+	ASK_NOT_OPEN: 409,
+	ASK_KIND_MISMATCH: 409,
+	ASK_WAITING: 409,
+	DENIAL_NOT_FOUND: 404,
+	QUEUED_NOT_FOUND: 404,
+	ATTACHMENT_NOT_FOUND: 404,
+	TASK_NOT_FOUND: 404,
+	TASK_CLOSED: 409,
+	TOOL_NOT_FOUND: 404,
+	SERVER_NOT_FOUND: 404,
+	NAME_TAKEN: 409,
+	NAME_UNCHANGED: 409,
+	NOT_RUNNING: 409,
+	MODE_FIXED: 409,
+	CREW_FAILED: 502,
+	UNAVAILABLE: 503,
+	GENUI_OFF: 404,
+	INTERNAL: 500,
+};
+
+export interface ApiCaller {
+	// cookie: the page's session cookie, so a write must come from the page's own origin.
+	via: 'cookie' | 'bearer';
+	phoneId: string | null;
+}
+
+interface CreateChatApiOptions {
+	store: Store;
+	readOrigins: () => string[];
+	authorize: (request: Request) => ApiCaller | null;
+	// A phone removed since its stream opened: that stream ends at the next heartbeat.
+	isStillAuthorized: (caller: StreamCaller) => boolean;
+	// Dev logs; without it they answer 503.
+	runCrew?: RunSetupCommand;
+	// The Voice OS tab's generative-ui link; without it its routes answer GENUI_OFF.
+	genui?: GenuiRoutes;
+	flushMs?: number;
+	heartbeatMs?: number;
+	maxStreams?: number;
+	maxStreamsPerCaller?: number;
+}
+
+export interface GenuiRoutes {
+	// null while the browser key is not set.
+	readConfig: () => ApiGenuiConfig | null;
+	setSessionId: (sessionId: string) => void;
+}
+
+interface ChatApi {
+	handle: (request: Request, server?: StreamServer) => Promise<Response>;
+	countStreams: () => number;
+	endRevoked: () => void;
+	stop: () => void;
+}
+
+const fail = (code: ApiErrorCode, message: string, headers?: Record<string, string>): Response =>
+	Response.json({ error: { code, message } } satisfies ApiError, {
+		status: STATUS_BY_CODE[code],
+		headers,
+	});
+
+export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
+	const { store } = options;
+	const hub = createEventHub({
+		store,
+		isStillAuthorized: options.isStillAuthorized,
+		...(options.flushMs === undefined ? {} : { flushMs: options.flushMs }),
+		...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
+		...(options.maxStreams === undefined ? {} : { maxStreams: options.maxStreams }),
+		...(options.maxStreamsPerCaller === undefined
+			? {}
+			: { maxStreamsPerCaller: options.maxStreamsPerCaller }),
+	});
+
+	// Synchronous with the check before it: nothing else dispatches in between, so an ask found open
+	// is still the one answered.
+	const apply = (plan: ActPlan): Response => {
+		if (!plan.ok) {
+			throw new ApiFailure(plan.code, plan.message);
+		}
+
+		for (const input of plan.inputs) {
+			store.dispatch(input);
+		}
+
+		return Response.json({ ok: true, ...(plan.isQueued ? { queued: true } : {}) }, { status: 202 });
+	};
+
+	const sessionAction =
+		<T extends z.ZodType>(schema: T, build: (body: z.infer<T>) => SessionRequest) =>
+		async ({ request, params }: RouteContext): Promise<Response> =>
+			apply(
+				planSessionAction(store.state, params[0] ?? '', build(await readBody(request, schema))),
+			);
+
+	const bareSessionAction =
+		(sessionRequest: SessionRequest) =>
+		({ params }: RouteContext): Response =>
+			apply(planSessionAction(store.state, params[0] ?? '', sessionRequest));
+
+	const requireWorkstream = (ref: string): void => {
+		if (!isWorkstream(store.state, ref)) {
+			throw new ApiFailure('WORKSTREAM_NOT_FOUND', `There is no workstream ${ref}.`);
+		}
+	};
+
+	const openStream = ({ request, caller, server }: RouteContext): Response => {
+		const response = hub.open({ request, caller, ...(server ? { server } : {}) });
+
+		if (!response) {
+			throw new ApiFailure('UNAVAILABLE', 'too many event streams are open');
+		}
+
+		return response;
+	};
+
+	const requireGenui = (): { routes: GenuiRoutes; config: ApiGenuiConfig } => {
+		const config = options.genui?.readConfig() ?? null;
+
+		if (!options.genui || !config) {
+			throw new ApiFailure(
+				'GENUI_OFF',
+				'The Voice OS tab has no generative-ui key: crew server keys set genui',
+			);
+		}
+
+		return { routes: options.genui, config };
+	};
+
+	const routes: Route[] = [
+		{
+			method: 'GET',
+			pattern: ['genui'],
+			// The browser key is meant for the page (the session server binds it to the page's origin);
+			// still, no cache keeps it.
+			run: () => Response.json(requireGenui().config, { headers: { 'cache-control': 'no-store' } }),
+		},
+		{
+			method: 'POST',
+			pattern: ['genui', 'session'],
+			run: async ({ request }) => {
+				const { routes: genui } = requireGenui();
+				const { sessionId } = await readBody(request, genuiSessionBodySchema);
+
+				genui.setSessionId(sessionId);
+
+				return Response.json({ ok: true }, { status: 202 });
+			},
+		},
+		{
+			method: 'GET',
+			pattern: ['machines'],
+			run: () => Response.json({ machines: listMachines(store.state) }),
+		},
+		{
+			method: 'GET',
+			pattern: ['groups'],
+			run: () => Response.json(listGroups(store.state)),
+		},
+		{
+			method: 'GET',
+			pattern: ['workstreams'],
+			run: () => Response.json({ workstreams: listWorkstreams(store.state) }),
+		},
+		{
+			method: 'GET',
+			pattern: ['sessions'],
+			run: () => Response.json({ sessions: listSessions(store.state) }),
+		},
+		{
+			method: 'GET',
+			pattern: ['sessions', ':ref'],
+			run: ({ params, url }) => {
+				const ref = params[0] ?? '';
+				const query = readQuery(url, streamQuerySchema);
+				const session = readSession({ state: store.state, ref, ...query });
+
+				if (!session) {
+					throw new ApiFailure('SESSION_NOT_FOUND', `There is no session ${ref}.`);
+				}
+
+				return Response.json(session);
+			},
+		},
+		{
+			method: 'GET',
+			pattern: ['sessions', ':ref', 'runs'],
+			run: ({ params }) => {
+				const ref = params[0] ?? '';
+				const runs = readSessionRuns(store.state, ref);
+
+				if (!runs) {
+					throw new ApiFailure('SESSION_NOT_FOUND', `There is no session ${ref}.`);
+				}
+
+				return Response.json(runs);
+			},
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions', ':ref', 'send'],
+			run: sessionAction(sendBodySchema, (body) => ({ type: 'send', text: body.text })),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions', ':ref', 'interrupt'],
+			run: bareSessionAction({ type: 'interrupt' }),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions', ':ref', 'model'],
+			run: sessionAction(modelBodySchema, (body) => ({ type: 'set_model', model: body.model })),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions', ':ref', 'mode'],
+			run: sessionAction(modeBodySchema, (body) => ({ type: 'set_mode', mode: body.mode })),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions', ':ref', 'name'],
+			run: sessionAction(nameBodySchema, (body) => ({ type: 'rename', name: body.name })),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions', ':ref', 'activate'],
+			run: bareSessionAction({ type: 'activate' }),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions', ':ref', 'deactivate'],
+			run: bareSessionAction({ type: 'deactivate' }),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions', ':ref', 'queue', ':id', 'send-now'],
+			run: ({ params }) =>
+				apply(
+					planSessionAction(store.state, params[0] ?? '', {
+						type: 'send_queued_now',
+						queuedId: params[1] ?? '',
+					}),
+				),
+		},
+		{
+			method: 'DELETE',
+			pattern: ['sessions', ':ref', 'queue', ':id'],
+			run: ({ params }) =>
+				apply(
+					planSessionAction(store.state, params[0] ?? '', {
+						type: 'take_back_queued',
+						queuedId: params[1] ?? '',
+					}),
+				),
+		},
+		{
+			method: 'DELETE',
+			pattern: ['sessions', ':ref', 'attachments', ':id'],
+			run: ({ params }) =>
+				apply(
+					planSessionAction(store.state, params[0] ?? '', {
+						type: 'remove_attachment',
+						attachmentId: params[1] ?? '',
+					}),
+				),
+		},
+		{
+			method: 'GET',
+			pattern: ['asks'],
+			run: () => Response.json({ asks: store.state.asks.map(toApiAsk) }),
+		},
+		{
+			method: 'POST',
+			pattern: ['asks', ':id', 'answer'],
+			run: async ({ request, params }) => {
+				const body = await readBody(request, answerBodySchema);
+
+				return apply(planAnswer(store.state, params[0] ?? '', body));
+			},
+		},
+		{
+			method: 'GET',
+			pattern: ['denials'],
+			run: () => Response.json({ denials: store.state.denials.map(toApiDenial) }),
+		},
+		{
+			method: 'POST',
+			pattern: ['denials', ':id', 'allow'],
+			run: ({ params }) => apply(planAllowDenial(store.state, params[0] ?? '')),
+		},
+		{
+			method: 'POST',
+			pattern: ['denials', ':id', 'dismiss'],
+			run: ({ params }) => apply(planDismissDenial(store.state, params[0] ?? '')),
+		},
+		{
+			method: 'GET',
+			pattern: ['tasks'],
+			run: ({ url }) =>
+				Response.json({ tasks: listTasks(store.state, readQuery(url, taskQuerySchema)) }),
+		},
+		{
+			method: 'POST',
+			pattern: ['tasks'],
+			run: async ({ request }) =>
+				apply(planTaskCreate(store.state, await readBody(request, taskCreateBodySchema))),
+		},
+		{
+			method: 'GET',
+			pattern: ['tasks', ':ref'],
+			run: ({ params }) => {
+				const ref = params[0] ?? '';
+				const task = findApiTask(store.state, ref);
+
+				if (!task) {
+					throw new ApiFailure('TASK_NOT_FOUND', `There is no task ${ref}.`);
+				}
+
+				return Response.json(task);
+			},
+		},
+		...(['start', 'stop', 'hand', 'close'] as const).map(
+			(verb): Route => ({
+				method: 'POST',
+				pattern: ['tasks', ':ref', verb],
+				run: ({ params }) => apply(planTaskAction(store.state, params[0] ?? '', verb)),
+			}),
+		),
+		{
+			method: 'GET',
+			pattern: ['tools'],
+			run: () => Response.json({ tools: listTools(store.state) }),
+		},
+		{
+			method: 'POST',
+			pattern: ['tools', ':id', 'run'],
+			run: async ({ request, params }) => {
+				const { workstream } = await readBody(request, toolRunBodySchema);
+
+				return apply(planToolRun(store.state, params[0] ?? '', workstream));
+			},
+		},
+		{
+			method: 'GET',
+			pattern: ['workstreams', ':ref', 'servers'],
+			run: ({ params }) => {
+				const workstream = params[0] ?? '';
+
+				requireWorkstream(workstream);
+
+				return Response.json(readDevServers(store.state, workstream));
+			},
+		},
+		...(['start', 'stop', 'restart'] as const).map(
+			(verb): Route => ({
+				method: 'POST',
+				pattern: ['workstreams', ':ref', 'servers', verb],
+				run: ({ params }) => apply(planDevAction(store.state, params[0] ?? '', verb)),
+			}),
+		),
+		{
+			method: 'GET',
+			pattern: ['workstreams', ':ref', 'servers', ':name', 'logs'],
+			run: async ({ params, url }) =>
+				Response.json(
+					await readDevLogs({
+						state: store.state,
+						runCrew: options.runCrew,
+						workstream: params[0] ?? '',
+						server: readServerName(params[1] ?? ''),
+						...readQuery(url, logsQuerySchema),
+					}),
+				),
+		},
+		{
+			method: 'POST',
+			pattern: ['workstreams', ':ref', 'servers', ':name', 'fix'],
+			run: ({ params }) =>
+				apply(planDevFix(store.state, params[0] ?? '', readServerName(params[1] ?? ''))),
+		},
+		{ method: 'GET', pattern: ['events'], run: openStream },
+	];
+
+	const findRoute = (method: string, segments: string[]): RouteMatch => {
+		const allow: Method[] = [];
+
+		for (const route of routes) {
+			const params = matchRoute(route, segments);
+
+			if (!params) {
+				continue;
+			}
+
+			if (route.method === method) {
+				return { kind: 'found', route, params };
+			}
+
+			allow.push(route.method);
+		}
+
+		return allow.length > 0 ? { kind: 'wrong_method', allow } : { kind: 'none' };
+	};
+
+	const handle = async (request: Request, server?: StreamServer): Promise<Response> => {
+		const startedAt = Date.now();
+		const url = new URL(request.url);
+		const path = url.pathname.slice(API_PREFIX.length).replace(/^\/|\/$/g, '');
+		const segments = decodeSegments(path);
+		const found: RouteMatch = segments ? findRoute(request.method, segments) : { kind: 'none' };
+		const label = found.kind === 'found' ? found.route.pattern.join('/') : 'unknown';
+		const caller = options.authorize(request);
+
+		const refuse = (
+			code: ApiErrorCode,
+			message: string,
+			headers?: Record<string, string>,
+		): Response => {
+			log.warn('api refused', {
+				method: request.method,
+				route: label,
+				code,
+				phone: caller?.phoneId ?? null,
+			});
+
+			return fail(code, message, headers);
+		};
+
+		if (!caller) {
+			return refuse('UNAUTHORIZED', 'unauthorized');
+		}
+
+		// A cookie rides along on a cross-site request: only the page's own origin may act with one.
+		if (
+			caller.via === 'cookie' &&
+			request.method !== 'GET' &&
+			!options.readOrigins().includes(request.headers.get('origin') ?? '')
+		) {
+			return refuse('ORIGIN_NOT_ALLOWED', 'origin not allowed');
+		}
+
+		if (found.kind === 'none') {
+			return refuse('NOT_FOUND', 'not found');
+		}
+
+		if (found.kind === 'wrong_method') {
+			return refuse('METHOD_NOT_ALLOWED', 'method not allowed', { allow: found.allow.join(', ') });
+		}
+
+		try {
+			const response = await found.route.run({
+				request,
+				params: found.params,
+				url,
+				caller,
+				...(server ? { server } : {}),
+			});
+
+			log.info('api', {
+				method: request.method,
+				route: label,
+				status: response.status,
+				ms: Date.now() - startedAt,
+				phone: caller.phoneId,
+			});
+
+			return response;
+		} catch (error) {
+			if (error instanceof ApiFailure) {
+				return refuse(error.code, error.message);
+			}
+
+			log.error('api failed', { method: request.method, route: label, error: String(error) });
+
+			return fail('INTERNAL', 'internal error');
+		}
+	};
+
+	return { handle, countStreams: hub.count, endRevoked: hub.endRevoked, stop: hub.stop };
+};

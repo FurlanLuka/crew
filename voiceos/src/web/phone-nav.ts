@@ -1,16 +1,17 @@
 // How the phone moves between screens, as a native app does: how deep a screen is, which way a
 // change of screen slides, and whether a swipe from the left edge goes back.
-import { parentView } from '../shared/machines.js';
+import { isTaskRef } from '../shared/machine-ref.js';
 import type { State, View } from '../shared/protocol.js';
+import { readParentView } from './workstream.js';
 
-// Home is the root; Settings and a machine's page one level in; a session one deeper when it was
-// opened from a machine's page (back returns there), else one.
+// Home is the root; Settings and a machine's page one level in; a workstream one deeper when it was
+// opened from a machine's page (back returns there), else one; a task one below its workstream.
 export const readDepth = (view: View): number => {
 	switch (view.kind) {
 		case 'active':
 			return 0;
 		case 'session':
-			return view.from === 'active' ? 1 : 2;
+			return isTaskRef(view.ref) ? 2 : view.from === 'active' ? 1 : 2;
 		default:
 			return 1;
 	}
@@ -41,7 +42,7 @@ export const readTransition = (previous: View, next: View): Transition => {
 // The screen one level up: what the top bar's back, the edge swipe and the phone's back gesture all
 // go to.
 export const readBackView = (state: State): View | null =>
-	readDepth(state.view) === 0 ? null : parentView(state);
+	readDepth(state.view) === 0 ? null : readParentView(state);
 
 // Only a touch that starts at the very edge can be a back swipe; inside, it scrolls or taps.
 export const EDGE_PX = 24;

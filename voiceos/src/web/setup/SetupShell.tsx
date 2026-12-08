@@ -15,18 +15,17 @@ import type { AskedFocus } from './focus.js';
 import { ExportPage } from './ExportPage.js';
 import { ImportPage } from './ImportPage.js';
 import { AddMachine, MachinePage } from './MachinePage.js';
-import { NewWorktree } from './NewWorktree.js';
+import { NewWorkstream } from './NewWorkstream.js';
 import { ProjectForm } from './ProjectForm.js';
 import { AddProject } from './AddProject.js';
 import { ProjectPage } from './ProjectPage.js';
 import { SettingsPage } from './SettingsPage.js';
 import { SetupChat } from './SetupChat.js';
-import type { CrewProject, CrewWorktree } from './types.js';
-import { WorkspaceForm } from './WorkspaceForm.js';
-import { WorkspacePage } from './WorkspacePage.js';
-import { WorktreeNameForm } from './WorktreeForms.js';
-import { WorktreePage } from './WorktreePage.js';
+import { RenameWorkstream } from './RenameWorkstream.js';
+import type { CrewWorkstream, CrewWorktree } from './types.js';
+import { WorkstreamPage } from './WorkstreamPage.js';
 import { countOf } from '../count.js';
+import { toProblemRows } from './workstreams.js';
 
 interface SetupShellProps {
 	state: State;
@@ -62,12 +61,17 @@ interface MachineItemProps {
 }
 
 // One machine in the picker: its problems read when the menu opens, so another machine's broken
-// worktree is seen from here.
+// workstream is seen from here.
 const MachineItem = ({ state, id, isCurrent, onPick }: MachineItemProps) => {
 	const isReachable = id === LOCAL_MACHINE || isMachineReachable(state, id);
-	const projects = useCrew<CrewProject[]>(id, isReachable ? { type: 'ls_projects' } : null);
+	const workstreams = useCrew<CrewWorkstream[]>(
+		id,
+		isReachable ? { type: 'ls_workstreams' } : null,
+	);
 	const worktrees = useCrew<CrewWorktree[]>(id, isReachable ? { type: 'ls_worktrees' } : null);
-	const needs = worktrees.data ? countNeedsYou(worktrees.data) : 0;
+	const needs = workstreams.data
+		? countNeedsYou(toProblemRows(workstreams.data, worktrees.data ?? []))
+		: 0;
 	const machine = state.machines[id];
 	const sub = !isReachable
 		? (machine?.detail ?? 'not reachable')
@@ -75,8 +79,8 @@ const MachineItem = ({ state, id, isCurrent, onPick }: MachineItemProps) => {
 				id === LOCAL_MACHINE ? 'here' : 'SSH',
 				needs > 0
 					? `${countOf(needs, 'needs', 'need')} you`
-					: projects.data
-						? countOf(projects.data.length, 'project')
+					: workstreams.data
+						? countOf(workstreams.data.length, 'workstream')
 						: '',
 			]
 				.filter(Boolean)
@@ -435,28 +439,26 @@ const SetupPageView = ({
 					askedFocus={askedFocus}
 				/>
 			);
-		case 'project':
+		case 'repo':
 			return <ProjectPage ctx={ctx} name={page.name} />;
-		case 'project-new':
+		case 'repo-new':
 			return <AddProject ctx={ctx} />;
-		case 'project-edit':
+		case 'repo-edit':
 			return <ProjectForm ctx={ctx} name={page.name} />;
 		case 'check':
 			return <CheckPage ctx={ctx} name={page.name} />;
-		case 'workspace':
-			return <WorkspacePage ctx={ctx} name={page.name} />;
-		case 'workspace-new':
-			return <WorkspaceForm ctx={ctx} />;
-		case 'workspace-edit':
-			return <WorkspaceForm ctx={ctx} name={page.name} />;
-		case 'worktree':
-			return <WorktreePage ctx={ctx} worktreeRef={page.ref} />;
-		case 'worktree-new':
-			return <NewWorktree ctx={ctx} workspace={page.workspace} />;
-		case 'rename':
-			return <WorktreeNameForm ctx={ctx} worktreeRef={page.ref} kind="rename" />;
+		case 'workstream-new':
+			return page.project ? (
+				<NewWorkstream ctx={ctx} project={page.project} />
+			) : (
+				<NewWorkstream ctx={ctx} />
+			);
 		case 'duplicate':
-			return <WorktreeNameForm ctx={ctx} worktreeRef={page.ref} kind="duplicate" />;
+			return <NewWorkstream ctx={ctx} like={page.ref} />;
+		case 'workstream':
+			return <WorkstreamPage ctx={ctx} workstreamRef={page.ref} />;
+		case 'rename':
+			return <RenameWorkstream ctx={ctx} workstreamRef={page.ref} />;
 		case 'machine':
 			return <MachinePage ctx={ctx} />;
 		case 'machine-new':

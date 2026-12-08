@@ -28,6 +28,9 @@ type CheckoutCost struct {
 	// reflog keeps them, nothing else does.
 	Commits   int   `json:"commits"`
 	SizeBytes int64 `json:"size_bytes"`
+	// Unknown is why what this workstream holds could not be read: the
+	// removal still takes it, so the dry run lists it rather than hide it.
+	Unknown string `json:"unknown,omitempty"`
 }
 
 // RemovalCost is a removal's dry run: the checkouts it takes, and whether
@@ -35,6 +38,8 @@ type CheckoutCost struct {
 type RemovalCost struct {
 	Checkouts []CheckoutCost `json:"checkouts"`
 	Last      bool           `json:"last"`
+	// Tasks is the open tasks a workstream's removal closes.
+	Tasks int `json:"tasks"`
 }
 
 // checkoutCost reads one checkout: git twice and a walk of its files.
@@ -114,9 +119,35 @@ func WorktreeRemovalCost(ref Ref) (RemovalCost, error) {
 		if ws, err := Load(ref.Workspace); err == nil {
 			cost.Last = len(ws.Worktrees) <= 1
 		}
+		cost.Tasks = OpenTasks(res.Ref)
 	}
 	return cost, nil
 }
+
+// WorkspaceRemovalCost is bare crew rm <project> --dry-run: every checkout
+// of every workstream of the project, which all go with it.
+func WorkspaceRemovalCost(wsName string) (RemovalCost, error) {
+	ws, err := Load(wsName)
+	if err != nil {
+		return RemovalCost{}, err
+	}
+	cost := RemovalCost{Checkouts: []CheckoutCost{}, Last: true}
+	for _, ref := range Refs(ws) {
+		one, err := worktreeCost(ref)
+		if err != nil {
+			cost.Checkouts = append(cost.Checkouts, CheckoutCost{Ref: ref.String(), Path: WorktreeDir(ref), Unknown: err.Error()})
+			// Its tasks close with it all the same.
+			cost.Tasks += OpenTasks(ref)
+			continue
+		}
+		cost.Checkouts = append(cost.Checkouts, one.Checkouts...)
+		cost.Tasks += one.Tasks
+	}
+	return cost, nil
+}
+
+// worktreeCost is one workstream's cost; a var so a test can make one fail.
+var worktreeCost = WorktreeRemovalCost
 
 // ProjectRemovalCost is crew rm workspace <ws> <project> --dry-run: the
 // project's checkout in every worktree of the workspace.
@@ -125,8 +156,8 @@ func ProjectRemovalCost(wsName, projName string) (RemovalCost, error) {
 	if err != nil {
 		return RemovalCost{}, err
 	}
-	if _, ok := memberOf(ws, projName); !ok {
-		return RemovalCost{}, fmt.Errorf("workspace '%s' has no project '%s'", wsName, projName)
+	if _, ok := memberOf(ws.AllMembers(), projName); !ok {
+		return RemovalCost{}, fmt.Errorf("no workstream of '%s' has repo '%s'", wsName, projName)
 	}
 	paths, err := poolPaths()
 	if err != nil {
@@ -148,4 +179,23 @@ func ProjectRemovalCost(wsName, projName string) (RemovalCost, error) {
 		}
 	}
 	return cost, nil
+}
+
+// RepoRemovalCost is crew rm repo <ref> <repo> --dry-run: that repo's
+// checkout in the one workstream.
+func RepoRemovalCost(ref Ref, projName string) (RemovalCost, error) {
+	res, err := Resolve(ref)
+	if err != nil {
+		return RemovalCost{}, err
+	}
+	paths, err := poolPaths()
+	if err != nil {
+		return RemovalCost{}, err
+	}
+	for _, p := range res.Projects {
+		if p.Name == projName {
+			return RemovalCost{Checkouts: []CheckoutCost{checkoutCost(res.Ref, p, paths[p.Name])}}, nil
+		}
+	}
+	return RemovalCost{}, fmt.Errorf("repo '%s' is not in %s", projName, res.Ref)
 }

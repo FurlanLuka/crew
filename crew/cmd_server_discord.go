@@ -12,14 +12,14 @@ import (
 	"github.com/charmbracelet/x/term"
 )
 
-const discordUsage = "Usage: crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>] | status | channels | send [--text=<message>] [--file=<path>]… | off"
+const discordUsage = "Usage: crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>] | status | channels | send [--text=<message>] [--file=<path>]… | off"
 
 // discordSteps is what a first setup needs before crew can do anything; the
 // last step is how the token comes in, which depends on who is asking.
-const discordSteps = `Voice OS in Discord needs a bot of your own:
-  1. A Discord server you own, with a voice channel (one named "Voice OS" is picked first).
+const discordSteps = `crew posts to Discord through a bot of your own:
+  1. A Discord server you own, with a text channel (one named voice-os or crew is picked first, else the first in the list).
   2. In the Discord Developer Portal (discord.com/developers/applications), create an app, open Bot, and copy its token (Reset Token).
-  3. Invite the bot to your server: OAuth2 → URL Generator, scope bot, permissions View Channel, Connect, Speak.
+  3. Invite the bot to your server: OAuth2 → URL Generator, scope bot, permissions View Channel, Send Messages, Attach Files.
 `
 
 const (
@@ -52,32 +52,39 @@ func voiceDiscord(args []string) {
 	}
 }
 
-func parseDiscordSetupArgs(args []string) (voice.DiscordOptions, error) {
-	var opts voice.DiscordOptions
+// userIgnoredNote: --user named the developer for the voice channel, gone with voice; an older Set up
+// or script may still pass it.
+const userIgnoredNote = "--user is not needed any more: crew only posts messages, and looks up no one"
+
+// parseDiscordSetupArgs reads the flags; userGiven says --user was passed, so the caller notes it. Pure.
+func parseDiscordSetupArgs(args []string) (opts voice.DiscordOptions, userGiven bool, err error) {
 	for _, a := range args {
 		if v, ok := strings.CutPrefix(a, "--guild="); ok {
 			opts.Guild = strings.TrimSpace(v)
 		} else if v, ok := strings.CutPrefix(a, "--channel="); ok {
 			opts.Channel = strings.TrimSpace(v)
-		} else if v, ok := strings.CutPrefix(a, "--user="); ok {
-			opts.User = strings.TrimSpace(v)
+		} else if strings.HasPrefix(a, "--user=") {
+			userGiven = true
 		} else if v, ok := strings.CutPrefix(a, "--text-channel="); ok {
 			opts.TextChannel = strings.TrimSpace(v)
 		} else {
-			return voice.DiscordOptions{}, fmt.Errorf("unknown argument %q", a)
+			return voice.DiscordOptions{}, false, fmt.Errorf("unknown argument %q", a)
 		}
 	}
-	return opts, nil
+	return opts, userGiven, nil
 }
 
 // discordSetup reads the token like keys set does (hidden at a terminal, else
 // stdin); nothing given falls back to the token an earlier setup saved, so a
 // rerun with --guild or --channel needs no paste.
 func discordSetup(args []string) {
-	opts, err := parseDiscordSetupArgs(args)
+	opts, userGiven, err := parseDiscordSetupArgs(args)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n%s\n", err, discordUsage)
 		os.Exit(1)
+	}
+	if userGiven {
+		fmt.Fprintln(human, userIgnoredNote)
 	}
 	saved := voice.SavedDiscordToken()
 	prompt := "Discord bot token (hidden as you paste): "
@@ -115,18 +122,12 @@ func discordSetup(args []string) {
 	}
 	cfg := res.Config
 	fmt.Fprintf(human, "server: %s (%s)\n", cfg.GuildName, cfg.Guild)
-	if res.OwnerGiven {
-		fmt.Fprintf(human, "you: %s (--user)\n", cfg.Owner)
-	} else {
-		fmt.Fprintf(human, "you: the server owner (%s)\n", cfg.Owner)
-	}
-	fmt.Fprintf(human, "channel: %s (%s)\n", cfg.ChannelName, cfg.Channel)
 	if cfg.TextChannel == "" {
-		fmt.Fprintln(human, "messages: the voice channel's chat")
+		fmt.Fprintf(human, "messages: %s's chat (%s)\n", cfg.ChannelName, cfg.Channel)
 	} else {
 		fmt.Fprintf(human, "messages: #%s (%s)\n", cfg.TextChannelName, cfg.TextChannel)
 	}
-	fmt.Fprintln(human, "ready: Voice OS joins it while it runs")
+	fmt.Fprintln(human, "ready: crew server discord send posts there")
 	if jsonOutput {
 		printJSON(cfg)
 	}
@@ -176,7 +177,7 @@ func discordOff() {
 	for _, path := range removed {
 		fmt.Printf("removed\t%s\n", path)
 	}
-	fmt.Fprintln(human, "Voice OS leaves Discord; crew server discord setup brings it back.")
+	fmt.Fprintln(human, "crew no longer posts to Discord; crew server discord setup brings it back.")
 }
 
 // parseDiscordSendArgs: --text and any number of --file. Pure.

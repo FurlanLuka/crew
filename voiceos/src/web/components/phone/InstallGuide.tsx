@@ -66,7 +66,7 @@ export const isStandalone = (): boolean =>
 
 const Wordmark = () => (
 	<span className="wm">
-		crew<span>Voice OS</span>
+		crew<span>Chat</span>
 	</span>
 );
 
@@ -99,10 +99,10 @@ export const InstallGuide = ({ onDismiss }: InstallGuideProps) => {
 
 	if (platform === 'ios') {
 		return (
-			<section className="inst" aria-label="Put Voice OS on your home screen">
+			<section className="inst" aria-label="Put Chat on your home screen">
 				<div className="in">
 					<Wordmark />
-					<h1>Put Voice OS on your home screen</h1>
+					<h1>Put Chat on your home screen</h1>
 					<p className="lead">Then it opens like an app, full screen, and stays signed in.</p>
 					<ol>
 						<li>
@@ -135,10 +135,10 @@ export const InstallGuide = ({ onDismiss }: InstallGuideProps) => {
 	}
 
 	return (
-		<section className="inst" aria-label="Install Voice OS">
+		<section className="inst" aria-label="Install Chat">
 			<div className="in">
 				<Wordmark />
-				<h1>Install Voice OS</h1>
+				<h1>Install Chat</h1>
 				<p className="lead">It opens like an app, full screen, and stays signed in.</p>
 				{prompt && (
 					<button type="button" className="cta" onClick={() => void install()}>

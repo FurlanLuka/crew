@@ -1,31 +1,75 @@
-// Voice OS settings (the gear): one page with a side menu — your phone, how this tab listens, voice
-// off, the two keys, Discord, the names you gave sessions, the machines, and whether crew opens into
-// Voice OS.
+// Chat's settings (the gear): one page with a side menu — your phone, the keys, Discord, the names
+// you gave sessions, the machines, and whether crew opens into Chat.
 import { type FormEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { MachineStatus, State } from '../../shared/protocol.js';
-import { readAlwaysVoice, writeAlwaysVoice } from '../home/prefs.js';
-import { INPUT_MODES, type InputMode } from '../listen-mode.js';
-import { IS_PHONE, IS_PHONE_LINK } from '../phone.js';
+import { readAlwaysChat, writeAlwaysChat } from '../home/prefs.js';
+import { type DiscordStatus, describeDiscordTarget, readDiscordView } from '../discord-status.js';
+import {
+	isKeyMissing,
+	type KeyName,
+	type KeyState,
+	type KeyStatusRow,
+	readOptionalKeyState,
+} from '../keys.js';
+import { IS_PHONE_LINK } from '../phone.js';
 import { isOk, readCrewLine, runCrew, useCrew } from '../setup/api.js';
 import type { Dispatch } from '../types.js';
-import { isKeyMissing, type KeyName } from './BeforeYouTalk.js';
-import { MODE_COPY, PHONE_DESCRIPTIONS } from './ModeMenu.js';
 import { RenameSession } from './RenameSession.js';
 import { YourPhone } from './YourPhone.js';
 
 interface SettingsProps {
 	state: State;
 	dispatch: Dispatch;
-	listenMode: InputMode;
-	onListenMode: (mode: InputMode) => void;
 	onSetUpMachine: (machine: string) => void;
 }
 
-const KEYS: { name: KeyName; title: string; what: string }[] = [
-	{ name: 'soniox', title: 'Soniox', what: 'speech in and out' },
-	{ name: 'anthropic', title: 'Anthropic', what: 'works out which session your words are for' },
+interface KeyInfo {
+	name: KeyName;
+	title: string;
+	what: string;
+	placeholder: string;
+	// crew asks the service before it saves this key (CheckKey); the others are saved as given.
+	isChecked: boolean;
+}
+
+const SONIOX_KEY: KeyInfo = {
+	name: 'soniox',
+	title: 'Soniox',
+	what: 'dictation: your words, as text in the box',
+	placeholder: 'Soniox API key',
+	isChecked: true,
+};
+
+// Optional. Without the browser key the Voice OS tab shows only its key card; without the announce
+// key it has no news; without the Anthropic key its news comes as plain lines.
+const OPTIONAL_KEYS: KeyInfo[] = [
+	{
+		name: 'genui',
+		title: 'generative-ui',
+		what: 'the Voice OS tab: clicks and voice through its session server',
+		placeholder: 'generative-ui browser key',
+		isChecked: false,
+	},
+	{
+		name: 'genui-announce',
+		title: 'generative-ui announce',
+		what: "the Voice OS tab's news about your sessions; never sent to the page",
+		placeholder: 'generative-ui announce key',
+		isChecked: false,
+	},
+	{
+		name: 'anthropic',
+		title: 'Anthropic',
+		what: "words the Voice OS tab's news (Claude API); plain lines without it",
+		placeholder: 'Anthropic API key',
+		isChecked: true,
+	},
 ];
+
+// Where the generative-ui keys are made: an account there, and one key whose allowed origins list
+// every address the page is opened from.
+const GENUI_DASHBOARD = 'https://platform.voiceos.lukafurlan.com';
 
 const MACHINE_WORDS: Record<MachineStatus, string> = {
 	connecting: 'connecting',
@@ -35,12 +79,41 @@ const MACHINE_WORDS: Record<MachineStatus, string> = {
 	error: 'needs a fix',
 };
 
-const KeyRow = ({
-	name,
-	title,
-	what,
-	isMissing,
-}: (typeof KEYS)[number] & { isMissing: boolean }) => {
+interface KeyRowProps extends KeyInfo {
+	keyState: KeyState;
+	onSaved?: () => void;
+}
+
+const readKeyLine = (keyState: KeyState, what: string): string => {
+	switch (keyState.kind) {
+		case 'loading':
+			return `reading crew's keys… · ${what}`;
+		case 'error':
+			return `couldn't read crew's keys: ${keyState.line}`;
+		case 'missing':
+			return `not set · ${what}`;
+		default:
+			return what;
+	}
+};
+
+const KEY_DOTS: Record<KeyState['kind'], string> = {
+	loading: 'run',
+	error: 'ask',
+	missing: 'ask',
+	set: 'ok',
+	unknown: 'ring',
+};
+
+const KEY_BUTTONS: Record<KeyState['kind'], string> = {
+	loading: 'Add or replace',
+	error: 'Add or replace',
+	missing: 'Add',
+	set: 'Replace',
+	unknown: 'Add or replace',
+};
+
+const KeyRow = ({ name, title, what, placeholder, isChecked, keyState, onSaved }: KeyRowProps) => {
 	const [value, setValue] = useState<string | null>(null);
 	const [result, setResult] = useState<{ isOk: boolean; text: string } | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
@@ -62,6 +135,7 @@ const KeyRow = ({
 
 		if (isOk(reply)) {
 			setValue(null);
+			onSaved?.();
 		}
 	};
 
@@ -69,11 +143,11 @@ const KeyRow = ({
 
 	return (
 		<div className="box-row key-row" data-key={name}>
-			<span className={`dot ${isMissing || isBad ? 'ask' : 'ok'}`} />
+			<span className={`dot ${isBad ? 'ask' : KEY_DOTS[keyState.kind]}`} />
 			<span className="sub">
 				<b>{title}</b>
-				<span className={`m ${isBad ? 'c-crit' : ''}`}>
-					{result?.text ?? (isMissing ? `not set · ${what}` : what)}
+				<span className={`m ${isBad || (!result && keyState.kind === 'error') ? 'c-crit' : ''}`}>
+					{result?.text ?? readKeyLine(keyState, what)}
 				</span>
 				{value !== null && (
 					<form className="key-form" onSubmit={save}>
@@ -81,12 +155,18 @@ const KeyRow = ({
 							type="password"
 							autoComplete="off"
 							aria-label={`${title} key`}
-							placeholder={name === 'anthropic' ? 'sk-ant-…' : 'Soniox API key'}
+							placeholder={placeholder}
 							value={value}
 							onChange={(event) => setValue(event.target.value)}
 						/>
 						<button type="submit" className="btn sm primary" disabled={isBusy}>
-							{isBusy ? 'Checking…' : 'Check and save'}
+							{isBusy
+								? isChecked
+									? 'Checking…'
+									: 'Saving…'
+								: isChecked
+									? 'Check and save'
+									: 'Save'}
 						</button>
 						<button type="button" className="btn sm ghost" onClick={() => setValue(null)}>
 							Cancel
@@ -96,7 +176,7 @@ const KeyRow = ({
 			</span>
 			{value === null && (
 				<button type="button" className="btn sm" onClick={() => setValue('')}>
-					{isMissing ? 'Add' : 'Replace'}
+					{KEY_BUTTONS[keyState.kind]}
 				</button>
 			)}
 		</div>
@@ -115,16 +195,18 @@ interface DiscordChannelRow {
 // The voice channel itself is chosen as "voice": its chat stays where messages go if it is renamed.
 const VOICE_CHAT = 'voice';
 
-// Where a session posts when the developer asks it to send something to Discord: the voice channel's
-// own chat, or a text channel picked here (crew server discord setup --text-channel).
-const MessagesChannel = () => {
+// Where a session posts when the developer asks it to send something to Discord: a text channel
+// picked here (crew server discord setup --text-channel), or the voice channel's own chat on a server
+// that has one. A server set up with only text channels offers only those.
+const MessagesChannel = ({ onChanged }: { onChanged: () => void }) => {
 	const channels = useCrew<DiscordChannelRow[]>(LOCAL_MACHINE, { type: 'discord_channels' });
 	const [line, setLine] = useState<string | null>(null);
 	const [isSaving, setIsSaving] = useState(false);
 	const rows = channels.data ?? [];
 	const voice = rows.find((row) => row.is_voice);
 	const current = rows.find((row) => row.is_current);
-	const chosen = !current || current.is_voice ? VOICE_CHAT : current.id;
+	const chosen =
+		current && !current.is_voice ? current.id : voice ? VOICE_CHAT : (current?.id ?? '');
 
 	const choose = async (channel: string) => {
 		setIsSaving(true);
@@ -132,6 +214,7 @@ const MessagesChannel = () => {
 		setIsSaving(false);
 		setLine(readCrewLine(reply) || (isOk(reply) ? 'Saved.' : 'Not saved.'));
 		channels.refresh();
+		onChanged();
 	};
 
 	return (
@@ -153,9 +236,11 @@ const MessagesChannel = () => {
 						disabled={rows.length === 0 || isSaving}
 						onChange={(event) => void choose(event.target.value)}
 					>
-						<option value={VOICE_CHAT}>
-							{voice ? `${voice.name}'s chat` : "the voice channel's chat"}
-						</option>
+						{voice || rows.length === 0 ? (
+							<option value={VOICE_CHAT}>
+								{voice ? `${voice.name}'s chat` : "the voice channel's chat"}
+							</option>
+						) : null}
 						{rows
 							.filter((row) => row.kind === 'text')
 							.map((row) => (
@@ -176,16 +261,54 @@ const MessagesChannel = () => {
 	);
 };
 
-const DiscordSection = ({ state }: { state: State }) => {
+const DiscordSection = () => {
+	const status = useCrew<DiscordStatus>(LOCAL_MACHINE, { type: 'discord_status' });
+	const view = readDiscordView(status);
 	const [line, setLine] = useState<string | null>(null);
 	const [isConfirming, setIsConfirming] = useState(false);
-	const discord = state.discord;
+	const lead = (
+		<p className="vs-lead">Sessions post messages and files to your Discord when you ask them.</p>
+	);
 
-	if (!discord) {
+	const turnOff = async () => {
+		const reply = await runCrew(LOCAL_MACHINE, { type: 'discord_off' });
+		setIsConfirming(false);
+		setLine(readCrewLine(reply) || (isOk(reply) ? 'Discord turned off.' : 'Not turned off.'));
+		status.refresh();
+	};
+
+	if (view.kind === 'loading' || view.kind === 'error') {
 		return (
 			<div className="vs-sec" id="vs-discord">
 				<h2>Discord</h2>
-				<p className="vs-lead">Talk to Voice OS from a private voice channel, on your phone.</p>
+				{lead}
+				<div className="box">
+					<div className="box-row">
+						<span className={`dot ${view.kind === 'loading' ? 'run' : 'ask'}`} />
+						<span className="sub">
+							<b>{view.kind === 'loading' ? 'Checking' : "Couldn't read Discord's setup"}</b>
+							<span className={`m ${view.kind === 'error' ? 'c-crit' : ''}`}>
+								{view.kind === 'error' ? view.line : 'crew server discord status'}
+							</span>
+						</span>
+						{view.kind === 'error' && (
+							<span className="row-actions">
+								<button type="button" className="btn sm" onClick={status.refresh}>
+									Try again
+								</button>
+							</span>
+						)}
+					</div>
+				</div>
+			</div>
+		);
+	}
+
+	if (view.kind === 'off') {
+		return (
+			<div className="vs-sec" id="vs-discord">
+				<h2>Discord</h2>
+				{lead}
 				<div className="box">
 					<div className="box-row">
 						<span className="dot ring" />
@@ -196,32 +319,27 @@ const DiscordSection = ({ state }: { state: State }) => {
 					</div>
 				</div>
 				<p className="vs-note">
-					Four steps: make a private server with a voice channel, create a bot in Discord's
-					developer portal, invite it with View Channel, Connect and Speak, then run{' '}
-					<code>crew server discord setup</code> in a terminal and paste its token.
+					Four steps: make a private server with a text channel (that is enough; no voice channel
+					needed), create a bot in Discord's developer portal, invite it with View Channel, Send
+					Messages and Attach Files, then run <code>crew server discord setup</code> in a terminal
+					and paste its token.
 				</p>
+				{line && <p className="vs-note">{line}</p>}
 			</div>
 		);
 	}
 
-	const turnOff = async () => {
-		const reply = await runCrew(LOCAL_MACHINE, { type: 'discord_off' });
-		setIsConfirming(false);
-		setLine(readCrewLine(reply) || (isOk(reply) ? 'Discord turned off.' : 'Not turned off.'));
-	};
-
 	return (
 		<div className="vs-sec" id="vs-discord">
 			<h2>Discord</h2>
-			<p className="vs-lead">Talk to Voice OS from a private voice channel, on your phone.</p>
+			{lead}
 			<div className="box">
 				<div className="box-row">
-					<span className={`dot ${discord.isConnected ? 'ok' : 'run'}`} />
+					<span className="dot ok" />
 					<span className="sub">
-						<b>{discord.isConnected ? 'Connected' : 'Connecting'}</b>
+						<b>Set up</b>
 						<span className="m">
-							{discord.channelName} ·{' '}
-							{discord.isOwnerIn ? "you're in the channel" : 'only your voice is heard'}
+							crew server discord send posts to {describeDiscordTarget(status.data)}
 						</span>
 					</span>
 					<span className="row-actions">
@@ -245,7 +363,7 @@ const DiscordSection = ({ state }: { state: State }) => {
 						)}
 					</span>
 				</div>
-				<MessagesChannel />
+				<MessagesChannel onChanged={status.refresh} />
 			</div>
 			{line && <p className="vs-note">{line}</p>}
 		</div>
@@ -259,13 +377,9 @@ const NamesSection = ({ state, dispatch }: { state: State; dispatch: Dispatch })
 	return (
 		<div className="vs-sec" id="vs-names">
 			<h2>Names</h2>
-			<p className="vs-lead">
-				What you call a session out loud. A name replaces the ref everywhere.
-			</p>
+			<p className="vs-lead">What you call a session. A name replaces the ref everywhere.</p>
 			{names.length === 0 ? (
-				<p className="vs-note">
-					No names yet. Rename a session from its page, or say “call checkout payments”.
-				</p>
+				<p className="vs-note">No names yet. Rename a session from its page.</p>
 			) : (
 				<div className="box">
 					{names.map(([ref, name]) => (
@@ -307,8 +421,6 @@ const NamesSection = ({ state, dispatch }: { state: State; dispatch: Dispatch })
 // The side menu: each entry scrolls to its section on the one page, so nothing is hidden behind it.
 const SECTIONS = [
 	{ id: 'vs-phone', title: 'Your phone' },
-	{ id: 'vs-listening', title: 'Listening' },
-	{ id: 'vs-voice', title: 'Voice' },
 	{ id: 'vs-keys', title: 'Keys' },
 	{ id: 'vs-discord', title: 'Discord' },
 	{ id: 'vs-names', title: 'Names' },
@@ -316,15 +428,17 @@ const SECTIONS = [
 	{ id: 'vs-opening', title: 'Opening crew' },
 ] as const;
 
-export const Settings = ({
-	state,
-	dispatch,
-	listenMode,
-	onListenMode,
-	onSetUpMachine,
-}: SettingsProps) => {
-	const [isAlwaysVoice, setIsAlwaysVoice] = useState(readAlwaysVoice);
+// The section the page was loaded on, read before anything else runs: the address loses its hash
+// while Chat's view settles on the screen it names (each move replaces the address).
+let openingSection =
+	typeof location !== 'undefined' && location.pathname.endsWith('/settings')
+		? location.hash.slice(1)
+		: '';
+
+export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => {
+	const [isAlwaysChat, setIsAlwaysChat] = useState(readAlwaysChat);
 	const [shown, setShown] = useState<string>(SECTIONS[0].id);
+	const keyRows = useCrew<KeyStatusRow[]>(LOCAL_MACHINE, { type: 'keys_status' });
 
 	// The menu follows the page: the first section in the top band of the view is the current one.
 	// An observer reports only sections that changed, so the visible set is kept here.
@@ -360,13 +474,30 @@ export const Settings = ({
 		return () => observer.disconnect();
 	}, []);
 
+	// An address naming a section (the Voice OS tab's "Open Settings → Keys" is #vs-keys) opens on it,
+	// with focus there so the keyboard starts at that section too. Taken once, as the page loaded.
+	useEffect(() => {
+		const id = openingSection;
+		openingSection = '';
+
+		if (!SECTIONS.some((section) => section.id === id)) {
+			return;
+		}
+
+		const element = document.getElementById(id);
+
+		setShown(id);
+		element?.scrollIntoView({ block: 'start' });
+		element?.focus({ preventScroll: true });
+	}, []);
+
 	const goTo = (id: string) => {
 		setShown(id);
 		document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	};
 
 	return (
-		<section className="vo-view vs-page" aria-label="Voice OS settings">
+		<section className="vo-view vs-page" aria-label="Chat settings">
 			<nav className="vs-nav" aria-label="Settings sections">
 				<h1>Settings</h1>
 				{SECTIONS.map((section) => (
@@ -382,86 +513,36 @@ export const Settings = ({
 			</nav>
 			<div className="vs-set">
 				<YourPhone isPhoneLink={IS_PHONE_LINK} />
-				<div className="vs-sec" id="vs-listening">
-					<h2>Listening</h2>
-					<p className="vs-lead">
-						How your turn starts and ends. The menu in the voice bar sets the same thing.
-					</p>
-					<div className="vs-modes">
-						{INPUT_MODES.map((mode) => (
-							<button
-								key={mode}
-								type="button"
-								className="vs-mode"
-								aria-pressed={listenMode === mode}
-								onClick={() => onListenMode(mode)}
-							>
-								<b>{MODE_COPY[mode].name}</b>
-								<span>{(IS_PHONE && PHONE_DESCRIPTIONS[mode]) || MODE_COPY[mode].description}</span>
-							</button>
-						))}
-					</div>
-				</div>
-				<div className="vs-sec" id="vs-voice">
-					<h2>Voice</h2>
-					<p className="vs-lead">
-						Turn every voice thing off at once, or only its spoken replies. Typing keeps working.
-					</p>
-					<div className="box">
-						<div className="box-row">
-							<span className={`dot ${state.voiceOff ? '' : 'ok'}`} />
-							<span className="sub">
-								<b>{state.voiceOff ? 'Voice is off' : 'Voice is on'}</b>
-								<span className="m">
-									{state.voiceOff
-										? 'Nothing listens or speaks. Discord’s bot is out of its channel.'
-										: IS_PHONE
-											? 'Voice OS listens and speaks.'
-											: 'Also in the top bar: click “voice”.'}
-								</span>
-							</span>
-							<button
-								type="button"
-								className="btn"
-								onClick={() => dispatch({ type: 'set_voice_off', voiceOff: !state.voiceOff })}
-							>
-								{state.voiceOff ? 'Turn voice on' : 'Mute voice'}
-							</button>
-						</div>
-						<div className="box-row" data-setting="speech">
-							<span className={`dot ${state.speechOff || state.voiceOff ? '' : 'ok'}`} />
-							<span className="sub">
-								<b>{state.speechOff ? 'Spoken replies are off' : 'Spoken replies are on'}</b>
-								<span className="m">
-									{state.voiceOff
-										? 'Voice is off, so nothing is spoken.'
-										: state.speechOff
-											? 'Voice OS still listens; its answers show on screen, never aloud.'
-											: 'Voice OS reads its answers aloud.'}
-								</span>
-							</span>
-							<button
-								type="button"
-								className="btn"
-								onClick={() => dispatch({ type: 'set_speech_off', speechOff: !state.speechOff })}
-							>
-								{state.speechOff ? 'Turn on' : 'Turn off'}
-							</button>
-						</div>
-					</div>
-				</div>
-				<div className="vs-sec" id="vs-keys">
+				<div className="vs-sec" id="vs-keys" tabIndex={-1}>
 					<h2>Keys</h2>
 					<p className="vs-lead">
-						Kept on This Mac, readable by you only. crew checks each one before saving it.
+						Kept on This Mac, readable by you only. crew checks the Soniox and Anthropic keys before
+						saving them.
 					</p>
 					<div className="box">
-						{KEYS.map((key) => (
-							<KeyRow key={key.name} {...key} isMissing={isKeyMissing(state, key.name)} />
+						<KeyRow
+							{...SONIOX_KEY}
+							keyState={{ kind: isKeyMissing(state, 'soniox') ? 'missing' : 'set' }}
+						/>
+						{OPTIONAL_KEYS.map((key) => (
+							<KeyRow
+								key={key.name}
+								{...key}
+								keyState={readOptionalKeyState(keyRows, key.name)}
+								onSaved={keyRows.refresh}
+							/>
 						))}
 					</div>
+					<p className="vs-note">
+						The generative-ui keys come from{' '}
+						<a href={GENUI_DASHBOARD} target="_blank" rel="noreferrer">
+							{GENUI_DASHBOARD.replace('https://', '')}
+						</a>
+						: an account there, and a key that allows every address you open this page from (add
+						your phone's Tailscale or proxy address to its allowed origins too).
+					</p>
 				</div>
-				<DiscordSection state={state} />
+				<DiscordSection />
 				<NamesSection state={state} dispatch={dispatch} />
 				<div className="vs-sec" id="vs-machines">
 					<h2>Machines</h2>
@@ -517,13 +598,13 @@ export const Settings = ({
 					<label className="check-line">
 						<input
 							type="checkbox"
-							checked={isAlwaysVoice}
+							checked={isAlwaysChat}
 							onChange={(event) => {
-								writeAlwaysVoice(event.target.checked);
-								setIsAlwaysVoice(event.target.checked);
+								writeAlwaysChat(event.target.checked);
+								setIsAlwaysChat(event.target.checked);
 							}}
 						/>
-						Always open Voice OS (skip crew’s Home when crew opens)
+						Always open Chat (skip crew’s Home when crew opens)
 					</label>
 				</div>
 			</div>

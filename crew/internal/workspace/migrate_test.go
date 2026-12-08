@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/exec"
@@ -45,7 +44,7 @@ func TestSplitWorkspaceName(t *testing.T) {
 // saveLegacy writes a workspace in the pre-worktree shape: no worktrees key.
 func saveLegacy(t *testing.T, name string, projects ...WorkspaceProject) {
 	t.Helper()
-	if err := Save(&Workspace{Name: name, Projects: projects}); err != nil {
+	if err := Save(&Workspace{Name: name, LegacyProjects: projects}); err != nil {
 		t.Fatalf("Save %s: %v", name, err)
 	}
 }
@@ -66,9 +65,6 @@ func TestPlanMigration_MergesByConvention(t *testing.T) {
 	}
 	if got := plan.Merges["store-front"]; len(got) != 2 {
 		t.Errorf("store-front folds %v, want both wrk workspaces", got)
-	}
-	if len(plan.Conflicts) != 0 {
-		t.Errorf("conflicts = %v, want none", plan.Conflicts)
 	}
 
 	byOld := map[string]Ref{}
@@ -96,51 +92,24 @@ func TestPlanMigration_SkipsAlreadyMigrated(t *testing.T) {
 	}
 }
 
-// Merging a project held direct in one old workspace and as a worktree in
-// another would produce a direct project alongside several worktrees, which the
-// pin forbids. Refuse rather than silently write it.
-func TestPlanMigration_RefusesMixedDirectMerge(t *testing.T) {
+// Since 8.0 each worktree keeps its own repos, so old workspaces that held
+// one project directly in one and as a worktree in another fold into one
+// project without conflict: each workstream keeps what its old workspace had.
+func TestPlanMigration_DirectAndWorktreeFoldWithoutConflict(t *testing.T) {
 	setupTestConfig(t)
 	saveLegacy(t, "ws-wrk1", WorkspaceProject{Name: "api", Mode: ModeDirect})
-	saveLegacy(t, "ws-wrk2", WorkspaceProject{Name: "api"})
+	saveLegacy(t, "ws-wrk2", WorkspaceProject{Name: "api"}, WorkspaceProject{Name: "web", Mode: ModeDirect})
 
 	plan, err := PlanMigration()
 	if err != nil {
 		t.Fatalf("PlanMigration: %v", err)
 	}
-	if len(plan.Conflicts) == 0 {
-		t.Fatal("mixing direct and worktree for one project should conflict")
+	got := map[string][]WorkspaceProject{}
+	for _, m := range plan.Moves {
+		got[m.Ref.Worktree] = m.Projects
 	}
-	if !strings.Contains(strings.Join(plan.Conflicts, "\n"), "api") {
-		t.Errorf("conflicts %v should name the project", plan.Conflicts)
-	}
-}
-
-// assertNoOtherDirect is per-project, so two old workspaces holding different
-// direct projects is legal today — and unmergeable.
-func TestPlanMigration_RefusesTwoDirectProjectsInOneWorkspace(t *testing.T) {
-	setupTestConfig(t)
-	saveLegacy(t, "ws-wrk1", WorkspaceProject{Name: "api", Mode: ModeDirect})
-	saveLegacy(t, "ws-wrk2", WorkspaceProject{Name: "web", Mode: ModeDirect})
-
-	plan, err := PlanMigration()
-	if err != nil {
-		t.Fatalf("PlanMigration: %v", err)
-	}
-	if len(plan.Conflicts) == 0 {
-		t.Fatal("two direct projects folding into one workspace should conflict")
-	}
-}
-
-func TestApplyMigration_RefusesAPlanWithConflicts(t *testing.T) {
-	setupTestConfig(t)
-	plan := &MigrationPlan{
-		Moves:     []MigrationMove{{OldWorkspace: "a", Ref: Ref{Workspace: "a", Worktree: "main"}}},
-		Conflicts: []string{"something"},
-	}
-
-	if err := ApplyMigration(plan, t.TempDir()); err == nil {
-		t.Fatal("ApplyMigration should refuse a conflicted plan")
+	if len(got["wrk1"]) != 1 || !IsDirect(got["wrk1"][0]) || len(got["wrk2"]) != 2 || IsDirect(got["wrk2"][0]) {
+		t.Errorf("each move keeps its own repos: %+v", got)
 	}
 }
 
@@ -172,7 +141,7 @@ func TestApplyMigration_MovesCheckoutsAndRenamesBranches(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PlanMigration: %v", err)
 	}
-	if err := ApplyMigration(plan, filepath.Join(t.TempDir(), "backup")); err != nil {
+	if err := ApplyMigration(plan); err != nil {
 		t.Fatalf("ApplyMigration: %v", err)
 	}
 
@@ -220,7 +189,7 @@ func TestApplyMigration_SelfNesting(t *testing.T) {
 	legacyWorkspaceWithCheckout(t, "admin", "admin")
 
 	plan, _ := PlanMigration()
-	if err := ApplyMigration(plan, filepath.Join(t.TempDir(), "backup")); err != nil {
+	if err := ApplyMigration(plan); err != nil {
 		t.Fatalf("ApplyMigration: %v", err)
 	}
 
@@ -243,7 +212,7 @@ func TestApplyMigration_RefusesWhenDestinationExists(t *testing.T) {
 	os.MkdirAll(occupied, 0o755)
 
 	plan, _ := PlanMigration()
-	err := ApplyMigration(plan, filepath.Join(t.TempDir(), "backup"))
+	err := ApplyMigration(plan)
 	if err == nil {
 		t.Fatal("migration should refuse to move onto an existing path")
 	}
@@ -262,7 +231,7 @@ func TestApplyMigration_RerunIsANoOp(t *testing.T) {
 	legacyWorkspaceWithCheckout(t, "ws-wrk1", "api")
 
 	plan, _ := PlanMigration()
-	if err := ApplyMigration(plan, filepath.Join(t.TempDir(), "backup")); err != nil {
+	if err := ApplyMigration(plan); err != nil {
 		t.Fatalf("first ApplyMigration: %v", err)
 	}
 
@@ -273,7 +242,7 @@ func TestApplyMigration_RerunIsANoOp(t *testing.T) {
 	if len(second.Moves) != 0 {
 		t.Errorf("second run planned %d moves, want 0", len(second.Moves))
 	}
-	if err := ApplyMigration(second, filepath.Join(t.TempDir(), "backup2")); err != nil {
+	if err := ApplyMigration(second); err != nil {
 		t.Errorf("re-running migration should be a no-op: %v", err)
 	}
 }
@@ -287,7 +256,7 @@ func TestApplyMigration_RenamesArtifacts(t *testing.T) {
 	os.WriteFile(CodeWorkspaceFilePath(oldRef), []byte("{}"), 0o644)
 
 	plan, _ := PlanMigration()
-	if err := ApplyMigration(plan, filepath.Join(t.TempDir(), "backup")); err != nil {
+	if err := ApplyMigration(plan); err != nil {
 		t.Fatalf("ApplyMigration: %v", err)
 	}
 
@@ -297,32 +266,6 @@ func TestApplyMigration_RenamesArtifacts(t *testing.T) {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Errorf("%s should have been removed", path)
 		}
-	}
-}
-
-func TestApplyMigration_BacksUpBeforeMoving(t *testing.T) {
-	setupTestConfig(t)
-	legacyWorkspaceWithCheckout(t, "ws-wrk1", "api")
-
-	backup := filepath.Join(t.TempDir(), "backup")
-	plan, _ := PlanMigration()
-	if err := ApplyMigration(plan, backup); err != nil {
-		t.Fatalf("ApplyMigration: %v", err)
-	}
-
-	if _, err := os.Stat(filepath.Join(backup, "ws-wrk1.json")); err != nil {
-		t.Errorf("pre-migration workspace JSON not backed up: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(backup, "projects.json")); err != nil {
-		t.Errorf("project pool not backed up: %v", err)
-	}
-}
-
-func TestBackupDir(t *testing.T) {
-	setupTestConfig(t)
-	got := BackupDir(time.Date(2026, 9, 3, 10, 30, 0, 0, time.UTC))
-	if want := filepath.Join(config.ConfigDir, "backup-20260903-103000"); got != want {
-		t.Errorf("BackupDir = %q, want %q", got, want)
 	}
 }
 
@@ -339,23 +282,6 @@ func TestMigratedPaths(t *testing.T) {
 	}
 	if !strings.HasSuffix(pairs[0][1], filepath.Join("store-front", "wrk1", "api")) {
 		t.Errorf("new path = %q, want it under store-front/wrk1", pairs[0][1])
-	}
-}
-
-// Two old workspaces naming the same project merge to one entry.
-func TestPlanFrom_UnionKeepsOneEntry(t *testing.T) {
-	plan := planFrom([]*Workspace{
-		{Name: "ws-wrk1", Projects: []WorkspaceProject{{Name: "api"}}},
-		{Name: "ws-wrk2", Projects: []WorkspaceProject{{Name: "api"}, {Name: "web"}}},
-	})
-
-	if len(plan.Conflicts) != 0 {
-		t.Errorf("the same member twice should not conflict: %v", plan.Conflicts)
-	}
-	merged := unionProjects(nil, plan.Moves[0].Projects)
-	merged = unionProjects(merged, plan.Moves[1].Projects)
-	if len(merged) != 2 || merged[0].Name != "api" || merged[1].Name != "web" {
-		t.Errorf("merged = %+v, want api and web once each", merged)
 	}
 }
 
@@ -401,7 +327,7 @@ func TestApplyMigration_MovesLooseFilesWithTheWorktree(t *testing.T) {
 	os.MkdirAll(filepath.Join(oldDir, "audit", "x"), 0o755)
 
 	plan, _ := PlanMigration()
-	if err := ApplyMigration(plan, filepath.Join(t.TempDir(), "backup")); err != nil {
+	if err := ApplyMigration(plan); err != nil {
 		t.Fatalf("ApplyMigration: %v", err)
 	}
 
@@ -428,7 +354,7 @@ func TestApplyMigration_LeavesFeatureBranchesAlone(t *testing.T) {
 	}
 
 	plan, _ := PlanMigration()
-	if err := ApplyMigration(plan, filepath.Join(t.TempDir(), "backup")); err != nil {
+	if err := ApplyMigration(plan); err != nil {
 		t.Fatalf("ApplyMigration: %v", err)
 	}
 
@@ -453,7 +379,7 @@ func TestApplyMigration_RelocatesVenvShebangs(t *testing.T) {
 	os.WriteFile(filepath.Join(bin, "activate"), []byte("# not a shebang script\n"), 0o644)
 
 	plan, _ := PlanMigration()
-	if err := ApplyMigration(plan, filepath.Join(t.TempDir(), "backup")); err != nil {
+	if err := ApplyMigration(plan); err != nil {
 		t.Fatalf("ApplyMigration: %v", err)
 	}
 

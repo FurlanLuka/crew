@@ -1,6 +1,7 @@
 import { readApprovalSummary } from '../../shared/approval.js';
 import type { PeerRun, StreamItem } from '../../shared/protocol.js';
-import { classifyDiffLine } from '../derive.js';
+import { useState } from 'react';
+import { classifyDiffLine, foldDiff } from '../derive.js';
 import { Markdown } from './Markdown.js';
 import { DocCard } from './DocCard.js';
 import { buildMediaUrl } from '../media.js';
@@ -13,12 +14,38 @@ const ASIDE_STATUS_TEXT = {
 	answered: 'answered',
 	queued: 'queued: needs its tools',
 	failed: 'could not answer aside: queued',
-	withdrawn: 'replaced by what you said next',
 } as const;
 
 // The bubble already says BTW: the words that made it one are not repeated.
 const stripBtw = (question: string): string =>
 	question.replace(/^\s*(?:btw|by the way)\b[\s,:;.-]*/i, '') || question;
+
+// A diff whole when short; a long one cut at a line, with the rest a click away.
+const DiffBlock = ({ filePath, lines }: { filePath: string; lines: string[] }) => {
+	const [isOpen, setIsOpen] = useState(false);
+	const { shown, hidden } = foldDiff(lines, isOpen);
+
+	return (
+		<div className="diff">
+			<div className="diff-lines">
+				{shown.map((line, index) => (
+					// The file's own name heads its lines, as a hunk header does.
+					<div
+						key={index}
+						className={index === 0 && line === filePath ? 'h' : classifyDiffLine(line)}
+					>
+						{line || ' '}
+					</div>
+				))}
+			</div>
+			{hidden > 0 && (
+				<button type="button" className="diff-more" onClick={() => setIsOpen(true)}>
+					Show {hidden} more lines
+				</button>
+			)}
+		</div>
+	);
+};
 
 interface StreamLineProps {
 	item: StreamItem;
@@ -44,7 +71,7 @@ export const StreamLine = ({ item, onOpen, peerRun, runningSince }: StreamLinePr
 							<SessionBadge label={item.from} />
 						</div>
 						<div className="pc-q">
-							<Markdown text={item.text} />
+							<Markdown text={item.text} keepsLines />
 						</div>
 						{item.attachments?.length ? (
 							<div className="pc-foot">
@@ -100,15 +127,7 @@ export const StreamLine = ({ item, onOpen, peerRun, runningSince }: StreamLinePr
 		case 'tool_result':
 			return item.ok ? null : <div className="line result c-crit"> ✕ {item.summary}</div>;
 		case 'diff':
-			return (
-				<div className="diff">
-					{item.lines.map((line, index) => (
-						<div key={index} className={classifyDiffLine(line)}>
-							{line || ' '}
-						</div>
-					))}
-				</div>
-			);
+			return <DiffBlock filePath={item.filePath} lines={item.lines} />;
 		case 'notice':
 			return <div className="line notice">{item.text}</div>;
 		case 'image': {

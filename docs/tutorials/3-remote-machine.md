@@ -3,14 +3,14 @@
 So far everything ran on one computer. This tutorial adds a second one, a Linux VM I call the
 Build box, reached as `dev@store-vm`. Once it's added, the crew on my laptop (the **main**) drives
 it: I set up the store there from my laptop's Set up page, its Claude Code sessions show up in
-Voice OS next to the local ones, and I talk to them the same way. The VM itself runs no page, no
-keys and no voice. It only runs the sessions and the dev servers.
+Chat next to the local ones, and I work with them the same way. The VM itself runs no page and
+no keys. It only runs the sessions and the dev servers.
 
 Any machine you can SSH into works, a cloud VM, a box under your desk or a second laptop. It
 assumes you went through [the first tutorial](1-install-and-first-worktree.md) and
-[the second](2-voice-os.md) on the main. The reference for all of this is
+[the second](2-chat.md) on the main. The reference for all of this is
 [Machines](../guides/setup.md#machines) in the Set up guide and
-[Other machines](../guides/voice-os.md#other-machines) in the Voice OS guide.
+[Other machines](../guides/chat.md#other-machines) in the Chat guide.
 
 Most of this happens on the page. The terminal part is getting SSH right and installing crew on
 the VM, because the page can't reach a machine before both are done.
@@ -21,7 +21,7 @@ the VM, because the page can't reach a machine before both are done.
 - SSH access from the main with a key, never a password.
 - crew, which brings git and tmux with it.
 - Claude Code, signed in. The sessions run on that machine's Claude Code login.
-- Access to your git host, so crew can clone the projects there.
+- Access to your git host, so crew can clone the repos there.
 
 ## SSH without prompts
 
@@ -75,7 +75,7 @@ crew doctor --install
 `crew doctor --install` shows each install command (apt-get, dnf or pacman) and asks before it
 runs it. It asks about Claude Code separately, say yes. Then run `claude` once and sign in.
 
-The VM also needs its own access to your repos, because crew clones them there. My projects use
+The VM also needs its own access to your repos, because crew clones them there. My repos use
 `git@github.com:` remotes, so I give the VM a key of its own and add it to GitHub (Settings → SSH
 and GPG keys, or a deploy key per repo if you'd rather keep it narrow):
 
@@ -90,7 +90,7 @@ If you use mise, activate it in the VM's shell too, same as on the laptop
 the dev servers run in your normal shell.
 
 Last, while you're still on the VM, run `crew server remote`. It checks tmux and Claude Code,
-downloads the matching Voice OS and starts the part of crew that the main talks to. The main would
+downloads the matching server and starts the part of crew that the main talks to. The main would
 do the same over SSH when it connects, but running it once by hand tells you right away if
 something is missing. That's the end of the terminal. Everything from here is on the laptop's page.
 
@@ -101,8 +101,8 @@ top left with **This Mac** in it. Open it and pick **Add a machine…** at the b
 
 ![The machine picker open: This Mac, Build box, Connection, Settings and Add a machine…](../images/tutorials/machine-picker.png)
 
-Fill in the **SSH address** (`store-vm`, or `dev@store-vm`) and a **Name**. The name is what you
-call it, out loud too, so I pick something I'd say: Build box.
+Fill in the **SSH address** (`store-vm`, or `dev@store-vm`) and a **Name**. The name is what the
+page shows, so I pick something I'll recognise: Build box.
 
 ![The Add a machine page in Set up: a note to install crew and run crew server remote on that machine first, the SSH address field with dev@store-vm, the Name field with Build box, and the Connect with Claude and Connect without Claude buttons](../images/tutorials/add-machine.png)
 
@@ -117,50 +117,48 @@ connects, or when something's wrong, the line under its name says why and it can
 ## Set up the store there
 
 There's nothing new to learn here. Every form in Set up works on the machine picked in the picker,
-so pick **Build box** and do what you did in the first tutorial: **Add project** for store-front
-and store-api by URL, their servers and bindings in **Edit setup**, and the `store` workspace. crew
+so pick **Build box** and do what you did in the first tutorial: **Add repo** for store-front
+and store-api by URL, their servers and bindings in **Edit setup**, and the `store/main` workstream. crew
 clones into `~/.crew/projects` on the VM, with the VM's git access, and makes `store/main` there.
 
 Each machine also has its own **Setup with Claude**. With Build box picked, the chat is a Claude
 session on the VM, in its home folder, with the VM's crew. So "set up the store on this box and
 start main" sets up the VM, not the laptop. This is how I usually do it.
 
-![Setup with Claude with Build box picked: Claude added store-front and store-api on the VM, made the store workspace and started store/main, which shows beside the chat with 3 of 3 listening](../images/tutorials/machine-chat.png)
+![Setup with Claude with Build box picked: Claude added store-front and store-api on the VM, made the store/main workstream and started it, which shows beside the chat with 3 of 3 listening](../images/tutorials/machine-chat.png)
 
 If the laptop already has the store set up, you can move it across instead. With **This Mac**
 picked, go to **Settings** in the machine picker and press **Export…** under Move to another
 machine. Then pick **Build box**, open its **Settings** and press **Import…** with the file. The
-file carries projects by their git remote, so the VM clones them itself.
+file carries repos by their git remote, and each project's workstreams with them, so the VM clones them itself.
 [Moving to another machine](../guides/setup.md#moving-to-another-machine) walks through both pages.
 
 **Connection** in the machine picker opens the machine's own page. It says how it's reached, which
-crew it runs and each project on it with its worktree count. **Check with Claude** has that
-machine's Claude look at the connection, tools, disk and projects, which is the first thing I press
+crew it runs and each repo on it with how many workstreams hold it. **Check with Claude** has that
+machine's Claude look at the connection, tools, disk and repos, which is the first thing I press
 when something on the VM feels off.
 
 ![This Mac's machine page: crew 6.10.0 runs here, Check with Claude, and store-front and store-api with 2 worktrees each](../images/setup/machines.png)
 
-## Its sessions in Voice OS
+## Its sessions in Chat
 
-Once the VM has worktrees, open Voice OS. Home gets a card for Build box, and the **New** menu in
+Once the VM has workstreams, open Chat. Home gets a card for Build box, and the **New** menu in
 the top bar has Build box under Machines.
 
-![The New menu open under the top bar: New session, Activate a worktree, then This Mac and Build box with what each holds](../images/voice-os/new-menu.png)
+![The New menu open under the top bar: New session, Activate a workstream, then This Mac and Build box with what each holds](../images/voice-os/new-menu.png)
 
 Pick Build box there and you get its page: whether it's connected, **Open in Set up**, **New
-session on Build box**, its plain sessions and its worktrees grouped by workspace. Press
+session on Build box**, its plain sessions and its workstreams under their projects. Press
 **Activate** on `store/main` and it gets a tab like a local session, with Build box next to its
 name. Once it's active the row says so and the button turns into **Open**.
 
-![Build box's page in Voice OS: connected at dev@store-vm, Open in Set up and New session on Build box, its plain sessions, and the VM's store/main, active with Open](../images/voice-os/machine.png)
+![Build box's page in Chat: connected at dev@store-vm, Open in Set up and New session on Build box, its plain sessions, and the VM's store/main, active with Open](../images/voice-os/machine.png)
 
-Talking to it works the same as before. If the same worktree exists on both machines, the name means
-the one on the machine you're looking at, and you name the machine to reach the other ("store main
-on Build box, run the tests"). Its dev servers are the VM's own, so their links are the VM's
+Writing to it works the same as before: open its session and type. Its dev servers are the VM's own, so their links are the VM's
 addresses. [The next tutorial](4-from-anywhere.md) is about reaching those.
 
 When the link drops, the sessions on the VM keep working. The machine shows as out of reach, what
-you say to it waits, and when it's back you hear one line about what happened meanwhile.
+you send it waits, and it goes when the link is back.
 
 ## Updates
 
@@ -184,12 +182,12 @@ Claude**, and **Remove machine** is at the bottom. Saying "rename store-vm to Bu
 ![Build box's Connection page: ssh dev@store-vm, connected, the crew version it runs, Check with Claude, Rename and Remove machine](../images/tutorials/machine-connection.png)
 
 Removing a machine only stops the main driving it. The page asks first, and says so: its sessions,
-worktrees and projects stay on the VM, and adding it back picks them up again.
+workstreams and repos stay on the VM, and adding it back picks them up again.
 
 ## Troubleshooting
 
 When a machine isn't connected, the reason shows under its name in Set up's machine picker, on its
-**Connection** page, and in Voice OS's **Settings** under Machines, where **In Set up** takes you to
+**Connection** page, and in Chat's **Settings** under Machines, where **In Set up** takes you to
 it. Here's each message and what fixes it. Most of these are on the VM, so they're a terminal
 again.
 
@@ -200,9 +198,9 @@ again.
 | Host store-vm not found. | The alias isn't in `~/.ssh/config`, or the address doesn't resolve. If you typed it wrong, **Remove machine** and add it again. |
 | crew is not installed there: install it, then run crew server remote. | Install crew on the VM as above. crew looks in your login `PATH` and in `~/.local/bin`. |
 | Missing on that machine: tmux, claude. | Run `crew doctor --install` on the VM, then sign in to Claude Code there. |
-| That machine runs Voice OS as a main, not as a remote. | Somebody ran bare `crew` there. Run `crew server stop` on it, then `crew server remote`. |
-| Voice OS could not be installed there: … | The VM couldn't download Voice OS. Check its network, then run `crew server remote` there to see the error. |
-| Its Voice OS did not start: run crew server remote there. | Run `crew server remote` on the VM and read what it says. |
+| That machine runs the crew server as a main, not as a remote. | Somebody ran bare `crew` there. Run `crew server stop` on it, then `crew server remote`. |
+| The crew server could not be installed there: … | The VM couldn't download the crew server. Check its network, then run `crew server remote` there to see the error. |
+| Its crew server did not start: run crew server remote there. | Run `crew server remote` on the VM and read what it says. |
 | … runs Voice OS …, newer than this one …: run crew update here, then crew server restart. | Update the main from Settings, as in [Updates](#updates). |
 
 Anything else shows SSH's own last line, usually a timeout. Run `ssh -o BatchMode=yes store-vm true`
@@ -212,4 +210,4 @@ its page is the quickest way to find out what else is wrong there.
 Everything on these pages is also a crew command, listed in [every command](../commands.md).
 
 Next: [From anywhere](4-from-anywhere.md), for crew's page on another computer or your phone, and
-Voice OS in Discord.
+sessions posting to Discord.

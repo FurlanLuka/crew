@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Observation } from '../shared/protocol.js';
+import { configureLog } from '../log.js';
 import { createLineDecoder, encodeLine, parseMainLine, parseRemoteLine } from './protocol.js';
+
+configureLog({ quiet: true });
 
 const decodeAll = (chunks: (string | Uint8Array)[]): string[] => {
 	const lines: string[] = [];
@@ -96,6 +101,101 @@ describe('parseRemoteLine', () => {
 		expect(parseRemoteLine(encodeLine(hello).trim())).toEqual({ ok: true, message: hello });
 	});
 
+	describe("a remote's tasks", () => {
+		const workstream = {
+			ref: 'store/main',
+			label: 'store/main',
+			branch: '',
+			cwd: '/home/dev/store',
+			dirs: [],
+			isPinned: false,
+		};
+		const task = {
+			n: 3,
+			id: 'a1b2c3',
+			title: 'Fix the cart total',
+			status: 'working',
+			budget: { spent: 0 },
+			rounds: { count: 1 },
+			created: '2026-10-02T09:30:00Z',
+			updated: '2026-10-02T09:30:00Z',
+		};
+		const helloWith = (worktrees: unknown[]) =>
+			JSON.stringify({
+				type: 'hello',
+				version: '8.0.0',
+				host: 'vm1',
+				snapshot: { worktrees, sessions: [], asks: [], asides: [] },
+			});
+
+		it('one with a status this release does not know, or a field missing → that task left out, never the snapshot', () => {
+			const parsed = parseRemoteLine(
+				helloWith([
+					{
+						...workstream,
+						root: '/home/dev/store',
+						tasks: [
+							task,
+							{ ...task, n: 4, status: 'paused' },
+							{ ...task, n: 5, budget: undefined },
+							{ ...task, n: 6, title: undefined },
+							'not a task',
+						],
+					},
+				]),
+			);
+
+			expect(parsed.ok).toBe(true);
+			expect(
+				parsed.ok && parsed.message.type === 'hello'
+					? parsed.message.snapshot.worktrees[0]?.tasks?.map((listed) => listed.n)
+					: null,
+			).toEqual([3]);
+		});
+
+		it("a task at every one of crew's limits (the shared fixture) → it crosses whole", () => {
+			const limits = JSON.parse(
+				readFileSync(
+					join(import.meta.dir, '..', '..', 'test', 'fixtures', 'shared', 'task-limits.json'),
+					'utf8',
+				),
+			) as Record<'title' | 'summary' | 'body' | 'factLabel' | 'factValue' | 'facts', number>;
+			const full = {
+				...task,
+				title: 't'.repeat(limits.title),
+				summary: 's'.repeat(limits.summary),
+				body: 'b'.repeat(limits.body),
+				facts: Array.from({ length: limits.facts }, (_, at) => ({
+					label: `${at}`.padEnd(limits.factLabel, 'l'),
+					value: 'v'.repeat(limits.factValue),
+				})),
+			};
+			const parsed = parseRemoteLine(
+				helloWith([{ ...workstream, root: '/home/dev/store', tasks: [full] }]),
+			);
+
+			expect(
+				parsed.ok && parsed.message.type === 'hello'
+					? parsed.message.snapshot.worktrees[0]?.tasks
+					: null,
+			).toEqual([full as never]);
+		});
+
+		it('a 7.x remote (no root, no tasks in its listing) → its snapshot reads as before', () => {
+			const parsed = parseRemoteLine(helloWith([workstream]));
+
+			expect(parsed).toEqual({
+				ok: true,
+				message: {
+					type: 'hello',
+					version: '8.0.0',
+					host: 'vm1',
+					snapshot: { worktrees: [workstream], sessions: [], asks: [], asides: [] },
+				},
+			});
+		});
+	});
+
 	it("a remote's plain session keeps isChat through the snapshot: without it the main would treat it as a worktree", () => {
 		const chat = {
 			ref: 'chat/3fa9c1',
@@ -135,6 +235,36 @@ describe('parseRemoteLine', () => {
 		};
 
 		expect(parseRemoteLine(encodeLine(hello).trim())).toEqual({ ok: true, message: hello });
+	});
+});
+
+describe("a session's last turn in the snapshot", () => {
+	const helloWith = (lastTurn: unknown) =>
+		JSON.stringify({
+			type: 'hello',
+			version: '1.0.0',
+			host: 'vm1',
+			snapshot: {
+				worktrees: [],
+				sessions: [{ ref: 'store/main', status: 'idle', lastTurn }],
+				asks: [],
+				asides: [],
+			},
+		});
+
+	const lastTurnOf = (line: string) => {
+		const parsed = parseRemoteLine(line);
+
+		return parsed.ok && parsed.message.type === 'hello'
+			? parsed.message.snapshot.sessions[0]?.lastTurn
+			: undefined;
+	};
+
+	it("an older remote's HEAD, or none at all → read, the head dropped", () => {
+		const turn = { id: 't1', text: 'Done.', costUsd: 0.3, head: null };
+
+		expect(lastTurnOf(helloWith({ ...turn, head: 'abc123' }))).toEqual(turn);
+		expect(lastTurnOf(helloWith({ id: 't1', text: 'Done.', costUsd: 0.3 }))).toEqual(turn);
 	});
 });
 

@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// postPerms is View Channel | Connect | Speak | Send Messages | Attach Files.
-const postPerms = "3181568"
+// postPerms is View Channel | Send Messages | Attach Files.
+const postPerms = "35840"
 
 func setUpDiscord(t *testing.T, cfg DiscordConfig) {
 	t.Helper()
@@ -231,7 +231,9 @@ func TestSetupDiscord_TextChannelPickedKeptAndCleared(t *testing.T) {
 
 func TestSetupDiscord_TextChannelNeedsPostPermissions(t *testing.T) {
 	isolateKeys(t)
-	oneGuild().serve(t)
+	f := oneGuild()
+	f.guilds[0].Permissions = "1024" // View Channel
+	f.serve(t)
 
 	_, err := SetupDiscord(goodToken, DiscordOptions{TextChannel: "general"})
 
@@ -329,7 +331,7 @@ func TestSendDiscord_ARejectedTokenSaysSo(t *testing.T) {
 func TestSetupDiscord_AnotherServerDropsTheKeptTextChannel(t *testing.T) {
 	isolateKeys(t)
 	cfg := homeServer
-	cfg.Guild, cfg.TextChannel, cfg.TextChannelName = "999", "1", "general"
+	cfg.Guild, cfg.TextChannel, cfg.TextChannelName = "999", "77", "elsewhere"
 	if err := writeDiscordConfig(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +341,8 @@ func TestSetupDiscord_AnotherServerDropsTheKeptTextChannel(t *testing.T) {
 
 	res, err := SetupDiscord(goodToken, DiscordOptions{})
 
-	if err != nil || res.Config.TextChannel != "" {
+	// The new server's own default, never the other server's channel.
+	if err != nil || res.Config.TextChannel != "1" {
 		t.Errorf("kept %+v (%v)", res.Config, err)
 	}
 }

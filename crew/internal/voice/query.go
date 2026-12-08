@@ -203,10 +203,10 @@ type LogLine struct {
 	Fields  map[string]json.RawMessage `json:"fields"`
 }
 
-// searchText is what --grep reads: the message and the fields' values, strings
-// as said, not as JSON spells them; never the keys.
+// searchText is what --grep reads: the category, the message and the fields'
+// values, strings as said, not as JSON spells them; never the keys.
 func searchText(l LogLine) string {
-	parts := []string{l.Msg}
+	parts := []string{l.Cat, l.Msg}
 	for _, v := range l.Fields {
 		var text string
 		if json.Unmarshal(v, &text) == nil {
@@ -367,9 +367,27 @@ func ParseDebugNotes(data []byte) []DebugNote {
 			continue
 		}
 		note.N = n
-		notes = append(notes, note)
+		notes = append(notes, withEmptyLists(note))
 	}
 	return notes
+}
+
+// withEmptyLists: a note written since voice went has no heardHere or spoken,
+// and --json says [] for a list, never null. Pure.
+func withEmptyLists(note DebugNote) DebugNote {
+	if note.HeardHere == nil {
+		note.HeardHere = []HeardLine{}
+	}
+	if note.Sessions == nil {
+		note.Sessions = []SessionSnapshot{}
+	}
+	if note.Asks == nil {
+		note.Asks = []AskSnapshot{}
+	}
+	if note.Spoken == nil {
+		note.Spoken = []SpokenLine{}
+	}
+	return note
 }
 
 // FindDebugNote is note n as crew server debug-notes numbered it. Pure.

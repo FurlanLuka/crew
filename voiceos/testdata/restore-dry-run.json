@@ -1,0 +1,35 @@
+{
+  "backup": "20261201-093000-7.0.6",
+  "version": "7.0.6",
+  "files": {
+    "write": [
+      "projects.json",
+      "workspaces/store-front.json"
+    ],
+    "delete": [
+      "tools.json",
+      "tasks/store-front--main.json"
+    ]
+  },
+  "checkouts": [
+    {
+      "ref": "store-front/latency",
+      "repo": "store-api",
+      "path": "/w/store-front/latency/store-api"
+    }
+  ],
+  "workstreams": [
+    "store-front/latency"
+  ],
+  "binaries": [
+    "crew",
+    "voiceos"
+  ],
+  "task_branches": [
+    "store-api: task/a1b2c3"
+  ],
+  "scratch_copies": 1,
+  "remotes": [
+    "vm1"
+  ]
+}

@@ -57,17 +57,23 @@ export const classifyExit = (host: string, code: number | null, stderr: string):
 	}
 
 	if (stderr.includes('crew-remote-error: cockpit-running')) {
-		return { status: 'error', detail: 'That machine runs Voice OS as a main, not as a remote.' };
+		return {
+			status: 'error',
+			detail: 'That machine runs the crew server as a main, not as a remote.',
+		};
 	}
 
 	const install = stderr.match(/crew-remote-error: install: (.+)/)?.[1]?.trim();
 
 	if (install) {
-		return { status: 'error', detail: `Voice OS could not be installed there: ${install}.` };
+		return { status: 'error', detail: `The crew server could not be installed there: ${install}.` };
 	}
 
 	if (stderr.includes('crew-remote-error: daemon-not-listening')) {
-		return { status: 'error', detail: 'Its Voice OS did not start: run crew server remote there.' };
+		return {
+			status: 'error',
+			detail: 'Its crew server did not start: run crew server remote there.',
+		};
 	}
 
 	if (stderr.includes('Host key verification failed')) {

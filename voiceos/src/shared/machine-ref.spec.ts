@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import {
+	baseRef,
+	isTaskRef,
+	taskNumberOf,
+	toTaskRef,
 	isSetupRef,
 	joinRef,
 	machineOf,
@@ -16,6 +20,7 @@ describe('splitRef', () => {
 			local: 'store-front/wrk1',
 			workspace: 'store-front',
 			worktree: 'wrk1',
+			task: null,
 		});
 	});
 
@@ -25,6 +30,7 @@ describe('splitRef', () => {
 			local: 'store-front/wrk1',
 			workspace: 'store-front',
 			worktree: 'wrk1',
+			task: null,
 		});
 	});
 
@@ -34,6 +40,7 @@ describe('splitRef', () => {
 			local: 'setup',
 			workspace: 'setup',
 			worktree: '',
+			task: null,
 		});
 	});
 });
@@ -81,5 +88,42 @@ describe('isSetupRef / readMachine', () => {
 	it('readMachine → local for this Mac, the id otherwise', () => {
 		expect(readMachine('store/main')).toBe('local');
 		expect(readMachine('vm1:store/main')).toBe('vm1');
+	});
+});
+
+describe('task refs', () => {
+	it('[machine:]project/workstream#n → the workstream and the number', () => {
+		expect(splitRef('vm1:store-front/wrk1#3')).toEqual({
+			machine: 'vm1',
+			local: 'store-front/wrk1#3',
+			workspace: 'store-front',
+			worktree: 'wrk1',
+			task: 3,
+		});
+		expect(splitRef('store-front/main#12').task).toBe(12);
+	});
+
+	it.each([
+		['store-front/main#3', 'store-front/main'],
+		['vm1:store-front/main#3', 'vm1:store-front/main'],
+		['vm1:store-front/main', 'vm1:store-front/main'],
+		['setup', 'setup'],
+		['chat/3fa9c1', 'chat/3fa9c1'],
+		// Not a number: not a task, left whole.
+		['store-front/main#x', 'store-front/main#x'],
+		['store-front/main#0', 'store-front/main#0'],
+	])('baseRef(%s) → %s', (ref, base) => {
+		expect(baseRef(ref)).toBe(base);
+	});
+
+	it('toTaskRef, isTaskRef and taskNumberOf agree', () => {
+		const ref = toTaskRef('vm1:store-front/main', 7);
+
+		expect(ref).toBe('vm1:store-front/main#7');
+		expect(isTaskRef(ref)).toBe(true);
+		expect(taskNumberOf(ref)).toBe(7);
+		expect(toTaskRef(ref, 2)).toBe('vm1:store-front/main#2');
+		expect(isTaskRef('store-front/main')).toBe(false);
+		expect(toLocalRef(ref)).toBe('store-front/main#7');
 	});
 });

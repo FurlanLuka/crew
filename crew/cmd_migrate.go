@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/words"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
@@ -35,46 +34,48 @@ func cmdMigrate() {
 		// crew's page reads the moves; the plan text is narration, on stderr under --json.
 		fmt.Fprint(human, workspace.FormatPlan(plan))
 		printJSON(migrationRows(plan))
-		if len(plan.Conflicts) > 0 {
-			os.Exit(1)
-		}
 		return
 	}
 
 	// Under --json the narration is on stderr and stdout carries one
-	// document: how many workspaces moved.
+	// document: how many pre-2.0 workspaces moved.
 	fmt.Fprint(human, workspace.FormatPlan(plan))
-	if len(plan.Moves) == 0 {
+	// A pre-2.0 flat workspace written into an 8.0 tree still has its move.
+	pending := workspace.MigrationPending() || len(plan.Moves) > 0
+	if !pending {
+		fmt.Fprintln(human, "crew's records are already in the 8.0 shape.")
 		printMigrated(0)
 		return
 	}
-
-	if len(plan.Conflicts) > 0 {
-		fmt.Fprintf(os.Stderr, "\nMigration stopped — resolve the conflicts above first.\n")
+	if dryRun {
+		fmt.Fprintf(human, "\nDry run — nothing was changed. Re-run without --dry-run to update crew's records to 8.0.\n")
+		return
+	}
+	if decideMigration(pending, triggerExplicit, serverUp()) == migrationRefuse {
+		fmt.Fprintln(os.Stderr, "Error: crew's server is running and may still be the old version — crew server restart migrates once it has stopped")
 		os.Exit(1)
 	}
 
-	if dryRun {
-		fmt.Fprintf(human, "\nDry run — nothing was moved. Re-run without --dry-run to apply.\n")
-		return
+	fmt.Fprintf(human, "\nThis updates crew's records to 8.0: worktrees become workstreams, each holding its own repos, and chats become workstreams of the chat project.\n")
+	if len(plan.Moves) > 0 {
+		fmt.Fprintf(human, "The pre-2.0 workspaces above also move on disk.\n")
 	}
-
-	backup := workspace.BackupDir(time.Now())
-	fmt.Fprintf(human, "\nThis moves git worktrees on disk and rewrites workspace config.\n")
-	fmt.Fprintf(human, "Workspace and route files will be copied to %s first.\n", backup)
+	fmt.Fprintf(human, "A backup of crew's state and binaries comes first; crew restore goes back.\n")
 	if !yes && !confirm("Proceed? [y/N] ") {
 		fmt.Fprintln(human, "Cancelled.")
 		printMigrated(0)
 		return
 	}
 
-	if err := workspace.ApplyMigration(plan, backup); err != nil {
+	m, err := migrateNow()
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "\nError: %v\n", err)
-		fmt.Fprintf(os.Stderr, "Previous state is in %s. Nothing was deleted.\n", backup)
 		os.Exit(1)
 	}
-
-	fmt.Fprintf(human, "\nMigrated %s.\n", words.Count(len(plan.Moves), "workspace"))
+	fmt.Fprintln(human, migratedLine(m))
+	if len(plan.Moves) > 0 {
+		fmt.Fprintf(human, "\nMigrated %s.\n", words.Count(len(plan.Moves), "workspace"))
+	}
 
 	// Anything holding an old path breaks — agent memory, CLAUDE.md orientation,
 	// shell aliases. Print the mapping so it can be fixed in one pass.
@@ -91,7 +92,6 @@ func cmdMigrate() {
 		}
 		fmt.Fprintln(human)
 	}
-	fmt.Fprintf(human, "Backup: %s\n", backup)
 	printMigrated(len(plan.Moves))
 }
 

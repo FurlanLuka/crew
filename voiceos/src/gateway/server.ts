@@ -6,11 +6,15 @@ import {
 	authorizeRequest,
 	createSessionCookie,
 	areTokensEqual,
+	authorizeKey,
 	checkRequest,
 	isSecureRequest,
+	readBearerKey,
 	type Authorization,
 } from './auth.js';
-import { createMainClient } from './main-client.js';
+import { writeClientLog } from './client-log.js';
+import { API_PREFIX } from '../api/schema.js';
+import { createChatApi, type ApiCaller, type GenuiRoutes } from '../api/http.js';
 import {
 	describeDevice,
 	deviceFromUserAgent,
@@ -33,17 +37,11 @@ export interface ClientData {
 	phoneId?: string;
 	// The "open on <device>" label, read from the handshake's User-Agent.
 	device: string;
-	// The page's own id from hello_tab: which tab this connection is, across reconnects.
-	tabId?: string;
-	hasPendingClaim?: boolean;
-	isTabRefused?: boolean;
 }
 
 // A close code the page reads as "signed out", not a network drop to reconnect from.
 export const REVOKED_CLOSE_CODE = 4401;
 const PHONE_SWEEP_MS = 2000;
-// How long a connection has to answer a ping before it counts as dropped.
-const PROBE_MS = 2000;
 
 export interface GatewayOptions {
 	store: Store;
@@ -52,13 +50,9 @@ export interface GatewayOptions {
 	listAllowedOrigins: (port: number) => string[];
 	index: Bun.HTMLBundle | Response;
 	onMessage: (message: AppClientMessage, clientId: string) => void;
+	// A dictation's microphone audio, from the tab that holds the press.
 	onAudio: (chunk: Uint8Array, clientId: string) => void;
-	// After the snapshot is sent: a page (re)connected, so anything said now has a tab to play in.
-	onConnect?: (clientId: string) => void;
 	onDisconnect?: (clientId: string) => void;
-	// The main tab's live connection changed (a claim, or that tab back on a new connection):
-	// speech moves to it.
-	onMainConnection?: (clientId: string) => void;
 	readHealth: () => Record<string, unknown>;
 	// A stored image by its name in Voice OS's media folder — nothing else on disk is ever served.
 	readMedia?: (name: string) => MediaFile;
@@ -66,15 +60,22 @@ export interface GatewayOptions {
 	runCrew?: RunSetupCommand;
 	// A file attached on a session's page (POST /api/attach). Without it the route answers 503.
 	attachFile?: AttachFile;
+	// The Voice OS tab's generative-ui link (/api/v1/genui). Without it those routes answer GENUI_OFF.
+	genui?: GenuiRoutes;
 	// Phones signed in with their own key (phones.json, read per request). Without it only the token works.
 	findPhone?: FindPhone;
 	hasPhone?: (id: string) => boolean;
 	recordPhoneSeen?: RecordPhoneSeen;
 	// How often open phone sockets are checked against phones.json; tests shorten it.
 	phoneSweepMs?: number;
-	// How long a ping waits for its pong when two pages say the same tab id; tests shorten it.
-	probeMs?: number;
 	development?: boolean;
+	// How long the chat API gathers change events before sending them; tests shorten it.
+	apiFlushMs?: number;
+	// How often an event stream is pinged and its phone checked; tests shorten it.
+	apiHeartbeatMs?: number;
+	// The most event streams open at once.
+	apiMaxStreams?: number;
+	apiMaxStreamsPerCaller?: number;
 }
 
 export interface Gateway {
@@ -82,6 +83,8 @@ export interface Gateway {
 	broadcast: (message: ServerMessage) => void;
 	send: (client: string, message: ServerMessage) => boolean;
 	countClients: () => number;
+	// The chat API's open event streams.
+	countApiStreams: () => number;
 	stop: () => void;
 }
 
@@ -107,55 +110,6 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 	let listenPort = options.port;
 	const readOrigins = () => options.listAllowedOrigins(listenPort);
 	const clients = new Map<string, ServerWebSocket<ClientData>>();
-	// Pings out to a connection whose tab id another page said: resolved by its pong or the timeout.
-	const probes = new Map<string, (isAlive: boolean) => void>();
-	// One ping per connection at a time: a second one would leave the first timer to terminate a
-	// connection whose pong only reached the second.
-	const pendingProbes = new Map<string, Promise<boolean>>();
-
-	const probe = (clientId: string): Promise<boolean> => {
-		const socket = clients.get(clientId);
-
-		if (!socket) {
-			return Promise.resolve(false);
-		}
-
-		const pending = pendingProbes.get(clientId);
-
-		if (pending) {
-			return pending;
-		}
-
-		const answer = new Promise<boolean>((resolve) => {
-			const timer = setTimeout(() => {
-				probes.delete(clientId);
-				pendingProbes.delete(clientId);
-				log.info('connection silent, closed', { client: clientId });
-				// Dropped without a close (iOS): nothing would ever end it otherwise.
-				socket.terminate();
-				resolve(false);
-			}, options.probeMs ?? PROBE_MS);
-
-			probes.set(clientId, (isAlive) => {
-				clearTimeout(timer);
-				probes.delete(clientId);
-				pendingProbes.delete(clientId);
-				resolve(isAlive);
-			});
-			socket.ping();
-		});
-
-		pendingProbes.set(clientId, answer);
-
-		return answer;
-	};
-
-	const mainClient = createMainClient({
-		broadcast: (message) => server.publish(TOPIC, JSON.stringify(message)),
-		send: (clientId, message) => clients.get(clientId)?.send(JSON.stringify(message)),
-		probe,
-		onMainConnection: options.onMainConnection,
-	});
 
 	const authorize = (request: Request): Authorization<Phone> => {
 		const authorization = authorizeRequest(request, token, options.findPhone);
@@ -170,6 +124,41 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		return authorization;
 	};
 
+	// The chat API's callers: the page's cookie, or the same token or a phone key as a bearer.
+	const authorizeApi = (request: Request): ApiCaller | null => {
+		const bearer = readBearerKey(request);
+		const authorization = bearer
+			? authorizeKey(bearer, token, options.findPhone)
+			: authorize(request);
+
+		if (!authorization) {
+			return null;
+		}
+
+		const phoneId = authorization === 'token' ? null : authorization.id;
+
+		if (bearer && phoneId) {
+			options.recordPhoneSeen?.(phoneId, deviceFromUserAgent(request.headers.get('user-agent')));
+		}
+
+		return { via: bearer ? 'bearer' : 'cookie', phoneId };
+	};
+
+	const chatApi = createChatApi({
+		store,
+		readOrigins,
+		authorize: authorizeApi,
+		isStillAuthorized: (caller) => !caller.phoneId || (options.hasPhone?.(caller.phoneId) ?? true),
+		...(options.runCrew ? { runCrew: options.runCrew } : {}),
+		...(options.genui ? { genui: options.genui } : {}),
+		...(options.apiFlushMs === undefined ? {} : { flushMs: options.apiFlushMs }),
+		...(options.apiHeartbeatMs === undefined ? {} : { heartbeatMs: options.apiHeartbeatMs }),
+		...(options.apiMaxStreams === undefined ? {} : { maxStreams: options.apiMaxStreams }),
+		...(options.apiMaxStreamsPerCaller === undefined
+			? {}
+			: { maxStreamsPerCaller: options.apiMaxStreamsPerCaller }),
+	});
+
 	const phoneRoutes = createPhoneRoutes({
 		// The app's page is Bun's bundle; asking our own / is the one way to get its built HTML.
 		fetchAppHtml: () => fetch(`http://127.0.0.1:${listenPort}/`),
@@ -183,13 +172,15 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		port: options.port,
 		development: options.development ?? false,
 		routes: {
-			// One page, three halves: the browser's router picks Home, Voice OS or Set up from the path,
+			// One page: the browser's router picks Home, Chat, Set up or the Voice OS tab from the path,
 			// so a deep link or a refresh lands where it was.
 			'/': options.index,
 			'/voice': options.index,
 			'/voice/*': options.index,
 			'/setup': options.index,
 			'/setup/*': options.index,
+			'/os': options.index,
+			'/os/*': options.index,
 			'/api/crew': (request: Request) => {
 				const { runCrew } = options;
 
@@ -207,6 +198,11 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 					runCrew,
 				});
 			},
+			// The chat API (src/api): domain reads, actions and the event stream, beside the page's snapshot.
+			[API_PREFIX]: (request: Request, bunServer: Server<ClientData>) =>
+				chatApi.handle(request, bunServer),
+			[`${API_PREFIX}/*`]: (request: Request, bunServer: Server<ClientData>) =>
+				chatApi.handle(request, bunServer),
 			'/api/attach': (request: Request) => {
 				const { attachFile } = options;
 
@@ -315,13 +311,11 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 				);
 				socket.subscribe(TOPIC);
 				clients.set(socket.data.id, socket);
-				socket.send(JSON.stringify(mainClient.message()));
 				log.info('client connected', {
 					client: socket.data.id,
 					seq: store.state.seq,
 					phone: socket.data.phoneId ?? null,
 				});
-				options.onConnect?.(socket.data.id);
 			},
 			message(socket, raw) {
 				if (typeof raw !== 'string') {
@@ -343,26 +337,17 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 
 				const { message } = parsed;
 
-				if (
-					message.type === 'client_log' ||
-					message.type === 'hello_tab' ||
-					message.type === 'claim_main'
-				) {
-					void mainClient.handle(message, socket.data);
+				if (message.type === 'client_log') {
+					writeClientLog(message, { client: socket.data.id, phone: socket.data.phoneId ?? null });
 
 					return;
 				}
 
 				options.onMessage(message, socket.data.id);
 			},
-			pong(socket) {
-				probes.get(socket.data.id)?.(true);
-			},
 			close(socket) {
 				clients.delete(socket.data.id);
 				log.info('client disconnected', { client: socket.data.id });
-				probes.get(socket.data.id)?.(false);
-				mainClient.disconnected(socket.data);
 				options.onDisconnect?.(socket.data.id);
 			},
 		},
@@ -392,6 +377,8 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 						socket.close(REVOKED_CLOSE_CODE, 'phone removed');
 					}
 				}
+
+				chatApi.endRevoked();
 			}, options.phoneSweepMs ?? PHONE_SWEEP_MS)
 		: null;
 
@@ -414,12 +401,14 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 			return true;
 		},
 		countClients: () => clients.size,
+		countApiStreams: chatApi.countStreams,
 		stop: () => {
 			if (sweep) {
 				clearInterval(sweep);
 			}
 
 			unsubscribe();
+			chatApi.stop();
 			server.stop(true);
 		},
 	};

@@ -1,14 +1,12 @@
 import { isSdkAsk, type Input, type Stamped, type State } from '../shared/protocol.js';
-import type { Effect, ReducerResult } from './reducer.js';
-import { answerInWords, completesAsk, resolveAsk } from './asks.js';
+import type { ReducerResult } from './reducer.js';
+import { answerInWords, resolveAsk } from './asks.js';
 import { isAsideInFlight, startAside } from './aside.js';
 import { cancelCommand, findCommandAsk, holdCommand, readGuardedCommand } from './commands.js';
-import { decideAck, deliverSend, NO_ACK } from './delivery.js';
+import { buildSessionNote, deliverSend, joinNotes } from './delivery.js';
 import { takeWaiting } from './attachments.js';
-import { pushNotice, updateSession, withoutEffects } from './helpers.js';
+import { pushNotice, withoutEffects } from './helpers.js';
 import { findRedirectAsk, releaseRedirect } from './redirect.js';
-import { continueFirstHalf } from './continuation.js';
-import { clearHeldLine } from './held-lines.js';
 import type { QuestionAsk } from '../shared/questions.js';
 
 type SendInput = Extract<Input, { type: 'send' }>;
@@ -30,22 +28,12 @@ interface WithdrawQuestionParams {
 	stamped: Stamped;
 }
 
-const withdrawQuestion = ({ state, ask, text, stamped }: WithdrawQuestionParams): ReducerResult => {
+const withdrawQuestion = ({ state, ask, text }: WithdrawQuestionParams): ReducerResult =>
 	// Asked about instead of answered: the session answers in its own turn and asks again, so the
-	// developer hears the options again with the answer in mind (a plan or permission keeps waiting).
-	const withdrawn = resolveAsk(state, ask, {
-		behavior: 'deny',
-		message: describeWithdrawal(ask, text),
-	});
+	// developer sees the options again with the answer in mind (a plan or permission keeps waiting).
+	resolveAsk(state, ask, { behavior: 'deny', message: describeWithdrawal(ask, text) });
 
-	// The line that asked it is out of date: the session asks again after answering.
-	return {
-		state: clearHeldLine(withdrawn.state, ask.ref),
-		effects: [{ type: 'drop_speech', ref: ask.ref, before: stamped.at }, ...withdrawn.effects],
-	};
-};
-
-const deliverWords = (state: State, input: SendInput, stamped: Stamped): ReducerResult => {
+export const reduceSend = (state: State, input: SendInput, stamped: Stamped): ReducerResult => {
 	const session = state.sessions[input.ref];
 	const text = input.text.trim();
 
@@ -78,7 +66,6 @@ const deliverWords = (state: State, input: SendInput, stamped: Stamped): Reducer
 					state: focusedState,
 					ask: redirectAsk,
 					stamped: { ...stamped, id: `${stamped.id}:kept` },
-					isAnnounced: false,
 				})
 			: { state: focusedState, effects: [] };
 		const held = holdCommand({ state: released.state, ref: input.ref, command, text, stamped });
@@ -104,25 +91,7 @@ const deliverWords = (state: State, input: SendInput, stamped: Stamped): Reducer
 	}
 
 	if (sdkAsk) {
-		const answered = answerInWords({ state: focusedState, ask: sdkAsk, text, stamped });
-		// The running turn takes the words, so it owes their report too.
-		const { effects, isOwed } = completesAsk(sdkAsk)
-			? decideAck({ ref: input.ref, ack: input.ack, timing: 'now' })
-			: NO_ACK;
-
-		// Answered by voice: what it still had to say about the question is out of date.
-		const dropped: Effect[] = input.isSpoken
-			? [{ type: 'drop_speech', ref: input.ref, before: stamped.at }]
-			: [];
-
-		const heard = clearHeldLine(answered.state, input.ref);
-
-		return {
-			state: isOwed
-				? updateSession(heard, input.ref, (current) => ({ ...current, reportOwed: true }))
-				: heard,
-			effects: [...dropped, ...effects, ...answered.effects],
-		};
+		return answerInWords({ state: focusedState, ask: sdkAsk, text, stamped });
 	}
 
 	// Anything else said while a command or a switch waits means the developer moved on from it:
@@ -137,7 +106,6 @@ const deliverWords = (state: State, input: SendInput, stamped: Stamped): Reducer
 				state: withoutCommand,
 				ask: redirectAsk,
 				stamped: { ...stamped, id: `${stamped.id}:kept` },
-				isAnnounced: false,
 			})
 		: { state: withoutCommand, effects: [] };
 	const current = released.state;
@@ -145,7 +113,7 @@ const deliverWords = (state: State, input: SendInput, stamped: Stamped): Reducer
 	// Words with files go as a message, never aside: the side fork has no tools to open them.
 	const carried = takeWaiting(current, input.ref);
 
-	// Checked again here: the session may have finished while the kernel was deciding.
+	// Checked again here: the session may have finished before the words were reduced.
 	if (input.aside && session.status === 'running' && !carried.attachments) {
 		return isAsideInFlight(session, text)
 			? withoutEffects(current)
@@ -162,94 +130,10 @@ const deliverWords = (state: State, input: SendInput, stamped: Stamped): Reducer
 		state: carried.state,
 		ref: input.ref,
 		text,
-		note: input.note?.trim() || undefined,
+		note: joinNotes(input.note?.trim() || undefined, buildSessionNote(state, session)),
 		attachments: carried.attachments,
-		isSpoken: Boolean(input.isSpoken),
 		stamped,
-		ack: input.ack,
-		isNow: Boolean(input.isNow),
 	});
 
 	return { state: delivered.state, effects: [...released.effects, ...delivered.effects] };
-};
-
-interface FindCarrierIdParams {
-	state: State;
-	ref: string;
-	stamped: Stamped;
-	text: string;
-}
-
-const findCarrierId = ({ state, ref, stamped, text }: FindCarrierIdParams): string | null => {
-	// What now carries the words just said: a queued message, the running turn, an aside, a held
-	// switch — or the follow-up they were merged into.
-	const session = state.sessions[ref];
-
-	if (!session) {
-		return null;
-	}
-
-	const isHere =
-		session.queue.some((message) => message.id === stamped.id) ||
-		session.currentSendId === stamped.id ||
-		session.stream.some((item) => item.id === stamped.id && item.kind === 'aside') ||
-		state.asks.some((ask) => ask.id === stamped.id && ask.kind === 'redirect');
-
-	if (isHere) {
-		return stamped.id;
-	}
-
-	const head = session.queue[0];
-
-	return head?.isFollowUp && head.text.trimEnd().endsWith(text) ? head.id : null;
-};
-
-const rememberSpoken = (
-	result: ReducerResult,
-	input: SendInput,
-	stamped: Stamped,
-): ReducerResult => {
-	// Anything else the words became (an answer, a held command) is not replaceable: forgotten.
-	const text = input.text.trim();
-	const carrierId = findCarrierId({ state: result.state, ref: input.ref, stamped, text });
-
-	return {
-		...result,
-		state: {
-			...result.state,
-			lastSpokenSend: carrierId ? { ref: input.ref, id: carrierId, text, at: stamped.at } : null,
-		},
-	};
-};
-
-export const reduceSend = (state: State, input: SendInput, stamped: Stamped): ReducerResult => {
-	if (!input.isSpoken) {
-		return deliverWords(state, input, stamped);
-	}
-
-	if (input.continues) {
-		const continued = continueFirstHalf({ ...state, focus: input.ref }, input, stamped);
-
-		if (continued) {
-			return continued;
-		}
-
-		// The first half already ran its course: only the new words go, as any words would.
-		const rest = input.continues.rest.trim();
-
-		return rest
-			? reduceSend(
-					state,
-					{
-						...input,
-						text: rest,
-						continues: undefined,
-						...(input.continues.isAside ? { aside: true } : {}),
-					},
-					stamped,
-				)
-			: withoutEffects(state);
-	}
-
-	return rememberSpoken(deliverWords(state, input, stamped), input, stamped);
 };

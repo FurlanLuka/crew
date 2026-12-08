@@ -374,6 +374,24 @@ describe('createSetupRunner', () => {
 		expect(local).toEqual([]);
 	});
 
+	it('a command built from model text that crew would misread (a title as a flag, a second line) → refused here and on the way to a remote', async () => {
+		const { run, local } = createRunner({
+			link: async () => {
+				throw new Error('must not reach the link');
+			},
+		});
+
+		for (const machine of ['local', 'vm1']) {
+			for (const title of ['--budget=999', 'Fix it\nrm -rf', 'x'.repeat(201)]) {
+				expect(
+					await run(machine, { type: 'task_add', ref: 'store-front/main', title }),
+				).toMatchObject({ kind: 'failed', reason: 'invalid' });
+			}
+		}
+
+		expect(local).toEqual([]);
+	});
+
 	it('a machine with no link → unknown', async () => {
 		const { run } = createRunner();
 

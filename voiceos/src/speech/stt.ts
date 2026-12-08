@@ -17,8 +17,6 @@ export interface SttSessionOptions {
 	onFinal: (text: string) => void;
 	// soniox: refused (bad key or config), a retry repeats it; connection: a new stream may work.
 	onError: (message: string, cause: SttFailure) => void;
-	// Hands-free: Soniox ends each turn and keeps the stream open; every finished turn comes here.
-	onSegment?: (text: string) => void;
 	// The browser's native rate: resampling in the browser is where quality went.
 	sampleRate?: number;
 	url?: string;
@@ -32,7 +30,6 @@ export const STT_URL = 'wss://stt-rt.soniox.com/transcribe-websocket';
 export const STT_MODEL = 'stt-rt-v5';
 
 const FINALIZE_TIMEOUT_MS = 3000;
-const MAX_ENDPOINT_DELAY_MS = 1500;
 export const DEFAULT_SAMPLE_RATE_HZ = 16000;
 
 const parseResponse = (data: unknown): SonioxResponse | undefined => {
@@ -63,8 +60,7 @@ export class SttSession {
 		// The audio fixtures' rate; the browser sends its own.
 		this.sampleRate = options.sampleRate ?? DEFAULT_SAMPLE_RATE_HZ;
 		this.finalizeTimeoutMs = options.finalizeTimeoutMs ?? FINALIZE_TIMEOUT_MS;
-		const isSegmented = Boolean(options.onSegment);
-		this.transcript = new TranscriptAccumulator({ isSegmented });
+		this.transcript = new TranscriptAccumulator();
 		this.socket = new WebSocket(options.url ?? STT_URL);
 		this.socket.binaryType = 'arraybuffer';
 		this.opened = new Promise((resolve, reject) => {
@@ -78,8 +74,6 @@ export class SttSession {
 						num_channels: 1,
 						// No language_hints: Soniox detects whichever language is spoken, mid-sentence switches
 						// included. Hints would only bias it, and a list to pick from was one more setting.
-						enable_endpoint_detection: isSegmented,
-						...(isSegmented ? { max_endpoint_delay_ms: MAX_ENDPOINT_DELAY_MS } : {}),
 						context: { terms: options.terms },
 					}),
 				);
@@ -113,7 +107,7 @@ export class SttSession {
 			}
 
 			if (response.tokens?.length) {
-				const { isFinished, segments } = this.transcript.push(response.tokens);
+				const { isFinished } = this.transcript.push(response.tokens);
 
 				if (this.firstPartialMs === null && this.transcript.text) {
 					this.firstPartialMs = Date.now() - this.startedAt;
@@ -123,11 +117,6 @@ export class SttSession {
 					this.finish('fin');
 
 					return;
-				}
-
-				for (const segment of segments) {
-					log.info('turn ended', { text: segment });
-					this.options.onSegment?.(segment);
 				}
 
 				this.options.onPartial(this.transcript.text);

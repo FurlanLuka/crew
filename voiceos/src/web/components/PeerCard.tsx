@@ -1,6 +1,6 @@
 // One exchange with another session, on the session that asked: the answer is in this conversation,
 // so the whole exchange lives here — who, what kind, where it stands, the question, and what came
-// back. The asked session shows it only in its side panel (PeerRunsPanel).
+// back. The asked session shows nothing of it: the copy that answered never touched its conversation.
 import type { PeerRun, StreamItem } from '../../shared/protocol.js';
 import { formatAge } from '../../state/working.js';
 import { describePeerCard, readInitials, readSessionColor } from '../derive.js';
@@ -62,7 +62,7 @@ const Answer = ({ item, onOpen }: PeerCardProps) => {
 		) : null;
 	}
 
-	if (item.request === 'tell') {
+	if (item.request === 'task') {
 		return item.files?.length || item.status === 'failed' || item.status === 'refused' ? (
 			<div className="pc-foot pc-col">
 				{item.files?.length ? <AttachedFiles attachments={item.files} /> : null}

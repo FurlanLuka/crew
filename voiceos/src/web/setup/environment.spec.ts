@@ -12,7 +12,7 @@ describe('describeBindingSource', () => {
 		['{{store-front/api}}', "store-front api's URL"],
 		['{{store-front/api.port}}', "store-front api's port"],
 		['{{signals.host}}', "signals's host"],
-		['{{worktree}}', "the worktree's name"],
+		['{{worktree}}', "the workstream's name"],
 		['{{url:checkout-api}}', "checkout-api's URL"],
 		['development', 'development, fixed'],
 		['ws://{{signals.host}}/rtc', `signals's host, inside "ws://{{signals.host}}/rtc"`],

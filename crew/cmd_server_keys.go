@@ -25,11 +25,11 @@ func askMissingKeys() {
 		return
 	}
 	if jsonOutput || !term.IsTerminal(os.Stdin.Fd()) {
-		fmt.Fprintf(os.Stderr, "! Voice OS has no %s key yet: voice stays off until one is set (crew server keys set <%s>)\n",
-			strings.Join(missing, " or "), strings.Join(voice.KeyNames, "|"))
+		fmt.Fprintf(os.Stderr, "! No %s key yet: dictation in Chat stays off until one is set (crew server keys set %s)\n",
+			strings.Join(missing, " or "), strings.Join(missing, "|"))
 		return
 	}
-	fmt.Println("Voice OS needs two API keys to hear and speak. They are stored on this machine only, readable by you alone.")
+	fmt.Println("Chat uses a Soniox API key for dictation. It is stored on this machine only, readable by you alone.")
 	for _, name := range missing {
 		for try := 1; try <= maxKeyTries; try++ {
 			fmt.Printf("%s key (%s, hidden as you paste): ", keyLabel(name), keyUseOf(name))
@@ -61,7 +61,7 @@ func saveCheckedKey(name, value string) bool {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		return false
 	case !verified:
-		fmt.Fprintf(human, "Saved the %s key, but it could not be checked (offline?) — Voice OS tells you if it is refused.\n", name)
+		fmt.Fprintf(human, "Saved the %s key, but it could not be checked (offline?) — Chat tells you if it is refused.\n", name)
 		return true
 	}
 	fmt.Fprintf(human, "Saved the %s key (%s).\n", name, voice.KeyPath(name))
@@ -75,8 +75,13 @@ func keyRejectedLine(name string) string {
 }
 
 func keyLabel(name string) string {
-	if name == "anthropic" {
+	switch name {
+	case "anthropic":
 		return "Anthropic"
+	case voice.GenuiKey:
+		return "generative-ui"
+	case voice.GenuiAnnounceKey:
+		return "generative-ui announce"
 	}
 	return "Soniox"
 }
@@ -90,7 +95,7 @@ func keyUseOf(name string) string {
 	return ""
 }
 
-// voiceKeys: crew server keys [status] | crew server keys set <anthropic|soniox>.
+// voiceKeys: crew server keys [status] | crew server keys set <name>.
 // set reads the key from stdin (hidden at a terminal), so it never lands in
 // shell history or a process list.
 func voiceKeys(args []string) {
@@ -110,7 +115,7 @@ func voiceKeys(args []string) {
 		return
 	}
 	if args[0] != "set" || len(args) < 2 || !voice.IsKeyName(args[1]) {
-		fmt.Fprintf(os.Stderr, "Usage: crew server keys [status] | crew server keys set <%s>\n", strings.Join(voice.KeyNames, "|"))
+		fmt.Fprintf(os.Stderr, "Usage: crew server keys [status] | crew server keys set <%s>\n", strings.Join(voice.SettableKeyNames(), "|"))
 		os.Exit(1)
 	}
 	name := args[1]
@@ -126,8 +131,19 @@ func voiceKeys(args []string) {
 		printJSON(keySavedDoc(name, voice.KeyPath(name)))
 	}
 	if voice.Inspect().Running {
-		fmt.Fprintln(human, "Voice OS picks the key up from your next words.")
+		fmt.Fprintln(human, keyPickedUpLine(name))
 	}
+}
+
+// keyPickedUpLine says when a running server uses a key just saved. Pure.
+func keyPickedUpLine(name string) string {
+	switch name {
+	case voice.GenuiKey:
+		return "The Voice OS tab uses the key the next time it connects (reload the page)."
+	case voice.GenuiAnnounceKey, "anthropic":
+		return "Voice OS uses the key from the next announcement."
+	}
+	return "Chat picks the key up on your next dictation."
 }
 
 // keySavedDoc is crew server keys set --json. Pure.

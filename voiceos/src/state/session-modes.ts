@@ -1,4 +1,4 @@
-// A session's permission mode: picked by the developer (the chip, /mode, voice), kept per session
+// A session's permission mode: picked by the developer (the chip, /mode, the chat API), kept per session
 // until changed, and run by its worker as a Claude Code mode. Pure: modes.json is memory/modes.ts's.
 import { isSetupRef } from '../shared/machine-ref.js';
 import {

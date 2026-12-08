@@ -1,6 +1,6 @@
 // A secret one session copies to another, only after the developer allowed it: read from the
 // target's folders and written to a private temp file on the asker's machine. Its bytes travel
-// beside the state, never in it, so no transcript, page, log or voice line ever holds the value.
+// beside the state, never in it, so no transcript, page or log ever holds the value.
 import {
 	chmodSync,
 	mkdirSync,

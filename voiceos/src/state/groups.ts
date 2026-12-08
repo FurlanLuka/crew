@@ -1,5 +1,5 @@
-// The top bar's groups: the page's own arrangement of the active set. Nothing starts, stops or is
-// said; groups.json follows (memory/groups.ts).
+// The top bar's groups: the page's own arrangement of the active set. Nothing starts or stops;
+// groups.json follows (memory/groups.ts).
 import { isActive } from '../shared/active.js';
 import {
 	compactBlocks,
@@ -10,6 +10,7 @@ import {
 	normalizeGroups,
 	toGroupName,
 } from '../shared/groups.js';
+import { baseRef } from '../shared/machine-ref.js';
 import type { Input, SessionGroup, State } from '../shared/protocol.js';
 import type { ReducerResult } from './reducer.js';
 import { withoutEffects } from './helpers.js';
@@ -202,10 +203,11 @@ export const reduceGroup = (state: State, input: GroupInput): ReducerResult => {
 	}
 };
 
+// A task's screen belongs to its workstream's tab: a member's task keeps the group open.
 const isOpenGroupHidingScreen = (before: State, after: State, open: SessionGroup): boolean =>
 	after.view !== before.view &&
 	after.view.kind === 'session' &&
-	!open.refs.includes(after.view.ref);
+	!open.refs.includes(baseRef(after.view.ref));
 
 // A session activated while a group is open would get a tab nobody sees.
 const hasNewActive = (before: State, after: State, open: SessionGroup): boolean =>

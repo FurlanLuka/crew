@@ -1,5 +1,6 @@
-// What the worktree page reads, derived: its servers' lines, the values set for this worktree (crew's
-// overrides) and what each replaces, and the command the form makes. Pure, beside its spec.
+// What a workstream's Set up cards read, derived: its servers' lines, the values set for this
+// workstream (crew's overrides) and what each replaces, and the command the form makes. Pure, beside
+// its spec.
 import type { SetupCommand } from '../../crew/commands.js';
 import { countOf } from '../count.js';
 import { describeBindingSource } from './environment.js';
@@ -118,7 +119,7 @@ export const describeOverride = (
 	return {
 		key,
 		name,
-		scope: project ? `${project} only` : 'every project',
+		scope: project ? `${project} only` : 'every repo',
 		instead:
 			replaced.length > 1
 				? `instead of the values of ${countOf(replaced.length, 'project')}`

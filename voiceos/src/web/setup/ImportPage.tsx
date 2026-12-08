@@ -220,7 +220,7 @@ const ChooseStep = ({ ctx, loaded, onImport }: ChooseStepProps) => {
 		const holders = workspacesHere(row.name);
 
 		return row.status === 'other remote' && holders.length
-			? `${row.name} is in ${holders.map((workspace) => workspace.name).join(', ')} here: its worktrees use this checkout`
+			? `${row.name} is in ${holders.map((workspace) => workspace.name).join(', ')} here: its workstreams use this checkout`
 			: null;
 	};
 
@@ -260,16 +260,16 @@ const ChooseStep = ({ ctx, loaded, onImport }: ChooseStepProps) => {
 				<section className="fr-group" aria-label="Will be done">
 					<div className="fr-group-h">
 						<span>Will be done</span>
-						<span>{countOf(will.length, 'project')}</span>
+						<span>{countOf(will.length, 'repo')}</span>
 					</div>
 					{will.map(choiceRow)}
 				</section>
 			)}
 			{states.length > 0 && (
-				<section className="fr-group" aria-label="Workspaces">
+				<section className="fr-group" aria-label="Projects">
 					<div className="fr-group-h">
-						<span>Workspaces</span>
-						<span>each gets its main worktree</span>
+						<span>Projects</span>
+						<span>each gets its main workstream</span>
 					</div>
 					{states.map((state) => {
 						const isOn = ticked.includes(state.name);
@@ -331,7 +331,7 @@ const ChooseStep = ({ ctx, loaded, onImport }: ChooseStepProps) => {
 									<b>{row.name}</b>{' '}
 									<span className="m">
 										{row.status === 'exists'
-											? "the export's setup replaces yours; its checkout and worktrees stay"
+											? "the export's setup replaces yours; its checkout and workstreams stay"
 											: "a fresh clone of the export's repo replaces yours"}
 									</span>
 								</li>
@@ -352,7 +352,7 @@ const ChooseStep = ({ ctx, loaded, onImport }: ChooseStepProps) => {
 				<span className="m">
 					{open
 						? 'Pick for each one above: skipping is a choice too.'
-						: 'Projects first, then each workspace makes its main worktree.'}
+						: 'Repos first, then each project makes its main workstream.'}
 				</span>
 				<button
 					type="button"
@@ -547,7 +547,7 @@ const RunStep = ({ ctx, run, onDone }: RunStepProps) => {
 
 const describeDone = ({ projects, workspaces, failed }: DoneSummary): string =>
 	[
-		`${countOf(projects, 'project')} and ${countOf(workspaces.length, 'workspace')} came in.`,
+		`${countOf(projects, 'repo')} and ${countOf(workspaces.length, 'project')} came in.`,
 		failed.length
 			? `${failed.join(', ')} failed: the board has ${failed.length === 1 ? 'it' : 'them'}.`
 			: '',
@@ -573,18 +573,18 @@ const DoneStep = ({ ctx, summary }: { ctx: SetupContext; summary: DoneSummary })
 				disabled={!first}
 				onClick={() => first && ctx.openVoice(first)}
 			>
-				<b>Open Voice OS</b>
+				<b>Open Chat</b>
 				<span>
 					{first
-						? `Talk to ${first}. The other new sessions are in Activate.`
-						: 'No workspace came in to talk to.'}
+						? `Write to ${first}. The other new sessions are in Activate.`
+						: 'No workstream came in to write to.'}
 				</span>
 			</button>
 			<button
 				ref={boardRef}
 				type="button"
 				className={`launch-choice ${first ? '' : 'last'}`}
-				onClick={() => ctx.go({ page: 'board', tab: 'workspaces' })}
+				onClick={() => ctx.go({ page: 'board', tab: 'workstreams' })}
 			>
 				<b>Go to the board</b>
 				<span>See what came in, and set up what was skipped.</span>
@@ -607,9 +607,9 @@ export const ImportPage = ({ ctx }: { ctx: SetupContext }) => {
 	const [run, setRun] = useState<ImportRun | null>(null);
 	const [summary, setSummary] = useState<DoneSummary | null>(null);
 	const lead: Record<Step, string> = {
-		file: 'An export holds projects by their git remote and which workspaces they are in. crew shows what it would do before it does anything.',
+		file: 'An export holds repos by their git remote and the projects they are in. crew shows what it would do before it does anything.',
 		choose: 'Pick for anything that needs it; the rest happens as listed.',
-		run: "Bringing in the projects, then making each workspace's main worktree. This moves on by itself.",
+		run: "Bringing in the repos, then making each project's main workstream. This moves on by itself.",
 		done: summary ? describeDone(summary) : '',
 	};
 

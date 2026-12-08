@@ -1,10 +1,10 @@
 ---
 name: crew
 description: >
-  Complete CLI reference for crew — projects, workspaces, worktrees, dev servers on stable
-  per-worktree ports, env bindings, launching Claude and editors, crew's server (the web
-  page: Set up and Voice OS, its keys, remote machines), moving to another machine, disk
-  housekeeping. Use whenever the user mentions crew, a workspace, a worktree, dev servers,
+  Complete CLI reference for crew — repos, projects and workstreams (workspaces and worktrees
+  before 8.0), dev servers on stable per-workstream ports, env bindings, launching Claude and editors, crew's server (the web
+  page: Chat, Set up and Voice OS, its keys, remote machines), moving to another machine, disk
+  housekeeping. Use whenever the user mentions crew, a workstream, a workspace, a worktree, dev servers,
   bindings, Voice OS, crew's page, or wants Claude or an editor opened on a checkout.
 user-invocable: true
 ---
@@ -17,11 +17,12 @@ any command, in any position. `crew help <cmd> [<sub>]` is authoritative; `crew 
 dumps the whole tree. Never guess state — run the command.
 
 Every action has a non-interactive form. **Configuration lives on crew's page in the
-browser**: bare `crew` starts crew's server when needed and opens it — Home, then **Set up**
-(projects, workspaces, worktrees, machines, settings, import, a Setup with Claude chat per
-machine) or **Voice OS**. Every form on that page runs one of the commands below and shows
+browser**: bare `crew` starts crew's server when needed and opens it — Home, with three cards:
+**Chat** (the sessions, typed to or dictated into), **Set up** (repos, projects, workstreams,
+machines, settings, import, a Setup with Claude chat per machine) and **Voice OS** (the same
+sessions by voice or click). Every form on that page runs one of the commands below and shows
 it, so anything the user did there you can do here. The terminal keeps one interactive view,
-for launching: `crew launch` / `crew <ref>` / `crew dev tui` (pick a worktree, then Claude or
+for launching: `crew launch` / `crew <ref>` / `crew dev tui` (pick a workstream, then Claude or
 an editor on it) — the **user's to run**, not yours, like the commands that replace the
 process (`crew claude`, `crew open`; bare `crew fix` prints when there is no terminal) and
 bare `crew debug` (follows the log). `crew workspace` and `crew project` print the tables
@@ -29,11 +30,32 @@ and point at the page; bare `crew config` is `config show`. Everything below is 
 and `--json` works everywhere; under `--json` progress goes to stderr and stdout is the
 document.
 
-**If you are inside a crew worktree** (`$CREW_REF` is set, or the session opened with a
+**If you are inside a crew workstream** (`$CREW_REF` is set, or the session opened with a
 "## crew" section in its first message): that ref is yours. Servers, env, logs and checks go
 through crew — never start a server by hand, never `-f`.
 
 ## 1. Model
+
+**Since crew 8.0 the nouns are repos, projects and workstreams.** A **workstream** (ref
+`<project>/<workstream>`) is one line of work: it owns its own repos — each a checkout of its
+own (or a repo held directly), its ports, its overrides — and is what every ref-taking command
+works on. A **project** is only the name workstreams are grouped under: it is made with its
+first workstream (`crew add workstream <project>/<name> …`) and goes with its last
+(`crew rm workstream`). A **repo** is what the pool holds (`crew ls repos`; "project" in the
+older words). Two workstreams of one project can hold different repos; `crew add repo
+<ref> <repo>…` / `crew rm repo <ref> <repo>` change one workstream only. A **folder
+workstream** (`--dir=<folder>`) has no repos — a plain Claude session in a folder; the chats
+of 7.x are these, under the reserved project `chat`. The old spellings keep working and map
+onto the new ones: `add workspace <ws>` (a new `<ws>/main`; on an existing one, repos to
+every workstream), `add worktree` (`add workstream --like`), `rm workspace <ws> <p>` (a repo
+out of every workstream), `rm worktree`, `rename worktree`, `ls workspaces`, `ls worktrees`,
+`ls projects` (= `ls repos`), `chat add|rm`, `ls chats`. Below, "workspace" and "worktree" in
+the older lines mean project and workstream.
+
+**Records migrate on their own** (`crew migrate` does it now): when crew's server or a remote
+daemon starts, and on any command when no server is up — with a backup first (`crew ls
+backups`). Until then 8.0 reads the old records and refuses changes; `crew server restart`
+is the fix when a running 7.x server holds them.
 
 - **Project** — a repo in the global pool, identified by its git remote: name, the path of
   crew's clone (or an adopted checkout), dev servers, **bindings**, optional setup and env
@@ -57,20 +79,24 @@ crew                                                       start crew's server i
 crew [--no-open]                                           prints the link instead: crew is running: <url>
 crew workspace                                             the workspaces table + "configure in the browser: run crew"
 crew project                                               the projects table + the same line
+crew ls workstreams [<project>]                            <ref>\t<repos, or [<title> · ]folder <path>>\t<running|stopped>
+                                                         --json: [{ref, project, workstream, title?, path, repos: [{name, mode}], dev_running, installing, health?, wires}]
+crew ls repos                                              <name>\t<path>\t<remote|->   (= ls projects)
+crew ls backups                                            <id>\t<version>\t<at>\t<size>   --json: [{id, version, at, files, bytes}]
 crew ls workspaces                                         <name>\t<n> projects\t<worktree>,<worktree>   --json adds projects[{name, mode}], wires[{var, from, to, ok}]
 crew ls worktrees [<workspace>] [--size]                   <workspace>/<worktree>\t<path>\t[<size>\t][dev|installing][\t<recorded failure>]   --json adds issues[], installing
 crew ls projects                                           <name>\t<path>\t<remote|->
-crew ls bindings <project> [--check=<workspace>[/<worktree>]] [--preview]   <var>\t<server|->\t<template>[\t<resolved value>][\t→ <preview>]
-crew ls bases <workspace>                                  <project>  <base>  <n behind origin/<base>|up to date>[   (checkout is on <branch>)]
-crew ls overrides <workspace>/<worktree>                   <key>\t<value>
+crew ls bindings <repo> [--check=<project>[/<workstream>]] [--preview]   <var>\t<server|->\t<template>[\t<resolved value>][\t→ <preview>]
+crew ls bases <project>                                  <project>  <base>  <n behind origin/<base>|up to date>[   (checkout is on <branch>)]
+crew ls overrides <project>/<workstream>                   <key>\t<value>
 crew ls chats [--json]                                     chat/<id>\t<name>\t<folder>
 crew chat add [--dir=<path>] [--name=<name>] | rm <id>
 crew chat add [--dir=<path>] [--name=<name>]               added\tchat/<id>\t<folder>
 crew chat rm <id>                                          removed\tchat/<id>\t(the folder <folder> is untouched)
-crew show <workspace>[/<worktree>]                         <name>\t<path>\t<worktree|direct>
-crew dev status [<workspace>[/<worktree>]]                 <workspace>/<worktree>\t<server>\t<port>\t<url>
-crew dev show <project>                                    <server-name>\t<port>\t<command>[\t<dir>]
-crew env <workspace>[/<worktree>] <project>[/<server>]     <VAR>=<value>
+crew show <project>[/<workstream>]                         <name>\t<path>\t<worktree|direct>
+crew dev status [<project>[/<workstream>]]                 <workspace>/<worktree>\t<server>\t<port>\t<url>
+crew dev show <repo>                                    <server-name>\t<port>\t<command>[\t<dir>]
+crew env <project>[/<workstream>] <repo>[/<server>]     <VAR>=<value>
 crew ps [--json]                                           <kind>\t<pid>\t<session|cwd>\t<command>
 crew trash [empty]                                         <path>\t<size>\t<n> entries\t<note>  |  <path>\tempty
 crew config [show|set|refresh]                             bare: show
@@ -79,19 +105,19 @@ crew dev proxy [status|trust [--install]|stop]            <up|up (not listening)
 crew debug [--tail=<n>]                                    <date> <time> [<category>] <message>
 crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]   <up|up (not answering)|down>\t<port>\t<localhost url>\t<proxy url>
 crew server start [--no-open]      crew server stop      crew server restart [--no-open]      crew server status
-crew server keys [status] | crew server keys set <anthropic|soniox>   <name>\t<missing|set (<file|env>)>\t<path>
+crew server keys [status] | crew server keys set <soniox|anthropic|genui|genui-announce>   <name>\t<missing|set (<file|env>)>\t<path>
 crew server keys status
 crew server logs [--since=] [--until=] [--cat=<c,…>] [--level=<debug|info|warn|error>] [--grep=] [--lines=<n>] [--machine=<id|name|main,…>] [--exclude=<…>] [--json]
                                                          <ts>\t<machine>\t<level>\t<cat>\t<msg>\t<other fields as JSON>
 crew server debug-notes [--since=] [--until=] [--grep=] [--lines=<n>] [--json]   <n>\t<at>\t<view>\t<text>
 crew server debug-notes show <n> [--around=30s] [--json]   debug note <n>\t<at>\t<view>, the note's parts, then log <from> … <to>: and the log rows
-crew server notes [<workspace>|--all] [--since=] [--grep=] [--lines=<n>] [--json]   <workspace>\t<date time>\t<text>
+crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]   <workspace>\t<date time>\t<text>
 crew server remote [status|stop]                            <up|down>\t<version>\t<busy|idle>\t<socket>
 crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>   <id>\t<name>\t<host>\t<status>
 crew server machines ls      crew server machines add <ssh host> [--name=<name>]      crew server machines rm <id>      crew server machines rename <id> <name>
-crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
-crew server discord setup [--guild=<id>] [--channel=<name|id>] [--text-channel=<name|id|voice>] [--user=<id>]
-                                                         server: <name> (<id>) / you: <who> (<id>) / channel: <name> (<id>) / messages: the voice channel's chat | #<name> (<id>) / ready: Voice OS joins it while it runs
+crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
+crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>]
+                                                         server: <name> (<id>) / messages: #<name> (<id>) | <voice channel>'s chat (<id>) / ready: crew server discord send posts there
 crew server discord status [--json]                         <field>\t<value>
 crew server discord channels [--json]                       <id>\t<name>\t<text|voice>[, voice channel][, messages go here]
 crew server discord send [--text=<message>] [--file=<path>]…   sent to <#channel | the voice channel's chat>: <link>
@@ -131,16 +157,24 @@ crew add project --scan                                                         
 crew add project <name> --path=<dir> [--setup=<cmd>] [--env-cmd=<cmd>]           adopts a checkout you already have
 crew add project <name> [--setup=<cmd>] [--env-cmd=<cmd>] [--path=<dir>]         re-run on an existing project updates it
 crew rm project <name> [--keep-clone]                          the clone crew made goes to the trash; an adopted path is left alone
-crew check project <name> [--pull] [--no-smoke] [--wait]        one runner; crew setup status check/<name> watches it
+crew check repo <name> [--pull] [--no-smoke] [--wait]           one runner; crew setup status check/<name> watches it
+crew check repo <name> [--status]
+crew check repo <name> --status
+crew check project <name> [--pull] [--no-smoke] [--wait]        the pre-8.0 spelling of check repo
 crew check project <name> [--status]
 crew check project <name> --status                               --status: <project>\t<none|running|passed|failed>[\t<verdict>][\t<when>][\t<recorded failure>]
-crew dev add <project> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>]     no --port: a process that does not listen — no $PORT, no URL, smoke = stays alive
-crew dev add <project> --name=<new> --rename=<old> [--port=<port>] [--cmd=<command>] [--dir=<subdir>]   rename in place; scoped bindings follow; --port=0 clears the port (does not listen)
-crew dev rm <project> <server-name>
-crew dev setup <project> [--apply --port=<port>]               <detected|added>\t<name>\t<command>
+crew dev add <repo> --name=<name> [--port=<port>] --cmd=<command> [--dir=<subdir>]     no --port: a process that does not listen — no $PORT, no URL, smoke = stays alive
+crew dev add <repo> --name=<new> --rename=<old> [--port=<port>] [--cmd=<command>] [--dir=<subdir>]   rename in place; scoped bindings follow; --port=0 clears the port (does not listen)
+crew dev rm <repo> <server-name>
+crew dev setup <repo> [--apply --port=<port>]               <detected|added>\t<name>\t<command>
 ```
 
-- Project names: `a-z 0-9 -`, and not `worktree`, `workspace`, `url`, `host`, `port` — they
+- **Since 8.0 these are repos.** `add project`, `rm project`, `ls projects` and `check project`
+  are the pre-8.0 spellings of `add repo`, `rm repo`, `ls repos` and `check repo` — the same
+  commands, with a one-line note at a terminal. `crew rm project <name>` is refused when
+  `<name>` is also a project with workstreams: `crew rm <name>` removes that project, `crew rm
+  repo <name>` the repo.
+- Repo names: `a-z 0-9 -`, and not `worktree`, `workspace`, `url`, `host`, `port` — they
   are token words.
 - **A project is its git remote.** The default is a **git URL** (`git@…`, `https://…`,
   `ssh://…`, `file://…` — the full URL, never `owner/repo`): cloned into
@@ -230,14 +264,14 @@ in a binding: bindings are exported. `{{url:x}}` / `{{port:x}}` is the pre-2.1 s
 still valid, never written by crew.
 
 ```
-crew add binding <project>[/<server>] --var=<VAR> (--url=<proj[/server]> | --host=<proj[/server]> | --port=<proj[/server]> | --value=<template>) [--dry-run] | --scan [--apply]
-crew rm binding <project>[/<server>] <var>
-crew ls bindings <project> [--check=<workspace>[/<worktree>]] [--preview]
-crew add override <workspace>/<worktree> <VAR>=<value>
-crew rm override <workspace>/<worktree> <VAR>
-crew ls overrides <workspace>/<worktree>
-crew env <workspace>[/<worktree>] <project>[/<server>]
-crew run <workspace>[/<worktree>] <project>[/<server>] -- <command...>
+crew add binding <repo>[/<server>] --var=<VAR> (--url=<proj[/server]> | --host=<proj[/server]> | --port=<proj[/server]> | --value=<template>) [--dry-run] | --scan [--apply]
+crew rm binding <repo>[/<server>] <var>
+crew ls bindings <repo> [--check=<project>[/<workstream>]] [--preview]
+crew add override <project>/<workstream> <VAR>=<value>
+crew rm override <project>/<workstream> <VAR>
+crew ls overrides <project>/<workstream>
+crew env <project>[/<workstream>] <repo>[/<server>]
+crew run <project>[/<workstream>] <repo>[/<server>] -- <command...>
 ```
 
 - `--url=x` writes `{{x}}`, `--host=x` writes `{{x.host}}`, `--port=x` writes `{{x.port}}`;
@@ -274,27 +308,38 @@ crew run <workspace>[/<worktree>] <project>[/<server>] -- <command...>
   servers got: cwd is the project's checkout, env is resolved, everything after `--` is the
   command untouched (`crew run … -- child --json` keeps the child's flag).
 
-## 5. Workspaces and worktrees
+## 5. Workstreams (and the pre-8.0 workspaces and worktrees)
 
 ```
+crew add workstream <project>/<name> [<repo>…] [--direct] [--like=<ref>] [--dir=<folder>] [--name=<title>] [--pull] [--no-install] [--no-smoke] [--wait]
+crew add repo <project>/<workstream> <repo>… [--direct] [--wait]   repos into one workstream (no slash: crew add project)
+crew rm workstream <project>/<name> [--dry-run]                    the last one takes the project with it
+crew rm repo <project>/<workstream> <repo> [--dry-run]             a repo out of one workstream (no slash: crew rm project)
+crew rename workstream <project>/<workstream> <new-name>          Renamed <project>/<workstream> → <project>/<new-name>   --json: {from, to, warnings: []}
+crew backup                                                        backup\t<id>\t<n files>\t<size>   --json: {id, version, at, files, bytes}
+crew restore [<backup>] [--version=<v>] [--dry-run] [--yes] [--wait]   Restore <id> (crew <version>, taken <at>) and the plan; with --wait, Restored. and each remote's line
+                                                                   back to a backup: records, binaries (downloaded when none kept), remotes; checkouts made since trashed
 crew add workspace <name> [<project> ...] [--direct] [--wait]     <project>\t<added|failed>\t<worktree|direct>\t<detail>
 crew rm workspace <workspace> <project> [--dry-run]                remove a project from a workspace
                                                                    --dry-run: <ref>\t<project>\t<path>\t<n> uncommitted\t<n> commits not on the base\t<size>
-crew rm <workspace>                                                the whole workspace, every worktree
+crew rm <project> [--dry-run]                                    Removed project: <project>   the whole project, every workstream; --dry-run lists what it takes
 crew add worktree <workspace>/<name> [--pull] [--no-install] [--no-smoke] [--wait]
-crew duplicate <workspace>[/<worktree>] <new-worktree> [--no-install] [--no-smoke] [--wait]
+crew duplicate <project>[/<workstream>] <new-workstream> [--no-install] [--no-smoke] [--wait]
 crew rename worktree <workspace>/<worktree> <new-name>            Renamed <workspace>/<worktree> → <workspace>/<new-name>   --json: {from, to, warnings: []}
-crew setup <workspace>[/<worktree>] [<project>...] [--no-smoke] [--wait]
-crew setup status <workspace>[/<worktree>] [--wait]               ✓|✗|▸ <project>  <step> <took> · <step> <took> · ▸ <running step> | <step> — <reason>
-crew setup logs <workspace>[/<worktree>] <project>[/<server>] [--lines=<n>]
-crew verify <workspace>[/<worktree>] [<project>...] [--wait]
-crew fix <workspace>[/<worktree>] [--print]
+crew setup <project>[/<workstream>] [<repo>...] [--no-smoke] [--wait]
+crew setup status <project>[/<workstream>] [--wait]               ✓|✗|▸ <project>  <step> <took> · <step> <took> · ▸ <running step> | <step> — <reason>
+crew setup logs <project>[/<workstream>] <repo>[/<server>] [--lines=<n>]
+crew verify <project>[/<workstream>] [<repo>...] [--wait]
+crew fix <project>[/<workstream>] [--print]
 crew rm worktree <workspace>/<name> [--dry-run]
-crew ls bases <workspace>
+crew ls bases <project>
 crew migrate [--dry-run] [--yes]
 ```
 
-- **A worktree is made in the background, one runner per project.** `add worktree`,
+- **A new workstream names its repos, copies another's (`--like=<ref>`, overrides too), or
+  is a folder (`--dir`).** `--direct` holds the named repos' canonical checkouts — not
+  isolated, one workstream at a time per repo. `--name` is a title for the page.
+- **A worktree is made in the background, one runner per project.** `add workstream`, `add repo`, `add worktree`,
   `duplicate`, `setup`, `verify`, `add workspace <ws> <p>…` and `import … workspace` record
   what they are about to make, reserve the worktree's ports, start one runner per project
   (a window of tmux session `crew-setup-<ws>--<wt>`: checkout → `.env` → `mise trust` →
@@ -399,16 +444,65 @@ crew migrate [--dry-run] [--yes]
   `[{workspace, ref}]` (`[]` when there is nothing to migrate), the plan text on stderr;
   `--yes --json` is `{migrated: <n>}`, everything else on stderr.
 
+### Tasks and tools
+
+A task is a note, or an agent working beside a workstream's main session in a throwaway scratch
+copy (a git worktree of every repo on `task/<id>` from the main checkout's HEAD — no `.env`, no
+install, no ports; servers and installs belong to the main session). It is `<ref>#<n>`. Statuses:
+`not_started`, `working`, `waiting` (on something outside), `needs_you` (blocked on the
+developer), `done`. A task opened from another workstream's session reports back there as a done
+task when it closes; a report starts nothing. A task session has `CREW_TASK=<ref>#<n>` and cannot
+change its own `--budget`, `--rounds`, `--spent-run`, `--about`, `--reported` or `--attached` — a
+nudge, not a boundary (the agent could edit the file). Voice OS also refuses a task session installs,
+`crew dev`, root (`sudo`, `doas`, `su`, `pkexec`, `run0`) and any command with the text `CREW_TASK`
+in it (quoted or not) other than the plain reads `echo $CREW_TASK` and `printenv CREW_TASK` — the
+same kind of nudge: a name built by expansion or indirection (`${v}_TASK`, `$'…'`) is out of its
+reach. It refuses a task's Edit, Write and NotebookEdit outside the task's own folder, and Bash
+writes into the main checkout (a `>`/`>>` redirect into it, `cd` into it, `git -C <checkout>` with
+a writing subcommand). `task add --fork-main` (`fork_main` on the task) starts its first run in
+Voice OS from the main session's conversation, compacted to what the task needs; the main session
+is not changed. Text limits: title 200 characters, summary
+1000, body 20000, fact label 40, value 300, 20 facts; a title or fact is one line. A round is a
+fresh start: `task start --resume` (the next words after an idle release) counts none. While
+Chat has a task's session open (`task set --attached=<pid>`), `task close`, `rm workstream`,
+`rm <project>` and `rename workstream` refuse: "<ref>#<n> has a session open in Chat — stop
+it there first". A sender on another machine is
+`<machine>:<ref>`: Voice OS on the main machine delivers that report (`task add … --about --done`,
+the same closing never twice) and marks it delivered (`task set --reported`).
+
+```
+crew task add <ref> <title> [--body=<text>|-] [--from=<ref>[#n]] [--budget=<usd>] [--rounds=<n>] [--fork-main] [--about=<machine>:<ref>#<n> --about-closed=<time> [--summary=<text>] [--fact=<label>=<value>]… --done]
+                                                                   <ref>#<n>\t<status>\t<title>   --json: the task
+crew task ls [<project>[/<workstream>]] [--all]                    <ref>#<n>\t<status|closed>\t<title>\t<summary|->   --json: [task]
+crew task show <ref>#<n>                                           <ref>#<n>  <title> and its status block
+crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported] [--attached=<pid>|--detached]
+                                                                   Updated <ref>#<n>: <status>   (a closed task takes --reported / --detached alone)
+crew task start <ref>#<n> --owner=<pid> [--resume] [--session=<id>]   Started <ref>#<n>: Working   (refused while a live run holds it, or at a limit)
+crew task stop <ref>#<n> [--idle] [--run=<id>]                     Stopped <ref>#<n>: <status>   (--run: only that claim; --json adds released)
+crew task hand <ref>#<n>                                           Task <ref>#<n> hands its work over: … (--json: {text, task})
+crew task close <ref>#<n>                                          Closed <ref>#<n>, the branches deleted and kept, and where it reported   --json: {task, deleted_branches, kept_branches, reported, undelivered}
+crew task reopen <ref>#<n>                                         Reopened <ref>#<n>: Not started
+crew task worktree create|remove                                   create: <folder>   (a task session's WorktreeCreate/WorktreeRemove hook: JSON on stdin, CREW_TASK set)
+crew tool add <name> --prompt=<text>|-                             Added tool <name>
+crew tool ls                                                       <id>\t<name>\t<main|task|->\t<prompt's first line>   --json: [{id, name, prompt, last}]
+crew tool set <name|id> [--name=<n>] [--prompt=<text>|-] [--last=main|task]   Updated tool <name>
+crew tool rm <name|id>                                             Removed tool <name>
+```
+
+Closing a task trashes its copy and deletes `task/<id>` in each repo unless that branch is not merged
+yet, handed (`crew task hand`) or not. Removing a workstream closes its tasks; a repo with a live
+scratch copy cannot leave its workstream.
+
 ## 6. Dev servers
 
 ```
-crew dev start <workspace>[/<worktree>] [--proxy]
-crew dev stop [<workspace>[/<worktree>]]
-crew dev restart <workspace>[/<worktree>] [--proxy]
-crew dev logs <workspace>[/<worktree>] <server> [-f|--follow] [--lines=<n>]
-crew dev check <workspace>[/<worktree>] [--wait]                  <project>/<server>\t<running|died|not listening>\t<port>\t<took>\t<detail>
+crew dev start <project>[/<workstream>] [--proxy]
+crew dev stop [<project>[/<workstream>]]
+crew dev restart <project>[/<workstream>] [--proxy]
+crew dev logs <project>[/<workstream>] <server> [-f|--follow] [--lines=<n>]
+crew dev check <project>[/<workstream>] [--wait]                  <project>/<server>\t<running|died|not listening>\t<port>\t<took>\t<detail>
 crew dev proxy [status|trust [--install]|stop]
-crew dev tui <workspace>[/<worktree>]                              the launch page (TUI), as crew launch <ref>
+crew dev tui <project>[/<workstream>]                              the launch page (TUI), as crew launch <ref>
 ```
 
 - Every server runs in a tmux window of session `crew-dev-<ws>--<wt>` with `PORT` set and
@@ -461,12 +555,12 @@ detected, the domain can flip between LAN and Tailscale IPs, and each domain has
 ## 7. Launching
 
 ```
-crew claude <workspace>[/<worktree>]                     Claude Code in this terminal, in the worktree
-crew edit <workspace>[/<worktree>] [--editor=cursor|code]   local editor on the worktree, prompt + Claude wired
-crew open <workspace>[/<worktree>]                       a shell in the worktree directory
-crew code <workspace>[/<worktree>]                       remote-SSH URL for Cursor/VS Code (needs ssh_host)
-crew start <workspace>[/<worktree>]                      print the orientation prompt
-crew launch [<workspace>[/<worktree>]]                   TUI: with a ref, the launch page; bare, a worktree picker
+crew claude <project>[/<workstream>]                     Claude Code in this terminal, in the worktree
+crew edit <project>[/<workstream>] [--editor=cursor|code]   local editor on the worktree, prompt + Claude wired
+crew open <project>[/<workstream>]                       a shell in the worktree directory
+crew code <project>[/<workstream>]                       remote-SSH URL for Cursor/VS Code (needs ssh_host)
+crew start <project>[/<workstream>]                      print the orientation prompt
+crew launch [<project>[/<workstream>]]                   TUI: with a ref, the launch page; bare, a worktree picker
 ```
 
 - `claude` and `open` replace the crew process and refuse without a terminal — the user runs
@@ -481,10 +575,10 @@ crew launch [<workspace>[/<worktree>]]                   TUI: with a ref, the la
   its last line names where to manage the worktree — crew's page (its link without the
   sign-in token) and `crew dev start <ref>`.
 
-### crew's server: Set up and Voice OS
+### crew's server: Chat, Set up and Voice OS
 
 `crew` (bare) starts crew's server when it is not running and opens its page in the browser
-— Home, then **Set up** or **Voice OS**; with no terminal, over SSH or with `--no-open` it
+— Home, then **Chat**, **Set up** or **Voice OS**; with no terminal, over SSH or with `--no-open` it
 prints the link (over SSH: the proxy's link whenever crew's proxy reaches the server — a
 `domain` set or the automatic `<server_ip>.nip.io` — else the
 `ssh -L <port>:localhost:<port> <host>` line to run on the user's computer). It needs tmux
@@ -495,9 +589,10 @@ the first run, asks at a terminal for a missing key), `stop`, `restart`, `status
 `crew voice …` is the same command under its old name and works for good (bare `crew voice`
 still starts it); at a terminal it notes the new name. **Set up** is every configuration
 form — each runs a crew command from this reference and shows it — plus a per-machine
-**Setup with Claude** chat; **Voice OS** is the voice and web cockpit that holds one Claude
-Code session per worktree, streams their output, and takes permission answers, questions
-and dictation by voice or click.
+**Setup with Claude** chat; **Chat** is the web cockpit that holds one Claude Code session per
+worktree, streams their output, and takes permission answers, questions and messages typed or
+dictated; **Voice OS** drives the same sessions by speaking or clicking, on a hosted
+generative-ui session server.
 
 It runs in tmux session `crew-server` (outside `crew-dev-*`, so `crew dev stop` and `crew
 kill` never stop it; one started before the rename, `crew-dev-os`, is still recognised and
@@ -514,14 +609,26 @@ with the fix for anything missing (`--json`: `{"missing":[{name, why, install}]}
 The first start downloads Voice OS (25–40 MB) from the release matching this crew; `crew
 update` refreshes it once it is installed (a version stamp beside the binary says which
 release it is) and never restarts a running one (`crew server restart` picks the new version
-up). A dev build of crew has no release to take it from: `cd voiceos && bun run install-dev`.
-Voice needs two API keys, stored in `~/.config/crew-voiceos` (owner-only, never exported to
-a shell — an exported `ANTHROPIC_API_KEY` would bill every Claude Code session per token):
-Anthropic for the kernel and narrator, Soniox for speech. The page asks for them; `crew
-server keys` lists them (`<name>\t<set (file|env)|missing>\t<path>`, never a value) and `crew
-server keys set <anthropic|soniox>` reads one from stdin — a rejected key is not saved
-(`Anthropic rejected that key — check it and try again.`), one that could not be checked
-(offline) is. A running server picks a new key up from the next words.
+up). A dev build of crew has no release to take it from: `cd voiceos && GITHUB_TOKEN=$(gh auth
+token) bun install && bun run install-dev` (the Voice OS tab's packages come from GitHub Packages,
+so the `gh` login needs the `read:packages` scope: `gh auth refresh -s read:packages`).
+Chat asks for one API key, Soniox for speech-to-text (dictation), stored in
+`~/.config/crew-voiceos` (owner-only, never exported to a shell — an exported
+`ANTHROPIC_API_KEY` would bill every Claude Code session per token). The page asks for it; `crew
+server keys` lists it (`<name>\t<set (file|env)|missing>\t<path>`, never a value) and `crew
+server keys set <soniox|anthropic|genui|genui-announce>` reads one from stdin. The Voice OS tab
+runs through a generative-ui session server (`VOICEOS_GENUI_URL`, else the hosted
+`https://api.voiceos.lukafurlan.com`; keys from the dashboard at
+`https://platform.voiceos.lukafurlan.com`, an account and one key whose allowed origins list
+every address the page is opened from): `genui` is its browser key (handed to the page; the server ties each session to the page's
+origin — set a new one after revoking a phone) and `genui-announce` the server-only key crew's
+server posts session news with, to the last browser that opened the tab. `anthropic` words that
+news with Claude Haiku (without it only a session's questions are news). All three are listed
+(`--json` marks them `optional`). None of the three is ever asked for or reported missing, and Chat works without
+them; Soniox's and Anthropic's are checked with their service, the genui ones
+saved as given. A rejected key is not saved
+(`Soniox rejected that key — check it and try again.`), one that could not be checked
+(offline) is. A running server picks a new key up on its next use.
 
 **Other machines.** One Voice OS (the main) can drive the sessions of another machine's
 worktrees — a VM, a second computer — over SSH. On that machine (the remote), install crew and
@@ -532,7 +639,7 @@ in `~/.crew/voiceos/machines.json`, and a running Voice OS connects within a sec
 `ssh <host> … crew voice _attach` (the alias — an older remote knows only that name) — BatchMode, so the host must be reachable with your keys and
 its host key trusted (run `ssh <host>` once). How the machine is reachable is its own business:
 LAN, a VPN, an SSH config alias. Its sessions show under their machine (`vm1:store-front/main`,
-named aloud with the machine's name), its dev servers are its own crew's, and a dropped link
+shown with the machine's name), its dev servers are its own crew's, and a dropped link
 never stops them: the main reconnects, catches up from a snapshot and says one recap line.
 `crew server machines` lists `<id>\t<name>\t<host>\t<status>` (status as the running Voice OS
 last saw it, `stopped` when it is not running). A machine is a main or a remote, never both.
@@ -544,26 +651,28 @@ folder must exist, home when none is given, `~` is home; nothing is created) and
 `crew ls chats` lists them (`chat/<id>\t<name>\t<folder>`, `--json` `[{id, dir, name, created}]`);
 `crew chat rm <id>` drops the record and never touches the folder. Voice OS lists each as `chat/<id>`
 (`vm1:chat/<id>` on a remote) beside the worktrees; the user usually makes them from Voice OS
-(Activate → New session, or by voice). `chat` is a reserved workspace name.
+(Activate → New session). `chat` is a reserved workspace name.
 
-**Discord.** Optional: while Voice OS runs, a bot of the user's own joins one voice channel of
-their Discord server and takes only one person's voice there (the server owner, or `--user`).
-The user makes the bot (Discord Developer Portal → app → Bot → copy the token) and invites it
-with View Channel, Connect and Speak; then `crew server discord setup` reads the token from stdin
-(hidden at a terminal — hand the user `pbpaste | crew server discord setup`, never put the token
-in a command line or your reply). A rejected token is not saved; an accepted one goes to
-`~/.config/crew-voiceos/discord.key` (owner-only). It then decides the server (the only one the
-bot is in, else `--guild=<id>`), the voice (the server owner, else `--user=<id>`) and the channel
-(one named `Voice OS`, else the only voice channel, else `--channel=<name|id>`), checks the bot's
-View Channel, Connect and Speak, and writes `~/.crew/voiceos/discord.json`
-(`{guild,channel,channel_name,guild_name,owner}`), which a running Voice OS watches. Each
-decision is one line (`server: Private (155…)`, `you: the server owner (226…)`, `channel:
-General (155…)`, `ready: …`); a choice it cannot make lists `<id>\t<name>` and exits 1, and a
-rerun with nothing pasted reuses the saved token. With no token at all it prints the four setup
-steps. `crew server discord status` prints `<field>\t<value>` rows — setup, token, server,
-channel, owner, then what Voice OS last reported (connected, owner_in_channel, error, at) or
-`live\tVoice OS has not reported`; `--json`: `{set_up, token, config|null, live|null}`. `crew
-server discord off` removes discord.json and the token (`removed\t<path>` per file).
+**Discord.** Optional: a bot of the user's own on their Discord server, which `crew server discord
+send` posts text and files through (below); there is no voice in Discord. The user makes the bot
+(Discord Developer Portal → app → Bot → copy the token) and invites it with View Channel, Send
+Messages and Attach Files; then `crew server discord setup` reads the token from stdin (hidden at a
+terminal — hand the user `pbpaste | crew server discord setup`, never put the token in a command
+line or your reply). A rejected token is not saved; an accepted one goes to
+`~/.config/crew-voiceos/discord.key` (owner-only). It then decides the server (the only one the bot
+is in, else `--guild=<id>`) and the channel messages go to: `--text-channel=<name|id>`, else the
+one an earlier setup on that server picked, else a text channel named `voice-os` or `crew`, else
+the first text channel as Discord lists them; a server with only voice channels gets a voice
+channel's own chat. It checks the bot's View Channel, Send Messages and Attach Files and writes
+`~/.crew/voiceos/discord.json` (`{guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}`;
+`channel` is a voice channel, recorded when there is one, whose chat `--text-channel=voice` means).
+It prints `server: Private (155…)`, `messages: #crew (1001…)`, `ready: …`; a server with nowhere
+to post, or a `--guild`/`--text-channel` it cannot find, lists `<id>\t<name>` and exits 1, and a
+rerun with nothing pasted reuses the saved token. `--user` from earlier builds is accepted and
+ignored with one note. With no token at all it prints the four setup steps. `crew server discord
+status` prints `<field>\t<value>` rows — setup, token, server, messages, and the voice channel when
+one is recorded; `--json`: `{set_up, token, config|null}`. `crew server discord off` removes
+discord.json and the token (`removed\t<path>` per file).
 
 **Posting to the user's Discord: `crew server discord send`.** Only when the user asks you to send
 something there ("send that screenshot to Discord") — never on your own. `--text=<message>` (or text
@@ -572,14 +681,14 @@ characters goes as `message.md`); every limit is checked first, so it posts whol
 and mentions never ping. It prints `sent to <where>: <link>`; `--json`: `{channel, channel_name,
 message, link, files, text_attached, is_voice_chat}`. It works the same on the main and on a remote:
 a remote stages the message under `~/.crew/discord-out/<id>/` and the main fetches it over scp and
-posts it with its token (the token never leaves the main). Messages go to the voice channel's own
-chat unless a text channel was picked: `crew server discord setup --text-channel=<name|id>` (the bot
-needs View Channel, Send Messages and Attach Files; `voice` goes back to the voice chat; a rerun
-without the flag keeps it). `crew server discord channels` lists where a message can go
+posts it with its token (the token never leaves the main). Messages go to the channel setup
+picked; `crew server discord setup --text-channel=<name|id>` moves them (the bot needs View
+Channel, Send Messages and Attach Files; `voice` is the voice channel's own chat; a rerun without
+the flag keeps it). `crew server discord channels` lists where a message can go
 (`<id>\t<name>\t<text|voice>`, marking the voice channel and the current one). A session is told
 about `send` in its orientation only when Discord is set up (on a remote, when the main says so).
 
-**Phones.** A phone opens Voice OS by a link of its own. `crew server phones add [--name=<name>]`
+**Phones.** A phone opens Chat by a link of its own. `crew server phones add [--name=<name>]`
 prints the link once (`<base>/phone/<key>`; only the key's sha256 is kept in
 `~/.crew/voiceos/phones.json`, so a lost link means rm and add again), then a line saying how it
 reaches Voice OS; `--json`: `{id, name, link, address, via}` with `via` `tailscale` (Voice OS on
@@ -590,7 +699,7 @@ this machine only). The name defaults to `Phone`, then `Phone 2`…. `crew serve
 <id>` stops that link at once. Hand the user the link — it is a sign-in; never paste it anywhere else.
 
 **Tailscale.** `crew server tailscale` checks installed, running, signed in, HTTPS certificates
-on for the tailnet, and whether crew serves Voice OS there, as `<check>\t<value>` rows with a
+on for the tailnet, and whether crew serves Chat there, as `<check>\t<value>` rows with a
 `detail` row naming what is in the way (`--json`: `{installed, running, signed_in, user, host,
 https, serving, url, detail}`). `crew server tailscale serve` refuses until all of those hold, then
 runs `tailscale serve --bg --https=443 http://127.0.0.1:<Voice OS port>`, records
@@ -617,7 +726,7 @@ another machine):
 - `crew server logs` — the log from every machine at once, merged by time, newest `--lines`
   (80) printed oldest first. Filters: `--since`/`--until` (a span back `10m`/`2h`/`3d`, a clock
   time `10:02` — one still ahead means yesterday — or an ISO time; converted to UTC where you
-  typed it), `--cat=router,kernel`, `--level=warn` (and above), `--grep` (the message and field values, any case),
+  typed it), `--cat=gateway,worker`, `--level=warn` (and above), `--grep` (the message and field values, any case),
   `--machine=`/`--exclude=` (an id, a name, or `main`). On the main it asks each remote over SSH
   in parallel (20 s each; `! asking 2 machines…` on stderr): a machine that does not answer is a
   `! vm2 (build box) unreachable: …` line on stderr and a row in `unreachable`, the others still
@@ -627,13 +736,13 @@ another machine):
   it prints its own log after `! the main is not connected; showing only this machine's logs`
   (`! restart the remote daemon with crew server remote` for a daemon from before this).
   `--json`: `{"lines":[{ts,machine,level,cat,msg,fields}],"unreachable":[{machine,name,reason}]}`.
-- `crew server debug-notes` — what the developer flagged (`n` is the note's line in
-  `debug-notes.jsonl` and survives filters); `debug-notes show <n>` prints the whole note (said,
-  the kernel's words, heard here, sessions, asks, spoken) and then the main's log within
+- `crew server debug-notes` — what the developer flagged, typed in Chat as `/debug <text>` (`n`
+  is the note's line in `debug-notes.jsonl` and survives filters); `debug-notes show <n>` prints
+  the whole note (sessions, asks; what was said and heard on notes from earlier builds) and then the main's log within
   `at ± --around` (30s), saying so when that stretch has rotated out. `--json`:
   `{"notes":[{n,at,view,text}]}` / `{"note":{…},"lines":[…]}`.
-- `crew server notes [<workspace>|--all]` — the developer's own notes (bare: the general ones; a
-  workspace any way Voice OS names it). `--json`: `{"notes":[{workspace,at,text}]}`.
+- `crew server notes [<workspace>|--all]` — the notes the developer said to earlier builds (bare:
+  the general ones; a workspace any way Voice OS named it); nothing adds to them now. `--json`: `{"notes":[{workspace,at,text}]}`.
 
 Notes and debug notes live on the main; on a remote they come through the link and fail with the
 reason (exit 1) when the main is not connected. Unknown flags are an error. Start from a debug
@@ -698,7 +807,7 @@ crew ps [--json]
 crew kill [--dry-run]
 crew config show | crew config set <key> <value> | crew config refresh
 crew debug [--tail=<n>]                                  bare: follow the log; --tail prints and returns
-crew update [--check]                                   --check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — crew update installs the latest release (v<latest>)
+crew update [--check]                                   --check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — a dev build, never offered an update (latest release v<latest>)
 crew uninstall [--purge] [--yes]
 crew help [<command>] [<subcommand>] [--json]
 ```

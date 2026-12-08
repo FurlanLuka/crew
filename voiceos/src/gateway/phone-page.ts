@@ -15,13 +15,13 @@ const INVALID_PAGE = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Voice OS</title>
+<title>Chat</title>
 <style>
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: ${BACKGROUND}; color: #e6e9ee; font: 17px/1.5 -apple-system, "Segoe UI", sans-serif; }
 p { max-width: 22rem; padding: 0 16px; text-align: center; }
 </style>
 </head>
-<body><p>This link isn't valid any more. Make a new code in Voice OS Settings → Your phone.</p></body>
+<body><p>This link isn't valid any more. Make a new code in Chat Settings → Your phone.</p></body>
 </html>
 `;
 
@@ -36,7 +36,7 @@ export const renderPhoneHead = (key: string): string => {
 		'<meta name="apple-mobile-web-app-capable" content="yes">',
 		'<meta name="mobile-web-app-capable" content="yes">',
 		'<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
-		'<meta name="apple-mobile-web-app-title" content="Voice OS">',
+		'<meta name="apple-mobile-web-app-title" content="Chat">',
 		`<meta name="theme-color" content="${BACKGROUND}">`,
 		'<link rel="apple-touch-icon" href="/icons/icon-180.png">',
 		'<script>window.__VOICEOS_PHONE__=true</script>',
@@ -59,8 +59,8 @@ export const buildManifest = (key: string) => {
 	const start = `/phone/${encodeURIComponent(key)}`;
 
 	return {
-		name: 'Voice OS',
-		short_name: 'Voice OS',
+		name: 'Chat',
+		short_name: 'Chat',
 		id: start,
 		start_url: start,
 		scope: '/',
@@ -143,7 +143,7 @@ export const createPhoneRoutes = ({
 			} catch (error) {
 				log.error('app page unavailable for phone', { id: phone.id, error: String(error) });
 
-				return new Response('Voice OS is starting. Try again in a moment.', { status: 503 });
+				return new Response('Chat is starting. Try again in a moment.', { status: 503 });
 			}
 
 			const device = deviceFromUserAgent(request.headers.get('user-agent'));

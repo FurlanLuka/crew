@@ -26,7 +26,7 @@ func newTestWorkspace(t *testing.T, name string, projects []WorkspaceProject) *R
 	for _, wp := range projects {
 		project.Add(project.Project{Name: wp.Name, Path: filepath.Join(tmp, wp.Name)})
 	}
-	ws := &Workspace{Name: name, Projects: projects}
+	ws := &Workspace{Name: name, LegacyProjects: projects}
 	if err := Save(ws); err != nil {
 		t.Fatalf("Save: %v", err)
 	}

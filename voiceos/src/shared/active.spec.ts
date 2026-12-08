@@ -8,7 +8,7 @@ import {
 	listActiveInOrder,
 	listActiveMissing,
 	listActiveRefs,
-	listHeardAsks,
+	listOpenAsks,
 	listVoiceRefsOn,
 } from './active.js';
 
@@ -34,6 +34,11 @@ describe('isActive / canRun', () => {
 		['store-front/wrk1', ['store-front/main'], false, false],
 		['vm1:store/main', ['vm1:store/main'], true, true],
 		['vm1:store/main', [], false, false],
+		// A task runs when it is started, its workstream known; never part of the active set's voice.
+		['store-front/main#3', [], false, true],
+		['vm1:store/main#2', [], false, true],
+		['store-front/main#3', ['store-front/main#3'], true, true],
+		['gone/main#1', [], false, false],
 	])('%s with the set %j → active %p, runs %p', (ref, active, isRefActive, isRunnable) => {
 		const state = withActive(active as string[]);
 
@@ -89,7 +94,7 @@ describe('listActiveMissing', () => {
 	});
 });
 
-describe('listHeardAsks', () => {
+describe('listOpenAsks', () => {
 	it("a setup session's asks are answered in Set up, never heard", () => {
 		const ask = (ref: string) => ({ id: `ask-${ref}`, ref, kind: 'permission', at: 1 });
 		const state = {
@@ -97,7 +102,7 @@ describe('listHeardAsks', () => {
 			asks: [ask('setup'), ask('store-front/main'), ask('vm1:setup')],
 		} as unknown as State;
 
-		expect(listHeardAsks(state).map((heard) => heard.ref)).toEqual(['store-front/main']);
+		expect(listOpenAsks(state).map((heard) => heard.ref)).toEqual(['store-front/main']);
 	});
 });
 

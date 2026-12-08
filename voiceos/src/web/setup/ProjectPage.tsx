@@ -1,4 +1,4 @@
-// A project on this machine: what crew recorded (install, dev servers, environment), one line per
+// A repo on this machine: what crew recorded (install, dev servers, environment), one line per
 // fact, its check, and its removal. AddProject.tsx is the form that records a new one.
 import { type ReactNode, useState } from 'react';
 import { useCrew, useCrewAction } from './api.js';
@@ -11,9 +11,10 @@ import {
 	formatAgo,
 } from './common.js';
 import { describeBindingSource } from './environment.js';
-import { describeCheckAction, describeStages, listWorkspacesOf, readCheck } from './derive.js';
+import { describeCheckAction, describeStages, readCheck } from './derive.js';
 import { readLogText } from './readers.js';
-import type { CrewCheckStatus, CrewProject, CrewWorkspace, CrewWorktree } from './types.js';
+import type { CrewCheckStatus, CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
+import { listWorkstreamsOf } from './workstreams.js';
 
 interface ProjectPageProps {
 	ctx: SetupContext;
@@ -23,7 +24,7 @@ interface ProjectPageProps {
 export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 	const projects = useCrew<CrewProject[]>(ctx.machine, { type: 'ls_projects' });
 	const worktrees = useCrew<CrewWorktree[]>(ctx.machine, { type: 'ls_worktrees' });
-	const workspaces = useCrew<CrewWorkspace[]>(ctx.machine, { type: 'ls_workspaces' });
+	const workstreams = useCrew<CrewWorkstream[]>(ctx.machine, { type: 'ls_workstreams' });
 	const action = useCrewAction(ctx.machine);
 	const [isRemoving, setIsRemoving] = useState(false);
 	const [keepClone, setKeepClone] = useState(false);
@@ -36,18 +37,18 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 	const project = projects.data?.find((candidate) => candidate.name === name);
 	const checked = readCheck(check.data, name, worktrees.data ?? []);
 	const { failure } = checked;
-	const memberOf = listWorkspacesOf(workspaces.data ?? [], name);
+	const memberOf = listWorkstreamsOf(workstreams.data ?? [], name);
 	const checkAction = describeCheckAction(checked.state);
 
 	if (projects.data && !project) {
 		return (
 			<section className="page">
-				<PageHead title={name} lead={`No project called ${name} on ${ctx.machineTitle}.`} />
+				<PageHead title={name} lead={`No repo called ${name} on ${ctx.machineTitle}.`} />
 				<div className="row-actions">
 					<button
 						type="button"
 						className="btn"
-						onClick={() => ctx.go({ page: 'board', tab: 'projects' })}
+						onClick={() => ctx.go({ page: 'board', tab: 'repos' })}
 					>
 						Back to the board
 					</button>
@@ -57,7 +58,7 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 	}
 
 	return (
-		<section className="page" aria-label={`Project ${name}`}>
+		<section className="page" aria-label={`Repo ${name}`}>
 			<PageHead
 				title={name}
 				lead={
@@ -77,11 +78,7 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 					)
 				}
 			>
-				<button
-					type="button"
-					className="btn"
-					onClick={() => ctx.go({ page: 'project-edit', name })}
-				>
+				<button type="button" className="btn" onClick={() => ctx.go({ page: 'repo-edit', name })}>
 					Edit setup
 				</button>
 				<button type="button" className="btn" onClick={() => ctx.askClaude(`In ${name}, `)}>
@@ -97,7 +94,7 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 					when={`at ${failure.stage}`}
 					steps={describeStages(failure.stage)}
 					log={failure.detail}
-					why="Nothing else changed: its worktrees keep their code, and the project stays as it was set up."
+					why="Nothing else changed: its workstreams keep their code, and the repo stays as it was set up."
 				>
 					<button
 						type="button"
@@ -110,11 +107,7 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 					>
 						Fix with Claude
 					</button>
-					<button
-						type="button"
-						className="btn"
-						onClick={() => ctx.go({ page: 'project-edit', name })}
-					>
+					<button type="button" className="btn" onClick={() => ctx.go({ page: 'repo-edit', name })}>
 						Edit setup
 					</button>
 					<button type="button" className="btn" onClick={() => ctx.go({ page: 'check', name })}>
@@ -128,9 +121,7 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 			{isLogShown && checkLog.reply && (
 				<pre className="log big">{readLogText(checkLog.data) || checkLog.reply.stderr}</pre>
 			)}
-			{project && (
-				<ProjectFacts project={project} workspaces={memberOf.map((workspace) => workspace.name)} />
-			)}
+			{project && <ProjectFacts project={project} workstreams={memberOf} />}
 			<ResultLine reply={action.last} />
 			{isRemoving ? (
 				<Confirm
@@ -142,7 +133,7 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 								{keepClone
 									? 'Its checkout stays where it is.'
 									: 'A checkout crew cloned goes to the trash; a folder you added is never moved.'}{' '}
-								crew refuses while a workspace still has it.
+								crew refuses while a workstream still has it.
 							</p>
 							<label className="check-line">
 								<input
@@ -161,15 +152,15 @@ export const ProjectPage = ({ ctx, name }: ProjectPageProps) => {
 						...(keepClone ? { keep_clone: true } : {}),
 					}}
 					machine={ctx.machine}
-					actionLabel="Remove project"
+					actionLabel="Remove repo"
 					run={action.run}
 					onCancel={() => setIsRemoving(false)}
-					onDone={() => ctx.go({ page: 'board', tab: 'projects' })}
+					onDone={() => ctx.go({ page: 'board', tab: 'repos' })}
 				/>
 			) : (
 				<div className="row-actions">
 					<button type="button" className="btn danger" onClick={() => setIsRemoving(true)}>
-						Remove project
+						Remove repo
 					</button>
 				</div>
 			)}
@@ -186,7 +177,7 @@ interface Fact {
 	isDim?: boolean;
 }
 
-const listFacts = (project: CrewProject, workspaces: string[]): Fact[] => {
+const listFacts = (project: CrewProject, workstreams: string[]): Fact[] => {
 	const servers = project.dev_servers ?? [];
 	const bindings = project.bindings ?? [];
 
@@ -257,11 +248,11 @@ const listFacts = (project: CrewProject, workspaces: string[]): Fact[] => {
 					},
 				]),
 		{
-			key: 'workspaces',
-			label: 'Workspaces',
-			value: workspaces.length ? workspaces.join(', ') : 'none',
-			title: workspaces.join(', ') || 'none',
-			isDim: !workspaces.length,
+			key: 'workstreams',
+			label: 'Workstreams',
+			value: workstreams.length ? workstreams.join(', ') : 'none',
+			title: workstreams.join(', ') || 'none',
+			isDim: !workstreams.length,
 		},
 		{
 			key: 'source',
@@ -278,7 +269,13 @@ const listFacts = (project: CrewProject, workspaces: string[]): Fact[] => {
 
 // What crew recorded, one line per fact (one per dev server, one per binding): long values end in
 // an ellipsis, the whole value in the tooltip.
-const ProjectFacts = ({ project, workspaces }: { project: CrewProject; workspaces: string[] }) => (
+const ProjectFacts = ({
+	project,
+	workstreams,
+}: {
+	project: CrewProject;
+	workstreams: string[];
+}) => (
 	<div className="matrix-wrap">
 		<table className="matrix facts-table" aria-label="What crew recorded">
 			<colgroup>
@@ -286,7 +283,7 @@ const ProjectFacts = ({ project, workspaces }: { project: CrewProject; workspace
 				<col />
 			</colgroup>
 			<tbody>
-				{listFacts(project, workspaces).map((fact) => (
+				{listFacts(project, workstreams).map((fact) => (
 					<tr key={fact.key} data-fact={fact.key}>
 						<th scope="row">{fact.label}</th>
 						<td title={fact.title} className={fact.isDim ? 'c-dim' : undefined}>

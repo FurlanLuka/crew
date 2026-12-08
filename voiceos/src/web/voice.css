@@ -10,7 +10,7 @@
 	font-family: var(--sys);
 }
 
-/* The top bar: brand, Active, the active sessions' tabs, "+"; Discord, usage and the gear. */
+/* The top bar: brand, Active, the active sessions' tabs, "+"; usage and the gear. */
 .vo-top {
 	display: flex;
 	align-items: center;
@@ -246,16 +246,6 @@
 	font: 11.5px var(--mono);
 	color: var(--label-3);
 }
-.vo-discord {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-	padding: 5px 10px;
-	border-radius: 9px;
-	background: rgba(95, 191, 127, 0.12);
-	color: #fff;
-	font-size: 12.5px;
-}
 .vo-gear {
 	width: 30px;
 	height: 30px;
@@ -273,7 +263,7 @@
 	gap: 8px;
 }
 
-/* Groups: each in its own colour, kept clear of the status dots' green, amber and red. */
+/* Group and avatar colours, kept clear of the status dots' green, amber and red. */
 [data-color="blue"] {
 	--g: #6f9cff;
 }
@@ -527,34 +517,13 @@
 	font: 600 18px var(--sys);
 }
 
-/* Active: one full-width row per session, every row with its own status. */
-.vo-view > .box,
-.vo-list {
+/* A view's boxed list, inset from the page's edges. */
+.vo-view > .box {
 	margin: 16px 24px;
 	border-radius: 12px;
 	overflow: hidden;
 	background: transparent;
 	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
-}
-.vo-row {
-	grid-template-columns: 10px 240px minmax(0, 1fr) 150px;
-	gap: 14px;
-}
-.vo-row .topic {
-	font: 600 14px var(--sys);
-}
-.vo-row .sub .m {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.vo-row > .sub + .sub .m {
-	font: 13px var(--sys);
-	color: var(--label-2);
-}
-.vo-row > .chip,
-.vo-row > .btn {
-	justify-self: end;
 }
 .vo-empty {
 	margin: 24px;
@@ -619,7 +588,6 @@
 	display: grid;
 	gap: 22px;
 }
-.vo-home-main .vo-list,
 .vo-home-main .vo-empty {
 	margin: 0;
 }
@@ -669,88 +637,6 @@
 .vo-machine-counts {
 	font-size: 13px;
 	color: var(--label-2);
-}
-.vo-say {
-	display: grid;
-	gap: 6px;
-	padding: 16px 18px;
-	border-radius: 14px;
-	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-}
-.vo-say p {
-	margin: 0;
-	color: var(--label);
-}
-.vo-row.waiting {
-	background: var(--crit-fill);
-}
-.vo-row.waiting .topic {
-	color: var(--crit-text);
-}
-.vo-answer {
-	pointer-events: none;
-}
-/* Home with groups: one list per group, always open, its name and ring in the group's colour. */
-.vo-hgroup {
-	display: grid;
-	gap: 8px;
-	min-width: 0;
-}
-.vo-hgroup-head {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-	padding: 0 4px;
-	border: 0;
-	background: none;
-	color: var(--label);
-	text-align: left;
-	font: inherit;
-}
-.vo-hgroup-head b {
-	font: 650 15px var(--sys);
-	color: color-mix(in srgb, var(--g) 75%, #fff);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.vo-hgroup.plain .vo-hgroup-head b {
-	color: var(--label-2);
-}
-.vo-hgroup-swatch {
-	flex: none;
-	width: 10px;
-	height: 10px;
-	border-radius: 3px;
-	background: var(--g);
-}
-.vo-hgroup-count {
-	flex: none;
-	font-size: 13px;
-	color: var(--label-3);
-}
-.vo-hgroup-count.alarm {
-	color: var(--crit-text);
-}
-.vo-hgroup-open {
-	flex: none;
-	margin-left: auto;
-	padding: 3px 10px;
-	border-radius: 12px;
-	font-size: 12.5px;
-	color: color-mix(in srgb, var(--g) 70%, #fff);
-	background: color-mix(in srgb, var(--g) 14%, transparent);
-}
-.vo-hgroup-head:hover .vo-hgroup-open {
-	background: color-mix(in srgb, var(--g) 24%, transparent);
-}
-.vo-hgroup[data-color] .vo-list {
-	background: color-mix(in srgb, var(--g) 5%, transparent);
-	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 32%, transparent);
-}
-.vo-hgroup[data-color] .box-row + .box-row {
-	box-shadow: inset 0 1px 0 color-mix(in srgb, var(--g) 16%, transparent);
 }
 
 /* A machine's page: which machine, what it is, then its plain sessions and worktrees. */
@@ -915,6 +801,10 @@
 	gap: 12px;
 	scroll-margin-top: 24px;
 }
+/* A section focused by its address (#vs-keys) is where the keyboard starts, not a control to ring. */
+.vs-sec:focus {
+	outline: none;
+}
 .vs-sec h2 {
 	margin: 0;
 	font: 650 18px var(--sys);
@@ -935,35 +825,6 @@
 }
 .vs-sec .box .box-row + .box-row {
 	box-shadow: inset 0 1px 0 var(--sep);
-}
-.vs-modes {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 10px;
-}
-.vs-mode {
-	display: grid;
-	gap: 4px;
-	padding: 14px;
-	border: 0;
-	border-radius: 12px;
-	background: var(--elev-1);
-	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-	color: var(--label);
-	text-align: left;
-	font: 14px var(--sys);
-}
-.vs-mode span {
-	color: var(--label-2);
-	font-size: 12.5px;
-	line-height: 1.4;
-}
-.vs-mode:hover {
-	background: var(--elev-2);
-}
-.vs-mode[aria-pressed="true"] {
-	background: var(--elev-2);
-	box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6);
 }
 .vs-note {
 	margin: 0;
@@ -993,12 +854,6 @@
 }
 
 /* A session: the header, its state row, then the stream beside the panels. */
-.vo-split {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) 360px;
-	align-items: stretch;
-	min-height: 100%;
-}
 .vo-stream {
 	display: grid;
 	/* One column the stream's own width: an auto column grew to the widest line (a long path, a
@@ -1010,6 +865,8 @@
 	padding: 18px 24px;
 	font: 14.5px / 1.5 var(--sys);
 	color: #d8dee9;
+	/* useStickToBottom keeps it at its end: the browser's own anchoring moved it up mid-burst. */
+	overflow-anchor: none;
 }
 .line {
 	white-space: pre-wrap;
@@ -1237,27 +1094,41 @@
 	color: var(--label-3);
 	font-size: 12.5px;
 }
-.subagent .lock-icon {
-	color: var(--amber);
-	vertical-align: -1px;
-	margin-right: 2px;
-}
+/* The block itself is no scroll container: one has no automatic minimum height, so a stream that
+   scrolls would squeeze its row and cut lines in half. Its lines scroll sideways inside it. */
 .diff {
 	margin: 4px 0;
 	border-radius: 4px;
 	background: #07090b;
 	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
-	overflow-x: auto;
+	overflow: clip;
 	font: 12.5px / 1.5 var(--mono);
 }
-.diff div {
+.diff-lines {
+	overflow-x: auto;
+}
+.diff-lines div {
 	padding: 0 12px;
 	white-space: pre;
 }
-.diff .h {
+.diff-lines .h {
 	padding: 6px 12px;
 	color: var(--label-3);
 	box-shadow: inset 0 -1px 0 var(--sep);
+}
+.diff .diff-more {
+	position: sticky;
+	left: 0;
+	display: block;
+	padding: 5px 12px 6px;
+	border: 0;
+	background: none;
+	color: var(--label-3);
+	font: 12px var(--sys);
+	cursor: pointer;
+}
+.diff .diff-more:hover {
+	color: var(--label);
 }
 .diff .add {
 	background: rgba(95, 191, 127, 0.1);
@@ -1329,7 +1200,7 @@
 	border-radius: 3px;
 	background: var(--fill);
 }
-/* :where keeps the bar as light as the voice bar's .wave i and .dictation-clock i. */
+/* :where keeps the bar as light as the bar's .dictation-clock i. */
 .bar:where(.indeterminate) i {
 	display: block;
 	width: 35%;
@@ -1367,17 +1238,6 @@
 	padding: 16px 20px;
 	border-bottom: 1px solid var(--hair);
 	font-size: 13px;
-}
-.vo-panel .kv {
-	display: flex;
-	justify-content: space-between;
-	gap: 10px;
-	min-width: 0;
-	color: var(--label-2);
-}
-.vo-panel .kv b {
-	color: #fff;
-	font-weight: 500;
 }
 .vo-panel p {
 	margin: 0;
@@ -1442,53 +1302,7 @@
 	background: rgba(255, 255, 255, 0.08);
 	color: #fff;
 }
-/* Each entry is plain rows like the other panels': no class here may share a name with Set up's
-   (its .reply is the chat's floating composer). */
-.voice-log .entry {
-	display: grid;
-	gap: 2px;
-}
-.voice-log .entry.old {
-	opacity: 0.5;
-}
-.voice-log .row {
-	align-items: baseline;
-}
-.voice-log .said {
-	color: #fff;
-}
-.voice-log .row.c-dim {
-	color: var(--label-3);
-}
-.voice-log .row.c-crit {
-	color: var(--crit-text);
-}
-.elsewhere-row {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	gap: 2px 8px;
-	padding: 4px 0;
-	border: 0;
-	background: none;
-	text-align: left;
-	font-size: 12.5px;
-}
-.elsewhere-row .c-dim {
-	grid-column: 1 / -1;
-}
-.notes-toggle {
-	padding: 0;
-	border: 0;
-	background: none;
-	text-align: left;
-}
-.note,
 .subagent .row {
-	font-size: 12.5px;
-}
-.doc-row {
-	color: #fff;
-	text-decoration: none;
 	font-size: 12.5px;
 }
 
@@ -1644,7 +1458,6 @@
 }
 .sh-cmd,
 .sh-fields,
-.sh-task,
 .sh-plan {
 	margin: 0;
 	padding: 11px 14px;
@@ -1686,12 +1499,6 @@
 .sh-fields dd {
 	margin: 0;
 	color: #fff;
-	overflow-wrap: anywhere;
-}
-.sh-task {
-	color: #fff;
-	font-size: 14px;
-	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 .sh-quote {
@@ -1770,10 +1577,6 @@
 	color: var(--label-3);
 	font-size: 13px;
 }
-.sh-option .w {
-	color: var(--label-4);
-	font: 11.5px var(--mono);
-}
 .sh-option.else .k,
 .sh-option.else:hover .k {
 	background: transparent;
@@ -1788,11 +1591,6 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
-}
-.sh-say {
-	margin-right: auto;
-	color: var(--label-3);
-	font-size: 12.5px;
 }
 .sh-btns {
 	display: flex;
@@ -1871,7 +1669,7 @@
 	margin-left: auto;
 }
 
-/* The voice bar: a prompt, a moment, the spoken line, then the composer (the queue folded into it). */
+/* The bar: what the session on screen waits on, then the box with its mic (the queue folded into it). */
 .vo-bar {
 	display: grid;
 	/* One column, never wider than the screen: a long command or caption wraps instead. */
@@ -1880,27 +1678,6 @@
 	background: #0f1215;
 	box-shadow: inset 0 1px 0 var(--hair);
 	min-width: 0;
-}
-.vo-offer {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 12px;
-	padding: 10px 24px;
-	background: rgba(255, 255, 255, 0.04);
-	box-shadow: inset 0 -1px 0 var(--hair);
-}
-.vo-offer p {
-	margin: 0;
-	font-size: 14px;
-	color: #fff;
-}
-.vo-offer .say {
-	font: 12px var(--mono);
-	color: var(--label-3);
-}
-.vo-offer .row-actions {
-	margin-left: auto;
 }
 .queue {
 	display: grid;
@@ -1975,106 +1752,11 @@
 	flex: 1 1 180px;
 	color: #fff;
 }
-/* What Voice OS last said, as a quiet caption over the box. */
-.vo-spoken {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-	padding: 10px 24px 0;
-}
-.vo-spoken .wave-icon {
-	flex: none;
-	color: var(--label-3);
-}
-.vo-spoken .who {
-	flex: none;
-	color: var(--label-3);
-	font: 600 11px var(--mono);
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-}
-.vo-spoken p {
-	display: -webkit-box;
-	min-width: 0;
-	margin: 0;
-	overflow: hidden;
-	color: var(--label-2);
-	font-size: 13.5px;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-}
 .vo-composer {
 	display: flex;
 	align-items: center;
 	gap: 10px;
 	padding: 12px 24px;
-}
-.vo-mic {
-	display: grid;
-	place-items: center;
-	flex: none;
-	width: 40px;
-	height: 40px;
-	border: 0;
-	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.08);
-	color: #fff;
-	box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.04);
-	transition:
-		box-shadow 0.15s ease,
-		background 0.15s ease;
-}
-.vo-mic:hover {
-	background: rgba(255, 255, 255, 0.13);
-}
-.vo-mic.live {
-	background: rgba(95, 191, 127, 0.18);
-	box-shadow: 0 0 0 4px rgba(95, 191, 127, 0.18);
-}
-.vo-mic.dictating {
-	background: rgba(240, 160, 44, 0.18);
-	box-shadow: 0 0 0 4px rgba(240, 160, 44, 0.18);
-}
-.vo-mic.off {
-	opacity: 0.5;
-}
-.vo-mic.discord {
-	width: auto;
-	padding: 0 10px;
-	border-radius: 10px;
-	background: var(--good-fill);
-	color: var(--good);
-	box-shadow: none;
-	font: 600 12px var(--sys);
-	cursor: default;
-}
-.vo-mic.discord.off {
-	background: rgba(224, 108, 95, 0.14);
-	color: var(--crit-text);
-}
-.wave {
-	display: flex;
-	align-items: center;
-	gap: 3px;
-	height: 20px;
-}
-.wave i {
-	display: block;
-	width: 3px;
-	height: 4px;
-	border-radius: 2px;
-	background: var(--good);
-	animation: pulse 1.05s ease-in-out infinite;
-}
-/* :where keeps it as light as .dictation-clock i after it. */
-:where(.vo-mic.dictating) .wave i {
-	background: var(--amber);
-}
-@keyframes pulse {
-	50% {
-		height: 18px;
-	}
 }
 .vo-field {
 	flex: 1;
@@ -2092,8 +1774,13 @@
 		inset 0 0 0 1px rgba(255, 255, 255, 0.3),
 		0 0 0 3px rgba(255, 255, 255, 0.06);
 }
-.vo-field.alarm {
-	box-shadow: inset 0 0 0 1px rgba(224, 108, 95, 0.45);
+.vo .sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
 }
 .vo-field.dictating {
 	box-shadow: inset 0 0 0 1px rgba(240, 160, 44, 0.45);
@@ -2121,33 +1808,33 @@
 .vo-field textarea::placeholder {
 	color: var(--label-3);
 }
-.vo-field.discord textarea::placeholder {
+/* The box's mic: quiet until pressed; a dictation's controls take its place. */
+.composer-mic {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--fill);
 	color: var(--label-2);
+}
+.composer-mic:hover:not(:disabled) {
+	background: var(--fill-hover);
+	color: #fff;
+}
+.composer-mic:disabled,
+.composer-mic.off {
+	opacity: 0.4;
+	cursor: default;
 }
 .composer-side {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	flex: none;
-}
-.vo-route {
-	max-width: 260px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	padding: 3px 10px;
-	border-radius: 9px;
-	background: var(--fill);
-	color: var(--label-2);
-	font: 12px var(--mono);
-	white-space: nowrap;
-}
-.vo-route.kernel {
-	color: var(--amber);
-	background: var(--amber-fill);
-}
-.vo-route.alarm {
-	color: var(--crit-text);
-	background: rgba(224, 108, 95, 0.14);
 }
 /* The session's permission mode, left of the box. Skip is the one that runs unchecked: it stands out. */
 .skip-badge {
@@ -2263,6 +1950,19 @@
 	font-size: 12px;
 	white-space: nowrap;
 }
+/* Why the words wait in the box: a session to open, or an ask to answer with its buttons. */
+.composer-hint {
+	color: var(--label-2);
+	font-size: 12px;
+	white-space: nowrap;
+}
+/* The server could not run the dictation: what went wrong, beside the box. */
+.dictation-error {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: normal;
+}
 .btn.armed {
 	color: var(--crit-text);
 	background: rgba(224, 108, 95, 0.14);
@@ -2288,128 +1988,10 @@
 	}
 }
 
-/* The listening mode: a menu at the right of the voice bar, opening upwards. */
-.mode-wrap {
-	position: relative;
-	flex: none;
-}
-.vo-mode {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-	padding: 6px 4px;
-	border: 0;
-	background: none;
-	color: var(--label-2);
-	font: 12.5px var(--sys);
-	white-space: nowrap;
-}
-.vo-mode:hover,
-.vo-mode[aria-expanded="true"] {
-	color: #fff;
-}
-.mode-dot {
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	background: var(--label-3);
-}
-.vo-mode.on .mode-dot {
-	background: var(--good);
-}
-.vo-mode.awake .mode-dot {
-	background: var(--amber);
-}
-.vo-mode.ignored .mode-dot {
-	box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
-}
-.vo-mode.off .mode-dot {
-	background: var(--crit);
-}
-.mode-menu {
-	position: absolute;
-	right: 0;
-	bottom: calc(100% + 10px);
-	z-index: 40;
-	width: 330px;
-	padding: 6px;
-	border-radius: 14px;
-	background: var(--menu);
-	-webkit-backdrop-filter: blur(24px) saturate(1.4);
-	backdrop-filter: blur(24px) saturate(1.4);
-	box-shadow:
-		inset 0 0 0 1px rgba(255, 255, 255, 0.09),
-		0 16px 40px rgba(0, 0, 0, 0.55);
-}
-.mode-menu-title {
-	padding: 6px 10px;
-	color: var(--label-3);
-	font: 600 10.5px var(--mono);
-	letter-spacing: 0.1em;
-	text-transform: uppercase;
-}
-.mode-item {
-	display: grid;
-	grid-template-columns: 28px minmax(0, 1fr) 14px;
-	gap: 10px;
-	align-items: center;
-	width: 100%;
-	padding: 8px 10px;
-	border: 0;
-	border-radius: 9px;
-	background: none;
-	text-align: left;
-}
-.mode-item:hover,
-.mode-item:focus-visible {
-	background: var(--fill-hover);
-	outline: none;
-}
-.mode-tile {
-	display: grid;
-	place-items: center;
-	width: 28px;
-	height: 28px;
-	border-radius: 8px;
-	background: var(--fill);
-	color: var(--label-2);
-}
-.mode-item[aria-checked="true"] .mode-tile {
-	background: #fff;
-	color: #000;
-}
-.mode-text {
-	display: grid;
-	gap: 1px;
-}
-.mode-name {
-	font-size: 13.5px;
-	color: #fff;
-}
-.mode-desc {
-	font-size: 12px;
-	line-height: 1.4;
-	color: var(--label-3);
-}
-.mode-check {
-	color: #fff;
-}
-
-/* Before you talk: the mic and the keys, over Voice OS. */
-.vo-first {
-	position: fixed;
-	inset: 0;
-	z-index: 30;
-	display: grid;
-	place-items: center;
-	padding: 16px;
-}
-/* A card over Voice OS, on a dimmed page: Before you talk, a sub-agent's transcript. */
-.vo-first,
+/* A card over Voice OS, on a dimmed page: a sub-agent's transcript. */
 .sd::backdrop {
 	background: rgba(0, 0, 0, 0.72);
 }
-.vf-card,
 .sd {
 	border-radius: 18px;
 	background: #15181c;
@@ -2417,49 +1999,8 @@
 		inset 0 0 0 1px rgba(255, 255, 255, 0.08),
 		0 30px 80px rgba(0, 0, 0, 0.6);
 }
-.vf-card {
-	width: min(480px, 100%);
-	display: grid;
-	gap: 16px;
-	padding: 24px;
-}
-.vf-card h1 {
-	font-size: 22px;
-}
-.vf-rows {
-	display: grid;
-	gap: 14px;
-}
-.vf-mic {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-}
-.vf-mic .sub {
-	display: grid;
-	gap: 2px;
-}
-.vo-first .field {
-	display: grid;
-	gap: 6px;
-}
-.vo-first .field > span {
-	font: 600 11px var(--mono);
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-	color: var(--label-3);
-}
-.vo-first .field small {
-	color: var(--label-3);
-	font-size: 12.5px;
-}
-.vo-first .field small.bad {
-	color: var(--crit-text);
-}
 /* A key field, in Settings and here: one look. */
-.key-form input,
-.vo-first .field input {
+.key-form input {
 	flex: 1 1 220px;
 	min-width: 0;
 	padding: 8px 12px;
@@ -2470,12 +2011,9 @@
 	color: #fff;
 	font: 13px var(--mono);
 }
-.vo-first .field input.bad {
-	box-shadow: inset 0 0 0 1px rgba(224, 108, 95, 0.6);
-}
 
 @media (min-width: 861px) {
-	/* In a session only the history scrolls; the header, the panels and the voice bar stay put. */
+	/* In a session only the history scrolls; the header, the panels and the bar stay put. */
 	.vo-main.in-session {
 		overflow: hidden;
 		display: grid;
@@ -2489,13 +2027,6 @@
 		min-height: 0;
 		grid-template-rows: auto auto minmax(0, 1fr);
 		grid-row: -2;
-	}
-	/* The last row by line, not by count: with no state row the split would take its auto row and
-	   end where its taller column does. */
-	.vo-session .vo-split {
-		grid-row: -2;
-		min-height: 0;
-		height: 100%;
 	}
 	.vo-session .vo-stream {
 		min-height: 0;
@@ -2520,24 +2051,14 @@
 
 /* Phone: one column, the page scrolls, every bar stays inside the screen. */
 @media (max-width: 860px) {
-	/* The header itself opens the group: the pill would cut the name short. */
-	.vo-hgroup-open {
-		display: none;
-	}
 	.vo-top {
 		padding-left: 14px;
 		padding-right: 8px;
 	}
 	.vo-usage,
-	.vo-discord,
-	.vo-route,
 	.ctx-wrap,
-	.model-wrap,
-	.mode-wrap {
+	.model-wrap {
 		display: none;
-	}
-	.vo-split {
-		grid-template-columns: minmax(0, 1fr);
 	}
 	.vo-stream {
 		padding: 16px;
@@ -2554,15 +2075,12 @@
 		width: 100%;
 	}
 	.vs-state,
-	.vo-offer,
-	.vo-spoken,
 	.vo-composer,
 	.conn.inline,
 	.vo-notice {
 		padding-left: 16px;
 		padding-right: 16px;
 	}
-	.vo-offer .row-actions,
 	.vs-state .row-actions {
 		margin-left: 0;
 	}
@@ -2572,31 +2090,8 @@
 		padding-right: 16px;
 	}
 	.vo-view > .box,
-	.vo-list,
 	.vo-empty {
 		margin-inline: 16px;
-	}
-	.vo-row {
-		grid-template-columns: 10px minmax(0, 1fr) auto;
-		row-gap: 6px;
-	}
-	.vo-row > .dot,
-	.vo-row > .chip {
-		grid-row: 1;
-	}
-	.vo-row > .chip {
-		grid-column: 3;
-	}
-	.vo-row > .dot + .sub {
-		grid-row: 1;
-		grid-column: 2;
-	}
-	.vo-row > .sub + .sub {
-		grid-column: 2 / 4;
-		grid-row: 2;
-	}
-	.vo-row .sub .m {
-		white-space: normal;
 	}
 	.box-row .row-actions {
 		flex-wrap: wrap;
@@ -2605,13 +2100,9 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.caret,
-	.wave i,
 	.dictation-clock i,
 	.bar:where(.indeterminate) i {
 		animation: none;
-	}
-	.wave i {
-		height: 11px;
 	}
 	.bar:where(.indeterminate) i {
 		width: 100%;
@@ -2619,10 +2110,8 @@
 	}
 }
 
-/* A sub-agent's transcript: its card in the panel and its Agent call's row open it, as a card over
-   Voice OS like Before you talk. It fills in while the sub-agent runs; once it ends on text, that text
+/* A sub-agent's transcript: its Agent call's row opens it, as a card over Voice OS. It fills in while the sub-agent runs; once it ends on text, that text
    is its report. */
-button.subagent,
 button.line.opens {
 	display: block;
 	width: 100%;
@@ -2632,19 +2121,10 @@ button.line.opens {
 	text-align: left;
 	cursor: pointer;
 }
-button.subagent {
-	margin: 0 -6px;
-	padding: 4px 6px;
-	border-radius: 8px;
-	color: inherit;
-	font: inherit;
-}
-button.subagent:hover,
 button.line.opens:hover {
 	background: var(--fill);
 	color: var(--label);
 }
-button.subagent:focus-visible,
 button.line.opens:focus-visible {
 	outline: 1px solid var(--focus);
 	outline-offset: 2px;
@@ -2731,46 +2211,6 @@ button.line.opens:hover .opens-hint {
 .dl-tabs {
 	justify-self: start;
 	margin-top: 8px;
-}
-
-/* Voice off and on: the word "voice", struck through while it is off. */
-.vo-voice {
-	position: relative;
-	padding: 5px 9px;
-	border: 0;
-	border-radius: 9px;
-	background: none;
-	color: var(--label-2);
-	font: 600 12px var(--sys);
-	letter-spacing: 0.02em;
-}
-.vo-voice:hover {
-	background: var(--fill);
-	color: #fff;
-}
-.vo-voice-word {
-	position: relative;
-}
-.vo-voice.off .vo-voice-word::after {
-	content: "";
-	position: absolute;
-	left: -2px;
-	right: -2px;
-	top: 52%;
-	height: 1.5px;
-	border-radius: 1px;
-	background: currentColor;
-}
-.vo-voice.off {
-	color: var(--label-3);
-}
-/* Where the mic sits while voice is off. */
-.vo-voice.vo-mic {
-	width: auto;
-	padding: 0 12px;
-	border-radius: 10px;
-	box-shadow: none;
-	color: var(--label-2);
 }
 
 /* The New session dialog: a modal over the page. */
@@ -2916,9 +2356,6 @@ button.line.opens:hover .opens-hint {
 	.vs-nav h1 {
 		width: 100%;
 	}
-	.vs-modes {
-		grid-template-columns: minmax(0, 1fr);
-	}
 	.nsd-actions {
 		flex-wrap: wrap;
 	}
@@ -2929,7 +2366,7 @@ button.line.opens:hover .opens-hint {
 	}
 }
 
-/* Attached files: chips waiting above the box (the voice bar's and Set up's chat), and the ones a sent
+/* Attached files: chips waiting above the box (the bar's and Set up's chat), and the ones a sent
    line carried, under it in the stream. */
 .att-row {
 	display: flex;
@@ -3009,7 +2446,7 @@ button.line.opens:hover .opens-hint {
 	flex: none;
 }
 
-/* The "/" menu, above the box it belongs to (the voice bar's or Set up's chat). */
+/* The "/" menu, above the box it belongs to (the bar's or Set up's chat). */
 .vo-field.composer,
 .reply {
 	position: relative;
@@ -3168,9 +2605,6 @@ button.line.opens:hover .opens-hint {
 		display: block;
 		margin: 2px 0 0;
 	}
-	.sh-say {
-		flex-basis: 100%;
-	}
 	.sh-btns {
 		flex: 1 1 100%;
 	}
@@ -3184,9 +2618,6 @@ button.line.opens:hover .opens-hint {
 	.sh-option .l span {
 		display: block;
 		margin: 2px 0 0;
-	}
-	.sh-option .w {
-		display: none;
 	}
 	.sh-own {
 		flex-wrap: wrap;
@@ -3204,9 +2635,6 @@ button.line.opens:hover .opens-hint {
 	}
 	.sh-plan {
 		max-height: 150px;
-	}
-	.vo-spoken {
-		padding: 8px 16px 0;
 	}
 }
 
@@ -3383,54 +2811,4 @@ button.line.opens:hover .opens-hint {
 		grid-column: 2;
 		justify-self: start;
 	}
-}
-
-/* Another screen is the main one: this one steps aside, over everything, until "Use here". */
-.vo-elsewhere {
-	position: fixed;
-	inset: 0;
-	z-index: 90;
-	display: grid;
-	place-items: center;
-	padding: 24px 16px;
-	background:
-		radial-gradient(600px 400px at 20% -10%, rgba(255, 255, 255, 0.06), transparent 60%),
-		rgba(11, 13, 16, 0.97);
-	-webkit-backdrop-filter: blur(18px);
-	backdrop-filter: blur(18px);
-}
-.vo-elsewhere-card {
-	display: grid;
-	gap: 18px;
-	justify-items: start;
-	width: min(440px, 100%);
-}
-.vo-elsewhere-card .wm {
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-	font: 700 20px var(--sys);
-	color: #fff;
-}
-.vo-elsewhere-card .wm span {
-	font: 10.5px var(--mono);
-	letter-spacing: 0.14em;
-	text-transform: uppercase;
-	color: var(--label-3);
-}
-.vo-elsewhere-card h1 {
-	margin: 0;
-	font: 650 28px / 1.15 var(--sys);
-	letter-spacing: -0.02em;
-	color: #fff;
-}
-.vo-elsewhere-card p {
-	margin: 0;
-	color: var(--label-2);
-	font-size: 15px;
-	line-height: 1.45;
-}
-.vo-elsewhere-card .btn {
-	min-height: 48px;
-	padding: 0 28px;
 }

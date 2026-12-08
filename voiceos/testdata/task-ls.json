@@ -1,0 +1,67 @@
+[
+  {
+    "ref": "store-front/main#3",
+    "id": "a1b2c3",
+    "n": 3,
+    "title": "Fix the cart total",
+    "body": "The total ignores the discount.",
+    "status": "working",
+    "summary": "found it, writing the test",
+    "facts": [
+      {
+        "label": "PR",
+        "value": "#412"
+      }
+    ],
+    "budget": {
+      "limit": 5,
+      "spent": 1.25,
+      "run": 0.4
+    },
+    "rounds": {
+      "count": 2
+    },
+    "scratch": {
+      "path": "/Users/dev/.crew/tasks/scratch/a1b2c3",
+      "branch": "task/a1b2c3",
+      "repos": [
+        "store-api",
+        "store-front"
+      ],
+      "bases": {
+        "store-api": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+        "store-front": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "session": "4f1c",
+    "run": {
+      "id": "9e8d7c",
+      "owner": 4242,
+      "started": "2026-10-02T09:30:00Z"
+    },
+    "fork_main": true,
+    "from": "checkout-api/main",
+    "handed": "2026-10-02T10:30:00Z",
+    "created": "2026-10-02T09:30:00Z",
+    "updated": "2026-10-02T09:30:00Z",
+    "hand_text": "Task store-front/main#3 hands its work over: Fix the cart total\nStatus: Working — found it, writing the test\nPR: #412\nBranch task/a1b2c3 in store-api, store-front — merge it into this checkout, or review it first.\n"
+  },
+  {
+    "ref": "checkout-api/main#1",
+    "id": "d4e5f6",
+    "n": 1,
+    "title": "store-front/main#2: Check the logs",
+    "status": "done",
+    "summary": "no errors since the deploy",
+    "budget": {
+      "spent": 0
+    },
+    "rounds": {
+      "count": 0
+    },
+    "about": "store-front/main#2",
+    "created": "2026-10-02T11:30:00Z",
+    "updated": "2026-10-02T11:30:00Z",
+    "closed": "2026-10-02T11:30:00Z"
+  }
+]

@@ -1,0 +1,398 @@
+/* The Voice OS tab's generative-ui pieces, matched to the design boards: a confirmation waiting for
+   a yes, a pane that could not refresh, the last request above the box, task cards and the say-hint
+   in a session, the model and mode chips, voice's states, the toasts, and the phone's sheet. */
+
+.os-top .os-grow {
+	margin-right: auto;
+}
+.os-confirm {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 26px;
+	border-bottom: 1px solid var(--sep);
+	font-size: 13px;
+	background: var(--amber-fill);
+	color: var(--amber);
+}
+.os-confirm span {
+	flex: 1;
+}
+.os-pane {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	min-height: 0;
+}
+.os-pane.is-main {
+	flex: 1;
+}
+.os-pane.is-side {
+	flex: none;
+}
+.os-stale {
+	padding: 6px 12px;
+	border-radius: 10px;
+	background: var(--amber-fill);
+	color: var(--amber);
+	font-size: 12px;
+}
+.os-nokey {
+	padding: 40px 24px;
+	max-width: 640px;
+	margin: 0 auto;
+}
+
+.os-phone .os-confirm {
+	padding: 8px 16px;
+}
+/* A toast's Open and Undo take clicks; the stack around them lets clicks through. */
+.os-toast button {
+	pointer-events: auto;
+}
+
+/* The board's details: the last request above the box, a task card in the stream, the words an ask
+   answers to, Deny as a red pill, the model and mode chips, the context share, and voice's states. */
+.os-turn {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0 4px;
+	font-size: 13px;
+	color: rgba(235, 240, 245, 0.66);
+	animation: os-toast-in 0.45s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.os-via {
+	padding: 1px 6px;
+	border-radius: 5px;
+	background: rgba(255, 255, 255, 0.08);
+	color: rgba(235, 240, 245, 0.7);
+	font-size: 10.5px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+.os-via.said {
+	background: rgba(95, 191, 127, 0.16);
+	color: #7fd69c;
+}
+.os-heard {
+	color: #fff;
+}
+/* One or two lines at most: a long request or reply ends in an ellipsis, never pushes the stream. */
+.os-turn-text {
+	flex: 1;
+	min-width: 0;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	line-height: 1.45;
+}
+/* Words still being heard: dimmer than words taken, behind a pulsing dot. */
+.os-turn.is-listening .os-heard {
+	color: rgba(235, 240, 245, 0.62);
+}
+.os-turn-dot {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-right: 8px;
+	vertical-align: 1px;
+	border-radius: 50%;
+	background: #7fd69c;
+	animation: os-dictation-pulse 1.4s ease-in-out infinite;
+}
+.os-thinking {
+	color: rgba(235, 240, 245, 0.45);
+}
+.os .task-card {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: min(460px, 100%);
+	margin: 6px 0;
+	padding: 10px 12px;
+	border: 0;
+	border-radius: 12px;
+	background: rgba(255, 255, 255, 0.035);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+/* The board's card is its own stream line, 10px under the words; here it shares their item. */
+.os .stream-item > .line + .task-card {
+	margin-top: 8px;
+}
+.os .task-card:hover {
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+.task-card-text {
+	flex: 1;
+	min-width: 0;
+}
+.task-card-text b {
+	display: block;
+	font-size: 13.5px;
+	color: #fff;
+}
+.task-card-text small {
+	font-size: 12px;
+	color: rgba(235, 240, 245, 0.6);
+}
+.task-card-open {
+	font-size: 12px;
+	color: rgba(235, 240, 245, 0.5);
+}
+.sh-say {
+	margin-right: auto;
+	color: rgba(235, 240, 245, 0.5);
+	font-size: 12.5px;
+}
+.os .sh-foot .sh-btns {
+	margin-left: 0;
+}
+/* The board's sheet buttons are its plain pills, not the page's squarer sheet buttons. */
+.os .sheet .btn:not(.sh-x) {
+	min-height: 30px;
+	border-radius: 18px;
+	font-size: 13px;
+}
+.os .sheet .btn code {
+	font-size: 12px;
+}
+.os .sh-option .l b {
+	font-weight: 700;
+}
+.os .btw {
+	max-width: 784px;
+}
+.os .btn.deny {
+	background: rgba(255, 255, 255, 0.08);
+	color: #ff8a7e;
+}
+.os .btn.deny:hover {
+	background: rgba(255, 255, 255, 0.12);
+}
+.os .perm-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 10px;
+	border-radius: 10px;
+	background: rgba(255, 255, 255, 0.06);
+	color: rgba(235, 240, 245, 0.8);
+	font: 500 12.5px var(--sys);
+}
+.os .perm-chip:not(.model-chip) {
+	text-transform: lowercase;
+}
+.os .perm-chip:not(.model-chip)::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #5fbf7f;
+}
+.os .perm-chip.plan::before {
+	background: #f0a02c;
+}
+.os .perm-chip.default::before {
+	background: rgba(235, 240, 245, 0.6);
+}
+.os .perm-chip.skip::before {
+	background: #e06c5f;
+}
+.os .ctx-meter {
+	padding: 0 4px;
+	border: 0;
+	background: transparent;
+	color: rgba(235, 240, 245, 0.5);
+	font: 11.5px / 1.5 var(--mono);
+}
+.os-voice {
+	transition:
+		background 0.3s,
+		box-shadow 0.3s;
+}
+.os-voice.voice-on,
+.os-voice.voice-connecting {
+	background: rgba(95, 191, 127, 0.16);
+	color: #5fbf7f;
+	box-shadow:
+		0 0 0 4px rgba(95, 191, 127, 0.12),
+		0 0 0 1px rgba(95, 191, 127, 0.5);
+}
+.os-voice.voice-error {
+	background: var(--crit-fill);
+	color: var(--crit-text);
+}
+.os-wave {
+	display: flex;
+	gap: 3px;
+	align-items: center;
+	height: 14px;
+}
+.os-wave i {
+	display: block;
+	width: 3px;
+	border-radius: 2px;
+	background: currentColor;
+	animation: os-wave 1s ease-in-out infinite;
+}
+.os-wave i:nth-child(2) {
+	animation-delay: 0.15s;
+}
+.os-wave i:nth-child(3) {
+	animation-delay: 0.3s;
+}
+@keyframes os-wave {
+	0%,
+	100% {
+		height: 4px;
+	}
+	50% {
+		height: 14px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.os-wave i {
+		animation: none;
+		height: 10px;
+	}
+	.os-turn-dot {
+		animation: none;
+	}
+}
+.os-voice-bar {
+	align-items: center;
+}
+.os-voice-bar .c-dim {
+	flex: 1;
+	font-size: 14.5px;
+}
+.os-phone .os-rail-lists {
+	display: none;
+}
+/* The board's stream: inline code as plain mono, a working task's dot filled. */
+.os .vo-stream .md :not(pre) > code {
+	padding: 0;
+	background: none;
+	color: #fff;
+	font-size: 13px;
+}
+/* The board's plan: its heading a 14px line over the steps, its code plain white mono. */
+.os .sh-plan .md h1,
+.os .sh-plan .md h2,
+.os .sh-plan .md h3,
+.os .sh-plan .md h4 {
+	margin-bottom: 6px;
+	font-size: 14px;
+	font-weight: 700;
+}
+.os .sh-plan .md :not(pre) > code {
+	padding: 0;
+	border-radius: 0;
+	background: none;
+	color: #fff;
+	font-size: 13px;
+}
+/* A working session's dot is the board's filled amber, not the page's turning ring (which reads as a
+   "C" beside a title). */
+.os .dot.running {
+	border: 0;
+	background: #f0a02c;
+	animation: none;
+}
+/* The board's send stays white with nothing to send; a click then does nothing. */
+.os .os-send:disabled {
+	opacity: 1;
+	cursor: default;
+}
+
+/* The phone board: the model and the context under the box (the page's phone rule hides them), the
+   ask's Allow across the sheet with Always allow and Deny under it, no hint or tool tag, no attach. */
+.os-phone .os-chips .model-wrap,
+.os-phone .os-chips .ctx-wrap {
+	display: block;
+}
+.os-phone .os-chips .ctx-meter {
+	font-size: 12px;
+}
+.os-phone .sh-say,
+.os-phone .sh-meta,
+.os-phone .sheet .sh-btns .btn.ghost,
+.os-phone .sheet .sh-btns .btn code,
+.os-phone .os-composer .att-clip {
+	display: none;
+}
+.os-phone .os-queued .btn {
+	padding: 0 10px;
+}
+.os-phone .sheet .sh-btns {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+	width: 100%;
+}
+.os-phone .sheet .sh-btns .btn {
+	min-height: 40px;
+	border-radius: 999px;
+	font-size: 14px;
+}
+.os-phone .sheet .sh-btns .btn.primary {
+	grid-column: 1 / -1;
+	order: -1;
+}
+.os-phone .sheet .sh-btns .btn.deny {
+	order: 2;
+}
+/* A blocked call keeps both answers on a phone, side by side as on the phone board. */
+.os-phone .sheet.denied .sh-btns .btn.ghost {
+	display: inline-flex;
+}
+.os-phone .sheet.denied .sh-btns .btn.primary {
+	grid-column: auto;
+	order: 0;
+}
+.os-phone .os-queued {
+	gap: 8px;
+	padding: 8px 10px;
+	font-size: 12.5px;
+}
+/* A side card runs the height of the big one, as on the board. */
+.os-pane.is-side > .os-side {
+	flex: 1;
+}
+/* The phone board's ask floats over the stream: the stream runs on under the sheet's top edge. */
+.os-phone .os-session .os-stream {
+	padding-bottom: 64px;
+	border-bottom: 0;
+}
+.os-phone .os-session .os-dock {
+	position: relative;
+	z-index: 2;
+	margin-top: -56px;
+}
+.os-phone .os-session .os-dock .sheet {
+	box-shadow:
+		0 0 0 1px rgba(255, 255, 255, 0.075),
+		0 -18px 40px -12px rgba(0, 0, 0, 0.85);
+}
+/* Toasts sit above the message box, clear of its chips, at the big card's right. */
+.os .os-toasts {
+	bottom: 108px;
+	right: 44px;
+}
+.os-phone .os-toasts {
+	right: 16px;
+	left: 16px;
+	bottom: 190px;
+	align-items: stretch;
+}

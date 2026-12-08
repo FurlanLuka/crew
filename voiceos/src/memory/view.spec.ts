@@ -6,15 +6,7 @@ import { configureLog } from '../log.js';
 import type { Machine, MachineStatus, State, View, WorktreeInfo } from '../shared/protocol.js';
 import { createInitialState, createSession, type Effect } from '../state/reducer.js';
 import { Store } from '../state/store.js';
-import {
-	RESTART_ANNOUNCE_MS,
-	VIEW_RESTORE_MS,
-	loadView,
-	migrateSavedView,
-	persistView,
-	restoredView,
-	shouldAnnounceRestart,
-} from './view.js';
+import { VIEW_RESTORE_MS, loadView, migrateSavedView, persistView, restoredView } from './view.js';
 
 configureLog({ quiet: true });
 
@@ -152,29 +144,6 @@ describe('restoredView', () => {
 	});
 });
 
-describe('shouldAnnounceRestart', () => {
-	const bootAt = 1_000_000;
-
-	const announce = (patch: { now: number; isSaid?: boolean; hadSavedView?: boolean }): boolean =>
-		shouldAnnounceRestart({ bootAt, isSaid: false, hadSavedView: true, ...patch });
-
-	it('the first page after a restart → announced', () => {
-		expect(announce({ now: bootAt + 5_000 })).toBe(true);
-	});
-
-	it('a second page → not again', () => {
-		expect(announce({ now: bootAt + 6_000, isSaid: true })).toBe(false);
-	});
-
-	it('a page at 2:01 → opened fresh, nothing said', () => {
-		expect(announce({ now: bootAt + RESTART_ANNOUNCE_MS + 1_000 })).toBe(false);
-	});
-
-	it('no saved view at boot (a first start) → nothing said', () => {
-		expect(announce({ now: bootAt + 5_000, hadSavedView: false })).toBe(false);
-	});
-});
-
 describe('persistView', () => {
 	const bootStore = (refs: string[]): { store: Store; effects: Effect[] } => {
 		const store = new Store();
@@ -220,7 +189,7 @@ describe('persistView', () => {
 		expect(restarted.state.view).toEqual(store.state.view);
 	});
 
-	it('boot with a saved session → restored silently, nothing said', async () => {
+	it('boot with a saved session → restored, with no effect', async () => {
 		const file = createViewFile({ kind: 'session', ref: 'store/main' });
 		const { store, effects } = bootStore(['store/main']);
 
@@ -229,7 +198,7 @@ describe('persistView', () => {
 
 		expect(store.state.view).toEqual({ kind: 'session', ref: 'store/main' });
 		expect(store.state.focus).toBe('store/main');
-		expect(effects.filter((effect) => effect.type === 'speak')).toEqual([]);
+		expect(effects).toEqual([]);
 	});
 
 	const bootWithRemote = (saved: View): Store => {
@@ -275,13 +244,6 @@ describe('persistView', () => {
 		await flush();
 
 		expect(store.state.view).toEqual({ kind: 'active' });
-	});
-
-	it('boot with and without view.json → persistView says which', () => {
-		expect(
-			persistView({ store: bootStore([]).store, file: createViewFile({ kind: 'settings' }) }),
-		).toBe(true);
-		expect(persistView({ store: bootStore([]).store, file: createViewFile() })).toBe(false);
 	});
 
 	it('the developer switches before a remote view arrives → their view stays', async () => {

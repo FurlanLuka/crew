@@ -8,7 +8,7 @@ import {
 } from '../shared/protocol.js';
 import type { ReducerResult } from './reducer.js';
 import { deliverSend } from './delivery.js';
-import { pushNotice, readLabel, withoutEffects } from './helpers.js';
+import { pushNotice, withoutEffects } from './helpers.js';
 
 type CommandAsk = Extract<PendingAsk, { kind: 'command' }>;
 type CommandInput = Extract<Input, { type: 'answer_command' | 'command_expired' }>;
@@ -18,7 +18,7 @@ const CLEAR_PATTERN = /^\/(?:clear|reset|new)$/i;
 const COMPACT_PATTERN = /^\/compact(?:\s[\s\S]*)?$/i;
 
 export const readGuardedCommand = (text: string): GuardedCommand | null => {
-	// Both throw away or rewrite what the session remembers: a misheard word must not run them.
+	// Both throw away or rewrite what the session remembers: they wait for the developer's yes.
 	const trimmed = text.trim();
 
 	if (CLEAR_PATTERN.test(trimmed)) {
@@ -26,10 +26,6 @@ export const readGuardedCommand = (text: string): GuardedCommand | null => {
 	}
 
 	return COMPACT_PATTERN.test(trimmed) ? 'compact' : null;
-};
-
-export const describeCommandAloud = (command: GuardedCommand, label: string): string => {
-	return `${command === 'clear' ? 'Clear' : 'Compact'} ${label}'s context? Say yes to confirm.`;
 };
 
 export const findCommandAsk = (state: State, ref: string): CommandAsk | null => {
@@ -64,16 +60,7 @@ export const holdCommand = ({
 
 	return {
 		state: { ...state, asks },
-		effects: [
-			{
-				type: 'speak',
-				text: describeCommandAloud(command, readLabel(state, ref)),
-				source: 'alert',
-				ref,
-				isAsking: true,
-			},
-			{ type: 'expire_command', askId: ask.id },
-		],
+		effects: [{ type: 'expire_command', askId: ask.id }],
 	};
 };
 
@@ -141,14 +128,8 @@ export const reduceCommand = (
 	const status = withoutAsk.sessions[ask.ref]?.status;
 	// Stopped or starting, it is sent as soon as the session is up: only real work makes it wait.
 	const isBusy = status === 'running' || status === 'blocked';
-	// Sent as typed: no note and not spoken, so it is never merged into a follow-up.
-	const delivered = deliverSend({
-		state: withoutAsk,
-		ref: ask.ref,
-		text: ask.text,
-		isSpoken: false,
-		stamped,
-	});
+	// Sent as typed, with no note.
+	const delivered = deliverSend({ state: withoutAsk, ref: ask.ref, text: ask.text, stamped });
 
 	if (!isBusy) {
 		return delivered;

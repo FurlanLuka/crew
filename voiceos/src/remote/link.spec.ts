@@ -66,6 +66,7 @@ const startHost = ({
 				emit,
 				registryFile,
 				home: '/h',
+				hasFolder: () => true,
 				fetchOrientation: async () => '',
 				runQuery: fake.runQuery,
 				onSecret: sendSecret,
@@ -77,7 +78,6 @@ const startHost = ({
 		},
 		listWorktrees: async () => worktrees ?? [worktree('store/main')],
 		runCrew: runCrew ?? (async () => ({ code: 0, stdout: '', stderr: '' })),
-		readGitHead: async () => 'abc123',
 		readMedia: () => null,
 		...(secretsDir
 			? {
@@ -131,8 +131,7 @@ const startMain = ({
 	localWorktrees = [],
 }: MainOptions) => {
 	const store = new Store();
-	const said: string[] = [];
-	// Every turn the narrator is asked to report, quietly or aloud: a double report shows here.
+	// Every turn reported with words: a double report shows here.
 	const narrated: string[] = [];
 	const links = new MachineLinks({
 		version,
@@ -146,20 +145,20 @@ const startMain = ({
 		storeMedia: () => true,
 		...(readAttachment ? { readAttachment } : {}),
 		...(receiveSecret ? { receiveSecret } : {}),
-		say: (text) => said.push(text),
 		runLocalCrew: async () => ({ code: 0, stdout: '', stderr: '' }),
 		handleLocal: () => undefined,
 		retryMs,
 	});
 
 	store.onEffect(links.route);
-	store.onEffect((effect) => {
-		if (effect.type === 'speak') {
-			said.push(effect.text);
-		}
+	// A resync carries the turns that ended while the link was down inside its one input.
+	store.subscribe(({ input }) => {
+		const inputs = input.type === 'machine_resynced' ? input.inputs : [input];
 
-		if (effect.type === 'narrate') {
-			narrated.push(effect.ref);
+		for (const inner of inputs) {
+			if (inner.type === 'turn_ended' && inner.text.trim()) {
+				narrated.push(inner.ref);
+			}
 		}
 	});
 	store.subscribe(() => queueMicrotask(() => links.sync()));
@@ -168,7 +167,7 @@ const startMain = ({
 	links.setLocalWorktrees(localWorktrees);
 	stops.push(() => links.stopAll());
 
-	return { store, said, narrated, links };
+	return { store, narrated, links };
 };
 
 const isConnected = (store: Store): boolean => store.state.machines.vm1?.status === 'connected';
@@ -235,7 +234,7 @@ describe('a remote over a link', () => {
 
 		await host.refreshWorktrees();
 
-		const { store, said, narrated } = startMain({ open: createNetwork(host).open });
+		const { store, narrated } = startMain({ open: createNetwork(host).open });
 
 		await runScenario(store);
 		await until(() => sentTexts(fake.sent).length === 2, 'B delivered');
@@ -249,7 +248,6 @@ describe('a remote over a link', () => {
 			asks: 0,
 		});
 		expect(narrated).toEqual([REF, REF]);
-		expect(said.filter((line) => line.includes('is back'))).toEqual([]);
 	});
 
 	it('a remote session is known on the main by its prefixed ref, labelled as there', async () => {
@@ -725,7 +723,7 @@ describe('a remote over a link', () => {
 
 			main = startMain({ open: network.open });
 
-			const { store, said, narrated } = main;
+			const { store, narrated } = main;
 
 			try {
 				await runScenario(store);
@@ -736,15 +734,11 @@ describe('a remote over a link', () => {
 				);
 			}
 
-			const recaps = said.filter((line) => line.includes('is back')).length;
-
 			expect({ cutAfter, cuts: network.cuts() }).toEqual({ cutAfter, cuts: 1 });
 			expect({ cutAfter, sent: sentTexts(fake.sent) }).toEqual({ cutAfter, sent: ['A', 'B'] });
 			expect({ cutAfter, decisions: fake.decisions }).toEqual({ cutAfter, decisions: ['allow'] });
 			expect({ cutAfter, shown: readShown(store) }).toEqual({ cutAfter, shown: baseline });
 			expect({ cutAfter, narrated }).toEqual({ cutAfter, narrated: [REF, REF] });
-			// A reconnect is said only with news (a turn finished, or something new waits): at most once.
-			expect(recaps <= 1, `cut after frame ${cutAfter}: ${recaps} recaps`).toBe(true);
 
 			for (const stop of stops.splice(0)) {
 				stop();
@@ -761,9 +755,7 @@ describe('a remote over a link', () => {
 	}, 60_000);
 });
 
-describe('the recap when a machine comes back', () => {
-	const WAITING = 'Build box is back: store/main is waiting on you.';
-
+describe('a machine coming back', () => {
 	// A connected main with the session idle there, and a cut that can hold the link down while
 	// something happens on the far side.
 	const startConnected = async () => {
@@ -809,59 +801,28 @@ describe('the recap when a machine comes back', () => {
 			await until(() => isConnected(main.store), 'back');
 		};
 
-		const recaps = (): string[] => main.said.filter((line) => line.includes('is back'));
-
 		const ask = async (): Promise<void> => {
 			main.store.dispatch({ type: 'send', ref: REF, text: '[ask] do A' });
 			await until(() => main.store.state.asks.length === 1, 'the ask');
 		};
 
-		return { ...there, ...main, network, cut, recaps, ask };
+		return { ...there, ...main, network, cut, ask };
 	};
 
-	it('idle there, cut and back → nothing said', async () => {
-		const { cut, recaps } = await startConnected();
-
-		await cut();
-
-		expect(recaps()).toEqual([]);
-	});
-
-	it('an ask open, cut and back → said once that it waits', async () => {
-		const { cut, recaps, ask } = await startConnected();
-
-		await ask();
-		await cut();
-
-		expect(recaps()).toEqual([WAITING]);
-	});
-
-	it('an ask open, the session deactivated while cut → its wait not recapped; it is stopped', async () => {
-		const { cut, recaps, ask, store } = await startConnected();
+	it('an ask open, the session deactivated while cut → its ask gone; it is stopped', async () => {
+		const { cut, ask, store } = await startConnected();
 
 		await ask();
 		await cut(async () => {
 			store.dispatch({ type: 'deactivate', ref: REF });
 		});
 
-		expect(recaps()).toEqual([]);
 		expect(store.state.asks).toEqual([]);
 		expect(store.state.sessions[REF]?.status).toBe('stopped');
 	});
 
-	it('cut again with the same ask still open → not said again', async () => {
-		const { cut, recaps, ask, network } = await startConnected();
-
-		await ask();
-		await cut();
-		await cut();
-
-		expect(network.cuts()).toBe(2);
-		expect(recaps()).toEqual([WAITING]);
-	});
-
-	it('a turn finishing while cut → said once that it finished', async () => {
-		const { cut, recaps, ask, store, answerThere, isBusyThere } = await startConnected();
+	it('a turn finishing while cut → its report comes once it is back', async () => {
+		const { cut, ask, store, answerThere, isBusyThere, narrated } = await startConnected();
 
 		await ask();
 
@@ -872,30 +833,8 @@ describe('the recap when a machine comes back', () => {
 			await until(() => !isBusyThere(), 'the turn ended there');
 		});
 
-		expect(recaps()).toEqual(['Build box is back: store/main finished.']);
+		expect(narrated).toEqual([REF]);
 		expect(store.state.asks).toEqual([]);
-	});
-
-	it('the wait cleared, then the same session waits again after a later cut → said again', async () => {
-		const { cut, recaps, ask, store, fake } = await startConnected();
-
-		await ask();
-		await cut();
-		store.dispatch({
-			type: 'answer_permission',
-			askId: store.state.asks[0]?.id ?? '',
-			decision: 'allow',
-		});
-		await until(
-			() => store.state.asks.length === 0 && store.state.sessions[REF]?.status === 'idle',
-			'answered',
-		);
-		await cut();
-		await ask();
-		await cut();
-
-		expect(fake.decisions).toEqual(['allow']);
-		expect(recaps()).toEqual([WAITING, WAITING]);
 	});
 });
 

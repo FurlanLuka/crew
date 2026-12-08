@@ -1,4 +1,4 @@
-// Other machines, read the same way by the server, the kernel's tools and the page.
+// Other machines, read the same way by the server and the page.
 
 import {
 	LOCAL_MACHINE,
@@ -9,7 +9,7 @@ import {
 	toLocalRef,
 } from './machine-ref.js';
 import type { MachineConfig, State, View } from './protocol.js';
-import { listHeardAsks } from './active.js';
+import { listOpenAsks } from './active.js';
 
 // What ssh is given as its destination: a host alias or user@host, never something it would read as
 // an option.
@@ -73,7 +73,7 @@ export const hasMachines = (state: State): boolean => Object.keys(state.machines
 export const toMachineConfigs = (state: State): MachineConfig[] =>
 	Object.values(state.machines).map(({ id, host, name }) => ({ id, host, name }));
 
-// What a machine is called, this Mac included: the one spelling for speech, the page and the kernel.
+// What a machine is called, this Mac included: the one spelling for the server and the page.
 export const readMachineTitle = (state: State, machine: string): string =>
 	machine === LOCAL_MACHINE ? 'This Mac' : (state.machines[machine]?.name ?? machine);
 
@@ -160,7 +160,7 @@ export const parentView = (state: State): View => {
 // machine: undefined for every machine, LOCAL_MACHINE or an id for one.
 export const listWaitingRefs = (state: State, machine?: string): string[] => {
 	const waiting = new Set([
-		...listHeardAsks(state).map((ask) => ask.ref),
+		...listOpenAsks(state).map((ask) => ask.ref),
 		...Object.values(state.sessions)
 			.filter((session) => session.needsUser && !isSetupRef(session.ref))
 			.map((session) => session.ref),
@@ -175,59 +175,4 @@ export const listWaitingRefs = (state: State, machine?: string): string[] => {
 	return [...waiting]
 		.filter((ref) => machine === undefined || readMachine(ref) === machine)
 		.sort((left, right) => place(left) - place(right));
-};
-
-const listNames = (labels: string[]): string => {
-	if (labels.length <= 1) {
-		return labels.join('');
-	}
-
-	return `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
-};
-
-const readLabels = (state: State, refs: string[]): string[] =>
-	refs.map((ref) => readSessionLabel(state, ref));
-
-// Said when the developer switches to a machine's Activate list.
-export const describeMachineWaiting = (state: State, machine: string): string => {
-	const name = readMachineTitle(state, machine);
-	const waiting = readLabels(state, listWaitingRefs(state, machine));
-
-	// The page already shows where the developer landed: only something to do is worth a word.
-	if (waiting.length === 0) {
-		return '';
-	}
-
-	return `${name}. ${listNames(waiting)} ${waiting.length === 1 ? 'is' : 'are'} waiting on you.`;
-};
-
-export interface DescribeRecapParams {
-	name: string;
-	finished: string[];
-	waiting: string[];
-}
-
-export interface IsRecapNewsParams {
-	finished: string[];
-	waiting: string[];
-	// The waiting sessions said last time this machine came back.
-	waitingSaid: string[];
-}
-
-// Only news is said: a machine back with nothing finished and nothing new waiting is already shown on
-// the page. A laptop asleep reconnects every few minutes all night, and each "is back" would wait in
-// the queue for the morning.
-export const isRecapNews = ({ finished, waiting, waitingSaid }: IsRecapNewsParams): boolean =>
-	finished.length > 0 || waiting.some((name) => !waitingSaid.includes(name));
-
-// Said once when a machine comes back: what happened there while it was out of reach.
-export const describeRecap = ({ name, finished, waiting }: DescribeRecapParams): string => {
-	const parts = [
-		finished.length > 0 ? `${listNames(finished)} finished` : '',
-		waiting.length > 0
-			? `${listNames(waiting)} ${waiting.length === 1 ? 'is' : 'are'} waiting on you`
-			: '',
-	].filter(Boolean);
-
-	return parts.length > 0 ? `${name} is back: ${parts.join(', ')}.` : `${name} is back.`;
 };

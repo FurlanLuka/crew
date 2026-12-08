@@ -7,6 +7,8 @@ import type { Observation, SessionStatus, WorktreeInfo } from '../shared/protoco
 import type { CrewRunner } from '../crew/adapter.js';
 import { parseSetupCommand, toCrewArgv, toCrewStdin, traitsOf } from '../crew/commands.js';
 import type { HandsEffect } from './mapping.js';
+import { baseRef, isTaskRef, taskNumberOf } from '../shared/machine-ref.js';
+import { toTaskSessionInfo } from '../shared/tasks.js';
 import {
 	acceptEffects,
 	buildSnapshot,
@@ -118,6 +120,29 @@ export const planCrewCall = (
 	};
 };
 
+// A session this machine can start: a worktree, or a task of one (made from its workstream's facts,
+// so a task started before this machine listed it still starts). Pure.
+export const findSessionInfo = (
+	worktrees: WorktreeInfo[],
+	ref: string,
+): WorktreeInfo | undefined => {
+	const info = worktrees.find((worktree) => worktree.ref === ref);
+
+	if (info || !isTaskRef(ref)) {
+		return info;
+	}
+
+	const workstream = worktrees.find((worktree) => worktree.ref === baseRef(ref));
+	const n = taskNumberOf(ref);
+	const task = workstream?.tasks?.find((listed) => listed.n === n);
+
+	return workstream && n !== null
+		? toTaskSessionInfo(workstream, { n, title: task?.title ?? 'Task' })
+		: undefined;
+};
+
+const isTaskCommand = (label: string): boolean => label.startsWith('task_');
+
 export interface Connection {
 	write: (text: string) => void;
 	close: () => void;
@@ -143,7 +168,6 @@ export interface RemoteHostOptions {
 	writeSecret?: (copy: SecretCopy) => string | null;
 	listWorktrees: () => Promise<WorktreeInfo[]>;
 	runCrew: CrewRunner;
-	readGitHead: (cwd: string) => Promise<string | null>;
 	readMedia: (name: string) => Uint8Array | null;
 	// Sends each recorded session's history through dispatch, for a main that has none yet.
 	restoreHistory: (dispatch: (observation: Observation) => void) => Promise<void>;
@@ -188,7 +212,7 @@ export class RemoteHost {
 		this.bootId = (options.now ?? Date.now)().toString(36);
 		this.manager = options.createManager({
 			readSession: (ref) => {
-				const info = this.worktrees.find((worktree) => worktree.ref === ref);
+				const info = findSessionInfo(this.worktrees, ref);
 
 				return info
 					? { ...info, status: this.state.sessions[ref]?.status ?? 'stopped' }
@@ -492,6 +516,11 @@ export class RemoteHost {
 			if (this.attached === attachment) {
 				this.send(attachment, { type: 'result', id: message.id, ok: true, value });
 			}
+
+			// A task or tool changed here: the main sees it now, not at the next poll.
+			if (isTaskCommand(planned.label)) {
+				void this.refreshWorktrees();
+			}
 		} catch (error) {
 			log.warn('crew call failed', { error: String(error) });
 
@@ -513,11 +542,7 @@ export class RemoteHost {
 	private async deliver(observation: Observation): Promise<void> {
 		const stamped =
 			observation.type === 'turn_ended'
-				? {
-						...observation,
-						turnId: `${this.bootId}-${++this.turnCount}`,
-						head: await this.readHead(observation.ref),
-					}
+				? { ...observation, turnId: `${this.bootId}-${++this.turnCount}` }
 				: observation;
 
 		this.state = trackObservation(this.state, stamped);
@@ -609,12 +634,6 @@ export class RemoteHost {
 			this.send(attachment, { type: 'media', name, base64: Buffer.from(bytes).toString('base64') });
 			attachment.mediaSent.add(name);
 		}
-	}
-
-	private async readHead(ref: string): Promise<string | null> {
-		const cwd = this.worktrees.find((worktree) => worktree.ref === ref)?.cwd;
-
-		return cwd ? this.options.readGitHead(cwd) : null;
 	}
 
 	private noteBusy(): void {

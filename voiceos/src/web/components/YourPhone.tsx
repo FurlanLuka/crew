@@ -15,6 +15,7 @@ import {
 	type PhoneRow,
 	readPhoneName,
 	type TailscaleStatus,
+	REVOKED_GENUI_NOTE,
 	toQrPath,
 	VIA_LABELS,
 } from '../your-phone.js';
@@ -198,7 +199,7 @@ export const PhoneOnlyNote = ({ phones, now }: { phones: PhoneRow[]; now: number
 		<h2>Your phone</h2>
 		<p className="vs-lead">
 			This phone is signed in with its own key. New codes, Tailscale and revoking a phone are in
-			Voice OS Settings on the Mac.
+			Chat Settings on the Mac.
 		</p>
 		<PhonesList phones={phones} now={now} />
 	</div>
@@ -213,6 +214,7 @@ export const YourPhone = ({ isPhoneLink = false }: { isPhoneLink?: boolean }) =>
 	const [code, setCode] = useState<PhoneCode | null>(null);
 	const [line, setLine] = useState<string | null>(null);
 	const [trustLine, setTrustLine] = useState<string | null>(null);
+	const [hasRevoked, setHasRevoked] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const now = useNow(30_000);
 
@@ -246,7 +248,11 @@ export const YourPhone = ({ isPhoneLink = false }: { isPhoneLink?: boolean }) =>
 	};
 
 	const revoke = async (id: string) => {
-		await run({ type: 'phones_rm', id }, 'Not revoked.');
+		const reply = await run({ type: 'phones_rm', id }, 'Not revoked.');
+
+		if (isOk(reply)) {
+			setHasRevoked(true);
+		}
 
 		// The code on screen was that phone's: it no longer opens anything.
 		if (code?.id === id) {
@@ -269,7 +275,7 @@ export const YourPhone = ({ isPhoneLink = false }: { isPhoneLink?: boolean }) =>
 		<div className="vs-sec vs-phone" id="vs-phone">
 			<h2>Your phone</h2>
 			<p className="vs-lead">
-				Voice OS on your phone, signed in with its own key. Scan the code with the phone's camera.
+				Chat on your phone, signed in with its own key. Scan the code with the phone's camera.
 			</p>
 			<Pairing
 				code={code}
@@ -288,6 +294,7 @@ export const YourPhone = ({ isPhoneLink = false }: { isPhoneLink?: boolean }) =>
 			)}
 			{line && <p className="vs-note">{line}</p>}
 			<PhonesList phones={phones.data ?? []} now={now} onRevoke={(id) => void revoke(id)} />
+			{hasRevoked && <p className="vs-note">{REVOKED_GENUI_NOTE}</p>}
 		</div>
 	);
 };

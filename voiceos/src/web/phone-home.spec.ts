@@ -31,6 +31,22 @@ const stateWith = (sessions: Session[], asks: PendingAsk[] = []): State => ({
 });
 
 describe('describePhoneCard', () => {
+	it('not active: a ring, "Not active" and no age', () =>
+		expect(
+			describePhoneCard(
+				{ ...stateWith([session(STORE, { status: 'stopped' })]), active: [] },
+				STORE,
+				NOW,
+			),
+		).toEqual({
+			dot: 'ring',
+			title: STORE,
+			initials: 'SM',
+			line: 'Not active',
+			isWaiting: false,
+			isActive: false,
+		}));
+
 	it('waiting with a question: what it asks, as the one line', () => {
 		const card = describePhoneCard(
 			stateWith(
@@ -62,6 +78,7 @@ describe('describePhoneCard', () => {
 			initials: 'SM',
 			line: 'Asks: A Redis queue or a jobs table?',
 			isWaiting: true,
+			isActive: true,
 		});
 	});
 

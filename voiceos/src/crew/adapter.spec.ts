@@ -4,6 +4,9 @@ import { join } from 'node:path';
 import {
 	CrewAdapter,
 	parseProjects,
+	parseTasks,
+	parseTools,
+	withWorkstreamExtras,
 	parseWorktrees,
 	toWorktreeInfo,
 	type CrewRunResult,
@@ -92,10 +95,14 @@ describe('CrewAdapter', () => {
 		const infos = await crew.listWorktrees();
 
 		expect(calls[0]).toEqual(['ls', 'worktrees', '--json']);
-		expect(calls.at(-1)).toEqual(['ls', 'chats', '--json']);
-		expect(calls.slice(1, -1).every((call) => call[0] === 'show' && call.at(-1) === '--json')).toBe(
-			true,
-		);
+		expect(calls).toContainEqual(['ls', 'chats', '--json']);
+		expect(calls).toContainEqual(['ls', 'workstreams', '--json']);
+		expect(calls).toContainEqual(['task', 'ls', '--all', '--json']);
+		expect(
+			calls
+				.filter((call) => call[0] !== 'ls' && call[0] !== 'task')
+				.every((call) => call[0] === 'show' && call.at(-1) === '--json'),
+		).toBe(true);
 		expect(infos.map((info) => [info.ref, info.branch])).toEqual([
 			['store-front/main', 'branch-of:/w/store-front/main/store-api'],
 			['store-front/wrk1', 'branch-of:/w/store-front/main/store-api'],
@@ -198,5 +205,57 @@ describe('CrewAdapter', () => {
 			'You are working in store-front/main.',
 		);
 		expect(calls[0]).toEqual(['start', 'store-front/main']);
+	});
+});
+
+describe('tasks and workstream folders', () => {
+	const NOW = Date.parse('2026-10-03T00:00:00Z');
+
+	it('crew task ls --all → by workstream; a closed one kept while recent', () => {
+		const tasks = parseTasks(readGolden('task-ls.json'), NOW);
+
+		expect(Object.keys(tasks).sort()).toEqual(['checkout-api/main', 'store-front/main']);
+		expect(tasks['store-front/main']?.map((task) => [task.n, task.status])).toEqual([
+			[3, 'working'],
+		]);
+		expect(tasks['checkout-api/main']?.[0]?.about).toBe('store-front/main#2');
+	});
+
+	it('a closed task long gone → left out; one still owing a report elsewhere → kept', () => {
+		const later = NOW + 30 * 24 * 60 * 60 * 1000;
+		const rows = JSON.parse(readGolden('task-ls.json')) as Record<string, unknown>[];
+		const owing = { ...rows[1], report: { to: 'vm1:search/main', pending: true } };
+
+		expect(parseTasks(JSON.stringify([rows[1]]), later)).toEqual({});
+		expect(Object.keys(parseTasks(JSON.stringify([owing]), later))).toEqual(['checkout-api/main']);
+	});
+
+	it('a workstream row → its folder, no repos marked, its tasks laid on', () => {
+		const info = toWorktreeInfo({
+			row: {
+				ref: 'notes/research',
+				path: '/w/notes/research',
+				dev_running: false,
+				installing: false,
+			},
+			projects: [],
+			branch: '',
+		});
+		const tasks = parseTasks(readGolden('task-ls.json'), NOW);
+
+		expect(
+			withWorkstreamExtras(info, {
+				workstreams: [{ ref: 'notes/research', path: '/Users/dev/notes', repos: [] }],
+				tasks: { 'notes/research': tasks['store-front/main'] ?? [] },
+			}),
+		).toMatchObject({ root: '/Users/dev/notes', isRepoless: true, tasks: [{ n: 3 }] });
+		expect(withWorkstreamExtras(info, { workstreams: [], tasks: {} })).toEqual(info);
+	});
+
+	it('crew tool ls → the tools', () => {
+		expect(parseTools(readGolden('tool-ls.json')).map((tool) => tool.name)).toEqual([
+			'Review PR',
+			'Logs',
+		]);
 	});
 });

@@ -10,7 +10,7 @@ user-invocable: true
 The user's dev-server URL works on this machine but not on another device. You can only see
 this side; say so, then work it in this order.
 
-1. `crew dev status $ARGUMENTS` and `crew config show` — is the worktree proxied at all
+1. `crew dev status $ARGUMENTS` and `crew config show` — is the workstream proxied at all
    (URLs carry `<domain>`, not `localhost`)? If not: `crew dev restart <ref> --proxy`.
 2. Give the user the proxy's own page to open on the other device:
    `http://<server_ip>/` (add `:<proxy_port>` when it is not 80).

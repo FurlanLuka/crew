@@ -23,7 +23,7 @@ export interface SessionWork {
 }
 
 export const describeWork = (session: Session, now: number): SessionWork => {
-	// Shared by the kernel's view and the "elsewhere" panel, so the two say the same thing.
+	// The "elsewhere" panel's reading of what a session is doing.
 	const isBusy =
 		session.status === 'running' || session.status === 'starting' || session.status === 'blocked';
 	const startedAt = session.requests.at(-1)?.at ?? session.queue[0]?.at ?? null;

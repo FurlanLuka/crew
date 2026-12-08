@@ -1,16 +1,16 @@
-// Voice OS's views, drawn from a state: Activate, Settings, the moments row, the ask dock and the
-// state row.
+// Voice OS's views, drawn from a state: Activate, Settings, the machines notice, the ask dock and
+// the state row.
 import { describe, expect, it } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PendingAsk, State } from '../../shared/protocol.js';
 import { createInitialState, createSession } from '../../state/reducer.js';
 import { Activate, describeGroup, listActivateSections } from './Activate.js';
-import { ActiveView, listHomeSections, sortForHome } from './ActiveView.js';
+import { ActiveView } from './ActiveView.js';
 import { listRecentFolders, NewSessionDialog } from './NewSessionDialog.js';
 import { Cockpit } from './Cockpit.js';
 import { DevLogsDialog, isErrorLine } from './DevLogsDialog.js';
 import { DevPanel } from './DevPanel.js';
-import { MomentsRow } from './MomentsRow.js';
+import { MachineNotice } from './MachineNotice.js';
 import { SessionStateRow } from './SessionStateRow.js';
 import { Settings } from './Settings.js';
 
@@ -217,35 +217,59 @@ describe('Home', () => {
 		asks: [asking],
 	});
 	const render = (state: State) =>
-		renderToStaticMarkup(<ActiveView state={state} dispatch={noop} onNewSession={noop} />);
+		renderToStaticMarkup(<ActiveView state={state} dispatch={noop} onNewWorkstream={noop} />);
 
-	it('what waits on you first, tinted, with Answer; the rest in the order activated', () => {
-		expect(sortForHome(home, ['store-front/main', 'checkout-api/main'])).toEqual([
-			'checkout-api/main',
-			'store-front/main',
-		]);
-
+	it('every workstream under its project, in the page order; an inactive one has Activate', () => {
 		const html = render(home);
 
-		expect(html.indexOf('data-ref="checkout-api/main"')).toBeLessThan(
-			html.indexOf('data-ref="store-front/main"'),
+		expect(html).toMatch(
+			/aria-label="store-front"[\s\S]*?<b>main<\/b>[\s\S]*?<b>wrk1<\/b>[\s\S]*?aria-label="checkout-api"/,
 		);
-		expect(html).toMatch(/vo-row waiting[^>]*data-ref="checkout-api\/main"[\s\S]*?>Answer</);
-		expect(html).toContain('2 sessions on 1 machine. One needs you.');
+		expect(html).toMatch(/ws-home-row off[^>]*data-ref="store-front\/wrk1"[\s\S]*?>Activate</);
+		expect(html).not.toContain('data-ref="setup"');
+		expect(html).toContain('4 workstreams in 3 projects. One thing waits on you.');
 	});
 
-	it('New session and Activate a worktree up top; a card per machine with what it holds', () => {
+	it('a group the bar draws → its own list first, in its colour, its members out of their projects', () => {
+		const html = render(
+			createState({
+				active: ['store-front/main', 'checkout-api/main'],
+				groups: [
+					{
+						id: 'g1',
+						name: 'Work',
+						color: 'teal',
+						refs: ['store-front/main', 'checkout-api/main'],
+					},
+				],
+			}),
+		);
+
+		expect(html).toMatch(
+			/data-group="g1" data-color="teal" aria-label="Work"[\s\S]*?<h2>Work<\/h2><span>2 sessions<\/span>[\s\S]*?Open group ›[\s\S]*?data-ref="store-front\/main"[\s\S]*?data-ref="checkout-api\/main"[\s\S]*?aria-label="store-front"[\s\S]*?data-ref="store-front\/wrk1"/,
+		);
+		expect(html).not.toContain('aria-label="checkout-api"');
+	});
+
+	it('no groups → no group list, as before', () =>
+		expect(render(home)).not.toContain('data-group'));
+
+	it('a session that asked leads Waiting on you, and its row says what it asks', () => {
 		const html = render(home);
 
-		expect(html).toContain('>New session</button>');
-		expect(html).toContain('>Activate a worktree</button>');
 		expect(html).toMatch(
-			/data-machine="local"[\s\S]*?This Mac[\s\S]*?main[\s\S]*?3 worktrees · 2 active/,
+			/Waiting on you[\s\S]*?checkout-api\/main[\s\S]*?Asks: Postgres or SQLite\?/,
 		);
-		expect(html).toMatch(
-			/data-machine="vm1"[\s\S]*?Build box[\s\S]*?dev@vm1[\s\S]*?1 worktree · 0 active/,
-		);
-		expect(html).toContain('Or just say it');
+		expect(html).toMatch(/ws-home-row waiting" data-ref="checkout-api\/main"/);
+	});
+
+	it('New workstream up top; a card per machine with what it holds', () => {
+		const html = render(home);
+
+		expect(html).toContain('>New workstream</button>');
+		expect(html).toMatch(/data-machine="local"[\s\S]*?This Mac[\s\S]*?main/);
+		expect(html).toMatch(/data-machine="vm1"[\s\S]*?Build box[\s\S]*?dev@vm1/);
+		expect(html).not.toContain('Or just say it');
 	});
 
 	it('a machine out of reach → its card says why instead of counts', () =>
@@ -266,148 +290,18 @@ describe('Home', () => {
 			),
 		).toMatch(/data-machine="vm1"[\s\S]*?dot ask[\s\S]*?not reachable · last seen 2h ago/));
 
-	describe('with groups', () => {
-		const askOf = (ref: string): PendingAsk => ({ ...asking, id: `q-${ref}`, ref });
-		const shop = {
-			id: 'g1',
-			name: 'Shop',
-			color: 'pink' as const,
-			refs: ['store-front/main', 'store-front/wrk1'],
-		};
-		const api = {
-			id: 'g2',
-			name: 'API',
-			color: 'teal' as const,
-			refs: ['checkout-api/main', 'vm1:api/main'],
-		};
-		const grouped = (patch: Partial<State> = {}) =>
-			createState({
-				// A loose session first in the bar: it still lists last.
-				active: [
-					'setup',
-					'store-front/main',
-					'store-front/wrk1',
-					'checkout-api/main',
-					'vm1:api/main',
-				],
-				groups: [shop, api],
-				...patch,
-			});
-		const shape = (state: State) =>
-			listHomeSections(state).map(({ group, refs, missing }) => ({
-				group: group?.id ?? null,
-				refs,
-				missing,
-			}));
+	it('an active session crew no longer lists → Not here, with Deactivate', () =>
+		expect(render(createState({ active: ['gone/main'] }))).toMatch(
+			/Not here[\s\S]*?data-ref="gone\/main"[\s\S]*?>Deactivate</,
+		));
 
-		it('groups in the bar order, the loose sessions last; waiting first inside a group, never moving it', () => {
-			const looseFirst = grouped({
-				active: ['checkout-api/main', 'store-front/main', 'store-front/wrk1', 'vm1:api/main'],
-				groups: [shop],
-				asks: [askOf('store-front/wrk1')],
-			});
+	it('the 8.0 notice, its first line leading, until it is read', () => {
+		const html = render(createState({ upgradeNotice: 'crew 8.0: workstreams.\nBacked up first.' }));
 
-			expect(shape(looseFirst)).toEqual([
-				{ group: 'g1', refs: ['store-front/wrk1', 'store-front/main'], missing: [] },
-				{ group: null, refs: ['checkout-api/main', 'vm1:api/main'], missing: [] },
-			]);
-			expect(
-				shape(
-					grouped({
-						active: [
-							'admin/main',
-							'checkout-api/main',
-							'vm1:api/main',
-							'store-front/main',
-							'store-front/wrk1',
-						],
-					}),
-				).map((section) => section.group),
-			).toEqual(['g2', 'g1', null]);
-			expect(
-				shape(grouped({ asks: [askOf('vm1:api/main')] })).map((section) => section.refs),
-			).toEqual([
-				['store-front/main', 'store-front/wrk1'],
-				['vm1:api/main', 'checkout-api/main'],
-			]);
-		});
-
-		it('every session grouped → no loose list; no groups → one list; nothing active → none', () => {
-			expect(shape(grouped()).map((section) => section.group)).toEqual(['g1', 'g2']);
-			expect(shape(createState({ active: ['store-front/main'] }))).toEqual([
-				{ group: null, refs: ['store-front/main'], missing: [] },
-			]);
-			expect(listHomeSections(createState({ active: [] }))).toEqual([]);
-			expect(
-				shape(
-					grouped({
-						active: [
-							'store-front/main',
-							'store-front/wrk1',
-							'checkout-api/main',
-							'vm1:api/main',
-							'gone/main',
-						],
-					}),
-				).at(-1),
-			).toEqual({ group: null, refs: [], missing: ['gone/main'] });
-		});
-
-		it('a member out of reach stays with its group; a group with one left lists loose, as the bar draws it', () => {
-			const withGone = grouped({
-				active: [
-					'store-front/main',
-					'store-front/wrk1',
-					'gone/main',
-					'checkout-api/main',
-					'vm1:api/main',
-				],
-				groups: [{ ...shop, refs: ['store-front/main', 'store-front/wrk1', 'gone/main'] }, api],
-			});
-
-			expect(shape(withGone)[0]).toEqual({
-				group: 'g1',
-				refs: ['store-front/main', 'store-front/wrk1'],
-				missing: ['gone/main'],
-			});
-
-			const halfGone = grouped({
-				active: ['store-front/main', 'gone/main', 'checkout-api/main', 'vm1:api/main'],
-				groups: [{ ...shop, refs: ['store-front/main', 'gone/main'] }, api],
-			});
-
-			expect(shape(halfGone)).toEqual([
-				{ group: 'g2', refs: ['checkout-api/main', 'vm1:api/main'], missing: [] },
-				{ group: null, refs: ['store-front/main'], missing: ['gone/main'] },
-			]);
-		});
-
-		it('each list under its name in its colour, counting who needs you; the loose ones under "Not in a group"', () => {
-			const calm = render(
-				grouped({ active: ['store-front/main', 'store-front/wrk1', 'checkout-api/main'] }),
-			);
-
-			expect(calm).toMatch(
-				/data-group="g1" data-color="pink"[\s\S]*?<b>Shop<\/b>[\s\S]*?2 sessions</,
-			);
-			expect(calm).not.toContain('need');
-			expect(calm).toMatch(/<b>Not in a group<\/b>[\s\S]*?data-ref="checkout-api\/main"/);
-
-			const busy = render(
-				grouped({ asks: [askOf('store-front/main'), askOf('store-front/wrk1')] }),
-			);
-
-			expect(busy).toContain('2 sessions · 2 need you');
-			expect(busy).toContain('2 sessions</span>');
-			expect(busy).not.toContain('Not in a group');
-		});
-
-		it('no groups → no list headers, as before', () => {
-			const html = render(home);
-
-			expect(html).not.toContain('vo-hgroup-head');
-			expect(html).not.toContain('Not in a group');
-		});
+		expect(html).toMatch(
+			/ws-upgrade[\s\S]*?<b>crew 8.0: workstreams.<\/b><p>Backed up first.<\/p>[\s\S]*?>Got it</,
+		);
+		expect(render(createState())).not.toContain('ws-upgrade');
 	});
 });
 
@@ -462,63 +356,40 @@ describe('New session dialog', () => {
 
 describe('Settings', () => {
 	const render = (state: State) =>
-		renderToStaticMarkup(
-			<Settings
-				state={state}
-				dispatch={noop}
-				listenMode="hands-free"
-				onListenMode={noop}
-				onSetUpMachine={noop}
-			/>,
+		renderToStaticMarkup(<Settings state={state} dispatch={noop} onSetUpMachine={noop} />);
+
+	it("Soniox's key for dictation first: missing → red with Add; set → Replace; then the Voice OS tab's, read from crew", () => {
+		const missing = render(
+			createState({ setup: { missing: ['/home/dev/.config/crew-voiceos/soniox.key'] } }),
 		);
 
-	it('the four listening modes, the chosen one pressed; no language list (Soniox detects it)', () => {
-		const html = render(createState());
-
-		for (const name of ['Push to talk', 'On demand', 'Hands-free', 'Dictation']) {
-			expect(html).toContain(name);
-		}
-
-		expect(html).toMatch(/aria-pressed="true"><b>Hands-free<\/b>/);
-		expect(html).not.toContain('Languages you speak');
-	});
-
-	it('a missing key → red with Add; a set one → Replace', () => {
-		const html = render(
-			createState({ setup: { missing: ['/home/dev/.config/crew-voiceos/anthropic.key'] } }),
+		expect(missing).toMatch(/data-key="soniox"[\s\S]*?dot ask[\s\S]*?Add<\/button>/);
+		expect(missing).toContain('dictation');
+		// The optional keys wait for crew's answer: never "not set" before it.
+		expect(missing).toMatch(/data-key="genui"[\s\S]*?reading crew/);
+		expect(missing).toContain('data-key="anthropic"');
+		expect(missing).not.toMatch(/data-key="genui"[\s\S]*?not set/);
+		expect(render(createState())).toMatch(
+			/data-key="soniox"[\s\S]*?dot ok[\s\S]*?Replace<\/button>/,
 		);
-
-		expect(html).toMatch(/data-key="anthropic"[\s\S]*?dot ask[\s\S]*?Add<\/button>/);
-		expect(html).toMatch(/data-key="soniox"[\s\S]*?dot ok[\s\S]*?Replace<\/button>/);
 	});
 
-	it('Discord not set up → the four steps; set up → connected with Turn off', () => {
-		expect(render(createState())).toContain('crew server discord setup');
-		expect(
-			render(
-				createState({
-					discord: {
-						isConnected: true,
-						isOwnerIn: false,
-						isHearing: true,
-						channelName: 'Voice OS',
-						mode: 'hands-free',
-					},
-				}),
-			),
-		).toContain('Turn off');
-	});
-
-	it('a side menu to every section; Voice says whether it is on, with its one button', () => {
+	it("Discord is for posting: read from crew's discord status, checking until it answers", () => {
 		const html = render(createState());
 
-		for (const name of ['Listening', 'Voice', 'Keys', 'Discord', 'Names', 'Machines']) {
+		expect(html).toContain('Sessions post messages and files to your Discord');
+		expect(html).toContain('<b>Checking</b>');
+	});
+
+	it('a side menu to every section', () => {
+		const html = render(createState());
+
+		for (const name of ['Your phone', 'Keys', 'Discord', 'Names', 'Machines', 'Opening crew']) {
 			expect(html).toContain(`>${name}</button>`);
 		}
 
-		expect(html).toContain('<b>Voice is on</b>');
-		expect(html).toContain('>Mute voice</button>');
-		expect(render(createState({ voiceOff: true }))).toContain('>Turn voice on</button>');
+		expect(html).not.toContain('>Listening</button>');
+		expect(html).not.toContain('>Voice</button>');
 	});
 
 	it('names, and the machines with how they are reached', () => {
@@ -526,27 +397,26 @@ describe('Settings', () => {
 
 		expect(html).toContain('<b>checkout</b>');
 		expect(html).toContain('ssh dev@vm1 · connected');
-		expect(html).toContain('Always open Voice OS');
+		expect(html).toContain('Always open Chat');
 	});
 });
 
-describe('MomentsRow', () => {
-	it('a switch offer → its words, what to say, and the answers as buttons', () => {
+describe('MachineNotice', () => {
+	it('a change to the machines that failed → its words, with a ✕ that dismisses it', () => {
 		const html = renderToStaticMarkup(
-			<MomentsRow
-				state={createState({ switchOffer: { ref: 'checkout-api/main', at: 1 } })}
+			<MachineNotice
+				state={createState({ machineNotice: 'That change to your machines was not saved: busy.' })}
 				dispatch={noop}
 			/>,
 		);
 
-		expect(html).toContain('Sent to checkout-api/main. Switch there?');
-		expect(html).toContain('say yes, or keep talking');
-		expect(html).toContain('>Switch</button>');
-		expect(html).toContain('>Stay here</button>');
+		expect(html).toContain('role="alert"');
+		expect(html).toContain('That change to your machines was not saved: busy.');
+		expect(html).toContain('aria-label="Dismiss"');
 	});
 
-	it('nothing asked → nothing drawn', () =>
-		expect(renderToStaticMarkup(<MomentsRow state={createState()} dispatch={noop} />)).toBe(''));
+	it('nothing went wrong → nothing drawn', () =>
+		expect(renderToStaticMarkup(<MachineNotice state={createState()} dispatch={noop} />)).toBe(''));
 });
 
 const QUESTION: PendingAsk = {
@@ -565,7 +435,7 @@ const QUESTION: PendingAsk = {
 };
 
 describe('SessionStateRow', () => {
-	it('an open ask → no row: it is docked above the voice bar', () =>
+	it('an open ask → no row: it is docked above the bar', () =>
 		expect(
 			renderToStaticMarkup(
 				<SessionStateRow
@@ -680,7 +550,7 @@ describe("the session's Dev servers panel", () => {
 		);
 
 		expect(html).toContain('not running');
-		expect(html).toContain('Start · “start dev servers”');
+		expect(html).toContain('>Start</button>');
 		expect(html).not.toContain('Set up');
 	});
 });

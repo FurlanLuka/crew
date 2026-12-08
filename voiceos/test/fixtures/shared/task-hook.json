@@ -1,0 +1,22 @@
+{
+	"note": "The contract of a task session's worktree hooks. Voice OS (sessions/manager.ts) registers command hooks that run crew with these arguments and CREW_TASK=<ref>#<n> in the environment, and runs create itself (stdin {}) before the task's Claude starts, which starts in the folder it prints; crew/cmd_task.go cmdTaskWorktree reads the hook's JSON on stdin. create answers with the folder to work in, alone on stdout (a command hook's answer); remove answers nothing. The task is always CREW_TASK, never the name Claude picked.",
+	"env": "CREW_TASK",
+	"commands": {
+		"WorktreeCreate": ["task", "worktree", "create"],
+		"WorktreeRemove": ["task", "worktree", "remove"]
+	},
+	"create_input": {
+		"session_id": "4f1c",
+		"transcript_path": "/home/dev/.claude/projects/x/4f1c.jsonl",
+		"cwd": "/home/dev/.crew/workspaces/store/main",
+		"hook_event_name": "WorktreeCreate",
+		"name": "a1b2c3"
+	},
+	"remove_input": {
+		"session_id": "4f1c",
+		"transcript_path": "/home/dev/.claude/projects/x/4f1c.jsonl",
+		"cwd": "/home/dev/.crew/workspaces/store/main",
+		"hook_event_name": "WorktreeRemove",
+		"worktree_path": "<the path create printed>"
+	}
+}

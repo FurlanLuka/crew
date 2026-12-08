@@ -1,9 +1,7 @@
 import { readApprovalSummary } from '../shared/approval.js';
-import { stripStreamingTag } from '../shared/spoken-tags.js';
+import { readShownDraft } from '../shared/spoken-tags.js';
 import {
-	GROUP_COLORS,
 	isHeldAsk,
-	type GroupColor,
 	type PeerRequestStatus,
 	type PeerRun,
 	type StreamItem,
@@ -13,18 +11,15 @@ import {
 	type SubagentItem,
 	type SubagentRun,
 } from '../shared/protocol.js';
-import { listSessionDocs, type SessionDoc } from '../shared/session-docs.js';
 import { hasBackgroundWork } from '../state/subagents.js';
 import { describeWork, formatAge } from '../state/working.js';
 import { stripMarkdown } from './markdown.js';
 import { countOf } from './count.js';
 import { countMachineRefs, listActiveRefs } from '../shared/active.js';
-import { readWorkspace } from '../shared/notes.js';
-import { isSetupRef, machineOf, readMachine } from '../shared/machine-ref.js';
+import { baseRef, machineOf, readMachine } from '../shared/machine-ref.js';
 import {
 	isMachineReachable,
 	isNamed,
-	readMachineName,
 	readMachineTitle,
 	readSessionLabel,
 } from '../shared/machines.js';
@@ -49,14 +44,6 @@ export const describeSessionMeta = (state: State, session: Session, now: number)
 		.filter(Boolean)
 		.join(' · ');
 };
-
-export interface OtherSessionRow {
-	ref: string;
-	label: string;
-	isWaiting: boolean;
-	text: string;
-	age: string | null;
-}
 
 export const describeSessionBadge = (session: Session, asks: PendingAsk[]): Badge => {
 	const sessionAsks = asks.filter((ask) => ask.ref === session.ref);
@@ -111,7 +98,7 @@ export const describeSessionBadge = (session: Session, asks: PendingAsk[]): Badg
 // label: what the session is called on screen, for the line that says how to activate it.
 // isSessionActive: an active one stopped (a crash, its machine away) needs no "activate".
 export const readLastLine = (session: Session, label: string, isSessionActive: boolean): string => {
-	const draft = stripStreamingTag(session.draft);
+	const draft = readShownDraft(session.draft);
 
 	if (draft) {
 		return stripMarkdown(draft);
@@ -145,7 +132,7 @@ export const readLastLine = (session: Session, label: string, isSessionActive: b
 		return '';
 	}
 
-	return isSessionActive ? 'Not running.' : `Not running. Activate it, or say “activate ${label}”.`;
+	return isSessionActive ? 'Not running.' : `Not running: activate ${label} to start it.`;
 };
 
 // An active ref with no session: its machine is out of reach (it may come back), or the worktree is gone.
@@ -160,25 +147,22 @@ export const describeMissingActive = (state: State, ref: string): string => {
 	return machine ? `${readMachineTitle(state, machine)} · ${label} · gone` : `${label} · gone`;
 };
 
-// A ref shown beside others from several machines: another machine's carries its name, unless the
-// developer named the session (a name is chosen to stand alone).
-export const labelAcrossMachines = (state: State, ref: string, here: string | null): string => {
-	const label = readSessionLabel(state, ref);
-	const name = readMachineName(state, ref);
-
-	return name && !isNamed(state, ref) && readMachine(ref) !== here ? `${name} · ${label}` : label;
-};
-
 // The hover on a named session's label: the crew ref it stands for.
-// What a session is working on: its last request while a turn runs (or waits on the developer);
-// nothing once it is idle or stopped, where the request is history.
-export const readWorkingOn = (session: Pick<Session, 'status' | 'requests'>): string | null =>
-	session.status === 'running' || session.status === 'blocked'
-		? (session.requests.at(-1)?.text ?? null)
-		: null;
-
 export const readRefTitle = (state: State, ref: string): string | undefined =>
 	isNamed(state, ref) ? ref : undefined;
+
+// A long diff shows this many lines until it is opened: cut at a line, never mid-line.
+export const DIFF_FOLD_LINES = 12;
+
+// What a diff shows: all of a short one, the first lines of a long one and how many wait.
+export const foldDiff = (lines: string[], isOpen: boolean): { shown: string[]; hidden: number } => {
+	// Folding off one line or two saves nothing: they show.
+	if (isOpen || lines.length <= DIFF_FOLD_LINES + 2) {
+		return { shown: lines, hidden: 0 };
+	}
+
+	return { shown: lines.slice(0, DIFF_FOLD_LINES), hidden: lines.length - DIFF_FOLD_LINES };
+};
 
 export const classifyDiffLine = (line: string): 'add' | 'del' | 'h' | 'ctx' => {
 	if (line.startsWith('@@')) {
@@ -195,98 +179,6 @@ export const classifyDiffLine = (line: string): 'add' | 'del' | 'h' | 'ctx' => {
 
 	return 'ctx';
 };
-
-export const formatDidLine = (did: string): string => {
-	const isFailed = did.endsWith(' (failed)');
-	const line = isFailed ? did.slice(0, -' (failed)'.length) : did;
-	const [name = '', ...rest] = line.split(' ');
-	const tail = rest.join(' ');
-	const readableByName: Record<string, string> = {
-		forward: `forwarded ${tail}`,
-		send_to: `sent to ${tail}`,
-		switch_view:
-			tail === 'mission control' || tail === 'active' ? 'went to Active' : `opened ${tail}`,
-		activate: `activated ${tail}`,
-		// No ref: the session that was on screen.
-		deactivate: `deactivated ${tail || 'this session'}`,
-		crew_dev: `dev servers: ${tail}`,
-		answer: `answered ${tail}`,
-		interrupt: `stopped ${tail}'s turn`,
-		mute: 'went quiet',
-		dev_offer: `${rest[0] === 'accepted' ? 'accepted' : 'declined'} the fix offer`,
-		allow_denied: `allowed ${tail} once`,
-		debug_note: `noted for debugging ${tail}`,
-		note: `noted ${tail}`,
-		hands_free: `listening: ${tail || 'changed'}`,
-	};
-
-	return `${readableByName[name] ?? line}${isFailed ? ' — failed' : ''}`;
-};
-
-export const readNotesFor = (state: State, screen: string | null): string[] =>
-	// Newest first, of the workspace on screen; Active and the other screens show the general notes.
-	[...(state.notes[readWorkspace(screen)] ?? [])].reverse();
-
-const describeAsk = (ask: PendingAsk): string => {
-	switch (ask.kind) {
-		case 'permission':
-			return `wants to ${ask.summary}`;
-		case 'plan':
-			return 'has a plan to approve';
-		case 'command':
-			return `waits on your yes to /${ask.command}`;
-		case 'redirect':
-			return 'waits on your yes to switch';
-		case 'work':
-			return `wants ${ask.toLabel} to ${ask.text}`;
-		case 'secret':
-			return `wants a copy of ${ask.toLabel}'s ${ask.what}`;
-		case 'question':
-			return ask.questions[0]?.question ?? 'has a question';
-	}
-};
-
-export const listOtherSessions = (
-	state: State,
-	screen: string | null,
-	now: number,
-): OtherSessionRow[] => {
-	const rows: OtherSessionRow[] = [];
-	const here = screen ? readMachine(screen) : null;
-
-	for (const ref of state.order) {
-		const session = state.sessions[ref];
-
-		// The setup sessions live in Set up: Voice OS never shows them.
-		if (!session || ref === screen || isSetupRef(ref)) {
-			continue;
-		}
-
-		const ask = state.asks.find((pendingAsk) => pendingAsk.ref === ref);
-		const work = describeWork(session, now);
-
-		const label = labelAcrossMachines(state, ref, here);
-
-		if (ask || session.needsUser) {
-			const text = ask ? describeAsk(ask) : (session.needsUser?.text ?? '');
-			rows.push({ ref, label, isWaiting: true, text, age: work.waitingFor });
-		} else if (work.for) {
-			rows.push({
-				ref,
-				label,
-				isWaiting: false,
-				text: work.requests.at(-1) ?? session.status,
-				age: work.for,
-			});
-		}
-	}
-
-	return [...rows.filter((row) => row.isWaiting), ...rows.filter((row) => !row.isWaiting)];
-};
-
-// The session's docs, newest first, each once.
-export const listDocs = (session: Pick<Session, 'stream'>): SessionDoc[] =>
-	listSessionDocs(session.stream);
 
 // A sub-agent's transcript, by the Agent call that started it: its row in the history opens it.
 export const findRunFor = (
@@ -306,7 +198,7 @@ export const describeRunStatus = (run: SubagentRun, isRunning: boolean, now: num
 // Its last words are what it hands back: once it has ended on text, that text is its report and is
 // not shown again among its lines. One that ended on a call or a result (killed, failed) has none.
 export const splitRunReport = (
-	run: SubagentRun,
+	run: Pick<SubagentRun, 'items'>,
 	isRunning: boolean,
 ): { lines: SubagentItem[]; report: string | null } => {
 	const last = run.items.at(-1);
@@ -321,7 +213,7 @@ export const describeCounts = (state: State, machine: string): string => {
 	const { worktrees, active, plain } = countMachineRefs(state, machine);
 
 	return [
-		countOf(worktrees, 'worktree'),
+		countOf(worktrees, 'workstream'),
 		`${active} active`,
 		...(plain > 0 ? [`${plain} plain`] : []),
 	].join(' · ');
@@ -339,7 +231,7 @@ export interface GroupLook {
 	dots: string[];
 	// A member needs the developer: the count turns red.
 	isAlarm: boolean;
-	// The session on screen is one of its members: the chip's tint is stronger.
+	// The session on screen (or one of its tasks) is one of its members: the chip's tint is stronger.
 	holdsScreen: boolean;
 }
 
@@ -371,7 +263,7 @@ export const describeGroup = (state: State, refs: string[]): GroupLook => {
 	return {
 		dots: badges.slice(0, GROUP_DOTS_SHOWN).map((badge) => badge.dot),
 		isAlarm: badges.some((badge) => badge.isAlarm),
-		holdsScreen: state.view.kind === 'session' && refs.includes(state.view.ref),
+		holdsScreen: state.view.kind === 'session' && refs.includes(baseRef(state.view.ref)),
 	};
 };
 
@@ -402,18 +294,15 @@ const secondsBetween = (from: number, to: number): string =>
 
 const ASK_PILLS: Partial<Record<PeerRequestStatus, PeerCardLook['pill']>> = {
 	asking: { tone: 'wait', label: 'Waiting' },
-	needs_work: { tone: 'needs', label: 'Needs your OK' },
-	queued: { tone: 'muted', label: 'Allowed · queued' },
-	delivered: { tone: 'muted', label: 'Allowed · sent' },
 	refused: { tone: 'bad', label: 'Not asked' },
 	failed: { tone: 'bad', label: 'No answer' },
 };
 
-const TELL_PILLS: Partial<Record<PeerRequestStatus, PeerCardLook['pill']>> = {
-	queued: { tone: 'muted', label: 'Queued' },
-	delivered: { tone: 'ok', label: 'Delivered' },
-	refused: { tone: 'bad', label: 'Not sent' },
-	failed: { tone: 'bad', label: 'Not delivered' },
+const TASK_PILLS: Partial<Record<PeerRequestStatus, PeerCardLook['pill']>> = {
+	asking: { tone: 'wait', label: 'Opening' },
+	answered: { tone: 'ok', label: 'Opened' },
+	refused: { tone: 'bad', label: 'Not opened' },
+	failed: { tone: 'bad', label: 'Not opened' },
 };
 
 const SECRET_PILLS: Partial<Record<PeerRequestStatus, PeerCardLook['pill']>> = {
@@ -428,12 +317,12 @@ const FALLBACK_PILL: PeerCardLook['pill'] = { tone: 'muted', label: '…' };
 
 // One exchange as the asking session's card shows it.
 export const describePeerCard = (item: AskCard): PeerCardLook => {
-	if (item.request === 'tell') {
+	if (item.request === 'task') {
 		return {
-			verb: 'Told',
+			verb: 'Opened a task for',
 			after: '',
-			pill: TELL_PILLS[item.status] ?? FALLBACK_PILL,
-			isWaiting: false,
+			pill: TASK_PILLS[item.status] ?? FALLBACK_PILL,
+			isWaiting: item.status === 'asking',
 		};
 	}
 
@@ -456,32 +345,18 @@ export const describePeerCard = (item: AskCard): PeerCardLook => {
 				}
 			: null;
 
-	// Refused with a session found: its copy ran and the developer did not allow the work it needed.
-	const notAllowed =
-		item.status === 'refused' && item.peerRef
-			? { tone: 'bad' as const, label: 'Not allowed' }
-			: null;
-
 	return {
 		verb: item.status === 'asking' ? 'Asking' : 'Asked',
 		after: '',
-		pill: answered ?? notAllowed ?? ASK_PILLS[item.status] ?? FALLBACK_PILL,
+		pill: answered ?? ASK_PILLS[item.status] ?? FALLBACK_PILL,
 		isWaiting: item.status === 'asking',
 	};
 };
 
-// A finished row stays this long in the asked session's side panel; the asker keeps the exchange.
-export const PEER_RUN_SHOWN_MS = 10 * 60_000;
-
-export const listShownRuns = (runs: PeerRun[], now: number): PeerRun[] =>
-	runs.filter((run) => run.settledAt === null || now - run.settledAt < PEER_RUN_SHOWN_MS);
-
 const RUN_STATUS: Partial<Record<PeerRequestStatus, string>> = {
 	asking: 'looking',
 	waiting_ok: 'waiting for your OK',
-	needs_work: 'needs your OK',
 	answered: 'answered',
-	queued: 'work allowed',
 	refused: 'not allowed',
 	failed: 'no answer',
 };
@@ -506,13 +381,17 @@ export const readInitials = (label: string): string => {
 	return letters.slice(0, 2).toUpperCase();
 };
 
-// The same session always gets the same colour, from the group palette.
-export const readSessionColor = (ref: string): GroupColor => {
+// The palette sessions' avatars are drawn from (data-color in the CSS).
+export const SESSION_COLORS = ['blue', 'violet', 'pink', 'teal', 'sand', 'slate'] as const;
+export type SessionColor = (typeof SESSION_COLORS)[number];
+
+// The same session always gets the same colour.
+export const readSessionColor = (ref: string): SessionColor => {
 	let hash = 0;
 
 	for (const char of ref) {
 		hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
 	}
 
-	return GROUP_COLORS[hash % GROUP_COLORS.length] ?? 'blue';
+	return SESSION_COLORS[hash % SESSION_COLORS.length] ?? 'blue';
 };

@@ -1,6 +1,6 @@
 import type { PendingAsk, PermissionDecision } from '../../shared/protocol.js';
 import type { Dispatch } from '../types.js';
-import { describeAlways, describePermission, type PermissionBody, SAY } from '../prompts.js';
+import { describeAlways, describePermission, type PermissionBody } from '../prompts.js';
 import { CommandBlock, OwnAnswer, Sheet, SheetFoot, useOwnAnswer } from './PromptSheet.js';
 
 type PermissionAsk = Extract<PendingAsk, { kind: 'permission' }>;
@@ -70,7 +70,7 @@ export const PermissionSheet = ({ ask, dispatch }: PermissionSheetProps) => {
 					onCancel={why.cancel}
 				/>
 			) : (
-				<SheetFoot sessionRef={ask.ref} say={always ? SAY.permission : SAY.permissionNoAlways}>
+				<SheetFoot say={always ? 'Say “allow”, “always allow” or “deny”' : 'Say “allow” or “deny”'}>
 					<button type="button" className="btn ghost" ref={why.openerRef} onClick={why.open}>
 						Deny and say why…
 					</button>

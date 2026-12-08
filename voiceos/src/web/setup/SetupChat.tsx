@@ -1,9 +1,9 @@
 // The machine's setup session in Set up's card, drawn with Voice OS's own session pieces: the stream
 // (with a green "✓ recorded" under every crew command that recorded something), then at the card's
 // foot its sub-agents, what it asks (options, your own words, ✕), the words queued while it works and
-// a plain composer with an "@" menu of this machine's worktrees and projects. Beside it, the
-// worktree it is on (focus.ts): its servers live while Claude works on them. Never spoken: voice
-// neither hears it nor talks to it, and nothing here goes through the kernel.
+// a plain composer with an "@" menu of this machine's workstreams and repos. Beside it, the
+// workstream it is on (focus.ts): its servers live while Claude works on them. Typed to only here:
+// Chat's box never reaches it.
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import type { Action, StreamItem } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
@@ -12,17 +12,16 @@ import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
 import { SlashMenu } from '../components/SlashMenu.js';
 import { useSlashCommands } from '../use-slash-commands.js';
 import { QueueList } from '../components/QueueList.js';
-import { SessionStream } from '../components/SessionStream.js';
+import { SessionStream, readSessionStream } from '../components/SessionStream.js';
 import { SubagentsPanel } from '../components/SubagentsPanel.js';
-import { readSessionAsk } from '../moments.js';
+import { readSessionAsk } from '../screen-asks.js';
 import { useCrew } from './api.js';
 import type { SetupContext } from './common.js';
-import { isCheckRef } from './derive.js';
 import { type AskedFocus, findFocus, pickFocus } from './focus.js';
 import { MentionMenu } from './MentionMenu.js';
 import { listRecordedLines } from './recorded.js';
 import { setupRefFor } from './SetupShell.js';
-import type { CrewProject, CrewWorktree } from './types.js';
+import type { CrewProject, CrewWorkstream } from './types.js';
 import { useMentions } from './use-mentions.js';
 import { WorktreePanel } from './WorktreePanel.js';
 
@@ -46,13 +45,13 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 		listRecordedLines(session?.stream ?? []).map((line) => [line.afterId, line.text]),
 	);
 	const isWorking = session?.status === 'running' || session?.status === 'blocked';
-	const worktrees = useCrew<CrewWorktree[]>(
+	const workstreams = useCrew<CrewWorkstream[]>(
 		ctx.machine,
-		{ type: 'ls_worktrees' },
+		{ type: 'ls_workstreams' },
 		{ pollMs: LIST_POLL_MS },
 	);
 	const projects = useCrew<CrewProject[]>(ctx.machine, { type: 'ls_projects' });
-	const refs = (worktrees.data ?? []).map((row) => row.ref).filter((ref) => !isCheckRef(ref));
+	const refs = (workstreams.data ?? []).map((row) => row.ref);
 	const found = findFocus({ stream: session?.stream ?? [], refs });
 	const [closedAt, setClosedAt] = useState<string | null>(null);
 	const focus = pickFocus({ found, asked: askedFocus, closedAt });
@@ -65,9 +64,9 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 	});
 	const dispatch = (action: Action) => ctx.send({ type: 'action', action });
 	const attachments = useAttachments({
-		state: ctx.state,
 		sessionRef: session ? ref : null,
-		send: ctx.send,
+		waiting: session ? (ctx.state.attachments[ref] ?? []) : [],
+		remove: (id) => dispatch({ type: 'attachment_removed', ref, id }),
 	});
 
 	// Taken whenever it arrives: a "Fix with Claude" from outside Set up lands while the chat is
@@ -137,10 +136,9 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 				<div className="ss-main">
 					<SessionStream
 						sessionRef={ref}
-						session={session}
+						stream={session ? readSessionStream(session, ask !== null) : null}
 						className="chat"
 						renderAfter={renderRecorded}
-						hasAsk={ask !== null}
 					>
 						{!session && (
 							<p className="msg c-dim">
@@ -151,7 +149,7 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 						)}
 						{session?.stream.length === 0 && !session.draft && (
 							<p className="msg c-dim">
-								Ask anything: add a project, fix a server, check this machine.
+								Ask anything: add a repo, make a workstream, fix a server.
 							</p>
 						)}
 					</SessionStream>

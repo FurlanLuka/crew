@@ -43,6 +43,11 @@ func Init() {
 	os.MkdirAll(WorkspacesDir, 0o755)
 }
 
+// TasksDir holds one task file per workstream; ScratchDir under it the
+// throwaway copies tasks work in — the third place crew removes from.
+func TasksDir() string   { return filepath.Join(ConfigDir, "tasks") }
+func ScratchDir() string { return filepath.Join(TasksDir(), "scratch") }
+
 func WorkspaceFile(name string) string {
 	return filepath.Join(WorkspacesDir, name+".json")
 }

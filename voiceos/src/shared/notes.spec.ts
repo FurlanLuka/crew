@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import {
 	GENERAL_NOTES,
 	fromNotesFileName,
-	readNoteText,
 	readWorkspace,
 	toNotesFileName,
 	toNotesKey,
@@ -28,9 +27,6 @@ describe('notes keys', () => {
 		expect(toNotesFileName(readWorkspace('general/main'))).toBe('general.md');
 		expect(fromNotesFileName('general.md')).toBe(readWorkspace('general/main'));
 	});
-
-	it('a line read aloud loses its stamp', () =>
-		expect(readNoteText('- 2026-09-27 07:05 — try a tone')).toBe('try a tone'));
 });
 
 interface NotesKeyRow {

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { readGolden } from '../../../../test/support/fake-crew.js';
+import type { CrewBackup, CrewRestorePlan } from '../types.js';
 import {
 	type UpdateCheck,
+	describeBackup,
+	describeRestorePlan,
 	countLeftovers,
 	countRows,
 	describeLeftovers,
@@ -36,6 +39,18 @@ describe('describeUpdate', () => {
 			kind: 'line',
 			text: lines.update_current,
 		});
+	});
+
+	it('a dev build → never a release to install, even one crew called available', () => {
+		expect(
+			describeUpdate({
+				current: 'dev-abc123',
+				latest: '7.0.6',
+				available: true,
+				dev: true,
+				line: 'crew (dev build abc123) — l',
+			}),
+		).toEqual({ kind: 'line', text: 'crew (dev build abc123) — l' });
 	});
 
 	it("anything but a release to install → crew's own line, word for word", () => {
@@ -136,7 +151,7 @@ describe('describeLeftovers', () => {
 	it('crew clean --dry-run --json → what each thing is and where', () => {
 		expect(describeLeftovers(readGolden('clean-dry-run.json'))).toEqual([
 			'an old check: /Users/dev/.crew/checks/store-api.json',
-			'logs of a removed worktree: /Users/dev/.crew/logs/old-ws--main',
+			'logs of a removed workstream: /Users/dev/.crew/logs/old-ws--main',
 			'the trash: /Users/dev/.crew/trash',
 		]);
 	});
@@ -159,5 +174,44 @@ describe('describeTrust', () => {
 			"On the other device, open http://192.168.1.20/crew-ca.pem and trust crew's certificate (fingerprint AB:CD).",
 		);
 		expect(describeTrust({})).toBeNull();
+	});
+});
+
+describe('backups and a restore (crew ls backups / restore --dry-run goldens)', () => {
+	const read = readGolden;
+
+	it('a backup: which crew took it, how much it holds', () =>
+		expect(read<CrewBackup[]>('ls-backups.json').map(describeBackup)).toEqual([
+			'crew 8.0.0 · 3 files · 51 KB',
+			'crew 7.0.6 · 2 files · 48 KB',
+		]));
+
+	it('the plan, one line per thing it does; nothing said for a part it does not touch', () => {
+		const plan = read<CrewRestorePlan>('restore-dry-run.json');
+
+		expect(describeRestorePlan(plan)).toEqual([
+			'crew and its server go back to 7.0.6',
+			'2 records put back, 2 records made since removed',
+			'workstreams made since, removed: store-front/latency',
+			'1 checkout made since, to the trash: store-front/latency store-api',
+			'1 task scratch copy to the trash',
+			'task branches kept, to delete by hand if unwanted: store-api: task/a1b2c3',
+			'each other machine restores its own newest 7.0.6 backup: vm1',
+		]);
+		expect(
+			describeRestorePlan({
+				...plan,
+				binaries: [],
+				files: { write: plan.files.write, delete: [] },
+				workstreams: [],
+				checkouts: [],
+				scratch_copies: 0,
+				task_branches: [],
+				remotes: [],
+			}),
+		).toEqual([
+			'crew and its server go back to 7.0.6 (downloaded: this backup kept no binaries)',
+			'2 records put back',
+		]);
 	});
 });

@@ -382,7 +382,7 @@ func refreshVoice(version string) {
 // requireVoiceDeps stops before any download or key prompt when Voice OS could
 // not run anyway, naming each missing piece with its fix.
 func requireVoiceDeps() {
-	failUnmet("Voice OS needs a few things first:", voice.UnmetRequirements(), "")
+	failUnmet("crew's server needs a few things first:", voice.UnmetRequirements(), "")
 }
 
 // failUnmet exits naming each missing requirement with its fix — {missing}

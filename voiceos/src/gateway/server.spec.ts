@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import type { Action, ClientMessage, ServerMessage, State } from '../shared/protocol.js';
+import {
+	MAX_TEXT_CHARS,
+	type Action,
+	type ClientMessage,
+	type ServerMessage,
+	type State,
+} from '../shared/protocol.js';
 import { Store } from '../state/store.js';
 import { applyServerMessage, shouldKeepWhileOffline } from '../web/use-connection.js';
 import {
@@ -309,30 +315,39 @@ describe('parseClientMessage', () => {
 	// A field the schema does not know is dropped silently, so every action must come back as sent.
 	const actions: ActionsByType = {
 		send: { type: 'send', ref: 'store/main', text: 'run the tests' },
+		task_add: {
+			type: 'task_add',
+			workstream: 'vm1:store/main',
+			title: 'Fix the cart',
+			body: 'It\nignores discounts',
+		},
+		task_start: { type: 'task_start', ref: 'store/main#3' },
+		task_stop: { type: 'task_stop', ref: 'store/main#3' },
+		task_close: { type: 'task_close', ref: 'store/main#3' },
+		task_hand: { type: 'task_hand', ref: 'store/main#3' },
+		task_reopen: { type: 'task_reopen', ref: 'store/main#3' },
+		task_set_status: {
+			type: 'task_set_status',
+			ref: 'store/main#3',
+			status: 'waiting',
+			summary: 'CI runs',
+		},
+		tool_run: { type: 'tool_run', toolId: '0a1b2c', where: 'task', workstream: 'store/main' },
+		tool_add: { type: 'tool_add', name: 'Review PR', prompt: 'Review the open PR.' },
+		tool_set: { type: 'tool_set', id: '0a1b2c', name: 'Review', prompt: 'Review it.' },
+		tool_rm: { type: 'tool_rm', id: '0a1b2c' },
+		dismiss_upgrade_notice: { type: 'dismiss_upgrade_notice' },
 		set_mode: { type: 'set_mode', ref: 'store/main', mode: 'skip', by: 'page' },
 		add_machine: { type: 'add_machine', host: 'dev@vm1.example.com', name: 'Build box' },
 		rename_machine: { type: 'rename_machine', id: 'vm1', name: 'Build box' },
 		remove_machine: { type: 'remove_machine', id: 'vm1' },
-		create_group: {
-			type: 'create_group',
-			refs: ['store/main', 'vm1:store/wrk1'],
-			name: 'store',
-			color: 'teal',
-		},
-		join_group: { type: 'join_group', id: 'g1', ref: 'store/wrk2' },
-		leave_group: { type: 'leave_group', ref: 'store/wrk2' },
-		update_group: { type: 'update_group', id: 'g1', name: 'shop', color: 'pink' },
-		ungroup: { type: 'ungroup', id: 'g12' },
-		open_group: { type: 'open_group', id: null },
-		move_group: { type: 'move_group', id: 'g1', before: 'admin/main' },
+		dismiss_machine_notice: { type: 'dismiss_machine_notice' },
 		cancel_queued: { type: 'cancel_queued', ref: 'store/main', queuedId: 'q1' },
 		promote_queued: { type: 'promote_queued', ref: 'store/main', queuedId: 'q1' },
 		promote_all_queued: { type: 'promote_all_queued', ref: 'store/main' },
-		take_back: { type: 'take_back', ref: 'store/main', id: 'q1' },
 		attachment_removed: { type: 'attachment_removed', ref: 'store/main', id: 'abc/shot.png' },
 		reload_session: { type: 'reload_session', ref: 'store/main', kind: 'plugins', force: true },
 		set_model: { type: 'set_model', ref: 'store/main', model: 'claude-opus-5-5[1m]' },
-		held_line_heard: { type: 'held_line_heard', ref: 'store/main', id: 'h1' },
 		answer_permission: {
 			type: 'answer_permission',
 			askId: 'a1',
@@ -364,23 +379,24 @@ describe('parseClientMessage', () => {
 		dev_stop: { type: 'dev_stop', ref: 'store/main' },
 		dev_restart: { type: 'dev_restart', ref: 'store/main' },
 		fix_dev: { type: 'fix_dev', ref: 'store/main' },
+		fix_dev_servers: { type: 'fix_dev_servers', ref: 'store/main', servers: ['api'] },
 		dismiss_dev_offer: { type: 'dismiss_dev_offer' },
 		rename_session: { type: 'rename_session', ref: 'vm1:store/main', name: 'voice os dev' },
-		go_back: { type: 'go_back' },
-		play_meanwhile: { type: 'play_meanwhile' },
-		recap_heard: { type: 'recap_heard', refs: ['store/main'] },
-		set_voice_off: { type: 'set_voice_off', voiceOff: true },
-		set_speech_off: { type: 'set_speech_off', speechOff: true },
 		set_onboarded: { type: 'set_onboarded', onboarded: true },
 		move_active: { type: 'move_active', ref: 'store/main', before: null },
-		offer_switch: { type: 'offer_switch', ref: 'store/main' },
-		ask_which: {
-			type: 'ask_which',
-			ref: 'store/main',
-			screen: 'store/wrk1',
-			text: 'review this',
+		create_group: {
+			type: 'create_group',
+			refs: ['store/main', 'vm1:store/wrk1'],
+			name: 'store',
+			color: 'teal',
 		},
-		settle_target: { type: 'settle_target', at: 5, toTarget: true },
+		join_group: { type: 'join_group', id: 'g1', ref: 'store/wrk2' },
+		leave_group: { type: 'leave_group', ref: 'store/wrk2' },
+		update_group: { type: 'update_group', id: 'g1', name: 'shop', color: 'pink' },
+		ungroup: { type: 'ungroup', id: 'g12' },
+		open_group: { type: 'open_group', id: null },
+		move_group: { type: 'move_group', id: 'g1', before: 'admin/main' },
+		save_debug_note: { type: 'save_debug_note', text: 'it asked the same question twice' },
 	};
 	const messages: ClientMessage[] = [
 		...Object.values(actions).map((action): ClientMessage => ({ type: 'action', action })),
@@ -396,16 +412,10 @@ describe('parseClientMessage', () => {
 		{ type: 'utterance', text: 'open checkout' },
 		{ type: 'ptt_start', sampleRate: 48000 },
 		{ type: 'ptt_start' },
-		{ type: 'ptt_start', sampleRate: 48000, dictation: true },
 		{ type: 'ptt_stop' },
 		{ type: 'ptt_cancel' },
 		{ type: 'simulate_speech', text: 'run the tests' },
 		{ type: 'simulate_speech', text: 'run the tests', holdMs: 2500 },
-		{ type: 'listen_start', sampleRate: 48000 },
-		{ type: 'listen_stop' },
-		{ type: 'audio_done', id: 's1' },
-		{ type: 'discord_listen', mode: 'on-demand' },
-		{ type: 'mute', isMuted: false },
 	];
 
 	it.each(messages.map((message) => [JSON.stringify(message), message] as const))(
@@ -414,15 +424,58 @@ describe('parseClientMessage', () => {
 			expect(parseClientMessage(JSON.stringify(message))).toEqual({ ok: true, message }),
 	);
 
-	it('push to talk for Discord → refused: a voice channel has no button', () =>
-		expect(parseClientMessage(JSON.stringify({ type: 'discord_listen', mode: 'push' })).ok).toBe(
-			false,
-		));
+	it('the voice messages of an older page (listening, playback, mute, Discord, the main tab) → refused', () => {
+		const refused = [
+			{ type: 'listen_start', sampleRate: 48000 },
+			{ type: 'listen_stop' },
+			{ type: 'audio_done', id: 's1' },
+			{ type: 'discord_listen', mode: 'on-demand' },
+			{ type: 'mute', isMuted: false },
+			{ type: 'hello_tab', tabId: 'tab-1' },
+			{ type: 'claim_main' },
+		];
 
-	it('a dictation flag other than true → refused', () =>
-		expect(parseClientMessage(JSON.stringify({ type: 'ptt_start', dictation: false })).ok).toBe(
-			false,
-		));
+		for (const message of refused) {
+			expect(parseClientMessage(JSON.stringify(message)).ok).toBe(false);
+		}
+	});
+
+	it('the voice actions of an older page (go back, offers, the meanwhile line, voice off) → refused', () => {
+		const refused = [
+			{ type: 'go_back' },
+			{ type: 'take_back', ref: 'store/main', id: 'q1' },
+			{ type: 'held_line_heard', ref: 'store/main', id: 'h1' },
+			{ type: 'play_meanwhile' },
+			{ type: 'recap_heard', refs: ['store/main'] },
+			{ type: 'set_voice_off', voiceOff: true },
+			{ type: 'set_speech_off', speechOff: true },
+			{ type: 'offer_switch', ref: 'store/main' },
+			{ type: 'settle_target', at: 5, toTarget: true },
+			{ type: 'set_mode', ref: 'store/main', mode: 'plan', by: 'voice' },
+			{ type: 'save_debug_note', text: '   ' },
+		];
+
+		for (const action of refused) {
+			expect(parseClientMessage(JSON.stringify({ type: 'action', action })).ok).toBe(false);
+		}
+	});
+
+	it('a debug note as long as the box allows → taken; one longer → refused', () => {
+		const note = (length: number) =>
+			JSON.stringify({
+				type: 'action',
+				action: { type: 'save_debug_note', text: 'x'.repeat(length) },
+			});
+
+		expect(parseClientMessage(note(MAX_TEXT_CHARS)).ok).toBe(true);
+		expect(parseClientMessage(note(MAX_TEXT_CHARS + 1)).ok).toBe(false);
+	});
+
+	it('a dictation flag from an older page → dropped: every press is a dictation', () =>
+		expect(parseClientMessage(JSON.stringify({ type: 'ptt_start', dictation: true }))).toEqual({
+			ok: true,
+			message: { type: 'ptt_start' },
+		}));
 
 	it('a client cannot attach a Voice OS note to a message', () => {
 		const parsed = parseClientMessage(
@@ -442,7 +495,7 @@ describe('parseClientMessage', () => {
 		});
 	});
 
-	it('an activate from a page → never announced (a click is silent), its open kept', () => {
+	it('an activate from an older page that announced it → the announce dropped, its open kept', () => {
 		const parsed = parseClientMessage(
 			JSON.stringify({
 				type: 'action',
@@ -513,10 +566,7 @@ describe('parseClientMessage', () => {
 		}
 	});
 
-	it('a mute without saying which → refused', () =>
-		expect(parseClientMessage(JSON.stringify({ type: 'mute' })).ok).toBe(false));
-
-	it('a client cannot write the voice log (only the router does)', () =>
+	it('a client cannot write the old voice log', () =>
 		expect(
 			parseClientMessage(
 				JSON.stringify({
@@ -529,40 +579,6 @@ describe('parseClientMessage', () => {
 				}),
 			).ok,
 		).toBe(false));
-
-	it('hands-free on needs the tab sample rate; off takes nothing', () => {
-		expect(parseClientMessage(JSON.stringify({ type: 'listen_start', sampleRate: 48000 }))).toEqual(
-			{ ok: true, message: { type: 'listen_start', sampleRate: 48000 } },
-		);
-		expect(parseClientMessage(JSON.stringify({ type: 'listen_stop' }))).toEqual({
-			ok: true,
-			message: { type: 'listen_stop' },
-		});
-		expect(parseClientMessage(JSON.stringify({ type: 'listen_start' })).ok).toBe(false);
-		expect(parseClientMessage(JSON.stringify({ type: 'listen_start', sampleRate: 12.5 })).ok).toBe(
-			false,
-		);
-		expect(
-			parseClientMessage(JSON.stringify({ type: 'listen_start', sampleRate: 1_000_000 })).ok,
-		).toBe(false);
-	});
-
-	it('listening names its mode; push to talk or anything else is not a listening mode', () => {
-		expect(
-			parseClientMessage(
-				JSON.stringify({ type: 'listen_start', sampleRate: 48000, mode: 'on-demand' }),
-			),
-		).toEqual({
-			ok: true,
-			message: { type: 'listen_start', sampleRate: 48000, mode: 'on-demand' },
-		});
-
-		for (const mode of ['push', 'bogus']) {
-			expect(
-				parseClientMessage(JSON.stringify({ type: 'listen_start', sampleRate: 48000, mode })).ok,
-			).toBe(false);
-		}
-	});
 });
 
 describe('applyServerMessage', () => {
@@ -588,7 +604,7 @@ describe('applyServerMessage', () => {
 });
 
 describe('offline outbox', () => {
-	it('actions and utterances are kept for reconnect; talk and playback reports are not', () => {
+	it('actions and utterances are kept for reconnect; dictation presses are not', () => {
 		expect(
 			shouldKeepWhileOffline({
 				type: 'action',
@@ -598,8 +614,6 @@ describe('offline outbox', () => {
 		expect(shouldKeepWhileOffline({ type: 'utterance', text: 'yes' })).toBe(true);
 		expect(shouldKeepWhileOffline({ type: 'ptt_start' })).toBe(false);
 		expect(shouldKeepWhileOffline({ type: 'ptt_cancel' })).toBe(false);
-		expect(shouldKeepWhileOffline({ type: 'listen_start', sampleRate: 48000 })).toBe(false);
-		expect(shouldKeepWhileOffline({ type: 'audio_done', id: 's1' })).toBe(false);
 	});
 
 	it('a snapshot from a restarted server (lower seq) replaces the old state', () => {

@@ -1,0 +1,37 @@
+{
+  "checkouts": [
+    {
+      "ref": "store-front/main",
+      "project": "store-front",
+      "path": "/w/store-front/main/store-front",
+      "direct": false,
+      "missing": false,
+      "uncommitted": 1,
+      "commits": 0,
+      "size_bytes": 104857600
+    },
+    {
+      "ref": "store-front/main",
+      "project": "signals",
+      "path": "/repos/signals",
+      "direct": true,
+      "missing": false,
+      "uncommitted": 0,
+      "commits": 0,
+      "size_bytes": 0
+    },
+    {
+      "ref": "store-front/wrk1",
+      "project": "",
+      "path": "/w/store-front/wrk1",
+      "direct": false,
+      "missing": false,
+      "uncommitted": 0,
+      "commits": 0,
+      "size_bytes": 0,
+      "unknown": "project 'store-front' not found"
+    }
+  ],
+  "last": true,
+  "tasks": 3
+}

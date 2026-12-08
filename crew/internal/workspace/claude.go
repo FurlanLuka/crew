@@ -64,7 +64,7 @@ func claudeCommand(res *Resolved, writePrompt func() (string, error)) (*exec.Cmd
 		return nil, fmt.Errorf("claude not found — install Claude Code first")
 	}
 	if len(res.Projects) == 0 {
-		return nil, fmt.Errorf("workspace '%s' has no projects", res.Ref)
+		return nil, fmt.Errorf("workstream '%s' has no repos", res.Ref)
 	}
 	if writePrompt != nil {
 		if _, err := writePrompt(); err != nil {

@@ -14,8 +14,9 @@ import (
 )
 
 // crew server logs | debug-notes [show <n>] | notes: read-only queries over
-// what Voice OS writes. Logs are on every machine, notes and debug notes on
-// the main; a remote asks the main through its daemon's link.
+// Voice OS's files. Logs are on every machine, debug notes on the main; notes
+// are the ones earlier builds saved by voice, on the main, still readable here.
+// A remote asks the main through its daemon's link.
 
 type queryKind string
 

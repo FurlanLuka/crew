@@ -18,7 +18,7 @@ export const UninstallSection = ({ onUninstalled }: UninstallProps) => {
 				<span className="label">Uninstall</span>
 			</div>
 			<p className="fail-why">
-				Stops every dev server and crew's server, and removes crew. Your config and worktrees in
+				Stops every dev server and crew's server, and removes crew. Your config and checkouts in
 				~/.crew are kept unless you also purge.
 			</p>
 			{mode ? (
@@ -27,7 +27,7 @@ export const UninstallSection = ({ onUninstalled }: UninstallProps) => {
 					why={
 						<p className="fail-why">
 							{mode === 'purge'
-								? 'Every worktree, its uncommitted work, and crew’s config go with it. This cannot be undone.'
+								? 'Every checkout crew made, its uncommitted work, and crew’s config go with it. This cannot be undone.'
 								: 'crew and its server go; ~/.crew stays, so a reinstall picks up where you left off.'}
 						</p>
 					}

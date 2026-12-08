@@ -1,4 +1,4 @@
-/* Voice OS on a phone (PhoneVoiceOS): the same tokens, type and parts as the desktop; only the
+/* Chat on a phone (PhoneChat): the same tokens, type and parts as the desktop; only the
    arrangement changes. Everything is under .vo.phone, so the desktop never sees a rule of it. */
 
 /* Phones overlay their own scroll indicator while you scroll; nothing sits in the layout. */
@@ -239,7 +239,7 @@ html[data-keyboard] .vo.phone {
 	display: none;
 }
 .vo.phone .nm-menu {
-	left: 12px !important;
+	left: 12px;
 	right: 12px;
 	width: auto;
 }
@@ -386,4 +386,146 @@ html[data-keyboard] .vo.phone {
 	font-size: 13px;
 	color: var(--label-3);
 	text-align: center;
+}
+
+/* A task on a phone: the same cool tint as on the desktop, on its screen and its top bar. */
+.vo.phone.is-task .ph-screen,
+.vo.phone.is-task .mtop {
+	background: var(--task-ground);
+}
+.vo.phone .ph-tasks {
+	flex: none;
+	max-height: 34vh;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 0 10px;
+	border-bottom: 1px solid var(--hair);
+}
+.vo.phone .ph-tasks .ws-tasks {
+	padding: 12px 0 8px;
+	border-bottom: 0;
+}
+.vo.phone .ws-pin {
+	margin-bottom: 12px;
+}
+.vo.phone .mpanel .ws-side {
+	border: 0;
+}
+
+/* A row's agents on a phone: a larger target, and their list a sheet from the bottom. */
+.vo.phone .ws-agents {
+	height: 28px;
+	padding: 0 9px;
+	font-size: 12px;
+}
+.vo.phone .ws-rowwrap > .ws-agents {
+	top: 4px;
+}
+.vo.phone .mchips .ws-agents {
+	height: 36px;
+	padding: 0 14px;
+	border-radius: 10px;
+	background: var(--fill);
+	font-size: 12.5px;
+}
+.vo.phone .ws-agentpop {
+	inset: auto 0 0;
+	width: 100vw;
+	max-width: none;
+	max-height: 70dvh;
+	padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+	border-radius: 16px 16px 0 0;
+}
+.vo.phone .ws-agentpop::backdrop {
+	background: rgba(0, 0, 0, 0.5);
+}
+.vo.phone .ws-agent {
+	padding: 12px 10px;
+	font-size: 14px;
+}
+
+/* A task row's ⋯: its actions in a sheet, since a phone has no hover. The badge sits left of it. */
+.vo.phone .ws-taskwrap > .ws-row {
+	padding-right: 48px;
+}
+.vo.phone .ws-taskwrap:has(.ws-agents) > .ws-row {
+	padding-right: 100px;
+}
+.vo.phone .ws-rowmore {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: var(--label-2);
+}
+.vo.phone .ws-rowmore:active,
+.vo.phone .ws-rowmore[aria-expanded="true"] {
+	background: var(--fill);
+}
+.vo.phone .ws-rowmore:disabled {
+	opacity: 0.45;
+}
+.vo.phone .ws-tasksheet {
+	position: fixed;
+	inset: auto 0 0;
+	width: 100vw;
+	max-width: none;
+	margin: 0;
+	padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+	border: 0;
+	border-radius: 16px 16px 0 0;
+	background: rgb(30, 33, 39);
+	color: var(--label);
+	box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.vo.phone .ws-tasksheet::backdrop {
+	background: rgba(0, 0, 0, 0.5);
+}
+.vo.phone .ws-tasksheet-cap {
+	margin: 4px 8px 10px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font: 550 14px var(--sys);
+}
+.vo.phone .ws-tasksheet-cap .id {
+	color: var(--label-3);
+}
+.vo.phone .ws-tasksheet-ask {
+	margin: 0 8px 12px;
+	font-size: 14px;
+	line-height: 1.4;
+	color: var(--label-2);
+}
+.vo.phone .ws-tasksheet-act {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-height: 48px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 10px;
+	background: none;
+	color: var(--label);
+	font: 500 15px var(--sys);
+	text-align: left;
+}
+.vo.phone .ws-tasksheet-act:active {
+	background: var(--fill);
+}
+.vo.phone .ws-tasksheet-act[data-action="close"] {
+	color: var(--crit-text);
+}
+.vo.phone .ws-tasksheet-act:disabled {
+	opacity: 0.45;
+}
+.vo.phone .ws-tasksheet-btn {
+	width: 100%;
+	min-height: 46px;
+	margin-top: 6px;
 }

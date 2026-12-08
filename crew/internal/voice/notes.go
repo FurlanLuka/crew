@@ -6,8 +6,9 @@ import (
 	"time"
 )
 
-// The developer's own notes, one Markdown file per workspace on the main
-// (voiceos/src/memory/notes.ts): the key rule and the line format, pure.
+// The developer's own notes, one Markdown file per workspace on the main,
+// saved by voice in earlier builds and still read by crew server notes: the
+// key rule and the line format, pure.
 
 // GeneralNotes is the key of the notes that belong to no workspace
 // (voiceos/src/shared/notes.ts GENERAL_NOTES).

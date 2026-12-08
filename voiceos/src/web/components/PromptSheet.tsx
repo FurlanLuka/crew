@@ -1,8 +1,14 @@
-// The parts every prompt docked above the voice bar is built from: the raised sheet with its dot,
-// title and reason, the one line of words that answer it by voice, a command drawn for reading, and
-// the field that opens inside the sheet for an answer in your own words.
-import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from 'react';
-import { isSetupRef } from '../../shared/machine-ref.js';
+// The parts every prompt docked above the bar is built from: the raised sheet with its dot, title
+// and reason, its answers, a command drawn for reading, and the field that opens inside the sheet for
+// an answer in your own words.
+import {
+	type FormEvent,
+	type KeyboardEvent,
+	type ReactNode,
+	createContext,
+	useContext,
+	useState,
+} from 'react';
 import type { CommandSegment } from '../prompts.js';
 import { focusOnMount } from './focus-on-mount.js';
 
@@ -48,19 +54,29 @@ export const Sheet = ({
 	</section>
 );
 
+// How a sheet looks where it is drawn: Chat's own, or the Voice OS tab's board, where the answers can
+// also be said (each foot says the words that answer it), a plan is a question that approves into the
+// mode before Plan, and a blocked command is drawn to read.
+export type SheetLook = 'chat' | 'board';
+
+export const SheetLookContext = createContext<SheetLook>('chat');
+
 interface SheetFootProps {
-	sessionRef: string;
-	say: string;
 	children: ReactNode;
+	// The words that answer it, when said: 'Say “allow” or “deny”'.
+	say?: string;
 }
 
-// A setup session's prompts are answered in Set up's chat and never heard: no words to say.
-export const SheetFoot = ({ sessionRef, say, children }: SheetFootProps) => (
-	<div className="sh-foot">
-		{isSetupRef(sessionRef) ? null : <span className="sh-say">{say}</span>}
-		<div className="sh-btns">{children}</div>
-	</div>
-);
+export const SheetFoot = ({ children, say }: SheetFootProps) => {
+	const showsSay = useContext(SheetLookContext) === 'board' && say;
+
+	return (
+		<div className="sh-foot">
+			{showsSay ? <span className="sh-say">{say}</span> : null}
+			<div className="sh-btns">{children}</div>
+		</div>
+	);
+};
 
 export const CommandBlock = ({ segments }: { segments: CommandSegment[] }) => (
 	<pre className="sh-cmd">

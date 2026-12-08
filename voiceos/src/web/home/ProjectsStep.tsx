@@ -58,7 +58,7 @@ const Adder = ({ kind, onAdded }: { kind: AdderKind; onAdded: () => void }) => {
 			<ResultLine reply={action.last && !isOk(action.last) ? action.last : null} />
 			<div className="row-actions">
 				<button type="submit" className="btn" disabled={!command || action.isBusy}>
-					{action.isBusy ? 'Adding…' : `Add ${name || 'project'}`}
+					{action.isBusy ? 'Adding…' : `Add ${name || 'repo'}`}
 				</button>
 			</div>
 		</form>
@@ -82,10 +82,10 @@ export const ProjectsStep = ({ pool, onPoolChanged, onNext }: ProjectsStepProps)
 	const commands: SetupCommand[] = ticked.map(toAddCommand);
 	const label =
 		ticked.length > 0
-			? `Add ${countOf(ticked.length, 'project')}`
+			? `Add ${countOf(ticked.length, 'repo')}`
 			: pool.length > 0
 				? 'Continue'
-				: 'Pick a project';
+				: 'Pick a repo';
 
 	const next = async () => {
 		try {
@@ -104,7 +104,7 @@ export const ProjectsStep = ({ pool, onPoolChanged, onNext }: ProjectsStepProps)
 
 	return (
 		<div className="fr-col">
-			<h1>Pick your projects</h1>
+			<h1>Pick your repos</h1>
 			<p className="fr-lead">
 				{scan.isLoading
 					? 'Looking for git checkouts in your usual code folders…'

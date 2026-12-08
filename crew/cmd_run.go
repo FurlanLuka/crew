@@ -98,7 +98,7 @@ func envRows(resolutions []dev.Resolution) []envOut {
 
 func cmdEnv() {
 	if len(os.Args) < 4 {
-		fmt.Fprintf(os.Stderr, "Usage: crew env <workspace>[/<worktree>] <project>[/<server>]\n")
+		fmt.Fprintf(os.Stderr, "Usage: crew env <project>[/<workstream>] <repo>[/<server>]\n")
 		os.Exit(1)
 	}
 
@@ -146,7 +146,7 @@ func splitRunArgs(args []string) (ref, target string, command []string, err erro
 }
 
 func cmdRun() {
-	usage := "Usage: crew run <workspace>[/<worktree>] <project>[/<server>] -- <command...>\n"
+	usage := "Usage: crew run <project>[/<workstream>] <repo>[/<server>] -- <command...>\n"
 
 	refArg, targetArg, command, err := splitRunArgs(os.Args[2:])
 	if err != nil {

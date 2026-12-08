@@ -1,11 +1,7 @@
-import { pruneViewHistory } from './view-history.js';
 import { machineOf } from '../shared/machine-ref.js';
 import { dropMachineAttachments } from './attachments.js';
 import {
-	currentMachine,
-	describeMachineWaiting,
 	HOME_VIEW,
-	hasMachines,
 	isReachable,
 	isValidHost,
 	machineIdFor,
@@ -25,6 +21,7 @@ import type {
 import type { Effect, MachineChange, ReducerResult } from './reducer.js';
 import {
 	dispatchQueueHead,
+	pushNotice,
 	isWorkerUp,
 	releaseRefs,
 	startWorker,
@@ -33,7 +30,7 @@ import {
 } from './helpers.js';
 import { matchMachine } from './active.js';
 import { canChooseMode, readMode, toSdkMode } from '../shared/modes.js';
-import { canRun, isActive } from '../shared/active.js';
+import { canRun } from '../shared/active.js';
 
 const MACHINE_INPUTS = [
 	'machines',
@@ -42,6 +39,8 @@ const MACHINE_INPUTS = [
 	'add_machine',
 	'rename_machine',
 	'remove_machine',
+	'machine_notice',
+	'dismiss_machine_notice',
 ] as const;
 
 type MachineInput = Extract<Input, { type: (typeof MACHINE_INPUTS)[number] }>;
@@ -53,14 +52,9 @@ export const isMachineInput = (input: Input): input is MachineInput =>
 
 export type ReduceInner = (state: State, stamped: Stamped) => ReducerResult;
 
-const say = (text: string, isAck = false): Effect => ({
-	type: 'speak',
-	text,
-	source: 'kernel',
-	isReply: true,
-	priority: 'high',
-	...(isAck ? { isAck } : {}),
-});
+// What a change to the machines could not do, for the page: the latest replaces the one before.
+const withNotice = (state: State, text: string): ReducerResult =>
+	withoutEffects({ ...state, machineNotice: text });
 
 // A removed machine's sessions leave this Voice OS; they keep running there.
 const dropMachineSessions = (state: State, removed: string[]): State => {
@@ -90,14 +84,6 @@ const dropMachineSessions = (state: State, removed: string[]): State => {
 		devServers: Object.fromEntries(Object.entries(state.devServers).filter(([ref]) => isKept(ref))),
 		devStarting: state.devStarting.filter(isKept),
 		focus: state.focus && isKept(state.focus) ? state.focus : null,
-		viewHistory: pruneViewHistory(
-			state.viewHistory,
-			isKept,
-			(machine) => !removed.includes(machine),
-		),
-		voiceLog: Object.fromEntries(
-			Object.entries(state.voiceLog).filter(([screen]) => isKept(screen)),
-		),
 		view,
 	};
 };
@@ -130,22 +116,6 @@ const withChange = (
 	effects: [{ type: 'machines_changed', change }],
 });
 
-// A snapshot's inputs are applied as one step: what they would say was said there, or is told by
-// the recap; what they would send waits for the machine to be connected.
-const quietEffects = (effects: Effect[]): Effect[] =>
-	effects.flatMap((effect): Effect[] => {
-		switch (effect.type) {
-			case 'narrate':
-				return [{ ...effect, isQuiet: true }];
-			case 'speak':
-			case 'drop_speech':
-			case 'narrate_aside':
-				return [];
-			default:
-				return [effect];
-		}
-	});
-
 interface ResyncParams {
 	state: State;
 	id: string;
@@ -171,7 +141,7 @@ const resync = ({ state, id, inputs, stamped, reduceInner }: ResyncParams): Redu
 		const result = reduceInner(next, { ...stamped, id: `${stamped.id}:${index}`, input: inner });
 
 		next = result.state;
-		effects.push(...quietEffects(result.effects));
+		effects.push(...result.effects);
 	});
 
 	next = {
@@ -235,11 +205,12 @@ export const reduceMachine = (
 			const host = input.host.trim();
 			const existing = Object.values(state.machines).find((machine) => machine.host === host);
 
-			if (!isValidHost(host) || existing) {
-				return {
-					state,
-					effects: existing ? [say(`${existing.name} already connects to ${host}.`)] : [],
-				};
+			if (existing) {
+				return withNotice(state, `${existing.name} already connects to ${host}.`);
+			}
+
+			if (!isValidHost(host)) {
+				return withNotice(state, `${host || 'That'} is not a host ssh can reach: not added.`);
 			}
 
 			const id = machineIdFor(host, Object.keys(state.machines));
@@ -286,16 +257,24 @@ export const reduceMachine = (
 				{ kind: 'remove', id: input.id },
 			);
 
-			return {
-				state: dropMachineAttachments(removed.state, input.id),
-				effects: [
-					...removed.effects,
-					...(queued.length > 0
-						? [say(`Removed ${machine.name}. Messages waiting for it were dropped.`)]
-						: []),
-				],
-			};
+			const dropped = dropMachineAttachments(removed.state, input.id);
+
+			return queued.length > 0
+				? {
+						state: {
+							...dropped,
+							machineNotice: `Removed ${machine.name}. Messages waiting for it were dropped.`,
+						},
+						effects: removed.effects,
+					}
+				: { state: dropped, effects: removed.effects };
 		}
+
+		case 'machine_notice':
+			return withNotice(state, input.text);
+
+		case 'dismiss_machine_notice':
+			return withoutEffects({ ...state, machineNotice: null });
 
 		case 'machine_status': {
 			const machine = state.machines[input.id];
@@ -324,8 +303,9 @@ export const reduceMachine = (
 	}
 };
 
-// The ref an action works on, to decide whether its machine can take it.
-const readActionRef = (state: State, input: Input): string | null => {
+// The ref an action works on, to decide whether its machine can take it: null for one that is not
+// gated. The chat API asks it too (api/act.ts), so it refuses what this reducer would.
+export const readActionRef = (state: State, input: Input): string | null => {
 	switch (input.type) {
 		case 'send':
 		case 'interrupt':
@@ -335,6 +315,7 @@ const readActionRef = (state: State, input: Input): string | null => {
 		case 'dev_stop':
 		case 'dev_restart':
 		case 'fix_dev':
+		case 'fix_dev_servers':
 			return input.ref;
 		case 'answer_permission':
 		case 'answer_question':
@@ -360,7 +341,6 @@ const queueUntilBack = (
 		text: input.text,
 		at: stamped.at,
 		...(input.note ? { note: input.note } : {}),
-		...(input.ack && input.ack.kind !== 'question' ? { reportOwed: true as const } : {}),
 	};
 
 	return updateSession(state, input.ref, (session: Session) => ({
@@ -371,7 +351,7 @@ const queueUntilBack = (
 };
 
 // Only a connected machine takes what the reducer sends. Words wait in its queue; anything else is
-// refused aloud, since what it acts on (a turn, an ask) may have moved on by the time it is back.
+// refused with a notice, since what it acts on (a turn, an ask) may have moved on by the time it is back.
 export const guardUnreachable = (
 	state: State,
 	input: Input,
@@ -383,31 +363,19 @@ export const guardUnreachable = (
 		return null;
 	}
 
+	if (input.type === 'send') {
+		return withoutEffects(queueUntilBack(state, input, stamped));
+	}
+
 	const name = readMachineTitle(state, machineOf(ref) ?? '');
 
-	if (input.type === 'send') {
-		return {
-			state: queueUntilBack(state, input, stamped),
-			// Where the words went, said once: no "Sent to …" after it. An inactive session's words wait
-			// for its activation, not its machine: "…isn't active. Activate it?" says that.
-			effects: isActive(state, ref)
-				? [say(`${name} is out of reach. I'll send it when it's back.`, true)]
-				: [],
-		};
-	}
-
-	return { state, effects: [say(`${name} is out of reach right now.`)] };
-};
-
-// Switching to a machine says what waits there, and nothing when nothing does; moving within that
-// machine says nothing new.
-export const describeSwitch = (state: State, next: View): Effect[] => {
-	if (next.kind !== 'activate' || !next.machine || !hasMachines(state)) {
-		return [];
-	}
-
-	const waiting =
-		currentMachine(state) === next.machine ? '' : describeMachineWaiting(state, next.machine);
-
-	return waiting ? [say(waiting)] : [];
+	return withoutEffects(
+		pushNotice({
+			state,
+			ref,
+			text: `${name} is out of reach right now: not done.`,
+			stamped,
+			suffix: 'unreachable',
+		}),
+	);
 };

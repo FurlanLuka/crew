@@ -17,12 +17,6 @@ const createRow = (server: string, patch: Partial<CheckRow> = {}): CheckRow => (
 	...patch,
 });
 
-interface SaidLine {
-	text: string;
-	priority: string;
-	isAsking: boolean;
-}
-
 const createHarness = ({
 	rows = [createRow('api'), createRow('web')],
 	routes = [{ worktree: REF, server_name: 'api', url: 'http://localhost:3000' }] as RouteRow[],
@@ -38,7 +32,20 @@ const createHarness = ({
 	store.dispatch({ type: 'session_started', ref: REF });
 
 	const calls: string[] = [];
-	const said: SaidLine[] = [];
+	// Only a crew command that failed is told, as a notice on the session.
+	const notices: string[] = [];
+	const offers: string[] = [];
+
+	store.subscribe(({ input }) => {
+		if (input.type === 'session_notice') {
+			notices.push(input.text);
+		}
+
+		if (input.type === 'dev_offer') {
+			offers.push(input.offer.ref);
+		}
+	});
+
 	const crew = {
 		rows,
 		routes,
@@ -73,7 +80,6 @@ const createHarness = ({
 	const watch = new DevWatch({
 		store,
 		crew: crew as unknown as DevCrew,
-		say: (line) => said.push({ text: line.text, priority: line.priority, isAsking: line.isAsking }),
 		now: () => clock.now,
 	});
 
@@ -82,20 +88,16 @@ const createHarness = ({
 		await watch.handle({ type: 'dev', ref: REF, action: 'start' });
 	};
 
-	return { store, crew, watch, calls, said, start, clock };
+	return { store, crew, watch, calls, notices, offers, start, clock };
 };
 
 describe('DevWatch start', () => {
-	it('nothing running → "starting", crew starts, waits for the verdict, then one line: all up', async () => {
+	it('nothing running → crew starts, waits for the verdict; all up → no offer, nothing told', async () => {
 		const harness = createHarness();
 		await harness.start();
 		expect(harness.calls).toEqual([`dev start ${REF}`, `check ${REF} --wait`]);
-		expect(harness.said.map((line) => line.text)).toEqual([
-			'starting dev servers.',
-			'both dev servers are up.',
-		]);
-		// Status lines ask nothing: a bare "yes" after them is not for this worktree.
-		expect(harness.said.map((line) => line.isAsking)).toEqual([false, false]);
+		expect(harness.notices).toEqual([]);
+		expect(harness.offers).toEqual([]);
 		expect(harness.store.state.devStarting).toEqual([]);
 		expect(harness.store.state.devServers[REF]?.map((server) => server.state)).toEqual([
 			'running',
@@ -104,18 +106,13 @@ describe('DevWatch start', () => {
 		expect(harness.store.state.devServers[REF]?.[0]?.url).toBe('http://localhost:3000');
 	});
 
-	it('a server dies during the start → named, with a fix offer', async () => {
+	it('a server dies during the start → a fix offer naming it', async () => {
 		const harness = createHarness({ rows: [createRow('api', { alive: false }), createRow('web')] });
 		await harness.start();
-		expect(harness.said.at(-1)).toEqual({
-			text: 'api died. Want Claude to fix it?',
-			priority: 'high',
-			isAsking: true,
-		});
 		expect(harness.store.state.devOffer).toEqual({ ref: REF, servers: ['api'], at: 1000 });
 	});
 
-	it('already running → "already up", crew not called', async () => {
+	it('already running → crew not called', async () => {
 		const harness = createHarness();
 		harness.store.dispatch({
 			type: 'dev_servers',
@@ -125,12 +122,11 @@ describe('DevWatch start', () => {
 		});
 		await harness.start();
 		expect(harness.calls).toEqual([]);
-		expect(harness.said.map((line) => line.text)).toEqual(['dev servers are already up.']);
-		expect(harness.said[0]?.isAsking).toBe(false);
+		expect(harness.notices).toEqual([]);
 		expect(harness.store.state.devStarting).toEqual([]);
 	});
 
-	it('already failing → named with the fix offer, crew not called', async () => {
+	it('already failing → the fix offer, crew not called', async () => {
 		const harness = createHarness();
 		harness.store.dispatch({
 			type: 'dev_servers',
@@ -140,35 +136,52 @@ describe('DevWatch start', () => {
 		});
 		await harness.start();
 		expect(harness.calls).toEqual([]);
-		expect(harness.said.at(-1)?.text).toBe('api is failing. Want Claude to fix it?');
-		expect(harness.said.at(-1)?.isAsking).toBe(true);
 		expect(harness.store.state.devOffer?.servers).toEqual(['api']);
 	});
 
-	it('crew cannot start them → said, and no longer marked starting', async () => {
+	it('crew cannot start them → a notice with what crew said, and no longer marked starting', async () => {
 		const harness = createHarness();
 		harness.crew.devFails = true;
 		await harness.start();
-		expect(harness.said.at(-1)?.text).toContain('did not start');
+		expect(harness.notices).toEqual([
+			'The dev servers did not start. crew said: Error: port in use',
+		]);
+		expect(harness.store.state.sessions[REF]?.stream.at(-1)).toMatchObject({
+			kind: 'notice',
+			text: 'The dev servers did not start. crew said: Error: port in use',
+		});
 		expect(harness.store.state.devStarting).toEqual([]);
+	});
+
+	it('crew cannot stop them → a notice on the session', async () => {
+		const harness = createHarness();
+		harness.crew.devFails = true;
+		await harness.watch.handle({ type: 'dev', ref: REF, action: 'stop' });
+		expect(harness.notices).toEqual(['Could not stop the dev servers.']);
+	});
+
+	it('stopped → nothing told: the page shows it', async () => {
+		const harness = createHarness();
+		await harness.watch.handle({ type: 'dev', ref: REF, action: 'stop' });
+		expect(harness.calls).toEqual([`dev stop ${REF}`]);
+		expect(harness.notices).toEqual([]);
 	});
 });
 
 describe('DevWatch monitor', () => {
-	it('a running server dies later → one announcement with the offer; the next look says nothing new', async () => {
+	it('a running server dies later → one fix offer; the next look makes none', async () => {
 		const harness = createHarness();
 		await harness.watch.monitor();
-		expect(harness.said).toEqual([]);
+		expect(harness.offers).toEqual([]);
 		harness.crew.rows = [createRow('api', { alive: false }), createRow('web')];
 		await harness.watch.monitor();
 		await harness.watch.monitor();
-		expect(harness.said).toEqual([
-			{ text: 'api went down. Want Claude to fix it?', priority: 'high', isAsking: true },
-		]);
+		expect(harness.offers).toEqual([REF]);
 		expect(harness.store.state.devOffer?.servers).toEqual(['api']);
+		expect(harness.notices).toEqual([]);
 	});
 
-	it('a poll that fires while the last look still runs → joins it: one announcement, one offer', async () => {
+	it('a poll that fires while the last look still runs → joins it: one offer', async () => {
 		const harness = createHarness();
 		await harness.watch.monitor();
 		const slow = Promise.withResolvers<void>();
@@ -187,9 +200,7 @@ describe('DevWatch monitor', () => {
 		await Promise.all([first, second]);
 		expect(harness.calls.filter((call) => call === `check ${REF}`)).toHaveLength(2);
 		await harness.watch.monitor();
-		expect(harness.said).toEqual([
-			{ text: 'api went down. Want Claude to fix it?', priority: 'high', isAsking: true },
-		]);
+		expect(harness.offers).toEqual([REF]);
 	});
 
 	it('servers down for one look only (a restart from a terminal) → never announced', async () => {
@@ -200,8 +211,7 @@ describe('DevWatch monitor', () => {
 		harness.crew.rows = [createRow('api'), createRow('web')];
 		await harness.watch.monitor();
 		await harness.watch.monitor();
-		expect(harness.said).toEqual([]);
-		expect(harness.store.state.devOffer).toBeNull();
+		expect(harness.offers).toEqual([]);
 	});
 
 	it('a restarted server alive but not listening yet (slow boot) → quiet for a minute of looks, then announced', async () => {
@@ -214,11 +224,9 @@ describe('DevWatch monitor', () => {
 			harness.clock.now += 10_000;
 		}
 
-		expect(harness.said).toEqual([]);
+		expect(harness.offers).toEqual([]);
 		await harness.watch.monitor();
-		expect(harness.said).toEqual([
-			{ text: 'api went down. Want Claude to fix it?', priority: 'high', isAsking: true },
-		]);
+		expect(harness.offers).toEqual([REF]);
 	});
 
 	it('servers stopped (the worktree left crew dev status) → cleared quietly', async () => {
@@ -227,18 +235,17 @@ describe('DevWatch monitor', () => {
 		harness.crew.routes = [];
 		await harness.watch.monitor();
 		expect(harness.store.state.devServers).toEqual({});
-		expect(harness.said).toEqual([]);
+		expect(harness.offers).toEqual([]);
 	});
 
-	it('a server of an inactive session dies → never said, no offer: crew owns its servers', async () => {
+	it('a server of an inactive session dies → no offer: crew owns its servers', async () => {
 		const harness = createHarness();
 		await harness.watch.monitor();
 		harness.store.dispatch({ type: 'deactivate', ref: REF });
 		harness.crew.rows = [createRow('api', { alive: false }), createRow('web')];
 		await harness.watch.monitor();
 		await harness.watch.monitor();
-		expect(harness.said).toEqual([]);
-		expect(harness.store.state.devOffer).toBeNull();
+		expect(harness.offers).toEqual([]);
 	});
 
 	it('a start still being watched is left alone by the monitor', async () => {
@@ -250,12 +257,12 @@ describe('DevWatch monitor', () => {
 });
 
 describe('DevWatch fix', () => {
-	it("crew's fix prompt → sent to that worktree's Claude; said who is on it", async () => {
+	it("crew's fix prompt → sent to that worktree's Claude", async () => {
 		const harness = createHarness();
 		await harness.watch.handle({ type: 'fix_dev', ref: REF, servers: ['api'] });
 		const sent = harness.store.state.sessions[REF]?.stream.at(-1);
 		expect(sent).toMatchObject({ kind: 'user', text: `fix prompt for ${REF}` });
-		expect(harness.said.at(-1)?.text).toBe('fixing api: Claude is on it.');
+		expect(harness.notices).toEqual([]);
 	});
 
 	it('no fix prompt in time → the evidence Voice OS has goes instead', async () => {
@@ -272,11 +279,12 @@ describe('DevWatch fix', () => {
 		expect(sent?.kind === 'user' ? sent.text : '').toContain('- api (port 3000): died — exit 1');
 	});
 
-	it('a stopped session → said that its Claude is being started', async () => {
+	it('a stopped session → its Claude is started for the fix', async () => {
 		const harness = createHarness();
 		harness.store.dispatch({ type: 'worker_exited', ref: REF, error: null });
 		await harness.watch.handle({ type: 'fix_dev', ref: REF, servers: ['api'] });
-		expect(harness.said.at(-1)?.text).toBe('fixing api: starting its Claude to fix it.');
+		expect(harness.store.state.sessions[REF]?.status).toBe('starting');
+		expect(harness.store.state.sessions[REF]?.queue[0]?.text).toBe(`fix prompt for ${REF}`);
 	});
 });
 
@@ -315,7 +323,6 @@ describe('DevWatch per machine', () => {
 					return [];
 				},
 			} as unknown as DevCrew,
-			say: () => undefined,
 			isMine: (ref) => ref.startsWith('vm1:'),
 			isAvailable: () => false,
 		});
@@ -329,8 +336,14 @@ describe('DevWatch per machine', () => {
 describe('DevWatch per machine, when the link fails', () => {
 	const createRemoteWatch = (crew: Partial<DevCrew>, isAvailable = true) => {
 		const store = new Store();
+		// Anything told or offered about that machine's servers.
 		const said: string[] = [];
 
+		store.subscribe(({ input }) => {
+			if (input.type === 'session_notice' || input.type === 'dev_offer') {
+				said.push(input.type);
+			}
+		});
 		store.dispatch({
 			type: 'worktrees',
 			worktrees: [
@@ -360,7 +373,6 @@ describe('DevWatch per machine, when the link fails', () => {
 		const watch = new DevWatch({
 			store,
 			crew: crew as DevCrew,
-			say: (line) => said.push(line.text),
 			isMine: (ref) => ref.startsWith('vm1:'),
 			isAvailable: () => isAvailable,
 		});

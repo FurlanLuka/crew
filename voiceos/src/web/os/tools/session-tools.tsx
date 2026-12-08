@@ -1,0 +1,344 @@
+// A session or a task in the big card, as generative-ui views. Its description is the session's
+// state, never its words: a session's text can carry anything, and the voice models read this.
+import { action, param } from '@furlanluka/gen-ui-react/define-tool';
+import type { MaybeAction } from '@furlanluka/gen-ui-react/define-tool';
+import { z } from 'zod';
+import type { ApiSession, ApiTask, ApiWorkstream } from '../../../api/schema.js';
+import { baseRef, isTaskRef } from '../../../shared/machine-ref.js';
+import {
+	ASK_KIND_WORDS,
+	canActivate,
+	canStartTask,
+	isWorking,
+	describeSessionSub,
+	isOffline,
+	lookOfSession,
+	stateOfTask,
+	type Tone,
+	toneOfTask,
+} from '../look.js';
+import type { Overview } from '../os-context.js';
+import { SEND_ACTION } from '../composer.js';
+import { SessionCard } from '../SessionCard.js';
+import { defineTool } from './kit.js';
+import { askActions, SHOWN } from './ask-actions.js';
+import {
+	activateSession,
+	decideDenial,
+	decideQueued,
+	interruptSession,
+	sendWords,
+	taskVerb,
+} from './mutations.js';
+import { TOOL } from '../../../shared/genui-tools.js';
+import { MODE_LABELS } from '../../../shared/modes.js';
+import { needsAction } from './list-tools.js';
+import { loadOverview } from './overview.js';
+import { devServers, runsView, toolsView, workstreamTasks } from './side-tools.js';
+
+export interface SessionPaneData {
+	session: ApiSession;
+	task: ApiTask | null;
+	workstream: ApiWorkstream | null;
+	// A task's main session, by its label.
+	parent: { ref: string; label: string } | null;
+	sub: string;
+	tone: Tone;
+	isOffline: boolean;
+	openTasks: number;
+}
+
+export const sessionFields = z.object({ ref: z.string().min(1) });
+
+// The one way the pane's data is built: by the loader from fresh reads, and by the card from what
+// it follows live.
+export const toSessionPaneData = (session: ApiSession, overview: Overview): SessionPaneData => {
+	const ref = session.ref;
+	const task = overview.tasks.find((each) => each.ref === ref) ?? null;
+	const offline = isOffline(overview.machines, session.machine);
+	const look = lookOfSession({
+		session,
+		asks: overview.asks,
+		denials: session.denials.length,
+		isOffline: offline,
+	});
+	const parentRef = isTaskRef(ref) ? baseRef(ref) : null;
+
+	return {
+		session,
+		task,
+		workstream: overview.workstreams.find((each) => each.ref === baseRef(ref)) ?? null,
+		parent: parentRef
+			? {
+					ref: parentRef,
+					label: overview.sessions.find((each) => each.ref === parentRef)?.label ?? parentRef,
+				}
+			: null,
+		sub: `${describeSessionSub(session, overview.machines)}${task ? ` · ${stateOfTask(task)}` : ''}`,
+		tone: task && look.tone !== 'needs' ? toneOfTask(task) : look.tone,
+		isOffline: offline,
+		openTasks: overview.tasks.filter((each) => each.workstream === baseRef(ref) && !each.isClosed)
+			.length,
+	};
+};
+
+export const titleOf = (data: SessionPaneData): string => data.task?.title ?? data.session.label;
+
+export const hasWorkstreamCards = (data: SessionPaneData): boolean =>
+	data.session.kind === 'main' || data.session.kind === 'chat' || data.session.kind === 'task';
+
+export const hasServers = (data: SessionPaneData): boolean =>
+	data.session.kind !== 'chat' && !data.workstream?.isChat;
+
+// What a session or a task says about itself. Never its words or its asks' inputs: a session's text
+// can carry anything, so the voice models read its state, not what it wrote.
+export const describeSession = (data: SessionPaneData) => {
+	const { session, task } = data;
+	const title = titleOf(data);
+	const [ask] = session.asks;
+
+	return {
+		title,
+		spokenTitle: title,
+		subtitle: data.sub,
+		summary: data.sub,
+		speech: ask ? `${title} waits on ${ASK_KIND_WORDS[ask.kind]}.` : `Here's ${title}.`,
+		context: {
+			pane: task ? 'a task: its own Claude Code session' : 'a Claude Code session',
+			session: title,
+			status: session.status,
+			kind: session.kind,
+			isActive: session.isActive,
+			isOffline: data.isOffline,
+			waitingOn: session.asks.map((each) => ASK_KIND_WORDS[each.kind]),
+			blockedCalls: session.denials.length,
+			queuedWords: session.queue.length,
+			// What the card itself shows, so a question about it ("which branch?") is answered from it.
+			...(session.branch ? { branch: session.branch } : {}),
+			model: session.model,
+			permissionMode: MODE_LABELS[session.mode],
+			openTasks: data.openTasks,
+			...(task ? { task: { status: task.status, isClosed: task.isClosed } } : {}),
+			...(data.parent ? { workstream: data.parent.label } : {}),
+		},
+	};
+};
+
+// Labels say what the action does to the screen, never the session's or a task's name: a voice
+// request is matched against every label, so a name in one pulls a sentence that mentions it onto
+// that action. A message starts when "input" is said (send's voice label) and everything after it is
+// text until "send"; every other label reads as a UI command (gen-ui-react's docs/voice-labels.md).
+// The box shows its own words for send (OsComposer), never this label.
+export const SEND_LABEL = 'Input';
+
+const ONLY_ASKED = (what: string) => `only when asked to ${what}, never for words about it`;
+
+// A card's hint names the request that opens it: "the tools we saved" or "check the tools" is talk
+// about them, said to the session.
+const CARD_HINT = (card: string) =>
+	`only a request naming the ${card} card, e.g. “open the ${card.toLowerCase()} card”; a sentence that mentions ${card.toLowerCase()} is a message to the session`;
+
+export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
+	const { session, task, parent } = data;
+	const ref = session.ref;
+	const label = titleOf(data);
+	const workstream = baseRef(ref);
+	const [ask] = session.asks;
+	const [denial] = session.denials;
+	const isOpenTask = task !== null && !task.isClosed;
+	const cards = hasWorkstreamCards(data);
+
+	return [
+		parent &&
+			action('parent', 'Go to the main session', sessionView.with({ ref: parent.ref }), {
+				hint: ONLY_ASKED("go to this task's main session"),
+			}),
+		cards &&
+			hasServers(data) &&
+			action('servers', 'Open the Dev servers card', devServers.with({ workstream }), {
+				placement: 'beside',
+				hint: CARD_HINT('Dev servers'),
+			}),
+		cards &&
+			action(
+				'tasks',
+				'Open the Tasks card beside this session',
+				workstreamTasks.with({ workstream }),
+				{
+					placement: 'beside',
+					hint: CARD_HINT('Tasks'),
+				},
+			),
+		cards &&
+			action('tools', 'Open the Tools card', toolsView.with({ workstream }), {
+				placement: 'beside',
+				hint: CARD_HINT('Tools'),
+			}),
+		needsAction(),
+		cards &&
+			action('runs', 'Open the Sub-agents card', runsView.with({ ref }), {
+				placement: 'beside',
+				hint: ONLY_ASKED('open or show what ran beside this session'),
+			}),
+		// A line in the stream opens its transcript: clicks only, the id comes with the click.
+		action('open_run', 'Open a sub-agent transcript', runsView.with({ ref }), {
+			placement: 'beside',
+			params: { id: param.text('The run') },
+			suggest: false,
+			hint: 'a click on a line in the stream',
+		}),
+		action('open_peer_run', 'Open an exchange transcript', runsView.with({ other: true }), {
+			placement: 'beside',
+			params: { ref: param.text('The session asked'), id: param.text('The exchange') },
+			suggest: false,
+			hint: 'a click on a line in the stream',
+		}),
+		...openByRefActions(),
+		action(SEND_ACTION, SEND_LABEL, sendWords.with({ ref, label }), {
+			// Dictated: "input" (alone or leading) opens the box, everything said goes in until "send",
+			// "cancel" drops it. Nothing else opens it, so a sentence without "input" stays a request.
+			params: {
+				text: param.text('The message', {
+					dictate: { start: 'input', send: 'send', cancel: 'cancel' },
+				}),
+			},
+			hint: 'start a message to this session; say this to begin dictating',
+		}),
+		isWorking(session) &&
+			action('interrupt', "Stop the session's turn", interruptSession.with({ ref, label }), {
+				hint: ONLY_ASKED('stop or interrupt it'),
+			}),
+		canActivate(session) &&
+			action('activate', 'Activate this session', activateSession.with({ ref, label }), {
+				hint: ONLY_ASKED('activate it'),
+			}),
+		task !== null &&
+			canStartTask(task) &&
+			action('start_task', 'Start this task', taskVerb.with({ ref, title: label, verb: 'start' }), {
+				hint: ONLY_ASKED('start it'),
+			}),
+		isOpenTask &&
+			action(
+				'hand_task',
+				'Hand this task over to the main session',
+				taskVerb.with({ ref, title: label, verb: 'hand' }),
+				{ confirm: `Hand ${label} over to the main session?`, hint: ONLY_ASKED('hand it over') },
+			),
+		isOpenTask &&
+			action(
+				'close_task',
+				'Close this task',
+				taskVerb.with({
+					ref,
+					title: label,
+					verb: 'close',
+					...(parent ? { parent: parent.ref } : {}),
+				}),
+				{
+					confirm: `Close ${label}? Its copy of the repos goes.`,
+					destructive: true,
+					hint: ONLY_ASKED('close it'),
+				},
+			),
+		...(ask ? askActions(ask, label) : []),
+		!ask &&
+			denial &&
+			action(
+				'allow_denied',
+				'Allow the blocked call once',
+				decideDenial.with({ denialId: denial.id, label, verb: 'allow' }),
+				{ params: SHOWN, hint: `the blocked ${denial.toolName} call` },
+			),
+		!ask &&
+			denial &&
+			action(
+				'dismiss_denied',
+				'Leave the call blocked',
+				decideDenial.with({ denialId: denial.id, label, verb: 'dismiss' }),
+				{ params: SHOWN, hint: `the blocked ${denial.toolName} call` },
+			),
+		...session.queue.flatMap((queued, index) => [
+			action(
+				`send_now:${queued.id}`,
+				`Send the queued words now`,
+				decideQueued.with({ ref, label, queuedId: queued.id, verb: 'send-now' }),
+				{
+					hint: `queued ${index + 1}`,
+					suggest: index === 0,
+				},
+			),
+			action(
+				`take_back:${queued.id}`,
+				`Take the queued words back`,
+				decideQueued.with({ ref, label, queuedId: queued.id, verb: 'take-back' }),
+				{
+					hint: `queued ${index + 1}`,
+					suggest: false,
+				},
+			),
+		]),
+	];
+};
+
+const loadSessionPane = async ({
+	fields,
+	api,
+}: {
+	fields: { ref: string };
+	api: Parameters<typeof loadOverview>[0];
+}) => {
+	const [session, overview] = await Promise.all([
+		api.load({ kind: 'session', ref: fields.ref }),
+		loadOverview(api),
+	]);
+
+	return toSessionPaneData(session, overview);
+};
+
+export const sessionView = defineTool({
+	name: TOOL.session,
+	fields: sessionFields,
+	load: loadSessionPane,
+	describe: ({ data }) => describeSession(data),
+	actions: ({ data }) => sessionActions(data),
+	component: SessionCard,
+});
+
+// A task's session: the same card, said as a task. Its own view so news and lists can open a task
+// by name, and a voice request can tell a task from its workstream.
+export const taskView = defineTool({
+	name: TOOL.task,
+	fields: sessionFields,
+	load: loadSessionPane,
+	describe: ({ data }) => describeSession(data),
+	actions: ({ data }) => sessionActions(data),
+	component: SessionCard,
+});
+
+// The view a ref opens in, and that view for it.
+export const viewOf = (ref: string) => (isTaskRef(ref) ? taskView : sessionView);
+
+export const openRef = (ref: string) => viewOf(ref).with({ ref });
+
+// Opening any session or task by its ref, from a click: a task card in the stream, and the address
+// of a workspace whose own address root names another (a kept workspace, a later visit). Every big
+// card offers them; never a chip, never said.
+export const OPEN_BY_REF = { session: 'open_session', task: 'open_task' } as const;
+
+export const openByRefActions = (): MaybeAction[] => [
+	action(OPEN_BY_REF.session, 'Open a session card by its ref', sessionView, {
+		placement: 'new',
+		params: { ref: param.text('The session') },
+		suggest: false,
+		hint: 'a click on a card in the stream',
+	}),
+	action(OPEN_BY_REF.task, 'Open task #N', taskView, {
+		placement: 'new',
+		params: { ref: param.text('The task') },
+		suggest: false,
+		hint: 'a click on a task card in the stream',
+	}),
+];
+
+export const openByRefActionOf = (ref: string): string =>
+	isTaskRef(ref) ? OPEN_BY_REF.task : OPEN_BY_REF.session;

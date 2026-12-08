@@ -2,6 +2,7 @@
 // which run here instead. Pure, so the menu and what Enter does are tested without a page.
 import { z } from 'zod';
 import {
+	MAX_TEXT_CHARS,
 	MODEL_ID_PATTERN,
 	type ClientMessage,
 	type SessionCommand,
@@ -15,9 +16,7 @@ export type VoiceOsCommandName =
 	| 'model'
 	| 'mode'
 	| 'stop'
-	| 'mute'
-	| 'unmute'
-	| 'voice'
+	| 'debug'
 	| 'update'
 	| 'restart';
 
@@ -68,23 +67,9 @@ export const VOICE_OS_COMMANDS: VoiceOsCommand[] = [
 		isArgumentRequired: false,
 	},
 	{
-		name: 'mute',
-		description: "Quiet Voice OS's chatter",
-		argumentHint: '',
-		isForSession: false,
-		isArgumentRequired: false,
-	},
-	{
-		name: 'unmute',
-		description: 'Let Voice OS talk again',
-		argumentHint: '',
-		isForSession: false,
-		isArgumentRequired: false,
-	},
-	{
-		name: 'voice',
-		description: 'Turn voice off or on',
-		argumentHint: '<off | on>',
+		name: 'debug',
+		description: 'Save a debug note with what Chat shows now',
+		argumentHint: '<what went wrong>',
 		isForSession: false,
 		isArgumentRequired: true,
 	},
@@ -172,8 +157,7 @@ export type SlashAction =
 	| { kind: 'model'; model: string }
 	| { kind: 'mode'; mode: SessionMode }
 	| { kind: 'stop' }
-	| { kind: 'mute'; isMuted: boolean }
-	| { kind: 'voice'; isOff: boolean }
+	| { kind: 'debug'; text: string }
 	| { kind: 'update' }
 	| { kind: 'restart' }
 	// Typed wrong: what to say instead of sending it anywhere.
@@ -210,14 +194,18 @@ export const parseVoiceOsCommand = (text: string, hasSession: boolean): SlashAct
 				: { kind: 'usage', text: 'Say which mode: /mode auto, plan, ask or skip.' };
 		case 'stop':
 			return { kind: 'stop' };
-		case 'mute':
-			return { kind: 'mute', isMuted: true };
-		case 'unmute':
-			return { kind: 'mute', isMuted: false };
-		case 'voice':
-			return argument === 'off' || argument === 'on'
-				? { kind: 'voice', isOff: argument === 'off' }
-				: { kind: 'usage', text: '/voice off or /voice on.' };
+		case 'debug':
+			if (!argument) {
+				return { kind: 'usage', text: 'Say what went wrong: /debug it asked twice.' };
+			}
+
+			// Refused by the server, it would be gone while the page said it was saved.
+			return argument.length > MAX_TEXT_CHARS
+				? {
+						kind: 'usage',
+						text: `Too long for a debug note: ${argument.length.toLocaleString('en')} of ${MAX_TEXT_CHARS.toLocaleString('en')} characters.`,
+					}
+				: { kind: 'debug', text: argument };
 		case 'update':
 			return { kind: 'update' };
 		case 'restart':
@@ -279,13 +267,9 @@ export const planSlash = (action: SlashAction, sessionRef: string | null): Slash
 			);
 		case 'stop':
 			return plan(forSession((ref) => ({ type: 'action', action: { type: 'interrupt', ref } })));
-		case 'mute':
-			return plan([{ type: 'mute', isMuted: action.isMuted }], {
-				text: action.isMuted ? 'Muted: only what needs you is said.' : 'Unmuted.',
-			});
-		case 'voice':
-			return plan([{ type: 'action', action: { type: 'set_voice_off', voiceOff: action.isOff } }], {
-				text: action.isOff ? 'Voice is off.' : 'Voice is on.',
+		case 'debug':
+			return plan([{ type: 'action', action: { type: 'save_debug_note', text: action.text } }], {
+				text: 'Debug note saved (crew server debug-notes).',
 			});
 		case 'update':
 			return plan([], { text: 'Updating crew on the main machine…' }, 'update');

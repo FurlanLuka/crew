@@ -54,12 +54,12 @@ export const readPlatform = (userAgent: string, maxTouchPoints = 0): PhonePlatfo
 // What to do once the microphone was refused: where this phone keeps that switch.
 export const describeMicHelp = (platform: PhonePlatform, isStandalone: boolean): string => {
 	if (platform !== 'ios') {
-		return "Microphone blocked. Allow it in the browser's site settings, then hold the mic again.";
+		return "Microphone blocked. Allow it in the browser's site settings, then tap the mic again.";
 	}
 
 	return isStandalone
-		? 'Microphone blocked. Turn it on in Settings → Voice OS → Microphone, then hold the mic again.'
-		: 'Microphone blocked. Turn it on in Settings → Safari → Microphone, then hold the mic again.';
+		? 'Microphone blocked. Turn it on in Settings → Chat → Microphone, then tap the mic again.'
+		: 'Microphone blocked. Turn it on in Settings → Safari → Microphone, then tap the mic again.';
 };
 
 // The app saved to an iPhone's home screen, where no browser gesture goes back: navigator.standalone

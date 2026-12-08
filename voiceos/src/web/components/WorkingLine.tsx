@@ -28,9 +28,10 @@ export const ThinkingLine = ({ since }: { since: number | null }) => (
 	</div>
 );
 
-export const WaitingLine = () => (
+// what: the kind of ask it waits on, when the stream knows it ("Waiting on you · permission").
+export const WaitingLine = ({ what }: { what?: string }) => (
 	<div className="line working waiting" role="status">
 		<span className="dot ask" />
-		<span>Waiting on you</span>
+		<span>Waiting on you{what ? ` · ${what}` : ''}</span>
 	</div>
 );

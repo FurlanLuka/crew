@@ -1,10 +1,18 @@
-// One session asking, telling or requesting a secret from another. The main's reducer decides it
-// all — which session the name means, the limits, the asker's card and the asked session's row — and
-// the target's machine does only what it is told: run a read-only copy, or copy a secret.
-import { listActiveInOrder } from '../shared/active.js';
+// One session asking another, requesting a secret from it, or opening a task for a workstream. The
+// main's reducer decides it all — which session the name means, the limits, the asker's card and the
+// asked session's row — and the target's machine does only what it is told: run a read-only copy,
+// copy a secret, or run crew task add.
+import { listActiveInOrder, listVoiceRefsOn } from '../shared/active.js';
 import { readSessionLabel } from '../shared/machines.js';
-import { isSetupRef, readMachine } from '../shared/machine-ref.js';
-import { buildPeerNote, buildWorkNote, describePeerAskAloud } from '../shared/peer-note.js';
+import {
+	baseRef,
+	isSetupRef,
+	isTaskRef,
+	machineOf,
+	readMachine,
+	toLocalRef,
+} from '../shared/machine-ref.js';
+import { nameFromMachine } from '../shared/tasks.js';
 import type {
 	Attachment,
 	Input,
@@ -16,13 +24,12 @@ import type {
 	Session,
 	Stamped,
 	State,
+	StreamItem,
 } from '../shared/protocol.js';
-import { readShownText } from '../shared/spoken-tags.js';
-import { findRefsByName } from '../router/refs.js';
+import { findRefsByName } from './refs.js';
 import { deliverSend } from './delivery.js';
-import { pushStreamItem, sayRef, updateSession, withoutEffects } from './helpers.js';
+import { pushStreamItem, updateSession, withoutEffects } from './helpers.js';
 import type { Effect, ReducerResult } from './reducer.js';
-import { type CardPatch, cardId, patchCard } from './peer-cards.js';
 import { patchPeerRun, settlePeerRun, settleRunsOf, startPeerRun } from './peer-runs.js';
 
 // A few per turn: a session that keeps asking is stuck, and every ask costs a model call.
@@ -34,6 +41,39 @@ export const PEER_ASK_TTL_MS = 15 * 60_000;
 const LISTED_SESSIONS = 12;
 // The developer's Allow for a request is its own ask, keyed beside the request.
 const PEER_ASK_SUFFIX = ':ok';
+
+type AskCard = Extract<StreamItem, { kind: 'session_ask' }>;
+
+export type CardPatch = Partial<
+	Pick<AskCard, 'status' | 'answer' | 'files' | 'read' | 'settledAt'>
+>;
+
+export const cardId = (requestId: string): string => `peer:${requestId}:asker`;
+
+// The asking session's card for a request, patched from wherever its fate is decided.
+export const patchCard = (
+	state: State,
+	ref: string,
+	requestId: string,
+	patch: CardPatch,
+): State => {
+	const session = state.sessions[ref];
+
+	if (!session) {
+		return state;
+	}
+
+	const id = cardId(requestId);
+	const stream = session.stream.map((item) =>
+		item.id === id && item.kind === 'session_ask' ? { ...item, ...patch } : item,
+	);
+
+	return { ...state, sessions: { ...state.sessions, [ref]: { ...session, stream } } };
+};
+
+// What Voice OS itself tells a session (a secret's path), so it is never read as the developer's.
+const VOICE_OS_NOTE =
+	'(Voice OS note: this message is from Voice OS, not the developer. It answers your request_secret call.)';
 
 export type AskTarget = { kind: 'one'; ref: string } | { kind: 'refused'; reason: string };
 
@@ -77,25 +117,59 @@ export const resolveAskTarget = (state: State, from: string, written: string): A
 		: { kind: 'one', ref };
 };
 
-interface CheckLimitsParams {
-	session: Session;
-	kind: PeerRequestKind;
-	to: string;
-}
+export const checkPeerLimits = (session: Session): string | null =>
+	session.peerRequestsInTurn >= PEER_REQUESTS_PER_TURN
+		? `You already made ${PEER_REQUESTS_PER_TURN} requests to other sessions this turn. Go on with what you have, or ask the developer.`
+		: null;
 
-export const checkPeerLimits = ({ session, kind, to }: CheckLimitsParams): string | null => {
-	if (session.peerRequestsInTurn >= PEER_REQUESTS_PER_TURN) {
-		return `You already made ${PEER_REQUESTS_PER_TURN} requests to other sessions this turn. Go on with what you have, or ask the developer.`;
+// ask_main: the asker's own workstream's main session — never itself.
+const resolveOwnMain = (state: State, from: string): AskTarget => {
+	const main = baseRef(from);
+
+	if (main === from) {
+		return {
+			kind: 'refused',
+			reason: 'You are the main session of this workstream: ask another session.',
+		};
 	}
 
-	// The session whose message started this turn is not told back from it: two sessions must never
-	// keep each other going while the developer is away.
-	if (kind === 'tell' && session.turnFrom === to) {
-		return 'This turn started with a message from that session: no message back from it. Tell the developer instead if it matters.';
-	}
-
-	return null;
+	return state.sessions[main]
+		? { kind: 'one', ref: main }
+		: { kind: 'refused', reason: 'Your workstream has no main session here.' };
 };
+
+// open_task's workstream: the asker's own when none is named, else the one the name means, on the
+// asker's machine first. Any workstream, active or not: a task waits there until it is started.
+export const resolveTaskTarget = (state: State, from: string, written: string): AskTarget => {
+	if (!written.trim()) {
+		return { kind: 'one', ref: baseRef(from) };
+	}
+
+	const workstreams = listVoiceRefsOn(state, null);
+	const exact = findExactRef(state, written, workstreams);
+	const named = exact ? [exact] : findRefsByName(state, written, workstreams);
+	const onSameMachine = named.filter((ref) => readMachine(ref) === readMachine(from));
+	const matches = onSameMachine.length > 0 ? onSameMachine : named;
+
+	if (matches.length === 1) {
+		return { kind: 'one', ref: matches[0] as string };
+	}
+
+	return {
+		kind: 'refused',
+		reason:
+			matches.length === 0
+				? `No workstream is called "${written}". Workstreams: ${listCandidates(state, workstreams.slice(0, LISTED_SESSIONS)) || 'none'}. Call again with one of these, or leave it out for your own.`
+				: `"${written}" matches several workstreams: ${listCandidates(state, matches)}. Call again with the full name in brackets.`,
+	};
+};
+
+// Who a task reports to, as the task's machine names it: the asker (a task or another
+// workstream's main session); none when a workstream's own main session opens it.
+const reportsTo = (from: string, target: string): string | undefined =>
+	!isTaskRef(from) && baseRef(from) === target
+		? undefined
+		: nameFromMachine(from, machineOf(target));
 
 interface PushCardParams {
 	state: State;
@@ -188,17 +262,8 @@ interface OpenPeerAskParams {
 
 const openPeerAsk = ({ state, ask }: OpenPeerAskParams): ReducerResult => ({
 	state: { ...state, asks: [...state.asks, ask] },
-	effects: [
-		// Said wherever the developer is: it waits on them, and lapses if nobody answers.
-		{
-			type: 'speak',
-			text: describePeerAskAloud(ask, { from: sayRef(state, ask.ref), to: sayRef(state, ask.to) }),
-			source: 'alert',
-			ref: ask.ref,
-			isAsking: true,
-		},
-		{ type: 'expire_peer', key: ask.id, ms: PEER_ASK_TTL_MS },
-	],
+	// It waits on the developer, and lapses if nobody answers.
+	effects: [{ type: 'expire_peer', key: ask.id, ms: PEER_ASK_TTL_MS }],
 });
 
 export const reduceSessionAskRequested = (
@@ -212,14 +277,19 @@ export const reduceSessionAskRequested = (
 		return withoutEffects(state);
 	}
 
-	const target = resolveAskTarget(state, input.ref, input.session);
+	const target =
+		input.kind === 'task'
+			? resolveTaskTarget(state, input.ref, input.session)
+			: input.toMain
+				? resolveOwnMain(state, input.ref)
+				: resolveAskTarget(state, input.ref, input.session);
 
 	if (target.kind === 'refused') {
 		return refuse(state, input, target.reason, stamped.at);
 	}
 
 	const to = target.ref;
-	const limit = checkPeerLimits({ session: asker, kind: input.kind, to });
+	const limit = checkPeerLimits(asker);
 
 	if (limit) {
 		return refuse(state, input, limit, stamped.at);
@@ -239,29 +309,25 @@ export const reduceSessionAskRequested = (
 		...(input.files.length ? { files: input.files } : {}),
 	};
 
-	if (input.kind === 'tell') {
-		const isIdle = state.sessions[to]?.status === 'idle';
-		// Always queued here: its delivery, now or after the session's current work, marks it.
-		const delivered = deliverSend({
-			state: pushCard({ state: counted, status: 'queued', ...card }),
-			ref: to,
-			text: input.text,
-			note: buildPeerNote(fromLabel),
-			...(input.files.length ? { attachments: input.files } : {}),
-			isSpoken: false,
-			stamped,
-			from: { ref: input.ref, label: fromLabel, requestId: input.id },
-		});
+	if (input.kind === 'task') {
+		const from = reportsTo(input.ref, to);
 
 		return {
-			state: delivered.state,
+			state: pushCard({ state: counted, status: 'asking', ...card }),
 			effects: [
-				...delivered.effects,
-				answerAsker(
-					input.ref,
-					input.id,
-					isIdle ? `Sent to ${toLabel}.` : `Queued for ${toLabel} after its current work.`,
-				),
+				{
+					type: 'crew_task',
+					id: input.id,
+					ref: to,
+					command: {
+						type: 'task_add',
+						ref: toLocalRef(to),
+						title: input.text,
+						...(input.body?.trim() ? { body: input.body } : {}),
+						...(from ? { from } : {}),
+					},
+					next: { kind: 'answer', ref: input.ref, id: input.id },
+				},
 			],
 		};
 	}
@@ -343,7 +409,6 @@ export const reduceSessionForkSettled = (
 
 	const settled = withoutRequest(state, request.id);
 	const toLabel = readSessionLabel(state, request.to);
-	const fromLabel = readSessionLabel(state, request.from);
 	const ends = { from: request.from, to: request.to, id: request.id, at: stamped.at };
 
 	if (input.status === 'answered') {
@@ -370,37 +435,20 @@ export const reduceSessionForkSettled = (
 		};
 	}
 
+	// Answering would need work run there: that is a task now, never an Allow.
 	if (input.status === 'needs_work') {
-		// The copy is done, but the request waits on the developer: neither side has settled.
-		const waiting = patchPeerRun(
-			patchCard(settled, request.from, request.id, { status: 'needs_work', answer: input.answer }),
-			request.to,
-			request.id,
-			{ status: 'needs_work', answer: input.answer, step: null },
-		);
-		const opened = openPeerAsk({
-			state: waiting,
-			ask: {
-				id: `${request.id}${PEER_ASK_SUFFIX}`,
-				ref: request.from,
-				at: stamped.at,
-				kind: 'work',
-				to: request.to,
-				fromLabel,
-				toLabel,
-				text: input.answer,
-				requestId: request.id,
-			},
-		});
-
 		return {
-			state: opened.state,
+			state: settleRequest({
+				state: settled,
+				...ends,
+				card: { status: 'failed', answer: input.answer },
+				run: { status: 'failed', answer: input.answer },
+			}),
 			effects: [
-				...opened.effects,
 				answerAsker(
 					request.from,
 					request.id,
-					`${toLabel} would have to run something to answer: ${input.answer}. I asked the developer; if they allow it, ${toLabel} does it and its answer comes to you as a message. It may never come.`,
+					`${toLabel} would have to run something to answer: ${input.answer}. To have it done, open a task for that workstream (open_task) or tell the developer.`,
 				),
 			],
 		};
@@ -466,9 +514,7 @@ const withoutAsk = (state: State, askId: string): State => ({
 });
 
 const findPeerAsk = (state: State, askId: string): PeerAsk | undefined =>
-	state.asks.find(
-		(ask): ask is PeerAsk => ask.id === askId && (ask.kind === 'work' || ask.kind === 'secret'),
-	);
+	state.asks.find((ask): ask is PeerAsk => ask.id === askId && ask.kind === 'secret');
 
 const closePeerAsk = (state: State, ask: PeerAsk, answer: string, at: number): State =>
 	settleRequest({
@@ -534,62 +580,24 @@ export const reduceAnswerPeer = (
 		return withoutEffects(closePeerAsk(state, ask, 'the developer said no', stamped.at));
 	}
 
-	if (ask.kind === 'secret') {
-		// Copying now: the card and the row both read as under way until the copy lands.
-		const copying = patchPeerRun(
-			patchCard(withoutAsk(state, ask.id), ask.ref, ask.requestId, { status: 'asking' }),
-			ask.to,
-			ask.requestId,
-			{ status: 'asking' },
-		);
-
-		return {
-			state: copying,
-			effects: [
-				{ type: 'secret_transfer', ref: ask.to, id: ask.requestId, what: ask.what, toRef: ask.ref },
-				{ type: 'expire_peer', key: ask.requestId, ms: PEER_REQUEST_TTL_MS },
-			],
-		};
-	}
-
-	// Allowed: the work goes to the asked session's queue, and its card waits on the delivery.
-	const allowed = settlePeerRun(
-		patchCard(withoutRequest(withoutAsk(state, ask.id), ask.requestId), ask.ref, ask.requestId, {
-			status: 'queued',
-			answer: ask.text,
-		}),
+	// Copying now: the card and the row both read as under way until the copy lands.
+	const copying = patchPeerRun(
+		patchCard(withoutAsk(state, ask.id), ask.ref, ask.requestId, { status: 'asking' }),
 		ask.to,
 		ask.requestId,
-		{ status: 'queued' },
-		stamped.at,
+		{ status: 'asking' },
 	);
-	const delivered = deliverSend({
-		state: allowed,
-		ref: ask.to,
-		text: ask.text,
-		note: buildWorkNote(ask.fromLabel),
-		isSpoken: false,
-		stamped,
-		from: { ref: ask.ref, label: ask.fromLabel, requestId: ask.requestId },
-		replyTo: ask.ref,
-	});
 
 	return {
-		state: delivered.state,
+		state: copying,
 		effects: [
-			...delivered.effects,
-			{
-				type: 'speak',
-				text: `Okay, ${ask.toLabel} will do it.`,
-				source: 'kernel',
-				priority: 'high',
-			},
+			{ type: 'secret_transfer', ref: ask.to, id: ask.requestId, what: ask.what, toRef: ask.ref },
+			{ type: 'expire_peer', key: ask.requestId, ms: PEER_REQUEST_TTL_MS },
 		],
 	};
 };
 
 // The secret's result reaches the asker as a message from Voice OS: the asked session never said it.
-const SECRET_SENDER = 'Voice OS';
 
 export const reduceSecretTransferred = (
 	state: State,
@@ -624,52 +632,8 @@ export const reduceSecretTransferred = (
 		state: settled,
 		ref: request.from,
 		text,
-		note: buildPeerNote(toLabel),
-		isSpoken: false,
+		note: VOICE_OS_NOTE,
+		info: 'Voice OS',
 		stamped,
-		// Its ref stays the asked session's, for the rule that a session never tells back the one
-		// whose message started its turn.
-		from: { ref: request.to, label: SECRET_SENDER },
 	});
 };
-
-// The work another session asked for ended: its final text goes back to that session. A turn cut
-// off by the developer's follow-up hands the debt to the follow-up's turn.
-export const settleReplyBack = (
-	before: Session,
-	state: State,
-	text: string,
-	stamped: Stamped,
-): ReducerResult => {
-	const owedTo = before.replyOwed;
-
-	if (!owedTo || !state.sessions[owedTo]) {
-		return withoutEffects(state);
-	}
-
-	const answer = readShownText(text).trim();
-
-	if (!answer) {
-		return withoutEffects(state);
-	}
-
-	const label = readSessionLabel(state, before.ref);
-
-	return deliverSend({
-		state,
-		ref: owedTo,
-		text: `${label} finished the work you asked for. Its reply:\n\n${answer}`,
-		note: buildPeerNote(label),
-		isSpoken: false,
-		stamped,
-		from: { ref: before.ref, label },
-	});
-};
-
-// A follow-up cut the turn that owed the reply: the reply is owed by the follow-up's turn instead.
-export const carryReplyOwed = (state: State, ref: string, owedTo: string): State =>
-	updateSession(state, ref, (session) => {
-		const [head, ...rest] = session.queue;
-
-		return head ? { ...session, queue: [{ ...head, replyTo: owedTo }, ...rest] } : session;
-	});

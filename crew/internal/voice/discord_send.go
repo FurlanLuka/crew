@@ -284,7 +284,8 @@ type DiscordChannelRow struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Kind string `json:"kind"`
-	// The voice channel Voice OS joins: its chat is where messages go by default.
+	// The voice channel setup recorded: its chat takes messages when picked, or when the server has no
+	// text channel.
 	IsVoice   bool `json:"is_voice"`
 	IsCurrent bool `json:"is_current"`
 }

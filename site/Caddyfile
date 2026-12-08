@@ -13,6 +13,8 @@
 	# Old guides that became tutorials.
 	redir /guides/getting-set-up/ /guides/first-worktree/ permanent
 	redir /guides/remote-vm/ /guides/remote-machine/ permanent
+	# The page tab became Chat; Voice OS is now the tab you speak to.
+	redir /guides/working-with-voice-os/ /guides/working-in-chat/ permanent
 
 	file_server
 	handle_errors {

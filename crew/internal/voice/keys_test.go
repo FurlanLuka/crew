@@ -15,7 +15,6 @@ func isolateKeys(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("VOICEOS_KEYS_DIR", filepath.Join(dir, "keys"))
-	t.Setenv("VOICEOS_ANTHROPIC_API_KEY", "")
 	t.Setenv("SONIOX_API_KEY", "")
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	savedDir := config.ConfigDir
@@ -62,48 +61,60 @@ func TestSaveKey_Refusals(t *testing.T) {
 func TestInspectKeys_FileThenEnvThenMissing(t *testing.T) {
 	isolateKeys(t)
 
-	if got := MissingKeys(); len(got) != 2 {
-		t.Fatalf("missing = %v, want both", got)
+	if got := MissingKeys(); len(got) != 1 || got[0] != "soniox" {
+		t.Fatalf("missing = %v, want soniox", got)
 	}
 
-	if err := SaveKey("anthropic", "sk-test"); err != nil {
+	if err := SaveKey("soniox", "from-file"); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("SONIOX_API_KEY", "from-env")
 
-	byName := map[string]KeyStatus{}
-	for _, st := range InspectKeys() {
-		byName[st.Name] = st
+	statuses := InspectKeys()
+	if len(statuses) != 4 || !statuses[0].Set || statuses[0].Source != "file" {
+		t.Errorf("statuses = %+v, want soniox set from file", statuses)
 	}
-	if st := byName["anthropic"]; !st.Set || st.Source != "file" {
-		t.Errorf("anthropic = %+v, want set from file", st)
+	if err := os.Remove(KeyPath("soniox")); err != nil {
+		t.Fatal(err)
 	}
-	if st := byName["soniox"]; !st.Set || st.Source != "env" {
+	if st := InspectKeys()[0]; !st.Set || st.Source != "env" {
 		t.Errorf("soniox = %+v, want set from env", st)
 	}
 	if got := MissingKeys(); len(got) != 0 {
 		t.Errorf("missing = %v, want none", got)
 	}
-
-	// Both for one key: the file is what Voice OS reads first.
-	t.Setenv("VOICEOS_ANTHROPIC_API_KEY", "from-env")
-	for _, st := range InspectKeys() {
-		if st.Name == "anthropic" && st.Source != "file" {
-			t.Errorf("anthropic with a file and env = %+v, want source file", st)
-		}
-	}
 }
 
-// An exported ANTHROPIC_API_KEY bills every Claude Code session per token: it
-// is never taken as Voice OS's key.
-func TestInspectKeys_IgnoresTheSharedAnthropicVariable(t *testing.T) {
+// The Anthropic key only words the Voice OS tab's news: it is listed as optional,
+// so Settings can say whether it is set, but never asked for or reported missing.
+func TestKeys_AnthropicIsListedButNeverMissing(t *testing.T) {
 	isolateKeys(t)
-	t.Setenv("ANTHROPIC_API_KEY", "sk-shared")
+	t.Setenv("SONIOX_API_KEY", "from-env")
 
-	missing := MissingKeys()
-
-	if len(missing) == 0 || missing[0] != "anthropic" {
-		t.Errorf("missing = %v, want anthropic still missing", missing)
+	if got := MissingKeys(); len(got) != 0 {
+		t.Errorf("missing = %v, want none with only soniox set", got)
+	}
+	listed := false
+	for _, st := range InspectKeys() {
+		if st.Name == "anthropic" {
+			listed = true
+			if !st.Optional || st.Set {
+				t.Errorf("anthropic = %+v, want optional, not set", st)
+			}
+		}
+	}
+	if !listed {
+		t.Error("anthropic is not listed")
+	}
+	if !IsKeyName("anthropic") {
+		t.Error("crew server keys set anthropic is refused")
+	}
+	if err := SaveKey("anthropic", "sk-test"); err != nil {
+		t.Errorf("save anthropic: %v", err)
+	}
+	// Voice OS reads anthropic.key alone: an env name here would promise what nothing reads.
+	if names, ok := keyEnv["anthropic"]; ok {
+		t.Errorf("anthropic has env names %v", names)
 	}
 }
 
@@ -215,5 +226,45 @@ func TestCheckKey_SonioxBearer(t *testing.T) {
 	}
 	if gotAuth != "Bearer so-test" {
 		t.Errorf("Authorization = %q", gotAuth)
+	}
+}
+
+// The Voice OS tab's keys are listed and settable, never asked for: a first
+// start without them is not missing anything.
+func TestKeys_GenuiKeysAreListedButNeverMissing(t *testing.T) {
+	isolateKeys(t)
+	t.Setenv("SONIOX_API_KEY", "from-env")
+
+	if got := MissingKeys(); len(got) != 0 {
+		t.Errorf("missing = %v, want none without the genui keys", got)
+	}
+	listed := map[string]KeyStatus{}
+	for _, st := range InspectKeys() {
+		listed[st.Name] = st
+	}
+	for _, name := range []string{GenuiKey, GenuiAnnounceKey} {
+		st, ok := listed[name]
+		if !ok || !st.Optional || st.Set {
+			t.Errorf("%s = %+v (listed %v), want listed, optional, not set", name, st, ok)
+		}
+		if !IsKeyName(name) {
+			t.Errorf("crew server keys set %s is refused", name)
+		}
+	}
+	if listed["soniox"].Optional {
+		t.Error("soniox is marked optional")
+	}
+}
+
+// No check costs nothing for a generative-ui key: it is saved as given.
+func TestSaveChecked_GenuiKeyIsSavedUnchecked(t *testing.T) {
+	isolateKeys(t)
+
+	verified, err := SaveChecked(GenuiKey, "gk-test")
+	if err != nil || !verified {
+		t.Fatalf("SaveChecked = %v, %v; want verified", verified, err)
+	}
+	if got := readKey(GenuiKey); got != "gk-test" {
+		t.Errorf("saved %q", got)
 	}
 }

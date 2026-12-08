@@ -73,14 +73,13 @@ describe('Mic.ensure', () => {
 				level: 'info',
 				cat: 'mic',
 				msg: 'ensure start',
-				fields: { mode: 'raw' },
 			},
 			{
 				type: 'client_log',
 				level: 'warn',
 				cat: 'mic',
 				msg: 'ensure failed',
-				fields: { mode: 'raw', name: 'NotAllowedError', message: 'Permission denied' },
+				fields: { name: 'NotAllowedError', message: 'Permission denied' },
 			},
 		]);
 	});
@@ -94,24 +93,21 @@ describe('Mic.ensure', () => {
 });
 
 describe('readMicConstraints', () => {
-	it('a desktop opens raw, echo cancelling only hands-free', () => {
-		expect(readMicConstraints('raw', false)).toEqual({
+	it('a desktop opens the mic raw', () => {
+		expect(readMicConstraints(false)).toEqual({
 			channelCount: 1,
 			echoCancellation: false,
 			noiseSuppression: false,
 			autoGainControl: false,
 		});
-		expect(readMicConstraints('handsFree', false).echoCancellation).toBe(true);
 	});
 
-	it('a phone cancels echo and noise in every mode, push to talk included', () => {
-		for (const mode of ['raw', 'handsFree'] as const) {
-			expect(readMicConstraints(mode, true)).toEqual({
-				channelCount: 1,
-				echoCancellation: true,
-				noiseSuppression: true,
-				autoGainControl: false,
-			});
-		}
+	it('a phone cancels echo and noise', () => {
+		expect(readMicConstraints(true)).toEqual({
+			channelCount: 1,
+			echoCancellation: true,
+			noiseSuppression: true,
+			autoGainControl: false,
+		});
 	});
 });

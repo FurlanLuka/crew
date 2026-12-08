@@ -2,6 +2,7 @@
 @import "./styles.css";
 @import "./home.css";
 @import "./voice.css";
+@import "./workstream.css";
 @import "./setup.css";
 @import "./phone.css";
 @import "./phone-bar.css";
@@ -9,3 +10,6 @@
 @import "./phone-more.css";
 @import "./phone-queue.css";
 @import "./phone-settings.css";
+@import "./os.css";
+@import "./os-phone.css";
+@import "./os-genui.css";

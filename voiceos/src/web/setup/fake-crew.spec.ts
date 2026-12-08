@@ -60,6 +60,12 @@ const BUILT: [string, SetupCommand, number?][] = [
 	['server-phones-add.json', { type: 'phones_add' }],
 	['server-tailscale-status.json', { type: 'tailscale_status' }],
 	['migrate.json', { type: 'migrate', confirm: true }],
+	['ls-workstreams.json', { type: 'ls_workstreams' }],
+	['rm-workstream-dry-run.json', { type: 'rm_workstream_dry_run', ref: 'store-front/wrk1' }],
+	['rm-repo-dry-run.json', { type: 'rm_repo_dry_run', ref: 'store-front/main', repo: 'store-api' }],
+	['ls-backups.json', { type: 'ls_backups' }],
+	['backup.json', { type: 'backup' }],
+	['restore-dry-run.json', { type: 'restore_dry_run', backup: '20261201-093000-7.0.6' }],
 ];
 
 const readJson = async (
@@ -79,6 +85,37 @@ const readJson = async (
 describe('the fake crew answers in crew’s shapes', () => {
 	it.each(BUILT)('%s ← %j', async (golden, command) => {
 		expect(keyPaths(await readJson(command))).toEqual(keyPaths(readGolden(golden)));
+	});
+
+	it('workstreams: one like another takes its repos and overrides; the last one takes its project', async () => {
+		const crew = createFakeCrew({ runMs: 0 });
+		const run = (command: SetupCommand) => crew.runCrew(LOCAL_MACHINE, command);
+
+		const refs = async (): Promise<string[]> => {
+			const reply = await run({ type: 'ls_workstreams' });
+
+			return reply.kind === 'ran'
+				? (JSON.parse(reply.result.stdout) as { ref: string }[]).map((row) => row.ref)
+				: [];
+		};
+
+		await run({ type: 'add_workstream', ref: 'store-front/latency', like: 'store-front/main' });
+		const made = crew.machines[LOCAL_MACHINE]?.worktrees.find(
+			(row) => row.ref === 'store-front/latency',
+		);
+
+		expect(made?.repos.map((repo) => `${repo.name} ${repo.mode}`)).toEqual([
+			'store-front worktree',
+			'store-api worktree',
+			'signals direct',
+		]);
+		expect(Object.keys(made?.overrides ?? {}).length).toBeGreaterThan(0);
+
+		await run({ type: 'rm_repo', ref: 'store-front/latency', repo: 'signals', confirm: true });
+		expect(made?.repos.map((repo) => repo.name)).toEqual(['store-front', 'store-api']);
+		await run({ type: 'rm_workstream', ref: 'admin/main', confirm: true });
+		expect(await refs()).not.toContain('admin/main');
+		expect(crew.machines[LOCAL_MACHINE]?.workspaces.map((row) => row.name)).not.toContain('admin');
 	});
 
 	it('a pre-2.0 workspace: crew migrate --dry-run moves, as crew prints them', async () => {

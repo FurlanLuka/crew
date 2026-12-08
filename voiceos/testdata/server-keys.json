@@ -1,16 +1,33 @@
 [
   {
-    "name": "anthropic",
-    "set": true,
-    "source": "file",
-    "path": "/Users/dev/.config/crew-voiceos/anthropic.key",
-    "use": "the kernel and the narrator"
-  },
-  {
     "name": "soniox",
     "set": false,
     "source": "",
     "path": "/Users/dev/.config/crew-voiceos/soniox.key",
-    "use": "speech in and out"
+    "use": "speech-to-text for dictation (Soniox)"
+  },
+  {
+    "name": "genui",
+    "set": true,
+    "optional": true,
+    "source": "file",
+    "path": "/Users/dev/.config/crew-voiceos/genui.key",
+    "use": "the Voice OS tab's generative-ui session server (browser key)"
+  },
+  {
+    "name": "genui-announce",
+    "set": false,
+    "optional": true,
+    "source": "",
+    "path": "/Users/dev/.config/crew-voiceos/genui-announce.key",
+    "use": "news to the Voice OS tab through generative-ui (server key, never sent to the page)"
+  },
+  {
+    "name": "anthropic",
+    "set": false,
+    "optional": true,
+    "source": "",
+    "path": "/Users/dev/.config/crew-voiceos/anthropic.key",
+    "use": "words the Voice OS tab's announcements (Claude API); plain lines without it"
   }
 ]

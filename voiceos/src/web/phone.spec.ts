@@ -53,7 +53,7 @@ describe('readPlatform', () => {
 describe('describeMicHelp', () => {
 	it('names where this phone keeps the microphone switch', () => {
 		expect(describeMicHelp('ios', false)).toContain('Settings → Safari → Microphone');
-		expect(describeMicHelp('ios', true)).toContain('Settings → Voice OS → Microphone');
+		expect(describeMicHelp('ios', true)).toContain('Settings → Chat → Microphone');
 		expect(describeMicHelp('other', false)).toContain("browser's site settings");
 	});
 });

@@ -6,14 +6,7 @@
     "channel": "226",
     "channel_name": "Voice OS",
     "guild_name": "Example",
-    "owner": "99",
     "text_channel": "1001",
     "text_channel_name": "general"
-  },
-  "live": {
-    "connected": true,
-    "owner_in_channel": false,
-    "error": "",
-    "at": "2026-10-02T09:30:00Z"
   }
 }

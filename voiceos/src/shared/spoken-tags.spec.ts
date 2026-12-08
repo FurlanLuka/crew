@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { readShownText, readSpokenTag, stripSpokenTag, stripStreamingTag } from './spoken-tags.js';
+import { readShownDraft, readShownText, readSpokenTag, stripSpokenTag } from './spoken-tags.js';
 
 describe('readSpokenTag', () => {
 	it('the tag at the top of a message; asks marks a question; empty or still streaming is nothing', () => {
@@ -48,20 +48,29 @@ describe('stripping', () => {
 			'Use a < b, or <spoken> in prose.',
 		);
 	});
+});
 
-	it('a draft hides a tag still being written at the top, and nothing else', () => {
-		expect(stripStreamingTag('<spoken>Three timeouts in')).toBe('');
-		expect(stripStreamingTag('<spok')).toBe('');
-		expect(stripStreamingTag('<spoken>Done.</spoken>\nThe det')).toBe('The det');
-		expect(stripStreamingTag('Use a <')).toBe('Use a <');
+describe('readShownDraft', () => {
+	it('a draft shows its spoken line as it is written, never the markup', () => {
+		expect(readShownDraft('<spoken>Three timeouts in')).toBe('Three timeouts in');
+		expect(readShownDraft('<spoken asks>Push it n')).toBe('Push it n');
+		expect(readShownDraft('<spoken>Done.</spo')).toBe('Done.');
+		expect(readShownDraft('<spok')).toBe('');
+		expect(readShownDraft('<spoken asks')).toBe('');
+		expect(readShownDraft('<spoken>Done.</spoken>\nThe det')).toBe('Done.\n\nThe det');
+		expect(readShownDraft('Use a <')).toBe('Use a <');
 	});
 });
 
 describe('readShownText', () => {
-	it('an ack-only message shows its words; otherwise the text without the tag', () => {
+	it('the spoken line is the first line of the message; only the tag goes', () => {
 		expect(readShownText('<spoken>Checking the logs, back shortly.</spoken>')).toBe(
 			'Checking the logs, back shortly.',
 		);
-		expect(readShownText('<spoken>Done.</spoken>\nThe details.')).toBe('The details.');
+		expect(readShownText('<spoken>Done.</spoken>\nThe details.')).toBe('Done.\n\nThe details.');
+		expect(readShownText('<spoken asks>Push it now?</spoken asks>\n\nThe diff.')).toBe(
+			'Push it now?\n\nThe diff.',
+		);
+		expect(readShownText('No tag here.')).toBe('No tag here.');
 	});
 });

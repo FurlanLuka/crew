@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -85,6 +86,7 @@ func TestLogFilterMatch(t *testing.T) {
 		{"grep never reads the keys", LogFilter{Grep: "level"}, line("2026-09-30T08:00:00.000Z", "info", "a", "open signals"), false},
 		{"grep reads quotes as said", LogFilter{Grep: `say "hi"`}, line("2026-09-30T08:00:00.000Z", "info", "a", `Say "Hi" to admin`), true},
 		{"grep reads a backslash as said", LogFilter{Grep: `C:\x`}, line("2026-09-30T08:00:00.000Z", "info", "a", `path C:\x`), true},
+		{"grep reads the category", LogFilter{Grep: "tts"}, line("2026-09-30T08:00:00.000Z", "info", "tts", "socket open"), true},
 		{"grep reads a field's value", LogFilter{Grep: "store-front"}, []byte(`{"ts":"2026-09-30T08:00:00.000Z","level":"info","cat":"a","msg":"m","ref":"store-front/main"}`), true},
 		{"grep reads a field's quoted value", LogFilter{Grep: `"x"`}, []byte(`{"ts":"2026-09-30T08:00:00.000Z","level":"info","cat":"a","msg":"m","said":"the \"x\" one"}`), true},
 		{"since is inclusive", LogFilter{Since: at("2026-09-30T08:00:00Z")}, line("2026-09-30T08:00:00.000Z", "info", "a", "m"), true},
@@ -184,6 +186,35 @@ func TestDebugNotesKeepTheirNumbers(t *testing.T) {
 	windowed := FilterDebugNotes(notes, LogFilter{Since: since, Until: until})
 	if len(windowed) != 1 || windowed[0].Row() != (DebugNoteRow{N: 3, At: "2026-09-30T08:01:30.000Z", View: "store-front/main", Text: "double speech on a plan"}) {
 		t.Fatalf("window %+v", windowed)
+	}
+}
+
+// Notes written since voice went carry no said, heardHere or spoken: they
+// still list, filter and show, and --json never says null for a list.
+func TestDebugNotes_TheShapeWithoutVoice(t *testing.T) {
+	data := []byte(`{"at":"2026-11-30T09:00:00.000Z","text":"the plan card stayed","view":"store-front/main","sessions":[{"ref":"store-front/main","status":"idle","queued":1,"needsUser":null,"lastAsked":"ship it"}],"asks":[],"devOffer":null}
+{"at":"2026-11-30T09:05:00.000Z","text":"nothing on screen","view":"home","sessions":[],"asks":[],"devOffer":null}
+`)
+
+	notes := ParseDebugNotes(data)
+
+	if len(notes) != 2 || notes[0].Text != "the plan card stayed" || notes[0].Sessions[0].Queued != 1 {
+		t.Fatalf("notes %+v", notes)
+	}
+	if got := FilterDebugNotes(notes, LogFilter{Grep: "PLAN CARD"}); len(got) != 1 || got[0].N != 1 {
+		t.Errorf("grep %+v", got)
+	}
+	if got := FilterDebugNotes(notes, LogFilter{Grep: "home"}); len(got) != 1 || got[0].N != 2 {
+		t.Errorf("grep on the view %+v", got)
+	}
+	encoded, err := json.Marshal(notes[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, list := range []string{"heardHere", "sessions", "asks", "spoken"} {
+		if !strings.Contains(string(encoded), `"`+list+`":[]`) {
+			t.Errorf("%s is not [] in %s", list, encoded)
+		}
 	}
 }
 

@@ -12,8 +12,6 @@ export interface Paths {
 	stateFile: string;
 	logFile: string;
 	debugNotesFile: string;
-	notesDir: string;
-	journalDir: string;
 	debugAudioDir: string;
 	viewFile: string;
 	activeFile: string;
@@ -22,8 +20,7 @@ export interface Paths {
 	namesFile: string;
 	groupsFile: string;
 	modesFile: string;
-	voiceOffFile: string;
-	speechOffFile: string;
+	handsFile: string;
 	onboardedFile: string;
 	// crew writes phones.json and tailscale.json; Voice OS writes phones-seen.json.
 	phonesFile: string;
@@ -32,10 +29,23 @@ export interface Paths {
 	keysDir: string;
 }
 
+// Dictation's key, and the Voice OS tab's optional ones: genui is the browser key the page gets for
+// the generative-ui session server, genuiAnnounce the server-only key news is posted with, anthropic
+// what words that news (plain lines without it).
 export interface Keys {
-	anthropic: string | null;
 	soniox: string | null;
+	genui: string | null;
+	genuiAnnounce: string | null;
+	anthropic: string | null;
 }
+
+// The files the keys are read from, by name: the key watcher reads again when one changes.
+export const KEY_FILES: Record<keyof Keys, string> = {
+	soniox: 'soniox.key',
+	genui: 'genui.key',
+	genuiAnnounce: 'genui-announce.key',
+	anthropic: 'anthropic.key',
+};
 
 export const resolvePaths = (env: Record<string, string | undefined> = process.env): Paths => {
 	const home = env.HOME || homedir();
@@ -51,8 +61,6 @@ export const resolvePaths = (env: Record<string, string | undefined> = process.e
 		stateFile: join(voiceDir, 'state.json'),
 		logFile: join(voiceDir, 'logs', 'voiceos.log'),
 		debugNotesFile: join(voiceDir, 'logs', 'debug-notes.jsonl'),
-		notesDir: join(voiceDir, 'notes'),
-		journalDir: join(voiceDir, 'journal'),
 		debugAudioDir: join(voiceDir, 'debug'),
 		viewFile: join(voiceDir, 'view.json'),
 		activeFile: join(voiceDir, 'active.json'),
@@ -60,8 +68,7 @@ export const resolvePaths = (env: Record<string, string | undefined> = process.e
 		namesFile: join(voiceDir, 'names.json'),
 		groupsFile: join(voiceDir, 'groups.json'),
 		modesFile: join(voiceDir, 'modes.json'),
-		voiceOffFile: join(voiceDir, 'voice-off.json'),
-		speechOffFile: join(voiceDir, 'speech-off.json'),
+		handsFile: join(voiceDir, 'hands.json'),
 		onboardedFile: join(voiceDir, 'onboarded.json'),
 		phonesFile: join(voiceDir, 'phones.json'),
 		phonesSeenFile: join(voiceDir, 'phones-seen.json'),
@@ -85,34 +92,22 @@ export const loadKeys = (
 	paths: Paths,
 	env: Record<string, string | undefined> = process.env,
 ): Keys => {
-	// Keys live in files: an exported ANTHROPIC_API_KEY would switch every Claude Code session to per-token billing.
+	const read = (name: keyof Keys) => readTrimmedFile(join(paths.keysDir, KEY_FILES[name]));
+
 	return {
-		anthropic:
-			env.VOICEOS_ANTHROPIC_API_KEY ||
-			readTrimmedFile(join(paths.keysDir, 'anthropic.key')) ||
-			env.ANTHROPIC_API_KEY ||
-			null,
-		soniox: env.SONIOX_API_KEY || readTrimmedFile(join(paths.keysDir, 'soniox.key')),
+		soniox: env.SONIOX_API_KEY || read('soniox'),
+		genui: read('genui'),
+		genuiAnnounce: read('genuiAnnounce'),
+		anthropic: read('anthropic'),
 	};
 };
 
-export const findMissingKeys = (keys: Keys, paths: Paths): string[] => {
-	const missing: string[] = [];
-
-	if (!keys.anthropic) {
-		missing.push(join(paths.keysDir, 'anthropic.key'));
-	}
-
-	if (!keys.soniox) {
-		missing.push(join(paths.keysDir, 'soniox.key'));
-	}
-
-	return missing;
-};
+export const findMissingKeys = (keys: Keys, paths: Paths): string[] =>
+	keys.soniox ? [] : [join(paths.keysDir, 'soniox.key')];
 
 export const CLAUDE_MISSING = 'claude on PATH (install Claude Code, or set VOICEOS_CLAUDE_BIN)';
 
-// What the page's "before you talk" sheet lists: the keys not set, and claude when it was not found
+// What the page's setup sheet lists: the keys not set, and claude when it was not found
 // (null; undefined is the SDK's own claude, run from source). Read again whenever a key changes;
 // claude is only looked for at start, so its entry stays.
 export interface MissingForParams {

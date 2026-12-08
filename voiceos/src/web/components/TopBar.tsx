@@ -1,6 +1,6 @@
-// Voice OS's top bar, docked: the crew mark (crew's Home), Voice OS's Home with its count, one tab per
-// active session or a chip per group of them, "New" for every way in; on the right Discord, Claude
-// usage, "voice" (off and on) and the settings gear, a labelled tab while Settings is open. The tabs
+// Chat's top bar, docked: the crew mark (crew's Home), Chat's Home with its count, one tab per
+// active session or a chip per group of them, "New" for every way in; on the right Claude
+// usage and the settings gear, a labelled tab while Settings is open. The tabs
 // are the active set in its order: drag one, or Alt+← →, to move it; drop one on another to group
 // them. An open group is the whole bar until ‹ closes it.
 import { type KeyboardEvent, useCallback, useState } from 'react';
@@ -13,11 +13,12 @@ import {
 	suggestGroupName,
 	type BarItem,
 } from '../../shared/groups.js';
-import { machineOf } from '../../shared/machine-ref.js';
+import { baseRef, machineOf } from '../../shared/machine-ref.js';
 import { hasMachines, isNamed, readMachineName, readSessionLabel } from '../../shared/machines.js';
 import type { SessionGroup, State } from '../../shared/protocol.js';
 import { describeGroup, describeSessionBadge, hasHiddenAlarm, readRefTitle } from '../derive.js';
 import type { Dispatch } from '../types.js';
+import { readTabParts } from '../workstream.js';
 import { readMode } from '../../shared/modes.js';
 import { type Spot, useMenuPress } from '../use-menu-press.js';
 import { readItemKey, readKeyMove } from './bar-moves.js';
@@ -27,7 +28,6 @@ import { SkipBadge } from './ModeChip.js';
 import { NewMenu } from './NewMenu.js';
 import { GroupMenu, TabMenu } from './TabMenu.js';
 import { type BarDragProps, useBarDrag } from './use-bar-drag.js';
-import { VoiceToggle } from './VoiceToggle.js';
 import { GearIcon } from './GearIcon.js';
 
 interface TopBarProps {
@@ -90,6 +90,7 @@ const SessionTab = ({
 			? readMachineName(state, sessionRef)
 			: null;
 	const { view } = state;
+	const tab = readTabParts(state, sessionRef);
 
 	return (
 		<button
@@ -100,12 +101,14 @@ const SessionTab = ({
 			{...drag}
 			{...press}
 			onKeyDown={onKeyDown}
-			aria-current={view.kind === 'session' && view.ref === sessionRef}
+			// A task's screen is its workstream's tab too.
+			aria-current={view.kind === 'session' && baseRef(view.ref) === sessionRef}
 			title={readRefTitle(state, sessionRef) ?? `${badge.label}`}
 			onClick={onOpen}
 		>
 			<span className={`dot ${badge.dot}`} />
-			{readSessionLabel(state, sessionRef)}
+			{tab.name}
+			{tab.project && <span className="vo-tab-proj">{tab.project}</span>}
 			{machine && <small>{machine}</small>}
 			{readMode(state, sessionRef) === 'skip' && <SkipBadge />}
 		</button>
@@ -115,7 +118,6 @@ const SessionTab = ({
 export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) => {
 	const { view } = state;
 	const { sevenDay, fiveHour } = state.limits;
-	const discord = state.discord?.isOwnerIn ? state.discord : null;
 	const usage = [sevenDay, fiveHour].filter((value) => value !== null).map((value) => `${value}%`);
 	// With other machines, the usage shown is this Mac's own Claude login.
 	const usageOwner = hasMachines(state) ? 'This Mac’s ' : '';
@@ -199,7 +201,7 @@ export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) =
 	return (
 		<header className="vo-top">
 			<button type="button" className="vo-brand" title="Home" onClick={onHome}>
-				crew <span>voice os</span>
+				crew <span>chat</span>
 			</button>
 			<nav className="vo-tabs" aria-label="Active sessions" onDragLeave={drag.onNavDragLeave}>
 				<button
@@ -278,32 +280,17 @@ export const TopBar = ({ state, dispatch, onHome, onNewSession }: TopBarProps) =
 				/>
 			)}
 			<div className="vo-right">
-				{discord && (
-					<span
-						className="vo-discord"
-						title={
-							discord.isHearing
-								? 'You are in the Discord voice channel: Voice OS hears and speaks there; this page shows and types.'
-								: 'You are in the Discord voice channel, but Voice OS is not hearing you: pick a mode to try again.'
-						}
-					>
-						<span className={`dot ${discord.isHearing ? 'ok' : 'ask'}`} />
-						Voice via Discord · {discord.channelName}
-						{discord.isHearing ? '' : ' · not hearing'}
-					</span>
-				)}
 				{usage.length > 0 && (
 					<span className="vo-usage" title={`${usageOwner}Claude usage: this week, 5-hour window`}>
 						{usage.join(' · ')}
 					</span>
 				)}
-				<VoiceToggle isOff={state.voiceOff} dispatch={dispatch} />
 				{/* A quiet icon until Settings is open; then a labelled tab, like the page it is on. */}
 				<button
 					type="button"
 					className={isSettings ? 'vo-tab vo-settings' : 'vo-gear'}
-					aria-label="Voice OS settings"
-					title="Voice OS settings"
+					aria-label="Chat settings"
+					title="Chat settings"
 					aria-current={isSettings}
 					onClick={() => dispatch({ type: 'switch_view', view: { kind: 'settings' } })}
 				>

@@ -4,7 +4,6 @@ import {
 	describeAlways,
 	describeConfirm,
 	describePermission,
-	readOptionWord,
 	splitCommand,
 } from './prompts.js';
 
@@ -114,7 +113,7 @@ describe('describePermission', () => {
 				summary: 'run git push',
 			}),
 		).toEqual({
-			title: 'Run this command?',
+			title: 'Run a command?',
 			reason: 'Push the fix',
 			body: {
 				kind: 'command',
@@ -313,13 +312,4 @@ describe('describeConfirm', () => {
 			verb: 'Compact',
 			extra: '/compact keep the notes',
 		}));
-});
-
-describe('readOptionWord', () => {
-	it('the first five options → said by number, as the answer tool takes them', () => {
-		expect(readOptionWord(0)).toBe('one');
-		expect(readOptionWord(4)).toBe('five');
-	});
-
-	it('a sixth option → said by its name', () => expect(readOptionWord(5)).toBeNull());
 });

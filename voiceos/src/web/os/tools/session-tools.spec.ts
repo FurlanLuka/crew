@@ -1,0 +1,341 @@
+import { describe, expect, it } from 'bun:test';
+import type { ActionSpec, MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import type { ApiAsk } from '../../../api/schema.js';
+import type { ActResult, HttpMethod, OsClient } from '../client.js';
+import type { Overview } from '../os-context.js';
+import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
+import { toOsCall } from './dispatch.js';
+import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
+import {
+	answerAsk,
+	decideQueued,
+	markShown,
+	type MUTATIONS,
+	sendWords,
+	serversLifecycle,
+	taskVerb,
+} from './mutations.js';
+import { TOOL } from '../../../shared/genui-tools.js';
+import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
+import { screenOfPane } from './screens.js';
+import {
+	describeSession,
+	sessionActions,
+	sessionView,
+	taskView,
+	toSessionPaneData,
+	viewOf,
+} from './session-tools.js';
+import { devServers, describeServers, runsView, serversActions } from './side-tools.js';
+import {
+	byId,
+	click,
+	fakeApi,
+	ids,
+	main,
+	OVERVIEW_READS,
+	overview,
+	WORKSTREAM,
+} from './tool-fixtures.js';
+
+describe('the session view', () => {
+	it('a main session → its title, its state for voice, never its words', () => {
+		const data = toSessionPaneData(
+			{
+				...main,
+				asks: [permission],
+				stream: {
+					items: [{ id: 'm1', kind: 'assistant', text: 'the secret plan', at: 1 } as never],
+					before: null,
+				},
+			},
+			overview(),
+		);
+		const described = describeSession(data);
+
+		expect(described.title).toBe('store-front');
+		expect(described.speech).toBe('store-front waits on permission.');
+		expect(described.context).toMatchObject({
+			session: 'store-front',
+			status: 'idle',
+			waitingOn: ['permission'],
+			branch: 'main',
+			permissionMode: 'Auto',
+		});
+		expect(JSON.stringify(described)).not.toContain('the secret plan');
+		expect(JSON.stringify(described)).not.toContain('stripe');
+	});
+
+	it("a main session → its workstream's cards beside it, a message, no task actions", () => {
+		const actions = sessionActions(toSessionPaneData(main, overview()));
+
+		expect(ids(actions)).toEqual([
+			'servers',
+			'tasks',
+			'tools',
+			'needs',
+			'runs',
+			'open_run',
+			'open_peer_run',
+			'open_session',
+			'open_task',
+			'send',
+		]);
+		expect(byId(actions, 'servers')).toMatchObject({
+			placement: 'beside',
+			tool: TOOL.devServers,
+			args: { workstream: 'store-front/main' },
+		});
+		expect(byId(actions, 'send').params).toEqual({
+			text: {
+				type: 'text',
+				description: 'The message',
+				verbatim: true,
+				dictate: { start: 'input', send: 'send', cancel: 'cancel' },
+			},
+		});
+		expect(byId(actions, 'send')).toMatchObject({
+			label: 'Input',
+			hint: 'start a message to this session; say this to begin dictating',
+		});
+		expect(byId(actions, 'servers').label).toBe('Open the Dev servers card');
+		expect(byId(actions, 'tasks').label).toBe('Open the Tasks card beside this session');
+	});
+
+	it('every label is a UI command: no session name in any, a hint saying when it is meant', () => {
+		const busy = { ...main, status: 'running' as const, asks: [permission] };
+		const actions = sessionActions(toSessionPaneData(busy, overview())).filter(
+			(each): each is Exclude<typeof each, false | null | undefined> => Boolean(each),
+		);
+
+		expect(actions.filter((each) => /store-front/.test(each.label))).toEqual([]);
+		expect(byId(actions, 'interrupt').label).toBe("Stop the session's turn");
+		expect(byId(actions, 'tools').hint).toMatch(/^only a request naming the Tools card/);
+		expect(byId(actions, 'interrupt').hint).toMatch(/^only when asked to/);
+	});
+
+	it('a permission ask → allow, always and deny, each the answer by its id', () => {
+		const actions = sessionActions(toSessionPaneData({ ...main, asks: [permission] }, overview()));
+
+		expect(byId(actions, 'allow')).toMatchObject({
+			tool: answerAsk.name,
+			args: { askId: 'a1', kind: 'permission', decision: 'allow' },
+		});
+		expect(byId(actions, 'always').args).toMatchObject({ decision: 'always' });
+		expect(byId(actions, 'allow').label).toBe('Allow the command');
+		expect(byId(actions, 'deny').label).toBe('Deny the command');
+	});
+
+	it('a question → answer (the open question fixed, never a chip) and decline', () => {
+		const question: ApiAsk = {
+			id: 'q1',
+			ref: 'store-front/main',
+			at: 1,
+			kind: 'question',
+			questions: [
+				{
+					question: 'Which cart?',
+					options: [{ label: 'old' }, { label: 'new' }],
+					multiSelect: false,
+				},
+				{ question: 'Ship?', options: [], multiSelect: false },
+			],
+			answers: { 'Which cart?': 'new' },
+		} as ApiAsk;
+		const actions = sessionActions(toSessionPaneData({ ...main, asks: [question] }, overview()));
+
+		expect(byId(actions, 'answer')).toMatchObject({ args: { question: 'Ship?' }, suggest: false });
+		expect(ids(actions)).toContain('decline');
+	});
+
+	it('a working session, queued words and a blocked call → stop, send now / take back, allow / leave blocked', () => {
+		const actions = sessionActions(
+			toSessionPaneData(
+				{
+					...main,
+					status: 'running',
+					queue: [{ id: 'q1', text: 'next', at: 1 }],
+					denials: [{ id: 'd1', ref: main.ref, toolName: 'Bash', summary: 'rm', at: 1 }],
+				},
+				overview(),
+			),
+		);
+
+		expect(ids(actions)).toEqual(
+			expect.arrayContaining([
+				'interrupt',
+				'send_now:q1',
+				'take_back:q1',
+				'allow_denied',
+				'dismiss_denied',
+			]),
+		);
+		expect(byId(actions, 'take_back:q1').suggest).toBe(false);
+	});
+
+	it('an open task → its parent, start, hand over, and close behind a yes that names it', () => {
+		const taskSession = session({
+			ref: 'store-front/main#1',
+			kind: 'task',
+			label: 'store-front#1',
+			workstream: 'store-front/main',
+		});
+		const data = toSessionPaneData(taskSession, overview());
+		const actions = sessionActions(data);
+
+		expect(describeSession(data).title).toBe('Task 1');
+		expect(byId(actions, 'parent')).toMatchObject({
+			tool: TOOL.session,
+			args: { ref: 'store-front/main' },
+			label: 'Go to the main session',
+		});
+		expect(byId(actions, 'start_task').args).toMatchObject({ verb: 'start' });
+		expect(
+			actions.flatMap((each) => (each && /Task 1|store-front/.test(each.label) ? [each.id] : [])),
+		).toEqual([]);
+		expect(byId(actions, 'close_task')).toMatchObject({
+			confirm: 'Close Task 1? Its copy of the repos goes.',
+			destructive: true,
+			args: { verb: 'close', parent: 'store-front/main' },
+		});
+	});
+
+	it('an inactive workstream → activate; a plain session → no dev servers', () => {
+		const chat = session({
+			ref: 'chat/notes',
+			kind: 'chat',
+			label: 'notes',
+			isActive: false,
+			workstream: 'chat/notes',
+		});
+		const actions = sessionActions(toSessionPaneData(chat, overview()));
+
+		expect(ids(actions)).toContain('activate');
+		expect(ids(actions)).not.toContain('servers');
+	});
+
+	it('the loader → the session and the shared lists, read fresh', async () => {
+		const { api } = fakeApi({ ...OVERVIEW_READS, session: main });
+		const data = await sessionView.load({ fields: { ref: 'store-front/main' }, api });
+
+		expect(data.session).toBe(main);
+		expect(data.workstream?.ref).toBe('store-front/main');
+		expect(data.openTasks).toBe(2);
+	});
+
+	it('a ref → the view it opens in', () => {
+		expect(viewOf('store-front/main#1')).toBe(taskView);
+		expect(viewOf('store-front/main')).toBe(sessionView);
+	});
+});
+
+describe('the session pane’s actions, run', () => {
+	const withAsk = (ask: ApiAsk) =>
+		sessionActions(toSessionPaneData({ ...main, asks: [ask] }, overview()));
+
+	it('Allow on a permission → that ask answered once; a click on another ask → refused, nothing sent', async () => {
+		const allow = byId(withAsk(permission), 'allow');
+		const sent = await click(allow, { given: { shown: markShown(permission.id) } });
+		const stale = await click(allow, { given: { shown: markShown('an-older-ask') } });
+
+		expect(sent.acts).toEqual([
+			{
+				method: 'POST',
+				path: `/asks/${permission.id}/answer`,
+				body: { kind: 'permission', decision: 'allow' },
+			},
+		]);
+		expect(stale.result.status).toBe('conflict');
+		expect(stale.acts).toEqual([]);
+	});
+
+	it('Deny said alone → no reason sent; said with one → only the person’s words, never a model’s', async () => {
+		const deny = byId(withAsk(permission), 'deny');
+		const plain = await click(deny, { given: { message: 'Deny.' } });
+		const withReason = await click(deny, { given: { message: 'use pnpm instead' } });
+
+		expect(deny.params?.message).toMatchObject({ type: 'text', verbatim: true });
+		expect(plain.acts[0]?.body).toEqual({ kind: 'permission', decision: 'deny' });
+		expect(withReason.acts[0]?.body).toEqual({
+			kind: 'permission',
+			decision: 'deny',
+			message: 'use pnpm instead',
+		});
+	});
+
+	it('no answer asks again: the sheet is the confirmation', () => {
+		const command = {
+			id: 'co',
+			ref: main.ref,
+			at: 1,
+			kind: 'command',
+			command: 'clear',
+			text: '/clear',
+		} as unknown as ApiAsk;
+
+		for (const id of ['always', 'allow', 'deny']) {
+			expect(byId(withAsk(permission), id).confirm).toBeUndefined();
+		}
+
+		expect(byId(withAsk(command), 'approve').confirm).toBeUndefined();
+		expect(byId(withAsk(command), 'refuse').confirm).toBeUndefined();
+	});
+
+	it('handing a task over asks for a yes first', () => {
+		const taskData = toSessionPaneData(
+			session({ ref: 'store-front/main#1', kind: 'task', workstream: 'store-front/main' }),
+			overview(),
+		);
+
+		expect(byId(sessionActions(taskData), 'hand_task').confirm).toBeTruthy();
+	});
+
+	it('Send now and Take back on queued words → their routes', async () => {
+		const actions = sessionActions(
+			toSessionPaneData({ ...main, queue: [{ id: 'q1', text: 'next', at: 1 }] }, overview()),
+		);
+
+		expect((await click(byId(actions, 'send_now:q1'))).acts[0]?.path).toBe(
+			'/sessions/store-front%2Fmain/queue/q1/send-now',
+		);
+		expect((await click(byId(actions, 'take_back:q1'))).acts[0]?.method).toBe('DELETE');
+	});
+
+	it('words to the session → sent as said', async () => {
+		const send = byId(sessionActions(toSessionPaneData(main, overview())), 'send');
+
+		expect((await click(send, { given: { text: 'run the tests' } })).acts[0]).toEqual({
+			method: 'POST',
+			path: '/sessions/store-front%2Fmain/send',
+			body: { text: 'run the tests' },
+		});
+	});
+
+	it('a two-question ask whose first was answered elsewhere → a click still showing the first is refused', async () => {
+		const ask = {
+			id: 'qq',
+			ref: main.ref,
+			at: 1,
+			kind: 'question',
+			questions: [
+				{ question: 'Which cart?', options: [{ label: 'new' }], multiSelect: false },
+				{ question: 'Ship today?', options: [{ label: 'yes' }], multiSelect: false },
+			],
+			answers: { 'Which cart?': 'new' },
+		} as unknown as ApiAsk;
+		const answer = byId(withAsk(ask), 'answer');
+		const reads = { asks: { asks: [ask] } };
+		const stale = await click(answer, {
+			reads,
+			given: { shown: markShown('qq'), shownQuestion: markShown('Which cart?'), answer: 'old' },
+		});
+		const fresh = await click(answer, {
+			reads,
+			given: { shown: markShown('qq'), shownQuestion: markShown('Ship today?'), answer: 'yes' },
+		});
+
+		expect(stale.result.status).toBe('conflict');
+		expect(stale.acts).toEqual([]);
+		expect(fresh.acts[0]?.body).toEqual({ kind: 'question', answers: { 'Ship today?': 'yes' } });
+	});
+});

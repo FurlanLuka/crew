@@ -24,43 +24,8 @@
 .vo.phone .ph-section + .ph-section {
 	margin-top: 26px;
 }
-.vo.phone .ph-head {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-width: 0;
-	padding: 0 14px 8px;
-}
-.vo.phone .ph-head b {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font: 600 12px var(--mono);
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--label-3);
-}
-.vo.phone .ph-section[data-color] .ph-head b {
-	color: color-mix(in srgb, var(--g) 75%, #fff);
-}
-.vo.phone .ph-head span:last-child {
-	flex: none;
-	margin-left: auto;
-	color: var(--label-3);
-	font-size: 12.5px;
-}
-.vo.phone .ph-head span.alarm {
-	color: var(--crit-text);
-}
-.vo.phone .ph-swatch {
-	flex: none;
-	width: 8px;
-	height: 8px;
-	border-radius: 2px;
-	background: var(--g);
-}
-/* One grouped block per section, as iOS lists are: rows divided by hairlines that start at the
-   text, the group's colour on the tiles. */
+/* One block per section, as iOS lists are: rows divided by hairlines that start at the text; a
+   group's colour on its tiles. */
 .vo.phone .ph-list {
 	overflow: hidden;
 	border-radius: 14px;
@@ -183,4 +148,32 @@
 }
 .vo.phone .ph-home .vo-empty {
 	margin: 0;
+}
+
+/* Each project's heading over its workstreams; a workstream's task counts under its line. */
+.vo.phone .ph-cap {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 8px 6px;
+	font: 600 13px var(--sys);
+	color: var(--label-2);
+}
+.vo.phone .ph-section[data-color] .ph-cap {
+	color: color-mix(in srgb, var(--g) 75%, #fff);
+}
+.vo.phone .ph-swatch {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+	background: var(--g);
+}
+.vo.phone .ph-counts {
+	display: block;
+	font-size: 12px;
+	color: var(--label-3);
+}
+.vo.phone .ph-row.off .ph-title b {
+	color: var(--label-2);
 }

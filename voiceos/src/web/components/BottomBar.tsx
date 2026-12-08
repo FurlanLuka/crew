@@ -1,90 +1,35 @@
-// The voice bar, docked across the bottom: what the session on screen waits on (its question,
-// plan, permission, confirm or a call auto mode blocked), a moment Voice OS asks, the last spoken
-// line, then the mic, the box (its queued messages folded into it) and the listening mode. The
-// mic's logic is use-voice-input.ts.
+// The bar, docked across the bottom: what the session on screen waits on (its question, plan,
+// permission, confirm or a call auto mode blocked), the files waiting for the next words, then the
+// box with its mic.
 import type { Action, ClientMessage, State } from '../../shared/protocol.js';
 import { readLabel } from '../../state/helpers.js';
-import { isListeningMode, type InputMode } from '../listen-mode.js';
-import { readScreenAsk, readScreenDenial } from '../moments.js';
-import type { ListeningMode } from '../../shared/protocol.js';
-import type { KeptDictation } from '../use-connection.js';
-import type { VoiceInput } from '../use-voice-input.js';
+import { readScreenAsk, readScreenDenial } from '../screen-asks.js';
+import type { Dictation } from '../use-dictation.js';
+import type { Draft } from '../use-drafts.js';
 import { useAttachments } from '../use-attachments.js';
 import { AskDock } from './AskDock.js';
 import { AttachmentChips } from './AttachmentChips.js';
 import { DenialSheet } from './DenialSheet.js';
 import { Composer } from './Composer.js';
-import { LastSpokenLine } from './LastSpokenLine.js';
-import { ModeMenu } from './ModeMenu.js';
-import { MomentsRow } from './MomentsRow.js';
-import { VoiceToggle } from './VoiceToggle.js';
 
 interface BottomBarProps {
 	state: State;
-	voice: VoiceInput;
-	// On demand: "Voice OS" was heard; isIgnored: speech without it was just left alone.
-	isAwake: boolean;
-	isIgnored: boolean;
-	keptDictation: KeptDictation | null;
+	dictation: Dictation;
+	box: Draft;
 	send: (message: ClientMessage) => void;
 }
 
-export const MIC_TITLES: Record<InputMode, string> = {
-	push: 'Hold Space or this button to talk',
-	'on-demand':
-		'On demand: always listening, but only what follows “Voice OS” is taken; say “end of turn” to send at once',
-	'hands-free': 'Hands-free: always listening, speak over Voice OS to interrupt it',
-	dictation: 'Dictation: click to start, click again or Send when done',
-	text: 'Text only: no microphone here; type below',
-};
-
-const DISCORD_MODES: InputMode[] = ['on-demand', 'hands-free'];
-
-const DISCORD_TITLES: Record<ListeningMode, string> = {
-	'on-demand': 'Voice via Discord, on demand: only what follows “Voice OS” is taken',
-	'hands-free': 'Voice via Discord, hands-free: every turn is acted on',
-};
-
-const MicIcon = () => (
-	<svg
-		width="16"
-		height="16"
-		viewBox="0 0 16 16"
-		fill="none"
-		stroke="currentColor"
-		strokeWidth="1.5"
-		aria-hidden="true"
-	>
-		<rect x="6" y="2" width="4" height="8" rx="2" />
-		<path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14" />
-	</svg>
-);
-
-export const BottomBar = ({
-	state,
-	voice,
-	isAwake,
-	isIgnored,
-	keptDictation,
-	send,
-}: BottomBarProps) => {
-	const { listenMode, micStatus, isDictating } = voice;
-	// In the Discord voice channel, Discord is the mic: this page shows what is heard and takes typing.
-	const discord = state.discord?.isOwnerIn ? state.discord : null;
-	// Voice off: no mic and no mode, only the way back on; typing goes on.
-	const isVoiceOff = state.voiceOff;
-	const isDictationMode = listenMode === 'dictation';
-	const isListening = isListeningMode(listenMode) && micStatus === 'live';
-	const discordTitle = discord
-		? discord.isHearing
-			? DISCORD_TITLES[discord.mode]
-			: 'Voice via Discord, but not hearing you: pick a mode to try again'
-		: '';
+export const BottomBar = ({ state, dictation, box, send }: BottomBarProps) => {
 	const viewed = state.view.kind === 'session' ? state.sessions[state.view.ref] : undefined;
+	const viewedRef = viewed?.ref ?? null;
 	const attachments = useAttachments({
-		state,
-		sessionRef: viewed?.ref ?? null,
-		send,
+		sessionRef: viewedRef,
+		waiting: viewedRef ? (state.attachments[viewedRef] ?? []) : [],
+		remove: (id) => {
+			if (viewedRef) {
+				send({ type: 'action', action: { type: 'attachment_removed', ref: viewedRef, id } });
+			}
+		},
 	});
 	const ask = readScreenAsk(state);
 	const denial = readScreenDenial(state);
@@ -96,96 +41,15 @@ export const BottomBar = ({
 				<DenialSheet denial={denial} label={readLabel(state, denial.ref)} dispatch={dispatch} />
 			)}
 			{ask && <AskDock ask={ask} label={readLabel(state, ask.ref)} dispatch={dispatch} />}
-			<MomentsRow state={state} dispatch={dispatch} />
-			<LastSpokenLine state={state} />
 			<AttachmentChips attachments={attachments} />
 			<div className="vo-composer">
-				{isVoiceOff ? (
-					<VoiceToggle isOff dispatch={dispatch} className="vo-mic" />
-				) : discord ? (
-					<span
-						className={`vo-mic discord ${discord.isHearing ? '' : 'off'}`}
-						role="img"
-						aria-label={discord.isHearing ? 'Voice via Discord' : 'Voice via Discord, not hearing'}
-						title={discordTitle}
-					>
-						Discord
-					</span>
-				) : (
-					<button
-						type="button"
-						className={`vo-mic mic ${micStatus === 'live' ? 'live' : ''} ${micStatus === 'denied' ? 'off' : ''} ${
-							isDictating ? 'dictating' : ''
-						}`}
-						aria-label={
-							isDictationMode
-								? isDictating
-									? 'Send the dictation'
-									: 'Start dictating'
-								: listenMode === 'push'
-									? 'Hold to talk'
-									: isAwake
-										? 'Listening to you'
-										: 'Listening'
-						}
-						title={MIC_TITLES[listenMode]}
-						onClick={
-							isDictationMode
-								? () =>
-										isDictating
-											? voice.handleTalkStop()
-											: void voice.handleTalkStart({ isDictation: true })
-								: undefined
-						}
-						onPointerDown={isDictationMode ? undefined : () => void voice.handleTalkStart()}
-						onPointerUp={isDictationMode ? undefined : voice.handleTalkStop}
-						onPointerLeave={isDictationMode ? undefined : voice.handleTalkStop}
-					>
-						{micStatus === 'live' ? (
-							<span className="wave live" aria-hidden="true">
-								<i style={{ animationDelay: '0s' }} />
-								<i style={{ animationDelay: '.1s' }} />
-								<i style={{ animationDelay: '.2s' }} />
-							</span>
-						) : (
-							<MicIcon />
-						)}
-					</button>
-				)}
 				<Composer
 					state={state}
-					voice={voice}
-					isAwake={isAwake}
-					isOnDiscord={discord !== null}
-					keptDictation={keptDictation}
+					dictation={dictation}
+					box={box}
 					attachments={attachments}
 					send={send}
 				/>
-				{!discord && !isVoiceOff && (
-					<ModeMenu
-						mode={listenMode}
-						onChoose={voice.chooseMode}
-						isOn={isListening}
-						isAwake={isAwake}
-						isIgnored={isIgnored}
-						isDenied={micStatus === 'denied'}
-						title={MIC_TITLES[listenMode]}
-					/>
-				)}
-				{discord && !isVoiceOff && (
-					<ModeMenu
-						mode={discord.mode}
-						modes={DISCORD_MODES}
-						onChoose={(mode: InputMode) =>
-							isListeningMode(mode) && send({ type: 'discord_listen', mode })
-						}
-						isOn={discord.isHearing}
-						isAwake={false}
-						isIgnored={false}
-						isDenied={!discord.isHearing}
-						title={discordTitle}
-					/>
-				)}
 			</div>
 		</footer>
 	);

@@ -4,7 +4,7 @@ import { Store } from '../state/store.js';
 import { convertHistoryToStream, restoreHistory, type TranscriptMessage } from './history.js';
 import { createMediaHooks } from './media.js';
 import { describeAttached } from './attachments.js';
-import { buildPeerNote, buildWorkNote } from '../shared/peer-note.js';
+import { HAND_NOTE } from '../state/tasks.js';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -118,22 +118,7 @@ describe('convertHistoryToStream', () => {
 			},
 		]));
 
-	it("another session's words, told or allowed as work → restored as theirs, never as the developer's", () =>
-		expect(
-			convertHistoryToStream({
-				messages: [
-					createUserMessage('u1', `${buildPeerNote('checkout')}\n\nthe schema changed`),
-					createUserMessage('u2', `${buildWorkNote('store-front/main')}\n\nrun the staging check`),
-				],
-				ref: 'store-front/main',
-				now: 0,
-			}),
-		).toEqual([
-			{ id: 'h:u1', at, kind: 'user', text: 'the schema changed', from: 'checkout' },
-			{ id: 'h:u2', at, kind: 'user', text: 'run the staging check', from: 'store-front/main' },
-		]));
-
-	it('a message with its spoken line → restored without the tag', () =>
+	it('a message with its spoken line → restored with that line first, without the tag', () =>
 		expect(
 			convertHistoryToStream({
 				messages: [
@@ -144,7 +129,29 @@ describe('convertHistoryToStream', () => {
 				ref: 'store-front/main',
 				now: 0,
 			}),
-		).toEqual([{ id: 'h:a9:0', at, kind: 'text', text: 'All 96.' }]));
+		).toEqual([{ id: 'h:a9:0', at, kind: 'text', text: 'Tests pass.\n\nAll 96.' }]));
+
+	it("a task's hand-over → its From card again, crew's lines kept, the note left out", () =>
+		expect(
+			convertHistoryToStream({
+				messages: [
+					createUserMessage(
+						'u7',
+						`${HAND_NOTE}\n\nTask store-front/main#3 hands its work over: pwd check\nStatus: Done\nBranch task/a1b2c3`,
+					),
+				],
+				ref: 'store-front/main',
+				now: 0,
+			}),
+		).toEqual([
+			{
+				id: 'h:u7',
+				at,
+				kind: 'user',
+				text: 'Task store-front/main#3 hands its work over: pwd check\nStatus: Done\nBranch task/a1b2c3',
+				from: 'task #3',
+			},
+		]));
 
 	it('empty transcript → empty stream', () =>
 		expect(convertHistoryToStream({ messages: [], ref: 'r', now: 0 })).toEqual([]));

@@ -1,0 +1,795 @@
+/* A workstream on screen: the session column and the workstream's sidebar. A task takes one cool
+   tint on its column, its sidebar (a shade deeper, so the session still reads as the front), its
+   marked row. */
+.vo {
+	--tint: #969df8;
+	--tint-fill: rgba(150, 157, 248, 0.14);
+	--task-ground: #0f1220;
+	--task-side: #0c0f1a;
+}
+
+.dot.wait {
+	background: none;
+	box-shadow: none;
+	border: 1.5px dashed var(--label-3);
+}
+
+.ws-cols {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 332px;
+	align-items: stretch;
+	min-height: 100%;
+}
+.ws-col {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto auto minmax(0, 1fr);
+	align-content: start;
+	min-width: 0;
+}
+.ws-col > .vo-stream {
+	grid-row: -2;
+	gap: 6px;
+	padding: 22px 24px;
+}
+.ws-cockpit .vo-head {
+	min-height: 60px;
+	padding-block: 10px;
+}
+.ws-cockpit .vo-head h1 {
+	font-size: 19px;
+	font-weight: 650;
+	letter-spacing: -0.01em;
+}
+.ws-cockpit .vo-head .m {
+	font: 12.5px var(--sys);
+	color: var(--label-3);
+}
+.ws-task-head h1 .id {
+	color: var(--label-3);
+	font-weight: 500;
+	margin-right: 8px;
+}
+.ws-back {
+	height: 28px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 7px;
+	background: var(--tint-fill);
+	color: var(--tint);
+	font: 550 12.5px var(--sys);
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.ws-quiet,
+.ws-hint {
+	margin: 0;
+	font-size: 12.5px;
+	color: var(--label-3);
+}
+
+/* The status block a task opens with. */
+.ws-pin {
+	display: grid;
+	gap: 10px;
+	max-width: 860px;
+	margin-bottom: 14px;
+	padding: 18px 20px;
+	border-radius: 12px;
+	background: rgba(255, 255, 255, 0.035);
+	box-shadow: inset 0 0 0 1px var(--sep);
+	font-size: 14px;
+	color: var(--label);
+}
+.ws-pin p {
+	margin: 0;
+}
+.ws-state {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	font: 600 13.5px var(--sys);
+}
+.ws-state .ws-quiet {
+	margin-left: auto;
+	font-weight: 400;
+}
+.ws-body {
+	color: var(--label-2);
+}
+.ws-body ul {
+	margin: 4px 0 0;
+	padding-left: 18px;
+}
+.ws-facts {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 5px 22px;
+	margin: 2px 0 0;
+	font-size: 13px;
+}
+.ws-facts > div {
+	display: contents;
+}
+.ws-facts dt {
+	color: var(--label-3);
+}
+.ws-facts dd {
+	margin: 0;
+	color: var(--label-2);
+}
+.ws-acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 4px;
+}
+
+/* The sidebar: the workstream's, the same beside its main session and beside every task. */
+.ws-side {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	border-left: 1px solid var(--hair);
+	background: transparent;
+}
+.ws-sec,
+.ws-side .panel {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 16px;
+	border-bottom: 1px solid var(--hair);
+	font-size: 13px;
+}
+.ws-side > :last-child {
+	border-bottom: 0;
+}
+.ws-sec h3,
+.ws-side .panel .lbl {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 22px;
+	margin: 0;
+	font: 500 10.5px var(--mono);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--label-3);
+}
+.ws-ib {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--label-2);
+	font: 400 16px / 1 var(--sys);
+	letter-spacing: 0;
+	cursor: pointer;
+}
+.ws-ib:hover {
+	background: var(--fill);
+}
+.ws-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.ws-tool {
+	display: inline-block;
+	max-width: 100%;
+	height: 28px;
+	padding: 0 10px;
+	overflow: hidden;
+	border: 0;
+	border-radius: 7px;
+	background: var(--fill);
+	color: var(--label);
+	font: 500 13px / 28px var(--sys);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.ws-tool:hover,
+.ws-tool.on {
+	background: rgba(255, 255, 255, 0.16);
+}
+.ws-tool.first {
+	background: none;
+	outline: 1px dashed rgba(255, 255, 255, 0.18);
+	outline-offset: -1px;
+}
+
+/* Where a tool runs, picked on each click: it opens on the last pick. */
+.ws-chooser {
+	display: grid;
+	gap: 4px;
+	padding: 12px;
+	border-radius: 12px;
+	background: var(--elev-2);
+	box-shadow:
+		0 0 0 1px var(--sep),
+		0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.ws-chooser > .ws-quiet {
+	padding: 2px 10px 6px;
+}
+.ws-opt {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 10px;
+	border-radius: 9px;
+	font-size: 13px;
+	cursor: pointer;
+}
+.ws-opt.sel {
+	background: var(--fill);
+}
+.ws-opt input {
+	accent-color: #f2f5f8;
+}
+.ws-opt small {
+	display: block;
+	font-size: 12px;
+	color: var(--label-3);
+}
+.ws-chooser-actions {
+	display: flex;
+	justify-content: space-between;
+	gap: 6px;
+	padding: 8px 2px 0;
+}
+
+/* The main session and the tasks: one row each, its mark, title, number and one line. */
+.ws-main {
+	padding: 8px;
+}
+.ws-tasks {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	gap: 1px;
+	padding: 16px 8px 8px;
+	scrollbar-width: none;
+}
+.ws-tasks h3 {
+	padding: 0 8px;
+	margin-bottom: 6px;
+}
+.ws-pad {
+	padding: 4px 8px;
+}
+.ws-row {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: 8px;
+	width: 100%;
+	padding: 7px 8px;
+	border: 0;
+	border-radius: 9px;
+	background: none;
+	color: var(--label);
+	text-align: left;
+	font: inherit;
+	cursor: pointer;
+}
+button.ws-row:hover {
+	background: rgba(255, 255, 255, 0.04);
+}
+.ws-row.on {
+	background: var(--fill);
+}
+.ws-row .dot {
+	justify-self: center;
+}
+.ws-row .ti {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font: 550 13.5px var(--sys);
+}
+/* The task's number, dim in front of its title: the row's right side is its slot (badge, controls). */
+.ws-row .id {
+	font-weight: 500;
+	color: var(--label-3);
+}
+.ws-row .sub {
+	grid-column: 2 / 4;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+	line-height: 1.35;
+	color: var(--label-3);
+}
+.ws-row.need .sub {
+	color: var(--crit-text);
+}
+.ws-row.closed {
+	cursor: default;
+}
+.ws-row.closed .ti {
+	color: var(--label-2);
+}
+.ws-more {
+	align-self: start;
+	padding: 8px 8px 0 32px;
+	border: 0;
+	background: none;
+	color: var(--label-3);
+	font-size: 12.5px;
+	cursor: pointer;
+}
+.ws-more:hover {
+	color: var(--label-2);
+}
+
+/* A row's running sub-agents: quiet beside the title, never louder than a needs-you row. Absent, the
+   row is exactly as before; present, the row leaves it room. */
+.ws-rowwrap {
+	position: relative;
+}
+.ws-rowwrap > .ws-agents {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+}
+.ws-rowwrap:has(> .ws-agents) > .ws-row {
+	padding-right: 48px;
+}
+.ws-agents {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	height: 20px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--label-3);
+	font: 500 11px / 1 var(--sys);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+.ws-agents:hover,
+.ws-agents[aria-expanded="true"] {
+	background: var(--fill);
+	color: var(--label-2);
+}
+.ws-agents:focus-visible {
+	outline: 1px solid var(--label-3);
+	outline-offset: 1px;
+}
+
+/* A task row's right slot: the agents badge alone at rest; on hover or keyboard focus the row's
+   controls too, left of the badge, which keeps its place. The title's line makes room through the
+   spacer in the row's third column (the status line spans it, so only the title gives way): 24px a
+   control, from --acts on the wrap. The row's height never changes. */
+.ws-rowslot {
+	position: absolute;
+	top: 4px;
+	right: 4px;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 2px;
+}
+.ws-taskwrap:has(.ws-agents) > .ws-row {
+	padding-right: 48px;
+}
+.ws-rowacts {
+	display: none;
+	gap: 2px;
+}
+.ws-taskwrap:is(:hover, :focus-within) .ws-rowacts {
+	display: flex;
+}
+.ws-taskwrap:is(:hover, :focus-within) .ws-rowspace {
+	width: calc(var(--acts, 0) * 24px - 4px);
+}
+.vo.phone .ws-taskwrap .ws-rowspace {
+	width: 0;
+}
+.ws-rowact {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	/* The badge's height: neither moves the other. */
+	height: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--label-2);
+	cursor: pointer;
+}
+.ws-rowact:hover:not(:disabled) {
+	background: var(--fill);
+	color: var(--label);
+}
+.ws-rowact[data-action="close"]:hover:not(:disabled) {
+	color: var(--crit-text);
+}
+.ws-rowact:focus-visible {
+	outline: 1px solid var(--label-3);
+	outline-offset: -1px;
+}
+.ws-rowact:disabled {
+	cursor: default;
+	opacity: 0.45;
+}
+.ws-rowact[aria-busy="true"] {
+	opacity: 1;
+	animation: ws-rowact-busy 1.2s ease-in-out infinite;
+}
+@keyframes ws-rowact-busy {
+	50% {
+		opacity: 0.4;
+	}
+}
+
+/* Close asks under the row, in the row's own width. */
+.ws-rowconfirm {
+	min-width: 0;
+	margin: 2px 8px 6px 32px;
+	border: 0;
+	padding: 8px 10px;
+	border-radius: 9px;
+	background: var(--crit-fill);
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--label-2);
+}
+.ws-rowconfirm p {
+	margin: 0 0 8px;
+}
+.ws-rowconfirm-acts {
+	display: flex;
+	gap: 6px;
+}
+
+/* Their list, under the badge: each opens its transcript. */
+.ws-agentpop {
+	position: fixed;
+	inset: auto;
+	top: var(--pop-y);
+	left: var(--pop-x);
+	width: 300px;
+	max-width: calc(100vw - 16px);
+	max-height: min(420px, 70vh);
+	margin: 0;
+	padding: 6px;
+	overflow-y: auto;
+	border: 0;
+	border-radius: 12px;
+	/* --menu, opaque: a sheet over a stream must not let its lines through. */
+	background: rgb(30, 33, 39);
+	color: var(--label);
+	box-shadow:
+		0 0 0 1px rgba(255, 255, 255, 0.1),
+		0 18px 48px rgba(0, 0, 0, 0.55);
+}
+.ws-agentpop-cap {
+	margin: 0;
+	padding: 6px 8px 8px;
+	font: 500 10.5px var(--mono);
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--label-3);
+}
+.ws-agent {
+	display: grid;
+	gap: 2px;
+	width: 100%;
+	padding: 8px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: inherit;
+	text-align: left;
+	font: inherit;
+	font-size: 12.5px;
+	cursor: pointer;
+}
+.ws-agent:hover,
+.ws-agent:focus-visible {
+	background: var(--fill);
+	outline: 0;
+}
+.ws-agent-top {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.ws-agent-top b {
+	font-weight: 550;
+}
+.ws-agent-top .el {
+	margin-left: auto;
+	color: var(--label-3);
+	font-variant-numeric: tabular-nums;
+}
+.ws-agent-desc,
+.ws-agent-step {
+	padding-left: 16px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--label-2);
+}
+.ws-agent-step {
+	color: var(--label-3);
+	font-family: var(--mono);
+	font-size: 11.5px;
+}
+
+/* Dev servers, agents and asks keep their own rows, drawn as the sidebar's sections. */
+.ws-side .panel .row {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	min-width: 0;
+	font-size: 13px;
+	color: var(--label-2);
+}
+
+/* A task's column and sidebar. */
+.ws-cockpit.is-task .ws-col {
+	background: var(--task-ground);
+	box-shadow: inset 0 1px 0 rgba(150, 157, 248, 0.55);
+}
+.ws-cockpit.is-task .ws-side {
+	background: var(--task-side);
+	border-left-color: rgba(150, 157, 248, 0.16);
+	box-shadow: inset 0 1px 0 rgba(150, 157, 248, 0.3);
+}
+.ws-cockpit.is-task .ws-row.on {
+	background: var(--tint-fill);
+}
+
+/* The New task and New tool sheets. */
+.ws-sheet textarea,
+.ws-sheet select {
+	padding: 11px 14px;
+	border: 0;
+	border-radius: 10px;
+	background: #0b0d10;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+	color: #fff;
+	font: 14.5px / 1.45 var(--sys);
+	resize: vertical;
+}
+.ws-sheet select {
+	height: 44px;
+	padding-block: 0;
+}
+
+/* The 8.0 notice: said once, read and dismissed. */
+.ws-upgrade {
+	display: flex;
+	gap: 16px;
+	align-items: flex-start;
+	margin: 16px 24px 0;
+	padding: 14px 18px;
+	border-radius: 12px;
+	background: var(--tint-fill);
+	box-shadow: inset 0 0 0 1px rgba(150, 157, 248, 0.25);
+}
+.ws-upgrade div {
+	flex: 1;
+	display: grid;
+	gap: 4px;
+}
+.ws-upgrade b {
+	color: #fff;
+	font: 600 14px var(--sys);
+}
+.ws-upgrade p {
+	margin: 0;
+	font-size: 13.5px;
+	color: var(--label-2);
+}
+
+@media (min-width: 861px) {
+	.vo-main.in-session > .ws-cockpit {
+		grid-template-rows: minmax(0, 1fr);
+	}
+	.ws-cockpit > .ws-cols {
+		grid-row: 1 / -1;
+		height: 100%;
+		min-height: 0;
+	}
+	.ws-col {
+		min-height: 0;
+	}
+	.ws-col > .vo-stream {
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	.ws-side {
+		overflow: hidden;
+	}
+}
+
+@media (max-width: 860px) {
+	.ws-cols {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ws-side {
+		border-left: 0;
+		border-top: 1px solid var(--hair);
+	}
+	.ws-col > .vo-stream {
+		padding: 16px;
+	}
+}
+
+.vo-tab .vo-tab-proj {
+	color: var(--label-3);
+	font-weight: 400;
+}
+
+/* Home: every workstream under its project. */
+.vo-home .vo-home-side {
+	max-width: 340px;
+}
+.ws-home-group {
+	display: grid;
+	gap: 8px;
+}
+.ws-home-gh {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	margin-left: 2px;
+}
+.ws-home-gh h2 {
+	margin: 0;
+	font: 650 15px var(--sys);
+}
+.ws-home-gh span {
+	font-size: 12.5px;
+	color: var(--label-3);
+}
+.ws-home-grp {
+	border-radius: 12px;
+	overflow: hidden;
+	box-shadow: inset 0 0 0 1px var(--sep);
+}
+.ws-home-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	border-top: 1px solid var(--sep);
+	padding-right: 16px;
+}
+.ws-home-row:first-child {
+	border-top: 0;
+}
+.ws-home-row.waiting {
+	background: var(--crit-fill);
+}
+.ws-home-open {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	grid-template-columns: 16px minmax(120px, 200px) minmax(0, 1fr) auto;
+	column-gap: 12px;
+	align-items: center;
+	padding: 14px 0 14px 16px;
+	border: 0;
+	background: none;
+	color: var(--label);
+	text-align: left;
+	font: inherit;
+	cursor: pointer;
+}
+.ws-home-row:hover {
+	background: rgba(255, 255, 255, 0.03);
+}
+.ws-home-open b {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+}
+.ws-home-mach {
+	margin-left: 8px;
+	font-weight: 400;
+	font-size: 12px;
+	color: var(--label-3);
+}
+.ws-home-now {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--label-2);
+}
+.ws-home-row.off .ws-home-now,
+.ws-home-row.off b {
+	color: var(--label-3);
+}
+.ws-home-cnt {
+	font-size: 12.5px;
+	color: var(--label-3);
+	white-space: nowrap;
+}
+/* A group's list: its head opens it, its name and ring in the group's colour. */
+.ws-home-ghead {
+	width: 100%;
+	align-items: center;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--label);
+	text-align: left;
+	font: inherit;
+	cursor: pointer;
+}
+.ws-home-ghead h2 {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: color-mix(in srgb, var(--g) 75%, #fff);
+}
+.ws-home-swatch {
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	background: var(--g);
+}
+.ws-home-ghead .ws-home-gopen {
+	flex: none;
+	margin-left: auto;
+	padding: 3px 10px;
+	border-radius: 12px;
+	font-size: 12.5px;
+	color: color-mix(in srgb, var(--g) 70%, #fff);
+	background: color-mix(in srgb, var(--g) 14%, transparent);
+}
+.ws-home-ghead:hover .ws-home-gopen {
+	background: color-mix(in srgb, var(--g) 24%, transparent);
+}
+.ws-home-group[data-color] .ws-home-grp {
+	background: color-mix(in srgb, var(--g) 5%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 32%, transparent);
+}
+.ws-home-group[data-color] .ws-home-row {
+	border-top-color: color-mix(in srgb, var(--g) 16%, transparent);
+}
+.ws-home-side {
+	display: grid;
+	gap: 12px;
+}
+.ws-wait {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--label);
+	text-align: left;
+	font: inherit;
+	cursor: pointer;
+}
+.ws-wait b {
+	font-weight: 600;
+}
+.ws-wait small {
+	display: block;
+	font-size: 12.5px;
+	color: var(--label-3);
+}
