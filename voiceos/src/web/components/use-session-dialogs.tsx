@@ -1,5 +1,6 @@
 // What opens from a session's stream: a sub-agent's transcript from its Agent line, an asked copy's
-// steps from the asker's card. The desktop and the phone draw the same dialogs.
+// steps from the asker's card — and a sub-agent of the workstream's other sessions, from the agents
+// badge on its row. The desktop and the phone draw the same dialogs.
 import { type ReactNode, useState } from 'react';
 import { readSessionLabel } from '../../shared/machines.js';
 import type { PeerRun, Session, State, StreamItem } from '../../shared/protocol.js';
@@ -13,16 +14,24 @@ interface PeerOpen {
 	requestId: string;
 }
 
+interface RunOpen {
+	ref: string;
+	taskId: string;
+}
+
 export interface SessionDialogs {
 	// What clicking a stream item opens, if anything.
 	openFor: (item: StreamItem) => (() => void) | null;
 	peerRunFor: (item: StreamItem) => PeerRun | null;
+	// A running sub-agent's transcript, of this session or another of its workstream.
+	openAgent: (ref: string, taskId: string) => void;
 	dialogs: ReactNode;
 }
 
 export const useSessionDialogs = (session: Session, state: State): SessionDialogs => {
-	const [openTaskId, setOpenTaskId] = useState<string | null>(null);
-	const openRun = session.subagentRuns.find((run) => run.taskId === openTaskId) ?? null;
+	const [openRunOf, setOpenRunOf] = useState<RunOpen | null>(null);
+	const runSession = openRunOf ? state.sessions[openRunOf.ref] : undefined;
+	const openRun = runSession?.subagentRuns.find((run) => run.taskId === openRunOf?.taskId) ?? null;
 	// A copy's steps, kept on the asked session, opened from this session's card when it asked.
 	const [openPeer, setOpenPeer] = useState<PeerOpen | null>(null);
 	const openPeerRun = openPeer
@@ -44,7 +53,7 @@ export const useSessionDialogs = (session: Session, state: State): SessionDialog
 
 		const run = item.kind === 'tool' ? findRunFor(session, item.toolUseId) : null;
 
-		return run ? () => setOpenTaskId(run.taskId) : null;
+		return run ? () => setOpenRunOf({ ref: session.ref, taskId: run.taskId }) : null;
 	};
 
 	const dialogs = (
@@ -56,15 +65,17 @@ export const useSessionDialogs = (session: Session, state: State): SessionDialog
 					onClose={() => setOpenPeer(null)}
 				/>
 			)}
-			{openRun && (
+			{runSession && openRun && (
 				<SubagentDialog
 					run={openRun}
-					isRunning={isRunRunning(session, openRun)}
-					onClose={() => setOpenTaskId(null)}
+					isRunning={isRunRunning(runSession, openRun)}
+					onClose={() => setOpenRunOf(null)}
 				/>
 			)}
 		</>
 	);
 
-	return { openFor, peerRunFor, dialogs };
+	const openAgent = (ref: string, taskId: string) => setOpenRunOf({ ref, taskId });
+
+	return { openFor, peerRunFor, openAgent, dialogs };
 };

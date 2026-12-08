@@ -1,5 +1,5 @@
 // ⋯ on a phone: what the desktop keeps in the workstream's sidebar, full screen — the session's mode,
-// model and context, the tools and a new task, the dev servers, where it runs — then
+// model and context, its running agents, the tools and a new task, the dev servers, where it runs — then
 // rename and deactivate (a task has neither: it belongs to its workstream). Local to this page:
 // opening it moves no other tab.
 import { type KeyboardEvent, useState } from 'react';
@@ -13,6 +13,7 @@ import { ContextMeter } from '../ContextMeter.js';
 import { ModeChip, readModeChipProps } from '../ModeChip.js';
 import { ModelChip, readModelChipProps } from '../ModelChip.js';
 import { RenameSession } from '../RenameSession.js';
+import { AgentsBadge } from '../workstream/AgentsBadge.js';
 import { WorkstreamDevServers } from '../workstream/WorkstreamDevServers.js';
 import { ToolsSection } from '../workstream/ToolsSection.js';
 import { SessionTitle } from './PhoneTopBar.js';
@@ -23,6 +24,7 @@ interface PhoneMoreProps {
 	dispatch: Dispatch;
 	send: (message: ClientMessage) => void;
 	onNewTask: () => void;
+	onOpenAgent: (ref: string, taskId: string) => void;
 	onClose: () => void;
 }
 
@@ -32,6 +34,7 @@ export const PhoneMore = ({
 	dispatch,
 	send,
 	onNewTask,
+	onOpenAgent,
 	onClose,
 }: PhoneMoreProps) => {
 	const [isRenaming, setIsRenaming] = useState(false);
@@ -65,6 +68,7 @@ export const PhoneMore = ({
 						{session.context && (
 							<ContextMeter sessionRef={session.ref} context={session.context} send={send} />
 						)}
+						<AgentsBadge state={state} sessionRef={session.ref} onOpen={onOpenAgent} />
 					</div>
 				</section>
 				{!main.isChat && (

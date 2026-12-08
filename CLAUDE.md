@@ -428,7 +428,10 @@ until it restarts.
   row and sheet under it), `PhoneMore` (⋯: the tools, a new
   task and `WorkstreamDevServers`, shared with `Cockpit`'s sidebar — tools, main session, tasks and
   dev servers, nothing else; a sub-agent opens from its Agent line, an ask's steps from the
-  asker's card), `PhoneBar` (one field: the box in the middle, send for
+  asker's card; the main row and each task row (`#n` dim before its title) carry `AgentsBadge` while
+  that session has sub-agents running: a sibling of the row's button, its list a manual popover
+  (the top layer; a bottom sheet on a phone, also in ⋯'s chips) whose entries open the transcript
+  through `useSessionDialogs().openAgent(ref, taskId)`; `web/agents.ts` is the count and the rows), `PhoneBar` (one field: the box in the middle, send for
   what is typed or the mic to dictate on the right; a dictation shows its live words with Discard
   and Done; no box off a session), `InstallGuide` (a `/phone/` link not standalone: iOS steps or
   Android's install prompt). `phone.css` is scoped under `.vo.phone`. Settings → Your phone

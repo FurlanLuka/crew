@@ -61,3 +61,21 @@ export const MicIcon = () => (
 		<path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14" />
 	</svg>
 );
+
+// A sub-agent: the badge beside a workstream row while its session has some running.
+export const AgentIcon = () => (
+	<svg
+		width="12"
+		height="12"
+		viewBox="0 0 16 16"
+		fill="none"
+		stroke="currentColor"
+		strokeWidth="1.5"
+		strokeLinecap="round"
+		aria-hidden="true"
+	>
+		<rect x="3" y="5" width="10" height="8" rx="2.5" />
+		<path d="M8 2.5V5" />
+		<path d="M6 9h.01M10 9h.01" strokeWidth="2" />
+	</svg>
+);
