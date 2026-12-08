@@ -79,11 +79,14 @@ bar counts what needs you; click it for the list.
 
 ## Speaking and clicking
 
-Press the voice button left of the box and talk. Every button on screen is also something you can
+Voice turns on when the tab opens, so you can just talk. Turn it off with the voice button left of
+the box and this browser remembers that until you turn it on again; leaving the tab turns it off for
+the moment. A browser that won't open the mic without a tap (Safari on an iPhone, or a permission
+you said no to) gets a line saying to tap the mic. Every button on screen is also something you can
 say, and the session server picks the action the button would run, so "show the dev servers",
 "open the checkout task", "go back", "allow" or "approve the plan" do what clicking them does. You
-don't need exact words: say it your way and it matches what is on screen. A line above the box says
-what it heard and what it did.
+don't need exact words: say it your way and it matches what is on screen. A line above the box shows
+your words as they are heard, then what it heard and what it did.
 
 The full list of what the tab understands, with examples, is in
 [Chat and Voice OS commands](voice-os-commands.md#what-you-say-in-the-voice-os-tab).
