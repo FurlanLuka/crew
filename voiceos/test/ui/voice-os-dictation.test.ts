@@ -126,6 +126,24 @@ describe('dictation in the box', () => {
 		await context.close();
 	});
 
+	// Live: the press blurred the box, its commit emptied it until the server answered, and the click
+	// landed on a disabled Send.
+	it('words typed into the box and Send clicked straight away: sent, with no blur first', async () => {
+		const { context, page } = await openDictating(SIGNALS);
+
+		await boxOf(page).fill('fix the cart page');
+		await bigCard(page).getByRole('button', { name: 'Send', exact: true }).click();
+		await waitUntil(() =>
+			sessionOf(SIGNALS).queue.some((queued) => queued.text === 'fix the cart page'),
+		);
+		expect(dictationsSent().slice(-2)).toEqual([
+			{ type: 'dictation', op: 'set', text: 'fix the cart page' },
+			{ type: 'dictation', op: 'send' },
+		]);
+		expect(await boxOf(page).evaluate((box) => box === document.activeElement)).toBe(true);
+		await context.close();
+	});
+
 	it('Escape drops it, and so does Cancel: nothing is sent, the box is plain again', async () => {
 		const { context, page, sessionId } = await openDictating(SIGNALS);
 
@@ -302,6 +320,17 @@ describe('dictation on a phone', () => {
 		);
 		await waitForValue(page, '');
 		expect(await boxOf(page).getAttribute('placeholder')).toBe('Message, or tap the mic');
+		await context.close();
+	});
+
+	it('words typed into the box and Send tapped: sent', async () => {
+		const { context, page } = await openDictating(SIGNALS, { width: 390, height: 844 });
+
+		await boxOf(page).fill('ship the fix');
+		await bigCard(page).getByRole('button', { name: 'Send', exact: true }).click();
+		await waitUntil(() =>
+			sessionOf(SIGNALS).queue.some((queued) => queued.text === 'ship the fix'),
+		);
 		await context.close();
 	});
 });
