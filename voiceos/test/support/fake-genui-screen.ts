@@ -220,7 +220,7 @@ const captureOf = (screen: Screen): Capture | null => {
 };
 
 export type DictationStep =
-	| { kind: 'append'; piece: string }
+	| { kind: 'append' | 'append_send'; piece: string }
 	| { kind: 'send' | 'cancel' | 'undo' | 'ignore' };
 
 // The commands, each only as the whole utterance: "send me the logs" is text.
@@ -250,10 +250,53 @@ export const dictationStep = (dictation: Dictation, heard: string): DictationSte
 		}
 	}
 
+	// "…, send": the words before it go in, then it sends.
+	const before = beforeTrailingSend(piece);
+	const kept = before ?? piece;
 	// A piece that does not fit whole is left out whole.
 	const room = MAX_DICTATION_CHARS - textOf(dictation).length - (dictation.pieces.length ? 1 : 0);
 
-	return piece.length > room ? { kind: 'ignore' } : { kind: 'append', piece };
+	if (kept.length > room) {
+		return before === null ? { kind: 'ignore' } : { kind: 'send' };
+	}
+
+	return before === null ? { kind: 'append', piece } : { kind: 'append_send', piece: kept };
+};
+
+// "Send" closing an utterance, set apart by a comma or a full stop: the words before it, a full stop
+// kept, a comma not. "Tell me which logs to send" is text (null).
+export const beforeTrailingSend = (piece: string): string | null => {
+	const found = /^(.*\S)\s*([,.])\s*send(?:\s+it)?[\s.!]*$/i.exec(piece);
+
+	if (!found?.[1]) {
+		return null;
+	}
+
+	return found[2] === '.' ? `${found[1]}.` : found[1];
+};
+
+// The action the active pane dictates into when nothing else is meant: its first dictated one
+// (0.3.1 dictation by default). None while a confirmation waits.
+export const defaultDictationOf = ({
+	groups,
+	active,
+	pending,
+}: Pick<Screen, 'groups' | 'active' | 'pending'>): {
+	pane: Pane;
+	action: ActionSpec;
+	field: string;
+} | null => {
+	const pane = pending ? undefined : groups[0]?.panes.find((each) => each.id === active);
+
+	for (const action of pane?.result.actions ?? []) {
+		const field = dictatedParamOf(action);
+
+		if (pane && field) {
+			return { pane, action, field };
+		}
+	}
+
+	return null;
 };
 
 // The box edited by hand: one piece from then on.
@@ -351,6 +394,24 @@ const toWords = (text: string): Set<string> =>
 			.split(' ')
 			.filter((word) => word.length > 2 && !['the', 'and', 'for', 'show', 'open'].includes(word)),
 	);
+
+// A command clearly meant, as the real server's confidence threshold has it: here, two or more words
+// shared with its label, and no other label sharing as many.
+export const pickClearly = <T extends { action: ActionSpec }>(
+	text: string,
+	candidates: T[],
+): T | null => {
+	const asked = toWords(text);
+	const scored = candidates
+		.map((candidate) => ({
+			candidate,
+			score: [...toWords(candidate.action.label)].filter((word) => asked.has(word)).length,
+		}))
+		.sort((a, b) => b.score - a.score);
+	const [best, next] = scored;
+
+	return best && best.score >= 2 && (!next || next.score < best.score) ? best.candidate : null;
+};
 
 // The fake Jev: the action whose label shares the most words with the request.
 export const pickByWords = <T extends { action: ActionSpec }>(
