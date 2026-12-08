@@ -117,11 +117,13 @@ describe('phone', () => {
 			});
 
 		expect(await isOnTop()).toBe(true);
-		await voice.click();
+		// On by itself as the tab opened: off, then on again.
 		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
-		expect(await page.getByRole('dialog', { name: 'Dev servers' }).isVisible()).toBe(true);
 		await voice.click();
 		await bigCard(page).locator('.os-voice[data-voice="off"]').waitFor({ timeout: 5000 });
+		expect(await page.getByRole('dialog', { name: 'Dev servers' }).isVisible()).toBe(true);
+		await voice.click();
+		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
 		await context.close();
 	});
 });

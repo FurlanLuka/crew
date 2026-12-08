@@ -355,19 +355,24 @@ describe('words and voice', () => {
 		await context.close();
 	});
 
-	it('the voice button turns voice on and off through the session server', async () => {
+	it('the voice button turns voice off and on through the session server', async () => {
+		// This describe's server heard the tabs before this one.
+		const before = h.genui.received.length;
 		const { context, page } = await open(`/os/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		const voice = bigCard(page).locator('.os-composer .os-voice');
 
-		await voice.click();
+		// On by itself as the tab opened.
 		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
 		await voice.click();
 		await bigCard(page).locator('.os-voice[data-voice="off"]').waitFor({ timeout: 5000 });
-		expect(h.genui.received.filter((message) => message.type === 'voice')).toEqual([
+		await voice.click();
+		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
+		expect(h.genui.received.slice(before).filter((message) => message.type === 'voice')).toEqual([
 			{ type: 'voice', on: true },
 			{ type: 'voice', on: false },
+			{ type: 'voice', on: true },
 		]);
 		await context.close();
 	});

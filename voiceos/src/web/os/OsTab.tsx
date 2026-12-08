@@ -31,6 +31,7 @@ import { TOOL } from '../../shared/genui-tools.js';
 import { openingOf } from './tools/opening.js';
 import { ROOT } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
+import { useAutoVoice } from './use-auto-voice.js';
 import { useGenuiConfig } from './use-genui-config.js';
 import { useRootChip } from './use-root-chip.js';
 import { OsClientContext, useStreamStatus, useOsClient } from './use-os.js';
@@ -225,6 +226,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const side = centre?.panes[1];
 	const hasStarted = useRef(false);
 	const roots = useRootChip();
+	const blockedVoice = useAutoVoice();
 
 	// A fresh workspace opens where it starts: the address, else the oldest thing that needs you. A
 	// kept one opens on the address when it names another screen than the one in play.
@@ -380,10 +382,20 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 				)}
 			</header>
 			<ConnectionLine connection={connection} notice={notice} isSlow={isSlow} />
-			{voice.status === 'error' && (
-				<div className="os-conn crit" role="alert">
-					<span className="dot needs" /> {voice.message || 'Voice could not start.'}
+			{blockedVoice ? (
+				// Voice that started by itself and never got the mic: a tap is what the browser waits for.
+				<div className="os-conn crit os-voice-hint" role="alert">
+					<span className="dot needs" /> <strong>Tap the mic to start voice</strong>
+					{(blockedVoice.message || voice.message) && (
+						<span className="c-dim">{blockedVoice.message || voice.message}</span>
+					)}
 				</div>
+			) : (
+				voice.status === 'error' && (
+					<div className="os-conn crit" role="alert">
+						<span className="dot needs" /> {voice.message || 'Voice could not start.'}
+					</div>
+				)
 			)}
 			{pendingLabel && (
 				<div

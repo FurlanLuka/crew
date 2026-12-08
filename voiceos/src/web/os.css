@@ -74,6 +74,11 @@
 	background: var(--crit-fill);
 	color: var(--crit-text);
 }
+/* Voice that started by itself and never got the mic: the reason, quieter than the hint. */
+.os-voice-hint .c-dim {
+	color: inherit;
+	opacity: 0.75;
+}
 .os-offline {
 	margin: 0;
 	padding: 8px 22px;

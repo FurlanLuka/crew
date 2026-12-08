@@ -102,6 +102,10 @@ export const open = async (
 	return { context, page, sockets };
 };
 
+// Voice turned off in this browser before: the tab opens with it off (auto-voice.ts).
+export const withVoiceOff = (page: Page) =>
+	page.evaluate(() => localStorage.setItem('voiceos.os.voice', 'off'));
+
 export const watchPageErrors = (page: Page) =>
 	page.on('pageerror', (error) => pageErrors.push(error.message));
 

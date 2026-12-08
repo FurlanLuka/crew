@@ -14,6 +14,7 @@ import {
 	useFreshServer,
 	waitForTitle,
 	waitUntil,
+	withVoiceOff,
 } from './voice-os-harness.js';
 
 setDefaultTimeout(20_000);
@@ -35,9 +36,16 @@ const waitForValue = (page: Page, value: string) =>
 
 const dictationsSent = () => h.genui.received.filter((message) => message.type === 'dictation');
 
-// The tab at a session, its mic tapped: the box is the dictation's field.
-const openDictating = async (ref: string, viewport?: { width: number; height: number }) => {
-	const tab = await open(`/os/session/${ref}`, viewport);
+// The tab at a session, its mic tapped: the box is the dictation's field. isVoiceOff: voice was
+// turned off in this browser before, so the tab does not start it.
+const openDictating = async (
+	ref: string,
+	viewport?: { width: number; height: number },
+	isVoiceOff = false,
+) => {
+	const tab = await open(`/os/session/${ref}`, viewport, h.server, (page) =>
+		isVoiceOff ? withVoiceOff(page) : Promise.resolve(),
+	);
 
 	await waitForTitle(tab.page, ref === FRONT ? FRONT : 'signals');
 	const sessionId = await sessionIdOf(tab.page);
@@ -165,8 +173,25 @@ describe('dictation in the box', () => {
 		await context.close();
 	});
 
+	it('voice on by itself stays on when the dictation ends: the mic restores what it found', async () => {
+		const tab = await open(`/os/session/${SIGNALS}`);
+
+		await waitForTitle(tab.page, 'signals');
+		await bigCard(tab.page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
+		await micOf(tab.page).click();
+		await bigCard(tab.page).locator('.os-dictation').waitFor({ timeout: 5000 });
+		await bigCard(tab.page).getByRole('button', { name: 'Cancel', exact: true }).click();
+		await bigCard(tab.page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
+		await Bun.sleep(300);
+		expect(await bigCard(tab.page).locator('.os-voice').getAttribute('data-voice')).toBe('on');
+		expect(h.genui.received.filter((message) => message.type === 'voice')).toEqual([
+			{ type: 'voice', on: true },
+		]);
+		await tab.context.close();
+	});
+
 	it('voice the mic turned on goes off with the dictation; the cards beside wait while it runs', async () => {
-		const { context, page } = await openDictating(SIGNALS);
+		const { context, page } = await openDictating(SIGNALS, undefined, true);
 
 		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
 		// Opened beside, a card would take the dictation's place and drop its words.

@@ -1,6 +1,7 @@
 // Voice for the whole tab: generative-ui listens and speaks, and what is said takes the same path as
-// a click. Off by default; the browser asks for the microphone the first time it is turned on.
+// a click. On as the tab opens (use-auto-voice.ts) unless turned off here, which this browser keeps.
 import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
+import { chooseVoice } from './auto-voice.js';
 
 const LABELS = {
 	off: 'Talk to Voice OS',
@@ -24,7 +25,10 @@ export const VoiceButton = () => {
 			aria-label="Talk"
 			title={voice.status === 'error' ? voice.message : LABELS[voice.status]}
 			disabled={connection !== 'open'}
-			onClick={() => client.setVoice(!isOn)}
+			onClick={() => {
+				chooseVoice(!isOn);
+				client.setVoice(!isOn);
+			}}
 		>
 			{voice.status === 'on' ? (
 				<span className="os-wave" aria-hidden="true">
