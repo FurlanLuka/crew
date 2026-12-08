@@ -5,6 +5,9 @@ import type { Capture } from '@furlanluka/gen-ui-workspace/protocol';
 // The session pane's send action: its dictated text is the message (session-tools.tsx).
 export const SEND_ACTION = 'send';
 
+// The send action's label: the mic says it to open the dictation (OsComposer.tsx), so both read it here.
+export const sendActionLabel = (title: string): string => `Send a message to ${title}`;
+
 interface PlaceholderParams {
 	title: string;
 	isPhone: boolean;
