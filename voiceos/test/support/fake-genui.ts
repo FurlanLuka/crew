@@ -119,8 +119,6 @@ export interface FakeGenuiSwitches {
 	allowedOrigins: string[] | null;
 	// How long a tool run waits for the browser.
 	toolTimeoutMs: number;
-	// A request in words picks nothing, as a model that missed it would.
-	missesSay: boolean;
 }
 
 export interface FakeGenui {
@@ -176,7 +174,6 @@ export const startFakeGenui = ({
 		voiceFails: null,
 		allowedOrigins: null,
 		toolTimeoutMs: RUN_TOOL_TIMEOUT_MS,
-		missesSay: false,
 	};
 	let createsAsked = 0;
 
@@ -700,13 +697,6 @@ export const startFakeGenui = ({
 			}
 			case 'say':
 				said.push(message.text);
-
-				if (switches.missesSay) {
-					reply(session, message.text, "I can't do that here.", 'typed');
-
-					return;
-				}
-
 				await request(session, message.text, 'typed');
 
 				return;

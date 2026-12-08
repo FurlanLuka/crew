@@ -59,64 +59,21 @@ const openDictating = async (
 describe('dictation in the box', () => {
 	useFreshServer('test');
 
-	it("the mic opens the field by saying the send action's own label (gen-ui#2 workaround): no click, its label above the box, the mic pressed, voice on", async () => {
+	it('the mic opens the field: the send action run with no words, its label above the box, the mic pressed, voice on', async () => {
 		const { context, page, sessionId } = await openDictating(SIGNALS);
 
+		expect(h.genui.received).toContainEqual(
+			expect.objectContaining({ type: 'run_action', actionId: 'send' }),
+		);
 		expect(h.genui.dictationOf(sessionId)).toMatchObject({ actionId: 'send', field: 'text' });
-		const label = bigCard(page).locator('.os-dictation-label', { hasText: 'Send a message to' });
-
-		await label.waitFor({ timeout: 5000 });
-		expect(h.genui.said).toEqual([(await label.textContent()) ?? '']);
-		expect(h.genui.received).toContainEqual({
-			type: 'say',
-			text: (await label.textContent()) ?? '',
-			source: 'click',
-		});
-		expect(h.genui.received.some((message) => message.type === 'run_action')).toBe(false);
+		await bigCard(page)
+			.locator('.os-dictation-label', { hasText: 'Send a message to' })
+			.waitFor({ timeout: 5000 });
 		expect(await micOf(page).getAttribute('aria-pressed')).toBe('true');
 		expect(await boxOf(page).getAttribute('placeholder')).toBe(
 			'Just talk. Everything you say goes in here.',
 		);
 		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
-		await context.close();
-	});
-
-	it('a spoken request that opens nothing falls back to the click after 3 s, and spoken words then land', async () => {
-		h.genui.switches.missesSay = true;
-
-		try {
-			const tab = await open(`/os/session/${SIGNALS}`);
-
-			await waitForTitle(tab.page, 'signals');
-			const sessionId = await sessionIdOf(tab.page);
-			const startedAt = Date.now();
-
-			await micOf(tab.page).click();
-			await bigCard(tab.page).locator('.os-dictation').waitFor({ timeout: 8000 });
-			expect(Date.now() - startedAt).toBeGreaterThanOrEqual(2500);
-			expect(h.genui.said).toEqual([expect.stringMatching(/^Send a message to /)]);
-			expect(h.genui.received).toContainEqual(
-				expect.objectContaining({ type: 'run_action', actionId: 'send' }),
-			);
-
-			await h.genui.speak(sessionId, 'Check the retry budget.');
-			await waitForValue(tab.page, 'Check the retry budget.');
-			await h.genui.speak(sessionId, 'Send.');
-			await waitUntil(() =>
-				sessionOf(SIGNALS).queue.some((queued) => queued.text === 'Check the retry budget.'),
-			);
-			await tab.context.close();
-		} finally {
-			h.genui.switches.missesSay = false;
-		}
-	});
-
-	it('opened through the spoken request, nothing clicks after 3 s: one dictation, no run_action', async () => {
-		const { context, page } = await openDictating(SIGNALS);
-
-		await page.waitForTimeout(3500);
-		expect(h.genui.received.some((message) => message.type === 'run_action')).toBe(false);
-		expect(await bigCard(page).locator('.os-dictation').count()).toBe(1);
 		await context.close();
 	});
 
