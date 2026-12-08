@@ -35,7 +35,6 @@ import {
 	type Dictation,
 	dictatedActionOf,
 	defaultDictationOf,
-	isLabelAlone,
 	dictatedWordsOf,
 	dictationStep,
 	type Group,
@@ -597,11 +596,11 @@ export const startFakeGenui = ({
 		const target =
 			source === 'transcript' && session.isVoiceOn ? defaultDictationOf(session) : null;
 
-		// "Message signals: run the tests" still picks the action with its words, as a request, and so
-		// does its label said alone ("input"), which opens the field empty.
+		// "Message signals: run the tests" still picks the action with its words, as a request. Its
+		// label said alone ("input") is dictated whole, as on the real server: the box drops the word.
 		const isOwnRequest =
 			target !== null &&
-			(dictatedWordsOf(heard) !== '' || isLabelAlone(heard, target.action)) &&
+			dictatedWordsOf(heard) !== '' &&
 			pickByWords(heard, candidates(session))?.action.id === target.action.id;
 
 		if (

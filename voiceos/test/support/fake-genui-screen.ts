@@ -413,23 +413,6 @@ export const pickClearly = <T extends { action: ActionSpec }>(
 	return best && best.score >= 2 && (!next || next.score < best.score) ? best.candidate : null;
 };
 
-// Words that say an action's label and nothing more: "input", "Input.".
-export const isLabelAlone = (text: string, action: ActionSpec): boolean => {
-	const said = text
-		.toLowerCase()
-		.replace(/[^a-z0-9 ]+/g, ' ')
-		.trim();
-
-	return (
-		said !== '' &&
-		said ===
-			action.label
-				.toLowerCase()
-				.replace(/[^a-z0-9 ]+/g, ' ')
-				.trim()
-	);
-};
-
 // The fake Jev: the action whose label shares the most words with the request.
 export const pickByWords = <T extends { action: ActionSpec }>(
 	text: string,

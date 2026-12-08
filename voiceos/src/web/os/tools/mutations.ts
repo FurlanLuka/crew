@@ -17,7 +17,7 @@ import {
 	taskRequest,
 	toolRunRequest,
 } from '../adapt.js';
-import { noteSent } from '../composer.js';
+import { noteSent, withoutStartWord } from '../composer.js';
 import { defineMutation } from './kit.js';
 import { TOOL } from '../../../shared/genui-tools.js';
 
@@ -40,7 +40,9 @@ export const sendWords = defineMutation({
 	name: 'send-words',
 	fields: z.object({ ref, label: z.string(), text: z.string().min(1) }),
 	run: async ({ fields, api }) => {
-		const result = await run(api, sendRequest(fields.ref, fields.text));
+		// A send that beat the box's own clean-up still never carries the word that started it.
+		const text = withoutStartWord(fields.text) || fields.text;
+		const result = await run(api, sendRequest(fields.ref, text));
 
 		if (result.ok) {
 			noteSent(fields.ref);

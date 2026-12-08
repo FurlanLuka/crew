@@ -133,6 +133,11 @@ export const SEND_LABEL = 'Input';
 
 const ONLY_ASKED = (what: string) => `only when asked to ${what}, never for words about it`;
 
+// A card's hint names the request that opens it: "the tools we saved" or "check the tools" is talk
+// about them, said to the session.
+const CARD_HINT = (card: string) =>
+	`only a request naming the ${card} card, e.g. “open the ${card.toLowerCase()} card”; a sentence that mentions ${card.toLowerCase()} is a message to the session`;
+
 export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 	const { session, task, parent } = data;
 	const ref = session.ref;
@@ -152,7 +157,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			hasServers(data) &&
 			action('servers', 'Open the Dev servers card', devServers.with({ workstream }), {
 				placement: 'beside',
-				hint: ONLY_ASKED('open or show the dev servers card'),
+				hint: CARD_HINT('Dev servers'),
 			}),
 		cards &&
 			action(
@@ -161,13 +166,13 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				workstreamTasks.with({ workstream }),
 				{
 					placement: 'beside',
-					hint: ONLY_ASKED("open or show this workstream's tasks card"),
+					hint: CARD_HINT('Tasks'),
 				},
 			),
 		cards &&
 			action('tools', 'Open the Tools card', toolsView.with({ workstream }), {
 				placement: 'beside',
-				hint: ONLY_ASKED('open or show the saved tools card'),
+				hint: CARD_HINT('Tools'),
 			}),
 		needsAction(),
 		cards &&

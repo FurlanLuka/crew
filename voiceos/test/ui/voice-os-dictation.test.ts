@@ -401,7 +401,7 @@ describe('dictation by default (generative-ui 0.3.1)', () => {
 		await context.close();
 	});
 
-	it('"input" opens an empty box the voice way; the rambling after it is text until "send"', async () => {
+	it('"input" opens the box the voice way, the word itself left out; the rambling after it is text until "send"', async () => {
 		const { context, page, sessionId } = await openListening();
 
 		await h.genui.speak(sessionId, 'input');
@@ -409,7 +409,8 @@ describe('dictation by default (generative-ui 0.3.1)', () => {
 		await bigCard(page)
 			.locator('.os-dictation-label', { hasText: 'Send a message to' })
 			.waitFor({ timeout: 5000 });
-		expect(h.genui.dictationOf(sessionId)).toMatchObject({ actionId: 'send', pieces: [] });
+		await waitUntil(() => h.genui.dictationOf(sessionId)?.pieces.length === 0);
+		expect(await textOfBox(page)).toBe('');
 
 		await h.genui.speak(sessionId, 'the dev server keeps dying when the tests time out');
 		await h.genui.speak(sessionId, 'and the backfill late events task should log it');

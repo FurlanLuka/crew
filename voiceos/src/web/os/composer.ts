@@ -43,6 +43,14 @@ export const placeholderOf = ({
 	return `Message ${title} · Enter sends${canDictate ? ' · the mic dictates word for word' : ''}`;
 };
 
+// "Input." said to start a message: gen-ui 0.3.1 dictates the words that picked the send action,
+// that word included, so the box drops it. Only the word alone or set apart by punctuation: "input
+// validation fails" is a message.
+const START_WORD = /^\s*input(?:[.!,:;]+\s*|\s*$)/i;
+
+export const withoutStartWord = (text: string): string | null =>
+	START_WORD.test(text) ? text.replace(START_WORD, '').trim() : null;
+
 // A dictation belongs to one pane's action: another pane's, or another action's, is not this box's.
 export const isDictatingHere = (capture: Capture | null | undefined, paneId: string): boolean =>
 	capture?.paneId === paneId && capture.actionId === SEND_ACTION;

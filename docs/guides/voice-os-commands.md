@@ -119,7 +119,8 @@ session's turn", "Allow the command", "Approve the plan", and none of them carri
 a task's or a server's name. Talking about the dev server or the checkout task is not asking to
 open anything, so it does not open a card.
 
-**Dictation.** Say "input", or tap the mic in the box, to start a message: everything you say then
+**Dictation.** Say "input", or tap the mic in the box, to start a message ("input" itself stays out
+of it): everything you say then
 lands in the box word for word, across pauses, and no action is picked from it, until you say
 "send". While voice is on the box says so: "Say “input” to start a message · “send” to send". For
 now the session server also starts a message by itself when what you say is clearly no command, so

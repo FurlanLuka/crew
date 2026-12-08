@@ -81,6 +81,16 @@ describe('the mutations', () => {
 		]);
 	});
 
+	it('"Input." the dictation started with → never sent', async () => {
+		const { acts } = runOf(
+			sendWords,
+			{ ref: 'a/main', label: 'A', text: 'Input. Fix the cart.' },
+			{ ok: true, isQueued: false },
+		);
+
+		expect(acts[0]?.body).toEqual({ text: 'Fix the cart.' });
+	});
+
 	it('words the session took → the box told they went; refused → not told', async () => {
 		const heard: string[] = [];
 		const stop = onSent((ref) => heard.push(ref));

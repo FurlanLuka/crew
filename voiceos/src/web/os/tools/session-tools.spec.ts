@@ -105,7 +105,8 @@ describe('the session view', () => {
 
 		expect(actions.filter((each) => /store-front/.test(each.label))).toEqual([]);
 		expect(byId(actions, 'interrupt').label).toBe("Stop the session's turn");
-		expect(byId(actions, 'tools').hint).toMatch(/^only when asked to/);
+		expect(byId(actions, 'tools').hint).toMatch(/^only a request naming the Tools card/);
+		expect(byId(actions, 'interrupt').hint).toMatch(/^only when asked to/);
 	});
 
 	it('a permission ask → allow, always and deny, each the answer by its id', () => {
@@ -185,9 +186,7 @@ describe('the session view', () => {
 		});
 		expect(byId(actions, 'start_task').args).toMatchObject({ verb: 'start' });
 		expect(
-			actions
-				.filter((each) => each && /Task 1|store-front/.test(each.label))
-				.map((each) => each?.id),
+			actions.flatMap((each) => (each && /Task 1|store-front/.test(each.label) ? [each.id] : [])),
 		).toEqual([]);
 		expect(byId(actions, 'close_task')).toMatchObject({
 			confirm: 'Close Task 1? Its copy of the repos goes.',

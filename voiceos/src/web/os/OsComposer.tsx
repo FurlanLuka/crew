@@ -27,6 +27,7 @@ import {
 	onSent,
 	placeholderOf,
 	SEND_ACTION,
+	withoutStartWord,
 	takenAfter,
 } from './composer.js';
 import { useOsActions, usePane } from './os-context.js';
@@ -117,6 +118,15 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 			setEnded({ typed });
 		}
 	}, [isDictating]);
+
+	// "Input." opened the dictation and landed in it (withoutStartWord): the box starts after it.
+	useEffect(() => {
+		const rest = dictation ? withoutStartWord(dictation.capture.text) : null;
+
+		if (rest !== null) {
+			genui.setDictation(rest);
+		}
+	}, [dictation?.capture.text]);
 
 	// The send action's word that the words went: the dictation's, whether it ends before or after.
 	useEffect(
