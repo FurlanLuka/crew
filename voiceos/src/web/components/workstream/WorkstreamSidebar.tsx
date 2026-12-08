@@ -6,6 +6,7 @@ import { describeSessionBadge } from '../../derive.js';
 import type { Dispatch } from '../../types.js';
 import { useNow } from '../../use-now.js';
 import { describeMainRow } from '../../workstream.js';
+import { AgentsBadge } from './AgentsBadge.js';
 import { ToolsSection } from './ToolsSection.js';
 import { TasksSection } from './TasksSection.js';
 
@@ -17,6 +18,8 @@ interface WorkstreamSidebarProps {
 	current: string;
 	dispatch: Dispatch;
 	onNewTask: () => void;
+	// A running sub-agent's transcript, from a row's agents badge.
+	onOpenAgent: (ref: string, taskId: string) => void;
 	// The dev servers, drawn last.
 	children?: ReactNode;
 }
@@ -27,6 +30,7 @@ export const WorkstreamSidebar = ({
 	current,
 	dispatch,
 	onNewTask,
+	onOpenAgent,
 	children,
 }: WorkstreamSidebarProps) => {
 	const now = useNow();
@@ -37,20 +41,23 @@ export const WorkstreamSidebar = ({
 		<aside className="ws-side vo-panels" aria-label="Workstream">
 			<ToolsSection tools={state.tools} workstream={main.ref} dispatch={dispatch} />
 			<section className="ws-sec ws-main">
-				<button
-					type="button"
-					className={`ws-row ${isMainOn ? 'on' : ''} ${badge.isAlarm ? 'need' : ''}`}
-					data-ref={main.ref}
-					aria-current={isMainOn}
-					onClick={() =>
-						dispatch({ type: 'switch_view', view: { kind: 'session', ref: main.ref } })
-					}
-				>
-					<i className={`dot ${badge.dot}`} />
-					<span className="ti">Main session</span>
-					<span />
-					<span className="sub">{describeMainRow(state, main, badge)}</span>
-				</button>
+				<div className="ws-rowwrap">
+					<button
+						type="button"
+						className={`ws-row ${isMainOn ? 'on' : ''} ${badge.isAlarm ? 'need' : ''}`}
+						data-ref={main.ref}
+						aria-current={isMainOn}
+						onClick={() =>
+							dispatch({ type: 'switch_view', view: { kind: 'session', ref: main.ref } })
+						}
+					>
+						<i className={`dot ${badge.dot}`} />
+						<span className="ti">Main session</span>
+						<span />
+						<span className="sub">{describeMainRow(state, main, badge)}</span>
+					</button>
+					<AgentsBadge state={state} sessionRef={main.ref} onOpen={onOpenAgent} />
+				</div>
 			</section>
 			<TasksSection
 				state={state}
@@ -59,6 +66,7 @@ export const WorkstreamSidebar = ({
 				dispatch={dispatch}
 				now={now}
 				onNewTask={onNewTask}
+				onOpenAgent={onOpenAgent}
 			/>
 			{children}
 		</aside>

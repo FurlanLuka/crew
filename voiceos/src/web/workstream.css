@@ -297,8 +297,9 @@ button.ws-row:hover {
 	white-space: nowrap;
 	font: 550 13.5px var(--sys);
 }
+/* The task's number, dim in front of its title: the row's right side is the agents badge's. */
 .ws-row .id {
-	font-size: 11.5px;
+	font-weight: 500;
 	color: var(--label-3);
 }
 .ws-row .sub {
@@ -330,6 +331,118 @@ button.ws-row:hover {
 }
 .ws-more:hover {
 	color: var(--label-2);
+}
+
+/* A row's running sub-agents: quiet beside the title, never louder than a needs-you row. Absent, the
+   row is exactly as before; present, the row leaves it room. */
+.ws-rowwrap {
+	position: relative;
+}
+.ws-rowwrap > .ws-agents {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+}
+.ws-rowwrap:has(> .ws-agents) > .ws-row {
+	padding-right: 48px;
+}
+.ws-agents {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	height: 20px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--label-3);
+	font: 500 11px / 1 var(--sys);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+.ws-agents:hover,
+.ws-agents[aria-expanded="true"] {
+	background: var(--fill);
+	color: var(--label-2);
+}
+.ws-agents:focus-visible {
+	outline: 1px solid var(--label-3);
+	outline-offset: 1px;
+}
+
+/* Their list, under the badge: each opens its transcript. */
+.ws-agentpop {
+	position: fixed;
+	inset: auto;
+	top: var(--pop-y);
+	left: var(--pop-x);
+	width: 300px;
+	max-width: calc(100vw - 16px);
+	max-height: min(420px, 70vh);
+	margin: 0;
+	padding: 6px;
+	overflow-y: auto;
+	border: 0;
+	border-radius: 12px;
+	/* --menu, opaque: a sheet over a stream must not let its lines through. */
+	background: rgb(30, 33, 39);
+	color: var(--label);
+	box-shadow:
+		0 0 0 1px rgba(255, 255, 255, 0.1),
+		0 18px 48px rgba(0, 0, 0, 0.55);
+}
+.ws-agentpop-cap {
+	margin: 0;
+	padding: 6px 8px 8px;
+	font: 500 10.5px var(--mono);
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--label-3);
+}
+.ws-agent {
+	display: grid;
+	gap: 2px;
+	width: 100%;
+	padding: 8px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: inherit;
+	text-align: left;
+	font: inherit;
+	font-size: 12.5px;
+	cursor: pointer;
+}
+.ws-agent:hover,
+.ws-agent:focus-visible {
+	background: var(--fill);
+	outline: 0;
+}
+.ws-agent-top {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.ws-agent-top b {
+	font-weight: 550;
+}
+.ws-agent-top .el {
+	margin-left: auto;
+	color: var(--label-3);
+	font-variant-numeric: tabular-nums;
+}
+.ws-agent-desc,
+.ws-agent-step {
+	padding-left: 16px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--label-2);
+}
+.ws-agent-step {
+	color: var(--label-3);
+	font-family: var(--mono);
+	font-size: 11.5px;
 }
 
 /* Dev servers, agents and asks keep their own rows, drawn as the sidebar's sections. */

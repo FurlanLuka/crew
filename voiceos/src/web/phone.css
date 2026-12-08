@@ -411,3 +411,35 @@ html[data-keyboard] .vo.phone {
 .vo.phone .mpanel .ws-side {
 	border: 0;
 }
+
+/* A row's agents on a phone: a larger target, and their list a sheet from the bottom. */
+.vo.phone .ws-agents {
+	height: 28px;
+	padding: 0 9px;
+	font-size: 12px;
+}
+.vo.phone .ws-rowwrap > .ws-agents {
+	top: 4px;
+}
+.vo.phone .mchips .ws-agents {
+	height: 36px;
+	padding: 0 14px;
+	border-radius: 10px;
+	background: var(--fill);
+	font-size: 12.5px;
+}
+.vo.phone .ws-agentpop {
+	inset: auto 0 0;
+	width: 100vw;
+	max-width: none;
+	max-height: 70dvh;
+	padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+	border-radius: 16px 16px 0 0;
+}
+.vo.phone .ws-agentpop::backdrop {
+	background: rgba(0, 0, 0, 0.5);
+}
+.vo.phone .ws-agent {
+	padding: 12px 10px;
+	font-size: 14px;
+}

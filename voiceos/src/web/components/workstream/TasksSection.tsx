@@ -7,6 +7,7 @@ import type { TaskInfo } from '../../../shared/tasks.js';
 import { countOf } from '../../count.js';
 import type { Dispatch } from '../../types.js';
 import { describeTaskRow, listWorkstreamTasks, TASK_DOT } from '../../workstream.js';
+import { AgentsBadge } from './AgentsBadge.js';
 
 interface TasksSectionProps {
 	state: State;
@@ -16,6 +17,8 @@ interface TasksSectionProps {
 	dispatch: Dispatch;
 	now: number;
 	onNewTask: () => void;
+	// A running sub-agent's transcript, from a row's agents badge.
+	onOpenAgent: (ref: string, taskId: string) => void;
 }
 
 interface TaskRowProps {
@@ -35,8 +38,10 @@ const TaskRow = ({ task, taskRef, isOn, now, onOpen }: TaskRowProps) => (
 		onClick={onOpen}
 	>
 		<i className={`dot ${TASK_DOT[task.status]}`} />
-		<span className="ti">{task.title}</span>
-		<span className="id">{task.n}</span>
+		<span className="ti">
+			<span className="id">#{task.n}</span> {task.title}
+		</span>
+		<span />
 		<span className="sub">{describeTaskRow(task, now)}</span>
 	</button>
 );
@@ -48,6 +53,7 @@ export const TasksSection = ({
 	dispatch,
 	now,
 	onNewTask,
+	onOpenAgent,
 }: TasksSectionProps) => {
 	const [isClosedShown, setIsClosedShown] = useState(false);
 	const { open, closed } = listWorkstreamTasks(state, workstream);
@@ -67,14 +73,16 @@ export const TasksSection = ({
 				const ref = toTaskRef(workstream, task.n);
 
 				return (
-					<TaskRow
-						key={task.n}
-						task={task}
-						taskRef={ref}
-						isOn={ref === current}
-						now={now}
-						onOpen={() => dispatch({ type: 'switch_view', view: { kind: 'session', ref } })}
-					/>
+					<div key={task.n} className="ws-rowwrap">
+						<TaskRow
+							task={task}
+							taskRef={ref}
+							isOn={ref === current}
+							now={now}
+							onOpen={() => dispatch({ type: 'switch_view', view: { kind: 'session', ref } })}
+						/>
+						<AgentsBadge state={state} sessionRef={ref} onOpen={onOpenAgent} />
+					</div>
 				);
 			})}
 			{closed.length > 0 && (

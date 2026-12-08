@@ -242,7 +242,11 @@ The session page shows the conversation as it streams, what the session waits on
 its options, a plan, a permission) docked right above the box, what went wrong under its header (a
 blocked call, a remote that dropped, a crash with Restart), and beside it the workstream: its tools,
 its main session, its tasks and its dev servers, and nothing else. The same side is there on the
-main session and on every task. Only the stream scrolls.
+main session and on every task. Only the stream scrolls. Each task row reads "#2 Checkout retry",
+its number dim in front of the title. While the main session or a task has sub-agents running, its
+row shows a small agent mark and how many on its right. Click it (the row stays where it is) for
+their list: each one's type, what it was asked, its latest step and how long it has run. Click one
+to open its transcript. Esc or a click elsewhere closes the list.
 
 ![A session page: store/main on This Mac with its stream and a diff, its web, api and worker dev servers, and store/wrk1 and Build box's store/main elsewhere](../images/voice-os/session.png)
 
@@ -430,6 +434,10 @@ Questions you mark with "by the way" don't queue: they are answered aside (see
   open the sub-agent's transcript: its calls, results and text as they happen, and its last words as
   its report once it ends. The last ten sub-agents of each session are kept until crew's server restarts or the conversation
   is cleared.
+- The sub-agents running right now, in the main session or any of its tasks, are counted on that
+  session's row in the side, and the count opens them (see
+  [Home, machines and Settings](#home-machines-and-settings)). On a phone the count is on each task
+  row above the conversation and in ⋯ for the session on screen. A tap lists them in a sheet from the bottom.
 
 ## Attaching files
 

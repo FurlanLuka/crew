@@ -5349,6 +5349,138 @@ describe('workstreams', () => {
 		await context.close();
 	}, 20_000);
 
+	const startAgent = (ref: string, taskId: string, description: string) => {
+		store.dispatch({
+			type: 'subagent_started',
+			ref,
+			taskId,
+			agentType: 'Explore',
+			description,
+			isBackground: false,
+			toolUseId: `tu-${taskId}`,
+		});
+		store.dispatch({ type: 'subagent_step', ref, taskId, step: 'read src/cart.ts' });
+		store.dispatch({
+			type: 'subagent_item',
+			ref,
+			taskId,
+			item: { kind: 'text', text: `${description}: under way.` },
+		});
+	};
+
+	const BUSY = `${MAIN}#5`;
+
+	it('a running sub-agent → "1" on the main row and on its task row, none elsewhere; the badge lists it, an entry opens its transcript, it goes when the agent ends', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN } });
+		const { context, page } = await signIn();
+		await page.locator('.ws-main .ws-row').waitFor({ timeout: 5000 });
+		// A started worker begins with no sub-agents: these start after the page's own start.
+		await waitUntil(() => store.state.sessions[MAIN]?.status === 'idle');
+		startAgent(MAIN, 'ui-main-a', 'Map the cart');
+		startAgent(BUSY, 'ui-task-a', 'Collect decline fixtures');
+		const mainBadge = page.getByRole('button', { name: `1 agent running in ${MAIN}`, exact: true });
+		const taskBadge = page.getByRole('button', { name: `1 agent running in ${BUSY}`, exact: true });
+
+		await mainBadge.waitFor({ timeout: 5000 });
+		expect(await mainBadge.innerText()).toBe('1');
+		expect(await taskBadge.innerText()).toBe('1');
+		expect(
+			await page.locator(`.ws-rowwrap:has(.ws-row[data-ref="${DONE}"]) .ws-agents`).count(),
+		).toBe(0);
+		expect(await page.locator('.ws-side .ws-agents').count()).toBe(2);
+		expect(await readSections(page, '.ws-side')).toEqual([
+			'Tools',
+			'Main session',
+			'Tasks',
+			'dev servers',
+		]);
+
+		// Esc closes the list and only the list.
+		await mainBadge.click();
+		const mainList = page.getByRole('dialog', { name: `1 agent running in ${MAIN}`, exact: true });
+		await mainList.getByText('Map the cart').waitFor({ timeout: 5000 });
+		await page.keyboard.press('Escape');
+		await mainList.waitFor({ state: 'detached', timeout: 5000 });
+		expect(store.state.view).toMatchObject({ kind: 'session', ref: MAIN });
+
+		// The task's badge opens its list without opening the task; an outside press closes it.
+		await taskBadge.click();
+		const taskList = page.getByRole('dialog', { name: `1 agent running in ${BUSY}`, exact: true });
+		await taskList.getByText('read src/cart.ts').waitFor({ timeout: 5000 });
+		expect(await taskBadge.getAttribute('aria-expanded')).toBe('true');
+		await page.mouse.click(200, 400);
+		await taskList.waitFor({ state: 'detached', timeout: 5000 });
+
+		await taskBadge.click();
+		await taskList.getByRole('button', { name: /Collect decline fixtures/ }).click();
+		await taskList.waitFor({ state: 'detached', timeout: 5000 });
+		const transcript = page.getByRole('dialog', { name: 'sub-agent transcript' });
+		await transcript.getByText('Collect decline fixtures: under way.').waitFor({ timeout: 5000 });
+		expect(store.state.view).toMatchObject({ kind: 'session', ref: MAIN });
+		await page.keyboard.press('Escape');
+		await transcript.waitFor({ state: 'detached', timeout: 5000 });
+
+		store.dispatch({ type: 'subagent_ended', ref: BUSY, taskId: 'ui-task-a' });
+		await taskBadge.waitFor({ state: 'detached', timeout: 5000 });
+		store.dispatch({ type: 'subagent_ended', ref: MAIN, taskId: 'ui-main-a' });
+		await mainBadge.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	}, 20_000);
+
+	it('on a phone: a task row and ⋯ show the running count; a tap lists them in a sheet, an entry opens the transcript', async () => {
+		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN, from: 'active' } });
+		const context = await browser.newContext({
+			permissions: ['microphone'],
+			viewport: { width: 390, height: 844 },
+			hasTouch: true,
+		});
+		const page = await context.newPage();
+		watchErrors(page);
+		await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
+		await page.goto(`http://localhost:${gateway.port}/voice`);
+		await page.locator('.vo.phone .ph-tasks .ws-row').first().waitFor({ timeout: 5000 });
+		await waitUntil(() => store.state.sessions[MAIN]?.status === 'idle');
+		startAgent(BUSY, 'ui-phone-a', 'Trace the coupon path');
+		startAgent(MAIN, 'ui-phone-m', 'Read the cart');
+		startAgent(MAIN, 'ui-phone-n', 'Read the totals');
+		const taskBadge = page.locator('.ph-tasks').getByRole('button', {
+			name: `1 agent running in ${BUSY}`,
+			exact: true,
+		});
+
+		await taskBadge.tap();
+		const sheet = page.getByRole('dialog', { name: `1 agent running in ${BUSY}`, exact: true });
+		await sheet.getByRole('button', { name: /Trace the coupon path/ }).tap();
+		const transcript = page.getByRole('dialog', { name: 'sub-agent transcript' });
+		await transcript.getByText('Trace the coupon path: under way.').waitFor({ timeout: 5000 });
+		await page.keyboard.press('Escape');
+		await transcript.waitFor({ state: 'detached', timeout: 5000 });
+
+		await page.getByRole('button', { name: 'More' }).tap();
+		const more = page.getByRole('region', { name: 'Session details' });
+		const mainBadge = more.getByRole('button', {
+			name: `2 agents running in ${MAIN}`,
+			exact: true,
+		});
+		expect(await mainBadge.innerText()).toBe('2');
+		await mainBadge.tap();
+		await page
+			.getByRole('dialog', { name: `2 agents running in ${MAIN}`, exact: true })
+			.getByText('Read the totals')
+			.waitFor({ timeout: 5000 });
+
+		for (const [ref, taskId] of [
+			[BUSY, 'ui-phone-a'],
+			[MAIN, 'ui-phone-m'],
+			[MAIN, 'ui-phone-n'],
+		] as const) {
+			store.dispatch({ type: 'subagent_ended', ref, taskId });
+		}
+
+		await mainBadge.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	}, 20_000);
+
 	it('on a phone: a workstream is its main session with its tasks above; a task is a tinted screen, back returns', async () => {
 		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: MAIN, from: 'active' } });
 		const context = await browser.newContext({

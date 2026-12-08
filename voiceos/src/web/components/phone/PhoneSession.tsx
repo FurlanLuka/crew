@@ -70,6 +70,7 @@ export const PhoneSession = ({
 						current={session.ref}
 						dispatch={dispatch}
 						now={now}
+						onOpenAgent={dialogs.openAgent}
 						onNewTask={() => setIsNewTaskOpen(true)}
 					/>
 				</div>
@@ -100,6 +101,7 @@ export const PhoneSession = ({
 					dispatch={dispatch}
 					send={send}
 					onNewTask={() => setIsNewTaskOpen(true)}
+					onOpenAgent={dialogs.openAgent}
 					onClose={onCloseMore}
 				/>
 			)}

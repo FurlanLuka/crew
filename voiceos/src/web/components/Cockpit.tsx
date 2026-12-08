@@ -235,6 +235,7 @@ export const Cockpit = ({ session, state, dispatch }: CockpitProps) => {
 					main={main}
 					current={session.ref}
 					dispatch={dispatch}
+					onOpenAgent={dialogs.openAgent}
 					onNewTask={() => setIsNewTaskOpen(true)}
 				>
 					<WorkstreamDevServers state={state} main={main} session={session} dispatch={dispatch} />
