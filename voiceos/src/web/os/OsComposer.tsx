@@ -25,7 +25,6 @@ import {
 	onSent,
 	placeholderOf,
 	SEND_ACTION,
-	sendActionLabel,
 	takenAfter,
 } from './composer.js';
 import { useOsActions, usePane } from './os-context.js';
@@ -37,9 +36,6 @@ const MAX_BOX_PX = 180;
 // How long a dictation that ended without this box's Send waits for the send action to say its words
 // went before the words typed ahead of it come back.
 const SENT_GRACE_MS = 2_000;
-
-// How long the mic's spoken request has to open the dictation before the click path opens it instead.
-export const SAY_FALLBACK_MS = 3_000;
 
 interface OsComposerProps {
 	session: ApiSession;
@@ -84,17 +80,6 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	// Whether the send action got the dictation's words to the session, by Send or by voice.
 	const isSentHere = useRef(false);
 	const [ended, setEnded] = useState<{ typed: string } | null>(null);
-	// The click path, waiting in case the mic's spoken request opens no dictation.
-	const fallback = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-	const clearFallback = () => {
-		if (fallback.current) {
-			clearTimeout(fallback.current);
-			fallback.current = null;
-		}
-	};
-
-	useEffect(() => clearFallback, []);
 
 	useEffect(() => {
 		if (turn.phase === 'thinking') {
@@ -107,7 +92,6 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	// Words typed before the mic was tapped are where the dictation starts, not left behind.
 	useEffect(() => {
 		if (isDictating) {
-			clearFallback();
 			isSentHere.current = false;
 
 			if (!dictation.capture.text && text.trim() && genui.setDictation(text.trim())) {
@@ -243,24 +227,10 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		}
 	};
 
-	// Workaround for a generative-ui bug (generative-ui/main#2): a dictation opened by a click
-	// (run_action) never takes spoken words — each utterance ends as an empty model_request turn and a
-	// spoken "send" does nothing — while one opened by a request in words does. So the mic says the send
-	// action's own label, and clicks only when that opened nothing. Goes once gen-ui fixes it: back to
-	// pane.run(SEND_ACTION) alone.
+	// Speech needs voice: the mic turns it on along with opening the box, and off when it ends.
 	const startDictation = () => {
-		clearFallback();
+		pane.run(SEND_ACTION);
 
-		if (genui.say(sendActionLabel(title), 'click')) {
-			fallback.current = setTimeout(() => {
-				fallback.current = null;
-				pane.run(SEND_ACTION);
-			}, SAY_FALLBACK_MS);
-		} else {
-			pane.run(SEND_ACTION);
-		}
-
-		// Speech needs voice: the mic turns it on along with opening the box, and off when it ends.
 		if (voice.status === 'off' || voice.status === 'error') {
 			isVoiceForMic.current = true;
 			genui.setVoice(true);
