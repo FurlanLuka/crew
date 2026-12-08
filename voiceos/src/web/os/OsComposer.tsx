@@ -340,6 +340,8 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 				>
 					<MicIcon />
 				</button>
+				{/* The box keeps focus on a press: a blur would commit a typed edit, which empties the box
+				    until the server answers, and the click would then land on a disabled Send. */}
 				<button
 					type="button"
 					className="btn primary os-send"
@@ -347,6 +349,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					disabled={
 						dictation ? hasNothing || !isOnline : isSending || isHeld || hasNothing || isTooLong
 					}
+					onMouseDown={(event) => event.preventDefault()}
 					onClick={() => (dictation ? sendDictation() : void send())}
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
