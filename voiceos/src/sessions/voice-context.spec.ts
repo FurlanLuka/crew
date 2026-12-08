@@ -3,24 +3,38 @@ import { VOICE_OS_CONTEXT } from './voice-context.js';
 
 describe('VOICE_OS_CONTEXT', () => {
 	it('sessions write their own spoken lines, with substance, and ask one question per call', () => {
-		expect(VOICE_OS_CONTEXT).toContain('<spoken>…</spoken>` as its very first line');
+		expect(VOICE_OS_CONTEXT).toContain(
+			'Start every message meant for the developer with `<spoken>…</spoken>` on its first line',
+		);
 		expect(VOICE_OS_CONTEXT).toContain('any risk or catch they must know');
-		expect(VOICE_OS_CONTEXT).toContain('never a bare verdict');
+		expect(VOICE_OS_CONTEXT).toContain('Say what happened, not just "Done"');
 		expect(VOICE_OS_CONTEXT).toContain('<spoken asks>');
-		expect(VOICE_OS_CONTEXT).toContain('also give them the major checkpoints');
-		expect(VOICE_OS_CONTEXT).toContain('never restate what your previous one said');
-		expect(VOICE_OS_CONTEXT).toContain('a tag says only what it adds');
+		expect(VOICE_OS_CONTEXT).toContain(
+			'At major checkpoints, add a short tag as soon as you reach one, before the next tool call',
+		);
+		expect(VOICE_OS_CONTEXT).toContain('Each tag says something new');
+		expect(VOICE_OS_CONTEXT).toContain(
+			'adds nothing to what you already said, say so in a few words',
+		);
 		expect(VOICE_OS_CONTEXT).toContain('never to say you are still waiting');
 		expect(VOICE_OS_CONTEXT).toContain('never for routine steps, files or commands');
-		expect(VOICE_OS_CONTEXT).toContain('written before your first tool call, skill or file read');
-		expect(VOICE_OS_CONTEXT).toContain('as soon as you reach it, before the next tool call');
+		expect(VOICE_OS_CONTEXT).toContain('before your first tool call, skill or file read');
 		expect(VOICE_OS_CONTEXT).toContain('Put one question in each call');
 	});
 
 	it('words arriving mid-work → a short tag saying what comes next, before the next tool call', () => {
 		expect(VOICE_OS_CONTEXT).toContain(
-			'an interruption, a follow-up, an answer, a withdrawn question — open your next message with a short tag saying what you do next, before the next tool call',
+			"(an interruption, a follow-up, an answer, a withdrawn question), start your next message with a short tag saying what you'll do next, before the next tool call",
 		);
+	});
+
+	it('the written reply → nothing under a spoken line that answers, else only what it left out', () => {
+		expect(VOICE_OS_CONTEXT).toContain('When the spoken line fully answers them');
+		expect(VOICE_OS_CONTEXT).toContain('stop there and write nothing under it');
+		expect(VOICE_OS_CONTEXT).toContain('Start with what the spoken line left out');
+		expect(VOICE_OS_CONTEXT).toContain('Most replies fit in under 150 words');
+		expect(VOICE_OS_CONTEXT).toContain('state only what you checked');
+		expect(VOICE_OS_CONTEXT).toContain('<example>');
 	});
 
 	it('logs, debug notes and notes → the crew commands, never file paths', () => {
