@@ -6,6 +6,7 @@ import { createContext, useContext } from 'react';
 import type {
 	ApiAsk,
 	ApiDenial,
+	ApiGroup,
 	ApiMachine,
 	ApiSessionSummary,
 	ApiTask,
@@ -22,6 +23,9 @@ export interface Overview {
 	workstreams: ApiWorkstream[];
 	tasks: ApiTask[];
 	machines: ApiMachine[];
+	// Chat's groups, in the bar's order, and every active session in the developer's order.
+	groups: ApiGroup[];
+	active: string[];
 	// Every list above has been read once, or refused.
 	isLoaded: boolean;
 	// The first list that could not be read, said in the big card.

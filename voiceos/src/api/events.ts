@@ -5,7 +5,7 @@
 // that says the same is no event. Pure.
 import { toTaskRef } from '../shared/machine-ref.js';
 import type { Session, State } from '../shared/protocol.js';
-import { isAskOf } from './read.js';
+import { isAskOf, listGroups } from './read.js';
 import type { ApiEvent } from './schema.js';
 
 const keysOf = (...records: Record<string, unknown>[]): Set<string> =>
@@ -204,6 +204,21 @@ const diffMachines = (prev: State, next: State, events: ApiEvent[]): void => {
 	}
 };
 
+// Read off what the list says, so a session streaming (a new sessions record) is no event.
+const diffGroups = (prev: State, next: State, events: ApiEvent[]): void => {
+	if (
+		prev.groups === next.groups &&
+		prev.active === next.active &&
+		prev.sessions === next.sessions
+	) {
+		return;
+	}
+
+	if (JSON.stringify(listGroups(prev)) !== JSON.stringify(listGroups(next))) {
+		events.push({ type: 'groups_changed' });
+	}
+};
+
 const eventKey = (event: ApiEvent): string => JSON.stringify(event);
 
 // Each event once, in the order first seen. A session changed is refetched whole, so its streamed
@@ -241,6 +256,7 @@ export const diffStates = (prev: State, next: State): ApiEvent[] => {
 	diffServers(prev, next, events);
 	diffTools(prev, next, events);
 	diffMachines(prev, next, events);
+	diffGroups(prev, next, events);
 
 	return dedupeEvents(events);
 };

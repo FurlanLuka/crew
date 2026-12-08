@@ -1,7 +1,8 @@
 // A store as the Voice OS tab's tests and screenshots see it, through the chat API only: two
 // workstreams here (one with a permission waiting and a working task, one with a plan), one on a
 // connected machine with a blocked call and a dead server, one on a machine out of reach, an
-// inactive one, saved tools. Generic example names only.
+// inactive one, a plain session, Chat's groups "work" and "ops", saved tools. Generic example names
+// only.
 import type { Input, StreamItem } from '../../src/shared/protocol.js';
 import type { TaskInfo } from '../../src/shared/tasks.js';
 import type { Store } from '../../src/state/store.js';
@@ -12,6 +13,7 @@ export const API = 'store-api/main';
 export const SIGNALS = 'vm1:signals/wrk1';
 const ADMIN = 'vm2:admin/main';
 const CREW = 'crew/main';
+export const NOTES = 'chat/notes';
 const CHECKOUT_TASK = `${FRONT}#2`;
 const EXPORT_TASK = `${API}#1`;
 
@@ -172,6 +174,7 @@ export const seedVoiceOs = (store: Store): void => {
 					tasks: [task(3, 'Backfill late events')],
 				},
 				{ ...createWorktree(ADMIN), label: 'admin/main', branch: 'main' },
+				{ ...createWorktree(NOTES), label: 'notes', branch: '', isChat: true },
 			],
 		},
 		{ type: 'activate', ref: FRONT },
@@ -180,6 +183,10 @@ export const seedVoiceOs = (store: Store): void => {
 		{ type: 'session_started', ref: API },
 		{ type: 'activate', ref: SIGNALS },
 		{ type: 'activate', ref: ADMIN },
+		{ type: 'activate', ref: NOTES },
+		{ type: 'session_started', ref: NOTES },
+		{ type: 'create_group', refs: [FRONT, API], name: 'work', color: 'blue' },
+		{ type: 'create_group', refs: [SIGNALS, ADMIN], name: 'ops', color: 'teal' },
 		{ type: 'machine_resynced', id: 'vm1', inputs: [{ type: 'session_started', ref: SIGNALS }] },
 		{
 			type: 'machine_status',

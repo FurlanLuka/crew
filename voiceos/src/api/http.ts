@@ -24,6 +24,7 @@ import { createEventHub, type StreamCaller, type StreamServer } from './event-st
 import {
 	findApiTask,
 	isWorkstream,
+	listGroups,
 	listMachines,
 	listSessions,
 	listTasks,
@@ -231,6 +232,11 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'GET',
 			pattern: ['machines'],
 			run: () => Response.json({ machines: listMachines(store.state) }),
+		},
+		{
+			method: 'GET',
+			pattern: ['groups'],
+			run: () => Response.json(listGroups(store.state)),
 		},
 		{
 			method: 'GET',

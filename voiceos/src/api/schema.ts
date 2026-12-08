@@ -12,7 +12,7 @@ import {
 	taskTitleSchema,
 	textSchema,
 } from '../shared/fields.js';
-import { MODEL_ID_PATTERN, SESSION_MODES } from '../shared/protocol.js';
+import { GROUP_COLORS, MODEL_ID_PATTERN, SESSION_MODES } from '../shared/protocol.js';
 import { TASK_STATUSES } from '../shared/tasks.js';
 
 export const API_PREFIX = '/api/v1';
@@ -431,6 +431,25 @@ export const toolSchema = z.object({
 
 export type ApiTool = z.infer<typeof toolSchema>;
 
+// A group as Chat's top bar keeps it: its members are active sessions, in the developer's order.
+export const groupSchema = z.object({
+	id: z.string(),
+	name: z.string(),
+	color: z.enum(GROUP_COLORS),
+	members: z.array(z.string()),
+});
+
+export type ApiGroup = z.infer<typeof groupSchema>;
+
+// groups: in the bar's order (where each one's first member sits). active: every active session in
+// that order, grouped or not, so a list can follow the bar.
+export const groupListSchema = z.object({
+	groups: z.array(groupSchema),
+	active: z.array(z.string()),
+});
+
+export type ApiGroupList = z.infer<typeof groupListSchema>;
+
 export const devLogsSchema = z.object({
 	workstream: z.string(),
 	server: z.string(),
@@ -544,6 +563,8 @@ export const apiEventSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('server_changed'), workstream: z.string() }),
 	z.object({ type: z.literal('tool_changed'), id: z.string() }),
 	z.object({ type: z.literal('machine_changed'), id: z.string() }),
+	// A group made, renamed, recoloured or gone, a member in or out, or the active order moved.
+	z.object({ type: z.literal('groups_changed') }),
 ]);
 
 export type ApiEvent = z.infer<typeof apiEventSchema>;

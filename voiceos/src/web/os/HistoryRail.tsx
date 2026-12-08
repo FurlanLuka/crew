@@ -39,17 +39,20 @@ interface EntryLook {
 interface ListEntryParams {
 	isTasks: boolean;
 	rows: { tone: Tone; isActive?: boolean }[];
-	machines: number;
+	// Sessions: Chat's groups the list shows.
+	groups: number;
 }
 
 // A list's entry, in the board's words: "4 tasks · 1 needs you", "4 tasks · 2 working",
-// "4 active · 2 machines".
-export const describeListEntry = ({ isTasks, rows, machines }: ListEntryParams): string => {
+// "5 active · 2 groups", "3 active".
+export const describeListEntry = ({ isTasks, rows, groups }: ListEntryParams): string => {
 	const needs = rows.filter((row) => row.tone === 'needs').length;
 	const working = rows.filter((row) => row.tone === 'running').length;
 
 	if (!isTasks) {
-		return `${rows.length} active · ${countOf(machines, 'machine')}`;
+		return groups > 0
+			? `${rows.length} active · ${countOf(groups, 'group')}`
+			: `${rows.length} active`;
 	}
 
 	return needs > 0
@@ -69,17 +72,14 @@ const useEntryLook = (screen: Screen): EntryLook => {
 	const title = screenTitle(screen, overview.sessions, overview.tasks);
 
 	if (screen.kind === 'list') {
-		const groups =
-			screen.list === 'tasks'
-				? groupTasks(overview.tasks, overview.machines)
-				: groupSessions({ ...overview });
+		const isTasks = screen.list === 'tasks';
+		const sessions = isTasks ? null : groupSessions({ ...overview });
+		const groups = sessions ? sessions.groups : groupTasks(overview.tasks, overview.machines);
 		const rows = groups.flatMap((group) => group.rows);
-		// Its top row: a task's names its ref, a session's its machine.
+		// Its top row: a task's names its ref, a session's its group.
 		const [top] = groups.flatMap((group) =>
 			group.rows.map((row) =>
-				screen.list === 'tasks'
-					? `${row.title} · ${row.sub.split(' · ')[0]}`
-					: `${row.title} · ${group.head}`,
+				isTasks ? `${row.title} · ${row.sub.split(' · ')[0]}` : `${row.title} · ${group.head}`,
 			),
 		);
 		const needs = rows.filter((row) => row.tone === 'needs').length;
@@ -87,11 +87,7 @@ const useEntryLook = (screen: Screen): EntryLook => {
 		return {
 			title,
 			tone: needs > 0 ? 'needs' : 'off',
-			state: describeListEntry({
-				isTasks: screen.list === 'tasks',
-				rows,
-				machines: overview.machines.length + 1,
-			}),
+			state: describeListEntry({ isTasks, rows, groups: sessions?.named.length ?? 0 }),
 			sub: top ?? null,
 		};
 	}

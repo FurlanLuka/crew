@@ -60,6 +60,59 @@ describe('the lists', () => {
 		);
 	});
 
+	it('sessions → the groups said by name; one group, or all, shown in place', async () => {
+		const { api } = fakeApi({
+			...OVERVIEW_READS,
+			sessions: {
+				sessions: [
+					...OVERVIEW_READS.sessions.sessions,
+					summary('crew/main', { isActive: false, status: 'stopped' }),
+				],
+			},
+			groups: {
+				groups: [
+					{ id: 'g1', name: 'work', color: 'blue', members: ['store-front/main', 'chat/notes'] },
+				],
+				active: ['store-front/main', 'chat/notes'],
+			},
+		});
+		const data = await sessionsList.load({ fields: {}, api });
+		const described = sessionsList.describe({ data, fields: {} });
+		const actions = sessionsList.actions({ data, fields: {} });
+
+		expect(described.speech).toBe('2 active sessions in 1 group: work.');
+		expect(described.context).toMatchObject({ groups: ['work'], hiddenInactive: 1 });
+		expect(byId(actions, 'group:g1')).toMatchObject({
+			label: 'Show only the work group',
+			tool: TOOL.sessions,
+			args: { group: 'g1' },
+			placement: 'replace',
+		});
+		expect(byId(actions, 'all')).toMatchObject({ args: { all: true }, placement: 'replace' });
+		expect(ids(actions)).not.toContain('active');
+
+		const one = await sessionsList.load({ fields: { group: 'work' }, api });
+
+		expect(sessionsList.describe({ data: one, fields: { group: 'work' } })).toMatchObject({
+			title: 'work',
+			speech: '2 sessions in work.',
+		});
+		expect(ids(sessionsList.actions({ data: one, fields: { group: 'work' } }))).toContain('active');
+
+		const all = await sessionsList.load({ fields: { all: true }, api });
+
+		expect(all.groups.map((group) => group.head)).toEqual(['work', 'This Mac · inactive']);
+	});
+
+	it('sessions → a group asked for that is none says so', async () => {
+		const { api } = fakeApi(OVERVIEW_READS);
+		const data = await sessionsList.load({ fields: { group: 'holiday' }, api });
+
+		expect(sessionsList.describe({ data, fields: { group: 'holiday' } }).speech).toBe(
+			'No group is called holiday. 2 active sessions.',
+		);
+	});
+
 	it("needs you → a failing server opens its workstream's session, a task its own view", async () => {
 		const { api } = fakeApi(OVERVIEW_READS);
 		const data = await needsYou.load({ fields: {}, api });

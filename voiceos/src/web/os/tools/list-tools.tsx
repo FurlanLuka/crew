@@ -1,11 +1,20 @@
-// The lists the big card can show, as generative-ui collections: every task, every machine's
-// sessions, and what needs you; and a search that opens the one session a name matches. Opening a
-// row starts a new group, so the list waits in the history on the left.
+// The lists the big card can show, as generative-ui collections: every task, the active sessions as
+// Chat groups them (the inactive ones on request), and what needs you; and a search that opens the one
+// session a name matches. Opening a row starts a new group, so the list waits in the history on the
+// left.
 import { action, param } from '@furlanluka/gen-ui-react/define-tool';
+import type { ActionSpec } from '@furlanluka/gen-ui-workspace/protocol';
 import { z } from 'zod';
 import { countOf } from '../../count.js';
 import { ListCard } from '../ListCard.js';
-import { groupSessions, groupTasks, type ListGroup, type ListRow } from '../lists.js';
+import {
+	groupSessions,
+	groupTasks,
+	type ListGroup,
+	type ListRow,
+	type SessionsListing,
+	type SessionsQuery,
+} from '../lists.js';
 import { NeedsCard } from '../NeedsCard.js';
 import { listNeeds, type NeedRow } from '../needs.js';
 import type { Overview } from '../os-context.js';
@@ -18,15 +27,19 @@ import { openByRefActions, openRef } from './session-tools.js';
 
 export interface ListPaneData {
 	groups: ListGroup[];
+	// Sessions only: what the list holds beyond its rows (the groups it names, what is hidden).
+	sessions?: Omit<SessionsListing, 'groups'>;
 }
 
 export const toTasksList = (overview: Overview): ListPaneData => ({
 	groups: groupTasks(overview.tasks, overview.machines),
 });
 
-export const toSessionsList = (overview: Overview): ListPaneData => ({
-	groups: groupSessions({ ...overview }),
-});
+export const toSessionsList = (overview: Overview, query: SessionsQuery = {}): ListPaneData => {
+	const { groups, ...sessions } = groupSessions({ ...overview }, query);
+
+	return { groups, sessions };
+};
 
 const rowsOf = (data: ListPaneData): ListRow[] => data.groups.flatMap((group) => group.rows);
 
@@ -70,6 +83,23 @@ const needsCount = (data: ListPaneData): number =>
 export const joinNames = (names: string[]): string =>
 	names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
+// What the sessions list holds, in words: "work, personal and other · 2 inactive hidden".
+const describeSessionsSubtitle = (data: ListPaneData): string => {
+	const sessions = data.sessions;
+	const heads = joinNames(data.groups.map((group) => group.head));
+	const hidden = sessions ? sessions.total - sessions.active : 0;
+
+	if (sessions?.only) {
+		return 'a group from Chat';
+	}
+
+	if (!sessions || sessions.isShowingAll) {
+		return heads;
+	}
+
+	return hidden > 0 ? [heads, `${hidden} inactive hidden`].filter(Boolean).join(' · ') : heads;
+};
+
 export interface ListView {
 	tool: string;
 	title: string;
@@ -79,7 +109,7 @@ export interface ListView {
 	noun: string;
 	empty: string;
 	hint: string;
-	build: (overview: Overview) => ListPaneData;
+	build: (overview: Overview, query?: SessionsQuery) => ListPaneData;
 }
 
 // The two lists the big card shows: the tools and the card read the same table.
@@ -97,11 +127,11 @@ export const LIST_VIEWS: Record<'tasks' | 'sessions', ListView> = {
 	sessions: {
 		tool: TOOL.sessions,
 		title: 'Sessions',
-		subtitle: (data) => joinNames(data.groups.map((group) => group.head)),
-		pane: "every machine's sessions",
-		noun: 'session',
-		empty: 'No sessions yet. Make a workstream in Set up.',
-		hint: 'Say which to open: “open store-front”',
+		subtitle: (data) => describeSessionsSubtitle(data),
+		pane: 'the active sessions, by group',
+		noun: 'active session',
+		empty: 'No active sessions. Show all of them to activate one, or make a workstream in Set up.',
+		hint: 'Say which to open: “open store-front”, or a group: “show the work group”',
 		build: toSessionsList,
 	},
 };
@@ -126,7 +156,103 @@ const listTool = (view: ListView) =>
 	});
 
 export const allTasks = listTool(LIST_VIEWS.tasks);
-export const sessionsList = listTool(LIST_VIEWS.sessions);
+
+const sessionsFields = z.object({
+	// A group of Chat's, by id or by name as said.
+	group: z.string().optional(),
+	// The inactive sessions too.
+	all: z.boolean().optional(),
+});
+
+// What voice is told and says about the sessions list: the groups by name, so "open my work sessions"
+// finds one, and what is hidden.
+const describeSessions = (data: ListPaneData) => {
+	const sessions = data.sessions;
+	const rows = rowsOf(data);
+	const needs = needsCount(data);
+	const groups = sessions?.named.map((group) => group.name) ?? [];
+	const needsLine = needs > 0 ? `, ${countOf(needs, 'needs', 'need')} you` : '';
+	const missing = sessions?.missing ? `No group is called ${sessions.missing}. ` : '';
+	const shown = sessions?.only
+		? `${countOf(rows.length, 'session')} in ${sessions.only.name}`
+		: sessions?.isShowingAll
+			? `${countOf(rows.length, 'session')}, ${sessions.active} active`
+			: `${countOf(sessions?.active ?? rows.length, 'active session')}${groups.length > 0 ? ` in ${countOf(groups.length, 'group')}: ${joinNames(groups)}` : ''}`;
+
+	return {
+		title: sessions?.only ? sessions.only.name : LIST_VIEWS.sessions.title,
+		spokenTitle: sessions?.only ? `the ${sessions.only.name} group` : 'the sessions',
+		subtitle: LIST_VIEWS.sessions.subtitle(data),
+		summary: shown,
+		speech: `${missing}${shown}${needsLine}.`,
+		context: {
+			pane: sessions?.only
+				? `the sessions of the ${sessions.only.name} group`
+				: sessions?.isShowingAll
+					? 'every session, active ones by group, then the inactive ones'
+					: LIST_VIEWS.sessions.pane,
+			groups,
+			total: rows.length,
+			needYou: needs,
+			hiddenInactive: sessions && !sessions.isShowingAll ? sessions.total - sessions.active : 0,
+		},
+	};
+};
+
+// In place: one group, every session, or back to the active ones. Kept off the chips: the card has
+// its own quiet toggle.
+const sessionsViewActions = (data: ListPaneData): (ActionSpec | false | null)[] => {
+	const sessions = data.sessions;
+
+	if (!sessions) {
+		return [];
+	}
+
+	const hidden = sessions.total - sessions.active;
+
+	return [
+		...sessions.named
+			.filter((group) => group.id !== sessions.only?.id)
+			.map((group) =>
+				action(
+					`group:${group.id}`,
+					`Show only the ${group.name} group`,
+					sessionsList.with({ group: group.id }),
+					{ suggest: false, hint: `the ${group.name} sessions, a group from Chat` },
+				),
+			),
+		!sessions.isShowingAll &&
+			!sessions.only &&
+			hidden > 0 &&
+			action('all', 'Show all sessions, inactive ones too', sessionsList.with({ all: true }), {
+				suggest: false,
+				hint: `${hidden} inactive`,
+			}),
+		(sessions.isShowingAll || sessions.only) &&
+			action('active', 'Show only the active sessions', sessionsList, {
+				suggest: false,
+				hint: 'every group again, inactive ones hidden',
+			}),
+	];
+};
+
+export const sessionsList = defineCollection({
+	name: TOOL.sessions,
+	fields: sessionsFields,
+	load: async ({ api, fields }) => toSessionsList(await loadOverview(api), fields),
+	describe: ({ data }) => describeSessions(data),
+	rows: listRows,
+	actions: ({ data }) => [
+		...rowActions(data),
+		...sessionsViewActions(data),
+		needsAction(),
+		...openByRefActions(),
+	],
+	component: ListCard,
+});
+
+// What a group request takes when said: the group's name.
+export const GROUP_PARAMS = { group: param.text("The group's name, as in Chat") };
 
 export interface NeedsPaneData {
 	rows: NeedRow[];
