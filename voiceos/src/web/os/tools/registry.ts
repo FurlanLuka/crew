@@ -44,8 +44,8 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 	root(ROOT.needs, 'Open the Needs you list', needsYou, {
 		hint: 'only when asked what needs me, or to open or show it',
 	}),
-	root(ROOT.sessions, 'Open the Sessions list', sessionsList, {
-		hint: 'only when asked to show or open my sessions: the active ones, by group',
+	root(ROOT.sessions, 'Show all sessions', sessionsList, {
+		hint: 'the active ones, by group: “show all sessions”, “my sessions”, “open the sessions”',
 	}),
 	// A group by its name, from anywhere: "open my work sessions" names a group, not one session.
 	root(ROOT.group, 'Open a group of sessions by its name', sessionsList, {
@@ -55,8 +55,8 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 	}),
 	// Hints keep the look-alikes apart: every workstream's tasks against one workstream's card, and a
 	// name said against "go back to" a session opened before (both open it; the name is what was said).
-	root(ROOT.tasks, 'Open All tasks', allTasks, {
-		hint: "only when asked to show or open all the tasks: every workstream's",
+	root(ROOT.tasks, 'Show all tasks', allTasks, {
+		hint: "every workstream's tasks, when “all” is said: “show all tasks”, “all the tasks”",
 	}),
 	root(ROOT.find, 'Open a session or task by name', findSession, {
 		params: FIND_PARAMS,

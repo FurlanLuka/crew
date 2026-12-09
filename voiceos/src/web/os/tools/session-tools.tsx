@@ -124,19 +124,18 @@ export const describeSession = (data: SessionPaneData) => {
 	};
 };
 
-// Labels say what the action does to the screen, never the session's or a task's name: a voice
-// request is matched against every label, so a name in one pulls a sentence that mentions it onto
-// that action. A message starts when "input" is said (send's voice label) and everything after it is
-// text until "send"; every other label reads as a UI command (gen-ui-react's docs/voice-labels.md).
-// The box shows its own words for send (OsComposer), never this label.
+// Labels are what people say, never the session's or a task's name: a voice request is matched against
+// every label, so a name in one pulls a sentence that mentions it onto that action. Since gen-ui 0.4.0
+// a message starts only when "input" is said (send's voice label), so a card's label and hint can take
+// every natural way of asking for it (gen-ui-react's docs/voice-labels.md). The box shows its own words
+// for send (OsComposer), never this label.
 export const SEND_LABEL = 'Input';
 
 const ONLY_ASKED = (what: string) => `only when asked to ${what}, never for words about it`;
 
-// A card's hint names the request that opens it: "the tools we saved" or "check the tools" is talk
-// about them, said to the session.
-const CARD_HINT = (card: string) =>
-	`only a request naming the ${card} card, e.g. “open the ${card.toLowerCase()} card”; a sentence that mentions ${card.toLowerCase()} is a message to the session`;
+// A card's hint is the ways people ask for it, so a short request in any of them runs it directly.
+const CARD_HINT = (what: string, ways: string[]) =>
+	`${what}, beside the session: ${ways.map((way) => `“${way}”`).join(', ')}`;
 
 export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 	const { session, task, parent } = data;
@@ -151,34 +150,41 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 	return [
 		parent &&
 			action('parent', 'Go to the main session', sessionView.with({ ref: parent.ref }), {
-				hint: ONLY_ASKED("go to this task's main session"),
+				hint: "this task's workstream: “go to the main session”, “open the main session”",
 			}),
 		cards &&
 			hasServers(data) &&
-			action('servers', 'Open the Dev servers card', devServers.with({ workstream }), {
+			action('servers', 'Show the dev servers', devServers.with({ workstream }), {
 				placement: 'beside',
-				hint: CARD_HINT('Dev servers'),
+				hint: CARD_HINT("this workstream's dev servers", [
+					'dev servers',
+					'open the dev servers',
+					'show me the servers',
+				]),
 			}),
 		cards &&
-			action(
-				'tasks',
-				'Open the Tasks card beside this session',
-				workstreamTasks.with({ workstream }),
-				{
-					placement: 'beside',
-					hint: CARD_HINT('Tasks'),
-				},
-			),
-		cards &&
-			action('tools', 'Open the Tools card', toolsView.with({ workstream }), {
+			action('tasks', 'Show the tasks', workstreamTasks.with({ workstream }), {
 				placement: 'beside',
-				hint: CARD_HINT('Tools'),
+				hint: CARD_HINT("this workstream's tasks", [
+					'show tasks',
+					'what are the tasks',
+					'open the tasks',
+				]),
+			}),
+		cards &&
+			action('tools', 'Show the saved tools', toolsView.with({ workstream }), {
+				placement: 'beside',
+				hint: CARD_HINT('the saved tools', [
+					'open tools',
+					'show the tools',
+					'what tools are there',
+				]),
 			}),
 		needsAction(),
 		cards &&
-			action('runs', 'Open the Sub-agents card', runsView.with({ ref }), {
+			action('runs', 'Show the sub-agents', runsView.with({ ref }), {
 				placement: 'beside',
-				hint: ONLY_ASKED('open or show what ran beside this session'),
+				hint: CARD_HINT('what ran for this session', ['show the sub-agents', 'what ran']),
 			}),
 		// A line in the stream opens its transcript: clicks only, the id comes with the click.
 		action('open_run', 'Open a sub-agent transcript', runsView.with({ ref }), {
@@ -205,8 +211,8 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			hint: 'start a message to this session; say this to begin dictating',
 		}),
 		isWorking(session) &&
-			action('interrupt', "Stop the session's turn", interruptSession.with({ ref, label }), {
-				hint: ONLY_ASKED('stop or interrupt it'),
+			action('interrupt', 'Stop the session', interruptSession.with({ ref, label }), {
+				hint: 'ends its turn: “stop it”, “stop”, “interrupt it”',
 			}),
 		canActivate(session) &&
 			action('activate', 'Activate this session', activateSession.with({ ref, label }), {
@@ -237,7 +243,8 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				{
 					confirm: `Close ${label}? Its copy of the repos goes.`,
 					destructive: true,
-					hint: ONLY_ASKED('close it'),
+					// "close this" closes the card (gen-ui's own close), never the task.
+					hint: 'only when the task itself is to be closed, e.g. “close the task”; “close this” closes the card',
 				},
 			),
 		...(ask ? askActions(ask, label) : []),

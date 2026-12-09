@@ -92,32 +92,37 @@ session to use /…". A command typed wrong shows how to type it instead of goin
 In the [Voice OS tab](voice-os.md) every button is also something you can say, and what you say is
 matched to the buttons on screen, so the words below are examples rather than a fixed grammar: say
 it your way and the session server picks the same action the button would run. A line above the box
-says what it heard and what it did.
+says what it heard and what it did; `crew server logs --cat=genui-turn` has every turn, with what
+the session server picked and how sure it was (a dictated message only by its length).
 
 | Say | What happens |
 | --- | --- |
-| "open all tasks" | The big card shows every task, across workstreams. |
-| "open sessions" | The big card lists the sessions. |
-| "open the dev servers card" | The session's dev servers open beside the big card. |
-| "open the tasks card", "open the tools card" | The workstream's tasks, or the saved tools, open beside it. |
-| "show what needs me" | The Needs you card opens beside it. |
-| "open store-front", "open the checkout task" | Opens that session or task in the big card. |
+| "show all tasks", "all the tasks" | The big card shows every task, across workstreams. |
+| "show all sessions", "my sessions" | The big card lists the sessions. |
+| "dev servers", "show me the dev servers", "open the dev servers" | The session's dev servers open beside the big card. |
+| "show tasks", "what are the tasks" | The workstream's tasks open beside it. |
+| "open tools", "show the tools" | The saved tools open beside it. |
+| "what needs me" | The Needs you card opens beside it. |
+| "open store-front", "open signals", "open the checkout task" | Opens that session or task in the big card. A workstream's name alone never finds its tasks; "open the first one" picks from a list on screen. |
+| "close this" | Closes the card in play. |
 | "go back" | Brings back the newest entry on the rail. |
 | "allow" | Allows the permission it asks for, this once. |
 | "deny", or "deny, use the staging database instead" | Denies it; anything after "deny" is your reason, sent word for word. "deny" alone denies with no reason. |
 | "approve the plan" | Approves the plan; "reject the plan, keep the old schema" sends it back with your words. |
 | "yes" / "no" | Answers a held command, a redirect or a confirmation the tab asked ("Close store-front#3?"). |
-| "stop" | Stops the session's turn. |
+| "stop it", "stop" | Stops the session's turn. |
 | "input" | Starts a message in the session's box (see below). |
 
 **Always allow** is a click only: said aloud it is refused, because it changes the rules for every
 later call. Copying a secret to another session is the same. Allow once, approve the plan, deny and
 the confirmations stay voice-able.
 
-The buttons are named the way you would ask for them, "Open the Dev servers card", "Stop the
-session's turn", "Allow the command", "Approve the plan", and none of them carries a session's,
-a task's or a server's name. Talking about the dev server or the checkout task is not asking to
-open anything, so it does not open a card.
+The buttons are named the way you would ask for them, "Show the dev servers", "Show the tasks",
+"Stop the session", "Allow the command", "Approve the plan", and none of them carries a session's,
+a task's or a server's name. Since a message starts only with "input", a short request in your own
+words runs the card it names directly; a long sentence about the dev server or a task is no message
+either, so the tab asks "did you mean" or, when it names a card outright, opens that card beside the
+session, never anything that changes a session.
 
 **Dictation.** Say "input", or tap the mic in the box, to start a message. "Input" alone opens an
 empty box; "input, run the cart tests" opens it with "run the cart tests" ("input" itself stays out

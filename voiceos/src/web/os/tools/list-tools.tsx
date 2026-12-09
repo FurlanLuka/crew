@@ -227,9 +227,10 @@ const sessionsViewActions = (data: ListPaneData): (ActionSpec | false | null)[] 
 		!sessions.isShowingAll &&
 			!sessions.only &&
 			hidden > 0 &&
-			action('all', 'Show all sessions, inactive ones too', sessionsList.with({ all: true }), {
+			// Its label keeps clear of the root's "Show all sessions": that is the active ones.
+			action('all', 'Show the inactive sessions too', sessionsList.with({ all: true }), {
 				suggest: false,
-				hint: `only when asked to show the ${hidden} inactive ones too`,
+				hint: `only when the ${hidden} inactive ones are asked for`,
 			}),
 		(sessions.isShowingAll || sessions.only) &&
 			action('active', 'Show only the active sessions', sessionsList, {
@@ -313,23 +314,22 @@ const normal = (text: string): string =>
 		.replace(/[^a-z0-9#]+/g, ' ')
 		.trim();
 
-// Every session and open task whose name, or ref, holds the words said.
+// Every session whose name or ref holds the words said, and every open task whose title does. A task's
+// ref is only matched when its number is said ("#2"): the ref holds its workstream's name, so
+// "open store-front" would otherwise find the workstream's tasks beside it and ask which.
 export const findSessions = (overview: Overview, name: string): FindPaneData['matches'] => {
 	const wanted = normal(name);
-	const candidates = [
-		...overview.sessions
-			.filter((session) => session.kind === 'main' || session.kind === 'chat')
-			.map((session) => ({ ref: session.ref, title: session.label, sub: 'session' })),
-		...overview.tasks
-			.filter((task) => !task.isClosed)
-			.map((task) => ({ ref: task.ref, title: task.title, sub: `task #${task.n}` })),
-	];
+	const holds = (text: string) => normal(text).includes(wanted);
+	const sessions = overview.sessions
+		.filter((session) => session.kind === 'main' || session.kind === 'chat')
+		.filter((session) => holds(session.label) || holds(session.ref))
+		.map((session) => ({ ref: session.ref, title: session.label, sub: 'session' }));
+	const tasks = overview.tasks
+		.filter((task) => !task.isClosed)
+		.filter((task) => holds(task.title) || (wanted.includes('#') && holds(task.ref)))
+		.map((task) => ({ ref: task.ref, title: task.title, sub: `task #${task.n}` }));
 
-	return wanted
-		? candidates.filter(
-				(each) => normal(each.title).includes(wanted) || normal(each.ref).includes(wanted),
-			)
-		: [];
+	return wanted ? [...sessions, ...tasks] : [];
 };
 
 export const findSession = defineTool({

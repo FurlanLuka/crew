@@ -83,10 +83,12 @@ Voice turns on when the tab opens, so you can talk to it straight away. Turn it 
 the box and this browser remembers that until you turn it on again; leaving the tab turns it off for
 the moment. A browser that won't open the mic without a tap (Safari on an iPhone, or a permission
 you said no to) gets a line saying to tap the mic. Every button on screen is also something you can
-say, and the session server picks the action the button would run, so "open the dev servers card",
+say, and the session server picks the action the button would run, so "dev servers", "show tasks",
 "open the checkout task", "go back", "allow" or "approve the plan" do what clicking them does. You
 don't need exact words: say it your way and it matches what is on screen. A line above the box shows
-your words as they are heard, then what it heard and what it did.
+your words as they are heard, then what it heard and what it did, and crew's log keeps every turn:
+`crew server logs --cat=genui-turn` shows what was heard, what the session server picked and how sure
+it was, and what ran. The words of a message you dictate never go in it, only their length.
 
 The full list of what the tab understands, with examples, is in
 [Chat and Voice OS commands](voice-os-commands.md#what-you-say-in-the-voice-os-tab).
@@ -109,7 +111,7 @@ the same with voice off. "Input" said on its own opens an empty box, and "input,
 opens it with "the build is green" already in it; the word itself never lands in the message.
 Nothing else starts one, so anything you say without "input" is a request as usual. From then on
 everything you say goes into the box exactly as you said it, across pauses, until "send", and
-nothing in it is read as a command: "open the dev servers card" or "close everything" in the middle
+nothing in it is read as a command: "show the dev servers" or "close everything" in the middle
 of a message is part of the message. Nothing is said back. The words still being heard show under
 the box, and you can type over what is there.
 
