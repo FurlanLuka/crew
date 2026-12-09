@@ -1,7 +1,7 @@
 // Every tool the session server may run, and the root actions that work from anywhere: what needs
 // you, the sessions, a group of them, every task, a session by name. The address the tab opened on
 // adds one root, so a link to a session opens it in a fresh workspace.
-import { root } from '@furlanluka/gen-ui-react/define-tool';
+import { param, root } from '@furlanluka/gen-ui-react/define-tool';
 import type { ActionSpec } from '@furlanluka/gen-ui-workspace/protocol';
 import type { Screen } from '../nav.js';
 import {
@@ -13,6 +13,13 @@ import {
 	sessionsList,
 } from './list-tools.js';
 import { MUTATIONS } from './mutations.js';
+import {
+	closeTasksView,
+	createTaskNamed,
+	NAMED_CLOSE_PARAMS,
+	TASK_MUTATIONS,
+	TASK_PARAMS,
+} from './task-tools.js';
 import { sessionView, taskView, viewOf } from './session-tools.js';
 import { devServers, runsView, serverLogs, toolsView, workstreamTasks } from './side-tools.js';
 
@@ -28,7 +35,9 @@ export const TOOLS = [
 	workstreamTasks,
 	toolsView,
 	runsView,
+	closeTasksView,
 	...MUTATIONS,
+	...TASK_MUTATIONS,
 ];
 
 export const ROOT = {
@@ -37,6 +46,8 @@ export const ROOT = {
 	group: 'group',
 	tasks: 'tasks',
 	find: 'find',
+	newTask: 'new_task',
+	closeTasks: 'close_tasks',
 	address: 'address',
 } as const;
 
@@ -62,6 +73,18 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 		params: FIND_PARAMS,
 		suggest: false,
 		hint: 'only when asked to open or go to one by name, e.g. "open store-front", "open the checkout task"',
+	}),
+	// From anywhere, a workstream named: a card's own "Add a task" takes the one on screen.
+	root(ROOT.newTask, 'Add a task to a workstream by its name', createTaskNamed, {
+		params: { named: param.text('The workstream named, e.g. "store-front"'), ...TASK_PARAMS },
+		suggest: false,
+		hint: 'only when a workstream is named: “add a task to store-front to fix the cart totals”, “new task in store-api: …”',
+	}),
+	// Every workstream's, or one named: a card's own close takes the one on screen.
+	root(ROOT.closeTasks, 'Close or delete tasks in every workstream', closeTasksView, {
+		params: NAMED_CLOSE_PARAMS,
+		suggest: false,
+		hint: 'only when every workstream, all workstreams or a workstream by name is said: “close all done tasks everywhere”, “close all handed-over tasks in store-front”; a card asks before any closes',
 	}),
 	...(address?.kind === 'session'
 		? [

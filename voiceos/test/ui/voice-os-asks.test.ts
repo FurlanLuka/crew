@@ -234,7 +234,9 @@ describe('asks', () => {
 		await bigCard(page).getByRole('button', { name: 'Close task' }).click();
 		const confirm = page.getByRole('alertdialog', { name: 'Confirm' });
 
-		await confirm.getByText('Close Order export CSV?', { exact: false }).waitFor({ timeout: 5000 });
+		await confirm
+			.getByText('Close task #1 Order export CSV?', { exact: false })
+			.waitFor({ timeout: 5000 });
 		expect(h.server.effects.includes('worker_stop')).toBe(false);
 		await confirm.getByRole('button', { name: 'Yes' }).click();
 		await waitForTitle(page, API);

@@ -24,6 +24,7 @@ import { activateSession, taskVerb } from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/genui-tools.js';
 import { loadOverview } from './overview.js';
 import { openByRefActions, openRef } from './session-tools.js';
+import { closeTasksAction } from './task-tools.js';
 
 export interface ListPaneData {
 	groups: ListGroup[];
@@ -151,7 +152,12 @@ const listTool = (view: ListView) =>
 			context: { pane: view.pane, total: rowsOf(data).length, needYou: needsCount(data) },
 		}),
 		rows: listRows,
-		actions: ({ data }) => [...rowActions(data), needsAction(), ...openByRefActions()],
+		actions: ({ data }) => [
+			...rowActions(data),
+			...(view.tool === TOOL.allTasks ? [closeTasksAction(null)] : []),
+			needsAction(),
+			...openByRefActions(),
+		],
 		component: ListCard,
 	});
 
