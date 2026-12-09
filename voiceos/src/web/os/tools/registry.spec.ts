@@ -46,13 +46,15 @@ describe('the registry', () => {
 		expect(names).toContain(TOOL.task);
 	});
 
-	it('the roots → needs, sessions, a group by name, tasks, a search by name; an address of a session adds one', () => {
+	it('the roots → needs, sessions, a group by name, tasks, a search by name, a task added or closed by workstream name; an address of a session adds one', () => {
 		expect(rootsFor(null).map((root) => root.id)).toEqual([
 			ROOT.needs,
 			ROOT.sessions,
 			ROOT.group,
 			ROOT.tasks,
 			ROOT.find,
+			ROOT.newTask,
+			ROOT.closeTasks,
 		]);
 		expect(rootsFor(null).find((root) => root.id === ROOT.group)).toMatchObject({
 			tool: TOOL.sessions,

@@ -31,7 +31,7 @@ export const PlanSheet = ({ ask, dispatch }: PlanSheetProps) => {
 		<Sheet
 			kind="plan"
 			label="plan"
-			tone={isBoard ? 'crit' : 'amber'}
+			tone={isBoard ? 'needs' : 'amber'}
 			title={isBoard ? 'Approve the plan?' : 'Plan ready'}
 			{...(isBoard
 				? { meta: <span className="sh-tool">plan</span> }

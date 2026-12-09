@@ -128,17 +128,17 @@
 	color: var(--label-2);
 }
 .vo.phone .ph-row.waiting .ph-line {
-	color: var(--crit-text);
+	color: var(--needs-text);
 }
 .vo.phone .ph-row.waiting .ph-age {
-	color: var(--crit-text);
+	color: var(--needs-text);
 }
 .vo.phone .ph-badge {
 	width: 10px;
 	height: 10px;
 	margin: 0 5px;
 	border-radius: 50%;
-	background: var(--crit);
+	background: var(--needs);
 }
 .vo.phone .ph-go {
 	display: grid;

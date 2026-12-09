@@ -6,7 +6,7 @@ import type { Session, State } from '../../../shared/protocol.js';
 import { describeSessionBadge, describeSessionMeta } from '../../derive.js';
 import type { Dispatch } from '../../types.js';
 import { useNow } from '../../use-now.js';
-import { describeTaskMeta, readTask, TASK_DOT } from '../../workstream.js';
+import { describeTaskMeta, readTask, taskDotOf } from '../../workstream.js';
 import { GearIcon } from '../GearIcon.js';
 import { NewMenu } from '../NewMenu.js';
 import { BackIcon, DotsIcon } from './phone-icons.js';
@@ -39,7 +39,7 @@ export const SessionTitle = ({ state, session }: SessionTitleProps) => {
 	return (
 		<div className="ttl">
 			<b>
-				<i className={`dot ${task ? TASK_DOT[task.status] : badge.dot}`} aria-hidden="true" />
+				<i className={`dot ${task ? taskDotOf(task) : badge.dot}`} aria-hidden="true" />
 				<span>{task ? `${task.n} · ${task.title}` : readSessionLabel(state, session.ref)}</span>
 			</b>
 			<span className="m">

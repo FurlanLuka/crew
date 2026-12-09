@@ -111,7 +111,17 @@ the session server picked and how sure it was (a dictated message only by its le
 | "approve the plan" | Approves the plan; "reject the plan, keep the old schema" sends it back with your words. |
 | "yes" / "no" | Answers a held command, a redirect or a confirmation the tab asked ("Close store-front#3?"). |
 | "stop it", "stop" | Stops the session's turn. |
+| "new task: fix the cart totals", "create a task to fix the cart totals" | Adds a task to the workstream on screen, titled with your words, and says so. It is not started. |
+| "add a task to store-api to backfill the payments" | Adds it to the workstream you name, from any screen. |
+| "close task 4", "close the checkout retry task" | Opens the Close tasks card, which asks first: "Close task #4 Checkout retry? Its copy goes to the trash; its branch is kept if unmerged." "yes" closes it, "no" keeps it. |
+| "close all handed-over tasks", "close the done ones", "close all tasks older than yesterday", "delete tasks older than a week", "close them all" | The same card, for every open task the words match in the workstream on screen: by status (handed over, done, not started, needs you, working, all open) and age (made before "yesterday", "a week", "3 days", a date). It asks with the count and the numbers, "Close 5 tasks (#2, #4, #7, #9, #11)?", and "yes" closes each one in turn, then says how many closed and which were refused and why. |
+| "close all done tasks in store-front", "close all handed-over tasks everywhere" | The same, in the workstream you name or in every workstream. |
 | "input" | Starts a message in the session's box (see below). |
+
+Delete and close are the same thing for a task: crew keeps no hard delete. Closing trashes the task's
+copy of the repos and deletes its branch only when it is merged, so unmerged work stays reachable.
+"close this" still closes the card in play, never a task; on a task's own screen "close the task"
+closes that one task, behind the same question.
 
 **Always allow** is a click only: said aloud it is refused, because it changes the rules for every
 later call. Copying a secret to another session is the same. Allow once, approve the plan, deny and

@@ -534,7 +534,7 @@
 	font-size: 12.5px;
 }
 .tone-needs {
-	color: var(--crit-text);
+	color: var(--needs-text);
 }
 .tone-running {
 	color: var(--amber);

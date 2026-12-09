@@ -102,7 +102,12 @@ describe("a task's row in the sidebar", () => {
 		[
 			'done and handed',
 			{ status: 'done', handed: '2026-12-01T10:08:00Z' },
-			'Done · handed to the main session',
+			'Handed over · to the main session',
+		],
+		[
+			'needs you, handed: handed wins',
+			{ status: 'needs_you', handed: '2026-12-01T10:08:00Z', summary: 'merge it' },
+			'Handed over · to the main session',
 		],
 		['done', { status: 'done' }, 'Done'],
 		[

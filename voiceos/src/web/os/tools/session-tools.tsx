@@ -28,11 +28,13 @@ import {
 	decideQueued,
 	interruptSession,
 	sendWords,
+	createTask,
 	taskVerb,
 } from './mutations.js';
 import { TOOL } from '../../../shared/genui-tools.js';
 import { MODE_LABELS } from '../../../shared/modes.js';
 import { needsAction } from './list-tools.js';
+import { closeTasksAction, TASK_PARAMS } from './task-tools.js';
 import { loadOverview } from './overview.js';
 import { devServers, runsView, toolsView, workstreamTasks } from './side-tools.js';
 
@@ -171,6 +173,20 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 					'open the tasks',
 				]),
 			}),
+		// Its workstream's, from its main session or any of its tasks: "new task: …", "close task 4".
+		cards &&
+			!data.workstream?.isChat &&
+			action(
+				'new_task',
+				'Add a task',
+				createTask.with({ workstream, label: data.parent?.label ?? data.session.label }),
+				{
+					params: TASK_PARAMS,
+					suggest: false,
+					hint: 'a new task in this workstream, not started: “new task: fix the cart totals”, “create a task to …”, “add a task to …”',
+				},
+			),
+		cards && !data.workstream?.isChat && closeTasksAction(workstream),
 		cards &&
 			action('tools', 'Show the saved tools', toolsView.with({ workstream }), {
 				placement: 'beside',
@@ -241,7 +257,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 					...(parent ? { parent: parent.ref } : {}),
 				}),
 				{
-					confirm: `Close ${label}? Its copy of the repos goes.`,
+					confirm: `Close task #${task.n} ${label}? Its copy goes to the trash; its branch is kept if unmerged.`,
 					destructive: true,
 					// "close this" closes the card (gen-ui's own close), never the task.
 					hint: 'only when the task itself is to be closed, e.g. “close the task”; “close this” closes the card',

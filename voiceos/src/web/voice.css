@@ -311,7 +311,8 @@
 	background: color-mix(in srgb, var(--g) 26%, transparent);
 }
 .vo-gchip .vo-count.alarm {
-	background: var(--crit);
+	background: var(--needs);
+	color: var(--needs-ink);
 }
 .vo-gdots {
 	display: inline-flex;
@@ -956,10 +957,13 @@
 	background: var(--good-fill);
 	color: var(--good);
 }
-.pc-pill.wait,
-.pc-pill.needs {
+.pc-pill.wait {
 	background: var(--amber-fill);
 	color: var(--amber);
+}
+.pc-pill.needs {
+	background: var(--needs-fill);
+	color: var(--needs-text);
 }
 .pc-pill.bad {
 	background: var(--crit-fill);
@@ -1370,6 +1374,9 @@
 }
 .sh-head > .dot.ask {
 	box-shadow: 0 0 0 4px rgba(224, 108, 95, 0.18);
+}
+.sh-head > .dot.needs {
+	box-shadow: 0 0 0 4px rgba(122, 167, 255, 0.2);
 }
 .sh-head > .dot.run {
 	box-shadow: 0 0 0 4px rgba(240, 160, 44, 0.16);
@@ -2538,7 +2545,7 @@ button.line.opens:hover .opens-hint {
 	font-size: 13px;
 }
 .line.working.waiting {
-	color: var(--crit-text);
+	color: var(--needs-text);
 }
 .working-dots {
 	display: inline-flex;

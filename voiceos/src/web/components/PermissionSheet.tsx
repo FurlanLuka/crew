@@ -51,7 +51,7 @@ export const PermissionSheet = ({ ask, dispatch }: PermissionSheetProps) => {
 		<Sheet
 			kind="permission"
 			label="permission"
-			tone="crit"
+			tone="needs"
 			title={copy.title}
 			reason={copy.reason}
 			meta={<span className="sh-tool">{ask.toolName}</span>}

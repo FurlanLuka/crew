@@ -28,7 +28,7 @@ export const DenialSheet = ({ denial, label, dispatch }: DenialSheetProps) => {
 		<Sheet
 			kind="denied"
 			label="denied"
-			tone="crit"
+			tone="needs"
 			title="Auto mode blocked this"
 			reason={command ? `${label} tried to run it` : `${label} tried to ${denial.summary}`}
 			meta={<span className="sh-tool">{denial.toolName}</span>}

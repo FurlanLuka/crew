@@ -66,12 +66,14 @@ describe('the session view', () => {
 		expect(JSON.stringify(described)).not.toContain('stripe');
 	});
 
-	it("a main session → its workstream's cards beside it, a message, no task actions", () => {
+	it("a main session → its workstream's cards beside it, a message, add and close its tasks, no task actions", () => {
 		const actions = sessionActions(toSessionPaneData(main, overview()));
 
 		expect(ids(actions)).toEqual([
 			'servers',
 			'tasks',
+			'new_task',
+			'close_tasks',
 			'tools',
 			'needs',
 			'runs',
@@ -196,7 +198,7 @@ describe('the session view', () => {
 			actions.flatMap((each) => (each && /Task 1|store-front/.test(each.label) ? [each.id] : [])),
 		).toEqual([]);
 		expect(byId(actions, 'close_task')).toMatchObject({
-			confirm: 'Close Task 1? Its copy of the repos goes.',
+			confirm: 'Close task #1 Task 1? Its copy goes to the trash; its branch is kept if unmerged.',
 			destructive: true,
 			args: { verb: 'close', parent: 'store-front/main' },
 		});
