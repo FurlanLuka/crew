@@ -355,6 +355,49 @@ describe('words and voice', () => {
 		await context.close();
 	});
 
+	it("each turn reaches crew's log with its pick and what ran; a dictation's words never do", async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const posted: Record<string, unknown>[] = [];
+		const bodies: string[] = [];
+
+		page.on('request', (request) => {
+			if (request.url().endsWith('/api/v1/log/turn')) {
+				bodies.push(request.postData() ?? '');
+				posted.push(request.postDataJSON() as Record<string, unknown>);
+			}
+		});
+		await waitForTitle(page, 'signals');
+		const sessionId = await sessionIdOf(page);
+
+		await sayTo(page, 'show the dev servers');
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
+		// Other words end the turn before them.
+		await sayTo(page, 'open all tasks');
+		await waitUntil(() => posted.some((each) => each.heard === 'show the dev servers'));
+		expect(posted.find((each) => each.heard === 'show the dev servers')).toEqual({
+			heard: 'show the dev servers',
+			via: 'typed',
+			outcome: 'dev-servers',
+			pick: expect.stringMatching(/\.servers$/),
+			confidence: 1,
+			pane: 'session',
+			dictating: false,
+		});
+
+		await waitForTitle(page, 'All tasks');
+		await page.goto(page.url().replace(/\/os\/.*/, `/os/session/${SIGNALS}`));
+		await waitForTitle(page, 'signals');
+		await h.genui.speak(sessionId, 'Input, the cart totals are wrong.');
+		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
+		await waitUntil(() => posted.some((each) => each.outcome === 'dictate'));
+		expect(posted.find((each) => each.outcome === 'dictate')).toMatchObject({
+			heardLength: 'Input, the cart totals are wrong.'.length,
+			dictating: true,
+		});
+		expect(bodies.join('\n')).not.toContain('cart totals');
+		await context.close();
+	});
+
 	it('the voice button turns voice off and on through the session server', async () => {
 		// This describe's server heard the tabs before this one.
 		const before = h.genui.received.length;

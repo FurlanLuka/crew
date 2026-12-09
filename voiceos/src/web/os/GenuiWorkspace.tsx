@@ -2,6 +2,8 @@
 // again when the tab is opened again, so leaving the tab and coming back never leaves a client behind
 // holding the session's socket. A new key or server reloads the page: generative-ui's client has no
 // way to let its socket go. It tells Voice OS the session's id, which its news is posted for.
+import { createBrowserLogger } from '@furlanluka/gen-ui-log/browser';
+import type { LogRecord } from '@furlanluka/gen-ui-log/fields';
 import { createWorkspace, type Workspace } from '@furlanluka/gen-ui-react/create-workspace';
 import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
 import { WorkspaceProvider } from '@furlanluka/gen-ui-react/WorkspaceProvider';
@@ -13,6 +15,7 @@ import { retryDelay } from './connection.js';
 import type { Screen } from './nav.js';
 import { rootsFor, TOOLS } from './tools/registry.js';
 import { useStreamStatus, useOsClient } from './use-os.js';
+import { noteToolRecord, useTurnLog } from './use-turn-log.js';
 
 // One workspace per browser for this tab: the session server keeps it across reloads.
 const STORAGE_KEY = 'voiceos.os.genui';
@@ -62,6 +65,16 @@ const useWorkspaceFor = (
 		}
 
 		const opening = startAt.current;
+		// gen-ui's own tools logger, as it makes it (its records reach the session server), and each tool
+		// it ran is noted for the turn log.
+		let toService: ((record: LogRecord) => void) | null = null;
+		const logger = createBrowserLogger({
+			component: 'Tools',
+			sink: (record) => {
+				toService?.(record);
+				noteToolRecord(record);
+			},
+		});
 		const created = createWorkspace({
 			tools: TOOLS,
 			roots: rootsFor(opening),
@@ -69,7 +82,10 @@ const useWorkspaceFor = (
 			sessionUrl: config.url,
 			token: config.token,
 			storageKey: STORAGE_KEY,
+			logger,
 		});
+
+		toService = created.client.sink;
 
 		made = {
 			key,
@@ -161,6 +177,12 @@ const SessionIdPost = () => {
 	return null;
 };
 
+const TurnLog = () => {
+	useTurnLog();
+
+	return null;
+};
+
 interface GenuiWorkspaceProps {
 	config: ApiGenuiConfig;
 	// Where a fresh workspace opens: the address, else the oldest thing that needs you.
@@ -203,6 +225,7 @@ export const GenuiWorkspace = ({ config, start, children }: GenuiWorkspaceProps)
 	return (
 		<WorkspaceProvider workspace={workspace}>
 			<SessionIdPost />
+			<TurnLog />
 			{children}
 		</WorkspaceProvider>
 	);

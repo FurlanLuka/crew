@@ -607,11 +607,36 @@ export const startFakeGenui = ({
 			return false;
 		}
 
-		reply(session, heard, picked.action.label, 'typed');
+		// As the hosted server: thought over, the tool run, then the answer with the pick and its
+		// confidence in its call line (the turn log reads it).
+		const via = source === 'transcript' ? 'transcript' : 'typed';
+
+		send(session, {
+			type: 'turn',
+			turnId: 'voice',
+			phase: 'thinking',
+			heard,
+			reply: '',
+			via,
+			call: '',
+		});
 		await execute(session, picked.action, picked.paneId, picked.action.args, {
 			source,
 			dictated: dictatedWordsOf(heard),
 		});
+
+		// A field it opened says its own "Go ahead.".
+		if (!session.dictation) {
+			send(session, {
+				type: 'turn',
+				turnId: 'voice',
+				phase: 'speaking',
+				heard,
+				reply: picked.action.label,
+				via,
+				call: `${picked.paneId ?? 'root'}.${picked.action.id} 1.00 · fake`,
+			});
+		}
 
 		return false;
 	};

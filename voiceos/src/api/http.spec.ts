@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { configureLog } from '../log.js';
 import type { RunSetupCommand } from '../crew/api.js';
 import type { GenuiRoutes } from './http.js';
@@ -488,6 +491,93 @@ describe('genui', () => {
 			404,
 			'GENUI_OFF',
 		));
+});
+
+describe('the turn log', () => {
+	const TURN = {
+		heard: 'Show the dev servers.',
+		via: 'transcript',
+		outcome: 'dev-servers',
+		pick: 'p3.servers',
+		confidence: 0.83,
+		pane: 'session',
+		dictating: false,
+	};
+
+	// Each test writes to its own file: what the route logged, as crew server logs reads it.
+	const withLogFile = async (run: () => Promise<void>): Promise<Record<string, unknown>[]> => {
+		const dir = mkdtempSync(join(tmpdir(), 'voiceos-turn-log-'));
+		const file = join(dir, 'voiceos.log');
+
+		configureLog({ file, quiet: true });
+
+		try {
+			await run();
+
+			return readFileSync(file, 'utf8')
+				.trim()
+				.split('\n')
+				.map((line) => JSON.parse(line) as Record<string, unknown>)
+				.filter((line) => line.cat === 'genui-turn');
+		} finally {
+			configureLog({ quiet: true });
+			rmSync(dir, { recursive: true, force: true });
+		}
+	};
+
+	it('POST /log/turn → one genui-turn line with the pick, the outcome and the pane', async () => {
+		const booted = boot();
+		const lines = await withLogFile(async () => {
+			await expectAccepted(await post(booted, 'log/turn', TURN));
+		});
+
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toMatchObject({ level: 'info', msg: 'turn', ...TURN, phone: null });
+	});
+
+	it('a turn that touched a dictation → its length only, even if the page sent the words', async () => {
+		const booted = boot();
+		const lines = await withLogFile(async () => {
+			await expectAccepted(
+				await post(booted, 'log/turn', {
+					...TURN,
+					heard: 'the words of a message',
+					heardLength: 22,
+					outcome: 'dictate',
+					dictating: true,
+				}),
+			);
+		});
+
+		expect(lines[0]).toMatchObject({ heardLength: 22, outcome: 'dictate', dictating: true });
+		expect(lines[0]).not.toHaveProperty('heard');
+		expect(JSON.stringify(lines)).not.toContain('the words of a message');
+	});
+
+	it('an unknown field, a bad via, or another origin → refused, nothing logged', async () => {
+		const booted = boot();
+		const lines = await withLogFile(async () => {
+			await expectError(
+				await post(booted, 'log/turn', { ...TURN, reply: 'anything' }),
+				400,
+				'INVALID_BODY',
+			);
+			await expectError(await post(booted, 'log/turn', { ...TURN, via: 'x' }), 400, 'INVALID_BODY');
+			expect(
+				(
+					await call({
+						booted,
+						route: 'log/turn',
+						method: 'POST',
+						body: TURN,
+						origin: 'https://evil.example',
+					})
+				).status,
+			).toBe(403);
+		});
+
+		expect(lines).toEqual([]);
+	});
 });
 
 describe('the address', () => {
