@@ -24,7 +24,7 @@ describe('lookOfSession', () => {
 			isOffline: extra.isOffline ?? false,
 		});
 
-	it('an ask, then a blocked call, then waiting → red, named', () => {
+	it('an ask, then a blocked call, then waiting → needs you, named', () => {
 		expect(look(summary('store-front/main'), { asks: [permission] })).toEqual({
 			tone: 'needs',
 			state: 'Needs you · permission',

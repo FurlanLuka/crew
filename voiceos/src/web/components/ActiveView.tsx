@@ -33,7 +33,7 @@ import {
 	type HomeWorkstream,
 	listHomeSections,
 	listTasksWaitingOnYou,
-	TASK_DOT,
+	taskDotOf,
 } from '../workstream.js';
 import { GroupNamePopover } from './GroupNamePopover.js';
 import { GroupMenu } from './TabMenu.js';
@@ -168,7 +168,7 @@ const WaitingList = ({ state, dispatch }: { state: State; dispatch: Dispatch }) 
 			))}
 			{tasks.map(({ ref, task }) => (
 				<button key={ref} type="button" className="ws-wait" onClick={() => open(ref)}>
-					<i className={`dot ${TASK_DOT[task.status]}`} />
+					<i className={`dot ${taskDotOf(task)}`} />
 					<span>
 						<b>{task.title}</b>
 						<small>

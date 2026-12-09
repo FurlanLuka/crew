@@ -360,12 +360,12 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 				{needs.length > 0 && (
 					<button
 						type="button"
-						className="btn danger sm"
+						className="btn needs sm"
 						aria-pressed={side?.tool === TOOL.needsYou}
 						disabled={isDictating && side?.tool !== TOOL.needsYou}
 						onClick={toggleNeeds}
 					>
-						<span className="dot ask" />
+						<span className="dot needs" />
 						{countOf(needs.length, 'needs', 'need')} you
 					</button>
 				)}

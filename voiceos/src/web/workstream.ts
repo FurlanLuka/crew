@@ -35,6 +35,13 @@ export const TASK_DOT: Record<TaskStatus, string> = {
 	done: 'ok',
 };
 
+// A task handed over is the main session's work now: neutral, never "needs you", whatever its status.
+export const taskDotOf = (task: TaskInfo): string =>
+	task.closed ? 'ring' : task.handed ? 'handed' : TASK_DOT[task.status];
+
+export const isTaskNeedingYou = (task: TaskInfo): boolean =>
+	!task.closed && !task.handed && task.status === 'needs_you';
+
 export const readTask = (state: State, ref: string): TaskInfo | undefined =>
 	isTaskRef(ref) ? findTask(state.tasks, ref) : undefined;
 
@@ -82,18 +89,20 @@ export const describeTaskRow = (task: TaskInfo, now: number): string => {
 		return `Closed${ageSince(task.closed, now) ? ` · ${ageSince(task.closed, now)} ago` : ''}`;
 	}
 
+	if (task.handed) {
+		return 'Handed over · to the main session';
+	}
+
 	const detail =
 		task.status === 'working'
 			? ageSince(task.run?.started ?? task.updated, now)
 			: task.status === 'needs_you'
 				? (describeLimitHit(task) ?? task.summary)
-				: task.status === 'done' && task.handed
-					? 'handed to the main session'
-					: task.from
-						? `opened by ${task.from}`
-						: task.status === 'waiting'
-							? task.summary
-							: null;
+				: task.from
+					? `opened by ${task.from}`
+					: task.status === 'waiting'
+						? task.summary
+						: null;
 
 	return detail ? `${label} · ${detail}` : label;
 };
@@ -147,8 +156,8 @@ export const describeStatusBlock = (task: TaskInfo, now: number): StatusBlock =>
 	const body = task.body?.trim() || null;
 
 	return {
-		dot: task.closed ? 'ring' : TASK_DOT[task.status],
-		label: task.closed ? 'Closed' : TASK_STATUS_LABELS[task.status],
+		dot: taskDotOf(task),
+		label: task.closed ? 'Closed' : task.handed ? 'Handed over' : TASK_STATUS_LABELS[task.status],
 		note: updated ? `updated ${updated} ago` : null,
 		sentence: task.summary?.trim() || null,
 		facts: [...(task.facts ?? []), ...extra],
@@ -312,7 +321,7 @@ const toHomeWorkstream = (state: State, ref: string): HomeWorkstream => {
 		isActive: isActive(state, ref),
 		openTasks: open.length,
 		doneTasks: open.filter((task) => task.status === 'done').length,
-		needsYou: open.filter((task) => task.status === 'needs_you').length,
+		needsYou: open.filter(isTaskNeedingYou).length,
 	};
 };
 
@@ -395,12 +404,15 @@ export const describeTaskCounts = (row: HomeWorkstream): string => {
 };
 
 // Tasks across every workstream that wait on the developer: done (ready to hand over) or needing
-// them, newest first. What Home's side list shows.
+// them, newest first; one already handed over waits on no one. What Home's side list shows.
 export const listTasksWaitingOnYou = (state: State): { ref: string; task: TaskInfo }[] =>
 	Object.entries(state.tasks)
 		.flatMap(([workstream, tasks]) =>
 			tasks
-				.filter((task) => !task.closed && (task.status === 'done' || task.status === 'needs_you'))
+				.filter(
+					(task) =>
+						!task.closed && !task.handed && (task.status === 'done' || task.status === 'needs_you'),
+				)
 				.map((task) => ({ ref: toTaskRef(workstream, task.n), task })),
 		)
 		.filter(({ ref }) => Boolean(state.sessions[ref]))

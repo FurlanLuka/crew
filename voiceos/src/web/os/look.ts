@@ -14,7 +14,9 @@ import { TASK_STATUS_LABELS } from '../../shared/tasks.js';
 import { describeConfirm } from '../prompts.js';
 import type { Screen } from './nav.js';
 
-// One colour, one meaning: red needs you, amber at work, green ready or done, grey off.
+// One colour, one meaning: blue needs you (your turn, never an alarm), amber at work, green ready or
+// done, grey off or handed over. Red is only a failure (a dead server, a lost connection), never a
+// tone a session or a task takes.
 export type Tone = 'needs' | 'running' | 'good' | 'off';
 
 const LOCAL_TITLE = 'This Mac';
@@ -82,8 +84,16 @@ export const lookOfSession = ({ session, denials, asks, isOffline }: LookParams)
 		: { tone: 'good', state: 'Idle' };
 };
 
+// A task handed over is the main session's work now: it waits on no one here.
+export const isTaskNeedingYou = (task: ApiTask): boolean =>
+	!task.isClosed && !task.isHanded && task.status === 'needs_you';
+
 export const toneOfTask = (task: ApiTask): Tone => {
-	if (task.status === 'needs_you') {
+	if (task.isHanded && !task.isClosed) {
+		return 'off';
+	}
+
+	if (isTaskNeedingYou(task)) {
 		return 'needs';
 	}
 

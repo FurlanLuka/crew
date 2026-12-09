@@ -312,7 +312,7 @@ button.ws-row:hover {
 	color: var(--label-3);
 }
 .ws-row.need .sub {
-	color: var(--crit-text);
+	color: var(--needs-text);
 }
 .ws-row.closed {
 	cursor: default;
@@ -677,7 +677,7 @@ button.ws-row:hover {
 	border-top: 0;
 }
 .ws-home-row.waiting {
-	background: var(--crit-fill);
+	background: var(--needs-fill);
 }
 .ws-home-open {
 	flex: 1;
