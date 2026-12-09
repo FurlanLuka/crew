@@ -57,7 +57,8 @@ one in the environment crew's server starts in.
 ## The page
 
 One big card in the middle holds what you are working on: a session, a task, or a list (**Sessions**
-or **All tasks**). It opens on the oldest thing that needs you, else your first active workstream.
+or **All tasks**). A fresh tab opens on **Sessions**, and so does closing the last card; a link to a
+session opens that session, and a reload keeps what was on screen.
 
 Opening something else parks what was there on the rail at the left, newest first. Each entry is
 three lines of text: the name with its dot, its state in its colour ("Needs you · plan", "Working · 7

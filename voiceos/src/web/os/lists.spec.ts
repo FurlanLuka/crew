@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { findGroupNamed, groupSessions, groupTasks, pickStart } from './lists.js';
+import { findGroupNamed, groupSessions, groupTasks } from './lists.js';
 import { MACHINES, summary, task } from './spec-fixtures.js';
 
 describe('groupTasks', () => {
@@ -134,15 +134,5 @@ describe('findGroupNamed', () => {
 		expect(findGroupNamed(groups, 'the work group')?.id).toBe('g1');
 		expect(findGroupNamed(groups, 'side')?.id).toBe('g2');
 		expect(findGroupNamed(groups, 'my sessions')).toBeNull();
-	});
-});
-
-describe('pickStart', () => {
-	it('what needs you first, else the first active workstream, else Sessions', () => {
-		expect(pickStart([], [summary('chat/x'), summary('a/main')])).toEqual({
-			kind: 'session',
-			ref: 'a/main',
-		});
-		expect(pickStart([], [])).toEqual({ kind: 'list', list: 'sessions' });
 	});
 });

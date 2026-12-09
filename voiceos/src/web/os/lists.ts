@@ -20,8 +20,7 @@ import {
 	stateOfTask,
 	toneOfTask,
 } from './look.js';
-import type { Screen, SessionScreen } from './nav.js';
-import type { NeedRow } from './needs.js';
+import type { SessionScreen } from './nav.js';
 
 export interface ListRow {
 	id: string;
@@ -267,18 +266,4 @@ export const groupSessions = (
 		isShowingAll: all,
 		only: null,
 	};
-};
-
-// Where the tab opens: the oldest thing that needs you, else the first active workstream, else the
-// list of sessions.
-export const pickStart = (needs: NeedRow[], sessions: ApiSessionSummary[]): Screen => {
-	const first = needs[0];
-
-	if (first) {
-		return first.screen;
-	}
-
-	const active = sessions.find((session) => session.kind === 'main' && session.isActive);
-
-	return active ? { kind: 'session', ref: active.ref } : { kind: 'list', list: 'sessions' };
 };

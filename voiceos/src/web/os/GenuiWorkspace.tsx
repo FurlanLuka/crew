@@ -185,7 +185,7 @@ const TurnLog = () => {
 
 interface GenuiWorkspaceProps {
 	config: ApiGenuiConfig;
-	// Where a fresh workspace opens: the address, else the oldest thing that needs you.
+	// Where a fresh workspace opens: the address, else Sessions.
 	start: Screen;
 	children: ReactNode;
 }

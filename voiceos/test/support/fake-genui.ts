@@ -161,6 +161,8 @@ export interface FakeGenui {
 	end: (sessionId: string, reason: string) => void;
 	// Loads every pane of the session again, as after a reconnect.
 	reloadAll: (sessionId: string) => Promise<void>;
+	// Closes every group, as the developer closing the last card leaves the stage.
+	closeAll: (sessionId: string) => void;
 	stop: () => void;
 }
 
@@ -1172,6 +1174,16 @@ export const startFakeGenui = ({
 
 			if (session) {
 				await reloadAll(session);
+				push(session);
+			}
+		},
+		closeAll: (sessionId) => {
+			const session = sessions.get(sessionId);
+
+			if (session) {
+				record(session);
+				session.groups = [];
+				session.active = null;
 				push(session);
 			}
 		},
