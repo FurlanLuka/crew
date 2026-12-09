@@ -20,8 +20,7 @@ import {
 	stateOfTask,
 	toneOfTask,
 } from './look.js';
-import type { Screen, SessionScreen } from './nav.js';
-import type { NeedRow } from './needs.js';
+import type { SessionScreen } from './nav.js';
 
 export interface ListRow {
 	id: string;
@@ -64,21 +63,24 @@ const newestFirst = (a: ApiTask, b: ApiTask): number =>
 	(Date.parse(b.updated) || 0) - (Date.parse(a.updated) || 0);
 
 // Every workstream's open tasks, as the Tasks card lists them (a closed one is crew's history): what
-// needs you, then what is at work or done, then what waits to start.
+// needs you, then what is at work or done, then what was handed over, then what waits to start.
 export const groupTasks = (tasks: ApiTask[], machines: ApiMachine[] = []): ListGroup[] => {
 	const sorted = tasks.filter((task) => !task.isClosed).sort(newestFirst);
 	const toRow = (task: ApiTask) => taskRow(task, machines);
+	const handed = sorted.filter((task) => task.isHanded);
+	const rest = sorted.filter((task) => !task.isHanded);
 	const groups: ListGroup[] = [
-		{ head: 'needs you', rows: sorted.filter((task) => toneOfTask(task) === 'needs').map(toRow) },
+		{ head: 'needs you', rows: rest.filter((task) => toneOfTask(task) === 'needs').map(toRow) },
 		{
 			head: 'working and done',
-			rows: sorted
+			rows: rest
 				.filter((task) => toneOfTask(task) === 'running' || toneOfTask(task) === 'good')
 				.map(toRow),
 		},
+		{ head: 'handed over', rows: handed.map(toRow) },
 		{
 			head: 'not started',
-			rows: sorted.filter((task) => toneOfTask(task) === 'off').map(toRow),
+			rows: rest.filter((task) => toneOfTask(task) === 'off').map(toRow),
 		},
 	];
 
@@ -267,18 +269,4 @@ export const groupSessions = (
 		isShowingAll: all,
 		only: null,
 	};
-};
-
-// Where the tab opens: the oldest thing that needs you, else the first active workstream, else the
-// list of sessions.
-export const pickStart = (needs: NeedRow[], sessions: ApiSessionSummary[]): Screen => {
-	const first = needs[0];
-
-	if (first) {
-		return first.screen;
-	}
-
-	const active = sessions.find((session) => session.kind === 'main' && session.isActive);
-
-	return active ? { kind: 'session', ref: active.ref } : { kind: 'list', list: 'sessions' };
 };

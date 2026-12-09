@@ -89,6 +89,23 @@ export const genuiSessionBodySchema = z.object({
 		.regex(/^[\w-]+$/, 'not a session id'),
 });
 
+// One voice turn of the tab, for crew's log (src/web/os/turn-log.ts). A turn that touched a dictation
+// carries only the length of its words: they are the developer's message.
+export const turnLogBodySchema = z
+	.object({
+		heard: z.string().max(1000).optional(),
+		heardLength: z.number().int().min(0).max(1_000_000).optional(),
+		via: z.enum(['transcript', 'typed', 'click', 'model_request']),
+		outcome: z.string().min(1).max(300),
+		pick: z.string().max(200).nullable(),
+		confidence: z.number().min(0).max(1).nullable(),
+		pane: z.string().max(100).nullable(),
+		dictating: z.boolean(),
+	})
+	.strict();
+
+export type ApiTurnLog = z.infer<typeof turnLogBodySchema>;
+
 export const SESSION_STATUSES = ['stopped', 'starting', 'idle', 'running', 'blocked'] as const;
 
 // main: a workstream's main session; task: one of its tasks; chat: a plain session; setup: a

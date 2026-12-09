@@ -66,12 +66,14 @@ describe('the session view', () => {
 		expect(JSON.stringify(described)).not.toContain('stripe');
 	});
 
-	it("a main session → its workstream's cards beside it, a message, no task actions", () => {
+	it("a main session → its workstream's cards beside it, a message, add and close its tasks, no task actions", () => {
 		const actions = sessionActions(toSessionPaneData(main, overview()));
 
 		expect(ids(actions)).toEqual([
 			'servers',
 			'tasks',
+			'new_task',
+			'close_tasks',
 			'tools',
 			'needs',
 			'runs',
@@ -98,20 +100,22 @@ describe('the session view', () => {
 			label: 'Input',
 			hint: 'start a message to this session; say this to begin dictating',
 		});
-		expect(byId(actions, 'servers').label).toBe('Open the Dev servers card');
-		expect(byId(actions, 'tasks').label).toBe('Open the Tasks card beside this session');
+		expect(byId(actions, 'servers').label).toBe('Show the dev servers');
+		expect(byId(actions, 'tasks').label).toBe('Show the tasks');
 	});
 
-	it('every label is a UI command: no session name in any, a hint saying when it is meant', () => {
+	it('every label is what people say, with no session name in it; a card names its ways in its hint', () => {
 		const busy = { ...main, status: 'running' as const, asks: [permission] };
 		const actions = sessionActions(toSessionPaneData(busy, overview())).filter(
 			(each): each is Exclude<typeof each, false | null | undefined> => Boolean(each),
 		);
 
 		expect(actions.filter((each) => /store-front/.test(each.label))).toEqual([]);
-		expect(byId(actions, 'interrupt').label).toBe("Stop the session's turn");
-		expect(byId(actions, 'tools').hint).toMatch(/^only a request naming the Tools card/);
-		expect(byId(actions, 'interrupt').hint).toMatch(/^only when asked to/);
+		expect(byId(actions, 'interrupt').label).toBe('Stop the session');
+		expect(byId(actions, 'interrupt').hint).toContain('“stop it”');
+		expect(byId(actions, 'tools').hint).toContain('“open tools”');
+		expect(byId(actions, 'tasks').hint).toContain('“what are the tasks”');
+		expect(byId(actions, 'servers').hint).toContain('“dev servers”');
 	});
 
 	it('a permission ask → allow, always and deny, each the answer by its id', () => {
@@ -194,7 +198,7 @@ describe('the session view', () => {
 			actions.flatMap((each) => (each && /Task 1|store-front/.test(each.label) ? [each.id] : [])),
 		).toEqual([]);
 		expect(byId(actions, 'close_task')).toMatchObject({
-			confirm: 'Close Task 1? Its copy of the repos goes.',
+			confirm: 'Close task #1 Task 1? Its copy goes to the trash; its branch is kept if unmerged.',
 			destructive: true,
 			args: { verb: 'close', parent: 'store-front/main' },
 		});

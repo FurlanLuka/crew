@@ -189,9 +189,9 @@ line shows where it will land. Home's list follows the same order, and it is kep
 across projects. Drop a tab on the middle of another tab (an outline shows it, where the edge shows a
 line) and name the group; it gets its own colour, which you can change. Drop a tab on the middle of a
 group to add it. A group is one chip: its sessions' dots, the one that needs you first, its name, and
-how many it holds, the count red when one of them needs you. Click it and the bar holds only that
+how many it holds, the count blue when one of them needs you. Click it and the bar holds only that
 group, its tabs inside its colour, with **‹** at the end to bring the rest back; Esc closes it too,
-and a red dot on **‹** says a session outside it needs you. Opening a session outside the group, or
+and a blue dot on **‹** says a session outside it needs you. Opening a session outside the group, or
 activating one, closes it; a task of one of its sessions keeps it open. Right-click a tab (a long
 press on a touch screen) to add it to a group, start one with another tab, or take it out;
 right-click a group to open, rename, recolour or ungroup it. Home lists each group first, in its
@@ -349,7 +349,8 @@ your own, such as "api work", and Chat shows that name everywhere.
 When a session asks you a question, shows a plan or asks for permission, the page docks it above the
 text box as a raised card: a title that asks, what you are judging (the command, the plan, the
 options), and the answers on the right, the main one last. The session's tab and its row on Home turn
-red until you answer.
+blue until you answer. Blue is "your turn" everywhere in Chat; red is kept for what failed (a dead
+server, an error, a lost connection), and a task handed over is grey.
 
 ![store/wrk1's question docked above the text box: where the worker should pick up the order emails, with A Redis queue, A jobs table in Postgres, Send them inline for now and Something else…](../images/voice-os/question.png)
 
@@ -402,7 +403,7 @@ Whether auto mode is available depends on your Claude Code account, model and se
 asks for it but does not check what Claude Code did with the request; any permission prompt
 Claude Code raises comes to you like the others.
 
-When auto mode blocks something, the session page docks a card with a red dot above the text box that
+When auto mode blocks something, the session page docks a card with a blue dot above the text box that
 says what the session was trying to do ("Auto mode blocked this · store/wrk1 tried to run make
 deploy-staging").
 
@@ -582,7 +583,7 @@ once the session has taken it.
 While a turn runs, the session shows it is at work for the whole of it, so it never looks idle. A
 tool call still running has three soft dots and its clock on its own line; while it thinks, a
 "Thinking" line with the time sits at the bottom of the stream; a reply arriving has its caret. When
-it needs you, the bottom line says so in red, like its tab. When the turn ends it all goes away. The
+it needs you, the bottom line says so in blue, like its tab. When the turn ends it all goes away. The
 session's dot on its tab, in the header and on Home turns while it works, and **Stop turn** in its
 header stops it.
 
@@ -711,7 +712,7 @@ From then on, open it from the home screen.
 
 **Home** lists your workstreams under their projects, one row each, with the groups you made on the
 desktop first, each under its name in its colour. The one waiting on you comes first, its line in
-red with what it asks. Each row says how long the session has been working or waiting. **+** and the
+blue with what it asks. Each row says how long the session has been working or waiting. **+** and the
 gear are at the top. Tap a session to open it.
 
 ![Chat Home on a phone: 3 sessions on 2 machines, one needs you; store/wrk1 asks where the worker should pick up the order emails, waiting 15 minutes; store/main on This Mac working for 7 minutes and store/main on Build box for 10](../images/voice-os/phone-home.png)

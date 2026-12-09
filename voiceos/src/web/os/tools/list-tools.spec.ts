@@ -135,13 +135,19 @@ describe('the lists', () => {
 		expect(actions).toContain('open_task');
 	});
 
-	it('a name → every session or open task holding it, any case, ref included', () => {
-		expect(findSessions(overview(), 'STORE').map((each) => each.ref)).toEqual([
-			'store-front/main',
-			'store-front/main#1',
+	it('a name → every session holding it by name or ref and every open task by title, any case', () => {
+		expect(findSessions(overview(), 'STORE').map((each) => each.ref)).toEqual(['store-front/main']);
+		expect(findSessions(overview(), 'main').map((each) => each.ref)).toEqual(['store-front/main']);
+		expect(findSessions(overview(), 'task 2').map((each) => each.ref)).toEqual([
 			'store-front/main#2',
 		]);
 		expect(findSessions(overview(), 'notes').map((each) => each.ref)).toEqual(['chat/notes']);
 		expect(findSessions(overview(), '  ')).toEqual([]);
+	});
+
+	it("a task number said → the tasks whose ref holds it, the workstream's name alone never", () => {
+		expect(findSessions(overview(), 'main#1').map((each) => each.ref)).toEqual([
+			'store-front/main#1',
+		]);
 	});
 });

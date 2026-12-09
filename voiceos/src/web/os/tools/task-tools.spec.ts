@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'bun:test';
+import type { ActResult, HttpMethod, OsClient } from '../client.js';
+import { task } from '../spec-fixtures.js';
+import { TOOL } from '../../../shared/genui-tools.js';
+import { ROOT, rootsFor } from './registry.js';
+import { sessionActions, toSessionPaneData } from './session-tools.js';
+import {
+	closeTasks,
+	closeTasksActions,
+	describeCloseOutcomes,
+	describeCloseTasks,
+	toCloseData,
+} from './task-tools.js';
+import { byId, click, ids, main, overview, WORKSTREAM } from './tool-fixtures.js';
+
+const NOW = Date.parse('2026-12-09T15:00:00Z');
+const FRONT = WORKSTREAM.ref;
+const OTHER = { ...WORKSTREAM, ref: 'store-api/main', label: 'store-api' };
+
+const TASKS = [
+	task(2, {
+		title: 'Cart totals',
+		status: 'done',
+		isHanded: true,
+		created: '2026-12-01T09:00:00Z',
+	}),
+	task(4, { title: 'Checkout retry', status: 'needs_you', isHanded: true }),
+	task(5, {
+		title: 'Price cache',
+		status: 'working',
+		isRunning: true,
+		created: '2026-12-09T09:00:00Z',
+	}),
+	task(1, {
+		ref: 'store-api/main#1',
+		workstream: 'store-api/main',
+		title: 'Order export',
+		isHanded: true,
+	}),
+];
+
+describe('the Close tasks card', () => {
+	it('handed over on the workstream on screen → asks with the count and the numbers', () => {
+		const data = toCloseData(
+			{ workstream: FRONT, status: 'handed over' },
+			TASKS,
+			[WORKSTREAM, OTHER],
+			NOW,
+		);
+
+		expect(data.matches.map((each) => each.n)).toEqual([2, 4]);
+		expect(describeCloseTasks(data).speech).toBe(
+			'Close 2 tasks (#2, #4)? Their copies go to the trash; their branches are kept if unmerged. Say yes to close them.',
+		);
+	});
+
+	it('one task by number → its number, title and what happens to its copy', () => {
+		const data = toCloseData({ workstream: FRONT, task: '4' }, TASKS, [WORKSTREAM], NOW);
+
+		expect(describeCloseTasks(data).speech).toBe(
+			'Close task #4 Checkout retry? Its copy goes to the trash; its branch is kept if unmerged. Say yes to close it.',
+		);
+	});
+
+	it('every workstream, or one named; an age read', () => {
+		expect(
+			toCloseData({ status: 'handed over' }, TASKS, [WORKSTREAM, OTHER], NOW).matches.map(
+				(each) => each.ref,
+			),
+		).toEqual(['store-api/main#1', 'store-front/main#2', 'store-front/main#4']);
+		expect(
+			toCloseData({ named: 'store-api' }, TASKS, [WORKSTREAM, OTHER], NOW).matches.map(
+				(each) => each.ref,
+			),
+		).toEqual(['store-api/main#1']);
+		expect(
+			toCloseData(
+				{ workstream: FRONT, olderThan: 'yesterday' },
+				TASKS,
+				[WORKSTREAM],
+				NOW,
+			).matches.map((each) => each.n),
+		).toEqual([2, 4]);
+	});
+
+	it('nothing matches, a name or an age it cannot read → said, nothing to close', () => {
+		const none = toCloseData(
+			{ workstream: FRONT, status: 'not started' },
+			TASKS,
+			[WORKSTREAM],
+			NOW,
+		);
+
+		expect(describeCloseTasks(none).speech).toBe('No not-started tasks in store-front to close.');
+		expect(ids(closeTasksActions(none, { workstream: FRONT }))).toEqual(['keep', 'refilter']);
+		expect(
+			describeCloseTasks(toCloseData({ named: 'billing' }, TASKS, [WORKSTREAM], NOW)).speech,
+		).toBe('No workstream is called billing.');
+		expect(
+			describeCloseTasks(toCloseData({ olderThan: 'a while' }, TASKS, [WORKSTREAM], NOW)).speech,
+		).toStartWith("I can't read “a while” as an age.");
+	});
+
+	it('its yes closes exactly what it lists; its no closes the card', () => {
+		const data = toCloseData(
+			{ workstream: FRONT, status: 'handed over' },
+			TASKS,
+			[WORKSTREAM],
+			NOW,
+		);
+		const actions = closeTasksActions(data, { workstream: FRONT });
+
+		expect(ids(actions)).toEqual(['close_listed', 'keep', 'refilter']);
+		expect(byId(actions, 'close_listed')).toMatchObject({
+			label: 'Yes, close them',
+			tool: 'close-listed-tasks',
+			args: {
+				tasks: [
+					{ ref: 'store-front/main#2', n: 2 },
+					{ ref: 'store-front/main#4', n: 4 },
+				],
+			},
+		});
+		expect(byId(actions, 'keep').tool).toBe('@close');
+	});
+});
+
+describe('closing them', () => {
+	it('each through the task close path, one after another; a refusal is said and the rest close', async () => {
+		const paths: string[] = [];
+		const api = {
+			act: async (_method: HttpMethod, path: string): Promise<ActResult> => {
+				paths.push(path);
+
+				return path.includes('%234')
+					? {
+							ok: false,
+							status: 409,
+							code: 'TASK_CLOSED',
+							message: 'Task store-front/main#4 is closed.',
+						}
+					: { ok: true, isQueued: false };
+			},
+		} as unknown as OsClient;
+		const run = closeTasks.run as (ctx: unknown) => Promise<unknown>;
+		const result = await run({
+			fields: {
+				tasks: [
+					{ ref: 'store-front/main#2', n: 2 },
+					{ ref: 'store-front/main#4', n: 4 },
+				],
+			},
+			api,
+		});
+
+		expect(paths).toEqual([
+			'/tasks/store-front%2Fmain%232/close',
+			'/tasks/store-front%2Fmain%234/close',
+		]);
+		expect(result).toEqual({
+			status: 'done',
+			speech: 'Closed 1 task. #4 was refused: Task store-front/main#4 is closed.',
+			toast: 'Closed 1 task. #4 was refused: Task store-front/main#4 is closed.',
+		});
+	});
+
+	it('every one refused → a conflict, said', () =>
+		expect(
+			describeCloseOutcomes([{ ref: 'a#1', n: 1, ok: false, reason: 'it is running.' }]),
+		).toEqual({
+			status: 'conflict',
+			speech: '#1 was refused: it is running.',
+		}));
+});
+
+describe('the voice actions', () => {
+	it("a session card → add a task and close its workstream's tasks, the card beside", () => {
+		const actions = sessionActions(toSessionPaneData(main, overview()));
+
+		expect(byId(actions, 'new_task')).toMatchObject({
+			label: 'Add a task',
+			args: { workstream: FRONT, label: 'store-front' },
+			params: { title: { type: 'text' } },
+		});
+		expect(byId(actions, 'close_tasks')).toMatchObject({
+			tool: TOOL.closeTasks,
+			placement: 'beside',
+			args: { workstream: FRONT },
+		});
+		expect(Object.keys(byId(actions, 'close_tasks').params)).toEqual([
+			'task',
+			'status',
+			'olderThan',
+		]);
+		// "close this" closes the card: no task action's label reads like it.
+		expect(actions.filter((each) => each && /^close this$/i.test(each.label))).toEqual([]);
+	});
+
+	it('the roots → a task added to a workstream named; a close from anywhere takes a name', async () => {
+		const add = byId(rootsFor(null), ROOT.newTask);
+		const { result, acts } = await click(add, {
+			reads: { workstreams: { workstreams: [WORKSTREAM, OTHER] } },
+			given: { named: 'store-api', title: 'fix the cart totals' },
+		});
+
+		expect(acts).toEqual([
+			{
+				method: 'POST',
+				path: '/tasks',
+				body: { workstream: 'store-api/main', title: 'fix the cart totals' },
+			},
+		]);
+		expect(result).toMatchObject({
+			status: 'done',
+			speech: 'Added a task to store-api: fix the cart totals. It waits until you start it.',
+		});
+		expect(Object.keys(byId(rootsFor(null), ROOT.closeTasks).params)).toEqual([
+			'task',
+			'status',
+			'olderThan',
+			'named',
+		]);
+	});
+
+	it('a task added on screen → said with its title, never started', async () => {
+		const { result, acts } = await click(
+			byId(sessionActions(toSessionPaneData(main, overview())), 'new_task'),
+			{
+				given: { title: 'fix the cart totals' },
+			},
+		);
+
+		expect(acts).toEqual([
+			{ method: 'POST', path: '/tasks', body: { workstream: FRONT, title: 'fix the cart totals' } },
+		]);
+		expect(result).toMatchObject({
+			speech: 'Added a task to store-front: fix the cart totals. It waits until you start it.',
+		});
+	});
+});

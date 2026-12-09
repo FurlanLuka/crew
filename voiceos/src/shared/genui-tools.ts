@@ -12,6 +12,7 @@ export const TOOL = {
 	workstreamTasks: 'workstream-tasks',
 	tools: 'tools',
 	runs: 'runs',
+	closeTasks: 'close-tasks',
 } as const;
 
 // Every card beside the big one shares one place: opening another replaces it, as the tab did.

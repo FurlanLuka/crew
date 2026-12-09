@@ -4,6 +4,7 @@
 // voice, the side cards.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { COOKIE_NAME } from '../../src/gateway/auth.js';
+import { TOOL } from '../../src/shared/genui-tools.js';
 import { Store } from '../../src/state/store.js';
 import { PAGE_TOKEN } from './page-server.js';
 import { API, FRONT, SIGNALS } from './os-seed.js';
@@ -49,7 +50,7 @@ describe('the tab', () => {
 		await context.close();
 	});
 
-	it("opens on the oldest thing that needs you, reads only the chat API and the session server, and tells crew the session's id", async () => {
+	it("a fresh tab at /os opens on Sessions, never a session picked for you; reads only the chat API and the session server, and tells crew the session's id", async () => {
 		// Signed in by its cookie, never through /login: that lands on Home, whose Chat half opens a
 		// WebSocket of its own.
 		const context = await h.browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -61,9 +62,12 @@ describe('the tab', () => {
 		watchPageErrors(page);
 		page.on('websocket', (socket) => sockets.push(socket.url()));
 		await page.goto(h.server.url('/os'));
-		await waitForTitle(page, FRONT);
-		await waitUntil(() => page.url().endsWith(`/os/session/${FRONT}`));
+		await waitForTitle(page, 'Sessions');
+		await waitUntil(() => page.url().endsWith('/os/sessions'));
+		// Things need the developer, and still nothing opens on its own.
 		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(1);
+		expect(await page.locator(`.os-pane[data-tool="${TOOL.session}"]`).count()).toBe(0);
+		expect(await page.locator('.os-pane').count()).toBe(1);
 		// The only socket is the session server's: never the page's own.
 		expect(sockets.every((url) => url.startsWith(h.genui.url.replace('http', 'ws')))).toBe(true);
 		expect(sockets.length).toBeGreaterThan(0);
@@ -71,6 +75,32 @@ describe('the tab', () => {
 		const id = await sessionIdOf(page);
 
 		expect(h.server.genuiSessions).toContain(id);
+		await context.close();
+	});
+
+	it('a deep link opens its session; a reload keeps what was on screen', async () => {
+		const { context, page } = await open(`/os/session/${API}`);
+
+		await waitForTitle(page, API);
+		await page.locator('.os-top .os-lists').getByRole('button', { name: 'All tasks' }).click();
+		await waitForTitle(page, 'All tasks');
+		await waitUntil(() => page.url().endsWith('/os/tasks'));
+
+		await page.reload();
+		await waitForTitle(page, 'All tasks');
+		expect(new URL(page.url()).pathname).toBe('/os/tasks');
+		expect(await page.getByRole('button', { name: `Go back to ${API}` }).count()).toBe(1);
+		await context.close();
+	});
+
+	it('closing the last card lands on Sessions, never an empty stage', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		h.genui.closeAll(await sessionIdOf(page));
+		await waitForTitle(page, 'Sessions');
+		await waitUntil(() => page.url().endsWith('/os/sessions'));
+		expect(await page.locator(`.os-pane[data-tool="${TOOL.session}"]`).count()).toBe(0);
 		await context.close();
 	});
 
@@ -352,6 +382,49 @@ describe('words and voice', () => {
 		// The list keeps voice: the box's own button in its foot, and the last request above it.
 		await bigCard(page).locator('.os-voice').waitFor({ timeout: 5000 });
 		await page.getByRole('status').filter({ hasText: 'open all tasks' }).waitFor({ timeout: 5000 });
+		await context.close();
+	});
+
+	it("each turn reaches crew's log with its pick and what ran; a dictation's words never do", async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const posted: Record<string, unknown>[] = [];
+		const bodies: string[] = [];
+
+		page.on('request', (request) => {
+			if (request.url().endsWith('/api/v1/log/turn')) {
+				bodies.push(request.postData() ?? '');
+				posted.push(request.postDataJSON() as Record<string, unknown>);
+			}
+		});
+		await waitForTitle(page, 'signals');
+		const sessionId = await sessionIdOf(page);
+
+		await sayTo(page, 'show the dev servers');
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
+		// Other words end the turn before them.
+		await sayTo(page, 'open all tasks');
+		await waitUntil(() => posted.some((each) => each.heard === 'show the dev servers'));
+		expect(posted.find((each) => each.heard === 'show the dev servers')).toEqual({
+			heard: 'show the dev servers',
+			via: 'typed',
+			outcome: 'dev-servers',
+			pick: expect.stringMatching(/\.servers$/),
+			confidence: 1,
+			pane: 'session',
+			dictating: false,
+		});
+
+		await waitForTitle(page, 'All tasks');
+		await page.goto(page.url().replace(/\/os\/.*/, `/os/session/${SIGNALS}`));
+		await waitForTitle(page, 'signals');
+		await h.genui.speak(sessionId, 'Input, the cart totals are wrong.');
+		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
+		await waitUntil(() => posted.some((each) => each.outcome === 'dictate'));
+		expect(posted.find((each) => each.outcome === 'dictate')).toMatchObject({
+			heardLength: 'Input, the cart totals are wrong.'.length,
+			dictating: true,
+		});
+		expect(bodies.join('\n')).not.toContain('cart totals');
 		await context.close();
 	});
 

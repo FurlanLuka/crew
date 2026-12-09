@@ -31,7 +31,7 @@ export const ThinkingLine = ({ since }: { since: number | null }) => (
 // what: the kind of ask it waits on, when the stream knows it ("Waiting on you · permission").
 export const WaitingLine = ({ what }: { what?: string }) => (
 	<div className="line working waiting" role="status">
-		<span className="dot ask" />
+		<span className="dot needs" />
 		<span>Waiting on you{what ? ` · ${what}` : ''}</span>
 	</div>
 );

@@ -18,6 +18,7 @@ import {
 	toolRunRequest,
 } from '../adapt.js';
 import { noteSent } from '../composer.js';
+import { toTaskTitle } from '../task-filters.js';
 import { defineMutation } from './kit.js';
 import { TOOL } from '../../../shared/genui-tools.js';
 
@@ -309,8 +310,8 @@ export const createTask = defineMutation({
 	fields: z.object({ workstream: ref, label: z.string(), title: z.string().min(1).max(200) }),
 	run: async ({ fields, api }) =>
 		outcomeOf(
-			await run(api, taskCreateRequest(fields.workstream, fields.title.trim())),
-			`Added a task to ${fields.label}.`,
+			await run(api, taskCreateRequest(fields.workstream, toTaskTitle(fields.title))),
+			`Added a task to ${fields.label}: ${toTaskTitle(fields.title)}. It waits until you start it.`,
 		),
 });
 

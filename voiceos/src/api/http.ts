@@ -62,11 +62,14 @@ import {
 	taskCreateBodySchema,
 	taskQuerySchema,
 	toolRunBodySchema,
+	turnLogBodySchema,
 	type ApiError,
 	type ApiErrorCode,
 } from './schema.js';
 
 const log = createLogger('api');
+// The Voice OS tab's spoken turns: crew server logs --cat=genui-turn.
+const turnLog = createLogger('genui-turn');
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	UNAUTHORIZED: 401,
@@ -224,6 +227,22 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 				const { sessionId } = await readBody(request, genuiSessionBodySchema);
 
 				genui.setSessionId(sessionId);
+
+				return Response.json({ ok: true }, { status: 202 });
+			},
+		},
+		{
+			method: 'POST',
+			pattern: ['log', 'turn'],
+			run: async ({ request, caller }) => {
+				const { heard, ...turn } = await readBody(request, turnLogBodySchema);
+
+				// A dictation's words never reach the log, whatever the page sent.
+				turnLog.info('turn', {
+					...(turn.dictating ? {} : { heard: heard ?? '' }),
+					...turn,
+					phone: caller.phoneId,
+				});
 
 				return Response.json({ ok: true }, { status: 202 });
 			},

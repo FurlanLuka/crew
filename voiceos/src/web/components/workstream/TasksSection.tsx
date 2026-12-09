@@ -10,7 +10,8 @@ import type { Dispatch } from '../../types.js';
 import {
 	describeTaskRow,
 	listWorkstreamTasks,
-	TASK_DOT,
+	isTaskNeedingYou,
+	taskDotOf,
 	taskRowActions,
 } from '../../workstream.js';
 import { AgentsBadge } from './AgentsBadge.js';
@@ -41,12 +42,12 @@ interface TaskRowProps {
 const TaskRow = ({ task, taskRef, isOn, now, onOpen }: TaskRowProps) => (
 	<button
 		type="button"
-		className={`ws-row ${isOn ? 'on' : ''} ${task.status === 'needs_you' ? 'need' : ''}`}
+		className={`ws-row ${isOn ? 'on' : ''} ${isTaskNeedingYou(task) ? 'need' : ''}`}
 		data-ref={taskRef}
 		aria-current={isOn}
 		onClick={onOpen}
 	>
-		<i className={`dot ${TASK_DOT[task.status]}`} />
+		<i className={`dot ${taskDotOf(task)}`} />
 		<span className="ti">
 			<span className="id">#{task.n}</span> {task.title}
 		</span>

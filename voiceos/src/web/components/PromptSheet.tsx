@@ -12,12 +12,12 @@ import {
 import type { CommandSegment } from '../prompts.js';
 import { focusOnMount } from './focus-on-mount.js';
 
-type SheetTone = 'crit' | 'amber' | 'plain';
+type SheetTone = 'needs' | 'amber' | 'plain';
 
 // Also the sheet's class: the styles and the tests find each kind by it.
 type SheetKind = 'permission' | 'question' | 'plan' | 'confirm' | 'switch' | 'peer' | 'denied';
 
-const DOT_CLASS: Record<SheetTone, string> = { crit: 'ask', amber: 'run', plain: 'plain' };
+const DOT_CLASS: Record<SheetTone, string> = { needs: 'needs', amber: 'run', plain: 'plain' };
 
 interface SheetProps {
 	kind: SheetKind;

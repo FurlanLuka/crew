@@ -8,7 +8,7 @@ import type {
 	ApiWorkstream,
 } from '../../api/schema.js';
 import { baseRef, taskNumberOf } from '../../shared/machine-ref.js';
-import { ASK_KIND_WORDS, askTitle, clip, isServerFailing } from './look.js';
+import { ASK_KIND_WORDS, askTitle, clip, isServerFailing, isTaskNeedingYou } from './look.js';
 import type { SessionScreen } from './nav.js';
 
 export interface NeedRow {
@@ -83,7 +83,7 @@ export const listNeeds = ({
 		fromAsks.map((row) => (row.screen.kind === 'session' ? row.screen.ref : '')),
 	);
 	const fromTasks = tasks
-		.filter((task) => task.status === 'needs_you' && !task.isClosed && !asked.has(task.ref))
+		.filter((task) => isTaskNeedingYou(task) && !asked.has(task.ref))
 		.map(
 			(task): NeedRow => ({
 				id: `task:${task.ref}`,

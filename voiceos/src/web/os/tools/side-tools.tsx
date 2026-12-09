@@ -17,6 +17,7 @@ import { defineCollection, defineTool } from './kit.js';
 import { createTask, fixServer, runSavedTool, serversLifecycle } from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/genui-tools.js';
 import { openRef } from './session-tools.js';
+import { closeTasksAction } from './task-tools.js';
 
 const workstreamFields = z.object({ workstream: z.string().min(1) });
 
@@ -237,6 +238,7 @@ export const workstreamTasks = defineCollection({
 				hint: 'only when asked to add, create or make a task',
 			},
 		),
+		closeTasksAction(fields.workstream),
 	],
 	component: TasksCard,
 });

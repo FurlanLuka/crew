@@ -20,7 +20,6 @@ import { backTarget, followCentre } from './back-stack.js';
 import { ConnectionLine } from './ConnectionLine.js';
 import { addressRootRef, GenuiWorkspace } from './GenuiWorkspace.js';
 import { HistoryRail, hasRailEntries, ListButtons } from './HistoryRail.js';
-import { pickStart } from './lists.js';
 import { LoadingCard } from './LoadingCard.js';
 import { KEYS_SETTINGS_PATH, type Screen, screenPath } from './nav.js';
 import { listNeeds } from './needs.js';
@@ -52,7 +51,7 @@ const sharedClient = (): OsClient => {
 };
 
 interface OsTabProps {
-	// The screen the address names; null opens on what needs you.
+	// The screen the address names; null opens on Sessions.
 	screen: Screen | null;
 	onHome: () => void;
 }
@@ -135,6 +134,10 @@ interface OsShellProps {
 	onHome: () => void;
 }
 
+// Where a fresh tab at a bare /os opens, and where closing the last card lands: the sessions in play,
+// never one picked for the developer.
+const SESSIONS: Screen = { kind: 'list', list: 'sessions' };
+
 const OsShell = ({ initial, onHome }: OsShellProps) => {
 	const client = useOsClient();
 	const status = useStreamStatus();
@@ -182,11 +185,7 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 		);
 	}
 
-	const start =
-		initial ??
-		(overview.error
-			? ({ kind: 'list', list: 'sessions' } as const)
-			: pickStart(listNeeds(overview), overview.sessions));
+	const start = initial ?? SESSIONS;
 
 	return (
 		<OverviewContext.Provider value={overview}>
@@ -228,8 +227,8 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const roots = useRootChip();
 	const blockedVoice = useAutoVoice();
 
-	// A fresh workspace opens where it starts: the address, else the oldest thing that needs you. A
-	// kept one opens on the address when it names another screen than the one in play.
+	// A fresh workspace opens where it starts: the address, else Sessions. A kept one opens on the
+	// address when it names another screen than the one in play.
 	useEffect(() => {
 		if (hasStarted.current || connection !== 'open' || !view) {
 			return;
@@ -252,6 +251,24 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 			genui.runAction(inPlay.id, inPlay.resultId, opening.actionId, { ref: opening.ref });
 		}
 	}, [connection, view, start, address, roots, genui]);
+
+	// Closing the last card lands on Sessions, never an empty stage. Only once a card has shown, so the
+	// opening above is never raced, and once per emptying until the chip is taken.
+	const hadPane = useRef(false);
+
+	useEffect(() => {
+		if (main) {
+			hadPane.current = true;
+
+			return;
+		}
+
+		if (!hadPane.current || connection !== 'open' || !view || view.pendingLabel) {
+			return;
+		}
+
+		hadPane.current = !roots.run(ROOT.sessions);
+	}, [main, connection, view, roots]);
 
 	// Needs you sits beside what is open, and its button closes it again.
 	const toggleNeeds = () => {
@@ -360,12 +377,12 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 				{needs.length > 0 && (
 					<button
 						type="button"
-						className="btn danger sm"
+						className="btn needs sm"
 						aria-pressed={side?.tool === TOOL.needsYou}
 						disabled={isDictating && side?.tool !== TOOL.needsYou}
 						onClick={toggleNeeds}
 					>
-						<span className="dot ask" />
+						<span className="dot needs" />
 						{countOf(needs.length, 'needs', 'need')} you
 					</button>
 				)}

@@ -11,7 +11,7 @@ import { describeSessionBadge, describeSessionMeta, readRefTitle } from '../deri
 import { isOk, readCrewLine, runCrew } from '../setup/api.js';
 import type { Dispatch } from '../types.js';
 import { useNow } from '../use-now.js';
-import { describeTaskMeta, readTask, TASK_DOT } from '../workstream.js';
+import { describeTaskMeta, readTask, taskDotOf } from '../workstream.js';
 import { RenameSession } from './RenameSession.js';
 import { SessionStateRow } from './SessionStateRow.js';
 import { SessionStream, readSessionStream } from './SessionStream.js';
@@ -178,7 +178,7 @@ const TaskHead = ({ session, state, dispatch, now }: HeadProps) => {
 			>
 				‹ Main session
 			</button>
-			{task && <i className={`dot ${TASK_DOT[task.status]}`} />}
+			{task && <i className={`dot ${taskDotOf(task)}`} />}
 			<h1 title={readRefTitle(state, session.ref)}>
 				<span className="id">{task?.n}</span>
 				{task?.title ?? session.label}
