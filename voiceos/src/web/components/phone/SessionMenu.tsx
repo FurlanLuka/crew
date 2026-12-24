@@ -144,7 +144,7 @@ const SessionSheet = (props: SheetProps) => {
 
 	return (
 		<dialog
-			className="sm"
+			className="session-menu"
 			aria-label="Session settings"
 			ref={(dialog) => {
 				if (dialog && !dialog.open) {

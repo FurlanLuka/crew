@@ -27,7 +27,7 @@
 	align-self: flex-end;
 }
 
-.vo.phone .sm {
+.vo.phone .session-menu {
 	position: fixed;
 	inset: 0;
 	width: 100%;
@@ -42,7 +42,7 @@
 	font-family: var(--sys);
 	overflow: hidden;
 }
-.vo.phone .sm::backdrop {
+.vo.phone .session-menu::backdrop {
 	background: none;
 }
 .vo.phone .sm-scrim {
