@@ -120,6 +120,35 @@ html[data-keyboard] .vo.phone .phone-bar {
 	font-size: 12px;
 }
 
+/* An iPad: the session's mode, model and context above the box. The 860 px rules hide the last two
+   from a narrow bar; this row is theirs. */
+.vo.phone .pchips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+.vo.phone .pchips .model-wrap,
+.vo.phone .pchips .ctx-wrap {
+	display: block;
+}
+.vo.phone .pchips .ctx-wrap {
+	margin-left: auto;
+}
+.vo.phone .pchips .perm-chip,
+.vo.phone .pchips .ctx-meter {
+	height: 34px;
+	padding: 0 12px;
+	border-radius: 10px;
+}
+/* From the chip's own edge, inside the screen. */
+.vo.phone .pchips .perm-menu {
+	left: 0;
+}
+.vo.phone .pchips .ctx-menu {
+	right: 0;
+}
+
 /* A sheet over the conversation (the queue's). */
 .vo.phone .mscrim {
 	position: fixed;

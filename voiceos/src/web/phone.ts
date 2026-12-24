@@ -33,6 +33,18 @@ export const IS_PHONE =
 		width: window.innerWidth,
 	});
 
+interface ScreenSize {
+	width: number;
+	height: number;
+}
+
+// A tablet or a computer by its screen, not its window: an iPad opens the phone layout from its own
+// link, and stays an iPad however narrow its window is made.
+export const isLargeScreen = ({ width, height }: ScreenSize): boolean =>
+	Math.min(width, height) > PHONE_MAX_WIDTH;
+
+export const IS_LARGE_SCREEN = typeof window !== 'undefined' && isLargeScreen(window.screen);
+
 interface InstallSignals {
 	isPhoneLink: boolean;
 	isStandalone: boolean;

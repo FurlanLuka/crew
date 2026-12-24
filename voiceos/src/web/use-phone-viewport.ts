@@ -19,14 +19,17 @@ export const logViewport = (why: string): void => {
 	const bar = document.querySelector('.phone-bar')?.getBoundingClientRect();
 
 	clientLog('info', 'viewport', why, {
+		innerWidth: window.innerWidth,
 		innerHeight: window.innerHeight,
 		visibleHeight: Math.round(window.visualViewport?.height ?? 0),
 		visibleTop: Math.round(window.visualViewport?.offsetTop ?? 0),
+		screenWidth: window.screen.width,
 		screenHeight: window.screen.height,
 		pageBottom: Math.round(page?.bottom ?? 0),
 		barBottom: Math.round(bar?.bottom ?? 0),
 		scrollY: window.scrollY,
 		isKeyboard: document.documentElement.hasAttribute('data-keyboard'),
+		hasWindowControls: document.documentElement.hasAttribute('data-window-controls'),
 	});
 };
 

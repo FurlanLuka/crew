@@ -7,7 +7,7 @@ import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { isTaskRef } from '../../../shared/machine-ref.js';
 import type { ClientMessage, State } from '../../../shared/protocol.js';
 import type { Dispatch } from '../../types.js';
-import { isIosApp } from '../../phone.js';
+import { IS_LARGE_SCREEN, isIosApp } from '../../phone.js';
 import { readBackView, readDepth, readViewKey } from '../../phone-nav.js';
 import { usePendingView } from '../../use-phone-pending.js';
 import { usePhoneHistory } from '../../use-phone-history.js';
@@ -171,7 +171,13 @@ export const PhoneChat = ({
 					)}
 				</main>
 			</div>
-			<PhoneBar state={state} dictation={dictation} box={box} send={send} />
+			<PhoneBar
+				state={state}
+				dictation={dictation}
+				box={box}
+				hasChips={IS_LARGE_SCREEN}
+				send={send}
+			/>
 		</div>
 	);
 };

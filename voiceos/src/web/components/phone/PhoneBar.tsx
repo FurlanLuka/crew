@@ -1,7 +1,8 @@
 // The phone's bar, one field: the words in the middle and one action on the right — send what is
 // typed, or the mic to dictate. A dictation shows its live words in the middle, with Discard and Done;
 // Done leaves its words in the box, verbatim, to send from there. Typing is for a session: off one
-// (Home, Settings), a box would only bring up the keyboard for nothing. No attachments here.
+// (Home, Settings), a box would only bring up the keyboard for nothing. No attachments here. On an
+// iPad the session's mode, model and context sit above the box; a phone keeps them behind ⋯.
 import {
 	type FormEvent,
 	type KeyboardEvent as ReactKeyboardEvent,
@@ -22,6 +23,9 @@ import { useSlashCommands } from '../../use-slash-commands.js';
 import type { Dictation } from '../../use-dictation.js';
 import type { Draft } from '../../use-drafts.js';
 import { isStandalone } from './InstallGuide.js';
+import { ContextMeter } from '../ContextMeter.js';
+import { ModeChip, readModeChipProps } from '../ModeChip.js';
+import { ModelChip, readModelChipProps } from '../ModelChip.js';
 import { SlashMenu } from '../SlashMenu.js';
 import { CloseIcon, MicIcon, SendIcon } from './phone-icons.js';
 
@@ -30,6 +34,8 @@ interface PhoneBarProps {
 	dictation: Dictation;
 	// Held above the bar, per screen: what is typed for one session stays with it.
 	box: Draft;
+	// A screen with room for the session's chips above the box.
+	hasChips: boolean;
 	send: (message: ClientMessage) => void;
 }
 
@@ -41,7 +47,7 @@ const readInactiveScreen = (state: State): string | null => {
 	return ref && state.sessions[ref] && !isTaskRef(ref) && !canRun(state, ref) ? ref : null;
 };
 
-export const PhoneBar = ({ state, dictation, box, send }: PhoneBarProps) => {
+export const PhoneBar = ({ state, dictation, box, hasChips, send }: PhoneBarProps) => {
 	const { draft, setDraft } = box;
 	const fieldRef = useRef<HTMLTextAreaElement | null>(null);
 	const { isDictating, liveWords, micStatus } = dictation;
@@ -50,6 +56,7 @@ export const PhoneBar = ({ state, dictation, box, send }: PhoneBarProps) => {
 	const slash = useSlashCommands({ state, sessionRef, text: draft, setText: setDraft, send });
 	const isShowingWords = isDictating || liveWords !== null;
 	const isTooLong = draft.trim().length > MAX_TEXT_CHARS;
+	const context = sessionRef ? state.sessions[sessionRef]?.context : null;
 	const inactiveRef = isShowingWords ? null : readInactiveScreen(state);
 	// Words in the box are never hidden: a kept dictation shows off a session too.
 	const isTyping = sessionRef !== null || draft.length > 0;
@@ -189,6 +196,20 @@ export const PhoneBar = ({ state, dictation, box, send }: PhoneBarProps) => {
 						isStandalone(),
 					)}
 				</p>
+			)}
+			{hasChips && sessionRef && (
+				<div className="pchips">
+					<ModeChip key={`mode ${sessionRef}`} {...readModeChipProps(state, sessionRef, send)} />
+					<ModelChip key={`model ${sessionRef}`} {...readModelChipProps(state, sessionRef, send)} />
+					{context && (
+						<ContextMeter
+							key={`context ${sessionRef}`}
+							sessionRef={sessionRef}
+							context={context}
+							send={send}
+						/>
+					)}
+				</div>
 			)}
 			<form className={fieldClass} onSubmit={submit}>
 				{isTyping && !isShowingWords && (

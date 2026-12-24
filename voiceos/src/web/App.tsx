@@ -23,6 +23,7 @@ import {
 } from './router.js';
 import { SetupShell } from './setup/SetupShell.js';
 import { useConnection } from './use-connection.js';
+import { useWindowControls } from './use-window-controls.js';
 
 // Read once: a fresh load of / is the only place the opening plays and "Always open Chat" applies.
 const FIRST_ROUTE = matchRoute(location.pathname, location.search);
@@ -297,6 +298,7 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 };
 
 const App = () => {
+	useWindowControls();
 	const { route, navigate } = useRoute();
 	const goHome = useCallback(() => navigate({ half: 'home' }), [navigate]);
 

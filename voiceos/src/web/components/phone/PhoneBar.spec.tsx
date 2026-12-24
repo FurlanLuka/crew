@@ -46,12 +46,13 @@ const onSession = (): State => {
 	};
 };
 
-const render = (input: Dictation, state: State = onSession()): string =>
+const render = (input: Dictation, state: State = onSession(), hasChips = false): string =>
 	renderToStaticMarkup(
 		<PhoneBar
 			state={state}
 			dictation={input}
 			box={{ screen: 'home', draft: '', setDraft: () => undefined }}
+			hasChips={hasChips}
 			send={() => undefined}
 		/>,
 	);
@@ -108,6 +109,24 @@ describe('PhoneBar', () => {
 		expect(html).toContain('Open a session to type');
 		expect(html).toContain('aria-label="Dictate"');
 	});
+
+	it('an iPad: the mode and the model above the box; a phone keeps them behind ⋯', () => {
+		const state = onSession();
+		const withModel: State = {
+			...state,
+			sessions: { [STORE]: { ...state.sessions[STORE]!, model: 'claude-opus-5-5' } },
+		};
+		const html = render(dictation(), withModel, true);
+
+		expect(html).toContain('aria-label="Permission mode: Auto"');
+		expect(html).toContain('model-chip');
+		expect(render(dictation(), withModel)).not.toContain('perm-chip');
+	});
+
+	it('off a session there is nothing to choose a model for', () =>
+		expect(render(dictation(), { ...onSession(), view: { kind: 'settings' } }, true)).not.toContain(
+			'pchips',
+		));
 
 	it('no attachments', () => expect(render(dictation())).not.toContain('att-clip'));
 
