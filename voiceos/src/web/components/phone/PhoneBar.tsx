@@ -144,7 +144,13 @@ export const PhoneBar = ({ state, dictation, box, hasChips, send }: PhoneBarProp
 			value={draft}
 			onChange={(event) => setDraft(event.target.value)}
 			onKeyDown={handleFieldKey}
-			placeholder={sessionRef ? `Message ${readSessionLabel(state, sessionRef)}` : undefined}
+			placeholder={
+				chipsRef
+					? 'Message'
+					: sessionRef
+						? `Message ${readSessionLabel(state, sessionRef)}`
+						: undefined
+			}
 			aria-label="Type a message"
 		/>
 	) : (
@@ -211,12 +217,22 @@ export const PhoneBar = ({ state, dictation, box, hasChips, send }: PhoneBarProp
 				{chipsRef && (
 					<div className="mbar-chips">
 						<ModeChip key={`mode ${chipsRef}`} {...readModeChipProps(state, chipsRef, send)} />
-						<ModelChip key={`model ${chipsRef}`} {...readModelChipProps(state, chipsRef, send)} />
+						<ModelChip
+							key={`model ${chipsRef}`}
+							{...readModelChipProps(state, chipsRef, send)}
+							isShort
+						/>
 					</div>
 				)}
 				{middle}
 				{chipsRef && context && (
-					<ContextMeter key={chipsRef} sessionRef={chipsRef} context={context} send={send} />
+					<ContextMeter
+						key={chipsRef}
+						sessionRef={chipsRef}
+						context={context}
+						send={send}
+						shows="percent"
+					/>
 				)}
 				{right}
 			</form>

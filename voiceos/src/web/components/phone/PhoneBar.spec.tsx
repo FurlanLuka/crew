@@ -114,12 +114,13 @@ describe('PhoneBar', () => {
 		const state = onSession();
 		const withModel: State = {
 			...state,
-			sessions: { [STORE]: { ...state.sessions[STORE]!, model: 'claude-opus-5-5' } },
+			sessions: { [STORE]: { ...state.sessions[STORE]!, model: 'claude-opus-5-5[1m]' } },
 		};
 		const html = render(dictation(), withModel, true);
 
 		expect(html).toContain('aria-label="Permission mode: Auto"');
-		expect(html).toContain('model-chip');
+		expect(html).toContain('>Opus 5.5<');
+		expect(html).toContain('placeholder="Message"');
 		expect(render(dictation(), withModel)).not.toContain('perm-chip');
 	});
 

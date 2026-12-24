@@ -120,16 +120,16 @@ html[data-keyboard] .vo.phone .phone-bar {
 	font-size: 12px;
 }
 
-/* An iPad: the session's mode and model left of the words, its context on the right. The 860 px rules
-   hide two of them from a narrow bar; this one has the room. */
+/* An iPad: the session's mode and model left of the words, its context on the right, on one line
+   however narrow the window. The 860 px rules hide two of them; short labels make room here. */
 .vo.phone .mbar.has-chips {
-	gap: 8px;
+	gap: 6px;
 	padding-left: 7px;
 }
 .vo.phone .mbar .mbar-chips {
 	display: flex;
 	flex: none;
-	gap: 6px;
+	gap: 4px;
 }
 .vo.phone .mbar .model-wrap,
 .vo.phone .mbar .ctx-wrap {
@@ -141,9 +141,17 @@ html[data-keyboard] .vo.phone .phone-bar {
 	padding: 0 12px;
 	border-radius: 17px;
 }
-.vo.phone .mbar.has-chips.tall {
-	/* Beside words of several lines the chips stay level with the button. */
-	align-items: flex-end;
+/* The context is a reading first: plain text until it fills up or is opened. */
+.vo.phone .mbar .ctx-meter:not(.high, .full, [aria-expanded="true"], :focus-visible) {
+	background: none;
+	color: var(--label-3);
+}
+/* Lit from inside: the page's white outline is heavier than the field these sit in. */
+.vo.phone .mbar .perm-chip:focus-visible,
+.vo.phone .mbar .ctx-meter:focus-visible {
+	outline: none;
+	background: var(--fill-hover);
+	color: var(--label);
 }
 /* From the chip's own edge, inside the screen. */
 .vo.phone .mbar .perm-menu {
@@ -152,23 +160,10 @@ html[data-keyboard] .vo.phone .phone-bar {
 .vo.phone .mbar .ctx-menu {
 	right: 0;
 }
-/* A narrow iPad window: the chips take the field's first line, the words the next. */
 @media (max-width: 700px) {
-	.vo.phone .mbar.has-chips {
-		flex-wrap: wrap;
-		border-radius: 24px;
-	}
-	.vo.phone .mbar.has-chips .mbar-chips {
-		order: -2;
-	}
-	.vo.phone .mbar.has-chips .ctx-wrap {
-		order: -1;
-		margin-left: auto;
-	}
-	/* All of the second line but the button's place on it. */
-	.vo.phone .mbar.has-chips textarea,
-	.vo.phone .mbar.has-chips .words {
-		flex-basis: calc(100% - 200px);
+	.vo.phone .mbar .perm-chip,
+	.vo.phone .mbar .ctx-meter {
+		padding: 0 9px;
 	}
 }
 
