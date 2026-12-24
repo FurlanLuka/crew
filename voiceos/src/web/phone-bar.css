@@ -120,8 +120,8 @@ html[data-keyboard] .vo.phone .phone-bar {
 	font-size: 12px;
 }
 
-/* An iPad: the session's mode and model left of the words, its context on the right, on one line
-   however narrow the window. The 860 px rules hide two of them; short labels make room here. */
+/* An iPad: the session's mode and model left of the words, its context on the right. A narrow
+   window has one icon instead (session-menu.css). The 860 px rules hide two of these. */
 .vo.phone .mbar.has-chips {
 	gap: 6px;
 	padding-left: 7px;
@@ -160,13 +160,6 @@ html[data-keyboard] .vo.phone .phone-bar {
 .vo.phone .mbar .ctx-menu {
 	right: 0;
 }
-@media (max-width: 700px) {
-	.vo.phone .mbar .perm-chip,
-	.vo.phone .mbar .ctx-meter {
-		padding: 0 9px;
-	}
-}
-
 /* A sheet over the conversation (the queue's). */
 .vo.phone .mscrim {
 	position: fixed;

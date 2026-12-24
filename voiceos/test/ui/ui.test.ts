@@ -4295,6 +4295,28 @@ describe('phone', () => {
 		await context.close();
 	}, 20_000);
 
+	it('the icon in the box: a sheet with the model, the permissions and the context; a mode picked there is taken, Esc leaves the session open', async () => {
+		await ensureIdle(REF);
+		store.dispatch({ type: 'session_model', ref: REF, model: 'claude-opus-5-5' });
+		store.dispatch({ type: 'context_usage', ref: REF, used: 41_600, max: 200_000 });
+		const { context, page } = await openPhone(onSession);
+
+		await page.getByRole('button', { name: 'Model, permissions and context' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Session settings' });
+		await sheet.waitFor({ timeout: 5000 });
+		expect(await sheet.getByText('42k / 200k').count()).toBe(1);
+		await sheet.getByRole('button', { name: 'Plan' }).click();
+		await waitUntil(() => store.state.modes[REF]?.mode === 'plan');
+		await sheet.getByRole('button', { name: 'Auto' }).click();
+		await waitUntil(() => (store.state.modes[REF]?.mode ?? 'auto') === 'auto');
+		expect(await isNotWider(page)).toBe(true);
+		await page.keyboard.press('Escape');
+		await sheet.waitFor({ state: 'detached', timeout: 5000 });
+		expect(store.state.view).toMatchObject({ kind: 'session', ref: REF });
+		store.dispatch({ type: 'conversation_reset', ref: REF });
+		await context.close();
+	}, 20_000);
+
 	it('Home: a group made on the desktop is its own section first, in its colour; a tap on its row opens that session', async () => {
 		await ensureIdle(REF);
 		store.dispatch({ type: 'activate', ref: 'checkout-api/main' });

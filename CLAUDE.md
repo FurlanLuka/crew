@@ -438,7 +438,7 @@ until it restarts.
   (the top layer; a bottom sheet on a phone, also in ⋯'s chips) whose entries open the transcript
   through `useSessionDialogs().openAgent(ref, taskId)`; `web/agents.ts` is the count and the rows), `PhoneBar` (one field: the box in the middle, send for
   what is typed or the mic to dictate on the right; a dictation shows its live words with Discard
-  and Done; no box off a session; on a large screen, `IS_LARGE_SCREEN`, the mode and model chips in it on the left, the context on the right), `InstallGuide` (a `/phone/` link not standalone: iOS steps or
+  and Done; no box off a session; in a wide window on a large screen, `IS_LARGE_SCREEN`, the mode and model chips in it on the left, the context on the right, else one icon opening `SessionMenu`'s sheet), `InstallGuide` (a `/phone/` link not standalone: iOS steps or
   Android's install prompt). `phone.css` is scoped under `.vo.phone`.
   An installed app in an iPad window has iPadOS's window controls over its top left corner, reported by no
   CSS inset: `use-window-controls.ts` marks `<html data-window-controls>` and `window-controls.css` moves every

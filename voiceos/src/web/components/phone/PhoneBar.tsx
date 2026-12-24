@@ -3,7 +3,7 @@
 // Done leaves its words in the box, verbatim, to send from there. Typing is for a session: off one
 // (Home, Settings), a box would only bring up the keyboard for nothing. No attachments here. On an
 // iPad the session's mode and model sit in the field, left of the words, and its context on the
-// right; a phone keeps them behind ⋯.
+// right; a phone or a narrow window has one icon there that opens them (SessionMenu).
 import {
 	type FormEvent,
 	type KeyboardEvent as ReactKeyboardEvent,
@@ -28,6 +28,7 @@ import { ContextMeter } from '../ContextMeter.js';
 import { ModeChip, readModeChipProps } from '../ModeChip.js';
 import { ModelChip, readModelChipProps } from '../ModelChip.js';
 import { SlashMenu } from '../SlashMenu.js';
+import { SessionMenu } from './SessionMenu.js';
 import { CloseIcon, MicIcon, SendIcon } from './phone-icons.js';
 
 interface PhoneBarProps {
@@ -35,7 +36,7 @@ interface PhoneBarProps {
 	dictation: Dictation;
 	// Held above the bar, per screen: what is typed for one session stays with it.
 	box: Draft;
-	// A screen with room for the session's chips in the field.
+	// Room for the session's chips in the field; else one icon opens them.
 	hasChips: boolean;
 	send: (message: ClientMessage) => void;
 }
@@ -223,6 +224,9 @@ export const PhoneBar = ({ state, dictation, box, hasChips, send }: PhoneBarProp
 							isShort
 						/>
 					</div>
+				)}
+				{!hasChips && sessionRef && !isShowingWords && (
+					<SessionMenu key={sessionRef} state={state} sessionRef={sessionRef} send={send} />
 				)}
 				{middle}
 				{chipsRef && context && (

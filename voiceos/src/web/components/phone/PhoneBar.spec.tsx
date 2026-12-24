@@ -110,7 +110,7 @@ describe('PhoneBar', () => {
 		expect(html).toContain('aria-label="Dictate"');
 	});
 
-	it('an iPad: the mode and the model in the field; a phone keeps them behind ⋯', () => {
+	it('an iPad: the mode and the model in the field; a phone has one icon for them', () => {
 		const state = onSession();
 		const withModel: State = {
 			...state,
@@ -121,12 +121,19 @@ describe('PhoneBar', () => {
 		expect(html).toContain('aria-label="Permission mode: Auto"');
 		expect(html).toContain('>Opus 5.5<');
 		expect(html).toContain('placeholder="Message"');
-		expect(render(dictation(), withModel)).not.toContain('perm-chip');
+		const phone = render(dictation(), withModel);
+		expect(phone).not.toContain('perm-chip');
+		expect(phone).toContain('aria-label="Model, permissions and context"');
 	});
 
 	it('off a session there is nothing to choose a model for', () =>
 		expect(render(dictation(), { ...onSession(), view: { kind: 'settings' } }, true)).not.toContain(
 			'mbar-chips',
+		));
+
+	it('off a session, no settings icon either', () =>
+		expect(render(dictation(), { ...onSession(), view: { kind: 'settings' } })).not.toContain(
+			'menu-btn',
 		));
 
 	it('no attachments', () => expect(render(dictation())).not.toContain('att-clip'));
