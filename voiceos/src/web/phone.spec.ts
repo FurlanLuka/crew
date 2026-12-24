@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
 	decideIsPhone,
 	describeMicHelp,
+	isLargeScreen,
 	isPhonePath,
 	readPlatform,
 	shouldShowInstall,
@@ -20,6 +21,15 @@ describe('decideIsPhone', () => {
 		expect(isPhonePath('/phone/abc')).toBe(true);
 		expect(isPhonePath('/phones')).toBe(false);
 	});
+});
+
+describe('isLargeScreen', () => {
+	it.each([
+		['iPhone', { width: 440, height: 956 }, false],
+		['iPhone on its side', { width: 956, height: 440 }, false],
+		['iPad mini', { width: 744, height: 1133 }, true],
+		['iPad Pro 13', { width: 1032, height: 1376 }, true],
+	])('%s', (_name, screen, expected) => expect(isLargeScreen(screen)).toBe(expected));
 });
 
 describe('shouldShowInstall', () => {

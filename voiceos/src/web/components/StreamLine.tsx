@@ -2,6 +2,7 @@ import { readApprovalSummary } from '../../shared/approval.js';
 import type { PeerRun, StreamItem } from '../../shared/protocol.js';
 import { useState } from 'react';
 import { classifyDiffLine, foldDiff } from '../derive.js';
+import { ImageButton } from './ImageView.js';
 import { Markdown } from './Markdown.js';
 import { DocCard } from './DocCard.js';
 import { buildMediaUrl } from '../media.js';
@@ -134,9 +135,13 @@ export const StreamLine = ({ item, onOpen, peerRun, runningSince }: StreamLinePr
 			const src = buildMediaUrl(item.name);
 
 			return (
-				<a className="line shown-image" href={src} target="_blank" rel="noopener noreferrer">
+				<ImageButton
+					className="line shown-image"
+					src={src}
+					alt={item.alt || 'image from the session'}
+				>
 					<img src={src} alt={item.alt || 'image from the session'} loading="lazy" />
-				</a>
+				</ImageButton>
 			);
 		}
 		case 'doc':

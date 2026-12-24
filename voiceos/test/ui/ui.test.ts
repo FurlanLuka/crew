@@ -1795,6 +1795,18 @@ describe('voice os ui', () => {
 		const link = await stream.locator('.shown-image').first().boundingBox();
 		const row = await stream.boundingBox();
 		expect(link && row ? link.width < row.width / 2 : false).toBe(true);
+		// It opens over the page, never in a tab: an app on a home screen has no way back from one.
+		await stream.locator('.shown-image').first().click();
+		const popup = page.getByRole('dialog', { name: 'login page' });
+		await popup.waitFor({ timeout: 5000 });
+		expect(context.pages()).toHaveLength(1);
+		await popup.getByRole('button', { name: 'Close' }).click();
+		await popup.waitFor({ state: 'detached', timeout: 5000 });
+		await stream.locator('.shown-image').first().click();
+		await popup.waitFor({ timeout: 5000 });
+		await page.keyboard.press('Escape');
+		await popup.waitFor({ state: 'detached', timeout: 5000 });
+		expect(store.state.view).toMatchObject({ kind: 'session', ref: 'store-front/main' });
 		await context.close();
 	}, 20_000);
 
@@ -4280,6 +4292,28 @@ describe('phone', () => {
 		expect(width).toBeGreaterThan(0);
 		expect(height).toBeGreaterThan(0);
 		expect(data.slice(0, 3)).toEqual([11, 13, 16]);
+		await context.close();
+	}, 20_000);
+
+	it('the icon in the box: a sheet with the model, the permissions and the context; a mode picked there is taken, Esc leaves the session open', async () => {
+		await ensureIdle(REF);
+		store.dispatch({ type: 'session_model', ref: REF, model: 'claude-opus-5-5' });
+		store.dispatch({ type: 'context_usage', ref: REF, used: 41_600, max: 200_000 });
+		const { context, page } = await openPhone(onSession);
+
+		await page.getByRole('button', { name: 'Model, permissions and context' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Session settings' });
+		await sheet.waitFor({ timeout: 5000 });
+		expect(await sheet.getByText('42k / 200k').count()).toBe(1);
+		await sheet.getByRole('button', { name: 'Plan' }).click();
+		await waitUntil(() => store.state.modes[REF]?.mode === 'plan');
+		await sheet.getByRole('button', { name: 'Auto' }).click();
+		await waitUntil(() => (store.state.modes[REF]?.mode ?? 'auto') === 'auto');
+		expect(await isNotWider(page)).toBe(true);
+		await page.keyboard.press('Escape');
+		await sheet.waitFor({ state: 'detached', timeout: 5000 });
+		expect(store.state.view).toMatchObject({ kind: 'session', ref: REF });
+		store.dispatch({ type: 'conversation_reset', ref: REF });
 		await context.close();
 	}, 20_000);
 

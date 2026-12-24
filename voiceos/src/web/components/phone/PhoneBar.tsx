@@ -1,7 +1,9 @@
 // The phone's bar, one field: the words in the middle and one action on the right — send what is
 // typed, or the mic to dictate. A dictation shows its live words in the middle, with Discard and Done;
 // Done leaves its words in the box, verbatim, to send from there. Typing is for a session: off one
-// (Home, Settings), a box would only bring up the keyboard for nothing. No attachments here.
+// (Home, Settings), a box would only bring up the keyboard for nothing. No attachments here. On an
+// iPad the session's mode and model sit in the field, left of the words, and its context on the
+// right; a phone or a narrow window has one icon there that opens them (SessionMenu).
 import {
 	type FormEvent,
 	type KeyboardEvent as ReactKeyboardEvent,
@@ -22,7 +24,11 @@ import { useSlashCommands } from '../../use-slash-commands.js';
 import type { Dictation } from '../../use-dictation.js';
 import type { Draft } from '../../use-drafts.js';
 import { isStandalone } from './InstallGuide.js';
+import { ContextMeter } from '../ContextMeter.js';
+import { ModeChip, readModeChipProps } from '../ModeChip.js';
+import { ModelChip, readModelChipProps } from '../ModelChip.js';
 import { SlashMenu } from '../SlashMenu.js';
+import { SessionMenu } from './SessionMenu.js';
 import { CloseIcon, MicIcon, SendIcon } from './phone-icons.js';
 
 interface PhoneBarProps {
@@ -30,6 +36,8 @@ interface PhoneBarProps {
 	dictation: Dictation;
 	// Held above the bar, per screen: what is typed for one session stays with it.
 	box: Draft;
+	// Room for the session's chips in the field; else one icon opens them.
+	hasChips: boolean;
 	send: (message: ClientMessage) => void;
 }
 
@@ -41,7 +49,7 @@ const readInactiveScreen = (state: State): string | null => {
 	return ref && state.sessions[ref] && !isTaskRef(ref) && !canRun(state, ref) ? ref : null;
 };
 
-export const PhoneBar = ({ state, dictation, box, send }: PhoneBarProps) => {
+export const PhoneBar = ({ state, dictation, box, hasChips, send }: PhoneBarProps) => {
 	const { draft, setDraft } = box;
 	const fieldRef = useRef<HTMLTextAreaElement | null>(null);
 	const { isDictating, liveWords, micStatus } = dictation;
@@ -50,6 +58,8 @@ export const PhoneBar = ({ state, dictation, box, send }: PhoneBarProps) => {
 	const slash = useSlashCommands({ state, sessionRef, text: draft, setText: setDraft, send });
 	const isShowingWords = isDictating || liveWords !== null;
 	const isTooLong = draft.trim().length > MAX_TEXT_CHARS;
+	const chipsRef = hasChips ? sessionRef : null;
+	const context = chipsRef ? state.sessions[chipsRef]?.context : null;
 	const inactiveRef = isShowingWords ? null : readInactiveScreen(state);
 	// Words in the box are never hidden: a kept dictation shows off a session too.
 	const isTyping = sessionRef !== null || draft.length > 0;
@@ -135,7 +145,13 @@ export const PhoneBar = ({ state, dictation, box, send }: PhoneBarProps) => {
 			value={draft}
 			onChange={(event) => setDraft(event.target.value)}
 			onKeyDown={handleFieldKey}
-			placeholder={sessionRef ? `Message ${readSessionLabel(state, sessionRef)}` : undefined}
+			placeholder={
+				chipsRef
+					? 'Message'
+					: sessionRef
+						? `Message ${readSessionLabel(state, sessionRef)}`
+						: undefined
+			}
 			aria-label="Type a message"
 		/>
 	) : (
@@ -176,7 +192,12 @@ export const PhoneBar = ({ state, dictation, box, send }: PhoneBarProps) => {
 	);
 
 	const isTall = isShowingWords || draft.includes('\n');
-	const fieldClass = ['vo-field composer mbar', isDictating ? 'hot' : '', isTall ? 'tall' : '']
+	const fieldClass = [
+		'vo-field composer mbar',
+		isDictating ? 'hot' : '',
+		isTall ? 'tall' : '',
+		chipsRef ? 'has-chips' : '',
+	]
 		.filter(Boolean)
 		.join(' ');
 
@@ -194,7 +215,29 @@ export const PhoneBar = ({ state, dictation, box, send }: PhoneBarProps) => {
 				{isTyping && !isShowingWords && (
 					<SlashMenu slash={slash} onPicked={() => fieldRef.current?.focus()} />
 				)}
+				{chipsRef && (
+					<div className="mbar-chips">
+						<ModeChip key={`mode ${chipsRef}`} {...readModeChipProps(state, chipsRef, send)} />
+						<ModelChip
+							key={`model ${chipsRef}`}
+							{...readModelChipProps(state, chipsRef, send)}
+							isShort
+						/>
+					</div>
+				)}
+				{!hasChips && sessionRef && !isShowingWords && (
+					<SessionMenu key={sessionRef} state={state} sessionRef={sessionRef} send={send} />
+				)}
 				{middle}
+				{chipsRef && context && (
+					<ContextMeter
+						key={chipsRef}
+						sessionRef={chipsRef}
+						context={context}
+						send={send}
+						shows="percent"
+					/>
+				)}
 				{right}
 			</form>
 			{blockedHint && !isShowingWords && !isTooLong && (

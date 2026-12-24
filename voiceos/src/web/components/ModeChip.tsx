@@ -11,7 +11,7 @@ import {
 } from '../../shared/protocol.js';
 import { canChooseMode, readMode } from '../../shared/modes.js';
 
-const MODE_HINTS: Record<SessionMode, string> = {
+export const MODE_HINTS: Record<SessionMode, string> = {
 	auto: "Claude Code's classifier decides",
 	plan: 'It plans and changes nothing',
 	ask: 'Every permission comes to you',
@@ -19,7 +19,7 @@ const MODE_HINTS: Record<SessionMode, string> = {
 };
 
 // Short on the chip; the menu says the full name.
-const CHIP_LABELS: Record<SessionMode, string> = { ...MODE_LABELS, skip: 'Skip' };
+export const CHIP_LABELS: Record<SessionMode, string> = { ...MODE_LABELS, skip: 'Skip' };
 
 interface ModeChipProps {
 	mode: SessionMode;
