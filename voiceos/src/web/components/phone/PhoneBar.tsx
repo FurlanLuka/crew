@@ -2,7 +2,8 @@
 // typed, or the mic to dictate. A dictation shows its live words in the middle, with Discard and Done;
 // Done leaves its words in the box, verbatim, to send from there. Typing is for a session: off one
 // (Home, Settings), a box would only bring up the keyboard for nothing. No attachments here. On an
-// iPad the session's mode, model and context sit above the box; a phone keeps them behind ⋯.
+// iPad the session's mode and model sit in the field, left of the words, and its context on the
+// right; a phone keeps them behind ⋯.
 import {
 	type FormEvent,
 	type KeyboardEvent as ReactKeyboardEvent,
@@ -34,7 +35,7 @@ interface PhoneBarProps {
 	dictation: Dictation;
 	// Held above the bar, per screen: what is typed for one session stays with it.
 	box: Draft;
-	// A screen with room for the session's chips above the box.
+	// A screen with room for the session's chips in the field.
 	hasChips: boolean;
 	send: (message: ClientMessage) => void;
 }
@@ -56,7 +57,8 @@ export const PhoneBar = ({ state, dictation, box, hasChips, send }: PhoneBarProp
 	const slash = useSlashCommands({ state, sessionRef, text: draft, setText: setDraft, send });
 	const isShowingWords = isDictating || liveWords !== null;
 	const isTooLong = draft.trim().length > MAX_TEXT_CHARS;
-	const context = sessionRef ? state.sessions[sessionRef]?.context : null;
+	const chipsRef = hasChips ? sessionRef : null;
+	const context = chipsRef ? state.sessions[chipsRef]?.context : null;
 	const inactiveRef = isShowingWords ? null : readInactiveScreen(state);
 	// Words in the box are never hidden: a kept dictation shows off a session too.
 	const isTyping = sessionRef !== null || draft.length > 0;
@@ -183,7 +185,12 @@ export const PhoneBar = ({ state, dictation, box, hasChips, send }: PhoneBarProp
 	);
 
 	const isTall = isShowingWords || draft.includes('\n');
-	const fieldClass = ['vo-field composer mbar', isDictating ? 'hot' : '', isTall ? 'tall' : '']
+	const fieldClass = [
+		'vo-field composer mbar',
+		isDictating ? 'hot' : '',
+		isTall ? 'tall' : '',
+		chipsRef ? 'has-chips' : '',
+	]
 		.filter(Boolean)
 		.join(' ');
 
@@ -197,25 +204,20 @@ export const PhoneBar = ({ state, dictation, box, hasChips, send }: PhoneBarProp
 					)}
 				</p>
 			)}
-			{hasChips && sessionRef && (
-				<div className="pchips">
-					<ModeChip key={`mode ${sessionRef}`} {...readModeChipProps(state, sessionRef, send)} />
-					<ModelChip key={`model ${sessionRef}`} {...readModelChipProps(state, sessionRef, send)} />
-					{context && (
-						<ContextMeter
-							key={`context ${sessionRef}`}
-							sessionRef={sessionRef}
-							context={context}
-							send={send}
-						/>
-					)}
-				</div>
-			)}
 			<form className={fieldClass} onSubmit={submit}>
 				{isTyping && !isShowingWords && (
 					<SlashMenu slash={slash} onPicked={() => fieldRef.current?.focus()} />
 				)}
+				{chipsRef && (
+					<div className="mbar-chips">
+						<ModeChip key={`mode ${chipsRef}`} {...readModeChipProps(state, chipsRef, send)} />
+						<ModelChip key={`model ${chipsRef}`} {...readModelChipProps(state, chipsRef, send)} />
+					</div>
+				)}
 				{middle}
+				{chipsRef && context && (
+					<ContextMeter key={chipsRef} sessionRef={chipsRef} context={context} send={send} />
+				)}
 				{right}
 			</form>
 			{blockedHint && !isShowingWords && !isTooLong && (

@@ -110,7 +110,7 @@ describe('PhoneBar', () => {
 		expect(html).toContain('aria-label="Dictate"');
 	});
 
-	it('an iPad: the mode and the model above the box; a phone keeps them behind ⋯', () => {
+	it('an iPad: the mode and the model in the field; a phone keeps them behind ⋯', () => {
 		const state = onSession();
 		const withModel: State = {
 			...state,
@@ -125,7 +125,7 @@ describe('PhoneBar', () => {
 
 	it('off a session there is nothing to choose a model for', () =>
 		expect(render(dictation(), { ...onSession(), view: { kind: 'settings' } }, true)).not.toContain(
-			'pchips',
+			'mbar-chips',
 		));
 
 	it('no attachments', () => expect(render(dictation())).not.toContain('att-clip'));

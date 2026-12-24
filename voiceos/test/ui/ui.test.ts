@@ -1795,6 +1795,18 @@ describe('voice os ui', () => {
 		const link = await stream.locator('.shown-image').first().boundingBox();
 		const row = await stream.boundingBox();
 		expect(link && row ? link.width < row.width / 2 : false).toBe(true);
+		// It opens over the page, never in a tab: an app on a home screen has no way back from one.
+		await stream.locator('.shown-image').first().click();
+		const popup = page.getByRole('dialog', { name: 'login page' });
+		await popup.waitFor({ timeout: 5000 });
+		expect(context.pages()).toHaveLength(1);
+		await popup.getByRole('button', { name: 'Close' }).click();
+		await popup.waitFor({ state: 'detached', timeout: 5000 });
+		await stream.locator('.shown-image').first().click();
+		await popup.waitFor({ timeout: 5000 });
+		await page.keyboard.press('Escape');
+		await popup.waitFor({ state: 'detached', timeout: 5000 });
+		expect(store.state.view).toMatchObject({ kind: 'session', ref: 'store-front/main' });
 		await context.close();
 	}, 20_000);
 

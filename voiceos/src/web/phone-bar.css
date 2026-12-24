@@ -120,33 +120,56 @@ html[data-keyboard] .vo.phone .phone-bar {
 	font-size: 12px;
 }
 
-/* An iPad: the session's mode, model and context above the box. The 860 px rules hide the last two
-   from a narrow bar; this row is theirs. */
-.vo.phone .pchips {
-	display: flex;
-	flex-wrap: wrap;
+/* An iPad: the session's mode and model left of the words, its context on the right. The 860 px rules
+   hide two of them from a narrow bar; this one has the room. */
+.vo.phone .mbar.has-chips {
 	gap: 8px;
-	margin-bottom: 8px;
+	padding-left: 7px;
 }
-.vo.phone .pchips .model-wrap,
-.vo.phone .pchips .ctx-wrap {
+.vo.phone .mbar .mbar-chips {
+	display: flex;
+	flex: none;
+	gap: 6px;
+}
+.vo.phone .mbar .model-wrap,
+.vo.phone .mbar .ctx-wrap {
 	display: block;
 }
-.vo.phone .pchips .ctx-wrap {
-	margin-left: auto;
-}
-.vo.phone .pchips .perm-chip,
-.vo.phone .pchips .ctx-meter {
+.vo.phone .mbar .perm-chip,
+.vo.phone .mbar .ctx-meter {
 	height: 34px;
 	padding: 0 12px;
-	border-radius: 10px;
+	border-radius: 17px;
+}
+.vo.phone .mbar.has-chips.tall {
+	/* Beside words of several lines the chips stay level with the button. */
+	align-items: flex-end;
 }
 /* From the chip's own edge, inside the screen. */
-.vo.phone .pchips .perm-menu {
+.vo.phone .mbar .perm-menu {
 	left: 0;
 }
-.vo.phone .pchips .ctx-menu {
+.vo.phone .mbar .ctx-menu {
 	right: 0;
+}
+/* A narrow iPad window: the chips take the field's first line, the words the next. */
+@media (max-width: 700px) {
+	.vo.phone .mbar.has-chips {
+		flex-wrap: wrap;
+		border-radius: 24px;
+	}
+	.vo.phone .mbar.has-chips .mbar-chips {
+		order: -2;
+	}
+	.vo.phone .mbar.has-chips .ctx-wrap {
+		order: -1;
+		margin-left: auto;
+	}
+	/* All of the second line but the button's place on it. */
+	.vo.phone .mbar.has-chips textarea,
+	.vo.phone .mbar.has-chips .words {
+		flex-basis: calc(100% - 200px);
+	}
 }
 
 /* A sheet over the conversation (the queue's). */
