@@ -29,7 +29,21 @@ export const summary = (
 	needsUser: null,
 	askCount: 0,
 	queuedCount: 0,
+	subagents: [],
 	afterPlan: 'auto',
+	...overrides,
+});
+
+export const agent = (
+	taskId: string,
+	overrides: Partial<ApiSessionSummary['subagents'][number]> = {},
+): ApiSessionSummary['subagents'][number] => ({
+	taskId,
+	agentType: 'Explore',
+	description: `Agent ${taskId}`,
+	startedAt: 1,
+	step: null,
+	isBackground: false,
 	...overrides,
 });
 
@@ -72,7 +86,6 @@ export const session = (overrides: Partial<ApiSession>): ApiSession => ({
 	denials: [],
 	queue: [],
 	attachments: [],
-	subagents: [],
 	commands: [],
 	compactingSince: null,
 	draft: '',

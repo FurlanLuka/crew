@@ -36,6 +36,7 @@ import { deactivateSession, renameSession } from './manage-mutations.js';
 import { sessionDetails } from './manage-tools.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { MODE_LABELS } from '../../../shared/modes.js';
+import { agentsAction } from './agents-tools.js';
 import { needsAction } from './list-tools.js';
 import { closeTasksAction, TASK_PARAMS } from './task-tools.js';
 import { loadOverview } from './overview.js';
@@ -229,6 +230,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				]),
 			}),
 		needsAction(),
+		agentsAction(),
 		canManage(session) &&
 			action('details', "Show this session's details", sessionDetails.with({ ref }), {
 				placement: 'beside',
@@ -251,7 +253,10 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		cards &&
 			action('runs', 'Show the sub-agents', runsView.with({ ref }), {
 				placement: 'beside',
-				hint: CARD_HINT('what ran for this session', ['show the sub-agents', 'what ran']),
+				hint: CARD_HINT('what ran for this session alone, ended ones too', [
+					'show the sub-agents',
+					'what ran',
+				]),
 			}),
 		// A line in the stream opens its transcript: clicks only, the id comes with the click.
 		action('open_run', 'Open a sub-agent transcript', runsView.with({ ref }), {

@@ -82,6 +82,11 @@ export const SAY_GROUPS: SayGroup[] = [
 		examples: [
 			{ says: 'what needs me', does: 'Opens what waits on you', action: anywhere('needs') },
 			{
+				says: 'show all the agents',
+				does: 'Lists every sub-agent running now',
+				action: anywhere('agents'),
+			},
+			{
 				says: 'show the code for my phone',
 				does: 'Opens Phone and tablet',
 				action: anywhere('settings_section'),

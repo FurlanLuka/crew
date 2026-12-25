@@ -228,6 +228,16 @@ const toApiSessionSummary = (state: State, session: Session): ApiSessionSummary 
 	needsUser: session.needsUser,
 	askCount: state.asks.filter((ask) => isAskOf(ask, session.ref)).length,
 	queuedCount: session.queue.length,
+	subagents: session.subagents.map(
+		({ taskId, agentType, description, startedAt, step, isBackground }) => ({
+			taskId,
+			agentType,
+			description,
+			startedAt,
+			step,
+			isBackground,
+		}),
+	),
 });
 
 export const listSessions = (state: State): ApiSessionSummary[] =>
@@ -340,16 +350,6 @@ export const readSession = ({
 			...(queued.isRetry ? { isRetry: true as const } : {}),
 		})),
 		attachments: (ownEntry(state.attachments, ref) ?? []).map(toApiAttachment),
-		subagents: session.subagents.map(
-			({ taskId, agentType, description, startedAt, step, isBackground }) => ({
-				taskId,
-				agentType,
-				description,
-				startedAt,
-				step,
-				isBackground,
-			}),
-		),
 		compactingSince: session.compactingSince,
 		draft: readShownDraft(session.draft),
 		models: (session.models ?? []).map(({ id, name, description, resolved }) => ({

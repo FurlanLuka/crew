@@ -286,11 +286,12 @@ export interface RunsPaneData {
 }
 
 // other: another session's runs (an exchange the one on screen started): no list of its own to go
-// back to.
+// back to. from: opened from the running agents of every session, which is where back goes.
 export const runsFields = z.object({
 	ref: z.string().min(1),
 	id: z.string().optional(),
 	other: z.boolean().optional(),
+	from: z.literal('agents').optional(),
 });
 
 export const runsView = defineTool({
@@ -324,7 +325,16 @@ export const runsView = defineTool({
 	},
 	actions: ({ data, fields, self }) =>
 		fields.id
-			? [!fields.other && action('list', 'Back to the sub-agents', self.with({ ref: fields.ref }))]
+			? fields.from === 'agents'
+				? [
+						// By name: that card's rows open this one, so the two would type each other in a circle.
+						action('list', 'Back to all running agents', { name: TOOL.agents }),
+						action('session', 'Open its session', openRef(fields.ref), { placement: 'new' }),
+					]
+				: [
+						!fields.other &&
+							action('list', 'Back to the sub-agents', self.with({ ref: fields.ref })),
+					]
 			: data.runs.map((run, index) =>
 					action(
 						`open:${run.id}`,

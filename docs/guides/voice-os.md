@@ -74,7 +74,8 @@ for files and send. Words typed there go straight to the session, word for word,
 Beside the big card there is one side card at a time: **Dev servers** (each server's log and link,
 Start, Restart, Stop, and Fix for one that died), the workstream's **Tasks**, **Tools**, **Needs
 you**, and what ran beside the session (sub-agents, other sessions asking it). Esc closes it. The top
-bar counts what needs you; click it for the list.
+bar counts what needs you; click it for the list. **Agents** beside it counts the sub-agents running now
+in every session: click it for the list, and one for its steps.
 
 ## Sessions and groups
 

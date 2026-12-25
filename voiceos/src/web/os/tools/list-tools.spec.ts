@@ -3,7 +3,7 @@ import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js'
 import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
-import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
+import { agent, MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
 import { toOsCall } from './dispatch.js';
 import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
 import {
@@ -25,6 +25,8 @@ import {
 	toSessionPaneData,
 	viewOf,
 } from './session-tools.js';
+import { runningAgents } from './agents-tools.js';
+import { settingsActions } from './settings-tools.js';
 import { devServers, describeServers, runsView, serversActions } from './side-tools.js';
 import {
 	byId,
@@ -139,6 +141,41 @@ describe('the lists', () => {
 
 		expect(actions).toContain('open_session');
 		expect(actions).toContain('open_task');
+	});
+
+	it("the running agents → a row opens that agent's steps in the same place, and back returns to all of them", async () => {
+		const { api } = fakeApi({
+			...OVERVIEW_READS,
+			sessions: {
+				sessions: [summary('store-front/main', { label: 'store-front', subagents: [agent('t1')] })],
+			},
+			runs: { subagents: [], peers: [] },
+		});
+		const data = await runningAgents.load({ fields: {}, api });
+
+		expect(runningAgents.describe({ data, fields: {} }).speech).toBe('1 sub-agent running.');
+		const open = byId(runningAgents.actions({ data, fields: {} }), 'open:store-front/main:t1');
+
+		expect(open).toMatchObject({
+			tool: TOOL.runs,
+			args: { ref: 'store-front/main', id: 't1', from: 'agents' },
+			placement: 'beside',
+		});
+		const fields = runsView.fields.parse(open.args);
+		const runs = await runsView.load({ fields, api });
+		const actions = runsView.actions({ data: runs, fields });
+
+		expect(byId(actions, 'list')).toMatchObject({ tool: TOOL.agents });
+		expect(byId(actions, 'session')).toMatchObject({ tool: TOOL.session, placement: 'new' });
+	});
+
+	it('every big card → offers the running agents, so the top bar button works on it', async () => {
+		const { api } = fakeApi(OVERVIEW_READS);
+		const list = { data: await sessionsList.load({ fields: {}, api }), fields: {} };
+
+		expect(ids(sessionsList.actions(list))).toContain(ROOT.agents);
+		expect(ids(settingsActions())).toContain(ROOT.agents);
+		expect(ids(sessionActions(toSessionPaneData(main, overview())))).toContain(ROOT.agents);
 	});
 
 	it('a name → every session holding it by name or ref and every open task by title, any case', () => {

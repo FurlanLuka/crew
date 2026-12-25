@@ -119,6 +119,7 @@ describe('the session view', () => {
 			'close_tasks',
 			'tools',
 			'needs',
+			'agents',
 			'details',
 			'rename',
 			'deactivate',

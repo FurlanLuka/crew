@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { Markdown } from '../components/Markdown.js';
 import { StreamLine } from '../components/StreamLine.js';
 import { splitRunReport } from '../derive.js';
-import { usePane } from './os-context.js';
+import { useOverview, usePane } from './os-context.js';
 import { findRun, listRuns } from './runs.js';
 import { SideFrame } from './SideFrame.js';
 import type { RunsPaneData } from './tools/side-tools.js';
@@ -16,10 +16,13 @@ export const RunsCard = ({
 	data,
 	fields,
 	report,
-}: ToolViewProps<RunsPaneData, { ref: string; id?: string; other?: boolean }>) => {
+}: ToolViewProps<RunsPaneData, { ref: string; id?: string; other?: boolean; from?: 'agents' }>) => {
 	const sessionRef = fields.ref;
 	const id = fields.id ?? null;
 	const isOther = fields.other === true;
+	const isFromAgents = fields.from === 'agents';
+	const { sessions } = useOverview();
+	const sessionLabel = sessions.find((each) => each.ref === sessionRef)?.label ?? sessionRef;
 	const entry = useResource({ kind: 'runs', ref: sessionRef });
 	const { run: runAction } = usePane();
 	const runs = entry?.data ? listRuns(entry.data) : data.runs;
@@ -39,13 +42,33 @@ export const RunsCard = ({
 			<SideFrame
 				label="Transcript"
 				isWide
-				{...(isOther ? {} : { back: { label: 'Sub-agents', go: () => runAction('list') } })}
+				{...(isOther
+					? {}
+					: {
+							back: {
+								label: isFromAgents ? 'Running agents' : 'Sub-agents',
+								go: () => runAction('list'),
+							},
+						})}
 				title={
 					<>
 						{open.title} <span className={`dot ${open.isRunning ? 'running' : 'good'}`} />
 					</>
 				}
-				sub={isOther ? `${sessionRef} · ${open.sub}` : open.sub}
+				sub={
+					isOther
+						? `${sessionRef} · ${open.sub}`
+						: isFromAgents
+							? `${sessionLabel} · ${open.sub}`
+							: open.sub
+				}
+				foot={
+					isFromAgents && (
+						<button type="button" className="btn sm" onClick={() => runAction('session')}>
+							Open its session
+						</button>
+					)
+				}
 			>
 				<div className="vo-stream os-run-stream">
 					{lines.length === 0 && !answer && <div className="c-dim">No steps yet.</div>}

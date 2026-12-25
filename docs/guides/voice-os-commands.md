@@ -104,6 +104,7 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "show tasks", "what are the tasks" | The workstream's tasks open beside it. |
 | "open tools", "show the tools" | The saved tools open beside it. |
 | "what needs me" | The Needs you card opens beside it. |
+| "show all the agents", "what agents are running" | Every sub-agent running now, in every session, opens beside it. |
 | "open store-front", "open signals", "open the checkout task" | Opens that session or task in the big card. A workstream's name alone never finds its tasks; "open the first one" picks from a list on screen. |
 | "close this" | Closes the card in play. |
 | "go back" | Brings back the newest entry on the rail. |

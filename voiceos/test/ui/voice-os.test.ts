@@ -568,6 +568,54 @@ describe('side cards', () => {
 		await context.close();
 	});
 
+	it('the agents button lists every running sub-agent; one opens its steps, back returns, then its session', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		await page.getByRole('button', { name: 'Agents', exact: true }).click();
+		const card = sideCard(page, 'Running agents');
+
+		await card.getByText('No sub-agents are running right now.').waitFor({ timeout: 5000 });
+		h.server.store.dispatch({
+			type: 'subagent_started',
+			ref: SIGNALS,
+			taskId: 'sa-9',
+			agentType: 'Explore',
+			description: 'find late events',
+			isBackground: false,
+			toolUseId: 'tu-9',
+		});
+		h.server.store.dispatch({
+			type: 'subagent_item',
+			ref: SIGNALS,
+			taskId: 'sa-9',
+			item: { kind: 'tool', name: 'Grep', summary: 'Grep midnight · 2 files' },
+		});
+		h.server.store.dispatch({
+			type: 'subagent_step',
+			ref: SIGNALS,
+			taskId: 'sa-9',
+			step: 'Grep midnight · 2 files',
+		});
+		const button = page.getByRole('button', { name: '1 agent running' });
+
+		await button.waitFor({ timeout: 5000 });
+		await card.getByText('Grep midnight · 2 files').waitFor({ timeout: 5000 });
+		await card.getByRole('button', { name: /find late events/ }).click();
+		const transcript = sideCard(page, 'Transcript');
+
+		await transcript.getByText('Grep midnight').waitFor({ timeout: 5000 });
+		await transcript.getByRole('button', { name: '← Running agents' }).click();
+		await card.getByRole('button', { name: /find late events/ }).click();
+		await transcript.getByRole('button', { name: 'Open its session' }).click();
+		await waitForTitle(page, 'signals');
+		await button.click();
+		await card.waitFor({ timeout: 5000 });
+		await button.click();
+		await card.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
 	it("an Agent call's line opens its sub-agent's transcript and report", async () => {
 		const { context, page } = await open(`/os/session/${FRONT}%232`);
 

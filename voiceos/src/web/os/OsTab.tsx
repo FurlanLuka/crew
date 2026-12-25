@@ -22,6 +22,7 @@ import { addressRootRef, OsWorkspace } from './OsWorkspace.js';
 import { HistoryRail, hasRailEntries, ListButtons } from './HistoryRail.js';
 import { LoadingCard } from './LoadingCard.js';
 import { type Screen, screenPath } from './nav.js';
+import { listRunningAgents } from './agents.js';
 import { listNeeds } from './needs.js';
 import {
 	type OsActions,
@@ -234,6 +235,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const { isSmall, canTalk } = useOsActions();
 	const confirmRef = useRef<HTMLDivElement>(null);
 	const needs = useMemo(() => listNeeds(overview), [overview]);
+	const agentCount = useMemo(() => listRunningAgents(overview).length, [overview]);
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
 	const [centre, ...parked] = view?.groups ?? [];
 	// No rail until something is parked: the big card takes the width, the lists sit in the top bar.
@@ -289,16 +291,18 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 
 	useOpenStarted(main);
 
-	// Needs you sits beside what is open, and its button closes it again.
-	const toggleNeeds = () => {
-		if (side?.tool === TOOL.needsYou) {
+	// Needs you and the running agents sit beside what is open, and their buttons close them again. Each
+	// pane's action has its root's id.
+	const toggleBeside = (tool: string, id: typeof ROOT.needs | typeof ROOT.agents) => {
+		if (side?.tool === tool) {
 			workspace.close(side.id);
 		} else if (main) {
-			workspace.runAction(main.id, main.resultId, 'needs');
+			workspace.runAction(main.id, main.resultId, id);
 		} else {
-			roots.run(ROOT.needs);
+			roots.run(id);
 		}
 	};
+	const isShowingAgents = side?.tool === TOOL.agents;
 
 	// The address follows the big card, so a reload or a link lands on it. A phone's link does too: the
 	// saved app starts at its own address again, key and all.
@@ -408,6 +412,20 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 				<Brand onHome={onHome} />
 				{!hasRail && <ListButtons className="os-top-lists" isDisabled={isCrewDown} />}
 				<span className="os-grow" />
+				{/* A small bar has no room for a button that has nothing to count. */}
+				{(!isSmall || agentCount > 0 || isShowingAgents) && (
+					<button
+						type="button"
+						className="btn ghost sm os-agents"
+						aria-label={agentCount > 0 ? `${countOf(agentCount, 'agent')} running` : 'Agents'}
+						aria-pressed={isShowingAgents}
+						disabled={isDictating && !isShowingAgents}
+						onClick={() => toggleBeside(TOOL.agents, ROOT.agents)}
+					>
+						{agentCount > 0 && <span className="dot running" />}
+						{isSmall ? agentCount : agentCount > 0 ? countOf(agentCount, 'agent') : 'Agents'}
+					</button>
+				)}
 				{needs.length > 0 && (
 					<button
 						type="button"
@@ -415,7 +433,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 						aria-label={`${countOf(needs.length, 'needs', 'need')} you`}
 						aria-pressed={side?.tool === TOOL.needsYou}
 						disabled={isDictating && side?.tool !== TOOL.needsYou}
-						onClick={toggleNeeds}
+						onClick={() => toggleBeside(TOOL.needsYou, ROOT.needs)}
 					>
 						<span className="dot needs" />
 						{isSmall ? needs.length : `${countOf(needs.length, 'needs', 'need')} you`}

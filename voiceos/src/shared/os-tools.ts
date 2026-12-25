@@ -6,6 +6,7 @@ export const TOOL = {
 	allTasks: 'all-tasks',
 	sessions: 'sessions',
 	needsYou: 'needs-you',
+	agents: 'agents',
 	findSession: 'find-session',
 	devServers: 'dev-servers',
 	serverLogs: 'server-logs',

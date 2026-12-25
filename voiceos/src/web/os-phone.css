@@ -254,6 +254,8 @@
 .os-phone .os-side.full {
 	position: absolute;
 	inset: 0;
+	/* Over the bottom card's own limit: the whole screen. */
+	max-height: none;
 	padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
 	z-index: 60;
 	width: auto;

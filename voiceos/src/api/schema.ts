@@ -143,6 +143,15 @@ export const machineSchema = z.object({
 
 export type ApiMachine = z.infer<typeof machineSchema>;
 
+export const subagentSchema = z.object({
+	taskId: z.string(),
+	agentType: z.string().nullable(),
+	description: z.string(),
+	startedAt: z.number(),
+	step: z.string().nullable(),
+	isBackground: z.boolean(),
+});
+
 export const sessionSummarySchema = z.object({
 	ref: z.string(),
 	// null: this Mac.
@@ -168,6 +177,8 @@ export const sessionSummarySchema = z.object({
 	needsUser: z.object({ text: z.string(), at: z.number() }).nullable(),
 	askCount: z.number(),
 	queuedCount: z.number(),
+	// The sub-agents running now.
+	subagents: z.array(subagentSchema),
 });
 
 export type ApiSessionSummary = z.infer<typeof sessionSummarySchema>;
@@ -299,15 +310,6 @@ export const streamItemSchema = z.discriminatedUnion('kind', [
 
 export type ApiStreamItem = z.infer<typeof streamItemSchema>;
 
-export const subagentSchema = z.object({
-	taskId: z.string(),
-	agentType: z.string().nullable(),
-	description: z.string(),
-	startedAt: z.number(),
-	step: z.string().nullable(),
-	isBackground: z.boolean(),
-});
-
 const budgetSchema = z.object({
 	limit: z.number().optional(),
 	spent: z.number(),
@@ -346,7 +348,6 @@ export const sessionSchema = sessionSummarySchema.extend({
 	denials: z.array(denialSchema),
 	queue: z.array(queuedSchema),
 	attachments: z.array(attachmentSchema),
-	subagents: z.array(subagentSchema),
 	compactingSince: z.number().nullable(),
 	// The reply still arriving, as the page shows it; empty between replies.
 	draft: z.string(),

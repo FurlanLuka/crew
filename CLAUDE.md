@@ -509,7 +509,8 @@ until it restarts.
   `subLineOf` in grey: the first ask, a blocked call, else `latestLine`, the last narration; a list
   its top row; each line one line with an ellipsis and its text in `title`; on a phone the same as
   150px chips in one row; drawn only once one exists: until then the card has the width and Sessions / All
-  tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo. Every card is a
+  tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo. The top bar's
+  Agents button (`agents.ts`, `tools/agents-tools.tsx`) lists every session's running sub-agents beside, off the session summaries' `subagents`. Every card is a
   tool (`tools/`: views, collections and mutations, `registry.ts` with the roots; names in
   `shared/os-tools.ts`, which the server's news uses too): clicks and voice take one path through
   the tab's session in crew's server (`src/os/`, below), which picks the action; the browser runs it against the chat API through `client.ts`, its one data door (reads
