@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { ActionSpec, MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js';
 import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
@@ -14,7 +14,7 @@ import {
 	serversLifecycle,
 	taskVerb,
 } from './mutations.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
 import { screenOfPane } from './screens.js';
 import {

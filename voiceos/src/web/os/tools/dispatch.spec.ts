@@ -4,7 +4,7 @@ import {
 	type ActionSpec,
 	type MutationResult,
 	unboundVerbatimOf,
-} from '@furlanluka/gen-ui-workspace/protocol';
+} from '../../../shared/os-protocol.js';
 import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
@@ -19,7 +19,7 @@ import {
 	serversLifecycle,
 	taskVerb,
 } from './mutations.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
 import { screenOfPane } from './screens.js';
 import {
@@ -136,7 +136,7 @@ describe('toOsCall', () => {
 });
 
 // Every click a sheet can send must name an action the session pane offers for that ask, with every
-// argument the click brings declared as one of its params (the session server drops the rest).
+// argument the click brings declared as one of its params (crew's server drops the rest).
 describe('the sheets’ clicks and the session pane’s actions', () => {
 	const ASKS: ApiAsk[] = [
 		permission,

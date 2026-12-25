@@ -3341,23 +3341,18 @@ describe('active', () => {
 			await settings
 				.locator('.key-row')
 				.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-key'))),
-		).toEqual(['soniox', 'genui', 'genui-announce', 'anthropic']);
+		).toEqual(['soniox', 'jev', 'anthropic']);
 		// crew lists the Anthropic key as optional: unset, it says so; one crew never checks says Save.
 		const anthropic = settings.locator('.key-row[data-key="anthropic"]');
 		expect(await anthropic.innerText()).toContain('not set');
 		await settings
-			.locator('.key-row[data-key="genui"]')
+			.locator('.key-row[data-key="jev"]')
 			.getByRole('button', { name: 'Replace' })
 			.click();
 		await settings.getByRole('button', { name: 'Save', exact: true }).waitFor({ timeout: 5000 });
 		await settings.getByRole('button', { name: 'Cancel' }).click();
 		await anthropic.getByRole('button', { name: 'Add', exact: true }).click();
 		await settings.getByRole('button', { name: 'Check and save' }).waitFor({ timeout: 5000 });
-		expect(
-			await settings
-				.getByRole('link', { name: 'platform.voiceos.lukafurlan.com' })
-				.getAttribute('href'),
-		).toBe('https://platform.voiceos.lukafurlan.com');
 		await context.close();
 	}, 20_000);
 
@@ -4232,6 +4227,62 @@ describe('phone', () => {
 		expect(await page.locator('.vo-top').count()).toBe(0);
 		expect(await page.locator('.phone-bar').count()).toBe(1);
 		expect(await isNotWider(page)).toBe(true);
+		await context.close();
+	}, 20_000);
+
+	it.each([
+		['a phone', 390, 844],
+		['an iPad', 1024, 1366],
+	])(
+		'Home on %s → Voice OS and Set up open from it, and Chat again from crew’s Home',
+		async (name, width, height) => {
+			const { context, page } = await openPhone();
+			const top = page.locator('.mtop.home');
+			const shot = (screen: string) =>
+				process.env.SHOTS
+					? page.screenshot({
+							path: `${process.env.SHOTS}/${name.replace(/\W/g, '')}-${screen}.png`,
+						})
+					: undefined;
+
+			await page.setViewportSize({ width, height });
+			await top.waitFor({ timeout: 5000 });
+			expect(await isNotWider(page)).toBe(true);
+			await shot('home');
+
+			await top.getByRole('button', { name: 'Voice OS' }).click();
+			await page.locator('.os-brand, .os').first().waitFor({ timeout: 5000 });
+			expect(await isNotWider(page)).toBe(true);
+			await shot('os');
+			await page.getByTitle('Home').click();
+			await page.getByRole('main', { name: 'Home' }).waitFor({ timeout: 5000 });
+			expect(await isNotWider(page)).toBe(true);
+			await shot('launcher');
+			await page.locator('.launch-choice', { hasText: 'Chat' }).click();
+			await top.waitFor({ timeout: 8000 });
+
+			await top.getByRole('button', { name: 'Set up' }).click();
+			await page.waitForURL(/\/setup/);
+			await page.waitForTimeout(500);
+			expect(await isNotWider(page)).toBe(true);
+			await shot('setup');
+			await context.close();
+		},
+		30_000,
+	);
+
+	it('installed on an iPad: another address loaded in the app keeps the phone layout; a browser tab does not', async () => {
+		const { context, page } = await openPhone();
+
+		await page.setViewportSize({ width: 1024, height: 1366 });
+		await page.goto(`http://localhost:${gateway.port}/voice/settings`);
+		await page.locator('.vo:not(.phone)').waitFor({ timeout: 5000 });
+		await page.addInitScript(() =>
+			Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }),
+		);
+		await page.goto(`http://localhost:${gateway.port}/voice/settings`);
+		await page.locator('.vo.phone').waitFor({ timeout: 5000 });
+		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		await context.close();
 	}, 20_000);
 
@@ -5189,15 +5240,17 @@ describe('phone', () => {
 		expect(await section.getByText('Reached at').isVisible()).toBe(true);
 		expect(await section.getByText('Recommended').isVisible()).toBe(true);
 
-		// Revoked: the phone is gone, and the page says the Voice OS tab's key is not crew's to take back.
+		// Revoked: crew is asked to remove the phone.
+		const removed = page.waitForRequest(
+			(request) => request.method() === 'POST' && (request.postData() ?? '').includes('phones_rm'),
+		);
+
 		await section
 			.locator('.phones .box-row')
 			.last()
 			.getByRole('button', { name: 'Revoke' })
 			.click();
-		await section
-			.getByText("The Voice OS tab's key was on that phone too", { exact: false })
-			.waitFor({ timeout: 5000 });
+		await removed;
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		await context.close();
 	}, 20_000);

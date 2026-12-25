@@ -1,6 +1,6 @@
 // The question before tasks close: what the words matched, then Close or Keep. Nothing closes until
 // its yes, said or clicked.
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { countOf } from '../count.js';
 import { stateOfTask, toneOfTask } from './look.js';
 import { describeCloseQuestion } from './task-filters.js';

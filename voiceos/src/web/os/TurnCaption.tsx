@@ -2,7 +2,7 @@
 // dot; then those words while they are thought over; then where the request came from (said, typed,
 // or a click that was refused), what was heard, and the reply. One element throughout, so the words
 // change in place; a screen reader hears "Listening" once, never each partial, then the request whole.
-import { useDictation, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
+import { useDictation, useWorkspace } from './workspace/use-workspace.js';
 import { useEffect, useState } from 'react';
 import { takenOf, turnLineOf } from './turn-line.js';
 

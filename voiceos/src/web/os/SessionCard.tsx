@@ -1,7 +1,7 @@
 // A session or a task in the big card: its head (where it is, its workstream's cards), its stream as
 // the page draws it, what it waits on at full width, and the message box. It follows the session and
 // the shared lists live and reports them, so its actions and what voice reads stay what is shown.
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { type ReactNode, useCallback, useMemo } from 'react';
 import type { ApiSession } from '../../api/schema.js';
 import type { Action } from '../../shared/protocol.js';
@@ -17,7 +17,7 @@ import { useOsActions, useOverview, usePane } from './os-context.js';
 import { SessionStreamView } from './SessionStreamView.js';
 import { TurnCaption } from './TurnCaption.js';
 import { toOsCall } from './tools/dispatch.js';
-import { TOOL } from '../../shared/genui-tools.js';
+import { TOOL } from '../../shared/os-tools.js';
 import {
 	type SessionPaneData,
 	hasServers,

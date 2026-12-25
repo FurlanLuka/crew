@@ -12,9 +12,12 @@ import {
 
 const REFUSED = 'Microphone access was refused.';
 
-const walk = (statuses: [Parameters<typeof autoVoiceStep>[1], string][]): AutoVoice =>
+type Voice = Parameters<typeof autoVoiceStep>[1];
+
+const walk = (statuses: [Voice['status'], string, Voice['cause']?][]): AutoVoice =>
 	statuses.reduce<AutoVoice>(
-		(state, [status, message]) => autoVoiceStep(state, status, message),
+		(state, [status, message, cause]) =>
+			autoVoiceStep(state, { status, message, ...(cause ? { cause } : {}) }),
 		AUTO_TRYING,
 	);
 
@@ -32,23 +35,20 @@ describe('autoVoiceStep', () => {
 		expect(walk([['off', '']])).toEqual(AUTO_TRYING);
 	});
 
-	it('the server could not start it → blocked, with its sentence', () => {
+	it('the server could not start it → no hint: a tap would not help, its own sentence shows', () => {
 		expect(
 			walk([
 				['connecting', ''],
 				['error', 'Voice is busy.'],
 			]),
-		).toEqual({
-			kind: 'blocked',
-			message: 'Voice is busy.',
-		});
+		).toEqual(AUTO_NONE);
 	});
 
 	it('the mic refused after "on": on, the error, off → blocked, the error kept', () => {
 		expect(
 			walk([
 				['on', ''],
-				['error', REFUSED],
+				['error', REFUSED, 'mic'],
 				['off', ''],
 			]),
 		).toEqual({
@@ -69,7 +69,7 @@ describe('autoVoiceStep', () => {
 	it('blocked, then on (the developer tapped) → no hint', () => {
 		expect(
 			walk([
-				['error', REFUSED],
+				['error', REFUSED, 'mic'],
 				['connecting', ''],
 				['on', ''],
 			]),
@@ -77,7 +77,9 @@ describe('autoVoiceStep', () => {
 	});
 
 	it('nothing started by itself → nothing to say, whatever voice does', () => {
-		expect(autoVoiceStep(AUTO_NONE, 'error', REFUSED)).toEqual(AUTO_NONE);
+		expect(autoVoiceStep(AUTO_NONE, { status: 'error', message: REFUSED, cause: 'mic' })).toEqual(
+			AUTO_NONE,
+		);
 	});
 });
 

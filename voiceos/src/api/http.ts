@@ -5,6 +5,7 @@
 import type { z } from 'zod';
 import { createLogger } from '../log.js';
 import type { RunSetupCommand } from '../crew/api.js';
+import type { OpenRefusal, Os } from '../os/os.js';
 import type { Store } from '../state/store.js';
 import {
 	planAllowDenial,
@@ -51,8 +52,6 @@ import {
 import {
 	API_PREFIX,
 	answerBodySchema,
-	genuiSessionBodySchema,
-	type ApiGenuiConfig,
 	logsQuerySchema,
 	modeBodySchema,
 	modelBodySchema,
@@ -65,11 +64,13 @@ import {
 	turnLogBodySchema,
 	type ApiError,
 	type ApiErrorCode,
+	type ApiOsConfig,
+	type ApiOsSession,
 } from './schema.js';
 
 const log = createLogger('api');
-// The Voice OS tab's spoken turns: crew server logs --cat=genui-turn.
-const turnLog = createLogger('genui-turn');
+// The Voice OS tab's spoken turns: crew server logs --cat=os-turn.
+const turnLog = createLogger('os-turn');
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	UNAUTHORIZED: 401,
@@ -98,7 +99,8 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	MODE_FIXED: 409,
 	CREW_FAILED: 502,
 	UNAVAILABLE: 503,
-	GENUI_OFF: 404,
+	KEYS_MISSING: 403,
+	RATE_LIMITED: 429,
 	INTERNAL: 500,
 };
 
@@ -116,19 +118,25 @@ interface CreateChatApiOptions {
 	isStillAuthorized: (caller: StreamCaller) => boolean;
 	// Dev logs; without it they answer 503.
 	runCrew?: RunSetupCommand;
-	// The Voice OS tab's generative-ui link; without it its routes answer GENUI_OFF.
-	genui?: GenuiRoutes;
+	// The Voice OS tab's sessions; without them its routes answer 503.
+	os?: OsRoutes;
 	flushMs?: number;
 	heartbeatMs?: number;
 	maxStreams?: number;
 	maxStreamsPerCaller?: number;
 }
 
-export interface GenuiRoutes {
-	// null while the browser key is not set.
-	readConfig: () => ApiGenuiConfig | null;
-	setSessionId: (sessionId: string) => void;
-}
+export type OsRoutes = Pick<Os, 'readConfig' | 'openSession' | 'hasSession'>;
+
+const OPEN_REFUSALS: Record<OpenRefusal, { code: ApiErrorCode; message: string }> = {
+	KEYS_MISSING: {
+		code: 'KEYS_MISSING',
+		message:
+			'The Voice OS tab needs its soniox, jev and anthropic keys; crew server keys lists what is set',
+	},
+	RATE_LIMITED: { code: 'RATE_LIMITED', message: 'Too many new sessions; try again in a moment.' },
+	FULL: { code: 'UNAVAILABLE', message: 'Too many Voice OS tabs are open.' },
+};
 
 interface ChatApi {
 	handle: (request: Request, server?: StreamServer) => Promise<Response>;
@@ -198,37 +206,53 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		return response;
 	};
 
-	const requireGenui = (): { routes: GenuiRoutes; config: ApiGenuiConfig } => {
-		const config = options.genui?.readConfig() ?? null;
-
-		if (!options.genui || !config) {
-			throw new ApiFailure(
-				'GENUI_OFF',
-				'The Voice OS tab has no generative-ui key: crew server keys set genui',
-			);
+	const requireOs = (): OsRoutes => {
+		if (!options.os) {
+			throw new ApiFailure('UNAVAILABLE', 'the Voice OS tab is not available here');
 		}
 
-		return { routes: options.genui, config };
+		return options.os;
 	};
 
 	const routes: Route[] = [
 		{
 			method: 'GET',
-			pattern: ['genui'],
-			// The browser key is meant for the page (the session server binds it to the page's origin);
-			// still, no cache keeps it.
-			run: () => Response.json(requireGenui().config, { headers: { 'cache-control': 'no-store' } }),
+			pattern: ['os'],
+			// Read again after a key is set: no cache may answer for it.
+			run: () =>
+				Response.json(requireOs().readConfig() satisfies ApiOsConfig, {
+					headers: { 'cache-control': 'no-store' },
+				}),
 		},
 		{
 			method: 'POST',
-			pattern: ['genui', 'session'],
-			run: async ({ request }) => {
-				const { routes: genui } = requireGenui();
-				const { sessionId } = await readBody(request, genuiSessionBodySchema);
+			pattern: ['os', 'sessions'],
+			run: ({ request, caller }) => {
+				const opened = requireOs().openSession({
+					phoneId: caller.phoneId,
+					origin: request.headers.get('origin'),
+				});
 
-				genui.setSessionId(sessionId);
+				if (!opened.ok) {
+					const { code, message } = OPEN_REFUSALS[opened.reason];
 
-				return Response.json({ ok: true }, { status: 202 });
+					throw new ApiFailure(code, message);
+				}
+
+				return Response.json({ sessionId: opened.sessionId } satisfies ApiOsSession, {
+					status: 201,
+				});
+			},
+		},
+		{
+			method: 'GET',
+			pattern: ['os', 'sessions', ':id'],
+			run: ({ params, caller }) => {
+				if (!requireOs().hasSession(params[0] ?? '', caller.phoneId)) {
+					throw new ApiFailure('SESSION_NOT_FOUND', 'There is no such session.');
+				}
+
+				return Response.json({ ok: true });
 			},
 		},
 		{

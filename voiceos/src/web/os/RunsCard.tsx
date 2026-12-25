@@ -1,6 +1,6 @@
 // What ran beside a session: its sub-agents' transcripts and other sessions' asks of it, a list, or
 // one open with its steps and report (a sub-agent's last words, or the copy's answer).
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { useEffect } from 'react';
 import { Markdown } from '../components/Markdown.js';
 import { StreamLine } from '../components/StreamLine.js';

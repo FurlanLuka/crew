@@ -13,8 +13,7 @@ desk.
 crew is two things that ship together. **crew's page** holds one Claude Code session per piece of
 work, on this machine or any other you can SSH into. In **Chat** you type to them, or dictate into
 the box. In **Voice OS** you talk to them, or click: say "show the dev servers" or "allow" and it
-happens, on a hosted generative-ui session server with keys of its own. Chat works without those
-keys. **crew** is the command line underneath that gives each of those sessions its own copy of your
+happens. It needs three API keys of your own; Chat works without them. **crew** is the command line underneath that gives each of those sessions its own copy of your
 stack, with its dev servers running.
 
 [Try it](#try-it) · [Every machine](#every-machine-one-page) · [What it's like](#what-its-like-to-use) ·
@@ -149,11 +148,12 @@ dictate ([pricing](https://soniox.com/pricing)); everything else works without i
 goes only to Soniox while you dictate, to become text, and the page makes no Anthropic calls of its
 own. The sessions talk to Anthropic through Claude Code like they always do.
 
-The Voice OS tab is optional and takes its own keys: `genui` and `genui-announce` from
-[its dashboard](https://platform.voiceos.lukafurlan.com), and an Anthropic API key that words its
-news with Claude Haiku. Using it sends your voice, your dictation and what its cards show (session
-labels, task titles, branches, the messages you dictate) to the hosted session server, and the end
-of each finished turn to Anthropic to become news. Leave its keys unset and none of that happens.
+The Voice OS tab is optional and needs three keys: the same Soniox one, a Jev one that picks what your
+words do, and an Anthropic one for Claude Haiku. While you use it, your voice goes to Soniox, and what
+you say with what its cards show (session labels, task titles, branches) goes to all three, to match
+your words to what is on screen. A finished turn whose session wrote no
+line of its own goes to Anthropic to become news. Leave
+the Jev and Anthropic keys unset and none of that happens.
 
 The keys are kept on your machine, readable only by you, and so are your notes and the log. Nothing
 keeps recordings of your voice.

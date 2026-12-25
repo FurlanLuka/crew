@@ -40,9 +40,8 @@ import { VoiceInput } from './speech/voice-in.js';
 import { connectTimers } from './state/timers.js';
 import { connectMachines, readMachineStatuses } from './remote/cockpit-machines.js';
 import { createAnnouncer } from './announce/announce.js';
-import { createAnnouncePoster } from './genui/announce-post.js';
-import { startAnnounceFeed } from './genui/announce-feed.js';
-import { readGenuiUrl, toBrowserConfig } from './genui/link.js';
+import { startAnnounceFeed } from './os/announce-feed.js';
+import { createOs } from './os/os.js';
 
 const WORKTREE_POLL_MS = 10_000;
 
@@ -126,16 +125,15 @@ const keys = watchKeys({ paths, onChange: reportMissing });
 reportMissing(keys.current);
 connectTimers(store);
 
-// The Voice OS tab's generative-ui session server: the page gets its URL and the browser key; what
-// a session says reaches the tab as news, posted with the announce key, which never leaves here.
-const genuiUrl = readGenuiUrl();
-const announcePoster = createAnnouncePoster({
-	url: genuiUrl,
-	readKey: () => keys.current.genuiAnnounce,
+// The Voice OS tab: its sessions live here, and only this process ever holds the providers' keys.
+const os = createOs({
+	readKeys: () => keys.current,
+	saveNote: (text) => store.dispatch({ type: 'save_debug_note', text }),
+	canSimulate: isSpeechSimulated,
 });
 
-// Worded by Claude when the Anthropic key is set, plain lines without it; made again when the key
-// changes, so one set while Voice OS runs is used from the next turn.
+// Made again when the Anthropic key changes, so one set while crew runs words the next turn's news.
+// Asked only while a tab could show it, and no tab opens without that key.
 let announcer = {
 	apiKey: keys.current.anthropic,
 	announce: createAnnouncer({ apiKey: keys.current.anthropic }),
@@ -153,8 +151,7 @@ startAnnounceFeed({
 
 		return announcer.announce(event);
 	},
-	poster: announcePoster,
-	isOn: () => Boolean(keys.current.genui && keys.current.genuiAnnounce),
+	tab: os,
 	boot: randomBytes(3).toString('hex'),
 });
 
@@ -306,10 +303,7 @@ gateway = startGateway({
 	index,
 	readMedia: (name) => readMediaFile({ name, dir: mediaDir }),
 	runCrew: runSetupCommand,
-	genui: {
-		readConfig: () => toBrowserConfig(keys.current, genuiUrl, isSpeechSimulated),
-		setSessionId: announcePoster.setSession,
-	},
+	os,
 	attachFile: attachFileTo({
 		readState: () => store.state,
 		dispatch: (observation) => store.dispatch(observation),
@@ -354,17 +348,19 @@ void restoreHistory({
 	loadMessages: loadTranscript,
 });
 
-const shutdown = (signal: string): void => {
+const shutdown = async (signal: string): Promise<void> => {
 	log.info('shutting down', { signal });
 	clearInterval(pollTimer);
 	manager.stopAll();
 	machines.stop();
 	keys.stop();
+	// Before the sockets go: an open voice line is billed until it hangs up.
+	await os.stop();
 	gateway?.stop();
 	process.exit(0);
 };
 
 // crew server stop kills the tmux session, which delivers SIGHUP.
-process.on('SIGHUP', () => shutdown('SIGHUP'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGHUP', () => void shutdown('SIGHUP'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));

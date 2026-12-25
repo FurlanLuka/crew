@@ -6,29 +6,28 @@ session for each workstream (its main session) and each task through the
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), streams their output to the browser,
 and lets you type or dictate to them and answer their permissions and questions. **Set up**
 configures crew through its CLI (`POST /api/crew`). **Voice OS** (`/os`) is the voice-first page, a
-[generative-ui](https://github.com/FurlanLuka/generative-ui) workspace in its own layout: one session,
+workspace of cards in its own layout: one session,
 task or list in a big card (the group's main pane), the card beside it (its side pane: dev servers,
 a server's log, tasks, tools, what needs you, sub-agents), the parked groups as miniatures on the
-left. Back brings the newest of them back; ⌘Z and a toast's Undo undo. Every card is a gen-ui tool
-(`src/web/os/tools/`, names in `src/shared/genui-tools.ts`): a click, words said and the session
-server's pick take one path, and the browser runs the tool against the chat API (`/api/v1`) and its
+left. Back brings the newest of them back; ⌘Z and a toast's Undo undo. Every card is a tool
+(`src/web/os/tools/`, names in `src/shared/os-tools.ts`): a click and words said take one path, and the browser runs the tool against the chat API (`/api/v1`) and its
 event stream, never the State snapshot or the page's WebSocket; its files go up through the page's
 own `POST /api/attach`. The words typed in a session's box go straight to the session, never
-through gen-ui; the box's mic, or "input" said alone or leading, opens gen-ui's dictation of the
-session's send action (0.4.0: nothing else opens it, and "send" ends it), and voice is gen-ui's. Its UI tests run against `test/support/fake-genui.ts`, a small session server on
-gen-ui-workspace's protocol. crew owns its lifecycle: bare `crew`
+through the tab's session; the box's mic, or "input" said alone or leading, opens a dictation of the
+session's send action (nothing else opens it, and "send" ends it). Its UI tests run the real
+sessions with scripted AI providers (`test/support/scripted-os.ts`). crew owns its lifecycle: bare `crew`
 starts it and opens the page, `crew server …` manages it. `crew voice …` is the same command,
 forever. What one machine runs on another (`crew voice _attach`, `voice logs --local`, `voice
 machines`, `voice _restart`, the dev-push handoff) keeps the `voice` spelling on purpose: an older
 crew on the other end knows only that one.
 
-The session server (hosted at `https://api.voiceos.lukafurlan.com`, `VOICEOS_GENUI_URL` to point
-elsewhere; keys from the dashboard at `https://platform.voiceos.lukafurlan.com`, an account and one key
-whose allowed origins list every address the page is opened from) listens and speaks for the tab. Sessions open their messages with `<spoken>` tags; each
-finished turn goes through the narrator in `src/announce/` and, when it has a line, is posted to the
-tab's gen-ui session as news (`src/genui/`): a toast whose Open brings that session up. The
-narrator words it with Claude Haiku on the `anthropic` key; nothing is worded while it cannot be
-posted (a key missing, no session id, or one already gone). There is one news target: the session id the last browser posted.
+The tab's sessions live in `src/os/`, in this process and in memory only: one per browser, over its own
+WebSocket (`/ws/os/:id`) on the page's own server, behind the same sign-in and origin checks. Soniox's
+Omnio hears and speaks, Jev picks the action, Claude Haiku fills in what was said; the keys never reach
+the page. Sessions open their messages with `<spoken>` tags; each finished turn goes through the narrator
+in `src/announce/` and, when it has a line, becomes news in the tab that was looked at last: a toast
+whose Open brings that session up. The narrator words it with Claude Haiku on the `anthropic` key;
+nothing is worded while no tab could get it.
 
 **Using it?** Read [the Chat guide](../docs/guides/chat.md) and [the Voice OS guide](../docs/guides/voice-os.md).
 This README is for working on crew's server itself. [CONTRIBUTING.md](../CONTRIBUTING.md) covers the repository-wide rules.
@@ -43,13 +42,9 @@ The download matches your crew version and `crew update` keeps it current. To ru
 build instead:
 
 ```bash
-cd voiceos && GITHUB_TOKEN=$(gh auth token) bun install && bun run install-dev
+cd voiceos && bun install && bun run install-dev
 crew server restart
 ```
-
-The Voice OS tab's `@furlanluka/gen-ui-*` packages come from GitHub Packages, so `bun install`
-needs a token that can read them: `GITHUB_TOKEN=$(gh auth token) bun install`, with a `gh` login
-that has the `read:packages` scope (`gh auth refresh -s read:packages` adds it).
 
 `install-dev` compiles into `~/.crew/bin/voiceos` (or `$CREW_VOICEOS_BIN`) and removes the
 `.version` stamp, so the next `crew update` replaces it with the release.
@@ -83,18 +78,17 @@ it (and the other keys) removed from their environment (`sessions/worker.ts`, `b
 
 | File | For |
 | --- | --- |
-| `~/.config/crew-voiceos/soniox.key` | dictation (Soniox speech-to-text) |
-| `~/.config/crew-voiceos/genui.key` | optional: the Voice OS tab's browser key for the generative-ui session server. The page gets it from `GET /api/v1/genui`; the session server binds each session to the origin that made it. Set a new one after revoking a phone: its browser had this one |
-| `~/.config/crew-voiceos/genui-announce.key` | optional: the server-only key Voice OS posts the tab's news with; it never reaches the page |
-| `~/.config/crew-voiceos/anthropic.key` | optional: words that news with Claude (`src/announce/`); plain lines without it |
+| `~/.config/crew-voiceos/soniox.key` | dictation (Soniox speech-to-text), and the Voice OS tab's hearing and speech |
+| `~/.config/crew-voiceos/jev.key` | the Voice OS tab: Jev picks what a request does |
+| `~/.config/crew-voiceos/anthropic.key` | the Voice OS tab: Claude Haiku fills in what was said, answers questions about the screen, and words the news (`src/announce/`) |
 | `~/.config/crew-voiceos/discord.key` | optional: the Discord bot that `crew server discord send` posts with (crew's Go code, not Voice OS) |
 
 Only the Soniox key is asked for or reported missing (`config.ts`, `findMissingKeys`; crew's
 `KeyNames`; the others are crew's `OptionalKeyNames`, listed as optional; Anthropic's is checked,
-the genui ones saved as given); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
+Jev's saved as given); the page asks for it (Set up's `keys_set` command, the value on stdin, this Mac only)
 and `crew server start` asks at a terminal. Both check the key with its service
-(`crew/internal/voice/keys.go`). `crew server keys` lists Soniox's, the genui two and Anthropic's, and `crew server keys set
-<soniox|anthropic|genui|genui-announce>` reads one from stdin. A running server
+(`crew/internal/voice/keys.go`). `crew server keys` lists Soniox's, Jev's and Anthropic's, and `crew server keys set
+<soniox|jev|anthropic>` reads one from stdin. A running server
 watches the keys folder (`src/key-watcher.ts`), so a new key reaches the next dictation and the
 page's missing list without a restart. Voice OS's own lookup (`src/config.ts`, `loadKeys`), in
 order:
@@ -105,7 +99,6 @@ With no Soniox key, Voice OS still starts and everything but dictation works.
 
 | Variable | Effect |
 | --- | --- |
-| `VOICEOS_GENUI_URL` | The Voice OS tab's generative-ui session server (default `https://api.voiceos.lukafurlan.com`). |
 | `VOICEOS_KEYS_DIR` | Where the key files are (default `~/.config/crew-voiceos`). crew reads the same variable. |
 | `CREW_CONFIG_DIR` | Voice OS's view of crew's folder (default `$HOME/.crew`). Its state goes in `voiceos/` under it. The crew CLI does not read this variable. |
 | `VOICEOS_CLAUDE_BIN` | The `claude` to run. crew sets it from the `claude` it found, because the tmux server's PATH is not the caller's. |
@@ -145,7 +138,7 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
 | `src/router/` | `router.ts` (`routeTyped`): typed text goes to the session on screen, and nowhere else. `state/refs.ts` matches a written name to sessions (`findRefsByName`, used by sessions asking sessions, and `normalizeName` for the developer's own names). |
 | `src/sessions/` | One Agent SDK session per workstream's main session and per running task (`worker.ts`), started, resumed and stopped by `manager.ts`, with session ids kept in `registry.ts`. `events.ts` maps SDK messages to observations, `permissions.ts` bridges `canUseTool` to the page, `side-answer.ts` runs asides, `history.ts` rebuilds streams from Claude Code's transcripts at boot, `media.ts` stores images, `doc-links.ts` finds docs, `setup-session.ts` defines the setup session, `task-run.ts` what makes a task's session different (Claude Code's worktree hooks, its guard, the fork's `/compact`), `task-shell.ts` the commands it refuses (`refuseInTask`), `task-edits.ts` the file edits it refuses outside its folder (`refuseEdit`), `session-ask-tools.ts` the `voiceos` MCP server every session gets, and `voice-context.ts` holds the orientation every session gets. |
 | `src/speech/` | Dictation only: `voice-in.ts` (a press per tab, its words back to that tab), `stt.ts` (Soniox speech-to-text over a WebSocket), `tokens.ts` (the transcript and the context terms) and `wav.ts` (the debug recordings). |
-| `src/announce/` | The narrator, which words a finished turn as the Voice OS tab's news with Claude Haiku: `createAnnouncer({ apiKey })` → `announce(event)`, a `turn_ended` event in and `{ text, priority } \| null` out, called by `src/genui/announce-feed.ts`. It imports nothing from the reducer, the store or the sessions. The narrator eval runs against it. |
+| `src/announce/` | The narrator, which words a finished turn as the Voice OS tab's news with Claude Haiku: `createAnnouncer({ apiKey })` → `announce(event)`, a `turn_ended` event in and `{ text, priority } \| null` out, called by `src/os/announce-feed.ts`. It imports nothing from the reducer, the store or the sessions. The narrator eval runs against it. |
 | `src/memory/` | Files that outlive a restart: `view.ts`, `active.ts`, `names.ts`, `groups.ts`, `modes.ts`, `hands.ts`, `onboarded.ts`, `debug-notes.ts`, `upgrade-notice.ts` (the 8.0 notice, shown once, with its line that voice is gone). Writes go through `json-file.ts` (atomic). |
 | `src/dev/` | Dev servers through crew: `servers.ts` and `watch.ts` (crash detection, the fix offer; a crew command that failed becomes a notice on the session). |
 | `src/crew/` | `adapter.ts`: Voice OS's own calls into the crew CLI (`ls worktrees` with `ls workstreams` and `task ls --all` for each workstream's folder and tasks, `tool ls`, `ls chats`, `show`, `dev …`, `fix --print`) and `spawnRunner` (stdin, a timeout that kills). `task-effects.ts` runs the reducer's task and tool commands on the workstream's machine. `commands.ts`: Set up's `SetupCommand` union (zod, browser-safe), the pure `toCrewArgv`, per-variant traits (timeout, local-only, detached, json); `test/fixtures/shared/setup-argv.json` is one sample per variant, walked through crew's help tree by a Go test. `api.ts`: `POST /api/crew` (`checkRequest`, validation, status codes) and `createSetupRunner` (here, detached, or over a machine's link). |
@@ -154,8 +147,8 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
 | `src/api/` | The chat API at `/api/v1` (see below): `schema.ts` (the zod wire shapes a front end imports), `read.ts` (State → domain data), `act.ts` (each request checked, then the page's own Action), `events.ts` (change events off two States), `http.ts` (routes, auth, bodies, refusals), `event-stream.ts` (the SSE streams: gathering, caps, heartbeats). |
 | `src/remote/` | Other machines (see below). |
 | `src/web/` | The React page, bundled by Bun: `App.tsx`, `components/`, `derive.ts` (pure view logic), `use-connection.ts`. The design reference is `design/crew-web.html`: the prototype of every screen, with its design brief. |
-| `src/web/os/` | The Voice OS tab, a gen-ui workspace. `tools/` are its gen-ui tools (`session-tools`, `list-tools`, `side-tools`, `task-tools` (a task added by voice, and the Close tasks card that asks before tasks close by number, title, status or age), `mutations`, `registry` with the roots, `dispatch` mapping the sheets' clicks to pane actions); `OsTab` the layout (`GenuiWorkspace` keeps one workspace per key for the page, `PaneView` holds a click until its pane's report has gone, `ConnectionLine`, `OsToasts`, `HistoryRail` for the parked groups); the cards (`SessionCard` with `SessionStreamView` and `OsComposer`, `ListCard`, `ServersCard`, `LogsCard`, `TasksCard`, `ToolsCard`, `NeedsCard`, `RunsCard`, `FindCard`, `CloseTasksCard`) follow `client.ts` live and report back (`useLiveReport`). `client.ts` is its one data door: the chat API's reads, actions and `/events`, each read cached by key; `cache.ts` (pure) says which keys an event makes stale. `nav.ts` is the address; `look.ts`, `lists.ts`, `needs.ts`, `task-filters.ts` (pure) the colours (blue needs you, grey handed over, red only a failure), the predicates the actions and buttons share, Needs you and the lists; `adapt.ts` (pure) turns API shapes into the page's stream lines and ask sheets. `tools/ask-actions.ts` turns the ask a session waits on into its pane's actions, one per sheet button, and `tools/dispatch.ts`'s `toOsCall` maps each sheet's click (the page's own `Action`) to that pane action or, for the rest (the box's words, a mode, a model, a file taken back), to an API request, so a click and the words that say it take one path. `os.css` draws the frame, `os-genui.css` the gen-ui pieces and `os-phone.css` (after `os.css`, so its rules win) the phone's board: the chip strip above one card, side cards from the bottom, logs full screen. The box's mic is gen-ui's dictation (`composer.ts`, pure, says whether it is this box's and what the box hints); `use-dictating.ts` (`useIsDictatingHere`) keeps a card from opening anything beside it while its box dictates, since the pane beside would take the dictation and drop its words. `turn-log.ts` (pure) folds gen-ui's turn frames, the screen and the tools it ran into one record per turn, and `use-turn-log.ts` posts each to `POST /api/v1/log/turn`: the routing runs on the hosted session server, so crew's log is where a wrong pick is read. |
-| `src/genui/` | The tab's generative-ui link on the server: `link.ts` (the URL and the browser config), `announce-feed.ts` (a finished turn worded as news, only when it can be posted, ids marked per start), `announce-post.ts` (posted with the server key: a 404 once per session id, a 429 once after its Retry-After). |
+| `src/web/os/` | The Voice OS tab, a workspace of cards. `workspace/` is what they stand on: defining tools and collections, the session's socket and state (`session-connection`, `session-client`), panes that report what they show, and the microphone and speaker (`voice/`). `tools/` are the tab's tools (`session-tools`, `list-tools`, `side-tools`, `task-tools` (a task added by voice, and the Close tasks card that asks before tasks close by number, title, status or age), `mutations`, `registry` with the roots, `dispatch` mapping the sheets' clicks to pane actions); `OsTab` the layout (`OsWorkspace` keeps one workspace for the page, `MissingKeysCard` stands in until the keys are there, `PaneView` holds a click until its pane's report has gone, `ConnectionLine`, `OsToasts`, `HistoryRail` for the parked groups); the cards (`SessionCard` with `SessionStreamView` and `OsComposer`, `ListCard`, `ServersCard`, `LogsCard`, `TasksCard`, `ToolsCard`, `NeedsCard`, `RunsCard`, `FindCard`, `CloseTasksCard`) follow `client.ts` live and report back (`useLiveReport`). `client.ts` is its one data door: the chat API's reads, actions and `/events`, each read cached by key; `cache.ts` (pure) says which keys an event makes stale. `nav.ts` is the address; `look.ts`, `lists.ts`, `needs.ts`, `task-filters.ts` (pure) the colours (blue needs you, grey handed over, red only a failure), the predicates the actions and buttons share, Needs you and the lists; `adapt.ts` (pure) turns API shapes into the page's stream lines and ask sheets. `tools/ask-actions.ts` turns the ask a session waits on into its pane's actions, one per sheet button, and `tools/dispatch.ts`'s `toOsCall` maps each sheet's click (the page's own `Action`) to that pane action or, for the rest (the box's words, a mode, a model, a file taken back), to an API request, so a click and the words that say it take one path. `os.css` draws the frame, `os-pieces.css` its shared pieces and `os-phone.css` (after `os.css`, so its rules win) the phone's board: the chip strip above one card, side cards from the bottom, logs full screen. The box's mic is the session's dictation (`composer.ts`, pure, says whether it is this box's and what the box hints); `use-dictating.ts` (`useIsDictatingHere`) keeps a card from opening anything beside it while its box dictates, since the pane beside would take the dictation and drop its words. `turn-log.ts` (pure) folds the session's turn frames, the screen and the tools it ran into one record per turn, and `use-turn-log.ts` posts each to `POST /api/v1/log/turn`: that line is where a wrong pick is read. |
+| `src/os/` | The Voice OS tab on the server. `os.ts` puts it together (`createOs`: providers, limits, sessions, news); `registry.ts` holds the sessions (owner, connected tab, 30 minutes idle, voice off 30 s after a tab goes); `socket.ts` and `client-dispatch.ts` take the page's frames (shapes in `src/shared/os-protocol.ts`). `rules/` is pure: what a request can mean (`candidates`), what to do with Jev's answer (`decide`), the screen, history and view. `session/` is one session, a command at a time: running tools in the browser (`browser-link`), clicks, confirmations, undo, dictation, news. `observer.ts` and `turn-decider.ts` take words to a command. `voice/` is the Omnio line: its frames, turns, and acting early on words still being heard. `providers/` are Jev, Haiku and their key refusals. `announce-feed.ts` words a finished turn as news when a tab can get it. |
 
 ### Behaviours worth knowing before you change them
 
@@ -315,7 +308,7 @@ browser (src/web) ──ws──▶ gateway ──▶ router (typed text) ──
 
 ### Chat API
 
-`/api/v1` lets a front end other than the page (one built on generative-ui) load what it shows
+`/api/v1` lets a front end other than the page (the Voice OS tab) load what it shows
 piece by piece and hear what changed, beside the page's whole-State snapshot on `/ws`, which stays
 as it is. It serves domain data only: which session is on screen and the page's notices are not
 in it. The shapes are the zod schemas in
@@ -360,8 +353,8 @@ Activate and deactivate take a workstream's session (main or plain) only, never 
 | `GET /tasks?status=&workstream=`, `GET /tasks/:ref`; `POST /tasks` `{workstream, title, body?, forkMain?}`; `POST /tasks/:ref/start` \| `stop` \| `hand` \| `close` | Tasks; `status` takes crew's statuses, `open` and `closed`, comma-separated. |
 | `GET /tools`; `POST /tools/:id/run` `{workstream}` | Saved tools; a run always starts a task. |
 | `GET /workstreams/:ref/servers`; `.../servers/:name/logs?lines=`; `POST .../servers/start` \| `stop` \| `restart`; `POST .../servers/:name/fix` | Dev servers: status, `crew dev logs` on the workstream's machine, the lifecycle, and crew's fix prompt to the workstream's session for a server that died or is not listening. Ports and bindings stay in Set up. |
-| `GET /genui`; `POST /genui/session` `{sessionId}` | The Voice OS tab's session server: its URL and the browser key (`404 GENUI_OFF` without the key, never cached), and the tab's gen-ui session id, which news is posted for. A 404 from the session server's announce is logged once per session id and never retried; a 429 waits its `Retry-After` once. |
-| `POST /log/turn` `{heard \| heardLength, via, outcome, pick, confidence, pane, dictating}` | One voice turn of the Voice OS tab (`src/web/os/turn-log.ts` decides what a turn is), logged under `genui-turn`: `crew server logs --cat=genui-turn` shows each spoken turn with what gen-ui picked, its confidence and what ran. A turn that touched a dictation carries only the length of its words, and the route drops `heard` from any turn marked `dictating`. |
+| `GET /os`; `POST /os/sessions`; `GET /os/sessions/:id` | The Voice OS tab's session: the keys it still needs (`{missing}`, names only, never cached); a new session (`201 {sessionId}`, `403 KEYS_MISSING`, `429 RATE_LIMITED`, `503 UNAVAILABLE` when too many are open); whether one is still there and yours (`404 SESSION_NOT_FOUND`). Its socket is `/ws/os/:id`, from the origin that made the session. |
+| `POST /log/turn` `{heard \| heardLength, via, outcome, pick, confidence, pane, dictating}` | One voice turn of the Voice OS tab (`src/web/os/turn-log.ts` decides what a turn is), logged under `os-turn`: `crew server logs --cat=os-turn` shows each spoken turn with what was picked, its confidence and what ran. A turn that touched a dictation carries only the length of its words, and the route drops `heard` from any turn marked `dictating`. |
 | `GET /events` | Server-sent events, each a `data:` line of one `ApiEvent`: `hello {seq}` first, then `session_added`/`removed`/`changed {ref}`, `session_streamed {ref}` (only the conversation moved — a reply streaming in or a line added — so a client refetches the stream, not the rest; a `session_changed` for the same ref in the same batch stands for both), `ask_opened`/`ask_answered {askId, ref}`, `denial_opened`/`closed {denialId, ref}`, `task_changed {ref, workstream}`, `server_changed {workstream}`, `tool_changed {id}`, `machine_changed {id}`, `groups_changed` (a group or its members changed, or the active order moved: refetch `/groups`). Read off two States, gathered per 100 ms and sent once each, only events after the stream's own `hello`; a client refetches what they name. `hello` (also after a reconnect) means refetch everything: there are no resume ids. At most 32 streams, 8 per phone or for the main token (`503` beyond); one that stops reading is ended, and a removed phone's at the next phones sweep (2 s). |
 
 Logs (`api`) carry the method, route pattern, status, time and phone id (refusals too), never a
@@ -441,7 +434,7 @@ Everything is under `~/.crew/voiceos/` (`src/config.ts`, `resolvePaths`):
 ## Develop and test
 
 ```bash
-GITHUB_TOKEN=$(gh auth token) bun install   # needs read:packages, see Run it
+bun install
 bun run check                      # biome + eslint
 bun run typecheck                  # native TypeScript (tsgo)
 bunx tsc --noEmit                  # classic tsc

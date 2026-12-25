@@ -29,7 +29,7 @@ const until = async (isDone: () => boolean, what: string): Promise<void> => {
 	throw new Error(`timed out waiting for ${what}`);
 };
 
-const NO_KEYS: Keys = { soniox: null, genui: null, genuiAnnounce: null, anthropic: null };
+const NO_KEYS: Keys = { soniox: null, jev: null, anthropic: null };
 
 const watchers: KeyWatcher[] = [];
 
@@ -75,21 +75,21 @@ describe('watchKeys', () => {
 		expect(changes).toEqual([{ ...NO_KEYS, soniox: 'sk-son' }]);
 	});
 
-	it('the genui keys saved while running → read and reported, soniox untouched', async () => {
+	it("the Voice OS tab's keys saved while running → read and reported, soniox untouched", async () => {
 		const paths = createPaths();
 		const changes: Keys[] = [];
 		const keys = watchKeys({ paths, env: NO_ENV, onChange: (next) => changes.push(next) });
 
 		watchers.push(keys);
-		writeFileSync(join(paths.keysDir, 'genui.key'), 'gk-browser\n', { mode: 0o600 });
-		await until(() => keys.current.genui === 'gk-browser', 'the browser key read');
-		writeFileSync(join(paths.keysDir, 'genui-announce.key'), 'gk-announce\n', { mode: 0o600 });
-		await until(() => keys.current.genuiAnnounce === 'gk-announce', 'the announce key read');
+		writeFileSync(join(paths.keysDir, 'jev.key'), 'jev-key\n', { mode: 0o600 });
+		await until(() => keys.current.jev === 'jev-key', 'the Jev key read');
+		writeFileSync(join(paths.keysDir, 'anthropic.key'), 'claude-key\n', { mode: 0o600 });
+		await until(() => keys.current.anthropic === 'claude-key', 'the Anthropic key read');
 
 		expect(changes.at(-1)).toEqual({
 			...NO_KEYS,
-			genui: 'gk-browser',
-			genuiAnnounce: 'gk-announce',
+			jev: 'jev-key',
+			anthropic: 'claude-key',
 		});
 	});
 });

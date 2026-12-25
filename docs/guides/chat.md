@@ -759,9 +759,9 @@ working on its next request, even in the saved app. From a terminal it's
 
 ## The Voice OS tab
 
-Home's third card, **Voice OS**, opens the same sessions in a page you can speak to or click, on a
-hosted generative-ui session server. It needs keys of its own and sends what you say there; Chat
-needs neither and works the same whether the tab is set up or not. [The Voice OS guide](voice-os.md)
+Home's third card, **Voice OS**, opens the same sessions in a page you can speak to or click. It
+needs two more keys and sends what you say to the AI services behind them; Chat needs neither and
+works the same whether the tab is set up or not. [The Voice OS guide](voice-os.md)
 covers it.
 
 ## Other machines
@@ -826,8 +826,8 @@ to the release.
 | `crew server logs [--since=…] [--level=…] [--machine=…]` | The log of every machine, filtered and merged by time (80 lines by default). See [Reading the log](#troubleshooting). |
 | `crew server debug-notes [show <n>]` | Lists your debug notes, or prints one with the log around it. |
 | `crew server notes [<project>\|--all] [--since=] [--grep=] [--lines=<n>]` | Prints your notes. |
-| `crew server keys` | Shows which keys are set and where (never their values): `soniox`, `genui` and `genui-announce`. |
-| `crew server keys set <soniox\|anthropic\|genui\|genui-announce>` | Sets a key from stdin, for example `pbpaste \| crew server keys set soniox`. Only Soniox is asked for. `genui` is the Voice OS tab's generative-ui browser key, `genui-announce` the server key crew's server posts the tab's news with, and `anthropic` words that news; `crew server keys` lists all three as optional. |
+| `crew server keys` | Shows which keys are set and where (never their values): `soniox`, `jev` and `anthropic`. |
+| `crew server keys set <soniox\|jev\|anthropic>` | Sets a key from stdin, for example `pbpaste \| crew server keys set soniox`. Only Soniox is asked for. The Voice OS tab needs `jev` and `anthropic` beside it; `crew server keys` lists both as optional. |
 | `crew server machines [ls\|add\|rm\|rename]` | Manages the other machines. |
 | `crew server remote [status\|stop]` | Makes this machine a remote, or reports or stops it. |
 | `crew server phones [ls\|add\|rm]` | Lists your phones, makes a phone's link, or revokes one. Settings → Your phone runs these. |
@@ -866,7 +866,7 @@ for that now. Your top bar's groups come along unchanged.
 
 | Path | What |
 | --- | --- |
-| `~/.config/crew-voiceos/soniox.key` | The dictation key, readable by you only (0600). `genui.key`, `genui-announce.key` and `anthropic.key` beside it are the Voice OS tab's, all optional. |
+| `~/.config/crew-voiceos/soniox.key` | The dictation key, readable by you only (0600). `jev.key` and `anthropic.key` beside it are for the Voice OS tab, both optional. |
 | `~/.crew/bin/voiceos` | crew's server, with a `.version` stamp beside it. |
 | `~/.crew/voiceos/token` | The sign-in token (0600). Deleting it and restarting signs every browser out. |
 | `~/.crew/voiceos/state.json` | The port and pid crew tracks, and each machine's last status. |
@@ -961,8 +961,8 @@ five older files (`voiceos.log.1` … `.5`); `crew server logs` reads them all.
 - **Discord** gets only what a session posts when you ask it to.
 
 Chat makes no Anthropic API calls of its own. The [Voice OS tab](voice-os.md#privacy-and-cost) is
-the one part of the page that sends more: your voice, dictation and what its cards show go to the
-hosted session server, and its news is worded by Claude Haiku with your `anthropic` key. Without
+the one part of the page that sends more: what you say and what its cards show go to
+Soniox, Jev and Anthropic, and its news is worded by Claude Haiku, each on your own key. Without
 its keys none of that happens.
 
 **What stays on your machine:** everything under `~/.crew/voiceos/` (see

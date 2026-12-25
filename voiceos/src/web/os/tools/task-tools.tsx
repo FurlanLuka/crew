@@ -2,8 +2,8 @@
 // crew has no hard delete, so "delete" is a close: the copy goes to the trash, an unmerged branch is
 // kept. A close by filter opens the Close tasks card first: it asks with the count and the numbers,
 // and only its yes closes them, each through the task close path one after another.
-import { action, type MaybeAction, param } from '@furlanluka/gen-ui-react/define-tool';
-import type { MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import { action, type MaybeAction, param } from '../workspace/define-tool.js';
+import type { MutationResult } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
 import type { ApiTask } from '../../../api/schema.js';
 import { describeRefusal, taskCreateRequest, taskRequest } from '../adapt.js';
@@ -22,7 +22,7 @@ import {
 } from '../task-filters.js';
 import { defineMutation, defineTool } from './kit.js';
 import { outcomeOf } from './mutations.js';
-import { SIDE, TOOL } from '../../../shared/genui-tools.js';
+import { SIDE, TOOL } from '../../../shared/os-tools.js';
 
 // What the close takes when said; the workstream on screen is fixed by the action that offers it.
 export const CLOSE_PARAMS = {

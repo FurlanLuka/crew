@@ -1,18 +1,18 @@
 // What every Voice OS tab UI test shares: one browser, this describe's own seeded page server and
-// fake session server (h), a tab opened signed in, and the locators and waits the tests read with.
+// scripted AI providers (h), a tab opened signed in, and the locators and waits the tests read with.
 // registerHarness() sets up the browser and fails a test on any page error.
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'bun:test';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { configureLog } from '../../src/log.js';
 import { Store } from '../../src/state/store.js';
-import { type FakeGenui, startFakeGenui } from '../support/fake-genui.js';
+import { createScriptedOs, type ScriptedOs } from '../support/scripted-os.js';
 import { type PageServer, startPageServer } from './page-server.js';
 import { seedVoiceOs } from './os-seed.js';
 
 export const h = {
 	browser: null as unknown as Browser,
 	server: null as unknown as PageServer,
-	genui: null as unknown as FakeGenui,
+	os: null as unknown as ScriptedOs,
 };
 
 const pageErrors: string[] = [];
@@ -29,12 +29,12 @@ export const waitUntil = async (check: () => boolean, timeoutMs = 5000): Promise
 	}
 };
 
-export const startSeeded = (store = new Store(), port = 0, withKey = true): PageServer => {
+export const startSeeded = (store = new Store(), port = 0, hasKeys = true): PageServer => {
 	const started = startPageServer({
 		store,
 		port,
 		remotes: ['vm1'],
-		...(withKey ? { genui: { url: h.genui.url, token: h.genui.token } } : {}),
+		...(hasKeys ? { os: h.os.os } : {}),
 	});
 
 	if (Object.keys(store.state.sessions).length === 0) {
@@ -50,12 +50,12 @@ export const useFreshServer = (each: 'describe' | 'test' = 'describe') => {
 	const [before, after] = each === 'describe' ? [beforeAll, afterAll] : [beforeEach, afterEach];
 
 	before(() => {
-		h.genui = startFakeGenui();
+		h.os = createScriptedOs();
 		h.server = startSeeded();
 	});
-	after(() => {
+	after(async () => {
+		await h.os.stop();
 		h.server.stop();
-		h.genui.stop();
 	});
 };
 
@@ -106,6 +106,16 @@ export const open = async (
 export const withVoiceOff = (page: Page) =>
 	page.evaluate(() => localStorage.setItem('voiceos.os.voice', 'off'));
 
+// Words a test types for voice: with voice on they go to the voice service, not straight to a decision.
+export const openQuiet = (path: string, viewport?: { width: number; height: number }) =>
+	open(path, viewport, h.server, withVoiceOff);
+
+// Voice on by its button, once it listens: h.os.speak needs an open line.
+export const turnVoiceOn = async (page: Page) => {
+	await bigCard(page).locator('.os-voice').click();
+	await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
+};
+
 export const watchPageErrors = (page: Page) =>
 	page.on('pageerror', (error) => pageErrors.push(error.message));
 
@@ -141,9 +151,9 @@ export const sayTo = (page: Page, text: string) =>
 
 export const sideCard = (page: Page, name: string) => page.getByRole('complementary', { name });
 
-// The tab's generative-ui session, once it has one.
+// The tab's session, once its page has said hello.
 export const sessionIdOf = async (page: Page): Promise<string> => {
-	await waitUntil(() => h.server.genuiSessions.length > 0);
+	await waitUntil(() => h.os.received.some((message) => message.type === 'hello'));
 
-	return (await page.evaluate(() => localStorage.getItem('voiceos.os.genui'))) ?? '';
+	return (await page.evaluate(() => localStorage.getItem('voiceos.os.session'))) ?? '';
 };

@@ -1,6 +1,6 @@
 // One dev server's log beside its session, followed while open: a log grows without an event, so
 // it is read again every few seconds (skipped while a read is still on its way).
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { useEffect, useState } from 'react';
 import { isErrorLine } from '../components/DevLogsDialog.js';
 import { isServerFailing } from './look.js';

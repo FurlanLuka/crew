@@ -164,7 +164,7 @@ export const seedVoiceOs = (store: Store): void => {
 				{
 					...createWorktree(CREW),
 					branch: 'main',
-					tasks: [task(2, 'Review generative-ui', { status: 'working' })],
+					tasks: [task(2, 'Review the cart copy', { status: 'working' })],
 				},
 				{
 					...createWorktree(SIGNALS),

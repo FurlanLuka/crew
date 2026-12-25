@@ -1,0 +1,476 @@
+// One request becomes one decision: candidates → Jev → decide → Haiku's fill. Runs nothing itself.
+import { createLogger } from '../log.js';
+import {
+	type ActionSpec,
+	type Args,
+	dictatedParamOf,
+	type TurnSource,
+	unboundVerbatimOf,
+} from '../shared/os-protocol.js';
+import { evictOldest } from './bounded.js';
+import { ownPiecesOf } from './own-words.js';
+import type { HaikuClient } from './providers/haiku.js';
+import { type JevAnswers, type JevClient, jevRequestOf } from './providers/jev.js';
+import { type Candidate, candidatesOf } from './rules/candidates.js';
+import {
+	acceptedArgs,
+	type ChoiceAnswer,
+	copyOwnWords,
+	decide,
+	type Decision,
+	isOwnWords,
+	resetPageOnChange,
+	shortLabel,
+} from './rules/decide.js';
+import { wordsOf } from './session/dictation.js';
+import { askToSettle, done, type Outcome, refused, SPOKEN, SUPERSEDED } from './session/outcome.js';
+import type { WorkspaceSession } from './session/session.js';
+
+const log = createLogger('os');
+
+/** Earlier requests Jev and Haiku see, to resolve "instead" or "her" */
+const MAX_REQUESTS = 4;
+
+/** Words enough that a weak match is more likely a message than a request: no "did you mean" for it */
+const LONG_UTTERANCE_WORDS = 12;
+
+const BARE_YES = new Set([
+	'yes',
+	'yeah',
+	'yep',
+	'yup',
+	'sure',
+	'correct',
+	'exactly',
+	'right',
+	"that's right",
+	'yes please',
+	'yes that one',
+	'yeah that one',
+	'that one',
+	'yes exactly',
+	'yeah exactly',
+]);
+
+/** "Yes", "yeah, that one": an answer to "did you mean" and nothing else. Longer words go to Jev. */
+export const isBareYes = (text: string): boolean =>
+	BARE_YES.has(
+		text
+			.toLowerCase()
+			.replace(/[^\p{L}\p{N}']+/gu, ' ')
+			.trim(),
+	);
+
+/** An option a question named, kept with the request it was about */
+interface Offer {
+	key: string;
+	label: string;
+	text: string;
+	source: TurnSource;
+}
+
+interface Asked {
+	question: string;
+	/** The question had one real option: "Did you mean: Close this pane?" */
+	offer: Offer | null;
+	/** The first of two options ("Did you mean: X, or Y?"): a bare yes means it */
+	first: Offer | null;
+}
+
+interface HeldWords {
+	key: string;
+	words: string;
+}
+
+/** `early`: words still being heard, so nothing standing is consumed and no question is left behind */
+export type Basis = 'request' | 'early' | { forced: string };
+
+export interface DecideRequest {
+	text: string;
+	source: TurnSource;
+	turnId: string;
+	isLatest: () => boolean;
+	basis: Basis;
+}
+
+export interface ChosenRun {
+	candidate: Candidate;
+	args: Args;
+	/** What Jev picked and how sure it was, as the caption shows it; empty when Jev was not asked */
+	call: string;
+	/** Words said with a request that opens a dictation */
+	dictated?: string;
+	confidence: number;
+}
+
+export type Decided =
+	| { kind: 'outcome'; outcome: Outcome; call: string }
+	| ({ kind: 'run' } & ChosenRun);
+
+const outcomeOnly = (outcome: Outcome, call = ''): Decided => ({ kind: 'outcome', outcome, call });
+
+interface TurnDeciderOptions {
+	session: WorkspaceSession;
+	jev: JevClient;
+	haiku: HaikuClient;
+	confMin: number;
+	now: () => number;
+}
+
+type ActionCandidate = Extract<Candidate, { kind: 'action' }>;
+type Chosen = Extract<Decision, { status: 'chosen' }>;
+
+/** What a turn knows by the time Jev has answered. */
+interface AnsweredTurn extends DecideRequest {
+	action: ChoiceAnswer;
+	jevMs: number;
+	candidates: Candidate[];
+	held: HeldWords | null;
+	lastAsk: Asked | null;
+	offer: Offer | null;
+}
+
+const callOf = (key: string, { action, jevMs }: Pick<AnsweredTurn, 'action' | 'jevMs'>): string =>
+	`${key} ${action.confidence.toFixed(2)} · jev ${jevMs}ms`;
+
+export class TurnDecider {
+	private readonly requests: string[] = [];
+	/**
+	 * The words of a request whose action then needed one more answer ("Which channel?"): the answer's turn
+	 * copies these, not the answer. Gone after the next turn, whatever it was
+	 */
+	private heldWords: HeldWords | null = null;
+	/** The question the last turn ended on, for the turn that may answer it. Gone after the next turn */
+	private asked: Asked | null = null;
+
+	constructor(private readonly options: TurnDeciderOptions) {}
+
+	/** A question, an offer or held words stand: the next turn reads them, so no early turn may run first */
+	get hasStandingAsk(): boolean {
+		return this.asked !== null || this.heldWords !== null;
+	}
+
+	/** A request later turns may refer back to. */
+	remember(text: string): void {
+		this.requests.push(text);
+		evictOldest(this.requests, MAX_REQUESTS);
+	}
+
+	async decide(request: DecideRequest): Promise<Decided> {
+		const { session } = this.options;
+		const { text, source, turnId, basis, isLatest } = request;
+		const isEarly = basis === 'early';
+		const forced = typeof basis === 'object' ? basis.forced : null;
+		const base = {
+			state: session.state,
+			roots: session.roots(),
+			canUndo: session.hasHistory,
+			source,
+		};
+		const plain = candidatesOf(base);
+		const lastAsk = this.asked;
+
+		// An early turn only reads what stands: the final words' turn is the one that answers it
+		if (!isEarly) {
+			this.asked = null;
+		}
+
+		// An option only stands while the screen still has it, under the same words
+		const standing = (option: Offer | null | undefined): Offer | null =>
+			!forced && option && plain.some((c) => c.key === option.key && shortLabel(c) === option.label)
+				? option
+				: null;
+		const offer = standing(lastAsk?.offer);
+
+		if (isEarly && offer) {
+			return outcomeOnly(SUPERSEDED);
+		}
+
+		// The answer itself: Jev scores a bare "Yes." under the threshold, and the person would be asked again
+		const accepted = offer ?? standing(lastAsk?.first);
+
+		if (accepted && source !== 'model_request' && isBareYes(text)) {
+			return this.takeOffer(accepted, request);
+		}
+
+		const candidates = offer ? candidatesOf({ ...base, offer: offer.label }) : plain;
+		const jevStart = this.options.now();
+		const answers = await this.askJev(
+			text,
+			candidates,
+			forced ? null : (lastAsk?.question ?? null),
+		);
+		const jevMs = this.options.now() - jevStart;
+		// The person already said which one: Jev's answer still resolves the record and the values
+		const action =
+			forced && answers.action && candidates.some((c) => c.key === forced)
+				? { choice: forced, confidence: 1, probabilities: { [forced]: 1 } }
+				: answers.action;
+
+		if (!isLatest()) {
+			return outcomeOnly(SUPERSEDED);
+		}
+
+		if (!action) {
+			return outcomeOnly(refused('JEV_FAILED', SPOKEN.notWorkedOut));
+		}
+
+		const { action: _action, entity, ...enums } = answers;
+		const decision = decide({
+			action,
+			entity,
+			enums,
+			candidates,
+			confMin: this.options.confMin,
+		});
+
+		log.info('jev answered', {
+			turnId,
+			choice: action.choice,
+			confidence: action.confidence,
+			jevMs,
+			candidates: candidates.length,
+		});
+
+		const held = isEarly ? null : this.heldWords;
+
+		if (!isEarly) {
+			this.heldWords = null;
+		}
+
+		const turn: AnsweredTurn = {
+			...request,
+			action,
+			jevMs,
+			candidates,
+			held,
+			lastAsk,
+			offer,
+		};
+
+		return decision.status === 'ask' ? this.ask(decision, turn) : this.choose(decision, turn);
+	}
+
+	private askJev(text: string, candidates: Candidate[], asked: string | null): Promise<JevAnswers> {
+		const { session, jev } = this.options;
+		const { state, questions } = jevRequestOf({
+			text,
+			history: this.requests,
+			screen: session.screen(),
+			state: session.state,
+			candidates,
+			asked,
+		});
+
+		return jev.ask(state, questions);
+	}
+
+	/** The original request, decided again with the option the person said yes to as its answer. */
+	private takeOffer(offer: Offer, { turnId, isLatest }: DecideRequest): Promise<Decided> {
+		log.info('offer accepted', { turnId, key: offer.key });
+
+		return this.decide({
+			text: offer.text,
+			source: offer.source,
+			turnId,
+			isLatest,
+			basis: { forced: offer.key },
+		});
+	}
+
+	private ask(decision: Extract<Decision, { status: 'ask' }>, turn: AnsweredTurn): Decided {
+		const { text, source, turnId, basis, action, candidates, held, lastAsk, offer } = turn;
+		const { question, reason, candidate: asked } = decision;
+		const call = callOf(action.choice, turn);
+
+		// Not asked from words that may still change: the final words decide again
+		if (basis === 'early') {
+			return outcomeOnly(SUPERSEDED, call);
+		}
+
+		const picked = candidates.find((c) => c.key === action.choice);
+
+		// An unclear answer to "did you mean" (a mumble heard as a weak yes or no) gets the same question
+		// again, with its offer still standing: the clear yes that follows takes it
+		if (offer && lastAsk && picked?.kind === 'offer') {
+			this.asked = lastAsk;
+
+			return outcomeOnly(askToSettle(reason, lastAsk.question), call);
+		}
+
+		if (reason === 'AMBIGUOUS_ACTION' && wordsOf(text).length >= LONG_UTTERANCE_WORDS) {
+			log.info('long words with no clear request', { turnId });
+
+			return outcomeOnly(
+				refused('UNSUPPORTED', SPOKEN.longMessage(this.options.session.dictationStartWord)),
+				call,
+			);
+		}
+
+		if (asked && isOwnWords(source) && unboundVerbatimOf(asked.action).length) {
+			this.heldWords = { key: asked.key, words: held?.key === asked.key ? held.words : text };
+		}
+
+		const toOffer = (c: Candidate): Offer => ({
+			key: c.key,
+			label: shortLabel(c),
+			text,
+			source,
+		});
+		// Two options: Jev's pick is the first one named
+		const first =
+			!decision.offer && (picked?.kind === 'action' || picked?.kind === 'focus')
+				? toOffer(picked)
+				: null;
+
+		this.asked = {
+			question,
+			offer: decision.offer ? toOffer(decision.offer) : null,
+			first: first && question.includes(first.label) ? first : null,
+		};
+
+		return outcomeOnly(askToSettle(reason, question), call);
+	}
+
+	private async choose(decision: Chosen, turn: AnsweredTurn): Promise<Decided> {
+		const { candidate } = decision;
+
+		if (candidate.kind === 'offer') {
+			return candidate.answer === 'no' || !turn.offer
+				? outcomeOnly(done(SPOKEN.offerDeclined), callOf(turn.action.choice, turn))
+				: this.takeOffer(turn.offer, turn);
+		}
+
+		const run = {
+			kind: 'run' as const,
+			candidate,
+			args: decision.args,
+			call: callOf(candidate.key, turn),
+			confidence: turn.action.confidence,
+		};
+
+		if (candidate.kind !== 'action') {
+			return run;
+		}
+
+		const dictatedField = candidate.paneId ? dictatedParamOf(candidate.action) : null;
+
+		if (dictatedField) {
+			const dictated = await this.openingWords(dictatedField, candidate, turn);
+
+			return turn.isLatest() ? { ...run, dictated } : outcomeOnly(SUPERSEDED);
+		}
+
+		const copied = await this.copyWords(decision, candidate, turn);
+
+		if (!turn.isLatest()) {
+			return outcomeOnly(SUPERSEDED);
+		}
+
+		if (!copied) {
+			return outcomeOnly(
+				askToSettle('MISSING_VALUE', SPOKEN.ownWords),
+				callOf(turn.action.choice, turn),
+			);
+		}
+
+		const args = await this.fill(decision, candidate.action, { ...decision.args, ...copied }, turn);
+
+		return turn.isLatest() ? { ...run, args } : outcomeOnly(SUPERSEDED);
+	}
+
+	/**
+	 * A dictated field opens instead of being filled from this one request. Words said along with the request
+	 * ("tell her that the build is green") start it; a bare "write her a message" starts it empty.
+	 */
+	private async openingWords(
+		field: string,
+		candidate: ActionCandidate,
+		{ text, source, held, turnId }: AnsweredTurn,
+	): Promise<string> {
+		if (!isOwnWords(source)) {
+			return '';
+		}
+
+		const whole = (held?.key === candidate.key ? held.words : text).trim();
+		const pieces = await ownPiecesOf({
+			haiku: this.options.haiku,
+			copied: { [field]: whole },
+			action: candidate.action,
+			turnId,
+			isOpening: true,
+		});
+		const piece = pieces[field];
+
+		return typeof piece === 'string' && piece !== whole ? piece : '';
+	}
+
+	/** The fields that take the person's own words; null when these words are not theirs to copy. */
+	private async copyWords(
+		{ copy }: Chosen,
+		candidate: ActionCandidate,
+		{ text, source, held, turnId }: AnsweredTurn,
+	): Promise<Args | null> {
+		if (!copy.length) {
+			return {};
+		}
+
+		// Said earlier, before a question about this same action: those are the words, this turn was the answer
+		const said = held?.key === candidate.key ? held.words : null;
+		const own = copyOwnWords({
+			copy,
+			params: candidate.action.params,
+			source: said === null ? source : 'typed',
+			text: said ?? text,
+		});
+
+		if (own.status === 'ask') {
+			log.info('own words needed', { turnId, fields: copy, source });
+
+			return null;
+		}
+
+		return ownPiecesOf({
+			haiku: this.options.haiku,
+			copied: own.args,
+			action: candidate.action,
+			turnId,
+		});
+	}
+
+	private async fill(
+		{ fill }: Chosen,
+		action: ActionSpec,
+		args: Args,
+		{ text, turnId }: AnsweredTurn,
+	): Promise<Args> {
+		const fields = Object.keys(fill);
+
+		if (!fields.length) {
+			return args;
+		}
+
+		const startedAt = this.options.now();
+		const filled = await this.options.haiku.fill({
+			request: text,
+			history: this.requests,
+			screen: this.options.session.screen(),
+			label: action.label,
+			params: fill,
+			current: Object.fromEntries(fields.map((k) => [k, args[k] ?? null])),
+		});
+		// Like a click: only declared params, with values that fit them
+		const kept = acceptedArgs(
+			fill,
+			Object.fromEntries(Object.entries(filled).filter(([, v]) => v !== '')),
+		);
+
+		log.info('haiku filled', {
+			turnId,
+			fields: Object.keys(kept),
+			ms: this.options.now() - startedAt,
+		});
+
+		return resetPageOnChange(action.args, { ...args, ...kept });
+	}
+}

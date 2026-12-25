@@ -1,5 +1,5 @@
-// The Voice OS tab when something stands in the way: crew's stream or the session server dropping, a
-// second tab, the session server refusing, ending, newer than the page, slow, out of voice.
+// The Voice OS tab when something stands in the way: crew's stream or the tab's own socket
+// dropping, a second tab, a session refused, ended, newer than the page, slow, out of voice.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { COOKIE_NAME } from '../../src/gateway/auth.js';
 import { Store } from '../../src/state/store.js';
@@ -52,18 +52,18 @@ describe('connection', () => {
 		second.stop();
 	});
 
-	it('the session server drops the socket → Reconnecting to it, then the same screen again', async () => {
+	it('the socket drops → Reconnecting, then the same screen again', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
-		h.genui.drop(await sessionIdOf(page));
+		h.os.drop(await sessionIdOf(page));
 		await page
 			.getByRole('status')
-			.filter({ hasText: 'Reconnecting to the Voice OS session server' })
+			.filter({ hasText: 'Reconnecting to Voice OS' })
 			.waitFor({ timeout: 5000 });
 		await page
 			.getByRole('status')
-			.filter({ hasText: 'Reconnecting to the Voice OS session server' })
+			.filter({ hasText: 'Reconnecting to Voice OS' })
 			.waitFor({ state: 'detached', timeout: 10_000 });
 		await waitForTitle(page, FRONT);
 		await context.close();
@@ -73,12 +73,12 @@ describe('connection', () => {
 		const first = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(first.page, FRONT);
-		const stored = await first.page.evaluate(() => localStorage.getItem('voiceos.os.genui'));
+		const stored = await first.page.evaluate(() => localStorage.getItem('voiceos.os.session'));
 		const second = await first.context.newPage();
 
 		await second.goto(h.server.url(`/os/session/${FRONT}`));
 		await waitForTitle(second, FRONT);
-		expect(await second.evaluate(() => localStorage.getItem('voiceos.os.genui'))).toBe(stored);
+		expect(await second.evaluate(() => localStorage.getItem('voiceos.os.session'))).toBe(stored);
 
 		const notice = first.page.getByRole('status').filter({ hasText: 'open in another tab' });
 
@@ -111,7 +111,7 @@ describe('connection', () => {
 	});
 });
 
-describe('the session server says no, or goes', () => {
+describe('the session is refused, or goes', () => {
 	useFreshServer('test');
 
 	it('a pane whose reload fails → it keeps what it showed, marked as not refreshed', async () => {
@@ -119,15 +119,18 @@ describe('the session server says no, or goes', () => {
 
 		await waitForTitle(page, FRONT);
 		await page.route('**/api/v1/sessions/**', (route) => route.abort('connectionrefused'));
-		await h.genui.reloadAll(await sessionIdOf(page));
+		// Reconnecting loads every pane again.
+		h.os.drop(await sessionIdOf(page));
 		await page.locator('.os-stale', { hasText: "Couldn't refresh" }).waitFor({ timeout: 5000 });
 		expect(await titleOf(page)).toBe(FRONT);
 		await context.close();
 	});
 
-	it('a page older than the session server → says so, with Reload', async () => {
-		h.genui.switches.isNewer = true;
+	it('a page older than crew itself → says so, with Reload', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		h.os.outdate(await sessionIdOf(page));
 		const line = page.getByRole('status').filter({ hasText: 'Voice OS was updated' });
 
 		await line.waitFor({ timeout: 8000 });
@@ -139,7 +142,7 @@ describe('the session server says no, or goes', () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
-		h.genui.end(await sessionIdOf(page), 'This workspace was closed for maintenance.');
+		h.os.end(await sessionIdOf(page), 'This workspace was closed for maintenance.');
 		const line = page.getByRole('alert').filter({ hasText: 'closed for maintenance' });
 
 		await line.waitFor({ timeout: 5000 });
@@ -149,40 +152,27 @@ describe('the session server says no, or goes', () => {
 	});
 
 	it('a new session refused → the server’s sentence, nothing retried until Try again', async () => {
-		h.genui.switches.refuse = 'This key is not allowed here.';
+		h.os.switches.isRefused = true;
 		const { context, page } = await open(`/os/session/${FRONT}`);
-		const line = page.getByRole('alert').filter({ hasText: 'This key is not allowed here.' });
+		const line = page.getByRole('alert').filter({ hasText: 'The Voice OS tab needs its soniox' });
 
 		await line.waitFor({ timeout: 8000 });
 		expect(await line.innerText()).toContain("Voice OS can't open");
 
-		h.genui.switches.refuse = null;
+		h.os.switches.isRefused = false;
 		await line.getByRole('button', { name: 'Try again' }).click();
 		await waitForTitle(page, FRONT);
 		await context.close();
 	});
 
-	it('a page on an origin its key was not made for → said once, no create loop', async () => {
-		h.genui.switches.allowedOrigins = ['https://elsewhere.example'];
-		const before = h.genui.createsAsked();
-		const { context, page } = await open(`/os/session/${FRONT}`);
-		const line = page.getByRole('alert').filter({ hasText: 'not available from this page' });
-
-		await line.waitFor({ timeout: 8000 });
-		expect(await line.innerText()).toContain("Voice OS can't open");
-		// The client's backoff would have tried again by now (gen-ui-react's createSession).
-		await Bun.sleep(1500);
-		expect(h.genui.createsAsked() - before).toBe(1);
-		h.genui.switches.allowedOrigins = null;
-		await context.close();
-	});
-
-	it('a slow session server → said after a moment, gone once it answers', async () => {
-		h.genui.switches.createDelayMs = 2500;
-		const { context, page } = await open(`/os/session/${FRONT}`);
-		const line = page
-			.getByRole('alert')
-			.filter({ hasText: "Can't reach the Voice OS session server yet" });
+	it('a session slow to open → said after a moment, gone once it is there', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`, undefined, h.server, (tab) =>
+			tab.route('**/api/v1/os/sessions', async (route) => {
+				await Bun.sleep(2500);
+				await route.continue();
+			}),
+		);
+		const line = page.getByRole('alert').filter({ hasText: "Voice OS hasn't opened yet" });
 
 		await line.waitFor({ timeout: 5000 });
 		await waitForTitle(page, FRONT);
@@ -190,12 +180,12 @@ describe('the session server says no, or goes', () => {
 		await context.close();
 	});
 
-	it('voice that cannot start → the session server’s sentence, the button marked', async () => {
-		h.genui.switches.voiceFails = "Voice couldn't start. Try again in a moment.";
+	it('voice that cannot start → its sentence, the button marked', async () => {
+		h.os.switches.isVoiceDown = true;
 		const { context, page } = await open(`/os/session/${SIGNALS}`);
 
+		// Voice starts by itself as the tab opens.
 		await waitForTitle(page, 'signals');
-		await bigCard(page).locator('.os-composer .os-voice').click();
 		await page
 			.getByRole('alert')
 			.filter({ hasText: "Voice couldn't start" })
@@ -231,7 +221,6 @@ describe('confirmations and final changes', () => {
 		).toBe(true);
 		await confirm.getByRole('button', { name: 'Cancel' }).click();
 		await confirm.waitFor({ state: 'detached', timeout: 5000 });
-		await page.getByRole('status').filter({ hasText: "Okay, I won't." }).waitFor({ timeout: 5000 });
 		expect(h.server.effects.length).toBe(effects);
 		expect(
 			await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).isDisabled(),
@@ -247,7 +236,10 @@ describe('confirmations and final changes', () => {
 		await page.locator('.os-toast', { hasText: 'Restarting' }).waitFor({ timeout: 5000 });
 		await blur(page);
 		await page.keyboard.press('ControlOrMeta+z');
-		await page.getByRole('status').filter({ hasText: 'final' }).waitFor({ timeout: 5000 });
+		await page
+			.getByRole('status')
+			.filter({ hasText: "can't be reversed" })
+			.waitFor({ timeout: 5000 });
 		expect(await sideCard(page, 'Dev servers').count()).toBe(1);
 		await context.close();
 	});

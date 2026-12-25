@@ -1,7 +1,7 @@
 // The workstream's dev servers beside its session: each with its logs and link, Start, Restart,
 // Stop, and Fix for one that failed (the workstream's session gets crew's fix prompt). Every button
 // is one of the pane's actions; the list follows the servers live and reports them.
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
 import { areServersRunning, isServerFailing } from './look.js';
 import { usePane } from './os-context.js';

@@ -24,13 +24,9 @@ Tests never touch your real `~/.crew`. Live checks go against a throwaway home:
 
 **Voice OS** (Bun 1.4+; CI uses 1.4.2):
 
-The Voice OS tab's `@furlanluka/gen-ui-*` packages come from GitHub Packages, so `bun install` needs
-a token that can read them, from a `gh` login with the `read:packages` scope (`gh auth refresh -s
-read:packages` adds it):
-
 ```bash
 cd voiceos
-GITHUB_TOKEN=$(gh auth token) bun install
+bun install
 bun test src evals                 # unit tests and the offline eval checks (no network, no keys)
 bunx playwright install chromium   # once, for the browser tests
 bun test test/ui                   # browser tests
@@ -50,7 +46,7 @@ session name, and on your usual tmux server a `crew server stop` would stop your
 (cd crew && go build -o /tmp/crew .)  # before switching HOME: Go keeps its caches there
 export HOME=/tmp/voice-dev TMUX_TMPDIR=/tmp/voice-dev/tmux && unset TMUX
 mkdir -p "$TMUX_TMPDIR"
-(cd voiceos && GITHUB_TOKEN=$(gh auth token) bun install && bun run install-dev)   # into $HOME/.crew/bin/voiceos
+(cd voiceos && bun install && bun run install-dev)   # into $HOME/.crew/bin/voiceos
 claude auth login                     # Claude Code is signed out under a new HOME
 /tmp/crew server start                # asks for the Soniox key (dictation), starts it, prints the links
 ```

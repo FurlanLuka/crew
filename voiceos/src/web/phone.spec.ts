@@ -3,6 +3,7 @@ import {
 	decideIsPhone,
 	describeMicHelp,
 	isPhonePath,
+	isSmallScreen,
 	readPlatform,
 	shouldShowInstall,
 } from './phone.js';
@@ -15,6 +16,16 @@ describe('decideIsPhone', () => {
 		[{ pathname: '/voice', isMarked: false, width: 600 }, true],
 		[{ pathname: '/voice', isMarked: false, width: 601 }, false],
 	])('%j → %p', (signals, isPhone) => expect(decideIsPhone(signals)).toBe(isPhone));
+
+	it.each([
+		['an iPhone', 390, 844, true],
+		['an iPhone sideways', 844, 390, true],
+		['an iPad', 820, 1180, false],
+		['an iPad sideways', 1180, 820, false],
+		['an iPad mini', 744, 1133, false],
+	])('%s → small: %p x %p', (_name, width, height, isSmall) =>
+		expect(isSmallScreen(width, height)).toBe(isSmall),
+	);
 
 	it('a phone link is /phone/<key>, nothing else', () => {
 		expect(isPhonePath('/phone/abc')).toBe(true);

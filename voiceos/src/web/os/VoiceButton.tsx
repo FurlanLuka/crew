@@ -1,6 +1,6 @@
-// Voice for the whole tab: generative-ui listens and speaks, and what is said takes the same path as
+// Voice for the whole tab: the session listens and speaks, and what is said takes the same path as
 // a click. On as the tab opens (use-auto-voice.ts) unless turned off here, which this browser keeps.
-import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
+import { useSessionClient, useWorkspace } from './workspace/use-workspace.js';
 import { chooseVoice } from './auto-voice.js';
 
 const LABELS = {

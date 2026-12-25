@@ -1,7 +1,7 @@
-// Whether generative-ui's dictation is this pane's message box. While it is, nothing on the card
+// Whether the session's dictation is this pane's message box. While it is, nothing on the card
 // opens beside it: the card beside would become the pane in use, which ends the dictation and drops
-// its words (the session server's dropStaleDictation).
-import { useDictation } from '@furlanluka/gen-ui-react/use-workspace';
+// its words (src/os's dropStaleDictation).
+import { useDictation } from './workspace/use-workspace.js';
 import { isDictatingHere } from './composer.js';
 import { usePane } from './os-context.js';
 

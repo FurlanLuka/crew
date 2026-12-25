@@ -1,5 +1,5 @@
 // The saved tools beside a session: each run starts as its own task in the workstream.
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { useEffect } from 'react';
 import { usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';

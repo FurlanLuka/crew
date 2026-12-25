@@ -1543,7 +1543,7 @@ crew uninstall --purge
 
 ## `crew server`
 
-crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Chat, the web cockpit (with dictation) for the Claude Code sessions of every worktree. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads Voice OS from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat uses a Soniox key (speech-to-text for dictation): the page asks for it, crew server keys set takes it on stdin, and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes anthropic (words the Voice OS tab's news, checked like soniox), genui (the Voice OS tab's generative-ui browser key) and genui-announce (its server-only news key), none of them ever asked for. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.
+crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Chat, the web cockpit (with dictation) for the Claude Code sessions of every worktree. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads Voice OS from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat uses a Soniox key (speech-to-text for dictation): the page asks for it, crew server keys set takes it on stdin, and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes the two keys only the Voice OS tab needs beside it, jev (picks what your words do) and anthropic (fills in names and answers and words the news, checked like soniox), neither of them ever asked for: Chat works without them. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.
 
 ```
 crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]
@@ -1626,10 +1626,10 @@ crew server status --json
 
 ### `crew server keys`
 
-Voice OS's API keys: bare (or status) lists the Soniox key and the optional ones (the two generative-ui keys and the Anthropic key) with whether each is set and where — never a value (--json marks the optional ones); set reads one from stdin (hidden at a terminal), checks it with the service where one can be asked, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.
+Voice OS's API keys: bare (or status) lists the Soniox key and the two only the Voice OS tab needs (Jev's and Anthropic's) with whether each is set and where — never a value (--json marks the optional ones); set reads one from stdin (hidden at a terminal), checks it with the service where one can be asked, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.
 
 ```
-crew server keys [status] | crew server keys set <soniox|anthropic|genui|genui-announce>
+crew server keys [status] | crew server keys set <soniox|jev|anthropic>
 ```
 
 Output: `<name>\t<missing|set (<file|env>)>\t<path>`
@@ -1650,10 +1650,10 @@ crew server keys status
 
 #### `crew server keys set`
 
-Read a key from stdin, check it, save it. --json: {saved, path}. genui is the Voice OS tab's browser key for the generative-ui session server (the page gets it, bound to its origin); genui-announce is the server key for announcements and never leaves Voice OS; anthropic words those announcements. anthropic is checked with its service like soniox; the genui keys are saved as given (the session server's only question is a new session). Set a new genui key after revoking a phone. Only soniox is asked for or reported missing.
+Read a key from stdin, check it, save it. --json: {saved, path}. The Voice OS tab needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation in Chat needs only soniox. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and the tab says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.
 
 ```
-crew server keys set <soniox|anthropic|genui|genui-announce>
+crew server keys set <soniox|jev|anthropic>
 ```
 
 ```bash

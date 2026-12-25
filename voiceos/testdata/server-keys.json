@@ -4,23 +4,15 @@
     "set": false,
     "source": "",
     "path": "/Users/dev/.config/crew-voiceos/soniox.key",
-    "use": "speech-to-text for dictation (Soniox)"
+    "use": "dictation, and the Voice OS tab's hearing and speech (Soniox)"
   },
   {
-    "name": "genui",
+    "name": "jev",
     "set": true,
     "optional": true,
     "source": "file",
-    "path": "/Users/dev/.config/crew-voiceos/genui.key",
-    "use": "the Voice OS tab's generative-ui session server (browser key)"
-  },
-  {
-    "name": "genui-announce",
-    "set": false,
-    "optional": true,
-    "source": "",
-    "path": "/Users/dev/.config/crew-voiceos/genui-announce.key",
-    "use": "news to the Voice OS tab through generative-ui (server key, never sent to the page)"
+    "path": "/Users/dev/.config/crew-voiceos/jev.key",
+    "use": "the Voice OS tab: picks what your words do (Jev)"
   },
   {
     "name": "anthropic",
@@ -28,6 +20,6 @@
     "optional": true,
     "source": "",
     "path": "/Users/dev/.config/crew-voiceos/anthropic.key",
-    "use": "words the Voice OS tab's announcements (Claude API); plain lines without it"
+    "use": "the Voice OS tab: fills in names and answers, words its news (Claude API)"
   }
 ]

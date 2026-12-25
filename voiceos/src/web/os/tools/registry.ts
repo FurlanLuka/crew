@@ -1,8 +1,8 @@
-// Every tool the session server may run, and the root actions that work from anywhere: what needs
+// Every tool crew's server may run, and the root actions that work from anywhere: what needs
 // you, the sessions, a group of them, every task, a session by name. The address the tab opened on
 // adds one root, so a link to a session opens it in a fresh workspace.
-import { param, root } from '@furlanluka/gen-ui-react/define-tool';
-import type { ActionSpec } from '@furlanluka/gen-ui-workspace/protocol';
+import { param, root } from '../workspace/define-tool.js';
+import type { ActionSpec } from '../../../shared/os-protocol.js';
 import type { Screen } from '../nav.js';
 import {
 	allTasks,
@@ -88,7 +88,7 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 	}),
 	...(address?.kind === 'session'
 		? [
-				// A chip: the session server runs only a root it offers, and the tab clicks this one to
+				// A chip: crew's server runs only a root it offers, and the tab clicks this one to
 				// open where it starts. Its label names no session, so "open <name>" is never torn
 				// between it and opening by name.
 				root(

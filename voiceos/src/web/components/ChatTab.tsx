@@ -1,6 +1,7 @@
 // Chat, the workhorse: the docked top bar, one view (Home, a session, a machine's page,
 // Settings), the docked bar and the New session dialog. The view is the server's (every tab
 // shows the same); the URL follows it.
+import type { Half } from '../home/prefs.js';
 import { useEffect, useRef, useState } from 'react';
 import { readOpenGroup } from '../../shared/groups.js';
 import { isTaskRef, LOCAL_MACHINE } from '../../shared/machine-ref.js';
@@ -36,6 +37,8 @@ interface ChatTabProps {
 	sendBinary: (chunk: ArrayBuffer) => void;
 	dictationFeed: DictationFeed;
 	onHome: () => void;
+	// Straight to another tab: the phone's Home has a button for each.
+	onPick: (half: Half) => void;
 	onSetUp: (machine: string) => void;
 	// Set up's New workstream page.
 	onNewWorkstream: () => void;
@@ -69,6 +72,7 @@ export const ChatTab = ({
 	sendBinary,
 	dictationFeed,
 	onHome,
+	onPick,
 	onSetUp,
 	onNewWorkstream,
 }: ChatTabProps) => {
@@ -240,6 +244,7 @@ export const ChatTab = ({
 					onInstallDismissed={() => setIsInstallShown(false)}
 					onNewSession={openNewSession}
 					onSetUp={onSetUp}
+					onPick={onPick}
 				/>
 				{dialogs}
 			</>

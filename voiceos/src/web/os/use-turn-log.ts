@@ -1,10 +1,9 @@
 // Sends each finished voice turn to crew's log (turn-log.ts decides what a turn is and what it holds).
 // It follows the session client directly, frame by frame, so no turn is lost to a batched render, and
-// the tools gen-ui ran through the tools logger GenuiWorkspace hands it. A record that cannot be posted
+// the tools that ran through the callback OsWorkspace hands the workspace. A record that cannot be posted
 // is dropped: a log line is never worth a queue.
-import type { LogRecord } from '@furlanluka/gen-ui-log/fields';
-import type { ClientSnapshot } from '@furlanluka/gen-ui-react/session-client';
-import { useSessionClient } from '@furlanluka/gen-ui-react/use-workspace';
+import type { ClientSnapshot } from './workspace/session-client.js';
+import { useSessionClient } from './workspace/use-workspace.js';
 import { useEffect } from 'react';
 import {
 	EMPTY_TURN_LOG,
@@ -17,19 +16,9 @@ import {
 } from './turn-log.js';
 import { useOsClient } from './use-os.js';
 
-// gen-ui's tools logger says these once per tool the session server ran.
-const TOOL_MESSAGES = new Set(['View loaded', 'Mutation ran', 'Tool failed']);
-
 const toolListeners = new Set<(tool: string) => void>();
 
-// The tools logger's records, as GenuiWorkspace's logger sees them.
-export const noteToolRecord = (record: LogRecord): void => {
-	const { tool } = record.fields;
-
-	if (!TOOL_MESSAGES.has(record.message) || typeof tool !== 'string') {
-		return;
-	}
-
+export const noteToolRun = (tool: string): void => {
 	for (const listener of toolListeners) {
 		listener(tool);
 	}

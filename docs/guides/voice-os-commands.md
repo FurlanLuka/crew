@@ -3,7 +3,7 @@
 Chat has no spoken commands. There is no router deciding what your words mean there: what you type
 goes to the session on your screen, and everything else is a click or one of the page's own `/`
 commands. The [Voice OS tab](#what-you-say-in-the-voice-os-tab) is the other way in: there you speak
-or click, and the session server picks the action. This page lists both, and where each action lives
+or click, and crew picks the action. This page lists both, and where each action lives
 in Chat. For the bigger picture, read [the Chat guide](chat.md) and [the Voice OS guide](voice-os.md).
 
 ## Contents
@@ -91,9 +91,9 @@ session to use /…". A command typed wrong shows how to type it instead of goin
 
 In the [Voice OS tab](voice-os.md) every button is also something you can say, and what you say is
 matched to the buttons on screen, so the words below are examples rather than a fixed grammar: say
-it your way and the session server picks the same action the button would run. A line above the box
-says what it heard and what it did; `crew server logs --cat=genui-turn` has every turn, with what
-the session server picked and how sure it was (a dictated message only by its length).
+it your way and crew picks the same action the button would run. A line above the box
+says what it heard and what it did; `crew server logs --cat=os-turn` has every turn, with what
+was picked and how sure it was (a dictated message only by its length).
 
 | Say | What happens |
 | --- | --- |

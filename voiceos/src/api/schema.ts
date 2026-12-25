@@ -1,4 +1,4 @@
-// The chat API's wire shapes (/api/v1): what a front end other than the page (generative-ui) loads
+// The chat API's wire shapes (/api/v1): what a front end other than the page (the Voice OS tab) loads
 // piece by piece, what it sends, and the change events it hears. Domain data only, never screen
 // state: which session is on screen is the client's own. Browser-safe (zod only), so the client
 // imports these same schemas.
@@ -49,8 +49,9 @@ export const API_ERROR_CODES = [
 	'MODE_FIXED',
 	'CREW_FAILED',
 	'UNAVAILABLE',
-	// The Voice OS tab's generative-ui browser key is not set (crew server keys set genui).
-	'GENUI_OFF',
+	// The Voice OS tab needs a key that is not set (crew server keys).
+	'KEYS_MISSING',
+	'RATE_LIMITED',
 	'INTERNAL',
 ] as const;
 
@@ -70,24 +71,19 @@ export type Accepted = z.infer<typeof acceptedSchema>;
 
 // --- Reads ---
 
-// The Voice OS tab's generative-ui session server: where it is and the browser key it takes.
+// What the Voice OS tab needs to open: the provider keys still missing, by name, never a key itself.
 // canSimulate: the page may send words without a microphone (VOICEOS_DEBUG_SPEECH=1: tests, demos).
-export const genuiConfigSchema = z.object({
-	url: z.string(),
-	token: z.string(),
+export const osConfigSchema = z.object({
+	missing: z.array(z.enum(['soniox', 'jev', 'anthropic'])),
 	canSimulate: z.literal(true).optional(),
 });
 
-export type ApiGenuiConfig = z.infer<typeof genuiConfigSchema>;
+export type ApiOsConfig = z.infer<typeof osConfigSchema>;
 
-// The tab's session id, which Voice OS posts news for. The session server's ids are url-safe.
-export const genuiSessionBodySchema = z.object({
-	sessionId: z
-		.string()
-		.min(1)
-		.max(200)
-		.regex(/^[\w-]+$/, 'not a session id'),
-});
+// A new session of the tab; its socket is /ws/os/<sessionId>.
+export const osSessionSchema = z.object({ sessionId: z.string() });
+
+export type ApiOsSession = z.infer<typeof osSessionSchema>;
 
 // One voice turn of the tab, for crew's log (src/web/os/turn-log.ts). A turn that touched a dictation
 // carries only the length of its words: they are the developer's message.

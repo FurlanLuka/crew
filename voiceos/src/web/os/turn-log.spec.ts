@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { TurnCaption } from '@furlanluka/gen-ui-react/session-client';
+import type { TurnCaption } from './workspace/session-client.js';
 import {
 	EMPTY_TURN_LOG,
 	TURN_QUIET_MS,
@@ -136,7 +136,7 @@ describe('the turn log', () => {
 		]);
 	});
 
-	it("gen-ui's fast path runs the tool before the turn → still that turn's, ended by the next words", () => {
+	it("the fast path runs the tool before the turn → still that turn's, ended by the next words", () => {
 		const [record] = run([
 			{ turn: { heard: 'Show me the dev servers.' }, at: 0 },
 			{ tool: 'dev-servers', at: 800 },

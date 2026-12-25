@@ -7,7 +7,7 @@ import {
 	shouldRecordState,
 } from './config.js';
 
-const NO_KEYS: Keys = { soniox: null, genui: null, genuiAnnounce: null, anthropic: null };
+const NO_KEYS: Keys = { soniox: null, jev: null, anthropic: null };
 
 describe('shouldRecordState', () => {
 	it('launched by crew → records', () =>
@@ -19,7 +19,7 @@ describe('shouldRecordState', () => {
 });
 
 describe('missingFor', () => {
-	it('the genui keys missing → not missing: they are optional', () =>
+	it("the Voice OS tab's keys missing → not missing: they are optional", () =>
 		expect(
 			missingFor({
 				keys: { ...NO_KEYS, soniox: 'sk-son' },

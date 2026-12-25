@@ -2,7 +2,7 @@
 // (the inactive ones behind a quiet toggle at the end). A row opens its session; one not started
 // starts (a task) or is activated (a workstream) first. It follows the shared lists live and reports
 // them.
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
 import type { SessionsQuery, ListRow } from './lists.js';
 import { useOverview, usePane } from './os-context.js';

@@ -1,9 +1,9 @@
-// The lists the big card can show, as generative-ui collections: every task, the active sessions as
+// The lists the big card can show, as collections: every task, the active sessions as
 // Chat groups them (the inactive ones on request), and what needs you; and a search that opens the one
 // session a name matches. Opening a row starts a new group, so the list waits in the history on the
 // left.
-import { action, param } from '@furlanluka/gen-ui-react/define-tool';
-import type { ActionSpec } from '@furlanluka/gen-ui-workspace/protocol';
+import { action, param } from '../workspace/define-tool.js';
+import type { ActionSpec } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
 import { countOf } from '../../count.js';
 import { ListCard } from '../ListCard.js';
@@ -21,7 +21,7 @@ import type { Overview } from '../os-context.js';
 import { FindCard } from '../FindCard.js';
 import { defineCollection, defineTool } from './kit.js';
 import { activateSession, taskVerb } from './mutations.js';
-import { SIDE, TOOL } from '../../../shared/genui-tools.js';
+import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { loadOverview } from './overview.js';
 import { openByRefActions, openRef } from './session-tools.js';
 import { closeTasksAction } from './task-tools.js';

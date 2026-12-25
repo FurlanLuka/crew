@@ -1,7 +1,7 @@
-// The cards beside the big one, as generative-ui views in one side slot: a workstream's dev servers
+// The cards beside the big one, as views in one side slot: a workstream's dev servers
 // and one server's log, its tasks, the saved tools, and what ran beside a session. Opening one
 // replaces the one beside, as the tab always did.
-import { action, type MaybeAction, param } from '@furlanluka/gen-ui-react/define-tool';
+import { action, type MaybeAction, param } from '../workspace/define-tool.js';
 import { z } from 'zod';
 import type { ApiDevServers, ApiTask, ApiTool } from '../../../api/schema.js';
 import { countOf } from '../../count.js';
@@ -15,7 +15,7 @@ import { ToolsCard } from '../ToolsCard.js';
 import type { OsClient } from '../client.js';
 import { defineCollection, defineTool } from './kit.js';
 import { createTask, fixServer, runSavedTool, serversLifecycle } from './mutations.js';
-import { SIDE, TOOL } from '../../../shared/genui-tools.js';
+import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { openRef } from './session-tools.js';
 import { closeTasksAction } from './task-tools.js';
 

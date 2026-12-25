@@ -4,6 +4,9 @@
 .os {
 	position: fixed;
 	inset: 0;
+	box-sizing: border-box;
+	/* Installed on a phone or tablet the page runs under the status bar. */
+	padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
 	display: flex;
 	flex-direction: column;
 	background: #050607;
@@ -853,5 +856,19 @@
 	from {
 		opacity: 0;
 		transform: translateY(8px);
+	}
+}
+
+/* A tablet: a side card takes the rail's room, so the big card keeps a readable width. Back still walks
+   what was open. */
+@media (max-width: 1100px) {
+	.os:not([data-side=""]) .os-rail {
+		display: none;
+	}
+	.os-side {
+		width: min(402px, 42vw);
+	}
+	.os-side.wide {
+		width: min(562px, 56vw);
 	}
 }

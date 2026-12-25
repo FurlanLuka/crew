@@ -366,9 +366,9 @@ describe('Settings', () => {
 		expect(missing).toMatch(/data-key="soniox"[\s\S]*?dot ask[\s\S]*?Add<\/button>/);
 		expect(missing).toContain('dictation');
 		// The optional keys wait for crew's answer: never "not set" before it.
-		expect(missing).toMatch(/data-key="genui"[\s\S]*?reading crew/);
+		expect(missing).toMatch(/data-key="jev"[\s\S]*?reading crew/);
 		expect(missing).toContain('data-key="anthropic"');
-		expect(missing).not.toMatch(/data-key="genui"[\s\S]*?not set/);
+		expect(missing).not.toMatch(/data-key="jev"[\s\S]*?not set/);
 		expect(render(createState())).toMatch(
 			/data-key="soniox"[\s\S]*?dot ok[\s\S]*?Replace<\/button>/,
 		);

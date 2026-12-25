@@ -1,6 +1,6 @@
 // The workstream's open tasks beside its session: one opens in the big card; New task adds one. It
 // follows the tasks live and reports them.
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { useEffect, useMemo, useState } from 'react';
 import { stateOfTask, toneOfTask } from './look.js';
 import { useOverview, usePane } from './os-context.js';

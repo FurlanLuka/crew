@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { ActionSpec, MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js';
 import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
@@ -14,7 +14,7 @@ import {
 	serversLifecycle,
 	taskVerb,
 } from './mutations.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
 import { screenOfPane } from './screens.js';
 import {
@@ -67,7 +67,7 @@ describe('the registry', () => {
 			tool: TOOL.task,
 			args: { ref: 'store-front/main#2' },
 		});
-		// The session server runs only a root it offers as a chip.
+		// crew's server runs only a root it offers as a chip.
 		expect(address).not.toHaveProperty('suggest');
 		expect(rootOfScreen({ kind: 'list', list: 'tasks' })).toBe(ROOT.tasks);
 		expect(rootOfScreen({ kind: 'session', ref: 'x/main' })).toBe(ROOT.address);

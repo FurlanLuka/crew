@@ -25,13 +25,45 @@ export const IS_PHONE_LINK =
 	typeof window !== 'undefined' &&
 	(isPhonePath(window.location.pathname) || window.__VOICEOS_PHONE__ === true);
 
+// The app saved to an iPhone's home screen, where no browser gesture goes back: navigator.standalone
+// is Safari's alone, so an installed Android app, which has the system back, is never this.
+export const isIosApp = (): boolean =>
+	typeof navigator !== 'undefined' &&
+	(navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+// An installed app that loads another address (Settings from a card, a reload on the Voice OS tab) is still
+// the phone's app: iPads are too wide to tell by size. A browser tab forgets it.
+const PHONE_APP_KEY = 'crew.phoneApp';
+
+const readIsPhoneApp = (): boolean => {
+	try {
+		if (IS_PHONE_LINK) {
+			sessionStorage.setItem(PHONE_APP_KEY, '1');
+		}
+
+		return (
+			sessionStorage.getItem(PHONE_APP_KEY) === '1' &&
+			(isIosApp() || window.matchMedia('(display-mode: standalone)').matches)
+		);
+	} catch {
+		return false;
+	}
+};
+
 export const IS_PHONE =
 	typeof window !== 'undefined' &&
 	decideIsPhone({
 		pathname: window.location.pathname,
-		isMarked: window.__VOICEOS_PHONE__ === true,
+		isMarked: readIsPhoneApp() || IS_PHONE_LINK,
 		width: window.innerWidth,
 	});
+
+// The Voice OS tab's own reading: a tablet is one of the phone's apps too, but has room for side cards beside
+// the big one. The shorter side tells, so a phone held sideways is still a phone.
+export const isSmallScreen = (width: number, height: number): boolean =>
+	Math.min(width, height) <= PHONE_MAX_WIDTH;
+
+export const IS_SMALL_PHONE = IS_PHONE && isSmallScreen(window.innerWidth, window.innerHeight);
 
 interface InstallSignals {
 	isPhoneLink: boolean;
@@ -61,9 +93,3 @@ export const describeMicHelp = (platform: PhonePlatform, isStandalone: boolean):
 		? 'Microphone blocked. Turn it on in Settings → Chat → Microphone, then tap the mic again.'
 		: 'Microphone blocked. Turn it on in Settings → Safari → Microphone, then tap the mic again.';
 };
-
-// The app saved to an iPhone's home screen, where no browser gesture goes back: navigator.standalone
-// is Safari's alone, so an installed Android app, which has the system back, is never this.
-export const isIosApp = (): boolean =>
-	typeof navigator !== 'undefined' &&
-	(navigator as Navigator & { standalone?: boolean }).standalone === true;

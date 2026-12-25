@@ -1,7 +1,7 @@
-// Every change the tab makes, as generative-ui mutations: a click and the same words said take one
+// Every change the tab makes, as mutations: a click and the same words said take one
 // path, through the chat API. A refusal comes back as a conflict, so the pane it ran from loads again
 // and the reason is said; only the server lifecycle can be undone, the rest says it is final.
-import type { MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import type { MutationResult } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
 import type { ActResult, OsClient } from '../client.js';
 import {
@@ -20,7 +20,7 @@ import {
 import { noteSent } from '../composer.js';
 import { toTaskTitle } from '../task-filters.js';
 import { defineMutation } from './kit.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 
 const ref = z.string().min(1);
 
@@ -94,7 +94,7 @@ export const isShownElse = (shown: string | undefined, bound: string): MutationR
 const isClicked = (shown: string | undefined): boolean => shown?.startsWith(SHOWN_MARK) === true;
 
 // A rule kept for good, or a secret copied out, is the developer's click on the page: words heard
-// wrong must never do either. Allow once, a plan's approval and a denial stay sayable.
+// wrong must never do either. Allow once, a plan's approval and a denial can still be said aloud.
 export const needsClick = (fields: {
 	kind: string;
 	decision?: string | undefined;

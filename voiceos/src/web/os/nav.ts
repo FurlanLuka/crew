@@ -1,5 +1,5 @@
 // What the Voice OS tab's address names, pure: the screen in its big card, so a link or a reload
-// lands on it. The screens themselves are generative-ui panes now (tools/); this is only the address.
+// lands on it. The screens themselves are workspace panes now (tools/); this is only the address.
 export type Screen =
 	| { kind: 'session'; ref: string }
 	| { kind: 'list'; list: 'tasks' | 'sessions' };
@@ -30,7 +30,7 @@ export const matchScreen = (parts: string[]): Screen | null => {
 	return kind === 'session' && rest.length > 0 ? { kind: 'session', ref: rest.join('/') } : null;
 };
 
-// The page's other places the tab sends the developer: Chat, which works without generative-ui, and
+// The page's other places the tab sends the developer: Chat, which works without the tab's keys, and
 // Settings' keys.
 export const CHAT_PATH = '/voice';
 

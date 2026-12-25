@@ -76,7 +76,7 @@ export function landingPage(): string {
 <div class="text">
 <span class="kicker">Type it or say it</span>
 <h2 class="big">Chat when you type. Voice OS when you talk.</h2>
-<p>In Chat, what you type goes to the session on screen, word for word, and the mic only dictates into the box. In the Voice OS tab you speak or click: every button is something you can say, a hosted session server picks the action, and anything hard to take back asks first.</p>
+<p>In Chat, what you type goes to the session on screen, word for word, and the mic only dictates into the box. In the Voice OS tab you speak or click: every button is something you can say, crew picks the action, and anything hard to take back asks first.</p>
 </div>
 <div class="talk panel">
 <p class="say you"><span class="who">you</span>show the dev servers</p>
@@ -135,11 +135,11 @@ export function landingPage(): string {
 <div class="cols facts panel">
 <div class="col">
 <span class="kicker">What it costs</span>
-<p>crew is free. Sessions run on your own Claude Code login. Soniox bills Chat's dictation by audio time. The Voice OS tab runs on its hosted server's account, and its news costs a few Claude Haiku calls per finished turn on your Anthropic key.</p>
+<p>crew is free. Sessions run on your own Claude Code login. Soniox bills Chat's dictation by audio time. The Voice OS tab runs on your own Soniox, Jev and Anthropic keys: Soniox bills the time voice is on, each request is a small Jev call or two and sometimes a Claude Haiku one, and news is one Haiku call at most per finished turn.</p>
 </div>
 <div class="col">
 <span class="kicker">Where your data goes</span>
-<p>In Chat your voice goes only to Soniox, to become text. The Voice OS tab sends your voice, dictation and what its cards show to its hosted session server, and finished turns to Anthropic to become news. Keys, notes and logs stay on your machine, and recordings are never kept.</p>
+<p>In Chat your voice goes only to Soniox, to become text. The Voice OS tab sends your voice to Soniox, and what you say with what its cards show to Soniox, Jev and Anthropic; a finished turn goes to Anthropic to become news unless its session worded that itself. Keys, notes and logs stay on your machine, and recordings are never kept.</p>
 </div>
 <div class="col">
 <span class="kicker">Where it stands</span>
@@ -197,7 +197,7 @@ export function startPage(): string {
 <span class="num">3</span>
 <div class="body">
 <h2>Add a key, if you want one</h2>
-<p>Chat needs none to type to your sessions; a Soniox key adds dictation. The Voice OS tab, for speaking and clicking, takes its own keys from <a href="https://platform.voiceos.lukafurlan.com">its dashboard</a>, plus an Anthropic key if you want its news worded. Each is kept on your machine, readable only by you, and the sessions themselves run on your own Claude Code login.</p>
+<p>Chat needs none to type to your sessions; a Soniox key adds dictation. The Voice OS tab, for speaking and clicking, needs a Jev key and an Anthropic key beside it. Each is kept on your machine, readable only by you, and the sessions themselves run on your own Claude Code login.</p>
 </div>
 </div>
 <div class="step">

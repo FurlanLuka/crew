@@ -9,6 +9,7 @@ import {
 	bigCard,
 	h,
 	open,
+	openQuiet,
 	registerHarness,
 	sayTo,
 	sessionIdOf,
@@ -28,6 +29,80 @@ registerHarness();
 
 describe('phone', () => {
 	useFreshServer();
+
+	it.each([
+		['upright', 820, 1180],
+		['sideways', 1180, 820],
+	])(
+		'installed on an iPad, %s: Dev servers, Tasks and Tools open on the right, not from the bottom',
+		async (name, width, height) => {
+			const context = await h.browser.newContext({ viewport: { width, height }, hasTouch: true });
+
+			// What the installed app is after its phone link (phone.ts).
+			await context.addInitScript(() => {
+				Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+				sessionStorage.setItem('crew.phoneApp', '1');
+				localStorage.setItem('voiceos.os.voice', 'off');
+			});
+			const page = await context.newPage();
+
+			watchPageErrors(page);
+			await page.goto(h.server.loginUrl());
+			await page.goto(h.server.url(`/os/session/${FRONT}`));
+			await waitForTitle(page, FRONT);
+
+			for (const card of ['Dev servers', 'Tasks', 'Tools']) {
+				await bigCard(page).locator('.os-pane-btn', { hasText: card }).click();
+				await page
+					.locator('.os-side')
+					.getByRole('heading', { name: card })
+					.waitFor({ timeout: 5000 });
+				await page.waitForTimeout(500);
+				const main = await bigCard(page).boundingBox();
+				const side = await page.locator('.os-side').boundingBox();
+
+				if (process.env.SHOTS) {
+					await page.screenshot({
+						path: `${process.env.SHOTS}/${name}-${card.replace(' ', '')}.png`,
+					});
+				}
+
+				expect(await page.locator('.os-sheet-wrap').count()).toBe(0);
+				expect(side?.x ?? 0).toBeGreaterThanOrEqual((main?.x ?? 0) + (main?.width ?? 0));
+				expect(Math.abs((side?.y ?? 0) - (main?.y ?? 99))).toBeLessThan(2);
+				expect((side?.x ?? 0) + (side?.width ?? 0)).toBeLessThanOrEqual(width);
+				expect(main?.width ?? 0).toBeGreaterThan(400);
+			}
+
+			await context.close();
+		},
+	);
+
+	it('the lists: each row a card, with room between them', async () => {
+		for (const [path, title] of [
+			['/os/sessions', 'Sessions'],
+			['/os/tasks', 'All tasks'],
+		] as const) {
+			const { context, page } = await openQuiet(path, { width: 390, height: 844 });
+
+			await waitForTitle(page, title);
+			const gaps = await page.locator('.os-list-row + .os-list-row').evaluateAll((rows) =>
+				rows.map((row) => {
+					const above = row.previousElementSibling?.getBoundingClientRect().bottom ?? 0;
+
+					return Math.round(row.getBoundingClientRect().top - above);
+				}),
+			);
+
+			if (process.env.SHOTS) {
+				await page.screenshot({ path: `${process.env.SHOTS}/${title.replace(' ', '')}.png` });
+			}
+
+			expect(gaps.length).toBeGreaterThan(0);
+			expect(new Set(gaps)).toEqual(new Set([8]));
+			await context.close();
+		}
+	});
 
 	it('history is a strip above the card, side cards come from the bottom, logs take the screen', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
@@ -82,7 +157,7 @@ describe('phone', () => {
 	});
 
 	it("the phone's back walks back what was open, each once, then leaves the tab", async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+		const { context, page } = await openQuiet(`/os/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
 		await sayTo(page, 'open all tasks');

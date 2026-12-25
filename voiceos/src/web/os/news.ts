@@ -1,12 +1,15 @@
 // News about a session already open needs no toast: once its session is the big card (opened by
 // voice, by a click, or on screen when the news came), the toast goes.
-import type { Toast as GenuiToast } from '@furlanluka/gen-ui-react/session-client';
-import type { WorkspaceView } from '@furlanluka/gen-ui-workspace/protocol';
-import { refOfNewsId, TOOL } from '../../shared/genui-tools.js';
+import type { Toast as SessionToast } from './workspace/session-client.js';
+import type { WorkspaceView } from '../../shared/os-protocol.js';
+import { refOfNewsId, TOOL } from '../../shared/os-tools.js';
 
 const SESSION_TOOLS: string[] = [TOOL.session, TOOL.task];
 
-export const listOpenNewsToasts = (toasts: GenuiToast[], view: WorkspaceView | null): string[] => {
+export const listOpenNewsToasts = (
+	toasts: SessionToast[],
+	view: WorkspaceView | null,
+): string[] => {
 	const centre = view?.groups[0];
 	const open = new Set(
 		(centre?.panes ?? [])

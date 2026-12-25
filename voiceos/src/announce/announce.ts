@@ -1,4 +1,4 @@
-// What a session's finished turn becomes as one line of news for the Voice OS tab (genui/announce-feed.ts
+// What a session's finished turn becomes as one line of news for the Voice OS tab (os/announce-feed.ts
 // is its caller): the session's own <spoken> line when it wrote one, else the narrator's summary.
 import { createNarrator, type NarrateFunction } from './narrator.js';
 import { readSpokenTag, stripSpokenTag } from '../shared/spoken-tags.js';

@@ -1,7 +1,7 @@
-// What every card of the Voice OS tab can do: run an API action outside generative-ui (the message
+// What every card of the Voice OS tab can do: run an API action outside the session (the message
 // box, a mode or a model: a refusal said as a toast), read the lists the whole tab shares, and act
-// on its own pane — every move between cards is one of the pane's actions, run through generative-ui.
-import type { Args } from '@furlanluka/gen-ui-workspace/protocol';
+// on its own pane — every move between cards is one of the pane's actions, run through the session.
+import type { Args } from '../../shared/os-protocol.js';
 import { createContext, useContext } from 'react';
 import type {
 	ApiAsk,
@@ -42,7 +42,7 @@ export interface OsActions {
 // One pane's own: its actions (the same path a request in words takes), its close, and what sits
 // beside it.
 export interface PaneActions {
-	// The pane's id on the session server: a dictation names the pane it fills.
+	// The pane's id on crew's server: a dictation names the pane it fills.
 	id: string;
 	tool: string;
 	// What the pane says about itself (its describe()): the card's head reads it.

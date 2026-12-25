@@ -12,6 +12,7 @@ import {
 	type KeyStatusRow,
 	readOptionalKeyState,
 } from '../keys.js';
+import { KEY_INFO, type KeyInfo } from '../key-info.js';
 import { IS_PHONE_LINK } from '../phone.js';
 import { isOk, readCrewLine, runCrew, useCrew } from '../setup/api.js';
 import type { Dispatch } from '../types.js';
@@ -24,52 +25,8 @@ interface SettingsProps {
 	onSetUpMachine: (machine: string) => void;
 }
 
-interface KeyInfo {
-	name: KeyName;
-	title: string;
-	what: string;
-	placeholder: string;
-	// crew asks the service before it saves this key (CheckKey); the others are saved as given.
-	isChecked: boolean;
-}
-
-const SONIOX_KEY: KeyInfo = {
-	name: 'soniox',
-	title: 'Soniox',
-	what: 'dictation: your words, as text in the box',
-	placeholder: 'Soniox API key',
-	isChecked: true,
-};
-
-// Optional. Without the browser key the Voice OS tab shows only its key card; without the announce
-// key it has no news; without the Anthropic key its news comes as plain lines.
-const OPTIONAL_KEYS: KeyInfo[] = [
-	{
-		name: 'genui',
-		title: 'generative-ui',
-		what: 'the Voice OS tab: clicks and voice through its session server',
-		placeholder: 'generative-ui browser key',
-		isChecked: false,
-	},
-	{
-		name: 'genui-announce',
-		title: 'generative-ui announce',
-		what: "the Voice OS tab's news about your sessions; never sent to the page",
-		placeholder: 'generative-ui announce key',
-		isChecked: false,
-	},
-	{
-		name: 'anthropic',
-		title: 'Anthropic',
-		what: "words the Voice OS tab's news (Claude API); plain lines without it",
-		placeholder: 'Anthropic API key',
-		isChecked: true,
-	},
-];
-
-// Where the generative-ui keys are made: an account there, and one key whose allowed origins list
-// every address the page is opened from.
-const GENUI_DASHBOARD = 'https://platform.voiceos.lukafurlan.com';
+// Read from crew: missing, they stop only the Voice OS tab.
+const OS_ONLY_KEYS: KeyInfo[] = [KEY_INFO.jev, KEY_INFO.anthropic];
 
 const MACHINE_WORDS: Record<MachineStatus, string> = {
 	connecting: 'connecting',
@@ -521,10 +478,10 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 					</p>
 					<div className="box">
 						<KeyRow
-							{...SONIOX_KEY}
+							{...KEY_INFO.soniox}
 							keyState={{ kind: isKeyMissing(state, 'soniox') ? 'missing' : 'set' }}
 						/>
-						{OPTIONAL_KEYS.map((key) => (
+						{OS_ONLY_KEYS.map((key) => (
 							<KeyRow
 								key={key.name}
 								{...key}
@@ -534,12 +491,7 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 						))}
 					</div>
 					<p className="vs-note">
-						The generative-ui keys come from{' '}
-						<a href={GENUI_DASHBOARD} target="_blank" rel="noreferrer">
-							{GENUI_DASHBOARD.replace('https://', '')}
-						</a>
-						: an account there, and a key that allows every address you open this page from (add
-						your phone's Tailscale or proxy address to its allowed origins too).
+						Chat needs only Soniox, for dictation. The Voice OS tab needs all three.
 					</p>
 				</div>
 				<DiscordSection />

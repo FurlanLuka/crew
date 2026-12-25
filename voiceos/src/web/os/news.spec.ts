@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import type { Toast } from '@furlanluka/gen-ui-react/session-client';
-import type { WorkspaceView } from '@furlanluka/gen-ui-workspace/protocol';
-import { newsIdOf, refOfNewsId } from '../../shared/genui-tools.js';
+import type { Toast } from './workspace/session-client.js';
+import type { WorkspaceView } from '../../shared/os-protocol.js';
+import { newsIdOf, refOfNewsId } from '../../shared/os-tools.js';
 import { listOpenNewsToasts } from './news.js';
 
 const news = (ref: string, id = 'n'): Toast => ({

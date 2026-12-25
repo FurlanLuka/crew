@@ -167,7 +167,3 @@ export const listTailscaleSteps = (status: TailscaleStatus): TailscaleStep[] => 
 		},
 	];
 };
-
-// A revoked phone keeps what the Voice OS tab gave it: its generative-ui key is not crew's to take back.
-export const REVOKED_GENUI_NOTE =
-	"The Voice OS tab's key was on that phone too: replace it in Settings → Keys if you want it off there.";

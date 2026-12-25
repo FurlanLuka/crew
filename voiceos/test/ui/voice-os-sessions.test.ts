@@ -8,6 +8,7 @@ import {
 	bigCard,
 	h,
 	open,
+	openQuiet,
 	registerHarness,
 	sayTo,
 	useFreshServer,
@@ -91,7 +92,7 @@ describe('the Sessions list', () => {
 	});
 
 	it('a group asked for by voice → only that group; Show every group brings the rest back', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await openQuiet(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await openSessions(page);

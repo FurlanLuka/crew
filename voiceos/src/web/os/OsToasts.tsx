@@ -1,23 +1,23 @@
-// The toasts above the message box: generative-ui's (a change done, with its Undo; news, with its
+// The toasts above the message box: the session's (a change done, with its Undo; news, with its
 // Open) and the tab's own.
-import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
+import { useSessionClient, useWorkspace } from './workspace/use-workspace.js';
 import { useEffect } from 'react';
 import { listOpenNewsToasts } from './news.js';
 import type { Toast } from './use-toasts.js';
 
 export const OsToasts = ({ toasts }: { toasts: Toast[] }) => {
-	const { toasts: genuiToasts, view } = useWorkspace();
-	const genui = useSessionClient();
+	const { toasts: sessionToasts, view } = useWorkspace();
+	const workspace = useSessionClient();
 
 	useEffect(() => {
-		for (const id of listOpenNewsToasts(genuiToasts, view)) {
-			genui.dismissToast(id);
+		for (const id of listOpenNewsToasts(sessionToasts, view)) {
+			workspace.dismissToast(id);
 		}
-	}, [genuiToasts, view, genui]);
+	}, [sessionToasts, view, workspace]);
 
 	return (
 		<div className="os-toasts" role="status">
-			{genuiToasts.map((each) => (
+			{sessionToasts.map((each) => (
 				<div key={each.id} className="os-toast">
 					<span className={`dot ${each.announce?.priority === 'urgent' ? 'needs' : 'good'}`} />
 					<span>{each.text}</span>
@@ -26,8 +26,8 @@ export const OsToasts = ({ toasts }: { toasts: Toast[] }) => {
 							type="button"
 							className="btn sm"
 							onClick={() => {
-								genui.openAnnounced(each.announce?.announcementId ?? '');
-								genui.dismissToast(each.id);
+								workspace.openAnnounced(each.announce?.announcementId ?? '');
+								workspace.dismissToast(each.id);
 							}}
 						>
 							Open
@@ -38,8 +38,8 @@ export const OsToasts = ({ toasts }: { toasts: Toast[] }) => {
 							type="button"
 							className="btn sm ghost"
 							onClick={() => {
-								genui.undo(each.historyDepth);
-								genui.dismissToast(each.id);
+								workspace.undo(each.historyDepth);
+								workspace.dismissToast(each.id);
 							}}
 						>
 							Undo

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import { task } from '../spec-fixtures.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 import { ROOT, rootsFor } from './registry.js';
 import { sessionActions, toSessionPaneData } from './session-tools.js';
 import {

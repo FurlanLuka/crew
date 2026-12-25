@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
 import type { RunSetupCommand } from '../crew/api.js';
-import type { GenuiRoutes } from './http.js';
+import type { OsRoutes } from './http.js';
+import type { Os } from '../os/os.js';
+import type { SessionOwner } from '../os/registry.js';
 import { listAllowedOrigins, COOKIE_NAME } from '../gateway/auth.js';
 import { startGateway, type Gateway } from '../gateway/server.js';
 import type { Phone } from '../gateway/phones.js';
@@ -31,7 +33,7 @@ import {
 	toolListSchema,
 	workstreamListSchema,
 	devServersSchema,
-	genuiConfigSchema,
+	osConfigSchema,
 	type ApiErrorCode,
 	type ApiEvent,
 } from './schema.js';
@@ -84,7 +86,7 @@ interface BootOptions {
 	phoneSweepMs?: number;
 	flushMs?: number;
 	runCrew?: RunSetupCommand;
-	genui?: GenuiRoutes;
+	os?: Os;
 }
 
 // A main with a local workstream (two tasks, a died api server), a plain session with a task, a
@@ -96,7 +98,7 @@ const boot = ({
 	phoneSweepMs,
 	flushMs = 5,
 	runCrew,
-	genui,
+	os,
 }: BootOptions = {}): Booted => {
 	const store = new Store();
 	const effects: Effect[] = [];
@@ -155,7 +157,7 @@ const boot = ({
 		onAudio: () => {},
 		readHealth: () => ({}),
 		runCrew: runCrew ?? crew.runCrew,
-		...(genui ? { genui } : {}),
+		...(os ? { os } : {}),
 		findPhone: (key) => phones.get(key) ?? null,
 		hasPhone: (id) => [...phones.values()].some((phone) => phone.id === id),
 		apiFlushMs: flushMs,
@@ -408,89 +410,93 @@ describe('auth', () => {
 	});
 });
 
-describe('genui', () => {
-	const GENUI = { url: 'https://gen.example', token: 'gk-test' };
-
-	const linked = (config: typeof GENUI | null = GENUI) => {
-		const sessions: string[] = [];
-		const booted = boot({
-			genui: { readConfig: () => config, setSessionId: (id) => sessions.push(id) },
+describe('os', () => {
+	const linked = (os: Partial<OsRoutes> = {}) =>
+		boot({
+			os: {
+				readConfig: () => ({ missing: [] }),
+				openSession: () => ({ ok: true, sessionId: 'abc' }),
+				hasSession: () => false,
+				...os,
+			} as Os,
 		});
 
-		return { booted, sessions };
-	};
-
-	it('GET /genui with the key set → the URL and the browser key, never cached', async () => {
-		const response = await call({ booted: linked().booted, route: 'genui' });
+	it('GET /os → the keys still missing by name, never cached', async () => {
+		const booted = linked({ readConfig: () => ({ missing: ['jev'] }) });
+		const response = await call({ booted, route: 'os' });
 
 		expect(response.status).toBe(200);
 		expect(response.headers.get('cache-control')).toBe('no-store');
-		expect(genuiConfigSchema.parse(await response.json())).toEqual(GENUI);
+		expect(osConfigSchema.parse(await response.json())).toEqual({ missing: ['jev'] });
 	});
 
-	it('GET /genui by bearer or a phone → the same', async () => {
-		const { booted } = linked();
+	it('GET /os signed out → 401', async () =>
+		expect((await call({ booted: linked(), route: 'os', auth: 'none' })).status).toBe(401));
 
-		for (const auth of ['bearer', 'phone-bearer'] as const) {
-			expect((await call({ booted, route: 'genui', auth })).status).toBe(200);
-		}
+	it('no Voice OS tab here → 503', async () =>
+		expectError(await call({ booted: boot(), route: 'os' }), 503, 'UNAVAILABLE'));
+
+	it('POST /os/sessions → 201 with the id, owned by whoever asked from the origin it came from', async () => {
+		const owners: SessionOwner[] = [];
+		const booted = linked({
+			openSession: (owner) => {
+				owners.push(owner);
+
+				return { ok: true, sessionId: 'abc' };
+			},
+		});
+		const response = await post(booted, 'os/sessions', {});
+
+		expect(response.status).toBe(201);
+		expect(await response.json()).toEqual({ sessionId: 'abc' });
+		await call({ booted, route: 'os/sessions', method: 'POST', body: {}, auth: 'phone-bearer' });
+		expect(owners.map((owner) => owner.phoneId)).toEqual([null, PHONE.id]);
+		expect(owners[0]?.origin).toStartWith('http://localhost:');
 	});
 
-	it('GET /genui signed out → 401, and no key in the answer', async () => {
-		const response = await call({ booted: linked().booted, route: 'genui', auth: 'none' });
-
-		expect(response.status).toBe(401);
-		expect(await response.text()).not.toContain(GENUI.token);
-	});
-
-	it('GET /genui without the key → 404 GENUI_OFF naming the command', async () => {
-		const response = await call({ booted: linked(null).booted, route: 'genui' });
-
-		expect(response.status).toBe(404);
-		const error = await errorOf(response);
-
-		expect(error.code).toBe('GENUI_OFF');
-		expect(error.message).toContain('crew server keys set genui');
-	});
-
-	it('no genui link at all → 404 GENUI_OFF', async () =>
-		expectError(await call({ booted: boot(), route: 'genui' }), 404, 'GENUI_OFF'));
-
-	it('POST /genui/session → the id reaches the announcer', async () => {
-		const { booted, sessions } = linked();
-
-		await expectAccepted(await post(booted, 'genui/session', { sessionId: 'abc_123-x' }));
-		expect(sessions).toEqual(['abc_123-x']);
-	});
-
-	it('POST /genui/session with a bad id, or from another origin → refused, nothing kept', async () => {
-		const { booted, sessions } = linked();
-
-		await expectError(
-			await post(booted, 'genui/session', { sessionId: '../x' }),
-			400,
-			'INVALID_BODY',
-		);
-		expect(
-			(
-				await call({
-					booted,
-					route: 'genui/session',
-					method: 'POST',
-					body: { sessionId: 'abc' },
-					origin: 'https://evil.example',
-				})
-			).status,
-		).toBe(403);
-		expect(sessions).toEqual([]);
-	});
-
-	it('POST /genui/session without the key → 404 GENUI_OFF', async () =>
+	it.each([
+		['KEYS_MISSING', 403, 'KEYS_MISSING'],
+		['RATE_LIMITED', 429, 'RATE_LIMITED'],
+		['FULL', 503, 'UNAVAILABLE'],
+	] as const)('POST /os/sessions refused (%s) → %i %s', async (reason, status, code) =>
 		expectError(
-			await post(linked(null).booted, 'genui/session', { sessionId: 'abc' }),
+			await post(linked({ openSession: () => ({ ok: false, reason }) }), 'os/sessions', {}),
+			status,
+			code,
+		),
+	);
+
+	it('POST /os/sessions from another origin → 403, nothing opened', async () => {
+		let opened = 0;
+		const booted = linked({
+			openSession: () => {
+				opened += 1;
+
+				return { ok: true, sessionId: 'abc' };
+			},
+		});
+		const response = await call({
+			booted,
+			route: 'os/sessions',
+			method: 'POST',
+			body: {},
+			origin: 'https://evil.example',
+		});
+
+		expect(response.status).toBe(403);
+		expect(opened).toBe(0);
+	});
+
+	it("GET /os/sessions/:id → 200 for the caller's own, 404 for anyone else's", async () => {
+		const booted = linked({ hasSession: (id, phoneId) => id === 'abc' && phoneId === null });
+
+		expect((await call({ booted, route: 'os/sessions/abc' })).status).toBe(200);
+		await expectError(
+			await call({ booted, route: 'os/sessions/abc', auth: 'phone-bearer' }),
 			404,
-			'GENUI_OFF',
-		));
+			'SESSION_NOT_FOUND',
+		);
+	});
 });
 
 describe('the turn log', () => {
@@ -518,14 +524,14 @@ describe('the turn log', () => {
 				.trim()
 				.split('\n')
 				.map((line) => JSON.parse(line) as Record<string, unknown>)
-				.filter((line) => line.cat === 'genui-turn');
+				.filter((line) => line.cat === 'os-turn');
 		} finally {
 			configureLog({ quiet: true });
 			rmSync(dir, { recursive: true, force: true });
 		}
 	};
 
-	it('POST /log/turn → one genui-turn line with the pick, the outcome and the pane', async () => {
+	it('POST /log/turn → one os-turn line with the pick, the outcome and the pane', async () => {
 		const booted = boot();
 		const lines = await withLogFile(async () => {
 			await expectAccepted(await post(booted, 'log/turn', TURN));

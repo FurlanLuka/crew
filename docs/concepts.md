@@ -228,7 +228,7 @@ workstream it is working on shown beside it. The terminal keeps one interactive 
 Chat is the cockpit tab of crew's page. crew's server holds one main session per workstream, and
 its tasks, runs them through the Claude Agent SDK on your own Claude Code login, and Chat puts them
 in one page you type to. The **Voice OS** tab shows the same sessions for speaking and clicking,
-through a hosted generative-ui session server ([its guide](guides/voice-os.md)). [The Chat
+with three AI keys of your own ([its guide](guides/voice-os.md)). [The Chat
 guide](guides/chat.md) is how to use Chat; this is the model underneath.
 
 - **Sessions.** A workstream's main session runs in its checkout, opened with the same

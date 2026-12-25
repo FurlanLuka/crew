@@ -1,7 +1,7 @@
-// A session or a task in the big card, as generative-ui views. Its description is the session's
+// A session or a task in the big card, as views. Its description is the session's
 // state, never its words: a session's text can carry anything, and the voice models read this.
-import { action, param } from '@furlanluka/gen-ui-react/define-tool';
-import type { MaybeAction } from '@furlanluka/gen-ui-react/define-tool';
+import { action, param } from '../workspace/define-tool.js';
+import type { MaybeAction } from '../workspace/define-tool.js';
 import { z } from 'zod';
 import type { ApiSession, ApiTask, ApiWorkstream } from '../../../api/schema.js';
 import { baseRef, isTaskRef } from '../../../shared/machine-ref.js';
@@ -31,7 +31,7 @@ import {
 	createTask,
 	taskVerb,
 } from './mutations.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 import { MODE_LABELS } from '../../../shared/modes.js';
 import { needsAction } from './list-tools.js';
 import { closeTasksAction, TASK_PARAMS } from './task-tools.js';
@@ -127,9 +127,9 @@ export const describeSession = (data: SessionPaneData) => {
 };
 
 // Labels are what people say, never the session's or a task's name: a voice request is matched against
-// every label, so a name in one pulls a sentence that mentions it onto that action. Since gen-ui 0.4.0
-// a message starts only when "input" is said (send's voice label), so a card's label and hint can take
-// every natural way of asking for it (gen-ui-react's docs/voice-labels.md). The box shows its own words
+// every label, so a name in one pulls a sentence that mentions it onto that action. A
+// message starts only when "input" is said (send's voice label), so a card's label and hint can take
+// every natural way of asking for it. The box shows its own words
 // for send (OsComposer), never this label.
 export const SEND_LABEL = 'Input';
 
@@ -259,7 +259,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				{
 					confirm: `Close task #${task.n} ${label}? Its copy goes to the trash; its branch is kept if unmerged.`,
 					destructive: true,
-					// "close this" closes the card (gen-ui's own close), never the task.
+					// "close this" closes the card (the workspace's own close), never the task.
 					hint: 'only when the task itself is to be closed, e.g. “close the task”; “close this” closes the card',
 				},
 			),

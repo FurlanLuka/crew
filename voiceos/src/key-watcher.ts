@@ -2,13 +2,12 @@
 // terminal): a key added to a running Voice OS is used from the next dictation, with no restart, and
 // the page's missing list follows.
 import { mkdirSync, watch } from 'node:fs';
-import { KEY_FILES, loadKeys, type Keys, type Paths } from './config.js';
+import { KEY_FILES, KEY_NAMES, loadKeys, type Keys, type Paths } from './config.js';
 import { createLogger } from './log.js';
 
 const log = createLogger('keys');
 
 const WATCHED_FILES = new Set(Object.values(KEY_FILES));
-const KEY_NAMES = Object.keys(KEY_FILES) as (keyof Keys)[];
 
 const isSame = (a: Keys, b: Keys): boolean => KEY_NAMES.every((name) => a[name] === b[name]);
 const SETTLE_MS = 150;

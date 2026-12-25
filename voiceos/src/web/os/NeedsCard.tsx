@@ -1,6 +1,6 @@
 // Everything waiting on the developer, oldest first, beside what is open: one opens the session that
 // answers it. It follows the shared lists live and reports them.
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
 import { useOverview, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';

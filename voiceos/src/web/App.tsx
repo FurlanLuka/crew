@@ -265,6 +265,7 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 							sendBinary={sendBinary}
 							dictationFeed={dictationFeed}
 							onHome={goHome}
+							onPick={pick}
 							onSetUp={openSetup}
 							onNewWorkstream={() => goSetup({ page: 'workstream-new' })}
 						/>

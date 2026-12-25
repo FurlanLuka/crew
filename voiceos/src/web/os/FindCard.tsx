@@ -1,5 +1,5 @@
 // A session or task asked for by name, when more than one matches (or none): each opens its card.
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { usePane } from './os-context.js';
 import type { FindPaneData } from './tools/list-tools.js';
 import { VoiceBar } from './VoiceBar.js';

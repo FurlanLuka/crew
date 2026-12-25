@@ -1,4 +1,4 @@
-// A card follows its data live (the event stream) and hands each fresh snapshot to generative-ui, so
+// A card follows its data live (the event stream) and hands each fresh snapshot to the session, so
 // voice reads what the eye sees. Only what it follows is reported, never the pane's own data: a report
 // becomes that data, so one built from it would report itself again.
 import { useEffect } from 'react';

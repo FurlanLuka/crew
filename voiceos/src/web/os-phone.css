@@ -180,6 +180,10 @@
 	padding: 10px;
 	background: var(--elev-2);
 }
+/* Each row is a card of its own here. */
+.os-phone .os-list-row + .os-list-row {
+	margin-top: 8px;
+}
 .os-phone .os-row-state {
 	min-width: 0;
 }
@@ -230,6 +234,7 @@
 .os-phone .os-side.full {
 	position: absolute;
 	inset: 0;
+	padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
 	z-index: 60;
 	width: auto;
 	border: 0;

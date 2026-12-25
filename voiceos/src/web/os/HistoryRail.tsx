@@ -1,10 +1,10 @@
-// The left of the Voice OS tab: the parked generative-ui groups, each three lines of text about the
+// The left of the Voice OS tab: the parked groups, each three lines of text about the
 // screen its main pane shows (its title, its state, what it waits on or last said), newest first; a
 // click brings that group back into play. Sessions and All tasks run their root actions, at the
 // rail's foot, or in the top bar while there is no rail (nothing parked yet). On a phone the rail is
 // a strip above the card, its list buttons at the strip's end.
-import { useSessionClient } from '@furlanluka/gen-ui-react/use-workspace';
-import type { WorkspaceView } from '@furlanluka/gen-ui-workspace/protocol';
+import { useSessionClient } from './workspace/use-workspace.js';
+import type { WorkspaceView } from '../../shared/os-protocol.js';
 import type { ApiSession, ApiTask } from '../../api/schema.js';
 import { isTaskRef } from '../../shared/machine-ref.js';
 import { countOf } from '../count.js';

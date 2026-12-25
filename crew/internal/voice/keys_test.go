@@ -71,7 +71,7 @@ func TestInspectKeys_FileThenEnvThenMissing(t *testing.T) {
 	t.Setenv("SONIOX_API_KEY", "from-env")
 
 	statuses := InspectKeys()
-	if len(statuses) != 4 || !statuses[0].Set || statuses[0].Source != "file" {
+	if len(statuses) != 3 || !statuses[0].Set || statuses[0].Source != "file" {
 		t.Errorf("statuses = %+v, want soniox set from file", statuses)
 	}
 	if err := os.Remove(KeyPath("soniox")); err != nil {
@@ -85,8 +85,8 @@ func TestInspectKeys_FileThenEnvThenMissing(t *testing.T) {
 	}
 }
 
-// The Anthropic key only words the Voice OS tab's news: it is listed as optional,
-// so Settings can say whether it is set, but never asked for or reported missing.
+// The Voice OS tab's own keys are listed as optional, so Settings can say whether each
+// is set, but never asked for or reported missing.
 func TestKeys_AnthropicIsListedButNeverMissing(t *testing.T) {
 	isolateKeys(t)
 	t.Setenv("SONIOX_API_KEY", "from-env")
@@ -231,18 +231,18 @@ func TestCheckKey_SonioxBearer(t *testing.T) {
 
 // The Voice OS tab's keys are listed and settable, never asked for: a first
 // start without them is not missing anything.
-func TestKeys_GenuiKeysAreListedButNeverMissing(t *testing.T) {
+func TestKeys_TheTabsKeysAreListedButNeverMissing(t *testing.T) {
 	isolateKeys(t)
 	t.Setenv("SONIOX_API_KEY", "from-env")
 
 	if got := MissingKeys(); len(got) != 0 {
-		t.Errorf("missing = %v, want none without the genui keys", got)
+		t.Errorf("missing = %v, want none without the tab's keys", got)
 	}
 	listed := map[string]KeyStatus{}
 	for _, st := range InspectKeys() {
 		listed[st.Name] = st
 	}
-	for _, name := range []string{GenuiKey, GenuiAnnounceKey} {
+	for _, name := range []string{JevKey, "anthropic"} {
 		st, ok := listed[name]
 		if !ok || !st.Optional || st.Set {
 			t.Errorf("%s = %+v (listed %v), want listed, optional, not set", name, st, ok)
@@ -256,15 +256,26 @@ func TestKeys_GenuiKeysAreListedButNeverMissing(t *testing.T) {
 	}
 }
 
-// No check costs nothing for a generative-ui key: it is saved as given.
-func TestSaveChecked_GenuiKeyIsSavedUnchecked(t *testing.T) {
+// No check costs nothing for Jev's key: it is saved as given.
+func TestSaveChecked_JevKeyIsSavedUnchecked(t *testing.T) {
 	isolateKeys(t)
 
-	verified, err := SaveChecked(GenuiKey, "gk-test")
+	verified, err := SaveChecked(JevKey, "jev-test")
 	if err != nil || !verified {
 		t.Fatalf("SaveChecked = %v, %v; want verified", verified, err)
 	}
-	if got := readKey(GenuiKey); got != "gk-test" {
+	if got := readKey(JevKey); got != "jev-test" {
 		t.Errorf("saved %q", got)
+	}
+}
+
+// The keys of the hosted service the tab used before it ran inside crew.
+func TestKeys_TheRetiredKeysAreRefused(t *testing.T) {
+	isolateKeys(t)
+
+	for _, name := range []string{"genui", "genui-announce"} {
+		if IsKeyName(name) || SaveKey(name, "old") == nil {
+			t.Errorf("crew server keys set %s is still taken", name)
+		}
 	}
 }
