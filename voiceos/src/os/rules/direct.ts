@@ -105,7 +105,7 @@ const OPENER =
 export const isMessageOpener = (text: string): boolean => OPENER.test(plainOf(text));
 
 const REPLY =
-	/^(?:(?:yes|yeah|yep|yup|no|nope|sure|ok|okay|approved?|wait|don't)\b|(?:go|push|do)(?: (?:ahead|on|for|it|them|that|so|now|please))*$)/;
+	/^(?:(?:yes|yeah|yep|yup|no|nope|sure|ok|okay|approved?|wait|don't|go ahead|go for it|do it|push it)\b|(?:go|push|do)(?: (?:on|them|that|so|now|please))*$)/;
 const MAX_REPLY_WORDS = 6;
 
 /** The words, sounds before them aside. */

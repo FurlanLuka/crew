@@ -230,7 +230,14 @@ export class TurnDecider {
 		const toHere = lastAsk?.offer;
 
 		// Holds however long ago the news was: the words asked about must not go with it
-		if (toHere?.otherwise && source === 'transcript' && isSendHere(text)) {
+		// Not while the "no" may be for a confirmation, or for news that came since
+		if (
+			toHere?.otherwise &&
+			target &&
+			source === 'transcript' &&
+			isSendHere(text) &&
+			(this.openingOfNews(plain)?.key ?? toHere.key) === toHere.key
+		) {
 			return {
 				kind: 'run',
 				candidate: toHere.otherwise,
@@ -341,6 +348,11 @@ export class TurnDecider {
 
 		// Typed elsewhere and worded by the voice model: shown in the box, for the person to send
 		if (source === 'model_request' && turn.isTyped && isSurelyForPane) {
+			if (isLatest()) {
+				this.asked = null;
+				this.heldWords = null;
+			}
+
 			return {
 				kind: 'run',
 				candidate: target,
@@ -369,9 +381,9 @@ export class TurnDecider {
 		}
 
 		const call = callOf(target.key, turn);
-		// Asked once: the words that follow are not asked about again
-		const opening =
-			isShortReply(text) && !lastAsk?.offer?.otherwise ? this.openingOfNews(candidates) : null;
+		const news = isShortReply(text) ? this.openingOfNews(candidates) : null;
+		// Asked once about the same news: what follows is not asked about again
+		const opening = lastAsk?.offer?.otherwise && lastAsk.offer.key === news?.key ? null : news;
 		const run = {
 			kind: 'run' as const,
 			candidate: target,

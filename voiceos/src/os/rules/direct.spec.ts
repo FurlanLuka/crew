@@ -147,6 +147,8 @@ describe('words on their own', () => {
 		['no', true],
 		['Go ahead', true],
 		['Push.', true],
+		['Go ahead and push it.', true],
+		['push it to main', true],
 		['do that', true],
 		['Uh, don’t', true],
 		['go run the tests', false],

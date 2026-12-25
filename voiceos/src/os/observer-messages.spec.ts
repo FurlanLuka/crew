@@ -251,6 +251,23 @@ describe('Observer: talking to the pane on screen', () => {
 		expect(centreOf(session.state).map((p) => p.tool)).toEqual(['session', 'dev-servers']);
 	});
 
+	it('a guess on half the sentence, still being understood → gives way to the whole one', async () => {
+		const gate = deferred<void>();
+		const { hear, observer, browser } = await setup({
+			hold: (request) => (request === 'Open signals.' ? gate.promise : undefined),
+			pick: (request) =>
+				sure(request === 'Open signals.' ? 'root.signals' : 'root.overview'),
+		});
+
+		const guess = observer.sayEarly('Open signals.', 't-early');
+		await tick();
+		await hear('Open signals. Actually, the overview.');
+		gate.resolve();
+
+		expect((await guess).status).toBe('superseded');
+		expect(browser.calls.map((c) => c.tool)).toEqual(['session', 'overview']);
+	});
+
 	it('messages → no undo steps: undo still goes back to the screen before', async () => {
 		const { hear, session } = await setup();
 		await hear('show the dev servers');
@@ -481,6 +498,28 @@ describe('Observer: a short reply after news from another session', () => {
 
 		expect((await hear(no)).status).toBe('delivered');
 		expect(sent()).toEqual([message('Yes, push it.')]);
+	});
+
+	it('a "no" while a confirmation waits → answers that, the first words stay unsent', async () => {
+		const { session, hear, sent } = await setup({
+			pick: (request) => sure(request === 'no' ? 'confirm_no' : 'unsupported'),
+		});
+		await announceOther(session);
+		await hear('Yes, push it.');
+		await session.perform({
+			type: 'execute',
+			action: { ...overview, confirm: 'Open it?' },
+			paneId: null,
+			resultId: null,
+			args: {},
+			turnId: null,
+			source: 'click',
+		});
+
+		await hear('no');
+
+		expect(session.state.pending).toBeNull();
+		expect(sent()).toEqual([]);
 	});
 
 	it('anything longer → a message for the one on screen', async () => {

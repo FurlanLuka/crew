@@ -108,12 +108,8 @@ export class Observer {
 	private readonly decider: TurnDecider;
 	private readonly options: ObserverOptions;
 	private readonly clock: Clock;
+	/** The latest turn to begin; one before it that has not dispatched yet is superseded, messages aside */
 	private turnSeq = 0;
-	/**
-	 * The latest turn that takes over: an older one that has not dispatched yet is superseded, messages aside.
-	 * Turns that wait in line never do, as the ones before them are done first
-	 */
-	private overtaking = 0;
 	/** Turns between "heard" and "answered", Jev and Haiku included */
 	private inFlight = 0;
 	private kept: { turnId: string; decision: KeptDecision } | null = null;
@@ -225,8 +221,6 @@ export class Observer {
 	}
 
 	private async start(turn: TurnContext): Promise<TurnOutcome> {
-		const myTurn = ++this.turnSeq;
-
 		this.inFlight += 1;
 
 		try {
@@ -234,11 +228,12 @@ export class Observer {
 			// words are for, and each is decided on the screen it was left with
 			if (turn.slot && this.session.messagePane) {
 				await turn.slot.before;
-			} else {
-				this.overtaking = myTurn;
 			}
 
-			return await this.run(turn, () => this.overtaking <= myTurn);
+			// Counted once its wait is over: until then it takes over from nothing
+			const myTurn = ++this.turnSeq;
+
+			return await this.run(turn, () => this.turnSeq === myTurn);
 		} finally {
 			this.inFlight -= 1;
 			turn.slot?.release();
