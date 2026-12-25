@@ -614,9 +614,10 @@ Chat asks for one API key, Soniox for speech-to-text (dictation), stored in
 `~/.config/crew-voiceos` (owner-only, never exported to a shell — an exported
 `ANTHROPIC_API_KEY` would bill every Claude Code session per token). The page asks for it; `crew
 server keys` lists it (`<name>\t<set (file|env)|missing>\t<path>`, never a value) and `crew
-server keys set <soniox|jev|anthropic>` reads one from stdin. The Voice OS tab
-needs three: `soniox` hears and speaks, `jev` picks what the words do, `anthropic` fills in names and
-answers and words the news (Claude Haiku); with one missing the tab says which. `jev` and `anthropic`
+server keys set <soniox|jev|anthropic>` reads one from stdin. Voice OS
+works without any: dictation there needs `soniox`, and talking to it needs all three: `soniox` hears
+and speaks, `jev` picks what the words do, `anthropic` fills in names and answers and words the news
+(Claude Haiku). `jev` and `anthropic`
 are listed (`--json` marks them `optional`), never asked for or reported missing, and Chat works
 without them. Keys stay on the server, never on the page. Soniox's and Anthropic's are checked with
 their service, Jev's is saved as given. A rejected key is not saved
@@ -681,7 +682,7 @@ the flag keeps it). `crew server discord channels` lists where a message can go
 (`<id>\t<name>\t<text|voice>`, marking the voice channel and the current one). A session is told
 about `send` in its orientation only when Discord is set up (on a remote, when the main says so).
 
-**Phones.** A phone opens Chat by a link of its own. `crew server phones add [--name=<name>]`
+**Phones.** A phone or tablet opens Voice OS by a link of its own. `crew server phones add [--name=<name>]`
 prints the link once (`<base>/phone/<key>`; only the key's sha256 is kept in
 `~/.crew/voiceos/phones.json`, so a lost link means rm and add again), then a line saying how it
 reaches Voice OS; `--json`: `{id, name, link, address, via}` with `via` `tailscale` (Voice OS on

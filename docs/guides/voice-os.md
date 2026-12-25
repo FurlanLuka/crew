@@ -1,39 +1,46 @@
 # Voice OS
 
-Voice OS is the third tab of crew's page, beside Chat and Set up. It shows the same sessions Chat
-does, but you work with them by speaking or clicking: say "open all tasks" or "allow", or press the
-button, and the same thing happens. crew's own server runs it, with three AI services on your own keys
-to hear you and work out what you meant. The sessions themselves stay on your machine and on your
-Claude Code login, exactly as in Chat.
+Voice OS is a tab of crew's page. It shows your sessions as cards: click, type, or talk to them. Say
+"open all tasks" or "allow", or press the button, and the same thing happens. It needs no setup to
+click and type in; talking to it takes three keys of your own. crew's own server runs it, and the
+sessions stay on your machine and on your Claude Code login.
 
-Chat needs none of this. If you only type, or only dictate into a box, [Chat](chat.md) does it with
-one Soniox key.
+It has one design, laid out by the size of the screen, so it is the same page on a computer, a tablet
+and a phone. [Chat](chat.md), the older page for the same sessions, is still there on Home.
 
 ## Contents
 
 - [Keys](#keys)
 - [The page](#the-page)
+- [Sessions and groups](#sessions-and-groups)
+- [Settings](#settings)
+- [The / menu](#the--menu)
 - [Speaking and clicking](#speaking-and-clicking)
 - [Confirmations](#confirmations)
 - [Dictating a message](#dictating-a-message)
 - [News](#news)
-- [On a phone](#on-a-phone)
+- [On a phone or tablet](#on-a-phone-or-tablet)
 - [Privacy and cost](#privacy-and-cost)
 - [Troubleshooting](#troubleshooting)
 
 ## Keys
 
-The tab needs all three of these. None but Soniox's is ever asked for at start, and Chat works the same
-without the other two.
+None is needed to click and type. Each adds something:
 
-| Key | What the tab uses it for | Where it comes from |
+| Keys set | What you get |
+| --- | --- |
+| none | everything but voice |
+| `soniox` | the mic in the box: [dictate a message](#dictating-a-message) |
+| all three | [talk to it](#speaking-and-clicking), and hear the [news](#news) |
+
+| Key | What it is for | Where it comes from |
 | --- | --- | --- |
 | `soniox` | hears you and speaks. Chat's dictation uses the same key | [soniox.com](https://soniox.com) |
 | `jev` | picks what your words do | your TypeSafe account |
-| `anthropic` | fills in names and answers, and words the [news](#news), with Claude Haiku | [Anthropic Console](https://console.anthropic.com) |
+| `anthropic` | fills in names and answers, and words the news, with Claude Haiku | [Anthropic Console](https://console.anthropic.com) |
 
-With one missing, the tab shows a card naming it and how to set it, and nothing else. Set them in
-Settings → Keys, or from a terminal:
+Without them a line above the box offers to add them; dismiss it and this browser does not show it
+again. Set them in Settings → Voice, or from a terminal:
 
 ```bash
 pbpaste | crew server keys set soniox
@@ -43,8 +50,7 @@ pbpaste | crew server keys set anthropic
 
 `crew server keys` lists each, set or not set. Soniox's and Anthropic's keys are checked with their
 service before they are saved; Jev's is saved as given, and the tab says so if Jev refuses it. A new key
-needs no restart: go back to the tab and it opens. The keys stay with crew's server and never reach the
-page.
+needs no restart or reload. The keys stay with crew's server and never reach the page.
 
 ## The page
 
@@ -70,9 +76,47 @@ Start, Restart, Stop, and Fix for one that died), the workstream's **Tasks**, **
 you**, and what ran beside the session (sub-agents, other sessions asking it). Esc closes it. The top
 bar counts what needs you; click it for the list.
 
+## Sessions and groups
+
+**Sessions** lists the active ones by group. **Open** on a row opens the session; the row itself opens
+its details beside the list:
+
+- **Name**: rename it, or clear the name to go back to crew's.
+- **Group**: move it to another group, take it out, or make a new one. A group is two sessions or more,
+  so a new one asks for the second, and taking one out of two ends it.
+- **Active**: **Deactivate** stops its Claude and keeps the conversation. It asks first while the session
+  is working. **Activate** starts it again.
+- **Remove**, for a plain session: takes it out of crew. Its folder stays.
+
+A session whose Claude stopped by itself says what went wrong, with **Restart**. A group's name in the
+list opens the group: rename it, take one out, deactivate them all, or ungroup.
+
+**Start a session**, under the list, asks which machine first (when you have more than one), then
+offers its inactive sessions to activate, or a new plain session in a folder you name. A machine that is
+offline is listed with why. Repos and workstreams are made in Set up.
+
+## Settings
+
+The gear at the right end of the top bar opens **Settings**; press it again to go back. Each row opens
+its details beside the list:
+
+- **Phone and tablet**: the code to scan, the devices signed in, Tailscale
+  ([below](#on-a-phone-or-tablet)).
+- **Voice**: the three keys.
+- **What you can say**: examples to try.
+- **Opening crew**: Home, Voice OS or Chat first, remembered by this browser.
+- **Machines**: which are connected, and why one is not.
+- **Discord**: where messages and files go, and turning it off.
+
+## The / menu
+
+Type `/` at the start of the box for the session's own commands and Voice OS's: `/reload-plugins`,
+`/reload-skills`, `/model`, `/mode`, `/stop`, `/debug`, `/update` and `/restart`, the same as
+[Chat's](voice-os-commands.md#the-pages-own--commands). Arrow keys move, Enter or Tab picks, Esc closes.
+
 ## Speaking and clicking
 
-Voice turns on when the tab opens, so you can talk to it straight away. Turn it off with the voice button left of
+With all three keys set, voice turns on when the tab opens, so you can talk to it straight away. Turn it off with the voice button left of
 the box and this browser remembers that until you turn it on again; going to Home or Chat turns it off
 for the moment. A browser that won't open the mic without a tap (Safari on an iPhone, or a permission
 you said no to) gets a line saying to tap the mic. Every button on screen is also something you can
@@ -99,8 +143,8 @@ reason; "deny, use the staging database" sends your reason with it, word for wor
 
 ## Dictating a message
 
-With a session in the big card and voice on, say "input" to start a message; pressing the mic does
-the same with voice off. "Input" said on its own opens an empty box, and "input, the build is green"
+With a session in the big card, press the mic to start a message; that needs only the Soniox key. With
+voice on, saying "input" does the same. "Input" said on its own opens an empty box, and "input, the build is green"
 opens it with "the build is green" already in it; the word itself never lands in the message.
 Nothing else starts one, so anything you say without "input" is a request as usual. From then on
 everything you say goes into the box exactly as you said it, across pauses, until "send", and
@@ -132,12 +176,18 @@ themselves; when one didn't, Claude Haiku writes it on your `anthropic` key. It 
 looked at last. A tab you just closed counts for five more minutes, so the news is there if you come
 back; after that nothing is written.
 
-## On a phone
+## On a phone or tablet
 
-The tab works on a phone too: tap **Voice OS** at the top of Chat's Home. The rail becomes a strip of chips
-above the card, side cards slide up from the bottom, logs take the whole screen, and the phone's own
-back is **Back**. It needs nothing of its own: the keys are crew's server's. Revoking a phone ends its
-Voice OS session at once, voice included.
+It is the same page, laid out by the size of the screen. On a tablet, details open on the right as they do
+on a computer. On a phone they slide up from the bottom, logs take the whole screen, the rail becomes a
+strip of chips above the card, and the phone's own back is **Back**. Make a computer's window
+narrow and it does the same.
+
+To add one, open Settings → **Phone and tablet** on the computer, press **New code** and scan it. The link
+carries a key of the device's own, so it opens signed in, and it first shows how to save it to the home
+screen, where it opens full screen like an app. Codes, Tailscale and **Revoke** are on the computer only: a
+lost phone cannot make more. Revoking one ends its Voice OS session at once, voice included.
+[Add your phone](chat.md#add-your-phone) has the ways to reach this machine and the certificate step.
 
 ## Privacy and cost
 
@@ -164,11 +214,11 @@ none when the session wrote its own line. Your sessions use your Claude plan as 
 
 ## Troubleshooting
 
-**The tab shows a card asking for keys.** It names each one missing. Set them in Settings → Keys or with
-the command on the card, then come back to the tab.
+**There is no mic, or no voice button.** The mic needs the Soniox key, the voice button all three.
+Settings → Voice shows which are set.
 
 **It says a key was refused.** The service behind it did not take the key. Set it again in Settings →
-Keys; the next request uses the new one. After a new Soniox key, turn voice on again.
+Voice; the next request uses the new one. After a new Soniox key, turn voice on again.
 
 **A key works but requests fail.** The account behind it may be out of credit: crew says it couldn't work
 that out, or that voice couldn't start, and `crew server logs --cat=os` has the status the service gave.

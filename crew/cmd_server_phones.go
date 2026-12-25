@@ -86,7 +86,7 @@ func phonesRm(args []string) {
 		printJSON(map[string]string{"removed": args[0]})
 		return
 	}
-	fmt.Printf("Removed %s. Its link no longer opens Chat.\n", args[0])
+	fmt.Printf("Removed %s. Its link no longer opens Voice OS.\n", args[0])
 }
 
 // voiceTailscale: crew server tailscale [status] | serve | off.

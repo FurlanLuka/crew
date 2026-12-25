@@ -182,10 +182,10 @@ opens here but not on a phone is almost always DNS refusing `nip.io` or a differ
 `crew help dev start` has the two-minute test; `crew dev proxy status` says whether the proxy
 is actually answering. Tailscale users: `crew config set server_ip $(tailscale ip -4)`.
 
-A phone gets Chat through a link of its own, `<base>/phone/<key>`, made by Settings → Your
-phone (`crew server phones add`) and saved to its home screen. crew keeps only the key's hash, and
+A phone or tablet gets Voice OS through a link of its own, `<base>/phone/<key>`, made in Settings
+(`crew server phones add`) and saved to its home screen. crew keeps only the key's hash, and
 revoking the phone (`crew server phones rm <id>`) cuts it off on its next request. The base is
-Chat on your tailnet when `crew server tailscale serve` shares it there (HTTPS from anywhere,
+crew's page on your tailnet when `crew server tailscale serve` shares it there (HTTPS from anywhere,
 nothing to trust), else crew's proxy on the same network, after the phone trusts crew's
 certificate.
 
@@ -227,8 +227,8 @@ workstream it is working on shown beside it. The terminal keeps one interactive 
 
 Chat is the cockpit tab of crew's page. crew's server holds one main session per workstream, and
 its tasks, runs them through the Claude Agent SDK on your own Claude Code login, and Chat puts them
-in one page you type to. The **Voice OS** tab shows the same sessions for speaking and clicking,
-with three AI keys of your own ([its guide](guides/voice-os.md)). [The Chat
+in one page you type to. The **Voice OS** tab shows the same sessions for clicking, typing and,
+with three AI keys of your own, speaking ([its guide](guides/voice-os.md)). [The Chat
 guide](guides/chat.md) is how to use Chat; this is the model underneath.
 
 - **Sessions.** A workstream's main session runs in its checkout, opened with the same

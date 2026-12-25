@@ -405,7 +405,7 @@ until it restarts.
   base: tailscale.json's url → the proxy when it answers for Voice OS → localhost (`via`
   tailscale|proxy|local). `phones-seen.json` (`{id: {seen, device}}`) is Voice OS's alone, so Go
   and TS never write one file. `/phone/<key>` never redirects (the saved app's address must keep the
-  key): a known key gets the app's HTML with the session cookie (Secure when `isSecureRequest`), a
+  key): a known key gets the app's HTML, opened on the Voice OS tab (`OsInstallGuide` first in a browser, the address kept until it is dismissed), with the session cookie (Secure when `isSecureRequest`), a
   per-key manifest (`/phone/<key>/manifest.webmanifest`, start_url and id the link, scope `/`),
   `apple-mobile-web-app-*` tags, the `/icons/*.png` (180/192/512, embedded) and
   `window.__VOICEOS_PHONE__`; an unknown or revoked key gets a plain 401. `isAuthorized` accepts the
@@ -415,7 +415,7 @@ until it restarts.
   installed, running, signed in and HTTPS is on, then runs `tailscale serve --bg --https=443
   http://127.0.0.1:<port>` and writes `~/.crew/voiceos/tailscale.json` `{host, url}`; `off` removes
   it. `listAllowedOrigins` is re-evaluated per check and adds `https://<host>` from it.
-  **Phone layout** (`web/phone.ts`, `components/phone/*`): `isPhone` = a `/phone/` path, the server's
+  **Chat's phone layout** (`web/phone.ts`, `components/phone/*`; the phone link opens Voice OS, Chat is one tap away on Home; its address never follows the screen on a phone, whose back is a mark on the history entry): `isPhone` = a `/phone/` path, the server's
   mark, or a viewport ≤ 600 px at load, decided once. `PhoneVoiceOS` swaps only the tree inside
   `VoiceOS` (dictation, notices and dialogs stay): `PhoneTopBar`, Home = `PhoneHome` (a grouped
   list, `describePhoneCard`), each screen a `.ph-screen` that slides by depth (`phone-nav.ts`: one back
@@ -522,8 +522,16 @@ until it restarts.
   redirect's No with no reason denies at once (an empty reason, which `reasonOf` drops). The chat
   API's `/events` sends `session_streamed {id}` for a change that touches only a session's draft or
   stream and `session_changed` for anything else; the tab's cache refetches only that session's
-  keys on the first. The page asks `GET /api/v1/os` for the keys it still
-  needs (all three; the tab shows `MissingKeysCard` until then), opens a session with `POST
+  keys on the first. **Voice is optional** (`shared/voice-keys.ts`, one rule for both sides): `canDictate` = Soniox, `canTalk` = all three;
+  without `canTalk` there is no talk button and the server takes words only inside a dictation (`os/observer.ts`), whose line it closes
+  itself, so no turn asks a provider without a key; without `canDictate` no mic, and `VoiceOffLine` offers the keys once. **Managing
+  sessions** (`manage.ts` pure, `tools/manage-tools.tsx`, `tools/manage-mutations.ts`): a session's details (name, group, activate/deactivate,
+  remove a plain one), a group's, Start a session (the machine first); a request that names its session opens a card that asks before
+  it does anything, or picks between several. **Settings** (`tools/settings-tools.tsx`, `settings/`, `/os/settings`, the gear): phone, voice,
+  what you can say (`say-examples.ts`, each example tied by a test to an action), opening, machines, Discord; keys and pairing links go
+  through `/api/crew` and never enter a pane's data. **"/"** is `SlashMenu` over the shared `web/slash-commands.ts`. **One design at every
+  size** (`web/small-screen.ts`, read live): small = ≤ 600 px wide, or short and touch; side cards then slide up from the bottom. No
+  separate phone version, and never Chat's look. The page asks `GET /api/v1/os` which keys are missing, opens a session with `POST
   /api/v1/os/sessions` and talks to it on `/ws/os/:id`. It draws the page's own stream, ask sheets (with `SayHintsContext`: the words that answer
   them), mode and model chips and attachments, fed by `adapt.ts`. `web/os/workspace/` is what the cards stand on (tools,
   collections, the session's client, microphone and speaker);

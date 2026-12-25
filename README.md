@@ -148,8 +148,8 @@ dictate ([pricing](https://soniox.com/pricing)); everything else works without i
 goes only to Soniox while you dictate, to become text, and the page makes no Anthropic calls of its
 own. The sessions talk to Anthropic through Claude Code like they always do.
 
-The Voice OS tab is optional and needs three keys: the same Soniox one, a Jev one that picks what your
-words do, and an Anthropic one for Claude Haiku. While you use it, your voice goes to Soniox, and what
+Voice OS works without any key: you click and type. Talking to it needs three: the same Soniox one, a
+Jev one that picks what your words do, and an Anthropic one for Claude Haiku. While you talk to it, your voice goes to Soniox, and what
 you say with what its cards show (session labels, task titles, branches) goes to all three, to match
 your words to what is on screen. A finished turn whose session wrote no
 line of its own goes to Anthropic to become news. Leave

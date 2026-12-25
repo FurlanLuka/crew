@@ -1650,7 +1650,7 @@ crew server keys status
 
 #### `crew server keys set`
 
-Read a key from stdin, check it, save it. --json: {saved, path}. The Voice OS tab needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation in Chat needs only soniox. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and the tab says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.
+Read a key from stdin, check it, save it. --json: {saved, path}. Talking to the Voice OS tab needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation, there and in Chat, needs only soniox; clicking and typing need none. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and the tab says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.
 
 ```
 crew server keys set <soniox|jev|anthropic>
@@ -1923,7 +1923,7 @@ crew server discord off
 
 ### `crew server phones`
 
-Phones that open Chat by a link of their own (~/.crew/voiceos/phones.json, which a running Voice OS watches). add makes the link once — only the key's sha256 is kept, so it is never shown again — and ls shows each phone with the device and the time Voice OS last saw it (~/.crew/voiceos/phones-seen.json). rm stops a phone's link at once.
+Phones and tablets that open Voice OS by a link of their own (~/.crew/voiceos/phones.json, which a running Voice OS watches). add makes the link once — only the key's sha256 is kept, so it is never shown again — and ls shows each phone with the device and the time Voice OS last saw it (~/.crew/voiceos/phones-seen.json). rm stops a phone's link at once.
 
 ```
 crew server phones [ls] | add [--name=<name>] | rm <id>
@@ -1956,7 +1956,7 @@ crew server phones ls --json
 
 #### `crew server phones add`
 
-Adds a phone and prints its link, <base>/phone/<key>, the one time it exists. The base is Chat on your tailnet when crew server tailscale serve shares it (HTTPS from anywhere), else the dev proxy when it answers for Voice OS under a name other devices resolve (the same network), else localhost (this machine only). A second line says which.
+Adds a phone and prints its link, <base>/phone/<key>, the one time it exists. The base is crew's page on your tailnet when crew server tailscale serve shares it (HTTPS from anywhere), else the dev proxy when it answers for Voice OS under a name other devices resolve (the same network), else localhost (this machine only). A second line says which.
 
 ```
 crew server phones add [--name=<name>] [--json]
@@ -1976,7 +1976,7 @@ crew server phones add --name="Work phone"
 
 #### `crew server phones rm`
 
-Removes a phone; its link no longer opens Chat. An unknown id lists the ids there are.
+Removes a phone; its link no longer opens Voice OS. An unknown id lists the ids there are.
 
 ```
 crew server phones rm <id>

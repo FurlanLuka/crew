@@ -1017,7 +1017,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:        "set",
-							Description: "Read a key from stdin, check it, save it. --json: {saved, path}. The Voice OS tab needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation in Chat needs only soniox. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and the tab says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.",
+							Description: "Read a key from stdin, check it, save it. --json: {saved, path}. Talking to the Voice OS tab needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation, there and in Chat, needs only soniox; clicking and typing need none. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and the tab says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.",
 							Usage:       "crew server keys set <soniox|jev|anthropic>",
 							Examples:    []string{"pbpaste | crew server keys set soniox"},
 						},
@@ -1171,7 +1171,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "phones",
-					Description:  "Phones that open Chat by a link of their own (~/.crew/voiceos/phones.json, which a running Voice OS watches). add makes the link once — only the key's sha256 is kept, so it is never shown again — and ls shows each phone with the device and the time Voice OS last saw it (~/.crew/voiceos/phones-seen.json). rm stops a phone's link at once.",
+					Description:  "Phones and tablets that open Voice OS by a link of their own (~/.crew/voiceos/phones.json, which a running Voice OS watches). add makes the link once — only the key's sha256 is kept, so it is never shown again — and ls shows each phone with the device and the time Voice OS last saw it (~/.crew/voiceos/phones-seen.json). rm stops a phone's link at once.",
 					Usage:        "crew server phones [ls] | add [--name=<name>] | rm <id>",
 					OutputFormat: "<id>\\t<name>\\t<created>\\t<device|->\\t<last_seen|->",
 					Examples:     []string{"crew server phones add", "crew server phones add --name=\"Work phone\" --json", "crew server phones", "crew server phones rm p3fa9c1"},
@@ -1186,7 +1186,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:         "add",
-							Description:  "Adds a phone and prints its link, <base>/phone/<key>, the one time it exists. The base is Chat on your tailnet when crew server tailscale serve shares it (HTTPS from anywhere), else the dev proxy when it answers for Voice OS under a name other devices resolve (the same network), else localhost (this machine only). A second line says which.",
+							Description:  "Adds a phone and prints its link, <base>/phone/<key>, the one time it exists. The base is crew's page on your tailnet when crew server tailscale serve shares it (HTTPS from anywhere), else the dev proxy when it answers for Voice OS under a name other devices resolve (the same network), else localhost (this machine only). A second line says which.",
 							Usage:        "crew server phones add [--name=<name>] [--json]",
 							OutputFormat: "<link> / <name> (<id>) via <Tailscale|the dev proxy|localhost>: …",
 							Flags: []FlagInfo{
@@ -1200,7 +1200,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:        "rm",
-							Description: "Removes a phone; its link no longer opens Chat. An unknown id lists the ids there are.",
+							Description: "Removes a phone; its link no longer opens Voice OS. An unknown id lists the ids there are.",
 							Usage:       "crew server phones rm <id>",
 							Examples:    []string{"crew server phones rm p3fa9c1"},
 						},

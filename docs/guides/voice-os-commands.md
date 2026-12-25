@@ -10,7 +10,7 @@ in Chat. For the bigger picture, read [the Chat guide](chat.md) and [the Voice O
 
 - [What you type](#what-you-type)
 - [The / menu](#the--menu)
-- [Chat's own / commands](#chats-own--commands)
+- [The page's own / commands](#the-pages-own--commands)
 - [Where each action is](#where-each-action-is)
 - [What you say in the Voice OS tab](#what-you-say-in-the-voice-os-tab)
 
@@ -34,19 +34,19 @@ takes `/` commands there, and other words stay in it with **Open a session to se
 
 ## The / menu
 
-Type `/` at the start of the box, in a session or in Set up's chat, and a menu opens. The session's
+Type `/` at the start of the box, in a session in Chat or Voice OS or in Set up's chat, and a menu opens. The session's
 own commands come first: Claude Code's built-ins that work here, your project and user commands,
-skills and plugin commands, each with its description. The page's own come after them, under **Chat**. Typing
+skills and plugin commands, each with its description. The page's own come after them, under **Chat** or **Voice OS**. Typing
 narrows the list, the arrow keys move, Enter or Tab picks and Esc closes. Picking one of Claude's
 fills it in so you can add to it (`/review the auth change`), and it goes to the session as words.
-One of Chat's own of the same name hides the session's.
+One of the page's own of the same name hides the session's.
 
 `/clear` and `/compact` are Claude's, but they wait for your yes first (**Clear** or **Compact**,
 or **Keep it**).
 
-## Chat's own / commands
+## The page's own / commands
 
-These run on the page and never reach Claude.
+Chat and Voice OS both have these. They run on the page and never reach Claude.
 
 | Command | What it does |
 | --- | --- |
@@ -55,7 +55,7 @@ These run on the page and never reach Claude.
 | `/model <opus\|sonnet\|haiku\|model id>` | Switches the session's model for its next turn, as the model chip does. |
 | `/mode <auto\|plan\|ask\|skip>` | Switches the session's permission mode, as the mode chip does. |
 | `/stop` | Stops the session's turn. The session stays open. |
-| `/debug <what went wrong>` | Saves a debug note with a snapshot of what Chat shows now (`crew server debug-notes` reads it). Works anywhere, with or without a session. |
+| `/debug <what went wrong>` | Saves a debug note with a snapshot of what the page shows now (`crew server debug-notes` reads it). Works anywhere, with or without a session. |
 | `/update` | Installs the latest crew on the main machine, whichever box you type it in, and offers to restart crew's server; it never restarts on its own. Other machines update from the main on their next connect. |
 | `/restart` | Restarts crew's server. |
 
@@ -116,6 +116,11 @@ was picked and how sure it was (a dictated message only by its length).
 | "close task 4", "close the checkout retry task" | Opens the Close tasks card, which asks first: "Close task #4 Checkout retry? Its copy goes to the trash; its branch is kept if unmerged." "yes" closes it, "no" keeps it. |
 | "close all handed-over tasks", "close the done ones", "close all tasks older than yesterday", "delete tasks older than a week", "close them all" | The same card, for every open task the words match in the workstream on screen: by status (handed over, done, not started, needs you, working, all open) and age (made before "yesterday", "a week", "3 days", a date). It asks with the count and the numbers, "Close 5 tasks (#2, #4, #7, #9, #11)?", and "yes" closes each one in turn, then says how many closed and which were refused and why. |
 | "close all done tasks in store-front", "close all handed-over tasks everywhere" | The same, in the workstream you name or in every workstream. |
+| "activate checkout api on studio-mini", "deactivate signals" | Opens a card that asks, "Activate checkout-api on studio-mini?"; "yes" does it. When more than one session has that name it lists them to pick from. |
+| "rename signals to billing", "put signals in work" | The same: it asks, then renames the session or moves it to that group. |
+| "start a session", "start a session called research on studio-mini" | Opens Start a session: the machine first, then an inactive session to activate or a new plain one. |
+| "details of store-front" | From the Sessions list: its name, its group and whether it is active, beside the list. "call it billing" or "deactivate it" then act on that one. |
+| "show the settings", "show the voice keys", "show the code for my phone" | Opens Settings, or one of its cards. Saving a key, making a code and revoking a device are clicks. |
 | "input" | Starts a message in the session's box (see below). |
 
 Delete and close are the same thing for a task: crew keeps no hard delete. Closing trashes the task's

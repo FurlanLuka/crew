@@ -105,7 +105,7 @@ setting a cookie. If you lose the cookie, or want to sign in from another browse
 > [Tailscale](#add-your-phone). Without it, everything but dictation works.
 
 On a phone Chat has a layout of its own, and the phone gets a link of its own that stays
-signed in: see [On your phone](#on-your-phone).
+signed in and opens [Voice OS](voice-os.md), with Chat on its Home: see [On your phone](#on-your-phone).
 
 **The Soniox key.** Without it the mic in the box is greyed out and a notice points at Settings →
 Keys. The key is checked with Soniox before it is saved, and a rejected one is shown in red with
@@ -607,7 +607,7 @@ follows the session: a skill it discovers or a plugin you add shows up without a
 
 Chat's own commands run on the page instead of going to Claude: `/reload-plugins`,
 `/reload-skills`, `/model`, `/mode`, `/stop`, `/debug`, `/update` and `/restart`.
-[Chat and Voice OS commands](voice-os-commands.md#chats-own--commands) says what each does.
+[Chat and Voice OS commands](voice-os-commands.md#the-pages-own--commands) says what each does.
 
 ## Dev servers
 
@@ -667,12 +667,13 @@ off` turns it off.
 
 ## On your phone
 
-I use Chat on my phone as an app on the home screen. It opens full screen, stays signed in,
-and has a layout made for one hand.
+crew is an app on my phone's home screen. It opens full screen and stays signed in. It opens on
+[Voice OS](voice-os.md#on-a-phone-or-tablet); Chat is on Home, with a layout made for one hand.
 
 ### Add your phone
 
-Open **Settings** (the gear at the top right). **Your phone** is the first section. Press **New
+Open **Settings** (the gear at the top right). **Your phone** is the first section; in Voice OS it is
+**Phone and tablet**. Press **New
 code** and it shows a QR code, and beside it where the code leads: through crew's proxy on this
 network, through Tailscale, or only this Mac, which a phone can't reach.
 
@@ -699,18 +700,18 @@ Make a new code after switching, since a code made before still points at the pr
 
 Opened in the browser, the phone's link first shows how to save it. On an iPhone, tap **Share** in
 Safari and choose **Add to Home Screen**. On Android, tap **Install**, or when there's no button
-open the browser's menu and choose **Add to home screen**. **Use it in the browser instead** skips
-this.
+open the browser's menu and choose **Add to home screen**. **Keep using it in Safari** (or **in the
+browser**) skips this.
 
-![The iPhone install guide: Put Chat on your home screen, step 1 Tap Share below, step 2 Choose Add to Home Screen, and Use it in Safari instead](../images/voice-os/phone-install-iphone.png)
+![The iPhone install guide: Save Voice OS to your home screen, tap Share in Safari, choose Add to Home Screen, and Keep using it in Safari](../images/voice-os/phone-install-iphone.png)
 
-![The Android install guide: Install Chat with an Install button, a note to use the menu and Add to home screen when there's no button, and Use it in the browser instead](../images/voice-os/phone-install-android.png)
+![The Android install guide: Save Voice OS to your home screen, with an Install button and Keep using it in the browser](../images/voice-os/phone-install-android.png)
 
 From then on, open it from the home screen.
 
-### The phone layout
+### Chat's phone layout
 
-**Home** lists your workstreams under their projects, one row each, with the groups you made on the
+Tap **Home** (the crew mark), then **Chat**. **Home** in Chat lists your workstreams under their projects, one row each, with the groups you made on the
 desktop first, each under its name in its colour. The one waiting on you comes first, its line in
 blue with what it asks. Each row says how long the session has been working or waiting. **+** and the
 gear are at the top. Tap a session to open it.
@@ -759,9 +760,8 @@ working on its next request, even in the saved app. From a terminal it's
 
 ## The Voice OS tab
 
-Home's third card, **Voice OS**, opens the same sessions in a page you can speak to or click. It
-needs two more keys and sends what you say to the AI services behind them; Chat needs neither and
-works the same whether the tab is set up or not. [The Voice OS guide](voice-os.md)
+Home's third card, **Voice OS**, opens the same sessions in a page you click, type in or talk to. Talking
+to it needs two more keys and sends what you say to the AI services behind them; nothing else does. [The Voice OS guide](voice-os.md)
 covers it.
 
 ## Other machines
