@@ -200,6 +200,9 @@
 	gap: 10px;
 	padding: 10px;
 }
+.os-phone .os-crash {
+	padding: 10px 16px;
+}
 .os-phone .os-list-row .btn.is-row {
 	display: none;
 }

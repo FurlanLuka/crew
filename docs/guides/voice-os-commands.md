@@ -103,6 +103,8 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "dev servers", "show me the dev servers", "open the dev servers" | The session's dev servers open beside the big card. |
 | "show tasks", "what are the tasks" | The workstream's tasks open beside it. |
 | "open tools", "show the tools" | The saved tools open beside it. |
+| "run the review tool" | With the tools open, asks, then runs it as a new task; "run the review tool in the main session" sends it to that session instead. |
+| "delete the review tool" | Asks first, then deletes it. Adding and editing one is typed. |
 | "what needs me" | The Needs you card opens beside it. |
 | "show all the agents", "what agents are running" | Every sub-agent running now, in every session, opens beside it. |
 | "open store-front", "open signals", "open the checkout task" | Opens that session or task in the big card. A workstream's name alone never finds its tasks; "open the first one" picks from a list on screen. |
@@ -119,6 +121,9 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "close task 4", "close the checkout retry task" | Opens the Close tasks card, which asks first: "Close task #4 Checkout retry? Its copy goes to the trash; its branch is kept if unmerged." "yes" closes it, "no" keeps it, and the tasks are back. A task's number is its own (#4), never its place in the list; from All tasks, a number two workstreams share asks which one. |
 | "close all handed-over tasks", "close the done ones", "close all tasks older than yesterday", "delete tasks older than a week", "close them all" | The same card, for every open task the words match in the workstream on screen: by status (handed over, done, not started, needs you, working, all open) and age (made before "yesterday", "a week", "3 days", a date). It asks with the count and the numbers, "Close 5 tasks (#2, #4, #7, #9, #11)?", and "yes" closes each one in turn, then says how many closed and which were refused and why. |
 | "close all done tasks in store-front", "close all handed-over tasks everywhere" | The same, in the workstream you name or in every workstream. |
+| "show closed tasks" | The closed tasks open beside, newest first. "reopen the cart banner task" reopens one; it waits until you start it. |
+| "task details", "what is this task about" | On a task: where it stands, its facts and what it is about, beside it. |
+| "restart it" | On a session whose Claude stopped: starts it again. |
 | "activate checkout api on studio-mini", "deactivate signals" | Opens a card that asks, "Activate checkout-api on studio-mini?"; "yes" does it. When more than one session has that name it lists them to pick from. |
 | "rename signals to billing", "put signals in work" | The same: it asks, then renames the session or moves it to that group. |
 | "start a session", "start a session called research on studio-mini" | Opens Start a session: the machine first, then an inactive session to activate or a new plain one. |

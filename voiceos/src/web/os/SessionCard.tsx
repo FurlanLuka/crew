@@ -11,7 +11,14 @@ import { DenialSheet } from '../components/DenialSheet.js';
 import { SheetLookContext } from '../components/PromptSheet.js';
 import { QueuedText } from '../components/QueueList.js';
 import type { Dispatch } from '../types.js';
-import { canActivate, canStartTask, isServerFailing, isWorking, machineTitle } from './look.js';
+import {
+	canActivate,
+	canHandTask,
+	canStartTask,
+	isServerFailing,
+	isWorking,
+	machineTitle,
+} from './look.js';
 import { OsComposer } from './OsComposer.js';
 import { useOsActions, useOverview, usePane } from './os-context.js';
 import { SessionStreamView } from './SessionStreamView.js';
@@ -27,6 +34,7 @@ import {
 } from './tools/session-tools.js';
 import { useResource } from './use-os.js';
 import { useIsDictatingHere } from './use-dictating.js';
+import { useTurnGuard } from './use-turn-guard.js';
 import { useLiveReport } from './use-live-report.js';
 
 // The sheets the page draws dispatch its Actions: a pane action when there is one (the same request
@@ -114,15 +122,15 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 						Start
 					</button>
 				)}
+				{task && canHandTask(task) && (
+					<button type="button" className="btn" onClick={() => run('hand_task')}>
+						Hand over
+					</button>
+				)}
 				{isOpenTask && (
-					<>
-						<button type="button" className="btn" onClick={() => run('hand_task')}>
-							Hand over
-						</button>
-						<button type="button" className="btn ghost" onClick={() => run('close_task')}>
-							Close task
-						</button>
-					</>
+					<button type="button" className="btn ghost" onClick={() => run('close_task')}>
+						Close task
+					</button>
 				)}
 				{isWorking(session) && (
 					<button type="button" className="btn ghost os-stop" onClick={() => run('interrupt')}>
@@ -142,6 +150,11 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 								Dev servers
 							</SideButton>
 						)}
+						{task && (
+							<SideButton tool={TOOL.taskDetails} actionId="task_details">
+								Details
+							</SideButton>
+						)}
 						<SideButton tool={TOOL.workstreamTasks} actionId="tasks">
 							Tasks <span className="c-dim">{data.openTasks}</span>
 						</SideButton>
@@ -151,6 +164,30 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 					</div>
 				)}
 			</div>
+		</div>
+	);
+};
+
+// Its Claude stopped by itself: why, and the way back. The words waiting for it go with its start.
+const CrashLine = ({ crash }: { crash: string }) => {
+	const { run } = usePane();
+	const guard = useTurnGuard();
+
+	return (
+		<div className="os-crash" role="alert">
+			<span className="dot needs" />
+			<span className="os-grow">
+				<b>Claude stopped</b>
+				<small>{crash} · nothing you said was lost</small>
+			</span>
+			<button
+				type="button"
+				className="btn sm"
+				disabled={guard.isHeld('restart')}
+				onClick={() => guard.hold('restart', () => run('restart'))}
+			>
+				Restart
+			</button>
 		</div>
 	);
 };
@@ -236,7 +273,8 @@ export const SessionCard = ({
 					its queue until it is back.
 				</div>
 			)}
-			<SessionStreamView session={data.session} />
+			{data.crash !== null && <CrashLine crash={data.crash} />}
+			<SessionStreamView session={data.session} task={data.task} />
 			<div className="os-dock">
 				<Dock session={data.session} dispatch={dispatch} />
 				<TurnCaption />

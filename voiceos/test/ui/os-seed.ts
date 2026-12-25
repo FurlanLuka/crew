@@ -148,6 +148,13 @@ export const seedVoiceOs = (store: Store): void => {
 							// Opened by the line that says so: its card shows there in the stream.
 							created: new Date(OPENED_TASK_LINE.at).toISOString(),
 						}),
+						task(1, 'Old cart banner', {
+							status: 'done',
+							body: 'Take the banner off the cart page.',
+							summary: 'removed, with its styles',
+							rounds: { count: 2 },
+							closed: '2026-12-03T10:00:00Z',
+						}),
 					],
 				},
 				{

@@ -11,6 +11,8 @@ export const TOOL = {
 	devServers: 'dev-servers',
 	serverLogs: 'server-logs',
 	workstreamTasks: 'workstream-tasks',
+	closedTasks: 'closed-tasks',
+	taskDetails: 'task-details',
 	tools: 'tools',
 	runs: 'runs',
 	closeTasks: 'close-tasks',

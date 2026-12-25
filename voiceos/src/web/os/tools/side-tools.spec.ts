@@ -25,7 +25,13 @@ import {
 	toSessionPaneData,
 	viewOf,
 } from './session-tools.js';
-import { devServers, describeServers, runsView, serversActions, toolsView } from './side-tools.js';
+import {
+	devServers,
+	describeServers,
+	runsView,
+	serversActions,
+	toolsActions,
+} from './side-tools.js';
 import {
 	byId,
 	click,
@@ -77,13 +83,40 @@ describe('the dev servers view', () => {
 });
 
 describe('the tools view', () => {
-	it('a saved tool’s Run asks for a yes first: it starts a task', () => {
-		const [run] = toolsView.actions({
-			data: { tools: [{ id: 'seed', name: 'Seed demo data', prompt: 'Seed it.' }] },
-			fields: { workstream: 'store-front/main' },
-			self: toolsView,
-		} as never);
+	const actions = toolsActions(
+		{
+			label: 'store-front',
+			tools: [{ id: 'seed', name: 'Seed demo data', prompt: 'Seed it.' }],
+		},
+		'store-front/main',
+	);
 
-		expect(run && run.confirm).toBe('Run Seed demo data? It starts as its own task.');
+	it('a run says where it goes and asks for a yes first; so does a delete', () => {
+		expect(ids(actions)).toEqual(['run:seed', 'run_main:seed', 'remove:seed']);
+		expect(actions.map((each) => (each ? each.confirm : undefined))).toEqual([
+			'Run Seed demo data? It starts as its own task.',
+			"Send Seed demo data to store-front's main session?",
+			"Delete Seed demo data? It can't be undone.",
+		]);
+	});
+
+	it('as a task, in the main session (queued when it cannot take it now), deleted → its requests', async () => {
+		const path = '/tools/seed/run';
+		const workstream = 'store-front/main';
+		const asTask = await click(byId(actions, 'run:seed'));
+
+		expect(asTask.acts).toEqual([{ method: 'POST', path, body: { workstream, where: 'task' } }]);
+
+		const inMain = await click(byId(actions, 'run_main:seed'), {
+			answer: { ok: true, isQueued: true },
+		});
+
+		expect(inMain.acts).toEqual([{ method: 'POST', path, body: { workstream, where: 'main' } }]);
+		expect(inMain.result).toMatchObject({
+			speech: 'Queued Seed demo data: it goes to store-front once it can take it.',
+		});
+		expect((await click(byId(actions, 'remove:seed'))).acts).toEqual([
+			{ method: 'DELETE', path: '/tools/seed' },
+		]);
 	});
 });

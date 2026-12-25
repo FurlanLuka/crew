@@ -37,6 +37,7 @@ import { agentsAction } from './agents-tools.js';
 import { openByRefActions, openRef } from './session-tools.js';
 import { groupDetails, sessionDetails, startAction } from './manage-tools.js';
 import { closeTasksAction } from './task-tools.js';
+import { closedTasksAction } from './task-views.js';
 
 export interface ListPaneData {
 	groups: ListGroup[];
@@ -168,7 +169,7 @@ const listTool = (view: ListView) =>
 		rows: listRows,
 		actions: ({ data }) => [
 			...rowActions(data),
-			...(view.tool === TOOL.allTasks ? [closeTasksAction(null)] : []),
+			...(view.tool === TOOL.allTasks ? [closeTasksAction(null), closedTasksAction(null)] : []),
 			needsAction(),
 			agentsAction(),
 			...openByRefActions(),

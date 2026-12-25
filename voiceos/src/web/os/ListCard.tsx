@@ -152,6 +152,13 @@ export const ListCard = ({
 						))}
 					</section>
 				))}
+				{!isSessions && (
+					<div className="os-list-end">
+						<button type="button" className="os-list-more" onClick={() => run('closed_tasks')}>
+							Show closed tasks
+						</button>
+					</div>
+				)}
 				{isSessions && (
 					<div className="os-list-end">
 						<SessionsToggle data={data} run={run} />

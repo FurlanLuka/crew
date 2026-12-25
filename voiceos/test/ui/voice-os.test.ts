@@ -317,6 +317,27 @@ describe('the big card', () => {
 		await context.close();
 	});
 
+	it('a crashed session says why, in its card and in Needs you, and Restart starts it again', async () => {
+		h.server.store.dispatch({
+			type: 'worker_exited',
+			ref: API,
+			error: 'claude exited with code 1',
+		});
+
+		const { context, page } = await open(`/os/session/${API}`);
+		const crash = bigCard(page).getByRole('alert');
+
+		await crash.getByText('claude exited with code 1').waitFor({ timeout: 5000 });
+		await page.getByRole('button', { name: /need you/ }).click();
+		await sideCard(page, 'Needs you')
+			.getByText('Claude stopped: claude exited with code 1')
+			.waitFor({ timeout: 5000 });
+		await crash.getByRole('button', { name: 'Restart' }).click();
+		await waitUntil(() => h.server.effects.includes('worker_start'));
+		await crash.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
 	it('Show earlier reads the page before, and keeps it as new lines arrive', async () => {
 		for (let index = 0; index < 70; index++) {
 			h.server.store.dispatch({ type: 'session_notice', ref: API, text: `older line ${index}` });
@@ -537,7 +558,7 @@ describe('side cards', () => {
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
 		const run = sideCard(page, 'Tools')
 			.locator('.os-item', { hasText: 'Seed demo data' })
-			.getByRole('button', { name: 'Run' });
+			.getByRole('button', { name: 'Run as a task' });
 
 		await run.waitFor({ timeout: 5000 });
 		const before = tasksStarted();
@@ -556,7 +577,7 @@ describe('side cards', () => {
 		await page.waitForFunction(
 			() =>
 				[...document.querySelectorAll<HTMLButtonElement>('.os-side button')].some(
-					(button) => button.textContent === 'Run' && !button.disabled,
+					(button) => button.textContent === 'Run as a task' && !button.disabled,
 				),
 			undefined,
 			{ timeout: 5500 },
@@ -571,6 +592,87 @@ describe('side cards', () => {
 		await context.close();
 	});
 
+	it("a tool: saved, run in the main session, deleted after a yes; a refused name keeps the form's words", async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const requests: string[] = [];
+
+		page.on('request', (request) => {
+			const { pathname } = new URL(request.url());
+
+			if (pathname.startsWith('/api/v1/tools') && request.method() !== 'GET') {
+				requests.push(`${request.method()} ${pathname} ${request.postData() ?? ''}`.trim());
+			}
+		});
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
+		const tools = sideCard(page, 'Tools');
+		const seed = tools.locator('.os-item', { hasText: 'Seed demo data' });
+		const confirm = page.getByRole('alertdialog', { name: 'Confirm' });
+
+		await tools.getByRole('button', { name: 'New tool' }).click();
+		await tools.getByLabel('Name').fill('seed demo data');
+		await tools.getByLabel('What it says to Claude').fill('Run the review.');
+		await tools.getByRole('button', { name: 'Save tool' }).click();
+		await page.locator('.os-toast', { hasText: 'already called' }).waitFor({ timeout: 5000 });
+		expect(await tools.getByLabel('What it says to Claude').inputValue()).toBe('Run the review.');
+
+		await tools.getByLabel('Name').fill('Review');
+		await tools.getByRole('button', { name: 'Save tool' }).click();
+		await tools.getByRole('button', { name: 'New tool' }).waitFor({ timeout: 5000 });
+
+		await seed.getByRole('button', { name: 'Run in the main session' }).click();
+		await confirm.getByText("Send Seed demo data to store-front/main's main session?").waitFor();
+		await confirm.getByRole('button', { name: 'Yes' }).click();
+		await waitUntil(() => requests.some((each) => each.includes('"where":"main"')));
+
+		await seed.getByRole('button', { name: 'Delete' }).click();
+		await confirm.getByText(/Delete Seed demo data\?/).waitFor({ timeout: 5000 });
+		await confirm.getByRole('button', { name: 'Yes' }).click();
+		await waitUntil(() => requests.some((each) => each.startsWith('DELETE ')));
+		await context.close();
+	});
+
+	it("a task's details: what it is about and its facts; a closed one is found and reopened", async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tasks' }).click();
+		await sideCard(page, 'Tasks').getByRole('button', { name: 'Show closed' }).click();
+		const closed = sideCard(page, 'Closed tasks');
+
+		await closed.getByRole('button', { name: /^Old cart banner/ }).click();
+		const details = sideCard(page, 'Task details');
+
+		await details.getByText('Take the banner off the cart page.').waitFor({ timeout: 5000 });
+		await details.getByText('2 runs').waitFor({ timeout: 5000 });
+		const before = h.server.effects.filter((effect) => effect === 'crew_task').length;
+
+		await details.getByRole('button', { name: 'Reopen' }).click();
+		await waitUntil(
+			() => h.server.effects.filter((effect) => effect === 'crew_task').length > before,
+		);
+		await page.locator('.os-toast', { hasText: 'Reopened Old cart banner' }).waitFor();
+		await context.close();
+	});
+
+	it("this Mac's usage in the bar; a machine notice stays until its ✕", async () => {
+		h.server.store.dispatch({
+			type: 'limits',
+			limits: { fiveHour: 12, sevenDay: 40, resetsAt: null },
+		});
+		h.server.store.dispatch({ type: 'machine_notice', text: 'Stopped 2 sessions on studio-mini.' });
+
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const notice = page.getByRole('alert').filter({ hasText: 'Stopped 2 sessions' });
+
+		await page.getByText('week 40% · 5h 12%').waitFor({ timeout: 5000 });
+		await notice.waitFor({ timeout: 5000 });
+		await notice.getByRole('button', { name: 'Dismiss' }).click();
+		await notice.waitFor({ state: 'detached', timeout: 5000 });
+		expect(h.server.store.state.machineNotice).toBeNull();
+		await context.close();
+	});
+
 	it('a tool runs as a task; Needs you opens beside, its button closes it, and a row opens its session', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
@@ -581,7 +683,7 @@ describe('side cards', () => {
 		await tools.getByText('Seed demo data').waitFor({ timeout: 5000 });
 		await tools
 			.locator('.os-item', { hasText: 'Seed demo data' })
-			.getByRole('button', { name: 'Run' })
+			.getByRole('button', { name: 'Run as a task' })
 			.click();
 		await page
 			.getByRole('alertdialog', { name: 'Confirm' })
@@ -592,7 +694,7 @@ describe('side cards', () => {
 		await page.locator('.os-toast', { hasText: 'started as a task' }).waitFor({ timeout: 5000 });
 		await page.waitForFunction(() =>
 			[...document.querySelectorAll<HTMLButtonElement>('.os-side button')].some(
-				(button) => button.textContent === 'Run' && !button.disabled,
+				(button) => button.textContent === 'Run as a task' && !button.disabled,
 			),
 		);
 

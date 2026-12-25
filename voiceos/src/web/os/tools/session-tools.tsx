@@ -9,7 +9,9 @@ import { baseRef, isTaskRef } from '../../../shared/machine-ref.js';
 import {
 	ASK_KIND_WORDS,
 	canActivate,
+	canHandTask,
 	canStartTask,
+	crashOf,
 	isWorking,
 	describeSessionSub,
 	isOffline,
@@ -28,6 +30,7 @@ import {
 	decideDenial,
 	decideQueued,
 	interruptSession,
+	restartSession,
 	sendWords,
 	taskVerb,
 } from './mutations.js';
@@ -38,6 +41,7 @@ import { MODE_LABELS } from '../../../shared/modes.js';
 import { agentsAction } from './agents-tools.js';
 import { needsAction } from './list-tools.js';
 import { closeTasksAction, newTaskAction } from './task-tools.js';
+import { closedTasksAction, taskDetailsAction } from './task-views.js';
 import { loadOverview } from './overview.js';
 import { devServers, runsView, toolsView, workstreamTasks } from './side-tools.js';
 
@@ -51,6 +55,8 @@ export interface SessionPaneData {
 	tone: Tone;
 	isOffline: boolean;
 	openTasks: number;
+	// Why its Claude stopped by itself, while it should run.
+	crash: string | null;
 }
 
 export const sessionFields = z.object({ ref: z.string().min(1) });
@@ -84,6 +90,7 @@ export const toSessionPaneData = (session: ApiSession, overview: Overview): Sess
 		isOffline: offline,
 		openTasks: overview.tasks.filter((each) => each.workstream === baseRef(ref) && !each.isClosed)
 			.length,
+		crash: offline ? null : crashOf(session),
 	};
 };
 
@@ -146,6 +153,7 @@ export const describeSession = (data: SessionPaneData) => {
 			kind: session.kind,
 			isActive: session.isActive,
 			isOffline: data.isOffline,
+			hasCrashed: data.crash !== null,
 			waitingOn: session.asks.map((each) => ASK_KIND_WORDS[each.kind]),
 			blockedCalls: session.denials.length,
 			queuedWords: session.queue.length,
@@ -210,6 +218,8 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			!data.workstream?.isChat &&
 			newTaskAction(workstream, data.parent?.label ?? data.session.label),
 		cards && !data.workstream?.isChat && closeTasksAction(workstream),
+		cards && !data.workstream?.isChat && closedTasksAction(workstream),
+		task !== null && taskDetailsAction(ref),
 		cards &&
 			action('tools', 'Show the saved tools', toolsView.with({ workstream }), {
 				placement: 'beside',
@@ -282,6 +292,10 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			action('interrupt', 'Stop the session', interruptSession.with({ ref, label }), {
 				hint: 'ends its turn: “stop it”, “stop”, “interrupt it”',
 			}),
+		data.crash !== null &&
+			action('restart', 'Restart Claude', restartSession.with({ ref, label }), {
+				hint: 'its Claude stopped by itself: “restart it”, “start it again”',
+			}),
 		canActivate(session) &&
 			action('activate', 'Activate this session', activateSession.with({ ref, label }), {
 				hint: ONLY_ASKED('activate it'),
@@ -291,7 +305,8 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			action('start_task', 'Start this task', taskVerb.with({ ref, title: label, verb: 'start' }), {
 				hint: ONLY_ASKED('start it'),
 			}),
-		isOpenTask &&
+		task !== null &&
+			canHandTask(task) &&
 			action(
 				'hand_task',
 				'Hand this task over to the main session',

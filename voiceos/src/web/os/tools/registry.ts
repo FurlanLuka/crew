@@ -25,6 +25,7 @@ import {
 import { MUTATIONS } from './mutations.js';
 import { settings, SETTINGS_ROOTS, settingsRoots, settingsSection } from './settings-tools.js';
 import { closeTasksView, NAMED_CLOSE_PARAMS, TASK_MUTATIONS, newTaskRoot } from './task-tools.js';
+import { closedTasks, taskDetails } from './task-views.js';
 import { sessionView, taskView, viewOf } from './session-tools.js';
 import { devServers, runsView, serverLogs, toolsView, workstreamTasks } from './side-tools.js';
 
@@ -42,6 +43,8 @@ export const TOOLS = [
 	toolsView,
 	runsView,
 	closeTasksView,
+	closedTasks,
+	taskDetails,
 	sessionDetails,
 	groupDetails,
 	startSession,

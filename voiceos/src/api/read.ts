@@ -36,6 +36,7 @@ import type {
 	ApiSessionRuns,
 	ApiSessionSummary,
 	ApiStreamItem,
+	ApiStatus,
 	ApiTask,
 	ApiTool,
 	ApiWorkstream,
@@ -432,6 +433,11 @@ export const listWorkstreams = (state: State): ApiWorkstream[] =>
 
 export const listTools = (state: State): ApiTool[] =>
 	state.tools.map(({ id, name, prompt }) => ({ id, name, prompt }));
+
+export const readStatus = (state: State): ApiStatus => ({
+	usage: state.limits,
+	notice: state.machineNotice,
+});
 
 export const listMachines = (state: State): ApiMachine[] =>
 	Object.values(state.machines).map(({ id, name, host, status, detail }) => ({

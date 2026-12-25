@@ -12,6 +12,7 @@ import {
 	taskBodySchema,
 	taskTitleSchema,
 	textSchema,
+	toolNameSchema,
 } from '../shared/fields.js';
 import { MAX_GROUP_NAME_LENGTH } from '../shared/groups.js';
 import {
@@ -45,6 +46,8 @@ export const API_ERROR_CODES = [
 	'ATTACHMENT_NOT_FOUND',
 	'TASK_NOT_FOUND',
 	'TASK_CLOSED',
+	// A reopen of a task that is not closed.
+	'TASK_OPEN',
 	'TOOL_NOT_FOUND',
 	'SERVER_NOT_FOUND',
 	'NAME_TAKEN',
@@ -55,6 +58,8 @@ export const API_ERROR_CODES = [
 	// A mode for a session whose mode never changes (a setup session stays in Auto).
 	'MODE_FIXED',
 	'GROUP_NOT_FOUND',
+	// A notice to dismiss that is not the one shown any more.
+	'NOTICE_CHANGED',
 	// Only an active session goes in a group.
 	'NOT_ACTIVE',
 	'CREW_FAILED',
@@ -498,6 +503,19 @@ export type ApiDevLogs = z.infer<typeof devLogsSchema>;
 // GET /sessions, /workstreams, /tasks, /tools, /asks, /denials, /machines: each wraps its list in one key.
 export const sessionListSchema = z.object({ sessions: z.array(sessionSummarySchema) });
 export const workstreamListSchema = z.object({ workstreams: z.array(workstreamSchema) });
+// What concerns every session: this Mac's Claude usage in percent (null: not read yet), and what the
+// last change to the machines could not do, until dismissed.
+export const statusSchema = z.object({
+	usage: z.object({
+		fiveHour: z.number().nullable(),
+		sevenDay: z.number().nullable(),
+		resetsAt: z.number().nullable(),
+	}),
+	notice: z.string().nullable(),
+});
+
+export type ApiStatus = z.infer<typeof statusSchema>;
+
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
 export const toolListSchema = z.object({ tools: z.array(toolSchema) });
 export const askListSchema = z.object({ asks: z.array(askSchema) });
@@ -609,7 +627,18 @@ export const taskCreateBodySchema = z.object({
 	forkMain: z.literal(true).optional(),
 });
 
-export const toolRunBodySchema = z.object({ workstream: refSchema });
+// where: a new task unless it says the main session.
+export const toolRunBodySchema = z.object({
+	workstream: refSchema,
+	where: z.enum(['main', 'task']).default('task'),
+});
+
+// A tool added, or one's name and prompt replaced.
+export const toolBodySchema = z.object({ name: toolNameSchema, prompt: taskBodySchema });
+
+export type ToolBody = z.infer<typeof toolBodySchema>;
+
+export const noticeDismissBodySchema = z.object({ notice: z.string().min(1).max(MAX_TEXT_CHARS) });
 
 // --- Events (GET /events, text/event-stream) ---
 
@@ -632,6 +661,8 @@ export const apiEventSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('machine_changed'), id: z.string() }),
 	// A group made, renamed, recoloured or gone, a member in or out, or the active order moved.
 	z.object({ type: z.literal('groups_changed') }),
+	// The usage or the notice (GET /status).
+	z.object({ type: z.literal('status_changed') }),
 ]);
 
 export type ApiEvent = z.infer<typeof apiEventSchema>;

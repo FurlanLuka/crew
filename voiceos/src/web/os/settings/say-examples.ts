@@ -63,6 +63,26 @@ export const SAY_GROUPS: SayGroup[] = [
 		],
 	},
 	{
+		head: 'Tasks',
+		examples: [
+			{
+				says: 'new task: fix the cart totals',
+				does: 'Asks first, then adds it',
+				action: onSession('new_task'),
+			},
+			{
+				says: 'close task 4',
+				does: 'Asks first, then closes it',
+				action: onSession('close_tasks'),
+			},
+			{
+				says: 'show closed tasks',
+				does: 'Lists them, to reopen one',
+				action: onSession('closed_tasks'),
+			},
+		],
+	},
+	{
 		head: 'When you talk to someone else',
 		examples: [
 			{

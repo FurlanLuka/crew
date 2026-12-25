@@ -112,6 +112,42 @@
 	border-bottom: 1px solid var(--sep);
 }
 
+.os-notice {
+	padding: 6px 16px 6px 26px;
+}
+.os-notice .btn {
+	color: inherit;
+}
+.os-usage {
+	font-size: 12px;
+	color: var(--label-3);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+/* Its Claude stopped by itself: a failure, so the failure colour. */
+.os-crash {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 22px;
+	background: var(--crit-fill);
+	color: var(--crit-text);
+	border-bottom: 1px solid var(--sep);
+}
+.os-crash b,
+.os-crash small {
+	display: block;
+}
+.os-crash b {
+	font-size: 13.5px;
+	font-weight: 600;
+}
+.os-crash small {
+	font-size: 12.5px;
+	overflow-wrap: anywhere;
+}
+
 .os-body {
 	flex: 1;
 	min-height: 0;
@@ -855,7 +891,8 @@
 .os-side-body .os-lbl {
 	padding: 6px 4px 0;
 }
-.os-side-body .os-field .os-lbl {
+.os-side-body .os-field .os-lbl,
+.os-side-body .os-item > .os-lbl {
 	padding: 0;
 }
 .os-choices .os-row-btn {
@@ -892,6 +929,36 @@
 	color: var(--label);
 	font: 13.5px / 1.45 var(--sys);
 	resize: vertical;
+}
+.os-facts {
+	margin: 0;
+}
+.os-facts > div {
+	display: flex;
+	gap: 12px;
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+.os-facts dt {
+	flex: none;
+	width: 84px;
+	color: var(--label-3);
+}
+.os-facts dd {
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+/* What the developer wrote, lines and all. */
+.os-item .os-body-text,
+.os-empty-stream .os-body-text {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.os-empty-stream .os-lbl {
+	display: block;
+	padding: 0 0 8px;
 }
 .os-check {
 	display: flex;

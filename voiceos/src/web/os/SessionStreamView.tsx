@@ -62,9 +62,11 @@ const TaskCard = ({ task, onOpen }: { task: ApiTask; onOpen: () => void }) => (
 
 interface SessionStreamViewProps {
 	session: ApiSession;
+	// A task's record: until it runs, its card shows what it is about.
+	task: ApiTask | null;
 }
 
-export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
+export const SessionStreamView = ({ session, task }: SessionStreamViewProps) => {
 	const client = useOsClient();
 	const { run } = usePane();
 	const isDictating = useIsDictatingHere();
@@ -202,7 +204,16 @@ export const SessionStreamView = ({ session }: SessionStreamViewProps) => {
 				}
 			>
 				{newest.length === 0 && !session.draft && (
-					<div className="os-empty-stream c-dim">Nothing said here yet. Write below to start.</div>
+					<div className="os-empty-stream c-dim">
+						{task?.body ? (
+							<>
+								<span className="os-lbl">What it is about</span>
+								<p className="os-body-text">{task.body}</p>
+							</>
+						) : (
+							'Nothing said here yet. Write below to start.'
+						)}
+					</div>
 				)}
 			</SessionStream>
 		</>

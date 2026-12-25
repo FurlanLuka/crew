@@ -498,13 +498,14 @@ until it restarts.
   `event-stream.ts`); the page's cookie or the token/phone key as a bearer (`http.ts`); zod shapes
   in `schema.ts`, field shapes shared with `validate.ts` in `shared/fields.ts`. Beyond the page's
   own actions it serves `GET /sessions/:ref/runs` (sub-agent transcripts, other sessions' asks of
-  it), `GET /denials`, `POST /denials/:id/dismiss` (leave a blocked call blocked) and `DELETE
-  /sessions/:ref/attachments/:id` (take back a waiting file); files are added through the page's
+  it), `GET /denials`, `POST /denials/:id/dismiss` (leave a blocked call blocked), `DELETE
+  /sessions/:ref/attachments/:id` (take back a waiting file), `POST /tasks/:ref/reopen`, tools added, edited, deleted and run
+  `where: main | task`, and `GET /status` (usage and the machine notice, `status_changed`; a dismissal names the notice's words); files are added through the page's
   `POST /api/attach`.
   **The Voice OS tab** (`voiceos/src/web/os/`, route `/os…`): Home's third tab, a
   workspace of cards in its own layout — the group in play is the big card (main pane: a session,
   a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
-  server's log, tasks, tools, Needs you, sub-agents); parked groups are the rail's entries
+  server's log, tasks, a task's details, closed tasks, tools, Needs you, sub-agents); parked groups are the rail's entries
   (`HistoryRail`: three text lines each, no picture — title with its dot, state in its tone, then
   `subLineOf` in grey: the first ask, a blocked call, else `latestLine`, the last narration; a list
   its top row; each line one line with an ellipsis and its text in `title`; on a phone the same as
@@ -545,6 +546,10 @@ until it restarts.
   after "open signals" go to signals, and a message leaves no undo step; Omnio's own wording of one is
   never sent. A view's `observed` lines (a task's summary, the developer's last message, the last spoken
   lines) go to Omnio alone (`observedScreenOf`), never to Jev or Haiku.
+  **Actions that must be asked for** (`ActionSpec`): `said` lists phrases of which one must be heard before Jev is offered the action (`rules/asked-for.ts`;
+  adding a task, so words for the session never make one), and such an action never runs on the voice model's own wording; a text param's `question` is asked
+  when its value is missing, and the next heard words are the value; `reply: 'yes' | 'no'` lets a bare yes or no reach a card that was just opened by voice.
+  A stopped Claude (`crashOf`, `look.ts`) shows its reason with Restart and a Needs you row; a tool's add and edit are typed only.
   "Stop listening" said alone (`rules/listening.ts`) pauses the session (`view.isPaused`, `setPaused`, set by the
   relay as the words land): what is said is dropped unshown until "listen", a dictation opened by click excepted.
   The box's mic, or the start word "dictation" said alone or leading ("dictation, run the tests" opens

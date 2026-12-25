@@ -117,6 +117,7 @@ describe('the session view', () => {
 			'tasks',
 			'new_task',
 			'close_tasks',
+			'closed_tasks',
 			'tools',
 			'needs',
 			'agents',
@@ -252,6 +253,28 @@ describe('the session view', () => {
 		});
 	});
 
+	it('its Claude stopped by itself → restart, the way that kind starts; out of reach or idle → none', async () => {
+		const crashed = { status: 'stopped', error: 'exit code 1' } as const;
+		const data = toSessionPaneData({ ...main, ...crashed }, overview());
+		const inTask = session({
+			ref: 'store-front/main#1',
+			kind: 'task',
+			isActive: false,
+			workstream: 'store-front/main',
+			...crashed,
+		});
+		const restartPath = async (pane: ReturnType<typeof toSessionPaneData>) =>
+			(await click(byId(sessionActions(pane), 'restart'))).acts.map((each) => each.path);
+
+		expect(data).toMatchObject({ crash: 'exit code 1', tone: 'needs' });
+		expect(await restartPath(data)).toEqual(['/sessions/store-front%2Fmain/activate']);
+		expect(await restartPath(toSessionPaneData(inTask, overview()))).toEqual([
+			'/tasks/store-front%2Fmain%231/start',
+		]);
+		expect(toSessionPaneData({ ...main, ...crashed, machine: 'vm1' }, overview()).crash).toBeNull();
+		expect(ids(sessionActions(toSessionPaneData(main, overview())))).not.toContain('restart');
+	});
+
 	it('an inactive workstream → activate; a plain session → no dev servers', () => {
 		const chat = session({
 			ref: 'chat/notes',
@@ -335,7 +358,7 @@ describe('the session pane’s actions, run', () => {
 
 	it('handing a task over asks for a yes first', () => {
 		const taskData = toSessionPaneData(
-			session({ ref: 'store-front/main#1', kind: 'task', workstream: 'store-front/main' }),
+			session({ ref: 'store-front/main#2', kind: 'task', workstream: 'store-front/main' }),
 			overview(),
 		);
 

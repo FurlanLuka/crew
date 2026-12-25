@@ -14,10 +14,11 @@ import { TasksCard } from '../TasksCard.js';
 import { ToolsCard } from '../ToolsCard.js';
 import type { OsClient } from '../client.js';
 import { defineCollection, defineTool } from './kit.js';
-import { fixServer, runSavedTool, serversLifecycle } from './mutations.js';
+import { fixServer, removeSavedTool, runSavedTool, serversLifecycle } from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { openRef } from './session-tools.js';
 import { closeTasksAction, newTaskAction } from './task-tools.js';
+import { closedTasksAction } from './task-views.js';
 
 const workstreamFields = z.object({ workstream: z.string().min(1) });
 
@@ -232,25 +233,67 @@ export const workstreamTasks = defineCollection({
 	actions: ({ data, fields }) => [
 		newTaskAction(fields.workstream, data.label),
 		closeTasksAction(fields.workstream),
+		closedTasksAction(fields.workstream),
 	],
 	component: TasksCard,
 });
 
 export interface ToolsPaneData {
+	// The workstream they run in.
+	label: string;
 	tools: ApiTool[];
 }
+
+export const toolsActions = ({ label, tools }: ToolsPaneData, workstream: string): MaybeAction[] =>
+	tools.flatMap((tool) => {
+		const runIn = (where: 'main' | 'task') =>
+			runSavedTool.with({ toolId: tool.id, name: tool.name, workstream, label, where });
+
+		return [
+			action(`run:${tool.id}`, `Run the ${tool.name} tool as a task`, runIn('task'), {
+				confirm: `Run ${tool.name}? It starts as its own task.`,
+				hint: 'in a new task; also when nothing says where',
+			}),
+			action(
+				`run_main:${tool.id}`,
+				`Run the ${tool.name} tool in the main session`,
+				runIn('main'),
+				{
+					confirm: `Send ${tool.name} to ${label}'s main session?`,
+					suggest: false,
+					hint: 'only when “here”, “in this session” or “in the main session” is said',
+				},
+			),
+			action(
+				`remove:${tool.id}`,
+				`Delete the ${tool.name} tool`,
+				removeSavedTool.with({ toolId: tool.id, name: tool.name }),
+				{
+					confirm: `Delete ${tool.name}? It can't be undone.`,
+					destructive: true,
+					suggest: false,
+					hint: 'only when asked to delete or remove the tool',
+				},
+			),
+		];
+	});
 
 export const toolsView = defineTool({
 	name: TOOL.tools,
 	fields: workstreamFields,
 	...SIDE,
-	load: async ({ api }): Promise<ToolsPaneData> => ({
-		tools: (await api.load({ kind: 'tools' })).tools,
-	}),
+	load: async ({ fields, api }): Promise<ToolsPaneData> => {
+		const [label, { tools }] = await Promise.all([
+			labelOf(api, fields.workstream),
+			api.load({ kind: 'tools' }),
+		]);
+
+		return { label, tools };
+	},
 	describe: ({ data }) => ({
 		title: 'Tools',
 		spokenTitle: 'the saved tools',
-		subtitle: 'Each run starts as its own task',
+		subtitle: `Saved prompts · they run in ${data.label}`,
 		speech:
 			data.tools.length === 0
 				? 'No saved tools yet.'
@@ -262,15 +305,7 @@ export const toolsView = defineTool({
 			spoken: tool.name,
 		})),
 	}),
-	actions: ({ data, fields }) =>
-		data.tools.map((tool) =>
-			action(
-				`run:${tool.id}`,
-				`Run the ${tool.name} tool`,
-				runSavedTool.with({ toolId: tool.id, name: tool.name, workstream: fields.workstream }),
-				{ confirm: `Run ${tool.name}? It starts as its own task.` },
-			),
-		),
+	actions: ({ data, fields }) => toolsActions(data, fields.workstream),
 	component: ToolsCard,
 });
 

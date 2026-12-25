@@ -6,6 +6,8 @@ import { TOOL } from '../../../shared/os-tools.js';
 import { SETUP_PATH } from '../nav.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
 import { OsRow } from '../OsRow.js';
+import { describeUsage } from '../status.js';
+import { useResource } from '../use-os.js';
 import { VoiceBar } from '../VoiceBar.js';
 import {
 	describeMachines,
@@ -27,6 +29,7 @@ export const SettingsCard = () => {
 	const discord = useDiscord();
 	const phoneCount = usePhoneCount();
 	const opening = useOpening();
+	const usage = describeUsage(useResource({ kind: 'status' })?.data?.usage);
 
 	const looks: Record<SectionId, RowLook> = {
 		phone: describePhones(phoneCount),
@@ -75,6 +78,11 @@ export const SettingsCard = () => {
 						})}
 					</section>
 				))}
+				{usage && (
+					<p className="os-foot-note c-dim">
+						{machines.length > 0 ? "This Mac's Claude usage" : 'Claude usage'}: {usage}
+					</p>
+				)}
 			</div>
 			<VoiceBar hint={`Say “${isPhoneKey ? 'what can I say' : 'show the code for my phone'}”`} />
 		</section>

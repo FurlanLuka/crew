@@ -12,7 +12,7 @@ import { startGateway, type Gateway } from '../gateway/server.js';
 import type { Phone } from '../gateway/phones.js';
 import { routeEffect } from '../remote/mapping.js';
 import type { Input, PendingAsk } from '../shared/protocol.js';
-import type { TaskInfo } from '../shared/tasks.js';
+import { TASK_LIMITS, type TaskInfo } from '../shared/tasks.js';
 import type { Effect } from '../state/reducer.js';
 import { Store } from '../state/store.js';
 import { createFakeCrew } from '../../test/support/fake-crew.js';
@@ -28,6 +28,7 @@ import {
 	sessionListSchema,
 	sessionRunsSchema,
 	sessionSchema,
+	statusSchema,
 	taskListSchema,
 	taskSchema,
 	toolListSchema,
@@ -1815,6 +1816,85 @@ describe('tasks and tools', () => {
 		});
 	});
 
+	it('run a tool in the main session → its prompt is sent there; an inactive one is activated too', async () => {
+		const booted = boot();
+
+		await expectAccepted(
+			await post(booted, 'tools/review/run', { workstream: REF, where: 'main' }),
+		);
+		expect(effectsOf(booted, 'worker_send')).toContainEqual(
+			expect.objectContaining({ ref: REF, text: 'Review the diff.' }),
+		);
+		expect(crewCommands(booted).map((command) => command.type)).not.toContain('task_add');
+
+		const response = await post(booted, 'tools/review/run', { workstream: CHAT, where: 'main' });
+
+		expect(response.status).toBe(202);
+		expect(await response.json()).toMatchObject({ queued: true });
+		expect(booted.store.state.active).toContain(CHAT);
+		expect(booted.store.state.sessions[CHAT]?.queue.map((queued) => queued.text)).toEqual([
+			'Review the diff.',
+		]);
+	});
+
+	it('run a tool in a session with an ask open → queued behind it, never its answer', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({ type: 'ask_opened', ask: permissionAsk('ask-1', REF) });
+		await post(booted, 'tools/review/run', { workstream: REF, where: 'main' });
+
+		expect(booted.store.state.asks.map((ask) => ask.id)).toEqual(['ask-1']);
+		expect(booted.store.state.sessions[REF]?.queue.map((queued) => queued.text)).toEqual([
+			'Review the diff.',
+		]);
+	});
+
+	it('a tool added, changed and removed → the crew commands', async () => {
+		const booted = boot();
+
+		await expectAccepted(await post(booted, 'tools', { name: 'Seed', prompt: 'Seed the data.' }));
+		await expectAccepted(
+			await post(booted, 'tools/review', { name: 'review', prompt: 'Review it all.' }),
+		);
+		await expectAccepted(await call({ booted, route: 'tools/review', method: 'DELETE' }));
+
+		expect(crewCommands(booted)).toEqual([
+			{ type: 'tool_add', name: 'Seed', prompt: 'Seed the data.' },
+			{ type: 'tool_set', id: 'review', name: 'review', prompt: 'Review it all.' },
+			{ type: 'tool_rm', id: 'review' },
+		]);
+	});
+
+	it("another tool's name in any case, a name too long, or no such tool → refused", async () => {
+		const booted = boot();
+		const prompt = 'Do it.';
+
+		await expectError(await post(booted, 'tools', { name: 'REVIEW', prompt }), 409, 'NAME_TAKEN');
+		await expectError(
+			await post(booted, 'tools', { name: 'x'.repeat(TASK_LIMITS.toolName + 1), prompt }),
+			400,
+			'INVALID_BODY',
+		);
+		await expectError(
+			await post(booted, 'tools/nope', { name: 'Nope', prompt }),
+			404,
+			'TOOL_NOT_FOUND',
+		);
+		await expectError(
+			await call({ booted, route: 'tools/nope', method: 'DELETE' }),
+			404,
+			'TOOL_NOT_FOUND',
+		);
+	});
+
+	it('reopen a closed task → crew task reopen; an open one → 409', async () => {
+		const booted = boot();
+
+		await expectAccepted(await post(booted, `tasks/${path(`${REF}#2`)}/reopen`));
+		expect(crewCommands(booted)).toEqual([{ type: 'task_reopen', ref: `${REF}#2` }]);
+		await expectError(await post(booted, `tasks/${path(`${REF}#1`)}/reopen`), 409, 'TASK_OPEN');
+	});
+
 	it('an unknown tool or workstream → 404', async () => {
 		const booted = boot();
 
@@ -1828,6 +1908,41 @@ describe('tasks and tools', () => {
 			404,
 			'WORKSTREAM_NOT_FOUND',
 		);
+	});
+});
+
+describe('status', () => {
+	const read = async (booted: Booted) =>
+		statusSchema.parse(await (await call({ booted, route: 'status' })).json());
+
+	it("this Mac's usage, and nothing to say about the machines", async () => {
+		const booted = boot();
+
+		booted.store.dispatch({
+			type: 'limits',
+			limits: { fiveHour: 12, sevenDay: 40, resetsAt: null },
+		});
+
+		expect(await read(booted)).toEqual({
+			usage: { fiveHour: 12, sevenDay: 40, resetsAt: null },
+			notice: null,
+		});
+	});
+
+	it('a notice → dismissed by its own words; another one by now stays', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({ type: 'machine_notice', text: 'Could not add studio-mini.' });
+		const { notice } = await read(booted);
+
+		expect(notice).toBe('Could not add studio-mini.');
+		await expectError(
+			await post(booted, 'status/notice/dismiss', { notice: 'an older one' }),
+			409,
+			'NOTICE_CHANGED',
+		);
+		await expectAccepted(await post(booted, 'status/notice/dismiss', { notice }));
+		expect((await read(booted)).notice).toBeNull();
 	});
 });
 

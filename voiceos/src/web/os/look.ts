@@ -43,6 +43,15 @@ export interface SessionLook {
 	state: string;
 }
 
+// Why its Claude stopped by itself, while it should be running; null when it did not. An inactive session
+// is stopped on purpose.
+export const crashOf = (
+	session: Pick<ApiSessionSummary, 'kind' | 'isActive' | 'status' | 'error'>,
+): string | null =>
+	session.status === 'stopped' && (session.isActive || session.kind === 'task')
+		? session.error
+		: null;
+
 interface LookParams {
 	session: ApiSessionSummary;
 	denials: number;
@@ -61,6 +70,10 @@ export const lookOfSession = ({ session, denials, asks, isOffline }: LookParams)
 
 	if (denials > 0) {
 		return { tone: 'needs', state: 'Needs you · blocked call' };
+	}
+
+	if (!isOffline && crashOf(session) !== null) {
+		return { tone: 'needs', state: 'Claude stopped' };
 	}
 
 	if (session.status === 'blocked' || session.needsUser) {
@@ -238,6 +251,10 @@ export const isWorking = (session: Pick<ApiSessionSummary, 'status'>): boolean =
 
 export const canStartTask = (task: ApiTask): boolean =>
 	!task.isClosed && task.status === 'not_started' && !task.isRunning;
+
+// One that has done something, and is not the main session's already.
+export const canHandTask = (task: ApiTask): boolean =>
+	!task.isClosed && !task.isHanded && (task.rounds.count > 0 || task.status !== 'not_started');
 
 // One the developer keeps in the active set: a workstream's or a plain one, never a task or setup.
 export const isManaged = (session: Pick<ApiSessionSummary, 'kind'>): boolean =>

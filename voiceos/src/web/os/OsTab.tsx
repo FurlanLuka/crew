@@ -21,6 +21,7 @@ import { ConnectionLine } from './ConnectionLine.js';
 import { addressRootRef, OsWorkspace } from './OsWorkspace.js';
 import { HistoryRail, hasRailEntries, ListButtons } from './HistoryRail.js';
 import { LoadingCard } from './LoadingCard.js';
+import { MachineNoticeLine } from './MachineNoticeLine.js';
 import { type Screen, screenPath } from './nav.js';
 import { listRunningAgents } from './agents.js';
 import { listNeeds } from './needs.js';
@@ -38,11 +39,12 @@ import { TOOL } from '../../shared/os-tools.js';
 import { openingOf } from './tools/opening.js';
 import { ROOT } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
+import { describeUsageShort } from './status.js';
 import { useAutoVoice } from './use-auto-voice.js';
 import { useOpenStarted } from './use-open-started.js';
 import { useOsConfig } from './use-os-config.js';
 import { useRootChip } from './use-root-chip.js';
-import { OsClientContext, useStreamStatus, useOsClient } from './use-os.js';
+import { OsClientContext, useResource, useStreamStatus, useOsClient } from './use-os.js';
 import { useOverviewData } from './use-overview.js';
 import { type Toast, useToasts } from './use-toasts.js';
 
@@ -245,6 +247,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const hasStarted = useRef(false);
 	const roots = useRootChip();
 	const blockedVoice = useAutoVoice();
+	const usage = describeUsageShort(useResource({ kind: 'status' })?.data?.usage);
 
 	// A fresh workspace opens where it starts: the address, else Sessions. A kept one opens on the
 	// address when it names another screen than the one in play.
@@ -412,6 +415,14 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 				<Brand onHome={onHome} />
 				{!hasRail && <ListButtons className="os-top-lists" isDisabled={isCrewDown} />}
 				<span className="os-grow" />
+				{usage && !isSmall && (
+					<span
+						className="os-usage"
+						title="This Mac's Claude usage: this week, and the 5-hour window"
+					>
+						{usage}
+					</span>
+				)}
 				{/* A small bar has no room for a button that has nothing to count. */}
 				{(!isSmall || agentCount > 0 || isShowingAgents) && (
 					<button
@@ -463,6 +474,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 				</button>
 			</header>
 			<ConnectionLine connection={connection} notice={notice} isSlow={isSlow} />
+			<MachineNoticeLine />
 			{blockedVoice ? (
 				// Voice that started by itself and never got the mic: a tap is what the browser waits for.
 				<div className="os-conn crit os-voice-hint" role="alert">

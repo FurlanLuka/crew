@@ -18,7 +18,11 @@ import {
 	planSessionAction,
 	planTaskAction,
 	planTaskCreate,
+	planDismissNotice,
+	planToolAdd,
+	planToolRemove,
 	planToolRun,
+	planToolSet,
 	type ActPlan,
 	type SessionRequest,
 } from './act.js';
@@ -42,6 +46,7 @@ import {
 	listWorkstreams,
 	readDevServers,
 	readSession,
+	readStatus,
 	readSessionRuns,
 	toApiAsk,
 	toApiDenial,
@@ -70,12 +75,14 @@ import {
 	modeBodySchema,
 	modelBodySchema,
 	nameBodySchema,
+	noticeDismissBodySchema,
 	reloadBodySchema,
 	sendBodySchema,
 	startSessionBodySchema,
 	streamQuerySchema,
 	taskCreateBodySchema,
 	taskQuerySchema,
+	toolBodySchema,
 	toolRunBodySchema,
 	turnLogBodySchema,
 	type ApiError,
@@ -108,6 +115,8 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	ATTACHMENT_NOT_FOUND: 404,
 	TASK_NOT_FOUND: 404,
 	TASK_CLOSED: 409,
+	TASK_OPEN: 409,
+	NOTICE_CHANGED: 409,
 	TOOL_NOT_FOUND: 404,
 	SERVER_NOT_FOUND: 404,
 	NAME_TAKEN: 409,
@@ -536,7 +545,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 				return Response.json(task);
 			},
 		},
-		...(['start', 'stop', 'hand', 'close'] as const).map(
+		...(['start', 'stop', 'hand', 'close', 'reopen'] as const).map(
 			(verb): Route => ({
 				method: 'POST',
 				pattern: ['tasks', ':ref', verb],
@@ -552,9 +561,40 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'POST',
 			pattern: ['tools', ':id', 'run'],
 			run: async ({ request, params }) => {
-				const { workstream } = await readBody(request, toolRunBodySchema);
+				const body = await readBody(request, toolRunBodySchema);
 
-				return apply(planToolRun(store.state, params[0] ?? '', workstream));
+				return apply(planToolRun(store.state, { toolId: params[0] ?? '', ...body }));
+			},
+		},
+		{
+			method: 'POST',
+			pattern: ['tools'],
+			run: async ({ request }) =>
+				apply(planToolAdd(store.state, await readBody(request, toolBodySchema))),
+		},
+		{
+			method: 'POST',
+			pattern: ['tools', ':id'],
+			run: async ({ request, params }) =>
+				apply(planToolSet(store.state, params[0] ?? '', await readBody(request, toolBodySchema))),
+		},
+		{
+			method: 'DELETE',
+			pattern: ['tools', ':id'],
+			run: ({ params }) => apply(planToolRemove(store.state, params[0] ?? '')),
+		},
+		{
+			method: 'GET',
+			pattern: ['status'],
+			run: () => Response.json(readStatus(store.state)),
+		},
+		{
+			method: 'POST',
+			pattern: ['status', 'notice', 'dismiss'],
+			run: async ({ request }) => {
+				const { notice } = await readBody(request, noticeDismissBodySchema);
+
+				return apply(planDismissNotice(store.state, notice));
 			},
 		},
 		{

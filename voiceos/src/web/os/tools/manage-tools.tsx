@@ -38,7 +38,7 @@ import {
 	startPlain,
 	ungroup,
 } from './manage-mutations.js';
-import { activateSession } from './mutations.js';
+import { activateSession, restartSession } from './mutations.js';
 import { loadOverview } from './overview.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 
@@ -112,8 +112,7 @@ export const sessionDetailsActions = ({ details }: SessionDetailsData): MaybeAct
 			: action('activate', 'Activate this session', activateSession.with(session), {
 					hint: '“activate it”, “start it”',
 				}),
-		details.crash !== null &&
-			action('restart', 'Restart its Claude', activateSession.with(session)),
+		details.crash !== null && action('restart', 'Restart its Claude', restartSession.with(session)),
 		details.isPlain &&
 			action('remove', 'Remove this session', removeSession.with(session), {
 				confirm: `Remove ${label}? Its conversation leaves crew. Its folder stays.`,

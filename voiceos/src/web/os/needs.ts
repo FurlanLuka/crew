@@ -3,12 +3,21 @@
 import type {
 	ApiAsk,
 	ApiDenial,
+	ApiMachine,
 	ApiSessionSummary,
 	ApiTask,
 	ApiWorkstream,
 } from '../../api/schema.js';
 import { baseRef, taskNumberOf } from '../../shared/machine-ref.js';
-import { ASK_KIND_WORDS, askTitle, clip, isServerFailing, isTaskNeedingYou } from './look.js';
+import {
+	ASK_KIND_WORDS,
+	askTitle,
+	clip,
+	crashOf,
+	isOffline,
+	isServerFailing,
+	isTaskNeedingYou,
+} from './look.js';
 import type { SessionScreen } from './nav.js';
 
 export interface NeedRow {
@@ -25,6 +34,7 @@ interface NeedsParams {
 	sessions: ApiSessionSummary[];
 	workstreams: ApiWorkstream[];
 	tasks: ApiTask[];
+	machines: ApiMachine[];
 }
 
 // A task by its workstream and number, as crew names it; a session by its label.
@@ -44,6 +54,7 @@ export const listNeeds = ({
 	sessions,
 	workstreams,
 	tasks,
+	machines,
 }: NeedsParams): NeedRow[] => {
 	const fromAsks = asks.map((ask): NeedRow => {
 		const ref = ask.kind === 'secret' ? ask.to : ask.ref;
@@ -79,8 +90,26 @@ export const listNeeds = ({
 			}),
 		),
 	);
+	// It stopped by itself and stays so until someone restarts it.
+	const fromCrashes = sessions.flatMap((session): NeedRow[] => {
+		const crash = isOffline(machines, session.machine) ? null : crashOf(session);
+
+		return crash === null
+			? []
+			: [
+					{
+						id: `crash:${session.ref}`,
+						title: clip(`Claude stopped: ${crash}`, 80),
+						sub: `${labelOf(sessions, session.ref)} · restart it`,
+						at: Number.MAX_SAFE_INTEGER,
+						screen: { kind: 'session', ref: session.ref },
+					},
+				];
+	});
 	const asked = new Set(
-		fromAsks.map((row) => (row.screen.kind === 'session' ? row.screen.ref : '')),
+		[...fromAsks, ...fromCrashes].map((row) =>
+			row.screen.kind === 'session' ? row.screen.ref : '',
+		),
 	);
 	const fromTasks = tasks
 		.filter((task) => isTaskNeedingYou(task) && !asked.has(task.ref))
@@ -94,5 +123,7 @@ export const listNeeds = ({
 			}),
 		);
 
-	return [...fromAsks, ...fromDenials, ...fromTasks, ...fromServers].sort((a, b) => a.at - b.at);
+	return [...fromAsks, ...fromDenials, ...fromTasks, ...fromCrashes, ...fromServers].sort(
+		(a, b) => a.at - b.at,
+	);
 };

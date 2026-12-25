@@ -5,6 +5,7 @@ import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import { findGroupNamed, groupTitle } from './lists.js';
 import {
 	canActivate,
+	crashOf,
 	describeKind,
 	isManaged,
 	isOffline,
@@ -81,7 +82,7 @@ export const toSessionDetails = (overview: Overview, ref: string): SessionDetail
 		isPlain: session.kind === 'chat',
 		isActive: session.isActive,
 		isWorking: isWorking(session) || session.status === 'starting',
-		crash: session.isActive && session.status === 'stopped' ? session.error : null,
+		crash: crashOf(session),
 		state: lookIn(overview, session).state,
 		group: groups.find((group) => group.id === held?.id) ?? null,
 		groups,

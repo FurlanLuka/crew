@@ -15,10 +15,12 @@ import {
 	sessionPath,
 	taskCreateRequest,
 	taskRequest,
+	toolRemoveRequest,
 	toolRunRequest,
 } from '../adapt.js';
 import { noteSent, SEND_TOOL } from '../composer.js';
 import { toTaskTitle } from '../task-filters.js';
+import { isTaskRef } from '../../../shared/machine-ref.js';
 import { defineMutation } from './kit.js';
 import { TOOL } from '../../../shared/os-tools.js';
 
@@ -279,11 +281,15 @@ export const fixServer = defineMutation({
 		),
 });
 
-const TASK_WORDS: Record<'start' | 'stop' | 'hand' | 'close', (title: string) => string> = {
+const TASK_WORDS: Record<
+	'start' | 'stop' | 'hand' | 'close' | 'reopen',
+	(title: string) => string
+> = {
 	start: (title) => `Started ${title}.`,
 	stop: (title) => `Stopped ${title}.`,
 	hand: (title) => `Handed ${title} over to the main session.`,
 	close: (title) => `Closed ${title}.`,
+	reopen: (title) => `Reopened ${title}.`,
 };
 
 // A close leaves the task's card for its workstream's main session (open: a view in its place).
@@ -292,7 +298,7 @@ export const taskVerb = defineMutation({
 	fields: z.object({
 		ref,
 		title: z.string(),
-		verb: z.enum(['start', 'stop', 'hand', 'close']),
+		verb: z.enum(['start', 'stop', 'hand', 'close', 'reopen']),
 		parent: z.string().optional(),
 	}),
 	run: async ({ fields, api }) =>
@@ -323,11 +329,45 @@ export const createTask = defineMutation({
 
 export const runSavedTool = defineMutation({
 	name: 'run-saved-tool',
-	fields: z.object({ toolId: z.string().min(1), name: z.string(), workstream: ref }),
+	fields: z.object({
+		toolId: z.string().min(1),
+		name: z.string(),
+		workstream: ref,
+		label: z.string(),
+		where: z.enum(['main', 'task']),
+	}),
+	run: async ({ fields, api }) => {
+		const result = await run(api, toolRunRequest(fields.toolId, fields.workstream, fields.where));
+
+		return outcomeOf(
+			result,
+			fields.where === 'task'
+				? `${fields.name} started as a task.`
+				: result.ok && result.isQueued
+					? `Queued ${fields.name}: it goes to ${fields.label} once it can take it.`
+					: `Sent ${fields.name} to ${fields.label}.`,
+		);
+	},
+});
+
+export const removeSavedTool = defineMutation({
+	name: 'remove-saved-tool',
+	fields: z.object({ toolId: z.string().min(1), name: z.string() }),
+	run: async ({ fields, api }) =>
+		outcomeOf(await run(api, toolRemoveRequest(fields.toolId)), `Deleted ${fields.name}.`),
+});
+
+// A session whose Claude stopped by itself: the words waiting for it are sent once it is back.
+export const restartSession = defineMutation({
+	name: 'restart-session',
+	fields: z.object({ ref, label: z.string() }),
 	run: async ({ fields, api }) =>
 		outcomeOf(
-			await run(api, toolRunRequest(fields.toolId, fields.workstream)),
-			`${fields.name} started as a task.`,
+			await run(
+				api,
+				isTaskRef(fields.ref) ? taskRequest(fields.ref, 'start') : activateRequest(fields.ref),
+			),
+			`Restarting ${fields.label}.`,
 		),
 });
 
@@ -343,4 +383,6 @@ export const MUTATIONS = [
 	taskVerb,
 	createTask,
 	runSavedTool,
+	removeSavedTool,
+	restartSession,
 ];

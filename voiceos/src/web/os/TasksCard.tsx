@@ -65,6 +65,9 @@ export const TasksCard = ({
 					<button type="button" className="btn sm ghost" onClick={() => setIsAdding(true)}>
 						New task
 					</button>
+					<button type="button" className="btn sm ghost" onClick={() => run('closed_tasks')}>
+						Show closed
+					</button>
 				</div>
 			)}
 		</SideFrame>

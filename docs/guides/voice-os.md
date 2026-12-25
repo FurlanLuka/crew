@@ -13,6 +13,8 @@ and a phone. [Chat](chat.md), the older page for the same sessions, is still the
 - [Keys](#keys)
 - [The page](#the-page)
 - [Sessions and groups](#sessions-and-groups)
+- [Tasks](#tasks)
+- [Tools](#tools)
 - [Settings](#settings)
 - [The / menu](#the--menu)
 - [Speaking and clicking](#speaking-and-clicking)
@@ -75,7 +77,11 @@ Beside the big card there is one side card at a time: **Dev servers** (each serv
 Start, Restart, Stop, and Fix for one that died), the workstream's **Tasks**, **Tools**, **Needs
 you**, and what ran beside the session (sub-agents, other sessions asking it). Esc closes it. The top
 bar counts what needs you; click it for the list. **Agents** beside it counts the sub-agents running now
-in every session: click it for the list, and one for its steps.
+in every session: click it for the list, and one for its steps. On a wide screen it also shows your Claude
+usage, for the week and the last five hours; Settings shows it at every size.
+
+When crew could not do something on one of your machines, a line under the top bar says so until you
+press ✕.
 
 ## Sessions and groups
 
@@ -89,12 +95,31 @@ its details beside the list:
   is working. **Activate** starts it again.
 - **Remove**, for a plain session: takes it out of crew. Its folder stays.
 
-A session whose Claude stopped by itself says what went wrong, with **Restart**. A group's name in the
+A session whose Claude stopped by itself says what went wrong above its stream, with **Restart**, and is
+listed under **Needs you**. Nothing you sent it is lost: the restart sends what waited. A group's name in the
 list opens the group: rename it, take one out, deactivate them all, or ungroup.
 
 **Start a session**, under the list, asks which machine first (when you have more than one), then
 offers its inactive sessions to activate, or a new plain session in a folder you name. A machine that is
 offline is listed with why. Repos and workstreams are made in Set up.
+
+## Tasks
+
+**Tasks** beside a session lists its workstream's open tasks; **All tasks** lists everyone's. Each row
+opens the task and has **Close**, which asks first.
+
+- **New task** takes a name, what it is about, and whether it starts with the main session's context
+  (summarised). Adding one does not start it. By voice you give only the name.
+- **Details**, on a task's own screen, shows where it stands, its facts and runs, a limit it hit, what it
+  is about, and its buttons.
+- **Show closed** lists the closed ones, the newest 30. Open one for its details, or **Reopen** it: it
+  waits there until you start it.
+
+## Tools
+
+**Tools** beside a session lists your saved prompts. **Run in the main session** sends the prompt to that
+session, as if you had typed it, and activates the session if it was not; **Run as a task** starts a new
+task with it. **New tool**, **Edit** and **Delete** change the list, which every workstream shares.
 
 ## Settings
 
@@ -169,7 +194,7 @@ conversation. Anything about the work itself ("why did you do it that way?") goe
 ## Confirmations
 
 Things that are hard to take back ask first, whether you clicked or spoke: running a held command,
-restarting or stopping the dev servers, adding a task by voice, closing a task, removing a session, deactivating one that is
+restarting or stopping the dev servers, adding a task by voice, closing a task, running a tool by voice, deleting one, removing a session, deactivating one that is
 working or a whole group, and taking a session out of a group of two, which ends the group. A session
 you name ("rename signals to billing") asks on a card beside. Answer with **Yes** or **No**, or say "yes"
 or "no".

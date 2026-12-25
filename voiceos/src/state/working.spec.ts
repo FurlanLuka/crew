@@ -22,6 +22,8 @@ describe('formatAge', () => {
 		[180_000, '3m'],
 		[89 * 60_000, '89m'],
 		[90 * 60_000, '2h'],
+		[47 * 3_600_000, '47h'],
+		[48 * 3_600_000, '2d'],
 	])('%p ms → %p', (durationMs, expected) => expect(formatAge(durationMs)).toBe(expected));
 });
 
