@@ -120,7 +120,7 @@ opens the task and has **Close**, which asks first.
 
 **Tools** beside a session lists your saved prompts. **Run in the main session** sends the prompt to that
 session, as if you had typed it, and activates the session if it was not; **Run as a task** starts a new
-task with it. Each asks first. **New tool**, **Edit** and **Delete** change the list, which every workstream shares.
+task with it. Each asks first. **Add a tool**, **Edit** and **Delete** change the list, which every workstream shares.
 
 ## Settings
 

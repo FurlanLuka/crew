@@ -356,6 +356,9 @@
 	padding: 0 16px;
 	font-size: 14px;
 }
+.os-phone .os-side-body > .os-btns .btn:only-child {
+	grid-column: 1 / -1;
+}
 .os-phone .os-toasts {
 	left: 12px;
 	right: 12px;

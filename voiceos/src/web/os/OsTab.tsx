@@ -146,9 +146,17 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 	const client = useOsClient();
 	const status = useStreamStatus();
 	const overview = useOverviewData();
-	const { state: config, refresh: refreshKeys } = useOsConfig(client);
+	const { state: config, isOutdated, refresh: refreshKeys } = useOsConfig(client);
 	const isSmall = useIsSmall();
 	const read = config.status === 'ready' ? config.config : null;
+
+	// Back after a drop: crew may have restarted on a new build.
+	useEffect(() => {
+		if (status === 'open') {
+			refreshKeys();
+		}
+	}, [status, refreshKeys]);
+
 	const { toasts, toast } = useToasts();
 
 	const act = useCallback(
@@ -178,8 +186,9 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 			canDictate: read !== null && canDictate(missingKeys),
 			refreshKeys,
 			isPhoneKey: read?.isPhone ?? false,
+			isOutdated,
 		};
-	}, [act, toast, isSmall, read, refreshKeys]);
+	}, [act, toast, isSmall, read, isOutdated, refreshKeys]);
 
 	if (status === 'unauthorized') {
 		return (

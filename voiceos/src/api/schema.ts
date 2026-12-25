@@ -92,6 +92,8 @@ export const osConfigSchema = z.object({
 	canSimulate: z.literal(true).optional(),
 	// Signed in with a phone's own key: it cannot make codes or remove phones.
 	isPhone: z.boolean(),
+	// The build answering: a page opened on another one is out of date.
+	version: z.string(),
 });
 
 export type ApiOsConfig = z.infer<typeof osConfigSchema>;

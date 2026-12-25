@@ -62,10 +62,10 @@ export const TasksCard = ({
 				</div>
 			) : (
 				<div className="os-btns">
-					<button type="button" className="btn sm ghost" onClick={() => setIsAdding(true)}>
+					<button type="button" className="btn sm" onClick={() => setIsAdding(true)}>
 						New task
 					</button>
-					<button type="button" className="btn sm ghost" onClick={() => run('closed_tasks')}>
+					<button type="button" className="btn sm" onClick={() => run('closed_tasks')}>
 						Show closed
 					</button>
 				</div>

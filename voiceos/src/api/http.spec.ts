@@ -431,6 +431,7 @@ describe('os', () => {
 		expect(osConfigSchema.parse(await response.json())).toEqual({
 			missing: ['jev'],
 			isPhone: false,
+			version: 'dev',
 		});
 	});
 

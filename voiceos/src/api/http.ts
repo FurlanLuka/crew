@@ -63,6 +63,7 @@ import {
 	type RouteContext,
 	type RouteMatch,
 } from './request.js';
+import { VERSION } from '../version.js';
 import { addPlainSession } from './start-session.js';
 import {
 	API_PREFIX,
@@ -249,6 +250,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 					{
 						...requireOs().readConfig(),
 						isPhone: caller.phoneId !== null,
+						version: VERSION,
 					} satisfies ApiOsConfig,
 					{ headers: { 'cache-control': 'no-store' } },
 				),

@@ -364,4 +364,38 @@ describe('phone', () => {
 		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
 		await context.close();
 	});
+
+	it('Tools on a phone: Add a tool is a full-width button, and what it saves is listed', async () => {
+		h.server.store.dispatch({ type: 'tools', tools: [] });
+		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+		const saved: string[] = [];
+
+		page.on('request', (request) => {
+			if (request.method() === 'POST' && request.url().endsWith('/api/v1/tools')) {
+				saved.push(request.postData() ?? '');
+			}
+		});
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
+		const tools = page.getByRole('dialog', { name: 'Tools' });
+		const add = tools.getByRole('button', { name: 'Add a tool' });
+
+		await add.waitFor({ timeout: 5000 });
+		await shoot(page, 'tools-empty');
+		expect((await add.boundingBox())?.width).toBeGreaterThan(300);
+		await add.click();
+		await tools.getByLabel('Name').fill('Review');
+		await tools.getByLabel('What it says to Claude').fill('Run the review.');
+		await shoot(page, 'tools-form');
+		await tools.getByRole('button', { name: 'Save tool' }).click();
+		await waitUntil(() => saved.some((each) => each.includes('Run the review.')));
+		h.server.store.dispatch({
+			type: 'tools',
+			tools: [{ id: 'review', name: 'Review', prompt: 'Run the review.' }],
+		});
+		await tools.getByRole('button', { name: 'Edit Review' }).waitFor({ timeout: 5000 });
+		await add.waitFor({ timeout: 5000 });
+		await shoot(page, 'tools-listed');
+		await context.close();
+	});
 });

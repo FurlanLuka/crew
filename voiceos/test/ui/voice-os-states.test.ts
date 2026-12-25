@@ -100,6 +100,31 @@ describe('connection', () => {
 		await context.close();
 	});
 
+	it('crew came back on another build → says so and offers Reload, never by itself', async () => {
+		let version = 'one';
+		const { context, page } = await open(`/os/session/${FRONT}`, undefined, h.server, (tab) =>
+			tab.route('**/api/v1/os', async (route) => {
+				const response = await route.fetch();
+
+				await route.fulfill({ response, json: { ...(await response.json()), version } });
+			}),
+		);
+		const line = page.getByRole('status').filter({ hasText: 'Voice OS was updated' });
+		const readAgain = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+		await waitForTitle(page, FRONT);
+		await Promise.all([page.waitForResponse('**/api/v1/os'), readAgain()]);
+		expect(await line.count()).toBe(0);
+
+		version = 'two';
+		await readAgain();
+		await line.waitFor({ timeout: 5000 });
+		await line.getByRole('button', { name: 'Reload' }).click();
+		await waitForTitle(page, FRONT);
+		await line.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
 	it('a machine out of reach says so on its session', async () => {
 		const { context, page } = await open('/os/session/vm2:admin/main');
 

@@ -33,13 +33,18 @@ export const nextConfigState = (current: OsConfigState, read: OsConfigState): Os
 
 export interface OsConfigReader {
 	state: OsConfigState;
+	// crew's server runs another build than the one this page came from.
+	isOutdated: boolean;
 	// Read again now: a key was just saved here.
 	refresh: () => void;
 }
 
 export const useOsConfig = (client: OsClient): OsConfigReader => {
 	const [state, setState] = useState<OsConfigState>({ status: 'loading' });
+	const [isOutdated, setIsOutdated] = useState(false);
 	const readCount = useRef(0);
+	// The build of the first answer: the page was just served by it.
+	const openedOn = useRef<string | null>(null);
 
 	const refresh = useCallback(() => {
 		readCount.current += 1;
@@ -49,9 +54,16 @@ export const useOsConfig = (client: OsClient): OsConfigReader => {
 			.read('/os', osConfigSchema)
 			.then(toConfigState, readConfigFailure)
 			.then((read) => {
-				if (count === readCount.current) {
-					setState((current) => nextConfigState(current, read));
+				if (count !== readCount.current) {
+					return;
 				}
+
+				if (read.status === 'ready') {
+					openedOn.current ??= read.config.version;
+					setIsOutdated(read.config.version !== openedOn.current);
+				}
+
+				setState((current) => nextConfigState(current, read));
 			});
 	}, [client]);
 
@@ -75,5 +87,5 @@ export const useOsConfig = (client: OsClient): OsConfigReader => {
 		};
 	}, [refresh]);
 
-	return { state, refresh };
+	return { state, isOutdated, refresh };
 };

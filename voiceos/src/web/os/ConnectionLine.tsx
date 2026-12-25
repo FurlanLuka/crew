@@ -3,6 +3,7 @@
 // ended. Each with what can be done about it.
 import { useSessionClient, type useWorkspace } from './workspace/use-workspace.js';
 import { CHAT_PATH } from './nav.js';
+import { useOsActions } from './os-context.js';
 import { useStreamStatus } from './use-os.js';
 
 const CONNECTION_WORDS = {
@@ -10,6 +11,12 @@ const CONNECTION_WORDS = {
 	replaced: 'Voice OS is open in another tab or device.',
 	outdated: 'Voice OS was updated: reload the page.',
 } as const;
+
+const ReloadButton = () => (
+	<button type="button" className="btn sm" onClick={() => location.reload()}>
+		Reload
+	</button>
+);
 
 interface ConnectionLineProps {
 	connection: ReturnType<typeof useWorkspace>['connection'];
@@ -20,6 +27,7 @@ interface ConnectionLineProps {
 export const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLineProps) => {
 	const workspace = useSessionClient();
 	const crewStatus = useStreamStatus();
+	const { isOutdated } = useOsActions();
 
 	// crew's own stream first, and alone: without it nothing on the page can act, whatever the tab's
 	// session says.
@@ -67,11 +75,7 @@ export const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLinePro
 						Use it here
 					</button>
 				)}
-				{connection === 'outdated' && (
-					<button type="button" className="btn sm" onClick={() => location.reload()}>
-						Reload
-					</button>
-				)}
+				{connection === 'outdated' && <ReloadButton />}
 			</div>
 		);
 	}
@@ -85,6 +89,16 @@ export const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLinePro
 				<button type="button" className="btn sm" onClick={() => void workspace.reset()}>
 					Try again
 				</button>
+			</div>
+		);
+	}
+
+	// Still works, but as the build it was opened on. Asked, never done by itself: words may be typed.
+	if (isOutdated) {
+		return (
+			<div className="os-conn" role="status">
+				<span className="dot needs" /> {CONNECTION_WORDS.outdated}
+				<ReloadButton />
 			</div>
 		);
 	}

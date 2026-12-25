@@ -88,8 +88,12 @@ export const ToolsCard = ({
 				<ToolForm tool={null} onClose={closeForm} />
 			) : (
 				<div className="os-btns">
-					<button type="button" className="btn sm ghost" onClick={() => setEditing(NEW)}>
-						New tool
+					<button
+						type="button"
+						className={`btn sm ${tools.length === 0 ? 'primary' : ''}`}
+						onClick={() => setEditing(NEW)}
+					>
+						Add a tool
 					</button>
 				</div>
 			)}

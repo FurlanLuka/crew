@@ -635,7 +635,7 @@ describe('side cards', () => {
 		const seed = tools.locator('.os-item', { hasText: 'Seed demo data' });
 		const confirm = page.getByRole('alertdialog', { name: 'Confirm' });
 
-		await tools.getByRole('button', { name: 'New tool' }).click();
+		await tools.getByRole('button', { name: 'Add a tool' }).click();
 		await tools.getByLabel('Name').fill('seed demo data');
 		await tools.getByLabel('What it says to Claude').fill('Run the review.');
 		await tools.getByRole('button', { name: 'Save tool' }).click();
@@ -652,7 +652,7 @@ describe('side cards', () => {
 				{ id: 'review', name: 'Review', prompt: 'Run the review.' },
 			],
 		});
-		await tools.getByRole('button', { name: 'New tool' }).waitFor({ timeout: 5000 });
+		await tools.getByRole('button', { name: 'Add a tool' }).waitFor({ timeout: 5000 });
 
 		await seed.getByRole('button', { name: 'Run in the main session' }).click();
 		await confirm.getByText("Send Seed demo data to store-front/main's main session?").waitFor();

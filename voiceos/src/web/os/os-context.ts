@@ -48,6 +48,8 @@ export interface OsActions {
 	refreshKeys: () => void;
 	// Signed in with a phone's own key: codes and phones are the Mac's.
 	isPhoneKey: boolean;
+	// crew's server runs another build than this page: only a reload shows what is new.
+	isOutdated: boolean;
 }
 
 // One pane's own: its actions (the same path a request in words takes), its close, and what sits

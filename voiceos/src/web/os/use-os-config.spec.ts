@@ -2,7 +2,11 @@ import { describe, expect, it } from 'bun:test';
 import type { ApiOsConfig } from '../../api/schema.js';
 import { nextConfigState, readConfigFailure, toConfigState } from './use-os-config.js';
 
-const config = (missing: ApiOsConfig['missing']): ApiOsConfig => ({ missing, isPhone: false });
+const config = (missing: ApiOsConfig['missing']): ApiOsConfig => ({
+	missing,
+	isPhone: false,
+	version: 'a',
+});
 
 describe('toConfigState', () => {
 	it('keys missing → ready all the same: voice is optional', () =>
