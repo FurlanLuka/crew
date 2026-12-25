@@ -24,13 +24,7 @@ import {
 } from './manage-tools.js';
 import { MUTATIONS } from './mutations.js';
 import { settings, SETTINGS_ROOTS, settingsRoots, settingsSection } from './settings-tools.js';
-import {
-	closeTasksView,
-	createTaskNamed,
-	NAMED_CLOSE_PARAMS,
-	TASK_MUTATIONS,
-	TASK_PARAMS,
-} from './task-tools.js';
+import { closeTasksView, NAMED_CLOSE_PARAMS, TASK_MUTATIONS, newTaskRoot } from './task-tools.js';
 import { sessionView, taskView, viewOf } from './session-tools.js';
 import { devServers, runsView, serverLogs, toolsView, workstreamTasks } from './side-tools.js';
 
@@ -96,12 +90,7 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 		suggest: false,
 		hint: 'only when asked to open or go to one by name, e.g. "open store-front", "open the checkout task"',
 	}),
-	// From anywhere, a workstream named: a card's own "Add a task" takes the one on screen.
-	root(ROOT.newTask, 'Add a task to a workstream by its name', createTaskNamed, {
-		params: { named: param.text('The workstream named, e.g. "store-front"'), ...TASK_PARAMS },
-		suggest: false,
-		hint: 'only when a workstream is named: “add a task to store-front to fix the cart totals”, “new task in store-api: …”',
-	}),
+	newTaskRoot(ROOT.newTask),
 	// Every workstream's, or one named: a card's own close takes the one on screen.
 	root(ROOT.closeTasks, 'Close or delete tasks in every workstream', closeTasksView, {
 		params: NAMED_CLOSE_PARAMS,

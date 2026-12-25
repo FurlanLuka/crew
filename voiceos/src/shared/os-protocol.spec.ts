@@ -3,6 +3,7 @@ import {
 	type ActionParam,
 	type ActionSpec,
 	actionParamSchema,
+	actionSpecSchema,
 	clientMessageSchema,
 	dictatedParamOf,
 	directParamOf,
@@ -21,6 +22,26 @@ describe('protocol: optional fields survive the parse', () => {
 			verbatim: true,
 		});
 	});
+});
+
+describe('protocol: what an action asks for', () => {
+	it('said, reply and a question → survive the parse', () => {
+		const spec = {
+			id: 'new_task',
+			label: 'Add a task',
+			tool: 'create-task',
+			args: {},
+			placement: 'replace',
+			said: ['new task'],
+			reply: 'yes',
+			params: { title: { type: 'text', question: 'What should it be called?' } },
+		};
+
+		expect(actionSpecSchema.parse(spec)).toMatchObject(spec);
+	});
+
+	it('an empty list of phrases → refused: the action could never be asked for', () =>
+		expect(actionSpecSchema.safeParse({ said: [] }).success).toBe(false));
 });
 
 describe('protocol: report', () => {

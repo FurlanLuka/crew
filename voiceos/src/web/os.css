@@ -800,6 +800,19 @@
 	-webkit-box-orient: vertical;
 	overflow: hidden;
 }
+.os-task-row {
+	position: relative;
+	cursor: default;
+}
+.os-task-row .os-row-press,
+.os-list-row .os-row-press {
+	cursor: pointer;
+}
+.os-task-row .btn {
+	position: relative;
+	z-index: 1;
+	flex: none;
+}
 .os-field {
 	display: grid;
 	gap: 6px;
@@ -868,6 +881,25 @@
 	box-shadow: inset 0 0 0 1px var(--hair);
 	color: var(--label);
 	font: 13.5px var(--sys);
+}
+.os-field textarea {
+	min-height: 84px;
+	padding: 8px 10px;
+	border: 0;
+	border-radius: 9px;
+	background: #0c0d10;
+	box-shadow: inset 0 0 0 1px var(--hair);
+	color: var(--label);
+	font: 13.5px / 1.45 var(--sys);
+	resize: vertical;
+}
+.os-check {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	font-size: 13px;
+	color: var(--label-2);
+	cursor: pointer;
 }
 .os-tabs {
 	display: flex;

@@ -156,15 +156,22 @@ const normal = (text: string): string =>
 // Words that say "a task" and nothing about which.
 const FILLER = new Set(['the', 'task', 'tasks', 'number', 'one', 'a', 'an']);
 
+// The number a task is named by: "4", "#4", "task number 4"; null when it is named by words.
+export const numberSaid = (said: string | undefined): number | null => {
+	const digits = /^(?:the\s+)?(?:task\s*)?(?:number\s*)?#?\s*(\d+)$/i.exec(said?.trim() ?? '')?.[1];
+
+	return digits ? Number.parseInt(digits, 10) : null;
+};
+
 const matchesTask = (task: ApiTask, said: string | undefined): boolean => {
 	if (!said?.trim()) {
 		return true;
 	}
 
-	const number = /^(?:task\s*)?(?:number\s*)?#?\s*(\d+)$/i.exec(said.trim());
+	const number = numberSaid(said);
 
-	if (number?.[1]) {
-		return task.n === Number.parseInt(number[1], 10);
+	if (number !== null) {
+		return task.n === number;
 	}
 
 	const words = normal(said)
@@ -209,6 +216,10 @@ export const describeCloseQuestion = (tasks: ApiTask[]): string => {
 
 	return `Close ${countOf(tasks.length, 'task')} (${listed.join(', ')}${more})? Their copies go to the trash; their branches are kept if unmerged.`;
 };
+
+// One number, several workstreams: "Task #4 is in store-front/main and store-api/main. Which one?"
+export const describeChoice = (tasks: ApiTask[]): string =>
+	`Task #${tasks[0]?.n} is in ${tasks.map((task) => task.workstream).join(' and ')}. Which one?`;
 
 // What the filter is, in words, for "No handed-over tasks in store-front/main to close.".
 export const describeFilter = (filter: TaskFilter, olderThanSaid?: string): string => {

@@ -169,7 +169,7 @@ conversation. Anything about the work itself ("why did you do it that way?") goe
 ## Confirmations
 
 Things that are hard to take back ask first, whether you clicked or spoke: running a held command,
-restarting or stopping the dev servers, closing a task, removing a session, deactivating one that is
+restarting or stopping the dev servers, adding a task by voice, closing a task, removing a session, deactivating one that is
 working or a whole group, and taking a session out of a group of two, which ends the group. A session
 you name ("rename signals to billing") asks on a card beside. Answer with **Yes** or **No**, or say "yes"
 or "no".

@@ -101,7 +101,7 @@ describe('the Close tasks card', () => {
 		).toStartWith("I can't read “a while” as an age.");
 	});
 
-	it('its yes closes exactly what it lists; its no closes the card', () => {
+	it('its yes closes exactly what it lists; its no goes back to the tasks', () => {
 		const data = toCloseData(
 			{ workstream: FRONT, status: 'handed over' },
 			TASKS,
@@ -121,7 +121,45 @@ describe('the Close tasks card', () => {
 				],
 			},
 		});
-		expect(byId(actions, 'keep').tool).toBe('@close');
+		expect(byId(actions, 'close_listed').reply).toBe('yes');
+		expect(byId(actions, 'keep')).toMatchObject({
+			tool: TOOL.workstreamTasks,
+			args: { workstream: FRONT },
+			reply: 'no',
+		});
+		// Asked about every workstream: there is no one card to go back to.
+		expect(byId(closeTasksActions(data, {}), 'keep').tool).toBe('@close');
+	});
+
+	it('one number in two workstreams → asks which, and no yes closes both', () => {
+		const both = [...TASKS, task(1, { title: 'Late events' })];
+		const data = toCloseData({ task: '1' }, both, [WORKSTREAM, OTHER], NOW);
+		const actions = closeTasksActions(data, {});
+
+		expect(describeCloseTasks(data).speech).toBe(
+			'Task #1 is in store-api/main and store-front/main. Which one?',
+		);
+		expect(ids(actions)).toEqual([
+			'close_one:store-api/main#1',
+			'close_one:store-front/main#1',
+			'keep',
+			'refilter',
+		]);
+		expect(byId(actions, 'close_one:store-front/main#1')).toMatchObject({
+			args: { tasks: [{ ref: 'store-front/main#1', n: 1 }], workstream: FRONT },
+		});
+		expect(byId(actions, 'close_one:store-front/main#1').confirm).toContain('Late events');
+	});
+
+	it('a number already closed → said', () => {
+		const data = toCloseData(
+			{ workstream: FRONT, task: '7' },
+			[...TASKS, task(7, { isClosed: true })],
+			[WORKSTREAM],
+			NOW,
+		);
+
+		expect(describeCloseTasks(data).speech).toBe('Task #7 is already closed.');
 	});
 });
 
@@ -164,6 +202,23 @@ describe('closing them', () => {
 		});
 	});
 
+	it('asked from one workstream → its tasks are back; none closed → the question stays', async () => {
+		const run = closeTasks.run as (ctx: unknown) => Promise<unknown>;
+		const close = (result: ActResult) =>
+			run({
+				fields: { tasks: [{ ref: 'store-front/main#2', n: 2 }], workstream: FRONT },
+				api: { act: async () => result },
+			});
+
+		expect(await close({ ok: true, isQueued: false })).toMatchObject({
+			status: 'done',
+			open: { tool: TOOL.workstreamTasks, args: { workstream: FRONT } },
+		});
+		expect(
+			await close({ ok: false, status: 409, code: 'TASK_CLOSED', message: 'It is closed.' }),
+		).not.toHaveProperty('open');
+	});
+
 	it('every one refused → a conflict, said', () =>
 		expect(
 			describeCloseOutcomes([{ ref: 'a#1', n: 1, ok: false, reason: 'it is running.' }]),
@@ -180,7 +235,8 @@ describe('the voice actions', () => {
 		expect(byId(actions, 'new_task')).toMatchObject({
 			label: 'Add a task',
 			args: { workstream: FRONT, label: 'store-front' },
-			params: { title: { type: 'text' } },
+			params: { title: { type: 'text', question: 'What should the task be called?' } },
+			confirm: 'Add a task to store-front: {title}?',
 		});
 		expect(byId(actions, 'close_tasks')).toMatchObject({
 			tool: TOOL.closeTasks,

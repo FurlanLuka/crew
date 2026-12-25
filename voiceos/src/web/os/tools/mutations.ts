@@ -305,13 +305,19 @@ export const taskVerb = defineMutation({
 		),
 });
 
+export const describeAdded = (label: string, title: string): string =>
+	`Added a task to ${label}: ${title}. It waits until you start it.`;
+
 export const createTask = defineMutation({
 	name: 'create-task',
 	fields: z.object({ workstream: ref, label: z.string(), title: z.string().min(1).max(200) }),
 	run: async ({ fields, api }) =>
 		outcomeOf(
-			await run(api, taskCreateRequest(fields.workstream, toTaskTitle(fields.title))),
-			`Added a task to ${fields.label}: ${toTaskTitle(fields.title)}. It waits until you start it.`,
+			await run(
+				api,
+				taskCreateRequest({ workstream: fields.workstream, title: toTaskTitle(fields.title) }),
+			),
+			describeAdded(fields.label, toTaskTitle(fields.title)),
 		),
 });
 

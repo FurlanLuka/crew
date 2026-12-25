@@ -68,6 +68,8 @@ export const actionParamSchema = z.discriminatedUnion('type', [
 		 * what the pane shows. Only read when `verbatim` is set
 		 */
 		direct: z.boolean().optional(),
+		/** Asked when a request leaves it out; the words said next are its value */
+		question: z.string().optional(),
 	}),
 	z.object({
 		type: z.literal('number'),
@@ -102,6 +104,13 @@ export const actionSpecSchema = z.object({
 	destructive: z.boolean().optional(),
 	/** Offered as a suggestion chip; false for generic or per-row duplicates */
 	suggest: z.boolean().optional(),
+	/**
+	 * What asks for it, in so many words ("new task", "create a task"): a request that says none of these never
+	 * runs it, however alike it sounds
+	 */
+	said: z.array(z.string().min(1)).min(1).optional(),
+	/** Its pane is a question as it opens: a bare yes or no right after answers with this action */
+	reply: z.enum(['yes', 'no']).optional(),
 });
 export type ActionSpec = z.infer<typeof actionSpecSchema>;
 

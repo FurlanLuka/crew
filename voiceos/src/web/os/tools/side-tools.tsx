@@ -14,10 +14,10 @@ import { TasksCard } from '../TasksCard.js';
 import { ToolsCard } from '../ToolsCard.js';
 import type { OsClient } from '../client.js';
 import { defineCollection, defineTool } from './kit.js';
-import { createTask, fixServer, runSavedTool, serversLifecycle } from './mutations.js';
+import { fixServer, runSavedTool, serversLifecycle } from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { openRef } from './session-tools.js';
-import { closeTasksAction } from './task-tools.js';
+import { closeTasksAction, newTaskAction } from './task-tools.js';
 
 const workstreamFields = z.object({ workstream: z.string().min(1) });
 
@@ -223,21 +223,14 @@ export const workstreamTasks = defineCollection({
 		items: (data) => data.tasks,
 		id: (task) => task.ref,
 		label: (task) => task.title,
-		hint: (_task, index) => `task ${index + 1}`,
+		// Its own number, never its place in the list: “task 4” is #4.
+		hint: (task) => `task ${task.n}`,
 		line: (task) => `${task.title} (#${task.n}, ${stateOfTask(task)})`,
 		open: (task) => openRef(task.ref),
 		placement: 'new',
 	},
 	actions: ({ data, fields }) => [
-		action(
-			'new_task',
-			'Add a task to this workstream',
-			createTask.with({ workstream: fields.workstream, label: data.label }),
-			{
-				params: { title: param.text('What the task should do', { verbatim: true }) },
-				hint: 'only when asked to add, create or make a task',
-			},
-		),
+		newTaskAction(fields.workstream, data.label),
 		closeTasksAction(fields.workstream),
 	],
 	component: TasksCard,

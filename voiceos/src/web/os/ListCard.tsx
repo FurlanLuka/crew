@@ -20,6 +20,12 @@ const ACTION_LABELS: Record<ListRow['action'], string> = {
 	activate: 'Activate',
 };
 
+// The question a spoken "close task 4" asks, for the row's task.
+const closeArgsOf = (task: ListRow['task']) => ({
+	task: String(task?.n ?? ''),
+	named: task?.workstream ?? '',
+});
+
 const actionIdOf = (row: ListRow): string =>
 	row.action === 'open' ? `open:${row.id}` : `${row.action}:${row.id}`;
 
@@ -131,7 +137,17 @@ export const ListCard = ({
 								onPress={() =>
 									isSessions ? run('details', { ref: row.id }) : run(`open:${row.id}`)
 								}
-								button={{ label: ACTION_LABELS[row.action], press: () => run(actionIdOf(row)) }}
+								extra={
+									row.task && {
+										label: 'Close',
+										press: () => run('close_tasks', closeArgsOf(row.task)),
+									}
+								}
+								button={{
+									label: ACTION_LABELS[row.action],
+									press: () => run(actionIdOf(row)),
+									isRow: !isSessions && row.action === 'open',
+								}}
 							/>
 						))}
 					</section>

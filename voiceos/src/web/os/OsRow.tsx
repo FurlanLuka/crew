@@ -13,7 +13,10 @@ interface OsRowProps {
 	// Its card is the one beside.
 	isOn: boolean;
 	onPress: () => void;
-	button: { label: string; press: () => void };
+	// `isRow`: the row's own press does the same, so a small screen drops the button.
+	button: { label: string; press: () => void; isRow?: boolean };
+	// A quieter second one, before it.
+	extra?: { label: string; press: () => void } | undefined;
 }
 
 export const OsRow = ({
@@ -26,6 +29,7 @@ export const OsRow = ({
 	isOn,
 	onPress,
 	button,
+	extra,
 }: OsRowProps) => (
 	<div className={`os-list-row ${isOn ? 'is-on' : ''}`} data-ref={id}>
 		{/* No state, no dot: its room stays, so the titles line up. */}
@@ -43,9 +47,19 @@ export const OsRow = ({
 			</small>
 		</button>
 		<span className={`os-row-state ${tone ? `tone-${tone}` : ''}`}>{state}</span>
+		{extra && (
+			<button
+				type="button"
+				className="btn sm ghost"
+				aria-label={`${extra.label} ${title}`}
+				onClick={extra.press}
+			>
+				{extra.label}
+			</button>
+		)}
 		<button
 			type="button"
-			className="btn sm"
+			className={`btn sm ${button.isRow ? 'is-row' : ''}`}
 			aria-label={`${button.label} ${title}`}
 			onClick={button.press}
 		>

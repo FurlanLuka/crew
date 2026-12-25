@@ -113,9 +113,10 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "approve the plan" | Approves the plan; "reject the plan, keep the old schema" sends it back with your words. |
 | "yes" / "no" | Answers a held command, a redirect or a confirmation the tab asked ("Close store-front#3?"). |
 | "stop it", "stop" | Stops the session's turn. |
-| "new task: fix the cart totals", "create a task to fix the cart totals" | Adds a task to the workstream on screen, titled with your words, and says so. It is not started. |
-| "add a task to store-api to backfill the payments" | Adds it to the workstream you name, from any screen. |
-| "close task 4", "close the checkout retry task" | Opens the Close tasks card, which asks first: "Close task #4 Checkout retry? Its copy goes to the trash; its branch is kept if unmerged." "yes" closes it, "no" keeps it. |
+| "new task: fix the cart totals", "create a task to fix the cart totals" | Asks "Add a task to store-front: fix the cart totals?", and "yes" adds it to the workstream on screen. It is not started. |
+| "I want to create a new task" | Asks "What should the task be called?": the next thing you say is its name. "never mind" drops it. |
+| "add a task to store-api to backfill the payments" | The same, in the workstream you name, from any screen. |
+| "close task 4", "close the checkout retry task" | Opens the Close tasks card, which asks first: "Close task #4 Checkout retry? Its copy goes to the trash; its branch is kept if unmerged." "yes" closes it, "no" keeps it, and the tasks are back. A task's number is its own (#4), never its place in the list; from All tasks, a number two workstreams share asks which one. |
 | "close all handed-over tasks", "close the done ones", "close all tasks older than yesterday", "delete tasks older than a week", "close them all" | The same card, for every open task the words match in the workstream on screen: by status (handed over, done, not started, needs you, working, all open) and age (made before "yesterday", "a week", "3 days", a date). It asks with the count and the numbers, "Close 5 tasks (#2, #4, #7, #9, #11)?", and "yes" closes each one in turn, then says how many closed and which were refused and why. |
 | "close all done tasks in store-front", "close all handed-over tasks everywhere" | The same, in the workstream you name or in every workstream. |
 | "activate checkout api on studio-mini", "deactivate signals" | Opens a card that asks, "Activate checkout-api on studio-mini?"; "yes" does it. When more than one session has that name it lists them to pick from. |
@@ -129,6 +130,9 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "dictation", "command dictation" | Starts a message in the session's box (see below). |
 | "what is it doing?", "what did it say?" | Answered aloud from the session's state and its last spoken lines. |
 | Anything else, with a session or task on screen | Goes to that session word for word, as you finish the sentence. |
+
+A task is made only when you ask for one: "new task", "add a task", "create a task". Anything else said
+with a session on screen is for that session, even when it sounds like work.
 
 Delete and close are the same thing for a task: crew keeps no hard delete. Closing trashes the task's
 copy of the repos and deletes its branch only when it is merged, so unmerged work stays reachable.

@@ -3,7 +3,7 @@
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { countOf } from '../count.js';
 import { stateOfTask, toneOfTask } from './look.js';
-import { describeCloseQuestion } from './task-filters.js';
+import { describeChoice, describeCloseQuestion } from './task-filters.js';
 import { usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
 import type { CloseTasksData } from './tools/task-tools.js';
@@ -22,7 +22,9 @@ export const CloseTasksCard = ({ data }: ToolViewProps<CloseTasksData, object>) 
 			)}
 			{count > 0 && (
 				<div className="os-item">
-					<b>{describeCloseQuestion(data.matches)}</b>
+					<b>
+						{data.isChoice ? describeChoice(data.matches) : describeCloseQuestion(data.matches)}
+					</b>
 				</div>
 			)}
 			{data.matches.map((task) => (
@@ -35,9 +37,19 @@ export const CloseTasksCard = ({ data }: ToolViewProps<CloseTasksData, object>) 
 						</small>
 					</span>
 					<span className={`os-row-state tone-${toneOfTask(task)}`}>{stateOfTask(task)}</span>
+					{data.isChoice && (
+						<button
+							type="button"
+							className="btn sm"
+							aria-label={`Close ${task.title}`}
+							onClick={() => run(`close_one:${task.ref}`)}
+						>
+							Close
+						</button>
+					)}
 				</div>
 			))}
-			{count > 0 && (
+			{count > 0 && !data.isChoice && (
 				<div className="os-btns">
 					<button type="button" className="btn sm ghost" onClick={() => run('keep')}>
 						Keep

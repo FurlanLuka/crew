@@ -54,10 +54,29 @@ export const taskRequest = (ref: string, verb: TaskVerb): ApiRequest => ({
 	path: `/tasks/${part(ref)}/${verb}`,
 });
 
-export const taskCreateRequest = (workstream: string, title: string): ApiRequest => ({
+interface NewTask {
+	workstream: string;
+	title: string;
+	// What it is about: its first message.
+	body?: string;
+	// It starts from the main session's conversation, compacted.
+	isFromMain?: boolean;
+}
+
+export const taskCreateRequest = ({
+	workstream,
+	title,
+	body = '',
+	isFromMain = false,
+}: NewTask): ApiRequest => ({
 	method: 'POST',
 	path: '/tasks',
-	body: { workstream, title },
+	body: {
+		workstream,
+		title,
+		...(body.trim() ? { body: body.trim() } : {}),
+		...(isFromMain ? { forkMain: true } : {}),
+	},
 });
 
 export const serversRequest = (workstream: string, verb: ServersVerb): ApiRequest => ({

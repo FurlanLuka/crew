@@ -30,6 +30,7 @@ import type { Overview } from '../os-context.js';
 import { FindCard } from '../FindCard.js';
 import { defineCollection, defineTool } from './kit.js';
 import { activateSession, taskVerb } from './mutations.js';
+import { toLocalRef } from '../../../shared/machine-ref.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { loadOverview } from './overview.js';
 import { agentsAction } from './agents-tools.js';
@@ -82,7 +83,9 @@ const listRows = {
 	items: rowsOf,
 	id: (row: ListRow) => row.id,
 	label: (row: ListRow) => row.title,
-	hint: (_row: ListRow, index: number) => `row ${index + 1}`,
+	// A task by its own number, never its place in the list.
+	hint: (row: ListRow, index: number) =>
+		row.task ? `task ${row.task.n} in ${toLocalRef(row.task.workstream)}` : `row ${index + 1}`,
 	line: (row: ListRow) => `${row.title} (${row.state})`,
 	open: (row: ListRow) => openRef(row.screen.ref),
 	placement: 'new' as const,
@@ -133,7 +136,7 @@ export const LIST_VIEWS: Record<'tasks' | 'sessions', ListView> = {
 		pane: 'every open task',
 		noun: 'open task',
 		empty: 'No tasks yet.',
-		hint: 'Say which to open: “open the checkout task”',
+		hint: 'Say “open the checkout task” or “close task 4”',
 		build: toTasksList,
 	},
 	sessions: {

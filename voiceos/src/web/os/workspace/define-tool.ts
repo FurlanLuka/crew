@@ -223,6 +223,10 @@ export interface ActionOptions {
 	placement?: 'beside' | 'new';
 	/** Words for matching only, never on a chip: "row 3", "opens the form", "e.g. disabled editors in Growth" */
 	hint?: string;
+	/** What asks for it, in so many words: a request that says none of these never runs it */
+	said?: string[];
+	/** The pane is a question as it opens: a bare yes or no right after runs this */
+	reply?: 'yes' | 'no';
 }
 
 /**
@@ -253,6 +257,8 @@ export const action = (
 		...(options.confirm ? { confirm: options.confirm } : {}),
 		...(options.destructive ? { destructive: true } : {}),
 		...(options.suggest === undefined ? {} : { suggest: options.suggest }),
+		...(options.said ? { said: options.said } : {}),
+		...(options.reply ? { reply: options.reply } : {}),
 	};
 };
 
@@ -275,7 +281,8 @@ export const param = {
 	 * the field, everything said goes into it, and its send word runs the action. `true` takes the default
 	 * words; `{ start, send, cancel }` names the app's own (`{ start: 'input', send: 'send' }`), any left out
 	 * default to `input`, `send` and `cancel`.
-	 * `direct`: verbatim text that speech goes to when it is no other request, sent as the sentence ends
+	 * `direct`: verbatim text that speech goes to when it is no other request, sent as the sentence ends.
+	 * `question`: asked when a request leaves it out; the next words are its value
 	 */
 	text: (
 		description?: string,
@@ -283,13 +290,20 @@ export const param = {
 			verbatim,
 			dictate,
 			direct,
-		}: { verbatim?: boolean; dictate?: boolean | DictateWords; direct?: boolean } = {},
+			question,
+		}: {
+			verbatim?: boolean;
+			dictate?: boolean | DictateWords;
+			direct?: boolean;
+			question?: string;
+		} = {},
 	): ActionParam => ({
 		type: 'text',
 		...(description ? { description } : {}),
 		...(verbatim || dictate || direct ? { verbatim: true } : {}),
 		...(dictate ? { dictate } : {}),
 		...(direct ? { direct } : {}),
+		...(question ? { question } : {}),
 	}),
 	number: (
 		description?: string,

@@ -257,7 +257,7 @@ describe('the big card', () => {
 		await waitForTitle(page, FRONT);
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tasks' }).click();
 		await sideCard(page, 'Tasks')
-			.getByRole('button', { name: /Checkout retry/ })
+			.getByRole('button', { name: /^Checkout retry/ })
 			.click();
 		await waitForTitle(page, 'Checkout retry');
 		await waitUntil(() => page.url().endsWith('/os/session/store-front/main%232'));
@@ -272,6 +272,48 @@ describe('the big card', () => {
 		await blur(page);
 		await page.keyboard.press('Escape');
 		await sideCard(page, 'Tools').waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
+	it('a task closes from the list it is in, asked first; a new one takes what it is about', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const posted: unknown[] = [];
+
+		page.on('request', (request) => {
+			if (request.method() === 'POST' && /\/api\/v1\/tasks/.test(request.url())) {
+				posted.push([new URL(request.url()).pathname, request.postDataJSON()]);
+			}
+		});
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tasks' }).click();
+		const tasks = sideCard(page, 'Tasks');
+
+		await tasks.getByRole('button', { name: 'Close Checkout retry' }).click();
+		const closing = sideCard(page, 'Close tasks');
+
+		await closing.getByText(/Close task #2 Checkout retry\?/).waitFor({ timeout: 5000 });
+		expect(posted).toEqual([]);
+		await closing.getByRole('button', { name: 'Keep' }).click();
+
+		await tasks.getByRole('button', { name: 'New task' }).click();
+		await tasks.getByLabel('What should it do?').fill('Coupon copy');
+		await tasks.getByLabel('What it is about').fill('Only the checkout page.');
+		await tasks.getByLabel(/main session's context/).check();
+		await tasks.getByRole('button', { name: 'Add task' }).click();
+		await waitUntil(() => posted.length > 0);
+		expect(posted).toEqual([
+			[
+				'/api/v1/tasks',
+				{
+					workstream: FRONT,
+					title: 'Coupon copy',
+					body: 'Only the checkout page.',
+					forkMain: true,
+				},
+			],
+		]);
+		// Added: the form is gone.
+		await tasks.getByRole('button', { name: 'New task' }).waitFor({ timeout: 5000 });
 		await context.close();
 	});
 

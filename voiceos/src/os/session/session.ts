@@ -205,6 +205,13 @@ export class WorkspaceSession {
 		this.core.keepWords(args, text);
 	}
 
+	/** The latest news, whatever it is about, asked something and is still fresh: a yes may be for it. */
+	get isNewsAsking(): boolean {
+		const { action } = this.core.announced;
+
+		return action !== null && NEWS_ASKS.test(action.label);
+	}
+
 	/** The latest news' "open it" while it is fresh, asked something, and is not about what is on screen. */
 	get askedElsewhere(): ActionSpec | null {
 		const { action } = this.core.announced;

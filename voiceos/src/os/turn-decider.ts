@@ -11,6 +11,7 @@ import { evictOldest } from './bounded.js';
 import { ownPiecesOf } from './own-words.js';
 import type { HaikuClient } from './providers/haiku.js';
 import { type JevAnswers, type JevClient, jevRequestOf } from './providers/jev.js';
+import { askedFor, ownTextOf, unansweredOf } from './rules/asked-for.js';
 import { type Candidate, candidatesOf } from './rules/candidates.js';
 import {
 	acceptedArgs,
@@ -30,7 +31,9 @@ import {
 	isOnlySounds,
 	isSendHere,
 	isShortReply,
+	plainOf,
 } from './rules/direct.js';
+import { activeFirst } from './rules/workspace-rules.js';
 import { wordsOf } from './session/dictation.js';
 import {
 	askToSettle,
@@ -78,6 +81,26 @@ export const isBareYes = (text: string): boolean =>
 			.trim(),
 	);
 
+const BARE_NO = new Set([
+	'no',
+	'nope',
+	'nah',
+	'no thanks',
+	'no thank you',
+	'cancel',
+	'cancel that',
+	'cancel it',
+	'never mind',
+	'nevermind',
+	'forget it',
+]);
+
+/** A no and nothing else, to a question that was just asked. */
+export const isBareNo = (text: string): boolean => BARE_NO.has(plainOf(text));
+
+/** How long a question about a missing value, or a card that opened as one, waits for its answer */
+const ANSWER_MS = 60_000;
+
 /** An option a question named, kept with the request it was about */
 interface Offer {
 	key: string;
@@ -94,6 +117,24 @@ interface Asked {
 	offer: Offer | null;
 	/** The first of two options ("Did you mean: X, or Y?"): a bare yes means it */
 	first: Offer | null;
+}
+
+/** A value an action asked for: the next words are it. */
+interface Wanted {
+	key: string;
+	label: string;
+	field: string;
+	/** What the request settled so far */
+	args: Args;
+	/** The screen it was asked on: a step taken since means something else is going on */
+	steps: number;
+	at: number;
+}
+
+/** The view the last request opened: when it is a question, a bare yes or no right after answers it. */
+interface Opened {
+	tool: string;
+	at: number;
 }
 
 interface HeldWords {
@@ -172,12 +213,55 @@ export class TurnDecider {
 	private heldWords: HeldWords | null = null;
 	/** The question the last turn ended on, for the turn that may answer it. Gone after the next turn */
 	private asked: Asked | null = null;
+	private wanted: Wanted | null = null;
+	private opened: Opened | null = null;
 
 	constructor(private readonly options: TurnDeciderOptions) {}
 
 	/** A question, an offer or held words stand: the next turn reads them, so no early turn may run first */
 	get hasStandingAsk(): boolean {
-		return this.asked !== null || this.heldWords !== null;
+		return (
+			this.asked !== null ||
+			this.heldWords !== null ||
+			this.isFresh(this.wanted) ||
+			this.cardReplyOf('yes') !== null
+		);
+	}
+
+	private isFresh(standing: { at: number } | null): boolean {
+		return standing !== null && this.options.now() - standing.at < ANSWER_MS;
+	}
+
+	/**
+	 * What a bare yes or no runs on the card the last request opened as a question. Only while that card is the
+	 * one in use and nothing asked since: any other yes is for someone else.
+	 */
+	private cardReplyOf(reply: 'yes' | 'no'): ActionCandidate | null {
+		const { session } = this.options;
+		const [pane] = activeFirst(session.state);
+
+		if (
+			!pane ||
+			!this.isFresh(this.opened) ||
+			pane.tool !== this.opened?.tool ||
+			session.state.pending ||
+			session.isNewsAsking
+		) {
+			return null;
+		}
+
+		const action = pane.result.actions.find((each) => each.reply === reply);
+
+		return action
+			? {
+					kind: 'action',
+					key: `${pane.id}.${action.id}`,
+					label: action.label,
+					action,
+					paneId: pane.id,
+					resultId: pane.resultId,
+				}
+			: null;
 	}
 
 	/** A request later turns may refer back to. */
@@ -187,6 +271,130 @@ export class TurnDecider {
 	}
 
 	async decide(request: DecideRequest): Promise<Decided> {
+		const reply =
+			request.source === 'model_request' || request.basis !== 'request'
+				? null
+				: this.replyToCard(request.text);
+
+		if (reply) {
+			this.opened = null;
+
+			return { kind: 'run', candidate: reply, args: reply.action.args, call: '', confidence: 1 };
+		}
+
+		const decided = (await this.answerWanted(request)) ?? (await this.decideRequest(request));
+
+		const opens =
+			decided.kind === 'run' && decided.candidate.kind === 'action' && !decided.message
+				? { tool: decided.candidate.action.tool, at: this.options.now() }
+				: null;
+
+		// An early turn may be the one that opens the card, but its words settle nothing else; a model's
+		// wording never does
+		if (request.source !== 'model_request' && (opens || request.basis !== 'early')) {
+			this.opened = opens;
+		}
+
+		return decided;
+	}
+
+	private replyToCard(text: string): ActionCandidate | null {
+		if (isBareYes(text)) {
+			return this.cardReplyOf('yes');
+		}
+
+		return isBareNo(text) ? this.cardReplyOf('no') : null;
+	}
+
+	/** The words after "What should the task be called?": they are the name. Null when nothing was asked. */
+	private async answerWanted(request: DecideRequest): Promise<Decided | null> {
+		const { session, haiku } = this.options;
+		const { text, source, turnId, basis, isTyped, isLatest } = request;
+		const { wanted } = this;
+
+		if (!wanted || typeof basis === 'object') {
+			return null;
+		}
+
+		const candidate = candidatesOf({
+			state: session.state,
+			roots: session.roots(),
+			canUndo: false,
+			source,
+		}).find(
+			(c): c is ActionCandidate =>
+				c.kind === 'action' && c.key === wanted.key && c.label === wanted.label,
+		);
+
+		const isStale =
+			!this.isFresh(wanted) || wanted.steps !== session.steps || session.state.pending !== null;
+
+		// These words are for something else by now
+		if (isStale || !candidate) {
+			this.wanted = null;
+
+			return null;
+		}
+
+		// The person's own words are the answer, never a guess at them or a model's wording
+		if (basis === 'early' || (source === 'model_request' && !isTyped)) {
+			return outcomeOnly(SUPERSEDED);
+		}
+
+		if (isOnlySounds(text)) {
+			return outcomeOnly(CAPTURED);
+		}
+
+		this.wanted = null;
+
+		if (isBareNo(text)) {
+			log.info('asked value declined', { turnId, field: wanted.field });
+
+			return outcomeOnly(done(SPOKEN.nothingChanged));
+		}
+
+		log.info('asked value given', { turnId, field: wanted.field });
+		const pieces = await ownPiecesOf({
+			haiku,
+			copied: { [wanted.field]: text.trim() },
+			action: candidate.action,
+			turnId,
+		});
+
+		if (!isLatest()) {
+			this.wanted = wanted;
+
+			return outcomeOnly(SUPERSEDED);
+		}
+
+		return this.runOrAsk(candidate, { ...wanted.args, ...pieces }, { call: '', confidence: 1 });
+	}
+
+	/** Runs an action whose values are all there, or asks for the first one that is not. */
+	private runOrAsk(
+		candidate: ActionCandidate,
+		args: Args,
+		{ call, confidence }: Pick<ChosenRun, 'call' | 'confidence'>,
+	): Decided {
+		const missing = unansweredOf(candidate.action, args);
+
+		if (!missing) {
+			return { kind: 'run', candidate, args, call, confidence };
+		}
+
+		this.wanted = {
+			field: missing.field,
+			key: candidate.key,
+			label: candidate.label,
+			args,
+			steps: this.options.session.steps,
+			at: this.options.now(),
+		};
+
+		return outcomeOnly(askToSettle('MISSING_VALUE', missing.question), call);
+	}
+
+	private async decideRequest(request: DecideRequest): Promise<Decided> {
 		const { session } = this.options;
 		const { text, source, turnId, basis, isLatest } = request;
 		const isEarly = basis === 'early';
@@ -248,7 +456,15 @@ export class TurnDecider {
 			};
 		}
 
-		const candidates = offer ? candidatesOf({ ...base, offer: offer.label }) : plain;
+		const candidates = askedFor({
+			candidates: offer ? candidatesOf({ ...base, offer: offer.label }) : plain,
+			text,
+			isReworded: source === 'model_request' && !request.isTyped,
+			offered: [
+				...(forced ? [forced] : []),
+				...[lastAsk?.offer, lastAsk?.first, this.heldWords].flatMap((each) => each?.key ?? []),
+			],
+		});
 		const jevStart = this.options.now();
 		const answers = await this.askJev(
 			text,
@@ -564,7 +780,11 @@ export class TurnDecider {
 			return outcomeOnly(SUPERSEDED);
 		}
 
-		if (!copied) {
+		const isAsking = Object.values(candidate.action.params).some(
+			(each) => each.type === 'text' && each.question,
+		);
+
+		if (!copied && !isAsking) {
 			return outcomeOnly(
 				askToSettle('MISSING_VALUE', SPOKEN.ownWords),
 				callOf(turn.action.choice, turn),
@@ -573,7 +793,14 @@ export class TurnDecider {
 
 		const args = await this.fill(decision, candidate.action, { ...decision.args, ...copied }, turn);
 
-		return turn.isLatest() ? { ...run, args } : outcomeOnly(SUPERSEDED);
+		if (!turn.isLatest()) {
+			return outcomeOnly(SUPERSEDED);
+		}
+
+		// Words that may still change ask nothing
+		return turn.basis === 'early' && unansweredOf(candidate.action, args)
+			? outcomeOnly(SUPERSEDED)
+			: this.runOrAsk(candidate, args, run);
 	}
 
 	/**
@@ -627,12 +854,21 @@ export class TurnDecider {
 			return null;
 		}
 
-		return ownPiecesOf({
+		const { action } = candidate;
+		const pieces = await ownPiecesOf({
 			haiku: this.options.haiku,
 			copied: own.args,
-			action: candidate.action,
+			action,
 			turnId,
+			isOpening: Boolean(action.said),
 		});
+
+		return Object.fromEntries(
+			Object.entries(pieces).map(([field, piece]) => [
+				field,
+				typeof piece === 'string' ? ownTextOf({ action, request: said ?? text, piece }) : piece,
+			]),
+		);
 	}
 
 	private async fill(

@@ -61,7 +61,7 @@ describe('request builders', () => {
 			path: '/tools/seed%20demo/run',
 			body: { workstream: 'vm1:admin/main' },
 		});
-		expect(taskCreateRequest('store-front/main', 'Fix the cart')).toEqual({
+		expect(taskCreateRequest({ workstream: 'store-front/main', title: 'Fix the cart' })).toEqual({
 			method: 'POST',
 			path: '/tasks',
 			body: { workstream: 'store-front/main', title: 'Fix the cart' },
