@@ -30,7 +30,7 @@ describe('Store', () => {
 		const store = new Store();
 		store.subscribe((stamped) => {
 			if (stamped.input.type === 'limits') {
-				store.dispatch({ type: 'dismiss_dev_offer' });
+				store.dispatch({ type: 'dismiss_machine_notice' });
 			}
 		});
 
@@ -42,7 +42,7 @@ describe('Store', () => {
 		expect(readWarnings()).toEqual([
 			expect.objectContaining({
 				msg: 'dispatch inside a listener: pages may see it out of order',
-				type: 'dismiss_dev_offer',
+				type: 'dismiss_machine_notice',
 				during: 'limits',
 			}),
 		]);
@@ -68,7 +68,7 @@ describe('Store', () => {
 		store.onEffect(() => {
 			if (!dispatched) {
 				dispatched = true;
-				store.dispatch({ type: 'dismiss_dev_offer' });
+				store.dispatch({ type: 'dismiss_machine_notice' });
 			}
 		});
 		store.subscribe(() => {});

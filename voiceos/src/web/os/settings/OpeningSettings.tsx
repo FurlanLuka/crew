@@ -5,8 +5,7 @@ import { OPENING_NAMES } from './sections.js';
 
 const OPENING_SUBS: Record<OpeningPage, string> = {
 	home: 'Pick where to go each time',
-	os: 'Straight to your sessions',
-	chat: 'Straight to Chat',
+	chat: 'Straight to your sessions',
 };
 
 export const OpeningSettings = () => {

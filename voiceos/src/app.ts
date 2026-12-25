@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { readMediaFile, sweepMedia } from './sessions/media.js';
 import { ATTACHMENTS_KEPT_MS, storeAttachment, sweepAttachments } from './sessions/attachments.js';
 import index from './web/index.html';
-import { ensureToken, missingFor, resolvePaths, shouldRecordState, type Keys } from './config.js';
+import { ensureToken, resolvePaths, shouldRecordState } from './config.js';
 import { watchKeys } from './key-watcher.js';
 import { CrewAdapter, spawnRunner, startDetached } from './crew/adapter.js';
 import { createSetupRunner } from './crew/api.js';
@@ -13,16 +13,9 @@ import { listAllowedOrigins } from './gateway/auth.js';
 import { startGateway } from './gateway/server.js';
 import { createPhones, createTailscaleHostReader } from './gateway/phones.js';
 import { attachFileTo } from './gateway/attach.js';
-import { createClientMessageHandler } from './gateway/client-messages.js';
 import { configureLog, createLogger } from './log.js';
-import {
-	LEGACY_SETUP_REF,
-	SETUP_ORIENTATION,
-	SETUP_REF,
-	createSetupWorktree,
-} from './sessions/setup-session.js';
+import { LEGACY_SETUP_REF, SETUP_ORIENTATION, SETUP_REF } from './sessions/setup-session.js';
 import { createDebugNote, saveDebugNote } from './memory/debug-notes.js';
-import { persistView } from './memory/view.js';
 import { persistActive } from './memory/active.js';
 import { persistNames } from './memory/names.js';
 import { persistGroups } from './memory/groups.js';
@@ -31,13 +24,11 @@ import { persistModes } from './memory/modes.js';
 import { persistOnboarded } from './memory/onboarded.js';
 import { resolveClaudeBin, isCompiled } from './sessions/claude-bin.js';
 import { createTaskEffects } from './crew/task-effects.js';
-import { dismissUpgradeNotice, takeUpgradeNotice } from './memory/upgrade-notice.js';
 import { SessionManager, connectStore } from './sessions/manager.js';
 import { type SecretCopy, startSecretSweep } from './sessions/secrets.js';
 import { loadTranscript, restoreHistory } from './sessions/history.js';
 import { loadRegistry, renameSession } from './sessions/registry.js';
 import { Store } from './state/store.js';
-import { VoiceInput } from './speech/voice-in.js';
 import { connectTimers } from './state/timers.js';
 import { connectMachines, readMachineStatuses } from './remote/cockpit-machines.js';
 import { createAnnouncer } from './announce/announce.js';
@@ -53,7 +44,7 @@ configureLog({ file: paths.logFile });
 const log = createLogger('main');
 
 const token = ensureToken(paths);
-// Lets a page inject dictated words (window.voiceos.say) — demos and screenshots, never by default.
+// Lets a page send words without a microphone — demos and screenshots, never by default.
 const isSpeechSimulated = process.env.VOICEOS_DEBUG_SPEECH === '1';
 const store = new Store();
 
@@ -62,11 +53,6 @@ const claudeBin = resolveClaudeBin({
 	compiled: isCompiled(),
 	which: (command) => Bun.which(command),
 });
-
-// What the page's setup sheet lists: the Soniox key, again whenever it changes, and claude.
-const reportMissing = (keys: Keys): void => {
-	store.dispatch({ type: 'setup', missing: missingFor({ keys, paths, claudeBin }) });
-};
 
 log.info('claude executable', { bin: claudeBin ?? 'sdk-bundled' });
 
@@ -119,11 +105,9 @@ const manager = new SessionManager({
 	onTasksChanged: () => void machines.refreshWorktrees(),
 });
 
-// A key saved while Voice OS runs (the page's keys sheet, crew server keys set) is used from the next
-// dictation on, and the page's missing list follows.
-const keys = watchKeys({ paths, onChange: reportMissing });
+// A key saved while crew's server runs (Settings, crew server keys set) is used from the next request.
+const keys = watchKeys({ paths });
 
-reportMissing(keys.current);
 connectTimers(store);
 
 // The Voice OS tab: its sessions live here, and only this process ever holds the providers' keys.
@@ -156,7 +140,7 @@ startAnnounceFeed({
 	boot: randomBytes(3).toString('hex'),
 });
 
-// The page's debug notes: what it showed then, beside the developer's words (crew server debug-notes).
+// The page's debug notes: what the sessions were doing then, beside the developer's words (crew server debug-notes).
 store.onEffect((effect) => {
 	if (effect.type !== 'save_debug_note') {
 		return;
@@ -178,7 +162,7 @@ store.onEffect((effect) => {
 	}
 });
 
-// Assigned once the gateway starts below; dictated words reach their tab through it.
+// Assigned once the gateway starts below; the recorded state names its port.
 let gateway: ReturnType<typeof startGateway> | null = null;
 
 const machines = connectMachines({
@@ -195,17 +179,6 @@ const machines = connectMachines({
 });
 
 deliverSecret = machines.deliverSecret;
-
-const voiceIn = new VoiceInput({
-	store,
-	get apiKey() {
-		return keys.current.soniox;
-	},
-	onWords: (client, text) => void gateway?.send(client, { type: 'dictation_words', text }),
-	onKept: (client, text) => void gateway?.send(client, { type: 'dictation_kept', text }),
-	onError: (client, message) => void gateway?.send(client, { type: 'dictation_error', message }),
-	debugAudioDir: process.env.VOICEOS_DEBUG_AUDIO === '1' ? paths.debugAudioDir : null,
-});
 
 persistOnboarded({ store, file: paths.onboardedFile });
 
@@ -241,16 +214,13 @@ void machines.monitorDevServers();
 
 // Before the active set: the sessions it starts start in their saved mode.
 persistModes({ store, file: paths.modesFile });
-// Before the view: a saved session view opened from Active finds its session already active. Starts
-// the active sessions of this Mac; a remote's start when its link is up.
+// Starts the active sessions of this Mac; a remote's start when its link is up.
 persistActive({ store, file: paths.activeFile, legacyFile: paths.pinnedFile });
 persistNames({ store, file: paths.namesFile });
-// After the active set (groups keep only active members), before the view: a saved session view
-// outside the open group then closes it once.
+// After the active set: groups keep only active members.
 persistGroups({ store, file: paths.groupsFile });
 // After the first listing: a hand-over made while Voice OS was down (crew task hand) goes now.
 persistHands({ store, file: paths.handsFile });
-persistView({ store, file: paths.viewFile });
 
 const pollTimer = setInterval(async () => {
 	machines.loadMachines();
@@ -279,22 +249,6 @@ const taskEffects = createTaskEffects({
 
 store.onEffect(taskEffects);
 await taskEffects({ type: 'refresh_tools' });
-
-const upgradeNotice = takeUpgradeNotice({
-	markerFile: join(paths.voiceDir, 'upgrade-8.json'),
-	sessionsFile: paths.sessionsFile,
-});
-
-if (upgradeNotice) {
-	store.dispatch({ type: 'upgrade_notice', text: upgradeNotice });
-
-	const unsubscribe = store.subscribe((_stamped, state) => {
-		if (state.upgradeNotice === null) {
-			dismissUpgradeNotice(join(paths.voiceDir, 'upgrade-8.json'));
-			unsubscribe();
-		}
-	});
-}
 
 const phones = createPhones({ phonesFile: paths.phonesFile, seenFile: paths.phonesSeenFile });
 const readTailscaleHost = createTailscaleHostReader(paths.tailscaleFile);
@@ -332,9 +286,7 @@ gateway = startGateway({
 			proxyHttpsPort,
 			tailscaleHost: readTailscaleHost(),
 		}),
-	onMessage: createClientMessageHandler({ store, voiceIn, isSpeechSimulated }),
-	onAudio: (chunk, client) => voiceIn.pushAudio(client, chunk),
-	onDisconnect: (client) => voiceIn.disconnect(client),
+	onAction: (action) => store.dispatch(action),
 	readHealth: () => ({
 		pid: process.pid,
 		seq: store.state.seq,

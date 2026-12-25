@@ -1,5 +1,4 @@
-import type { Action } from '../shared/protocol.js';
+import type { Action, PageAction } from '../shared/protocol.js';
 
-export type Dispatch = (action: Action) => void;
-
-export type MicStatus = 'idle' | 'live' | 'denied';
+// PageAction: what the page may send over its socket; Chat's cards take any action (os/tools/dispatch.ts).
+export type Dispatch<A extends Action = PageAction> = (action: A) => void;

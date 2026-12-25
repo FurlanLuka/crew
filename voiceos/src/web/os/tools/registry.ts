@@ -2,7 +2,7 @@
 // you, the running agents, the sessions, a group of them, every task, a session by name (opened, started, managed) and
 // the settings. The address the tab opened on
 // adds one root, so a link to a session opens it in a fresh workspace.
-import { param, root } from '../workspace/define-tool.js';
+import { root } from '../workspace/define-tool.js';
 import type { ActionSpec } from '../../../shared/os-protocol.js';
 import type { Screen } from '../nav.js';
 import {

@@ -2,7 +2,6 @@
 // session slow to open, reconnecting, taken over by another tab, newer than this page, refused or
 // ended. Each with what can be done about it.
 import { useSessionClient, type useWorkspace } from './workspace/use-workspace.js';
-import { CHAT_PATH } from './nav.js';
 import { useOsActions } from './os-context.js';
 import { useStreamStatus } from './use-os.js';
 
@@ -40,7 +39,7 @@ export const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLinePro
 		);
 	}
 
-	// The tab's session is not there yet: the tab waits for it, Chat does not need it.
+	// The tab's session is not there yet: the tab waits for it.
 	if ((connection === 'connecting' && isSlow) || connection === 'reconnecting') {
 		return (
 			<div
@@ -51,10 +50,6 @@ export const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLinePro
 				{connection === 'reconnecting'
 					? CONNECTION_WORDS.reconnecting
 					: "Voice OS hasn't opened yet."}{' '}
-				Chat works without it.
-				<button type="button" className="btn sm" onClick={() => location.assign(CHAT_PATH)}>
-					Open Chat
-				</button>
 				<button type="button" className="btn sm" onClick={() => void workspace.reset()}>
 					Try again
 				</button>

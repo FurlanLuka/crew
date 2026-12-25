@@ -448,15 +448,14 @@ export const listMachines = (state: State): ApiMachine[] =>
 		detail,
 	}));
 
-// Chat's groups over the active set, in the bar's order: a group sits where its first member does.
+// The groups over the active set, in its order: a group sits where its first member does.
 // A group with no member listed now (its machine's sessions not reported yet) is left out.
 export const listGroups = (state: State): ApiGroupList => {
 	const active = listActiveRefs(state);
 	const groups = state.groups
-		.map(({ id, name, color, refs }) => ({
+		.map(({ id, name, refs }) => ({
 			id,
 			name,
-			color,
 			members: active.filter((ref) => refs.includes(ref)),
 			size: refs.length,
 		}))

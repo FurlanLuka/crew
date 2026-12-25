@@ -38,7 +38,7 @@ describe('voice on as the tab opens', () => {
 	useFreshServer('test');
 
 	it('opening the tab turns voice on, with no click', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await voiceIs(page, 'on');
@@ -47,7 +47,7 @@ describe('voice on as the tab opens', () => {
 	});
 
 	it('turned off, it stays off across a reload; turned on again, a reload starts it again', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const button = bigCard(page).locator('.os-composer .os-voice');
 
 		await waitForTitle(page, FRONT);
@@ -76,7 +76,7 @@ describe('voice on as the tab opens', () => {
 	});
 
 	it('a reload with voice on → voice is on in the new page too, on the line it had', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await voiceIs(page, 'on');
@@ -89,14 +89,14 @@ describe('voice on as the tab opens', () => {
 	});
 
 	it('leaving the tab turns voice off; coming back turns it on again', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await voiceIs(page, 'on');
 		await page.getByRole('button', { name: 'crew Voice OS' }).click();
-		await page.locator('.launch-choice', { hasText: 'Voice OS' }).waitFor({ timeout: 5000 });
+		await page.locator('.launch-choice', { hasText: 'Chat' }).waitFor({ timeout: 5000 });
 		await waitUntil(() => voiceSent().length === 2);
-		await page.locator('.launch-choice', { hasText: 'Voice OS' }).click();
+		await page.locator('.launch-choice', { hasText: 'Chat' }).click();
 		await voiceIs(page, 'on');
 		expect(voiceSent()).toEqual([
 			{ type: 'voice', on: true },
@@ -107,7 +107,7 @@ describe('voice on as the tab opens', () => {
 	});
 
 	it('a browser that keeps the mic shut → one line to tap the mic, its reason, and no retry', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`, undefined, h.server, refuseMic);
+		const { context, page } = await open(`/chat/session/${FRONT}`, undefined, h.server, refuseMic);
 
 		await waitForTitle(page, FRONT);
 		const hint = page.locator('.os-voice-hint');
@@ -127,7 +127,7 @@ describe('voice on as the tab opens', () => {
 
 	it('voice cannot start → one line with its sentence, and no word of tapping the mic', async () => {
 		h.os.switches.isVoiceDown = true;
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		const line = page.locator('.os-conn.crit');
@@ -144,7 +144,7 @@ describe('"stop listening"', () => {
 	useFreshServer('test');
 
 	it('said → the button and box say so and nothing said is sent; "listen", said or clicked, goes on', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const button = bigCard(page).locator('.os-composer .os-voice');
 		const box = bigCard(page).locator('.os-box textarea');
 		const calls = () => h.os.received.filter((message) => message.type === 'tool_result').length;
@@ -178,7 +178,7 @@ describe('the words as they are heard', () => {
 	useFreshServer('test');
 
 	it('listening words show live and grow in place, then the words thought over, then heard → reply', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		const sessionId = await sessionIdOf(page);
@@ -217,7 +217,7 @@ describe('the words as they are heard', () => {
 	});
 
 	it('during a dictation the words show once, in the box, never in the turn line', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		const sessionId = await sessionIdOf(page);
@@ -234,7 +234,7 @@ describe('the words as they are heard', () => {
 	});
 
 	it('a phone: the live line sits above the message box, on one line', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`, PHONE);
+		const { context, page } = await open(`/chat/session/${FRONT}`, PHONE);
 
 		await waitForTitle(page, FRONT);
 		const sessionId = await sessionIdOf(page);

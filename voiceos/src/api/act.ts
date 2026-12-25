@@ -195,7 +195,7 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 export const planSessionAction = (state: State, ref: string, request: SessionRequest): ActPlan =>
 	guardReach(state, planSessionRequest(state, ref, request));
 
-// The page's debug note, with the session its tab shows: what Chat has on screen is another matter.
+// The page's debug note, with the session its tab shows.
 export const planDebugNote = (state: State, text: string, ref: string | undefined): ActPlan =>
 	ref !== undefined && !sessionOf(state, ref)
 		? refuse('SESSION_NOT_FOUND', `There is no session ${ref}.`)

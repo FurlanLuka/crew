@@ -1,7 +1,7 @@
-// The screenshots in docs/images/voice-os/, setup/, home/ and tutorials/, rendered from the real page
+// The screenshots in docs/images/chat/, setup/, home/ and tutorials/, rendered from the real page
 // and a made-up state: the demo store (store-front and store-api) on this Mac and a build box.
 //
-// Rerun after a UI change that the docs show (Home, a Voice OS view, a Set up page): `bun run
+// Rerun after a UI change that the docs show (Home, Chat, a Set up page): `bun run
 // docs:screenshots` from voiceos/. The state goes through the real reducer, the page is the real
 // bundle behind the real gateway on a random localhost port, crew is the fake the UI tests use
 // (crew's own JSON shapes, from voiceos/testdata/, with the store seeded over them), and Chromium is Playwright's. Nothing reads or
@@ -17,16 +17,18 @@ import { listAllowedOrigins } from '../src/gateway/auth.js';
 import { startGateway, type Gateway } from '../src/gateway/server.js';
 import { configureLog } from '../src/log.js';
 import { LOCAL_MACHINE } from '../src/shared/machine-ref.js';
-import type { Input, PendingAsk, State, View } from '../src/shared/protocol.js';
+import type { Input, PendingAsk, State } from '../src/shared/protocol.js';
+import type { TaskInfo } from '../src/shared/tasks.js';
 import { createInitialState, reduce } from '../src/state/reducer.js';
 import { Store } from '../src/state/store.js';
 import type { CrewProject } from '../src/web/setup/types.js';
 import { createFakeCrew, type FakeCrew } from '../test/support/fake-crew.js';
+import { createScriptedOs } from '../test/support/scripted-os.js';
 
 const IMAGES_DIR = join(import.meta.dir, '..', '..', 'docs', 'images');
 const TOKEN = 'd'.repeat(64);
 const VIEWPORT = { width: 1440, height: 900 };
-// A page that opens this narrow is a phone: Voice OS's phone layout, shot at the phone's own density.
+// A page that opens this narrow is a phone, shot at the phone's own density.
 const PHONE = { width: 390, height: 844 };
 const PHONE_AGENTS = {
 	iphone:
@@ -38,7 +40,6 @@ const PHONE_AGENTS = {
 const LOCAL_HOME = '/Users/dev';
 const REMOTE_HOME = '/home/dev';
 const REMOTE = 'store-vm';
-const OFFLINE = 'lab-vm';
 const MODEL = 'claude-opus-5-5[1m]';
 
 // The demo store a video shows: a React storefront and the FastAPI service behind it, one workspace
@@ -846,13 +847,13 @@ const buildWorld = ({ isWrk1Asking = false, isWrk1Done = false }: WorldOptions =
 	return play(steps);
 };
 
-type ShotDir = 'voice-os' | 'setup' | 'home' | 'tutorials';
+type ShotDir = 'chat' | 'setup' | 'home' | 'tutorials';
 
 interface Shot {
-	// Where it is written under docs/images: voice-os/<name>.png unless set.
+	// Where it is written under docs/images: chat/<name>.png unless set.
 	name: string;
 	dir?: ShotDir;
-	// The page's address; /voice when not set (the view comes from the state).
+	// The page's address; Chat's Sessions when not set.
 	path?: string;
 	// What crew answers: the demo store (default), or nothing yet (a first run).
 	crew?: 'demo' | 'empty';
@@ -862,7 +863,6 @@ interface Shot {
 	world?: WorldOptions;
 	// What happens after the shared world, before the shot.
 	stage?: (world: State) => State;
-	view?: View;
 	// Opened from a phone's link, not yet on the home screen: the install guide, as this phone sees it.
 	phoneLink?: 'iphone' | 'android';
 	// Runs in the page before the screenshot.
@@ -928,40 +928,6 @@ const blockWrk1 = (world: State): State => {
 	);
 };
 
-// The Active view with an active session whose machine is out of reach.
-const activeOffline = (world: State): State =>
-	play(
-		[
-			{
-				input: {
-					type: 'machines',
-					machines: [
-						{ id: REMOTE, host: `dev@${REMOTE}`, name: 'Build box' },
-						{ id: OFFLINE, host: `dev@${OFFLINE}`, name: 'Lab box' },
-					],
-				},
-				secondsAgo: 30,
-			},
-			{
-				input: {
-					type: 'machine_status',
-					id: OFFLINE,
-					status: 'unreachable',
-					detail: `ssh ${OFFLINE} timed out`,
-				},
-				secondsAgo: 30,
-			},
-			{
-				input: {
-					type: 'active_loaded',
-					refs: [MAIN, WRK1, REMOTE_SETUP, REMOTE_MAIN, `${OFFLINE}:store/wrk2`],
-				},
-				secondsAgo: 30,
-			},
-		],
-		world,
-	);
-
 // store/main asks store/wrk1 how the order email is built, and the copy of wrk1 answers.
 const askWrk1 = (world: State): State =>
 	play(
@@ -1002,8 +968,6 @@ const askWrk1 = (world: State): State =>
 		],
 		world,
 	);
-
-const OVERVIEW_HEIGHT = 420;
 
 // Two files waiting on store/main: chips above the box, sent with the next words.
 const attachTwoFiles = (world: State): State =>
@@ -1086,8 +1050,63 @@ const API_LOG = [
 	'INFO:     127.0.0.1:61024 - "POST /orders HTTP/1.1" 201 Created',
 ];
 
-const MAIN_VIEW: View = { kind: 'session', ref: MAIN };
+const sessionPath = (ref: string): string => `/chat/session/${ref}`;
 const withMainLine = (world: State): State => play([say(MAIN_LINE, MAIN)], world);
+
+// store/main's tasks: one to do, one working, one done.
+const withTasks = (world: State): State => {
+	const task = (n: number, title: string, patch: Partial<TaskInfo>): TaskInfo => ({
+		id: `a1b2c${n}`,
+		n,
+		title,
+		status: 'not_started',
+		budget: { spent: 0 },
+		rounds: { count: 0 },
+		created: new Date(Date.now() - n * 3_600_000).toISOString(),
+		updated: new Date(Date.now() - n * 60_000).toISOString(),
+		...patch,
+	});
+	const tasks = [
+		task(1, 'Round the cart totals in euros', {
+			status: 'done',
+			summary: 'Totals round per line now; 6 tests added.',
+		}),
+		task(2, 'Empty state for a search with no results', {
+			status: 'working',
+			summary: 'Building the empty state.',
+		}),
+		task(3, 'Lazy-load the product images', {}),
+	];
+
+	return play(
+		[
+			{
+				input: {
+					type: 'worktrees',
+					worktrees: world.order.map((ref) => ({
+						...worktree(ref, world.sessions[ref]?.label, ref === 'setup' || ref === REMOTE_SETUP),
+						...(ref === MAIN ? { tasks } : {}),
+					})),
+				},
+				secondsAgo: 20,
+			},
+		],
+		withMainLine(world),
+	);
+};
+
+// Two sessions of the store kept together, the build box's on its own.
+const withWork = (world: State): State =>
+	play(
+		[{ input: { type: 'create_group', refs: [MAIN, WRK1], name: 'search' }, secondsAgo: 20 }],
+		world,
+	);
+
+// One of a session's cards, opened beside it.
+const openBeside = async (page: Page, card: string): Promise<void> => {
+	await page.locator('.os-main .os-pane-btn', { hasText: card }).click();
+	await page.locator('.os-side').getByRole('heading', { name: card }).waitFor();
+};
 
 const FIRST_RUN = 'main[aria-label="First run"]';
 
@@ -1141,69 +1160,91 @@ const TUTORIAL_FIRST_RUN = {
 
 const SHOTS: Shot[] = [
 	{ name: 'crew-home', dir: 'home', path: '/' },
-	{ name: 'activate', view: { kind: 'activate' } },
-	{ name: 'settings', view: { kind: 'settings' } },
-	{ name: 'session', view: MAIN_VIEW, stage: withMainLine },
-	{ name: 'active', view: { kind: 'active' }, stage: activeOffline, height: OVERVIEW_HEIGHT },
 	{
-		name: 'question',
-		view: { kind: 'session', ref: WRK1 },
-		world: { isWrk1Asking: true },
+		name: 'hero',
+		path: sessionPath(REMOTE_MAIN),
+		stage: (world) =>
+			play(
+				[
+					say(
+						'Build box, store main: product cards and the cart use the CDN now, nine tests pass. The confirmation email is next.',
+						REMOTE_MAIN,
+					),
+				],
+				world,
+			),
+		prepare: (page) => openBeside(page, 'Dev servers'),
+	},
+	{ name: 'sessions', path: '/chat/sessions', world: { isWrk1Asking: true }, stage: withWork },
+	{ name: 'session', path: sessionPath(MAIN), stage: withMainLine },
+	{ name: 'question', path: sessionPath(WRK1), world: { isWrk1Asking: true } },
+	{
+		name: 'permission',
+		path: sessionPath(MAIN),
+		stage: (world) => askToMigrate(withMainLine(world)),
 	},
 	{
 		name: 'approval',
-		view: { kind: 'session', ref: WRK1 },
+		path: sessionPath(WRK1),
 		world: { isWrk1Done: true },
 		stage: blockWrk1,
 	},
 	{
-		name: 'phone',
-		view: MAIN_VIEW,
-		viewport: PHONE,
-		stage: withMainLine,
+		name: 'tasks',
+		path: sessionPath(MAIN),
+		stage: withTasks,
+		prepare: (page) => openBeside(page, 'Tasks'),
 	},
-	{ name: 'phone-home', view: { kind: 'active' }, viewport: PHONE, world: { isWrk1Asking: true } },
-	{ name: 'phone-session', view: MAIN_VIEW, viewport: PHONE, stage: withMainLine },
 	{
-		name: 'phone-queue',
-		view: MAIN_VIEW,
-		viewport: PHONE,
-		stage: (world: State) =>
-			play(
-				[
-					{
-						input: { type: 'send', ref: MAIN, text: 'then run the e2e tests for the catalog' },
-						secondsAgo: 30,
-					},
-					{
-						input: { type: 'send', ref: MAIN, text: 'and open a PR when they pass' },
-						secondsAgo: 20,
-					},
-				],
-				withMainLine(world),
-			),
+		name: 'dev-logs',
+		path: sessionPath(MAIN),
+		stage: withMainLine,
+		crewSetup: (crew) => crew.setDevLogs('web', WEB_LOG),
 		prepare: async (page) => {
-			await page.locator('.ph-queue').click();
-			await page.getByRole('region', { name: 'Queued messages' }).waitFor();
+			await openBeside(page, 'Dev servers');
+			await page.getByRole('button', { name: 'web logs' }).click();
+			await page.getByText('$ npm run dev').waitFor();
 		},
+	},
+	{
+		name: 'attachments',
+		path: sessionPath(MAIN),
+		stage: (world) => attachTwoFiles(withMainLine(world)),
+		around: ['.os-composer-wrap'],
+		tight: true,
+	},
+	{
+		name: 'start-session',
+		path: '/chat/sessions',
+		prepare: async (page) => {
+			await page.getByRole('button', { name: 'Start a session' }).click();
+			await page.locator('.os-side').getByText('Build box').first().waitFor();
+		},
+	},
+	{ name: 'settings', path: '/chat/settings' },
+	{
+		name: 'settings-your-phone',
+		path: '/chat/settings',
+		prepare: async (page) => {
+			await page.locator('.os-main [data-ref="phone"] button').first().click();
+			await page.getByRole('button', { name: 'New code' }).click();
+			await page.locator('.qr svg').waitFor();
+		},
+	},
+	{ name: 'phone-session', path: sessionPath(MAIN), viewport: PHONE, stage: withMainLine },
+	{
+		name: 'phone-sessions',
+		path: '/chat/sessions',
+		viewport: PHONE,
+		world: { isWrk1Asking: true },
+		stage: withWork,
 	},
 	{
 		name: 'phone-question',
-		view: { kind: 'session', ref: WRK1 },
+		path: sessionPath(WRK1),
 		viewport: PHONE,
 		world: { isWrk1Asking: true },
 	},
-	{
-		name: 'phone-more',
-		view: MAIN_VIEW,
-		viewport: PHONE,
-		stage: withMainLine,
-		prepare: async (page) => {
-			await page.getByRole('button', { name: 'More' }).click();
-			await page.getByRole('region', { name: 'Session details' }).waitFor();
-		},
-	},
-	{ name: 'phone-settings', view: { kind: 'settings' }, viewport: PHONE },
 	{ name: 'phone-install-iphone', viewport: PHONE, phoneLink: 'iphone' },
 	{
 		name: 'phone-install-android',
@@ -1221,102 +1262,6 @@ const SHOTS: Shot[] = [
 			});
 			await page.getByRole('button', { name: 'Install' }).waitFor();
 		},
-	},
-	{
-		name: 'settings-your-phone',
-		view: { kind: 'settings' },
-		prepare: async (page) => {
-			await page.getByRole('button', { name: 'New code' }).click();
-			await page.getByRole('img', { name: "QR code of the phone's link" }).waitFor();
-		},
-	},
-	{
-		name: 'answer',
-		view: { kind: 'active' },
-		world: { isWrk1Asking: true },
-		height: OVERVIEW_HEIGHT,
-		highlight: ['.ws-home-row.waiting'],
-	},
-	{
-		name: 'new-menu',
-		view: { kind: 'active' },
-		prepare: async (page) => {
-			await page.locator('.vo-new').click();
-			await page.getByRole('menu', { name: 'New' }).waitFor();
-		},
-		around: ['.vo-top', '.nm-menu'],
-		tight: true,
-	},
-	{
-		name: 'new-session',
-		view: { kind: 'active' },
-		prepare: async (page) => {
-			await page.locator('section[aria-label="Home"] .vo-head button.primary').click();
-			const form = page.getByRole('form', { name: /New session on/ });
-			await form.getByRole('textbox', { name: 'Folder' }).fill('~/notes');
-			await form.getByRole('textbox', { name: 'Name' }).fill('research');
-			// Off the field, so the only ring is the one on Start session.
-			await page.locator('.nsd-head h2').click();
-		},
-		highlight: ['.nsd button[type="submit"]'],
-	},
-	{
-		name: 'machine',
-		view: { kind: 'activate', machine: REMOTE },
-		highlight: ['.vo-machine-page .vo-head button.primary'],
-	},
-	{
-		name: 'dev-servers',
-		view: MAIN_VIEW,
-		stage: withMainLine,
-		around: ['section[aria-label="dev servers"]'],
-		tight: true,
-		highlight: ['button[aria-label="web logs"]'],
-	},
-	{
-		name: 'dev-logs',
-		view: MAIN_VIEW,
-		stage: withMainLine,
-		crewSetup: (crew) => crew.setDevLogs('web', WEB_LOG),
-		prepare: async (page) => {
-			await page.getByRole('button', { name: 'web logs' }).click();
-			await page
-				.getByRole('dialog', { name: 'dev server logs' })
-				.getByText('$ npm run dev')
-				.waitFor();
-		},
-	},
-	{
-		name: 'attachments',
-		view: MAIN_VIEW,
-		stage: (world) => attachTwoFiles(withMainLine(world)),
-		around: ['.vo-bar'],
-		highlight: ['button[aria-label="Attach files"]'],
-	},
-	{
-		name: 'permission',
-		view: MAIN_VIEW,
-		stage: (world) => askToMigrate(withMainLine(world)),
-		around: ['.vo-bar'],
-	},
-	{
-		name: 'tab-drag',
-		view: { kind: 'active' },
-		prepare: async (page) => {
-			const tabs = page.locator('.vo-tab[data-ref]');
-			const from = await tabs.nth(2).boundingBox();
-			const to = await tabs.nth(0).boundingBox();
-
-			if (!from || !to) {
-				throw new Error('tab-drag: the tabs are not there');
-			}
-
-			// Held mid-drag over the left half of the first tab: the drop line shows where it lands.
-			await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-			await page.mouse.down();
-			await page.mouse.move(to.x + 6, to.y + to.height / 2, { steps: 8 });
-		},
-		around: ['.vo-top'],
 	},
 	{ name: 'project', dir: 'setup', path: '/setup/project/store-api' },
 	{ name: 'project-form', dir: 'setup', path: '/setup/project/store-front/edit' },
@@ -1377,22 +1322,8 @@ const SHOTS: Shot[] = [
 		path: '/setup/projects',
 		viewport: { width: 390, height: 844 },
 	},
-	{
-		name: 'hero',
-		view: { kind: 'session', ref: REMOTE_MAIN },
-		stage: (world) =>
-			play(
-				[
-					say(
-						'Build box, store main: product cards and the cart use the CDN now, nine tests pass. The confirmation email is next.',
-						REMOTE_MAIN,
-					),
-				],
-				world,
-			),
-	},
 
-	// The tutorials: a first run on an empty Mac, then the store in Set up and Voice OS.
+	// The tutorials: a first run on an empty Mac, then the store in Set up and Chat.
 	{ ...TUTORIAL_FIRST_RUN, name: 'first-run' },
 	{
 		...TUTORIAL_FIRST_RUN,
@@ -1489,27 +1420,27 @@ const SHOTS: Shot[] = [
 	{
 		name: 'composer-chips',
 		dir: 'tutorials',
-		view: MAIN_VIEW,
+		path: sessionPath(MAIN),
 		stage: withMainLine,
-		around: ['.vo-bar'],
+		around: ['.os-composer-wrap'],
+		tight: true,
 	},
 	{
 		name: 'context-menu',
 		dir: 'tutorials',
-		view: MAIN_VIEW,
-		// Taller than the side panel, so nothing of it sits behind the menu.
-		viewport: { width: 1440, height: 1040 },
+		path: sessionPath(MAIN),
 		stage: withMainLine,
 		prepare: async (page) => {
 			await page.locator('.ctx-meter').click();
 			await page.locator('.ctx-menu').waitFor();
 		},
-		around: ['.vo-bar', '.ctx-menu'],
+		around: ['.os-composer-wrap', '.ctx-menu'],
+		tight: true,
 	},
 	{
 		name: 'ask-cards',
 		dir: 'tutorials',
-		view: MAIN_VIEW,
+		path: sessionPath(MAIN),
 		stage: (world) => askWrk1(world),
 	},
 	{
@@ -1744,15 +1675,17 @@ const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<vo
 	);
 
 	try {
+		// Voice's button, off: the tab would turn it on as it opens.
+		await context.addInitScript(() => localStorage.setItem('voiceos.os.voice', 'off'));
 		const page = await context.newPage();
 		const errors: string[] = [];
 
 		page.on('pageerror', (error) => errors.push(error.message));
 		await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
 		await page.goto(
-			`http://localhost:${gateway.port}${shot.phoneLink ? '/phone/docs-shot' : (shot.path ?? '/voice')}`,
+			`http://localhost:${gateway.port}${shot.phoneLink ? '/phone/docs-shot' : (shot.path ?? '/chat/sessions')}`,
 		);
-		await page.waitForSelector('.vo-top, .mtop, .os-inst, .top, .launcher, .first-run');
+		await page.waitForSelector('.os-main h2, .os-inst, .mtop, .top, .launcher, .first-run');
 		await shot.prepare?.(page);
 		// The stream scrolls to its end, crew's reads land and the mic settles.
 		await page.waitForTimeout(1200);
@@ -1765,7 +1698,7 @@ const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<vo
 			throw new Error(`${shot.name}: the page threw: ${errors.join('; ')}`);
 		}
 
-		const dir = join(IMAGES_DIR, shot.dir ?? 'voice-os');
+		const dir = join(IMAGES_DIR, shot.dir ?? 'chat');
 		mkdirSync(dir, { recursive: true });
 		const path = join(dir, `${shot.name}.png`);
 		const clip = await findClip(page, shot);
@@ -1780,7 +1713,7 @@ const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<vo
 // Names given (`bun run docs:screenshots question approval`): only those shots are retaken. A
 // misspelt name would otherwise take nothing and still exit clean.
 // A name takes every shot of that name; <dir>/<name> (setup/settings) takes one.
-const shotId = (shot: Shot): string => `${shot.dir ?? 'voice-os'}/${shot.name}`;
+const shotId = (shot: Shot): string => `${shot.dir ?? 'chat'}/${shot.name}`;
 
 const isPicked = (shot: Shot, only: string[]): boolean =>
 	only.length === 0 || only.includes(shot.name) || only.includes(shotId(shot));
@@ -1806,6 +1739,8 @@ const main = async (): Promise<void> => {
 	// One fake crew per shot, so a first run starts from nothing.
 	let crew: FakeCrew = createFakeCrew();
 	const runCrew: RunSetupCommand = (machine, command) => crew.runCrew(machine, command);
+	// Chat's server side with its providers scripted: no key, no call.
+	const { os } = createScriptedOs();
 	const gateway = startGateway({
 		store,
 		token: TOKEN,
@@ -1813,12 +1748,12 @@ const main = async (): Promise<void> => {
 		index,
 		listAllowedOrigins: (port) => listAllowedOrigins({ port, proxyHost: null, proxyPort: null }),
 		// The page's clicks and mic go nowhere: each shot is of a fixed state.
-		onMessage: () => undefined,
-		onAudio: () => undefined,
+		onAction: () => undefined,
 		readHealth: () => ({}),
 		// Any phone's link opens: the install guide's shots.
 		findPhone: () => ({ id: 'p1', name: 'Phone', keySha256: '', created: '' }),
 		runCrew,
+		os,
 	});
 	let browser: Browser | null = null;
 
@@ -1842,13 +1777,12 @@ const main = async (): Promise<void> => {
 			}
 
 			shot.crewSetup?.(crew);
-			store.snapshot = shot.view
-				? play([{ input: { type: 'switch_view', view: shot.view }, secondsAgo: 1 }], staged)
-				: staged;
+			store.snapshot = staged;
 			await shoot(browser, gateway, shot);
 		}
 	} finally {
 		await browser?.close();
+		await os.stop();
 		gateway.stop();
 	}
 };

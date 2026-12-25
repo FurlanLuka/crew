@@ -93,7 +93,7 @@ export const takenAfter = (lastTaken: string, hearing: string): string => {
 
 // A message the send action got the session to take, by the session's ref: the dictation's own
 // outcome, so a box whose dictation ended knows its words went whatever the stream then shows (an
-// aside, words merged into a queued message). Told by the action, heard by every box on the tab.
+// aside among them). Told by the action, heard by every box on the tab.
 type SentListener = (ref: string, words: string) => void;
 
 const sentListeners = new Set<SentListener>();

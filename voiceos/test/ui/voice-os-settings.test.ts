@@ -43,24 +43,24 @@ describe('Settings', () => {
 	useFreshServer('test');
 
 	it('the gear opens it and, on it, goes back; the address names it and a reload lands on it', async () => {
-		const { context, page } = await openQuiet(`/os/session/${FRONT}`);
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await gear(page).click();
 		await waitForTitle(page, 'Settings');
 		expect(await gear(page).getAttribute('aria-current')).toBe('page');
-		await waitUntil(() => page.url().endsWith('/os/settings'));
+		await waitUntil(() => page.url().endsWith('/chat/settings'));
 		await shoot(page, 'Settings');
 		await gear(page).click();
 		await waitForTitle(page, FRONT);
 
-		await page.goto(h.server.url('/os/settings'));
+		await page.goto(h.server.url('/chat/settings'));
 		await waitForTitle(page, 'Settings');
 		await context.close();
 	});
 
 	it('each row opens its card beside, and shows which one is open', async () => {
-		const { context, page } = await openQuiet('/os/settings');
+		const { context, page } = await openQuiet('/chat/settings');
 
 		await waitForTitle(page, 'Settings');
 
@@ -86,7 +86,7 @@ describe('Settings', () => {
 	});
 
 	it('a code only on New code; revoked, its row goes; the link never reaches the tab’s session', async () => {
-		const { context, page } = await openQuiet('/os/settings');
+		const { context, page } = await openQuiet('/chat/settings');
 
 		await waitForTitle(page, 'Settings');
 		const card = await openSection(page, 'phone', 'Phone and tablet');
@@ -121,7 +121,7 @@ describe('Settings', () => {
 	});
 
 	it('a key replaced: refused says why and stays open; saved closes; neither reaches the tab’s session', async () => {
-		const { context, page } = await openQuiet('/os/settings');
+		const { context, page } = await openQuiet('/chat/settings');
 
 		await waitForTitle(page, 'Settings');
 		const card = await openSection(page, 'voice', 'Voice');
@@ -139,7 +139,7 @@ describe('Settings', () => {
 	});
 
 	it('what crew opens on: picked here, the list follows, and a fresh load goes there', async () => {
-		const { context, page } = await openQuiet('/os/settings');
+		const { context, page } = await openQuiet('/chat/settings');
 
 		await waitForTitle(page, 'Settings');
 		const card = await openSection(page, 'opening', 'Opening crew');
@@ -148,7 +148,7 @@ describe('Settings', () => {
 		await card.getByText('Voice OS', { exact: true }).click();
 		expect(await row(page, 'opening').innerText()).toContain('Voice OS');
 		await page.goto(h.server.url('/'));
-		await waitUntil(() => new URL(page.url()).pathname.startsWith('/os'));
+		await waitUntil(() => new URL(page.url()).pathname.startsWith('/chat'));
 		await context.close();
 	});
 });
@@ -157,7 +157,7 @@ describe('without the voice keys', () => {
 	useFreshServer('test', NO_KEYS);
 
 	it('the tab opens and types; no talking, no mic, one quiet line that opens the keys', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		expect(await page.locator('.os-voice').count()).toBe(0);
@@ -181,7 +181,7 @@ describe('without the voice keys', () => {
 	});
 
 	it('voice and words forced over the socket → nothing asked of a provider', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await sayTo(page, 'open all tasks');
@@ -192,7 +192,7 @@ describe('without the voice keys', () => {
 	});
 
 	it('the keys saved on the card → talking is there without a reload', async () => {
-		const { context, page } = await openQuiet(`/os/session/${FRONT}`);
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await page.getByRole('button', { name: 'Add the voice keys' }).click();
@@ -226,7 +226,7 @@ describe('with Soniox alone', () => {
 	useFreshServer('test', { ...TEST_KEYS, jev: null, anthropic: null });
 
 	it('the mic dictates and sends; words after it do nothing, and voice goes off by itself', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		expect(await page.locator('.os-voice').count()).toBe(0);

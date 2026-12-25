@@ -1,6 +1,6 @@
 // Which sessions run. Active: Voice OS runs its Claude. Inactive: no process — browsable on the
 // page, where it can be activated. The one reading of the set: nothing else reads state.active.
-import { baseRef, isChatRef, isSetupRef, isTaskRef, readMachine } from './machine-ref.js';
+import { baseRef, isSetupRef, isTaskRef, readMachine } from './machine-ref.js';
 import type { PendingAsk, State } from './protocol.js';
 
 // A setup session (this Mac's "setup", a remote's "vm1:setup") is never active: it lives in Set up,
@@ -28,31 +28,9 @@ export const listVoiceRefsOn = (state: State, machine: string | null): string[] 
 		(ref) => !isSetupRef(ref) && (machine === null || readMachine(ref) === machine),
 	);
 
-export interface MachineCounts {
-	worktrees: number;
-	active: number;
-	plain: number;
-}
-
-// What a machine holds, as Home's cards and the New menu show it.
-export const countMachineRefs = (state: State, machine: string): MachineCounts => {
-	const refs = listVoiceRefsOn(state, machine);
-
-	return {
-		worktrees: refs.filter((ref) => !isChatRef(ref)).length,
-		active: refs.filter((ref) => isActive(state, ref)).length,
-		plain: refs.filter(isChatRef).length,
-	};
-};
-
 // The active sessions in the page's order (state.order).
 export const listActiveInOrder = (state: State): string[] =>
 	state.order.filter((ref) => isActive(state, ref));
-
-// Active refs whose session is not here (its machine out of reach, its worktree gone): the page shows
-// them as their own tiles, and they start once they are back.
-export const listActiveMissing = (state: State): string[] =>
-	state.active.filter((ref) => !isSetupRef(ref) && !state.sessions[ref]);
 
 // The asks the cockpit shows: a setup session's are answered in Set up's chat.
 export const listOpenAsks = (state: State): PendingAsk[] =>

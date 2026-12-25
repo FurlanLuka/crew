@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test';
 import { run, worktree } from '../../test/support/reduce.js';
 import type { Input, State } from '../shared/protocol.js';
 import type { Effect } from './reducer.js';
-import { updateSession } from './helpers.js';
 import { SUBAGENT_ITEMS_KEPT } from './subagents.js';
 import { PEER_REQUESTS_PER_TURN, resolveAskTarget } from './session-asks.js';
 

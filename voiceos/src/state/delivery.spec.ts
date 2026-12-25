@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { DevServer, Input, PendingAsk, SessionStatus, State } from '../shared/protocol.js';
+import type { DevServer, PendingAsk, SessionStatus, State } from '../shared/protocol.js';
 import { buildSessionNote, buildSituationNote, decideDelivery, type Delivery } from './delivery.js';
 import {
 	idleSession,
@@ -244,93 +244,6 @@ describe('promote_queued', () => {
 		expect(effects).toEqual([{ type: 'worker_start', ref: REF, mode: 'auto' }]);
 		expect(unknown.state.sessions[REF]).toEqual(stopped.sessions[REF]);
 		expect(unknown.effects).toEqual([]);
-	});
-});
-
-describe('promote_all_queued', () => {
-	const send = (text: string, note?: string): Input => ({
-		type: 'send',
-		ref: REF,
-		text,
-		...(note ? { note } : {}),
-	});
-	const twoQueued = () =>
-		run([send('use proxy pair', 'note one'), send('then the tests', 'note two')], {
-			start: runningSession(),
-		}).state;
-	const promoteAll: Input = { type: 'promote_all_queued', ref: REF };
-
-	it('while it works → both, in order, cut the work as one message with both notes', () => {
-		const start = twoQueued();
-		const firstId = start.sessions[REF]?.queue[0]?.id;
-		const { state, effects } = run([promoteAll], { start });
-
-		expect(effects).toEqual([{ type: 'worker_interrupt', ref: REF }]);
-		expect(state.sessions[REF]?.queue).toEqual([
-			{
-				id: firstId ?? '',
-				text: 'use proxy pair\n\nthen the tests',
-				at: expect.any(Number),
-				note: 'note one\n\nnote two',
-			},
-		]);
-	});
-
-	it('idle with words waiting → merged at the front, in order', () => {
-		const start = idleSession();
-		const session = start.sessions[REF]!;
-		const waiting: State = {
-			...start,
-			sessions: {
-				...start.sessions,
-				[REF]: {
-					...session,
-					queue: [
-						{ id: 'q1', text: 'use proxy pair', at: 1 },
-						{ id: 'q2', text: 'then the tests', at: 2 },
-					],
-				},
-			},
-		};
-		const { state, effects } = run([promoteAll], { start: waiting });
-
-		expect(effects).toEqual([]);
-		expect(state.sessions[REF]?.queue).toEqual([
-			{ id: 'q1', text: 'use proxy pair\n\nthen the tests', at: 1 },
-		]);
-	});
-
-	it("stopped, with Voice OS's own retry between them → theirs merged first and started; the retry stays queued", () => {
-		const stopped = run([{ type: 'worker_exited', ref: REF, error: 'exit 1' }], {
-			start: twoQueued(),
-		}).state;
-		const [first, second] = stopped.sessions[REF]?.queue ?? [];
-		const retry = { id: 'r1', text: 'The user allows this once: retry "x" now.', at: 3 };
-		const withRetry: State = {
-			...stopped,
-			sessions: {
-				...stopped.sessions,
-				[REF]: {
-					...stopped.sessions[REF]!,
-					queue: [first!, { ...retry, isRetry: true }, second!],
-				},
-			},
-		};
-		const { state, effects } = run([promoteAll], { start: withRetry });
-
-		expect(effects).toEqual([{ type: 'worker_start', ref: REF, mode: 'auto' }]);
-		expect(state.sessions[REF]?.queue.map((message) => message.text)).toEqual([
-			'use proxy pair\n\nthen the tests',
-			retry.text,
-		]);
-	});
-
-	it('nothing of theirs waiting → nothing changes', () => {
-		const start = runningSession();
-		const { state, effects } = run([promoteAll], { start });
-
-		expect(effects).toEqual([]);
-		expect(state.sessions[REF]).toEqual(start.sessions[REF]);
 	});
 });
 

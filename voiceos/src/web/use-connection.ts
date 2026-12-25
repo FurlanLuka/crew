@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Action, ClientMessage, ServerMessage, State } from '../shared/protocol.js';
+import type { PageAction, ClientMessage, ServerMessage, State } from '../shared/protocol.js';
 import { reduce } from '../state/reducer.js';
 import { logPageFacts, setClientLogSink } from './client-log.js';
 
@@ -28,10 +28,9 @@ export const shouldReloadNow = ({ lastReloadAt, now }: ShouldReloadNowParams): b
 	return lastReloadAt === null || now - lastReloadAt > RELOAD_GAP_MS;
 };
 
-export const shouldKeepWhileOffline = (message: ClientMessage): boolean => {
-	// Clicks and typing are sent on reconnect; a dictation's press and release are moment-bound.
-	return message.type === 'action' || message.type === 'utterance';
-};
+// Clicks and typing are sent on reconnect; a log line is not worth keeping.
+export const shouldKeepWhileOffline = (message: ClientMessage): boolean =>
+	message.type === 'action';
 
 // knownServerId: the server this tab's page came from, once seen.
 export const applyServerMessage = (
@@ -100,12 +99,6 @@ export const useConnection = () => {
 	const outbox = useRef<ClientMessage[]>([]);
 	const stateRef = useRef<State | null>(null);
 	const serverIdRef = useRef<string | null>(null);
-	// This tab's dictation, as the server reports it to this tab alone.
-	const [dictationWords, setDictationWords] = useState<string | null>(null);
-	// A fresh object each time, so the same words twice land twice; taken once by the box.
-	const [keptDictation, setKeptDictation] = useState<KeptDictation | null>(null);
-	const [serverError, setServerError] = useState<ServerError | null>(null);
-
 	useEffect(() => {
 		const lifetime = new AbortController();
 		// Backs off across reconnects and resets once a socket opens.
@@ -120,7 +113,6 @@ export const useConnection = () => {
 			setStatus('connecting');
 			const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
 			const webSocket = new WebSocket(`${scheme}://${location.host}/ws`);
-			webSocket.binaryType = 'arraybuffer';
 			socket.current = webSocket;
 			// Set on open: a socket that never opened was refused, not dropped.
 			let hasOpened = false;
@@ -147,26 +139,6 @@ export const useConnection = () => {
 
 			webSocket.onmessage = (event) => {
 				const message = JSON.parse(String(event.data)) as ServerMessage;
-
-				if (message.type === 'dictation_words') {
-					setDictationWords(message.text);
-
-					return;
-				}
-
-				// The server clears the live words (dictation_words null) before it sends these.
-				if (message.type === 'dictation_kept') {
-					setKeptDictation({ text: message.text });
-
-					return;
-				}
-
-				if (message.type === 'dictation_error') {
-					setDictationWords(null);
-					setServerError({ message: message.message });
-
-					return;
-				}
 
 				// A message the gateway refused: this page's bug, not the developer's to act on.
 				if (message.type === 'error') {
@@ -201,8 +173,6 @@ export const useConnection = () => {
 
 			webSocket.onclose = () => {
 				socket.current = null;
-				// The server drops a dictation whose tab went away: nothing more of it comes.
-				setDictationWords(null);
 
 				if (lifetime.signal.aborted) {
 					return;
@@ -253,7 +223,7 @@ export const useConnection = () => {
 		}
 	}, []);
 
-	const dispatch = useCallback((action: Action) => send({ type: 'action', action }), [send]);
+	const dispatch = useCallback((action: PageAction) => send({ type: 'action', action }), [send]);
 
 	useEffect(() => {
 		setClientLogSink(send);
@@ -261,47 +231,10 @@ export const useConnection = () => {
 		return () => setClientLogSink(null);
 	}, [send]);
 
-	const sendBinary = useCallback((chunk: ArrayBuffer) => {
-		if (socket.current?.readyState === WebSocket.OPEN) {
-			socket.current.send(chunk);
-		}
-	}, []);
-
-	const takeKept = useCallback(() => setKeptDictation(null), []);
-	const dismissError = useCallback(() => setServerError(null), []);
-	const dictationFeed: DictationFeed = {
-		words: dictationWords,
-		kept: keptDictation,
-		error: serverError,
-		takeKept,
-		dismissError,
-	};
-
 	return {
 		state,
 		status,
 		send,
 		dispatch,
-		sendBinary,
-		dictationFeed,
 	};
 };
-
-export interface KeptDictation {
-	text: string;
-}
-
-// A fresh object each time, so the same refusal twice shows twice.
-export interface ServerError {
-	message: string;
-}
-
-/** What the server tells this tab alone about its dictation, and the box's ways to settle it. */
-export interface DictationFeed {
-	words: string | null;
-	kept: KeptDictation | null;
-	error: ServerError | null;
-	// The box took the kept words: a box mounted later never takes them again.
-	takeKept: () => void;
-	dismissError: () => void;
-}

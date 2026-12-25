@@ -1,19 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'bun:test';
 import type { Machine, State } from './protocol.js';
 import { createInitialState, createSession } from '../state/reducer.js';
 import {
-	currentMachine,
 	diffMachines,
-	HOME_VIEW,
 	isKnownMachineRef,
 	isReachable,
 	isValidHost,
 	listWaitingRefs,
-	machineIdFor,
-	parentView,
-	readElsewhereMachine,
 } from './machines.js';
 
 const machine = (id: string, patch: Partial<Machine> = {}): Machine => ({
@@ -43,23 +36,6 @@ const withSessions = (refs: string[], patch: Partial<State> = {}): State => ({
 	),
 	order: refs,
 	...patch,
-});
-
-// One table for both sides: crew's Go (crew server machines) reads it too.
-const MACHINE_IDS: { host: string; taken: string[]; id: string }[] = JSON.parse(
-	readFileSync(
-		join(import.meta.dir, '../../../crew/internal/voice/testdata/machine-ids.json'),
-		'utf8',
-	),
-);
-
-describe('machineIdFor', () => {
-	it.each(MACHINE_IDS.map((row) => [row.host, row] as const))(
-		'%s → the id crew gives it too',
-		(_host, row) => {
-			expect(machineIdFor(row.host, row.taken)).toBe(row.id);
-		},
-	);
 });
 
 describe('isValidHost', () => {
@@ -94,27 +70,6 @@ describe('diffMachines', () => {
 	});
 });
 
-describe('readElsewhereMachine', () => {
-	const remote = 'vm1:crew/main';
-	const base = withSessions(['crew/main', remote], {
-		machines: { vm1: machine('vm1', { name: 'Personal' }) },
-	});
-
-	it('a local session → null', () => expect(readElsewhereMachine(base, 'crew/main')).toBeNull());
-	it('a remote session, the developer inside that machine → null', () =>
-		expect(
-			readElsewhereMachine({ ...base, view: { kind: 'activate', machine: 'vm1' } }, remote),
-		).toBeNull());
-	it('a remote session the developer named → null', () =>
-		expect(
-			readElsewhereMachine({ ...base, names: { [remote]: 'voice os dev' } }, remote),
-		).toBeNull());
-	it('a remote unnamed session seen from elsewhere → its machine name', () =>
-		expect(readElsewhereMachine(base, remote)).toBe('Personal'));
-	it('a machine the state does not know → null', () =>
-		expect(readElsewhereMachine(base, 'gpu:crew/main')).toBeNull());
-});
-
 describe('isKnownMachineRef', () => {
 	const state = withSessions([], { machines: { vm1: machine('vm1') } });
 
@@ -138,51 +93,6 @@ describe('isReachable', () => {
 
 	it('a machine that is gone → not reachable', () => {
 		expect(isReachable(withSessions([]), 'vm9:store/main')).toBe(false);
-	});
-});
-
-describe('views', () => {
-	const state = withSessions(['store/main', 'vm1:store/main'], {
-		machines: { vm1: machine('vm1') },
-	});
-
-	it('home → Active; up from Activate or Settings → home', () => {
-		expect(HOME_VIEW).toEqual({ kind: 'active' });
-		expect(
-			parentView({ ...withSessions([]), view: { kind: 'activate', machine: 'local' } }),
-		).toEqual(HOME_VIEW);
-		expect(parentView({ ...withSessions([]), view: { kind: 'settings' } })).toEqual(HOME_VIEW);
-	});
-
-	it('up from a session not opened from Active → its machine on Activate, this Mac included', () => {
-		const inSession: State = { ...state, view: { kind: 'session', ref: 'vm1:store/main' } };
-		const local: State = {
-			...withSessions(['store/main']),
-			view: { kind: 'session', ref: 'store/main' },
-		};
-
-		expect(parentView(inSession)).toEqual({ kind: 'activate', machine: 'vm1' });
-		expect(parentView(local)).toEqual({ kind: 'activate', machine: 'local' });
-	});
-
-	it('up from a session opened from Active → Active → home', () => {
-		const fromActive: State = {
-			...state,
-			view: { kind: 'session', ref: 'vm1:store/main', from: 'active' },
-		};
-
-		expect(parentView(fromActive)).toEqual({ kind: 'active' });
-		expect(parentView({ ...state, view: { kind: 'active' } })).toEqual(HOME_VIEW);
-	});
-
-	it("currentMachine → the session's machine, or Activate's filter; none on views of all", () => {
-		expect(currentMachine({ ...state, view: { kind: 'session', ref: 'store/main' } })).toBe(
-			'local',
-		);
-		expect(currentMachine({ ...state, view: { kind: 'activate', machine: 'vm1' } })).toBe('vm1');
-		expect(currentMachine({ ...state, view: { kind: 'active' } })).toBeNull();
-		expect(currentMachine({ ...state, view: { kind: 'activate' } })).toBeNull();
-		expect(currentMachine({ ...state, view: { kind: 'settings' } })).toBeNull();
 	});
 });
 

@@ -225,7 +225,7 @@ export const WorkstreamPage = ({ ctx, workstreamRef }: WorkstreamPageProps) => {
 				<button
 					type="button"
 					className="btn primary"
-					onClick={() => ctx.openVoice(refOn(ctx.machine, workstreamRef))}
+					onClick={() => ctx.openChat(refOn(ctx.machine, workstreamRef))}
 				>
 					Open in Chat
 				</button>

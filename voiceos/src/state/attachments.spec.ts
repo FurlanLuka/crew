@@ -114,15 +114,6 @@ describe('the next words take them along', () => {
 		expect(effects.some((effect) => effect.type === 'side_answer')).toBe(true);
 	});
 
-	it('typed words queued behind others, then all promoted, carry both their files once each', () => {
-		const first = run([send('first')], { start: withFiles(runningSession(), REPORT) }).state;
-		const second = run([added(SHOT), added(REPORT), send('second')], { start: first }).state;
-		const { state } = run([{ type: 'promote_all_queued', ref: REF }], { start: second });
-
-		expect(state.sessions[REF]?.queue).toHaveLength(1);
-		expect(state.sessions[REF]?.queue[0]?.attachments).toEqual([REPORT, SHOT]);
-	});
-
 	it('another session keeps its own', () => {
 		const start = run(
 			[{ type: 'activate', ref: 'store/wrk1' }, added(REPORT), added(SHOT, 'store/wrk1')],
@@ -174,10 +165,7 @@ describe('words that never went give their files back', () => {
 
 		expect(waiting(start, ref)).toEqual([REPORT]);
 		expect(
-			run([{ type: 'remove_machine', id: 'other' }], { start }).state.attachments[ref],
-		).toEqual([REPORT]);
-		expect(
-			run([{ type: 'remove_machine', id: 'personal' }], { start }).state.attachments[ref],
+			run([{ type: 'machines', machines: [] }], { start }).state.attachments[ref],
 		).toBeUndefined();
 	});
 });

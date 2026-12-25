@@ -1,5 +1,5 @@
 import type { Server, ServerWebSocket } from 'bun';
-import type { AppClientMessage, ServerMessage } from '../shared/protocol.js';
+import type { PageAction, ServerMessage } from '../shared/protocol.js';
 import type { Store } from '../state/store.js';
 import { createLogger } from '../log.js';
 import {
@@ -59,10 +59,7 @@ export interface GatewayOptions {
 	port: number;
 	listAllowedOrigins: (port: number) => string[];
 	index: Bun.HTMLBundle | Response;
-	onMessage: (message: AppClientMessage, clientId: string) => void;
-	// A dictation's microphone audio, from the tab that holds the press.
-	onAudio: (chunk: Uint8Array, clientId: string) => void;
-	onDisconnect?: (clientId: string) => void;
+	onAction: (action: PageAction) => void;
 	readHealth: () => Record<string, unknown>;
 	// A stored image by its name in Voice OS's media folder — nothing else on disk is ever served.
 	readMedia?: (name: string) => MediaFile;
@@ -91,7 +88,6 @@ export interface GatewayOptions {
 export interface Gateway {
 	port: number;
 	broadcast: (message: ServerMessage) => void;
-	send: (client: string, message: ServerMessage) => boolean;
 	countClients: () => number;
 	// The chat API's open event streams.
 	countApiStreams: () => number;
@@ -222,10 +218,13 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 			// One page: the browser's router picks Home, Chat, Set up or the Voice OS tab from the path,
 			// so a deep link or a refresh lands where it was.
 			'/': options.index,
-			'/voice': options.index,
-			'/voice/*': options.index,
 			'/setup': options.index,
 			'/setup/*': options.index,
+			'/chat': options.index,
+			'/chat/*': options.index,
+			// Chat's old addresses: the page puts the new one in their place (web/router.ts).
+			'/voice': options.index,
+			'/voice/*': options.index,
 			'/os': options.index,
 			'/os/*': options.index,
 			'/api/crew': (request: Request) => {
@@ -380,13 +379,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 					return;
 				}
 
-				if (typeof raw !== 'string') {
-					options.onAudio(raw instanceof Uint8Array ? raw : new Uint8Array(raw), data.id);
-
-					return;
-				}
-
-				const parsed = parseClientMessage(raw);
+				const parsed = parseClientMessage(typeof raw === 'string' ? raw : '');
 
 				if (!parsed.ok) {
 					log.warn('bad client message', { client: data.id, error: parsed.error });
@@ -405,7 +398,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 					return;
 				}
 
-				options.onMessage(message, data.id);
+				options.onAction(message.action);
 			},
 			close(socket) {
 				const { data } = socket;
@@ -418,7 +411,6 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 
 				clients.delete(data.id);
 				log.info('client disconnected', { client: data.id });
-				options.onDisconnect?.(data.id);
 			},
 		},
 	});
@@ -458,17 +450,6 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 	return {
 		port,
 		broadcast: (message) => server.publish(TOPIC, JSON.stringify(message)),
-		send: (client, message) => {
-			const socket = clients.get(client)?.socket;
-
-			if (!socket) {
-				return false;
-			}
-
-			socket.send(JSON.stringify(message));
-
-			return true;
-		},
 		countClients: () => clients.size,
 		countApiStreams: chatApi.countStreams,
 		stop: () => {

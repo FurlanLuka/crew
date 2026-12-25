@@ -4,7 +4,7 @@ import type { PeerRun, StreamItem } from '../../shared/protocol.js';
 import { createSession } from '../../state/reducer.js';
 import { PeerCard } from './PeerCard.js';
 import { QueueList } from './QueueList.js';
-import { PeerRunDialog } from './PeerRunDialog.js';
+
 import { StreamLine } from './StreamLine.js';
 
 type AskCard = Extract<StreamItem, { kind: 'session_ask' }>;
@@ -131,24 +131,6 @@ describe('StreamLine', () => {
 			'<div class="btw" data-status="answered"><div class="btw-q"><b>BTW</b>which branch?',
 		);
 		expect(html).toContain('main');
-	});
-});
-
-describe('PeerRunDialog', () => {
-	it('the copy, the question, its steps, then the answer and where it went', () => {
-		const html = renderToStaticMarkup(
-			<PeerRunDialog
-				run={{ ...RUN, status: 'answered', settledAt: 10_000, answer: 'Five.' }}
-				sessionLabel="checkout-api/main"
-				onClose={() => undefined}
-			/>,
-		);
-
-		expect(html).toContain('question from store-front/main');
-		expect(html).toContain('A copy of checkout-api/main');
-		expect(html).toContain('search for MAX_RETRIES');
-		expect(html).toContain('answer · sent back to store-front/main');
-		expect(html).toContain('Only Read, Grep and Glob run here.');
 	});
 });
 

@@ -9,7 +9,6 @@ import type {
 } from '../shared/protocol.js';
 import type { ReducerResult } from './reducer.js';
 import { sendNow, startWorker, updateSession, withoutEffects } from './helpers.js';
-import { joinAttachments } from './attachments.js';
 
 export const joinNotes = (
 	carried: string | undefined,
@@ -291,48 +290,4 @@ export const promoteQueued = ({
 	}));
 
 	return sendFirst({ state: rest, ref, message, stamped });
-};
-
-// Voice OS's retries and its own information are not the developer's: never merged into theirs,
-// promoted with theirs or taken back as theirs.
-export const isDevelopersMessage = (message: QueuedMessage): boolean =>
-	!message.isRetry && !message.info;
-
-interface PromoteAllQueuedParams {
-	state: State;
-	ref: string;
-	stamped: Stamped;
-}
-
-export const promoteAllQueued = ({
-	state,
-	ref,
-	stamped,
-}: PromoteAllQueuedParams): ReducerResult => {
-	// Send all now: the developer's queued messages become one, in the order they were said, so
-	// Claude reads the request once. A retry Voice OS queued keeps its place: it was never theirs.
-	const waiting = state.sessions[ref]?.queue.filter(isDevelopersMessage) ?? [];
-	const [first] = waiting;
-
-	if (!first) {
-		return withoutEffects(state);
-	}
-
-	const note = waiting.map((message) => message.note).reduce(joinNotes, undefined);
-	const attachments = waiting
-		.map((message) => message.attachments)
-		.reduce(joinAttachments, undefined);
-	const merged: QueuedMessage = {
-		id: first.id,
-		text: waiting.map((message) => message.text).join('\n\n'),
-		at: first.at,
-		...(note ? { note } : {}),
-		...(attachments ? { attachments } : {}),
-	};
-	const rest = updateSession(state, ref, (current) => ({
-		...current,
-		queue: current.queue.filter((message) => !isDevelopersMessage(message)),
-	}));
-
-	return sendFirst({ state: rest, ref, message: merged, stamped });
 };

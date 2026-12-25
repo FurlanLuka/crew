@@ -30,7 +30,7 @@ const openSignals = async (viewport?: { width: number; height: number }) => {
 			{ name: 'simplify', description: 'Tidy the changed code', argumentHint: '' },
 		],
 	});
-	const tab = await openQuiet(`/os/session/${SIGNALS}`, viewport);
+	const tab = await openQuiet(`/chat/session/${SIGNALS}`, viewport);
 
 	await waitForTitle(tab.page, 'signals');
 	await boxOf(tab.page).click();

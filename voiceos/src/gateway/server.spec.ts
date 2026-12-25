@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import {
 	MAX_TEXT_CHARS,
-	type Action,
 	type ClientMessage,
+	type PageAction,
 	type ServerMessage,
 	type State,
 } from '../shared/protocol.js';
 import { Store } from '../state/store.js';
-import { applyServerMessage, shouldKeepWhileOffline } from '../web/use-connection.js';
+import { applyServerMessage } from '../web/use-connection.js';
 import {
 	listAllowedOrigins,
 	COOKIE_NAME,
@@ -39,11 +39,11 @@ interface ConnectedClient {
 	messages: ServerMessage[];
 }
 
-type ActionsByType = { [T in Action['type']]: Extract<Action, { type: T }> };
+type ActionsByType = { [T in PageAction['type']]: Extract<PageAction, { type: T }> };
 
 const bootGateway = (
 	store = new Store(),
-	onMessage = (_: unknown) => {},
+	onAction = (_: unknown) => {},
 	readMedia?: GatewayOptions['readMedia'],
 	runCrew?: GatewayOptions['runCrew'],
 ) => {
@@ -56,8 +56,7 @@ const bootGateway = (
 		index: new Response('<html></html>', { headers: { 'content-type': 'text/html' } }),
 		listAllowedOrigins: (port) =>
 			listAllowedOrigins({ port, proxyHost: 'voice--os.10.0.0.2.nip.io', proxyPort: null }),
-		onMessage: (message) => onMessage(message),
-		onAudio: () => {},
+		onAction: (action) => onAction(action),
 		readHealth: () => ({}),
 	});
 
@@ -248,7 +247,7 @@ describe('gateway', () => {
 
 		const firstClient = await connectClient(port, { origin: createOrigin(port), cookie });
 
-		store.dispatch({ type: 'switch_view', view: { kind: 'session', ref: 'store/main' } });
+		store.dispatch({ type: 'send', ref: 'store/main', text: 'hi' });
 
 		const secondClient = await connectClient(port, { origin: createOrigin(port), cookie });
 
@@ -278,22 +277,20 @@ describe('gateway', () => {
 
 	it('client actions are validated; a malformed one gets an error back', async () => {
 		const received: unknown[] = [];
-		const { port } = bootGateway(new Store(), (message) => received.push(message));
+		const { port } = bootGateway(new Store(), (action) => received.push(action));
 		const client = await connectClient(port, { origin: createOrigin(port), cookie });
 
 		client.socket.send(
 			JSON.stringify({ type: 'action', action: { type: 'send', ref: 'store/main' } }),
 		);
 		client.socket.send(
-			JSON.stringify({ type: 'action', action: { type: 'switch_view', view: { kind: 'active' } } }),
+			JSON.stringify({ type: 'action', action: { type: 'interrupt', ref: 'store/main' } }),
 		);
 		await waitUntil(
 			() => received.length === 1 && client.messages.some((message) => message.type === 'error'),
 		);
 
-		expect(received).toEqual([
-			{ type: 'action', action: { type: 'switch_view', view: { kind: 'active' } } },
-		]);
+		expect(received).toEqual([{ type: 'interrupt', ref: 'store/main' }]);
 		client.socket.close();
 	});
 });
@@ -315,36 +312,9 @@ describe('parseClientMessage', () => {
 	// A field the schema does not know is dropped silently, so every action must come back as sent.
 	const actions: ActionsByType = {
 		send: { type: 'send', ref: 'store/main', text: 'run the tests' },
-		task_add: {
-			type: 'task_add',
-			workstream: 'vm1:store/main',
-			title: 'Fix the cart',
-			body: 'It\nignores discounts',
-		},
-		task_start: { type: 'task_start', ref: 'store/main#3' },
-		task_stop: { type: 'task_stop', ref: 'store/main#3' },
-		task_close: { type: 'task_close', ref: 'store/main#3' },
-		task_hand: { type: 'task_hand', ref: 'store/main#3' },
-		task_reopen: { type: 'task_reopen', ref: 'store/main#3' },
-		task_set_status: {
-			type: 'task_set_status',
-			ref: 'store/main#3',
-			status: 'waiting',
-			summary: 'CI runs',
-		},
-		tool_run: { type: 'tool_run', toolId: '0a1b2c', where: 'task', workstream: 'store/main' },
-		tool_add: { type: 'tool_add', name: 'Review PR', prompt: 'Review the open PR.' },
-		tool_set: { type: 'tool_set', id: '0a1b2c', name: 'Review', prompt: 'Review it.' },
-		tool_rm: { type: 'tool_rm', id: '0a1b2c' },
-		dismiss_upgrade_notice: { type: 'dismiss_upgrade_notice' },
 		set_mode: { type: 'set_mode', ref: 'store/main', mode: 'skip', by: 'page' },
-		add_machine: { type: 'add_machine', host: 'dev@vm1.example.com', name: 'Build box' },
-		rename_machine: { type: 'rename_machine', id: 'vm1', name: 'Build box' },
-		remove_machine: { type: 'remove_machine', id: 'vm1' },
-		dismiss_machine_notice: { type: 'dismiss_machine_notice' },
 		cancel_queued: { type: 'cancel_queued', ref: 'store/main', queuedId: 'q1' },
 		promote_queued: { type: 'promote_queued', ref: 'store/main', queuedId: 'q1' },
-		promote_all_queued: { type: 'promote_all_queued', ref: 'store/main' },
 		attachment_removed: { type: 'attachment_removed', ref: 'store/main', id: 'abc/shot.png' },
 		reload_session: { type: 'reload_session', ref: 'store/main', kind: 'plugins', force: true },
 		set_model: { type: 'set_model', ref: 'store/main', model: 'claude-opus-5-5[1m]' },
@@ -369,53 +339,14 @@ describe('parseClientMessage', () => {
 			isApproved: false,
 			message: 'keep the old schema',
 		},
-		switch_view: { type: 'switch_view', view: { kind: 'session', ref: 'store/main' } },
 		activate: { type: 'activate', ref: 'vm1:store/main' },
-		deactivate: { type: 'deactivate', ref: 'vm1:store/main' },
 		interrupt: { type: 'interrupt', ref: 'store/main' },
-		allow_denied: { type: 'allow_denied', denialId: 'd1' },
-		dismiss_denial: { type: 'dismiss_denial', denialId: 'd1' },
-		dev_start: { type: 'dev_start', ref: 'store/main' },
-		dev_stop: { type: 'dev_stop', ref: 'store/main' },
-		dev_restart: { type: 'dev_restart', ref: 'store/main' },
-		fix_dev: { type: 'fix_dev', ref: 'store/main' },
-		fix_dev_servers: { type: 'fix_dev_servers', ref: 'store/main', servers: ['api'] },
-		dismiss_dev_offer: { type: 'dismiss_dev_offer' },
-		rename_session: { type: 'rename_session', ref: 'vm1:store/main', name: 'voice os dev' },
 		set_onboarded: { type: 'set_onboarded', onboarded: true },
-		move_active: { type: 'move_active', ref: 'store/main', before: null },
-		create_group: {
-			type: 'create_group',
-			refs: ['store/main', 'vm1:store/wrk1'],
-			name: 'store',
-			color: 'teal',
-		},
-		join_group: { type: 'join_group', id: 'g1', ref: 'store/wrk2' },
-		leave_group: { type: 'leave_group', ref: 'store/wrk2' },
-		update_group: { type: 'update_group', id: 'g1', name: 'shop', color: 'pink' },
-		ungroup: { type: 'ungroup', id: 'g12' },
-		open_group: { type: 'open_group', id: null },
-		move_group: { type: 'move_group', id: 'g1', before: 'admin/main' },
 		save_debug_note: { type: 'save_debug_note', text: 'it asked the same question twice' },
 	};
 	const messages: ClientMessage[] = [
 		...Object.values(actions).map((action): ClientMessage => ({ type: 'action', action })),
 		{ type: 'action', action: { type: 'answer_plan', askId: 'a1', isApproved: true } },
-		// Set up's "Open Voice OS": without open the held activation never shows the session.
-		{ type: 'action', action: { type: 'activate', ref: 'checkout-api/main', open: true } },
-		{ type: 'action', action: { type: 'switch_view', view: { kind: 'active' } } },
-		{ type: 'action', action: { type: 'switch_view', view: { kind: 'active' } } },
-		{
-			type: 'action',
-			action: { type: 'switch_view', view: { kind: 'session', ref: 'store/main', from: 'active' } },
-		},
-		{ type: 'utterance', text: 'open checkout' },
-		{ type: 'ptt_start', sampleRate: 48000 },
-		{ type: 'ptt_start' },
-		{ type: 'ptt_stop' },
-		{ type: 'ptt_cancel' },
-		{ type: 'simulate_speech', text: 'run the tests' },
-		{ type: 'simulate_speech', text: 'run the tests', holdMs: 2500 },
 	];
 
 	it.each(messages.map((message) => [JSON.stringify(message), message] as const))(
@@ -423,42 +354,6 @@ describe('parseClientMessage', () => {
 		(_, message) =>
 			expect(parseClientMessage(JSON.stringify(message))).toEqual({ ok: true, message }),
 	);
-
-	it('the voice messages of an older page (listening, playback, mute, Discord, the main tab) → refused', () => {
-		const refused = [
-			{ type: 'listen_start', sampleRate: 48000 },
-			{ type: 'listen_stop' },
-			{ type: 'audio_done', id: 's1' },
-			{ type: 'discord_listen', mode: 'on-demand' },
-			{ type: 'mute', isMuted: false },
-			{ type: 'hello_tab', tabId: 'tab-1' },
-			{ type: 'claim_main' },
-		];
-
-		for (const message of refused) {
-			expect(parseClientMessage(JSON.stringify(message)).ok).toBe(false);
-		}
-	});
-
-	it('the voice actions of an older page (go back, offers, the meanwhile line, voice off) → refused', () => {
-		const refused = [
-			{ type: 'go_back' },
-			{ type: 'take_back', ref: 'store/main', id: 'q1' },
-			{ type: 'held_line_heard', ref: 'store/main', id: 'h1' },
-			{ type: 'play_meanwhile' },
-			{ type: 'recap_heard', refs: ['store/main'] },
-			{ type: 'set_voice_off', voiceOff: true },
-			{ type: 'set_speech_off', speechOff: true },
-			{ type: 'offer_switch', ref: 'store/main' },
-			{ type: 'settle_target', at: 5, toTarget: true },
-			{ type: 'set_mode', ref: 'store/main', mode: 'plan', by: 'voice' },
-			{ type: 'save_debug_note', text: '   ' },
-		];
-
-		for (const action of refused) {
-			expect(parseClientMessage(JSON.stringify({ type: 'action', action })).ok).toBe(false);
-		}
-	});
 
 	it('a debug note as long as the box allows → taken; one longer → refused', () => {
 		const note = (length: number) =>
@@ -470,12 +365,6 @@ describe('parseClientMessage', () => {
 		expect(parseClientMessage(note(MAX_TEXT_CHARS)).ok).toBe(true);
 		expect(parseClientMessage(note(MAX_TEXT_CHARS + 1)).ok).toBe(false);
 	});
-
-	it('a dictation flag from an older page → dropped: every press is a dictation', () =>
-		expect(parseClientMessage(JSON.stringify({ type: 'ptt_start', dictation: true }))).toEqual({
-			ok: true,
-			message: { type: 'ptt_start' },
-		}));
 
 	it('a client cannot attach a Voice OS note to a message', () => {
 		const parsed = parseClientMessage(
@@ -495,58 +384,20 @@ describe('parseClientMessage', () => {
 		});
 	});
 
-	it('an activate from an older page that announced it → the announce dropped, its open kept', () => {
-		const parsed = parseClientMessage(
-			JSON.stringify({
-				type: 'action',
-				action: { type: 'activate', ref: 'store/main', announce: true, open: true },
-			}),
-		);
-
-		expect(parsed).toEqual({
-			ok: true,
-			message: { type: 'action', action: { type: 'activate', ref: 'store/main', open: true } },
-		});
-	});
-
-	it('a page loading groups, a group with other than two refs, an unknown colour, a name empty or past 40 characters, an id not g<n> → refused', () => {
+	it("anything the page does not send, an old page's words and views, a model or mode Claude Code would not take as given → refused", () => {
 		const refused = [
-			// The saved groups come from the server's own file, never from a page.
-			{ type: 'groups_loaded', groups: [], openGroup: null },
-			{ type: 'create_group', refs: ['store/main'], name: 'store', color: 'blue' },
-			{ type: 'create_group', refs: ['a/main', 'b/main', 'c/main'], name: 'store', color: 'blue' },
-			{ type: 'create_group', refs: ['a/main', ''], name: 'store', color: 'blue' },
-			{ type: 'create_group', refs: ['a/main', 'b/main'], name: 'store', color: 'red' },
-			{ type: 'create_group', refs: ['a/main', 'b/main'], name: '', color: 'blue' },
-			{ type: 'create_group', refs: ['a/main', 'b/main'], name: 'x'.repeat(41), color: 'blue' },
-			{ type: 'update_group', id: 'g1', color: 'green' },
-			{ type: 'update_group', id: 'g1', name: 'x'.repeat(41) },
-			{ type: 'join_group', id: '../g1', ref: 'a/main' },
-			{ type: 'open_group', id: 3 },
-			{ type: 'open_group' },
-			{ type: 'move_group', id: 'group-1', before: null },
-		];
-
-		for (const action of refused) {
-			expect(parseClientMessage(JSON.stringify({ type: 'action', action })).ok).toBe(false);
-		}
-	});
-
-	it('a session view from anywhere but Active, the old pin and start actions, an activate without a ref, a page loading the active set or names, a rename without a name or past 60 characters → refused', () => {
-		const refused = [
-			{ type: 'switch_view', view: { kind: 'session', ref: 'store/main', from: 'grid' } },
-			{ type: 'switch_view', view: { kind: 'pinned' } },
-			{ type: 'switch_view', view: { kind: 'session', ref: 'store/main', from: 'pinned' } },
-			{ type: 'pin_session', ref: 'store/main' },
-			{ type: 'start_session', ref: 'store/main' },
-			{ type: 'stop_session', ref: 'store/main' },
+			// Everything but Home and Set up goes through the chat API.
+			{ type: 'switch_view', view: { kind: 'active' } },
+			{ type: 'deactivate', ref: 'store/main' },
+			{ type: 'dev_start', ref: 'store/main' },
+			{ type: 'create_group', refs: ['a/main', 'b/main'], name: 'store' },
+			{ type: 'rename_session', ref: 'store/main', name: 'shop' },
+			{ type: 'set_mode', ref: 'store/main', mode: 'plan', by: 'voice' },
+			{ type: 'save_debug_note', text: '   ' },
 			{ type: 'activate' },
-			{ type: 'deactivate', ref: '' },
 			// The saved set comes from the server's own file, never from a page.
 			{ type: 'active_loaded', refs: ['store/main'] },
 			{ type: 'names_loaded', names: { 'store/main': 'shop' } },
-			{ type: 'rename_session', ref: 'store/main' },
-			{ type: 'rename_session', ref: 'store/main', name: 'x'.repeat(61) },
 			// The model goes to the SDK: only an alias or an id.
 			{ type: 'set_model', ref: 'store/main', model: 'opus; rm -rf ~' },
 			{ type: 'set_model', ref: 'store/main', model: '' },
@@ -564,21 +415,12 @@ describe('parseClientMessage', () => {
 		for (const action of refused) {
 			expect(parseClientMessage(JSON.stringify({ type: 'action', action })).ok).toBe(false);
 		}
-	});
 
-	it('a client cannot write the old voice log', () =>
-		expect(
-			parseClientMessage(
-				JSON.stringify({
-					type: 'action',
-					action: {
-						type: 'voice_logged',
-						screen: 'home',
-						entry: { utterance: 'x', did: [], reply: '', at: 1 },
-					},
-				}),
-			).ok,
-		).toBe(false));
+		// A page from before the chat API typed and dictated over this socket.
+		for (const message of [{ type: 'utterance', text: 'yes' }, { type: 'ptt_start' }]) {
+			expect(parseClientMessage(JSON.stringify(message)).ok).toBe(false);
+		}
+	});
 });
 
 describe('applyServerMessage', () => {
@@ -587,7 +429,7 @@ describe('applyServerMessage', () => {
 		const state = store.state;
 		const result = applyServerMessage(state, {
 			type: 'input',
-			stamped: { seq: state.seq + 2, at: 1, id: 'x', input: { type: 'setup', missing: [] } },
+			stamped: { seq: state.seq + 2, at: 1, id: 'x', input: { type: 'dismiss_machine_notice' } },
 		});
 
 		expect(result).toEqual({ state, shouldResync: true });
@@ -597,25 +439,13 @@ describe('applyServerMessage', () => {
 		expect(
 			applyServerMessage(state, {
 				type: 'input',
-				stamped: { seq: 5, at: 1, id: 'x', input: { type: 'setup', missing: [] } },
+				stamped: { seq: 5, at: 1, id: 'x', input: { type: 'dismiss_machine_notice' } },
 			}).state,
 		).toBe(state);
 	});
 });
 
 describe('offline outbox', () => {
-	it('actions and utterances are kept for reconnect; dictation presses are not', () => {
-		expect(
-			shouldKeepWhileOffline({
-				type: 'action',
-				action: { type: 'switch_view', view: { kind: 'active' } },
-			}),
-		).toBe(true);
-		expect(shouldKeepWhileOffline({ type: 'utterance', text: 'yes' })).toBe(true);
-		expect(shouldKeepWhileOffline({ type: 'ptt_start' })).toBe(false);
-		expect(shouldKeepWhileOffline({ type: 'ptt_cancel' })).toBe(false);
-	});
-
 	it('a snapshot from a restarted server (lower seq) replaces the old state', () => {
 		const oldState = { ...new Store().state, seq: 900 };
 		const freshState = { ...new Store().state, seq: 3 };

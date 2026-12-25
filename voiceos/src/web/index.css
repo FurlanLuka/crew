@@ -1,16 +1,8 @@
 /* The page's one stylesheet, in cascade order: tokens and base first, then each half. */
 @import "./styles.css";
 @import "./home.css";
-@import "./voice.css";
-@import "./workstream.css";
+@import "./session.css";
 @import "./setup.css";
-@import "./phone.css";
-@import "./phone-bar.css";
-@import "./session-menu.css";
-@import "./phone-home.css";
-@import "./phone-more.css";
-@import "./phone-queue.css";
-@import "./phone-settings.css";
 @import "./os.css";
 @import "./os-phone.css";
 @import "./os-pieces.css";

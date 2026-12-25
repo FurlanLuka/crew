@@ -1,43 +1,13 @@
 import { describe, expect, it } from 'bun:test';
-import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js';
-import type { ApiAsk } from '../../../api/schema.js';
-import type { ActResult, HttpMethod, OsClient } from '../client.js';
-import type { Overview } from '../os-context.js';
-import { agent, MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
-import { toOsCall } from './dispatch.js';
+import { agent, summary } from '../spec-fixtures.js';
 import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
-import {
-	answerAsk,
-	decideQueued,
-	type MUTATIONS,
-	sendWords,
-	serversLifecycle,
-	taskVerb,
-} from './mutations.js';
 import { TOOL } from '../../../shared/os-tools.js';
-import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
-import { screenOfPane } from './screens.js';
-import {
-	describeSession,
-	sessionActions,
-	sessionView,
-	taskView,
-	toSessionPaneData,
-	viewOf,
-} from './session-tools.js';
+import { ROOT } from './registry.js';
+import { sessionActions, toSessionPaneData } from './session-tools.js';
 import { runningAgents } from './agents-tools.js';
 import { settingsActions } from './settings-tools.js';
-import { devServers, describeServers, runsView, serversActions } from './side-tools.js';
-import {
-	byId,
-	click,
-	fakeApi,
-	ids,
-	main,
-	OVERVIEW_READS,
-	overview,
-	WORKSTREAM,
-} from './tool-fixtures.js';
+import { runsView } from './side-tools.js';
+import { byId, fakeApi, ids, main, OVERVIEW_READS, overview } from './tool-fixtures.js';
 
 describe('the lists', () => {
 	it('all tasks → a row per open task opening its task view as a new group, a start for one not started', async () => {

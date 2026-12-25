@@ -186,7 +186,7 @@ export const SessionStreamView = ({ session, task }: SessionStreamViewProps) => 
 			<SessionStream
 				sessionRef={session.ref}
 				stream={{ ...toStreamView(session), items: items.map(toStreamItem) }}
-				className="vo-stream os-stream"
+				className="session-stream os-stream"
 				openFor={openFor}
 				peerRunFor={peerRunFor}
 				renderAfter={renderAfter}

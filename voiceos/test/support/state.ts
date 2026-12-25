@@ -16,7 +16,6 @@ export interface FixtureWork {
 }
 
 export interface FixtureContext {
-	view?: string;
 	// Whose it is by default: permission on wrk1, the others on store-front/main.
 	// command: a /clear Voice OS holds until the developer says yes.
 	ask?: 'permission' | 'question' | 'plan' | 'command' | 'redirect';
@@ -34,8 +33,6 @@ export interface FixtureContext {
 	dev?: string;
 	// The last thing the `needs` session wrote, when a case depends on it (a question with options).
 	said?: string;
-	// Voice OS offered to fix `ref`'s servers.
-	offer?: { ref: string; secondsAgo: number };
 	// That session's last command was blocked.
 	denied?: string;
 	work?: FixtureWork[];
@@ -274,11 +271,6 @@ export const createFixtureState = (context: FixtureContext = {}, now = Date.now(
 					],
 				}
 			: {},
-		devOffer: context.offer
-			? { ref: context.offer.ref, servers: ['api'], at: now - context.offer.secondsAgo * 1000 }
-			: null,
-		view: context.view ? { kind: 'session', ref: context.view } : { kind: 'active' },
-		focus: context.view ?? null,
 		active: order.filter((ref) => !isSetupRef(ref) && !context.inactive?.includes(ref)),
 		...(context.names ? { names: context.names } : {}),
 		...(context.machine

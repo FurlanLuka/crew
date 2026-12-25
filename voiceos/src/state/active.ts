@@ -2,18 +2,12 @@
 import { canRun, isActive } from '../shared/active.js';
 import { isKnownMachineRef, isReachable, readMachineTitle } from '../shared/machines.js';
 import { isSetupRef, isTaskRef, machineOf } from '../shared/machine-ref.js';
-import type { Input, State, View } from '../shared/protocol.js';
+import type { Input, State } from '../shared/protocol.js';
 import type { Effect, ReducerResult } from './reducer.js';
 import { settleAsksForSession } from './asks.js';
-import {
-	readScreenRef,
-	releaseRefs,
-	startWorker,
-	updateSession,
-	withoutEffects,
-} from './helpers.js';
+import { releaseRefs, startWorker, updateSession, withoutEffects } from './helpers.js';
 
-const ACTIVE_INPUTS = ['activate', 'deactivate', 'active_loaded', 'move_active'] as const;
+const ACTIVE_INPUTS = ['activate', 'deactivate', 'active_loaded'] as const;
 
 type ActiveInput = Extract<Input, { type: (typeof ACTIVE_INPUTS)[number] }>;
 
@@ -21,18 +15,6 @@ const ACTIVE_INPUT_SET = new Set<string>(ACTIVE_INPUTS);
 
 export const isActiveInput = (input: Input): input is ActiveInput =>
 	ACTIVE_INPUT_SET.has(input.type);
-
-// An active session opens inside Active from wherever it is opened, so its tabs are the active
-// sessions and Esc goes back there; any other session opens in its machine.
-export const toShownView = (state: State, view: View): View => {
-	if (view.kind !== 'session') {
-		return view;
-	}
-
-	return isActive(state, view.ref)
-		? { kind: 'session', ref: view.ref, from: 'active' }
-		: { kind: 'session', ref: view.ref };
-};
 
 const isStartable = (state: State, ref: string): boolean =>
 	state.sessions[ref]?.status === 'stopped' && isReachable(state, ref);
@@ -58,11 +40,7 @@ export const stopWorker = (
 
 	const settled = settleAsksForSession(state, ref, 'The session was stopped.');
 	const released = releaseRefs(settled.state, (other) => other === ref);
-	const cleared: State = {
-		...released,
-		focus: released.focus === ref && readScreenRef(state) !== ref ? null : released.focus,
-	};
-	const stopped = updateSession(cleared, ref, (current) => ({
+	const stopped = updateSession(released, ref, (current) => ({
 		...current,
 		status: 'stopped',
 		queue: keepQueue ? current.queue : [],
@@ -96,7 +74,7 @@ const holdActivation = (
 			...state.pendingActivations.filter(
 				(pending) => pending.ref !== input.ref && at - pending.at < PENDING_ACTIVATION_MS,
 			),
-			{ ref: input.ref, at, isOpening: Boolean(input.open) },
+			{ ref: input.ref, at },
 		],
 	},
 	effects: [{ type: 'refresh_worktrees' }],
@@ -119,17 +97,7 @@ const activate = (
 		return holdActivation(state, input, at);
 	}
 
-	const added: State = isActive(state, ref)
-		? state
-		: {
-				...state,
-				active: [...state.active, ref],
-				// The open session now belongs to Active: its tabs and Esc follow.
-				view:
-					state.view.kind === 'session' && state.view.ref === ref
-						? { kind: 'session', ref, from: 'active' }
-						: state.view,
-			};
+	const added: State = isActive(state, ref) ? state : { ...state, active: [...state.active, ref] };
 
 	return startIfStopped(added, ref);
 };
@@ -143,11 +111,6 @@ const deactivate = (state: State, ref: string): ReducerResult => {
 	const removed: State = {
 		...state,
 		active: state.active.filter((kept) => kept !== ref),
-		// Still on screen, but no longer in Active: Esc goes to its machine.
-		view:
-			state.view.kind === 'session' && state.view.ref === ref
-				? { kind: 'session', ref }
-				: state.view,
 	};
 
 	return stopWorker(removed, ref);
@@ -218,18 +181,6 @@ export const matchMachine = (state: State, machine: string): ReducerResult => {
 	};
 };
 
-// ref just before another ref, or at the end with null; anything not in the list leaves it as it was.
-export const moveRef = (refs: string[], ref: string, before: string | null): string[] => {
-	if (!refs.includes(ref) || ref === before || (before !== null && !refs.includes(before))) {
-		return refs;
-	}
-
-	const rest = refs.filter((candidate) => candidate !== ref);
-	const at = before === null ? rest.length : rest.indexOf(before);
-
-	return [...rest.slice(0, at), ref, ...rest.slice(at)];
-};
-
 export const reduceActive = (state: State, input: ActiveInput, at: number): ReducerResult => {
 	switch (input.type) {
 		case 'activate':
@@ -237,10 +188,6 @@ export const reduceActive = (state: State, input: ActiveInput, at: number): Redu
 
 		case 'deactivate':
 			return deactivate(state, input.ref);
-
-		// Only the order: nothing starts or stops, and active.json follows (persistActive).
-		case 'move_active':
-			return withoutEffects({ ...state, active: moveRef(state.active, input.ref, input.before) });
 
 		case 'active_loaded': {
 			// The saved order first; one activated before the file was read follows it. A setup session

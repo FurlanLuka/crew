@@ -1,4 +1,4 @@
-// Home: the crew wordmark and three frosted cards, Chat, Set up and Voice OS. The last choice is outlined
+// Home: the crew wordmark and two frosted cards, Chat and Set up. The last choice is outlined
 // and focused, so Enter goes straight in. On a first run Home is the first run instead.
 import { useEffect, useRef, useState } from 'react';
 import { listActiveRefs } from '../../shared/active.js';
@@ -13,17 +13,13 @@ import {
 	describeSetupMeta,
 } from '../setup/derive.js';
 import type { CrewProject, CrewWorktree } from '../setup/types.js';
-import { countOf } from '../count.js';
 import { FirstRun } from './FirstRun.js';
-import { type Half, readAlwaysChat, readLastHalf, writeAlwaysChat } from './prefs.js';
+import { type Half, readLastHalf, readOpening, writeOpening } from './prefs.js';
 
 interface HomeProps {
 	state: State;
 	onPick: (half: Half) => void;
-	// Once per visit, when crew's reads arrive: whether this is a first run (no worktree yet, or its
-	// one worktree still installing).
-	onStage?: (isFirstRun: boolean) => void;
-	openVoice: (ref: string) => void;
+	openChat: (ref: string) => void;
 	askClaude: (prompt: string) => void;
 	goSetup: () => void;
 	goImport: () => void;
@@ -32,28 +28,17 @@ interface HomeProps {
 }
 
 const describeChatMeta = (state: State): string => {
-	const active = listActiveRefs(state);
-	const waiting = listWaitingRefs(state).filter((ref) => active.includes(ref)).length;
-
-	return [`${active.length} active`, waiting > 0 ? `${waiting} waiting on you` : '']
-		.filter(Boolean)
-		.join(' · ');
-};
-
-// What waits for the developer across every machine: the Voice OS tab opens on the oldest of it.
-const describeOsMeta = (state: State): string => {
 	const waiting = listWaitingRefs(state).length;
 
-	return waiting > 0
-		? `${countOf(waiting, 'thing needs', 'things need')} you`
-		: 'Nothing needs you';
+	return [`${listActiveRefs(state).length} active`, waiting > 0 ? `${waiting} waiting on you` : '']
+		.filter(Boolean)
+		.join(' · ');
 };
 
 export const Home = ({
 	state,
 	onPick,
-	onStage,
-	openVoice,
+	openChat,
 	askClaude,
 	goSetup,
 	goImport,
@@ -72,7 +57,6 @@ export const Home = ({
 		}
 
 		setDecision(read);
-		onStage?.(read.show !== null);
 
 		if (read.markDone) {
 			markOnboarded();
@@ -87,7 +71,7 @@ export const Home = ({
 		return (
 			<FirstRun
 				resume={decision.show.installing}
-				openVoice={openVoice}
+				openChat={openChat}
 				askClaude={askClaude}
 				goSetup={goSetup}
 				goImport={goImport}
@@ -117,11 +101,10 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 	const last = readLastHalf();
 	const chatRef = useRef<HTMLButtonElement | null>(null);
 	const setupRef = useRef<HTMLButtonElement | null>(null);
-	const osRef = useRef<HTMLButtonElement | null>(null);
-	const [isAlwaysChat, setIsAlwaysChat] = useState(readAlwaysChat);
+	const [isAlwaysChat, setIsAlwaysChat] = useState(() => readOpening() === 'chat');
 
 	useEffect(() => {
-		(last === 'setup' ? setupRef : last === 'os' ? osRef : chatRef).current?.focus({
+		(last === 'setup' ? setupRef : chatRef).current?.focus({
 			preventScroll: true,
 		});
 	}, [last]);
@@ -151,7 +134,8 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 						</svg>
 						<b>Chat</b>
 						<span>
-							Type to your sessions on every machine: tabs, groups, all of it on one page.
+							Your sessions on every machine: type, click or say what you want, with tasks and dev
+							servers beside them.
 						</span>
 						<small>{describeChatMeta(state)}</small>
 					</button>
@@ -175,35 +159,13 @@ const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 						<span>Repos, workstreams and machines, with Claude to help.</span>
 						<small>{setupMeta}</small>
 					</button>
-					<button
-						ref={osRef}
-						type="button"
-						className={`launch-choice ${last === 'os' ? 'last' : ''}`}
-						onClick={() => onPick('os')}
-					>
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="1.5"
-							aria-hidden="true"
-						>
-							<rect x="3" y="5" width="13" height="14" rx="2" />
-							<path d="M19 7v10M22 9v6" />
-						</svg>
-						<b>Voice OS</b>
-						<span>
-							Say or click what you want. One session large, its servers and tasks beside it.
-						</span>
-						<small>{describeOsMeta(state)}</small>
-					</button>
 				</div>
 				<label className="launch-skip">
 					<input
 						type="checkbox"
 						checked={isAlwaysChat}
 						onChange={(event) => {
-							writeAlwaysChat(event.target.checked);
+							writeOpening(event.target.checked ? 'chat' : 'home');
 							setIsAlwaysChat(event.target.checked);
 						}}
 					/>{' '}

@@ -51,8 +51,6 @@ export class Store {
 				seq,
 				type: input.type,
 				ref: 'ref' in input ? input.ref : undefined,
-				// Every switch names its target, so a debug log shows where the page looked.
-				...(input.type === 'switch_view' ? { view: input.view } : {}),
 			});
 		}
 

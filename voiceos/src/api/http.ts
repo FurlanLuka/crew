@@ -32,7 +32,7 @@ import {
 	planGroupCreate,
 	planGroupJoin,
 	planGroupLeave,
-	planGroupUpdate,
+	planGroupRename,
 	planUngroup,
 } from './group-acts.js';
 import {
@@ -324,7 +324,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			run: async ({ request, params }) => {
 				const body = await readBody(request, groupUpdateBodySchema);
 
-				return apply(planGroupUpdate(store.state, params[0] ?? '', body));
+				return apply(planGroupRename(store.state, params[0] ?? '', body.name));
 			},
 		},
 		{

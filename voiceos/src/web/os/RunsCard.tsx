@@ -70,7 +70,7 @@ export const RunsCard = ({
 					)
 				}
 			>
-				<div className="vo-stream os-run-stream">
+				<div className="session-stream os-run-stream">
 					{lines.length === 0 && !answer && <div className="c-dim">No steps yet.</div>}
 					{(open.kind === 'peer' ? open.items : lines).map((item) => (
 						<StreamLine key={item.id} item={item} />

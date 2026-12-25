@@ -1,25 +1,15 @@
 // The Voice OS tab's asks, blocked calls, queued words and confirmations, each test on a fresh seed.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
-import { COOKIE_NAME } from '../../src/gateway/auth.js';
-import { Store } from '../../src/state/store.js';
-import { PAGE_TOKEN } from './page-server.js';
 import { API, FRONT, SIGNALS } from './os-seed.js';
 import {
-	blur,
 	bigCard,
 	h,
 	open,
 	registerHarness,
-	sayTo,
-	sessionIdOf,
 	sessionOf,
-	sideCard,
-	startSeeded,
-	titleOf,
 	useFreshServer,
 	waitForTitle,
 	waitUntil,
-	watchPageErrors,
 } from './voice-os-harness.js';
 
 // A real browser, and one test restarts the server under it.
@@ -30,7 +20,7 @@ describe('asks', () => {
 	useFreshServer('test');
 
 	it('a plan approved from the card is the pane’s action, through the API; the card follows the event', async () => {
-		const { context, page } = await open(`/os/session/${API}`);
+		const { context, page } = await open(`/chat/session/${API}`);
 		const sheet = page.getByRole('region', { name: 'plan' });
 
 		await sheet.waitFor({ timeout: 5000 });
@@ -47,7 +37,7 @@ describe('asks', () => {
 	});
 
 	it('Deny clicked with no reason → denied once, never asked for words', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const sheet = page.getByRole('region', { name: 'permission' });
 		const answers: unknown[] = [];
 
@@ -80,7 +70,7 @@ describe('asks', () => {
 			},
 		});
 
-		const { context, page } = await open(`/os/session/${API}`);
+		const { context, page } = await open(`/chat/session/${API}`);
 		const confirm = page.locator('.sheet', { hasText: 'Clear the conversation?' });
 
 		await confirm.waitFor({ timeout: 5000 });
@@ -101,7 +91,7 @@ describe('asks', () => {
 	});
 
 	it('words sent from the box go straight to the session, never through the tab session', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 		const box = page.getByRole('textbox', { name: /Message to/ });
 
 		await box.fill('and the DST switch too');
@@ -115,7 +105,7 @@ describe('asks', () => {
 	});
 
 	it('a file alone, sent while it still uploads → it goes once it is in', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 		let release: () => void = () => undefined;
 		const uploaded = new Promise<void>((resolve) => {
 			release = resolve;
@@ -141,7 +131,7 @@ describe('asks', () => {
 	});
 
 	it('queued words: Send now asks for them now; Take back removes them', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 		const queued = page.getByRole('region', { name: 'queued' });
 
 		await queued.waitFor({ timeout: 5000 });
@@ -159,7 +149,7 @@ describe('asks', () => {
 	});
 
 	it('a blocked call: Allow once lets it through, Leave it blocked drops it', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 		const blocked = page.getByRole('region', { name: 'denied' });
 
 		await blocked.waitFor({ timeout: 5000 });
@@ -192,7 +182,7 @@ describe('asks', () => {
 	});
 
 	it('a button that comes with a live report, clicked at once → it runs, never refused as stale', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 		const blocked = page.getByRole('region', { name: 'denied' });
 
 		await blocked.waitFor({ timeout: 5000 });
@@ -216,7 +206,7 @@ describe('asks', () => {
 	});
 
 	it('a confirmation takes the focus, and Esc cancels it', async () => {
-		const { context, page } = await open(`/os/session/${API}%231`);
+		const { context, page } = await open(`/chat/session/${API}%231`);
 
 		await waitForTitle(page, 'Order export CSV');
 		await bigCard(page).getByRole('button', { name: 'Close task' }).click();
@@ -231,7 +221,7 @@ describe('asks', () => {
 	});
 
 	it("closing a task waits for a yes, then shows its workstream's session in its place", async () => {
-		const { context, page } = await open(`/os/session/${API}%231`);
+		const { context, page } = await open(`/chat/session/${API}%231`);
 
 		await waitForTitle(page, 'Order export CSV');
 		await bigCard(page).getByRole('button', { name: 'Close task' }).click();

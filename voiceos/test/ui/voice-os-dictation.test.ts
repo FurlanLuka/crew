@@ -46,7 +46,7 @@ const openDictating = async (
 	viewport?: { width: number; height: number },
 	isVoiceOff = false,
 ) => {
-	const tab = await open(`/os/session/${ref}`, viewport, h.server, (page) =>
+	const tab = await open(`/chat/session/${ref}`, viewport, h.server, (page) =>
 		isVoiceOff ? withVoiceOff(page) : Promise.resolve(),
 	);
 
@@ -195,7 +195,7 @@ describe('dictation in the box', () => {
 	});
 
 	it('voice on by itself stays on when the dictation ends: the mic restores what it found', async () => {
-		const tab = await open(`/os/session/${SIGNALS}`);
+		const tab = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(tab.page, 'signals');
 		await bigCard(tab.page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
@@ -230,7 +230,7 @@ describe('dictation in the box', () => {
 	});
 
 	it('words typed before the mic come back when the dictation ends unsent', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		await boxOf(page).fill('check the cart');
@@ -244,7 +244,7 @@ describe('dictation in the box', () => {
 	});
 
 	it('words typed before the mic, sent by voice with the rest → the box stays empty', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		const sessionId = await sessionIdOf(page);
@@ -259,41 +259,6 @@ describe('dictation in the box', () => {
 		);
 		await bigCard(page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
 		// Past the grace a dictation not sent would get: the typed words stay gone.
-		await Bun.sleep(2_300);
-		expect(await textOfBox(page)).toBe('');
-		await context.close();
-	});
-
-	it('sent by voice, then merged with what was queued before it → the typed words still stay gone', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
-
-		await waitForTitle(page, 'signals');
-		const sessionId = await sessionIdOf(page);
-		const words = 'check the cart and its tests';
-		// Sent all at once the moment it is queued: the stream never shows the words on their own.
-		const unsubscribe = h.server.store.subscribe((_stamped, state) => {
-			if (state.sessions[SIGNALS]?.queue.some((queued) => queued.text === words)) {
-				unsubscribe();
-				queueMicrotask(() => h.server.store.dispatch({ type: 'promote_all_queued', ref: SIGNALS }));
-			}
-		});
-
-		await boxOf(page).fill('check the cart');
-		await micOf(page).click();
-		await waitUntil(() => h.os.captureOf(sessionId)?.text === 'check the cart');
-		await h.os.speak('and its tests');
-		await h.os.speak('send');
-		const isMerged = (text: string) => text.endsWith(words) && text !== words;
-
-		await waitUntil(() => {
-			const signals = sessionOf(SIGNALS);
-
-			return (
-				signals.queue.some((queued) => isMerged(queued.text)) ||
-				signals.stream.some((item) => item.kind === 'user' && isMerged(item.text))
-			);
-		});
-		await bigCard(page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
 		await Bun.sleep(2_300);
 		expect(await textOfBox(page)).toBe('');
 		await context.close();
@@ -319,7 +284,7 @@ describe('dictation in the box', () => {
 	});
 
 	it('words typed before the mic start the dictation; past 8000 characters an utterance is left out whole', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		const sessionId = await sessionIdOf(page);
@@ -339,7 +304,7 @@ describe('dictation by its start word', () => {
 
 	// The tab at a session with voice on by itself, no mic tapped.
 	const openListening = async () => {
-		const tab = await open(`/os/session/${SIGNALS}`);
+		const tab = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(tab.page, 'signals');
 		const sessionId = await sessionIdOf(tab.page);

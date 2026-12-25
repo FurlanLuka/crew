@@ -1,4 +1,4 @@
-import { isOfferFresh, type Input, type Stamped, type State } from '../shared/protocol.js';
+import type { Input, State } from '../shared/protocol.js';
 import type { ReducerResult } from './reducer.js';
 import { withoutEffects } from './helpers.js';
 
@@ -7,9 +7,6 @@ const DEV_INPUTS = [
 	'dev_restart',
 	'dev_stop',
 	'dev_servers',
-	'dev_offer',
-	'dismiss_dev_offer',
-	'fix_dev',
 	'fix_dev_servers',
 ] as const;
 
@@ -19,7 +16,7 @@ const DEV_INPUT_SET = new Set<string>(DEV_INPUTS);
 
 export const isDevInput = (input: Input): input is DevInput => DEV_INPUT_SET.has(input.type);
 
-export const reduceDev = (state: State, input: DevInput, stamped: Stamped): ReducerResult => {
+export const reduceDev = (state: State, input: DevInput): ReducerResult => {
 	switch (input.type) {
 		case 'dev_start':
 		case 'dev_restart': {
@@ -44,13 +41,11 @@ export const reduceDev = (state: State, input: DevInput, stamped: Stamped): Redu
 			}
 
 			const { [input.ref]: _stopped, ...devServers } = state.devServers;
-			const devOffer = state.devOffer?.ref === input.ref ? null : state.devOffer;
 
 			return {
 				state: {
 					...state,
 					devServers,
-					devOffer,
 					devStarting: state.devStarting.filter((startingRef) => startingRef !== input.ref),
 				},
 				effects: [{ type: 'dev', ref: input.ref, action: 'stop' }],
@@ -68,14 +63,7 @@ export const reduceDev = (state: State, input: DevInput, stamped: Stamped): Redu
 			return withoutEffects({ ...state, devServers, devStarting });
 		}
 
-		case 'dev_offer':
-			return withoutEffects({ ...state, devOffer: input.offer });
-
-		case 'dismiss_dev_offer':
-			return withoutEffects({ ...state, devOffer: null });
-
-		// Named by the caller, so no offer is taken: only servers that failed are fixed, and an offer
-		// for the same failures is spent with them (no second fix prompt from a yes).
+		// Only servers that failed are fixed, whatever the caller named.
 		case 'fix_dev_servers': {
 			const failed = (state.sessions[input.ref] ? (state.devServers[input.ref] ?? []) : [])
 				.filter((server) => server.state === 'died' || server.state === 'not listening')
@@ -86,27 +74,9 @@ export const reduceDev = (state: State, input: DevInput, stamped: Stamped): Redu
 				return withoutEffects(state);
 			}
 
-			const offer = state.devOffer;
-			const isOfferSpent =
-				offer?.ref === input.ref && offer.servers.every((name) => failed.includes(name));
-
 			return {
-				state: isOfferSpent ? { ...state, devOffer: null } : state,
+				state,
 				effects: [{ type: 'fix_dev', ref: input.ref, servers: failed }],
-			};
-		}
-
-		// Consumed once: a second "yes" or click has nothing left to fix.
-		case 'fix_dev': {
-			const offer = state.devOffer;
-
-			if (!isOfferFresh(offer, stamped.at) || offer.ref !== input.ref) {
-				return withoutEffects(state);
-			}
-
-			return {
-				state: { ...state, devOffer: null },
-				effects: [{ type: 'fix_dev', ref: offer.ref, servers: offer.servers }],
 			};
 		}
 	}

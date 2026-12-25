@@ -2,9 +2,9 @@
 // address still holds the key while this shows, so what is saved opens signed in; the tab writes its own
 // address only after it. iPhone and iPad have no install prompt, so they get the two steps; a browser
 // that offers one gets a real Install button.
-import { useInstall } from '../components/phone/InstallGuide.js';
-import { AddBoxIcon, ShareIcon } from '../components/phone/phone-icons.js';
+import { AddBoxIcon, ShareIcon } from '../components/icons.js';
 import { readPlatform } from '../phone.js';
+import { useInstall } from './use-install.js';
 
 interface OsInstallGuideProps {
 	onDismiss: () => void;

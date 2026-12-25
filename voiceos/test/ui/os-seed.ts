@@ -202,8 +202,8 @@ export const seedVoiceOs = (store: Store): void => {
 		{ type: 'activate', ref: ADMIN },
 		{ type: 'activate', ref: NOTES },
 		{ type: 'session_started', ref: NOTES },
-		{ type: 'create_group', refs: [FRONT, API], name: 'work', color: 'blue' },
-		{ type: 'create_group', refs: [SIGNALS, ADMIN], name: 'ops', color: 'teal' },
+		{ type: 'create_group', refs: [FRONT, API], name: 'work' },
+		{ type: 'create_group', refs: [SIGNALS, ADMIN], name: 'ops' },
 		{ type: 'machine_resynced', id: 'vm1', inputs: [{ type: 'session_started', ref: SIGNALS }] },
 		{
 			type: 'machine_status',

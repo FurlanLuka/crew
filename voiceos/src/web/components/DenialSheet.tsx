@@ -1,7 +1,7 @@
 // A call auto mode blocked, docked above the message box like a permission the session asks for
 // (the Voice OS tab's session card holds it too): allow it once, or leave it blocked.
 import { useContext } from 'react';
-import type { Denial } from '../../shared/protocol.js';
+import type { Action, Denial } from '../../shared/protocol.js';
 import { splitCommand } from '../prompts.js';
 import type { Dispatch } from '../types.js';
 import { CommandBlock, Sheet, SheetFoot, SheetLookContext } from './PromptSheet.js';
@@ -17,7 +17,7 @@ const readCommand = (denial: Denial): string | null =>
 interface DenialSheetProps {
 	denial: Denial;
 	label: string;
-	dispatch: Dispatch;
+	dispatch: Dispatch<Action>;
 }
 
 export const DenialSheet = ({ denial, label, dispatch }: DenialSheetProps) => {

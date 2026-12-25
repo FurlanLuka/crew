@@ -146,9 +146,6 @@
 		opacity: 0;
 		animation: soft-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.75s forwards;
 	}
-	.vo-moment .wordmark {
-		animation-delay: 0.05s;
-	}
 	.intro.out {
 		animation: fade-away 0.6s ease forwards;
 	}

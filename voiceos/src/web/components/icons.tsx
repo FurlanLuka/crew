@@ -1,21 +1,3 @@
-// Small stroke icons shared by more than one component.
-import type { ReactNode } from 'react';
-
-export const PlusIcon = () => (
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 16 16"
-		fill="none"
-		stroke="currentColor"
-		strokeWidth="1.8"
-		strokeLinecap="round"
-		aria-hidden="true"
-	>
-		<path d="M8 3v10M3 8h10" />
-	</svg>
-);
-
 export const LockIcon = () => (
 	<svg
 		className="lock-icon"
@@ -64,76 +46,50 @@ export const MicIcon = () => (
 	</svg>
 );
 
-// A sub-agent: the badge beside a workstream row while its session has some running.
-export const AgentIcon = () => (
-	<svg
-		width="12"
-		height="12"
-		viewBox="0 0 16 16"
-		fill="none"
-		stroke="currentColor"
-		strokeWidth="1.5"
-		strokeLinecap="round"
-		aria-hidden="true"
-	>
-		<rect x="3" y="5" width="10" height="8" rx="2.5" />
-		<path d="M8 2.5V5" />
-		<path d="M6 9h.01M10 9h.01" strokeWidth="2" />
-	</svg>
-);
-
-// A task row's controls (taskRowActions): one stroke weight and size, quiet like the agents badge.
-const RowIcon = ({ children }: { children: ReactNode }) => (
-	<svg
-		width="13"
-		height="13"
-		viewBox="0 0 16 16"
-		fill="none"
-		stroke="currentColor"
-		strokeWidth="1.6"
-		strokeLinecap="round"
-		strokeLinejoin="round"
-		aria-hidden="true"
-	>
-		{children}
-	</svg>
-);
-
-export const PlayIcon = () => (
-	<RowIcon>
-		<path d="M5 3.5v9l7.5-4.5z" />
-	</RowIcon>
-);
-
-export const StopIcon = () => (
-	<RowIcon>
-		<rect x="4" y="4" width="8" height="8" rx="1.5" />
-	</RowIcon>
-);
-
-// Handing over: the work goes back up to the main session.
-export const HandOverIcon = () => (
-	<RowIcon>
-		<path d="M13 8H4M7.5 4.5L4 8l3.5 3.5" />
-		<path d="M13 4v8" />
-	</RowIcon>
-);
-
 export const CloseIcon = () => (
-	<RowIcon>
-		<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-	</RowIcon>
+	<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+		<path
+			d="M6 6l12 12M18 6 6 18"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2.6"
+			strokeLinecap="round"
+		/>
+	</svg>
 );
 
-export const ReopenIcon = () => (
-	<RowIcon>
-		<path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3" />
-		<path d="M3.5 2.5v2.8h2.8" />
-	</RowIcon>
+export const ShareIcon = () => (
+	<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+		<path
+			d="M12 3v12M7.5 7.5 12 3l4.5 4.5"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.9"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+		/>
+		<path
+			d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.9"
+			strokeLinecap="round"
+		/>
+	</svg>
 );
 
-export const MoreIcon = () => (
-	<RowIcon>
-		<path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth="2.4" />
-	</RowIcon>
+export const AddBoxIcon = () => (
+	<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+		<rect
+			x="3.5"
+			y="3.5"
+			width="17"
+			height="17"
+			rx="4"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.9"
+		/>
+		<path d="M12 8v8M8 12h8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+	</svg>
 );

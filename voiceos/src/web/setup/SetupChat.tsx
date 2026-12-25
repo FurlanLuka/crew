@@ -5,7 +5,7 @@
 // workstream it is on (focus.ts): its servers live while Claude works on them. Typed to only here:
 // Chat's box never reaches it.
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import type { Action, StreamItem } from '../../shared/protocol.js';
+import type { PageAction, StreamItem } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
 import { AttachButton, AttachmentChips } from '../components/AttachmentChips.js';
 import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
@@ -62,7 +62,7 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 		worktrees: refs,
 		projects: (projects.data ?? []).map((project) => project.name),
 	});
-	const dispatch = (action: Action) => ctx.send({ type: 'action', action });
+	const dispatch = (action: PageAction) => ctx.send({ type: 'action', action });
 	const attachments = useAttachments({
 		sessionRef: session ? ref : null,
 		waiting: session ? (ctx.state.attachments[ref] ?? []) : [],

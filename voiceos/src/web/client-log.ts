@@ -21,12 +21,6 @@ export const clientLog = (
 	sink?.({ type: 'client_log', level, cat, msg, ...(fields ? { fields } : {}) });
 };
 
-// An error as the log wants it: its name and message, never a stack.
-export const describeError = (error: unknown): Record<string, string> =>
-	error instanceof Error
-		? { name: error.name, message: error.message }
-		: { name: 'unknown', message: String(error) };
-
 const readStandalone = (): boolean => {
 	try {
 		return (

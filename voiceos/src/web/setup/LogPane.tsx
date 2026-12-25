@@ -1,7 +1,7 @@
 // One log beside the servers card's list, followed every 2 s and pinned to its end. Remounted
 // (keyed) for each target, so another target's last reply is never shown under this one.
 import type { SetupCommand } from '../../crew/commands.js';
-import { isErrorLine } from '../components/DevLogsDialog.js';
+import { isErrorLine } from '../log-lines.js';
 import { useStickToBottom } from '../use-stick-to-bottom.js';
 import { useCrew } from './api.js';
 import { readLogText } from './readers.js';

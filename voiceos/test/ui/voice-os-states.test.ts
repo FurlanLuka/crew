@@ -1,26 +1,20 @@
 // The Voice OS tab when something stands in the way: crew's stream or the tab's own socket
 // dropping, a second tab, a session refused, ended, newer than the page, slow, out of voice.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
-import { COOKIE_NAME } from '../../src/gateway/auth.js';
 import { Store } from '../../src/state/store.js';
-import { PAGE_TOKEN } from './page-server.js';
-import { API, FRONT, SIGNALS } from './os-seed.js';
+import { FRONT, SIGNALS } from './os-seed.js';
 import {
 	blur,
 	bigCard,
 	h,
 	open,
 	registerHarness,
-	sayTo,
 	sessionIdOf,
-	sessionOf,
 	sideCard,
 	startSeeded,
 	titleOf,
 	useFreshServer,
 	waitForTitle,
-	waitUntil,
-	watchPageErrors,
 } from './voice-os-harness.js';
 
 // A real browser, and one test restarts the server under it.
@@ -34,7 +28,7 @@ describe('connection', () => {
 		const store = new Store();
 		const first = startSeeded(store);
 		const port = first.gateway.port;
-		const { context, page } = await open(`/os/session/${FRONT}`, undefined, first);
+		const { context, page } = await open(`/chat/session/${FRONT}`, undefined, first);
 
 		await waitForTitle(page, FRONT);
 		first.stop();
@@ -53,7 +47,7 @@ describe('connection', () => {
 	});
 
 	it('the socket drops → Reconnecting, then the same screen again', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		h.os.drop(await sessionIdOf(page));
@@ -70,13 +64,13 @@ describe('connection', () => {
 	});
 
 	it('a second tab takes the session over → the first says so and can take it back', async () => {
-		const first = await open(`/os/session/${FRONT}`);
+		const first = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(first.page, FRONT);
 		const stored = await first.page.evaluate(() => localStorage.getItem('voiceos.os.session'));
 		const second = await first.context.newPage();
 
-		await second.goto(h.server.url(`/os/session/${FRONT}`));
+		await second.goto(h.server.url(`/chat/session/${FRONT}`));
 		await waitForTitle(second, FRONT);
 		expect(await second.evaluate(() => localStorage.getItem('voiceos.os.session'))).toBe(stored);
 
@@ -89,7 +83,7 @@ describe('connection', () => {
 	});
 
 	it("crew's server out of reach at first load → said, with how to start it", async () => {
-		const { context, page } = await open('/os', undefined, h.server, (tab) =>
+		const { context, page } = await open('/chat', undefined, h.server, (tab) =>
 			tab.route('**/api/v1/**', (route) => route.abort('connectionrefused')),
 		);
 
@@ -102,7 +96,7 @@ describe('connection', () => {
 
 	it('crew came back on another build → says so and offers Reload, never by itself', async () => {
 		let version = 'one';
-		const { context, page } = await open(`/os/session/${FRONT}`, undefined, h.server, (tab) =>
+		const { context, page } = await open(`/chat/session/${FRONT}`, undefined, h.server, (tab) =>
 			tab.route('**/api/v1/os', async (route) => {
 				const response = await route.fetch();
 
@@ -126,7 +120,7 @@ describe('connection', () => {
 	});
 
 	it('a machine out of reach says so on its session', async () => {
-		const { context, page } = await open('/os/session/vm2:admin/main');
+		const { context, page } = await open('/chat/session/vm2:admin/main');
 
 		await page
 			.getByRole('status')
@@ -140,7 +134,7 @@ describe('the session is refused, or goes', () => {
 	useFreshServer('test');
 
 	it('a pane whose reload fails → it keeps what it showed, marked as not refreshed', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await page.route('**/api/v1/sessions/**', (route) => route.abort('connectionrefused'));
@@ -152,7 +146,7 @@ describe('the session is refused, or goes', () => {
 	});
 
 	it('a page older than crew itself → says so, with Reload', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		h.os.outdate(await sessionIdOf(page));
@@ -164,7 +158,7 @@ describe('the session is refused, or goes', () => {
 	});
 
 	it('the session ended on purpose → its sentence, and Try again opens a new one', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		h.os.end(await sessionIdOf(page), 'This workspace was closed for maintenance.');
@@ -178,7 +172,7 @@ describe('the session is refused, or goes', () => {
 
 	it('a new session refused → the server’s sentence, nothing retried until Try again', async () => {
 		let isRefused = true;
-		const { context, page } = await open(`/os/session/${FRONT}`, undefined, h.server, (tab) =>
+		const { context, page } = await open(`/chat/session/${FRONT}`, undefined, h.server, (tab) =>
 			tab.route('**/api/v1/os/sessions', (route) =>
 				isRefused
 					? route.fulfill({
@@ -200,7 +194,7 @@ describe('the session is refused, or goes', () => {
 	});
 
 	it('a session slow to open → said after a moment, gone once it is there', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`, undefined, h.server, (tab) =>
+		const { context, page } = await open(`/chat/session/${FRONT}`, undefined, h.server, (tab) =>
 			tab.route('**/api/v1/os/sessions', async (route) => {
 				await Bun.sleep(2500);
 				await route.continue();
@@ -216,7 +210,7 @@ describe('the session is refused, or goes', () => {
 
 	it('voice that cannot start → its sentence, the button marked', async () => {
 		h.os.switches.isVoiceDown = true;
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 
 		// Voice starts by itself as the tab opens.
 		await waitForTitle(page, 'signals');
@@ -246,7 +240,7 @@ describe('confirmations and final changes', () => {
 	};
 
 	it('a restart waits for a yes; while it waits the rail’s lists are off; Cancel runs nothing', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 		const confirm = await restartAsked(page);
 		const effects = h.server.effects.length;
 
@@ -263,7 +257,7 @@ describe('confirmations and final changes', () => {
 	});
 
 	it('a restart done → ⌘Z says it is final instead of undoing it', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 		const confirm = await restartAsked(page);
 
 		await confirm.getByRole('button', { name: 'Yes' }).click();

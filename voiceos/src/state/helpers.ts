@@ -10,7 +10,7 @@ import type {
 } from '../shared/protocol.js';
 import type { Effect, ReducerResult } from './reducer.js';
 import { readShownText, readSpokenTag } from '../shared/spoken-tags.js';
-import { isReachable, readElsewhereMachine, readSessionLabel } from '../shared/machines.js';
+import { isReachable } from '../shared/machines.js';
 import { canRun } from '../shared/active.js';
 import { readMode, toSdkMode } from '../shared/modes.js';
 
@@ -45,26 +45,13 @@ const MAX_REQUEST_CHARS = 200;
 
 export const withoutEffects = (state: State): ReducerResult => ({ state, effects: [] });
 
-// How a session is named in a line: prefixed with its machine when readElsewhereMachine says so.
-export const readLabel = (state: State, ref: string): string => {
-	const label = readSessionLabel(state, ref);
-	const machine = readElsewhereMachine(state, ref);
-
-	return machine ? `${machine} ${label}` : label;
-};
-
-// The session on screen; null on Active, Activate or Settings.
-export const readScreenRef = (state: State): string | null =>
-	state.view.kind === 'session' ? state.view.ref : null;
-
 // What Voice OS holds for sessions that are gone — stopped by a deactivate, or their machine removed:
-// the fix offer and denials. Nothing of theirs is asked or sent later.
+// its denials. Nothing of theirs is asked or sent later.
 export const releaseRefs = (state: State, isGone: (ref: string) => boolean): State => {
 	const isKept = (ref: string): boolean => !isGone(ref);
 
 	return {
 		...state,
-		devOffer: state.devOffer && isKept(state.devOffer.ref) ? state.devOffer : null,
 		denials: state.denials.filter((denial) => isKept(denial.ref)),
 	};
 };

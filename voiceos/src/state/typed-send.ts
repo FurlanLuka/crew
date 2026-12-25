@@ -1,5 +1,4 @@
-// Typed words for one session, as the page's box and the chat API send them: the one rule both
-// follow (router/router.ts routeTyped, api/act.ts). Pure.
+// Typed words for one session, as the chat API sends them (api/act.ts). Pure.
 import { canRun, isActive } from '../shared/active.js';
 import { isSetupRef, isTaskRef } from '../shared/machine-ref.js';
 import { isReachable } from '../shared/machines.js';

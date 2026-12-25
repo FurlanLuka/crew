@@ -281,7 +281,7 @@
 	display: none;
 }
 /* The board's stream: inline code as plain mono, a working task's dot filled. */
-.os .vo-stream .md :not(pre) > code {
+.os .session-stream .md :not(pre) > code {
 	padding: 0;
 	background: none;
 	color: #fff;

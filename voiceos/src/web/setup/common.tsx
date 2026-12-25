@@ -27,7 +27,7 @@ export interface SetupContext {
 	tellClaude: (words: string, ref?: string) => void;
 	send: (message: ClientMessage) => void;
 	// Voice OS on that worktree's session: activated, then on screen.
-	openVoice: (sessionRef: string) => void;
+	openChat: (sessionRef: string) => void;
 }
 
 interface ResultLineProps {

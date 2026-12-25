@@ -101,7 +101,7 @@ describe('the board', () => {
 			expect(board).not.toContain(words);
 		}
 
-		// Counted as Voice OS's Home counts them: the chat project's plain sessions are not a project's.
+		// Counted as Home counts them: the chat project's plain sessions are not a project's.
 		expect(await page.locator('.lead').innerText()).toBe(
 			'3 workstreams in 2 projects, over 3 repos. 2 things need you.',
 		);
@@ -123,7 +123,7 @@ describe('the board', () => {
 		expect(await broken.locator('.tag.crit').innerText()).toBe('2 issues');
 		const main = group.locator('tr[data-workstream="store-front/main"]');
 		expect(await main.locator('.tag').allInnerTexts()).toEqual(['ready', '3 servers running']);
-		// Plain sessions (crew's chat project) are Voice OS's: never a project here, never "+ new".
+		// Plain sessions (crew's chat project) are Chat's: never a project here, never "+ new".
 		expect(await page.locator('tbody[data-project="chat"]').count()).toBe(0);
 		expect(await page.locator('tr[data-workstream="chat/3fa9c1"]').count()).toBe(0);
 		expect(await page.getByRole('button', { name: 'New workstream', exact: true }).count()).toBe(1);
@@ -294,14 +294,7 @@ describe('the board', () => {
 		const before = server.received.length;
 		await dialog.getByRole('button', { name: 'Queue it' }).click();
 		await waitUntil(() =>
-			server.received
-				.slice(before)
-				.some(
-					(entry) =>
-						entry.message.type === 'action' &&
-						entry.message.action.type === 'send' &&
-						entry.message.action.ref === 'setup',
-				),
+			server.received.slice(before).some((entry) => entry.type === 'send' && entry.ref === 'setup'),
 		);
 		server.store.dispatch({ type: 'turn_ended', ref: 'setup', costUsd: 0, text: '' });
 		await context.close();
@@ -618,7 +611,7 @@ describe('workstreams', () => {
 		await context.close();
 	}, 20_000);
 
-	it('the header: its name and state; Open in Voice OS, New like this, Rename, Remove; server actions in the servers card', async () => {
+	it('the header: its name and state; Open in Chat, New like this, Rename, Remove; server actions in the servers card', async () => {
 		const { context, page } = await open('/setup/workstream/store-front/main');
 		const title = page.locator('.title-row');
 		await title.locator('.tag.good').waitFor({ timeout: 5000 });
@@ -889,11 +882,9 @@ describe('Setup with Claude', () => {
 	const answerOf = (askId: string) =>
 		server.received.find(
 			(entry) =>
-				entry.message.type === 'action' &&
-				(entry.message.action.type === 'answer_question' ||
-					entry.message.action.type === 'decline_question') &&
-				entry.message.action.askId === askId,
-		)?.message;
+				(entry.type === 'answer_question' || entry.type === 'decline_question') &&
+				entry.askId === askId,
+		);
 
 	// Back to idle with nothing queued, for the next test.
 	const settle = async (): Promise<void> => {
@@ -906,7 +897,7 @@ describe('Setup with Claude', () => {
 
 	afterEach(settle);
 
-	it('the stream as Voice OS draws it, a "✓ recorded" line under each crew command that recorded, its question docked above the composer', async () => {
+	it('the stream as Chat draws it, a "✓ recorded" line under each crew command that recorded, its question docked above the composer', async () => {
 		server.store.dispatch({
 			type: 'tool',
 			ref: 'setup',
@@ -1108,12 +1099,7 @@ describe('Setup with Claude', () => {
 		await field.fill('/reload-s');
 		await field.press('Enter');
 		await waitUntil(() =>
-			server.received.some(
-				(entry) =>
-					entry.message.type === 'action' &&
-					entry.message.action.type === 'reload_session' &&
-					entry.message.action.ref === 'setup',
-			),
+			server.received.some((entry) => entry.type === 'reload_session' && entry.ref === 'setup'),
 		);
 		expect(await field.inputValue()).toBe('');
 
@@ -1121,11 +1107,7 @@ describe('Setup with Claude', () => {
 		await field.press('Enter');
 		await waitUntil(() =>
 			server.received.some(
-				(entry) =>
-					entry.message.type === 'action' &&
-					entry.message.action.type === 'set_model' &&
-					entry.message.action.ref === 'setup' &&
-					entry.message.action.model === 'sonnet',
+				(entry) => entry.type === 'set_model' && entry.ref === 'setup' && entry.model === 'sonnet',
 			),
 		);
 		await context.close();
@@ -1167,10 +1149,7 @@ describe('Setup with Claude', () => {
 		await menu.waitFor({ state: 'detached', timeout: 5000 });
 		expect(
 			server.received.some(
-				(entry) =>
-					entry.message.type === 'action' &&
-					entry.message.action.type === 'send' &&
-					entry.message.action.text.includes('restart store-front'),
+				(entry) => entry.type === 'send' && entry.text.includes('restart store-front'),
 			),
 		).toBe(false);
 		await context.close();
@@ -1196,10 +1175,9 @@ describe('Setup with Claude', () => {
 		await waitUntil(() =>
 			server.received.some(
 				(entry) =>
-					entry.message.type === 'action' &&
-					entry.message.action.type === 'send' &&
-					entry.message.action.ref === 'setup' &&
-					entry.message.action.text === 'verify store-front/main',
+					entry.type === 'send' &&
+					entry.ref === 'setup' &&
+					entry.text === 'verify store-front/main',
 			),
 		);
 		expect(await page.getByLabel('Reply to setup').inputValue()).toBe('');
@@ -1242,13 +1220,10 @@ describe('Setup with Claude', () => {
 			await page.getByRole('button', { name: 'Send', exact: true }).click();
 			const findSent = () =>
 				server.received.find(
-					(entry) =>
-						entry.message.type === 'action' &&
-						entry.message.action.type === 'send' &&
-						entry.message.action.text === 'check this machine',
+					(entry) => entry.type === 'send' && entry.text === 'check this machine',
 				);
 			await waitUntil(() => findSent() !== undefined);
-			expect(findSent()?.message).toMatchObject({ action: { type: 'send', ref: 'vm1:setup' } });
+			expect(findSent()).toMatchObject({ type: 'send', ref: 'vm1:setup' });
 			await context.close();
 		}, 20_000);
 
@@ -1347,7 +1322,7 @@ describe('moving to another machine', () => {
 		await context.close();
 	}, 20_000);
 
-	it('Import: every choice first, one Import, progress, then Voice OS on the new session', async () => {
+	it('Import: every choice first, one Import, progress, then Chat on the new session', async () => {
 		const file = await exportEverything();
 
 		// The other machine: nothing recorded, but store-front is already checked out there.
@@ -1390,10 +1365,9 @@ describe('moving to another machine', () => {
 		).toEqual(['store-front', 'admin']);
 
 		await importPage.getByRole('button', { name: /Open Chat/ }).click();
-		await page.waitForURL('**/voice/session/store-front/main');
+		await page.waitForURL('**/chat/session/store-front/main');
 		await waitUntil(() => server.store.state.active.includes('store-front/main'));
 		server.store.dispatch({ type: 'deactivate', ref: 'store-front/main' });
-		server.store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		await context.close();
 	}, 40_000);
 
@@ -1461,10 +1435,7 @@ describe('first run', () => {
 		server.store.dispatch({ type: 'set_onboarded', onboarded: false });
 	});
 
-	const onboardedSent = () =>
-		server.received.filter(
-			(entry) => entry.message.type === 'action' && entry.message.action.type === 'set_onboarded',
-		);
+	const onboardedSent = () => server.received.filter((entry) => entry.type === 'set_onboarded');
 
 	// The first run is Home on a Mac with no worktree yet: the opening and its three ways in, then
 	// its steps under the wordmark.
@@ -1496,10 +1467,9 @@ describe('first run', () => {
 			type: 'worktrees',
 			worktrees: [createWorktree('setup', true), createWorktree('store-front/main')],
 		});
-		server.store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 	};
 
-	it('opening → pick checkouts → a workstream → an install fails → Retry → ready → Open Voice OS on its session', async () => {
+	it('opening → pick checkouts → a workstream → an install fails → Retry → ready → Open Chat on its session', async () => {
 		server.crew.reset('empty');
 		server.crew.failInstall('infra-ops');
 		const { context, page, flow } = await startFirstRun();
@@ -1550,13 +1520,13 @@ describe('first run', () => {
 		expect(await voice.evaluate((node) => node === document.activeElement)).toBe(true);
 
 		await page.keyboard.press('Enter');
-		await page.waitForURL('**/voice/session/store-front/main');
+		await page.waitForURL('**/chat/session/store-front/main');
 		await waitUntil(() => server.store.state.active.includes('store-front/main'));
 		server.store.dispatch({ type: 'deactivate', ref: 'store-front/main' });
 		await context.close();
 	}, 40_000);
 
-	it('Open Voice OS on a worktree Voice OS has not listed yet → it is read at once, activated and shown', async () => {
+	it('Open Chat on a worktree the server has not listed yet → it is read at once, activated and shown', async () => {
 		server.crew.reset('empty');
 		const { context, page, flow } = await startFirstRun();
 		await makeWorkstream(flow, 'checkout-api');
@@ -1565,21 +1535,13 @@ describe('first run', () => {
 			.getByRole('heading', { name: 'checkout-api/main is ready' })
 			.waitFor({ timeout: 10_000 });
 		expect(server.store.state.sessions['checkout-api/main']).toBeUndefined();
-		// As live: the page's switch to the session lands before crew's list has it, so only the
-		// held activation's open can show it.
+		// As live: crew's list has it only after the click, and the page waits for that.
 		server.latency.worktreesMs = 400;
 
 		await flow.getByRole('button', { name: /Open Chat/ }).click();
-		await page.waitForURL('**/voice/session/checkout-api/main');
-		await waitUntil(
-			() =>
-				server.store.state.view.kind === 'session' &&
-				server.store.state.view.ref === 'checkout-api/main',
-		);
+		await page.waitForURL('**/chat/session/checkout-api/main');
 		expect(server.store.state.active).toContain('checkout-api/main');
-		await page
-			.locator('.vo-tab[data-ref="checkout-api/main"][aria-current="true"]')
-			.waitFor({ timeout: 5000 });
+		await page.getByLabel('Message checkout-api/main').waitFor({ timeout: 5000 });
 
 		leaveSession('checkout-api/main');
 		await context.close();
@@ -1809,7 +1771,7 @@ describe('first run', () => {
 		await context.close();
 	}, 20_000);
 
-	it('with motion: the title and the Voice OS moment play once per load, never again on the crew mark or the card', async () => {
+	it('with motion: the title and the Chat moment play once per load, never again on the crew mark or the card', async () => {
 		const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 		const page = await context.newPage();
 		page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -1829,10 +1791,9 @@ describe('first run', () => {
 		expect(await page.locator('.intro').count()).toBe(0);
 
 		await voiceCard.click();
-		await page.waitForURL((url) => url.pathname.startsWith('/voice'));
+		await page.waitForURL((url) => url.pathname.startsWith('/chat'));
 		await Bun.sleep(400);
 		expect(await page.locator('.vo-moment').count()).toBe(0);
-		server.store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		await context.close();
 	}, 30_000);
 
@@ -2286,18 +2247,9 @@ describe('machines and settings', () => {
 describe('"Always open Chat"', () => {
 	const ALWAYS = { 'crew.alwaysVoice': '1' };
 
-	// Voice OS opens on whatever screen every tab shows: Active, for these.
-	beforeEach(() => {
-		server.store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-	});
-
-	afterEach(() => {
-		server.store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
-	});
-
-	it('a fresh load of / → Voice OS; the crew mark still shows Home', async () => {
+	it('a fresh load of / → Chat; the crew mark still shows Home', async () => {
 		const { context, page } = await open('/', undefined, ALWAYS);
-		await page.waitForURL((url) => url.pathname.startsWith('/voice'), { timeout: 5000 });
+		await page.waitForURL((url) => url.pathname.startsWith('/chat'), { timeout: 5000 });
 		await page.getByRole('button', { name: 'crew chat' }).click();
 		await page.waitForURL((url) => url.pathname === '/');
 		await page.locator('main[aria-label="Home"]').waitFor({ timeout: 5000 });
@@ -2314,19 +2266,19 @@ describe('"Always open Chat"', () => {
 		await context.close();
 	}, 20_000);
 
-	it('a first run → Home stays, and Home is the first run', async () => {
+	it('a first run → Chat all the same; Home, one click away, is the first run', async () => {
 		server.crew.reset('empty');
 		server.store.dispatch({ type: 'set_onboarded', onboarded: false });
 		const { context, page } = await open('/', undefined, ALWAYS);
+		await page.waitForURL((url) => url.pathname === '/chat', { timeout: 5000 });
+		await page.getByRole('button', { name: 'crew Voice OS' }).click();
 		await page.getByRole('button', { name: /Set it up step by step/ }).waitFor({ timeout: 5000 });
-		await Bun.sleep(300);
-		expect(new URL(page.url()).pathname).toBe('/');
 		await context.close();
 	}, 20_000);
 
-	it("turned off in Voice OS's settings → / is Home again", async () => {
+	it("turned off in Chat's settings → / is Home again", async () => {
 		const { context, page } = await open('/', undefined, ALWAYS);
-		await page.waitForURL((url) => url.pathname.startsWith('/voice'), { timeout: 5000 });
+		await page.waitForURL((url) => url.pathname.startsWith('/chat'), { timeout: 5000 });
 		await page.getByRole('button', { name: 'Chat settings' }).click();
 		const toggle = page.getByRole('checkbox', { name: /Always open Chat/ });
 		expect(await toggle.isChecked()).toBe(true);
@@ -2341,6 +2293,46 @@ describe('"Always open Chat"', () => {
 		expect(new URL(again.page.url()).pathname).toBe('/');
 		await again.context.close();
 	}, 20_000);
+});
+
+describe('the way in, and a server that goes away', () => {
+	it('without signing in → the "Open crew from a terminal" card, no state', async () => {
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		page.on('pageerror', (error) => pageErrors.push(error.message));
+		await page.goto(server.url('/'));
+
+		await page.getByText('Open crew from a terminal').waitFor({ timeout: 10_000 });
+		expect(await page.locator('main[aria-label="Home"]').count()).toBe(0);
+		await context.close();
+	}, 20_000);
+
+	it("crew's server stops under Set up → the banner says how to start it; it reconnects, and clicks reach the new server", async () => {
+		const first = startPageServer({ store: server.store });
+		const port = first.gateway.port;
+		const context = await browser.newContext({ reducedMotion: 'reduce' });
+		const page = await context.newPage();
+		page.on('pageerror', (error) => pageErrors.push(error.message));
+		await page.goto(first.loginUrl());
+		await page.goto(first.url('/setup/chat'));
+		await page.getByLabel('Reply to setup').waitFor({ timeout: 5000 });
+		first.stop();
+		const banner = page.locator('.conn', { hasText: "crew's server stopped" });
+		await banner.waitFor({ timeout: 5000 });
+		expect(await banner.innerText()).toContain('run crew in a terminal');
+
+		const restarted = startPageServer({ store: server.store, port });
+
+		try {
+			await banner.waitFor({ state: 'detached', timeout: 15_000 });
+			await page.getByLabel('Reply to setup').fill('is it back?');
+			await page.getByLabel('Reply to setup').press('Enter');
+			await waitUntil(() => restarted.received.some((action) => action.type === 'send'));
+		} finally {
+			await context.close();
+			restarted.stop();
+		}
+	}, 40_000);
 });
 
 describe('at phone width', () => {

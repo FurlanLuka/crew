@@ -282,30 +282,6 @@ export const reduceTaskAction = (
 			};
 		}
 
-		case 'task_set_status': {
-			const unknown = refuseUnknownTask(state, input.ref, stamped);
-
-			if (unknown) {
-				return unknown;
-			}
-
-			return {
-				state,
-				effects: [
-					crewTask({
-						id,
-						ref: input.ref,
-						command: {
-							type: 'task_set',
-							ref: toLocalRef(input.ref),
-							status: input.status,
-							...(input.summary !== undefined ? { summary: input.summary } : {}),
-						},
-					}),
-				],
-			};
-		}
-
 		case 'tool_run':
 			return runTool(state, input, stamped);
 
@@ -343,9 +319,6 @@ export const reduceTaskAction = (
 				state,
 				effects: [crewTask({ id, ref: '', command: { type: 'tool_rm', id: input.id } })],
 			};
-
-		case 'dismiss_upgrade_notice':
-			return withoutEffects({ ...state, upgradeNotice: null });
 	}
 };
 

@@ -48,7 +48,7 @@ const createContext = (state: State, machine = 'local'): SetupContext => ({
 	askClaude: noop,
 	tellClaude: noop,
 	send: noop,
-	openVoice: noop,
+	openChat: noop,
 });
 
 const renderChat = (state: State, machine = 'local', askedFocus: AskedFocus | null = null) =>

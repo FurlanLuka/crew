@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { Input, PendingAsk, State, View } from '../shared/protocol.js';
+import type { Input, PendingAsk, State } from '../shared/protocol.js';
 import { run, worktree } from '../../test/support/reduce.js';
 
 const VM1 = { id: 'vm1', host: 'dev@vm1.example.com', name: 'Build box' };
@@ -40,42 +40,7 @@ describe('machines', () => {
 	});
 });
 
-describe('add_machine / rename_machine / remove_machine', () => {
-	it('add → an id from the host, the name given, saved', () => {
-		const { state, effects } = run([
-			{ type: 'add_machine', host: 'dev@vm1.example.com', name: 'Build box' },
-		]);
-
-		expect(state.machines.vm1).toMatchObject({ id: 'vm1', name: 'Build box' });
-		expect(effects).toEqual([
-			{ type: 'machines_changed', change: { kind: 'add', host: VM1.host, name: 'Build box' } },
-		]);
-	});
-
-	it('add without a name → named by its id', () => {
-		const { state } = run([{ type: 'add_machine', host: 'gpu' }]);
-
-		expect(state.machines.gpu?.name).toBe('gpu');
-	});
-
-	it('add the same host again → nothing saved; the page is told which machine has it', () => {
-		const { state, effects } = run([
-			{ type: 'add_machine', host: VM1.host, name: 'Build box' },
-			{ type: 'add_machine', host: VM1.host },
-		]);
-
-		expect(effects).toEqual([]);
-		expect(state.machineNotice).toBe('Build box already connects to dev@vm1.example.com.');
-	});
-
-	it('add a host ssh would read as an option → nothing saved; the page says so', () => {
-		const { state, effects } = run([{ type: 'add_machine', host: '-oProxyCommand=x' }]);
-
-		expect(state.machines).toEqual({});
-		expect(effects).toEqual([]);
-		expect(state.machineNotice).toBe('-oProxyCommand=x is not a host ssh can reach: not added.');
-	});
-
+describe('what goes with a machine, and what its change could not do', () => {
 	it("machines.json not saved → crew's reason on the page until dismissed; a newer one replaces it", () => {
 		const { state } = run([
 			{ type: 'machine_notice', text: 'That change to your machines was not saved: disk full.' },
@@ -88,52 +53,11 @@ describe('add_machine / rename_machine / remove_machine', () => {
 		).toBeNull();
 	});
 
-	it('rename → saved with the new name', () => {
-		const { effects } = run([{ type: 'rename_machine', id: 'vm1', name: 'GPU box' }], {
-			start: connected(),
-		});
-
-		expect(effects).toEqual([
-			{ type: 'machines_changed', change: { kind: 'rename', id: 'vm1', name: 'GPU box' } },
-		]);
-	});
-
-	it("remove → its sessions' modes go with it", () => {
+	it("a machine removed → its sessions' modes go with it", () => {
 		const skipped = connected([{ type: 'modes_loaded', modes: { [REMOTE]: { mode: 'skip' } } }]);
-		const { state } = run([{ type: 'remove_machine', id: 'vm1' }], { start: skipped });
+		const { state } = run([{ type: 'machines', machines: [] }], { start: skipped });
 
 		expect(state.modes).toEqual({});
-	});
-
-	it('remove with words waiting for it → saved, the words dropped with its sessions, the page told', () => {
-		const offline = connected([
-			{ type: 'machine_status', id: 'vm1', status: 'unreachable', detail: 'The link closed.' },
-			{ type: 'send', ref: REMOTE, text: 'run the tests' },
-		]);
-		const { state, effects } = run([{ type: 'remove_machine', id: 'vm1' }], { start: offline });
-
-		expect(state.sessions[REMOTE]).toBeUndefined();
-		expect(effects).toEqual([{ type: 'machines_changed', change: { kind: 'remove', id: 'vm1' } }]);
-		expect(state.machineNotice).toBe('Removed Build box. Messages waiting for it were dropped.');
-	});
-
-	it('remove with nothing waiting → no notice', () =>
-		expect(
-			run([{ type: 'remove_machine', id: 'vm1' }], { start: connected() }).state.machineNotice,
-		).toBeNull());
-
-	it('remove the machine on screen → back home to Active, from Activate or a session', () => {
-		const removeFrom = (view: View): View =>
-			run(
-				[
-					{ type: 'switch_view', view },
-					{ type: 'remove_machine', id: 'vm1' },
-				],
-				{ start: connected() },
-			).state.view;
-
-		expect(removeFrom({ kind: 'activate', machine: 'vm1' })).toEqual({ kind: 'active' });
-		expect(removeFrom({ kind: 'session', ref: REMOTE })).toEqual({ kind: 'active' });
 	});
 });
 
@@ -287,28 +211,6 @@ describe('guardUnreachable', () => {
 	});
 });
 
-describe('switch_view to a machine', () => {
-	it('from elsewhere → no effect', () => {
-		const { effects } = run([{ type: 'switch_view', view: { kind: 'activate', machine: 'vm1' } }], {
-			start: connected(),
-		});
-
-		expect(effects).toEqual([]);
-	});
-
-	it('up from one of its sessions → no effect', () => {
-		const { effects } = run(
-			[
-				{ type: 'switch_view', view: { kind: 'session', ref: REMOTE } },
-				{ type: 'switch_view', view: { kind: 'activate', machine: 'vm1' } },
-			],
-			{ start: connected() },
-		);
-
-		expect(effects).toEqual([]);
-	});
-});
-
 describe('words waiting for a stopped session there', () => {
 	it('sent while out of reach to a stopped session → on reconnect it is started, and its start sends them', () => {
 		const offline = run([
@@ -445,23 +347,7 @@ describe('answers to what Voice OS holds, for a machine out of reach', () => {
 	}
 });
 
-describe('removing the machine on screen, others left', () => {
-	it('→ Active, not Activate for every machine', () => {
-		const { state } = run([
-			{ type: 'machines', machines: [VM1, { id: 'vm2', host: 'vm2', name: 'GPU box' }] },
-			{ type: 'switch_view', view: { kind: 'activate', machine: 'vm1' } },
-			{ type: 'remove_machine', id: 'vm1' },
-		]);
-
-		expect(state.view).toEqual({ kind: 'active' });
-	});
-});
-
-describe('home', () => {
-	it('a start → home is Active', () => {
-		expect(run([]).state.view).toEqual({ kind: 'active' });
-	});
-
+describe('the order of the sessions', () => {
 	it('this Mac first, then each machine; the setup session leads within one', () => {
 		const { state } = run([
 			{ type: 'machines', machines: [VM1] },
@@ -477,34 +363,5 @@ describe('home', () => {
 		]);
 
 		expect(state.order).toEqual(['setup', 'b/main', 'vm1:setup', 'vm1:a/main']);
-	});
-});
-
-describe('adding or removing machines moves nobody', () => {
-	const GPU = { id: 'gpu', host: 'gpu', name: 'GPU box' };
-
-	it('a session or a machine on Activate on screen → stays through a reload, a rename and another add', () => {
-		for (const view of [
-			{ kind: 'session' as const, ref: REMOTE, from: 'active' as const },
-			{ kind: 'activate' as const, machine: 'vm1' },
-		]) {
-			const { state } = run(
-				[
-					{ type: 'switch_view', view },
-					{ type: 'machines', machines: [VM1] },
-					{ type: 'rename_machine', id: 'vm1', name: 'Render box' },
-					{ type: 'machines', machines: [VM1, GPU] },
-				],
-				{ start: connected() },
-			);
-
-			expect(state.view).toEqual(view);
-		}
-	});
-
-	it('the last machine removed while on Active → still Active', () => {
-		const { state } = run([{ type: 'machines', machines: [] }], { start: connected() });
-
-		expect(state.view).toEqual({ kind: 'active' });
 	});
 });

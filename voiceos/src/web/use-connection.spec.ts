@@ -15,7 +15,7 @@ describe('applyServerMessage', () => {
 
 		const applied = applyServerMessage(
 			state,
-			createInputMessage(state.seq + 1, { type: 'setup', missing: [] }),
+			createInputMessage(state.seq + 1, { type: 'dismiss_machine_notice' }),
 		);
 
 		expect(applied.shouldResync).toBe(false);
@@ -38,7 +38,10 @@ describe('applyServerMessage', () => {
 		const state = createInitialState();
 
 		expect(
-			applyServerMessage(state, createInputMessage(state.seq + 2, { type: 'setup', missing: [] })),
+			applyServerMessage(
+				state,
+				createInputMessage(state.seq + 2, { type: 'dismiss_machine_notice' }),
+			),
 		).toEqual({ state, shouldResync: true });
 	});
 });

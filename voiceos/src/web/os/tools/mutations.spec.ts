@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js';
-import type { ApiAsk } from '../../../api/schema.js';
-import type { ActResult, HttpMethod, OsClient } from '../client.js';
-import type { Overview } from '../os-context.js';
-import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
+import type { MutationResult } from '../../../shared/os-protocol.js';
+import type { ActResult } from '../client.js';
 import { onSent } from '../composer.js';
-import { toOsCall } from './dispatch.js';
-import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
 import {
 	answerAsk,
 	decideDenial,
@@ -18,27 +13,7 @@ import {
 	taskVerb,
 } from './mutations.js';
 import { TOOL } from '../../../shared/os-tools.js';
-import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
-import { screenOfPane } from './screens.js';
-import {
-	describeSession,
-	sessionActions,
-	sessionView,
-	taskView,
-	toSessionPaneData,
-	viewOf,
-} from './session-tools.js';
-import { devServers, describeServers, runsView, serversActions } from './side-tools.js';
-import {
-	byId,
-	click,
-	fakeApi,
-	ids,
-	main,
-	OVERVIEW_READS,
-	overview,
-	WORKSTREAM,
-} from './tool-fixtures.js';
+import { fakeApi } from './tool-fixtures.js';
 
 const QUESTION = {
 	id: 'q1',

@@ -5,7 +5,6 @@
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
-import type { Socket } from 'bun';
 import { resolvePaths } from '../config.js';
 import { CrewAdapter, spawnRunner } from '../crew/adapter.js';
 import { configureLog, createLogger } from '../log.js';

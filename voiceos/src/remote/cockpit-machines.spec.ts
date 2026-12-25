@@ -8,67 +8,12 @@ import type { SessionManager } from '../sessions/manager.js';
 import type { WorktreeInfo } from '../shared/protocol.js';
 import { Store } from '../state/store.js';
 import { until } from '../../test/support/link.js';
-import { connectMachines, toMachinesArgs } from './cockpit-machines.js';
+import { connectMachines } from './cockpit-machines.js';
 
 configureLog({ quiet: true });
 
-describe('toMachinesArgs', () => {
-	it.each([
-		[
-			{ kind: 'add' as const, host: 'dev@vm1', name: 'Build box' },
-			['voice', 'machines', 'add', 'dev@vm1', '--name=Build box'],
-		],
-		[
-			{ kind: 'rename' as const, id: 'vm1', name: 'GPU box' },
-			['voice', 'machines', 'rename', 'vm1', 'GPU box'],
-		],
-		[{ kind: 'remove' as const, id: 'vm1' }, ['voice', 'machines', 'rm', 'vm1']],
-	])('%p → crew %p', (change, args) => {
-		expect(toMachinesArgs(change)).toEqual(args);
-	});
-});
-
 describe('connectMachines', () => {
-	it('crew refuses a change → the machines go back to what the file holds, and the page is told why', async () => {
-		let calls = 0;
-		const store = new Store();
-		const machines = connectMachines({
-			store,
-			voiceDir: mkdtempSync(join(tmpdir(), 'voiceos-cockpit-')),
-			home: '/h',
-			mediaDir: '/h/media',
-			secretsDir: '/h/secrets',
-			attachmentsDir: '/h/attachments',
-			crew: { listWorktrees: async () => [] } as unknown as CrewAdapter,
-			runCrew: async () => {
-				calls++;
-
-				return { code: 1, stdout: '', stderr: 'Error: vm1 already connects to vm1\n' };
-			},
-			manager: { handle: () => undefined, listRunning: () => [] } as unknown as SessionManager,
-			onStatusesChanged: () => undefined,
-			// Never a real SSH login from a test.
-			open: () => ({ write: () => undefined, close: () => undefined }),
-		});
-
-		try {
-			store.dispatch({ type: 'add_machine', host: 'vm1', name: 'Build box' });
-			expect(store.state.machines.vm1).toBeDefined();
-			await until(
-				() => calls > 0 && Object.keys(store.state.machines).length === 0,
-				'the change undone',
-			);
-
-			expect(store.state.machines).toEqual({});
-			expect(store.state.machineNotice).toBe(
-				'That change to your machines was not saved: vm1 already connects to vm1.',
-			);
-		} finally {
-			machines.stop();
-		}
-	});
-
-	it('Set up\'s "Open Voice OS" on a worktree not listed yet → the real refresh lists it, then it is activated and shown', async () => {
+	it('Set up\'s "Open in Chat" on a worktree not listed yet → the real refresh lists it, then it is activated', async () => {
 		const store = new Store();
 		const worktree = (ref: string, isPinned = false): WorktreeInfo => ({
 			ref,
@@ -96,14 +41,8 @@ describe('connectMachines', () => {
 
 		try {
 			expect(store.state.sessions['checkout-api/main']).toBeUndefined();
-			store.dispatch({ type: 'activate', ref: 'checkout-api/main', open: true });
+			store.dispatch({ type: 'activate', ref: 'checkout-api/main' });
 			await until(() => store.state.active.includes('checkout-api/main'), 'activated');
-
-			expect(store.state.view).toEqual({
-				kind: 'session',
-				ref: 'checkout-api/main',
-				from: 'active',
-			});
 		} finally {
 			machines.stop();
 		}

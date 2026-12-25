@@ -9,7 +9,6 @@ describe('createDebugNote', () => {
 	const now = Date.parse('2026-09-25T13:15:00Z');
 	const state = createFixtureState(
 		{
-			view: 'store-front/wrk1',
 			needs: 'store-front/wrk1',
 			ask: 'permission',
 			work: [{ ref: 'setup', request: 'Set up wrk3.', minutesAgo: 4 }],
@@ -17,14 +16,20 @@ describe('createDebugNote', () => {
 		now,
 	);
 
-	it("the developer's note and what the screen showed at that moment", () =>
-		expect(createDebugNote({ state, text: 'it asked me the same question again', now })).toEqual({
+	it("the developer's note, its session and what waited at that moment", () =>
+		expect(
+			createDebugNote({
+				state,
+				text: 'it asked me the same question again',
+				now,
+				ref: 'store-front/wrk1',
+			}),
+		).toEqual({
 			at: '2026-09-25T13:15:00.000Z',
 			text: 'it asked me the same question again',
 			view: 'store-front/wrk1',
 			sessions: expect.any(Array),
 			asks: [{ ref: 'store-front/wrk1', kind: 'permission' }],
-			devOffer: null,
 		}));
 
 	it('every session with its status, what it waits on and what it was last asked', () => {
@@ -41,10 +46,8 @@ describe('createDebugNote', () => {
 		);
 	});
 
-	it('off a session → the screen it was on', () =>
-		expect(createDebugNote({ state: createFixtureState({}, now), text: 'x', now }).view).toBe(
-			'active',
-		));
+	it('one that names no session → no session', () =>
+		expect(createDebugNote({ state, text: 'x', now }).view).toBe(''));
 
 	it('saved one JSON line per note', () => {
 		const file = join(mkdtempSync(join(tmpdir(), 'notes-')), 'logs', 'debug-notes.jsonl');

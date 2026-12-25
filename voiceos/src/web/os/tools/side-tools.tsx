@@ -1,7 +1,7 @@
 // The cards beside the big one, as views in one side slot: a workstream's dev servers
 // and one server's log, its tasks, the saved tools, and what ran beside a session. Opening one
 // replaces the one beside, as the tab always did.
-import { action, type MaybeAction, param } from '../workspace/define-tool.js';
+import { action, type MaybeAction } from '../workspace/define-tool.js';
 import { z } from 'zod';
 import type { ApiDevServers, ApiTask, ApiTool } from '../../../api/schema.js';
 import { countOf } from '../../count.js';

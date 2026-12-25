@@ -339,18 +339,17 @@ describe('listGroups', () => {
 		run([
 			{ type: 'worktrees', worktrees: refs.map(worktree) },
 			...refs.map((ref): Input => ({ type: 'activate', ref })),
-			{ type: 'create_group', refs: ['d/main', 'e/main'], name: 'work', color: 'blue' },
-			{ type: 'create_group', refs: ['b/main', 'c/main'], name: 'personal', color: 'pink' },
+			{ type: 'create_group', refs: ['d/main', 'e/main'], name: 'work' },
+			{ type: 'create_group', refs: ['b/main', 'c/main'], name: 'personal' },
 		]).state;
 
-	it("the groups in the bar's order, members and active in the developer's order", () => {
+	it("the groups in the active set's order, members and active in the developer's order", () => {
 		const listed = groupListSchema.parse(listGroups(grouped()));
 
 		expect(listed.groups.map(({ name, members }) => [name, members])).toEqual([
 			['personal', ['b/main', 'c/main']],
 			['work', ['d/main', 'e/main']],
 		]);
-		expect(listed.groups[0]?.color).toBe('pink');
 		expect(listed.active).toEqual(refs);
 	});
 

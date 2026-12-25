@@ -49,7 +49,7 @@ export const SECTIONS: SettingsSection[] = [
 		head: 'Voice OS',
 		title: 'Opening crew',
 		sub: 'What you see first, in this browser',
-		hint: 'what crew opens on: Home, Voice OS or Chat',
+		hint: 'what crew opens on: Home or Chat',
 	},
 	{
 		id: 'machines',
@@ -72,7 +72,6 @@ export const sectionOf = (id: SectionId): SettingsSection =>
 
 export const OPENING_NAMES: Record<OpeningPage, string> = {
 	home: 'Home',
-	os: 'Voice OS',
 	chat: 'Chat',
 };
 

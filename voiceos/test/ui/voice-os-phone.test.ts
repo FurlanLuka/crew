@@ -1,23 +1,16 @@
 // The Voice OS tab on a phone: the strip, the bottom cards, and the phone's own back.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { Page } from 'playwright';
-import { COOKIE_NAME } from '../../src/gateway/auth.js';
-import { Store } from '../../src/state/store.js';
-import { PAGE_PHONE_KEY, PAGE_TOKEN } from './page-server.js';
+import { PAGE_PHONE_KEY } from './page-server.js';
 import { FRONT, SIGNALS } from './os-seed.js';
 import {
-	blur,
 	bigCard,
 	h,
 	open,
 	openQuiet,
 	registerHarness,
 	sayTo,
-	sessionIdOf,
-	sessionOf,
 	sideCard,
-	startSeeded,
-	titleOf,
 	useFreshServer,
 	waitForTitle,
 	waitUntil,
@@ -85,7 +78,7 @@ describe('the phone link', () => {
 
 		await page.getByRole('button', { name: 'Keep using it in Safari' }).click();
 		await waitForTitle(page, 'Sessions');
-		await waitUntil(() => pathOf(page) === '/os/sessions');
+		await waitUntil(() => pathOf(page) === '/chat/sessions');
 		expect(await page.locator('.vo').count()).toBe(0);
 		await shoot(page, 'Phone-sessions');
 
@@ -120,7 +113,7 @@ describe('the size of the screen', () => {
 	useFreshServer('test');
 
 	it('narrowed and widened again: the draft and the open card stay, only their place changes', async () => {
-		const { context, page } = await openQuiet(`/os/session/${FRONT}`);
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
 		const box = bigCard(page).locator('.os-box textarea');
 
 		await waitForTitle(page, FRONT);
@@ -140,7 +133,7 @@ describe('the size of the screen', () => {
 	});
 
 	it('resized while dictating: it goes on, and the words land', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		await bigCard(page).locator('.os-mic').click();
@@ -168,7 +161,7 @@ describe('the size of the screen', () => {
 		watchPageErrors(page);
 		await page.goto(h.server.loginUrl());
 		await page.evaluate(() => localStorage.setItem('voiceos.os.voice', 'off'));
-		await page.goto(h.server.url(`/os/session/${FRONT}`));
+		await page.goto(h.server.url(`/chat/session/${FRONT}`));
 		await waitForTitle(page, FRONT);
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
 		await page.getByRole('dialog', { name: 'Dev servers' }).waitFor({ timeout: 5000 });
@@ -179,7 +172,7 @@ describe('the size of the screen', () => {
 		await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 5000 });
 
 		// An ask open: its sheet scrolls, and the message box stays whole on the screen.
-		await page.goto(h.server.url(`/os/session/${FRONT}`));
+		await page.goto(h.server.url(`/chat/session/${FRONT}`));
 		await waitForTitle(page, FRONT);
 		await page.getByRole('region', { name: 'permission' }).waitFor({ timeout: 5000 });
 		const box = await bigCard(page).locator('.os-composer-wrap').boundingBox();
@@ -211,7 +204,7 @@ describe('phone', () => {
 
 			watchPageErrors(page);
 			await page.goto(h.server.loginUrl());
-			await page.goto(h.server.url(`/os/session/${FRONT}`));
+			await page.goto(h.server.url(`/chat/session/${FRONT}`));
 			await waitForTitle(page, FRONT);
 
 			for (const card of ['Dev servers', 'Tasks', 'Tools']) {
@@ -243,8 +236,8 @@ describe('phone', () => {
 
 	it('the lists: each row a card, with room between them', async () => {
 		for (const [path, title] of [
-			['/os/sessions', 'Sessions'],
-			['/os/tasks', 'All tasks'],
+			['/chat/sessions', 'Sessions'],
+			['/chat/tasks', 'All tasks'],
 		] as const) {
 			const { context, page } = await openQuiet(path, { width: 390, height: 844 });
 
@@ -268,7 +261,7 @@ describe('phone', () => {
 	});
 
 	it('history is a strip above the card, side cards come from the bottom, logs take the screen', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+		const { context, page } = await open(`/chat/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
 		// Nothing parked: no empty strip row; the lists sit in the top bar, so they can still be reached.
@@ -308,19 +301,22 @@ describe('phone', () => {
 	});
 
 	it('the phone’s back goes back to the first screen and puts its address back', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+		const { context, page } = await open(`/chat/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
 		await page.locator('.os-top .os-lists').getByRole('button', { name: 'All tasks' }).click();
 		await waitForTitle(page, 'All tasks');
 		await page.goBack();
 		await waitForTitle(page, FRONT);
-		await waitUntil(() => page.url().endsWith(`/os/session/${FRONT}`));
+		await waitUntil(() => page.url().endsWith(`/chat/session/${FRONT}`));
 		await context.close();
 	});
 
 	it("the phone's back walks back what was open, each once, then leaves the tab", async () => {
-		const { context, page } = await openQuiet(`/os/session/${FRONT}`, { width: 390, height: 844 });
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`, {
+			width: 390,
+			height: 844,
+		});
 
 		await waitForTitle(page, FRONT);
 		await sayTo(page, 'open all tasks');
@@ -334,12 +330,12 @@ describe('phone', () => {
 		await waitForTitle(page, FRONT);
 		// Back has run out: the next one leaves the tab, never bouncing back to a list.
 		await page.goBack();
-		await waitUntil(() => !new URL(page.url()).pathname.startsWith('/os'));
+		await waitUntil(() => !new URL(page.url()).pathname.startsWith('/chat'));
 		await context.close();
 	});
 
 	it('a bottom card stops above the message box: voice turns on and off with the card up', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+		const { context, page } = await open(`/chat/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
@@ -367,7 +363,7 @@ describe('phone', () => {
 
 	it('Tools on a phone: Add a tool is a full-width button, and what it saves is listed', async () => {
 		h.server.store.dispatch({ type: 'tools', tools: [] });
-		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+		const { context, page } = await open(`/chat/session/${FRONT}`, { width: 390, height: 844 });
 		const saved: string[] = [];
 
 		page.on('request', (request) => {

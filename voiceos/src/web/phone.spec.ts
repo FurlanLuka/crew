@@ -1,22 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import {
-	decideIsPhone,
-	describeMicHelp,
-	isLargeScreen,
-	isPhonePath,
-	readPlatform,
-	shouldShowInstall,
-} from './phone.js';
+import { isLargeScreen, isPhonePath, readPlatform, shouldShowInstall } from './phone.js';
 
 describe('decideIsPhone', () => {
-	it.each([
-		[{ pathname: '/phone/KEY', isMarked: false, width: 1440 }, true],
-		[{ pathname: '/', isMarked: true, width: 1440 }, true],
-		[{ pathname: '/voice', isMarked: false, width: 390 }, true],
-		[{ pathname: '/voice', isMarked: false, width: 600 }, true],
-		[{ pathname: '/voice', isMarked: false, width: 601 }, false],
-	])('%j → %p', (signals, isPhone) => expect(decideIsPhone(signals)).toBe(isPhone));
-
 	it('a phone link is /phone/<key>, nothing else', () => {
 		expect(isPhonePath('/phone/abc')).toBe(true);
 		expect(isPhonePath('/phones')).toBe(false);
@@ -58,12 +43,4 @@ describe('readPlatform', () => {
 	])('%s (%d touch points) → %s', (ua, touch, platform) =>
 		expect(readPlatform(ua, touch)).toBe(platform as 'ios' | 'other'),
 	);
-});
-
-describe('describeMicHelp', () => {
-	it('names where this phone keeps the microphone switch', () => {
-		expect(describeMicHelp('ios', false)).toContain('Settings → Safari → Microphone');
-		expect(describeMicHelp('ios', true)).toContain('Settings → crew → Microphone');
-		expect(describeMicHelp('other', false)).toContain("browser's site settings");
-	});
 });

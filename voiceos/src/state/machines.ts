@@ -1,13 +1,5 @@
 import { machineOf } from '../shared/machine-ref.js';
-import { dropMachineAttachments } from './attachments.js';
-import {
-	HOME_VIEW,
-	isReachable,
-	isValidHost,
-	machineIdFor,
-	readMachineTitle,
-	toMachineConfigs,
-} from '../shared/machines.js';
+import { isReachable, readMachineTitle } from '../shared/machines.js';
 import type {
 	Input,
 	Machine,
@@ -16,9 +8,8 @@ import type {
 	Session,
 	Stamped,
 	State,
-	View,
 } from '../shared/protocol.js';
-import type { Effect, MachineChange, ReducerResult } from './reducer.js';
+import type { Effect, ReducerResult } from './reducer.js';
 import {
 	dispatchQueueHead,
 	pushNotice,
@@ -36,9 +27,6 @@ const MACHINE_INPUTS = [
 	'machines',
 	'machine_status',
 	'machine_resynced',
-	'add_machine',
-	'rename_machine',
-	'remove_machine',
 	'machine_notice',
 	'dismiss_machine_notice',
 ] as const;
@@ -66,12 +54,6 @@ const dropMachineSessions = (state: State, removed: string[]): State => {
 	const sessions = Object.fromEntries(
 		Object.entries(state.sessions).filter(([ref]) => isKept(ref)),
 	);
-	const isViewGone =
-		(state.view.kind === 'session' && !isKept(state.view.ref)) ||
-		(state.view.kind === 'activate' &&
-			state.view.machine !== undefined &&
-			removed.includes(state.view.machine));
-	const view: View = isViewGone ? HOME_VIEW : state.view;
 
 	return {
 		...releaseRefs(state, (ref) => !isKept(ref)),
@@ -83,8 +65,9 @@ const dropMachineSessions = (state: State, removed: string[]): State => {
 		asks: state.asks.filter((ask) => isKept(ask.ref)),
 		devServers: Object.fromEntries(Object.entries(state.devServers).filter(([ref]) => isKept(ref))),
 		devStarting: state.devStarting.filter(isKept),
-		focus: state.focus && isKept(state.focus) ? state.focus : null,
-		view,
+		attachments: Object.fromEntries(
+			Object.entries(state.attachments).filter(([ref]) => isKept(ref)),
+		),
 	};
 };
 
@@ -104,17 +87,6 @@ const applyConfigs = (state: State, configs: MachineConfig[], at: number): State
 
 	return dropMachineSessions({ ...state, machines }, removed);
 };
-
-// The state follows at once; machines.json is written by crew (the effect), and its reload agrees.
-const withChange = (
-	state: State,
-	configs: MachineConfig[],
-	at: number,
-	change: MachineChange,
-): ReducerResult => ({
-	state: applyConfigs(state, configs, at),
-	effects: [{ type: 'machines_changed', change }],
-});
 
 interface ResyncParams {
 	state: State;
@@ -201,75 +173,6 @@ export const reduceMachine = (
 		case 'machines':
 			return withoutEffects(applyConfigs(state, input.machines, stamped.at));
 
-		case 'add_machine': {
-			const host = input.host.trim();
-			const existing = Object.values(state.machines).find((machine) => machine.host === host);
-
-			if (existing) {
-				return withNotice(state, `${existing.name} already connects to ${host}.`);
-			}
-
-			if (!isValidHost(host)) {
-				return withNotice(state, `${host || 'That'} is not a host ssh can reach: not added.`);
-			}
-
-			const id = machineIdFor(host, Object.keys(state.machines));
-			const name = input.name?.trim() || id;
-
-			return withChange(state, [...toMachineConfigs(state), { id, host, name }], stamped.at, {
-				kind: 'add',
-				host,
-				name,
-			});
-		}
-
-		case 'rename_machine': {
-			const name = input.name.trim();
-
-			if (!state.machines[input.id] || !name) {
-				return withoutEffects(state);
-			}
-
-			return withChange(
-				state,
-				toMachineConfigs(state).map((config) =>
-					config.id === input.id ? { ...config, name } : config,
-				),
-				stamped.at,
-				{ kind: 'rename', id: input.id, name },
-			);
-		}
-
-		case 'remove_machine': {
-			const machine = state.machines[input.id];
-
-			if (!machine) {
-				return withoutEffects(state);
-			}
-
-			const queued = state.order.filter(
-				(ref) => machineOf(ref) === input.id && (state.sessions[ref]?.queue.length ?? 0) > 0,
-			);
-			const removed = withChange(
-				state,
-				toMachineConfigs(state).filter((config) => config.id !== input.id),
-				stamped.at,
-				{ kind: 'remove', id: input.id },
-			);
-
-			const dropped = dropMachineAttachments(removed.state, input.id);
-
-			return queued.length > 0
-				? {
-						state: {
-							...dropped,
-							machineNotice: `Removed ${machine.name}. Messages waiting for it were dropped.`,
-						},
-						effects: removed.effects,
-					}
-				: { state: dropped, effects: removed.effects };
-		}
-
 		case 'machine_notice':
 			return withNotice(state, input.text);
 
@@ -310,11 +213,9 @@ export const readActionRef = (state: State, input: Input): string | null => {
 		case 'send':
 		case 'interrupt':
 		case 'promote_queued':
-		case 'promote_all_queued':
 		case 'dev_start':
 		case 'dev_stop':
 		case 'dev_restart':
-		case 'fix_dev':
 		case 'fix_dev_servers':
 			return input.ref;
 		case 'answer_permission':

@@ -154,8 +154,7 @@ const boot = ({
 		port: 0,
 		index: new Response('<html></html>', { headers: { 'content-type': 'text/html' } }),
 		listAllowedOrigins: (port) => listAllowedOrigins({ port, proxyHost: null, proxyPort: null }),
-		onMessage: () => {},
-		onAudio: () => {},
+		onAction: () => {},
 		readHealth: () => ({}),
 		runCrew: runCrew ?? crew.runCrew,
 		...(os ? { os } : {}),
@@ -895,7 +894,7 @@ describe('reads', () => {
 		expect(asks.map((ask) => ask.id)).toEqual(['ask-1']);
 	});
 
-	it("groups → Chat's groups over the active set, in the developer's order", async () => {
+	it("groups → the groups over the active set, in the developer's order", async () => {
 		const booted = boot();
 
 		booted.store.dispatch({ type: 'activate', ref: CHAT });
@@ -903,15 +902,12 @@ describe('reads', () => {
 			type: 'create_group',
 			refs: [REF, CHAT],
 			name: 'work',
-			color: 'teal',
 		});
 
 		const listed = groupListSchema.parse(await (await call({ booted, route: 'groups' })).json());
 
-		expect(listed.groups).toEqual([
-			{ id: 'g1', name: 'work', color: 'teal', members: [REF, CHAT], size: 2 },
-		]);
-		expect(listed.active).toEqual([REF, CHAT, REMOTE]);
+		expect(listed.groups).toEqual([{ id: 'g1', name: 'work', members: [REF, CHAT], size: 2 }]);
+		expect(listed.active).toEqual([REF, REMOTE, CHAT]);
 	});
 
 	it("a workstream's servers → its list; a task ref → 404", async () => {
@@ -1272,12 +1268,10 @@ describe('groups', () => {
 		return booted;
 	};
 
-	it('two active sessions → a group, with a color of its own', async () => {
+	it('two active sessions → a group', async () => {
 		const booted = await grouped();
 
-		expect(booted.store.state.groups).toEqual([
-			{ id: 'g1', name: 'Shop', color: 'blue', refs: [REF, REMOTE] },
-		]);
+		expect(booted.store.state.groups).toEqual([{ id: 'g1', name: 'Shop', refs: [REF, REMOTE] }]);
 	});
 
 	it.each<[string, unknown, number, ApiErrorCode]>([
@@ -1313,7 +1307,7 @@ describe('groups', () => {
 		expect(groupsOf(booted).map(([name]) => name)).toEqual(['New']);
 	});
 
-	it('renamed, joined, left, taken apart → the bar follows', async () => {
+	it('renamed, joined, left, taken apart → the groups follow', async () => {
 		const booted = await grouped();
 
 		await expectAccepted(await post(booted, 'groups/g1', { name: 'Store' }));
@@ -1983,14 +1977,11 @@ describe('dev servers', () => {
 		]);
 	});
 
-	it("fix a died server → crew's fix prompt for it; Voice OS's own offer untouched", async () => {
+	it("fix a died server → crew's fix prompt for it", async () => {
 		const booted = boot();
-		const offer = { ref: REMOTE, servers: ['web'], at: Date.now() };
 
-		booted.store.dispatch({ type: 'dev_offer', offer });
 		await expectAccepted(await post(booted, `workstreams/${path(REF)}/servers/api/fix`));
 		expect(booted.effects).toContainEqual({ type: 'fix_dev', ref: REF, servers: ['api'] });
-		expect(booted.store.state.devOffer).toEqual(offer);
 	});
 
 	it('fix a running or unlisted server → 404 SERVER_NOT_FOUND', async () => {

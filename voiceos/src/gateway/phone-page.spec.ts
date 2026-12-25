@@ -65,8 +65,7 @@ const bootGateway = (ran: SetupCommand[] = []) => {
 
 			return { kind: 'ran', result: { code: 0, stdout: '[]', stderr: '' } };
 		},
-		onMessage: () => {},
-		onAudio: () => {},
+		onAction: () => {},
 		readHealth: () => ({}),
 	});
 

@@ -32,7 +32,7 @@ interface SetupShellProps {
 	route: Extract<Route, { half: 'setup' }>;
 	navigate: Navigate;
 	send: (message: ClientMessage) => void;
-	openVoice: (sessionRef: string) => void;
+	openChat: (sessionRef: string) => void;
 	// A "Fix with Claude" from outside Set up (the first run): asked here once, then let go.
 	pendingAsk: string | null;
 	onAskTaken: () => void;
@@ -112,7 +112,7 @@ export const SetupShell = ({
 	route,
 	navigate,
 	send,
-	openVoice,
+	openChat,
 	pendingAsk,
 	onAskTaken,
 }: SetupShellProps) => {
@@ -169,7 +169,7 @@ export const SetupShell = ({
 		askClaude,
 		tellClaude,
 		send,
-		openVoice,
+		openChat,
 	};
 
 	useEffect(() => {

@@ -1,36 +1,40 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { isActive } from '../shared/active.js';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import { Card } from './components/Card.js';
 import { ConnectionBanner } from './components/ConnectionBanner.js';
-import { ChatTab } from './components/ChatTab.js';
 import { Home } from './home/Home.js';
 import { OsTab } from './os/OsTab.js';
-import { Opening, isReducedMotion } from './home/Opening.js';
-import { IS_PHONE, IS_PHONE_LINK } from './phone.js';
-import { decideOpening, type Half, readOpening, writeLastHalf } from './home/prefs.js';
-import { ChatMoment } from './home/ChatMoment.js';
+import { Opening } from './home/Opening.js';
+import { type Half, readOpening, writeLastHalf } from './home/prefs.js';
 import {
 	BOARD,
 	type SetupPage,
 	type Navigate,
 	type Route,
 	matchRoute,
-	toView,
-	toChatRoute,
+	buildPath,
 	useRoute,
-	viewKey,
 } from './router.js';
 import { SetupShell } from './setup/SetupShell.js';
+import type { Screen } from './os/nav.js';
 import { useConnection } from './use-connection.js';
 import { useWindowControls } from './use-window-controls.js';
 
-// Read once: a fresh load of / is the only place the opening plays and what crew opens on applies.
-const FIRST_ROUTE = matchRoute(location.pathname, location.search);
-const isFreshHome = FIRST_ROUTE.half === 'home';
-// Coming back from the Voice OS tab mounts Chat and Set up again: the opening and what crew
-// opens on still belong to the first Home of the load only.
-const once = { hasOpened: !isFreshHome, isFreshLoad: isFreshHome };
+// A fresh load of / is the only place what crew opens on applies: the crew mark always shows Home.
+if (matchRoute(location.pathname, location.search).half === 'home' && readOpening() === 'chat') {
+	history.replaceState(null, '', buildPath({ half: 'chat', screen: null }));
+}
+
+// The opening plays on a fresh load of / alone. Kept outside the tree: coming back from Chat mounts Home
+// and Set up again.
+const once = {
+	hasOpened: matchRoute(location.pathname, location.search).half !== 'home',
+};
+
+// How long a session just made may take to be listed before Chat opens on its list instead.
+const OPEN_CHAT_WAIT_MS = 5_000;
 
 // How long a page waits for crew's server before it says so.
 const SLOW_CONNECT_MS = 1_000;
@@ -55,94 +59,15 @@ const useIsLate = (isWaiting: boolean, ms: number): boolean => {
 };
 
 interface HalvesProps {
-	route: Exclude<Route, { half: 'os' }>;
+	route: Exclude<Route, { half: 'chat' }>;
 	navigate: Navigate;
 }
 
-// Home, Chat and Set up: the halves that read the page's State over its WebSocket.
+// Home and Set up: the halves that read the page's State over its WebSocket.
 const Halves = ({ route, navigate }: HalvesProps) => {
-	const { state, status, send, dispatch, sendBinary, dictationFeed } = useConnection();
-	// The "Chat" wordmark moment, played going into Chat.
-	const [isMomentShown, setIsMomentShown] = useState(false);
-	// Stable, so a state message mid-moment does not restart its timers.
-	const endMoment = useCallback(() => setIsMomentShown(false), []);
-	// Going into Chat plays its moment once per page load: after that the crew mark and the
-	// Chat card just go there (a reload plays it again).
-	const hasEnteredChat = useRef(false);
-	const enterChatMoment = useCallback(() => {
-		if (hasEnteredChat.current || isReducedMotion()) {
-			return;
-		}
-
-		hasEnteredChat.current = true;
-		setIsMomentShown(true);
-	}, []);
+	const { state, status, send, dispatch } = useConnection();
 	// "Fix with Claude" from the first run: Set up's chat takes it, through its own busy check.
 	const [pendingAsk, setPendingAsk] = useState<string | null>(null);
-	const viewNow = state ? viewKey(state.view) : null;
-	const lastPushed = useRef<string | null>(null);
-
-	// Demos and screenshots: window.voiceos.say("…") comes back as a dictation's words, into this
-	// tab's box. The server ignores it unless it runs with VOICEOS_DEBUG_SPEECH=1.
-	useEffect(() => {
-		const debug = {
-			say: (text: string, holdMs?: number) => send({ type: 'simulate_speech', text, holdMs }),
-		};
-
-		Object.assign(window, { voiceos: debug });
-
-		return () => {
-			Reflect.deleteProperty(window, 'voiceos');
-		};
-	}, [send]);
-
-	// A Chat address the developer opened (a link, a reload, back): the server's view follows it.
-	// Bare /voice names no screen: it shows whatever every tab is showing.
-	const routeViewKey = route.half === 'chat' ? viewKey(route.view) : null;
-
-	useEffect(() => {
-		// A phone's link keeps its address: it is the installed app's start address, key and all.
-		if (route.half !== 'chat' || !state || routeViewKey === null || IS_PHONE_LINK) {
-			return;
-		}
-
-		if (routeViewKey === viewKey(state.view)) {
-			return;
-		}
-
-		if (route.view.kind === 'active') {
-			if (IS_PHONE) {
-				return;
-			}
-
-			navigate({ half: 'chat', view: toChatRoute(state.view) }, { replace: true });
-
-			return;
-		}
-
-		if (lastPushed.current !== routeViewKey) {
-			lastPushed.current = routeViewKey;
-			dispatch({ type: 'switch_view', view: toView(route.view) });
-		}
-		// Only when the address changes, or the first state arrives.
-	}, [routeViewKey, state === null]);
-
-	// The server's view moved (a click, another tab): the address follows it. Never on a phone, where the
-	// back button is a mark on the history entry (use-phone-history.ts) that a new address would wipe.
-	useEffect(() => {
-		if (route.half !== 'chat' || !state || viewNow === null) {
-			return;
-		}
-
-		lastPushed.current = null;
-
-		if (!IS_PHONE && viewNow !== routeViewKey) {
-			navigate({ half: 'chat', view: toChatRoute(state.view) }, { replace: true });
-		}
-	}, [viewNow]);
-
-	const goHome = useCallback(() => navigate({ half: 'home' }), [navigate]);
-
 	// crew's title opens a fresh load of / once: leaving Home, or its fade ending, is the end of it,
 	// so the crew mark never plays it again until the next reload.
 	const [hasOpened, setHasOpened] = useState(once.hasOpened);
@@ -160,24 +85,6 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 	}, [route.half]);
 	const isSlowToConnect = useIsLate(state === null, SLOW_CONNECT_MS);
 
-	// Only the first Home of a fresh load of / may be replaced: the crew mark always shows Home.
-	const openChosenHalf = useCallback(
-		(isFirstRun: boolean) => {
-			const isFresh = once.isFreshLoad;
-
-			once.isFreshLoad = false;
-
-			const half = decideOpening({ isFreshHome: isFresh, opening: readOpening(), isFirstRun });
-
-			if (half === 'os') {
-				navigate({ half, screen: null }, { replace: true });
-			} else if (half === 'chat' && state) {
-				navigate({ half, view: toChatRoute(state.view) }, { replace: true });
-			}
-		},
-		[navigate, state],
-	);
-
 	const pick = useCallback(
 		(half: Half) => {
 			writeLastHalf(half);
@@ -188,38 +95,43 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 				return;
 			}
 
-			if (half === 'os') {
-				navigate({ half: 'os', screen: null });
-
-				return;
-			}
-
-			enterChatMoment();
-			navigate({ half: 'chat', view: state ? toChatRoute(state.view) : { kind: 'active' } });
+			navigate({ half: 'chat', screen: null });
 		},
-		[navigate, state, enterChatMoment],
-	);
-
-	const openSetup = useCallback(
-		(machine: string) => navigate({ half: 'setup', machine, page: { page: 'machine' } }),
 		[navigate],
 	);
 
-	// Activated and shown in one input (no switch offer from a click): a worktree crew made moments
-	// ago that crew's server has not listed yet is held until it has, then opened. The address follows
-	// the view.
-	const openVoice = (ref: string) => {
-		dispatch({ type: 'activate', ref, open: true });
-		navigate({ half: 'chat', view: { kind: 'session', ref } });
+	// Activated first, and opened once it is: crew made it moments ago, and its server may not have listed
+	// it yet (the activation is held until it has). Going elsewhere meanwhile drops it.
+	const [openingRef, setOpeningRef] = useState<string | null>(null);
+	const isOpeningActive = state !== null && openingRef !== null && isActive(state, openingRef);
+
+	const openChat = (ref: string) => {
+		dispatch({ type: 'activate', ref });
+		setOpeningRef(ref);
 	};
 
-	// From the first run, which is Home: the same as choosing a half on the launcher.
-	const openVoiceFromHome = (ref: string) => {
-		writeLastHalf('chat');
+	useEffect(() => setOpeningRef(null), [route]);
 
-		enterChatMoment();
-		openVoice(ref);
-	};
+	useEffect(() => {
+		if (openingRef === null) {
+			return;
+		}
+
+		const open = (screen: Screen | null) => {
+			writeLastHalf('chat');
+			navigate({ half: 'chat', screen });
+		};
+
+		if (isOpeningActive) {
+			open({ kind: 'session', ref: openingRef });
+
+			return;
+		}
+
+		const timer = setTimeout(() => open(null), OPEN_CHAT_WAIT_MS);
+
+		return () => clearTimeout(timer);
+	}, [openingRef, isOpeningActive, navigate]);
 
 	const goSetup = (page: SetupPage = BOARD) => {
 		writeLastHalf('setup');
@@ -255,26 +167,11 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 						<Home
 							state={state}
 							onPick={pick}
-							onStage={openChosenHalf}
-							openVoice={openVoiceFromHome}
+							openChat={openChat}
 							askClaude={askSetupClaude}
 							goSetup={() => goSetup()}
 							goImport={() => goSetup({ page: 'import' })}
 							markOnboarded={markOnboarded}
-						/>
-					)}
-					{route.half === 'chat' && (
-						<ChatTab
-							state={state}
-							isConnected={status === 'open'}
-							connectionStatus={status}
-							send={send}
-							sendBinary={sendBinary}
-							dictationFeed={dictationFeed}
-							onHome={goHome}
-							onPick={pick}
-							onSetUp={openSetup}
-							onNewWorkstream={() => goSetup({ page: 'workstream-new' })}
 						/>
 					)}
 					{route.half === 'setup' && (
@@ -283,13 +180,12 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 							route={route}
 							navigate={navigate}
 							send={send}
-							openVoice={openVoice}
+							openChat={openChat}
 							pendingAsk={pendingAsk}
 							onAskTaken={() => setPendingAsk(null)}
 						/>
 					)}
-					{route.half !== 'chat' && <ConnectionBanner status={status} />}
-					{isMomentShown && <ChatMoment onDone={endMoment} />}
+					<ConnectionBanner status={status} />
 				</>
 			) : (
 				!isOpening &&
@@ -309,8 +205,8 @@ const App = () => {
 	const { route, navigate } = useRoute();
 	const goHome = useCallback(() => navigate({ half: 'home' }), [navigate]);
 
-	// The Voice OS tab reads only the chat API: it never opens the page's WebSocket.
-	return route.half === 'os' ? (
+	// Chat reads only the chat API: it never opens the page's WebSocket.
+	return route.half === 'chat' ? (
 		<OsTab screen={route.screen} onHome={goHome} />
 	) : (
 		<Halves route={route} navigate={navigate} />
