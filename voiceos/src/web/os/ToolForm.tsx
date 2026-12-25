@@ -27,7 +27,7 @@ export const ToolForm = ({ tool, onClose }: ToolFormProps) => {
 					(!tool || each.id === tool.id) && each.name === sent.name && each.prompt === sent.prompt,
 			),
 		onLanded: () => {
-			toast(`Saved ${sent?.name ?? ''}.`);
+			toast(`Saved ${sent?.name ?? ''}.`, 'good');
 			onClose();
 		},
 	});

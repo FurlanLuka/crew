@@ -29,7 +29,7 @@ export const NewTaskForm = ({ workstream, label, onClose }: NewTaskFormProps) =>
 					task.workstream === workstream && task.title === sent.name && !sent.known.has(task.ref),
 			),
 		onLanded: () => {
-			toast(describeAdded(label, sent?.name ?? ''));
+			toast(describeAdded(label, sent?.name ?? ''), 'good');
 			onClose();
 		},
 	});

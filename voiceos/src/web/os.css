@@ -125,6 +125,9 @@
 	font-variant-numeric: tabular-nums;
 }
 /* Its Claude stopped by itself: a failure, so the failure colour. */
+.os-crash-dot {
+	background: var(--crit);
+}
 .os-crash {
 	flex: none;
 	display: flex;

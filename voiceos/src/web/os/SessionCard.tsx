@@ -176,10 +176,10 @@ const CrashLine = ({ crash }: { crash: string }) => {
 
 	return (
 		<div className="os-crash" role="alert">
-			<span className="dot fail" />
+			<span className="dot os-crash-dot" />
 			<span className="os-grow">
 				<b>Claude stopped</b>
-				<small>{crash} · nothing you said was lost</small>
+				<small>{crash.replace(/\.$/, '')} · nothing you said was lost</small>
 			</span>
 			<button
 				type="button"

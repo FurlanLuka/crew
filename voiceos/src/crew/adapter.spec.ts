@@ -248,7 +248,12 @@ describe('tasks and workstream folders', () => {
 				workstreams: [{ ref: 'notes/research', path: '/Users/dev/notes', repos: [] }],
 				tasks: { 'notes/research': tasks['store-front/main'] ?? [] },
 			}),
-		).toMatchObject({ root: '/Users/dev/notes', isRepoless: true, tasks: [{ n: 3 }] });
+		).toMatchObject({
+			root: '/Users/dev/notes',
+			cwd: '/Users/dev/notes',
+			isRepoless: true,
+			tasks: [{ n: 3 }],
+		});
 		expect(withWorkstreamExtras(info, { workstreams: [], tasks: {} })).toEqual(info);
 	});
 

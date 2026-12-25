@@ -167,11 +167,13 @@ export const withWorkstreamExtras = (
 ): WorktreeInfo => {
 	const row = workstreams.find((workstream) => workstream.ref === info.ref);
 	const listed = tasks[info.ref];
+	const isRepoless = row !== undefined && row.repos.length === 0;
 
 	return {
 		...info,
 		...(row ? { root: row.path } : {}),
-		...(row && row.repos.length === 0 ? { isRepoless: true as const } : {}),
+		// The worktree listing gives where checkouts would be; one with no repos works in its own folder.
+		...(isRepoless ? { isRepoless: true as const, cwd: row.path } : {}),
 		...(listed?.length ? { tasks: listed } : {}),
 	};
 };
