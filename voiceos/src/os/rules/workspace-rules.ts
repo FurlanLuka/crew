@@ -222,12 +222,23 @@ interface PlaceParams {
 	slotOf: (tool: string) => string;
 }
 
-/** Where a view result goes: replace its source, open beside it, or start a new group. */
+/**
+ * Where a view result goes: replace its source, open beside it, or start a new group. A main pane replaced by
+ * a view that is already open in orbit gives way to that group: the same view is never on screen twice.
+ */
 export const place = (
 	state: WorkspaceState,
 	{ placement, sourcePaneId, pane, groupId, slotOf }: PlaceParams,
 ): { state: WorkspaceState; how: OpenHow | 'replace' | 'beside' } => {
 	if (placement === 'replace' && sourcePaneId && isInCentre(state, sourcePaneId)) {
+		const [centre, ...orbit] = state.groups;
+		const key = groupKeyOf(pane.tool, pane.args);
+		const open = orbit.find((g) => g.key === key);
+
+		if (open && centre?.panes[0]?.id === sourcePaneId) {
+			return { state: focusGroup({ ...state, groups: orbit }, open.id), how: 'focus' };
+		}
+
 		return { state: replacePane(state, sourcePaneId, pane), how: 'replace' };
 	}
 

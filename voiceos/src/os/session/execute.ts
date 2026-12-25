@@ -12,6 +12,7 @@ import { planExecute } from '../rules/decide.js';
 import type { WorkspaceState } from '../rules/state.js';
 import {
 	centreOf,
+	isInCentre,
 	paneOf,
 	parkConfirmation,
 	placeView,
@@ -131,9 +132,26 @@ const openInPlace = async (
 
 	const pane = paneOf(loaded, core.newId('p'));
 
-	core.workspace = replacePane(core.workspace, paneId, pane);
+	// Not on screen any more: its group keeps its place in orbit
+	if (!isInCentre(core.workspace, paneId)) {
+		core.workspace = replacePane(core.workspace, paneId, pane);
 
-	return pane.id;
+		return pane.id;
+	}
+
+	core.workspace = placeView(core.workspace, {
+		placement: 'replace',
+		sourcePaneId: paneId,
+		pane,
+		// Never used: a pane replaced in the centre makes no group
+		groupId: pane.id,
+		slotOf: core.slotOf,
+	}).state;
+
+	// Already open in orbit, that card came forward with the fresh data instead
+	return isInCentre(core.workspace, pane.id)
+		? pane.id
+		: (centreOf(core.workspace)[0]?.id ?? null);
 };
 
 type MutationDone = Extract<MutationResult, { status: 'done' }>;

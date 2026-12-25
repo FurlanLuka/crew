@@ -181,6 +181,43 @@ describe('placeView', () => {
 	});
 });
 
+describe('placeView: a card replaced by a view that is open in orbit', () => {
+	const group = (id: string, main: string, ...side: string[]): Group => ({
+		id,
+		key: groupKeyOf(main, {}),
+		panes: [main, ...side].map((tool) => pane(`${id}-${tool}`, { tool })),
+	});
+	const before = {
+		groups: [group('g0', 'task', 'servers'), group('g1', 'list'), group('g2', 'session')],
+		active: 'g0-task',
+		pending: null,
+	};
+	const replace = (sourcePaneId: string) =>
+		placeView(before, {
+			placement: 'replace',
+			sourcePaneId,
+			pane: pane('new', { tool: 'session', resultId: 'r-new' }),
+			groupId: 'gNew',
+			slotOf,
+		});
+
+	it('the main pane → that group comes forward with the fresh data, never a second copy; a step to undo', () => {
+		const { state, recordsStep } = replace('g0-task');
+
+		expect(state.groups.map((g) => g.id)).toEqual(['g2', 'g1']);
+		expect(state.groups[0]?.panes).toMatchObject([{ id: 'g2-session', resultId: 'r-new' }]);
+		expect(state.active).toBe('g2-session');
+		expect(recordsStep).toBe(true);
+	});
+
+	it('a side pane → replaced where it is: the group is still about its main pane', () => {
+		const { state } = replace('g0-servers');
+
+		expect(state.groups.map((g) => g.id)).toEqual(['g0', 'g1', 'g2']);
+		expect(state.groups[0]?.panes.map((p) => p.id)).toEqual(['g0-task', 'new']);
+	});
+});
+
 describe('paneOf / parkConfirmation', () => {
 	it('a loaded view and an id → a fresh pane, never stale', () => {
 		const loaded = {
