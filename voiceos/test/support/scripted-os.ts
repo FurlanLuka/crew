@@ -21,7 +21,12 @@ import {
 } from '../../src/shared/os-protocol.js';
 
 const LATEST = 'Latest request (decide for this one): ';
-const TEST_KEYS: Keys = { soniox: 'test-soniox', jev: 'test-jev', anthropic: 'test-anthropic' };
+export const TEST_KEYS: Keys = {
+	soniox: 'test-soniox',
+	jev: 'test-jev',
+	anthropic: 'test-anthropic',
+};
+export const NO_KEYS: Keys = { soniox: null, jev: null, anthropic: null };
 const IGNORED_WORDS = ['the', 'and', 'for', 'show', 'open'];
 
 const toWords = (text: string): Set<string> =>
@@ -57,8 +62,10 @@ export const pickByWords = (request: string, criteria: Record<string, string | n
 
 const certain = (choice: string) => ({ choice, confidence: 1, probabilities: { [choice]: 1 } });
 
-const wordsJev: JevClient = {
+const createWordsJev = (onAsk: () => void): JevClient => ({
 	ask: async (state, questions) => {
+		onAsk();
+
 		const request = state.slice(state.lastIndexOf(LATEST) + LATEST.length);
 
 		return Object.fromEntries(
@@ -72,16 +79,18 @@ const wordsJev: JevClient = {
 			]),
 		);
 	},
-};
+});
 
 export interface ScriptedOs {
 	os: Os;
 	switches: {
-		// A new session is refused for good, as when a key went away after the page read its config.
-		isRefused: boolean;
 		// Voice is asked for and cannot start.
 		isVoiceDown: boolean;
+		// The keys set now: read again on every call, as crew's own are.
+		keys: Keys;
 	};
+	// How often a provider that picks or words anything was asked.
+	providerCalls: () => number;
 	// Every frame a page sent, in order.
 	received: ClientMessage[];
 	// What pages said in words, by the test hook.
@@ -109,13 +118,17 @@ const SILENCE = Buffer.alloc(960).toString('base64');
 // A last word set off by a comma or a full stop was said after a pause: the hearing times it.
 const LAST_WORD_APART = /^(.+[,.]) +\S+$/s;
 
-export const createScriptedOs = ({ hasKeys = true }: { hasKeys?: boolean } = {}): ScriptedOs => {
-	const switches = { isRefused: false, isVoiceDown: false };
+export const createScriptedOs = ({ keys = TEST_KEYS }: { keys?: Keys } = {}): ScriptedOs => {
+	const switches = { isVoiceDown: false, keys };
 	const received: ClientMessage[] = [];
 	const sockets = new Map<string, BrowserSocket>();
 	const views = new Map<string, WorkspaceView>();
 	const lines: OmnioSocketEvents[] = [];
 	let calls = 0;
+	let providerCalls = 0;
+	const countCall = () => {
+		providerCalls += 1;
+	};
 
 	const transport: OmnioTransport = {
 		create: async () => {
@@ -168,12 +181,23 @@ export const createScriptedOs = ({ hasKeys = true }: { hasKeys?: boolean } = {})
 		},
 	};
 	const real = createOs({
-		readKeys: () => (hasKeys ? TEST_KEYS : { soniox: null, jev: null, anthropic: null }),
+		readKeys: () => switches.keys,
 		saveNote: () => undefined,
 		canSimulate: true,
 		providers: {
-			jev: wordsJev,
-			haiku: { fill: async () => ({}), reply: async () => '' },
+			jev: createWordsJev(countCall),
+			haiku: {
+				fill: async () => {
+					countCall();
+
+					return {};
+				},
+				reply: async () => {
+					countCall();
+
+					return '';
+				},
+			},
 			transport,
 		},
 	});
@@ -254,8 +278,6 @@ export const createScriptedOs = ({ hasKeys = true }: { hasKeys?: boolean } = {})
 
 	const os: Os = {
 		...real,
-		openSession: (owner) =>
-			switches.isRefused ? { ok: false, reason: 'KEYS_MISSING' } : real.openSession(owner),
 		socket: {
 			open: (sessionId, socket) => {
 				const tapped = watched(sessionId, socket);
@@ -280,6 +302,7 @@ export const createScriptedOs = ({ hasKeys = true }: { hasKeys?: boolean } = {})
 	return {
 		os,
 		switches,
+		providerCalls: () => providerCalls,
 		received,
 		said: () => received.flatMap((message) => (message.type === 'say' ? [message.text] : [])),
 		announce: (news) => {

@@ -99,7 +99,9 @@ const openView = async (
 
 	const placed = placeView(core.workspace, {
 		placement: action.placement,
-		sourcePaneId: paneId,
+		// A root said from anywhere has no pane of its own: beside, it opens beside what is in play
+		sourcePaneId:
+			paneId ?? (action.placement === 'beside' ? (centreOf(core.workspace)[0]?.id ?? null) : null),
 		pane: paneOf(loaded, core.newId('p')),
 		groupId: core.newId('g'),
 		slotOf: core.slotOf,

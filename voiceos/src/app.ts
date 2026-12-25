@@ -133,7 +133,7 @@ const os = createOs({
 });
 
 // Made again when the Anthropic key changes, so one set while crew runs words the next turn's news.
-// Asked only while a tab could show it, and no tab opens without that key.
+// Asked only while a tab could show it and that key is set (os.canAnnounce).
 let announcer = {
 	apiKey: keys.current.anthropic,
 	announce: createAnnouncer({ apiKey: keys.current.anthropic }),
@@ -161,7 +161,12 @@ store.onEffect((effect) => {
 		return;
 	}
 
-	const note = createDebugNote({ state: store.state, text: effect.text, now: Date.now() });
+	const note = createDebugNote({
+		state: store.state,
+		text: effect.text,
+		now: Date.now(),
+		...(effect.ref === undefined ? {} : { ref: effect.ref }),
+	});
 
 	log.warn('debug note', { text: effect.text, view: note.view });
 

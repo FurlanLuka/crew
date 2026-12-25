@@ -17,6 +17,9 @@ const log = createLogger('os');
 /** What the person reads when voice can't start; the reason goes to the log, not the screen. */
 export const VOICE_FAILED_MESSAGE = "Voice couldn't start. Try again in a moment.";
 
+/** How long voice asked for by the mic waits for the field it writes into. */
+export const FIELD_WAIT_MS = 3_000;
+
 export const isSupportedProtocol = (version: number): boolean =>
 	version >= MIN_SUPPORTED_PROTOCOL && version <= PROTOCOL_VERSION;
 
@@ -168,7 +171,17 @@ const hello = async (
 	void announcer.pump();
 };
 
-const startVoice = async ({ relay }: LiveSession): Promise<void> => {
+const startVoice = async ({ relay, whenDictating }: LiveSession): Promise<void> => {
+	if (!relay.canTalk) {
+		// The mic's click asks for both: the page may hold the field's opening until its card's last report
+		// went, so it can come after this
+		if (!(await whenDictating(FIELD_WAIT_MS))) {
+			relay.failed({ message: SPOKEN.needsKeys, isKeyProblem: true });
+
+			return;
+		}
+	}
+
 	try {
 		await relay.start();
 	} catch (error) {
@@ -238,7 +251,7 @@ const said = async (
 	source: 'typed' | 'click',
 ): Promise<void> => {
 	// Typed into a dictation: text for the field, which the voice model has no part in
-	if (relay.isOn && !session.isDictating) {
+	if (relay.isOn && relay.canTalk && !session.isDictating) {
 		relay.userText(text);
 
 		return;

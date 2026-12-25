@@ -190,8 +190,8 @@ describe('the Voice OS tab through the page server', () => {
 		['Soniox', { ...KEYS, soniox: null }],
 		['Jev', { ...KEYS, jev: null }],
 		['Anthropic', { ...KEYS, anthropic: null }],
-	])('no %s key → no session: 403, which the page does not retry', async (_name, keys) => {
-		expect((await boot({ keys }).create()).status).toBe(403);
+	])('no %s key → the tab opens all the same', async (_name, keys) => {
+		expect((await boot({ keys }).create()).status).toBe(201);
 	});
 
 	it('the socket signed out, from another origin, with another sign-in, or unknown → refused', async () => {

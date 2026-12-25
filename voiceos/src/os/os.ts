@@ -3,6 +3,7 @@
 import type { Keys } from '../config.js';
 import { KEY_NAMES } from '../config.js';
 import type { Announcement } from '../shared/os-protocol.js';
+import { canTalk } from '../shared/voice-keys.js';
 import type { Clock } from './clock.js';
 import { type LimitKind, LIMITS } from './limits.js';
 import { createLiveSession } from './live-session.js';
@@ -13,10 +14,10 @@ import { SessionRegistry, type SessionOwner } from './registry.js';
 import { createSocketHandler, type OsSocketHandler } from './socket.js';
 import type { OmnioTransport } from './voice/omnio-socket.js';
 
-export type OpenRefusal = 'KEYS_MISSING' | 'RATE_LIMITED' | 'FULL';
+export type OpenRefusal = 'RATE_LIMITED' | 'FULL';
 
 export interface OsConfig {
-	/** The keys the tab needs and does not have; none means it can open */
+	/** The voice keys not set: without them the tab works by click and by hand (shared/voice-keys.ts) */
 	missing: (keyof Keys)[];
 	/** The page may send words without a microphone (VOICEOS_DEBUG_SPEECH=1: tests, demos) */
 	canSimulate?: true;
@@ -65,11 +66,19 @@ export const createOs = ({
 		rules: LIMITS,
 		...(clock ? { now: clock.now } : {}),
 	});
+
+	const listMissing = (): (keyof Keys)[] => {
+		const keys = readKeys();
+
+		return KEY_NAMES.filter((name) => !keys[name]);
+	};
+
 	const registry = new SessionRegistry({
 		create: (id) =>
 			createLiveSession(id, {
 				jev,
 				haiku,
+				canTalk: () => canTalk(listMissing()),
 				readSonioxKey: () => readKeys().soniox,
 				saveNote,
 				...(providers.transport ? { transport: providers.transport } : {}),
@@ -78,22 +87,12 @@ export const createOs = ({
 		...(clock ? { clock } : {}),
 	});
 
-	const listMissing = (): (keyof Keys)[] => {
-		const keys = readKeys();
-
-		return KEY_NAMES.filter((name) => !keys[name]);
-	};
-
 	return {
 		readConfig: () => ({
 			missing: listMissing(),
 			...(canSimulate ? { canSimulate: true as const } : {}),
 		}),
 		openSession: (owner) => {
-			if (listMissing().length > 0) {
-				return { ok: false, reason: 'KEYS_MISSING' };
-			}
-
 			if (!limiter.allow('create', owner.phoneId ?? 'main')) {
 				return { ok: false, reason: 'RATE_LIMITED' };
 			}
@@ -106,7 +105,8 @@ export const createOs = ({
 		mayConnect: (sessionId, owner) => registry.mayConnect(sessionId, owner),
 		socket: createSocketHandler({ registry, limiter }),
 		endRevoked: (hasPhone) => registry.endRevoked(hasPhone),
-		canAnnounce: () => listMissing().length === 0 && registry.canAnnounce,
+		// Claude words the news; the other keys have no part in it
+		canAnnounce: () => Boolean(readKeys().anthropic) && registry.canAnnounce,
 		announce: (news) => registry.announce(news),
 		stop: () => registry.stop(),
 	};

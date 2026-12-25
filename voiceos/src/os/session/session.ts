@@ -126,6 +126,11 @@ export class WorkspaceSession {
 		return this.enqueue(async () => (supersededIf?.() ? SUPERSEDED : this.run(command)));
 	}
 
+	/** Everything asked for so far has run. */
+	settled(): Promise<void> {
+		return this.enqueue(async () => undefined);
+	}
+
 	connect(send: (message: ServerMessage) => void): void {
 		this.core.send = send;
 		this.isGreeted = false;

@@ -111,7 +111,7 @@ export type Effect =
 	// Lets a held command lapse: command_expired comes back after COMMAND_TTL_MS.
 	| { type: 'expire_command'; askId: string }
 	// The page's debug note, saved with what Voice OS showed then (memory/debug-notes.ts).
-	| { type: 'save_debug_note'; text: string }
+	| { type: 'save_debug_note'; text: string; ref?: string }
 	| { type: 'dev'; ref: string; action: 'start' | 'stop' | 'restart' }
 	| { type: 'fix_dev'; ref: string; servers: string[] }
 	// crew server machines writes it to machines.json (crew is the one writer, under its lock).
@@ -713,7 +713,16 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 			return withoutEffects({ ...state, setup: { missing: input.missing } });
 
 		case 'save_debug_note':
-			return { state, effects: [{ type: 'save_debug_note', text: input.text }] };
+			return {
+				state,
+				effects: [
+					{
+						type: 'save_debug_note',
+						text: input.text,
+						...(input.ref === undefined ? {} : { ref: input.ref }),
+					},
+				],
+			};
 
 		case 'set_onboarded':
 			return input.onboarded === state.onboarded

@@ -47,6 +47,8 @@ export interface OmnioRelayOptions {
 	session: WorkspaceSession;
 	observer: Observer;
 	readKey: () => string | null;
+	/** Every voice key is set. Without one the line only hears: nothing on it is answered aloud */
+	canTalk?: () => boolean;
 	transport?: OmnioTransport;
 	holdMs?: number;
 	clock?: Clock;
@@ -62,6 +64,7 @@ export class OmnioRelay {
 	private readonly clock: Clock;
 	private readonly holdMs: number;
 	private readonly line: VoiceLine;
+	private readonly mayTalk: () => boolean;
 	private readonly turns = new RelayTurns();
 	private readonly gate = new SpeechGate();
 	private readonly early: EarlyTurns;
@@ -83,11 +86,20 @@ export class OmnioRelay {
 	/** What the page was last told of voice; it is told again when it comes back */
 	private voice: VoiceState = { status: 'off', message: '' };
 
-	constructor({ session, observer, readKey, transport, holdMs, clock }: OmnioRelayOptions) {
+	constructor({
+		session,
+		observer,
+		readKey,
+		canTalk,
+		transport,
+		holdMs,
+		clock,
+	}: OmnioRelayOptions) {
 		this.session = session;
 		this.observer = observer;
 		this.clock = clock ?? SYSTEM_CLOCK;
 		this.holdMs = holdMs ?? HOLD_MS;
+		this.mayTalk = canTalk ?? (() => true);
 		this.line = new VoiceLine({
 			transport: transport ?? OMNIO,
 			readKey,
@@ -99,6 +111,11 @@ export class OmnioRelay {
 			onOpen: () => {
 				// The screen may have moved on since the interaction was created with its first state
 				this.publishedScreen = null;
+
+				if (!this.canTalk) {
+					this.setMuted(true);
+				}
+
 				this.publishState();
 				this.status('on');
 			},
@@ -132,6 +149,15 @@ export class OmnioRelay {
 		return this.line.isOn;
 	}
 
+	/** On, or on its way: a line still connecting bills once it opens. */
+	get isLive(): boolean {
+		return this.voice.status === 'on' || this.voice.status === 'connecting';
+	}
+
+	get canTalk(): boolean {
+		return this.mayTalk();
+	}
+
 	/** Someone is talking or about to: the person mid-sentence, Omnio speaking, or a reply on its way. */
 	get isBusy(): boolean {
 		return this.isOn && (!isQuiet(this.quiet, this.clock.now()) || this.turns.isRunning);
@@ -146,7 +172,7 @@ export class OmnioRelay {
 
 	/** For a page that just connected: voice may have outlived the one before it. */
 	repeatStatus(): void {
-		if (this.voice.status === 'on' || this.voice.status === 'connecting') {
+		if (this.isLive) {
 			this.session.emit({ type: 'voice_status', ...this.voice });
 		}
 	}
@@ -202,6 +228,10 @@ export class OmnioRelay {
 
 	/** News, said as an event, the way Omnio hears about clicks. Only call when idle. */
 	announce(text: string): void {
+		if (!this.canTalk) {
+			return;
+		}
+
 		// A dictation that ended elsewhere (another pane, a close) must not leave the news unsaid
 		this.setMuted(false);
 		this.apply({ type: 'announce_sent' });
@@ -216,6 +246,10 @@ export class OmnioRelay {
 			this.apply({ type: 'event_sent' });
 			// The click took over the screen: calls that waited for an early turn get a superseded answer
 			this.turns.dropClaims();
+		}
+
+		if (!this.canTalk) {
+			return;
 		}
 
 		// A click is answered aloud even in the middle of a dictation (its Send button, most of all)
@@ -369,7 +403,7 @@ export class OmnioRelay {
 	}
 
 	private setMuted(isMuted: boolean): void {
-		this.gate.set(isMuted, this.quiet.speakingIndex);
+		this.gate.set(isMuted || !this.canTalk, this.quiet.speakingIndex);
 	}
 
 	/**

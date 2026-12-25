@@ -1,6 +1,6 @@
 import type { ServerMessage } from '../shared/os-protocol.js';
 import { Announcer } from './announcer.js';
-import type { Clock } from './clock.js';
+import { type Clock, SYSTEM_CLOCK } from './clock.js';
 import { Observer } from './observer.js';
 import type { HaikuClient } from './providers/haiku.js';
 import type { JevClient } from './providers/jev.js';
@@ -16,6 +16,8 @@ export interface LiveSessionDeps {
 	jev: JevClient;
 	haiku: HaikuClient;
 	readSonioxKey: () => string | null;
+	/** Every voice key is set. Without one words are only written down, and no provider is asked */
+	canTalk?: () => boolean;
 	transport?: OmnioTransport;
 	clock?: Clock;
 	saveNote?: (note: string) => void;
@@ -27,6 +29,8 @@ export interface LiveSession {
 	observer: Observer;
 	relay: OmnioRelay;
 	announcer: Announcer;
+	/** A dictation is open, or opens within `ms` */
+	whenDictating: (ms: number) => Promise<boolean>;
 	/** A browser connected: messages go to it until `detach` */
 	attach: (send: (message: ServerMessage) => void) => void;
 	detach: () => void;
@@ -36,7 +40,7 @@ export interface LiveSession {
 
 export const createLiveSession = (
 	id: string,
-	{ jev, haiku, readSonioxKey, transport, clock, saveNote }: LiveSessionDeps,
+	{ jev, haiku, readSonioxKey, canTalk = () => true, transport, clock, saveNote }: LiveSessionDeps,
 ): LiveSession => {
 	const timed = clock ? { clock } : {};
 	const session = new WorkspaceSession({ id, ...timed });
@@ -47,6 +51,7 @@ export const createLiveSession = (
 		confMin: CONF_MIN,
 		// Read only once a turn runs, after the relay below exists
 		compose: () => !relay.isOn,
+		canTalk,
 		...(saveNote ? { saveNote } : {}),
 		...timed,
 	});
@@ -54,6 +59,7 @@ export const createLiveSession = (
 		session,
 		observer,
 		readKey: readSonioxKey,
+		canTalk,
 		...(transport ? { transport } : {}),
 		...timed,
 	});
@@ -63,13 +69,44 @@ export const createLiveSession = (
 		isTurning: () => observer.isTurning,
 		...timed,
 	});
-	const unsubscribe = session.onState(() => relay.publishState());
+	const unsubscribe = session.onState(() => {
+		relay.publishState();
+
+		// A line opened to write words down ends with them: every minute it stays open is billed
+		if (!relay.canTalk && relay.isLive && !session.isDictating) {
+			relay.stop('nothing left to write down');
+		}
+	});
+
+	const whenDictating = async (ms: number): Promise<boolean> => {
+		await session.settled();
+
+		if (session.isDictating) {
+			return true;
+		}
+
+		return new Promise((resolve) => {
+			const settle = (isOpen: boolean) => {
+				forget();
+				cancel();
+				resolve(isOpen);
+			};
+
+			const forget = session.onState(() => {
+				if (session.isDictating) {
+					settle(true);
+				}
+			});
+			const cancel = (clock ?? SYSTEM_CLOCK).after(ms, () => settle(false));
+		});
+	};
 
 	return {
 		session,
 		observer,
 		relay,
 		announcer,
+		whenDictating,
 		attach: (send) => session.connect(send),
 		detach: () => session.disconnect(),
 		dispose: (reason) => {

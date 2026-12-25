@@ -13,6 +13,12 @@ export const TOOL = {
 	tools: 'tools',
 	runs: 'runs',
 	closeTasks: 'close-tasks',
+	settings: 'settings',
+	settingsSection: 'settings-section',
+	sessionDetails: 'session-details',
+	groupDetails: 'group-details',
+	startSession: 'start-session',
+	manageSession: 'manage-session',
 } as const;
 
 // Every card beside the big one shares one place: opening another replaces it, as the tab did.

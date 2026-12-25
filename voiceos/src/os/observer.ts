@@ -38,6 +38,8 @@ export interface ObserverOptions {
 	confMin: number;
 	/** True when no voice is on: typed turns need the server to compose replies the voice would otherwise say */
 	compose: () => boolean;
+	/** Every voice key is set; without one no request is decided, only words written down */
+	canTalk?: () => boolean;
 	clock?: Clock;
 	/** Where "add a debug note" goes */
 	saveNote?: (note: string) => void;
@@ -269,6 +271,10 @@ export class Observer {
 			return attemptOf(taken);
 		}
 
+		if (this.options.canTalk?.() === false) {
+			return attemptOf(this.withoutKeys(turn));
+		}
+
 		const decided = await this.decider.decide({
 			text,
 			source,
@@ -287,6 +293,17 @@ export class Observer {
 		}
 
 		return this.dispatch(decided, turn, isLatest);
+	}
+
+	/** A request with a voice key missing: heard words are let go, typed ones say what is needed. */
+	private withoutKeys({ source, mode }: TurnContext): Outcome {
+		if (mode.kind === 'early') {
+			return SUPERSEDED;
+		}
+
+		return source === 'typed' || source === 'click'
+			? refused('KEY_REFUSED', SPOKEN.needsKeys)
+			: CAPTURED;
 	}
 
 	/** An early decision that is not safe to act on yet is held for the final words. */

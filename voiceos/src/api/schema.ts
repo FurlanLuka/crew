@@ -6,13 +6,20 @@ import { z } from 'zod';
 import {
 	MAX_ANSWER_CHARS,
 	MAX_PLAN_MESSAGE_CHARS,
+	isOneLine,
 	refSchema,
 	sessionNameSchema,
 	taskBodySchema,
 	taskTitleSchema,
 	textSchema,
 } from '../shared/fields.js';
-import { GROUP_COLORS, MODEL_ID_PATTERN, SESSION_MODES } from '../shared/protocol.js';
+import { MAX_GROUP_NAME_LENGTH } from '../shared/groups.js';
+import {
+	GROUP_COLORS,
+	MAX_TEXT_CHARS,
+	MODEL_ID_PATTERN,
+	SESSION_MODES,
+} from '../shared/protocol.js';
 import { TASK_STATUSES } from '../shared/tasks.js';
 
 export const API_PREFIX = '/api/v1';
@@ -47,10 +54,11 @@ export const API_ERROR_CODES = [
 	'NOT_RUNNING',
 	// A mode for a session whose mode never changes (a setup session stays in Auto).
 	'MODE_FIXED',
+	'GROUP_NOT_FOUND',
+	// Only an active session goes in a group.
+	'NOT_ACTIVE',
 	'CREW_FAILED',
 	'UNAVAILABLE',
-	// The Voice OS tab needs a key that is not set (crew server keys).
-	'KEYS_MISSING',
 	'RATE_LIMITED',
 	'INTERNAL',
 ] as const;
@@ -71,11 +79,14 @@ export type Accepted = z.infer<typeof acceptedSchema>;
 
 // --- Reads ---
 
-// What the Voice OS tab needs to open: the provider keys still missing, by name, never a key itself.
+// What the Voice OS tab can do here: the voice keys not set, by name, never a key itself
+// (shared/voice-keys.ts says what each allows).
 // canSimulate: the page may send words without a microphone (VOICEOS_DEBUG_SPEECH=1: tests, demos).
 export const osConfigSchema = z.object({
 	missing: z.array(z.enum(['soniox', 'jev', 'anthropic'])),
 	canSimulate: z.literal(true).optional(),
+	// Signed in with a phone's own key: it cannot make codes or remove phones.
+	isPhone: z.boolean(),
 });
 
 export type ApiOsConfig = z.infer<typeof osConfigSchema>;
@@ -151,6 +162,8 @@ export const sessionSummarySchema = z.object({
 	afterPlan: z.enum(SESSION_MODES),
 	context: contextSchema.nullable(),
 	costUsd: z.number(),
+	// The folder its Claude runs in.
+	cwd: z.string(),
 	error: z.string().nullable(),
 	needsUser: z.object({ text: z.string(), at: z.number() }).nullable(),
 	askCount: z.number(),
@@ -323,7 +336,6 @@ export type ApiTask = z.infer<typeof taskSchema>;
 // What one session is: its summary, then everything a session pane shows. The stream comes as one
 // page: newest last, older ones by `?before=<itemId>`.
 export const sessionSchema = sessionSummarySchema.extend({
-	cwd: z.string(),
 	asks: z.array(askSchema),
 	denials: z.array(denialSchema),
 	queue: z.array(queuedSchema),
@@ -341,6 +353,9 @@ export const sessionSchema = sessionSummarySchema.extend({
 			description: z.string(),
 			resolved: z.string().optional(),
 		}),
+	),
+	commands: z.array(
+		z.object({ name: z.string(), description: z.string(), argumentHint: z.string() }),
 	),
 	tasks: z.array(taskSchema),
 	stream: z.object({
@@ -513,6 +528,36 @@ export const modelBodySchema = z.object({ model: z.string().regex(MODEL_ID_PATTE
 export const modeBodySchema = z.object({ mode: z.enum(SESSION_MODES) });
 // An empty name clears it.
 export const nameBodySchema = z.object({ name: sessionNameSchema });
+export const reloadBodySchema = z.object({
+	kind: z.enum(['plugins', 'skills']),
+	force: z.literal(true).optional(),
+});
+// machine: local, or a machine's id. dir: a folder there; without one, its home folder.
+export const startSessionBodySchema = z.object({
+	machine: z.string().min(1).max(64),
+	dir: z.string().trim().min(1).max(1000).refine(isOneLine, 'one line').optional(),
+	name: sessionNameSchema.optional(),
+});
+export const startedSessionSchema = z.object({ ref: z.string() });
+export type ApiStartedSession = z.infer<typeof startedSessionSchema>;
+
+const groupNameSchema = z.string().max(MAX_GROUP_NAME_LENGTH).refine(isOneLine, 'one line');
+
+export const groupCreateBodySchema = z.object({
+	name: groupNameSchema,
+	color: z.enum(GROUP_COLORS).optional(),
+	refs: z.tuple([refSchema, refSchema]),
+});
+export const groupUpdateBodySchema = z
+	.object({ name: groupNameSchema.optional(), color: z.enum(GROUP_COLORS).optional() })
+	.refine((body) => body.name !== undefined || body.color !== undefined, 'a name or a color');
+export const groupMemberBodySchema = z.object({ ref: refSchema });
+
+// ref: the session the note is about, when one is on screen.
+export const debugNoteBodySchema = z.object({
+	text: z.string().trim().min(1).max(MAX_TEXT_CHARS),
+	ref: refSchema.optional(),
+});
 
 // The answer names the kind it answers, so one meant for a plan never lands on a permission.
 export const answerBodySchema = z.discriminatedUnion('kind', [

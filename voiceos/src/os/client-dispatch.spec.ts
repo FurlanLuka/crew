@@ -8,6 +8,7 @@ import {
 import {
 	brokenResultRequestId,
 	dispatch,
+	FIELD_WAIT_MS,
 	isSupportedProtocol,
 	VOICE_FAILED_MESSAGE,
 } from './client-dispatch.js';
@@ -17,6 +18,7 @@ import { SPOKEN } from './session/outcome.js';
 import {
 	action,
 	fakeBrowser,
+	fakeClock,
 	fakeJev,
 	fakeOmnio,
 	manifestOf,
@@ -44,13 +46,16 @@ const rename = action({
 	suggest: true,
 });
 
-const setup = ({ sonioxKey = 'key' as string | null } = {}) => {
+const setup = ({ sonioxKey = 'key' as string | null, canTalk = true } = {}) => {
+	const clock = fakeClock();
 	const omnio = fakeOmnio();
 	const jev = fakeJev('root.admins');
 	const live = createLiveSession('s1', {
 		jev,
 		haiku: quietHaiku,
 		readSonioxKey: () => sonioxKey,
+		canTalk: () => canTalk,
+		...(canTalk ? {} : { clock }),
 		transport: omnio.transport,
 	});
 	const browser = fakeBrowser(live.session, {
@@ -107,6 +112,7 @@ const setup = ({ sonioxKey = 'key' as string | null } = {}) => {
 		hello,
 		voiceOn,
 		showAdmins,
+		clock,
 	};
 };
 
@@ -326,5 +332,129 @@ describe('dispatch', () => {
 
 		expect(looks()).toBe(1);
 		expect(browser.sent).toHaveLength(before);
+	});
+});
+
+describe('only words written down (a voice key is missing)', () => {
+	const statuses = ({ browser }: ReturnType<typeof setup>) =>
+		browser.sent.flatMap((m) => (m.type === 'voice_status' ? [m.status] : []));
+
+	// The admins opened by a click: words cannot.
+	const open = async () => {
+		const tab = setup({ canTalk: false });
+
+		await tab.hello();
+		await tab.send({
+			type: 'run_suggestion',
+			...(({ key, stamp }) => ({ key, stamp }))(tab.live.session.view().suggestions[0]!),
+		});
+		const [pane] = centreOf(tab.live.session.state);
+
+		const clickMic = () =>
+			tab.send({
+				type: 'run_action',
+				paneId: pane?.id ?? '',
+				resultId: pane?.resultId ?? '',
+				actionId: 'message',
+			});
+
+		return { ...tab, clickMic };
+	};
+
+	it('typed words → refused with what is needed; no provider is asked', async () => {
+		const tab = await open();
+
+		await tab.send({ type: 'say', text: 'show me the admins', source: 'typed' });
+
+		expect(tab.browser.sent.findLast((m) => m.type === 'turn')).toMatchObject({
+			reply: SPOKEN.needsKeys,
+			call: '',
+		});
+		expect(tab.jev.asked).toEqual([]);
+	});
+
+	it('voice asked for with nothing to write into → refused, no line opened', async () => {
+		const tab = await open();
+
+		const asked = tab.send({ type: 'voice', on: true });
+
+		await tick(5);
+		tab.clock.advance(FIELD_WAIT_MS);
+		await asked;
+
+		expect(tab.omnio.creates).toEqual([]);
+		expect(tab.browser.sent.at(-1)).toMatchObject({
+			type: 'voice_status',
+			status: 'error',
+			isKeyProblem: true,
+		});
+	});
+
+	it('voice asked for just before the mic’s field opens → it waits for the field, then listens', async () => {
+		const tab = await open();
+		const asked = tab.voiceOn();
+
+		await tick(5);
+		expect(tab.omnio.creates).toEqual([]);
+		await tab.clickMic();
+		await asked;
+
+		expect(tab.live.relay.isOn).toBe(true);
+		expect(statuses(tab)).not.toContain('error');
+	});
+
+	it('the mic clicked and voice asked for at once → the words land in the field, unanswered', async () => {
+		const tab = await open();
+		const clicked = tab.clickMic();
+
+		await Promise.all([clicked, tab.voiceOn()]);
+		tab.omnio.event({ type: 'user_message', text: 'the build is green' });
+		await until(() => tab.live.session.view().capture?.text.includes('green') ?? false);
+		tab.omnio.event({ type: 'message_audio', message_index: 0, audio: 'AAAA' });
+
+		expect(tab.browser.sent.some((m) => m.type === 'voice_audio')).toBe(false);
+		expect(tab.jev.asked).toEqual([]);
+	});
+
+	it('the message sent by voice → the line hangs up on its own, and what follows asks nobody', async () => {
+		const tab = await open();
+
+		await Promise.all([tab.clickMic(), tab.voiceOn()]);
+		tab.omnio.event({ type: 'user_message', text: 'the build is green' });
+		await until(() => tab.live.session.view().capture?.text.includes('green') ?? false);
+		await tab.send({ type: 'dictation', op: 'send' });
+
+		expect(tab.live.relay.isOn).toBe(false);
+		expect(tab.omnio.latest().isClosed).toBe(true);
+		expect(statuses(tab).at(-1)).toBe('off');
+		tab.omnio.event({ type: 'user_message', text: 'show me the admins' });
+		await tick(5);
+		expect(tab.jev.asked).toEqual([]);
+	});
+
+	it('cancelled while the line is still opening → it never stays on', async () => {
+		const tab = await open();
+		const { promise, resolve } = Promise.withResolvers<void>();
+
+		tab.omnio.holdCreates(promise);
+		const started = Promise.all([tab.clickMic(), tab.send({ type: 'voice', on: true })]);
+
+		await until(() => tab.omnio.creates.length > 0);
+		await tab.send({ type: 'dictation', op: 'cancel' });
+		resolve();
+		await started;
+		await tab.live.relay.whenEnded();
+
+		expect(tab.live.relay.isOn).toBe(false);
+		expect(tab.omnio.sockets.every((socket) => socket.isClosed)).toBe(true);
+	});
+
+	it('with voice on for a dictation, a click elsewhere → Omnio is told nothing', async () => {
+		const tab = await open();
+
+		await Promise.all([tab.clickMic(), tab.voiceOn()]);
+		await tab.send({ type: 'undo' });
+
+		expect(tab.omnio.sent.filter((m) => m.type === 'event')).toEqual([]);
 	});
 });

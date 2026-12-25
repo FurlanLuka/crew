@@ -20,9 +20,13 @@ export type ActPlan =
 	| { ok: true; inputs: Input[]; isQueued?: true }
 	| { ok: false; code: ApiErrorCode; message: string };
 
-const refuse = (code: ApiErrorCode, message: string): ActPlan => ({ ok: false, code, message });
+export const refuse = (code: ApiErrorCode, message: string): ActPlan => ({
+	ok: false,
+	code,
+	message,
+});
 
-const accept = (...inputs: Input[]): ActPlan => ({ ok: true, inputs });
+export const accept = (...inputs: Input[]): ActPlan => ({ ok: true, inputs });
 
 const refuseWorkstream = (ref: string): ActPlan =>
 	refuse('WORKSTREAM_NOT_FOUND', `There is no workstream ${ref}.`);
@@ -64,6 +68,7 @@ export type SessionRequest =
 	| { type: 'remove_attachment'; attachmentId: string }
 	| { type: 'set_model'; model: string }
 	| { type: 'set_mode'; mode: SessionMode }
+	| { type: 'reload'; kind: 'plugins' | 'skills'; force?: true | undefined }
 	| { type: 'activate' }
 	| { type: 'deactivate' }
 	| { type: 'rename'; name: string };
@@ -155,6 +160,19 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 			return canChooseMode(state, ref)
 				? accept({ type: 'set_mode', ref, mode: request.mode, by: 'page' })
 				: refuse('MODE_FIXED', 'Setup sessions stay in Auto.');
+		// The reducer only says "start it first" to a session with no Claude running.
+		case 'reload':
+			return (
+				refuseUnreachable(state, ref) ??
+				(session.status === 'stopped' || session.status === 'starting'
+					? refuse('NOT_RUNNING', `${ref} is not started.`)
+					: accept({
+							type: 'reload_session',
+							ref,
+							kind: request.kind,
+							...(request.force ? { force: true as const } : {}),
+						}))
+			);
 		case 'activate':
 			return accept({ type: 'activate', ref });
 		case 'deactivate':
@@ -166,6 +184,12 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 
 export const planSessionAction = (state: State, ref: string, request: SessionRequest): ActPlan =>
 	guardReach(state, planSessionRequest(state, ref, request));
+
+// The page's debug note, with the session its tab shows: what Chat has on screen is another matter.
+export const planDebugNote = (state: State, text: string, ref: string | undefined): ActPlan =>
+	ref !== undefined && !sessionOf(state, ref)
+		? refuse('SESSION_NOT_FOUND', `There is no session ${ref}.`)
+		: accept({ type: 'save_debug_note', text, ...(ref === undefined ? {} : { ref }) });
 
 // --- Asks ---
 

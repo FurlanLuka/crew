@@ -4,12 +4,14 @@
 // holds the developer's words.
 import type { z } from 'zod';
 import { createLogger } from '../log.js';
+import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { RunSetupCommand } from '../crew/api.js';
 import type { OpenRefusal, Os } from '../os/os.js';
 import type { Store } from '../state/store.js';
 import {
 	planAllowDenial,
 	planAnswer,
+	planDebugNote,
 	planDismissDenial,
 	planDevAction,
 	planDevFix,
@@ -22,6 +24,13 @@ import {
 } from './act.js';
 import { readDevLogs } from './dev-logs.js';
 import { createEventHub, type StreamCaller, type StreamServer } from './event-stream.js';
+import {
+	planGroupCreate,
+	planGroupJoin,
+	planGroupLeave,
+	planGroupUpdate,
+	planUngroup,
+} from './group-acts.js';
 import {
 	findApiTask,
 	isWorkstream,
@@ -49,14 +58,21 @@ import {
 	type RouteContext,
 	type RouteMatch,
 } from './request.js';
+import { addPlainSession } from './start-session.js';
 import {
 	API_PREFIX,
 	answerBodySchema,
+	debugNoteBodySchema,
+	groupCreateBodySchema,
+	groupMemberBodySchema,
+	groupUpdateBodySchema,
 	logsQuerySchema,
 	modeBodySchema,
 	modelBodySchema,
 	nameBodySchema,
+	reloadBodySchema,
 	sendBodySchema,
+	startSessionBodySchema,
 	streamQuerySchema,
 	taskCreateBodySchema,
 	taskQuerySchema,
@@ -66,6 +82,7 @@ import {
 	type ApiErrorCode,
 	type ApiOsConfig,
 	type ApiOsSession,
+	type ApiStartedSession,
 } from './schema.js';
 
 const log = createLogger('api');
@@ -97,9 +114,10 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	NAME_UNCHANGED: 409,
 	NOT_RUNNING: 409,
 	MODE_FIXED: 409,
+	GROUP_NOT_FOUND: 404,
+	NOT_ACTIVE: 409,
 	CREW_FAILED: 502,
 	UNAVAILABLE: 503,
-	KEYS_MISSING: 403,
 	RATE_LIMITED: 429,
 	INTERNAL: 500,
 };
@@ -129,11 +147,6 @@ interface CreateChatApiOptions {
 export type OsRoutes = Pick<Os, 'readConfig' | 'openSession' | 'hasSession'>;
 
 const OPEN_REFUSALS: Record<OpenRefusal, { code: ApiErrorCode; message: string }> = {
-	KEYS_MISSING: {
-		code: 'KEYS_MISSING',
-		message:
-			'The Voice OS tab needs its soniox, jev and anthropic keys; crew server keys lists what is set',
-	},
 	RATE_LIMITED: { code: 'RATE_LIMITED', message: 'Too many new sessions; try again in a moment.' },
 	FULL: { code: 'UNAVAILABLE', message: 'Too many Voice OS tabs are open.' },
 };
@@ -219,10 +232,14 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'GET',
 			pattern: ['os'],
 			// Read again after a key is set: no cache may answer for it.
-			run: () =>
-				Response.json(requireOs().readConfig() satisfies ApiOsConfig, {
-					headers: { 'cache-control': 'no-store' },
-				}),
+			run: ({ caller }) =>
+				Response.json(
+					{
+						...requireOs().readConfig(),
+						isPhone: caller.phoneId !== null,
+					} satisfies ApiOsConfig,
+					{ headers: { 'cache-control': 'no-store' } },
+				),
 		},
 		{
 			method: 'POST',
@@ -282,6 +299,49 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			run: () => Response.json(listGroups(store.state)),
 		},
 		{
+			method: 'POST',
+			pattern: ['groups'],
+			run: async ({ request }) =>
+				apply(planGroupCreate(store.state, await readBody(request, groupCreateBodySchema))),
+		},
+		{
+			method: 'POST',
+			pattern: ['groups', ':id'],
+			run: async ({ request, params }) => {
+				const body = await readBody(request, groupUpdateBodySchema);
+
+				return apply(planGroupUpdate(store.state, params[0] ?? '', body));
+			},
+		},
+		{
+			method: 'DELETE',
+			pattern: ['groups', ':id'],
+			run: ({ params }) => apply(planUngroup(store.state, params[0] ?? '')),
+		},
+		{
+			method: 'POST',
+			pattern: ['groups', ':id', 'members'],
+			run: async ({ request, params }) => {
+				const { ref } = await readBody(request, groupMemberBodySchema);
+
+				return apply(planGroupJoin(store.state, params[0] ?? '', ref));
+			},
+		},
+		{
+			method: 'DELETE',
+			pattern: ['groups', ':id', 'members', ':ref'],
+			run: ({ params }) => apply(planGroupLeave(store.state, params[0] ?? '', params[1] ?? '')),
+		},
+		{
+			method: 'POST',
+			pattern: ['debug-notes'],
+			run: async ({ request }) => {
+				const { text, ref } = await readBody(request, debugNoteBodySchema);
+
+				return apply(planDebugNote(store.state, text, ref));
+			},
+		},
+		{
 			method: 'GET',
 			pattern: ['workstreams'],
 			run: () => Response.json({ workstreams: listWorkstreams(store.state) }),
@@ -290,6 +350,27 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'GET',
 			pattern: ['sessions'],
 			run: () => Response.json({ sessions: listSessions(store.state) }),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions'],
+			run: async ({ request }) => {
+				const body = await readBody(request, startSessionBodySchema);
+
+				if (body.machine !== LOCAL_MACHINE && !Object.hasOwn(store.state.machines, body.machine)) {
+					throw new ApiFailure('INVALID_BODY', `There is no machine ${body.machine}.`);
+				}
+
+				const ref = await addPlainSession({
+					state: store.state,
+					runCrew: options.runCrew,
+					...body,
+				});
+
+				store.dispatch({ type: 'activate', ref });
+
+				return Response.json({ ref } satisfies ApiStartedSession, { status: 201 });
+			},
 		},
 		{
 			method: 'GET',
@@ -344,6 +425,11 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'POST',
 			pattern: ['sessions', ':ref', 'name'],
 			run: sessionAction(nameBodySchema, (body) => ({ type: 'rename', name: body.name })),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions', ':ref', 'reload'],
+			run: sessionAction(reloadBodySchema, (body) => ({ type: 'reload', ...body })),
 		},
 		{
 			method: 'POST',

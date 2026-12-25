@@ -169,6 +169,7 @@ export const SPOKEN = {
 		problem === 'missing'
 			? `The ${provider} key isn't set. Add it in Settings, under Keys.`
 			: `${provider} didn't accept its key. Check it in Settings, under Keys.`,
+	needsKeys: 'Asking for things needs the voice keys. Add them in Settings, under Voice.',
 	unsupported: "The workspace can't do that.",
 	stillRunning: 'Still working on it; the screen will update.',
 } as const;

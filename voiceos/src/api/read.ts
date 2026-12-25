@@ -216,6 +216,7 @@ const toApiSessionSummary = (state: State, session: Session): ApiSessionSummary 
 	afterPlan: modeAfterPlanApproval(state, session.ref),
 	context: session.context,
 	costUsd: session.costUsd,
+	cwd: session.cwd,
 	error: session.error,
 	needsUser: session.needsUser,
 	askCount: state.asks.filter((ask) => isAskOf(ask, session.ref)).length,
@@ -321,7 +322,6 @@ export const readSession = ({
 
 	return {
 		...toApiSessionSummary(state, session),
-		cwd: session.cwd,
 		asks: state.asks.filter((ask) => isAskOf(ask, ref)).map(toApiAsk),
 		denials: state.denials.filter((denial) => denial.ref === ref).map(toApiDenial),
 		queue: session.queue.map((queued) => ({
@@ -351,6 +351,7 @@ export const readSession = ({
 			description,
 			...(resolved === undefined ? {} : { resolved }),
 		})),
+		commands: session.commands ?? [],
 		// A workstream's session (main or plain) shows the workstream's; a task's has none of its own.
 		tasks: isWorkstream(state, ref) ? listTasks(state, { workstream: ref }) : [],
 		stream: pageStream(session.stream, { before, limit }),
