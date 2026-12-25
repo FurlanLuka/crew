@@ -212,7 +212,7 @@ export class ToolRuntime<Api> {
 
 	private paneResult(tool: AnyViewTool<Api>, fields: unknown, data: unknown): PaneResult {
 		const ctx = { fields: fields as Record<string, unknown>, data };
-		const { title, spokenTitle, subtitle, summary, speech, context, entities, text } =
+		const { title, spokenTitle, subtitle, summary, speech, context, entities, text, observed } =
 			tool.describe(ctx);
 		const redirect = tool.redirect?.(ctx);
 
@@ -228,6 +228,7 @@ export class ToolRuntime<Api> {
 			actions: tool.actions(ctx),
 			...(redirect ? { redirect } : {}),
 			...(text ? { text } : {}),
+			...(observed ? { observed } : {}),
 		};
 	}
 }

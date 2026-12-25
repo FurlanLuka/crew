@@ -194,6 +194,31 @@ describe('ToolRuntime.run', () => {
 		expect(rt.describe('r1')?.text).toBe('Started.\nTests pass.');
 	});
 
+	it('a pane with observed lines → they are in its load and in each report, so the voice hears of what is new', async () => {
+		const session = defineTool<NoFields, string[], Api>({
+			name: 'session',
+			load: async () => ['the totals are fixed'],
+			describe: ({ data }) => ({ title: 'store-front', context: {}, observed: data }),
+			component: () => null,
+		});
+		const rt = new ToolRuntime<Api>({
+			tools: [session],
+			roots: [],
+			api: { users: async () => [] },
+		});
+
+		const loaded = await rt.run(request('session', {}));
+		rt.report('r1', ['the totals are fixed', 'the tests pass']);
+
+		expect(loaded.outcome).toMatchObject({
+			ok: true,
+			result: { result: { observed: ['the totals are fixed'] } },
+		});
+		expect(rt.describe('r1')).toMatchObject({
+			observed: ['the totals are fixed', 'the tests pass'],
+		});
+	});
+
 	it('describe with nothing reported → exactly what the load told the server', async () => {
 		const rt = runtime();
 		const reply = await rt.run(request('users-table', { role: 'admin' }));
