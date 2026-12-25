@@ -21,7 +21,7 @@ interface SettingsProps {
 	onSetUpMachine: (machine: string) => void;
 }
 
-// Read from crew: missing, they stop only the Voice OS tab.
+// Read from crew: missing, they stop only talking to the Voice OS tab.
 const OS_ONLY_KEYS: KeyInfo[] = [KEY_INFO.jev, KEY_INFO.anthropic];
 
 const MACHINE_WORDS: Record<MachineStatus, string> = {

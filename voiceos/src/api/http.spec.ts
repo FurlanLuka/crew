@@ -1433,6 +1433,15 @@ describe('starting a plain session', () => {
 		expect(asks).toBe(2);
 	});
 
+	it('made, and its machine has not listed it yet → its name is still taken', async () => {
+		const { booted, asked } = started();
+		const body = { machine: 'vm1', name: 'research' };
+
+		expect((await post(booted, 'sessions', body)).status).toBe(201);
+		await expectError(await post(booted, 'sessions', body), 409, 'NAME_TAKEN');
+		expect(asked).toHaveLength(1);
+	});
+
 	it('crew answers something else → 502, nothing activated', async () => {
 		const { booted } = started('made it');
 

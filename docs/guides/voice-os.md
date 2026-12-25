@@ -140,7 +140,7 @@ or "no".
 
 A few answers are clicks only. **Always allow** changes the rules for every later call, and copying a
 secret hands a file to another session, so said aloud they are refused and the tab asks you to press
-the button. Saving a key, making or revoking a phone's code and making a new group are clicks too.
+the button. Saving a key, making or revoking a phone's code, turning Discord off and making a new group are clicks too.
 Allow once, approve the plan and deny still work by voice. "Deny" alone denies with no
 reason; "deny, use the staging database" sends your reason with it, word for word.
 

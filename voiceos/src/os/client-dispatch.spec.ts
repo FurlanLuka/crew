@@ -386,7 +386,8 @@ describe('only words written down (a voice key is missing)', () => {
 		expect(tab.browser.sent.at(-1)).toEqual({
 			type: 'voice_status',
 			status: 'error',
-			message: SPOKEN.dictationFailed,
+			message: SPOKEN.voiceNotStarted,
+			isKeyProblem: true,
 		});
 	});
 

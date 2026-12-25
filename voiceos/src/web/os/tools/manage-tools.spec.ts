@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it, jest } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test';
 import type { MaybeAction } from '../workspace/define-tool.js';
 import { toGroupDetails, toManageAnswer, toSessionDetails, toStartOptions } from '../manage.js';
 import type { OsClient } from '../client.js';
 import { MACHINES, summary } from '../spec-fixtures.js';
-import { isMakingPlain, onStart, type StartOutcome } from '../started.js';
+import { isMakingPlain, onStart, releasePlain, type StartOutcome } from '../started.js';
 import { activateAndOpen, removeSession, startPlain } from './manage-mutations.js';
 import {
 	groupDetailsActions,
@@ -158,6 +158,15 @@ describe('startPlain', () => {
 	};
 
 	const fields = startPlain.fields.parse({ machine: 'local', machineName: 'This Mac' });
+	let lastId = 0;
+	let stopIds = () => {};
+
+	beforeEach(() => {
+		stopIds = onStart((id) => {
+			lastId = id;
+		});
+	});
+	afterEach(() => stopIds());
 
 	it('made in time → said, and the tab is told what to open', async () => {
 		const { heard, stop } = listen();
@@ -165,6 +174,10 @@ describe('startPlain', () => {
 
 		expect(await startPlain.run({ fields, api } as never)).toMatchObject({ status: 'done' });
 		expect(heard).toEqual([{ kind: 'starting' }, { kind: 'started', ref: 'chat/abc' }]);
+		// Held until it opens: made is not yet on screen.
+		expect(isMakingPlain()).toBe(true);
+		releasePlain(lastId);
+		expect(isMakingPlain()).toBe(false);
 		stop();
 	});
 

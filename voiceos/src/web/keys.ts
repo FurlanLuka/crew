@@ -1,5 +1,5 @@
-// The keys crew's server reads, as the page asks for them: Soniox's for dictation, and the two only the
-// Voice OS tab needs (never reported missing, so their state comes from crew server keys).
+// The keys crew's server reads, as the page asks for them: Soniox's for dictation, and the two only
+// talking to the Voice OS tab takes (never reported missing, so their state comes from crew server keys).
 import type { State } from '../shared/protocol.js';
 import type { VoiceKeyName } from '../shared/voice-keys.js';
 import { describeRefusal, isOk, type UseCrew } from './setup/api.js';

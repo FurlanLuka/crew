@@ -19,9 +19,19 @@ interface StartSessionParams {
 	machine: string;
 	dir?: string | undefined;
 	name?: string | undefined;
-	// The names of the sessions being made now, normalized: held here while this one is.
-	names: Set<string>;
+	// Names no listing shows yet, normalized: null while crew makes the session, then its ref.
+	names: Map<string, string | null>;
 }
+
+// Made but not listed: its activation is still held (another machine lists on its own beat).
+const isHeld = (state: State, names: StartSessionParams['names'], key: string): boolean => {
+	const ref = names.get(key);
+
+	return (
+		ref === null ||
+		(ref !== undefined && state.pendingActivations.some((pending) => pending.ref === ref))
+	);
+};
 
 export const addPlainSession = async ({
 	state,
@@ -43,7 +53,7 @@ export const addPlainSession = async ({
 		throw new ApiFailure('INVALID_BODY', 'A name needs a letter or a digit.');
 	}
 
-	if (name && (findNamedRef(state, name) || names.has(key))) {
+	if (name && (findNamedRef(state, name) || isHeld(state, names, key))) {
 		throw new ApiFailure('NAME_TAKEN', `A session is already called ${name}.`);
 	}
 
@@ -51,25 +61,35 @@ export const addPlainSession = async ({
 		throw new ApiFailure('UNAVAILABLE', 'crew is not available here');
 	}
 
-	names.add(key);
+	names.set(key, null);
 
 	const reply = readReply(
 		await runCrew(machine, {
 			type: 'chat_add',
 			...(dir ? { dir } : {}),
 			...(name ? { name } : {}),
-		}).finally(() => names.delete(key)),
+		}).catch((error: unknown) => {
+			names.delete(key);
+
+			throw error;
+		}),
 	);
 
 	if (!reply.ok) {
+		names.delete(key);
 		throw new ApiFailure('CREW_FAILED', reply.error ?? 'crew failed');
 	}
 
 	const added = addedSchema.safeParse(parseJson(reply.stdout)?.value);
 
 	if (!added.success) {
+		names.delete(key);
 		throw new ApiFailure('CREW_FAILED', 'crew answered something other than a session');
 	}
 
-	return refOn(machine, `${CHAT_WORKSPACE}/${added.data.id}`);
+	const ref = refOn(machine, `${CHAT_WORKSPACE}/${added.data.id}`);
+
+	names.set(key, ref);
+
+	return ref;
 };

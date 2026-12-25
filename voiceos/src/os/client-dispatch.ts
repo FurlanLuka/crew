@@ -176,7 +176,7 @@ const startVoice = async ({ relay, whenDictating }: LiveSession): Promise<void> 
 		// The mic's click asks for both: the page may hold the field's opening until its card's last report
 		// went, so it can come after this
 		if (!(await whenDictating(FIELD_WAIT_MS))) {
-			relay.failed({ message: SPOKEN.dictationFailed });
+			relay.failed({ message: SPOKEN.voiceNotStarted, isKeyProblem: true });
 
 			return;
 		}

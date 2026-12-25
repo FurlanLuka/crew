@@ -5,7 +5,7 @@ import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
 import { activateRequest, type ApiRequest, describeRefusal, part, sessionPath } from '../adapt.js';
 import { countOf } from '../../count.js';
 import { MANAGE_VERBS } from '../manage.js';
-import { beginStart, isMakingPlain, setMakingPlain } from '../started.js';
+import { beginStart, holdPlain, isMakingPlain, releasePlain } from '../started.js';
 import { isOk, readCrewLine, runCrew } from '../../setup/api.js';
 import { defineMutation } from './kit.js';
 import { outcomeOf, run } from './mutations.js';
@@ -153,7 +153,7 @@ export const activateAndOpen = defineMutation({
 	name: 'activate-and-open',
 	fields: z.object(session),
 	run: async ({ fields, api }) => {
-		const settle = beginStart();
+		const { settle } = beginStart();
 		const result = await run(api, activateRequest(fields.ref));
 
 		settle(result.ok ? { kind: 'started', ref: fields.ref } : { kind: 'failed', text: null });
@@ -165,6 +165,8 @@ export const activateAndOpen = defineMutation({
 // The tab does one thing at a time, and a click made meanwhile finds its card read anew and is refused:
 // a crew slower than this is answered with "still starting", and the tab opens the session once made.
 const ANSWER_WITHIN_MS = 500;
+// Another machine lists what was made there on its own beat, about every ten seconds.
+const LISTED_WITHIN_MS = 30_000;
 
 export const startPlain = defineMutation({
 	name: 'start-plain',
@@ -185,18 +187,21 @@ export const startPlain = defineMutation({
 		const title = name || 'a plain session';
 		let isLate = false;
 
-		setMakingPlain(true);
-		const settle = beginStart();
+		const { id, settle } = beginStart();
+
+		holdPlain(id);
+
 		const starting = run(api, {
 			method: 'POST',
 			path: '/sessions',
 			body: { machine: fields.machine, ...(dir ? { dir } : {}), ...(name ? { name } : {}) },
 		}).then((result) => {
-			setMakingPlain(false);
-
 			if (result.ok && result.ref) {
+				// Released as it opens (use-open-started.ts); a machine that never lists it holds nothing for long.
+				setTimeout(() => releasePlain(id), LISTED_WITHIN_MS);
 				settle({ kind: 'started', ref: result.ref });
 			} else {
+				releasePlain(id);
 				settle({
 					kind: 'failed',
 					text: !result.ok && isLate ? describeRefusal(result.code, result.message) : null,

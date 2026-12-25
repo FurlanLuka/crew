@@ -170,8 +170,8 @@ export const SPOKEN = {
 			? `The ${provider} key isn't set. Add it in Settings, under Voice.`
 			: `${provider} didn't accept its key. Check it in Settings, under Voice.`,
 	needsKeys: 'Asking for things needs the voice keys. Add them in Settings, under Voice.',
-	// The mic was tapped and its field never opened.
-	dictationFailed: "Dictation didn't start. Tap the mic again.",
+	// The mic's field never opened, or a key went missing under a page that still shows the talk button.
+	voiceNotStarted: "Voice didn't start. Try again, or check the voice keys in Settings.",
 	unsupported: "The workspace can't do that.",
 	stillRunning: 'Still working on it; the screen will update.',
 } as const;

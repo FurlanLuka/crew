@@ -22,13 +22,18 @@ const note = (id: number, outcome: StartOutcome): void => {
 };
 
 // One start, from its click to its end.
-export const beginStart = (): ((outcome: Exclude<StartOutcome, { kind: 'starting' }>) => void) => {
+export interface Start {
+	id: number;
+	settle: (outcome: Exclude<StartOutcome, { kind: 'starting' }>) => void;
+}
+
+export const beginStart = (): Start => {
 	lastId += 1;
 	const id = lastId;
 
 	note(id, { kind: 'starting' });
 
-	return (outcome) => note(id, outcome);
+	return { id, settle: (outcome) => note(id, outcome) };
 };
 
 export const onStart = (listener: StartListener): (() => void) => {
@@ -39,19 +44,28 @@ export const onStart = (listener: StartListener): (() => void) => {
 	};
 };
 
-// A plain session is being made: a second one of the same waits, however slow crew is.
-let isMaking = false;
+// The plain session on its way, from its click until it opens or never will: a second one waits, however
+// slow crew is. By its start's id, so an older one's end never lets a newer one go.
+let making: number | null = null;
 const makingListeners = new Set<() => void>();
 
-export const setMakingPlain = (isOn: boolean): void => {
-	isMaking = isOn;
+const setMaking = (id: number | null): void => {
+	making = id;
 
 	for (const listener of makingListeners) {
 		listener();
 	}
 };
 
-export const isMakingPlain = (): boolean => isMaking;
+export const holdPlain = (id: number): void => setMaking(id);
+
+export const releasePlain = (id: number): void => {
+	if (making === id) {
+		setMaking(null);
+	}
+};
+
+export const isMakingPlain = (): boolean => making !== null;
 
 export const useIsMakingPlain = (): boolean =>
 	useSyncExternalStore((listener) => {

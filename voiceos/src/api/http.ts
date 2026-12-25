@@ -219,8 +219,8 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		return response;
 	};
 
-	// Taken while crew makes their sessions, which nothing lists yet.
-	const namesBeingMade = new Set<string>();
+	// Taken from the request until their sessions are listed (start-session.ts).
+	const namesBeingMade = new Map<string, string | null>();
 
 	const requireOs = (): OsRoutes => {
 		if (!options.os) {

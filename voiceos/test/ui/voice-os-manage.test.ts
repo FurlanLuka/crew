@@ -279,6 +279,23 @@ describe('starting a session', () => {
 		await context.close();
 	});
 
+	it('another activated while crew makes a slow one, and refused → the slow one still opens', async () => {
+		const { context, page } = await openSessions();
+
+		await slowly(page, 3000);
+		await page.route('**/activate', (route) =>
+			route.fulfill({
+				status: 503,
+				json: { error: { code: 'UNAVAILABLE', message: 'out of reach' } },
+			}),
+		);
+		await startPlain(page, 'patient one');
+		await page.getByText('Still starting patient one').first().waitFor({ timeout: 5000 });
+		await page.getByRole('button', { name: `Activate ${CREW}` }).click();
+		await waitForTitle(page, 'patient one');
+		await context.close();
+	});
+
 	it('the session already in the big card activated again → it opens once, not over and over', async () => {
 		const { context, page } = await openQuiet(`/os/session/${CREW}`);
 
