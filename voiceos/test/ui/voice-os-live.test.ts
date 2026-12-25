@@ -140,6 +140,40 @@ describe('voice on as the tab opens', () => {
 	});
 });
 
+describe('"stop listening"', () => {
+	useFreshServer('test');
+
+	it('said → the button and box say so and nothing said is sent; "listen", said or clicked, goes on', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const button = bigCard(page).locator('.os-composer .os-voice');
+		const box = bigCard(page).locator('.os-box textarea');
+		const calls = () => h.os.received.filter((message) => message.type === 'tool_result').length;
+
+		await waitForTitle(page, FRONT);
+		await voiceIs(page, 'on');
+		await h.os.speak('Stop listening.');
+		await voiceIs(page, 'paused');
+		expect(await box.getAttribute('placeholder')).toContain('not listening, say “listen”');
+
+		const before = calls();
+
+		await h.os.speak('Are you coming to lunch?');
+		await Bun.sleep(300);
+		expect(calls()).toBe(before);
+		expect(await turnLine(page).innerText()).not.toContain('lunch');
+
+		await h.os.speak('Listen.');
+		await voiceIs(page, 'on');
+
+		await h.os.speak('Stop listening.');
+		await voiceIs(page, 'paused');
+		await button.click();
+		await voiceIs(page, 'on');
+		expect(voiceSent()).toEqual([{ type: 'voice', on: true }]);
+		await context.close();
+	});
+});
+
 describe('the words as they are heard', () => {
 	useFreshServer('test');
 

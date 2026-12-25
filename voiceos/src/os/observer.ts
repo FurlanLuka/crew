@@ -6,6 +6,7 @@ import type { JevClient } from './providers/jev.js';
 import { ProviderKeyError } from './providers/provider-key.js';
 import type { Candidate } from './rules/candidates.js';
 import { isOwnWords } from './rules/decide.js';
+import { listeningCommandOf } from './rules/listening.js';
 import { commandOf } from './session/command.js';
 import {
 	CAPTURED,
@@ -347,6 +348,12 @@ export class Observer {
 			return attemptOf(this.withoutKeys(turn));
 		}
 
+		const listening = this.listening(turn);
+
+		if (listening) {
+			return attemptOf(listening);
+		}
+
 		const decided = await this.decider.decide({
 			text,
 			source,
@@ -368,6 +375,26 @@ export class Observer {
 		}
 
 		return this.dispatch(decided, turn, isLatest);
+	}
+
+	/** "Stop listening" and "listen": the relay did it as the words landed, so here it is only answered. */
+	private listening({ text, source, mode }: TurnContext): Outcome | null {
+		const command =
+			source === 'transcript' || source === 'model_request' ? listeningCommandOf(text) : null;
+
+		if (!command) {
+			return null;
+		}
+
+		if (mode.kind === 'early') {
+			return SUPERSEDED;
+		}
+
+		if (source === 'model_request') {
+			this.session.setPaused(command === 'stop');
+		}
+
+		return done(command === 'stop' ? SPOKEN.notListening : SPOKEN.listening);
 	}
 
 	/** A request with a voice key missing: heard words are let go, typed ones say what is needed. */

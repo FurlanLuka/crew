@@ -83,14 +83,26 @@ export const isDirectWords = ({
 	return isLong || top.kind === 'meta' || !second || second.kind === 'meta' || isForPane(second);
 };
 
-const plainOf = (text: string): string =>
+export const plainOf = (text: string): string =>
 	text
 		.toLowerCase()
 		.replace(/’/g, "'")
 		.replace(/[^\p{L}\p{N}']+/gu, ' ')
 		.trim();
 
-const SOUNDS = new Set(['uh', 'um', 'uhm', 'er', 'erm', 'ah', 'oh', 'hm', 'hmm', 'mm', 'mhm']);
+export const SOUNDS = new Set([
+	'uh',
+	'um',
+	'uhm',
+	'er',
+	'erm',
+	'ah',
+	'oh',
+	'hm',
+	'hmm',
+	'mm',
+	'mhm',
+]);
 
 /** Nothing but sounds: no message, and no request either. */
 export const isOnlySounds = (text: string): boolean =>

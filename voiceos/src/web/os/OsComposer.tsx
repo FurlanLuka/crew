@@ -58,7 +58,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const { act, toast, isSmall, canDictate } = useOsActions();
 	const pane = usePane();
 	const workspace = useSessionClient();
-	const { voice, connection, turn } = useWorkspace();
+	const { voice, connection, turn, view } = useWorkspace();
 	const found = useDictation();
 	const dictation = found && isDictatingHere(found.capture, pane.id) ? found : null;
 	const ref = session.ref;
@@ -387,6 +387,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 							isDictating,
 							canDictate: isOnline && canDictate,
 							isListening: voice.status === 'on',
+							isPaused: view?.isPaused === true,
 							isDirect: takesSpeech(session),
 						})}
 						onChange={(event) =>

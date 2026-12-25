@@ -73,6 +73,24 @@ describe('placeholderOf', () => {
 				isDictating,
 				canDictate,
 				isListening,
+				isPaused: false,
+				isDirect: true,
+			}),
+		).toBe(expected);
+	});
+
+	it.each([
+		['desktop', false, 'Message store-front/main · not listening, say “listen” to talk'],
+		['phone', true, 'Not listening · say “listen”'],
+	])('%s, told to stop listening → how to go on', (_name, isSmall, expected) => {
+		expect(
+			placeholderOf({
+				title: 'store-front/main',
+				isSmall,
+				isDictating: false,
+				canDictate: true,
+				isListening: true,
+				isPaused: true,
 				isDirect: true,
 			}),
 		).toBe(expected);
@@ -89,6 +107,7 @@ describe('placeholderOf', () => {
 				isDictating: false,
 				canDictate: true,
 				isListening: true,
+				isPaused: false,
 				isDirect: false,
 			}),
 		).toBe(expected);

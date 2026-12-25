@@ -82,6 +82,9 @@ export class SessionCore {
 		return announced ? [announced, ...this.tools.roots] : this.tools.roots;
 	}
 
+	/** Voice is on and takes nothing said but "listen" */
+	isPaused = false;
+
 	view(): WorkspaceView {
 		return toWorkspaceView({
 			state: this.workspace,
@@ -90,6 +93,7 @@ export class SessionCore {
 			canUndo: this.past.length > 0,
 			historyDepth: this.steps,
 			capture: captureOf(this),
+			isPaused: this.isPaused,
 		});
 	}
 

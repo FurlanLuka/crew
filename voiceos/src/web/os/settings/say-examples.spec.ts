@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { listeningCommandOf } from '../../../os/rules/listening.js';
 import { rootsFor } from '../tools/registry.js';
 import { sessionActions, toSessionPaneData } from '../tools/session-tools.js';
 import { ids, main, overview } from '../tools/tool-fixtures.js';
@@ -15,7 +16,13 @@ describe('"What you can say"', () => {
 
 	it.each(EXAMPLES.map((example) => [example.says, example.action] as const))(
 		'“%s” → an action that is there',
-		(_says, action) => {
+		(says, action) => {
+			if (action.on === 'voice') {
+				expect(listeningCommandOf(says) as string).toBe(action.id);
+
+				return;
+			}
+
 			expect(action.on === 'anywhere' ? roots : onSession).toContain(action.id);
 		},
 	);

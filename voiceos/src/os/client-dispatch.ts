@@ -144,6 +144,10 @@ export const dispatch = async (
 			});
 
 			return;
+		case 'listen':
+			session.setPaused(false);
+
+			return;
 		case 'seen':
 			onSeen();
 	}
@@ -258,8 +262,9 @@ const said = async (
 	text: string,
 	source: 'typed' | 'click',
 ): Promise<void> => {
-	// Typed into a dictation: text for the field, which the voice model has no part in
-	if (relay.isOn && relay.canTalk && !session.isDictating) {
+	// Typed into a dictation: text for the field, which the voice model has no part in. Paused, that model
+	// is not heard either
+	if (relay.isOn && relay.canTalk && !session.isDictating && !session.isPaused) {
 		relay.userText(text);
 
 		return;

@@ -27,6 +27,8 @@ interface PlaceholderParams {
 	canDictate: boolean;
 	// Voice is on: "dictation" said to this card opens the dictation.
 	isListening: boolean;
+	// "Stop listening" was said: only "listen" is heard.
+	isPaused: boolean;
 	// What is said to this card goes to its session (takesSpeech).
 	isDirect: boolean;
 }
@@ -37,6 +39,7 @@ export const placeholderOf = ({
 	isDictating,
 	canDictate,
 	isListening,
+	isPaused,
 	isDirect,
 }: PlaceholderParams): string => {
 	if (isDictating) {
@@ -44,6 +47,12 @@ export const placeholderOf = ({
 	}
 
 	const isHeard = canDictate && isListening;
+
+	if (isHeard && isPaused) {
+		return isSmall
+			? 'Not listening · say “listen”'
+			: `Message ${title} · not listening, say “listen” to talk`;
+	}
 
 	if (isSmall) {
 		if (isHeard) {

@@ -3,7 +3,8 @@ import type { ServerMessage } from '../../shared/os-protocol.js';
 import { type Clock, SYSTEM_CLOCK } from '../clock.js';
 import type { Observer, TurnOutcome } from '../observer.js';
 import { VOICE_OS_ASSISTANT } from '../providers/assistant.js';
-import { isUnspoken, type Outcome, refused, SPOKEN } from '../session/outcome.js';
+import { listeningCommandOf } from '../rules/listening.js';
+import { CAPTURED, isUnspoken, type Outcome, refused, SPOKEN } from '../session/outcome.js';
 import type { MessagePane, WorkspaceSession } from '../session/session.js';
 import type { WordSlot } from '../word-order.js';
 import { isSameRequest } from './early-turn.js';
@@ -105,6 +106,8 @@ export class OmnioRelay {
 	/** The last words were typed: the call that comes of them is all there is */
 	private isTypedLast = false;
 	private isForDictation = false;
+	/** The last words were said while paused: a call that comes of them does nothing */
+	private isLastIgnored = false;
 	/** What Jev picked for the last voice turn, for the captions that follow it */
 	private lastCall = '';
 	/** What the page was last told of voice; it is told again when it comes back */
@@ -207,6 +210,10 @@ export class OmnioRelay {
 	start(): Promise<void> {
 		this.repeatStatus();
 
+		if (!this.isLive) {
+			this.session.setPaused(false);
+		}
+
 		return this.line.start();
 	}
 
@@ -239,6 +246,7 @@ export class OmnioRelay {
 
 		this.holds.clear();
 		this.status('off');
+		this.session.setPaused(false);
 	}
 
 	/** Every interaction has ended on Omnio's side too, so none is left billing. */
@@ -290,7 +298,7 @@ export class OmnioRelay {
 			this.runClaimedLate();
 		}
 
-		if (!this.canTalk) {
+		if (!this.canTalk || this.isPaused) {
 			return;
 		}
 
@@ -360,6 +368,12 @@ export class OmnioRelay {
 
 				return;
 			case 'tool_call':
+				if (this.isPaused && (this.isLastIgnored || this.isHearingNewWords)) {
+					this.ignoreCall(message.call_id, requestOf(message.arguments));
+
+					return;
+				}
+
 				this.apply({
 					type: 'tool_call',
 					callId: message.call_id,
@@ -420,6 +434,11 @@ export class OmnioRelay {
 		this.note({ type: 'heard', text: heard });
 		this.hearing = foldHearing(this.hearing, heard, this.clock.now());
 
+		// Paused, what is said is not even shown
+		if (this.isPaused) {
+			return;
+		}
+
 		// The words just finished, heard again: they are already in a turn (or in a dictation's text)
 		if (heard.trim() === this.finishedWords) {
 			return;
@@ -438,10 +457,50 @@ export class OmnioRelay {
 		this.caption('listening', { heard });
 	}
 
+	/** A dictation the person opened meanwhile takes its words all the same. */
+	private get isPaused(): boolean {
+		return this.session.isPaused && !this.session.isDictating;
+	}
+
+	/** Words said while paused: for nobody, and nothing Omnio makes of them is said. */
+	private ignoreWords(text: string): void {
+		this.setMuted(true);
+		this.finishedWords = text.trim();
+		this.heardPauses = [];
+		this.hearing = finishHearing(this.hearing);
+		this.early.finishUtterance();
+		this.note({ type: 'heard', text: '' });
+		this.isTypedLast = false;
+		this.isNextOwed = false;
+		this.isLastIgnored = true;
+	}
+
+	private ignoreCall(callId: string, request: string): void {
+		// Ahead of its words, which are what is heeded: their turn has to be told of then
+		this.isNextOwed = !this.isLastIgnored && listeningCommandOf(request) === 'listen';
+		this.line.sendJson({
+			type: 'tool_result',
+			call_id: callId,
+			result: toToolResult(CAPTURED, this.session.observedScreen(), []),
+		});
+	}
+
 	private onUserMessage(text: string): void {
+		const isText = this.session.isDictating || this.session.opensDictation(text);
+		const command = this.canTalk && !isText ? listeningCommandOf(text) : null;
+
+		if (command) {
+			this.session.setPaused(command === 'stop');
+		} else if (this.isPaused) {
+			this.ignoreWords(text);
+
+			return;
+		}
+
+		this.isLastIgnored = false;
 		// Decided when the words land: what Omnio answers to dictated words, and to the start word that opens a
 		// dictation, is not said; a command among them unmutes when it is answered
-		this.setMuted(this.session.isDictating || this.session.opensDictation(text));
+		this.setMuted(isText);
 		this.finishedWords = text.trim();
 		this.lastCall = '';
 		this.heardPauses = this.hearing.pauses;
@@ -461,7 +520,7 @@ export class OmnioRelay {
 			type: 'user_message',
 			text,
 			turnId: this.heardTurn,
-			isDictated: this.session.isDictating || this.session.opensDictation(text),
+			isDictated: isText,
 		});
 	}
 

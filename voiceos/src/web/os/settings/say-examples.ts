@@ -3,8 +3,8 @@
 export interface SayExample {
 	says: string;
 	does: string;
-	// A root's id, or an action's of an open session.
-	action: { on: 'anywhere' | 'session'; id: string };
+	// A root's id, an action's of an open session, or what voice itself does.
+	action: { on: 'anywhere' | 'session' | 'voice'; id: string };
 }
 
 export interface SayGroup {
@@ -60,6 +60,21 @@ export const SAY_GROUPS: SayGroup[] = [
 			},
 			{ says: 'dev servers', does: 'Opens them on the right', action: onSession('servers') },
 			{ says: 'stop', does: 'Ends what it is doing', action: onSession('interrupt') },
+		],
+	},
+	{
+		head: 'When you talk to someone else',
+		examples: [
+			{
+				says: 'stop listening',
+				does: 'Nothing you say does anything or is sent',
+				action: { on: 'voice', id: 'stop' },
+			},
+			{
+				says: 'listen',
+				does: 'Hears you again. Say it on its own',
+				action: { on: 'voice', id: 'listen' },
+			},
 		],
 	},
 	{

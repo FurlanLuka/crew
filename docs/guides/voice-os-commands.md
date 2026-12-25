@@ -123,6 +123,8 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "details of store-front" | From the Sessions list: its name, its group and whether it is active, beside the list. "call it billing" or "deactivate it" then act on that one. |
 | "show the settings", "show the voice keys", "show the code for my phone" | Opens Settings, or one of its cards. Saving a key, making a code and revoking a device are clicks. |
 | "what can I say" | Opens What you can say, with examples. |
+| "stop listening" | Voice stays on, but nothing you say does anything or is sent, until "listen". Say either on its own. |
+| "listen", "start listening" | Hears you again. |
 | "dictation", "command dictation" | Starts a message in the session's box (see below). |
 | "what is it doing?", "what did it say?" | Answered aloud from the session's state and its last spoken lines. |
 | Anything else, with a session or task on screen | Goes to that session word for word, as you finish the sentence. |

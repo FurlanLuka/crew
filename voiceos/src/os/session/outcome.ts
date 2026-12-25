@@ -158,6 +158,8 @@ export const SPOKEN = {
 	dictationFull: `That didn't fit: a message holds ${MAX_DICTATION_CHARS.toLocaleString('en')} characters. Send it, or shorten it first.`,
 	voiceTooOften: 'Voice was turned on too many times in a row. Try again in a moment.',
 	dictationCancelled: 'Cancelled.',
+	notListening: 'Okay, not listening. Say "listen" when you want me.',
+	listening: "I'm listening.",
 	notSent: "That wasn't sent: the screen changed.",
 	/** Still on screen, but something opened on it since: an ask the words would have answered */
 	notTaken: "That wasn't sent: it waits on an answer first.",

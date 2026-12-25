@@ -368,6 +368,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
 		/** With `set`: the whole text, as the person edited it */
 		text: z.string().max(MAX_DICTATION_CHARS).optional(),
 	}),
+	/** "Listen", clicked */
+	z.object({ type: z.literal('listen') }),
 	z.object({
 		type: z.literal('voice'),
 		on: z.boolean(),
@@ -447,6 +449,8 @@ export const workspaceViewSchema = z.object({
 	suggestions: z.array(suggestionSchema),
 	/** Set while a dictation runs */
 	capture: captureSchema.nullable().catch(null).default(null),
+	/** "Stop listening" was said: voice is on, and only "listen" is heard */
+	isPaused: z.boolean().optional(),
 });
 export type WorkspaceView = z.infer<typeof workspaceViewSchema>;
 

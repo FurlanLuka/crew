@@ -10,6 +10,7 @@ interface ToViewParams {
 	historyDepth: number;
 	/** The dictation in progress, when there is one */
 	capture?: Capture | null;
+	isPaused?: boolean;
 }
 
 export const toWorkspaceView = ({
@@ -18,6 +19,7 @@ export const toWorkspaceView = ({
 	canUndo,
 	historyDepth,
 	capture = null,
+	isPaused = false,
 }: ToViewParams): WorkspaceView => ({
 	groups: state.groups.map((g) => ({
 		id: g.id,
@@ -45,6 +47,7 @@ export const toWorkspaceView = ({
 	historyDepth,
 	suggestions: suggestionsOf({ state, roots, canUndo }),
 	capture,
+	...(isPaused ? { isPaused } : {}),
 });
 
 export type ScreenPane = {

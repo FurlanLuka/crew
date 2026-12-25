@@ -20,6 +20,7 @@ import {
 	tick,
 	view,
 } from '../test-support.js';
+import { SPOKEN } from '../session/outcome.js';
 import { SETTLE_MS } from './early-turn.js';
 import { OmnioRelay } from './omnio-relay.js';
 import { PLAYBACK_TAIL_MS, REPLY_WAIT_MS } from './relay-quiet.js';
@@ -878,6 +879,94 @@ describe('OmnioRelay: dictation', () => {
 				.slice(before)
 				.every((m) => m.heard === ''),
 		).toBe(true);
+	});
+});
+
+describe('OmnioRelay: "stop listening"', () => {
+	const paused = async () => {
+		const s = await setup();
+
+		await s.said('Stop listening.');
+		s.omnio.toolCall('c1', 'stop listening');
+		await tick();
+
+		return s;
+	};
+
+	it('said → told once that it stopped, and nobody is asked', async () => {
+		const s = await paused();
+
+		expect(s.session.view().isPaused).toBe(true);
+		expect(resultOf(s, 'c1')).toMatchObject({ done: true, speech: SPOKEN.notListening });
+		expect(s.asked).toEqual([]);
+	});
+
+	it('what is said after → not shown, not decided, not answered, whichever of words and call lands first', async () => {
+		const s = await paused();
+		const shown = s.of('turn').length;
+
+		s.hear('show me the admins');
+		await s.settle();
+		s.omnio.toolCall('c2', 'show me the admins');
+		await s.said('show me the admins');
+		s.omnio.toolCall('c3', 'show me the admins');
+		await tick();
+		s.omnio.event({ type: 'message_audio', message_index: 5, audio: 'AAAA' });
+
+		expect(s.asked).toEqual([]);
+		expect(s.browser.calls).toEqual([]);
+		expect(s.of('turn')).toHaveLength(shown);
+		expect(s.of('voice_audio')).toEqual([]);
+		expect(resultOf(s, 'c2')).toMatchObject({ done: false, speech: '' });
+		expect(resultOf(s, 'c3')).toMatchObject({ done: false, speech: '' });
+	});
+
+	it('words right behind it, in the same breath of the line → already for nobody', async () => {
+		const s = await setup();
+
+		s.omnio.event({ type: 'user_message', text: 'stop listening' });
+		s.omnio.event({ type: 'user_message', text: 'show me the admins' });
+		await tick();
+
+		expect(s.asked).toEqual([]);
+	});
+
+	it('"listen" → answered, and requests run again', async () => {
+		const s = await paused();
+
+		await s.said('show me the admins');
+		await s.said('Listen.');
+		s.omnio.toolCall('c2', 'listen');
+		await tick();
+
+		expect(s.session.view().isPaused).toBeUndefined();
+		expect(resultOf(s, 'c2')).toMatchObject({ done: true, speech: SPOKEN.listening });
+
+		await s.said('show me the admins');
+		expect(s.asked).toEqual(['show me the admins']);
+	});
+
+	it('a call ahead of "listen" → the words are what counts, and it is still told', async () => {
+		const s = await paused();
+
+		s.hear('listen');
+		s.omnio.toolCall('c2', 'listen');
+		expect(s.session.isPaused).toBe(true);
+		await s.said('listen');
+
+		expect(s.session.isPaused).toBe(false);
+		expect(JSON.stringify(s.told())).toContain(SPOKEN.listening);
+	});
+
+	it('typed words meanwhile → still a request; voice off and on → listening', async () => {
+		const s = await paused();
+
+		await s.observer.say({ text: 'show me the admins', source: 'typed' });
+		expect(s.asked).toEqual(['show me the admins']);
+
+		s.relay.stop('turned off');
+		await s.relay.start();
+		expect(s.session.isPaused).toBe(false);
 	});
 });
 

@@ -513,8 +513,15 @@ export class SessionClient<Api> {
 		);
 	}
 
-	/** Holds across a drop: asked while disconnected, it takes effect once the server is back. */
-	/** isForDictation: only to write a message, so nothing said outside it is a request or sent. */
+	/** Ends "stop listening" (`view.isPaused`). */
+	listen(): boolean {
+		return this.line.send({ type: 'listen' });
+	}
+
+	/**
+	 * Holds across a drop: asked while disconnected, it takes effect once the server is back.
+	 * isForDictation: only to write a message, so nothing said outside it is a request or sent.
+	 */
 	setVoice(on: boolean, { isForDictation = false } = {}): boolean {
 		if (!on) {
 			return this.endVoice(VOICE_OFF);

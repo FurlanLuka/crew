@@ -9,13 +9,16 @@ const LABELS = {
 	connecting: 'Voice is connecting…',
 	on: 'Voice on: listening. Turn it off',
 	error: 'Voice could not start: try again',
+	paused: 'Not listening: say “listen”, or press to go on',
 } as const;
 
 export const VoiceButton = () => {
-	const { voice, connection } = useWorkspace();
+	const { voice, connection, view } = useWorkspace();
 	const client = useSessionClient();
 	const { canTalk } = useOsActions();
 	const isOn = voice.status === 'on' || voice.status === 'connecting';
+	const isPaused = voice.status === 'on' && view?.isPaused === true;
+	const shown = isPaused ? 'paused' : voice.status;
 
 	if (!canTalk) {
 		return null;
@@ -24,19 +27,25 @@ export const VoiceButton = () => {
 	return (
 		<button
 			type="button"
-			className={`os-voice voice-${voice.status}`}
-			data-voice={voice.status}
-			aria-pressed={voice.status === 'on'}
+			className={`os-voice voice-${shown}`}
+			data-voice={shown}
+			aria-pressed={shown === 'on'}
 			// Named for what it is; pressed says whether it listens, the title says the rest.
 			aria-label="Talk"
-			title={voice.status === 'error' ? voice.message : LABELS[voice.status]}
+			title={voice.status === 'error' ? voice.message : LABELS[shown]}
 			disabled={connection !== 'open'}
 			onClick={() => {
+				if (isPaused) {
+					client.listen();
+
+					return;
+				}
+
 				chooseVoice(!isOn);
 				client.setVoice(!isOn);
 			}}
 		>
-			{voice.status === 'on' ? (
+			{shown === 'on' ? (
 				<span className="os-wave" aria-hidden="true">
 					<i />
 					<i />

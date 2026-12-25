@@ -544,6 +544,8 @@ until it restarts.
   after "open signals" go to signals, and a message leaves no undo step; Omnio's own wording of one is
   never sent. A view's `observed` lines (a task's summary, the developer's last message, the last spoken
   lines) go to Omnio alone (`observedScreenOf`), never to Jev or Haiku.
+  "Stop listening" said alone (`rules/listening.ts`) pauses the session (`view.isPaused`, `setPaused`, set by the
+  relay as the words land): what is said is dropped unshown until "listen", a dictation opened by click excepted.
   The box's mic, or the start word "dictation" said alone or leading ("dictation, run the tests" opens
   with "run the tests"), opens the session's dictation of the same action (`dictate: { start:
   'dictation', send: 'send', cancel: 'cancel' }`); a line the mic turned on (`isForDictation`) only writes

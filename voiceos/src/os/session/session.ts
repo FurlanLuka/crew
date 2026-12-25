@@ -112,6 +112,19 @@ export class WorkspaceSession {
 		return this.core.dictation !== null;
 	}
 
+	/** Voice is on and takes nothing said but "listen" */
+	get isPaused(): boolean {
+		return this.core.isPaused;
+	}
+
+	/** At once, not in the queue: the very next words are already for nobody. */
+	setPaused(isPaused: boolean): void {
+		if (this.core.isPaused !== isPaused) {
+			this.core.isPaused = isPaused;
+			this.core.push(null);
+		}
+	}
+
 	/** The start word of the first dictated field on screen, to say how to write something down */
 	get dictationStartWord(): string | null {
 		return startWordOf(this.core);

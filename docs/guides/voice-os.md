@@ -141,6 +141,10 @@ you mean" only when it hesitates between two of its own requests.
 
 - **There is no review.** The words go out as they were heard, and with voice on that includes
   anything said near the mic. To write a message first, say "dictation" (below).
+- **To talk to someone else, say "stop listening".** Voice stays on, but nothing you say is shown, run
+  or sent until you say "listen", on its own, or press the voice button. You still hear news, and typing and the
+  mic in the box work. The microphone stays open to hear "listen", so Soniox still gets what is said and
+  bills it; turn voice off to end that.
 - **A pause ends a sentence.** Two thoughts with a real pause between them are two messages, sent in
   the order you said them. Use a dictation for a long one.
 - **It keeps sending in a hidden browser tab.** While voice is on, the session in the big card hears
