@@ -61,6 +61,8 @@ interface ClaimedWords {
 	text: string;
 	slot: WordSlot;
 	pane: MessagePane | null;
+	/** The early turn they wait for */
+	earlyTurnId: string;
 }
 
 type Position = { messageIndex: number; playedS: number; done: boolean };
@@ -504,13 +506,14 @@ export class OmnioRelay {
 					text: this.finishedWords,
 					slot: this.observer.reserveSlot(),
 					pane: this.session.messagePane,
+					earlyTurnId: this.relay.early?.turnId ?? '',
 				});
 
 				return;
 			case 'drop_claim':
 				this.observer.takeKept(effect.earlyTurnId);
 				this.turns.dropClaim(effect.turnId);
-				this.runLate(effect.turnId);
+				void this.runLate(effect.turnId);
 
 				return;
 			case 'resolve_with_early': {
@@ -549,7 +552,7 @@ export class OmnioRelay {
 	}
 
 	/** Words whose turn went to newer ones, or to a click: said to a pane, they still get one of their own. */
-	private runLate(turnId: string): void {
+	private async runLate(turnId: string): Promise<void> {
 		const words = this.takeClaimed(turnId);
 
 		if (!words?.pane) {
@@ -558,7 +561,15 @@ export class OmnioRelay {
 			return;
 		}
 
-		const { text, slot, pane } = words;
+		const { text, slot, pane, earlyTurnId } = words;
+		// Already under way when its claim went: what it does is done once
+		const { status } = await this.turns.outcomeOf(earlyTurnId);
+
+		if (status === 'done' || status === 'needs_confirmation') {
+			slot.release();
+
+			return;
+		}
 
 		// Said to another pane than the one that would get them now
 		if (pane.paneId !== this.session.messagePane?.paneId) {
@@ -580,7 +591,7 @@ export class OmnioRelay {
 
 	private runClaimedLate(): void {
 		for (const turnId of [...this.claimed.keys()]) {
-			this.runLate(turnId);
+			void this.runLate(turnId);
 		}
 	}
 

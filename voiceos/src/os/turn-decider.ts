@@ -28,6 +28,7 @@ import {
 	isDirectWords,
 	isMessageOpener,
 	isOnlySounds,
+	isSendHere,
 	isShortReply,
 } from './rules/direct.js';
 import { wordsOf } from './session/dictation.js';
@@ -155,6 +156,13 @@ interface AnsweredTurn extends DecideRequest {
 const callOf = (key: string, { action, jevMs }: Pick<AnsweredTurn, 'action' | 'jevMs'>): string =>
 	`${key} ${action.confidence.toFixed(2)} · jev ${jevMs}ms`;
 
+/** Jev gave no answer: what the words were is not known. The cause is the failure to tell the person. */
+export class UndecidedError extends Error {
+	constructor(cause: unknown) {
+		super('undecided', { cause });
+	}
+}
+
 export class TurnDecider {
 	private readonly requests: string[] = [];
 	/**
@@ -208,7 +216,7 @@ export class TurnDecider {
 				: null;
 		const offer = standing(lastAsk?.offer);
 
-		if (isEarly && offer) {
+		if (isEarly && (offer || lastAsk?.offer?.otherwise)) {
 			return outcomeOnly(SUPERSEDED);
 		}
 
@@ -219,13 +227,29 @@ export class TurnDecider {
 			return this.takeOffer(accepted, request);
 		}
 
+		const toHere = lastAsk?.offer;
+
+		// Holds however long ago the news was: the words asked about must not go with it
+		if (toHere?.otherwise && source === 'transcript' && isSendHere(text)) {
+			return {
+				kind: 'run',
+				candidate: toHere.otherwise,
+				args: toHere.otherwise.action.args,
+				call: '',
+				confidence: 1,
+				message: { target: toHere.otherwise, text: toHere.text },
+			};
+		}
+
 		const candidates = offer ? candidatesOf({ ...base, offer: offer.label }) : plain;
 		const jevStart = this.options.now();
 		const answers = await this.askJev(
 			text,
 			candidates,
 			forced ? null : (lastAsk?.question ?? null),
-		);
+		).catch((error: unknown) => {
+			throw new UndecidedError(error);
+		});
 		const jevMs = this.options.now() - jevStart;
 		// The person already said which one: Jev's answer still resolves the record and the values
 		const action =
@@ -313,6 +337,20 @@ export class TurnDecider {
 		const isLong = wordsOf(text).length >= LONG_UTTERANCE_WORDS;
 		const isHeard = source === 'transcript';
 
+		const isSurelyForPane = action.choice === target.key && action.confidence >= confMin;
+
+		// Typed elsewhere and worded by the voice model: shown in the box, for the person to send
+		if (source === 'model_request' && turn.isTyped && isSurelyForPane) {
+			return {
+				kind: 'run',
+				candidate: target,
+				args: target.action.args,
+				call: callOf(target.key, turn),
+				confidence: action.confidence,
+				dictated: text,
+			};
+		}
+
 		if (
 			!(isHeard || (source === 'model_request' && !turn.isTyped)) ||
 			!isDirectWords({ action, candidates, target, confMin, isLong })
@@ -326,14 +364,14 @@ export class TurnDecider {
 		}
 
 		// A few words after a question are its answer, however unclear, unless they are surely for the pane
-		const isSurelyForPane = action.choice === target.key && action.confidence >= confMin;
-
 		if (lastAsk && !isLong && !isSurelyForPane) {
 			return null;
 		}
 
 		const call = callOf(target.key, turn);
-		const opening = isShortReply(text) ? this.openingOfNews(candidates) : null;
+		// Asked once: the words that follow are not asked about again
+		const opening =
+			isShortReply(text) && !lastAsk?.offer?.otherwise ? this.openingOfNews(candidates) : null;
 		const run = {
 			kind: 'run' as const,
 			candidate: target,

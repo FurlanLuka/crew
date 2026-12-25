@@ -19,7 +19,7 @@ import {
 	SUPERSEDED,
 } from './session/outcome.js';
 import type { MessagePane, WorkspaceSession } from './session/session.js';
-import { type ChosenRun, TurnDecider } from './turn-decider.js';
+import { type ChosenRun, TurnDecider, UndecidedError } from './turn-decider.js';
 import { verdictOf } from './voice/early-turn.js';
 import { WordOrder, type WordSlot } from './word-order.js';
 
@@ -91,14 +91,13 @@ interface Attempt {
 	outcome: Outcome;
 	call: string;
 	readsPanes: boolean;
+	/** Failed before anyone knew what the words were */
+	isUndecided?: boolean;
 }
 
 const attemptOf = (outcome: Outcome, call = ''): Attempt => ({ outcome, call, readsPanes: false });
 
 const FINAL: TurnMode = { kind: 'final' };
-
-/** Deciding failed, so whether the words were a request or a message is not known */
-const UNDECIDED = new Set<string | null>(['JEV_FAILED', 'KEY_REFUSED', 'TURN_FAILED']);
 
 /**
  * Turns a request into one workspace operation. Owns the turn state: which turn is the latest, how many are
@@ -109,8 +108,12 @@ export class Observer {
 	private readonly decider: TurnDecider;
 	private readonly options: ObserverOptions;
 	private readonly clock: Clock;
-	/** The latest turn started; an older one that has not dispatched yet is superseded, messages aside */
 	private turnSeq = 0;
+	/**
+	 * The latest turn that takes over: an older one that has not dispatched yet is superseded, messages aside.
+	 * Turns that wait in line never do, as the ones before them are done first
+	 */
+	private overtaking = 0;
 	/** Turns between "heard" and "answered", Jev and Haiku included */
 	private inFlight = 0;
 	private kept: { turnId: string; decision: KeptDecision } | null = null;
@@ -222,6 +225,8 @@ export class Observer {
 	}
 
 	private async start(turn: TurnContext): Promise<TurnOutcome> {
+		const myTurn = ++this.turnSeq;
+
 		this.inFlight += 1;
 
 		try {
@@ -229,11 +234,11 @@ export class Observer {
 			// words are for, and each is decided on the screen it was left with
 			if (turn.slot && this.session.messagePane) {
 				await turn.slot.before;
+			} else {
+				this.overtaking = myTurn;
 			}
 
-			const myTurn = ++this.turnSeq;
-
-			return await this.run(turn, () => this.turnSeq === myTurn);
+			return await this.run(turn, () => this.overtaking <= myTurn);
 		} finally {
 			this.inFlight -= 1;
 			turn.slot?.release();
@@ -251,13 +256,18 @@ export class Observer {
 
 		log.info('turn started', { turnId, source, mode: mode.kind });
 		const spokenTo = isHeard && mode.kind !== 'early' ? this.session.messagePane : null;
-		const attempt = await this.attempt(turn, isLatest).catch((error: unknown) =>
-			attemptOf(this.failureOf(error, turnId)),
+		const attempt: Attempt = await this.attempt(turn, isLatest).catch((error: unknown) =>
+			({
+				...attemptOf(this.failureOf(error, turnId)),
+				isUndecided: error instanceof UndecidedError,
+			}),
 		);
 		const { call, readsPanes } = attempt;
-		const outcome = spokenTo
-			? this.keptIfUndecided(attempt.outcome, spokenTo, text)
-			: attempt.outcome;
+		const isUndecided = attempt.isUndecided === true || codeOf(attempt.outcome) === 'JEV_FAILED';
+		const outcome =
+			spokenTo && isUndecided
+				? this.keepUndecided(attempt.outcome, spokenTo, text)
+				: attempt.outcome;
 
 		// Dictated words are not a request either: later turns must not read them as one
 		if (!isUnspoken(outcome)) {
@@ -285,17 +295,15 @@ export class Observer {
 	}
 
 	/** Nobody knows if they were a message: they are not lost, whichever they were. */
-	private keptIfUndecided(outcome: Outcome, { args }: MessagePane, text: string): Outcome {
-		if (outcome.status !== 'refused' || !UNDECIDED.has(outcome.code)) {
-			return outcome;
-		}
-
+	private keepUndecided(outcome: Outcome, { args }: MessagePane, text: string): Outcome {
 		this.session.keepWords(args, text);
 
 		return { ...outcome, speech: SPOKEN.keptInBox(outcome.speech) };
 	}
 
-	private failureOf(error: unknown, turnId: string): Outcome {
+	private failureOf(thrown: unknown, turnId: string): Outcome {
+		const error = thrown instanceof UndecidedError ? thrown.cause : thrown;
+
 		log.error('turn failed', { turnId, error: String(error) });
 
 		return error instanceof ProviderKeyError

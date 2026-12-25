@@ -1201,7 +1201,7 @@ const talk = action({
 
 describe('OmnioRelay: words for the session on screen', () => {
 	/** "overview" is a request; everything else is for the session. */
-	const talking = async (jevHold?: Promise<void>, isTaken = true) => {
+	const talking = async (jevHold?: Promise<void>, isTaken = true, overviewHold?: Promise<void>) => {
 		const clock = fakeClock();
 		const asked: string[] = [];
 		// Jev is held only once the session is on screen
@@ -1236,7 +1236,11 @@ describe('OmnioRelay: words for the session on screen', () => {
 						? { status: 'done', speech: 'Sent.' }
 						: { status: 'conflict', speech: 'It waits on an answer.' },
 				),
-			overview: () => view({ title: 'Overview' }),
+			overview: async () => {
+				await overviewHold;
+
+				return view({ title: 'Overview' });
+			},
 		});
 
 		await session.perform({
@@ -1269,6 +1273,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 				await tick();
 			},
 			sent: () => browser.calls.filter((c) => c.tool === 'send-words').map((c) => c.args.text),
+			opened: () => browser.calls.filter((c) => c.tool === 'overview').length,
 			unsent: () => browser.sent.filter((m) => m.type === 'unsent'),
 			audio: () => browser.sent.filter((m) => m.type === 'voice_audio').length,
 			events: () => omnio.sent.filter((m) => m.type === 'event').map((m) => String(m.content)),
@@ -1348,6 +1353,20 @@ describe('OmnioRelay: words for the session on screen', () => {
 		await tick(5);
 
 		expect(s.sent()).toEqual(['Fix the cart totals.']);
+	});
+
+	it('an early turn already opening a card when voice goes off → opened once', async () => {
+		const gate = deferred<void>();
+		const { hear, settle, said, relay, opened } = await talking(undefined, true, gate.promise);
+		hear('Give me the overview.');
+		await settle();
+		await said('Give me the overview.');
+
+		relay.stop('test');
+		gate.resolve();
+		await tick(5);
+
+		expect(opened()).toBe(1);
 	});
 
 	it('the same, and the click opened another card → not sent there: the words come back', async () => {

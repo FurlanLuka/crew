@@ -44,6 +44,12 @@ const servers = action({
 });
 const overview = action({ id: 'overview', label: 'Give me an overview', tool: 'overview' });
 const sessionRoot = action({ id: 'store_front', label: 'Open store-front', tool: 'session' });
+const find = action({
+	id: 'find',
+	label: 'Find a session',
+	tool: 'overview',
+	params: { name: { type: 'text' } },
+});
 const signalsRoot = action({
 	id: 'signals',
 	label: 'Open signals',
@@ -62,9 +68,10 @@ interface SetupOptions {
 	/** Holds Jev's answer to a request */
 	hold?: (request: string) => Promise<void> | undefined;
 	sendWords?: FakeTool;
+	fill?: () => Promise<Args>;
 }
 
-const setup = async ({ pick, hold, sendWords }: SetupOptions = {}) => {
+const setup = async ({ pick, hold, sendWords, fill }: SetupOptions = {}) => {
 	const seen: string[] = [];
 	const session = new WorkspaceSession({ id: 's1' });
 	const browser = fakeBrowser(session, {
@@ -83,7 +90,7 @@ const setup = async ({ pick, hold, sendWords }: SetupOptions = {}) => {
 		type: 'hello',
 		manifest: manifestOf(
 			{ session: 'view', 'send-words': 'mutation', 'dev-servers': 'view', overview: 'view' },
-			[sessionRoot, signalsRoot, overview],
+			[sessionRoot, signalsRoot, overview, find],
 		),
 	});
 
@@ -110,7 +117,7 @@ const setup = async ({ pick, hold, sendWords }: SetupOptions = {}) => {
 		fill: async (request) => {
 			seen.push(JSON.stringify(request));
 
-			return {};
+			return (await fill?.()) ?? {};
 		},
 		reply: async () => 'It is idle.',
 	};
@@ -414,6 +421,25 @@ describe('Observer: talking to the pane on screen', () => {
 		expect(outcome.speech).not.toBe('');
 	});
 
+	it('typed words Omnio passes on that are for the session → shown in the box, not sent', async () => {
+		const { observer, session, sent, keyOf } = await setup({ pick: () => sure(keyOf('send')) });
+
+		await observer.say({ text: 'run the tests', source: 'model_request', isTyped: true });
+
+		expect(session.view().capture?.text).toBe('run the tests');
+		expect(sent()).toEqual([]);
+	});
+
+	it('a request understood whose values fail to fill → refused, never put in the box', async () => {
+		const { hear, unsent } = await setup({
+			pick: () => sure('root.find'),
+			fill: () => Promise.reject(new Error('down')),
+		});
+
+		expect(await hear('find Kofi')).toMatchObject({ code: 'TURN_FAILED' });
+		expect(unsent()).toEqual([]);
+	});
+
 	it('what went on in the pane → for the voice alone, never in what Jev or Haiku read', async () => {
 		const { hear, seen, session } = await setup();
 
@@ -448,14 +474,12 @@ describe('Observer: a short reply after news from another session', () => {
 		expect(sent()).toEqual([]);
 	});
 
-	it('"no" to that → it was for the one on screen after all: the first words are sent', async () => {
-		const { session, hear, sent } = await setup({
-			pick: (request) => sure(request === 'no' ? 'offer_no' : 'unsupported'),
-		});
+	it.each(['no', 'No, send it here.'])('"%s" to that → the first words are sent here', async (no) => {
+		const { session, hear, sent } = await setup();
 		await announceOther(session);
 		await hear('Yes, push it.');
 
-		expect((await hear('no')).status).toBe('delivered');
+		expect((await hear(no)).status).toBe('delivered');
 		expect(sent()).toEqual([message('Yes, push it.')]);
 	});
 

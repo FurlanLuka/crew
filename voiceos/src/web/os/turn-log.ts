@@ -35,6 +35,8 @@ interface TurnDraft {
 	// The screen when its words began: the record says where they were said.
 	pane: string | null;
 	sawDictation: boolean;
+	// Other words were heard before it was over: what ran and what was picked may not be theirs.
+	isMixed: boolean;
 	isDictating: boolean;
 	hasSpoken: boolean;
 	tools: string[];
@@ -114,6 +116,7 @@ const outcomeOf = (draft: TurnDraft, pick: string | null, code: string | null): 
 // Its words were for a session, whether they went or not. Heard and never settled (still on their way,
 // or nothing could read them), they may have been.
 const isMessage = (draft: TurnDraft, pick: string | null): boolean =>
+	draft.isMixed ||
 	draft.tools.includes(SEND_TOOL) ||
 	pick?.endsWith(`.${SEND_ACTION}`) === true ||
 	(!pick &&
@@ -148,6 +151,7 @@ const startDraft = (state: TurnLogState, turn: TurnCaption, screen: TurnScreen, 
 		reply: turn.reply,
 		pane: before.pane,
 		sawDictation: before.isDictating || screen.isDictating,
+		isMixed: false,
 		isDictating: screen.isDictating,
 		hasSpoken: turn.phase === 'speaking',
 		tools,
@@ -244,6 +248,7 @@ export const foldTurn = (
 				...draft,
 				heard: turn.heard || draft.heard,
 				via: turn.via,
+				isMixed: draft.isMixed || (heard !== '' && heard !== draft.heard.trim()),
 				call: turn.call || draft.call,
 				reply: turn.reply || draft.reply,
 				sawDictation: draft.sawDictation || screen.isDictating,

@@ -146,6 +146,11 @@ describe('words on their own', () => {
 		['Yes, push it.', true],
 		['no', true],
 		['Go ahead', true],
+		['Push.', true],
+		['do that', true],
+		['Uh, don’t', true],
+		['go run the tests', false],
+		['do the migration first', false],
 		['yes and then also rewrite the whole cart module', false],
 		['run the tests', false],
 	])('"%s" is a short reply → %p', (text, expected) => {

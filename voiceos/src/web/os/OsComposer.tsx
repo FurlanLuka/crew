@@ -80,7 +80,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const typedAhead = useRef('');
 	// An edit over the dictation's limit, which crew's server never got: it outlives a send said aloud.
 	const unsentEdit = useRef('');
-	// The dictation's text as last shown: a send that starts with it is its own.
+	// The dictation's text as last shown: a send that holds it is its own.
 	const dictated = useRef('');
 	// Whether the send action got the dictation's words to the session, by Send or by voice.
 	const isSentHere = useRef(false);
@@ -143,7 +143,9 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		() =>
 			onSent((sentRef, words) => {
 				// Words said straight to the session are not the dictation's
-				if (sentRef === ref && words.trim().startsWith(dictated.current.trim())) {
+				const own = [dictated.current.trim(), typedAhead.current].filter(Boolean);
+
+				if (sentRef === ref && own.some((each) => words.includes(each))) {
 					isSentHere.current = true;
 					setEnded(null);
 				}

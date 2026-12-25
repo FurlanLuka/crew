@@ -105,14 +105,26 @@ const OPENER =
 export const isMessageOpener = (text: string): boolean => OPENER.test(plainOf(text));
 
 const REPLY =
-	/^(?:yes|yeah|yep|yup|no|nope|sure|ok|okay|approved?|wait|don't|go ahead|go for it|do it|push it)\b/;
+	/^(?:(?:yes|yeah|yep|yup|no|nope|sure|ok|okay|approved?|wait|don't)\b|(?:go|push|do)(?: (?:ahead|on|for|it|them|that|so|now|please))*$)/;
 const MAX_REPLY_WORDS = 6;
 
-/** A short yes or no, a sound before it aside: right after news that asks something, it answers the news. */
-export const isShortReply = (text: string): boolean => {
+/** The words, sounds before them aside. */
+const saidOf = (text: string): string => {
 	const words = plainOf(text).split(' ');
 	const start = words.findIndex((word) => !SOUNDS.has(word));
-	const said = start < 0 ? [] : words.slice(start);
 
-	return said.length <= MAX_REPLY_WORDS && REPLY.test(said.join(' '));
+	return start < 0 ? '' : words.slice(start).join(' ');
 };
+
+/** A short yes or no: right after news that asks something, it answers the news. */
+export const isShortReply = (text: string): boolean => {
+	const said = saidOf(text);
+
+	return said.split(' ').length <= MAX_REPLY_WORDS && REPLY.test(said);
+};
+
+/** "No", or "no, send it here": the words asked about were for the pane on screen. */
+export const isSendHere = (text: string): boolean =>
+	/^(?:no|nope|nah)(?: (?:just )?(?:send|say) (?:it|that|them))?(?: (?:to )?(?:here|this one))?(?: please)?$/.test(
+		saidOf(text),
+	);

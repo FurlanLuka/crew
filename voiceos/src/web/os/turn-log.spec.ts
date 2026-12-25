@@ -205,6 +205,18 @@ describe('the turn log', () => {
 		expect(record).not.toHaveProperty('heard');
 	});
 
+	it('other words heard while the first still ran → lengths only: the pick may not be theirs', () => {
+		const [record] = run([
+			{ turn: { phase: 'thinking', heard: 'open signals' } },
+			{ tool: 'session' },
+			{ turn: { phase: 'thinking', heard: 'the cart totals are wrong' } },
+			{ turn: { phase: 'speaking', reply: 'Here.', call: 'root.signals 0.97 · jev 140ms' } },
+			{ quiet: 60_000 },
+		]);
+
+		expect(record).not.toHaveProperty('heard');
+	});
+
 	it('"dictation" opening a dictation → its length only, never the words', () => {
 		const records = run([
 			{ turn: { phase: 'thinking', heard: 'Dictation, run the tests.' } },
