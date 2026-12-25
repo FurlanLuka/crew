@@ -59,10 +59,15 @@ export const actionParamSchema = z.discriminatedUnion('type', [
 		/** Copied word for word from what the person said or typed, never reworded */
 		verbatim: z.boolean().optional(),
 		/**
-		 * A verbatim text that is dictated: its start word ("input") opens the field, everything said goes into
+		 * A verbatim text that is dictated: its start word opens the field, everything said goes into
 		 * it, across pauses, until its send word. `true` takes the default words. Only read when `verbatim` is set
 		 */
 		dictate: z.union([z.boolean(), dictateWordsSchema]).optional(),
+		/**
+		 * Speech that is no other request fills this text whole and runs the action: the person is talking to
+		 * what the pane shows. Only read when `verbatim` is set
+		 */
+		direct: z.boolean().optional(),
 	}),
 	z.object({
 		type: z.literal('number'),
@@ -151,6 +156,24 @@ export const dictationOf = (
 export const dictatedParamOf = (action: ActionSpec): string | null =>
 	dictationOf(action)?.field ?? null;
 
+/**
+ * The param speech goes to when it is no other request, when the action takes any. An action that asks first
+ * never does: a sentence nobody meant as a command would leave a question open.
+ */
+export const directParamOf = (action: ActionSpec): string | null => {
+	if (action.confirm) {
+		return null;
+	}
+
+	const field = unboundVerbatimOf(action).find((name) => {
+		const param = action.params[name];
+
+		return param?.type === 'text' && param.direct === true;
+	});
+
+	return field ?? null;
+};
+
 /** `label` is what a request is matched against ("Kofi Mensah (row 3)"); `spoken` is how a confirmation names it ("Kofi Mensah"). */
 export const entitySchema = z.object({
 	id: z.string(),
@@ -187,6 +210,10 @@ export type PaneSize = z.infer<typeof paneSizeSchema>;
 /** A pane's text keeps its newest part up to here: a long transcript's last few pages */
 export const MAX_PANE_TEXT = 16000;
 
+/** What the voice is told of a pane beyond its context: a few short lines, never a transcript */
+export const MAX_OBSERVED_LINES = 8;
+export const MAX_OBSERVED_CHARS = 400;
+
 /** What a view tool tells the server; the full data stays in the browser, cached under the result id. */
 export const paneResultSchema = z.object({
 	title: z.string(),
@@ -206,6 +233,12 @@ export const paneResultSchema = z.object({
 	 * the pane, never to choose an action
 	 */
 	text: z.string().max(MAX_PANE_TEXT).optional(),
+	/**
+	 * What lately went on in the pane, newest last, for the voice to talk about it. Other people's words can be
+	 * in it, so the models that choose an action or fill its values never read it (they read `context`, and
+	 * `text` when asked about the pane)
+	 */
+	observed: z.array(z.string().max(MAX_OBSERVED_CHARS)).max(MAX_OBSERVED_LINES).optional(),
 });
 export type PaneResult = z.infer<typeof paneResultSchema>;
 
@@ -463,6 +496,8 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
 		/** The error is a key's: the page links to where it is set */
 		isKeyProblem: z.boolean().optional(),
 	}),
+	/** Words that were to run an action and did not: its bound args name what they were for, so the page keeps them */
+	z.object({ type: z.literal('unsent'), args: argsSchema, text: z.string() }),
 	z.object({ type: z.literal('voice_audio'), messageIndex: z.number(), audio: z.string() }),
 	z.object({ type: z.literal('voice_cancel'), messageIndex: z.number() }),
 	z.object({ type: z.literal('voice_end'), messageIndex: z.number() }),

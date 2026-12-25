@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { ApiOsConfig } from '../../api/schema.js';
 import type { OsClient } from './client.js';
+import { keepWords } from './composer.js';
 import { LoadingCard } from './LoadingCard.js';
 import type { Screen } from './nav.js';
 import { rootsFor, TOOLS } from './tools/registry.js';
@@ -45,6 +46,11 @@ const useWorkspaceFor = (client: OsClient, start: Screen): Workspace<OsClient> |
 			roots: rootsFor(opening),
 			api: client,
 			onToolRun: noteToolRun,
+			onUnsent: ({ args, text }) => {
+				if (typeof args['ref'] === 'string') {
+					keepWords(args['ref'], text);
+				}
+			},
 		});
 
 		made = {

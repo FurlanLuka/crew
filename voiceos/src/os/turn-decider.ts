@@ -22,8 +22,24 @@ import {
 	resetPageOnChange,
 	shortLabel,
 } from './rules/decide.js';
+import {
+	type DirectTarget,
+	directTargetOf,
+	isDirectWords,
+	isMessageOpener,
+	isOnlySounds,
+	isShortReply,
+} from './rules/direct.js';
 import { wordsOf } from './session/dictation.js';
-import { askToSettle, done, type Outcome, refused, SPOKEN, SUPERSEDED } from './session/outcome.js';
+import {
+	askToSettle,
+	CAPTURED,
+	done,
+	type Outcome,
+	refused,
+	SPOKEN,
+	SUPERSEDED,
+} from './session/outcome.js';
 import type { WorkspaceSession } from './session/session.js';
 
 const log = createLogger('os');
@@ -101,6 +117,8 @@ export interface ChosenRun {
 	/** Words said with a request that opens a dictation */
 	dictated?: string;
 	confidence: number;
+	/** The words are for the pane this action belongs to: they are sent whole, and never lost to newer ones */
+	isMessage?: true;
 }
 
 export type Decided =
@@ -194,6 +212,8 @@ export class TurnDecider {
 		}
 
 		const candidates = offer ? candidatesOf({ ...base, offer: offer.label }) : plain;
+		// Whom the words were said to: a screen that changes while Jev reads them does not redirect them
+		const target = forced ? null : directTargetOf(candidates, session.state);
 		const jevStart = this.options.now();
 		const answers = await this.askJev(
 			text,
@@ -207,8 +227,30 @@ export class TurnDecider {
 				? { choice: forced, confidence: 1, probabilities: { [forced]: 1 } }
 				: answers.action;
 
+		const spokenTo =
+			action && target
+				? this.speakTo(target, {
+						...request,
+						action,
+						jevMs,
+						candidates,
+						held: null,
+						lastAsk,
+						offer,
+					})
+				: null;
+
+		// Before newer words count: a message is not replaced by the one after it
+		if (spokenTo?.kind === 'run' && spokenTo.isMessage) {
+			return spokenTo;
+		}
+
 		if (!isLatest()) {
 			return outcomeOnly(SUPERSEDED);
+		}
+
+		if (spokenTo) {
+			return spokenTo;
 		}
 
 		if (!action) {
@@ -249,6 +291,74 @@ export class TurnDecider {
 		};
 
 		return decision.status === 'ask' ? this.ask(decision, turn) : this.choose(decision, turn);
+	}
+
+	/** Words for the pane on screen that takes them, instead of a request; null when they are a request. */
+	private speakTo(target: DirectTarget, turn: AnsweredTurn): Decided | null {
+		const { session, confMin } = this.options;
+		const { text, source, turnId, basis, action, candidates, lastAsk } = turn;
+		const isLong = wordsOf(text).length >= LONG_UTTERANCE_WORDS;
+
+		if (
+			(source !== 'transcript' && source !== 'model_request') ||
+			!isDirectWords({ action, candidates, target, confMin, isLong })
+		) {
+			return null;
+		}
+
+		// The voice model's wording is never sent for the person: their own words get their try, and still
+		// answer what stands
+		if (source === 'model_request') {
+			this.asked = lastAsk;
+
+			return outcomeOnly(SUPERSEDED);
+		}
+
+		// A few words after a question are its answer, however unclear
+		if (lastAsk && !isLong) {
+			return null;
+		}
+
+		if (basis !== 'early') {
+			this.heldWords = null;
+		}
+
+		if (isOnlySounds(text)) {
+			return outcomeOnly(CAPTURED);
+		}
+
+		const call = callOf(target.key, turn);
+		const run = {
+			kind: 'run' as const,
+			candidate: target,
+			args: target.action.args,
+			call,
+			confidence: action.confidence,
+		};
+
+		if (isMessageOpener(text)) {
+			return { ...run, dictated: '' };
+		}
+
+		const news = session.askedElsewhere;
+		const opening = news && candidates.find((c) => c.kind === 'action' && c.action.id === news.id);
+
+		if (opening && isShortReply(text)) {
+			if (basis === 'early') {
+				return outcomeOnly(SUPERSEDED, call);
+			}
+
+			log.info('short reply after news from elsewhere: asked', { turnId });
+			this.asked = {
+				question: SPOKEN.replyElsewhere,
+				offer: { key: opening.key, label: shortLabel(opening), text, source },
+				first: null,
+			};
+
+			return outcomeOnly(askToSettle('AMBIGUOUS_ACTION', SPOKEN.replyElsewhere), call);
+		}
+
+		return { ...run, isMessage: true };
 	}
 
 	private askJev(text: string, candidates: Candidate[], asked: string | null): Promise<JevAnswers> {

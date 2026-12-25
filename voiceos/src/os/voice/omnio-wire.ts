@@ -10,6 +10,8 @@ export const STATE_LIMIT = 3900;
 export const TOOL_SCREEN_LIMIT = 2500;
 /** Lists in a pane's context keep this many items once the screen is too long */
 const TRIMMED_LIST = 4;
+/** What lately went on in a pane keeps this many lines then, the newest */
+const TRIMMED_OBSERVED = 2;
 const TITLE_CHARS = 60;
 
 const text = z.string().catch('');
@@ -101,12 +103,20 @@ const trimLists = (value: unknown): unknown =>
 const short = (title: string): string =>
 	title.length > TITLE_CHARS ? `${title.slice(0, TITLE_CHARS - 1)}…` : title;
 
+const withNewestObserved = (screen: Screen): Screen => ({
+	...screen,
+	centre: screen.centre.map((pane) =>
+		pane.observed ? { ...pane, observed: pane.observed.slice(-TRIMMED_OBSERVED) } : pane,
+	),
+});
+
 /**
- * The screen as JSON under `limit` characters, always valid JSON. Tries, in order: all of it; long lists
- * trimmed; only pane titles (which pane is active, the orbit, the waiting confirmation); shortened titles
- * without the orbit; and finally just a marker that it was too long.
+ * The screen as JSON under `limit` characters, always valid JSON. Tries, in order: all of it; only the newest
+ * observed lines; long lists trimmed too; only pane titles (which pane is active, the orbit, the waiting
+ * confirmation); shortened titles without the orbit; and finally just a marker that it was too long.
  */
 export const compactScreen = (screen: Screen, limit = STATE_LIMIT): string => {
+	const recent = withNewestObserved(screen);
 	const titles = {
 		truncated: true,
 		centre: screen.centre.map(({ pane, active, stale }) => ({
@@ -119,7 +129,8 @@ export const compactScreen = (screen: Screen, limit = STATE_LIMIT): string => {
 	};
 	const ladder: unknown[] = [
 		screen,
-		trimLists(screen),
+		recent,
+		trimLists(recent),
 		titles,
 		{
 			truncated: true,

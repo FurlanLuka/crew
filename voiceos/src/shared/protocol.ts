@@ -11,7 +11,8 @@ export type StreamItem = {
 	at: number;
 } & ( // from: another session's label, when its words came from that session (a tell), not the developer.
 	| { kind: 'user'; text: string; isApproval?: true; attachments?: Attachment[]; from?: string }
-	| { kind: 'text'; text: string }
+	// spoken: the line the session wrote to be said aloud, when the message opened with one.
+	| { kind: 'text'; text: string; spoken?: string }
 	// toolUseId: the call's own id, so the row of an Agent call can open its sub-agent's transcript.
 	| { kind: 'tool'; name: string; summary: string; toolUseId?: string }
 	| { kind: 'tool_result'; ok: boolean; summary: string }

@@ -59,10 +59,14 @@ const RATE_LIMITED_TOAST = 'rate-limited';
 /** Long enough to read, and to say "open it" while it is still there; urgent ones stay longer */
 const ANNOUNCE_MS: Record<AnnouncePriority, number> = { urgent: 12_000, normal: 8000, low: 6000 };
 
+export type Unsent = Pick<Extract<ServerMessage, { type: 'unsent' }>, 'args' | 'text'>;
+
 export interface SessionClientOptions<Api> {
 	runtime: ToolRuntime<Api>;
 	/** Where crew's server is; the page's own origin unless a spec says otherwise */
 	origin?: string;
+	/** Words said to a pane that its action did not take, with that action's own args: the page keeps them */
+	onUnsent?: (unsent: Unsent) => void;
 	/** Whether the person is looking at this page now */
 	isLookedAt?: () => boolean;
 	/** How backoff waits; tests pass one that resolves at once */
@@ -98,15 +102,18 @@ export class SessionClient<Api> {
 	/** How many "off"s the server still owes for ones asked here: any other means voice ended by itself */
 	private offsAwaited = 0;
 	private readonly isLookedAt: () => boolean;
+	private readonly onUnsent: (unsent: Unsent) => void;
 
 	constructor({
 		runtime,
 		origin,
+		onUnsent = () => undefined,
 		isLookedAt = isPageVisible,
 		wait = realWait,
 	}: SessionClientOptions<Api>) {
 		this.runtime = runtime;
 		this.isLookedAt = isLookedAt;
+		this.onUnsent = onUnsent;
 		this.wait = wait;
 		this.voice = new VoiceLine({
 			sendAudio: (pcm) => this.line.sendAudio(pcm),
@@ -300,6 +307,10 @@ export class SessionClient<Api> {
 					() => this.dismissToast(announceToastId(message.id)),
 					ANNOUNCE_MS[message.priority],
 				);
+
+				return;
+			case 'unsent':
+				this.onUnsent(message);
 
 				return;
 			case 'voice_status':

@@ -2,8 +2,10 @@ import { createLogger } from '../../log.js';
 import type { ServerMessage } from '../../shared/os-protocol.js';
 import { type Clock, SYSTEM_CLOCK } from '../clock.js';
 import type { Observer, TurnOutcome } from '../observer.js';
+import { VOICE_OS_ASSISTANT } from '../providers/assistant.js';
 import { isUnspoken, type Outcome, refused, SPOKEN } from '../session/outcome.js';
 import type { WorkspaceSession } from '../session/session.js';
+import type { WordSlot } from '../word-order.js';
 import { isSameRequest } from './early-turn.js';
 import { EarlyTurns } from './early-turns.js';
 import { EMPTY_HEARING, finishHearing, foldHearing, type Hearing } from './hearing.js';
@@ -53,6 +55,14 @@ export interface OmnioRelayOptions {
 }
 
 type VoiceState = Omit<Extract<ServerMessage, { type: 'voice_status' }>, 'type'>;
+
+/** Final words that wait for an early turn: what they were, their place in the order, whom they were said to. */
+interface ClaimedWords {
+	text: string;
+	slot: WordSlot;
+	paneId: string | null;
+}
+
 type Position = { messageIndex: number; playedS: number; done: boolean };
 
 /** One session's voice: audio in and out, the `workspace` tool, and the screen as Omnio reads it. */
@@ -78,6 +88,15 @@ export class OmnioRelay {
 	/** The last message Omnio finished hearing: a hearing that only repeats it is not new speech */
 	private finishedWords = '';
 	private lastHeard = '';
+	/** The turn of the last words heard: only its delivery may quieten what Omnio says next */
+	private heardTurn = '';
+	/** Quiet because the last words went to a pane, until something else is said */
+	private isQuietAfterDelivery = false;
+	private readonly claimed = new Map<string, ClaimedWords>();
+	/** Words whose tool call was answered with nothing before they ran: a refusal of theirs has to be told */
+	private untold: string | null = null;
+	/** Such a call ended before its words landed: they are the next ones */
+	private isUntoldNext = false;
 	/** What Jev picked for the last voice turn, for the captions that follow it */
 	private lastCall = '';
 	/** What the page was last told of voice; it is told again when it comes back */
@@ -91,7 +110,12 @@ export class OmnioRelay {
 		this.line = new VoiceLine({
 			transport: transport ?? OMNIO,
 			readKey,
-			bodyOf: () => omnioCreateBodyOf({ screen: session.screen(), sessionId: session.id }),
+			bodyOf: () =>
+				omnioCreateBodyOf({
+					screen: session.observedScreen(),
+					sessionId: session.id,
+					assistant: VOICE_OS_ASSISTANT,
+				}),
 			onConnecting: () => {
 				this.publishedScreen = null;
 				this.status('connecting');
@@ -214,6 +238,7 @@ export class OmnioRelay {
 		// A refused click changed nothing: keep the repeat cache, so a held request's retry never runs twice
 		if (done) {
 			this.apply({ type: 'event_sent' });
+			this.runClaimedLate();
 			// The click took over the screen: calls that waited for an early turn get a superseded answer
 			this.turns.dropClaims();
 		}
@@ -230,7 +255,7 @@ export class OmnioRelay {
 
 	/** The screen as Omnio reads it; one identical to the last sent is skipped. */
 	publishState(): void {
-		const content = compactScreen(this.session.screen());
+		const content = compactScreen(this.session.observedScreen());
 
 		if (!this.isOn || this.publishedScreen === content) {
 			return;
@@ -345,6 +370,11 @@ export class OmnioRelay {
 			return;
 		}
 
+		// New words: what is said about them is to be heard, and they may run early
+		if (this.isQuietAfterDelivery && heard.trim()) {
+			this.setMuted(false);
+		}
+
 		this.early.arm(heard);
 		this.caption('listening', { heard });
 	}
@@ -360,15 +390,19 @@ export class OmnioRelay {
 		this.early.finishUtterance();
 		this.note({ type: 'heard', text: '' });
 		this.note({ type: 'reply_due' });
+		this.heardTurn = this.session.newId('t');
+		this.untold = this.isUntoldNext ? this.heardTurn : null;
+		this.isUntoldNext = false;
 		this.apply({
 			type: 'user_message',
 			text,
-			turnId: this.session.newId('t'),
+			turnId: this.heardTurn,
 			isDictated: this.session.isDictating || this.session.opensDictation(text),
 		});
 	}
 
 	private setMuted(isMuted: boolean): void {
+		this.isQuietAfterDelivery = false;
 		this.gate.set(isMuted, this.quiet.speakingIndex);
 	}
 
@@ -420,7 +454,13 @@ export class OmnioRelay {
 				void this.runTurn({
 					turnId,
 					text,
-					turn: this.observer.say({ text, source, turnId, pauses }),
+					turn: this.observer.say({
+						text,
+						source,
+						turnId,
+						pauses,
+						slot: this.takeClaimed(turnId)?.slot,
+					}),
 					isHeard: source === 'transcript',
 				});
 
@@ -429,6 +469,7 @@ export class OmnioRelay {
 			case 'run_kept': {
 				const { turnId, earlyTurnId, text } = effect;
 				const kept = this.observer.takeKept(earlyTurnId);
+				const slot = this.takeClaimed(turnId)?.slot;
 
 				this.caption('thinking', { heard: text });
 				void this.runTurn({
@@ -436,8 +477,8 @@ export class OmnioRelay {
 					text,
 					// Lost to a reconnect or a stop in between: decided afresh
 					turn: kept
-						? this.observer.sayKept(kept, text, turnId)
-						: this.observer.say({ text, source: 'transcript', turnId }),
+						? this.observer.sayKept(kept, text, turnId, slot)
+						: this.observer.say({ text, source: 'transcript', turnId, slot }),
 					isHeard: true,
 				});
 
@@ -445,15 +486,24 @@ export class OmnioRelay {
 			}
 			case 'claim':
 				this.turns.claim(effect.turnId);
+				// Claimed as they are heard: the words just finished are the ones that wait
+				this.claimed.set(effect.turnId, {
+					text: this.finishedWords,
+					slot: this.observer.reserveSlot(),
+					paneId: this.session.messagePaneId,
+				});
 
 				return;
 			case 'drop_claim':
 				this.observer.takeKept(effect.earlyTurnId);
 				this.turns.dropClaim(effect.turnId);
+				this.runLate(effect.turnId);
 
 				return;
 			case 'resolve_with_early': {
 				const outcome = this.turns.finishedAs(effect.earlyTurnId);
+
+				this.takeClaimed(effect.turnId)?.slot.release();
 
 				if (outcome) {
 					this.turns.settle(effect.turnId, outcome);
@@ -466,6 +516,10 @@ export class OmnioRelay {
 
 				return;
 			case 'answer_call':
+				if (this.untold === effect.turnId) {
+					this.untold = null;
+				}
+
 				this.early.answeredByCall(effect.turnId);
 				void this.answer(effect.callId, effect.turnId);
 
@@ -473,6 +527,38 @@ export class OmnioRelay {
 			// Omnio asking again after a hold ran out waits for the same turn; it never runs it twice
 			case 'answer_cached':
 				void this.answer(effect.callId, effect.turnId);
+		}
+	}
+
+	private takeClaimed(turnId: string): ClaimedWords | null {
+		const words = this.claimed.get(turnId) ?? null;
+
+		this.claimed.delete(turnId);
+
+		return words;
+	}
+
+	/** Words that lost their turn to newer ones: a message among them is still sent, on its own. */
+	private runLate(turnId: string): void {
+		const words = this.takeClaimed(turnId);
+
+		if (!words) {
+			return;
+		}
+
+		// Said to another pane than the one that would get them now
+		if (!words.paneId || words.paneId !== this.session.messagePaneId) {
+			words.slot.release();
+
+			return;
+		}
+
+		void this.observer.sayLate(words.text, turnId, words.slot);
+	}
+
+	private runClaimedLate(): void {
+		for (const turnId of [...this.claimed.keys()]) {
+			this.runLate(turnId);
 		}
 	}
 
@@ -489,6 +575,7 @@ export class OmnioRelay {
 		isHeard: boolean;
 	}): Promise<void> {
 		this.turns.track(turnId, turn);
+		const heardAtStart = this.heardTurn;
 		const outcome = await turn;
 
 		if (isHeard) {
@@ -498,6 +585,30 @@ export class OmnioRelay {
 			// text are not
 			if (!isUnspoken(outcome)) {
 				this.setMuted(false);
+			}
+
+			// Newer words may already have their answer coming: that one is to be heard
+			if (outcome.status === 'delivered' && turnId === this.heardTurn) {
+				this.setMuted(true);
+				this.isQuietAfterDelivery = true;
+			}
+		}
+
+		if (this.untold === turnId) {
+			this.untold = null;
+
+			if (!isUnspoken(outcome)) {
+				this.tellDone(text, outcome);
+			}
+		}
+
+		// A call in Omnio's own wording did nothing, and said so: no other answer is coming for the words
+		// it was about
+		if (!isHeard && outcome.status === 'superseded' && this.session.messagePaneId) {
+			if (this.heardTurn === heardAtStart) {
+				this.isUntoldNext = this.relay.early?.isCall === true;
+			} else {
+				this.untold = this.heardTurn;
 			}
 		}
 
@@ -522,6 +633,9 @@ export class OmnioRelay {
 
 	private resetEarly(): void {
 		this.turns.dropClaims();
+		this.runClaimedLate();
+		this.untold = null;
+		this.isUntoldNext = false;
 		this.relay = EMPTY_RELAY;
 		this.early.reset();
 	}
@@ -551,7 +665,7 @@ export class OmnioRelay {
 			// Nothing is said back to a piece of dictation. A captured answer from the cache after the dictation
 			// ended (a command ended it) mutes nothing
 			this.setMuted(this.session.isDictating);
-		} else {
+		} else if (outcome.status !== 'delivered') {
 			if (outcome.status !== 'superseded') {
 				this.setMuted(false);
 			}
@@ -562,7 +676,7 @@ export class OmnioRelay {
 		this.line.sendJson({
 			type: 'tool_result',
 			call_id: callId,
-			result: toToolResult(outcome, this.session.screen(), texts),
+			result: toToolResult(outcome, this.session.observedScreen(), texts),
 		});
 	}
 }

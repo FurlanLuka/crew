@@ -3,7 +3,9 @@
 // did, where the server's own log names steps and never words. Pure: the
 // turn frames, the screen and the tools that ran come in, the record goes out (use-turn-log.ts sends it).
 //
-// A dictation's words are the developer's message: a turn that touched one keeps only their length.
+// A dictation's words are the developer's message, and so are words said straight to a session: a turn
+// that touched either keeps only their length.
+import { SEND_ACTION } from './composer.js';
 import type { TurnCaption } from './workspace/session-client.js';
 
 export interface TurnScreen {
@@ -109,12 +111,18 @@ const outcomeOf = (draft: TurnDraft, pick: string | null, code: string | null): 
 	return draft.via === 'click' ? 'clicked' : 'nothing';
 };
 
+const SEND_TOOL = 'send-words';
+
+// Its words were for a session, whether they went or not.
+const isMessage = (draft: TurnDraft, pick: string | null): boolean =>
+	draft.tools.includes(SEND_TOOL) || pick?.endsWith(`.${SEND_ACTION}`) === true;
+
 export const toTurnRecord = (draft: TurnDraft): TurnRecord => {
 	const { pick, confidence, code } = parseCall(draft.call);
 	const heard = draft.heard.trim();
 
 	return {
-		...(draft.sawDictation ? { heardLength: heard.length } : { heard }),
+		...(draft.sawDictation || isMessage(draft, pick) ? { heardLength: heard.length } : { heard }),
 		via: draft.via,
 		outcome: outcomeOf(draft, pick, code),
 		pick,

@@ -129,7 +129,15 @@ describe('convertHistoryToStream', () => {
 				ref: 'store-front/main',
 				now: 0,
 			}),
-		).toEqual([{ id: 'h:a9:0', at, kind: 'text', text: 'Tests pass.\n\nAll 96.' }]));
+		).toEqual([
+			{
+				id: 'h:a9:0',
+				at,
+				kind: 'text',
+				text: 'Tests pass.\n\nAll 96.',
+				spoken: 'Tests pass.',
+			},
+		]));
 
 	it("a task's hand-over → its From card again, crew's lines kept, the note left out", () =>
 		expect(

@@ -2,7 +2,8 @@
 // the page's own mode, model and context chips and its files, dictation and send. Typed words go
 // straight to the session as a chat API action; files go up through the page's /api/attach. The mic
 // opens the session's dictation of the pane's send action, and with voice on so does its start word
-// "input" said alone or leading (nothing else does): while it runs the box is its field, the session
+// "dictation" said alone or leading. Said without it, words that are no other request go straight to
+// the session (rules/direct.ts); any that could not go are put in this box. While a dictation runs the box is its field, the session
 // server holds the text, everything said is text, and "send", "cancel" and "undo that" said alone or
 // last after a pause are its commands.
 import { useDictation, useSessionClient, useWorkspace } from './workspace/use-workspace.js';
@@ -19,12 +20,16 @@ import type { Dispatch } from '../types.js';
 import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
 import { sendRequest } from './adapt.js';
 import {
+	drafts,
 	isDictatingHere,
 	liveWordsOf,
+	onKept,
 	onSent,
 	placeholderOf,
 	SEND_ACTION,
 	takenAfter,
+	takesSpeech,
+	withWords,
 } from './composer.js';
 import { useOsActions, usePane } from './os-context.js';
 import { useOsClient } from './use-os.js';
@@ -42,9 +47,6 @@ interface OsComposerProps {
 	title: string;
 	dispatch: Dispatch;
 }
-
-// Typed words per session, kept while the tab is open: going to another card and back keeps them.
-const drafts = new Map<string, string>();
 
 export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const client = useOsClient();
@@ -117,7 +119,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		if (unsentEdit.current) {
 			const edit = unsentEdit.current;
 
-			setText((current) => (current.trim() ? `${current.trimEnd()}\n${edit}` : edit));
+			setText((current) => withWords(current, edit));
 			unsentEdit.current = '';
 			typedAhead.current = '';
 
@@ -144,6 +146,9 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 			}),
 		[ref],
 	);
+
+	// Said to this session and not taken: here to send again, never into a dictation.
+	useEffect(() => onKept(ref, (words) => setText((current) => withWords(current, words))), [ref]);
 
 	// Ended with no word from the send action: unless it comes soon, the typed words come back.
 	useEffect(() => {
@@ -342,6 +347,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 							isDictating,
 							canDictate: isOnline,
 							isListening: voice.status === 'on',
+							isDirect: takesSpeech(session),
 						})}
 						onChange={(event) =>
 							dictation ? dictation.edit(event.target.value) : setText(event.target.value)

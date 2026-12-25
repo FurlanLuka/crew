@@ -187,16 +187,31 @@ describe('the turn log', () => {
 		});
 	});
 
-	it('"input" opening a dictation → its length only, never the words', () => {
+	it.each([
+		['sent', { tool: 'send-words' }],
+		['refused before it ran', { turn: { phase: 'speaking' as const, reply: 'Not sent.' } }],
+	])('words said straight to a session, %s → their length only', (_name, step) => {
+		const [record] = run([
+			{ turn: { phase: 'thinking', heard: 'the cart totals are wrong' } },
+			step,
+			{ turn: { phase: 'thinking', heard: '', call: 'p1.send 0.97 · jev 140ms' } },
+			{ quiet: 60_000 },
+		]);
+
+		expect(record).toMatchObject({ heardLength: 25, pick: 'p1.send' });
+		expect(record).not.toHaveProperty('heard');
+	});
+
+	it('"dictation" opening a dictation → its length only, never the words', () => {
 		const records = run([
-			{ turn: { phase: 'thinking', heard: 'Input, run the tests.' } },
+			{ turn: { phase: 'thinking', heard: 'Dictation, run the tests.' } },
 			{ screen: DICTATING },
 			{ turn: { phase: 'idle' }, screen: DICTATING },
 		]);
 
 		expect(records).toEqual([
 			{
-				heardLength: 21,
+				heardLength: 25,
 				via: 'transcript',
 				outcome: 'dictate',
 				pick: null,

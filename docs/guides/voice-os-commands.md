@@ -116,7 +116,9 @@ was picked and how sure it was (a dictated message only by its length).
 | "close task 4", "close the checkout retry task" | Opens the Close tasks card, which asks first: "Close task #4 Checkout retry? Its copy goes to the trash; its branch is kept if unmerged." "yes" closes it, "no" keeps it. |
 | "close all handed-over tasks", "close the done ones", "close all tasks older than yesterday", "delete tasks older than a week", "close them all" | The same card, for every open task the words match in the workstream on screen: by status (handed over, done, not started, needs you, working, all open) and age (made before "yesterday", "a week", "3 days", a date). It asks with the count and the numbers, "Close 5 tasks (#2, #4, #7, #9, #11)?", and "yes" closes each one in turn, then says how many closed and which were refused and why. |
 | "close all done tasks in store-front", "close all handed-over tasks everywhere" | The same, in the workstream you name or in every workstream. |
-| "input" | Starts a message in the session's box (see below). |
+| "dictation", "command dictation" | Starts a message in the session's box (see below). |
+| "what is it doing?", "what did it say?" | Answered aloud from the session's state and its last spoken lines. |
+| Anything else, with a session or task on screen | Goes to that session word for word, as you finish the sentence. |
 
 Delete and close are the same thing for a task: crew keeps no hard delete. Closing trashes the task's
 copy of the repos and deletes its branch only when it is merged, so unmerged work stays reachable.
@@ -129,18 +131,16 @@ the confirmations stay voice-able.
 
 The buttons are named the way you would ask for them, "Show the dev servers", "Show the tasks",
 "Stop the session", "Allow the command", "Approve the plan", and none of them carries a session's,
-a task's or a server's name. Since a message starts only with "input", a short request in your own
-words runs the card it names directly; a long sentence about the dev server or a task is no message
-either, so the tab asks "did you mean" or, when it names a card outright, opens that card beside the
-session, never anything that changes a session.
+a task's or a server's name. A request the tab is sure of runs; words it is not sure of go to the
+session on screen. With no session on screen, or while it waits on you, the tab asks "did you mean"
+instead.
 
-**Dictation.** Say "input", or tap the mic in the box, to start a message. "Input" alone opens an
-empty box; "input, run the cart tests" opens it with "run the cart tests" ("input" itself stays out
-of it). Nothing else starts a message, so whatever you say without "input" is a request. Once it is
-open, everything you say lands in the box word for word, across pauses, and no action is picked
-from it, commands included, until you say "send". While voice is on the box says so: "Say “input”
-to start a message · “send” to send". Three phrases, each said on its own or at the end of a
-sentence after a pause, end or change it:
+**Dictation.** To write a message before it goes, say "dictation" or tap the mic in the box. Alone it
+opens an empty box; "dictation, run the cart tests" opens it with "run the cart tests" (the word
+itself stays out of it). "Send a message" opens the empty box too. Once it is open, everything you say
+lands in the box word for word, across pauses, and no action is picked from it, commands included,
+until you say "send". Three phrases, each said on its own or at the end of a sentence after a pause,
+end or change it:
 
 | Say | What happens |
 | --- | --- |

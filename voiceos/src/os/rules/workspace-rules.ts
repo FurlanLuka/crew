@@ -11,6 +11,14 @@ import {
 
 export const centreOf = (state: WorkspaceState): Pane[] => state.groups[0]?.panes ?? [];
 
+/** The panes in the centre, the active one first. */
+export const activeFirst = (state: WorkspaceState): Pane[] => {
+	const centre = centreOf(state);
+	const isActive = (pane: Pane): boolean => pane.id === state.active;
+
+	return [...centre.filter(isActive), ...centre.filter((p) => !isActive(p))];
+};
+
 export const findPane = (state: WorkspaceState, paneId: string): Pane | undefined =>
 	state.groups.flatMap((g) => g.panes).find((p) => p.id === paneId);
 

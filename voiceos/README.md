@@ -13,8 +13,9 @@ left. Back brings the newest of them back; ⌘Z and a toast's Undo undo. Every c
 (`src/web/os/tools/`, names in `src/shared/os-tools.ts`): a click and words said take one path, and the browser runs the tool against the chat API (`/api/v1`) and its
 event stream, never the State snapshot or the page's WebSocket; its files go up through the page's
 own `POST /api/attach`. The words typed in a session's box go straight to the session, never
-through the tab's session; the box's mic, or "input" said alone or leading, opens a dictation of the
-session's send action (nothing else opens it, and "send" ends it). Its UI tests run the real
+through the tab's session. Words said that are no request go to the session on screen as the sentence
+ends (`src/os/rules/direct.ts`); the box's mic, or "dictation" said alone or leading, opens a dictation
+of the session's send action instead ("send" ends it). Its UI tests run the real
 sessions with scripted AI providers (`test/support/scripted-os.ts`). crew owns its lifecycle: bare `crew`
 starts it and opens the page, `crew server …` manages it. `crew voice …` is the same command,
 forever. What one machine runs on another (`crew voice _attach`, `voice logs --local`, `voice

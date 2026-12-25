@@ -6,6 +6,8 @@ import {
 	type DictateWords,
 	type Entity,
 	type Json,
+	MAX_OBSERVED_CHARS,
+	MAX_OBSERVED_LINES,
 	MAX_PANE_TEXT,
 	type MutationResult,
 	type PaneSize,
@@ -62,12 +64,18 @@ export interface Description {
 	 * the pane ("what is it doing?"), never to choose an action. Only its last 16,000 characters are kept
 	 */
 	text?: string;
+	/**
+	 * What lately went on in the pane, newest last, so the voice can talk about it: a session's own spoken lines.
+	 * Only the voice reads it, never what chooses an action. The newest 8 lines are kept, 400 characters each
+	 */
+	observed?: string[];
 }
 
 /** The description with every default applied, as the runtime reads it. */
-export type FullDescription = Required<Omit<Description, 'context' | 'text'>> & {
+export type FullDescription = Required<Omit<Description, 'context' | 'text' | 'observed'>> & {
 	context: Json;
 	text?: string;
+	observed?: string[];
 };
 
 /** The newest part of a pane's text, counted as the protocol counts: by code point. */
@@ -76,6 +84,16 @@ const newestOf = (text: string): string => {
 
 	return points.length > MAX_PANE_TEXT ? points.slice(-MAX_PANE_TEXT).join('') : text;
 };
+
+/** The lines the voice gets, each cut to what the protocol takes. */
+const observedOf = (lines: string[]): string[] =>
+	lines
+		.map((line) => line.replace(/\s+/g, ' ').trim())
+		.filter(Boolean)
+		.slice(-MAX_OBSERVED_LINES)
+		.map((line) =>
+			line.length > MAX_OBSERVED_CHARS ? `${line.slice(0, MAX_OBSERVED_CHARS - 1)}…` : line,
+		);
 
 /** A tool with its arguments: what an action runs, a redirect opens or an undo calls. */
 export interface Target extends ToolRef {}
@@ -150,6 +168,7 @@ const callableOf = <F extends Fields>(name: string, fields: F): Callable<F> => {
 const describeWithDefaults = (d: Description): FullDescription => {
 	const spokenTitle = d.spokenTitle ?? `the ${d.title.toLowerCase()}`;
 	const subtitle = d.subtitle ?? '';
+	const observed = observedOf(d.observed ?? []);
 
 	return {
 		title: d.title,
@@ -160,6 +179,7 @@ const describeWithDefaults = (d: Description): FullDescription => {
 		context: toJson(d.context),
 		entities: d.entities ?? [],
 		...(d.text?.trim() ? { text: newestOf(d.text) } : {}),
+		...(observed.length ? { observed } : {}),
 	};
 };
 
@@ -254,16 +274,22 @@ export const param = {
 	 * `dictate`: verbatim text said over several sentences. Its start word (or a click on the action) opens
 	 * the field, everything said goes into it, and its send word runs the action. `true` takes the default
 	 * words; `{ start, send, cancel }` names the app's own (`{ start: 'input', send: 'send' }`), any left out
-	 * default to `input`, `send` and `cancel`
+	 * default to `input`, `send` and `cancel`.
+	 * `direct`: verbatim text that speech goes to when it is no other request, sent as the sentence ends
 	 */
 	text: (
 		description?: string,
-		{ verbatim, dictate }: { verbatim?: boolean; dictate?: boolean | DictateWords } = {},
+		{
+			verbatim,
+			dictate,
+			direct,
+		}: { verbatim?: boolean; dictate?: boolean | DictateWords; direct?: boolean } = {},
 	): ActionParam => ({
 		type: 'text',
 		...(description ? { description } : {}),
-		...(verbatim || dictate ? { verbatim: true } : {}),
+		...(verbatim || dictate || direct ? { verbatim: true } : {}),
 		...(dictate ? { dictate } : {}),
+		...(direct ? { direct } : {}),
 	}),
 	number: (
 		description?: string,

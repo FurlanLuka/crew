@@ -1,6 +1,6 @@
 import type { ActionSpec } from '../../../shared/os-protocol.js';
 import type { AnyTool } from './define-tool.js';
-import { SessionClient } from './session-client.js';
+import { SessionClient, type Unsent } from './session-client.js';
 import { ToolRuntime } from './tool-runtime.js';
 
 export interface CreateWorkspaceOptions<Api> {
@@ -11,6 +11,7 @@ export interface CreateWorkspaceOptions<Api> {
 	/** What tools call: the chat API, with the browser's own sign-in */
 	api: Api;
 	onToolRun?: (tool: string) => void;
+	onUnsent?: (unsent: Unsent) => void;
 }
 
 export interface Workspace<Api> {
@@ -21,6 +22,10 @@ export interface Workspace<Api> {
 /** The browser side of a workspace, wired: the runtime that runs tools and the client that talks to its session. */
 export const createWorkspace = <Api>(options: CreateWorkspaceOptions<Api>): Workspace<Api> => {
 	const runtime = new ToolRuntime(options);
+	const { onUnsent } = options;
 
-	return { client: new SessionClient({ runtime }), runtime };
+	return {
+		client: new SessionClient({ runtime, ...(onUnsent ? { onUnsent } : {}) }),
+		runtime,
+	};
 };

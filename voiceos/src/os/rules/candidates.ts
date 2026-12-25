@@ -41,6 +41,13 @@ const META: Record<MetaKind, string> = {
 	unsupported: 'A request about data or the screen that none of the other options can do',
 };
 
+/**
+ * The same option while the voice knows what lately went on in a pane: Jev never sees those lines, so it is
+ * told what they can answer, and what only the pane itself can.
+ */
+const ANSWER_OBSERVED =
+	'A question about where things stand on screen: what an open pane or session is doing, its status, what it said, found or was asked last. Never a question of why or how something was done or should be, and nothing to do';
+
 /** What Jev reads for an action: its label, with the hint that tells look-alikes apart. */
 const jevLabelOf = (action: ActionSpec): string =>
 	action.hint ? `${action.label} (${action.hint})` : action.label;
@@ -217,7 +224,11 @@ export const candidatesOf = ({
 	}
 
 	for (const [meta, label] of Object.entries(META) as [MetaKind, string][]) {
-		out.push({ kind: 'meta', key: meta, label, meta });
+		const isObserved =
+			meta === 'answer_from_screen' &&
+			centreOf(state).some((pane) => pane.result.observed?.length);
+
+		out.push({ kind: 'meta', key: meta, label: isObserved ? ANSWER_OBSERVED : label, meta });
 	}
 
 	return out;

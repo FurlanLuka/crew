@@ -1,9 +1,22 @@
 // What the message box shows: its hint, whether the session's dictation is this box's, the words
-// still being heard, and the send action telling it that a dictation's words went.
+// still being heard, the send action telling it that a dictation's words went, and words said to the
+// session that did not go.
+import type { ApiSession } from '../../api/schema.js';
 import type { Capture } from '../../shared/os-protocol.js';
+import { canActivate } from './look.js';
 
-// The session pane's send action: its dictated text is the message (session-tools.tsx).
+// The session pane's send action: its text, said to the session or dictated, is the message
+// (session-tools.tsx).
 export const SEND_ACTION = 'send';
+
+// Said alone or leading, it opens the dictation.
+export const DICTATION_WORD = 'dictation';
+
+// Whether words that are no other request go to the session as they are said: never while it waits on
+// an answer, which they would sit behind, and never to one they would have to activate first.
+export const takesSpeech = (
+	session: Pick<ApiSession, 'asks' | 'isActive' | 'kind'>,
+): boolean => session.asks.length === 0 && !canActivate(session);
 
 interface PlaceholderParams {
 	title: string;
@@ -11,8 +24,10 @@ interface PlaceholderParams {
 	isDictating: boolean;
 	// The mic works: crew's server is connected.
 	canDictate: boolean;
-	// Voice is on: "input" said to this card opens the dictation.
+	// Voice is on: "dictation" said to this card opens the dictation.
 	isListening: boolean;
+	// What is said to this card goes to its session (takesSpeech).
+	isDirect: boolean;
 }
 
 export const placeholderOf = ({
@@ -21,6 +36,7 @@ export const placeholderOf = ({
 	isDictating,
 	canDictate,
 	isListening,
+	isDirect,
 }: PlaceholderParams): string => {
 	if (isDictating) {
 		return 'Just talk. Everything you say goes in here.';
@@ -30,14 +46,16 @@ export const placeholderOf = ({
 
 	if (isPhone) {
 		if (isHeard) {
-			return 'Say “input”, then “send”';
+			return isDirect ? 'Just talk, or say “dictation”' : 'Say “dictation”, then “send”';
 		}
 
 		return canDictate ? 'Message, or tap the mic' : 'Message';
 	}
 
 	if (isHeard) {
-		return 'Say “input” to start a message · “send” to send';
+		return isDirect
+			? `Just talk to ${title} · say “dictation” to write it first`
+			: 'Say “dictation” to start a message · “send” to send';
 	}
 
 	return `Message ${title} · Enter sends${canDictate ? ' · the mic dictates word for word' : ''}`;
@@ -81,5 +99,38 @@ export const onSent = (listener: SentListener): (() => void) => {
 
 	return () => {
 		sentListeners.delete(listener);
+	};
+};
+
+// Words typed per session, kept while the tab is open: going to another card and back keeps them.
+export const drafts = new Map<string, string>();
+
+export const withWords = (draft: string, words: string): string =>
+	draft.trim() ? `${draft.trimEnd()}\n${words}` : words;
+
+type KeptListener = (words: string) => void;
+
+// The boxes on screen, by their session's ref.
+const boxes = new Map<string, KeptListener>();
+
+// Words said to a session that did not go: into its box when that is on screen, else into its
+// draft, where its card finds them.
+export const keepWords = (ref: string, words: string): void => {
+	const box = boxes.get(ref);
+
+	if (box) {
+		box(words);
+	} else {
+		drafts.set(ref, withWords(drafts.get(ref) ?? '', words));
+	}
+};
+
+export const onKept = (ref: string, listener: KeptListener): (() => void) => {
+	boxes.set(ref, listener);
+
+	return () => {
+		if (boxes.get(ref) === listener) {
+			boxes.delete(ref);
+		}
 	};
 };

@@ -365,11 +365,11 @@ describe('words and voice', () => {
 		await page.goto(page.url().replace(/\/os\/.*/, `/os/session/${SIGNALS}`));
 		await waitForTitle(page, 'signals');
 		await turnVoiceOn(page);
-		await h.os.speak('Input, the cart totals are wrong.');
+		await h.os.speak('Dictation, the cart totals are wrong.');
 		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
 		await waitUntil(() => posted.some((each) => each.outcome === 'dictate'));
 		expect(posted.find((each) => each.outcome === 'dictate')).toMatchObject({
-			heardLength: 'Input, the cart totals are wrong.'.length,
+			heardLength: 'Dictation, the cart totals are wrong.'.length,
 			dictating: true,
 		});
 		expect(bodies.join('\n')).not.toContain('cart totals');

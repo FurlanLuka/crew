@@ -59,6 +59,20 @@ interface DecideParams {
 const groupOf = (c: Candidate): string | null =>
 	c.group ?? (c.kind === 'action' ? c.action.tool : null);
 
+export const sharesGroup = (a: Candidate, b: Candidate): boolean =>
+	groupOf(a) !== null && groupOf(a) === groupOf(b);
+
+/** The candidates an answer weighed, the likeliest first. */
+export const rankedOf = (action: ChoiceAnswer, candidates: Candidate[]): Candidate[] => {
+	const byKey = new Map(candidates.map((c) => [c.key, c]));
+	const ranked = Object.entries(action.probabilities)
+		.sort(([, a], [, b]) => b - a)
+		.flatMap(([key]) => byKey.get(key) ?? []);
+	const chosen = byKey.get(action.choice);
+
+	return ranked.length || !chosen ? ranked : [chosen];
+};
+
 /** The spoken head of a label: no pane prefix, no "(hint)", nothing after a colon. */
 export const shortLabel = (c: Candidate): string => {
 	if (c.kind === 'meta') {
@@ -73,11 +87,7 @@ export const shortLabel = (c: Candidate): string => {
 /** Picks the candidate, or asks: low confidence asks unless the top two are the same tool or both meta. */
 export const decide = ({ action, entity, enums, candidates, confMin }: DecideParams): Decision => {
 	const byKey = new Map(candidates.map((c) => [c.key, c]));
-	const ranked = Object.entries(action.probabilities)
-		.filter(([key]) => byKey.has(key))
-		.sort(([, a], [, b]) => b - a);
-	const [firstKey] = ranked[0] ?? [action.choice];
-	const top = byKey.get(firstKey) ?? byKey.get(action.choice);
+	const [top, second] = rankedOf(action, candidates);
 
 	if (!top) {
 		return {
@@ -90,10 +100,9 @@ export const decide = ({ action, entity, enums, candidates, confMin }: DecidePar
 
 	let chosen = top;
 	let merged = false;
-	const second = ranked[1] ? byKey.get(ranked[1][0]) : undefined;
 
 	if (action.confidence < confMin && second) {
-		const sameGroup = groupOf(top) !== null && groupOf(top) === groupOf(second);
+		const sameGroup = sharesGroup(top, second);
 		const bothMeta = top.kind === 'meta' && second.kind === 'meta';
 
 		if (sameGroup) {
