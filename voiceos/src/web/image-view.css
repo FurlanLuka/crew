@@ -1,0 +1,82 @@
+/* An image opened over the page (ImageView): the whole window, the image fitted, ✕ at the top right
+   (iPadOS keeps its window controls at the top left). */
+button.image-open {
+	border: 0;
+	text-align: left;
+	cursor: zoom-in;
+}
+button.image-open.shown-image {
+	padding: 0;
+	background: none;
+}
+.image-view {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: rgba(0, 0, 0, 0.92);
+}
+.image-view-x {
+	position: absolute;
+	top: calc(10px + env(safe-area-inset-top, 0px));
+	right: calc(12px + env(safe-area-inset-right, 0px));
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: 22px;
+	background: #2a2f36;
+	color: #fff;
+	cursor: pointer;
+}
+.image-view-scrim {
+	position: absolute;
+	inset: 0;
+}
+/* Lets a tap beside the image through to the scrim. */
+.image-view-stage {
+	pointer-events: none;
+	position: absolute;
+	inset: calc(64px + env(safe-area-inset-top, 0px)) 0 0;
+	display: grid;
+	/* Safe: an image larger than the window starts at its top left corner, all of it in reach. */
+	place-items: safe center;
+	padding: 0 12px calc(12px + env(safe-area-inset-bottom, 0px));
+	box-sizing: border-box;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+.image-view-stage button {
+	pointer-events: auto;
+	display: block;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: zoom-in;
+}
+.image-view-stage img {
+	display: block;
+	max-width: calc(100vw - 24px);
+	max-height: calc(
+		100dvh -
+		76px -
+		env(safe-area-inset-top, 0px) -
+		env(safe-area-inset-bottom, 0px)
+	);
+	border-radius: 8px;
+}
+.image-view-stage.full button {
+	cursor: zoom-out;
+}
+.image-view-stage.full img {
+	max-width: none;
+	max-height: none;
+}

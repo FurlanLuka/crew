@@ -3,8 +3,8 @@
 import { useRef } from 'react';
 import type { Attachment } from '../../shared/protocol.js';
 import { buildMediaUrl } from '../media.js';
-import { ImageLink } from './ImageLink.js';
 import type { Attachments } from '../use-attachments.js';
+import { ImageButton } from './ImageView.js';
 
 const formatBytes = (bytes: number): string =>
 	bytes >= 1024 * 1024
@@ -123,7 +123,7 @@ export const AttachedFiles = ({ attachments }: { attachments: Attachment[] }) =>
 	<div className="att-row sent">
 		{attachments.map((attachment) =>
 			attachment.mediaName ? (
-				<ImageLink
+				<ImageButton
 					key={attachment.id}
 					className="att-chip thumb"
 					src={buildMediaUrl(attachment.mediaName)}
@@ -131,7 +131,7 @@ export const AttachedFiles = ({ attachments }: { attachments: Attachment[] }) =>
 					title={attachment.name}
 				>
 					<FileBody attachment={attachment} />
-				</ImageLink>
+				</ImageButton>
 			) : (
 				<span key={attachment.id} className="att-chip" title={attachment.name}>
 					<FileBody attachment={attachment} />

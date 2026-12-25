@@ -120,6 +120,46 @@ html[data-keyboard] .vo.phone .phone-bar {
 	font-size: 12px;
 }
 
+/* An iPad: the session's mode and model left of the words, its context on the right. A narrow
+   window has one icon instead (session-menu.css). The 860 px rules hide two of these. */
+.vo.phone .mbar.has-chips {
+	gap: 6px;
+	padding-left: 7px;
+}
+.vo.phone .mbar .mbar-chips {
+	display: flex;
+	flex: none;
+	gap: 4px;
+}
+.vo.phone .mbar .model-wrap,
+.vo.phone .mbar .ctx-wrap {
+	display: block;
+}
+.vo.phone .mbar .perm-chip,
+.vo.phone .mbar .ctx-meter {
+	height: 34px;
+	padding: 0 12px;
+	border-radius: 17px;
+}
+/* The context is a reading first: plain text until it fills up or is opened. */
+.vo.phone .mbar .ctx-meter:not(.high, .full, [aria-expanded="true"], :focus-visible) {
+	background: none;
+	color: var(--label-3);
+}
+/* Lit from inside: the page's white outline is heavier than the field these sit in. */
+.vo.phone .mbar .perm-chip:focus-visible,
+.vo.phone .mbar .ctx-meter:focus-visible {
+	outline: none;
+	background: var(--fill-hover);
+	color: var(--label);
+}
+/* From the chip's own edge, inside the screen. */
+.vo.phone .mbar .perm-menu {
+	left: 0;
+}
+.vo.phone .mbar .ctx-menu {
+	right: 0;
+}
 /* A sheet over the conversation (the queue's). */
 .vo.phone .mscrim {
 	position: fixed;

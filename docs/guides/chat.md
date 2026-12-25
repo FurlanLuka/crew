@@ -740,7 +740,9 @@ the bar; tap it to see them, with **Send now** and **Cancel** for each.
 **⋯** opens what the desktop keeps beside the stream, full screen: the session's mode, model and
 context, the workstream's tools and a new task, its dev servers, and where it runs, then
 rename and deactivate (a task has neither, since it belongs to its workstream). **Done** at the top
-right closes it.
+right closes it. The icon at the left of the box opens the model, the
+permissions and the context alone. In a wide iPad window they sit in the box itself: the mode and
+model left of what you type, the context on the right.
 
 ![⋯ for store/main: status running, cost $0.64, Stop turn, Auto, Opus 5.5 1M and 412k of 1M; the web, api and worker dev servers with Restart and Stop; store/wrk1 waiting and Build box's store/main working elsewhere; and where it works](../images/voice-os/phone-more.png)
 

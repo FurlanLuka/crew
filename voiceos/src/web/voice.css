@@ -1171,59 +1171,6 @@
 	border-radius: 4px;
 	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
-/* An image opened over the page: fitted to it, or at its own size and scrolled. */
-.image-dialog {
-	width: 100vw;
-	height: 100dvh;
-	max-width: none;
-	max-height: none;
-	padding: max(56px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
-	border: 0;
-	background: none;
-	overflow: auto;
-	overscroll-behavior: contain;
-}
-.image-dialog[open] {
-	display: grid;
-}
-.image-dialog::backdrop {
-	background: rgba(0, 0, 0, 0.82);
-}
-.image-view {
-	display: block;
-	/* auto, not center: one larger than the screen still scrolls to its left and top edges. */
-	margin: auto;
-	padding: 0;
-	border: 0;
-	background: none;
-	cursor: zoom-in;
-}
-.image-view.full {
-	cursor: zoom-out;
-}
-.image-dialog .image-view img {
-	display: block;
-	max-width: calc(100vw - 32px);
-	max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px));
-	border-radius: 8px;
-}
-.image-dialog .image-view.full img {
-	max-width: none;
-	max-height: none;
-}
-.image-close {
-	position: fixed;
-	top: calc(10px + env(safe-area-inset-top, 0px));
-	right: 14px;
-	z-index: 1;
-	width: 40px;
-	height: 40px;
-	border: 0;
-	border-radius: 20px;
-	background: rgba(40, 42, 46, 0.9);
-	color: var(--label);
-	font-size: 15px;
-}
 .line.doc-card {
 	display: flex;
 	justify-content: space-between;

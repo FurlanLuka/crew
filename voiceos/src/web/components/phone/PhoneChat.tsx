@@ -8,8 +8,9 @@ import { isTaskRef } from '../../../shared/machine-ref.js';
 import type { ClientMessage, State } from '../../../shared/protocol.js';
 import type { Dispatch } from '../../types.js';
 import type { Half } from '../../home/prefs.js';
-import { isIosApp } from '../../phone.js';
+import { IS_LARGE_SCREEN, isIosApp } from '../../phone.js';
 import { readBackView, readDepth, readViewKey } from '../../phone-nav.js';
+import { useIsNarrow } from '../../use-is-narrow.js';
 import { usePendingView } from '../../use-phone-pending.js';
 import { usePhoneHistory } from '../../use-phone-history.js';
 import { usePhoneTransition } from '../../use-phone-transition.js';
@@ -63,6 +64,7 @@ export const PhoneChat = ({
 	const isMoreOpen = Boolean(session && moreFor === session.ref);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const isSwiped = useRef(false);
+	const isNarrow = useIsNarrow();
 	const transition = usePhoneTransition(view, isSwiped);
 	const stateRef = useRef(state);
 	stateRef.current = state;
@@ -176,7 +178,13 @@ export const PhoneChat = ({
 					)}
 				</main>
 			</div>
-			<PhoneBar state={state} dictation={dictation} box={box} send={send} />
+			<PhoneBar
+				state={state}
+				dictation={dictation}
+				box={box}
+				hasChips={IS_LARGE_SCREEN && !isNarrow}
+				send={send}
+			/>
 		</div>
 	);
 };

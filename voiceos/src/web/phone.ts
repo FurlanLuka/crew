@@ -69,6 +69,8 @@ interface ScreenSize {
 export const isLargeScreen = ({ width, height }: ScreenSize): boolean =>
 	Math.min(width, height) > PHONE_MAX_WIDTH;
 
+export const IS_LARGE_SCREEN = typeof window !== 'undefined' && isLargeScreen(window.screen);
+
 interface InstallSignals {
 	isPhoneLink: boolean;
 	isStandalone: boolean;
