@@ -13,7 +13,7 @@ export const IN_TASK_REFUSAL =
 	'Not in a task: that belongs to the main session (it owns installs, dev servers and the real checkout). Ask it with ask_main, or say in your status what it should run.';
 
 export const TASK_OWN_REFUSAL =
-	"Not in a task: its claim, budget, rounds, spend and session marks are the developer's and Voice OS's, and CREW_TASK stays as it is. Say in your status what should change.";
+	"Not in a task: its claim, budget, rounds, spend and session marks are the developer's and the server's, and CREW_TASK stays as it is. Say in your status what should change.";
 
 export const STRING_COMMAND_REFUSAL =
 	'Not in a task: a command run from a string (sh -c, env -S) beside shell this guard does not read is refused. Run the command itself.';
@@ -383,7 +383,7 @@ const isMainSessionWork = (words: string[]): boolean => {
 	return INSTALLS.some((install) => install.tool === name && install.verbs.includes(verb));
 };
 
-// crew's task flags only the developer and Voice OS set: the limits, the spend, the report and the
+// crew's task flags only the developer and the server set: the limits, the spend, the report and the
 // open-session mark. crew refuses the first three under CREW_TASK; these stay refused without it.
 const TASK_OWN_FLAGS = [
 	'--budget',
@@ -394,7 +394,7 @@ const TASK_OWN_FLAGS = [
 	'--detached',
 ];
 const TASK_FLAGGED_VERBS = new Set(['set', 'add']);
-// The claim on a run is Voice OS's: a task never takes or drops one itself.
+// The claim on a run is the server's: a task never takes or drops one itself.
 const TASK_CLAIM_VERBS = new Set(['start', 'stop']);
 
 const isTaskOwnCommand = (words: string[]): boolean => {

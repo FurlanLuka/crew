@@ -1,4 +1,4 @@
-// Sessions managed from the Voice OS tab: a row's details beside the list, renamed, grouped, stopped;
+// Sessions managed from Chat: a row's details beside the list, renamed, grouped, stopped;
 // a group's card; and one started, on a machine picked first.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { Page } from 'playwright';

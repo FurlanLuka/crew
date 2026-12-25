@@ -9,8 +9,8 @@ import { PlanSheet } from './PlanSheet.js';
 import { Sheet, SheetFoot } from './PromptSheet.js';
 import { QuestionSheet } from './QuestionSheet.js';
 
-// What a sheet reads of an ask: the page's PendingAsk is one, and so is the chat API's ask the Voice OS
-// tab draws. Neither a question's or a plan's raw input, a secret's request id nor a redirect's target
+// What a sheet reads of an ask: the page's PendingAsk is one, and so is the chat API's ask Chat
+// draws. Neither a question's or a plan's raw input, a secret's request id nor a redirect's target
 // is drawn, so the API never has to carry them.
 type Drawn<T> = T extends { kind: 'permission' } ? T : Omit<T, 'input' | 'requestId' | 'target'>;
 

@@ -61,7 +61,7 @@ export const isKnownMachineRef = (state: State, ref: string): boolean => {
 	return machine === null || Boolean(state.machines[machine]);
 };
 
-// The name the developer gave a session: Voice OS's own, else the one a plain session was made with —
+// The name the developer gave a session: the server's own, else the one a plain session was made with —
 // said and matched like a name either way.
 export const readGivenName = (state: State, ref: string): string | undefined =>
 	state.names[ref] ?? state.sessions[ref]?.chatName;

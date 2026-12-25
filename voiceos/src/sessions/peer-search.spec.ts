@@ -174,7 +174,7 @@ describe('links and secrets', () => {
 	});
 });
 
-describe('patterns that could hold Voice OS', () => {
+describe('patterns that could hold the server', () => {
 	it('a repeated group is searched as plain text, and returns at once on a long line', async () => {
 		const { cwd, roots } = makeTree();
 		writeFileSync(join(cwd, 'long.txt'), `${'a'.repeat(1_500)}b\n`);

@@ -107,7 +107,7 @@ type Run struct {
 
 // Report is the result a closed task owes the session that opened it.
 // Pending until it is delivered: at once when the sender's workstream is on
-// this machine, else by Voice OS on the main machine.
+// this machine, else by the server on the main machine.
 type Report struct {
 	To      string `json:"to"`
 	Pending bool   `json:"pending"`
@@ -129,9 +129,9 @@ type Task struct {
 	Session string   `json:"session,omitempty"`
 	Run     *Run     `json:"run,omitempty"`
 	// ForkMain: the task's first run starts from its workstream's main
-	// session's conversation, compacted — Voice OS reads it; crew only keeps it.
+	// session's conversation, compacted — the server reads it; crew only keeps it.
 	ForkMain bool `json:"fork_main,omitempty"`
-	// Attached is the Voice OS worker that has the task's session open, set
+	// Attached is the server worker that has the task's session open, set
 	// while it runs: close, removal and rename wait for it to go.
 	Attached int    `json:"attached,omitempty"`
 	From     string `json:"from,omitempty"`
@@ -197,7 +197,7 @@ func Load(slug dev.Slug) (*File, error) {
 }
 
 // Update is every read-modify-write of a task file, under an exclusive lock
-// on <slug>.json.lock — Voice OS, the agent's own crew calls and the
+// on <slug>.json.lock — the server, the agent's own crew calls and the
 // developer's write the same file. fn returning an error saves nothing.
 func Update(slug dev.Slug, fn func(*File) error) error {
 	unlock, err := lock(Path(slug) + ".lock")

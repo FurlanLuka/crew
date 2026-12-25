@@ -8,8 +8,8 @@ import (
 
 // Limits are the one set of limits on a task's text, the same numbers as
 // voiceos/test/fixtures/shared/task-limits.json: crew refuses what is over,
-// Voice OS checks what crosses machines against them. Lengths count UTF-16
-// units, as the schemas on the Voice OS side do.
+// The server checks what crosses machines against them. Lengths count UTF-16
+// units, as the schemas on the server side do.
 var Limits = struct {
 	Title, Summary, Body, FactLabel, FactValue, Facts int
 }{Title: 200, Summary: 1000, Body: 20000, FactLabel: 40, FactValue: 300, Facts: 20}

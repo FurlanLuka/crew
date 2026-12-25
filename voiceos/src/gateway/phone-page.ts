@@ -21,7 +21,7 @@ body { margin: 0; min-height: 100vh; display: grid; place-items: center; backgro
 p { max-width: 22rem; padding: 0 16px; text-align: center; }
 </style>
 </head>
-<body><p>This link isn't valid any more. Make a new code in Voice OS on your computer: Settings → Phone and tablet.</p></body>
+<body><p>This link isn't valid any more. Make a new code in Chat on your computer: Settings → Phone and tablet.</p></body>
 </html>
 `;
 

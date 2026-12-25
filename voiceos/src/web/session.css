@@ -939,7 +939,7 @@ button.line.opens:hover .opens-hint {
 	border-top: 1px solid var(--sep);
 }
 
-/* Attached files: chips waiting above the box (Chat's and Set up's chat), and the ones a sent
+/* Attached files: chips waiting above the box (Set up's chat), and the ones a sent
    line carried, under it in the stream. */
 .att-row {
 	display: flex;
@@ -1019,7 +1019,7 @@ button.line.opens:hover .opens-hint {
 	flex: none;
 }
 
-/* The "/" menu, above the box it belongs to (Chat's or Set up's chat). */
+/* The "/" menu, above the box it belongs to (Set up's chat). */
 .reply {
 	position: relative;
 }

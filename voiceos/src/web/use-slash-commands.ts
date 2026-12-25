@@ -1,4 +1,4 @@
-// The "/" menu of a session's box and what Enter does with a Voice OS command. Claude's commands and
+// The "/" menu of a session's box and what Enter does with a command of Chat's. Claude's commands and
 // skills are only filled in: the box sends them as words, as before.
 import { type KeyboardEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
@@ -26,7 +26,7 @@ export interface SlashCommands {
 	handleKey: (event: KeyboardEvent) => boolean;
 	// An entry picked: filled into the box, or run when it needs nothing more.
 	choose: (entry: MenuEntry) => void;
-	// Enter on the box: true when it was a Voice OS command (run here, not sent).
+	// Enter on the box: true when it was a command of Chat's (run here, not sent).
 	runTyped: (text: string) => boolean;
 	restart: () => void;
 }

@@ -78,7 +78,7 @@ describe('send', () => {
 
 	it('a note rides with the message to the worker, queued or not, and never into the stream', () => {
 		const now = run(
-			[{ type: 'send', ref: 'store/main', text: 'check the logs', note: '(Voice OS: api died.)' }],
+			[{ type: 'send', ref: 'store/main', text: 'check the logs', note: '(crew: api died.)' }],
 			idleSession(),
 		);
 		expect(now.effects).toEqual([
@@ -86,7 +86,7 @@ describe('send', () => {
 				type: 'worker_send',
 				ref: 'store/main',
 				text: 'check the logs',
-				note: '(Voice OS: api died.)',
+				note: '(crew: api died.)',
 			},
 		]);
 		expect(now.state.sessions['store/main']?.stream.at(-1)).toMatchObject({
@@ -97,7 +97,7 @@ describe('send', () => {
 		const later = run(
 			[
 				{ type: 'send', ref: 'store/main', text: 'first' },
-				{ type: 'send', ref: 'store/main', text: 'check the logs', note: '(Voice OS: api died.)' },
+				{ type: 'send', ref: 'store/main', text: 'check the logs', note: '(crew: api died.)' },
 				{ type: 'turn_ended', ref: 'store/main', costUsd: 0, text: 'done' },
 			],
 			idleSession(),
@@ -106,7 +106,7 @@ describe('send', () => {
 			type: 'worker_send',
 			ref: 'store/main',
 			text: 'check the logs',
-			note: '(Voice OS: api died.)',
+			note: '(crew: api died.)',
 		});
 	});
 

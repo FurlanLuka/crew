@@ -125,7 +125,7 @@ describe('what the last step says', () => {
 	const ok = status('setup-status-ok');
 	const failed = status('setup-status-failed');
 
-	it('every repo installed → counted, Voice OS first', () =>
+	it('every repo installed → counted, Chat first', () =>
 		expect(describeReady(ok)).toEqual({
 			lead: '1 repo checked out and installed.',
 			isNothingInstalled: false,

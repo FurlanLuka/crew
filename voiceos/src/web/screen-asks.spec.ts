@@ -4,7 +4,7 @@ import type { PendingAsk } from '../shared/protocol.js';
 import type { Effect } from '../state/reducer.js';
 import { readSessionAsk } from './screen-asks.js';
 
-describe("a setup session's ask: Set up's to answer, never Voice OS's", () => {
+describe("a setup session's ask: Set up's to answer, never the server's", () => {
 	const VM1 = { id: 'vm1', host: 'dev@vm1.example.com', name: 'Build box' };
 	const SETUP_REFS = ['setup', 'vm1:setup'];
 

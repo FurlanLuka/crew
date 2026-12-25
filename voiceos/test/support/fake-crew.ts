@@ -119,7 +119,7 @@ export interface FakeMachine {
 	trashBytes: number;
 	// What crew clean --dry-run --json answers: the golden unless a test sets its own rows.
 	cleanDryRun: unknown[];
-	// crew server machines: the other machines this one's Voice OS drives.
+	// crew server machines: the other machines this one's server drives.
 	voiceMachines: FakeVoiceMachine[];
 	isDiscordSetUp: boolean;
 	phones: FakePhone[];
@@ -1979,7 +1979,7 @@ export const createFakeCrew = ({
 			// No TS reader: crew's goldens for these are Go-only.
 			case 'fix':
 			case 'doctor':
-			// The rest of tasks and tools are Voice OS's own: its tests stub crew for them.
+			// The rest of tasks and tools are the server's own: its tests stub crew for them.
 			case 'task_hand':
 			case 'task_reopen':
 			case 'tool_ls':

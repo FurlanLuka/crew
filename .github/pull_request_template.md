@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- One feature or fix. What changes for someone using crew or Voice OS? -->
+<!-- One feature or fix. What changes for someone using crew or its page? -->
 
 ## How it was verified
 

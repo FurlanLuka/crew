@@ -1,4 +1,4 @@
-// The Voice OS tab's socket: frames checked, counted against their budget and handed on. What a
+// Chat's socket: frames checked, counted against their budget and handed on. What a
 // message does is client-dispatch.ts's; whose session it is was settled before the upgrade.
 import { createLogger } from '../log.js';
 import { CLOSE_CODE, clientMessageSchema, type ServerMessage } from '../shared/os-protocol.js';

@@ -1,4 +1,4 @@
-// The box's "/" commands: the session's own (from Claude Code, sent to it as words) and Voice OS's,
+// The box's "/" commands: the session's own (from Claude Code, sent to it as words) and Chat's,
 // which run here instead. Pure, so the menu and what Enter does are tested without a page.
 import { z } from 'zod';
 import {
@@ -115,7 +115,7 @@ const toEntry = (command: VoiceOsCommand): MenuEntry => ({
 });
 
 // The menu for what is typed: names that start with it first, then names and descriptions that
-// contain it; Voice OS's own after the session's. A Voice OS name hides the session's of that name.
+// contain it; Chat's own after the session's, whose command of the same name it hides.
 export const filterCommands = (
 	typed: string,
 	sessionCommands: SessionCommand[],
@@ -163,7 +163,7 @@ export type SlashAction =
 	// Typed wrong: what to say instead of sending it anywhere.
 	| { kind: 'usage'; text: string };
 
-// A box's text as a Voice OS command, or null: anything else (Claude's commands and skills, unknown
+// A box's text as a command of Chat's, or null: anything else (Claude's commands and skills, unknown
 // "/words", plain words) goes to the session as typed.
 export const parseVoiceOsCommand = (text: string, hasSession: boolean): SlashAction | null => {
 	const match = /^\/([a-z-]+)(?:\s+(.*))?$/s.exec(text.trim());
@@ -213,7 +213,7 @@ export const parseVoiceOsCommand = (text: string, hasSession: boolean): SlashAct
 	}
 };
 
-// What a Voice OS command said back, under the box; offersRestart: the restart an update needs.
+// What a command of Chat's said back, under the box; offersRestart: the restart an update needs.
 export interface SlashLine {
 	text: string;
 	isError?: true;
@@ -233,7 +233,7 @@ const plan = (
 	crew: SlashPlan['crew'] = null,
 ): SlashPlan => ({ messages, line, crew });
 
-// What a Voice OS command does from the page: the messages it sends, the line it shows, the crew it runs.
+// What a command of Chat's does from the page: the messages it sends, the line it shows, the crew it runs.
 export const planSlash = (action: SlashAction, sessionRef: string | null): SlashPlan => {
 	const forSession = (build: (ref: string) => ClientMessage): ClientMessage[] =>
 		sessionRef ? [build(sessionRef)] : [];

@@ -36,7 +36,7 @@ describe('tools', () => {
 	});
 });
 
-describe('a report owed to another machine, across a Voice OS restart', () => {
+describe('a report owed to another machine, across a server restart', () => {
 	const STORE = 'store-front/main';
 	const REMOTE = 'checkout-api/main';
 	const CLOSED = '2026-10-02T11:30:00Z';
@@ -54,7 +54,7 @@ describe('a report owed to another machine, across a Voice OS restart', () => {
 		closed: CLOSED,
 	};
 
-	// One Voice OS: its own store, its crew door. dropMark: it dies before marking the report.
+	// One crew server: its own store, its crew door. dropMark: it dies before marking the report.
 	const startVoiceOS = (fake: ReturnType<typeof createFakeCrew>, { dropMark = false } = {}) => {
 		const store = new Store();
 		const runSetupCommand: RunSetupCommand = (machine, command) =>

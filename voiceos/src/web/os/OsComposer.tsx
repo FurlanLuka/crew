@@ -1,4 +1,4 @@
-// The message box of a session in the Voice OS tab: voice (the session's, for the whole tab), the words,
+// The message box of a session in Chat: voice (the session's, for the whole tab), the words,
 // the page's own mode, model and context chips and its files, dictation and send. Typed words go
 // straight to the session as a chat API action; files go up through the page's /api/attach. The mic
 // opens the session's dictation of the pane's send action, and with voice on so does its start word

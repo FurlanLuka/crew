@@ -200,7 +200,7 @@ describe('DevWatch fix', () => {
 		expect(harness.notices).toEqual([]);
 	});
 
-	it('no fix prompt in time → the evidence Voice OS has goes instead', async () => {
+	it('no fix prompt in time → the evidence the server has goes instead', async () => {
 		const harness = createHarness();
 		harness.crew.fixPromptFails = true;
 		harness.store.dispatch({

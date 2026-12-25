@@ -76,7 +76,7 @@ describe.skipIf(!isLive)('live session core', () => {
 			maxBudgetUsd: 0.5,
 		});
 		store.onEffect(manager.handle);
-		// Ask is Claude Code's default mode: every permission comes to Voice OS as a card.
+		// Ask is Claude Code's default mode: every permission comes to the server as a card.
 		store.dispatch({
 			type: 'modes_loaded',
 			modes: permissionMode === 'default' ? { [REF]: { mode: 'ask' } } : {},

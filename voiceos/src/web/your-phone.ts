@@ -150,7 +150,7 @@ const describeMac = (status: TailscaleStatus): string => {
 		: 'running, not signed in · sign in from Tailscale';
 };
 
-// The checklist, ticked from crew's read: this Mac on the tailnet, HTTPS for it, Voice OS served.
+// The checklist, ticked from crew's read: this Mac on the tailnet, HTTPS for it, the server served.
 export const listTailscaleSteps = (status: TailscaleStatus): TailscaleStep[] => {
 	const isMacReady = status.installed && status.running && status.signed_in;
 

@@ -1491,7 +1491,7 @@ func renameDoc(from, to workspace.Ref, warnings []string) renameOut {
 	return renameOut{From: from.String(), To: to.String(), Warnings: warnings}
 }
 
-// worktreeOut is one crew ls worktrees --json row. Voice OS parses it; the
+// worktreeOut is one crew ls worktrees --json row. The server parses it; the
 // golden file voiceos/testdata/ls-worktrees.json pins the shape both sides use.
 type worktreeOut struct {
 	Ref        string `json:"ref"`

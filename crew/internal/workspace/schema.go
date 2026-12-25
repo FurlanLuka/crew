@@ -42,7 +42,7 @@ func writeSchema() error {
 }
 
 // ErrMigrationPending is every change refused while crew's records are still
-// in the pre-8.0 shape. An old Voice OS may still be running against them, so
+// in the pre-8.0 shape. An old server may still be running against them, so
 // 8.0 only reads until the migration has run.
 var ErrMigrationPending = errors.New("crew 8.0 has not finished updating its records — run crew server restart (or crew migrate --yes when crew's server is not running)")
 

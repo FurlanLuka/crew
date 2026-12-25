@@ -161,7 +161,7 @@ func TestTaskRow(t *testing.T) {
 	}
 }
 
-// A handed task's row carries crew's hand-over text, so Voice OS can deliver
+// A handed task's row carries crew's hand-over text, so the server can deliver
 // a hand made from the CLI; an unhanded one carries none.
 func TestOutTask_HandText(t *testing.T) {
 	ref := workspace.Ref{Workspace: "store", Worktree: "main"}
@@ -190,7 +190,7 @@ func TestTaskArgs(t *testing.T) {
 	}
 }
 
-// A report Voice OS delivers from another machine is one done task however
+// A report the server delivers from another machine is one done task however
 // often the delivery is retried, and --reported is the one change a closed
 // task takes.
 func TestTaskReport_DeliveredOnceAndMarked(t *testing.T) {
@@ -240,7 +240,7 @@ func TestTaskReport_DeliveredOnceAndMarked(t *testing.T) {
 	}
 }
 
-// Only Voice OS delivers reports: a task's own session cannot fake one.
+// Only the server delivers reports: a task's own session cannot fake one.
 func TestReadReport(t *testing.T) {
 	t.Setenv("CREW_TASK", "")
 	for _, flags := range []map[string][]string{

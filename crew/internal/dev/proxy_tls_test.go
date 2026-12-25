@@ -75,7 +75,7 @@ func TestProxyTLS_StatusPageTrustedByCrewCA(t *testing.T) {
 }
 
 // A WebSocket upgrade over TLS reaches the backend with the browser's Host and
-// Origin untouched — Voice OS checks the Origin — and the proxy says it was
+// Origin untouched — the server checks the Origin — and the proxy says it was
 // TLS.
 func TestProxyTLS_WebSocketReachesBackend(t *testing.T) {
 	setupTestConfig(t)

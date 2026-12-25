@@ -22,13 +22,13 @@ const (
 // A machine is a main or a remote: two drivers on one worktree's Claude would fight.
 func refuseIfRemote() {
 	if voice.RemoteRunning() {
-		fmt.Fprintln(os.Stderr, "Error: this machine runs Voice OS as a remote (another machine drives it) — crew server remote stop first")
+		fmt.Fprintln(os.Stderr, "Error: this machine runs crew's server as a remote (another machine drives it) — crew server remote stop first")
 		os.Exit(1)
 	}
 }
 
 // voiceRemote: crew server remote [status|stop]. Bare, it checks this machine
-// can be a remote, installs Voice OS if needed, starts the daemon and says so.
+// can be a remote, installs the server if needed, starts the daemon and says so.
 func voiceRemote(args []string) {
 	sub := ""
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -38,7 +38,7 @@ func voiceRemote(args []string) {
 	case "":
 		requireVoiceDeps()
 		if voice.CockpitRunning() {
-			fmt.Fprintln(os.Stderr, "Error: Voice OS runs here as the main — a machine is either a main or a remote (crew server stop first)")
+			fmt.Fprintln(os.Stderr, "Error: crew's server runs here as the main — a machine is either a main or a remote (crew server stop first)")
 			os.Exit(1)
 		}
 		installVoiceIfMissing()
@@ -48,7 +48,7 @@ func voiceRemote(args []string) {
 			os.Exit(1)
 		}
 		if action == voice.DaemonRestart {
-			fmt.Fprintln(human, "Restarted the daemon on the installed Voice OS; its sessions resume on the next message.")
+			fmt.Fprintln(human, "Restarted the daemon on the installed crew's server; its sessions resume on the next message.")
 		}
 		printRemote(voice.InspectRemote())
 		fmt.Fprintf(human, "Ready: add this machine on the main (crew server machines add <ssh host>, or + Add machine on the page).\n")
@@ -99,7 +99,7 @@ func voiceAttach() {
 	}
 	// Not installVoiceIfMissing: its failure line is for a person, and this one is read by the main.
 	if _, err := voice.EnsureInstalled(Version, func() {
-		fmt.Fprintf(os.Stderr, "Downloading Voice OS v%s…\n", Version)
+		fmt.Fprintf(os.Stderr, "Downloading crew's server v%s…\n", Version)
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "crew-remote-error: install: %v\n", err)
 		os.Exit(attachInstall)
@@ -203,7 +203,7 @@ func voiceMachines(args []string) {
 			printJSON(map[string]string{"removed": args[0]})
 			return
 		}
-		fmt.Printf("Removed %s. Its sessions keep running there; this Voice OS no longer drives them.\n", args[0])
+		fmt.Printf("Removed %s. Its sessions keep running there; this crew server no longer drives them.\n", args[0])
 	case "rename":
 		if len(args) < 2 {
 			fmt.Fprintln(os.Stderr, "Usage: crew server machines rename <id> <name>")

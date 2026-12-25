@@ -13,7 +13,7 @@ const NAME_INPUT_SET = new Set<string>(NAME_INPUTS);
 
 export const isNameInput = (input: Input): input is NameInput => NAME_INPUT_SET.has(input.type);
 
-// The ref already called this, as the developer names it — by Voice OS's name or the one a plain
+// The ref already called this, as the developer names it — by the server's name or the one a plain
 // session was made with; null when none is.
 export const findNamedRef = (state: State, name: string): string | null => {
 	const wanted = normalizeName(name);

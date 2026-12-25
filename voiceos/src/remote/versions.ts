@@ -6,7 +6,7 @@
 export type VersionFix = 'update-remote' | 'update-main' | 'none';
 
 // Every released remote refuses with this wording; a newer one also names its version as a field.
-const REFUSAL_VERSION_PATTERN = /runs Voice OS (\S+) and the main /;
+const REFUSAL_VERSION_PATTERN = /runs (?:crew|Voice OS) (\S+) and the main /;
 
 export const readRemoteVersion = (refusal: { version?: string; detail: string }): string | null =>
 	refusal.version ?? REFUSAL_VERSION_PATTERN.exec(refusal.detail)?.[1] ?? null;
@@ -71,7 +71,7 @@ export const planVersionFix = ({
 		return {
 			kind: 'wait',
 			status: 'error',
-			detail: `${name} runs Voice OS ${remote}, newer than this one (${main}): run crew update here, then crew server restart.`,
+			detail: `${name} runs crew ${remote}, newer than this one (${main}): run crew update here, then crew server restart.`,
 		};
 	}
 
@@ -94,8 +94,9 @@ export const planVersionFix = ({
 		: { kind: 'wait', status: 'error', detail: outcome.reason };
 };
 
-// crew update exits 0 when crew itself updated but Voice OS did not: its own warning says so.
-const VOICE_NOT_UPDATED = '! Voice OS was not updated';
+// crew update exits 0 when crew itself updated but the server did not: its own warning says so.
+// An older crew there calls it Voice OS.
+const SERVER_NOT_UPDATED = /^! (?:crew's server|Voice OS) was not updated/;
 
 interface ReadUpdateOutcomeParams {
 	name: string;
@@ -114,15 +115,15 @@ export const readUpdateOutcome = ({
 		.split('\n')
 		.map((line) => line.trim())
 		.filter(Boolean);
-	const voiceLine = lines.find((line) => line.startsWith(VOICE_NOT_UPDATED));
+	const serverLine = lines.find((line) => SERVER_NOT_UPDATED.test(line));
 
-	if (code === 0 && !voiceLine) {
+	if (code === 0 && !serverLine) {
 		return { ok: true };
 	}
 
 	const why = isTimedOut
 		? 'crew update did not finish in time'
-		: (voiceLine ?? lines.at(-1) ?? `crew update exited ${code}`);
+		: (serverLine ?? lines.at(-1) ?? `crew update exited ${code}`);
 
 	return {
 		ok: false,

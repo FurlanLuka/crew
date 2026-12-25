@@ -57,7 +57,7 @@ describe('shouldReloadNow', () => {
 		expect(shouldReloadNow({ lastReloadAt: 1_000, now: 62_000 })).toBe(true));
 });
 
-describe('a restarted Voice OS', () => {
+describe('a restarted crew server', () => {
 	const state = createInitialState();
 
 	it('the first snapshot → just applied', () => {

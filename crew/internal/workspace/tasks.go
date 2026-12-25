@@ -72,7 +72,7 @@ func LocalSender(from string) bool {
 }
 
 // NewTask is what crew task add records. About, Summary, Facts and Done are
-// a report a task on another machine owes this workstream, which Voice OS on
+// a report a task on another machine owes this workstream, which the server on
 // the main machine delivers (crew task add … --about --done); AboutClosed
 // makes that delivery safe to retry.
 type NewTask struct {
@@ -89,7 +89,7 @@ type NewTask struct {
 // AddTask records a new task, Not started (or a done report), numbered
 // after the last. A report of the same closing already here (About and
 // AboutClosed) is returned instead of a second one: an answer lost on the
-// way makes Voice OS deliver again.
+// way makes the server deliver again.
 func AddTask(ref Ref, nt NewTask) (task.Task, error) {
 	if strings.TrimSpace(nt.Title) == "" {
 		return task.Task{}, errors.New("a task needs a title")
@@ -175,7 +175,7 @@ func freeTaskID() (string, error) {
 const maxIDAttempts = 64
 
 // ListTasks is a workstream's tasks, interrupted runs noticed on the way.
-// A read writes only when it noticed one: Voice OS reads every few seconds.
+// A read writes only when it noticed one: the server reads every few seconds.
 func ListTasks(ref Ref) ([]task.Task, error) {
 	f, err := task.Load(ref.Slug())
 	if err != nil {
@@ -346,7 +346,7 @@ type ClosedTask struct {
 
 // CloseTask finishes a task: its copy trashed, each branch deleted unless it
 // holds work not merged yet (handed or not), and its report delivered when the sender's
-// workstream is on this machine (else left pending for Voice OS).
+// workstream is on this machine (else left pending for the server).
 func CloseTask(tr TaskRef) (ClosedTask, error) {
 	repos, _, err := taskRepos(tr.Ref)
 	if err != nil {
@@ -537,7 +537,7 @@ var errSenderGone = errors.New("the workstream that opened it is gone")
 
 // deliverReport leaves a done task in the sender's workstream with what the
 // closed one found. It starts nothing: a reply is something to read. A
-// sender on another machine (machine:ref) is Voice OS's to deliver. A report
+// sender on another machine (machine:ref) is the server's to deliver. A report
 // of this closing already there is the one delivery — a retry adds nothing.
 func deliverReport(tr TaskRef, t task.Task) (string, error) {
 	to := t.Report.To
@@ -642,7 +642,7 @@ func closeTasksOf(ref Ref) {
 }
 
 // refuseRunningTasks is what removing or renaming workstreams checks first:
-// a task whose session Voice OS has open, or whose run is live, works in a
+// a task whose session the server has open, or whose run is live, works in a
 // copy the removal would trash and under a name the rename would change.
 func refuseRunningTasks(refs ...Ref) error {
 	var open, running []string
@@ -670,7 +670,7 @@ func refuseRunningTasks(refs ...Ref) error {
 	return nil
 }
 
-// sessionOpenError is the contract's words for a task Voice OS holds open.
+// sessionOpenError is the contract's words for a task the server holds open.
 func sessionOpenError(names ...string) error {
 	verb := "has a session"
 	if len(names) > 1 {
@@ -683,7 +683,7 @@ func sessionOpenError(names ...string) error {
 // written: its task file still carries the moved mark, so the refs naming
 // the old name were not all pointed here yet. Run by the next rename of the
 // workstream and by housekeeping's sweep (FinishRenames) — never by a read,
-// which Voice OS makes every few seconds. Before the record names the
+// which the server makes every few seconds. Before the record names the
 // workstream it is a rename under way, left alone; an old name that is a
 // workstream again keeps its refs, the stale mark alone goes. Idempotent.
 // Returns why it is still pending, nil once the mark is gone.

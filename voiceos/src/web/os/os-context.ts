@@ -1,4 +1,4 @@
-// What every card of the Voice OS tab can do: run an API action outside the session (the message
+// What every card of Chat can do: run an API action outside the session (the message
 // box, a mode or a model: a refusal said as a toast), read the lists the whole tab shares, and act
 // on its own pane — every move between cards is one of the pane's actions, run through the session.
 import type { Args } from '../../shared/os-protocol.js';
@@ -78,7 +78,7 @@ export const useOverview = (): Overview => {
 	const overview = useContext(OverviewContext);
 
 	if (!overview) {
-		throw new Error('useOverview outside the Voice OS tab');
+		throw new Error('useOverview outside Chat');
 	}
 
 	return overview;
@@ -88,7 +88,7 @@ export const useOsActions = (): OsActions => {
 	const actions = useContext(OsActionsContext);
 
 	if (!actions) {
-		throw new Error('useOsActions outside the Voice OS tab');
+		throw new Error('useOsActions outside Chat');
 	}
 
 	return actions;
@@ -98,7 +98,7 @@ export const usePane = (): PaneActions => {
 	const pane = useContext(PaneContext);
 
 	if (!pane) {
-		throw new Error('usePane outside a Voice OS pane');
+		throw new Error('usePane outside a Chat pane');
 	}
 
 	return pane;

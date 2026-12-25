@@ -43,7 +43,7 @@ const BACKOFF_MAX_MS = 5000;
 export const backoffMs = (attempt: number): number =>
 	Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** attempt);
 
-const NOT_AVAILABLE = 'Voice OS is not available.';
+const NOT_AVAILABLE = 'Chat is not available.';
 const SESSION_ENDED = 'This session has ended.';
 
 /** What the answer to a session create means: a final no carries the sentence the person is shown. */

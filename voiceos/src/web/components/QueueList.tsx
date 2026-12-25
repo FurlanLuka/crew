@@ -7,7 +7,7 @@ interface QueueListProps {
 	dispatch: Dispatch;
 }
 
-// One queued message as a line: where Voice OS's own information is from, its words, the files it
+// One queued message as a line: where the server's own information is from, its words, the files it
 // carries. Rendered inside one flex item, so the label reads as part of the line.
 export const QueuedText = ({ item }: { item: QueuedMessage }) => (
 	<>

@@ -1,4 +1,4 @@
-// The settings gear, one drawing everywhere a settings button needs it (Voice OS's top bar, a
+// The settings gear, one drawing everywhere a settings button needs it (Chat's top bar, a
 // workspace's settings). A toothed wheel, so it never reads as a sun (light mode).
 export const GearIcon = ({ size = 15 }: { size?: number }) => (
 	<svg

@@ -41,7 +41,7 @@ interface PageClient {
 	device: string;
 }
 
-// The Voice OS tab's own socket (/ws/os/<session>): its session, its words and its audio.
+// Chat's own socket (/ws/os/<session>): its session, its words and its audio.
 interface OsClient {
 	kind: 'os';
 	sessionId: string;
@@ -61,13 +61,13 @@ export interface GatewayOptions {
 	index: Bun.HTMLBundle | Response;
 	onAction: (action: PageAction) => void;
 	readHealth: () => Record<string, unknown>;
-	// A stored image by its name in Voice OS's media folder — nothing else on disk is ever served.
+	// A stored image by its name in the server's media folder — nothing else on disk is ever served.
 	readMedia?: (name: string) => MediaFile;
 	// Set up's commands (POST /api/crew); tests pass a fake. Without it the route answers 503.
 	runCrew?: RunSetupCommand;
 	// A file attached on a session's page (POST /api/attach). Without it the route answers 503.
 	attachFile?: AttachFile;
-	// The Voice OS tab's sessions (/api/v1/os, /ws/os/<session>). Without them those routes answer 503.
+	// Chat's sessions (/api/v1/os, /ws/os/<session>). Without them those routes answer 503.
 	os?: Os;
 	// Phones signed in with their own key (phones.json, read per request). Without it only the token works.
 	findPhone?: FindPhone;
@@ -215,7 +215,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		port: options.port,
 		development: options.development ?? false,
 		routes: {
-			// One page: the browser's router picks Home, Chat, Set up or the Voice OS tab from the path,
+			// One page: the browser's router picks Home, Chat or Set up from the path,
 			// so a deep link or a refresh lands where it was.
 			'/': options.index,
 			'/setup': options.index,

@@ -16,7 +16,7 @@ import (
 // workstreams are grouped under. The pre-8.0 workspace/worktree commands
 // stay as aliases and print one note at a terminal.
 
-// oldWordNote is the one line an old spelling prints at a terminal. Voice OS
+// oldWordNote is the one line an old spelling prints at a terminal. The server
 // and scripts get nothing extra on stdout or stderr.
 func oldWordNote(old, now string) {
 	if isTerminal() && !jsonOutput {

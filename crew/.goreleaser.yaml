@@ -16,7 +16,7 @@ builds:
     env:
       - CGO_ENABLED=0
 
-# Voice OS rides the same release: built by voiceos/scripts/build-release.ts before
+# The server rides the same release: built by voiceos/scripts/build-release.ts before
 # GoReleaser runs, downloaded by `crew` (`crew server start`) for the matching version.
 release:
   # The workflow reads it from the notes' heading (else the tag).

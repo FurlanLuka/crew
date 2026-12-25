@@ -5,7 +5,7 @@ description: >
   workstreams (workspaces and worktrees before crew 8.0), tasks or tools; add a repo from a path or a git URL and prove it runs; check dev server
   status and URLs; check or install what crew needs (crew doctor); start, stop or restart
   dev servers; declare env bindings or overrides; run a script with a workstream's env; open Claude or an editor on
-  a checkout; run crew's server (its page: Chat, Set up and Voice OS) or set its API keys; make a
+  a checkout; run crew's server (its page: Chat and Set up) or set its API keys; make a
   machine a remote or add one (crew server remote, crew server machines); move crew to
   another machine; take a backup or go back to one; or free disk.
 tools: Bash, Read, AskUserQuestion
@@ -95,10 +95,10 @@ reference; `crew help <cmd> [<sub>]` is authoritative when it is not enough.
   (`crew voice …` is the old name and still works). `crew dev stop` and `crew kill` never stop
   it.
 - The server's keys: `crew server keys` shows which are set, never their values (`soniox` for
-  dictation; talking to the Voice OS tab takes `jev` and `anthropic` beside it, and without them it is
+  dictation; talking to Chat takes `jev` and `anthropic` beside it, and without them it is
   clicked and typed to). A key goes in on stdin and only there: hand the user the
   line to run after copying it — `pbpaste | crew server keys set soniox` (or `jev`,
-  `anthropic`) — or Settings → Keys on the page. Never put a key in a command
+  `anthropic`) — or Settings → Voice on the page. Never put a key in a command
   line, a file or your reply, and never echo one back; if the user pastes one to you, don't
   repeat it — give them the line instead. A rejected key is not saved; a running server picks
   a new one up on its next use.

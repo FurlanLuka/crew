@@ -20,16 +20,16 @@ export interface Paths {
 	modesFile: string;
 	handsFile: string;
 	onboardedFile: string;
-	// crew writes phones.json and tailscale.json; Voice OS writes phones-seen.json.
+	// crew writes phones.json and tailscale.json; the server writes phones-seen.json.
 	phonesFile: string;
 	phonesSeenFile: string;
 	tailscaleFile: string;
 	keysDir: string;
 }
 
-// The AI providers' keys, none of them required: dictation takes Soniox's alone, talking to the Voice OS
-// tab all three (shared/voice-keys.ts). Soniox hears and speaks, Jev picks what a request does, Claude (Anthropic) fills in the words and
-// writes the news.
+// The AI providers' keys, none of them required: dictation takes Soniox's alone, talking to Chat
+// all three (shared/voice-keys.ts). Soniox hears and speaks, Jev picks what a request does, Claude
+// (Anthropic) fills in the words and writes the news.
 export interface Keys {
 	soniox: string | null;
 	jev: string | null;

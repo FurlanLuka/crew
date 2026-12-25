@@ -258,7 +258,7 @@ until it restarts.
 - **Tasks** — `internal/task` (data, pure rules, scratch git; never imports `workspace`) +
   `workspace/tasks.go` (what needs the workstream's repos) + `cmd_task.go` (`cmd_task_flags.go` the flag reading, `cmd_task_hook.go` the hook). One file per
   workstream `~/.crew/tasks/<slug>.json` `{next, tasks}` under flock (`task.Update`); a task is
-  `<ref>#<n>` (`ParseTaskRef`, numbers never reused) with a random 6-hex `id` naming its copy (and `fork_main`, which only Voice OS reads)
+  `<ref>#<n>` (`ParseTaskRef`, numbers never reused) with a random 6-hex `id` naming its copy (and `fork_main`, which only the server reads)
   `~/.crew/tasks/scratch/<id>/<repo>` (a git worktree of every member from the main checkout's
   HEAD on `task/<id>`; nothing else — no `.env`, install or ports; `MakeScratch` rolls back a
   partial copy; a repo-less workstream works in its `Dir`). Rules in `rules.go`, table-tested:
@@ -271,11 +271,11 @@ until it restarts.
   `BranchesToDelete` (only merged ones, handed or not), `HandOver`. `CloseTask`
   trashes the copy, deletes branches by that rule and delivers the report as a done task
   (`About` = the closed one) in the sender's workstream when it is local, else leaves it
-  pending for Voice OS. `crew task worktree create|remove` is the WorktreeCreate/Remove hook
+  pending for the server. `crew task worktree create|remove` is the WorktreeCreate/Remove hook
   (stdin JSON, task from `CREW_TASK`, create prints the folder; contract pinned by
-  `voiceos/test/fixtures/shared/task-hook.json`); Voice OS runs create itself (stdin `{}`) before a
+  `voiceos/test/fixtures/shared/task-hook.json`); the server runs create itself (stdin `{}`) before a
   task's Claude starts and starts it in that folder — never the real checkouts; a failure refuses
-  the start and releases the claim. Voice OS holds a task's claim only while a turn runs: an idle turn end is `crew task stop --idle` (a task left Working → needs_you, waiting for words) and the next words claim again with `crew task start --resume`, so `--rounds` counts fresh starts, never turns; `task stop --run=<id>` releases only that claim. `--attached=<pid>` marks the Voice OS worker holding the task's session open (`--detached` clears it; a dead pid counts as detached): `task close`, `rm workstream`/`rm <project>` (`refuseRunningTasks`) and `rename workstream` refuse while it is alive. Under `CREW_TASK`, `--budget`, `--rounds`,
+  the start and releases the claim. The server holds a task's claim only while a turn runs: an idle turn end is `crew task stop --idle` (a task left Working → needs_you, waiting for words) and the next words claim again with `crew task start --resume`, so `--rounds` counts fresh starts, never turns; `task stop --run=<id>` releases only that claim. `--attached=<pid>` marks the the server worker holding the task's session open (`--detached` clears it; a dead pid counts as detached): `task close`, `rm workstream`/`rm <project>` (`refuseRunningTasks`) and `rename workstream` refuse while it is alive. Under `CREW_TASK`, `--budget`, `--rounds`,
   `--spent-run`, `--about`, `--reported` and `--attached` are refused (`taskSetRefusal`, pure). That
   is an accepted risk, a nudge and not a boundary: the agent's own session could edit the task file
   directly; nothing crew enforces is built on it. A report is left once per closing (`AboutClosed`,
@@ -308,7 +308,7 @@ until it restarts.
   stop servers → `TrashMadeSince` (checkouts per ref+repo and non-folder workstreams the
   current records have and the backup's do not — read before the records go back) →
   `backup.ApplyFiles` (writes, then deletes only `removedOnRestore`: schema, tools, tasks,
-  project files) → binaries (`release.InstallFile`, or that release downloaded; the Voice OS
+  project files) → binaries (`release.InstallFile`, or that release downloaded; the server
   stamp written) → each remote `restore --version=<v>` over SSH → `server start` if it was up.
   Status in `backups/<id>/restore.json`; `restoreVerdict` ends `--wait` when the session dies.
 - **Housekeeping** — `internal/housekeeping`: `collect` → `plan(state, now, keep)` (pure)
@@ -331,7 +331,7 @@ until it restarts.
   link (over SSH: the proxy's when `domain`/`server_ip` is set, else the `ssh -L` line), and a
   machine running `remote serve` gets `remoteMachineLine`, exit 0. `crew server …`
   (`cmdServer` → `serverDispatch`, bare = status) is the lifecycle and everything below;
-  `crew voice …` (`cmdVoiceAlias`, bare = start) is the alias forever — Voice OS and older
+  `crew voice …` (`cmdVoiceAlias`, bare = start) is the alias forever — the server and older
   machines call it (`voice _attach`, `voice _restart`, `voice logs --local`, the query
   socket) — with one stderr note only at a tty (`showAliasNote`). tmux sessions
   `crew-server` / `crew-server-remote` (`voice.SessionName`, `RemoteSessionName`), outside
@@ -340,15 +340,16 @@ until it restarts.
   `EnsureRemote`, and `dev.IsServerSession` keeps all of them out of `sessionsToStop` and
   marks them `Kept` in `procs`; uninstall stops them by name. `voice.PageURL()` is the page
   without its sign-in token — what a terminal line may print.
-- **Voice OS** — `voiceos/` (Bun/TypeScript, its own README and tests) is crew's server; user-facing
-  copy calls the process "crew's server" and the name Voice OS belongs to the third tab alone. Home
-  leads to Chat (the web cockpit — one Claude Code session per worktree and per task, typed to or
-  dictated into its box and answered on the page), Set up (every config form, each running one crew
-  command, plus a Setup with Claude chat per machine) and the Voice OS tab (below). Sessions open
+- **Chat and Set up** — `voiceos/` (Bun/TypeScript, its own README and tests) is crew's server; user-facing
+  copy calls the process "crew's server". The page was called Voice OS until 8.1: the binary, the folder,
+  the `voice` package and `os` (`src/os`, `src/web/os`, `/api/v1/os`) keep those names, and nothing a
+  user reads does. Home leads to Chat (below: one Claude Code session per workstream and per task,
+  clicked, typed or talked to) and Set up (every config form, each running one crew
+  command, plus a Setup with Claude chat per machine). Sessions open
   their messages with `<spoken>` tags (the page shows the tag's text as the message's first line);
   the narrator in `voiceos/src/announce/` (`createAnnouncer` → `announce(event)`: a `turn_ended`
   event in, `{text, priority} | null` out) is live — with Claude Haiku and the `anthropic` key it
-  words each finished turn a tab could get as news for the Voice OS tab (`src/os/announce-feed.ts`). Set up's `--json` reads are
+  words each finished turn a tab could get as news for Chat (`src/os/announce-feed.ts`). Set up's `--json` reads are
   pinned by Go-written goldens in `voiceos/testdata/` (`cmd_golden_test.go`, `-update-golden`;
   `crew-lines.json` is crew's own mutation and refusal lines), and every argv it builds
   (`voiceos/test/fixtures/shared/setup-argv.json`) must walk `help.Root`
@@ -361,7 +362,7 @@ until it restarts.
   `voiceos/scripts/build-release.ts` builds the per-platform archives GoReleaser attaches
   (`release.extra_files`); `bun run install-dev` builds from source into the same path and drops
   the stamp. **Dev push** (`cmd_server_dev.go`, `internal/voice/devpush*.go`): `crew server dev push`
-  from a checkout on any machine builds crew + Voice OS per target (`DevPushTargets`: the main plus
+  from a checkout on any machine builds crew + the server per target (`DevPushTargets`: the main plus
   `ssh uname -sm` per remote; a remote asks the main through its query socket, `voice dev _targets`)
   as `dev-<sha>[-dirty-<hash>]`, then hands off to the main (`voice dev _handoff <version>` — no path; the main's link appends
   `--source=<id>`, never the remote; the main fetches `.crew/dev-push/<version>` from it) where `RunDevPush` runs detached in tmux `crew-voice-push`: gather a
@@ -369,7 +370,7 @@ until it restarts.
   `InstallScript` (chmod 755, codesign on macOS, and the new crew's `--version` must be this push's before the rename, else nothing is replaced; scp runs with `-p`) + restart in `RestartOrder` (other remotes, the main, the source last). Status in
   `~/.crew/voiceos/dev-push.json`. `release.IsDevBuild` (`dev`, `dev-*`) is the one dev rule; a
   `dev-<sha>` stamp is exact in `DecideDaemon`. `crew server start` checks tmux and `claude` first (`UnmetRequirements`) and hands the
-  `claude` it found to Voice OS (`VOICEOS_CLAUDE_BIN`): the tmux server's PATH is not the
+  `claude` it found to the server (`VOICEOS_CLAUDE_BIN`): the tmux server's PATH is not the
   caller's. **Remote machines:** the same binary is a remote with `voiceos remote serve` (a
   daemon in tmux `crew-server-remote`, its own `~/.crew/voiceos/remote/`, a 0600 unix socket) that
   runs only the session manager; `crew server remote` starts it, `crew voice _attach` (hidden, stdout
@@ -378,7 +379,7 @@ until it restarts.
   effects and prefixes reports, and a reconnect is a snapshot the main reconciles (`remote/resync.ts`),
   never an event replay; unacked effects ride in the next hello. A remote behind the main's release is
   updated by the main (`crew update` over SSH, once per version; never a downgrade). `~/.crew/voiceos/machines.json` is
-  the machine list (`crew server machines`, the page), watched by the running Voice OS; what a
+  the machine list (`crew server machines`, the page), watched by the running server; what a
   change could not do is `State.machineNotice`, shown on every screen until dismissed.
   **Discord** (optional, text only): `crew server discord setup` (`cmd_server_discord.go`,
   `internal/voice/discord.go`) takes only the bot token (stdin), checks it against Discord REST
@@ -389,7 +390,7 @@ until it restarts.
   Discord's position) and a voice channel when the guild has one (`pickVoiceChannel`, optional; its
   chat is `--text-channel=voice`, and the fallback for a guild with no text channel). No owner is
   looked up; `--user` is accepted and ignored with one note (`owner` is still read from old files).
-  Voice OS has no bot of its own; only crew posts.
+  The server has no bot of its own; only crew posts.
   `crew server discord send` (`discord_send.go`) posts with that token by REST — to `text_channel`,
   else the voice channel's own chat (`MessagesChannel`); every limit is checked before anything goes. A remote has no token: it stages
   the message under `~/.crew/discord-out/<id>/` and asks the main (`voice discord _send <id>`, the
@@ -402,10 +403,10 @@ until it restarts.
   `gateway/phone-page.ts`): `crew server phones [ls] | add [--name] | rm <id>` keep
   `~/.crew/voiceos/phones.json` (`{id, name, key_sha256, created}`, flocked + atomic; only the key's
   sha256 is kept, so `add` prints the link `<base>/phone/<key>` once). `phoneBase` (pure) picks the
-  base: tailscale.json's url → the proxy when it answers for Voice OS → localhost (`via`
-  tailscale|proxy|local). `phones-seen.json` (`{id: {seen, device}}`) is Voice OS's alone, so Go
+  base: tailscale.json's url → the proxy when it answers for the server → localhost (`via`
+  tailscale|proxy|local). `phones-seen.json` (`{id: {seen, device}}`) is the server's alone, so Go
   and TS never write one file. `/phone/<key>` never redirects (the saved app's address must keep the
-  key): a known key gets the app's HTML, opened on the Voice OS tab (`OsInstallGuide` first in a browser, the address kept until it is dismissed), with the session cookie (Secure when `isSecureRequest`), a
+  key): a known key gets the app's HTML, opened on Chat (`OsInstallGuide` first in a browser, the address kept until it is dismissed), with the session cookie (Secure when `isSecureRequest`), a
   per-key manifest (`/phone/<key>/manifest.webmanifest`, start_url and id the link, scope `/`),
   `apple-mobile-web-app-*` tags, the `/icons/*.png` (180/192/512, embedded) and
   `window.__VOICEOS_PHONE__`; an unknown or revoked key gets a plain 401. `isAuthorized` accepts the
@@ -415,35 +416,13 @@ until it restarts.
   installed, running, signed in and HTTPS is on, then runs `tailscale serve --bg --https=443
   http://127.0.0.1:<port>` and writes `~/.crew/voiceos/tailscale.json` `{host, url}`; `off` removes
   it. `listAllowedOrigins` is re-evaluated per check and adds `https://<host>` from it.
-  **Chat's phone layout** (`web/phone.ts`, `components/phone/*`; the phone link opens Voice OS, Chat is one tap away on Home; its address never follows the screen on a phone, whose back is a mark on the history entry): `isPhone` = a `/phone/` path, the server's
-  mark, or a viewport ≤ 600 px at load, decided once. `PhoneVoiceOS` swaps only the tree inside
-  `VoiceOS` (dictation, notices and dialogs stay): `PhoneTopBar`, Home = `PhoneHome` (a grouped
-  list, `describePhoneCard`), each screen a `.ph-screen` that slides by depth (`phone-nav.ts`: one back
-  rule, `parentView`), swiped back from the left edge in the installed iPhone app (`use-swipe-back.ts`: Home drawn underneath, hidden, whenever the swipe is armed; one transform and one opacity write per frame) and
-  popped by the browser's back through one history entry (`use-phone-history.ts`), moved at once
-  before the server answers (`use-phone-pending.ts`: each unanswered `switch_view` queued in order,
-  any other server view wins, 3 s timeout), sized to the
-  visual viewport (`use-phone-viewport.ts`: height and offset, `data-keyboard` when it is up),
-  `PhoneSession` (`AskDock`/`DenialSheet` as the stream's last children, `PhoneQueue`'s "N queued"
-  row and sheet under it), `PhoneMore` (⋯: the tools, a new
-  task and `WorkstreamDevServers`, shared with `Cockpit`'s sidebar — tools, main session, tasks and
-  dev servers, nothing else; a sub-agent opens from its Agent line, an ask's steps from the
-  asker's card; each task row's right slot (`TaskRowActions.tsx`) holds its controls,
-  `taskRowActions(task)` in `web/workstream.ts` (start, stop, hand, close with a confirm, reopen):
-  shown on hover or focus-within on a desktop, left of the badge, the title giving way through the
-  row's spacer, never a taller row; one action at a time per row (`usePendingAction`, until the record
-  changes or 10 s); a phone's ⋯ opens them in a sheet (a ⋯, not a long-press: the list scrolls under
-  the thumb and a long-press is undiscoverable); the main row and each task row (`#n` dim before its title) carry `AgentsBadge` while
-  that session has sub-agents running: a sibling of the row's button, its list a manual popover
-  (the top layer; a bottom sheet on a phone, also in ⋯'s chips) whose entries open the transcript
-  through `useSessionDialogs().openAgent(ref, taskId)`; `web/agents.ts` is the count and the rows), `PhoneBar` (one field: the box in the middle, send for
-  what is typed or the mic to dictate on the right; a dictation shows its live words with Discard
-  and Done; no box off a session; in a wide window on a large screen, `IS_LARGE_SCREEN`, the mode and model chips in it on the left, the context on the right, else one icon opening `SessionMenu`'s sheet), `InstallGuide` (a `/phone/` link not standalone: iOS steps or
-  Android's install prompt). `phone.css` is scoped under `.vo.phone`.
+  A phone gets the same Chat, laid out by the window (`web/small-screen.ts`, below); its address never
+  follows the screen, whose back is a mark on the history entry (`use-phone-history.ts`).
+  `web/phone.ts` is what the page knows of the device (a phone's link, an installed app, a large screen).
   An installed app in an iPad window has iPadOS's window controls over its top left corner, reported by no
   CSS inset: `use-window-controls.ts` marks `<html data-window-controls>` and `window-controls.css` moves every
-  top bar clear of them. Settings → Your phone
-  (`YourPhone.tsx`, `your-phone.ts`) is the QR code, the Tailscale checklist and Revoke, each a
+  top bar clear of them. Settings → Phone and tablet
+  (`os/settings/PhoneSettings.tsx`, `your-phone.ts`) is the QR code, the Tailscale checklist and Revoke, each a
   crew command.
   **Queries** (`cmd_server_query.go`, `internal/voice/query*.go`, `remote_query.go`): `crew server
   logs|debug-notes [show <n>]|notes` are read-only, `parseQueryArgs` pure (unknown flags fail,
@@ -457,44 +436,32 @@ until it restarts.
   relays its stdout, stderr and code verbatim; with no main, logs fall back to its own files and
   notes fail. `main` is a reserved machine id. The notes key rule (`ToNotesKey`) and the socket
   lines are pinned by `voiceos/test/fixtures/shared/`.
-  **Typed words and dictation:** typed text goes to the session on screen and nowhere else
-  (`router/router.ts`, `routeTyped`, behind `gateway/client-messages.ts`; off a session's screen it
-  is dropped and logged, and the page keeps it with "Open a session to send it"). "By the
-  way"/"btw" to a working or blocked session asks aside (`state/delivery.ts`, `decideDelivery`).
-  Typed words never answer what a session waits on: with a permission, plan, question or held
-  `/clear`/`/compact` open (`state/asks.ts`, `isAwaitingButtons`; a blocked call is not one) the
-  page keeps them in the box ("Answer it with the buttons above", `web/box-hint.ts`) and
-  `routeTyped` drops any that arrive, a "by the way" aside excepted (`holdsTypedWords`). A task
-  whose workstream is gone is dropped; `activate` refuses task refs (a crashed task's Restart is
-  `task_start`).
-  `state/refs.ts` matches written names (`findRefsByName`, `normalizeName`). **Dictation** is
-  speech-to-text only (`speech/voice-in.ts`, Soniox through `speech/stt.ts`, no
-  `language_hints`, no endpoint detection): the composer's mic (or the phone bar's) sends
-  `ptt_start`, its live words go to that tab alone as `dictation_words` (never into the state:
-  two tabs never see each other's), `ptt_stop` sends the final words to that tab alone as
-  `dictation_kept`, appended to its box verbatim once (`web/dictation.ts`, `appendDictation`;
-  `web/use-connection.ts` `DictationFeed.takeKept`; `web/use-dictation.ts`) — nothing heard is
-  ever sent to a session; `ptt_cancel` throws it away, and leaving the page or the screen
-  (`readDictationScreen`: a dictation belongs to the box it started in) mid-dictation sends it, and after Done it also drops the dictation still finalizing. A `dictation_error` shows
-  beside the box and ends the dictation; a gateway `error` is only logged.
+  **Typed words** go to the session they were typed to and nowhere else: `planTypedSend`
+  (`state/typed-send.ts`, pure, behind `api/act.ts`). "By the way"/"btw" to a working or blocked
+  session asks aside (`state/delivery.ts`, `decideDelivery`). Typed words never answer what a session
+  waits on: with a permission, plan, question or held `/clear`/`/compact` open (`state/asks.ts`,
+  `isAwaitingButtons`; a blocked call is not one) they are refused and stay in the box, a "by the way"
+  aside excepted (`holdsTypedWords`). A task whose workstream is gone is refused; `activate` refuses
+  task refs (a crashed task's Restart is `task_start`).
+  `state/refs.ts` matches written names (`findRefsByName`, `normalizeName`).
   Its keys live in `~/.config/crew-voiceos/*.key` (0600), never in the environment. `KeyNames` is
   Soniox alone (dictation); `OptionalKeyNames` are `jev` and `anthropic`, which only talking
-  to the Voice OS tab takes beside it, never asked for or reported missing. `crew server keys` lists both after
-  Soniox's (`--json` marks them `optional`), so Settings → Keys shows each set or not set; Voice OS
+  to Chat takes beside it, never asked for or reported missing. `crew server keys` lists both after
+  Soniox's (`--json` marks them `optional`), so Settings → Voice shows each set or not set; the server
   reads them from their files only (no env name in `keyEnv`). What each is for, on the page:
   `web/key-info.ts`.
   `config.ts` `Keys` is `{ soniox, jev, anthropic }`, watched by `key-watcher.ts`.
-  The page asks for Soniox's, `crew server keys set` takes any on stdin, and `crew server start` at
+  Settings → Voice and `crew server keys set` take any (on stdin), and `crew server start` at
   a tty asks for Soniox's when it is missing; Soniox's and Anthropic's are checked (`CheckKey`:
   401/403 is a rejection, anything else saves with a warning), Jev's is saved as given
   (it has no free check). Without Soniox's the mic is disabled and
-  everything else works. The narrator eval (the one suite left, for the tab's news; its prompt changed in the 8.0 review,
+  everything else works. The narrator eval (the one suite left, for Chat's news; its prompt changed in the 8.0 review,
   so it is due a run when the developer asks) costs money: never in CI, run locally when asked — the `voiceos-evals` project skill
   (`.claude/skills/voiceos-evals/`) has the command, cost and rules.
   **Chat API** (`voiceos/src/api/`, README "Chat API"): `/api/v1` beside the page's snapshot, for a
   front end other than the page — domain reads off the State (`read.ts`, field by field, never screen
   state), requests checked then dispatched as the page's own Actions (`act.ts`; a send follows
-  `routeTyped`'s rules — `409 ASK_WAITING` while an ask holds typed words, "by the way" aside, an
+  `planTypedSend`'s rules — `409 ASK_WAITING` while an ask holds typed words, "by the way" aside, an
   inactive workstream's session activated; an answer names its ask, a stale one is `409
   ASK_NOT_OPEN`; an unreachable machine `503`, words to it queued; taking back queued words is
   `cancel_queued`), `/events` as SSE of id-only events diffed off two States (`events.ts`,
@@ -505,7 +472,7 @@ until it restarts.
   /sessions/:ref/attachments/:id` (take back a waiting file), `POST /tasks/:ref/reopen`, tools added, edited, deleted and run
   `where: main | task`, and `GET /status` (usage and the machine notice, `status_changed`; a dismissal names the notice's words); files are added through the page's
   `POST /api/attach`.
-  **The Voice OS tab** (`voiceos/src/web/os/`, route `/os…`): Home's third tab, a
+  **Chat** (`voiceos/src/web/os/`, route `/chat…`; the old `/voice…` and `/os…` open the matching screen, replaced in place): a
   workspace of cards in its own layout — the group in play is the big card (main pane: a session,
   a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
   server's log, tasks, a task's details, closed tasks, tools, Needs you, sub-agents); parked groups are the rail's entries
@@ -517,7 +484,7 @@ until it restarts.
   Agents button (`agents.ts`, `tools/agents-tools.tsx`) lists every session's running sub-agents beside, off the session summaries' `subagents`. Every card is a
   tool (`tools/`: views, collections and mutations, `registry.ts` with the roots; names in
   `shared/os-tools.ts`, which the server's news uses too): clicks and voice take one path through
-  the tab's session in crew's server (`src/os/`, below), which picks the action; the browser runs it against the chat API through `client.ts`, its one data door (reads
+  this browser's session in crew's server (`src/os/`, below), which picks the action; the browser runs it against the chat API through `client.ts`, its one data door (reads
   cached by key, its actions, `/events`; `cache.ts`, pure, says which keys an event makes stale).
   Cards follow the cache live and report it back (`useLiveReport`), so voice reads what is shown; a
   click waits for its pane's last report to go (`PaneView`, `holdFor`), and every answer carries the
@@ -536,7 +503,7 @@ until it restarts.
   what you can say (`say-examples.ts`, each example tied by a test to an action), opening, machines, Discord; keys and pairing links go
   through `/api/crew` and never enter a pane's data. **"/"** is `SlashMenu` over the shared `web/slash-commands.ts`. **One design at every
   size** (`web/small-screen.ts`, read live): small = ≤ 600 px wide, or short and touch; side cards then slide up from the bottom. No
-  separate phone version, and never Chat's look. The page asks `GET /api/v1/os` which keys are missing, opens a session with `POST
+  separate phone version. The page asks `GET /api/v1/os` which keys are missing, opens a session with `POST
   /api/v1/os/sessions` and talks to it on `/ws/os/:id`. It draws the page's own stream, ask sheets (with `SayHintsContext`: the words that answer
   them), mode and model chips and attachments, fed by `adapt.ts`. `web/os/workspace/` is what the cards stand on (tools,
   collections, the session's client, microphone and speaker);
@@ -576,9 +543,8 @@ until it restarts.
   dictated words. `testdata/os/` holds the recorded cases the rules and whole sessions replay
   (`golden.spec.ts`, `transcripts.spec.ts`); UI tests run the real sessions with scripted providers
   (`test/support/scripted-os.ts`).
-  **Active sessions and names** are Voice OS's own preferences, with no crew command. Only an
-  active session's Claude runs; an inactive one has no process, gets no dev fix offer
-  (`dev/watch.ts`) and is browsed and activated on the page. `shared/active.ts` is the one
+  **Active sessions and names** are Chat's own preferences, with no crew command. Only an
+  active session's Claude runs; an inactive one has no process and is browsed and activated on the page. `shared/active.ts` is the one
   reading of `state.active` outside the reducer and its persistence: `isActive` (never a setup
   session, this Mac's `setup` or a remote's `vm1:setup`: those live in Set up's chat), `canRun`
   (what may have a running Claude — an active session or any machine's setup session; only the
@@ -594,21 +560,12 @@ until it restarts.
   in `state.pendingActivations` (`PENDING_ACTIVATION_MS`). A remote's setup session runs for its own
   Set up chat, never replaced by the main's. `state.names` (full ref → name, unique; an empty name
   clears). Persisted in `~/.crew/voiceos/active.json` (`pinned.json` read
-  only when it is missing, then migrated) / `names.json`, the screen in `view.json`. **Groups**
-  (`state.groups`, `state.openGroup`, `groups.json` in the 7.x format; `shared/groups.ts` pure,
+  only when it is missing, then migrated) / `names.json`; which session is on screen is each browser's own and never in the state. **Groups**
+  (`state.groups`, `groups.json`, a 7.x file still read; `shared/groups.ts` pure,
   `state/groups.ts`) are the page's alone: a membership over the active set (main and
   plain sessions; a task is never active, so never in one), each group one block in `state.active`
   (bar position = its first member), kept so by `reconcileGroups`, which `reduce()` runs after every
-  input (members no longer active leave, one left dissolves, the open group closes when a session
-  outside it comes on screen or is activated — a member's task on screen is its member's, by
-  `baseRef`); ids are the lowest free `g<n>`. The bar draws `layoutBar` (a chip per group with two
-  or more members present, an open group as the whole bar); Home and the phone's Home list each
-  drawn group first, then the other workstreams by project (`listHomeSections`, `web/workstream.ts`).
-  The first 8.0 start says what changed once (`memory/upgrade-notice.ts`; silent on groups, which
-  carry over, one line that voice is gone, and a saved notice loses an earlier build's "groups are
-  gone" line). An active
-  session opens as `{kind:'session', from:'active'}` (`toShownView`), so its tabs are the active
-  set and Esc goes back to Active (`parentView`); `readSessionLabel` (`shared/machines.ts`) is the
+  input (members no longer active leave, one left dissolves); ids are the lowest free `g<n>`. `readSessionLabel` (`shared/machines.ts`) is the
   one label rule — a name, else the crew label — and a named session is never prefixed with its
   machine. The always-present **setup** session flag is still `Session.isPinned` (cwd home, crew
   setup only): the name stays because it is on the wire to remotes. Each session has a permission
@@ -625,22 +582,22 @@ until it restarts.
   `conversation_reset`); the composer's `ContextMeter` shows it and sends `/compact` or `/clear`,
   which go through the held-command confirm. **Slash commands:** the worker lists a session's
   commands (`commands_listed` → `Session.commands`); the page's "/" menu (`web/slash-commands.ts`,
-  `VOICE_OS_COMMANDS`) adds Voice OS's own, run on the page and never sent to Claude:
+  `VOICE_OS_COMMANDS`) adds Chat's own, run on the page and never sent to Claude:
   `/reload-plugins [force]`, `/reload-skills`, `/model`, `/mode`, `/stop`, `/debug <text>` (a
   `save_debug_note` action: the note plus a snapshot of the page into `logs/debug-notes.jsonl`),
   `/update` and `/restart` (Set up's `update` and `server_restart` on the main); a `/debug` note
-  takes up to `MAX_TEXT_CHARS`, like the box. **Notes** are read-only: nothing in Voice OS reads or
+  takes up to `MAX_TEXT_CHARS`, like the box. **Notes** are read-only: nothing in the server reads or
   writes them, and `crew server notes` reads the `notes/` earlier builds saved.
   **Plain sessions** are folder workstreams of the chat project (`workspace/chats.go`:
   `ChatProject`, `AddChat`, `RemoveChat`, `ListChats`): ref `chat/<id>`, `Dir` set, no repos, the
   given name in `Title`. `crew chat add [--dir] [--name]` / `chat rm` / `ls chats` (`cmd_chat.go`)
-  keep their 7.x shapes. Voice OS lists each beside the workstreams, `isChat` on the session: no
+  keep their 7.x shapes. The server lists each beside the workstreams, `isChat` on the session: no
   crew orientation, no `CREW_REF`, no dev-server reads; the crew name is its given name
   (`readGivenName`). Made and removed through Set up's door (`chat_add`/`chat_rm`); a new ref's activation is held until it is listed.
   **Sessions asking sessions** (`sessions/session-ask-tools.ts`, `session-ask-fork.ts`, `fork.ts`,
   `peer-paths.ts`, `secrets.ts`, `state/session-asks.ts`): every non-setup session gets an in-process
   MCP server `voiceos` (`ask_session`, `request_secret`, `open_task`, and `search_files` —
-  `peer-search.ts`, Voice OS's own read-only search, since Claude Code no longer ships Grep/Glob; a
+  `peer-search.ts`, the server's own read-only search, since Claude Code no longer ships Grep/Glob; a
   task's session also `set_status`, `ask_main`, `hand_over`; constant names and descriptions,
   `alwaysLoad`, in `allowedTools`), built fresh per query by `SessionAskBridge.serverFor` and
   carried in `QueryLaunch.peerServer`, so forks declare the same tools and keep the prompt cache
@@ -655,7 +612,7 @@ until it restarts.
   → `secret_transfer` to the target's machine, which reads it and sends the bytes beside the state
   into a 0600 temp file under `voiceos/secrets/<ref>/` (gone when the session stops, swept after 24 h);
   only the path reaches the asker. Handed-over files cross machines as `attachment_chunk`s both ways.
-- **Tasks in Voice OS** (`shared/tasks.ts`, `state/tasks.ts`, `sessions/task-run.ts`,
+- **Tasks on the page** (`shared/tasks.ts`, `state/tasks.ts`, `sessions/task-run.ts`,
   `crew/task-effects.ts`): a task's session is `<ref>#<n>` (`splitRef(...).task`, `baseRef` strips
   it before crew calls and dev reads), a `Session` outside `state.order` and the active set;
   `canRun` takes it while its workstream is known. Tasks ride on the worktrees list
@@ -668,7 +625,7 @@ until it restarts.
   `--spent-run`, a stop `task stop`. A task added `--fork-main` (`fork_main` on the record: the New task sheet's "Start with the main session's context (summarised)") whose session has no conversation of its own starts from the main session's registry id with `forkSession` (the main's untouched), its first send `/compact` naming the task and its folder (`buildForkCompact`) as a send of its own ahead of the task's words; no main conversation → a fresh start and `FORK_UNAVAILABLE_NOTICE`. The New task sheet has a workstream picker only when no workstream is given (none is on screen). A closed task owing a report to another machine is delivered by
   the main (`deliverReports`: `task add … --about --about-closed --done` there, then `task set
   --reported`; `reportsInFlight` and crew's `--about-closed` dedupe keep it once). A task on
-  screen is written to though it is never active (`routeTyped`: words start it).
+  screen is written to though it is never active (`planTypedSend`: words start it).
 - **The 8.0 migration** (`cmd_upgrade.go`, `workspace/schema.go`): `~/.crew/schema.json`
   holds the version; `MigrationPending` = below 8 with old state present. `decideMigration(pending,
   trigger, up)` (pure) runs it at a launch (crew's server or a remote daemon starting, the old
@@ -722,7 +679,7 @@ crew/
     task/       tasks: records, pure rules (rules.go), scratch copies — never imports workspace
     tool/       saved tools (~/.crew/tools.json)
     words/      the one plural rule for printed counts
-    voice/      Voice OS lifecycle (tmux session, remembered port, proxy route, login link), its
+    voice/      crew's server's lifecycle (tmux session, remembered port, proxy route, login link), its
                 install (install.go), requirements (requirements.go), API keys (keys.go), phone
                 links (phones.go) and Tailscale serve (tailscale.go)
     workspace/  Ref/Resolved, workstream CRUD, migration (migrate.go, schema.go), base branches,
@@ -791,10 +748,10 @@ the runners are done; `l` opens the runner logs (`NewSetupLogsView`).
   is stale — `UPDATE_DOCS=1 go test ./internal/help -run TestCommandsDocIsCurrent`). The guides
   (`docs/guides/`), `docs/concepts.md`, the README and the plugin files (`agents/crew.md`,
   `skills/*/SKILL.md`) follow by hand. A change to Chat's own slash commands
-  (`voiceos/src/web/slash-commands.ts`), or to what the Voice OS tab's actions answer to
-  (`voiceos/src/web/os/tools/*.tsx`), updates `docs/guides/voice-os-commands.md` in the same
-  change. The guides are `chat.md` (Chat), `voice-os.md` (the Voice OS tab), `setup.md` and
-  `voice-os-commands.md` (both tabs' words).
+  (`voiceos/src/web/slash-commands.ts`), or to what Chat's voice actions answer to
+  (`voiceos/src/web/os/tools/*.tsx`), updates `docs/guides/chat-commands.md` in the same
+  change. The guides are `chat.md` (Chat), `setup.md` and `chat-commands.md`; `voice-os.md` and
+  `voice-os-commands.md` only point at them.
 - **Tab-separated output** for CLI list commands; `--json` everywhere via the global flag
   stripper (`extractFlag` stops at `--` so `crew run … -- child --json` keeps the child's flag).
 - **Bubbletea** for the launch view; arrows/enter/esc; letters as accelerators. Every other

@@ -252,12 +252,12 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 		return reduceMachine(state, input, stamped, reduceInput);
 	}
 
-	// The active set is this Voice OS's own: changing it is never refused for a machine out of reach.
+	// The active set is this crew server's own: changing it is never refused for a machine out of reach.
 	if (isActiveInput(input)) {
 		return reduceActive(state, input, stamped.at);
 	}
 
-	// Names are this Voice OS's own too: a session out of reach is renamed like any other.
+	// Names are this crew server's own too: a session out of reach is renamed like any other.
 	if (isNameInput(input)) {
 		return reduceName(state, input);
 	}
@@ -580,7 +580,7 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 			return withoutEffects({ ...state, limits: input.limits });
 
 		case 'conversation_reset': {
-			// The next message is the new conversation's first, so it carries Voice OS's context again.
+			// The next message is the new conversation's first, so it carries the server's context again.
 			const reset = updateSession(state, input.ref, (session) => ({
 				...session,
 				isFresh: true,

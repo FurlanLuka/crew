@@ -14,7 +14,7 @@ import (
 // FilePlan is what putting a backup's state back does to the files: every
 // backed-up file written as it was, and the records a later version added
 // removed — project files made since, schema.json, tasks and tools. Anything
-// else made since (Voice OS's notes, research, journal) is the developer's
+// else made since (the server's notes, research, journal) is the developer's
 // and stays; files a backup never keeps (checkouts, logs, media) are left
 // alone too.
 type FilePlan struct {

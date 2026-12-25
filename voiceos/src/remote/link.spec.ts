@@ -276,7 +276,7 @@ describe('a remote over a link', () => {
 
 		await until(() => other.store.state.machines.vm1?.status === 'error', 'refused');
 
-		expect(other.store.state.machines.vm1?.detail).toBe('Another Voice OS drives this machine.');
+		expect(other.store.state.machines.vm1?.detail).toBe('Another crew server drives this machine.');
 		expect(isConnected(first.store)).toBe(true);
 	});
 
@@ -290,7 +290,7 @@ describe('a remote over a link', () => {
 		await until(() => store.state.machines.vm1?.status === 'error', 'refused');
 
 		expect(store.state.machines.vm1?.detail).toBe(
-			'This machine runs Voice OS older and the main test: run crew update on the older one, then crew server remote there.',
+			'This machine runs crew older and the main test: run crew update on the older one, then crew server remote there.',
 		);
 	});
 
@@ -459,7 +459,7 @@ describe('a remote over a link', () => {
 			await until(() => store.state.machines.vm1?.status === 'error', 'refused');
 
 			expect(store.state.machines.vm1?.detail).toBe(
-				'Build box runs Voice OS 5.2.0, newer than this one (5.1.0): run crew update here, then crew server restart.',
+				'Build box runs crew 5.2.0, newer than this one (5.1.0): run crew update here, then crew server restart.',
 			);
 		});
 	});
@@ -1159,7 +1159,7 @@ describe('sessions asking sessions across the link', () => {
 
 		expect(both.delivered[0]?.toRef).toBe(ASKER);
 		expect(readFileSync(path, 'utf8')).toBe('STRIPE_KEY=sk_live_never_in_state\n');
-		expect(last).toMatchObject({ kind: 'user', from: 'Voice OS' });
+		expect(last).toMatchObject({ kind: 'user', from: 'crew' });
 		expect(
 			both.main.store.state.sessions[ASKER]?.stream.find((item) => item.kind === 'session_ask'),
 		).toMatchObject({ status: 'answered', answer: path });

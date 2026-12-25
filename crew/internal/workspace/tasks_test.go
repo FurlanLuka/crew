@@ -247,7 +247,7 @@ func TestCloseTask_ReportsToSender(t *testing.T) {
 	}
 }
 
-// A sender on another machine is Voice OS's to reach: the report waits.
+// A sender on another machine is the server's to reach: the report waits.
 func TestCloseTask_RemoteSenderWaits(t *testing.T) {
 	main, _ := taskStream(t)
 	tk, _ := AddTask(main, NewTask{Title: "x", From: "vm1:shop/main"})
@@ -467,7 +467,7 @@ func TestTaskWorkdir_KeepsBasesOnRerun(t *testing.T) {
 	}
 }
 
-// A task whose session Voice OS has open keeps its copy and its name: close,
+// A task whose session the server has open keeps its copy and its name: close,
 // rm workstream, rm <project> and rename refuse in the contract's words; a
 // dead attached pid counts as detached.
 func TestAttachedTask_RefusesCloseRemovalAndRename(t *testing.T) {

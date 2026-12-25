@@ -159,7 +159,7 @@ func TestEnsureInstalled(t *testing.T) {
 }
 
 func TestRefresh(t *testing.T) {
-	t.Run("never installed → nothing downloaded: crew update never adds Voice OS", func(t *testing.T) {
+	t.Run("never installed → nothing downloaded: crew update never adds crew's server", func(t *testing.T) {
 		bin := isolateBinary(t)
 		requests := serveRelease(t, "4.3.0", buildArchive(t, "voiceos", "x"))
 
@@ -172,7 +172,7 @@ func TestRefresh(t *testing.T) {
 			t.Errorf("%d requests, want none", *requests)
 		}
 		if _, err := os.Stat(bin); !os.IsNotExist(err) {
-			t.Error("Voice OS was installed by an update")
+			t.Error("crew's server was installed by an update")
 		}
 	})
 	t.Run("already that release → nothing downloaded", func(t *testing.T) {

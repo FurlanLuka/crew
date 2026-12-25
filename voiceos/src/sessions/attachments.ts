@@ -254,7 +254,10 @@ export const sweepAttachments = ({ dir, maxAgeMs, now }: SweepAttachmentsParams)
 // What the session's Claude is told with the words: where each file is, one a line (names may hold
 // commas and spaces). Read back by history to show the files again.
 export const ATTACHED_NOTE_HEAD =
-	'(Voice OS note — the developer attached these files; open them with Read:';
+	'(crew note — the developer attached these files; open them with Read:';
+
+// The head earlier builds wrote, still in their transcripts.
+const OLD_NOTE_HEAD = ATTACHED_NOTE_HEAD.replace('crew', 'Voice OS');
 
 export const describeAttached = (paths: string[]): string =>
 	[ATTACHED_NOTE_HEAD, ...paths.map((path) => `- ${path}`), ')'].join('\n');
@@ -262,14 +265,15 @@ export const describeAttached = (paths: string[]): string =>
 // A prompt read back from the transcript: the developer's words without the note, and the paths it
 // listed. The note runs from its head to its closing line (a path may itself hold a parenthesis).
 export const splitAttachedNote = (text: string): { text: string; paths: string[] } => {
-	const start = text.indexOf(ATTACHED_NOTE_HEAD);
+	const head = text.includes(ATTACHED_NOTE_HEAD) ? ATTACHED_NOTE_HEAD : OLD_NOTE_HEAD;
+	const start = text.indexOf(head);
 
 	if (start < 0) {
 		return { text, paths: [] };
 	}
 
 	const lines = text
-		.slice(start + ATTACHED_NOTE_HEAD.length)
+		.slice(start + head.length)
 		.split('\n')
 		.slice(1);
 	const end = lines.indexOf(')');

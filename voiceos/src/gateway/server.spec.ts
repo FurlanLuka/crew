@@ -366,7 +366,7 @@ describe('parseClientMessage', () => {
 		expect(parseClientMessage(note(MAX_TEXT_CHARS + 1)).ok).toBe(false);
 	});
 
-	it('a client cannot attach a Voice OS note to a message', () => {
+	it('a client cannot attach a crew server note to a message', () => {
 		const parsed = parseClientMessage(
 			JSON.stringify({
 				type: 'action',
@@ -402,7 +402,7 @@ describe('parseClientMessage', () => {
 			{ type: 'set_model', ref: 'store/main', model: 'opus; rm -rf ~' },
 			{ type: 'set_model', ref: 'store/main', model: '' },
 			{ type: 'set_model', ref: 'store/main', model: 'x'.repeat(81) },
-			// Voice OS's names only: Claude Code's mode never comes from a page.
+			// The server's names only: Claude Code's mode never comes from a page.
 			{ type: 'set_mode', ref: 'store/main', mode: 'bypassPermissions', by: 'page' },
 			{ type: 'set_mode', ref: 'store/main', mode: 'loud', by: 'page' },
 			{ type: 'set_mode', ref: 'store/main', mode: 'skip' },

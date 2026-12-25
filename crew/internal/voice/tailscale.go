@@ -45,7 +45,7 @@ var runTailscale = func(bin string, args ...string) ([]byte, error) {
 	return out, err
 }
 
-// TailscaleServe is tailscale.json: Voice OS shared on the tailnet, at url.
+// TailscaleServe is tailscale.json: the server shared on the tailnet, at url.
 // Phone links use url while it exists.
 type TailscaleServe struct {
 	Host string `json:"host"`
@@ -65,7 +65,7 @@ type TailscaleStatus struct {
 	Detail    string `json:"detail"`
 }
 
-// Ready is whether serve can share Voice OS: HTTPS on a signed-in, running tailnet.
+// Ready is whether serve can share the server: HTTPS on a signed-in, running tailnet.
 func (s TailscaleStatus) Ready() bool {
 	return s.Installed && s.Running && s.SignedIn && s.HTTPS && s.Host != ""
 }
@@ -147,7 +147,7 @@ func serveHas443(out []byte) bool {
 }
 
 // InspectTailscale is the status: what Tailscale says, and whether crew's
-// share of Voice OS is up (tailscale.json written and a handler on 443).
+// share of the server is up (tailscale.json written and a handler on 443).
 func InspectTailscale() TailscaleStatus {
 	bin := findTailscale()
 	if bin == "" {
@@ -167,7 +167,7 @@ func InspectTailscale() TailscaleStatus {
 	return st
 }
 
-// ServeTailscale shares Voice OS on the tailnet over HTTPS at https://<host>
+// ServeTailscale shares the server on the tailnet over HTTPS at https://<host>
 // and records it, so a phone link made after it goes there.
 func ServeTailscale() (TailscaleServe, error) {
 	st := InspectTailscale()

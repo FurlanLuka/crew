@@ -1032,7 +1032,7 @@ crew migrate --yes --json
 
 ## `crew backup`
 
-Copy crew's records and binaries aside now, under ~/.crew/backups/<id>: the pool, every project's record, Voice OS's state, this crew and the Voice OS binary. Checkouts, clones, logs, media and the trash are never copied, so a backup is small and quick. The 8.0 migration takes one first.
+Copy crew's records and binaries aside now, under ~/.crew/backups/<id>: the pool, every project's record, the server's state, this crew and the server binary. Checkouts, clones, logs, media and the trash are never copied, so a backup is small and quick. The 8.0 migration takes one first.
 
 ```
 crew backup
@@ -1050,7 +1050,7 @@ crew ls backups
 
 ## `crew restore`
 
-Put crew back the way a backup found it — the newest unless one is named — for going back after an update (the 8.0 migration's backup is of the crew before it). It prints the plan first: records put back, the ones a later version added removed, workstreams and checkouts made since sent to the trash with their crew/ branches deleted, task branches kept and listed. Then it runs in the background in tmux session crew-restore: crew's server and those dev sessions stop, the records go back, the backed-up crew and Voice OS are reinstalled (downloaded from that release when the backup kept none), each remote restores its own backup of that version over SSH (one it cannot reach is listed with the command to run there), and crew's server starts again if it was running. Notes and other files Voice OS wrote since are left alone.
+Put crew back the way a backup found it — the newest unless one is named — for going back after an update (the 8.0 migration's backup is of the crew before it). It prints the plan first: records put back, the ones a later version added removed, workstreams and checkouts made since sent to the trash with their crew/ branches deleted, task branches kept and listed. Then it runs in the background in tmux session crew-restore: crew's server and those dev sessions stop, the records go back, the backed-up crew and crew's server are reinstalled (downloaded from that release when the backup kept none), each remote restores its own backup of that version over SSH (one it cannot reach is listed with the command to run there), and crew's server starts again if it was running. Notes and other files crew's server wrote since are left alone.
 
 ```
 crew restore [<backup>] [--version=<v>] [--dry-run] [--yes] [--wait]
@@ -1078,7 +1078,7 @@ A task's scratch copy is a git worktree of every repo of the workstream from the
 
 A task session has CREW_TASK=<ref>#<n>; under it --budget, --rounds, --spent-run, --about, --reported and --attached are refused. A nudge, not a boundary: the agent could edit the task file itself.
 
-Text limits (the same as Voice OS's, voiceos/test/fixtures/shared/task-limits.json): title 200 characters, summary 1000, body 20000, fact label 40, fact value 300, 20 facts; a title or a fact is one line.
+Text limits (the same as the server's, voiceos/test/fixtures/shared/task-limits.json): title 200 characters, summary 1000, body 20000, fact label 40, fact value 300, 20 facts; a title or a fact is one line.
 
 ### `crew task add`
 
@@ -1092,9 +1092,9 @@ Output: `<ref>#<n>\t<status>\t<title>`
 
 --json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, fork_main, attached, from, about, about_closed, handed, report, created, updated, closed}
 
---about … --done is a report Voice OS on the main machine delivers from a task closed on another machine: a done task about it. --about-closed is when that task closed; the same closing delivered again returns the report already there.
+--about … --done is a report crew's server on the main machine delivers from a task closed on another machine: a done task about it. --about-closed is when that task closed; the same closing delivered again returns the report already there.
 
---fork-main: the task's first run in Voice OS starts from the workstream's main session's conversation, compacted to what the task needs, then works in its own copy; the main session is not changed. Kept on the task as fork_main.
+--fork-main: the task's first run in Chat starts from the workstream's main session's conversation, compacted to what the task needs, then works in its own copy; the main session is not changed. Kept on the task as fork_main.
 
 ```bash
 crew task add store-front/main "Fix the cart total"
@@ -1138,7 +1138,7 @@ crew task show store-front/main#3 --json
 
 ### `crew task set`
 
-Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it. --reported records that a closed task's report to another machine was delivered (Voice OS on the main machine). --attached=<pid> is the Voice OS worker that has the task's session open (cleared with --detached): close, removal and rename wait for it. A closed task takes --reported and --detached alone; with anything else the whole change is refused. -- ends the flags.
+Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it. --reported records that a closed task's report to another machine was delivered (crew's server on the main machine). --attached=<pid> is the server worker that has the task's session open (cleared with --detached): close, removal and rename wait for it. A closed task takes --reported and --detached alone; with anything else the whole change is refused. -- ends the flags.
 
 ```
 crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported] [--attached=<pid>|--detached]
@@ -1153,7 +1153,7 @@ crew task set store-front/main#3 --budget=10
 
 ### `crew task start`
 
-Claim a run of the task for the process that runs it (--owner, required: Voice OS's worker): refused while a live run holds it, and at its budget or round limit (which sets it to needs_you, saying why). A fresh start counts a round; --resume (the developer's next words after an idle release) claims again without one, stopped only by the budget.
+Claim a run of the task for the process that runs it (--owner, required: the server's worker): refused while a live run holds it, and at its budget or round limit (which sets it to needs_you, saying why). A fresh start counts a round; --resume (the developer's next words after an idle release) claims again without one, stopped only by the budget.
 
 ```
 crew task start <ref>#<n> --owner=<pid> [--resume] [--session=<id>]
@@ -1167,7 +1167,7 @@ crew task start store-front/main#3 --owner=4242
 
 ### `crew task stop`
 
-End the current run: its spend counted, the claim released. A task still Working — its agent never set where it got to — becomes Needs you (stopped before it finished; with --idle, its turn ended and it waits for words, which is how Voice OS releases a task between turns); any other status stays.
+End the current run: its spend counted, the claim released. A task still Working — its agent never set where it got to — becomes Needs you (stopped before it finished; with --idle, its turn ended and it waits for words, which is how crew's server releases a task between turns); any other status stays.
 
 ```
 crew task stop <ref>#<n> [--idle] [--run=<id>]
@@ -1199,7 +1199,7 @@ crew task hand store-front/main#3
 
 ### `crew task close`
 
-Finish a task (refused while it runs or Chat has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless it is not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.
+Finish a task (refused while it runs or Chat has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless it is not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for crew's server; a sender workstream that is gone gets none, and the close says so). A report starts nothing.
 
 ```
 crew task close <ref>#<n>
@@ -1422,7 +1422,7 @@ crew clean --json
 
 ## `crew doctor`
 
-What crew needs on this machine and whether it is there: tmux (dev servers, setup runners and checks run in it) and git are required, Claude Code is optional (Voice OS and crew claude run it). Exits 1 when a required tool is missing. --install shows the install commands (Homebrew or xcode-select on macOS, apt-get, dnf or pacman on Linux) and runs them after asking; Claude Code is asked for separately. Without a terminal, --install needs --yes and installs Claude Code only with --with-claude. The first crew command that needs tmux or git offers this once.
+What crew needs on this machine and whether it is there: tmux (dev servers, setup runners and checks run in it) and git are required, Claude Code is optional (crew's server and crew claude run it). Exits 1 when a required tool is missing. --install shows the install commands (Homebrew or xcode-select on macOS, apt-get, dnf or pacman on Linux) and runs them after asking; Claude Code is asked for separately. Without a terminal, --install needs --yes and installs Claude Code only with --with-claude. The first crew command that needs tmux or git offers this once.
 
 ```
 crew doctor [--install [--yes] [--with-claude]]
@@ -1543,7 +1543,7 @@ crew uninstall --purge
 
 ## `crew server`
 
-crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Chat, the web cockpit (with dictation) for the Claude Code sessions of every worktree. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads Voice OS from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat uses a Soniox key (speech-to-text for dictation): the page asks for it, crew server keys set takes it on stdin, and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes the two keys only the Voice OS tab needs beside it, jev (picks what your words do) and anthropic (fills in names and answers and words the news, checked like soniox), neither of them ever asked for: Chat works without them. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.
+crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Chat, where the Claude Code sessions of every workstream are clicked, typed or talked to. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads crew's server from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat needs no key to click and type in. A Soniox key adds dictation: Settings → Voice or crew server keys set takes it (on stdin), and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes the two keys that talking to Chat needs beside it, jev (picks what your words do) and anthropic (fills in names and answers and words the news, checked like soniox), neither of them ever asked for: Chat works without them. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.
 
 ```
 crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]
@@ -1551,7 +1551,7 @@ crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machin
 
 Output: `<up|up (not answering)|down>\t<port>\t<localhost url>\t<proxy url>`
 
-crew voice … is the same command under its old name, kept for good (Voice OS and older machines call it); bare crew voice still starts the server. At a terminal it notes the new name on stderr.
+crew voice … is the same command under its old name, kept for good (crew's server and older machines call it); bare crew voice still starts the server. At a terminal it notes the new name on stderr.
 
 Every start first checks what it needs — tmux, and for crew server start Claude Code on PATH too — and names what is missing with its fix. Bare crew needs tmux only and never asks for keys.
 
@@ -1566,7 +1566,7 @@ crew server stop
 
 ### `crew server start`
 
-Start the server when it is not answering — checking tmux and Claude Code first, downloading Voice OS on the first run, asking at a terminal for a missing key — and print its sign-in links: the localhost one has microphone access, and so does the HTTPS proxy one on any device that trusts crew's CA (crew dev proxy trust). Opens the localhost link in the browser at a terminal on this machine's screen.
+Start the server when it is not answering — checking tmux and Claude Code first, downloading crew's server on the first run, asking at a terminal for a missing key — and print its sign-in links: the localhost one has microphone access, and so does the HTTPS proxy one on any device that trusts crew's CA (crew dev proxy trust). Opens the localhost link in the browser at a terminal on this machine's screen.
 
 ```
 crew server start [--no-open]
@@ -1626,7 +1626,7 @@ crew server status --json
 
 ### `crew server keys`
 
-Voice OS's API keys: bare (or status) lists the Soniox key and the two that talking to the Voice OS tab takes beside it (Jev's and Anthropic's) with whether each is set and where — never a value (--json marks the optional ones); set reads one from stdin (hidden at a terminal), checks it with the service where one can be asked, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.
+The server's API keys: bare (or status) lists the Soniox key and the two that talking to Chat takes beside it (Jev's and Anthropic's) with whether each is set and where — never a value (--json marks the optional ones); set reads one from stdin (hidden at a terminal), checks it with the service where one can be asked, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.
 
 ```
 crew server keys [status] | crew server keys set <soniox|jev|anthropic>
@@ -1650,7 +1650,7 @@ crew server keys status
 
 #### `crew server keys set`
 
-Read a key from stdin, check it, save it. --json: {saved, path}. Talking to the Voice OS tab needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation, there and in Chat, needs only soniox; clicking and typing need none. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and the tab says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.
+Read a key from stdin, check it, save it. --json: {saved, path}. Talking to Chat needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation needs only soniox; clicking and typing need none. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and the tab says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.
 
 ```
 crew server keys set <soniox|jev|anthropic>
@@ -1662,7 +1662,7 @@ pbpaste | crew server keys set soniox
 
 ### `crew server logs`
 
-Voice OS's log, filtered, from every machine at once. On the main (Voice OS runs here, or machines.json lists machines) it reads the main's own log and asks every remote over SSH in parallel (BatchMode, 20 s each), merging the lines by time; a machine that does not answer is named on stderr and in unreachable, and the rest still print (exit 1 only when no machine answered). On a remote it asks the main through the remote daemon's link and prints what the main would; when the main is not connected it shows this machine's own log with a warning. Reads the rotated files too (voiceos.log, .1 … .5) and never the debug notes beside them. Unknown flags are an error.
+The server's log, filtered, from every machine at once. On the main (crew's server runs here, or machines.json lists machines) it reads the main's own log and asks every remote over SSH in parallel (BatchMode, 20 s each), merging the lines by time; a machine that does not answer is named on stderr and in unreachable, and the rest still print (exit 1 only when no machine answered). On a remote it asks the main through the remote daemon's link and prints what the main would; when the main is not connected it shows this machine's own log with a warning. Reads the rotated files too (voiceos.log, .1 … .5) and never the debug notes beside them. Unknown flags are an error.
 
 ```
 crew server logs [--since=] [--until=] [--cat=<c,…>] [--level=<debug|info|warn|error>] [--grep=] [--lines=<n>] [--machine=<id|name|main,…>] [--exclude=<…>] [--json]
@@ -1731,7 +1731,7 @@ crew server debug-notes show 3 --around=2m --json
 
 ### `crew server notes`
 
-The notes said to Voice OS in earlier builds ("note for store front: …"), one list per project; nothing adds to them now. Bare, the general notes; a project is named as Voice OS names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.
+The notes said to crew's server in earlier builds ("note for store front: …"), one list per project; nothing adds to them now. Bare, the general notes; a project is named as crew's server names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.
 
 ```
 crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]
@@ -1754,7 +1754,7 @@ crew server notes --all --since=3d
 
 ### `crew server remote`
 
-Make this machine a remote: another machine's Voice OS (the main) drives the Claude sessions of its worktrees over SSH, and it serves no page of its own. Bare, it checks tmux and Claude Code, installs Voice OS if needed, and starts the daemon (a tmux session that outlives any SSH link, listening on a socket only you can open); status reports it, stop ends it and every session it runs. A machine is a main or a remote, never both: each refuses while the other runs. After crew update the daemon moves to the new release on the next connect, at once (sessions at work are cut off and resume on the new release); a main on a newer release runs crew update here itself when this machine is behind. The main reaches it with ssh <host> … crew voice _attach (the alias, which every remote knows) — a hidden command that prints nothing on stdout but the link.
+Make this machine a remote: another machine's server (the main) drives the Claude sessions of its worktrees over SSH, and it serves no page of its own. Bare, it checks tmux and Claude Code, installs crew's server if needed, and starts the daemon (a tmux session that outlives any SSH link, listening on a socket only you can open); status reports it, stop ends it and every session it runs. A machine is a main or a remote, never both: each refuses while the other runs. After crew update the daemon moves to the new release on the next connect, at once (sessions at work are cut off and resume on the new release); a main on a newer release runs crew update here itself when this machine is behind. The main reaches it with ssh <host> … crew voice _attach (the alias, which every remote knows) — a hidden command that prints nothing on stdout but the link.
 
 ```
 crew server remote [status|stop]
@@ -1770,7 +1770,7 @@ crew server remote stop
 
 ### `crew server machines`
 
-The other machines this Voice OS drives (~/.crew/voiceos/machines.json; Set up's Add machine and "rename vm1 to build box" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running Voice OS picks a change up within a second. ls shows each machine's status as the running Voice OS last saw it (connecting, syncing, connected, unreachable, error), or stopped when Voice OS is not running. rm stops driving that machine; its sessions keep running there.
+The other machines this crew server drives (~/.crew/voiceos/machines.json; Set up's Add machine and "rename vm1 to build box" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running crew server picks a change up within a second. ls shows each machine's status as the running crew server last saw it (connecting, syncing, connected, unreachable, error), or stopped when crew's server is not running. rm stops driving that machine; its sessions keep running there.
 
 ```
 crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>
@@ -1923,7 +1923,7 @@ crew server discord off
 
 ### `crew server phones`
 
-Phones and tablets that open Voice OS by a link of their own (~/.crew/voiceos/phones.json, which a running Voice OS watches). add makes the link once — only the key's sha256 is kept, so it is never shown again — and ls shows each phone with the device and the time Voice OS last saw it (~/.crew/voiceos/phones-seen.json). rm stops a phone's link at once.
+Phones and tablets that open crew by a link of their own (~/.crew/voiceos/phones.json, which a running crew server watches). add makes the link once — only the key's sha256 is kept, so it is never shown again — and ls shows each phone with the device and the time crew's server last saw it (~/.crew/voiceos/phones-seen.json). rm stops a phone's link at once.
 
 ```
 crew server phones [ls] | add [--name=<name>] | rm <id>
@@ -1940,7 +1940,7 @@ crew server phones rm p3fa9c1
 
 #### `crew server phones ls`
 
-Each phone with the device and the time Voice OS last saw it.
+Each phone with the device and the time crew's server last saw it.
 
 ```
 crew server phones ls [--json]
@@ -1956,7 +1956,7 @@ crew server phones ls --json
 
 #### `crew server phones add`
 
-Adds a phone and prints its link, <base>/phone/<key>, the one time it exists. The base is crew's page on your tailnet when crew server tailscale serve shares it (HTTPS from anywhere), else the dev proxy when it answers for Voice OS under a name other devices resolve (the same network), else localhost (this machine only). A second line says which.
+Adds a phone and prints its link, <base>/phone/<key>, the one time it exists. The base is crew's page on your tailnet when crew server tailscale serve shares it (HTTPS from anywhere), else the dev proxy when it answers for crew's server under a name other devices resolve (the same network), else localhost (this machine only). A second line says which.
 
 ```
 crew server phones add [--name=<name>] [--json]
@@ -1976,7 +1976,7 @@ crew server phones add --name="Work phone"
 
 #### `crew server phones rm`
 
-Removes a phone; its link no longer opens Voice OS. An unknown id lists the ids there are.
+Removes a phone; its link no longer opens crew. An unknown id lists the ids there are.
 
 ```
 crew server phones rm <id>
@@ -2020,7 +2020,7 @@ crew server tailscale status --json
 
 #### `crew server tailscale serve`
 
-Refuses, naming why, unless Tailscale is installed, running, signed in and has HTTPS, and when 443 already serves a share crew did not record (it never replaces one); then runs tailscale serve --bg --https=443 http://127.0.0.1:<Voice OS port> (the port crew's server remembers), records ~/.crew/voiceos/tailscale.json {host,url} and prints the url. Phone links made after it use that url.
+Refuses, naming why, unless Tailscale is installed, running, signed in and has HTTPS, and when 443 already serves a share crew did not record (it never replaces one); then runs tailscale serve --bg --https=443 http://127.0.0.1:<crew's server port> (the port crew's server remembers), records ~/.crew/voiceos/tailscale.json {host,url} and prints the url. Phone links made after it use that url.
 
 ```
 crew server tailscale serve
@@ -2050,7 +2050,7 @@ crew server tailscale off
 
 ### `crew server dev`
 
-One dev build of crew and Voice OS on every machine, to try a branch with your remotes before it is released. Any machine — the main or a remote — pushes its own checkout.
+One dev build of crew and crew's server on every machine, to try a branch with your remotes before it is released. Any machine — the main or a remote — pushes its own checkout.
 
 ```
 crew server dev push [--dry-run] | status
@@ -2058,7 +2058,7 @@ crew server dev push [--dry-run] | status
 
 #### `crew server dev push`
 
-Builds crew and Voice OS from the crew checkout you are in, once per OS and CPU your machines run, stamped dev-<commit> (-dirty-<hash of the changes> with uncommitted ones), and hands the push to the main, where it runs detached (tmux crew-voice-push) so restarting Voice OS or the Claude session that asked never ends it. It copies both binaries to every machine and checks them, installing nothing if any copy fails; then installs and restarts each machine: the other remotes, then the main, the machine you pushed from last. A machine out of reach is skipped and named.
+Builds crew and crew's server from the crew checkout you are in, once per OS and CPU your machines run, stamped dev-<commit> (-dirty-<hash of the changes> with uncommitted ones), and hands the push to the main, where it runs detached (tmux crew-voice-push) so restarting crew's server or the Claude session that asked never ends it. It copies both binaries to every machine and checks them, installing nothing if any copy fails; then installs and restarts each machine: the other remotes, then the main, the machine you pushed from last. A machine out of reach is skipped and named.
 
 ```
 crew server dev push [--dry-run]
@@ -2096,7 +2096,7 @@ crew server dev status --json
 
 ## `crew update`
 
-Update crew to the latest release (and an installed Voice OS with it, never restarting a running server — crew server restart does that). --check only asks whether there is one.
+Update crew to the latest release (and an installed crew's server with it, never restarting a running server — crew server restart does that). --check only asks whether there is one.
 
 ```
 crew update [--check]

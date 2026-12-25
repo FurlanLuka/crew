@@ -88,7 +88,7 @@ func TestRemoveChat_UnknownOrMalformed(t *testing.T) {
 	}
 }
 
-// The migration keeps each chat's id, so Voice OS's saved refs still match,
+// The migration keeps each chat's id, so the server's saved refs still match,
 // and a rerun after a crash adds nothing twice.
 func TestMigrateChats_KeepsIdsAndConverges(t *testing.T) {
 	home := chatHome(t)

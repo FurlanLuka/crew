@@ -1,5 +1,5 @@
-// The "/" menu above a session's box: its own commands, then Voice OS's, and under the box what a
-// Voice OS command said back.
+// The "/" menu above a session's box: its own commands, then Chat's, and under the box what a
+// command of Chat's said back.
 import type { SlashCommands } from '../use-slash-commands.js';
 
 interface SlashMenuProps {
@@ -8,7 +8,7 @@ interface SlashMenuProps {
 	onPicked: () => void;
 }
 
-// The menu while one is open, else what the last Voice OS command said.
+// The menu while one is open, else what the last command of Chat's said.
 export const SlashMenu = ({ slash, onPicked }: SlashMenuProps) => {
 	if (slash.entries.length === 0) {
 		return <SlashLine slash={slash} />;

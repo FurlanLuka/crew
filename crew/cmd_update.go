@@ -58,7 +58,7 @@ func cmdUpdate() {
 
 	if decideUpdate(Version, latest) == updateCurrent {
 		fmt.Fprintf(human, "crew is already up to date (v%s)\n", Version)
-		// A Voice OS refresh that failed last time, or a build from source, is
+		// A crew server refresh that failed last time, or a build from source, is
 		// brought in line even when crew itself has nothing new.
 		refreshVoice(latest)
 		if jsonOutput {

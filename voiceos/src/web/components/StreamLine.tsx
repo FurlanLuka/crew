@@ -62,7 +62,7 @@ interface StreamLineProps {
 export const StreamLine = ({ item, onOpen, peerRun, runningSince }: StreamLineProps) => {
 	switch (item.kind) {
 		case 'user':
-			// Another session's words (or Voice OS's, for a secret): labelled as theirs, never shown as
+			// Another session's words (or the server's, for a secret): labelled as theirs, never shown as
 			// the developer's.
 			if (item.from) {
 				return (

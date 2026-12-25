@@ -443,7 +443,7 @@ describe('os', () => {
 	it('GET /os signed out → 401', async () =>
 		expect((await call({ booted: linked(), route: 'os', auth: 'none' })).status).toBe(401));
 
-	it('no Voice OS tab here → 503', async () =>
+	it('no Chat here → 503', async () =>
 		expectError(await call({ booted: boot(), route: 'os' }), 503, 'UNAVAILABLE'));
 
 	it('POST /os/sessions → 201 with the id, owned by whoever asked from the origin it came from', async () => {

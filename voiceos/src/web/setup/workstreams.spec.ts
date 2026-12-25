@@ -76,7 +76,7 @@ describe('the board from crew ls workstreams --json', () => {
 	});
 
 	it('the lead counts workstreams, projects and repos, then what needs you', () => {
-		// The chat project's plain session is Voice OS's, never counted as a project's workstream.
+		// The chat project's plain session is the server's, never counted as a project's workstream.
 		expect(describeBoardLead(ROWS, 0)).toBe(
 			'3 workstreams in 2 projects, over 3 repos. Nothing needs you.',
 		);

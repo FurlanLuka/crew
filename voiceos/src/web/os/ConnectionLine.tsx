@@ -6,9 +6,9 @@ import { useOsActions } from './os-context.js';
 import { useStreamStatus } from './use-os.js';
 
 const CONNECTION_WORDS = {
-	reconnecting: 'Reconnecting to Voice OS…',
-	replaced: 'Voice OS is open in another tab or device.',
-	outdated: 'Voice OS was updated: reload the page.',
+	reconnecting: 'Reconnecting to crew…',
+	replaced: 'Chat is open in another tab or device.',
+	outdated: 'crew was updated: reload the page.',
 } as const;
 
 const ReloadButton = () => (
@@ -47,9 +47,7 @@ export const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLinePro
 				role={connection === 'reconnecting' ? 'status' : 'alert'}
 			>
 				<span className={`dot ${connection === 'reconnecting' ? 'running' : 'needs'}`} />{' '}
-				{connection === 'reconnecting'
-					? CONNECTION_WORDS.reconnecting
-					: "Voice OS hasn't opened yet."}{' '}
+				{connection === 'reconnecting' ? CONNECTION_WORDS.reconnecting : "Chat hasn't opened yet."}{' '}
 				<button type="button" className="btn sm" onClick={() => void workspace.reset()}>
 					Try again
 				</button>
@@ -79,7 +77,7 @@ export const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLinePro
 		return (
 			<div className="os-conn crit" role="alert">
 				<span className="dot needs" />{' '}
-				{connection === 'refused' ? "Voice OS can't open: " : 'Voice OS was closed: '}
+				{connection === 'refused' ? "Chat can't open: " : 'Chat was closed: '}
 				{notice}
 				<button type="button" className="btn sm" onClick={() => void workspace.reset()}>
 					Try again

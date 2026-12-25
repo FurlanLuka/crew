@@ -36,7 +36,7 @@ const actionSchema = z.discriminatedUnion('type', [
 		ref: refSchema,
 		model: z.string().regex(MODEL_ID_PATTERN),
 	}),
-	// The page sends Voice OS's names, never Claude Code's: bypassPermissions is not a mode here.
+	// The page sends the server's names, never Claude Code's: bypassPermissions is not a mode here.
 	z.object({
 		type: z.literal('set_mode'),
 		ref: refSchema,

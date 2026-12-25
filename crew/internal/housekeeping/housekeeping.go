@@ -50,7 +50,7 @@ const (
 	KindPrune   Kind = "prune"   // git worktree prune on a pool repo (clean only)
 	KindTasks   Kind = "tasks"   // the task file of a workstream that no longer exists
 	KindScratch Kind = "scratch" // a task's scratch copy no task records
-	KindRetired Kind = "retired" // a file Voice OS's voice wrote that nothing reads now
+	KindRetired Kind = "retired" // a file the server's voice wrote that nothing reads now
 )
 
 // Action is one thing the sweep does. Path is what goes — for a check its

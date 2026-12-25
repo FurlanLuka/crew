@@ -1,4 +1,4 @@
-// The page's own facts into Voice OS's log (crew server logs --cat=client): what the mic did on a
+// The page's own facts into the server's log (crew server logs --cat=client): what the mic did on a
 // phone nobody can open devtools on. Sent over the open socket, dropped when there is none — a log
 // line is never worth a queue.
 import type { ClientLogLevel, ClientMessage } from '../shared/protocol.js';

@@ -1,5 +1,5 @@
 // The session's permission mode, left of the box: tap it, pick another. The state says the mode;
-// the chip follows it, so a pick shows once Voice OS has taken it.
+// the chip follows it, so a pick shows once the server has taken it.
 import { useCallback, useRef, useState } from 'react';
 import { useDismiss } from '../use-dismiss.js';
 import { MODE_LABELS } from '../../shared/modes.js';

@@ -38,7 +38,7 @@ describe('readConfigFailure', () => {
 	it('another refusal → its own words', () =>
 		expect(
 			readConfigFailure(
-				Object.assign(new Error('Voice OS answered something else'), { code: 'INVALID_REPLY' }),
+				Object.assign(new Error('the server answered something else'), { code: 'INVALID_REPLY' }),
 			),
-		).toEqual({ status: 'error', message: 'Voice OS answered something else' }));
+		).toEqual({ status: 'error', message: 'the server answered something else' }));
 });

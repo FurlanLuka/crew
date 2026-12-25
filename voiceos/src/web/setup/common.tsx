@@ -26,7 +26,7 @@ export interface SetupContext {
 	// Words the developer typed for setup: sent at once, then the chat (busy, they wait in its queue).
 	tellClaude: (words: string, ref?: string) => void;
 	send: (message: ClientMessage) => void;
-	// Voice OS on that worktree's session: activated, then on screen.
+	// Chat on that worktree's session: activated, then on screen.
 	openChat: (sessionRef: string) => void;
 }
 

@@ -1,5 +1,5 @@
 name: Idea or feature request
-description: Something crew or Voice OS should do.
+description: Something crew or its page should do.
 labels: [enhancement]
 body:
   - type: textarea

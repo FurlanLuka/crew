@@ -83,7 +83,7 @@ func saveRoutes(slug Slug, routes []Route) error {
 }
 
 // SaveRoutes records routes for a slug crew does not start through dev start —
-// Voice OS registers its own server this way so the proxy can serve it.
+// crew's server is registered this way so the proxy can serve it.
 func SaveRoutes(slug Slug, routes []Route) error { return saveRoutes(slug, routes) }
 
 func removeRoutesFile(slug Slug) {

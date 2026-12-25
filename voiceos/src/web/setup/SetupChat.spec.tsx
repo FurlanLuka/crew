@@ -1,4 +1,4 @@
-// Set up's chat drawn from a state: Voice OS's session pieces (stream, draft, compaction, the ask
+// Set up's chat drawn from a state: the server's session pieces (stream, draft, compaction, the ask
 // dock, the queue, sub-agents) on the setup session, with nothing to say aloud.
 import { describe, expect, it } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';

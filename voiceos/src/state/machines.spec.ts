@@ -264,7 +264,7 @@ describe('words waiting for a stopped session there', () => {
 	});
 });
 
-describe('answers to what Voice OS holds, for a machine out of reach', () => {
+describe('answers to what the server holds, for a machine out of reach', () => {
 	it('a yes to a held /clear there → refused with a notice, the ask kept', () => {
 		const held = connected([
 			{

@@ -10,7 +10,7 @@ import (
 )
 
 // crew server debug-notes [show <n>] and crew server notes: what the developer
-// said to Voice OS, read on the main (a remote reaches them through relayToMain).
+// said to the server, read on the main (a remote reaches them through relayToMain).
 
 func mustDebugNotes() []voice.DebugNote {
 	notes, err := voice.ReadDebugNotes()
@@ -124,7 +124,7 @@ func listNotes(q logsQuery) {
 	}
 	notes := []voice.Note{}
 	for _, key := range order {
-		// --lines counts per workspace: --all is one list per workspace, as Voice OS reads them.
+		// --lines counts per workspace: --all is one list per workspace, as the server reads them.
 		notes = append(notes, voice.Newest(voice.FilterNotes(byKey[key], q.filter, time.Local), q.lines)...)
 	}
 	if jsonOutput {

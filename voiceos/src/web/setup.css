@@ -907,8 +907,8 @@ form {
 	background: transparent;
 	box-shadow: none;
 }
-/* The card's foot: Voice OS's session pieces (sub-agents, the ask, the queue) in Set up's own cards,
-   stacked above the composer as Voice OS stacks them above the voice bar. */
+/* The card's foot: Chat's session pieces (sub-agents, the ask, the queue) in Set up's own cards,
+   stacked above the composer as Chat stacks them. */
 .ss-foot {
 	display: grid;
 	gap: 10px;

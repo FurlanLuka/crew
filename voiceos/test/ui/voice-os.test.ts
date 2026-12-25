@@ -1,4 +1,4 @@
-// The Voice OS tab in a real browser: the real page and gateway, a store the test drives, the chat
+// Chat in a real browser: the real page and gateway, a store the test drives, the chat
 // API between them (the tab never opens the page's WebSocket), and crew's own sessions with
 // scripted AI providers (test/support/scripted-os.ts). Here: the tab, the big card, words and
 // voice, the side cards.
@@ -43,7 +43,7 @@ describe('the tab', () => {
 		await page.waitForURL((url) => url.pathname.startsWith('/chat'));
 		await bigCard(page).locator('h2').waitFor({ timeout: 5000 });
 
-		await page.getByRole('button', { name: 'crew Voice OS' }).click();
+		await page.getByRole('button', { name: 'crew Chat' }).click();
 		await page.waitForURL((url) => url.pathname === '/');
 		await choices.first().waitFor({ timeout: 5000 });
 		await context.close();
@@ -194,7 +194,7 @@ describe('the big card', () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
-		await page.getByRole('button', { name: 'crew Voice OS' }).click();
+		await page.getByRole('button', { name: 'crew Chat' }).click();
 		await page.waitForURL((url) => url.pathname === '/');
 		// The page's own router, as a link inside the page moves it: the workspace is the one made for
 		// store-front, whose address root would open store-front.
@@ -466,7 +466,7 @@ describe('words and voice', () => {
 		await context.close();
 	});
 
-	it('news from Voice OS shows as a toast; its Open brings the session it names up', async () => {
+	it('news from the server shows as a toast; its Open brings the session it names up', async () => {
 		const { context, page } = await openQuiet(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');

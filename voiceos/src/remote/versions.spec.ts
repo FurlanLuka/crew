@@ -16,6 +16,12 @@ describe('readRemoteVersion', () => {
 		expect(readRemoteVersion({ detail: RELEASED_REFUSAL })).toBe('5.0.1');
 	});
 
+	it("this release's wording → its version too", () => {
+		const detail = RELEASED_REFUSAL.replace('Voice OS', 'crew');
+
+		expect(readRemoteVersion({ detail })).toBe('5.0.1');
+	});
+
 	it('the version field, when the remote sends one, wins over the wording', () => {
 		expect(readRemoteVersion({ version: '5.0.2', detail: RELEASED_REFUSAL })).toBe('5.0.2');
 	});
@@ -80,7 +86,7 @@ describe('planVersionFix', () => {
 			kind: 'wait',
 			status: 'error',
 			detail:
-				'Build box runs Voice OS 5.2.0, newer than this one (5.1.0): run crew update here, then crew server restart.',
+				'Build box runs crew 5.2.0, newer than this one (5.1.0): run crew update here, then crew server restart.',
 		});
 	});
 
@@ -112,15 +118,18 @@ describe('readUpdateOutcome', () => {
 		});
 	});
 
-	it("exit 0 but Voice OS was not updated → a failure, in crew's own words", () => {
-		expect(
-			read(0, 'crew updated to v5.1.0\n! Voice OS was not updated: download failed: 404.\n'),
-		).toEqual({
-			ok: false,
-			reason:
-				'Could not update Build box: Voice OS was not updated: download failed: 404. Run crew update there, then crew server remote.',
-		});
-	});
+	// Voice OS: what a crew older than this one there calls it.
+	it.each(["crew's server", 'Voice OS'])(
+		"exit 0 but %s was not updated → a failure, in crew's own words",
+		(server) => {
+			expect(
+				read(0, `crew updated to v5.1.0\n! ${server} was not updated: download failed: 404.\n`),
+			).toEqual({
+				ok: false,
+				reason: `Could not update Build box: ${server} was not updated: download failed: 404. Run crew update there, then crew server remote.`,
+			});
+		},
+	);
 
 	it('a failure → its last line; nothing printed → the exit code; too slow → said so', () => {
 		expect(read(1, 'Downloading…\nError: disk full\n')).toMatchObject({

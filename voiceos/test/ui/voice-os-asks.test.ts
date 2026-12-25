@@ -1,4 +1,4 @@
-// The Voice OS tab's asks, blocked calls, queued words and confirmations, each test on a fresh seed.
+// Chat's asks, blocked calls, queued words and confirmations, each test on a fresh seed.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { API, FRONT, SIGNALS } from './os-seed.js';
 import {

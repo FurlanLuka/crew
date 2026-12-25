@@ -1,4 +1,4 @@
-// The Voice OS tab's Sessions list in a real browser: Chat's groups in the bar's order, the active
+// Chat's Sessions list in a real browser: Chat's groups in the bar's order, the active
 // sessions in no group under Other, the inactive ones behind "Show all", a group asked for by name,
 // and the list following a group changed in Chat. Desktop and phone read the same list.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';

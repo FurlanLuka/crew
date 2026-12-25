@@ -84,7 +84,7 @@ describe('activate', () => {
 		expect(effects).toEqual([]);
 	});
 
-	it('a worktree Voice OS has not listed yet → held, and crew read again now', () => {
+	it('a worktree the server has not listed yet → held, and crew read again now', () => {
 		const { state, effects } = run([{ type: 'activate', ref: 'store/wrk9' }], {
 			start: connected(),
 			at: 50,
@@ -219,7 +219,7 @@ describe('stopWorker', () => {
 	const NOW = 1_000_000;
 	const WORKING = 'store-front/wrk1';
 
-	// Everything Voice OS can hold for one session.
+	// Everything the server can hold for one session.
 	const holding = (): State =>
 		createFixtureState(
 			{
@@ -603,7 +603,7 @@ describe('"Open in Chat" on a worktree crew made moments ago', () => {
 	const NEW = 'store/wrk9';
 	const listed = [worktree(LOCAL), worktree(OTHER), worktree(NEW)];
 
-	it('before Voice OS knows it → held; the next list has it → activated and started', () => {
+	it('before the server knows it → held; the next list has it → activated and started', () => {
 		const held = run([{ type: 'activate', ref: NEW }], { start: connected(), at: 100 });
 		const { state, effects } = run([{ type: 'worktrees', worktrees: listed }], {
 			start: held.state,

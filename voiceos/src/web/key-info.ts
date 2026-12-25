@@ -1,5 +1,4 @@
-// What each key is for and where it comes from, said once: Chat's Settings → Keys and the Voice OS
-// tab's Settings → Voice read it.
+// What each key is for and where it comes from, said once: Settings → Voice reads it.
 import type { VoiceKeyName } from '../shared/voice-keys.js';
 
 export interface KeyInfo {
@@ -7,7 +6,7 @@ export interface KeyInfo {
 	title: string;
 	// Everything it does, in Settings.
 	what: string;
-	// What it does for the Voice OS tab, as its card says it.
+	// What it does for Chat, as its card says it.
 	forTab: string;
 	from: string;
 	link?: string;
@@ -20,7 +19,7 @@ export const KEY_INFO: Record<VoiceKeyName, KeyInfo> = {
 	soniox: {
 		name: 'soniox',
 		title: 'Soniox',
-		what: 'dictation: your words, as text in the box. The Voice OS tab hears and speaks with it',
+		what: 'dictation: your words, as text in the box. Chat hears and speaks with it',
 		forTab: 'Hears you and speaks. Enough by itself for dictation.',
 		from: 'your Soniox account',
 		link: 'https://soniox.com',
@@ -30,7 +29,7 @@ export const KEY_INFO: Record<VoiceKeyName, KeyInfo> = {
 	jev: {
 		name: 'jev',
 		title: 'Jev',
-		what: 'the Voice OS tab: picks what your words do',
+		what: 'Chat: picks what your words do',
 		forTab: 'Picks what your words do.',
 		from: 'your TypeSafe account',
 		placeholder: 'Jev API key',
@@ -39,7 +38,7 @@ export const KEY_INFO: Record<VoiceKeyName, KeyInfo> = {
 	anthropic: {
 		name: 'anthropic',
 		title: 'Anthropic',
-		what: 'the Voice OS tab: fills in names and answers, and writes its news (Claude API)',
+		what: 'Chat: fills in names and answers, and writes its news (Claude API)',
 		forTab: 'Fills in names and answers, and writes the news.',
 		from: 'the Anthropic Console',
 		link: 'https://console.anthropic.com',

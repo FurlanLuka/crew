@@ -31,7 +31,7 @@ describe('what this browser remembers', () => {
 		}
 	});
 
-	it('an earlier build opening Chat, or the Voice OS tab → Chat', () => {
+	it('the choice of either page an earlier build had → Chat', () => {
 		for (const value of ['1', 'os']) {
 			saved.set('crew.alwaysVoice', value);
 			expect(readOpening()).toBe('chat');

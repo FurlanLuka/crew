@@ -39,7 +39,7 @@ export const applyServerMessage = (
 	knownServerId: string | null = null,
 ): AppliedServerMessage => {
 	if (message.type === 'snapshot') {
-		// Reconnected to a restarted Voice OS: its page may be newer than this tab's.
+		// Reconnected to a restarted crew server: its page may be newer than this tab's.
 		const isRestarted =
 			knownServerId !== null &&
 			message.serverId !== undefined &&

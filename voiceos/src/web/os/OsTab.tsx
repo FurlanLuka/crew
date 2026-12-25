@@ -1,4 +1,4 @@
-// The Voice OS tab: a workspace of cards drawn in the tab's own layout. The group in play is the
+// Chat: a workspace of cards drawn in the tab's own layout. The group in play is the
 // big card (its main pane) and the card beside it (its side pane); parked groups are the rail's text entries
 // on the left. Back goes to the newest of them; ⌘Z and a toast's Undo undo. A click and words said
 // take the same path: crew's server picks the tool (src/os), and the browser runs it against the chat
@@ -119,7 +119,7 @@ const isTyping = (target: EventTarget | null): boolean =>
 
 const Brand = ({ onHome }: { onHome: () => void }) => (
 	<button type="button" className="os-brand" title="Home" onClick={onHome}>
-		crew <span>Voice OS</span>
+		crew <span>Chat</span>
 	</button>
 );
 

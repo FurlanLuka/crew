@@ -1,4 +1,4 @@
-// The Voice OS tab's hooks over its client: a read by key (kept fresh while shown), the stream's
+// Chat's hooks over its client: a read by key (kept fresh while shown), the stream's
 // status, and the client itself for actions.
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
 import type { Entry, ResourceData, ResourceKey } from './cache.js';
@@ -12,7 +12,7 @@ export const useOsClient = (): OsClient => {
 	const client = useContext(OsClientContext);
 
 	if (!client) {
-		throw new Error('useOsClient outside the Voice OS tab');
+		throw new Error('useOsClient outside Chat');
 	}
 
 	return client;

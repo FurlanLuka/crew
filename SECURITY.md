@@ -3,7 +3,7 @@
 ## Supported versions
 
 Only the latest release gets security fixes. `crew update` installs it, together with the
-matching Voice OS.
+matching server.
 
 ## Reporting a vulnerability
 
@@ -15,7 +15,7 @@ possible, and a fix before anything is disclosed.
 
 crew runs on your machine, but a few parts are reachable from other places or act on your behalf:
 
-- **crew's web server** (Voice OS and Set up, started by `crew`). It listens on 127.0.0.1 and is
+- **crew's web server** (Chat and Set up, started by `crew`). It listens on 127.0.0.1 and is
   reachable from other devices, for example your phone, through crew's dev proxy. Sign-in is a
   cookie set from the token in `~/.crew/voiceos/token` (owner-only, 64 hex characters); the
   WebSocket and `POST /api/crew` (Set up's typed crew commands) also require an exact Origin.
@@ -33,7 +33,7 @@ crew runs on your machine, but a few parts are reachable from other places or ac
   A way to get a session to act beyond that, or to approve something by voice that you didn't
   say, matters.
 - **The dev proxy and its HTTPS certificate authority** (`crew dev proxy trust`).
-- **Downloads:** `install.sh`, `crew update`, and the Voice OS binary fetched on the first
+- **Downloads:** `install.sh`, `crew update`, and the server's binary fetched on the first
   `crew` (or `crew server start`).
 - **API keys**, stored in `~/.config/crew-voiceos/*.key` (owner-only), and anything that could leak
   them.

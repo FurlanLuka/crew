@@ -1,4 +1,4 @@
-// The Voice OS tab's one door to its data: the chat API's reads, its actions, and its event stream.
+// Chat's one door to its data: the chat API's reads, its actions, and its event stream.
 // Nothing here reads the page's State snapshot or its WebSocket. Each read is cached by key; an event
 // refetches the keys something on screen wants, and marks the others stale for the next look. Every
 // read of a key is numbered: an older one landing after a newer one changes nothing, and one that

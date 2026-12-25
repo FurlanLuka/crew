@@ -4,7 +4,7 @@ import type { TaskInfo, ToolInfo, ToolWhere } from './tasks.js';
 
 export type SessionStatus = 'stopped' | 'starting' | 'idle' | 'running' | 'blocked';
 
-// A user item's isApproval: Voice OS's retry of a call the developer allowed once; still the turn's
+// A user item's isApproval: the server's retry of a call the developer allowed once; still the turn's
 // opening words. Its attachments: the files that went with these words.
 export type StreamItem = {
 	id: string;
@@ -18,7 +18,7 @@ export type StreamItem = {
 	| { kind: 'tool_result'; ok: boolean; summary: string }
 	| { kind: 'diff'; filePath: string; lines: string[] }
 	| { kind: 'notice'; text: string }
-	// An image the session showed: its name in Voice OS's media folder, loaded through /media.
+	// An image the session showed: its name in the server's media folder, loaded through /media.
 	| { kind: 'image'; name: string; alt: string }
 	// A document or artifact the session made or linked (claude.ai, Google Docs, Notion).
 	| { kind: 'doc'; url: string; title: string }
@@ -28,7 +28,7 @@ export type StreamItem = {
 			question: string;
 			answer: string | null;
 			status: AsideStatus;
-			// Voice OS context that came with the question: the fork reads it, and so does the turn it may become.
+			// The server context that came with the question: the fork reads it, and so does the turn it may become.
 			note?: string;
 	  }
 	// This session asked another, asked a secret of it, or opened a task for a workstream: the
@@ -144,13 +144,13 @@ export interface QueuedMessage {
 	id: string;
 	text: string;
 	at: number;
-	// Voice OS context for that Claude alone, never shown as the developer's words.
+	// The server context for that Claude alone, never shown as the developer's words.
 	note?: string;
-	// Voice OS's own words (a denied call's retry), not the developer's: "send them all now" leaves it.
+	// The server's own words (a denied call's retry), not the developer's: "send them all now" leaves it.
 	isRetry?: true;
 	// The files that go with these words.
 	attachments?: Attachment[];
-	// Voice OS's own information (a task's hand-over), labelled with where it is from: never the
+	// The server's own information (a task's hand-over), labelled with where it is from: never the
 	// developer's words.
 	info?: string;
 }
@@ -185,9 +185,9 @@ export type PendingAsk = { id: string; ref: string; at: number } & (
 			answers?: Record<string, string>;
 	  }
 	| { kind: 'plan'; input: Record<string, unknown>; plan: string }
-	// Voice OS's own: a /clear or /compact held until the developer says yes. The SDK knows nothing of it.
+	// The server's own: a /clear or /compact held until the developer says yes. The SDK knows nothing of it.
 	| { kind: 'command'; command: GuardedCommand; text: string }
-	// Voice OS's own: an instruction that would change a working session's course, held until the
+	// The server's own: an instruction that would change a working session's course, held until the
 	// developer says whether to stop that work (target: the turn to stop) and switch to it.
 	| {
 			kind: 'redirect';
@@ -196,7 +196,7 @@ export type PendingAsk = { id: string; ref: string; at: number } & (
 			target: string | null;
 			attachments?: Attachment[];
 	  }
-	// Voice OS's own, for another session (ref: the session that asked; to: the one that has it): a
+	// The server's own, for another session (ref: the session that asked; to: the one that has it): a
 	// secret it wants copied.
 	| {
 			kind: 'secret';
@@ -316,7 +316,7 @@ export interface SessionModel {
 	description: string;
 }
 
-// Another machine whose sessions this Voice OS drives, as machines.json keeps it.
+// Another machine whose sessions this crew server drives, as machines.json keeps it.
 export interface MachineConfig {
 	// Prefixes its sessions' refs ("vm1:store-front/wrk1"); from the SSH host (machineIdFor).
 	id: string;
@@ -384,7 +384,7 @@ export interface DevServer {
 	name: string;
 	port: number;
 	url: string | null;
-	// crew reports alive/listening; "starting" is Voice OS's own word for a start it is still watching.
+	// crew reports alive/listening; "starting" is the server's own word for a start it is still watching.
 	state: DevServerState;
 	detail: string | null;
 }
@@ -400,7 +400,7 @@ export interface State {
 	limits: Limits;
 	devServers: Record<string, DevServer[]>;
 	devStarting: string[];
-	// Other machines, by id. Empty: Voice OS drives this Mac alone, as before machines existed.
+	// Other machines, by id. Empty: the server drives this Mac alone, as before machines existed.
 	machines: Record<string, Machine>;
 	// What the last change to the machines could not do (an add or remove refused, machines.json not
 	// saved), shown on the page until dismissed; null when nothing went wrong.
@@ -408,7 +408,7 @@ export interface State {
 	// Active session refs, in the order activated, from any machine; read through shared/active.ts.
 	// An active ref outlives its session (a machine out of reach): it starts when it is back.
 	active: string[];
-	// The developer's own names for sessions, by full ref; Voice OS's alone, crew never sees them.
+	// The developer's own names for sessions, by full ref; the server's alone, crew never sees them.
 	names: Record<string, string>;
 	// Kept across restarts (groups.json).
 	groups: SessionGroup[];
@@ -421,7 +421,7 @@ export interface State {
 	// This Mac went through Set up's first run, or skipped it: it never opens again, even with no
 	// worktree. Kept across restarts.
 	onboarded: boolean;
-	// Activations of worktrees crew has made but Voice OS has not listed yet (Set up's "Open in
+	// Activations of worktrees crew has made but the server has not listed yet (Set up's "Open in
 	// Chat" right after creating one): applied when a worktrees list has them, dropped after a while.
 	pendingActivations: PendingActivation[];
 	// Each workstream's tasks as crew last listed them (crew task ls --json on its machine), by the
@@ -493,7 +493,7 @@ export type Action =
 	| { type: 'rename_session'; ref: string; name: string }
 	// The first run finished or skipped, or crew already had worktrees (and loaded at boot).
 	| { type: 'set_onboarded'; onboarded: boolean }
-	// The page's debug note: saved to debug-notes.jsonl with what Voice OS showed (memory/debug-notes.ts).
+	// The page's debug note: saved to debug-notes.jsonl with what the server showed (memory/debug-notes.ts).
 	// ref: the session the note is about.
 	| { type: 'save_debug_note'; text: string; ref?: string }
 	| TaskAction;
@@ -540,7 +540,7 @@ export interface WorktreeInfo {
 	isPinned: boolean;
 	// A plain Claude session (crew chat): no worktree, no crew orientation, no dev servers.
 	isChat?: true;
-	// The name it was given when made (crew chat add --name): its given name unless Voice OS has one.
+	// The name it was given when made (crew chat add --name): its given name unless the server has one.
 	chatName?: string;
 	// The workstream's own folder (~/.crew/workspaces/<project>/<workstream>, or a folder
 	// workstream's dir): where its task sessions start.
@@ -603,7 +603,7 @@ export type Observation =
 			// The sends Claude Code still holds for later turns (queued_turn_count): 0 when none is left,
 			// however many sends this turn answered.
 			queuedSends?: number;
-			// How many of Voice OS's sends this turn answered (user_message_uuids): one, or more when
+			// How many of the server's sends this turn answered (user_message_uuids): one, or more when
 			// Claude Code folded queued ones in. Absent from older producers.
 			answeredSends?: number;
 			turnId?: string;
@@ -718,7 +718,7 @@ export type Observation =
 	// The modes saved before a restart; loaded before the active set, so sessions start in theirs.
 	| { type: 'modes_loaded'; modes: Record<string, SessionModeEntry> }
 	// The hand-overs delivered before a restart; isFresh: no record yet, so those listed now count
-	// as delivered (they were, by the Voice OS before this one).
+	// as delivered (they were, by the server before this one).
 	| { type: 'hands_loaded'; delivered: Record<string, string>; isFresh: boolean };
 
 export type Input = Action | Observation;
@@ -733,7 +733,7 @@ export interface Stamped {
 
 export type ServerMessage =
 	// serverId: this server process. A tab that sees it change is talking to a restarted, possibly
-	// newer Voice OS while still running the old page, and reloads.
+	// newer server while still running the old page, and reloads.
 	| { type: 'snapshot'; state: State; serverId?: string }
 	| { type: 'input'; stamped: Stamped }
 	| { type: 'error'; message: string };
@@ -742,7 +742,7 @@ export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 // Handled by the gateway alone, as connection state and logging: never the reducer's.
 export type GatewayClientMessage =
-	// The page's own facts into Voice OS's log (cat ≤ 40, msg ≤ 300 chars, fields ≤ 2 KB as JSON).
+	// The page's own facts into the server's log (cat ≤ 40, msg ≤ 300 chars, fields ≤ 2 KB as JSON).
 	{
 		type: 'client_log';
 		level: ClientLogLevel;

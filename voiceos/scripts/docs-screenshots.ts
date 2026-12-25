@@ -1139,15 +1139,15 @@ const toWorkspaceStep = async (page: Page): Promise<void> => {
 
 	await addStoreByUrl(page);
 	await flow.getByRole('button', { name: 'Continue' }).click();
-	await flow.getByRole('heading', { name: 'Make a workspace' }).waitFor({ timeout: 5000 });
-	await flow.getByRole('textbox', { name: 'Name' }).fill('store');
+	await flow.getByRole('heading', { name: 'Make a workstream' }).waitFor({ timeout: 5000 });
+	await flow.getByRole('textbox', { name: 'Project' }).fill('store');
 };
 
 const createStore = async (page: Page): Promise<void> => {
 	const flow = page.locator(FIRST_RUN);
 
 	await toWorkspaceStep(page);
-	await flow.getByRole('button', { name: 'Create store' }).click();
+	await flow.getByRole('button', { name: 'Create store/main' }).click();
 	await flow.getByRole('heading', { name: 'Getting store/main ready' }).waitFor({ timeout: 5000 });
 };
 
@@ -1517,7 +1517,7 @@ const SHOTS: Shot[] = [
 		dir: 'tutorials',
 		path: '/setup/worktree/store/wrk1',
 		prepare: async (page) => {
-			await page.getByRole('button', { name: 'Remove worktree' }).click();
+			await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
 			await page.locator('.confirm .cost').waitFor({ timeout: 5000 });
 			await page.locator('.confirm').scrollIntoViewIfNeeded();
 		},

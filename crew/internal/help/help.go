@@ -664,7 +664,7 @@ var Root = CommandInfo{
 		},
 		{
 			Name:         "backup",
-			Description:  "Copy crew's records and binaries aside now, under ~/.crew/backups/<id>: the pool, every project's record, Voice OS's state, this crew and the Voice OS binary. Checkouts, clones, logs, media and the trash are never copied, so a backup is small and quick. The 8.0 migration takes one first.",
+			Description:  "Copy crew's records and binaries aside now, under ~/.crew/backups/<id>: the pool, every project's record, the server's state, this crew and the server binary. Checkouts, clones, logs, media and the trash are never copied, so a backup is small and quick. The 8.0 migration takes one first.",
 			Usage:        "crew backup",
 			OutputFormat: "backup\\t<id>\\t<n files>\\t<size>",
 			Notes:        []string{"--json: {id, version, at, files, bytes}"},
@@ -672,7 +672,7 @@ var Root = CommandInfo{
 		},
 		{
 			Name:         "restore",
-			Description:  "Put crew back the way a backup found it — the newest unless one is named — for going back after an update (the 8.0 migration's backup is of the crew before it). It prints the plan first: records put back, the ones a later version added removed, workstreams and checkouts made since sent to the trash with their crew/ branches deleted, task branches kept and listed. Then it runs in the background in tmux session crew-restore: crew's server and those dev sessions stop, the records go back, the backed-up crew and Voice OS are reinstalled (downloaded from that release when the backup kept none), each remote restores its own backup of that version over SSH (one it cannot reach is listed with the command to run there), and crew's server starts again if it was running. Notes and other files Voice OS wrote since are left alone.",
+			Description:  "Put crew back the way a backup found it — the newest unless one is named — for going back after an update (the 8.0 migration's backup is of the crew before it). It prints the plan first: records put back, the ones a later version added removed, workstreams and checkouts made since sent to the trash with their crew/ branches deleted, task branches kept and listed. Then it runs in the background in tmux session crew-restore: crew's server and those dev sessions stop, the records go back, the backed-up crew and crew's server are reinstalled (downloaded from that release when the backup kept none), each remote restores its own backup of that version over SSH (one it cannot reach is listed with the command to run there), and crew's server starts again if it was running. Notes and other files crew's server wrote since are left alone.",
 			Usage:        "crew restore [<backup>] [--version=<v>] [--dry-run] [--yes] [--wait]",
 			OutputFormat: "Restore <id> (crew <version>, taken <at>) and the plan; with --wait, Restored. and each remote's line",
 			Flags: []FlagInfo{
@@ -690,7 +690,7 @@ var Root = CommandInfo{
 			Notes: []string{
 				"A task's scratch copy is a git worktree of every repo of the workstream from the main checkout's HEAD, under ~/.crew/tasks/scratch/<id> — no .env, no install, no ports: servers and installs belong to the main session. A workstream with no repos works in its folder.",
 				"A task session has CREW_TASK=<ref>#<n>; under it --budget, --rounds, --spent-run, --about, --reported and --attached are refused. A nudge, not a boundary: the agent could edit the task file itself.",
-				"Text limits (the same as Voice OS's, voiceos/test/fixtures/shared/task-limits.json): title 200 characters, summary 1000, body 20000, fact label 40, fact value 300, 20 facts; a title or a fact is one line.",
+				"Text limits (the same as the server's, voiceos/test/fixtures/shared/task-limits.json): title 200 characters, summary 1000, body 20000, fact label 40, fact value 300, 20 facts; a title or a fact is one line.",
 			},
 			Subcommands: []CommandInfo{
 				{
@@ -700,8 +700,8 @@ var Root = CommandInfo{
 					OutputFormat: "<ref>#<n>\\t<status>\\t<title>",
 					Notes: []string{
 						"--json: the task {ref, id, n, title, body, status, summary, facts, budget, rounds, scratch, session, run, fork_main, attached, from, about, about_closed, handed, report, created, updated, closed}",
-						"--about … --done is a report Voice OS on the main machine delivers from a task closed on another machine: a done task about it. --about-closed is when that task closed; the same closing delivered again returns the report already there.",
-						"--fork-main: the task's first run in Voice OS starts from the workstream's main session's conversation, compacted to what the task needs, then works in its own copy; the main session is not changed. Kept on the task as fork_main.",
+						"--about … --done is a report crew's server on the main machine delivers from a task closed on another machine: a done task about it. --about-closed is when that task closed; the same closing delivered again returns the report already there.",
+						"--fork-main: the task's first run in Chat starts from the workstream's main session's conversation, compacted to what the task needs, then works in its own copy; the main session is not changed. Kept on the task as fork_main.",
 					},
 					Examples: []string{"crew task add store-front/main \"Fix the cart total\"", "crew task add store-front/main \"Check the logs\" --body=- --budget=3", "crew task add store-front/main \"Split the cart module\" --fork-main", "crew task add store-front/main \"vm1:search/main#4: Check the logs\" --about=vm1:search/main#4 --about-closed=2026-10-02T11:30:00Z --summary=\"no errors\" --done"},
 				},
@@ -722,21 +722,21 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "set",
-					Description:  "Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it. --reported records that a closed task's report to another machine was delivered (Voice OS on the main machine). --attached=<pid> is the Voice OS worker that has the task's session open (cleared with --detached): close, removal and rename wait for it. A closed task takes --reported and --detached alone; with anything else the whole change is refused. -- ends the flags.",
+					Description:  "Change a task — the status block an agent keeps: status, one sentence, label/value lines (--fact, repeatable; an empty value removes the line). --spent-run is the current run's spend as Claude Code reports it. --reported records that a closed task's report to another machine was delivered (crew's server on the main machine). --attached=<pid> is the server worker that has the task's session open (cleared with --detached): close, removal and rename wait for it. A closed task takes --reported and --detached alone; with anything else the whole change is refused. -- ends the flags.",
 					Usage:        "crew task set <ref>#<n> [--status=<s>] [--summary=<text>] [--fact=<label>=<value>]… [--replace-facts] [--title=<t>] [--body=<text>|-] [--budget=<usd>] [--rounds=<n>] [--session=<id>] [--spent-run=<usd>] [--reported] [--attached=<pid>|--detached]",
 					OutputFormat: "Updated <ref>#<n>: <status>",
 					Examples:     []string{"crew task set store-front/main#3 --status=waiting --summary=\"PR open, CI running\" --fact=PR=#412", "crew task set store-front/main#3 --budget=10"},
 				},
 				{
 					Name:         "start",
-					Description:  "Claim a run of the task for the process that runs it (--owner, required: Voice OS's worker): refused while a live run holds it, and at its budget or round limit (which sets it to needs_you, saying why). A fresh start counts a round; --resume (the developer's next words after an idle release) claims again without one, stopped only by the budget.",
+					Description:  "Claim a run of the task for the process that runs it (--owner, required: the server's worker): refused while a live run holds it, and at its budget or round limit (which sets it to needs_you, saying why). A fresh start counts a round; --resume (the developer's next words after an idle release) claims again without one, stopped only by the budget.",
 					Usage:        "crew task start <ref>#<n> --owner=<pid> [--resume] [--session=<id>]",
 					OutputFormat: "Started <ref>#<n>: Working",
 					Examples:     []string{"crew task start store-front/main#3 --owner=4242"},
 				},
 				{
 					Name:         "stop",
-					Description:  "End the current run: its spend counted, the claim released. A task still Working — its agent never set where it got to — becomes Needs you (stopped before it finished; with --idle, its turn ended and it waits for words, which is how Voice OS releases a task between turns); any other status stays.",
+					Description:  "End the current run: its spend counted, the claim released. A task still Working — its agent never set where it got to — becomes Needs you (stopped before it finished; with --idle, its turn ended and it waits for words, which is how crew's server releases a task between turns); any other status stays.",
 					Usage:        "crew task stop <ref>#<n> [--idle] [--run=<id>]",
 					OutputFormat: "Stopped <ref>#<n>: <status>",
 					Flags: []FlagInfo{
@@ -754,7 +754,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "close",
-					Description:  "Finish a task (refused while it runs or Chat has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless it is not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for Voice OS; a sender workstream that is gone gets none, and the close says so). A report starts nothing.",
+					Description:  "Finish a task (refused while it runs or Chat has its session open): Done, its scratch copy to the trash, task/<id> deleted in each repo unless it is not merged yet, and its report left as a done task in the sender's workstream (one on another machine waits for crew's server; a sender workstream that is gone gets none, and the close says so). A report starts nothing.",
 					Usage:        "crew task close <ref>#<n>",
 					OutputFormat: "Closed <ref>#<n>, the branches deleted and kept, and where it reported",
 					Notes:        []string{"--json: {task, deleted_branches, kept_branches, reported, undelivered}"},
@@ -891,7 +891,7 @@ var Root = CommandInfo{
 		},
 		{
 			Name:         "doctor",
-			Description:  "What crew needs on this machine and whether it is there: tmux (dev servers, setup runners and checks run in it) and git are required, Claude Code is optional (Voice OS and crew claude run it). Exits 1 when a required tool is missing. --install shows the install commands (Homebrew or xcode-select on macOS, apt-get, dnf or pacman on Linux) and runs them after asking; Claude Code is asked for separately. Without a terminal, --install needs --yes and installs Claude Code only with --with-claude. The first crew command that needs tmux or git offers this once.",
+			Description:  "What crew needs on this machine and whether it is there: tmux (dev servers, setup runners and checks run in it) and git are required, Claude Code is optional (crew's server and crew claude run it). Exits 1 when a required tool is missing. --install shows the install commands (Homebrew or xcode-select on macOS, apt-get, dnf or pacman on Linux) and runs them after asking; Claude Code is asked for separately. Without a terminal, --install needs --yes and installs Claude Code only with --with-claude. The first crew command that needs tmux or git offers this once.",
 			Usage:        "crew doctor [--install [--yes] [--with-claude]]",
 			OutputFormat: "<name>\\t<ok|missing>\\t<required|optional>\\t<why>\\t<install>",
 			Flags: []FlagInfo{
@@ -962,18 +962,18 @@ var Root = CommandInfo{
 		},
 		{
 			Name:         "server",
-			Description:  "crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Chat, the web cockpit (with dictation) for the Claude Code sessions of every worktree. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads Voice OS from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat uses a Soniox key (speech-to-text for dictation): the page asks for it, crew server keys set takes it on stdin, and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes the two keys only the Voice OS tab needs beside it, jev (picks what your words do) and anthropic (fills in names and answers and words the news, checked like soniox), neither of them ever asked for: Chat works without them. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.",
+			Description:  "crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Chat, where the Claude Code sessions of every workstream are clicked, typed or talked to. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads crew's server from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat needs no key to click and type in. A Soniox key adds dictation: Settings → Voice or crew server keys set takes it (on stdin), and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes the two keys that talking to Chat needs beside it, jev (picks what your words do) and anthropic (fills in names and answers and words the news, checked like soniox), neither of them ever asked for: Chat works without them. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.",
 			Usage:        "crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]",
 			OutputFormat: "<up|up (not answering)|down>\\t<port>\\t<localhost url>\\t<proxy url>",
 			Notes: []string{
-				"crew voice … is the same command under its old name, kept for good (Voice OS and older machines call it); bare crew voice still starts the server. At a terminal it notes the new name on stderr.",
+				"crew voice … is the same command under its old name, kept for good (crew's server and older machines call it); bare crew voice still starts the server. At a terminal it notes the new name on stderr.",
 				"Every start first checks what it needs — tmux, and for crew server start Claude Code on PATH too — and names what is missing with its fix. Bare crew needs tmux only and never asks for keys.",
 			},
 			Examples: []string{"crew", "crew server", "crew server status --json", "crew server keys", "pbpaste | crew server keys set soniox", "crew server stop"},
 			Subcommands: []CommandInfo{
 				{
 					Name:         "start",
-					Description:  "Start the server when it is not answering — checking tmux and Claude Code first, downloading Voice OS on the first run, asking at a terminal for a missing key — and print its sign-in links: the localhost one has microphone access, and so does the HTTPS proxy one on any device that trusts crew's CA (crew dev proxy trust). Opens the localhost link in the browser at a terminal on this machine's screen.",
+					Description:  "Start the server when it is not answering — checking tmux and Claude Code first, downloading crew's server on the first run, asking at a terminal for a missing key — and print its sign-in links: the localhost one has microphone access, and so does the HTTPS proxy one on any device that trusts crew's CA (crew dev proxy trust). Opens the localhost link in the browser at a terminal on this machine's screen.",
 					Usage:        "crew server start [--no-open]",
 					OutputFormat: "<up|up (not answering)|down>\\t<port>\\t<localhost url>\\t<proxy url>",
 					Flags: []FlagInfo{
@@ -1006,7 +1006,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "keys",
-					Description:  "Voice OS's API keys: bare (or status) lists the Soniox key and the two that talking to the Voice OS tab takes beside it (Jev's and Anthropic's) with whether each is set and where — never a value (--json marks the optional ones); set reads one from stdin (hidden at a terminal), checks it with the service where one can be asked, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.",
+					Description:  "The server's API keys: bare (or status) lists the Soniox key and the two that talking to Chat takes beside it (Jev's and Anthropic's) with whether each is set and where — never a value (--json marks the optional ones); set reads one from stdin (hidden at a terminal), checks it with the service where one can be asked, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.",
 					Usage:        "crew server keys [status] | crew server keys set <soniox|jev|anthropic>",
 					OutputFormat: "<name>\\t<missing|set (<file|env>)>\\t<path>",
 					Subcommands: []CommandInfo{
@@ -1017,7 +1017,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:        "set",
-							Description: "Read a key from stdin, check it, save it. --json: {saved, path}. Talking to the Voice OS tab needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation, there and in Chat, needs only soniox; clicking and typing need none. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and the tab says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.",
+							Description: "Read a key from stdin, check it, save it. --json: {saved, path}. Talking to Chat needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation needs only soniox; clicking and typing need none. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and the tab says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.",
 							Usage:       "crew server keys set <soniox|jev|anthropic>",
 							Examples:    []string{"pbpaste | crew server keys set soniox"},
 						},
@@ -1026,7 +1026,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "logs",
-					Description:  "Voice OS's log, filtered, from every machine at once. On the main (Voice OS runs here, or machines.json lists machines) it reads the main's own log and asks every remote over SSH in parallel (BatchMode, 20 s each), merging the lines by time; a machine that does not answer is named on stderr and in unreachable, and the rest still print (exit 1 only when no machine answered). On a remote it asks the main through the remote daemon's link and prints what the main would; when the main is not connected it shows this machine's own log with a warning. Reads the rotated files too (voiceos.log, .1 … .5) and never the debug notes beside them. Unknown flags are an error.",
+					Description:  "The server's log, filtered, from every machine at once. On the main (crew's server runs here, or machines.json lists machines) it reads the main's own log and asks every remote over SSH in parallel (BatchMode, 20 s each), merging the lines by time; a machine that does not answer is named on stderr and in unreachable, and the rest still print (exit 1 only when no machine answered). On a remote it asks the main through the remote daemon's link and prints what the main would; when the main is not connected it shows this machine's own log with a warning. Reads the rotated files too (voiceos.log, .1 … .5) and never the debug notes beside them. Unknown flags are an error.",
 					Usage:        "crew server logs [--since=] [--until=] [--cat=<c,…>] [--level=<debug|info|warn|error>] [--grep=] [--lines=<n>] [--machine=<id|name|main,…>] [--exclude=<…>] [--json]",
 					OutputFormat: "<ts>\\t<machine>\\t<level>\\t<cat>\\t<msg>\\t<other fields as JSON>",
 					Flags: []FlagInfo{
@@ -1073,7 +1073,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "notes",
-					Description:  "The notes said to Voice OS in earlier builds (\"note for store front: …\"), one list per project; nothing adds to them now. Bare, the general notes; a project is named as Voice OS names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.",
+					Description:  "The notes said to crew's server in earlier builds (\"note for store front: …\"), one list per project; nothing adds to them now. Bare, the general notes; a project is named as crew's server names it (any case, spaces become dashes); --all lists every project's. They live on the main; a remote asks the main through its link and fails with the reason when the main is not connected.",
 					Usage:        "crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]",
 					OutputFormat: "<workspace>\\t<date time>\\t<text>",
 					Flags: []FlagInfo{
@@ -1087,14 +1087,14 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "remote",
-					Description:  "Make this machine a remote: another machine's Voice OS (the main) drives the Claude sessions of its worktrees over SSH, and it serves no page of its own. Bare, it checks tmux and Claude Code, installs Voice OS if needed, and starts the daemon (a tmux session that outlives any SSH link, listening on a socket only you can open); status reports it, stop ends it and every session it runs. A machine is a main or a remote, never both: each refuses while the other runs. After crew update the daemon moves to the new release on the next connect, at once (sessions at work are cut off and resume on the new release); a main on a newer release runs crew update here itself when this machine is behind. The main reaches it with ssh <host> … crew voice _attach (the alias, which every remote knows) — a hidden command that prints nothing on stdout but the link.",
+					Description:  "Make this machine a remote: another machine's server (the main) drives the Claude sessions of its worktrees over SSH, and it serves no page of its own. Bare, it checks tmux and Claude Code, installs crew's server if needed, and starts the daemon (a tmux session that outlives any SSH link, listening on a socket only you can open); status reports it, stop ends it and every session it runs. A machine is a main or a remote, never both: each refuses while the other runs. After crew update the daemon moves to the new release on the next connect, at once (sessions at work are cut off and resume on the new release); a main on a newer release runs crew update here itself when this machine is behind. The main reaches it with ssh <host> … crew voice _attach (the alias, which every remote knows) — a hidden command that prints nothing on stdout but the link.",
 					Usage:        "crew server remote [status|stop]",
 					OutputFormat: "<up|down>\\t<version>\\t<busy|idle>\\t<socket>",
 					Examples:     []string{"crew server remote", "crew server remote status --json", "crew server remote stop"},
 				},
 				{
 					Name:         "machines",
-					Description:  "The other machines this Voice OS drives (~/.crew/voiceos/machines.json; Set up's Add machine and \"rename vm1 to build box\" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running Voice OS picks a change up within a second. ls shows each machine's status as the running Voice OS last saw it (connecting, syncing, connected, unreachable, error), or stopped when Voice OS is not running. rm stops driving that machine; its sessions keep running there.",
+					Description:  "The other machines this crew server drives (~/.crew/voiceos/machines.json; Set up's Add machine and \"rename vm1 to build box\" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running crew server picks a change up within a second. ls shows each machine's status as the running crew server last saw it (connecting, syncing, connected, unreachable, error), or stopped when crew's server is not running. rm stops driving that machine; its sessions keep running there.",
 					Usage:        "crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>",
 					OutputFormat: "<id>\\t<name>\\t<host>\\t<status>",
 					Flags: []FlagInfo{
@@ -1171,14 +1171,14 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "phones",
-					Description:  "Phones and tablets that open Voice OS by a link of their own (~/.crew/voiceos/phones.json, which a running Voice OS watches). add makes the link once — only the key's sha256 is kept, so it is never shown again — and ls shows each phone with the device and the time Voice OS last saw it (~/.crew/voiceos/phones-seen.json). rm stops a phone's link at once.",
+					Description:  "Phones and tablets that open crew by a link of their own (~/.crew/voiceos/phones.json, which a running crew server watches). add makes the link once — only the key's sha256 is kept, so it is never shown again — and ls shows each phone with the device and the time crew's server last saw it (~/.crew/voiceos/phones-seen.json). rm stops a phone's link at once.",
 					Usage:        "crew server phones [ls] | add [--name=<name>] | rm <id>",
 					OutputFormat: "<id>\\t<name>\\t<created>\\t<device|->\\t<last_seen|->",
 					Examples:     []string{"crew server phones add", "crew server phones add --name=\"Work phone\" --json", "crew server phones", "crew server phones rm p3fa9c1"},
 					Subcommands: []CommandInfo{
 						{
 							Name:         "ls",
-							Description:  "Each phone with the device and the time Voice OS last saw it.",
+							Description:  "Each phone with the device and the time crew's server last saw it.",
 							Usage:        "crew server phones ls [--json]",
 							OutputFormat: "<id>\\t<name>\\t<created>\\t<device|->\\t<last_seen|->",
 							Notes:        []string{"--json: [{id,name,created,device?,last_seen?}], [] when there are none."},
@@ -1186,7 +1186,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:         "add",
-							Description:  "Adds a phone and prints its link, <base>/phone/<key>, the one time it exists. The base is crew's page on your tailnet when crew server tailscale serve shares it (HTTPS from anywhere), else the dev proxy when it answers for Voice OS under a name other devices resolve (the same network), else localhost (this machine only). A second line says which.",
+							Description:  "Adds a phone and prints its link, <base>/phone/<key>, the one time it exists. The base is crew's page on your tailnet when crew server tailscale serve shares it (HTTPS from anywhere), else the dev proxy when it answers for crew's server under a name other devices resolve (the same network), else localhost (this machine only). A second line says which.",
 							Usage:        "crew server phones add [--name=<name>] [--json]",
 							OutputFormat: "<link> / <name> (<id>) via <Tailscale|the dev proxy|localhost>: …",
 							Flags: []FlagInfo{
@@ -1200,7 +1200,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:        "rm",
-							Description: "Removes a phone; its link no longer opens Voice OS. An unknown id lists the ids there are.",
+							Description: "Removes a phone; its link no longer opens crew. An unknown id lists the ids there are.",
 							Usage:       "crew server phones rm <id>",
 							Examples:    []string{"crew server phones rm p3fa9c1"},
 						},
@@ -1223,7 +1223,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:         "serve",
-							Description:  "Refuses, naming why, unless Tailscale is installed, running, signed in and has HTTPS, and when 443 already serves a share crew did not record (it never replaces one); then runs tailscale serve --bg --https=443 http://127.0.0.1:<Voice OS port> (the port crew's server remembers), records ~/.crew/voiceos/tailscale.json {host,url} and prints the url. Phone links made after it use that url.",
+							Description:  "Refuses, naming why, unless Tailscale is installed, running, signed in and has HTTPS, and when 443 already serves a share crew did not record (it never replaces one); then runs tailscale serve --bg --https=443 http://127.0.0.1:<crew's server port> (the port crew's server remembers), records ~/.crew/voiceos/tailscale.json {host,url} and prints the url. Phone links made after it use that url.",
 							Usage:        "crew server tailscale serve",
 							OutputFormat: "https://<host>",
 							Notes:        []string{"--json: {\"host\",\"url\"}."},
@@ -1240,12 +1240,12 @@ var Root = CommandInfo{
 				},
 				{
 					Name:        "dev",
-					Description: "One dev build of crew and Voice OS on every machine, to try a branch with your remotes before it is released. Any machine — the main or a remote — pushes its own checkout.",
+					Description: "One dev build of crew and crew's server on every machine, to try a branch with your remotes before it is released. Any machine — the main or a remote — pushes its own checkout.",
 					Usage:       "crew server dev push [--dry-run] | status",
 					Subcommands: []CommandInfo{
 						{
 							Name:         "push",
-							Description:  "Builds crew and Voice OS from the crew checkout you are in, once per OS and CPU your machines run, stamped dev-<commit> (-dirty-<hash of the changes> with uncommitted ones), and hands the push to the main, where it runs detached (tmux crew-voice-push) so restarting Voice OS or the Claude session that asked never ends it. It copies both binaries to every machine and checks them, installing nothing if any copy fails; then installs and restarts each machine: the other remotes, then the main, the machine you pushed from last. A machine out of reach is skipped and named.",
+							Description:  "Builds crew and crew's server from the crew checkout you are in, once per OS and CPU your machines run, stamped dev-<commit> (-dirty-<hash of the changes> with uncommitted ones), and hands the push to the main, where it runs detached (tmux crew-voice-push) so restarting crew's server or the Claude session that asked never ends it. It copies both binaries to every machine and checks them, installing nothing if any copy fails; then installs and restarts each machine: the other remotes, then the main, the machine you pushed from last. A machine out of reach is skipped and named.",
 							Usage:        "crew server dev push [--dry-run]",
 							OutputFormat: "<machine>\\t<goos>_<goarch>|skipped: <why> / Pushing <version> to every machine; …",
 							Flags: []FlagInfo{
@@ -1271,7 +1271,7 @@ var Root = CommandInfo{
 		},
 		{
 			Name:         "update",
-			Description:  "Update crew to the latest release (and an installed Voice OS with it, never restarting a running server — crew server restart does that). --check only asks whether there is one.",
+			Description:  "Update crew to the latest release (and an installed crew's server with it, never restarting a running server — crew server restart does that). --check only asks whether there is one.",
 			Usage:        "crew update [--check]",
 			OutputFormat: "--check: crew v<current> — v<latest> is available (crew update) | up to date (latest v<latest>) | crew (dev build[ <sha>]) — a dev build, never offered an update (latest release v<latest>)",
 			Flags: []FlagInfo{

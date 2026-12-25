@@ -294,7 +294,7 @@ export class Worker {
 	send(said: string, note?: string): void {
 		// A /clear or /compact must reach the CLI as typed, or it is read as prose; the briefing waits.
 		const isCommand = readGuardedCommand(said) !== null;
-		// The note is Voice OS context for Claude, read ahead of the developer's words.
+		// The note is the server context for Claude, read ahead of the developer's words.
 		const message = note && !isCommand ? `${note}\n\n${said}` : said;
 		const shouldBrief = this.isBriefingPending && !isCommand;
 		const text = shouldBrief ? buildBriefing(message) : message;
@@ -302,7 +302,7 @@ export class Worker {
 		if (shouldBrief) {
 			this.isBriefingPending = false;
 			this.isAwaitingBriefedTurn = true;
-			log.info('briefing on the current Voice OS context', { ref: this.options.ref });
+			log.info('briefing on the current the server context', { ref: this.options.ref });
 		}
 
 		log.info('send', { ref: this.options.ref, chars: text.length });

@@ -91,7 +91,7 @@ describe('sub-agents', () => {
 		expect(subagentsOf(state).map((subagent) => subagent.taskId)).toEqual(['bg', 'moved']);
 	});
 
-	it('the conversation is cleared → a notice, and the next message carries Voice OS context again', () => {
+	it('the conversation is cleared → a notice, and the next message carries the server context again', () => {
 		const { state } = run([{ type: 'conversation_reset', ref: REF }], { start: runningSession() });
 		const session = state.sessions[REF];
 

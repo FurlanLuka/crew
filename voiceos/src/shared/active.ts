@@ -1,4 +1,4 @@
-// Which sessions run. Active: Voice OS runs its Claude. Inactive: no process — browsable on the
+// Which sessions run. Active: the server runs its Claude. Inactive: no process — browsable on the
 // page, where it can be activated. The one reading of the set: nothing else reads state.active.
 import { baseRef, isSetupRef, isTaskRef, readMachine } from './machine-ref.js';
 import type { PendingAsk, State } from './protocol.js';
@@ -8,7 +8,7 @@ import type { PendingAsk, State } from './protocol.js';
 export const isActive = (state: State, ref: string): boolean =>
 	!isSetupRef(ref) && state.active.includes(ref);
 
-// Whether Voice OS keeps a session's Claude running: an active one, a machine's setup session,
+// Whether the server keeps a session's Claude running: an active one, a machine's setup session,
 // which runs for Set up's chat, or a task of a workstream it knows (a task runs when it is started,
 // never by the active set). Only the lifecycle sites (start, stop, resync, delivery) ask this;
 // everything else asks isActive.

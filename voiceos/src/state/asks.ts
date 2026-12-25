@@ -168,7 +168,7 @@ const allowDenied = (state: State, denialId: string, stamped: Stamped): ReducerR
 	}
 
 	const retryText = buildRetryText(denial.summary);
-	// Default mode routes the retried call to Voice OS, which approves it without asking.
+	// Default mode routes the retried call to the server, which approves it without asking.
 	const setModeEffect: Effect = { type: 'worker_set_mode', ref: denial.ref, mode: 'default' };
 	const cleared = updateSession(
 		{ ...state, denials: state.denials.filter((entry) => entry.id !== denial.id) },

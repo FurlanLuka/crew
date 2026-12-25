@@ -64,7 +64,7 @@ func ValidateName(kind, name string) error {
 		return fmt.Errorf("%s name '%s' is invalid — '--' is reserved as the workspace/worktree separator", kind, name)
 	}
 	if kind == "workspace" && name == VoiceSlug {
-		return fmt.Errorf("workspace name '%s' is reserved — Voice OS serves its proxy route (voice--%s.<domain>) under it", name, name)
+		return fmt.Errorf("workspace name '%s' is reserved — crew's server serves its proxy route (voice--%s.<domain>) under it", name, name)
 	}
 	if kind == "workspace" && reservedNames[name] {
 		return fmt.Errorf("workspace name '%s' is reserved — it is a subcommand (crew setup %s, crew rm %s)", name, name, name)
@@ -72,7 +72,7 @@ func ValidateName(kind, name string) error {
 	return nil
 }
 
-// VoiceSlug is the route slug Voice OS registers with the dev proxy; a
+// VoiceSlug is the route slug the server registers with the dev proxy; a
 // workspace by that name would share its hostnames and route file.
 const VoiceSlug = "os"
 

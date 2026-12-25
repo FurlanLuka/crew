@@ -1,4 +1,4 @@
-// Settings in the Voice OS tab, in a real browser: the gear, the list and the card beside it, the keys
+// Settings in Chat, in a real browser: the gear, the list and the card beside it, the keys
 // saved from it, a code for a phone, and the tab working with some or none of the voice keys.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { Page } from 'playwright';
@@ -145,8 +145,8 @@ describe('Settings', () => {
 		const card = await openSection(page, 'opening', 'Opening crew');
 
 		expect(await row(page, 'opening').innerText()).toContain('Home');
-		await card.getByText('Voice OS', { exact: true }).click();
-		expect(await row(page, 'opening').innerText()).toContain('Voice OS');
+		await card.getByText('Chat', { exact: true }).click();
+		expect(await row(page, 'opening').innerText()).toContain('Chat');
 		await page.goto(h.server.url('/'));
 		await waitUntil(() => new URL(page.url()).pathname.startsWith('/chat'));
 		await context.close();

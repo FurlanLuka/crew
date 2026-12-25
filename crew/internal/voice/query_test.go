@@ -65,7 +65,7 @@ func TestClockTimeMatchesTheUTCLine(t *testing.T) {
 func TestLogFilterMatch(t *testing.T) {
 	line := func(ts, level, cat, msg string) []byte {
 		data, _ := json.Marshal(map[string]string{"ts": ts, "level": level, "cat": cat, "msg": msg})
-		// Go sorts keys: put ts first, as Voice OS writes it.
+		// Go sorts keys: put ts first, as the server writes it.
 		return []byte(`{"ts":"` + ts + `",` + string(data[1:]))
 	}
 	at := func(s string) time.Time { t, _ := time.Parse(time.RFC3339, s); return t }

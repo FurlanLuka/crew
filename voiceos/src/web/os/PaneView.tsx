@@ -87,7 +87,7 @@ export const PaneView = ({ pane, isMain, side }: PaneViewProps) => {
 
 	if (content.status !== 'ready') {
 		return content.status === 'unknown_tool' ? (
-			<LoadingCard text="This page is older than Voice OS: reload it." isError />
+			<LoadingCard text="This page is older than crew's server: reload it." isError />
 		) : (
 			<LoadingCard />
 		);

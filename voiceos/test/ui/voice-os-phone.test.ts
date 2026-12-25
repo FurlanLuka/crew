@@ -1,4 +1,4 @@
-// The Voice OS tab on a phone: the strip, the bottom cards, and the phone's own back.
+// Chat on a phone: the strip, the bottom cards, and the phone's own back.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { Page } from 'playwright';
 import { PAGE_PHONE_KEY } from './page-server.js';
@@ -24,7 +24,7 @@ registerHarness();
 const IPHONE =
 	'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
-const INSTALL = 'Save Voice OS to your home screen';
+const INSTALL = 'Save crew to your home screen';
 
 const phonePath = `/phone/${PAGE_PHONE_KEY}`;
 
@@ -67,7 +67,7 @@ const openLink = async (
 describe('the phone link', () => {
 	useFreshServer();
 
-	it('in the browser → how to save it first, its address still the link; then Voice OS, not Chat', async () => {
+	it('in the browser → how to save it first, its address still the link; then Chat', async () => {
 		const { context, page } = await openLink({ width: 390, height: 844 });
 
 		await page.getByRole('heading', { name: INSTALL }).waitFor({ timeout: 5000 });
@@ -88,7 +88,7 @@ describe('the phone link', () => {
 		await context.close();
 	});
 
-	it('from the home screen → straight into Voice OS, signed in by the link alone', async () => {
+	it('from the home screen → straight into Chat, signed in by the link alone', async () => {
 		const { context, page } = await openLink({ width: 390, height: 844 }, { isInstalled: true });
 
 		await waitForTitle(page, 'Sessions');

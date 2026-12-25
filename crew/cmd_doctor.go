@@ -50,9 +50,9 @@ func listRequirements() []requirement {
 		{
 			Name: "claude",
 			OK:   voice.ClaudeBin() != "",
-			// crew works with any agent; only Voice OS and crew claude need Claude Code.
+			// crew works with any agent; only the server and crew claude need Claude Code.
 			Required: false,
-			Why:      "Voice OS and crew claude run Claude Code",
+			Why:      "crew's server and crew claude run Claude Code",
 			Install:  exec.ClaudeInstallHint(),
 		},
 	}

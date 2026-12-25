@@ -1,4 +1,4 @@
-// Voice in the Voice OS tab without a click: it turns on as the tab opens (unless turned off in this
+// Voice in Chat without a click: it turns on as the tab opens (unless turned off in this
 // browser), says once when the browser keeps the mic shut, and the turn line shows the words as they
 // are heard, then thought over, then answered.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
@@ -93,7 +93,7 @@ describe('voice on as the tab opens', () => {
 
 		await waitForTitle(page, FRONT);
 		await voiceIs(page, 'on');
-		await page.getByRole('button', { name: 'crew Voice OS' }).click();
+		await page.getByRole('button', { name: 'crew Chat' }).click();
 		await page.locator('.launch-choice', { hasText: 'Chat' }).waitFor({ timeout: 5000 });
 		await waitUntil(() => voiceSent().length === 2);
 		await page.locator('.launch-choice', { hasText: 'Chat' }).click();

@@ -107,7 +107,7 @@ describe('refuseInTask', () => {
 		'timeout -s KILL 30 crew task stop store-front/main#3',
 		'nice crew task set store-front/main#3 --rounds=9',
 		'exec -a name env -i crew task ls',
-		// The claim is Voice OS's.
+		// The claim is the server's.
 		'crew task start store-front/main#3 --owner=1',
 		'crew task stop store-front/main#3',
 		'crew --json task stop store-front/main#3 --idle',

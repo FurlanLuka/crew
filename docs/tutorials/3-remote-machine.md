@@ -142,20 +142,14 @@ when something on the VM feels off.
 
 ## Its sessions in Chat
 
-Once the VM has workstreams, open Chat. Home gets a card for Build box, and the **New** menu in
-the top bar has Build box under Machines.
+Once the VM has workstreams, open Chat and press **Start a session** under the Sessions list. It asks which
+machine first; pick Build box and you get its workstreams that aren't active yet, and a new plain session.
+Activate `store/main` and it's in the list like a local session, with Build box next to its name.
 
-![The New menu open under the top bar: New session, Activate a workstream, then This Mac and Build box with what each holds](../images/voice-os/new-menu.png)
+![The Sessions list: store/main and store/wrk1 on This Mac, and store/main on Build box, each with Open](../images/chat/sessions.png)
 
-Pick Build box there and you get its page: whether it's connected, **Open in Set up**, **New
-session on Build box**, its plain sessions and its workstreams under their projects. Press
-**Activate** on `store/main` and it gets a tab like a local session, with Build box next to its
-name. Once it's active the row says so and the button turns into **Open**.
-
-![Build box's page in Chat: connected at dev@store-vm, Open in Set up and New session on Build box, its plain sessions, and the VM's store/main, active with Open](../images/voice-os/machine.png)
-
-Writing to it works the same as before: open its session and type. Its dev servers are the VM's own, so their links are the VM's
-addresses. [The next tutorial](4-from-anywhere.md) is about reaching those.
+Writing to it works the same as before: open its session and type. Its dev servers are the VM's own, so
+their links are the VM's addresses. [The next tutorial](4-from-anywhere.md) is about reaching those.
 
 When the link drops, the sessions on the VM keep working. The machine shows as out of reach, what
 you send it waits, and it goes when the link is back.
@@ -201,7 +195,7 @@ again.
 | That machine runs the crew server as a main, not as a remote. | Somebody ran bare `crew` there. Run `crew server stop` on it, then `crew server remote`. |
 | The crew server could not be installed there: … | The VM couldn't download the crew server. Check its network, then run `crew server remote` there to see the error. |
 | Its crew server did not start: run crew server remote there. | Run `crew server remote` on the VM and read what it says. |
-| … runs Voice OS …, newer than this one …: run crew update here, then crew server restart. | Update the main from Settings, as in [Updates](#updates). |
+| … runs crew …, newer than this one …: run crew update here, then crew server restart. | Update the main from Settings, as in [Updates](#updates). |
 
 Anything else shows SSH's own last line, usually a timeout. Run `ssh -o BatchMode=yes store-vm true`
 yourself and fix whatever it complains about. Once the machine connects, **Check with Claude** on

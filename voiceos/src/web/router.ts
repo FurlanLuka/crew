@@ -125,7 +125,7 @@ const matchSetup = (parts: string[]): SetupPage => {
 	}
 };
 
-// Chat's addresses before it was one page: /voice was the old Chat's, /os the Voice OS tab's.
+// Chat's addresses before it was one page: /voice was an earlier page's, /os this one's.
 const CHAT_HALVES = new Set(['chat', 'voice', 'os']);
 
 // search: location.search, which carries the machine Set up is on (?on=vm1).

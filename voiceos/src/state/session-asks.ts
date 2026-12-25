@@ -71,9 +71,9 @@ export const patchCard = (
 	return { ...state, sessions: { ...state.sessions, [ref]: { ...session, stream } } };
 };
 
-// What Voice OS itself tells a session (a secret's path), so it is never read as the developer's.
+// What the server itself tells a session (a secret's path), so it is never read as the developer's.
 const VOICE_OS_NOTE =
-	'(Voice OS note: this message is from Voice OS, not the developer. It answers your request_secret call.)';
+	'(crew note: this message is from crew, not the developer. It answers your request_secret call.)';
 
 export type AskTarget = { kind: 'one'; ref: string } | { kind: 'refused'; reason: string };
 
@@ -597,7 +597,7 @@ export const reduceAnswerPeer = (
 	};
 };
 
-// The secret's result reaches the asker as a message from Voice OS: the asked session never said it.
+// The secret's result reaches the asker as a message from the server: the asked session never said it.
 
 export const reduceSecretTransferred = (
 	state: State,
@@ -633,7 +633,7 @@ export const reduceSecretTransferred = (
 		ref: request.from,
 		text,
 		note: VOICE_OS_NOTE,
-		info: 'Voice OS',
+		info: 'crew',
 		stamped,
 	});
 };

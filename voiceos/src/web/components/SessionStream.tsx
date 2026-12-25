@@ -1,6 +1,6 @@
 // A session's stream as every page draws it: its lines, the reply still arriving with its caret, the
-// compaction bar and the working line, kept at the end as it grows. Chat's session, Set up's chat and
-// the Voice OS tab all draw it; each maps its own session onto a StreamView, and what each adds (a
+// compaction bar and the working line, kept at the end as it grows. Chat and Set up's
+// chat both draw it; each maps its own session onto a StreamView, and what each adds (a
 // line under an item, a note at the end) comes in through the slots.
 import type { ReactNode } from 'react';
 import type { PeerRun, Session, StreamItem } from '../../shared/protocol.js';
@@ -22,7 +22,7 @@ export interface StreamView {
 	waitingOn?: string;
 }
 
-// The cockpit's Session as the stream draws it.
+// The State's Session as the stream draws it.
 export const readSessionStream = (session: Session, hasAsk: boolean): StreamView => ({
 	items: session.stream,
 	draft: readShownDraft(session.draft),

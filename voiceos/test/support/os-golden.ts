@@ -1,4 +1,4 @@
-// Recorded cases of the workspace's rules (testdata/os/rules): the outputs of the server the Voice OS
+// Recorded cases of the workspace's rules (testdata/os/rules): the outputs of the server the server
 // tab used before it moved into crew, so a port that drifts shows as a failing line.
 import { expect } from 'bun:test';
 import { readFileSync } from 'node:fs';

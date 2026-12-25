@@ -1,4 +1,4 @@
-// A store as the Voice OS tab's tests and screenshots see it, through the chat API only: two
+// A store as Chat's tests and screenshots see it, through the chat API only: two
 // workstreams here (one with a permission waiting and a working task, one with a plan), one on a
 // connected machine with a blocked call and a dead server, one on a machine out of reach, an
 // inactive one, a plain session, Chat's groups "work" and "ops", saved tools. Generic example names

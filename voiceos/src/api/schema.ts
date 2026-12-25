@@ -1,4 +1,4 @@
-// The chat API's wire shapes (/api/v1): what a front end other than the page (the Voice OS tab) loads
+// The chat API's wire shapes (/api/v1): what a front end other than the page (Chat) loads
 // piece by piece, what it sends, and the change events it hears. Domain data only, never screen
 // state: which session is on screen is the client's own. Browser-safe (zod only), so the client
 // imports these same schemas.
@@ -71,7 +71,7 @@ export const apiErrorSchema = z.object({
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
-// Every action answers this once Voice OS has taken it: what it does next arrives as events.
+// Every action answers this once the server has taken it: what it does next arrives as events.
 // queued: words waiting in the session's queue, until its machine is back or its start sends them.
 export const acceptedSchema = z.object({ ok: z.literal(true), queued: z.literal(true).optional() });
 
@@ -79,7 +79,7 @@ export type Accepted = z.infer<typeof acceptedSchema>;
 
 // --- Reads ---
 
-// What the Voice OS tab can do here: the voice keys not set, by name, never a key itself
+// What Chat can do here: the voice keys not set, by name, never a key itself
 // (shared/voice-keys.ts says what each allows).
 // canSimulate: the page may send words without a microphone (VOICEOS_DEBUG_SPEECH=1: tests, demos).
 export const osConfigSchema = z.object({
@@ -211,14 +211,14 @@ export const askSchema = z.discriminatedUnion('kind', [
 		answers: z.record(z.string(), z.string()),
 	}),
 	z.object({ ...askBase, kind: z.literal('plan'), plan: z.string() }),
-	// Voice OS's own: a /clear or /compact held until a yes.
+	// The server's own: a /clear or /compact held until a yes.
 	z.object({
 		...askBase,
 		kind: z.literal('command'),
 		command: z.enum(['clear', 'compact']),
 		text: z.string(),
 	}),
-	// Voice OS's own: words that would change a working session's course, held until a yes.
+	// The server's own: words that would change a working session's course, held until a yes.
 	z.object({ ...askBase, kind: z.literal('redirect'), text: z.string() }),
 	// Another session's request for a secret this one holds (`to`).
 	z.object({
@@ -248,7 +248,7 @@ export const queuedSchema = z.object({
 	text: z.string(),
 	at: z.number(),
 	attachments: z.array(attachmentSchema).optional(),
-	// Voice OS's own words (a hand-over, a blocked call's retry), not the developer's.
+	// The server's own words (a hand-over, a blocked call's retry), not the developer's.
 	info: z.string().optional(),
 	isRetry: z.literal(true).optional(),
 });
@@ -435,7 +435,7 @@ export type ApiDevServer = z.infer<typeof devServerSchema>;
 
 export const devServersSchema = z.object({
 	workstream: z.string(),
-	// A start, stop or restart Voice OS is still watching.
+	// A start, stop or restart the server is still watching.
 	isStarting: z.boolean(),
 	servers: z.array(devServerSchema),
 });

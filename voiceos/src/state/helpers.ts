@@ -45,7 +45,7 @@ const MAX_REQUEST_CHARS = 200;
 
 export const withoutEffects = (state: State): ReducerResult => ({ state, effects: [] });
 
-// What Voice OS holds for sessions that are gone — stopped by a deactivate, or their machine removed:
+// What the server holds for sessions that are gone — stopped by a deactivate, or their machine removed:
 // its denials. Nothing of theirs is asked or sent later.
 export const releaseRefs = (state: State, isGone: (ref: string) => boolean): State => {
 	const isKept = (ref: string): boolean => !isGone(ref);
@@ -133,15 +133,15 @@ export interface SendNowParams {
 	ref: string;
 	text: string;
 	note?: string;
-	// The files that go with these words: given explicitly, so Voice OS's own sends never take any.
+	// The files that go with these words: given explicitly, so the server's own sends never take any.
 	attachments?: Attachment[];
 	itemId: string;
 	at: number;
 	// Which message this turn works on (its queue id, or the send's id when sent at once).
 	sendId?: string;
-	// Voice OS's retry of a call the developer allowed once: shown as the approval, not as their words.
+	// The server's retry of a call the developer allowed once: shown as the approval, not as their words.
 	isApproval?: boolean;
-	// Voice OS's own information (a task's hand-over, a secret's path), labelled on the page with
+	// The server's own information (a task's hand-over, a secret's path), labelled on the page with
 	// where it is from: never the developer's words.
 	info?: string;
 }
@@ -169,7 +169,7 @@ export const sendNow = ({
 			{
 				...session,
 				status: 'running',
-				// Voice OS's own information answers nothing the developer was asked.
+				// The server's own information answers nothing the developer was asked.
 				needsUser: info ? session.needsUser : null,
 				isFresh: false,
 				peerRequestsInTurn: 0,

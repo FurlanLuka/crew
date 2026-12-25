@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// The limits are the fixture's: Voice OS reads the same file.
+// The limits are the fixture's: the server reads the same file.
 func TestLimits_MatchTheSharedFixture(t *testing.T) {
 	data, err := os.ReadFile("../../../voiceos/test/fixtures/shared/task-limits.json")
 	if err != nil {

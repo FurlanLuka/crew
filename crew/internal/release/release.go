@@ -1,5 +1,5 @@
 // Package release installs binaries from crew's GitHub releases: crew itself
-// on `crew update`, and Voice OS, which rides the same tag.
+// on `crew update`, and the server, which rides the same tag.
 package release
 
 import (

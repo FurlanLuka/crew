@@ -1,4 +1,4 @@
-// What the Voice OS tab says of one thing, pure: a session's or a task's colour and state line, the
+// What Chat says of one thing, pure: a session's or a task's colour and state line, the
 // line under a title, an ask in a line, a server that failed, a rail entry's last line.
 import type {
 	ApiAsk,

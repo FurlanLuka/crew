@@ -1,5 +1,5 @@
 // How full the session's context is, right of the box: tap it to compact or clear. Both go to the
-// session as /compact and /clear, so Voice OS's own confirm comes first.
+// session as /compact and /clear, so the server's own confirm comes first.
 import { useCallback, useRef, useState } from 'react';
 import { useDismiss } from '../use-dismiss.js';
 import {

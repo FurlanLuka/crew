@@ -24,7 +24,7 @@ const isStartable = (state: State, ref: string): boolean =>
 const startIfStopped = (state: State, ref: string): ReducerResult =>
 	canRun(state, ref) && isStartable(state, ref) ? startWorker(state, ref) : withoutEffects(state);
 
-// Stops a session and lets go of everything Voice OS still holds for it: nothing it had waiting is
+// Stops a session and lets go of everything the server still holds for it: nothing it had waiting is
 // asked or sent later. Its conversation stays in sessions.json for its next start. keepQueue:
 // words waiting for it stay for its next start (a stop it did not ask for, on reconnect).
 export const stopWorker = (
@@ -58,11 +58,11 @@ export const stopWorker = (
 	return { state: stopped, effects };
 };
 
-// How long an activation of a worktree Voice OS has not listed yet waits for a list that has it:
+// How long an activation of a worktree the server has not listed yet waits for a list that has it:
 // crew made it moments ago (Set up), so the next read has it; a remote's list comes on its own poll.
 export const PENDING_ACTIVATION_MS = 60_000;
 
-// A worktree crew has but Voice OS has not listed yet: held, and crew is read again now.
+// A worktree crew has but the server has not listed yet: held, and crew is read again now.
 const holdActivation = (
 	state: State,
 	input: Extract<ActiveInput, { type: 'activate' }>,

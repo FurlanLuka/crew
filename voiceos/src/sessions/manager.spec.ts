@@ -66,19 +66,19 @@ const createHarness = () => {
 const waitTick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 describe('SessionManager', () => {
-	it("every session is told it is driven by Voice OS, after crew's orientation", async () => {
+	it("every session is told it is driven by crew's server, after crew's orientation", async () => {
 		const harness = createHarness();
 		harness.store.dispatch({ type: 'activate', ref: 'store-front/main' });
 		harness.orientation.resolve('## crew\nuse crew dev start');
 		await waitTick();
 		const prompt = harness.prompts[0] ?? '';
 		expect(prompt.startsWith('## crew')).toBe(true);
-		expect(prompt).toContain('## Voice OS');
+		expect(prompt).toContain('## Chat');
 		expect(prompt).toContain('AskUserQuestion');
 		harness.manager.stopAll();
 	});
 
-	it("crew's orientation unavailable → the session still gets the Voice OS context", async () => {
+	it("crew's orientation unavailable → the session still gets the server context", async () => {
 		const store = new Store();
 		store.dispatch({
 			type: 'worktrees',
@@ -105,7 +105,7 @@ describe('SessionManager', () => {
 		store.onEffect(manager.handle);
 		store.dispatch({ type: 'activate', ref: 'store-front/main' });
 		await waitTick();
-		expect(fake.prompts[0]?.startsWith('## Voice OS')).toBe(true);
+		expect(fake.prompts[0]?.startsWith('## Chat')).toBe(true);
 		manager.stopAll();
 	});
 
@@ -320,7 +320,7 @@ describe('SessionManager', () => {
 			await waitTick();
 			harness.store.dispatch({ type: 'send', ref: 'store-front/main', text: 'and push' });
 			await waitTick();
-			expect(harness.fake.sent[0]).toContain('## Voice OS');
+			expect(harness.fake.sent[0]).toContain('## Chat');
 			expect(harness.fake.sent[0]?.endsWith('run the tests')).toBe(true);
 			expect(harness.fake.sent[1]).toBe('and push');
 			expect(loadRegistry(harness.registryFile)['store-front/main']?.briefing).toBe(
@@ -360,7 +360,7 @@ describe('SessionManager', () => {
 			harness.manager.stopAll();
 		});
 
-		it('a Voice OS note → Claude reads briefing, then the note, then the words; the stream shows only the words', async () => {
+		it('a crew server note → Claude reads briefing, then the note, then the words; the stream shows only the words', async () => {
 			const harness = createResumedHarness('older');
 			harness.store.dispatch({ type: 'activate', ref: 'store-front/main' });
 			await waitTick();
@@ -368,13 +368,13 @@ describe('SessionManager', () => {
 				type: 'send',
 				ref: 'store-front/main',
 				text: 'Check the dev server logs.',
-				note: '(Voice OS: api died.)',
+				note: '(crew: api died.)',
 			});
 			await waitTick();
 			await waitTick();
 			const sent = harness.fake.sent[0] ?? '';
-			expect(sent.indexOf('## Voice OS')).toBeLessThan(sent.indexOf('(Voice OS: api died.)'));
-			expect(sent.endsWith('(Voice OS: api died.)\n\nCheck the dev server logs.')).toBe(true);
+			expect(sent.indexOf('## Chat')).toBeLessThan(sent.indexOf('(crew: api died.)'));
+			expect(sent.endsWith('(crew: api died.)\n\nCheck the dev server logs.')).toBe(true);
 			const session = harness.store.state.sessions['store-front/main'];
 			expect(session?.stream.filter((item) => item.kind === 'user')).toEqual([
 				expect.objectContaining({ text: 'Check the dev server logs.' }),
@@ -413,7 +413,7 @@ describe('SessionManager', () => {
 			await waitTick();
 			harness.store.dispatch({ type: 'send', ref: 'store-front/main', text: 'run the tests' });
 			await waitTick();
-			expect(harness.fake.prompts[0]).toContain('## Voice OS');
+			expect(harness.fake.prompts[0]).toContain('## Chat');
 			expect(harness.fake.sent).toEqual(['run the tests']);
 			harness.manager.stopAll();
 		});
@@ -1692,7 +1692,7 @@ describe('a task session', () => {
 		harness.store.dispatch({ type: 'task_start', ref: TASK });
 		await waitTick();
 
-		// Open in Voice OS: crew itself would refuse a close now.
+		// Open in the server: crew itself would refuse a close now.
 		expect(task()?.attached).toBe(4242);
 		expect(await crew.runTaskArgv(['task', 'close', TASK])).toMatchObject({ code: 1 });
 

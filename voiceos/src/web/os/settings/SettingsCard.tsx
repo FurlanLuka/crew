@@ -20,7 +20,7 @@ import {
 } from './sections.js';
 import { useOpening } from './opening-choice.js';
 
-const HEADS = ['Voice OS', 'crew'] as const;
+const HEADS = ['Chat', 'crew'] as const;
 
 export const SettingsCard = () => {
 	const { machines } = useOverview();

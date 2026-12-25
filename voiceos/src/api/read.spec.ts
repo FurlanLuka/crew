@@ -89,7 +89,7 @@ describe('readSession', () => {
 });
 
 describe('readSession: a message with a spoken line', () => {
-	it('→ the line comes with it: the Voice OS tab’s voice speaks from it', () => {
+	it('→ the line comes with it: Chat’s voice speaks from it', () => {
 		const state = withStream(1);
 		const session = state.sessions[REF]!;
 		const spoken = {

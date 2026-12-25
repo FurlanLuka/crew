@@ -1,4 +1,4 @@
-// Package voice starts and inspects Voice OS, the voice and web cockpit that
+// Package voice starts and inspects crew's server, the page that
 // runs Claude Code sessions for crew worktrees. crew owns its lifecycle the way
 // it owns the dev proxy: one tmux session, a route for the proxy, a port that
 // is remembered so a restart lands on the same one.
@@ -61,7 +61,7 @@ func Dir() string { return filepath.Join(config.ConfigDir, "voiceos") }
 // discordStatusFile is what Discord voice reported back; nothing writes it since voice went.
 func discordStatusFile() string { return filepath.Join(Dir(), "discord-status.json") }
 
-// RetiredFiles are what Voice OS's voice wrote and nothing reads: housekeeping
+// RetiredFiles are what the server's voice wrote and nothing reads: housekeeping
 // removes them. journal/ is the developer's history and stays.
 func RetiredFiles() []string {
 	return []string{
@@ -73,13 +73,13 @@ func RetiredFiles() []string {
 
 func LogFile() string { return filepath.Join(Dir(), "logs", "voiceos.log") }
 
-// DebugNotesFile and NotesDir live on the main, where Voice OS writes them
+// DebugNotesFile and NotesDir live on the main, where the server writes them
 // (voiceos/src/config.ts).
 func DebugNotesFile() string { return filepath.Join(Dir(), "logs", "debug-notes.jsonl") }
 
 func NotesDir() string { return filepath.Join(Dir(), "notes") }
 
-// keptLogs is how many rotated files Voice OS keeps beside a log (voiceos/src/log.ts).
+// keptLogs is how many rotated files the server keeps beside a log (voiceos/src/log.ts).
 const keptLogs = 5
 
 // RotatedFiles is a log and its rotations, newest first: base, base.1 … base.5.
@@ -92,7 +92,7 @@ func RotatedFiles(base string) []string {
 	return files
 }
 
-// Binary is where the Voice OS executable lives: downloaded there on the first
+// Binary is where the server executable lives: downloaded there on the first
 // crew server (Install), or compiled there from source with `bun run install-dev`.
 func Binary() string {
 	if bin := os.Getenv("CREW_VOICEOS_BIN"); bin != "" {
@@ -163,12 +163,12 @@ func proxyLoginURL(l proxyLink) (url string, secure bool) {
 	return LoginURL("http", ProxyHost(l.Domain), l.Port, l.Token), false
 }
 
-// ProxyHost is Voice OS's hostname on the dev proxy. Pure.
+// ProxyHost is the server's hostname on the dev proxy. Pure.
 func ProxyHost(domain string) string {
 	return RouteServer + "--" + workspace.VoiceSlug + "." + domain
 }
 
-// LaunchSpec is everything the Voice OS process is started with.
+// LaunchSpec is everything the server process is started with.
 type LaunchSpec struct {
 	Binary    string
 	CrewBin   string
@@ -178,7 +178,7 @@ type LaunchSpec struct {
 	ProxyPort int
 	// ProxyHTTPSPort is 0 when the proxy serves no HTTPS.
 	ProxyHTTPSPort int
-	// ClaudeBin is the claude crew found (ClaudeBin()); empty leaves Voice OS to look.
+	// ClaudeBin is the claude crew found (ClaudeBin()); empty leaves the server to look.
 	ClaudeBin string
 	// SSHAuthSock is the caller's ssh-agent: other machines are reached over
 	// SSH with no prompt, and the tmux server may have none or a stale one.
@@ -187,7 +187,7 @@ type LaunchSpec struct {
 
 // Command is the line the tmux session runs. HOME is explicit because the
 // tmux server's environment belongs to whoever started it; CREW_BIN makes
-// Voice OS call back into this crew, not whichever one PATH finds;
+// The server calls back into this crew, not whichever one PATH finds;
 // VOICEOS_RECORD_STATE lets only this instance write state.json, so a manual
 // run cannot overwrite the port and pid crew tracks; VOICEOS_CLAUDE_BIN is the
 // claude crew checked, since the tmux server's PATH may not find it. Pure.
@@ -210,7 +210,7 @@ func Command(spec LaunchSpec) string {
 	return strings.Join(parts, " ")
 }
 
-// envPrelude is what every Voice OS process starts with, cockpit or remote. Pure.
+// envPrelude is what every server process starts with, cockpit or remote. Pure.
 func envPrelude(home, crewBin string) []string {
 	return []string{"HOME=" + crewExec.ShellQuote(home), "CREW_BIN=" + crewExec.ShellQuote(crewBin)}
 }
@@ -228,7 +228,7 @@ func portFree(port int) bool {
 }
 
 // portWait is how long a start waits for the remembered port: right after a
-// stop, the old Voice OS can still be shutting its sessions down. A var so
+// stop, the old server can still be shutting its sessions down. A var so
 // tests do not wait five seconds.
 var portWait = 5 * time.Second
 
@@ -307,7 +307,7 @@ func proxySettings() (domain string, port, httpsPort int) {
 	return settings.GetDomain(dev.ResolveHostIP()), settings.GetProxyPort(), settings.GetProxyHTTPSPort()
 }
 
-// Inspect reports whether Voice OS runs and answers, and the links to open it.
+// Inspect reports whether the server runs and answers, and the links to open it.
 func Inspect() Status {
 	st := Status{Binary: Binary()}
 	saved := loadSaved()
@@ -338,7 +338,7 @@ func killSessions(names ...string) {
 // the status, never a reason not to start.
 var BeforeLaunch = func() string { return "" }
 
-// Start launches Voice OS unless it already answers, registers its proxy
+// Start launches the server unless it already answers, registers its proxy
 // route, and waits until it is healthy.
 func Start() (Status, error) {
 	if st := Inspect(); st.Healthy {
@@ -353,7 +353,7 @@ func Start() (Status, error) {
 	}
 	binary := Binary()
 	if _, err := os.Stat(binary); err != nil {
-		return Status{}, fmt.Errorf("Voice OS is not installed at %s — crew server downloads it (a dev crew: cd voiceos && bun run install-dev)", binary)
+		return Status{}, fmt.Errorf("crew's server is not installed at %s — crew server downloads it (a dev crew: cd voiceos && bun run install-dev)", binary)
 	}
 	if CockpitRunning() {
 		// A session that exists but does not answer is a hung or crashed server.
@@ -367,7 +367,7 @@ func Start() (Status, error) {
 		return Status{}, fmt.Errorf("no free port: %w", err)
 	}
 	// crew owns the port: it is recorded before launch so status never reads
-	// a stale one while Voice OS is still starting.
+	// a stale one while the server is still starting.
 	if err := saveState(savedState{Port: port}); err != nil {
 		debug.Log("voice", "state not saved: %v", err)
 	}
@@ -383,7 +383,7 @@ func Start() (Status, error) {
 	cmd := Command(LaunchSpec{Binary: binary, CrewBin: crewBin, Home: home, Port: port, ProxyHost: ProxyHost(domain), ProxyPort: proxyPort, ProxyHTTPSPort: httpsPort, ClaudeBin: ClaudeBin(), SSHAuthSock: os.Getenv("SSH_AUTH_SOCK")})
 	debug.Log("voice", "start → %s", cmd)
 	if err := crewExec.TmuxRunInSession(SessionName, "voiceos", home, cmd); err != nil {
-		return Status{}, fmt.Errorf("failed to start the Voice OS session: %w", err)
+		return Status{}, fmt.Errorf("failed to start the server session: %w", err)
 	}
 
 	saveRoute(port)
@@ -412,11 +412,11 @@ func Start() (Status, error) {
 			return st, nil
 		}
 		if !crewExec.TmuxSessionExists(SessionName) {
-			return Status{}, fmt.Errorf("Voice OS exited during start — see crew server logs")
+			return Status{}, fmt.Errorf("crew's server exited during start — see crew server logs")
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	return Inspect(), fmt.Errorf("Voice OS did not answer within %s — see crew server logs", healthWait)
+	return Inspect(), fmt.Errorf("crew's server did not answer within %s — see crew server logs", healthWait)
 }
 
 func saveRoute(port int) {
@@ -445,7 +445,7 @@ func routeServes(routes []dev.Route, port int) bool {
 	return false
 }
 
-// Stop ends Voice OS and every Claude session it runs, and drops its route —
+// Stop ends the server and every Claude session it runs, and drops its route —
 // under the legacy session name too, so a server from before the rename
 // stops like one after it.
 func Stop() {

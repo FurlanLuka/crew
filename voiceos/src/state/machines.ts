@@ -44,7 +44,7 @@ export type ReduceInner = (state: State, stamped: Stamped) => ReducerResult;
 const withNotice = (state: State, text: string): ReducerResult =>
 	withoutEffects({ ...state, machineNotice: text });
 
-// A removed machine's sessions leave this Voice OS; they keep running there.
+// A removed machine's sessions leave this crew server; they keep running there.
 const dropMachineSessions = (state: State, removed: string[]): State => {
 	if (removed.length === 0) {
 		return state;

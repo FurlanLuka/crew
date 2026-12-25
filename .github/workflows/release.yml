@@ -33,18 +33,18 @@ jobs:
         working-directory: crew
         run: go test ./...
 
-      # Nothing Voice OS bundles is native: the runner's own packages are enough to compile all four
+      # Nothing the server bundles is native: the runner's own packages are enough to compile all four
       # binaries.
-      - name: Install Voice OS dependencies
+      - name: Install the server's dependencies
         working-directory: voiceos
         run: bun install --frozen-lockfile
 
-      # The unit and offline eval suites only; the paid evals and live audio tests never run in CI.
-      - name: Test Voice OS
+      # The unit and offline eval suites only; the paid evals and live tests never run in CI.
+      - name: Test the server
         working-directory: voiceos
         run: bun test src evals
 
-      - name: Build Voice OS
+      - name: Build the server
         working-directory: voiceos
         run: bun scripts/build-release.ts "${GITHUB_REF_NAME}"
 

@@ -17,7 +17,7 @@ import (
 const maxKeyTries = 3
 
 // askMissingKeys is the first run: at a terminal, each missing key is asked
-// for and checked before Voice OS starts. Anywhere else it only says what is
+// for and checked before the server starts. Anywhere else it only says what is
 // missing — nothing needs a tty.
 func askMissingKeys() {
 	missing := voice.MissingKeys()
@@ -137,9 +137,9 @@ func voiceKeys(args []string) {
 func keyPickedUpLine(name string) string {
 	switch name {
 	case voice.JevKey, "anthropic":
-		return "The Voice OS tab uses the key from your next request."
+		return "Chat uses the key from your next request."
 	}
-	return "Chat picks the key up on your next dictation, the Voice OS tab the next time voice turns on."
+	return "Chat uses the key from your next dictation, or the next time voice turns on."
 }
 
 // keySavedDoc is crew server keys set --json. Pure.

@@ -13,7 +13,7 @@ import (
 )
 
 // The pure half of crew server logs|debug-notes|notes: times, filters and the
-// parsers of what Voice OS writes. Reading files is query_read.go.
+// parsers of what the server writes. Reading files is query_read.go.
 
 var agoPattern = regexp.MustCompile(`^(?:(\d+)d)?(.*)$`)
 
@@ -88,7 +88,7 @@ func ParseWhen(raw string, now time.Time) (time.Time, error) {
 // FormatWhen is how a moment travels in forwarded args: UTC RFC 3339. Pure.
 func FormatWhen(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
 
-// isoMillis is Voice OS's toISOString: fixed width, so line times compare as strings.
+// isoMillis is the server's toISOString: fixed width, so line times compare as strings.
 const isoMillis = "2006-01-02T15:04:05.000Z"
 
 var levelRank = map[string]int{"debug": 0, "info": 1, "warn": 2, "error": 3}
@@ -193,7 +193,7 @@ func (m lineMatcher) match(raw []byte) (LogLine, bool) {
 // Match is one line against the filter. Pure.
 func (f LogFilter) Match(raw []byte) (LogLine, bool) { return f.matcher().match(raw) }
 
-// LogLine is one Voice OS log line, labelled with the machine it came from.
+// LogLine is one server log line, labelled with the machine it came from.
 type LogLine struct {
 	TS      string                     `json:"ts"`
 	Machine string                     `json:"machine"`
@@ -220,7 +220,7 @@ func searchText(l LogLine) string {
 
 var tsPrefix = []byte(`{"ts":"`)
 
-// leadingTS: Voice OS writes "ts" first (voiceos/src/log.ts), as toISOString, so
+// leadingTS: the server writes "ts" first (voiceos/src/log.ts), as toISOString, so
 // the prefix is read without decoding; any other spelling of a JSON line (spaces,
 // ts later on) is decoded rather than dropped. Pure.
 func leadingTS(raw []byte) (string, bool) {

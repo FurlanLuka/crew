@@ -1,4 +1,4 @@
-// The Voice OS tab's message box and speech: words said that are no request go to the session as they
+// Chat's message box and speech: words said that are no request go to the session as they
 // are; the mic opens the session's dictation of the pane's send action, and so does its start word
 // "dictation" said alone or leading. The box is that dictation's field while it runs, and crew's
 // session takes the words, the commands said alone or trailing after a pause (", send"), the edits and

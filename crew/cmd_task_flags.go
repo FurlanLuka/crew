@@ -85,15 +85,15 @@ var ownedFlags = []struct{ flag, what string }{
 	{"session", "session"},
 }
 
-// voiceOSCommands are crew task's claims, which only Voice OS makes: a task
+// voiceOSCommands are crew task's claims, which only the server makes: a task
 // session starting or stopping a run would fake its own claim.
 var voiceOSCommands = map[string]bool{"start": true, "stop": true}
 
 // taskCommandRefusal refuses, under CREW_TASK, a crew task command only
-// Voice OS runs. Pure.
+// The server runs. Pure.
 func taskCommandRefusal(sub string, inTask bool) error {
 	if inTask && voiceOSCommands[sub] {
-		return fmt.Errorf("crew task %s is Voice OS's — a task cannot claim or release its own runs", sub)
+		return fmt.Errorf("crew task %s is the server's — a task cannot claim or release its own runs", sub)
 	}
 	return nil
 }
@@ -106,7 +106,7 @@ func taskSetRefusal(flags map[string][]string, inTask bool) error {
 	}
 	for _, o := range ownedFlags {
 		if _, ok := flags[o.flag]; ok {
-			return fmt.Errorf("a task cannot change its own %s (--%s) — the developer or Voice OS sets it", o.what, o.flag)
+			return fmt.Errorf("a task cannot change its own %s (--%s) — the developer or crew's server sets it", o.what, o.flag)
 		}
 	}
 	return nil
@@ -211,7 +211,7 @@ func parseEdit(flags map[string][]string) (task.Edit, error) {
 	case attached:
 		pid, err := strconv.Atoi(v)
 		if err != nil || pid <= 0 {
-			return e, fmt.Errorf("--attached is the pid of the Voice OS worker: %s", v)
+			return e, fmt.Errorf("--attached is the pid of the server worker: %s", v)
 		}
 		e.Attached = &pid
 	case detached:

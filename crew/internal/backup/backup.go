@@ -81,7 +81,7 @@ func atomicTemp(name string) bool {
 
 // Take copies crew's state and the running binaries into a new backup and
 // returns its manifest. binaries are the files to keep beside the state —
-// crew's own executable and Voice OS's — so a restore needs no download.
+// crew's own executable and the server's — so a restore needs no download.
 func Take(version string, binaries []string) (Manifest, error) {
 	now := time.Now().UTC()
 	id, err := claimID(now.Format("20060102-150405") + "-" + safe(version))
@@ -95,7 +95,7 @@ func Take(version string, binaries []string) (Manifest, error) {
 		return Manifest{}, err
 	}
 	err = filepath.WalkDir(config.ConfigDir, func(path string, d fs.DirEntry, err error) error {
-		// Voice OS and the runners keep writing while a backup walks: a file
+		// The server and the runners keep writing while a backup walks: a file
 		// renamed or removed since it was listed is not state any more.
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil

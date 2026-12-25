@@ -111,7 +111,7 @@ func DevPushTargets() ([]PushMachine, error) {
 	return out, nil
 }
 
-// BuildDevPush builds crew and Voice OS from a checkout for each target into
+// BuildDevPush builds crew and the server from a checkout for each target into
 // DevPushBuildDir(version)/<goos>_<goarch>/. Build output goes to log.
 func BuildDevPush(root, version string, targets []Target, log io.Writer) (string, error) {
 	dir := DevPushBuildDir(version)
@@ -135,7 +135,7 @@ func BuildDevPush(root, version string, targets []Target, log io.Writer) (string
 		bunBuild.Stdout, bunBuild.Stderr = log, log
 		debug.Log("voice", "dev push: bun build %s (%s)", version, t.Bun())
 		if err := bunBuild.Run(); err != nil {
-			return "", fmt.Errorf("Voice OS did not build for %s: %w", t.Dir(), err)
+			return "", fmt.Errorf("crew's server did not build for %s: %w", t.Dir(), err)
 		}
 	}
 	return dir, nil
@@ -156,7 +156,7 @@ func ReadDevPushLive() (DevPushStatus, bool) {
 }
 
 // StartDevPush starts the runner on the main, detached in its own tmux session
-// so restarting Voice OS or any Claude session never ends it. runner: a crew
+// so restarting the server or any Claude session never ends it. runner: a crew
 // that knows _dev-push and stays put while it runs (the push's own build when
 // the main is the source; the installed crew that took a remote's handoff).
 // crewPath: where the main's crew is installed, read with the caller's PATH —

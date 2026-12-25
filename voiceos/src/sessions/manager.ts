@@ -471,7 +471,7 @@ export class SessionManager {
 			dirs: session.dirs,
 			...(this.options.mediaDir ? { mediaDir: this.options.mediaDir } : {}),
 			isPinned: session.isPinned,
-			// Even without crew's orientation, a session must know it runs inside Voice OS.
+			// Even without crew's orientation, a session must know it runs in crew's Chat.
 			orientation: appendVoiceContext([orientation, taskOrientation].filter(Boolean).join('\n\n')),
 			resumeId,
 			...(forkFrom ? { forkFrom } : {}),

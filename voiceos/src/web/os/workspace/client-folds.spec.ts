@@ -173,7 +173,7 @@ describe('createOutcomeOf', () => {
 	it('401 without a message → refused with the stock sentence', () => {
 		expect(createOutcomeOf(401, { error: { code: 'UNAUTHORIZED' } })).toEqual({
 			kind: 'refused',
-			message: 'Voice OS is not available.',
+			message: 'Chat is not available.',
 		});
 	});
 

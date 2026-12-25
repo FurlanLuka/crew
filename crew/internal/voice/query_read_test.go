@@ -119,7 +119,7 @@ func TestReadLogEmptyAndMissing(t *testing.T) {
 	if err != nil || len(read.Lines) != 0 || read.Lines == nil {
 		t.Fatalf("missing log: %+v, %v", read, err)
 	}
-	if read.RotatedOut(time.Now()) != "no Voice OS log on this machine" {
+	if read.RotatedOut(time.Now()) != "no crew's server log on this machine" {
 		t.Fatalf("no log must say so")
 	}
 	empty := filepath.Join(filepath.Dir(LogFile()), "voiceos-remote.log")
@@ -131,7 +131,7 @@ func TestReadLogEmptyAndMissing(t *testing.T) {
 
 func TestReadLogOpensEveryFileBeforeReading(t *testing.T) {
 	dir := logsHome(t)
-	// Voice OS rotates mid-query: every file moves up one and a fresh log starts.
+	// The server rotates mid-query: every file moves up one and a fresh log starts.
 	afterOpen = func() {
 		for i := 2; i >= 1; i-- {
 			os.Rename(filepath.Join(dir, "voiceos.log."+string(rune('0'+i))), filepath.Join(dir, "voiceos.log."+string(rune('0'+i+1))))
@@ -162,7 +162,7 @@ func TestRotatedOutOnlyWhenRotationDroppedLines(t *testing.T) {
 		{"a free slot: nothing dropped", LogRead{Files: 5, Slots: 6, KeptFrom: "2026-09-30T08:00:00.000Z"}, early, ""},
 		{"every slot full, window before the oldest line", LogRead{Files: 6, Slots: 6, KeptFrom: "2026-09-30T08:00:00.000Z"}, early, "the log before 2026-09-30T08:00:00.000Z has rotated out; showing what is kept"},
 		{"every slot full, window at the oldest line", LogRead{Files: 6, Slots: 6, KeptFrom: "2026-09-30T08:00:00.000Z"}, time.Date(2026, 9, 30, 8, 0, 0, 0, time.UTC), ""},
-		{"no log", LogRead{Slots: 6}, early, "no Voice OS log on this machine"},
+		{"no log", LogRead{Slots: 6}, early, "no crew's server log on this machine"},
 	}
 	for _, c := range cases {
 		if got := c.read.RotatedOut(c.start); got != c.want {
@@ -207,7 +207,7 @@ func TestReadNotes(t *testing.T) {
 	}
 }
 
-// Voice OS writes ts first with no spaces; a line spelled otherwise is still a
+// The server writes ts first with no spaces; a line spelled otherwise is still a
 // line, only a slower one to read.
 func TestLeadingTSReadsAnySpellingOfALine(t *testing.T) {
 	cases := map[string]string{

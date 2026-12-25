@@ -60,7 +60,7 @@ func TestRequirements_ClaudeOverride(t *testing.T) {
 		t.Errorf("with an existing override, unmet = %v", got)
 	}
 
-	// Voice OS runs the override and never falls back to PATH, so a claude on
+	// The server runs the override and never falls back to PATH, so a claude on
 	// PATH does not make a broken override fine.
 	fakeExecutable(t, dir, "claude")
 	t.Setenv("VOICEOS_CLAUDE_BIN", filepath.Join(dir, "missing-claude"))
@@ -86,7 +86,7 @@ func TestClaudeBin_ResolvedForVoiceOS(t *testing.T) {
 		t.Errorf("ClaudeBin = %q, want the override %q", got, override)
 	}
 
-	// Relative to where crew was run, not to where tmux starts Voice OS.
+	// Relative to where crew was run, not to where tmux starts the server.
 	t.Chdir(overrideDir)
 	t.Setenv("VOICEOS_CLAUDE_BIN", "my-claude")
 	resolved, _ := filepath.EvalSymlinks(ClaudeBin())

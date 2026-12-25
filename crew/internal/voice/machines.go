@@ -12,16 +12,16 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/debug"
 )
 
-// Machine is another machine a main's Voice OS drives over SSH. machines.json
+// Machine is another machine a main's server drives over SSH. machines.json
 // is the one list: the page, voice and `crew server machines` all write it, and
-// a running Voice OS reads it again when it changes.
+// a running crew server reads it again when it changes.
 type Machine struct {
 	ID   string `json:"id"`
 	Host string `json:"host"`
 	Name string `json:"name"`
 }
 
-// MachineRow is a machine with what the running Voice OS last said of it.
+// MachineRow is a machine with what the running crew server last said of it.
 type MachineRow struct {
 	Machine
 	Status string `json:"status"`
@@ -35,7 +35,7 @@ const LocalMachine = "local"
 const MainMachine = "main"
 
 // validHost is what ssh is given as its destination: an alias or user@host,
-// never something it could read as an option. Voice OS checks the same.
+// never something it could read as an option. The server checks the same.
 var validHost = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._@-]{0,199}$`)
 
 var unsafeID = regexp.MustCompile(`[^a-z0-9-]+`)
@@ -48,7 +48,7 @@ func MachinesFile() string { return filepath.Join(Dir(), "machines.json") }
 
 func ValidHost(host string) bool { return validHost.MatchString(host) }
 
-// MachineIDFor derives a machine's id from its host, as Voice OS does
+// MachineIDFor derives a machine's id from its host, as the server does
 // (shared/machines.ts machineIdFor): the host's first label, made safe,
 // numbered when taken. Pure.
 func MachineIDFor(host string, taken []string) string {
@@ -56,12 +56,12 @@ func MachineIDFor(host string, taken []string) string {
 		host = host[at+1:]
 	}
 	// An IP address is kept whole ("10-0-0-5"): its first part alone would be a
-	// bare number, which collides and sorts as an index on the Voice OS side.
+	// bare number, which collides and sorts as an index on the server side.
 	label := host
 	if !ipv4.MatchString(host) {
 		label = strings.SplitN(host, ".", 2)[0]
 	}
-	// Capped so a numbered id still fits the 64 characters Voice OS allows.
+	// Capped so a numbered id still fits the 64 characters the server allows.
 	base := unsafeID.ReplaceAllString(strings.ToLower(label), "-")
 	if len(base) > maxIDBase {
 		base = base[:maxIDBase]
@@ -103,7 +103,7 @@ func ReadMachines() ([]Machine, error) {
 }
 
 // updateMachines is every read-modify-write of machines.json: under a lock,
-// written aside and renamed in, so a running Voice OS never reads half a file.
+// written aside and renamed in, so a running crew server never reads half a file.
 func updateMachines(change func([]Machine) ([]Machine, error)) error {
 	if err := os.MkdirAll(Dir(), 0o700); err != nil {
 		return err
@@ -199,8 +199,8 @@ type recordedMachines struct {
 	} `json:"machines"`
 }
 
-// MachineRows is each machine with its status as the running Voice OS
-// recorded it; stopped when Voice OS is not running.
+// MachineRows is each machine with its status as the running crew server
+// recorded it; stopped when the server is not running.
 func MachineRows() ([]MachineRow, error) {
 	machines, err := ReadMachines()
 	if err != nil {
@@ -218,7 +218,7 @@ func MachineRows() ([]MachineRow, error) {
 	return machineRows(machines, recorded, isRunning), nil
 }
 
-// machineRows joins the list with what Voice OS recorded. Pure.
+// machineRows joins the list with what the server recorded. Pure.
 func machineRows(machines []Machine, recorded recordedMachines, isRunning bool) []MachineRow {
 	rows := make([]MachineRow, 0, len(machines))
 	for _, m := range machines {
@@ -289,7 +289,7 @@ func SelectMachines(machines []Machine, include, exclude []string) (withMain boo
 	return chosen[-1], picked, nil
 }
 
-// writeFileAtomic writes beside and renames in (0600): a watching Voice OS never
+// writeFileAtomic writes beside and renames in (0600): a watching server never
 // reads half a file.
 func writeFileAtomic(path string, data []byte) error {
 	partial := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())

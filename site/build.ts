@@ -55,13 +55,7 @@ const GUIDES: Guide[] = [
     slug: 'chat',
     file: 'docs/guides/chat.md',
     kicker: 'Reference',
-    blurb: 'Everything Chat does: one Claude Code session per workstream, typed to or dictated to, on every machine.',
-  },
-  {
-    slug: 'voice-os',
-    file: 'docs/guides/voice-os.md',
-    kicker: 'Reference',
-    blurb: 'The tab you speak to or click: its keys, what it understands, and what it sends where.',
+    blurb: 'Everything Chat does: one Claude Code session per workstream, typed or spoken to, on every machine.',
   },
   {
     slug: 'setup',
@@ -71,10 +65,10 @@ const GUIDES: Guide[] = [
       'Where projects, workspaces, worktrees and machines are configured. Every form runs a crew command and shows it to you before you press anything.',
   },
   {
-    slug: 'voice-os-commands',
-    file: 'docs/guides/voice-os-commands.md',
+    slug: 'chat-commands',
+    file: 'docs/guides/chat-commands.md',
     kicker: 'Reference',
-    blurb: "Chat's own / commands, where each action lives, and what the Voice OS tab understands.",
+    blurb: "Chat's own / commands, and what you can say to it.",
   },
   {
     slug: 'concepts',
@@ -266,7 +260,7 @@ ${GUIDES.filter((guide) => !guide.featured).map(row).join('\n')}
 
   return page({
     title: 'Guides · Crew',
-    description: "crew's tutorials and guides: install, Voice OS, remote machines, what you can say, and every command.",
+    description: "crew's tutorials and guides: install, Chat, remote machines, what you can say, and every command.",
     path: '/guides/',
     section: 'guides',
     body,

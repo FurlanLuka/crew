@@ -934,7 +934,8 @@ describe('Setup with Claude', () => {
 		await dock.getByRole('button', { name: /Skip the worker/ }).click();
 		await waitUntil(() => server.store.state.asks.every((ask) => ask.id !== 'setup-q1'));
 		expect(answerOf('setup-q1')).toMatchObject({
-			action: { type: 'answer_question', answers: { [REDIS]: 'Skip the worker' } },
+			type: 'answer_question',
+			answers: { [REDIS]: 'Skip the worker' },
 		});
 		await dock.waitFor({ state: 'detached', timeout: 5000 });
 
@@ -945,7 +946,7 @@ describe('Setup with Claude', () => {
 		await dock.getByRole('button', { name: 'Answer', exact: true }).click();
 		await waitUntil(() => server.store.state.asks.every((ask) => ask.id !== 'setup-q2'));
 		expect(answerOf('setup-q2')).toMatchObject({
-			action: { answers: { [REDIS]: 'use the one in docker compose' } },
+			answers: { [REDIS]: 'use the one in docker compose' },
 		});
 		await context.close();
 	}, 20_000);
@@ -1008,7 +1009,7 @@ describe('Setup with Claude', () => {
 		const { context, page } = await open('/setup/chat');
 		await page.getByRole('button', { name: 'Decline the question' }).click();
 		await waitUntil(() => server.store.state.asks.every((ask) => ask.id !== 'setup-q3'));
-		expect(answerOf('setup-q3')).toMatchObject({ action: { type: 'decline_question' } });
+		expect(answerOf('setup-q3')).toMatchObject({ type: 'decline_question' });
 		await page.locator('.ss-foot .sheet').waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	}, 20_000);
@@ -1257,10 +1258,8 @@ describe('Setup with Claude', () => {
 			await dock.getByRole('button', { name: /The local one/ }).click();
 			await waitUntil(() => server.store.state.asks.every((ask) => ask.id !== 'setup-vm1'));
 			expect(answerOf('setup-vm1')).toMatchObject({
-				action: {
-					type: 'answer_question',
-					answers: { 'Which Postgres on the build box?': 'The local one' },
-				},
+				type: 'answer_question',
+				answers: { 'Which Postgres on the build box?': 'The local one' },
 			});
 			expect(server.store.state.asks.map((ask) => ask.id)).toEqual(['setup-local']);
 			await context.close();
@@ -1488,7 +1487,7 @@ describe('first run', () => {
 			{ type: 'add_project', name: 'infra-ops', path: '/Users/dev/repos/infra-ops' },
 		]);
 		expect(await currentStep(flow).innerText()).toBe('Workstream');
-		expect(await flow.getByText('your session: store-front/main').count()).toBe(1);
+		await flow.getByText('your session: store-front/main').waitFor({ timeout: 5000 });
 
 		await flow.getByRole('button', { name: 'Create store-front/main' }).click();
 		await flow
@@ -1541,7 +1540,7 @@ describe('first run', () => {
 		await flow.getByRole('button', { name: /Open Chat/ }).click();
 		await page.waitForURL('**/chat/session/checkout-api/main');
 		expect(server.store.state.active).toContain('checkout-api/main');
-		await page.getByLabel('Message checkout-api/main').waitFor({ timeout: 5000 });
+		await page.getByRole('heading', { name: 'checkout-api/main' }).waitFor({ timeout: 5000 });
 
 		leaveSession('checkout-api/main');
 		await context.close();
@@ -1734,11 +1733,7 @@ describe('first run', () => {
 		await waitUntil(() => server.store.state.onboarded);
 		await Bun.sleep(300);
 
-		expect(onboardedSent().slice(before)).toEqual([
-			expect.objectContaining({
-				message: { type: 'action', action: { type: 'set_onboarded', onboarded: true } },
-			}),
-		]);
+		expect(onboardedSent().slice(before)).toEqual([{ type: 'set_onboarded', onboarded: true }]);
 		expect(await page.locator('main[aria-label="First run"]').count()).toBe(0);
 		await context.close();
 	}, 20_000);
@@ -1771,7 +1766,7 @@ describe('first run', () => {
 		await context.close();
 	}, 20_000);
 
-	it('with motion: the title and the Chat moment play once per load, never again on the crew mark or the card', async () => {
+	it('with motion: the title plays once per load, never again on the way back from Chat', async () => {
 		const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 		const page = await context.newPage();
 		page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -1780,20 +1775,13 @@ describe('first run', () => {
 		await page.locator('.intro').first().waitFor({ timeout: 5000 });
 		await page.locator('.intro').waitFor({ state: 'detached', timeout: 8000 });
 
-		const voiceCard = page.locator('.launch-choice', { hasText: 'Chat' });
-		await voiceCard.click();
-		await page.locator('.vo-moment').waitFor({ timeout: 3000 });
-		await page.locator('.vo-moment').waitFor({ state: 'detached', timeout: 6000 });
+		await page.locator('.launch-choice', { hasText: 'Chat' }).click();
+		await page.waitForURL((url) => url.pathname.startsWith('/chat'));
 
-		await page.getByRole('button', { name: 'crew chat' }).click();
+		await page.getByRole('button', { name: 'crew Chat' }).click();
 		await page.locator('main[aria-label="Home"] .launch-choices').waitFor({ timeout: 5000 });
 		await Bun.sleep(400);
 		expect(await page.locator('.intro').count()).toBe(0);
-
-		await voiceCard.click();
-		await page.waitForURL((url) => url.pathname.startsWith('/chat'));
-		await Bun.sleep(400);
-		expect(await page.locator('.vo-moment').count()).toBe(0);
 		await context.close();
 	}, 30_000);
 
@@ -2271,27 +2259,18 @@ describe('"Always open Chat"', () => {
 		server.store.dispatch({ type: 'set_onboarded', onboarded: false });
 		const { context, page } = await open('/', undefined, ALWAYS);
 		await page.waitForURL((url) => url.pathname === '/chat', { timeout: 5000 });
-		await page.getByRole('button', { name: 'crew Voice OS' }).click();
+		await page.getByRole('button', { name: 'crew Chat' }).click();
 		await page.getByRole('button', { name: /Set it up step by step/ }).waitFor({ timeout: 5000 });
 		await context.close();
 	}, 20_000);
 
-	it("turned off in Chat's settings → / is Home again", async () => {
-		const { context, page } = await open('/', undefined, ALWAYS);
-		await page.waitForURL((url) => url.pathname.startsWith('/chat'), { timeout: 5000 });
-		await page.getByRole('button', { name: 'Chat settings' }).click();
-		const toggle = page.getByRole('checkbox', { name: /Always open Chat/ });
-		expect(await toggle.isChecked()).toBe(true);
-		await toggle.uncheck();
-		expect(await page.evaluate(() => localStorage.getItem('crew.alwaysVoice'))).toBe('0');
-		await context.close();
-
-		// A new browser profile would forget it: the same one, opened again, keeps Home.
-		const again = await open('/', undefined, { 'crew.alwaysVoice': '0' });
-		await again.page.locator('main[aria-label="Home"]').waitFor({ timeout: 5000 });
+	// Turned off in Settings → Opening crew (voice-os-settings.test.ts).
+	it('turned off → / is Home again', async () => {
+		const { context, page } = await open('/', undefined, { 'crew.alwaysVoice': '0' });
+		await page.locator('main[aria-label="Home"]').waitFor({ timeout: 5000 });
 		await Bun.sleep(300);
-		expect(new URL(again.page.url()).pathname).toBe('/');
-		await again.context.close();
+		expect(new URL(page.url()).pathname).toBe('/');
+		await context.close();
 	}, 20_000);
 });
 

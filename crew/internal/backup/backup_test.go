@@ -58,7 +58,7 @@ func TestTake_CopiesStateAndBinariesOnly(t *testing.T) {
 	write("voiceos/active.json", "[]")
 	write("voiceos/logs/voiceos.log", "noise")
 	write("trash/1-api/x", "gone")
-	// A unix socket, as Voice OS's remote daemon leaves one in its folder.
+	// A unix socket, as the server's remote daemon leaves one in its folder.
 	sock := filepath.Join(config.ConfigDir, "voiceos", "q.sock")
 	if l, err := net.Listen("unix", sock); err == nil {
 		defer l.Close()

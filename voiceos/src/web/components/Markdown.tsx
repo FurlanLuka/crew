@@ -5,7 +5,7 @@ import { keepLineBreaks } from '../markdown.js';
 
 const REMARK_PLUGINS = [remarkGfm];
 
-// Links leave the cockpit: it holds live sessions that a navigation would drop.
+// Links leave crew's page: it holds live sessions that a navigation would drop.
 const COMPONENTS: Components = {
 	a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
 	// An image in the text would point at a path on the server the browser cannot reach; the

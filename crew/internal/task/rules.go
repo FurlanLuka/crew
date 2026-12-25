@@ -200,7 +200,7 @@ func HandOver(ref string, t Task) string {
 }
 
 // MarkReported records that a closed task's pending report was delivered
-// by Voice OS; one with nothing pending is left alone.
+// by the server; one with nothing pending is left alone.
 func MarkReported(t *Task) {
 	if t.Report != nil {
 		t.Report.Pending = false
@@ -231,7 +231,7 @@ func ReportTitle(fromRef string, t Task) string {
 	return truncate(fmt.Sprintf("%s#%d: %s", fromRef, t.N, t.Title), Limits.Title)
 }
 
-// SessionOpen reports whether Voice OS has the task's session open: an
+// SessionOpen reports whether the server has the task's session open: an
 // attached process that still runs. A dead one counts as detached.
 func SessionOpen(t Task, alive func(int) bool) bool {
 	return t.Attached > 0 && alive(t.Attached)
@@ -250,7 +250,7 @@ type Edit struct {
 	Attached                      *int
 }
 
-// onlyBookkeeping is an edit a closed task still takes: Voice OS marking its
+// onlyBookkeeping is an edit a closed task still takes: the server marking its
 // report delivered, or its session closing.
 func (e Edit) onlyBookkeeping() bool {
 	rest := e

@@ -17,7 +17,7 @@ export interface FixtureWork {
 
 export interface FixtureContext {
 	// Whose it is by default: permission on wrk1, the others on store-front/main.
-	// command: a /clear Voice OS holds until the developer says yes.
+	// command: a /clear the server holds until the developer says yes.
 	ask?: 'permission' | 'question' | 'plan' | 'command' | 'redirect';
 	// The open question's option labels, when a case depends on them.
 	options?: string[];
@@ -27,7 +27,7 @@ export interface FixtureContext {
 	stopped?: string[];
 	needs?: string;
 	needsSecondsAgo?: number;
-	// What the `needs` session asked, as Voice OS wrote it down.
+	// What the `needs` session asked, as the server wrote it down.
 	asked?: string;
 	// A worktree whose api server died on start (its web server runs).
 	dev?: string;
@@ -118,7 +118,7 @@ const listPendingAsks = (context: FixtureContext, at: number): PendingAsk[] => {
 		});
 	}
 
-	// redirect: Voice OS asked whether to stop the running work and switch to this.
+	// redirect: the server asked whether to stop the running work and switch to this.
 	if (context.ask === 'redirect') {
 		asks.push({
 			id: 'ask-1',

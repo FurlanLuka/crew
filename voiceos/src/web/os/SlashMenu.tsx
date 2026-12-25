@@ -1,12 +1,12 @@
-// The "/" menu above a session's box, in the tab's own look: the session's commands, then Voice OS's;
-// and what a Voice OS command said back.
+// The "/" menu above a session's box, in the tab's own look: the session's commands, then Chat's;
+// and what a command of Chat's said back.
 import type { MenuEntry } from '../slash-commands.js';
 import type { SlashCommands } from '../use-slash-commands.js';
 import { useLayoutEffect, useRef } from 'react';
 
 const HEADS: Record<MenuEntry['source'], string> = {
 	session: 'This session',
-	'voice-os': 'Voice OS',
+	'voice-os': 'Chat',
 };
 
 interface SlashMenuProps {

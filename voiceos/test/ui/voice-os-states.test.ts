@@ -1,4 +1,4 @@
-// The Voice OS tab when something stands in the way: crew's stream or the tab's own socket
+// Chat when something stands in the way: crew's stream or the tab's own socket
 // dropping, a second tab, a session refused, ended, newer than the page, slow, out of voice.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { Store } from '../../src/state/store.js';
@@ -53,11 +53,11 @@ describe('connection', () => {
 		h.os.drop(await sessionIdOf(page));
 		await page
 			.getByRole('status')
-			.filter({ hasText: 'Reconnecting to Voice OS' })
+			.filter({ hasText: 'Reconnecting to crew' })
 			.waitFor({ timeout: 5000 });
 		await page
 			.getByRole('status')
-			.filter({ hasText: 'Reconnecting to Voice OS' })
+			.filter({ hasText: 'Reconnecting to crew' })
 			.waitFor({ state: 'detached', timeout: 10_000 });
 		await waitForTitle(page, FRONT);
 		await context.close();
@@ -103,7 +103,7 @@ describe('connection', () => {
 				await route.fulfill({ response, json: { ...(await response.json()), version } });
 			}),
 		);
-		const line = page.getByRole('status').filter({ hasText: 'Voice OS was updated' });
+		const line = page.getByRole('status').filter({ hasText: 'crew was updated' });
 		const readAgain = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
 		await waitForTitle(page, FRONT);
@@ -150,7 +150,7 @@ describe('the session is refused, or goes', () => {
 
 		await waitForTitle(page, FRONT);
 		h.os.outdate(await sessionIdOf(page));
-		const line = page.getByRole('status').filter({ hasText: 'Voice OS was updated' });
+		const line = page.getByRole('status').filter({ hasText: 'crew was updated' });
 
 		await line.waitFor({ timeout: 8000 });
 		expect(await line.getByRole('button', { name: 'Reload' }).count()).toBe(1);
@@ -185,7 +185,7 @@ describe('the session is refused, or goes', () => {
 		const line = page.getByRole('alert').filter({ hasText: 'This browser may not open it' });
 
 		await line.waitFor({ timeout: 8000 });
-		expect(await line.innerText()).toContain("Voice OS can't open");
+		expect(await line.innerText()).toContain("Chat can't open");
 
 		isRefused = false;
 		await line.getByRole('button', { name: 'Try again' }).click();
@@ -200,7 +200,7 @@ describe('the session is refused, or goes', () => {
 				await route.continue();
 			}),
 		);
-		const line = page.getByRole('alert').filter({ hasText: "Voice OS hasn't opened yet" });
+		const line = page.getByRole('alert').filter({ hasText: "Chat hasn't opened yet" });
 
 		await line.waitFor({ timeout: 5000 });
 		await waitForTitle(page, FRONT);

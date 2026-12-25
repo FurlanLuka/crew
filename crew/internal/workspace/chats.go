@@ -18,12 +18,12 @@ import (
 
 // ChatProject holds the plain Claude sessions: workstreams with a folder and
 // no repos, ref chat/<id>. Before 8.0 they were their own records in
-// chats.json; the migration makes each one a workstream here, so Voice OS's
+// chats.json; the migration makes each one a workstream here, so the server's
 // saved refs still match.
 const ChatProject = "chat"
 
 // Chat is a folder workstream in the old chat shape — what `crew ls chats`
-// and `crew chat add` print, so a 7.x Voice OS keeps reading them.
+// and `crew chat add` print, so a 7.x server keeps reading them.
 type Chat struct {
 	ID      string `json:"id"`
 	Dir     string `json:"dir"`
@@ -31,7 +31,7 @@ type Chat struct {
 	Created string `json:"created"`
 }
 
-// Ref is how Voice OS and the developer name it.
+// Ref is how the server and the developer name it.
 func (c Chat) Ref() string { return ChatProject + "/" + c.ID }
 
 var validChatID = regexp.MustCompile(`^[0-9a-f]{6}$`)
@@ -39,7 +39,7 @@ var validChatID = regexp.MustCompile(`^[0-9a-f]{6}$`)
 // IsChatID is what chat rm takes, bare or as its ref.
 func IsChatID(id string) bool { return validChatID.MatchString(id) }
 
-// MaxChatName is the longest name a chat keeps; Voice OS shows it in tabs and lists.
+// MaxChatName is the longest name a chat keeps; the server shows it in tabs and lists.
 const MaxChatName = 60
 
 // LegacyChatsFile is where chats lived before 8.0. Read only by the migration.
@@ -185,7 +185,7 @@ func addFolderRecord(project string, wt Worktree) error {
 var ErrWorkstreamExists = errors.New("that workstream already exists")
 
 // migrateChats makes every chat in the pre-8.0 chats.json a workstream of
-// the chat project, keeping its id so Voice OS's saved refs still match,
+// the chat project, keeping its id so the server's saved refs still match,
 // then removes the file. A chat already there is skipped, so a rerun after
 // a crash converges.
 func migrateChats() error {

@@ -1,4 +1,4 @@
-// The Voice OS tab's sessions through crew's real page server: its sign-in and origin checks, its
+// Chat's sessions through crew's real page server: its sign-in and origin checks, its
 // sockets and its log, with the AI providers scripted.
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -173,7 +173,7 @@ const showAdmins = async (tab: Tab) => {
 	await until(() => panesOf(tab).length > 0);
 };
 
-describe('the Voice OS tab through the page server', () => {
+describe('Chat through the page server', () => {
 	it('signed in → a session, and typed words open a pane', async () => {
 		const booted = boot();
 		const { status, id } = await booted.create();

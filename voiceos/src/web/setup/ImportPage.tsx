@@ -1,6 +1,6 @@
 // Import a crew export: the file, then every choice made up front (what needs one first, what will
 // just happen, the workspaces those choices allow), then one Import that runs it all and makes each
-// workspace's main worktree, then Voice OS or the board. Nothing happens until Import.
+// workspace's main worktree, then Chat or the board. Nothing happens until Import.
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { countOf } from '../count.js';
 import { type RunnerRow, isCleanFinish, listRunnerRows } from '../home/first-run.js';

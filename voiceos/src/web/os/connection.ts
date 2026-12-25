@@ -1,4 +1,4 @@
-// How the Voice OS tab's event stream stands, pure. The stream's hello is the one sign it is live
+// How Chat's event stream stands, pure. The stream's hello is the one sign it is live
 // (and that everything shown must be read again); anything else that ends it is a reconnect, until
 // a read says the page is signed out.
 export type StreamStatus = 'connecting' | 'open' | 'reconnecting' | 'unauthorized';

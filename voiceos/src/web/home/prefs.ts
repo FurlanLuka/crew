@@ -30,7 +30,7 @@ export type OpeningPage = (typeof OPENINGS)[number];
 export const readOpening = (): OpeningPage => {
 	const saved = read(ALWAYS_CHAT_KEY);
 
-	// 'os': the Voice OS tab, which is Chat now.
+	// 'os': Chat, by its earlier name.
 	return saved === '1' || saved === 'os' ? 'chat' : 'home';
 };
 

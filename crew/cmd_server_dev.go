@@ -19,7 +19,7 @@ import (
 
 const voiceDevUsage = "Usage: crew server dev push [--dry-run] | crew server dev status"
 
-// crew server dev …: one build of crew and Voice OS from a checkout, on every
+// crew server dev …: one build of crew and the server from a checkout, on every
 // machine. Any machine — the main or a remote — can push its own checkout.
 func voiceDev(args []string) {
 	sub := ""
@@ -128,12 +128,12 @@ func pushRunningFrom(stdout string) error {
 	return nil
 }
 
-// mainRefusal names why the main did not do it; a main whose Voice OS predates
+// mainRefusal names why the main did not do it; a main whose server predates
 // dev push refuses the query, which needs saying plainly.
 func mainRefusal(what string, reply voice.QueryReply, err error) error {
 	why := describeReply(reply, err)
 	if why == "not allowed" {
-		return fmt.Errorf("the main %s: it runs a Voice OS without dev push — push once from the main first (crew server dev push there), then from anywhere", what)
+		return fmt.Errorf("the main %s: it runs a crew server without dev push — push once from the main first (crew server dev push there), then from anywhere", what)
 	}
 	return fmt.Errorf("the main %s: %s", what, why)
 }

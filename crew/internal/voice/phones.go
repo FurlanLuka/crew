@@ -20,7 +20,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 )
 
-// Phone is one phone allowed into Voice OS by its link. Only the key's hash is
+// Phone is one phone allowed into the server by its link. Only the key's hash is
 // kept: the link is shown once, and a copy of phones.json never lets anyone in.
 type Phone struct {
 	ID        string `json:"id"`
@@ -33,13 +33,13 @@ type phonesFile struct {
 	Phones []Phone `json:"phones"`
 }
 
-// PhoneSeen is one phone's entry in phones-seen.json, written by Voice OS.
+// PhoneSeen is one phone's entry in phones-seen.json, written by the server.
 type PhoneSeen struct {
 	Seen   string `json:"seen"`
 	Device string `json:"device"`
 }
 
-// PhoneRow is `crew server phones ls`: a phone and when Voice OS last saw it.
+// PhoneRow is `crew server phones ls`: a phone and when the server last saw it.
 type PhoneRow struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -57,7 +57,7 @@ type PhoneAdded struct {
 	Via     string `json:"via"`
 }
 
-// How a phone reaches Voice OS, best first.
+// How a phone reaches the server, best first.
 const (
 	ViaTailscale = "tailscale"
 	ViaProxy     = "proxy"
@@ -138,7 +138,7 @@ func ReadPhones() ([]Phone, error) {
 
 // updatePhones is every read-modify-write of phones.json: under a lock, so the
 // page and a terminal adding at once both land, and renamed in, so a watching
-// Voice OS never reads half a file.
+// The server never reads half a file.
 func updatePhones(change func([]Phone) ([]Phone, error)) error {
 	if err := os.MkdirAll(Dir(), 0o700); err != nil {
 		return err
@@ -215,7 +215,7 @@ func hostOf(base string) string {
 // phoneReach is what decides a phone link's base, read from disk and the proxy.
 type phoneReach struct {
 	TailscaleURL string
-	ProxyServes  bool // the proxy answers for Voice OS under a name another device resolves
+	ProxyServes  bool // the proxy answers for crew's server under a name another device resolves
 	Proxy        proxyLink
 	LocalPort    int
 }
@@ -236,7 +236,7 @@ func currentPhoneReach() phoneReach {
 	return r
 }
 
-// phoneBase: Tailscale when Voice OS is served on the tailnet (HTTPS from
+// phoneBase: Tailscale when the server is served on the tailnet (HTTPS from
 // anywhere), else the dev proxy (the LAN), else localhost (this machine only).
 // Pure.
 func phoneBase(r phoneReach) (base, via string, err error) {
@@ -263,7 +263,7 @@ func PhoneViaLine(via string) string {
 	return "via localhost: works on this machine only — crew server tailscale serve makes it reach your phone. It is shown only now."
 }
 
-// PhoneRows joins phones.json with what Voice OS last saw of each.
+// PhoneRows joins phones.json with what the server last saw of each.
 func PhoneRows() ([]PhoneRow, error) {
 	phones, err := ReadPhones()
 	if err != nil {

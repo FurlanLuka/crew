@@ -36,10 +36,10 @@ export const buildSituationNote = (servers: DevServer[]): string => {
 		.map((server) => `${server.name} ${server.state}${server.detail ? ` (${server.detail})` : ''}`)
 		.join('; ');
 
-	return `(Voice OS, not the developer — context for the message below: dev servers down: ${down}.)`;
+	return `(crew, not the developer — context for the message below: dev servers down: ${down}.)`;
 };
 
-/** A session's first message since it started carries what only Voice OS knows: its servers down. */
+/** A session's first message since it started carries what only the server knows: its servers down. */
 export const buildSessionNote = (state: State, session: Session): string | undefined => {
 	const isFirstMessage =
 		session.status === 'stopped' || (session.isFresh && session.queue.length === 0);
@@ -63,7 +63,7 @@ interface FoldIntoTurnParams {
 	note: string | undefined;
 	attachments: Attachment[] | undefined;
 	stamped: Stamped;
-	// Voice OS's own information keeps its label.
+	// The server's own information keeps its label.
 	info?: string;
 }
 
@@ -97,7 +97,7 @@ export interface DeliverSendParams {
 	stamped: Stamped;
 	// A stopped session is started for it; false only queues it (a question set aside earlier).
 	shouldStart?: boolean;
-	// Voice OS's own information (a task's hand-over, a secret's path), labelled with where it is
+	// The server's own information (a task's hand-over, a secret's path), labelled with where it is
 	// from: never the developer's words.
 	info?: string;
 }
@@ -143,7 +143,7 @@ export const deliverSend = ({
 	};
 	const queued = updateSession(state, ref, (current) => ({
 		...current,
-		// Voice OS's own information answers nothing the developer was asked.
+		// The server's own information answers nothing the developer was asked.
 		needsUser: info ? current.needsUser : null,
 		queue: [...current.queue, queuedMessage],
 	}));
@@ -160,7 +160,7 @@ interface ReplaceRunningParams {
 	note: string | undefined;
 	attachments: Attachment[] | undefined;
 	stamped: Stamped;
-	// Voice OS's own information moved to the front keeps its label.
+	// The server's own information moved to the front keeps its label.
 	info?: string;
 }
 
@@ -205,7 +205,7 @@ export const replaceRunning = ({
 	return {
 		state: updateSession(state, ref, (current) => ({
 			...current,
-			// Voice OS's own information answers nothing the developer was asked.
+			// The server's own information answers nothing the developer was asked.
 			needsUser: info ? current.needsUser : null,
 			queue: [message, ...current.queue],
 		})),

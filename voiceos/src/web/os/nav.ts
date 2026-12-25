@@ -1,4 +1,4 @@
-// What the Voice OS tab's address names, pure: the screen in its big card, so a link or a reload
+// What Chat's address names, pure: the screen in its big card, so a link or a reload
 // lands on it. The screens themselves are workspace panes now (tools/); this is only the address.
 export type Screen =
 	| { kind: 'session'; ref: string }

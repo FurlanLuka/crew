@@ -226,7 +226,7 @@ describe('page actions', () => {
 		expect(later.state.sessions[STORE]?.queue).toHaveLength(2);
 	});
 
-	it('after a restart → what hands.json says was given is not given again; one handed while Voice OS was down goes', () => {
+	it('after a restart → what hands.json says was given is not given again; one handed while the server was down goes', () => {
 		const listedNow = base([handed(), task({ n: 4, handed: HANDED, hand_text: 'Task 4' })]);
 		const restarted = run([loaded({ [`${STORE}#3`]: HANDED })], { start: listedNow });
 

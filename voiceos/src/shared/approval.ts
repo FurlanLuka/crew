@@ -1,4 +1,4 @@
-// The retry Voice OS sends for a call the developer allowed once. Its words are the session's
+// The retry the server sends for a call the developer allowed once. Its words are the session's
 // instruction; the page shows only what was allowed, so it never reads as the developer's own message.
 
 const RETRY_PREFIX = 'The user allows this once: retry "';

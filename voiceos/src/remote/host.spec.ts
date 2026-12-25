@@ -112,7 +112,7 @@ describe('RemoteHost', () => {
 		other.say(hello('main-2'));
 
 		expect(other.received).toEqual([
-			{ type: 'refused', reason: 'held', detail: 'Another Voice OS drives this machine.' },
+			{ type: 'refused', reason: 'held', detail: 'Another crew server drives this machine.' },
 		]);
 		expect(first.isClosed()).toBe(false);
 	});
@@ -463,7 +463,7 @@ describe('what a remote sends', () => {
 describe('describeVersionRefusal', () => {
 	it('two releases → crew update on the older one', () => {
 		expect(describeVersionRefusal('5.7.1', '5.8.0')).toBe(
-			'This machine runs Voice OS 5.7.1 and the main 5.8.0: run crew update on the older one, then crew server remote there.',
+			'This machine runs crew 5.7.1 and the main 5.8.0: run crew update on the older one, then crew server remote there.',
 		);
 	});
 
@@ -473,7 +473,7 @@ describe('describeVersionRefusal', () => {
 
 	it('a dev build on either side → a dev push, or crew update back to the release', () => {
 		expect(describeVersionRefusal('5.7.1', 'dev-abc1234')).toBe(
-			'This machine runs Voice OS 5.7.1 and the main dev-abc1234: run crew server dev push from the checkout you want on every machine, or crew update on each to go back to the release.',
+			'This machine runs crew 5.7.1 and the main dev-abc1234: run crew server dev push from the checkout you want on every machine, or crew update on each to go back to the release.',
 		);
 	});
 });

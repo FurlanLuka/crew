@@ -1,4 +1,4 @@
-// What a remote may run on the main: reading Voice OS's logs, notes and debug notes, and nothing
+// What a remote may run on the main: reading the server's logs, notes and debug notes, and nothing
 // that changes anything. Never --local: the main answers for every machine. Pure.
 
 type QueryKind = 'logs' | 'debug-notes' | 'debug-notes show' | 'notes';

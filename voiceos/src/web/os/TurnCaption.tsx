@@ -7,8 +7,8 @@ import { useEffect, useState } from 'react';
 import { takenOf, turnLineOf } from './turn-line.js';
 
 const VIA = {
-	transcript: 'Voice OS',
-	model_request: 'Voice OS',
+	transcript: 'crew',
+	model_request: 'crew',
 	typed: 'Typed',
 	click: 'Clicked',
 } as const;
@@ -29,11 +29,11 @@ export const TurnCaption = () => {
 		return null;
 	}
 
-	const via = line.kind === 'listening' ? 'Voice OS' : (VIA[line.via] ?? 'Voice OS');
+	const via = line.kind === 'listening' ? 'crew' : (VIA[line.via] ?? 'crew');
 
 	return (
 		<div className={`os-turn is-${line.kind}`} role="status" aria-live="polite">
-			<span className={`os-via ${via === 'Voice OS' ? 'said' : ''}`}>{via}</span>
+			<span className={`os-via ${via === 'crew' ? 'said' : ''}`}>{via}</span>
 			{line.kind === 'listening' ? (
 				<span className="os-turn-text">
 					<span className="os-turn-dot" aria-hidden="true" />

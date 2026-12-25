@@ -218,10 +218,10 @@ describe('a secret', () => {
 			{ start: allowed.state },
 		).state;
 
-		// Told by Voice OS, never as words of the asked session.
+		// Told by the server, never as words of the asked session.
 		expect(copied.sessions[STORE]?.stream.at(-1)).toMatchObject({
 			kind: 'user',
-			from: 'Voice OS',
+			from: 'crew',
 		});
 		expect(JSON.stringify(copied.sessions[STORE]?.stream.at(-1))).toContain(
 			'/s/store-front_main/r1/STRIPE_KEY.env',
@@ -280,7 +280,7 @@ describe('what keeps it tidy', () => {
 
 		expect(expired.sessions[STORE]?.stream.at(-1)).toMatchObject({
 			kind: 'user',
-			from: 'Voice OS',
+			from: 'crew',
 			text: `The secret from ${CHECKOUT} could not be copied: no answer in time.`,
 		});
 		expect(cardsOf(expired, STORE)[0]).toMatchObject({

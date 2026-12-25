@@ -10,7 +10,7 @@ interface OsInstallGuideProps {
 	onDismiss: () => void;
 }
 
-const TITLE = 'Save Voice OS to your home screen';
+const TITLE = 'Save crew to your home screen';
 
 export const OsInstallGuide = ({ onDismiss }: OsInstallGuideProps) => {
 	const { canPrompt, install, dismiss } = useInstall(onDismiss);

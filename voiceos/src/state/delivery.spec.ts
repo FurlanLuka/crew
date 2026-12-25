@@ -51,7 +51,7 @@ describe('the session note', () => {
 
 	it('servers down → the note names each with its detail; nothing down → no note', () => {
 		expect(buildSituationNote(down)).toBe(
-			'(Voice OS, not the developer — context for the message below: dev servers down: api died (exit 1: missing DATABASE_URL); worker not listening.)',
+			'(crew, not the developer — context for the message below: dev servers down: api died (exit 1: missing DATABASE_URL); worker not listening.)',
 		);
 		expect(buildSituationNote([server('web', 'running'), server('jobs', 'starting')])).toBe('');
 	});
@@ -248,7 +248,7 @@ describe('promote_queued', () => {
 });
 
 describe('words for a session that is not active', () => {
-	// Known to crew, never activated: Voice OS runs no Claude for it.
+	// Known to crew, never activated: the server runs no Claude for it.
 	const inactive = (): State => run([{ type: 'worktrees', worktrees: [worktree(REF)] }]).state;
 
 	it('sent → they wait in its queue; it is not started', () => {

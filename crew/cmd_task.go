@@ -15,7 +15,7 @@ import (
 )
 
 // crew task … — a workstream's tasks, each <project>/<workstream>#<n>. Every
-// change Voice OS and the agents make goes through these commands; a task's
+// change crew's server and the agents make goes through these commands; a task's
 // own session finds itself in CREW_TASK, which also keeps it from raising
 // its own limits.
 
@@ -35,7 +35,7 @@ type taskOut struct {
 	Ref string `json:"ref"`
 	task.Task
 	// HandText is what a handed task tells its main session (crew task hand's
-	// text): Voice OS delivers a hand-over it finds in the listing, from the
+	// text): the server delivers a hand-over it finds in the listing, from the
 	// page, a task's own tool or this CLI alike.
 	HandText string `json:"hand_text,omitempty"`
 }
@@ -93,7 +93,7 @@ func cmdTask() {
 
 // defaultFrom is who a new task reports to when --from is not given: the
 // task asking, else the session asking when it is another workstream's —
-// either only when it is a workstream here (crew reports to its own; Voice OS
+// either only when it is a workstream here (crew reports to its own; the server
 // names a sender on another machine with --from=<machine>:<ref>). The
 // developer, and a workstream's own main session, need no report.
 func defaultFrom(target workspace.Ref, local func(string) bool) string {
@@ -154,10 +154,10 @@ func cmdTaskAdd(args []string) {
 	fmt.Printf("%s#%d\t%s\t%s\n", tr.Ref, t.N, t.Status, t.Title)
 }
 
-// readReport reads the flags of a report Voice OS delivers from another
+// readReport reads the flags of a report the server delivers from another
 // machine: a done task about the closed one, with its summary and facts.
 // --about-closed is required with --about so a retried delivery is one
-// report. Refused for a task's own session: only Voice OS delivers.
+// report. Refused for a task's own session: only the server delivers.
 func readReport(flags map[string][]string, nt *workspace.NewTask) error {
 	about, hasAbout := lastFlag(flags, "about")
 	_, done := flags["done"]
@@ -383,7 +383,7 @@ func cmdTaskChange(args []string, verb string, fn func(workspace.TaskRef) (task.
 }
 
 // cmdTaskStop ends the run: stopped by someone, or (--idle) its turn ended and
-// its agent waits for words — Voice OS releases the claim between turns.
+// its agent waits for words — the server releases the claim between turns.
 // --run=<id> releases only that claim: a stop that arrives after a newer run
 // claimed the task leaves the newer one alone.
 func cmdTaskStop(args []string) {
@@ -440,7 +440,7 @@ func cmdTaskStart(args []string) {
 	v, ok := lastFlag(flags, "owner")
 	owner, err := strconv.Atoi(v)
 	if !ok || err != nil || owner <= 0 {
-		taskFail(fmt.Errorf("--owner=<pid> is the process that runs the task (Voice OS's worker)"))
+		taskFail(fmt.Errorf("--owner=<pid> is the process that runs the task (the server's worker)"))
 	}
 	var claimErr error
 	t, err := workspace.UpdateTask(tr, func(t *task.Task) error {
@@ -523,7 +523,7 @@ func formatClosed(tr workspace.TaskRef, res workspace.ClosedTask) string {
 	case res.Undelivered != "":
 		fmt.Fprintf(&b, "  report not delivered: %s\n", res.Undelivered)
 	case res.Task.Report != nil && res.Task.Report.Pending:
-		fmt.Fprintf(&b, "  report to %s waits for Voice OS\n", res.Task.Report.To)
+		fmt.Fprintf(&b, "  report to %s waits for crew's server\n", res.Task.Report.To)
 	}
 	return b.String()
 }

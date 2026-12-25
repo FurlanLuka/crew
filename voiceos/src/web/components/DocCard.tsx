@@ -11,7 +11,7 @@ const readHost = (url: string): string => {
 	}
 };
 
-// A doc or artifact the session made: opened in a new tab, the cockpit stays where it is.
+// A doc or artifact the session made: opened in a new tab, crew stays where it is.
 export const DocCard = ({ url, title }: DocCardProps) => (
 	<a className="line doc-card" href={url} target="_blank" rel="noopener noreferrer">
 		<span className="doc-title">{title}</span>

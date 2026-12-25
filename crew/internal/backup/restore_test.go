@@ -6,7 +6,7 @@ import (
 )
 
 // Every record a later crew adds goes on a restore; anything else made since
-// (Voice OS's notes) is the developer's and stays.
+// (the server's notes) is the developer's and stays.
 func TestPlanFiles(t *testing.T) {
 	p := PlanFiles(
 		[]string{"projects.json", "workspaces/ws.json", "chats.json"},

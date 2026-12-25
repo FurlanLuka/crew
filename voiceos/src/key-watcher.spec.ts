@@ -75,7 +75,7 @@ describe('watchKeys', () => {
 		expect(changes).toEqual([{ ...NO_KEYS, soniox: 'sk-son' }]);
 	});
 
-	it("the Voice OS tab's keys saved while running → read and reported, soniox untouched", async () => {
+	it("Chat's keys saved while running → read and reported, soniox untouched", async () => {
 		const paths = createPaths();
 		const changes: Keys[] = [];
 		const keys = watchKeys({ paths, env: NO_ENV, onChange: (next) => changes.push(next) });

@@ -110,7 +110,7 @@ const keys = watchKeys({ paths });
 
 connectTimers(store);
 
-// The Voice OS tab: its sessions live here, and only this process ever holds the providers' keys.
+// Chat: its sessions live here, and only this process ever holds the providers' keys.
 const os = createOs({
 	readKeys: () => keys.current,
 	saveNote: (text) => store.dispatch({ type: 'save_debug_note', text }),
@@ -219,7 +219,7 @@ persistActive({ store, file: paths.activeFile, legacyFile: paths.pinnedFile });
 persistNames({ store, file: paths.namesFile });
 // After the active set: groups keep only active members.
 persistGroups({ store, file: paths.groupsFile });
-// After the first listing: a hand-over made while Voice OS was down (crew task hand) goes now.
+// After the first listing: a hand-over made while the server was down (crew task hand) goes now.
 persistHands({ store, file: paths.handsFile });
 
 const pollTimer = setInterval(async () => {

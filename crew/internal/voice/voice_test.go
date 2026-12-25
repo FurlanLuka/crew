@@ -108,7 +108,7 @@ func TestPickPortMovesOffABusyPort(t *testing.T) {
 	}
 }
 
-// Right after a stop the old Voice OS still holds the port for a moment; the
+// Right after a stop the old server still holds the port for a moment; the
 // restart must wait for it rather than move to a new one (open tabs would break).
 func TestPickPortWaitsForTheRememberedPortToFree(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

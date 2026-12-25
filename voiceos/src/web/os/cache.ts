@@ -1,4 +1,4 @@
-// The Voice OS tab's cache of chat API reads, pure: which resource a key names, which keys an event
+// Chat's cache of chat API reads, pure: which resource a key names, which keys an event
 // makes stale, and how an entry moves from loading to data. Events are id-only, so the cache never
 // patches data from them: it refetches what they name.
 import type { z } from 'zod';

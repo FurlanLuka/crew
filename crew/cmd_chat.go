@@ -10,7 +10,7 @@ import (
 
 const chatUsage = "Usage: crew chat add [--dir=<path>] [--name=<name>] | rm <id>"
 
-// cmdChat: the plain Claude sessions Voice OS runs beside the worktrees.
+// cmdChat: the plain Claude sessions the server runs beside the worktrees.
 func cmdChat() {
 	if len(os.Args) < 3 {
 		fmt.Fprintln(os.Stderr, chatUsage)
