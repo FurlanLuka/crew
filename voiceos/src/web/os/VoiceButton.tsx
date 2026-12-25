@@ -1,7 +1,8 @@
 // Voice for the whole tab: the session listens and speaks, and what is said takes the same path as
-// a click. On as the tab opens (use-auto-voice.ts) unless turned off here, which this browser keeps.
+// a click. Not drawn without the voice keys. On as the tab opens (use-auto-voice.ts) unless turned off here, which this browser keeps.
 import { useSessionClient, useWorkspace } from './workspace/use-workspace.js';
 import { chooseVoice } from './auto-voice.js';
+import { useOsActions } from './os-context.js';
 
 const LABELS = {
 	off: 'Talk to Voice OS',
@@ -13,7 +14,12 @@ const LABELS = {
 export const VoiceButton = () => {
 	const { voice, connection } = useWorkspace();
 	const client = useSessionClient();
+	const { canTalk } = useOsActions();
 	const isOn = voice.status === 'on' || voice.status === 'connecting';
+
+	if (!canTalk) {
+		return null;
+	}
 
 	return (
 		<button

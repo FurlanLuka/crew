@@ -8,15 +8,18 @@ import { join } from 'node:path';
 import { attachFileTo } from '../../src/gateway/attach.js';
 import { createClientMessageHandler } from '../../src/gateway/client-messages.js';
 import { startGateway, type Gateway } from '../../src/gateway/server.js';
+import { parseChats, toChatInfo } from '../../src/crew/adapter.js';
 import type { Os } from '../../src/os/os.js';
 import { storeAttachment } from '../../src/sessions/attachments.js';
 import type { ClientMessage, WorktreeInfo } from '../../src/shared/protocol.js';
 import { VoiceInput } from '../../src/speech/voice-in.js';
 import { Store } from '../../src/state/store.js';
-import { createScriptedOs } from '../support/scripted-os.js';
+import { createScriptedOs, NO_KEYS } from '../support/scripted-os.js';
 import { createFakeCrew, type FakeCrew, type FakeCrewOptions } from '../support/fake-crew.js';
 
 export const PAGE_TOKEN = 'b'.repeat(64);
+// The key of the one phone that is signed in here: /phone/<key>.
+export const PAGE_PHONE_KEY = 'page-phone-key-0123456789abcdef';
 
 export const createWorktree = (ref: string, isPinned = false): WorktreeInfo => ({
 	ref,
@@ -70,13 +73,20 @@ interface StartPageServerOptions extends FakeCrewOptions {
 export const startPageServer = ({
 	store = new Store(),
 	port = 0,
-	os = createScriptedOs({ hasKeys: false }).os,
+	os = createScriptedOs({ keys: NO_KEYS }).os,
 	...crewOptions
 }: StartPageServerOptions = {}): PageServer => {
 	const crew = createFakeCrew(crewOptions);
 	const received: PageServer['received'] = [];
 	const effects: string[] = [];
 	const latency = { worktreesMs: 0 };
+	// The plain sessions it starts with are listed only by a store that has them.
+	const readChats = async () => {
+		const reply = await crew.runCrew('local', { type: 'ls_chats' });
+
+		return reply.kind === 'ran' ? parseChats(reply.result.stdout) : [];
+	};
+	const seededChats = readChats().then((chats) => new Set(chats.map((chat) => chat.id)));
 	const filesRoot = mkdtempSync(join(tmpdir(), 'voiceos-page-files-'));
 
 	// Stands in for the cockpit's crew ls worktrees read: what the store lists, plus the worktrees
@@ -102,6 +112,8 @@ export const startPageServer = ({
 							cwd: session.cwd,
 							dirs: session.dirs,
 							isPinned: session.isPinned,
+							...(session.isChat ? { isChat: true as const } : {}),
+							...(session.chatName ? { chatName: session.chatName } : {}),
 						},
 					]
 				: [];
@@ -111,7 +123,13 @@ export const startPageServer = ({
 			.filter((ref) => ref && !ref.startsWith('check/') && !sessions[ref])
 			.map((ref) => createWorktree(ref));
 
-		store.dispatch({ type: 'worktrees', worktrees: [...listed, ...made] });
+		const seeded = await seededChats;
+		const chats = (await readChats())
+			.filter((chat) => !seeded.has(chat.id))
+			.map(toChatInfo)
+			.filter((chat) => !sessions[chat.ref]);
+
+		store.dispatch({ type: 'worktrees', worktrees: [...listed, ...made, ...chats] });
 	};
 
 	store.onEffect((effect) => {
@@ -147,6 +165,11 @@ export const startPageServer = ({
 		onAudio: () => undefined,
 		readHealth: () => ({}),
 		runCrew: crew.runCrew,
+		findPhone: (key) =>
+			key === PAGE_PHONE_KEY
+				? { id: 'p1', name: 'Phone', keySha256: '', created: '2026-10-26T09:00:00Z' }
+				: null,
+		hasPhone: (id) => id === 'p1',
 		os,
 		attachFile: attachFileTo({
 			readState: () => store.state,

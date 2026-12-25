@@ -36,6 +36,9 @@ interface EntryLook {
 	sub: string | null;
 }
 
+// Settings has no state to show: its entry is its title and one line, as any other pane's.
+type ParkedScreen = Exclude<Screen, { kind: 'settings' }>;
+
 interface ListEntryParams {
 	isTasks: boolean;
 	rows: { tone: Tone; isActive?: boolean }[];
@@ -64,7 +67,7 @@ export const describeListEntry = ({ isTasks, rows, groups }: ListEntryParams): s
 const stateOfTaskLine = (task: ApiTask): string =>
 	[stateOfTask(task), task.summary].filter(Boolean).join(' · ');
 
-const useEntryLook = (screen: Screen): EntryLook => {
+const useEntryLook = (screen: ParkedScreen): EntryLook => {
 	const overview = useOverview();
 	const entry = useResource(
 		screen.kind === 'session' ? { kind: 'session', ref: screen.ref, limit: ENTRY_ITEMS } : null,
@@ -137,7 +140,7 @@ const lookOfPane = (pane: Pane): EntryLook => ({
 	sub: null,
 });
 
-const ScreenEntry = ({ screen, onOpen }: { screen: Screen; onOpen: () => void }) => (
+const ScreenEntry = ({ screen, onOpen }: { screen: ParkedScreen; onOpen: () => void }) => (
 	<RailEntry look={useEntryLook(screen)} onOpen={onOpen} />
 );
 
@@ -219,7 +222,7 @@ export const HistoryRail = ({ parked, isOffline }: HistoryRailProps) => {
 					const screen = main ? screenOfPane(main) : null;
 					const onOpen = () => client.focus(group.id);
 
-					return screen ? (
+					return screen && screen.kind !== 'settings' ? (
 						<ScreenEntry key={group.id} screen={screen} onOpen={onOpen} />
 					) : main ? (
 						<RailEntry key={group.id} look={lookOfPane(main)} onOpen={onOpen} />

@@ -16,6 +16,14 @@ import {
 	type SessionsQuery,
 } from '../lists.js';
 import { NeedsCard } from '../NeedsCard.js';
+import {
+	isOffline,
+	lookOfSession,
+	machineTitle,
+	stateOfTask,
+	type Tone,
+	toneOfTask,
+} from '../look.js';
 import { listNeeds, type NeedRow } from '../needs.js';
 import type { Overview } from '../os-context.js';
 import { FindCard } from '../FindCard.js';
@@ -24,6 +32,7 @@ import { activateSession, taskVerb } from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { loadOverview } from './overview.js';
 import { openByRefActions, openRef } from './session-tools.js';
+import { groupDetails, sessionDetails, startAction } from './manage-tools.js';
 import { closeTasksAction } from './task-tools.js';
 
 export interface ListPaneData {
@@ -131,7 +140,7 @@ export const LIST_VIEWS: Record<'tasks' | 'sessions', ListView> = {
 		subtitle: (data) => describeSessionsSubtitle(data),
 		pane: 'the active sessions, by group',
 		noun: 'active session',
-		empty: 'No active sessions. Show all of them to activate one, or make a workstream in Set up.',
+		empty: 'No active sessions.',
 		hint: 'Say which to open: “open store-front”, or a group: “show the work group”',
 		build: toSessionsList,
 	},
@@ -255,6 +264,19 @@ export const sessionsList = defineCollection({
 	actions: ({ data }) => [
 		...rowActions(data),
 		...sessionsViewActions(data),
+		action('details', "Show a session's details", sessionDetails, {
+			placement: 'beside',
+			params: { ref: param.entity('The session') },
+			suggest: false,
+			hint: 'its name, its group and whether it is active: “details of store-front”',
+		}),
+		action('group_details', "Show a group's details", groupDetails, {
+			placement: 'beside',
+			params: { group: param.text('The group') },
+			suggest: false,
+			hint: "a click on a group's name",
+		}),
+		startAction(),
 		needsAction(),
 		...openByRefActions(),
 	],
@@ -311,7 +333,7 @@ export const needsYou = defineCollection({
 });
 
 export interface FindPaneData {
-	matches: { ref: string; title: string; sub: string }[];
+	matches: { ref: string; title: string; sub: string; tone: Tone; state: string }[];
 }
 
 const normal = (text: string): string =>
@@ -329,11 +351,27 @@ export const findSessions = (overview: Overview, name: string): FindPaneData['ma
 	const sessions = overview.sessions
 		.filter((session) => session.kind === 'main' || session.kind === 'chat')
 		.filter((session) => holds(session.label) || holds(session.ref))
-		.map((session) => ({ ref: session.ref, title: session.label, sub: 'session' }));
+		.map((session) => ({
+			ref: session.ref,
+			title: session.label,
+			sub: machineTitle(overview.machines, session.machine),
+			...lookOfSession({
+				session,
+				asks: overview.asks,
+				denials: overview.denials.filter((denial) => denial.ref === session.ref).length,
+				isOffline: isOffline(overview.machines, session.machine),
+			}),
+		}));
 	const tasks = overview.tasks
 		.filter((task) => !task.isClosed)
 		.filter((task) => holds(task.title) || (wanted.includes('#') && holds(task.ref)))
-		.map((task) => ({ ref: task.ref, title: task.title, sub: `task #${task.n}` }));
+		.map((task) => ({
+			ref: task.ref,
+			title: task.title,
+			sub: `task #${task.n}`,
+			tone: toneOfTask(task),
+			state: stateOfTask(task),
+		}));
 
 	return wanted ? [...sessions, ...tasks] : [];
 };

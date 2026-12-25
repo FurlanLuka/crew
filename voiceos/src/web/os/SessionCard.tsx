@@ -89,7 +89,7 @@ const withoutBranch = (sub: string): string =>
 
 const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const { run } = usePane();
-	const { isPhone } = useOsActions();
+	const { isSmall } = useOsActions();
 	const { session, task, parent, workstream } = data;
 	const servers = workstream?.servers ?? [];
 	const serversTone = servers.some(isServerFailing) ? 'needs' : servers.length > 0 ? 'good' : 'off';
@@ -106,7 +106,7 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 				<h2>
 					{titleOf(data)} <span className={`dot ${data.tone}`} />
 				</h2>
-				<p className="os-sub">{isPhone ? withoutBranch(data.sub) : data.sub}</p>
+				<p className="os-sub">{isSmall ? withoutBranch(data.sub) : data.sub}</p>
 			</div>
 			<div className="os-head-actions">
 				{task && canStartTask(task) && (

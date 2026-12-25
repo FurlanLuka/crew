@@ -63,7 +63,7 @@ describe('the Sessions list', () => {
 		expect(await rowOf(page, ADMIN).innerText()).toContain('build-box');
 		expect(await rowOf(page, ADMIN).innerText()).toContain('Offline');
 
-		const toggle = bigCard(page).locator('.os-list-more');
+		const toggle = bigCard(page).locator('.os-list-more', { hasText: 'Show all' });
 
 		expect((await toggle.innerText()).trim()).toBe('Show all 6 sessions');
 		await toggle.click();
@@ -128,7 +128,7 @@ describe('the Sessions list', () => {
 			['ops', [SIGNALS, ADMIN]],
 			['Other', [NOTES]],
 		]);
-		await bigCard(page).locator('.os-list-more').click();
+		await bigCard(page).locator('.os-list-more', { hasText: 'Show all' }).click();
 		await rowOf(page, CREW).waitFor({ timeout: 5000 });
 		await context.close();
 	});

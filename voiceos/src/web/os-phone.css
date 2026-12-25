@@ -14,6 +14,27 @@
 	margin-left: 0;
 	font-weight: 600;
 }
+.os-phone .os-gear {
+	width: 40px;
+	height: 40px;
+	margin-right: 0;
+}
+.os-phone .os-gear svg {
+	width: 20px;
+	height: 20px;
+}
+/* Fingers: 16px keeps iOS from zooming into a field. */
+.os-phone .os-field input,
+.os-phone .os-field select {
+	height: 40px;
+	font-size: 16px;
+}
+.os-phone .os-slash .os-row-btn {
+	min-height: 42px;
+}
+.os-phone .os-slash .os-row-btn b {
+	min-width: 0;
+}
 .os-phone .os-icon-btn svg {
 	width: 20px;
 	height: 20px;
@@ -178,16 +199,15 @@
 	flex-wrap: wrap;
 	gap: 10px;
 	padding: 10px;
-	background: var(--elev-2);
-}
-/* Each row is a card of its own here. */
-.os-phone .os-list-row + .os-list-row {
-	margin-top: 8px;
 }
 .os-phone .os-row-state {
 	min-width: 0;
 }
+/* Beside the big card the wrap is not there; on a phone it is the sheet over it. */
 .os-sheet-wrap {
+	display: contents;
+}
+.os-phone .os-sheet-wrap {
 	position: absolute;
 	inset: 0;
 	z-index: 40;

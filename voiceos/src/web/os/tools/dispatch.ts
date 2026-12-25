@@ -85,6 +85,18 @@ export const toOsCall = (action: Action): OsCall | null => {
 				path: `${sessionPath(action.ref)}/mode`,
 				body: { mode: action.mode },
 			});
+		case 'reload_session':
+			return api({
+				method: 'POST',
+				path: `${sessionPath(action.ref)}/reload`,
+				body: { kind: action.kind, ...(action.force ? { force: true } : {}) },
+			});
+		case 'save_debug_note':
+			return api({
+				method: 'POST',
+				path: '/debug-notes',
+				body: { text: action.text, ...(action.ref ? { ref: action.ref } : {}) },
+			});
 		case 'attachment_removed':
 			return api({
 				method: 'DELETE',

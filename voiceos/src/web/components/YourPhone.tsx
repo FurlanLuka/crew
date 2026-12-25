@@ -1,25 +1,20 @@
 // Settings → Your phone: a code for one phone, signed in with its own key; how the phone reaches this
 // Mac (crew's proxy, or Tailscale, recommended, as a checklist that ticks itself); and every phone
 // with a key, each revocable. Each button runs one crew command.
-import { useState } from 'react';
-import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
-import { isOk, readCrewLine, runCrew, useCrew } from '../setup/api.js';
-import { describeTrust } from '../setup/settings/settings.js';
 import { useNow } from '../use-now.js';
+import { useYourPhone } from '../use-your-phone.js';
 import {
 	describePhone,
-	isPhoneCode,
 	isRecentlyOpened,
 	listTailscaleSteps,
 	type PhoneCode,
 	type PhoneRow,
 	readPhoneName,
+	TAILSCALE_DNS,
 	type TailscaleStatus,
 	toQrPath,
 	VIA_LABELS,
 } from '../your-phone.js';
-
-const TAILSCALE_DNS = 'https://login.tailscale.com/admin/dns';
 
 export const QrCode = ({ text }: { text: string }) => {
 	const { size, path } = toQrPath(text);
@@ -198,96 +193,43 @@ export const PhoneOnlyNote = ({ phones, now }: { phones: PhoneRow[]; now: number
 		<h2>Your phone</h2>
 		<p className="vs-lead">
 			This phone is signed in with its own key. New codes, Tailscale and revoking a phone are in
-			Chat Settings on the Mac.
+			Settings on the Mac.
 		</p>
 		<PhonesList phones={phones} now={now} />
 	</div>
 );
 
 export const YourPhone = ({ isPhoneLink = false }: { isPhoneLink?: boolean }) => {
-	const phones = useCrew<PhoneRow[]>(LOCAL_MACHINE, { type: 'phones_ls' });
-	const tailscale = useCrew<TailscaleStatus>(
-		LOCAL_MACHINE,
-		isPhoneLink ? null : { type: 'tailscale_status' },
-	);
-	const [code, setCode] = useState<PhoneCode | null>(null);
-	const [line, setLine] = useState<string | null>(null);
-	const [trustLine, setTrustLine] = useState<string | null>(null);
-	const [isBusy, setIsBusy] = useState(false);
+	const { phones, tailscale, code, line, trustLine, isBusy, ...act } = useYourPhone(isPhoneLink);
 	const now = useNow(30_000);
 
-	const run = async (command: Parameters<typeof runCrew>[1], fallback: string) => {
-		setIsBusy(true);
-		const reply = await runCrew(LOCAL_MACHINE, command);
-		setIsBusy(false);
-		setLine(isOk(reply) ? null : readCrewLine(reply) || fallback);
-
-		return reply;
-	};
-
-	const newCode = async () => {
-		const reply = await run({ type: 'phones_add' }, 'No code made.');
-
-		if (isOk(reply) && isPhoneCode(reply.json)) {
-			setCode(reply.json);
-			setTrustLine(null);
-		}
-
-		phones.refresh();
-	};
-
-	const trust = async () => {
-		const reply = await runCrew(LOCAL_MACHINE, { type: 'proxy_trust' });
-
-		setTrustLine(
-			(isOk(reply) && 'json' in reply ? describeTrust(reply.json) : null) ??
-				(readCrewLine(reply) || 'crew could not say how to trust its certificate.'),
-		);
-	};
-
-	const revoke = async (id: string) => {
-		await run({ type: 'phones_rm', id }, 'Not revoked.');
-
-		// The code on screen was that phone's: it no longer opens anything.
-		if (code?.id === id) {
-			setCode(null);
-		}
-
-		phones.refresh();
-	};
-
-	const setServing = async (isOn: boolean) => {
-		await run({ type: isOn ? 'tailscale_serve' : 'tailscale_off' }, 'Tailscale did not change.');
-		tailscale.refresh();
-	};
-
 	if (isPhoneLink) {
-		return <PhoneOnlyNote phones={phones.data ?? []} now={now} />;
+		return <PhoneOnlyNote phones={phones} now={now} />;
 	}
 
 	return (
 		<div className="vs-sec vs-phone" id="vs-phone">
 			<h2>Your phone</h2>
 			<p className="vs-lead">
-				Chat on your phone, signed in with its own key. Scan the code with the phone's camera.
+				Voice OS on your phone or tablet, signed in with its own key. Scan the code with its camera.
 			</p>
 			<Pairing
 				code={code}
 				isBusy={isBusy}
 				trustLine={trustLine}
-				onNewCode={() => void newCode()}
-				onTrust={() => void trust()}
+				onNewCode={() => void act.newCode()}
+				onTrust={() => void act.trust()}
 			/>
-			{tailscale.data && (
+			{tailscale && (
 				<TailscaleCard
-					status={tailscale.data}
+					status={tailscale}
 					isBusy={isBusy}
-					onServe={() => void setServing(true)}
-					onStop={() => void setServing(false)}
+					onServe={() => void act.setServing(true)}
+					onStop={() => void act.setServing(false)}
 				/>
 			)}
 			{line && <p className="vs-note">{line}</p>}
-			<PhonesList phones={phones.data ?? []} now={now} onRevoke={(id) => void revoke(id)} />
+			<PhonesList phones={phones} now={now} onRevoke={(id) => void act.revoke(id)} />
 		</div>
 	);
 };

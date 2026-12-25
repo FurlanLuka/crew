@@ -159,9 +159,9 @@ export const matchRoute = (pathname: string, search = ''): Route => {
 		return { half: 'chat', view: matchChat(rest) };
 	}
 
-	// A phone's link (/phone/<key>) is Chat showing what every tab shows; its key is not a screen.
+	// A phone's link (/phone/<key>) is Voice OS, sized for its screen; its key is not a screen.
 	if (first === 'phone') {
-		return { half: 'chat', view: { kind: 'active' } };
+		return { half: 'os', screen: null };
 	}
 
 	if (first === 'os') {

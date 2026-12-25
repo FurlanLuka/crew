@@ -39,7 +39,7 @@ export const openingOf = ({
 		return null;
 	}
 
-	if (where.kind === 'list') {
+	if (where.kind !== 'session') {
 		return { kind: 'root', id: rootOfScreen(where) };
 	}
 

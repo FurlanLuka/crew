@@ -1,5 +1,6 @@
-// The frame every side card shares: its head (a way back, its title, close) and body; on a phone a
-// bottom card over a scrim, or the whole screen for a wide one (logs, a transcript).
+// The frame every side card shares: its head (a way back, its title, close) and body; on a small
+// screen a bottom card over a scrim, or the whole screen for a wide one (logs, a transcript). One tree
+// at every size, so a resized window keeps what a card holds (words half typed, a code on screen).
 import {
 	type KeyboardEvent,
 	type ReactNode,
@@ -41,6 +42,8 @@ const useAboveBox = (wrap: RefObject<HTMLDivElement | null>, isOn: boolean) => {
 		return () => {
 			observer.disconnect();
 			window.removeEventListener('resize', fit);
+			element.style.bottom = '';
+			delete element.dataset.above;
 		};
 	}, [wrap, isOn]);
 };
@@ -48,11 +51,14 @@ const useAboveBox = (wrap: RefObject<HTMLDivElement | null>, isOn: boolean) => {
 const FOCUSABLE =
 	'button:not([disabled]), [href], input, textarea, select, [tabindex]:not([tabindex="-1"])';
 
-// A bottom card is modal on a phone: focus goes into it, Tab stays in it, and goes back to where it
-// was when the card closes.
+// A bottom card is modal: focus goes into it as it opens, Tab stays in it, and focus goes back to
+// where it was when the card closes. One that only became a bottom card (a window made narrow) leaves
+// focus where it is: the developer may be typing.
 const useFocusTrap = (card: RefObject<HTMLElement | null>, isOn: boolean) => {
+	const opensModal = useRef(isOn);
+
 	useEffect(() => {
-		if (!isOn) {
+		if (!opensModal.current) {
 			return;
 		}
 
@@ -61,7 +67,7 @@ const useFocusTrap = (card: RefObject<HTMLElement | null>, isOn: boolean) => {
 		card.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
 
 		return () => before?.focus();
-	}, [card, isOn]);
+	}, [card]);
 
 	return (event: KeyboardEvent<HTMLElement>) => {
 		if (!isOn || event.key !== 'Tab' || !card.current) {
@@ -102,58 +108,54 @@ export const SideFrame = ({
 	children,
 	foot,
 }: SideFrameProps) => {
-	const { isPhone } = useOsActions();
+	const { isSmall } = useOsActions();
 	const pane = usePane();
 	const { close } = pane;
 	const shownTitle = title ?? pane.title;
 	const shownSub = sub ?? pane.subtitle;
-	const isFull = isPhone && isWide;
+	const isFull = isSmall && isWide;
 	const wrapRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLElement>(null);
 
-	useAboveBox(wrapRef, isPhone && !isFull);
-	const trapTab = useFocusTrap(cardRef, isPhone);
-	const card = (
-		<aside
-			ref={cardRef}
-			className={`os-side ${isWide ? 'wide' : ''} ${isFull ? 'full' : ''}`}
-			aria-label={label}
-			onKeyDown={trapTab}
-			{...(isPhone ? { role: 'dialog', 'aria-modal': true } : {})}
-		>
-			{isPhone && !isFull && <span className="os-grabber" aria-hidden="true" />}
-			<div className="os-card-head">
-				<div className="os-head-text">
-					{back && (
-						<button type="button" className="btn ghost sm os-parent" onClick={back.go}>
-							← {back.label}
-						</button>
-					)}
-					<h3>{shownTitle}</h3>
-					<p className="os-sub">{shownSub}</p>
-				</div>
-				<button
-					type="button"
-					className="btn ghost sm"
-					aria-label={`Close ${label}`}
-					onClick={close}
-				>
-					✕
-				</button>
-			</div>
-			<div className="os-side-body">{children}</div>
-			{foot && <div className="os-side-foot">{foot}</div>}
-		</aside>
-	);
-
-	if (!isPhone || isFull) {
-		return card;
-	}
+	useAboveBox(wrapRef, isSmall && !isFull);
+	const trapTab = useFocusTrap(cardRef, isSmall);
+	const isSheet = isSmall && !isFull;
 
 	return (
 		<div className="os-sheet-wrap" ref={wrapRef}>
-			<button type="button" className="os-scrim" aria-label={`Close ${label}`} onClick={close} />
-			{card}
+			{isSheet && (
+				<button type="button" className="os-scrim" aria-label={`Close ${label}`} onClick={close} />
+			)}
+			<aside
+				ref={cardRef}
+				className={`os-side ${isWide ? 'wide' : ''} ${isFull ? 'full' : ''}`}
+				aria-label={label}
+				onKeyDown={trapTab}
+				{...(isSmall ? { role: 'dialog', 'aria-modal': true } : {})}
+			>
+				{isSheet && <span className="os-grabber" aria-hidden="true" />}
+				<div className="os-card-head">
+					<div className="os-head-text">
+						{back && (
+							<button type="button" className="btn ghost sm os-parent" onClick={back.go}>
+								← {back.label}
+							</button>
+						)}
+						<h3>{shownTitle}</h3>
+						<p className="os-sub">{shownSub}</p>
+					</div>
+					<button
+						type="button"
+						className="btn ghost sm"
+						aria-label={`Close ${label}`}
+						onClick={close}
+					>
+						✕
+					</button>
+				</div>
+				<div className="os-side-body">{children}</div>
+				{foot && <div className="os-side-foot">{foot}</div>}
+			</aside>
 		</div>
 	);
 };

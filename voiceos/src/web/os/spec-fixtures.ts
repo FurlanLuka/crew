@@ -24,6 +24,7 @@ export const summary = (
 	mode: 'auto',
 	context: null,
 	costUsd: 0,
+	cwd: '/w',
 	error: null,
 	needsUser: null,
 	askCount: 0,
@@ -67,12 +68,12 @@ export const permission: ApiAsk = {
 
 export const session = (overrides: Partial<ApiSession>): ApiSession => ({
 	...summary('a/main'),
-	cwd: '/w',
 	asks: [],
 	denials: [],
 	queue: [],
 	attachments: [],
 	subagents: [],
+	commands: [],
 	compactingSince: null,
 	draft: '',
 	models: [],

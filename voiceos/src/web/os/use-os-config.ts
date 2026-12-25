@@ -1,19 +1,15 @@
-// Whether the tab can open: the keys it still needs, from crew's own API (the page's sign-in).
-import { useEffect, useState } from 'react';
+// What the tab can do here, from crew's own API (the page's sign-in): the voice keys not set, and
+// whether this is a phone's own sign-in.
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type ApiOsConfig, osConfigSchema } from '../../api/schema.js';
-import type { KeyName } from '../keys.js';
 import type { OsClient } from './client.js';
 
 export type OsConfigState =
 	| { status: 'loading' }
-	| { status: 'missing'; keys: KeyName[] }
 	| { status: 'error'; message: string }
 	| { status: 'ready'; config: ApiOsConfig };
 
-export const toConfigState = (config: ApiOsConfig): OsConfigState =>
-	config.missing.length > 0
-		? { status: 'missing', keys: config.missing }
-		: { status: 'ready', config };
+export const toConfigState = (config: ApiOsConfig): OsConfigState => ({ status: 'ready', config });
 
 // What a failed read means: crew's server out of reach (a read that never reached it has no code of
 // its own), or what it said.
@@ -27,40 +23,57 @@ export const readConfigFailure = (error: unknown): OsConfigState => ({
 				: 'not read',
 });
 
-export const useOsConfig = (client: OsClient): OsConfigState => {
+// Once open the tab stays open: a later read that fails changes nothing, one that says something new
+// (a key saved) does, and the same answer keeps its identity so nothing draws again.
+export const nextConfigState = (current: OsConfigState, read: OsConfigState): OsConfigState =>
+	current.status === 'ready' &&
+	(read.status !== 'ready' || JSON.stringify(read.config) === JSON.stringify(current.config))
+		? current
+		: read;
+
+export interface OsConfigReader {
+	state: OsConfigState;
+	// Read again now: a key was just saved here.
+	refresh: () => void;
+}
+
+export const useOsConfig = (client: OsClient): OsConfigReader => {
 	const [state, setState] = useState<OsConfigState>({ status: 'loading' });
+	const readCount = useRef(0);
 
-	// Read again whenever the page comes back into view: a key saved in Settings, in another tab or
-	// with crew server keys set, reaches the tab without a reload. Once open it stays open: a read that
-	// fails later, or a key taken away, is the session's to say.
+	const refresh = useCallback(() => {
+		readCount.current += 1;
+		const count = readCount.current;
+
+		void client
+			.read('/os', osConfigSchema)
+			.then(toConfigState, readConfigFailure)
+			.then((read) => {
+				if (count === readCount.current) {
+					setState((current) => nextConfigState(current, read));
+				}
+			});
+	}, [client]);
+
+	// Read again whenever the page comes back into view: a key saved in another tab or with crew
+	// server keys set reaches the tab without a reload.
 	useEffect(() => {
-		let isAlive = true;
-
-		const settle = (next: OsConfigState) => {
-			if (isAlive) {
-				setState((current) => (current.status === 'ready' ? current : next));
-			}
-		};
-
-		const readConfig = () =>
-			client.read('/os', osConfigSchema).then(toConfigState, readConfigFailure).then(settle);
-
 		const onVisible = () => {
 			if (document.visibilityState === 'visible') {
-				void readConfig();
+				refresh();
 			}
 		};
 
-		void readConfig();
+		refresh();
 		window.addEventListener('focus', onVisible);
 		document.addEventListener('visibilitychange', onVisible);
 
 		return () => {
-			isAlive = false;
+			readCount.current += 1;
 			window.removeEventListener('focus', onVisible);
 			document.removeEventListener('visibilitychange', onVisible);
 		};
-	}, [client]);
+	}, [refresh]);
 
-	return state;
+	return { state, refresh };
 };

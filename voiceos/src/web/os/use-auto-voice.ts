@@ -3,6 +3,7 @@
 // the message of a start the browser blocked, for the tap hint; null otherwise.
 import { useSessionClient, useWorkspace } from './workspace/use-workspace.js';
 import { useEffect, useRef, useState } from 'react';
+import { useOsActions } from './os-context.js';
 import {
 	AUTO_NONE,
 	AUTO_TRYING,
@@ -14,6 +15,7 @@ import {
 
 export const useAutoVoice = (): { message: string } | null => {
 	const { connection, voice } = useWorkspace();
+	const { canTalk } = useOsActions();
 	const workspace = useSessionClient();
 	const hasTried = useRef(false);
 	const [state, setState] = useState<AutoVoice>(AUTO_NONE);
@@ -25,10 +27,11 @@ export const useAutoVoice = (): { message: string } | null => {
 
 		hasTried.current = true;
 
-		if (!isVoiceOffHere() && workspace.setVoice(true)) {
+		// A key added later turns nothing on by itself: the button is there then.
+		if (canTalk && !isVoiceOffHere() && workspace.setVoice(true)) {
 			setState(AUTO_TRYING);
 		}
-	}, [connection, workspace]);
+	}, [connection, workspace, canTalk]);
 
 	// Offline, voice is off because the page is: that is the connection line's to say
 	useEffect(() => {

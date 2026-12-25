@@ -25,7 +25,7 @@ if (typeof window !== 'undefined') {
 	});
 }
 
-const useInstallPrompt = (): InstallPromptEvent | null => {
+export const useInstallPrompt = (): InstallPromptEvent | null => {
 	const [prompt, setPrompt] = useState(heldPrompt);
 
 	useEffect(() => {
@@ -41,6 +41,11 @@ const useInstallPrompt = (): InstallPromptEvent | null => {
 	return prompt;
 };
 
+// A prompt can be shown once.
+export const forgetInstallPrompt = (): void => {
+	heldPrompt = null;
+};
+
 const DISMISSED_KEY = 'voiceos.installDismissed';
 
 export const readInstallDismissed = (): boolean => {
@@ -51,7 +56,7 @@ export const readInstallDismissed = (): boolean => {
 	}
 };
 
-const writeInstallDismissed = (): void => {
+export const writeInstallDismissed = (): void => {
 	try {
 		sessionStorage.setItem(DISMISSED_KEY, '1');
 	} catch {
@@ -90,7 +95,7 @@ export const InstallGuide = ({ onDismiss }: InstallGuideProps) => {
 
 		await prompt.prompt();
 		const choice = await prompt.userChoice;
-		heldPrompt = null;
+		forgetInstallPrompt();
 
 		if (choice.outcome === 'accepted') {
 			dismiss();

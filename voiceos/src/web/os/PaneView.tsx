@@ -102,6 +102,7 @@ export const PaneView = ({ pane, isMain, side }: PaneViewProps) => {
 		run: held.run,
 		close: () => workspace.close(pane.id),
 		side: side?.tool ?? null,
+		sideArgs: side?.args ?? {},
 		closeSide: () => {
 			if (side) {
 				workspace.close(side.id);

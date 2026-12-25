@@ -22,9 +22,26 @@ const write = (key: string, value: string): void => {
 	}
 };
 
-export const readAlwaysChat = (): boolean => read(ALWAYS_CHAT_KEY) === '1';
+// What crew opens on: its Home, or straight into one half. Saved under the name "Always open Chat" had,
+// so that choice still holds ('1'), and an earlier build reads the others as Home.
+export const OPENINGS = ['home', 'os', 'chat'] as const;
 
-export const writeAlwaysChat = (isOn: boolean): void => write(ALWAYS_CHAT_KEY, isOn ? '1' : '0');
+export type OpeningPage = (typeof OPENINGS)[number];
+
+const SAVED_OPENINGS: Record<OpeningPage, string> = { home: '0', os: 'os', chat: '1' };
+
+export const readOpening = (): OpeningPage => {
+	const saved = read(ALWAYS_CHAT_KEY);
+
+	return OPENINGS.find((opening) => SAVED_OPENINGS[opening] === saved) ?? 'home';
+};
+
+export const writeOpening = (opening: OpeningPage): void =>
+	write(ALWAYS_CHAT_KEY, SAVED_OPENINGS[opening]);
+
+export const readAlwaysChat = (): boolean => readOpening() === 'chat';
+
+export const writeAlwaysChat = (isOn: boolean): void => writeOpening(isOn ? 'chat' : 'home');
 
 export const readLastHalf = (): Half => {
 	const last = read(LAST_HALF_KEY);
@@ -35,18 +52,19 @@ export const readLastHalf = (): Half => {
 
 export const writeLastHalf = (half: Half): void => write(LAST_HALF_KEY, half);
 
-export interface ShouldOpenChatParams {
+interface DecideOpeningParams {
 	// A fresh load of / (not the crew mark, not a link to Home).
 	isFreshHome: boolean;
-	isAlwaysChat: boolean;
+	opening: OpeningPage;
 	// null while crew's reads are on their way: nothing is decided yet.
 	isFirstRun: boolean | null;
 }
 
-// "Always open Chat" applies to a fresh load of / only, and never on a first run: there is no
+// The half a fresh load of / goes straight into, null for Home. Never on a first run: there is no
 // session to open yet, so Home stays, and Home is the first run.
-export const shouldOpenChat = ({
+export const decideOpening = ({
 	isFreshHome,
-	isAlwaysChat,
+	opening,
 	isFirstRun,
-}: ShouldOpenChatParams): boolean => isFreshHome && isAlwaysChat && isFirstRun === false;
+}: DecideOpeningParams): 'os' | 'chat' | null =>
+	isFreshHome && isFirstRun === false && opening !== 'home' ? opening : null;

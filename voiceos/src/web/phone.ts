@@ -1,6 +1,7 @@
-// Whether this page is Voice OS on a phone: a phone's own link (/phone/<key>, which the server marks
-// with window.__VOICEOS_PHONE__), or a narrow screen at load. Decided once: turning a phone sideways
-// or narrowing a desktop window never swaps the whole tree mid-conversation.
+// Whether Chat is drawn for a phone (Voice OS lays itself out by the screen: small-screen.ts): a phone's
+// own link (/phone/<key>, which the server marks with window.__VOICEOS_PHONE__), or a narrow screen at
+// load. Decided once: turning a phone sideways or narrowing a desktop window never swaps the whole tree
+// mid-conversation.
 const PHONE_MAX_WIDTH = 600;
 
 declare global {
@@ -58,12 +59,15 @@ export const IS_PHONE =
 		width: window.innerWidth,
 	});
 
-// The Voice OS tab's own reading: a tablet is one of the phone's apps too, but has room for side cards beside
-// the big one. The shorter side tells, so a phone held sideways is still a phone.
-export const isSmallScreen = (width: number, height: number): boolean =>
-	Math.min(width, height) <= PHONE_MAX_WIDTH;
+interface ScreenSize {
+	width: number;
+	height: number;
+}
 
-export const IS_SMALL_PHONE = IS_PHONE && isSmallScreen(window.innerWidth, window.innerHeight);
+// A tablet or a computer by its screen, not its window: an iPad stays one however narrow its window
+// is made. The shorter side tells, so a phone held sideways is still a phone.
+export const isLargeScreen = ({ width, height }: ScreenSize): boolean =>
+	Math.min(width, height) > PHONE_MAX_WIDTH;
 
 interface InstallSignals {
 	isPhoneLink: boolean;
@@ -90,6 +94,6 @@ export const describeMicHelp = (platform: PhonePlatform, isStandalone: boolean):
 	}
 
 	return isStandalone
-		? 'Microphone blocked. Turn it on in Settings → Chat → Microphone, then tap the mic again.'
+		? 'Microphone blocked. Turn it on in Settings → crew → Microphone, then tap the mic again.'
 		: 'Microphone blocked. Turn it on in Settings → Safari → Microphone, then tap the mic again.';
 };

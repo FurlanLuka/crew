@@ -7,7 +7,7 @@ export const SEND_ACTION = 'send';
 
 interface PlaceholderParams {
 	title: string;
-	isPhone: boolean;
+	isSmall: boolean;
 	isDictating: boolean;
 	// The mic works: crew's server is connected.
 	canDictate: boolean;
@@ -17,7 +17,7 @@ interface PlaceholderParams {
 
 export const placeholderOf = ({
 	title,
-	isPhone,
+	isSmall,
 	isDictating,
 	canDictate,
 	isListening,
@@ -28,7 +28,7 @@ export const placeholderOf = ({
 
 	const isHeard = canDictate && isListening;
 
-	if (isPhone) {
+	if (isSmall) {
 		if (isHeard) {
 			return 'Say “input”, then “send”';
 		}

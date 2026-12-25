@@ -165,9 +165,9 @@ describe('createOutcomeOf', () => {
 	it('403 with a message → refused with that sentence', () => {
 		expect(
 			createOutcomeOf(403, {
-				error: { code: 'KEYS_MISSING', message: 'The Voice OS tab needs a key.' },
+				error: { code: 'ORIGIN_NOT_ALLOWED', message: 'This address is not allowed.' },
 			}),
-		).toEqual({ kind: 'refused', message: 'The Voice OS tab needs a key.' });
+		).toEqual({ kind: 'refused', message: 'This address is not allowed.' });
 	});
 
 	it('401 without a message → refused with the stock sentence', () => {

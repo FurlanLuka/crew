@@ -14,6 +14,7 @@ import type {
 } from '../../api/schema.js';
 import type { ActResult } from './client.js';
 import type { ApiRequest } from './adapt.js';
+import type { KeyName } from '../keys.js';
 import type { Tone } from './look.js';
 
 export interface Overview {
@@ -36,7 +37,17 @@ export interface OsActions {
 	// done: what a toast says once it was taken.
 	act: (request: ApiRequest, done?: string) => Promise<ActResult>;
 	toast: (text: string, tone?: Tone) => void;
-	isPhone: boolean;
+	// No room for a card beside the big one: small-screen.ts, live.
+	isSmall: boolean;
+	// Which voice keys are set (shared/voice-keys.ts): asking for things needs all three, the mic
+	// Soniox's alone. Everything else works without any.
+	canTalk: boolean;
+	canDictate: boolean;
+	missingKeys: KeyName[];
+	// A key was saved here: what the tab can do is read again.
+	refreshKeys: () => void;
+	// Signed in with a phone's own key: codes and phones are the Mac's.
+	isPhoneKey: boolean;
 }
 
 // One pane's own: its actions (the same path a request in words takes), its close, and what sits
@@ -52,6 +63,8 @@ export interface PaneActions {
 	close: () => void;
 	// The tool of the card beside this big one, and its close: its button shows pressed.
 	side: string | null;
+	// What that card is about: the row it belongs to shows pressed.
+	sideArgs: Args;
 	closeSide: () => void;
 }
 

@@ -56,6 +56,30 @@
 	font-weight: 400;
 	color: var(--label-3);
 }
+/* Settings, at the bar's right end. */
+.os-gear {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 36px;
+	height: 36px;
+	margin-right: -8px;
+	border: 0;
+	border-radius: 10px;
+	background: none;
+	color: var(--label-2);
+}
+.os-gear:hover:not(:disabled) {
+	background: var(--fill);
+	color: #fff;
+}
+.os-gear[aria-current="page"] {
+	background: var(--fill);
+	color: #fff;
+}
+.os-gear:disabled {
+	opacity: 0.45;
+}
 .os-back:disabled {
 	opacity: 0.4;
 }
@@ -285,6 +309,81 @@
 	flex-direction: column;
 	gap: 8px;
 }
+/* The "/" menu, over the stream. */
+.os-composer-wrap {
+	position: relative;
+}
+.os-slash {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: calc(100% + 8px);
+	z-index: 20;
+	max-height: min(420px, 50vh);
+	overflow-y: auto;
+	padding: 8px;
+	border-radius: 18px;
+	background: #16191d;
+	border: 1px solid var(--sep);
+	box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+}
+.os-slash .os-row-btn {
+	min-height: 38px;
+	padding: 4px 12px;
+	background: none;
+	cursor: pointer;
+}
+.os-slash .os-row-btn:hover,
+.os-slash .os-row-btn.on {
+	background: var(--elev-3);
+}
+.os-slash .os-row-btn b {
+	flex: none;
+	min-width: 132px;
+	font-size: 14px;
+	font-weight: 600;
+}
+.os-slash .os-row-btn span {
+	min-width: 0;
+	overflow: hidden;
+	font-size: 13px;
+	color: rgba(235, 240, 245, 0.6);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.os-voice-off,
+.os-slash-said {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 0 6px;
+	color: var(--label-3);
+	font-size: 12.5px;
+}
+.os-voice-off .os-icon-btn,
+.os-slash-said .os-icon-btn {
+	margin-left: auto;
+}
+.os-link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--label-2);
+	font: inherit;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.os a:not([class]) {
+	color: inherit;
+	text-underline-offset: 3px;
+}
+/* Nothing can be said without the voice keys. */
+.os[data-talk="off"] .sh-say {
+	visibility: hidden;
+}
+.os-dock:empty {
+	display: none;
+}
 .os-composer-wrap .att-row {
 	padding: 0;
 }
@@ -472,7 +571,7 @@
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
-	padding: 14px 18px;
+	padding: 10px 18px;
 	display: flex;
 	flex-direction: column;
 	gap: 18px;
@@ -484,17 +583,73 @@
 	text-transform: uppercase;
 	color: var(--label-3);
 }
+.os-lbl-btn {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+}
+.os-lbl-btn:hover,
+.os-lbl-btn[aria-pressed="true"] {
+	color: var(--label);
+}
+/* Each row is a card of its own. */
 .os-list-row {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 14px;
 	/* The board's 56px is its content box, inside 12px of padding. */
 	min-height: 80px;
-	padding: 12px 14px;
+	padding: 10px 14px;
+	border-radius: 14px;
+	background: var(--elev-2);
+}
+.os-list-row + .os-list-row {
+	margin-top: 8px;
+}
+.os-matches {
+	gap: 8px;
+}
+.os-matches .os-list-row + .os-list-row {
+	margin-top: 0;
+}
+.os-list-row:hover,
+.os-list-row.is-on {
+	background: var(--elev-3);
+}
+/* The row is one press: its button covers it, the one at its end lies above. */
+.os-row-press {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+}
+.os-row-press::after {
+	content: "";
+	position: absolute;
+	inset: 0;
 	border-radius: 14px;
 }
-.os-list-row:hover {
-	background: rgba(255, 255, 255, 0.03);
+.os-row-press:focus-visible {
+	outline: none;
+}
+.os-row-press:focus-visible::after {
+	outline: 2px solid var(--label);
+	outline-offset: -2px;
+}
+.os-list-row .btn {
+	position: relative;
+	z-index: 1;
+}
+.os-no-dot {
+	flex: none;
+	width: 8px;
 }
 .os-row-text {
 	flex: 1;
@@ -532,8 +687,18 @@
 	color: rgba(235, 240, 245, 0.85);
 	background: rgba(255, 255, 255, 0.04);
 }
+.os-list-end {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: -6px;
+}
+.os-list-end .os-list-more {
+	margin: 0;
+}
 .os-row-state {
 	min-width: 110px;
+	color: var(--label-2);
 	font-size: 12.5px;
 }
 .tone-needs {
@@ -645,7 +810,59 @@
 .os-field .os-lbl {
 	padding: 0;
 }
-.os-field input {
+.os-form {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.os-item p {
+	margin: 0;
+	font-size: 12.5px;
+	line-height: 1.5;
+	color: rgba(235, 240, 245, 0.66);
+}
+.os-item b.os-said {
+	font-weight: 500;
+}
+.os-item .qr {
+	align-self: center;
+	width: 210px;
+	padding: 10px;
+	border-radius: 14px;
+	background: #fff;
+}
+.os-item .qr svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+.os-side .os-group,
+.os-choices {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.os-side-body .os-lbl {
+	padding: 6px 4px 0;
+}
+.os-side-body .os-field .os-lbl {
+	padding: 0;
+}
+.os-choices .os-row-btn {
+	position: relative;
+}
+.os-choices .os-row-btn:has(:checked) {
+	background: var(--elev-3);
+}
+.os-choices .os-row-btn:has(:focus-visible) {
+	outline: 2px solid var(--label);
+	outline-offset: -2px;
+}
+.os-foot-note {
+	padding: 2px 4px;
+}
+.os-field input,
+.os-field select {
 	height: 34px;
 	padding: 0 10px;
 	border: 0;
@@ -657,6 +874,7 @@
 }
 .os-tabs {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 4px;
 }
 .os-tab {
@@ -673,6 +891,13 @@
 }
 .os-tab[aria-selected="true"] {
 	background: var(--fill);
+	color: #fff;
+}
+.os-item .os-tab {
+	background: rgba(255, 255, 255, 0.04);
+}
+.os-item .os-tab[aria-pressed="true"] {
+	background: rgba(255, 255, 255, 0.16);
 	color: #fff;
 }
 .os-tab .dot {
@@ -857,6 +1082,78 @@
 		opacity: 0;
 		transform: translateY(8px);
 	}
+}
+
+/* A phone's link in the browser: saved to the home screen first. */
+.os-inst {
+	padding: calc(64px + env(safe-area-inset-top, 0px)) 24px
+		calc(30px + env(safe-area-inset-bottom, 0px));
+	overflow-y: auto;
+	background: radial-gradient(600px 400px at 20% -10%, rgba(255, 255, 255, 0.06), transparent 60%)
+		#0b0d10;
+}
+.os-inst .ic {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 76px;
+	height: 76px;
+	border-radius: 18px;
+	background: #000;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+	color: #f5f7fa;
+	font: 700 40px var(--sys);
+}
+.os-inst h1 {
+	margin: 26px 0 10px;
+	font: 650 30px / 1.12 var(--sys);
+	letter-spacing: -0.02em;
+}
+.os-inst p {
+	margin: 0 0 26px;
+	color: var(--label-2);
+	font-size: 16px;
+	line-height: 1.45;
+}
+.os-inst ol {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.os-inst li {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-height: 60px;
+	padding: 0 16px;
+	border-radius: 16px;
+	background: var(--elev-1);
+	box-shadow: inset 0 0 0 1px var(--hair);
+	font-size: 16px;
+}
+.os-inst .ico {
+	display: grid;
+	color: #64a0ff;
+}
+.os-inst .ico svg {
+	width: 24px;
+	height: 24px;
+}
+.os-inst .btn.primary {
+	align-self: flex-start;
+}
+.os-inst .alt {
+	min-height: 44px;
+	margin: auto auto 0;
+	padding-top: 20px;
+	border: 0;
+	background: none;
+	color: var(--label-2);
+	font: 15px var(--sys);
+	text-decoration: underline;
+	text-underline-offset: 4px;
 }
 
 /* A tablet: a side card takes the rail's room, so the big card keeps a readable width. Back still walks

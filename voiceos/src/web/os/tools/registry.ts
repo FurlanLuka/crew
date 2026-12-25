@@ -1,5 +1,6 @@
 // Every tool crew's server may run, and the root actions that work from anywhere: what needs
-// you, the sessions, a group of them, every task, a session by name. The address the tab opened on
+// you, the sessions, a group of them, every task, a session by name (opened, started, managed) and
+// the settings. The address the tab opened on
 // adds one root, so a link to a session opens it in a fresh workspace.
 import { param, root } from '../workspace/define-tool.js';
 import type { ActionSpec } from '../../../shared/os-protocol.js';
@@ -12,7 +13,16 @@ import {
 	needsYou,
 	sessionsList,
 } from './list-tools.js';
+import { MANAGE_MUTATIONS } from './manage-mutations.js';
+import {
+	groupDetails,
+	MANAGE_ROOTS,
+	manageSession,
+	sessionDetails,
+	startSession,
+} from './manage-tools.js';
 import { MUTATIONS } from './mutations.js';
+import { settings, SETTINGS_ROOTS, settingsRoots, settingsSection } from './settings-tools.js';
 import {
 	closeTasksView,
 	createTaskNamed,
@@ -36,7 +46,14 @@ export const TOOLS = [
 	toolsView,
 	runsView,
 	closeTasksView,
+	sessionDetails,
+	groupDetails,
+	startSession,
+	manageSession,
+	settings,
+	settingsSection,
 	...MUTATIONS,
+	...MANAGE_MUTATIONS,
 	...TASK_MUTATIONS,
 ];
 
@@ -49,6 +66,7 @@ export const ROOT = {
 	newTask: 'new_task',
 	closeTasks: 'close_tasks',
 	address: 'address',
+	...SETTINGS_ROOTS,
 } as const;
 
 export const rootsFor = (address: Screen | null): ActionSpec[] => [
@@ -86,6 +104,8 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 		suggest: false,
 		hint: 'only when every workstream, all workstreams or a workstream by name is said: “close all done tasks everywhere”, “close all handed-over tasks in store-front”; a card asks before any closes',
 	}),
+	...MANAGE_ROOTS,
+	...settingsRoots(),
 	...(address?.kind === 'session'
 		? [
 				// A chip: crew's server runs only a root it offers, and the tab clicks this one to
@@ -101,6 +121,15 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 		: []),
 ];
 
-// The root a list's address opens.
-export const rootOfScreen = (screen: Screen): string =>
-	screen.kind === 'session' ? ROOT.address : screen.list === 'tasks' ? ROOT.tasks : ROOT.sessions;
+// The root an address opens.
+export const rootOfScreen = (screen: Screen): string => {
+	if (screen.kind === 'session') {
+		return ROOT.address;
+	}
+
+	if (screen.kind === 'settings') {
+		return ROOT.settings;
+	}
+
+	return screen.list === 'tasks' ? ROOT.tasks : ROOT.sessions;
+};

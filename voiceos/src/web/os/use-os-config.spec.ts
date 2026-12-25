@@ -1,12 +1,28 @@
 import { describe, expect, it } from 'bun:test';
-import { titleOfMissing } from './MissingKeysCard.js';
-import { readConfigFailure, toConfigState } from './use-os-config.js';
+import type { ApiOsConfig } from '../../api/schema.js';
+import { nextConfigState, readConfigFailure, toConfigState } from './use-os-config.js';
+
+const config = (missing: ApiOsConfig['missing']): ApiOsConfig => ({ missing, isPhone: false });
 
 describe('toConfigState', () => {
-	it('a key missing → the tab says which', () =>
-		expect(toConfigState({ missing: ['jev'] })).toEqual({ status: 'missing', keys: ['jev'] }));
-	it('none missing → ready', () =>
-		expect(toConfigState({ missing: [] })).toEqual({ status: 'ready', config: { missing: [] } }));
+	it('keys missing → ready all the same: voice is optional', () =>
+		expect(toConfigState(config(['jev']))).toEqual({ status: 'ready', config: config(['jev']) }));
+});
+
+describe('nextConfigState', () => {
+	const ready = toConfigState(config(['jev']));
+
+	it('a key saved → the newer read', () =>
+		expect(nextConfigState(ready, toConfigState(config([])))).toEqual(toConfigState(config([]))));
+	it('the same answer → the same object, so nothing draws again', () =>
+		expect(nextConfigState(ready, toConfigState(config(['jev'])))).toBe(ready));
+	it('a later read that failed → stays open', () =>
+		expect(nextConfigState(ready, { status: 'error', message: 'x' })).toBe(ready));
+	it('not open yet → whatever was read', () =>
+		expect(nextConfigState({ status: 'loading' }, { status: 'error', message: 'x' })).toEqual({
+			status: 'error',
+			message: 'x',
+		}));
 });
 
 describe('readConfigFailure', () => {
@@ -21,11 +37,4 @@ describe('readConfigFailure', () => {
 				Object.assign(new Error('Voice OS answered something else'), { code: 'INVALID_REPLY' }),
 			),
 		).toEqual({ status: 'error', message: 'Voice OS answered something else' }));
-});
-
-describe('titleOfMissing', () => {
-	it.each([
-		[['jev' as const], 'Voice OS needs its Jev key'],
-		[['jev' as const, 'anthropic' as const], 'Voice OS needs 2 keys'],
-	])('%j → "%s"', (missing, title) => expect(titleOfMissing(missing)).toBe(title));
 });

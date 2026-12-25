@@ -101,24 +101,6 @@ describe('the tab', () => {
 		expect(await page.locator(`.os-pane[data-tool="${TOOL.session}"]`).count()).toBe(0);
 		await context.close();
 	});
-
-	it('no keys → one card naming each and its command, with the way to Settings', async () => {
-		const keyless = startSeeded(new Store(), 0, false);
-		const { context, page } = await open('/os', undefined, keyless);
-
-		await page.getByText('Voice OS needs 3 keys').waitFor({ timeout: 5000 });
-
-		for (const name of ['soniox', 'jev', 'anthropic']) {
-			expect(
-				await page.getByText(`pbpaste | crew server keys set ${name}`, { exact: true }).count(),
-			).toBe(1);
-		}
-
-		expect(await page.getByRole('button', { name: 'Open Settings → Keys' }).count()).toBe(1);
-		expect(await page.locator('.os-pane').count()).toBe(0);
-		await context.close();
-		keyless.stop();
-	});
 });
 
 describe('the big card', () => {

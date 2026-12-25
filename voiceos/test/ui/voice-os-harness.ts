@@ -3,6 +3,7 @@
 // registerHarness() sets up the browser and fails a test on any page error.
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'bun:test';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import type { Keys } from '../../src/config.js';
 import { configureLog } from '../../src/log.js';
 import { Store } from '../../src/state/store.js';
 import { createScriptedOs, type ScriptedOs } from '../support/scripted-os.js';
@@ -29,12 +30,12 @@ export const waitUntil = async (check: () => boolean, timeoutMs = 5000): Promise
 	}
 };
 
-export const startSeeded = (store = new Store(), port = 0, hasKeys = true): PageServer => {
+export const startSeeded = (store = new Store(), port = 0): PageServer => {
 	const started = startPageServer({
 		store,
 		port,
 		remotes: ['vm1'],
-		...(hasKeys ? { os: h.os.os } : {}),
+		os: h.os.os,
 	});
 
 	if (Object.keys(store.state.sessions).length === 0) {
@@ -46,11 +47,11 @@ export const startSeeded = (store = new Store(), port = 0, hasKeys = true): Page
 };
 
 // This describe's own servers, seeded fresh (per test for the tests that change what they read).
-export const useFreshServer = (each: 'describe' | 'test' = 'describe') => {
+export const useFreshServer = (each: 'describe' | 'test' = 'describe', keys?: Keys) => {
 	const [before, after] = each === 'describe' ? [beforeAll, afterAll] : [beforeEach, afterEach];
 
 	before(() => {
-		h.os = createScriptedOs();
+		h.os = createScriptedOs(keys ? { keys } : {});
 		h.server = startSeeded();
 	});
 	after(async () => {
@@ -90,6 +91,8 @@ export const open = async (
 	beforeLoad?: (page: Page) => Promise<unknown>,
 ): Promise<OpenTab> => {
 	const context = await h.browser.newContext({ viewport, reducedMotion: 'reduce' });
+	// Under a test's own limit: a wait that fails names itself, and the browser lives on.
+	context.setDefaultTimeout(8000);
 	const page = await context.newPage();
 	const sockets: string[] = [];
 

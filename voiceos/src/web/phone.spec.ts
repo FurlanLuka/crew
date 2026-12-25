@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import {
 	decideIsPhone,
+	isLargeScreen,
 	describeMicHelp,
 	isPhonePath,
-	isSmallScreen,
 	readPlatform,
 	shouldShowInstall,
 } from './phone.js';
@@ -24,7 +24,7 @@ describe('decideIsPhone', () => {
 		['an iPad sideways', 1180, 820, false],
 		['an iPad mini', 744, 1133, false],
 	])('%s → small: %p x %p', (_name, width, height, isSmall) =>
-		expect(isSmallScreen(width, height)).toBe(isSmall),
+		expect(isLargeScreen({ width, height })).toBe(!isSmall),
 	);
 
 	it('a phone link is /phone/<key>, nothing else', () => {
@@ -64,7 +64,7 @@ describe('readPlatform', () => {
 describe('describeMicHelp', () => {
 	it('names where this phone keeps the microphone switch', () => {
 		expect(describeMicHelp('ios', false)).toContain('Settings → Safari → Microphone');
-		expect(describeMicHelp('ios', true)).toContain('Settings → Chat → Microphone');
+		expect(describeMicHelp('ios', true)).toContain('Settings → crew → Microphone');
 		expect(describeMicHelp('other', false)).toContain("browser's site settings");
 	});
 });

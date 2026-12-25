@@ -1,8 +1,9 @@
 // The Voice OS tab on a phone: the strip, the bottom cards, and the phone's own back.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
+import type { Page } from 'playwright';
 import { COOKIE_NAME } from '../../src/gateway/auth.js';
 import { Store } from '../../src/state/store.js';
-import { PAGE_TOKEN } from './page-server.js';
+import { PAGE_PHONE_KEY, PAGE_TOKEN } from './page-server.js';
 import { API, FRONT, SIGNALS } from './os-seed.js';
 import {
 	blur,
@@ -26,6 +27,156 @@ import {
 // A real browser, and one test restarts the server under it.
 setDefaultTimeout(20_000);
 registerHarness();
+
+const IPHONE =
+	'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+const INSTALL = 'Save Voice OS to your home screen';
+
+const phonePath = `/phone/${PAGE_PHONE_KEY}`;
+
+const pathOf = (page: Page) => new URL(page.url()).pathname;
+
+const shoot = async (page: Page, name: string) => {
+	if (process.env.SHOTS) {
+		await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+	}
+};
+
+// A device that has only its own link: no main token, so its key is what signs it in.
+const openLink = async (
+	viewport: { width: number; height: number },
+	{ isInstalled = false } = {},
+) => {
+	const context = await h.browser.newContext({
+		viewport,
+		hasTouch: true,
+		userAgent: IPHONE,
+		reducedMotion: 'reduce',
+	});
+
+	await context.addInitScript((standalone) => {
+		localStorage.setItem('voiceos.os.voice', 'off');
+
+		if (standalone) {
+			Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+		}
+	}, isInstalled);
+	context.setDefaultTimeout(8000);
+	const page = await context.newPage();
+
+	watchPageErrors(page);
+	await page.goto(h.server.url(phonePath));
+
+	return { context, page };
+};
+
+describe('the phone link', () => {
+	useFreshServer();
+
+	it('in the browser → how to save it first, its address still the link; then Voice OS, not Chat', async () => {
+		const { context, page } = await openLink({ width: 390, height: 844 });
+
+		await page.getByRole('heading', { name: INSTALL }).waitFor({ timeout: 5000 });
+		await page.waitForTimeout(400);
+		// What the home screen saves is this address: it must still hold the key.
+		expect(pathOf(page)).toBe(phonePath);
+		await shoot(page, 'Phone-install');
+
+		await page.getByRole('button', { name: 'Keep using it in Safari' }).click();
+		await waitForTitle(page, 'Sessions');
+		await waitUntil(() => pathOf(page) === '/os/sessions');
+		expect(await page.locator('.vo').count()).toBe(0);
+		await shoot(page, 'Phone-sessions');
+
+		// Waved away once: the link opens straight into it from then on.
+		await page.goto(h.server.url(phonePath));
+		await waitForTitle(page, 'Sessions');
+		await context.close();
+	});
+
+	it('from the home screen → straight into Voice OS, signed in by the link alone', async () => {
+		const { context, page } = await openLink({ width: 390, height: 844 }, { isInstalled: true });
+
+		await waitForTitle(page, 'Sessions');
+		expect(await page.getByRole('heading', { name: INSTALL }).count()).toBe(0);
+		await context.close();
+	});
+
+	it('on an iPad → the same page a computer gets: details on the right', async () => {
+		const { context, page } = await openLink({ width: 1180, height: 820 }, { isInstalled: true });
+
+		await waitForTitle(page, 'Sessions');
+		await page.locator('.os-gear').click();
+		await waitForTitle(page, 'Settings');
+		await bigCard(page).locator('[data-ref="say"]').getByRole('button').first().click();
+		await sideCard(page, 'What you can say').waitFor({ timeout: 5000 });
+		expect(await page.locator('.os-scrim').count()).toBe(0);
+		await context.close();
+	});
+});
+
+describe('the size of the screen', () => {
+	useFreshServer('test');
+
+	it('narrowed and widened again: the draft and the open card stay, only their place changes', async () => {
+		const { context, page } = await openQuiet(`/os/session/${FRONT}`);
+		const box = bigCard(page).locator('.os-box textarea');
+
+		await waitForTitle(page, FRONT);
+		await box.fill('half a thought');
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
+
+		await page.setViewportSize({ width: 560, height: 900 });
+		await page.getByRole('dialog', { name: 'Dev servers' }).waitFor({ timeout: 5000 });
+		expect(await box.inputValue()).toBe('half a thought');
+
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
+		expect(await page.locator('.os-scrim').count()).toBe(0);
+		expect(await box.inputValue()).toBe('half a thought');
+		await context.close();
+	});
+
+	it('resized while dictating: it goes on, and the words land', async () => {
+		const { context, page } = await open(`/os/session/${SIGNALS}`);
+
+		await waitForTitle(page, 'signals');
+		await bigCard(page).locator('.os-mic').click();
+		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.locator('.os-top').waitFor();
+		await h.os.speak('Run the cart tests.');
+		await page.waitForFunction(
+			() =>
+				document.querySelector<HTMLTextAreaElement>('.os-box textarea')?.value ===
+				'Run the cart tests.',
+		);
+		await context.close();
+	});
+
+	it('a phone held sideways is small too: the card comes from the bottom', async () => {
+		const context = await h.browser.newContext({
+			viewport: { width: 844, height: 390 },
+			hasTouch: true,
+			isMobile: true,
+			reducedMotion: 'reduce',
+		});
+		const page = await context.newPage();
+
+		watchPageErrors(page);
+		await page.goto(h.server.loginUrl());
+		await page.evaluate(() => localStorage.setItem('voiceos.os.voice', 'off'));
+		await page.goto(h.server.url(`/os/session/${FRONT}`));
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
+		await page.getByRole('dialog', { name: 'Dev servers' }).waitFor({ timeout: 5000 });
+		await shoot(page, 'Phone-sideways');
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(844);
+		await context.close();
+	});
+});
 
 describe('phone', () => {
 	useFreshServer();
@@ -67,7 +218,7 @@ describe('phone', () => {
 					});
 				}
 
-				expect(await page.locator('.os-sheet-wrap').count()).toBe(0);
+				expect(await page.locator('.os-scrim').count()).toBe(0);
 				expect(side?.x ?? 0).toBeGreaterThanOrEqual((main?.x ?? 0) + (main?.width ?? 0));
 				expect(Math.abs((side?.y ?? 0) - (main?.y ?? 99))).toBeLessThan(2);
 				expect((side?.x ?? 0) + (side?.width ?? 0)).toBeLessThanOrEqual(width);

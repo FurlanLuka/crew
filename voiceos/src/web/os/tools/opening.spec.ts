@@ -61,6 +61,17 @@ describe('openingOf', () => {
 			}),
 		).toEqual({ kind: 'root', id: 'tasks' }));
 
+	it('Settings at the address → its root', () =>
+		expect(
+			openingOf({
+				start: { kind: 'settings' },
+				address: { kind: 'settings' },
+				inPlay: session('a/main'),
+				hasPane: true,
+				builtFor: null,
+			}),
+		).toEqual({ kind: 'root', id: 'settings' }));
+
 	it('an empty kept workspace made for another address → Sessions: no pane to open the ref from', () =>
 		expect(
 			openingOf({

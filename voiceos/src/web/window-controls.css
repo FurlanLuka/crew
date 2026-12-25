@@ -1,0 +1,18 @@
+/* Room for iPadOS's window controls over an installed app's top left corner (use-window-controls.ts):
+   each top bar starts to their right. Last in index.css, after every bar's own padding. */
+html[data-window-controls] {
+	--window-controls: 84px;
+}
+html[data-window-controls] .vo.phone .mtop,
+html[data-window-controls] .vo-top,
+html[data-window-controls] .os .os-top {
+	padding-left: var(--window-controls);
+}
+/* Set up's toolbar floats, centred: only what its own margin does not already clear. */
+html[data-window-controls] .setup .top {
+	padding-left: max(14px, calc(var(--window-controls) - (100vw - min(1200px, 100vw - 32px)) / 2));
+}
+/* A full-screen dialog starts with its heading: below the controls. */
+html[data-window-controls] .vo.phone dialog.sd {
+	padding-top: max(40px, env(safe-area-inset-top, 0px));
+}

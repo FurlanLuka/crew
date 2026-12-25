@@ -53,9 +53,9 @@ describe('placeholderOf', () => {
 			false,
 			'Just talk. Everything you say goes in here.',
 		],
-	])('%s', (_name, isPhone, isDictating, canDictate, isListening, expected) => {
+	])('%s', (_name, isSmall, isDictating, canDictate, isListening, expected) => {
 		expect(
-			placeholderOf({ title: 'store-front/main', isPhone, isDictating, canDictate, isListening }),
+			placeholderOf({ title: 'store-front/main', isSmall, isDictating, canDictate, isListening }),
 		).toBe(expected);
 	});
 });

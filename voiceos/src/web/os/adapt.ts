@@ -122,6 +122,14 @@ export const describeRefusal = (code: string, message: string): string => {
 			return 'It waits on you: answer it first.';
 		case 'UNAVAILABLE':
 			return message || 'That machine is out of reach.';
+		case 'NAME_TAKEN':
+			return 'Another session has that name.';
+		case 'NAME_UNCHANGED':
+			return 'That is its name already.';
+		case 'NOT_ACTIVE':
+			return 'Only active sessions go in a group: activate it first.';
+		case 'GROUP_NOT_FOUND':
+			return 'That group is gone.';
 		case 'UNREACHABLE':
 			return "Can't reach crew's server. Run crew in a terminal.";
 		default:

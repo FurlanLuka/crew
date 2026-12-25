@@ -152,14 +152,23 @@ describe('the session is refused, or goes', () => {
 	});
 
 	it('a new session refused → the server’s sentence, nothing retried until Try again', async () => {
-		h.os.switches.isRefused = true;
-		const { context, page } = await open(`/os/session/${FRONT}`);
-		const line = page.getByRole('alert').filter({ hasText: 'The Voice OS tab needs its soniox' });
+		let isRefused = true;
+		const { context, page } = await open(`/os/session/${FRONT}`, undefined, h.server, (tab) =>
+			tab.route('**/api/v1/os/sessions', (route) =>
+				isRefused
+					? route.fulfill({
+							status: 403,
+							json: { error: { code: 'FORBIDDEN', message: 'This browser may not open it.' } },
+						})
+					: route.continue(),
+			),
+		);
+		const line = page.getByRole('alert').filter({ hasText: 'This browser may not open it' });
 
 		await line.waitFor({ timeout: 8000 });
 		expect(await line.innerText()).toContain("Voice OS can't open");
 
-		h.os.switches.isRefused = false;
+		isRefused = false;
 		await line.getByRole('button', { name: 'Try again' }).click();
 		await waitForTitle(page, FRONT);
 		await context.close();

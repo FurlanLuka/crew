@@ -4,7 +4,8 @@
 // opens the session's dictation of the pane's send action, and with voice on so does its start word
 // "input" said alone or leading (nothing else does): while it runs the box is its field, the session
 // server holds the text, everything said is text, and "send", "cancel" and "undo that" said alone or
-// last after a pause are its commands.
+// last after a pause are its commands. Without Soniox's key there is no mic. "/" opens the commands menu
+// (SlashMenu.tsx); while dictating a "/" is only text.
 import { useDictation, useSessionClient, useWorkspace } from './workspace/use-workspace.js';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { ApiSession } from '../../api/schema.js';
@@ -16,6 +17,8 @@ import { MicIcon } from '../components/icons.js';
 import { ModeChip } from '../components/ModeChip.js';
 import { ModelChip } from '../components/ModelChip.js';
 import type { Dispatch } from '../types.js';
+import { isTouchFirst } from '../small-screen.js';
+import { useSlashCommands } from '../use-slash-commands.js';
 import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
 import { sendRequest } from './adapt.js';
 import {
@@ -27,8 +30,10 @@ import {
 	takenAfter,
 } from './composer.js';
 import { useOsActions, usePane } from './os-context.js';
+import { SlashMenu, SlashSaid } from './SlashMenu.js';
 import { useOsClient } from './use-os.js';
 import { VoiceButton } from './VoiceButton.js';
+import { VoiceOffLine } from './VoiceOffLine.js';
 
 const MAX_BOX_PX = 180;
 
@@ -48,7 +53,7 @@ const drafts = new Map<string, string>();
 
 export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const client = useOsClient();
-	const { act, toast, isPhone } = useOsActions();
+	const { act, toast, isSmall, canDictate } = useOsActions();
 	const pane = usePane();
 	const workspace = useSessionClient();
 	const { voice, connection, turn } = useWorkspace();
@@ -67,7 +72,24 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		upload: client.upload,
 	});
 
+	// The page's one way out for a command it runs itself, and for ContextMeter's /compact and /clear. A
+	// debug note is about the session on this card.
+	const sendMessage = (message: ClientMessage) => {
+		if (message.type === 'action') {
+			dispatch(
+				message.action.type === 'save_debug_note' ? { ...message.action, ref } : message.action,
+			);
+		}
+	};
+
 	const isDictating = dictation !== null;
+	const slash = useSlashCommands({
+		commands: session.commands,
+		sessionRef: ref,
+		text: isDictating ? '' : text,
+		setText,
+		send: sendMessage,
+	});
 	const hearing = dictation?.hearing ?? '';
 	// The utterance crew's server took last: it says it again as still being heard.
 	const [lastTaken, setLastTaken] = useState('');
@@ -190,6 +212,12 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 			return;
 		}
 
+		if (slash.runTyped(words)) {
+			setText('');
+
+			return;
+		}
+
 		if (attachments.isUploading) {
 			setIsHeld(true);
 
@@ -226,7 +254,14 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 			return;
 		}
 
-		if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !isPhone) {
+		if (!dictation && slash.handleKey(event)) {
+			return;
+		}
+
+		// A phone's keyboard has no Shift+Enter: there Enter is a new line, and Send sends.
+		const isNewLine = event.shiftKey || (isSmall && isTouchFirst());
+
+		if (event.key === 'Enter' && !isNewLine && !event.nativeEvent.isComposing) {
 			event.preventDefault();
 
 			if (dictation) {
@@ -268,13 +303,6 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		}
 	};
 
-	// ContextMeter speaks the page's ClientMessage: its /compact and /clear go as words.
-	const sendMessage = (message: ClientMessage) => {
-		if (message.type === 'action') {
-			dispatch(message.action);
-		}
-	};
-
 	const chips = (
 		<>
 			<ModelChip
@@ -294,7 +322,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					context={session.context}
 					send={sendMessage}
 					shows="percent"
-					{...(isPhone ? { suffix: 'context' } : {})}
+					{...(isSmall ? { suffix: 'context' } : {})}
 				/>
 			)}
 		</>
@@ -310,6 +338,12 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 
 	return (
 		<div className="os-composer-wrap">
+			{slash.entries.length > 0 ? (
+				<SlashMenu slash={slash} onPicked={() => boxRef.current?.focus()} />
+			) : (
+				<SlashSaid slash={slash} />
+			)}
+			<VoiceOffLine />
 			<AttachmentChips attachments={attachments} />
 			{dictation && (
 				<div className="os-dictation" role="status">
@@ -338,9 +372,9 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 						value={dictation ? dictation.text : text}
 						placeholder={placeholderOf({
 							title,
-							isPhone,
+							isSmall,
 							isDictating,
-							canDictate: isOnline,
+							canDictate: isOnline && canDictate,
 							isListening: voice.status === 'on',
 						})}
 						onChange={(event) =>
@@ -361,7 +395,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 						</span>
 					)}
 				</label>
-				{!isPhone && chips}
+				{!isSmall && chips}
 				{isHeld && <span className="c-dim os-held">sending once uploaded…</span>}
 				{tooLong && (
 					<span className="too-long" role="alert">
@@ -371,17 +405,19 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 				)}
 				<AttachButton attachments={attachments} />
 				{/* Tapped again it stops, as "cancel" does: the text goes with it. */}
-				<button
-					type="button"
-					className={`os-icon-btn os-mic${dictation ? ' is-capturing' : ''}`}
-					aria-pressed={isDictating}
-					aria-label={isDictating ? 'Stop dictating' : 'Dictate word for word'}
-					title={isDictating ? 'Stop dictating: drops the text' : 'Dictate word for word'}
-					disabled={!isOnline}
-					onClick={() => (dictation ? cancelDictation() : startDictation())}
-				>
-					<MicIcon />
-				</button>
+				{(canDictate || dictation) && (
+					<button
+						type="button"
+						className={`os-icon-btn os-mic${dictation ? ' is-capturing' : ''}`}
+						aria-pressed={isDictating}
+						aria-label={isDictating ? 'Stop dictating' : 'Dictate word for word'}
+						title={isDictating ? 'Stop dictating: drops the text' : 'Dictate word for word'}
+						disabled={!isOnline}
+						onClick={() => (dictation ? cancelDictation() : startDictation())}
+					>
+						<MicIcon />
+					</button>
+				)}
 				{/* The box keeps focus on a press, for the next message. */}
 				<button
 					type="button"
@@ -400,7 +436,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					</svg>
 				</button>
 			</div>
-			{isPhone && <div className="os-chips">{chips}</div>}
+			{isSmall && <div className="os-chips">{chips}</div>}
 		</div>
 	);
 };

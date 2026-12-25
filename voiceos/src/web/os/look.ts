@@ -155,6 +155,10 @@ export const screenTitle = (
 	sessions: ApiSessionSummary[],
 	tasks: ApiTask[],
 ): string => {
+	if (screen.kind === 'settings') {
+		return 'Settings';
+	}
+
 	if (screen.kind === 'list') {
 		return screen.list === 'tasks' ? 'All tasks' : 'Sessions';
 	}

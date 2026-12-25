@@ -2,13 +2,17 @@
 // big card (its main pane) and the card beside it (its side pane); parked groups are the rail's text entries
 // on the left. Back goes to the newest of them; ⌘Z and a toast's Undo undo. A click and words said
 // take the same path: crew's server picks the tool (src/os), and the browser runs it against the chat
-// API (client.ts), never the page's State or WebSocket. With one of its keys missing the tab says how to
-// set it; Chat stays the tab that works without them.
+// API (client.ts), never the page's State or WebSocket. The voice keys are optional: without them there
+// is no talking to it, and everything else works.
 import { useDictation, useSessionClient, useWorkspace } from './workspace/use-workspace.js';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../components/Card.js';
 import { countOf } from '../count.js';
-import { IS_SMALL_PHONE } from '../phone.js';
+import { canDictate, canTalk } from '../../shared/voice-keys.js';
+import { GearIcon } from '../components/GearIcon.js';
+import { isStandalone, readInstallDismissed } from '../components/phone/InstallGuide.js';
+import { isPhonePath, shouldShowInstall } from '../phone.js';
+import { useIsSmall } from '../small-screen.js';
 import { usePhoneHistory } from '../use-phone-history.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
 import { type ActResult, createOsClient, type OsClient } from './client.js';
@@ -17,16 +21,24 @@ import { ConnectionLine } from './ConnectionLine.js';
 import { addressRootRef, OsWorkspace } from './OsWorkspace.js';
 import { HistoryRail, hasRailEntries, ListButtons } from './HistoryRail.js';
 import { LoadingCard } from './LoadingCard.js';
-import { MissingKeysCard } from './MissingKeysCard.js';
-import { KEYS_SETTINGS_PATH, type Screen, screenPath } from './nav.js';
+import { type Screen, screenPath } from './nav.js';
 import { listNeeds } from './needs.js';
-import { type OsActions, OsActionsContext, OverviewContext, useOverview } from './os-context.js';
+import {
+	type OsActions,
+	OsActionsContext,
+	OverviewContext,
+	useOsActions,
+	useOverview,
+} from './os-context.js';
+import { OsInstallGuide } from './OsInstallGuide.js';
 import { OsToasts } from './OsToasts.js';
 import { PaneView } from './PaneView.js';
 import { TOOL } from '../../shared/os-tools.js';
 import { openingOf } from './tools/opening.js';
 import { ROOT } from './tools/registry.js';
+import { openByRefActionOf } from './tools/session-tools.js';
 import { screenOfPane } from './tools/screens.js';
+import { onStart } from './started.js';
 import { useAutoVoice } from './use-auto-voice.js';
 import { useOsConfig } from './use-os-config.js';
 import { useRootChip } from './use-root-chip.js';
@@ -55,12 +67,23 @@ interface OsTabProps {
 
 export const OsTab = ({ screen, onHome }: OsTabProps) => {
 	const client = sharedClient();
+	const [isInstallShown, setIsInstallShown] = useState(() =>
+		shouldShowInstall({
+			isPhoneLink: isPhonePath(location.pathname),
+			isStandalone: isStandalone(),
+			isDismissed: readInstallDismissed(),
+		}),
+	);
 
 	useEffect(() => {
 		client.start();
 
 		return client.stop;
 	}, [client]);
+
+	if (isInstallShown) {
+		return <OsInstallGuide onDismiss={() => setIsInstallShown(false)} />;
+	}
 
 	return (
 		<OsClientContext.Provider value={client}>
@@ -100,7 +123,7 @@ const Brand = ({ onHome }: { onHome: () => void }) => (
 
 // Before the tab is ready it still has its way Home: an installed app has no back button.
 const BareShell = ({ onHome, children }: { onHome: () => void; children: ReactNode }) => (
-	<div className={`os ${IS_SMALL_PHONE ? 'os-phone' : ''}`}>
+	<div className={`os ${useIsSmall() ? 'os-phone' : ''}`}>
 		<header className="os-top">
 			<Brand onHome={onHome} />
 		</header>
@@ -121,7 +144,9 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 	const client = useOsClient();
 	const status = useStreamStatus();
 	const overview = useOverviewData();
-	const config = useOsConfig(client);
+	const { state: config, refresh: refreshKeys } = useOsConfig(client);
+	const isSmall = useIsSmall();
+	const read = config.status === 'ready' ? config.config : null;
 	const { toasts, toast } = useToasts();
 
 	const act = useCallback(
@@ -139,7 +164,20 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 		[client, toast],
 	);
 
-	const actions = useMemo<OsActions>(() => ({ act, toast, isPhone: IS_SMALL_PHONE }), [act, toast]);
+	const actions = useMemo<OsActions>(() => {
+		const missingKeys = read?.missing ?? [];
+
+		return {
+			act,
+			toast,
+			isSmall,
+			missingKeys,
+			canTalk: read !== null && canTalk(missingKeys),
+			canDictate: read !== null && canDictate(missingKeys),
+			refreshKeys,
+			isPhoneKey: read?.isPhone ?? false,
+		};
+	}, [act, toast, isSmall, read, refreshKeys]);
 
 	if (status === 'unauthorized') {
 		return (
@@ -149,14 +187,6 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 					prints.
 				</p>
 			</Card>
-		);
-	}
-
-	if (config.status === 'missing') {
-		return (
-			<BareShell onHome={onHome}>
-				<MissingKeysCard missing={config.keys} />
-			</BareShell>
 		);
 	}
 
@@ -202,6 +232,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const isCrewDown = crewStatus === 'reconnecting';
 	// A card opened beside would end a dictation and drop its words.
 	const isDictating = useDictation() !== null;
+	const { isSmall, canTalk, toast } = useOsActions();
 	const confirmRef = useRef<HTMLDivElement>(null);
 	const needs = useMemo(() => listNeeds(overview), [overview]);
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
@@ -257,6 +288,42 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 		hadPane.current = !roots.run(ROOT.sessions);
 	}, [main, connection, view, roots]);
 
+	// A session started from a card opens once crew lists it: a new one is made before it is listed. Only
+	// from where it was started: a developer who went elsewhere meanwhile stays there.
+	const mainNow = useRef(main);
+
+	mainNow.current = main;
+	const [started, setStarted] = useState<{ ref: string; from: string } | null>(null);
+	const isStartedListed = overview.sessions.some((each) => each.ref === started?.ref);
+
+	useEffect(
+		() =>
+			onStart((outcome) => {
+				if (outcome.kind === 'failed') {
+					toast(outcome.text, 'needs');
+				} else if (mainNow.current) {
+					setStarted({ ref: outcome.ref, from: mainNow.current.id });
+				}
+			}),
+		[toast],
+	);
+
+	// Asked again as the card reads itself anew: starting changes the list under it, and a click on what
+	// it showed before is refused.
+	useEffect(() => {
+		if (!started || !main) {
+			return;
+		}
+
+		if (main.id !== started.from) {
+			setStarted(null);
+		} else if (isStartedListed) {
+			workspace.runAction(main.id, main.resultId, openByRefActionOf(started.ref), {
+				ref: started.ref,
+			});
+		}
+	}, [started, main?.id, main?.resultId, isStartedListed, workspace]);
+
 	// Needs you sits beside what is open, and its button closes it again.
 	const toggleNeeds = () => {
 		if (side?.tool === TOOL.needsYou) {
@@ -268,11 +335,15 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 		}
 	};
 
-	// The address follows the big card, so a reload or a link lands on it.
+	// The address follows the big card, so a reload or a link lands on it. A phone's link does too: the
+	// saved app starts at its own address again, key and all.
 	useEffect(() => {
 		const path = screenPath(main ? screenOfPane(main) : null);
 
-		if (location.pathname.startsWith('/os') && location.pathname !== path) {
+		if (
+			(location.pathname.startsWith('/os') || isPhonePath(location.pathname)) &&
+			location.pathname !== path
+		) {
 			// The state stays: on a phone it holds the entry the phone's back pops.
 			history.replaceState(history.state, '', path);
 		}
@@ -301,10 +372,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	}, [workspace, target]);
 
 	// A phone's own back (Android's gesture, Safari's edge swipe) is Back.
-	const mainNow = useRef(main);
-
-	mainNow.current = main;
-	usePhoneHistory(IS_SMALL_PHONE && target ? 1 : 0, back, () =>
+	usePhoneHistory(isSmall && target ? 1 : 0, back, () =>
 		history.replaceState(
 			history.state,
 			'',
@@ -313,6 +381,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	);
 
 	const pendingLabel = view?.pendingLabel ?? null;
+	const isOnSettings = main?.tool === TOOL.settings;
 
 	// ⌘Z (Ctrl+Z) undoes a step, unless the developer is undoing their own typing or dictating (the
 	// step back would end the dictation); Esc cancels a confirmation, else closes the card beside.
@@ -353,7 +422,11 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	}, [pendingLabel]);
 
 	return (
-		<div className={`os ${IS_SMALL_PHONE ? 'os-phone' : ''}`} data-side={side?.tool ?? ''}>
+		<div
+			className={`os ${isSmall ? 'os-phone' : ''}`}
+			data-side={side?.tool ?? ''}
+			data-talk={canTalk ? 'on' : 'off'}
+		>
 			<header className="os-top">
 				{/* The phone's own back is Back (usePhoneHistory): its bar is the wordmark alone. */}
 				<Brand onHome={onHome} />
@@ -363,15 +436,16 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 					<button
 						type="button"
 						className="btn needs sm"
+						aria-label={`${countOf(needs.length, 'needs', 'need')} you`}
 						aria-pressed={side?.tool === TOOL.needsYou}
 						disabled={isDictating && side?.tool !== TOOL.needsYou}
 						onClick={toggleNeeds}
 					>
 						<span className="dot needs" />
-						{countOf(needs.length, 'needs', 'need')} you
+						{isSmall ? needs.length : `${countOf(needs.length, 'needs', 'need')} you`}
 					</button>
 				)}
-				{!IS_SMALL_PHONE && (
+				{!isSmall && (
 					<button
 						type="button"
 						className="btn ghost sm os-back"
@@ -382,6 +456,17 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 						← Back <span className="os-kbd">⌘Z</span>
 					</button>
 				)}
+				{/* On Settings it goes back to what was open, as it came. */}
+				<button
+					type="button"
+					className="os-gear"
+					aria-label="Settings"
+					aria-current={isOnSettings ? 'page' : undefined}
+					disabled={isDictating || (isOnSettings ? !target : !roots.has(ROOT.settings))}
+					onClick={() => (isOnSettings ? back() : roots.run(ROOT.settings))}
+				>
+					<GearIcon size={18} />
+				</button>
 			</header>
 			<ConnectionLine connection={connection} notice={notice} isSlow={isSlow} />
 			{blockedVoice ? (
@@ -398,9 +483,9 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 							<button
 								type="button"
 								className="btn ghost sm"
-								onClick={() => location.assign(KEYS_SETTINGS_PATH)}
+								onClick={() => roots.run(ROOT.voiceKeys)}
 							>
-								Open Settings → Keys
+								Open the voice keys
 							</button>
 						)}
 					</div>

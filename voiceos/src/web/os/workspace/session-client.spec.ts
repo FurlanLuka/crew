@@ -807,7 +807,7 @@ describe('SessionClient: a session the server refuses or ends', () => {
 
 	it('create answers 403 → refused with the sentence, asked once, no socket', async () => {
 		createReply = refusal(403, {
-			error: { code: 'KEYS_MISSING', message: 'The Voice OS tab needs a key.' },
+			error: { code: 'ORIGIN_NOT_ALLOWED', message: 'This address is not allowed.' },
 		});
 		const c = client();
 
@@ -816,7 +816,7 @@ describe('SessionClient: a session the server refuses or ends', () => {
 
 		expect(c.getSnapshot()).toMatchObject({
 			connection: 'refused',
-			notice: 'The Voice OS tab needs a key.',
+			notice: 'This address is not allowed.',
 		});
 		expect(sessionsCreated).toBe(1);
 		expect(FakeSocket.all).toHaveLength(0);
@@ -858,7 +858,7 @@ describe('SessionClient: a session the server refuses or ends', () => {
 
 	it('reset after a refusal that has lifted → a new session, the notice gone', async () => {
 		const created = createReply;
-		createReply = refusal(403, { error: { code: 'KEYS_MISSING', message: 'x' } });
+		createReply = refusal(403, { error: { code: 'ORIGIN_NOT_ALLOWED', message: 'x' } });
 		const c = client();
 		await c.start();
 

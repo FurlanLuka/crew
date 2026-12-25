@@ -31,6 +31,8 @@ import {
 	createTask,
 	taskVerb,
 } from './mutations.js';
+import { deactivateSession, renameSession } from './manage-mutations.js';
+import { sessionDetails } from './manage-tools.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { MODE_LABELS } from '../../../shared/modes.js';
 import { needsAction } from './list-tools.js';
@@ -83,6 +85,9 @@ export const toSessionPaneData = (session: ApiSession, overview: Overview): Sess
 			.length,
 	};
 };
+
+const canManage = (session: ApiSession): boolean =>
+	session.kind === 'main' || session.kind === 'chat';
 
 export const titleOf = (data: SessionPaneData): string => data.task?.title ?? data.session.label;
 
@@ -197,6 +202,25 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				]),
 			}),
 		needsAction(),
+		canManage(session) &&
+			action('details', "Show this session's details", sessionDetails.with({ ref }), {
+				placement: 'beside',
+				suggest: false,
+				hint: 'its name, its group and whether it is active: “session details”, “which group is it in”',
+			}),
+		canManage(session) &&
+			action('rename', 'Rename this session', renameSession.with({ ref, label }), {
+				params: { name: param.text('The new name') },
+				suggest: false,
+				hint: 'the session on screen: “rename it to billing”, “call this billing”',
+			}),
+		canManage(session) &&
+			session.isActive &&
+			action('deactivate', 'Deactivate this session', deactivateSession.with({ ref, label }), {
+				suggest: false,
+				confirm: `Deactivate ${label}? That stops Claude. The conversation is kept.`,
+				hint: ONLY_ASKED('deactivate it or turn it off'),
+			}),
 		cards &&
 			action('runs', 'Show the sub-agents', runsView.with({ ref }), {
 				placement: 'beside',

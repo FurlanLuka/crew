@@ -80,7 +80,7 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 	}, [draft]);
 
 	const slash = useSlashCommands({
-		state: ctx.state,
+		commands: session?.commands ?? [],
 		sessionRef: session ? ref : null,
 		text,
 		setText,

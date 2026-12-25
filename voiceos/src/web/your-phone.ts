@@ -35,6 +35,9 @@ export interface TailscaleStatus {
 	detail?: string;
 }
 
+// Where a tailnet's HTTPS is turned on.
+export const TAILSCALE_DNS = 'https://login.tailscale.com/admin/dns';
+
 export const VIA_LABELS: Record<PhoneVia, string> = {
 	tailscale: 'Tailscale, only your devices',
 	proxy: "crew's proxy, on this network",

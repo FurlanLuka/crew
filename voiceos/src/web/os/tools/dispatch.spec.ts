@@ -108,6 +108,21 @@ describe('toOsCall', () => {
 		});
 	});
 
+	it('/reload-plugins, /reload-skills and /debug → the API, with the session they were typed in', () => {
+		expect(toOsCall({ type: 'reload_session', ref, kind: 'plugins', force: true })).toEqual({
+			kind: 'api',
+			request: {
+				method: 'POST',
+				path: '/sessions/store-front%2Fmain%232/reload',
+				body: { kind: 'plugins', force: true },
+			},
+		});
+		expect(toOsCall({ type: 'save_debug_note', text: 'the card froze', ref })).toEqual({
+			kind: 'api',
+			request: { method: 'POST', path: '/debug-notes', body: { text: 'the card froze', ref } },
+		});
+	});
+
 	it('an Action no borrowed sheet sends → null', () => {
 		expect(toOsCall({ type: 'switch_view', view: { kind: 'active' } })).toBeNull();
 	});
