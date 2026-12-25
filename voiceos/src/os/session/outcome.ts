@@ -46,7 +46,9 @@ export type Outcome =
 
 export const done = (speech: string): Outcome => ({ status: 'done', speech });
 
-export const refused = (code: OutcomeCode, speech: string): Outcome => ({
+export type Refused = Extract<Outcome, { status: 'refused' }>;
+
+export const refused = (code: OutcomeCode, speech: string): Refused => ({
 	status: 'refused',
 	code,
 	speech,
@@ -157,8 +159,12 @@ export const SPOKEN = {
 	voiceTooOften: 'Voice was turned on too many times in a row. Try again in a moment.',
 	dictationCancelled: 'Cancelled.',
 	notSent: "That wasn't sent: the screen changed.",
+	/** Still on screen, but something opened on it since: an ask the words would have answered */
+	notTaken: "That wasn't sent: it waits on an answer first.",
 	/** After why a message did not go: its words are in the pane's box, for a click or another try */
 	keptInBox: (reason: string) => `${reason} Your words are in the box.`,
+	/** The same, its pane no longer on screen */
+	keptAside: (reason: string) => `${reason} Your words are kept in the box they were for.`,
 	dictationEnded: 'Dictation ended: the pane it was for changed.',
 	/** A long utterance that matched no request: how to write it down instead, when a field takes dictation */
 	longMessage: (startWord: string | null) =>
@@ -166,7 +172,7 @@ export const SPOKEN = {
 			? `That sounded like a message, not a request. To write it down, say "${startWord}" first.`
 			: 'That sounded like a message, not a request I can run.',
 	/** A short yes or no right after another pane's news asked something */
-	replyElsewhere: 'Was that your answer to the news just now? Say yes and I will open it.',
+	replyElsewhere: 'Was that your answer to the news just now? Say yes to open it, or no to send it here.',
 	offerDeclined: 'Okay. What would you like instead?',
 	anotherPending: (question: string) => `Another confirmation is waiting: ${question}`,
 	nothingChanged: 'Okay, nothing changed.',

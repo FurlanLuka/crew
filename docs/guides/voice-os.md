@@ -101,12 +101,16 @@ you mean" only when it hesitates between two of its own requests.
   the order you said them. Use a dictation for a long one.
 - **It keeps sending in a hidden browser tab.** While voice is on, the session in the big card hears
   you even when you look at something else. Turn voice off when you don't want that.
-- **Not while it waits on you.** With a permission, a plan or a question open, or a session you
-  haven't activated, nothing is sent this way: answer it, or use a dictation.
-- **Words that couldn't go stay.** If the session refuses them, they are in its box to send again,
-  and the tab says why.
-- **A short "yes" right after news from another session** is not sent to the one on screen: the tab
-  asks whether to open the other one.
+- **Not while it waits on you.** With a permission, a plan or a question open, nothing is sent this
+  way: answer it first. A session you haven't activated takes a dictation only, and sending that
+  activates it.
+- **Words that couldn't go stay.** If the session doesn't take them, or the tab couldn't work out what
+  they were, they are in its box to send again, and the tab says why.
+- **A short "yes" or "no" within a minute of another session asking something** is not sent to the
+  one on screen: the tab asks whether you meant the other one. "Yes" opens it, "no" sends your words
+  here.
+- **Undo skips messages.** "Undo that" takes back the last change to the screen; a message sent stays
+  sent.
 
 The voice watches the session with you. It knows its state, a task's summary, the last thing you told
 it and the lines it said aloud lately, so "what is it doing?" and "what did it say?" are answered on

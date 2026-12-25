@@ -352,7 +352,7 @@ describe('dictation by its start word', () => {
 	const isQueued = (text: string) =>
 		sessionOf(SIGNALS).queue.some((queued) => queued.text === text);
 
-	it('plain sentences → each sent to the session as said, no box, nothing said back', async () => {
+	it('plain sentences → each sent to the session as said, no box', async () => {
 		const { context, page, sessionId } = await openListening();
 
 		await h.os.speak('Check the retry budget.');
@@ -495,7 +495,7 @@ describe('dictation on a phone', () => {
 			sessionOf(SIGNALS).queue.some((queued) => queued.text === 'ship the fix'),
 		);
 		await waitForValue(page, '');
-		expect(await boxOf(page).getAttribute('placeholder')).toBe('Just talk, or say “dictation”');
+		expect(await boxOf(page).getAttribute('placeholder')).toBe('Talk to send, or say “dictation”');
 		await context.close();
 	});
 

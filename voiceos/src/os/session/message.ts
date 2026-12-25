@@ -5,7 +5,7 @@ import { centreOf, stillOffers } from '../rules/workspace-rules.js';
 import type { SessionCommand } from './command.js';
 import type { SessionCore } from './core.js';
 import { execute } from './execute.js';
-import { codeOf, DELIVERED, type Outcome, refused, SPOKEN } from './outcome.js';
+import { codeOf, DELIVERED, type Outcome, type Refused, refused, SPOKEN } from './outcome.js';
 
 const log = createLogger('os');
 
@@ -17,11 +17,16 @@ export const message = async (
 	core: SessionCore,
 	{ action, paneId, text, turnId }: Extract<SessionCommand, { type: 'message' }>,
 ): Promise<Outcome> => {
-	const keep = (outcome: Extract<Outcome, { status: 'refused' }>): Outcome => {
+	const pane = centreOf(core.workspace).find((p) => p.id === paneId);
+	// Kept even when it is unsure whether they went: what is said then says so, and nothing sends twice
+	const keep = (outcome: Refused): Outcome => {
 		log.info('message not sent: kept in its box', { turnId, paneId, code: codeOf(outcome) });
-		core.emit({ type: 'unsent', args: action.args, text });
+		core.keepWords(action.args, text);
 
-		return { ...outcome, speech: SPOKEN.keptInBox(outcome.speech) };
+		return {
+			...outcome,
+			speech: pane ? SPOKEN.keptInBox(outcome.speech) : SPOKEN.keptAside(outcome.speech),
+		};
 	};
 	const { pending } = core.workspace;
 
@@ -34,7 +39,6 @@ export const message = async (
 		);
 	}
 
-	const pane = centreOf(core.workspace).find((p) => p.id === paneId);
 	const offered =
 		pane && stillOffers(pane, action)
 			? pane.result.actions.find((each) => each.id === action.id)
@@ -42,7 +46,7 @@ export const message = async (
 	const field = offered && directParamOf(offered);
 
 	if (!pane || !offered || !field) {
-		return keep(refused('STALE_ACTION', SPOKEN.notSent));
+		return keep(refused('STALE_ACTION', pane ? SPOKEN.notTaken : SPOKEN.notSent));
 	}
 
 	// The pane's result as it is now: the message before this one reloaded it
@@ -53,6 +57,7 @@ export const message = async (
 		args: { ...offered.args, [field]: text },
 		turnId,
 		source: 'transcript',
+		isStepless: true,
 	});
 
 	if (outcome.status === 'refused') {

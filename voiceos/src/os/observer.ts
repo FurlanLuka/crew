@@ -18,7 +18,7 @@ import {
 	SPOKEN,
 	SUPERSEDED,
 } from './session/outcome.js';
-import type { WorkspaceSession } from './session/session.js';
+import type { MessagePane, WorkspaceSession } from './session/session.js';
 import { type ChosenRun, TurnDecider } from './turn-decider.js';
 import { verdictOf } from './voice/early-turn.js';
 import { WordOrder, type WordSlot } from './word-order.js';
@@ -54,8 +54,8 @@ export interface KeptDecision extends ChosenRun {
 /**
  * How a turn decides. An early turn decides on words that may still change: it leaves no question behind,
  * acts only when its decision is safe to act on now, and otherwise keeps it. A kept one runs that decision
- * now that the final words matched. A late one is for words newer ones overtook before they had a turn: only a
- * message is still worth running.
+ * now that the final words matched. A late one is for words said before something that is on screen by now: a
+ * dictation opened since does not take them.
  */
 type TurnMode =
 	| { kind: 'final' }
@@ -72,6 +72,7 @@ interface TurnContext {
 	mode: TurnMode;
 	/** Its place among the utterances; early turns and a model's own requests have none */
 	slot: WordSlot | null;
+	isTyped?: boolean;
 }
 
 interface SayParams {
@@ -82,6 +83,8 @@ interface SayParams {
 	pauses?: number[];
 	/** Reserved when the words were heard; left out, the turn takes the next one */
 	slot?: WordSlot | undefined;
+	/** A model's request made of typed words, not of heard ones */
+	isTyped?: boolean;
 }
 
 interface Attempt {
@@ -94,8 +97,8 @@ const attemptOf = (outcome: Outcome, call = ''): Attempt => ({ outcome, call, re
 
 const FINAL: TurnMode = { kind: 'final' };
 
-/** Decided on words no turn of their own is running for: standing questions are left alone */
-const isPassing = ({ kind }: TurnMode): boolean => kind === 'early' || kind === 'late';
+/** Deciding failed, so whether the words were a request or a message is not known */
+const UNDECIDED = new Set<string | null>(['JEV_FAILED', 'KEY_REFUSED', 'TURN_FAILED']);
 
 /**
  * Turns a request into one workspace operation. Owns the turn state: which turn is the latest, how many are
@@ -106,7 +109,7 @@ export class Observer {
 	private readonly decider: TurnDecider;
 	private readonly options: ObserverOptions;
 	private readonly clock: Clock;
-	/** The latest turn started; an older turn that has not dispatched yet is superseded */
+	/** The latest turn started; an older one that has not dispatched yet is superseded, messages aside */
 	private turnSeq = 0;
 	/** Turns between "heard" and "answered", Jev and Haiku included */
 	private inFlight = 0;
@@ -145,7 +148,7 @@ export class Observer {
 	}
 
 	/** One request, heard or typed. */
-	say({ text, source, turnId, pauses = [], slot }: SayParams): Promise<TurnOutcome> {
+	say({ text, source, turnId, pauses = [], slot, isTyped }: SayParams): Promise<TurnOutcome> {
 		return this.start({
 			text,
 			source,
@@ -153,10 +156,11 @@ export class Observer {
 			pauses,
 			mode: FINAL,
 			slot: slot ?? (source === 'transcript' ? this.order.reserve() : null),
+			...(isTyped ? { isTyped } : {}),
 		});
 	}
 
-	/** Words newer ones overtook before their own turn began: sent if they are a message, else dropped. */
+	/** Words whose own turn begins only now, after newer ones or a click. */
 	sayLate(text: string, turnId: string, slot: WordSlot): Promise<TurnOutcome> {
 		return this.start({
 			text,
@@ -218,12 +222,17 @@ export class Observer {
 	}
 
 	private async start(turn: TurnContext): Promise<TurnOutcome> {
-		// Late words never take over from the newer ones
-		const myTurn = turn.mode.kind === 'late' ? -1 : ++this.turnSeq;
-
 		this.inFlight += 1;
 
 		try {
+			// Where words can be messages, what was said first is done first: it may open the pane the next
+			// words are for, and each is decided on the screen it was left with
+			if (turn.slot && this.session.messagePane) {
+				await turn.slot.before;
+			}
+
+			const myTurn = ++this.turnSeq;
+
 			return await this.run(turn, () => this.turnSeq === myTurn);
 		} finally {
 			this.inFlight -= 1;
@@ -241,9 +250,14 @@ export class Observer {
 		}
 
 		log.info('turn started', { turnId, source, mode: mode.kind });
-		const { outcome, call, readsPanes } = await this.attempt(turn, isLatest).catch(
-			(error: unknown) => attemptOf(this.failureOf(error, turnId)),
+		const spokenTo = isHeard && mode.kind !== 'early' ? this.session.messagePane : null;
+		const attempt = await this.attempt(turn, isLatest).catch((error: unknown) =>
+			attemptOf(this.failureOf(error, turnId)),
 		);
+		const { call, readsPanes } = attempt;
+		const outcome = spokenTo
+			? this.keptIfUndecided(attempt.outcome, spokenTo, text)
+			: attempt.outcome;
 
 		// Dictated words are not a request either: later turns must not read them as one
 		if (!isUnspoken(outcome)) {
@@ -268,6 +282,17 @@ export class Observer {
 		});
 
 		return { ...outcome, turnId, call, readsPanes };
+	}
+
+	/** Nobody knows if they were a message: they are not lost, whichever they were. */
+	private keptIfUndecided(outcome: Outcome, { args }: MessagePane, text: string): Outcome {
+		if (outcome.status !== 'refused' || !UNDECIDED.has(outcome.code)) {
+			return outcome;
+		}
+
+		this.session.keepWords(args, text);
+
+		return { ...outcome, speech: SPOKEN.keptInBox(outcome.speech) };
 	}
 
 	private failureOf(error: unknown, turnId: string): Outcome {
@@ -300,14 +325,14 @@ export class Observer {
 
 		if (mode.kind === 'kept') {
 			// A message knows whom it is for: the session refuses it when that pane is gone
-			if (mode.decision.isMessage || mode.decision.steps === this.session.steps) {
+			if (mode.decision.message || mode.decision.steps === this.session.steps) {
 				return this.dispatch(mode.decision, turn, isLatest);
 			}
 
 			log.info('kept decision is stale: deciding again', { turnId });
 		}
 
-		const taken = await this.dictate(turn);
+		const taken = mode.kind === 'late' ? null : await this.dictate(turn);
 
 		if (taken) {
 			return attemptOf(taken);
@@ -318,15 +343,16 @@ export class Observer {
 			source,
 			turnId,
 			isLatest,
-			basis: isPassing(mode) ? 'early' : 'request',
+			basis: mode.kind === 'early' ? 'early' : 'request',
+			...(turn.isTyped ? { isTyped: true } : {}),
 		});
 
 		if (decided.kind === 'outcome') {
 			// Unsupported, refused or a failure: the final words decide again, and only they answer
-			return attemptOf(isPassing(mode) ? SUPERSEDED : decided.outcome, decided.call);
+			return attemptOf(mode.kind === 'early' ? SUPERSEDED : decided.outcome, decided.call);
 		}
 
-		const isOvertaken = !isLatest() && !decided.isMessage;
+		const isOvertaken = !isLatest() && !decided.message;
 
 		if (isOvertaken || (mode.kind === 'early' && this.keepsForLater(decided, turnId))) {
 			return attemptOf(SUPERSEDED, decided.call);
@@ -436,18 +462,17 @@ export class Observer {
 	): Promise<Attempt> {
 		const { candidate, args, call, dictated } = run;
 
-		// Where words are messages, what was said first goes first: a request said after one could take its
-		// pane away. Never waited for inside the session's own queue, which the earlier turn needs
-		if (turn.slot && this.session.messagePaneId) {
-			await turn.slot.before;
-		}
-
-		if (run.isMessage && candidate.kind === 'action' && candidate.paneId) {
-			const { action, paneId } = candidate;
-			const { text, turnId } = turn;
+		if (run.message) {
+			const { target, text } = run.message;
 
 			return {
-				outcome: await this.session.perform({ type: 'message', action, paneId, text, turnId }),
+				outcome: await this.session.perform({
+					type: 'message',
+					action: target.action,
+					paneId: target.paneId,
+					text,
+					turnId: turn.turnId,
+				}),
 				call,
 				readsPanes: false,
 			};

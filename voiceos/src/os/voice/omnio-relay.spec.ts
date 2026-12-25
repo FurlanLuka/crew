@@ -1269,6 +1269,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 				await tick();
 			},
 			sent: () => browser.calls.filter((c) => c.tool === 'send-words').map((c) => c.args.text),
+			unsent: () => browser.sent.filter((m) => m.type === 'unsent'),
 			audio: () => browser.sent.filter((m) => m.type === 'voice_audio').length,
 			events: () => omnio.sent.filter((m) => m.type === 'event').map((m) => String(m.content)),
 			play: (index: number) =>
@@ -1332,6 +1333,62 @@ describe('OmnioRelay: words for the session on screen', () => {
 		expect(sent()).toEqual(['Fix the cart totals.', 'And run the tests.']);
 	});
 
+	it.each<[string, (s: Awaited<ReturnType<typeof talking>>) => unknown]>([
+		['a click that left the session on screen', (s) => s.relay.clicked('x', { done: true, speech: '' })],
+		['voice turned off', (s) => s.relay.stop('test')],
+	])('words still waiting for their early turn, then %s → sent once', async (_name, happens) => {
+		const gate = deferred<void>();
+		const s = await talking(gate.promise);
+		s.hear('Fix the cart totals.');
+		await s.settle();
+		await s.said('Fix the cart totals.');
+
+		happens(s);
+		gate.resolve();
+		await tick(5);
+
+		expect(s.sent()).toEqual(['Fix the cart totals.']);
+	});
+
+	it('the same, and the click opened another card → not sent there: the words come back', async () => {
+		const gate = deferred<void>();
+		const { hear, settle, said, session, relay, sent, unsent, events } = await talking(gate.promise);
+		hear('Fix the cart totals.');
+		await settle();
+		await said('Fix the cart totals.');
+
+		await session.perform({
+			type: 'execute',
+			action: overview,
+			paneId: null,
+			resultId: null,
+			args: {},
+			turnId: null,
+			source: 'click',
+		});
+		relay.clicked('Overview', { done: true, speech: '' });
+		gate.resolve();
+		await tick(5);
+
+		expect(sent()).toEqual([]);
+		expect(unsent()).toMatchObject([{ text: 'Fix the cart totals.' }]);
+		expect(events().some((each) => each.includes('kept in the box'))).toBe(true);
+	});
+
+	it('the first of two delivered once the second is heard → the second’s answer is not muted', async () => {
+		const gate = deferred<void>();
+		const { said, sent, audio, play } = await talking(gate.promise);
+		await said('Fix the cart totals.');
+		await said('give me the overview');
+
+		gate.resolve();
+		await tick(5);
+		play(9);
+
+		expect(sent()).toEqual(['Fix the cart totals.']);
+		expect(audio()).toBe(1);
+	});
+
 	it('after a delivery → new words lift the silence, and news is heard', async () => {
 		const { relay, said, hear, audio, play } = await talking();
 		await said('Fix the cart totals.');
@@ -1364,5 +1421,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 		const states = omnio.sent.filter((m) => m.type === 'state');
 
 		expect(String(states.at(-1)?.content)).toContain('It said: done');
+		expect(JSON.stringify(resultOf({ omnio }, 'c0'))).toContain('It said: done');
+		expect(String(omnio.creates[0]?.body.instructions)).toContain('DELIVERED');
 	});
 });

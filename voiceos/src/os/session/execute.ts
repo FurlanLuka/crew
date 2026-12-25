@@ -47,9 +47,11 @@ export interface ExecuteParams {
 	/** The person already said yes to exactly this */
 	isConfirmed?: boolean;
 	dictated?: string | undefined;
+	/** Leaves no step behind: said all day long, messages would bury what undo is for */
+	isStepless?: boolean;
 }
 
-type RunParams = Pick<ExecuteParams, 'action' | 'paneId' | 'args' | 'turnId'>;
+type RunParams = Pick<ExecuteParams, 'action' | 'paneId' | 'args' | 'turnId' | 'isStepless'>;
 
 /**
  * A dictated field whose words are still to come opens for them, and its send word runs the action. Null when
@@ -145,18 +147,21 @@ const finishMutation = async (
 		turnId,
 		result,
 		before,
+		isStepless,
 	}: Omit<RunParams, 'args'> & { result: MutationDone; before: WorkspaceState },
 ): Promise<Outcome> => {
 	if (paneId) {
 		core.workspace = setPaneErrors(core.workspace, paneId, null);
 	}
 
-	core.record({
-		state: before,
-		undo: result.undo ?? null,
-		irreversible: !result.undo,
-		label: action.label,
-	});
+	if (!isStepless) {
+		core.record({
+			state: before,
+			undo: result.undo ?? null,
+			irreversible: !result.undo,
+			label: action.label,
+		});
+	}
 
 	const replaced = paneId ? await openInPlace(core, { open: result.open, paneId, turnId }) : null;
 	const others = centreOf(core.workspace)
@@ -184,7 +189,7 @@ const finishMutation = async (
 
 const runMutation = async (
 	core: SessionCore,
-	{ action, paneId, args, turnId }: RunParams,
+	{ action, paneId, args, turnId, isStepless }: RunParams,
 ): Promise<Outcome> => {
 	const before = core.workspace;
 	const out = await core.loader.runTool({
@@ -198,7 +203,14 @@ const runMutation = async (
 
 	switch (verdict.kind) {
 		case 'done':
-			return finishMutation(core, { action, paneId, turnId, result: verdict.result, before });
+			return finishMutation(core, {
+				action,
+				paneId,
+				turnId,
+				result: verdict.result,
+				before,
+				isStepless,
+			});
 		// The write may still land: never claim it failed, never retry, show what is true now
 		case 'uncertain':
 			await refreshPanes(core, { paneIds: sourceIds, turnId, recovery: true });
@@ -232,7 +244,8 @@ const runMutation = async (
 
 /** Anything with `confirm` waits for a yes, whatever its source. */
 export const execute = async (core: SessionCore, params: ExecuteParams): Promise<Outcome> => {
-	const { action, paneId, resultId, args, turnId, source, isConfirmed = false } = params;
+	const { action, paneId, resultId, args, turnId, source, isStepless } = params;
+	const { isConfirmed = false } = params;
 	const started = startDictation(core, params);
 
 	if (started) {
@@ -295,7 +308,7 @@ export const execute = async (core: SessionCore, params: ExecuteParams): Promise
 	}
 
 	const run = kind === 'view' ? openView : runMutation;
-	const outcome = await run(core, { action, paneId, args, turnId });
+	const outcome = await run(core, { action, paneId, args, turnId, isStepless });
 
 	log.info('action executed', {
 		turnId,

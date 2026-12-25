@@ -5,7 +5,7 @@
 //
 // A dictation's words are the developer's message, and so are words said straight to a session: a turn
 // that touched either keeps only their length.
-import { SEND_ACTION } from './composer.js';
+import { SEND_ACTION, SEND_TOOL } from './composer.js';
 import type { TurnCaption } from './workspace/session-client.js';
 
 export interface TurnScreen {
@@ -111,11 +111,14 @@ const outcomeOf = (draft: TurnDraft, pick: string | null, code: string | null): 
 	return draft.via === 'click' ? 'clicked' : 'nothing';
 };
 
-const SEND_TOOL = 'send-words';
-
-// Its words were for a session, whether they went or not.
+// Its words were for a session, whether they went or not. Heard and never settled (still on their way,
+// or nothing could read them), they may have been.
 const isMessage = (draft: TurnDraft, pick: string | null): boolean =>
-	draft.tools.includes(SEND_TOOL) || pick?.endsWith(`.${SEND_ACTION}`) === true;
+	draft.tools.includes(SEND_TOOL) ||
+	pick?.endsWith(`.${SEND_ACTION}`) === true ||
+	(!pick &&
+		!draft.tools.length &&
+		(draft.via === 'transcript' || draft.via === 'model_request'));
 
 export const toTurnRecord = (draft: TurnDraft): TurnRecord => {
 	const { pick, confidence, code } = parseCall(draft.call);
@@ -181,7 +184,13 @@ export const foldTurn = (
 
 		return draft.hasSpoken
 			? { state: foldScreen(state, screen), done: [] }
-			: closed(state, [toTurnRecord({ ...draft, isDictating: screen.isDictating })]);
+			: closed(state, [
+					toTurnRecord({
+						...draft,
+						call: turn.call || draft.call,
+						isDictating: screen.isDictating,
+					}),
+				]);
 	}
 
 	if (turn.phase === 'listening') {

@@ -29,7 +29,7 @@ describe('placeholderOf', () => {
 			false,
 			true,
 			true,
-			'Just talk to store-front/main · say “dictation” to write it first',
+			'What you say goes to store-front/main · say “dictation” to write it first',
 		],
 		[
 			'desktop, no mic to tap → no mic hint, voice or not',
@@ -40,7 +40,7 @@ describe('placeholderOf', () => {
 			'Message store-front/main · Enter sends',
 		],
 		['phone → the short one', true, false, true, false, 'Message, or tap the mic'],
-		['phone, voice on → the same, short', true, false, true, true, 'Just talk, or say “dictation”'],
+		['phone, voice on → the same, short', true, false, true, true, 'Talk to send, or say “dictation”'],
 		['phone, no mic to tap → Message', true, false, false, true, 'Message'],
 		[
 			'dictating → where the words go',
@@ -143,9 +143,9 @@ describe('noteSent', () => {
 		const heard: string[] = [];
 		const stop = onSent((ref) => heard.push(ref));
 
-		noteSent('store-front/main');
+		noteSent('store-front/main', 'run the tests');
 		stop();
-		noteSent('signals/wrk1');
+		noteSent('signals/wrk1', 'run the tests');
 		expect(heard).toEqual(['store-front/main']);
 	});
 });

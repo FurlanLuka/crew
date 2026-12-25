@@ -8,6 +8,8 @@ import { canActivate } from './look.js';
 // The session pane's send action: its text, said to the session or dictated, is the message
 // (session-tools.tsx).
 export const SEND_ACTION = 'send';
+// The mutation it runs.
+export const SEND_TOOL = 'send-words';
 
 // Said alone or leading, it opens the dictation.
 export const DICTATION_WORD = 'dictation';
@@ -46,7 +48,7 @@ export const placeholderOf = ({
 
 	if (isPhone) {
 		if (isHeard) {
-			return isDirect ? 'Just talk, or say “dictation”' : 'Say “dictation”, then “send”';
+			return isDirect ? 'Talk to send, or say “dictation”' : 'Say “dictation”, then “send”';
 		}
 
 		return canDictate ? 'Message, or tap the mic' : 'Message';
@@ -54,7 +56,7 @@ export const placeholderOf = ({
 
 	if (isHeard) {
 		return isDirect
-			? `Just talk to ${title} · say “dictation” to write it first`
+			? `What you say goes to ${title} · say “dictation” to write it first`
 			: 'Say “dictation” to start a message · “send” to send';
 	}
 
@@ -84,13 +86,13 @@ export const takenAfter = (lastTaken: string, hearing: string): string => {
 // A message the send action got the session to take, by the session's ref: the dictation's own
 // outcome, so a box whose dictation ended knows its words went whatever the stream then shows (an
 // aside, words merged into a queued message). Told by the action, heard by every box on the tab.
-type SentListener = (ref: string) => void;
+type SentListener = (ref: string, words: string) => void;
 
 const sentListeners = new Set<SentListener>();
 
-export const noteSent = (ref: string): void => {
+export const noteSent = (ref: string, words: string): void => {
 	for (const listener of sentListeners) {
-		listener(ref);
+		listener(ref, words);
 	}
 };
 

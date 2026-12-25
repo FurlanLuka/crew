@@ -1,13 +1,14 @@
 import { createLogger } from '../../log.js';
 import type {
 	ActionSpec,
+	Args,
 	Manifest,
 	ServerMessage,
 	WorkspaceView,
 } from '../../shared/os-protocol.js';
 import type { Clock } from '../clock.js';
-import { type HistoryEntry, pruneToTools } from '../rules/history.js';
 import { directPaneOf } from '../rules/direct.js';
+import { type HistoryEntry, pruneToTools } from '../rules/history.js';
 import type { WorkspaceState } from '../rules/state.js';
 import {
 	observedScreenOf,
@@ -36,6 +37,12 @@ const QUIET_DONE = done('');
 
 /** The offer's label ends with the news in brackets: "(just announced: store-front asks: push it?)" */
 const NEWS_ASKS = /\basks: |\?\)$/;
+
+export interface MessagePane {
+	paneId: string;
+	/** Its action's own args: how the page knows whose box it is */
+	args: Args;
+}
 
 interface PerformOptions {
 	/** Checked when the command's turn in the queue comes: true means a newer turn took over, so it never runs */
@@ -169,8 +176,15 @@ export class WorkspaceSession {
 	}
 
 	/** The pane on screen that takes what is said that is no other request; null when none does. */
-	get messagePaneId(): string | null {
-		return directPaneOf(this.core.workspace)?.pane.id ?? null;
+	get messagePane(): MessagePane | null {
+		const found = directPaneOf(this.core.workspace);
+
+		return found && { paneId: found.pane.id, args: found.action.args };
+	}
+
+	/** Words said to that pane that did not go: the page keeps them in its box. */
+	keepWords(args: Args, text: string): void {
+		this.core.keepWords(args, text);
 	}
 
 	/** The latest news' "open it" while it is fresh, asked something, and is not about what is on screen. */
@@ -300,6 +314,7 @@ export class WorkspaceSession {
 		}
 
 		core.emit({ type: 'welcome', sessionId: this.id });
+		core.flushUnsent();
 		core.push(null);
 		await rerunAll(core, null);
 	}

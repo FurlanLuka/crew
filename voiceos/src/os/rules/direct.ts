@@ -86,6 +86,7 @@ export const isDirectWords = ({
 const plainOf = (text: string): string =>
 	text
 		.toLowerCase()
+		.replace(/’/g, "'")
 		.replace(/[^\p{L}\p{N}']+/gu, ' ')
 		.trim();
 
@@ -103,29 +104,15 @@ const OPENER =
 /** Asks to write a message and says none of it: the box opens instead of these words being sent. */
 export const isMessageOpener = (text: string): boolean => OPENER.test(plainOf(text));
 
-const REPLY_WORDS = new Set([
-	'yes',
-	'yeah',
-	'yep',
-	'yup',
-	'no',
-	'nope',
-	'sure',
-	'ok',
-	'okay',
-	'do',
-	"don't",
-	'go',
-	'push',
-	'wait',
-	'approve',
-	'approved',
-]);
+const REPLY =
+	/^(?:yes|yeah|yep|yup|no|nope|sure|ok|okay|approved?|wait|don't|go ahead|go for it|do it|push it)\b/;
 const MAX_REPLY_WORDS = 6;
 
-/** A short yes or no: right after news that asks something, it answers the news. */
+/** A short yes or no, a sound before it aside: right after news that asks something, it answers the news. */
 export const isShortReply = (text: string): boolean => {
 	const words = plainOf(text).split(' ');
+	const start = words.findIndex((word) => !SOUNDS.has(word));
+	const said = start < 0 ? [] : words.slice(start);
 
-	return words.length <= MAX_REPLY_WORDS && REPLY_WORDS.has(words[0] ?? '');
+	return said.length <= MAX_REPLY_WORDS && REPLY.test(said.join(' '));
 };

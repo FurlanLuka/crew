@@ -1,5 +1,6 @@
 import type {
 	ActionSpec,
+	Args,
 	Manifest,
 	ServerMessage,
 	ToolKind,
@@ -17,6 +18,8 @@ import { PaneLoader, TurnDeadlines } from './pane-loader.js';
 
 /** One counter for every kind of id, so the order things are made in is visible in the ids. */
 export type IdPrefix = 'p' | 'g' | 'r' | 't' | 'n' | 'c';
+
+type UnsentMessage = Extract<ServerMessage, { type: 'unsent' }>;
 
 interface SessionCoreOptions {
 	link?: BrowserLink;
@@ -47,6 +50,8 @@ export class SessionCore {
 	heldSend: { pendingId: string; dictation: Dictation } | null = null;
 	send: ((message: ServerMessage) => void) | null = null;
 	readonly stateListeners = new Set<() => void>();
+	/** Words that did not go, said while no browser was there to keep them: handed over once one is */
+	private unsent: UnsentMessage[] = [];
 	private counter = 0;
 
 	constructor({ link, clock, onOfferExpired }: SessionCoreOptions) {
@@ -90,6 +95,22 @@ export class SessionCore {
 
 	emit(message: ServerMessage): void {
 		this.send?.(message);
+	}
+
+	/** Hands words that did not go to the page, which keeps them in the box of the pane they were for. */
+	keepWords(args: Args, text: string): void {
+		this.unsent.push({ type: 'unsent', args, text });
+		this.flushUnsent();
+	}
+
+	flushUnsent(): void {
+		if (!this.send) {
+			return;
+		}
+
+		for (const message of this.unsent.splice(0)) {
+			this.emit(message);
+		}
 	}
 
 	toast(text: string, isUndoable = false): void {

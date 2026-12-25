@@ -64,7 +64,7 @@ export type Screen = {
 	pendingConfirmation: string | null;
 };
 
-/** The compact screen Jev, Haiku and Omnio read to resolve "this", "her", "the second one". */
+/** The compact screen Jev and Haiku read to resolve "this", "her", "the second one". */
 export const screenOf = (state: WorkspaceState): Screen => ({
 	centre: centreOf(state).map((p) => ({
 		pane: p.result.title,

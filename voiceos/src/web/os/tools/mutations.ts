@@ -17,7 +17,7 @@ import {
 	taskRequest,
 	toolRunRequest,
 } from '../adapt.js';
-import { noteSent } from '../composer.js';
+import { noteSent, SEND_TOOL } from '../composer.js';
 import { toTaskTitle } from '../task-filters.js';
 import { defineMutation } from './kit.js';
 import { TOOL } from '../../../shared/os-tools.js';
@@ -38,13 +38,13 @@ export const outcomeOf = (
 		: { status: 'conflict', speech: describeRefusal(result.code, result.message) };
 
 export const sendWords = defineMutation({
-	name: 'send-words',
+	name: SEND_TOOL,
 	fields: z.object({ ref, label: z.string(), text: z.string().min(1) }),
 	run: async ({ fields, api }) => {
 		const result = await run(api, sendRequest(fields.ref, fields.text));
 
 		if (result.ok) {
-			noteSent(fields.ref);
+			noteSent(fields.ref, fields.text);
 		}
 
 		return outcomeOf(

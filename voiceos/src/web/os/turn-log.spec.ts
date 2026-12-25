@@ -187,18 +187,21 @@ describe('the turn log', () => {
 		});
 	});
 
-	it.each([
-		['sent', { tool: 'send-words' }],
-		['refused before it ran', { turn: { phase: 'speaking' as const, reply: 'Not sent.' } }],
-	])('words said straight to a session, %s → their length only', (_name, step) => {
+	it.each<[string, Step[]]>([
+		[
+			'sent',
+			[{ tool: 'send-words' }, { turn: { phase: 'idle', call: 'p1.send 0.97 · jev 140ms' } }],
+		],
+		['refused', [{ turn: { phase: 'idle', call: 'p1.send 0.97 · jev 140ms' } }]],
+		['still on their way when the turn goes quiet', [{ quiet: 60_000 }]],
+		['never understood', [{ turn: { phase: 'speaking', reply: 'Try again.' } }, { quiet: 60_000 }]],
+	])('words said to a session, %s → their length only', (_name, steps) => {
 		const [record] = run([
 			{ turn: { phase: 'thinking', heard: 'the cart totals are wrong' } },
-			step,
-			{ turn: { phase: 'thinking', heard: '', call: 'p1.send 0.97 · jev 140ms' } },
-			{ quiet: 60_000 },
+			...steps,
 		]);
 
-		expect(record).toMatchObject({ heardLength: 25, pick: 'p1.send' });
+		expect(record).toMatchObject({ heardLength: 25 });
 		expect(record).not.toHaveProperty('heard');
 	});
 

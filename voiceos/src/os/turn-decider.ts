@@ -83,6 +83,8 @@ interface Offer {
 	label: string;
 	text: string;
 	source: TurnSource;
+	/** Asked whether the words were for something else: a no sends them here */
+	otherwise?: DirectTarget;
 }
 
 interface Asked {
@@ -98,7 +100,7 @@ interface HeldWords {
 	words: string;
 }
 
-/** `early`: words still being heard, so nothing standing is consumed and no question is left behind */
+/** `early`: words still being heard, which the final ones decide again, so nothing standing is consumed and no question is left behind */
 export type Basis = 'request' | 'early' | { forced: string };
 
 export interface DecideRequest {
@@ -107,6 +109,8 @@ export interface DecideRequest {
 	turnId: string;
 	isLatest: () => boolean;
 	basis: Basis;
+	/** A model's request made of typed words: none heard are coming that say it better */
+	isTyped?: boolean;
 }
 
 export interface ChosenRun {
@@ -117,8 +121,8 @@ export interface ChosenRun {
 	/** Words said with a request that opens a dictation */
 	dictated?: string;
 	confidence: number;
-	/** The words are for the pane this action belongs to: they are sent whole, and never lost to newer ones */
-	isMessage?: true;
+	/** Words for a pane on screen instead of a request: sent whole, and never lost to newer ones */
+	message?: { target: DirectTarget; text: string };
 }
 
 export type Decided =
@@ -187,9 +191,13 @@ export class TurnDecider {
 		};
 		const plain = candidatesOf(base);
 		const lastAsk = this.asked;
+		// Whom the words were said to: a screen that changes while Jev reads them does not redirect them
+		const target = forced ? null : directTargetOf(plain, session.state);
+		// The person's own words may still be coming, and it is theirs to answer
+		const isAhead = target !== null && source === 'model_request';
 
 		// An early turn only reads what stands: the final words' turn is the one that answers it
-		if (!isEarly) {
+		if (!isEarly && !isAhead) {
 			this.asked = null;
 		}
 
@@ -212,8 +220,6 @@ export class TurnDecider {
 		}
 
 		const candidates = offer ? candidatesOf({ ...base, offer: offer.label }) : plain;
-		// Whom the words were said to: a screen that changes while Jev reads them does not redirect them
-		const target = forced ? null : directTargetOf(candidates, session.state);
 		const jevStart = this.options.now();
 		const answers = await this.askJev(
 			text,
@@ -241,7 +247,7 @@ export class TurnDecider {
 				: null;
 
 		// Before newer words count: a message is not replaced by the one after it
-		if (spokenTo?.kind === 'run' && spokenTo.isMessage) {
+		if (spokenTo?.kind === 'run' && spokenTo.message) {
 			return spokenTo;
 		}
 
@@ -251,6 +257,10 @@ export class TurnDecider {
 
 		if (spokenTo) {
 			return spokenTo;
+		}
+
+		if (isAhead && this.asked === lastAsk) {
+			this.asked = null;
 		}
 
 		if (!action) {
@@ -293,41 +303,37 @@ export class TurnDecider {
 		return decision.status === 'ask' ? this.ask(decision, turn) : this.choose(decision, turn);
 	}
 
-	/** Words for the pane on screen that takes them, instead of a request; null when they are a request. */
+	/**
+	 * Words for the pane on screen that takes them, instead of a request; null when they are a request. Only a
+	 * message outlives newer words, so nothing standing changes for a turn they took over.
+	 */
 	private speakTo(target: DirectTarget, turn: AnsweredTurn): Decided | null {
 		const { session, confMin } = this.options;
-		const { text, source, turnId, basis, action, candidates, lastAsk } = turn;
+		const { text, source, turnId, basis, action, candidates, lastAsk, isLatest } = turn;
 		const isLong = wordsOf(text).length >= LONG_UTTERANCE_WORDS;
+		const isHeard = source === 'transcript';
 
 		if (
-			(source !== 'transcript' && source !== 'model_request') ||
+			!(isHeard || (source === 'model_request' && !turn.isTyped)) ||
 			!isDirectWords({ action, candidates, target, confMin, isLong })
 		) {
 			return null;
 		}
 
-		// The voice model's wording is never sent for the person: their own words get their try, and still
-		// answer what stands
-		if (source === 'model_request') {
-			this.asked = lastAsk;
-
+		// The voice model's wording is never sent for the person: their own words get their try
+		if (!isHeard) {
 			return outcomeOnly(SUPERSEDED);
 		}
 
-		// A few words after a question are its answer, however unclear
-		if (lastAsk && !isLong) {
+		// A few words after a question are its answer, however unclear, unless they are surely for the pane
+		const isSurelyForPane = action.choice === target.key && action.confidence >= confMin;
+
+		if (lastAsk && !isLong && !isSurelyForPane) {
 			return null;
 		}
 
-		if (basis !== 'early') {
-			this.heldWords = null;
-		}
-
-		if (isOnlySounds(text)) {
-			return outcomeOnly(CAPTURED);
-		}
-
 		const call = callOf(target.key, turn);
+		const opening = isShortReply(text) ? this.openingOfNews(candidates) : null;
 		const run = {
 			kind: 'run' as const,
 			candidate: target,
@@ -336,29 +342,47 @@ export class TurnDecider {
 			confidence: action.confidence,
 		};
 
-		if (isMessageOpener(text)) {
-			return { ...run, dictated: '' };
-		}
-
-		const news = session.askedElsewhere;
-		const opening = news && candidates.find((c) => c.kind === 'action' && c.action.id === news.id);
-
-		if (opening && isShortReply(text)) {
-			if (basis === 'early') {
-				return outcomeOnly(SUPERSEDED, call);
+		if (!opening && !isOnlySounds(text) && !isMessageOpener(text)) {
+			if (basis !== 'early') {
+				this.heldWords = null;
 			}
 
-			log.info('short reply after news from elsewhere: asked', { turnId });
-			this.asked = {
-				question: SPOKEN.replyElsewhere,
-				offer: { key: opening.key, label: shortLabel(opening), text, source },
-				first: null,
-			};
-
-			return outcomeOnly(askToSettle('AMBIGUOUS_ACTION', SPOKEN.replyElsewhere), call);
+			return { ...run, message: { target, text } };
 		}
 
-		return { ...run, isMessage: true };
+		if (!isLatest() || (opening && basis === 'early')) {
+			return outcomeOnly(SUPERSEDED, call);
+		}
+
+		if (!opening) {
+			return isOnlySounds(text) ? outcomeOnly(CAPTURED, call) : { ...run, dictated: '' };
+		}
+
+		log.info('short reply after news from elsewhere: asked', { turnId });
+		this.asked = {
+			question: SPOKEN.replyElsewhere,
+			offer: {
+				key: opening.key,
+				label: shortLabel(opening),
+				text,
+				source,
+				otherwise: target,
+			},
+			first: null,
+		};
+
+		return outcomeOnly(askToSettle('AMBIGUOUS_ACTION', SPOKEN.replyElsewhere), call);
+	}
+
+	/** What opens the pane that just asked something, when it is not the one on screen. */
+	private openingOfNews(candidates: Candidate[]): ActionCandidate | null {
+		const news = this.options.session.askedElsewhere;
+
+		return (
+			candidates.find(
+				(c): c is ActionCandidate => c.kind === 'action' && c.action.id === news?.id,
+			) ?? null
+		);
 	}
 
 	private askJev(text: string, candidates: Candidate[], asked: string | null): Promise<JevAnswers> {
@@ -446,6 +470,19 @@ export class TurnDecider {
 		const { candidate } = decision;
 
 		if (candidate.kind === 'offer') {
+			const { otherwise } = turn.offer ?? {};
+
+			if (candidate.answer === 'no' && turn.offer && otherwise) {
+				return {
+					kind: 'run',
+					candidate: otherwise,
+					args: otherwise.action.args,
+					call: callOf(otherwise.key, turn),
+					confidence: turn.action.confidence,
+					message: { target: otherwise, text: turn.offer.text },
+				};
+			}
+
 			return candidate.answer === 'no' || !turn.offer
 				? outcomeOnly(done(SPOKEN.offerDeclined), callOf(turn.action.choice, turn))
 				: this.takeOffer(turn.offer, turn);

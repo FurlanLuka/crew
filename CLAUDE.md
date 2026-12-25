@@ -531,8 +531,9 @@ until it restarts.
   sentence ends: the `send` action's text is `direct` (`param.text(…, { direct })`, `takesSpeech` in
   `composer.ts`: no ask open, not inactive). `rules/direct.ts` (pure) says which words those are, after
   Jev; `session/message.ts` sends them verbatim (outcome `delivered`, said back by nobody) or hands
-  them to the page (`unsent`, `keepWords`), which puts them in the box. A message is never superseded
-  by newer words and goes out in the order it was said (`word-order.ts`); Omnio's own wording of one is
+  them to the page (`unsent`, `keepWords`), which puts them in the box. While a pane takes
+  speech, heard turns run one after another in the order they were said (`word-order.ts`), so words
+  after "open signals" go to signals, and a message leaves no undo step; Omnio's own wording of one is
   never sent. A view's `observed` lines (a task's summary, the developer's last message, the last spoken
   lines) go to Omnio alone (`observedScreenOf`), never to Jev or Haiku.
   The box's mic, or the start word "dictation" said alone or leading ("dictation, run the tests" opens

@@ -3,9 +3,9 @@
 // straight to the session as a chat API action; files go up through the page's /api/attach. The mic
 // opens the session's dictation of the pane's send action, and with voice on so does its start word
 // "dictation" said alone or leading. Said without it, words that are no other request go straight to
-// the session (rules/direct.ts); any that could not go are put in this box. While a dictation runs the box is its field, the session
-// server holds the text, everything said is text, and "send", "cancel" and "undo that" said alone or
-// last after a pause are its commands.
+// the session (rules/direct.ts); any that could not go are put in this box. While a dictation runs the
+// box is its field, the session server holds the text, everything said is text, and "send", "cancel"
+// and "undo that" said alone or last after a pause are its commands.
 import { useDictation, useSessionClient, useWorkspace } from './workspace/use-workspace.js';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { ApiSession } from '../../api/schema.js';
@@ -80,6 +80,8 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const typedAhead = useRef('');
 	// An edit over the dictation's limit, which crew's server never got: it outlives a send said aloud.
 	const unsentEdit = useRef('');
+	// The dictation's text as last shown: a send that starts with it is its own.
+	const dictated = useRef('');
 	// Whether the send action got the dictation's words to the session, by Send or by voice.
 	const isSentHere = useRef(false);
 	const [ended, setEnded] = useState<{ typed: string } | null>(null);
@@ -94,6 +96,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 
 	useEffect(() => {
 		if (dictation) {
+			dictated.current = dictation.text;
 			unsentEdit.current = dictation.isTooLong ? dictation.text : '';
 		}
 	}, [dictation?.isTooLong, dictation?.text]);
@@ -138,8 +141,9 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	// The send action's word that the words went: the dictation's, whether it ends before or after.
 	useEffect(
 		() =>
-			onSent((sentRef) => {
-				if (sentRef === ref) {
+			onSent((sentRef, words) => {
+				// Words said straight to the session are not the dictation's
+				if (sentRef === ref && words.trim().startsWith(dictated.current.trim())) {
 					isSentHere.current = true;
 					setEnded(null);
 				}
@@ -157,7 +161,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		}
 
 		const timer = setTimeout(() => {
-			setText((current) => current || ended.typed);
+			setText((current) => (current ? withWords(ended.typed, current) : ended.typed));
 			setEnded(null);
 		}, SENT_GRACE_MS);
 

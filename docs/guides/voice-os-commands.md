@@ -93,7 +93,7 @@ In the [Voice OS tab](voice-os.md) every button is also something you can say, a
 matched to the buttons on screen, so the words below are examples rather than a fixed grammar: say
 it your way and crew picks the same action the button would run. A line above the box
 says what it heard and what it did; `crew server logs --cat=os-turn` has every turn, with what
-was picked and how sure it was (a dictated message only by its length).
+was picked and how sure it was (a message, said or dictated, only by its length).
 
 | Say | What happens |
 | --- | --- |
@@ -132,8 +132,8 @@ the confirmations stay voice-able.
 The buttons are named the way you would ask for them, "Show the dev servers", "Show the tasks",
 "Stop the session", "Allow the command", "Approve the plan", and none of them carries a session's,
 a task's or a server's name. A request the tab is sure of runs; words it is not sure of go to the
-session on screen. With no session on screen, or while it waits on you, the tab asks "did you mean"
-instead.
+session on screen. With no session on screen, or while it waits on you, nothing is sent: the tab asks
+"did you mean" or says it can't do that.
 
 **Dictation.** To write a message before it goes, say "dictation" or tap the mic in the box. Alone it
 opens an empty box; "dictation, run the cart tests" opens it with "run the cart tests" (the word

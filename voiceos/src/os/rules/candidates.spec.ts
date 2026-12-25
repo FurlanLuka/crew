@@ -356,3 +356,19 @@ describe("suggestionsOf: actions that need the person's own words", () => {
 		expect(keys(tell({ message: 'Ship it' }))).toEqual(['root.tell']);
 	});
 });
+
+describe('candidatesOf: a question about the screen', () => {
+	const labelWith = (observed?: string[]) =>
+		candidatesOf({
+			state: workspace([[pane('a', { result: paneResult(observed ? { observed } : {}) })]]),
+			roots: [],
+			canUndo: false,
+			source: 'transcript',
+		}).find((c) => c.key === 'answer_from_screen')?.label;
+
+	it('a pane that says what went on in it → what that can answer, never the lines themselves', () => {
+		expect(labelWith(['It said: the cart is fixed'])).toContain('what it said');
+		expect(labelWith(['It said: the cart is fixed'])).not.toContain('cart');
+		expect(labelWith()).not.toContain('what it said');
+	});
+});

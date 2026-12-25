@@ -15,17 +15,18 @@ import {
 	manifestOf,
 	mutation,
 	paneResult,
+	tick,
 	view,
 } from './test-support.js';
 
 const LATEST = 'Latest request (decide for this one): ';
 
-const send = (isDirect: boolean): ActionSpec =>
+const send = (isDirect: boolean, ref: Args[string] = 'store-front/main'): ActionSpec =>
 	action({
 		id: 'send',
 		label: 'Send a message',
 		tool: 'send-words',
-		args: { ref: 'store-front/main' },
+		args: { ref },
 		params: {
 			text: {
 				type: 'text',
@@ -43,6 +44,12 @@ const servers = action({
 });
 const overview = action({ id: 'overview', label: 'Give me an overview', tool: 'overview' });
 const sessionRoot = action({ id: 'store_front', label: 'Open store-front', tool: 'session' });
+const signalsRoot = action({
+	id: 'signals',
+	label: 'Open signals',
+	tool: 'session',
+	args: { ref: 'signals/main' },
+});
 
 const sure = (choice: string, confidence = 0.95): ChoiceAnswer => ({
 	choice,
@@ -51,7 +58,7 @@ const sure = (choice: string, confidence = 0.95): ChoiceAnswer => ({
 });
 
 interface SetupOptions {
-	pick?: (request: string) => ChoiceAnswer;
+	pick?: (request: string, screen: string) => ChoiceAnswer;
 	/** Holds Jev's answer to a request */
 	hold?: (request: string) => Promise<void> | undefined;
 	sendWords?: FakeTool;
@@ -61,10 +68,10 @@ const setup = async ({ pick, hold, sendWords }: SetupOptions = {}) => {
 	const seen: string[] = [];
 	const session = new WorkspaceSession({ id: 's1' });
 	const browser = fakeBrowser(session, {
-		session: () =>
+		session: (args) =>
 			view({
-				title: 'store-front',
-				actions: [send(true), servers],
+				title: args.ref === 'signals/main' ? 'signals' : 'store-front',
+				actions: [send(true, args.ref), servers],
 				observed: ['It said: the cart totals are fixed'],
 			}),
 		'send-words': sendWords ?? (() => mutation({ status: 'done', speech: 'Sent.' })),
@@ -76,7 +83,7 @@ const setup = async ({ pick, hold, sendWords }: SetupOptions = {}) => {
 		type: 'hello',
 		manifest: manifestOf(
 			{ session: 'view', 'send-words': 'mutation', 'dev-servers': 'view', overview: 'view' },
-			[sessionRoot, overview],
+			[sessionRoot, signalsRoot, overview],
 		),
 	});
 
@@ -94,7 +101,7 @@ const setup = async ({ pick, hold, sendWords }: SetupOptions = {}) => {
 
 			return {
 				action:
-					pick?.(request) ??
+					pick?.(request, state) ??
 					sure(request.includes('dev servers') ? keyOf('servers') : 'unsupported'),
 			};
 		},
@@ -153,7 +160,8 @@ describe('Observer: talking to the pane on screen', () => {
 
 		const first = hear('first');
 		const second = hear('second');
-		await Promise.resolve();
+		await tick();
+		expect(sent()).toEqual([]);
 		gate.resolve();
 
 		expect((await first).status).toBe('delivered');
@@ -170,6 +178,8 @@ describe('Observer: talking to the pane on screen', () => {
 
 		const said = hear('fix the cart');
 		const asked = hear('overview');
+		await tick();
+		expect(browser.calls.map((c) => c.tool)).toEqual(['session']);
 		gate.resolve();
 		await Promise.all([said, asked]);
 
@@ -187,6 +197,7 @@ describe('Observer: talking to the pane on screen', () => {
 		});
 		const [open] = centreOf(session.state);
 		const said = hear('yes do it');
+		await tick();
 
 		await session.perform({
 			type: 'report',
@@ -203,6 +214,99 @@ describe('Observer: talking to the pane on screen', () => {
 		expect((await said).status).toBe('refused');
 		expect(sent()).toEqual([]);
 		expect(unsent()).toMatchObject([{ text: 'yes do it' }]);
+	});
+
+	it('a request to open another session, then words → they go to the one it opened', async () => {
+		const gate = deferred<void>();
+		const { hear, sent } = await setup({
+			hold: (request) => (request === 'open signals' ? gate.promise : undefined),
+			pick: (request) => sure(request === 'open signals' ? 'root.signals' : 'unsupported'),
+		});
+
+		const opened = hear('open signals');
+		const said = hear('run the tests');
+		await tick();
+		gate.resolve();
+
+		expect((await opened).status).toBe('done');
+		expect((await said).status).toBe('delivered');
+		expect(sent()).toEqual([{ ref: 'signals/main', text: 'run the tests' }]);
+	});
+
+	it('a message, then a request of the same pane → runs on the pane as the message left it', async () => {
+		const { hear, session } = await setup();
+
+		const said = hear('fix the cart');
+		const asked = hear('show the dev servers');
+
+		expect((await said).status).toBe('delivered');
+		expect((await asked).status).toBe('done');
+		expect(centreOf(session.state).map((p) => p.tool)).toEqual(['session', 'dev-servers']);
+	});
+
+	it('messages → no undo steps: undo still goes back to the screen before', async () => {
+		const { hear, session } = await setup();
+		await hear('show the dev servers');
+		const { steps } = session;
+
+		await hear('run the tests');
+
+		expect(session.steps).toBe(steps);
+		await session.perform({ type: 'undo', turnId: null });
+		expect(centreOf(session.state).map((p) => p.tool)).toEqual(['session']);
+	});
+
+	it('a confirmation opened while it was understood → not sent, the words come back', async () => {
+		const gate = deferred<void>();
+		const { hear, session, sent, unsent } = await setup({
+			hold: (request) => (request === 'fix the cart' ? gate.promise : undefined),
+		});
+		const said = hear('fix the cart');
+		await tick();
+		await session.perform({
+			type: 'execute',
+			action: { ...overview, confirm: 'Open it?' },
+			paneId: null,
+			resultId: null,
+			args: {},
+			turnId: null,
+			source: 'click',
+		});
+		gate.resolve();
+
+		expect((await said).status).toBe('refused');
+		expect(session.state.pending).not.toBeNull();
+		expect(sent()).toEqual([]);
+		expect(unsent()).toHaveLength(1);
+	});
+
+	it('Jev down → nobody knows what they were: the words come back', async () => {
+		const { hear, sent, unsent } = await setup({
+			hold: (request) =>
+				request === 'fix the cart' ? Promise.reject(new Error('down')) : undefined,
+		});
+
+		const outcome = await hear('fix the cart');
+
+		expect(outcome).toMatchObject({ status: 'refused', code: 'TURN_FAILED' });
+		expect(outcome.speech).toContain('Your words are in the box.');
+		expect(sent()).toEqual([]);
+		expect(unsent()).toMatchObject([{ text: 'fix the cart' }]);
+	});
+
+	it('refused with no page there → handed over once one says hello', async () => {
+		const { session } = await setup();
+		const offline = new WorkspaceSession({ id: 's2' });
+
+		offline.keepWords({ ref: 'store-front/main' }, 'fix the cart');
+		const browser = fakeBrowser(offline, {});
+		await offline.perform({ type: 'hello', manifest: manifestOf({}) });
+		await offline.perform({ type: 'hello', manifest: manifestOf({}) });
+
+		expect(browser.sent.filter((m) => m.type === 'unsent')).toEqual([
+			{ type: 'unsent', args: { ref: 'store-front/main' }, text: 'fix the cart' },
+		]);
+		expect(session.id).toBe('s1');
 	});
 
 	it('the session refuses → the words come back to the page, no dictation opens', async () => {
@@ -259,6 +363,57 @@ describe('Observer: talking to the pane on screen', () => {
 		expect(sent()).toEqual([]);
 	});
 
+	it('after a question, words surely for the session → sent, never an empty box', async () => {
+		const { hear, sent, session, keyOf } = await setup({
+			pick: (request) =>
+				request === 'run the tests'
+					? sure(keyOf('send'))
+					: {
+							choice: keyOf('servers'),
+							confidence: 0.5,
+							probabilities: { [keyOf('servers')]: 0.5, 'root.overview': 0.4 },
+						},
+		});
+		await hear('show the stuff');
+
+		expect((await hear('run the tests')).status).toBe('delivered');
+		expect(sent()).toHaveLength(1);
+		expect(session.isDictating).toBe(false);
+	});
+
+	it('a model’s call between a question and its answer → the question still stands', async () => {
+		const { hear, observer, sent, keyOf } = await setup({
+			pick: (request) =>
+				request === 'show the stuff'
+					? {
+							choice: keyOf('servers'),
+							confidence: 0.5,
+							probabilities: { [keyOf('servers')]: 0.5, 'root.overview': 0.4 },
+						}
+					: sure('unsupported'),
+		});
+		await hear('show the stuff');
+
+		const ahead = observer.say({ text: 'second one', source: 'model_request' });
+		await hear('the second');
+		await ahead;
+
+		expect(sent()).toEqual([]);
+	});
+
+	it('typed words Omnio passes on → answered as a request, never dropped', async () => {
+		const { observer } = await setup();
+
+		const outcome = await observer.say({
+			text: 'make coffee',
+			source: 'model_request',
+			isTyped: true,
+		});
+
+		expect(outcome.status).toBe('refused');
+		expect(outcome.speech).not.toBe('');
+	});
+
 	it('what went on in the pane → for the voice alone, never in what Jev or Haiku read', async () => {
 		const { hear, seen, session } = await setup();
 
@@ -287,10 +442,21 @@ describe('Observer: a short reply after news from another session', () => {
 		const { session, hear, sent } = await setup();
 		await announceOther(session);
 
-		const outcome = await hear('Yes, push it.');
+		const outcome = await hear('Uh, yes, push it.');
 
 		expect(outcome.status).toBe('ask');
 		expect(sent()).toEqual([]);
+	});
+
+	it('"no" to that → it was for the one on screen after all: the first words are sent', async () => {
+		const { session, hear, sent } = await setup({
+			pick: (request) => sure(request === 'no' ? 'offer_no' : 'unsupported'),
+		});
+		await announceOther(session);
+		await hear('Yes, push it.');
+
+		expect((await hear('no')).status).toBe('delivered');
+		expect(sent()).toEqual([message('Yes, push it.')]);
 	});
 
 	it('anything longer → a message for the one on screen', async () => {

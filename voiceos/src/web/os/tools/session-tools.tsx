@@ -253,7 +253,11 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 					direct: takesSpeech(session),
 				}),
 			},
-			hint: 'talking to this session: an instruction, an answer, a follow-up, or a question about its work or code (“run the tests”, “why did you do it that way”)',
+			// Only words that would be sent may read as this: picked for any others, it would open the box
+			// and lose them.
+			hint: takesSpeech(session)
+				? 'talking to this session: an instruction, an answer, a follow-up, or a question about its work or code (“run the tests”, “why did you do it that way”)'
+				: ONLY_ASKED('write it a message'),
 		}),
 		isWorking(session) &&
 			action('interrupt', 'Stop the session', interruptSession.with({ ref, label }), {
