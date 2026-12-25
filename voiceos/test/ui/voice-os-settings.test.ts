@@ -11,6 +11,7 @@ import {
 	openQuiet,
 	registerHarness,
 	sayTo,
+	sessionOf,
 	sideCard,
 	useFreshServer,
 	waitForTitle,
@@ -98,12 +99,21 @@ describe('Settings', () => {
 		expect(await card.locator('.qr').count()).toBe(0);
 		await card.getByRole('button', { name: 'New code' }).click();
 		await card.locator('.qr svg').waitFor({ timeout: 5000 });
-		await waitUntil(() => h.server.crew !== null);
 		await phones.nth(before).waitFor({ timeout: 5000 });
 		expect(await row(page, 'phone').innerText()).toContain(`${before + 1} devices`);
 		await shoot(page, 'Settings-phone-code');
 
-		await phones.nth(before).getByRole('button').click();
+		// Asked first: kept, then for real.
+		await phones
+			.nth(before)
+			.getByRole('button', { name: /^Revoke/ })
+			.click();
+		await phones.nth(before).getByRole('button', { name: 'Keep it' }).click();
+		await phones
+			.nth(before)
+			.getByRole('button', { name: /^Revoke/ })
+			.click();
+		await phones.nth(before).getByRole('button', { name: 'Revoke', exact: true }).click();
 		await card.locator('.qr').waitFor({ state: 'detached', timeout: 5000 });
 		await phones.nth(before).waitFor({ state: 'detached', timeout: 5000 });
 		expect(JSON.stringify(h.os.received)).not.toContain('/phone/');
@@ -195,6 +205,19 @@ describe('without the voice keys', () => {
 		// Soniox alone: the mic, not the talk button.
 		await page.locator('.os-mic').waitFor({ timeout: 5000 });
 		expect(await page.locator('.os-voice').count()).toBe(0);
+
+		for (const name of ['jev', 'anthropic'] as const) {
+			const key = sideCard(page, 'Voice').locator(`[data-key="${name}"]`);
+
+			await key.getByRole('button', { name: 'Add key' }).click();
+			await key.locator('input').fill('sk-ant-key');
+			h.os.switches.keys = { ...h.os.switches.keys, [name]: 'a-key' };
+			await key.getByRole('button', { name: 'Save' }).click();
+			await key.locator('input').waitFor({ state: 'detached', timeout: 5000 });
+		}
+
+		// All three: the talk button, and voice did not start by itself.
+		await page.locator('.os-voice[data-voice="off"]').waitFor({ timeout: 5000 });
 		await context.close();
 	});
 });
@@ -210,8 +233,6 @@ describe('with Soniox alone', () => {
 		await page.locator('.os-mic').click();
 		await page.locator('.os-dictation').waitFor({ timeout: 5000 });
 		await h.os.speak('run the cart tests');
-		await waitUntil(() => h.os.received.length > 0);
-		await page.locator('.os-box textarea').waitFor();
 		await page.waitForFunction(
 			() =>
 				document.querySelector<HTMLTextAreaElement>('.os-box textarea')?.value ===
@@ -219,6 +240,12 @@ describe('with Soniox alone', () => {
 		);
 		await page.getByRole('button', { name: 'Send', exact: true }).click();
 		await page.locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
+		await waitUntil(() =>
+			[
+				...sessionOf(SIGNALS).queue.map((each) => each.text),
+				...sessionOf(SIGNALS).stream.flatMap((item) => (item.kind === 'user' ? [item.text] : [])),
+			].includes('run the cart tests'),
+		);
 		expect(h.os.providerCalls()).toBe(0);
 		await waitForTitle(page, 'signals');
 		await context.close();

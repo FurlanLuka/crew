@@ -475,8 +475,8 @@ until it restarts.
   (`readDictationScreen`: a dictation belongs to the box it started in) mid-dictation sends it, and after Done it also drops the dictation still finalizing. A `dictation_error` shows
   beside the box and ends the dictation; a gateway `error` is only logged.
   Its keys live in `~/.config/crew-voiceos/*.key` (0600), never in the environment. `KeyNames` is
-  Soniox alone (dictation); `OptionalKeyNames` are `jev` and `anthropic`, which only the
-  Voice OS tab needs beside it, never asked for or reported missing. `crew server keys` lists both after
+  Soniox alone (dictation); `OptionalKeyNames` are `jev` and `anthropic`, which only talking
+  to the Voice OS tab takes beside it, never asked for or reported missing. `crew server keys` lists both after
   Soniox's (`--json` marks them `optional`), so Settings → Keys shows each set or not set; Voice OS
   reads them from their files only (no env name in `keyEnv`). What each is for, on the page:
   `web/key-info.ts`.

@@ -19,8 +19,8 @@ import (
 var KeyNames = []string{"soniox"}
 
 // OptionalKeyNames are taken by crew server keys set but never asked for or
-// reported missing: only the Voice OS tab needs them, beside Soniox's, and the
-// tab says itself which of the three it waits for.
+// reported missing: only talking to the Voice OS tab takes them, beside
+// Soniox's; without them it is clicked and typed to.
 var OptionalKeyNames = []string{JevKey, "anthropic"}
 
 // JevKey picks what a request in the Voice OS tab does.

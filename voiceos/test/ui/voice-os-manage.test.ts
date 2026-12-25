@@ -112,7 +112,7 @@ describe('a session’s details', () => {
 
 		await card.getByRole('button', { name: 'Deactivate' }).click();
 		await waitUntil(() => !state().active.includes(NOTES));
-		await card.getByRole('button', { name: 'Activate' }).click();
+		await card.getByRole('button', { name: 'Activate', exact: true }).click();
 		await waitUntil(() => state().active.includes(NOTES));
 		await context.close();
 	});
@@ -125,6 +125,11 @@ describe('a session’s details', () => {
 		const box = await card.boundingBox();
 
 		expect(Math.round(box?.width ?? 0)).toBeGreaterThan(360);
+		// As tall as what it holds: it ends right under its last item.
+		const last = await card.locator('.os-side-body > *').last().boundingBox();
+		const slack = (box?.y ?? 0) + (box?.height ?? 0) - ((last?.y ?? 0) + (last?.height ?? 0));
+
+		expect(slack).toBeLessThan(40);
 		await shoot(page, 'Manage-details-phone');
 		await page.locator('.os-scrim').click({ position: { x: 100, y: 20 } });
 		await card.waitFor({ state: 'detached', timeout: 5000 });
@@ -149,7 +154,7 @@ describe('a group', () => {
 		await card.getByRole('button', { name: /^Deactivate both/ }).click();
 		await yes(page);
 		await waitUntil(() => !state().active.includes(SIGNALS) && !state().active.includes(ADMIN));
-		await card.getByText('This group is gone').waitFor({ timeout: 5000 });
+		await card.getByText('This group is gone.', { exact: true }).waitFor({ timeout: 5000 });
 		await context.close();
 	});
 });
@@ -200,6 +205,96 @@ describe('starting a session', () => {
 		await card.getByRole('button', { name: 'Start', exact: true }).click();
 		await page.getByText('no folder /Users/dev/missing').first().waitFor({ timeout: 5000 });
 		expect(await titleOf(page)).toStartWith('Sessions');
+		await context.close();
+	});
+
+	// crew takes `ms` to make one, however the page asks.
+	const slowly = (page: Page, ms: number) =>
+		page.route('**/api/v1/sessions', async (route) => {
+			if (route.request().method() === 'POST') {
+				await Bun.sleep(ms);
+			}
+
+			await route.continue();
+		});
+
+	const startPlain = async (page: Page, name: string) => {
+		await bigCard(page).getByRole('button', { name: 'Start a session' }).click();
+		const card = sideCard(page, 'Start a session');
+
+		await card.locator('[data-machine="local"]').click();
+		await card.getByRole('textbox', { name: 'Name' }).fill(name);
+		await card.getByRole('button', { name: 'Start', exact: true }).click();
+	};
+
+	it('a plain one removed → asked first; after the yes it is gone from the list', async () => {
+		const { context, page } = await openSessions();
+
+		await startPlain(page, 'short lived');
+		await waitForTitle(page, 'short lived');
+		const ref = state().order.find((each) => each.startsWith('chat/') && each !== NOTES) ?? '';
+
+		await sayTo(page, 'show all sessions');
+		await waitForTitle(page, 'Sessions');
+		const card = await detailsOf(page, ref);
+
+		await card.getByRole('button', { name: 'Remove…' }).click();
+		await page.getByRole('alertdialog').getByText('Its folder stays').waitFor({ timeout: 5000 });
+		expect(state().sessions[ref]).toBeDefined();
+		await yes(page);
+		await waitUntil(() => !state().active.includes(ref));
+		await page.getByText('Removed short lived').first().waitFor({ timeout: 5000 });
+		// crew's list is read again on its own beat.
+		h.server.store.dispatch({ type: 'task_handed', ref: `${FRONT}#1` } as never);
+		await rowOf(page, ref).waitFor({ state: 'detached', timeout: 5000 });
+		await waitUntil(() => state().sessions[ref] === undefined);
+		await context.close();
+	});
+
+	it('gone elsewhere while crew makes it → it is made, and what is open stays', async () => {
+		const { context, page } = await openSessions();
+
+		await slowly(page, 4000);
+		await startPlain(page, 'slow one');
+		await page.getByText('Still starting slow one').first().waitFor({ timeout: 5000 });
+		await rowOf(page, API).getByRole('button', { name: 'Open' }).last().click();
+		await waitForTitle(page, API);
+		await waitUntil(
+			() => state().order.some((ref) => ref.startsWith('chat/') && ref !== NOTES),
+			8000,
+		);
+		await page.waitForTimeout(700);
+		expect(await titleOf(page)).toStartWith(API);
+		await context.close();
+	});
+
+	it('crew slow → Start stays held, and it opens once made', async () => {
+		const { context, page } = await openSessions();
+
+		await slowly(page, 4000);
+		await startPlain(page, 'late one');
+		await page.getByText('Still starting late one').first().waitFor({ timeout: 5000 });
+		expect(await page.getByRole('button', { name: 'Starting…' }).isDisabled()).toBe(true);
+		await waitForTitle(page, 'late one');
+		await context.close();
+	});
+
+	it('the session already in the big card activated again → it opens once, not over and over', async () => {
+		const { context, page } = await openQuiet(`/os/session/${CREW}`);
+
+		await waitForTitle(page, CREW);
+		await sayTo(page, 'start a session');
+		const card = sideCard(page, 'Start a session');
+
+		await card.locator('[data-machine="local"]').click();
+		await card.getByRole('button', { name: `Activate ${CREW}` }).click();
+		await waitUntil(() => state().active.includes(CREW));
+		await page.waitForTimeout(500);
+		const before = h.os.received.length;
+
+		await page.waitForTimeout(1000);
+		expect(h.os.received.length - before).toBeLessThan(4);
+		await waitForTitle(page, CREW);
 		await context.close();
 	});
 

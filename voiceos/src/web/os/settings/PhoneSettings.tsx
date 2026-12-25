@@ -1,5 +1,6 @@
 // Phone and tablet: a code made on request (its link holds a key, so it is on screen only once asked
 // for), how it is reached, and every device with a key. On a phone itself: only which ones there are.
+import { useState } from 'react';
 import { QrCode } from '../../components/YourPhone.js';
 import { useNow } from '../../use-now.js';
 import { useYourPhone, type YourPhone } from '../../use-your-phone.js';
@@ -7,6 +8,7 @@ import {
 	describePhone,
 	isRecentlyOpened,
 	listTailscaleSteps,
+	type PhoneRow,
 	readPhoneName,
 	type TailscaleStatus,
 	TAILSCALE_DNS,
@@ -103,6 +105,61 @@ const TailscaleItem = ({ status, isBusy, onServe }: TailscaleItemProps) => {
 	);
 };
 
+interface PhoneItemProps {
+	row: PhoneRow;
+	now: number;
+	isBusy: boolean;
+	// Left out on a phone: devices are revoked on This Mac.
+	onRevoke?: () => void;
+}
+
+const PhoneItem = ({ row, now, isBusy, onRevoke }: PhoneItemProps) => {
+	const [isConfirming, setIsConfirming] = useState(false);
+	const name = readPhoneName(row);
+
+	return (
+		<div className="os-item" data-phone={row.id}>
+			<div className="os-row">
+				<span className={`dot ${isRecentlyOpened(row, now) ? 'good' : 'off'}`} />
+				<b className="os-grow">{name}</b>
+				{onRevoke && !isConfirming && (
+					<button
+						type="button"
+						className="btn sm ghost"
+						aria-label={`Revoke ${name}`}
+						disabled={isBusy}
+						onClick={() => setIsConfirming(true)}
+					>
+						Revoke
+					</button>
+				)}
+			</div>
+			<small className="c-dim">{describePhone(row, now)}</small>
+			{onRevoke && isConfirming && (
+				<>
+					<p>Revoke {name}? It is signed out at once, and needs a new code to come back.</p>
+					<div className="os-btns">
+						<button
+							type="button"
+							className="btn sm danger"
+							disabled={isBusy}
+							onClick={() => {
+								setIsConfirming(false);
+								onRevoke();
+							}}
+						>
+							Revoke
+						</button>
+						<button type="button" className="btn sm ghost" onClick={() => setIsConfirming(false)}>
+							Keep it
+						</button>
+					</div>
+				</>
+			)}
+		</div>
+	);
+};
+
 export const PhoneSettings = () => {
 	const { isPhoneKey } = useOsActions();
 	const phone = useYourPhone(isPhoneKey);
@@ -126,24 +183,13 @@ export const PhoneSettings = () => {
 				</div>
 			)}
 			{phone.phones.map((each) => (
-				<div key={each.id} className="os-item" data-phone={each.id}>
-					<div className="os-row">
-						<span className={`dot ${isRecentlyOpened(each, now) ? 'good' : 'off'}`} />
-						<b className="os-grow">{readPhoneName(each)}</b>
-						{!isPhoneKey && (
-							<button
-								type="button"
-								className="btn sm ghost"
-								aria-label={`Revoke ${readPhoneName(each)}`}
-								disabled={phone.isBusy}
-								onClick={() => void phone.revoke(each.id)}
-							>
-								Revoke
-							</button>
-						)}
-					</div>
-					<small className="c-dim">{describePhone(each, now)}</small>
-				</div>
+				<PhoneItem
+					key={each.id}
+					row={each}
+					now={now}
+					isBusy={phone.isBusy}
+					{...(isPhoneKey ? {} : { onRevoke: () => void phone.revoke(each.id) })}
+				/>
 			))}
 			{phone.tailscale && (
 				<TailscaleItem

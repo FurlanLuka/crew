@@ -459,12 +459,14 @@ export const toolSchema = z.object({
 
 export type ApiTool = z.infer<typeof toolSchema>;
 
-// A group as Chat's top bar keeps it: its members are active sessions, in the developer's order.
+// A group as Chat's top bar keeps it: its members are active sessions, in the developer's order. size
+// counts the ones on a machine out of reach too, which members leaves out.
 export const groupSchema = z.object({
 	id: z.string(),
 	name: z.string(),
 	color: z.enum(GROUP_COLORS),
 	members: z.array(z.string()),
+	size: z.number().int().positive(),
 });
 
 export type ApiGroup = z.infer<typeof groupSchema>;

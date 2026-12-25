@@ -25,7 +25,7 @@ if (typeof window !== 'undefined') {
 	});
 }
 
-export const useInstallPrompt = (): InstallPromptEvent | null => {
+const useInstallPrompt = (): InstallPromptEvent | null => {
 	const [prompt, setPrompt] = useState(heldPrompt);
 
 	useEffect(() => {
@@ -42,7 +42,7 @@ export const useInstallPrompt = (): InstallPromptEvent | null => {
 };
 
 // A prompt can be shown once.
-export const forgetInstallPrompt = (): void => {
+const forgetInstallPrompt = (): void => {
 	heldPrompt = null;
 };
 
@@ -56,7 +56,7 @@ export const readInstallDismissed = (): boolean => {
 	}
 };
 
-export const writeInstallDismissed = (): void => {
+const writeInstallDismissed = (): void => {
 	try {
 		sessionStorage.setItem(DISMISSED_KEY, '1');
 	} catch {
@@ -69,6 +69,42 @@ export const isStandalone = (): boolean =>
 	(window.matchMedia('(display-mode: standalone)').matches ||
 		(navigator as Navigator & { standalone?: boolean }).standalone === true);
 
+interface Install {
+	// The browser offers an Install button of its own.
+	canPrompt: boolean;
+	install: () => Promise<void>;
+	dismiss: () => void;
+}
+
+// What both guides do: ask the browser to install, and stay away once waved off.
+export const useInstall = (onDismiss: () => void): Install => {
+	const prompt = useInstallPrompt();
+
+	const dismiss = () => {
+		writeInstallDismissed();
+		onDismiss();
+	};
+
+	return {
+		canPrompt: prompt !== null,
+		dismiss,
+		install: async () => {
+			if (!prompt) {
+				return;
+			}
+
+			await prompt.prompt();
+			const choice = await prompt.userChoice;
+
+			forgetInstallPrompt();
+
+			if (choice.outcome === 'accepted') {
+				dismiss();
+			}
+		},
+	};
+};
+
 const Wordmark = () => (
 	<span className="wm">
 		crew<span>Chat</span>
@@ -80,27 +116,8 @@ interface InstallGuideProps {
 }
 
 export const InstallGuide = ({ onDismiss }: InstallGuideProps) => {
-	const prompt = useInstallPrompt();
+	const { canPrompt, install, dismiss } = useInstall(onDismiss);
 	const platform = readPlatform(navigator.userAgent, navigator.maxTouchPoints);
-
-	const dismiss = () => {
-		writeInstallDismissed();
-		onDismiss();
-	};
-
-	const install = async () => {
-		if (!prompt) {
-			return;
-		}
-
-		await prompt.prompt();
-		const choice = await prompt.userChoice;
-		forgetInstallPrompt();
-
-		if (choice.outcome === 'accepted') {
-			dismiss();
-		}
-	};
 
 	if (platform === 'ios') {
 		return (
@@ -145,7 +162,7 @@ export const InstallGuide = ({ onDismiss }: InstallGuideProps) => {
 				<Wordmark />
 				<h1>Install Chat</h1>
 				<p className="lead">It opens like an app, full screen, and stays signed in.</p>
-				{prompt && (
+				{canPrompt && (
 					<button type="button" className="cta" onClick={() => void install()}>
 						Install
 					</button>

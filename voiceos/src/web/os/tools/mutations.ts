@@ -24,7 +24,7 @@ import { TOOL } from '../../../shared/os-tools.js';
 
 const ref = z.string().min(1);
 
-const run = (api: OsClient, request: ApiRequest): Promise<ActResult> =>
+export const run = (api: OsClient, request: ApiRequest): Promise<ActResult> =>
 	api.act(request.method, request.path, request.body);
 
 // done: what is said and shown once the API took it.

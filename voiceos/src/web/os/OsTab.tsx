@@ -36,10 +36,9 @@ import { PaneView } from './PaneView.js';
 import { TOOL } from '../../shared/os-tools.js';
 import { openingOf } from './tools/opening.js';
 import { ROOT } from './tools/registry.js';
-import { openByRefActionOf } from './tools/session-tools.js';
 import { screenOfPane } from './tools/screens.js';
-import { onStart } from './started.js';
 import { useAutoVoice } from './use-auto-voice.js';
+import { useOpenStarted } from './use-open-started.js';
 import { useOsConfig } from './use-os-config.js';
 import { useRootChip } from './use-root-chip.js';
 import { OsClientContext, useStreamStatus, useOsClient } from './use-os.js';
@@ -232,7 +231,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const isCrewDown = crewStatus === 'reconnecting';
 	// A card opened beside would end a dictation and drop its words.
 	const isDictating = useDictation() !== null;
-	const { isSmall, canTalk, toast } = useOsActions();
+	const { isSmall, canTalk } = useOsActions();
 	const confirmRef = useRef<HTMLDivElement>(null);
 	const needs = useMemo(() => listNeeds(overview), [overview]);
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
@@ -288,41 +287,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 		hadPane.current = !roots.run(ROOT.sessions);
 	}, [main, connection, view, roots]);
 
-	// A session started from a card opens once crew lists it: a new one is made before it is listed. Only
-	// from where it was started: a developer who went elsewhere meanwhile stays there.
-	const mainNow = useRef(main);
-
-	mainNow.current = main;
-	const [started, setStarted] = useState<{ ref: string; from: string } | null>(null);
-	const isStartedListed = overview.sessions.some((each) => each.ref === started?.ref);
-
-	useEffect(
-		() =>
-			onStart((outcome) => {
-				if (outcome.kind === 'failed') {
-					toast(outcome.text, 'needs');
-				} else if (mainNow.current) {
-					setStarted({ ref: outcome.ref, from: mainNow.current.id });
-				}
-			}),
-		[toast],
-	);
-
-	// Asked again as the card reads itself anew: starting changes the list under it, and a click on what
-	// it showed before is refused.
-	useEffect(() => {
-		if (!started || !main) {
-			return;
-		}
-
-		if (main.id !== started.from) {
-			setStarted(null);
-		} else if (isStartedListed) {
-			workspace.runAction(main.id, main.resultId, openByRefActionOf(started.ref), {
-				ref: started.ref,
-			});
-		}
-	}, [started, main?.id, main?.resultId, isStartedListed, workspace]);
+	useOpenStarted(main);
 
 	// Needs you sits beside what is open, and its button closes it again.
 	const toggleNeeds = () => {
@@ -372,6 +337,9 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	}, [workspace, target]);
 
 	// A phone's own back (Android's gesture, Safari's edge swipe) is Back.
+	const mainNow = useRef(main);
+
+	mainNow.current = main;
 	usePhoneHistory(isSmall && target ? 1 : 0, back, () =>
 		history.replaceState(
 			history.state,
@@ -382,6 +350,14 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 
 	const pendingLabel = view?.pendingLabel ?? null;
 	const isOnSettings = main?.tool === TOOL.settings;
+
+	const toggleSettings = () => {
+		if (isOnSettings && target) {
+			back();
+		} else {
+			roots.run(isOnSettings ? ROOT.sessions : ROOT.settings);
+		}
+	};
 
 	// ⌘Z (Ctrl+Z) undoes a step, unless the developer is undoing their own typing or dictating (the
 	// step back would end the dictation); Esc cancels a confirmation, else closes the card beside.
@@ -456,14 +432,14 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 						← Back <span className="os-kbd">⌘Z</span>
 					</button>
 				)}
-				{/* On Settings it goes back to what was open, as it came. */}
+				{/* On Settings it goes back to what was open, as it came; with nothing behind it, to the sessions. */}
 				<button
 					type="button"
 					className="os-gear"
 					aria-label="Settings"
 					aria-current={isOnSettings ? 'page' : undefined}
-					disabled={isDictating || (isOnSettings ? !target : !roots.has(ROOT.settings))}
-					onClick={() => (isOnSettings ? back() : roots.run(ROOT.settings))}
+					disabled={isDictating || !(isOnSettings || roots.has(ROOT.settings))}
+					onClick={toggleSettings}
 				>
 					<GearIcon size={18} />
 				</button>

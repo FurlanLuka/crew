@@ -57,7 +57,8 @@ const TOOLS = [
 ];
 
 interface CreateBodyParams {
-	screen: Screen;
+	/** null: a line that only writes words down */
+	screen: Screen | null;
 	sessionId: string;
 	voice?: string;
 	assistant?: AssistantCopy;
@@ -84,7 +85,7 @@ export const omnioCreateBodyOf = ({
 		input_num_channels: 1,
 		output_audio_format: 'pcm_s16le',
 		output_sample_rate: 24_000,
-		initial_state: { workspace: compactScreen(screen) },
+		...(screen ? { initial_state: { workspace: compactScreen(screen) } } : {}),
 		max_duration_ms: 1_800_000,
 		client_reference_id: `crew-${sessionId.slice(0, 8)}`,
 	});

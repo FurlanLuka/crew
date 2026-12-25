@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { CrewReply } from './setup/api.js';
-import { type KeyStatusRow, describeOsKeys, readOptionalKeyState } from './keys.js';
+import { type KeyStatusRow, readOptionalKeyState } from './keys.js';
 
 const ran = (code: number, stderr = ''): CrewReply => ({ code, stdout: '', stderr });
 const ROWS: KeyStatusRow[] = [
@@ -34,18 +34,4 @@ describe('readOptionalKeyState', () => {
 		expect(
 			readOptionalKeyState({ data: ROWS.slice(0, 1), reply: ran(0), isLoading: false }, 'jev'),
 		).toEqual({ kind: 'unknown' }));
-});
-
-describe('describeOsKeys', () => {
-	const said = (rows: KeyStatusRow[]) =>
-		describeOsKeys({ data: rows, reply: ran(0), isLoading: false });
-
-	it('one missing → named; two → counted; none → nothing', () => {
-		expect(said(ROWS)).toBe('Needs its Anthropic key');
-		expect(said(ROWS.map((row) => ({ ...row, set: row.name === 'soniox' })))).toBe('Needs 2 keys');
-		expect(said(ROWS.map((row) => ({ ...row, set: true })))).toBeNull();
-	});
-
-	it('crew has not answered → nothing claimed', () =>
-		expect(describeOsKeys({ data: null, reply: null, isLoading: true })).toBeNull());
 });

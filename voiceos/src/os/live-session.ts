@@ -17,7 +17,7 @@ export interface LiveSessionDeps {
 	haiku: HaikuClient;
 	readSonioxKey: () => string | null;
 	/** Every voice key is set. Without one words are only written down, and no provider is asked */
-	canTalk?: () => boolean;
+	canTalk: () => boolean;
 	transport?: OmnioTransport;
 	clock?: Clock;
 	saveNote?: (note: string) => void;
@@ -40,7 +40,7 @@ export interface LiveSession {
 
 export const createLiveSession = (
 	id: string,
-	{ jev, haiku, readSonioxKey, canTalk = () => true, transport, clock, saveNote }: LiveSessionDeps,
+	{ jev, haiku, readSonioxKey, canTalk, transport, clock, saveNote }: LiveSessionDeps,
 ): LiveSession => {
 	const timed = clock ? { clock } : {};
 	const session = new WorkspaceSession({ id, ...timed });

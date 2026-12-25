@@ -1006,7 +1006,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "keys",
-					Description:  "Voice OS's API keys: bare (or status) lists the Soniox key and the two only the Voice OS tab needs (Jev's and Anthropic's) with whether each is set and where — never a value (--json marks the optional ones); set reads one from stdin (hidden at a terminal), checks it with the service where one can be asked, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.",
+					Description:  "Voice OS's API keys: bare (or status) lists the Soniox key and the two that talking to the Voice OS tab takes beside it (Jev's and Anthropic's) with whether each is set and where — never a value (--json marks the optional ones); set reads one from stdin (hidden at a terminal), checks it with the service where one can be asked, and saves it owner-only — a rejected key is not saved. A running server picks it up on its next use.",
 					Usage:        "crew server keys [status] | crew server keys set <soniox|jev|anthropic>",
 					OutputFormat: "<name>\\t<missing|set (<file|env>)>\\t<path>",
 					Subcommands: []CommandInfo{

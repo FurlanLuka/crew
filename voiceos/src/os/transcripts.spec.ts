@@ -60,6 +60,7 @@ const openSession = () => {
 			reply: (params) => ask<string>({ type: 'llm', method: 'reply', params }),
 		},
 		readSonioxKey: () => null,
+		canTalk: () => true,
 	});
 
 	live.attach((message) => write({ type: 'server', message }));

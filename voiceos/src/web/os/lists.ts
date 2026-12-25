@@ -14,6 +14,7 @@ import {
 	canStartTask,
 	clip,
 	describeKind,
+	isManaged,
 	isOffline,
 	lookOfSession,
 	machineTitle,
@@ -120,9 +121,6 @@ export interface SessionsListing {
 
 export const OTHER_HEAD = 'Other';
 
-const isListed = (session: ApiSessionSummary): boolean =>
-	session.kind === 'main' || session.kind === 'chat';
-
 // A group as Chat names it; a group always has a name there, this is only the guard.
 export const groupTitle = (group: ApiGroup): string => group.name || 'Group';
 
@@ -192,7 +190,7 @@ const inactiveByMachine = (params: SessionsParams): ListGroup[] => {
 		.map((id): ListGroup => {
 			const offline = isOffline(params.machines, id);
 			const rows = params.sessions
-				.filter((session) => session.machine === id && isListed(session) && !session.isActive)
+				.filter((session) => session.machine === id && isManaged(session) && !session.isActive)
 				.map((session) => toSessionRow(params, session));
 
 			return {
@@ -210,7 +208,7 @@ export const groupSessions = (
 	params: SessionsParams,
 	{ group: said, all = false }: SessionsQuery = {},
 ): SessionsListing => {
-	const listed = params.sessions.filter(isListed);
+	const listed = params.sessions.filter(isManaged);
 
 	const order = (ref: string): number => {
 		const at = params.active.indexOf(ref);

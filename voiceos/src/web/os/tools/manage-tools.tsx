@@ -9,11 +9,11 @@ import { GroupCard } from '../GroupCard.js';
 import {
 	type GroupDetails,
 	MANAGE_VERBS,
-	type ManageAnswer,
+	type ManageData,
 	type ManageMatch,
-	type ManageRequest,
 	type ManageVerb,
 	type SessionDetails,
+	questionOf,
 	type StartOptions,
 	toGroupDetails,
 	toManageAnswer,
@@ -165,7 +165,7 @@ export const groupDetailsActions = ({ details }: GroupDetailsData): MaybeAction[
 		return [];
 	}
 
-	const { id, name, members } = details;
+	const { id, name, members, size } = details;
 	const group = { groupId: id, groupName: name };
 
 	return [
@@ -179,7 +179,7 @@ export const groupDetailsActions = ({ details }: GroupDetailsData): MaybeAction[
 				`take_out:${ref}`,
 				`Take ${label} out of ${name}`,
 				leaveGroup.with({ ...group, ref, label }),
-				{ suggest: false, ...lastPairConfirm(label, { name, size: members.length }) },
+				{ suggest: false, ...lastPairConfirm(label, { name, size }) },
 			),
 		),
 		members.length > 0 &&
@@ -212,9 +212,7 @@ export const groupDetails = defineTool({
 	describe: ({ data: { details } }) => ({
 		title: details?.name ?? 'Group',
 		spokenTitle: details ? `the ${details.name} group` : 'a group that is gone',
-		subtitle: details
-			? `Group · ${countOf(details.members.length, 'session')}`
-			: 'This group is gone.',
+		subtitle: details ? `Group · ${countOf(details.size, 'session')}` : 'This group is gone.',
 		context: details
 			? {
 					pane: "one group's details",
@@ -272,7 +270,8 @@ export const startActions = (data: StartOptions): MaybeAction[] => {
 						{
 							params: {
 								dir: param.text('Its folder, only when one is said'),
-								...(name ? {} : { name: param.text('Its name, only when one is said') }),
+								// Said on the way in it is filled in already: the card may still change or clear it.
+								name: param.text('Its name, only when one is said'),
 							},
 							hint: `on ${machine.name}: “start it”, “a new one called research”`,
 						},
@@ -320,28 +319,6 @@ const manageFields = z.object({
 	to: z.string().optional(),
 });
 
-export interface ManageData {
-	request: ManageRequest;
-	answer: ManageAnswer;
-}
-
-// "Rename signals on studio-mini to billing?"
-export const questionOf = (request: ManageRequest, answer: ManageAnswer): string => {
-	const [match, ...others] = answer.matches;
-	const who = match && others.length === 0 ? `${match.label} on ${match.machine}` : request.named;
-
-	switch (request.verb) {
-		case 'activate':
-			return `Activate ${who}?`;
-		case 'deactivate':
-			return `Deactivate ${who}? The conversation is kept.`;
-		case 'rename':
-			return `Rename ${who} to ${request.to?.trim() ?? ''}?`;
-		case 'group':
-			return `Put ${who} in ${answer.group?.name ?? ''}?`;
-	}
-};
-
 const doneBy = (match: ManageMatch, { request, answer }: ManageData) =>
 	manageNamed.with({
 		ref: match.ref,
@@ -358,7 +335,8 @@ export const manageActions = (data: ManageData): MaybeAction[] => {
 	return [
 		...(matches.length === 1 && only
 			? [
-					action('do_it', 'Yes, do it', doneBy(only, data), {
+					// Named by its session: a yes to one question is never a yes to another.
+					action(`do_it:${only.ref}`, 'Yes, do it', doneBy(only, data), {
 						hint: `only a yes to this card's question: “yes”, “do it”; ${questionOf(data.request, data.answer)}`,
 					}),
 				]

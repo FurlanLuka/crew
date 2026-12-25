@@ -39,7 +39,7 @@ export interface ObserverOptions {
 	/** True when no voice is on: typed turns need the server to compose replies the voice would otherwise say */
 	compose: () => boolean;
 	/** Every voice key is set; without one no request is decided, only words written down */
-	canTalk?: () => boolean;
+	canTalk: () => boolean;
 	clock?: Clock;
 	/** Where "add a debug note" goes */
 	saveNote?: (note: string) => void;
@@ -271,7 +271,7 @@ export class Observer {
 			return attemptOf(taken);
 		}
 
-		if (this.options.canTalk?.() === false) {
+		if (!this.options.canTalk()) {
 			return attemptOf(this.withoutKeys(turn));
 		}
 

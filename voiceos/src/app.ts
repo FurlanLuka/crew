@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { LOCAL_MACHINE } from './shared/machine-ref.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readMediaFile, sweepMedia } from './sessions/media.js';
@@ -307,7 +308,16 @@ gateway = startGateway({
 	port: Number(process.env.PORT) || 0,
 	index,
 	readMedia: (name) => readMediaFile({ name, dir: mediaDir }),
-	runCrew: runSetupCommand,
+	runCrew: async (machine, command) => {
+		const ran = await runSetupCommand(machine, command);
+
+		// The page reads what is missing right after a save: the watcher would notice a moment too late.
+		if (machine === LOCAL_MACHINE && command.type === 'keys_set') {
+			keys.reload();
+		}
+
+		return ran;
+	},
 	os,
 	attachFile: attachFileTo({
 		readState: () => store.state,

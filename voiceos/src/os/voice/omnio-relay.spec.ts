@@ -78,12 +78,21 @@ const relayOf = (
 	{ holdMs, readKey = () => 'key' }: { holdMs?: number; readKey?: () => string | null } = {},
 ) => {
 	const session = new WorkspaceSession({ id: 'abcdef0123456789', clock });
-	const observer = new Observer({ session, jev, haiku, confMin: 0.6, compose: () => false, clock });
+	const observer = new Observer({
+		session,
+		jev,
+		haiku,
+		confMin: 0.6,
+		canTalk: () => true,
+		compose: () => false,
+		clock,
+	});
 	const omnio = fakeOmnio();
 	const relay = new OmnioRelay({
 		session,
 		observer,
 		readKey,
+		canTalk: () => true,
 		transport: omnio.transport,
 		clock,
 		...(holdMs === undefined ? {} : { holdMs }),

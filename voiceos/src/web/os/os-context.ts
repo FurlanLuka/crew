@@ -14,7 +14,7 @@ import type {
 } from '../../api/schema.js';
 import type { ActResult } from './client.js';
 import type { ApiRequest } from './adapt.js';
-import type { KeyName } from '../keys.js';
+import type { VoiceKeyName } from '../../shared/voice-keys.js';
 import type { Tone } from './look.js';
 
 export interface Overview {
@@ -43,7 +43,7 @@ export interface OsActions {
 	// Soniox's alone. Everything else works without any.
 	canTalk: boolean;
 	canDictate: boolean;
-	missingKeys: KeyName[];
+	missingKeys: VoiceKeyName[];
 	// A key was saved here: what the tab can do is read again.
 	refreshKeys: () => void;
 	// Signed in with a phone's own key: codes and phones are the Mac's.

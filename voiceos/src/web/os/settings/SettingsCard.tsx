@@ -22,7 +22,7 @@ const HEADS = ['Voice OS', 'crew'] as const;
 
 export const SettingsCard = () => {
 	const { machines } = useOverview();
-	const { missingKeys } = useOsActions();
+	const { missingKeys, isPhoneKey } = useOsActions();
 	const { run, side, sideArgs, title } = usePane();
 	const discord = useDiscord();
 	const phoneCount = usePhoneCount();
@@ -76,7 +76,7 @@ export const SettingsCard = () => {
 					</section>
 				))}
 			</div>
-			<VoiceBar hint="Say “show the code for my phone”" />
+			<VoiceBar hint={`Say “${isPhoneKey ? 'what can I say' : 'show the code for my phone'}”`} />
 		</section>
 	);
 };

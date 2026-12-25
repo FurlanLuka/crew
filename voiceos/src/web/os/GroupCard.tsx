@@ -1,6 +1,7 @@
 // One group: its name, its sessions, and what is done to all of them at once.
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
+import { countOf } from '../count.js';
 import { MAX_GROUP_NAME_LENGTH } from '../../shared/groups.js';
 import { toGroupDetails } from './manage.js';
 import { NameItem } from './NameItem.js';
@@ -35,7 +36,8 @@ export const GroupCard = ({
 		);
 	}
 
-	const { members } = details;
+	const { members, size } = details;
+	const away = size - members.length;
 
 	return (
 		<SideFrame label="Group">
@@ -62,6 +64,11 @@ export const GroupCard = ({
 					</small>
 				</div>
 			))}
+			{away > 0 && (
+				<small className="c-dim os-foot-note">
+					{countOf(away, 'more is', 'more are')} on a machine out of reach.
+				</small>
+			)}
 			<div className="os-btns">
 				<button type="button" className="btn sm" onClick={() => run('deactivate_all')}>
 					Deactivate {members.length === 2 ? 'both' : 'all'}

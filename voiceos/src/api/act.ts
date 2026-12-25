@@ -120,6 +120,16 @@ const planRename = (state: State, ref: string, raw: string): ActPlan => {
 const planSessionRequest = (state: State, ref: string, request: SessionRequest): ActPlan => {
 	const session = sessionOf(state, ref);
 
+	// A plain session just removed is already off the list: the name it had is still freed.
+	if (
+		!session &&
+		request.type === 'rename' &&
+		!request.name.trim() &&
+		Object.hasOwn(state.names, ref)
+	) {
+		return accept({ type: 'rename_session', ref, name: '' });
+	}
+
 	if (!session) {
 		return refuse('SESSION_NOT_FOUND', `There is no session ${ref}.`);
 	}

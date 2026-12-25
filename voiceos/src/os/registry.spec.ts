@@ -29,6 +29,7 @@ const setup = ({ maxSessions = 3 } = {}) => {
 				jev: fakeJev('none'),
 				haiku: quietHaiku,
 				readSonioxKey: () => 'key',
+				canTalk: () => true,
 				transport: omnio.transport,
 				clock,
 			}),

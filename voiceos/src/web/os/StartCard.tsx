@@ -6,6 +6,7 @@ import { countOf } from '../count.js';
 import { type StartMachine, type StartOptions, toStartOptions } from './manage.js';
 import { useOverview, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
+import { useIsMakingPlain } from './started.js';
 import { useLiveReport } from './use-live-report.js';
 import { useTurnGuard } from './use-turn-guard.js';
 
@@ -50,7 +51,7 @@ const NewPlainSession = ({ data }: { data: StartOptions }) => {
 	const guard = useTurnGuard();
 	const [dir, setDir] = useState('');
 	const [name, setName] = useState(data.name);
-	const isStarting = guard.isHeld('start');
+	const isStarting = useIsMakingPlain() || guard.isHeld('start');
 
 	const start = (event: FormEvent) => {
 		event.preventDefault();

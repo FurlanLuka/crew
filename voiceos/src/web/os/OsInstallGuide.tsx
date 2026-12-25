@@ -2,11 +2,7 @@
 // address still holds the key while this shows, so what is saved opens signed in; the tab writes its own
 // address only after it. iPhone and iPad have no install prompt, so they get the two steps; a browser
 // that offers one gets a real Install button.
-import {
-	forgetInstallPrompt,
-	useInstallPrompt,
-	writeInstallDismissed,
-} from '../components/phone/InstallGuide.js';
+import { useInstall } from '../components/phone/InstallGuide.js';
 import { AddBoxIcon, ShareIcon } from '../components/phone/phone-icons.js';
 import { readPlatform } from '../phone.js';
 
@@ -17,28 +13,8 @@ interface OsInstallGuideProps {
 const TITLE = 'Save Voice OS to your home screen';
 
 export const OsInstallGuide = ({ onDismiss }: OsInstallGuideProps) => {
-	const prompt = useInstallPrompt();
+	const { canPrompt, install, dismiss } = useInstall(onDismiss);
 	const isIos = readPlatform(navigator.userAgent, navigator.maxTouchPoints) === 'ios';
-
-	const dismiss = () => {
-		writeInstallDismissed();
-		onDismiss();
-	};
-
-	const install = async () => {
-		if (!prompt) {
-			return;
-		}
-
-		await prompt.prompt();
-		const choice = await prompt.userChoice;
-
-		forgetInstallPrompt();
-
-		if (choice.outcome === 'accepted') {
-			dismiss();
-		}
-	};
 
 	return (
 		<section className="os os-inst" aria-label={TITLE}>
@@ -66,7 +42,7 @@ export const OsInstallGuide = ({ onDismiss }: OsInstallGuideProps) => {
 						</span>
 					</li>
 				</ol>
-			) : prompt ? (
+			) : canPrompt ? (
 				<button type="button" className="btn primary" onClick={() => void install()}>
 					Install
 				</button>

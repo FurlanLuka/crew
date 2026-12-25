@@ -3017,7 +3017,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it("the Voice OS tab's Open Settings → Keys (/voice/settings#vs-keys) → Settings opens on Keys, focused there", async () => {
+	it('an address naming a section (/voice/settings#vs-keys) → Settings opens on it, focused there', async () => {
 		const { context, page } = await signIn();
 		await page.goto(`http://localhost:${gateway.port}/voice/settings#vs-keys`);
 		await waitUntil(() => store.state.view.kind === 'settings');

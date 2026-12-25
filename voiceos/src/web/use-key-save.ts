@@ -2,7 +2,7 @@
 // said of it.
 import { type FormEvent, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
-import type { KeyName } from './keys.js';
+import type { VoiceKeyName } from '../shared/voice-keys.js';
 import { isOk, readCrewLine, runCrew } from './setup/api.js';
 
 export interface KeySave {
@@ -14,7 +14,7 @@ export interface KeySave {
 	save: (event: FormEvent) => Promise<void>;
 }
 
-export const useKeySave = (name: KeyName, onSaved?: () => void): KeySave => {
+export const useKeySave = (name: VoiceKeyName, onSaved?: () => void): KeySave => {
 	const [value, setValue] = useState<string | null>(null);
 	const [result, setResult] = useState<KeySave['result']>(null);
 	const [isBusy, setIsBusy] = useState(false);

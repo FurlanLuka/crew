@@ -80,7 +80,7 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 	root(ROOT.group, 'Open a group of sessions by its name', sessionsList, {
 		params: GROUP_PARAMS,
 		suggest: false,
-		hint: 'only when asked to open or show a group from Chat\'s top bar, e.g. "show the work group", "open my personal sessions"',
+		hint: 'only when asked to open or show a group of sessions, e.g. "show the work group", "open my personal sessions"',
 	}),
 	// Hints keep the look-alikes apart: every workstream's tasks against one workstream's card, and a
 	// name said against "go back to" a session opened before (both open it; the name is what was said).

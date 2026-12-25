@@ -614,9 +614,6 @@
 .os-matches {
 	gap: 8px;
 }
-.os-matches .os-list-row + .os-list-row {
-	margin-top: 0;
-}
 .os-list-row:hover,
 .os-list-row.is-on {
 	background: var(--elev-3);

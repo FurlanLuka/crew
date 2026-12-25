@@ -4,20 +4,16 @@ import { z } from 'zod';
 import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
 import { activateRequest, type ApiRequest, describeRefusal, part, sessionPath } from '../adapt.js';
 import { countOf } from '../../count.js';
-import type { ActResult, OsClient } from '../client.js';
 import { MANAGE_VERBS } from '../manage.js';
-import { noteStart } from '../started.js';
+import { beginStart, isMakingPlain, setMakingPlain } from '../started.js';
 import { isOk, readCrewLine, runCrew } from '../../setup/api.js';
 import { defineMutation } from './kit.js';
-import { outcomeOf } from './mutations.js';
+import { outcomeOf, run } from './mutations.js';
 import { TOOL } from '../../../shared/os-tools.js';
 
 const ref = z.string().min(1);
 const group = { groupId: z.string().min(1), groupName: z.string() };
 const session = { ref, label: z.string() };
-
-const run = (api: OsClient, request: ApiRequest): Promise<ActResult> =>
-	api.act(request.method, request.path, request.body);
 
 const groupPath = (id: string): string => `/groups/${part(id)}`;
 
@@ -157,19 +153,18 @@ export const activateAndOpen = defineMutation({
 	name: 'activate-and-open',
 	fields: z.object(session),
 	run: async ({ fields, api }) => {
+		const settle = beginStart();
 		const result = await run(api, activateRequest(fields.ref));
 
-		if (result.ok) {
-			noteStart({ kind: 'started', ref: fields.ref });
-		}
+		settle(result.ok ? { kind: 'started', ref: fields.ref } : { kind: 'failed', text: null });
 
 		return outcomeOf(result, `Activated ${fields.label}.`);
 	},
 });
 
-// crew's server gives a tool ten seconds; crew on a slow machine can take longer to make a session, and
-// it is still made: the tab opens it once it is.
-const ANSWER_WITHIN_MS = 7_000;
+// The tab does one thing at a time, and a click made meanwhile finds its card read anew and is refused:
+// a crew slower than this is answered with "still starting", and the tab opens the session once made.
+const ANSWER_WITHIN_MS = 500;
 
 export const startPlain = defineMutation({
 	name: 'start-plain',
@@ -180,19 +175,32 @@ export const startPlain = defineMutation({
 		name: z.string().optional(),
 	}),
 	run: async ({ fields, api }) => {
+		// One at a time, however slow: words said twice must not make two.
+		if (isMakingPlain()) {
+			return { status: 'conflict', speech: 'The last one is still starting.' };
+		}
+
 		const dir = fields.dir?.trim();
 		const name = fields.name?.trim();
 		const title = name || 'a plain session';
 		let isLate = false;
+
+		setMakingPlain(true);
+		const settle = beginStart();
 		const starting = run(api, {
 			method: 'POST',
 			path: '/sessions',
 			body: { machine: fields.machine, ...(dir ? { dir } : {}), ...(name ? { name } : {}) },
 		}).then((result) => {
+			setMakingPlain(false);
+
 			if (result.ok && result.ref) {
-				noteStart({ kind: 'started', ref: result.ref });
-			} else if (!result.ok && isLate) {
-				noteStart({ kind: 'failed', text: describeRefusal(result.code, result.message) });
+				settle({ kind: 'started', ref: result.ref });
+			} else {
+				settle({
+					kind: 'failed',
+					text: !result.ok && isLate ? describeRefusal(result.code, result.message) : null,
+				});
 			}
 
 			return result;
@@ -206,12 +214,13 @@ export const startPlain = defineMutation({
 		const result = await Promise.race([starting, late]);
 		const done = `Started ${title} on ${fields.machineName}.`;
 
-		return result
-			? outcomeOf(result, done)
-			: {
-					status: 'done',
-					speech: `Still starting ${title} on ${fields.machineName}. It opens once it is ready.`,
-				};
+		if (result) {
+			return outcomeOf(result, done);
+		}
+
+		const waiting = `Still starting ${title} on ${fields.machineName}. It opens once it is ready.`;
+
+		return { status: 'done', speech: waiting, toast: waiting };
 	},
 });
 
@@ -221,7 +230,7 @@ export const removeSession = defineMutation({
 	name: 'remove-session',
 	fields: z.object(session),
 	run: async ({ fields, api }): Promise<MutationResult> => {
-		await run(api, deactivateRequest(fields.ref));
+		const stopped = await run(api, deactivateRequest(fields.ref));
 
 		const reply = await runCrew(readMachine(fields.ref), {
 			type: 'chat_rm',
@@ -231,7 +240,12 @@ export const removeSession = defineMutation({
 		if (!isOk(reply)) {
 			return {
 				status: 'conflict',
-				speech: readCrewLine(reply) || `${fields.label} was not removed.`,
+				speech: [
+					readCrewLine(reply) || `${fields.label} was not removed.`,
+					stopped.ok ? 'It is deactivated.' : '',
+				]
+					.filter(Boolean)
+					.join(' '),
 			};
 		}
 

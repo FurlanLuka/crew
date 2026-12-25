@@ -29,8 +29,8 @@ export interface Paths {
 	keysDir: string;
 }
 
-// The AI providers' keys. Chat needs only Soniox's, for dictation; the Voice OS tab needs all three:
-// Soniox hears and speaks, Jev picks what a request does, Claude (Anthropic) fills in the words and
+// The AI providers' keys, none of them required: dictation takes Soniox's alone, talking to the Voice OS
+// tab all three (shared/voice-keys.ts). Soniox hears and speaks, Jev picks what a request does, Claude (Anthropic) fills in the words and
 // writes the news.
 export interface Keys {
 	soniox: string | null;

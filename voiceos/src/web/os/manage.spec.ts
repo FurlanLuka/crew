@@ -5,15 +5,21 @@ import { overview } from './tools/tool-fixtures.js';
 
 const signals = summary('vm1:signals/wrk1', { label: 'signals' });
 const crew = summary('crew/main', { label: 'crew', isActive: false, status: 'stopped' });
-const WORK = { id: 'g1', name: 'work', color: 'blue' as const, members: ['store-front/main'] };
+const WORK = {
+	id: 'g1',
+	name: 'work',
+	color: 'blue' as const,
+	members: ['store-front/main'],
+	size: 1,
+};
 
 const seeded = overview({
 	sessions: [...overview().sessions, signals, crew],
-	groups: [{ ...WORK, members: ['store-front/main', 'chat/notes'] }],
+	groups: [{ ...WORK, members: ['store-front/main', 'chat/notes'], size: 2 }],
 });
 
 describe('toSessionDetails', () => {
-	it('an active one in a group → its group, the groups, and the others a new group can start with', () => {
+	it('an active one in a group → its group, the groups, and the ungrouped ones a new group can start with', () => {
 		const details = toSessionDetails(seeded, 'store-front/main');
 
 		expect(details).toMatchObject({
@@ -22,7 +28,7 @@ describe('toSessionDetails', () => {
 			isPlain: false,
 			group: { id: 'g1', name: 'work', size: 2 },
 		});
-		expect(details?.others.map((each) => each.ref)).toEqual(['chat/notes', 'vm1:signals/wrk1']);
+		expect(details?.others.map((each) => each.ref)).toEqual(['vm1:signals/wrk1']);
 	});
 
 	it('gone, or a task → null', () => {
@@ -61,8 +67,14 @@ describe('toSessionDetails', () => {
 });
 
 describe('toGroupDetails', () => {
+	it('one on a machine out of reach → not a member shown, still counted', () => {
+		const away = overview({ groups: [{ ...WORK, members: ['chat/notes'], size: 2 }] });
+
+		expect(toGroupDetails(away, 'g1')).toMatchObject({ size: 2, members: [{ ref: 'chat/notes' }] });
+	});
+
 	it('its members in order; one no longer listed is left out', () => {
-		const gone = overview({ groups: [{ ...WORK, members: ['chat/notes', 'gone/main'] }] });
+		const gone = overview({ groups: [{ ...WORK, members: ['chat/notes', 'gone/main'], size: 2 }] });
 
 		expect(toGroupDetails(gone, 'g1')?.members.map((each) => each.ref)).toEqual(['chat/notes']);
 		expect(toGroupDetails(gone, 'g9')).toBeNull();
@@ -132,7 +144,10 @@ describe('toManageAnswer', () => {
 		[{ verb: 'activate', named: 'store front' }, 'store-front is already active.'],
 		[{ verb: 'deactivate', named: 'crew' }, 'crew is not active.'],
 		[{ verb: 'activate', named: 'crew', machine: 'attic' }, 'No machine is called attic.'],
-		[{ verb: 'group', named: 'signals', to: 'garden' }, 'No group is called garden.'],
+		[
+			{ verb: 'group', named: 'signals', to: 'garden' },
+			"No group is called garden. A new one is made from a session's details.",
+		],
 	] as const)('%j → why not', (request, problem) =>
 		expect(toManageAnswer(seeded, request)).toMatchObject({ matches: [], problem }),
 	);

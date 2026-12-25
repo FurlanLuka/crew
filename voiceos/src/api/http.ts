@@ -219,6 +219,9 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		return response;
 	};
 
+	// Taken while crew makes their sessions, which nothing lists yet.
+	const namesBeingMade = new Set<string>();
+
 	const requireOs = (): OsRoutes => {
 		if (!options.os) {
 			throw new ApiFailure('UNAVAILABLE', 'the Voice OS tab is not available here');
@@ -354,8 +357,11 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		{
 			method: 'POST',
 			pattern: ['sessions'],
-			run: async ({ request }) => {
+			run: async ({ request, server }) => {
 				const body = await readBody(request, startSessionBodySchema);
+
+				// Bun closes a connection idle for 10 s; crew on a slow machine takes longer to make one.
+				server?.timeout(request, 0);
 
 				if (body.machine !== LOCAL_MACHINE && !Object.hasOwn(store.state.machines, body.machine)) {
 					throw new ApiFailure('INVALID_BODY', `There is no machine ${body.machine}.`);
@@ -364,6 +370,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 				const ref = await addPlainSession({
 					state: store.state,
 					runCrew: options.runCrew,
+					names: namesBeingMade,
 					...body,
 				});
 

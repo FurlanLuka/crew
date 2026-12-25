@@ -19,6 +19,8 @@ interface StartSessionParams {
 	machine: string;
 	dir?: string | undefined;
 	name?: string | undefined;
+	// The names of the sessions being made now, normalized: held here while this one is.
+	names: Set<string>;
 }
 
 export const addPlainSession = async ({
@@ -27,6 +29,7 @@ export const addPlainSession = async ({
 	machine,
 	dir,
 	name: rawName = '',
+	names,
 }: StartSessionParams): Promise<string> => {
 	const name = toSessionName(rawName);
 
@@ -34,11 +37,13 @@ export const addPlainSession = async ({
 		throw new ApiFailure('UNAVAILABLE', `${readMachineTitle(state, machine)} is out of reach.`);
 	}
 
-	if (name && !normalizeName(name)) {
+	const key = normalizeName(name);
+
+	if (name && !key) {
 		throw new ApiFailure('INVALID_BODY', 'A name needs a letter or a digit.');
 	}
 
-	if (name && findNamedRef(state, name)) {
+	if (name && (findNamedRef(state, name) || names.has(key))) {
 		throw new ApiFailure('NAME_TAKEN', `A session is already called ${name}.`);
 	}
 
@@ -46,12 +51,14 @@ export const addPlainSession = async ({
 		throw new ApiFailure('UNAVAILABLE', 'crew is not available here');
 	}
 
+	names.add(key);
+
 	const reply = readReply(
 		await runCrew(machine, {
 			type: 'chat_add',
 			...(dir ? { dir } : {}),
 			...(name ? { name } : {}),
-		}),
+		}).finally(() => names.delete(key)),
 	);
 
 	if (!reply.ok) {

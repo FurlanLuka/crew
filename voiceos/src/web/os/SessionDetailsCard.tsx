@@ -124,7 +124,7 @@ const GroupItem = ({ details }: { details: SessionDetails }) => {
 				<small className="c-dim">Only active sessions are grouped.</small>
 			)}
 			{details.isActive && others.length === 0 && (
-				<small className="c-dim">A group needs another active session.</small>
+				<small className="c-dim">A new group needs another active session that is in none.</small>
 			)}
 			{isMaking && <NewGroupForm others={others} onCancel={() => setIsMaking(false)} />}
 		</section>
@@ -219,7 +219,12 @@ export const SessionDetailsCard = ({
 				<div className="os-item">
 					<div className="os-row">
 						<b className="os-grow">Remove</b>
-						<button type="button" className="btn sm ghost" onClick={() => run('remove')}>
+						<button
+							type="button"
+							className="btn sm ghost"
+							disabled={details.isOffline}
+							onClick={() => run('remove')}
+						>
 							Remove…
 						</button>
 					</div>

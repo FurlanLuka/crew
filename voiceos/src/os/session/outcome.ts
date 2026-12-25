@@ -167,9 +167,11 @@ export const SPOKEN = {
 	notWorkedOut: "I couldn't work that out just now.",
 	keyProblem: ({ provider, problem }: Pick<ProviderKeyError, 'provider' | 'problem'>) =>
 		problem === 'missing'
-			? `The ${provider} key isn't set. Add it in Settings, under Keys.`
-			: `${provider} didn't accept its key. Check it in Settings, under Keys.`,
+			? `The ${provider} key isn't set. Add it in Settings, under Voice.`
+			: `${provider} didn't accept its key. Check it in Settings, under Voice.`,
 	needsKeys: 'Asking for things needs the voice keys. Add them in Settings, under Voice.',
+	// The mic was tapped and its field never opened.
+	dictationFailed: "Dictation didn't start. Tap the mic again.",
 	unsupported: "The workspace can't do that.",
 	stillRunning: 'Still working on it; the screen will update.',
 } as const;

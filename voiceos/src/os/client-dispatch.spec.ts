@@ -383,10 +383,10 @@ describe('only words written down (a voice key is missing)', () => {
 		await asked;
 
 		expect(tab.omnio.creates).toEqual([]);
-		expect(tab.browser.sent.at(-1)).toMatchObject({
+		expect(tab.browser.sent.at(-1)).toEqual({
 			type: 'voice_status',
 			status: 'error',
-			isKeyProblem: true,
+			message: SPOKEN.dictationFailed,
 		});
 	});
 
@@ -432,6 +432,30 @@ describe('only words written down (a voice key is missing)', () => {
 		expect(tab.jev.asked).toEqual([]);
 	});
 
+	it('“send” said, more words right behind it on the same line → they ask nobody', async () => {
+		const tab = await open();
+
+		await Promise.all([tab.clickMic(), tab.voiceOn()]);
+		tab.omnio.event({ type: 'user_message', text: 'the build is green' });
+		await until(() => tab.live.session.view().capture?.text.includes('green') ?? false);
+		tab.omnio.event({ type: 'user_message', text: 'Send.' });
+		tab.omnio.event({ type: 'user_message', text: 'show me the admins' });
+		await until(() => !tab.live.relay.isOn);
+		await tick(5);
+
+		expect(tab.live.session.view().capture).toBeNull();
+		expect(tab.jev.asked).toEqual([]);
+	});
+
+	it('the line is told nothing of what is on screen', async () => {
+		const tab = await open();
+
+		await Promise.all([tab.clickMic(), tab.voiceOn()]);
+
+		expect(JSON.stringify(tab.omnio.creates)).not.toContain('Admins');
+		expect(tab.omnio.sent.filter((m) => m.type === 'state')).toEqual([]);
+	});
+
 	it('cancelled while the line is still opening → it never stays on', async () => {
 		const tab = await open();
 		const { promise, resolve } = Promise.withResolvers<void>();
@@ -453,8 +477,10 @@ describe('only words written down (a voice key is missing)', () => {
 		const tab = await open();
 
 		await Promise.all([tab.clickMic(), tab.voiceOn()]);
-		await tab.send({ type: 'undo' });
+		// Clicked while the field is still open, so the line is too.
+		tab.live.relay.clicked('Show me the admins', { done: true, speech: 'Here.' });
 
+		expect(tab.live.relay.isOn).toBe(true);
 		expect(tab.omnio.sent.filter((m) => m.type === 'event')).toEqual([]);
 	});
 });

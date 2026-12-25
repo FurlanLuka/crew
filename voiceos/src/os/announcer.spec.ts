@@ -146,7 +146,14 @@ const setup = async ({ isOn = true, greets = true } = {}) => {
 const observerOf = (session: WorkspaceSession, jev: JevClient): Observer => {
 	const haiku: HaikuClient = { fill: async () => ({}), reply: async () => '' };
 
-	return new Observer({ session, jev, haiku, confMin: 0.6, compose: () => false });
+	return new Observer({
+		session,
+		jev,
+		haiku,
+		confMin: 0.6,
+		canTalk: () => true,
+		compose: () => false,
+	});
 };
 
 describe('AnnouncementQueue', () => {

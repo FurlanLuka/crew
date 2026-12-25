@@ -12,6 +12,7 @@ const setup = async () => {
 		jev: fakeJev('root.admins'),
 		haiku: quietHaiku,
 		readSonioxKey: () => 'key',
+		canTalk: () => true,
 		transport: omnio.transport,
 	});
 

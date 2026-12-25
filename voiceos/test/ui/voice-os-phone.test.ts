@@ -4,7 +4,7 @@ import type { Page } from 'playwright';
 import { COOKIE_NAME } from '../../src/gateway/auth.js';
 import { Store } from '../../src/state/store.js';
 import { PAGE_PHONE_KEY, PAGE_TOKEN } from './page-server.js';
-import { API, FRONT, SIGNALS } from './os-seed.js';
+import { FRONT, SIGNALS } from './os-seed.js';
 import {
 	blur,
 	bigCard,
@@ -174,6 +174,18 @@ describe('the size of the screen', () => {
 		await page.getByRole('dialog', { name: 'Dev servers' }).waitFor({ timeout: 5000 });
 		await shoot(page, 'Phone-sideways');
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(844);
+
+		await page.getByRole('button', { name: 'Close Dev servers' }).last().click();
+		await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 5000 });
+
+		// An ask open: its sheet scrolls, and the message box stays whole on the screen.
+		await page.goto(h.server.url(`/os/session/${FRONT}`));
+		await waitForTitle(page, FRONT);
+		await page.getByRole('region', { name: 'permission' }).waitFor({ timeout: 5000 });
+		const box = await bigCard(page).locator('.os-composer-wrap').boundingBox();
+
+		await shoot(page, 'Phone-sideways-ask');
+		expect(box && box.y >= 0 && box.y + box.height <= 390).toBe(true);
 		await context.close();
 	});
 });

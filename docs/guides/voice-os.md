@@ -133,12 +133,15 @@ The full list of what the tab understands, with examples, is in
 ## Confirmations
 
 Things that are hard to take back ask first, whether you clicked or spoke: running a held command,
-restarting or stopping the dev servers, closing a task. Answer with **Yes** or **No**, or say "yes"
+restarting or stopping the dev servers, closing a task, removing a session, deactivating one that is
+working or a whole group, and taking a session out of a group of two, which ends the group. A session
+you name ("rename signals to billing") asks on a card beside. Answer with **Yes** or **No**, or say "yes"
 or "no".
 
 A few answers are clicks only. **Always allow** changes the rules for every later call, and copying a
 secret hands a file to another session, so said aloud they are refused and the tab asks you to press
-the button. Allow once, approve the plan and deny still work by voice. "Deny" alone denies with no
+the button. Saving a key, making or revoking a phone's code and making a new group are clicks too.
+Allow once, approve the plan and deny still work by voice. "Deny" alone denies with no
 reason; "deny, use the staging database" sends your reason with it, word for word.
 
 ## Dictating a message

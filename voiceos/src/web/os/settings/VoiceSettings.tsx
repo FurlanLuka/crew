@@ -6,11 +6,7 @@ import { KEY_INFO } from '../../key-info.js';
 import { useKeySave } from '../../use-key-save.js';
 import { useOsActions } from '../os-context.js';
 
-const KEYS: { name: VoiceKeyName; does: string }[] = [
-	{ name: 'soniox', does: 'Hears you and speaks. Enough by itself for dictation.' },
-	{ name: 'jev', does: 'Picks what your words do.' },
-	{ name: 'anthropic', does: 'Fills in names and answers, and writes the news.' },
-];
+const KEYS: VoiceKeyName[] = ['soniox', 'jev', 'anthropic'];
 
 const From = ({ name }: { name: VoiceKeyName }): ReactNode => {
 	const { from, link } = KEY_INFO[name];
@@ -30,9 +26,9 @@ const From = ({ name }: { name: VoiceKeyName }): ReactNode => {
 	);
 };
 
-const KeyItem = ({ name, does }: { name: VoiceKeyName; does: string }) => {
+const KeyItem = ({ name }: { name: VoiceKeyName }) => {
 	const { missingKeys, refreshKeys } = useOsActions();
-	const { title, placeholder, isChecked } = KEY_INFO[name];
+	const { title, forTab, placeholder, isChecked } = KEY_INFO[name];
 	const { value, setValue, result, isBusy, save } = useKeySave(name, refreshKeys);
 	const isSet = !missingKeys.includes(name);
 	const isBad = result !== null && !result.isOk;
@@ -44,7 +40,7 @@ const KeyItem = ({ name, does }: { name: VoiceKeyName; does: string }) => {
 				<b className="os-grow">{title}</b>
 				{!isSet && <span className="tone-off">Not set</span>}
 			</div>
-			<small className="c-dim">{does}</small>
+			<small className="c-dim">{forTab}</small>
 			{result && (
 				<small className={isBad ? 'c-crit' : 'c-good'} role="status">
 					{result.text}
@@ -92,7 +88,7 @@ const KeyItem = ({ name, does }: { name: VoiceKeyName; does: string }) => {
 export const VoiceSettings = () => (
 	<>
 		{KEYS.map((key) => (
-			<KeyItem key={key.name} {...key} />
+			<KeyItem key={key} name={key} />
 		))}
 		<small className="c-dim os-foot-note">Keys stay on This Mac.</small>
 	</>

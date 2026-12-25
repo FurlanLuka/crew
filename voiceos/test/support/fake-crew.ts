@@ -1552,7 +1552,8 @@ export const createFakeCrew = ({
 			case 'config_refresh':
 				return said('tmux config rewritten');
 			case 'keys_set':
-				return command.value.startsWith('sk-ant-') || command.name === 'soniox'
+				// As crew: Jev's has no check, so it is saved as given.
+				return command.value.startsWith('sk-ant-') || command.name !== 'anthropic'
 					? json({ ...readGolden<object>('server-keys-set.json'), saved: command.name })
 					: {
 							kind: 'ran',

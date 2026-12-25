@@ -1,10 +1,9 @@
 // A request that named its session: the question before anything changes, or the ones it could mean.
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
-import { type ManageRequest, toManageAnswer } from './manage.js';
+import { type ManageData, type ManageRequest, questionOf, toManageAnswer } from './manage.js';
 import { useOverview, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
-import { type ManageData, questionOf } from './tools/manage-tools.js';
 import { useLiveReport } from './use-live-report.js';
 import { useTurnGuard } from './use-turn-guard.js';
 
@@ -22,6 +21,7 @@ export const ManageCard = ({ data: loaded, report }: ToolViewProps<ManageData, M
 	);
 	const data = fresh ?? loaded;
 	const { matches, problem } = data.answer;
+	const yes = `do_it:${matches[0]?.ref ?? ''}`;
 
 	useLiveReport(fresh, report);
 
@@ -64,8 +64,8 @@ export const ManageCard = ({ data: loaded, report }: ToolViewProps<ManageData, M
 					<button
 						type="button"
 						className="btn sm primary"
-						disabled={guard.isHeld('do_it')}
-						onClick={() => guard.hold('do_it', () => run('do_it'))}
+						disabled={guard.isHeld(yes)}
+						onClick={() => guard.hold(yes, () => run(yes))}
 					>
 						Yes
 					</button>

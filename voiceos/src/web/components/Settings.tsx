@@ -5,13 +5,7 @@ import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { MachineStatus, State } from '../../shared/protocol.js';
 import { readAlwaysChat, writeAlwaysChat } from '../home/prefs.js';
 import { describeDiscordTarget } from '../discord-status.js';
-import {
-	isKeyMissing,
-	type KeyName,
-	type KeyState,
-	type KeyStatusRow,
-	readOptionalKeyState,
-} from '../keys.js';
+import { isKeyMissing, type KeyState, type KeyStatusRow, readOptionalKeyState } from '../keys.js';
 import { KEY_INFO, type KeyInfo } from '../key-info.js';
 import { IS_PHONE_LINK } from '../phone.js';
 import { useCrew } from '../setup/api.js';
@@ -365,7 +359,7 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 		return () => observer.disconnect();
 	}, []);
 
-	// An address naming a section (the Voice OS tab's "Open Settings → Keys" is #vs-keys) opens on it,
+	// An address naming a section (/voice/settings#vs-keys) opens on it,
 	// with focus there so the keyboard starts at that section too. Taken once, as the page loaded.
 	useEffect(() => {
 		const id = openingSection;

@@ -23,6 +23,7 @@ import {
 	stateOfTask,
 	type Tone,
 	toneOfTask,
+	isManaged,
 } from '../look.js';
 import { listNeeds, type NeedRow } from '../needs.js';
 import type { Overview } from '../os-context.js';
@@ -100,7 +101,7 @@ const describeSessionsSubtitle = (data: ListPaneData): string => {
 	const hidden = sessions ? sessions.total - sessions.active : 0;
 
 	if (sessions?.only) {
-		return 'a group from Chat';
+		return `Group · ${countOf(rowsOf(data).length, 'session')}`;
 	}
 
 	if (!sessions || sessions.isShowingAll) {
@@ -187,7 +188,9 @@ const describeSessions = (data: ListPaneData) => {
 	const needs = needsCount(data);
 	const groups = sessions?.named.map((group) => group.name) ?? [];
 	const needsLine = needs > 0 ? `, ${countOf(needs, 'needs', 'need')} you` : '';
-	const missing = sessions?.missing ? `No group is called ${sessions.missing}. ` : '';
+	const missing = sessions?.missing
+		? `No group is called ${sessions.missing}, so here are all of them. `
+		: '';
 	const shown = sessions?.only
 		? `${countOf(rows.length, 'session')} in ${sessions.only.name}`
 		: sessions?.isShowingAll
@@ -235,7 +238,7 @@ const sessionsViewActions = (data: ListPaneData): (ActionSpec | false | null)[] 
 					sessionsList.with({ group: group.id }),
 					{
 						suggest: false,
-						hint: `only when asked to show the ${group.name} group, a group from Chat`,
+						hint: `only when asked to show the ${group.name} group`,
 					},
 				),
 			),
@@ -284,7 +287,7 @@ export const sessionsList = defineCollection({
 });
 
 // What a group request takes when said: the group's name.
-export const GROUP_PARAMS = { group: param.text("The group's name, as in Chat") };
+export const GROUP_PARAMS = { group: param.text("The group's name") };
 
 export interface NeedsPaneData {
 	rows: NeedRow[];
@@ -349,7 +352,7 @@ export const findSessions = (overview: Overview, name: string): FindPaneData['ma
 	const wanted = normal(name);
 	const holds = (text: string) => normal(text).includes(wanted);
 	const sessions = overview.sessions
-		.filter((session) => session.kind === 'main' || session.kind === 'chat')
+		.filter(isManaged)
 		.filter((session) => holds(session.label) || holds(session.ref))
 		.map((session) => ({
 			ref: session.ref,

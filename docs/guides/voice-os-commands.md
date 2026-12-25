@@ -11,7 +11,7 @@ in Chat. For the bigger picture, read [the Chat guide](chat.md) and [the Voice O
 - [What you type](#what-you-type)
 - [The / menu](#the--menu)
 - [The page's own / commands](#the-pages-own--commands)
-- [Where each action is](#where-each-action-is)
+- [Where each action is in Chat](#where-each-action-is-in-chat)
 - [What you say in the Voice OS tab](#what-you-say-in-the-voice-os-tab)
 
 ## What you type
@@ -62,7 +62,7 @@ Chat and Voice OS both have these. They run on the page and never reach Claude.
 The first five need a session on screen (Set up's chat counts); without one the page says "Open a
 session to use /…". A command typed wrong shows how to type it instead of going anywhere.
 
-## Where each action is
+## Where each action is in Chat
 
 | To | On the page |
 | --- | --- |
@@ -99,6 +99,7 @@ was picked and how sure it was (a dictated message only by its length).
 | --- | --- |
 | "show all tasks", "all the tasks" | The big card shows every task, across workstreams. |
 | "show all sessions", "my sessions" | The big card lists the sessions. |
+| "show the work group", "open my personal sessions" | The big card lists that group's sessions alone. |
 | "dev servers", "show me the dev servers", "open the dev servers" | The session's dev servers open beside the big card. |
 | "show tasks", "what are the tasks" | The workstream's tasks open beside it. |
 | "open tools", "show the tools" | The saved tools open beside it. |
@@ -121,6 +122,7 @@ was picked and how sure it was (a dictated message only by its length).
 | "start a session", "start a session called research on studio-mini" | Opens Start a session: the machine first, then an inactive session to activate or a new plain one. |
 | "details of store-front" | From the Sessions list: its name, its group and whether it is active, beside the list. "call it billing" or "deactivate it" then act on that one. |
 | "show the settings", "show the voice keys", "show the code for my phone" | Opens Settings, or one of its cards. Saving a key, making a code and revoking a device are clicks. |
+| "what can I say" | Opens What you can say, with examples. |
 | "input" | Starts a message in the session's box (see below). |
 
 Delete and close are the same thing for a task: crew keeps no hard delete. Closing trashes the task's

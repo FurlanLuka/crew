@@ -325,7 +325,7 @@ path URL-encoded (`store-front%2Fmain`, `vm1%3Astore-front%2Fmain%231`).
 Reads come off the store's State. Actions are checked against it, then dispatched as the Action
 the page would send, so the reducer decides what they do and a ref on another machine goes over
 its link like a click on the page; nothing here is a second implementation. Each answers `202
-{ok: true}` or `{error: {code, message}}` with a typed code (`SESSION_NOT_FOUND`, `ASK_NOT_OPEN`,
+{ok: true}` (`POST /sessions` waits for crew and answers `201 {ref}`) or `{error: {code, message}}` with a typed code (`SESSION_NOT_FOUND`, `ASK_NOT_OPEN`,
 `ASK_KIND_MISMATCH`, `ASK_WAITING`, `TASK_CLOSED`, `NAME_TAKEN`, `INVALID_BODY`, `INVALID_QUERY`, …;
 `API_ERROR_CODES`). Three are `409`s for an action that would change nothing: `NAME_UNCHANGED` (a
 rename to the name it already has), `NOT_RUNNING` (an interrupt for a session working on nothing)
@@ -345,7 +345,7 @@ Activate and deactivate take a workstream's session (main or plain) only, never 
 | `GET /groups` | Chat's tab groups over the active set: `{groups: [{id, name, color, members}], active}`, the groups in the bar's order (where each one's first member sits), each group's members and `active` (every active session, grouped or not) in the developer's order. A group with no member listed now is left out. |
 | `GET /sessions/:ref?before=&limit=` | One session: asks, blocked calls (`denials`), queue, attachments, sub-agents, models, the reply still arriving (`draft`), its workstream's tasks (a main or plain session's; a task's session has none), and its stream newest last, one page (`stream.before` is the cursor for the page before). A permission ask carries Claude Code's `suggestions` as it gave them: what "always allow" remembers. |
 | `POST /groups` `{name, color?, refs}`; `POST /groups/:id` `{name?, color?}`, `DELETE /groups/:id`; `POST /groups/:id/members` `{ref}`, `DELETE /groups/:id/members/:ref` | Make a group from two active sessions, rename it, ungroup it, put a session in or take it out (`GROUP_NOT_FOUND`; `NOT_ACTIVE`: only active sessions are grouped). A group left with one member ends. |
-| `POST /sessions` `{machine, dir?, name?}` | Start a plain session (`crew chat add`) on a machine and activate it once that machine lists it: `{ok, ref}`, `NAME_TAKEN`, `CREW_FAILED` with crew's line, `503` for a machine out of reach. |
+| `POST /sessions` `{machine, dir?, name?}` | Start a plain session (`crew chat add`) on a machine and activate it once that machine lists it: `201 {ref}`, `NAME_TAKEN` (one still being made counts), `CREW_FAILED` with crew's line, `503` for a machine out of reach. |
 | `POST /sessions/:ref/reload` `{kind, force?}`; `POST /debug-notes` `{text, ref?}` | What `/reload-plugins`, `/reload-skills` and `/debug` do. |
 | `GET /sessions/:ref/runs` | What ran beside it, newest last: its sub-agents' transcripts (`isRunning` while one runs, `toolUseId` its Agent call's line) and other sessions' asks of it (`peers`: the read-only copy's steps and answer). |
 | `POST /sessions/:ref/send` `{text}`, `/interrupt`, `/model` `{model}`, `/mode` `{mode}`, `/name` `{name}`, `/activate`, `/deactivate` | The page's actions on a session. |

@@ -80,13 +80,17 @@ export const startPageServer = ({
 	const received: PageServer['received'] = [];
 	const effects: string[] = [];
 	const latency = { worktreesMs: 0 };
+
 	// The plain sessions it starts with are listed only by a store that has them.
 	const readChats = async () => {
 		const reply = await crew.runCrew('local', { type: 'ls_chats' });
 
 		return reply.kind === 'ran' ? parseChats(reply.result.stdout) : [];
 	};
+
 	const seededChats = readChats().then((chats) => new Set(chats.map((chat) => chat.id)));
+	// Made here and listed once: gone from crew, it is gone from the list too.
+	const madeChats = new Set<string>();
 	const filesRoot = mkdtempSync(join(tmpdir(), 'voiceos-page-files-'));
 
 	// Stands in for the cockpit's crew ls worktrees read: what the store lists, plus the worktrees
@@ -99,11 +103,13 @@ export const startPageServer = ({
 		const reply = await crew.runCrew('local', { type: 'ls_worktrees' });
 		const rows: { ref?: unknown }[] =
 			reply.kind === 'ran' ? (JSON.parse(reply.result.stdout || '[]') as { ref?: unknown }[]) : [];
+		const kept = (await readChats()).map(toChatInfo);
 		const { sessions, order } = store.state;
 		const listed = order.flatMap((ref) => {
 			const session = sessions[ref];
+			const isRemoved = madeChats.has(ref) && !kept.some((chat) => chat.ref === ref);
 
-			return session
+			return session && !isRemoved
 				? [
 						{
 							ref,
@@ -128,6 +134,10 @@ export const startPageServer = ({
 			.filter((chat) => !seeded.has(chat.id))
 			.map(toChatInfo)
 			.filter((chat) => !sessions[chat.ref]);
+
+		for (const chat of chats) {
+			madeChats.add(chat.ref);
+		}
 
 		store.dispatch({ type: 'worktrees', worktrees: [...listed, ...made, ...chats] });
 	};

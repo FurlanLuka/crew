@@ -71,7 +71,13 @@ describe('the lists', () => {
 			},
 			groups: {
 				groups: [
-					{ id: 'g1', name: 'work', color: 'blue', members: ['store-front/main', 'chat/notes'] },
+					{
+						id: 'g1',
+						name: 'work',
+						color: 'blue',
+						members: ['store-front/main', 'chat/notes'],
+						size: 2,
+					},
 				],
 				active: ['store-front/main', 'chat/notes'],
 			},
@@ -109,7 +115,7 @@ describe('the lists', () => {
 		const data = await sessionsList.load({ fields: { group: 'holiday' }, api });
 
 		expect(sessionsList.describe({ data, fields: { group: 'holiday' } }).speech).toBe(
-			'No group is called holiday. 2 active sessions.',
+			'No group is called holiday, so here are all of them. 2 active sessions.',
 		);
 	});
 

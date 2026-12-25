@@ -48,7 +48,7 @@ export interface OmnioRelayOptions {
 	observer: Observer;
 	readKey: () => string | null;
 	/** Every voice key is set. Without one the line only hears: nothing on it is answered aloud */
-	canTalk?: () => boolean;
+	canTalk: () => boolean;
 	transport?: OmnioTransport;
 	holdMs?: number;
 	clock?: Clock;
@@ -99,11 +99,16 @@ export class OmnioRelay {
 		this.observer = observer;
 		this.clock = clock ?? SYSTEM_CLOCK;
 		this.holdMs = holdMs ?? HOLD_MS;
-		this.mayTalk = canTalk ?? (() => true);
+		this.mayTalk = canTalk;
 		this.line = new VoiceLine({
 			transport: transport ?? OMNIO,
 			readKey,
-			bodyOf: () => omnioCreateBodyOf({ screen: session.screen(), sessionId: session.id }),
+			bodyOf: () =>
+				omnioCreateBodyOf({
+					// A line that only writes words down is told nothing of what is on screen
+					screen: this.canTalk ? session.screen() : null,
+					sessionId: session.id,
+				}),
 			onConnecting: () => {
 				this.publishedScreen = null;
 				this.status('connecting');
@@ -264,9 +269,13 @@ export class OmnioRelay {
 
 	/** The screen as Omnio reads it; one identical to the last sent is skipped. */
 	publishState(): void {
+		if (!this.isOn || !this.canTalk) {
+			return;
+		}
+
 		const content = compactScreen(this.session.screen());
 
-		if (!this.isOn || this.publishedScreen === content) {
+		if (this.publishedScreen === content) {
 			return;
 		}
 

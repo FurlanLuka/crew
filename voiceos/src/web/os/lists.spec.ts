@@ -38,8 +38,9 @@ describe('groupSessions', () => {
 			name: 'work',
 			color: 'blue' as const,
 			members: ['store-api/main', 'store-front/main'],
+			size: 2,
 		},
-		{ id: 'g1', name: 'personal', color: 'pink' as const, members: ['chat/notes'] },
+		{ id: 'g1', name: 'personal', color: 'pink' as const, members: ['chat/notes'], size: 1 },
 	];
 	const ACTIVE = ['store-api/main', 'store-front/main', 'chat/notes', 'vm1:signals/wrk1'];
 	const params = {
@@ -116,7 +117,7 @@ describe('groupSessions', () => {
 	it('a group whose members are none of the sessions listed → left out', () => {
 		const listing = groupSessions({
 			...params,
-			groups: [{ id: 'g9', name: 'gone', color: 'teal', members: ['x/main'] }],
+			groups: [{ id: 'g9', name: 'gone', color: 'teal', members: ['x/main'], size: 1 }],
 		});
 
 		expect(listing.named).toEqual([]);
@@ -126,8 +127,8 @@ describe('groupSessions', () => {
 describe('findGroupNamed', () => {
 	it('by id, by name, by a part of it; nothing said → none', () => {
 		const groups = [
-			{ id: 'g1', name: 'Work', color: 'blue' as const, members: [] },
-			{ id: 'g2', name: 'side projects', color: 'teal' as const, members: [] },
+			{ id: 'g1', name: 'Work', color: 'blue' as const, members: [], size: 1 },
+			{ id: 'g2', name: 'side projects', color: 'teal' as const, members: [], size: 1 },
 		];
 
 		expect(findGroupNamed(groups, 'g2')?.name).toBe('side projects');

@@ -126,6 +126,7 @@ export const createScriptedOs = ({ keys = TEST_KEYS }: { keys?: Keys } = {}): Sc
 	const lines: OmnioSocketEvents[] = [];
 	let calls = 0;
 	let providerCalls = 0;
+
 	const countCall = () => {
 		providerCalls += 1;
 	};

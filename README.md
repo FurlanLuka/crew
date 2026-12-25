@@ -13,7 +13,8 @@ desk.
 crew is two things that ship together. **crew's page** holds one Claude Code session per piece of
 work, on this machine or any other you can SSH into. In **Chat** you type to them, or dictate into
 the box. In **Voice OS** you talk to them, or click: say "show the dev servers" or "allow" and it
-happens. It needs three API keys of your own; Chat works without them. **crew** is the command line underneath that gives each of those sessions its own copy of your
+happens. Clicking and typing need no key, dictation needs one and talking three, all your own.
+**crew** is the command line underneath that gives each of those sessions its own copy of your
 stack, with its dev servers running.
 
 [Try it](#try-it) · [Every machine](#every-machine-one-page) · [What it's like](#what-its-like-to-use) ·

@@ -907,7 +907,7 @@ describe('reads', () => {
 		const listed = groupListSchema.parse(await (await call({ booted, route: 'groups' })).json());
 
 		expect(listed.groups).toEqual([
-			{ id: 'g1', name: 'work', color: 'teal', members: [REF, CHAT] },
+			{ id: 'g1', name: 'work', color: 'teal', members: [REF, CHAT], size: 2 },
 		]);
 		expect(listed.active).toEqual([REF, CHAT, REMOTE]);
 	});
@@ -1103,6 +1103,19 @@ describe('session actions', () => {
 			await post(booted, sessionPath(REF, 'model'), { model: 'a b' }),
 			400,
 			'INVALID_BODY',
+		);
+	});
+
+	it('name "" for a session already off the list → its name is freed; with no name → 404', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({ type: 'names_loaded', names: { 'chat/gone': 'notes' } });
+		await expectAccepted(await post(booted, sessionPath('chat/gone', 'name'), { name: '' }));
+		expect(booted.store.state.names).toEqual({});
+		await expectError(
+			await post(booted, sessionPath('chat/gone', 'name'), { name: '' }),
+			404,
+			'SESSION_NOT_FOUND',
 		);
 	});
 
@@ -1389,6 +1402,35 @@ describe('starting a plain session', () => {
 		booted.store.dispatch({ type: 'rename_session', ref: REF, name: 'Shop' });
 		await expectError(await post(booted, 'sessions', body), status, code);
 		expect(asked).toEqual([]);
+	});
+
+	it('a name whose session is still being made → 409; free again once crew refused it', async () => {
+		const { promise, resolve } = Promise.withResolvers<void>();
+		let asks = 0;
+		const booted = boot({
+			runCrew: async () => {
+				asks += 1;
+				await promise;
+
+				return { kind: 'ran', result: { code: 1, stdout: '', stderr: 'Error: no folder' } };
+			},
+		});
+		const first = post(booted, 'sessions', { machine: 'local', name: 'Research' });
+
+		await Bun.sleep(5);
+		await expectError(
+			await post(booted, 'sessions', { machine: 'local', name: 'research' }),
+			409,
+			'NAME_TAKEN',
+		);
+		resolve();
+		await expectError(await first, 502, 'CREW_FAILED');
+		await expectError(
+			await post(booted, 'sessions', { machine: 'local', name: 'research' }),
+			502,
+			'CREW_FAILED',
+		);
+		expect(asks).toBe(2);
 	});
 
 	it('crew answers something else → 502, nothing activated', async () => {

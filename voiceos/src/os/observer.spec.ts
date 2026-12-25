@@ -8,6 +8,7 @@ import type { HaikuClient } from './providers/haiku.js';
 import { commandOf } from './session/command.js';
 import { Observer } from './observer.js';
 import { ProviderKeyError } from './providers/provider-key.js';
+import { SPOKEN } from './session/outcome.js';
 import { WorkspaceSession } from './session/session.js';
 import {
 	action,
@@ -135,7 +136,7 @@ const tools: Record<string, FakeTool> = {
 	'message-draft': (args) => view({ title: 'Draft', context: args }),
 };
 
-const setup = async (jev: JevClient, llm: HaikuClient = fakeLlm()) => {
+const setup = async (jev: JevClient, llm: HaikuClient = fakeLlm(), canTalk = true) => {
 	const session = new WorkspaceSession({ id: 's1' });
 	const browser = fakeBrowser(session, tools);
 	await session.perform({
@@ -156,6 +157,7 @@ const setup = async (jev: JevClient, llm: HaikuClient = fakeLlm()) => {
 		jev,
 		haiku: llm,
 		confMin: 0.6,
+		canTalk: () => canTalk,
 		compose: () => true,
 	});
 
@@ -164,6 +166,37 @@ const setup = async (jev: JevClient, llm: HaikuClient = fakeLlm()) => {
 
 const keyFor = (state: string): string =>
 	state.includes('overview') ? 'root.overview' : 'root.admins';
+
+describe('with a voice key missing', () => {
+	const silent = async () => {
+		let asks = 0;
+		const llm = fakeLlm();
+		const made = await setup(
+			fakeJev((state) => {
+				asks += 1;
+
+				return keyFor(state);
+			}),
+			llm,
+			false,
+		);
+
+		return { ...made, asked: () => asks + llm.fills + llm.quotes };
+	};
+
+	it('typed → what is needed; heard → let go; early → superseded; no provider is asked', async () => {
+		const { observer, asked } = await silent();
+		const typed = await observer.say({ text: 'show me the admins', source: 'typed' });
+		const heard = await observer.say({ text: 'show me the admins', source: 'transcript' });
+		const early = await observer.sayEarly('show me the admins', 'e1');
+
+		expect(typed.speech).toBe(SPOKEN.needsKeys);
+		expect(heard.speech).not.toBe(SPOKEN.needsKeys);
+		expect(heard.status).toBe('captured');
+		expect(early.status).toBe('superseded');
+		expect(asked()).toBe(0);
+	});
+});
 
 describe('Observer.say', () => {
 	it('a typed request → Jev picks, the session executes, the page gets thinking then speaking', async () => {
@@ -234,6 +267,7 @@ describe('Observer.say', () => {
 			jev: fakeJev(keyFor),
 			haiku: fakeLlm(),
 			confMin: 0.6,
+			canTalk: () => true,
 			compose: () => true,
 		});
 
@@ -316,6 +350,7 @@ describe('Observer.say', () => {
 			jev: fakeJev(keyFor),
 			haiku: fakeLlm(),
 			confMin: 0.6,
+			canTalk: () => true,
 			compose: () => true,
 		});
 		const click = session.perform({
@@ -647,6 +682,7 @@ describe('Observer.say: built-ins', () => {
 			jev: fakeJev(() => 'builtin.debug_note'),
 			haiku: fakeLlm({ note: 'the orbit froze' }),
 			confMin: 0.6,
+			canTalk: () => true,
 			compose: () => true,
 			saveNote: (note) => notes.push(note),
 		});
@@ -960,6 +996,7 @@ describe('Observer: dictation by voice', () => {
 			}, hold),
 			haiku: llm,
 			confMin: 0.6,
+			canTalk: () => true,
 			compose: () => false,
 		});
 		const hear = (text: string, pauses: number[] = []) =>

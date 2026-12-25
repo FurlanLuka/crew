@@ -445,6 +445,7 @@ export const listGroups = (state: State): ApiGroupList => {
 			name,
 			color,
 			members: active.filter((ref) => refs.includes(ref)),
+			size: refs.length,
 		}))
 		.filter((group) => group.members.length > 0)
 		.sort(
