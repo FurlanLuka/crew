@@ -13,9 +13,10 @@ describe('decideOpening', () => {
 		[true, 'chat', false, 'chat'],
 		[true, 'os', false, 'os'],
 		[true, 'home', false, null],
-		// A first run: Home stays, and Home is the first run.
+		// A first run: Home stays for Chat; Voice OS works with no repos.
 		[true, 'chat', true, null],
-		[true, 'os', true, null],
+		[true, 'home', true, null],
+		[true, 'os', true, 'os'],
 		// crew's reads not back yet: nothing decided.
 		[true, 'os', null, null],
 		// The crew mark, a link to Home: always Home.

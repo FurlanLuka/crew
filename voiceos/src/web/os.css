@@ -893,6 +893,14 @@
 .os-item .os-tab {
 	background: rgba(255, 255, 255, 0.04);
 }
+/* A folder's path wraps inside its button, however long. */
+.os-tab.os-mono {
+	height: auto;
+	min-height: 30px;
+	padding: 6px 12px;
+	overflow-wrap: anywhere;
+	text-align: left;
+}
 .os-item .os-tab[aria-pressed="true"] {
 	background: rgba(255, 255, 255, 0.16);
 	color: #fff;

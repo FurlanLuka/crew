@@ -60,11 +60,13 @@ interface DecideOpeningParams {
 	isFirstRun: boolean | null;
 }
 
-// The half a fresh load of / goes straight into, null for Home. Never on a first run: there is no
-// session to open yet, so Home stays, and Home is the first run.
+// The half a fresh load of / goes straight into, null for Home. On a first run Chat has nothing to
+// show, so Home stays, and Home is the first run; Voice OS starts a session without a repo, so it opens.
 export const decideOpening = ({
 	isFreshHome,
 	opening,
 	isFirstRun,
 }: DecideOpeningParams): 'os' | 'chat' | null =>
-	isFreshHome && isFirstRun === false && opening !== 'home' ? opening : null;
+	!isFreshHome || isFirstRun === null || opening === 'home' || (isFirstRun && opening === 'chat')
+		? null
+		: opening;
