@@ -1,7 +1,8 @@
-// Dictation in the Voice OS tab's message box: the mic opens the session's dictation of the pane's
-// send action, and so does its start word "input" said alone or leading (nothing else does);
-// the box is its field while it runs, and crew's session takes the words, the commands said
-// alone or trailing after a pause (", send"), the edits and the buttons .
+// The Voice OS tab's message box and speech: words said that are no request go to the session as they
+// are; the mic opens the session's dictation of the pane's send action, and so does its start word
+// "dictation" said alone or leading. The box is that dictation's field while it runs, and crew's
+// session takes the words, the commands said alone or trailing after a pause (", send"), the edits and
+// the buttons.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { Page } from 'playwright';
 import { FRONT, SIGNALS } from './os-seed.js';
@@ -351,28 +352,27 @@ describe('dictation by its start word', () => {
 	const isQueued = (text: string) =>
 		sessionOf(SIGNALS).queue.some((queued) => queued.text === text);
 
-	it('plain sentences without "input" never dictate: no box opens and nothing is sent', async () => {
+	it('plain sentences → each sent to the session as said, no box', async () => {
 		const { context, page, sessionId } = await openListening();
 
 		await h.os.speak('Check the retry budget.');
 		await h.os.speak('the build is green');
-		await page.locator('.os-turn').first().waitFor({ timeout: 5000 });
+		await waitUntil(() => isQueued('Check the retry budget.') && isQueued('the build is green'));
 		expect(h.os.captureOf(sessionId)).toBeNull();
 		expect(await bigCard(page).locator('.os-dictation').count()).toBe(0);
-		expect(isQueued('Check the retry budget.') || isQueued('the build is green')).toBe(false);
 		await context.close();
 	});
 
-	it('"input, <words>" opens the box with the words, nothing said back; "send" sends them', async () => {
+	it('"dictation, <words>" opens the box with the words, nothing said back; "send" sends them', async () => {
 		const { context, page, sessionId } = await openListening();
 
-		await h.os.speak('input, check the retry budget.');
+		await h.os.speak('dictation, check the retry budget.');
 		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
 		await waitForValue(page, 'check the retry budget.');
 		expect(h.os.captureOf(sessionId)).toMatchObject({
 			actionId: 'send',
 			field: 'text',
-			words: { start: 'input', send: 'send', cancel: 'cancel' },
+			words: { start: 'dictation', send: 'send', cancel: 'cancel' },
 		});
 		expect(h.os.received.some((message) => message.type === 'run_action')).toBe(false);
 		expect(await micOf(page).getAttribute('aria-pressed')).toBe('true');
@@ -389,8 +389,8 @@ describe('dictation by its start word', () => {
 	});
 
 	// What the developer said that opened Tasks or Dev servers instead (the old labels),
-	// and commands said in the middle: all of it is the message once "input" opened it.
-	it('"input" opens an empty box; long sentences about tests, servers, tasks and tools, and commands, are text until "send"', async () => {
+	// and commands said in the middle: all of it is the message once "dictation" opened it.
+	it('"dictation" opens an empty box; long sentences about tests, servers, tasks and tools, and commands, are text until "send"', async () => {
 		const { context, page, sessionId } = await openListening();
 		const said = [
 			'okay so the backfill late events task is failing because the tests time out on the api server',
@@ -400,7 +400,7 @@ describe('dictation by its start word', () => {
 			'close everything first',
 		];
 
-		await h.os.speak('input');
+		await h.os.speak('dictation');
 		await bigCard(page)
 			.locator('.os-dictation-label', { hasText: 'Send a message to' })
 			.waitFor({ timeout: 5000 });
@@ -422,7 +422,7 @@ describe('dictation by its start word', () => {
 	it('"…, send" after a pause: the words before it go in and it sends; "which logs to send" is text', async () => {
 		const { context, page, sessionId } = await openListening();
 
-		await h.os.speak('input');
+		await h.os.speak('dictation');
 		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
 		await h.os.speak('Tell me which logs to send');
 		await waitForValue(page, 'Tell me which logs to send');
@@ -430,7 +430,7 @@ describe('dictation by its start word', () => {
 		await waitUntil(() => isQueued('Tell me which logs to send also check the DST switch'));
 		await bigCard(page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
 
-		await h.os.speak('input, run the cart tests. Send.');
+		await h.os.speak('dictation, run the cart tests. Send.');
 		await waitUntil(() => isQueued('run the cart tests.'));
 		expect(h.os.captureOf(sessionId)).toBeNull();
 		await context.close();
@@ -439,7 +439,7 @@ describe('dictation by its start word', () => {
 	it('"send it to the team" is text: only "send" said alone sends', async () => {
 		const { context, page, sessionId } = await openListening();
 
-		await h.os.speak('input');
+		await h.os.speak('dictation');
 		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
 		await h.os.speak('send it to the team');
 		await waitForValue(page, 'send it to the team');
@@ -449,10 +449,10 @@ describe('dictation by its start word', () => {
 		await context.close();
 	});
 
-	it('"input" alone, then "cancel": the box closes and nothing is sent', async () => {
+	it('"dictation" alone, then "cancel": the box closes and nothing is sent', async () => {
 		const { context, page, sessionId } = await openListening();
 
-		await h.os.speak('input');
+		await h.os.speak('dictation');
 		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
 		await h.os.speak('half a message');
 		await waitForValue(page, 'half a message');
@@ -495,7 +495,7 @@ describe('dictation on a phone', () => {
 			sessionOf(SIGNALS).queue.some((queued) => queued.text === 'ship the fix'),
 		);
 		await waitForValue(page, '');
-		expect(await boxOf(page).getAttribute('placeholder')).toBe('Say “input”, then “send”');
+		expect(await boxOf(page).getAttribute('placeholder')).toBe('Talk to send, or say “dictation”');
 		await context.close();
 	});
 

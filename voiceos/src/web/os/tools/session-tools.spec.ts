@@ -66,6 +66,49 @@ describe('the session view', () => {
 		expect(JSON.stringify(described)).not.toContain('stripe');
 	});
 
+	it('what went on lately → the last words said to it and the lines it said aloud, nothing else', () => {
+		const items = [
+			{ id: 'u1', kind: 'user', text: 'older words', at: 1 },
+			{ id: 'u2', kind: 'user', text: 'fix the\n\ncart total', at: 2 },
+			{ id: 'u3', kind: 'user', text: 'from a peer', at: 3, from: 'signals' },
+			{ id: 'u4', kind: 'user', text: 'an approval', at: 4, isApproval: true },
+			...['one', 'two', 'three', 'four', 'five', 'six'].map((spoken, i) => ({
+				id: `m${i}`,
+				kind: 'text',
+				text: `${spoken}\n\nthe long part`,
+				spoken,
+				at: 5 + i,
+			})),
+			{ id: 'm9', kind: 'text', text: 'never said aloud', at: 20 },
+		];
+		const data = toSessionPaneData(
+			{ ...main, stream: { items: items as never, before: null } },
+			overview(),
+		);
+		const described = describeSession(data);
+
+		expect(described.observed).toEqual([
+			'The developer last said: fix the cart total',
+			'It said: two',
+			'It said: three',
+			'It said: four',
+			'It said: five',
+			'It said: six',
+		]);
+		expect(JSON.stringify({ ...described, observed: [] })).not.toContain('cart total');
+	});
+
+	it.each([
+		['waiting on an answer', { asks: [permission] }],
+		['inactive', { isActive: false }],
+	])('a session %s → speech is not sent to it, a dictation still opens', (_name, overrides) => {
+		const actions = sessionActions(toSessionPaneData({ ...main, ...overrides }, overview()));
+		const { text } = byId(actions, 'send').params;
+
+		expect(text).toMatchObject({ dictate: { start: 'dictation' } });
+		expect(text).not.toHaveProperty('direct');
+	});
+
 	it("a main session → its workstream's cards beside it, a message, add and close its tasks, no task actions", () => {
 		const actions = sessionActions(toSessionPaneData(main, overview()));
 
@@ -96,12 +139,13 @@ describe('the session view', () => {
 				type: 'text',
 				description: 'The message',
 				verbatim: true,
-				dictate: { start: 'input', send: 'send', cancel: 'cancel' },
+				dictate: { start: 'dictation', send: 'send', cancel: 'cancel' },
+				direct: true,
 			},
 		});
 		expect(byId(actions, 'send')).toMatchObject({
-			label: 'Input',
-			hint: 'start a message to this session; say this to begin dictating',
+			label: 'Send a message',
+			hint: expect.stringContaining('talking to this session'),
 		});
 		expect(byId(actions, 'servers').label).toBe('Show the dev servers');
 		expect(byId(actions, 'tasks').label).toBe('Show the tasks');

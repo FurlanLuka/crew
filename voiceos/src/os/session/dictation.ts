@@ -79,6 +79,8 @@ const FILLERS = new Set([
 	'so',
 	'please',
 ]);
+/** "Command dictation" says the start word is meant as one */
+const START_LEAD = 'command';
 /** In front of the start word only sounds count: "the input is wrong" and "an input box" are what was said */
 const START_FILLERS = new Set(['a', 'uh', 'um', 'uhm', 'er', 'ah', 'oh', 'ok', 'okay', 'so']);
 
@@ -170,7 +172,14 @@ export const afterStartWord = (
 	const phrase = phraseOf(start);
 	const all = wordsOf(heard);
 	// "uh, input" and "a input" open it too: fillers in front, never one the start word itself begins with
-	const lead = Math.min(countLeading(all, START_FILLERS), Math.max(0, all.length - phrase.length));
+	const fillers = Math.min(
+		countLeading(all, START_FILLERS),
+		Math.max(0, all.length - phrase.length),
+	);
+	const isLed =
+		all[fillers]?.word === START_LEAD &&
+		isSame(all.slice(fillers + 1, fillers + 1 + phrase.length), phrase);
+	const lead = isLed ? fillers + 1 : fillers;
 	const taken = lead + phrase.length;
 
 	if (!isSame(all.slice(lead, taken), phrase)) {

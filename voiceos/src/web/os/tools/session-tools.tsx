@@ -1,5 +1,6 @@
-// A session or a task in the big card, as views. Its description is the session's
-// state, never its words: a session's text can carry anything, and the voice models read this.
+// A session or a task in the big card, as views. What picks an action reads the session's state, never
+// its words: a session's text can carry anything. Its own words go only into `observed`, which the voice
+// alone reads, to talk about the session and speak for it.
 import { action, param } from '../workspace/define-tool.js';
 import type { MaybeAction } from '../workspace/define-tool.js';
 import { z } from 'zod';
@@ -18,7 +19,7 @@ import {
 	toneOfTask,
 } from '../look.js';
 import type { Overview } from '../os-context.js';
-import { SEND_ACTION } from '../composer.js';
+import { DICTATION_WORD, SEND_ACTION, takesSpeech } from '../composer.js';
 import { SessionCard } from '../SessionCard.js';
 import { defineTool } from './kit.js';
 import { askActions, SHOWN } from './ask-actions.js';
@@ -97,8 +98,35 @@ export const hasWorkstreamCards = (data: SessionPaneData): boolean =>
 export const hasServers = (data: SessionPaneData): boolean =>
 	data.session.kind !== 'chat' && !data.workstream?.isChat;
 
-// What a session or a task says about itself. Never its words or its asks' inputs: a session's text
-// can carry anything, so the voice models read its state, not what it wrote.
+const MAX_SPOKEN = 5;
+// Short enough that every line fits what the voice may read of the screen.
+const LINE_CHARS = 300;
+
+const clip = (text: string): string => {
+	const line = text.replace(/\s+/g, ' ').trim();
+
+	return line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS - 1)}…` : line;
+};
+
+// What lately went on in it, oldest first: a task's own summary, the developer's last words to it and
+// what it said aloud since. Not its other text, and never what a tool or another session wrote.
+export const observedOf = ({ session, task }: SessionPaneData): string[] => {
+	const said = session.stream.items.findLast(
+		(item) => item.kind === 'user' && !item.from && !item.isApproval,
+	);
+	const spoken = session.stream.items
+		.flatMap((item) => (item.kind === 'text' && item.spoken ? [item.spoken] : []))
+		.slice(-MAX_SPOKEN);
+
+	return [
+		...(task?.summary ? [`Task summary: ${clip(task.summary)}`] : []),
+		...(said?.kind === 'user' ? [`The developer last said: ${clip(said.text)}`] : []),
+		...spoken.map((line) => `It said: ${clip(line)}`),
+	];
+};
+
+// What a session or a task says about itself. Never its words or its asks' inputs in anything but
+// `observed`: the models that pick what to run read the rest.
 export const describeSession = (data: SessionPaneData) => {
 	const { session, task } = data;
 	const title = titleOf(data);
@@ -109,6 +137,7 @@ export const describeSession = (data: SessionPaneData) => {
 		spokenTitle: title,
 		subtitle: data.sub,
 		summary: data.sub,
+		observed: observedOf(data),
 		speech: ask ? `${title} waits on ${ASK_KIND_WORDS[ask.kind]}.` : `Here's ${title}.`,
 		context: {
 			pane: task ? 'a task: its own Claude Code session' : 'a Claude Code session',
@@ -132,11 +161,9 @@ export const describeSession = (data: SessionPaneData) => {
 };
 
 // Labels are what people say, never the session's or a task's name: a voice request is matched against
-// every label, so a name in one pulls a sentence that mentions it onto that action. A
-// message starts only when "input" is said (send's voice label), so a card's label and hint can take
-// every natural way of asking for it. The box shows its own words
-// for send (OsComposer), never this label.
-export const SEND_LABEL = 'Input';
+// every label, so a name in one pulls a sentence that mentions it onto that action. Words that match
+// none are the message itself. The box shows its own words for send (OsComposer), never this label.
+export const SEND_LABEL = 'Send a message';
 
 const ONLY_ASKED = (what: string) => `only when asked to ${what}, never for words about it`;
 
@@ -241,14 +268,20 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		}),
 		...openByRefActions(),
 		action(SEND_ACTION, SEND_LABEL, sendWords.with({ ref, label }), {
-			// Dictated: "input" (alone or leading) opens the box, everything said goes in until "send",
-			// "cancel" drops it. Nothing else opens it, so a sentence without "input" stays a request.
+			// Direct: what is said and is no other request is the message, sent as the sentence ends.
+			// Dictated: "dictation" (alone or leading) opens the box, everything said goes in until
+			// "send", "cancel" drops it.
 			params: {
 				text: param.text('The message', {
-					dictate: { start: 'input', send: 'send', cancel: 'cancel' },
+					dictate: { start: DICTATION_WORD, send: 'send', cancel: 'cancel' },
+					direct: takesSpeech(session),
 				}),
 			},
-			hint: 'start a message to this session; say this to begin dictating',
+			// Only words that would be sent may read as this: picked for any others, it would open the box
+			// and lose them.
+			hint: takesSpeech(session)
+				? 'talking to this session: an instruction, an answer, a follow-up, or a question about its work or code (“run the tests”, “why did you do it that way”)'
+				: ONLY_ASKED('write it a message'),
 		}),
 		isWorking(session) &&
 			action('interrupt', 'Stop the session', interruptSession.with({ ref, label }), {

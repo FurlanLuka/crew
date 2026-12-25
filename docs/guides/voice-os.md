@@ -125,10 +125,41 @@ say, and crew picks the action the button would run, so "dev servers", "show tas
 don't need exact words: say it your way and it matches what is on screen. A line above the box shows
 your words as they are heard, then what it heard and what it did, and crew's log keeps every turn:
 `crew server logs --cat=os-turn` shows what was heard, what was picked and how sure
-it was, and what ran. The words of a message you dictate never go in it, only their length.
+it was, and what ran. The words of a message, dictated or said straight to a session, never go in it,
+only their length.
 
 The full list of what the tab understands, with examples, is in
 [Chat and Voice OS commands](voice-os-commands.md#what-you-say-in-the-voice-os-tab).
+
+## Talking to a session
+
+With a session or a task in the big card and voice on, just talk to it. What you say that is not a
+request for the tab goes to the session word for word, as soon as you finish the sentence: "run the
+cart tests", "why did you pick a queue", "yes, push it". "Dev servers" or "go back" still do what
+they always do. When it isn't clear which you meant, the words go to the session; the tab asks "did
+you mean" only when it hesitates between two of its own requests.
+
+- **There is no review.** The words go out as they were heard, and with voice on that includes
+  anything said near the mic. To write a message first, say "dictation" (below).
+- **A pause ends a sentence.** Two thoughts with a real pause between them are two messages, sent in
+  the order you said them. Use a dictation for a long one.
+- **It keeps sending in a hidden browser tab.** While voice is on, the session in the big card hears
+  you even when you look at something else. Turn voice off when you don't want that.
+- **Not while it waits on you.** With a permission, a plan or a question open, nothing is sent this
+  way: answer it first. A session you haven't activated takes a dictation only, and sending that
+  activates it.
+- **Words that couldn't go stay.** If the session doesn't take them, or the tab couldn't work out what
+  they were, they are in its box to send again, and the tab says why.
+- **A short "yes" or "no" within a minute of another session asking something** is not sent to the
+  one on screen: the tab asks whether you meant the other one. "Yes" opens it, "no" sends your words
+  here.
+- **Undo skips messages.** "Undo that" takes back the last change to the screen; a message sent stays
+  sent.
+
+The voice watches the session with you. It knows its state, a task's summary, the last thing you told
+it and the lines it said aloud lately, so "what is it doing?" and "what did it say?" are answered on
+the spot, and it tells you the session's news for it. It reads only those lines, not the whole
+conversation. Anything about the work itself ("why did you do it that way?") goes to the session.
 
 ## Confirmations
 
@@ -146,12 +177,13 @@ reason; "deny, use the staging database" sends your reason with it, word for wor
 
 ## Dictating a message
 
-With a session in the big card, press the mic to start a message; that needs only the Soniox key. With
-voice on, saying "input" does the same. "Input" said on its own opens an empty box, and "input, the build is green"
-opens it with "the build is green" already in it; the word itself never lands in the message.
-Nothing else starts one, so anything you say without "input" is a request as usual. From then on
-everything you say goes into the box exactly as you said it, across pauses, until "send", and
-nothing in it is read as a command: "show the dev servers" or "close everything" in the middle
+To write a message before it goes, press the mic, which needs only the Soniox key, or with voice on
+say "dictation" (or "command dictation"). "Dictation" said on its own opens an empty box, and
+"dictation, the build is green" opens it with "the build is green" already in it; the word itself
+never lands in the message.
+
+From then on everything you say goes into the box exactly as you said it, across pauses, until
+"send", and nothing in it is read as a command: "show the dev servers" or "close everything" in the middle
 of a message is part of the message. Nothing is said back. The words still being heard show under
 the box, and you can type over what is there. A dictation holds up to 8,000 characters; past that,
 what you type stays in the box with a line saying so (and is back there when the dictation ends), and
@@ -200,7 +232,11 @@ lost phone cannot make more. Revoking one ends its Voice OS session at once, voi
 - **What you ask for, and what the cards show,** go to Soniox, Jev and Anthropic, to match what you
   say to what is on screen: session labels, task titles, branch names, the state of each card.
 - **A question you answer by voice** sends its options to Anthropic, to match your words to one.
-- **A message you dictate** goes to Soniox to become text, and then to your session.
+- **A message you say or dictate** goes to Soniox to become text, and then to your session. One you
+  say without "dictation" also goes to Jev, which is how the tab knows it was not a request.
+- **What goes on in the session on screen** goes to Soniox while voice is on, so the voice can talk
+  about it: a task's summary, the last message you sent it (typed ones too) and the last five lines it
+  wrote to be said aloud, up to 300 characters each. The rest of the conversation does not.
 - **News** a session didn't word itself sends that reply to Anthropic (up to 6,000 characters of it)
   with the start of your last message. News said aloud goes to Soniox, and to Jev as part of what is on
   screen.

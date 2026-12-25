@@ -34,6 +34,33 @@ describe('compactScreen', () => {
 				),
 		],
 		[
+			'what went on is too long → only its newest two lines, the rest untouched',
+			screen({
+				centre: [
+					{
+						pane: 'store-front',
+						active: true,
+						context: { rows: rows(6) },
+						observed: rows(8, 300),
+					},
+				],
+			}),
+			1500,
+			(out) =>
+				expect(out).toEqual(
+					screen({
+						centre: [
+							{
+								pane: 'store-front',
+								active: true,
+								context: { rows: rows(6) },
+								observed: rows(8, 300).slice(-2),
+							},
+						],
+					}),
+				),
+		],
+		[
 			'a huge context with no lists → pane titles, the orbit and the confirmation',
 			screen({
 				centre: [

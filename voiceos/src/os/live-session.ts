@@ -51,7 +51,8 @@ export const createLiveSession = (
 		confMin: CONF_MIN,
 		// Read only once a turn runs, after the relay below exists
 		compose: () => !relay.isOn,
-		canTalk,
+		// What is typed or clicked is a request whatever the microphone was turned on for
+		canTalk: (source) => canTalk() && (source === 'typed' || source === 'click' || relay.canTalk),
 		...(saveNote ? { saveNote } : {}),
 		...timed,
 	});

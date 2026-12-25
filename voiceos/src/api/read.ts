@@ -148,6 +148,14 @@ const toRunItem = (item: SubagentItem): ApiSessionRuns['subagents'][number]['ite
 
 const toStreamItem = (item: StreamItem): ApiStreamItem => {
 	switch (item.kind) {
+		case 'text':
+			return {
+				id: item.id,
+				at: item.at,
+				kind: item.kind,
+				text: item.text,
+				...(item.spoken === undefined ? {} : { spoken: item.spoken }),
+			};
 		case 'user':
 			return {
 				id: item.id,
@@ -180,7 +188,6 @@ const toStreamItem = (item: StreamItem): ApiStreamItem => {
 				status: item.status,
 				...(item.answer === undefined ? {} : { answer: item.answer }),
 			};
-		case 'text':
 		case 'tool':
 		case 'tool_result':
 			return toRunItem(item);

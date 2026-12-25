@@ -130,7 +130,7 @@ export const dispatch = async (
 		}
 		case 'voice':
 			if (message.on) {
-				return startVoice(live);
+				return startVoice(live, message.isForDictation === true);
 			}
 
 			relay.stop('turned off');
@@ -171,12 +171,20 @@ const hello = async (
 	void announcer.pump();
 };
 
-const startVoice = async ({ relay, whenDictating }: LiveSession): Promise<void> => {
+const startVoice = async (
+	{ relay, whenDictating }: LiveSession,
+	isForDictation: boolean,
+): Promise<void> => {
+	relay.limitToDictation(isForDictation);
+
 	if (!relay.canTalk) {
 		// The mic's click asks for both: the page may hold the field's opening until its card's last report
 		// went, so it can come after this
 		if (!(await whenDictating(FIELD_WAIT_MS))) {
-			relay.failed({ message: SPOKEN.voiceNotStarted, isKeyProblem: true });
+			relay.failed({
+				message: SPOKEN.voiceNotStarted,
+				...(relay.hasTalkKeys ? {} : { isKeyProblem: true }),
+			});
 
 			return;
 		}

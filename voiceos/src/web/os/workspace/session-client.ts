@@ -59,10 +59,14 @@ const RATE_LIMITED_TOAST = 'rate-limited';
 /** Long enough to read, and to say "open it" while it is still there; urgent ones stay longer */
 const ANNOUNCE_MS: Record<AnnouncePriority, number> = { urgent: 12_000, normal: 8000, low: 6000 };
 
+export type Unsent = Pick<Extract<ServerMessage, { type: 'unsent' }>, 'args' | 'text'>;
+
 export interface SessionClientOptions<Api> {
 	runtime: ToolRuntime<Api>;
 	/** Where crew's server is; the page's own origin unless a spec says otherwise */
 	origin?: string;
+	/** Words said to a pane that its action did not take, with that action's own args: the page keeps them */
+	onUnsent?: (unsent: Unsent) => void;
 	/** Whether the person is looking at this page now */
 	isLookedAt?: () => boolean;
 	/** How backoff waits; tests pass one that resolves at once */
@@ -95,18 +99,22 @@ export class SessionClient<Api> {
 	private turnTimer: ReturnType<typeof setTimeout> | null = null;
 	/** The person's last word on voice, kept while the socket is down: the server may still hold a line open */
 	private isVoiceWanted = false;
+	private isVoiceForDictation = false;
 	/** How many "off"s the server still owes for ones asked here: any other means voice ended by itself */
 	private offsAwaited = 0;
 	private readonly isLookedAt: () => boolean;
+	private readonly onUnsent: (unsent: Unsent) => void;
 
 	constructor({
 		runtime,
 		origin,
+		onUnsent = () => undefined,
 		isLookedAt = isPageVisible,
 		wait = realWait,
 	}: SessionClientOptions<Api>) {
 		this.runtime = runtime;
 		this.isLookedAt = isLookedAt;
+		this.onUnsent = onUnsent;
 		this.wait = wait;
 		this.voice = new VoiceLine({
 			sendAudio: (pcm) => this.line.sendAudio(pcm),
@@ -198,7 +206,7 @@ export class SessionClient<Api> {
 
 		// Voice stops with the socket: asked for again, the server picks its line up or opens a new one
 		if (this.isVoiceWanted) {
-			this.line.send({ type: 'voice', on: true });
+			this.askForVoice();
 		}
 	}
 
@@ -300,6 +308,10 @@ export class SessionClient<Api> {
 					() => this.dismissToast(announceToastId(message.id)),
 					ANNOUNCE_MS[message.priority],
 				);
+
+				return;
+			case 'unsent':
+				this.onUnsent(message);
 
 				return;
 			case 'voice_status':
@@ -502,14 +514,24 @@ export class SessionClient<Api> {
 	}
 
 	/** Holds across a drop: asked while disconnected, it takes effect once the server is back. */
-	setVoice(on: boolean): boolean {
+	/** isForDictation: only to write a message, so nothing said outside it is a request or sent. */
+	setVoice(on: boolean, { isForDictation = false } = {}): boolean {
 		if (!on) {
 			return this.endVoice(VOICE_OFF);
 		}
 
 		this.isVoiceWanted = true;
+		this.isVoiceForDictation = isForDictation;
 		this.voice.start();
 
-		return this.line.send({ type: 'voice', on: true });
+		return this.askForVoice();
+	}
+
+	private askForVoice(): boolean {
+		return this.line.send({
+			type: 'voice',
+			on: true,
+			...(this.isVoiceForDictation ? { isForDictation: true } : {}),
+		});
 	}
 }

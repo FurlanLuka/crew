@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { EMPTY_WORKSPACE } from './state.js';
 import { actionSpec, pane, paneResult, workspace } from './test-factories.js';
-import { paneTextsOf, screenOf, toWorkspaceView } from './view.js';
+import { observedScreenOf, paneTextsOf, screenOf, toWorkspaceView } from './view.js';
 
 describe('screenOf', () => {
 	it('an empty workspace → no panes, no orbit, nothing pending', () => {
@@ -40,6 +40,13 @@ describe('screenOf', () => {
 				'{"pane":"Kofi Mensah","active":false,"stale":true,"context":{"id":"u_3"}}],' +
 				'"orbit":["Overview"],"pendingConfirmation":"Disable Kofi?"}',
 		);
+	});
+
+	it('what lately went on in a pane → for the voice’s screen, never this one', () => {
+		const state = workspace([[pane('a', { result: paneResult({ observed: ['It said: done'] }) })]]);
+
+		expect(JSON.stringify(screenOf(state))).not.toContain('It said');
+		expect(observedScreenOf(state).centre[0]?.observed).toEqual(['It said: done']);
 	});
 
 	it('an orbit group with no panes → an empty title, never a missing entry', () => {

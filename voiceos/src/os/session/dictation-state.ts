@@ -8,7 +8,7 @@ import {
 	type DictationWords,
 } from '../../shared/os-protocol.js';
 import type { Pane } from '../rules/state.js';
-import { centreOf, findPane, setActive } from '../rules/workspace-rules.js';
+import { activeFirst, centreOf, findPane, setActive } from '../rules/workspace-rules.js';
 import type { SessionCore } from './core.js';
 import { afterStartWord, type Dictation, isSendCommand, textOf } from './dictation.js';
 import { SPOKEN } from './outcome.js';
@@ -23,18 +23,14 @@ interface DictatedField {
 }
 
 /** Every dictated field on screen, the active pane's first. */
-const dictatedFieldsOf = ({ workspace }: SessionCore): DictatedField[] => {
-	const centre = centreOf(workspace);
-	const isActive = (pane: Pane): boolean => pane.id === workspace.active;
-
-	return [...centre.filter(isActive), ...centre.filter((p) => !isActive(p))].flatMap((pane) =>
+const dictatedFieldsOf = ({ workspace }: SessionCore): DictatedField[] =>
+	activeFirst(workspace).flatMap((pane) =>
 		pane.result.actions.flatMap((action) => {
 			const dictated = dictationOf(action);
 
 			return dictated ? [{ pane, action, ...dictated }] : [];
 		}),
 	);
-};
 
 /** The start word of the first dictated field on screen */
 export const startWordOf = (core: SessionCore): string | null =>

@@ -189,6 +189,32 @@ describe('WorkspaceSession: views', () => {
 		]);
 	});
 
+	it('a mutation that opens a view already in orbit → that card comes forward, not a second one', async () => {
+		const leave = action({
+			id: 'leave',
+			label: 'Close it',
+			tool: 'reset-password',
+			placement: 'replace',
+		});
+		const { session } = await setup({
+			...baseTools(),
+			overview: () => view({ title: 'Overview', actions: [leave] }),
+			'reset-password': () =>
+				mutation({
+					status: 'done',
+					speech: 'Closed.',
+					open: { tool: 'users-table', args: { role: 'admin' } },
+				}),
+		});
+
+		await run(session, admins);
+		await run(session, overview);
+		await click(session, centreOf(session.state)[0]?.id ?? '', 'leave');
+
+		expect(session.state.groups.map((g) => g.panes.map((p) => p.tool))).toEqual([['users-table']]);
+		expect(session.state.active).toBe(centreOf(session.state)[0]?.id ?? '');
+	});
+
 	it('a search that redirects → the redirect target opens in its place', async () => {
 		const tools = {
 			...baseTools(),

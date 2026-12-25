@@ -187,16 +187,46 @@ describe('the turn log', () => {
 		});
 	});
 
-	it('"input" opening a dictation → its length only, never the words', () => {
+	it.each<[string, Step[]]>([
+		[
+			'sent',
+			[{ tool: 'send-words' }, { turn: { phase: 'idle', call: 'p1.send 0.97 · jev 140ms' } }],
+		],
+		['refused', [{ turn: { phase: 'idle', call: 'p1.send 0.97 · jev 140ms' } }]],
+		['still on their way when the turn goes quiet', [{ quiet: 60_000 }]],
+		['never understood', [{ turn: { phase: 'speaking', reply: 'Try again.' } }, { quiet: 60_000 }]],
+	])('words said to a session, %s → their length only', (_name, steps) => {
+		const [record] = run([
+			{ turn: { phase: 'thinking', heard: 'the cart totals are wrong' } },
+			...steps,
+		]);
+
+		expect(record).toMatchObject({ heardLength: 25 });
+		expect(record).not.toHaveProperty('heard');
+	});
+
+	it('other words heard while the first still ran → lengths only: the pick may not be theirs', () => {
+		const [record] = run([
+			{ turn: { phase: 'thinking', heard: 'open signals' } },
+			{ tool: 'session' },
+			{ turn: { phase: 'thinking', heard: 'the cart totals are wrong' } },
+			{ turn: { phase: 'speaking', reply: 'Here.', call: 'root.signals 0.97 · jev 140ms' } },
+			{ quiet: 60_000 },
+		]);
+
+		expect(record).not.toHaveProperty('heard');
+	});
+
+	it('"dictation" opening a dictation → its length only, never the words', () => {
 		const records = run([
-			{ turn: { phase: 'thinking', heard: 'Input, run the tests.' } },
+			{ turn: { phase: 'thinking', heard: 'Dictation, run the tests.' } },
 			{ screen: DICTATING },
 			{ turn: { phase: 'idle' }, screen: DICTATING },
 		]);
 
 		expect(records).toEqual([
 			{
-				heardLength: 21,
+				heardLength: 25,
 				via: 'transcript',
 				outcome: 'dictate',
 				pick: null,

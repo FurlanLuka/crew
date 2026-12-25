@@ -335,6 +335,62 @@ describe('dispatch', () => {
 	});
 });
 
+describe('voice the mic turned on, every key set', () => {
+	const open = async () => {
+		const tab = setup();
+
+		await tab.hello();
+		const pane = await tab.showAdmins();
+		const micOn = async () => {
+			const started = tab.send({ type: 'voice', on: true, isForDictation: true });
+
+			await tick(5);
+			expect(tab.omnio.sockets).toEqual([]);
+			await tab.send({
+				type: 'run_action',
+				paneId: pane.id,
+				resultId: pane.resultId,
+				actionId: 'message',
+			});
+			await until(() => tab.omnio.sockets.length > 0);
+			tab.omnio.latest().open();
+			await started;
+		};
+
+		return { ...tab, micOn };
+	};
+
+	it('words heard once the message is gone → asked of nobody, never sent', async () => {
+		const tab = await open();
+
+		await tab.micOn();
+		const asked = tab.jev.asked.length;
+
+		tab.omnio.event({ type: 'user_message', text: 'the build is green' });
+		await until(() => tab.live.session.view().capture?.text.includes('green') ?? false);
+		await tab.send({ type: 'dictation', op: 'send' });
+		await tab.live.observer.say({ text: 'and now lunch', source: 'transcript' });
+
+		expect(tab.live.relay.isOn).toBe(false);
+		expect(tab.jev.asked).toHaveLength(asked);
+		expect(tab.browser.calls.filter((call) => call.tool === 'post-message')).toHaveLength(1);
+	});
+
+	it('typed words meanwhile, and voice turned on to talk after → requests again', async () => {
+		const tab = await open();
+
+		await tab.micOn();
+		await tab.send({ type: 'dictation', op: 'cancel' });
+		const asked = tab.jev.asked.length;
+
+		await tab.send({ type: 'say', text: 'show me the admins', source: 'typed' });
+		expect(tab.jev.asked).toHaveLength(asked + 1);
+
+		await tab.voiceOn();
+		expect(tab.live.relay.canTalk).toBe(true);
+	});
+});
+
 describe('only words written down (a voice key is missing)', () => {
 	const statuses = ({ browser }: ReturnType<typeof setup>) =>
 		browser.sent.flatMap((m) => (m.type === 'voice_status' ? [m.status] : []));

@@ -54,7 +54,7 @@ export const SAY_GROUPS: SayGroup[] = [
 		head: 'In a conversation',
 		examples: [
 			{
-				says: 'input, run the cart tests',
+				says: 'dictation, run the cart tests',
 				does: 'Writes a message. End with “send”',
 				action: onSession('send'),
 			},

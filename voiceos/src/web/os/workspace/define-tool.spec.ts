@@ -185,6 +185,11 @@ describe('param', () => {
 			},
 		],
 		[
+			'text that speech goes to is verbatim too',
+			param.text('The message', { direct: true }),
+			{ type: 'text', description: 'The message', verbatim: true, direct: true },
+		],
+		[
 			'a bounded number',
 			param.number('Seats', { min: 1, max: 9 }),
 			{ type: 'number', description: 'Seats', min: 1, max: 9 },

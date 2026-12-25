@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'bun:test';
 import {
+	drafts,
 	isDictatingHere,
+	keepWords,
 	liveWordsOf,
 	noteSent,
+	onKept,
 	onSent,
 	placeholderOf,
 	takenAfter,
+	takesSpeech,
 } from './composer.js';
+import { permission, summary } from './spec-fixtures.js';
 
 describe('placeholderOf', () => {
 	it.each([
@@ -19,12 +24,12 @@ describe('placeholderOf', () => {
 			'Message store-front/main · Enter sends · the mic dictates word for word',
 		],
 		[
-			'desktop, voice on → "input" starts a message',
+			'desktop, voice on → just talk, "dictation" to write first',
 			false,
 			false,
 			true,
 			true,
-			'Say “input” to start a message · “send” to send',
+			'What you say goes to store-front/main · say “dictation” to write it first',
 		],
 		[
 			'desktop, no mic to tap → no mic hint, voice or not',
@@ -35,7 +40,14 @@ describe('placeholderOf', () => {
 			'Message store-front/main · Enter sends',
 		],
 		['phone → the short one', true, false, true, false, 'Message, or tap the mic'],
-		['phone, voice on → "input", then "send"', true, false, true, true, 'Say “input”, then “send”'],
+		[
+			'phone, voice on → the same, short',
+			true,
+			false,
+			true,
+			true,
+			'Talk to send, or say “dictation”',
+		],
 		['phone, no mic to tap → Message', true, false, false, true, 'Message'],
 		[
 			'dictating → where the words go',
@@ -55,7 +67,30 @@ describe('placeholderOf', () => {
 		],
 	])('%s', (_name, isSmall, isDictating, canDictate, isListening, expected) => {
 		expect(
-			placeholderOf({ title: 'store-front/main', isSmall, isDictating, canDictate, isListening }),
+			placeholderOf({
+				title: 'store-front/main',
+				isSmall,
+				isDictating,
+				canDictate,
+				isListening,
+				isDirect: true,
+			}),
+		).toBe(expected);
+	});
+
+	it.each([
+		['desktop', false, 'Say “dictation” to start a message · “send” to send'],
+		['phone', true, 'Say “dictation”, then “send”'],
+	])('%s, a session that takes no speech → only the dictation', (_name, isSmall, expected) => {
+		expect(
+			placeholderOf({
+				title: 'store-front/main',
+				isSmall,
+				isDictating: false,
+				canDictate: true,
+				isListening: true,
+				isDirect: false,
+			}),
 		).toBe(expected);
 	});
 });
@@ -115,9 +150,50 @@ describe('noteSent', () => {
 		const heard: string[] = [];
 		const stop = onSent((ref) => heard.push(ref));
 
-		noteSent('store-front/main');
+		noteSent('store-front/main', 'run the tests');
 		stop();
-		noteSent('signals/wrk1');
+		noteSent('signals/wrk1', 'run the tests');
 		expect(heard).toEqual(['store-front/main']);
+	});
+});
+
+describe('takesSpeech', () => {
+	const session = { ...summary('store-front/main'), asks: [] };
+
+	it.each([
+		['an active session with nothing open → yes', session, true],
+		[
+			'a task, never active → yes',
+			{ ...summary('store-front/main#3'), asks: [], isActive: false },
+			true,
+		],
+		['one waiting on an answer → no', { ...session, asks: [permission] }, false],
+		['an inactive one → no', { ...session, isActive: false }, false],
+	])('%s', (_name, given, expected) => {
+		expect(takesSpeech(given)).toBe(expected);
+	});
+});
+
+describe('keepWords', () => {
+	it('its box on screen → handed to it, the draft untouched', () => {
+		const kept: string[] = [];
+		const stop = onKept('store-front/main', (words) => void kept.push(words));
+
+		keepWords('store-front/main', 'run the tests');
+		stop();
+
+		expect(kept).toEqual(['run the tests']);
+		expect(drafts.has('store-front/main')).toBe(false);
+	});
+
+	it('only another box on screen → added to its own draft', () => {
+		const stop = onKept('signals/main', () => undefined);
+
+		keepWords('store-api/main', 'run the tests');
+		keepWords('store-api/main', 'and push');
+		stop();
+
+		expect(drafts.get('store-api/main')).toBe('run the tests\nand push');
+		drafts.delete('store-api/main');
 	});
 });

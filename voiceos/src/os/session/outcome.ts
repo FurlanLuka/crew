@@ -40,11 +40,15 @@ export type Outcome =
 	/** A newer turn took over before this one reached the workspace: nothing ran, and nothing is said */
 	| { status: 'superseded'; speech: '' }
 	/** The words went into a dictation: nothing ran, and nothing is said back */
-	| { status: 'captured'; speech: '' };
+	| { status: 'captured'; speech: '' }
+	/** The words went to what the pane shows, as they were said: nothing is said back, its answer comes as news */
+	| { status: 'delivered'; speech: '' };
 
 export const done = (speech: string): Outcome => ({ status: 'done', speech });
 
-export const refused = (code: OutcomeCode, speech: string): Outcome => ({
+export type Refused = Extract<Outcome, { status: 'refused' }>;
+
+export const refused = (code: OutcomeCode, speech: string): Refused => ({
 	status: 'refused',
 	code,
 	speech,
@@ -67,16 +71,22 @@ export const SUPERSEDED: Outcome = { status: 'superseded', speech: '' };
 
 export const CAPTURED: Outcome = { status: 'captured', speech: '' };
 
-/** Nothing is said for it: dictated words, or a turn a newer one took over */
+export const DELIVERED: Outcome = { status: 'delivered', speech: '' };
+
+/** The person's words went somewhere as text: they were no request, and no reply ends the caption */
+export const isTaken = (outcome: Outcome): boolean =>
+	outcome.status === 'captured' || outcome.status === 'delivered';
+
+/** Nothing is said for it: words taken as text, or a turn a newer one took over */
 export const isUnspoken = (outcome: Outcome): boolean =>
-	outcome.status === 'superseded' || outcome.status === 'captured';
+	outcome.status === 'superseded' || isTaken(outcome);
 
 export const isDone = (outcome: Outcome): boolean => outcome.status === 'done';
 
 /** The code the page's caption and the logs show; null when it simply worked or waits for a yes. */
 export const codeOf = (
 	outcome: Outcome,
-): OutcomeCode | AskReason | 'SUPERSEDED' | 'DICTATING' | null => {
+): OutcomeCode | AskReason | 'SUPERSEDED' | 'DICTATING' | 'DELIVERED' | null => {
 	switch (outcome.status) {
 		case 'refused':
 		case 'ask':
@@ -85,6 +95,8 @@ export const codeOf = (
 			return 'SUPERSEDED';
 		case 'captured':
 			return 'DICTATING';
+		case 'delivered':
+			return 'DELIVERED';
 		default:
 			return null;
 	}
@@ -92,7 +104,10 @@ export const codeOf = (
 
 /** Something said before the outcome's own words: "Okay, I won't disable Kofi. Here are the admins." */
 export const withPrefix = (prefix: string, outcome: Outcome): Outcome =>
-	prefix && outcome.status !== 'superseded' && outcome.status !== 'captured'
+	prefix &&
+	outcome.status !== 'superseded' &&
+	outcome.status !== 'captured' &&
+	outcome.status !== 'delivered'
 		? { ...outcome, speech: `${prefix}${outcome.speech}` }
 		: outcome;
 
@@ -119,6 +134,8 @@ export const toOmnioResult = (outcome: Outcome): OmnioResult => {
 			return { done: false, speech: '', reason: 'SUPERSEDED' };
 		case 'captured':
 			return { done: false, speech: '', reason: 'DICTATING' };
+		case 'delivered':
+			return { done: true, speech: '', reason: 'DELIVERED' };
 	}
 };
 
@@ -141,12 +158,22 @@ export const SPOKEN = {
 	dictationFull: `That didn't fit: a message holds ${MAX_DICTATION_CHARS.toLocaleString('en')} characters. Send it, or shorten it first.`,
 	voiceTooOften: 'Voice was turned on too many times in a row. Try again in a moment.',
 	dictationCancelled: 'Cancelled.',
+	notSent: "That wasn't sent: the screen changed.",
+	/** Still on screen, but something opened on it since: an ask the words would have answered */
+	notTaken: "That wasn't sent: it waits on an answer first.",
+	/** After why a message did not go: its words are in the pane's box, for a click or another try */
+	keptInBox: (reason: string) => `${reason} Your words are in the box.`,
+	/** The same, its pane no longer on screen */
+	keptAside: (reason: string) => `${reason} Your words are kept in the box they were for.`,
 	dictationEnded: 'Dictation ended: the pane it was for changed.',
 	/** A long utterance that matched no request: how to write it down instead, when a field takes dictation */
 	longMessage: (startWord: string | null) =>
 		startWord
 			? `That sounded like a message, not a request. To write it down, say "${startWord}" first.`
 			: 'That sounded like a message, not a request I can run.',
+	/** A short yes or no right after another pane's news asked something */
+	replyElsewhere:
+		'Was that your answer to the news just now? Say yes to open it, or no to send it here.',
 	offerDeclined: 'Okay. What would you like instead?',
 	anotherPending: (question: string) => `Another confirmation is waiting: ${question}`,
 	nothingChanged: 'Okay, nothing changed.',

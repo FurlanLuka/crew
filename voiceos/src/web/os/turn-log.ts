@@ -3,7 +3,9 @@
 // did, where the server's own log names steps and never words. Pure: the
 // turn frames, the screen and the tools that ran come in, the record goes out (use-turn-log.ts sends it).
 //
-// A dictation's words are the developer's message: a turn that touched one keeps only their length.
+// A dictation's words are the developer's message, and so are words said straight to a session: a turn
+// that touched either keeps only their length.
+import { SEND_ACTION, SEND_TOOL } from './composer.js';
 import type { TurnCaption } from './workspace/session-client.js';
 
 export interface TurnScreen {
@@ -33,6 +35,8 @@ interface TurnDraft {
 	// The screen when its words began: the record says where they were said.
 	pane: string | null;
 	sawDictation: boolean;
+	// Other words were heard before it was over: what ran and what was picked may not be theirs.
+	isMixed: boolean;
 	isDictating: boolean;
 	hasSpoken: boolean;
 	tools: string[];
@@ -109,12 +113,20 @@ const outcomeOf = (draft: TurnDraft, pick: string | null, code: string | null): 
 	return draft.via === 'click' ? 'clicked' : 'nothing';
 };
 
+// Its words were for a session, whether they went or not. Heard and never settled (still on their way,
+// or nothing could read them), they may have been.
+const isMessage = (draft: TurnDraft, pick: string | null): boolean =>
+	draft.isMixed ||
+	draft.tools.includes(SEND_TOOL) ||
+	pick?.endsWith(`.${SEND_ACTION}`) === true ||
+	(!pick && !draft.tools.length && (draft.via === 'transcript' || draft.via === 'model_request'));
+
 export const toTurnRecord = (draft: TurnDraft): TurnRecord => {
 	const { pick, confidence, code } = parseCall(draft.call);
 	const heard = draft.heard.trim();
 
 	return {
-		...(draft.sawDictation ? { heardLength: heard.length } : { heard }),
+		...(draft.sawDictation || isMessage(draft, pick) ? { heardLength: heard.length } : { heard }),
 		via: draft.via,
 		outcome: outcomeOf(draft, pick, code),
 		pick,
@@ -137,6 +149,7 @@ const startDraft = (state: TurnLogState, turn: TurnCaption, screen: TurnScreen, 
 		reply: turn.reply,
 		pane: before.pane,
 		sawDictation: before.isDictating || screen.isDictating,
+		isMixed: false,
 		isDictating: screen.isDictating,
 		hasSpoken: turn.phase === 'speaking',
 		tools,
@@ -173,7 +186,13 @@ export const foldTurn = (
 
 		return draft.hasSpoken
 			? { state: foldScreen(state, screen), done: [] }
-			: closed(state, [toTurnRecord({ ...draft, isDictating: screen.isDictating })]);
+			: closed(state, [
+					toTurnRecord({
+						...draft,
+						call: turn.call || draft.call,
+						isDictating: screen.isDictating,
+					}),
+				]);
 	}
 
 	if (turn.phase === 'listening') {
@@ -227,6 +246,7 @@ export const foldTurn = (
 				...draft,
 				heard: turn.heard || draft.heard,
 				via: turn.via,
+				isMixed: draft.isMixed || (heard !== '' && heard !== draft.heard.trim()),
 				call: turn.call || draft.call,
 				reply: turn.reply || draft.reply,
 				sawDictation: draft.sawDictation || screen.isDictating,

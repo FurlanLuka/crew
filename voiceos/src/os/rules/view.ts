@@ -1,7 +1,7 @@
 import { suggestionsOf } from './candidates.js';
 import type { ActionSpec, Capture, Json, WorkspaceView } from '../../shared/os-protocol.js';
 import type { WorkspaceState } from './state.js';
-import { centreOf } from './workspace-rules.js';
+import { activeFirst, centreOf } from './workspace-rules.js';
 
 interface ToViewParams {
 	state: WorkspaceState;
@@ -52,6 +52,8 @@ export type ScreenPane = {
 	active: boolean;
 	stale?: true;
 	context: Json;
+	/** Only on the voice's own screen (`observedScreenOf`) */
+	observed?: string[];
 };
 
 /** Its JSON is the contract Jev, Haiku and Omnio read, so its shape changes only on purpose. */
@@ -62,7 +64,7 @@ export type Screen = {
 	pendingConfirmation: string | null;
 };
 
-/** The compact screen Jev, Haiku and Omnio read to resolve "this", "her", "the second one". */
+/** The compact screen Jev and Haiku read to resolve "this", "her", "the second one". */
 export const screenOf = (state: WorkspaceState): Screen => ({
 	centre: centreOf(state).map((p) => ({
 		pane: p.result.title,
@@ -74,15 +76,29 @@ export const screenOf = (state: WorkspaceState): Screen => ({
 	pendingConfirmation: state.pending?.action.confirm ?? null,
 });
 
+/**
+ * The voice's screen: with what lately went on in each pane, so it can talk about it. Never given to Jev or
+ * Haiku: words from a pane must not choose what runs.
+ */
+export const observedScreenOf = (state: WorkspaceState): Screen => {
+	const screen = screenOf(state);
+	const panes = centreOf(state);
+
+	return {
+		...screen,
+		centre: screen.centre.map((shown, at) => {
+			const observed = panes[at]?.result.observed;
+
+			return observed?.length ? { ...shown, observed } : shown;
+		}),
+	};
+};
+
 /** What one pane holds as plain text: read only to answer a question about it, never to choose an action. */
 export type PaneText = { pane: string; text: string };
 
 /** The text of each pane in the centre that has some, the active one first. */
-export const paneTextsOf = (state: WorkspaceState): PaneText[] => {
-	const centre = centreOf(state);
-	const isActive = (p: { id: string }): boolean => p.id === state.active;
-
-	return [...centre.filter(isActive), ...centre.filter((p) => !isActive(p))].flatMap((p) =>
+export const paneTextsOf = (state: WorkspaceState): PaneText[] =>
+	activeFirst(state).flatMap((p) =>
 		p.result.text?.trim() ? [{ pane: p.result.title, text: p.result.text }] : [],
 	);
-};

@@ -535,9 +535,19 @@ until it restarts.
   /api/v1/os/sessions` and talks to it on `/ws/os/:id`. It draws the page's own stream, ask sheets (with `SayHintsContext`: the words that answer
   them), mode and model chips and attachments, fed by `adapt.ts`. `web/os/workspace/` is what the cards stand on (tools,
   collections, the session's client, microphone and speaker);
-  the box's mic, or its start word "input" said alone or leading ("input, run the tests" opens
-  with "run the tests"), opens the session's dictation of the pane's `send` action (`param.text(…, {
-  dictate: { start: 'input', send: 'send', cancel: 'cancel' } })`; nothing else opens it): while `view.capture` names that pane the textarea is its field
+  what is said with a session in the big card and is no other request is its message, sent as the
+  sentence ends: the `send` action's text is `direct` (`param.text(…, { direct })`, `takesSpeech` in
+  `composer.ts`: no ask open, not inactive). `rules/direct.ts` (pure) says which words those are, after
+  Jev; `session/message.ts` sends them verbatim (outcome `delivered`, said back by nobody) or hands
+  them to the page (`unsent`, `keepWords`), which puts them in the box. While a pane takes
+  speech, heard turns run one after another in the order they were said (`word-order.ts`), so words
+  after "open signals" go to signals, and a message leaves no undo step; Omnio's own wording of one is
+  never sent. A view's `observed` lines (a task's summary, the developer's last message, the last spoken
+  lines) go to Omnio alone (`observedScreenOf`), never to Jev or Haiku.
+  The box's mic, or the start word "dictation" said alone or leading ("dictation, run the tests" opens
+  with "run the tests"), opens the session's dictation of the same action (`dictate: { start:
+  'dictation', send: 'send', cancel: 'cancel' }`); a line the mic turned on (`isForDictation`) only writes
+  words down, so nothing heard outside that dictation is sent: while `view.capture` names that pane the textarea is its field
   (`useDictation`: the text, the live words, edits handed over on blur, Send, Escape or Cancel),
   everything said is text, and "send", "cancel", "undo that" said alone or last after a pause are
   its commands.

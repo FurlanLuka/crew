@@ -251,7 +251,13 @@ export const streamItemSchema = z.discriminatedUnion('kind', [
 		attachments: z.array(attachmentSchema).optional(),
 		from: z.string().optional(),
 	}),
-	z.object({ ...itemBase, kind: z.literal('text'), text: z.string() }),
+	// spoken: the line the session wrote to be said aloud, when the message opened with one.
+	z.object({
+		...itemBase,
+		kind: z.literal('text'),
+		text: z.string(),
+		spoken: z.string().optional(),
+	}),
 	z.object({
 		...itemBase,
 		kind: z.literal('tool'),

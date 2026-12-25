@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import {
 	type ActionParam,
+	type ActionSpec,
 	actionParamSchema,
 	clientMessageSchema,
 	dictatedParamOf,
+	directParamOf,
 	dictationOf,
 	MAX_PANE_TEXT,
 	unboundVerbatimOf,
@@ -97,6 +99,21 @@ describe('dictatedParamOf', () => {
 		],
 	])('%s', (_name, params, args, expected) => {
 		expect(dictatedParamOf(actionSpec({ params, args }))).toBe(expected);
+	});
+});
+
+describe('directParamOf', () => {
+	const params: Record<string, ActionParam> = {
+		text: { type: 'text', verbatim: true, direct: true },
+	};
+
+	it.each<[string, Partial<ActionSpec>, string | null]>([
+		['a text speech goes to → named', { params }, 'text'],
+		['already set → none', { params, args: { text: 'Hi' } }, null],
+		['behind a confirmation → none: nothing goes unasked', { params, confirm: 'Send it?' }, null],
+		['not direct → none', { params: { text: { type: 'text', verbatim: true } } }, null],
+	])('%s', (_name, overrides, expected) => {
+		expect(directParamOf(actionSpec(overrides))).toBe(expected);
 	});
 });
 

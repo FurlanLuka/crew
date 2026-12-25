@@ -7,7 +7,7 @@ import {
 } from '../../../shared/os-protocol.js';
 import type { z } from 'zod';
 import { defineTool } from './define-tool.js';
-import { SessionClient } from './session-client.js';
+import { SessionClient, type Unsent } from './session-client.js';
 import { ToolRuntime } from './tool-runtime.js';
 
 /** A WebSocket stand-in the test drives: open it, close it with a code, push server frames. */
@@ -114,9 +114,16 @@ afterEach(() => {
 	globalThis.fetch = realFetch;
 });
 
-const client = ({ isLookedAt = false } = {}) =>
+const client = ({
+	isLookedAt = false,
+	onUnsent = () => undefined,
+}: {
+	isLookedAt?: boolean;
+	onUnsent?: (unsent: Unsent) => void;
+} = {}) =>
 	new SessionClient({
 		origin: 'http://crew.test',
+		onUnsent,
 		isLookedAt: () => isLookedAt,
 		runtime: new ToolRuntime({
 			tools: [],
@@ -293,6 +300,18 @@ describe('SessionClient', () => {
 				},
 			},
 		]);
+	});
+
+	it('words a session did not take → handed to the page with that action’s args', async () => {
+		const kept: unknown[] = [];
+		const c = client({ onUnsent: ({ args, text }) => void kept.push({ args, text }) });
+		await c.start();
+		const socket = FakeSocket.all[0];
+		socket?.open();
+
+		socket?.push({ type: 'unsent', args: { ref: 'store-front/main' }, text: 'run the tests' });
+
+		expect(kept).toEqual([{ args: { ref: 'store-front/main' }, text: 'run the tests' }]);
 	});
 
 	it('newer news arrives → only its toast can still be opened', async () => {

@@ -1,14 +1,23 @@
 import { createLogger } from '../../log.js';
 import type {
 	ActionSpec,
+	Args,
 	Manifest,
 	ServerMessage,
 	WorkspaceView,
 } from '../../shared/os-protocol.js';
 import type { Clock } from '../clock.js';
+import { directPaneOf } from '../rules/direct.js';
 import { type HistoryEntry, pruneToTools } from '../rules/history.js';
 import type { WorkspaceState } from '../rules/state.js';
-import { type PaneText, paneTextsOf, type Screen, screenOf } from '../rules/view.js';
+import {
+	observedScreenOf,
+	type PaneText,
+	paneTextsOf,
+	type Screen,
+	screenOf,
+} from '../rules/view.js';
+import { centreOf } from '../rules/workspace-rules.js';
 import { openAnnounced, showAnnouncement } from './announcements.js';
 import type { BrowserLink } from './browser-link.js';
 import { back, close, closeAll, focus, undo } from './builtins.js';
@@ -18,12 +27,22 @@ import { type IdPrefix, SessionCore } from './core.js';
 import { dictate, dictationOp } from './dictating.js';
 import { dictationOpenedBy, isStraySend, startWordOf } from './dictation-state.js';
 import { execute } from './execute.js';
+import { message } from './message.js';
 import { done, type Outcome, SUPERSEDED } from './outcome.js';
 import { rerunAll } from './refresh.js';
 
 const log = createLogger('os');
 
 const QUIET_DONE = done('');
+
+/** The offer's label ends with the news in brackets: "(just announced: store-front asks: push it?)" */
+const NEWS_ASKS = /\basks: |\?\)$/;
+
+export interface MessagePane {
+	paneId: string;
+	/** Its action's own args: how the page knows whose box it is */
+	args: Args;
+}
 
 interface PerformOptions {
 	/** Checked when the command's turn in the queue comes: true means a newer turn took over, so it never runs */
@@ -161,9 +180,42 @@ export class WorkspaceSession {
 		return this.core.view();
 	}
 
-	/** The compact screen Jev, Haiku and Omnio read to resolve "this", "her", "the second one". */
+	/** The pane on screen that takes what is said that is no other request; null when none does. */
+	get messagePane(): MessagePane | null {
+		const found = directPaneOf(this.core.workspace);
+
+		return found && { paneId: found.pane.id, args: found.action.args };
+	}
+
+	/** Words said to that pane that did not go: the page keeps them in its box. */
+	keepWords(args: Args, text: string): void {
+		this.core.keepWords(args, text);
+	}
+
+	/** The latest news' "open it" while it is fresh, asked something, and is not about what is on screen. */
+	get askedElsewhere(): ActionSpec | null {
+		const { action } = this.core.announced;
+
+		if (!action || !NEWS_ASKS.test(action.label)) {
+			return null;
+		}
+
+		const isOnScreen = centreOf(this.core.workspace).some(
+			(pane) =>
+				pane.tool === action.tool && JSON.stringify(pane.args) === JSON.stringify(action.args),
+		);
+
+		return isOnScreen ? null : action;
+	}
+
+	/** The compact screen Jev and Haiku read to resolve "this", "her", "the second one". */
 	screen(): Screen {
 		return screenOf(this.core.workspace);
+	}
+
+	/** The screen as Omnio reads it, with what lately went on in each pane. */
+	observedScreen(): Screen {
+		return observedScreenOf(this.core.workspace);
 	}
 
 	/** What the panes in the centre hold as plain text: only for answering about them. */
@@ -214,6 +266,8 @@ export class WorkspaceSession {
 				return confirm(core, command);
 			case 'execute':
 				return execute(core, command);
+			case 'message':
+				return message(core, command);
 			case 'dictate':
 				return dictate(core, command);
 			case 'dictation':
@@ -265,6 +319,7 @@ export class WorkspaceSession {
 		}
 
 		core.emit({ type: 'welcome', sessionId: this.id });
+		core.flushUnsent();
 		core.push(null);
 		await rerunAll(core, null);
 	}
