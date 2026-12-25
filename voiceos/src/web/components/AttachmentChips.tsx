@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import type { Attachment } from '../../shared/protocol.js';
 import { buildMediaUrl } from '../media.js';
+import { ImageLink } from './ImageLink.js';
 import type { Attachments } from '../use-attachments.js';
 
 const formatBytes = (bytes: number): string =>
@@ -122,16 +123,15 @@ export const AttachedFiles = ({ attachments }: { attachments: Attachment[] }) =>
 	<div className="att-row sent">
 		{attachments.map((attachment) =>
 			attachment.mediaName ? (
-				<a
+				<ImageLink
 					key={attachment.id}
 					className="att-chip thumb"
-					href={buildMediaUrl(attachment.mediaName)}
-					target="_blank"
-					rel="noopener noreferrer"
+					src={buildMediaUrl(attachment.mediaName)}
+					alt={attachment.name}
 					title={attachment.name}
 				>
 					<FileBody attachment={attachment} />
-				</a>
+				</ImageLink>
 			) : (
 				<span key={attachment.id} className="att-chip" title={attachment.name}>
 					<FileBody attachment={attachment} />

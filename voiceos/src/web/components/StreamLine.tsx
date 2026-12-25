@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { classifyDiffLine, foldDiff } from '../derive.js';
 import { Markdown } from './Markdown.js';
 import { DocCard } from './DocCard.js';
+import { ImageLink } from './ImageLink.js';
 import { buildMediaUrl } from '../media.js';
 import { AttachedFiles } from './AttachmentChips.js';
 import { PeerCard, SessionBadge } from './PeerCard.js';
@@ -132,11 +133,12 @@ export const StreamLine = ({ item, onOpen, peerRun, runningSince }: StreamLinePr
 			return <div className="line notice">{item.text}</div>;
 		case 'image': {
 			const src = buildMediaUrl(item.name);
+			const alt = item.alt || 'image from the session';
 
 			return (
-				<a className="line shown-image" href={src} target="_blank" rel="noopener noreferrer">
-					<img src={src} alt={item.alt || 'image from the session'} loading="lazy" />
-				</a>
+				<ImageLink className="line shown-image" src={src} alt={alt}>
+					<img src={src} alt={alt} loading="lazy" />
+				</ImageLink>
 			);
 		}
 		case 'doc':

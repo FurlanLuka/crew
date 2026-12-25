@@ -568,6 +568,45 @@ describe('side cards', () => {
 		await context.close();
 	});
 
+	it('an image opens over the page, never in a tab; Esc closes it alone, a click beside it closes it, a click on it shows it full size', async () => {
+		const name = `${'e'.repeat(32)}.svg`;
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await context.route(`**/media?name=${name}`, (route) =>
+			route.fulfill({
+				contentType: 'image/svg+xml',
+				body: '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600"><rect width="2400" height="1600" fill="teal"/></svg>',
+			}),
+		);
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
+		await sideCard(page, 'Tools').waitFor({ timeout: 5000 });
+		h.server.store.dispatch({ type: 'image', ref: FRONT, name, alt: 'login page' });
+		const link = bigCard(page).locator('.shown-image');
+		const dialog = page.getByRole('dialog', { name: 'login page' });
+		const picture = dialog.getByRole('img');
+
+		await link.click();
+		await picture.waitFor({ timeout: 5000 });
+		expect(context.pages()).toHaveLength(1);
+		const fitted = await picture.boundingBox();
+
+		expect(fitted && fitted.width > 1000 && fitted.width < 1440 && fitted.height < 900).toBe(true);
+		await dialog.getByRole('button', { name: 'Show at full size' }).click();
+		expect((await picture.boundingBox())?.width).toBe(2400);
+
+		await page.keyboard.press('Escape');
+		await dialog.waitFor({ state: 'detached', timeout: 5000 });
+		// The card beside is still there: Esc was the picture's.
+		expect(await sideCard(page, 'Tools').count()).toBe(1);
+
+		await link.click();
+		await picture.waitFor({ timeout: 5000 });
+		await page.mouse.click(6, 450);
+		await dialog.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
 	it('the agents button lists every running sub-agent; one opens its steps, back returns, then its session', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
