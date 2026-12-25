@@ -1,5 +1,5 @@
 // One run per click while the session works on it: a button that starts something (a tool's run, a
-// new task) is held from its click until the session's turn for it is over, so a double click
+// close) is held from its click until the session's turn for it is over, so a double click
 // never runs it twice. A turn that never comes back lets go after a while.
 import { useWorkspace } from './workspace/use-workspace.js';
 import { useCallback, useEffect, useRef, useState } from 'react';

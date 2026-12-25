@@ -63,8 +63,13 @@ const rowActions = (data: ListPaneData) =>
 		row.action === 'start'
 			? action(
 					`start:${row.id}`,
-					`Start ${row.title}`,
-					taskVerb.with({ ref: row.id, title: row.title, verb: 'start' }),
+					`${row.task?.hasRun ? 'Continue' : 'Start'} ${row.title}`,
+					taskVerb.with({
+						ref: row.id,
+						title: row.title,
+						verb: 'start',
+						...(row.task?.hasRun ? { hasRun: true } : {}),
+					}),
 					{
 						suggest: false,
 					},
@@ -86,7 +91,7 @@ const listRows = {
 	label: (row: ListRow) => row.title,
 	// A task by its own number, never its place in the list.
 	hint: (row: ListRow, index: number) =>
-		row.task ? `task ${row.task.n} in ${toLocalRef(row.task.workstream)}` : `row ${index + 1}`,
+		row.task ? `task ${row.task.n} in ${row.task.workstream}` : `row ${index + 1}`,
 	line: (row: ListRow) => `${row.title} (${row.state})`,
 	open: (row: ListRow) => openRef(row.screen.ref),
 	placement: 'new' as const,

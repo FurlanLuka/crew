@@ -25,6 +25,7 @@ import {
 } from './rules/decide.js';
 import {
 	type DirectTarget,
+	directPaneOf,
 	directTargetOf,
 	isDirectWords,
 	isMessageOpener,
@@ -126,6 +127,12 @@ interface Wanted {
 	field: string;
 	/** What the request settled so far */
 	args: Args;
+	/** The part of the answer already said, when more words came before it was read */
+	heard?: string;
+	/** Words could go to the session when it was asked: once they cannot, that session asks something itself */
+	couldSpeak: boolean;
+	/** What the latest news already asked by then: news since is what the words may answer */
+	news: ActionSpec | null;
 	/** The screen it was asked on: a step taken since means something else is going on */
 	steps: number;
 	at: number;
@@ -327,7 +334,11 @@ export class TurnDecider {
 		);
 
 		const isStale =
-			!this.isFresh(wanted) || wanted.steps !== session.steps || session.state.pending !== null;
+			!this.isFresh(wanted) ||
+			wanted.steps !== session.steps ||
+			session.state.pending !== null ||
+			(session.isNewsAsking && session.askingNews !== wanted.news) ||
+			(wanted.couldSpeak && !this.canSpeakToSession());
 
 		// These words are for something else by now
 		if (isStale || !candidate) {
@@ -345,29 +356,39 @@ export class TurnDecider {
 			return outcomeOnly(CAPTURED);
 		}
 
-		this.wanted = null;
-
 		if (isBareNo(text)) {
+			this.wanted = null;
 			log.info('asked value declined', { turnId, field: wanted.field });
 
 			return outcomeOnly(done(SPOKEN.nothingChanged));
 		}
 
 		log.info('asked value given', { turnId, field: wanted.field });
+		// The question stands while its answer is read: words said meanwhile are the rest of it
+		const answer = [wanted.heard, text.trim()].filter(Boolean).join(' ');
+		const held: Wanted = { ...wanted, heard: answer };
+
+		this.wanted = held;
 		const pieces = await ownPiecesOf({
 			haiku,
-			copied: { [wanted.field]: text.trim() },
+			copied: { [wanted.field]: answer },
 			action: candidate.action,
 			turnId,
 		});
 
 		if (!isLatest()) {
-			this.wanted = wanted;
-
 			return outcomeOnly(SUPERSEDED);
 		}
 
+		if (this.wanted === held) {
+			this.wanted = null;
+		}
+
 		return this.runOrAsk(candidate, { ...wanted.args, ...pieces }, { call: '', confidence: 1 });
+	}
+
+	private canSpeakToSession(): boolean {
+		return directPaneOf(this.options.session.state) !== null;
 	}
 
 	/** Runs an action whose values are all there, or asks for the first one that is not. */
@@ -387,6 +408,8 @@ export class TurnDecider {
 			key: candidate.key,
 			label: candidate.label,
 			args,
+			couldSpeak: this.canSpeakToSession(),
+			news: this.options.session.askingNews,
 			steps: this.options.session.steps,
 			at: this.options.now(),
 		};

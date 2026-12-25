@@ -289,6 +289,12 @@ export const planTaskCreate = (state: State, request: TaskCreateRequest): ActPla
 		return refuseWorkstream(request.workstream);
 	}
 
+	const unreachable = refuseUnreachable(state, request.workstream);
+
+	if (unreachable) {
+		return unreachable;
+	}
+
 	return accept({
 		type: 'task_add',
 		workstream: request.workstream,
@@ -308,6 +314,13 @@ export const planTaskAction = (state: State, ref: string, verb: TaskVerb): ActPl
 
 	if (!task) {
 		return refuse('TASK_NOT_FOUND', `There is no task ${ref}.`);
+	}
+
+	// crew runs it on the task's machine: taken now, it would only fail where nobody looks.
+	const unreachable = refuseUnreachable(state, baseRef(ref));
+
+	if (unreachable) {
+		return unreachable;
 	}
 
 	if (verb === 'reopen') {
@@ -351,15 +364,18 @@ export const planToolRun = (
 
 	const run: Input = { type: 'tool_run', toolId, where, workstream };
 
-	if (where === 'task' || (isActive(state, workstream) && isReachable(state, workstream))) {
-		return accept(run);
+	if (where === 'task') {
+		return refuseUnreachable(state, workstream) ?? accept(run);
 	}
 
-	return {
-		ok: true,
-		inputs: isActive(state, workstream) ? [run] : [run, { type: 'activate', ref: workstream }],
-		isQueued: true,
-	};
+	if (!isActive(state, workstream)) {
+		return { ok: true, inputs: [run, { type: 'activate', ref: workstream }], isQueued: true };
+	}
+
+	const isTakenNow =
+		isReachable(state, workstream) && state.sessions[workstream]?.status === 'idle';
+
+	return isTakenNow ? accept(run) : { ok: true, inputs: [run], isQueued: true };
 };
 
 // crew keeps tool names unique in any case; told here, as the page hears nothing of a crew command

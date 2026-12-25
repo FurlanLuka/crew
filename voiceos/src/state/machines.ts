@@ -331,9 +331,9 @@ export const readActionRef = (state: State, input: Input): string | null => {
 	}
 };
 
-const queueUntilBack = (
+export const queueUntilBack = (
 	state: State,
-	input: Extract<Input, { type: 'send' }>,
+	input: { ref: string; text: string; note?: string | undefined },
 	stamped: Stamped,
 ): State => {
 	const message: QueuedMessage = {

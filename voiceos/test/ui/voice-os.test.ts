@@ -7,7 +7,7 @@ import { COOKIE_NAME } from '../../src/gateway/auth.js';
 import { TOOL } from '../../src/shared/os-tools.js';
 import { Store } from '../../src/state/store.js';
 import { PAGE_TOKEN } from './page-server.js';
-import { API, FRONT, SIGNALS } from './os-seed.js';
+import { API, FRONT, listAddedTask, SIGNALS } from './os-seed.js';
 import {
 	blur,
 	bigCard,
@@ -312,8 +312,34 @@ describe('the big card', () => {
 				},
 			],
 		]);
+		// Taken is not made: the words stay until crew lists it.
+		await tasks.getByRole('button', { name: 'Adding…' }).waitFor({ timeout: 5000 });
+		expect(await tasks.getByLabel('What it is about').inputValue()).toBe('Only the checkout page.');
+		listAddedTask(h.server.store, 9, 'Coupon copy');
 		// Added: the form is gone.
 		await tasks.getByRole('button', { name: 'New task' }).waitFor({ timeout: 5000 });
+		await context.close();
+	});
+
+	it('closed from All tasks: the row meant, though its number is elsewhere too', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const closed: string[] = [];
+
+		page.on('request', (request) => {
+			if (request.url().endsWith('/close')) {
+				closed.push(decodeURIComponent(new URL(request.url()).pathname));
+			}
+		});
+		await waitForTitle(page, FRONT);
+		await page.getByRole('button', { name: 'All tasks' }).first().click();
+		await waitForTitle(page, 'All tasks');
+		await bigCard(page).getByRole('button', { name: 'Close Checkout retry' }).click();
+		const closing = sideCard(page, 'Close tasks');
+
+		await closing.getByText(/Close task #2 Checkout retry\?/).waitFor({ timeout: 5000 });
+		await closing.getByRole('button', { name: 'Close 1 task' }).click();
+		await waitUntil(() => closed.length > 0);
+		expect(closed).toEqual([`/api/v1/tasks/${FRONT}#2/close`]);
 		await context.close();
 	});
 
@@ -618,6 +644,14 @@ describe('side cards', () => {
 
 		await tools.getByLabel('Name').fill('Review');
 		await tools.getByRole('button', { name: 'Save tool' }).click();
+		await waitUntil(() => requests.some((each) => each.includes('"name":"Review"')));
+		h.server.store.dispatch({
+			type: 'tools',
+			tools: [
+				...h.server.store.state.tools,
+				{ id: 'review', name: 'Review', prompt: 'Run the review.' },
+			],
+		});
 		await tools.getByRole('button', { name: 'New tool' }).waitFor({ timeout: 5000 });
 
 		await seed.getByRole('button', { name: 'Run in the main session' }).click();

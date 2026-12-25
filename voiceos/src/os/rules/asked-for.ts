@@ -85,6 +85,34 @@ const AROUND = new Set([
 	'then',
 ]);
 
+// What asking for one is made of, besides the phrase itself: "I want to", "can you", "let's"
+const ASKING = new Set([
+	...AROUND,
+	...[
+		'i',
+		'we',
+		'you',
+		'can',
+		'could',
+		'would',
+		'like',
+		'want',
+		'wanna',
+		'need',
+		'lets',
+		"let's",
+		'just',
+	],
+	...['a', 'an', 'the', 'one', 'quick', 'new', 'another'],
+]);
+
+/** Nothing but the words that ask for it: no text of its own. */
+const isOnlyAsking = (text: string, said: string[]): boolean => {
+	const phrases = new Set(said.flatMap((phrase) => wordsOf(phrase).map(({ word }) => word)));
+
+	return wordsOf(text).every(({ word }) => ASKING.has(word) || phrases.has(word));
+};
+
 /** What follows the words that ask for it, as said: "new task: fix the totals" → "fix the totals". */
 const afterAskOf = (text: string, said: string[]): string => {
 	const words = wordsOf(text);
@@ -108,10 +136,12 @@ export const ownTextOf = ({ action, request, piece }: OwnTextParams): string => 
 		return piece;
 	}
 
-	const isWhole = piece.trim() === request.trim();
-	const after = afterAskOf(piece, action.said);
+	if (piece.trim() === request.trim()) {
+		return afterAskOf(piece, action.said);
+	}
 
-	return isWhole || after === '' ? after : piece;
+	// A name may itself say "add a task": only a piece that is all asking is no name
+	return isOnlyAsking(piece, action.said) ? '' : piece;
 };
 
 /** The first param a request left out that the action asks for, and its question. */

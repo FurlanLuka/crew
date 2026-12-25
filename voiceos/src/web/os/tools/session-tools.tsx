@@ -11,6 +11,7 @@ import {
 	canActivate,
 	canHandTask,
 	canStartTask,
+	startLabelOf,
 	crashOf,
 	isWorking,
 	describeSessionSub,
@@ -32,6 +33,7 @@ import {
 	interruptSession,
 	restartSession,
 	sendWords,
+	startTaskOf,
 	taskVerb,
 } from './mutations.js';
 import { deactivateSession, renameSession } from './manage-mutations.js';
@@ -302,7 +304,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			}),
 		task !== null &&
 			canStartTask(task) &&
-			action('start_task', 'Start this task', taskVerb.with({ ref, title: label, verb: 'start' }), {
+			action('start_task', `${startLabelOf(task)} this task`, startTaskOf(task), {
 				hint: ONLY_ASKED('start it'),
 			}),
 		task !== null &&

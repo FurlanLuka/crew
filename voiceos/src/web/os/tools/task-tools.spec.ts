@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import { task } from '../spec-fixtures.js';
 import { TOOL } from '../../../shared/os-tools.js';
+import { isAskedFor } from '../../../os/rules/asked-for.js';
 import { ROOT, rootsFor } from './registry.js';
 import { sessionActions, toSessionPaneData } from './session-tools.js';
 import {
@@ -9,6 +10,7 @@ import {
 	closeTasksActions,
 	describeCloseOutcomes,
 	describeCloseTasks,
+	stillOpen,
 	toCloseData,
 } from './task-tools.js';
 import { byId, click, ids, main, overview, WORKSTREAM } from './tool-fixtures.js';
@@ -60,6 +62,42 @@ describe('the Close tasks card', () => {
 		expect(describeCloseTasks(data).speech).toBe(
 			'Close task #4 Checkout retry? Its copy goes to the trash; its branch is kept if unmerged. Say yes to close it.',
 		);
+	});
+
+	it('the same workstream on two machines → its ref names one, its label asks', () => {
+		const there = { ...WORKSTREAM, ref: `vm1:${FRONT}` };
+		const tasks = [...TASKS, task(4, { ref: `vm1:${FRONT}#4`, workstream: `vm1:${FRONT}` })];
+		const close = (named: string) =>
+			toCloseData({ named, task: '4' }, tasks, [WORKSTREAM, there], NOW);
+
+		expect(close(FRONT).matches.map((each) => each.ref)).toEqual([`${FRONT}#4`]);
+		expect(close(there.ref).matches.map((each) => each.ref)).toEqual([`vm1:${FRONT}#4`]);
+		expect(close(WORKSTREAM.label).problem).toContain('say which');
+	});
+
+	it('what it asked about closed meanwhile → no longer asked; one that came since → never added', () => {
+		const data = toCloseData(
+			{ workstream: FRONT, status: 'handed over' },
+			TASKS,
+			[WORKSTREAM],
+			NOW,
+		);
+		const [cart, retry] = data.matches;
+		const later = task(9, { isHanded: true });
+
+		if (!cart || !retry) {
+			throw new Error('two tasks to close');
+		}
+
+		expect(stillOpen(data, [...TASKS, later])).toBe(data);
+		expect(stillOpen(data, [{ ...cart, isClosed: true }, retry, later]).matches).toEqual([retry]);
+
+		const none = stillOpen(data, []);
+
+		expect(none.matches).toEqual([]);
+		expect(
+			closeTasksActions(none, { workstream: FRONT }).some((each) => each && each.reply === 'yes'),
+		).toBe(false);
 	});
 
 	it('every workstream, or one named; an age read', () => {
@@ -250,6 +288,39 @@ describe('the voice actions', () => {
 		]);
 		// "close this" closes the card: no task action's label reads like it.
 		expect(actions.filter((each) => each && /^close this$/i.test(each.label))).toEqual([]);
+	});
+
+	it('either way to add a task → only when asked for in so many words', () => {
+		const actions = [
+			byId(sessionActions(toSessionPaneData(main, overview())), 'new_task'),
+			byId(rootsFor(null), ROOT.newTask),
+		];
+
+		for (const add of actions) {
+			for (const text of [
+				'new task: fix the totals',
+				'I want to create a new task',
+				'add a task to store-api to backfill the payments',
+				'can you create a quick task for that',
+			]) {
+				expect(isAskedFor(add, text)).toBe(true);
+			}
+
+			expect(
+				isAskedFor(
+					add,
+					"Okay, can you use Solo to also add the, uh, what's currently blocking them?",
+				),
+			).toBe(false);
+		}
+
+		expect(actions[1]).toMatchObject({
+			confirm: 'Add a task to {named}: {title}?',
+			params: {
+				named: { question: 'In which workstream?' },
+				title: { question: 'What should the task be called?' },
+			},
+		});
 	});
 
 	it('the roots → a task added to a workstream named; a close from anywhere takes a name', async () => {

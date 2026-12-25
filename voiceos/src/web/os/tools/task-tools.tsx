@@ -24,7 +24,6 @@ import {
 } from '../task-filters.js';
 import { defineMutation, defineTool } from './kit.js';
 import { createTask, describeAdded, outcomeOf, run } from './mutations.js';
-import { toLocalRef } from '../../../shared/machine-ref.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 
 // What the close takes when said; the workstream on screen is fixed by the action that offers it.
@@ -98,16 +97,24 @@ export const toCloseData = (
 		matches.length === 0 &&
 		workstream &&
 		tasks.some((task) => task.workstream === workstream.ref && task.n === n && task.isClosed);
-	const problem =
-		named?.kind === 'none'
-			? `No workstream is called ${fields.named}.`
-			: named?.kind === 'many'
-				? `${fields.named} could be ${named.workstreams.map((each) => each.label).join(' or ')}: say which.`
-				: olderThan === null
-					? `I can't read “${fields.olderThan}” as an age. Say “yesterday”, “a week” or a date.`
-					: closed
-						? `Task #${n} is already closed.`
-						: null;
+
+	const readProblem = (): string | null => {
+		if (named?.kind === 'none') {
+			return `No workstream is called ${fields.named}.`;
+		}
+
+		if (named?.kind === 'many') {
+			return `${fields.named} could be ${named.workstreams.map((each) => each.label).join(' or ')}: say which.`;
+		}
+
+		if (olderThan === null) {
+			return `I can't read “${fields.olderThan}” as an age. Say “yesterday”, “a week” or a date.`;
+		}
+
+		return closed ? `Task #${n} is already closed.` : null;
+	};
+
+	const problem = readProblem();
 
 	return {
 		scope,
@@ -115,6 +122,23 @@ export const toCloseData = (
 		filter: words,
 		problem,
 		isChoice: !problem && n !== null && matches.length > 1,
+	};
+};
+
+// What the question still covers, as the list stands now: the same data while nothing closed, so a
+// card that reports it settles.
+export const stillOpen = (data: CloseTasksData, tasks: ApiTask[]): CloseTasksData => {
+	const open = new Set(tasks.filter((task) => !task.isClosed).map((task) => task.ref));
+	const matches = data.matches.filter((task) => open.has(task.ref));
+
+	if (matches.length === data.matches.length) {
+		return data;
+	}
+
+	return {
+		...data,
+		matches,
+		problem: matches.length === 0 ? 'Closed. Nothing is left to close here.' : null,
 	};
 };
 
@@ -223,7 +247,7 @@ export const closeTasksActions = (data: CloseTasksData, fields: CloseFields): Ma
 		? data.matches.map((each) =>
 				action(
 					`close_one:${each.ref}`,
-					`Close the one in ${toLocalRef(each.workstream)}`,
+					`Close the one in ${each.workstream}`,
 					closeOf([each], each.workstream),
 					{ destructive: true, confirm: describeCloseQuestion([each]) },
 				),

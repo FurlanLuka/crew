@@ -1841,8 +1841,9 @@ describe('tasks and tools', () => {
 		const booted = boot();
 
 		booted.store.dispatch({ type: 'ask_opened', ask: permissionAsk('ask-1', REF) });
-		await post(booted, 'tools/review/run', { workstream: REF, where: 'main' });
+		const response = await post(booted, 'tools/review/run', { workstream: REF, where: 'main' });
 
+		expect(await response.json()).toMatchObject({ queued: true });
 		expect(booted.store.state.asks.map((ask) => ask.id)).toEqual(['ask-1']);
 		expect(booted.store.state.sessions[REF]?.queue.map((queued) => queued.text)).toEqual([
 			'Review the diff.',

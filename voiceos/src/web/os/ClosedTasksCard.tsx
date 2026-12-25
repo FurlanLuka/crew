@@ -3,7 +3,7 @@ import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
 import { useOverview, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
-import { listClosedTasks, storyOf } from './task-story.js';
+import { listClosedTasks } from './task-story.js';
 import type { ClosedTasksData } from './tools/task-views.js';
 import { useLiveReport } from './use-live-report.js';
 import { useTurnGuard } from './use-turn-guard.js';
@@ -32,7 +32,11 @@ export const ClosedTasksCard = ({
 			label="Closed tasks"
 			{...(fields.workstream ? { back: { label: 'Tasks', go: () => run('tasks') } } : {})}
 		>
-			{total === 0 && <div className="os-item c-dim">No closed tasks.</div>}
+			{total === 0 && (
+				<div className="os-item c-dim">
+					No tasks closed in the last 7 days. Older ones: crew task ls --all
+				</div>
+			)}
 			{tasks.map((task) => (
 				<div key={task.ref} className="os-row-btn os-task-row" data-ref={task.ref}>
 					<button
@@ -43,7 +47,7 @@ export const ClosedTasksCard = ({
 						<b>{task.title}</b>
 						<small className="os-mono">
 							{fields.workstream ? '' : task.workstream}#{task.n}
-							{storyOf(task, Date.now()).sentence ? ` · ${storyOf(task, Date.now()).sentence}` : ''}
+							{task.summary ? ` · ${task.summary}` : ''}
 						</small>
 					</button>
 					<button
@@ -59,7 +63,7 @@ export const ClosedTasksCard = ({
 			))}
 			{total > tasks.length && (
 				<div className="os-foot-note c-dim">
-					{total - tasks.length} older ones: crew task ls --all
+					{total - tasks.length} more, and older ones: crew task ls --all
 				</div>
 			)}
 		</SideFrame>

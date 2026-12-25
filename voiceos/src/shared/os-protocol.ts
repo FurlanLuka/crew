@@ -109,6 +109,11 @@ export const actionSpecSchema = z.object({
 	 * runs it, however alike it sounds
 	 */
 	said: z.array(z.string().min(1)).min(1).optional(),
+	/**
+	 * What it does, when its tool alone does not say: two likely actions of one group are never asked about.
+	 * Its tool when left out
+	 */
+	group: z.string().min(1).optional(),
 	/** Its pane is a question as it opens: a bare yes or no right after answers with this action */
 	reply: z.enum(['yes', 'no']).optional(),
 });

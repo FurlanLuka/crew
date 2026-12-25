@@ -45,21 +45,29 @@ const keep = action({ id: 'keep', label: 'No, keep them', tool: 'tasks-card', re
 const sure = (choice: string, confidence = 0.95): ChoiceAnswer => ({
 	choice,
 	confidence,
-	probabilities: { [choice]: confidence },
+	// Unsure is unsure between it and nothing here
+	probabilities: { [choice]: confidence, ...(confidence < 0.6 ? { unsupported: 0.35 } : {}) },
 });
+
+const allow = action({ id: 'allow', label: 'Allow the command', tool: 'send-words' });
 
 interface SetupOptions {
 	/** The action Jev picks, by its id on the session's card */
 	pick?: (request: string) => string | [string, number];
 	fill?: Args;
+	/** Reads a name out of the words; left out, they are kept whole */
+	quote?: () => Promise<Args>;
+	/** The card takes what is said as a message */
+	canSpeak?: boolean;
 }
 
-const setup = async ({ pick, fill = {} }: SetupOptions = {}) => {
+const setup = async ({ pick, fill = {}, quote, canSpeak = true }: SetupOptions = {}) => {
 	const offered = new Map<string, string>();
 	const clock = fakeClock();
 	const session = new WorkspaceSession({ id: 's1', clock });
 	const browser = fakeBrowser(session, {
-		session: () => view({ title: 'store-front', actions: [send, newTask, closeTask] }),
+		session: () =>
+			view({ title: 'store-front', actions: [...(canSpeak ? [send] : []), newTask, closeTask] }),
 		'close-card': () => view({ title: 'Close tasks', actions: [closeListed, keep] }),
 		'tasks-card': () => view({ title: 'Tasks' }),
 		'create-task': () => mutation({ status: 'done', speech: 'Added.' }),
@@ -108,7 +116,11 @@ const setup = async ({ pick, fill = {} }: SetupOptions = {}) => {
 				return { action: criterion.includes(key) ? sure(key, confidence) : sure('unsupported') };
 			},
 		},
-		haiku: { fill: async () => fill, reply: async () => '' },
+		haiku: {
+			fill: async () => fill,
+			reply: async () => '',
+			...(quote ? { quote } : {}),
+		},
 		confMin: 0.6,
 		compose: () => false,
 		canTalk: () => true,
@@ -132,6 +144,17 @@ const setup = async ({ pick, fill = {} }: SetupOptions = {}) => {
 		tools: () => centreOf(session.state).map((pane) => pane.tool),
 	};
 };
+
+const announce = (session: WorkspaceSession) =>
+	session.perform({
+		type: 'show_announcement',
+		take: () => ({
+			id: 'n1',
+			text: 'signals asks: push it?',
+			priority: 'normal',
+			open: { tool: 'session', args: { ref: 'signals/main' } },
+		}),
+	});
 
 describe('Observer: a task is added only when one is asked for', () => {
 	const MEANT_FOR_THE_SESSION =
@@ -216,6 +239,103 @@ describe('Observer: a value it asks for', () => {
 		expect(sent()).toEqual([]);
 	});
 
+	it('"Did you mean: Add a task?", then "yes" → its question, with the words first said', async () => {
+		const { hear, session, added } = await setup({
+			pick: () => ['new_task', 0.4],
+			canSpeak: false,
+		});
+
+		expect((await hear('new task: fix the cart totals')).status).toBe('ask');
+		await hear('yes');
+		expect(session.state.pending).not.toBeNull();
+		await hear('yes');
+
+		expect(added()).toMatchObject([{ title: 'fix the cart totals' }]);
+	});
+
+	it("the voice model's wording, or words still being heard → never the name", async () => {
+		const { hear, observer, session, added } = await setup({ pick: () => 'new_task' });
+
+		await hear(ASKING);
+		await observer.sayEarly('Fix the', 't-early');
+		await observer.say({ text: 'Repair the totals', source: 'model_request' });
+		expect(session.state.pending).toBeNull();
+
+		await hear('Fix the cart totals');
+		await hear('yes');
+		expect(added()).toMatchObject([{ title: 'Fix the cart totals' }]);
+	});
+
+	it('the session asks something meanwhile → the words are not a name', async () => {
+		const { hear, session, added } = await setup({
+			pick: (request) => (request === ASKING ? 'new_task' : 'allow'),
+		});
+
+		await hear(ASKING);
+		const [pane] = centreOf(session.state);
+		const live = view({ title: 'store-front', actions: [newTask, allow] });
+
+		if (live.kind !== 'view') {
+			throw new Error('a view');
+		}
+
+		await session.perform({
+			type: 'report',
+			panes: [
+				{
+					paneId: pane?.id ?? '',
+					resultId: pane?.resultId ?? '',
+					result: live.result,
+				},
+			],
+		});
+		await hear('allow it');
+
+		expect(session.state.pending).toBeNull();
+		expect(added()).toEqual([]);
+	});
+
+	it('another session asks meanwhile → the words are not a name', async () => {
+		const { hear, session, added } = await setup({
+			pick: (request) => (request === ASKING ? 'new_task' : 'unsupported'),
+		});
+
+		await hear(ASKING);
+		await announce(session);
+		await hear('yes, push it');
+
+		expect(session.state.pending).toBeNull();
+		expect(added()).toEqual([]);
+	});
+
+	it('a name in two breaths → both, as one name', async () => {
+		const reading = Promise.withResolvers<Args>();
+		let reads = 0;
+		const { hear, added } = await setup({
+			pick: () => 'new_task',
+			canSpeak: false,
+			quote: () => {
+				reads += 1;
+
+				return reads === 2 ? reading.promise : Promise.resolve({});
+			},
+		});
+
+		await hear(ASKING);
+		reads = 1;
+		const first = hear('Fix the cart totals');
+
+		await Bun.sleep(0);
+		const second = hear('on mobile');
+
+		await Bun.sleep(0);
+		reading.resolve({});
+		await Promise.all([first, second]);
+		await hear('yes');
+
+		expect(added()).toMatchObject([{ title: 'Fix the cart totals on mobile' }]);
+	});
+
 	it('over a minute later → the words are a message', async () => {
 		const { hear, sent, wait } = await setup({
 			pick: (request) => (request === ASKING ? 'new_task' : 'unsupported'),
@@ -271,6 +391,16 @@ describe('Observer: a bare yes or no on a card that asks', () => {
 		await other.hear('run the tests');
 		await other.hear('yes');
 		expect(other.closed()).toEqual([]);
+	});
+
+	it('another session asked since → the yes closes nothing', async () => {
+		const { hear, session, closed } = await closing();
+
+		await hear('close task 4');
+		await announce(session);
+		await hear('yes');
+
+		expect(closed()).toEqual([]);
 	});
 
 	it("the session in use again → the yes is not the card's", async () => {

@@ -33,7 +33,8 @@ func TestSetStatus_ClosedOnlyReopens(t *testing.T) {
 	if err := SetStatus(&tk, Working, now); err != ErrClosed {
 		t.Errorf("err = %v", err)
 	}
-	if err := Reopen(&tk, now); err != nil || tk.Status != NotStarted || tk.IsClosed() {
+	tk.Handed = &now
+	if err := Reopen(&tk, now); err != nil || tk.Status != NotStarted || tk.IsClosed() || tk.Handed != nil {
 		t.Errorf("reopen: %+v %v", tk, err)
 	}
 }

@@ -225,6 +225,8 @@ export interface ActionOptions {
 	hint?: string;
 	/** What asks for it, in so many words: a request that says none of these never runs it */
 	said?: string[];
+	/** Set when one tool does different things: a request between two of them is asked about, not guessed */
+	group?: string;
 	/** The pane is a question as it opens: a bare yes or no right after runs this */
 	reply?: 'yes' | 'no';
 }

@@ -57,7 +57,7 @@ interface DecideParams {
 
 /** What a candidate does, for merging near-ties: its explicit group, else an action's tool. */
 const groupOf = (c: Candidate): string | null =>
-	c.group ?? (c.kind === 'action' ? c.action.tool : null);
+	c.group ?? (c.kind === 'action' ? (c.action.group ?? c.action.tool) : null);
 
 export const sharesGroup = (a: Candidate, b: Candidate): boolean =>
 	groupOf(a) !== null && groupOf(a) === groupOf(b);

@@ -1,7 +1,7 @@
 // One task beside the big card: where it stands, its facts, what it is about, and what can be done with it.
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
-import { canHandTask, canStartTask, stateOfTask, toneOfTask } from './look.js';
+import { canHandTask, canStartTask, startLabelOf, stateOfTask, toneOfTask } from './look.js';
 import { useOverview, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
 import { storyOf } from './task-story.js';
@@ -83,7 +83,8 @@ export const TaskDetailsCard = ({
 				) : (
 					<>
 						{button('open', 'Open')}
-						{canStartTask(task) && button('start', 'Start', 'primary')}
+						{canStartTask(task) && button('start', startLabelOf(task), 'primary')}
+						{task.isRunning && button('stop', 'Stop')}
 						{canHandTask(task) && button('hand', 'Hand over')}
 						{button('close_task', 'Close task', 'ghost')}
 					</>

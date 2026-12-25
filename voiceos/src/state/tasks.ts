@@ -40,6 +40,8 @@ import {
 } from './helpers.js';
 import type { Effect, ReducerResult } from './reducer.js';
 import { stopWorker } from './active.js';
+import { queueUntilBack } from './machines.js';
+import { isReachable } from '../shared/machines.js';
 import { patchCard } from './session-asks.js';
 
 // A report that failed (its machine out of reach, its workstream gone) is tried again this long
@@ -471,6 +473,14 @@ const runTool = (
 				}),
 				remember,
 			],
+		};
+	}
+
+	// Like words typed to it: a machine out of reach gets them once it is back.
+	if (!isReachable(state, workstream)) {
+		return {
+			state: queueUntilBack(state, { ref: workstream, text: tool.prompt }, stamped),
+			effects: [remember],
 		};
 	}
 

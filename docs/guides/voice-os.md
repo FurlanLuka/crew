@@ -111,15 +111,16 @@ opens the task and has **Close**, which asks first.
 - **New task** takes a name, what it is about, and whether it starts with the main session's context
   (summarised). Adding one does not start it. By voice you give only the name.
 - **Details**, on a task's own screen, shows where it stands, its facts and runs, a limit it hit, what it
-  is about, and its buttons.
-- **Show closed** lists the closed ones, the newest 30. Open one for its details, or **Reopen** it: it
-  waits there until you start it.
+  is about, and its buttons, with **Stop** while it runs.
+- **Show closed** lists those closed in the last 7 days, the newest 30. Open one for its details, or
+  **Reopen** it: it waits there until you start it, and one that ran before goes on where it was
+  (**Continue**). `crew task ls --all` lists the older ones.
 
 ## Tools
 
 **Tools** beside a session lists your saved prompts. **Run in the main session** sends the prompt to that
 session, as if you had typed it, and activates the session if it was not; **Run as a task** starts a new
-task with it. **New tool**, **Edit** and **Delete** change the list, which every workstream shares.
+task with it. Each asks first. **New tool**, **Edit** and **Delete** change the list, which every workstream shares.
 
 ## Settings
 
@@ -194,7 +195,7 @@ conversation. Anything about the work itself ("why did you do it that way?") goe
 ## Confirmations
 
 Things that are hard to take back ask first, whether you clicked or spoke: running a held command,
-restarting or stopping the dev servers, adding a task by voice, closing a task, running a tool by voice, deleting one, removing a session, deactivating one that is
+restarting or stopping the dev servers, adding a task by voice, closing a task, running or deleting a tool, removing a session, deactivating one that is
 working or a whole group, and taking a session out of a group of two, which ends the group. A session
 you name ("rename signals to billing") asks on a card beside. Answer with **Yes** or **No**, or say "yes"
 or "no".

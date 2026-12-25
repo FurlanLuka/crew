@@ -90,9 +90,11 @@ export const listNeeds = ({
 			}),
 		),
 	);
-	// It stopped by itself and stays so until someone restarts it.
+	const handed = new Set(tasks.filter((task) => task.isHanded).map((task) => task.ref));
+	// It stopped by itself and stays so until someone restarts it; a task handed over waits on no one.
 	const fromCrashes = sessions.flatMap((session): NeedRow[] => {
-		const crash = isOffline(machines, session.machine) ? null : crashOf(session);
+		const isQuiet = isOffline(machines, session.machine) || handed.has(session.ref);
+		const crash = isQuiet ? null : crashOf(session);
 
 		return crash === null
 			? []
@@ -106,13 +108,13 @@ export const listNeeds = ({
 					},
 				];
 	});
-	const asked = new Set(
+	const alreadyListed = new Set(
 		[...fromAsks, ...fromCrashes].map((row) =>
 			row.screen.kind === 'session' ? row.screen.ref : '',
 		),
 	);
 	const fromTasks = tasks
-		.filter((task) => isTaskNeedingYou(task) && !asked.has(task.ref))
+		.filter((task) => isTaskNeedingYou(task) && !alreadyListed.has(task.ref))
 		.map(
 			(task): NeedRow => ({
 				id: `task:${task.ref}`,

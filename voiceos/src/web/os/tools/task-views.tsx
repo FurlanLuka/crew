@@ -6,12 +6,12 @@ import type { ApiTask } from '../../../api/schema.js';
 import { countOf } from '../../count.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { ClosedTasksCard } from '../ClosedTasksCard.js';
-import { canHandTask, canStartTask, stateOfTask } from '../look.js';
+import { canHandTask, canStartTask, startLabelOf, stateOfTask } from '../look.js';
 import { describeCloseQuestion } from '../task-filters.js';
 import { listClosedTasks, SHOWN_CLOSED } from '../task-story.js';
 import { TaskDetailsCard } from '../TaskDetailsCard.js';
 import { defineCollection, defineTool } from './kit.js';
-import { taskVerb } from './mutations.js';
+import { startTaskOf, taskVerb } from './mutations.js';
 import { openRef } from './session-tools.js';
 
 const reopen = (task: ApiTask) =>
@@ -41,15 +41,24 @@ export const taskDetailsActions = ({ task }: TaskDetailsData): MaybeAction[] => 
 		];
 	}
 
-	const verb = (name: 'start' | 'hand' | 'close') =>
+	const verb = (name: 'stop' | 'hand' | 'close') =>
 		taskVerb.with({ ref: task.ref, title: task.title, verb: name });
 
 	return [
 		action('open', 'Open its session', openRef(task.ref), { placement: 'new' }),
 		canStartTask(task) &&
-			action('start', 'Start this task', verb('start'), { hint: 'only when asked to start it' }),
+			action('start', `${startLabelOf(task)} this task`, startTaskOf(task), {
+				group: 'start_task',
+				hint: 'only when asked to start it',
+			}),
+		task.isRunning &&
+			action('stop', 'Stop this task', verb('stop'), {
+				group: 'stop_task',
+				hint: 'ends its session; the task stays open: “stop the task”',
+			}),
 		canHandTask(task) &&
 			action('hand', 'Hand this task over to the main session', verb('hand'), {
+				group: 'hand_task',
 				confirm: `Hand ${task.title} over to the main session?`,
 				hint: 'only when asked to hand it over',
 			}),
@@ -107,11 +116,11 @@ export const closedTasks = defineCollection({
 	describe: ({ data, fields }) => ({
 		title: 'Closed tasks',
 		spokenTitle: 'the closed tasks',
-		subtitle: `${fields.workstream ?? 'every workstream'} · newest first`,
+		subtitle: `${fields.workstream ?? 'every workstream'} · closed in the last 7 days`,
 		summary: `${data.total} closed`,
 		speech:
 			data.total === 0
-				? 'No closed tasks.'
+				? 'No tasks closed in the last 7 days.'
 				: `${countOf(data.total, 'closed task')}${data.total > SHOWN_CLOSED ? `, the newest ${SHOWN_CLOSED} shown` : ''}.`,
 		context: { pane: 'closed tasks: they can be reopened', total: data.total },
 	}),
@@ -126,6 +135,7 @@ export const closedTasks = defineCollection({
 	actions: ({ data, fields }) => [
 		...data.tasks.map((task) =>
 			action(`reopen:${task.ref}`, `Reopen ${task.title}`, reopen(task), {
+				group: `reopen:${task.ref}`,
 				suggest: false,
 				hint: `task ${task.n} in ${task.workstream}`,
 			}),

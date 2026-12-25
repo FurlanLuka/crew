@@ -15,6 +15,7 @@ import {
 	canActivate,
 	canHandTask,
 	canStartTask,
+	startLabelOf,
 	isServerFailing,
 	isWorking,
 	machineTitle,
@@ -119,7 +120,7 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 			<div className="os-head-actions">
 				{task && canStartTask(task) && (
 					<button type="button" className="btn" onClick={() => run('start_task')}>
-						Start
+						{startLabelOf(task)}
 					</button>
 				)}
 				{task && canHandTask(task) && (
@@ -175,7 +176,7 @@ const CrashLine = ({ crash }: { crash: string }) => {
 
 	return (
 		<div className="os-crash" role="alert">
-			<span className="dot needs" />
+			<span className="dot fail" />
 			<span className="os-grow">
 				<b>Claude stopped</b>
 				<small>{crash} · nothing you said was lost</small>

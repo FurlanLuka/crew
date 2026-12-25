@@ -246,6 +246,13 @@ export type WorkstreamMatch =
 // The workstream a name said means: its label, its given name or its ref holding the words, and an
 // exact one winning over the rest ("store-front" over "store-front-admin").
 export const findWorkstream = (workstreams: ApiWorkstream[], said: string): WorkstreamMatch => {
+	const byRef = workstreams.find((each) => each.ref === said.trim());
+
+	// A click names it by its ref, its machine included: a label another machine shares never competes.
+	if (byRef) {
+		return { kind: 'one', workstream: byRef };
+	}
+
 	const wanted = normal(said);
 	const names = (each: ApiWorkstream) =>
 		[each.label, each.name ?? '', each.ref, each.ref.split('/')[0] ?? ''].map(normal);

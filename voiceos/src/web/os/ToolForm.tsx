@@ -4,6 +4,8 @@ import type { ApiTool } from '../../api/schema.js';
 import { TASK_LIMITS } from '../../shared/tasks.js';
 import { toolSaveRequest } from './adapt.js';
 import { useOsActions } from './os-context.js';
+import { useLanding } from './use-landing.js';
+import { useResource } from './use-os.js';
 
 interface ToolFormProps {
 	// null: a new one.
@@ -12,10 +14,24 @@ interface ToolFormProps {
 }
 
 export const ToolForm = ({ tool, onClose }: ToolFormProps) => {
-	const { act } = useOsActions();
+	const { act, toast } = useOsActions();
+	const tools = useResource({ kind: 'tools' })?.data?.tools ?? [];
 	const [name, setName] = useState(tool?.name ?? '');
 	const [prompt, setPrompt] = useState(tool?.prompt ?? '');
-	const [isSaving, setIsSaving] = useState(false);
+	const [sent, setSent] = useState<{ name: string; prompt: string } | null>(null);
+	const { landing, setLanding } = useLanding({
+		hasLanded:
+			sent !== null &&
+			tools.some(
+				(each) =>
+					(!tool || each.id === tool.id) && each.name === sent.name && each.prompt === sent.prompt,
+			),
+		onLanded: () => {
+			toast(`Saved ${sent?.name ?? ''}.`);
+			onClose();
+		},
+	});
+	const isSaving = landing === 'sent';
 	const isReady = name.trim() !== '' && prompt.trim() !== '';
 
 	const save = async (event: FormEvent) => {
@@ -25,17 +41,16 @@ export const ToolForm = ({ tool, onClose }: ToolFormProps) => {
 			return;
 		}
 
-		setIsSaving(true);
+		const words = { name: name.trim(), prompt: prompt.trim() };
 
-		const result = await act(
-			toolSaveRequest(tool?.id ?? null, { name: name.trim(), prompt: prompt.trim() }),
-			`Saved ${name.trim()}.`,
-		);
+		setSent(words);
+		setLanding('sent');
 
-		setIsSaving(false);
+		const result = await act(toolSaveRequest(tool?.id ?? null, words));
 
-		if (result.ok) {
-			onClose();
+		if (!result.ok) {
+			setSent(null);
+			setLanding('idle');
 		}
 	};
 
@@ -60,6 +75,9 @@ export const ToolForm = ({ tool, onClose }: ToolFormProps) => {
 					onChange={(event) => setPrompt(event.target.value)}
 				/>
 			</label>
+			{landing === 'missing' && (
+				<p className="c-dim">crew hasn't saved it yet. Your words are still here.</p>
+			)}
 			<div className="os-btns">
 				<button type="submit" className="btn sm primary" disabled={!isReady || isSaving}>
 					{isSaving ? 'Saving…' : 'Save tool'}

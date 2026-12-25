@@ -12,6 +12,7 @@ import { describeModel } from '../models.js';
 import {
 	type Tone,
 	canStartTask,
+	hasTaskRun,
 	clip,
 	describeKind,
 	isManaged,
@@ -32,7 +33,7 @@ export interface ListRow {
 	action: 'open' | 'start' | 'activate';
 	screen: SessionScreen;
 	// A task's: its own number, and where it is.
-	task?: { n: number; workstream: string };
+	task?: { n: number; workstream: string; hasRun: boolean };
 	// Its machine is out of reach.
 	isOffline?: boolean;
 }
@@ -59,7 +60,7 @@ const taskRow = (task: ApiTask, machines: ApiMachine[]): ListRow => ({
 	tone: toneOfTask(task),
 	state: stateOfTask(task),
 	action: canStartTask(task) ? 'start' : 'open',
-	task: { n: task.n, workstream: task.workstream },
+	task: { n: task.n, workstream: task.workstream, hasRun: hasTaskRun(task) },
 	screen: { kind: 'session', ref: task.ref },
 });
 

@@ -118,12 +118,12 @@ export const toneOfTask = (task: ApiTask): Tone => {
 };
 
 export const stateOfTask = (task: ApiTask): string => {
-	if (task.isHanded) {
-		return 'Handed over';
-	}
-
 	if (task.isClosed) {
 		return 'Closed';
+	}
+
+	if (task.isHanded) {
+		return 'Handed over';
 	}
 
 	return task.isRunning && task.status !== 'needs_you'
@@ -252,9 +252,14 @@ export const isWorking = (session: Pick<ApiSessionSummary, 'status'>): boolean =
 export const canStartTask = (task: ApiTask): boolean =>
 	!task.isClosed && task.status === 'not_started' && !task.isRunning;
 
+// One reopened has its conversation: it waits for words rather than starting over.
+export const hasTaskRun = (task: ApiTask): boolean => task.rounds.count > 0;
+
+export const startLabelOf = (task: ApiTask): string => (hasTaskRun(task) ? 'Continue' : 'Start');
+
 // One that has done something, and is not the main session's already.
 export const canHandTask = (task: ApiTask): boolean =>
-	!task.isClosed && !task.isHanded && (task.rounds.count > 0 || task.status !== 'not_started');
+	!task.isClosed && !task.isHanded && (hasTaskRun(task) || task.status !== 'not_started');
 
 // One the developer keeps in the active set: a workstream's or a plain one, never a task or setup.
 export const isManaged = (session: Pick<ApiSessionSummary, 'kind'>): boolean =>

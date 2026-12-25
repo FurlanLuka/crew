@@ -500,9 +500,6 @@ export const devLogsSchema = z.object({
 
 export type ApiDevLogs = z.infer<typeof devLogsSchema>;
 
-// GET /sessions, /workstreams, /tasks, /tools, /asks, /denials, /machines: each wraps its list in one key.
-export const sessionListSchema = z.object({ sessions: z.array(sessionSummarySchema) });
-export const workstreamListSchema = z.object({ workstreams: z.array(workstreamSchema) });
 // What concerns every session: this Mac's Claude usage in percent (null: not read yet), and what the
 // last change to the machines could not do, until dismissed.
 export const statusSchema = z.object({
@@ -516,6 +513,9 @@ export const statusSchema = z.object({
 
 export type ApiStatus = z.infer<typeof statusSchema>;
 
+// GET /sessions, /workstreams, /tasks, /tools, /asks, /denials, /machines: each wraps its list in one key.
+export const sessionListSchema = z.object({ sessions: z.array(sessionSummarySchema) });
+export const workstreamListSchema = z.object({ workstreams: z.array(workstreamSchema) });
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
 export const toolListSchema = z.object({ tools: z.array(toolSchema) });
 export const askListSchema = z.object({ asks: z.array(askSchema) });

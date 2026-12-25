@@ -3,8 +3,9 @@
 import { type FormEvent, useState } from 'react';
 import { TASK_LIMITS } from '../../shared/tasks.js';
 import { taskCreateRequest } from './adapt.js';
-import { useOsActions } from './os-context.js';
+import { useOsActions, useOverview } from './os-context.js';
 import { describeAdded } from './tools/mutations.js';
+import { useLanding } from './use-landing.js';
 
 interface NewTaskFormProps {
 	workstream: string;
@@ -13,11 +14,26 @@ interface NewTaskFormProps {
 }
 
 export const NewTaskForm = ({ workstream, label, onClose }: NewTaskFormProps) => {
-	const { act } = useOsActions();
+	const { act, toast } = useOsActions();
+	const { tasks } = useOverview();
 	const [title, setTitle] = useState('');
 	const [body, setBody] = useState('');
 	const [isFromMain, setIsFromMain] = useState(false);
-	const [isAdding, setIsAdding] = useState(false);
+	// The name sent, and the tasks there were: a new one under that name is this one.
+	const [sent, setSent] = useState<{ name: string; known: Set<string> } | null>(null);
+	const { landing, setLanding } = useLanding({
+		hasLanded:
+			sent !== null &&
+			tasks.some(
+				(task) =>
+					task.workstream === workstream && task.title === sent.name && !sent.known.has(task.ref),
+			),
+		onLanded: () => {
+			toast(describeAdded(label, sent?.name ?? ''));
+			onClose();
+		},
+	});
+	const isAdding = landing === 'sent';
 
 	// A refusal is said and leaves the words here for another try.
 	const add = async (event: FormEvent) => {
@@ -29,17 +45,14 @@ export const NewTaskForm = ({ workstream, label, onClose }: NewTaskFormProps) =>
 			return;
 		}
 
-		setIsAdding(true);
+		setSent({ name, known: new Set(tasks.map((task) => task.ref)) });
+		setLanding('sent');
 
-		const result = await act(
-			taskCreateRequest({ workstream, title: name, body, isFromMain }),
-			describeAdded(label, name),
-		);
+		const result = await act(taskCreateRequest({ workstream, title: name, body, isFromMain }));
 
-		setIsAdding(false);
-
-		if (result.ok) {
-			onClose();
+		if (!result.ok) {
+			setSent(null);
+			setLanding('idle');
 		}
 	};
 
@@ -73,6 +86,9 @@ export const NewTaskForm = ({ workstream, label, onClose }: NewTaskFormProps) =>
 				/>
 				Start with the main session's context (summarised)
 			</label>
+			{landing === 'missing' && (
+				<p className="c-dim">crew hasn't added it yet. Your words are still here.</p>
+			)}
 			<div className="os-btns">
 				<button type="submit" className="btn sm primary" disabled={!title.trim() || isAdding}>
 					{isAdding ? 'Adding…' : 'Add task'}

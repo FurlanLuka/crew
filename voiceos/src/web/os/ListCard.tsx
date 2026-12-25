@@ -21,9 +21,9 @@ const ACTION_LABELS: Record<ListRow['action'], string> = {
 };
 
 // The question a spoken "close task 4" asks, for the row's task.
-const closeArgsOf = (task: ListRow['task']) => ({
-	task: String(task?.n ?? ''),
-	named: task?.workstream ?? '',
+const closeArgsOf = (task: NonNullable<ListRow['task']>) => ({
+	task: String(task.n),
+	named: task.workstream,
 });
 
 const actionIdOf = (row: ListRow): string =>
@@ -124,7 +124,7 @@ export const ListCard = ({
 							)}
 							{group.isOffline && <span className="c-crit"> · offline</span>}
 						</div>
-						{group.rows.map((row) => (
+						{group.rows.map(({ task, ...row }) => (
 							<OsRow
 								key={row.id}
 								id={row.id}
@@ -138,13 +138,14 @@ export const ListCard = ({
 									isSessions ? run('details', { ref: row.id }) : run(`open:${row.id}`)
 								}
 								extra={
-									row.task && {
+									task && {
 										label: 'Close',
-										press: () => run('close_tasks', closeArgsOf(row.task)),
+										press: () => run('close_tasks', closeArgsOf(task)),
 									}
 								}
 								button={{
-									label: ACTION_LABELS[row.action],
+									label:
+										row.action === 'start' && task?.hasRun ? 'Continue' : ACTION_LABELS[row.action],
 									press: () => run(actionIdOf(row)),
 									isRow: !isSessions && row.action === 'open',
 								}}

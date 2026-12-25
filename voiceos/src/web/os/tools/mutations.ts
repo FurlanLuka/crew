@@ -3,7 +3,9 @@
 // and the reason is said; only the server lifecycle can be undone, the rest says it is final.
 import type { MutationResult } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
+import type { ApiTask } from '../../../api/schema.js';
 import type { ActResult, OsClient } from '../client.js';
+import { hasTaskRun } from '../look.js';
 import {
 	type ApiRequest,
 	activateRequest,
@@ -292,6 +294,8 @@ const TASK_WORDS: Record<
 	reopen: (title) => `Reopened ${title}.`,
 };
 
+const CONTINUED = (title: string): string => `${title} is ready: tell it what to do next.`;
+
 // A close leaves the task's card for its workstream's main session (open: a view in its place).
 export const taskVerb = defineMutation({
 	name: 'task-verb',
@@ -300,16 +304,29 @@ export const taskVerb = defineMutation({
 		title: z.string(),
 		verb: z.enum(['start', 'stop', 'hand', 'close', 'reopen']),
 		parent: z.string().optional(),
+		// A start of one that ran before: it waits for words.
+		hasRun: z.boolean().optional(),
 	}),
 	run: async ({ fields, api }) =>
 		outcomeOf(
 			await run(api, taskRequest(fields.ref, fields.verb)),
-			TASK_WORDS[fields.verb](fields.title),
+			fields.verb === 'start' && fields.hasRun
+				? CONTINUED(fields.title)
+				: TASK_WORDS[fields.verb](fields.title),
 			fields.verb === 'close' && fields.parent
 				? { open: { tool: TOOL.session, args: { ref: fields.parent } } }
 				: {},
 		),
 });
+
+// Started for the first time, or gone on with after a reopen.
+export const startTaskOf = (task: ApiTask) =>
+	taskVerb.with({
+		ref: task.ref,
+		title: task.title,
+		verb: 'start',
+		...(hasTaskRun(task) ? { hasRun: true } : {}),
+	});
 
 export const describeAdded = (label: string, title: string): string =>
 	`Added a task to ${label}: ${title}. It waits until you start it.`;

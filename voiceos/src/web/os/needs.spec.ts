@@ -76,7 +76,7 @@ describe('listNeeds', () => {
 		]);
 	});
 
-	it('a Claude that stopped by itself → listed with why, its task once; stopped on purpose or out of reach → not', () => {
+	it('a Claude that stopped by itself → listed with why, its task once; stopped on purpose, out of reach or handed over → not', () => {
 		const crashed = { status: 'stopped', error: 'exit code 1' } as const;
 		const rows = listNeeds({
 			asks: [],
@@ -84,12 +84,13 @@ describe('listNeeds', () => {
 			sessions: [
 				summary('store-front/main', crashed),
 				summary('store-front/main#1', crashed),
+				summary('store-front/main#2', crashed),
 				summary('store-api/main', { ...crashed, isActive: false }),
 				summary('admin/main', { status: 'stopped' }),
 				summary('vm1:signals/wrk1', { ...crashed, machine: 'vm1' }),
 			],
 			workstreams: [],
-			tasks: [task(1, { status: 'needs_you' })],
+			tasks: [task(1, { status: 'needs_you' }), task(2, { isHanded: true })],
 			machines: MACHINES,
 		});
 

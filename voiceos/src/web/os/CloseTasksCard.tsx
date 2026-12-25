@@ -1,15 +1,27 @@
 // The question before tasks close: what the words matched, then Close or Keep. Nothing closes until
 // its yes, said or clicked.
 import type { ToolViewProps } from './workspace/define-tool.js';
+import { useMemo } from 'react';
 import { countOf } from '../count.js';
 import { stateOfTask, toneOfTask } from './look.js';
 import { describeChoice, describeCloseQuestion } from './task-filters.js';
-import { usePane } from './os-context.js';
+import { useOverview, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
-import type { CloseTasksData } from './tools/task-tools.js';
+import { stillOpen, type CloseTasksData } from './tools/task-tools.js';
+import { useLiveReport } from './use-live-report.js';
 import { useTurnGuard } from './use-turn-guard.js';
 
-export const CloseTasksCard = ({ data }: ToolViewProps<CloseTasksData, object>) => {
+export const CloseTasksCard = ({ data: loaded, report }: ToolViewProps<CloseTasksData, object>) => {
+	const overview = useOverview();
+	// Only ever fewer than it asked about: a task that came since was never part of the question.
+	const fresh = useMemo(
+		() => (overview.isLoaded && !overview.error ? stillOpen(loaded, overview.tasks) : null),
+		[loaded, overview],
+	);
+	const data = fresh ?? loaded;
+
+	useLiveReport(fresh === loaded ? null : fresh, report);
+
 	const { run } = usePane();
 	const guard = useTurnGuard();
 	const count = data.matches.length;
