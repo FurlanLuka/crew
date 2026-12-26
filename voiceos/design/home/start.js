@@ -43,10 +43,6 @@ const ANSWER = said(CODE_ASK) + ran('read store-front/package.json') + ran('list
 const server = (name, port, isPointed, isApp) => `<div class="os-item"><div class="os-row">${dot('good')}<b class="os-grow">${name}</b><button type="button" class="os-icon-btn sm" aria-label="${name} logs">${LOGS_ICON}</button>${isApp ? `<button type="button" class="os-icon-btn sm ${isPointed ? 'hm-point' : ''}" ${isPointed ? GO : ''} aria-label="Open ${name}">${OUT}</button>` : ''}</div><small class="os-mono c-dim">${port}</small></div>`;
 const serversCard = (isPointed) => `<div class="os-sheet-wrap">${small.matches ? '<span class="os-scrim"></span>' : ''}<aside class="os-side">${small.matches ? '<span class="os-grabber"></span>' : ''}<div class="os-card-head"><div class="os-head-text"><h3>Dev servers</h3><p class="os-sub">store-front</p></div><button type="button" class="btn ghost sm" aria-label="Close">✕</button></div>
 	<div class="os-side-body">${server('web', 'port 54010', isPointed, true)}${server('api', 'port 54012', false, true)}${server('worker', 'no port', false, false)}<div class="os-btns"><button type="button" class="btn sm">Restart</button><button type="button" class="btn sm ghost">Stop</button></div></div></aside></div>`;
-// What was open before, at the left: Crew, while its session is not the big card.
-const rail = () => small.matches ? '' : `<nav class="os-rail"><svg class="os-rail-line"><line x1="10" y1="20" x2="10" y2="92%"/></svg><div class="os-rail-entries"><button type="button" class="os-entry tone-good"><span class="os-entry-title">${dot('good')}<b>Crew</b></span><small class="os-entry-state tone-good">Idle</small><small class="os-entry-sub">store-front is ready, both repos run</small></button></div>
-	<div class="os-lists os-rail-lists"><button type="button" class="os-pane-btn">Sessions</button><button type="button" class="os-pane-btn">All tasks</button></div></nav>`;
-
 const key = (title, what) => `<div class="os-item"><div class="os-row">${dot('off')}<b class="os-grow">${title}</b><button type="button" class="btn sm">Add key</button></div><small class="c-dim">${what}</small></div>`;
 const repo = (name, path, isPicked) => `<button type="button" class="sh-option ${isPicked ? 'picked' : ''}"><span class="k">${isPicked ? '✓' : ''}</span><span class="l"><b>${name}</b><span>${path}</span></span></button>`;
 
@@ -62,24 +58,21 @@ const VIEWS = [
 	{ at: 1, name: 'An install fails', onlyFailing: true, now: 'store-api needs an answer first', draw: () => crew({ tone: 'needs', stream: ADDED + FAILED + text('store-front is ready. store-api stopped: it needs a newer Python. I can install that version beside yours, which changes nothing else.'),
 		dock: `<section class="sheet permission"><div class="sh-head"><i class="dot needs"></i><div class="sh-title">Run a command?<span class="sh-reason">Install Python 3.13 for store-api</span></div><div class="sh-meta"><span class="sh-tool">Bash</span></div></div><div class="sh-body"><pre class="sh-cmd"><span class="pr">$</span><span class="program">uv</span> python install 3.13</pre></div><div class="sh-foot"><span class="sh-say">Say “allow” or “deny”</span><div class="sh-btns"><button type="button" class="btn deny">Deny</button><button type="button" class="btn primary hm-point" ${GO}>Allow</button></div></div></section>` }) },
 	{ at: 2, name: 'Open its session', draw: () => crew({ tone: 'running', stream: `${ADDED}${IS_QUIET ? FAILED + ran('run uv python install 3.13') : ''}${text('Your first workstream is ready to open. It has its own copy of both repos, so nothing here touches the ones you had.')}<button type="button" class="task-card hm-point" ${GO}>${dot('good')}<span class="task-card-text"><b>store-front</b><small>Ready to open · its dev servers are starting</small></span><span class="task-card-open">open ›</span></button>${ran('run crew dev start store-front/main')}${thinking('Starting web, api and worker', '40s')}` }) },
-	{ at: 3, name: 'Ask it something', now: 'Send the question in the box, or write your own', draw: () => rail() + project({ words: CODE_ASK, stream: '<div class="os-crew-hello"><p>This is your store-front session: a Claude with its own copy of store-front and store-api. What you write goes straight to it.</p></div>' }) },
-	{ at: 4, name: 'Open the dev servers', now: 'Say “dev servers”, or press the button', draw: () => rail() + project({ stream: ANSWER }, false, true) },
-	{ at: 4, name: 'Open the app', now: 'Say “open the page”, or press the arrow beside web', draw: () => rail() + project({ stream: ANSWER }, true) + serversCard(true) },
-	{ at: 5, name: 'Go home', draw: () => rail() + project({ stream: ANSWER }, true) + (small.matches ? '' : serversCard(false)) },
+	{ at: 3, name: 'Ask it something', now: 'Send the question in the box, or write your own', draw: () => project({ words: CODE_ASK, stream: '<div class="os-crew-hello"><p>This is your store-front session: a Claude with its own copy of store-front and store-api. What you write goes straight to it.</p></div>' }) },
+	{ at: 4, name: 'Open the dev servers', now: 'Say “dev servers”, or press the button', draw: () => project({ stream: ANSWER }, false, true) },
+	{ at: 4, name: 'Open the app', now: 'Say “open the page”, or press the arrow beside web', draw: () => project({ stream: ANSWER }, true) + serversCard(true) },
+	{ at: 5, name: 'Go home', draw: () => project({ stream: ANSWER }, true) + (small.matches ? '' : serversCard(false)) },
 	{ at: 6, name: 'All set', draw: () => SCREENS.about() },
 ].filter((view) => !view.onlyFailing || IS_QUIET);
 let view = VIEW;
-
-// A card beside takes the rail's room on a tablet, as on the page.
-sideOpen = () => (VIEWS[view].at >= 4 && VIEWS[view].name !== 'Open the dev servers' && VIEWS[view].at < 6 ? 'dev_servers' : '');
 
 SCREENS.start = () => {
 	const { at, now, draw: body } = VIEWS[view];
 	const isDone = at >= START_STEPS.length;
 	const steps = START_STEPS.map(([words, does], index) => `<button type="button" class="hm-step ${index < at ? 'is-done' : index === at ? 'is-now' : ''}" ${index === at ? GO : 'disabled'}><span class="k">${index < at ? '✓' : index + 1}</span><span><b>${words}</b><small>${index === at && now ? now : does}</small></span></button>`).join('');
 	const row = `<section class="os-card hm-learn hm-start"><div class="hm-learn-head"><h3>${isDone ? 'Your first project is running' : 'Set up your first project'}</h3><span>${isDone ? small.matches ? '' : 'You can bring these steps back in Settings.' : `${at + 1} of ${START_STEPS.length}`}</span><button type="button" class="btn ghost sm" ${isDone ? GO : ''}>${isDone ? 'Close' : 'Skip setup'}</button></div>${isDone ? '' : `<div class="hm-steps">${steps}</div>`}</section>`;
-	const bar = topBar(false).replace('class="os-brand"', at === 5 ? `class="os-brand hm-point" ${GO}` : 'class="os-brand"');
-	const top = !small.matches && at >= 3 ? bar.replace(/<div class="os-lists[\s\S]*?<\/div>/, '') : bar;
+	// Nothing leads away while it runs: the wordmark alone, and Skip setup. The whole bar comes with home.
+	const top = `<header class="os-top"><button type="button" class="os-brand ${at === 5 ? 'hm-point' : ''}" ${at === 5 ? GO : 'disabled'}>crew <span>Chat</span></button></header>`;
 
 	if (isDone) {
 		return SCREENS.about(true).replace('<div class="os-body">', `<div class="os-body hm-with">${row}<div class="hm-cards">`) + '</div>';

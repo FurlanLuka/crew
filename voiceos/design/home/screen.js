@@ -192,10 +192,9 @@ const SCREENS = {
 };
 
 const draw = () => {
-	document.getElementById('root').innerHTML = `<div class="os ${small.matches ? 'os-phone' : ''}" data-side="${sideOpen()}" data-talk="on">${SCREENS[SCREEN]()}</div>`;
+	document.getElementById('root').innerHTML = `<div class="os ${small.matches ? 'os-phone' : ''}" data-side="" data-talk="on">${SCREENS[SCREEN]()}</div>`;
 };
 
-let sideOpen = () => '';
 {{start}}
 draw();
 small.addEventListener('change', draw);

@@ -78,6 +78,9 @@
 .os-phone .os-pane-btn.hm-point { outline-offset: -2px; }
 .os-phone .os-side:not(.full) .os-icon-btn.hm-point { outline-offset: 0; }
 
+.hm-with .hm-cards > .os-main { min-width: 0; }
+.os-brand:disabled { cursor: default; }
+
 /* What next */
 .hm-next { width: 100%; max-width: 760px; margin: 0 auto; padding: 44px 0 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .hm-brief { display: grid; gap: 10px; padding: 0 10px; }
