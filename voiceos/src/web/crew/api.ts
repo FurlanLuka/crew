@@ -142,9 +142,10 @@ interface UseCrewOptions {
 }
 
 // What a read shows after its next answer: crew's data, or, when a poll got none (a dropped link, a
-// restarting server), what it had, so what is on screen and being typed there stays.
+// restarting server), what it had, so what is on screen and being typed there stays. null is an answer:
+// a crew up to 8.2 says it for "none set".
 export const keepData = <T>(last: T | null, reply: CrewReply | null): T | null =>
-	readCrewData<T>(reply) ?? last;
+	reply && 'json' in reply && reply.json !== undefined ? (reply.json as T | null) : last;
 
 interface Held<T> {
 	key: string | null;

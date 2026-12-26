@@ -110,6 +110,7 @@ describe('keepData', () => {
 
 	it('an answer → it; a poll that got none → what the last one said', () => {
 		expect(keepData(['old'], { code: 0, stdout: '', stderr: '', json: ['new'] })).toEqual(['new']);
+		expect(keepData(['old'], { code: 0, stdout: 'null', stderr: '', json: null })).toBeNull();
 		expect(keepData(['old'], failed)).toEqual(['old']);
 		expect(keepData<string[]>(null, failed)).toBeNull();
 	});

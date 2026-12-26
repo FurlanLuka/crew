@@ -1362,7 +1362,7 @@ func cmdLsOverrides() {
 
 	res := mustResolve(os.Args[3])
 	if jsonOutput {
-		printJSON(res.Overrides)
+		printJSON(overridesDoc(res.Overrides))
 		return
 	}
 	keys := make([]string, 0, len(res.Overrides))
@@ -1373,6 +1373,16 @@ func cmdLsOverrides() {
 	for _, k := range keys {
 		fmt.Printf("%s\t%s\n", k, res.Overrides[k])
 	}
+}
+
+// overridesDoc is what ls overrides --json prints: none set is {}, never null, so a reader can tell
+// "nothing set" from "no answer".
+func overridesDoc(overrides map[string]string) map[string]string {
+	if overrides == nil {
+		return map[string]string{}
+	}
+
+	return overrides
 }
 
 // cmdRename is crew rename worktree <ws>/<wt> <new-name>; the rules are

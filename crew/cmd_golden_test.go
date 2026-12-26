@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -108,6 +109,13 @@ func TestGoldenLsBindingsPreview(t *testing.T) {
 		},
 	}
 	checkGolden(t, "ls-bindings-preview.json", previewRows(bindingRows(p.Bindings, nil), previews))
+}
+
+func TestOverridesDocNoneSetIsAnEmptyObject(t *testing.T) {
+	doc, err := json.Marshal(overridesDoc(nil))
+	if err != nil || string(doc) != "{}" {
+		t.Fatalf("got %s, %v; want {}", doc, err)
+	}
 }
 
 func TestGoldenLsOverrides(t *testing.T) {
