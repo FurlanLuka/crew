@@ -494,6 +494,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 				voice.status === 'error' && (
 					<div className="os-conn crit" role="alert">
 						<span className="dot needs" /> {voice.message || 'Voice could not start.'}
+						{voice.cause === 'mic' && ' Tap the mic to try again.'}
 						{voice.cause === 'key' && (
 							<button
 								type="button"

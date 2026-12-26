@@ -733,7 +733,8 @@ narrow and it does the same.
 
 ![The Sessions list on a phone, in its groups, each with Open](../images/chat/phone-sessions.png)
 
-A phone stops the microphone when the app goes to the background or the screen locks.
+A phone stops the microphone when the app goes to the background or the screen locks. If voice was still on,
+the microphone opens again when you come back. If it can't, a line says so: tap the mic.
 
 ### Add your phone
 
