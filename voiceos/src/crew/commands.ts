@@ -261,7 +261,7 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('restore_dry_run', { backup: word }),
 	variant('restore', { backup: word, confirm }),
 
-	// Tasks and tools (8.0). Voice OS runs these for the page and for sessions' task tools; a task
+	// Tasks and tools (8.0). The server runs these for the page and for sessions' task tools; a task
 	// is <ref>#<n>. Bodies and prompts go on stdin: they are many lines.
 	variant('task_ls', { ref: word.optional(), all: z.boolean().optional() }),
 	variant('task_add', {
@@ -284,7 +284,7 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 		session: word.optional(),
 		spent_run: z.number().nonnegative().optional(),
 		reported: z.literal(true).optional(),
-		// Its session is open in Voice OS (this pid's), or no longer: crew refuses a close meanwhile.
+		// Its session is open in the server (this pid's), or no longer: crew refuses a close meanwhile.
 		attached: z.number().int().positive().optional(),
 		detached: z.literal(true).optional(),
 	}),

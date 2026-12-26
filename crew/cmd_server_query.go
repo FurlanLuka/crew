@@ -14,7 +14,7 @@ import (
 )
 
 // crew server logs | debug-notes [show <n>] | notes: read-only queries over
-// Voice OS's files. Logs are on every machine, debug notes on the main; notes
+// The server's files. Logs are on every machine, debug notes on the main; notes
 // are the ones earlier builds saved by voice, on the main, still readable here.
 // A remote asks the main through its daemon's link.
 
@@ -27,7 +27,7 @@ const (
 	queryNotes      queryKind = "notes"
 )
 
-// The main's Voice OS admits exactly these flags from a remote (link.ts isAllowedQuery).
+// The main's server admits exactly these flags from a remote (link.ts isAllowedQuery).
 var queryFlags = map[queryKind][]string{
 	queryLogs:       {"--since", "--until", "--cat", "--level", "--grep", "--lines", "--machine", "--exclude"},
 	queryDebugNotes: {"--since", "--until", "--grep", "--lines"},

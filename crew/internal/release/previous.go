@@ -12,7 +12,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/debug"
 )
 
-// An update replaces crew and Voice OS, and the version it replaces is the
+// An update replaces crew and the server, and the version it replaces is the
 // one a restore would want back. So before an update installs anything, the
 // binaries it is about to replace are kept here, one folder per version —
 // a backup taken later (the 8.0 migration's) picks them up.
@@ -30,7 +30,7 @@ type Previous struct {
 	Voice   string
 }
 
-// StashPrevious keeps the crew and Voice OS binaries of version before an
+// StashPrevious keeps the crew and the server binaries of version before an
 // update replaces them. A version already kept is left as it is. Errors are
 // logged, never returned: an update must not fail for want of a spare copy.
 func StashPrevious(version, crewPath, voicePath string) {

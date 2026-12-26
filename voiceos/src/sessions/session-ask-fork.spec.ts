@@ -50,7 +50,7 @@ describe('decideForkTool', () => {
 		}
 	});
 
-	it("search_files, Voice OS's own search → allowed inside its folders, denied outside or on a secret", () => {
+	it("search_files, the server's own search → allowed inside its folders, denied outside or on a secret", () => {
 		expect(decideForkTool(SEARCH_TOOL, { pattern: 'retry' }, roots)).toEqual({ kind: 'allow' });
 		expect(decideForkTool(SEARCH_TOOL, { pattern: 'x', path: '/w/checkout/src' }, roots)).toEqual({
 			kind: 'allow',

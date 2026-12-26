@@ -452,7 +452,7 @@ describe('Worker', () => {
 		const { worker, prompts } = createWorker([]);
 
 		worker.start();
-		worker.send('/clear', 'Voice OS note');
+		worker.send('/clear', 'the server note');
 		worker.send('run the tests');
 
 		while (prompts.length < 2) {

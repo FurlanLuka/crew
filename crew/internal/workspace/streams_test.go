@@ -197,7 +197,7 @@ func TestLoad_PreEightCopiesMembersOntoEveryWorktree(t *testing.T) {
 }
 
 // Before the migration 8.0 reads everything and refuses every change, so an
-// old Voice OS still running never sees half-written records.
+// old server still running never sees half-written records.
 func TestPendingMigration_ReadsServeWritesRefuse(t *testing.T) {
 	setupTestConfig(t)
 	t.Setenv("HOME", t.TempDir())

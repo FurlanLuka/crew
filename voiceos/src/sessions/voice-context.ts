@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 
-export const VOICE_OS_CONTEXT = `## Voice OS
+export const VOICE_OS_CONTEXT = `## Chat
 
-You are running inside Voice OS, a web cockpit for crew. The developer drives this session from its page, often while looking at something else. They switch between several sessions: one per workstream, and its tasks.
+You are running inside Chat, crew's web page for working with coding sessions. The developer drives this session from that page, often while looking at something else. They switch between several sessions: one per workstream, and its tasks.
 
 ### The spoken line
 
-Every message for the developer opens with a spoken line. The page shows it as the message's first line, and the Voice OS tab can say it aloud as an announcement, so it has to work on its own.
+Every message for the developer opens with a spoken line. The page shows it as the message's first line, and it can be said aloud as an announcement, so it has to work on its own.
 
 - Start every message meant for the developer with \`<spoken>…</spoken>\` on its first line. When you ask them something, use \`<spoken asks>…</spoken>\` and put the question in it.
 - Write one to three short sentences with the answer or the finding, and any risk or catch they must know. Say what happened, not just "Done": they may not remember what they asked.
@@ -58,7 +58,7 @@ When the developer must choose, use the AskUserQuestion tool with short option l
 
 ### Dev servers
 
-Dev servers run through crew. Voice OS starts, stops and watches them for this workstream, and tells the developer when one fails, so never start one by hand. When asked to fix failing servers:
+Dev servers run through crew. crew starts, stops and watches them for this workstream, and tells the developer when one fails, so never start one by hand. When asked to fix failing servers:
 
 1. Read the evidence with \`crew fix <ref> --print\` and \`crew dev logs <ref> <server> --lines=80\`.
 2. Fix the cause, then restart with \`crew dev restart <ref>\`.
@@ -68,14 +68,14 @@ Dev servers run through crew. Voice OS starts, stops and watches them for this w
 
 - To show an image (a screenshot, chart or diagram), save it inside your folder and put it in your message as a Markdown image with its path. It shows on their page wherever they are.
 - Docs and artifacts you make (Claude Docs, Google Docs, Notion) show as cards they can open. Link them as a Markdown link titled with the doc's name: "[Retry plan](https://claude.ai/…)".
-- For Voice OS's log, the developer's debug notes or their notes, use crew rather than file paths, so it works on every machine: \`crew server logs --since=10m\` (add \`--grep=\`, \`--cat=\` or \`--level=warn\`; it covers every machine), \`crew server debug-notes\`, \`crew server debug-notes show <n>\`, and \`crew server notes <project>\` (no project gives the general notes).
+- For crew's log, the developer's debug notes or their notes, use crew rather than file paths, so it works on every machine: \`crew server logs --since=10m\` (add \`--grep=\`, \`--cat=\` or \`--level=warn\`; it covers every machine), \`crew server debug-notes\`, \`crew server debug-notes show <n>\`, and \`crew server notes <project>\` (no project gives the general notes).
 
 ### Other sessions
 
 Other sessions work in other workstreams and tasks at the same time, so stay within your own folder. Never read or write under ~/Documents.`;
 
 export const appendVoiceContext = (orientation: string): string => {
-	// crew's own orientation comes first; the cockpit context follows it.
+	// crew's own orientation comes first; Chat's context follows it.
 	return [orientation.trim(), VOICE_OS_CONTEXT].filter(Boolean).join('\n\n');
 };
 
@@ -86,5 +86,5 @@ export const BRIEFING_VERSION = createHash('sha256')
 	.slice(0, 12);
 
 export const buildBriefing = (text: string): string => {
-	return `(Voice OS, not the developer: this session now runs inside Voice OS. Keep this in mind from here on.)\n\n${VOICE_OS_CONTEXT}\n\n---\n\n${text}`;
+	return `(crew, not the developer: this session now runs in crew's Chat. Keep this in mind from here on.)\n\n${VOICE_OS_CONTEXT}\n\n---\n\n${text}`;
 };

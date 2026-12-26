@@ -412,7 +412,7 @@ describe('parseSetupCommand', () => {
 			expect(refused({ type: 'tool_set', id: 'a1', prompt: text(LIMITS.body + 1) })).not.toBeNull();
 		});
 
-		it('the limits are the ones Voice OS reads for what crosses machines', () => {
+		it('the limits are the ones the server reads for what crosses machines', () => {
 			expect<Record<string, number>>(TASK_LIMITS).toEqual(LIMITS);
 		});
 	});

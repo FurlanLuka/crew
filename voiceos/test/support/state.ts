@@ -16,9 +16,8 @@ export interface FixtureWork {
 }
 
 export interface FixtureContext {
-	view?: string;
 	// Whose it is by default: permission on wrk1, the others on store-front/main.
-	// command: a /clear Voice OS holds until the developer says yes.
+	// command: a /clear the server holds until the developer says yes.
 	ask?: 'permission' | 'question' | 'plan' | 'command' | 'redirect';
 	// The open question's option labels, when a case depends on them.
 	options?: string[];
@@ -28,14 +27,12 @@ export interface FixtureContext {
 	stopped?: string[];
 	needs?: string;
 	needsSecondsAgo?: number;
-	// What the `needs` session asked, as Voice OS wrote it down.
+	// What the `needs` session asked, as the server wrote it down.
 	asked?: string;
 	// A worktree whose api server died on start (its web server runs).
 	dev?: string;
 	// The last thing the `needs` session wrote, when a case depends on it (a question with options).
 	said?: string;
-	// Voice OS offered to fix `ref`'s servers.
-	offer?: { ref: string; secondsAgo: number };
 	// That session's last command was blocked.
 	denied?: string;
 	work?: FixtureWork[];
@@ -121,7 +118,7 @@ const listPendingAsks = (context: FixtureContext, at: number): PendingAsk[] => {
 		});
 	}
 
-	// redirect: Voice OS asked whether to stop the running work and switch to this.
+	// redirect: the server asked whether to stop the running work and switch to this.
 	if (context.ask === 'redirect') {
 		asks.push({
 			id: 'ask-1',
@@ -274,11 +271,6 @@ export const createFixtureState = (context: FixtureContext = {}, now = Date.now(
 					],
 				}
 			: {},
-		devOffer: context.offer
-			? { ref: context.offer.ref, servers: ['api'], at: now - context.offer.secondsAgo * 1000 }
-			: null,
-		view: context.view ? { kind: 'session', ref: context.view } : { kind: 'active' },
-		focus: context.view ?? null,
 		active: order.filter((ref) => !isSetupRef(ref) && !context.inactive?.includes(ref)),
 		...(context.names ? { names: context.names } : {}),
 		...(context.machine

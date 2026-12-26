@@ -1,12 +1,12 @@
 name: Bug report
-description: Something in crew or Voice OS doesn't work as it should.
+description: Something in crew or its page doesn't work as it should.
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: What you did, what you expected, and what happened instead. For Voice OS, include what you said and where it went.
+      description: What you did, what you expected, and what happened instead. For Chat, include what you said and where it went.
     validations:
       required: true
   - type: textarea
@@ -20,13 +20,13 @@ body:
       label: Logs
       description: |
         For crew: the output of `crew debug --tail=50`.
-        For Voice OS: `crew server status` and `crew server logs --lines=100`.
+        For the page: `crew server status` and `crew server logs --lines=100`.
         Check that nothing private is in them before pasting.
       render: text
   - type: input
     id: versions
     attributes:
       label: Versions
-      description: "`crew --version`, your OS, and whether Voice OS is from a release or built from source."
+      description: "`crew --version`, your OS, and whether crew's server is from a release or built from source."
     validations:
       required: true

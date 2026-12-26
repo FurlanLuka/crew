@@ -2,7 +2,7 @@ import type { PendingAsk } from './protocol.js';
 
 export type QuestionAsk = Extract<PendingAsk, { kind: 'question' }>;
 
-// What the rules read of a question ask: the Voice OS tab's sheets draw one without its raw input.
+// What the rules read of a question ask: Chat's sheets draw one without its raw input.
 type AskedQuestions = Pick<QuestionAsk, 'questions' | 'answers'>;
 
 type Question = QuestionAsk['questions'][number];

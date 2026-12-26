@@ -18,7 +18,7 @@ import (
 // The 8.0 migration runs only when nothing old can be reading crew's
 // records: when crew's server or a remote's daemon starts (the old one has
 // just been stopped), on crew migrate --yes, and on any command when neither
-// runs. crew update alone never runs it — a 7.x Voice OS may still be up,
+// runs. crew update alone never runs it — a 7.x server may still be up,
 // so until a restart 8.0 serves reads and refuses changes.
 
 // serverUp reports whether a crew server or remote daemon runs on this
@@ -160,7 +160,7 @@ func migrationBackupFrom() (string, []string) {
 }
 
 // backupBinaries are the executables a backup keeps, so a restore needs no
-// download: this crew and the Voice OS it runs.
+// download: this crew and the server it runs.
 func backupBinaries() []string {
 	var bins []string
 	if exe, err := os.Executable(); err == nil {

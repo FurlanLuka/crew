@@ -75,7 +75,7 @@ export const convertHistoryToStream = ({
 		if (prompt !== null) {
 			// Harness text is what Claude Code adds to the user's turn that the developer never typed.
 			if (prompt.trim() && !HARNESS_TEXT_PATTERN.test(prompt)) {
-				// The files' note is Voice OS's, never the developer's words: it comes back as chips.
+				// The files' note is the server's, never the developer's words: it comes back as chips.
 				const handed = readHandOver(prompt);
 				const attached = splitAttachedNote(handed?.text ?? prompt);
 				const { text } = attached;
@@ -112,14 +112,19 @@ export const convertHistoryToStream = ({
 	return items.slice(-STREAM_ITEMS_KEPT);
 };
 
-// The transcript keeps the hand-over as Claude read it: Voice OS's note, then crew's text, which
-// opens with the task ("Task store-front/main#3 hands its work over: …").
+// The transcript keeps the hand-over as Claude read it: the server's note, then crew's text, which
+// opens with the task ("Task store-front/main#3 hands its work over: …"). Earlier builds signed the
+// note as Voice OS.
+const HAND_NOTES = [HAND_NOTE, HAND_NOTE.replace('crew', 'Voice OS')];
+
 const readHandOver = (prompt: string): { text: string; from: string } | null => {
-	if (!prompt.startsWith(HAND_NOTE)) {
+	const note = HAND_NOTES.find((words) => prompt.startsWith(words));
+
+	if (!note) {
 		return null;
 	}
 
-	const text = prompt.slice(HAND_NOTE.length).trim();
+	const text = prompt.slice(note.length).trim();
 	const n = text.match(/^Task \S*#(\d+)/)?.[1];
 
 	return { text, from: n ? `task #${n}` : 'a task' };

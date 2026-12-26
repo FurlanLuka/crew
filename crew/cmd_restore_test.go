@@ -58,7 +58,7 @@ func restoreTestSeams(t *testing.T) (installed *[]string) {
 // migration's backup of them, 8.0 used (a new workstream with a checkout, a
 // tool) → restore leaves crew's state byte-equal to before, trashes only
 // what was made since, keeps the checkout and chat from before, and puts
-// 7.0.6's crew and Voice OS back where they run from.
+// 7.0.6's crew and the server back where they run from.
 func TestRestore_RoundTripLeavesTheTreeAsItWas(t *testing.T) {
 	tmp := cliConfig(t)
 	installed := restoreTestSeams(t)
@@ -105,7 +105,7 @@ func TestRestore_RoundTripLeavesTheTreeAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(tmp, "tools.json"), []byte(`[]`), 0o644)
-	// A note Voice OS wrote after the backup is the developer's: it stays.
+	// A note the server wrote after the backup is the developer's: it stays.
 	os.MkdirAll(filepath.Join(tmp, "voiceos", "notes"), 0o755)
 	os.WriteFile(filepath.Join(tmp, "voiceos", "notes", "ws.md"), []byte("keep me"), 0o644)
 
@@ -166,7 +166,7 @@ func TestRestore_RoundTripLeavesTheTreeAsItWas(t *testing.T) {
 		t.Errorf("installed = %v, want %v", *installed, want)
 	}
 	if stamp, _ := os.ReadFile(voice.Binary() + ".version"); strings.TrimSpace(string(stamp)) != "7.0.6" {
-		t.Errorf("Voice OS stamp = %q", stamp)
+		t.Errorf("crew's server stamp = %q", stamp)
 	}
 	if !workspace.MigrationPending() {
 		t.Error("after a restore to 7.x the records are pre-8.0 again")
@@ -266,7 +266,7 @@ func TestReinstallBinaries_DownloadsWhenNoneKept(t *testing.T) {
 		t.Errorf("downloaded %v", downloaded)
 	}
 	if stamp, _ := os.ReadFile(voice.Binary() + ".version"); strings.TrimSpace(string(stamp)) != "7.0.6" {
-		t.Errorf("Voice OS stamp = %q", stamp)
+		t.Errorf("crew's server stamp = %q", stamp)
 	}
 }
 

@@ -27,7 +27,7 @@ export function landingPage(): string {
 </header>
 
 <section class="wrap" aria-label="Chat" style="padding-top: 56px">
-<img class="shot" src="/images/voice-os/hero.png" alt="Chat: a session on another machine with its work stream and dev servers, and the other active sessions as tabs">
+<img class="shot" src="/images/chat/hero.png" alt="Chat: a session on another machine with its work stream, and its dev servers beside it">
 <p class="caption"><span class="dot amber"></span>This session runs on Build box, a Linux VM. You are working with it from a Mac.</p>
 </section>
 
@@ -35,7 +35,7 @@ export function landingPage(): string {
 <div class="text">
 <span class="kicker">Every machine, one page</span>
 <h2>Your laptop is the cockpit. The work runs wherever it's fastest.</h2>
-<p>Point crew at a machine you can SSH into and its sessions show up next to yours: same page, same tabs, same alerts. The heavy builds, the dev servers and the Claude sessions stay over there. Only your words and their answers travel.</p>
+<p>Point crew at a machine you can SSH into and its sessions show up next to yours: same page, same list, same alerts. The heavy builds, the dev servers and the Claude sessions stay over there. Only your words and their answers travel.</p>
 </div>
 <div class="diagram" role="img" aria-label="This Mac, the main, connected over SSH to Build box and Lab box, each running its own sessions">
 <div class="mach you">
@@ -51,7 +51,7 @@ export function landingPage(): string {
 <h4><span class="dot"></span>Build box</h4>
 <span class="host">dev@store-vm · Linux VM</span>
 <div class="chip"><span class="dot amber"></span>store-front/wrk2<small>running</small></div>
-<div class="chip"><span class="dot red"></span>signals/wrk1<small>asks you</small></div>
+<div class="chip"><span class="dot blue"></span>signals/wrk1<small>asks you</small></div>
 <div class="chip faint">web · api<small>dev servers up</small></div>
 </div>
 <div class="link"><i></i>ssh<i></i></div>
@@ -65,7 +65,7 @@ export function landingPage(): string {
 </div>
 <div class="facts-row">
 <div class="fact"><b>Add it with its SSH host</b><p>Install crew there, run <code>crew server remote</code>, then add the host in Set up. No ports to open and nothing exposed. It rides the SSH you already use.</p></div>
-<div class="fact"><b>Every session in one list</b><p>Home lists every machine's sessions with whatever waits on you first, each with the machine it runs on.</p></div>
+<div class="fact"><b>Every session in one list</b><p>Chat lists every machine's sessions, each with the machine it runs on, and the top bar counts what waits on you.</p></div>
 <div class="fact"><b>Links drop. Work doesn't.</b><p>Close the laptop, lose the Wi-Fi. Sessions over there keep working, and what you sent meanwhile goes when the link is back.</p></div>
 <div class="fact"><b>One crew everywhere</b><p>Update the main and it brings its remotes along. Logs from every machine come back in one query, and any machine can post to your Discord.</p></div>
 </div>
@@ -75,17 +75,17 @@ export function landingPage(): string {
 <section class="wrap split" aria-label="Two ways in" style="padding-top: 120px">
 <div class="text">
 <span class="kicker">Type it or say it</span>
-<h2 class="big">Chat when you type. Voice OS when you talk.</h2>
-<p>In Chat, what you type goes to the session on screen, word for word, and the mic only dictates into the box. In the Voice OS tab you speak or click: every button is something you can say, crew picks the action, and anything hard to take back asks first.</p>
+<h2 class="big">Type when you type. Talk when you don't.</h2>
+<p>What you type goes to the session on screen, word for word. With voice on, every button is something you can say too: crew picks the action, what is no request goes to the session, and anything hard to take back asks first.</p>
 </div>
 <div class="talk panel">
 <p class="say you"><span class="who">you</span>show the dev servers</p>
-<p class="say vo"><span class="who">voice os</span>Opened store-front's dev servers beside it.</p>
+<p class="say vo"><span class="who">crew</span>Opened store-front's dev servers beside it.</p>
 <p class="say you"><span class="who">you</span>allow</p>
-<p class="say vo"><span class="who">voice os</span>Allowed npm test for store-front, once.</p>
+<p class="say vo"><span class="who">crew</span>Allowed npm test for store-front, once.</p>
 <p class="say you"><span class="who">you</span>tell checkout: add a retry with backoff to the payment client</p>
 <p class="say you"><span class="who">you</span>send</p>
-<p class="say vo"><span class="who">voice os</span>Checkout is done. Retries back off from 200 ms to 3.2 s, all 41 payment tests pass.</p>
+<p class="say vo"><span class="who">crew</span>Checkout is done. Retries back off from 200 ms to 3.2 s, all 41 payment tests pass.</p>
 </div>
 </section>
 
@@ -96,7 +96,7 @@ export function landingPage(): string {
 </div>
 <div class="col">
 <h3>Answer what waits on you</h3>
-<p>Permissions, plans and questions dock above the box with their answers as buttons. Click one, or say "allow" or "approve the plan" in Voice OS, and the session carries on.</p>
+<p>Permissions, plans and questions dock above the box with their answers as buttons. Click one, or say "allow" or "approve the plan", and the session carries on.</p>
 </div>
 <div class="col">
 <h3>Hand it what you see</h3>
@@ -104,9 +104,9 @@ export function landingPage(): string {
 </div>
 </section>
 
-<section class="wrap" aria-label="Home" style="padding-top: 80px">
-<img class="shot" src="/images/voice-os/active.png" alt="Home: sessions on two machines, the one asking a question first, and a card for each machine">
-<p class="caption">Home: every machine's sessions in one list, a card per machine, and Lab box out of reach without anything stopping.</p>
+<section class="wrap" aria-label="Sessions" style="padding-top: 80px">
+<img class="shot" src="/images/chat/sessions.png" alt="Sessions: a group of two on this Mac, one of them needing you, and one on the build box">
+<p class="caption">Sessions: every machine's sessions in one list, in the groups you make.</p>
 </section>
 
 <section class="wrap split reverse" aria-label="Set up" style="padding-top: 120px">
@@ -124,10 +124,10 @@ export function landingPage(): string {
 <div class="text">
 <span class="kicker">Away from the desk</span>
 <h2>Walk the dog, keep shipping.</h2>
-<p>The page works on your phone as an app on the home screen, Chat and Voice OS both. Sessions can post screenshots and summaries to a text channel on your own Discord when you ask.</p>
+<p>The page works on your phone as an app on the home screen. Sessions can post screenshots and summaries to a text channel on your own Discord when you ask.</p>
 </div>
 <div style="flex: 0 1 300px; min-width: 0">
-<img class="shot" src="/images/voice-os/phone.png" alt="Chat on a phone">
+<img class="shot" src="/images/chat/phone-session.png" alt="Chat on a phone">
 </div>
 </section>
 
@@ -135,11 +135,11 @@ export function landingPage(): string {
 <div class="cols facts panel">
 <div class="col">
 <span class="kicker">What it costs</span>
-<p>crew is free. Sessions run on your own Claude Code login. Soniox bills Chat's dictation by audio time. The Voice OS tab runs on your own Soniox, Jev and Anthropic keys: Soniox bills the time voice is on, each request is a small Jev call or two and sometimes a Claude Haiku one, and news is one Haiku call at most per finished turn.</p>
+<p>crew is free. Sessions run on your own Claude Code login. Clicking and typing need no key. Soniox bills dictation by audio time. Talking to the page runs on your own Soniox, Jev and Anthropic keys: Soniox bills the time voice is on, each request is a small Jev call or two and sometimes a Claude Haiku one, and news is one Haiku call at most per finished turn.</p>
 </div>
 <div class="col">
 <span class="kicker">Where your data goes</span>
-<p>In Chat your voice goes only to Soniox, to become text. The Voice OS tab sends your voice to Soniox, and what you say with what its cards show to Soniox, Jev and Anthropic; a finished turn goes to Anthropic to become news unless its session worded that itself. Keys, notes and logs stay on your machine, and recordings are never kept.</p>
+<p>Dictation goes only to Soniox, to become text. With voice on, your voice goes to Soniox, and what you say with what the page shows to Soniox, Jev and Anthropic; a finished turn goes to Anthropic to become news unless its session worded that itself. Keys, notes and logs stay on your machine, and recordings are never kept.</p>
 </div>
 <div class="col">
 <span class="kicker">Where it stands</span>
@@ -161,7 +161,7 @@ ${COPY_SCRIPT}`;
   return page({
     title: 'Crew · All your coding agents on one page',
     description:
-      'All your coding agents on one page, on every machine you own. crew gives every piece of work its own copy of your stack, and its page drives every Claude Code session, here or over SSH, typed to in Chat or spoken to in Voice OS.',
+      'All your coding agents on one page, on every machine you own. crew gives every piece of work its own copy of your stack, and its page drives every Claude Code session, here or over SSH, typed or spoken to.',
     path: '/',
     section: 'home',
     body,
@@ -197,15 +197,15 @@ export function startPage(): string {
 <span class="num">3</span>
 <div class="body">
 <h2>Add a key, if you want one</h2>
-<p>Chat needs none to type to your sessions; a Soniox key adds dictation. The Voice OS tab, for speaking and clicking, needs a Jev key and an Anthropic key beside it. Each is kept on your machine, readable only by you, and the sessions themselves run on your own Claude Code login.</p>
+<p>Clicking and typing need none; a Soniox key adds dictation, and a Jev key and an Anthropic key beside it let you talk to the page. Each is kept on your machine, readable only by you, and the sessions themselves run on your own Claude Code login.</p>
 </div>
 </div>
 <div class="step">
 <span class="num">4</span>
 <div class="body">
 <h2>Open Chat and write to it</h2>
-<p>"Run the tests." "Checkout, add a retry." The session on screen gets your words, word for word, and anything that needs you docks above the box with its answers as buttons. In the Voice OS tab, say it instead.</p>
-<img class="shot" src="/images/voice-os/question.png" alt="A session's question docked above the text box, with its options as buttons" style="margin-top: 8px">
+<p>"Run the tests." "Checkout, add a retry." The session on screen gets your words, word for word, and anything that needs you docks above the box with its answers as buttons. With voice on, say it instead.</p>
+<img class="shot" src="/images/chat/question.png" alt="A session's question docked above the text box, with its options as buttons" style="margin-top: 8px">
 </div>
 </div>
 </section>
@@ -213,7 +213,7 @@ export function startPage(): string {
 <section class="wrap next" aria-label="Next">
 <a class="tile" href="/guides/first-worktree/"><span class="kicker">Next</span><b>The tutorials</b><span>From installing crew to a second machine, step by step on the page.</span></a>
 <a class="tile" href="/guides/chat/"><span class="kicker">Or</span><b>The Chat guide</b><span>Everything Chat does, in full.</span></a>
-<a class="tile" href="/guides/voice-os/"><span class="kicker">Or</span><b>The Voice OS guide</b><span>Talking to your sessions: its keys, its words, what it sends where.</span></a>
+<a class="tile" href="/guides/chat-commands/"><span class="kicker">Or</span><b>Chat commands</b><span>Its / commands, and what you can say to it.</span></a>
 </section>`;
 
   return page({

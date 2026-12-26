@@ -1,4 +1,4 @@
-// Whether Voice OS has room for a card beside the big one: read live, so a resized window or a turned
+// Whether Chat has room for a card beside the big one: read live, so a resized window or a turned
 // tablet follows. A phone held sideways is wide and short: still small.
 import { useSyncExternalStore } from 'react';
 

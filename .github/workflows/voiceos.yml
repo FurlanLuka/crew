@@ -1,11 +1,11 @@
-name: Voice OS
+name: crew's server
 
 on:
   push:
     branches: [main]
     paths: ["voiceos/**", "crew/cmd_server*.go", "crew/internal/voice/**", ".github/workflows/voiceos.yml"]
   # Every pull request, so unit and golden always report: main requires them, and a PR that touches
-  # nothing of Voice OS's gets them as skipped, which counts as passing.
+  # nothing of the server's gets them as skipped, which counts as passing.
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -46,7 +46,7 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - run: bun test test/ui
 
-  # The JSON crew prints and the goldens Voice OS parses must agree; an edit
+  # The JSON crew prints and the goldens the server parses must agree; an edit
   # to voiceos/testdata alone would otherwise only trigger this workflow.
   golden:
     needs: changes

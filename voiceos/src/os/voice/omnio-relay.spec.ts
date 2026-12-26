@@ -18,12 +18,13 @@ import {
 	manifestOf,
 	mutation,
 	tick,
+	until,
 	view,
 } from '../test-support.js';
 import { SPOKEN } from '../session/outcome.js';
 import { SETTLE_MS } from './early-turn.js';
 import { OmnioRelay } from './omnio-relay.js';
-import { PLAYBACK_TAIL_MS, REPLY_WAIT_MS } from './relay-quiet.js';
+import { HEARING_STALE_MS, PLAYBACK_TAIL_MS, REPLY_WAIT_MS } from './relay-quiet.js';
 
 const REQUEST_MARK = 'Latest request (decide for this one): ';
 
@@ -693,6 +694,123 @@ describe('OmnioRelay: dictation', () => {
 		await s.said('Input, show me the new ones.');
 
 		expect(textOf(s)).toBe('show me the new ones.');
+	});
+
+	const drop = async ({ session, relay }: Awaited<ReturnType<typeof dictating>>) => {
+		const cancelled = session.perform({ type: 'dictation', op: 'cancel', turnId: 't2' });
+
+		relay.dropHearing(cancelled);
+		await cancelled;
+	};
+
+	const cancelMidWord = async () => {
+		const s = await dictating();
+		s.hear('show me');
+		await drop(s);
+		s.relay.clicked('Cancel', { done: true, speech: '' });
+
+		return { ...s, before: s.asked.length };
+	};
+
+	it('dropped by a click mid-sentence → the rest of it is no request, by its words or by a call', async () => {
+		const { said, hear, omnio, asked, before } = await cancelMidWord();
+		omnio.toolCall('c1', 'show me the admins');
+		await said('show me the admins');
+		omnio.toolCall('c2', 'show me the admins');
+		await tick();
+
+		hear('show me the admins');
+		omnio.toolCall('c3', 'show me the admins');
+		await tick();
+
+		expect(asked).toHaveLength(before);
+		expect(omnio.toolResults().map((each) => each.callId)).toEqual(
+			expect.arrayContaining(['c1', 'c2', 'c3']),
+		);
+
+		await said('give me an overview');
+		expect(asked).toHaveLength(before + 1);
+	});
+
+	it('dropped, then typed → the typed request is answered', async () => {
+		const { said, relay, omnio, asked, before } = await cancelMidWord();
+		await said('show me the admins');
+
+		relay.userText('give me an overview');
+		omnio.toolCall('c1', 'give me an overview');
+		await tick();
+
+		expect(asked).toHaveLength(before + 1);
+	});
+
+	it('dropped, then typed before they land → still answered, and heard', async () => {
+		const { said, relay, omnio, asked, before } = await cancelMidWord();
+
+		relay.userText('give me an overview');
+		await said('show me the admins');
+		omnio.toolCall('c1', 'give me an overview');
+		await tick();
+
+		expect(asked).toHaveLength(before + 1);
+	});
+
+	it('landing while the cancel waits its turn → dropped all the same', async () => {
+		const s = await dictating();
+		s.hear('show me');
+		const before = s.asked.length;
+		const dropped = drop(s);
+		const said = s.said('show me the admins');
+		await Promise.all([dropped, said]);
+
+		expect(s.asked).toHaveLength(before);
+		expect(s.session.isDictating).toBe(false);
+	});
+
+	it('the dropped words said again as a request → run, and Omnio is told', async () => {
+		const { said, hear, omnio, asked, before } = await cancelMidWord();
+		await said('show me the admins');
+		hear('show me the admins');
+		omnio.toolCall('c1', 'show me the admins');
+		await said('show me the admins');
+
+		expect(asked).toHaveLength(before + 1);
+		const told = omnio.sent.filter((m) => m.type === 'event').map((m) => String(m.content));
+		expect(told.at(-1)).toContain('show me the admins');
+	});
+
+	it('dropped just as they settled → no early guess runs on them', async () => {
+		const s = await dictating();
+		s.hear('Show me the admins.');
+		await drop(s);
+		const before = s.asked.length;
+
+		s.clock.advance(SETTLE_MS);
+		await tick();
+
+		expect(s.asked).toHaveLength(before);
+	});
+
+	it('voice off right after, then on again → nothing is dropped', async () => {
+		const { relay, omnio, said, asked, before } = await cancelMidWord();
+		relay.stop('turned off');
+		const started = relay.start();
+		await until(() => omnio.sockets.length > 1);
+		omnio.latest().open();
+		await started;
+
+		await said('give me an overview');
+
+		expect(asked).toHaveLength(before + 1);
+	});
+
+	it('dropped, and those words never land → the next ones are heard', async () => {
+		const { said, hear, clock, asked, before } = await cancelMidWord();
+
+		clock.advance(HEARING_STALE_MS);
+		hear('give me an');
+		await said('give me an overview');
+
+		expect(asked).toHaveLength(before + 1);
 	});
 
 	it('a call ran ahead of dictated words → they are still taken', async () => {

@@ -8,11 +8,11 @@ export interface AssistantCopy {
 export const ASSISTANT: AssistantCopy = { product: 'a web app' };
 
 /**
- * The voice of the Voice OS tab. Where these rules and the generic ones differ, these win: said so to the
+ * The voice of Chat. Where these rules and the generic ones differ, these win: said so to the
  * model, as the generic text is shared.
  */
 export const VOICE_OS_ASSISTANT: AssistantCopy = {
-	product: 'Voice OS, where the person works with coding sessions by speaking',
+	product: 'crew, where the person works with coding sessions by speaking',
 	instructions: `
 These rules win over the ones above where they differ:
 - You are not one of the sessions. You watch the screen beside the person, know what goes on in the open

@@ -89,7 +89,7 @@ describe('readSession', () => {
 });
 
 describe('readSession: a message with a spoken line', () => {
-	it('→ the line comes with it: the Voice OS tab’s voice speaks from it', () => {
+	it('→ the line comes with it: Chat’s voice speaks from it', () => {
 		const state = withStream(1);
 		const session = state.sessions[REF]!;
 		const spoken = {
@@ -339,18 +339,17 @@ describe('listGroups', () => {
 		run([
 			{ type: 'worktrees', worktrees: refs.map(worktree) },
 			...refs.map((ref): Input => ({ type: 'activate', ref })),
-			{ type: 'create_group', refs: ['d/main', 'e/main'], name: 'work', color: 'blue' },
-			{ type: 'create_group', refs: ['b/main', 'c/main'], name: 'personal', color: 'pink' },
+			{ type: 'create_group', refs: ['d/main', 'e/main'], name: 'work' },
+			{ type: 'create_group', refs: ['b/main', 'c/main'], name: 'personal' },
 		]).state;
 
-	it("the groups in the bar's order, members and active in the developer's order", () => {
+	it("the groups in the active set's order, members and active in the developer's order", () => {
 		const listed = groupListSchema.parse(listGroups(grouped()));
 
 		expect(listed.groups.map(({ name, members }) => [name, members])).toEqual([
 			['personal', ['b/main', 'c/main']],
 			['work', ['d/main', 'e/main']],
 		]);
-		expect(listed.groups[0]?.color).toBe('pink');
 		expect(listed.active).toEqual(refs);
 	});
 

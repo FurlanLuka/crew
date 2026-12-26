@@ -1,4 +1,4 @@
-// The Voice OS tab: a workspace of cards drawn in the tab's own layout. The group in play is the
+// Chat: a workspace of cards drawn in the tab's own layout. The group in play is the
 // big card (its main pane) and the card beside it (its side pane); parked groups are the rail's text entries
 // on the left. Back goes to the newest of them; ⌘Z and a toast's Undo undo. A click and words said
 // take the same path: crew's server picks the tool (src/os), and the browser runs it against the chat
@@ -10,7 +10,6 @@ import { Card } from '../components/Card.js';
 import { countOf } from '../count.js';
 import { canDictate, canTalk } from '../../shared/voice-keys.js';
 import { GearIcon } from '../components/GearIcon.js';
-import { isStandalone, readInstallDismissed } from '../components/phone/InstallGuide.js';
 import { isPhonePath, shouldShowInstall } from '../phone.js';
 import { useIsSmall } from '../small-screen.js';
 import { usePhoneHistory } from '../use-phone-history.js';
@@ -42,6 +41,7 @@ import { screenOfPane } from './tools/screens.js';
 import { describeUsageShort } from './status.js';
 import { useAutoVoice } from './use-auto-voice.js';
 import { useOpenStarted } from './use-open-started.js';
+import { isStandalone, readInstallDismissed } from './use-install.js';
 import { useOsConfig } from './use-os-config.js';
 import { useRootChip } from './use-root-chip.js';
 import { OsClientContext, useResource, useStreamStatus, useOsClient } from './use-os.js';
@@ -119,7 +119,7 @@ const isTyping = (target: EventTarget | null): boolean =>
 
 const Brand = ({ onHome }: { onHome: () => void }) => (
 	<button type="button" className="os-brand" title="Home" onClick={onHome}>
-		crew <span>Voice OS</span>
+		crew <span>Chat</span>
 	</button>
 );
 
@@ -322,7 +322,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 		const path = screenPath(main ? screenOfPane(main) : null);
 
 		if (
-			(location.pathname.startsWith('/os') || isPhonePath(location.pathname)) &&
+			(location.pathname.startsWith('/chat') || isPhonePath(location.pathname)) &&
 			location.pathname !== path
 		) {
 			// The state stays: on a phone it holds the entry the phone's back pops.

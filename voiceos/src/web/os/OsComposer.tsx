@@ -1,4 +1,4 @@
-// The message box of a session in the Voice OS tab: voice (the session's, for the whole tab), the words,
+// The message box of a session in Chat: voice (the session's, for the whole tab), the words,
 // the page's own mode, model and context chips and its files, dictation and send. Typed words go
 // straight to the session as a chat API action; files go up through the page's /api/attach. The mic
 // opens the session's dictation of the pane's send action, and with voice on so does its start word
@@ -100,6 +100,8 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const isVoiceForMic = useRef(false);
 	// Words typed before the mic, moved into the dictation: they come back unless it was sent.
 	const typedAhead = useRef('');
+	// Whether the dictation has shown them yet.
+	const isTypedTaken = useRef(false);
 	// An edit over the dictation's limit, which crew's server never got: it outlives a send said aloud.
 	const unsentEdit = useRef('');
 	// The dictation's text as last shown: a send that starts with it is its own.
@@ -119,6 +121,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	useEffect(() => {
 		if (dictation) {
 			dictated.current = dictation.text;
+			isTypedTaken.current ||= dictation.capture.text.startsWith(typedAhead.current);
 			unsentEdit.current = dictation.isTooLong ? dictation.text : '';
 		}
 	}, [dictation?.isTooLong, dictation?.text]);
@@ -130,6 +133,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 
 			if (!dictation.capture.text && text.trim() && workspace.setDictation(text.trim())) {
 				typedAhead.current = text.trim();
+				isTypedTaken.current = false;
 				setText('');
 			}
 
@@ -295,6 +299,20 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		dictation?.cancel();
 	};
 
+	// The mic tapped again: done speaking, with every word shown kept in the box to read over.
+	const keepDictation = () => {
+		// Words typed before the mic start the dictation, once crew's server has them
+		const typed = isTypedTaken.current ? '' : typedAhead.current;
+		const words = [typed, dictation?.text.trim(), liveWords].filter(Boolean).join(' ');
+
+		cancelDictation();
+		typedAhead.current = '';
+
+		if (words) {
+			setText((current) => withWords(current, words));
+		}
+	};
+
 	// Speech needs voice: the mic turns it on along with opening the box, and off when it ends.
 	const startDictation = () => {
 		if (text.trim().length > MAX_DICTATION_CHARS) {
@@ -417,16 +435,17 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					</span>
 				)}
 				<AttachButton attachments={attachments} />
-				{/* Tapped again it stops, as "cancel" does: the text goes with it. */}
 				{(canDictate || dictation) && (
 					<button
 						type="button"
 						className={`os-icon-btn os-mic${dictation ? ' is-capturing' : ''}`}
 						aria-pressed={isDictating}
 						aria-label={isDictating ? 'Stop dictating' : 'Dictate word for word'}
-						title={isDictating ? 'Stop dictating: drops the text' : 'Dictate word for word'}
+						title={
+							isDictating ? 'Stop dictating: keeps the text in the box' : 'Dictate word for word'
+						}
 						disabled={!isOnline}
-						onClick={() => (dictation ? cancelDictation() : startDictation())}
+						onClick={() => (dictation ? keepDictation() : startDictation())}
 					>
 						<MicIcon />
 					</button>

@@ -1,4 +1,4 @@
-// The Voice OS tab's own server side with its AI providers scripted, for the UI tests: the real
+// Chat's own server side with its AI providers scripted, for the UI tests: the real
 // sessions, rules, dictation and news (src/os), a Jev that picks an action by the words it shares with
 // its label, a Haiku that fills nothing, and an Omnio that hears what a test says. No keys, no network.
 // What only draws (a turn line mid-word) is sent to the page as a frame, checked against the protocol.

@@ -1,6 +1,5 @@
 // The keys, read again when one of their files changes (Settings, or `crew server keys set` in a
-// terminal): a key added to a running Voice OS is used from the next dictation, with no restart, and
-// the page's missing list follows.
+// terminal): a key added to a running server is used from the next request, with no restart.
 import { mkdirSync, watch } from 'node:fs';
 import { KEY_FILES, KEY_NAMES, loadKeys, type Keys, type Paths } from './config.js';
 import { createLogger } from './log.js';
@@ -22,7 +21,7 @@ export interface KeyWatcher {
 export interface WatchKeysParams {
 	paths: Paths;
 	env?: Record<string, string | undefined>;
-	onChange: (keys: Keys) => void;
+	onChange?: (keys: Keys) => void;
 	// Tests drive reload themselves.
 	isWatched?: boolean;
 }
@@ -48,7 +47,7 @@ export const watchKeys = ({
 			'keys reloaded',
 			Object.fromEntries(KEY_NAMES.map((name) => [name, Boolean(keys[name])])),
 		);
-		onChange(current);
+		onChange?.(current);
 
 		return true;
 	};

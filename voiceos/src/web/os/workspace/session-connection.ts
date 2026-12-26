@@ -1,4 +1,4 @@
-// The browser's line to its Voice OS session on crew's server: the session made or found again, its
+// The browser's line to its Chat session on crew's server: the session made or found again, its
 // socket, and coming back after a drop. What the frames mean is session-client.ts's.
 import {
 	type ClientMessage,

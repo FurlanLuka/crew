@@ -24,7 +24,7 @@ export const SESSION_ASK_TIMEOUT_MS = 3 * 60_000;
 const SESSION_ASK_MAX_TURNS = 8;
 const NEEDS_WORK = 'NEEDS_WORK';
 const FILES_MARKER = 'FILES:';
-// Grep and Glob where Claude Code still ships them; search_files, Voice OS's own, where it does not.
+// Grep and Glob where Claude Code still ships them; search_files, the server's own, where it does not.
 const READ_TOOLS = new Set(['Read', 'Grep', 'Glob', SEARCH_TOOL]);
 const SECRET_GLOBS = [
 	'.env',

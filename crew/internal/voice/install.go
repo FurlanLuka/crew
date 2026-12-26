@@ -12,8 +12,8 @@ import (
 
 const binaryName = "voiceos"
 
-// ErrDevBuild: a crew built from source has no release to take Voice OS from.
-var ErrDevBuild = errors.New("a dev build of crew has no release to download Voice OS from")
+// ErrDevBuild: a crew built from source has no release to take the server from.
+var ErrDevBuild = errors.New("a dev build of crew has no release to download crew's server from")
 
 func IsInstalled() bool {
 	_, err := os.Stat(Binary())
@@ -31,9 +31,9 @@ func installedVersion() string {
 	return strings.TrimSpace(string(data))
 }
 
-// Install puts the Voice OS of that crew version at Binary() — from the same
+// Install puts the server of that crew version at Binary() — from the same
 // release as crew, so the two always match — replacing whatever is there, a
-// build from source included. A running Voice OS keeps the file it started
+// build from source included. A running crew server keeps the file it started
 // from; the new one is used from the next start.
 func Install(version string) error {
 	url := release.AssetURL(binaryName, version, runtime.GOOS, runtime.GOARCH)
@@ -44,7 +44,7 @@ func Install(version string) error {
 	return nil
 }
 
-// WriteStamp records that the Voice OS at Binary() is version's — after an
+// WriteStamp records that the server at Binary() is version's — after an
 // install, or a restore putting an older one back.
 func WriteStamp(version string) {
 	if err := os.WriteFile(stampFile(), []byte(version+"\n"), 0o644); err != nil {
@@ -52,7 +52,7 @@ func WriteStamp(version string) {
 	}
 }
 
-// EnsureInstalled is the first run: the Voice OS of that crew version, unless
+// EnsureInstalled is the first run: the server of that crew version, unless
 // one is already there (a release or a build from source). announce is said
 // just before a download starts.
 func EnsureInstalled(version string, announce func()) (downloaded bool, err error) {
@@ -66,7 +66,7 @@ func EnsureInstalled(version string, announce func()) (downloaded bool, err erro
 	return true, Install(version)
 }
 
-// Refresh keeps an installed Voice OS on that crew version: it downloads only
+// Refresh keeps an installed server on that crew version: it downloads only
 // when what is installed is not that release (a failed earlier refresh, a
 // build from source), never installs one nobody asked for, and never touches
 // a running one.

@@ -1,4 +1,4 @@
-// The tools Voice OS gives every session to reach another one: ask_session, request_secret and
+// The tools the server gives every session to reach another one: ask_session, request_secret and
 // open_task, and to a task's session its own: set_status, ask_main and hand_over. A call the main
 // decides (an ask, a secret, a new task) is reported to its reducer and waits here for the answer,
 // shaped like PermissionBridge: one pending promise per call, settled once. set_status and hand_over
@@ -39,7 +39,7 @@ export const PEER_ALLOWED_TOOLS = [
 	SEARCH_TOOL,
 ];
 
-// The exchange shows as its own card on both pages: the raw tool row would say it twice. A search
+// The exchange shows as its own card in every chat: the raw tool row would say it twice. A search
 // is an ordinary tool row.
 export const isPeerToolName = (name: string): boolean =>
 	PEER_TOOL_NAMES.some((tool) => name === `mcp__${PEER_SERVER_NAME}__${tool}`);
@@ -50,7 +50,7 @@ const PEER_SERVER_TIMEOUT_MS = 200_000;
 
 // Constant on purpose: the tool list is part of the prompt's cached prefix, shared with every fork.
 const PEER_INSTRUCTIONS =
-	'Tools for reaching the developer\'s other Claude Code sessions in Voice OS, on this machine or another. ask_session: a read-only copy of a workstream\'s main session answers from what it knows and its own files; it never interrupts it. request_secret: a secret is copied file to file only after the developer allows it; never put secret values in asks. open_task: work for a workstream (yours when none is named) is a task there; it waits until the developer starts it, and its result comes back to you. Name a session or workstream as the developer does ("checkout", "store front main"); an unclear name returns the ones to pick from. Use these only when the work needs another session. search_files searches your own folders, read-only. In a task session: set_status keeps your status block current, ask_main asks your workstream\'s main session, hand_over gives it your finished work, only when the developer asks.';
+	'Tools for reaching the developer\'s other Claude Code sessions in crew, on this machine or another. ask_session: a read-only copy of a workstream\'s main session answers from what it knows and its own files; it never interrupts it. request_secret: a secret is copied file to file only after the developer allows it; never put secret values in asks. open_task: work for a workstream (yours when none is named) is a task there; it waits until the developer starts it, and its result comes back to you. Name a session or workstream as the developer does ("checkout", "store front main"); an unclear name returns the ones to pick from. Use these only when the work needs another session. search_files searches your own folders, read-only. In a task session: set_status keeps your status block current, ask_main asks your workstream\'s main session, hand_over gives it your finished work, only when the developer asks.';
 
 // What a task's own tools need: the task as this machine knows it, and crew here.
 export interface TaskToolContext {
@@ -369,7 +369,7 @@ export class SessionAskBridge {
 				if (this.pending.delete(id)) {
 					log.warn('deadline', { ref, id });
 					resolve(
-						`No answer from ${session || 'Voice OS'} within 3 minutes. Go on without it, or tell the developer.`,
+						`No answer from ${session || 'crew'} within 3 minutes. Go on without it, or tell the developer.`,
 					);
 				}
 			}, this.options.deadlineMs ?? PEER_CALL_DEADLINE_MS);

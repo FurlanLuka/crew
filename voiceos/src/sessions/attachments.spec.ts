@@ -234,6 +234,12 @@ describe('the note to Claude, and reading it back', () => {
 		});
 	});
 
+	it('a transcript an earlier build wrote, its note signed Voice OS → read the same', () => {
+		const old = describeAttached(paths).replace('(crew note', '(Voice OS note');
+
+		expect(splitAttachedNote(`${old}\n\nwords`)).toEqual({ text: 'words', paths });
+	});
+
 	it('words without the note are left alone', () => {
 		expect(splitAttachedNote('just words')).toEqual({ text: 'just words', paths: [] });
 	});

@@ -6,7 +6,6 @@ import {
 	describeCheckAction,
 	describeServer,
 	describeSetupMeta,
-	hasDevServers,
 	decideFirstRun,
 	decideOnboarding,
 	readWorktreeState,
@@ -148,16 +147,6 @@ describe('the board from crew goldens', () => {
 
 		expect(describeIssue(issue)).toBe('checkout-api install failed · ERR_PNPM');
 		expect(describeIssue(issue, { isNamed: false })).toBe('install failed · ERR_PNPM');
-	});
-});
-
-describe('hasDevServers', () => {
-	const member = (name: string) => ({ name, path: `/w/${name}`, mode: 'worktree' });
-
-	it('a member with a dev server → true; only server-less members (signals) → false', () => {
-		expect(hasDevServers([member('signals'), member('store-front')], PROJECTS)).toBe(true);
-		expect(hasDevServers([member('signals')], PROJECTS)).toBe(false);
-		expect(hasDevServers([], PROJECTS)).toBe(false);
 	});
 });
 

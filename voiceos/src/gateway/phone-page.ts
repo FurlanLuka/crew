@@ -21,7 +21,7 @@ body { margin: 0; min-height: 100vh; display: grid; place-items: center; backgro
 p { max-width: 22rem; padding: 0 16px; text-align: center; }
 </style>
 </head>
-<body><p>This link isn't valid any more. Make a new code in Voice OS on your computer: Settings → Phone and tablet.</p></body>
+<body><p>This link isn't valid any more. Make a new code in Chat on your computer: Settings → Phone and tablet.</p></body>
 </html>
 `;
 
@@ -39,11 +39,10 @@ export const renderPhoneHead = (key: string): string => {
 		'<meta name="apple-mobile-web-app-title" content="crew">',
 		`<meta name="theme-color" content="${BACKGROUND}">`,
 		'<link rel="apple-touch-icon" href="/icons/icon-180.png">',
-		'<script>window.__VOICEOS_PHONE__=true</script>',
 	].join('');
 };
 
-// Into the head, so the manifest and the flag are there before the app's script runs.
+// Into the head, so the manifest is there before the app's script runs.
 export const injectPhoneHead = (html: string, key: string): string => {
 	const head = renderPhoneHead(key);
 	const close = html.indexOf('</head>');

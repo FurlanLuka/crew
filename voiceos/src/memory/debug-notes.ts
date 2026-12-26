@@ -19,11 +19,10 @@ export interface DebugNote {
 	at: string;
 	// The developer's words for what went wrong. Older notes also carry said, heardHere and spoken.
 	text: string;
-	// The session on screen, or the screen's kind.
+	// The session the note is about; '' when it names none.
 	view: string;
 	sessions: SessionSnapshot[];
 	asks: AskSnapshot[];
-	devOffer: string | null;
 }
 
 const toIsoString = (timestampMs: number) => new Date(timestampMs).toISOString();
@@ -32,18 +31,16 @@ interface CreateDebugNoteParams {
 	state: State;
 	text: string;
 	now: number;
-	// The session the note names itself; without it, what Chat shows.
+	// The session the note names itself.
 	ref?: string;
 }
 
 export const createDebugNote = ({ state, text, now, ref }: CreateDebugNoteParams): DebugNote => {
 	// The log around `at` tells what happened; the note says what the developer thought was wrong.
-	const view = ref ?? (state.view.kind === 'session' ? state.view.ref : state.view.kind);
-
 	return {
 		at: toIsoString(now),
 		text,
-		view,
+		view: ref ?? '',
 		sessions: state.order.flatMap((ref) => {
 			const session = state.sessions[ref];
 
@@ -60,9 +57,6 @@ export const createDebugNote = ({ state, text, now, ref }: CreateDebugNoteParams
 				: [];
 		}),
 		asks: state.asks.map((ask) => ({ ref: ask.ref, kind: ask.kind })),
-		devOffer: state.devOffer
-			? `${state.devOffer.ref} (${state.devOffer.servers.join(', ')})`
-			: null,
 	};
 };
 

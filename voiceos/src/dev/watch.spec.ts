@@ -34,15 +34,10 @@ const createHarness = ({
 	const calls: string[] = [];
 	// Only a crew command that failed is told, as a notice on the session.
 	const notices: string[] = [];
-	const offers: string[] = [];
 
 	store.subscribe(({ input }) => {
 		if (input.type === 'session_notice') {
 			notices.push(input.text);
-		}
-
-		if (input.type === 'dev_offer') {
-			offers.push(input.offer.ref);
 		}
 	});
 
@@ -76,11 +71,9 @@ const createHarness = ({
 			return `fix prompt for ${ref}`;
 		},
 	};
-	const clock = { now: 1000 };
 	const watch = new DevWatch({
 		store,
 		crew: crew as unknown as DevCrew,
-		now: () => clock.now,
 	});
 
 	const start = async () => {
@@ -88,28 +81,21 @@ const createHarness = ({
 		await watch.handle({ type: 'dev', ref: REF, action: 'start' });
 	};
 
-	return { store, crew, watch, calls, notices, offers, start, clock };
+	return { store, crew, watch, calls, notices, start };
 };
 
 describe('DevWatch start', () => {
-	it('nothing running → crew starts, waits for the verdict; all up → no offer, nothing told', async () => {
+	it('nothing running → crew starts, waits for the verdict; all up → nothing told', async () => {
 		const harness = createHarness();
 		await harness.start();
 		expect(harness.calls).toEqual([`dev start ${REF}`, `check ${REF} --wait`]);
 		expect(harness.notices).toEqual([]);
-		expect(harness.offers).toEqual([]);
 		expect(harness.store.state.devStarting).toEqual([]);
 		expect(harness.store.state.devServers[REF]?.map((server) => server.state)).toEqual([
 			'running',
 			'running',
 		]);
 		expect(harness.store.state.devServers[REF]?.[0]?.url).toBe('http://localhost:3000');
-	});
-
-	it('a server dies during the start → a fix offer naming it', async () => {
-		const harness = createHarness({ rows: [createRow('api', { alive: false }), createRow('web')] });
-		await harness.start();
-		expect(harness.store.state.devOffer).toEqual({ ref: REF, servers: ['api'], at: 1000 });
 	});
 
 	it('already running → crew not called', async () => {
@@ -126,7 +112,7 @@ describe('DevWatch start', () => {
 		expect(harness.store.state.devStarting).toEqual([]);
 	});
 
-	it('already failing → the fix offer, crew not called', async () => {
+	it('already failing → crew not called', async () => {
 		const harness = createHarness();
 		harness.store.dispatch({
 			type: 'dev_servers',
@@ -136,7 +122,7 @@ describe('DevWatch start', () => {
 		});
 		await harness.start();
 		expect(harness.calls).toEqual([]);
-		expect(harness.store.state.devOffer?.servers).toEqual(['api']);
+		expect(harness.store.state.devStarting).toEqual([]);
 	});
 
 	it('crew cannot start them → a notice with what crew said, and no longer marked starting', async () => {
@@ -169,19 +155,7 @@ describe('DevWatch start', () => {
 });
 
 describe('DevWatch monitor', () => {
-	it('a running server dies later → one fix offer; the next look makes none', async () => {
-		const harness = createHarness();
-		await harness.watch.monitor();
-		expect(harness.offers).toEqual([]);
-		harness.crew.rows = [createRow('api', { alive: false }), createRow('web')];
-		await harness.watch.monitor();
-		await harness.watch.monitor();
-		expect(harness.offers).toEqual([REF]);
-		expect(harness.store.state.devOffer?.servers).toEqual(['api']);
-		expect(harness.notices).toEqual([]);
-	});
-
-	it('a poll that fires while the last look still runs → joins it: one offer', async () => {
+	it('a poll that fires while the last look still runs → joins it: one check', async () => {
 		const harness = createHarness();
 		await harness.watch.monitor();
 		const slow = Promise.withResolvers<void>();
@@ -199,34 +173,6 @@ describe('DevWatch monitor', () => {
 		slow.resolve();
 		await Promise.all([first, second]);
 		expect(harness.calls.filter((call) => call === `check ${REF}`)).toHaveLength(2);
-		await harness.watch.monitor();
-		expect(harness.offers).toEqual([REF]);
-	});
-
-	it('servers down for one look only (a restart from a terminal) → never announced', async () => {
-		const harness = createHarness();
-		await harness.watch.monitor();
-		harness.crew.rows = [createRow('api', { alive: false }), createRow('web', { alive: false })];
-		await harness.watch.monitor();
-		harness.crew.rows = [createRow('api'), createRow('web')];
-		await harness.watch.monitor();
-		await harness.watch.monitor();
-		expect(harness.offers).toEqual([]);
-	});
-
-	it('a restarted server alive but not listening yet (slow boot) → quiet for a minute of looks, then announced', async () => {
-		const harness = createHarness();
-		await harness.watch.monitor();
-		harness.crew.rows = [createRow('api', { listening: false }), createRow('web')];
-
-		for (let i = 0; i < 6; i++) {
-			await harness.watch.monitor();
-			harness.clock.now += 10_000;
-		}
-
-		expect(harness.offers).toEqual([]);
-		await harness.watch.monitor();
-		expect(harness.offers).toEqual([REF]);
 	});
 
 	it('servers stopped (the worktree left crew dev status) → cleared quietly', async () => {
@@ -235,17 +181,6 @@ describe('DevWatch monitor', () => {
 		harness.crew.routes = [];
 		await harness.watch.monitor();
 		expect(harness.store.state.devServers).toEqual({});
-		expect(harness.offers).toEqual([]);
-	});
-
-	it('a server of an inactive session dies → no offer: crew owns its servers', async () => {
-		const harness = createHarness();
-		await harness.watch.monitor();
-		harness.store.dispatch({ type: 'deactivate', ref: REF });
-		harness.crew.rows = [createRow('api', { alive: false }), createRow('web')];
-		await harness.watch.monitor();
-		await harness.watch.monitor();
-		expect(harness.offers).toEqual([]);
 	});
 
 	it('a start still being watched is left alone by the monitor', async () => {
@@ -265,7 +200,7 @@ describe('DevWatch fix', () => {
 		expect(harness.notices).toEqual([]);
 	});
 
-	it('no fix prompt in time → the evidence Voice OS has goes instead', async () => {
+	it('no fix prompt in time → the evidence the server has goes instead', async () => {
 		const harness = createHarness();
 		harness.crew.fixPromptFails = true;
 		harness.store.dispatch({
@@ -311,7 +246,7 @@ describe('DevWatch per machine', () => {
 		expect(harness.calls).toEqual([]);
 	});
 
-	it('a machine out of reach → no look at all, nothing cleared or announced', async () => {
+	it('a machine out of reach → no look at all, nothing cleared', async () => {
 		const store = new Store();
 		const calls: string[] = [];
 		const watch = new DevWatch({
@@ -336,11 +271,11 @@ describe('DevWatch per machine', () => {
 describe('DevWatch per machine, when the link fails', () => {
 	const createRemoteWatch = (crew: Partial<DevCrew>, isAvailable = true) => {
 		const store = new Store();
-		// Anything told or offered about that machine's servers.
+		// Anything told about that machine's servers.
 		const said: string[] = [];
 
 		store.subscribe(({ input }) => {
-			if (input.type === 'session_notice' || input.type === 'dev_offer') {
+			if (input.type === 'session_notice') {
 				said.push(input.type);
 			}
 		});
@@ -389,7 +324,7 @@ describe('DevWatch per machine, when the link fails', () => {
 		expect(said).toEqual([]);
 	});
 
-	it('the link drops mid-look → nothing cleared, no crash announced', async () => {
+	it('the link drops mid-look → nothing cleared, nothing told', async () => {
 		const { store, said, watch } = createRemoteWatch({
 			readDevRoutes: async () =>
 				[

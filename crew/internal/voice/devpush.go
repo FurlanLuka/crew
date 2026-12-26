@@ -12,7 +12,7 @@ import (
 	crewExec "github.com/FurlanLuka/crew/crew/internal/exec"
 )
 
-// A dev push: one build of crew and Voice OS from a checkout, put on every
+// A dev push: one build of crew and the server from a checkout, put on every
 // machine and restarted together. Any machine can be the source; the runner
 // always runs on the main, detached, so a restart cannot end it.
 
@@ -122,11 +122,11 @@ func RestartOrder(machines []PushMachine, source string) []string {
 // version — under $HOME, the same on every machine.
 func StagedDir(version string) string { return ".crew/dev-push-staged/" + version }
 
-// InstallScript puts the staged build in place and restarts Voice OS on it:
+// InstallScript puts the staged build in place and restarts the server on it:
 // each binary is copied beside its live one, signed on macOS, then renamed
 // over it — never a moment with no crew, never a half-copied one across
 // filesystems. crew where `command -v crew` finds it (else ~/.local/bin/crew),
-// Voice OS at ~/.crew/bin/voiceos with its version stamp, unless the caller
+// The server at ~/.crew/bin/voiceos with its version stamp, unless the caller
 // knows the paths (the main's own). Then the main restarts its cockpit, a
 // remote its daemon. Pure.
 func InstallScript(version string, isMain bool, crewPath, voicePath string) string {

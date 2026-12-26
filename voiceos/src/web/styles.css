@@ -1,6 +1,6 @@
 /* crew's page: tokens, base and the controls every half shares. The design reference is
-   design/crew-web.html (its "Design brief" page is the spec). voice.css is Voice OS, setup.css is
-   Set up, home.css is the opening, Home and the Voice OS moment.
+   design/crew-web.html (its "Design brief" page is the spec). os*.css are Chat, setup.css is Set up,
+   session.css is what both draw a session with, home.css is the opening and Home.
    One colour, one meaning: no brand hue. Focus, links and your own words are white or near-white;
    amber is "in progress", green ready and listening, blue your turn (needs you), red only for what
    failed, as tinted fills. */
@@ -29,7 +29,6 @@
 	--needs: #7aa7ff;
 	--needs-text: #a3c1ff;
 	--needs-fill: rgba(122, 167, 255, 0.12);
-	--needs-ink: #071226;
 	--amber-fill: rgba(240, 160, 44, 0.12);
 	--good-fill: rgba(95, 191, 127, 0.14);
 	--crit-fill: rgba(224, 108, 95, 0.1);
@@ -186,10 +185,6 @@ h1 {
 .dot.idle {
 	background: var(--label-3);
 }
-/* Handed over: the main session's work now, neither waiting on you nor failed. */
-.dot.handed {
-	background: var(--label-3);
-}
 .chip {
 	font: 11px var(--mono);
 	letter-spacing: 0.06em;
@@ -264,8 +259,7 @@ h1 {
 .btn.needs:hover {
 	background: rgba(122, 167, 255, 0.2);
 }
-.row-actions,
-.btns {
+.row-actions {
 	display: flex;
 	gap: 8px;
 	flex-wrap: wrap;

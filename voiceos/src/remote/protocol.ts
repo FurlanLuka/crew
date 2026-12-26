@@ -4,7 +4,6 @@
 
 import { z } from 'zod';
 import type {
-	AsideStatus,
 	ContextUsage,
 	Observation,
 	PendingAsk,
@@ -170,7 +169,7 @@ export const REMOTE_OBSERVATIONS = new Set<Observation['type']>([
 ]);
 
 const looseObject = z.object({}).passthrough();
-// A task as crew lists it on that machine: the fields Voice OS reads are checked, the rest kept.
+// A task as crew lists it on that machine: the fields the server reads are checked, the rest kept.
 const taskSchema = looseObject.extend({
 	n: z.number().int().positive(),
 	id: z.string().max(40),
@@ -184,7 +183,7 @@ const taskSchema = looseObject.extend({
 	report: z.object({ to: z.string().max(400), pending: z.boolean() }).optional(),
 	closed: z.string().max(60).optional(),
 });
-// A task Voice OS cannot read (a status from a newer crew, a field missing) is left out, said in the
+// A task the server cannot read (a status from a newer crew, a field missing) is left out, said in the
 // log: never the whole snapshot, or that machine would not connect at all.
 const tasksSchema = z
 	.array(z.unknown())

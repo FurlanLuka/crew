@@ -1,6 +1,6 @@
-// Builds the Voice OS archives a crew release carries, one per platform crew ships:
+// Builds the server's archives a crew release carries, one per platform crew ships:
 // voiceos_<version>_<goos>_<goarch>.tar.gz in dist/. `crew server start` downloads the one matching
-// its own version, so crew and Voice OS always come from the same tag.
+// its own version, so crew and the server always come from the same tag.
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 

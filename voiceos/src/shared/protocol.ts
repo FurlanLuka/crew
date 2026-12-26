@@ -1,10 +1,10 @@
 // Shared by the server and the browser: every type here must stay serializable.
 
-import type { TaskInfo, TaskStatus, ToolInfo, ToolWhere } from './tasks.js';
+import type { TaskInfo, ToolInfo, ToolWhere } from './tasks.js';
 
 export type SessionStatus = 'stopped' | 'starting' | 'idle' | 'running' | 'blocked';
 
-// A user item's isApproval: Voice OS's retry of a call the developer allowed once; still the turn's
+// A user item's isApproval: the server's retry of a call the developer allowed once; still the turn's
 // opening words. Its attachments: the files that went with these words.
 export type StreamItem = {
 	id: string;
@@ -18,7 +18,7 @@ export type StreamItem = {
 	| { kind: 'tool_result'; ok: boolean; summary: string }
 	| { kind: 'diff'; filePath: string; lines: string[] }
 	| { kind: 'notice'; text: string }
-	// An image the session showed: its name in Voice OS's media folder, loaded through /media.
+	// An image the session showed: its name in the server's media folder, loaded through /media.
 	| { kind: 'image'; name: string; alt: string }
 	// A document or artifact the session made or linked (claude.ai, Google Docs, Notion).
 	| { kind: 'doc'; url: string; title: string }
@@ -28,7 +28,7 @@ export type StreamItem = {
 			question: string;
 			answer: string | null;
 			status: AsideStatus;
-			// Voice OS context that came with the question: the fork reads it, and so does the turn it may become.
+			// The server context that came with the question: the fork reads it, and so does the turn it may become.
 			note?: string;
 	  }
 	// This session asked another, asked a secret of it, or opened a task for a workstream: the
@@ -144,13 +144,13 @@ export interface QueuedMessage {
 	id: string;
 	text: string;
 	at: number;
-	// Voice OS context for that Claude alone, never shown as the developer's words.
+	// The server context for that Claude alone, never shown as the developer's words.
 	note?: string;
-	// Voice OS's own words (a denied call's retry), not the developer's: "send them all now" leaves it.
+	// The server's own words (a denied call's retry), not the developer's: "send them all now" leaves it.
 	isRetry?: true;
 	// The files that go with these words.
 	attachments?: Attachment[];
-	// Voice OS's own information (a task's hand-over), labelled with where it is from: never the
+	// The server's own information (a task's hand-over), labelled with where it is from: never the
 	// developer's words.
 	info?: string;
 }
@@ -185,9 +185,9 @@ export type PendingAsk = { id: string; ref: string; at: number } & (
 			answers?: Record<string, string>;
 	  }
 	| { kind: 'plan'; input: Record<string, unknown>; plan: string }
-	// Voice OS's own: a /clear or /compact held until the developer says yes. The SDK knows nothing of it.
+	// The server's own: a /clear or /compact held until the developer says yes. The SDK knows nothing of it.
 	| { kind: 'command'; command: GuardedCommand; text: string }
-	// Voice OS's own: an instruction that would change a working session's course, held until the
+	// The server's own: an instruction that would change a working session's course, held until the
 	// developer says whether to stop that work (target: the turn to stop) and switch to it.
 	| {
 			kind: 'redirect';
@@ -196,7 +196,7 @@ export type PendingAsk = { id: string; ref: string; at: number } & (
 			target: string | null;
 			attachments?: Attachment[];
 	  }
-	// Voice OS's own, for another session (ref: the session that asked; to: the one that has it): a
+	// The server's own, for another session (ref: the session that asked; to: the one that has it): a
 	// secret it wants copied.
 	| {
 			kind: 'secret';
@@ -316,18 +316,9 @@ export interface SessionModel {
 	description: string;
 }
 
-// active: the developer's active sessions, across machines (home). activate: every worktree to
-// activate, on every machine or one (LOCAL_MACHINE for this Mac). settings: Voice OS's own.
-// A session's from: opened from Active, so its tabs are the active sessions and Esc goes back there.
-export type View =
-	| { kind: 'active' }
-	| { kind: 'session'; ref: string; from?: 'active' }
-	| { kind: 'activate'; machine?: string }
-	| { kind: 'settings' };
-
-// Another machine whose sessions this Voice OS drives, as machines.json keeps it.
+// Another machine whose sessions this crew server drives, as machines.json keeps it.
 export interface MachineConfig {
-	// Prefixes its sessions' refs ("vm1:store-front/wrk1"); from the SSH host (machineIdFor).
+	// Prefixes its sessions' refs ("vm1:store-front/wrk1"); from the SSH host (crew's MachineIDFor).
 	id: string;
 	host: string;
 	// What the developer calls it ("build box"); shown.
@@ -369,15 +360,11 @@ export type SessionMode = (typeof SESSION_MODES)[number];
 // The mode Claude Code runs: what a SessionMode is on the wire to a worker.
 export type SdkMode = 'auto' | 'plan' | 'default' | 'bypassPermissions';
 
-// A group of active sessions in the top bar: one chip, in its own colour, until it is opened.
-export const GROUP_COLORS = ['blue', 'violet', 'pink', 'teal', 'sand', 'slate'] as const;
-export type GroupColor = (typeof GROUP_COLORS)[number];
-
+// Active sessions the developer keeps together under a name.
 export interface SessionGroup {
 	id: string;
 	name: string;
-	color: GroupColor;
-	// In the active set's order, one block there (state/groups.ts keeps them together).
+	// In the active set's order.
 	refs: string[];
 }
 
@@ -391,32 +378,16 @@ export interface SessionModeEntry {
 // checks it before sending, the gateway again.
 export const MODEL_ID_PATTERN = /^[\w.\-[\]]{1,80}$/;
 
-export interface Setup {
-	missing: string[];
-}
-
 export type DevServerState = 'running' | 'died' | 'not listening' | 'starting';
 
 export interface DevServer {
 	name: string;
 	port: number;
 	url: string | null;
-	// crew reports alive/listening; "starting" is Voice OS's own word for a start it is still watching.
+	// crew reports alive/listening; "starting" is the server's own word for a start it is still watching.
 	state: DevServerState;
 	detail: string | null;
 }
-
-export interface DevOffer {
-	ref: string;
-	servers: string[];
-	at: number;
-}
-
-// Only the newest offer counts, and it goes stale: a Fix clicked on an old one fixes nothing.
-export const OFFER_TTL_MS = 2 * 60_000;
-
-export const isOfferFresh = (offer: DevOffer | null, now: number): offer is DevOffer =>
-	offer !== null && now - offer.at <= OFFER_TTL_MS;
 
 export interface State {
 	seq: number;
@@ -424,16 +395,12 @@ export interface State {
 	peerRequests: PeerRequest[];
 	sessions: Record<string, Session>;
 	order: string[];
-	view: View;
-	focus: string | null;
 	asks: PendingAsk[];
 	denials: Denial[];
 	limits: Limits;
-	setup: Setup;
 	devServers: Record<string, DevServer[]>;
 	devStarting: string[];
-	devOffer: DevOffer | null;
-	// Other machines, by id. Empty: Voice OS drives this Mac alone, as before machines existed.
+	// Other machines, by id. Empty: the server drives this Mac alone, as before machines existed.
 	machines: Record<string, Machine>;
 	// What the last change to the machines could not do (an add or remove refused, machines.json not
 	// saved), shown on the page until dismissed; null when nothing went wrong.
@@ -441,11 +408,10 @@ export interface State {
 	// Active session refs, in the order activated, from any machine; read through shared/active.ts.
 	// An active ref outlives its session (a machine out of reach): it starts when it is back.
 	active: string[];
-	// The developer's own names for sessions, by full ref; Voice OS's alone, crew never sees them.
+	// The developer's own names for sessions, by full ref; the server's alone, crew never sees them.
 	names: Record<string, string>;
-	// The top bar's groups, and the one open (the bar shows only it); kept across restarts (groups.json).
+	// Kept across restarts (groups.json).
 	groups: SessionGroup[];
-	openGroup: string | null;
 	// Each session's permission mode the developer picked, by full ref; absent is Auto. Kept across
 	// restarts (modes.json).
 	modes: Record<string, SessionModeEntry>;
@@ -455,7 +421,7 @@ export interface State {
 	// This Mac went through Set up's first run, or skipped it: it never opens again, even with no
 	// worktree. Kept across restarts.
 	onboarded: boolean;
-	// Activations of worktrees crew has made but Voice OS has not listed yet (Set up's "Open in
+	// Activations of worktrees crew has made but the server has not listed yet (Set up's "Open in
 	// Chat" right after creating one): applied when a worktrees list has them, dropped after a while.
 	pendingActivations: PendingActivation[];
 	// Each workstream's tasks as crew last listed them (crew task ls --json on its machine), by the
@@ -471,14 +437,11 @@ export interface State {
 	// handed time then. A listing with a newer one delivers it (from the page, a task's tool or the
 	// CLI alike). null until loaded (hands.json): nothing is delivered twice across a restart.
 	handsDelivered: Record<string, string> | null;
-	// What 8.0 changed, shown once on its first start (memory/upgrade-notice.ts); null once read.
-	upgradeNotice: string | null;
 }
 
 export interface PendingActivation {
 	ref: string;
 	at: number;
-	isOpening: boolean;
 }
 
 export type PermissionDecision = 'allow' | 'always' | 'deny';
@@ -491,8 +454,6 @@ export type Action =
 	| { type: 'cancel_queued'; ref: string; queuedId: string }
 	// The page's Send now: the queued words cut the running work and go first.
 	| { type: 'promote_queued'; ref: string; queuedId: string }
-	// Send all now: every queued message of the developer's goes now, merged into one, in order.
-	| { type: 'promote_all_queued'; ref: string }
 	// A file taken off a session before any words took it (the chip's ✕).
 	| { type: 'attachment_removed'; ref: string; id: string }
 	// The box's /reload-plugins and /reload-skills; force: apply even when it costs the cached context.
@@ -511,45 +472,29 @@ export type Action =
 	| { type: 'answer_redirect'; askId: string; isApproved: boolean; message?: string }
 	// Allow or refuse what another session asked for: work for a third session, or a secret copied.
 	| { type: 'answer_peer'; askId: string; isApproved: boolean }
-	| { type: 'switch_view'; view: View }
-	// open: show it too (Set up's "Open in Chat"); a worktree Voice OS has not listed yet is held
-	// until it has.
-	| { type: 'activate'; ref: string; open?: true }
+	// A worktree crew's server has not listed yet (Set up made it moments ago) is held until it has.
+	| { type: 'activate'; ref: string }
 	| { type: 'deactivate'; ref: string }
-	// A tab dragged (or moved with Alt+arrow) in the top bar: ref goes just before another active
-	// ref, or to the end with null.
-	| { type: 'move_active'; ref: string; before: string | null }
-	// The top bar's groups. create_group: a tab dropped on a loose tab (refs: [that tab, the dropped one]).
-	| { type: 'create_group'; refs: [string, string]; name: string; color: GroupColor }
+	| { type: 'create_group'; refs: [string, string]; name: string }
 	| { type: 'join_group'; id: string; ref: string }
 	| { type: 'leave_group'; ref: string }
-	| { type: 'update_group'; id: string; name?: string; color?: GroupColor }
+	| { type: 'rename_group'; id: string; name: string }
 	| { type: 'ungroup'; id: string }
-	// null closes the open one.
-	| { type: 'open_group'; id: string | null }
-	// The whole group goes just before another active ref, or to the end with null.
-	| { type: 'move_group'; id: string; before: string | null }
 	| { type: 'interrupt'; ref: string }
 	| { type: 'allow_denied'; denialId: string }
 	| { type: 'dismiss_denial'; denialId: string }
 	| { type: 'dev_start'; ref: string }
 	| { type: 'dev_stop'; ref: string }
 	| { type: 'dev_restart'; ref: string }
-	| { type: 'fix_dev'; ref: string }
-	// Fix these servers now, with no offer: the chat API names them itself (api/act.ts).
 	| { type: 'fix_dev_servers'; ref: string; servers: string[] }
-	| { type: 'dismiss_dev_offer' }
-	| { type: 'add_machine'; host: string; name?: string }
-	| { type: 'rename_machine'; id: string; name: string }
-	| { type: 'remove_machine'; id: string }
 	// The machines notice read (its ✕).
 	| { type: 'dismiss_machine_notice' }
 	// An empty name clears it: the session shows its crew label again.
 	| { type: 'rename_session'; ref: string; name: string }
 	// The first run finished or skipped, or crew already had worktrees (and loaded at boot).
 	| { type: 'set_onboarded'; onboarded: boolean }
-	// The page's debug note: saved to debug-notes.jsonl with what Voice OS showed (memory/debug-notes.ts).
-	// ref: the session the note is about, when it is not the one Chat shows.
+	// The page's debug note: saved to debug-notes.jsonl with what the server showed (memory/debug-notes.ts).
+	// ref: the session the note is about.
 	| { type: 'save_debug_note'; text: string; ref?: string }
 	| TaskAction;
 
@@ -567,14 +512,12 @@ export type Action =
 //   task_hand       {ref}                       crew task hand; the text goes to the main session
 //                                               as information, never an instruction
 //   task_reopen     {ref}                       crew task reopen
-//   task_set_status {ref, status, summary?}     crew task set --status [--summary]
 //   tool_run        {toolId, where, workstream} main: the prompt sent to the main session;
 //                                               task: a new task with the prompt, started. Saves
 //                                               where it ran as the tool's last.
 //   tool_add        {name, prompt}              crew tool add
 //   tool_set        {id, name?, prompt?}        crew tool set
 //   tool_rm         {id}                        crew tool rm
-//   dismiss_upgrade_notice {}                   the 8.0 notice read
 export type TaskAction =
 	| { type: 'task_add'; workstream: string; title: string; body?: string; forkMain?: true }
 	| { type: 'task_start'; ref: string }
@@ -582,12 +525,10 @@ export type TaskAction =
 	| { type: 'task_close'; ref: string }
 	| { type: 'task_hand'; ref: string }
 	| { type: 'task_reopen'; ref: string }
-	| { type: 'task_set_status'; ref: string; status: TaskStatus; summary?: string }
 	| { type: 'tool_run'; toolId: string; where: ToolWhere; workstream: string }
 	| { type: 'tool_add'; name: string; prompt: string }
 	| { type: 'tool_set'; id: string; name?: string; prompt?: string }
-	| { type: 'tool_rm'; id: string }
-	| { type: 'dismiss_upgrade_notice' };
+	| { type: 'tool_rm'; id: string };
 
 export interface WorktreeInfo {
 	ref: string;
@@ -599,7 +540,7 @@ export interface WorktreeInfo {
 	isPinned: boolean;
 	// A plain Claude session (crew chat): no worktree, no crew orientation, no dev servers.
 	isChat?: true;
-	// The name it was given when made (crew chat add --name): its given name unless Voice OS has one.
+	// The name it was given when made (crew chat add --name): its given name unless the server has one.
 	chatName?: string;
 	// The workstream's own folder (~/.crew/workspaces/<project>/<workstream>, or a folder
 	// workstream's dir): where its task sessions start.
@@ -662,7 +603,7 @@ export type Observation =
 			// The sends Claude Code still holds for later turns (queued_turn_count): 0 when none is left,
 			// however many sends this turn answered.
 			queuedSends?: number;
-			// How many of Voice OS's sends this turn answered (user_message_uuids): one, or more when
+			// How many of the server's sends this turn answered (user_message_uuids): one, or more when
 			// Claude Code folded queued ones in. Absent from older producers.
 			answeredSends?: number;
 			turnId?: string;
@@ -672,13 +613,9 @@ export type Observation =
 	| { type: 'ask_closed'; askId: string }
 	| { type: 'worker_exited'; ref: string; error: string | null }
 	| { type: 'limits'; limits: Limits }
-	| { type: 'setup'; missing: string[] }
-	// The view saved before a restart, put back without a word: nobody asked to look anywhere.
-	| { type: 'restore_view'; view: View }
 	| { type: 'history_restored'; ref: string; items: StreamItem[] }
 	// isSettled: a start's watcher reached its verdict, or a routine look.
 	| { type: 'dev_servers'; ref: string; servers: DevServer[]; isSettled: boolean }
-	| { type: 'dev_offer'; offer: DevOffer }
 	| {
 			type: 'subagent_started';
 			ref: string;
@@ -743,8 +680,6 @@ export type Observation =
 	| { type: 'session_notice'; ref: string; text: string }
 	// This machine's tools as crew lists them.
 	| { type: 'tools'; tools: ToolInfo[] }
-	// What 8.0 changed, on its first start (memory/upgrade-notice.ts).
-	| { type: 'upgrade_notice'; text: string }
 	// A task or tool command ran (effect crew_task): what it printed, or why it failed. ref: the task
 	// or workstream it was for (full ref); then: what the reducer does next with its output.
 	| {
@@ -779,11 +714,11 @@ export type Observation =
 	// The names saved before a restart.
 	| { type: 'names_loaded'; names: Record<string, string> }
 	// The groups saved before a restart; loaded after the active set.
-	| { type: 'groups_loaded'; groups: SessionGroup[]; openGroup: string | null }
+	| { type: 'groups_loaded'; groups: SessionGroup[] }
 	// The modes saved before a restart; loaded before the active set, so sessions start in theirs.
 	| { type: 'modes_loaded'; modes: Record<string, SessionModeEntry> }
 	// The hand-overs delivered before a restart; isFresh: no record yet, so those listed now count
-	// as delivered (they were, by the Voice OS before this one).
+	// as delivered (they were, by the server before this one).
 	| { type: 'hands_loaded'; delivered: Record<string, string>; isFresh: boolean };
 
 export type Input = Action | Observation;
@@ -798,23 +733,16 @@ export interface Stamped {
 
 export type ServerMessage =
 	// serverId: this server process. A tab that sees it change is talking to a restarted, possibly
-	// newer Voice OS while still running the old page, and reloads.
+	// newer server while still running the old page, and reloads.
 	| { type: 'snapshot'; state: State; serverId?: string }
 	| { type: 'input'; stamped: Stamped }
-	// A dictation ended (released, or a press whose release never came): its words, as heard, go
-	// into this tab's input alone, to send from there.
-	| { type: 'dictation_kept'; text: string }
-	// A dictation's words so far, to the tab that dictates alone; null when they stop showing.
-	| { type: 'dictation_words'; text: string | null }
-	// A dictation that could not run (no key, Soniox failed): that tab shows why and ends it.
-	| { type: 'dictation_error'; message: string }
 	| { type: 'error'; message: string };
 
 export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 // Handled by the gateway alone, as connection state and logging: never the reducer's.
 export type GatewayClientMessage =
-	// The page's own facts into Voice OS's log (cat ≤ 40, msg ≤ 300 chars, fields ≤ 2 KB as JSON).
+	// The page's own facts into the server's log (cat ≤ 40, msg ≤ 300 chars, fields ≤ 2 KB as JSON).
 	{
 		type: 'client_log';
 		level: ClientLogLevel;
@@ -823,17 +751,31 @@ export type GatewayClientMessage =
 		fields?: Record<string, unknown>;
 	};
 
-export type ClientMessage =
-	| { type: 'action'; action: Action }
-	// Typed into the session on screen.
-	| { type: 'utterance'; text: string }
-	// A dictation: the press opens speech-to-text for this tab, its words come back as dictation_kept.
-	| { type: 'ptt_start'; sampleRate?: number }
-	| { type: 'ptt_stop' }
-	// Throws away the dictation under way: nothing comes back.
-	| { type: 'ptt_cancel' }
-	// Debug only (VOICEOS_DEBUG_SPEECH=1): words taken as heard, for demos and screenshots.
-	| { type: 'simulate_speech'; text: string; holdMs?: number }
-	| GatewayClientMessage;
+// What the page sends over its socket: Home and Set up, with its chat. Everything else goes through the
+// chat API (src/api).
+export type PageAction = Extract<
+	Action,
+	{
+		type:
+			| 'send'
+			| 'cancel_queued'
+			| 'promote_queued'
+			| 'attachment_removed'
+			| 'reload_session'
+			| 'set_model'
+			| 'set_mode'
+			| 'answer_permission'
+			| 'answer_question'
+			| 'decline_question'
+			| 'answer_plan'
+			| 'answer_command'
+			| 'answer_redirect'
+			| 'answer_peer'
+			| 'activate'
+			| 'interrupt'
+			| 'save_debug_note'
+			| 'set_onboarded';
+	}
+>;
 
-export type AppClientMessage = Exclude<ClientMessage, GatewayClientMessage>;
+export type ClientMessage = { type: 'action'; action: PageAction } | GatewayClientMessage;

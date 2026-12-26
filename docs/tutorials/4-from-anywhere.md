@@ -81,38 +81,37 @@ you put your own alias there.
 
 ## On a phone
 
-crew on my phone is an app on the home screen. It opens full screen on [Voice OS](../guides/voice-os.md),
+crew on my phone is an app on the home screen. It opens full screen on [Chat](../guides/chat.md),
 stays signed in, and lays itself out for the screen: a session, its details sliding up from the
 bottom, and the box, where I type or dictate.
 
-Everything starts in **Settings** (the gear at the top right), under **Your phone** in Chat or **Phone and
-tablet** in Voice OS.
+Everything starts in Chat's **Settings** (the gear at the top right), under **Phone and tablet**.
 **New code** makes a QR code for one phone and says where it leads.
 
-![Settings, Your phone: a QR code with three steps (scan it, add it to the home screen, open it from there), reached at voice--os.192.168.1.20.nip.io through crew's proxy, New code and Trust crew's certificate on the phone; the recommended Tailscale card with Tailscale running and signed in on this Mac, HTTPS for the tailnet still off with Turn it on in Tailscale, and Put Voice OS on Tailscale with Set it up; then two phones, iPhone and Work phone, each with Revoke](../images/voice-os/settings-your-phone.png)
+![Settings, Phone and tablet: a QR code reached through crew's proxy, New code and Trust crew's certificate, then the devices with Revoke and the Tailscale card](../images/chat/settings-your-phone.png)
 
 ### Through crew's proxy
 
 Out of the box the code leads through crew's proxy, the one set up above, so it works on the same
 network as the machine. The phone needs crew's certificate for the microphone (dictation), so press **Trust
-crew's certificate on the phone…** first and do what it says on the phone (it's the same step as
+crew's certificate…** first and do what it says on the phone (it's the same step as
 [Trust the certificate](#trust-the-certificate)). Then make the code.
 
 ### Through Tailscale
 
 [Tailscale](https://tailscale.com) is what I use and recommend. Only my own devices reach the page,
 it works away from home, on cellular too, and the phone gets a real certificate, so there's nothing
-to trust by hand. The **Reach it with Tailscale** card under the code is a checklist of three:
+to trust by hand. The **Tailscale** card under the code is a checklist of three:
 
 1. **Tailscale on this Mac**: install it, start it and sign in. The line ticks once it's running
    and signed in.
 2. **HTTPS for your tailnet**: Tailscale gives the link its certificate, and it's off by default.
    **Turn it on in Tailscale** opens the admin page where you switch it on.
-3. **Put Chat on Tailscale**: press **Set it up**. Chat is now at an `https://….ts.net`
-   address on your tailnet, and the card says **On Tailscale**.
+3. **Put crew on it**: press **Set it up**. crew is now at an `https://….ts.net` address on your
+   tailnet.
 
 On the phone, install Tailscale and sign in with the same account. Make the code after this, so
-it leads through Tailscale. **Stop serving** on the card takes Chat off your tailnet again.
+it leads through Tailscale. **Stop serving** on the card takes crew off your tailnet again.
 
 ### Save it to the home screen
 
@@ -120,11 +119,11 @@ Scan the code with the phone's camera. The page that opens shows how to save it:
 **Share** in Safari and choose **Add to Home Screen**, on Android tap **Install**. From then on I open
 it from the home screen and it's signed in.
 
-![The iPhone install guide: Save Voice OS to your home screen, tap Share in Safari, choose Add to Home Screen, and Keep using it in Safari](../images/voice-os/phone-install-iphone.png)
+![The iPhone install guide: Save crew to your home screen, tap Share in Safari, choose Add to Home Screen, and Keep using it in Safari](../images/chat/phone-install-iphone.png)
 
 Each code is a key for one phone, shown once. The phones you added are listed under the card, with
 when each was last opened, and **Revoke** cuts one off at once, saved app included.
-[On a phone or tablet](../guides/voice-os.md#on-a-phone-or-tablet) in the Voice OS guide goes through the
+[On a phone or tablet](../guides/chat.md#on-a-phone-or-tablet) in the Chat guide goes through the
 layout.
 
 ## Discord
@@ -135,7 +134,7 @@ remote, and the main posts it with a bot of your own. Up to 10 files of 10 MB ea
 message, and mentions in it never ping anyone. Nothing is posted unless you ask.
 
 Chat's **Settings** (the gear at the top right) has a **Discord** section. Until it's set up it
-says **Not set up** and lists the steps.
+says **Not set up** and the command to run.
 
 ### Make the server and the bot
 
@@ -163,12 +162,12 @@ It asks for the token and hides what you paste. crew checks it with Discord firs
 token saves nothing. Then it picks the server (the only one the bot is in) and the text channel,
 and checks the bot may View Channel, Send Messages and Attach Files there. When it
 can't decide, it lists the options and says what to run again. Settings' Discord section then says
-**Set up**.
+**On**.
 
-To post to another channel, pick it under **Messages** in the Discord section (or run
+To post to another channel, pick it in the Discord section (or run
 `crew server discord setup --text-channel=<name>`). **Turn off** removes the token; it asks first,
 and **Keep it** backs out.
 
-That's the whole tour. From here, [Chat and Voice OS commands](../guides/voice-os-commands.md) lists the
-page's own `/` commands. Everything on these pages is also a crew command, listed in
+That's the whole tour. From here, [Chat commands](../guides/chat-commands.md) lists the
+page's own `/` commands and what you can say. Everything on these pages is also a crew command, listed in
 [every command](../commands.md).

@@ -117,6 +117,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: #5fbf7f; display: inline-block; }
 .dot.amber { background: #f0a02c; }
 .dot.red { background: #e5604f; }
+.dot.blue { background: #7aa7ff; }
 .dot.grey { background: #8a9099; }
 .chip { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; background: rgba(255, 255, 255, 0.05); font: 13px var(--mono); color: rgba(235, 240, 245, 0.85); }
 .chip.faint { color: rgba(235, 240, 245, 0.6); }

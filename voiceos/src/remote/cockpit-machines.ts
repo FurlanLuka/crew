@@ -1,11 +1,10 @@
 // The cockpit's other machines, wired: their links, a dev watch per machine, the one worktree list,
-// and machines.json kept in step with the state (crew writes it; this reads it back).
+// and the state kept in step with machines.json (crew writes it, this reads it).
 
 import { randomUUID } from 'node:crypto';
 import { watch } from 'node:fs';
 import { join } from 'node:path';
 import type { CrewAdapter, CrewRunner } from '../crew/adapter.js';
-import { readCrewReason } from '../crew/reason.js';
 import { DevWatch } from '../dev/watch.js';
 import { createLogger } from '../log.js';
 import { storeMediaBytes } from '../sessions/media.js';
@@ -15,7 +14,6 @@ import { createSetupWorktree } from '../sessions/setup-session.js';
 import { isMachineReachable, toMachineConfigs } from '../shared/machines.js';
 import { LOCAL_MACHINE, machineOf, toLocalRef } from '../shared/machine-ref.js';
 import type { State } from '../shared/protocol.js';
-import type { MachineChange } from '../state/reducer.js';
 import type { Store } from '../state/store.js';
 import { VERSION } from '../version.js';
 import { createRemoteDevCrew } from './dev-crew.js';
@@ -55,18 +53,6 @@ export const readMachineStatuses = (
 			{ status: machine.status, detail: machine.detail },
 		]),
 	);
-
-// crew server machines is the one writer of machines.json, under its lock. Pure.
-export const toMachinesArgs = (change: MachineChange): string[] => {
-	switch (change.kind) {
-		case 'add':
-			return ['voice', 'machines', 'add', change.host, `--name=${change.name}`];
-		case 'rename':
-			return ['voice', 'machines', 'rename', change.id, change.name];
-		case 'remove':
-			return ['voice', 'machines', 'rm', change.id];
-	}
-};
 
 export const connectMachines = (options: CockpitMachinesOptions) => {
 	const { store } = options;
@@ -174,30 +160,6 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 		}
 	};
 
-	const saveChange = async (change: MachineChange): Promise<void> => {
-		const args = toMachinesArgs(change);
-		const result = await options.runCrew(args).catch((error: unknown) => ({
-			code: -1,
-			stdout: '',
-			stderr: String(error),
-		}));
-
-		if (result.code !== 0) {
-			const reason = readCrewReason(result.stderr, result.code);
-
-			log.error('machines not saved', { change: change.kind, reason });
-			store.dispatch({
-				type: 'machine_notice',
-				text: `That change to your machines was not saved: ${reason}.`,
-			});
-		} else {
-			log.info('machines saved', { change: change.kind });
-		}
-
-		// The file is the truth: a failed change is undone, a saved one confirmed.
-		loadMachines();
-	};
-
 	const refreshWorktrees = async (): Promise<void> => {
 		try {
 			links.setLocalWorktrees(await options.crew.listWorktrees());
@@ -210,10 +172,6 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 
 	store.onEffect(links.route);
 	store.onEffect((effect) => {
-		if (effect.type === 'machines_changed') {
-			return saveChange(effect.change);
-		}
-
 		if (effect.type === 'refresh_worktrees') {
 			return refreshWorktrees();
 		}

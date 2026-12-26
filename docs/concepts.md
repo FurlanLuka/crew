@@ -1,9 +1,10 @@
 # How crew works
 
-The model behind every command: what a repo, a project and a workstream are, how services
-find each other, how crew proves a copy works, and what happens when it doesn't. For the
-commands themselves see [commands.md](commands.md); to get going see
-[the first tutorial](tutorials/1-install-and-first-worktree.md), or [Set up](guides/setup.md) for the same in the browser.
+The model behind every command: what a repo, a project and a workstream are, how services find each other,
+how crew proves a copy works, and what happens when it doesn't. For the commands themselves see
+[commands.md](commands.md); to get going see [the first
+tutorial](tutorials/1-install-and-first-worktree.md), or [Set up](guides/setup.md) for the same in the
+browser.
 
 ## Repos, projects, workstreams
 
@@ -37,15 +38,14 @@ print a note with the new spelling.
 
 ## Tasks and tools
 
-A **task** is `<ref>#<n>`, "task 7" for short. It is an agent working beside the main session
-in a scratch copy of the workstream's repos: a git worktree of each on `task/<id>` from the main
-checkout's HEAD, and nothing else, no `.env`, no install, no ports. Servers and installs belong to
-the main session, so a task session that tries one is refused. When the work is done the task
-sets its status to Done; it hands its work over (`crew task hand`) only when you ask, and closing it
-(`crew task close`) trashes the copy and deletes its branches, keeping any branch not merged yet. A task opened from another
-workstream's session reports back there as a done task when it closes, on whichever machine that
-is. A budget (`--budget`) or a number of rounds (`--rounds`) stops a task at the limit and leaves
-it waiting on you.
+A **task** is `<ref>#<n>`, "task 7" for short. It is an agent working beside the main session in a scratch
+copy of the workstream's repos: a git worktree of each on `task/<id>` from the main checkout's HEAD, and
+nothing else, no `.env`, no install, no ports. Servers and installs belong to the main session, so a task
+session that tries one is refused. When the work is done the task sets its status to Done; it hands its work
+over (`crew task hand`) only when you ask, and closing it (`crew task close`) trashes the copy and deletes
+its branches, keeping any branch not merged yet. A task opened from another workstream's session reports
+back there as a done task when it closes, on whichever machine that is. A budget (`--budget`) or a number of
+rounds (`--rounds`) stops a task at the limit and leaves it waiting on you.
 
 A **tool** is a saved prompt with a name (`crew tool add`), run in the main session or as a new
 task. crew remembers which one it was last.
@@ -66,11 +66,11 @@ crew stays out of your code. Two things:
 2. **Sibling URLs come from env vars**, read at start, never hard-coded. Those are what
    bindings fill.
 
-Optional: `--setup="make sync"` when the lockfile alone does not install the checkout (mise,
-then `uv sync` / `pnpm install` / `yarn` / `bun install` / `npm ci` are detected on their own), and
-`--env-cmd="make get-env"` when the checkout's env files come from sops or a vault — it runs
-in the checkout after the install, over the `.env*` and `.local*.env` files crew copied in. It must write files, not print values: its output is logged with the
-install's.
+Optional: `--setup="make sync"` when the lockfile alone does not install the checkout (mise, then `uv sync`
+/ `pnpm install` / `yarn` / `bun install` / `npm ci` are detected on their own), and
+`--env-cmd="make get-env"` when the checkout's env files come from sops or a vault — it runs in the checkout
+after the install, over the `.env*` and `.local*.env` files crew copied in. It must write files, not print
+values: its output is logged with the install's.
 
 ## Bindings
 
@@ -182,7 +182,7 @@ opens here but not on a phone is almost always DNS refusing `nip.io` or a differ
 `crew help dev start` has the two-minute test; `crew dev proxy status` says whether the proxy
 is actually answering. Tailscale users: `crew config set server_ip $(tailscale ip -4)`.
 
-A phone or tablet gets Voice OS through a link of its own, `<base>/phone/<key>`, made in Settings
+A phone or tablet gets Chat through a link of its own, `<base>/phone/<key>`, made in Settings
 (`crew server phones add`) and saved to its home screen. crew keeps only the key's hash, and
 revoking the phone (`crew server phones rm <id>`) cuts it off on its next request. The base is
 crew's page on your tailnet when `crew server tailscale serve` shares it there (HTTPS from anywhere,
@@ -196,52 +196,51 @@ writes the repos by remote (with servers, bindings, setup, env command — no pa
 each project's workstreams with the repos they hold to one file — never checkouts, ports or
 overrides. A 7.x export (bundle version 2) still imports. `crew import
 <file>` on the other side shows the plan — what is here, what would be cloned into
-`~/.crew/projects`, what needs a path — and `project <name> [--path | --replace | --name]`
-(a repo) and `workspace <name> [--pull] [--wait]` (a project and its workstreams) apply it one item at a time, or `--all` at once;
-crew's page walks the same plan with you (`export -` and `import -` are the bundle on
-stdout and stdin, which is how the page moves it). A repo you already have on disk gets a second clone unless you point
-at it; a checkout with no remote exports as config only. A project import makes its
-workstreams exactly the way `crew add workstream` does — base table, `--pull`, one runner per
-repo, failures recorded — so what you get on the second machine is as current and as
-checked as on the first.
+`~/.crew/projects`, what needs a path — and `project <name> [--path | --replace | --name]` (a repo) and
+`workspace <name> [--pull] [--wait]` (a project and its workstreams) apply it one item at a time, or `--all`
+at once; crew's page walks the same plan with you (`export -` and `import -` are the bundle on stdout and
+stdin, which is how the page moves it). A repo you already have on disk gets a second clone unless you point
+at it; a checkout with no remote exports as config only. A project import makes its workstreams exactly the
+way `crew add workstream` does — base table, `--pull`, one runner per repo, failures recorded — so what you
+get on the second machine is as current and as checked as on the first.
 
 ## crew's server
 
 Bare `crew` starts crew's **server** — one process in tmux session `crew-server`, on a
-remembered port — and opens its page: **Home**, then **Chat**, **Set up** or **Voice OS**. `crew server`
+remembered port — and opens its page: **Home**, then **Chat** or **Set up**. `crew server`
 is its status, `crew server start|stop|restart` its lifecycle (`crew voice …`, the old name,
 works for good). It is not a dev session: `crew dev stop` and `crew kill` leave it alone.
 Without a terminal, over SSH or with `--no-open`, `crew` prints the link instead of opening
 it; on a remote machine it says the main is where to open crew.
 
-**Set up** is every configuration form, one machine at a time: repos (from the checkouts
-already on the machine), their install and env commands, servers, Environment (bindings) with
-each value previewed in every workstream, workstreams with their repos, runners and pinned
-values (overrides), machines, settings, backups, import and export. Every form runs a crew command and
-nothing else, so the CLI and the page can never disagree; nothing is removed without showing what
-it costs first. Each machine has a **Setup with Claude** chat — a Claude session in your home
-directory with the crew CLI — for "make a workstream in store front for the search fix", with the
-workstream it is working on shown beside it. The terminal keeps one interactive view, for launching: `crew launch`.
+**Set up** is every configuration form, one machine at a time: repos (from the checkouts already on the
+machine), their install and env commands, servers, Environment (bindings) with each value previewed in every
+workstream, workstreams with their repos, runners and pinned values (overrides), machines, settings,
+backups, import and export. Every form runs a crew command and nothing else, so the CLI and the page can
+never disagree; nothing is removed without showing what it costs first. Each machine has a **Setup with
+Claude** chat — a Claude session in your home directory with the crew CLI — for "make a workstream in store
+front for the search fix", with the workstream it is working on shown beside it. The terminal keeps one
+interactive view, for launching: `crew launch`.
 
-## Chat and Voice OS
+## Chat
 
-Chat is the cockpit tab of crew's page. crew's server holds one main session per workstream, and
-its tasks, runs them through the Claude Agent SDK on your own Claude Code login, and Chat puts them
-in one page you type to. The **Voice OS** tab shows the same sessions for clicking, typing and,
-with three AI keys of your own, speaking ([its guide](guides/voice-os.md)). [The Chat
-guide](guides/chat.md) is how to use Chat; this is the model underneath.
+Chat is the tab of crew's page where you work with your sessions. crew's server holds one main session per
+workstream, and its tasks, runs them through the Claude Agent SDK on your own Claude Code login, and Chat
+shows them as cards you click, type to and, with three AI keys of your own, talk to. [The Chat
+guide](guides/chat.md) is how to use it; this is the model underneath.
 
 - **Sessions.** A workstream's main session runs in its checkout, opened with the same
   orientation prompt `crew claude` gets, and an active one resumes where it left off after a
   restart. A task's session (`<ref>#<n>`) runs in the task's scratch copy and is started when
-  you open the task. The setup session (Set up's chat) is neither: it has no tab and lives in
+  you open the task. The setup session (Set up's chat) is neither: it is not in Chat's lists and lives in
   Set up's chat. Dev servers belong to each workstream's main session.
-- **Typing and dictation.** What you type goes to the session on screen, word for word, and
-  nowhere else; nothing in between decides what it means. "By the way" to a working session asks
-  aside, a throwaway fork that answers beside the work. Dictation (Soniox speech-to-text) only
+- **Typing and talking.** What you type goes to the session on screen, word for word, and
+  nowhere else; nothing in between decides what it means. What you say is matched to the page's own actions
+  first, and goes to the session when it is no request. "By the way" to a working session asks
+  aside, a throwaway fork that answers beside the work. Dictation only
   fills the box: you send what it heard yourself. Sessions still open each message with a short
   `<spoken>` line, which the page shows as the message's first line; the narrator in the server's
-  `src/announce/` words a finished turn, with Claude Haiku, as the news the Voice OS tab shows.
+  `src/announce/` words a finished turn, with Claude Haiku, as the news Chat shows.
 - **Permission modes.** Each session has its own mode, picked on the chip by its text box or with
   `/mode`, and kept across restarts: **Auto** (the default; Claude Code's auto mode,
   where routine steps go ahead and its own safety check blocks what looks risky), **Plan**
@@ -254,31 +253,29 @@ guide](guides/chat.md) is how to use Chat; this is the model underneath.
 - **Active sessions and names.** Only **active** sessions run: crew's server runs their Claude and
   starts them again after a restart (a remote's when its link is up). An inactive session has no
   process; you browse it on the page and activate it there. Deactivating stops it and keeps its
-  conversation for next time. **Home**
-  gathers them from every machine. A name you give a session replaces its crew ref everywhere
+  conversation for next time. The
+  **Sessions** list gathers them from every machine. A name you give a session replaces its crew ref everywhere
   on the page. Both are the page's preferences, not crew state: they have
   no crew command, and crew never sees them.
-- **Other machines.** crew's server can drive the sessions of another machine's workstreams — a VM,
-  a second computer. That machine is a **remote**: `crew server remote` there starts a daemon
-  that runs only the sessions (no page, no keys) and outlives any connection. Your Mac is
-  the **main**: `crew server machines add <ssh host>` (or **Add machine** on the page), and it
-  connects with `ssh <host> … crew voice _attach`, so the host only needs to be reachable with
-  your keys — LAN, VPN or an SSH alias, its choice. Its sessions show under the machine
-  (`store-vm:store-front/main`), its dev servers are its own crew's, and a dropped link stops
-  nothing there: the main reconnects, catches up from a snapshot. A machine is a main or a remote, never both. [The
-  guide](guides/chat.md#other-machines) has the steps.
+- **Other machines.** crew's server can drive the sessions of another machine's workstreams — a VM, a second
+  computer. That machine is a **remote**: `crew server remote` there starts a daemon that runs only the
+  sessions (no page, no keys) and outlives any connection. Your Mac is the **main**:
+  `crew server machines add <ssh host>` (or **Add machine** on the page), and it connects with
+  `ssh <host> … crew voice _attach`, so the host only needs to be reachable with your keys — LAN, VPN or an
+  SSH alias, its choice. Its sessions show under the machine (`store-vm:store-front/main`), its dev servers
+  are its own crew's, and a dropped link stops nothing there: the main reconnects, catches up from a
+  snapshot. A machine is a main or a remote, never both. [The guide](guides/chat.md#other-machines) has the
+  steps.
 
-**Where its state lives.** `~/.crew/voiceos/`: `token` (the page's sign-in, owner-only),
-`sessions.json` (which Claude session each workstream resumes), `active.json`, `names.json`,
-`modes.json` (each session's permission mode), `groups.json`, `view.json` (the screen a restart comes back to), `machines.json` (written by
-`crew server machines`), `discord.json` (when Discord is set up), `notes/<project>.md` (notes from earlier releases,
-read by `crew server notes`), `media/`
-(images sessions showed, swept after 30 days), `attachments/` (files you attached, 30 days),
-`secrets/` (secrets one session copied for another, gone when it stops) and `logs/` (the log and
-your debug notes). A remote keeps its own under `~/.crew/voiceos/remote/`. The binary is
-`~/.crew/bin/voiceos`, and the dictation key is in `~/.config/crew-voiceos/` (owner-only, never in
-the environment: an exported `ANTHROPIC_API_KEY` would switch every Claude Code session to
-per-token billing).
+**Where its state lives.** `~/.crew/voiceos/`: `token` (the page's sign-in, owner-only), `sessions.json`
+(which Claude session each workstream resumes), `active.json`, `names.json`, `modes.json` (each session's
+permission mode), `groups.json`, `machines.json` (written by `crew server machines`), `discord.json` (when
+Discord is set up), `notes/<project>.md` (notes from earlier releases, read by `crew server notes`),
+`media/` (images sessions showed, swept after 30 days), `attachments/` (files you attached, 30 days),
+`secrets/` (secrets one session copied for another, gone when it stops) and `logs/` (the log and your debug
+notes). A remote keeps its own under `~/.crew/voiceos/remote/`. The binary is `~/.crew/bin/voiceos`, and the
+voice keys are in `~/.config/crew-voiceos/` (owner-only, never in the environment: an exported
+`ANTHROPIC_API_KEY` would switch every Claude Code session to per-token billing).
 
 ## Removal
 
@@ -355,5 +352,5 @@ last background check for a newer release (at most once a day; `crew update` alw
 fresh).
 
 crew's server has no settings of its own in `crew config`: its state is in `~/.crew/voiceos/` and
-its dictation key in `~/.config/crew-voiceos/` (see [Chat and Voice OS](#chat-and-voice-os)); `crew server keys` shows
+its voice keys in `~/.config/crew-voiceos/` (see [Chat](#chat)); `crew server keys` shows
 which keys are set, and `crew server logs` reads its log.

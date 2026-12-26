@@ -4,7 +4,7 @@
     "set": false,
     "source": "",
     "path": "/Users/dev/.config/crew-voiceos/soniox.key",
-    "use": "dictation, and the Voice OS tab's hearing and speech (Soniox)"
+    "use": "dictation, and hearing and speaking in Chat (Soniox)"
   },
   {
     "name": "jev",
@@ -12,7 +12,7 @@
     "optional": true,
     "source": "file",
     "path": "/Users/dev/.config/crew-voiceos/jev.key",
-    "use": "the Voice OS tab: picks what your words do (Jev)"
+    "use": "Chat: picks what your words do (Jev)"
   },
   {
     "name": "anthropic",
@@ -20,6 +20,6 @@
     "optional": true,
     "source": "",
     "path": "/Users/dev/.config/crew-voiceos/anthropic.key",
-    "use": "the Voice OS tab: fills in names and answers, words its news (Claude API)"
+    "use": "Chat: fills in names and answers, words its news (Claude API)"
   }
 ]

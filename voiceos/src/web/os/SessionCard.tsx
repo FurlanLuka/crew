@@ -40,7 +40,7 @@ import { useLiveReport } from './use-live-report.js';
 
 // The sheets the page draws dispatch its Actions: a pane action when there is one (the same request
 // voice makes), the API directly for the rest.
-const usePaneDispatch = (): Dispatch => {
+const usePaneDispatch = (): Dispatch<Action> => {
 	const { act } = useOsActions();
 	const { run } = usePane();
 
@@ -193,7 +193,7 @@ const CrashLine = ({ crash }: { crash: string }) => {
 	);
 };
 
-const Dock = ({ session, dispatch }: { session: ApiSession; dispatch: Dispatch }) => {
+const Dock = ({ session, dispatch }: { session: ApiSession; dispatch: Dispatch<Action> }) => {
 	const [ask, ...moreAsks] = session.asks;
 	const [denial] = session.denials;
 

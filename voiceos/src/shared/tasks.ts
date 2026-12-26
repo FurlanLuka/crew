@@ -1,12 +1,12 @@
 // A workstream's tasks and the machine's tools, as crew keeps them (crew task ls --json, crew tool
-// ls --json; goldens task-ls.json and tool-ls.json). Voice OS never keeps its own copy of a task:
+// ls --json; goldens task-ls.json and tool-ls.json). The server never keeps its own copy of a task:
 // every change is a crew command, and the next listing is the truth. Browser-safe.
 import type { WorktreeInfo } from './protocol.js';
 import { MAIN_MACHINE, baseRef, joinRef, machineOf, splitRef, toTaskRef } from './machine-ref.js';
 
 export const TASK_STATUSES = ['not_started', 'working', 'waiting', 'needs_you', 'done'] as const;
 
-export type TaskStatus = (typeof TASK_STATUSES)[number];
+type TaskStatus = (typeof TASK_STATUSES)[number];
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
 	not_started: 'Not started',
@@ -38,7 +38,7 @@ export interface TaskInfo {
 	run?: { id: string; owner: number; started: string };
 	// Its first run starts from the main session's conversation, compacted (crew task add --fork-main).
 	fork_main?: boolean;
-	// The Voice OS process whose session of it is open: crew refuses a close meanwhile.
+	// The server process whose session of it is open: crew refuses a close meanwhile.
 	attached?: number;
 	from?: string;
 	about?: string;
@@ -98,7 +98,7 @@ export const isTaskClosed = (task: TaskInfo): boolean => Boolean(task.closed);
 // How long a closed task stays listed: long enough to read what it did.
 export const CLOSED_TASK_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
-// Which of crew's tasks Voice OS keeps: every open one, a closed one while recent, and one whose
+// Which of crew's tasks the server keeps: every open one, a closed one while recent, and one whose
 // report to another machine is still owed (the main delivers it from this list).
 export const keepListedTask = (task: TaskInfo, now: number): boolean =>
 	!task.closed ||

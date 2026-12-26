@@ -17,14 +17,14 @@ import (
 )
 
 // isolate points crew at a temp config dir and a test-only tmux session and
-// proxy, so Start and Stop never touch a real Voice OS or dev proxy.
+// proxy, so Start and Stop never touch a real server or dev proxy.
 func isolate(t *testing.T) string {
 	t.Helper()
 	if !crewExec.HasTmux() {
 		t.Skip("tmux not available")
 	}
 	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 not available for the fake Voice OS")
+		t.Skip("python3 not available for the fake crew's server")
 	}
 	tmp := t.TempDir()
 	prevConfig, prevSession, prevProxy, prevBin := config.ConfigDir, SessionName, dev.ProxySessionName, crewExec.CrewBinary
@@ -45,12 +45,12 @@ func isolate(t *testing.T) string {
 	return tmp
 }
 
-// fakeBinary is a stand-in Voice OS: it answers /healthz on $PORT, or exits
+// fakeBinary is a stand-in server: it answers /healthz on $PORT, or exits
 // at once when exitImmediately is set.
 func fakeBinary(t *testing.T, exitImmediately bool) {
 	t.Helper()
 	// Its own directory: a file named voiceos in the config dir would sit
-	// exactly where Voice OS keeps its state directory.
+	// exactly where the server keeps its state directory.
 	dir := t.TempDir()
 	serve := filepath.Join(dir, "serve")
 	os.MkdirAll(serve, 0o755)

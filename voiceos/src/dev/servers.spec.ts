@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import type { DevServer } from '../shared/protocol.js';
 import {
-	confirmServersDown,
 	buildFallbackFixPrompt,
 	parseCheckRows,
 	parseRouteRows,
 	toServerState,
-	decideStartReply,
 	toServers,
-	describeTransitions,
-	listFailingNames,
 	type CheckRow,
 } from './servers.js';
 
@@ -110,45 +106,6 @@ describe('toServerState', () => {
 	});
 });
 
-describe('describeTransitions', () => {
-	it('running → died is reported; repeated looks report nothing new', () => {
-		const before = [createServer('api', 'running'), createServer('web', 'running')];
-		const after = [createServer('api', 'died'), createServer('web', 'running')];
-		expect(describeTransitions(before, after)).toEqual(['api']);
-		expect(describeTransitions(after, after)).toEqual([]);
-	});
-
-	it('a server that left the list was stopped, not crashed; the first look reports nothing', () => {
-		expect(describeTransitions([createServer('api', 'running')], [])).toEqual([]);
-		expect(describeTransitions(undefined, [createServer('api', 'died')])).toEqual([]);
-	});
-});
-
-describe('decideStartReply', () => {
-	it('nothing running → stopped; all running → up; any failing → failing, named', () => {
-		expect(decideStartReply(undefined)).toEqual({ kind: 'stopped' });
-		expect(decideStartReply([createServer('api', 'running')])).toEqual({ kind: 'up' });
-		expect(decideStartReply([createServer('api', 'died'), createServer('web', 'running')])).toEqual(
-			{
-				kind: 'failing',
-				servers: ['api'],
-			},
-		);
-	});
-});
-
-describe('listFailingNames', () => {
-	it('died and not listening → named in order; running and starting → left out', () =>
-		expect(
-			listFailingNames([
-				createServer('api', 'died'),
-				createServer('web', 'not listening'),
-				createServer('db', 'running'),
-				createServer('jobs', 'starting'),
-			]),
-		).toEqual(['api', 'web']));
-});
-
 describe('buildFallbackFixPrompt', () => {
 	it('names the failing servers and the crew commands to fix them with', () => {
 		const prompt = buildFallbackFixPrompt({
@@ -161,70 +118,5 @@ describe('buildFallbackFixPrompt', () => {
 		expect(prompt).toContain('- api (port 51049): died — exit 1');
 		expect(prompt).not.toContain('web');
 		expect(prompt).toContain('crew dev logs signals/wrk1 <server>');
-	});
-});
-
-describe('confirmServersDown', () => {
-	const up = [createServer('api', 'running'), createServer('web', 'running')];
-	const apiDied = [createServer('api', 'died'), createServer('web', 'running')];
-	const apiSilent = [createServer('api', 'not listening'), createServer('web', 'running')];
-	const FIRST_LOOK_MS = 100_000;
-
-	it('first look that finds a server down → a suspect since now, nothing announced', () => {
-		expect(
-			confirmServersDown({ suspects: [], previous: up, next: apiDied, now: FIRST_LOOK_MS }),
-		).toEqual({
-			announce: [],
-			suspects: [{ name: 'api', since: FIRST_LOOK_MS }],
-		});
-	});
-	it('died, and still dead on the next look → announced once, no longer a suspect', () => {
-		expect(
-			confirmServersDown({
-				suspects: [{ name: 'api', since: FIRST_LOOK_MS }],
-				previous: apiDied,
-				next: apiDied,
-				now: FIRST_LOOK_MS + 10_000,
-			}),
-		).toEqual({ announce: ['api'], suspects: [] });
-	});
-	it('back up on the next look → dropped, nothing announced', () => {
-		expect(
-			confirmServersDown({
-				suspects: [{ name: 'api', since: FIRST_LOOK_MS }],
-				previous: apiDied,
-				next: up,
-				now: FIRST_LOOK_MS + 10_000,
-			}),
-		).toEqual({ announce: [], suspects: [] });
-	});
-	it('running but not listening (a slow boot) → quiet within the grace, announced once it has lasted a minute', () => {
-		// Carried from look to look, as the watcher does.
-		let suspects = confirmServersDown({
-			suspects: [],
-			previous: up,
-			next: apiSilent,
-			now: FIRST_LOOK_MS,
-		}).suspects;
-
-		for (const later of [10_000, 20_000, 50_000]) {
-			const look = confirmServersDown({
-				suspects,
-				previous: apiSilent,
-				next: apiSilent,
-				now: FIRST_LOOK_MS + later,
-			});
-			expect(look.announce).toEqual([]);
-			suspects = look.suspects;
-		}
-
-		expect(
-			confirmServersDown({
-				suspects,
-				previous: apiSilent,
-				next: apiSilent,
-				now: FIRST_LOOK_MS + 60_000,
-			}).announce,
-		).toEqual(['api']);
 	});
 });

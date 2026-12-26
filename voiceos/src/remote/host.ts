@@ -45,8 +45,8 @@ const QUERY_TIMEOUT_MS = 30_000;
 // A build from source has no release to update to: the way back to one version is a dev push.
 export const describeVersionRefusal = (here: string, main: string): string =>
 	here.startsWith('dev') || main.startsWith('dev')
-		? `This machine runs Voice OS ${here} and the main ${main}: run crew server dev push from the checkout you want on every machine, or crew update on each to go back to the release.`
-		: `This machine runs Voice OS ${here} and the main ${main}: run crew update on the older one, then crew server remote there.`;
+		? `This machine runs crew ${here} and the main ${main}: run crew server dev push from the checkout you want on every machine, or crew update on each to go back to the release.`
+		: `This machine runs crew ${here} and the main ${main}: run crew update on the older one, then crew server remote there.`;
 
 const DEV_ACTIONS = new Set(['status', 'check', 'start', 'stop', 'restart']);
 const DEV_FLAGS = new Set(['--json', '--wait']);
@@ -398,7 +398,7 @@ export class RemoteHost {
 			this.send(attachment, {
 				type: 'refused',
 				reason: 'held',
-				detail: 'Another Voice OS drives this machine.',
+				detail: 'Another crew server drives this machine.',
 			});
 			attachment.connection.close();
 

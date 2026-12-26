@@ -1,13 +1,13 @@
 ---
 name: voiceos-evals
-description: Running Voice OS's one prompt eval left, the narrator's (src/announce), which words the Voice OS tab's news — the exact commands, what it costs, and the spending rules. Use before running, adding to or reading any eval in voiceos/evals, or when a change to the announce module needs measuring.
+description: Running crew's server's one prompt eval, the narrator's (src/announce), which words Chat's news — the exact commands, what it costs, and the spending rules. Use before running, adding to or reading any eval in voiceos/evals, or when a change to the announce module needs measuring.
 ---
 
-# Voice OS evals
+# The server's evals
 
 The kernel, judge, route and voice-lines suites went with voice. What is left is the narrator's
 suite, run against the announce module (`src/announce/`): the narrator words each finished turn a
-session sends as news for the Voice OS tab, with Claude Haiku. Its prompt and model changed in the
+session sends as news for Chat, with Claude Haiku. Its prompt and model changed in the
 8.0 review round (Haiku instead of Sonnet, no "More on screen." or "Say options to hear them."
 tails), so the baseline predates them: re-run the suite and update the baseline when the developer
 asks, never before. It runs the real prompt against the real model, so **every run bills the

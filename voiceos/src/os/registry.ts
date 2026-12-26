@@ -47,7 +47,7 @@ interface SessionRegistryParams {
 	maxSessions?: number;
 }
 
-/** Every live session of the Voice OS tab, the socket each is talking to, and the timers that end them. */
+/** Every live session of Chat, the socket each is talking to, and the timers that end them. */
 export class SessionRegistry {
 	private readonly entries = new Map<string, Entry>();
 	private readonly create: (id: string) => LiveSession;

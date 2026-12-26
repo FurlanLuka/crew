@@ -1,7 +1,7 @@
 // Phone and tablet: a code made on request (its link holds a key, so it is on screen only once asked
 // for), how it is reached, and every device with a key. On a phone itself: only which ones there are.
 import { useState } from 'react';
-import { QrCode } from '../../components/YourPhone.js';
+import { QrCode } from '../../components/QrCode.js';
 import { useNow } from '../../use-now.js';
 import { useYourPhone, type YourPhone } from '../../use-your-phone.js';
 import {

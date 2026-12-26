@@ -1,25 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import type {
-	Machine,
-	MachineStatus,
-	PendingAsk,
-	Session,
-	State,
-	SubagentRun,
-} from '../shared/protocol.js';
-import { createInitialState, createSession } from '../state/reducer.js';
+import type { PendingAsk, Session, SubagentRun } from '../shared/protocol.js';
+import { createSession } from '../state/reducer.js';
 
 import {
-	describeRunStatus,
-	findRunFor,
-	isRunRunning,
 	splitRunReport,
-	readRefTitle,
-	describeMissingActive,
-	readLastLine,
 	describeSessionBadge,
 	describePeerCard,
-	describePeerRunStatus,
 	readInitials,
 	readSessionColor,
 	SESSION_COLORS,
@@ -113,114 +99,6 @@ describe('describeSessionBadge', () => {
 		).toBe(false));
 });
 
-// Inactive, and labelled by crew: what a tile shows when nothing else decides it.
-const lastLineOf = (session: Session): string => readLastLine(session, session.label, false);
-
-describe('readLastLine', () => {
-	it('an approval last → what was allowed, not "you:"', () =>
-		expect(
-			lastLineOf(
-				createTestSession({
-					stream: [
-						{
-							id: 'u',
-							at: 1,
-							kind: 'user',
-							text: 'The user allows this once: retry "run git push" now.',
-							isApproval: true,
-						},
-					],
-				}),
-			),
-		).toBe('allowed once: run git push'));
-
-	it('streaming draft wins', () =>
-		expect(lastLineOf(createTestSession({ draft: 'Typing…' }))).toBe('Typing…'));
-
-	it('a draft shows its spoken line first, never the tag, closed or still streaming', () => {
-		expect(lastLineOf(createTestSession({ draft: '<spoken>Tests pass.</spoken>\nAll 40' }))).toBe(
-			'Tests pass.\nAll 40',
-		);
-		expect(
-			lastLineOf(
-				createTestSession({
-					draft: '<spoken>Tests pa',
-					stream: [{ id: 't', at: 1, kind: 'text', text: 'Earlier reply.' }],
-				}),
-			),
-		).toBe('Tests pa');
-	});
-	it('a Markdown reply → its words, without the signs', () =>
-		expect(
-			lastLineOf(
-				createTestSession({
-					stream: [{ id: 't', at: 1, kind: 'text', text: '## Done\n**Tests pass.**' }],
-				}),
-			),
-		).toBe('Done\nTests pass.'));
-	it('never started → activate hint names the session', () =>
-		expect(lastLineOf(createTestSession())).toContain('activate store/main'));
-});
-
-const createTestMachine = (status: MachineStatus): Machine => ({
-	id: 'vm1',
-	host: 'vm1',
-	name: 'Build box',
-	status,
-	detail: null,
-	since: 1,
-});
-
-const createActiveState = (patch: Partial<State> = {}): State => ({
-	...createInitialState(),
-	machines: { vm1: createTestMachine('connected') },
-	sessions: {
-		'store/main': createTestSession({ status: 'running' }),
-		'store/wrk1': createTestSession({ ref: 'store/wrk1', label: 'store/wrk1' }),
-		'vm1:api/main': createTestSession({ ref: 'vm1:api/main', label: 'api/main' }),
-	},
-	order: ['store/main', 'store/wrk1', 'vm1:api/main'],
-	active: ['vm1:api/main', 'store/main'],
-	...patch,
-});
-
-describe('describeMissingActive', () => {
-	it('its machine out of reach → "<label> · <machine> out of reach"', () =>
-		expect(
-			describeMissingActive(
-				createActiveState({ machines: { vm1: createTestMachine('unreachable') } }),
-				'vm1:api/wrk2',
-			),
-		).toBe('api/wrk2 · Build box out of reach'));
-	it('its machine connected, the session gone → "· gone" with the machine', () =>
-		expect(describeMissingActive(createActiveState(), 'vm1:api/wrk2')).toBe(
-			'Build box · api/wrk2 · gone',
-		));
-	it('a local active ref gone → "<label> · gone"', () =>
-		expect(describeMissingActive(createActiveState(), 'store/wrk9')).toBe('store/wrk9 · gone'));
-	it('a named active ref gone → its name, not the crew ref', () =>
-		expect(
-			describeMissingActive(createActiveState({ names: { 'store/wrk9': 'ghost' } }), 'store/wrk9'),
-		).toBe('ghost · gone'));
-});
-
-describe('named sessions', () => {
-	const named = createActiveState({ names: { 'vm1:api/main': 'voice os dev' } });
-
-	it('a named session → the crew ref on hover; an unnamed one → none', () => {
-		expect(readRefTitle(named, 'vm1:api/main')).toBe('vm1:api/main');
-		expect(readRefTitle(named, 'store/main')).toBeUndefined();
-	});
-	it('an active session stopped (a crash, its machine away) → only "Not running."', () =>
-		expect(readLastLine(createTestSession({ status: 'stopped' }), 'voice os dev', true)).toBe(
-			'Not running.',
-		));
-	it('a stopped named session → its last line says to activate it by its name', () =>
-		expect(readLastLine(createTestSession({ status: 'stopped' }), 'voice os dev', false)).toBe(
-			'Not running: activate voice os dev to start it.',
-		));
-});
-
 describe('classifyDiffLine', () => {
 	it('classifies hunk header, add, delete, context', () =>
 		expect(['@@ -1 +1 @@', '+a', '-b', ' c'].map(classifyDiffLine)).toEqual([
@@ -244,41 +122,6 @@ describe('sub-agent transcripts', () => {
 			{ id: 'c', at: 3, kind: 'text', text: 'Found it.' },
 		],
 	} as const satisfies SubagentRun;
-	const session = { subagentRuns: [run], subagents: [] };
-
-	it("a row finds its sub-agent's transcript by its call; no id, or one no longer kept → none", () => {
-		expect(findRunFor(session, 'toolu_1')).toBe(run);
-		expect(findRunFor(session, undefined)).toBeNull();
-		expect(findRunFor(session, 'toolu_gone')).toBeNull();
-	});
-
-	it('running → how long; ended → done, and its last words are its report', () => {
-		expect(describeRunStatus(run, true, 80_000)).toBe('running · 1m');
-		expect(describeRunStatus(run, false, 80_000)).toBe('done');
-		expect(splitRunReport(run, true)).toEqual({ lines: run.items, report: null });
-		expect(splitRunReport(run, false)).toEqual({
-			lines: run.items.slice(0, 2),
-			report: 'Found it.',
-		});
-		expect(isRunRunning(session, run)).toBe(false);
-		expect(
-			isRunRunning(
-				{
-					subagents: [
-						{
-							taskId: 't1',
-							agentType: null,
-							description: 'd',
-							startedAt: 0,
-							step: null,
-							isBackground: false,
-						},
-					],
-				},
-				run,
-			),
-		).toBe(true);
-	});
 
 	it('ended on a call or a result (killed, failed) → no report, every line shown', () => {
 		const cut = {
@@ -327,27 +170,6 @@ describe('sessions asking sessions', () => {
 			pill: { label: 'Copying' },
 			isWaiting: true,
 		});
-	});
-
-	const run = (patch: Record<string, unknown>) =>
-		({
-			requestId: 'r',
-			kind: 'ask',
-			fromRef: 'a',
-			fromLabel: 'a',
-			text: 'q',
-			status: 'answered',
-			startedAt: 0,
-			settledAt: 0,
-			step: null,
-			items: [],
-			answer: null,
-			...patch,
-		}) as Parameters<typeof describePeerRunStatus>[0];
-
-	it("a row's words: a secret's are its own", () => {
-		expect(describePeerRunStatus(run({ status: 'asking' }))).toBe('looking');
-		expect(describePeerRunStatus(run({ kind: 'secret', status: 'answered' }))).toBe('copied');
 	});
 
 	it('initials: a workspace of words → their first letters; one word → its first two', () => {

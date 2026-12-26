@@ -17,13 +17,13 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 )
 
-// cmdServer is crew's server — Voice OS and the Set up page in one process:
+// cmdServer is crew's server — Chat and Set up in one process:
 // crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev].
 // Bare `crew server` is its status; bare `crew` is the start with the
 // browser (cmdBare).
 func cmdServer() { serverDispatch(os.Args[2:], "status") }
 
-// cmdVoiceAlias keeps `crew voice …` working forever: Voice OS itself calls
+// cmdVoiceAlias keeps `crew voice …` working forever: the server itself calls
 // crew back that way (voice machines, voice _attach, voice logs --local …)
 // and an older main drives a newer remote with it. Bare `crew voice` still
 // starts it, as it always did. The note is for a person only — a machine
@@ -114,7 +114,7 @@ func serverDispatch(args []string, bare string) {
 }
 
 // cmdBare is crew with no command: its server started when needed and the
-// page opened — Set up and Voice OS both live there. It never blocks: no
+// page opened — Set up and Chat both live there. It never blocks: no
 // key prompt (keys are set on the page), and claude is not required here
 // (the page says when a session cannot start without it). Only tmux is.
 func cmdBare(args []string) {
@@ -210,7 +210,7 @@ func hasFlag(args []string, flag string) bool {
 
 func voiceStart(open bool) {
 	refuseIfRemote()
-	// A Voice OS already answering only needs its links again: nothing to check,
+	// A crew server already answering only needs its links again: nothing to check,
 	// even from a shell whose PATH lacks claude.
 	if !voice.Inspect().Healthy {
 		requireVoiceDeps()
@@ -227,8 +227,8 @@ func voiceStart(open bool) {
 }
 
 // voiceRestart runs the stop and the start in a crew of its own: a Claude
-// session Voice OS runs dies when Voice OS stops, so a restart asked for from
-// one (the usual case) would die before it started Voice OS again. The helper
+// session the server runs dies when the server stops, so a restart asked for from
+// one (the usual case) would die before it started the server again. The helper
 // is detached (its own session), outlives this process, and is waited for when
 // this one survives.
 func voiceRestart(open bool) {
@@ -244,7 +244,7 @@ func voiceRestart(open bool) {
 	cmd := restartCommand(bin)
 	debug.Log("voice", "%s voice _restart (detached)", bin)
 	if err := cmd.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: Voice OS did not restart (%v) — crew debug --tail=20 says why\n", err)
+		fmt.Fprintf(os.Stderr, "Error: crew's server did not restart (%v) — crew debug --tail=20 says why\n", err)
 		os.Exit(1)
 	}
 	st := voice.Inspect()
@@ -330,7 +330,7 @@ func voicePrint(st voice.Status) {
 	}
 }
 
-// installVoiceIfMissing is the first run: the Voice OS of this crew's own
+// installVoiceIfMissing is the first run: the server of this crew's own
 // release, so the two always match. A dev crew has no release to take it from.
 func installVoiceIfMissing() { installVoiceOr("") }
 
@@ -338,11 +338,11 @@ func installVoiceIfMissing() { installVoiceOr("") }
 // bare crew names the commands that work without the page.
 func installVoiceOr(hint string) {
 	downloaded, err := voice.EnsureInstalled(Version, func() {
-		fmt.Fprintf(human, "Downloading Voice OS v%s for %s/%s (25–40 MB)…\n", Version, runtime.GOOS, runtime.GOARCH)
+		fmt.Fprintf(human, "Downloading crew's server v%s for %s/%s (25–40 MB)…\n", Version, runtime.GOOS, runtime.GOARCH)
 	})
 	switch {
 	case errors.Is(err, voice.ErrDevBuild):
-		fmt.Fprintf(os.Stderr, "Error: Voice OS is not installed at %s, and %v — build it with: cd voiceos && bun run install-dev\n", voice.Binary(), err)
+		fmt.Fprintf(os.Stderr, "Error: crew's server is not installed at %s, and %v — build it with: cd voiceos && bun run install-dev\n", voice.Binary(), err)
 		printHint(hint)
 		os.Exit(1)
 	case err != nil:
@@ -350,7 +350,7 @@ func installVoiceOr(hint string) {
 		printHint(hint)
 		os.Exit(1)
 	case downloaded:
-		fmt.Fprintf(human, "Installed Voice OS at %s.\n", voice.Binary())
+		fmt.Fprintf(human, "Installed crew's server at %s.\n", voice.Binary())
 	}
 }
 
@@ -360,26 +360,26 @@ func printHint(hint string) {
 	}
 }
 
-// refreshVoice keeps an installed Voice OS on the crew version now in place,
+// refreshVoice keeps an installed server on the crew version now in place,
 // whether crew just updated or already was current. It never restarts a
 // running one: that would end every Claude session in it.
 func refreshVoice(version string) {
 	updated, err := voice.Refresh(version)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "! Voice OS was not updated: %v\n", err)
+		fmt.Fprintf(os.Stderr, "! crew's server was not updated: %v\n", err)
 		return
 	}
 	if !updated {
 		return
 	}
 	if voice.Inspect().Running {
-		fmt.Fprintf(human, "Voice OS updated to v%s — crew server restart to use it.\n", version)
+		fmt.Fprintf(human, "crew's server updated to v%s — crew server restart to use it.\n", version)
 		return
 	}
-	fmt.Fprintf(human, "Voice OS updated to v%s.\n", version)
+	fmt.Fprintf(human, "crew's server updated to v%s.\n", version)
 }
 
-// requireVoiceDeps stops before any download or key prompt when Voice OS could
+// requireVoiceDeps stops before any download or key prompt when the server could
 // not run anyway, naming each missing piece with its fix.
 func requireVoiceDeps() {
 	failUnmet("crew's server needs a few things first:", voice.UnmetRequirements(), "")

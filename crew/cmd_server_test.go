@@ -16,7 +16,7 @@ import (
 
 var updateGolden = flag.Bool("update-golden", false, "rewrite voiceos/testdata from crew's own JSON shapes")
 
-// Voice OS parses `crew ls worktrees --json` and `crew show <ref> --json`.
+// The server parses `crew ls worktrees --json` and `crew show <ref> --json`.
 // These goldens are the contract: crew writes them here, the TypeScript
 // adapter spec parses the same files, so a renamed field fails one side.
 func checkGolden(t *testing.T, name string, v any) {
@@ -69,8 +69,8 @@ func TestRestartCommand_RunsDetached(t *testing.T) {
 	if got := strings.Join(cmd.Args, " "); got != "/usr/local/bin/crew voice _restart" {
 		t.Fatalf("args: %q", got)
 	}
-	// Its own session: stopping Voice OS kills the session a restart is usually
-	// asked from, and the helper must outlive it to start Voice OS again.
+	// Its own session: stopping the server kills the session a restart is usually
+	// asked from, and the helper must outlive it to start the server again.
 	if cmd.SysProcAttr == nil || !cmd.SysProcAttr.Setsid {
 		t.Fatal("the restart helper is not detached")
 	}
@@ -248,7 +248,7 @@ func TestParseDiscordSendArgs(t *testing.T) {
 	}
 }
 
-// The relay's argv and stage ids, as Voice OS's allowlist checks them: one shared fixture.
+// The relay's argv and stage ids, as the server's allowlist checks them: one shared fixture.
 func TestDiscordSendSharedFixture(t *testing.T) {
 	data, err := os.ReadFile("../voiceos/test/fixtures/shared/discord-send.json")
 	if err != nil {

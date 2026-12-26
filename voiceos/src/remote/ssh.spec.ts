@@ -143,7 +143,7 @@ describe('a refusal over a real process', () => {
 		const refused = JSON.stringify({
 			type: 'refused',
 			reason: 'held',
-			detail: 'Another Voice OS drives this machine.',
+			detail: 'Another crew server drives this machine.',
 		});
 
 		process.env.VOICEOS_REMOTE_EXEC = `printf '%s\\n' '${refused}'; exit 0`;
@@ -172,7 +172,7 @@ describe('a refusal over a real process', () => {
 			});
 			await until(() => store.state.machines.vm1?.status === 'error', 'refused');
 
-			expect(store.state.machines.vm1?.detail).toBe('Another Voice OS drives this machine.');
+			expect(store.state.machines.vm1?.detail).toBe('Another crew server drives this machine.');
 		} finally {
 			links.stopAll();
 

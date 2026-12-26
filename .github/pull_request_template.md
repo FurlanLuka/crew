@@ -1,10 +1,10 @@
 ## What and why
 
-<!-- One feature or fix. What changes for someone using crew or Voice OS? -->
+<!-- One feature or fix. What changes for someone using crew or its page? -->
 
 ## How it was verified
 
-<!-- Commands you ran and what you saw: tests, a live run against a throwaway HOME, targeted evals if the router changed. -->
+<!-- Commands you ran and what you saw: tests, a live run against a throwaway HOME, targeted evals if the narrator changed. -->
 
 - [ ] Tests added or updated beside the code they cover
 - [ ] New or changed commands are in `help.go`, `skills/crew/SKILL.md`, and the regenerated `docs/commands.md`

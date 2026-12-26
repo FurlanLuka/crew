@@ -179,9 +179,9 @@ describe('diffStates', () => {
 	it('a group made or renamed → groups changed; a reply streaming in → no groups event', () => {
 		const start = after(idleSession(), [{ type: 'activate', ref: 'store/wrk1' }]);
 		const grouped = after(start, [
-			{ type: 'create_group', refs: [REF, 'store/wrk1'], name: 'work', color: 'blue' },
+			{ type: 'create_group', refs: [REF, 'store/wrk1'], name: 'work' },
 		]);
-		const renamed = after(grouped, [{ type: 'update_group', id: 'g1', name: 'personal' }]);
+		const renamed = after(grouped, [{ type: 'rename_group', id: 'g1', name: 'personal' }]);
 		const streaming = after(grouped, [{ type: 'text_delta', ref: REF, text: 'Hi' }]);
 
 		expect(diffStates(start, grouped)).toContainEqual({ type: 'groups_changed' });

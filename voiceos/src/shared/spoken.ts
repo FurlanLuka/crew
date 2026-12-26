@@ -13,11 +13,6 @@ export const NUMBER_WORDS = [
 	'ten',
 ] as const;
 
-export const toSpokenPart = (part: string): string => {
-	// "wrk1" → "work 1": how speech-to-text's context terms say a name.
-	return part.replace(/^wrk(\d+)$/, 'work $1').replace(/-/g, ' ');
-};
-
 // The bracketed voice cues an older orientation let sessions write ("That fixed it. [relieved]").
 export const ALLOWED_TAGS = [
 	'laughs',

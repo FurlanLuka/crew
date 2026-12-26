@@ -1,8 +1,8 @@
-// The page's halves from location.pathname: Home (/), Chat (/voice…), Set up (/setup…) and the
-// Voice OS tab (/os…). matchRoute and buildPath are pure; useRoute is the pushState glue.
+// The page's halves from location.pathname: Home (/), Chat (/chat…) and Set up (/setup…). matchRoute
+// and buildPath are pure; useRoute is the pushState glue.
 import { useCallback, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
-import type { View } from '../shared/protocol.js';
+import { isPhonePath } from './phone.js';
 import { type Screen, matchScreen, screenPath } from './os/nav.js';
 
 export type BoardTab = 'repos' | 'workstreams';
@@ -27,19 +27,12 @@ export type SetupPage =
 	| { page: 'import' }
 	| { page: 'export' };
 
-export type ChatRoute =
-	| { kind: 'active' }
-	| { kind: 'session'; ref: string }
-	| { kind: 'activate'; machine?: string }
-	| { kind: 'settings' };
-
 // machine: the machine Set up configures; LOCAL_MACHINE for this Mac.
 export type Route =
 	| { half: 'home' }
-	| { half: 'chat'; view: ChatRoute }
-	| { half: 'setup'; machine: string; page: SetupPage }
-	// screen: what its big card shows; null: whatever it opens on.
-	| { half: 'os'; screen: Screen | null };
+	// screen: what Chat's big card shows; null: whatever it opens on.
+	| { half: 'chat'; screen: Screen | null }
+	| { half: 'setup'; machine: string; page: SetupPage };
 
 export const HOME_ROUTE: Route = { half: 'home' };
 // Workstreams are where the work is: the board opens on them.
@@ -59,24 +52,6 @@ const encode = (segment: string): string =>
 
 // A ref keeps its slash as a path separator: each side is encoded on its own.
 const encodeRef = (ref: string): string => ref.split('/').map(encode).join('/');
-
-const matchChat = (parts: string[]): ChatRoute => {
-	const [kind, ...rest] = parts;
-
-	if (kind === 'session' && rest.length > 0) {
-		return { kind: 'session', ref: rest.join('/') };
-	}
-
-	if (kind === 'activate') {
-		return rest[0] ? { kind: 'activate', machine: rest[0] } : { kind: 'activate' };
-	}
-
-	if (kind === 'settings') {
-		return { kind: 'settings' };
-	}
-
-	return { kind: 'active' };
-};
 
 const toNewWorkstream = (project: string | undefined): SetupPage =>
 	project ? { page: 'workstream-new', project } : { page: 'workstream-new' };
@@ -150,22 +125,21 @@ const matchSetup = (parts: string[]): SetupPage => {
 	}
 };
 
+// Chat's addresses before it was one page: /voice was an earlier page's, /os this one's.
+const CHAT_HALVES = new Set(['chat', 'voice', 'os']);
+
 // search: location.search, which carries the machine Set up is on (?on=vm1).
 export const matchRoute = (pathname: string, search = ''): Route => {
 	const parts = pathname.split('/').filter(Boolean).map(decode);
 	const [first, ...rest] = parts;
 
-	if (first === 'voice') {
-		return { half: 'chat', view: matchChat(rest) };
-	}
-
-	// A phone's link (/phone/<key>) is Voice OS, sized for its screen; its key is not a screen.
+	// A phone's link (/phone/<key>) is Chat, sized for its screen; its key is not a screen.
 	if (first === 'phone') {
-		return { half: 'os', screen: null };
+		return { half: 'chat', screen: null };
 	}
 
-	if (first === 'os') {
-		return { half: 'os', screen: matchScreen(rest) };
+	if (first && CHAT_HALVES.has(first)) {
+		return { half: 'chat', screen: matchScreen(rest) };
 	}
 
 	if (first === 'setup') {
@@ -209,26 +183,11 @@ const setupPath = (page: SetupPage): string => {
 	}
 };
 
-const chatPath = (view: ChatRoute): string => {
-	switch (view.kind) {
-		case 'active':
-			return '/voice';
-		case 'session':
-			return `/voice/session/${encodeRef(view.ref)}`;
-		case 'activate':
-			return view.machine ? `/voice/activate/${encode(view.machine)}` : '/voice/activate';
-		case 'settings':
-			return '/voice/settings';
-	}
-};
-
 export const buildPath = (route: Route): string => {
 	switch (route.half) {
 		case 'home':
 			return '/';
 		case 'chat':
-			return chatPath(route.view);
-		case 'os':
 			return screenPath(route.screen);
 		case 'setup': {
 			const path = setupPath(route.page);
@@ -240,34 +199,20 @@ export const buildPath = (route: Route): string => {
 	}
 };
 
-// A Chat address and the server's view name the same screens; a session's `from` (how it was
-// opened) is not part of its address.
-export const toView = (route: ChatRoute): View =>
-	route.kind === 'session'
-		? { kind: 'session', ref: route.ref }
-		: route.kind === 'activate' && route.machine
-			? { kind: 'activate', machine: route.machine }
-			: { kind: route.kind };
-
-export const toChatRoute = (view: View): ChatRoute =>
-	view.kind === 'session'
-		? { kind: 'session', ref: view.ref }
-		: view.kind === 'activate' && view.machine
-			? { kind: 'activate', machine: view.machine }
-			: { kind: view.kind };
-
-// The same screen, whichever way it was opened: its address. A ChatRoute is a View without `from`.
-export const viewKey = (view: View): string => chatPath(toChatRoute(view));
-
 export type Navigate = (route: Route, options?: { replace?: boolean }) => void;
 
-// The route the address names; an old address (a pre-8.0 Set up page) is replaced by the new one in
-// place, so a bookmark keeps working and the bar shows the words the page uses.
+// The route the address names; an old address (/voice, /os, a pre-8.0 Set up page) is replaced by the
+// new one in place, so a bookmark keeps working and the bar shows the words the page uses. Never a
+// phone's link: it is the saved app's start address, key and all.
 const readLocation = (): Route => {
 	const route = matchRoute(location.pathname, location.search);
 	const path = buildPath(route);
 
-	if (route.half === 'setup' && path !== `${location.pathname}${location.search}`) {
+	if (
+		route.half !== 'home' &&
+		!isPhonePath(location.pathname) &&
+		path !== `${location.pathname}${location.search}`
+	) {
 		history.replaceState(null, '', path);
 	}
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import type { ApiAsk } from '../../api/schema.js';
 import {
 	describeRefusal,
 	fixServerRequest,

@@ -3,10 +3,8 @@ import type { State } from './protocol.js';
 import { createFixtureState } from '../../test/support/state.js';
 import {
 	canRun,
-	countMachineRefs,
 	isActive,
 	listActiveInOrder,
-	listActiveMissing,
 	listActiveRefs,
 	listOpenAsks,
 	listVoiceRefsOn,
@@ -86,14 +84,6 @@ describe('listActiveInOrder', () => {
 	});
 });
 
-describe('listActiveMissing', () => {
-	it('active refs crew does not have now → in the set order', () => {
-		const state = withActive(['vm2:store/main', 'store-front/main', 'gone/main']);
-
-		expect(listActiveMissing(state)).toEqual(['vm2:store/main', 'gone/main']);
-	});
-});
-
 describe('listOpenAsks', () => {
 	it("a setup session's asks are answered in Set up, never heard", () => {
 		const ask = (ref: string) => ({ id: `ask-${ref}`, ref, kind: 'permission', at: 1 });
@@ -104,16 +94,4 @@ describe('listOpenAsks', () => {
 
 		expect(listOpenAsks(state).map((heard) => heard.ref)).toEqual(['store-front/main']);
 	});
-});
-
-describe('countMachineRefs', () => {
-	it('a machine → its worktrees, how many are active, its plain sessions; never the setup session', () =>
-		expect(countMachineRefs(withActive(['vm1:store/main', 'vm1:chat/3fa9c1']), 'vm1')).toEqual({
-			worktrees: 1,
-			active: 2,
-			plain: 1,
-		}));
-
-	it('a machine with nothing → all zero', () =>
-		expect(countMachineRefs(withActive([]), 'gpu')).toEqual({ worktrees: 0, active: 0, plain: 0 }));
 });

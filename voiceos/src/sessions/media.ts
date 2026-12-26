@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 
-// Images a session shows the developer. Every one is copied into Voice OS's own media folder,
+// Images a session shows the developer. Every one is copied into the server's own media folder,
 // named by its content, and the page loads it from there through /media: the browser never gets
 // a path on this machine, a file cannot change between the check and the send, and a name that
 // never changes can be cached for good.
@@ -29,7 +29,7 @@ const BARE_IMAGE_PATTERN =
 	/(?:^|[\s(`'"])((?:~|\.{1,2})?\/?(?:[\w@.-]+\/)+[\w@-][\w@.-]*\.(?:png|jpe?g|gif|webp))(?=$|[\s)`'",;:!?]|\.(?:\s|$))/gi;
 // A stored media file: its content hash and the image's extension, nothing else.
 const MEDIA_NAME_PATTERN = /^[0-9a-f]{32}\.(?:png|jpg|gif|webp)$/;
-// A write that never got renamed in (Voice OS died between the two).
+// A write that never got renamed in (the server died between the two).
 const PARTIAL_NAME_PATTERN = /^[0-9a-f]{32}\.(?:png|jpg|gif|webp)\.\d+\.tmp$/;
 const PARTIAL_KEPT_MS = 60 * 60 * 1000;
 

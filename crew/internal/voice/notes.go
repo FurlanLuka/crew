@@ -14,7 +14,7 @@ import (
 // (voiceos/src/shared/notes.ts GENERAL_NOTES).
 const GeneralNotes = "(general)"
 
-// jsSpace is JavaScript's \s: Go's \s is ASCII only, and the key must match Voice OS's.
+// jsSpace is JavaScript's \s: Go's \s is ASCII only, and the key must match the server's.
 const jsSpace = `\s\x{0B}\p{Zs}\x{FEFF}\x{2028}\x{2029}`
 
 var (

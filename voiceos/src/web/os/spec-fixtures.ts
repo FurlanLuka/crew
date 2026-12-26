@@ -1,4 +1,4 @@
-// The chat API's shapes as the Voice OS tab's specs build them.
+// The chat API's shapes as Chat's specs build them.
 import type {
 	ApiAsk,
 	ApiMachine,

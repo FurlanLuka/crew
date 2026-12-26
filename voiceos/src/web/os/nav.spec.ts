@@ -6,10 +6,10 @@ const session = (ref: string): Screen => ({ kind: 'session', ref });
 
 describe('the address', () => {
 	it.each<[Screen | null, string]>([
-		[null, '/os'],
-		[TASKS, '/os/tasks'],
-		[{ kind: 'list', list: 'sessions' }, '/os/sessions'],
-		[session('vm1:store-front/main#2'), '/os/session/vm1%3Astore-front/main%232'],
+		[null, '/chat'],
+		[TASKS, '/chat/tasks'],
+		[{ kind: 'list', list: 'sessions' }, '/chat/sessions'],
+		[session('vm1:store-front/main#2'), '/chat/session/vm1%3Astore-front/main%232'],
 	])('%j ↔ %s', (screen, path) => {
 		expect(screenPath(screen)).toBe(path);
 		expect(

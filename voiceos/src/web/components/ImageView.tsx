@@ -2,7 +2,7 @@
 // saved to a home screen has no tabs and no back button, so a page holding only the image was a
 // dead end there.
 import { type ReactNode, useState } from 'react';
-import { CloseIcon } from './phone/phone-icons.js';
+import { CloseIcon } from './icons.js';
 
 interface ImageDialogProps {
 	src: string;

@@ -5,7 +5,7 @@ import { chooseVoice } from './auto-voice.js';
 import { useOsActions } from './os-context.js';
 
 const LABELS = {
-	off: 'Talk to Voice OS',
+	off: 'Talk to crew',
 	connecting: 'Voice is connecting…',
 	on: 'Voice on: listening. Turn it off',
 	error: 'Voice could not start: try again',

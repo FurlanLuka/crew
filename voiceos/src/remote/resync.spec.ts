@@ -180,7 +180,7 @@ describe('planResync', () => {
 		expect(inputs).toEqual([expect.objectContaining({ type: 'session_notice', ref: REMOTE })]);
 	});
 
-	it('running here, gone there (its Voice OS restarted) → exited, words kept', () => {
+	it('running here, gone there (its server restarted) → exited, words kept', () => {
 		const working = mainWith([{ type: 'session_started', ref: REMOTE }]);
 		const { inputs } = planResync(working, 'vm1', snapshot());
 
@@ -281,7 +281,7 @@ describe('planResync keeps to its machine', () => {
 		expect(inputs).toEqual([]);
 	});
 
-	it("Voice OS's own held ask on a remote session → kept: it lives on the main", () => {
+	it("the server's own held ask on a remote session → kept: it lives on the main", () => {
 		const held = run(
 			[
 				{ type: 'session_started', ref: REMOTE },

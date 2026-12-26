@@ -12,7 +12,7 @@ export const SaySettings = () => {
 		<>
 			{!canTalk && (
 				<div className="os-item">
-					<p>Talking to Voice OS needs its voice keys.</p>
+					<p>Talking to crew needs its voice keys.</p>
 					<div className="os-btns">
 						<button type="button" className="btn sm" onClick={() => roots.run(ROOT_VOICE_KEYS)}>
 							Add the voice keys

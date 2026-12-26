@@ -1,6 +1,5 @@
-// Pairing a phone and serving this Mac on Tailscale: what both settings pages (Chat's and Voice OS's)
-// do with crew's phone commands. The code's link holds a key: it lives here, on the page, and nowhere
-// else.
+// Pairing a phone and serving this Mac on Tailscale: what Settings does with
+// crew's phone commands. The code's link holds a key: it lives here, on the page, and nowhere else.
 import { useState } from 'react';
 import { noteCrewChange, useCrewChange } from './crew-changes.js';
 import type { SetupCommand } from '../crew/commands.js';

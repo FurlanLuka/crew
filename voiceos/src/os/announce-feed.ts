@@ -1,4 +1,4 @@
-// What a session said becomes news for the Voice OS tab: each finished turn goes through the
+// What a session said becomes news for Chat: each finished turn goes through the
 // announcer (src/announce), and a line it would say goes to the tab the developer looked at last,
 // with the session or task to open.
 import type { Announce, Announcement } from '../announce/announce.js';
@@ -34,7 +34,7 @@ interface ReadTurnNewsParams {
 	// The state before this input: the turn's end clears what it answered.
 	before: State;
 	state: State;
-	// This Voice OS start's own mark, so an id read again after a restart (the store's seq starts
+	// This crew server start's own mark, so an id read again after a restart (the store's seq starts
 	// over) is new news.
 	boot: string;
 }

@@ -1,11 +1,10 @@
-// The machine's setup session in Set up's card, drawn with Voice OS's own session pieces: the stream
+// The machine's setup session in Set up's card, drawn with Chat's own session pieces: the stream
 // (with a green "✓ recorded" under every crew command that recorded something), then at the card's
 // foot its sub-agents, what it asks (options, your own words, ✕), the words queued while it works and
 // a plain composer with an "@" menu of this machine's workstreams and repos. Beside it, the
-// workstream it is on (focus.ts): its servers live while Claude works on them. Typed to only here:
-// Chat's box never reaches it.
+// workstream it is on (focus.ts): its servers live while Claude works on them. Typed to only here.
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import type { Action, StreamItem } from '../../shared/protocol.js';
+import type { PageAction, StreamItem } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
 import { AttachButton, AttachmentChips } from '../components/AttachmentChips.js';
 import { ATTACHED_ONLY_TEXT, useAttachments } from '../use-attachments.js';
@@ -62,7 +61,7 @@ export const SetupChat = ({ ctx, draft, onDraftUsed, askedFocus }: SetupChatProp
 		worktrees: refs,
 		projects: (projects.data ?? []).map((project) => project.name),
 	});
-	const dispatch = (action: Action) => ctx.send({ type: 'action', action });
+	const dispatch = (action: PageAction) => ctx.send({ type: 'action', action });
 	const attachments = useAttachments({
 		sessionRef: session ? ref : null,
 		waiting: session ? (ctx.state.attachments[ref] ?? []) : [],

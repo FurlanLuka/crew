@@ -103,7 +103,7 @@ export const toChatInfo = (row: ChatRow): WorktreeInfo => {
 	};
 };
 
-// crew ls workstreams --json, the part Voice OS reads: where a workstream's folder is and whether it
+// crew ls workstreams --json, the part the server reads: where a workstream's folder is and whether it
 // has repos.
 export interface WorkstreamRow {
 	ref: string;
@@ -362,7 +362,7 @@ export class CrewAdapter {
 	}
 
 	async fetchOrientation(ref: string): Promise<string> {
-		// A plain session gets no crew orientation; Voice OS's own context is added to every session.
+		// A plain session gets no crew orientation; the server's own context is added to every session.
 		if (isChatRef(ref)) {
 			return '';
 		}

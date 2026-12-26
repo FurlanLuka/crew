@@ -15,7 +15,6 @@
 			"!coverage",
 			"!.claude",
 			"!evals/results",
-			"!evals/audio",
 			"!testdata",
 			"!design",
 			"!bun.lock",

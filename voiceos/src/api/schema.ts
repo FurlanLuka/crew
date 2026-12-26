@@ -1,4 +1,4 @@
-// The chat API's wire shapes (/api/v1): what a front end other than the page (the Voice OS tab) loads
+// The chat API's wire shapes (/api/v1): what a front end other than the page (Chat) loads
 // piece by piece, what it sends, and the change events it hears. Domain data only, never screen
 // state: which session is on screen is the client's own. Browser-safe (zod only), so the client
 // imports these same schemas.
@@ -15,12 +15,7 @@ import {
 	toolNameSchema,
 } from '../shared/fields.js';
 import { MAX_GROUP_NAME_LENGTH } from '../shared/groups.js';
-import {
-	GROUP_COLORS,
-	MAX_TEXT_CHARS,
-	MODEL_ID_PATTERN,
-	SESSION_MODES,
-} from '../shared/protocol.js';
+import { MAX_TEXT_CHARS, MODEL_ID_PATTERN, SESSION_MODES } from '../shared/protocol.js';
 import { TASK_STATUSES } from '../shared/tasks.js';
 
 export const API_PREFIX = '/api/v1';
@@ -76,7 +71,7 @@ export const apiErrorSchema = z.object({
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
-// Every action answers this once Voice OS has taken it: what it does next arrives as events.
+// Every action answers this once the server has taken it: what it does next arrives as events.
 // queued: words waiting in the session's queue, until its machine is back or its start sends them.
 export const acceptedSchema = z.object({ ok: z.literal(true), queued: z.literal(true).optional() });
 
@@ -84,7 +79,7 @@ export type Accepted = z.infer<typeof acceptedSchema>;
 
 // --- Reads ---
 
-// What the Voice OS tab can do here: the voice keys not set, by name, never a key itself
+// What Chat can do here: the voice keys not set, by name, never a key itself
 // (shared/voice-keys.ts says what each allows).
 // canSimulate: the page may send words without a microphone (VOICEOS_DEBUG_SPEECH=1: tests, demos).
 export const osConfigSchema = z.object({
@@ -216,14 +211,14 @@ export const askSchema = z.discriminatedUnion('kind', [
 		answers: z.record(z.string(), z.string()),
 	}),
 	z.object({ ...askBase, kind: z.literal('plan'), plan: z.string() }),
-	// Voice OS's own: a /clear or /compact held until a yes.
+	// The server's own: a /clear or /compact held until a yes.
 	z.object({
 		...askBase,
 		kind: z.literal('command'),
 		command: z.enum(['clear', 'compact']),
 		text: z.string(),
 	}),
-	// Voice OS's own: words that would change a working session's course, held until a yes.
+	// The server's own: words that would change a working session's course, held until a yes.
 	z.object({ ...askBase, kind: z.literal('redirect'), text: z.string() }),
 	// Another session's request for a secret this one holds (`to`).
 	z.object({
@@ -253,7 +248,7 @@ export const queuedSchema = z.object({
 	text: z.string(),
 	at: z.number(),
 	attachments: z.array(attachmentSchema).optional(),
-	// Voice OS's own words (a hand-over, a blocked call's retry), not the developer's.
+	// The server's own words (a hand-over, a blocked call's retry), not the developer's.
 	info: z.string().optional(),
 	isRetry: z.literal(true).optional(),
 });
@@ -440,7 +435,7 @@ export type ApiDevServer = z.infer<typeof devServerSchema>;
 
 export const devServersSchema = z.object({
 	workstream: z.string(),
-	// A start, stop or restart Voice OS is still watching.
+	// A start, stop or restart the server is still watching.
 	isStarting: z.boolean(),
 	servers: z.array(devServerSchema),
 });
@@ -473,20 +468,19 @@ export const toolSchema = z.object({
 
 export type ApiTool = z.infer<typeof toolSchema>;
 
-// A group as Chat's top bar keeps it: its members are active sessions, in the developer's order. size
+// A group of active sessions, its members in the developer's order. size
 // counts the ones on a machine out of reach too, which members leaves out.
 export const groupSchema = z.object({
 	id: z.string(),
 	name: z.string(),
-	color: z.enum(GROUP_COLORS),
 	members: z.array(z.string()),
 	size: z.number().int().positive(),
 });
 
 export type ApiGroup = z.infer<typeof groupSchema>;
 
-// groups: in the bar's order (where each one's first member sits). active: every active session in
-// that order, grouped or not, so a list can follow the bar.
+// groups: ordered by where each one's first member sits. active: every active session in the
+// developer's order, grouped or not.
 export const groupListSchema = z.object({
 	groups: z.array(groupSchema),
 	active: z.array(z.string()),
@@ -574,12 +568,9 @@ const groupNameSchema = z.string().max(MAX_GROUP_NAME_LENGTH).refine(isOneLine, 
 
 export const groupCreateBodySchema = z.object({
 	name: groupNameSchema,
-	color: z.enum(GROUP_COLORS).optional(),
 	refs: z.tuple([refSchema, refSchema]),
 });
-export const groupUpdateBodySchema = z
-	.object({ name: groupNameSchema.optional(), color: z.enum(GROUP_COLORS).optional() })
-	.refine((body) => body.name !== undefined || body.color !== undefined, 'a name or a color');
+export const groupUpdateBodySchema = z.object({ name: groupNameSchema });
 export const groupMemberBodySchema = z.object({ ref: refSchema });
 
 // ref: the session the note is about, when one is on screen.
@@ -661,7 +652,7 @@ export const apiEventSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('server_changed'), workstream: z.string() }),
 	z.object({ type: z.literal('tool_changed'), id: z.string() }),
 	z.object({ type: z.literal('machine_changed'), id: z.string() }),
-	// A group made, renamed, recoloured or gone, a member in or out, or the active order moved.
+	// A group made, renamed or gone, a member in or out, or the active order moved.
 	z.object({ type: z.literal('groups_changed') }),
 	// The usage or the notice (GET /status).
 	z.object({ type: z.literal('status_changed') }),

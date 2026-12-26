@@ -1,4 +1,4 @@
-// Sessions managed from the Voice OS tab: a row's details beside the list, renamed, grouped, stopped;
+// Sessions managed from Chat: a row's details beside the list, renamed, grouped, stopped;
 // a group's card; and one started, on a machine picked first.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { Page } from 'playwright';
@@ -36,7 +36,7 @@ const shoot = async (page: Page, name: string) => {
 };
 
 const openSessions = async (viewport?: { width: number; height: number }) => {
-	const tab = await openQuiet('/os/sessions', viewport);
+	const tab = await openQuiet('/chat/sessions', viewport);
 
 	await waitForTitle(tab.page, 'Sessions');
 
@@ -297,7 +297,7 @@ describe('starting a session', () => {
 	});
 
 	it('the session already in the big card activated again → it opens once, not over and over', async () => {
-		const { context, page } = await openQuiet(`/os/session/${CREW}`);
+		const { context, page } = await openQuiet(`/chat/session/${CREW}`);
 
 		await waitForTitle(page, CREW);
 		await sayTo(page, 'start a session');
@@ -316,7 +316,7 @@ describe('starting a session', () => {
 	});
 
 	it('asked for in words from a session → its card beside it, which stays', async () => {
-		const { context, page } = await openQuiet(`/os/session/${API}`);
+		const { context, page } = await openQuiet(`/chat/session/${API}`);
 
 		await waitForTitle(page, API);
 		await sayTo(page, 'start a session');

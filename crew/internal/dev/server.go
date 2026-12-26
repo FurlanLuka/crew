@@ -329,7 +329,7 @@ func StopAll(slug Slug) {
 	StopProxy()
 }
 
-// IsServerSession: the session runs crew's server (the page and Voice OS),
+// IsServerSession: the session runs crew's server (the page and the server),
 // its remote daemon or a dev push — never something a dev stop or crew
 // kill takes down, since the page is usually what asked. crew-dev-os is the
 // server's name before the rename, still running until its next restart.

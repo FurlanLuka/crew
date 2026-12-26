@@ -32,7 +32,7 @@ import {
 	planGroupCreate,
 	planGroupJoin,
 	planGroupLeave,
-	planGroupUpdate,
+	planGroupRename,
 	planUngroup,
 } from './group-acts.js';
 import {
@@ -94,7 +94,7 @@ import {
 } from './schema.js';
 
 const log = createLogger('api');
-// The Voice OS tab's spoken turns: crew server logs --cat=os-turn.
+// Chat's spoken turns: crew server logs --cat=os-turn.
 const turnLog = createLogger('os-turn');
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
@@ -146,7 +146,7 @@ interface CreateChatApiOptions {
 	isStillAuthorized: (caller: StreamCaller) => boolean;
 	// Dev logs; without it they answer 503.
 	runCrew?: RunSetupCommand;
-	// The Voice OS tab's sessions; without them its routes answer 503.
+	// Chat's sessions; without them its routes answer 503.
 	os?: OsRoutes;
 	flushMs?: number;
 	heartbeatMs?: number;
@@ -158,7 +158,7 @@ export type OsRoutes = Pick<Os, 'readConfig' | 'openSession' | 'hasSession'>;
 
 const OPEN_REFUSALS: Record<OpenRefusal, { code: ApiErrorCode; message: string }> = {
 	RATE_LIMITED: { code: 'RATE_LIMITED', message: 'Too many new sessions; try again in a moment.' },
-	FULL: { code: 'UNAVAILABLE', message: 'Too many Voice OS tabs are open.' },
+	FULL: { code: 'UNAVAILABLE', message: 'Too many Chat tabs are open.' },
 };
 
 interface ChatApi {
@@ -234,7 +234,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 
 	const requireOs = (): OsRoutes => {
 		if (!options.os) {
-			throw new ApiFailure('UNAVAILABLE', 'the Voice OS tab is not available here');
+			throw new ApiFailure('UNAVAILABLE', 'Chat is not available here');
 		}
 
 		return options.os;
@@ -324,7 +324,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			run: async ({ request, params }) => {
 				const body = await readBody(request, groupUpdateBodySchema);
 
-				return apply(planGroupUpdate(store.state, params[0] ?? '', body));
+				return apply(planGroupRename(store.state, params[0] ?? '', body.name));
 			},
 		},
 		{

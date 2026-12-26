@@ -1,4 +1,4 @@
-// The Voice OS tab's server side, put together: its sessions, the AI providers they ask (each key
+// Chat's server side, put together: its sessions, the AI providers they ask (each key
 // read per call, so one set while crew runs is used from the next), and the news they are sent.
 import type { Keys } from '../config.js';
 import { KEY_NAMES } from '../config.js';

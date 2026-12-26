@@ -12,22 +12,22 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/debug"
 )
 
-// Voice OS reads its API keys from files, never from the shell: an exported
+// The server reads its API keys from files, never from the shell: an exported
 // ANTHROPIC_API_KEY would switch every Claude Code session to per-token billing.
-// KeyNames are the keys Voice OS uses today: the ones listed, asked for and
+// KeyNames are the keys the server uses today: the ones listed, asked for and
 // reported missing.
 var KeyNames = []string{"soniox"}
 
 // OptionalKeyNames are taken by crew server keys set but never asked for or
-// reported missing: only talking to the Voice OS tab takes them, beside
+// reported missing: only talking to Chat takes them, beside
 // Soniox's; without them it is clicked and typed to.
 var OptionalKeyNames = []string{JevKey, "anthropic"}
 
-// JevKey picks what a request in the Voice OS tab does.
+// JevKey picks what a request in Chat does.
 const JevKey = "jev"
 
-// listedKeyNames are the keys crew server keys lists: every key Voice OS reads,
-// so Settings → Keys can say whether each is set.
+// listedKeyNames are the keys crew server keys lists: every key the server reads,
+// so Settings → Voice can say whether each is set.
 func listedKeyNames() []string {
 	return SettableKeyNames()
 }
@@ -37,16 +37,16 @@ func SettableKeyNames() []string {
 	return append(append([]string{}, KeyNames...), OptionalKeyNames...)
 }
 
-// keyEnv is what Voice OS also accepts in its own environment, per key. Voice OS reads the Anthropic
+// keyEnv is what the server also accepts in its own environment, per key. The server reads the Anthropic
 // key from its file alone, so it has no entry.
 var keyEnv = map[string][]string{
 	"soniox": {"SONIOX_API_KEY"},
 }
 
 var keyUse = map[string]string{
-	"anthropic": "the Voice OS tab: fills in names and answers, words its news (Claude API)",
-	"soniox":    "dictation, and the Voice OS tab's hearing and speech (Soniox)",
-	JevKey:      "the Voice OS tab: picks what your words do (Jev)",
+	"anthropic": "Chat: fills in names and answers, words its news (Claude API)",
+	"soniox":    "dictation, and hearing and speaking in Chat (Soniox)",
+	JevKey:      "Chat: picks what your words do (Jev)",
 }
 
 // ErrKeyRejected is the service saying no: the key is wrong, not the network.
@@ -63,7 +63,7 @@ type KeyStatus struct {
 	Use    string `json:"use"`
 }
 
-// KeysDir matches Voice OS's own lookup (src/config.ts).
+// KeysDir matches the server's own lookup (src/config.ts).
 func KeysDir() string {
 	if dir := os.Getenv("VOICEOS_KEYS_DIR"); dir != "" {
 		return dir
@@ -129,7 +129,7 @@ func isRequired(name string) bool {
 	return false
 }
 
-// MissingKeys names the keys Voice OS would start without.
+// MissingKeys names the keys the server would start without.
 func MissingKeys() []string {
 	var missing []string
 	for _, st := range InspectKeys() {

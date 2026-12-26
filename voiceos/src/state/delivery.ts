@@ -9,7 +9,6 @@ import type {
 } from '../shared/protocol.js';
 import type { ReducerResult } from './reducer.js';
 import { sendNow, startWorker, updateSession, withoutEffects } from './helpers.js';
-import { joinAttachments } from './attachments.js';
 
 export const joinNotes = (
 	carried: string | undefined,
@@ -37,10 +36,10 @@ export const buildSituationNote = (servers: DevServer[]): string => {
 		.map((server) => `${server.name} ${server.state}${server.detail ? ` (${server.detail})` : ''}`)
 		.join('; ');
 
-	return `(Voice OS, not the developer — context for the message below: dev servers down: ${down}.)`;
+	return `(crew, not the developer — context for the message below: dev servers down: ${down}.)`;
 };
 
-/** A session's first message since it started carries what only Voice OS knows: its servers down. */
+/** A session's first message since it started carries what only the server knows: its servers down. */
 export const buildSessionNote = (state: State, session: Session): string | undefined => {
 	const isFirstMessage =
 		session.status === 'stopped' || (session.isFresh && session.queue.length === 0);
@@ -64,7 +63,7 @@ interface FoldIntoTurnParams {
 	note: string | undefined;
 	attachments: Attachment[] | undefined;
 	stamped: Stamped;
-	// Voice OS's own information keeps its label.
+	// The server's own information keeps its label.
 	info?: string;
 }
 
@@ -98,7 +97,7 @@ export interface DeliverSendParams {
 	stamped: Stamped;
 	// A stopped session is started for it; false only queues it (a question set aside earlier).
 	shouldStart?: boolean;
-	// Voice OS's own information (a task's hand-over, a secret's path), labelled with where it is
+	// The server's own information (a task's hand-over, a secret's path), labelled with where it is
 	// from: never the developer's words.
 	info?: string;
 }
@@ -144,7 +143,7 @@ export const deliverSend = ({
 	};
 	const queued = updateSession(state, ref, (current) => ({
 		...current,
-		// Voice OS's own information answers nothing the developer was asked.
+		// The server's own information answers nothing the developer was asked.
 		needsUser: info ? current.needsUser : null,
 		queue: [...current.queue, queuedMessage],
 	}));
@@ -161,7 +160,7 @@ interface ReplaceRunningParams {
 	note: string | undefined;
 	attachments: Attachment[] | undefined;
 	stamped: Stamped;
-	// Voice OS's own information moved to the front keeps its label.
+	// The server's own information moved to the front keeps its label.
 	info?: string;
 }
 
@@ -206,7 +205,7 @@ export const replaceRunning = ({
 	return {
 		state: updateSession(state, ref, (current) => ({
 			...current,
-			// Voice OS's own information answers nothing the developer was asked.
+			// The server's own information answers nothing the developer was asked.
 			needsUser: info ? current.needsUser : null,
 			queue: [message, ...current.queue],
 		})),
@@ -291,48 +290,4 @@ export const promoteQueued = ({
 	}));
 
 	return sendFirst({ state: rest, ref, message, stamped });
-};
-
-// Voice OS's retries and its own information are not the developer's: never merged into theirs,
-// promoted with theirs or taken back as theirs.
-export const isDevelopersMessage = (message: QueuedMessage): boolean =>
-	!message.isRetry && !message.info;
-
-interface PromoteAllQueuedParams {
-	state: State;
-	ref: string;
-	stamped: Stamped;
-}
-
-export const promoteAllQueued = ({
-	state,
-	ref,
-	stamped,
-}: PromoteAllQueuedParams): ReducerResult => {
-	// Send all now: the developer's queued messages become one, in the order they were said, so
-	// Claude reads the request once. A retry Voice OS queued keeps its place: it was never theirs.
-	const waiting = state.sessions[ref]?.queue.filter(isDevelopersMessage) ?? [];
-	const [first] = waiting;
-
-	if (!first) {
-		return withoutEffects(state);
-	}
-
-	const note = waiting.map((message) => message.note).reduce(joinNotes, undefined);
-	const attachments = waiting
-		.map((message) => message.attachments)
-		.reduce(joinAttachments, undefined);
-	const merged: QueuedMessage = {
-		id: first.id,
-		text: waiting.map((message) => message.text).join('\n\n'),
-		at: first.at,
-		...(note ? { note } : {}),
-		...(attachments ? { attachments } : {}),
-	};
-	const rest = updateSession(state, ref, (current) => ({
-		...current,
-		queue: current.queue.filter((message) => !isDevelopersMessage(message)),
-	}));
-
-	return sendFirst({ state: rest, ref, message: merged, stamped });
 };

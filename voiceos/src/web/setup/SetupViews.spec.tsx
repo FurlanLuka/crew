@@ -21,7 +21,7 @@ const createCtx = (state: State = createInitialState()): SetupContext => ({
 	askClaude: noop,
 	tellClaude: noop,
 	send: noop,
-	openVoice: noop,
+	openChat: noop,
 });
 
 const withSetup = (patch: Partial<State> = {}): State => ({
@@ -95,7 +95,7 @@ describe('FirstRun', () => {
 		renderToStaticMarkup(
 			<FirstRun
 				resume={resume}
-				openVoice={noop}
+				openChat={noop}
 				askClaude={noop}
 				goSetup={noop}
 				goImport={noop}

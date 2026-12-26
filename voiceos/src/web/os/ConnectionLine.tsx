@@ -2,14 +2,13 @@
 // session slow to open, reconnecting, taken over by another tab, newer than this page, refused or
 // ended. Each with what can be done about it.
 import { useSessionClient, type useWorkspace } from './workspace/use-workspace.js';
-import { CHAT_PATH } from './nav.js';
 import { useOsActions } from './os-context.js';
 import { useStreamStatus } from './use-os.js';
 
 const CONNECTION_WORDS = {
-	reconnecting: 'Reconnecting to Voice OS…',
-	replaced: 'Voice OS is open in another tab or device.',
-	outdated: 'Voice OS was updated: reload the page.',
+	reconnecting: 'Reconnecting to crew…',
+	replaced: 'Chat is open in another tab or device.',
+	outdated: 'crew was updated: reload the page.',
 } as const;
 
 const ReloadButton = () => (
@@ -40,7 +39,7 @@ export const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLinePro
 		);
 	}
 
-	// The tab's session is not there yet: the tab waits for it, Chat does not need it.
+	// The tab's session is not there yet: the tab waits for it.
 	if ((connection === 'connecting' && isSlow) || connection === 'reconnecting') {
 		return (
 			<div
@@ -48,13 +47,7 @@ export const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLinePro
 				role={connection === 'reconnecting' ? 'status' : 'alert'}
 			>
 				<span className={`dot ${connection === 'reconnecting' ? 'running' : 'needs'}`} />{' '}
-				{connection === 'reconnecting'
-					? CONNECTION_WORDS.reconnecting
-					: "Voice OS hasn't opened yet."}{' '}
-				Chat works without it.
-				<button type="button" className="btn sm" onClick={() => location.assign(CHAT_PATH)}>
-					Open Chat
-				</button>
+				{connection === 'reconnecting' ? CONNECTION_WORDS.reconnecting : "Chat hasn't opened yet."}{' '}
 				<button type="button" className="btn sm" onClick={() => void workspace.reset()}>
 					Try again
 				</button>
@@ -84,7 +77,7 @@ export const ConnectionLine = ({ connection, notice, isSlow }: ConnectionLinePro
 		return (
 			<div className="os-conn crit" role="alert">
 				<span className="dot needs" />{' '}
-				{connection === 'refused' ? "Voice OS can't open: " : 'Voice OS was closed: '}
+				{connection === 'refused' ? "Chat can't open: " : 'Chat was closed: '}
 				{notice}
 				<button type="button" className="btn sm" onClick={() => void workspace.reset()}>
 					Try again

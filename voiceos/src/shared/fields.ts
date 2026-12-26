@@ -30,8 +30,6 @@ export const toolNameSchema = taskTitleSchema.refine(
 
 export const taskBodySchema = z.string().min(1).max(TASK_LIMITS.body);
 
-export const toolIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
-
 // An empty name clears it.
 export const sessionNameSchema = z.string().max(MAX_NAME_LENGTH).refine(isOneLine, 'one line');
 
@@ -41,5 +39,3 @@ export const serverNameSchema = z
 	.min(1)
 	.max(200)
 	.refine((value) => isOneLine(value) && !value.startsWith('-'), 'a server name');
-
-export const serverNamesSchema = z.array(serverNameSchema).min(1).max(20);

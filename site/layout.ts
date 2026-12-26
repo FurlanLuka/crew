@@ -30,7 +30,7 @@ function nav(section: Section, bar: boolean): string {
   ).join('\n');
 
   return `<nav class="site-nav wrap${bar ? ' bar' : ''}" aria-label="Site">
-<a class="brand" href="/">Crew <i></i> Voice OS</a>
+<a class="brand" href="/">Crew</a>
 <span class="grow"></span>
 ${links}
 <a class="navlink" href="${REPO_URL}">GitHub</a>

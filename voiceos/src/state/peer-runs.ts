@@ -64,7 +64,7 @@ export const settlePeerRun = (
 	at: number,
 ): State => patchPeerRun(state, ref, requestId, { ...patch, step: null, settledAt: at });
 
-export const findPeerRun = (session: Session | undefined, requestId: string): PeerRun | undefined =>
+const findPeerRun = (session: Session | undefined, requestId: string): PeerRun | undefined =>
 	session?.peerRuns.find((run) => run.requestId === requestId);
 
 type ForkItem = Extract<Input, { type: 'session_fork_item' }>;

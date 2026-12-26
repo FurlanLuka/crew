@@ -3,7 +3,7 @@
 // recorded.ts.
 import { countOf } from '../count.js';
 import type { SetupPage } from '../router.js';
-import type { CrewCheckStatus, CrewIssue, CrewMember, CrewProject, CrewWorktree } from './types.js';
+import type { CrewCheckStatus, CrewIssue, CrewProject, CrewWorktree } from './types.js';
 
 // crew check project <p> keeps its target as check/<p>: a worktree only crew makes.
 const CHECK_PREFIX = 'check/';
@@ -100,16 +100,6 @@ export const readCheck = (
 // "Check again" only once there was a check: a project never checked is checked, not re-checked.
 export const describeCheckAction = (state: CheckView['state']): string =>
 	state === 'none' ? 'Check' : 'Check again';
-
-// Whether a worktree has anything to start: a project with no dev servers (a library, infra) has
-// nothing to say in the session's Dev servers panel.
-export const hasDevServers = (members: CrewMember[], projects: CrewProject[]): boolean => {
-	const names = new Set(members.map((member) => member.name));
-
-	return projects.some(
-		(project) => names.has(project.name) && Boolean(project.dev_servers?.length),
-	);
-};
 
 // A list in one table cell: the first few, then "+N" for the rest ("web :3000 · api :4000 +2"). The
 // cell's title carries the whole list.

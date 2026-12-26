@@ -85,7 +85,7 @@ func TestInspectKeys_FileThenEnvThenMissing(t *testing.T) {
 	}
 }
 
-// The Voice OS tab's own keys are listed as optional, so Settings can say whether each
+// Chat's own keys are listed as optional, so Settings can say whether each
 // is set, but never asked for or reported missing.
 func TestKeys_AnthropicIsListedButNeverMissing(t *testing.T) {
 	isolateKeys(t)
@@ -112,7 +112,7 @@ func TestKeys_AnthropicIsListedButNeverMissing(t *testing.T) {
 	if err := SaveKey("anthropic", "sk-test"); err != nil {
 		t.Errorf("save anthropic: %v", err)
 	}
-	// Voice OS reads anthropic.key alone: an env name here would promise what nothing reads.
+	// The server reads anthropic.key alone: an env name here would promise what nothing reads.
 	if names, ok := keyEnv["anthropic"]; ok {
 		t.Errorf("anthropic has env names %v", names)
 	}
@@ -229,7 +229,7 @@ func TestCheckKey_SonioxBearer(t *testing.T) {
 	}
 }
 
-// The Voice OS tab's keys are listed and settable, never asked for: a first
+// Chat's keys are listed and settable, never asked for: a first
 // start without them is not missing anything.
 func TestKeys_TheTabsKeysAreListedButNeverMissing(t *testing.T) {
 	isolateKeys(t)

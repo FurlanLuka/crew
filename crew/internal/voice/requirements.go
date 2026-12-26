@@ -8,7 +8,7 @@ import (
 	crewExec "github.com/FurlanLuka/crew/crew/internal/exec"
 )
 
-// Requirement is something Voice OS cannot run without, and how to get it.
+// Requirement is something the server cannot run without, and how to get it.
 type Requirement struct {
 	Name    string `json:"name"`
 	Why     string `json:"why"`
@@ -23,24 +23,24 @@ func UnmetRequirements() []Requirement {
 	if !crewExec.HasTmux() {
 		unmet = append(unmet, Requirement{
 			Name:    "tmux",
-			Why:     "Voice OS runs in a tmux session crew keeps alive",
+			Why:     "crew's server runs in a tmux session crew keeps alive",
 			Install: crewExec.TmuxInstallHint(),
 		})
 	}
 	if ClaudeBin() == "" {
 		unmet = append(unmet, Requirement{
 			Name:    "claude",
-			Why:     "every session Voice OS runs is Claude Code, on your own login",
+			Why:     "every session crew's server runs is Claude Code, on your own login",
 			Install: crewExec.ClaudeInstallHint() + " (or set VOICEOS_CLAUDE_BIN)",
 		})
 	}
 	return unmet
 }
 
-// ClaudeBin is the claude Voice OS will run, resolved here in the caller's
+// ClaudeBin is the claude the server will run, resolved here in the caller's
 // environment and handed to it: the tmux server's PATH is not the caller's.
 // Empty when there is none; an override that does not exist is none too,
-// since Voice OS never falls back from it to PATH.
+// since the server never falls back from it to PATH.
 func ClaudeBin() string {
 	if bin := os.Getenv("VOICEOS_CLAUDE_BIN"); bin != "" {
 		if _, err := os.Stat(bin); err != nil {

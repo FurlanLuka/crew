@@ -4,7 +4,6 @@
 // page attaches to an inactive session too, and its held words go when it is activated.
 // Pure: every tab replays the same inputs to the same chips.
 import { MAX_ATTACHMENTS, type Attachment, type Input, type State } from '../shared/protocol.js';
-import { machineOf } from '../shared/machine-ref.js';
 import { withoutEffects } from './helpers.js';
 import type { ReducerResult } from './reducer.js';
 
@@ -26,15 +25,6 @@ const mergeAttachments = (first: Attachment[], second: Attachment[]): Attachment
 			(attachment, index, all) => all.findIndex((other) => other.id === attachment.id) === index,
 		)
 		.slice(0, MAX_ATTACHMENTS);
-
-export const joinAttachments = (
-	first: Attachment[] | undefined,
-	second: Attachment[] | undefined,
-): Attachment[] | undefined => {
-	const joined = mergeAttachments(first ?? [], second ?? []);
-
-	return joined.length > 0 ? joined : undefined;
-};
 
 export const reduceAttachment = (state: State, input: AttachmentInput): ReducerResult => {
 	if (!state.sessions[input.ref]) {
@@ -75,14 +65,6 @@ export const giveBack = (
 	attachments?.length && state.sessions[ref]
 		? withWaiting(state, ref, mergeAttachments(attachments, listWaiting(state, ref)))
 		: state;
-
-// A machine removed: its sessions' files go with them.
-export const dropMachineAttachments = (state: State, machine: string): State => ({
-	...state,
-	attachments: Object.fromEntries(
-		Object.entries(state.attachments).filter(([ref]) => machineOf(ref) !== machine),
-	),
-});
 
 // "Sent to checkout with 2 files."
 export const describeCarried = (attachments: Attachment[] | undefined): string =>

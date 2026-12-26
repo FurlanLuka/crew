@@ -31,7 +31,7 @@ type LogRead struct {
 func (r LogRead) RotatedOut(start time.Time) string {
 	switch {
 	case r.Files == 0:
-		return "no Voice OS log on this machine"
+		return "no crew's server log on this machine"
 	// With a slot still free nothing was ever dropped: the log simply starts there.
 	case r.Files == r.Slots && r.KeptFrom != "" && start.UTC().Format(isoMillis) < r.KeptFrom:
 		return fmt.Sprintf("the log before %s has rotated out; showing what is kept", r.KeptFrom)
@@ -95,7 +95,7 @@ func ReadLog(files []string, f LogFilter, n int, machine string) (LogRead, error
 
 // scanLog goes forward through one file and returns the time of its first
 // line. A malformed line is skipped, and so is a last line with no newline:
-// Voice OS may be halfway through writing it.
+// The server may be halfway through writing it.
 func scanLog(file *os.File, m lineMatcher, keep func(LogLine)) (string, error) {
 	reader := bufio.NewReaderSize(file, 1<<20)
 	first := ""
@@ -119,7 +119,7 @@ func scanLog(file *os.File, m lineMatcher, keep func(LogLine)) (string, error) {
 	}
 }
 
-// LocalLogs is this machine's Voice OS logs, the main's and the remote
+// LocalLogs is this machine's server logs, the main's and the remote
 // daemon's (a machine may have been both), labelled machine.
 func LocalLogs(f LogFilter, n int, machine string) ([]LogLine, error) {
 	var groups [][]LogLine

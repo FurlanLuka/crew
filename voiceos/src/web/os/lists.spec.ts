@@ -80,6 +80,19 @@ describe('groupSessions', () => {
 		expect(rows.find((row) => row.id === 'store-front/main')?.isOffline).toBeUndefined();
 	});
 
+	it('a session in Skip says so on its row; the others say nothing of their mode', () => {
+		const rows = groupSessions({
+			...params,
+			sessions: SESSIONS.map((each) =>
+				each.ref === 'store-api/main' ? { ...each, mode: 'skip' as const } : each,
+			),
+		}).groups.flatMap((group) => group.rows);
+
+		expect(
+			rows.filter((row) => row.sub.includes('skips permissions')).map((row) => row.id),
+		).toEqual(['store-api/main']);
+	});
+
 	it('all → the inactive ones after, by machine as before, offering Activate', () => {
 		const listing = groupSessions(params, { all: true });
 
@@ -117,7 +130,7 @@ describe('groupSessions', () => {
 	it('a group whose members are none of the sessions listed → left out', () => {
 		const listing = groupSessions({
 			...params,
-			groups: [{ id: 'g9', name: 'gone', color: 'teal', members: ['x/main'], size: 1 }],
+			groups: [{ id: 'g9', name: 'gone', members: ['x/main'], size: 1 }],
 		});
 
 		expect(listing.named).toEqual([]);
@@ -128,7 +141,7 @@ describe('findGroupNamed', () => {
 	it('by id, by name, by a part of it; nothing said → none', () => {
 		const groups = [
 			{ id: 'g1', name: 'Work', color: 'blue' as const, members: [], size: 1 },
-			{ id: 'g2', name: 'side projects', color: 'teal' as const, members: [], size: 1 },
+			{ id: 'g2', name: 'side projects' as const, members: [], size: 1 },
 		];
 
 		expect(findGroupNamed(groups, 'g2')?.name).toBe('side projects');

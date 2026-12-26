@@ -23,7 +23,7 @@ import (
 )
 
 // crew restore puts a backup back: crew's records as they were, the crew and
-// Voice OS binaries it was taken with, and nothing of what was made since —
+// The server binaries it was taken with, and nothing of what was made since —
 // the checkouts of workstreams and repos added after it go to the trash.
 // Branches stay (commits are never lost to a restore); the ones tasks made
 // are listed. It runs detached in tmux, like a dev push, because it stops
@@ -365,7 +365,7 @@ func runRestore(id, version string) restoreStatus {
 	return st
 }
 
-// reinstallBinaries puts back the crew and Voice OS of version: the backup's
+// reinstallBinaries puts back that version's crew and server binaries: the backup's
 // own copies when it kept them, else that release downloaded (restoreVersion
 // has made sure it is one).
 func reinstallBinaries(id string, m backup.Manifest, version string) (installed []string, err error) {
@@ -392,7 +392,7 @@ func reinstallBinaries(id string, m backup.Manifest, version string) (installed 
 }
 
 // binaryTarget is where a backed-up binary goes back to: crew's own
-// executable, and Voice OS's install path.
+// executable, and the server's install path.
 func binaryTarget(name string) string {
 	switch name {
 	case filepath.Base(voice.Binary()):
@@ -467,7 +467,7 @@ func formatRestorePlan(p restorePlan) string {
 	case len(p.Binaries) > 0:
 		fmt.Fprintf(&b, "  binaries reinstalled: %s\n", strings.Join(p.Binaries, ", "))
 	default:
-		fmt.Fprintf(&b, "  binaries: crew and Voice OS %s downloaded and reinstalled\n", p.Version)
+		fmt.Fprintf(&b, "  binaries: crew and crew's server %s downloaded and reinstalled\n", p.Version)
 	}
 	if p.Scratch > 0 {
 		fmt.Fprintf(&b, "  task scratch copies to the trash: %d\n", p.Scratch)

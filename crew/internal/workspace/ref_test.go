@@ -281,8 +281,8 @@ func TestDevProjects_CarriesBindings(t *testing.T) {
 
 func TestValidateNameReservesTheVoiceSlug(t *testing.T) {
 	err := ValidateName("workspace", VoiceSlug)
-	if err == nil || !strings.Contains(err.Error(), "Voice OS") {
-		t.Fatalf("ValidateName(workspace, %q) = %v, want the Voice OS reason", VoiceSlug, err)
+	if err == nil || !strings.Contains(err.Error(), "crew's server") {
+		t.Fatalf("ValidateName(workspace, %q) = %v, want the server reason", VoiceSlug, err)
 	}
 	if err := ValidateName("worktree", VoiceSlug); err != nil {
 		t.Errorf("a worktree may be called %q (its slug is <ws>--os): %v", VoiceSlug, err)

@@ -33,7 +33,7 @@ export const groupByProject = (rows: CrewWorkstream[]): ProjectGroup[] =>
 		return groups;
 	}, []);
 
-// crew's chat project holds the plain sessions, which Voice OS lists as sessions: never a project of
+// crew's chat project holds the plain sessions, which the server lists as sessions: never a project of
 // the board, its counts or the new-workstream picker (crew reserves the name).
 export const listProjectWorkstreams = (rows: CrewWorkstream[]): CrewWorkstream[] =>
 	rows.filter((row) => row.project !== CHAT_WORKSPACE);
@@ -125,7 +125,7 @@ export const toProblemRows = (
 export const listWorkstreamsOf = (rows: CrewWorkstream[], repo: string): string[] =>
 	rows.filter((row) => row.repos.some((member) => member.name === repo)).map((row) => row.ref);
 
-// The board's lead: what this machine holds and what needs the developer, counted as Voice OS's Home
+// The board's lead: what this machine holds and what needs the developer, counted as Home
 // counts it (plain sessions apart; the repos the workstreams use).
 export const describeBoardLead = (listed: CrewWorkstream[], needs: number): string => {
 	const rows = listProjectWorkstreams(listed);

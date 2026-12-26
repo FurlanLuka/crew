@@ -1,19 +1,10 @@
 import type { CrewAdapter } from '../crew/adapter.js';
-import { isActive } from '../shared/active.js';
 import type { DevServer } from '../shared/protocol.js';
 import type { Effect } from '../state/reducer.js';
 import type { Store } from '../state/store.js';
 import { createLogger } from '../log.js';
 import { machineOf } from '../shared/machine-ref.js';
-import {
-	confirmServersDown,
-	buildFallbackFixPrompt,
-	decideStartReply,
-	toServers,
-	listFailingNames,
-	type RouteRow,
-	type Suspect,
-} from './servers.js';
+import { buildFallbackFixPrompt, toServers, type RouteRow } from './servers.js';
 
 const log = createLogger('dev');
 const FIX_PROMPT_TIMEOUT_MS = 20_000;
@@ -26,24 +17,18 @@ export type DevCrew = Pick<
 export interface DevWatchOptions {
 	store: Store;
 	crew: DevCrew;
-	now?: () => number;
 	fixPromptTimeoutMs?: number;
 	// One watch per machine: which refs are its own (default: this Mac's), and whether that machine
-	// can be asked now. A machine out of reach clears nothing and announces no crash.
+	// can be asked now. A machine out of reach clears nothing.
 	isMine?: (ref: string) => boolean;
 	isAvailable?: () => boolean;
 }
 
 export class DevWatch {
-	private now: () => number;
-	// A second look started while one runs would read the same "before" and announce a crash twice.
+	// A look already under way answers a second one too.
 	private looking: Promise<void> | null = null;
-	// Per worktree, servers that looked down and are not announced yet.
-	private suspects = new Map<string, Suspect[]>();
 
-	constructor(private options: DevWatchOptions) {
-		this.now = options.now ?? Date.now;
-	}
+	constructor(private options: DevWatchOptions) {}
 
 	private isMine(ref: string): boolean {
 		return (this.options.isMine ?? ((candidate) => machineOf(candidate) === null))(ref);
@@ -110,31 +95,9 @@ export class DevWatch {
 			}
 
 			try {
-				const previous = store.state.devServers[ref];
 				const servers = toServers({ ref, rows: await crew.checkServers(ref), routes });
 
 				store.dispatch({ type: 'dev_servers', ref, servers, isSettled: false });
-
-				const { announce, suspects } = confirmServersDown({
-					suspects: this.suspects.get(ref) ?? [],
-					previous,
-					next: servers,
-					now: this.now(),
-				});
-
-				this.suspects.set(ref, suspects);
-
-				if (suspects.length > 0) {
-					log.info('dev server looks down, checking again', {
-						ref,
-						suspects: suspects.map((suspect) => suspect.name),
-					});
-				}
-
-				if (announce.length > 0) {
-					log.warn('dev server went down', { ref, died: announce });
-					this.offer(ref, announce);
-				}
 			} catch (error) {
 				log.warn('dev check failed', { ref, error: String(error) });
 			}
@@ -158,17 +121,11 @@ export class DevWatch {
 		}
 
 		if (action === 'start') {
-			const startReply = decideStartReply(store.state.devServers[ref]);
+			const servers = store.state.devServers[ref] ?? [];
 
-			if (startReply.kind === 'up') {
+			// Already up, or already known to be failing: the page shows which, a restart is its own request.
+			if (servers.length > 0) {
 				this.settle(ref);
-
-				return;
-			}
-
-			if (startReply.kind === 'failing') {
-				this.settle(ref);
-				this.offer(ref, startReply.servers);
 
 				return;
 			}
@@ -188,16 +145,11 @@ export class DevWatch {
 		}
 
 		const servers = await this.look(ref);
-		const failing = listFailingNames(servers);
 
 		log.info('dev verdict', {
 			ref,
 			states: servers.map((server) => `${server.name}:${server.state}`),
 		});
-
-		if (failing.length > 0) {
-			this.offer(ref, failing);
-		}
 	}
 
 	private async look(ref: string): Promise<DevServer[]> {
@@ -255,15 +207,6 @@ export class DevWatch {
 			servers: store.state.devServers[ref] ?? [],
 			isSettled: true,
 		});
-	}
-
-	// An inactive session's servers run on (crew owns them), and Voice OS offers no fix for them.
-	private offer(ref: string, servers: string[]): void {
-		if (!isActive(this.options.store.state, ref)) {
-			return;
-		}
-
-		this.options.store.dispatch({ type: 'dev_offer', offer: { ref, servers, at: this.now() } });
 	}
 
 	// Only what the page would not show otherwise: a crew command that failed.

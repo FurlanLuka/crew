@@ -1,11 +1,10 @@
-// The Voice OS tab in a real browser: the real page and gateway, a store the test drives, the chat
+// Chat in a real browser: the real page and gateway, a store the test drives, the chat
 // API between them (the tab never opens the page's WebSocket), and crew's own sessions with
 // scripted AI providers (test/support/scripted-os.ts). Here: the tab, the big card, words and
 // voice, the side cards.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { COOKIE_NAME } from '../../src/gateway/auth.js';
 import { TOOL } from '../../src/shared/os-tools.js';
-import { Store } from '../../src/state/store.js';
 import { PAGE_TOKEN } from './page-server.js';
 import { API, FRONT, listAddedTask, SIGNALS } from './os-seed.js';
 import {
@@ -17,9 +16,7 @@ import {
 	registerHarness,
 	sayTo,
 	sessionIdOf,
-	sessionOf,
 	sideCard,
-	startSeeded,
 	titleOf,
 	turnVoiceOn,
 	useFreshServer,
@@ -35,18 +32,18 @@ registerHarness();
 describe('the tab', () => {
 	useFreshServer();
 
-	it('Home offers Chat, Set up and Voice OS; Voice OS opens the tab, its wordmark goes Home', async () => {
+	it('Home offers Chat and Set up; Chat opens, its wordmark goes Home', async () => {
 		const { context, page } = await open('/');
 		const choices = page.locator('.launch-choice b');
 
 		await choices.first().waitFor({ timeout: 5000 });
-		expect(await choices.allInnerTexts()).toEqual(['Chat', 'Set up', 'Voice OS']);
+		expect(await choices.allInnerTexts()).toEqual(['Chat', 'Set up']);
 
-		await page.locator('.launch-choice', { hasText: 'Voice OS' }).click();
-		await page.waitForURL((url) => url.pathname.startsWith('/os'));
+		await page.locator('.launch-choice', { hasText: 'Chat' }).click();
+		await page.waitForURL((url) => url.pathname.startsWith('/chat'));
 		await bigCard(page).locator('h2').waitFor({ timeout: 5000 });
 
-		await page.getByRole('button', { name: 'crew Voice OS' }).click();
+		await page.getByRole('button', { name: 'crew Chat' }).click();
 		await page.waitForURL((url) => url.pathname === '/');
 		await choices.first().waitFor({ timeout: 5000 });
 		await context.close();
@@ -63,9 +60,9 @@ describe('the tab', () => {
 
 		watchPageErrors(page);
 		page.on('websocket', (socket) => sockets.push(socket.url()));
-		await page.goto(h.server.url('/os'));
+		await page.goto(h.server.url('/chat'));
 		await waitForTitle(page, 'Sessions');
-		await waitUntil(() => page.url().endsWith('/os/sessions'));
+		await waitUntil(() => page.url().endsWith('/chat/sessions'));
 		// Things need the developer, and still nothing opens on its own.
 		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(1);
 		expect(await page.locator(`.os-pane[data-tool="${TOOL.session}"]`).count()).toBe(0);
@@ -77,27 +74,27 @@ describe('the tab', () => {
 	});
 
 	it('a deep link opens its session; a reload keeps what was on screen', async () => {
-		const { context, page } = await open(`/os/session/${API}`);
+		const { context, page } = await open(`/chat/session/${API}`);
 
 		await waitForTitle(page, API);
 		await page.locator('.os-top .os-lists').getByRole('button', { name: 'All tasks' }).click();
 		await waitForTitle(page, 'All tasks');
-		await waitUntil(() => page.url().endsWith('/os/tasks'));
+		await waitUntil(() => page.url().endsWith('/chat/tasks'));
 
 		await page.reload();
 		await waitForTitle(page, 'All tasks');
-		expect(new URL(page.url()).pathname).toBe('/os/tasks');
+		expect(new URL(page.url()).pathname).toBe('/chat/tasks');
 		expect(await page.getByRole('button', { name: `Go back to ${API}` }).count()).toBe(1);
 		await context.close();
 	});
 
 	it('closing the last card lands on Sessions, never an empty stage', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await h.os.closeAll(await sessionIdOf(page));
 		await waitForTitle(page, 'Sessions');
-		await waitUntil(() => page.url().endsWith('/os/sessions'));
+		await waitUntil(() => page.url().endsWith('/chat/sessions'));
 		expect(await page.locator(`.os-pane[data-tool="${TOOL.session}"]`).count()).toBe(0);
 		await context.close();
 	});
@@ -107,7 +104,7 @@ describe('the big card', () => {
 	useFreshServer();
 
 	it('nothing parked → no rail: the big card spans the width, the lists sit in the top bar; the first parked entry brings the rail and its lists back', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const rail = page.getByRole('navigation', { name: 'Recently open' });
 
 		await waitForTitle(page, FRONT);
@@ -137,13 +134,13 @@ describe('the big card', () => {
 	});
 
 	it('opening a list parks the session on the left; Back walks back what was open, each once; ⌘Z undoes; an entry brings its group back', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 
 		await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).click();
 		await waitForTitle(page, 'Sessions');
-		await waitUntil(() => page.url().endsWith('/os/sessions'));
+		await waitUntil(() => page.url().endsWith('/chat/sessions'));
 
 		const entry = page.getByRole('button', { name: `Go back to ${FRONT}` });
 
@@ -184,27 +181,27 @@ describe('the big card', () => {
 	});
 
 	it('a link to another session in a kept workspace → that session, not the one kept', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
-		await page.goto(h.server.url(`/os/session/${API}`));
+		await page.goto(h.server.url(`/chat/session/${API}`));
 		await waitForTitle(page, API);
-		await waitUntil(() => page.url().endsWith(`/os/session/${API}`));
+		await waitUntil(() => page.url().endsWith(`/chat/session/${API}`));
 		await context.close();
 	});
 
 	it('the tab opened again at another session, without a reload → that session, by its ref', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
-		await page.getByRole('button', { name: 'crew Voice OS' }).click();
+		await page.getByRole('button', { name: 'crew Chat' }).click();
 		await page.waitForURL((url) => url.pathname === '/');
 		// The page's own router, as a link inside the page moves it: the workspace is the one made for
 		// store-front, whose address root would open store-front.
 		await page.evaluate((path) => {
 			history.pushState(null, '', path);
 			window.dispatchEvent(new PopStateEvent('popstate'));
-		}, `/os/session/${API}`);
+		}, `/chat/session/${API}`);
 		await waitForTitle(page, API);
 		expect(
 			h.os.received.some(
@@ -215,7 +212,7 @@ describe('the big card', () => {
 	});
 
 	it('the tab looked at again → crew is told, so news goes to the tab looked at last', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const seen = () => h.os.received.filter((message) => message.type === 'seen').length;
 
 		await waitForTitle(page, FRONT);
@@ -227,7 +224,7 @@ describe('the big card', () => {
 	});
 
 	it('⌘Z in the message box undoes typing there, never goes back', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).click();
@@ -252,7 +249,7 @@ describe('the big card', () => {
 	});
 
 	it("a task opens from its workstream's Tasks card and links back to it; Esc closes the card beside", async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tasks' }).click();
@@ -260,7 +257,7 @@ describe('the big card', () => {
 			.getByRole('button', { name: /^Checkout retry/ })
 			.click();
 		await waitForTitle(page, 'Checkout retry');
-		await waitUntil(() => page.url().endsWith('/os/session/store-front/main%232'));
+		await waitUntil(() => page.url().endsWith('/chat/session/store-front/main%232'));
 
 		await bigCard(page)
 			.getByRole('button', { name: `← ${FRONT}` })
@@ -276,7 +273,7 @@ describe('the big card', () => {
 	});
 
 	it('a task closes from the list it is in, asked first; a new one takes what it is about', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const posted: unknown[] = [];
 
 		page.on('request', (request) => {
@@ -322,7 +319,7 @@ describe('the big card', () => {
 	});
 
 	it('closed from All tasks: the row meant, though its number is elsewhere too', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const closed: string[] = [];
 
 		page.on('request', (request) => {
@@ -350,7 +347,7 @@ describe('the big card', () => {
 			error: 'claude exited with code 1',
 		});
 
-		const { context, page } = await open(`/os/session/${API}`);
+		const { context, page } = await open(`/chat/session/${API}`);
 		const crash = bigCard(page).getByRole('alert');
 
 		await crash.getByText('claude exited with code 1').waitFor({ timeout: 5000 });
@@ -369,7 +366,7 @@ describe('the big card', () => {
 			h.server.store.dispatch({ type: 'session_notice', ref: API, text: `older line ${index}` });
 		}
 
-		const { context, page } = await open(`/os/session/${API}`);
+		const { context, page } = await open(`/chat/session/${API}`);
 		const stream = bigCard(page).getByRole('region', { name: 'stream' });
 
 		await stream.getByText('older line 69').waitFor({ timeout: 5000 });
@@ -389,7 +386,7 @@ describe('words and voice', () => {
 	useFreshServer();
 
 	it('requests in words take the same path as clicks: "show the dev servers", "open all tasks"', async () => {
-		const { context, page } = await openQuiet(`/os/session/${SIGNALS}`);
+		const { context, page } = await openQuiet(`/chat/session/${SIGNALS}`);
 		const say = (text: string) => sayTo(page, text);
 
 		await waitForTitle(page, 'signals');
@@ -406,7 +403,7 @@ describe('words and voice', () => {
 	});
 
 	it("each turn reaches crew's log with its pick and what ran; a dictation's words never do", async () => {
-		const { context, page } = await openQuiet(`/os/session/${SIGNALS}`);
+		const { context, page } = await openQuiet(`/chat/session/${SIGNALS}`);
 		const posted: Record<string, unknown>[] = [];
 		const bodies: string[] = [];
 
@@ -433,7 +430,7 @@ describe('words and voice', () => {
 		});
 
 		await waitForTitle(page, 'All tasks');
-		await page.goto(page.url().replace(/\/os\/.*/, `/os/session/${SIGNALS}`));
+		await page.goto(page.url().replace(/\/chat\/.*/, `/chat/session/${SIGNALS}`));
 		await waitForTitle(page, 'signals');
 		await turnVoiceOn(page);
 		await h.os.speak('Dictation, the cart totals are wrong.');
@@ -450,7 +447,7 @@ describe('words and voice', () => {
 	it('the voice button turns voice off and on', async () => {
 		// This describe's server heard the tabs before this one.
 		const before = h.os.received.length;
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		const voice = bigCard(page).locator('.os-composer .os-voice');
@@ -469,8 +466,8 @@ describe('words and voice', () => {
 		await context.close();
 	});
 
-	it('news from Voice OS shows as a toast; its Open brings the session it names up', async () => {
-		const { context, page } = await openQuiet(`/os/session/${SIGNALS}`);
+	it('news from the server shows as a toast; its Open brings the session it names up', async () => {
+		const { context, page } = await openQuiet(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		h.os.announce({
@@ -489,7 +486,7 @@ describe('words and voice', () => {
 	});
 
 	it("the last request's caption has its own room: the list above it ends clear, and so does a stream", async () => {
-		const { context, page } = await open('/os/tasks', { width: 1728, height: 700 });
+		const { context, page } = await open('/chat/tasks', { width: 1728, height: 700 });
 
 		await waitForTitle(page, 'All tasks');
 		h.os.sayTurn(await sessionIdOf(page), 'is checkout retry done', 'Checkout retry is done.');
@@ -510,7 +507,7 @@ describe('words and voice', () => {
 		expect(captionBox!.y - (listBox!.y + listBox!.height)).toBeGreaterThanOrEqual(8);
 		expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(captionBox!.y);
 
-		await page.goto(h.server.url(`/os/session/${FRONT}`));
+		await page.goto(h.server.url(`/chat/session/${FRONT}`));
 		await waitForTitle(page, FRONT);
 		h.os.sayTurn(await sessionIdOf(page), 'is checkout retry done', 'Checkout retry is done.');
 		await caption.waitFor({ timeout: 5000 });
@@ -547,7 +544,7 @@ describe('side cards', () => {
 	useFreshServer();
 
 	it('dev servers: a dead one offers Fix, which asks the session; logs replace it and go back', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
@@ -571,7 +568,7 @@ describe('side cards', () => {
 	});
 
 	it('Run clicked twice at once asks once and starts one task; once its turn is over, well inside the let-go, it runs again', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 		let runs = 0;
 		const tasksStarted = () => runs;
 
@@ -619,7 +616,7 @@ describe('side cards', () => {
 	});
 
 	it("a tool: saved, run in the main session, deleted after a yes; a refused name keeps the form's words", async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const requests: string[] = [];
 
 		page.on('request', (request) => {
@@ -667,7 +664,7 @@ describe('side cards', () => {
 	});
 
 	it("a task's details: what it is about and its facts; a closed one is found and reopened", async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tasks' }).click();
@@ -696,7 +693,7 @@ describe('side cards', () => {
 		});
 		h.server.store.dispatch({ type: 'machine_notice', text: 'Stopped 2 sessions on studio-mini.' });
 
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const notice = page.getByRole('alert').filter({ hasText: 'Stopped 2 sessions' });
 
 		await page.getByText('week 40% · 5h 12%').waitFor({ timeout: 5000 });
@@ -708,7 +705,7 @@ describe('side cards', () => {
 	});
 
 	it('a tool runs as a task; Needs you opens beside, its button closes it, and a row opens its session', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
@@ -748,7 +745,7 @@ describe('side cards', () => {
 
 	it('an image opens over the page, never in a tab; Esc closes it alone, a click beside it closes it, a click on it shows it full size', async () => {
 		const name = `${'e'.repeat(32)}.svg`;
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await context.route(`**/media?name=${name}`, (route) =>
 			route.fulfill({
@@ -786,7 +783,7 @@ describe('side cards', () => {
 	});
 
 	it('the agents button lists every running sub-agent; one opens its steps, back returns, then its session', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await page.getByRole('button', { name: 'Agents', exact: true }).click();
@@ -834,7 +831,7 @@ describe('side cards', () => {
 	});
 
 	it("an Agent call's line opens its sub-agent's transcript and report", async () => {
-		const { context, page } = await open(`/os/session/${FRONT}%232`);
+		const { context, page } = await open(`/chat/session/${FRONT}%232`);
 
 		await bigCard(page)
 			.getByRole('button', { name: /Agent find every retryPayment caller/ })
@@ -863,7 +860,7 @@ describe('diffs in the stream', () => {
 			filePath: 'src/long.ts',
 			lines: ['src/long.ts', ...long],
 		});
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		const short = bigCard(page).locator('.diff').first();
@@ -881,7 +878,7 @@ describe('diffs in the stream', () => {
 		expect(after).toBe(true);
 		expect(await short.getByRole('button').count()).toBe(0);
 
-		await page.goto(h.server.url(`/os/session/${SIGNALS}`));
+		await page.goto(h.server.url(`/chat/session/${SIGNALS}`));
 		await waitForTitle(page, 'signals');
 		const folded = bigCard(page).locator('.diff', { hasText: 'src/long.ts' });
 

@@ -30,7 +30,6 @@ import type { Overview } from '../os-context.js';
 import { FindCard } from '../FindCard.js';
 import { defineCollection, defineTool } from './kit.js';
 import { activateSession, taskVerb } from './mutations.js';
-import { toLocalRef } from '../../../shared/machine-ref.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { loadOverview } from './overview.js';
 import { agentsAction } from './agents-tools.js';

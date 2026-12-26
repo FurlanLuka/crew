@@ -2,7 +2,7 @@
 // it is read again every few seconds (skipped while a read is still on its way).
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { useEffect, useState } from 'react';
-import { isErrorLine } from '../components/DevLogsDialog.js';
+import { isErrorLine } from '../log-lines.js';
 import { isServerFailing } from './look.js';
 import { useOsActions, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';

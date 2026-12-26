@@ -1,4 +1,4 @@
-/* The Voice OS tab on a small screen, after os.css so each rule here wins over the board's own.
+/* Chat on a small screen, after os.css so each rule here wins over the board's own.
    .os-phone means the screen is small now (small-screen.ts), never which device it is. */
 /* A phone: the strip of chips above the card, side cards from the bottom, logs full screen. */
 .os-phone .os-top {
@@ -158,7 +158,7 @@
 	flex-direction: row;
 	align-items: center;
 }
-.os-phone .vo-stream {
+.os-phone .session-stream {
 	padding: 12px 16px;
 	font-size: 14px;
 }

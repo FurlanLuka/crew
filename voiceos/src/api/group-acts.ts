@@ -1,8 +1,8 @@
 // The chat API's group changes: the reducer ignores what it cannot do, so each request is checked
 // here first and a refusal says why. Pure.
 import { isActive } from '../shared/active.js';
-import { findGroup, findGroupOf, nextGroupColor, toGroupName } from '../shared/groups.js';
-import type { GroupColor, SessionGroup, State } from '../shared/protocol.js';
+import { findGroup, findGroupOf, toGroupName } from '../shared/groups.js';
+import type { SessionGroup, State } from '../shared/protocol.js';
 import { accept, refuse, type ActPlan } from './act.js';
 
 const refuseGroup = (id: string): ActPlan => refuse('GROUP_NOT_FOUND', `There is no group ${id}.`);
@@ -14,7 +14,6 @@ const refuseName = (): ActPlan => refuse('INVALID_BODY', 'A group needs a name.'
 
 interface GroupCreateRequest {
 	name: string;
-	color?: GroupColor;
 	refs: [string, string];
 }
 
@@ -45,34 +44,15 @@ export const planGroupCreate = (state: State, request: GroupCreateRequest): ActP
 		type: 'create_group',
 		refs,
 		name,
-		color: request.color ?? nextGroupColor(state.groups),
 	});
 };
 
-interface GroupUpdateRequest {
-	name?: string | undefined;
-	color?: GroupColor | undefined;
-}
-
-export const planGroupUpdate = (
-	state: State,
-	id: string,
-	{ name, color }: GroupUpdateRequest,
-): ActPlan => {
+export const planGroupRename = (state: State, id: string, name: string): ActPlan => {
 	if (!findGroup(state.groups, id)) {
 		return refuseGroup(id);
 	}
 
-	if (name !== undefined && !toGroupName(name)) {
-		return refuseName();
-	}
-
-	return accept({
-		type: 'update_group',
-		id,
-		...(name === undefined ? {} : { name }),
-		...(color === undefined ? {} : { color }),
-	});
+	return toGroupName(name) ? accept({ type: 'rename_group', id, name }) : refuseName();
 };
 
 export const planUngroup = (state: State, id: string): ActPlan =>

@@ -139,27 +139,33 @@ describe('convertHistoryToStream', () => {
 			},
 		]));
 
-	it("a task's hand-over → its From card again, crew's lines kept, the note left out", () =>
-		expect(
-			convertHistoryToStream({
-				messages: [
-					createUserMessage(
-						'u7',
-						`${HAND_NOTE}\n\nTask store-front/main#3 hands its work over: pwd check\nStatus: Done\nBranch task/a1b2c3`,
-					),
-				],
-				ref: 'store-front/main',
-				now: 0,
-			}),
-		).toEqual([
-			{
-				id: 'h:u7',
-				at,
-				kind: 'user',
-				text: 'Task store-front/main#3 hands its work over: pwd check\nStatus: Done\nBranch task/a1b2c3',
-				from: 'task #3',
-			},
-		]));
+	it.each([
+		['this build', HAND_NOTE],
+		['an earlier one', HAND_NOTE.replace('(crew note', '(Voice OS note')],
+	])(
+		"a task's hand-over noted by %s → its From card again, crew's lines kept, the note left out",
+		(_, note) =>
+			expect(
+				convertHistoryToStream({
+					messages: [
+						createUserMessage(
+							'u7',
+							`${note}\n\nTask store-front/main#3 hands its work over: pwd check\nStatus: Done\nBranch task/a1b2c3`,
+						),
+					],
+					ref: 'store-front/main',
+					now: 0,
+				}),
+			).toEqual([
+				{
+					id: 'h:u7',
+					at,
+					kind: 'user',
+					text: 'Task store-front/main#3 hands its work over: pwd check\nStatus: Done\nBranch task/a1b2c3',
+					from: 'task #3',
+				},
+			]),
+	);
 
 	it('empty transcript → empty stream', () =>
 		expect(convertHistoryToStream({ messages: [], ref: 'r', now: 0 })).toEqual([]));

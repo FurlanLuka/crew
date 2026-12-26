@@ -12,7 +12,7 @@ interface PlanSheetProps {
 	dispatch: Dispatch;
 }
 
-// The Voice OS tab's board words a plan as a question that keeps planning or approves into the mode
+// Chat's board words a plan as a question that keeps planning or approves into the mode
 // before Plan: what that mode is, given by the tab (null elsewhere, where the page's own words stay).
 export const PlanReturnContext = createContext<SessionMode | null>(null);
 

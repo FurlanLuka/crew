@@ -92,7 +92,7 @@ export const planResync = (state: State, machine: string, snapshot: Snapshot): R
 		}
 	}
 
-	// Running here, gone there: that machine's Voice OS restarted and its session with it. Every
+	// Running here, gone there: that machine's server restarted and its session with it. Every
 	// session, tasks' too (they are not in the list's order).
 	for (const ref of Object.keys(state.sessions)) {
 		const session = state.sessions[ref];
@@ -111,7 +111,7 @@ export const planResync = (state: State, machine: string, snapshot: Snapshot): R
 	const knownAskIds = new Set(state.asks.map((ask) => ask.id));
 
 	for (const ask of state.asks) {
-		// Voice OS's own held asks live here, not there.
+		// The server's own held asks live here, not there.
 		if (machineOf(ask.ref) === machine && isSdkAsk(ask) && !remoteAskIds.has(ask.id)) {
 			inputs.push({ type: 'ask_closed', askId: ask.id });
 		}

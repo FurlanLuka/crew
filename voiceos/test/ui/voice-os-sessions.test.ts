@@ -1,4 +1,4 @@
-// The Voice OS tab's Sessions list in a real browser: Chat's groups in the bar's order, the active
+// Chat's Sessions list in a real browser: Chat's groups in the bar's order, the active
 // sessions in no group under Other, the inactive ones behind "Show all", a group asked for by name,
 // and the list following a group changed in Chat. Desktop and phone read the same list.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
@@ -44,7 +44,7 @@ describe('the Sessions list', () => {
 	useFreshServer('test');
 
 	it("Chat's groups in order, then Other; inactive hidden until Show all; needs you kept", async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await openSessions(page);
@@ -77,7 +77,7 @@ describe('the Sessions list', () => {
 	});
 
 	it('the rail counts what the list shows: active sessions and groups', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await openSessions(page);
@@ -92,7 +92,7 @@ describe('the Sessions list', () => {
 	});
 
 	it('a group asked for by voice → only that group; Show every group brings the rest back', async () => {
-		const { context, page } = await openQuiet(`/os/session/${FRONT}`);
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await openSessions(page);
@@ -107,19 +107,19 @@ describe('the Sessions list', () => {
 		await context.close();
 	});
 
-	it('a group renamed in Chat → the list follows', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`);
+	it('a group renamed elsewhere → the list follows', async () => {
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await openSessions(page);
-		h.server.store.dispatch({ type: 'update_group', id: 'g2', name: 'infra' });
+		h.server.store.dispatch({ type: 'rename_group', id: 'g2', name: 'infra' });
 		await bigCard(page).locator('.os-group[aria-label="infra"]').waitFor({ timeout: 5000 });
 		expect((await sectionsOf(page)).map(([head]) => head)).toEqual(['work', 'infra', 'Other']);
 		await context.close();
 	});
 
 	it('the phone shows the same list', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`, { width: 390, height: 844 });
+		const { context, page } = await open(`/chat/session/${FRONT}`, { width: 390, height: 844 });
 
 		await waitForTitle(page, FRONT);
 		await openSessions(page);

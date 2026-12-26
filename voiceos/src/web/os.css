@@ -1,5 +1,5 @@
-/* The Voice OS tab (src/web/os): one big card, the cards it replaced as text entries on the left, one
-   side card beside it. Its stream lines, ask sheets and chips are the page's own (voice.css); only
+/* Chat (src/web/os): one big card, the cards it replaced as text entries on the left, one
+   side card beside it. Its stream lines, ask sheets and chips are the page's own (session.css); only
    the frame is drawn here. Scoped under .os. */
 .os {
 	position: fixed;

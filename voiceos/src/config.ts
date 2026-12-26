@@ -12,8 +12,6 @@ export interface Paths {
 	stateFile: string;
 	logFile: string;
 	debugNotesFile: string;
-	debugAudioDir: string;
-	viewFile: string;
 	activeFile: string;
 	// Read once, to migrate the pins into the active set.
 	pinnedFile: string;
@@ -22,16 +20,16 @@ export interface Paths {
 	modesFile: string;
 	handsFile: string;
 	onboardedFile: string;
-	// crew writes phones.json and tailscale.json; Voice OS writes phones-seen.json.
+	// crew writes phones.json and tailscale.json; the server writes phones-seen.json.
 	phonesFile: string;
 	phonesSeenFile: string;
 	tailscaleFile: string;
 	keysDir: string;
 }
 
-// The AI providers' keys, none of them required: dictation takes Soniox's alone, talking to the Voice OS
-// tab all three (shared/voice-keys.ts). Soniox hears and speaks, Jev picks what a request does, Claude (Anthropic) fills in the words and
-// writes the news.
+// The AI providers' keys, none of them required: dictation takes Soniox's alone, talking to Chat
+// all three (shared/voice-keys.ts). Soniox hears and speaks, Jev picks what a request does, Claude
+// (Anthropic) fills in the words and writes the news.
 export interface Keys {
 	soniox: string | null;
 	jev: string | null;
@@ -61,8 +59,6 @@ export const resolvePaths = (env: Record<string, string | undefined> = process.e
 		stateFile: join(voiceDir, 'state.json'),
 		logFile: join(voiceDir, 'logs', 'voiceos.log'),
 		debugNotesFile: join(voiceDir, 'logs', 'debug-notes.jsonl'),
-		debugAudioDir: join(voiceDir, 'debug'),
-		viewFile: join(voiceDir, 'view.json'),
 		activeFile: join(voiceDir, 'active.json'),
 		pinnedFile: join(voiceDir, 'pinned.json'),
 		namesFile: join(voiceDir, 'names.json'),
@@ -100,25 +96,6 @@ export const loadKeys = (
 		anthropic: read('anthropic'),
 	};
 };
-
-export const findMissingKeys = (keys: Keys, paths: Paths): string[] =>
-	keys.soniox ? [] : [join(paths.keysDir, 'soniox.key')];
-
-export const CLAUDE_MISSING = 'claude on PATH (install Claude Code, or set VOICEOS_CLAUDE_BIN)';
-
-// What the page's setup sheet lists: the keys not set, and claude when it was not found
-// (null; undefined is the SDK's own claude, run from source). Read again whenever a key changes;
-// claude is only looked for at start, so its entry stays.
-export interface MissingForParams {
-	keys: Keys;
-	paths: Paths;
-	claudeBin: string | null | undefined;
-}
-
-export const missingFor = ({ keys, paths, claudeBin }: MissingForParams): string[] => [
-	...findMissingKeys(keys, paths),
-	...(claudeBin === null ? [CLAUDE_MISSING] : []),
-];
 
 export const ensureToken = (paths: Paths): string => {
 	mkdirSync(paths.voiceDir, { recursive: true, mode: 0o700 });

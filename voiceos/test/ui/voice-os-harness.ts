@@ -1,4 +1,4 @@
-// What every Voice OS tab UI test shares: one browser, this describe's own seeded page server and
+// What every UI test of Chat shares: one browser, this describe's own seeded page server and
 // scripted AI providers (h), a tab opened signed in, and the locators and waits the tests read with.
 // registerHarness() sets up the browser and fails a test on any page error.
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'bun:test';

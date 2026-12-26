@@ -5,7 +5,6 @@ import type {
 	Session,
 	Stamped,
 	State,
-	View,
 	WorktreeInfo,
 	CrewTaskNext,
 } from '../shared/protocol.js';
@@ -47,27 +46,19 @@ import {
 	createSession,
 	truncateText,
 } from './helpers.js';
-import { promoteAllQueued, promoteQueued } from './delivery.js';
+import { promoteQueued } from './delivery.js';
 import { reduceSessionCommand } from './session-commands.js';
 import { giveBack, reduceAttachment } from './attachments.js';
 import { reduceSend } from './send.js';
 import { readSpokenTag, stripSpokenTag } from '../shared/spoken-tags.js';
 import { endsInQuestion, stripTags } from '../shared/spoken.js';
 import { guardUnreachable, isMachineInput, reduceMachine } from './machines.js';
-import { HOME_VIEW } from '../shared/machines.js';
-import { baseRef, isSetupRef, isTaskRef, machineOf } from '../shared/machine-ref.js';
-import {
-	PENDING_ACTIVATION_MS,
-	isActiveInput,
-	reduceActive,
-	startAppeared,
-	toShownView,
-} from './active.js';
+import { isTaskRef, machineOf } from '../shared/machine-ref.js';
+import { PENDING_ACTIVATION_MS, isActiveInput, reduceActive, startAppeared } from './active.js';
 import { isNameInput, reduceName } from './names.js';
 import { isGroupInput, reconcileGroups, reduceGroup } from './groups.js';
 import { reduceForkItem } from './peer-runs.js';
 import { isModeInput, reduceSessionMode } from './session-modes.js';
-import { isActive } from '../shared/active.js';
 
 export type AskResult =
 	| {
@@ -110,12 +101,10 @@ export type Effect =
 	| { type: 'expire_peer'; key: string; ms: number }
 	// Lets a held command lapse: command_expired comes back after COMMAND_TTL_MS.
 	| { type: 'expire_command'; askId: string }
-	// The page's debug note, saved with what Voice OS showed then (memory/debug-notes.ts).
+	// The page's debug note, saved with what the sessions were doing (memory/debug-notes.ts).
 	| { type: 'save_debug_note'; text: string; ref?: string }
 	| { type: 'dev'; ref: string; action: 'start' | 'stop' | 'restart' }
 	| { type: 'fix_dev'; ref: string; servers: string[] }
-	// crew server machines writes it to machines.json (crew is the one writer, under its lock).
-	| { type: 'machines_changed'; change: MachineChange }
 	// Read crew's worktrees now rather than at the next poll: an activation waits for one.
 	| { type: 'refresh_worktrees' }
 	// This machine's tools changed: list them again.
@@ -123,11 +112,6 @@ export type Effect =
 	// A task or tool command (state/tasks.ts), run on the machine of ref (a task's, a workstream's,
 	// or '' for this machine's tools); its result comes back as crew_task_done.
 	| { type: 'crew_task'; id: string; ref: string; command: SetupCommand; next: CrewTaskNext };
-
-export type MachineChange =
-	| { kind: 'add'; host: string; name: string }
-	| { kind: 'rename'; id: string; name: string }
-	| { kind: 'remove'; id: string };
 
 export interface ReducerResult {
 	state: State;
@@ -139,21 +123,16 @@ export const createInitialState = (): State => ({
 	peerRequests: [],
 	sessions: {},
 	order: [],
-	view: HOME_VIEW,
-	focus: null,
 	asks: [],
 	denials: [],
 	limits: { fiveHour: null, sevenDay: null, resetsAt: null },
-	setup: { missing: [] },
 	devServers: {},
 	devStarting: [],
-	devOffer: null,
 	machines: {},
 	machineNotice: null,
 	active: [],
 	names: {},
 	groups: [],
-	openGroup: null,
 	modes: {},
 	attachments: {},
 	onboarded: false,
@@ -162,7 +141,6 @@ export const createInitialState = (): State => ({
 	tools: [],
 	reportsInFlight: [],
 	handsDelivered: null,
-	upgradeNotice: null,
 });
 
 // Made in helpers.ts (task sessions are made outside the reducer too); kept here for its readers.
@@ -228,32 +206,8 @@ const reconcileWorktrees = (state: State, worktrees: WorktreeInfo[]): State => {
 				left.ref.localeCompare(right.ref),
 		)
 		.map((session) => session.ref);
-	const gone = state.view.kind === 'session' && !sessions[state.view.ref] ? state.view : null;
-	// A session that is gone falls back to Active, where an active one stays as a "gone" tile; a task
-	// that is gone (closed) to its workstream's main session, where its work goes on.
-	const workstream = gone && isTaskRef(gone.ref) ? baseRef(gone.ref) : null;
-	const view: View = !gone
-		? state.view
-		: workstream && sessions[workstream]
-			? { kind: 'session', ref: workstream, from: 'active' }
-			: { kind: 'active' };
-	const focus = state.focus && sessions[state.focus] ? state.focus : null;
 
-	return { ...state, sessions, tasks: listed.tasks, order, view, focus };
-};
-
-// A session that is gone cannot be shown, nor a setup session (it lives in Set up's chat): null
-// leaves the screen where it is.
-const showView = (state: State, view: View): State | null => {
-	if (view.kind === 'session' && (!state.sessions[view.ref] || isSetupRef(view.ref))) {
-		return null;
-	}
-
-	return {
-		...state,
-		view: toShownView(state, view),
-		focus: view.kind === 'session' ? view.ref : state.focus,
-	};
+	return { ...state, sessions, tasks: listed.tasks, order };
 };
 
 const chain = (first: ReducerResult, next: (state: State) => ReducerResult): ReducerResult => {
@@ -262,23 +216,7 @@ const chain = (first: ReducerResult, next: (state: State) => ReducerResult): Red
 	return { state: second.state, effects: [...first.effects, ...second.effects] };
 };
 
-// "Open Voice OS": once the session is active, it is also shown.
-const openActivated = (
-	result: ReducerResult,
-	input: Parameters<typeof reduceActive>[1],
-	stamped: Stamped,
-): ReducerResult =>
-	input.type === 'activate' && input.open && isActive(result.state, input.ref)
-		? chain(result, (state) =>
-				reduceInput(state, {
-					...stamped,
-					input: { type: 'switch_view', view: { kind: 'session', ref: input.ref } },
-				}),
-			)
-		: result;
-
-// A worktrees list arrived: each held activation whose session it has is applied now (and shown,
-// when it was opened); one older than PENDING_ACTIVATION_MS is let go.
+// A worktrees list arrived: each held activation whose session it has is applied now; one older than PENDING_ACTIVATION_MS is let go.
 const applyPendingActivations = (result: ReducerResult, stamped: Stamped): ReducerResult => {
 	const { pendingActivations } = result.state;
 
@@ -300,7 +238,6 @@ const applyPendingActivations = (result: ReducerResult, stamped: Stamped): Reduc
 					input: {
 						type: 'activate',
 						ref: pending.ref,
-						...(pending.isOpening ? { open: true } : {}),
 					},
 				}),
 			),
@@ -315,12 +252,12 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 		return reduceMachine(state, input, stamped, reduceInput);
 	}
 
-	// The active set is this Voice OS's own: changing it is never refused for a machine out of reach.
+	// The active set is this crew server's own: changing it is never refused for a machine out of reach.
 	if (isActiveInput(input)) {
-		return openActivated(reduceActive(state, input, stamped.at), input, stamped);
+		return reduceActive(state, input, stamped.at);
 	}
 
-	// Names are this Voice OS's own too: a session out of reach is renamed like any other.
+	// Names are this crew server's own too: a session out of reach is renamed like any other.
 	if (isNameInput(input)) {
 		return reduceName(state, input);
 	}
@@ -346,7 +283,7 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 	}
 
 	if (isDevInput(input)) {
-		return reduceDev(state, input, stamped);
+		return reduceDev(state, input);
 	}
 
 	if (isRedirectInput(input)) {
@@ -435,12 +372,6 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 
 		case 'promote_queued':
 			return promoteQueued({ state, ref: input.ref, queuedId: input.queuedId, stamped });
-		case 'promote_all_queued':
-			return promoteAllQueued({ state, ref: input.ref, stamped });
-
-		case 'switch_view':
-		case 'restore_view':
-			return withoutEffects(showView(state, input.view) ?? state);
 
 		case 'interrupt': {
 			const session = state.sessions[input.ref];
@@ -649,7 +580,7 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 			return withoutEffects({ ...state, limits: input.limits });
 
 		case 'conversation_reset': {
-			// The next message is the new conversation's first, so it carries Voice OS's context again.
+			// The next message is the new conversation's first, so it carries the server's context again.
 			const reset = updateSession(state, input.ref, (session) => ({
 				...session,
 				isFresh: true,
@@ -709,9 +640,6 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 				pushNotice({ state, ref: input.ref, text: input.text, stamped, suffix: 'notice' }),
 			);
 
-		case 'setup':
-			return withoutEffects({ ...state, setup: { missing: input.missing } });
-
 		case 'save_debug_note':
 			return {
 				state,
@@ -735,17 +663,13 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 		case 'task_close':
 		case 'task_hand':
 		case 'task_reopen':
-		case 'task_set_status':
 		case 'tool_run':
 		case 'tool_add':
 		case 'tool_set':
 		case 'tool_rm':
-		case 'dismiss_upgrade_notice':
 			return reduceTaskAction(state, input, stamped);
 		case 'tools':
 			return withoutEffects({ ...state, tools: input.tools });
-		case 'upgrade_notice':
-			return withoutEffects({ ...state, upgradeNotice: input.text });
 		case 'crew_task_done':
 			return reduceCrewTaskDone(state, input, stamped);
 		// Delivered from the listing that shows it handed, as every hand-over is.

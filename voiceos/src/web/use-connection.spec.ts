@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { ServerMessage, Stamped } from '../shared/protocol.js';
 import { createInitialState } from '../state/reducer.js';
-import { applyServerMessage, shouldReloadNow } from './use-connection.js';
+import { applyServerMessage, shouldKeepWhileOffline, shouldReloadNow } from './use-connection.js';
 
 const createInputMessage = (seq: number, input: Record<string, unknown>): ServerMessage =>
 	({
@@ -9,13 +9,24 @@ const createInputMessage = (seq: number, input: Record<string, unknown>): Server
 		stamped: { seq, at: 0, id: `i${seq}`, input } as unknown as Stamped,
 	}) as ServerMessage;
 
+describe('shouldKeepWhileOffline', () => {
+	it('a click waits for the server; a log line does not', () => {
+		expect(
+			shouldKeepWhileOffline({ type: 'action', action: { type: 'activate', ref: 'a/b' } }),
+		).toBe(true);
+		expect(
+			shouldKeepWhileOffline({ type: 'client_log', level: 'info', message: 'x' } as never),
+		).toBe(false);
+	});
+});
+
 describe('applyServerMessage', () => {
 	it('the next input → applied', () => {
 		const state = createInitialState();
 
 		const applied = applyServerMessage(
 			state,
-			createInputMessage(state.seq + 1, { type: 'setup', missing: [] }),
+			createInputMessage(state.seq + 1, { type: 'dismiss_machine_notice' }),
 		);
 
 		expect(applied.shouldResync).toBe(false);
@@ -38,7 +49,10 @@ describe('applyServerMessage', () => {
 		const state = createInitialState();
 
 		expect(
-			applyServerMessage(state, createInputMessage(state.seq + 2, { type: 'setup', missing: [] })),
+			applyServerMessage(
+				state,
+				createInputMessage(state.seq + 2, { type: 'dismiss_machine_notice' }),
+			),
 		).toEqual({ state, shouldResync: true });
 	});
 });
@@ -54,7 +68,7 @@ describe('shouldReloadNow', () => {
 		expect(shouldReloadNow({ lastReloadAt: 1_000, now: 62_000 })).toBe(true));
 });
 
-describe('a restarted Voice OS', () => {
+describe('a restarted crew server', () => {
 	const state = createInitialState();
 
 	it('the first snapshot → just applied', () => {

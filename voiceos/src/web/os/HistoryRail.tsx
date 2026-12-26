@@ -1,4 +1,4 @@
-// The left of the Voice OS tab: the parked groups, each three lines of text about the
+// The left of Chat: the parked groups, each three lines of text about the
 // screen its main pane shows (its title, its state, what it waits on or last said), newest first; a
 // click brings that group back into play. Sessions and All tasks run their root actions, at the
 // rail's foot, or in the top bar while there is no rail (nothing parked yet). On a phone the rail is
@@ -15,6 +15,7 @@ import {
 	lookOfSession,
 	machineTitle,
 	screenTitle,
+	skipNote,
 	stateOfTask,
 	subLineOf,
 	toneOfTask,
@@ -124,7 +125,7 @@ const useEntryLook = (screen: ParkedScreen): EntryLook => {
 	return {
 		title,
 		tone: task && !isNeeds && !offline ? toneOfTask(task) : look.tone,
-		state,
+		state: [state, summary ? skipNote(summary) : ''].filter(Boolean).join(' · '),
 		sub: subLineOf(session),
 	};
 };

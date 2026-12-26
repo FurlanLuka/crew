@@ -1,4 +1,4 @@
-// The Voice OS tab draws the page's own stream lines and ask sheets; they speak the page's State
+// Chat draws the page's own stream lines and ask sheets; they speak the page's State
 // types and dispatch its Actions. Here, pure: the chat API's shapes become those types, and the
 // requests the tab makes of the API (tools/dispatch.ts maps a sheet's Action to one of them).
 import type { ApiSession, ApiSessionRuns, ApiStreamItem, ToolBody } from '../../api/schema.js';

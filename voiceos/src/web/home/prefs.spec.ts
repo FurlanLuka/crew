@@ -1,36 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import {
-	decideOpening,
-	OPENINGS,
-	readAlwaysChat,
-	readOpening,
-	writeAlwaysChat,
-	writeOpening,
-} from './prefs.js';
+import { OPENINGS, readLastHalf, readOpening, writeLastHalf, writeOpening } from './prefs.js';
 
-describe('decideOpening', () => {
-	it.each([
-		[true, 'chat', false, 'chat'],
-		[true, 'os', false, 'os'],
-		[true, 'home', false, null],
-		// A first run: Home stays for Chat; Voice OS works with no repos.
-		[true, 'chat', true, null],
-		[true, 'home', true, null],
-		[true, 'os', true, 'os'],
-		// crew's reads not back yet: nothing decided.
-		[true, 'os', null, null],
-		// The crew mark, a link to Home: always Home.
-		[false, 'chat', false, null],
-		[false, 'os', false, null],
-	] as const)(
-		'fresh %p, opens on %p, first run %p → %p',
-		(isFreshHome, opening, isFirstRun, expected) => {
-			expect(decideOpening({ isFreshHome, opening, isFirstRun })).toBe(expected);
-		},
-	);
-});
-
-describe('what crew opens on, as saved', () => {
+describe('what this browser remembers', () => {
 	let saved: Map<string, string>;
 
 	beforeEach(() => {
@@ -60,13 +31,23 @@ describe('what crew opens on, as saved', () => {
 		}
 	});
 
-	it('“Always open Chat” from an earlier build → Chat, and unticking it → Home', () => {
-		writeAlwaysChat(true);
-		expect([...saved.values()]).toEqual(['1']);
-		expect(readOpening()).toBe('chat');
-		writeAlwaysChat(false);
+	it('the choice of either page an earlier build had → Chat', () => {
+		for (const value of ['1', 'os']) {
+			saved.set('crew.alwaysVoice', value);
+			expect(readOpening()).toBe('chat');
+		}
+
+		writeOpening('home');
 		expect(readOpening()).toBe('home');
-		writeOpening('os');
-		expect(readAlwaysChat()).toBe(false);
+	});
+
+	it('the half chosen last: Set up, else Chat, whatever an earlier build called it', () => {
+		writeLastHalf('setup');
+		expect(readLastHalf()).toBe('setup');
+
+		for (const value of ['chat', 'voice', 'os']) {
+			saved.set('crew.lastHalf', value);
+			expect(readLastHalf()).toBe('chat');
+		}
 	});
 });

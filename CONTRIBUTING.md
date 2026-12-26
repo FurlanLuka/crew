@@ -4,8 +4,8 @@ Thanks for looking. crew is two programs in one repo:
 
 - **`crew/`**: the Go CLI (and the one TUI left, for launching Claude). It manages projects,
   workspaces and worktrees, dev servers on stable ports, and env bindings between services.
-- **`voiceos/`**: crew's web server, Bun/TypeScript: the page (Home, Set up, and Voice OS, the voice
-  cockpit that runs a Claude Code session per worktree) on top of crew.
+- **`voiceos/`**: crew's web server, Bun/TypeScript: the page (Home, Set up, and Chat, which
+  runs a Claude Code session per workstream) on top of crew.
 
 Bug reports, fixes and ideas are all welcome. For anything bigger than a small fix, open an issue
 first so we can agree on the shape before you spend time on it.
@@ -22,7 +22,7 @@ go build -o /tmp/crew . && go test ./...
 Tests never touch your real `~/.crew`. Live checks go against a throwaway home:
 `HOME=/tmp/x /tmp/crew …`.
 
-**Voice OS** (Bun 1.4+; CI uses 1.4.2):
+**The server** (Bun 1.4+; CI uses 1.4.2):
 
 ```bash
 cd voiceos
@@ -36,10 +36,10 @@ bunx tsc --noEmit && bun run typecheck
 
 Name the folders: a bare `bun test` also picks up `test/live`, whose tests skip unless `VOICEOS_LIVE=1` (below).
 
-### Running Voice OS from source
+### Running the server from source
 
 Try a change against a throwaway home so it never touches your real `~/.crew`, your keys or the
-Voice OS you use every day. Give it its own tmux server too: crew finds Voice OS by its tmux
+server you use every day. Give it its own tmux server too: crew finds the server by its tmux
 session name, and on your usual tmux server a `crew server stop` would stop your real one.
 
 ```bash
@@ -53,9 +53,7 @@ claude auth login                     # Claude Code is signed out under a new HO
 
 Use the localhost link: while your real crew proxy holds port 80, the throwaway one can't start.
 After a change, run `bun run install-dev` again, then `/tmp/crew server restart`; `/tmp/crew server
-logs` shows the log. To keep each dictation's audio under `$HOME/.crew/voiceos/debug/` while you
-chase a speech problem, export `VOICEOS_DEBUG_AUDIO=1` before the first `/tmp/crew server start` (Voice OS
-takes its environment from the tmux server, which that first start launches).
+logs` shows the log.
 
 ### What costs money
 
@@ -63,19 +61,16 @@ Nothing in CI spends API credit, and it stays that way: never add evals, live te
 else that needs a key to a workflow.
 
 - **Evals** (`bun evals/run.ts [narrator|all]`) run the narrator (`voiceos/src/announce/`, which
-  words the Voice OS tab's news with Claude Haiku) against the real model on your own Anthropic key:
+  words Chat's news with Claude Haiku) against the real model on your own Anthropic key:
   49 cases, three runs each, each judged by Sonnet, around $1 for a full run. While you iterate,
   run only the cases your change touches: `bun evals/run.ts narrator --only=<id>,<id>` costs a few cents. Run the
   full suite once before review, and `--update-baseline` only when the scores moved on purpose.
-- **Soniox live tests** (`VOICEOS_LIVE=1 bun test test/live/audio.test.ts`)
-  need `VOICEOS_LIVE=1` and a Soniox key (`~/.config/crew-voiceos/soniox.key` or
-  `SONIOX_API_KEY`), and bill by audio time. `VOICEOS_AUDIO=0` skips the audio one.
 - **Live Claude sessions** (`VOICEOS_LIVE=1 bun test test/live/session.test.ts`) run real Claude
   Code sessions on Haiku.
 
 ## How changes are expected to look
 
-- **Every feature is a command.** The page (Chat, Set up and Voice OS) and the launch TUI compose crew
+- **Every feature is a command.** The page (Chat and Set up) and the launch TUI compose crew
   commands, and nothing is page-only. A new command goes in `crew/internal/help/help.go`, and its
   usage line and output format go in `skills/crew/SKILL.md` (a test checks this). Regenerate the command reference with
   `UPDATE_DOCS=1 go test ./internal/help -run TestCommandsDocIsCurrent` (from `crew/`).
@@ -96,5 +91,5 @@ By opening a pull request you agree that your contribution is licensed under thi
 - One feature or fix per PR, with its tests.
 - Say what you verified and how (commands run, what you saw).
 - CI must be green. Every PR runs `go build`, `go vet` and `go test ./...`; a PR that touches
-  Voice OS also runs its lint (`bun run check`), `tsc --noEmit`, the unit tests and the browser
-  tests. A release tag runs the Go and Voice OS unit tests again before anything is published.
+  `voiceos/` also runs its lint (`bun run check`), `tsc --noEmit`, the unit tests and the browser
+  tests. A release tag runs the Go and server unit tests again before anything is published.

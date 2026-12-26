@@ -2,8 +2,7 @@
 
 **Set up** is the tab of crew's page where crew is configured: repos, workstreams, machines and
 crew's own settings. Every form runs a `crew` command, so nothing here is out of reach
-of the terminal (or of an agent). You work with the sessions in [Chat](chat.md), or by voice in
-[Voice OS](voice-os.md).
+of the terminal (or of an agent). You work with the sessions in [Chat](chat.md).
 
 The examples use a store: `store-front` (the web app), `store-api`, `checkout-api` and `signals`.
 Use your own repos.
@@ -178,7 +177,7 @@ A folder workstream has no repos, so its page is the folder Claude works in.
 - **Start from** — **Repos** (the ones ticked below, default settings), **Like main** or like any
   other workstream of the project (the same repos and values, new branches), or **A folder** (no
   repos: Claude works in a folder you have, with crew's instructions — unlike a plain session,
-  `chat/<id>`, which Chat's **New session** makes as a bare conversation).
+  `chat/<id>`, which Chat's **Start a session** makes as a bare conversation).
 - **Repos** — tick the ones this line of work needs, each with its dev servers, and pick **own
   copy** or **direct** for each. Two workstreams of one project can hold different repos.
 - **Pull the bases first** fast-forwards each repo's base branch before branching (it never touches
@@ -348,5 +347,5 @@ sideways.
 To reach it from a phone, set the proxy domain in Settings and trust crew's certificate on the
 phone ([Other devices](../concepts.md#other-devices) has the details).
 
-More: [Tutorial 1](../tutorials/1-install-and-first-worktree.md) (the same steps, on the page and as commands) · [Chat](chat.md) · [Voice OS](voice-os.md) ·
+More: [Tutorial 1](../tutorials/1-install-and-first-worktree.md) (the same steps, on the page and as commands) · [Chat](chat.md) ·
 [every command](../commands.md)

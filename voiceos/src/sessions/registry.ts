@@ -7,7 +7,7 @@ const log = createLogger('registry');
 export interface SessionRecord {
 	sessionId: string;
 	updatedAt: string;
-	// The Voice OS context version this session has seen (voice-context.ts).
+	// The server context version this session has seen (voice-context.ts).
 	briefing?: string;
 	// The SDK's running cost total at its last turn (a task's): a resumed conversation's totals go on
 	// from it, so its next run counts only what it spends itself.

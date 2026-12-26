@@ -1,9 +1,6 @@
-import { readApprovalSummary } from '../shared/approval.js';
-import { readShownDraft } from '../shared/spoken-tags.js';
 import {
 	isHeldAsk,
 	type PeerRequestStatus,
-	type PeerRun,
 	type StreamItem,
 	type PendingAsk,
 	type Session,
@@ -12,38 +9,12 @@ import {
 	type SubagentRun,
 } from '../shared/protocol.js';
 import { hasBackgroundWork } from '../state/subagents.js';
-import { describeWork, formatAge } from '../state/working.js';
-import { stripMarkdown } from './markdown.js';
-import { countOf } from './count.js';
-import { countMachineRefs, listActiveRefs } from '../shared/active.js';
-import { baseRef, machineOf, readMachine } from '../shared/machine-ref.js';
-import {
-	isMachineReachable,
-	isNamed,
-	readMachineTitle,
-	readSessionLabel,
-} from '../shared/machines.js';
 
-export interface Badge {
+interface Badge {
 	dot: string;
 	label: string;
 	isAlarm: boolean;
 }
-
-// Under a session's name: its machine, its crew label when a name hides it, and how long it has been
-// in its state ("This Mac · running 7m").
-export const describeSessionMeta = (state: State, session: Session, now: number): string => {
-	const badge = describeSessionBadge(session, state.asks);
-	const work = describeWork(session, now);
-
-	return [
-		readMachineTitle(state, readMachine(session.ref)),
-		session.label !== readSessionLabel(state, session.ref) ? session.label : '',
-		`${badge.label}${work.for ? ` ${work.for}` : ''}`,
-	]
-		.filter(Boolean)
-		.join(' · ');
-};
 
 export const describeSessionBadge = (session: Session, asks: PendingAsk[]): Badge => {
 	const sessionAsks = asks.filter((ask) => ask.ref === session.ref);
@@ -95,62 +66,6 @@ export const describeSessionBadge = (session: Session, asks: PendingAsk[]): Badg
 	}
 };
 
-// label: what the session is called on screen, for the line that says how to activate it.
-// isSessionActive: an active one stopped (a crash, its machine away) needs no "activate".
-export const readLastLine = (session: Session, label: string, isSessionActive: boolean): string => {
-	const draft = readShownDraft(session.draft);
-
-	if (draft) {
-		return stripMarkdown(draft);
-	}
-
-	for (let i = session.stream.length - 1; i >= 0; i--) {
-		const item = session.stream[i];
-
-		if (!item) {
-			continue;
-		}
-
-		if (item.kind === 'text') {
-			return stripMarkdown(item.text);
-		}
-
-		if (item.kind === 'tool') {
-			return `${item.name}: ${item.summary}`;
-		}
-
-		if (item.kind === 'user') {
-			return item.isApproval
-				? `allowed once: ${readApprovalSummary(item.text)}`
-				: item.from
-					? `from ${item.from}: ${item.text}`
-					: `you: ${item.text}`;
-		}
-	}
-
-	if (session.status !== 'stopped') {
-		return '';
-	}
-
-	return isSessionActive ? 'Not running.' : `Not running: activate ${label} to start it.`;
-};
-
-// An active ref with no session: its machine is out of reach (it may come back), or the worktree is gone.
-export const describeMissingActive = (state: State, ref: string): string => {
-	const machine = machineOf(ref);
-	const label = readSessionLabel(state, ref);
-
-	if (machine && !isMachineReachable(state, machine)) {
-		return `${label} · ${readMachineTitle(state, machine)} out of reach`;
-	}
-
-	return machine ? `${readMachineTitle(state, machine)} · ${label} · gone` : `${label} · gone`;
-};
-
-// The hover on a named session's label: the crew ref it stands for.
-export const readRefTitle = (state: State, ref: string): string | undefined =>
-	isNamed(state, ref) ? ref : undefined;
-
 // A long diff shows this many lines until it is opened: cut at a line, never mid-line.
 export const DIFF_FOLD_LINES = 12;
 
@@ -180,21 +95,6 @@ export const classifyDiffLine = (line: string): 'add' | 'del' | 'h' | 'ctx' => {
 	return 'ctx';
 };
 
-// A sub-agent's transcript, by the Agent call that started it: its row in the history opens it.
-export const findRunFor = (
-	session: Pick<Session, 'subagentRuns'>,
-	toolUseId: string | undefined,
-): SubagentRun | null =>
-	toolUseId === undefined
-		? null
-		: (session.subagentRuns.find((run) => run.toolUseId === toolUseId) ?? null);
-
-export const isRunRunning = (session: Pick<Session, 'subagents'>, run: SubagentRun): boolean =>
-	session.subagents.some((subagent) => subagent.taskId === run.taskId);
-
-export const describeRunStatus = (run: SubagentRun, isRunning: boolean, now: number): string =>
-	isRunning ? `running · ${formatAge(now - run.startedAt)}` : 'done';
-
 // Its last words are what it hands back: once it has ended on text, that text is its report and is
 // not shown again among its lines. One that ended on a call or a result (killed, failed) has none.
 export const splitRunReport = (
@@ -208,72 +108,12 @@ export const splitRunReport = (
 		: { lines: run.items, report: null };
 };
 
-// What a machine holds, in a few words: Home's cards and the New menu say it the same way.
-export const describeCounts = (state: State, machine: string): string => {
-	const { worktrees, active, plain } = countMachineRefs(state, machine);
-
-	return [
-		countOf(worktrees, 'workstream'),
-		`${active} active`,
-		...(plain > 0 ? [`${plain} plain`] : []),
-	].join(' · ');
-};
-
 // A session waiting on the developer: an ask, a confirm, a "needs you" line.
 export const isWaiting = (state: State, ref: string): boolean => {
 	const session = state.sessions[ref];
 
 	return session ? describeSessionBadge(session, state.asks).isAlarm : false;
 };
-
-export interface GroupLook {
-	// Its members' dots, the one that most needs the developer first; at most four.
-	dots: string[];
-	// A member needs the developer: the count turns red.
-	isAlarm: boolean;
-	// The session on screen (or one of its tasks) is one of its members: the chip's tint is stronger.
-	holdsScreen: boolean;
-}
-
-const GROUP_DOTS_SHOWN = 4;
-
-const rankBadge = (badge: Badge): number => {
-	if (badge.isAlarm) {
-		return 0;
-	}
-
-	if (badge.dot === 'running' || badge.dot === 'starting') {
-		return 1;
-	}
-
-	return badge.dot === 'idle' ? 2 : 3;
-};
-
-const readBadges = (state: State, refs: string[]): Badge[] =>
-	refs.flatMap((ref) => {
-		const session = state.sessions[ref];
-
-		return session ? [describeSessionBadge(session, state.asks)] : [];
-	});
-
-// refs: the members present now (shared/groups.ts listPresentMembers).
-export const describeGroup = (state: State, refs: string[]): GroupLook => {
-	const badges = readBadges(state, refs).sort((left, right) => rankBadge(left) - rankBadge(right));
-
-	return {
-		dots: badges.slice(0, GROUP_DOTS_SHOWN).map((badge) => badge.dot),
-		isAlarm: badges.some((badge) => badge.isAlarm),
-		holdsScreen: state.view.kind === 'session' && refs.includes(baseRef(state.view.ref)),
-	};
-};
-
-// While a group is open the bar hides every other session: one of them needing the developer puts a
-// red dot on the group's ‹.
-export const hasHiddenAlarm = (state: State, shown: string[]): boolean =>
-	readBadges(
-		state,
-		listActiveRefs(state).filter((ref) => !shown.includes(ref)),
-	).some((badge) => badge.isAlarm);
 
 // ── Sessions asking sessions ──
 
@@ -352,25 +192,6 @@ export const describePeerCard = (item: AskCard): PeerCardLook => {
 		isWaiting: item.status === 'asking',
 	};
 };
-
-const RUN_STATUS: Partial<Record<PeerRequestStatus, string>> = {
-	asking: 'looking',
-	waiting_ok: 'waiting for your OK',
-	answered: 'answered',
-	refused: 'not allowed',
-	failed: 'no answer',
-};
-
-const SECRET_RUN_STATUS: Partial<Record<PeerRequestStatus, string>> = {
-	waiting_ok: 'waiting for your OK',
-	asking: 'copying',
-	answered: 'copied',
-	refused: 'refused',
-	failed: 'not copied',
-};
-
-export const describePeerRunStatus = (run: PeerRun): string =>
-	(run.kind === 'secret' ? SECRET_RUN_STATUS : RUN_STATUS)[run.status] ?? run.status;
 
 // Two letters for a session's badge: store-front/main → SF, checkout → CH.
 export const readInitials = (label: string): string => {

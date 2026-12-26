@@ -162,16 +162,6 @@ describe('names_loaded', () => {
 });
 
 describe('names of a machine that goes away', () => {
-	it('remove_machine → its names dropped, this Mac keeps its own', () => {
-		const state = connected([
-			{ type: 'rename_session', ref: REMOTE, name: 'voice os dev' },
-			{ type: 'rename_session', ref: LOCAL, name: 'shop' },
-			{ type: 'remove_machine', id: 'vm1' },
-		]);
-
-		expect(state.names).toEqual({ [LOCAL]: 'shop' });
-	});
-
 	it('its machine gone from machines.json → its names dropped', () => {
 		const state = connected([
 			{ type: 'rename_session', ref: REMOTE, name: 'voice os dev' },

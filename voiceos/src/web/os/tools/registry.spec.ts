@@ -1,41 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js';
-import type { ApiAsk } from '../../../api/schema.js';
-import type { ActResult, HttpMethod, OsClient } from '../client.js';
-import type { Overview } from '../os-context.js';
-import { MACHINES, permission, session, summary, task } from '../spec-fixtures.js';
-import { toOsCall } from './dispatch.js';
-import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
-import {
-	answerAsk,
-	decideQueued,
-	type MUTATIONS,
-	sendWords,
-	serversLifecycle,
-	taskVerb,
-} from './mutations.js';
+import { permission } from '../spec-fixtures.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
 import { screenOfPane } from './screens.js';
-import {
-	describeSession,
-	sessionActions,
-	sessionView,
-	taskView,
-	toSessionPaneData,
-	viewOf,
-} from './session-tools.js';
-import { devServers, describeServers, runsView, serversActions } from './side-tools.js';
-import {
-	byId,
-	click,
-	fakeApi,
-	ids,
-	main,
-	OVERVIEW_READS,
-	overview,
-	WORKSTREAM,
-} from './tool-fixtures.js';
+import { sessionActions, toSessionPaneData } from './session-tools.js';
+import { serversActions } from './side-tools.js';
+import { main, overview, WORKSTREAM } from './tool-fixtures.js';
 
 describe('the registry', () => {
 	it('every tool name is unique, and the session and task views carry the names news opens', () => {

@@ -1,4 +1,4 @@
-// The settings of the Voice OS tab, one list: each row of the Settings card and the card it opens
+// The settings of Chat, one list: each row of the Settings card and the card it opens
 // beside. Nothing secret is here or in the pane's data: keys and pairing links stay in the card
 // that shows them.
 import type { ApiMachine } from '../../../api/schema.js';
@@ -14,7 +14,7 @@ export type SectionId = (typeof SECTION_IDS)[number];
 
 export interface SettingsSection {
 	id: SectionId;
-	head: 'Voice OS' | 'crew';
+	head: 'Chat' | 'crew';
 	title: string;
 	// Under the title of its own card.
 	sub: string;
@@ -25,31 +25,31 @@ export interface SettingsSection {
 export const SECTIONS: SettingsSection[] = [
 	{
 		id: 'phone',
-		head: 'Voice OS',
+		head: 'Chat',
 		title: 'Phone and tablet',
-		sub: 'The same Voice OS, sized for its screen',
+		sub: 'The same page, sized for its screen',
 		hint: 'the code to scan, the phones signed in, Tailscale: “show the code for my phone”',
 	},
 	{
 		id: 'voice',
-		head: 'Voice OS',
+		head: 'Chat',
 		title: 'Voice',
 		sub: 'Optional: everything else works without it',
 		hint: 'the voice keys: “show the voice keys”',
 	},
 	{
 		id: 'say',
-		head: 'Voice OS',
+		head: 'Chat',
 		title: 'What you can say',
 		sub: 'In your own words. These are examples',
 		hint: 'examples of what to say: “what can I say”, “help”',
 	},
 	{
 		id: 'opening',
-		head: 'Voice OS',
+		head: 'Chat',
 		title: 'Opening crew',
 		sub: 'What you see first, in this browser',
-		hint: 'what crew opens on: Home, Voice OS or Chat',
+		hint: 'what crew opens on: Home or Chat',
 	},
 	{
 		id: 'machines',
@@ -72,7 +72,6 @@ export const sectionOf = (id: SectionId): SettingsSection =>
 
 export const OPENING_NAMES: Record<OpeningPage, string> = {
 	home: 'Home',
-	os: 'Voice OS',
 	chat: 'Chat',
 };
 

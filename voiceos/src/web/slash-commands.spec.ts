@@ -13,7 +13,7 @@ import {
 const SESSION = [
 	{ name: 'review', description: 'Review a pull request', argumentHint: '<pr>' },
 	{ name: 'release-notes', description: 'Write the notes', argumentHint: '' },
-	// A session command Voice OS's own of that name hides.
+	// A session command Chat's own of that name hides.
 	{ name: 'model', description: "Claude's model picker", argumentHint: '' },
 ];
 
@@ -31,7 +31,7 @@ describe('filterCommands', () => {
 	const names = (typed: string, hasSession = true) =>
 		filterCommands(typed, SESSION, hasSession).map((entry) => `${entry.source}:${entry.name}`);
 
-	it("everything for a bare /: the session's first, then Voice OS's", () => {
+	it("everything for a bare /: the session's first, then Chat's", () => {
 		const all = names('');
 
 		expect(all.slice(0, 2)).toEqual(['session:review', 'session:release-notes']);
@@ -50,7 +50,7 @@ describe('filterCommands', () => {
 		]);
 	});
 
-	it('no session on screen: only the Voice OS commands that need none', () => {
+	it("no session on screen: only Chat's commands that need none", () => {
 		expect(filterCommands('', [], false).map((entry) => entry.name)).toEqual([
 			'debug',
 			'update',
@@ -80,7 +80,7 @@ describe('parseVoiceOsCommand', () => {
 		['/restart', { kind: 'restart' }],
 	])('%p → %p', (text, action) => expect(parseVoiceOsCommand(text, true)).toEqual(action as never));
 
-	it("Claude's commands, skills, unknown words and plain text are not Voice OS's", () => {
+	it("Claude's commands, skills, unknown words and plain text are not Chat's", () => {
 		for (const text of ['/review 12', '/compact', '/whatever', 'stop the build', 'go /stop']) {
 			expect(parseVoiceOsCommand(text, true)).toBeNull();
 		}

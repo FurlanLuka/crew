@@ -1,4 +1,4 @@
-// search_files: Voice OS's own search over a session's folders. Claude Code no longer ships Grep or
+// search_files: the server's own search over a session's folders. Claude Code no longer ships Grep or
 // Glob as tools (its search runs through Bash), and the read-only copy that answers another
 // session's ask may not run Bash, so the copy searches with this instead. Read-only, inside the
 // session's roots, never a secret, never a binary.
@@ -31,7 +31,7 @@ const MAX_MATCHES = 100;
 const MAX_LISTED = 200;
 const MAX_LINE_CHARS = 200;
 const BINARY_SNIFF_BYTES = 8_000;
-// A longer line (minified code, a one-line JSON dump) is never tested: the regex runs on Voice OS's
+// A longer line (minified code, a one-line JSON dump) is never tested: the regex runs on the server's
 // own event loop, so neither a long line nor a long search may hold it.
 const MAX_TESTED_LINE = 2_000;
 const MAX_SEARCH_MS = 5_000;

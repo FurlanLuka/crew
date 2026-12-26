@@ -1,4 +1,4 @@
-// The hand-overs Voice OS gave each main session, by task ref → the handed time then
+// The hand-overs the server gave each main session, by task ref → the handed time then
 // (state.handsDelivered): kept so a restart never delivers one twice.
 import { existsSync, readFileSync } from 'node:fs';
 import { writeJsonAtomic } from './json-file.js';

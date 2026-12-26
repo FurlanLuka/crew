@@ -1,6 +1,6 @@
 // Import a crew export: the file, then every choice made up front (what needs one first, what will
 // just happen, the workspaces those choices allow), then one Import that runs it all and makes each
-// workspace's main worktree, then Voice OS or the board. Nothing happens until Import.
+// workspace's main worktree, then Chat or the board. Nothing happens until Import.
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { countOf } from '../count.js';
 import { type RunnerRow, isCleanFinish, listRunnerRows } from '../home/first-run.js';
@@ -557,21 +557,21 @@ const describeDone = ({ projects, workspaces, failed }: DoneSummary): string =>
 
 const DoneStep = ({ ctx, summary }: { ctx: SetupContext; summary: DoneSummary }) => {
 	const first = summary.workspaces[0] ?? null;
-	const voiceRef = useRef<HTMLButtonElement | null>(null);
+	const chatRef = useRef<HTMLButtonElement | null>(null);
 	const boardRef = useRef<HTMLButtonElement | null>(null);
 
 	useEffect(() => {
-		(first ? voiceRef : boardRef).current?.focus({ preventScroll: true });
+		(first ? chatRef : boardRef).current?.focus({ preventScroll: true });
 	}, [first]);
 
 	return (
 		<div className="launch-choices">
 			<button
-				ref={voiceRef}
+				ref={chatRef}
 				type="button"
 				className={`launch-choice ${first ? 'last' : ''}`}
 				disabled={!first}
-				onClick={() => first && ctx.openVoice(first)}
+				onClick={() => first && ctx.openChat(first)}
 			>
 				<b>Open Chat</b>
 				<span>

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import type { Input, Observation, State } from '../shared/protocol.js';
-import { parentView } from '../shared/machines.js';
 import type { Effect } from './reducer.js';
 import { createFixtureState } from '../../test/support/state.js';
 import { run, worktree } from '../../test/support/reduce.js';
@@ -49,20 +48,6 @@ describe('activate', () => {
 		expect(effects).toEqual([{ type: 'worker_start', ref: OTHER, mode: 'auto' }]);
 	});
 
-	it('already on screen → started, opened from Active now', () => {
-		const { state, effects } = run(
-			[
-				{ type: 'switch_view', view: { kind: 'session', ref: OTHER } },
-				{ type: 'activate', ref: OTHER },
-			],
-			{ start: connected() },
-		);
-
-		expect(starts(effects)).toEqual([OTHER]);
-		expect(state.view).toEqual({ kind: 'session', ref: OTHER, from: 'active' });
-		expect(parentView(state)).toEqual({ kind: 'active' });
-	});
-
 	it('from the page, its machine out of reach → added, nothing sent', () => {
 		const { state, effects } = run(
 			[
@@ -99,14 +84,14 @@ describe('activate', () => {
 		expect(effects).toEqual([]);
 	});
 
-	it('a worktree Voice OS has not listed yet → held, and crew read again now', () => {
-		const { state, effects } = run([{ type: 'activate', ref: 'store/wrk9', open: true }], {
+	it('a worktree the server has not listed yet → held, and crew read again now', () => {
+		const { state, effects } = run([{ type: 'activate', ref: 'store/wrk9' }], {
 			start: connected(),
 			at: 50,
 		});
 
 		expect(state.active).toEqual([]);
-		expect(state.pendingActivations).toEqual([{ ref: 'store/wrk9', at: 50, isOpening: true }]);
+		expect(state.pendingActivations).toEqual([{ ref: 'store/wrk9', at: 50 }]);
 		expect(effects).toEqual([{ type: 'refresh_worktrees' }]);
 	});
 
@@ -215,20 +200,6 @@ describe('deactivate', () => {
 		expect(state.active).toEqual([OTHER, LOCAL]);
 	});
 
-	it('the session on screen → it stays on screen, no longer from Active: Esc goes to its machine', () => {
-		const { state } = run(
-			[
-				{ type: 'switch_view', view: { kind: 'session', ref: OTHER } },
-				{ type: 'deactivate', ref: OTHER },
-			],
-			{ start: activeIdle() },
-		);
-
-		expect(state.view).toEqual({ kind: 'session', ref: OTHER });
-		expect(state.focus).toBe(OTHER);
-		expect(parentView(state)).toEqual({ kind: 'activate', machine: 'local' });
-	});
-
 	it("an inactive session, or this Mac's setup → nothing", () => {
 		const start = run(
 			[{ type: 'worktrees', worktrees: [worktree(LOCAL), worktree(OTHER), worktree('setup')] }],
@@ -247,24 +218,18 @@ describe('deactivate', () => {
 describe('stopWorker', () => {
 	const NOW = 1_000_000;
 	const WORKING = 'store-front/wrk1';
-	const SCREEN = 'store-front/main';
 
-	// Everything Voice OS can hold for one session, with the developer on another one.
-	const holding = (): State => {
-		const state = createFixtureState(
+	// Everything the server can hold for one session.
+	const holding = (): State =>
+		createFixtureState(
 			{
-				view: SCREEN,
 				ask: 'permission',
 				askOn: WORKING,
 				denied: WORKING,
-				offer: { ref: WORKING, secondsAgo: 2 },
 				work: [{ ref: WORKING, request: 'Run the tests.', minutesAgo: 2, queued: ['then lint'] }],
 			},
 			NOW,
 		);
-
-		return { ...state, focus: WORKING };
-	};
 
 	it('→ everything held for it let go; the others keep theirs', () => {
 		const { state } = stopWorker(holding(), WORKING);
@@ -278,8 +243,6 @@ describe('stopWorker', () => {
 		});
 		expect(state.asks).toEqual([]);
 		expect(state.denials).toEqual([]);
-		expect(state.devOffer).toBeNull();
-		expect(state.focus).toBeNull();
 	});
 
 	it('→ its asks denied, its worker stopped', () => {
@@ -294,12 +257,6 @@ describe('stopWorker', () => {
 			},
 			{ type: 'worker_stop', ref: WORKING },
 		]);
-	});
-
-	it('the session on screen → it keeps the focus', () => {
-		const onScreen: State = { ...holding(), view: { kind: 'session', ref: WORKING } };
-
-		expect(stopWorker(onScreen, WORKING).state.focus).toBe(WORKING);
 	});
 
 	it('already stopped → no worker_stop; a ref crew does not have → nothing', () => {
@@ -380,71 +337,16 @@ describe('a worktree that appears', () => {
 	});
 });
 
-describe('a switch to an active session', () => {
-	const active = (extra: Input[] = []): State =>
-		connected([{ type: 'activate', ref: REMOTE }, { type: 'activate', ref: LOCAL }, ...extra]);
-
-	it('from Active, Activate, Settings or another session → opened from Active', () => {
-		const starts: Input[] = [
-			{ type: 'switch_view', view: { kind: 'active' } },
-			{ type: 'switch_view', view: { kind: 'activate', machine: 'vm1' } },
-			{ type: 'switch_view', view: { kind: 'settings' } },
-			{ type: 'switch_view', view: { kind: 'session', ref: OTHER } },
-		];
-
-		for (const start of starts) {
-			const state = active([
-				start,
-				{ type: 'switch_view', view: { kind: 'session', ref: REMOTE } },
-			]);
-
-			expect(state.view).toEqual({ kind: 'session', ref: REMOTE, from: 'active' });
-		}
-	});
-
-	it('to a session not active, even asked from Active → its machine', () => {
-		const state = active([
-			{ type: 'switch_view', view: { kind: 'session', ref: REMOTE } },
-			{ type: 'switch_view', view: { kind: 'session', ref: OTHER, from: 'active' } },
-		]);
-
-		expect(state.view).toEqual({ kind: 'session', ref: OTHER });
-		expect(parentView(state)).toEqual({ kind: 'activate', machine: 'local' });
-	});
-
-	it('switch to Active → no effects', () => {
-		const { effects } = run([{ type: 'switch_view', view: { kind: 'active' } }], {
-			start: active(),
-		});
-
-		expect(effects).toEqual([]);
-	});
-});
-
 describe('an active session that goes away', () => {
-	it('its worktree removed while open from Active → back to Active, still active', () => {
+	it('its worktree removed → still active, for when it is back', () => {
 		const state = connected([
 			{ type: 'activate', ref: OTHER },
-			{ type: 'switch_view', view: { kind: 'session', ref: OTHER } },
 			// A running session stays until its worker exits.
 			{ type: 'worker_exited', ref: OTHER, error: null },
 			{ type: 'worktrees', worktrees: [worktree(LOCAL)] },
 		]);
 
-		expect(state.view).toEqual({ kind: 'active' });
 		expect(state.active).toEqual([OTHER]);
-	});
-
-	it('remove_machine → its sessions leave the set, this Mac keeps its own; open from Active → Active', () => {
-		const state = connected([
-			{ type: 'activate', ref: REMOTE },
-			{ type: 'activate', ref: LOCAL },
-			{ type: 'switch_view', view: { kind: 'session', ref: REMOTE } },
-			{ type: 'remove_machine', id: 'vm1' },
-		]);
-
-		expect(state.active).toEqual([LOCAL]);
-		expect(state.view).toEqual({ kind: 'active' });
 	});
 
 	it('its machine gone from machines.json → its sessions leave the set', () => {
@@ -697,25 +599,24 @@ describe('words for an inactive session on a machine out of reach', () => {
 	});
 });
 
-describe('"Open Voice OS" on a worktree crew made moments ago', () => {
+describe('"Open in Chat" on a worktree crew made moments ago', () => {
 	const NEW = 'store/wrk9';
 	const listed = [worktree(LOCAL), worktree(OTHER), worktree(NEW)];
 
-	it('before Voice OS knows it → held; the next list has it → activated, started and shown from Active', () => {
-		const held = run([{ type: 'activate', ref: NEW, open: true }], { start: connected(), at: 100 });
+	it('before the server knows it → held; the next list has it → activated and started', () => {
+		const held = run([{ type: 'activate', ref: NEW }], { start: connected(), at: 100 });
 		const { state, effects } = run([{ type: 'worktrees', worktrees: listed }], {
 			start: held.state,
 			at: 200,
 		});
 
 		expect(state.active).toEqual([NEW]);
-		expect(state.view).toEqual({ kind: 'session', ref: NEW, from: 'active' });
 		expect(state.pendingActivations).toEqual([]);
 		expect(starts(effects)).toEqual([NEW]);
 	});
 
 	it('a list without it → still held; past PENDING_ACTIVATION_MS → let go', () => {
-		const held = run([{ type: 'activate', ref: NEW, open: true }], { start: connected(), at: 100 });
+		const held = run([{ type: 'activate', ref: NEW }], { start: connected(), at: 100 });
 		const without = { type: 'worktrees' as const, worktrees: [worktree(LOCAL), worktree(OTHER)] };
 		const soon = run([without], { start: held.state, at: 100 + PENDING_ACTIVATION_MS - 1 });
 		const late = run([without], { start: soon.state, at: 100 + PENDING_ACTIVATION_MS });
@@ -723,61 +624,5 @@ describe('"Open Voice OS" on a worktree crew made moments ago', () => {
 		expect(soon.state.pendingActivations.map((pending) => pending.ref)).toEqual([NEW]);
 		expect(late.state.pendingActivations).toEqual([]);
 		expect(late.state.active).toEqual([]);
-	});
-
-	it('activated without open → active, the screen stays where it was', () => {
-		const held = run([{ type: 'activate', ref: NEW }], { start: connected(), at: 100 });
-		const { state } = run([{ type: 'worktrees', worktrees: listed }], {
-			start: held.state,
-			at: 200,
-		});
-
-		expect(state.active).toEqual([NEW]);
-		expect(state.view.kind).toBe('active');
-	});
-
-	it('a worktree already known, opened → activated and shown in one input', () => {
-		const { state, effects } = run([{ type: 'activate', ref: OTHER, open: true }], {
-			start: connected(),
-		});
-
-		expect(state.active).toEqual([OTHER]);
-		expect(state.view).toEqual({ kind: 'session', ref: OTHER, from: 'active' });
-		expect(starts(effects)).toEqual([OTHER]);
-	});
-});
-
-describe('move_active', () => {
-	const ordered = (active: string[]): State => ({ ...known(), active });
-
-	it('before another → just before it; null → the end; nothing starts or stops', () => {
-		const state = ordered([LOCAL, OTHER, REMOTE]);
-		const toFront = run([{ type: 'move_active', ref: REMOTE, before: LOCAL }], { start: state });
-		const toEnd = run([{ type: 'move_active', ref: LOCAL, before: null }], { start: state });
-
-		expect(toFront.state.active).toEqual([REMOTE, LOCAL, OTHER]);
-		expect(toEnd.state.active).toEqual([OTHER, REMOTE, LOCAL]);
-		expect(toFront.effects).toEqual([]);
-		expect(toFront.state.sessions).toBe(state.sessions);
-	});
-
-	it('a ref not active, an anchor not active, or itself → the order as it was', () => {
-		const state = ordered([LOCAL, OTHER]);
-
-		for (const input of [
-			{ type: 'move_active', ref: REMOTE, before: LOCAL },
-			{ type: 'move_active', ref: LOCAL, before: REMOTE },
-			{ type: 'move_active', ref: LOCAL, before: LOCAL },
-		] as const) {
-			expect(run([input], { start: state }).state.active).toEqual([LOCAL, OTHER]);
-		}
-	});
-
-	it('an active ref whose session is gone keeps its place among the moves', () => {
-		const state = ordered([LOCAL, 'gone/main', OTHER]);
-
-		expect(
-			run([{ type: 'move_active', ref: OTHER, before: LOCAL }], { start: state }).state.active,
-		).toEqual([OTHER, LOCAL, 'gone/main']);
 	});
 });

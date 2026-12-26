@@ -12,7 +12,7 @@ import (
 	crewExec "github.com/FurlanLuka/crew/crew/internal/exec"
 )
 
-// RemoteSessionName is the tmux session a remote machine's Voice OS daemon
+// RemoteSessionName is the tmux session a remote machine's server daemon
 // runs in: the sessions it drives live as long as it does, whatever happens
 // to the SSH link a main reaches it through. Outside crew-dev-*, so crew dev
 // stop leaves it alone; uninstall stops it by name. A var so tests use
@@ -83,7 +83,7 @@ func InspectRemote() RemoteStatus {
 	return st
 }
 
-// CockpitRunning: this machine runs Voice OS as a main. A machine is a main or
+// CockpitRunning: this machine runs the server as a main. A machine is a main or
 // a remote, never both — two drivers on one worktree's Claude would fight.
 // Either name counts: a server started before the rename runs under the
 // legacy one.

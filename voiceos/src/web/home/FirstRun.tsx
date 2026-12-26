@@ -133,17 +133,17 @@ const PrepareStep = ({ worktreeRef: ref, onAskClaude, onReady }: PrepareStepProp
 interface ReadyStepProps {
 	worktreeRef: string;
 	status: CrewSetupStatus | null;
-	onOpenVoice: () => void;
+	onOpenChat: () => void;
 	onSetUp: () => void;
 }
 
-const ReadyStep = ({ worktreeRef: ref, status, onOpenVoice, onSetUp }: ReadyStepProps) => {
+const ReadyStep = ({ worktreeRef: ref, status, onOpenChat, onSetUp }: ReadyStepProps) => {
 	const { lead, isNothingInstalled } = describeReady(status);
-	const voiceRef = useRef<HTMLButtonElement | null>(null);
+	const chatRef = useRef<HTMLButtonElement | null>(null);
 	const setupRef = useRef<HTMLButtonElement | null>(null);
 
 	useEffect(() => {
-		(isNothingInstalled ? setupRef : voiceRef).current?.focus({ preventScroll: true });
+		(isNothingInstalled ? setupRef : chatRef).current?.focus({ preventScroll: true });
 	}, [isNothingInstalled]);
 
 	return (
@@ -152,10 +152,10 @@ const ReadyStep = ({ worktreeRef: ref, status, onOpenVoice, onSetUp }: ReadyStep
 			<p className="fr-lead">{lead}</p>
 			<div className="launch-choices">
 				<button
-					ref={voiceRef}
+					ref={chatRef}
 					type="button"
 					className={`launch-choice ${isNothingInstalled ? '' : 'last'}`}
-					onClick={onOpenVoice}
+					onClick={onOpenChat}
 				>
 					<b>Open Chat</b>
 					<span>Write to your first session. It opens on {ref}.</span>
@@ -180,7 +180,7 @@ const ReadyStep = ({ worktreeRef: ref, status, onOpenVoice, onSetUp }: ReadyStep
 export interface FirstRunProps {
 	// The one worktree still being made when the page was opened: its progress, no opening.
 	resume: string | null;
-	openVoice: (ref: string) => void;
+	openChat: (ref: string) => void;
 	askClaude: (prompt: string) => void;
 	goSetup: () => void;
 	goImport: () => void;
@@ -238,7 +238,7 @@ const WaysIn = ({ isReady, onImport, onStepByStep, onSkip }: WaysInProps) => {
 
 export const FirstRun = ({
 	resume,
-	openVoice,
+	openChat,
 	askClaude,
 	goSetup,
 	goImport,
@@ -319,7 +319,7 @@ export const FirstRun = ({
 						<ReadyStep
 							worktreeRef={created}
 							status={finished}
-							onOpenVoice={() => openVoice(created)}
+							onOpenChat={() => openChat(created)}
 							onSetUp={goSetup}
 						/>
 					)}

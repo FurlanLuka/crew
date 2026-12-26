@@ -1,17 +1,11 @@
 // The session's permission mode, left of the box: tap it, pick another. The state says the mode;
-// the chip follows it, so a pick shows once Voice OS has taken it.
+// the chip follows it, so a pick shows once the server has taken it.
 import { useCallback, useRef, useState } from 'react';
 import { useDismiss } from '../use-dismiss.js';
 import { MODE_LABELS } from '../../shared/modes.js';
-import {
-	SESSION_MODES,
-	type ClientMessage,
-	type SessionMode,
-	type State,
-} from '../../shared/protocol.js';
-import { canChooseMode, readMode } from '../../shared/modes.js';
+import { SESSION_MODES, type SessionMode } from '../../shared/protocol.js';
 
-export const MODE_HINTS: Record<SessionMode, string> = {
+const MODE_HINTS: Record<SessionMode, string> = {
 	auto: "Claude Code's classifier decides",
 	plan: 'It plans and changes nothing',
 	ask: 'Every permission comes to you',
@@ -19,7 +13,7 @@ export const MODE_HINTS: Record<SessionMode, string> = {
 };
 
 // Short on the chip; the menu says the full name.
-export const CHIP_LABELS: Record<SessionMode, string> = { ...MODE_LABELS, skip: 'Skip' };
+const CHIP_LABELS: Record<SessionMode, string> = { ...MODE_LABELS, skip: 'Skip' };
 
 interface ModeChipProps {
 	mode: SessionMode;
@@ -27,18 +21,6 @@ interface ModeChipProps {
 	canChoose: boolean;
 	onPick: (mode: SessionMode) => void;
 }
-
-// The cockpit's State as the chip's props; the Voice OS tab gives the chat API's.
-export const readModeChipProps = (
-	state: State,
-	sessionRef: string,
-	send: (message: ClientMessage) => void,
-): ModeChipProps => ({
-	mode: readMode(state, sessionRef),
-	canChoose: canChooseMode(state, sessionRef),
-	onPick: (mode) =>
-		send({ type: 'action', action: { type: 'set_mode', ref: sessionRef, mode, by: 'page' } }),
-});
 
 export const ModeChip = ({ mode, canChoose, onPick }: ModeChipProps) => {
 	const [isOpen, setIsOpen] = useState(false);
@@ -92,10 +74,3 @@ export const ModeChip = ({ mode, canChoose, onPick }: ModeChipProps) => {
 		</div>
 	);
 };
-
-// A session left in Skip shows it off-screen too: on its tab and its Active row.
-export const SkipBadge = () => (
-	<span className="skip-badge" title="Skip permissions: it runs everything, nothing checked">
-		skip
-	</span>
-);

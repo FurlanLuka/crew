@@ -54,7 +54,7 @@ export const Sheet = ({
 	</section>
 );
 
-// How a sheet looks where it is drawn: Chat's own, or the Voice OS tab's board, where the answers can
+// How a sheet looks where it is drawn: Set up's chat, or Chat's board, where the answers can
 // also be said (each foot says the words that answer it), a plan is a question that approves into the
 // mode before Plan, and a blocked command is drawn to read.
 export type SheetLook = 'chat' | 'board';

@@ -1,4 +1,4 @@
-// The "/" menu of a session's box in the Voice OS tab: the session's commands and Voice OS's own,
+// The "/" menu of a session's box in Chat: the session's commands and Chat's own,
 // picked by keyboard, mouse and touch, and what each does.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { Page } from 'playwright';
@@ -30,7 +30,7 @@ const openSignals = async (viewport?: { width: number; height: number }) => {
 			{ name: 'simplify', description: 'Tidy the changed code', argumentHint: '' },
 		],
 	});
-	const tab = await openQuiet(`/os/session/${SIGNALS}`, viewport);
+	const tab = await openQuiet(`/chat/session/${SIGNALS}`, viewport);
 
 	await waitForTitle(tab.page, 'signals');
 	await boxOf(tab.page).click();
@@ -48,7 +48,7 @@ const saidTo = () => [
 describe('the "/" menu', () => {
 	useFreshServer('test');
 
-	it('"/" → the session’s, then Voice OS’s; a letter filters; Esc closes, and the card beside stays', async () => {
+	it('"/" → the session’s, then Chat’s; a letter filters; Esc closes, and the card beside stays', async () => {
 		const { context, page } = await openSignals();
 
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
