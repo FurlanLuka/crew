@@ -13,7 +13,11 @@ const css = ['styles', 'session', 'crew', 'os', 'os-phone', 'os-pieces']
 	.replace(/\n\s*\n+/g, '\n');
 const SEARCH = 'A mockup of a home screen for a chat app that runs coding sessions, shown as a wide window and a phone, in a dark interface with cards.';
 
-const PAGES = [
+const PAGES: ({ screen: string; title: string; idea: string; works: string; search: string } & {
+	busy?: string;
+	quiet?: string;
+	names?: string[];
+})[] = [
 	{
 		screen: 'turn',
 		title: 'Home: your turn',
@@ -43,6 +47,16 @@ const PAGES = [
 		search: `${SEARCH} This one adds a first-time row that teaches voice commands one by one.`,
 	},
 	{
+		screen: 'start',
+		title: 'Home: first project',
+		idea: 'The first run on the real page. The row on top leads you from signing in to your first project running, and rings the thing to press. It follows you from screen to screen and goes away at the end.',
+		works: 'Press the ringed button, or Next, to move on. The other buttons do nothing.',
+		search: `${SEARCH} This one is a click-through of a first run, from signing in to a first project running.`,
+		busy: 'It all works',
+		quiet: 'An install fails',
+		names: ['Get ready', 'Ask Crew', 'Pick your repos', 'An install fails', 'Open its session', 'Ask it something', 'Open the dev servers', 'Open the app', 'Go home', 'All set'],
+	},
+	{
 		screen: 'next',
 		title: 'Home: what next',
 		idea: 'Home starts with a message box for new work. Below it is one ranked list of what to do next: answer this, fix that, review this, start that.',
@@ -54,7 +68,15 @@ const PAGES = [
 mkdirSync(out, { recursive: true });
 
 for (const page of PAGES) {
-	const values: Record<string, string> = { ...page, css, js: here('screen.js') };
+	const isStart = page.screen === 'start';
+	const values: Record<string, string> = {
+		busy: 'Three things waiting',
+		quiet: 'Nothing waiting',
+		...page,
+		names: JSON.stringify(page.names ?? []),
+		css,
+		js: here('screen.js').replace('{{start}}', () => (isStart ? here('start.js') : '')),
+	};
 
 	writeFileSync(
 		join(out, `home-${page.screen}.html`),

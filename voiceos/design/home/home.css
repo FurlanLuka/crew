@@ -63,6 +63,21 @@
 .os-phone .hm-learn { margin-bottom: 8px; padding: 8px 8px 12px 16px; gap: 6px; }
 .os-phone .hm-step b { font-size: 16px; line-height: 1.35; }
 
+/* The first run: the row leads, and what it points at is ringed on the page. */
+.hm-start .hm-steps { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.hm-ready { display: grid; gap: 18px; width: 100%; max-width: 620px; margin: 0 auto; padding: 14px 0 20px; }
+.hm-ready .os-btns { gap: 14px; padding: 0 4px; font-size: 13px; }
+.hm-point { outline: 2px solid #fff; outline-offset: 3px; animation: hm-point 1.8s ease-in-out infinite; }
+.os-brand.hm-point { padding: 4px 8px; margin-left: -8px; border-radius: 9px; }
+@keyframes hm-point { 50% { outline-color: rgba(255, 255, 255, 0.35); } }
+@media (prefers-reduced-motion: reduce) { .hm-point { animation: none; } }
+@media (max-width: 1100px) { .hm-start .hm-steps { grid-template-columns: minmax(0, 1fr); } }
+.os-phone .hm-start .hm-steps { grid-template-columns: minmax(0, 1fr); }
+.os-phone .hm-cards { position: relative; border-radius: 20px; overflow: hidden; }
+.os-phone .os-brand.hm-point { margin-left: 4px; }
+.os-phone .os-pane-btn.hm-point { outline-offset: -2px; }
+.os-phone .os-side:not(.full) .os-icon-btn.hm-point { outline-offset: 0; }
+
 /* What next */
 .hm-next { width: 100%; max-width: 760px; margin: 0 auto; padding: 44px 0 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .hm-brief { display: grid; gap: 10px; padding: 0 10px; }

@@ -11,9 +11,12 @@ h1{margin:0;font-size:32px;line-height:1.1;letter-spacing:-.02em}
 main>p{margin:10px 0 0;max-width:68ch;color:#d3d8de}
 .bar{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 0}
 .bar button,.strip button{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#3d424b;color:#f2f5f8;font:500 15px/1 inherit;font-family:inherit;cursor:pointer}
+.bar button:disabled{opacity:.45;cursor:default}
 .bar button[aria-pressed=true]{background:#fff;color:#000}
 button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 h2{margin:32px 0 10px;font-size:16px;font-weight:600}
+.bar b{align-self:center;font-weight:600}
+[hidden]{display:none!important}
 .shot{overflow:hidden;background:#050607;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
 .shot iframe{display:block;border:0;transform-origin:0 0}
 #phone{max-width:390px;border-radius:32px}
@@ -29,7 +32,8 @@ body.full .strip{display:flex;position:fixed;inset:0;flex-direction:column}
 <main>
 <h1>{{title}}</h1>
 <p>{{idea}}</p>
-<div class="bar"><button id="busy" type="button" aria-pressed="true">Three things waiting</button><button id="quiet" type="button" aria-pressed="false">Nothing waiting</button><button id="open" type="button">Fill this screen</button></div>
+<div class="bar"><button id="busy" type="button" aria-pressed="true">{{busy}}</button><button id="quiet" type="button" aria-pressed="false">{{quiet}}</button><button id="open" type="button">Fill this screen</button></div>
+<div class="bar" id="walk" hidden><button id="back" type="button">← Previous</button><button id="next" type="button">Next →</button><b id="where"></b></div>
 <h2>Wide window</h2><div class="shot" id="wide" data-w="1440" data-h="900"></div>
 <h2>Phone</h2><div class="shot" id="phone" data-w="390" data-h="844"></div>
 <small>A mockup with example data. {{works}}</small>
@@ -45,11 +49,12 @@ body.full .strip{display:flex;position:fixed;inset:0;flex-direction:column}
 {
   // Each size is its own frame, so the page's real width rules decide the layout.
   const text = (id) => document.getElementById(id).textContent;
-  let isQuiet = false;
+  let isQuiet = false, at = 0;
+  const names = () => ({{names}}).filter((name) => isQuiet || name !== 'An install fails');
   const frame = (label) => {
     const el = document.createElement('iframe');
     el.title = label;
-    el.srcdoc = '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + text('css') + '</style><div id="root"></div><script>const SCREEN = "{{screen}}", IS_QUIET = ' + isQuiet + ';\n' + text('js') + '<' + '/script></html>';
+    el.srcdoc = '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + text('css') + '</style><div id="root"></div><script>const SCREEN = "{{screen}}", IS_QUIET = ' + isQuiet + ', VIEW = ' + at + ';\n' + text('js') + '<' + '/script></html>';
     return el;
   };
   const shots = [...document.querySelectorAll('.shot')];
@@ -72,13 +77,27 @@ body.full .strip{display:flex;position:fixed;inset:0;flex-direction:column}
     for (const id of ['busy', 'quiet']) document.getElementById(id).setAttribute('aria-pressed', String((id === 'quiet') === isQuiet));
     fit();
   };
-  document.getElementById('busy').onclick = () => { isQuiet = false; fill(); };
-  document.getElementById('quiet').onclick = () => { isQuiet = true; fill(); };
+  // The walk-through page: one place in it, shared by every size on show.
+  const walk = (to) => {
+    at = Math.max(0, Math.min(names().length - 1, to));
+    document.querySelectorAll('iframe').forEach((el) => el.contentWindow.postMessage({ view: at }, '*'));
+    document.getElementById('where').textContent = `${at + 1} of ${names().length}: ${names()[at]}`;
+    document.getElementById('back').disabled = at === 0;
+    document.getElementById('next').disabled = at === names().length - 1;
+  };
+  const isWalk = names().length > 0;
+  document.getElementById('walk').hidden = !isWalk;
+  document.getElementById('back').onclick = () => walk(at - 1);
+  document.getElementById('next').onclick = () => walk(at + 1);
+  addEventListener('message', (event) => { if (Number.isInteger(event.data?.go)) walk(event.data.go); });
+  document.getElementById('busy').onclick = () => { isQuiet = false; if (isWalk) walk(0); fill(); };
+  document.getElementById('quiet').onclick = () => { isQuiet = true; if (isWalk) walk(names().indexOf('An install fails')); fill(); };
   document.getElementById('open').onclick = () => { location.hash = 'full'; };
   document.getElementById('close').onclick = () => { location.hash = 'sizes'; };
   addEventListener('hashchange', show);
   const watch = new ResizeObserver(fit);
   shots.forEach((shot) => watch.observe(shot));
+  if (isWalk) walk(0);
   fill();
   show();
 }
