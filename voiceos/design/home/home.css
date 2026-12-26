@@ -64,9 +64,12 @@
 .os-phone .hm-step b { font-size: 16px; line-height: 1.35; }
 
 /* The first run: the row leads, and what it points at is ringed on the page. */
-.hm-start .hm-steps { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.hm-start .hm-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.os-session .os-crew-hello { padding: 6px 0; }
 .hm-ready { display: grid; gap: 18px; width: 100%; max-width: 620px; margin: 0 auto; padding: 14px 0 20px; }
 .hm-ready .os-btns { gap: 14px; padding: 0 4px; font-size: 13px; }
+.hm-done { margin: 0; }
+.sh-option.hm-point { outline-offset: -2px; }
 .hm-point { outline: 2px solid #fff; outline-offset: 3px; animation: hm-point 1.8s ease-in-out infinite; }
 .os-brand.hm-point { padding: 4px 8px; margin-left: -8px; border-radius: 9px; }
 @keyframes hm-point { 50% { outline-color: rgba(255, 255, 255, 0.35); } }
@@ -76,7 +79,6 @@
 .os-phone .hm-cards { position: relative; border-radius: 20px; overflow: hidden; }
 .os-phone .os-brand.hm-point { margin-left: 4px; }
 .os-phone .os-pane-btn.hm-point { outline-offset: -2px; }
-.os-phone .os-side:not(.full) .os-icon-btn.hm-point { outline-offset: 0; }
 
 .hm-with .hm-cards > .os-main { min-width: 0; }
 .os-brand:disabled { cursor: default; }

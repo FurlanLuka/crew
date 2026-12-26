@@ -32,7 +32,7 @@ body.full .strip{display:flex;position:fixed;inset:0;flex-direction:column}
 <main>
 <h1>{{title}}</h1>
 <p>{{idea}}</p>
-<div class="bar"><button id="busy" type="button" aria-pressed="true">{{busy}}</button><button id="quiet" type="button" aria-pressed="false">{{quiet}}</button><button id="open" type="button">Fill this screen</button></div>
+<div class="bar"><button id="busy" type="button" aria-pressed="true">{{busy}}</button><button id="quiet" type="button" aria-pressed="false">{{quiet}}</button><button id="third" type="button" aria-pressed="false" hidden>{{third}}</button><button id="open" type="button">Fill this screen</button></div>
 <div class="bar" id="walk" hidden><button id="back" type="button">← Previous</button><button id="next" type="button">Next →</button><b id="where"></b></div>
 <h2>Wide window</h2><div class="shot" id="wide" data-w="1440" data-h="900"></div>
 <h2>Phone</h2><div class="shot" id="phone" data-w="390" data-h="844"></div>
@@ -49,12 +49,13 @@ body.full .strip{display:flex;position:fixed;inset:0;flex-direction:column}
 {
   // Each size is its own frame, so the page's real width rules decide the layout.
   const text = (id) => document.getElementById(id).textContent;
-  let isQuiet = false, at = 0;
-  const names = () => ({{names}}).filter((name) => isQuiet || name !== 'An install fails');
+  const MODES = ['busy', 'quiet', 'third'];
+  let mode = 0, at = 0;
+  const names = () => ({{names}}).filter((name) => mode === 2 || name !== 'An install fails');
   const frame = (label) => {
     const el = document.createElement('iframe');
     el.title = label;
-    el.srcdoc = '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + text('css') + '</style><div id="root"></div><script>const SCREEN = "{{screen}}", IS_QUIET = ' + isQuiet + ', VIEW = ' + at + ';\n' + text('js') + '<' + '/script></html>';
+    el.srcdoc = '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + text('css') + '</style><div id="root"></div><script>const SCREEN = "{{screen}}", IS_QUIET = ' + (mode === 1) + ', MODE = ' + mode + ', VIEW = ' + at + ';\n' + text('js') + '<' + '/script></html>';
     return el;
   };
   const shots = [...document.querySelectorAll('.shot')];
@@ -74,7 +75,7 @@ body.full .strip{display:flex;position:fixed;inset:0;flex-direction:column}
   };
   const fill = () => {
     shots.forEach((shot) => shot.replaceChildren(frame(shot.id === 'wide' ? 'Wide window' : 'Phone')));
-    for (const id of ['busy', 'quiet']) document.getElementById(id).setAttribute('aria-pressed', String((id === 'quiet') === isQuiet));
+    MODES.forEach((id, i) => document.getElementById(id).setAttribute('aria-pressed', String(i === mode)));
     fit();
   };
   // The walk-through page: one place in it, shared by every size on show.
@@ -90,8 +91,15 @@ body.full .strip{display:flex;position:fixed;inset:0;flex-direction:column}
   document.getElementById('back').onclick = () => walk(at - 1);
   document.getElementById('next').onclick = () => walk(at + 1);
   addEventListener('message', (event) => { if (Number.isInteger(event.data?.go)) walk(event.data.go); });
-  document.getElementById('busy').onclick = () => { isQuiet = false; if (isWalk) walk(0); fill(); };
-  document.getElementById('quiet').onclick = () => { isQuiet = true; if (isWalk) walk(names().indexOf('An install fails')); fill(); };
+  // Another case opens where it differs from the first.
+  MODES.forEach((id, i) => {
+    document.getElementById(id).onclick = () => {
+      mode = i;
+      if (isWalk) walk([0, names().indexOf('Dev server'), names().indexOf('An install fails')][i]);
+      fill();
+    };
+  });
+  document.getElementById('third').hidden = !isWalk;
   document.getElementById('open').onclick = () => { location.hash = 'full'; };
   document.getElementById('close').onclick = () => { location.hash = 'sizes'; };
   addEventListener('hashchange', show);

@@ -16,6 +16,7 @@ const SEARCH = 'A mockup of a home screen for a chat app that runs coding sessio
 const PAGES: ({ screen: string; title: string; idea: string; works: string; search: string } & {
 	busy?: string;
 	quiet?: string;
+	third?: string;
 	names?: string[];
 })[] = [
 	{
@@ -49,12 +50,13 @@ const PAGES: ({ screen: string; title: string; idea: string; works: string; sear
 	{
 		screen: 'start',
 		title: 'Home: first project',
-		idea: 'The first run on the real page. The row on top leads you from signing in to your first project running, and rings the thing to press. It follows you from screen to screen and goes away at the end.',
+		idea: 'The first run on the real page. Four steps set up one repo, start its dev server if it has one, and end in its own session, ready to talk to Claude. The thing to press is ringed.',
 		works: 'Press the ringed button, or Next, to move on. The other buttons do nothing.',
-		search: `${SEARCH} This one is a click-through of a first run, from signing in to a first project running.`,
-		busy: 'It all works',
-		quiet: 'An install fails',
-		names: ['Get ready', 'Ask Crew', 'Pick your repos', 'An install fails', 'Open its session', 'Ask it something', 'Open the dev servers', 'Open the app', 'Go home', 'All set'],
+		search: `${SEARCH} This one is a click-through of a first run, from signing in to the first project session.`,
+		busy: 'Has a dev server',
+		quiet: 'No dev server',
+		third: 'An install fails',
+		names: ['Get ready', 'Ask Crew', 'Pick a repo', 'An install fails', 'Dev server', 'Talk to Claude'],
 	},
 	{
 		screen: 'next',

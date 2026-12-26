@@ -129,7 +129,7 @@ const SCREENS = {
 	},
 
 	// What crew is for, as things to press or say; what waits on you stays beside it, first on a phone.
-	about(isNew = false) {
+	about() {
 		// Each one is an action the page has (say-examples.ts, suggestions.ts).
 		const CAN = [
 			{ head: 'Start work', now: 'Each workstream has its own copy of your repos and its own Claude.', says: [['Start a session', 'On any of your machines'], ['new task: fix the cart totals', 'Another Claude does it beside the session']] },
@@ -137,13 +137,13 @@ const SCREENS = {
 			{ head: 'Run your apps', now: 'crew starts the dev servers of each workstream and watches them.', says: [['dev servers', 'In a session: opens them beside it'], ['open the page', 'In a session: opens its app in a new tab']] },
 			{ head: 'Set things up', now: 'Ask Crew in your own words. It asks before it removes anything.', says: [['Add another repo', 'Finds how it installs and runs'], ['Connect another machine', 'Its sessions show up here too']] },
 		];
-		const open = isNew ? [] : needs();
+		const open = needs();
 		const says = ([words, does]) => `<button type="button" class="os-row-btn"><span class="os-row-text"><b>${/^[A-Z]/.test(words) ? words : `“${words}”`}</b><small>${does}</small></span><span class="c-dim">›</span></button>`;
 		const cards = `<div class="hm-grid hm-can">${CAN.map((each) => `<article class="hm-ws"><h3>${each.head}</h3><p class="hm-now">${each.now}</p><div class="hm-rows">${each.says.map(says).join('')}</div></article>`).join('')}</div>`;
 		const waiting = open.map((need) => sideRow({ title: need.short, where: need.who, line: need.kind }, need.id === 'server' ? 'ask' : 'needs')).join('');
-		const now = (open.length ? section('needs you', `<div class="hm-rows">${waiting}</div>`) : '') + (isNew ? section('your sessions', rowsOf([{ title: 'store-front', where: 'main session', line: 'web, api and worker are running' }], 'good', sideRow)) : section('finished', rowsOf(TASKS.done, 'good', sideRow)));
-		const rest = isNew ? '' : section('working', rowsOf(working(), 'running', sideRow));
-		const where = isNew ? '1 workstream on This Mac' : '6 workstreams on This Mac and build-box';
+		const now = (open.length ? section('needs you', `<div class="hm-rows">${waiting}</div>`) : '') + section('finished', rowsOf(TASKS.done, 'good', sideRow));
+		const rest = section('working', rowsOf(working(), 'running', sideRow));
+		const where = '6 workstreams on This Mac and build-box';
 		const more = '<div class="os-list-end"><button class="os-list-more">Everything you can say</button><button class="os-list-more">Ask Crew</button></div>';
 		const title = open.length ? thingsNeed(open.length) : 'Nothing needs you';
 		const hint = small.matches ? 'Say “what needs me”' : 'Say “what needs me”, or “ask Crew to add the signals repo”';
@@ -193,6 +193,8 @@ const SCREENS = {
 
 const draw = () => {
 	document.getElementById('root').innerHTML = `<div class="os ${small.matches ? 'os-phone' : ''}" data-side="" data-talk="on">${SCREENS[SCREEN]()}</div>`;
+	// A stream opens at its end, as on the page.
+	document.querySelector('.os-stream')?.scrollTo(0, 1e6);
 };
 
 {{start}}
