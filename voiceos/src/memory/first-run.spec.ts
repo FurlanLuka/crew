@@ -10,6 +10,19 @@ describe('createFirstRun', () => {
 		expect(createFirstRun(new Store()).isOnboarded()).toBe(true);
 	});
 
+	it('asked before crew answered → waits for its list; an answer that never comes is not waited for', async () => {
+		const firstRun = createFirstRun(new Store(), 5_000);
+		const known = firstRun.known().then(() => firstRun.isOnboarded());
+
+		firstRun.noteListed([]);
+		expect(await known).toBe(false);
+
+		const silent = createFirstRun(new Store(), 5);
+
+		await silent.known();
+		expect(silent.isOnboarded()).toBe(true);
+	});
+
 	it('crew has nothing → a first run, until it is finished', () => {
 		const firstRun = createFirstRun(new Store());
 

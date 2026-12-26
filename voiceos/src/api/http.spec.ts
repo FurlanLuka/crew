@@ -453,6 +453,16 @@ describe('os', () => {
 	it('GET /os signed out → 401', async () =>
 		expect((await call({ booted: linked(), route: 'os', auth: 'none' })).status).toBe(401));
 
+	it('read before crew listed anything → answers once it has: a first run is not missed', async () => {
+		const firstRun = createFirstRun(new Store());
+		const booted = boot({ os: { readConfig: () => ({ missing: [] }) } as unknown as Os, firstRun });
+		const answer = call({ booted, route: 'os', auth: 'cookie' });
+
+		await Bun.sleep(5);
+		firstRun.noteListed([]);
+		expect(await (await answer).json()).toMatchObject({ isOnboarded: false });
+	});
+
 	it('the first run: shown until it is finished, never on a phone', async () => {
 		const firstRun = createFirstRun(new Store());
 		const booted = boot({ os: { readConfig: () => ({ missing: [] }) } as unknown as Os, firstRun });

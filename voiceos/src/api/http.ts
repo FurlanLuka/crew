@@ -155,7 +155,7 @@ export interface CreateChatApiOptions {
 	// Chat's sessions; without them its routes answer 503.
 	os?: OsRoutes;
 	// The page's first run; without it there is none.
-	firstRun?: Pick<FirstRun, 'isOnboarded' | 'isUnderway' | 'begin' | 'finish'>;
+	firstRun?: Pick<FirstRun, 'known' | 'isOnboarded' | 'isUnderway' | 'begin' | 'finish'>;
 	readClaude?: () => Promise<ApiClaudeStatus>;
 	flushMs?: number;
 	heartbeatMs?: number;
@@ -268,17 +268,24 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'GET',
 			pattern: ['os'],
 			// Read again after a key is set: no cache may answer for it.
-			run: ({ caller }) =>
-				Response.json(
+			run: async ({ caller }) => {
+				const os = requireOs();
+
+				if (caller.phoneId === null) {
+					await options.firstRun?.known();
+				}
+
+				return Response.json(
 					{
-						...requireOs().readConfig(),
+						...os.readConfig(),
 						isPhone: caller.phoneId !== null,
 						isOnboarded: caller.phoneId !== null || (options.firstRun?.isOnboarded() ?? true),
 						isSettingUp: caller.phoneId === null && (options.firstRun?.isUnderway() ?? false),
 						version: VERSION,
 					} satisfies ApiOsConfig,
 					{ headers: { 'cache-control': 'no-store' } },
-				),
+				);
+			},
 		},
 		{
 			method: 'POST',

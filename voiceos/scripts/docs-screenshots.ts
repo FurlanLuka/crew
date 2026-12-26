@@ -1633,6 +1633,7 @@ const main = async (): Promise<void> => {
 		findPhone: () => ({ id: 'p1', name: 'Phone', keySha256: '', created: '' }),
 		runCrew,
 		firstRun: {
+			known: () => Promise.resolve(),
 			isOnboarded: () => firstRun === 'done',
 			isUnderway: () => firstRun === 'underway',
 			begin: () => undefined,

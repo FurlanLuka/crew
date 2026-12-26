@@ -107,7 +107,8 @@ const OsShell = ({ initial }: OsShellProps) => {
 	const { state: config, isOutdated, refresh: refreshKeys } = useOsConfig(client);
 	const isSmall = useIsSmall();
 	const read = config.status === 'ready' ? config.config : null;
-	const firstRun = useFirstRun(read);
+	// Not before its data is there: a page still loading has not shown Chat.
+	const firstRun = useFirstRun(overview.isLoaded ? read : null);
 
 	// Back after a drop: crew may have restarted on a new build.
 	useEffect(() => {
