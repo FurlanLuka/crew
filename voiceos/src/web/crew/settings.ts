@@ -110,8 +110,12 @@ export const describeUpdate = (check: UpdateCheck, running: string | null): Upda
 		return null;
 	}
 
-	// The answer may be from before the server came back as that release.
-	if (check.available && check.latest && check.latest !== running && !check.error && !check.dev) {
+	// From before the server came back as that release: it says nothing any more.
+	if (check.available && check.latest === running) {
+		return null;
+	}
+
+	if (check.available && check.latest && !check.error && !check.dev) {
 		return { kind: 'available', current: check.current, latest: check.latest };
 	}
 

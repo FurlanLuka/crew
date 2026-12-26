@@ -18,13 +18,14 @@ export const readUpdateCheck = (): UpdateCheck | null => last?.check ?? null;
 
 export const needsUpdateCheck = (now = Date.now()): boolean => !isCheckFresh(last, now);
 
-// One that could not reach the release page says nothing: what was known stays, and the next opening asks.
+// One that could not reach the release page says only which crew is installed: it replaces what was known
+// when that changed, and the next opening asks again.
 export const keepUpdateCheck = (check: UpdateCheck, now = Date.now()): void => {
-	if (check.error) {
+	if (check.error && last?.check.current === check.current) {
 		return;
 	}
 
-	last = { at: now, check };
+	last = { at: check.error ? Number.NEGATIVE_INFINITY : now, check };
 	tell();
 };
 

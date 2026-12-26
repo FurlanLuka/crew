@@ -55,5 +55,7 @@ export const describeEnvSource = ({ source, detail }: CrewEnvRow): string => {
 		return 'a fixed value';
 	}
 
-	return detail?.startsWith('{{') ? describeBindingSource(detail) : detail || source;
+	return source === 'binding' && detail?.startsWith('{{')
+		? describeBindingSource(detail)
+		: detail || source;
 };

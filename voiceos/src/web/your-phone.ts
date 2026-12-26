@@ -1,7 +1,7 @@
 // Settings → Your phone, the pure half: crew's phone and Tailscale reads as the page says them, and
 // the QR code as one SVG path.
-import { formatDay } from './format-day.js';
 import qrcode from 'qrcode-generator';
+import { formatDay } from './format-day.js';
 
 // crew server phones --json: one row per phone with its own key.
 export interface PhoneRow {

@@ -33,6 +33,10 @@ describe('the last answer about a newer crew', () => {
 		keepUpdateCheck(OUT, 0);
 		keepUpdateCheck(failed, 1);
 		expect(readUpdateCheck()).toEqual(OUT);
+		// Another crew installed since: what was known is about the one before it.
+		keepUpdateCheck({ ...failed, current: '8.2.0' }, 2);
+		expect(readUpdateCheck()?.current).toBe('8.2.0');
+		expect(needsUpdateCheck(3)).toBe(true);
 	});
 
 	it('an update installed → forgotten, and who watches hears it', () => {

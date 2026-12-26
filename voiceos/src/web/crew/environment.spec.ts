@@ -37,5 +37,9 @@ describe('describeEnvSource', () => {
 				detail: 'signals is not in this workspace',
 			}),
 		).toBe('signals is not in this workspace');
+
+		const malformed = '{{store-api.api}}: .api is not url, host or port';
+
+		expect(describeEnvSource({ ...row, source: 'unresolved', detail: malformed })).toBe(malformed);
 	});
 });

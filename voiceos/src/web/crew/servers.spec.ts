@@ -333,6 +333,13 @@ describe('isOnlyRecorded', () => {
 			true,
 		],
 		['one of them is dead', 'died', [line('web', 'up'), line('api', 'died')], SMOKE_ISSUE, false],
+		[
+			'one is alive and still not listening',
+			'died',
+			[line('web', 'up'), line('api', 'quiet')],
+			SMOKE_ISSUE,
+			false,
+		],
 		['nothing recorded', 'running', [line('web', 'up')], undefined, false],
 		['nothing runs', 'verify-failed', [line('web', 'stopped')], SMOKE_ISSUE, false],
 	] as const)('%s', (_, mode, lines, issue, expected) =>

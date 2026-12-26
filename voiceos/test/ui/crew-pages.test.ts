@@ -146,6 +146,7 @@ describe('the Workstreams page', () => {
 		h.server.crew.setAnswer('dev_check', [
 			{ project: 'store-front', server: 'web', port: 54010, alive: true, listening: true },
 			{ project: 'store-api', server: 'api', port: 54012, alive: true, listening: true },
+			{ project: 'store-api', server: 'worker', port: 0, alive: true, listening: false },
 		]);
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, FRONT);
@@ -205,7 +206,7 @@ describe('the Workstreams page', () => {
 			.getByRole('dialog', { name: `Remove ${FRONT}?` })
 			.getByRole('button', { name: 'Cancel' })
 			.click();
-		expect(await field.isVisible()).toBe(true);
+		await field.waitFor();
 		expect(await field.inputValue()).toBe('STRIPE_KEY=sk_test_half');
 		await context.close();
 	});
@@ -627,6 +628,37 @@ describe('the Repos page', () => {
 
 describe('on a phone', () => {
 	useFreshServer('test');
+
+	it('Remove… asked → Tab stays in the question; the session button is a full-width one', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams', { width: 390, height: 844 });
+
+		await waitForTitle(page, 'Workstreams');
+		await row(page, FRONT).locator('.os-row-press').click();
+		const card = page.locator('.os-side');
+		const open = card.getByRole('button', { name: 'Open its session' });
+
+		await open.waitFor();
+		await Bun.sleep(400);
+		expect((await open.boundingBox())?.width ?? 0).toBeGreaterThan(300);
+
+		await askRemove(card);
+		const confirm = page.getByRole('dialog', { name: `Remove ${FRONT}?` });
+
+		await confirm.getByRole('button', { name: 'Remove workstream' }).waitFor();
+
+		for (let press = 0; press < 6; press++) {
+			await page.keyboard.press(press < 3 ? 'Tab' : 'Shift+Tab');
+			expect(
+				await page.evaluate(() => {
+					const at = document.activeElement;
+
+					return at?.closest('.os-side') !== null && at?.checkVisibility() === true;
+				}),
+			).toBe(true);
+		}
+
+		await context.close();
+	});
 
 	it.each(['/chat/workstreams', '/chat/repos', '/chat/settings', '/chat/session/setup'])(
 		'%s fits 390 wide, its card up from the bottom: nothing scrolls sideways',

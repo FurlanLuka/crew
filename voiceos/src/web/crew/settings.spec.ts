@@ -96,6 +96,10 @@ describe('describeUpdate', () => {
 
 	it('nothing read yet → nothing shown', () => {
 		expect(describeUpdate({}, null)).toBeNull();
+		// Asked before the server came back as the release it names.
+		expect(
+			describeUpdate({ current: '8.1.0', latest: '8.2.0', available: true }, '8.2.0'),
+		).toBeNull();
 	});
 });
 

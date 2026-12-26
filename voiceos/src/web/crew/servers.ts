@@ -135,8 +135,8 @@ export const describeHeadline = ({ mode, lines, issue }: DescribeHeadlineParams)
 export const isOnlyRecorded = ({ mode, lines, issue }: DescribeHeadlineParams): boolean =>
 	mode === 'died' &&
 	issue !== undefined &&
-	lines.some((line) => line.state === 'up') &&
-	!lines.some((line) => line.state === 'died');
+	lines.length > 0 &&
+	lines.every((line) => line.state === 'up');
 
 const CHIP: Record<ServerLine['state'], string> = {
 	died: 'died',

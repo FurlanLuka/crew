@@ -202,7 +202,6 @@
 .box-row.one-line .sub .m {
 	overflow-wrap: normal;
 }
-/* A workstream's servers: its state and actions on top, the list, and a line's log under it. */
 /* The workstream card's parts, kept while its removal is asked. Each keeps its height: the card scrolls,
    a part never shrinks out of sight. */
 .ws-parts {
@@ -214,6 +213,7 @@
 .ws-parts > * {
 	flex: none;
 }
+/* A workstream's servers: its state and actions on top, the list, and a line's log under it. */
 .srv-card {
 	border-radius: 14px;
 	background: var(--elev-1);

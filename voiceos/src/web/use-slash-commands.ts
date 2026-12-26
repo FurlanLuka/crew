@@ -1,11 +1,11 @@
 // The "/" menu of a session's box and what Enter does with a command of Chat's. Claude's commands and
 // skills are only filled in: the box sends them as words, as before.
-import { forgetUpdateCheck } from './crew/update-check.js';
 import { type KeyboardEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { PageAction, SessionCommand } from '../shared/protocol.js';
 import { applyMenuKey } from './box-menu-keys.js';
 import { runCrew } from './crew/api.js';
+import { forgetUpdateCheck } from './crew/update-check.js';
 import {
 	describeUpdate,
 	filterCommands,

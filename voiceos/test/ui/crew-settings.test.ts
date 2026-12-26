@@ -83,6 +83,7 @@ describe('the settings list', () => {
 		await card.getByRole('button', { name: 'Update', exact: true }).click();
 		await updates.getByText('9.0.0 is out').waitFor({ state: 'detached' });
 		await card.getByRole('button', { name: "Restart crew's server" }).waitFor();
+		await waitUntil(() => commandsOf('update_check').length >= 3);
 		const asked = commandsOf('update_check').length;
 
 		await bigCard(page).locator('[data-ref="repos"]').getByRole('button', { name: 'Open' }).click();
