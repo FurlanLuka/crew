@@ -14,8 +14,7 @@ const log = createLogger('remote');
 export type QueryFailureReason = 'no-main' | 'timeout' | 'error';
 
 export type QueryAnswer =
-	| { ok: true; value: CrewCallResult }
-	| { ok: false; reason: QueryFailureReason; error: string };
+	{ ok: true; value: CrewCallResult } | { ok: false; reason: QueryFailureReason; error: string };
 
 export type AskMain = (args: string[]) => Promise<QueryAnswer>;
 

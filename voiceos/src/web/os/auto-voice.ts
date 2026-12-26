@@ -48,9 +48,7 @@ export const onVoiceChosen = (listener: () => void): (() => void) => {
 // none: nothing started by itself, or the developer has since chosen. trying: started by itself,
 // still to settle (hasStarted once the server moved off "off"). blocked: it never got the mic.
 export type AutoVoice =
-	| { kind: 'none' }
-	| { kind: 'trying'; hasStarted: boolean }
-	| { kind: 'blocked'; message: string };
+	{ kind: 'none' } | { kind: 'trying'; hasStarted: boolean } | { kind: 'blocked'; message: string };
 
 export const AUTO_NONE: AutoVoice = { kind: 'none' };
 

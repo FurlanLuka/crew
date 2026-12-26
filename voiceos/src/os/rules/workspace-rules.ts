@@ -294,9 +294,7 @@ export const parkConfirmation = (state: WorkspaceState, pending: Pending): Works
 });
 
 export type BackPlan =
-	| { kind: 'focus'; groupId: string }
-	| { kind: 'close'; paneId: string }
-	| null;
+	{ kind: 'focus'; groupId: string } | { kind: 'close'; paneId: string } | null;
 
 /**
  * "Go back": to the group you were in before, the newest in orbit. With nothing in orbit, back to the main pane

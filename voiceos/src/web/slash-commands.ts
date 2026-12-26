@@ -11,14 +11,7 @@ import {
 import { isSessionMode } from '../shared/modes.js';
 
 export type VoiceOsCommandName =
-	| 'reload-plugins'
-	| 'reload-skills'
-	| 'model'
-	| 'mode'
-	| 'stop'
-	| 'debug'
-	| 'update'
-	| 'restart';
+	'reload-plugins' | 'reload-skills' | 'model' | 'mode' | 'stop' | 'debug' | 'update' | 'restart';
 
 interface VoiceOsCommand {
 	name: VoiceOsCommandName;

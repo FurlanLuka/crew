@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/FurlanLuka/crew/crew/internal/app"
 	"github.com/FurlanLuka/crew/crew/internal/dev"
@@ -133,7 +133,7 @@ func TestWorktreeView_ManagementKeysAreGone(t *testing.T) {
 	v.page.Health = &Health{Issues: []Issue{{Stage: StageSmoke, Project: "store-api"}}}
 	v.rows = worktreeRows(true, true)
 	for _, k := range []string{"s", "r", "x", "p", "v", "f"} {
-		m, cmd := v.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+		m, cmd := v.Update(tea.KeyPressMsg{Code: []rune(k)[0], Text: k})
 		if cmd != nil || m.(WorktreeView).loading {
 			t.Errorf("%s did something", k)
 		}
@@ -142,7 +142,7 @@ func TestWorktreeView_ManagementKeysAreGone(t *testing.T) {
 		t.Errorf("help line:\n%s", help)
 	}
 	// A recorded failure no longer locks launching.
-	if _, cmd := v.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil {
+	if _, cmd := v.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); cmd == nil {
 		t.Error("enter on Editor + Claude should launch")
 	}
 }
@@ -228,14 +228,14 @@ func TestRenderWorktreePage_Installing(t *testing.T) {
 // Installing gates the launch rows; the shell and the runner logs stay live.
 func TestWorktreeView_InstallingKeys(t *testing.T) {
 	press := func(v WorktreeView, k string) (WorktreeView, tea.Cmd) {
-		m, cmd := v.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+		m, cmd := v.Update(tea.KeyPressMsg{Code: []rune(k)[0], Text: k})
 		return m.(WorktreeView), cmd
 	}
 	v := NewWorktreeView(Ref{Workspace: "ws", Worktree: "wt"}, "")
 	v.page = installingPage()
 	v.rows = worktreeRows(true, false)
 
-	if v2, cmd := v.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil || v2.(WorktreeView).statusMsg != installingMsg {
+	if v2, cmd := v.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); cmd != nil || v2.(WorktreeView).statusMsg != installingMsg {
 		t.Errorf("enter on a launch row: cmd=%v status=%q", cmd != nil, v2.(WorktreeView).statusMsg)
 	}
 	if _, cmd := press(v, "o"); cmd == nil {
@@ -283,7 +283,7 @@ func TestSetupLogsView_TailsFile(t *testing.T) {
 	if got := v.capturePane()().(paneContentMsg).content; got != "▸ npm ci\nadded 12 packages" {
 		t.Errorf("file → %q", got)
 	}
-	m, cmd := v.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m, cmd := v.Update(tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if cmd != nil || strings.Contains(stripANSI(m.(LogsView).View()), "r restart") {
 		t.Error("a file tab has nothing to restart")
 	}

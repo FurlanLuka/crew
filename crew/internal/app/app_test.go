@@ -3,15 +3,15 @@ package app
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 type stubPage struct{ name string }
 
-func (p stubPage) Init() tea.Cmd                       { return nil }
-func (p stubPage) Update(tea.Msg) (tea.Model, tea.Cmd) { return p, nil }
-func (p stubPage) View() string                        { return "" }
-func (p stubPage) Title() string                       { return p.name }
+func (p stubPage) Init() tea.Cmd                  { return nil }
+func (p stubPage) Update(tea.Msg) (Page, tea.Cmd) { return p, nil }
+func (p stubPage) View() string                   { return "" }
+func (p stubPage) Title() string                  { return p.name }
 
 // A pop reveals the page underneath; a pop of the last page quits.
 func TestPop_RevealsThePageUnderneath(t *testing.T) {

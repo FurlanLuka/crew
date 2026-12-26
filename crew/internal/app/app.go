@@ -3,12 +3,14 @@ package app
 import (
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
-// Page is a navigable TUI view.
+// Page is a navigable TUI view: a model whose view is text, which App places on the screen.
 type Page interface {
-	tea.Model
+	Init() tea.Cmd
+	Update(tea.Msg) (Page, tea.Cmd)
+	View() string
 	Title() string
 }
 
@@ -49,7 +51,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if len(a.stack) > 0 {
 			page := a.stack[len(a.stack)-1]
 			updated, cmd := page.Update(msg)
-			a.stack[len(a.stack)-1] = updated.(Page)
+			a.stack[len(a.stack)-1] = updated
 			return a, cmd
 		}
 		return a, nil
@@ -80,7 +82,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if len(a.stack) > 0 {
 		page := a.stack[len(a.stack)-1]
 		updated, cmd := page.Update(msg)
-		a.stack[len(a.stack)-1] = updated.(Page)
+		a.stack[len(a.stack)-1] = updated
 		return a, cmd
 	}
 
@@ -95,13 +97,20 @@ func (a *App) forwardWindowSize(cmds *[]tea.Cmd) {
 	}
 	page := a.stack[len(a.stack)-1]
 	updated, cmd := page.Update(tea.WindowSizeMsg{Width: a.width, Height: a.height})
-	a.stack[len(a.stack)-1] = updated.(Page)
+	a.stack[len(a.stack)-1] = updated
 	if cmd != nil {
 		*cmds = append(*cmds, cmd)
 	}
 }
 
-func (a App) View() string {
+func (a App) View() tea.View {
+	view := tea.NewView(a.render())
+	view.AltScreen = true
+	view.MouseMode = tea.MouseModeCellMotion
+	return view
+}
+
+func (a App) render() string {
 	if len(a.stack) == 0 {
 		return ""
 	}

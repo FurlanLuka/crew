@@ -94,7 +94,7 @@ describe('Haiku over HTTP', () => {
 		const { sent, fetchFn } = answering(haikuSays('{"name":"Kofi"}'));
 
 		expect(await fillWith(createHaiku({ readKey: () => 'k', fetchFn }))).toEqual({ name: 'Kofi' });
-		expect(sent.map(({ headers }) => headers.get('x-api-key'))).toEqual(['k']);
+		expect(sent.map(({ headers }) => headers.get('authorization'))).toEqual(['Bearer k']);
 	});
 
 	it.each([401, 403])('%d → the key was refused', async (status) => {

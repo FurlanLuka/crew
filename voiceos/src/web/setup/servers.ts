@@ -9,13 +9,7 @@ import type { CrewIssue, CrewSetupStatus, CrewWorktree } from './types.js';
 import type { ServerLine } from './worktree.js';
 
 export type CardMode =
-	| 'stopped'
-	| 'running'
-	| 'died'
-	| 'installing'
-	| 'verifying'
-	| 'setup-failed'
-	| 'verify-failed';
+	'stopped' | 'running' | 'died' | 'installing' | 'verifying' | 'setup-failed' | 'verify-failed';
 
 // Each runner names its smoke steps "smoke <server>"; every other step is the checkout or install.
 const SMOKE_STEP = 'smoke ';

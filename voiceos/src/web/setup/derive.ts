@@ -13,8 +13,7 @@ export const isCheckRef = (ref: string): boolean => ref.startsWith(CHECK_PREFIX)
 export const checkProjectOf = (ref: string): string => ref.slice(CHECK_PREFIX.length);
 
 export type FirstRunDecision =
-	| { isFirstRun: false }
-	| { isFirstRun: true; installing: string | null };
+	{ isFirstRun: false } | { isFirstRun: true; installing: string | null };
 
 // Nothing persisted: a first run is a Mac with no worktree yet (a kept check is not one), or with
 // its one worktree still being made — a reload while it installs comes back to its progress. null

@@ -6,6 +6,6 @@
     "build": "bun build.ts"
   },
   "dependencies": {
-    "marked": "^18"
+    "marked": "^18.4.4"
   }
 }

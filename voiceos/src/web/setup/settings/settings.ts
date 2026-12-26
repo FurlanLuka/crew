@@ -85,8 +85,7 @@ export const showConfigValue = (field: ConfigField, config: ConfigShow | null): 
 export const countRows = (json: unknown): number => (Array.isArray(json) ? json.length : 0);
 
 export type UpdateState =
-	| { kind: 'available'; current: string; latest: string }
-	| { kind: 'line'; text: string };
+	{ kind: 'available'; current: string; latest: string } | { kind: 'line'; text: string };
 
 // crew update --check --json for the page: a release to install, or the line crew update --check
 // prints (check.line) — crew's wording, never the page's own copy of it.

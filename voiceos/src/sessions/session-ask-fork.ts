@@ -73,8 +73,7 @@ export const buildSessionAskPrompt = (fromLabel: string, question: string, cwd: 
 	].join('\n');
 
 export type ForkToolVerdict =
-	| { kind: 'allow'; updatedInput?: Record<string, unknown> }
-	| { kind: 'deny'; reason: string };
+	{ kind: 'allow'; updatedInput?: Record<string, unknown> } | { kind: 'deny'; reason: string };
 
 const readString = (input: Record<string, unknown>, key: string): string | null =>
 	typeof input[key] === 'string' ? (input[key] as string) : null;

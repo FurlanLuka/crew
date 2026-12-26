@@ -48,8 +48,7 @@ export class TurnDeadlines {
 }
 
 export type LoadViewOutcome =
-	| ({ ok: true } & LoadedView)
-	| { ok: false; code: ToolErrorCode | 'WRONG_KIND'; message: string };
+	({ ok: true } & LoadedView) | { ok: false; code: ToolErrorCode | 'WRONG_KIND'; message: string };
 
 /** How a refreshed pane changes; the session applies it to whatever the state is by then. */
 export interface PaneRefresh {

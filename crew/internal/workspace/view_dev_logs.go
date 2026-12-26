@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/FurlanLuka/crew/crew/internal/app"
 	"github.com/FurlanLuka/crew/crew/internal/config"
@@ -91,7 +91,7 @@ func (v LogsView) Init() tea.Cmd {
 	return tea.Batch(v.capturePane(), tickLogs())
 }
 
-func (v LogsView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (v LogsView) Update(msg tea.Msg) (app.Page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		v.width = msg.Width
@@ -113,7 +113,7 @@ func (v LogsView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case serverRestartedMsg:
 		return v, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return v.handleKey(msg)
 	}
 
@@ -132,15 +132,15 @@ func (v *LogsView) updateViewportSize() {
 	}
 
 	if !v.ready {
-		v.viewport = viewport.New(w, h)
+		v.viewport = viewport.New(viewport.WithWidth(w), viewport.WithHeight(h))
 		v.ready = true
 	} else {
-		v.viewport.Width = w
-		v.viewport.Height = h
+		v.viewport.SetWidth(w)
+		v.viewport.SetHeight(h)
 	}
 }
 
-func (v LogsView) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (v LogsView) handleKey(msg tea.KeyPressMsg) (app.Page, tea.Cmd) {
 	switch {
 	case key.Matches(msg, app.Keys.Quit):
 		return v, tea.Quit

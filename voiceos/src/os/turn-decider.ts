@@ -175,8 +175,7 @@ export interface ChosenRun {
 }
 
 export type Decided =
-	| { kind: 'outcome'; outcome: Outcome; call: string }
-	| ({ kind: 'run' } & ChosenRun);
+	{ kind: 'outcome'; outcome: Outcome; call: string } | ({ kind: 'run' } & ChosenRun);
 
 const outcomeOnly = (outcome: Outcome, call = ''): Decided => ({ kind: 'outcome', outcome, call });
 

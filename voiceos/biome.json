@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
 	"vcs": {
 		"enabled": true,
 		"clientKind": "git",
@@ -18,7 +18,8 @@
 			"!testdata",
 			"!design",
 			"!bun.lock",
-			"!**/*.wav"
+			"!**/*.wav",
+			"!**/*.md"
 		]
 	},
 	"formatter": {
@@ -45,7 +46,8 @@
 				"noNonNullAssertion": "off",
 				"useImportType": "error",
 				"noDefaultExport": "error",
-				"useBlockStatements": "error"
+				"useBlockStatements": "error",
+				"noDescendingSpecificity": "off"
 			},
 			"a11y": {
 				"noSvgWithoutTitle": "off"
@@ -117,6 +119,9 @@
 						"noExplicitAny": "off",
 						"noEmptyBlockStatements": "off",
 						"noTemplateCurlyInString": "off"
+					},
+					"performance": {
+						"useDomNodeTextContent": "off"
 					}
 				}
 			}

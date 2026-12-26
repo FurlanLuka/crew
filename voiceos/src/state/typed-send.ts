@@ -11,8 +11,7 @@ export type TypedSendRefusal = 'empty' | 'no_session' | 'ask_waiting' | 'task_go
 // isQueued: the words wait in the session's queue, until its machine is back or its start (the
 // activate that comes with them) sends them.
 export type TypedSendPlan =
-	| { ok: true; inputs: Input[]; isQueued: boolean }
-	| { ok: false; reason: TypedSendRefusal };
+	{ ok: true; inputs: Input[]; isQueued: boolean } | { ok: false; reason: TypedSendRefusal };
 
 export const planTypedSend = (state: State, ref: string, raw: string): TypedSendPlan => {
 	const text = raw.trim();

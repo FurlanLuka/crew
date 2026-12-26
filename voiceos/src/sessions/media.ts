@@ -269,8 +269,7 @@ export const copyShownImage = ({ path, session, dir }: CopyShownImageParams): St
 };
 
 export type MediaFile =
-	| { ok: true; path: string; contentType: string }
-	| { ok: false; reason: 'bad name' | 'missing' };
+	{ ok: true; path: string; contentType: string } | { ok: false; reason: 'bad name' | 'missing' };
 
 interface ReadMediaFileParams {
 	name: string;

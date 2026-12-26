@@ -43,8 +43,7 @@ export const decideVersionFix = (main: string, remote: string | null): VersionFi
 export type UpdateOutcome = { ok: true } | { ok: false; reason: string };
 
 export type VersionPlan =
-	| { kind: 'update'; from: string }
-	| { kind: 'wait'; status: 'error'; detail: string };
+	{ kind: 'update'; from: string } | { kind: 'wait'; status: 'error'; detail: string };
 
 interface PlanVersionFixParams {
 	main: string;

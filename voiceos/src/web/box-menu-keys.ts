@@ -3,10 +3,7 @@
 import type { KeyboardEvent } from 'react';
 
 export type MenuKey =
-	| { kind: 'move'; index: number }
-	| { kind: 'close' }
-	| { kind: 'choose' }
-	| null;
+	{ kind: 'move'; index: number } | { kind: 'close' } | { kind: 'choose' } | null;
 
 interface ReadMenuKeyParams {
 	key: string;
