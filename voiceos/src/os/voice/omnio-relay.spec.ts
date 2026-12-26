@@ -24,7 +24,12 @@ import {
 import { SPOKEN } from '../session/outcome.js';
 import { SETTLE_MS } from './early-turn.js';
 import { OmnioRelay } from './omnio-relay.js';
-import { HEARING_STALE_MS, PLAYBACK_TAIL_MS, REPLY_WAIT_MS } from './relay-quiet.js';
+import {
+	DELIVERED_WAIT_MS,
+	HEARING_STALE_MS,
+	PLAYBACK_TAIL_MS,
+	REPLY_WAIT_MS,
+} from './relay-quiet.js';
 
 const REQUEST_MARK = 'Latest request (decide for this one): ';
 
@@ -1652,6 +1657,27 @@ describe('OmnioRelay: words for the session on screen', () => {
 		expect(audio()).toBe(2);
 	});
 
+	it('words delivered → its answer waits only a moment, not a whole reply', async () => {
+		const { relay, clock, said, omnio } = await talking();
+		omnio.toolCall('c1', 'fix the cart totals');
+		await said('Fix the cart totals.');
+
+		expect(relay.isBusy).toBe(true);
+		clock.advance(DELIVERED_WAIT_MS);
+		expect(relay.isBusy).toBe(false);
+	});
+
+	it('the session answers a delivery → its line is sent whole, and heard', async () => {
+		const { relay, said, events, audio, play } = await talking();
+		await said('Fix the cart totals.');
+
+		relay.sayLine('Fixed the totals. Should I push it?');
+		play(7);
+
+		expect(events().at(-1)).toBe('The session says: Fixed the totals. Should I push it?');
+		expect(audio()).toBe(1);
+	});
+
 	it('refused after a call ahead of it was told nothing → Omnio hears why', async () => {
 		const { omnio, hear, said, events } = await talking(undefined, false);
 		hear('Fix the cart');
@@ -1670,5 +1696,6 @@ describe('OmnioRelay: words for the session on screen', () => {
 		expect(String(states.at(-1)?.content)).toContain('It said: done');
 		expect(JSON.stringify(resultOf({ omnio }, 'c0'))).toContain('It said: done');
 		expect(String(omnio.creates[0]?.body.instructions)).toContain('DELIVERED');
+		expect(String(omnio.creates[0]?.body.instructions)).toContain('The session says:');
 	});
 });

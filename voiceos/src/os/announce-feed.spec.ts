@@ -3,6 +3,7 @@ import type { Announce, SessionEvent } from '../announce/announce.js';
 import type { Input, Stamped, State, WorktreeInfo } from '../shared/protocol.js';
 import { createInitialState, createSession } from '../state/reducer.js';
 import type { Announcement as News } from '../shared/os-protocol.js';
+import type { SessionLineNews } from './announcer.js';
 import { readTurnNews, startAnnounceFeed, toNews, withSessionName } from './announce-feed.js';
 
 const stampedOf = (input: Input, seq = 7): Stamped => ({
@@ -172,6 +173,7 @@ describe('startAnnounceFeed', () => {
 			announce,
 			tab: {
 				canAnnounce: () => canAnnounce,
+				sayLine: () => false,
 				announce: (news) => {
 					posted.push(news);
 
@@ -231,5 +233,150 @@ describe('startAnnounceFeed', () => {
 
 		expect(events.length).toBe(1);
 		expect(posted).toEqual([]);
+	});
+});
+
+describe('startAnnounceFeed: the session being talked with', () => {
+	const REF = 'store-front/main';
+
+	const feed = (isTalking = true) => {
+		const talk = { isTalking };
+		const said: SessionLineNews[] = [];
+		const posted: News[] = [];
+		let listener: (stamped: Stamped, state: State) => void = () => undefined;
+		let seq = 0;
+
+		startAnnounceFeed({
+			subscribe: (next) => {
+				listener = next;
+
+				return () => undefined;
+			},
+			initialState: answering(stateWith(), REF),
+			announce: async () => ({ text: 'worded', priority: 'high' }),
+			tab: {
+				canAnnounce: () => true,
+				announce: (news) => {
+					posted.push(news);
+
+					return true;
+				},
+				sayLine: (news) => {
+					if (talk.isTalking) {
+						said.push(news);
+					}
+
+					return talk.isTalking;
+				},
+			},
+			boot: 'b1',
+		});
+
+		const send = async (input: Input, draft = '') => {
+			const state = answering(stateWith(), REF);
+			const session = state.sessions[REF];
+
+			seq += 1;
+			listener(stampedOf(input, seq), {
+				...state,
+				sessions: { ...state.sessions, ...(session ? { [REF]: { ...session, draft } } : {}) },
+			});
+			await Bun.sleep(0);
+		};
+
+		return {
+			talk,
+			said,
+			posted,
+			draft: (draft: string) => send({ type: 'text_delta', ref: REF, text: '' }, draft),
+			message: (text: string) => send({ type: 'assistant_text', ref: REF, text }),
+			end: (text: string, turnId?: string) => send(turnEnded(REF, text, turnId)),
+		};
+	};
+
+	it('a line said once its tag closes → not repeated by the rest, the message or the turn’s end', async () => {
+		const { said, posted, draft, message, end } = feed();
+		const text = '<spoken>Checking the logs.</spoken>\n\nMore.';
+
+		await draft('<spoken>Checking the lo');
+		expect(said).toEqual([]);
+		await draft('<spoken>Checking the logs.</spoken>');
+		await draft(text);
+		await message(text);
+		await end(text);
+
+		expect(said.map((news) => news.line?.text)).toEqual(['Checking the logs.']);
+		expect(posted).toEqual([]);
+	});
+
+	it('said in full, however long; its toast is named and cut', async () => {
+		const long = `Done. ${'It works now. '.repeat(40)}Push it?`;
+		const { said, end } = feed();
+
+		await end(`<spoken>${long}</spoken>`);
+
+		expect(said[0]?.line?.text).toBe(long);
+		expect(said[0]?.text).toStartWith(`${REF}: Done.`);
+		expect(said[0]?.text).toEndWith('…');
+		expect(said[0]?.text.length).toBeLessThanOrEqual(300);
+		expect(said[0]).toMatchObject({
+			priority: 'normal',
+			open: { tool: 'session', args: { ref: REF } },
+		});
+	});
+
+	it('several messages in a turn → each said, as lines of one turn; the next turn is another', async () => {
+		const { said, message, end } = feed();
+
+		await message('<spoken>Checking.</spoken>');
+		await message('<spoken>Fixed.</spoken>');
+		await end('<spoken>Fixed.</spoken>');
+		await message('<spoken>Fixed.</spoken>');
+
+		expect(said.map((news) => news.line?.text)).toEqual(['Checking.', 'Fixed.', 'Fixed.']);
+		const turns = said.map((news) => news.line?.turn);
+		expect(turns[0]).toBe(turns[1]);
+		expect(turns[2]).not.toBe(turns[1]);
+		expect(new Set(said.map((news) => news.id)).size).toBe(3);
+	});
+
+	it('nobody is talking with it → news at the end, as ever', async () => {
+		const { said, posted, message, end } = feed(false);
+
+		await message('<spoken>Fixed.</spoken>');
+		await end('<spoken>Fixed.</spoken>');
+
+		expect(said).toEqual([]);
+		expect(posted).toHaveLength(1);
+	});
+
+	it('voice comes on mid-turn → the closing line is said', async () => {
+		const { talk, said, posted, message, end } = feed(false);
+
+		await message('<spoken>Fixed.</spoken>');
+		talk.isTalking = true;
+		await end('<spoken>Fixed.</spoken>');
+
+		expect(said).toHaveLength(1);
+		expect(posted).toEqual([]);
+	});
+
+	it('a remote reports the same end twice → said once', async () => {
+		const { said, posted, end } = feed();
+
+		await end('<spoken>Fixed.</spoken>', 'tu-1');
+		await end('<spoken>Fixed.</spoken>', 'tu-1');
+
+		expect(said).toHaveLength(1);
+		expect(posted).toEqual([]);
+	});
+
+	it('a last message without a line → worded as news', async () => {
+		const { said, posted, end } = feed();
+
+		await end('Pushed it.');
+
+		expect(said).toEqual([]);
+		expect(posted).toHaveLength(1);
 	});
 });

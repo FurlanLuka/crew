@@ -1,5 +1,7 @@
 /** After a tool result, a click, typed text or an announcement, Omnio usually speaks within this long. */
 export const REPLY_WAIT_MS = 6_000;
+/** Words that went to a session get no reply of Omnio's own; one it starts all the same is out by then. */
+export const DELIVERED_WAIT_MS = 2_000;
 /** Omnio has finished sending a message; the browser may still be playing it. Its "done" ends this early. */
 export const PLAYBACK_TAIL_MS = 15_000;
 /** Words heard this long ago with no message since: an abandoned utterance (a cough, noise), not someone talking. */
@@ -25,6 +27,7 @@ export const EMPTY_QUIET: QuietState = {
 export type QuietEvent =
 	| { type: 'heard'; text: string }
 	| { type: 'reply_due' }
+	| { type: 'delivered' }
 	| { type: 'audio'; index: number }
 	| { type: 'message_end' }
 	| { type: 'message_cancel' }
@@ -36,6 +39,8 @@ export const foldQuiet = (state: QuietState, event: QuietEvent, now: number): Qu
 			return { ...state, heardAt: event.text.trim() ? now : null };
 		case 'reply_due':
 			return { ...state, replyUntil: now + REPLY_WAIT_MS };
+		case 'delivered':
+			return { ...state, replyUntil: Math.min(state.replyUntil, now + DELIVERED_WAIT_MS) };
 		case 'audio':
 			return { ...state, speakingIndex: event.index, replyUntil: 0 };
 		case 'message_end':

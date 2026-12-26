@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { CLOSE_CODE, type Announcement } from '../shared/os-protocol.js';
-import { MAX_WAIT_MS } from './announcer.js';
+import { MAX_WAIT_MS, type SessionLineNews } from './announcer.js';
 import { createLiveSession } from './live-session.js';
 import { SESSION_IDLE_MS, type SessionOwner, SessionRegistry, VOICE_GRACE_MS } from './registry.js';
 import {
@@ -17,6 +17,12 @@ import {
 const MAIN = { phoneId: null, origin: 'http://localhost:4000' };
 const PHONE = { phoneId: 'p1', origin: 'https://mac.tail.ts.net' };
 const NEWS: Announcement = { id: 'n1', text: 'Store: done.', priority: 'normal' };
+
+const LINE: SessionLineNews = {
+	...NEWS,
+	open: { tool: 'session', args: { ref: 'store-front/main' } },
+	line: { turn: 't', text: 'Fixed.', isAsking: false },
+};
 
 const setup = ({ maxSessions = 3 } = {}) => {
 	const clock = fakeClock();
@@ -219,6 +225,79 @@ describe('SessionRegistry', () => {
 
 		expect(announced(socketA)).toEqual(['n1']);
 		expect(announced(socketB)).toEqual([]);
+	});
+
+	it('a session’s own line → only to the tab with voice on and its card in play', async () => {
+		const { registry, open, connect, voiceOn } = setup();
+		const [a, b] = [open(), open()];
+		const [socketA, socketB] = [connect(a), connect(b)];
+
+		const show = (id: string, socket: ReturnType<typeof fakeSocket>, isShown: boolean) => {
+			const live = registry.current(id, socket);
+
+			if (live) {
+				live.session.isShowing = () => isShown;
+			}
+		};
+
+		show(a, socketA, true);
+		show(b, socketB, true);
+		registry.looked(b);
+
+		expect(registry.sayLine(LINE)).toBe(false);
+		await voiceOn(a, socketA);
+		show(a, socketA, false);
+		expect(registry.sayLine(LINE)).toBe(false);
+		show(a, socketA, true);
+		registry.current(a, socketA)?.session.setPaused(true);
+		expect(registry.sayLine(LINE)).toBe(false);
+		registry.current(a, socketA)?.session.setPaused(false);
+
+		expect(registry.sayLine(LINE)).toBe(true);
+		expect(registry.current(a, socketA)?.announcer.waiting).toBe(1);
+		expect(registry.current(b, socketB)?.announcer.waiting).toBe(0);
+	});
+
+	it('two tabs talking with it → the line goes to the one looked at last', async () => {
+		const { registry, open, connect, voiceOn } = setup();
+		const [a, b] = [open(), open()];
+		const [socketA, socketB] = [connect(a), connect(b)];
+
+		for (const [id, socket] of [
+			[a, socketA],
+			[b, socketB],
+		] as const) {
+			const live = registry.current(id, socket);
+
+			if (live) {
+				live.session.isShowing = () => true;
+			}
+
+			await voiceOn(id, socket);
+		}
+
+		registry.looked(a);
+
+		expect(registry.sayLine(LINE)).toBe(true);
+		expect(registry.current(a, socketA)?.announcer.waiting).toBe(1);
+		expect(registry.current(b, socketB)?.announcer.waiting).toBe(0);
+	});
+
+	it('its tab dropped, voice still in its grace → not said to nobody', async () => {
+		const { registry, open, connect, voiceOn } = setup();
+		const id = open();
+		const socket = connect(id);
+		const live = registry.current(id, socket);
+		await voiceOn(id, socket);
+
+		if (live) {
+			live.session.isShowing = () => true;
+		}
+
+		registry.disconnect(id, socket);
+
+		expect(live?.relay.isOn).toBe(true);
+		expect(registry.sayLine(LINE)).toBe(false);
 	});
 
 	it('a tab that reconnects in the background → the news stays with the one looked at', async () => {

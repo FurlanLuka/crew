@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+	DELIVERED_WAIT_MS,
 	EMPTY_QUIET,
 	foldQuiet,
 	HEARING_STALE_MS,
@@ -33,6 +34,12 @@ describe('relay quiet', () => {
 			'a reply is due → quiet once its window passed',
 			[{ type: 'reply_due' }],
 			1000 + REPLY_WAIT_MS,
+			true,
+		],
+		[
+			'the words went to a session → its answer waits only a moment',
+			[{ type: 'reply_due' }, { type: 'delivered' }],
+			1000 + DELIVERED_WAIT_MS,
 			true,
 		],
 		[
@@ -76,5 +83,12 @@ describe('relay quiet', () => {
 		],
 	])('%s', (_name, events, at, quiet) => {
 		expect(isQuiet(fold(events), at)).toBe(quiet);
+	});
+
+	it('a reply window already over, then words delivered → stays quiet', () => {
+		const later = 1000 + REPLY_WAIT_MS;
+		const state = foldQuiet(fold([{ type: 'reply_due' }]), { type: 'delivered' }, later);
+
+		expect(isQuiet(state, later)).toBe(true);
 	});
 });
