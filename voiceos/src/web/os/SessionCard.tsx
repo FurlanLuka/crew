@@ -9,7 +9,6 @@ import type { Action } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
 import { PlanReturnContext } from '../components/PlanSheet.js';
 import { DenialSheet } from '../components/DenialSheet.js';
-import { SheetLookContext } from '../components/PromptSheet.js';
 import { QueuedText } from '../components/QueuedText.js';
 import type { Dispatch } from '../types.js';
 import type { WorkstreamState } from '../crew/workstreams.js';
@@ -226,19 +225,15 @@ const Dock = ({ session, dispatch }: { session: ApiSession; dispatch: Dispatch<A
 	return (
 		<>
 			{ask && (
-				<SheetLookContext.Provider value="board">
-					<PlanReturnContext.Provider value={session.afterPlan}>
-						<AskDock ask={ask} label={session.label} dispatch={dispatch} />
-					</PlanReturnContext.Provider>
-				</SheetLookContext.Provider>
+				<PlanReturnContext.Provider value={session.afterPlan}>
+					<AskDock ask={ask} label={session.label} dispatch={dispatch} />
+				</PlanReturnContext.Provider>
 			)}
 			{moreAsks.length > 0 && (
 				<div className="os-more-asks c-dim">{moreAsks.length} more waiting after this one</div>
 			)}
 			{!ask && denial && (
-				<SheetLookContext.Provider value="board">
-					<DenialSheet denial={{ ...denial }} label={session.label} dispatch={dispatch} />
-				</SheetLookContext.Provider>
+				<DenialSheet denial={{ ...denial }} label={session.label} dispatch={dispatch} />
 			)}
 			{session.queue.map((queued) => (
 				<section key={queued.id} className="os-queued" aria-label="queued">

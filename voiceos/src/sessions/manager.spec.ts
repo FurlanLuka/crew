@@ -1664,7 +1664,7 @@ describe('a task session', () => {
 	});
 
 	// A task session over the fake crew: crew's own refusal of a close while the session is open,
-	// the page's close through Set up's door. answer: a call held or refused before the fake runs it.
+	// the page's own close. answer: a call held or refused before the fake runs it.
 	const createClosingHarness = ({
 		answer,
 		...params

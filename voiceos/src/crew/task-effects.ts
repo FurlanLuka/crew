@@ -1,4 +1,4 @@
-// The reducer's task and tool commands, run: each on its workstream's machine through Set up's door
+// The reducer's task and tool commands, run: each on its workstream's machine through the page's command door
 // (a remote's link runs it there), its result reported back as crew_task_done. Tools are this
 // machine's: listed again on refresh_tools and with every worktree refresh (the poll included), so
 // a tool added with crew tool add outside the page shows without a restart.

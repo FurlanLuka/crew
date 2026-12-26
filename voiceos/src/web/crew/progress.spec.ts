@@ -11,7 +11,7 @@ const lineText = (doc: CrewSetupStatus): string[] =>
 			`${line.state} ${line.what} · ${[line.detail, line.took].filter(Boolean).join(' · ')}`,
 	);
 
-describe('a setup runner as Set up draws it (crew setup status goldens)', () => {
+describe('a setup runner as the page draws it (crew setup status goldens)', () => {
 	it('ok → every step done with its time; not running, nothing failed', () => {
 		const doc = status('setup-status-ok');
 

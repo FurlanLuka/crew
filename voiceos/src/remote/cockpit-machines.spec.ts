@@ -13,7 +13,7 @@ import { connectMachines } from './cockpit-machines.js';
 configureLog({ quiet: true });
 
 describe('connectMachines', () => {
-	it('Set up\'s "Open in Chat" on a worktree not listed yet → the real refresh lists it, then it is activated', async () => {
+	it('a worktree not listed yet, activated → the real refresh lists it, then it is activated', async () => {
 		const store = new Store();
 		const worktree = (ref: string, isPinned = false): WorktreeInfo => ({
 			ref,

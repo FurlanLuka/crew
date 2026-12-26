@@ -409,7 +409,7 @@ describe("a machine's sessions matched up when its link connects", () => {
 		expect(resynced(known(), []).effects).toEqual([]);
 	});
 
-	// The setup session runs for Set up's chat on its machine: never active, never stopped for it.
+	// This Mac's setup session is Crew: never active, never stopped for it.
 	const withSetup = (): State =>
 		known([
 			{

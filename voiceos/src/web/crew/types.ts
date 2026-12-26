@@ -1,4 +1,4 @@
-// crew's --json shapes as Set up reads them. Each is pinned by a Go-written golden in
+// crew's --json shapes as the page reads them. Each is pinned by a Go-written golden in
 // voiceos/testdata/ (the fake crew in test/support serves those same files).
 
 export interface CrewDevServer {

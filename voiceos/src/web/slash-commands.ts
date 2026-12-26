@@ -17,7 +17,7 @@ interface VoiceOsCommand {
 	name: VoiceOsCommandName;
 	description: string;
 	argumentHint: string;
-	// Needs a session on screen (the Setup chat counts as one).
+	// Needs a session on screen (Crew counts as one).
 	isForSession: boolean;
 	// Runs on Enter as picked; one with an argument is filled into the box instead.
 	isArgumentRequired: boolean;

@@ -528,7 +528,7 @@ describe('a remote over a link', () => {
 		await expect(inFlight).rejects.toThrow('went out of reach');
 	});
 
-	it("Set up's command over the link → run there from the typed command, its answer here", async () => {
+	it("the page's command over the link → run there from the typed command, its answer here", async () => {
 		const calls: { args: string[]; stdin?: string; timeoutMs?: number }[] = [];
 		const { host } = startHost({
 			runCrew: async (args, options) => {

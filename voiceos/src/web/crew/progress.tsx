@@ -1,4 +1,4 @@
-// A setup runner's steps as Set up draws them: one line per step of each project, from crew's own
+// A setup runner's steps as the page draws them: one line per step of each project, from crew's own
 // result files (crew setup status), never from what anyone said.
 import type { ReactNode } from 'react';
 import type { CrewProjectStatus, CrewSetupStatus, CrewStep } from './types.js';

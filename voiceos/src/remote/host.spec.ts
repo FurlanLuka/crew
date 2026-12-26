@@ -221,7 +221,7 @@ describe('RemoteHost', () => {
 	});
 });
 
-describe("Set up's typed commands from the main", () => {
+describe("the page's typed commands from the main", () => {
 	const answerTo = async (call: Record<string, unknown>) => {
 		const { host } = createHost();
 		const main = connect(host);

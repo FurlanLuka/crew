@@ -1,4 +1,4 @@
-// What a workstream's Set up cards read, derived: its servers' lines, the values set for this
+// What a workstream's cards read, derived: its servers' lines, the values set for this
 // workstream (crew's overrides) and what each replaces, and the command the form makes. Pure, beside
 // its spec.
 import type { SetupCommand } from '../../crew/commands.js';

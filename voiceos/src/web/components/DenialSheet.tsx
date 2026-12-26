@@ -1,10 +1,9 @@
 // A call auto mode blocked, docked above the message box like a permission the session asks for
 // (Chat's session card holds it too): allow it once, or leave it blocked.
-import { useContext } from 'react';
 import type { Action, Denial } from '../../shared/protocol.js';
 import { splitCommand } from '../prompts.js';
 import type { Dispatch } from '../types.js';
-import { CommandBlock, Sheet, SheetFoot, SheetLookContext } from './PromptSheet.js';
+import { CommandBlock, Sheet, SheetFoot } from './PromptSheet.js';
 
 // A blocked shell call's summary is "run <command>": the command alone is what to read.
 const SHELL_PREFIX = 'run ';
@@ -21,8 +20,8 @@ interface DenialSheetProps {
 }
 
 export const DenialSheet = ({ denial, label, dispatch }: DenialSheetProps) => {
-	// Chat draws a blocked command as the board does: the command to read, under the title.
-	const command = useContext(SheetLookContext) === 'board' ? readCommand(denial) : null;
+	// A blocked command is drawn to read, under the title.
+	const command = readCommand(denial);
 
 	return (
 		<Sheet

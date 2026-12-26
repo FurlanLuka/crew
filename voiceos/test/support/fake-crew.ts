@@ -284,7 +284,7 @@ const findFakeTask = (machine: FakeMachine, ref: string): TaskInfo | undefined =
 };
 
 // The task commands a session manager runs as argv (crew task start|stop|set|show), read back into
-// Set up's commands so the same fake answers them. null: not one of those.
+// the page's commands so the same fake answers them. null: not one of those.
 export const readTaskArgv = (
 	argv: string[],
 ): SetupCommand | { type: 'task_show'; ref: string } | null => {

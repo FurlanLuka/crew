@@ -82,12 +82,8 @@ describe('the permission sheet', () => {
 			'Allow',
 		]));
 
-	it('nothing to say aloud: only the answers', () => {
-		const html = render(permission());
-
-		expect(html).not.toContain('sh-say');
-		expect(html).not.toContain('Say yes');
-	});
+	it('the words that answer it, beside the answers', () =>
+		expect(render(permission())).toContain('Say “allow” or “deny”'));
 
 	it('only a mode change to remember → no Always button', () => {
 		const html = render(
@@ -161,15 +157,6 @@ describe('the permission sheet', () => {
 		expect(html).toContain('Edit this file?');
 		expect(html).toContain('<pre class="sh-cmd plain">src/api/orders.ts</pre>');
 	});
-
-	it('a setup session → the same answers', () => {
-		for (const ref of ['setup', 'vm1:setup']) {
-			const html = render(permission({ ref }), 'setup');
-
-			expect(buttons(html)).toContain('Allow');
-			expect(html).not.toContain('sh-say');
-		}
-	});
 });
 
 describe('the question sheet', () => {
@@ -221,20 +208,10 @@ describe('the question sheet', () => {
 		expect(html).toContain('aria-pressed="false"');
 		expect(html).toMatch(/<button type="button" class="btn primary" disabled="">Send<\/button>/);
 	});
-
-	it('a setup session, here or on another machine → no foot either', () => {
-		for (const ref of ['setup', 'vm1:setup']) {
-			const html = render(question({ ref }), 'setup');
-
-			expect(html).not.toContain('“one”');
-			expect(html).not.toContain('sh-foot');
-			expect(html).toContain('Something else…');
-		}
-	});
 });
 
 describe('the plan sheet', () => {
-	it('the plan to read, Read it all, Change the plan… and Approve last; no ✕', () => {
+	it('the plan to read, Read it all, Keep planning and Approve last, naming the mode it goes back to; no ✕', () => {
 		const html = render({
 			id: 'pl1',
 			ref: STORE,
@@ -245,9 +222,9 @@ describe('the plan sheet', () => {
 		});
 
 		expect(html).toContain('aria-label="plan"');
-		expect(html).toContain('Plan ready');
+		expect(html).toContain('Approve the plan?');
 		expect(html).toContain('Wait for totals');
-		expect(buttons(html)).toEqual(['Read it all', 'Change the plan…', 'Approve']);
+		expect(buttons(html)).toEqual(['Read it all', 'Keep planning', 'Approve · auto mode']);
 	});
 });
 
@@ -322,30 +299,22 @@ describe('the sheet for another session', () => {
 });
 
 describe('the blocked sheet', () => {
-	const denial = (ref: string): Denial => ({
+	const denial: Denial = {
 		id: 'd1',
-		ref,
+		ref: STORE,
 		toolName: 'Bash',
 		summary: 'run rm -rf node_modules/.cache',
 		at: 1,
-	});
+	};
 
-	it('what auto mode stopped, Leave it blocked or Allow once, on one row', () => {
+	it('what auto mode stopped, the command to read, Leave it blocked or Allow once', () => {
 		const html = renderToStaticMarkup(
-			<DenialSheet denial={denial(STORE)} label={STORE} dispatch={noop} />,
+			<DenialSheet denial={denial} label={STORE} dispatch={noop} />,
 		);
 
 		expect(html).toContain('aria-label="denied"');
-		expect(html).toContain('class="sheet denied row"');
-		expect(html).toContain('store-front/main tried to run rm -rf node_modules/.cache');
+		expect(html).toContain('store-front/main tried to run it');
+		expect(html).toContain('<span class="program">rm</span><span> -rf node_modules/.cache</span>');
 		expect(buttons(html)).toEqual(['Leave it blocked', 'Allow once']);
-	});
-
-	it("a setup session's, here or on another machine → nothing to say aloud", () => {
-		for (const ref of ['setup', 'vm1:setup']) {
-			expect(
-				renderToStaticMarkup(<DenialSheet denial={denial(ref)} label="setup" dispatch={noop} />),
-			).not.toContain('Say allow it');
-		}
 	});
 });
