@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { INVALID_REPLY, describeRefusal, keepData, readCrewLine, readCrewResponse } from './api.js';
+import {
+	INVALID_REPLY,
+	describeRefusal,
+	isRefusedRead,
+	keepData,
+	readCrewLine,
+	readCrewResponse,
+} from './api.js';
 
 describe('readCrewResponse', () => {
 	it("200 with crew's answer → that answer, json kept when there is one", () => {
@@ -52,6 +59,18 @@ describe('readCrewResponse', () => {
 			stderr: "crew's server answered 502",
 			reason: '502',
 		});
+	});
+});
+
+describe('isRefusedRead', () => {
+	it.each([
+		['crew failed with no document', { code: 1, stdout: '', stderr: 'Error: x' }, true],
+		['a failed exit with its document', { code: 1, stdout: '', stderr: '', json: [] }, false],
+		['an answer', { code: 0, stdout: '', stderr: '', json: [] }, false],
+		['a dropped link', { code: -1, stdout: '', stderr: 'x', reason: 'network' }, false],
+		['nothing read yet', null, false],
+	])('%s → %p', (_name, reply, isRefused) => {
+		expect(isRefusedRead(reply)).toBe(isRefused);
 	});
 });
 

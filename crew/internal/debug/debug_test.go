@@ -229,3 +229,23 @@ func TestParseLines_RoundTrip(t *testing.T) {
 		t.Errorf("round trip = %+v", entries)
 	}
 }
+
+func TestScrub_SignInTokenOfAnEarlierCrew(t *testing.T) {
+	setupTempLog(t)
+	Log("voice", "open http://localhost:4000/login?token=%s", "s3cret")
+	Log("git", "fetch")
+	if err := os.Chmod(logPath(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	Scrub()
+	Scrub()
+
+	lines := TailLines(10)
+	if len(lines) != 2 || !strings.HasSuffix(lines[0], "/login?token=[redacted]") || !strings.HasSuffix(lines[1], "fetch") {
+		t.Errorf("lines = %q", lines)
+	}
+	if info, _ := os.Stat(logPath()); info.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %v, want 0600", info.Mode().Perm())
+	}
+}

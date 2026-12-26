@@ -246,6 +246,12 @@ describe('the Crew session', () => {
 
 	it('the first run passed without Claude Code → Crew says what to install, then what it is for', async () => {
 		h.server.claude.status = { isInstalled: false, isSignedIn: null };
+		// What the server's refused start says (sessions/manager.ts).
+		h.server.store.dispatch({
+			type: 'worker_exited',
+			ref: SETUP_REF,
+			error: 'Claude Code is not installed on this machine.',
+		});
 		const { context, page } = await openQuiet('/');
 		const hello = bigCard(page).locator('.os-crew-hello');
 
@@ -287,6 +293,47 @@ describe('the Crew session', () => {
 			.first()
 			.click();
 		await waitUntil(() => !isOpen('guard-2'));
+		await context.close();
+	});
+
+	it('words typed while its Claude is stopped wait for it, and go once it is started again', async () => {
+		h.server.store.dispatch({ type: 'worker_exited', ref: SETUP_REF, error: 'spawn ENOENT' });
+		const { context, page } = await openQuiet('/');
+
+		await bigCard(page).getByText('spawn ENOENT').first().waitFor();
+		await crewBox(page).fill('add signals');
+		await crewBox(page).press('Enter');
+		await waitUntil(() => {
+			const session = h.server.store.state.sessions[SETUP_REF];
+
+			return (
+				session?.queue.some((queued) => queued.text === 'add signals') ||
+				session?.stream.some((item) => item.kind === 'user' && item.text === 'add signals') ||
+				false
+			);
+		});
+		expect(h.server.effects).toContain('worker_start');
+		await context.close();
+	});
+
+	it('on a phone a long command it asks about stays inside the screen', async () => {
+		h.server.store.dispatch({
+			type: 'ask_opened',
+			ask: {
+				id: 'guard-long',
+				ref: SETUP_REF,
+				at: 1,
+				kind: 'permission',
+				toolName: 'Bash',
+				summary: 'run crew rm workstream',
+				input: { command: `crew rm workstream store-front/${'a-long-name-'.repeat(12)}` },
+				suggestions: [],
+			},
+		});
+		const { context, page } = await openQuiet('/', PHONE);
+
+		await page.getByRole('region', { name: 'permission' }).waitFor();
+		expect(await listOverflow(page)).toEqual([]);
 		await context.close();
 	});
 

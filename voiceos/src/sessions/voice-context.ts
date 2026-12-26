@@ -83,8 +83,6 @@ export const appendVoiceContext = (orientation: string): string => {
 export const versionOf = (context: string): string =>
 	createHash('sha256').update(context).digest('hex').slice(0, 12);
 
-export const BRIEFING_VERSION = versionOf(VOICE_OS_CONTEXT);
-
 export const buildBriefing = (text: string, context: string): string => {
-	return `(crew, not the developer: this session now runs in crew's Chat. Keep this in mind from here on; it replaces what you were told before.)\n\n${context}\n\n---\n\n${text}`;
+	return `(crew, not the developer: this session now runs in crew's Chat. Keep this in mind from here on; where crew told you otherwise before, this holds.)\n\n${context}\n\n---\n\n${text}`;
 };

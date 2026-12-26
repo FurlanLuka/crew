@@ -1270,6 +1270,16 @@ describe('session actions', () => {
 		);
 	});
 
+	it.each(['chat/gone', 'vm1:chat/gone', 'check/signals'])(
+		'activate %s, which crew never lists → 404, nothing held',
+		async (ref) => {
+			const booted = boot();
+
+			await expectError(await post(booted, sessionPath(ref, 'activate')), 404, 'SESSION_NOT_FOUND');
+			expect(booted.store.state.pendingActivations).toEqual([]);
+		},
+	);
+
 	it('activate a task, or deactivate the Crew session → 404, the active set as it was', async () => {
 		const booted = boot();
 

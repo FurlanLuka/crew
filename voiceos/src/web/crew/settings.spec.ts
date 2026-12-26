@@ -81,12 +81,16 @@ describe('describeUpdate', () => {
 		).toEqual({ kind: 'line', text: 'l' });
 	});
 
-	it("installed, crew's server still on the one before → restart it; the same one, or a server built from source → nothing to do", () => {
+	it("installed, crew's server still on the one before → restart it; the same one, or either built from source → nothing to do", () => {
 		const check = { current: '8.2.0', latest: '8.2.0', available: false, line: 'l' };
 
 		expect(describeUpdate(check, '8.1.0')).toEqual({ kind: 'restart', installed: '8.2.0' });
 		expect(describeUpdate(check, '8.2.0')).toEqual({ kind: 'line', text: 'l' });
 		expect(describeUpdate(check, 'dev')).toEqual({ kind: 'line', text: 'l' });
+		expect(describeUpdate({ ...check, current: 'dev', dev: true }, '8.2.0')).toEqual({
+			kind: 'line',
+			text: 'l',
+		});
 	});
 
 	it('nothing read yet → nothing shown', () => {

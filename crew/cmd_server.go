@@ -270,7 +270,8 @@ func openVoiceLink(st voice.Status, open bool) {
 		return
 	}
 	opener := browserOpener(runtime.GOOS)
-	debug.Log("voice", "%s %s", opener, st.LocalhostURL)
+	// Never the link itself: it carries the sign-in token, and the log is read into conversations.
+	debug.Log("voice", "%s crew's page", opener)
 	// The link is already printed; a machine without an opener loses nothing
 	// but the convenience.
 	if err := osexec.Command(opener, st.LocalhostURL).Start(); err != nil {

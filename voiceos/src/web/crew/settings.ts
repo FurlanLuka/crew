@@ -89,7 +89,7 @@ export type UpdateState =
 
 // crew update --check --json for the page: a release to install, or the line crew update --check
 // prints (check.line) — crew's wording, never the page's own copy of it.
-// running: the release crew's server is; one built from source ("dev") names none to compare.
+// running: the release crew's server is. Either one built from source names no release to compare.
 export const describeUpdate = (check: UpdateCheck, running: string | null): UpdateState | null => {
 	if (!check.current) {
 		return null;
@@ -99,7 +99,7 @@ export const describeUpdate = (check: UpdateCheck, running: string | null): Upda
 		return { kind: 'available', current: check.current, latest: check.latest };
 	}
 
-	if (running && running !== 'dev' && check.current !== running) {
+	if (running && running !== 'dev' && !check.dev && check.current !== running) {
 		return { kind: 'restart', installed: check.current };
 	}
 

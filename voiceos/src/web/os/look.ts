@@ -47,8 +47,7 @@ export interface SessionLook {
 export const isMeantToRun = (session: Pick<ApiSessionSummary, 'kind' | 'isActive'>): boolean =>
 	session.isActive || session.kind === 'task' || session.kind === 'setup';
 
-// Why its Claude stopped by itself, while it should be running; null when it did not. An inactive session
-// is stopped on purpose.
+// Why its Claude stopped by itself, while it should be running; null when it did not.
 export const crashOf = (
 	session: Pick<ApiSessionSummary, 'kind' | 'isActive' | 'status' | 'error'>,
 ): string | null => (session.status === 'stopped' && isMeantToRun(session) ? session.error : null);

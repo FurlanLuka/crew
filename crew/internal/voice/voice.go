@@ -126,13 +126,10 @@ func saveState(st savedState) error {
 	return os.WriteFile(filepath.Join(Dir(), "state.json"), data, 0o600)
 }
 
-// inChatEnv is set in every session of crew's page (voiceos/src/sessions/worker.ts):
-// a sign-in token printed there would stay in the conversation, and whoever
-// drives it is signed in already.
-const inChatEnv = "CREW_IN_CHAT"
-
+// readToken gives none inside a session of crew's page: a token printed there
+// would stay in the conversation, and whoever drives it is signed in already.
 func readToken() string {
-	if os.Getenv(inChatEnv) != "" {
+	if os.Getenv(crewExec.InChatEnv) != "" {
 		return ""
 	}
 	data, err := os.ReadFile(filepath.Join(Dir(), "token"))

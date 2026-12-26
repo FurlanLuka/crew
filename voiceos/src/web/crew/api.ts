@@ -125,6 +125,10 @@ export const describeRefusal = (reply: CrewReply): string => {
 export const readCrewData = <T>(reply: CrewReply | null): T | null =>
 	reply && 'json' in reply && reply.json !== undefined ? (reply.json as T) : null;
 
+// crew itself answered, and not with what was asked: an answer kept from before may no longer be true.
+export const isRefusedRead = (reply: CrewReply | null): boolean =>
+	reply !== null && !('reason' in reply) && !isOk(reply) && readCrewData(reply) === null;
+
 export interface UseCrew<T> {
 	data: T | null;
 	reply: CrewReply | null;
@@ -207,7 +211,11 @@ export const useCrew = <T>(
 
 	const refresh = useCallback(() => setTick((value) => value + 1), []);
 
-	return { data: held.data, reply: held.reply, isLoading, refresh };
+	// Another command's answer is never this one's, not even while this one is read.
+	const isOwn = held.key === key;
+	const { data, reply } = isOwn ? held : NOTHING_READ;
+
+	return { data, reply, isLoading: isLoading || !isOwn, refresh };
 };
 
 // A mutation in flight and its last answer, for a form's button and its result line.

@@ -1229,6 +1229,7 @@ func cmdDebug() {
 	if tail == 0 && jsonOutput {
 		tail = debug.DefaultTail
 	}
+	debug.Scrub()
 	if tail > 0 {
 		lines := debug.TailLines(tail)
 		if jsonOutput {
@@ -1244,7 +1245,7 @@ func cmdDebug() {
 	logPath := config.ConfigDir + "/debug.log"
 
 	// Ensure the file exists before tail -f
-	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY, 0o600)
 	if err == nil {
 		f.Close()
 	}

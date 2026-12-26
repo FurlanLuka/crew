@@ -13,7 +13,7 @@ import {
 import { SETUP_ORIENTATION, createSetupWorktree } from './setup-session.js';
 import { loadRegistry, recordSession } from './registry.js';
 import { writeSecretFile } from './secrets.js';
-import { BRIEFING_VERSION, appendVoiceContext, versionOf } from './voice-context.js';
+import { VOICE_OS_CONTEXT, appendVoiceContext, versionOf } from './voice-context.js';
 import { describeAttached, resolveAttachment, storeAttachment } from './attachments.js';
 import { PEER_ALLOWED_TOOLS } from './session-ask-tools.js';
 import { BUDGET_STOP_SUMMARY, FORK_UNAVAILABLE_NOTICE, buildForkCompact } from './task-run.js';
@@ -34,6 +34,8 @@ import { createFakeCrew, type FakeMachine } from '../../test/support/fake-crew.j
 import { createTaskEffects } from '../crew/task-effects.js';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { TaskInfo } from '../shared/tasks.js';
+
+const BRIEFING_VERSION = versionOf(VOICE_OS_CONTEXT);
 
 configureLog({ quiet: true });
 
@@ -2231,6 +2233,8 @@ describe('the Crew session', () => {
 		expect(store.state.sessions.setup).toMatchObject({
 			status: 'stopped',
 			error: expect.stringContaining('https://claude.ai/install.sh'),
+			// Empty, so Crew's card still says how to install it, and what Crew is for after.
+			stream: [],
 		});
 		manager.stopAll();
 	});

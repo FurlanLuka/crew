@@ -453,20 +453,22 @@ export class SessionManager {
 		// A task works in its own copy, never the real checkouts: crew made it before Claude starts.
 		const cwd = task ? task.workdir : session.cwd;
 
-		const refuse = (text: string): void => {
+		const releaseTask = (): void => {
 			if (task) {
 				this.tasks.releaseIfLatest(ref, generation);
 			}
-
-			this.options.emit({ type: 'session_notice', ref, text });
-			this.options.emit({ type: 'worker_exited', ref, error: text });
 		};
 
 		// Claude Code started in a folder that is gone dies with a message about its native binary
 		// and libc: the real reason is said instead, and nothing starts.
 		if (!(this.options.hasFolder ?? existsSync)(cwd)) {
 			log.warn('start refused: no folder', { ref, cwd });
-			refuse(describeMissingFolder({ ref, cwd, isRepoless: Boolean(session.isRepoless) }));
+
+			const text = describeMissingFolder({ ref, cwd, isRepoless: Boolean(session.isRepoless) });
+
+			releaseTask();
+			this.options.emit({ type: 'session_notice', ref, text });
+			this.options.emit({ type: 'worker_exited', ref, error: text });
 
 			return;
 		}
@@ -476,7 +478,9 @@ export class SessionManager {
 		// null: none on this machine. Started anyway, the SDK's own error would name its files, not this.
 		if (claudeBin === null) {
 			log.warn('start refused: no claude', { ref });
-			refuse(NO_CLAUDE);
+			releaseTask();
+			// No line in the stream: the card says it already, and an empty Crew shows how to install it.
+			this.options.emit({ type: 'worker_exited', ref, error: NO_CLAUDE });
 
 			return;
 		}

@@ -172,7 +172,7 @@ Chat (src/web/os) ── /api/v1, /events ──▶ gateway ──▶ api/act �
   session before "send".
 - **Spoken tags stay.** Every message a session writes for the developer opens with
   `<spoken>…</spoken>` (`<spoken asks>` for a question), as `sessions/voice-context.ts` tells it;
-  `BRIEFING_VERSION` hashes that text, so a change briefs every resumed session once. The page shows
+  `versionOf` hashes that text, so a change briefs every resumed session once. The page shows
   the tag's line as the message's first line, with only the markup gone (`readShownText`, and
   `readShownDraft` while it streams); stored and matched text goes through `stripTags`. A turn whose final message opens with `<spoken asks>` sets
   `Session.needsUser` at `turn_ended`; the developer's next words to it clear it, and a newer

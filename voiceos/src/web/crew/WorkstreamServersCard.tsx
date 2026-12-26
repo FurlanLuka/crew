@@ -3,7 +3,7 @@
 // beside the list. Verify and installs are followed here, not on a page of their own.
 import { useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
-import { isOk, useCrew, useCrewAction } from './api.js';
+import { isOk, isRefusedRead, useCrew, useCrewAction } from './api.js';
 import { ResultLine } from './common.js';
 import { LogPane } from './LogPane.js';
 import { DOT_BY_STATE, listRunnerRows } from './runner-rows.js';
@@ -123,6 +123,8 @@ export const WorkstreamServers = ({
 		issue,
 	});
 	const headline = describeHeadline({ mode, lines, issue });
+	// The list keeps what it had, so a read crew now refuses says so under it.
+	const refused = [checks.reply, routes.reply, status.reply].find(isRefusedRead) ?? null;
 
 	const run = async (command: SetupCommand) => {
 		const reply = await action.run(command);
@@ -285,7 +287,7 @@ export const WorkstreamServers = ({
 					/>
 				)}
 			</div>
-			<ResultLine reply={action.last && !isOk(action.last) ? action.last : null} />
+			<ResultLine reply={action.last && !isOk(action.last) ? action.last : refused} />
 		</section>
 	);
 };

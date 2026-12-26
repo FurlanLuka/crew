@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
+	crewExec "github.com/FurlanLuka/crew/crew/internal/exec"
 )
 
 func TestLoginURL(t *testing.T) {
@@ -155,11 +156,11 @@ func TestReadToken_NoneInsideChat(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(Dir(), "token"), []byte("secret\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(inChatEnv, "")
+	t.Setenv(crewExec.InChatEnv, "")
 	if got := readToken(); got != "secret" {
 		t.Errorf("in a terminal: %q", got)
 	}
-	t.Setenv(inChatEnv, "1")
+	t.Setenv(crewExec.InChatEnv, "1")
 	if got := readToken(); got != "" {
 		t.Errorf("inside Chat: %q", got)
 	}

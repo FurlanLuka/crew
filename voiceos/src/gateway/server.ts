@@ -295,7 +295,8 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 				});
 			},
 			// A page of an earlier release left open: it reloads itself once a server with another id
-			// answers here, where a refused socket would leave it reconnecting for good.
+			// answers here, where a refused socket would leave it reconnecting for good. Goes once nobody updates from 8.x's
+			// Set up page any more.
 			'/ws': (request: Request, bunServer: Server<ClientData>) =>
 				openSocket({ request, bunServer, dataFor: () => ({ sessionId: null }) }),
 			'/ws/os/:id': (request: Request, bunServer: Server<ClientData>) =>

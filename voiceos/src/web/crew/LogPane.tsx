@@ -12,11 +12,13 @@ interface LogPaneProps {
 	machine: string;
 	command: SetupCommand;
 	title: string;
+	// What wrote it has ended: read once, never followed.
+	isOver?: boolean;
 	onClose: () => void;
 }
 
-export const LogPane = ({ machine, command, title, onClose }: LogPaneProps) => {
-	const log = useCrew<unknown>(machine, command, { pollMs: FOLLOW_MS });
+export const LogPane = ({ machine, command, title, isOver, onClose }: LogPaneProps) => {
+	const log = useCrew<unknown>(machine, command, isOver ? {} : { pollMs: FOLLOW_MS });
 	const text = readLogText(log.data);
 	const lines = text ? text.split('\n') : [];
 	const listRef = useStickToBottom<HTMLDivElement>(title);
@@ -26,7 +28,7 @@ export const LogPane = ({ machine, command, title, onClose }: LogPaneProps) => {
 		<section className="log-pane" aria-label={`${title} log`}>
 			<div className="log-pane-head">
 				<b>{title}</b>
-				<span className="m">following</span>
+				<span className="m">{isOver ? '' : 'following'}</span>
 				<button type="button" className="x" aria-label="Close the log" onClick={onClose}>
 					×
 				</button>

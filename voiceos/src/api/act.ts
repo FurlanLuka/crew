@@ -3,7 +3,7 @@
 // What they do is the reducer's to decide; remote/mapping.ts takes their effects to another
 // machine. Pure.
 import { isActive } from '../shared/active.js';
-import { SETUP_REF, baseRef, isTaskRef, toLocalRef } from '../shared/machine-ref.js';
+import { SETUP_REF, baseRef, isChatRef, isTaskRef, toLocalRef } from '../shared/machine-ref.js';
 import { isKnownMachineRef, isReachable } from '../shared/machines.js';
 import { canChooseMode } from '../shared/modes.js';
 import type { Action, Input, PendingAsk, SessionMode, State } from '../shared/protocol.js';
@@ -94,9 +94,12 @@ const planSend = (state: State, ref: string, text: string): ActPlan => {
 	return plan.isQueued ? { ok: true, inputs: plan.inputs, isQueued: true } : accept(...plan.inputs);
 };
 
-// Reads as a workstream on a machine there is: only crew's own list can say whether it exists.
+// Reads as a workstream on a machine there is: only crew's own list can say whether it exists. A plain
+// session is listed as it is made, and a repo's check has no session.
 const isUnlistedWorkstream = (state: State, ref: string): boolean =>
-	isKnownMachineRef(state, ref) && /^[^/\s#]+\/[^/\s#]+$/.test(toLocalRef(ref));
+	isKnownMachineRef(state, ref) &&
+	!isChatRef(ref) &&
+	/^(?!check\/)[^/\s#]+\/[^/\s#]+$/.test(toLocalRef(ref));
 
 // A rename the reducer would not take: no letter or digit left, or the name another session has.
 const planRename = (state: State, ref: string, raw: string): ActPlan => {

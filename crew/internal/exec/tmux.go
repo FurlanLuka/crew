@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -44,7 +45,7 @@ func CreateTmuxSession(session, dir string) error {
 	home, _ := os.UserHomeDir()
 	msg, err := newSessionWithRetry(func() ([]byte, error) {
 		cmd := exec.Command("tmux", args...)
-		cmd.Env, cmd.Dir = EnvWithoutTMUX(), home
+		cmd.Env, cmd.Dir = EnvForTmux(), home
 		return cmd.CombinedOutput()
 	}, func(msg string, err error) {
 		debug.Log("tmux", "new-session -s %s → error: %v (%s), retrying", session, err, msg)
@@ -81,15 +82,22 @@ const (
 	newSessionRetryDelay = 150 * time.Millisecond
 )
 
-// EnvWithoutTMUX returns os.Environ() with $TMUX removed.
-func EnvWithoutTMUX() []string {
-	var env []string
-	for _, e := range os.Environ() {
-		if !strings.HasPrefix(e, "TMUX=") {
-			env = append(env, e)
-		}
-	}
-	return env
+// InChatEnv is set in every session of crew's page (voiceos/src/sessions/worker.ts).
+const InChatEnv = "CREW_IN_CHAT"
+
+// EnvForTmux is what a tmux command runs with: no $TMUX, and nothing that
+// marks the session of crew's page it was run from. A tmux server started
+// here keeps its first environment for every window opened later, the
+// developer's own terminals included.
+func EnvForTmux() []string {
+	return withoutVars(os.Environ(), "TMUX", InChatEnv, "CREW_REF")
+}
+
+func withoutVars(env []string, names ...string) []string {
+	return slices.DeleteFunc(env, func(e string) bool {
+		name, _, _ := strings.Cut(e, "=")
+		return slices.Contains(names, name)
+	})
 }
 
 // TmuxSendKeys sends keys to a tmux session. The logged line carries the
@@ -274,7 +282,7 @@ func TmuxRunInSession(session, name, dir, command string) error {
 	args = append(args, "-n", name, "-c", dir, command)
 	debug.Log("tmux", "%s", strings.Join(args, " "))
 	cmd := exec.Command("tmux", args...)
-	cmd.Env = EnvWithoutTMUX()
+	cmd.Env = EnvForTmux()
 	// A new server daemonizes from here; anchored outside the workspace
 	// tree like CreateTmuxSession.
 	if home, err := os.UserHomeDir(); err == nil {
@@ -302,7 +310,7 @@ func KillTmuxWindow(session, window string) {
 func TmuxNewWindow(session, name, dir string) {
 	debug.Log("tmux", "new-window -t %s -n %s -c %s", session, name, dir)
 	cmd := exec.Command("tmux", "new-window", "-t", session, "-n", name, "-c", dir)
-	cmd.Env = EnvWithoutTMUX()
+	cmd.Env = EnvForTmux()
 	cmd.Run()
 }
 

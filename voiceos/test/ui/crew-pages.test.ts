@@ -392,6 +392,7 @@ describe('the Repos page', () => {
 		expect(commandsOf('setup_logs')[0]).toMatchObject({
 			ref: 'check/store-api',
 			project: 'store-api',
+			lines: 1000,
 		});
 		await card.getByRole('button', { name: 'Ask Crew to fix it' }).click();
 		await waitForTitle(page, 'Crew');

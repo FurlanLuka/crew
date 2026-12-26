@@ -20,6 +20,9 @@ import type { ToolViewProps } from '../workspace/define-tool.js';
 import { AskCrewRows } from './AskCrewRows.js';
 import { describeRepoFix, describeRepoSetUp, describeWhere, useAskCrew } from './ask-crew.js';
 
+// The most crew gives of one log.
+const FULL_LOG_LINES = 1000;
+
 interface CheckSectionProps {
 	machine: string;
 	project: CrewProject;
@@ -71,7 +74,13 @@ const CheckSection = ({ machine, project, kept, check, onSetUp, onFix }: CheckSe
 			{isFailed && isLogOpen && (
 				<LogPane
 					machine={machine}
-					command={{ type: 'setup_logs', ref: `check/${project.name}`, project: project.name }}
+					command={{
+						type: 'setup_logs',
+						ref: `check/${project.name}`,
+						project: project.name,
+						lines: FULL_LOG_LINES,
+					}}
+					isOver
 					title={`${project.name}'s check`}
 					onClose={() => setIsLogOpen(false)}
 				/>
