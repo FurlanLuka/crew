@@ -749,15 +749,20 @@ func cmdDevLogs() {
 // before it is shown as it is: past it, a stray quote in the server's output.
 const maxHeld = 16 << 10
 
-// followIdle is how long an unfinished line, or a value nothing closed, waits
-// for its rest: a prompt with no newline still shows.
+// followIdle is how long an unfinished line waits for its rest: a prompt with no
+// newline still shows. A value nothing closed waits on, up to maxHeld.
 const followIdle = time.Second
 
 // followFrom is where following a log starts: after its last complete line, or
 // at the line of an export whose value is still being written, so what is read
 // first never cuts a value in two. Pure.
 func followFrom(text string) int {
-	end := strings.LastIndexByte(text, '\n') + 1
+	return beforeOpenExport(text, strings.LastIndexByte(text, '\n')+1)
+}
+
+// beforeOpenExport is end, or the start of the line before it whose export is
+// still being written. Pure.
+func beforeOpenExport(text string, end int) int {
 	if open := exec.OpenExport(text[:end]); open >= 0 && end-open < maxHeld {
 		return strings.LastIndexByte(text[:open], '\n') + 1
 	}
@@ -817,7 +822,7 @@ func cleanStream(r io.Reader, w io.Writer, idle time.Duration) {
 			held += chunk
 			show(followFrom(held))
 		case <-time.After(idle):
-			show(len(held))
+			show(beforeOpenExport(held, len(held)))
 		}
 	}
 }

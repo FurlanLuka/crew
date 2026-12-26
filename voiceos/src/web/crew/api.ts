@@ -102,6 +102,11 @@ export const runCrew = async (machine: string, command: SetupCommand): Promise<C
 export const isOk = (reply: CrewReply | null | undefined): reply is CrewResult =>
 	reply !== null && reply !== undefined && reply.code === 0;
 
+// The first answer that is a refusal: what a card shows of its reads and actions, where one that went
+// well speaks for itself.
+export const findRefusal = (...replies: (CrewReply | null)[]): CrewReply | null =>
+	replies.find((reply) => reply !== null && !isOk(reply)) ?? null;
+
 // crew's last human line: what a mutation says it did, or why it refused. A document on stdout is
 // crew's answer, not a line: then only its narration (stderr) speaks.
 export const readCrewLine = (reply: CrewReply): string => {
@@ -121,13 +126,10 @@ export const describeRefusal = (reply: CrewReply): string => {
 		: line;
 };
 
-// crew answers JSON with a non-zero exit too (setup status: 2 running, 1 failed): the code says how.
-export const readCrewData = <T>(reply: CrewReply | null): T | null =>
-	reply && 'json' in reply && reply.json !== undefined ? (reply.json as T) : null;
-
 // crew itself answered, and not with what was asked: an answer kept from before may no longer be true.
+// It answers JSON with a non-zero exit too (setup status: 2 running, 1 failed).
 export const isRefusedRead = (reply: CrewReply | null): boolean =>
-	reply !== null && !('reason' in reply) && !isOk(reply) && readCrewData(reply) === null;
+	reply !== null && !('reason' in reply) && reply.code !== 0 && (reply.json ?? null) === null;
 
 export interface UseCrew<T> {
 	data: T | null;

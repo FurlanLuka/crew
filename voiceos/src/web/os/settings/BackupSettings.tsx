@@ -1,10 +1,10 @@
 // Backups: what crew kept of its records and binaries, one taken now, and a restore to one of them —
 // its plan read first, said whole, and confirmed. A restore stops crew's server, so the page says
 // that before and after: it goes quiet, then reconnects on the crew it went back to.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
-import { isOk, readCrewLine, useCrew, useCrewAction } from '../../crew/api.js';
-import { formatAgo, ResultLine } from '../../crew/common.js';
+import { findRefusal, isOk, readCrewLine, useCrew, useCrewAction } from '../../crew/api.js';
+import { formatAgo, ResultLine, useFocusOnOpen } from '../../crew/common.js';
 import type { CrewBackup, CrewRestorePlan } from '../../crew/types.js';
 import { describeBackup, describeRestorePlan } from '../../crew/settings.js';
 import { useOsActions } from '../os-context.js';
@@ -22,11 +22,20 @@ const RestoreConfirm = ({ backup, onCancel, onStarted }: RestoreConfirmProps) =>
 		backup: backup.id,
 	});
 	const action = useCrewAction(LOCAL_MACHINE);
+	const box = useRef<HTMLDivElement>(null);
 	const lines = plan.data ? describeRestorePlan(plan.data) : [];
 	const version = plan.data?.version ?? backup.version;
 
+	useFocusOnOpen(box);
+
 	return (
-		<div className="confirm" role="dialog" aria-label={`Restore ${backup.id}?`}>
+		<div
+			ref={box}
+			className="confirm"
+			role="dialog"
+			tabIndex={-1}
+			aria-label={`Restore ${backup.id}?`}
+		>
 			<b className="confirm-title">Go back to crew {version}?</b>
 			<div className="fail">
 				<p className="fail-why">
@@ -43,7 +52,7 @@ const RestoreConfirm = ({ backup, onCancel, onStarted }: RestoreConfirmProps) =>
 				)}
 				{plan.reply && !isOk(plan.reply) && <p className="c-dim">{readCrewLine(plan.reply)}</p>}
 			</div>
-			<ResultLine reply={action.last && !isOk(action.last) ? action.last : null} />
+			<ResultLine reply={findRefusal(action.last)} />
 			<div className="form-actions">
 				<button
 					type="button"

@@ -2,7 +2,7 @@
 // how it installs and runs, and changing that, is asked of Crew.
 import { useMemo, useState } from 'react';
 import { machineOf, readMachine, toLocalRef } from '../../../shared/machine-ref.js';
-import { isOk, useCrew } from '../../crew/api.js';
+import { findRefusal, useCrew } from '../../crew/api.js';
 import { FailBlock, formatAgo, ResultLine } from '../../crew/common.js';
 import { describeIssue, describeStages, readCheck } from '../../crew/derive.js';
 import { LogPane } from '../../crew/LogPane.js';
@@ -18,6 +18,7 @@ import type { RepoPaneData } from '../tools/crew-tools.js';
 import { useLiveReport } from '../use-live-report.js';
 import type { ToolViewProps } from '../workspace/define-tool.js';
 import { AskCrewRows } from './AskCrewRows.js';
+import { RepoValue } from './RepoValue.js';
 import { describeRepoFix, describeRepoSetUp, describeWhere, useAskCrew } from './ask-crew.js';
 
 // The most crew gives of one log.
@@ -47,6 +48,7 @@ const CheckSection = ({
 	const view = readCheck(check.last, project.name, kept);
 	const isFailed = !check.isBusy && view.state === 'failed';
 	const isNew = !isRepoSetUp(project) && view.state === 'none' && !check.isBusy;
+	const isUnchecked = view.state === 'none' && !check.isBusy;
 	const headline = view.failure ? describeIssue(view.failure) : 'it did not finish';
 
 	return (
@@ -63,6 +65,7 @@ const CheckSection = ({
 					</div>
 				</div>
 			)}
+			{isUnchecked && !isNew && <p className="c-dim">Not checked yet</p>}
 			{isFailed && (
 				<FailBlock
 					title={`${project.name}'s check failed`}
@@ -113,7 +116,13 @@ const CheckSection = ({
 					disabled={check.isBusy}
 					onClick={check.start}
 				>
-					{check.isBusy ? 'Checking…' : isFailed ? 'Check again' : 'Check it still installs'}
+					{check.isBusy
+						? 'Checking…'
+						: isFailed
+							? 'Check again'
+							: isUnchecked
+								? 'Check it installs'
+								: 'Check it still installs'}
 				</button>
 			</div>
 		</>
@@ -148,7 +157,7 @@ export const RepoCard = ({
 
 	return (
 		<SideFrame label={data.name} title={name} sub={title}>
-			<ResultLine reply={pool.reply && !isOk(pool.reply) ? pool.reply : null} />
+			<ResultLine reply={findRefusal(pool.reply)} />
 			{!pool.reply && <div className="os-item c-dim">Reading…</div>}
 			{pool.data && !project && (
 				<div className="os-item c-dim">crew has no repo called {name} any more.</div>
@@ -180,6 +189,7 @@ export const RepoCard = ({
 							void send(describeRepoFix({ ref: name, machine, machineTitle: title, headline }))
 						}
 					/>
+					<RepoValue machine={machine} name={name} onSet={pool.refresh} />
 					<AskCrewRows
 						asks={[
 							`Change how ${name}${where} installs: `,

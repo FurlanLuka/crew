@@ -1,9 +1,9 @@
 // The prompt before anything destructive in the Crew session: a PreToolUse hook that sends the call
 // to the developer, whatever the permission mode. It stops accidents and misheard words, not a
-// hostile model (the accepted risk CLAUDE.md records), so the reading errs towards asking: quotes
-// are ignored, and a crew command counts wherever it stands in the line (behind ssh, inside a
-// command run from a string, after xargs, even in an echo). A command built by expansion is out of its
-// reach; one whose arguments hold an expansion is not.
+// hostile model (the accepted risk CLAUDE.md records), so the reading errs towards asking: the line is
+// read with its quotes ignored and with them kept, either is enough, and a crew command counts wherever
+// it stands (behind ssh, inside a command run from a string, after xargs, even in an echo). A command
+// built by expansion is out of its reach; one whose arguments hold an expansion is not.
 import type { HookCallbackMatcher, HookEvent } from '@anthropic-ai/claude-agent-sdk';
 import { createLogger } from '../log.js';
 
@@ -124,21 +124,58 @@ const liftExpansions = (line: string): string[] => {
 	return [outer, ...inner];
 };
 
-// The line's commands as plain words: quotes and escapes dropped, split wherever a shell could start
-// another command, a comment left out.
-const readPlainCommands = (line: string): string[][] =>
-	liftExpansions(line.replace(/\\\r?\n/g, ' ').replace(/[\\'"]/g, ''))
-		.join('\n')
-		.split(/[;&|\n()`{}<>]/)
-		.map((part) => {
-			const words = part.split(/\s+/).filter(Boolean);
-			const comment = words.findIndex((word) => word.startsWith('#'));
+// A redirect and the file it names are no words of their command. Not <(…): that runs a command.
+const REDIRECT = /(?:(?<!\S)\d+|&)?(?:<<<|<<-?|<>|<&|>>|>\||>&|<|>)\s*(?!\()[^\s;&|()<>]+/g;
 
-			return comment < 0 ? words : words.slice(0, comment);
-		});
+const splitWords = (line: string, separators: RegExp): string[][] =>
+	line.split(separators).map((part) => {
+		const words = part.split(/\s+/).filter(Boolean);
+		const comment = words.findIndex((word) => word.startsWith('#'));
+
+		return comment < 0 ? words : words.slice(0, comment);
+	});
+
+// Quotes and escapes dropped, split wherever a shell could start another command. Once more without
+// the redirects: one may stand between a command's words, or hold a command itself (<<< "crew …").
+const readPlainCommands = (line: string): string[][] => {
+	const plain = liftExpansions(line.replace(/[\\'"]/g, '')).join('\n');
+
+	return [plain, plain.replace(REDIRECT, ' ')].flatMap((each) =>
+		splitWords(each, /[;&|\n()`{}<>]/),
+	);
+};
+
+const QUOTED = /\\([\s\S])|'([^']*)'|"((?:\\[\s\S]|[^"\\])*)"/g;
+
+// Quotes kept, as a shell reads them: what is quoted or escaped ends no word and no command, so
+// "setup (1).json" is one word. What a quoted text would run is read as a line of its own.
+const readQuotedCommands = (line: string): string[][] => {
+	const inner: string[] = [];
+	const [outer = '', ...expanded] = liftExpansions(line);
+	const masked = outer.replace(QUOTED, (_, escaped?: string, single?: string, double?: string) => {
+		const text = escaped ?? single ?? double ?? '';
+
+		if (/\s/.test(text)) {
+			inner.push(text.replace(/\\(["\\$`])/g, '$1'));
+		}
+
+		return text.replace(/[\s;&|()<>`#'"\\]/g, '_') || '_';
+	});
+
+	return [
+		...splitWords(masked.replace(REDIRECT, ' '), /[;&|\n()`]/),
+		...[...inner, ...expanded].flatMap(readQuotedCommands),
+	];
+};
+
+const readCommands = (line: string): string[][] => {
+	const joined = line.replace(/\\\r?\n/g, ' ');
+
+	return [...readPlainCommands(joined), ...readQuotedCommands(joined)];
+};
 
 export const needsDeveloper = (line: string): boolean =>
-	readPlainCommands(line).some((words) =>
+	readCommands(line).some((words) =>
 		words.some((word, at) => isCrew(word) && asksInCrew(words.slice(at + 1))),
 	);
 

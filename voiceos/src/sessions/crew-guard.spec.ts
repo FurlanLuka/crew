@@ -76,6 +76,18 @@ describe('needsDeveloper', () => {
 		'crew import `ls *.json` --replace',
 		'crew add repo signals $(echo $(crew rm store-front))',
 		'$(which crew) rm store-front',
+		// Nor does a redirect, or a character a quote keeps from the shell.
+		'crew 2>/dev/null rm workstream store-front/main',
+		'crew 2>"/tmp/my log" rm workstream store-front/main',
+		'ssh vm1 "crew 2>/dev/null rm store-front"',
+		'crew import setup.json 2>/dev/null --replace',
+		'crew import - < setup.json --all --replace',
+		'crew import "setup (1).json" --all --replace',
+		'crew import setup\\ \\(1\\).json --replace',
+		`ssh vm1 "crew import 'setup (1).json' --replace"`,
+		'crew ls workstreams | xargs -I{} crew server machines run {} -- rm workstream store-front/main',
+		'bash <<< "crew rm store-front"',
+		'diff <(crew rm store-front) /dev/null',
 	];
 
 	for (const command of wrapped) {
@@ -113,6 +125,10 @@ describe('needsDeveloper', () => {
 		'crew server machines run vm1 -- rm store-front --dry-run',
 		'crew server dev push --dry-run',
 		'git rm README.md',
+		'crew ls repos --json 2>/dev/null | jq "map(.name)"',
+		'crew import "setup (1).json" --plan',
+		'crew ls machines | xargs -I{} crew server machines run {} -- ls workstreams',
+		'crew kill --dry-run > "/tmp/what it would do"',
 		'ls ~/.crew/trash',
 	];
 

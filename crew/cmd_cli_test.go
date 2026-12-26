@@ -287,3 +287,16 @@ func TestDevLogs_ValuesLeftOut(t *testing.T) {
 		t.Errorf("out = %q, want %q", out, want)
 	}
 }
+
+func TestLsOverridesNoneSetPrintsAnEmptyObject(t *testing.T) {
+	cliConfig(t)
+	project.Add(project.Project{Name: "store-api", Path: "/repos/store-api"})
+	workspace.Save(&workspace.Workspace{Name: "store-front", LegacyProjects: []workspace.WorkspaceProject{{Name: "store-api"}}, Worktrees: []workspace.Worktree{{Name: "main"}}})
+	prev := jsonOutput
+	jsonOutput = true
+	defer func() { jsonOutput = prev }()
+	out, _ := runCLI(t, []string{"ls", "overrides", "store-front/main"}, cmdLsOverrides)
+	if strings.TrimSpace(out) != "{}" {
+		t.Fatalf("got %q, want {}", out)
+	}
+}

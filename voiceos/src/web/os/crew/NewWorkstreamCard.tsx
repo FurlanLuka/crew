@@ -2,8 +2,9 @@
 // repos until one is typed), and the machine when there is more than one. Its own card follows the
 // installs after. One of a folder, like another, or with a repo's real checkout is asked of Crew.
 import { type FormEvent, useState } from 'react';
+import { titleOf } from '../../crew/everywhere.js';
 import { LOCAL_MACHINE, refOn } from '../../../shared/machine-ref.js';
-import { isOk, useCrew, useCrewAction } from '../../crew/api.js';
+import { findRefusal, useCrew, useCrewAction } from '../../crew/api.js';
 import { ResultLine } from '../../crew/common.js';
 import type { CrewProject, CrewWorkstream } from '../../crew/types.js';
 import {
@@ -15,6 +16,7 @@ import {
 import { usePane } from '../os-context.js';
 import { SideFrame } from '../SideFrame.js';
 import { AskCrewRows } from './AskCrewRows.js';
+import { describeWhere } from './ask-crew.js';
 import { MachinePicker } from './MachinePicker.js';
 import { useCrewMachines } from './use-crew-machines.js';
 import { useOutcome } from './use-outcome.js';
@@ -83,7 +85,7 @@ export const NewWorkstreamCard = () => {
 					{repos.data?.length === 0 && (
 						<div className="os-btns">
 							<span className="c-dim">No repos here yet.</span>
-							<button type="button" className="btn sm" onClick={() => run('add_repo')}>
+							<button type="button" className="btn sm" onClick={() => run('add_repo', { machine })}>
 								Add a repo
 							</button>
 						</div>
@@ -118,12 +120,7 @@ export const NewWorkstreamCard = () => {
 						<option key={each} value={each} />
 					))}
 				</datalist>
-				<ResultLine
-					reply={
-						[action.last, repos.reply, workstreams.reply].find((reply) => reply && !isOk(reply)) ??
-						null
-					}
-				/>
+				<ResultLine reply={findRefusal(action.last, repos.reply, workstreams.reply)} />
 				<small className="c-dim" role="status">
 					{describeNewWorkstream(plan)}
 				</small>
@@ -136,7 +133,12 @@ export const NewWorkstreamCard = () => {
 					</button>
 				</div>
 			</form>
-			<AskCrewRows head="Or ask Crew" asks={['Make a workstream from the folder ']} />
+			<AskCrewRows
+				head="Or ask Crew"
+				asks={[
+					`Make a workstream${describeWhere(machine, titleOf(machines, machine))} from the folder `,
+				]}
+			/>
 		</SideFrame>
 	);
 };

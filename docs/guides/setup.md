@@ -82,8 +82,8 @@ ones that need nothing more, such as **Ask Crew to fix it**, send it.
 ## Workstreams
 
 Settings → **Workstreams** (or "show my workstreams") lists every workstream on every machine, by
-project, with a failed install or check marked in red. A server that died since it started shows on
-the workstream's own card. **Open** shows one beside the list.
+project, with a failed install, a failed check or a server that died marked in red. **Open** shows
+one beside the list.
 
 ![The Workstreams page: store/main running, store/wrk1 stopped and Build box's store/main running, with New workstream at the top right](../images/crew/workstreams.png)
 
@@ -149,13 +149,17 @@ What Crew records, in case you'd rather say it exactly:
   repos of the same workstream (`store-api's URL`, its host or its port). In the terminal,
   `crew add binding <repo> --scan` proposes the `localhost` lines of the repo's `.env` files.
 
+A key the repo needs in every workstream is yours to type, since Crew never takes a secret: **Set a
+value for every workstream** on the repo's card (`STRIPE_KEY=sk_test_…`). The card lists its name and
+never the value. Terminal: `crew add binding`.
+
 A repo with no dev servers (a library, infra) is a whole repo: its sessions read, change and test
 its code like any other. Changing or removing a repo is a sentence to Crew; the rows on its card
 start it for you. A repo a workstream still holds can't be removed.
 
 ## Checking a repo
 
-**Check it still installs** on a repo's card proves it works from nothing: a clean checkout, the
+**Check it installs** on a repo's card (**Check it still installs** once it has passed) proves it works from nothing: a clean checkout, the
 install, then every dev server has to answer. The card follows it step by step. A failure stays on
 the card with the end of its log and **Ask Crew to fix it**. It touches nothing you work in.
 Terminal: `crew check repo store-api --wait`.

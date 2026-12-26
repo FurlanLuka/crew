@@ -231,6 +231,9 @@ func TestCleanStream(t *testing.T) {
 	if got := follow(20*time.Millisecond, "Use another port? ", "", "y\n"); got != "Use another port?\ny\n" {
 		t.Errorf("a prompt with no newline must show: %q", got)
 	}
+	if got := follow(20*time.Millisecond, "one\nexport K='two\n", "", "SECRET\n", "", "three'; PORT=1 x\nready\n"); got != "one\nexport K=…; PORT=1 x\nready\n" {
+		t.Errorf("a pause inside a value must not show it: %q", got)
+	}
 }
 
 func TestFollowFrom(t *testing.T) {

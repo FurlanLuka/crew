@@ -216,7 +216,7 @@ describe('the Workstreams page', () => {
 		const here = await openWorkstream(page, FRONT);
 
 		await here.locator('a.srv-url').first().waitFor();
-		expect(await here.locator('.srv-reach').count()).toBe(0);
+		expect(await here.getByText(/These addresses open only on/).count()).toBe(0);
 
 		const there = await openWorkstream(page, `vm1:${FRONT}`);
 
@@ -339,6 +339,68 @@ describe('the Workstreams page', () => {
 		await card
 			.locator('[data-override="store-api.STRIPE_KEY"]')
 			.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
+	it.each([
+		['none set, as crew says it now', {}],
+		['none set, as a crew up to 8.2 says it', null],
+	])('its last value removed (%s) → its row goes', async (_, none) => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+		const values = card.locator('[data-override]');
+
+		h.server.crew.setAnswer('ls_overrides', () =>
+			commandsOf('rm_override').length > 0 ? none : { STORE_API_URL: 'https://example.com' },
+		);
+		await openFold(card, 'Environment');
+		await card.getByRole('button', { name: 'Remove STORE_API_URL' }).click();
+		await values.first().waitFor({ state: 'detached', timeout: 8000 });
+		await context.close();
+	});
+
+	it('a failed verify, nothing running → the server’s own try is the log', async () => {
+		const wrk1 = h.server.crew.machines.local?.worktrees.find(
+			(each) => each.ref === 'store-front/wrk1',
+		);
+
+		if (!wrk1) {
+			throw new Error('no store-front/wrk1 in the fake crew');
+		}
+
+		wrk1.issues = (wrk1.issues ?? []).filter((issue) => issue.stage === 'smoke');
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, 'store-front/wrk1');
+
+		await card
+			.locator('section.srv-card[data-mode="verify-failed"] section.log-pane')
+			.getByText('web tried by the runner')
+			.waitFor({ timeout: 5000 });
+		expect(commandsOf('setup_logs')).toContainEqual(
+			expect.objectContaining({ ref: 'store-front/wrk1', project: 'store-front', server: 'web' }),
+		);
+		await context.close();
+	});
+
+	it('another machine’s removed → asked and removed there, this Mac’s of that name stays', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, `vm1:${FRONT}`);
+
+		await askRemove(card);
+		await page
+			.getByRole('dialog', { name: `Remove ${FRONT} from studio-mini?` })
+			.getByRole('button', { name: 'Remove workstream' })
+			.click();
+		await row(page, `vm1:${FRONT}`).waitFor({ state: 'detached', timeout: 8000 });
+		const removals = h.server.crew.calls.filter((call) =>
+			call.command.type.startsWith('rm_workstream'),
+		);
+
+		expect(removals.map((call) => [call.machine, call.command.type])).toEqual([
+			['vm1', 'rm_workstream_dry_run'],
+			['vm1', 'rm_workstream'],
+		]);
+		expect(await row(page, FRONT).count()).toBe(1);
 		await context.close();
 	});
 
@@ -512,8 +574,57 @@ describe('a new workstream', () => {
 	});
 });
 
+describe('a new workstream on a machine with no repos', () => {
+	useFreshServer('test');
+
+	it('Add a repo, and what is asked of Crew, are about that machine', async () => {
+		const vm1 = h.server.crew.machines.vm1;
+
+		if (!vm1) {
+			throw new Error('no vm1 in the fake crew');
+		}
+
+		vm1.projects = [];
+		const { context, page } = await openQuiet('/chat/workstreams');
+
+		await waitForTitle(page, 'Workstreams');
+		await bigCard(page).getByRole('button', { name: 'New workstream' }).click();
+		const form = sideCard(page, 'New workstream');
+
+		await form.getByLabel('Machine').selectOption('vm1');
+		await form
+			.getByRole('button', { name: 'Make a workstream on studio-mini from the folder' })
+			.waitFor();
+		await form.getByRole('button', { name: 'Add a repo' }).click();
+		const add = sideCard(page, 'Add a repo');
+
+		await add.waitFor({ timeout: 5000 });
+		expect(await add.getByLabel('Machine').inputValue()).toBe('vm1');
+		await context.close();
+	});
+});
+
 describe('the Repos page', () => {
 	useFreshServer('test');
+
+	it('a value for every workstream → crew alone gets it; its name is listed, never the value', async () => {
+		const { context, page } = await openQuiet('/chat/repos');
+		const card = await openRepo(page, 'store-api');
+		const form = card.getByRole('form', { name: 'Set a value for every workstream' });
+
+		await openFold(card, 'Set a value for every workstream');
+		expect(await form.getByRole('button', { name: 'Set value' }).isDisabled()).toBe(true);
+		await form.getByLabel('Variable and value').fill('STRIPE_KEY=sk_test_hush=1');
+		await form.getByRole('button', { name: 'Set value' }).click();
+		await card.getByText('STRIPE_KEY ← a fixed value').waitFor({ timeout: 8000 });
+		expect(commandsOf('add_binding')).toEqual([
+			{ type: 'add_binding', project: 'store-api', var: 'STRIPE_KEY', value: 'sk_test_hush=1' },
+		]);
+		expect(await form.getByLabel('Variable and value').inputValue()).toBe('');
+		expect(await page.locator('body').innerText()).not.toContain('sk_test_hush');
+		expect(JSON.stringify(h.os.received)).not.toContain('sk_test_hush');
+		await context.close();
+	});
 
 	it('each repo with its servers, a failed check marked; its card says what crew recorded', async () => {
 		const { context, page } = await openQuiet('/chat/repos');
@@ -550,13 +661,15 @@ describe('the Repos page', () => {
 		await context.close();
 	});
 
-	it('Check it still installs → followed in place to its end', async () => {
+	it('Check it installs → followed in place to its end', async () => {
 		const { context, page } = await openQuiet('/chat/repos');
 		const card = await openRepo(page, 'store-front');
 
-		await card.getByRole('button', { name: 'Check it still installs' }).click();
+		await card.getByText('Not checked yet').waitFor();
+		await card.getByRole('button', { name: 'Check it installs' }).click();
 		await waitUntil(() => commandsOf('check_project').length === 1);
 		await card.getByText('Installs and runs').waitFor({ timeout: 10_000 });
+		await card.getByRole('button', { name: 'Check it still installs' }).waitFor();
 		await context.close();
 	});
 

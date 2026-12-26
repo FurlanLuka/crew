@@ -28,6 +28,11 @@ describe('findFocus', () => {
 		['crew dev start signals', 'signals/main'],
 		['crew ls repos; crew dev start signals; echo done', 'signals/main'],
 		['crew dev start store', null],
+		// A repo may be called what a project is.
+		['crew check repo signals', null],
+		['crew --json rm repo signals', null],
+		['crew dev add signals --name=web', null],
+		['crew add binding signals --var=API_URL --url=store-api', null],
 		['crew env other/main store-api', null],
 		['ls ~/.crew/workspaces/store/main/store-api', null],
 		['git log crew/store/wrk1/store-api', null],

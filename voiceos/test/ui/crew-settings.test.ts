@@ -74,16 +74,27 @@ describe('the settings list', () => {
 		const { context, page, card } = await openSection('updates', 'Updates');
 		const updates = bigCard(page).locator('[data-ref="updates"]');
 
+		const update = card.getByRole('button', { name: 'Update', exact: true });
+
 		await updates.getByText('9.0.0 is out').waitFor();
+		// The card asks for itself: its own answer is in before the next one changes.
+		await update.waitFor();
 		h.server.crew.setAnswer('update_check', {
 			current: '9.0.0',
 			latest: '9.0.0',
 			available: false,
 		});
-		await card.getByRole('button', { name: 'Update', exact: true }).click();
+		const reread = page.waitForResponse(
+			(response) =>
+				response.url().endsWith('/api/crew') &&
+				(response.request().postData() ?? '').includes('update_check'),
+		);
+
+		await update.click();
 		await updates.getByText('9.0.0 is out').waitFor({ state: 'detached' });
 		await card.getByRole('button', { name: "Restart crew's server" }).waitFor();
-		await waitUntil(() => commandsOf('update_check').length >= 3);
+		await (await reread).finished();
+		await page.waitForTimeout(100);
 		const asked = commandsOf('update_check').length;
 
 		await bigCard(page).locator('[data-ref="repos"]').getByRole('button', { name: 'Open' }).click();
@@ -138,6 +149,27 @@ describe('Updates and backups', () => {
 		await card.getByRole('button', { name: "Restart crew's server" }).click();
 		await waitUntil(() => commandsOf('server_restart').length === 1);
 		expect(commandsOf('update')).toEqual([{ type: 'update' }]);
+		await context.close();
+	});
+
+	it('updated and restarted elsewhere under an open card → read again, never “Could not check”', async () => {
+		h.server.crew.setAnswer('update_check', { current: '8.1.0', latest: '9.0.0', available: true });
+		const { context, page, card } = await openSection('updates', 'Updates');
+
+		await card.getByText('crew 9.0.0 is out').waitFor();
+		h.server.crew.setAnswer('update_check', {
+			current: '9.0.0',
+			latest: '9.0.0',
+			available: false,
+			line: 'crew 9.0.0 is the latest',
+		});
+		await page.route('**/api/v1/os', async (route) => {
+			const response = await route.fetch();
+
+			await route.fulfill({ response, json: { ...(await response.json()), version: '9.0.0' } });
+		});
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		await card.getByText('crew 9.0.0 is the latest').waitFor({ timeout: 5000 });
 		await context.close();
 	});
 

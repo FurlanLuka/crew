@@ -1,5 +1,6 @@
-/* crew's page: tokens, base and the controls every part shares. The design reference is
-   design/crew-web.html (its "Design brief" page is the spec). os*.css are Chat, session.css is what
+/* crew's page: tokens, base and the controls every part shares. The reference for
+   colours, type and controls is design/crew-web.html (its "Design brief" page); the Home, Set up and
+   board screens it draws are gone. os*.css are Chat, session.css is what
    it draws a session with, crew.css the cards that run crew commands, first-run.css the first run.
    One colour, one meaning: no brand hue. Focus, links and your own words are white or near-white;
    amber is "in progress", green ready and listening, blue your turn (needs you), red only for what
@@ -167,15 +168,6 @@ h1 {
 	color: var(--label-3);
 	white-space: nowrap;
 }
-.chip.ok {
-	color: var(--good);
-}
-.chip.ask {
-	color: var(--crit-text);
-}
-.chip.run {
-	color: var(--amber);
-}
 
 /* Controls: filled, not outlined; at least 28px tall; one white primary action per view. */
 .btn {
@@ -283,9 +275,6 @@ h1 {
 	border-radius: 14px;
 	background: var(--elev-1);
 }
-.box.flat {
-	background: var(--elev-2);
-}
 .box-row {
 	display: grid;
 	grid-template-columns: 10px minmax(0, 1fr) auto;
@@ -297,9 +286,6 @@ h1 {
 	box-shadow:
 		inset 30px 1px 0 var(--elev-1),
 		inset 0 1px 0 var(--sep);
-}
-.box.flat .box-row + .box-row {
-	box-shadow: inset 0 1px 0 var(--sep);
 }
 .box-row b {
 	font-weight: 600;

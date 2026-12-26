@@ -806,8 +806,8 @@ SSH. You keep using the page on your own machine (the **main**). The other machi
    ssh-agent, and the host key accepted once). crew's server connects with `BatchMode=yes`, so it cannot
    answer a prompt. How the host is reached is up to you: the LAN, a VPN, or an alias in
    `~/.ssh/config`.
-3. **On your machine:** `crew server machines add store-vm --name="Build box"`, or add it in Set
-   up.
+3. **On your machine:** `crew server machines add store-vm --name="Build box"`, or add it in
+   Settings → **Machines**.
 
 Its sessions are then in the same lists as this Mac's, with the machine's name on them, and **Start a
 session** offers its workstreams. Rename a machine with `crew server machines rename store-vm "Build box"`; a

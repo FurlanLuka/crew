@@ -1,8 +1,15 @@
 // What the cards that run crew commands share: crew's answer after an action, the confirm every
 // removal goes through (with what it costs), and the failure block.
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState, type RefObject } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
-import { type CrewReply, type UseCrew, describeRefusal, isOk, readCrewLine } from './api.js';
+import {
+	describeRefusal,
+	findRefusal,
+	isOk,
+	readCrewLine,
+	type CrewReply,
+	type UseCrew,
+} from './api.js';
 import { describeCost, formatBytes } from './readers.js';
 
 interface ResultLineProps {
@@ -43,6 +50,13 @@ interface ConfirmProps {
 	run: (command: SetupCommand) => Promise<CrewReply>;
 }
 
+// The button that asked is gone or hidden by now: the keyboard goes on from the question.
+export const useFocusOnOpen = (box: RefObject<HTMLElement | null>): void => {
+	useEffect(() => {
+		box.current?.focus({ preventScroll: true });
+	}, [box]);
+};
+
 // Nothing is deleted without asking, and the asking says what it costs.
 export const Confirm = ({
 	title,
@@ -61,6 +75,8 @@ export const Confirm = ({
 	const rows = cost?.data ? describeCost(cost.data) : [];
 	const box = useRef<HTMLDivElement>(null);
 	const isPriced = !cost?.isLoading;
+
+	useFocusOnOpen(box);
 
 	// Opened at the foot of a card, its buttons could be below the edge, and its cost makes it taller.
 	useEffect(() => {
@@ -81,7 +97,7 @@ export const Confirm = ({
 	};
 
 	return (
-		<div ref={box} className="confirm" role="dialog" aria-label={title}>
+		<div ref={box} className="confirm" role="dialog" tabIndex={-1} aria-label={title}>
 			<b className="confirm-title">{title}</b>
 			<div className="fail">
 				<div className="fail-why">{why}</div>
@@ -109,7 +125,7 @@ export const Confirm = ({
 					/>
 				</label>
 			)}
-			<ResultLine reply={reply && !isOk(reply) ? reply : null} />
+			<ResultLine reply={findRefusal(reply)} />
 			<div className="form-actions">
 				<button
 					type="button"

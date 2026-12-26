@@ -34,14 +34,28 @@ const findRefIn = (text: string, refs: string[]): string | null => {
 	return found?.ref ?? null;
 };
 
-// crew takes a bare <project> for a project with one workstream: in a crew command, that word is it.
-const bareProjectIn = (args: string[], refs: string[]): string | null => {
-	const named = args
-		.filter((word) => !word.startsWith('-'))
-		.map((word) => refs.filter((ref) => ref.startsWith(`${word}/`)))
-		.filter((matches) => matches.length === 1);
+// crew add repo store, crew rm binding store API_URL, crew dev add store: what they name is a repo, or
+// a whole project.
+const REPO_NOUNS = new Set(['repo', 'repos', 'project', 'projects', 'binding', 'bindings']);
+const REPO_DEV_VERBS = new Set(['add', 'rm', 'setup']);
 
-	return named.at(-1)?.[0] ?? null;
+const isAboutRepo = ([verb = '', noun = '']: string[]): boolean =>
+	REPO_NOUNS.has(noun) || (verb === 'dev' && REPO_DEV_VERBS.has(noun));
+
+// crew takes a bare <project> for a project with one workstream. A repo named after it (crew env store
+// api) can share a project's name, so the first word that is one is it.
+const bareProjectIn = (args: string[], refs: string[]): string | null => {
+	const words = args.filter((word) => !word.startsWith('-'));
+
+	if (isAboutRepo(words)) {
+		return null;
+	}
+
+	const named = words
+		.map((word) => refs.filter((ref) => ref.startsWith(`${word}/`)))
+		.find((matches) => matches.length === 1);
+
+	return named?.[0] ?? null;
 };
 
 const refOfCall = (call: CrewCall, targets: FocusTarget[]): string | null => {

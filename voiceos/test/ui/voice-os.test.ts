@@ -484,8 +484,10 @@ describe('words and voice', () => {
 	});
 
 	it('the voice button turns voice off and on', async () => {
-		// This describe's server heard the tabs before this one.
+		// This describe's server heard the tabs before this one, whose last off can still come in.
 		const before = h.os.received.length;
+		const heardSince = (from: number) =>
+			h.os.received.slice(from).filter((message) => message.type === 'voice');
 		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
@@ -493,12 +495,14 @@ describe('words and voice', () => {
 
 		// On by itself as the tab opened.
 		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
+		expect(heardSince(before).at(-1)).toEqual({ type: 'voice', on: true });
+		const opened = h.os.received.length;
+
 		await voice.click();
 		await bigCard(page).locator('.os-voice[data-voice="off"]').waitFor({ timeout: 5000 });
 		await voice.click();
 		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
-		expect(h.os.received.slice(before).filter((message) => message.type === 'voice')).toEqual([
-			{ type: 'voice', on: true },
+		expect(heardSince(opened)).toEqual([
 			{ type: 'voice', on: false },
 			{ type: 'voice', on: true },
 		]);

@@ -1106,7 +1106,7 @@ var Root = CommandInfo{
 						{Name: "add", Description: "Add a machine by SSH host; prints its id.", Usage: "crew server machines add <ssh host> [--name=<name>]", Flags: []FlagInfo{{Name: "--name=<name>", Description: "What the machine is called (default: its id)"}}},
 						{Name: "rm", Description: "Stop driving a machine; its sessions keep running there.", Usage: "crew server machines rm <id>"},
 						{Name: "rename", Description: "Call a machine something else.", Usage: "crew server machines rename <id> <name>"},
-						{Name: "run", Description: "Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means the SSH connection failed; one lost midway may have left the command done, so check before repeating it.", Usage: "crew server machines run <id> -- <crew command>"},
+						{Name: "run", Description: "Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means the SSH connection failed; one lost midway may have left the command done, so check before repeating it. In a while read loop add </dev/null, or it reads the loop's own input.", Usage: "crew server machines run <id> -- <crew command>"},
 					},
 				},
 				{
@@ -1195,6 +1195,7 @@ var Root = CommandInfo{
 							},
 							Notes: []string{
 								"The key is 24 random bytes (base64url); phones.json keeps only its sha256. A lost link is a new phone: rm the old one, add again.",
+								"Refused in a session of crew's page, where the link would stay in the conversation: Settings, Phone and tablet, has the same button.",
 								"--json: {\"id\",\"name\",\"link\",\"address\":<the base's host>,\"via\":\"tailscale\"|\"proxy\"|\"local\"}; the line goes to stderr.",
 							},
 							Examples: []string{"crew server phones add --name=\"Work phone\""},

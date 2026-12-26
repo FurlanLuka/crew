@@ -12,6 +12,7 @@ import {
 	showConfigValue,
 } from '../../crew/settings.js';
 import { AskCrewRows } from '../crew/AskCrewRows.js';
+import { describeWhere } from '../crew/ask-crew.js';
 import { PerMachine } from './PerMachine.js';
 
 const Addresses = ({ machine }: { machine: string }) => {
@@ -117,11 +118,13 @@ const ProxyStatus = ({ machine }: { machine: string }) => {
 
 export const NetworkSettings = () => (
 	<PerMachine>
-		{(machine) => (
+		{(machine, title) => (
 			<div key={machine} className="os-stack">
 				<Addresses machine={machine} />
 				<ProxyStatus machine={machine} />
-				<AskCrewRows asks={['Let me open my dev servers on my phone']} />
+				<AskCrewRows
+					asks={[`Let me open my dev servers${describeWhere(machine, title)} on my phone`]}
+				/>
 			</div>
 		)}
 	</PerMachine>

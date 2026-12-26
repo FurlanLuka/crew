@@ -1,7 +1,7 @@
 // A new release of crew on this Mac: installed from here, and run once its server is restarted.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
-import { isOk, useCrew, useCrewAction } from '../../crew/api.js';
+import { findRefusal, isOk, useCrew, useCrewAction } from '../../crew/api.js';
 import { ResultLine } from '../../crew/common.js';
 import { describeUpdate, type UpdateCheck } from '../../crew/settings.js';
 import { forgetUpdateCheck, keepUpdateCheck } from '../../crew/update-check.js';
@@ -42,7 +42,22 @@ export const UpdateSettings = () => {
 	const [installed, setInstalled] = useState<string | null>(null);
 	const { serverVersion } = useOsActions();
 	const update = check.data ? describeUpdate(check.data, serverVersion) : null;
-	const waiting = installed ?? (update?.kind === 'restart' ? update.installed : null);
+	// Once the server runs it, there is nothing left to restart.
+	const hasStarted = installed !== null && installed === serverVersion;
+	const waiting =
+		(hasStarted ? null : installed) ?? (update?.kind === 'restart' ? update.installed : null);
+
+	// An answer from before the server changed release says nothing of the one it runs now.
+	const readFor = useRef(serverVersion);
+
+	useEffect(() => {
+		if (readFor.current === serverVersion) {
+			return;
+		}
+
+		readFor.current = serverVersion;
+		check.refresh();
+	}, [serverVersion, check.refresh]);
 
 	useEffect(() => {
 		if (check.data) {
@@ -59,7 +74,7 @@ export const UpdateSettings = () => {
 			<div className="os-item">
 				<b>crew {update.latest} is out</b>
 				<p>You have {update.current}. Other machines are updated from here after.</p>
-				<ResultLine reply={action.last && !isOk(action.last) ? action.last : null} />
+				<ResultLine reply={findRefusal(action.last)} />
 				<div className="os-btns">
 					<button
 						type="button"
@@ -89,7 +104,7 @@ export const UpdateSettings = () => {
 						? update.text
 						: 'Could not check.'}
 			</p>
-			<ResultLine reply={check.reply && !isOk(check.reply) ? check.reply : null} />
+			<ResultLine reply={findRefusal(check.reply)} />
 			<div className="os-btns">
 				<button type="button" className="btn sm" disabled={check.isLoading} onClick={check.refresh}>
 					Check again

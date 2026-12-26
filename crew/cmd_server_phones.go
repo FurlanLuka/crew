@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 
+	crewExec "github.com/FurlanLuka/crew/crew/internal/exec"
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 )
 
@@ -51,6 +52,11 @@ func phonesLs() {
 }
 
 func phonesAdd(args []string) {
+	// Its link is a key: printed in a session of crew's page, it would stay in the conversation.
+	if os.Getenv(crewExec.InChatEnv) != "" {
+		fmt.Fprintln(os.Stderr, "Error: a phone's link is a key, so it is never shown in a session. Add the phone on the page: Settings, Phone and tablet.")
+		os.Exit(1)
+	}
 	name := ""
 	for _, a := range args {
 		v, ok := strings.CutPrefix(a, "--name=")

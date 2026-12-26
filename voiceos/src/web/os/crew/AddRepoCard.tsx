@@ -1,29 +1,31 @@
 // A repo for crew to know: a Git link it clones, or a folder already here. How it installs and runs is
 // worked out after, from its card.
 import { type FormEvent, useState } from 'react';
+import { titleOf } from '../../crew/everywhere.js';
 import { LOCAL_MACHINE, refOn } from '../../../shared/machine-ref.js';
-import { isOk, useCrewAction } from '../../crew/api.js';
+import { findRefusal, useCrewAction } from '../../crew/api.js';
 import { ResultLine } from '../../crew/common.js';
 import { planRepo } from '../../crew/repo-names.js';
 import { usePane } from '../os-context.js';
 import { SideFrame } from '../SideFrame.js';
+import type { ToolViewProps } from '../workspace/define-tool.js';
 import { AskCrewRows } from './AskCrewRows.js';
 import { describeWhere } from './ask-crew.js';
 import { MachinePicker } from './MachinePicker.js';
 import { useOutcome } from './use-outcome.js';
 import { useCrewMachines } from './use-crew-machines.js';
 
-export const AddRepoCard = () => {
+export const AddRepoCard = ({ fields }: ToolViewProps<object, { machine?: string }>) => {
 	const { run, close } = usePane();
 	const machines = useCrewMachines();
-	const [machine, setMachine] = useState(LOCAL_MACHINE);
+	const [machine, setMachine] = useState(fields.machine ?? LOCAL_MACHINE);
 	const action = useCrewAction(machine);
 	const finish = useOutcome();
 	const [source, setSource] = useState('');
 	const [typedName, setTypedName] = useState<string | null>(null);
 	const plan = planRepo({ source, name: typedName });
-	const title = machines.find((each) => each.id === machine)?.title ?? machine;
-	const scanned = machine === LOCAL_MACHINE ? ' on this Mac' : describeWhere(machine, title);
+	const scanned =
+		machine === LOCAL_MACHINE ? ' on this Mac' : describeWhere(machine, titleOf(machines, machine));
 
 	// What one machine refused says nothing of the next.
 	const pickMachine = (id: string) => {
@@ -76,7 +78,7 @@ export const AddRepoCard = () => {
 						/>
 					</label>
 				)}
-				<ResultLine reply={action.last && !isOk(action.last) ? action.last : null} />
+				<ResultLine reply={findRefusal(action.last)} />
 				<div className="os-btns">
 					<button
 						type="submit"

@@ -1,7 +1,7 @@
 // Disk: the trash and what crew left behind, each cleared after a confirm that says what goes.
 import { useState } from 'react';
 import { countOf } from '../../count.js';
-import { isOk, type UseCrew, useCrew, useCrewAction } from '../../crew/api.js';
+import { findRefusal, isOk, type UseCrew, useCrew, useCrewAction } from '../../crew/api.js';
 import { Confirm, describeSize, ResultLine } from '../../crew/common.js';
 import { countLeftovers, describeLeftovers, type TrashInfo } from '../../crew/settings.js';
 import { PerMachine } from './PerMachine.js';
@@ -14,7 +14,7 @@ const Disk = ({ machine }: { machine: string }) => {
 	const action = useCrewAction(machine);
 	const [confirming, setConfirming] = useState<'trash' | 'clean' | null>(null);
 	const leftCount = countLeftovers(leftovers.data);
-	const refused = [trash.reply, leftovers.reply].find((reply) => reply && !isOk(reply)) ?? null;
+	const refused = findRefusal(trash.reply, leftovers.reply);
 
 	const handleDone = () => {
 		setConfirming(null);

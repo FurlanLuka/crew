@@ -6,6 +6,7 @@ import (
 	"os"
 	osexec "os/exec"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/term"
@@ -61,8 +62,12 @@ func serverSub(args []string, bare string) (string, []string) {
 }
 
 // serverHelpAsked: -h or --help among the words after crew server, and the
-// command it is about. Never for a hidden form, which only a program calls. Pure.
+// command it is about. Never for a hidden form, which only a program calls, nor
+// for one after --, which is another machine's (machines run). Pure.
 func serverHelpAsked(args []string) ([]string, bool) {
+	if at := slices.Index(args, "--"); at >= 0 {
+		args = args[:at]
+	}
 	if strings.HasPrefix(firstArg(args), "_") || !(hasFlag(args, "--help") || hasFlag(args, "-h")) {
 		return nil, false
 	}

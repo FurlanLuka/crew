@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
 	INVALID_REPLY,
 	describeRefusal,
+	findRefusal,
 	isRefusedRead,
 	keepData,
 	readCrewLine,
@@ -59,6 +60,18 @@ describe('readCrewResponse', () => {
 			stderr: "crew's server answered 502",
 			reason: '502',
 		});
+	});
+});
+
+describe('findRefusal', () => {
+	const ok = { code: 0, stdout: '', stderr: '' };
+	const refused = { code: 1, stdout: '', stderr: 'no such repo' };
+	const other = { code: 1, stdout: '', stderr: 'later' };
+
+	it('the first refusal; none, or nothing answered yet → null', () => {
+		expect(findRefusal()).toBeNull();
+		expect(findRefusal(null, ok)).toBeNull();
+		expect(findRefusal(null, ok, refused, other)).toBe(refused);
 	});
 });
 

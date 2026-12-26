@@ -4,7 +4,7 @@ import { type FormEvent, useState } from 'react';
 import type { ApiMachine } from '../../../api/schema.js';
 import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
 import { isValidHost } from '../../../shared/machines.js';
-import { isOk, useCrewAction } from '../../crew/api.js';
+import { findRefusal, isOk, useCrewAction } from '../../crew/api.js';
 import { Confirm, ResultLine } from '../../crew/common.js';
 import { AskCrewRows } from '../crew/AskCrewRows.js';
 import { useOsActions, useOverview } from '../os-context.js';
@@ -125,7 +125,7 @@ const AddMachine = () => {
 					onChange={(event) => setName(event.target.value)}
 				/>
 			</label>
-			<ResultLine reply={action.last && !isOk(action.last) ? action.last : null} />
+			<ResultLine reply={findRefusal(action.last)} />
 			<div className="os-btns">
 				<button
 					type="submit"

@@ -1,5 +1,5 @@
 // One workstream as crew has it, followed live, with the repos it holds: what its card is made of.
-import { type CrewReply, isOk, useCrew } from '../../crew/api.js';
+import { findRefusal, type CrewReply, useCrew } from '../../crew/api.js';
 import type { CrewMember, CrewProject, CrewWorkstream } from '../../crew/types.js';
 
 const POLL_MS = 3_000;
@@ -35,7 +35,7 @@ export const useWorkstream = (machine: string, local: string): UseWorkstream => 
 	return {
 		row,
 		isGone: list.data !== null && row === null,
-		refusal: [list.reply, members.reply, pool.reply].find((reply) => reply && !isOk(reply)) ?? null,
+		refusal: findRefusal(list.reply, members.reply, pool.reply),
 		areHeldRead: members.data !== null && pool.data !== null,
 		members: members.data ?? [],
 		projects: pool.data ?? [],

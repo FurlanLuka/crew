@@ -1824,7 +1824,7 @@ crew server machines rename <id> <name>
 
 #### `crew server machines run`
 
-Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means the SSH connection failed; one lost midway may have left the command done, so check before repeating it.
+Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means the SSH connection failed; one lost midway may have left the command done, so check before repeating it. In a while read loop add </dev/null, or it reads the loop's own input.
 
 ```
 crew server machines run <id> -- <crew command>
@@ -1976,6 +1976,8 @@ Output: `<link> / <name> (<id>) via <Tailscale|the dev proxy|localhost>: …`
 - `--name=<name>` — What the phone is called (default Phone, then Phone 2…)
 
 The key is 24 random bytes (base64url); phones.json keeps only its sha256. A lost link is a new phone: rm the old one, add again.
+
+Refused in a session of crew's page, where the link would stay in the conversation: Settings, Phone and tablet, has the same button.
 
 --json: {"id","name","link","address":<the base's host>,"via":"tailscale"|"proxy"|"local"}; the line goes to stderr.
 

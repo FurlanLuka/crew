@@ -70,6 +70,8 @@ export const workstreamView = defineTool({
 
 export const addRepo = defineTool({
 	name: TOOL.addRepo,
+	// The machine it starts on, when the card before it was about one.
+	fields: z.object({ machine: z.string().optional() }),
 	...SIDE,
 	load: async () => ({}),
 	describe: () => ({
@@ -110,7 +112,11 @@ export const newWorkstream = defineTool({
 			suggest: false,
 			hint: 'a click on the form',
 		}),
-		action('add_repo', 'Add a repo first', addRepo, { suggest: false }),
+		action('add_repo', 'Add a repo first', addRepo, {
+			params: { machine: param.text('The machine, by its id') },
+			suggest: false,
+			hint: 'a click on the form',
+		}),
 		crewAction(),
 	],
 	component: NewWorkstreamCard,

@@ -34,7 +34,7 @@ export interface CrewRowGroup {
 	rows: CrewRow[];
 }
 
-const titleOf = (machines: CrewMachine[], id: string): string =>
+export const titleOf = (machines: CrewMachine[], id: string): string =>
 	machines.find((machine) => machine.id === id)?.title ?? id;
 
 // By project, whichever machine a workstream is on; another machine is named first on its row,
