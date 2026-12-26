@@ -75,9 +75,9 @@ type PlannedCall =
 	| { ok: true; args: string[]; stdin?: string; label: string; timeoutMs?: number }
 	| { ok: false; reason: string; error: string };
 
-// What a main's call runs here. A typed Set up command runs whatever crew/commands.ts allows, built
+// What a main's call runs here. A typed command of the page runs whatever crew/commands.ts allows, built
 // into argv here — a deliberate widening from the dev-watch allow-list: the main already reaches this
-// machine over SSH as the developer, so Set up asking crew for a worktree here grants nothing new.
+// machine over SSH as the developer, so the page asking crew for a worktree here grants nothing new.
 // Only what would stop, replace or re-key this machine's own server stays the main's own (local-only).
 // A call without a command (the dev watch) is judged by isAllowedCrewCall as before. Pure.
 export const planCrewCall = (

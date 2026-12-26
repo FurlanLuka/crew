@@ -3,7 +3,7 @@ name: crew
 description: >
   How to drive crew, the CLI that runs workstreams of repos: what is checked out, dev servers and
   their URLs and logs, env bindings, tasks, opening a dev server or Chat on a phone or iPad, crew's
-  server (Chat and Set up, once called Voice OS), remote machines, updates, disk. Use whenever the
+  server and its page (Chat, once called Voice OS), remote machines, updates, disk. Use whenever the
   user mentions crew, a workstream, workspace or worktree, dev servers, bindings, a proxy or Tailscale
   URL, debug notes or crew's page, and before starting a server, installing or running repo scripts
   while $CREW_REF is set.

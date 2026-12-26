@@ -74,7 +74,10 @@ const useFocusTrap = (card: RefObject<HTMLElement | null>, isOn: boolean) => {
 			return;
 		}
 
-		const all = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+		// Only what is on screen: a closed fold and a part put aside hold controls too.
+		const all = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((each) =>
+			each.checkVisibility(),
+		);
 		const [first] = all;
 		const last = all.at(-1);
 

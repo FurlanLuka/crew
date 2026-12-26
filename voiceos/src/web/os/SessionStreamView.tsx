@@ -11,6 +11,8 @@ import {
 } from '../../api/schema.js';
 import type { StreamItem } from '../../shared/protocol.js';
 import { SessionStream } from '../components/SessionStream.js';
+import { CrewHello } from './crew/CrewHello.js';
+import { listRecordedLines } from '../crew/recorded.js';
 import { sessionPath, toPeerRun, toStreamItem, toStreamView } from './adapt.js';
 import { useOverview, usePane } from './os-context.js';
 import { placeTaskCards } from './task-cards.js';
@@ -163,15 +165,27 @@ export const SessionStreamView = ({ session, task }: SessionStreamViewProps) => 
 	};
 
 	const cardsAfter = placeTaskCards(items, opened);
+	const isCrew = session.kind === 'setup';
+	// What Crew recorded, under the command that did it.
+	const recorded = new Map(
+		(isCrew ? listRecordedLines(items.map(toStreamItem)) : []).map((line) => [
+			line.afterId,
+			line.text,
+		]),
+	);
 
 	const renderAfter = (item: StreamItem) => {
-		const cards = cardsAfter.get(item.id);
+		const cards = cardsAfter.get(item.id) ?? [];
+		const line = recorded.get(item.id);
 
-		return cards
-			? cards.map((task) => (
+		return line || cards.length > 0 ? (
+			<>
+				{line && <div className="rec-line">✓ recorded · {line}</div>}
+				{cards.map((task) => (
 					<TaskCard key={task.ref} task={task} onOpen={() => run('open_task', { ref: task.ref })} />
-				))
-			: null;
+				))}
+			</>
+		) : null;
 	};
 
 	return (
@@ -203,7 +217,8 @@ export const SessionStreamView = ({ session, task }: SessionStreamViewProps) => 
 					) : null
 				}
 			>
-				{newest.length === 0 && !session.draft && (
+				{isCrew && newest.length === 0 && !session.draft && <CrewHello />}
+				{!isCrew && newest.length === 0 && !session.draft && (
 					<div className="os-empty-stream c-dim">
 						{task?.body ? (
 							<>

@@ -107,16 +107,14 @@ describe('parseVoiceOsCommand', () => {
 
 describe('planSlash', () => {
 	const REF = 'store/main';
-	const act = (action: object) => ({ type: 'action', action });
+	const act = (action: object) => action;
 
 	it.each<[SlashAction, string | null, SlashPlan]>([
 		[
 			{ kind: 'reload', target: 'plugins', isForced: true },
 			REF,
 			{
-				messages: [
-					act({ type: 'reload_session', ref: REF, kind: 'plugins', force: true }),
-				] as never,
+				actions: [act({ type: 'reload_session', ref: REF, kind: 'plugins', force: true })] as never,
 				line: null,
 				crew: null,
 			},
@@ -125,7 +123,7 @@ describe('planSlash', () => {
 			{ kind: 'reload', target: 'skills', isForced: false },
 			REF,
 			{
-				messages: [act({ type: 'reload_session', ref: REF, kind: 'skills' })] as never,
+				actions: [act({ type: 'reload_session', ref: REF, kind: 'skills' })] as never,
 				line: null,
 				crew: null,
 			},
@@ -134,7 +132,7 @@ describe('planSlash', () => {
 			{ kind: 'model', model: 'opus' },
 			REF,
 			{
-				messages: [act({ type: 'set_model', ref: REF, model: 'opus' })] as never,
+				actions: [act({ type: 'set_model', ref: REF, model: 'opus' })] as never,
 				line: null,
 				crew: null,
 			},
@@ -143,7 +141,7 @@ describe('planSlash', () => {
 			{ kind: 'mode', mode: 'ask' },
 			REF,
 			{
-				messages: [act({ type: 'set_mode', ref: REF, mode: 'ask', by: 'page' })] as never,
+				actions: [act({ type: 'set_mode', ref: REF, mode: 'ask', by: 'page' })] as never,
 				line: null,
 				crew: null,
 			},
@@ -151,14 +149,14 @@ describe('planSlash', () => {
 		[
 			{ kind: 'stop' },
 			REF,
-			{ messages: [act({ type: 'interrupt', ref: REF })] as never, line: null, crew: null },
+			{ actions: [act({ type: 'interrupt', ref: REF })] as never, line: null, crew: null },
 		],
-		[{ kind: 'stop' }, null, { messages: [], line: null, crew: null }],
+		[{ kind: 'stop' }, null, { actions: [], line: null, crew: null }],
 		[
 			{ kind: 'debug', text: 'it asked twice' },
 			null,
 			{
-				messages: [act({ type: 'save_debug_note', text: 'it asked twice' })] as never,
+				actions: [act({ type: 'save_debug_note', text: 'it asked twice' })] as never,
 				line: { text: 'Debug note saved (crew server debug-notes).' },
 				crew: null,
 			},
@@ -166,17 +164,17 @@ describe('planSlash', () => {
 		[
 			{ kind: 'update' },
 			REF,
-			{ messages: [], line: { text: 'Updating crew on the main machine…' }, crew: 'update' },
+			{ actions: [], line: { text: 'Updating crew on the main machine…' }, crew: 'update' },
 		],
 		[
 			{ kind: 'restart' },
 			null,
-			{ messages: [], line: { text: "Restarting crew's server…" }, crew: 'server_restart' },
+			{ actions: [], line: { text: "Restarting crew's server…" }, crew: 'server_restart' },
 		],
 		[
 			{ kind: 'usage', text: 'Nope.' },
 			REF,
-			{ messages: [], line: { text: 'Nope.', isError: true }, crew: null },
+			{ actions: [], line: { text: 'Nope.', isError: true }, crew: null },
 		],
 	])('%p on %p', (action, ref, expected) => expect(planSlash(action, ref)).toStrictEqual(expected));
 });

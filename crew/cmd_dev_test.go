@@ -1,8 +1,10 @@
 package main
 
 import (
+	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/project"
@@ -194,5 +196,63 @@ func TestDroppedBindingsLine(t *testing.T) {
 	two := droppedBindingsLine("api", []project.Binding{{Var: "A", Server: "api"}, {Var: "B", Server: "api"}})
 	if two != "Removed 2 bindings scoped to api: A, B" {
 		t.Errorf("two: %q", two)
+	}
+}
+
+func TestCleanStream(t *testing.T) {
+	follow := func(idle time.Duration, chunks ...string) string {
+		r, w := io.Pipe()
+		go func() {
+			for _, chunk := range chunks {
+				if chunk == "" {
+					time.Sleep(4 * idle)
+					continue
+				}
+				w.Write([]byte(chunk))
+			}
+			w.Close()
+		}()
+		var out strings.Builder
+		cleanStream(r, &out, idle)
+		return out.String()
+	}
+	for _, tt := range []struct {
+		name   string
+		chunks []string
+		want   string
+	}{
+		{"lines as they come", []string{"one\ntw", "o\n"}, "one\ntwo\n"},
+		{"a value over several lines, cut anywhere", []string{"export K='one\r\nSEC", "RET\r\nthree'; PORT=1 x\r\nready\n"}, "export K=…; PORT=1 x\nready\n"},
+	} {
+		if got := follow(time.Minute, tt.chunks...); got != tt.want {
+			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
+		}
+	}
+	if got := follow(20*time.Millisecond, "Use another port? ", "", "y\n"); got != "Use another port?\ny\n" {
+		t.Errorf("a prompt with no newline must show: %q", got)
+	}
+	if got := follow(100*time.Millisecond, "one\nexport K='two\n", "", "SECRET\nthree'; PORT=1 x\nready\n"); got != "one\nexport K=…; PORT=1 x\nready\n" {
+		t.Errorf("a pause inside a value must not show it: %q", got)
+	}
+	if got := follow(100*time.Millisecond, "export TOKEN=sk_live_ab", "", "cdef; PORT=1 x\n"); got != "export TOKEN=…; PORT=1 x\n" {
+		t.Errorf("a pause inside a value with no quotes must not show it: %q", got)
+	}
+	if got := follow(20*time.Millisecond, "near export K='bar\ndb down\n", "", "", "", "", "up\n"); got != "near export K=…\ndb down\nup\n" {
+		t.Errorf("a stray quote must not silence the log: %q", got)
+	}
+}
+
+func TestFollowFrom(t *testing.T) {
+	stray := "near export K='x\n" + strings.Repeat("log\n", maxHeld/4)
+	for in, want := range map[string]int{
+		"":                         0,
+		"a\nb\n":                   4,
+		"a\nhalf":                  2,
+		"a\nexport K='one\nSECRET": 2,
+		stray:                      len(stray),
+	} {
+		if got := followFrom(in); got != want {
+			t.Errorf("%.30q → %d, want %d", in, got, want)
+		}
 	}
 }

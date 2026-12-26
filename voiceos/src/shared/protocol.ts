@@ -418,11 +418,11 @@ export interface State {
 	// Files attached to a session, waiting for the next words that reach it.
 	// Not kept across restarts.
 	attachments: Record<string, Attachment[]>;
-	// This Mac went through Set up's first run, or skipped it: it never opens again, even with no
+	// This Mac went through the first run, or had work already: it never opens again, even with no
 	// worktree. Kept across restarts.
 	onboarded: boolean;
-	// Activations of worktrees crew has made but the server has not listed yet (Set up's "Open in
-	// Chat" right after creating one): applied when a worktrees list has them, dropped after a while.
+	// Activations of worktrees crew has made but the server has not listed yet (activated
+	// right after one was made): applied when a worktrees list has them, dropped after a while.
 	pendingActivations: PendingActivation[];
 	// Each workstream's tasks as crew last listed them (crew task ls --json on its machine), by the
 	// workstream's full ref; a task's session is <ref>#<n>. Closed ones are kept while recent or
@@ -472,7 +472,7 @@ export type Action =
 	| { type: 'answer_redirect'; askId: string; isApproved: boolean; message?: string }
 	// Allow or refuse what another session asked for: work for a third session, or a secret copied.
 	| { type: 'answer_peer'; askId: string; isApproved: boolean }
-	// A worktree crew's server has not listed yet (Set up made it moments ago) is held until it has.
+	// A worktree crew's server has not listed yet (made moments ago) is held until it has.
 	| { type: 'activate'; ref: string }
 	| { type: 'deactivate'; ref: string }
 	| { type: 'create_group'; refs: [string, string]; name: string }
@@ -731,28 +731,8 @@ export interface Stamped {
 	input: Input;
 }
 
-export type ServerMessage =
-	// serverId: this server process. A tab that sees it change is talking to a restarted, possibly
-	// newer server while still running the old page, and reloads.
-	| { type: 'snapshot'; state: State; serverId?: string }
-	| { type: 'input'; stamped: Stamped }
-	| { type: 'error'; message: string };
-
-export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error';
-
-// Handled by the gateway alone, as connection state and logging: never the reducer's.
-export type GatewayClientMessage =
-	// The page's own facts into the server's log (cat ≤ 40, msg ≤ 300 chars, fields ≤ 2 KB as JSON).
-	{
-		type: 'client_log';
-		level: ClientLogLevel;
-		cat: string;
-		msg: string;
-		fields?: Record<string, unknown>;
-	};
-
-// What the page sends over its socket: Home and Set up, with its chat. Everything else goes through the
-// chat API (src/api).
+// What Chat's box asks for, as the reducer's own actions; each goes through the chat API
+// (web/os/tools/dispatch.ts).
 export type PageAction = Extract<
 	Action,
 	{
@@ -773,9 +753,6 @@ export type PageAction = Extract<
 			| 'answer_peer'
 			| 'activate'
 			| 'interrupt'
-			| 'save_debug_note'
-			| 'set_onboarded';
+			| 'save_debug_note';
 	}
 >;
-
-export type ClientMessage = { type: 'action'; action: PageAction } | GatewayClientMessage;

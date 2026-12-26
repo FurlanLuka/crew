@@ -6,7 +6,7 @@ import { Store } from '../state/store.js';
 import { configureLog } from '../log.js';
 import { COOKIE_NAME, listAllowedOrigins } from './auth.js';
 import { createPhones, createTailscaleHostReader, hashKey } from './phones.js';
-import { REVOKED_CLOSE_CODE, startGateway, type Gateway } from './server.js';
+import { startGateway, type Gateway } from './server.js';
 import type { SetupCommand } from '../crew/commands.js';
 
 configureLog({ quiet: true });
@@ -65,20 +65,19 @@ const bootGateway = (ran: SetupCommand[] = []) => {
 
 			return { kind: 'ran', result: { code: 0, stdout: '[]', stderr: '' } };
 		},
-		onAction: () => {},
 		readHealth: () => ({}),
 	});
 
 	return { port: gateway.port, phonesFile, seenFile, tailscaleFile };
 };
 
-const openSocket = (port: number, headers: Record<string, string>): Promise<WebSocket> =>
-	new Promise((resolve, reject) => {
-		const socket = new WebSocket(`ws://localhost:${port}/ws`, { headers } as unknown as string[]);
-
-		socket.onopen = () => resolve(socket);
-		socket.onerror = () => reject(new Error('rejected'));
-	});
+// The tab's socket names no session here: 404 is past the origin and the sign-in.
+const connectStatus = async (port: number, headers: Record<string, string>): Promise<number> =>
+	(
+		await fetch(`http://localhost:${port}/ws/os/s1`, {
+			headers: { upgrade: 'websocket', connection: 'Upgrade', ...headers },
+		})
+	).status;
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)';
 
@@ -123,25 +122,14 @@ describe('phone sign-in', () => {
 		expect(response.headers.get('set-cookie')).toContain('; Secure');
 	});
 
-	it('removing a phone closes its open sockets with 4401, the token sockets stay open', async () => {
-		const { port, phonesFile } = bootGateway();
-		const origin = `http://localhost:${port}`;
-		const phoneSocket = await openSocket(port, { origin, cookie: `${COOKIE_NAME}=${KEY}` });
-		const tokenSocket = await openSocket(port, { origin, cookie: `${COOKIE_NAME}=${TOKEN}` });
-		const closed = new Promise<number>((resolve) => {
-			phoneSocket.onclose = (event) => resolve(event.code);
-		});
-
-		writePhones(phonesFile, []);
-		expect(await closed).toBe(REVOKED_CLOSE_CODE);
-		await Bun.sleep(60);
-		expect(tokenSocket.readyState).toBe(WebSocket.OPEN);
-		tokenSocket.close();
-	});
-
-	it('a phone may read phones and tailscale, never change them; the token may', async () => {
+	it('a phone may read phones and tailscale, never change them, put crew back or remove it; the token may', async () => {
 		const ran: SetupCommand[] = [];
 		const { port } = bootGateway(ran);
+		const commands: Record<string, object> = {
+			phones_rm: { id: 'p1' },
+			restore: { backup: 'b1', confirm: true },
+			uninstall: { mode: 'keep', confirm: true },
+		};
 		const post = (cookie: string, type: string) =>
 			fetch(`http://localhost:${port}/api/crew`, {
 				method: 'POST',
@@ -152,16 +140,23 @@ describe('phone sign-in', () => {
 				},
 				body: JSON.stringify({
 					machine: 'local',
-					command: type === 'phones_rm' ? { type, id: 'p1' } : { type },
+					command: { type, ...commands[type] },
 				}),
 			});
 
-		for (const type of ['phones_add', 'phones_rm', 'tailscale_serve', 'tailscale_off']) {
+		for (const type of [
+			'phones_add',
+			'phones_rm',
+			'tailscale_serve',
+			'tailscale_off',
+			'restore',
+			'uninstall',
+		]) {
 			const refused = await post(KEY, type);
 
 			expect(refused.status).toBe(403);
 			expect(((await refused.json()) as { error: string }).error).toBe(
-				'Manage phones and Tailscale from the Mac.',
+				'This is done from the Mac, not a phone.',
 			);
 		}
 
@@ -223,34 +218,31 @@ describe('phone sign-in', () => {
 		}
 	});
 
-	it('the phone cookie opens /ws and /whoami until the phone is removed', async () => {
+	it("the phone cookie opens a tab's socket and /whoami until the phone is removed", async () => {
 		const { port, phonesFile } = bootGateway();
 		const headers = { origin: `http://localhost:${port}`, cookie: `${COOKIE_NAME}=${KEY}` };
-		const socket = await openSocket(port, headers);
 
-		socket.close();
+		expect(await connectStatus(port, headers)).toBe(404);
 		expect((await fetch(`http://localhost:${port}/whoami`, { headers })).status).toBe(200);
 
 		writePhones(phonesFile, []);
 		expect((await fetch(`http://localhost:${port}/whoami`, { headers })).status).toBe(401);
-		await expect(openSocket(port, headers)).rejects.toThrow('rejected');
+		expect(await connectStatus(port, headers)).toBe(401);
 	});
 
 	it('the tailscale origin is allowed once tailscale.json exists, without a restart', async () => {
 		const { port, tailscaleFile } = bootGateway();
 		const headers = { origin: 'https://mac.tail1.ts.net', cookie: `${COOKIE_NAME}=${TOKEN}` };
 
-		await expect(openSocket(port, headers)).rejects.toThrow('rejected');
+		expect(await connectStatus(port, headers)).toBe(403);
 
 		writeFileSync(
 			tailscaleFile,
 			JSON.stringify({ host: 'mac.tail1.ts.net', url: 'https://mac.tail1.ts.net' }),
 		);
-		const socket = await openSocket(port, headers);
-
-		socket.close();
+		expect(await connectStatus(port, headers)).toBe(404);
 
 		rmSync(tailscaleFile);
-		await expect(openSocket(port, headers)).rejects.toThrow('rejected');
+		expect(await connectStatus(port, headers)).toBe(403);
 	});
 });

@@ -1,12 +1,12 @@
-// The left of Chat: the parked groups, each three lines of text about the
-// screen its main pane shows (its title, its state, what it waits on or last said), newest first; a
-// click brings that group back into play. Sessions and All tasks run their root actions, at the
-// rail's foot, or in the top bar while there is no rail (nothing parked yet). On a phone the rail is
-// a strip above the card, its list buttons at the strip's end.
+// The left of Chat: Crew first, whenever it is not the big card, then the parked groups, each three
+// lines of text about the screen its main pane shows (its title, its state, what it waits on or last
+// said), newest first; a click brings that group back into play. Sessions and All tasks run their root
+// actions, at the rail's foot, or in the top bar while there is no rail (Crew alone). On a phone the
+// rail is a strip above the card, its list buttons at the strip's end.
 import { useSessionClient } from './workspace/use-workspace.js';
 import type { WorkspaceView } from '../../shared/os-protocol.js';
 import type { ApiSession, ApiTask } from '../../api/schema.js';
-import { isTaskRef } from '../../shared/machine-ref.js';
+import { isTaskRef, SETUP_REF } from '../../shared/machine-ref.js';
 import { countOf } from '../count.js';
 import { groupSessions, groupTasks } from './lists.js';
 import {
@@ -20,7 +20,7 @@ import {
 	subLineOf,
 	toneOfTask,
 } from './look.js';
-import type { Screen } from './nav.js';
+import { CREW_SCREEN, type Screen } from './nav.js';
 import { useOverview } from './os-context.js';
 import { ROOT } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
@@ -37,8 +37,12 @@ interface EntryLook {
 	sub: string | null;
 }
 
-// Settings has no state to show: its entry is its title and one line, as any other pane's.
-type ParkedScreen = Exclude<Screen, { kind: 'settings' }>;
+// Settings and crew's own pages have no state to show: an entry is the title and one line, as any
+// other pane's.
+type ParkedScreen = Exclude<Screen, { kind: 'settings' } | { kind: 'page' }>;
+
+const isParkedScreen = (screen: Screen | null): screen is ParkedScreen =>
+	screen?.kind === 'session' || screen?.kind === 'list';
 
 interface ListEntryParams {
 	isTasks: boolean;
@@ -78,7 +82,9 @@ const useEntryLook = (screen: ParkedScreen): EntryLook => {
 	if (screen.kind === 'list') {
 		const isTasks = screen.list === 'tasks';
 		const sessions = isTasks ? null : groupSessions({ ...overview });
-		const groups = sessions ? sessions.groups : groupTasks(overview.tasks, overview.machines);
+		const groups = sessions
+			? sessions.groups.filter((group) => !group.isCrew)
+			: groupTasks(overview.tasks, overview.machines);
 		const rows = groups.flatMap((group) => group.rows);
 		// Its top row: a task's names its ref, a session's its group.
 		const [top] = groups.flatMap((group) =>
@@ -168,9 +174,26 @@ const RailEntry = ({ look, onOpen }: { look: EntryLook; onOpen: () => void }) =>
 	</button>
 );
 
-// What the rail draws: a parked group with no pane draws nothing.
-export const hasRailEntries = (parked: Group[]): boolean =>
-	parked.some((group) => group.panes.length > 0);
+const isCrew = (screen: Screen | null): boolean =>
+	screen?.kind === 'session' && screen.ref === SETUP_REF;
+
+export const isCrewGroup = (group: Group): boolean => {
+	const [main] = group.panes;
+
+	return main !== undefined && isCrew(screenOfPane(main));
+};
+
+interface RailParams {
+	centre: Group | undefined;
+	parked: Group[];
+	isSmall: boolean;
+}
+
+// What the rail draws: Crew unless it is the big card, and every parked group with a pane. A small
+// screen gives up a strip only for something parked: its wordmark opens Crew.
+export const hasRailEntries = ({ centre, parked, isSmall }: RailParams): boolean =>
+	parked.some((group) => group.panes.length > 0) ||
+	(!isSmall && centre !== undefined && !isCrewGroup(centre));
 
 // isDisabled: crew's server is out of reach, so a list would only fail to load.
 export const ListButtons = ({
@@ -205,12 +228,17 @@ export const ListButtons = ({
 };
 
 interface HistoryRailProps {
+	// Crew is the big card: it has no entry then.
+	isOnCrew: boolean;
 	parked: Group[];
 	isOffline: boolean;
 }
 
-export const HistoryRail = ({ parked, isOffline }: HistoryRailProps) => {
+export const HistoryRail = ({ isOnCrew, parked, isOffline }: HistoryRailProps) => {
 	const client = useSessionClient();
+	const roots = useRootChip();
+	const crew = parked.find(isCrewGroup);
+	const others = parked.filter((group) => group !== crew);
 
 	return (
 		<nav className="os-rail" aria-label="Recently open">
@@ -218,12 +246,18 @@ export const HistoryRail = ({ parked, isOffline }: HistoryRailProps) => {
 				<line x1="10" y1="20" x2="10" y2="92%" />
 			</svg>
 			<div className="os-rail-entries">
-				{parked.map((group) => {
+				{!isOnCrew && (
+					<ScreenEntry
+						screen={CREW_SCREEN}
+						onOpen={() => (crew ? client.focus(crew.id) : roots.run(ROOT.crew))}
+					/>
+				)}
+				{others.map((group) => {
 					const [main] = group.panes;
 					const screen = main ? screenOfPane(main) : null;
 					const onOpen = () => client.focus(group.id);
 
-					return screen && screen.kind !== 'settings' ? (
+					return isParkedScreen(screen) ? (
 						<ScreenEntry key={group.id} screen={screen} onOpen={onOpen} />
 					) : main ? (
 						<RailEntry key={group.id} look={lookOfPane(main)} onOpen={onOpen} />

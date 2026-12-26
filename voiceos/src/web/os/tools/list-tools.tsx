@@ -105,7 +105,7 @@ export const joinNames = (names: string[]): string =>
 // What the sessions list holds, in words: "work, personal and other · 2 inactive hidden".
 const describeSessionsSubtitle = (data: ListPaneData): string => {
 	const sessions = data.sessions;
-	const heads = joinNames(data.groups.map((group) => group.head));
+	const heads = joinNames(data.groups.filter((group) => !group.isCrew).map((group) => group.head));
 	const hidden = sessions ? sessions.total - sessions.active : 0;
 
 	if (sessions?.only) {
@@ -214,7 +214,7 @@ const describeSessions = (data: ListPaneData) => {
 	const shown = sessions?.only
 		? `${countOf(rows.length, 'session')} in ${sessions.only.name}`
 		: sessions?.isShowingAll
-			? `${countOf(rows.length, 'session')}, ${sessions.active} active`
+			? `${countOf(sessions.total, 'session')}, ${sessions.active} active`
 			: `${countOf(sessions?.active ?? rows.length, 'active session')}${groups.length > 0 ? ` in ${countOf(groups.length, 'group')}: ${joinNames(groups)}` : ''}`;
 
 	return {
@@ -300,6 +300,16 @@ export const sessionsList = defineCollection({
 			hint: "a click on a group's name",
 		}),
 		startAction(),
+		action(
+			'new_workstream',
+			'Make a workstream',
+			{ name: TOOL.newWorkstream },
+			{
+				placement: 'beside',
+				suggest: false,
+				hint: 'the form for one: “new workstream”',
+			},
+		),
 		needsAction(),
 		...openByRefActions(),
 	],

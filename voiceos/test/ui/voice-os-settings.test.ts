@@ -68,7 +68,6 @@ describe('Settings', () => {
 			['phone', 'Phone and tablet', 'New code'],
 			['voice', 'Voice', 'Keys stay on This Mac.'],
 			['say', 'What you can say', 'put signals in work'],
-			['opening', 'Opening crew', 'Straight to your sessions'],
 			['machines', 'Machines', 'timed out'],
 			['discord', 'Discord', 'Messages go to'],
 		] as const) {
@@ -137,20 +136,6 @@ describe('Settings', () => {
 		expect(JSON.stringify(h.os.received)).not.toContain('secret');
 		await context.close();
 	});
-
-	it('what crew opens on: picked here, the list follows, and a fresh load goes there', async () => {
-		const { context, page } = await openQuiet('/chat/settings');
-
-		await waitForTitle(page, 'Settings');
-		const card = await openSection(page, 'opening', 'Opening crew');
-
-		expect(await row(page, 'opening').innerText()).toContain('Home');
-		await card.getByText('Chat', { exact: true }).click();
-		expect(await row(page, 'opening').innerText()).toContain('Chat');
-		await page.goto(h.server.url('/'));
-		await waitUntil(() => new URL(page.url()).pathname.startsWith('/chat'));
-		await context.close();
-	});
 });
 
 describe('without the voice keys', () => {
@@ -168,7 +153,7 @@ describe('without the voice keys', () => {
 		const card = sideCard(page, 'Voice');
 
 		await card.waitFor({ timeout: 5000 });
-		expect(await card.getByText('Not set').count()).toBe(3);
+		expect(await card.getByRole('button', { name: /^Add key for/ }).count()).toBe(3);
 		// Beside the session, which stays.
 		await waitForTitle(page, FRONT);
 		await card.getByRole('button', { name: 'Close Voice' }).click();

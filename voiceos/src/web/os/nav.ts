@@ -1,9 +1,18 @@
 // What Chat's address names, pure: the screen in its big card, so a link or a reload
 // lands on it. The screens themselves are workspace panes now (tools/); this is only the address.
+import { SETUP_REF } from '../../shared/machine-ref.js';
+
+// What crew holds, on every machine: opened from Settings.
+export type CrewPage = 'workstreams' | 'repos';
+
 export type Screen =
 	| { kind: 'session'; ref: string }
 	| { kind: 'list'; list: 'tasks' | 'sessions' }
+	| { kind: 'page'; page: CrewPage }
 	| { kind: 'settings' };
+
+// The Crew session: where Chat starts, and its first entry everywhere.
+export const CREW_SCREEN = { kind: 'session', ref: SETUP_REF } satisfies Screen;
 
 export type SessionScreen = Extract<Screen, { kind: 'session' }>;
 
@@ -15,6 +24,10 @@ export const screenPath = (screen: Screen | null): string => {
 
 	if (screen.kind === 'settings') {
 		return '/chat/settings';
+	}
+
+	if (screen.kind === 'page') {
+		return `/chat/${screen.page}`;
 	}
 
 	return screen.kind === 'list'
@@ -37,12 +50,13 @@ export const matchScreen = (parts: string[]): Screen | null => {
 		return { kind: 'list', list: 'sessions' };
 	}
 
+	if (kind === 'workstreams' || kind === 'repos') {
+		return { kind: 'page', page: kind };
+	}
+
 	if (kind === 'settings') {
 		return { kind: 'settings' };
 	}
 
 	return kind === 'session' && rest.length > 0 ? { kind: 'session', ref: rest.join('/') } : null;
 };
-
-// The page's other place the tab sends the developer.
-export const SETUP_PATH = '/setup';

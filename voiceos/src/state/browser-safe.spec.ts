@@ -2,9 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-// The page runs the same reducer on every input it receives: everything it imports must run in a
-// browser. The server log writes to process.stdout, so a module on that path that logs reloads the
-// page. Type-only imports are erased before the page runs, so they are not followed.
+// The reducer is pure: what it decides is an effect, and the modules it stands on are shared with the
+// page. The server log writes to process.stdout, so a module on that path that logs breaks the page. Type-only imports are erased before the page runs, so they are not followed.
 const IMPORT_PATTERN = /^import\s+(?!type\s)[^;]*?from\s+'(\.[^']+)'/gms;
 const SERVER_LOG = resolve(import.meta.dir, '../log.ts');
 
@@ -42,7 +41,7 @@ const findPathToLog = (start: string): string[] | null => {
 	return walk(start, []);
 };
 
-describe('the reducer runs in the page', () => {
+describe('the reducer stays free of the server', () => {
 	it('nothing the reducer imports, however indirectly, reaches the server log', () => {
 		const chain = findPathToLog(resolve(import.meta.dir, 'reducer.ts'));
 

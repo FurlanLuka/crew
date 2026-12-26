@@ -32,7 +32,7 @@ type FlagInfo struct {
 
 var Root = CommandInfo{
 	Name:        "crew",
-	Description: "Workstreams for coding agents: each workstream (<project>/<workstream>) is one line of work with its own checkouts of the repos it needs, dev servers on stable ports, env bindings between repos, and Claude Code and editors launched in place. A project is only the name its workstreams are grouped under. Every command prints rows or --json. Bare crew starts crew's server when needed and opens its page — Set up (repos, projects, workstreams, machines, settings) and Chat — in the browser; with no terminal, over SSH or with --no-open it prints the link.",
+	Description: "Workstreams for coding agents: each workstream (<project>/<workstream>) is one line of work with its own checkouts of the repos it needs, dev servers on stable ports, env bindings between repos, and Claude Code and editors launched in place. A project is only the name its workstreams are grouped under. Every command prints rows or --json. Bare crew starts crew's server when needed and opens its page, Chat (your sessions, Crew to set things up, and workstreams, repos, machines and settings), in the browser; with no terminal, over SSH or with --no-open it prints the link.",
 	Usage:       "crew [--no-open]",
 	Subcommands: []CommandInfo{
 		{
@@ -516,7 +516,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:        "logs",
-					Description: "Print the log for a dev server. Logs are truncated each time the server starts, so they only cover the current run. Use -f to follow live output, --lines for just the end. --json: {ref, server, lines: []} — the lines as clean text (terminal escape sequences, carriage-return redraws and pure-control lines removed); not with -f.",
+					Description: "Print the log for a dev server. Logs are truncated each time the server starts, so they only cover the current run. Use -f to follow live output, --lines for just the end. --json: {ref, server, lines: []} — the lines as clean text (terminal escape sequences, carriage-return redraws and pure-control lines removed); not with -f. Read by anything but a terminal, plain output and -f are cleaned the same way. Cleaned lines show … for the values crew exported.",
 					Usage:       "crew dev logs <project>[/<workstream>] <server> [-f|--follow] [--lines=<n>]",
 					Flags: []FlagInfo{
 						{Name: "-f, --follow", Description: "Stream new output as it arrives (tail -f)"},
@@ -962,7 +962,7 @@ var Root = CommandInfo{
 		},
 		{
 			Name:         "server",
-			Description:  "crew's server: one process serving crew's page — Home, Set up (every project, workspace, worktree, machine and setting, with a Setup with Claude chat per machine) and Chat, where the Claude Code sessions of every workstream are clicked, typed or talked to. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads crew's server from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat needs no key to click and type in. A Soniox key adds dictation: Settings → Voice or crew server keys set takes it (on stdin), and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes the two keys that talking to Chat needs beside it, jev (picks what your words do) and anthropic (fills in names and answers and words the news, checked like soniox), neither of them ever asked for: Chat works without them. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.",
+			Description:  "crew's server: one process serving crew's page, Chat, where the Claude Code sessions of every workstream are clicked, typed or talked to, with Crew, the session that sets crew up on every machine, and cards for workstreams, repos, machines and settings. Bare crew starts it and opens the page; bare crew server is its status. It runs in tmux session crew-server on a remembered port with a route on the dev proxy; crew dev stop and crew kill leave it alone, and a server started before the rename (crew-dev-os) is still recognised and stopped. The first start downloads crew's server from the release matching this crew (crew update refreshes it once installed, never restarting a running one). Chat needs no key to click and type in. A Soniox key adds dictation: Settings → Voice or crew server keys set takes it (on stdin), and crew server start at a terminal asks for it when it is missing; a running server picks a new key up on its next use. crew server keys set also takes the two keys that talking to Chat needs beside it, jev (picks what your words do) and anthropic (fills in names and answers and words the news, checked like soniox), neither of them ever asked for: Chat works without them. Keys live in ~/.config/crew-voiceos, readable by you alone, never in the shell environment.",
 			Usage:        "crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]",
 			OutputFormat: "<up|up (not answering)|down>\\t<port>\\t<localhost url>\\t<proxy url>",
 			Notes: []string{
@@ -1094,18 +1094,19 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "machines",
-					Description:  "The other machines this crew server drives (~/.crew/voiceos/machines.json; Set up's Add machine and \"rename vm1 to build box\" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running crew server picks a change up within a second. ls shows each machine's status as the running crew server last saw it (connecting, syncing, connected, unreachable, error), or stopped when crew's server is not running. rm stops driving that machine; its sessions keep running there.",
-					Usage:        "crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>",
+					Description:  "The other machines this crew server drives (~/.crew/voiceos/machines.json; the page's Add a machine writes the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running crew server picks a change up within a second. ls shows each machine's status as the running crew server last saw it (connecting, syncing, connected, unreachable, error), or stopped when crew's server is not running. rm stops driving that machine; its sessions keep running there. run runs one crew command there over the same SSH, with its input, output and exit code.",
+					Usage:        "crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name> | run <id> -- <crew command>",
 					OutputFormat: "<id>\\t<name>\\t<host>\\t<status>",
 					Flags: []FlagInfo{
 						{Name: "--name=<name>", Description: "add only: what the machine is called (default: its id)"},
 					},
-					Examples: []string{"crew server machines add dev@vm1.example.com --name=\"Build box\"", "crew server machines", "crew server machines rename vm1 GPU box", "crew server machines rm vm1"},
+					Examples: []string{"crew server machines add dev@vm1.example.com --name=\"Build box\"", "crew server machines", "crew server machines rename vm1 GPU box", "crew server machines rm vm1", "crew server machines run vm1 -- ls --json"},
 					Subcommands: []CommandInfo{
 						{Name: "ls", Description: "Each machine with what the running server last saw of it. --json: [{id, host, name, status, detail?}].", Usage: "crew server machines ls"},
 						{Name: "add", Description: "Add a machine by SSH host; prints its id.", Usage: "crew server machines add <ssh host> [--name=<name>]", Flags: []FlagInfo{{Name: "--name=<name>", Description: "What the machine is called (default: its id)"}}},
 						{Name: "rm", Description: "Stop driving a machine; its sessions keep running there.", Usage: "crew server machines rm <id>"},
 						{Name: "rename", Description: "Call a machine something else.", Usage: "crew server machines rename <id> <name>"},
+						{Name: "run", Description: "Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means the SSH connection failed; one lost midway may have left the command done, so check before repeating it. In a while read loop add </dev/null, or it reads the loop's own input.", Usage: "crew server machines run <id> -- <crew command>"},
 					},
 				},
 				{

@@ -2,9 +2,10 @@
 // skills are only filled in: the box sends them as words, as before.
 import { type KeyboardEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
-import type { ClientMessage, SessionCommand } from '../shared/protocol.js';
+import type { PageAction, SessionCommand } from '../shared/protocol.js';
 import { applyMenuKey } from './box-menu-keys.js';
-import { runCrew } from './setup/api.js';
+import { runCrew } from './crew/api.js';
+import { forgetUpdateCheck } from './crew/update-check.js';
 import {
 	describeUpdate,
 	filterCommands,
@@ -38,7 +39,7 @@ interface UseSlashCommandsParams {
 	sessionRef: string | null;
 	text: string;
 	setText: (text: string) => void;
-	send: (message: ClientMessage) => void;
+	send: (message: PageAction) => void;
 }
 
 export const useSlashCommands = ({
@@ -67,16 +68,17 @@ export const useSlashCommands = ({
 	const run = (action: SlashAction): void => {
 		const plan = planSlash(action, sessionRef);
 
-		for (const message of plan.messages) {
-			send(message);
+		for (const planned of plan.actions) {
+			send(planned);
 		}
 
 		setLine(plan.line);
 
 		if (plan.crew === 'update') {
-			void runCrew(LOCAL_MACHINE, { type: 'update' }).then((reply) =>
-				setLine(describeUpdate(reply.code, 'json' in reply ? reply.json : undefined, reply.stderr)),
-			);
+			void runCrew(LOCAL_MACHINE, { type: 'update' }).then((reply) => {
+				forgetUpdateCheck();
+				setLine(describeUpdate(reply.code, 'json' in reply ? reply.json : undefined, reply.stderr));
+			});
 		} else if (plan.crew === 'server_restart') {
 			void runCrew(LOCAL_MACHINE, { type: 'server_restart' });
 		}

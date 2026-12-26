@@ -81,7 +81,6 @@ const boot = ({ keys = KEYS }: { keys?: Keys } = {}) => {
 		index: new Response('<html></html>'),
 		listAllowedOrigins: (port) =>
 			listAllowedOrigins({ port, proxyHost: 'voice--os.10.0.0.2.nip.io', proxyPort: null }),
-		onAction: () => undefined,
 		readHealth: () => ({}),
 		os,
 		findPhone: (key) => phones.get(key) ?? null,

@@ -4,10 +4,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'bun:test';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import type { Keys } from '../../src/config.js';
+import { COOKIE_NAME } from '../../src/gateway/auth.js';
 import { configureLog } from '../../src/log.js';
 import { Store } from '../../src/state/store.js';
 import { createScriptedOs, type ScriptedOs } from '../support/scripted-os.js';
-import { type PageServer, startPageServer } from './page-server.js';
+import { PAGE_TOKEN, type PageServer, startPageServer } from './page-server.js';
 import { seedVoiceOs } from './os-seed.js';
 
 export const h = {
@@ -98,8 +99,14 @@ export const open = async (
 
 	page.on('pageerror', (error) => pageErrors.push(error.message));
 	page.on('websocket', (socket) => sockets.push(socket.url()));
-	await page.goto(on.loginUrl());
-	await beforeLoad?.(page);
+	await context.addCookies([{ name: COOKIE_NAME, value: PAGE_TOKEN, url: on.url('/') }]);
+
+	if (beforeLoad) {
+		// On the page's origin with no page open, so what it sets is there before Chat is.
+		await page.goto(on.url('/api/v1/os'));
+		await beforeLoad(page);
+	}
+
 	await page.goto(on.url(path));
 
 	return { context, page, sockets };
@@ -160,3 +167,33 @@ export const sessionIdOf = async (page: Page): Promise<string> => {
 
 	return (await page.evaluate(() => localStorage.getItem('voiceos.os.session'))) ?? '';
 };
+
+// What overflows a window this wide, by its class: the page itself never scrolls sideways (Chat and the
+// first run are fixed and clipped), so each part that scrolls or holds controls is measured. And the
+// servers card, cut at its foot.
+export const listOverflow = (page: Page): Promise<string[]> =>
+	page.evaluate(() => {
+		const parts = [
+			...document.querySelectorAll(
+				'.os-pane, .os-list, .os-stream, .os-side-body, .first-run, .fr-stage',
+			),
+		].filter((part) => part.scrollWidth > part.clientWidth + 1);
+		const controls = [...document.querySelectorAll('button, input, select, textarea, code')].filter(
+			(control) => {
+				const { left, right, width } = control.getBoundingClientRect();
+				// A strip that scrolls sideways by design (the rail's chips, a log) holds what is off its edge.
+				const isInStrip = control.closest('.os-rail, .os-history, .seg, .log, pre') !== null;
+
+				return width > 0 && !isInStrip && (left < -1 || right > window.innerWidth + 1);
+			},
+		);
+
+		// A card that clips its corners must never be shorter than what it holds: that is cut, not scrolled.
+		const cut = [...document.querySelectorAll('.srv-card')].filter(
+			(card) => card.scrollHeight > card.clientHeight + 1,
+		);
+
+		return [...parts, ...controls, ...cut].map(
+			(node) => `${node.tagName}.${node.className} ${(node.textContent ?? '').slice(0, 40)}`,
+		);
+	});

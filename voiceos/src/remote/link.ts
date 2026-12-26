@@ -48,7 +48,7 @@ const log = createLogger('remote');
 
 export type CallFailureReason = 'offline' | 'remote_outdated' | 'timeout';
 
-// Why Set up's command did not run there, for the page to say: out of reach, a remote whose release
+// Why the page's command did not run there, for the page to say: out of reach, a remote whose release
 // predates typed commands (with its version: "Build box runs crew X — it updates from this Mac"), or
 // no answer in time.
 export class CallFailure extends Error {
@@ -272,7 +272,7 @@ export class RemoteLink {
 		return promise;
 	};
 
-	// Set up's command run on that machine: the typed command goes, and the remote builds its argv.
+	// The page's command run on that machine: the typed command goes, and the remote builds its argv.
 	// args ride along for a remote too old to read command, which judges them by its allow-list.
 	runCommand = async (command: SetupCommand): Promise<CrewRunResult> => {
 		const { name } = this.options.machine;

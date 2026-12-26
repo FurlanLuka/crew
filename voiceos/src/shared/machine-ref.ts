@@ -76,6 +76,11 @@ export const toLocalRef = (refOrId: string): string => splitRef(refOrId).local;
 
 export const isSetupRef = (ref: string): boolean => splitRef(ref).local === SETUP_REF;
 
+// Another machine's own setup session. The Crew session is this Mac's and works for every machine, so
+// a remote's never runs or shows.
+export const isRemoteSetupRef = (ref: string): boolean =>
+	isSetupRef(ref) && machineOf(ref) !== null;
+
 // A plain Claude session (crew chat): chat/<id>. crew reserves the workspace name, so no worktree
 // ref looks like one.
 export const CHAT_WORKSPACE = 'chat';

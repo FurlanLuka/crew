@@ -68,7 +68,7 @@ describe('loadActive', () => {
 		expect(readFile(files.file)).toEqual(['vm1:store/main', 'store/wrk1', 'store/main']);
 	});
 
-	it('a pinned setup, here or remote → dropped: setup sessions run for Set up, never active', () => {
+	it('a pinned setup, here or remote → dropped: setup sessions are never active', () => {
 		const files = createFiles({ pinned: '["setup", "store/main", "vm1:setup"]' });
 
 		expect(loadActive(files)).toEqual(['store/main']);

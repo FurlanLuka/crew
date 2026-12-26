@@ -19,6 +19,26 @@ const onSession = (id: string): SayExample['action'] => ({ on: 'session', id });
 
 export const SAY_GROUPS: SayGroup[] = [
 	{
+		head: 'Crew',
+		examples: [
+			{
+				says: 'open Crew',
+				does: 'Shows the session that sets things up',
+				action: anywhere('crew'),
+			},
+			{
+				says: 'ask Crew to add the signals repo',
+				does: 'Sends it, wherever you are',
+				action: anywhere('ask_crew'),
+			},
+			{
+				says: 'show my workstreams',
+				does: 'Lists them, on every machine',
+				action: anywhere('workstreams'),
+			},
+		],
+	},
+	{
 		head: 'Sessions',
 		examples: [
 			{ says: 'open store-front', does: 'Shows its conversation', action: anywhere('find') },

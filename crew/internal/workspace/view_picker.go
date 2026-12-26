@@ -11,8 +11,8 @@ import (
 )
 
 // LaunchPicker is bare `crew launch`: every worktree, enter opens its page —
-// where Claude and the editor are launched. Configuring them is the web's
-// Set up; the terminal keeps only the launching.
+// where Claude and the editor are launched. Configuring them happens on
+// crew's page; the terminal keeps only the launching.
 type LaunchPicker struct {
 	manageURL string
 	rows      []Summary

@@ -30,7 +30,13 @@ const worktree = (ref: string): WorktreeInfo => ({
 	isPinned: false,
 });
 
-const REFS = ['store-front/main', 'vm1:store-front/main', 'store-front/main#2', 'setup'];
+const REFS = [
+	'store-front/main',
+	'vm1:store-front/main',
+	'store-front/main#2',
+	'setup',
+	'vm1:setup',
+];
 
 const stateWith = (names: Record<string, string> = {}): State => ({
 	...createInitialState(),
@@ -83,8 +89,14 @@ describe('readTurnNews', () => {
 			read(stampedOf(turnEnded('vm1:store-front/main', 'Done.', 'tu-1')), stateWith())?.id,
 		).toBe('turn:b1:vm1:store-front/main:tu-1'));
 
-	it('a setup session, an empty reply, another input → not news', () => {
-		expect(read(stampedOf(turnEnded('setup', 'Done.')), stateWith())).toBeNull();
+	it('the Crew session → news like any other', () =>
+		expect(read(stampedOf(turnEnded('setup', 'Done.')), stateWith())).toMatchObject({
+			ref: 'setup',
+			text: 'Done.',
+		}));
+
+	it("a remote's setup session, an empty reply, another input → not news", () => {
+		expect(read(stampedOf(turnEnded('vm1:setup', 'Done.')), stateWith())).toBeNull();
 		expect(read(stampedOf(turnEnded('store-front/main', '  ')), stateWith())).toBeNull();
 		expect(
 			read(stampedOf({ type: 'turn_started', ref: 'store-front/main' }), stateWith()),

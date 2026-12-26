@@ -16,7 +16,7 @@ describe('the registry', () => {
 		expect(names).toContain(TOOL.task);
 	});
 
-	it('the roots → needs, sessions, a group by name, tasks, a search by name, a task added or closed by workstream name, a session started or managed by name, the settings; an address of a session adds one', () => {
+	it('the roots → needs, sessions, a group by name, tasks, a search by name, a task added or closed by workstream name, a session started or managed by name, Crew and its pages, the settings; an address of a session adds one', () => {
 		expect(rootsFor(null).map((root) => root.id)).toEqual([
 			ROOT.needs,
 			ROOT.sessions,
@@ -30,6 +30,10 @@ describe('the registry', () => {
 			'deactivate_named',
 			'rename_named',
 			'group_named',
+			ROOT.crew,
+			ROOT.askCrew,
+			ROOT.workstreams,
+			ROOT.repos,
 			ROOT.settings,
 			ROOT.voiceKeys,
 			ROOT.section,
@@ -50,6 +54,7 @@ describe('the registry', () => {
 		expect(rootOfScreen({ kind: 'list', list: 'tasks' })).toBe(ROOT.tasks);
 		expect(rootOfScreen({ kind: 'session', ref: 'x/main' })).toBe(ROOT.address);
 		expect(rootOfScreen({ kind: 'settings' })).toBe(ROOT.settings);
+		expect(rootOfScreen({ kind: 'page', page: 'repos' })).toBe(ROOT.repos);
 	});
 
 	it('every action of every pane below targets a tool in the registry', () => {

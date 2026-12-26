@@ -48,6 +48,8 @@ export interface OsActions {
 	refreshKeys: () => void;
 	// Signed in with a phone's own key: codes and phones are the Mac's.
 	isPhoneKey: boolean;
+	// The release crew's server runs; null: not read yet.
+	serverVersion: string | null;
 	// crew's server runs another build than this page: only a reload shows what is new.
 	isOutdated: boolean;
 }

@@ -12,7 +12,7 @@ user-invocable: true
 
 Set up a crew workstream with the user, one question at a time. $ARGUMENTS may name it
 (`<project>/<workstream>`; the first one of a project is usually `<project>/main`).
-(crew's page — bare `crew`, Set up — does the same with forms; this is the conversation.)
+(On crew's page, bare `crew`, the Crew session has this same conversation.)
 
 1. `crew ls repos` and `crew ls workstreams` first — never re-add what exists.
    `crew add repo --scan` lists the checkouts already on this machine (`known` ones are in

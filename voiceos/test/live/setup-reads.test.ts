@@ -1,4 +1,4 @@
-// Every read Set up makes, against a real crew: the argv toCrewArgv builds, the reply /api/crew
+// Every read crew's page and server make, against a real crew: the argv toCrewArgv builds, the reply /api/crew
 // gives the page, and the page's own parsers over it. The goldens pin crew's shapes from the Go
 // side; this is the same check from the page's side, end to end. Gated behind VOICEOS_LIVE=1 and
 // CREW_BIN (cd crew && go build -o /tmp/crew .). It never touches the developer's crew: HOME and
@@ -11,16 +11,8 @@ import type { CrewRunner } from '../../src/crew/adapter.js';
 import { type SetupCommand, type SetupCommandType, traitsOf } from '../../src/crew/commands.js';
 import { configureLog } from '../../src/log.js';
 import { LOCAL_MACHINE } from '../../src/shared/machine-ref.js';
-import { decideFirstRun, deriveProjectState, listProblems } from '../../src/web/setup/derive.js';
-import { readPreview } from '../../src/web/setup/environment.js';
-import {
-	describeCost,
-	readBases,
-	readCheckouts,
-	readLogText,
-	readPlan,
-} from '../../src/web/setup/readers.js';
-import { isRunning, listProgressLines } from '../../src/web/setup/progress.js';
+import { describeCost, readLogText } from '../../src/web/crew/readers.js';
+import { isRunning, listProgressLines } from '../../src/web/crew/progress.js';
 import type {
 	CrewCheckStatus,
 	CrewEnvRow,
@@ -29,15 +21,22 @@ import type {
 	CrewRoute,
 	CrewSetupStatus,
 	CrewSmoke,
-	CrewWorkspace,
+	CrewWire,
 	CrewWorktree,
-} from '../../src/web/setup/types.js';
-import { listServerLines } from '../../src/web/setup/worktree.js';
+} from '../../src/web/crew/types.js';
+import { listServerLines } from '../../src/web/crew/worktree.js';
 import { LIVE_JSON_TYPES } from '../support/json-evidence.js';
 
 const crewBin = process.env.CREW_BIN ?? '';
 const isLive = process.env.VOICEOS_LIVE === '1' && crewBin !== '';
 const REF = 'store-front/main';
+
+// crew ls workspaces --json, as far as this reads it.
+interface ListedWorkspace {
+	name: string;
+	worktrees: string[];
+	wires?: CrewWire[];
+}
 
 // What the page receives from POST /api/crew.
 interface PageReply {
@@ -252,7 +251,7 @@ type ReadType = Extract<
 	| 'add_binding_scan'
 >;
 
-describe.skipIf(!isLive)('every Set up read against a real crew', () => {
+describe.skipIf(!isLive)('every read against a real crew', () => {
 	let bundle = '';
 	const seen = new Set<ReadType>();
 
@@ -315,7 +314,7 @@ describe.skipIf(!isLive)('every Set up read against a real crew', () => {
 		rmSync(root, { recursive: true, force: true });
 	});
 
-	it('the pool, workspaces and worktrees: the board, the problems strip and first run read them', async () => {
+	it('the pool, workspaces and worktrees: the lists read them', async () => {
 		const projects = jsonOf(await read({ type: 'ls_projects' })) as CrewProject[];
 		expectArrayOf(projects, { name: 'string', remote: 'string', path: 'string' });
 		expect(projects.map((project) => project.name).sort()).toEqual(['store-api', 'store-front']);
@@ -328,7 +327,7 @@ describe.skipIf(!isLive)('every Set up read against a real crew', () => {
 			},
 		);
 
-		const workspaces = jsonOf(await read({ type: 'ls_workspaces' })) as CrewWorkspace[];
+		const workspaces = jsonOf(await read({ type: 'ls_workspaces' })) as ListedWorkspace[];
 		expectArrayOf(workspaces, { name: 'string', project_count: 'number', dev_running: 'boolean' });
 		expect(workspaces[0]?.worktrees).toEqual(['main']);
 		expectArrayOf(workspaces[0]?.wires ?? [], {
@@ -347,18 +346,12 @@ describe.skipIf(!isLive)('every Set up read against a real crew', () => {
 			size_bytes: 'number',
 		});
 		expect(worktrees.map((worktree) => worktree.ref)).toContain(REF);
-		expect(decideFirstRun(projects, worktrees)).toEqual({ isFirstRun: false });
-		expect(projects.map((project) => deriveProjectState(project, worktrees))).toEqual([
-			'ready',
-			'ready',
-		]);
-		expect(listProblems(worktrees)).toEqual([]);
 
 		const members = jsonOf(await read({ type: 'show', ref: REF })) as CrewMember[];
 		expectArrayOf(members, { name: 'string', path: 'string', mode: 'string' });
 	}, 60_000);
 
-	it('a project: bindings, their preview, the --scan rows and a dry-run binding', async () => {
+	it('a project: bindings, their preview and the --scan rows', async () => {
 		expectArrayOf(jsonOf(await read({ type: 'ls_bindings', project: 'store-front' })), {
 			var: 'string',
 		});
@@ -366,41 +359,27 @@ describe.skipIf(!isLive)('every Set up read against a real crew', () => {
 			Array.isArray(jsonOf(await read({ type: 'ls_bindings_preview', project: 'store-front' }))),
 		).toBe(true);
 
-		// crew add binding --scan stays a CLI read (the page no longer offers its proposals).
+		// The dry run and --scan stay reads of the wire (the page no longer offers them).
+		const preview = await read({
+			type: 'add_binding_dry_run',
+			project: 'store-front',
+			var: 'API_HOST',
+			value: '{{store-api.host}}',
+		});
+		expect(JSON.stringify(preview.json)).toContain(REF);
 		expectArrayOf(jsonOf(await read({ type: 'add_binding_scan', project: 'store-front' })), {
 			var: 'string',
 			status: 'string',
 		});
-
-		const preview = readPreview(
-			jsonOf(
-				await read({
-					type: 'add_binding_dry_run',
-					project: 'store-front',
-					var: 'API_HOST',
-					value: '{{store-api.host}}',
-				}),
-			),
-		);
-		expect(preview.error).toBeNull();
-		expect(preview.rows.map((row) => row.worktree)).toContain(REF);
-		expect(preview.rows.every((row) => row.value?.startsWith('localhost:'))).toBe(true);
-
-		const malformed = await read({
-			type: 'add_binding_dry_run',
-			project: 'store-front',
-			var: 'API_HOST',
-			value: '{{store-api.foo}}',
-		});
-		expect(readPreview(malformed.json).error).toBeTruthy();
 	}, 60_000);
 
 	it('a worktree: overrides, bases, setup status and logs, env, the removal costs', async () => {
 		const overrides = jsonOf(await read({ type: 'ls_overrides', ref: REF }));
 		expect(JSON.stringify(overrides)).toContain('STRIPE_KEY');
 
-		const bases = readBases(jsonOf(await read({ type: 'ls_bases', workspace: 'store-front' })));
-		expect(bases.map((base) => base.project).sort()).toEqual(['store-api', 'store-front']);
+		expectArrayOf(jsonOf(await read({ type: 'ls_bases', workspace: 'store-front' })), {
+			project: 'string',
+		});
 
 		const status = jsonOf(
 			await read({ type: 'setup_status', ref: REF }),
@@ -501,16 +480,16 @@ describe.skipIf(!isLive)('every Set up read against a real crew', () => {
 		expect((JSON.parse(bundle) as { version: number }).version).toBe(2);
 		expect(exported.stderr).toContain('2 projects, 1 workspace');
 
-		const plan = readPlan(jsonOf(await read({ type: 'import_plan', bundle })));
-		expect(plan.map((row) => `${row.kind} ${row.name} ${row.status}`)).toEqual([
-			'project store-api exists',
-			'project store-front exists',
-			'workspace store-front exists',
-		]);
+		const plan = await read({ type: 'import_plan', bundle });
+		expect(plan.code).toBe(0);
+		expect(JSON.stringify(plan.json)).toContain('store-front');
 	}, 60_000);
 
 	it('this machine: scan, settings, housekeeping, the server and its keys', async () => {
-		const checkouts = readCheckouts(jsonOf(await read({ type: 'scan_checkouts' })));
+		const checkouts = jsonOf(await read({ type: 'scan_checkouts' })) as {
+			name: string;
+			known: boolean;
+		}[];
 		expect(checkouts.map((row) => `${row.name} ${row.known}`).sort()).toEqual([
 			'store-api true',
 			'store-front true',

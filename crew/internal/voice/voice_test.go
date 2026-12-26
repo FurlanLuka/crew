@@ -2,8 +2,13 @@ package voice
 
 import (
 	"net"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/FurlanLuka/crew/crew/internal/config"
+	crewExec "github.com/FurlanLuka/crew/crew/internal/exec"
 )
 
 func TestLoginURL(t *testing.T) {
@@ -137,5 +142,26 @@ func withPortWait(t *testing.T, d time.Duration) {
 func TestPickPortWithNothingRemembered(t *testing.T) {
 	if got, err := pickPort(0); err != nil || got == 0 {
 		t.Errorf("pickPort(0) = %d, %v", got, err)
+	}
+}
+
+// A session of crew's page keeps what it prints: no sign-in token goes there.
+func TestReadToken_NoneInsideChat(t *testing.T) {
+	saved := config.ConfigDir
+	config.ConfigDir = t.TempDir()
+	t.Cleanup(func() { config.ConfigDir = saved })
+	if err := os.MkdirAll(Dir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(Dir(), "token"), []byte("secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(crewExec.InChatEnv, "")
+	if got := readToken(); got != "secret" {
+		t.Errorf("in a terminal: %q", got)
+	}
+	t.Setenv(crewExec.InChatEnv, "1")
+	if got := readToken(); got != "" {
+		t.Errorf("inside Chat: %q", got)
 	}
 }

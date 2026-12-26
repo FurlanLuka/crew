@@ -76,7 +76,7 @@ describe('set_mode', () => {
 
 		expect(state.modes).toEqual({});
 		expect(effects).toEqual([]);
-		expect(lastNotice(state, 'setup')).toBe('Setup sessions stay in Auto.');
+		expect(lastNotice(state, 'setup')).toBe('The Crew session stays in Auto.');
 	});
 });
 

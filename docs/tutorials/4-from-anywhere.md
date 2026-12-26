@@ -25,9 +25,9 @@ and clicking but not for voice.
 ## crew's proxy
 
 crew's server starts the proxy and puts the page on it at `voice--os.<domain>`. You set it up in
-**Set up** → **Settings** (it's in the machine picker), in the box called This machine.
+Settings → **Addresses and proxy**.
 
-![Settings on This Mac: crew v6.10.0 up to date; This machine with Server IP 192.168.1.20, SSH host dev-mac, an empty Proxy domain, HTTP port 80 and HTTPS 443, proxy answering, Save and Trust on other devices; Disk with Trash (3 removed checkouts, 2.1 GB) and Empty now, Left behind and Clean up; Move to another machine with Export… and Import…; crew's log](../images/setup/settings.png)
+![Addresses and proxy beside Settings: Server IP, SSH host, proxy domain, Ports folded, and the proxy answering, after Trust on other devices](../images/crew/network.png)
 
 Two fields decide where the page lives:
 
@@ -37,13 +37,13 @@ Two fields decide where the page lives:
   name that resolves to that IP with no setup. Put your own in when you have one, with a wildcard
   record (`*.dev.example.com`) pointing at the server IP.
 
-Press **Save**. Next to it, the dot says **proxy answering** once the proxy is up. A changed domain
+Press **Save**. Under the form, **Proxy** says **Answering** once it is up. A changed domain
 reaches the page's own link when crew's server starts again. Type `/restart` in any session's box in
 Chat to do that. It ends the running sessions until they start again, so I do it when nothing is
 mid-task.
 
-On a Linux VM the proxy wants ports 80 and 443. If it can't have them, put other ones in **HTTP
-port** and **HTTPS port**, like 8080 and 8443.
+On a Linux VM the proxy wants ports 80 and 443. If it can't have them, open **Ports** and put other
+ones in **HTTP port** and **HTTPS port**, like 8080 and 8443.
 
 ### Trust the certificate
 
@@ -52,8 +52,6 @@ http://…/crew-ca.pem and trust crew's certificate", with its fingerprint. On a
 link in Safari, install the profile, then turn it on under Settings → General → About → Certificate
 Trust Settings. Android and other computers have their own certificate screens. Check that the
 fingerprint the device shows matches the one on the page. You do this once per device.
-
-![This machine in Set up's Settings after Trust on other devices: open crew-ca.pem on the other device and trust it, with the certificate's fingerprint](../images/tutorials/trust-devices.png)
 
 ### When it doesn't load
 

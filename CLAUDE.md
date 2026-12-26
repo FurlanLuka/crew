@@ -7,7 +7,7 @@ A workstream is a set of repos in one isolated checkout with stable dev-server p
 bindings that point the repos at each other, one main session, and the tasks it hands out;
 projects only group workstreams. Go, Bubbletea, module `github.com/FurlanLuka/crew/crew`, source under `crew/`.
 Agent-first: every action is a command with a non-interactive form and `--json`; crew's page
-(Set up, served by `voiceos/`) composes them, and the one TUI left launches Claude. Example names in code, tests and docs are the generic store-front / store-api /
+(Chat, served by `voiceos/`) composes them, and the one TUI left launches Claude. Example names in code, tests and docs are the generic store-front / store-api /
 checkout-api / signals / admin / infra-ops set — never a real product.
 
 ## Model
@@ -131,7 +131,7 @@ until it restarts.
   the imported name — and `applyDecision` runs it: name validated first, `CloneAllowed`,
   an other-remote replace refused while `WorkspacesWith` is non-empty, then clone, then
   record. `ApplyProject(b, plan, name, ProjectOptions{Path, Replace, Name, Setup, EnvCmd})`
-  goes through them (Set up's import page passes the same flags); `classify(st, remote)
+  goes through them (crew's page passes the same flags); `classify(st, remote)
   situation` (`decide.go`) is the one reading behind the plan row and `decide`'s
   config-sync rule (a config-only export — no remote in the bundle —
   of a project here records like a same-remote one). `Inspect` also records each local
@@ -344,12 +344,12 @@ until it restarts.
   `-h`/`--help` after any `crew server` word prints its help and runs nothing (`serverHelpAsked`).
   `voice.PageURL()` is the page
   without its sign-in token — what a terminal line may print.
-- **Chat and Set up** — `voiceos/` (Bun/TypeScript, its own README and tests) is crew's server; user-facing
+- **Chat** — `voiceos/` (Bun/TypeScript, its own README and tests) is crew's server; user-facing
   copy calls the process "crew's server". The page was called Voice OS until 8.1: the binary, the folder,
   the `voice` package and `os` (`src/os`, `src/web/os`, `/api/v1/os`) keep those names, and nothing a
-  user reads does. Home leads to Chat (below: one Claude Code session per workstream and per task,
-  clicked, typed or talked to) and Set up (every config form, each running one crew
-  command, plus a Setup with Claude chat per machine). Sessions open
+  user reads does. Chat is the whole page: one Claude Code session per workstream and per task,
+  clicked, typed or talked to, plus **Crew** (below), the always-present session that sets crew up, and
+  cards that view what crew holds with a few add forms, each running one crew command. Sessions open
   their messages with `<spoken>` tags (the page shows the tag's text as the message's first line);
   the narrator in `voiceos/src/announce/` (`createAnnouncer` → `announce(event)`: a `turn_ended`
   event in, `{text, priority} | null` out) is live — with Claude Haiku and the `anthropic` key it
@@ -358,7 +358,7 @@ until it restarts.
   (`src/os/session-lines.ts`, `Os.sayLine`, Omnio's `The session says:` event); a line said is never
   news again at the turn's end, a newer one replaces an unsaid one of the same turn, and one whose card went is news. A question, permission or plan it opens is
   asked aloud the same way (`os/ask-lines.ts`: the one on screen, a permission by its kind and never its command), unless it is
-  answered before it could be said. Set up's `--json` reads are
+  answered before it could be said. The page's `--json` reads are
   pinned by Go-written goldens in `voiceos/testdata/` (`cmd_golden_test.go`, `-update-golden`;
   `crew-lines.json` is crew's own mutation and refusal lines), and every argv it builds
   (`voiceos/test/fixtures/shared/setup-argv.json`) must walk `help.Root`
@@ -466,15 +466,15 @@ until it restarts.
   everything else works. The narrator eval (the one suite left, for Chat's news; its prompt changed in the 8.0 review,
   so it is due a run when the developer asks) costs money: never in CI, run locally when asked — the `voiceos-evals` project skill
   (`.claude/skills/voiceos-evals/`) has the command, cost and rules.
-  **Chat API** (`voiceos/src/api/`, README "Chat API"): `/api/v1` beside the page's snapshot, for a
-  front end other than the page — domain reads off the State (`read.ts`, field by field, never screen
+  **Chat API** (`voiceos/src/api/`, README "Chat API"): `/api/v1`, what the page runs on and what a
+  front end other than the page can use — domain reads off the State (`read.ts`, field by field, never screen
   state), requests checked then dispatched as the page's own Actions (`act.ts`; a send follows
   `planTypedSend`'s rules — `409 ASK_WAITING` while an ask holds typed words, "by the way" aside, an
   inactive workstream's session activated; an answer names its ask, a stale one is `409
   ASK_NOT_OPEN`; an unreachable machine `503`, words to it queued; taking back queued words is
   `cancel_queued`), `/events` as SSE of id-only events diffed off two States (`events.ts`,
   `event-stream.ts`); the page's cookie or the token/phone key as a bearer (`http.ts`); zod shapes
-  in `schema.ts`, field shapes shared with `validate.ts` in `shared/fields.ts`. Beyond the page's
+  in `schema.ts`, field shapes in `shared/fields.ts`. Beyond the page's
   own actions it serves `GET /sessions/:ref/runs` (sub-agent transcripts, other sessions' asks of
   it), `GET /denials`, `POST /denials/:id/dismiss` (leave a blocked call blocked), `DELETE
   /sessions/:ref/attachments/:id` (take back a waiting file), `POST /tasks/:ref/reopen`, tools added, edited, deleted and run
@@ -507,13 +507,13 @@ until it restarts.
   itself, so no turn asks a provider without a key; without `canDictate` no mic, and `VoiceOffLine` offers the keys once. **Managing
   sessions** (`manage.ts` pure, `tools/manage-tools.tsx`, `tools/manage-mutations.ts`): a session's details (name, group, activate/deactivate,
   remove a plain one), a group's, Start a session (the machine first); a request that names its session opens a card that asks before
-  it does anything, or picks between several. **Settings** (`tools/settings-tools.tsx`, `settings/`, `/os/settings`, the gear): phone, voice,
-  what you can say (`say-examples.ts`, each example tied by a test to an action), opening, machines, Discord; keys and pairing links go
+  it does anything, or picks between several. **Settings** (`tools/settings-tools.tsx`, `settings/`, `/chat/settings`, the gear): workstreams, repos, machines, phone, voice,
+  what you can say (`say-examples.ts`, each example tied by a test to an action), Discord, updates, backups, addresses and proxy, disk, uninstall; keys and pairing links go
   through `/api/crew` and never enter a pane's data. **"/"** is `SlashMenu` over the shared `web/slash-commands.ts`. **One design at every
   size** (`web/small-screen.ts`, read live): small = ≤ 600 px wide, or short and touch; side cards then slide up from the bottom. No
   separate phone version. The page asks `GET /api/v1/os` which keys are missing, opens a session with `POST
-  /api/v1/os/sessions` and talks to it on `/ws/os/:id`. It draws the page's own stream, ask sheets (with `SayHintsContext`: the words that answer
-  them), mode and model chips and attachments, fed by `adapt.ts`. `web/os/workspace/` is what the cards stand on (tools,
+  /api/v1/os/sessions` and talks to it on `/ws/os/:id`. It draws the page's own stream, ask sheets (each with the words that answer
+  it), mode and model chips and attachments, fed by `adapt.ts`. `web/os/workspace/` is what the cards stand on (tools,
   collections, the session's client, microphone and speaker);
   what is said with a session in the big card and is no other request is its message, sent once they stop
   talking (`message-hold.ts`: 2 s with nothing new heard; Omnio cuts speech every few seconds by calling the tool, so its cuts end no
@@ -559,11 +559,45 @@ until it restarts.
   dictated words. `testdata/os/` holds the recorded cases the rules and whole sessions replay
   (`golden.spec.ts`, `transcripts.spec.ts`); UI tests run the real sessions with scripted providers
   (`test/support/scripted-os.ts`).
+  **Crew** (`sessions/setup-session.ts`, `web/os/crew/`, `web/crew/`): the session with ref `setup`,
+  cwd home, label Crew, one for every machine. The ref, the registry entry and the wire kind are the
+  earlier per-machine setup session's, so its history carries on. Only this Mac's runs (`canRun`): a remote's own
+  setup session is never started, is stopped on connect without a notice, and the chat API hides it.
+  It is first in Sessions and on the rail, never active, grouped, renamed or closed; `activate` on it
+  only restarts a crashed one. It reaches other machines with `crew server machines run <id> -- …` or
+  ssh. Its tools are `ask_session`, `request_secret` and `open_task` (a named workstream, no `from`, so
+  no report comes back), never `search_files`: that is pre-approved and its folder is the home folder.
+  **The guard** (`sessions/crew-guard.ts`, `needsDeveloper`, pure): a PreToolUse hook on its Bash answers
+  `ask` for anything destructive, which reaches the developer as a permission card in any mode. Accepted
+  risk: it stops accidents and misheard words, not a hostile model (its shell is the developer's), and it
+  reads the command's text loosely, so a mere mention can ask too. Below Claude Code
+  `MIN_ASK_VERSION` Auto mode could answer a hook's ask, so there it denies.
+  A phone can answer that card like any other, so what `/api/crew` refuses a phone (restore, uninstall) is
+  kept off the page's buttons there, not out of reach of its sessions.
+  Crew's conversation outlives its prompt, so a changed `SETUP_ORIENTATION` is briefed to it once
+  (`versionOf`, the registry's `briefing`). Every page session has `CREW_IN_CHAT` set, and crew then prints
+  its page's links without the sign-in token.
+  **The cards** (`tools/crew-tools.tsx`): workstreams, repos (big cards), workstream, repo and the two add
+  forms (beside). They read crew themselves through `/api/crew`, each machine on its own
+  (`use-crew-everywhere.ts`), and a pane's data holds refs and names only, so no value reaches voice or a
+  log. A workstream value is set there and goes to crew alone. The workstream card is its session, its
+  servers, then two closed folds (Environment; Change or remove): a failure lives in the servers card, never
+  in a fold. An address is a link only where it opens (`web/opens-here.ts`, the rule voice uses too). "Ask
+  Crew" rows put a sentence in Crew's box (`ask-crew.ts`); only a complete one ("fix it", "set it up", and in
+  Crew's own empty card any that does not end in a space, `sentence.ts`) sends. `focus.ts` reads the workstream Crew
+  works on from its commands; while it installs, its card opens beside Crew by itself, once, never on a
+  phone or during a dictation. Restore and uninstall are refused from a phone (`crew/api.ts`).
+  **First run** (`web/first-run/`, `memory/first-run.ts`): shown while `GET /api/v1/os` says
+  `isOnboarded: false` (nothing saved and crew listed no workstream; a list that has not come is unknown,
+  never a first run; never on a phone): Claude Code (`GET /api/v1/claude`), then the voice keys, skippable,
+  then `POST /api/v1/onboarded`, which also starts a Crew that had found no Claude Code. Passed without one,
+  Crew's empty card says what to install (`CrewHello`).
+  `/ws` only answers an earlier release's page, so that it reloads itself (`gateway/server.ts`).
   **Active sessions and names** are Chat's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process and is browsed and activated on the page. `shared/active.ts` is the one
   reading of `state.active` outside the reducer and its persistence: `isActive` (never a setup
-  session, this Mac's `setup` or a remote's `vm1:setup`: those live in Set up's chat), `canRun`
-  (what may have a running Claude — an active session or any machine's setup session; only the
+  session, this Mac's `setup` or a remote's `vm1:setup`), `canRun`
+  (what may have a running Claude — an active session or this Mac's setup session, Crew; only the
   lifecycle sites ask it: `startWorker` in `state/helpers.ts` refuses a ref it rejects — every
   implicit start: send, "now", reconnect — and start, stop, resync and delivery go by it),
   `listActiveRefs` (the active set in the developer's order, setup sessions never in it).
@@ -573,8 +607,7 @@ until it restarts.
   starts, inactive+running stops, and the stops are a `machineNotice` ("Stopped N sessions on X
   that aren't active."). Words typed to an inactive session wait in its queue and the
   session is activated; its start sends them. An `activate` for a workstream not listed yet is held
-  in `state.pendingActivations` (`PENDING_ACTIVATION_MS`). A remote's setup session runs for its own
-  Set up chat, never replaced by the main's. `state.names` (full ref → name, unique; an empty name
+  in `state.pendingActivations` (`PENDING_ACTIVATION_MS`). `state.names` (full ref → name, unique; an empty name
   clears). Persisted in `~/.crew/voiceos/active.json` (`pinned.json` read
   only when it is missing, then migrated) / `names.json`; which session is on screen is each browser's own and never in the state. **Groups**
   (`state.groups`, `groups.json`, a 7.x file still read; `shared/groups.ts` pure,
@@ -601,7 +634,7 @@ until it restarts.
   `VOICE_OS_COMMANDS`) adds Chat's own, run on the page and never sent to Claude:
   `/reload-plugins [force]`, `/reload-skills`, `/model`, `/mode`, `/stop`, `/debug <text>` (a
   `save_debug_note` action: the note plus a snapshot of the page into `logs/debug-notes.jsonl`),
-  `/update` and `/restart` (Set up's `update` and `server_restart` on the main); a `/debug` note
+  `/update` and `/restart` (the `update` and `server_restart` commands on the main); a `/debug` note
   takes up to `MAX_TEXT_CHARS`, like the box. **Notes** are read-only: nothing in the server reads or
   writes them, and `crew server notes` reads the `notes/` earlier builds saved.
   **Plain sessions** are folder workstreams of the chat project (`workspace/chats.go`:
@@ -609,10 +642,10 @@ until it restarts.
   given name in `Title`. `crew chat add [--dir] [--name]` / `chat rm` / `ls chats` (`cmd_chat.go`)
   keep their 7.x shapes. The server lists each beside the workstreams, `isChat` on the session: no
   crew orientation, no `CREW_REF`, no dev-server reads; the crew name is its given name
-  (`readGivenName`). Made and removed through Set up's door (`chat_add`/`chat_rm`); a new ref's activation is held until it is listed.
+  (`readGivenName`). Made and removed through `/api/crew` (`chat_add`/`chat_rm`); a new ref's activation is held until it is listed.
   **Sessions asking sessions** (`sessions/session-ask-tools.ts`, `session-ask-fork.ts`, `fork.ts`,
-  `peer-paths.ts`, `secrets.ts`, `state/session-asks.ts`): every non-setup session gets an in-process
-  MCP server `voiceos` (`ask_session`, `request_secret`, `open_task`, and `search_files` —
+  `peer-paths.ts`, `secrets.ts`, `state/session-asks.ts`): every session gets an in-process
+  MCP server `voiceos` (`ask_session`, `request_secret`, `open_task`, and, Crew excepted, `search_files` —
   `peer-search.ts`, the server's own read-only search, since Claude Code no longer ships Grep/Glob; a
   task's session also `set_status`, `ask_main`, `hand_over`; constant names and descriptions,
   `alwaysLoad`, in `allowedTools`), built fresh per query by `SessionAskBridge.serverFor` and
@@ -673,7 +706,7 @@ crew/
   cmd_housekeeping.go  crew clean          cmd_server*.go  bare crew, crew server (+ the crew voice alias), keys, phones + tailscale
   cmd_scan.go          crew add repo --scan                cmd_binding_preview.go  add binding --dry-run, ls bindings --preview
   cmd_rm_cost.go       rm workstream|repo --dry-run        cmd_update.go  crew update [--check]
-  cmd_golden_test.go   the Go-written goldens in voiceos/testdata/ the web's Set up reads
+  cmd_golden_test.go   the Go-written goldens in voiceos/testdata/ the page reads
   cmd_setup_runner.go  crew _setup — the hidden per-project runner (exempt from help/SKILL)
   internal/
     app/        Bubbletea shell, styles, MoveCursor/RowPrefix/RowName
@@ -721,7 +754,7 @@ every project with its path decided and its pool config attached. Commands go
 
 ### TUI
 
-The terminal keeps one interactive view, for launching; configuration is crew's page (Set up).
+The terminal keeps one interactive view, for launching; configuration is crew's page.
 `crew launch` bare is the **launch picker** (`workspace/view_picker.go`: every worktree from
 `ListSummaries`, `[dev]` / `installing…` / `! health`, enter pushes the page). `crew launch
 <ref>`, `crew dev tui <ref>` and the `crew <ref>` shortcut open the **worktree page**
@@ -740,7 +773,7 @@ the plan; creation (`landOn`) prints the runners' table and the page URL, never 
 ### New workstream
 
 `AddWorkstream` (and the `AddWorktree` alias path): base-branch table with behind-origin counts (fetches in parallel; `--pull`
-(Set up's "Pull" button) fast-forwards local bases without touching a checked-out feature branch — in the
+(always, from the page's form) fast-forwards local bases without touching a checked-out feature branch — in the
 foreground, before the runners) → the workstream recorded, ports reserved → one runner per
 repo in the background. Each: git worktree (`git -c core.hooksPath=/dev/null worktree
 add`, the error is git's last stderr line, `mise trust` when there is a `mise.toml`) →

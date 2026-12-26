@@ -1,0 +1,35 @@
+// What the first run says of Claude Code, pure: installed, signed in, or still being asked.
+import type { ApiClaudeStatus } from '../../api/schema.js';
+
+export interface ClaudeStep {
+	title: string;
+	lead: string;
+	// Nothing to do here. An answer Claude Code did not give counts as signed in: its own session says
+	// so if it is not.
+	isReady: boolean;
+}
+
+// null: not read yet.
+export const describeClaudeStep = (status: ApiClaudeStatus | null): ClaudeStep => {
+	if (!status) {
+		return {
+			title: 'Looking for Claude Code',
+			lead: 'Your sessions are Claude Code sessions, on this Mac.',
+			isReady: false,
+		};
+	}
+
+	if (!status.isInstalled) {
+		return {
+			title: 'Install Claude Code first',
+			lead: 'Your sessions are Claude Code sessions, so crew needs it installed and signed in on this Mac.',
+			isReady: false,
+		};
+	}
+
+	return {
+		title: 'Sign in to Claude Code',
+		lead: 'It is installed. Sign in once, and every session uses it.',
+		isReady: status.isSignedIn !== false,
+	};
+};
