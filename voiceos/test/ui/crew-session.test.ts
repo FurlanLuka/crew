@@ -296,11 +296,12 @@ describe('the Crew session', () => {
 		await context.close();
 	});
 
-	it('words typed while its Claude is stopped wait for it, and go once it is started again', async () => {
+	it('words typed while its Claude is stopped → kept, and it is started again for them', async () => {
 		h.server.store.dispatch({ type: 'worker_exited', ref: SETUP_REF, error: 'spawn ENOENT' });
 		const { context, page } = await openQuiet('/');
 
 		await bigCard(page).getByText('spawn ENOENT').first().waitFor();
+		h.server.effects.length = 0;
 		await crewBox(page).fill('add signals');
 		await crewBox(page).press('Enter');
 		await waitUntil(() => {
@@ -312,7 +313,7 @@ describe('the Crew session', () => {
 				false
 			);
 		});
-		expect(h.server.effects).toContain('worker_start');
+		await waitUntil(() => h.server.effects.includes('worker_start'));
 		await context.close();
 	});
 
