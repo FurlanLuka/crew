@@ -100,6 +100,8 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const isVoiceForMic = useRef(false);
 	// Words typed before the mic, moved into the dictation: they come back unless it was sent.
 	const typedAhead = useRef('');
+	// Whether the dictation has shown them yet.
+	const isTypedTaken = useRef(false);
 	// An edit over the dictation's limit, which crew's server never got: it outlives a send said aloud.
 	const unsentEdit = useRef('');
 	// The dictation's text as last shown: a send that starts with it is its own.
@@ -119,6 +121,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	useEffect(() => {
 		if (dictation) {
 			dictated.current = dictation.text;
+			isTypedTaken.current ||= dictation.capture.text.startsWith(typedAhead.current);
 			unsentEdit.current = dictation.isTooLong ? dictation.text : '';
 		}
 	}, [dictation?.isTooLong, dictation?.text]);
@@ -130,6 +133,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 
 			if (!dictation.capture.text && text.trim() && workspace.setDictation(text.trim())) {
 				typedAhead.current = text.trim();
+				isTypedTaken.current = false;
 				setText('');
 			}
 
@@ -297,10 +301,11 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 
 	// The mic tapped again: done speaking, with every word shown kept in the box to read over.
 	const keepDictation = () => {
-		const words = [dictation?.text.trim(), liveWords].filter(Boolean).join(' ');
+		// Words typed before the mic start the dictation, once crew's server has them
+		const typed = isTypedTaken.current ? '' : typedAhead.current;
+		const words = [typed, dictation?.text.trim(), liveWords].filter(Boolean).join(' ');
 
 		cancelDictation();
-		// They start the dictation, so they are in its words already
 		typedAhead.current = '';
 
 		if (words) {

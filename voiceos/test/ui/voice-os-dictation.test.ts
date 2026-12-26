@@ -179,6 +179,29 @@ describe('dictation in the box', () => {
 		await context.close();
 	});
 
+	it('typed, then the mic tapped twice at once → what was typed is still there', async () => {
+		const { context, page } = await openDictating(SIGNALS);
+		await micOf(page).click();
+		await bigCard(page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
+		await boxOf(page).fill('a long draft');
+
+		// The second tap lands as soon as the button says it is on, ahead of the words' way back
+		await micOf(page).evaluate((mic: HTMLElement) => {
+			new MutationObserver((_changes, observer) => {
+				if (mic.getAttribute('aria-pressed') === 'true') {
+					observer.disconnect();
+					setTimeout(() => mic.click(), 0);
+				}
+			}).observe(mic, { attributes: true });
+			mic.click();
+		});
+		await Bun.sleep(2_000);
+		await waitForValue(page, 'a long draft');
+		expect(await micOf(page).getAttribute('aria-pressed')).toBe('false');
+		await boxOf(page).fill('');
+		await context.close();
+	});
+
 	it('Escape drops it, and so does Cancel: nothing is sent, the box is plain again', async () => {
 		const { context, page, sessionId } = await openDictating(SIGNALS);
 

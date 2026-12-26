@@ -87,8 +87,8 @@ const applyConfigs = (state: State, configs: MachineConfig[], at: number): State
 
 	const dropped = dropMachineSessions({ ...state, machines }, removed);
 	const waiting = removed.filter((id) =>
-		state.order.some(
-			(ref) => machineOf(ref) === id && (state.sessions[ref]?.queue.length ?? 0) > 0,
+		Object.entries(state.sessions).some(
+			([ref, session]) => machineOf(ref) === id && session.queue.length > 0,
 		),
 	);
 
