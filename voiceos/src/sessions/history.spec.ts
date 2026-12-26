@@ -213,7 +213,7 @@ describe('restoreHistory', () => {
 
 	const createCwdOf = (store: Store) => (ref: string) => store.state.sessions[ref]?.cwd ?? null;
 
-	it('stored session → its stream filled from the transcript read in its cwd', async () => {
+	it('stored session → its stream filled from its transcript', async () => {
 		const store = createStore();
 		const reads: string[] = [];
 		await restoreHistory({
@@ -221,13 +221,13 @@ describe('restoreHistory', () => {
 			sessions: { 'store-front/main': { sessionId: 'abc' } },
 			getCwd: createCwdOf(store),
 			getImageSource: () => undefined,
-			loadMessages: async (sessionId, cwd) => {
-				reads.push(`${sessionId}@${cwd}`);
+			loadMessages: async (sessionId) => {
+				reads.push(sessionId);
 
 				return [createUserMessage('u1', 'run the tests')];
 			},
 		});
-		expect(reads).toEqual(['abc@/w/store-front/main']);
+		expect(reads).toEqual(['abc']);
 		expect(store.state.sessions['store-front/main']?.stream.map((item) => item.kind)).toEqual([
 			'user',
 		]);

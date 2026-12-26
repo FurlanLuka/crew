@@ -1,0 +1,127 @@
+// A session's messages from before Claude Code last compacted it, read off its transcript file: the
+// SDK gives only what follows the compaction, which leaves a long session's page nearly empty after a
+// restart. Read from the end in chunks, since a transcript can be over 100 MB.
+import { type FileHandle, open, readdir, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { safeJson } from '../shared/safe-json.js';
+import type { TranscriptMessage } from './history.js';
+
+const CHUNK_BYTES = 4 * 1024 * 1024;
+// Images make single lines megabytes long: past this, what was found so far is enough.
+const MAX_BYTES = 96 * 1024 * 1024;
+const NEWLINE = 10;
+
+const configDirOf = (): string => process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
+
+// The session's transcript, whichever folder it ran in; the last written when two hold one.
+export const findTranscript = async (
+	sessionId: string,
+	configDir = configDirOf(),
+): Promise<string | null> => {
+	const projects = join(configDir, 'projects');
+	const folders = await readdir(projects).catch(() => []);
+	const found = await Promise.all(
+		folders.map(async (folder) => {
+			const path = join(projects, folder, `${sessionId}.jsonl`);
+			const info = await stat(path).catch(() => null);
+
+			return info?.isFile() ? [{ path, at: info.mtimeMs }] : [];
+		}),
+	);
+
+	return found.flat().sort((a, b) => b.at - a.at)[0]?.path ?? null;
+};
+
+// The file's lines, the last one first.
+async function* readLinesBackward(
+	file: FileHandle,
+	chunkBytes: number,
+	maxBytes: number,
+): AsyncGenerator<string> {
+	const { size } = await file.stat();
+	const floor = Math.max(0, size - maxBytes);
+	// The start of a line whose rest was already read, in pieces, the earliest first.
+	let rest: Buffer[] = [];
+	let end = size;
+
+	while (end > floor) {
+		const start = Math.max(floor, end - chunkBytes);
+		const chunk = Buffer.alloc(end - start);
+
+		await file.read(chunk, 0, chunk.length, start);
+		let lineEnd = chunk.length;
+
+		for (
+			let at = chunk.lastIndexOf(NEWLINE);
+			at !== -1;
+			at = at === 0 ? -1 : chunk.lastIndexOf(NEWLINE, at - 1)
+		) {
+			yield Buffer.concat([chunk.subarray(at + 1, lineEnd), ...rest]).toString('utf8');
+			rest = [];
+			lineEnd = at;
+		}
+
+		rest = [chunk.subarray(0, lineEnd), ...rest];
+		end = start;
+	}
+
+	// Cut by the limit, it is only the end of a line.
+	if (floor === 0) {
+		yield Buffer.concat(rest).toString('utf8');
+	}
+}
+
+type TranscriptLine = TranscriptMessage & { subtype?: string; forkedFrom?: unknown };
+
+interface ReadBeforeCompactionParams {
+	path: string;
+	// What the SDK gave already: messages a compaction kept are never shown twice.
+	seen: ReadonlySet<string>;
+	limit: number;
+	chunkBytes?: number;
+	maxBytes?: number;
+}
+
+// The newest messages from before the last compaction, oldest first; none when it never compacted.
+export const readBeforeCompaction = async ({
+	path,
+	seen,
+	limit,
+	chunkBytes = CHUNK_BYTES,
+	maxBytes = MAX_BYTES,
+}: ReadBeforeCompactionParams): Promise<TranscriptMessage[]> => {
+	const file = await open(path, 'r');
+	const messages: TranscriptMessage[] = [];
+	let isBefore = false;
+
+	try {
+		for await (const text of readLinesBackward(file, chunkBytes, maxBytes)) {
+			// A line still being written does not parse, and is skipped.
+			const line = safeJson(text) as TranscriptLine | null | undefined;
+
+			// A forked task's copy of the main session's conversation is not the task's own.
+			if (line?.forkedFrom) {
+				break;
+			}
+
+			if (line?.type === 'system' && line.subtype === 'compact_boundary') {
+				isBefore = true;
+			} else if (
+				isBefore &&
+				(line?.type === 'user' || line?.type === 'assistant') &&
+				!seen.has(line.uuid)
+			) {
+				messages.push(line);
+			}
+
+			if (messages.length >= limit) {
+				break;
+			}
+		}
+	} finally {
+		await file.close();
+	}
+
+	return messages.reverse();
+};

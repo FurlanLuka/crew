@@ -8,6 +8,7 @@ import { createMapContext, mapMessage, type MediaHooks, type RawMessage } from '
 import { createMediaHooks, type ImageSource } from './media.js';
 import { splitAttachedNote, toPastAttachment } from './attachments.js';
 import { HAND_NOTE } from '../state/tasks.js';
+import { findTranscript, readBeforeCompaction } from './transcript-tail.js';
 
 const log = createLogger('history');
 
@@ -15,11 +16,14 @@ export type TranscriptMessage = RawMessage & {
 	uuid: string;
 	timestamp?: string;
 	isMeta?: boolean;
+	// The SDK's own spelling of it.
+	is_meta?: boolean;
+	isCompactSummary?: boolean;
 	isSidechain?: boolean;
 };
 
 const HARNESS_TEXT_PATTERN =
-	/^\s*(\[Request interrupted|<command-name>|<command-message>|<local-command-stdout>|<local-command-stderr>|<system-reminder>|<bash-input>|<bash-stdout>|Caveat: The messages below|This session is being continued from a previous conversation)/;
+	/^\s*(?:<artifact-content-authored-by-others\/>\s*)?(\[Request interrupted|<command-name>|<command-message>|<local-command-stdout>|<local-command-stderr>|<system-reminder>|<bash-input>|<bash-stdout>|Caveat: The messages below|This session is being continued from a previous conversation)/;
 
 const extractPromptText = (message: TranscriptMessage): string | null => {
 	const content = message.message?.content;
@@ -64,7 +68,7 @@ export const convertHistoryToStream = ({
 	const items: StreamItem[] = [];
 
 	for (const message of messages) {
-		if (message.isMeta || message.isSidechain) {
+		if (message.isMeta || message.is_meta || message.isSidechain || message.isCompactSummary) {
 			continue;
 		}
 
@@ -130,11 +134,43 @@ const readHandOver = (prompt: string): { text: string; from: string } | null => 
 	return { text, from: n ? `task #${n}` : 'a task' };
 };
 
-export type LoadTranscript = (sessionId: string, cwd: string) => Promise<TranscriptMessage[]>;
+export type LoadTranscript = (sessionId: string) => Promise<TranscriptMessage[]>;
 
-export const loadTranscript: LoadTranscript = async (sessionId, cwd) => {
+// Messages enough to fill the stream: tool results and hidden ones make no line of their own.
+const MESSAGES_READ = STREAM_ITEMS_KEPT * 2;
+
+// What came before the last compaction, which the SDK leaves out. Extra: without it the rest still shows.
+const readEarlier = async (
+	sessionId: string,
+	recent: TranscriptMessage[],
+): Promise<TranscriptMessage[]> => {
+	if (recent.length >= MESSAGES_READ) {
+		return [];
+	}
+
+	try {
+		const path = await findTranscript(sessionId);
+
+		return path
+			? await readBeforeCompaction({
+					path,
+					seen: new Set(recent.map((message) => message.uuid)),
+					limit: MESSAGES_READ - recent.length,
+				})
+			: [];
+	} catch (error) {
+		log.warn('history before the compaction unreadable', { sessionId, error: String(error) });
+
+		return [];
+	}
+};
+
+// Found by its id alone: a task's session runs in its scratch copy, not in its workstream's folder.
+export const loadTranscript: LoadTranscript = async (sessionId) => {
 	// The SDK types a message body as unknown; convertHistoryToStream reads it as the loose RawMessage.
-	return (await getSessionMessages(sessionId, { dir: cwd })) as unknown as TranscriptMessage[];
+	const recent = (await getSessionMessages(sessionId)) as unknown as TranscriptMessage[];
+
+	return [...(await readEarlier(sessionId, recent)), ...recent];
 };
 
 interface StoredSession {
@@ -182,7 +218,7 @@ export const restoreHistory = async ({
 
 		// A transcript that cannot be read leaves that stream empty; the others still restore.
 		try {
-			const messages = await loadMessages(sessionId, cwd);
+			const messages = await loadMessages(sessionId);
 			const items = convertHistoryToStream({
 				messages,
 				ref,
