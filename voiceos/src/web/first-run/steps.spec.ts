@@ -99,7 +99,11 @@ describe('describeStep', () => {
 		['nothing said', {}, 'Send what is in the box to Crew'],
 		['not read yet', { hasAsked: null }, 'Crew finds it and sets it up'],
 		['made, its installs not read', { label: 'store-front' }, 'Crew is setting up store-front'],
-		['no Claude Code', { isClaudeMissing: true }, 'Install Claude Code first, as Crew says below'],
+		[
+			'no Claude Code',
+			{ isClaudeMissing: true },
+			'Get Claude Code ready first, as Crew says below',
+		],
 		[
 			'Crew looks',
 			{ isCrewWorking: true, hasAsked: true },

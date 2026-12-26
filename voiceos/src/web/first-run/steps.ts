@@ -98,7 +98,7 @@ export const setupStepOf = (facts: SetupFacts): SetupStep => {
 
 const describeRepoStep = ({ label, status, ...facts }: SetupFacts): string => {
 	if (facts.isClaudeMissing && !facts.isCrewWorking) {
-		return 'Install Claude Code first, as Crew says below';
+		return 'Get Claude Code ready first, as Crew says below';
 	}
 
 	if (facts.isCrewAsking) {

@@ -317,7 +317,7 @@ describe('the first run', () => {
 		]);
 		await page.getByRole('button', { name: "Skip, I'll type" }).click();
 		await waitForTitle(page, 'Crew');
-		await atStep(page, 'Add your first repo', 'Install Claude Code first');
+		await atStep(page, 'Add your first repo', 'Get Claude Code ready first');
 		expect(await page.locator('.os[data-guide]').count()).toBe(0);
 
 		dispatch({ type: 'worker_exited', ref: SETUP_REF, error: 'Claude Code is not installed.' });
