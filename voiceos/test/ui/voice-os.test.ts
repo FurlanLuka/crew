@@ -694,6 +694,8 @@ describe('side cards', () => {
 		await confirm.getByText("Send Seed demo data to store-front/main's main session?").waitFor();
 		await confirm.getByRole('button', { name: 'Yes' }).click();
 		await waitUntil(() => requests.some((each) => each.includes('"where":"main"')));
+		// The request goes out before its turn is over: only then is the next click a new one.
+		await confirm.waitFor({ state: 'detached', timeout: 5000 });
 
 		await seed.getByRole('button', { name: 'Delete' }).click();
 		await confirm.getByText(/Delete Seed demo data\?/).waitFor({ timeout: 5000 });
