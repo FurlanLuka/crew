@@ -38,25 +38,26 @@ crew
 ```
 
 That starts crew's server if it isn't running and opens its page in the browser. Over SSH it
-prints the link instead. The first time, it checks that Claude Code is installed and signed in (and
-shows the command when it isn't), then asks for your voice keys. I have none yet, so I press
-**Skip, I'll type**. They can go in later.
+prints the link instead. The first time, a row over the page takes you through your first project. It
+starts by checking that Claude Code is installed and signed in (and shows the command when it isn't),
+with the voice keys under it. I have none yet, so I press **Skip, I'll type**. They can go in later.
 
-![The first run: Add your voice keys, with Soniox, Jev and Anthropic not set and Skip, I'll type](../images/crew/first-run.png)
+![The first run, Get ready: Claude Code is installed and signed in, and Soniox, Jev and Anthropic are not set](../images/crew/first-run.png)
 
-The page is **Chat**, and it opens on **Crew**. That's a Claude Code session in my home folder that
-knows crew and runs it for me. It suggests a few things to say:
+The page is **Chat**, and the next step opens **Crew**. That's a Claude Code session in my home folder
+that knows crew and runs it for me. A sentence is already in its box:
 
-![Crew on a new Mac: what it does, and four things you could say](../images/crew/hello.png)
+![Crew on a new Mac, with "Find the repos on this Mac and help me set up the first one" in its box](../images/crew/first-repo.png)
 
 ## Add the repos
 
-I tell it which repos I work on, with their links:
+Sending that sets up one repo, which is the quickest start. I want two that work together, so I replace
+it and tell Crew which ones, with their links:
 
 > Add git@github.com:FurlanLuka/store-front.git and git@github.com:FurlanLuka/store-api.git, work
 > out how they run, and make store/main with both.
 
-Without the links, "find the repos on this Mac" makes it look for checkouts in your usual code
+Without the links, the sentence that was in the box makes it look for checkouts in your usual code
 folders and ask which ones. Each repo is cloned fresh from its remote into crew's own folder,
 `~/.crew/projects/<name>`, and the checkout you already work in is never touched. That matters
 later: crew's workstreams branch from its own clone.

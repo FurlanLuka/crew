@@ -28,30 +28,35 @@ crew
 ```
 
 Bare `crew` starts crew's server if it is not running and opens the page in your browser. With no
-terminal, over SSH or with `--no-open`, it prints the link instead. The first time, the page asks
-for two things:
+terminal, over SSH or with `--no-open`, it prints the link instead. The first time, a row over the
+page takes you through setting up your first project, on the real page:
 
-1. **Claude Code.** Every session is Claude Code on your own login, so the page checks that it is
-   installed and signed in. When it isn't, it shows the command to run and moves on by itself once
-   it worked. **Continue anyway** is there too.
-2. **Your voice keys.** Soniox gives you dictation, and Jev and Anthropic beside it let you talk to
-   the page. **Skip, I'll type** goes on without any; Settings has them later.
+1. **Get ready.** Every session is Claude Code on your own login, so the page checks that it is
+   installed and signed in, and shows the command to run when it isn't. Voice keys are optional:
+   Soniox gives you dictation, and Jev and Anthropic beside it let you talk to the page. **Skip, I'll
+   type** goes on without any; Settings has them later.
+2. **Add your first repo.** Crew opens with a sentence in its box. Send it, and Crew finds the repos
+   on this Mac, asks which one to start with, and sets it up. One is enough for now: a project can
+   hold several, and you can add the others later.
+3. **Dev server.** If the repo has one, Crew starts it and the row goes on once it runs. If it has
+   none, press **Continue without one**; to add one later, tell Crew how it starts.
+4. **Talk to Claude.** The project's own session opens, and you can talk to Claude about the repo.
 
-![The first run's second step, Add your voice keys: Soniox, Jev and Anthropic, each not set with Add key, and Skip, I'll type](../images/crew/first-run.png)
+![The first run's first step, Get ready: Claude Code is installed and signed in, and Soniox, Jev and Anthropic can each take a key](../images/crew/first-run.png)
 
-Then Chat opens on Crew. Nothing is asked of you: it says what it is for and a few things you could
-say. Click one to send it; one that ends in … goes into the box for you to finish.
+![The second step, Add your first repo: Crew with "Find the repos on this Mac and help me set up the first one" in its box, and Send ringed](../images/crew/first-repo.png)
 
-![Crew on a new Mac: what it does, and four things you could say, from "Find the repos on this Mac and help me pick the ones I work on" to "What can you do?"](../images/crew/hello.png)
+The row follows what crew has, so you can reload or come back later and it is where you were. **Skip
+setup** leaves it at any step and opens [Home](chat.md#home), where **Set up your first project**
+starts it again for as long as there is no workstream.
 
-A machine that already had workstreams never sees the first run, and it doesn't come back once
-you've been through it.
+A machine that already had workstreams never sees the first run, and neither does a phone.
 
 ## The Crew session
 
 Crew is a Claude Code session in your home folder with the crew CLI. There is one, for every
 machine you have, and it is one long conversation. It can't be closed, deactivated or put in a
-group. The crew mark at the top left opens it, and so does "open Crew".
+group. **Ask Crew** on [Home](chat.md#home) opens it, and so does "open Crew".
 
 ![Crew after adding store-front and store-api: each crew command it ran, a green "recorded" line under the ones that recorded something, and its answer that the store is running](../images/crew/crew.png)
 

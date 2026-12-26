@@ -52,6 +52,7 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | --- | --- |
 | "show all tasks", "all the tasks" | The big card shows every task, across workstreams. |
 | "show all sessions", "my sessions" | The big card lists the sessions. |
+| "go home", "open the home screen" | The big card shows Home: what you can do, and what needs you. |
 | "open Crew" | The big card shows Crew, the session that sets things up. |
 | "ask Crew to add the signals repo", "tell Crew to start store-front" | Sends Crew what comes after, from any screen, without leaving it. |
 | "show my workstreams", "show my repos" | The big card lists them, from every machine. |

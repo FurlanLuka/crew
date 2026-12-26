@@ -481,14 +481,17 @@ until it restarts.
   `where: main | task`, and `GET /status` (usage and the machine notice, `status_changed`; a dismissal names the notice's words); files are added through the page's
   `POST /api/attach`.
   **Chat** (`voiceos/src/web/os/`, route `/chat…`; the old `/voice…` and `/os…` open the matching screen, replaced in place): a
-  workspace of cards in its own layout — the group in play is the big card (main pane: a session,
+  workspace of cards in its own layout — the group in play is the big card (main pane: Home, a session,
   a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
   server's log, tasks, a task's details, closed tasks, tools, Needs you, sub-agents); parked groups are the rail's entries
   (`HistoryRail`: three text lines each, no picture — title with its dot, state in its tone, then
   `subLineOf` in grey: the first ask, a blocked call, else `latestLine`, the last narration; a list
   its top row; each line one line with an ellipsis and its text in `title`; on a phone the same as
   150px chips in one row; drawn only once one exists: until then the card has the width and Sessions / All
-  tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo. A session's
+  tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
+  **Home** (`HomeCard.tsx`, `home.ts` pure) is where Chat starts, what the wordmark opens and where closing the last card
+  lands: what you can do, each row an action its pane has (so its words work by voice too), and in the same card what needs you, what
+  finished and what works; it is never a rail entry. A session's
   Agents button counts its own running sub-agents (`session.subagents`) and opens `RunsCard`; nothing lists every session's. Every card is a
   tool (`tools/`: views, collections and mutations, `registry.ts` with the roots; names in
   `shared/os-tools.ts`, which the server's news uses too): clicks and voice take one path through
@@ -589,9 +592,15 @@ until it restarts.
   phone or during a dictation. Restore and uninstall are refused from a phone (`crew/api.ts`).
   **First run** (`web/first-run/`, `memory/first-run.ts`): shown while `GET /api/v1/os` says
   `isOnboarded: false` (nothing saved and crew listed no workstream; a list that has not come is unknown,
-  never a first run; never on a phone): Claude Code (`GET /api/v1/claude`), then the voice keys, skippable,
-  then `POST /api/v1/onboarded`, which also starts a Crew that had found no Claude Code. Passed without one,
-  Crew's empty card says what to install (`CrewHello`).
+  never a first run; never on a phone). `State.firstRun` is `new | underway | done` (`onboarded.json`): a
+  listed workstream ends it only while `new`, since underway the first one is its own doing. A row over the
+  real page (`SetupRow`) has four steps, read from what crew holds and never from what was said (`steps.ts`,
+  pure): Get ready (Claude Code by `GET /api/v1/claude`, the voice keys, optional; drawn without a workspace) →
+  `POST /api/v1/first-run`, which starts Crew → the first repo, its sentence waiting in Crew's box → its dev
+  server, passed by the row's own button when it has none → the project's session, then `POST
+  /api/v1/onboarded`. Meanwhile Crew stays the big card and the top bar is the wordmark alone
+  (`use-setup.ts`). Skip setup lands on Home, whose "Set up your first project" starts it again while there is
+  no workstream. Passed without Claude Code, Crew's empty card says what to install (`CrewHello`).
   `/ws` only answers an earlier release's page, so that it reloads itself (`gateway/server.ts`).
   **Active sessions and names** are Chat's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process and is browsed and activated on the page. `shared/active.ts` is the one
