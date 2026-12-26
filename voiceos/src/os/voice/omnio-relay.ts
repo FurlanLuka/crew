@@ -337,6 +337,11 @@ export class OmnioRelay {
 			return;
 		}
 
+		// Told of a click right after news, Omnio says the news again; the screen shows what the click did
+		if (done && this.sinceNews === 'news') {
+			return;
+		}
+
 		// A click is answered aloud even in the middle of a dictation (its Send button, most of all)
 		this.setMuted(false);
 		this.note({ type: 'reply_due' });

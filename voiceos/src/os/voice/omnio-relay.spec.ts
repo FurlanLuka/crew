@@ -510,10 +510,33 @@ describe('OmnioRelay: the line', () => {
 	it('news and clicks → sent with a source Omnio takes', async () => {
 		const { relay, sentOf } = await setup();
 
-		relay.announce('The checkout task is done');
 		relay.clicked('Show me the admins', { done: true, speech: '' });
+		relay.announce('The checkout task is done');
 
-		expect(sentOf('event').map((m) => m.source)).toEqual(['system', 'user']);
+		expect(sentOf('event').map((m) => m.source)).toEqual(['user', 'system']);
+	});
+
+	it('clicks right after news → untold, so it is not said again; a refused one is', async () => {
+		const { relay, sentOf } = await setup();
+
+		relay.sayLine('Task 9 is open.');
+		relay.clicked('Tasks', { done: true, speech: 'Tasks.' });
+		relay.clicked('Start it', { done: true, speech: 'Started.' });
+		expect(sentOf('event')).toHaveLength(1);
+
+		relay.clicked('Start it', { done: false, speech: 'It is running already.' });
+		expect(sentOf('event')).toHaveLength(2);
+	});
+
+	it('news, then the person speaks → clicks are told again', async () => {
+		const { relay, said, sentOf } = await setup();
+
+		relay.sayLine('Task 9 is open.');
+		await said('Show me the admins.');
+		const before = sentOf('event').length;
+		relay.clicked('Overview', { done: true, speech: 'Here it is.' });
+
+		expect(sentOf('event')).toHaveLength(before + 1);
 	});
 });
 
