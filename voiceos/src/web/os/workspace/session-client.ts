@@ -125,10 +125,13 @@ export class SessionClient<Api> {
 					played_s: r.playedSeconds,
 					done: r.done,
 				}),
-			onMicRefused: () => {
+			onMicProblem: (problem) => {
 				this.endVoice({
 					status: 'error',
-					message: 'Microphone access was refused.',
+					message:
+						problem === 'refused'
+							? 'Microphone access was refused.'
+							: 'The microphone did not open.',
 					cause: 'mic',
 				});
 			},
@@ -472,6 +475,15 @@ export class SessionClient<Api> {
 	/** The person is looking at this tab: news goes to the one looked at last. */
 	seen(): boolean {
 		return this.line.send({ type: 'seen' });
+	}
+
+	/** The page is looked at again, or no longer: its microphone may need opening again. */
+	setLookedAt(isLookedAt: boolean): void {
+		if (isLookedAt) {
+			void this.voice.back();
+		} else {
+			this.voice.away();
+		}
 	}
 
 	/** A chip: runs what it offers directly; the server refuses it once what it was made for has changed. */
