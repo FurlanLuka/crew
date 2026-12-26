@@ -103,6 +103,7 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const servers = workstream?.servers ?? [];
 	const serversTone = servers.some(isServerFailing) ? 'needs' : servers.length > 0 ? 'good' : 'off';
 	const isOpenTask = task !== null && !task.isClosed;
+	const running = session.subagents.length;
 
 	return (
 		<div className="os-card-head">
@@ -157,10 +158,14 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 							</SideButton>
 						)}
 						<SideButton tool={TOOL.workstreamTasks} actionId="tasks">
-							Tasks <span className="c-dim">{data.openTasks}</span>
+							Tasks <span className="c-dim">{data.openTasks.length}</span>
 						</SideButton>
 						<SideButton tool={TOOL.tools} actionId="tools">
 							Tools
+						</SideButton>
+						<SideButton tool={TOOL.runs} actionId="runs">
+							{running > 0 && <span className="dot running" />}
+							Agents {running > 0 && <span className="c-dim">{running}</span>}
 						</SideButton>
 					</div>
 				)}

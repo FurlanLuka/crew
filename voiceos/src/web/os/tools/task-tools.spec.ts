@@ -6,6 +6,7 @@ import { isAskedFor } from '../../../os/rules/asked-for.js';
 import { ROOT, rootsFor } from './registry.js';
 import { sessionActions, toSessionPaneData } from './session-tools.js';
 import {
+	closeNowActions,
 	closeTasks,
 	closeTasksActions,
 	describeCloseOutcomes,
@@ -15,6 +16,7 @@ import {
 } from './task-tools.js';
 import { byId, click, ids, main, overview, WORKSTREAM } from './tool-fixtures.js';
 
+const SAID = 'the cart totals are off when a coupon is used';
 const NOW = Date.parse('2026-12-09T15:00:00Z');
 const FRONT = WORKSTREAM.ref;
 const OTHER = { ...WORKSTREAM, ref: 'store-api/main', label: 'store-api' };
@@ -266,6 +268,36 @@ describe('closing them', () => {
 		}));
 });
 
+describe('“close task 4”, said alone', () => {
+	const actions = closeNowActions(TASKS, `${FRONT}#4`);
+
+	it('one per task that is not at work, never a model’s pick', () => {
+		expect(ids(actions)).toEqual([
+			`close_now:${FRONT}#2`,
+			`close_now:${FRONT}#4`,
+			'close_now:store-api/main#1',
+		]);
+		expect(byId(actions, `close_now:${FRONT}#4`).exact).toEqual({
+			words: [
+				...['close task 4', 'close task number 4', 'close task four', 'close task number four'],
+				...['delete task 4', 'delete task number 4', 'delete task four', 'delete task number four'],
+			],
+			isOnly: true,
+		});
+	});
+
+	it('closed with its number and name said; its own card gives way to the main session', async () => {
+		const { result, acts } = await click(byId(actions, `close_now:${FRONT}#4`));
+
+		expect(acts).toEqual([{ method: 'POST', path: '/tasks/store-front%2Fmain%234/close' }]);
+		expect(result).toMatchObject({
+			speech: 'Closed task #4 Checkout retry.',
+			open: { tool: TOOL.session, args: { ref: FRONT } },
+		});
+		expect((await click(byId(actions, `close_now:${FRONT}#2`))).result).not.toHaveProperty('open');
+	});
+});
+
 describe('the voice actions', () => {
 	it("a session card → add a task and close its workstream's tasks, the card beside", () => {
 		const actions = sessionActions(toSessionPaneData(main, overview()));
@@ -273,7 +305,10 @@ describe('the voice actions', () => {
 		expect(byId(actions, 'new_task')).toMatchObject({
 			label: 'Add a task',
 			args: { workstream: FRONT, label: 'store-front' },
-			params: { title: { type: 'text', question: 'What should the task be called?' } },
+			params: {
+				words: { type: 'text', verbatim: true, question: 'What should the task do?' },
+				title: { type: 'text', names: 'words' },
+			},
 			confirm: 'Add a task to store-front: {title}?',
 		});
 		expect(byId(actions, 'close_tasks')).toMatchObject({
@@ -318,7 +353,8 @@ describe('the voice actions', () => {
 			confirm: 'Add a task to {named}: {title}?',
 			params: {
 				named: { question: 'In which workstream?' },
-				title: { question: 'What should the task be called?' },
+				words: { question: 'What should the task do?' },
+				title: { names: 'words' },
 			},
 		});
 	});
@@ -327,19 +363,19 @@ describe('the voice actions', () => {
 		const add = byId(rootsFor(null), ROOT.newTask);
 		const { result, acts } = await click(add, {
 			reads: { workstreams: { workstreams: [WORKSTREAM, OTHER] } },
-			given: { named: 'store-api', title: 'fix the cart totals' },
+			given: { named: 'store-api', words: SAID, title: 'Fix coupon totals' },
 		});
 
 		expect(acts).toEqual([
 			{
 				method: 'POST',
 				path: '/tasks',
-				body: { workstream: 'store-api/main', title: 'fix the cart totals' },
+				body: { workstream: 'store-api/main', title: 'Fix coupon totals', body: SAID },
 			},
 		]);
 		expect(result).toMatchObject({
 			status: 'done',
-			speech: 'Added a task to store-api: fix the cart totals. It waits until you start it.',
+			speech: 'Added a task to store-api: Fix coupon totals. It waits until you start it.',
 		});
 		expect(Object.keys(byId(rootsFor(null), ROOT.closeTasks).params)).toEqual([
 			'task',
@@ -349,11 +385,11 @@ describe('the voice actions', () => {
 		]);
 	});
 
-	it('a task added on screen → said with its title, never started', async () => {
+	it('a task whose name is all of its words → added with no body, said with its name, never started', async () => {
 		const { result, acts } = await click(
 			byId(sessionActions(toSessionPaneData(main, overview())), 'new_task'),
 			{
-				given: { title: 'fix the cart totals' },
+				given: { words: 'fix the cart totals.', title: 'fix the cart totals' },
 			},
 		);
 

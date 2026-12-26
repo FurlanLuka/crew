@@ -16,10 +16,9 @@ describe('the registry', () => {
 		expect(names).toContain(TOOL.task);
 	});
 
-	it('the roots → needs, the running agents, sessions, a group by name, tasks, a search by name, a task added or closed by workstream name, a session started or managed by name, the settings; an address of a session adds one', () => {
+	it('the roots → needs, sessions, a group by name, tasks, a search by name, a task added or closed by workstream name, a session started or managed by name, the settings; an address of a session adds one', () => {
 		expect(rootsFor(null).map((root) => root.id)).toEqual([
 			ROOT.needs,
-			ROOT.agents,
 			ROOT.sessions,
 			ROOT.group,
 			ROOT.tasks,

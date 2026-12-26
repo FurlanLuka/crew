@@ -21,7 +21,9 @@ import {
 	toolRunRequest,
 } from '../adapt.js';
 import { noteSent, SEND_TOOL } from '../composer.js';
+import { openPage } from '../open-page.js';
 import { toTaskTitle } from '../task-filters.js';
+import { TASK_LIMITS } from '../../../shared/tasks.js';
 import { isTaskRef } from '../../../shared/machine-ref.js';
 import { defineMutation } from './kit.js';
 import { TOOL } from '../../../shared/os-tools.js';
@@ -283,6 +285,16 @@ export const fixServer = defineMutation({
 		),
 });
 
+export const openServerPage = defineMutation({
+	name: 'open-server-page',
+	fields: z.object({
+		workstream: ref,
+		name: z.string().min(1),
+		url: z.url({ protocol: /^https?$/ }),
+	}),
+	run: async ({ fields }) => openPage({ ...fields, pathname: location.pathname }),
+});
+
 const TASK_WORDS: Record<
 	'start' | 'stop' | 'hand' | 'close' | 'reopen',
 	(title: string) => string
@@ -331,16 +343,30 @@ export const startTaskOf = (task: ApiTask) =>
 export const describeAdded = (label: string, title: string): string =>
 	`Added a task to ${label}: ${title}. It waits until you start it.`;
 
+// words: what was asked for, whole; title: the short name written from them.
+export const NEW_TASK_FIELDS = {
+	words: z.string().min(1).max(TASK_LIMITS.body),
+	title: z.string().min(1).max(TASK_LIMITS.title),
+};
+
+// The words are what the task is about, unless its name already says all of them.
+export const toNewTask = (
+	workstream: string,
+	{ words, title }: { words: string; title: string },
+): ApiRequest =>
+	taskCreateRequest({
+		workstream,
+		title,
+		...(toTaskTitle(words) === title ? {} : { body: words }),
+	});
+
 export const createTask = defineMutation({
 	name: 'create-task',
-	fields: z.object({ workstream: ref, label: z.string(), title: z.string().min(1).max(200) }),
+	fields: z.object({ workstream: ref, label: z.string(), ...NEW_TASK_FIELDS }),
 	run: async ({ fields, api }) =>
 		outcomeOf(
-			await run(
-				api,
-				taskCreateRequest({ workstream: fields.workstream, title: toTaskTitle(fields.title) }),
-			),
-			describeAdded(fields.label, toTaskTitle(fields.title)),
+			await run(api, toNewTask(fields.workstream, fields)),
+			describeAdded(fields.label, fields.title),
 		),
 });
 
@@ -397,6 +423,7 @@ export const MUTATIONS = [
 	decideQueued,
 	serversLifecycle,
 	fixServer,
+	openServerPage,
 	taskVerb,
 	createTask,
 	runSavedTool,

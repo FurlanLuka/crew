@@ -3,7 +3,7 @@
 // replaces the one beside, as the tab always did.
 import { action, type MaybeAction } from '../workspace/define-tool.js';
 import { z } from 'zod';
-import type { ApiDevServers, ApiTask, ApiTool } from '../../../api/schema.js';
+import type { ApiDevServer, ApiDevServers, ApiTask, ApiTool } from '../../../api/schema.js';
 import { countOf } from '../../count.js';
 import { areServersRunning, isServerFailing, stateOfTask } from '../look.js';
 import { LogsCard } from '../LogsCard.js';
@@ -14,10 +14,16 @@ import { TasksCard } from '../TasksCard.js';
 import { ToolsCard } from '../ToolsCard.js';
 import type { OsClient } from '../client.js';
 import { defineCollection, defineTool } from './kit.js';
-import { fixServer, removeSavedTool, runSavedTool, serversLifecycle } from './mutations.js';
+import {
+	fixServer,
+	openServerPage,
+	removeSavedTool,
+	runSavedTool,
+	serversLifecycle,
+} from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { openRef } from './session-tools.js';
-import { closeTasksAction, newTaskAction } from './task-tools.js';
+import { closeNowActions, closeTasksAction, newTaskAction } from './task-tools.js';
 import { closedTasksAction } from './task-views.js';
 
 const workstreamFields = z.object({ workstream: z.string().min(1) });
@@ -104,8 +110,27 @@ export const serversActions = (
 					fixServer.with({ workstream, label, server: server.name }),
 				),
 		]),
+		...openPageActions(workstream, servers.servers),
 	];
 };
+
+// Each its own group: asked for "the page" where several have one, the doubt is asked about.
+export const openPageActions = (workstream: string, servers: ApiDevServer[]): MaybeAction[] =>
+	servers.map(
+		(server) =>
+			server.url !== null &&
+			!isServerFailing(server) &&
+			action(
+				`open_page:${server.name}`,
+				`Open the ${server.name} page`,
+				openServerPage.with({ workstream, name: server.name, url: server.url }),
+				{
+					group: `open_page:${server.name}`,
+					suggest: false,
+					hint: `the running app of the ${server.name} dev server, in a new browser tab: “open ${server.name}”, “open this dev server”, “open the page”, “open the website”`,
+				},
+			),
+	);
 
 export const devServers = defineTool({
 	name: TOOL.devServers,
@@ -233,6 +258,7 @@ export const workstreamTasks = defineCollection({
 	actions: ({ data, fields }) => [
 		newTaskAction(fields.workstream, data.label),
 		closeTasksAction(fields.workstream),
+		...closeNowActions(data.tasks),
 		closedTasksAction(fields.workstream),
 	],
 	component: TasksCard,
@@ -314,12 +340,11 @@ export interface RunsPaneData {
 }
 
 // other: another session's runs (an exchange the one on screen started): no list of its own to go
-// back to. from: opened from the running agents of every session, which is where back goes.
+// back to.
 export const runsFields = z.object({
 	ref: z.string().min(1),
 	id: z.string().optional(),
 	other: z.boolean().optional(),
-	from: z.literal('agents').optional(),
 });
 
 export const runsView = defineTool({
@@ -353,16 +378,7 @@ export const runsView = defineTool({
 	},
 	actions: ({ data, fields, self }) =>
 		fields.id
-			? fields.from === 'agents'
-				? [
-						// By name: that card's rows open this one, so the two would type each other in a circle.
-						action('list', 'Back to all running agents', { name: TOOL.agents }),
-						action('session', 'Open its session', openRef(fields.ref), { placement: 'new' }),
-					]
-				: [
-						!fields.other &&
-							action('list', 'Back to the sub-agents', self.with({ ref: fields.ref })),
-					]
+			? [!fields.other && action('list', 'Back to the sub-agents', self.with({ ref: fields.ref }))]
 			: data.runs.map((run, index) =>
 					action(
 						`open:${run.id}`,

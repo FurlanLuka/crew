@@ -40,12 +40,11 @@ import { deactivateSession, renameSession } from './manage-mutations.js';
 import { sessionDetails } from './manage-tools.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { MODE_LABELS } from '../../../shared/modes.js';
-import { agentsAction } from './agents-tools.js';
 import { needsAction } from './list-tools.js';
-import { closeTasksAction, newTaskAction } from './task-tools.js';
+import { closeNowActions, closeTasksAction, newTaskAction } from './task-tools.js';
 import { closedTasksAction, taskDetailsAction } from './task-views.js';
 import { loadOverview } from './overview.js';
-import { devServers, runsView, toolsView, workstreamTasks } from './side-tools.js';
+import { devServers, openPageActions, runsView, toolsView, workstreamTasks } from './side-tools.js';
 
 export interface SessionPaneData {
 	session: ApiSession;
@@ -56,7 +55,7 @@ export interface SessionPaneData {
 	sub: string;
 	tone: Tone;
 	isOffline: boolean;
-	openTasks: number;
+	openTasks: ApiTask[];
 	// Why its Claude stopped by itself, while it should run.
 	crash: string | null;
 }
@@ -90,8 +89,7 @@ export const toSessionPaneData = (session: ApiSession, overview: Overview): Sess
 		sub: `${describeSessionSub(session, overview.machines)}${task ? ` · ${stateOfTask(task)}` : ''}`,
 		tone: task && look.tone !== 'needs' ? toneOfTask(task) : look.tone,
 		isOffline: offline,
-		openTasks: overview.tasks.filter((each) => each.workstream === baseRef(ref) && !each.isClosed)
-			.length,
+		openTasks: overview.tasks.filter((each) => each.workstream === baseRef(ref) && !each.isClosed),
 		crash: offline ? null : crashOf(session),
 	};
 };
@@ -163,7 +161,7 @@ export const describeSession = (data: SessionPaneData) => {
 			...(session.branch ? { branch: session.branch } : {}),
 			model: session.model,
 			permissionMode: MODE_LABELS[session.mode],
-			openTasks: data.openTasks,
+			openTasks: data.openTasks.length,
 			...(task ? { task: { status: task.status, isClosed: task.isClosed } } : {}),
 			...(data.parent ? { workstream: data.parent.label } : {}),
 		},
@@ -206,6 +204,9 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 					'show me the servers',
 				]),
 			}),
+		...(cards && hasServers(data)
+			? openPageActions(workstream, data.workstream?.servers ?? [])
+			: []),
 		cards &&
 			action('tasks', 'Show the tasks', workstreamTasks.with({ workstream }), {
 				placement: 'beside',
@@ -220,6 +221,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			!data.workstream?.isChat &&
 			newTaskAction(workstream, data.parent?.label ?? data.session.label),
 		cards && !data.workstream?.isChat && closeTasksAction(workstream),
+		...(cards ? closeNowActions(data.openTasks, ref) : []),
 		cards && !data.workstream?.isChat && closedTasksAction(workstream),
 		task !== null && taskDetailsAction(ref),
 		cards &&
@@ -232,7 +234,6 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				]),
 			}),
 		needsAction(),
-		agentsAction(),
 		canManage(session) &&
 			action('details', "Show this session's details", sessionDetails.with({ ref }), {
 				placement: 'beside',
@@ -253,10 +254,12 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				hint: ONLY_ASKED('deactivate it or turn it off'),
 			}),
 		cards &&
-			action('runs', 'Show the sub-agents', runsView.with({ ref }), {
+			action('runs', 'Show the agents', runsView.with({ ref }), {
 				placement: 'beside',
-				hint: CARD_HINT('what ran for this session alone, ended ones too', [
+				hint: CARD_HINT('the sub-agents of this session, the running ones first', [
+					'show the agents',
 					'show the sub-agents',
+					'what agents are running',
 					'what ran',
 				]),
 			}),

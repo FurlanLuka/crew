@@ -385,6 +385,12 @@ describe('the big card', () => {
 describe('words and voice', () => {
 	useFreshServer();
 
+	// The card, what its action did, and the card read again after it: until then the screen may still change.
+	const untilReloaded = async () => {
+		await waitUntil(() => h.os.received.filter((each) => each.type === 'tool_result').length >= 3);
+		await Bun.sleep(300);
+	};
+
 	it('requests in words take the same path as clicks: "show the dev servers", "open all tasks"', async () => {
 		const { context, page } = await openQuiet(`/chat/session/${SIGNALS}`);
 		const say = (text: string) => sayTo(page, text);
@@ -399,6 +405,51 @@ describe('words and voice', () => {
 		// The list keeps voice: the box's own button in its foot, and the last request above it.
 		await bigCard(page).locator('.os-voice').waitFor({ timeout: 5000 });
 		await page.getByRole('status').filter({ hasText: 'open all tasks' }).waitFor({ timeout: 5000 });
+		await context.close();
+	});
+
+	it('"close task 3" alone closes it with no question; "go there" opens the session news came from', async () => {
+		const { context, page } = await openQuiet(`/chat/session/${SIGNALS}`);
+
+		await waitForTitle(page, 'signals');
+		await sayTo(page, 'close task 3');
+		await waitUntil(() => h.server.effects.includes('crew_task'));
+		await untilReloaded();
+		expect(await page.locator('.os-confirm').count()).toBe(0);
+		expect(await sideCard(page, 'Close tasks').count()).toBe(0);
+
+		h.os.announce({
+			id: 'n1',
+			text: 'The cart is fixed.',
+			priority: 'normal',
+			open: { tool: TOOL.session, args: { ref: FRONT } },
+		});
+		await sayTo(page, 'go there');
+		await waitForTitle(page, FRONT);
+		await context.close();
+	});
+
+	it("a dev server's page → a new tab; blocked by the browser → a line with its link", async () => {
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
+
+		await context.route('http://localhost:5173/**', (route) =>
+			route.fulfill({ contentType: 'text/html', body: '<title>web</title>' }),
+		);
+		await waitForTitle(page, FRONT);
+		const tab = context.waitForEvent('page');
+
+		await sayTo(page, 'open the web page');
+		await (await tab).waitForURL('http://localhost:5173/');
+		await untilReloaded();
+
+		await page.evaluate(() => {
+			window.open = () => null;
+		});
+		await sayTo(page, 'open the web page');
+		const link = page.locator('.os-toasts').getByRole('link', { name: 'Open' });
+
+		await link.waitFor({ timeout: 5000 });
+		expect(await link.getAttribute('href')).toBe('http://localhost:5173');
 		await context.close();
 	});
 
@@ -782,50 +833,33 @@ describe('side cards', () => {
 		await context.close();
 	});
 
-	it('the agents button lists every running sub-agent; one opens its steps, back returns, then its session', async () => {
+	it("Agents on a session counts and lists its own, never another session's; the top bar has none", async () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`);
+		const start = (ref: string, taskId: string, description: string) =>
+			h.server.store.dispatch({
+				type: 'subagent_started',
+				ref,
+				taskId,
+				agentType: 'Explore',
+				description,
+				isBackground: false,
+				toolUseId: `tu-${taskId}`,
+			});
 
 		await waitForTitle(page, FRONT);
-		await page.getByRole('button', { name: 'Agents', exact: true }).click();
-		const card = sideCard(page, 'Running agents');
+		start(SIGNALS, 'sa-9', 'find late events');
+		start(FRONT, 'sa-8', 'find the cart callers');
+		await bigCard(page).getByRole('button', { name: 'Agents 1' }).click();
+		const card = sideCard(page, 'Sub-agents');
 
-		await card.getByText('No sub-agents are running right now.').waitFor({ timeout: 5000 });
-		h.server.store.dispatch({
-			type: 'subagent_started',
-			ref: SIGNALS,
-			taskId: 'sa-9',
-			agentType: 'Explore',
-			description: 'find late events',
-			isBackground: false,
-			toolUseId: 'tu-9',
-		});
-		h.server.store.dispatch({
-			type: 'subagent_item',
-			ref: SIGNALS,
-			taskId: 'sa-9',
-			item: { kind: 'tool', name: 'Grep', summary: 'Grep midnight · 2 files' },
-		});
-		h.server.store.dispatch({
-			type: 'subagent_step',
-			ref: SIGNALS,
-			taskId: 'sa-9',
-			step: 'Grep midnight · 2 files',
-		});
-		const button = page.getByRole('button', { name: '1 agent running' });
+		await card.getByRole('button', { name: /find the cart callers/ }).waitFor({ timeout: 5000 });
+		expect(await card.getByText('find late events').count()).toBe(0);
+		expect(await page.locator('.os-top').getByText(/agent/i).count()).toBe(0);
 
-		await button.waitFor({ timeout: 5000 });
-		await card.getByText('Grep midnight · 2 files').waitFor({ timeout: 5000 });
-		await card.getByRole('button', { name: /find late events/ }).click();
-		const transcript = sideCard(page, 'Transcript');
-
-		await transcript.getByText('Grep midnight').waitFor({ timeout: 5000 });
-		await transcript.getByRole('button', { name: '← Running agents' }).click();
-		await card.getByRole('button', { name: /find late events/ }).click();
-		await transcript.getByRole('button', { name: 'Open its session' }).click();
-		await waitForTitle(page, 'signals');
-		await button.click();
+		await card.getByRole('button', { name: /find the cart callers/ }).click();
+		await sideCard(page, 'Transcript').getByRole('button', { name: '← Sub-agents' }).click();
 		await card.waitFor({ timeout: 5000 });
-		await button.click();
+		await bigCard(page).getByRole('button', { name: 'Agents 1' }).click();
 		await card.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	});

@@ -20,7 +20,8 @@ const commandOf = (text: string): string => {
 	return start < 0 ? '' : words.slice(start, end + 1).join(' ');
 };
 
-const doesOf = ({ action }: ActionCandidate): string => JSON.stringify([action.tool, action.args]);
+// Two panes offering one action give it one id; what they open after it may differ
+const doesOf = ({ action }: ActionCandidate): string => `${action.tool} ${action.id}`;
 
 /**
  * The action a request names in its exact words and nothing else; null when none does, or when the words

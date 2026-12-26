@@ -89,13 +89,16 @@ describe('the session view', () => {
 
 		expect(ids(actions)).toEqual([
 			'servers',
+			// Never api's: it is down and has no address
+			'open_page:web',
 			'tasks',
 			'new_task',
 			'close_tasks',
+			'close_now:store-front/main#1',
+			'close_now:store-front/main#2',
 			'closed_tasks',
 			'tools',
 			'needs',
-			'agents',
 			'details',
 			'rename',
 			'deactivate',
@@ -270,7 +273,7 @@ describe('the session view', () => {
 
 		expect(data.session).toBe(main);
 		expect(data.workstream?.ref).toBe('store-front/main');
-		expect(data.openTasks).toBe(2);
+		expect(data.openTasks.map((each) => each.n)).toEqual([1, 2]);
 	});
 
 	it('a ref → the view it opens in', () => {

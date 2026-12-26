@@ -54,6 +54,21 @@ describe('listRuns', () => {
 	});
 });
 
+describe('listRuns: the order', () => {
+	it('what still runs is ahead of what ended', () => {
+		const [ended] = RUNS.subagents;
+		const runs = listRuns({
+			...RUNS,
+			subagents: [
+				{ ...ended!, isRunning: false },
+				{ ...ended!, taskId: 't2' },
+			],
+		});
+
+		expect(runs.map((run) => run.id)).toEqual(['t2', 't1', 'r1']);
+	});
+});
+
 describe('findRun', () => {
 	it("by its own id or by its Agent call's id; unknown → none", () => {
 		const runs = listRuns(RUNS);

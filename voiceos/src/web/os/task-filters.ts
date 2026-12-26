@@ -156,6 +156,17 @@ const normal = (text: string): string =>
 // Words that say "a task" and nothing about which.
 const FILLER = new Set(['the', 'task', 'tasks', 'number', 'one', 'a', 'an']);
 
+const ONES = [
+	...['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
+	...['eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen'],
+	...['eighteen', 'nineteen'],
+];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+// "four", "twenty one", as a transcript may write it; digits from a hundred on.
+export const spokenNumber = (n: number): string =>
+	n < 1 || n > 99 ? `${n}` : (ONES[n] ?? `${TENS[Math.floor(n / 10)]} ${ONES[n % 10]}`.trim());
+
 // The number a task is named by: "4", "#4", "task number 4"; null when it is named by words.
 export const numberSaid = (said: string | undefined): number | null => {
 	const digits = /^(?:the\s+)?(?:task\s*)?(?:number\s*)?#?\s*(\d+)$/i.exec(said?.trim() ?? '')?.[1];
