@@ -23,6 +23,7 @@ import {
 } from '../look.js';
 import type { Overview } from '../os-context.js';
 import { DICTATION_WORD, SEND_ACTION, takesSpeech } from '../composer.js';
+import { WORKSTREAM_ACTION } from '../crew/use-crew-focus.js';
 import { SessionCard } from '../SessionCard.js';
 import { defineTool } from './kit.js';
 import { askActions, SHOWN } from './ask-actions.js';
@@ -231,6 +232,19 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 					'what tools are there',
 				]),
 			}),
+		session.kind === 'setup' &&
+			// By name: that card's tools open sessions, so the two would import each other in a circle.
+			action(
+				WORKSTREAM_ACTION,
+				'Show the workstream it is on',
+				{ name: TOOL.workstream },
+				{
+					placement: 'beside',
+					params: { ref: param.text('The workstream') },
+					suggest: false,
+					hint: 'a click on the card',
+				},
+			),
 		needsAction(),
 		agentsAction(),
 		canManage(session) &&

@@ -1,25 +1,20 @@
 import { describe, expect, it } from 'bun:test';
 import { readGolden } from '../../../test/support/fake-crew.js';
 import { describeCost } from './readers.js';
-import type { CrewProject, CrewWorkstream } from './types.js';
+import type { CrewWorkstream } from './types.js';
 import {
-	type PlanWorkstreamParams,
-	describeBlocker,
-	describeBoardLead,
 	describeRepos,
-	describeWorkstreamTags,
-	groupByProject,
 	listProjectWorkstreams,
 	listWorkstreamsOf,
 	planWorkstream,
 	readWorkstreamName,
-	toProblemRows,
+	readWorkstreamState,
+	toWorktreeRow,
 } from './workstreams.js';
 
 const golden = readGolden;
 
 const ROWS = golden<CrewWorkstream[]>('ls-workstreams.json');
-const POOL = golden<CrewProject[]>('ls-projects.json');
 
 const byRef = (ref: string): CrewWorkstream => {
 	const row = ROWS.find((candidate) => candidate.ref === ref);
@@ -31,148 +26,66 @@ const byRef = (ref: string): CrewWorkstream => {
 	return row;
 };
 
-describe('the board from crew ls workstreams --json', () => {
-	it('groups by project in the order crew lists them', () =>
-		expect(
-			groupByProject(ROWS).map((group) => [group.project, group.rows.map((row) => row.workstream)]),
-		).toEqual([
-			['store-front', ['main', 'wrk1']],
-			['admin', ['main']],
-			['chat', ['3fa9c1']],
-		]));
-
+describe('a workstream from crew ls workstreams --json', () => {
 	it('a direct repo is said so; a folder workstream is its folder and its title', () => {
 		expect(describeRepos(byRef('store-front/main'))).toBe(
-			'store-front · store-api · signals (direct)',
+			'store-front, store-api, signals (direct)',
 		);
 		expect(describeRepos(byRef('chat/3fa9c1'))).toBe('folder /Users/dev');
 		expect(readWorkstreamName(byRef('chat/3fa9c1'))).toBe('research');
-		expect(readWorkstreamName(byRef('store-front/wrk1'))).toBe('wrk1');
+		expect(readWorkstreamName(byRef('store-front/wrk1'))).toBe('store-front/wrk1');
 	});
 
-	it('state: a failure first, then setting up, then ready with what runs', () => {
-		expect(describeWorkstreamTags(byRef('store-front/main'), POOL)).toEqual([
-			{ text: 'ready', tone: 'good' },
-			{ text: '3 servers running', tone: '' },
-		]);
-		expect(describeWorkstreamTags(byRef('store-front/wrk1'), POOL)).toEqual([
-			{ text: '2 issues', tone: 'crit' },
-		]);
+	it('state → a failure first, then setting up, then what runs', () => {
+		const broken = byRef('store-front/wrk1');
+		const [issue] = broken.health?.issues ?? [];
+
+		expect(readWorkstreamState(broken)).toEqual({ kind: 'failed', text: '2 issues' });
 		expect(
-			describeWorkstreamTags(
-				{
-					...byRef('store-front/wrk1'),
-					health: { at: '', issues: [byRef('store-front/wrk1').health!.issues[0]!] },
-				},
-				POOL,
-			),
-		).toEqual([{ text: 'store-api · install failed', tone: 'crit' }]);
-		expect(describeWorkstreamTags(byRef('admin/main'), POOL)).toEqual([
-			{ text: 'setting up…', tone: 'amber' },
-		]);
-		expect(describeWorkstreamTags(byRef('chat/3fa9c1'), POOL)).toEqual([
-			{ text: 'ready', tone: 'good' },
-		]);
+			readWorkstreamState({ ...broken, health: { at: '', issues: issue ? [issue] : [] } }),
+		).toEqual({ kind: 'failed', text: 'store-api install failed' });
+		expect(readWorkstreamState(byRef('admin/main')).kind).toBe('installing');
+		expect(readWorkstreamState(byRef('store-front/main')).kind).toBe('running');
+		expect(readWorkstreamState({ ...byRef('store-front/main'), dev_running: false }).kind).toBe(
+			'stopped',
+		);
+		expect(readWorkstreamState(byRef('chat/3fa9c1')).kind).toBe('folder');
 	});
 
-	it('the lead counts workstreams, projects and repos, then what needs you', () => {
-		// The chat project's plain session is the server's, never counted as a project's workstream.
-		expect(describeBoardLead(ROWS, 0)).toBe(
-			'3 workstreams in 2 projects, over 3 repos. Nothing needs you.',
-		);
-		expect(describeBoardLead(ROWS.slice(0, 1), 1)).toBe(
-			'1 workstream in 1 project, over 3 repos. One thing needs you.',
-		);
-	});
-
-	it('the plain sessions of the chat project → never a project of the board or the picker', () => {
+	it('the plain sessions of the chat project → never a workstream of the page', () => {
 		expect(ROWS.some((row) => row.project === 'chat')).toBe(true);
-		expect(groupByProject(listProjectWorkstreams(ROWS)).map((group) => group.project)).toEqual([
-			'store-front',
-			'admin',
+		expect(listProjectWorkstreams(ROWS).map((row) => row.ref)).toEqual([
+			'store-front/main',
+			'store-front/wrk1',
+			'admin/main',
 		]);
 	});
 
-	it('a workstream with issues is a problem; a kept check from ls worktrees is too', () => {
-		const rows = toProblemRows(ROWS, [
-			{ ref: 'check/store-api', path: '/w', dev_running: false, installing: false, issues: [] },
-			{ ref: 'store-front/main', path: '/w', dev_running: true, installing: false },
-		]);
-
-		expect(rows.map((row) => [row.ref, row.issues?.length ?? 0])).toEqual([
-			['store-front/main', 0],
-			['store-front/wrk1', 2],
-			['admin/main', 0],
-			['chat/3fa9c1', 0],
-			['check/store-api', 0],
-		]);
+	it('its health → the issues the servers card reads', () => {
+		expect(toWorktreeRow(byRef('store-front/wrk1')).issues).toHaveLength(2);
+		expect(toWorktreeRow(byRef('store-front/main'))).not.toHaveProperty('issues');
 	});
 
 	it('the workstreams a repo is in', () => {
 		expect(listWorkstreamsOf(ROWS, 'store-api')).toEqual(['store-front/main', 'store-front/wrk1']);
-		expect(listWorkstreamsOf(ROWS, 'signals')).toEqual(['store-front/main']);
 		expect(listWorkstreamsOf(ROWS, 'infra-ops')).toEqual([]);
 	});
 });
 
-describe('a new workstream → crew add workstream', () => {
-	const base: PlanWorkstreamParams = {
-		project: 'store-front',
-		name: 'latency',
-		picks: { 'store-front': 'worktree', 'store-api': 'worktree' },
-		from: { kind: 'repos' },
-		dir: '',
-		title: '',
-		pull: true,
-	};
+describe('planWorkstream', () => {
+	const FORM = { project: ' store-front ', name: 'latency', repos: ['store-front', 'store-api'] };
 
-	it('the repos ticked, pulled first', () =>
-		expect(planWorkstream(base)).toEqual({
+	it('a project, a name and its repos → crew add workstream, bases pulled first', () =>
+		expect(planWorkstream(FORM)).toEqual({
 			type: 'add_workstream',
 			ref: 'store-front/latency',
 			repos: ['store-front', 'store-api'],
 			pull: true,
 		}));
 
-	it('direct repos go as --direct', () =>
-		expect(planWorkstream({ ...base, picks: { signals: 'direct' }, pull: false })).toEqual({
-			type: 'add_workstream',
-			ref: 'store-front/latency',
-			repos: ['signals'],
-			direct: true,
-		}));
-
-	it('like another: its repos and overrides, no repos named', () =>
-		expect(planWorkstream({ ...base, from: { kind: 'like', ref: 'store-front/main' } })).toEqual({
-			type: 'add_workstream',
-			ref: 'store-front/latency',
-			like: 'store-front/main',
-			pull: true,
-		}));
-
-	it('a folder: its path and title, never --pull', () =>
-		expect(
-			planWorkstream({ ...base, from: { kind: 'folder' }, dir: ' ~/notes ', title: 'Notes' }),
-		).toEqual({
-			type: 'add_workstream',
-			ref: 'store-front/latency',
-			dir: '~/notes',
-			title: 'Notes',
-		}));
-
-	it.each([
-		[{ project: ' ' }, 'Pick a project or name a new one.'],
-		[{ name: '' }, 'Give it a name.'],
-		[{ picks: {} }, 'Tick the repos it needs.'],
-		[{ from: { kind: 'folder' } }, 'Name the folder it runs in.'],
-		[
-			{ picks: { 'store-front': 'worktree', signals: 'direct' } },
-			'Direct and own-copy repos go in one at a time: make it with one kind, then add the other on its page.',
-		],
-	] as [Partial<PlanWorkstreamParams>, string][])('%j → no command: %s', (patch, why) => {
-		expect(planWorkstream({ ...base, ...patch })).toBeNull();
-		expect(describeBlocker({ ...base, ...patch })).toBe(why);
-	});
+	it.each([[{ project: ' ' }], [{ name: '' }], [{ repos: [] }]])('%j → not one yet', (patch) =>
+		expect(planWorkstream({ ...FORM, ...patch })).toBeNull(),
+	);
 });
 
 describe('crew rm workstream --dry-run --json', () => {

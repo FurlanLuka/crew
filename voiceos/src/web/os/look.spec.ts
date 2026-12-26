@@ -171,7 +171,7 @@ describe('describeKind', () => {
 	it.each([
 		['main', 'main session'],
 		['chat', 'plain session'],
-		['setup', 'setup'],
+		['setup', 'always here · every machine'],
 		['task', 'task'],
 	] as const)('%s → %s', (kind, words) => expect(describeKind(kind)).toBe(words));
 });

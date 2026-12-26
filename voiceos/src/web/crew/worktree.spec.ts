@@ -168,10 +168,10 @@ describe('describeOverride', () => {
 		);
 
 		expect(describeOverride('store-api.LOG_LEVEL', members, scoped).instead).toBe(
-			"instead of the project's value: debug, fixed (api)",
+			"instead of the project's value: a fixed value (api)",
 		);
 		expect(describeOverride('LOG_LEVEL', members, scoped).instead).toBe(
-			"instead of store-api's value: debug, fixed (api)",
+			"instead of store-api's value: a fixed value (api)",
 		);
 	});
 

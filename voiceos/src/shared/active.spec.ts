@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { State } from './protocol.js';
 import { createFixtureState } from '../../test/support/state.js';
-import {
-	canRun,
-	isActive,
-	listActiveInOrder,
-	listActiveRefs,
-	listOpenAsks,
-	listVoiceRefsOn,
-} from './active.js';
+import { canRun, isActive, listActiveInOrder, listActiveRefs, listVoiceRefsOn } from './active.js';
 
 const VM1_REFS = ['vm1:setup', 'vm1:store/main', 'vm1:chat/3fa9c1'];
 
@@ -19,12 +12,12 @@ const withActive = (active: string[]): State => ({
 });
 
 describe('isActive / canRun', () => {
-	// A setup session runs for Set up's chat but is never part of voice, even stored in the set.
+	// The Crew session always runs and is never in the set, even stored there; a remote's setup never runs.
 	it.each([
 		['setup', [], false, true],
 		['setup', ['setup'], false, true],
-		['vm1:setup', [], false, true],
-		['vm1:setup', ['vm1:setup'], false, true],
+		['vm1:setup', [], false, false],
+		['vm1:setup', ['vm1:setup'], false, false],
 		// The pre-setup name of this Mac's session is a worktree ref like any other now.
 		['voiceos', [], false, false],
 		['voiceos', ['voiceos'], true, true],
@@ -52,7 +45,7 @@ describe('listActiveRefs', () => {
 		expect(listActiveRefs(state)).toEqual(['vm1:store/main', 'store-front/wrk1']);
 	});
 
-	it('nothing active → nothing, though setup sessions run', () => {
+	it('nothing active → nothing, though the Crew session runs', () => {
 		expect(listActiveRefs(withActive([]))).toEqual([]);
 	});
 });
@@ -81,17 +74,5 @@ describe('listActiveInOrder', () => {
 		const state = withActive(['vm1:store/main', 'store-front/wrk1', 'setup']);
 
 		expect(listActiveInOrder(state)).toEqual(['store-front/wrk1', 'vm1:store/main']);
-	});
-});
-
-describe('listOpenAsks', () => {
-	it("a setup session's asks are answered in Set up, never heard", () => {
-		const ask = (ref: string) => ({ id: `ask-${ref}`, ref, kind: 'permission', at: 1 });
-		const state = {
-			...withActive(['store-front/main']),
-			asks: [ask('setup'), ask('store-front/main'), ask('vm1:setup')],
-		} as unknown as State;
-
-		expect(listOpenAsks(state).map((heard) => heard.ref)).toEqual(['store-front/main']);
 	});
 });

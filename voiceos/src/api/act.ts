@@ -3,7 +3,7 @@
 // What they do is the reducer's to decide; remote/mapping.ts takes their effects to another
 // machine. Pure.
 import { isActive } from '../shared/active.js';
-import { baseRef, isTaskRef } from '../shared/machine-ref.js';
+import { SETUP_REF, baseRef, isTaskRef } from '../shared/machine-ref.js';
 import { isReachable } from '../shared/machines.js';
 import { canChooseMode } from '../shared/modes.js';
 import type { Action, Input, PendingAsk, SessionMode, State } from '../shared/protocol.js';
@@ -12,7 +12,7 @@ import { readActionRef } from '../state/machines.js';
 import { findNamedRef, toSessionName } from '../state/names.js';
 import { normalizeName } from '../state/refs.js';
 import { planTypedSend, type TypedSendRefusal } from '../state/typed-send.js';
-import { isWorkstream, ownEntry, sessionOf } from './read.js';
+import { isWorkstream, listAsks, listDenials, ownEntry, sessionOf } from './read.js';
 import type { AnswerBody, ApiErrorCode, ToolBody } from './schema.js';
 
 // isQueued: words kept in the session's queue: its machine is out of reach, or it is being activated.
@@ -73,8 +73,7 @@ export type SessionRequest =
 	| { type: 'deactivate' }
 	| { type: 'rename'; name: string };
 
-// Only a workstream's session (main or plain) is in the active set: a task runs when it is started,
-// and a setup session lives in Set up.
+// Only a workstream's session (main or plain) is in the active set: a task runs when it is started.
 const ACTIVE_SET_REQUESTS = new Set<SessionRequest['type']>(['activate', 'deactivate']);
 
 const SEND_REFUSALS: Record<TypedSendRefusal, (ref: string) => ActPlan> = {
@@ -134,7 +133,10 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 		return refuse('SESSION_NOT_FOUND', `There is no session ${ref}.`);
 	}
 
-	if (ACTIVE_SET_REQUESTS.has(request.type) && !isWorkstream(state, ref)) {
+	// Activating the Crew session starts it again after a crash.
+	const isCrewRestart = request.type === 'activate' && ref === SETUP_REF;
+
+	if (ACTIVE_SET_REQUESTS.has(request.type) && !isWorkstream(state, ref) && !isCrewRestart) {
 		return refuse('WORKSTREAM_NOT_FOUND', `${ref} is not a workstream's session.`);
 	}
 
@@ -169,7 +171,7 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 		case 'set_mode':
 			return canChooseMode(state, ref)
 				? accept({ type: 'set_mode', ref, mode: request.mode, by: 'page' })
-				: refuse('MODE_FIXED', 'Setup sessions stay in Auto.');
+				: refuse('MODE_FIXED', 'The Crew session stays in Auto.');
 		// The reducer only says "start it first" to a session with no Claude running.
 		case 'reload':
 			return (
@@ -240,7 +242,7 @@ const toAnswer = (ask: PendingAsk, body: AnswerBody): Action => {
 // An answer names its ask: one already answered (from another device) or gone is refused, never
 // carried to whatever the session asks next.
 export const planAnswer = (state: State, askId: string, body: AnswerBody): ActPlan => {
-	const ask = state.asks.find((pending) => pending.id === askId);
+	const ask = listAsks(state).find((pending) => pending.id === askId);
 
 	if (!ask) {
 		return refuse('ASK_NOT_OPEN', 'That ask was already answered or is gone.');
@@ -260,7 +262,7 @@ export const planAnswer = (state: State, askId: string, body: AnswerBody): ActPl
 };
 
 export const planAllowDenial = (state: State, denialId: string): ActPlan => {
-	const denial = state.denials.find((waiting) => waiting.id === denialId);
+	const denial = listDenials(state).find((waiting) => waiting.id === denialId);
 
 	if (!denial) {
 		return refuse('DENIAL_NOT_FOUND', 'That blocked call is no longer waiting.');
@@ -271,7 +273,7 @@ export const planAllowDenial = (state: State, denialId: string): ActPlan => {
 
 // "Leave it blocked": the call stays refused and the card goes, on every device.
 export const planDismissDenial = (state: State, denialId: string): ActPlan =>
-	state.denials.some((waiting) => waiting.id === denialId)
+	listDenials(state).some((waiting) => waiting.id === denialId)
 		? accept({ type: 'dismiss_denial', denialId })
 		: refuse('DENIAL_NOT_FOUND', 'That blocked call is no longer waiting.');
 

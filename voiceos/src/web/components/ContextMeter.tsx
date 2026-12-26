@@ -7,7 +7,7 @@ import {
 	describeContextTitle,
 	formatContextUsage,
 } from '../../shared/context-meter.js';
-import type { ClientMessage, ContextUsage } from '../../shared/protocol.js';
+import type { PageAction, ContextUsage } from '../../shared/protocol.js';
 
 const ACTIONS = [
 	{ command: '/compact', name: 'Compact', hint: 'Summarize the conversation so far' },
@@ -17,7 +17,7 @@ const ACTIONS = [
 interface ContextMeterProps {
 	sessionRef: string;
 	context: ContextUsage;
-	send: (message: ClientMessage) => void;
+	send: (message: PageAction) => void;
 	// What it says: tokens used of the window ("76k / 200k"), or the share used ("38%"), with an
 	// optional word after it ("38% context").
 	shows?: 'tokens' | 'percent';
@@ -42,7 +42,7 @@ export const ContextMeter = ({
 
 	const run = (command: string) => {
 		setIsOpen(false);
-		send({ type: 'action', action: { type: 'send', ref: sessionRef, text: command } });
+		send({ type: 'send', ref: sessionRef, text: command });
 	};
 
 	const title = describeContextTitle(context);

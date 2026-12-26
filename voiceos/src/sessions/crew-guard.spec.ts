@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'bun:test';
+import type { HookCallback } from '@anthropic-ai/claude-agent-sdk';
+import { canAskFromHook, createCrewGuard, needsDeveloper } from './crew-guard.js';
+
+describe('needsDeveloper', () => {
+	const asking = [
+		'crew rm workstream store-front/main',
+		'crew rm repo store-front/main signals',
+		'crew rm store-front',
+		'crew --json rm store-front',
+		'crew rm binding store-front API_URL',
+		'crew rm override store-front/main API_URL',
+		// Neither takes a dry run: they would remove.
+		'crew rm binding store-front API_URL --dry-run',
+		'crew rm project signals --dry-run',
+		'crew clean',
+		'crew trash empty',
+		'crew uninstall --yes',
+		'crew restore',
+		'crew _restore 2026 --version=8.0.0',
+		'crew update',
+		'crew migrate --yes',
+		'crew kill',
+		'crew import setup.json --all --replace',
+		'crew chat rm abc',
+		'crew dev rm store-front web',
+		'crew tool rm lint',
+		'crew task close store-front/main#3',
+		'crew server stop',
+		'crew server restart',
+		'crew voice restart',
+		'crew server remote stop',
+		'crew server dev push',
+		'crew server machines rm vm1',
+		'crew server phones add --name=iPad',
+		'crew server phones rm p1',
+		'crew server tailscale off',
+		'crew server discord off',
+		'crew server machines run vm1 -- rm workstream store-front/main',
+		'crew server machines run vm1 -- server stop',
+	];
+
+	for (const command of asking) {
+		it(`${command} → asks`, () => {
+			expect(needsDeveloper(command)).toBe(true);
+		});
+	}
+
+	const wrapped = [
+		'/root/.local/bin/crew rm store-front',
+		'cd /tmp && crew rm store-front',
+		'crew ls repos; crew clean',
+		'crew \\\n  rm store-front',
+		'crew "rm" store-front',
+		"ssh vm1 'crew rm store-front'",
+		'bash -c "crew rm store-front"',
+		'echo $(crew rm store-front)',
+		'crew ls workstreams | xargs crew rm workstream',
+		'FOO=1 nohup crew clean &',
+		// The flag is only a comment.
+		'crew rm store-front # --dry-run',
+		'crew rm store-front --dry-run && crew rm store-front',
+	];
+
+	for (const command of wrapped) {
+		it(`${JSON.stringify(command)} → asks`, () => {
+			expect(needsDeveloper(command)).toBe(true);
+		});
+	}
+
+	const passing = [
+		'',
+		'crew',
+		'crew ls repos --json',
+		'crew add repo signals https://example.com/signals.git',
+		'crew add workstream store-front/main store-front',
+		'crew rm workstream store-front/main --dry-run',
+		'crew clean --dry-run',
+		'crew restore --dry-run',
+		'crew migrate --dry-run',
+		'crew update --check',
+		'crew trash',
+		'crew import setup.json --plan',
+		'crew help rm',
+		'crew dev stop store-front/main',
+		'crew dev restart store-front/main',
+		'crew check repo signals',
+		'crew setup store-front/main signals',
+		'crew server status',
+		'crew server logs --since=10m',
+		'crew server phones ls',
+		'crew server machines add vm1',
+		'crew server machines run vm1 -- ls workstreams',
+		'crew server machines run vm1 -- rm store-front --dry-run',
+		'crew server dev push --dry-run',
+		'git rm README.md',
+		'ls ~/.crew/trash',
+	];
+
+	for (const command of passing) {
+		it(`${command || '(nothing)'} → runs`, () => {
+			expect(needsDeveloper(command)).toBe(false);
+		});
+	}
+});
+
+describe('canAskFromHook', () => {
+	it('2.1.211 and newer → yes; older or unknown → no', () => {
+		const versions = ['2.1.211', '2.1.358 (Claude Code)', '2.2.0', '3.0.0', '2.1.210', '1.9.999'];
+
+		expect(versions.map(canAskFromHook)).toEqual([true, true, true, true, false, false]);
+		expect(['', null].map(canAskFromHook)).toEqual([false, false]);
+	});
+});
+
+describe('createCrewGuard', () => {
+	const run = async (command: string, version: string | null) => {
+		const guard = createCrewGuard({ ref: 'setup', readClaudeVersion: () => version });
+		const hook = guard.PreToolUse?.[0]?.hooks[0] as HookCallback;
+		const output = (await hook(
+			{ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never,
+			undefined,
+			{ signal: new AbortController().signal },
+		)) as { hookSpecificOutput?: { permissionDecision?: string } };
+
+		return output.hookSpecificOutput?.permissionDecision;
+	};
+
+	it('a destructive command → asks the developer', async () => {
+		expect(await run('crew clean', '2.1.358')).toBe('ask');
+	});
+
+	it('a Claude Code whose Auto mode could answer for them → denied', async () => {
+		expect(await run('crew clean', '2.1.200')).toBe('deny');
+		expect(await run('crew clean', null)).toBe('deny');
+	});
+
+	it('anything else → no say', async () => {
+		expect(await run('crew ls repos', null)).toBeUndefined();
+	});
+});

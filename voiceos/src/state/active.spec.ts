@@ -95,8 +95,8 @@ describe('activate', () => {
 		expect(effects).toEqual([{ type: 'refresh_worktrees' }]);
 	});
 
-	it('a setup session, here or remote → refused: it belongs to Set up', () => {
-		const start = run(
+	const withCrew = () =>
+		run(
 			[
 				{
 					type: 'worktrees',
@@ -106,17 +106,35 @@ describe('activate', () => {
 						{ ...remoteWorktree('vm1:setup'), isPinned: true },
 					],
 				},
-				{ type: 'worker_exited', ref: 'setup', error: null },
 			],
 			{ start: connected() },
 		).state;
 
-		for (const ref of ['setup', 'vm1:setup']) {
-			const { state, effects } = run([{ type: 'activate', ref }], { start });
+	it('the Crew session after a crash → started again, never in the set; running → nothing', () => {
+		const start = withCrew();
+		const running = run([{ type: 'activate', ref: 'setup' }], { start });
 
-			expect(state.active).toEqual([]);
-			expect(effects).toEqual([]);
-		}
+		expect(running.effects).toEqual([]);
+
+		const { state, effects } = run(
+			[
+				{ type: 'worker_exited', ref: 'setup', error: 'killed' },
+				{ type: 'activate', ref: 'setup' },
+			],
+			{ start },
+		);
+
+		expect(starts(effects)).toEqual(['setup']);
+		expect(state.active).toEqual([]);
+	});
+
+	it("a remote's setup session → refused: Crew works for every machine", () => {
+		const { state, effects } = run([{ type: 'activate', ref: 'vm1:setup' }], {
+			start: withCrew(),
+		});
+
+		expect(state.active).toEqual([]);
+		expect(effects).toEqual([]);
 	});
 
 	it('a task, its workstream here or gone → refused: a task is never active', () => {
@@ -405,18 +423,18 @@ describe("a machine's sessions matched up when its link connects", () => {
 			},
 		]);
 
-	it('its setup session running there → left running, never in the set', () => {
+	it('its setup session running there, from an earlier release → stopped, and nothing is said', () => {
 		const { state, effects } = resynced(withSetup(), ['vm1:setup']);
 
-		expect(state.sessions['vm1:setup']?.status).toBe('idle');
-		expect(state.active).toEqual([]);
-		expect(effects).toEqual([]);
+		expect(stops(effects)).toEqual(['vm1:setup']);
+		expect(state.sessions['vm1:setup']?.status).toBe('stopped');
+		expect(state.machineNotice).toBeNull();
 	});
 
-	it('its setup session stopped there → started', () => {
+	it('its setup session stopped there → stays stopped', () => {
 		const { effects } = resynced(withSetup(), []);
 
-		expect(starts(effects)).toEqual(['vm1:setup']);
+		expect(effects).toEqual([]);
 	});
 
 	it('inactive and running there → stopped, and the page says so', () => {

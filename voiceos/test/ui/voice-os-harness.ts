@@ -4,10 +4,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'bun:test';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import type { Keys } from '../../src/config.js';
+import { COOKIE_NAME } from '../../src/gateway/auth.js';
 import { configureLog } from '../../src/log.js';
 import { Store } from '../../src/state/store.js';
 import { createScriptedOs, type ScriptedOs } from '../support/scripted-os.js';
-import { type PageServer, startPageServer } from './page-server.js';
+import { PAGE_TOKEN, type PageServer, startPageServer } from './page-server.js';
 import { seedVoiceOs } from './os-seed.js';
 
 export const h = {
@@ -98,8 +99,14 @@ export const open = async (
 
 	page.on('pageerror', (error) => pageErrors.push(error.message));
 	page.on('websocket', (socket) => sockets.push(socket.url()));
-	await page.goto(on.loginUrl());
-	await beforeLoad?.(page);
+	await context.addCookies([{ name: COOKIE_NAME, value: PAGE_TOKEN, url: on.url('/') }]);
+
+	if (beforeLoad) {
+		// On the page's origin with no page open, so what it sets is there before Chat is.
+		await page.goto(on.url('/api/v1/os'));
+		await beforeLoad(page);
+	}
+
 	await page.goto(on.url(path));
 
 	return { context, page, sockets };

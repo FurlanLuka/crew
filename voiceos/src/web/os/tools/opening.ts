@@ -2,6 +2,7 @@
 // the address when it names another screen. The address root opens a session only when the
 // workspace was made for that address (its roots are fixed then): any other session or task opens
 // through the pane in play, by its ref, and with no pane to act on, Sessions opens instead.
+import { SETUP_REF } from '../../../shared/machine-ref.js';
 import type { Screen } from '../nav.js';
 import { screenPath } from '../nav.js';
 import { ROOT, rootOfScreen } from './registry.js';
@@ -37,7 +38,7 @@ export const openingOf = ({
 		return null;
 	}
 
-	if (where.kind !== 'session') {
+	if (where.kind !== 'session' || where.ref === SETUP_REF) {
 		return { kind: 'root', id: rootOfScreen(where) };
 	}
 

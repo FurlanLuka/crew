@@ -1,0 +1,243 @@
+// The settings that run crew, in a real browser: machines, updates, backups, addresses, disk and
+// uninstall, each its exact command and nothing before its confirm.
+import { describe, expect, it, setDefaultTimeout } from 'bun:test';
+import type { Page } from 'playwright';
+import type { SetupCommand } from '../../src/crew/commands.js';
+import { PAGE_PHONE_KEY } from './page-server.js';
+import {
+	bigCard,
+	h,
+	openQuiet,
+	registerHarness,
+	sideCard,
+	useFreshServer,
+	waitForTitle,
+	waitUntil,
+	watchPageErrors,
+} from './voice-os-harness.js';
+
+setDefaultTimeout(20_000);
+registerHarness();
+
+const commandsOf = (type: SetupCommand['type']): SetupCommand[] =>
+	h.server.crew.calls.filter((call) => call.command.type === type).map((call) => call.command);
+
+const showSection = async (page: Page, id: string, title: string) => {
+	await waitForTitle(page, 'Settings');
+	await bigCard(page).locator(`[data-ref="${id}"]`).getByRole('button', { name: 'Open' }).click();
+	const card = sideCard(page, title);
+
+	await card.waitFor();
+
+	return card;
+};
+
+const openSection = async (id: string, title: string) => {
+	const { context, page } = await openQuiet('/chat/settings');
+
+	return { context, page, card: await showSection(page, id, title) };
+};
+
+const fakeMac = () => {
+	const { local } = h.server.crew.machines;
+
+	if (!local) {
+		throw new Error('no local machine in the fake crew');
+	}
+
+	return local;
+};
+
+describe('Machines', () => {
+	useFreshServer('test');
+
+	it('one added by its address; one out of reach removed after its confirm', async () => {
+		const { context, page, card } = await openSection('machines', 'Machines');
+
+		await card.getByRole('button', { name: 'Add a machine' }).click();
+		await card.getByLabel('SSH address').fill('dev@lab-mini');
+		await card.getByLabel('Name').fill('Lab');
+		await card.getByRole('button', { name: 'Connect' }).click();
+		await waitUntil(() => commandsOf('machines_add').length === 1);
+		expect(commandsOf('machines_add')).toEqual([
+			{ type: 'machines_add', host: 'dev@lab-mini', name: 'Lab' },
+		]);
+
+		await card.getByRole('button', { name: 'Remove build-box' }).click();
+		const confirm = page.getByRole('dialog', { name: 'Remove build-box?' });
+
+		await confirm.getByText('Nothing on the machine is deleted').waitFor();
+		expect(commandsOf('machines_rm')).toEqual([]);
+		await confirm.getByRole('button', { name: 'Remove machine' }).click();
+		await waitUntil(() => commandsOf('machines_rm').length === 1);
+		expect(commandsOf('machines_rm')).toEqual([{ type: 'machines_rm', id: 'vm2', confirm: true }]);
+		expect(h.server.crew.calls.find((call) => call.command.type === 'machines_rm')?.machine).toBe(
+			'local',
+		);
+		await context.close();
+	});
+});
+
+describe('Updates and backups', () => {
+	useFreshServer('test');
+
+	it("a new release → Update → Restart crew's server", async () => {
+		const { context, card } = await openSection('updates', 'Updates');
+
+		await card.getByText('crew 4.2.0 is out').waitFor();
+		await card.getByRole('button', { name: 'Update', exact: true }).click();
+		await card.getByText('crew 4.2.0 is installed').waitFor();
+		await card.getByRole('button', { name: "Restart crew's server" }).click();
+		await waitUntil(() => commandsOf('server_restart').length === 1);
+		expect(commandsOf('update')).toEqual([{ type: 'update' }]);
+		await context.close();
+	});
+
+	it('one taken now; a restore said whole before it runs', async () => {
+		const { context, page, card } = await openSection('backups', 'Backups');
+		const rows = card.locator('[data-backup]');
+
+		await rows.first().waitFor();
+		expect(await rows.count()).toBe(2);
+		await card.getByRole('button', { name: 'Back up now' }).click();
+		await rows.nth(2).waitFor();
+
+		await card
+			.locator('[data-backup="20261201-093000-7.0.6"]')
+			.getByRole('button', { name: 'Restore…' })
+			.click();
+		const confirm = page.getByRole('dialog', { name: 'Restore 20261201-093000-7.0.6?' });
+
+		await confirm.getByText('workstreams made since, removed: store-front/latency').waitFor();
+		expect(await confirm.innerText()).toContain('then reconnects on the old version');
+		expect(commandsOf('restore')).toEqual([]);
+		await confirm.getByRole('button', { name: 'Restore', exact: true }).click();
+		await card.getByText("crew's server is stopping now").waitFor();
+		expect(commandsOf('restore')).toEqual([
+			{ type: 'restore', backup: '20261201-093000-7.0.6', confirm: true },
+		]);
+		await context.close();
+	});
+
+	it('on a phone’s own key: neither a restore nor an uninstall is offered', async () => {
+		const context = await h.browser.newContext({ viewport: { width: 390, height: 844 } });
+
+		context.setDefaultTimeout(8000);
+		const page = await context.newPage();
+
+		watchPageErrors(page);
+		await page.goto(h.server.url(`/phone/${PAGE_PHONE_KEY}`));
+		await page.goto(h.server.url('/chat/settings'));
+		await waitForTitle(page, 'Settings');
+		await bigCard(page).locator('[data-ref="backups"] .os-row-press').click();
+		await page.getByText('Restoring one is done from the Mac').waitFor();
+		expect(await page.getByRole('button', { name: 'Restore…' }).count()).toBe(0);
+		await page.getByRole('button', { name: 'Close Backups' }).last().click();
+		await bigCard(page).locator('[data-ref="uninstall"] .os-row-press').click();
+		await page.getByText('Uninstalling is done from the Mac').waitFor();
+		expect(await page.getByRole('button', { name: /Uninstall crew…/ }).count()).toBe(0);
+		await context.close();
+	});
+});
+
+describe('Addresses, disk and uninstall', () => {
+	useFreshServer('test');
+
+	it('only what changed is set; Trust says what the other device opens', async () => {
+		const { context, page, card } = await openSection('network', 'Addresses and proxy');
+		const ip = card.getByRole('textbox', { name: 'Server IP' });
+
+		await page.waitForFunction(
+			() =>
+				(document.querySelector('.os-side input') as HTMLInputElement | null)?.value ===
+				'192.168.1.20',
+		);
+		// A port at its default reads empty, the placeholder says which.
+		const https = card.getByRole('textbox', { name: 'HTTPS port' });
+
+		expect(await https.inputValue()).toBe('');
+		expect(await https.getAttribute('placeholder')).toBe('443 (default)');
+		await ip.fill('10.0.0.9');
+		await card.getByRole('button', { name: 'Save' }).click();
+		await waitUntil(() => commandsOf('config_set').length === 1);
+		expect(commandsOf('config_set')).toEqual([
+			{ type: 'config_set', key: 'server_ip', value: '10.0.0.9' },
+		]);
+
+		await card.getByRole('button', { name: 'Trust on other devices' }).click();
+		await card.getByText('open http://192.168.1.20/crew-ca.pem').waitFor();
+		await context.close();
+	});
+
+	it('another machine picked → read there', async () => {
+		const { context, card } = await openSection('network', 'Addresses and proxy');
+
+		await card.getByRole('combobox', { name: 'Machine' }).selectOption('vm1');
+		await waitUntil(() =>
+			h.server.crew.calls.some(
+				(call) => call.machine === 'vm1' && call.command.type === 'config_show',
+			),
+		);
+		await context.close();
+	});
+
+	// crew clean lists one prune row per repo whether or not git has anything to prune, so those rows
+	// never make Left behind say there is something to clear.
+	it('Left behind counts and lists what goes, never git’s prune rows', async () => {
+		fakeMac().cleanDryRun = [
+			{ kind: 'prune', path: '/Users/dev/.crew/projects/store-api', removed: false },
+			{ kind: 'check', path: '/Users/dev/.crew/checks/store-api.json', removed: false },
+		];
+		const { context, page, card } = await openSection('disk', 'Disk');
+
+		await card.getByText('1 thing', { exact: true }).waitFor();
+		await card.getByRole('button', { name: 'Clean up…' }).click();
+		const confirm = page.getByRole('dialog', { name: "Clean up what's left behind?" });
+
+		await confirm.locator('ul.cost li').first().waitFor();
+		expect(await confirm.locator('ul.cost li').allInnerTexts()).toEqual([
+			'an old check: /Users/dev/.crew/checks/store-api.json',
+		]);
+		expect(commandsOf('clean')).toEqual([]);
+		await context.close();
+	});
+
+	it('only prune rows → nothing to clear, Clean up is off', async () => {
+		fakeMac().cleanDryRun = [
+			{ kind: 'prune', path: '/Users/dev/code/store-front', removed: false },
+		];
+		const { context, card } = await openSection('disk', 'Disk');
+
+		await card.getByText('Nothing', { exact: true }).waitFor();
+		expect(await card.getByRole('button', { name: 'Clean up…' }).isDisabled()).toBe(true);
+		await context.close();
+	});
+
+	it('the trash emptied only after its confirm', async () => {
+		const { context, page, card } = await openSection('disk', 'Disk');
+
+		await card.getByRole('button', { name: 'Empty now…' }).click();
+		const confirm = page.getByRole('dialog', { name: 'Empty the trash?' });
+
+		await confirm.waitFor();
+		expect(commandsOf('trash_empty')).toEqual([]);
+		await confirm.getByRole('button', { name: 'Empty the trash' }).click();
+		await waitUntil(() => commandsOf('trash_empty').length === 1);
+		await context.close();
+	});
+
+	it('uninstall needs the word typed', async () => {
+		const { context, page, card } = await openSection('uninstall', 'Uninstall crew');
+
+		await card.getByRole('button', { name: 'Uninstall and delete everything…' }).click();
+		const confirm = page.getByRole('dialog', { name: 'Uninstall crew and delete ~/.crew?' });
+		const go = confirm.getByRole('button', { name: 'Uninstall and delete' });
+
+		expect(await go.isDisabled()).toBe(true);
+		await confirm.getByLabel('Type uninstall to confirm').fill('uninstall');
+		await go.click();
+		await card.getByText('crew is uninstalled').waitFor();
+		expect(commandsOf('uninstall')).toEqual([{ type: 'uninstall', mode: 'purge', confirm: true }]);
+		await context.close();
+	});
+});

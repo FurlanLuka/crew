@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { resolvePaths } from '../config.js';
 import { CrewAdapter, spawnRunner } from '../crew/adapter.js';
 import { configureLog, createLogger } from '../log.js';
-import { resolveClaudeBin, isCompiled } from '../sessions/claude-bin.js';
+import { findClaude } from '../sessions/claude-bin.js';
 import { loadTranscript, restoreHistory } from '../sessions/history.js';
 import { startSecretSweep, writeSecretSafely } from '../sessions/secrets.js';
 import { SessionManager } from '../sessions/manager.js';
@@ -76,11 +76,6 @@ const serve = async (): Promise<void> => {
 
 	const log = createLogger('remote');
 	const crew = new CrewAdapter();
-	const claudeBin = resolveClaudeBin({
-		override: process.env.VOICEOS_CLAUDE_BIN,
-		compiled: isCompiled(),
-		which: (command) => Bun.which(command),
-	});
 	const startedAt = new Date().toISOString();
 
 	const writeDaemonFile = (isBusy: boolean): void => {
@@ -126,7 +121,7 @@ const serve = async (): Promise<void> => {
 				attachmentsDir: remote.attachmentsDir,
 				secretsDir: remote.secretsDir,
 				onSecret: sendSecret,
-				claudeBin: claudeBin ?? undefined,
+				findClaude: () => findClaude(paths.home),
 				fetchOrientation: (ref) =>
 					ref === SETUP_REF ? Promise.resolve(SETUP_ORIENTATION) : crew.fetchOrientation(ref),
 				runCrew: spawnRunner,

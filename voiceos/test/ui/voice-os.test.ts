@@ -32,44 +32,36 @@ registerHarness();
 describe('the tab', () => {
 	useFreshServer();
 
-	it('Home offers Chat and Set up; Chat opens, its wordmark goes Home', async () => {
-		const { context, page } = await open('/');
-		const choices = page.locator('.launch-choice b');
+	it('a fresh tab opens on Crew, whatever needs you; reads only the chat API and its own socket', async () => {
+		const { context, page, sockets } = await open('/');
 
-		await choices.first().waitFor({ timeout: 5000 });
-		expect(await choices.allInnerTexts()).toEqual(['Chat', 'Set up']);
-
-		await page.locator('.launch-choice', { hasText: 'Chat' }).click();
-		await page.waitForURL((url) => url.pathname.startsWith('/chat'));
-		await bigCard(page).locator('h2').waitFor({ timeout: 5000 });
-
-		await page.getByRole('button', { name: 'crew Chat' }).click();
-		await page.waitForURL((url) => url.pathname === '/');
-		await choices.first().waitFor({ timeout: 5000 });
+		await waitForTitle(page, 'Crew');
+		await waitUntil(() => page.url().endsWith('/chat/session/setup'));
+		// Things need the developer, and still none of them opens on its own.
+		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(1);
+		expect(await page.locator('.os-pane').count()).toBe(1);
+		// Crew is the big card, so nothing is on the rail.
+		expect(await page.getByRole('navigation', { name: 'Recently open' }).count()).toBe(0);
+		expect(sockets.every((url) => url.includes('/ws/os/'))).toBe(true);
+		expect(sockets.length).toBeGreaterThan(0);
 		await context.close();
 	});
 
-	it('a fresh tab at /os opens on Sessions, never a session picked for you; reads only the chat API and its own socket', async () => {
-		// Signed in by its cookie, never through /login: that lands on Home, whose Chat half opens a
-		// WebSocket of its own.
-		const context = await h.browser.newContext({ viewport: { width: 1440, height: 900 } });
+	it('the wordmark opens Crew, from the rail’s entry as well; both show it once', async () => {
+		const { context, page } = await open(`/chat/session/${FRONT}`);
 
-		await context.addCookies([{ name: COOKIE_NAME, value: PAGE_TOKEN, url: h.server.url('/') }]);
-		const page = await context.newPage();
-		const sockets: string[] = [];
+		await waitForTitle(page, FRONT);
+		await page.getByRole('button', { name: 'Go back to Crew' }).click();
+		await waitForTitle(page, 'Crew');
+		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual([FRONT]);
 
-		watchPageErrors(page);
-		page.on('websocket', (socket) => sockets.push(socket.url()));
-		await page.goto(h.server.url('/chat'));
-		await waitForTitle(page, 'Sessions');
-		await waitUntil(() => page.url().endsWith('/chat/sessions'));
-		// Things need the developer, and still nothing opens on its own.
-		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(1);
-		expect(await page.locator(`.os-pane[data-tool="${TOOL.session}"]`).count()).toBe(0);
-		expect(await page.locator('.os-pane').count()).toBe(1);
-		// The only socket is the tab's: never the page's own.
-		expect(sockets.every((url) => url.includes('/ws/os/'))).toBe(true);
-		expect(sockets.length).toBeGreaterThan(0);
+		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
+		await waitForTitle(page, FRONT);
+		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual(['Crew']);
+
+		await page.getByRole('button', { name: 'crew Chat' }).click();
+		await waitForTitle(page, 'Crew');
+		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual([FRONT]);
 		await context.close();
 	});
 
@@ -77,7 +69,7 @@ describe('the tab', () => {
 		const { context, page } = await open(`/chat/session/${API}`);
 
 		await waitForTitle(page, API);
-		await page.locator('.os-top .os-lists').getByRole('button', { name: 'All tasks' }).click();
+		await page.locator('.os-lists').getByRole('button', { name: 'All tasks' }).click();
 		await waitForTitle(page, 'All tasks');
 		await waitUntil(() => page.url().endsWith('/chat/tasks'));
 
@@ -103,11 +95,11 @@ describe('the tab', () => {
 describe('the big card', () => {
 	useFreshServer();
 
-	it('nothing parked → no rail: the big card spans the width, the lists sit in the top bar; the first parked entry brings the rail and its lists back', async () => {
-		const { context, page } = await open(`/chat/session/${FRONT}`);
+	it('Crew alone → no rail: the big card spans the width, the lists sit in the top bar; another card brings the rail, Crew first, and its lists', async () => {
+		const { context, page } = await open('/chat/session/setup');
 		const rail = page.getByRole('navigation', { name: 'Recently open' });
 
-		await waitForTitle(page, FRONT);
+		await waitForTitle(page, 'Crew');
 		expect(await rail.count()).toBe(0);
 		expect(await page.locator('.os-top .os-lists .os-pane-btn').allInnerTexts()).toEqual([
 			'Sessions',
@@ -122,6 +114,7 @@ describe('the big card', () => {
 		await page.locator('.os-top .os-lists').getByRole('button', { name: 'Sessions' }).click();
 		await waitForTitle(page, 'Sessions');
 		await rail.waitFor({ timeout: 5000 });
+		expect(await rail.locator('.os-entry-title').allInnerTexts()).toEqual(['Crew']);
 		expect(await page.locator('.os-top .os-lists').count()).toBe(0);
 		expect(await rail.locator('.os-rail-lists .os-pane-btn').allInnerTexts()).toEqual([
 			'Sessions',
@@ -160,7 +153,11 @@ describe('the big card', () => {
 			.getByRole('button', { name: 'Open' })
 			.click();
 		await waitForTitle(page, API);
-		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual(['Sessions', FRONT]);
+		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual([
+			'Crew',
+			'Sessions',
+			FRONT,
+		]);
 
 		await page.getByRole('button', { name: /Back/ }).click();
 		await waitForTitle(page, 'Sessions');
@@ -187,27 +184,6 @@ describe('the big card', () => {
 		await page.goto(h.server.url(`/chat/session/${API}`));
 		await waitForTitle(page, API);
 		await waitUntil(() => page.url().endsWith(`/chat/session/${API}`));
-		await context.close();
-	});
-
-	it('the tab opened again at another session, without a reload → that session, by its ref', async () => {
-		const { context, page } = await open(`/chat/session/${FRONT}`);
-
-		await waitForTitle(page, FRONT);
-		await page.getByRole('button', { name: 'crew Chat' }).click();
-		await page.waitForURL((url) => url.pathname === '/');
-		// The page's own router, as a link inside the page moves it: the workspace is the one made for
-		// store-front, whose address root would open store-front.
-		await page.evaluate((path) => {
-			history.pushState(null, '', path);
-			window.dispatchEvent(new PopStateEvent('popstate'));
-		}, `/chat/session/${API}`);
-		await waitForTitle(page, API);
-		expect(
-			h.os.received.some(
-				(message) => message.type === 'run_action' && message.actionId === 'open_session',
-			),
-		).toBe(true);
 		await context.close();
 	});
 

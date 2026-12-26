@@ -2,9 +2,9 @@
 // install…), what it offers, its lines, and which log a line opens.
 import type { SetupCommand } from '../../crew/commands.js';
 import { countOf } from '../count.js';
-import type { RunnerRow } from '../home/first-run.js';
 import { describeIssue } from './derive.js';
 import { readStepState } from './progress.js';
+import type { RunnerRow } from './runner-rows.js';
 import type { CrewIssue, CrewSetupStatus, CrewWorktree } from './types.js';
 import type { ServerLine } from './worktree.js';
 

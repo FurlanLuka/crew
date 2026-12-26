@@ -1,0 +1,74 @@
+// Asking the Crew session for something from another card: a sentence to finish goes into its box,
+// a whole request is sent. Either way its card opens, so what comes back is on screen.
+import { LOCAL_MACHINE, SETUP_REF } from '../../../shared/machine-ref.js';
+import { sendRequest } from '../adapt.js';
+import { fillBox, hasBox, keepWords } from '../composer.js';
+import { useOsActions, usePane } from '../os-context.js';
+
+// The action that opens the Crew session, on every card that asks it for something.
+export const OPEN_CREW = 'crew';
+
+// "on Build box", so words about another machine never land on this one.
+export const describeWhere = (machine: string, title: string): string =>
+	machine === LOCAL_MACHINE ? '' : ` on ${title}`;
+
+interface FixRequestParams {
+	ref: string;
+	machine: string;
+	machineTitle: string;
+	// What is wrong, as the card says it.
+	headline: string;
+}
+
+export const describeFixRequest = ({
+	ref,
+	machine,
+	machineTitle,
+	headline,
+}: FixRequestParams): string =>
+	`In ${ref}${describeWhere(machine, machineTitle)}: ${headline.replace(/[.\s]+$/, '')}. Fix it.`;
+
+// A repo's failed check, from its card.
+export const describeRepoFix = ({
+	ref,
+	machine,
+	machineTitle,
+	headline,
+}: FixRequestParams): string =>
+	`Fix ${ref}${describeWhere(machine, machineTitle)}, its check failed: ${headline.replace(/[.\s]+$/, '')}.`;
+
+export interface AskCrew {
+	// Left in the box, to finish and send.
+	fill: (words: string) => void;
+	send: (words: string) => Promise<void>;
+}
+
+export const useAskCrew = (): AskCrew => {
+	const { act, isSmall } = useOsActions();
+	const { run } = usePane();
+
+	// Its box on screen is its card in play: opening it again would close the card beside.
+	const open = () => {
+		if (!hasBox(SETUP_REF)) {
+			run(OPEN_CREW);
+		}
+	};
+
+	return {
+		fill: (words) => {
+			// A phone's keyboard would cover the card that just opened.
+			fillBox(SETUP_REF, words, !isSmall);
+			open();
+		},
+		send: async (words) => {
+			const result = await act(sendRequest(SETUP_REF, words));
+
+			// Refused (it waits on an answer first): the words are kept, not lost.
+			if (!result.ok) {
+				keepWords(SETUP_REF, words);
+			}
+
+			open();
+		},
+	};
+};

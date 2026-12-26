@@ -87,6 +87,8 @@ export const osConfigSchema = z.object({
 	canSimulate: z.literal(true).optional(),
 	// Signed in with a phone's own key: it cannot make codes or remove phones.
 	isPhone: z.boolean(),
+	// The first run is over on this Mac (a phone never sees it): false shows it.
+	isOnboarded: z.boolean(),
 	// The build answering: a page opened on another one is out of date.
 	version: z.string(),
 });
@@ -115,10 +117,31 @@ export const turnLogBodySchema = z
 
 export type ApiTurnLog = z.infer<typeof turnLogBodySchema>;
 
+// The page's own line for crew's log (web/client-log.ts). Capped rather than refused: a long message is
+// still worth its first words.
+export const pageLogBodySchema = z
+	.object({
+		level: z.enum(['debug', 'info', 'warn', 'error']),
+		cat: z.string().transform((value) => value.slice(0, 40)),
+		msg: z.string().transform((value) => value.slice(0, 300)),
+		fields: z.record(z.string(), z.unknown()).optional(),
+	})
+	.strict();
+
+export type ApiPageLog = z.infer<typeof pageLogBodySchema>;
+
+// Whether sessions can run here. isSignedIn null: Claude Code did not say.
+export const claudeStatusSchema = z.object({
+	isInstalled: z.boolean(),
+	isSignedIn: z.boolean().nullable(),
+});
+
+export type ApiClaudeStatus = z.infer<typeof claudeStatusSchema>;
+
 export const SESSION_STATUSES = ['stopped', 'starting', 'idle', 'running', 'blocked'] as const;
 
-// main: a workstream's main session; task: one of its tasks; chat: a plain session; setup: a
-// machine's Set up chat.
+// main: a workstream's main session; task: one of its tasks; chat: a plain session; setup: the
+// Crew session, always there.
 export const SESSION_KINDS = ['main', 'task', 'chat', 'setup'] as const;
 
 const attachmentSchema = z.object({

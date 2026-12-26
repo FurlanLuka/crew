@@ -1,0 +1,107 @@
+// The Workstreams and Repos pages' rows, pure: what every machine answered, merged. A ref carries its
+// machine, so the same name on two machines is two rows.
+import { LOCAL_MACHINE, refOn } from '../../shared/machine-ref.js';
+import { describeRefusal, isOk } from './api.js';
+import { describeServer, readCheckFailure } from './derive.js';
+import type { MachineRead } from './use-crew-everywhere.js';
+import type { CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
+import {
+	describeRepos,
+	listProjectWorkstreams,
+	readWorkstreamName,
+	readWorkstreamState,
+	type WorkstreamState,
+} from './workstreams.js';
+
+export interface CrewMachine {
+	// LOCAL_MACHINE for this Mac.
+	id: string;
+	title: string;
+	isOffline: boolean;
+}
+
+export interface CrewRow {
+	// The ref with its machine: vm1:store-front/main, vm1:signals.
+	id: string;
+	title: string;
+	sub: string;
+	state?: WorkstreamState;
+}
+
+export interface CrewRowGroup {
+	head: string;
+	rows: CrewRow[];
+}
+
+const titleOf = (machines: CrewMachine[], id: string): string =>
+	machines.find((machine) => machine.id === id)?.title ?? id;
+
+// By project, whichever machine a workstream is on; another machine is named on its row.
+export const groupWorkstreams = (
+	reads: MachineRead<CrewWorkstream[]>[],
+	machines: CrewMachine[],
+): CrewRowGroup[] => {
+	const groups = new Map<string, CrewRow[]>();
+
+	for (const { machine, data } of reads) {
+		for (const row of listProjectWorkstreams(data ?? [])) {
+			const rows = groups.get(row.project) ?? [];
+
+			rows.push({
+				id: refOn(machine, row.ref),
+				title: readWorkstreamName(row),
+				sub: [describeRepos(row), machine === LOCAL_MACHINE ? '' : titleOf(machines, machine)]
+					.filter(Boolean)
+					.join(' · '),
+				state: readWorkstreamState(row),
+			});
+			groups.set(row.project, rows);
+		}
+	}
+
+	return [...groups].map(([head, rows]) => ({ head, rows }));
+};
+
+interface GroupReposParams {
+	repos: MachineRead<CrewProject[]>[];
+	// Kept checks are listed among these: a repo whose check failed.
+	worktrees: MachineRead<CrewWorktree[]>[];
+	machines: CrewMachine[];
+}
+
+const describeRepoServers = (project: CrewProject): string =>
+	(project.dev_servers ?? []).map(describeServer).join(', ') || 'no dev servers recorded';
+
+export const groupRepos = ({ repos, worktrees, machines }: GroupReposParams): CrewRowGroup[] =>
+	repos
+		.map(({ machine, data }): CrewRowGroup => {
+			const kept = worktrees.find((read) => read.machine === machine)?.data ?? [];
+
+			return {
+				head: titleOf(machines, machine),
+				rows: (data ?? []).map((project) => ({
+					id: refOn(machine, project.name),
+					title: project.name,
+					sub: describeRepoServers(project),
+					...(readCheckFailure(project.name, kept)
+						? { state: { kind: 'failed' as const, text: 'Check failed' } }
+						: {}),
+				})),
+			};
+		})
+		.filter((group) => group.rows.length > 0);
+
+// Why a machine has no rows here: out of reach, or crew's own refusal there.
+export const listUnread = (reads: MachineRead<unknown>[], machines: CrewMachine[]): string[] =>
+	machines.flatMap((machine) => {
+		if (machine.isOffline) {
+			return [`${machine.title} is offline`];
+		}
+
+		const reply = reads.find((read) => read.machine === machine.id)?.reply;
+
+		return reply && !isOk(reply) ? [`${machine.title}: ${describeRefusal(reply)}`] : [];
+	});
+
+export const countFailed = (groups: CrewRowGroup[]): number =>
+	groups.flatMap((group) => group.rows).filter((row) => row.state?.kind === 'failed').length;

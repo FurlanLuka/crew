@@ -24,7 +24,7 @@ interface AgentsParams {
 // Oldest first, as a session's own agents are listed.
 export const listRunningAgents = ({ sessions, machines }: AgentsParams): AgentRow[] =>
 	sessions
-		.filter((session) => session.kind !== 'setup' && !isOffline(machines, session.machine))
+		.filter((session) => !isOffline(machines, session.machine))
 		.flatMap((session) =>
 			session.subagents.map(
 				(agent): AgentRow => ({

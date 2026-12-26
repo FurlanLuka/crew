@@ -3,6 +3,7 @@ import type { Effect } from '../state/reducer.js';
 import type { Observation, SdkMode, Session, State } from '../shared/protocol.js';
 import { runSessionAskFork } from './session-ask-fork.js';
 import { readSecret, removeSessionSecrets, type SecretCopy } from './secrets.js';
+import { createCrewGuard } from './crew-guard.js';
 import { SessionAskBridge, storeSessionFiles } from './session-ask-tools.js';
 import { createLogger } from '../log.js';
 import { PermissionBridge } from './permissions.js';
@@ -52,7 +53,8 @@ export interface SessionManagerOptions {
 	shouldKeepApiKey?: boolean;
 	model?: string;
 	maxBudgetUsd?: number;
-	claudeBin?: string;
+	// Asked at each start: Claude Code may be installed while crew runs.
+	findClaude?: () => string | null | undefined;
 	runQuery?: WorkerOptions['runQuery'];
 	mediaDir?: string;
 	// Files the developer attached, by id (sessions/attachments.ts); the paths go to Claude.
@@ -88,7 +90,7 @@ export const describeMissingFolder = ({
 }: DescribeMissingFolderParams): string =>
 	isRepoless
 		? `Its folder is missing (${cwd}).`
-		: `Its checkout is missing (${cwd}). Run crew setup ${baseRef(ref)} or verify it in Set up.`;
+		: `Its checkout is missing (${cwd}). Run crew setup ${baseRef(ref)} or verify it on its page (Workstreams).`;
 
 export class SessionManager {
 	// Owns processes, never state: every change it observes goes back through emit.
@@ -465,6 +467,7 @@ export class SessionManager {
 			return;
 		}
 
+		let claudeVersion: string | null = null;
 		const worker = new Worker({
 			ref,
 			cwd,
@@ -514,19 +517,21 @@ export class SessionManager {
 						}),
 					}
 				: {}),
-			permissionMode: this.modes.get(ref) ?? 'auto',
-			claudeBin: this.options.claudeBin,
-			// The setup session lives in Set up's chat, out of the other sessions' reach.
+			// The Crew session runs crew itself: anything destructive waits on the developer.
 			...(session.isPinned
-				? {}
-				: {
-						peerServer: () =>
-							this.peers.serverFor(
-								ref,
-								{ cwd, dirs: session.dirs },
-								task ? { ref, runCrew: this.crew } : undefined,
-							),
-					}),
+				? { hooks: createCrewGuard({ ref, readClaudeVersion: () => claudeVersion }) }
+				: {}),
+			onClaudeVersion: (version) => {
+				claudeVersion = version;
+			},
+			permissionMode: this.modes.get(ref) ?? 'auto',
+			claudeBin: this.options.findClaude?.() ?? undefined,
+			peerServer: () =>
+				this.peers.serverFor(
+					ref,
+					{ cwd, dirs: session.dirs },
+					task ? { ref, runCrew: this.crew } : undefined,
+				),
 		});
 
 		this.workers.set(ref, worker);

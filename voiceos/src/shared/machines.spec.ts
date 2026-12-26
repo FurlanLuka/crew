@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { Machine, State } from './protocol.js';
 import { createInitialState, createSession } from '../state/reducer.js';
-import {
-	diffMachines,
-	isKnownMachineRef,
-	isReachable,
-	isValidHost,
-	listWaitingRefs,
-} from './machines.js';
+import { diffMachines, isKnownMachineRef, isReachable, isValidHost } from './machines.js';
 
 const machine = (id: string, patch: Partial<Machine> = {}): Machine => ({
 	id,
@@ -93,47 +87,5 @@ describe('isReachable', () => {
 
 	it('a machine that is gone → not reachable', () => {
 		expect(isReachable(withSessions([]), 'vm9:store/main')).toBe(false);
-	});
-});
-
-describe('listWaitingRefs', () => {
-	const base = withSessions(['store/main', 'store/wrk1', 'vm1:store/main'], {
-		machines: { vm1: machine('vm1') },
-	});
-	const state: State = {
-		...base,
-		asks: [
-			{ id: 'a', ref: 'vm1:store/main', at: 1, kind: 'plan', input: {}, plan: 'p' },
-			{ id: 'b', ref: 'vm1:store/main', at: 1, kind: 'plan', input: {}, plan: 'q' },
-		],
-		sessions: {
-			...base.sessions,
-			'store/wrk1': { ...base.sessions['store/wrk1']!, needsUser: { text: 'which one?', at: 1 } },
-		},
-	};
-
-	it('asks and a "needs you" line, each session once, in session order', () => {
-		expect(listWaitingRefs(state)).toEqual(['store/wrk1', 'vm1:store/main']);
-	});
-
-	it("a setup session's ask or question → not waiting on voice: Set up's chat shows it", () => {
-		const withSetup = withSessions(['setup', 'store/main', 'vm1:setup'], {
-			machines: { vm1: machine('vm1') },
-		});
-		const asking: State = {
-			...withSetup,
-			asks: [{ id: 's', ref: 'setup', at: 1, kind: 'plan', input: {}, plan: 'p' }],
-			sessions: {
-				...withSetup.sessions,
-				'vm1:setup': { ...withSetup.sessions['vm1:setup']!, needsUser: { text: 'which?', at: 1 } },
-			},
-		};
-
-		expect(listWaitingRefs(asking)).toEqual([]);
-	});
-
-	it('one machine → only its sessions', () => {
-		expect(listWaitingRefs(state, 'vm1')).toEqual(['vm1:store/main']);
-		expect(listWaitingRefs(state, 'local')).toEqual(['store/wrk1']);
 	});
 });

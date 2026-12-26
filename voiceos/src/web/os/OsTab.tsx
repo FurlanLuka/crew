@@ -2,7 +2,7 @@
 // big card (its main pane) and the card beside it (its side pane); parked groups are the rail's text entries
 // on the left. Back goes to the newest of them; ⌘Z and a toast's Undo undo. A click and words said
 // take the same path: crew's server picks the tool (src/os), and the browser runs it against the chat
-// API (client.ts), never the page's State or WebSocket. The voice keys are optional: without them there
+// API (client.ts). The voice keys are optional: without them there
 // is no talking to it, and everything else works.
 import { useDictation, useSessionClient, useWorkspace } from './workspace/use-workspace.js';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,6 +11,7 @@ import { countOf } from '../count.js';
 import { canDictate, canTalk } from '../../shared/voice-keys.js';
 import { GearIcon } from '../components/GearIcon.js';
 import { isPhonePath, shouldShowInstall } from '../phone.js';
+import { FirstRun } from '../first-run/FirstRun.js';
 import { useIsSmall } from '../small-screen.js';
 import { usePhoneHistory } from '../use-phone-history.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
@@ -18,10 +19,10 @@ import { type ActResult, createOsClient, type OsClient } from './client.js';
 import { backTarget, followCentre } from './back-stack.js';
 import { ConnectionLine } from './ConnectionLine.js';
 import { addressRootRef, OsWorkspace } from './OsWorkspace.js';
-import { HistoryRail, hasRailEntries, ListButtons } from './HistoryRail.js';
+import { HistoryRail, hasRailEntries, isCrewGroup, ListButtons } from './HistoryRail.js';
 import { LoadingCard } from './LoadingCard.js';
 import { MachineNoticeLine } from './MachineNoticeLine.js';
-import { type Screen, screenPath } from './nav.js';
+import { CREW_SCREEN, type Screen, screenPath } from './nav.js';
 import { listRunningAgents } from './agents.js';
 import { listNeeds } from './needs.js';
 import {
@@ -62,12 +63,11 @@ const sharedClient = (): OsClient => {
 };
 
 interface OsTabProps {
-	// The screen the address names; null opens on Sessions.
+	// The screen the address names; null opens on Crew.
 	screen: Screen | null;
-	onHome: () => void;
 }
 
-export const OsTab = ({ screen, onHome }: OsTabProps) => {
+export const OsTab = ({ screen }: OsTabProps) => {
 	const client = sharedClient();
 	const [isInstallShown, setIsInstallShown] = useState(() =>
 		shouldShowInstall({
@@ -89,7 +89,7 @@ export const OsTab = ({ screen, onHome }: OsTabProps) => {
 
 	return (
 		<OsClientContext.Provider value={client}>
-			<OsShell initial={screen} onHome={onHome} />
+			<OsShell initial={screen} />
 		</OsClientContext.Provider>
 	);
 };
@@ -117,17 +117,17 @@ const isTyping = (target: EventTarget | null): boolean =>
 	target instanceof HTMLElement &&
 	(target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable);
 
-const Brand = ({ onHome }: { onHome: () => void }) => (
-	<button type="button" className="os-brand" title="Home" onClick={onHome}>
+const WORDMARK = (
+	<>
 		crew <span>Chat</span>
-	</button>
+	</>
 );
 
-// Before the tab is ready it still has its way Home: an installed app has no back button.
-const BareShell = ({ onHome, children }: { onHome: () => void; children: ReactNode }) => (
+// Before the tab is ready: its bar alone, with nothing to press yet.
+const BareShell = ({ children }: { children: ReactNode }) => (
 	<div className={`os ${useIsSmall() ? 'os-phone' : ''}`}>
 		<header className="os-top">
-			<Brand onHome={onHome} />
+			<span className="os-brand">{WORDMARK}</span>
 		</header>
 		{children}
 	</div>
@@ -135,19 +135,16 @@ const BareShell = ({ onHome, children }: { onHome: () => void; children: ReactNo
 
 interface OsShellProps {
 	initial: Screen | null;
-	onHome: () => void;
 }
 
-// Where a fresh tab at a bare /os opens, and where closing the last card lands: the sessions in play,
-// never one picked for the developer.
-const SESSIONS: Screen = { kind: 'list', list: 'sessions' };
-
-const OsShell = ({ initial, onHome }: OsShellProps) => {
+const OsShell = ({ initial }: OsShellProps) => {
 	const client = useOsClient();
 	const status = useStreamStatus();
 	const overview = useOverviewData();
 	const { state: config, isOutdated, refresh: refreshKeys } = useOsConfig(client);
 	const isSmall = useIsSmall();
+	// Left here, whether or not crew's server could keep it: the first run never holds Chat back.
+	const [isPastFirstRun, setIsPastFirstRun] = useState(false);
 	const read = config.status === 'ready' ? config.config : null;
 
 	// Back after a drop: crew may have restarted on a new build.
@@ -203,7 +200,7 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 
 	if (config.status !== 'ready' || !overview.isLoaded) {
 		return (
-			<BareShell onHome={onHome}>
+			<BareShell>
 				{config.status === 'error' ? (
 					<LoadingCard text={config.message} isError />
 				) : (
@@ -213,13 +210,26 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 		);
 	}
 
-	const start = initial ?? SESSIONS;
+	if (!config.config.isOnboarded && !isPastFirstRun) {
+		return (
+			<OsActionsContext.Provider value={actions}>
+				<FirstRun
+					onDone={() => {
+						setIsPastFirstRun(true);
+						refreshKeys();
+					}}
+				/>
+			</OsActionsContext.Provider>
+		);
+	}
+
+	const start = initial ?? CREW_SCREEN;
 
 	return (
 		<OverviewContext.Provider value={overview}>
 			<OsActionsContext.Provider value={actions}>
 				<OsWorkspace config={config.config} start={start}>
-					<OsLayout start={start} address={initial} onHome={onHome} toasts={toasts} />
+					<OsLayout start={start} address={initial} toasts={toasts} />
 				</OsWorkspace>
 			</OsActionsContext.Provider>
 		</OverviewContext.Provider>
@@ -231,11 +241,10 @@ interface OsLayoutProps {
 	// What the address named when the tab opened: a link or a reload lands on it, even when the
 	// session kept another screen.
 	address: Screen | null;
-	onHome: () => void;
 	toasts: Toast[];
 }
 
-const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
+const OsLayout = ({ start, address, toasts }: OsLayoutProps) => {
 	const { connection, notice, view, voice } = useWorkspace();
 	const workspace = useSessionClient();
 	const overview = useOverview();
@@ -249,8 +258,9 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const agentCount = useMemo(() => listRunningAgents(overview).length, [overview]);
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
 	const [centre, ...parked] = view?.groups ?? [];
-	// No rail until something is parked: the big card takes the width, the lists sit in the top bar.
-	const hasRail = hasRailEntries(parked);
+	// No rail while Crew is alone: the big card takes the width, the lists sit in the top bar.
+	const hasRail = hasRailEntries({ centre, parked, isSmall });
+	const isOnCrew = centre !== undefined && isCrewGroup(centre);
 	const main = centre?.panes[0];
 	const side = centre?.panes[1];
 	const hasStarted = useRef(false);
@@ -258,7 +268,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const blockedVoice = useAutoVoice();
 	const usage = describeUsageShort(useResource({ kind: 'status' })?.data?.usage);
 
-	// A fresh workspace opens where it starts: the address, else Sessions. A kept one opens on the
+	// A fresh workspace opens where it starts: the address, else Crew. A kept one opens on the
 	// address when it names another screen than the one in play.
 	useEffect(() => {
 		if (hasStarted.current || connection !== 'open' || !view) {
@@ -314,6 +324,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 			roots.run(id);
 		}
 	};
+
 	const isShowingAgents = side?.tool === TOOL.agents;
 
 	// The address follows the big card, so a reload or a link lands on it. A phone's link does too: the
@@ -421,7 +432,15 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 		>
 			<header className="os-top">
 				{/* The phone's own back is Back (usePhoneHistory): its bar is the wordmark alone. */}
-				<Brand onHome={onHome} />
+				<button
+					type="button"
+					className="os-brand"
+					title="Open Crew"
+					disabled={isDictating}
+					onClick={() => roots.run(ROOT.crew)}
+				>
+					{WORDMARK}
+				</button>
 				{!hasRail && <ListButtons className="os-top-lists" isDisabled={isCrewDown} />}
 				<span className="os-grow" />
 				{usage && !isSmall && (
@@ -528,7 +547,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 				</div>
 			)}
 			<div className="os-body" data-rail={hasRail ? 'on' : 'off'}>
-				{hasRail && <HistoryRail parked={parked} isOffline={isCrewDown} />}
+				{hasRail && <HistoryRail isOnCrew={isOnCrew} parked={parked} isOffline={isCrewDown} />}
 				{main ? (
 					<PaneView key={main.id} pane={main} isMain side={side ?? null} />
 				) : (

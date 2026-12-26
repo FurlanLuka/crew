@@ -1,9 +1,7 @@
-// What every Set up page shares: the context it runs in, crew's answer after an action, the confirm
-// every removal goes through (with what it costs), and the failure block.
-import { type MouseEvent, type ReactNode, useState } from 'react';
+// What the cards that run crew commands share: crew's answer after an action, the confirm every
+// removal goes through (with what it costs), and the failure block.
+import { type ReactNode, useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
-import type { ClientMessage, State } from '../../shared/protocol.js';
-import type { SetupPage } from '../router.js';
 import {
 	type CrewReply,
 	type UseCrew,
@@ -13,22 +11,6 @@ import {
 	useCrew,
 } from './api.js';
 import { describeCost, formatBytes } from './readers.js';
-
-export interface SetupContext {
-	state: State;
-	// The machine on screen: LOCAL_MACHINE or a machine id. Everything added goes there.
-	machine: string;
-	machineTitle: string;
-	go: (page: SetupPage, options?: { replace?: boolean }) => void;
-	// "Fix with Claude", "Ask Claude": to this machine's setup chat, never interrupting it. ref: the
-	// worktree it is about, shown beside the chat at once.
-	askClaude: (prompt: string, ref?: string) => void;
-	// Words the developer typed for setup: sent at once, then the chat (busy, they wait in its queue).
-	tellClaude: (words: string, ref?: string) => void;
-	send: (message: ClientMessage) => void;
-	// Chat on that worktree's session: activated, then on screen.
-	openChat: (sessionRef: string) => void;
-}
 
 interface ResultLineProps {
 	reply: CrewReply | null;
@@ -50,18 +32,6 @@ export const ResultLine = ({ reply, okText = 'Done.' }: ResultLineProps) => {
 		</p>
 	);
 };
-
-// A list still on its way from crew: said, so an empty answer is never shown before it is read.
-export const LoadingRow = ({ text }: { text: string }) => (
-	<div className="box">
-		<div className="box-row" aria-busy="true">
-			<span className="dot idle" />
-			<span className="sub">
-				<span className="m">{text}</span>
-			</span>
-		</div>
-	</div>
-);
 
 export const describeSize = (bytes: number | undefined): string =>
 	bytes === undefined ? '' : formatBytes(bytes);
@@ -173,7 +143,7 @@ interface FailBlockProps {
 	children: ReactNode;
 }
 
-// Every failure page has the same block: what failed and when, the step it stopped at, the last
+// Every failure has the same block: what failed and when, the step it stopped at, the last
 // lines of the log, one sentence on why, then the ways out.
 export const FailBlock = ({ title, when, steps, log, why, children }: FailBlockProps) => (
 	<div className="fail" role="alert">
@@ -196,41 +166,6 @@ export const FailBlock = ({ title, when, steps, log, why, children }: FailBlockP
 		<div className="row-actions">{children}</div>
 	</div>
 );
-
-interface PageHeadProps {
-	title: string;
-	lead?: ReactNode;
-	// Small icon buttons beside the title (rename, duplicate): about the thing itself.
-	titleActions?: ReactNode;
-	children?: ReactNode;
-}
-
-export const PageHead = ({ title, lead, titleActions, children }: PageHeadProps) => (
-	<div className="head-row">
-		<div className="head-text">
-			{titleActions ? (
-				<div className="title-row">
-					<h1>{title}</h1>
-					{titleActions}
-				</div>
-			) : (
-				<h1>{title}</h1>
-			)}
-			{lead && <p className="lead">{lead}</p>}
-		</div>
-		{children && <div className="row-actions">{children}</div>}
-	</div>
-);
-
-// A row whose whole area opens a page: a click anywhere but on one of its own controls follows it.
-// The row's name stays a real button, so the keyboard reaches the same page.
-export const followRow =
-	(open: () => void) =>
-	(event: MouseEvent): void => {
-		if (!(event.target as Element).closest('button, a, input, select, label, summary')) {
-			open();
-		}
-	};
 
 export const formatAgo = (iso: string | undefined, now = Date.now()): string => {
 	if (!iso) {

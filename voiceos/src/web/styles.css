@@ -1,6 +1,6 @@
-/* crew's page: tokens, base and the controls every half shares. The design reference is
-   design/crew-web.html (its "Design brief" page is the spec). os*.css are Chat, setup.css is Set up,
-   session.css is what both draw a session with, home.css is the opening and Home.
+/* crew's page: tokens, base and the controls every part shares. The design reference is
+   design/crew-web.html (its "Design brief" page is the spec). os*.css are Chat, session.css is what
+   it draws a session with, crew.css the cards that run crew commands, first-run.css the first run.
    One colour, one meaning: no brand hue. Focus, links and your own words are white or near-white;
    amber is "in progress", green ready and listening, blue your turn (needs you), red only for what
    failed, as tinted fills. */
@@ -121,15 +121,6 @@ h1 {
 	color: var(--amber);
 }
 .c-dim {
-	color: var(--label-3);
-}
-.c-ink {
-	color: var(--label);
-}
-.lbl {
-	font: 600 10.5px var(--mono);
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
 	color: var(--label-3);
 }
 
@@ -265,17 +256,6 @@ h1 {
 	flex-wrap: wrap;
 	align-items: center;
 }
-.linkish {
-	background: none;
-	border: 0;
-	padding: 0;
-	color: #fff;
-	font: inherit;
-	font-weight: 600;
-	text-decoration: underline;
-	text-underline-offset: 3px;
-	text-decoration-color: rgba(255, 255, 255, 0.3);
-}
 .x {
 	background: none;
 	border: 0;
@@ -349,18 +329,6 @@ h1 {
 .box-row .sub .m {
 	overflow-wrap: anywhere;
 }
-.box-row.as-link {
-	width: 100%;
-	background: none;
-	border: 0;
-	text-align: left;
-	color: inherit;
-	font: inherit;
-	cursor: pointer;
-}
-.box-row.as-link:hover {
-	background: rgba(255, 255, 255, 0.03);
-}
 .log {
 	margin: 0;
 	background: rgba(0, 0, 0, 0.55);
@@ -421,11 +389,6 @@ h1 {
 	margin-left: auto;
 	color: #fff;
 }
-.menu-sep {
-	height: 1px;
-	background: var(--sep);
-	margin: 4px 6px;
-}
 
 .card {
 	margin: 48px auto;
@@ -444,31 +407,6 @@ h1 {
 	margin: 0;
 	color: var(--label-2);
 	line-height: 1.55;
-}
-
-/* The connection banner: on both halves, under the top bar; it clears itself on reconnect. */
-.conn {
-	position: fixed;
-	z-index: 80;
-	top: calc(58px + env(safe-area-inset-top, 0px));
-	left: 50%;
-	transform: translateX(-50%);
-	display: flex;
-	gap: 10px;
-	align-items: center;
-	padding: 9px 16px;
-	border-radius: 12px;
-	background: #2a2116;
-	box-shadow:
-		inset 0 0 0 1px rgba(240, 160, 44, 0.35),
-		0 14px 40px rgba(0, 0, 0, 0.5);
-	font-size: 13px;
-	color: var(--label-2);
-	max-width: calc(100% - 32px);
-	flex-wrap: wrap;
-}
-.conn b {
-	color: #fff;
 }
 
 /* Claude's replies: rendered Markdown in the system font; code in mono. */

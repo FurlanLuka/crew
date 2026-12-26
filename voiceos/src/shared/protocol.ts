@@ -731,28 +731,8 @@ export interface Stamped {
 	input: Input;
 }
 
-export type ServerMessage =
-	// serverId: this server process. A tab that sees it change is talking to a restarted, possibly
-	// newer server while still running the old page, and reloads.
-	| { type: 'snapshot'; state: State; serverId?: string }
-	| { type: 'input'; stamped: Stamped }
-	| { type: 'error'; message: string };
-
-export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error';
-
-// Handled by the gateway alone, as connection state and logging: never the reducer's.
-export type GatewayClientMessage =
-	// The page's own facts into the server's log (cat ≤ 40, msg ≤ 300 chars, fields ≤ 2 KB as JSON).
-	{
-		type: 'client_log';
-		level: ClientLogLevel;
-		cat: string;
-		msg: string;
-		fields?: Record<string, unknown>;
-	};
-
-// What the page sends over its socket: Home and Set up, with its chat. Everything else goes through the
-// chat API (src/api).
+// What Chat's box asks for, as the reducer's own actions; each goes through the chat API
+// (web/os/tools/dispatch.ts).
 export type PageAction = Extract<
 	Action,
 	{
@@ -773,9 +753,6 @@ export type PageAction = Extract<
 			| 'answer_peer'
 			| 'activate'
 			| 'interrupt'
-			| 'save_debug_note'
-			| 'set_onboarded';
+			| 'save_debug_note';
 	}
 >;
-
-export type ClientMessage = { type: 'action'; action: PageAction } | GatewayClientMessage;

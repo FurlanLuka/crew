@@ -47,6 +47,11 @@ describe('"✓ recorded" lines', () => {
 			'Set for store-front/main: STRIPE_KEY',
 		],
 		['run crew server machines add dev@gpu-box --name=gpu', 'Machine: gpu (dev@gpu-box)'],
+		[
+			'run crew server machines run vm1 -- add workstream store-front/main store-front',
+			'Workstream: store-front/main (store-front), on vm1',
+		],
+		['run crew server machines run vm1 -- ls projects', null],
 		['run crew ls projects --json', null],
 		['run bun test', null],
 	])('%s → %p', (command, line) => expect(describeRecorded(command)).toBe(line));

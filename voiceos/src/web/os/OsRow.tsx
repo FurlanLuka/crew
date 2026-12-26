@@ -9,6 +9,8 @@ interface OsRowProps {
 	// Left out: the row has no state to show.
 	tone?: Tone | undefined;
 	state?: string | undefined;
+	// Something broke (a server, an install): the one row drawn red, no tone of a session's.
+	isFailed?: boolean;
 	isOffline?: boolean;
 	// Its card is the one beside.
 	isOn: boolean;
@@ -25,6 +27,7 @@ export const OsRow = ({
 	sub,
 	tone,
 	state,
+	isFailed = false,
 	isOffline = false,
 	isOn,
 	onPress,
@@ -33,7 +36,7 @@ export const OsRow = ({
 }: OsRowProps) => (
 	<div className={`os-list-row ${isOn ? 'is-on' : ''}`} data-ref={id}>
 		{/* No state, no dot: its room stays, so the titles line up. */}
-		<span className={tone ? `dot ${tone}` : 'os-no-dot'} />
+		<span className={isFailed ? 'dot ask' : tone ? `dot ${tone}` : 'os-no-dot'} />
 		<button
 			type="button"
 			className="os-row-text os-row-press"
@@ -46,7 +49,9 @@ export const OsRow = ({
 				{isOffline && <span className="c-crit"> · offline</span>}
 			</small>
 		</button>
-		<span className={`os-row-state ${tone ? `tone-${tone}` : ''}`}>{state}</span>
+		<span className={`os-row-state ${isFailed ? 'c-crit' : tone ? `tone-${tone}` : ''}`}>
+			{state}
+		</span>
 		{extra && (
 			<button
 				type="button"

@@ -1748,7 +1748,6 @@ const main = async (): Promise<void> => {
 		index,
 		listAllowedOrigins: (port) => listAllowedOrigins({ port, proxyHost: null, proxyPort: null }),
 		// The page's clicks and mic go nowhere: each shot is of a fixed state.
-		onAction: () => undefined,
 		readHealth: () => ({}),
 		// Any phone's link opens: the install guide's shots.
 		findPhone: () => ({ id: 'p1', name: 'Phone', keySha256: '', created: '' }),

@@ -1,7 +1,7 @@
 // The active set: which sessions run (shared/active.ts reads it).
 import { canRun, isActive } from '../shared/active.js';
 import { isKnownMachineRef, isReachable, readMachineTitle } from '../shared/machines.js';
-import { isSetupRef, isTaskRef, machineOf } from '../shared/machine-ref.js';
+import { SETUP_REF, isSetupRef, isTaskRef, machineOf } from '../shared/machine-ref.js';
 import type { Input, State } from '../shared/protocol.js';
 import type { Effect, ReducerResult } from './reducer.js';
 import { settleAsksForSession } from './asks.js';
@@ -19,7 +19,7 @@ export const isActiveInput = (input: Input): input is ActiveInput =>
 const isStartable = (state: State, ref: string): boolean =>
 	state.sessions[ref]?.status === 'stopped' && isReachable(state, ref);
 
-// Starts a session that may run (active, or a setup session) and is present, stopped and
+// Starts a session that may run (active, or the Crew session) and is present, stopped and
 // reachable; anything else waits for that.
 const startIfStopped = (state: State, ref: string): ReducerResult =>
 	canRun(state, ref) && isStartable(state, ref) ? startWorker(state, ref) : withoutEffects(state);
@@ -59,7 +59,7 @@ export const stopWorker = (
 };
 
 // How long an activation of a worktree the server has not listed yet waits for a list that has it:
-// crew made it moments ago (Set up), so the next read has it; a remote's list comes on its own poll.
+// crew made it moments ago, so the next read has it; a remote's list comes on its own poll.
 export const PENDING_ACTIVATION_MS = 60_000;
 
 // A worktree crew has but the server has not listed yet: held, and crew is read again now.
@@ -87,8 +87,12 @@ const activate = (
 ): ReducerResult => {
 	const { ref } = input;
 
-	// A setup session belongs to Set up: it runs for its chat and is never active. A task is never
-	// active either: it runs while its workstream is known.
+	// The Crew session always runs, so it never joins the set: activating it starts one that crashed.
+	if (ref === SETUP_REF) {
+		return startIfStopped(state, ref);
+	}
+
+	// A remote's setup session never runs. A task is never active: it runs while its workstream is known.
 	if (!isKnownMachineRef(state, ref) || isSetupRef(ref) || isTaskRef(ref)) {
 		return withoutEffects(state);
 	}
@@ -138,8 +142,7 @@ const withoutStopLines = (notice: string | null, title: string): string =>
 		)
 		.trim();
 
-// A machine's link came up: its active sessions and its setup session run there, its inactive ones
-// do not. Also how a deactivate made while it was out of reach reaches it.
+// A machine's link came up: its active sessions run there, its inactive ones do not. Also how a deactivate made while it was out of reach reaches it.
 export const matchMachine = (state: State, machine: string): ReducerResult => {
 	const refs = state.order.filter((ref) => machineOf(ref) === machine);
 	let result = startActive(
@@ -147,15 +150,18 @@ export const matchMachine = (state: State, machine: string): ReducerResult => {
 		refs.filter((ref) => canRun(state, ref)),
 	);
 
-	const stopped = refs.filter(
+	const running = refs.filter(
 		(ref) => !canRun(result.state, ref) && result.state.sessions[ref]?.status !== 'stopped',
 	);
 
-	for (const ref of stopped) {
+	for (const ref of running) {
 		const next = stopWorker(result.state, ref, { keepQueue: true });
 
 		result = { state: next.state, effects: [...result.effects, ...next.effects] };
 	}
+
+	// A remote's setup session, left running by an earlier release, is no session the developer knows.
+	const stopped = running.filter((ref) => !isSetupRef(ref));
 
 	if (stopped.length === 0) {
 		return result;
@@ -191,7 +197,7 @@ export const reduceActive = (state: State, input: ActiveInput, at: number): Redu
 
 		case 'active_loaded': {
 			// The saved order first; one activated before the file was read follows it. A setup session
-			// stored by an earlier release is dropped: it runs for Set up, never as active.
+			// stored by an earlier release is dropped: it is never in the set.
 			const active = [...new Set([...input.refs, ...state.active])].filter(
 				(ref) => !isSetupRef(ref) && isKnownMachineRef(state, ref),
 			);
@@ -202,7 +208,7 @@ export const reduceActive = (state: State, input: ActiveInput, at: number): Redu
 	}
 };
 
-// This Mac's active sessions and its setup session: a remote's start when its link is up.
+// This Mac's active sessions and the Crew session: a remote's start when its link is up.
 const listStartable = (state: State): string[] =>
 	state.order.filter((ref) => machineOf(ref) === null && canRun(state, ref));
 

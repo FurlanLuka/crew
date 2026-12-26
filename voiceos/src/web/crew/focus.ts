@@ -1,15 +1,15 @@
-// Which worktree the setup chat is on, pure: the last one named in the crew commands Claude ran or
-// in the messages sent to it. Only a ref this machine lists counts, and never one inside a path or
-// a branch name (~/.crew/workspaces/store/main/…, crew/store/main/api).
+// Which workstream the Crew session is on, pure: the last one named in the crew commands it ran or
+// in the messages sent to it. Only a ref crew lists counts, and never one inside a path or a branch
+// name (~/.crew/workspaces/store/main/…, crew/store/main/api).
 import type { StreamItem } from '../../shared/protocol.js';
-import { splitCommandLine } from './recorded.js';
+import { machineOf, toLocalRef } from '../../shared/machine-ref.js';
+import { type CrewCall, readCrewCall } from './recorded.js';
 
-export interface Focus {
+export interface FocusTarget {
+	// With its machine: vm1:store/main.
 	ref: string;
-	// The stream item that named it, and where it sits: a close is remembered by the one, an ask
-	// from a button is ordered against the other.
-	atId: string;
-	index: number;
+	// Another machine's name, as people say it; null for this Mac.
+	machineName: string | null;
 }
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -19,8 +19,8 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 const refPattern = (ref: string): RegExp =>
 	new RegExp(`(?<![\\w./~-])${escapeRegExp(ref)}(?![\\w/-]|\\.\\w)`, 'g');
 
-// The last listed ref the text names, by where it is named.
-export const findRefIn = (text: string, refs: string[]): string | null => {
+// The last of these refs the text names, by where it is named.
+const findRefIn = (text: string, refs: string[]): string | null => {
 	let found: { ref: string; at: number } | null = null;
 
 	for (const ref of refs) {
@@ -34,17 +34,9 @@ export const findRefIn = (text: string, refs: string[]): string | null => {
 	return found?.ref ?? null;
 };
 
-// crew takes a bare <ws> for a workspace with one worktree: in a crew command, that word is it.
-const bareWorkspaceIn = (command: string, refs: string[]): string | null => {
-	const words = splitCommandLine(command);
-	const start = words.indexOf('crew');
-
-	if (start < 0) {
-		return null;
-	}
-
-	const named = words
-		.slice(start + 1)
+// crew takes a bare <project> for a project with one workstream: in a crew command, that word is it.
+const bareProjectIn = (args: string[], refs: string[]): string | null => {
+	const named = args
 		.filter((word) => !word.startsWith('-'))
 		.map((word) => refs.filter((ref) => ref.startsWith(`${word}/`)))
 		.filter((matches) => matches.length === 1);
@@ -52,70 +44,60 @@ const bareWorkspaceIn = (command: string, refs: string[]): string | null => {
 	return named.at(-1)?.[0] ?? null;
 };
 
-const readNamed = (item: StreamItem, refs: string[]): string | null => {
+const refOfCall = (command: string, call: CrewCall, targets: FocusTarget[]): string | null => {
+	const there = targets.filter((target) => machineOf(target.ref) === call.machine);
+	const refs = there.map((target) => toLocalRef(target.ref));
+	const local = findRefIn(command, refs) ?? bareProjectIn(call.args, refs);
+
+	return there.find((target) => toLocalRef(target.ref) === local)?.ref ?? null;
+};
+
+// Words name a workstream as every machine does; the machine's name in them says whose. Without one
+// it is this Mac's, else the only machine that has it.
+const refOfWords = (text: string, targets: FocusTarget[]): string | null => {
+	const local = findRefIn(text, [...new Set(targets.map((target) => toLocalRef(target.ref)))]);
+	const held = targets.filter((target) => toLocalRef(target.ref) === local);
+	const words = text.toLowerCase();
+
+	return (
+		(
+			held.find(
+				(target) => target.machineName && words.includes(target.machineName.toLowerCase()),
+			) ??
+			held.find((target) => target.machineName === null) ??
+			held[0]
+		)?.ref ?? null
+	);
+};
+
+const readNamed = (item: StreamItem, targets: FocusTarget[]): string | null => {
 	if (item.kind === 'user') {
-		return findRefIn(item.text, refs);
+		return refOfWords(item.text, targets);
 	}
 
-	if (item.kind === 'tool' && item.name === 'Bash' && item.summary.startsWith('run ')) {
-		const command = item.summary.slice('run '.length);
-
-		if (!/\bcrew\b/.test(command)) {
-			return null;
-		}
-
-		return findRefIn(command, refs) ?? bareWorkspaceIn(command, refs);
+	if (item.kind !== 'tool' || item.name !== 'Bash' || !item.summary.startsWith('run ')) {
+		return null;
 	}
 
-	return null;
+	const command = item.summary.slice('run '.length);
+	const call = readCrewCall(command);
+
+	return call ? refOfCall(command, call, targets) : null;
 };
 
 export interface FindFocusParams {
 	stream: StreamItem[];
-	// Every worktree this machine lists, as crew names them (store/main).
-	refs: string[];
+	targets: FocusTarget[];
 }
 
-export const findFocus = ({ stream, refs }: FindFocusParams): Focus | null => {
-	for (let index = stream.length - 1; index >= 0; index--) {
-		const item = stream[index];
-		const ref = item ? readNamed(item, refs) : null;
+export const findFocus = ({ stream, targets }: FindFocusParams): string | null => {
+	for (const item of stream.toReversed()) {
+		const ref = readNamed(item, targets);
 
-		if (item && ref) {
-			return { ref, atId: item.id, index };
+		if (ref) {
+			return ref;
 		}
 	}
 
 	return null;
-};
-
-// A worktree named by a "Fix with Claude" before anything is sent: it holds until the stream names
-// one after it.
-export interface AskedFocus {
-	ref: string;
-	afterIndex: number;
-}
-
-export interface PickFocusParams {
-	found: Focus | null;
-	asked: AskedFocus | null;
-	// The mention the developer closed the panel on; a newer one opens it again.
-	closedAt: string | null;
-}
-
-export interface ShownFocus {
-	ref: string;
-	// What a close remembers: this mention, so only a newer one opens the panel again.
-	closeKey: string;
-}
-
-export const pickFocus = ({ found, asked, closedAt }: PickFocusParams): ShownFocus | null => {
-	const shown =
-		asked && (!found || found.index < asked.afterIndex)
-			? { ref: asked.ref, closeKey: `ask ${asked.afterIndex}` }
-			: found
-				? { ref: found.ref, closeKey: found.atId }
-				: null;
-
-	return shown && shown.closeKey !== closedAt ? shown : null;
 };

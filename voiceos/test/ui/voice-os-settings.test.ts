@@ -68,7 +68,6 @@ describe('Settings', () => {
 			['phone', 'Phone and tablet', 'New code'],
 			['voice', 'Voice', 'Keys stay on This Mac.'],
 			['say', 'What you can say', 'put signals in work'],
-			['opening', 'Opening crew', 'Straight to your sessions'],
 			['machines', 'Machines', 'timed out'],
 			['discord', 'Discord', 'Messages go to'],
 		] as const) {
@@ -135,20 +134,6 @@ describe('Settings', () => {
 		await jev.getByRole('button', { name: 'Save' }).click();
 		await jev.locator('input').waitFor({ state: 'detached', timeout: 5000 });
 		expect(JSON.stringify(h.os.received)).not.toContain('secret');
-		await context.close();
-	});
-
-	it('what crew opens on: picked here, the list follows, and a fresh load goes there', async () => {
-		const { context, page } = await openQuiet('/chat/settings');
-
-		await waitForTitle(page, 'Settings');
-		const card = await openSection(page, 'opening', 'Opening crew');
-
-		expect(await row(page, 'opening').innerText()).toContain('Home');
-		await card.getByText('Chat', { exact: true }).click();
-		expect(await row(page, 'opening').innerText()).toContain('Chat');
-		await page.goto(h.server.url('/'));
-		await waitUntil(() => new URL(page.url()).pathname.startsWith('/chat'));
 		await context.close();
 	});
 });

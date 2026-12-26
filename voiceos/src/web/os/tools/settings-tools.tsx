@@ -9,6 +9,7 @@ import { ROOT_VOICE_KEYS } from '../root-ids.js';
 import { SECTION_IDS, SECTIONS, sectionOf } from '../settings/sections.js';
 import { SettingsCard } from '../settings/SettingsCard.js';
 import { SettingsSectionCard } from '../settings/SettingsSectionCard.js';
+import { crewAction, reposPage, workstreamsPage } from './crew-tools.js';
 import { defineTool } from './kit.js';
 import { needsAction } from './list-tools.js';
 import { agentsAction } from './agents-tools.js';
@@ -29,11 +30,16 @@ export const settingsSection = defineTool({
 			context: { pane: `a card of settings: ${title}`, note: 'changed by clicking on the card' },
 		};
 	},
-	actions: () => [],
+	actions: () => [crewAction()],
 	component: SettingsSectionCard,
 });
 
 export const settingsActions = (): MaybeAction[] => [
+	action('workstreams', 'Open the workstreams', workstreamsPage, {
+		suggest: false,
+		hint: 'every workstream and whether its dev servers run',
+	}),
+	action('repos', 'Open the repos', reposPage, { suggest: false, hint: 'every repo crew knows' }),
 	...SECTIONS.map(({ id, title, hint }) =>
 		action(`open:${id}`, `Open ${title}`, settingsSection.with({ section: id }), {
 			placement: 'beside',
@@ -41,6 +47,7 @@ export const settingsActions = (): MaybeAction[] => [
 			hint,
 		}),
 	),
+	crewAction(),
 	needsAction(),
 	agentsAction(),
 	...openByRefActions(),
@@ -52,7 +59,7 @@ export const settings = defineTool({
 	describe: () => ({
 		title: 'Settings',
 		spokenTitle: 'the settings',
-		subtitle: 'Repos, dev servers and updates are in Set up',
+		subtitle: 'What crew holds and how it works. Ask Crew for anything else',
 		context: { pane: 'settings', sections: SECTIONS.map((section) => section.title) },
 	}),
 	actions: settingsActions,
@@ -84,7 +91,7 @@ export const settingsRoots = (): ActionSpec[] => [
 		params: {
 			section: param.oneOf(SECTION_IDS, {
 				description:
-					'phone: the code to scan and the phones signed in; say: what can be said; opening: what crew opens on',
+					'phone: the code to scan and the phones signed in; say: what can be said; network: addresses, ports and the dev proxy',
 			}),
 		},
 		suggest: false,

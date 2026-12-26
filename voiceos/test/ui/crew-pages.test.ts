@@ -1,0 +1,416 @@
+// What crew holds, as pages of Chat in a real browser: Workstreams, Repos, a card for each, and the
+// forms that add one. The fake crew answers behind /api/crew in crew's own JSON.
+import { describe, expect, it, setDefaultTimeout } from 'bun:test';
+import type { Page } from 'playwright';
+import type { SetupCommand } from '../../src/crew/commands.js';
+import { SETUP_REF } from '../../src/shared/machine-ref.js';
+import { FRONT } from './os-seed.js';
+import {
+	bigCard,
+	h,
+	openQuiet,
+	registerHarness,
+	sessionOf,
+	sideCard,
+	useFreshServer,
+	waitForTitle,
+	waitUntil,
+} from './voice-os-harness.js';
+
+setDefaultTimeout(20_000);
+registerHarness();
+
+const commandsOf = (type: SetupCommand['type']): SetupCommand[] =>
+	h.server.crew.calls.filter((call) => call.command.type === type).map((call) => call.command);
+
+const row = (page: Page, id: string) => bigCard(page).locator(`[data-ref="${id}"]`);
+
+const crewBox = (page: Page) => bigCard(page).locator('.os-box textarea');
+
+const openWorkstream = async (page: Page, ref: string) => {
+	await waitForTitle(page, 'Workstreams');
+	await row(page, ref).getByRole('button', { name: 'Open' }).click();
+	const card = sideCard(page, ref.replace(/^vm1:/, ''));
+
+	await card.waitFor({ timeout: 5000 });
+
+	return card;
+};
+
+const openRepo = async (page: Page, id: string) => {
+	await waitForTitle(page, 'Repos');
+	await row(page, id).getByRole('button', { name: 'Open' }).click();
+	const card = sideCard(page, id.replace(/^vm1:/, ''));
+
+	await card.waitFor({ timeout: 5000 });
+
+	return card;
+};
+
+describe('the Workstreams page', () => {
+	useFreshServer('test');
+
+	it('every machine’s, by project, what failed marked; one out of reach said, never read', async () => {
+		const { context, page } = await openQuiet('/chat/settings');
+
+		await waitForTitle(page, 'Settings');
+		await row(page, 'workstreams').getByRole('button', { name: 'Open' }).click();
+		await waitForTitle(page, 'Workstreams');
+		await waitUntil(() => page.url().endsWith('/chat/workstreams'));
+		await row(page, 'store-front/wrk1').waitFor({ timeout: 5000 });
+
+		expect(await row(page, FRONT).innerText()).toContain('Running');
+		expect(await row(page, 'store-front/wrk1').locator('.dot.ask').count()).toBe(1);
+		expect(await row(page, `vm1:${FRONT}`).innerText()).toContain('studio-mini');
+		await bigCard(page).getByText('build-box is offline').waitFor({ timeout: 5000 });
+		expect(h.server.crew.calls.some((call) => call.machine === 'vm2')).toBe(false);
+
+		await bigCard(page).getByRole('button', { name: '← Settings' }).click();
+		await waitForTitle(page, 'Settings');
+		await context.close();
+	});
+
+	it('a workstream’s card: its servers with the log of the one that died, one more on a click', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+
+		await card.getByRole('region', { name: 'api log' }).waitFor({ timeout: 5000 });
+		await card.locator('.srv-line[data-server="web"]').click();
+		const pane = card.getByRole('region', { name: 'web log' });
+
+		await pane.getByText('GET / 200 4 ms').waitFor({ timeout: 5000 });
+		expect(commandsOf('dev_logs')).toContainEqual({
+			type: 'dev_logs',
+			ref: FRONT,
+			server: 'web',
+			lines: 200,
+		});
+		await pane.getByRole('button', { name: 'Close the log' }).click();
+		await pane.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
+	it('Verify on running servers asks first; Cancel runs nothing, then Stop and verify runs both in order', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+		const confirm = card.locator('.srv-confirm');
+
+		await card.getByRole('button', { name: 'Verify' }).click();
+		await confirm.getByRole('button', { name: 'Cancel' }).click();
+		await confirm.waitFor({ state: 'detached', timeout: 5000 });
+		expect([...commandsOf('dev_stop'), ...commandsOf('verify')]).toEqual([]);
+
+		await card.getByRole('button', { name: 'Verify' }).click();
+		await confirm.getByRole('button', { name: 'Stop and verify' }).click();
+		await waitUntil(() => commandsOf('verify').length === 1);
+		expect(
+			h.server.crew.calls
+				.map((call) => call.command)
+				.filter((command) => command.type === 'dev_stop' || command.type === 'verify'),
+		).toEqual([
+			{ type: 'dev_stop', ref: FRONT },
+			{ type: 'verify', ref: FRONT },
+		]);
+		await context.close();
+	});
+
+	it('Stop and verify where crew refuses the stop → its line, and no verify over running servers', async () => {
+		h.server.crew.refuseCommand('dev_stop', 'Error: tmux is not answering');
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+
+		await card.getByRole('button', { name: 'Verify' }).click();
+		await card.locator('.srv-confirm').getByRole('button', { name: 'Stop and verify' }).click();
+		await card.locator('.result-line.bad').waitFor({ timeout: 5000 });
+		await Bun.sleep(200);
+		expect(commandsOf('verify')).toEqual([]);
+		await context.close();
+	});
+
+	it('a failed install: its log open, Install again re-runs it once', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, 'store-front/wrk1');
+
+		await card.locator('section.srv-card[data-mode="setup-failed"]').waitFor({ timeout: 5000 });
+		await card.locator('section.log-pane').getByText('ERR_PNPM').waitFor({ timeout: 5000 });
+		await card.getByRole('button', { name: 'Install again' }).click();
+		await waitUntil(() => commandsOf('setup_rerun').length === 1);
+		expect(commandsOf('setup_rerun')).toEqual([
+			{ type: 'setup_rerun', ref: 'store-front/wrk1', projects: ['store-api', 'store-front'] },
+		]);
+		await context.close();
+	});
+
+	it('Ask Crew to fix it → sent at once to Crew, whose card opens', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, 'store-front/wrk1');
+
+		await card.getByRole('button', { name: 'Ask Crew to fix it' }).click();
+		await waitForTitle(page, 'Crew');
+		await waitUntil(() =>
+			sessionOf(SETUP_REF).stream.some(
+				(item) =>
+					item.kind === 'user' &&
+					item.text.startsWith('In store-front/wrk1:') &&
+					item.text.endsWith('Fix it.'),
+			),
+		);
+		expect(await crewBox(page).inputValue()).toBe('');
+		await context.close();
+	});
+
+	it('a value set for one repo → crew alone gets it: its name is listed, the tab’s session never hears it', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+		const form = card.getByRole('form', { name: 'Set a value for this workstream' });
+
+		await card.locator('[data-override="STORE_API_URL"]').waitFor({ timeout: 5000 });
+		await form.getByLabel('Variable and value').fill('STRIPE_KEY=sk_test_hush');
+		await form.getByLabel('Which project').selectOption('store-api');
+		await form.getByRole('button', { name: 'Set value' }).click();
+		await card.locator('[data-override="store-api.STRIPE_KEY"]').waitFor({ timeout: 5000 });
+		expect(commandsOf('add_override')).toEqual([
+			{
+				type: 'add_override',
+				ref: FRONT,
+				var: 'store-api.STRIPE_KEY',
+				value: 'sk_test_hush',
+			},
+		]);
+		expect(await page.locator('body').innerText()).not.toContain('sk_test_hush');
+		expect(JSON.stringify(h.os.received)).not.toContain('sk_test_hush');
+
+		await card.getByRole('button', { name: 'Remove store-api.STRIPE_KEY' }).click();
+		await card
+			.locator('[data-override="store-api.STRIPE_KEY"]')
+			.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
+	it('Remove says what it costs first; Cancel keeps it; confirmed, it is gone from the list', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, 'store-front/wrk1');
+		const confirm = page.getByRole('dialog', { name: 'Remove store-front/wrk1?' });
+
+		await card.getByRole('button', { name: 'Remove…' }).click();
+		await confirm
+			.getByText('2 uncommitted files · 1 commit not on its base')
+			.waitFor({ timeout: 5000 });
+		expect(await confirm.getByText('2 open tasks').count()).toBe(1);
+		await confirm.getByRole('button', { name: 'Cancel' }).click();
+		expect(commandsOf('rm_workstream')).toEqual([]);
+
+		await card.getByRole('button', { name: 'Remove…' }).click();
+		await confirm.getByRole('button', { name: 'Remove workstream' }).click();
+		await card.waitFor({ state: 'detached', timeout: 5000 });
+		expect(commandsOf('rm_workstream')).toEqual([
+			{ type: 'rm_workstream', ref: 'store-front/wrk1', confirm: true },
+		]);
+		await row(page, 'store-front/wrk1').waitFor({ state: 'detached', timeout: 8000 });
+		await context.close();
+	});
+
+	it('Open its session → that session, activated when it was not', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+
+		await card.getByRole('button', { name: 'Open its session' }).click();
+		await waitForTitle(page, FRONT);
+		await context.close();
+	});
+
+	it('another machine’s → its commands run there, and what is asked of Crew names it', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, `vm1:${FRONT}`);
+
+		await card.getByRole('button', { name: 'Restart' }).click();
+		await waitUntil(() => commandsOf('dev_restart').length === 1);
+		expect(h.server.crew.calls.find((call) => call.command.type === 'dev_restart')).toMatchObject({
+			machine: 'vm1',
+			command: { ref: FRONT },
+		});
+
+		await card.getByRole('button', { name: /^Rename store-front\/main on studio-mini to/ }).click();
+		await waitForTitle(page, 'Crew');
+		await waitUntil(() => h.server.store.state.sessions.setup !== undefined);
+		expect(await crewBox(page).inputValue()).toBe('Rename store-front/main on studio-mini to ');
+		await context.close();
+	});
+});
+
+describe('a new workstream', () => {
+	useFreshServer('test');
+
+	it('project, name and repos → made, and its own card follows the install', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+
+		await waitForTitle(page, 'Workstreams');
+		await bigCard(page).getByRole('button', { name: 'New workstream' }).click();
+		const form = sideCard(page, 'New workstream');
+		const create = form.getByRole('button', { name: 'Create' });
+
+		await form.getByLabel('store-front').waitFor({ timeout: 5000 });
+		expect(await create.isDisabled()).toBe(true);
+		await form.getByRole('combobox', { name: /^Project/ }).fill('store-front');
+		await form.getByRole('textbox', { name: 'Name' }).fill('search');
+		await form.getByLabel('store-front').check();
+		await form.getByLabel('store-api').check();
+		await create.click();
+
+		const card = sideCard(page, 'store-front/search');
+
+		await card.waitFor({ timeout: 5000 });
+		expect(commandsOf('add_workstream')).toEqual([
+			{
+				type: 'add_workstream',
+				ref: 'store-front/search',
+				repos: ['store-front', 'store-api'],
+				pull: true,
+			},
+		]);
+		await card.locator('section.srv-card[data-mode="stopped"]').waitFor({ timeout: 15_000 });
+		await row(page, 'store-front/search').waitFor({ timeout: 8000 });
+		await context.close();
+	});
+
+	it('crew refuses it → its own line, and what was typed is kept', async () => {
+		h.server.crew.refuseCommand('add_workstream', 'Error: store-front/search is there already');
+		const { context, page } = await openQuiet('/chat/workstreams');
+
+		await waitForTitle(page, 'Workstreams');
+		await bigCard(page).getByRole('button', { name: 'New workstream' }).click();
+		const form = sideCard(page, 'New workstream');
+
+		await form.getByLabel('store-front').check();
+		await form.getByRole('combobox', { name: /^Project/ }).fill('store-front');
+		await form.getByRole('textbox', { name: 'Name' }).fill('search');
+		await form.getByRole('button', { name: 'Create' }).click();
+		await form.getByText('store-front/search is there already').waitFor({ timeout: 5000 });
+		expect(await form.getByRole('textbox', { name: 'Name' }).inputValue()).toBe('search');
+		await context.close();
+	});
+
+	it('on another machine: its own repos to pick, and made there', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+
+		await waitForTitle(page, 'Workstreams');
+		await bigCard(page).getByRole('button', { name: 'New workstream' }).click();
+		const form = sideCard(page, 'New workstream');
+
+		await form.getByLabel('Machine').selectOption('vm1');
+		await form.getByLabel('signals').check();
+		await form.getByRole('combobox', { name: /^Project/ }).fill('signals');
+		await form.getByRole('textbox', { name: 'Name' }).fill('latency');
+		await form.getByRole('button', { name: 'Create' }).click();
+		await waitUntil(() => commandsOf('add_workstream').length === 1);
+		expect(
+			h.server.crew.calls.find((call) => call.command.type === 'add_workstream')?.machine,
+		).toBe('vm1');
+		await context.close();
+	});
+});
+
+describe('the Repos page', () => {
+	useFreshServer('test');
+
+	it('each repo with its servers, a failed check marked; its card says what crew recorded', async () => {
+		const { context, page } = await openQuiet('/chat/repos');
+		const card = await openRepo(page, 'store-api');
+
+		await card.getByText('make env').waitFor({ timeout: 5000 });
+		expect(await row(page, 'store-front').innerText()).toContain('web :3000');
+		expect(await row(page, 'store-api').innerText()).toContain('Check failed');
+		expect(await card.locator('.fail-steps .bad').innerText()).toBe('install');
+		expect(await card.locator('.fail .log').innerText()).toContain('ERR_PNPM_NO_MATCHING_VERSION');
+		expect(await card.locator('.os-facts').innerText()).toContain('store-front/main');
+		await context.close();
+	});
+
+	it('Check it still installs → followed in place to its end', async () => {
+		const { context, page } = await openQuiet('/chat/repos');
+		const card = await openRepo(page, 'store-front');
+
+		await card.getByRole('button', { name: 'Check it still installs' }).click();
+		await waitUntil(() => commandsOf('check_project').length === 1);
+		await card.getByText('Installs and runs').waitFor({ timeout: 10_000 });
+		await context.close();
+	});
+
+	it('Ask Crew rows go into its box to finish, one in place of the other', async () => {
+		const { context, page } = await openQuiet('/chat/repos');
+		const card = await openRepo(page, 'store-api');
+
+		await card.getByRole('button', { name: /^Change how store-api installs/ }).click();
+		await waitForTitle(page, 'Crew');
+		expect(await crewBox(page).inputValue()).toBe('Change how store-api installs: ');
+		expect(sessionOf(SETUP_REF).stream).toEqual([]);
+
+		await page.getByRole('button', { name: /Back/ }).click();
+		await waitForTitle(page, 'Repos');
+		await sideCard(page, 'store-api')
+			.getByRole('button', { name: 'Remove store-api from crew' })
+			.click();
+		await waitForTitle(page, 'Crew');
+		expect(await crewBox(page).inputValue()).toBe('Remove store-api from crew');
+		await context.close();
+	});
+
+	it('a repo added by its link → its card, with Crew to set it up as the next step', async () => {
+		const { context, page } = await openQuiet('/chat/repos');
+
+		await waitForTitle(page, 'Repos');
+		await bigCard(page).getByRole('button', { name: 'Add a repo' }).click();
+		const form = sideCard(page, 'Add a repo');
+
+		await form.getByLabel('Git link or folder').fill('git@github.com:acme/billing.git');
+		expect(await form.getByRole('textbox', { name: 'Name' }).inputValue()).toBe('billing');
+		await form.getByRole('button', { name: 'Add', exact: true }).click();
+		const card = sideCard(page, 'billing');
+
+		await card.waitFor({ timeout: 5000 });
+		expect(commandsOf('add_project')).toEqual([
+			{ type: 'add_project', name: 'billing', url: 'git@github.com:acme/billing.git' },
+		]);
+		await card.getByRole('button', { name: 'Ask Crew to set it up' }).click();
+		await waitForTitle(page, 'Crew');
+		await waitUntil(() =>
+			sessionOf(SETUP_REF).stream.some(
+				(item) => item.kind === 'user' && item.text.startsWith('Set up billing:'),
+			),
+		);
+		await context.close();
+	});
+});
+
+describe('on a phone', () => {
+	useFreshServer('test');
+
+	it.each(['/chat/workstreams', '/chat/repos', '/chat/settings', '/chat/session/setup'])(
+		'%s fits 390 wide, its card up from the bottom: nothing scrolls sideways',
+		async (path) => {
+			const { context, page } = await openQuiet(path, { width: 390, height: 844 });
+			const isFitting = () =>
+				page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+			await bigCard(page).locator('h2').waitFor({ timeout: 5000 });
+			await Bun.sleep(400);
+			expect(await isFitting()).toBe(true);
+
+			const first = bigCard(page).locator('.os-list-row .os-row-press').first();
+
+			if (path === '/chat/workstreams' || path === '/chat/repos') {
+				await first.click();
+				await page.locator('.os-side').waitFor({ timeout: 5000 });
+				await Bun.sleep(400);
+				expect(await isFitting()).toBe(true);
+				expect(
+					await page
+						.locator('.os-side-body')
+						.evaluate((body) => body.scrollWidth <= body.clientWidth),
+				).toBe(true);
+			}
+
+			await context.close();
+		},
+	);
+});

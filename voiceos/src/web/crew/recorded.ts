@@ -1,4 +1,4 @@
-// The setup chat's "✓ recorded" lines, pure: read from the crew commands Claude ran, never from its
+// The Crew session's "✓ recorded" lines, pure: read from the crew commands it ran, never from its
 // prose.
 import type { StreamItem } from '../../shared/protocol.js';
 
@@ -46,17 +46,43 @@ const readFlag = (args: string[], name: string): string | null => {
 
 const positional = (args: string[]): string[] => args.filter((arg) => !arg.startsWith('-'));
 
-// What a successful crew command recorded, in Set up's words; null for a read. Never a value:
-// bindings and workstream values can carry credentials, so only their names are said.
-export const describeRecorded = (command: string): string | null => {
-	const words = splitCommandLine(command.replace(/^run\s+/, '').trim());
+export interface CrewCall {
+	// null: this Mac.
+	machine: string | null;
+	// Its words after crew.
+	args: string[];
+}
+
+// crew server machines run <id> -- <crew words>: that command, on that machine.
+const REMOTE_RUN = ['server', 'machines', 'run'];
+
+// The first crew command in a shell line, and the machine it runs on.
+export const readCrewCall = (command: string): CrewCall | null => {
+	const words = splitCommandLine(command);
 	const start = words.indexOf('crew');
 
 	if (start < 0) {
 		return null;
 	}
 
-	const [verb, noun, ...rest] = words.slice(start + 1);
+	const args = words.slice(start + 1);
+	const [machine, mark, ...inner] = args.slice(REMOTE_RUN.length);
+
+	return REMOTE_RUN.every((word, index) => args[index] === word) && machine && mark === '--'
+		? { machine, args: inner }
+		: { machine: null, args };
+};
+
+// What a successful crew command recorded, in words; null for a read.
+export const describeRecorded = (command: string): string | null => {
+	const call = readCrewCall(command.replace(/^run\s+/, '').trim());
+	const line = call ? describeArgs(call.args) : null;
+
+	return line && call?.machine ? `${line}, on ${call.machine}` : line;
+};
+
+// Never a value: bindings and workstream values can carry credentials, so only their names are said.
+const describeArgs = ([verb, noun, ...rest]: string[]): string | null => {
 	const args = positional(rest);
 
 	// crew add repo without a slash is crew add project; with one it adds repos to a workstream.
@@ -169,7 +195,7 @@ export interface RecordedLine {
 	text: string;
 }
 
-// "✓ recorded" lines from the setup session's own successful crew calls: from the command, never
+// "✓ recorded" lines from the Crew session's own successful crew calls: from the command, never
 // from what Claude says it did.
 export const listRecordedLines = (stream: StreamItem[]): RecordedLine[] => {
 	const lines: RecordedLine[] = [];

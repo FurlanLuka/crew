@@ -1,71 +1,8 @@
-// Set up's view logic, pure: the board's rows and problems, whether this is a first run and a failure's
-// stages. The breadcrumbs are in crumbs.ts, the chat's "✓ recorded" lines in
-// recorded.ts.
-import { countOf } from '../count.js';
-import type { SetupPage } from '../router.js';
-import type { CrewCheckStatus, CrewIssue, CrewProject, CrewWorktree } from './types.js';
+// What the page says of a repo's check and of what crew found wrong, pure.
+import type { CrewCheckStatus, CrewIssue, CrewWorktree } from './types.js';
 
 // crew check project <p> keeps its target as check/<p>: a worktree only crew makes.
 const CHECK_PREFIX = 'check/';
-
-export const isCheckRef = (ref: string): boolean => ref.startsWith(CHECK_PREFIX);
-
-export const checkProjectOf = (ref: string): string => ref.slice(CHECK_PREFIX.length);
-
-export type FirstRunDecision =
-	{ isFirstRun: false } | { isFirstRun: true; installing: string | null };
-
-// Nothing persisted: a first run is a Mac with no worktree yet (a kept check is not one), or with
-// its one worktree still being made — a reload while it installs comes back to its progress. null
-// while crew's reads are on their way.
-export const decideFirstRun = (
-	projects: CrewProject[] | null,
-	worktrees: CrewWorktree[] | null,
-): FirstRunDecision | null => {
-	if (projects === null || worktrees === null) {
-		return null;
-	}
-
-	const own = worktrees.filter((worktree) => !isCheckRef(worktree.ref));
-
-	if (own.length === 0) {
-		return { isFirstRun: true, installing: null };
-	}
-
-	return own.length === 1 && own[0]?.installing
-		? { isFirstRun: true, installing: own[0].ref }
-		: { isFirstRun: false };
-};
-
-export interface OnboardingDecision {
-	// The first run to show, if any.
-	show: Extract<FirstRunDecision, { isFirstRun: true }> | null;
-	// crew already has worktrees but the Mac was never marked: a Mac set up before the flag, or
-	// from the CLI. Marked once, so an emptied Mac later gets the empty board, not the first run.
-	markDone: boolean;
-}
-
-// The first run is shown once per Mac: only while it was never finished or skipped, and crew holds
-// no worktree of its own (or its one is still being made by the first run). null while crew's reads
-// are on their way.
-export const decideOnboarding = (
-	onboarded: boolean,
-	firstRun: FirstRunDecision | null,
-): OnboardingDecision | null => {
-	if (firstRun === null) {
-		return null;
-	}
-
-	if (onboarded) {
-		return { show: null, markDone: false };
-	}
-
-	return firstRun.isFirstRun ? { show: firstRun, markDone: false } : { show: null, markDone: true };
-};
-
-// A project's state is facts only: its kept check failed, or not. A project with no dev servers (a
-// library, infra) is a whole project, never "unfinished".
-export type ProjectState = 'ready' | 'failed';
 
 export const readCheckFailure = (project: string, worktrees: CrewWorktree[]): CrewIssue | null =>
 	worktrees.find((worktree) => worktree.ref === `${CHECK_PREFIX}${project}`)?.issues?.[0] ?? null;
@@ -78,7 +15,7 @@ export interface CheckView {
 	at: string | null;
 }
 
-// crew check project <p> --status --json for the board and the project page. A failure kept as the
+// crew check project <p> --status --json for the repos list and a repo's card. A failure kept as the
 // check/<p> worktree counts even before the status says so.
 export const readCheck = (
 	status: CrewCheckStatus | null,
@@ -96,25 +33,9 @@ export const readCheck = (
 	return { state, failure, at: status?.at ?? null };
 };
 
-// "Check again" only once there was a check: a project never checked is checked, not re-checked.
-export const describeCheckAction = (state: CheckView['state']): string =>
-	state === 'none' ? 'Check' : 'Check again';
-
-// A list in one table cell: the first few, then "+N" for the rest ("web :3000 · api :4000 +2"). The
-// cell's title carries the whole list.
-export const summarizeList = (items: string[], shown: number): string =>
-	items.length > shown
-		? `${items.slice(0, shown).join(' · ')} +${items.length - shown}`
-		: items.join(' · ');
-
-// One dev server as the board says it: "web :3000", or just its name when it has no port.
+// One dev server as a list says it: "web :3000", or just its name when it has no port.
 export const describeServer = (server: { name: string; port?: number }): string =>
 	server.port ? `${server.name} :${server.port}` : server.name;
-
-export const deriveProjectState = (
-	project: CrewProject,
-	worktrees: CrewWorktree[],
-): ProjectState => (readCheckFailure(project.name, worktrees) ? 'failed' : 'ready');
 
 // The last line of what crew kept: the error, where the first is often the command that printed it.
 const readLastLine = (detail: string): string =>
@@ -136,76 +57,6 @@ export const describeIssue = (issue: CrewIssue, { isNamed = true } = {}): string
 				: `${issue.stage} failed`;
 
 	return lastLine ? `${what} · ${lastLine}` : what;
-};
-
-export type WorktreeState = 'issue' | 'installing' | 'running' | 'stopped';
-
-// A recorded failure outranks everything: a worktree that failed while installing still needs you.
-export const readWorktreeState = (
-	row: Pick<CrewWorktree, 'issues' | 'installing' | 'dev_running'>,
-): WorktreeState =>
-	row.issues?.length
-		? 'issue'
-		: row.installing
-			? 'installing'
-			: row.dev_running
-				? 'running'
-				: 'stopped';
-
-export interface Problem {
-	key: string;
-	name: string;
-	what: string;
-	// The page that has its fix.
-	fix: SetupPage;
-	// What "Fix with Claude" sends to the machine's setup chat.
-	ask: string;
-}
-
-// The strip above the board: failed checks and broken worktrees, nothing else.
-export const listProblems = (worktrees: CrewWorktree[]): Problem[] =>
-	worktrees.flatMap((worktree): Problem[] => {
-		const issue = worktree.issues?.[0];
-
-		if (!issue) {
-			return [];
-		}
-
-		if (isCheckRef(worktree.ref)) {
-			const project = checkProjectOf(worktree.ref);
-
-			return [
-				{
-					key: worktree.ref,
-					name: project,
-					what: `check failed at ${issue.stage} · ${readLastLine(issue.detail)}`,
-					fix: { page: 'repo', name: project },
-					ask: `Fix ${project}: its check failed at ${issue.stage} (${describeIssue(issue)}).`,
-				},
-			];
-		}
-
-		return [
-			{
-				key: worktree.ref,
-				name: worktree.ref,
-				what: describeIssue(issue),
-				fix: { page: 'workstream', ref: worktree.ref },
-				ask: `In ${worktree.ref}: ${describeIssue(issue)}. Fix it.`,
-			},
-		];
-	});
-
-// How many things need the developer on a machine (the machine menu and Home say this).
-export const countNeedsYou = (worktrees: CrewWorktree[]): number => listProblems(worktrees).length;
-
-// Home's Set up card: what needs the developer, else how many repos this machine has.
-export const describeSetupMeta = (projects: CrewProject[], worktrees: CrewWorktree[]): string => {
-	const needs = countNeedsYou(worktrees);
-
-	return needs > 0
-		? `${countOf(needs, 'thing needs', 'things need')} you`
-		: `${countOf(projects.length, 'repo')} on This Mac`;
 };
 
 // A recorded failure's place in a worktree's making: the stages before it passed, the rest never ran.

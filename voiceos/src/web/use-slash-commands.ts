@@ -2,7 +2,7 @@
 // skills are only filled in: the box sends them as words, as before.
 import { type KeyboardEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
-import type { ClientMessage, SessionCommand } from '../shared/protocol.js';
+import type { PageAction, SessionCommand } from '../shared/protocol.js';
 import { applyMenuKey } from './box-menu-keys.js';
 import { runCrew } from './crew/api.js';
 import {
@@ -38,7 +38,7 @@ interface UseSlashCommandsParams {
 	sessionRef: string | null;
 	text: string;
 	setText: (text: string) => void;
-	send: (message: ClientMessage) => void;
+	send: (message: PageAction) => void;
 }
 
 export const useSlashCommands = ({
@@ -67,8 +67,8 @@ export const useSlashCommands = ({
 	const run = (action: SlashAction): void => {
 		const plan = planSlash(action, sessionRef);
 
-		for (const message of plan.messages) {
-			send(message);
+		for (const planned of plan.actions) {
+			send(planned);
 		}
 
 		setLine(plan.line);

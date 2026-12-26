@@ -37,7 +37,7 @@ export const describeServers = ({ label, servers }: ServersPaneData) => {
 	return {
 		title: 'Dev servers',
 		spokenTitle: `${label}'s dev servers`,
-		subtitle: `${label} · run them here, configure them in Set up`,
+		subtitle: `${label} · run them here, ask Crew to change them`,
 		summary: failing.length > 0 ? `${failing.length} failing` : `${servers.servers.length} running`,
 		speech:
 			servers.servers.length === 0

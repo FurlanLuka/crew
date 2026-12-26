@@ -13,7 +13,7 @@ import type { SessionManager } from '../sessions/manager.js';
 import { createSetupWorktree } from '../sessions/setup-session.js';
 import { isMachineReachable, toMachineConfigs } from '../shared/machines.js';
 import { LOCAL_MACHINE, machineOf, toLocalRef } from '../shared/machine-ref.js';
-import type { State } from '../shared/protocol.js';
+import type { State, WorktreeInfo } from '../shared/protocol.js';
 import type { Store } from '../state/store.js';
 import { VERSION } from '../version.js';
 import { createRemoteDevCrew } from './dev-crew.js';
@@ -36,6 +36,8 @@ export interface CockpitMachinesOptions {
 	crew: CrewAdapter;
 	runCrew: CrewRunner;
 	manager: SessionManager;
+	// What crew has on this Mac, each time it answered.
+	onListed?: (workstreams: WorktreeInfo[]) => void;
 	// A machine's status changed: crew server machines ls reads it from the recorded state.
 	onStatusesChanged: () => void;
 	// How a machine is reached, and updated; SSH unless a test says otherwise.
@@ -162,10 +164,13 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 
 	const refreshWorktrees = async (): Promise<void> => {
 		try {
-			links.setLocalWorktrees(await options.crew.listWorktrees());
+			const listed = await options.crew.listWorktrees();
+
+			options.onListed?.(listed);
+			links.setLocalWorktrees(listed);
 		} catch (error) {
 			log.warn('worktree refresh failed', { error: String(error) });
-			// The last list stands (the setup session alone before any list came).
+			// The last list stands (the Crew session alone before any list came).
 			links.setLocalWorktrees(null);
 		}
 	};
@@ -213,7 +218,7 @@ export const connectMachines = (options: CockpitMachinesOptions) => {
 		monitorDevServers: async (): Promise<void> => {
 			await Promise.all([...devWatches.values()].map((devWatch) => devWatch.monitor()));
 		},
-		// Set up runs its commands on another machine through that machine's link.
+		// The page runs its commands on another machine through that machine's link.
 		getLink: (id: string) => links.get(id),
 		deliverSecret,
 		stop: () => links.stopAll(),

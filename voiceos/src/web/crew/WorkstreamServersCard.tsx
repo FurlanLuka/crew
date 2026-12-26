@@ -3,11 +3,10 @@
 // beside the list. Verify and installs are followed here, not on a page of their own.
 import { useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
-import { listRunnerRows } from '../home/first-run.js';
 import { isOk, useCrew, useCrewAction } from './api.js';
-import { ResultLine, type SetupContext } from './common.js';
-import { DOT_BY_STATE } from '../setup/flow.js';
+import { ResultLine } from './common.js';
 import { LogPane } from './LogPane.js';
+import { DOT_BY_STATE, listRunnerRows } from './runner-rows.js';
 import {
 	CARD_ACTIONS,
 	type CardAction,
@@ -62,42 +61,45 @@ const ACTION_LABELS: Record<CardAction, string> = {
 	'install-again': 'Install again',
 };
 
-interface ServersCardProps {
-	ctx: SetupContext;
+interface WorkstreamServersProps {
+	machine: string;
 	worktreeRef: string;
 	row: CrewWorktree;
 	members: CrewMember[];
 	projects: CrewProject[];
+	// "Ask Crew to fix it": what is wrong, as the card says it.
+	onFix: (headline: string) => void;
 	// After an action: the page reads the worktree again.
 	onChanged: () => void;
 }
 
-export const ServersCard = ({
-	ctx,
+export const WorkstreamServers = ({
+	machine,
 	worktreeRef: ref,
 	row,
 	members,
 	projects,
+	onFix,
 	onChanged,
-}: ServersCardProps) => {
+}: WorkstreamServersProps) => {
 	// While a runner works, followed; after a verify that failed with nothing running, read once: its
 	// steps say which servers answered and which died.
 	const isTried = !row.dev_running && (row.issues ?? []).some((issue) => issue.stage === 'smoke');
 	const status = useCrew<CrewSetupStatus>(
-		ctx.machine,
+		machine,
 		row.installing || isTried ? { type: 'setup_status', ref } : null,
 		row.installing ? { pollMs: RUNNER_POLL_MS } : {},
 	);
 	const checks = useCrew<CrewSmoke[]>(
-		ctx.machine,
+		machine,
 		row.dev_running ? { type: 'dev_check', ref } : null,
 		{ pollMs: POLL_MS },
 	);
 	const routes = useCrew<CrewRoute[]>(
-		ctx.machine,
+		machine,
 		row.dev_running ? { type: 'dev_status', ref } : null,
 	);
-	const action = useCrewAction(ctx.machine);
+	const action = useCrewAction(machine);
 	const [picked, setPicked] = useState<LogTarget | null>(null);
 	const [isClosed, setIsClosed] = useState(false);
 	const [isConfirmingVerify, setIsConfirmingVerify] = useState(false);
@@ -168,10 +170,7 @@ export const ServersCard = ({
 	const isOpen = (candidate: LogTarget): boolean =>
 		target?.project === candidate.project && target?.server === candidate.server;
 
-	const fixLine =
-		mode === 'died' || mode === 'setup-failed' || mode === 'verify-failed'
-			? `In ${ref}: ${headline}. Fix it.`
-			: null;
+	const isBroken = mode === 'died' || mode === 'setup-failed' || mode === 'verify-failed';
 
 	return (
 		<section className="srv-card" aria-label="Dev servers" data-mode={mode}>
@@ -179,9 +178,9 @@ export const ServersCard = ({
 				<span className={`dot ${MODE_DOT[mode]}`} />
 				<b className="srv-card-title">{headline}</b>
 				<span className="row-actions">
-					{fixLine && (
-						<button type="button" className="btn sm" onClick={() => ctx.askClaude(fixLine, ref)}>
-							Fix with Claude
+					{isBroken && (
+						<button type="button" className="btn sm" onClick={() => onFix(headline)}>
+							Ask Crew to fix it
 						</button>
 					)}
 					{CARD_ACTIONS[mode].map((each) => (
@@ -279,7 +278,7 @@ export const ServersCard = ({
 				{target && (
 					<LogPane
 						key={`${mode} ${target.project} ${target.server ?? ''}`}
-						machine={ctx.machine}
+						machine={machine}
 						command={logCommandFor({ mode, ref, target, lines: LOG_LINES })}
 						title={target.server ? target.server : `${target.project} install`}
 						onClose={() => setIsClosed(true)}

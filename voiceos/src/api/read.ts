@@ -6,6 +6,7 @@ import { isActive, listActiveRefs } from '../shared/active.js';
 import {
 	baseRef,
 	isChatRef,
+	isRemoteSetupRef,
 	isSetupRef,
 	isTaskRef,
 	machineOf,
@@ -47,8 +48,15 @@ import type {
 export const ownEntry = <T>(record: Record<string, T>, key: string): T | undefined =>
 	Object.hasOwn(record, key) ? record[key] : undefined;
 
+// A remote's setup session is no session here: it never runs, and nothing it left open shows.
 export const sessionOf = (state: State, ref: string): Session | undefined =>
-	ownEntry(state.sessions, ref);
+	isRemoteSetupRef(ref) ? undefined : ownEntry(state.sessions, ref);
+
+export const listAsks = (state: State): PendingAsk[] =>
+	state.asks.filter((ask) => !isRemoteSetupRef(ask.ref));
+
+export const listDenials = (state: State): Denial[] =>
+	state.denials.filter((denial) => !isRemoteSetupRef(denial.ref));
 
 // A workstream: a main or plain session crew lists, never a task's or a setup session.
 export const isWorkstream = (state: State, ref: string): boolean =>
@@ -242,7 +250,9 @@ const toApiSessionSummary = (state: State, session: Session): ApiSessionSummary 
 });
 
 export const listSessions = (state: State): ApiSessionSummary[] =>
-	Object.values(state.sessions).map((session) => toApiSessionSummary(state, session));
+	Object.values(state.sessions)
+		.filter((session) => !isRemoteSetupRef(session.ref))
+		.map((session) => toApiSessionSummary(state, session));
 
 const toApiTask = (state: State, workstream: string, task: TaskInfo): ApiTask => {
 	const ref = toTaskRef(workstream, task.n);

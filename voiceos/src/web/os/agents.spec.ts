@@ -26,15 +26,15 @@ describe('listRunningAgents', () => {
 		]);
 	});
 
-	it('a machine out of reach, a setup chat → left out', () => {
-		expect(
-			listRunningAgents({
-				machines: MACHINES,
-				sessions: [
-					summary('vm1:signals/main', { subagents: [agent('t1')] }),
-					summary('setup', { kind: 'setup', subagents: [agent('t2')] }),
-				],
-			}),
-		).toEqual([]);
+	it("a machine out of reach → left out; the Crew session's own → listed", () => {
+		const rows = listRunningAgents({
+			machines: MACHINES,
+			sessions: [
+				summary('vm1:signals/main', { subagents: [agent('t1')] }),
+				summary('setup', { kind: 'setup', subagents: [agent('t2')] }),
+			],
+		});
+
+		expect(rows.map((row) => row.id)).toEqual(['setup:t2']);
 	});
 });

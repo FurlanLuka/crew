@@ -3,32 +3,32 @@
 // as crew env reads it.
 import { type FormEvent, useState } from 'react';
 import { isOk, useCrew, useCrewAction } from './api.js';
-import { ResultLine, type SetupContext } from './common.js';
+import { ResultLine } from './common.js';
 import type { CrewEnvRow, CrewMember, CrewProject } from './types.js';
 import { describeOverride, readOverrides, toOverrideCommand } from './worktree.js';
 import { countOf } from '../count.js';
 
 interface WorktreeEnvironmentProps {
-	ctx: SetupContext;
+	machine: string;
 	worktreeRef: string;
 	members: CrewMember[];
 	projects: CrewProject[];
 }
 
 export const WorktreeEnvironment = ({
-	ctx,
+	machine,
 	worktreeRef,
 	members,
 	projects,
 }: WorktreeEnvironmentProps) => {
-	const overrides = useCrew<unknown>(ctx.machine, { type: 'ls_overrides', ref: worktreeRef });
-	const action = useCrewAction(ctx.machine);
+	const overrides = useCrew<unknown>(machine, { type: 'ls_overrides', ref: worktreeRef });
+	const action = useCrewAction(machine);
 	const [text, setText] = useState('');
 	const [project, setProject] = useState('');
 	const [envProject, setEnvProject] = useState<string | null>(null);
 	const envFor = envProject ?? members[0]?.name ?? null;
 	const env = useCrew<CrewEnvRow[]>(
-		ctx.machine,
+		machine,
 		envFor ? { type: 'env', ref: worktreeRef, project: envFor } : null,
 	);
 	const lines = readOverrides(overrides.data).map((entry) =>

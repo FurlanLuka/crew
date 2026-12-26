@@ -1,4 +1,4 @@
-// Set up talks to crew over one endpoint: POST /api/crew with a typed command for one machine.
+// The page talks to crew over one endpoint: POST /api/crew with a typed command for one machine.
 // Reads poll (useCrew); mutations report by exit code and crew's own line.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
@@ -121,6 +121,10 @@ export const describeRefusal = (reply: CrewReply): string => {
 		: line;
 };
 
+// crew answers JSON with a non-zero exit too (setup status: 2 running, 1 failed): the code says how.
+export const readCrewData = <T>(reply: CrewReply | null): T | null =>
+	reply && 'json' in reply && reply.json !== undefined ? (reply.json as T) : null;
+
 export interface UseCrew<T> {
 	data: T | null;
 	reply: CrewReply | null;
@@ -185,10 +189,8 @@ export const useCrew = <T>(
 	}, [key, machine, pollMs, tick]);
 
 	const refresh = useCallback(() => setTick((value) => value + 1), []);
-	// crew answers JSON with a non-zero exit too (setup status: 2 running, 1 failed): the code says how.
-	const data = reply && 'json' in reply && reply.json !== undefined ? (reply.json as T) : null;
 
-	return { data, reply, isLoading, refresh };
+	return { data: readCrewData<T>(reply), reply, isLoading, refresh };
 };
 
 // A mutation in flight and its last answer, for a form's button and its result line.

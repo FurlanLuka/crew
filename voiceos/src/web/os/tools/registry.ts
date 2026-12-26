@@ -4,6 +4,7 @@
 // adds one root, so a link to a session opens it in a fresh workspace.
 import { root } from '../workspace/define-tool.js';
 import type { ActionSpec } from '../../../shared/os-protocol.js';
+import { SETUP_REF } from '../../../shared/machine-ref.js';
 import type { Screen } from '../nav.js';
 import {
 	allTasks,
@@ -14,6 +15,7 @@ import {
 	sessionsList,
 } from './list-tools.js';
 import { AGENTS_HINT, runningAgents } from './agents-tools.js';
+import { CREW_ROOTS, CREW_TOOLS, crewRoots } from './crew-tools.js';
 import { MANAGE_MUTATIONS } from './manage-mutations.js';
 import {
 	groupDetails,
@@ -51,6 +53,7 @@ export const TOOLS = [
 	manageSession,
 	settings,
 	settingsSection,
+	...CREW_TOOLS,
 	...MUTATIONS,
 	...MANAGE_MUTATIONS,
 	...TASK_MUTATIONS,
@@ -66,6 +69,7 @@ export const ROOT = {
 	newTask: 'new_task',
 	closeTasks: 'close_tasks',
 	address: 'address',
+	...CREW_ROOTS,
 	...SETTINGS_ROOTS,
 } as const;
 
@@ -101,8 +105,9 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 		hint: 'only when every workstream, all workstreams or a workstream by name is said: “close all done tasks everywhere”, “close all handed-over tasks in store-front”; a card asks before any closes',
 	}),
 	...MANAGE_ROOTS,
+	...crewRoots(),
 	...settingsRoots(),
-	...(address?.kind === 'session'
+	...(address?.kind === 'session' && address.ref !== SETUP_REF
 		? [
 				// A chip: crew's server runs only a root it offers, and the tab clicks this one to
 				// open where it starts. Its label names no session, so "open <name>" is never torn
@@ -120,7 +125,11 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 // The root an address opens.
 export const rootOfScreen = (screen: Screen): string => {
 	if (screen.kind === 'session') {
-		return ROOT.address;
+		return screen.ref === SETUP_REF ? ROOT.crew : ROOT.address;
+	}
+
+	if (screen.kind === 'page') {
+		return ROOT[screen.page];
 	}
 
 	if (screen.kind === 'settings') {

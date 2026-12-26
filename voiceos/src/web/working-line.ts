@@ -1,8 +1,7 @@
 // Where a running turn shows it is at work, pure. A tool call in progress shows it on its own line
 // (dots and its clock), the reply arriving has its caret, and only quiet thinking and waiting on you
-// get a line at the foot of the stream: nothing is said twice. Both chats map their session onto
-// one WorkingInput: Set up's chat from the State, Chat from the chat API.
-import type { Session, SessionStatus } from '../shared/protocol.js';
+// get a line at the foot of the stream: nothing is said twice.
+import type { SessionStatus } from '../shared/protocol.js';
 
 export type WorkingState =
 	| { kind: 'thinking'; since: number | null }
@@ -43,12 +42,3 @@ export const readWorkingState = ({
 		? { kind: 'tool', itemId: last.id, since: last.at }
 		: { kind: 'thinking', since: askedAt };
 };
-
-export const toWorkingInput = (session: Session, hasAsk: boolean): WorkingInput => ({
-	status: session.status,
-	hasAsk,
-	isCompacting: session.compactingSince !== null,
-	hasDraft: session.draft !== '',
-	last: session.stream.at(-1),
-	askedAt: session.requests.at(-1)?.at ?? null,
-});

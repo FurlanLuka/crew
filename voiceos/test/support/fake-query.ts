@@ -128,7 +128,12 @@ export const createFakeQuery = ({
 
 		const { signal } = call.options.abortController;
 		let total = call.options.resume ? resumedTotal : 0;
-		const init = { type: 'system', subtype: 'init', session_id: `s-${started.length}` };
+		const init = {
+			type: 'system',
+			subtype: 'init',
+			session_id: `s-${started.length}`,
+			claude_code_version: '2.1.358',
+		};
 		const queued: unknown[] = isInitLate ? [] : [init];
 		let isInitSent = !isInitLate;
 

@@ -1,5 +1,5 @@
-// "Environment" (crew's bindings) in Set up's words: where each value comes from, and a dry run's
-// preview of what a worktree gets. Pure.
+// Where a binding's value comes from, in words, pure. Never the value itself: one typed as it is can
+// carry a credential.
 
 const TOKEN = /\{\{\s*([^}]+?)\s*\}\}/g;
 
@@ -35,35 +35,10 @@ export const describeBindingSource = (value: string): string => {
 	const tokens = [...value.matchAll(TOKEN)].map((match) => match[1] ?? '');
 
 	if (tokens.length === 0) {
-		return `${value}, fixed`;
+		return 'a fixed value';
 	}
 
 	const words = tokens.map(describeToken).join(' and ');
 
-	return value.replace(TOKEN, '').trim() ? `${words}, inside "${value}"` : words;
-};
-
-export interface PreviewRow {
-	worktree: string;
-	value: string | null;
-	error: string | null;
-}
-
-interface DryRunDoc {
-	error?: string;
-	previews?: { ref: string; value: string; resolved: boolean; running: boolean; detail?: string }[];
-}
-
-// crew add binding … --dry-run --json: the template's error, or what each worktree would get.
-export const readPreview = (json: unknown): { error: string | null; rows: PreviewRow[] } => {
-	const doc = (json && typeof json === 'object' ? json : {}) as DryRunDoc;
-
-	return {
-		error: doc.error || null,
-		rows: (doc.previews ?? []).map((preview) => ({
-			worktree: preview.ref,
-			value: preview.resolved ? preview.value : null,
-			error: preview.resolved ? null : (preview.detail ?? 'does not resolve'),
-		})),
-	};
+	return value.replace(TOKEN, '').trim() ? `${words}, inside a longer value` : words;
 };

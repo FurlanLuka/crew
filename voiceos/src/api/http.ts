@@ -26,6 +26,8 @@ import {
 	type ActPlan,
 	type SessionRequest,
 } from './act.js';
+import type { FirstRun } from '../memory/first-run.js';
+import { writePageLog } from './page-log.js';
 import { readDevLogs } from './dev-logs.js';
 import { createEventHub, type StreamCaller, type StreamServer } from './event-stream.js';
 import {
@@ -40,6 +42,8 @@ import {
 	isWorkstream,
 	listGroups,
 	listMachines,
+	listAsks,
+	listDenials,
 	listSessions,
 	listTasks,
 	listTools,
@@ -77,6 +81,7 @@ import {
 	modelBodySchema,
 	nameBodySchema,
 	noticeDismissBodySchema,
+	pageLogBodySchema,
 	reloadBodySchema,
 	sendBodySchema,
 	startSessionBodySchema,
@@ -86,6 +91,7 @@ import {
 	toolBodySchema,
 	toolRunBodySchema,
 	turnLogBodySchema,
+	type ApiClaudeStatus,
 	type ApiError,
 	type ApiErrorCode,
 	type ApiOsConfig,
@@ -138,7 +144,7 @@ export interface ApiCaller {
 	phoneId: string | null;
 }
 
-interface CreateChatApiOptions {
+export interface CreateChatApiOptions {
 	store: Store;
 	readOrigins: () => string[];
 	authorize: (request: Request) => ApiCaller | null;
@@ -148,6 +154,9 @@ interface CreateChatApiOptions {
 	runCrew?: RunSetupCommand;
 	// Chat's sessions; without them its routes answer 503.
 	os?: OsRoutes;
+	// The page's first run; without it there is none.
+	firstRun?: Pick<FirstRun, 'isOnboarded' | 'finish'>;
+	readClaude?: () => Promise<ApiClaudeStatus>;
 	flushMs?: number;
 	heartbeatMs?: number;
 	maxStreams?: number;
@@ -250,6 +259,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 					{
 						...requireOs().readConfig(),
 						isPhone: caller.phoneId !== null,
+						isOnboarded: caller.phoneId !== null || (options.firstRun?.isOnboarded() ?? true),
 						version: VERSION,
 					} satisfies ApiOsConfig,
 					{ headers: { 'cache-control': 'no-store' } },
@@ -284,6 +294,41 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 				}
 
 				return Response.json({ ok: true });
+			},
+		},
+		{
+			method: 'POST',
+			pattern: ['onboarded'],
+			run: () => {
+				if (!options.firstRun) {
+					throw new ApiFailure('UNAVAILABLE', 'the first run is not available here');
+				}
+
+				options.firstRun.finish();
+
+				return Response.json({ ok: true });
+			},
+		},
+		{
+			method: 'GET',
+			pattern: ['claude'],
+			run: async () => {
+				if (!options.readClaude) {
+					throw new ApiFailure('UNAVAILABLE', 'Claude Code cannot be checked here');
+				}
+
+				return Response.json(await options.readClaude(), {
+					headers: { 'cache-control': 'no-store' },
+				});
+			},
+		},
+		{
+			method: 'POST',
+			pattern: ['log', 'page'],
+			run: async ({ request, caller }) => {
+				writePageLog(await readBody(request, pageLogBodySchema), caller.phoneId);
+
+				return Response.json({ ok: true }, { status: 202 });
 			},
 		},
 		{
@@ -495,7 +540,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		{
 			method: 'GET',
 			pattern: ['asks'],
-			run: () => Response.json({ asks: store.state.asks.map(toApiAsk) }),
+			run: () => Response.json({ asks: listAsks(store.state).map(toApiAsk) }),
 		},
 		{
 			method: 'POST',
@@ -509,7 +554,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		{
 			method: 'GET',
 			pattern: ['denials'],
-			run: () => Response.json({ denials: store.state.denials.map(toApiDenial) }),
+			run: () => Response.json({ denials: listDenials(store.state).map(toApiDenial) }),
 		},
 		{
 			method: 'POST',

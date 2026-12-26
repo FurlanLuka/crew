@@ -1,136 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-	countNeedsYou,
-	describeCheckAction,
-	describeServer,
-	describeSetupMeta,
-	decideFirstRun,
-	decideOnboarding,
-	readWorktreeState,
-	type WorktreeState,
-	deriveProjectState,
-	describeIssue,
-	describeStages,
-	listProblems,
-	readCheck,
-	summarizeList,
-} from './derive.js';
-import type { CrewCheckStatus, CrewProject, CrewWorktree } from './types.js';
+import { describeServer, describeIssue, describeStages, readCheck } from './derive.js';
+import type { CrewCheckStatus, CrewWorktree } from './types.js';
 
 // The shapes crew's own tests write: what the page reads is what crew prints.
 const golden = <T>(name: string): T =>
 	JSON.parse(readFileSync(join(import.meta.dir, '..', '..', '..', 'testdata', name), 'utf8')) as T;
 
-const PROJECTS = golden<CrewProject[]>('ls-projects.json');
 const WORKTREES = golden<CrewWorktree[]>('ls-worktrees-setup.json');
 
-describe('decideFirstRun', () => {
-	const ONLY_CHECKS = WORKTREES.filter((row) => row.ref.startsWith('check/'));
-	const ONE = WORKTREES.filter((row) => !row.ref.startsWith('check/')).slice(0, 1);
-
-	it('no projects → a first run from the start', () =>
-		expect(decideFirstRun([], [])).toEqual({ isFirstRun: true, installing: null }));
-	it('projects, no worktree (a kept check is not one) → a first run', () =>
-		expect(decideFirstRun(PROJECTS, ONLY_CHECKS)).toEqual({ isFirstRun: true, installing: null }));
-	it('its one worktree still installing → a first run, back on that progress', () => {
-		const installing = ONE.map((row) => ({ ...row, installing: true }));
-
-		expect(decideFirstRun(PROJECTS, [...installing, ...ONLY_CHECKS])).toEqual({
-			isFirstRun: true,
-			installing: installing[0]?.ref ?? '',
-		});
-	});
-	it('its one worktree made → not a first run', () =>
-		expect(
-			decideFirstRun(
-				PROJECTS,
-				ONE.map((row) => ({ ...row, installing: false })),
-			),
-		).toEqual({
-			isFirstRun: false,
-		}));
-	it('worktrees → not a first run', () =>
-		expect(decideFirstRun(PROJECTS, WORKTREES)).toEqual({ isFirstRun: false }));
-	it('not read yet → undecided', () => expect(decideFirstRun(null, null)).toBeNull());
-});
-
-describe('readWorktreeState', () => {
-	const row = (patch: Partial<CrewWorktree>) => ({
-		dev_running: false,
-		installing: false,
-		...patch,
-	});
-	const ISSUE = { stage: 'install', project: 'store-api', detail: '' };
-
-	it.each<[ReturnType<typeof row>, WorktreeState]>([
-		[row({}), 'stopped'],
-		[row({ dev_running: true }), 'running'],
-		[row({ installing: true }), 'installing'],
-		[row({ installing: true, issues: [ISSUE] }), 'issue'],
-		[row({ dev_running: true, issues: [ISSUE] }), 'issue'],
-		[row({ issues: [] }), 'stopped'],
-	])('%j → %s', (input, state) => expect(readWorktreeState(input)).toBe(state));
-});
-
-describe('decideOnboarding', () => {
-	const FIRST = { isFirstRun: true as const, installing: null };
-	const RESUME = { isFirstRun: true as const, installing: 'store-front/main' };
-
-	it('crew not read yet → undecided, nothing marked', () =>
-		expect(decideOnboarding(false, null)).toBeNull());
-	it('never onboarded, nothing set up → the first run', () =>
-		expect(decideOnboarding(false, FIRST)).toEqual({ show: FIRST, markDone: false }));
-	it('never onboarded, its one worktree installing → back on that progress', () =>
-		expect(decideOnboarding(false, RESUME)).toEqual({ show: RESUME, markDone: false }));
-	it('never onboarded but crew has worktrees → no first run, marked once', () =>
-		expect(decideOnboarding(false, { isFirstRun: false })).toEqual({
-			show: null,
-			markDone: true,
-		}));
-	it('onboarded, nothing set up (skipped) → no first run: the empty board', () =>
-		expect(decideOnboarding(true, FIRST)).toEqual({ show: null, markDone: false }));
-	it('onboarded with worktrees → nothing to do', () =>
-		expect(decideOnboarding(true, { isFirstRun: false })).toEqual({
-			show: null,
-			markDone: false,
-		}));
-});
-
-describe('the board from crew goldens', () => {
-	it('a broken worktree and a failed check, nothing else (signals has no dev servers: no row)', () => {
-		const problems = listProblems(WORKTREES);
-
-		expect(problems.map((problem) => [problem.name, problem.fix])).toEqual([
-			['store-front/wrk1', { page: 'workstream', ref: 'store-front/wrk1' }],
-			['store-api', { page: 'repo', name: 'store-api' }],
-		]);
-		expect(problems[0]?.what).toBe('store-api install failed · ERR_PNPM_NO_MATCHING_VERSION');
-	});
-
-	it('no failures → no problems and nothing needs you, whatever the projects have', () => {
-		const healthy = WORKTREES.filter((row) => !row.issues?.length);
-
-		expect(listProblems(healthy)).toEqual([]);
-		expect(countNeedsYou(healthy)).toBe(0);
-		expect(countNeedsYou(WORKTREES)).toBe(2);
-	});
-
-	it('a project is failed by its kept check, ready otherwise: no dev servers is ready', () => {
-		const state = (name: string) =>
-			deriveProjectState(
-				PROJECTS.find((project) => project.name === name) as CrewProject,
-				WORKTREES,
-			);
-
-		expect([state('store-front'), state('store-api'), state('signals')]).toEqual([
-			'ready',
-			'failed',
-			'ready',
-		]);
-	});
-
+describe('describeIssue', () => {
 	it('a server that never answered says so', () =>
 		expect(
 			describeIssue({
@@ -191,56 +71,10 @@ describe('readCheck (crew check project --status goldens)', () => {
 	});
 });
 
-describe('describeCheckAction', () => {
-	it.each([
-		['none', 'Check'],
-		['passed', 'Check again'],
-		['failed', 'Check again'],
-		['running', 'Check again'],
-	] as const)('%s → %s', (state, want) => {
-		expect(describeCheckAction(state)).toBe(want);
-	});
-});
-
-describe('summarizeList', () => {
-	it.each([
-		[[], 2, ''],
-		[['web'], 2, 'web'],
-		[['web', 'api'], 2, 'web · api'],
-		[['web', 'api', 'worker'], 2, 'web · api +1'],
-		[['web', 'api', 'worker', 'cron'], 2, 'web · api +2'],
-	])('%j, %i shown → %p', (items, shown, text) => {
-		expect(summarizeList(items, shown)).toBe(text);
-		expect(summarizeList(items, shown)).not.toContain('+0');
-	});
-});
-
 describe('describeServer', () => {
 	it.each([
 		[{ name: 'web', port: 3000 }, 'web :3000'],
 		[{ name: 'web', port: 0 }, 'web'],
 		[{ name: 'web' }, 'web'],
 	])('%j → %p', (server, text) => expect(describeServer(server)).toBe(text));
-});
-
-describe("Home's Set up meta", () => {
-	it('repos without dev servers are just repos; only failures need you', () => {
-		const bare: CrewProject[] = [
-			{ name: 'store-front', path: '/code/store-front', remote: '' },
-			{ name: 'infra-ops', path: '/code/infra-ops', remote: '' },
-		];
-
-		expect(describeSetupMeta(bare, [])).toBe('2 repos on This Mac');
-		expect(
-			describeSetupMeta(bare, [
-				{
-					ref: 'admin/main',
-					path: '/w',
-					dev_running: false,
-					installing: false,
-					issues: [{ stage: 'install', project: 'admin', detail: 'ERR' }],
-				},
-			]),
-		).toBe('1 thing needs you');
-	});
 });

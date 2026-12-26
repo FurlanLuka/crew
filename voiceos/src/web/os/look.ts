@@ -48,7 +48,8 @@ export interface SessionLook {
 export const crashOf = (
 	session: Pick<ApiSessionSummary, 'kind' | 'isActive' | 'status' | 'error'>,
 ): string | null =>
-	session.status === 'stopped' && (session.isActive || session.kind === 'task')
+	session.status === 'stopped' &&
+	(session.isActive || session.kind === 'task' || session.kind === 'setup')
 		? session.error
 		: null;
 
@@ -88,7 +89,7 @@ export const lookOfSession = ({ session, denials, asks, isOffline }: LookParams)
 		return { tone: 'running', state: session.status === 'starting' ? 'Starting' : 'Working' };
 	}
 
-	if (session.kind !== 'task' && !session.isActive) {
+	if (session.kind !== 'task' && session.kind !== 'setup' && !session.isActive) {
 		return { tone: 'off', state: 'Inactive' };
 	}
 
@@ -137,7 +138,7 @@ export const describeKind = (kind: ApiSessionSummary['kind']): string => {
 		case 'chat':
 			return 'plain session';
 		case 'setup':
-			return 'setup';
+			return 'always here · every machine';
 		case 'task':
 			return 'task';
 		default:
@@ -147,6 +148,10 @@ export const describeKind = (kind: ApiSessionSummary['kind']): string => {
 
 // The line under a screen's title.
 export const describeSessionSub = (session: ApiSessionSummary, machines: ApiMachine[]): string => {
+	if (session.kind === 'setup') {
+		return describeKind(session.kind);
+	}
+
 	const where = machineTitle(machines, session.machine);
 	const offline = isOffline(machines, session.machine) ? `${where} is offline` : where;
 	const branch = session.branch ? `branch ${session.branch}` : '';
@@ -163,9 +168,9 @@ export const describeSessionSub = (session: ApiSessionSummary, machines: ApiMach
 const titleOfTask = (tasks: ApiTask[], ref: string): string | null =>
 	tasks.find((task) => task.ref === ref)?.title ?? null;
 
-// Settings parks nothing: its title is its own.
+// Settings and crew's own pages park with their panes' titles.
 export const screenTitle = (
-	screen: Exclude<Screen, { kind: 'settings' }>,
+	screen: Exclude<Screen, { kind: 'settings' | 'page' }>,
 	sessions: ApiSessionSummary[],
 	tasks: ApiTask[],
 ): string => {

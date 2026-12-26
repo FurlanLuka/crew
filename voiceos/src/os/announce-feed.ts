@@ -4,7 +4,7 @@
 // written (session-lines.ts).
 import type { Announce, Announcement } from '../announce/announce.js';
 import { createLogger } from '../log.js';
-import { isSetupRef, isTaskRef } from '../shared/machine-ref.js';
+import { isRemoteSetupRef, isTaskRef } from '../shared/machine-ref.js';
 import { readSpokenTag } from '../shared/spoken-tags.js';
 import { readSessionLabel } from '../shared/machines.js';
 import type { Stamped, State } from '../shared/protocol.js';
@@ -43,7 +43,7 @@ interface ReadTurnNewsParams {
 	boot: string;
 }
 
-// null: not news for the tab — a setup session's turn, an empty reply, or a turn that answered no
+// null: not news for the tab — a remote's setup session's turn, an empty reply, or a turn that answered no
 // send (one the session started itself, or a reply cut off by an interrupt) unless the session
 // wrote its own line for it.
 export const readTurnNews = ({
@@ -54,7 +54,7 @@ export const readTurnNews = ({
 }: ReadTurnNewsParams): TurnNews | null => {
 	const { input } = stamped;
 
-	if (input.type !== 'turn_ended' || isSetupRef(input.ref) || !input.text.trim()) {
+	if (input.type !== 'turn_ended' || isRemoteSetupRef(input.ref) || !input.text.trim()) {
 		return null;
 	}
 

@@ -1,46 +1,7 @@
 // The page's readers over crew's Go-written goldens: what the page reads is what crew prints.
 import { describe, expect, it } from 'bun:test';
 import { readGolden } from '../../../test/support/fake-crew.js';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { describeCost, readBases, readBundleMembers, readLogText, readPlan } from './readers.js';
-
-describe('readBases (crew ls bases --json)', () => {
-	it('each base and how far behind; a failed fetch keeps its error, never a count', () => {
-		expect(readBases(readGolden('ls-bases.json'))).toEqual([
-			{ project: 'store-front', base: 'main', behind: 3, error: null },
-			{ project: 'store-api', base: 'main', behind: 0, error: null },
-			{
-				project: 'signals',
-				base: 'develop',
-				behind: null,
-				error: 'fetch failed: could not read from remote',
-			},
-		]);
-	});
-
-	it('a workspace with no projects → no rows', () => {
-		expect(readBases(readGolden('ls-bases-empty.json'))).toEqual([]);
-	});
-});
-
-describe('readPlan (crew import - --plan --json)', () => {
-	it('one row per project and workspace, with what an import would do', () => {
-		expect(
-			readPlan(readGolden('import-plan.json')).map(
-				(row) => `${row.kind} ${row.name} ${row.status}`,
-			),
-		).toEqual([
-			'project store-front exists',
-			'project store-api clone',
-			'project checkout-api found',
-			'project infra-ops missing',
-			'workspace store-front needs',
-			'workspace admin needs',
-		]);
-		expect(readPlan(readGolden('import-plan.json'))[5]?.detail).toBe('checkout-api, infra-ops');
-	});
-});
+import { describeCost, readLogText } from './readers.js';
 
 describe('describeCost (crew rm … --dry-run --json)', () => {
 	it("the workspace's last worktree → its checkouts, and the document says last", () => {
@@ -80,23 +41,5 @@ describe('readLogText (crew dev logs / setup logs --json)', () => {
 	it('no document or no lines → nothing', () => {
 		expect(readLogText(undefined)).toBe('');
 		expect(readLogText({ lines: [] })).toBe('');
-	});
-});
-
-describe('readBundleMembers (crew export)', () => {
-	const bundle = readFileSync(
-		join(import.meta.dir, '..', '..', '..', 'testdata', 'export-bundle.json'),
-		'utf8',
-	);
-
-	it("each workspace's members by name, as crew wrote them", () =>
-		expect([...readBundleMembers(bundle)]).toEqual([
-			['store-front', ['store-front', 'store-api']],
-			['signals', ['signals']],
-		]));
-
-	it('anything else reads as no workspaces', () => {
-		expect(readBundleMembers('not json').size).toBe(0);
-		expect(readBundleMembers('{"version":2}').size).toBe(0);
 	});
 });

@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 export interface ResolveClaudeBinParams {
 	override: string | undefined;
 	compiled: boolean;
@@ -18,9 +20,23 @@ export const resolveClaudeBin = ({
 		return undefined;
 	}
 
-	// A compiled build can't reach the SDK's bundled claude in node_modules; null means none on PATH.
+	// A compiled build can't reach the SDK's bundled claude in node_modules; null means none found.
 	return which('claude');
 };
+
+// Looked up again on each call: Claude Code installed while crew runs is used from the next start.
+// Its installer puts it in ~/.local/bin, which the server's own PATH may not have.
+export const findClaude = (home: string): string | null | undefined =>
+	resolveClaudeBin({
+		override: process.env.VOICEOS_CLAUDE_BIN,
+		compiled: isCompiled(),
+		which: (command) =>
+			Bun.which(command) ?? Bun.which(command, { PATH: join(home, '.local', 'bin') }),
+	});
+
+// For a log line: null is none found, undefined the SDK's own.
+export const describeClaude = (bin: string | null | undefined): string =>
+	bin === null ? 'none' : (bin ?? 'sdk-bundled');
 
 export const isCompiled = (main: string = Bun.main): boolean => {
 	return main.startsWith('/$bunfs/') || main.includes('~BUN');

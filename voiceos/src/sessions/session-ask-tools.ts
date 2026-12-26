@@ -13,6 +13,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { createLogger } from '../log.js';
+import { isSetupRef } from '../shared/machine-ref.js';
 import {
 	type Attachment,
 	MAX_ATTACHMENTS,
@@ -206,41 +207,49 @@ export class SessionAskBridge {
 						toResult(await request('task', workstream ?? '', title, body ? { body } : {})),
 				),
 				...(task ? this.taskTools(ref, task, request) : []),
-				tool(
-					'search_files',
-					'Search your own folders: the lines matching a regex (with file and line), or the files whose names match a wildcard. Secret files, .git, node_modules and binaries are left out. Read-only.',
-					{
-						pattern: z
-							.string()
-							.optional()
-							.describe(
-								'A regex over each line; case-insensitive unless it has a capital. A repeated group or a backreference is matched as plain text, and lines over 2000 characters are skipped',
-							),
-						name: z
-							.string()
-							.optional()
-							.describe('A filename wildcard ("*.jsonl"); alone, it lists the files'),
-						path: z
-							.string()
-							.optional()
-							.describe(
-								'Where to start, inside your folders; the folder you work in when left out',
-							),
-					},
-					async ({ pattern, name, path }) => {
-						const params = {
-							...(pattern ? { pattern } : {}),
-							...(name ? { name } : {}),
-							...(path ? { path } : {}),
-						};
+				// The Crew session's folder is the home folder, and this tool never asks.
+				...(isSetupRef(ref)
+					? []
+					: [
+							tool(
+								'search_files',
+								'Search your own folders: the lines matching a regex (with file and line), or the files whose names match a wildcard. Secret files, .git, node_modules and binaries are left out. Read-only.',
+								{
+									pattern: z
+										.string()
+										.optional()
+										.describe(
+											'A regex over each line; case-insensitive unless it has a capital. A repeated group or a backreference is matched as plain text, and lines over 2000 characters are skipped',
+										),
+									name: z
+										.string()
+										.optional()
+										.describe('A filename wildcard ("*.jsonl"); alone, it lists the files'),
+									path: z
+										.string()
+										.optional()
+										.describe(
+											'Where to start, inside your folders; the folder you work in when left out',
+										),
+								},
+								async ({ pattern, name, path }) => {
+									const params = {
+										...(pattern ? { pattern } : {}),
+										...(name ? { name } : {}),
+										...(path ? { path } : {}),
+									};
 
-						return {
-							content: [
-								{ type: 'text' as const, text: await searchFiles(params, withMemoryDir(roots)) },
-							],
-						};
-					},
-				),
+									return {
+										content: [
+											{
+												type: 'text' as const,
+												text: await searchFiles(params, withMemoryDir(roots)),
+											},
+										],
+									};
+								},
+							),
+						]),
 			],
 		});
 	}

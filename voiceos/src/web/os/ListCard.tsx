@@ -8,7 +8,6 @@ import { useMemo } from 'react';
 import type { SessionsQuery, ListRow } from './lists.js';
 import { useOverview, usePane } from './os-context.js';
 import { type ListPaneData, listViewOf } from './tools/list-tools.js';
-import { SETUP_PATH } from './nav.js';
 import { OsRow } from './OsRow.js';
 import { TOOL } from '../../shared/os-tools.js';
 import { VoiceBar } from './VoiceBar.js';
@@ -73,6 +72,9 @@ export const ListCard = ({
 		.flatMap((group) => group.rows)
 		.filter((row) => row.tone === 'needs').length;
 
+	// Crew is always there: with nothing else, the list still says how to start.
+	const groups = data.groups.filter((group) => !group.isCrew);
+
 	useLiveReport(fresh, report);
 
 	return (
@@ -86,7 +88,7 @@ export const ListCard = ({
 				</div>
 			</div>
 			<div className="os-list">
-				{data.groups.length === 0 && (
+				{groups.length === 0 && (
 					<div className="os-empty">
 						<p>{view.empty}</p>
 						{isSessions && (
@@ -94,9 +96,9 @@ export const ListCard = ({
 								<button type="button" className="btn primary" onClick={() => run('start')}>
 									Start a session
 								</button>
-								<a className="btn ghost" href={SETUP_PATH}>
-									Make a workstream in Set up
-								</a>
+								<button type="button" className="btn ghost" onClick={() => run('new_workstream')}>
+									Make a workstream
+								</button>
 							</div>
 						)}
 					</div>
@@ -163,7 +165,7 @@ export const ListCard = ({
 				{isSessions && (
 					<div className="os-list-end">
 						<SessionsToggle data={data} run={run} />
-						{data.groups.length > 0 && (
+						{groups.length > 0 && (
 							<button type="button" className="os-list-more" onClick={() => run('start')}>
 								Start a session
 							</button>

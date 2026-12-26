@@ -5,10 +5,12 @@ import {
 	keepWords,
 	liveWordsOf,
 	noteSent,
-	onKept,
+	fillBox,
+	onBox,
 	onSent,
 	placeholderOf,
 	takenAfter,
+	takeFocusFor,
 	takesSpeech,
 } from './composer.js';
 import { permission, summary } from './spec-fixtures.js';
@@ -196,7 +198,10 @@ describe('takesSpeech', () => {
 describe('keepWords', () => {
 	it('its box on screen → handed to it, the draft untouched', () => {
 		const kept: string[] = [];
-		const stop = onKept('store-front/main', (words) => void kept.push(words));
+		const stop = onBox('store-front/main', {
+			keep: (words) => void kept.push(words),
+			fill: () => undefined,
+		});
 
 		keepWords('store-front/main', 'run the tests');
 		stop();
@@ -206,7 +211,7 @@ describe('keepWords', () => {
 	});
 
 	it('only another box on screen → added to its own draft', () => {
-		const stop = onKept('signals/main', () => undefined);
+		const stop = onBox('signals/main', { keep: () => undefined, fill: () => undefined });
 
 		keepWords('store-api/main', 'run the tests');
 		keepWords('store-api/main', 'and push');
@@ -214,5 +219,49 @@ describe('keepWords', () => {
 
 		expect(drafts.get('store-api/main')).toBe('run the tests\nand push');
 		drafts.delete('store-api/main');
+	});
+});
+
+describe('fillBox', () => {
+	const REF = 'setup';
+
+	const clear = () => {
+		drafts.delete(REF);
+		takeFocusFor(REF);
+	};
+
+	it('its box not open → its draft, and the box is told to take the cursor, once', () => {
+		fillBox(REF, 'Add a repo: ', true);
+
+		expect(drafts.get(REF)).toBe('Add a repo: ');
+		expect([takeFocusFor(REF), takeFocusFor(REF)]).toEqual([true, false]);
+		clear();
+	});
+
+	it("another row's words → in place of the last row's, untouched since", () => {
+		fillBox(REF, 'Add a repo: ', false);
+		fillBox(REF, 'Rename store-front/main to ', false);
+
+		expect(drafts.get(REF)).toBe('Rename store-front/main to ');
+		clear();
+	});
+
+	it("the developer's own words in the box → kept, the row's under them", () => {
+		drafts.set(REF, 'please');
+		fillBox(REF, 'Add a repo: ', false);
+
+		expect(drafts.get(REF)).toBe('please\nAdd a repo: ');
+		clear();
+	});
+
+	it('its box on screen → handed the whole text', () => {
+		const shown: string[] = [];
+		const stop = onBox(REF, { keep: () => undefined, fill: (text) => void shown.push(text) });
+
+		fillBox(REF, 'Add a repo: ', true);
+		stop();
+
+		expect(shown).toEqual(['Add a repo: ']);
+		clear();
 	});
 });

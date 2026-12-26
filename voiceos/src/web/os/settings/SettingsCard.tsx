@@ -3,7 +3,6 @@ import { describeDiscordTarget } from '../../discord-status.js';
 import { useDiscord } from '../../use-discord.js';
 import { usePhoneCount } from '../../use-your-phone.js';
 import { TOOL } from '../../../shared/os-tools.js';
-import { SETUP_PATH } from '../nav.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
 import { OsRow } from '../OsRow.js';
 import { describeUsage } from '../status.js';
@@ -13,29 +12,34 @@ import {
 	describeMachines,
 	describePhones,
 	describeVoice,
-	OPENING_NAMES,
 	type RowLook,
+	SECTION_HEADS,
 	SECTIONS,
 	type SectionId,
 } from './sections.js';
-import { useOpening } from './opening-choice.js';
 
-const HEADS = ['Chat', 'crew'] as const;
+// Crew's own pages, first in their group: each takes the big card, where a setting opens beside.
+const PAGES = [
+	{
+		id: 'workstreams',
+		title: 'Workstreams',
+		sub: 'Your repos checked out to work in, and their dev servers',
+	},
+	{ id: 'repos', title: 'Repos', sub: 'How each one installs and runs' },
+];
 
 export const SettingsCard = () => {
 	const { machines } = useOverview();
 	const { missingKeys, isPhoneKey } = useOsActions();
-	const { run, side, sideArgs, title } = usePane();
+	const { run, side, sideArgs, title, subtitle } = usePane();
 	const discord = useDiscord();
 	const phoneCount = usePhoneCount();
-	const opening = useOpening();
 	const usage = describeUsage(useResource({ kind: 'status' })?.data?.usage);
 
 	const looks: Record<SectionId, RowLook> = {
 		phone: describePhones(phoneCount),
 		voice: describeVoice(missingKeys),
 		say: { sub: 'Examples' },
-		opening: { sub: 'What you see first', state: OPENING_NAMES[opening] },
 		machines: describeMachines(machines),
 		discord:
 			discord.view.kind === 'on'
@@ -45,6 +49,11 @@ export const SettingsCard = () => {
 						state: 'On',
 					}
 				: { sub: 'Messages and images from your sessions' },
+		updates: { sub: 'New releases of crew' },
+		backups: { sub: "crew's records, never your checkouts" },
+		network: { sub: 'How other devices reach your dev servers' },
+		disk: { sub: 'What crew can clear' },
+		uninstall: { sub: 'Stops everything crew runs' },
 	};
 
 	return (
@@ -52,15 +61,27 @@ export const SettingsCard = () => {
 			<div className="os-card-head">
 				<div className="os-head-text">
 					<h2>{title}</h2>
-					<p className="os-sub">
-						Repos, dev servers and updates are in <a href={SETUP_PATH}>Set up</a>
-					</p>
+					<p className="os-sub">{subtitle}</p>
 				</div>
 			</div>
 			<div className="os-list">
-				{HEADS.map((head) => (
+				{SECTION_HEADS.map((head) => (
 					<section key={head} className="os-group" aria-label={head}>
 						<div className="os-lbl">{head}</div>
+						{head === 'Workspace' &&
+							PAGES.map((page) => {
+								const open = () => run(page.id);
+
+								return (
+									<OsRow
+										key={page.id}
+										{...page}
+										isOn={false}
+										onPress={open}
+										button={{ label: 'Open', press: open }}
+									/>
+								);
+							})}
 						{SECTIONS.filter((section) => section.head === head).map((section) => {
 							const open = () => run(`open:${section.id}`);
 

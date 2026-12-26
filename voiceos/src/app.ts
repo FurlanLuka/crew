@@ -21,8 +21,11 @@ import { persistNames } from './memory/names.js';
 import { persistGroups } from './memory/groups.js';
 import { persistHands } from './memory/hands.js';
 import { persistModes } from './memory/modes.js';
+import { createFirstRun } from './memory/first-run.js';
+import { createClaudeRunner, createClaudeStatusReader } from './sessions/claude-status.js';
+import { buildWorkerEnv } from './sessions/worker.js';
 import { persistOnboarded } from './memory/onboarded.js';
-import { resolveClaudeBin, isCompiled } from './sessions/claude-bin.js';
+import { describeClaude, findClaude } from './sessions/claude-bin.js';
 import { createTaskEffects } from './crew/task-effects.js';
 import { SessionManager, connectStore } from './sessions/manager.js';
 import { type SecretCopy, startSecretSweep } from './sessions/secrets.js';
@@ -48,13 +51,9 @@ const token = ensureToken(paths);
 const isSpeechSimulated = process.env.VOICEOS_DEBUG_SPEECH === '1';
 const store = new Store();
 
-const claudeBin = resolveClaudeBin({
-	override: process.env.VOICEOS_CLAUDE_BIN,
-	compiled: isCompiled(),
-	which: (command) => Bun.which(command),
-});
+const readClaudeBin = () => findClaude(paths.home);
 
-log.info('claude executable', { bin: claudeBin ?? 'sdk-bundled' });
+log.info('claude executable', { bin: describeClaude(readClaudeBin()) });
 
 renameSession({ file: paths.sessionsFile, from: LEGACY_SETUP_REF, to: SETUP_REF });
 
@@ -90,7 +89,7 @@ if (sweptAttachments > 0) {
 let deliverSecret: ((copy: SecretCopy) => void) | null = null;
 
 const manager = new SessionManager({
-	claudeBin: claudeBin ?? undefined,
+	findClaude: readClaudeBin,
 	mediaDir,
 	attachmentsDir,
 	secretsDir,
@@ -165,8 +164,11 @@ store.onEffect((effect) => {
 // Assigned once the gateway starts below; the recorded state names its port.
 let gateway: ReturnType<typeof startGateway> | null = null;
 
+const firstRun = createFirstRun(store);
+
 const machines = connectMachines({
 	store,
+	onListed: firstRun.noteListed,
 	voiceDir: paths.voiceDir,
 	home: paths.home,
 	mediaDir,
@@ -233,7 +235,7 @@ const pollTimer = setInterval(async () => {
 const proxyPort = Number(process.env.VOICEOS_PROXY_PORT) || null;
 const proxyHttpsPort = Number(process.env.VOICEOS_PROXY_HTTPS_PORT) || null;
 
-// Set up's door to crew on any machine.
+// The page's door to crew on any machine.
 const runSetupCommand = createSetupRunner({
 	runLocal: spawnRunner,
 	startLocal: startDetached,
@@ -286,7 +288,18 @@ gateway = startGateway({
 			proxyHttpsPort,
 			tailscaleHost: readTailscaleHost(),
 		}),
-	onAction: (action) => store.dispatch(action),
+	firstRun,
+	readClaude: createClaudeStatusReader({
+		findClaude: readClaudeBin,
+		run: createClaudeRunner(
+			buildWorkerEnv({
+				base: process.env,
+				ref: SETUP_REF,
+				home: paths.home,
+				shouldKeepApiKey: false,
+			}),
+		),
+	}),
 	readHealth: () => ({
 		pid: process.pid,
 		seq: store.state.seq,

@@ -85,11 +85,18 @@ const KeyItem = ({ name }: { name: VoiceKeyName }) => {
 	);
 };
 
-export const VoiceSettings = () => (
+// The three keys, one form each: here and in the first run.
+export const VoiceKeys = () => (
 	<>
 		{KEYS.map((key) => (
 			<KeyItem key={key} name={key} />
 		))}
+	</>
+);
+
+export const VoiceSettings = () => (
+	<>
+		<VoiceKeys />
 		<small className="c-dim os-foot-note">Keys stay on This Mac.</small>
 	</>
 );

@@ -164,7 +164,11 @@ interface WorkerBriefing {
 	onBriefed: () => void;
 }
 
-type InitMessage = RawMessage & { session_id?: string; model?: string };
+type InitMessage = RawMessage & {
+	session_id?: string;
+	model?: string;
+	claude_code_version?: string;
+};
 
 export interface WorkerOptions {
 	ref: string;
@@ -179,6 +183,8 @@ export interface WorkerOptions {
 	permissions: PermissionBridge;
 	emit: (observation: Observation) => void;
 	onSessionId: (sessionId: string) => void;
+	// The Claude Code that runs, as its first message names it.
+	onClaudeVersion?: (version: string) => void;
 	briefing?: WorkerBriefing;
 	onResumeFailed: () => void;
 	runQuery?: typeof sdkQuery;
@@ -194,7 +200,8 @@ export interface WorkerOptions {
 	// The setup session (isPinned) shows no images from its folder (the home folder).
 	isPinned: boolean;
 	peerServer?: () => McpSdkServerConfigWithInstance;
-	// A task's session: its worktree hooks and the install refusal (sessions/task-run.ts). Never
+	// A task's session: its worktree hooks and the install refusal (sessions/task-run.ts). The Crew
+	// session: the prompt before anything destructive (sessions/crew-guard.ts). Never
 	// part of the launch a fork copies: a fork denies every tool by its own hook.
 	hooks?: Partial<Record<HookEvent, HookCallbackMatcher[]>>;
 }
@@ -624,6 +631,11 @@ export class Worker {
 					raw.session_id
 				) {
 					this.isInitialized = true;
+
+					if (raw.claude_code_version) {
+						this.options.onClaudeVersion?.(raw.claude_code_version);
+					}
+
 					this.sentBeforeInit = [];
 					this.sessionId = raw.session_id;
 					this.options.onSessionId(raw.session_id);

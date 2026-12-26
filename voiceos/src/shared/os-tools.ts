@@ -22,6 +22,12 @@ export const TOOL = {
 	groupDetails: 'group-details',
 	startSession: 'start-session',
 	manageSession: 'manage-session',
+	workstreams: 'workstreams',
+	repos: 'repos',
+	workstream: 'workstream',
+	newWorkstream: 'new-workstream',
+	repo: 'repo',
+	addRepo: 'add-repo',
 } as const;
 
 // Every card beside the big one shares one place: opening another replaces it, as the tab did.
