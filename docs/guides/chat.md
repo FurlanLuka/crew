@@ -1,14 +1,15 @@
 # Chat
 
-Chat is the tab of crew's page where you work with your sessions. Each crew workstream has a Claude Code
+Chat is crew's page: where you work with your sessions, and with Crew, the one that sets everything
+up. Each crew workstream has a Claude Code
 session of its own, and so has each of its tasks. You click, type, or talk to them: say "open all tasks"
 or "allow", or press the button, and the same thing happens. It needs no key to click and type in;
 talking to it takes three of your own.
 
 It runs on your machine, next to crew. The sessions are ordinary Claude Code sessions on your own Claude
-Code login, working in crew's workstreams. Beside Chat, [**Set up**](setup.md) is where repos,
-projects, workstreams and machines are configured. Bare `crew` starts crew's server and opens the page on
-**Home**, where you pick one.
+Code login, working in crew's workstreams. Repos, workstreams, machines and crew's own settings are cards
+here too, described in [Crew and settings](setup.md). Bare `crew` starts crew's server and opens the
+page.
 
 Chat has one design, laid out by the size of the screen, so it is the same page on a computer, a tablet
 and a phone. Its `/` commands and what you can say are listed in [Chat commands](chat-commands.md). New
@@ -24,7 +25,7 @@ to it? [Working in Chat](../tutorials/2-chat.md) walks through it step by step, 
 
 - [What you need](#what-you-need)
 - [First run](#first-run)
-- [Set up and the setup session](#set-up-and-the-setup-session)
+- [Crew](#crew)
 - [From two repos to a working feature](#from-two-repos-to-a-working-feature)
 - [The page](#the-page)
 - [Sessions and groups](#sessions-and-groups)
@@ -60,7 +61,7 @@ to it? [Working in Chat](../tutorials/2-chat.md) walks through it step by step, 
 ## What you need
 
 - **crew**, installed. Chat shows crew's workstreams and adds nothing of its own. With no
-  workstream yet, [Set up](#set-up-and-the-setup-session) makes one for you (or type it out with
+  workstream yet, [Crew](#crew) makes one for you (or type it out with
   [the first tutorial](../tutorials/1-install-and-first-worktree.md)).
 - **tmux**, because crew's server runs in a tmux session that crew keeps alive.
 - **Claude Code** (`claude` on your PATH), signed in. Every session is Claude Code on your login,
@@ -112,24 +113,20 @@ setting a cookie. If you lose the cookie, or want to sign in from another browse
 A phone or tablet gets a link of its own that stays signed in: see
 [On a phone or tablet](#on-a-phone-or-tablet).
 
-**On a fresh crew**, the page walks you through picking your checkouts and making a workstream, and
-[the walkthrough](#from-two-repos-to-a-working-feature) goes from there to a working feature.
+**On a fresh crew**, the page checks that Claude Code is installed and signed in, offers the voice
+keys (skip them if you like), and opens on [Crew](#crew) with a few things you could ask it.
+[The walkthrough](#from-two-repos-to-a-working-feature) goes from there to a working feature.
 
-## Set up and the setup session
+## Crew
 
-**Set up** is where crew is configured, one machine at a time: repos (install, dev servers,
-environment), projects and their workstreams, machines, backups and settings, each a form that runs
-a `crew` command and shows it. Beside the forms, each machine has its own **setup session**: a
-Claude Code session in your home folder, with the crew CLI, that you type to in Set up's **Setup
-with Claude** chat. It reads a repo, works out its install and dev servers, asks only what it can't
-know and records it with crew commands; the chat shows each command it recorded.
+**Crew** is a session that is always there, first in the list: a Claude Code session in your home
+folder, with the crew CLI, that sets crew up when you ask. It reads a repo, works out its install and
+dev servers, asks only what it can't know and records it with crew commands, each with a **✓
+recorded** line under it. There is one, for every machine. It can't be closed or deactivated, and
+the crew mark at the top left opens it. While it installs a workstream, that workstream shows beside
+the chat. [Crew and settings](setup.md) covers it, and the pages for workstreams, repos and machines.
 
-The setup session belongs to Set up. It is never in Chat's lists, and its questions and
-permissions are answered in the chat. It still runs on every machine, started with the server and
-kept running, so the chat answers whenever you open it. [The Set up guide](setup.md) walks every
-page and the chat.
-
-It runs in auto mode like every session, and it asks before anything destructive. crew moves a
+It runs in auto mode like every session, and shows you a permission card before anything destructive. crew moves a
 removed checkout to its trash and empties it in the background, and deletes the workstream's `crew/…`
 branches, so treat a removal as final.
 
@@ -142,14 +139,13 @@ This is the whole loop on two small repos: `store-api` serves products and `stor
 from `API_URL`. Each dev command must listen on the port crew hands it in `$PORT`
 ([Tutorial 1](../tutorials/1-install-and-first-worktree.md#dev-servers) says how).
 
-1. **Set it up.** In Set up, tick both checkouts and make a `store-front/main` workstream with them,
-   then ask Setup with Claude: "Work out the dev servers for store api and store app, and wire the
-   store app's API URL to the store API." The setup session reads each repo, records its dev server
-   with `crew dev add` and the binding with `crew add binding`, and runs `crew check repo` until
-   each passes.
+1. **Set it up.** Ask Crew: "Add the store-api and store-app repos from ~/code, work out their dev
+   servers, wire the store app's API URL to the store API, and make store-front/main with both." It
+   reads each repo, records its dev server with `crew dev add` and the binding with `crew add
+   binding`, and runs `crew check repo` until each passes.
 2. **It reports back** in the chat, with a line for each crew command it recorded.
-3. **Open it.** Press **Open in Chat** on the workstream's page. That activates its main session and
-   shows it. (In Chat, **Start a session** under the list does the same.)
+3. **Open it.** Press **Open its session** on the workstream beside the chat. That activates its main
+   session and shows it. (**Start a session** under the Sessions list does the same.)
 4. **Start its servers.** Open **Dev servers** beside the session and press **Start**. Both come up on
    this workstream's own ports.
 5. **Build something.** Type (or say) "Add a search box to the store app's product page that
@@ -163,7 +159,7 @@ from `API_URL`. Each dev command must listen on the port crew hands it in `$PORT
 ## The page
 
 One big card in the middle holds what you are working on: a session, a task, or a list (**Sessions**
-or **All tasks**). Chat opens on **Sessions**, and so does closing the last card; a link to a
+or **All tasks**). Chat opens on **Crew**, and closing the last card lands on **Sessions**; a link to a
 session opens that session, and a reload keeps what was on screen.
 
 Opening something else parks what was there on the rail at the left, newest first. Each entry is
@@ -171,8 +167,9 @@ three lines of text: the name with its dot, its state in its colour ("Needs you 
 of 12 tests"), and in grey what it waits on ("Approve the plan?", "A call was blocked: git push") or
 else the last thing it said. Click an entry to bring it back. **Back** brings back the newest one, and
 ⌘Z (when you are not typing) or a toast's **Undo** undoes the last step instead; a change that cannot
-be undone, such as words sent or an answer given, says so. Until the first thing is parked, the big
-card has the whole width and Sessions and All tasks sit in the top bar.
+be undone, such as words sent or an answer given, says so. Crew is always the rail's
+first entry while something else is in play. Until then, the big card has the whole width and Sessions
+and All tasks sit in the top bar.
 
 Inside a session you see its stream, the tasks it opened as cards where it opened
 them, and what it waits on (a permission, a plan, a question, a blocked call, queued words) above the
@@ -203,7 +200,7 @@ an inactive one has no process, keeps its conversation, and resumes it when you 
 
 ![The Sessions list: a group called search with store/main and store/wrk1, and Build box's store/main under Other](../images/chat/sessions.png)
 
-**Sessions** lists the active ones by group. **Open** on a row opens the session; the row itself opens
+**Sessions** lists Crew, then the active ones by group. **Open** on a row opens the session; the row itself opens
 its details beside the list:
 
 - **Name**: rename it, or clear the name to go back to crew's. The name shows everywhere on the page,
@@ -220,18 +217,19 @@ list opens the group: rename it, take one out, deactivate them all, or ungroup.
 
 **Start a session**, under the list, asks which machine first (when you have more than one), then
 offers its inactive sessions to activate, or a new plain session in a folder you name. A machine that is
-offline is listed with why. Repos and workstreams are made in Set up.
+offline is listed with why. Repos and workstreams are made by
+[Crew](#crew), or with the forms on their pages.
 
 ![Start a session beside the Sessions list: pick a machine first, This Mac or Build box](../images/chat/start-session.png)
 
 **Plain sessions.** Not everything needs repos. A plain session is a Claude conversation in a folder, with
 no crew instructions and no dev servers. crew keeps each as a folder workstream of the reserved `chat`
 project, so it is `chat/<id>` (`crew ls workstreams chat` lists them; `crew chat add` and `crew chat rm`
-do the same from a terminal). Set up's **New workstream → A folder** makes a folder workstream under a
-project and name you pick, and that one does get crew's instructions.
+do the same from a terminal). Ask Crew for a workstream from a folder to get
+one under a project and name you pick, and that one does get crew's instructions.
 
 The active set, names and groups are the page's own preferences, the same in every browser and kept across
-restarts. They have no `crew` command. A setup session is never active: it runs for Set up's chat.
+restarts. They have no `crew` command. Crew isn't part of any of them: it always runs.
 
 ## Writing to sessions
 
@@ -302,7 +300,8 @@ you change it, across restarts too, and its stream shows the change ("Mode: Plan
   Skip when it runs as root, so on such a machine the session stays in the mode it had, with a line saying
   why.
 
-Questions and plans always come to you, in every mode. Set up's chat stays in Auto.
+Questions and plans always come to you, in every mode. Crew stays in Auto, and asks
+before anything destructive all the same.
 
 ## Auto mode and approvals
 
@@ -359,8 +358,7 @@ Questions you mark with "by the way" don't queue: they are answered aside (see
 ## Attaching files
 
 You can hand a session a screenshot, a log or any other file. On a session's page, paste it
-(Cmd+V), drop it anywhere on the page, or click the paperclip beside the box. The same works in Set
-up's Setup with Claude chat. Each file becomes a chip above the box, a thumbnail for an image and
+(Cmd+V), drop it anywhere on the page, or click the paperclip beside the box. Each file becomes a chip above the box, a thumbnail for an image and
 the name and size for anything else, and every tab you have open shows the same chips. The ✕ on a
 chip takes it off. With no session on screen there is nothing to attach to, so the page says "Open
 a session to attach files." and keeps nothing.
@@ -497,7 +495,7 @@ so Chat asks you to confirm first, as it does when you type them.
 
 ## The / menu
 
-Type `/` at the start of a session's box, or in Set up's chat, and a menu opens with that session's
+Type `/` at the start of a session's box and a menu opens with that session's
 commands: Claude Code's own that work here, your project and user commands, skills and plugin
 commands, each with its description, then the page's own under **Chat**. Typing narrows it, the arrow keys move,
 Enter or Tab picks, Esc closes. Picking one of Claude's fills it in so you can add what it should work
@@ -528,7 +526,7 @@ hands that workstream's main session the failure, with its log. Asking the sessi
 
 ## Settings
 
-![Settings: phone and tablet, voice, what you can say and opening crew under Chat, then machines and Discord under crew](../images/chat/settings.png)
+![Settings: workstreams, repos and machines, then phone and tablet, voice and what you can say under Chat, then Discord, updates and the rest under crew](../images/chat/settings.png)
 
 The gear at the right end of the top bar opens **Settings**; press it again to go back. Each row opens
 its details beside the list:
@@ -537,11 +535,11 @@ its details beside the list:
   ([below](#on-a-phone-or-tablet)).
 - **Voice**: the three keys.
 - **What you can say**: examples to try.
-- **Opening crew**: Home or Chat first, remembered by this browser.
-- **Machines**: which are connected, and why one is not.
 - **Discord**: where messages and files go, and turning it off.
 
-Repos, dev servers and updates are in Set up.
+The others are crew's own: **Workstreams**, **Repos** and **Machines** at the top, and **Updates**,
+**Backups**, **Addresses and proxy**, **Disk** and **Uninstall crew** under crew.
+[Crew and settings](setup.md) describes them.
 
 ## Voice keys
 
@@ -575,8 +573,7 @@ needs no restart or reload. The keys stay with crew's server and never reach the
 ## Speaking and clicking
 
 With all three keys set, voice turns on when Chat opens, so you can talk to it straight away. Turn it off
-with the voice button left of the box and this browser remembers that until you turn it on again; going to
-Home or Set up turns it off for the moment. A browser that won't open the mic without a tap (Safari on an
+with the voice button left of the box and this browser remembers that until you turn it on again. A browser that won't open the mic without a tap (Safari on an
 iPhone, or a permission you said no to) gets a line saying to tap the mic. Every button on screen is also
 something you can say, and crew picks the action the button would run, so "dev servers", "show tasks", "open
 the checkout task", "go back", "allow" or "approve the plan" do what clicking them does. You don't need
@@ -808,15 +805,14 @@ when it is back.
 
 Each time the link connects, the machine's sessions are matched to the active set: active ones
 that are stopped start, and inactive ones still running are stopped. A deactivate you made while it
-was out of reach lands then. The machine's setup session is left running: Set up's chat for that
-machine talks to it.
+was out of reach lands then.
 
 A change to your machines that could not be made (a host already connected, one ssh cannot reach,
 or crew's reason when the list was not saved) shows as a line under the top bar until you dismiss
 it.
 
 A machine is either a main or a remote, never both: `crew server` refuses on a remote, and
-`crew server remote` refuses on a main. Removing it in Set up (or `crew server machines rm <id>`)
+`crew server remote` refuses on a main. Removing it in Settings → **Machines** (or `crew server machines rm <id>`)
 stops driving a machine. Its sessions keep running there.
 
 ### Trying a branch on every machine
@@ -833,7 +829,7 @@ to the release.
 
 | Command | What it does |
 | --- | --- |
-| `crew` | Starts crew's server (Chat and Set up) if it is not answering and opens the page, or prints the link with no browser. Safe to run any time. |
+| `crew` | Starts crew's server if it is not answering and opens the page, or prints the link with no browser. Safe to run any time. |
 | `crew server` | Prints the server's status. |
 | `crew server start` | Starts it if needed and prints the sign-in links; asks for a missing key at a terminal. |
 | `crew server restart` | Stops and starts it. Use it after `crew update`; a key needs no restart. |
@@ -867,7 +863,7 @@ because that would end your sessions. It says so when an update is waiting. Run
 `crew server restart` when you are ready. A remote picks up the new version on its next connect,
 at once; a session at work there is cut off and resumes on the new release. You don't have to update
 a remote yourself: when one runs an older release than this machine, crew's server runs `crew update`
-there over SSH and reconnects; Set up shows a command
+there over SSH and reconnects; the page shows a command
 that machine's crew can't run yet as "Build box runs crew X — it updates from this Mac". A remote on a
 *newer* release is never downgraded; you are told to update this machine instead.
 
@@ -941,8 +937,7 @@ answer. Run `crew server` to relaunch it, and `crew server logs` to see why it s
 shell you ran crew from. Install what it names (`crew doctor --install`), or point
 `VOICEOS_CLAUDE_BIN` at your `claude`.
 
-**A machine says "out of reach" or "needs a fix"** (in Settings, or in Set up's machine
-picker). It shows the reason. The common ones:
+**A machine says "out of reach" or "needs a fix"** (in Settings → **Machines**). It shows the reason. The common ones:
 
 | It says | Fix |
 | --- | --- |
@@ -1013,11 +1008,11 @@ link that carries your token, or a phone's own link.
 - **Dictation** is billed by Soniox by audio time, only while you dictate
   ([Soniox pricing](https://soniox.com/pricing)).
 - **Voice** bills each of your keys. Soniox bills the time voice is on, listening or speaking, so turn it off
-  when you don't need it. Going to Home or Set up turns it off, and closing the browser tab does within half
+  when you don't need it. Closing the browser tab turns it off within half
   a minute. Switching to another browser tab does not: it keeps listening. Each request is a Jev call or two
   and sometimes a Haiku one, and news is one Haiku call at most per finished turn, none when the session
   wrote its own line.
 
-More: [Chat commands](chat-commands.md) · [Set up](setup.md) · [how crew works](../concepts.md) ·
+More: [Chat commands](chat-commands.md) · [Crew and settings](setup.md) · [how crew works](../concepts.md) ·
 [every crew command](../commands.md) · [the remote machine tutorial](../tutorials/3-remote-machine.md) ·
 [how crew's server is built](../../voiceos/README.md)

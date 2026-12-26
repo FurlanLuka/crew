@@ -4,7 +4,7 @@ Thanks for looking. crew is two programs in one repo:
 
 - **`crew/`**: the Go CLI (and the one TUI left, for launching Claude). It manages projects,
   workspaces and worktrees, dev servers on stable ports, and env bindings between services.
-- **`voiceos/`**: crew's web server, Bun/TypeScript: the page (Home, Set up, and Chat, which
+- **`voiceos/`**: crew's web server, Bun/TypeScript: the page (Chat, which
   runs a Claude Code session per workstream) on top of crew.
 
 Bug reports, fixes and ideas are all welcome. For anything bigger than a small fix, open an issue
@@ -70,7 +70,7 @@ else that needs a key to a workflow.
 
 ## How changes are expected to look
 
-- **Every feature is a command.** The page (Chat and Set up) and the launch TUI compose crew
+- **Every feature is a command.** The page (Chat) and the launch TUI compose crew
   commands, and nothing is page-only. A new command goes in `crew/internal/help/help.go`, and its
   usage line and output format go in `skills/crew/SKILL.md` (a test checks this). Regenerate the command reference with
   `UPDATE_DOCS=1 go test ./internal/help -run TestCommandsDocIsCurrent` (from `crew/`).

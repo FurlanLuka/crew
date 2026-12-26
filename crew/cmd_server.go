@@ -17,7 +17,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 )
 
-// cmdServer is crew's server — Chat and Set up in one process:
+// cmdServer is crew's server — its page, Chat, in one process:
 // crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev].
 // Bare `crew server` is its status; bare `crew` is the start with the
 // browser (cmdBare).
@@ -114,9 +114,8 @@ func serverDispatch(args []string, bare string) {
 }
 
 // cmdBare is crew with no command: its server started when needed and the
-// page opened — Set up and Chat both live there. It never blocks: no
-// key prompt (keys are set on the page), and claude is not required here
-// (the page says when a session cannot start without it). Only tmux is.
+// page opened. It never blocks: no key prompt (keys are set on the page), and
+// claude is not required here (the page says when it is missing). Only tmux is.
 func cmdBare(args []string) {
 	for _, a := range args {
 		if a != "--no-open" {

@@ -345,7 +345,7 @@ func main() {
 const configureInBrowser = "configure in the browser: run crew"
 
 // cmdRemovedTUI is crew workspace / crew project: the TUIs that lived there
-// are the web's Set up now; the words keep a non-interactive meaning — the
+// are crew's page now; the words keep a non-interactive meaning — the
 // table, and where to configure.
 func cmdRemovedTUI(cmd string) {
 	if cmd == "workspace" {

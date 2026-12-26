@@ -3,7 +3,7 @@
 In [the first tutorial](1-install-and-first-worktree.md) you made the `store/main` workstream with
 store-front and store-api, and then [a second
 workstream](1-install-and-first-worktree.md#a-second-workstream), `store/wrk1`. Both run their dev servers
-on their own ports. This one is about Chat, the tab of crew's page where each of those workstreams gets its
+on their own ports. This one is about the rest of Chat, where each of those workstreams gets its
 own Claude Code session, its main session, and you work with them by typing, clicking or talking. We'll fix
 a real bug in store-api along the way. Your own repos work the same way.
 
@@ -20,9 +20,10 @@ says what each does and where it comes from. The rest of this works without any.
 
 ## Opening Chat and activating the workstreams
 
-Run `crew` and the page opens on **Home**. Pick **Chat**.
+Run `crew` and the page opens on Crew, the session that set everything up. Press **Sessions** in the top
+bar.
 
-It opens on **Sessions**, and nothing runs yet, because only **active** sessions have a Claude. Activating a
+Only Crew runs so far, because only **active** sessions have a Claude. Activating a
 workstream starts its main session in that workstream's checkout, with crew's orientation prompt. Press
 **Start a session** under the list: it asks which machine when you have more than one, then lists the
 workstreams there that aren't active. Activate `store/main` and `store/wrk1`.

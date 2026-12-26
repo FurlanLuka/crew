@@ -1344,7 +1344,6 @@ const SHOTS: Shot[] = [
 			await page.getByText('zsh: command not found: npm').first().waitFor();
 		},
 	},
-	{ name: 'repos', dir: 'crew', path: '/chat/repos' },
 	{
 		name: 'repo',
 		dir: 'crew',
@@ -1404,7 +1403,6 @@ const SHOTS: Shot[] = [
 		path: '/chat/settings',
 		prepare: (page) => openSetting(page, 'disk', 'Disk'),
 	},
-	{ name: 'phone-workstreams', dir: 'crew', path: '/chat/workstreams', viewport: PHONE },
 
 	// Pieces of a session the tutorials point at.
 	{

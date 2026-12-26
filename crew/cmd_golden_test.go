@@ -20,7 +20,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
 )
 
-// The web's Set up reads every one of these documents; voiceos/testdata is
+// crew's page reads every one of these documents; voiceos/testdata is
 // where both sides meet (the fake crew in voiceos/test/support builds its
 // answers from them). Each is built by the function the command prints, so
 // a renamed field fails here first. -update-golden rewrites them.
@@ -74,7 +74,7 @@ func TestGoldenLsWorkspaces(t *testing.T) {
 	})
 }
 
-// The rows Set up reads for its board: health, issues and size, and a
+// The rows the page reads for its Workstreams: health, issues and size, and a
 // kept check after the workspaces' worktrees.
 func TestGoldenLsWorktreesSetup(t *testing.T) {
 	withWorkspacesDir(t)
@@ -466,7 +466,7 @@ func TestGoldenTools(t *testing.T) {
 	})
 }
 
-// The 8.0 reads Set up's board, workstream page and Settings take:
+// The 8.0 reads the page's Workstreams, workstream card and Settings take:
 // workstreams with their own repos (a folder one too), removal costs with
 // the tasks they close, backups and a restore's plan.
 func TestGoldenWorkstreams(t *testing.T) {

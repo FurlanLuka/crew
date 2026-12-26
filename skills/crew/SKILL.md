@@ -3,7 +3,7 @@ name: crew
 description: >
   Complete CLI reference for crew — repos, projects and workstreams (workspaces and worktrees
   before 8.0), dev servers on stable per-workstream ports, env bindings, launching Claude and
-  editors, crew's server (the web page: Chat and Set up, its keys, remote machines), moving to
+  editors, crew's server (its page, Chat; its keys, remote machines), moving to
   another machine, disk housekeeping. Use whenever the user mentions crew, a workstream, a
   workspace, a worktree, dev servers, bindings, crew's page, Chat (Voice OS before 8.1), or wants
   Claude or an editor opened on a checkout.
@@ -18,10 +18,10 @@ any command, in any position. `crew help <cmd> [<sub>]` is authoritative; `crew 
 dumps the whole tree. Never guess state — run the command.
 
 Every action has a non-interactive form. **Configuration lives on crew's page in the browser**: bare `crew`
-starts crew's server when needed and opens it — Home, with two cards: **Chat** (the sessions, by typing,
-clicking or voice) and **Set up** (repos, projects, workstreams, machines, settings, import, a Setup with
-Claude chat per machine). Every form on that page runs one of the commands below and shows it, so anything
-the user did there you can do here. The terminal keeps one interactive view, for launching: `crew launch` /
+starts crew's server when needed and opens it: Chat, with the user's sessions and **Crew**, a Claude session
+that does the setup work for every machine with the commands below. Workstreams, repos, machines and crew's
+settings are cards there, to look at and to add one with a short form. Everything on that page runs one of the
+commands below, so anything the user did there you can do here. The terminal keeps one interactive view, for launching: `crew launch` /
 `crew <ref>` / `crew dev tui` (pick a workstream, then Claude or an editor on it) — the **user's to run**,
 not yours, like the commands that replace the process (`crew claude`, `crew open`; bare `crew fix` prints
 when there is no terminal) and bare `crew debug` (follows the log). `crew workspace` and `crew project`
@@ -573,10 +573,10 @@ crew launch [<project>[/<workstream>]]                   TUI: with a ref, the la
   its last line names where to manage the worktree — crew's page (its link without the
   sign-in token) and `crew dev start <ref>`.
 
-### crew's server: Chat and Set up
+### crew's server and its page
 
 `crew` (bare) starts crew's server when it is not running and opens its page in the browser
-— Home, then **Chat** or **Set up**; with no terminal, over SSH or with `--no-open` it
+(Chat); with no terminal, over SSH or with `--no-open` it
 prints the link (over SSH: the proxy's link whenever crew's proxy reaches the server — a
 `domain` set or the automatic `<server_ip>.nip.io` — else the
 `ssh -L <port>:localhost:<port> <host>` line to run on the user's computer). It needs tmux
@@ -585,11 +585,11 @@ says so and exits 0 — the main's page is where that machine is set up. `crew s
 (bare: `status`) is the lifecycle: `start` (checks tmux and Claude Code, downloads crew's server on
 the first run, asks at a terminal for a missing key), `stop`, `restart`, `status`, `keys`.
 `crew voice …` is the same command under its old name and works for good (bare `crew voice`
-still starts it); at a terminal it notes the new name. **Set up** is every configuration
-form — each runs a crew command from this reference and shows it — plus a per-machine
-**Setup with Claude** chat; **Chat** holds one Claude Code session per
+still starts it); at a terminal it notes the new name. Chat holds one Claude Code session per
 workstream and task, streams their output, and takes messages, permission answers and questions by
-clicking, typing or speaking.
+clicking, typing or speaking; **Crew** there is one more, always on, in the home folder, for setup
+on every machine. A secret for one workstream (`crew add override`) is best set by the user on that
+page (Settings, Workstreams, the workstream, Environment), where no session sees it.
 
 It runs in tmux session `crew-server` (outside `crew-dev-*`, so `crew dev stop` and `crew
 kill` never stop it; one started before the rename, `crew-dev-os`, is still recognised and
@@ -622,7 +622,7 @@ running server picks a new key up on its next use.
 a second computer — over SSH. On that machine (the remote), install crew and run `crew server remote` once:
 it checks tmux and Claude Code, installs crew's server and starts a daemon in tmux that outlives any SSH
 link (`crew server remote status|stop`). On the main, `crew server machines add <ssh host> [--name=<name>]`
-(or + Add machine on the page) records it in `~/.crew/voiceos/machines.json`, and a running server connects
+(or Settings, Machines on the page) records it in `~/.crew/voiceos/machines.json`, and a running server connects
 within a second with `ssh <host> … crew voice _attach` (the alias — an older remote knows only that name) —
 BatchMode, so the host must be reachable with your keys and its host key trusted (run `ssh <host>` once).
 How the machine is reachable is its own business: LAN, a VPN, an SSH config alias. Its sessions show under

@@ -3,8 +3,8 @@
 The model behind every command: what a repo, a project and a workstream are, how services find each other,
 how crew proves a copy works, and what happens when it doesn't. For the commands themselves see
 [commands.md](commands.md); to get going see [the first
-tutorial](tutorials/1-install-and-first-worktree.md), or [Set up](guides/setup.md) for the same in the
-browser.
+tutorial](tutorials/1-install-and-first-worktree.md), or [Crew and settings](guides/setup.md) for what the
+page has.
 
 ## Repos, projects, workstreams
 
@@ -198,8 +198,8 @@ overrides. A 7.x export (bundle version 2) still imports. `crew import
 <file>` on the other side shows the plan — what is here, what would be cloned into
 `~/.crew/projects`, what needs a path — and `project <name> [--path | --replace | --name]` (a repo) and
 `workspace <name> [--pull] [--wait]` (a project and its workstreams) apply it one item at a time, or `--all`
-at once; crew's page walks the same plan with you (`export -` and `import -` are the bundle on stdout and
-stdin, which is how the page moves it). A repo you already have on disk gets a second clone unless you point
+at once; Crew walks the same plan with you on the page (`export -` and `import -` are the bundle on stdout
+and stdin). A repo you already have on disk gets a second clone unless you point
 at it; a checkout with no remote exports as config only. A project import makes its workstreams exactly the
 way `crew add workstream` does — base table, `--pull`, one runner per repo, failures recorded — so what you
 get on the second machine is as current and as checked as on the first.
@@ -207,24 +207,24 @@ get on the second machine is as current and as checked as on the first.
 ## crew's server
 
 Bare `crew` starts crew's **server** — one process in tmux session `crew-server`, on a
-remembered port — and opens its page: **Home**, then **Chat** or **Set up**. `crew server`
+remembered port — and opens its page, [Chat](guides/chat.md). `crew server`
 is its status, `crew server start|stop|restart` its lifecycle (`crew voice …`, the old name,
 works for good). It is not a dev session: `crew dev stop` and `crew kill` leave it alone.
 Without a terminal, over SSH or with `--no-open`, `crew` prints the link instead of opening
 it; on a remote machine it says the main is where to open crew.
 
-**Set up** is every configuration form, one machine at a time: repos (from the checkouts already on the
-machine), their install and env commands, servers, Environment (bindings) with each value previewed in every
-workstream, workstreams with their repos, runners and pinned values (overrides), machines, settings,
-backups, import and export. Every form runs a crew command and nothing else, so the CLI and the page can
-never disagree; nothing is removed without showing what it costs first. Each machine has a **Setup with
-Claude** chat — a Claude session in your home directory with the crew CLI — for "make a workstream in store
-front for the search fix", with the workstream it is working on shown beside it. The terminal keeps one
-interactive view, for launching: `crew launch`.
+**Crew**, a Claude session in your home directory with the crew CLI, does the setup work: "make a workstream
+in store front for the search fix". There is one for all your machines (`crew server machines run <id> --
+<command>` is how it runs crew on another one), and the workstream it is installing shows beside it. The page
+also has a view of every workstream, repo and machine, with a form to add each, and crew's settings: updates,
+backups, addresses, disk. All of it runs crew commands and nothing else, so the CLI and the page can never
+disagree; nothing is removed without showing what it costs first. A value for one workstream (an override) is
+set there and goes to crew alone, never to a session. The terminal keeps one interactive view, for launching:
+`crew launch`.
 
 ## Chat
 
-Chat is the tab of crew's page where you work with your sessions. crew's server holds one main session per
+Chat is crew's page, where you work with your sessions. crew's server holds one main session per
 workstream, and its tasks, runs them through the Claude Agent SDK on your own Claude Code login, and Chat
 shows them as cards you click, type to and, with three AI keys of your own, talk to. [The Chat
 guide](guides/chat.md) is how to use it; this is the model underneath.
@@ -232,8 +232,8 @@ guide](guides/chat.md) is how to use it; this is the model underneath.
 - **Sessions.** A workstream's main session runs in its checkout, opened with the same
   orientation prompt `crew claude` gets, and an active one resumes where it left off after a
   restart. A task's session (`<ref>#<n>`) runs in the task's scratch copy and is started when
-  you open the task. The setup session (Set up's chat) is neither: it is not in Chat's lists and lives in
-  Set up's chat. Dev servers belong to each workstream's main session.
+  you open the task. Crew is neither: it runs in your home folder, always, and
+  there is one for every machine. Dev servers belong to each workstream's main session.
 - **Typing and talking.** What you type goes to the session on screen, word for word, and
   nowhere else; nothing in between decides what it means. What you say is matched to the page's own actions
   first, and goes to the session when it is no request. "By the way" to a working session asks
@@ -249,8 +249,8 @@ guide](guides/chat.md) is how to use it; this is the model underneath.
   permission comes to you) and **Skip** (Claude Code's skip-permissions,
   refused when Claude runs as root). In Auto a blocked action is shown with its reason; **Allow
   once** approves exactly that one retried call and then auto mode is back. Plans
-  (`ExitPlanMode`) and questions (`AskUserQuestion`) always wait for you. Set up's chat stays in
-  Auto.
+  (`ExitPlanMode`) and questions (`AskUserQuestion`) always wait for you. Crew stays in
+  Auto, and a hook of crew's asks you before a destructive command there.
 - **Active sessions and names.** Only **active** sessions run: crew's server runs their Claude and
   starts them again after a restart (a remote's when its link is up). An inactive session has no
   process; you browse it on the page and activate it there. Deactivating stops it and keeps its
