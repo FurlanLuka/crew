@@ -1,7 +1,7 @@
 // What the tool specs share: a workstream, the shared lists, a main session, a chat API that answers
-// reads from fixtures and records actions, and a click: an action run the way the session server
+// reads from fixtures and records actions, and a click: an action run the way crew's server
 // runs it (its bound arguments, then the params the click brought).
-import type { ActionSpec, MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js';
 import type { ApiWorkstream } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';

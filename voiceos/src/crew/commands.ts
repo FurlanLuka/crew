@@ -216,7 +216,7 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('machines_rm', { id: word, confirm }),
 	variant('machines_rename', { id: word, name: word }),
 	variant('keys_set', {
-		name: z.enum(['anthropic', 'soniox', 'genui', 'genui-announce']),
+		name: z.enum(['anthropic', 'soniox', 'jev']),
 		value: stdinText,
 	}),
 	variant('discord_off', {}),

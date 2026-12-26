@@ -7,8 +7,8 @@ import { ChatTab } from './components/ChatTab.js';
 import { Home } from './home/Home.js';
 import { OsTab } from './os/OsTab.js';
 import { Opening, isReducedMotion } from './home/Opening.js';
-import { IS_PHONE_LINK } from './phone.js';
-import { type Half, readAlwaysChat, shouldOpenChat, writeLastHalf } from './home/prefs.js';
+import { IS_PHONE, IS_PHONE_LINK } from './phone.js';
+import { decideOpening, type Half, readOpening, writeLastHalf } from './home/prefs.js';
 import { ChatMoment } from './home/ChatMoment.js';
 import {
 	BOARD,
@@ -25,11 +25,11 @@ import { SetupShell } from './setup/SetupShell.js';
 import { useConnection } from './use-connection.js';
 import { useWindowControls } from './use-window-controls.js';
 
-// Read once: a fresh load of / is the only place the opening plays and "Always open Chat" applies.
+// Read once: a fresh load of / is the only place the opening plays and what crew opens on applies.
 const FIRST_ROUTE = matchRoute(location.pathname, location.search);
 const isFreshHome = FIRST_ROUTE.half === 'home';
-// Coming back from the Voice OS tab mounts Chat and Set up again: the opening and "Always open Chat"
-// still belong to the first Home of the load only.
+// Coming back from the Voice OS tab mounts Chat and Set up again: the opening and what crew
+// opens on still belong to the first Home of the load only.
 const once = { hasOpened: !isFreshHome, isFreshLoad: isFreshHome };
 
 // How long a page waits for crew's server before it says so.
@@ -111,6 +111,10 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 		}
 
 		if (route.view.kind === 'active') {
+			if (IS_PHONE) {
+				return;
+			}
+
 			navigate({ half: 'chat', view: toChatRoute(state.view) }, { replace: true });
 
 			return;
@@ -123,15 +127,16 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 		// Only when the address changes, or the first state arrives.
 	}, [routeViewKey, state === null]);
 
-	// The server's view moved (a click, another tab): the address follows it.
+	// The server's view moved (a click, another tab): the address follows it. Never on a phone, where the
+	// back button is a mark on the history entry (use-phone-history.ts) that a new address would wipe.
 	useEffect(() => {
-		if (route.half !== 'chat' || !state || viewNow === null || IS_PHONE_LINK) {
+		if (route.half !== 'chat' || !state || viewNow === null) {
 			return;
 		}
 
 		lastPushed.current = null;
 
-		if (viewNow !== routeViewKey) {
+		if (!IS_PHONE && viewNow !== routeViewKey) {
 			navigate({ half: 'chat', view: toChatRoute(state.view) }, { replace: true });
 		}
 	}, [viewNow]);
@@ -156,17 +161,18 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 	const isSlowToConnect = useIsLate(state === null, SLOW_CONNECT_MS);
 
 	// Only the first Home of a fresh load of / may be replaced: the crew mark always shows Home.
-	const openChatIfAlways = useCallback(
+	const openChosenHalf = useCallback(
 		(isFirstRun: boolean) => {
 			const isFresh = once.isFreshLoad;
 
 			once.isFreshLoad = false;
 
-			if (
-				state &&
-				shouldOpenChat({ isFreshHome: isFresh, isAlwaysChat: readAlwaysChat(), isFirstRun })
-			) {
-				navigate({ half: 'chat', view: toChatRoute(state.view) }, { replace: true });
+			const half = decideOpening({ isFreshHome: isFresh, opening: readOpening(), isFirstRun });
+
+			if (half === 'os') {
+				navigate({ half, screen: null }, { replace: true });
+			} else if (half === 'chat' && state) {
+				navigate({ half, view: toChatRoute(state.view) }, { replace: true });
 			}
 		},
 		[navigate, state],
@@ -249,7 +255,7 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 						<Home
 							state={state}
 							onPick={pick}
-							onStage={openChatIfAlways}
+							onStage={openChosenHalf}
 							openVoice={openVoiceFromHome}
 							askClaude={askSetupClaude}
 							goSetup={() => goSetup()}
@@ -266,6 +272,7 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 							sendBinary={sendBinary}
 							dictationFeed={dictationFeed}
 							onHome={goHome}
+							onPick={pick}
 							onSetUp={openSetup}
 							onNewWorkstream={() => goSetup({ page: 'workstream-new' })}
 						/>

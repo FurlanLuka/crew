@@ -1,10 +1,12 @@
-// One record per voice turn for crew's log (crew server logs --cat=genui-turn): what was heard, what
-// gen-ui picked and how sure it was, and what came of it. The routing runs on the hosted session server,
-// whose logs nobody here can read, so this is the only trace of why a request did what it did. Pure: the
+// One record per voice turn for crew's log (crew server logs --cat=os-turn): what was heard, what
+// was picked and how sure it was, and what came of it: the one line that says why a request did what it
+// did, where the server's own log names steps and never words. Pure: the
 // turn frames, the screen and the tools that ran come in, the record goes out (use-turn-log.ts sends it).
 //
-// A dictation's words are the developer's message: a turn that touched one keeps only their length.
-import type { TurnCaption } from '@furlanluka/gen-ui-react/session-client';
+// A dictation's words are the developer's message, and so are words said straight to a session: a turn
+// that touched either keeps only their length.
+import { SEND_ACTION, SEND_TOOL } from './composer.js';
+import type { TurnCaption } from './workspace/session-client.js';
 
 export interface TurnScreen {
 	// The tool of the pane "this" refers to, null on an empty screen.
@@ -33,6 +35,8 @@ interface TurnDraft {
 	// The screen when its words began: the record says where they were said.
 	pane: string | null;
 	sawDictation: boolean;
+	// Other words were heard before it was over: what ran and what was picked may not be theirs.
+	isMixed: boolean;
 	isDictating: boolean;
 	hasSpoken: boolean;
 	tools: string[];
@@ -43,7 +47,7 @@ export interface TurnLogState {
 	draft: TurnDraft | null;
 	// The screen as the words being heard began, before any turn took them.
 	listeningScreen: TurnScreen | null;
-	// Tools run while no turn was open: gen-ui's fast path runs a tool before it says the turn.
+	// Tools run while no turn was open: the fast path runs a tool before it says the turn.
 	pendingTools: { tool: string; at: number }[];
 }
 
@@ -61,7 +65,7 @@ const PENDING_TOOL_MS = 5000;
 
 const DID_YOU_MEAN = /^did you mean\b/i;
 
-// gen-ui's debug line: "p3.servers 0.83 · jev 145ms" for words, a refusal code ("MISSING_VALUE") for a
+// The turn's debug line: "p3.servers 0.83 · jev 145ms" for words, a refusal code ("MISSING_VALUE") for a
 // click, empty when its fast path ran the request without the model.
 export const parseCall = (
 	call: string,
@@ -109,12 +113,20 @@ const outcomeOf = (draft: TurnDraft, pick: string | null, code: string | null): 
 	return draft.via === 'click' ? 'clicked' : 'nothing';
 };
 
+// Its words were for a session, whether they went or not. Heard and never settled (still on their way,
+// or nothing could read them), they may have been.
+const isMessage = (draft: TurnDraft, pick: string | null): boolean =>
+	draft.isMixed ||
+	draft.tools.includes(SEND_TOOL) ||
+	pick?.endsWith(`.${SEND_ACTION}`) === true ||
+	(!pick && !draft.tools.length && (draft.via === 'transcript' || draft.via === 'model_request'));
+
 export const toTurnRecord = (draft: TurnDraft): TurnRecord => {
 	const { pick, confidence, code } = parseCall(draft.call);
 	const heard = draft.heard.trim();
 
 	return {
-		...(draft.sawDictation ? { heardLength: heard.length } : { heard }),
+		...(draft.sawDictation || isMessage(draft, pick) ? { heardLength: heard.length } : { heard }),
 		via: draft.via,
 		outcome: outcomeOf(draft, pick, code),
 		pick,
@@ -137,6 +149,7 @@ const startDraft = (state: TurnLogState, turn: TurnCaption, screen: TurnScreen, 
 		reply: turn.reply,
 		pane: before.pane,
 		sawDictation: before.isDictating || screen.isDictating,
+		isMixed: false,
 		isDictating: screen.isDictating,
 		hasSpoken: turn.phase === 'speaking',
 		tools,
@@ -173,7 +186,13 @@ export const foldTurn = (
 
 		return draft.hasSpoken
 			? { state: foldScreen(state, screen), done: [] }
-			: closed(state, [toTurnRecord({ ...draft, isDictating: screen.isDictating })]);
+			: closed(state, [
+					toTurnRecord({
+						...draft,
+						call: turn.call || draft.call,
+						isDictating: screen.isDictating,
+					}),
+				]);
 	}
 
 	if (turn.phase === 'listening') {
@@ -203,7 +222,7 @@ export const foldTurn = (
 	}
 
 	// Other words after this turn answered: the next turn began without an idle between. The same words
-	// are still this turn: the session server may say its holding line before it thinks.
+	// are still this turn: crew's server may say its holding line before it thinks.
 	const heard = turn.heard.trim();
 
 	if (draft?.hasSpoken && heard && heard !== draft.heard.trim()) {
@@ -227,6 +246,7 @@ export const foldTurn = (
 				...draft,
 				heard: turn.heard || draft.heard,
 				via: turn.via,
+				isMixed: draft.isMixed || (heard !== '' && heard !== draft.heard.trim()),
 				call: turn.call || draft.call,
 				reply: turn.reply || draft.reply,
 				sawDictation: draft.sawDictation || screen.isDictating,
@@ -259,7 +279,7 @@ const TOOL_AFTER_SPEAKING_MS = 1500;
 const takesTool = (draft: TurnDraft, at: number): boolean =>
 	!draft.hasSpoken || (!draft.call && at - draft.lastAt <= TOOL_AFTER_SPEAKING_MS);
 
-// A tool the session server ran (gen-ui's tools log: "View loaded", "Mutation ran", "Tool failed").
+// A tool crew's server ran here, whether it worked or failed.
 export const foldTool = (state: TurnLogState, tool: string, at: number): TurnLogState =>
 	state.draft && takesTool(state.draft, at)
 		? { ...state, draft: { ...state.draft, tools: [...state.draft.tools, tool] } }

@@ -81,13 +81,12 @@ you put your own alias there.
 
 ## On a phone
 
-Chat on my phone is an app on the home screen. It opens full screen, stays signed in, and has
-its own layout: Home with the sessions, a session's stream, and the box at the bottom, where I type
-or dictate.
+crew on my phone is an app on the home screen. It opens full screen on [Voice OS](../guides/voice-os.md),
+stays signed in, and lays itself out for the screen: a session, its details sliding up from the
+bottom, and the box, where I type or dictate.
 
-![store/main on a phone: back, the name and ⋯ at the top, the stream adding a search box to the catalog with a diff of CatalogPage.tsx, and the box at the bottom](../images/voice-os/phone.png)
-
-Everything starts in Chat's **Settings** (the gear at the top right), under **Your phone**.
+Everything starts in **Settings** (the gear at the top right), under **Your phone** in Chat or **Phone and
+tablet** in Voice OS.
 **New code** makes a QR code for one phone and says where it leads.
 
 ![Settings, Your phone: a QR code with three steps (scan it, add it to the home screen, open it from there), reached at voice--os.192.168.1.20.nip.io through crew's proxy, New code and Trust crew's certificate on the phone; the recommended Tailscale card with Tailscale running and signed in on this Mac, HTTPS for the tailnet still off with Turn it on in Tailscale, and Put Voice OS on Tailscale with Set it up; then two phones, iPhone and Work phone, each with Revoke](../images/voice-os/settings-your-phone.png)
@@ -121,11 +120,12 @@ Scan the code with the phone's camera. The page that opens shows how to save it:
 **Share** in Safari and choose **Add to Home Screen**, on Android tap **Install**. From then on I open
 it from the home screen and it's signed in.
 
-![The iPhone install guide: Put Chat on your home screen, step 1 Tap Share below, step 2 Choose Add to Home Screen, and Use it in Safari instead](../images/voice-os/phone-install-iphone.png)
+![The iPhone install guide: Save Voice OS to your home screen, tap Share in Safari, choose Add to Home Screen, and Keep using it in Safari](../images/voice-os/phone-install-iphone.png)
 
 Each code is a key for one phone, shown once. The phones you added are listed under the card, with
 when each was last opened, and **Revoke** cuts one off at once, saved app included.
-[On your phone](../guides/chat.md#on-your-phone) in the Chat guide goes through the layout.
+[On a phone or tablet](../guides/voice-os.md#on-a-phone-or-tablet) in the Voice OS guide goes through the
+layout.
 
 ## Discord
 

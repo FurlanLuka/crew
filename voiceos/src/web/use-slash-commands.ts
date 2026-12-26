@@ -2,7 +2,7 @@
 // skills are only filled in: the box sends them as words, as before.
 import { type KeyboardEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
-import type { ClientMessage, State } from '../shared/protocol.js';
+import type { ClientMessage, SessionCommand } from '../shared/protocol.js';
 import { applyMenuKey } from './box-menu-keys.js';
 import { runCrew } from './setup/api.js';
 import {
@@ -32,7 +32,8 @@ export interface SlashCommands {
 }
 
 interface UseSlashCommandsParams {
-	state: State;
+	// The session's own commands, from Claude Code.
+	commands: SessionCommand[];
 	// The session the box talks to; null when none is on screen.
 	sessionRef: string | null;
 	text: string;
@@ -41,7 +42,7 @@ interface UseSlashCommandsParams {
 }
 
 export const useSlashCommands = ({
-	state,
+	commands,
 	sessionRef,
 	text,
 	setText,
@@ -55,11 +56,7 @@ export const useSlashCommands = ({
 	const entries =
 		typed === null || closedFor === text
 			? []
-			: filterCommands(
-					typed,
-					sessionRef ? (state.sessions[sessionRef]?.commands ?? []) : [],
-					Boolean(sessionRef),
-				);
+			: filterCommands(typed, sessionRef ? commands : [], Boolean(sessionRef));
 	const index = Math.min(selected, Math.max(entries.length - 1, 0));
 
 	// A new filter starts on the command named exactly, else its best match.

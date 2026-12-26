@@ -36,6 +36,7 @@ import type {
 	ApiSessionRuns,
 	ApiSessionSummary,
 	ApiStreamItem,
+	ApiStatus,
 	ApiTask,
 	ApiTool,
 	ApiWorkstream,
@@ -148,6 +149,14 @@ const toRunItem = (item: SubagentItem): ApiSessionRuns['subagents'][number]['ite
 
 const toStreamItem = (item: StreamItem): ApiStreamItem => {
 	switch (item.kind) {
+		case 'text':
+			return {
+				id: item.id,
+				at: item.at,
+				kind: item.kind,
+				text: item.text,
+				...(item.spoken === undefined ? {} : { spoken: item.spoken }),
+			};
 		case 'user':
 			return {
 				id: item.id,
@@ -180,7 +189,6 @@ const toStreamItem = (item: StreamItem): ApiStreamItem => {
 				status: item.status,
 				...(item.answer === undefined ? {} : { answer: item.answer }),
 			};
-		case 'text':
 		case 'tool':
 		case 'tool_result':
 			return toRunItem(item);
@@ -216,10 +224,21 @@ const toApiSessionSummary = (state: State, session: Session): ApiSessionSummary 
 	afterPlan: modeAfterPlanApproval(state, session.ref),
 	context: session.context,
 	costUsd: session.costUsd,
+	cwd: session.cwd,
 	error: session.error,
 	needsUser: session.needsUser,
 	askCount: state.asks.filter((ask) => isAskOf(ask, session.ref)).length,
 	queuedCount: session.queue.length,
+	subagents: session.subagents.map(
+		({ taskId, agentType, description, startedAt, step, isBackground }) => ({
+			taskId,
+			agentType,
+			description,
+			startedAt,
+			step,
+			isBackground,
+		}),
+	),
 });
 
 export const listSessions = (state: State): ApiSessionSummary[] =>
@@ -321,7 +340,6 @@ export const readSession = ({
 
 	return {
 		...toApiSessionSummary(state, session),
-		cwd: session.cwd,
 		asks: state.asks.filter((ask) => isAskOf(ask, ref)).map(toApiAsk),
 		denials: state.denials.filter((denial) => denial.ref === ref).map(toApiDenial),
 		queue: session.queue.map((queued) => ({
@@ -333,16 +351,6 @@ export const readSession = ({
 			...(queued.isRetry ? { isRetry: true as const } : {}),
 		})),
 		attachments: (ownEntry(state.attachments, ref) ?? []).map(toApiAttachment),
-		subagents: session.subagents.map(
-			({ taskId, agentType, description, startedAt, step, isBackground }) => ({
-				taskId,
-				agentType,
-				description,
-				startedAt,
-				step,
-				isBackground,
-			}),
-		),
 		compactingSince: session.compactingSince,
 		draft: readShownDraft(session.draft),
 		models: (session.models ?? []).map(({ id, name, description, resolved }) => ({
@@ -351,6 +359,7 @@ export const readSession = ({
 			description,
 			...(resolved === undefined ? {} : { resolved }),
 		})),
+		commands: session.commands ?? [],
 		// A workstream's session (main or plain) shows the workstream's; a task's has none of its own.
 		tasks: isWorkstream(state, ref) ? listTasks(state, { workstream: ref }) : [],
 		stream: pageStream(session.stream, { before, limit }),
@@ -425,6 +434,11 @@ export const listWorkstreams = (state: State): ApiWorkstream[] =>
 export const listTools = (state: State): ApiTool[] =>
 	state.tools.map(({ id, name, prompt }) => ({ id, name, prompt }));
 
+export const readStatus = (state: State): ApiStatus => ({
+	usage: state.limits,
+	notice: state.machineNotice,
+});
+
 export const listMachines = (state: State): ApiMachine[] =>
 	Object.values(state.machines).map(({ id, name, host, status, detail }) => ({
 		id,
@@ -444,6 +458,7 @@ export const listGroups = (state: State): ApiGroupList => {
 			name,
 			color,
 			members: active.filter((ref) => refs.includes(ref)),
+			size: refs.length,
 		}))
 		.filter((group) => group.members.length > 0)
 		.sort(

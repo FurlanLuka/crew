@@ -12,8 +12,10 @@ import { describeModel } from '../models.js';
 import {
 	type Tone,
 	canStartTask,
+	hasTaskRun,
 	clip,
 	describeKind,
+	isManaged,
 	isOffline,
 	lookOfSession,
 	machineTitle,
@@ -30,6 +32,8 @@ export interface ListRow {
 	state: string;
 	action: 'open' | 'start' | 'activate';
 	screen: SessionScreen;
+	// A task's: its own number, and where it is.
+	task?: { n: number; workstream: string; hasRun: boolean };
 	// Its machine is out of reach.
 	isOffline?: boolean;
 }
@@ -56,6 +60,7 @@ const taskRow = (task: ApiTask, machines: ApiMachine[]): ListRow => ({
 	tone: toneOfTask(task),
 	state: stateOfTask(task),
 	action: canStartTask(task) ? 'start' : 'open',
+	task: { n: task.n, workstream: task.workstream, hasRun: hasTaskRun(task) },
 	screen: { kind: 'session', ref: task.ref },
 });
 
@@ -119,9 +124,6 @@ export interface SessionsListing {
 }
 
 export const OTHER_HEAD = 'Other';
-
-const isListed = (session: ApiSessionSummary): boolean =>
-	session.kind === 'main' || session.kind === 'chat';
 
 // A group as Chat names it; a group always has a name there, this is only the guard.
 export const groupTitle = (group: ApiGroup): string => group.name || 'Group';
@@ -192,7 +194,7 @@ const inactiveByMachine = (params: SessionsParams): ListGroup[] => {
 		.map((id): ListGroup => {
 			const offline = isOffline(params.machines, id);
 			const rows = params.sessions
-				.filter((session) => session.machine === id && isListed(session) && !session.isActive)
+				.filter((session) => session.machine === id && isManaged(session) && !session.isActive)
 				.map((session) => toSessionRow(params, session));
 
 			return {
@@ -210,7 +212,7 @@ export const groupSessions = (
 	params: SessionsParams,
 	{ group: said, all = false }: SessionsQuery = {},
 ): SessionsListing => {
-	const listed = params.sessions.filter(isListed);
+	const listed = params.sessions.filter(isManaged);
 
 	const order = (ref: string): number => {
 		const at = params.active.indexOf(ref);

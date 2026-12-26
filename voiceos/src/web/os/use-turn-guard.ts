@@ -1,7 +1,7 @@
-// One run per click while generative-ui works on it: a button that starts something (a tool's run, a
-// new task) is held from its click until the session server's turn for it is over, so a double click
+// One run per click while the session works on it: a button that starts something (a tool's run, a
+// close) is held from its click until the session's turn for it is over, so a double click
 // never runs it twice. A turn that never comes back lets go after a while.
-import { useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
+import { useWorkspace } from './workspace/use-workspace.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const LET_GO_MS = 6_000;

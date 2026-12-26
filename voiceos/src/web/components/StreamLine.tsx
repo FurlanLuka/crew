@@ -133,14 +133,11 @@ export const StreamLine = ({ item, onOpen, peerRun, runningSince }: StreamLinePr
 			return <div className="line notice">{item.text}</div>;
 		case 'image': {
 			const src = buildMediaUrl(item.name);
+			const alt = item.alt || 'image from the session';
 
 			return (
-				<ImageButton
-					className="line shown-image"
-					src={src}
-					alt={item.alt || 'image from the session'}
-				>
-					<img src={src} alt={item.alt || 'image from the session'} loading="lazy" />
+				<ImageButton className="line shown-image" src={src} alt={alt}>
+					<img src={src} alt={alt} loading="lazy" />
 				</ImageButton>
 			);
 		}

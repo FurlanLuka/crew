@@ -4,7 +4,7 @@ import {
 	type ActionSpec,
 	type MutationResult,
 	unboundVerbatimOf,
-} from '@furlanluka/gen-ui-workspace/protocol';
+} from '../../../shared/os-protocol.js';
 import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
@@ -19,7 +19,7 @@ import {
 	serversLifecycle,
 	taskVerb,
 } from './mutations.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
 import { screenOfPane } from './screens.js';
 import {
@@ -108,6 +108,21 @@ describe('toOsCall', () => {
 		});
 	});
 
+	it('/reload-plugins, /reload-skills and /debug → the API, with the session they were typed in', () => {
+		expect(toOsCall({ type: 'reload_session', ref, kind: 'plugins', force: true })).toEqual({
+			kind: 'api',
+			request: {
+				method: 'POST',
+				path: '/sessions/store-front%2Fmain%232/reload',
+				body: { kind: 'plugins', force: true },
+			},
+		});
+		expect(toOsCall({ type: 'save_debug_note', text: 'the card froze', ref })).toEqual({
+			kind: 'api',
+			request: { method: 'POST', path: '/debug-notes', body: { text: 'the card froze', ref } },
+		});
+	});
+
 	it('an Action no borrowed sheet sends → null', () => {
 		expect(toOsCall({ type: 'switch_view', view: { kind: 'active' } })).toBeNull();
 	});
@@ -136,7 +151,7 @@ describe('toOsCall', () => {
 });
 
 // Every click a sheet can send must name an action the session pane offers for that ask, with every
-// argument the click brings declared as one of its params (the session server drops the rest).
+// argument the click brings declared as one of its params (crew's server drops the rest).
 describe('the sheets’ clicks and the session pane’s actions', () => {
 	const ASKS: ApiAsk[] = [
 		permission,

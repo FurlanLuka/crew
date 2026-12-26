@@ -1743,21 +1743,16 @@ const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<vo
 		new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort(),
 	);
 
-	if (shot.phoneLink) {
-		// What the server's /phone/<key> page sets; the shot stays on /voice, which needs no key.
-		await context.addInitScript(() => {
-			Object.assign(window, { __VOICEOS_PHONE__: true });
-		});
-	}
-
 	try {
 		const page = await context.newPage();
 		const errors: string[] = [];
 
 		page.on('pageerror', (error) => errors.push(error.message));
 		await page.goto(`http://localhost:${gateway.port}/login?token=${TOKEN}`);
-		await page.goto(`http://localhost:${gateway.port}${shot.path ?? '/voice'}`);
-		await page.waitForSelector('.vo-top, .mtop, .inst, .top, .launcher, .first-run');
+		await page.goto(
+			`http://localhost:${gateway.port}${shot.phoneLink ? '/phone/docs-shot' : (shot.path ?? '/voice')}`,
+		);
+		await page.waitForSelector('.vo-top, .mtop, .os-inst, .top, .launcher, .first-run');
 		await shot.prepare?.(page);
 		// The stream scrolls to its end, crew's reads land and the mic settles.
 		await page.waitForTimeout(1200);
@@ -1821,6 +1816,8 @@ const main = async (): Promise<void> => {
 		onMessage: () => undefined,
 		onAudio: () => undefined,
 		readHealth: () => ({}),
+		// Any phone's link opens: the install guide's shots.
+		findPhone: () => ({ id: 'p1', name: 'Phone', keySha256: '', created: '' }),
 		runCrew,
 	});
 	let browser: Browser | null = null;

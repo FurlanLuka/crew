@@ -1,7 +1,7 @@
 // What the line above the message box says of the turn, pure: the words still being heard, the words
 // heard while they are thought over, or what was heard and the reply. A dictation shows its own words
 // in the box, so the line keeps out of its way.
-import type { TurnCaption } from '@furlanluka/gen-ui-react/session-client';
+import type { TurnCaption } from './workspace/session-client.js';
 
 export type TurnLine =
 	| { kind: 'listening'; heard: string }
@@ -10,7 +10,7 @@ export type TurnLine =
 
 interface TurnLineParams {
 	turn: TurnCaption;
-	// The words of the last utterance taken: the session server says them again as still being heard
+	// The words of the last utterance taken: crew's server says them again as still being heard
 	// (and a listening turn without words keeps them), so they are not new words.
 	taken: string;
 	isDictating: boolean;

@@ -122,12 +122,13 @@ func Close(t *Task, now time.Time) error {
 	return nil
 }
 
-// Reopen undoes Close; a later close reports again.
+// Reopen undoes Close; a later close reports again. A hand-over ends with the
+// close: reopened, it is the task's own work again.
 func Reopen(t *Task, now time.Time) error {
 	if !t.IsClosed() {
 		return fmt.Errorf("task %d is not closed", t.N)
 	}
-	t.Closed, t.Report = nil, nil
+	t.Closed, t.Report, t.Handed = nil, nil, nil
 	t.Status, t.Updated = NotStarted, now
 	return nil
 }

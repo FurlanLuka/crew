@@ -20,7 +20,7 @@ registerHarness();
 
 const PHONE = { width: 390, height: 844 };
 
-const voiceSent = () => h.genui.received.filter((message) => message.type === 'voice');
+const voiceSent = () => h.os.received.filter((message) => message.type === 'voice');
 
 const voiceIs = (page: Page, status: string) =>
 	bigCard(page).locator(`.os-voice[data-voice="${status}"]`).waitFor({ timeout: 5000 });
@@ -58,7 +58,7 @@ describe('voice on as the tab opens', () => {
 
 		await page.reload();
 		await waitForTitle(page, FRONT);
-		await waitUntil(() => h.genui.received.filter((each) => each.type === 'hello').length >= 2);
+		await waitUntil(() => h.os.received.filter((each) => each.type === 'hello').length >= 2);
 		await Bun.sleep(400);
 		expect(await button.getAttribute('data-voice')).toBe('off');
 		expect(voiceSent()).toEqual([
@@ -72,6 +72,19 @@ describe('voice on as the tab opens', () => {
 		await page.reload();
 		await waitForTitle(page, FRONT);
 		await voiceIs(page, 'on');
+		await context.close();
+	});
+
+	it('a reload with voice on → voice is on in the new page too, on the line it had', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		await voiceIs(page, 'on');
+		await page.reload();
+		await waitForTitle(page, FRONT);
+		await voiceIs(page, 'on');
+		await h.os.speak('open all tasks');
+		await waitForTitle(page, 'All tasks');
 		await context.close();
 	});
 
@@ -112,16 +125,51 @@ describe('voice on as the tab opens', () => {
 		await context.close();
 	});
 
-	it('the session server cannot start voice → the same one line, with its sentence', async () => {
-		h.genui.switches.voiceFails = "Voice couldn't start. Try again in a moment.";
+	it('voice cannot start → one line with its sentence, and no word of tapping the mic', async () => {
+		h.os.switches.isVoiceDown = true;
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
-		const hint = page.locator('.os-voice-hint');
+		const line = page.locator('.os-conn.crit');
 
-		await hint.waitFor({ timeout: 5000 });
-		expect(await hint.innerText()).toContain("Voice couldn't start");
-		expect(await page.locator('.os-conn.crit').count()).toBe(1);
+		await line.waitFor({ timeout: 5000 });
+		expect(await line.innerText()).toContain("Voice couldn't start");
+		expect(await line.count()).toBe(1);
+		expect(await page.locator('.os-voice-hint').count()).toBe(0);
+		await context.close();
+	});
+});
+
+describe('"stop listening"', () => {
+	useFreshServer('test');
+
+	it('said → the button and box say so and nothing said is sent; "listen", said or clicked, goes on', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const button = bigCard(page).locator('.os-composer .os-voice');
+		const box = bigCard(page).locator('.os-box textarea');
+		const calls = () => h.os.received.filter((message) => message.type === 'tool_result').length;
+
+		await waitForTitle(page, FRONT);
+		await voiceIs(page, 'on');
+		await h.os.speak('Stop listening.');
+		await voiceIs(page, 'paused');
+		expect(await box.getAttribute('placeholder')).toContain('not listening, say “listen”');
+
+		const before = calls();
+
+		await h.os.speak('Are you coming to lunch?');
+		await Bun.sleep(300);
+		expect(calls()).toBe(before);
+		expect(await turnLine(page).innerText()).not.toContain('lunch');
+
+		await h.os.speak('Listen.');
+		await voiceIs(page, 'on');
+
+		await h.os.speak('Stop listening.');
+		await voiceIs(page, 'paused');
+		await button.click();
+		await voiceIs(page, 'on');
+		expect(voiceSent()).toEqual([{ type: 'voice', on: true }]);
 		await context.close();
 	});
 });
@@ -135,7 +183,7 @@ describe('the words as they are heard', () => {
 		await waitForTitle(page, FRONT);
 		const sessionId = await sessionIdOf(page);
 
-		h.genui.hearing(sessionId, 'open all');
+		h.os.hearing(sessionId, 'open all');
 		const live = turnLine(page);
 
 		await live.locator('.os-heard', { hasText: 'open all' }).waitFor({ timeout: 5000 });
@@ -143,7 +191,7 @@ describe('the words as they are heard', () => {
 		expect(await live.locator('.os-turn-dot').count()).toBe(1);
 		await live.evaluate((element) => element.setAttribute('data-first', 'yes'));
 
-		await h.genui.hearGrowing(sessionId, 'open all the tasks');
+		await h.os.hearGrowing(sessionId, 'open all the tasks');
 		await bigCard(page)
 			.locator('.os-turn[data-first="yes"] .os-heard', { hasText: 'open all the tasks' })
 			.waitFor({ timeout: 5000 });
@@ -151,18 +199,18 @@ describe('the words as they are heard', () => {
 		expect(await live.locator('.os-heard').getAttribute('aria-hidden')).toBe('true');
 		expect(await live.locator('.sr-only').innerText()).toBe('Listening');
 
-		h.genui.thinking(sessionId, 'open all the tasks');
+		h.os.thinking(sessionId, 'open all the tasks');
 		await bigCard(page).locator('.os-turn.is-thinking').waitFor({ timeout: 5000 });
 		expect((await live.innerText()).replace(/\s+/g, ' ')).toContain('“open all the tasks” …');
 
-		h.genui.sayTurn(sessionId, 'open all the tasks', 'Here are all the tasks.');
+		h.os.sayTurn(sessionId, 'open all the tasks', 'Here are all the tasks.');
 		await bigCard(page).locator('.os-turn.is-answered').waitFor({ timeout: 5000 });
 		expect((await live.innerText()).replace(/\s+/g, ' ')).toContain(
 			'“open all the tasks” → Here are all the tasks.',
 		);
 
 		// The words said again as still being heard are not new: no live line for them.
-		h.genui.hearing(sessionId, 'open all the tasks');
+		h.os.hearing(sessionId, 'open all the tasks');
 		await Bun.sleep(200);
 		expect(await bigCard(page).locator('.os-turn.is-listening').count()).toBe(0);
 		await context.close();
@@ -176,7 +224,7 @@ describe('the words as they are heard', () => {
 
 		await bigCard(page).locator('.os-composer .os-mic').click();
 		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
-		h.genui.hearing(sessionId, 'run the retry');
+		h.os.hearing(sessionId, 'run the retry');
 		await bigCard(page)
 			.locator('.os-hearing', { hasText: 'run the retry…' })
 			.waitFor({ timeout: 5000 });
@@ -191,7 +239,7 @@ describe('the words as they are heard', () => {
 		await waitForTitle(page, FRONT);
 		const sessionId = await sessionIdOf(page);
 
-		await h.genui.hearGrowing(
+		await h.os.hearGrowing(
 			sessionId,
 			'open the checkout retry session and tell me what it is doing with the flaky tests',
 			20,

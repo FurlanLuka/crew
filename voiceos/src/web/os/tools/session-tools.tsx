@@ -1,14 +1,18 @@
-// A session or a task in the big card, as generative-ui views. Its description is the session's
-// state, never its words: a session's text can carry anything, and the voice models read this.
-import { action, param } from '@furlanluka/gen-ui-react/define-tool';
-import type { MaybeAction } from '@furlanluka/gen-ui-react/define-tool';
+// A session or a task in the big card, as views. What picks an action reads the session's state, never
+// its words: a session's text can carry anything. Its own words go only into `observed`, which the voice
+// alone reads, to talk about the session and speak for it.
+import { action, param } from '../workspace/define-tool.js';
+import type { MaybeAction } from '../workspace/define-tool.js';
 import { z } from 'zod';
 import type { ApiSession, ApiTask, ApiWorkstream } from '../../../api/schema.js';
 import { baseRef, isTaskRef } from '../../../shared/machine-ref.js';
 import {
 	ASK_KIND_WORDS,
 	canActivate,
+	canHandTask,
 	canStartTask,
+	startLabelOf,
+	crashOf,
 	isWorking,
 	describeSessionSub,
 	isOffline,
@@ -18,7 +22,7 @@ import {
 	toneOfTask,
 } from '../look.js';
 import type { Overview } from '../os-context.js';
-import { SEND_ACTION } from '../composer.js';
+import { DICTATION_WORD, SEND_ACTION, takesSpeech } from '../composer.js';
 import { SessionCard } from '../SessionCard.js';
 import { defineTool } from './kit.js';
 import { askActions, SHOWN } from './ask-actions.js';
@@ -27,14 +31,19 @@ import {
 	decideDenial,
 	decideQueued,
 	interruptSession,
+	restartSession,
 	sendWords,
-	createTask,
+	startTaskOf,
 	taskVerb,
 } from './mutations.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { deactivateSession, renameSession } from './manage-mutations.js';
+import { sessionDetails } from './manage-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 import { MODE_LABELS } from '../../../shared/modes.js';
+import { agentsAction } from './agents-tools.js';
 import { needsAction } from './list-tools.js';
-import { closeTasksAction, TASK_PARAMS } from './task-tools.js';
+import { closeTasksAction, newTaskAction } from './task-tools.js';
+import { closedTasksAction, taskDetailsAction } from './task-views.js';
 import { loadOverview } from './overview.js';
 import { devServers, runsView, toolsView, workstreamTasks } from './side-tools.js';
 
@@ -48,6 +57,8 @@ export interface SessionPaneData {
 	tone: Tone;
 	isOffline: boolean;
 	openTasks: number;
+	// Why its Claude stopped by itself, while it should run.
+	crash: string | null;
 }
 
 export const sessionFields = z.object({ ref: z.string().min(1) });
@@ -81,8 +92,12 @@ export const toSessionPaneData = (session: ApiSession, overview: Overview): Sess
 		isOffline: offline,
 		openTasks: overview.tasks.filter((each) => each.workstream === baseRef(ref) && !each.isClosed)
 			.length,
+		crash: offline ? null : crashOf(session),
 	};
 };
+
+const canManage = (session: ApiSession): boolean =>
+	session.kind === 'main' || session.kind === 'chat';
 
 export const titleOf = (data: SessionPaneData): string => data.task?.title ?? data.session.label;
 
@@ -92,8 +107,35 @@ export const hasWorkstreamCards = (data: SessionPaneData): boolean =>
 export const hasServers = (data: SessionPaneData): boolean =>
 	data.session.kind !== 'chat' && !data.workstream?.isChat;
 
-// What a session or a task says about itself. Never its words or its asks' inputs: a session's text
-// can carry anything, so the voice models read its state, not what it wrote.
+const MAX_SPOKEN = 5;
+// Short enough that every line fits what the voice may read of the screen.
+const LINE_CHARS = 300;
+
+const clip = (text: string): string => {
+	const line = text.replace(/\s+/g, ' ').trim();
+
+	return line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS - 1)}…` : line;
+};
+
+// What lately went on in it, oldest first: a task's own summary, the developer's last words to it and
+// what it said aloud since. Not its other text, and never what a tool or another session wrote.
+export const observedOf = ({ session, task }: SessionPaneData): string[] => {
+	const said = session.stream.items.findLast(
+		(item) => item.kind === 'user' && !item.from && !item.isApproval,
+	);
+	const spoken = session.stream.items
+		.flatMap((item) => (item.kind === 'text' && item.spoken ? [item.spoken] : []))
+		.slice(-MAX_SPOKEN);
+
+	return [
+		...(task?.summary ? [`Task summary: ${clip(task.summary)}`] : []),
+		...(said?.kind === 'user' ? [`The developer last said: ${clip(said.text)}`] : []),
+		...spoken.map((line) => `It said: ${clip(line)}`),
+	];
+};
+
+// What a session or a task says about itself. Never its words or its asks' inputs in anything but
+// `observed`: the models that pick what to run read the rest.
 export const describeSession = (data: SessionPaneData) => {
 	const { session, task } = data;
 	const title = titleOf(data);
@@ -104,6 +146,7 @@ export const describeSession = (data: SessionPaneData) => {
 		spokenTitle: title,
 		subtitle: data.sub,
 		summary: data.sub,
+		observed: observedOf(data),
 		speech: ask ? `${title} waits on ${ASK_KIND_WORDS[ask.kind]}.` : `Here's ${title}.`,
 		context: {
 			pane: task ? 'a task: its own Claude Code session' : 'a Claude Code session',
@@ -112,6 +155,7 @@ export const describeSession = (data: SessionPaneData) => {
 			kind: session.kind,
 			isActive: session.isActive,
 			isOffline: data.isOffline,
+			hasCrashed: data.crash !== null,
 			waitingOn: session.asks.map((each) => ASK_KIND_WORDS[each.kind]),
 			blockedCalls: session.denials.length,
 			queuedWords: session.queue.length,
@@ -127,11 +171,9 @@ export const describeSession = (data: SessionPaneData) => {
 };
 
 // Labels are what people say, never the session's or a task's name: a voice request is matched against
-// every label, so a name in one pulls a sentence that mentions it onto that action. Since gen-ui 0.4.0
-// a message starts only when "input" is said (send's voice label), so a card's label and hint can take
-// every natural way of asking for it (gen-ui-react's docs/voice-labels.md). The box shows its own words
-// for send (OsComposer), never this label.
-export const SEND_LABEL = 'Input';
+// every label, so a name in one pulls a sentence that mentions it onto that action. Words that match
+// none are the message itself. The box shows its own words for send (OsComposer), never this label.
+export const SEND_LABEL = 'Send a message';
 
 const ONLY_ASKED = (what: string) => `only when asked to ${what}, never for words about it`;
 
@@ -176,17 +218,10 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		// Its workstream's, from its main session or any of its tasks: "new task: …", "close task 4".
 		cards &&
 			!data.workstream?.isChat &&
-			action(
-				'new_task',
-				'Add a task',
-				createTask.with({ workstream, label: data.parent?.label ?? data.session.label }),
-				{
-					params: TASK_PARAMS,
-					suggest: false,
-					hint: 'a new task in this workstream, not started: “new task: fix the cart totals”, “create a task to …”, “add a task to …”',
-				},
-			),
+			newTaskAction(workstream, data.parent?.label ?? data.session.label),
 		cards && !data.workstream?.isChat && closeTasksAction(workstream),
+		cards && !data.workstream?.isChat && closedTasksAction(workstream),
+		task !== null && taskDetailsAction(ref),
 		cards &&
 			action('tools', 'Show the saved tools', toolsView.with({ workstream }), {
 				placement: 'beside',
@@ -197,10 +232,33 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				]),
 			}),
 		needsAction(),
+		agentsAction(),
+		canManage(session) &&
+			action('details', "Show this session's details", sessionDetails.with({ ref }), {
+				placement: 'beside',
+				suggest: false,
+				hint: 'its name, its group and whether it is active: “session details”, “which group is it in”',
+			}),
+		canManage(session) &&
+			action('rename', 'Rename this session', renameSession.with({ ref, label }), {
+				params: { name: param.text('The new name') },
+				suggest: false,
+				hint: 'the session on screen: “rename it to billing”, “call this billing”',
+			}),
+		canManage(session) &&
+			session.isActive &&
+			action('deactivate', 'Deactivate this session', deactivateSession.with({ ref, label }), {
+				suggest: false,
+				confirm: `Deactivate ${label}? That stops Claude. The conversation is kept.`,
+				hint: ONLY_ASKED('deactivate it or turn it off'),
+			}),
 		cards &&
 			action('runs', 'Show the sub-agents', runsView.with({ ref }), {
 				placement: 'beside',
-				hint: CARD_HINT('what ran for this session', ['show the sub-agents', 'what ran']),
+				hint: CARD_HINT('what ran for this session alone, ended ones too', [
+					'show the sub-agents',
+					'what ran',
+				]),
 			}),
 		// A line in the stream opens its transcript: clicks only, the id comes with the click.
 		action('open_run', 'Open a sub-agent transcript', runsView.with({ ref }), {
@@ -217,18 +275,28 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		}),
 		...openByRefActions(),
 		action(SEND_ACTION, SEND_LABEL, sendWords.with({ ref, label }), {
-			// Dictated: "input" (alone or leading) opens the box, everything said goes in until "send",
-			// "cancel" drops it. Nothing else opens it, so a sentence without "input" stays a request.
+			// Direct: what is said and is no other request is the message, sent as the sentence ends.
+			// Dictated: "dictation" (alone or leading) opens the box, everything said goes in until
+			// "send", "cancel" drops it.
 			params: {
 				text: param.text('The message', {
-					dictate: { start: 'input', send: 'send', cancel: 'cancel' },
+					dictate: { start: DICTATION_WORD, send: 'send', cancel: 'cancel' },
+					direct: takesSpeech(session),
 				}),
 			},
-			hint: 'start a message to this session; say this to begin dictating',
+			// Only words that would be sent may read as this: picked for any others, it would open the box
+			// and lose them.
+			hint: takesSpeech(session)
+				? 'talking to this session: an instruction, an answer, a follow-up, or a question about its work or code (“run the tests”, “why did you do it that way”)'
+				: ONLY_ASKED('write it a message'),
 		}),
 		isWorking(session) &&
 			action('interrupt', 'Stop the session', interruptSession.with({ ref, label }), {
 				hint: 'ends its turn: “stop it”, “stop”, “interrupt it”',
+			}),
+		data.crash !== null &&
+			action('restart', 'Restart Claude', restartSession.with({ ref, label }), {
+				hint: 'its Claude stopped by itself: “restart it”, “start it again”',
 			}),
 		canActivate(session) &&
 			action('activate', 'Activate this session', activateSession.with({ ref, label }), {
@@ -236,10 +304,11 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			}),
 		task !== null &&
 			canStartTask(task) &&
-			action('start_task', 'Start this task', taskVerb.with({ ref, title: label, verb: 'start' }), {
+			action('start_task', `${startLabelOf(task)} this task`, startTaskOf(task), {
 				hint: ONLY_ASKED('start it'),
 			}),
-		isOpenTask &&
+		task !== null &&
+			canHandTask(task) &&
 			action(
 				'hand_task',
 				'Hand this task over to the main session',
@@ -259,7 +328,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				{
 					confirm: `Close task #${task.n} ${label}? Its copy goes to the trash; its branch is kept if unmerged.`,
 					destructive: true,
-					// "close this" closes the card (gen-ui's own close), never the task.
+					// "close this" closes the card (the workspace's own close), never the task.
 					hint: 'only when the task itself is to be closed, e.g. “close the task”; “close this” closes the card',
 				},
 			),

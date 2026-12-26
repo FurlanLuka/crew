@@ -1,8 +1,9 @@
-// Voice on as the tab opens (auto-voice.ts): once per visit, when generative-ui's connection first
-// opens. Leaving the tab turns it off (GenuiWorkspace), so the next visit starts it again. Returns
+// Voice on as the tab opens (auto-voice.ts): once per visit, when the session's connection first
+// opens. Leaving the tab turns it off (OsWorkspace), so the next visit starts it again. Returns
 // the message of a start the browser blocked, for the tap hint; null otherwise.
-import { useSessionClient, useWorkspace } from '@furlanluka/gen-ui-react/use-workspace';
+import { useSessionClient, useWorkspace } from './workspace/use-workspace.js';
 import { useEffect, useRef, useState } from 'react';
+import { useOsActions } from './os-context.js';
 import {
 	AUTO_NONE,
 	AUTO_TRYING,
@@ -14,7 +15,8 @@ import {
 
 export const useAutoVoice = (): { message: string } | null => {
 	const { connection, voice } = useWorkspace();
-	const genui = useSessionClient();
+	const { canTalk } = useOsActions();
+	const workspace = useSessionClient();
 	const hasTried = useRef(false);
 	const [state, setState] = useState<AutoVoice>(AUTO_NONE);
 
@@ -25,14 +27,18 @@ export const useAutoVoice = (): { message: string } | null => {
 
 		hasTried.current = true;
 
-		if (!isVoiceOffHere() && genui.setVoice(true)) {
+		// A key added later turns nothing on by itself: the button is there then.
+		if (canTalk && !isVoiceOffHere() && workspace.setVoice(true)) {
 			setState(AUTO_TRYING);
 		}
-	}, [connection, genui]);
+	}, [connection, workspace, canTalk]);
 
+	// Offline, voice is off because the page is: that is the connection line's to say
 	useEffect(() => {
-		setState((current) => autoVoiceStep(current, voice.status, voice.message));
-	}, [voice.status, voice.message]);
+		if (connection === 'open') {
+			setState((current) => autoVoiceStep(current, voice));
+		}
+	}, [connection, voice]);
 
 	useEffect(() => onVoiceChosen(() => setState(AUTO_NONE)), []);
 

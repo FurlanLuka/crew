@@ -29,21 +29,21 @@ export interface Paths {
 	keysDir: string;
 }
 
-// Dictation's key, and the Voice OS tab's optional ones: genui is the browser key the page gets for
-// the generative-ui session server, genuiAnnounce the server-only key news is posted with, anthropic
-// what words that news (plain lines without it).
+// The AI providers' keys, none of them required: dictation takes Soniox's alone, talking to the Voice OS
+// tab all three (shared/voice-keys.ts). Soniox hears and speaks, Jev picks what a request does, Claude (Anthropic) fills in the words and
+// writes the news.
 export interface Keys {
 	soniox: string | null;
-	genui: string | null;
-	genuiAnnounce: string | null;
+	jev: string | null;
 	anthropic: string | null;
 }
+
+export const KEY_NAMES = ['soniox', 'jev', 'anthropic'] as const satisfies (keyof Keys)[];
 
 // The files the keys are read from, by name: the key watcher reads again when one changes.
 export const KEY_FILES: Record<keyof Keys, string> = {
 	soniox: 'soniox.key',
-	genui: 'genui.key',
-	genuiAnnounce: 'genui-announce.key',
+	jev: 'jev.key',
 	anthropic: 'anthropic.key',
 };
 
@@ -96,8 +96,7 @@ export const loadKeys = (
 
 	return {
 		soniox: env.SONIOX_API_KEY || read('soniox'),
-		genui: read('genui'),
-		genuiAnnounce: read('genuiAnnounce'),
+		jev: read('jev'),
 		anthropic: read('anthropic'),
 	};
 };

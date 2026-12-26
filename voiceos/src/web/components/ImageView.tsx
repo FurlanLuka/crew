@@ -24,6 +24,8 @@ const ImageDialog = ({ src, alt, onClose }: ImageDialogProps) => {
 				}
 			}}
 			onClose={onClose}
+			// The page's own keys (Esc closing a card, ⌘Z) wait while it is up; its own Esc still closes it.
+			onKeyDown={(event) => event.stopPropagation()}
 		>
 			<button type="button" className="image-view-x" aria-label="Close" onClick={onClose}>
 				<CloseIcon />

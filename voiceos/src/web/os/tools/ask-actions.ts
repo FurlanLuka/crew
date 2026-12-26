@@ -2,12 +2,7 @@
 // (dispatch.ts), so a click and the words that say it take one path. The sheet is the confirmation:
 // none of them asks again. What must be clicked (always allow, a secret's copy) the mutation refuses
 // when said (needsClick).
-import {
-	type ActionOptions,
-	type MaybeAction,
-	action,
-	param,
-} from '@furlanluka/gen-ui-react/define-tool';
+import { type ActionOptions, type MaybeAction, action, param } from '../workspace/define-tool.js';
 import type { z } from 'zod';
 import type { ApiAsk } from '../../../api/schema.js';
 import { ASK_KIND_WORDS } from '../look.js';

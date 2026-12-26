@@ -1,5 +1,5 @@
 // A session or task asked for by name, when more than one matches (or none): each opens its card.
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { usePane } from './os-context.js';
 import type { FindPaneData } from './tools/list-tools.js';
 import { VoiceBar } from './VoiceBar.js';
@@ -19,7 +19,7 @@ export const FindCard = ({ data, fields }: ToolViewProps<FindPaneData, { name: s
 					</p>
 				</div>
 			</div>
-			<div className="os-list">
+			<div className="os-list os-matches">
 				{data.matches.map((match) => (
 					<button
 						key={match.ref}
@@ -27,10 +27,12 @@ export const FindCard = ({ data, fields }: ToolViewProps<FindPaneData, { name: s
 						className="os-row-btn"
 						onClick={() => run(`open:${match.ref}`)}
 					>
+						<span className={`dot ${match.tone}`} />
 						<span className="os-row-text">
 							<b>{match.title}</b>
-							<small className="os-mono">{match.sub}</small>
+							<small>{match.sub}</small>
 						</span>
+						<span className={`os-row-state tone-${match.tone}`}>{match.state}</span>
 						<span className="c-dim">›</span>
 					</button>
 				))}

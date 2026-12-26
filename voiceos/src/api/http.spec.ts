@@ -4,13 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
 import type { RunSetupCommand } from '../crew/api.js';
-import type { GenuiRoutes } from './http.js';
+import type { OsRoutes } from './http.js';
+import type { Os } from '../os/os.js';
+import type { SessionOwner } from '../os/registry.js';
 import { listAllowedOrigins, COOKIE_NAME } from '../gateway/auth.js';
 import { startGateway, type Gateway } from '../gateway/server.js';
 import type { Phone } from '../gateway/phones.js';
 import { routeEffect } from '../remote/mapping.js';
 import type { Input, PendingAsk } from '../shared/protocol.js';
-import type { TaskInfo } from '../shared/tasks.js';
+import { TASK_LIMITS, type TaskInfo } from '../shared/tasks.js';
 import type { Effect } from '../state/reducer.js';
 import { Store } from '../state/store.js';
 import { createFakeCrew } from '../../test/support/fake-crew.js';
@@ -26,12 +28,13 @@ import {
 	sessionListSchema,
 	sessionRunsSchema,
 	sessionSchema,
+	statusSchema,
 	taskListSchema,
 	taskSchema,
 	toolListSchema,
 	workstreamListSchema,
 	devServersSchema,
-	genuiConfigSchema,
+	osConfigSchema,
 	type ApiErrorCode,
 	type ApiEvent,
 } from './schema.js';
@@ -84,7 +87,7 @@ interface BootOptions {
 	phoneSweepMs?: number;
 	flushMs?: number;
 	runCrew?: RunSetupCommand;
-	genui?: GenuiRoutes;
+	os?: Os;
 }
 
 // A main with a local workstream (two tasks, a died api server), a plain session with a task, a
@@ -96,7 +99,7 @@ const boot = ({
 	phoneSweepMs,
 	flushMs = 5,
 	runCrew,
-	genui,
+	os,
 }: BootOptions = {}): Booted => {
 	const store = new Store();
 	const effects: Effect[] = [];
@@ -155,7 +158,7 @@ const boot = ({
 		onAudio: () => {},
 		readHealth: () => ({}),
 		runCrew: runCrew ?? crew.runCrew,
-		...(genui ? { genui } : {}),
+		...(os ? { os } : {}),
 		findPhone: (key) => phones.get(key) ?? null,
 		hasPhone: (id) => [...phones.values()].some((phone) => phone.id === id),
 		apiFlushMs: flushMs,
@@ -408,89 +411,102 @@ describe('auth', () => {
 	});
 });
 
-describe('genui', () => {
-	const GENUI = { url: 'https://gen.example', token: 'gk-test' };
-
-	const linked = (config: typeof GENUI | null = GENUI) => {
-		const sessions: string[] = [];
-		const booted = boot({
-			genui: { readConfig: () => config, setSessionId: (id) => sessions.push(id) },
+describe('os', () => {
+	const linked = (os: Partial<OsRoutes> = {}) =>
+		boot({
+			os: {
+				readConfig: () => ({ missing: [] }),
+				openSession: () => ({ ok: true, sessionId: 'abc' }),
+				hasSession: () => false,
+				...os,
+			} as Os,
 		});
 
-		return { booted, sessions };
-	};
-
-	it('GET /genui with the key set → the URL and the browser key, never cached', async () => {
-		const response = await call({ booted: linked().booted, route: 'genui' });
+	it('GET /os → the keys still missing by name, never cached', async () => {
+		const booted = linked({ readConfig: () => ({ missing: ['jev'] }) });
+		const response = await call({ booted, route: 'os' });
 
 		expect(response.status).toBe(200);
 		expect(response.headers.get('cache-control')).toBe('no-store');
-		expect(genuiConfigSchema.parse(await response.json())).toEqual(GENUI);
+		expect(osConfigSchema.parse(await response.json())).toEqual({
+			missing: ['jev'],
+			isPhone: false,
+			version: 'dev',
+		});
 	});
 
-	it('GET /genui by bearer or a phone → the same', async () => {
-		const { booted } = linked();
+	it('GET /os from a phone → says so', async () => {
+		const response = await call({ booted: linked(), route: 'os', auth: 'phone-cookie' });
 
-		for (const auth of ['bearer', 'phone-bearer'] as const) {
-			expect((await call({ booted, route: 'genui', auth })).status).toBe(200);
-		}
+		expect(osConfigSchema.parse(await response.json()).isPhone).toBe(true);
 	});
 
-	it('GET /genui signed out → 401, and no key in the answer', async () => {
-		const response = await call({ booted: linked().booted, route: 'genui', auth: 'none' });
+	it('GET /os signed out → 401', async () =>
+		expect((await call({ booted: linked(), route: 'os', auth: 'none' })).status).toBe(401));
 
-		expect(response.status).toBe(401);
-		expect(await response.text()).not.toContain(GENUI.token);
+	it('no Voice OS tab here → 503', async () =>
+		expectError(await call({ booted: boot(), route: 'os' }), 503, 'UNAVAILABLE'));
+
+	it('POST /os/sessions → 201 with the id, owned by whoever asked from the origin it came from', async () => {
+		const owners: SessionOwner[] = [];
+		const booted = linked({
+			openSession: (owner) => {
+				owners.push(owner);
+
+				return { ok: true, sessionId: 'abc' };
+			},
+		});
+		const response = await post(booted, 'os/sessions', {});
+
+		expect(response.status).toBe(201);
+		expect(await response.json()).toEqual({ sessionId: 'abc' });
+		await call({ booted, route: 'os/sessions', method: 'POST', body: {}, auth: 'phone-bearer' });
+		expect(owners.map((owner) => owner.phoneId)).toEqual([null, PHONE.id]);
+		expect(owners[0]?.origin).toStartWith('http://localhost:');
 	});
 
-	it('GET /genui without the key → 404 GENUI_OFF naming the command', async () => {
-		const response = await call({ booted: linked(null).booted, route: 'genui' });
-
-		expect(response.status).toBe(404);
-		const error = await errorOf(response);
-
-		expect(error.code).toBe('GENUI_OFF');
-		expect(error.message).toContain('crew server keys set genui');
-	});
-
-	it('no genui link at all → 404 GENUI_OFF', async () =>
-		expectError(await call({ booted: boot(), route: 'genui' }), 404, 'GENUI_OFF'));
-
-	it('POST /genui/session → the id reaches the announcer', async () => {
-		const { booted, sessions } = linked();
-
-		await expectAccepted(await post(booted, 'genui/session', { sessionId: 'abc_123-x' }));
-		expect(sessions).toEqual(['abc_123-x']);
-	});
-
-	it('POST /genui/session with a bad id, or from another origin → refused, nothing kept', async () => {
-		const { booted, sessions } = linked();
-
-		await expectError(
-			await post(booted, 'genui/session', { sessionId: '../x' }),
-			400,
-			'INVALID_BODY',
-		);
-		expect(
-			(
-				await call({
-					booted,
-					route: 'genui/session',
-					method: 'POST',
-					body: { sessionId: 'abc' },
-					origin: 'https://evil.example',
-				})
-			).status,
-		).toBe(403);
-		expect(sessions).toEqual([]);
-	});
-
-	it('POST /genui/session without the key → 404 GENUI_OFF', async () =>
+	it.each([
+		['RATE_LIMITED', 429, 'RATE_LIMITED'],
+		['FULL', 503, 'UNAVAILABLE'],
+	] as const)('POST /os/sessions refused (%s) → %i %s', async (reason, status, code) =>
 		expectError(
-			await post(linked(null).booted, 'genui/session', { sessionId: 'abc' }),
+			await post(linked({ openSession: () => ({ ok: false, reason }) }), 'os/sessions', {}),
+			status,
+			code,
+		),
+	);
+
+	it('POST /os/sessions from another origin → 403, nothing opened', async () => {
+		let opened = 0;
+		const booted = linked({
+			openSession: () => {
+				opened += 1;
+
+				return { ok: true, sessionId: 'abc' };
+			},
+		});
+		const response = await call({
+			booted,
+			route: 'os/sessions',
+			method: 'POST',
+			body: {},
+			origin: 'https://evil.example',
+		});
+
+		expect(response.status).toBe(403);
+		expect(opened).toBe(0);
+	});
+
+	it("GET /os/sessions/:id → 200 for the caller's own, 404 for anyone else's", async () => {
+		const booted = linked({ hasSession: (id, phoneId) => id === 'abc' && phoneId === null });
+
+		expect((await call({ booted, route: 'os/sessions/abc' })).status).toBe(200);
+		await expectError(
+			await call({ booted, route: 'os/sessions/abc', auth: 'phone-bearer' }),
 			404,
-			'GENUI_OFF',
-		));
+			'SESSION_NOT_FOUND',
+		);
+	});
 });
 
 describe('the turn log', () => {
@@ -518,14 +534,14 @@ describe('the turn log', () => {
 				.trim()
 				.split('\n')
 				.map((line) => JSON.parse(line) as Record<string, unknown>)
-				.filter((line) => line.cat === 'genui-turn');
+				.filter((line) => line.cat === 'os-turn');
 		} finally {
 			configureLog({ quiet: true });
 			rmSync(dir, { recursive: true, force: true });
 		}
 	};
 
-	it('POST /log/turn → one genui-turn line with the pick, the outcome and the pane', async () => {
+	it('POST /log/turn → one os-turn line with the pick, the outcome and the pane', async () => {
 		const booted = boot();
 		const lines = await withLogFile(async () => {
 			await expectAccepted(await post(booted, 'log/turn', TURN));
@@ -893,7 +909,7 @@ describe('reads', () => {
 		const listed = groupListSchema.parse(await (await call({ booted, route: 'groups' })).json());
 
 		expect(listed.groups).toEqual([
-			{ id: 'g1', name: 'work', color: 'teal', members: [REF, CHAT] },
+			{ id: 'g1', name: 'work', color: 'teal', members: [REF, CHAT], size: 2 },
 		]);
 		expect(listed.active).toEqual([REF, CHAT, REMOTE]);
 	});
@@ -1092,6 +1108,19 @@ describe('session actions', () => {
 		);
 	});
 
+	it('name "" for a session already off the list → its name is freed; with no name → 404', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({ type: 'names_loaded', names: { 'chat/gone': 'notes' } });
+		await expectAccepted(await post(booted, sessionPath('chat/gone', 'name'), { name: '' }));
+		expect(booted.store.state.names).toEqual({});
+		await expectError(
+			await post(booted, sessionPath('chat/gone', 'name'), { name: '' }),
+			404,
+			'SESSION_NOT_FOUND',
+		);
+	});
+
 	it('name → set; "" → cleared; another session\'s name → 409 NAME_TAKEN', async () => {
 		const booted = boot();
 
@@ -1184,6 +1213,245 @@ describe('session actions', () => {
 	});
 });
 
+describe('reload', () => {
+	it('a running session → its Claude reads its plugins again, forced when asked', async () => {
+		const booted = boot();
+
+		await expectAccepted(
+			await post(booted, sessionPath(REF, 'reload'), { kind: 'plugins', force: true }),
+		);
+		expect(booted.effects).toContainEqual({
+			type: 'worker_reload',
+			ref: REF,
+			kind: 'plugins',
+			force: true,
+		});
+	});
+
+	it('a stopped session → 409, no notice left in it', async () => {
+		const booted = boot();
+
+		await expectError(
+			await post(booted, sessionPath(CHAT, 'reload'), { kind: 'skills' }),
+			409,
+			'NOT_RUNNING',
+		);
+		expect(booted.store.state.sessions[CHAT]?.stream).toEqual([]);
+	});
+});
+
+describe('debug notes', () => {
+	it('a note from a session → saved with that session', async () => {
+		const booted = boot();
+
+		await expectAccepted(await post(booted, 'debug-notes', { text: 'it froze', ref: REF }));
+		expect(booted.effects).toEqual([{ type: 'save_debug_note', text: 'it froze', ref: REF }]);
+	});
+
+	it('a session that is gone → 404; no words → 400', async () => {
+		const booted = boot();
+
+		await expectError(
+			await post(booted, 'debug-notes', { text: 'x', ref: 'gone/main' }),
+			404,
+			'SESSION_NOT_FOUND',
+		);
+		await expectError(await post(booted, 'debug-notes', { text: '  ' }), 400, 'INVALID_BODY');
+	});
+});
+
+describe('groups', () => {
+	const groupsOf = ({ store }: Booted) => store.state.groups.map(({ name, refs }) => [name, refs]);
+
+	const grouped = async () => {
+		const booted = boot();
+
+		booted.store.dispatch({ type: 'activate', ref: CHAT });
+		await expectAccepted(await post(booted, 'groups', { name: 'Shop', refs: [REF, REMOTE] }));
+
+		return booted;
+	};
+
+	it('two active sessions → a group, with a color of its own', async () => {
+		const booted = await grouped();
+
+		expect(booted.store.state.groups).toEqual([
+			{ id: 'g1', name: 'Shop', color: 'blue', refs: [REF, REMOTE] },
+		]);
+	});
+
+	it.each<[string, unknown, number, ApiErrorCode]>([
+		['the same session twice', { name: 'x', refs: [REF, REF] }, 400, 'INVALID_BODY'],
+		['a blank name', { name: '  ', refs: [REF, REMOTE] }, 400, 'INVALID_BODY'],
+		['one not active', { name: 'x', refs: [REF, CHAT] }, 409, 'NOT_ACTIVE'],
+		['one that is unknown', { name: 'x', refs: ['gone/main', REF] }, 409, 'NOT_ACTIVE'],
+	])('%s → refused, no group', async (_name, body, status, code) => {
+		const booted = boot();
+
+		await expectError(await post(booted, 'groups', body), status, code);
+		expect(booted.store.state.groups).toEqual([]);
+	});
+
+	it.each([
+		['first', [REF, CHAT]],
+		['second', [CHAT, REF]],
+	])('a new group whose %s session is in another → it moves over', async (_name, refs) => {
+		const booted = await grouped();
+
+		booted.store.dispatch({ type: 'join_group', id: 'g1', ref: CHAT });
+		booted.store.dispatch({ type: 'leave_group', ref: CHAT });
+		await expectAccepted(await post(booted, 'groups', { name: 'New', refs }));
+		// The first group was left with one member, so it is gone.
+		expect(groupsOf(booted).map(([name]) => name)).toEqual(['New']);
+		expect(groupsOf(booted)[0]?.[1]).toEqual(expect.arrayContaining([REF, CHAT]));
+	});
+
+	it('both in the same group → a group of just those two', async () => {
+		const booted = await grouped();
+
+		await expectAccepted(await post(booted, 'groups', { name: 'New', refs: [REF, REMOTE] }));
+		expect(groupsOf(booted).map(([name]) => name)).toEqual(['New']);
+	});
+
+	it('renamed, joined, left, taken apart → the bar follows', async () => {
+		const booted = await grouped();
+
+		await expectAccepted(await post(booted, 'groups/g1', { name: 'Store' }));
+		await expectAccepted(await post(booted, 'groups/g1/members', { ref: CHAT }));
+		expect(booted.store.state.groups[0]).toMatchObject({
+			name: 'Store',
+			refs: [REF, REMOTE, CHAT],
+		});
+		await expectAccepted(
+			await call({ booted, route: `groups/g1/members/${path(REF)}`, method: 'DELETE' }),
+		);
+		expect(booted.store.state.groups[0]?.refs).toEqual([REMOTE, CHAT]);
+		await expectAccepted(await call({ booted, route: 'groups/g1', method: 'DELETE' }));
+		expect(booted.store.state.groups).toEqual([]);
+		expect(booted.store.state.active).toEqual(expect.arrayContaining([REF, REMOTE, CHAT]));
+	});
+
+	it.each<[string, string, string, unknown]>([
+		['renaming', 'POST', 'groups/g9', { name: 'x' }],
+		['taking apart', 'DELETE', 'groups/g9', undefined],
+		['joining', 'POST', 'groups/g9/members', { ref: CHAT }],
+		['leaving', 'DELETE', `groups/g9/members/${path(REF)}`, undefined],
+	])('%s a group that is gone → 404', async (_name, method, route, body) => {
+		await expectError(
+			await call({ booted: await grouped(), route, method, body }),
+			404,
+			'GROUP_NOT_FOUND',
+		);
+	});
+
+	it('taking out a session that moved to another group → 404, it stays there', async () => {
+		const booted = await grouped();
+
+		await expectError(
+			await call({ booted, route: `groups/g1/members/${path(CHAT)}`, method: 'DELETE' }),
+			404,
+			'SESSION_NOT_FOUND',
+		);
+		expect(booted.store.state.groups[0]?.refs).toEqual([REF, REMOTE]);
+	});
+});
+
+describe('starting a plain session', () => {
+	const started = (stdout = '{"id":"3fa9c1","dir":"/work","name":"research"}') => {
+		const asked: Parameters<RunSetupCommand>[] = [];
+		const booted = boot({
+			runCrew: async (...call) => {
+				asked.push(call);
+
+				return { kind: 'ran', result: { code: 0, stdout, stderr: '' } };
+			},
+		});
+
+		return { booted, asked };
+	};
+
+	it('here, with a folder and a name → crew makes it, and it is activated once listed', async () => {
+		const { booted, asked } = started();
+		const response = await post(booted, 'sessions', {
+			machine: 'local',
+			dir: '/work',
+			name: ' research ',
+		});
+
+		expect(response.status).toBe(201);
+		expect(await response.json()).toEqual({ ref: 'chat/3fa9c1' });
+		expect(asked).toEqual([['local', { type: 'chat_add', dir: '/work', name: 'research' }]]);
+		expect(booted.store.state.pendingActivations.map(({ ref }) => ref)).toEqual(['chat/3fa9c1']);
+	});
+
+	it('on another machine → made there, its ref carries the machine', async () => {
+		const { booted, asked } = started();
+
+		expect(await (await post(booted, 'sessions', { machine: 'vm1' })).json()).toEqual({
+			ref: 'vm1:chat/3fa9c1',
+		});
+		expect(asked).toEqual([['vm1', { type: 'chat_add' }]]);
+	});
+
+	it.each<[string, unknown, number, ApiErrorCode]>([
+		['a machine out of reach', { machine: 'vm2' }, 503, 'UNAVAILABLE'],
+		['a machine crew does not know', { machine: 'vm9' }, 400, 'INVALID_BODY'],
+		['a name another session has', { machine: 'local', name: 'shop' }, 409, 'NAME_TAKEN'],
+		['a name of no letters', { machine: 'local', name: '…' }, 400, 'INVALID_BODY'],
+	])('%s → refused, crew is not asked', async (_name, body, status, code) => {
+		const { booted, asked } = started();
+
+		booted.store.dispatch({ type: 'rename_session', ref: REF, name: 'Shop' });
+		await expectError(await post(booted, 'sessions', body), status, code);
+		expect(asked).toEqual([]);
+	});
+
+	it('a name whose session is still being made → 409; free again once crew refused it', async () => {
+		const { promise, resolve } = Promise.withResolvers<void>();
+		let asks = 0;
+		const booted = boot({
+			runCrew: async () => {
+				asks += 1;
+				await promise;
+
+				return { kind: 'ran', result: { code: 1, stdout: '', stderr: 'Error: no folder' } };
+			},
+		});
+		const first = post(booted, 'sessions', { machine: 'local', name: 'Research' });
+
+		await Bun.sleep(5);
+		await expectError(
+			await post(booted, 'sessions', { machine: 'local', name: 'research' }),
+			409,
+			'NAME_TAKEN',
+		);
+		resolve();
+		await expectError(await first, 502, 'CREW_FAILED');
+		await expectError(
+			await post(booted, 'sessions', { machine: 'local', name: 'research' }),
+			502,
+			'CREW_FAILED',
+		);
+		expect(asks).toBe(2);
+	});
+
+	it('made, and its machine has not listed it yet → its name is still taken', async () => {
+		const { booted, asked } = started();
+		const body = { machine: 'vm1', name: 'research' };
+
+		expect((await post(booted, 'sessions', body)).status).toBe(201);
+		await expectError(await post(booted, 'sessions', body), 409, 'NAME_TAKEN');
+		expect(asked).toHaveLength(1);
+	});
+
+	it('crew answers something else → 502, nothing activated', async () => {
+		const { booted } = started('made it');
+
+		await expectError(await post(booted, 'sessions', { machine: 'local' }), 502, 'CREW_FAILED');
+		expect(booted.store.state.pendingActivations).toEqual([]);
+	});
+});
+
 describe('what the reducer would ignore → refused, never 202', () => {
 	it('an interrupt for a session not working → 409 NOT_RUNNING', async () => {
 		await expectError(await post(boot(), sessionPath(REF, 'interrupt')), 409, 'NOT_RUNNING');
@@ -1227,6 +1495,7 @@ describe('a session out of reach', () => {
 		{ name: 'model', route: sessionPath(AWAY, 'model'), body: { model: 'claude-opus-5-5' } },
 		{ name: 'mode', route: sessionPath(AWAY, 'mode'), body: { mode: 'plan' } },
 		{ name: 'name', route: sessionPath(AWAY, 'name'), body: { name: 'Far' } },
+		{ name: 'reload', route: sessionPath(AWAY, 'reload'), body: { kind: 'plugins' } },
 		{ name: 'activate', route: sessionPath(AWAY, 'activate') },
 		{ name: 'deactivate', route: sessionPath(AWAY, 'deactivate') },
 		{ name: 'servers start', route: `workstreams/${path(AWAY)}/servers/start` },
@@ -1548,6 +1817,86 @@ describe('tasks and tools', () => {
 		});
 	});
 
+	it('run a tool in the main session → its prompt is sent there; an inactive one is activated too', async () => {
+		const booted = boot();
+
+		await expectAccepted(
+			await post(booted, 'tools/review/run', { workstream: REF, where: 'main' }),
+		);
+		expect(effectsOf(booted, 'worker_send')).toContainEqual(
+			expect.objectContaining({ ref: REF, text: 'Review the diff.' }),
+		);
+		expect(crewCommands(booted).map((command) => command.type)).not.toContain('task_add');
+
+		const response = await post(booted, 'tools/review/run', { workstream: CHAT, where: 'main' });
+
+		expect(response.status).toBe(202);
+		expect(await response.json()).toMatchObject({ queued: true });
+		expect(booted.store.state.active).toContain(CHAT);
+		expect(booted.store.state.sessions[CHAT]?.queue.map((queued) => queued.text)).toEqual([
+			'Review the diff.',
+		]);
+	});
+
+	it('run a tool in a session with an ask open → queued behind it, never its answer', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({ type: 'ask_opened', ask: permissionAsk('ask-1', REF) });
+		const response = await post(booted, 'tools/review/run', { workstream: REF, where: 'main' });
+
+		expect(await response.json()).toMatchObject({ queued: true });
+		expect(booted.store.state.asks.map((ask) => ask.id)).toEqual(['ask-1']);
+		expect(booted.store.state.sessions[REF]?.queue.map((queued) => queued.text)).toEqual([
+			'Review the diff.',
+		]);
+	});
+
+	it('a tool added, changed and removed → the crew commands', async () => {
+		const booted = boot();
+
+		await expectAccepted(await post(booted, 'tools', { name: 'Seed', prompt: 'Seed the data.' }));
+		await expectAccepted(
+			await post(booted, 'tools/review', { name: 'review', prompt: 'Review it all.' }),
+		);
+		await expectAccepted(await call({ booted, route: 'tools/review', method: 'DELETE' }));
+
+		expect(crewCommands(booted)).toEqual([
+			{ type: 'tool_add', name: 'Seed', prompt: 'Seed the data.' },
+			{ type: 'tool_set', id: 'review', name: 'review', prompt: 'Review it all.' },
+			{ type: 'tool_rm', id: 'review' },
+		]);
+	});
+
+	it("another tool's name in any case, a name too long, or no such tool → refused", async () => {
+		const booted = boot();
+		const prompt = 'Do it.';
+
+		await expectError(await post(booted, 'tools', { name: 'REVIEW', prompt }), 409, 'NAME_TAKEN');
+		await expectError(
+			await post(booted, 'tools', { name: 'x'.repeat(TASK_LIMITS.toolName + 1), prompt }),
+			400,
+			'INVALID_BODY',
+		);
+		await expectError(
+			await post(booted, 'tools/nope', { name: 'Nope', prompt }),
+			404,
+			'TOOL_NOT_FOUND',
+		);
+		await expectError(
+			await call({ booted, route: 'tools/nope', method: 'DELETE' }),
+			404,
+			'TOOL_NOT_FOUND',
+		);
+	});
+
+	it('reopen a closed task → crew task reopen; an open one → 409', async () => {
+		const booted = boot();
+
+		await expectAccepted(await post(booted, `tasks/${path(`${REF}#2`)}/reopen`));
+		expect(crewCommands(booted)).toEqual([{ type: 'task_reopen', ref: `${REF}#2` }]);
+		await expectError(await post(booted, `tasks/${path(`${REF}#1`)}/reopen`), 409, 'TASK_OPEN');
+	});
+
 	it('an unknown tool or workstream → 404', async () => {
 		const booted = boot();
 
@@ -1561,6 +1910,41 @@ describe('tasks and tools', () => {
 			404,
 			'WORKSTREAM_NOT_FOUND',
 		);
+	});
+});
+
+describe('status', () => {
+	const read = async (booted: Booted) =>
+		statusSchema.parse(await (await call({ booted, route: 'status' })).json());
+
+	it("this Mac's usage, and nothing to say about the machines", async () => {
+		const booted = boot();
+
+		booted.store.dispatch({
+			type: 'limits',
+			limits: { fiveHour: 12, sevenDay: 40, resetsAt: null },
+		});
+
+		expect(await read(booted)).toEqual({
+			usage: { fiveHour: 12, sevenDay: 40, resetsAt: null },
+			notice: null,
+		});
+	});
+
+	it('a notice → dismissed by its own words; another one by now stays', async () => {
+		const booted = boot();
+
+		booted.store.dispatch({ type: 'machine_notice', text: 'Could not add studio-mini.' });
+		const { notice } = await read(booted);
+
+		expect(notice).toBe('Could not add studio-mini.');
+		await expectError(
+			await post(booted, 'status/notice/dismiss', { notice: 'an older one' }),
+			409,
+			'NOTICE_CHANGED',
+		);
+		await expectAccepted(await post(booted, 'status/notice/dismiss', { notice }));
+		expect((await read(booted)).notice).toBeNull();
 	});
 });
 

@@ -55,7 +55,13 @@ export const PhoneBar = ({ state, dictation, box, hasChips, send }: PhoneBarProp
 	const { isDictating, liveWords, micStatus } = dictation;
 	const screenRef = readScreenRef(state);
 	const sessionRef = screenRef && state.sessions[screenRef] ? screenRef : null;
-	const slash = useSlashCommands({ state, sessionRef, text: draft, setText: setDraft, send });
+	const slash = useSlashCommands({
+		commands: (sessionRef && state.sessions[sessionRef]?.commands) || [],
+		sessionRef,
+		text: draft,
+		setText: setDraft,
+		send,
+	});
 	const isShowingWords = isDictating || liveWords !== null;
 	const isTooLong = draft.trim().length > MAX_TEXT_CHARS;
 	const chipsRef = hasChips ? sessionRef : null;

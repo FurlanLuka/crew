@@ -1,9 +1,9 @@
-// The lists the big card can show, as generative-ui collections: every task, the active sessions as
+// The lists the big card can show, as collections: every task, the active sessions as
 // Chat groups them (the inactive ones on request), and what needs you; and a search that opens the one
 // session a name matches. Opening a row starts a new group, so the list waits in the history on the
 // left.
-import { action, param } from '@furlanluka/gen-ui-react/define-tool';
-import type { ActionSpec } from '@furlanluka/gen-ui-workspace/protocol';
+import { action, param } from '../workspace/define-tool.js';
+import type { ActionSpec } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
 import { countOf } from '../../count.js';
 import { ListCard } from '../ListCard.js';
@@ -16,15 +16,28 @@ import {
 	type SessionsQuery,
 } from '../lists.js';
 import { NeedsCard } from '../NeedsCard.js';
+import {
+	isOffline,
+	lookOfSession,
+	machineTitle,
+	stateOfTask,
+	type Tone,
+	toneOfTask,
+	isManaged,
+} from '../look.js';
 import { listNeeds, type NeedRow } from '../needs.js';
 import type { Overview } from '../os-context.js';
 import { FindCard } from '../FindCard.js';
 import { defineCollection, defineTool } from './kit.js';
 import { activateSession, taskVerb } from './mutations.js';
-import { SIDE, TOOL } from '../../../shared/genui-tools.js';
+import { toLocalRef } from '../../../shared/machine-ref.js';
+import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { loadOverview } from './overview.js';
+import { agentsAction } from './agents-tools.js';
 import { openByRefActions, openRef } from './session-tools.js';
+import { groupDetails, sessionDetails, startAction } from './manage-tools.js';
 import { closeTasksAction } from './task-tools.js';
+import { closedTasksAction } from './task-views.js';
 
 export interface ListPaneData {
 	groups: ListGroup[];
@@ -50,8 +63,13 @@ const rowActions = (data: ListPaneData) =>
 		row.action === 'start'
 			? action(
 					`start:${row.id}`,
-					`Start ${row.title}`,
-					taskVerb.with({ ref: row.id, title: row.title, verb: 'start' }),
+					`${row.task?.hasRun ? 'Continue' : 'Start'} ${row.title}`,
+					taskVerb.with({
+						ref: row.id,
+						title: row.title,
+						verb: 'start',
+						...(row.task?.hasRun ? { hasRun: true } : {}),
+					}),
 					{
 						suggest: false,
 					},
@@ -71,7 +89,9 @@ const listRows = {
 	items: rowsOf,
 	id: (row: ListRow) => row.id,
 	label: (row: ListRow) => row.title,
-	hint: (_row: ListRow, index: number) => `row ${index + 1}`,
+	// A task by its own number, never its place in the list.
+	hint: (row: ListRow, index: number) =>
+		row.task ? `task ${row.task.n} in ${row.task.workstream}` : `row ${index + 1}`,
 	line: (row: ListRow) => `${row.title} (${row.state})`,
 	open: (row: ListRow) => openRef(row.screen.ref),
 	placement: 'new' as const,
@@ -91,7 +111,7 @@ const describeSessionsSubtitle = (data: ListPaneData): string => {
 	const hidden = sessions ? sessions.total - sessions.active : 0;
 
 	if (sessions?.only) {
-		return 'a group from Chat';
+		return `Group · ${countOf(rowsOf(data).length, 'session')}`;
 	}
 
 	if (!sessions || sessions.isShowingAll) {
@@ -122,7 +142,7 @@ export const LIST_VIEWS: Record<'tasks' | 'sessions', ListView> = {
 		pane: 'every open task',
 		noun: 'open task',
 		empty: 'No tasks yet.',
-		hint: 'Say which to open: “open the checkout task”',
+		hint: 'Say “open the checkout task” or “close task 4”',
 		build: toTasksList,
 	},
 	sessions: {
@@ -131,7 +151,7 @@ export const LIST_VIEWS: Record<'tasks' | 'sessions', ListView> = {
 		subtitle: (data) => describeSessionsSubtitle(data),
 		pane: 'the active sessions, by group',
 		noun: 'active session',
-		empty: 'No active sessions. Show all of them to activate one, or make a workstream in Set up.',
+		empty: 'No active sessions.',
 		hint: 'Say which to open: “open store-front”, or a group: “show the work group”',
 		build: toSessionsList,
 	},
@@ -154,8 +174,9 @@ const listTool = (view: ListView) =>
 		rows: listRows,
 		actions: ({ data }) => [
 			...rowActions(data),
-			...(view.tool === TOOL.allTasks ? [closeTasksAction(null)] : []),
+			...(view.tool === TOOL.allTasks ? [closeTasksAction(null), closedTasksAction(null)] : []),
 			needsAction(),
+			agentsAction(),
 			...openByRefActions(),
 		],
 		component: ListCard,
@@ -178,7 +199,9 @@ const describeSessions = (data: ListPaneData) => {
 	const needs = needsCount(data);
 	const groups = sessions?.named.map((group) => group.name) ?? [];
 	const needsLine = needs > 0 ? `, ${countOf(needs, 'needs', 'need')} you` : '';
-	const missing = sessions?.missing ? `No group is called ${sessions.missing}. ` : '';
+	const missing = sessions?.missing
+		? `No group is called ${sessions.missing}, so here are all of them. `
+		: '';
 	const shown = sessions?.only
 		? `${countOf(rows.length, 'session')} in ${sessions.only.name}`
 		: sessions?.isShowingAll
@@ -226,7 +249,7 @@ const sessionsViewActions = (data: ListPaneData): (ActionSpec | false | null)[] 
 					sessionsList.with({ group: group.id }),
 					{
 						suggest: false,
-						hint: `only when asked to show the ${group.name} group, a group from Chat`,
+						hint: `only when asked to show the ${group.name} group`,
 					},
 				),
 			),
@@ -255,14 +278,28 @@ export const sessionsList = defineCollection({
 	actions: ({ data }) => [
 		...rowActions(data),
 		...sessionsViewActions(data),
+		action('details', "Show a session's details", sessionDetails, {
+			placement: 'beside',
+			params: { ref: param.entity('The session') },
+			suggest: false,
+			hint: 'its name, its group and whether it is active: “details of store-front”',
+		}),
+		action('group_details', "Show a group's details", groupDetails, {
+			placement: 'beside',
+			params: { group: param.text('The group') },
+			suggest: false,
+			hint: "a click on a group's name",
+		}),
+		startAction(),
 		needsAction(),
+		agentsAction(),
 		...openByRefActions(),
 	],
 	component: ListCard,
 });
 
 // What a group request takes when said: the group's name.
-export const GROUP_PARAMS = { group: param.text("The group's name, as in Chat") };
+export const GROUP_PARAMS = { group: param.text("The group's name") };
 
 export interface NeedsPaneData {
 	rows: NeedRow[];
@@ -311,7 +348,7 @@ export const needsYou = defineCollection({
 });
 
 export interface FindPaneData {
-	matches: { ref: string; title: string; sub: string }[];
+	matches: { ref: string; title: string; sub: string; tone: Tone; state: string }[];
 }
 
 const normal = (text: string): string =>
@@ -327,13 +364,29 @@ export const findSessions = (overview: Overview, name: string): FindPaneData['ma
 	const wanted = normal(name);
 	const holds = (text: string) => normal(text).includes(wanted);
 	const sessions = overview.sessions
-		.filter((session) => session.kind === 'main' || session.kind === 'chat')
+		.filter(isManaged)
 		.filter((session) => holds(session.label) || holds(session.ref))
-		.map((session) => ({ ref: session.ref, title: session.label, sub: 'session' }));
+		.map((session) => ({
+			ref: session.ref,
+			title: session.label,
+			sub: machineTitle(overview.machines, session.machine),
+			...lookOfSession({
+				session,
+				asks: overview.asks,
+				denials: overview.denials.filter((denial) => denial.ref === session.ref).length,
+				isOffline: isOffline(overview.machines, session.machine),
+			}),
+		}));
 	const tasks = overview.tasks
 		.filter((task) => !task.isClosed)
 		.filter((task) => holds(task.title) || (wanted.includes('#') && holds(task.ref)))
-		.map((task) => ({ ref: task.ref, title: task.title, sub: `task #${task.n}` }));
+		.map((task) => ({
+			ref: task.ref,
+			title: task.title,
+			sub: `task #${task.n}`,
+			tone: toneOfTask(task),
+			state: stateOfTask(task),
+		}));
 
 	return wanted ? [...sessions, ...tasks] : [];
 };

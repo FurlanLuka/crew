@@ -1,6 +1,6 @@
 // One dev server's log beside its session, followed while open: a log grows without an event, so
 // it is read again every few seconds (skipped while a read is still on its way).
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { useEffect, useState } from 'react';
 import { isErrorLine } from '../components/DevLogsDialog.js';
 import { isServerFailing } from './look.js';
@@ -34,7 +34,7 @@ export const LogsCard = ({
 	const { label } = data;
 	const client = useOsClient();
 	const { run } = usePane();
-	const { isPhone } = useOsActions();
+	const { isSmall } = useOsActions();
 	const servers = useResource({ kind: 'servers', workstream });
 	const key = { kind: 'logs', workstream, server } as const;
 	const entry = useResource(key);
@@ -95,10 +95,10 @@ export const LogsCard = ({
 					{/* The phone board's full-screen logs end in three equal buttons, Restart the white one. */}
 					<button
 						type="button"
-						className={isPhone ? 'btn primary' : 'btn sm'}
+						className={isSmall ? 'btn primary' : 'btn sm'}
 						onClick={() => run('restart')}
 					>
-						{isPhone ? 'Restart' : 'Restart dev servers'}
+						{isSmall ? 'Restart' : 'Restart dev servers'}
 					</button>
 				</>
 			}

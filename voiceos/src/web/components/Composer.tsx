@@ -120,7 +120,7 @@ export const Composer = ({ state, dictation, box, attachments, send }: ComposerP
 			/>
 		) : null;
 	const slash = useSlashCommands({
-		state,
+		commands: (screenRef && state.sessions[screenRef]?.commands) || [],
 		sessionRef: screenRef,
 		text: draft,
 		setText: setDraft,

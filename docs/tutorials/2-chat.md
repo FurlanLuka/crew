@@ -184,16 +184,15 @@ asking session's stream, with where it stands and what came back.
 
 ## The phone
 
-Chat has a phone layout too. Settings → **Your phone** shows a QR code: scan it, save the page
-to the home screen, and it opens like an app, signed in ([tutorial 4](4-from-anywhere.md#on-a-phone)
-walks through it).
+Chat has a phone layout too. A phone signs in with a code (Settings → **Your phone**) and opens
+Voice OS; Chat is one tap away on Home. [Tutorial 4](4-from-anywhere.md#on-a-phone) walks through it.
 
 ![store/main on a phone: back, the name and ⋯ at the top, the stream adding a search box to the catalog with a diff of CatalogPage.tsx, and the box at the bottom](../images/voice-os/phone.png)
 
 ## Next
 
-Home's third card, **Voice OS**, opens the same sessions for speaking and clicking instead of
-typing; it needs keys of its own, and [its guide](../guides/voice-os.md) says how to set it up.
+Home's third card, **Voice OS**, opens the same sessions as one large card with the rest beside it,
+for clicking, typing or, with keys of your own, talking. [Its guide](../guides/voice-os.md) says how.
 
 That's a day's work on one machine. [Tutorial 3](3-remote-machine.md) adds a second one, a
 build box over SSH, whose sessions show up on the same page next to these.

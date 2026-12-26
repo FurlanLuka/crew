@@ -105,7 +105,7 @@ crew dev proxy [status|trust [--install]|stop]            <up|up (not listening)
 crew debug [--tail=<n>]                                    <date> <time> [<category>] <message>
 crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]   <up|up (not answering)|down>\t<port>\t<localhost url>\t<proxy url>
 crew server start [--no-open]      crew server stop      crew server restart [--no-open]      crew server status
-crew server keys [status] | crew server keys set <soniox|anthropic|genui|genui-announce>   <name>\t<missing|set (<file|env>)>\t<path>
+crew server keys [status] | crew server keys set <soniox|jev|anthropic>   <name>\t<missing|set (<file|env>)>\t<path>
 crew server keys status
 crew server logs [--since=] [--until=] [--cat=<c,…>] [--level=<debug|info|warn|error>] [--grep=] [--lines=<n>] [--machine=<id|name|main,…>] [--exclude=<…>] [--json]
                                                          <ts>\t<machine>\t<level>\t<cat>\t<msg>\t<other fields as JSON>
@@ -591,8 +591,7 @@ still starts it); at a terminal it notes the new name. **Set up** is every confi
 form — each runs a crew command from this reference and shows it — plus a per-machine
 **Setup with Claude** chat; **Chat** is the web cockpit that holds one Claude Code session per
 worktree, streams their output, and takes permission answers, questions and messages typed or
-dictated; **Voice OS** drives the same sessions by speaking or clicking, on a hosted
-generative-ui session server.
+dictated; **Voice OS** drives the same sessions by speaking or clicking.
 
 It runs in tmux session `crew-server` (outside `crew-dev-*`, so `crew dev stop` and `crew
 kill` never stop it; one started before the rename, `crew-dev-os`, is still recognised and
@@ -609,24 +608,19 @@ with the fix for anything missing (`--json`: `{"missing":[{name, why, install}]}
 The first start downloads Voice OS (25–40 MB) from the release matching this crew; `crew
 update` refreshes it once it is installed (a version stamp beside the binary says which
 release it is) and never restarts a running one (`crew server restart` picks the new version
-up). A dev build of crew has no release to take it from: `cd voiceos && GITHUB_TOKEN=$(gh auth
-token) bun install && bun run install-dev` (the Voice OS tab's packages come from GitHub Packages,
-so the `gh` login needs the `read:packages` scope: `gh auth refresh -s read:packages`).
+up). A dev build of crew has no release to take it from: `cd voiceos && bun install &&
+bun run install-dev`.
 Chat asks for one API key, Soniox for speech-to-text (dictation), stored in
 `~/.config/crew-voiceos` (owner-only, never exported to a shell — an exported
 `ANTHROPIC_API_KEY` would bill every Claude Code session per token). The page asks for it; `crew
 server keys` lists it (`<name>\t<set (file|env)|missing>\t<path>`, never a value) and `crew
-server keys set <soniox|anthropic|genui|genui-announce>` reads one from stdin. The Voice OS tab
-runs through a generative-ui session server (`VOICEOS_GENUI_URL`, else the hosted
-`https://api.voiceos.lukafurlan.com`; keys from the dashboard at
-`https://platform.voiceos.lukafurlan.com`, an account and one key whose allowed origins list
-every address the page is opened from): `genui` is its browser key (handed to the page; the server ties each session to the page's
-origin — set a new one after revoking a phone) and `genui-announce` the server-only key crew's
-server posts session news with, to the last browser that opened the tab. `anthropic` words that
-news with Claude Haiku (without it only a session's questions are news). All three are listed
-(`--json` marks them `optional`). None of the three is ever asked for or reported missing, and Chat works without
-them; Soniox's and Anthropic's are checked with their service, the genui ones
-saved as given. A rejected key is not saved
+server keys set <soniox|jev|anthropic>` reads one from stdin. Voice OS
+works without any: dictation there needs `soniox`, and talking to it needs all three: `soniox` hears
+and speaks, `jev` picks what the words do, `anthropic` fills in names and answers and words the news
+(Claude Haiku). `jev` and `anthropic`
+are listed (`--json` marks them `optional`), never asked for or reported missing, and Chat works
+without them. Keys stay on the server, never on the page. Soniox's and Anthropic's are checked with
+their service, Jev's is saved as given. A rejected key is not saved
 (`Soniox rejected that key — check it and try again.`), one that could not be checked
 (offline) is. A running server picks a new key up on its next use.
 
@@ -688,7 +682,7 @@ the flag keeps it). `crew server discord channels` lists where a message can go
 (`<id>\t<name>\t<text|voice>`, marking the voice channel and the current one). A session is told
 about `send` in its orientation only when Discord is set up (on a remote, when the main says so).
 
-**Phones.** A phone opens Chat by a link of its own. `crew server phones add [--name=<name>]`
+**Phones.** A phone or tablet opens Voice OS by a link of its own. `crew server phones add [--name=<name>]`
 prints the link once (`<base>/phone/<key>`; only the key's sha256 is kept in
 `~/.crew/voiceos/phones.json`, so a lost link means rm and add again), then a line saying how it
 reaches Voice OS; `--json`: `{id, name, link, address, via}` with `via` `tailscale` (Voice OS on

@@ -277,6 +277,23 @@ describe('page actions', () => {
 			next: { kind: 'start', workstream: STORE },
 		});
 
+		const away = run(
+			[{ type: 'tool_run', toolId: 't1', where: 'main', workstream: 'vm1:store/main' }],
+			{
+				start: {
+					...start,
+					sessions: {
+						...start.sessions,
+						'vm1:store/main': { ...start.sessions[STORE]!, ref: 'vm1:store/main' },
+					},
+				},
+			},
+		);
+
+		// Its machine never connected: kept, nothing sent into the void.
+		expect(away.state.sessions['vm1:store/main']?.queue.at(-1)?.text).toBe('Review the open PR.');
+		expect(away.effects.some((effect) => effect.type === 'worker_send')).toBe(false);
+
 		const added = run(
 			[
 				{

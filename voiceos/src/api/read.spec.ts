@@ -88,6 +88,30 @@ describe('readSession', () => {
 	});
 });
 
+describe('readSession: a message with a spoken line', () => {
+	it('→ the line comes with it: the Voice OS tab’s voice speaks from it', () => {
+		const state = withStream(1);
+		const session = state.sessions[REF]!;
+		const spoken = {
+			...session.stream[0]!,
+			id: 's1',
+			kind: 'text',
+			text: 'All 96.',
+			spoken: 'Tests pass.',
+		};
+		const page = readSession({
+			state: {
+				...state,
+				sessions: { ...state.sessions, [REF]: { ...session, stream: [spoken as never] } },
+			},
+			ref: REF,
+			limit: 5,
+		})!.stream;
+
+		expect(page.items).toMatchObject([{ id: 's1', text: 'All 96.', spoken: 'Tests pass.' }]);
+	});
+});
+
 describe('readSession paging', () => {
 	const walk = (state: State, limit: number): string[] => {
 		const seen: string[] = [];

@@ -9,7 +9,7 @@ import type {
 	WorktreeInfo,
 } from '../shared/protocol.js';
 import type { Effect, ReducerResult } from './reducer.js';
-import { readShownText } from '../shared/spoken-tags.js';
+import { readShownText, readSpokenTag } from '../shared/spoken-tags.js';
 import { isReachable, readElsewhereMachine, readSessionLabel } from '../shared/machines.js';
 import { canRun } from '../shared/active.js';
 import { readMode, toSdkMode } from '../shared/modes.js';
@@ -103,10 +103,19 @@ export const createStreamItem = ({
 	id,
 	at,
 }: CreateStreamItemParams): StreamItem | null => {
+	const spoken =
+		observation.type === 'assistant_text' ? readSpokenTag(observation.text)?.text : undefined;
+
 	switch (observation.type) {
 		case 'assistant_text':
 			// The page shows the message without its spoken line (restored history included).
-			return { id, at, kind: 'text', text: readShownText(observation.text) };
+			return {
+				id,
+				at,
+				kind: 'text',
+				text: readShownText(observation.text),
+				...(spoken ? { spoken } : {}),
+			};
 		case 'tool':
 			return {
 				id,

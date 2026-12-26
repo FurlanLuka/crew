@@ -14,7 +14,7 @@ import {
 } from './auth.js';
 import { writeClientLog } from './client-log.js';
 import { API_PREFIX } from '../api/schema.js';
-import { createChatApi, type ApiCaller, type GenuiRoutes } from '../api/http.js';
+import { createChatApi, type ApiCaller } from '../api/http.js';
 import {
 	describeDevice,
 	deviceFromUserAgent,
@@ -25,19 +25,29 @@ import {
 import { createPhoneRoutes } from './phone-page.js';
 import { handleCrewRequest, type RunSetupCommand } from '../crew/api.js';
 import { handleAttachRequest, type AttachFile } from './attach.js';
+import type { Os } from '../os/os.js';
 import { parseClientMessage } from './validate.js';
 import type { MediaFile } from '../sessions/media.js';
 
 const log = createLogger('gateway');
 const TOPIC = 'events';
 
-export interface ClientData {
+interface PageClient {
+	kind: 'page';
 	id: string;
 	// Set when the page signed in with a phone key, so removing that phone can close the socket.
 	phoneId?: string;
 	// The "open on <device>" label, read from the handshake's User-Agent.
 	device: string;
 }
+
+// The Voice OS tab's own socket (/ws/os/<session>): its session, its words and its audio.
+interface OsClient {
+	kind: 'os';
+	sessionId: string;
+}
+
+export type ClientData = PageClient | OsClient;
 
 // A close code the page reads as "signed out", not a network drop to reconnect from.
 export const REVOKED_CLOSE_CODE = 4401;
@@ -60,8 +70,8 @@ export interface GatewayOptions {
 	runCrew?: RunSetupCommand;
 	// A file attached on a session's page (POST /api/attach). Without it the route answers 503.
 	attachFile?: AttachFile;
-	// The Voice OS tab's generative-ui link (/api/v1/genui). Without it those routes answer GENUI_OFF.
-	genui?: GenuiRoutes;
+	// The Voice OS tab's sessions (/api/v1/os, /ws/os/<session>). Without them those routes answer 503.
+	os?: Os;
 	// Phones signed in with their own key (phones.json, read per request). Without it only the token works.
 	findPhone?: FindPhone;
 	hasPhone?: (id: string) => boolean;
@@ -102,6 +112,13 @@ const createTextResponse = (
 	});
 };
 
+interface OpenSocketParams {
+	request: Request;
+	bunServer: Server<ClientData>;
+	// null: nothing to connect to.
+	dataFor: (phoneId: string | null, origin: string | null) => ClientData | null;
+}
+
 export const startGateway = (options: GatewayOptions): Gateway => {
 	const { store, token } = options;
 	const serverId = `${process.pid}-${Date.now()}`;
@@ -109,7 +126,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 	// appear while the server runs, and the page must load from it without a restart.
 	let listenPort = options.port;
 	const readOrigins = () => options.listAllowedOrigins(listenPort);
-	const clients = new Map<string, ServerWebSocket<ClientData>>();
+	const clients = new Map<string, { socket: ServerWebSocket<ClientData>; phoneId?: string }>();
 
 	const authorize = (request: Request): Authorization<Phone> => {
 		const authorization = authorizeRequest(request, token, options.findPhone);
@@ -150,7 +167,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		authorize: authorizeApi,
 		isStillAuthorized: (caller) => !caller.phoneId || (options.hasPhone?.(caller.phoneId) ?? true),
 		...(options.runCrew ? { runCrew: options.runCrew } : {}),
-		...(options.genui ? { genui: options.genui } : {}),
+		...(options.os ? { os: options.os } : {}),
 		...(options.apiFlushMs === undefined ? {} : { flushMs: options.apiFlushMs }),
 		...(options.apiHeartbeatMs === undefined ? {} : { heartbeatMs: options.apiHeartbeatMs }),
 		...(options.apiMaxStreams === undefined ? {} : { maxStreams: options.apiMaxStreams }),
@@ -166,6 +183,36 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		findPhone: options.findPhone,
 		recordPhoneSeen: options.recordPhoneSeen,
 	});
+
+	// Every socket passes the same checks: the page's own origin, then its sign-in.
+	const openSocket = ({ request, bunServer, dataFor }: OpenSocketParams): Response | undefined => {
+		const origin = request.headers.get('origin');
+		const authorization = authorize(request);
+		const refusal = checkRequest({
+			origin,
+			origins: readOrigins(),
+			isAuthorized: Boolean(authorization),
+		});
+
+		if (refusal) {
+			log.warn('ws refused', { status: refusal.status, origin });
+
+			return createTextResponse(refusal.status, refusal.text);
+		}
+
+		const phoneId = authorization && authorization !== 'token' ? authorization.id : null;
+		const data = dataFor(phoneId, origin);
+
+		if (!data) {
+			return createTextResponse(404, 'not found');
+		}
+
+		if (bunServer.upgrade(request, { data })) {
+			return undefined;
+		}
+
+		return createTextResponse(400, 'expected a WebSocket upgrade');
+	};
 
 	const server: Server<ClientData> = Bun.serve<ClientData>({
 		hostname: '127.0.0.1',
@@ -269,38 +316,41 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 					},
 				});
 			},
-			'/ws': (request: Request, bunServer: Server<ClientData>) => {
-				const origin = request.headers.get('origin');
-				const authorization = authorize(request);
-				const refusal = checkRequest({
-					origin,
-					origins: readOrigins(),
-					isAuthorized: Boolean(authorization),
-				});
+			'/ws': (request: Request, bunServer: Server<ClientData>) =>
+				openSocket({
+					request,
+					bunServer,
+					dataFor: (phoneId) => ({
+						kind: 'page',
+						id: `c${++clientCounter}`,
+						device: describeDevice(request.headers.get('user-agent')),
+						...(phoneId ? { phoneId } : {}),
+					}),
+				}),
+			'/ws/os/:id': (request: Request, bunServer: Server<ClientData>) =>
+				openSocket({
+					request,
+					bunServer,
+					dataFor: (phoneId, origin) => {
+						const sessionId = new URL(request.url).pathname.slice('/ws/os/'.length);
 
-				if (refusal) {
-					log.warn('ws refused', { status: refusal.status, origin });
-
-					return createTextResponse(refusal.status, refusal.text);
-				}
-
-				const id = `c${++clientCounter}`;
-				const device = describeDevice(request.headers.get('user-agent'));
-				const data: ClientData =
-					authorization && authorization !== 'token'
-						? { id, device, phoneId: authorization.id }
-						: { id, device };
-
-				if (bunServer.upgrade(request, { data })) {
-					return undefined;
-				}
-
-				return createTextResponse(400, 'expected a WebSocket upgrade');
-			},
+						return options.os?.mayConnect(sessionId, { phoneId, origin })
+							? { kind: 'os', sessionId }
+							: null;
+					},
+				}),
 		},
 		fetch: () => createTextResponse(404, 'not found'),
 		websocket: {
 			open(socket: ServerWebSocket<ClientData>) {
+				const { data } = socket;
+
+				if (data.kind === 'os') {
+					options.os?.socket.open(data.sessionId, socket);
+
+					return;
+				}
+
 				// Snapshot and subscribe in the same tick so no input slips between; the client replays from seq + 1.
 				socket.send(
 					JSON.stringify({
@@ -310,16 +360,28 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 					} satisfies ServerMessage),
 				);
 				socket.subscribe(TOPIC);
-				clients.set(socket.data.id, socket);
+				clients.set(data.id, { socket, ...(data.phoneId ? { phoneId: data.phoneId } : {}) });
 				log.info('client connected', {
-					client: socket.data.id,
+					client: data.id,
 					seq: store.state.seq,
-					phone: socket.data.phoneId ?? null,
+					phone: data.phoneId ?? null,
 				});
 			},
 			message(socket, raw) {
+				const { data } = socket;
+
+				if (data.kind === 'os') {
+					void options.os?.socket.message(
+						data.sessionId,
+						socket,
+						typeof raw === 'string' ? raw : new Uint8Array(raw),
+					);
+
+					return;
+				}
+
 				if (typeof raw !== 'string') {
-					options.onAudio(raw instanceof Uint8Array ? raw : new Uint8Array(raw), socket.data.id);
+					options.onAudio(raw instanceof Uint8Array ? raw : new Uint8Array(raw), data.id);
 
 					return;
 				}
@@ -327,7 +389,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 				const parsed = parseClientMessage(raw);
 
 				if (!parsed.ok) {
-					log.warn('bad client message', { client: socket.data.id, error: parsed.error });
+					log.warn('bad client message', { client: data.id, error: parsed.error });
 					socket.send(
 						JSON.stringify({ type: 'error', message: parsed.error } satisfies ServerMessage),
 					);
@@ -338,17 +400,25 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 				const { message } = parsed;
 
 				if (message.type === 'client_log') {
-					writeClientLog(message, { client: socket.data.id, phone: socket.data.phoneId ?? null });
+					writeClientLog(message, { client: data.id, phone: data.phoneId ?? null });
 
 					return;
 				}
 
-				options.onMessage(message, socket.data.id);
+				options.onMessage(message, data.id);
 			},
 			close(socket) {
-				clients.delete(socket.data.id);
-				log.info('client disconnected', { client: socket.data.id });
-				options.onDisconnect?.(socket.data.id);
+				const { data } = socket;
+
+				if (data.kind === 'os') {
+					options.os?.socket.close(data.sessionId, socket);
+
+					return;
+				}
+
+				clients.delete(data.id);
+				log.info('client disconnected', { client: data.id });
+				options.onDisconnect?.(data.id);
 			},
 		},
 	});
@@ -366,12 +436,10 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 	const { hasPhone } = options;
 	const sweep = hasPhone
 		? setInterval(() => {
-				for (const socket of clients.values()) {
-					const { phoneId } = socket.data;
-
+				for (const [client, { socket, phoneId }] of clients) {
 					if (phoneId && !hasPhone(phoneId)) {
 						log.info('phone removed, closing its socket', {
-							client: socket.data.id,
+							client,
 							phone: phoneId,
 						});
 						socket.close(REVOKED_CLOSE_CODE, 'phone removed');
@@ -379,6 +447,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 				}
 
 				chatApi.endRevoked();
+				options.os?.endRevoked(hasPhone);
 			}, options.phoneSweepMs ?? PHONE_SWEEP_MS)
 		: null;
 
@@ -390,7 +459,7 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		port,
 		broadcast: (message) => server.publish(TOPIC, JSON.stringify(message)),
 		send: (client, message) => {
-			const socket = clients.get(client);
+			const socket = clients.get(client)?.socket;
 
 			if (!socket) {
 				return false;

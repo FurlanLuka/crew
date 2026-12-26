@@ -35,6 +35,9 @@ export interface TailscaleStatus {
 	detail?: string;
 }
 
+// Where a tailnet's HTTPS is turned on.
+export const TAILSCALE_DNS = 'https://login.tailscale.com/admin/dns';
+
 export const VIA_LABELS: Record<PhoneVia, string> = {
 	tailscale: 'Tailscale, only your devices',
 	proxy: "crew's proxy, on this network",
@@ -167,7 +170,3 @@ export const listTailscaleSteps = (status: TailscaleStatus): TailscaleStep[] => 
 		},
 	];
 };
-
-// A revoked phone keeps what the Voice OS tab gave it: its generative-ui key is not crew's to take back.
-export const REVOKED_GENUI_NOTE =
-	"The Voice OS tab's key was on that phone too: replace it in Settings → Keys if you want it off there.";

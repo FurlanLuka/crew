@@ -4,23 +4,37 @@
 // holds the developer's words.
 import type { z } from 'zod';
 import { createLogger } from '../log.js';
+import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { RunSetupCommand } from '../crew/api.js';
+import type { OpenRefusal, Os } from '../os/os.js';
 import type { Store } from '../state/store.js';
 import {
 	planAllowDenial,
 	planAnswer,
+	planDebugNote,
 	planDismissDenial,
 	planDevAction,
 	planDevFix,
 	planSessionAction,
 	planTaskAction,
 	planTaskCreate,
+	planDismissNotice,
+	planToolAdd,
+	planToolRemove,
 	planToolRun,
+	planToolSet,
 	type ActPlan,
 	type SessionRequest,
 } from './act.js';
 import { readDevLogs } from './dev-logs.js';
 import { createEventHub, type StreamCaller, type StreamServer } from './event-stream.js';
+import {
+	planGroupCreate,
+	planGroupJoin,
+	planGroupLeave,
+	planGroupUpdate,
+	planUngroup,
+} from './group-acts.js';
 import {
 	findApiTask,
 	isWorkstream,
@@ -32,6 +46,7 @@ import {
 	listWorkstreams,
 	readDevServers,
 	readSession,
+	readStatus,
 	readSessionRuns,
 	toApiAsk,
 	toApiDenial,
@@ -48,28 +63,39 @@ import {
 	type RouteContext,
 	type RouteMatch,
 } from './request.js';
+import { VERSION } from '../version.js';
+import { addPlainSession } from './start-session.js';
 import {
 	API_PREFIX,
 	answerBodySchema,
-	genuiSessionBodySchema,
-	type ApiGenuiConfig,
+	debugNoteBodySchema,
+	groupCreateBodySchema,
+	groupMemberBodySchema,
+	groupUpdateBodySchema,
 	logsQuerySchema,
 	modeBodySchema,
 	modelBodySchema,
 	nameBodySchema,
+	noticeDismissBodySchema,
+	reloadBodySchema,
 	sendBodySchema,
+	startSessionBodySchema,
 	streamQuerySchema,
 	taskCreateBodySchema,
 	taskQuerySchema,
+	toolBodySchema,
 	toolRunBodySchema,
 	turnLogBodySchema,
 	type ApiError,
 	type ApiErrorCode,
+	type ApiOsConfig,
+	type ApiOsSession,
+	type ApiStartedSession,
 } from './schema.js';
 
 const log = createLogger('api');
-// The Voice OS tab's spoken turns: crew server logs --cat=genui-turn.
-const turnLog = createLogger('genui-turn');
+// The Voice OS tab's spoken turns: crew server logs --cat=os-turn.
+const turnLog = createLogger('os-turn');
 
 const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	UNAUTHORIZED: 401,
@@ -90,15 +116,19 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
 	ATTACHMENT_NOT_FOUND: 404,
 	TASK_NOT_FOUND: 404,
 	TASK_CLOSED: 409,
+	TASK_OPEN: 409,
+	NOTICE_CHANGED: 409,
 	TOOL_NOT_FOUND: 404,
 	SERVER_NOT_FOUND: 404,
 	NAME_TAKEN: 409,
 	NAME_UNCHANGED: 409,
 	NOT_RUNNING: 409,
 	MODE_FIXED: 409,
+	GROUP_NOT_FOUND: 404,
+	NOT_ACTIVE: 409,
 	CREW_FAILED: 502,
 	UNAVAILABLE: 503,
-	GENUI_OFF: 404,
+	RATE_LIMITED: 429,
 	INTERNAL: 500,
 };
 
@@ -116,19 +146,20 @@ interface CreateChatApiOptions {
 	isStillAuthorized: (caller: StreamCaller) => boolean;
 	// Dev logs; without it they answer 503.
 	runCrew?: RunSetupCommand;
-	// The Voice OS tab's generative-ui link; without it its routes answer GENUI_OFF.
-	genui?: GenuiRoutes;
+	// The Voice OS tab's sessions; without them its routes answer 503.
+	os?: OsRoutes;
 	flushMs?: number;
 	heartbeatMs?: number;
 	maxStreams?: number;
 	maxStreamsPerCaller?: number;
 }
 
-export interface GenuiRoutes {
-	// null while the browser key is not set.
-	readConfig: () => ApiGenuiConfig | null;
-	setSessionId: (sessionId: string) => void;
-}
+export type OsRoutes = Pick<Os, 'readConfig' | 'openSession' | 'hasSession'>;
+
+const OPEN_REFUSALS: Record<OpenRefusal, { code: ApiErrorCode; message: string }> = {
+	RATE_LIMITED: { code: 'RATE_LIMITED', message: 'Too many new sessions; try again in a moment.' },
+	FULL: { code: 'UNAVAILABLE', message: 'Too many Voice OS tabs are open.' },
+};
 
 interface ChatApi {
 	handle: (request: Request, server?: StreamServer) => Promise<Response>;
@@ -198,37 +229,61 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		return response;
 	};
 
-	const requireGenui = (): { routes: GenuiRoutes; config: ApiGenuiConfig } => {
-		const config = options.genui?.readConfig() ?? null;
+	// Taken from the request until their sessions are listed (start-session.ts).
+	const namesBeingMade = new Map<string, string | null>();
 
-		if (!options.genui || !config) {
-			throw new ApiFailure(
-				'GENUI_OFF',
-				'The Voice OS tab has no generative-ui key: crew server keys set genui',
-			);
+	const requireOs = (): OsRoutes => {
+		if (!options.os) {
+			throw new ApiFailure('UNAVAILABLE', 'the Voice OS tab is not available here');
 		}
 
-		return { routes: options.genui, config };
+		return options.os;
 	};
 
 	const routes: Route[] = [
 		{
 			method: 'GET',
-			pattern: ['genui'],
-			// The browser key is meant for the page (the session server binds it to the page's origin);
-			// still, no cache keeps it.
-			run: () => Response.json(requireGenui().config, { headers: { 'cache-control': 'no-store' } }),
+			pattern: ['os'],
+			// Read again after a key is set: no cache may answer for it.
+			run: ({ caller }) =>
+				Response.json(
+					{
+						...requireOs().readConfig(),
+						isPhone: caller.phoneId !== null,
+						version: VERSION,
+					} satisfies ApiOsConfig,
+					{ headers: { 'cache-control': 'no-store' } },
+				),
 		},
 		{
 			method: 'POST',
-			pattern: ['genui', 'session'],
-			run: async ({ request }) => {
-				const { routes: genui } = requireGenui();
-				const { sessionId } = await readBody(request, genuiSessionBodySchema);
+			pattern: ['os', 'sessions'],
+			run: ({ request, caller }) => {
+				const opened = requireOs().openSession({
+					phoneId: caller.phoneId,
+					origin: request.headers.get('origin'),
+				});
 
-				genui.setSessionId(sessionId);
+				if (!opened.ok) {
+					const { code, message } = OPEN_REFUSALS[opened.reason];
 
-				return Response.json({ ok: true }, { status: 202 });
+					throw new ApiFailure(code, message);
+				}
+
+				return Response.json({ sessionId: opened.sessionId } satisfies ApiOsSession, {
+					status: 201,
+				});
+			},
+		},
+		{
+			method: 'GET',
+			pattern: ['os', 'sessions', ':id'],
+			run: ({ params, caller }) => {
+				if (!requireOs().hasSession(params[0] ?? '', caller.phoneId)) {
+					throw new ApiFailure('SESSION_NOT_FOUND', 'There is no such session.');
+				}
+
+				return Response.json({ ok: true });
 			},
 		},
 		{
@@ -258,6 +313,49 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			run: () => Response.json(listGroups(store.state)),
 		},
 		{
+			method: 'POST',
+			pattern: ['groups'],
+			run: async ({ request }) =>
+				apply(planGroupCreate(store.state, await readBody(request, groupCreateBodySchema))),
+		},
+		{
+			method: 'POST',
+			pattern: ['groups', ':id'],
+			run: async ({ request, params }) => {
+				const body = await readBody(request, groupUpdateBodySchema);
+
+				return apply(planGroupUpdate(store.state, params[0] ?? '', body));
+			},
+		},
+		{
+			method: 'DELETE',
+			pattern: ['groups', ':id'],
+			run: ({ params }) => apply(planUngroup(store.state, params[0] ?? '')),
+		},
+		{
+			method: 'POST',
+			pattern: ['groups', ':id', 'members'],
+			run: async ({ request, params }) => {
+				const { ref } = await readBody(request, groupMemberBodySchema);
+
+				return apply(planGroupJoin(store.state, params[0] ?? '', ref));
+			},
+		},
+		{
+			method: 'DELETE',
+			pattern: ['groups', ':id', 'members', ':ref'],
+			run: ({ params }) => apply(planGroupLeave(store.state, params[0] ?? '', params[1] ?? '')),
+		},
+		{
+			method: 'POST',
+			pattern: ['debug-notes'],
+			run: async ({ request }) => {
+				const { text, ref } = await readBody(request, debugNoteBodySchema);
+
+				return apply(planDebugNote(store.state, text, ref));
+			},
+		},
+		{
 			method: 'GET',
 			pattern: ['workstreams'],
 			run: () => Response.json({ workstreams: listWorkstreams(store.state) }),
@@ -266,6 +364,31 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'GET',
 			pattern: ['sessions'],
 			run: () => Response.json({ sessions: listSessions(store.state) }),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions'],
+			run: async ({ request, server }) => {
+				const body = await readBody(request, startSessionBodySchema);
+
+				// Bun closes a connection idle for 10 s; crew on a slow machine takes longer to make one.
+				server?.timeout(request, 0);
+
+				if (body.machine !== LOCAL_MACHINE && !Object.hasOwn(store.state.machines, body.machine)) {
+					throw new ApiFailure('INVALID_BODY', `There is no machine ${body.machine}.`);
+				}
+
+				const ref = await addPlainSession({
+					state: store.state,
+					runCrew: options.runCrew,
+					names: namesBeingMade,
+					...body,
+				});
+
+				store.dispatch({ type: 'activate', ref });
+
+				return Response.json({ ref } satisfies ApiStartedSession, { status: 201 });
+			},
 		},
 		{
 			method: 'GET',
@@ -320,6 +443,11 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'POST',
 			pattern: ['sessions', ':ref', 'name'],
 			run: sessionAction(nameBodySchema, (body) => ({ type: 'rename', name: body.name })),
+		},
+		{
+			method: 'POST',
+			pattern: ['sessions', ':ref', 'reload'],
+			run: sessionAction(reloadBodySchema, (body) => ({ type: 'reload', ...body })),
 		},
 		{
 			method: 'POST',
@@ -419,7 +547,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 				return Response.json(task);
 			},
 		},
-		...(['start', 'stop', 'hand', 'close'] as const).map(
+		...(['start', 'stop', 'hand', 'close', 'reopen'] as const).map(
 			(verb): Route => ({
 				method: 'POST',
 				pattern: ['tasks', ':ref', verb],
@@ -435,9 +563,40 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 			method: 'POST',
 			pattern: ['tools', ':id', 'run'],
 			run: async ({ request, params }) => {
-				const { workstream } = await readBody(request, toolRunBodySchema);
+				const body = await readBody(request, toolRunBodySchema);
 
-				return apply(planToolRun(store.state, params[0] ?? '', workstream));
+				return apply(planToolRun(store.state, { toolId: params[0] ?? '', ...body }));
+			},
+		},
+		{
+			method: 'POST',
+			pattern: ['tools'],
+			run: async ({ request }) =>
+				apply(planToolAdd(store.state, await readBody(request, toolBodySchema))),
+		},
+		{
+			method: 'POST',
+			pattern: ['tools', ':id'],
+			run: async ({ request, params }) =>
+				apply(planToolSet(store.state, params[0] ?? '', await readBody(request, toolBodySchema))),
+		},
+		{
+			method: 'DELETE',
+			pattern: ['tools', ':id'],
+			run: ({ params }) => apply(planToolRemove(store.state, params[0] ?? '')),
+		},
+		{
+			method: 'GET',
+			pattern: ['status'],
+			run: () => Response.json(readStatus(store.state)),
+		},
+		{
+			method: 'POST',
+			pattern: ['status', 'notice', 'dismiss'],
+			run: async ({ request }) => {
+				const { notice } = await readBody(request, noticeDismissBodySchema);
+
+				return apply(planDismissNotice(store.state, notice));
 			},
 		},
 		{

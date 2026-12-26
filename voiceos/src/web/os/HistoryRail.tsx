@@ -1,10 +1,10 @@
-// The left of the Voice OS tab: the parked generative-ui groups, each three lines of text about the
+// The left of the Voice OS tab: the parked groups, each three lines of text about the
 // screen its main pane shows (its title, its state, what it waits on or last said), newest first; a
 // click brings that group back into play. Sessions and All tasks run their root actions, at the
 // rail's foot, or in the top bar while there is no rail (nothing parked yet). On a phone the rail is
 // a strip above the card, its list buttons at the strip's end.
-import { useSessionClient } from '@furlanluka/gen-ui-react/use-workspace';
-import type { WorkspaceView } from '@furlanluka/gen-ui-workspace/protocol';
+import { useSessionClient } from './workspace/use-workspace.js';
+import type { WorkspaceView } from '../../shared/os-protocol.js';
 import type { ApiSession, ApiTask } from '../../api/schema.js';
 import { isTaskRef } from '../../shared/machine-ref.js';
 import { countOf } from '../count.js';
@@ -36,6 +36,9 @@ interface EntryLook {
 	sub: string | null;
 }
 
+// Settings has no state to show: its entry is its title and one line, as any other pane's.
+type ParkedScreen = Exclude<Screen, { kind: 'settings' }>;
+
 interface ListEntryParams {
 	isTasks: boolean;
 	rows: { tone: Tone; isActive?: boolean }[];
@@ -64,7 +67,7 @@ export const describeListEntry = ({ isTasks, rows, groups }: ListEntryParams): s
 const stateOfTaskLine = (task: ApiTask): string =>
 	[stateOfTask(task), task.summary].filter(Boolean).join(' · ');
 
-const useEntryLook = (screen: Screen): EntryLook => {
+const useEntryLook = (screen: ParkedScreen): EntryLook => {
 	const overview = useOverview();
 	const entry = useResource(
 		screen.kind === 'session' ? { kind: 'session', ref: screen.ref, limit: ENTRY_ITEMS } : null,
@@ -137,7 +140,7 @@ const lookOfPane = (pane: Pane): EntryLook => ({
 	sub: null,
 });
 
-const ScreenEntry = ({ screen, onOpen }: { screen: Screen; onOpen: () => void }) => (
+const ScreenEntry = ({ screen, onOpen }: { screen: ParkedScreen; onOpen: () => void }) => (
 	<RailEntry look={useEntryLook(screen)} onOpen={onOpen} />
 );
 
@@ -219,7 +222,7 @@ export const HistoryRail = ({ parked, isOffline }: HistoryRailProps) => {
 					const screen = main ? screenOfPane(main) : null;
 					const onOpen = () => client.focus(group.id);
 
-					return screen ? (
+					return screen && screen.kind !== 'settings' ? (
 						<ScreenEntry key={group.id} screen={screen} onOpen={onOpen} />
 					) : main ? (
 						<RailEntry key={group.id} look={lookOfPane(main)} onOpen={onOpen} />

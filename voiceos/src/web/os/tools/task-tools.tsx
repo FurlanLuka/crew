@@ -2,18 +2,20 @@
 // crew has no hard delete, so "delete" is a close: the copy goes to the trash, an unmerged branch is
 // kept. A close by filter opens the Close tasks card first: it asks with the count and the numbers,
 // and only its yes closes them, each through the task close path one after another.
-import { action, type MaybeAction, param } from '@furlanluka/gen-ui-react/define-tool';
-import type { MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import { action, type MaybeAction, param, root } from '../workspace/define-tool.js';
+import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
 import type { ApiTask } from '../../../api/schema.js';
 import { describeRefusal, taskCreateRequest, taskRequest } from '../adapt.js';
 import { CloseTasksCard } from '../CloseTasksCard.js';
 import { countOf } from '../../count.js';
 import {
+	describeChoice,
 	describeCloseQuestion,
 	describeFilter,
 	findWorkstream,
 	matchTasks,
+	numberSaid,
 	parseOlderThan,
 	toTaskTitle,
 	STATUS_FILTERS,
@@ -21,8 +23,8 @@ import {
 	type TaskFilter,
 } from '../task-filters.js';
 import { defineMutation, defineTool } from './kit.js';
-import { outcomeOf } from './mutations.js';
-import { SIDE, TOOL } from '../../../shared/genui-tools.js';
+import { createTask, describeAdded, outcomeOf, run } from './mutations.js';
+import { SIDE, TOOL } from '../../../shared/os-tools.js';
 
 // What the close takes when said; the workstream on screen is fixed by the action that offers it.
 export const CLOSE_PARAMS = {
@@ -60,6 +62,8 @@ export interface CloseTasksData {
 	// What the filter is, in words; or why there is none ("No workstream is called …").
 	filter: string;
 	problem: string | null;
+	// One number, a task in several workstreams: which one is asked, and nothing closes as a set.
+	isChoice: boolean;
 }
 
 const EVERYWHERE = 'every workstream';
@@ -85,26 +89,65 @@ export const toCloseData = (
 		task: fields.task,
 	};
 	const words = describeFilter(filter, fields.olderThan?.trim() || undefined);
-	const problem =
-		named?.kind === 'none'
-			? `No workstream is called ${fields.named}.`
-			: named?.kind === 'many'
-				? `${fields.named} could be ${named.workstreams.map((each) => each.label).join(' or ')}: say which.`
-				: olderThan === null
-					? `I can't read “${fields.olderThan}” as an age. Say “yesterday”, “a week” or a date.`
-					: null;
+	const matches = matchTasks(tasks, filter);
+	const n = numberSaid(fields.task);
+	// A number is one task's: said again once it is closed, that is the answer.
+	const closed =
+		n !== null &&
+		matches.length === 0 &&
+		workstream &&
+		tasks.some((task) => task.workstream === workstream.ref && task.n === n && task.isClosed);
+
+	const readProblem = (): string | null => {
+		if (named?.kind === 'none') {
+			return `No workstream is called ${fields.named}.`;
+		}
+
+		if (named?.kind === 'many') {
+			return `${fields.named} could be ${named.workstreams.map((each) => each.label).join(' or ')}: say which.`;
+		}
+
+		if (olderThan === null) {
+			return `I can't read “${fields.olderThan}” as an age. Say “yesterday”, “a week” or a date.`;
+		}
+
+		return closed ? `Task #${n} is already closed.` : null;
+	};
+
+	const problem = readProblem();
 
 	return {
 		scope,
-		matches: problem ? [] : matchTasks(tasks, filter),
+		matches: problem ? [] : matches,
 		filter: words,
 		problem,
+		isChoice: !problem && n !== null && matches.length > 1,
+	};
+};
+
+// What the question still covers, as the list stands now: the same data while nothing closed, so a
+// card that reports it settles.
+export const stillOpen = (data: CloseTasksData, tasks: ApiTask[]): CloseTasksData => {
+	const open = new Set(tasks.filter((task) => !task.isClosed).map((task) => task.ref));
+	const matches = data.matches.filter((task) => open.has(task.ref));
+
+	if (matches.length === data.matches.length) {
+		return data;
+	}
+
+	return {
+		...data,
+		matches,
+		problem: matches.length === 0 ? 'Closed. Nothing is left to close here.' : null,
 	};
 };
 
 export const describeCloseTasks = (data: CloseTasksData) => {
 	const question = describeCloseQuestion(data.matches);
 	const where = data.scope === EVERYWHERE ? '' : ` in ${data.scope}`;
+	const ask = data.isChoice
+		? describeChoice(data.matches)
+		: `${question} Say yes to close ${data.matches.length === 1 ? 'it' : 'them'}.`;
 
 	return {
 		title: 'Close tasks',
@@ -112,10 +155,7 @@ export const describeCloseTasks = (data: CloseTasksData) => {
 		subtitle: `${data.filter} · ${data.scope}`,
 		summary: countOf(data.matches.length, 'task'),
 		speech:
-			data.problem ??
-			(data.matches.length === 0
-				? `No ${data.filter}${where} to close.`
-				: `${question} Say yes to close ${data.matches.length === 1 ? 'it' : 'them'}.`),
+			data.problem ?? (data.matches.length === 0 ? `No ${data.filter}${where} to close.` : ask),
 		context: {
 			pane: 'a question: close these tasks? nothing is closed until yes',
 			scope: data.scope,
@@ -146,12 +186,19 @@ export const describeCloseOutcomes = (outcomes: CloseOutcome[]): MutationResult 
 		: { status: 'conflict', speech: speech || 'Nothing was closed.' };
 };
 
+const tasksCardOf = (workstream: string) => ({
+	tool: TOOL.workstreamTasks,
+	args: { workstream },
+});
+
 // One after another, through the task close path: a refusal (a running session, a task gone) is
 // said and the rest still close.
 export const closeTasks = defineMutation({
 	name: 'close-listed-tasks',
 	fields: z.object({
 		tasks: z.array(z.object({ ref: z.string().min(1), n: z.number() })).min(1),
+		// The workstream whose tasks card takes the question's place.
+		workstream: z.string().optional(),
 	}),
 	run: async ({ fields, api }) => {
 		const outcomes: CloseOutcome[] = [];
@@ -167,23 +214,47 @@ export const closeTasks = defineMutation({
 			});
 		}
 
-		return describeCloseOutcomes(outcomes);
+		const result = describeCloseOutcomes(outcomes);
+
+		return result.status === 'done' && fields.workstream
+			? { ...result, open: tasksCardOf(fields.workstream) }
+			: result;
 	},
 });
 
-// The card is the question: its yes closes what it lists, its no closes the card.
+const closeOf = (tasks: ApiTask[], workstream: string | undefined) =>
+	closeTasks.with({
+		tasks: tasks.map((each) => ({ ref: each.ref, n: each.n })),
+		...(workstream ? { workstream } : {}),
+	});
+
+// The card is the question: its yes closes what it lists, its no closes the card. Either way the
+// workstream's tasks are back when it was about one workstream.
 export const closeTasksActions = (data: CloseTasksData, fields: CloseFields): MaybeAction[] => [
 	data.matches.length > 0 &&
+		!data.isChoice &&
 		action(
 			'close_listed',
 			data.matches.length === 1 ? 'Yes, close it' : 'Yes, close them',
-			closeTasks.with({ tasks: data.matches.map((each) => ({ ref: each.ref, n: each.n })) }),
+			closeOf(data.matches, fields.workstream),
 			{
 				destructive: true,
+				reply: 'yes',
 				hint: `only a yes to this card's question: “yes”, “yes, close them”, “do it”; closes the ${countOf(data.matches.length, 'task')} it lists`,
 			},
 		),
-	action('keep', 'No, keep them', 'close', {
+	...(data.isChoice
+		? data.matches.map((each) =>
+				action(
+					`close_one:${each.ref}`,
+					`Close the one in ${each.workstream}`,
+					closeOf([each], each.workstream),
+					{ destructive: true, confirm: describeCloseQuestion([each]) },
+				),
+			)
+		: []),
+	action('keep', 'No, keep them', fields.workstream ? tasksCardOf(fields.workstream) : 'close', {
+		reply: 'no',
 		hint: "a no to this card's question: “no”, “cancel”, “keep them”",
 	}),
 	// Other words for another set: the card asks again.
@@ -251,17 +322,57 @@ export const createTaskNamed = defineMutation({
 			};
 		}
 
-		const request = taskCreateRequest(found.workstream.ref, toTaskTitle(fields.title));
+		const title = toTaskTitle(fields.title);
 
 		return outcomeOf(
-			await api.act(request.method, request.path, request.body),
-			`Added a task to ${found.workstream.label}: ${toTaskTitle(fields.title)}. It waits until you start it.`,
+			await run(api, taskCreateRequest({ workstream: found.workstream.ref, title })),
+			describeAdded(found.workstream.label, title),
 		);
 	},
 });
 
-export const TASK_PARAMS = {
-	title: param.text('What the task should do', { verbatim: true }),
-};
+// A task is added only when one is asked for in so many words: anything else said beside a session is for
+// that session, however much it sounds like work to do.
+const NEW_TASK_SAID = [
+	'new task',
+	'another task',
+	'add task',
+	'add a task',
+	'create task',
+	'create a task',
+	'make a task',
+	'start a task',
+	'open a task',
+];
+
+const TITLE_PARAM = param.text('What the task should do', {
+	verbatim: true,
+	question: 'What should the task be called?',
+});
+
+// Said, it asks for the name when none is given, then for a yes. The card's own form adds it directly.
+export const newTaskAction = (workstream: string, label: string): MaybeAction =>
+	action('new_task', 'Add a task', createTask.with({ workstream, label }), {
+		params: { title: TITLE_PARAM },
+		said: NEW_TASK_SAID,
+		confirm: `Add a task to ${label}: {title}?`,
+		suggest: false,
+		hint: 'only when a new task is asked for: “new task: fix the cart totals”, “create a task to …”, “I want to create a new task”; work to do now is for the session, not a task',
+	});
+
+// From anywhere: a card's own takes the workstream on screen.
+export const newTaskRoot = (id: string): ActionSpec =>
+	root(id, 'Add a task to a workstream by its name', createTaskNamed, {
+		params: {
+			named: param.text('The workstream named, e.g. "store-front"; empty when none is', {
+				question: 'In which workstream?',
+			}),
+			title: TITLE_PARAM,
+		},
+		said: NEW_TASK_SAID,
+		confirm: 'Add a task to {named}: {title}?',
+		suggest: false,
+		hint: 'only when a new task is asked for and a workstream is named, or none is on screen: “add a task to store-front to fix the cart totals”, “new task in store-api: …”',
+	});
 
 export const TASK_MUTATIONS = [closeTasks, createTaskNamed];

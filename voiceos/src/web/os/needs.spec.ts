@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { ApiAsk, ApiWorkstream } from '../../api/schema.js';
 import { listNeeds } from './needs.js';
-import { permission, summary, task } from './spec-fixtures.js';
+import { MACHINES, permission, summary, task } from './spec-fixtures.js';
 
 describe('listNeeds', () => {
 	const workstreams: ApiWorkstream[] = [
@@ -36,6 +36,7 @@ describe('listNeeds', () => {
 				task(1, { status: 'needs_you', updated: '1970-01-01T00:00:00.004Z' }),
 				task(2, { status: 'needs_you', isClosed: true }),
 			],
+			machines: [],
 		});
 
 		expect(rows.map((row) => [row.title, row.sub])).toEqual([
@@ -66,11 +67,36 @@ describe('listNeeds', () => {
 			sessions: [],
 			workstreams: [],
 			tasks: [task(1, { status: 'needs_you' })],
+			machines: [],
 		});
 
 		expect(rows.map((row) => row.screen)).toEqual([
 			{ kind: 'session', ref: 'b/main' },
 			{ kind: 'session', ref: 'store-front/main#1' },
+		]);
+	});
+
+	it('a Claude that stopped by itself → listed with why, its task once; stopped on purpose, out of reach or handed over → not', () => {
+		const crashed = { status: 'stopped', error: 'exit code 1' } as const;
+		const rows = listNeeds({
+			asks: [],
+			denials: [],
+			sessions: [
+				summary('store-front/main', crashed),
+				summary('store-front/main#1', crashed),
+				summary('store-front/main#2', crashed),
+				summary('store-api/main', { ...crashed, isActive: false }),
+				summary('admin/main', { status: 'stopped' }),
+				summary('vm1:signals/wrk1', { ...crashed, machine: 'vm1' }),
+			],
+			workstreams: [],
+			tasks: [task(1, { status: 'needs_you' }), task(2, { isHanded: true })],
+			machines: MACHINES,
+		});
+
+		expect(rows.map((row) => [row.title, row.sub, row.screen.ref])).toEqual([
+			['Claude stopped: exit code 1', 'store-front/main · restart it', 'store-front/main'],
+			['Claude stopped: exit code 1', 'store-front/main#1 · restart it', 'store-front/main#1'],
 		]);
 	});
 });

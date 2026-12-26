@@ -32,11 +32,13 @@ interface CreateDebugNoteParams {
 	state: State;
 	text: string;
 	now: number;
+	// The session the note names itself; without it, what Chat shows.
+	ref?: string;
 }
 
-export const createDebugNote = ({ state, text, now }: CreateDebugNoteParams): DebugNote => {
+export const createDebugNote = ({ state, text, now, ref }: CreateDebugNoteParams): DebugNote => {
 	// The log around `at` tells what happened; the note says what the developer thought was wrong.
-	const view = state.view.kind === 'session' ? state.view.ref : state.view.kind;
+	const view = ref ?? (state.view.kind === 'session' ? state.view.ref : state.view.kind);
 
 	return {
 		at: toIsoString(now),

@@ -5,6 +5,7 @@ import {
 	describeFilter,
 	findWorkstream,
 	matchTasks,
+	numberSaid,
 	parseOlderThan,
 	type TaskFilter,
 	toTaskTitle,
@@ -171,4 +172,16 @@ describe('findWorkstream', () => {
 		expect(findWorkstream(ALL, 'billing').kind).toBe('none');
 		expect(findWorkstream(ALL, 'store').kind).toBe('many');
 	});
+});
+
+describe('numberSaid', () => {
+	it.each([
+		['4', 4],
+		['#4', 4],
+		['task 12', 12],
+	])('%s', (said, want) => expect(numberSaid(said)).toBe(want));
+
+	it.each(['checkout retry', 'retry 4 times', '', undefined])('%p names no number', (said) =>
+		expect(numberSaid(said)).toBeNull(),
+	);
 });

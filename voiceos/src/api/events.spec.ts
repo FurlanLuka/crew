@@ -189,6 +189,24 @@ describe('diffStates', () => {
 		expect(diffStates(grouped, streaming)).not.toContainEqual({ type: 'groups_changed' });
 	});
 
+	it('another usage number, or a notice → status changed; the same usage again, or a reply → nothing', () => {
+		const usage = (sevenDay: number): Input => ({
+			type: 'limits',
+			limits: { fiveHour: 10, sevenDay, resetsAt: null },
+		});
+		const start = after(idleSession(), [usage(40)]);
+		const changed = { type: 'status_changed' } as const;
+
+		expect(diffStates(start, after(start, [usage(41)]))).toEqual([changed]);
+		expect(diffStates(start, after(start, [usage(40)]))).toEqual([]);
+		expect(
+			diffStates(start, after(start, [{ type: 'text_delta', ref: REF, text: 'Hi' }])),
+		).not.toContainEqual(changed);
+		expect(
+			diffStates(start, after(start, [{ type: 'machine_notice', text: 'Not saved.' }])),
+		).toEqual([changed]);
+	});
+
 	it('the active order moved → groups changed', () => {
 		const start = after(idleSession(), [{ type: 'activate', ref: 'store/wrk1' }]);
 		const moved = after(start, [{ type: 'deactivate', ref: REF }]);

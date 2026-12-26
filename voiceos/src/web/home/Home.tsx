@@ -14,7 +14,6 @@ import {
 } from '../setup/derive.js';
 import type { CrewProject, CrewWorktree } from '../setup/types.js';
 import { countOf } from '../count.js';
-import { type KeyStatusRow, readOptionalKeyState } from '../keys.js';
 import { FirstRun } from './FirstRun.js';
 import { type Half, readAlwaysChat, readLastHalf, writeAlwaysChat } from './prefs.js';
 
@@ -42,12 +41,7 @@ const describeChatMeta = (state: State): string => {
 };
 
 // What waits for the developer across every machine: the Voice OS tab opens on the oldest of it.
-// Without its browser key the tab shows only its key card, so that comes first.
-const describeOsMeta = (state: State, isKeyMissing: boolean): string => {
-	if (isKeyMissing) {
-		return 'Needs its key';
-	}
-
+const describeOsMeta = (state: State): string => {
 	const waiting = listWaitingRefs(state).length;
 
 	return waiting > 0
@@ -67,7 +61,6 @@ export const Home = ({
 }: HomeProps) => {
 	const projects = useCrew<CrewProject[]>(LOCAL_MACHINE, { type: 'ls_projects' });
 	const worktrees = useCrew<CrewWorktree[]>(LOCAL_MACHINE, { type: 'ls_worktrees' });
-	const keys = useCrew<KeyStatusRow[]>(LOCAL_MACHINE, { type: 'keys_status' });
 	// Decided once per visit: the first run makes a worktree, and must not be swapped for the
 	// launcher under the developer while it does.
 	const [decision, setDecision] = useState<OnboardingDecision | null>(null);
@@ -107,7 +100,6 @@ export const Home = ({
 		<Launcher
 			state={state}
 			onPick={onPick}
-			isOsKeyMissing={readOptionalKeyState(keys, 'genui').kind === 'missing'}
 			setupMeta={
 				projects.data && worktrees.data ? describeSetupMeta(projects.data, worktrees.data) : ' '
 			}
@@ -118,11 +110,10 @@ export const Home = ({
 interface LauncherProps {
 	state: State;
 	onPick: (half: Half) => void;
-	isOsKeyMissing: boolean;
 	setupMeta: string;
 }
 
-const Launcher = ({ state, onPick, isOsKeyMissing, setupMeta }: LauncherProps) => {
+const Launcher = ({ state, onPick, setupMeta }: LauncherProps) => {
 	const last = readLastHalf();
 	const chatRef = useRef<HTMLButtonElement | null>(null);
 	const setupRef = useRef<HTMLButtonElement | null>(null);
@@ -204,7 +195,7 @@ const Launcher = ({ state, onPick, isOsKeyMissing, setupMeta }: LauncherProps) =
 						<span>
 							Say or click what you want. One session large, its servers and tasks beside it.
 						</span>
-						<small>{describeOsMeta(state, isOsKeyMissing)}</small>
+						<small>{describeOsMeta(state)}</small>
 					</button>
 				</div>
 				<label className="launch-skip">

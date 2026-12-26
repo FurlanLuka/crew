@@ -11,7 +11,8 @@ export type StreamItem = {
 	at: number;
 } & ( // from: another session's label, when its words came from that session (a tell), not the developer.
 	| { kind: 'user'; text: string; isApproval?: true; attachments?: Attachment[]; from?: string }
-	| { kind: 'text'; text: string }
+	// spoken: the line the session wrote to be said aloud, when the message opened with one.
+	| { kind: 'text'; text: string; spoken?: string }
 	// toolUseId: the call's own id, so the row of an Agent call can open its sub-agent's transcript.
 	| { kind: 'tool'; name: string; summary: string; toolUseId?: string }
 	| { kind: 'tool_result'; ok: boolean; summary: string }
@@ -548,7 +549,8 @@ export type Action =
 	// The first run finished or skipped, or crew already had worktrees (and loaded at boot).
 	| { type: 'set_onboarded'; onboarded: boolean }
 	// The page's debug note: saved to debug-notes.jsonl with what Voice OS showed (memory/debug-notes.ts).
-	| { type: 'save_debug_note'; text: string }
+	// ref: the session the note is about, when it is not the one Chat shows.
+	| { type: 'save_debug_note'; text: string; ref?: string }
 	| TaskAction;
 
 // Tasks and tools from the page. Each runs one crew command on the workstream's machine; the next

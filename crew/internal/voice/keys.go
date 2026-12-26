@@ -19,21 +19,17 @@ import (
 var KeyNames = []string{"soniox"}
 
 // OptionalKeyNames are taken by crew server keys set but never asked for or
-// reported missing: the announcer's Anthropic key (it words the news without
-// one), and the Voice OS tab's two generative-ui keys — genui reaches the page
-// (the session server binds it to the page's origin), genui-announce never
-// leaves the server.
-var OptionalKeyNames = []string{"anthropic", GenuiKey, GenuiAnnounceKey}
+// reported missing: only talking to the Voice OS tab takes them, beside
+// Soniox's; without them it is clicked and typed to.
+var OptionalKeyNames = []string{JevKey, "anthropic"}
 
-const (
-	GenuiKey         = "genui"
-	GenuiAnnounceKey = "genui-announce"
-)
+// JevKey picks what a request in the Voice OS tab does.
+const JevKey = "jev"
 
 // listedKeyNames are the keys crew server keys lists: every key Voice OS reads,
 // so Settings → Keys can say whether each is set.
 func listedKeyNames() []string {
-	return append(append([]string{}, KeyNames...), GenuiKey, GenuiAnnounceKey, "anthropic")
+	return SettableKeyNames()
 }
 
 // SettableKeyNames is every key crew server keys set takes.
@@ -48,10 +44,9 @@ var keyEnv = map[string][]string{
 }
 
 var keyUse = map[string]string{
-	"anthropic":      "words the Voice OS tab's announcements (Claude API); plain lines without it",
-	"soniox":         "speech-to-text for dictation (Soniox)",
-	GenuiKey:         "the Voice OS tab's generative-ui session server (browser key)",
-	GenuiAnnounceKey: "news to the Voice OS tab through generative-ui (server key, never sent to the page)",
+	"anthropic": "the Voice OS tab: fills in names and answers, words its news (Claude API)",
+	"soniox":    "dictation, and the Voice OS tab's hearing and speech (Soniox)",
+	JevKey:      "the Voice OS tab: picks what your words do (Jev)",
 }
 
 // ErrKeyRejected is the service saying no: the key is wrong, not the network.
@@ -207,13 +202,13 @@ func CheckKey(name, value string) error {
 	}
 }
 
-// errNoCheck: the generative-ui keys have no check that costs nothing — the
-// only question the session server answers is a new session.
+// errNoCheck: Jev has no check that costs nothing — the only question it
+// answers is a real pick. A wrong key is said in the tab at its first use.
 var errNoCheck = errors.New("no check for this key")
 
 // SaveChecked keeps a key the service accepts, or one it could not be asked
-// about (offline, an outage): verified says which. A key with no check (the
-// generative-ui ones) is saved as given. A rejected key is not written —
+// about (offline, an outage): verified says which. A key with no check
+// (Jev's) is saved as given. A rejected key is not written —
 // ErrKeyRejected.
 func SaveChecked(name, value string) (verified bool, err error) {
 	value = strings.TrimSpace(value)

@@ -2,7 +2,7 @@
 // draws the screen its main pane shows. null: a pane with no address of its own (Needs you, a
 // search, a card opened alone).
 import type { Screen } from '../nav.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 
 export const screenOfPane = (pane: {
 	tool: string;
@@ -18,6 +18,8 @@ export const screenOfPane = (pane: {
 			return { kind: 'list', list: 'tasks' };
 		case TOOL.sessions:
 			return { kind: 'list', list: 'sessions' };
+		case TOOL.settings:
+			return { kind: 'settings' };
 		default:
 			return null;
 	}

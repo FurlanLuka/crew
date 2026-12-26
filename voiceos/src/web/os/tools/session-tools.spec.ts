@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { ActionSpec, MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js';
 import type { ApiAsk } from '../../../api/schema.js';
 import type { ActResult, HttpMethod, OsClient } from '../client.js';
 import type { Overview } from '../os-context.js';
@@ -15,7 +15,7 @@ import {
 	serversLifecycle,
 	taskVerb,
 } from './mutations.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
 import { screenOfPane } from './screens.js';
 import {
@@ -66,6 +66,49 @@ describe('the session view', () => {
 		expect(JSON.stringify(described)).not.toContain('stripe');
 	});
 
+	it('what went on lately → the last words said to it and the lines it said aloud, nothing else', () => {
+		const items = [
+			{ id: 'u1', kind: 'user', text: 'older words', at: 1 },
+			{ id: 'u2', kind: 'user', text: 'fix the\n\ncart total', at: 2 },
+			{ id: 'u3', kind: 'user', text: 'from a peer', at: 3, from: 'signals' },
+			{ id: 'u4', kind: 'user', text: 'an approval', at: 4, isApproval: true },
+			...['one', 'two', 'three', 'four', 'five', 'six'].map((spoken, i) => ({
+				id: `m${i}`,
+				kind: 'text',
+				text: `${spoken}\n\nthe long part`,
+				spoken,
+				at: 5 + i,
+			})),
+			{ id: 'm9', kind: 'text', text: 'never said aloud', at: 20 },
+		];
+		const data = toSessionPaneData(
+			{ ...main, stream: { items: items as never, before: null } },
+			overview(),
+		);
+		const described = describeSession(data);
+
+		expect(described.observed).toEqual([
+			'The developer last said: fix the cart total',
+			'It said: two',
+			'It said: three',
+			'It said: four',
+			'It said: five',
+			'It said: six',
+		]);
+		expect(JSON.stringify({ ...described, observed: [] })).not.toContain('cart total');
+	});
+
+	it.each([
+		['waiting on an answer', { asks: [permission] }],
+		['inactive', { isActive: false }],
+	])('a session %s → speech is not sent to it, a dictation still opens', (_name, overrides) => {
+		const actions = sessionActions(toSessionPaneData({ ...main, ...overrides }, overview()));
+		const { text } = byId(actions, 'send').params;
+
+		expect(text).toMatchObject({ dictate: { start: 'dictation' } });
+		expect(text).not.toHaveProperty('direct');
+	});
+
 	it("a main session → its workstream's cards beside it, a message, add and close its tasks, no task actions", () => {
 		const actions = sessionActions(toSessionPaneData(main, overview()));
 
@@ -74,8 +117,13 @@ describe('the session view', () => {
 			'tasks',
 			'new_task',
 			'close_tasks',
+			'closed_tasks',
 			'tools',
 			'needs',
+			'agents',
+			'details',
+			'rename',
+			'deactivate',
 			'runs',
 			'open_run',
 			'open_peer_run',
@@ -93,12 +141,13 @@ describe('the session view', () => {
 				type: 'text',
 				description: 'The message',
 				verbatim: true,
-				dictate: { start: 'input', send: 'send', cancel: 'cancel' },
+				dictate: { start: 'dictation', send: 'send', cancel: 'cancel' },
+				direct: true,
 			},
 		});
 		expect(byId(actions, 'send')).toMatchObject({
-			label: 'Input',
-			hint: 'start a message to this session; say this to begin dictating',
+			label: 'Send a message',
+			hint: expect.stringContaining('talking to this session'),
 		});
 		expect(byId(actions, 'servers').label).toBe('Show the dev servers');
 		expect(byId(actions, 'tasks').label).toBe('Show the tasks');
@@ -204,6 +253,28 @@ describe('the session view', () => {
 		});
 	});
 
+	it('its Claude stopped by itself → restart, the way that kind starts; out of reach or idle → none', async () => {
+		const crashed = { status: 'stopped', error: 'exit code 1' } as const;
+		const data = toSessionPaneData({ ...main, ...crashed }, overview());
+		const inTask = session({
+			ref: 'store-front/main#1',
+			kind: 'task',
+			isActive: false,
+			workstream: 'store-front/main',
+			...crashed,
+		});
+		const restartPath = async (pane: ReturnType<typeof toSessionPaneData>) =>
+			(await click(byId(sessionActions(pane), 'restart'))).acts.map((each) => each.path);
+
+		expect(data).toMatchObject({ crash: 'exit code 1', tone: 'needs' });
+		expect(await restartPath(data)).toEqual(['/sessions/store-front%2Fmain/activate']);
+		expect(await restartPath(toSessionPaneData(inTask, overview()))).toEqual([
+			'/tasks/store-front%2Fmain%231/start',
+		]);
+		expect(toSessionPaneData({ ...main, ...crashed, machine: 'vm1' }, overview()).crash).toBeNull();
+		expect(ids(sessionActions(toSessionPaneData(main, overview())))).not.toContain('restart');
+	});
+
 	it('an inactive workstream → activate; a plain session → no dev servers', () => {
 		const chat = session({
 			ref: 'chat/notes',
@@ -287,7 +358,7 @@ describe('the session pane’s actions, run', () => {
 
 	it('handing a task over asks for a yes first', () => {
 		const taskData = toSessionPaneData(
-			session({ ref: 'store-front/main#1', kind: 'task', workstream: 'store-front/main' }),
+			session({ ref: 'store-front/main#2', kind: 'task', workstream: 'store-front/main' }),
 			overview(),
 		);
 

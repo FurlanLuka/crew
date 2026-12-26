@@ -1,19 +1,16 @@
 // Chat's settings (the gear): one page with a side menu — your phone, the keys, Discord, the names
 // you gave sessions, the machines, and whether crew opens into Chat.
-import { type FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { MachineStatus, State } from '../../shared/protocol.js';
 import { readAlwaysChat, writeAlwaysChat } from '../home/prefs.js';
-import { type DiscordStatus, describeDiscordTarget, readDiscordView } from '../discord-status.js';
-import {
-	isKeyMissing,
-	type KeyName,
-	type KeyState,
-	type KeyStatusRow,
-	readOptionalKeyState,
-} from '../keys.js';
+import { describeDiscordTarget } from '../discord-status.js';
+import { isKeyMissing, type KeyState, type KeyStatusRow, readOptionalKeyState } from '../keys.js';
+import { KEY_INFO, type KeyInfo } from '../key-info.js';
 import { IS_PHONE_LINK } from '../phone.js';
-import { isOk, readCrewLine, runCrew, useCrew } from '../setup/api.js';
+import { useCrew } from '../setup/api.js';
+import { useDiscord, useDiscordChannels } from '../use-discord.js';
+import { useKeySave } from '../use-key-save.js';
 import type { Dispatch } from '../types.js';
 import { RenameSession } from './RenameSession.js';
 import { YourPhone } from './YourPhone.js';
@@ -24,52 +21,8 @@ interface SettingsProps {
 	onSetUpMachine: (machine: string) => void;
 }
 
-interface KeyInfo {
-	name: KeyName;
-	title: string;
-	what: string;
-	placeholder: string;
-	// crew asks the service before it saves this key (CheckKey); the others are saved as given.
-	isChecked: boolean;
-}
-
-const SONIOX_KEY: KeyInfo = {
-	name: 'soniox',
-	title: 'Soniox',
-	what: 'dictation: your words, as text in the box',
-	placeholder: 'Soniox API key',
-	isChecked: true,
-};
-
-// Optional. Without the browser key the Voice OS tab shows only its key card; without the announce
-// key it has no news; without the Anthropic key its news comes as plain lines.
-const OPTIONAL_KEYS: KeyInfo[] = [
-	{
-		name: 'genui',
-		title: 'generative-ui',
-		what: 'the Voice OS tab: clicks and voice through its session server',
-		placeholder: 'generative-ui browser key',
-		isChecked: false,
-	},
-	{
-		name: 'genui-announce',
-		title: 'generative-ui announce',
-		what: "the Voice OS tab's news about your sessions; never sent to the page",
-		placeholder: 'generative-ui announce key',
-		isChecked: false,
-	},
-	{
-		name: 'anthropic',
-		title: 'Anthropic',
-		what: "words the Voice OS tab's news (Claude API); plain lines without it",
-		placeholder: 'Anthropic API key',
-		isChecked: true,
-	},
-];
-
-// Where the generative-ui keys are made: an account there, and one key whose allowed origins list
-// every address the page is opened from.
-const GENUI_DASHBOARD = 'https://platform.voiceos.lukafurlan.com';
+// Read from crew: missing, they stop only talking to the Voice OS tab.
+const OS_ONLY_KEYS: KeyInfo[] = [KEY_INFO.jev, KEY_INFO.anthropic];
 
 const MACHINE_WORDS: Record<MachineStatus, string> = {
 	connecting: 'connecting',
@@ -114,31 +67,7 @@ const KEY_BUTTONS: Record<KeyState['kind'], string> = {
 };
 
 const KeyRow = ({ name, title, what, placeholder, isChecked, keyState, onSaved }: KeyRowProps) => {
-	const [value, setValue] = useState<string | null>(null);
-	const [result, setResult] = useState<{ isOk: boolean; text: string } | null>(null);
-	const [isBusy, setIsBusy] = useState(false);
-
-	const save = async (event: FormEvent) => {
-		event.preventDefault();
-
-		if (!value?.trim()) {
-			return;
-		}
-
-		setIsBusy(true);
-		const reply = await runCrew(LOCAL_MACHINE, { type: 'keys_set', name, value: value.trim() });
-		setIsBusy(false);
-		setResult({
-			isOk: isOk(reply),
-			text: readCrewLine(reply) || (isOk(reply) ? 'Saved.' : 'Not saved.'),
-		});
-
-		if (isOk(reply)) {
-			setValue(null);
-			onSaved?.();
-		}
-	};
-
+	const { value, setValue, result, isBusy, save } = useKeySave(name, onSaved);
 	const isBad = result !== null && !result.isOk;
 
 	return (
@@ -183,39 +112,11 @@ const KeyRow = ({ name, title, what, placeholder, isChecked, keyState, onSaved }
 	);
 };
 
-// crew server discord channels --json: where a message can go.
-interface DiscordChannelRow {
-	id: string;
-	name: string;
-	kind: 'text' | 'voice';
-	is_voice: boolean;
-	is_current: boolean;
-}
-
-// The voice channel itself is chosen as "voice": its chat stays where messages go if it is renamed.
-const VOICE_CHAT = 'voice';
-
 // Where a session posts when the developer asks it to send something to Discord: a text channel
 // picked here (crew server discord setup --text-channel), or the voice channel's own chat on a server
 // that has one. A server set up with only text channels offers only those.
-const MessagesChannel = ({ onChanged }: { onChanged: () => void }) => {
-	const channels = useCrew<DiscordChannelRow[]>(LOCAL_MACHINE, { type: 'discord_channels' });
-	const [line, setLine] = useState<string | null>(null);
-	const [isSaving, setIsSaving] = useState(false);
-	const rows = channels.data ?? [];
-	const voice = rows.find((row) => row.is_voice);
-	const current = rows.find((row) => row.is_current);
-	const chosen =
-		current && !current.is_voice ? current.id : voice ? VOICE_CHAT : (current?.id ?? '');
-
-	const choose = async (channel: string) => {
-		setIsSaving(true);
-		const reply = await runCrew(LOCAL_MACHINE, { type: 'discord_text_channel', channel });
-		setIsSaving(false);
-		setLine(readCrewLine(reply) || (isOk(reply) ? 'Saved.' : 'Not saved.'));
-		channels.refresh();
-		onChanged();
-	};
+const MessagesChannel = () => {
+	const { options, chosen, isSaving, line, choose } = useDiscordChannels();
 
 	return (
 		<>
@@ -233,48 +134,32 @@ const MessagesChannel = ({ onChanged }: { onChanged: () => void }) => {
 						className="sel"
 						aria-label="Messages channel"
 						value={chosen}
-						disabled={rows.length === 0 || isSaving}
+						disabled={isSaving}
 						onChange={(event) => void choose(event.target.value)}
 					>
-						{voice || rows.length === 0 ? (
-							<option value={VOICE_CHAT}>
-								{voice ? `${voice.name}'s chat` : "the voice channel's chat"}
+						{options.map((option) => (
+							<option key={option.value} value={option.value}>
+								{option.label}
 							</option>
-						) : null}
-						{rows
-							.filter((row) => row.kind === 'text')
-							.map((row) => (
-								<option key={row.id} value={row.id}>
-									#{row.name}
-								</option>
-							))}
+						))}
 					</select>
 				</span>
 			</div>
-			{line ? (
-				<p className="vs-note">{line}</p>
-			) : (
-				channels.reply &&
-				!isOk(channels.reply) && <p className="vs-note">{readCrewLine(channels.reply)}</p>
-			)}
+			{line && <p className="vs-note">{line}</p>}
 		</>
 	);
 };
 
 const DiscordSection = () => {
-	const status = useCrew<DiscordStatus>(LOCAL_MACHINE, { type: 'discord_status' });
-	const view = readDiscordView(status);
-	const [line, setLine] = useState<string | null>(null);
+	const { status, view, line, refresh, turnOff: turnDiscordOff } = useDiscord();
 	const [isConfirming, setIsConfirming] = useState(false);
 	const lead = (
 		<p className="vs-lead">Sessions post messages and files to your Discord when you ask them.</p>
 	);
 
 	const turnOff = async () => {
-		const reply = await runCrew(LOCAL_MACHINE, { type: 'discord_off' });
+		await turnDiscordOff();
 		setIsConfirming(false);
-		setLine(readCrewLine(reply) || (isOk(reply) ? 'Discord turned off.' : 'Not turned off.'));
-		status.refresh();
 	};
 
 	if (view.kind === 'loading' || view.kind === 'error') {
@@ -293,7 +178,7 @@ const DiscordSection = () => {
 						</span>
 						{view.kind === 'error' && (
 							<span className="row-actions">
-								<button type="button" className="btn sm" onClick={status.refresh}>
+								<button type="button" className="btn sm" onClick={refresh}>
 									Try again
 								</button>
 							</span>
@@ -339,7 +224,7 @@ const DiscordSection = () => {
 					<span className="sub">
 						<b>Set up</b>
 						<span className="m">
-							crew server discord send posts to {describeDiscordTarget(status.data)}
+							crew server discord send posts to {describeDiscordTarget(status)}
 						</span>
 					</span>
 					<span className="row-actions">
@@ -363,7 +248,7 @@ const DiscordSection = () => {
 						)}
 					</span>
 				</div>
-				<MessagesChannel onChanged={status.refresh} />
+				<MessagesChannel />
 			</div>
 			{line && <p className="vs-note">{line}</p>}
 		</div>
@@ -474,7 +359,7 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 		return () => observer.disconnect();
 	}, []);
 
-	// An address naming a section (the Voice OS tab's "Open Settings → Keys" is #vs-keys) opens on it,
+	// An address naming a section (/voice/settings#vs-keys) opens on it,
 	// with focus there so the keyboard starts at that section too. Taken once, as the page loaded.
 	useEffect(() => {
 		const id = openingSection;
@@ -521,10 +406,10 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 					</p>
 					<div className="box">
 						<KeyRow
-							{...SONIOX_KEY}
+							{...KEY_INFO.soniox}
 							keyState={{ kind: isKeyMissing(state, 'soniox') ? 'missing' : 'set' }}
 						/>
-						{OPTIONAL_KEYS.map((key) => (
+						{OS_ONLY_KEYS.map((key) => (
 							<KeyRow
 								key={key.name}
 								{...key}
@@ -534,12 +419,7 @@ export const Settings = ({ state, dispatch, onSetUpMachine }: SettingsProps) => 
 						))}
 					</div>
 					<p className="vs-note">
-						The generative-ui keys come from{' '}
-						<a href={GENUI_DASHBOARD} target="_blank" rel="noreferrer">
-							{GENUI_DASHBOARD.replace('https://', '')}
-						</a>
-						: an account there, and a key that allows every address you open this page from (add
-						your phone's Tailscale or proxy address to its allowed origins too).
+						Chat needs only Soniox, for dictation. Talking to Voice OS needs all three.
 					</p>
 				</div>
 				<DiscordSection />

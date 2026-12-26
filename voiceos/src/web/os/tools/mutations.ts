@@ -1,9 +1,11 @@
-// Every change the tab makes, as generative-ui mutations: a click and the same words said take one
+// Every change the tab makes, as mutations: a click and the same words said take one
 // path, through the chat API. A refusal comes back as a conflict, so the pane it ran from loads again
 // and the reason is said; only the server lifecycle can be undone, the rest says it is final.
-import type { MutationResult } from '@furlanluka/gen-ui-workspace/protocol';
+import type { MutationResult } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
+import type { ApiTask } from '../../../api/schema.js';
 import type { ActResult, OsClient } from '../client.js';
+import { hasTaskRun } from '../look.js';
 import {
 	type ApiRequest,
 	activateRequest,
@@ -15,16 +17,18 @@ import {
 	sessionPath,
 	taskCreateRequest,
 	taskRequest,
+	toolRemoveRequest,
 	toolRunRequest,
 } from '../adapt.js';
-import { noteSent } from '../composer.js';
+import { noteSent, SEND_TOOL } from '../composer.js';
 import { toTaskTitle } from '../task-filters.js';
+import { isTaskRef } from '../../../shared/machine-ref.js';
 import { defineMutation } from './kit.js';
-import { TOOL } from '../../../shared/genui-tools.js';
+import { TOOL } from '../../../shared/os-tools.js';
 
 const ref = z.string().min(1);
 
-const run = (api: OsClient, request: ApiRequest): Promise<ActResult> =>
+export const run = (api: OsClient, request: ApiRequest): Promise<ActResult> =>
 	api.act(request.method, request.path, request.body);
 
 // done: what is said and shown once the API took it.
@@ -38,13 +42,13 @@ export const outcomeOf = (
 		: { status: 'conflict', speech: describeRefusal(result.code, result.message) };
 
 export const sendWords = defineMutation({
-	name: 'send-words',
+	name: SEND_TOOL,
 	fields: z.object({ ref, label: z.string(), text: z.string().min(1) }),
 	run: async ({ fields, api }) => {
 		const result = await run(api, sendRequest(fields.ref, fields.text));
 
 		if (result.ok) {
-			noteSent(fields.ref);
+			noteSent(fields.ref, fields.text);
 		}
 
 		return outcomeOf(
@@ -94,7 +98,7 @@ export const isShownElse = (shown: string | undefined, bound: string): MutationR
 const isClicked = (shown: string | undefined): boolean => shown?.startsWith(SHOWN_MARK) === true;
 
 // A rule kept for good, or a secret copied out, is the developer's click on the page: words heard
-// wrong must never do either. Allow once, a plan's approval and a denial stay sayable.
+// wrong must never do either. Allow once, a plan's approval and a denial can still be said aloud.
 export const needsClick = (fields: {
 	kind: string;
 	decision?: string | undefined;
@@ -279,12 +283,18 @@ export const fixServer = defineMutation({
 		),
 });
 
-const TASK_WORDS: Record<'start' | 'stop' | 'hand' | 'close', (title: string) => string> = {
+const TASK_WORDS: Record<
+	'start' | 'stop' | 'hand' | 'close' | 'reopen',
+	(title: string) => string
+> = {
 	start: (title) => `Started ${title}.`,
 	stop: (title) => `Stopped ${title}.`,
 	hand: (title) => `Handed ${title} over to the main session.`,
 	close: (title) => `Closed ${title}.`,
+	reopen: (title) => `Reopened ${title}.`,
 };
+
+const CONTINUED = (title: string): string => `${title} is ready: tell it what to do next.`;
 
 // A close leaves the task's card for its workstream's main session (open: a view in its place).
 export const taskVerb = defineMutation({
@@ -292,36 +302,89 @@ export const taskVerb = defineMutation({
 	fields: z.object({
 		ref,
 		title: z.string(),
-		verb: z.enum(['start', 'stop', 'hand', 'close']),
+		verb: z.enum(['start', 'stop', 'hand', 'close', 'reopen']),
 		parent: z.string().optional(),
+		// A start of one that ran before: it waits for words.
+		hasRun: z.boolean().optional(),
 	}),
 	run: async ({ fields, api }) =>
 		outcomeOf(
 			await run(api, taskRequest(fields.ref, fields.verb)),
-			TASK_WORDS[fields.verb](fields.title),
+			fields.verb === 'start' && fields.hasRun
+				? CONTINUED(fields.title)
+				: TASK_WORDS[fields.verb](fields.title),
 			fields.verb === 'close' && fields.parent
 				? { open: { tool: TOOL.session, args: { ref: fields.parent } } }
 				: {},
 		),
 });
 
+// Started for the first time, or gone on with after a reopen.
+export const startTaskOf = (task: ApiTask) =>
+	taskVerb.with({
+		ref: task.ref,
+		title: task.title,
+		verb: 'start',
+		...(hasTaskRun(task) ? { hasRun: true } : {}),
+	});
+
+export const describeAdded = (label: string, title: string): string =>
+	`Added a task to ${label}: ${title}. It waits until you start it.`;
+
 export const createTask = defineMutation({
 	name: 'create-task',
 	fields: z.object({ workstream: ref, label: z.string(), title: z.string().min(1).max(200) }),
 	run: async ({ fields, api }) =>
 		outcomeOf(
-			await run(api, taskCreateRequest(fields.workstream, toTaskTitle(fields.title))),
-			`Added a task to ${fields.label}: ${toTaskTitle(fields.title)}. It waits until you start it.`,
+			await run(
+				api,
+				taskCreateRequest({ workstream: fields.workstream, title: toTaskTitle(fields.title) }),
+			),
+			describeAdded(fields.label, toTaskTitle(fields.title)),
 		),
 });
 
 export const runSavedTool = defineMutation({
 	name: 'run-saved-tool',
-	fields: z.object({ toolId: z.string().min(1), name: z.string(), workstream: ref }),
+	fields: z.object({
+		toolId: z.string().min(1),
+		name: z.string(),
+		workstream: ref,
+		label: z.string(),
+		where: z.enum(['main', 'task']),
+	}),
+	run: async ({ fields, api }) => {
+		const result = await run(api, toolRunRequest(fields.toolId, fields.workstream, fields.where));
+
+		return outcomeOf(
+			result,
+			fields.where === 'task'
+				? `${fields.name} started as a task.`
+				: result.ok && result.isQueued
+					? `Queued ${fields.name}: it goes to ${fields.label} once it can take it.`
+					: `Sent ${fields.name} to ${fields.label}.`,
+		);
+	},
+});
+
+export const removeSavedTool = defineMutation({
+	name: 'remove-saved-tool',
+	fields: z.object({ toolId: z.string().min(1), name: z.string() }),
+	run: async ({ fields, api }) =>
+		outcomeOf(await run(api, toolRemoveRequest(fields.toolId)), `Deleted ${fields.name}.`),
+});
+
+// A session whose Claude stopped by itself: the words waiting for it are sent once it is back.
+export const restartSession = defineMutation({
+	name: 'restart-session',
+	fields: z.object({ ref, label: z.string() }),
 	run: async ({ fields, api }) =>
 		outcomeOf(
-			await run(api, toolRunRequest(fields.toolId, fields.workstream)),
-			`${fields.name} started as a task.`,
+			await run(
+				api,
+				isTaskRef(fields.ref) ? taskRequest(fields.ref, 'start') : activateRequest(fields.ref),
+			),
+			`Restarting ${fields.label}.`,
 		),
 });
 
@@ -337,4 +400,6 @@ export const MUTATIONS = [
 	taskVerb,
 	createTask,
 	runSavedTool,
+	removeSavedTool,
+	restartSession,
 ];

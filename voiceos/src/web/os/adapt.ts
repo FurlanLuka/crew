@@ -1,8 +1,9 @@
 // The Voice OS tab draws the page's own stream lines and ask sheets; they speak the page's State
 // types and dispatch its Actions. Here, pure: the chat API's shapes become those types, and the
 // requests the tab makes of the API (tools/dispatch.ts maps a sheet's Action to one of them).
-import type { ApiSession, ApiSessionRuns, ApiStreamItem } from '../../api/schema.js';
+import type { ApiSession, ApiSessionRuns, ApiStreamItem, ToolBody } from '../../api/schema.js';
 import type { AsideStatus, PeerRequestStatus, PeerRun, StreamItem } from '../../shared/protocol.js';
+import type { ToolWhere } from '../../shared/tasks.js';
 import type { StreamView } from '../components/SessionStream.js';
 import { readWorkingState } from '../working-line.js';
 import type { HttpMethod } from './client.js';
@@ -46,7 +47,7 @@ export interface ApiRequest {
 // A ref, an id or a server name as one path segment: "vm1:store/main#2" stays one.
 export const part = (value: string): string => encodeURIComponent(value);
 
-type TaskVerb = 'start' | 'stop' | 'hand' | 'close';
+type TaskVerb = 'start' | 'stop' | 'hand' | 'close' | 'reopen';
 type ServersVerb = 'start' | 'stop' | 'restart';
 
 export const taskRequest = (ref: string, verb: TaskVerb): ApiRequest => ({
@@ -54,10 +55,29 @@ export const taskRequest = (ref: string, verb: TaskVerb): ApiRequest => ({
 	path: `/tasks/${part(ref)}/${verb}`,
 });
 
-export const taskCreateRequest = (workstream: string, title: string): ApiRequest => ({
+interface NewTask {
+	workstream: string;
+	title: string;
+	// What it is about: its first message.
+	body?: string;
+	// It starts from the main session's conversation, compacted.
+	isFromMain?: boolean;
+}
+
+export const taskCreateRequest = ({
+	workstream,
+	title,
+	body = '',
+	isFromMain = false,
+}: NewTask): ApiRequest => ({
 	method: 'POST',
 	path: '/tasks',
-	body: { workstream, title },
+	body: {
+		workstream,
+		title,
+		...(body.trim() ? { body: body.trim() } : {}),
+		...(isFromMain ? { forkMain: true } : {}),
+	},
 });
 
 export const serversRequest = (workstream: string, verb: ServersVerb): ApiRequest => ({
@@ -70,10 +90,33 @@ export const fixServerRequest = (workstream: string, server: string): ApiRequest
 	path: `/workstreams/${part(workstream)}/servers/${part(server)}/fix`,
 });
 
-export const toolRunRequest = (toolId: string, workstream: string): ApiRequest => ({
+export const toolRunRequest = (
+	toolId: string,
+	workstream: string,
+	where: ToolWhere,
+): ApiRequest => ({
 	method: 'POST',
 	path: `/tools/${part(toolId)}/run`,
-	body: { workstream },
+	body: { workstream, where },
+});
+
+// A tool saved: a new one, or the one with this id changed.
+export const toolSaveRequest = (toolId: string | null, tool: ToolBody): ApiRequest => ({
+	method: 'POST',
+	path: toolId === null ? '/tools' : `/tools/${part(toolId)}`,
+	body: tool,
+});
+
+export const toolRemoveRequest = (toolId: string): ApiRequest => ({
+	method: 'DELETE',
+	path: `/tools/${part(toolId)}`,
+});
+
+// Dismissed by its words: another notice that came since is not the one read.
+export const dismissNoticeRequest = (notice: string): ApiRequest => ({
+	method: 'POST',
+	path: '/status/notice/dismiss',
+	body: { notice },
 });
 
 export const sessionPath = (ref: string): string => `/sessions/${part(ref)}`;
@@ -122,6 +165,14 @@ export const describeRefusal = (code: string, message: string): string => {
 			return 'It waits on you: answer it first.';
 		case 'UNAVAILABLE':
 			return message || 'That machine is out of reach.';
+		case 'NAME_TAKEN':
+			return message || 'That name is taken.';
+		case 'NAME_UNCHANGED':
+			return 'That is its name already.';
+		case 'NOT_ACTIVE':
+			return 'Only active sessions go in a group: activate it first.';
+		case 'GROUP_NOT_FOUND':
+			return 'That group is gone.';
 		case 'UNREACHABLE':
 			return "Can't reach crew's server. Run crew in a terminal.";
 		default:

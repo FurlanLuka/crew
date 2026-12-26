@@ -3029,7 +3029,7 @@ describe('voice os ui', () => {
 		await context.close();
 	}, 20_000);
 
-	it("the Voice OS tab's Open Settings → Keys (/voice/settings#vs-keys) → Settings opens on Keys, focused there", async () => {
+	it('an address naming a section (/voice/settings#vs-keys) → Settings opens on it, focused there', async () => {
 		const { context, page } = await signIn();
 		await page.goto(`http://localhost:${gateway.port}/voice/settings#vs-keys`);
 		await waitUntil(() => store.state.view.kind === 'settings');
@@ -3353,23 +3353,18 @@ describe('active', () => {
 			await settings
 				.locator('.key-row')
 				.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-key'))),
-		).toEqual(['soniox', 'genui', 'genui-announce', 'anthropic']);
+		).toEqual(['soniox', 'jev', 'anthropic']);
 		// crew lists the Anthropic key as optional: unset, it says so; one crew never checks says Save.
 		const anthropic = settings.locator('.key-row[data-key="anthropic"]');
 		expect(await anthropic.innerText()).toContain('not set');
 		await settings
-			.locator('.key-row[data-key="genui"]')
+			.locator('.key-row[data-key="jev"]')
 			.getByRole('button', { name: 'Replace' })
 			.click();
 		await settings.getByRole('button', { name: 'Save', exact: true }).waitFor({ timeout: 5000 });
 		await settings.getByRole('button', { name: 'Cancel' }).click();
 		await anthropic.getByRole('button', { name: 'Add', exact: true }).click();
 		await settings.getByRole('button', { name: 'Check and save' }).waitFor({ timeout: 5000 });
-		expect(
-			await settings
-				.getByRole('link', { name: 'platform.voiceos.lukafurlan.com' })
-				.getAttribute('href'),
-		).toBe('https://platform.voiceos.lukafurlan.com');
 		await context.close();
 	}, 20_000);
 
@@ -4185,9 +4180,9 @@ describe('phone', () => {
 	const fromClient = (client: string, type: string) =>
 		received.filter((entry) => entry.client === client && entry.message.type === type);
 
-	// A phone as it signs in: its own link (/phone/<key>), so the key's cookie, the page's injected head
-	// and the socket are what the test runs on. getUserMedia is counted. The install guide is waved
-	// away, and the Esc that names the page's client goes up a level, so the screen is put back after.
+	// A phone signs in at its own link (/phone/<key>), which opens Voice OS; Chat's phone screens are
+	// what /voice shows after it. getUserMedia is counted. The Esc that names the page's client goes up
+	// a level, so the screen is put back after.
 	const openPhone = async (view: View = { kind: 'active' }): Promise<MicTab> => {
 		const context = await browser.newContext({
 			permissions: ['microphone'],
@@ -4208,12 +4203,13 @@ describe('phone', () => {
 				return stream;
 			};
 		});
+		// Under a test's own limit: a wait that fails names itself, and the browser lives on.
+		context.setDefaultTimeout(8000);
 		const page = await context.newPage();
 		watchErrors(page);
 		const response = await page.goto(`http://localhost:${gateway.port}/phone/${PHONE_KEY}`);
 		expect(response?.status()).toBe(200);
-		expect(new URL(page.url()).pathname).toBe(`/phone/${PHONE_KEY}`);
-		await page.getByRole('button', { name: 'Use it in the browser instead' }).click();
+		await page.goto(`http://localhost:${gateway.port}/voice`);
 		await page.waitForSelector('.vo.phone .mtop');
 		const before = received.length;
 		await page.keyboard.press('Escape');
@@ -4244,6 +4240,62 @@ describe('phone', () => {
 		expect(await page.locator('.vo-top').count()).toBe(0);
 		expect(await page.locator('.phone-bar').count()).toBe(1);
 		expect(await isNotWider(page)).toBe(true);
+		await context.close();
+	}, 20_000);
+
+	it.each([
+		['a phone', 390, 844],
+		['an iPad', 1024, 1366],
+	])(
+		'Home on %s → Voice OS and Set up open from it, and Chat again from crew’s Home',
+		async (name, width, height) => {
+			const { context, page } = await openPhone();
+			const top = page.locator('.mtop.home');
+			const shot = (screen: string) =>
+				process.env.SHOTS
+					? page.screenshot({
+							path: `${process.env.SHOTS}/${name.replace(/\W/g, '')}-${screen}.png`,
+						})
+					: undefined;
+
+			await page.setViewportSize({ width, height });
+			await top.waitFor({ timeout: 5000 });
+			expect(await isNotWider(page)).toBe(true);
+			await shot('home');
+
+			await top.getByRole('button', { name: 'Voice OS' }).click();
+			await page.locator('.os-brand, .os').first().waitFor({ timeout: 5000 });
+			expect(await isNotWider(page)).toBe(true);
+			await shot('os');
+			await page.getByTitle('Home').click();
+			await page.getByRole('main', { name: 'Home' }).waitFor({ timeout: 5000 });
+			expect(await isNotWider(page)).toBe(true);
+			await shot('launcher');
+			await page.locator('.launch-choice', { hasText: 'Chat' }).click();
+			await top.waitFor({ timeout: 8000 });
+
+			await top.getByRole('button', { name: 'Set up' }).click();
+			await page.waitForURL(/\/setup/);
+			await page.waitForTimeout(500);
+			expect(await isNotWider(page)).toBe(true);
+			await shot('setup');
+			await context.close();
+		},
+		30_000,
+	);
+
+	it('installed on an iPad: another address loaded in the app keeps the phone layout; a browser tab does not', async () => {
+		const { context, page } = await openPhone();
+
+		await page.setViewportSize({ width: 1024, height: 1366 });
+		await page.goto(`http://localhost:${gateway.port}/voice/settings`);
+		await page.locator('.vo:not(.phone)').waitFor({ timeout: 5000 });
+		await page.addInitScript(() =>
+			Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }),
+		);
+		await page.goto(`http://localhost:${gateway.port}/voice/settings`);
+		await page.locator('.vo.phone').waitFor({ timeout: 5000 });
+		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		await context.close();
 	}, 20_000);
 
@@ -4385,7 +4437,7 @@ describe('phone', () => {
 		await waitForHeldEntry(page);
 		await page.goBack();
 		await waitUntil(() => store.state.view.kind === 'active');
-		expect(new URL(page.url()).pathname).toBe(`/phone/${PHONE_KEY}`);
+		expect(new URL(page.url()).pathname).toStartWith('/voice');
 		await context.close();
 	}, 20_000);
 
@@ -4442,7 +4494,7 @@ describe('phone', () => {
 
 		await page.goBack();
 		await waitUntil(() => store.state.view.kind === 'active');
-		expect(new URL(page.url()).pathname).toBe(`/phone/${PHONE_KEY}`);
+		expect(new URL(page.url()).pathname).toStartWith('/voice');
 		await context.close();
 	}, 20_000);
 
@@ -4459,13 +4511,13 @@ describe('phone', () => {
 		await page.goBack();
 		await page.locator('.mpanel').waitFor({ state: 'detached', timeout: 5000 });
 		expect(store.state.view.kind).toBe('session');
-		expect(new URL(page.url()).pathname).toBe(`/phone/${PHONE_KEY}`);
+		expect(new URL(page.url()).pathname).toStartWith('/voice');
 
 		// ⋯ closed: the session holds its own entry again.
 		await waitForHeldEntry(page);
 		await page.goBack();
 		await waitUntil(() => store.state.view.kind === 'active');
-		expect(new URL(page.url()).pathname).toBe(`/phone/${PHONE_KEY}`);
+		expect(new URL(page.url()).pathname).toStartWith('/voice');
 		await context.close();
 	}, 20_000);
 
@@ -4960,7 +5012,7 @@ describe('phone', () => {
 		await context.close();
 	}, 20_000);
 
-	it("a phone's link in the browser, its key missing: the install guide first, then the notice", async () => {
+	it('Chat on a phone without the Soniox key: what dictation needs, said', async () => {
 		store.dispatch({ type: 'setup', missing: ['/k/soniox.key'] });
 		const context = await browser.newContext({
 			viewport: { width: 390, height: 844 },
@@ -4973,13 +5025,7 @@ describe('phone', () => {
 
 		try {
 			await page.goto(`http://localhost:${gateway.port}/phone/${PHONE_KEY}`);
-			await page
-				.getByRole('heading', { name: 'Put Chat on your home screen' })
-				.waitFor({ timeout: 5000 });
-			expect(await page.locator('.vo-notice').count()).toBe(0);
-
-			// Waved away: Chat in the browser, with what dictation needs.
-			await page.getByRole('button', { name: 'Use it in Safari instead' }).click();
+			await page.goto(`http://localhost:${gateway.port}/voice`);
 			await page
 				.locator('.vo-notice', { hasText: 'Dictation needs a Soniox key' })
 				.waitFor({ timeout: 5000 });
@@ -5188,7 +5234,7 @@ describe('phone', () => {
 		const page = await context.newPage();
 		watchErrors(page);
 		await page.goto(`http://localhost:${gateway.port}/phone/${PHONE_KEY}`);
-		await page.getByRole('button', { name: 'Use it in the browser instead' }).click();
+		await page.goto(`http://localhost:${gateway.port}/voice`);
 		await page.waitForSelector('.vo.phone .mtop');
 		store.dispatch({ type: 'switch_view', view: onSession });
 		const mic = page.getByRole('button', { name: 'Dictate' });
@@ -5223,15 +5269,17 @@ describe('phone', () => {
 		expect(await section.getByText('Reached at').isVisible()).toBe(true);
 		expect(await section.getByText('Recommended').isVisible()).toBe(true);
 
-		// Revoked: the phone is gone, and the page says the Voice OS tab's key is not crew's to take back.
+		// Revoked: crew is asked to remove the phone.
+		const removed = page.waitForRequest(
+			(request) => request.method() === 'POST' && (request.postData() ?? '').includes('phones_rm'),
+		);
+
 		await section
 			.locator('.phones .box-row')
 			.last()
 			.getByRole('button', { name: 'Revoke' })
 			.click();
-		await section
-			.getByText("The Voice OS tab's key was on that phone too", { exact: false })
-			.waitFor({ timeout: 5000 });
+		await removed;
 		store.dispatch({ type: 'switch_view', view: { kind: 'active' } });
 		await context.close();
 	}, 20_000);

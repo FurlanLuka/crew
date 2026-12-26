@@ -1,7 +1,7 @@
-// The cards beside the big one, as generative-ui views in one side slot: a workstream's dev servers
+// The cards beside the big one, as views in one side slot: a workstream's dev servers
 // and one server's log, its tasks, the saved tools, and what ran beside a session. Opening one
 // replaces the one beside, as the tab always did.
-import { action, type MaybeAction, param } from '@furlanluka/gen-ui-react/define-tool';
+import { action, type MaybeAction, param } from '../workspace/define-tool.js';
 import { z } from 'zod';
 import type { ApiDevServers, ApiTask, ApiTool } from '../../../api/schema.js';
 import { countOf } from '../../count.js';
@@ -14,10 +14,11 @@ import { TasksCard } from '../TasksCard.js';
 import { ToolsCard } from '../ToolsCard.js';
 import type { OsClient } from '../client.js';
 import { defineCollection, defineTool } from './kit.js';
-import { createTask, fixServer, runSavedTool, serversLifecycle } from './mutations.js';
-import { SIDE, TOOL } from '../../../shared/genui-tools.js';
+import { fixServer, removeSavedTool, runSavedTool, serversLifecycle } from './mutations.js';
+import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { openRef } from './session-tools.js';
-import { closeTasksAction } from './task-tools.js';
+import { closeTasksAction, newTaskAction } from './task-tools.js';
+import { closedTasksAction } from './task-views.js';
 
 const workstreamFields = z.object({ workstream: z.string().min(1) });
 
@@ -223,41 +224,76 @@ export const workstreamTasks = defineCollection({
 		items: (data) => data.tasks,
 		id: (task) => task.ref,
 		label: (task) => task.title,
-		hint: (_task, index) => `task ${index + 1}`,
+		// Its own number, never its place in the list: “task 4” is #4.
+		hint: (task) => `task ${task.n}`,
 		line: (task) => `${task.title} (#${task.n}, ${stateOfTask(task)})`,
 		open: (task) => openRef(task.ref),
 		placement: 'new',
 	},
 	actions: ({ data, fields }) => [
-		action(
-			'new_task',
-			'Add a task to this workstream',
-			createTask.with({ workstream: fields.workstream, label: data.label }),
-			{
-				params: { title: param.text('What the task should do', { verbatim: true }) },
-				hint: 'only when asked to add, create or make a task',
-			},
-		),
+		newTaskAction(fields.workstream, data.label),
 		closeTasksAction(fields.workstream),
+		closedTasksAction(fields.workstream),
 	],
 	component: TasksCard,
 });
 
 export interface ToolsPaneData {
+	// The workstream they run in.
+	label: string;
 	tools: ApiTool[];
 }
+
+export const toolsActions = ({ label, tools }: ToolsPaneData, workstream: string): MaybeAction[] =>
+	tools.flatMap((tool) => {
+		const runIn = (where: 'main' | 'task') =>
+			runSavedTool.with({ toolId: tool.id, name: tool.name, workstream, label, where });
+
+		return [
+			action(`run:${tool.id}`, `Run the ${tool.name} tool as a task`, runIn('task'), {
+				confirm: `Run ${tool.name}? It starts as its own task.`,
+				hint: 'in a new task; also when nothing says where',
+			}),
+			action(
+				`run_main:${tool.id}`,
+				`Run the ${tool.name} tool in the main session`,
+				runIn('main'),
+				{
+					confirm: `Send ${tool.name} to ${label}'s main session?`,
+					suggest: false,
+					hint: 'only when “here”, “in this session” or “in the main session” is said',
+				},
+			),
+			action(
+				`remove:${tool.id}`,
+				`Delete the ${tool.name} tool`,
+				removeSavedTool.with({ toolId: tool.id, name: tool.name }),
+				{
+					confirm: `Delete ${tool.name}? It can't be undone.`,
+					destructive: true,
+					suggest: false,
+					hint: 'only when asked to delete or remove the tool',
+				},
+			),
+		];
+	});
 
 export const toolsView = defineTool({
 	name: TOOL.tools,
 	fields: workstreamFields,
 	...SIDE,
-	load: async ({ api }): Promise<ToolsPaneData> => ({
-		tools: (await api.load({ kind: 'tools' })).tools,
-	}),
+	load: async ({ fields, api }): Promise<ToolsPaneData> => {
+		const [label, { tools }] = await Promise.all([
+			labelOf(api, fields.workstream),
+			api.load({ kind: 'tools' }),
+		]);
+
+		return { label, tools };
+	},
 	describe: ({ data }) => ({
 		title: 'Tools',
 		spokenTitle: 'the saved tools',
-		subtitle: 'Each run starts as its own task',
+		subtitle: `Saved prompts · they run in ${data.label}`,
 		speech:
 			data.tools.length === 0
 				? 'No saved tools yet.'
@@ -269,15 +305,7 @@ export const toolsView = defineTool({
 			spoken: tool.name,
 		})),
 	}),
-	actions: ({ data, fields }) =>
-		data.tools.map((tool) =>
-			action(
-				`run:${tool.id}`,
-				`Run the ${tool.name} tool`,
-				runSavedTool.with({ toolId: tool.id, name: tool.name, workstream: fields.workstream }),
-				{ confirm: `Run ${tool.name}? It starts as its own task.` },
-			),
-		),
+	actions: ({ data, fields }) => toolsActions(data, fields.workstream),
 	component: ToolsCard,
 });
 
@@ -286,11 +314,12 @@ export interface RunsPaneData {
 }
 
 // other: another session's runs (an exchange the one on screen started): no list of its own to go
-// back to.
+// back to. from: opened from the running agents of every session, which is where back goes.
 export const runsFields = z.object({
 	ref: z.string().min(1),
 	id: z.string().optional(),
 	other: z.boolean().optional(),
+	from: z.literal('agents').optional(),
 });
 
 export const runsView = defineTool({
@@ -324,7 +353,16 @@ export const runsView = defineTool({
 	},
 	actions: ({ data, fields, self }) =>
 		fields.id
-			? [!fields.other && action('list', 'Back to the sub-agents', self.with({ ref: fields.ref }))]
+			? fields.from === 'agents'
+				? [
+						// By name: that card's rows open this one, so the two would type each other in a circle.
+						action('list', 'Back to all running agents', { name: TOOL.agents }),
+						action('session', 'Open its session', openRef(fields.ref), { placement: 'new' }),
+					]
+				: [
+						!fields.other &&
+							action('list', 'Back to the sub-agents', self.with({ ref: fields.ref })),
+					]
 			: data.runs.map((run, index) =>
 					action(
 						`open:${run.id}`,

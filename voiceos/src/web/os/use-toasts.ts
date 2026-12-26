@@ -1,4 +1,4 @@
-// The tab's own toasts: what went to the API outside generative-ui (the message box, a mode, a
+// The tab's own toasts: what went to the API outside the session (the message box, a mode, a
 // model). A few at a time, each gone after a while.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Tone } from './look.js';

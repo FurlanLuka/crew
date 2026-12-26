@@ -3,7 +3,7 @@
 // say it); the rest (the box's words, a mode, a model, a file taken back) go to the API directly.
 // Every answer carries the id of what its sheet showed (shown), so the mutation refuses it when the
 // pane now holds another.
-import type { Args } from '@furlanluka/gen-ui-workspace/protocol';
+import type { Args } from '../../../shared/os-protocol.js';
 import type { Action } from '../../../shared/protocol.js';
 import { type ApiRequest, part, sendRequest, sessionPath } from '../adapt.js';
 import { markShown } from './mutations.js';
@@ -23,7 +23,7 @@ const api = (request: ApiRequest): OsCall => ({ kind: 'api', request });
 const answering = (actionId: string, shown: string): OsCall =>
 	pane(actionId, { shown: markShown(shown) });
 
-// A refusal's reason is a verbatim param: the session server refuses a click that leaves one unbound
+// A refusal's reason is a verbatim param: crew's server refuses a click that leaves one unbound
 // (MISSING_VALUE), so a button pressed without words sends an empty one, which the mutation drops.
 const refusing = (actionId: string, shown: string, message: string | undefined): OsCall =>
 	pane(actionId, { shown: markShown(shown), message: message ?? '' });
@@ -84,6 +84,18 @@ export const toOsCall = (action: Action): OsCall | null => {
 				method: 'POST',
 				path: `${sessionPath(action.ref)}/mode`,
 				body: { mode: action.mode },
+			});
+		case 'reload_session':
+			return api({
+				method: 'POST',
+				path: `${sessionPath(action.ref)}/reload`,
+				body: { kind: action.kind, ...(action.force ? { force: true } : {}) },
+			});
+		case 'save_debug_note':
+			return api({
+				method: 'POST',
+				path: '/debug-notes',
+				body: { text: action.text, ...(action.ref ? { ref: action.ref } : {}) },
 			});
 		case 'attachment_removed':
 			return api({

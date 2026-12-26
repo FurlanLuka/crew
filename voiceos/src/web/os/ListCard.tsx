@@ -1,12 +1,16 @@
 // A list opened as the big card: every workstream's tasks, or the active sessions as Chat groups them
-// (the inactive ones behind a quiet toggle at the end). A row opens its session; one not started
-// starts (a task) or is activated (a workstream) first. It follows the shared lists live and reports
-// them.
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
+// (the inactive ones behind a quiet toggle at the end). A row's button opens its session; one not
+// started starts (a task) or is activated (a workstream) first. The row itself shows a session's details
+// beside the list (a task's row opens it), a group's name the group's. It follows the shared lists live
+// and reports them.
+import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
 import type { SessionsQuery, ListRow } from './lists.js';
 import { useOverview, usePane } from './os-context.js';
 import { type ListPaneData, listViewOf } from './tools/list-tools.js';
+import { SETUP_PATH } from './nav.js';
+import { OsRow } from './OsRow.js';
+import { TOOL } from '../../shared/os-tools.js';
 import { VoiceBar } from './VoiceBar.js';
 import { useLiveReport } from './use-live-report.js';
 
@@ -15,6 +19,12 @@ const ACTION_LABELS: Record<ListRow['action'], string> = {
 	start: 'Start',
 	activate: 'Activate',
 };
+
+// The question a spoken "close task 4" asks, for the row's task.
+const closeArgsOf = (task: NonNullable<ListRow['task']>) => ({
+	task: String(task.n),
+	named: task.workstream,
+});
 
 const actionIdOf = (row: ListRow): string =>
 	row.action === 'open' ? `open:${row.id}` : `${row.action}:${row.id}`;
@@ -50,7 +60,8 @@ export const ListCard = ({
 	report,
 }: ToolViewProps<ListPaneData, SessionsQuery | object>) => {
 	const overview = useOverview();
-	const { tool, run, title, subtitle } = usePane();
+	const { tool, run, title, subtitle, side, sideArgs } = usePane();
+	const isSessions = tool === TOOL.sessions;
 	const view = listViewOf(tool);
 	const query = fields as SessionsQuery;
 	const fresh = useMemo(
@@ -75,7 +86,21 @@ export const ListCard = ({
 				</div>
 			</div>
 			<div className="os-list">
-				{data.groups.length === 0 && <div className="os-empty">{view.empty}</div>}
+				{data.groups.length === 0 && (
+					<div className="os-empty">
+						<p>{view.empty}</p>
+						{isSessions && (
+							<div className="os-btns">
+								<button type="button" className="btn primary" onClick={() => run('start')}>
+									Start a session
+								</button>
+								<a className="btn ghost" href={SETUP_PATH}>
+									Make a workstream in Set up
+								</a>
+							</div>
+						)}
+					</div>
+				)}
 				{data.groups.map((group) => (
 					<section
 						key={group.groupId ?? group.head}
@@ -84,30 +109,67 @@ export const ListCard = ({
 						data-group={group.groupId}
 					>
 						<div className="os-lbl">
-							{group.head}
+							{group.groupId ? (
+								<button
+									type="button"
+									className="os-lbl-btn"
+									title={`${group.head}: rename it, take sessions out`}
+									aria-pressed={side === TOOL.groupDetails && sideArgs.group === group.groupId}
+									onClick={() => run('group_details', { group: group.groupId ?? '' })}
+								>
+									{group.head}
+								</button>
+							) : (
+								group.head
+							)}
 							{group.isOffline && <span className="c-crit"> · offline</span>}
 						</div>
-						{group.rows.map((row) => (
-							<div key={row.id} className="os-list-row" data-ref={row.id}>
-								<span className={`dot ${row.tone}`} />
-								<span className="os-row-text">
-									<b>{row.title}</b>
-									<small>
-										{row.sub}
-										{row.isOffline && !group.isOffline && row.state !== 'Offline' && (
-											<span className="c-crit"> · offline</span>
-										)}
-									</small>
-								</span>
-								<span className={`os-row-state tone-${row.tone}`}>{row.state}</span>
-								<button type="button" className="btn sm" onClick={() => run(actionIdOf(row))}>
-									{ACTION_LABELS[row.action]}
-								</button>
-							</div>
+						{group.rows.map(({ task, ...row }) => (
+							<OsRow
+								key={row.id}
+								id={row.id}
+								tone={row.tone}
+								title={row.title}
+								sub={row.sub}
+								isOffline={Boolean(row.isOffline && !group.isOffline && row.state !== 'Offline')}
+								state={row.state}
+								isOn={side === TOOL.sessionDetails && sideArgs.ref === row.id}
+								onPress={() =>
+									isSessions ? run('details', { ref: row.id }) : run(`open:${row.id}`)
+								}
+								extra={
+									task && {
+										label: 'Close',
+										press: () => run('close_tasks', closeArgsOf(task)),
+									}
+								}
+								button={{
+									label:
+										row.action === 'start' && task?.hasRun ? 'Continue' : ACTION_LABELS[row.action],
+									press: () => run(actionIdOf(row)),
+									isRow: !isSessions && row.action === 'open',
+								}}
+							/>
 						))}
 					</section>
 				))}
-				<SessionsToggle data={data} run={run} />
+				{!isSessions && (
+					<div className="os-list-end">
+						<button type="button" className="os-list-more" onClick={() => run('closed_tasks')}>
+							Show closed tasks
+						</button>
+					</div>
+				)}
+				{isSessions && (
+					<div className="os-list-end">
+						<SessionsToggle data={data} run={run} />
+						{data.groups.length > 0 && (
+							<button type="button" className="os-list-more" onClick={() => run('start')}>
+								Start a session
+							</button>
+						)}
+					</div>
+				)}
 			</div>
 			<VoiceBar hint={view.hint} />
 		</section>

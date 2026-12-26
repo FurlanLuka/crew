@@ -78,10 +78,8 @@ func keyLabel(name string) string {
 	switch name {
 	case "anthropic":
 		return "Anthropic"
-	case voice.GenuiKey:
-		return "generative-ui"
-	case voice.GenuiAnnounceKey:
-		return "generative-ui announce"
+	case voice.JevKey:
+		return "Jev"
 	}
 	return "Soniox"
 }
@@ -138,12 +136,10 @@ func voiceKeys(args []string) {
 // keyPickedUpLine says when a running server uses a key just saved. Pure.
 func keyPickedUpLine(name string) string {
 	switch name {
-	case voice.GenuiKey:
-		return "The Voice OS tab uses the key the next time it connects (reload the page)."
-	case voice.GenuiAnnounceKey, "anthropic":
-		return "Voice OS uses the key from the next announcement."
+	case voice.JevKey, "anthropic":
+		return "The Voice OS tab uses the key from your next request."
 	}
-	return "Chat picks the key up on your next dictation."
+	return "Chat picks the key up on your next dictation, the Voice OS tab the next time voice turns on."
 }
 
 // keySavedDoc is crew server keys set --json. Pure.

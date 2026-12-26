@@ -1,4 +1,4 @@
-import type { TurnCaption } from '@furlanluka/gen-ui-react/session-client';
+import type { TurnCaption } from './workspace/session-client.js';
 import { describe, expect, it } from 'bun:test';
 import { takenOf, turnLineOf } from './turn-line.js';
 

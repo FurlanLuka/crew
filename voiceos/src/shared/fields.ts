@@ -23,6 +23,11 @@ export const taskTitleSchema = z
 	.max(TASK_LIMITS.title)
 	.refine((value) => isOneLine(value) && !value.startsWith('-'), 'one line, not a flag');
 
+export const toolNameSchema = taskTitleSchema.refine(
+	(value) => value.length <= TASK_LIMITS.toolName,
+	`at most ${TASK_LIMITS.toolName} characters`,
+);
+
 export const taskBodySchema = z.string().min(1).max(TASK_LIMITS.body);
 
 export const toolIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);

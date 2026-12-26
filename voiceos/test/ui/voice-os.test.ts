@@ -1,18 +1,19 @@
 // The Voice OS tab in a real browser: the real page and gateway, a store the test drives, the chat
-// API between them (the tab never opens the page's WebSocket), and a fake generative-ui session
-// server (test/support/fake-genui.ts) that places the panes. Here: the tab, the big card, words and
+// API between them (the tab never opens the page's WebSocket), and crew's own sessions with
+// scripted AI providers (test/support/scripted-os.ts). Here: the tab, the big card, words and
 // voice, the side cards.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { COOKIE_NAME } from '../../src/gateway/auth.js';
-import { TOOL } from '../../src/shared/genui-tools.js';
+import { TOOL } from '../../src/shared/os-tools.js';
 import { Store } from '../../src/state/store.js';
 import { PAGE_TOKEN } from './page-server.js';
-import { API, FRONT, SIGNALS } from './os-seed.js';
+import { API, FRONT, listAddedTask, SIGNALS } from './os-seed.js';
 import {
 	blur,
 	bigCard,
 	h,
 	open,
+	openQuiet,
 	registerHarness,
 	sayTo,
 	sessionIdOf,
@@ -20,6 +21,7 @@ import {
 	sideCard,
 	startSeeded,
 	titleOf,
+	turnVoiceOn,
 	useFreshServer,
 	waitForTitle,
 	waitUntil,
@@ -50,7 +52,7 @@ describe('the tab', () => {
 		await context.close();
 	});
 
-	it("a fresh tab at /os opens on Sessions, never a session picked for you; reads only the chat API and the session server, and tells crew the session's id", async () => {
+	it('a fresh tab at /os opens on Sessions, never a session picked for you; reads only the chat API and its own socket', async () => {
 		// Signed in by its cookie, never through /login: that lands on Home, whose Chat half opens a
 		// WebSocket of its own.
 		const context = await h.browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -68,13 +70,9 @@ describe('the tab', () => {
 		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(1);
 		expect(await page.locator(`.os-pane[data-tool="${TOOL.session}"]`).count()).toBe(0);
 		expect(await page.locator('.os-pane').count()).toBe(1);
-		// The only socket is the session server's: never the page's own.
-		expect(sockets.every((url) => url.startsWith(h.genui.url.replace('http', 'ws')))).toBe(true);
+		// The only socket is the tab's: never the page's own.
+		expect(sockets.every((url) => url.includes('/ws/os/'))).toBe(true);
 		expect(sockets.length).toBeGreaterThan(0);
-
-		const id = await sessionIdOf(page);
-
-		expect(h.server.genuiSessions).toContain(id);
 		await context.close();
 	});
 
@@ -97,23 +95,11 @@ describe('the tab', () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
-		h.genui.closeAll(await sessionIdOf(page));
+		await h.os.closeAll(await sessionIdOf(page));
 		await waitForTitle(page, 'Sessions');
 		await waitUntil(() => page.url().endsWith('/os/sessions'));
 		expect(await page.locator(`.os-pane[data-tool="${TOOL.session}"]`).count()).toBe(0);
 		await context.close();
-	});
-
-	it('no generative-ui key → one card naming the command; Chat still opens', async () => {
-		const keyless = startSeeded(new Store(), 0, false);
-		const { context, page } = await open('/os', undefined, keyless);
-
-		await page
-			.getByText('pbpaste | crew server keys set genui', { exact: true })
-			.waitFor({ timeout: 5000 });
-		expect(await page.locator('.os-pane').count()).toBe(0);
-		await context.close();
-		keyless.stop();
 	});
 });
 
@@ -221,77 +207,22 @@ describe('the big card', () => {
 		}, `/os/session/${API}`);
 		await waitForTitle(page, API);
 		expect(
-			h.genui.received.some(
+			h.os.received.some(
 				(message) => message.type === 'run_action' && message.actionId === 'open_session',
 			),
 		).toBe(true);
 		await context.close();
 	});
 
-	it('the session id post refused once → posted again a moment later', async () => {
-		const before = h.server.genuiSessions.length;
-		const { context, page } = await open(
-			`/os/session/${FRONT}`,
-			undefined,
-			h.server,
-			async (tab) => {
-				let refused = false;
-
-				await tab.route('**/api/v1/genui/session', (route) => {
-					if (refused) {
-						return route.continue();
-					}
-
-					refused = true;
-
-					return route.fulfill({
-						status: 503,
-						contentType: 'application/json',
-						body: JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'busy' } }),
-					});
-				});
-			},
-		);
-
-		await waitForTitle(page, FRONT);
-		await waitUntil(() => h.server.genuiSessions.length > before, 8000);
-		expect(h.server.genuiSessions.length).toBe(before + 1);
-		await context.close();
-	});
-
-	it('the tab looked at again → the session id told again, so news keeps coming to an open tab', async () => {
+	it('the tab looked at again → crew is told, so news goes to the tab looked at last', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
+		const seen = () => h.os.received.filter((message) => message.type === 'seen').length;
 
 		await waitForTitle(page, FRONT);
-
-		const id = await sessionIdOf(page);
-
-		await waitUntil(() => h.server.genuiSessions.includes(id));
-
-		const before = h.server.genuiSessions.length;
+		const before = seen();
 
 		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-		await waitUntil(() => h.server.genuiSessions.length > before, 5000);
-		expect(h.server.genuiSessions.at(-1)).toBe(id);
-		await context.close();
-	});
-
-	it('a tab left open half an hour → the session id told again, well inside the two hours Voice OS keeps it', async () => {
-		const { context, page } = await open(`/os/session/${FRONT}`, undefined, h.server, (tab) =>
-			tab.clock.install(),
-		);
-
-		await waitForTitle(page, FRONT);
-
-		const id = await sessionIdOf(page);
-
-		await waitUntil(() => h.server.genuiSessions.includes(id));
-
-		const before = h.server.genuiSessions.length;
-
-		await page.clock.runFor('30:01');
-		await waitUntil(() => h.server.genuiSessions.length > before, 5000);
-		expect(h.server.genuiSessions.at(-1)).toBe(id);
+		await waitUntil(() => seen() > before);
 		await context.close();
 	});
 
@@ -306,7 +237,7 @@ describe('the big card', () => {
 
 		const box = page.getByRole('textbox', { name: /Message to/ });
 
-		const undos = () => h.genui.received.filter((message) => message.type === 'undo').length;
+		const undos = () => h.os.received.filter((message) => message.type === 'undo').length;
 		const undosBefore = undos();
 
 		await box.fill('half a thought');
@@ -326,7 +257,7 @@ describe('the big card', () => {
 		await waitForTitle(page, FRONT);
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tasks' }).click();
 		await sideCard(page, 'Tasks')
-			.getByRole('button', { name: /Checkout retry/ })
+			.getByRole('button', { name: /^Checkout retry/ })
 			.click();
 		await waitForTitle(page, 'Checkout retry');
 		await waitUntil(() => page.url().endsWith('/os/session/store-front/main%232'));
@@ -341,6 +272,95 @@ describe('the big card', () => {
 		await blur(page);
 		await page.keyboard.press('Escape');
 		await sideCard(page, 'Tools').waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
+	it('a task closes from the list it is in, asked first; a new one takes what it is about', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const posted: unknown[] = [];
+
+		page.on('request', (request) => {
+			if (request.method() === 'POST' && /\/api\/v1\/tasks/.test(request.url())) {
+				posted.push([new URL(request.url()).pathname, request.postDataJSON()]);
+			}
+		});
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tasks' }).click();
+		const tasks = sideCard(page, 'Tasks');
+
+		await tasks.getByRole('button', { name: 'Close Checkout retry' }).click();
+		const closing = sideCard(page, 'Close tasks');
+
+		await closing.getByText(/Close task #2 Checkout retry\?/).waitFor({ timeout: 5000 });
+		expect(posted).toEqual([]);
+		await closing.getByRole('button', { name: 'Keep' }).click();
+
+		await tasks.getByRole('button', { name: 'New task' }).click();
+		await tasks.getByLabel('What should it do?').fill('Coupon copy');
+		await tasks.getByLabel('What it is about').fill('Only the checkout page.');
+		await tasks.getByLabel(/main session's context/).check();
+		await tasks.getByRole('button', { name: 'Add task' }).click();
+		await waitUntil(() => posted.length > 0);
+		expect(posted).toEqual([
+			[
+				'/api/v1/tasks',
+				{
+					workstream: FRONT,
+					title: 'Coupon copy',
+					body: 'Only the checkout page.',
+					forkMain: true,
+				},
+			],
+		]);
+		// Taken is not made: the words stay until crew lists it.
+		await tasks.getByRole('button', { name: 'Adding…' }).waitFor({ timeout: 5000 });
+		expect(await tasks.getByLabel('What it is about').inputValue()).toBe('Only the checkout page.');
+		listAddedTask(h.server.store, 9, 'Coupon copy');
+		// Added: the form is gone.
+		await tasks.getByRole('button', { name: 'New task' }).waitFor({ timeout: 5000 });
+		await context.close();
+	});
+
+	it('closed from All tasks: the row meant, though its number is elsewhere too', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const closed: string[] = [];
+
+		page.on('request', (request) => {
+			if (request.url().endsWith('/close')) {
+				closed.push(decodeURIComponent(new URL(request.url()).pathname));
+			}
+		});
+		await waitForTitle(page, FRONT);
+		await page.getByRole('button', { name: 'All tasks' }).first().click();
+		await waitForTitle(page, 'All tasks');
+		await bigCard(page).getByRole('button', { name: 'Close Checkout retry' }).click();
+		const closing = sideCard(page, 'Close tasks');
+
+		await closing.getByText(/Close task #2 Checkout retry\?/).waitFor({ timeout: 5000 });
+		await closing.getByRole('button', { name: 'Close 1 task' }).click();
+		await waitUntil(() => closed.length > 0);
+		expect(closed).toEqual([`/api/v1/tasks/${FRONT}#2/close`]);
+		await context.close();
+	});
+
+	it('a crashed session says why, in its card and in Needs you, and Restart starts it again', async () => {
+		h.server.store.dispatch({
+			type: 'worker_exited',
+			ref: API,
+			error: 'claude exited with code 1',
+		});
+
+		const { context, page } = await open(`/os/session/${API}`);
+		const crash = bigCard(page).getByRole('alert');
+
+		await crash.getByText('claude exited with code 1').waitFor({ timeout: 5000 });
+		await page.getByRole('button', { name: /need you/ }).click();
+		await sideCard(page, 'Needs you')
+			.getByText('Claude stopped: claude exited with code 1')
+			.waitFor({ timeout: 5000 });
+		await crash.getByRole('button', { name: 'Restart' }).click();
+		await waitUntil(() => h.server.effects.includes('worker_start'));
+		await crash.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	});
 
@@ -369,7 +389,7 @@ describe('words and voice', () => {
 	useFreshServer();
 
 	it('requests in words take the same path as clicks: "show the dev servers", "open all tasks"', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await openQuiet(`/os/session/${SIGNALS}`);
 		const say = (text: string) => sayTo(page, text);
 
 		await waitForTitle(page, 'signals');
@@ -378,7 +398,7 @@ describe('words and voice', () => {
 
 		await say('open all tasks');
 		await waitForTitle(page, 'All tasks');
-		expect(h.genui.said).toEqual(['show the dev servers', 'open all tasks']);
+		expect(h.os.said()).toEqual(['show the dev servers', 'open all tasks']);
 		// The list keeps voice: the box's own button in its foot, and the last request above it.
 		await bigCard(page).locator('.os-voice').waitFor({ timeout: 5000 });
 		await page.getByRole('status').filter({ hasText: 'open all tasks' }).waitFor({ timeout: 5000 });
@@ -386,7 +406,7 @@ describe('words and voice', () => {
 	});
 
 	it("each turn reaches crew's log with its pick and what ran; a dictation's words never do", async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await openQuiet(`/os/session/${SIGNALS}`);
 		const posted: Record<string, unknown>[] = [];
 		const bodies: string[] = [];
 
@@ -397,8 +417,6 @@ describe('words and voice', () => {
 			}
 		});
 		await waitForTitle(page, 'signals');
-		const sessionId = await sessionIdOf(page);
-
 		await sayTo(page, 'show the dev servers');
 		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
 		// Other words end the turn before them.
@@ -417,20 +435,21 @@ describe('words and voice', () => {
 		await waitForTitle(page, 'All tasks');
 		await page.goto(page.url().replace(/\/os\/.*/, `/os/session/${SIGNALS}`));
 		await waitForTitle(page, 'signals');
-		await h.genui.speak(sessionId, 'Input, the cart totals are wrong.');
+		await turnVoiceOn(page);
+		await h.os.speak('Dictation, the cart totals are wrong.');
 		await bigCard(page).locator('.os-dictation').waitFor({ timeout: 5000 });
 		await waitUntil(() => posted.some((each) => each.outcome === 'dictate'));
 		expect(posted.find((each) => each.outcome === 'dictate')).toMatchObject({
-			heardLength: 'Input, the cart totals are wrong.'.length,
+			heardLength: 'Dictation, the cart totals are wrong.'.length,
 			dictating: true,
 		});
 		expect(bodies.join('\n')).not.toContain('cart totals');
 		await context.close();
 	});
 
-	it('the voice button turns voice off and on through the session server', async () => {
+	it('the voice button turns voice off and on', async () => {
 		// This describe's server heard the tabs before this one.
-		const before = h.genui.received.length;
+		const before = h.os.received.length;
 		const { context, page } = await open(`/os/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
@@ -442,7 +461,7 @@ describe('words and voice', () => {
 		await bigCard(page).locator('.os-voice[data-voice="off"]').waitFor({ timeout: 5000 });
 		await voice.click();
 		await bigCard(page).locator('.os-voice[data-voice="on"]').waitFor({ timeout: 5000 });
-		expect(h.genui.received.slice(before).filter((message) => message.type === 'voice')).toEqual([
+		expect(h.os.received.slice(before).filter((message) => message.type === 'voice')).toEqual([
 			{ type: 'voice', on: true },
 			{ type: 'voice', on: false },
 			{ type: 'voice', on: true },
@@ -451,19 +470,20 @@ describe('words and voice', () => {
 	});
 
 	it('news from Voice OS shows as a toast; its Open brings the session it names up', async () => {
-		const { context, page } = await open(`/os/session/${SIGNALS}`);
+		const { context, page } = await openQuiet(`/os/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
-		h.genui.announce(await sessionIdOf(page), {
+		h.os.announce({
 			id: 'turn:1',
 			text: 'store-front finished.',
+			priority: 'urgent',
 			open: { tool: 'session', args: { ref: FRONT } },
 		});
 		const toast = page.locator('.os-toast', { hasText: 'store-front finished.' });
 
 		await toast.waitFor({ timeout: 5000 });
 		await toast.getByRole('button', { name: 'Open' }).click();
-		await waitUntil(() => h.genui.received.some((message) => message.type === 'open_announced'));
+		await waitUntil(() => h.os.received.some((message) => message.type === 'open_announced'));
 		await waitForTitle(page, FRONT);
 		await context.close();
 	});
@@ -472,7 +492,7 @@ describe('words and voice', () => {
 		const { context, page } = await open('/os/tasks', { width: 1728, height: 700 });
 
 		await waitForTitle(page, 'All tasks');
-		h.genui.sayTurn(await sessionIdOf(page), 'is checkout retry done', 'Checkout retry is done.');
+		h.os.sayTurn(await sessionIdOf(page), 'is checkout retry done', 'Checkout retry is done.');
 		const caption = bigCard(page).locator('.os-turn');
 
 		await caption.waitFor({ timeout: 5000 });
@@ -492,7 +512,7 @@ describe('words and voice', () => {
 
 		await page.goto(h.server.url(`/os/session/${FRONT}`));
 		await waitForTitle(page, FRONT);
-		h.genui.sayTurn(await sessionIdOf(page), 'is checkout retry done', 'Checkout retry is done.');
+		h.os.sayTurn(await sessionIdOf(page), 'is checkout retry done', 'Checkout retry is done.');
 		await caption.waitFor({ timeout: 5000 });
 		const stream = bigCard(page).locator('.os-stream');
 		const [streamBox, sessionCaption] = await Promise.all([
@@ -564,7 +584,7 @@ describe('side cards', () => {
 		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
 		const run = sideCard(page, 'Tools')
 			.locator('.os-item', { hasText: 'Seed demo data' })
-			.getByRole('button', { name: 'Run' });
+			.getByRole('button', { name: 'Run as a task' });
 
 		await run.waitFor({ timeout: 5000 });
 		const before = tasksStarted();
@@ -583,7 +603,7 @@ describe('side cards', () => {
 		await page.waitForFunction(
 			() =>
 				[...document.querySelectorAll<HTMLButtonElement>('.os-side button')].some(
-					(button) => button.textContent === 'Run' && !button.disabled,
+					(button) => button.textContent === 'Run as a task' && !button.disabled,
 				),
 			undefined,
 			{ timeout: 5500 },
@@ -598,6 +618,95 @@ describe('side cards', () => {
 		await context.close();
 	});
 
+	it("a tool: saved, run in the main session, deleted after a yes; a refused name keeps the form's words", async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const requests: string[] = [];
+
+		page.on('request', (request) => {
+			const { pathname } = new URL(request.url());
+
+			if (pathname.startsWith('/api/v1/tools') && request.method() !== 'GET') {
+				requests.push(`${request.method()} ${pathname} ${request.postData() ?? ''}`.trim());
+			}
+		});
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
+		const tools = sideCard(page, 'Tools');
+		const seed = tools.locator('.os-item', { hasText: 'Seed demo data' });
+		const confirm = page.getByRole('alertdialog', { name: 'Confirm' });
+
+		await tools.getByRole('button', { name: 'Add a tool' }).click();
+		await tools.getByLabel('Name').fill('seed demo data');
+		await tools.getByLabel('What it says to Claude').fill('Run the review.');
+		await tools.getByRole('button', { name: 'Save tool' }).click();
+		await page.locator('.os-toast', { hasText: 'already called' }).waitFor({ timeout: 5000 });
+		expect(await tools.getByLabel('What it says to Claude').inputValue()).toBe('Run the review.');
+
+		await tools.getByLabel('Name').fill('Review');
+		await tools.getByRole('button', { name: 'Save tool' }).click();
+		await waitUntil(() => requests.some((each) => each.includes('"name":"Review"')));
+		h.server.store.dispatch({
+			type: 'tools',
+			tools: [
+				...h.server.store.state.tools,
+				{ id: 'review', name: 'Review', prompt: 'Run the review.' },
+			],
+		});
+		await tools.getByRole('button', { name: 'Add a tool' }).waitFor({ timeout: 5000 });
+
+		await seed.getByRole('button', { name: 'Run in the main session' }).click();
+		await confirm.getByText("Send Seed demo data to store-front/main's main session?").waitFor();
+		await confirm.getByRole('button', { name: 'Yes' }).click();
+		await waitUntil(() => requests.some((each) => each.includes('"where":"main"')));
+
+		await seed.getByRole('button', { name: 'Delete' }).click();
+		await confirm.getByText(/Delete Seed demo data\?/).waitFor({ timeout: 5000 });
+		await confirm.getByRole('button', { name: 'Yes' }).click();
+		await waitUntil(() => requests.some((each) => each.startsWith('DELETE ')));
+		await context.close();
+	});
+
+	it("a task's details: what it is about and its facts; a closed one is found and reopened", async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tasks' }).click();
+		await sideCard(page, 'Tasks').getByRole('button', { name: 'Show closed' }).click();
+		const closed = sideCard(page, 'Closed tasks');
+
+		await closed.getByRole('button', { name: /^Old cart banner/ }).click();
+		const details = sideCard(page, 'Task details');
+
+		await details.getByText('Take the banner off the cart page.').waitFor({ timeout: 5000 });
+		await details.getByText('2 runs').waitFor({ timeout: 5000 });
+		const before = h.server.effects.filter((effect) => effect === 'crew_task').length;
+
+		await details.getByRole('button', { name: 'Reopen' }).click();
+		await waitUntil(
+			() => h.server.effects.filter((effect) => effect === 'crew_task').length > before,
+		);
+		await page.locator('.os-toast', { hasText: 'Reopened Old cart banner' }).waitFor();
+		await context.close();
+	});
+
+	it("this Mac's usage in the bar; a machine notice stays until its ✕", async () => {
+		h.server.store.dispatch({
+			type: 'limits',
+			limits: { fiveHour: 12, sevenDay: 40, resetsAt: null },
+		});
+		h.server.store.dispatch({ type: 'machine_notice', text: 'Stopped 2 sessions on studio-mini.' });
+
+		const { context, page } = await open(`/os/session/${FRONT}`);
+		const notice = page.getByRole('alert').filter({ hasText: 'Stopped 2 sessions' });
+
+		await page.getByText('week 40% · 5h 12%').waitFor({ timeout: 5000 });
+		await notice.waitFor({ timeout: 5000 });
+		await notice.getByRole('button', { name: 'Dismiss' }).click();
+		await notice.waitFor({ state: 'detached', timeout: 5000 });
+		expect(h.server.store.state.machineNotice).toBeNull();
+		await context.close();
+	});
+
 	it('a tool runs as a task; Needs you opens beside, its button closes it, and a row opens its session', async () => {
 		const { context, page } = await open(`/os/session/${FRONT}`);
 
@@ -608,13 +717,20 @@ describe('side cards', () => {
 		await tools.getByText('Seed demo data').waitFor({ timeout: 5000 });
 		await tools
 			.locator('.os-item', { hasText: 'Seed demo data' })
-			.getByRole('button', { name: 'Run' })
+			.getByRole('button', { name: 'Run as a task' })
 			.click();
 		await page
 			.getByRole('alertdialog', { name: 'Confirm' })
 			.getByRole('button', { name: 'Yes' })
 			.click();
 		await waitUntil(() => h.server.effects.includes('crew_task'));
+		// The run loads the cards again; a click on what they showed before is refused.
+		await page.locator('.os-toast', { hasText: 'started as a task' }).waitFor({ timeout: 5000 });
+		await page.waitForFunction(() =>
+			[...document.querySelectorAll<HTMLButtonElement>('.os-side button')].some(
+				(button) => button.textContent === 'Run as a task' && !button.disabled,
+			),
+		);
 
 		const needsButton = page.getByRole('button', { name: /need you/ });
 
@@ -627,6 +743,93 @@ describe('side cards', () => {
 			.getByRole('button', { name: /Approve the plan/ })
 			.click();
 		await waitForTitle(page, API);
+		await context.close();
+	});
+
+	it('an image opens over the page, never in a tab; Esc closes it alone, a click beside it closes it, a click on it shows it full size', async () => {
+		const name = `${'e'.repeat(32)}.svg`;
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await context.route(`**/media?name=${name}`, (route) =>
+			route.fulfill({
+				contentType: 'image/svg+xml',
+				body: '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600"><rect width="2400" height="1600" fill="teal"/></svg>',
+			}),
+		);
+		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Tools' }).click();
+		await sideCard(page, 'Tools').waitFor({ timeout: 5000 });
+		h.server.store.dispatch({ type: 'image', ref: FRONT, name, alt: 'login page' });
+		const link = bigCard(page).locator('.shown-image');
+		const dialog = page.getByRole('dialog', { name: 'login page' });
+		const picture = dialog.getByRole('img');
+
+		await link.click();
+		await picture.waitFor({ timeout: 5000 });
+		expect(context.pages()).toHaveLength(1);
+		const fitted = await picture.boundingBox();
+
+		expect(fitted && fitted.width > 1000 && fitted.width < 1440 && fitted.height < 900).toBe(true);
+		await dialog.getByRole('button', { name: 'Show at full size' }).click();
+		expect((await picture.boundingBox())?.width).toBe(2400);
+
+		await page.keyboard.press('Escape');
+		await dialog.waitFor({ state: 'detached', timeout: 5000 });
+		// The card beside is still there: Esc was the picture's.
+		expect(await sideCard(page, 'Tools').count()).toBe(1);
+
+		await link.click();
+		await picture.waitFor({ timeout: 5000 });
+		await page.mouse.click(6, 450);
+		await dialog.waitFor({ state: 'detached', timeout: 5000 });
+		await context.close();
+	});
+
+	it('the agents button lists every running sub-agent; one opens its steps, back returns, then its session', async () => {
+		const { context, page } = await open(`/os/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		await page.getByRole('button', { name: 'Agents', exact: true }).click();
+		const card = sideCard(page, 'Running agents');
+
+		await card.getByText('No sub-agents are running right now.').waitFor({ timeout: 5000 });
+		h.server.store.dispatch({
+			type: 'subagent_started',
+			ref: SIGNALS,
+			taskId: 'sa-9',
+			agentType: 'Explore',
+			description: 'find late events',
+			isBackground: false,
+			toolUseId: 'tu-9',
+		});
+		h.server.store.dispatch({
+			type: 'subagent_item',
+			ref: SIGNALS,
+			taskId: 'sa-9',
+			item: { kind: 'tool', name: 'Grep', summary: 'Grep midnight · 2 files' },
+		});
+		h.server.store.dispatch({
+			type: 'subagent_step',
+			ref: SIGNALS,
+			taskId: 'sa-9',
+			step: 'Grep midnight · 2 files',
+		});
+		const button = page.getByRole('button', { name: '1 agent running' });
+
+		await button.waitFor({ timeout: 5000 });
+		await card.getByText('Grep midnight · 2 files').waitFor({ timeout: 5000 });
+		await card.getByRole('button', { name: /find late events/ }).click();
+		const transcript = sideCard(page, 'Transcript');
+
+		await transcript.getByText('Grep midnight').waitFor({ timeout: 5000 });
+		await transcript.getByRole('button', { name: '← Running agents' }).click();
+		await card.getByRole('button', { name: /find late events/ }).click();
+		await transcript.getByRole('button', { name: 'Open its session' }).click();
+		await waitForTitle(page, 'signals');
+		await button.click();
+		await card.waitFor({ timeout: 5000 });
+		await button.click();
+		await card.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	});
 

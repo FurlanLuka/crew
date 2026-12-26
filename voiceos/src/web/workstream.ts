@@ -36,7 +36,7 @@ export const TASK_DOT: Record<TaskStatus, string> = {
 };
 
 // A task handed over is the main session's work now: neutral, never "needs you", whatever its status.
-export const taskDotOf = (task: TaskInfo): string =>
+export const taskDotOf = (task: Pick<TaskInfo, 'status' | 'closed' | 'handed'>): string =>
 	task.closed ? 'ring' : task.handed ? 'handed' : TASK_DOT[task.status];
 
 export const isTaskNeedingYou = (task: TaskInfo): boolean =>
@@ -67,7 +67,7 @@ const ageSince = (iso: string | undefined, now: number): string | null => {
 };
 
 // Which limit stopped a task, if one did: the only time a budget or a round count is shown.
-export const describeLimitHit = (task: TaskInfo): string | null => {
+export const describeLimitHit = (task: Pick<TaskInfo, 'budget' | 'rounds'>): string | null => {
 	const { limit, spent } = task.budget;
 
 	if (limit && spent >= limit) {
@@ -133,9 +133,24 @@ export interface StatusBlock {
 	body: string | null;
 }
 
+// What a task says about itself: crew's record here, the chat API's task in Voice OS.
+export type TaskStory = Pick<
+	TaskInfo,
+	| 'status'
+	| 'summary'
+	| 'facts'
+	| 'body'
+	| 'budget'
+	| 'rounds'
+	| 'from'
+	| 'updated'
+	| 'closed'
+	| 'handed'
+> & { run?: { started: string } };
+
 // The one block every task opens with: its status, one sentence, label/value lines. The runs it had
 // and a limit it hit are lines like any other; a budget nobody hit is never shown.
-export const describeStatusBlock = (task: TaskInfo, now: number): StatusBlock => {
+export const describeStatusBlock = (task: TaskStory, now: number): StatusBlock => {
 	const updated = ageSince(task.updated, now);
 	const limit = describeLimitHit(task);
 	const runs = task.rounds.count;

@@ -10,6 +10,7 @@ import {
 	acceptedSchema,
 	apiErrorSchema,
 	apiEventSchema,
+	startedSessionSchema,
 } from '../../api/schema.js';
 import {
 	type Entry,
@@ -31,7 +32,8 @@ import {
 } from './connection.js';
 
 export type ActResult =
-	| { ok: true; isQueued: boolean }
+	// ref: the session a request made.
+	| { ok: true; isQueued: boolean; ref?: string }
 	| { ok: false; status: number; code: string; message: string };
 
 export type HttpMethod = 'GET' | 'POST' | 'DELETE';
@@ -396,9 +398,15 @@ export const createOsClient = ({
 					return await toFailure(response);
 				}
 
-				const accepted = acceptedSchema.safeParse(await readJson(response));
+				const reply = await readJson(response);
+				const accepted = acceptedSchema.safeParse(reply);
+				const started = startedSessionSchema.safeParse(reply);
 
-				return { ok: true, isQueued: accepted.success && accepted.data.queued === true };
+				return {
+					ok: true,
+					isQueued: accepted.success && accepted.data.queued === true,
+					...(started.success ? { ref: started.data.ref } : {}),
+				};
 			} catch {
 				return {
 					ok: false,

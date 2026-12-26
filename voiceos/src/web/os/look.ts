@@ -43,6 +43,15 @@ export interface SessionLook {
 	state: string;
 }
 
+// Why its Claude stopped by itself, while it should be running; null when it did not. An inactive session
+// is stopped on purpose.
+export const crashOf = (
+	session: Pick<ApiSessionSummary, 'kind' | 'isActive' | 'status' | 'error'>,
+): string | null =>
+	session.status === 'stopped' && (session.isActive || session.kind === 'task')
+		? session.error
+		: null;
+
 interface LookParams {
 	session: ApiSessionSummary;
 	denials: number;
@@ -61,6 +70,10 @@ export const lookOfSession = ({ session, denials, asks, isOffline }: LookParams)
 
 	if (denials > 0) {
 		return { tone: 'needs', state: 'Needs you · blocked call' };
+	}
+
+	if (!isOffline && crashOf(session) !== null) {
+		return { tone: 'needs', state: 'Claude stopped' };
 	}
 
 	if (session.status === 'blocked' || session.needsUser) {
@@ -105,12 +118,12 @@ export const toneOfTask = (task: ApiTask): Tone => {
 };
 
 export const stateOfTask = (task: ApiTask): string => {
-	if (task.isHanded) {
-		return 'Handed over';
-	}
-
 	if (task.isClosed) {
 		return 'Closed';
+	}
+
+	if (task.isHanded) {
+		return 'Handed over';
 	}
 
 	return task.isRunning && task.status !== 'needs_you'
@@ -150,8 +163,9 @@ export const describeSessionSub = (session: ApiSessionSummary, machines: ApiMach
 const titleOfTask = (tasks: ApiTask[], ref: string): string | null =>
 	tasks.find((task) => task.ref === ref)?.title ?? null;
 
+// Settings parks nothing: its title is its own.
 export const screenTitle = (
-	screen: Screen,
+	screen: Exclude<Screen, { kind: 'settings' }>,
 	sessions: ApiSessionSummary[],
 	tasks: ApiTask[],
 ): string => {
@@ -238,8 +252,21 @@ export const isWorking = (session: Pick<ApiSessionSummary, 'status'>): boolean =
 export const canStartTask = (task: ApiTask): boolean =>
 	!task.isClosed && task.status === 'not_started' && !task.isRunning;
 
+// One reopened has its conversation: it waits for words rather than starting over.
+export const hasTaskRun = (task: ApiTask): boolean => task.rounds.count > 0;
+
+export const startLabelOf = (task: ApiTask): string => (hasTaskRun(task) ? 'Continue' : 'Start');
+
+// One that has done something, and is not the main session's already.
+export const canHandTask = (task: ApiTask): boolean =>
+	!task.isClosed && !task.isHanded && (hasTaskRun(task) || task.status !== 'not_started');
+
+// One the developer keeps in the active set: a workstream's or a plain one, never a task or setup.
+export const isManaged = (session: Pick<ApiSessionSummary, 'kind'>): boolean =>
+	session.kind === 'main' || session.kind === 'chat';
+
 export const canActivate = (session: Pick<ApiSessionSummary, 'isActive' | 'kind'>): boolean =>
-	!session.isActive && (session.kind === 'main' || session.kind === 'chat');
+	!session.isActive && isManaged(session);
 
 export const areServersRunning = (servers: { servers: ApiDevServer[] }): boolean =>
 	servers.servers.length > 0;

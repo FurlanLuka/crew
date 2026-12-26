@@ -13,6 +13,7 @@ import {
 	sessionListSchema,
 	sessionRunsSchema,
 	sessionSchema,
+	statusSchema,
 	taskListSchema,
 	toolListSchema,
 	workstreamListSchema,
@@ -28,6 +29,7 @@ export type ResourceKey =
 	| { kind: 'groups' }
 	| { kind: 'tools' }
 	| { kind: 'tasks' }
+	| { kind: 'status' }
 	// limit: a page smaller than the API's default (a rail entry's few last items).
 	| { kind: 'session'; ref: string; limit?: number }
 	| { kind: 'runs'; ref: string }
@@ -45,6 +47,7 @@ const SCHEMAS = {
 	groups: groupListSchema,
 	tools: toolListSchema,
 	tasks: taskListSchema,
+	status: statusSchema,
 	session: sessionSchema,
 	runs: sessionRunsSchema,
 	servers: devServersSchema,
@@ -131,6 +134,8 @@ const isTouchedBy = (event: ApiEvent, key: ResourceKey): boolean => {
 			return key.kind === 'machines' || key.kind === 'sessions' || key.kind === 'workstreams';
 		case 'groups_changed':
 			return key.kind === 'groups';
+		case 'status_changed':
+			return key.kind === 'status';
 	}
 };
 

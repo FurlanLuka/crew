@@ -1,16 +1,16 @@
 // One pane: its tool's card, with what it needs to act on itself, and a reload that failed said above
 // what it last showed. A click right after the card reported fresh data waits until that report has
-// reached the session server: gen-ui sends reports a beat later than clicks, and a click that
+// reached the server: the session client sends reports a beat later than clicks, and a click that
 // arrives first is refused there as out of date (or lands on what the card showed a moment before).
-import type { ToolViewProps } from '@furlanluka/gen-ui-react/define-tool';
-import { usePane as useToolPane } from '@furlanluka/gen-ui-react/use-pane';
-import { useSessionClient } from '@furlanluka/gen-ui-react/use-workspace';
-import type { Args, ViewPane } from '@furlanluka/gen-ui-workspace/protocol';
+import type { ToolViewProps } from './workspace/define-tool.js';
+import { usePane as useToolPane } from './workspace/use-pane.js';
+import { useSessionClient } from './workspace/use-workspace.js';
+import type { Args, ViewPane } from '../../shared/os-protocol.js';
 import { useCallback, useEffect, useRef } from 'react';
 import { LoadingCard } from './LoadingCard.js';
 import { type PaneActions, PaneContext } from './os-context.js';
 
-// gen-ui gathers reports for 200 ms before sending them; the rest is the way there.
+// The session client gathers reports for 200 ms before sending them; the rest is the way there.
 export const REPORT_SETTLE_MS = 350;
 
 // How long a click waits after the last report, pure: nothing once it has settled, nor before the
@@ -20,7 +20,7 @@ export const holdFor = (lastReportAt: number | null, now: number): number =>
 
 type Props = ToolViewProps<unknown, Record<string, unknown>>;
 
-// run and report that keep their identity, as gen-ui's own do, with the hold between them.
+// run and report that keep their identity, as the workspace's own do, with the hold between them.
 const useHeldActions = (props: Props | null) => {
 	const latest = useRef(props);
 	const lastReportAt = useRef<number | null>(null);
@@ -81,7 +81,7 @@ interface PaneViewProps {
 }
 
 export const PaneView = ({ pane, isMain, side }: PaneViewProps) => {
-	const genui = useSessionClient();
+	const workspace = useSessionClient();
 	const content = useToolPane(pane);
 	const held = useHeldActions(content.status === 'ready' ? content.props : null);
 
@@ -100,11 +100,12 @@ export const PaneView = ({ pane, isMain, side }: PaneViewProps) => {
 		title: pane.title,
 		subtitle: pane.subtitle,
 		run: held.run,
-		close: () => genui.close(pane.id),
+		close: () => workspace.close(pane.id),
 		side: side?.tool ?? null,
+		sideArgs: side?.args ?? {},
 		closeSide: () => {
 			if (side) {
-				genui.close(side.id);
+				workspace.close(side.id);
 			}
 		},
 	};

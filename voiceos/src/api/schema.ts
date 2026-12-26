@@ -1,4 +1,4 @@
-// The chat API's wire shapes (/api/v1): what a front end other than the page (generative-ui) loads
+// The chat API's wire shapes (/api/v1): what a front end other than the page (the Voice OS tab) loads
 // piece by piece, what it sends, and the change events it hears. Domain data only, never screen
 // state: which session is on screen is the client's own. Browser-safe (zod only), so the client
 // imports these same schemas.
@@ -6,13 +6,21 @@ import { z } from 'zod';
 import {
 	MAX_ANSWER_CHARS,
 	MAX_PLAN_MESSAGE_CHARS,
+	isOneLine,
 	refSchema,
 	sessionNameSchema,
 	taskBodySchema,
 	taskTitleSchema,
 	textSchema,
+	toolNameSchema,
 } from '../shared/fields.js';
-import { GROUP_COLORS, MODEL_ID_PATTERN, SESSION_MODES } from '../shared/protocol.js';
+import { MAX_GROUP_NAME_LENGTH } from '../shared/groups.js';
+import {
+	GROUP_COLORS,
+	MAX_TEXT_CHARS,
+	MODEL_ID_PATTERN,
+	SESSION_MODES,
+} from '../shared/protocol.js';
 import { TASK_STATUSES } from '../shared/tasks.js';
 
 export const API_PREFIX = '/api/v1';
@@ -38,6 +46,8 @@ export const API_ERROR_CODES = [
 	'ATTACHMENT_NOT_FOUND',
 	'TASK_NOT_FOUND',
 	'TASK_CLOSED',
+	// A reopen of a task that is not closed.
+	'TASK_OPEN',
 	'TOOL_NOT_FOUND',
 	'SERVER_NOT_FOUND',
 	'NAME_TAKEN',
@@ -47,10 +57,14 @@ export const API_ERROR_CODES = [
 	'NOT_RUNNING',
 	// A mode for a session whose mode never changes (a setup session stays in Auto).
 	'MODE_FIXED',
+	'GROUP_NOT_FOUND',
+	// A notice to dismiss that is not the one shown any more.
+	'NOTICE_CHANGED',
+	// Only an active session goes in a group.
+	'NOT_ACTIVE',
 	'CREW_FAILED',
 	'UNAVAILABLE',
-	// The Voice OS tab's generative-ui browser key is not set (crew server keys set genui).
-	'GENUI_OFF',
+	'RATE_LIMITED',
 	'INTERNAL',
 ] as const;
 
@@ -70,24 +84,24 @@ export type Accepted = z.infer<typeof acceptedSchema>;
 
 // --- Reads ---
 
-// The Voice OS tab's generative-ui session server: where it is and the browser key it takes.
+// What the Voice OS tab can do here: the voice keys not set, by name, never a key itself
+// (shared/voice-keys.ts says what each allows).
 // canSimulate: the page may send words without a microphone (VOICEOS_DEBUG_SPEECH=1: tests, demos).
-export const genuiConfigSchema = z.object({
-	url: z.string(),
-	token: z.string(),
+export const osConfigSchema = z.object({
+	missing: z.array(z.enum(['soniox', 'jev', 'anthropic'])),
 	canSimulate: z.literal(true).optional(),
+	// Signed in with a phone's own key: it cannot make codes or remove phones.
+	isPhone: z.boolean(),
+	// The build answering: a page opened on another one is out of date.
+	version: z.string(),
 });
 
-export type ApiGenuiConfig = z.infer<typeof genuiConfigSchema>;
+export type ApiOsConfig = z.infer<typeof osConfigSchema>;
 
-// The tab's session id, which Voice OS posts news for. The session server's ids are url-safe.
-export const genuiSessionBodySchema = z.object({
-	sessionId: z
-		.string()
-		.min(1)
-		.max(200)
-		.regex(/^[\w-]+$/, 'not a session id'),
-});
+// A new session of the tab; its socket is /ws/os/<sessionId>.
+export const osSessionSchema = z.object({ sessionId: z.string() });
+
+export type ApiOsSession = z.infer<typeof osSessionSchema>;
 
 // One voice turn of the tab, for crew's log (src/web/os/turn-log.ts). A turn that touched a dictation
 // carries only the length of its words: they are the developer's message.
@@ -136,6 +150,15 @@ export const machineSchema = z.object({
 
 export type ApiMachine = z.infer<typeof machineSchema>;
 
+export const subagentSchema = z.object({
+	taskId: z.string(),
+	agentType: z.string().nullable(),
+	description: z.string(),
+	startedAt: z.number(),
+	step: z.string().nullable(),
+	isBackground: z.boolean(),
+});
+
 export const sessionSummarySchema = z.object({
 	ref: z.string(),
 	// null: this Mac.
@@ -155,10 +178,14 @@ export const sessionSummarySchema = z.object({
 	afterPlan: z.enum(SESSION_MODES),
 	context: contextSchema.nullable(),
 	costUsd: z.number(),
+	// The folder its Claude runs in.
+	cwd: z.string(),
 	error: z.string().nullable(),
 	needsUser: z.object({ text: z.string(), at: z.number() }).nullable(),
 	askCount: z.number(),
 	queuedCount: z.number(),
+	// The sub-agents running now.
+	subagents: z.array(subagentSchema),
 });
 
 export type ApiSessionSummary = z.infer<typeof sessionSummarySchema>;
@@ -242,7 +269,13 @@ export const streamItemSchema = z.discriminatedUnion('kind', [
 		attachments: z.array(attachmentSchema).optional(),
 		from: z.string().optional(),
 	}),
-	z.object({ ...itemBase, kind: z.literal('text'), text: z.string() }),
+	// spoken: the line the session wrote to be said aloud, when the message opened with one.
+	z.object({
+		...itemBase,
+		kind: z.literal('text'),
+		text: z.string(),
+		spoken: z.string().optional(),
+	}),
 	z.object({
 		...itemBase,
 		kind: z.literal('tool'),
@@ -284,15 +317,6 @@ export const streamItemSchema = z.discriminatedUnion('kind', [
 
 export type ApiStreamItem = z.infer<typeof streamItemSchema>;
 
-export const subagentSchema = z.object({
-	taskId: z.string(),
-	agentType: z.string().nullable(),
-	description: z.string(),
-	startedAt: z.number(),
-	step: z.string().nullable(),
-	isBackground: z.boolean(),
-});
-
 const budgetSchema = z.object({
 	limit: z.number().optional(),
 	spent: z.number(),
@@ -327,12 +351,10 @@ export type ApiTask = z.infer<typeof taskSchema>;
 // What one session is: its summary, then everything a session pane shows. The stream comes as one
 // page: newest last, older ones by `?before=<itemId>`.
 export const sessionSchema = sessionSummarySchema.extend({
-	cwd: z.string(),
 	asks: z.array(askSchema),
 	denials: z.array(denialSchema),
 	queue: z.array(queuedSchema),
 	attachments: z.array(attachmentSchema),
-	subagents: z.array(subagentSchema),
 	compactingSince: z.number().nullable(),
 	// The reply still arriving, as the page shows it; empty between replies.
 	draft: z.string(),
@@ -345,6 +367,9 @@ export const sessionSchema = sessionSummarySchema.extend({
 			description: z.string(),
 			resolved: z.string().optional(),
 		}),
+	),
+	commands: z.array(
+		z.object({ name: z.string(), description: z.string(), argumentHint: z.string() }),
 	),
 	tasks: z.array(taskSchema),
 	stream: z.object({
@@ -448,12 +473,14 @@ export const toolSchema = z.object({
 
 export type ApiTool = z.infer<typeof toolSchema>;
 
-// A group as Chat's top bar keeps it: its members are active sessions, in the developer's order.
+// A group as Chat's top bar keeps it: its members are active sessions, in the developer's order. size
+// counts the ones on a machine out of reach too, which members leaves out.
 export const groupSchema = z.object({
 	id: z.string(),
 	name: z.string(),
 	color: z.enum(GROUP_COLORS),
 	members: z.array(z.string()),
+	size: z.number().int().positive(),
 });
 
 export type ApiGroup = z.infer<typeof groupSchema>;
@@ -474,6 +501,19 @@ export const devLogsSchema = z.object({
 });
 
 export type ApiDevLogs = z.infer<typeof devLogsSchema>;
+
+// What concerns every session: this Mac's Claude usage in percent (null: not read yet), and what the
+// last change to the machines could not do, until dismissed.
+export const statusSchema = z.object({
+	usage: z.object({
+		fiveHour: z.number().nullable(),
+		sevenDay: z.number().nullable(),
+		resetsAt: z.number().nullable(),
+	}),
+	notice: z.string().nullable(),
+});
+
+export type ApiStatus = z.infer<typeof statusSchema>;
 
 // GET /sessions, /workstreams, /tasks, /tools, /asks, /denials, /machines: each wraps its list in one key.
 export const sessionListSchema = z.object({ sessions: z.array(sessionSummarySchema) });
@@ -517,6 +557,36 @@ export const modelBodySchema = z.object({ model: z.string().regex(MODEL_ID_PATTE
 export const modeBodySchema = z.object({ mode: z.enum(SESSION_MODES) });
 // An empty name clears it.
 export const nameBodySchema = z.object({ name: sessionNameSchema });
+export const reloadBodySchema = z.object({
+	kind: z.enum(['plugins', 'skills']),
+	force: z.literal(true).optional(),
+});
+// machine: local, or a machine's id. dir: a folder there; without one, its home folder.
+export const startSessionBodySchema = z.object({
+	machine: z.string().min(1).max(64),
+	dir: z.string().trim().min(1).max(1000).refine(isOneLine, 'one line').optional(),
+	name: sessionNameSchema.optional(),
+});
+export const startedSessionSchema = z.object({ ref: z.string() });
+export type ApiStartedSession = z.infer<typeof startedSessionSchema>;
+
+const groupNameSchema = z.string().max(MAX_GROUP_NAME_LENGTH).refine(isOneLine, 'one line');
+
+export const groupCreateBodySchema = z.object({
+	name: groupNameSchema,
+	color: z.enum(GROUP_COLORS).optional(),
+	refs: z.tuple([refSchema, refSchema]),
+});
+export const groupUpdateBodySchema = z
+	.object({ name: groupNameSchema.optional(), color: z.enum(GROUP_COLORS).optional() })
+	.refine((body) => body.name !== undefined || body.color !== undefined, 'a name or a color');
+export const groupMemberBodySchema = z.object({ ref: refSchema });
+
+// ref: the session the note is about, when one is on screen.
+export const debugNoteBodySchema = z.object({
+	text: z.string().trim().min(1).max(MAX_TEXT_CHARS),
+	ref: refSchema.optional(),
+});
 
 // The answer names the kind it answers, so one meant for a plan never lands on a permission.
 export const answerBodySchema = z.discriminatedUnion('kind', [
@@ -559,7 +629,18 @@ export const taskCreateBodySchema = z.object({
 	forkMain: z.literal(true).optional(),
 });
 
-export const toolRunBodySchema = z.object({ workstream: refSchema });
+// where: a new task unless it says the main session.
+export const toolRunBodySchema = z.object({
+	workstream: refSchema,
+	where: z.enum(['main', 'task']).default('task'),
+});
+
+// A tool added, or one's name and prompt replaced.
+export const toolBodySchema = z.object({ name: toolNameSchema, prompt: taskBodySchema });
+
+export type ToolBody = z.infer<typeof toolBodySchema>;
+
+export const noticeDismissBodySchema = z.object({ notice: z.string().min(1).max(MAX_TEXT_CHARS) });
 
 // --- Events (GET /events, text/event-stream) ---
 
@@ -582,6 +663,8 @@ export const apiEventSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('machine_changed'), id: z.string() }),
 	// A group made, renamed, recoloured or gone, a member in or out, or the active order moved.
 	z.object({ type: z.literal('groups_changed') }),
+	// The usage or the notice (GET /status).
+	z.object({ type: z.literal('status_changed') }),
 ]);
 
 export type ApiEvent = z.infer<typeof apiEventSchema>;

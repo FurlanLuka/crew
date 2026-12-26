@@ -1485,7 +1485,7 @@ describe('first run', () => {
 		await flow.getByRole('heading', { name: 'Make a workstream' }).waitFor({ timeout: 5000 });
 
 		if (name) {
-			await flow.getByRole('textbox', { name: 'Project' }).fill(name);
+			await flow.getByRole('textbox', { name: 'Project', exact: true }).fill(name);
 		}
 	};
 

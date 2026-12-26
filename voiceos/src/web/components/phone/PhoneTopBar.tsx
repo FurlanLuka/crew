@@ -1,9 +1,11 @@
-// The phone's top bar. Home: New and the gear, over Home's large title. A session: back, its name with its state
+// The phone's top bar. Home: the other two tabs (an installed app has no address bar to reach them by), New
+// and the gear, over Home's large title. A session: back, its name with its state
 // dot and where it runs, and ⋯ for everything the desktop keeps beside the stream. Any other screen
 // (Settings, a machine's page): back and its title.
 import { readMachineTitle, readSessionLabel } from '../../../shared/machines.js';
 import type { Session, State } from '../../../shared/protocol.js';
 import { describeSessionBadge, describeSessionMeta } from '../../derive.js';
+import type { Half } from '../../home/prefs.js';
 import type { Dispatch } from '../../types.js';
 import { useNow } from '../../use-now.js';
 import { describeTaskMeta, readTask, taskDotOf } from '../../workstream.js';
@@ -17,6 +19,7 @@ interface PhoneTopBarProps {
 	onBack: () => void;
 	onNewSession: () => void;
 	onMore: () => void;
+	onPick: (half: Half) => void;
 }
 
 const BackButton = ({ onBack }: { onBack: () => void }) => (
@@ -67,6 +70,7 @@ export const PhoneTopBar = ({
 	onBack,
 	onNewSession,
 	onMore,
+	onPick,
 }: PhoneTopBarProps) => {
 	const { view } = state;
 	const session = view.kind === 'session' ? state.sessions[view.ref] : undefined;
@@ -88,6 +92,12 @@ export const PhoneTopBar = ({
 			<header className="mtop home">
 				<span />
 				<span className="acts">
+					<button type="button" className="tab-go" onClick={() => onPick('setup')}>
+						Set up
+					</button>
+					<button type="button" className="tab-go" onClick={() => onPick('os')}>
+						Voice OS
+					</button>
 					<NewMenu state={state} dispatch={dispatch} onNewSession={onNewSession} />
 					<button
 						type="button"

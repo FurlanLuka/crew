@@ -35,6 +35,19 @@ describe('lookOfSession', () => {
 		});
 	});
 
+	it('its Claude stopped by itself → said, over a stale wait; an ask still comes first', () => {
+		const crashed = summary('a/main', { status: 'stopped', error: 'exit 1' });
+
+		expect(look({ ...crashed, needsUser: { text: 'Which cart?', at: 1 } })).toEqual({
+			tone: 'needs',
+			state: 'Claude stopped',
+		});
+		expect(look(crashed, { asks: [{ ...permission, ref: 'a/main' }] }).state).toBe(
+			'Needs you · permission',
+		);
+		expect(look({ ...crashed, isActive: false }).state).toBe('Inactive');
+	});
+
 	it('offline beats working; inactive and idle are told apart', () => {
 		expect(look(summary('vm1:a/main', { status: 'running' }), { isOffline: true })).toEqual({
 			tone: 'off',

@@ -37,6 +37,7 @@ const PermissionBodyView = ({ body }: PermissionBodyViewProps) => {
 export const PermissionSheet = ({ ask, dispatch }: PermissionSheetProps) => {
 	const why = useOwnAnswer();
 	const copy = describePermission(ask);
+	// A click only: said, it is refused, so the line of what to say leaves it out.
 	const always = describeAlways(ask.suggestions);
 
 	const answer = (decision: PermissionDecision, message?: string) =>
@@ -70,7 +71,7 @@ export const PermissionSheet = ({ ask, dispatch }: PermissionSheetProps) => {
 					onCancel={why.cancel}
 				/>
 			) : (
-				<SheetFoot say={always ? 'Say “allow”, “always allow” or “deny”' : 'Say “allow” or “deny”'}>
+				<SheetFoot say="Say “allow” or “deny”">
 					<button type="button" className="btn ghost" ref={why.openerRef} onClick={why.open}>
 						Deny and say why…
 					</button>

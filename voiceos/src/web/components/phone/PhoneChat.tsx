@@ -7,6 +7,7 @@ import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { isTaskRef } from '../../../shared/machine-ref.js';
 import type { ClientMessage, State } from '../../../shared/protocol.js';
 import type { Dispatch } from '../../types.js';
+import type { Half } from '../../home/prefs.js';
 import { IS_LARGE_SCREEN, isIosApp } from '../../phone.js';
 import { readBackView, readDepth, readViewKey } from '../../phone-nav.js';
 import { useIsNarrow } from '../../use-is-narrow.js';
@@ -38,6 +39,7 @@ interface PhoneChatProps {
 	onInstallDismissed: () => void;
 	onNewSession: (machine?: string) => void;
 	onSetUp: (machine: string) => void;
+	onPick: (half: Half) => void;
 }
 
 export const PhoneChat = ({
@@ -51,6 +53,7 @@ export const PhoneChat = ({
 	onInstallDismissed,
 	onNewSession,
 	onSetUp,
+	onPick,
 }: PhoneChatProps) => {
 	// The screen moves before the server answers; everything below sees the view the phone shows.
 	const { state, dispatch } = usePendingView(serverState, serverDispatch);
@@ -130,6 +133,7 @@ export const PhoneChat = ({
 						onBack={() => 'here'}
 						onNewSession={() => undefined}
 						onMore={() => undefined}
+						onPick={() => undefined}
 					/>
 					<main className="vo-main">
 						<PhoneHome state={underState} dispatch={dispatch} />
@@ -144,6 +148,7 @@ export const PhoneChat = ({
 					onBack={goBack}
 					onNewSession={() => onNewSession()}
 					onMore={() => setMoreFor(session?.ref ?? null)}
+					onPick={onPick}
 				/>
 				<main className={`vo-main ${session ? 'in-session' : ''}`}>
 					{notices}

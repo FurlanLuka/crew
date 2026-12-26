@@ -37,7 +37,7 @@ describe('asks', () => {
 		await sheet.getByRole('button', { name: 'Approve · auto mode', exact: true }).click();
 		await waitUntil(() => h.server.effects.includes('resolve_ask'));
 		expect(
-			h.genui.received.some(
+			h.os.received.some(
 				(message) => message.type === 'run_action' && message.actionId === 'approve_plan',
 			),
 		).toBe(true);
@@ -61,7 +61,7 @@ describe('asks', () => {
 		await waitUntil(() => answers.length > 0);
 		await sheet.waitFor({ state: 'detached', timeout: 5000 });
 		expect(answers).toEqual([{ kind: 'permission', decision: 'deny' }]);
-		expect(h.genui.received.filter((message) => message.type === 'run_action')).toHaveLength(1);
+		expect(h.os.received.filter((message) => message.type === 'run_action')).toHaveLength(1);
 		expect(await page.locator('.os-turn', { hasText: 'What should it say?' }).count()).toBe(0);
 		await context.close();
 	});
@@ -92,12 +92,15 @@ describe('asks', () => {
 		// The sheet is the confirmation: its button answers, nothing asks again.
 		await confirm.getByRole('button', { name: 'Clear' }).click();
 		expect(await page.getByRole('alertdialog', { name: 'Confirm' }).count()).toBe(0);
-		await page.locator('.os-toast', { hasText: 'already answered' }).waitFor({ timeout: 5000 });
+		await page
+			.getByRole('status')
+			.filter({ hasText: 'already answered' })
+			.waitFor({ timeout: 5000 });
 		await confirm.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	});
 
-	it('words sent from the box go straight to the session, never through the session server', async () => {
+	it('words sent from the box go straight to the session, never through the tab session', async () => {
 		const { context, page } = await open(`/os/session/${SIGNALS}`);
 		const box = page.getByRole('textbox', { name: /Message to/ });
 
@@ -107,7 +110,7 @@ describe('asks', () => {
 			sessionOf(SIGNALS).queue.some((queued) => queued.text === 'and the DST switch too'),
 		);
 		await page.waitForFunction(() => document.querySelector('textarea')?.value === '');
-		expect(h.genui.said).toEqual([]);
+		expect(h.os.said()).toEqual([]);
 		await context.close();
 	});
 
@@ -171,10 +174,10 @@ describe('asks', () => {
 			summary: 'rm -rf build',
 		});
 		await blocked.waitFor({ timeout: 5000 });
-		// The pane offers the new call's answers once its report reaches the session server; a click
+		// The pane offers the new call's answers once its report reaches crew's server; a click
 		// before that is refused there as out of date.
 		await waitUntil(() =>
-			h.genui.received.some(
+			h.os.received.some(
 				(message) =>
 					message.type === 'report' &&
 					message.panes.some((pane) =>

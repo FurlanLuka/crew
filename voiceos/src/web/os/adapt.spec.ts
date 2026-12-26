@@ -56,15 +56,28 @@ describe('request builders', () => {
 		expect(fixServerRequest('store-api/main', 'queue worker').path).toBe(
 			'/workstreams/store-api%2Fmain/servers/queue%20worker/fix',
 		);
-		expect(toolRunRequest('seed demo', 'vm1:admin/main')).toEqual({
+		expect(toolRunRequest('seed demo', 'vm1:admin/main', 'main')).toEqual({
 			method: 'POST',
 			path: '/tools/seed%20demo/run',
-			body: { workstream: 'vm1:admin/main' },
+			body: { workstream: 'vm1:admin/main', where: 'main' },
 		});
-		expect(taskCreateRequest('store-front/main', 'Fix the cart')).toEqual({
+		expect(taskCreateRequest({ workstream: 'store-front/main', title: 'Fix the cart' })).toEqual({
 			method: 'POST',
 			path: '/tasks',
 			body: { workstream: 'store-front/main', title: 'Fix the cart' },
+		});
+		expect(
+			taskCreateRequest({
+				workstream: 'store-front/main',
+				title: 'Fix the cart',
+				body: ' The totals. ',
+				isFromMain: true,
+			}).body,
+		).toEqual({
+			workstream: 'store-front/main',
+			title: 'Fix the cart',
+			body: 'The totals.',
+			forkMain: true,
 		});
 	});
 });

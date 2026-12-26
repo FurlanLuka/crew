@@ -13,7 +13,9 @@ export const formatAge = (durationMs: number): string => {
 		return `${minutes}m`;
 	}
 
-	return `${Math.round(minutes / 60)}h`;
+	const hours = Math.round(minutes / 60);
+
+	return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`;
 };
 
 export interface SessionWork {

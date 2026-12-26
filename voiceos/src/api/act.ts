@@ -7,22 +7,26 @@ import { baseRef, isTaskRef } from '../shared/machine-ref.js';
 import { isReachable } from '../shared/machines.js';
 import { canChooseMode } from '../shared/modes.js';
 import type { Action, Input, PendingAsk, SessionMode, State } from '../shared/protocol.js';
-import { findTask, isTaskClosed } from '../shared/tasks.js';
+import { findTask, isTaskClosed, type ToolWhere } from '../shared/tasks.js';
 import { readActionRef } from '../state/machines.js';
 import { findNamedRef, toSessionName } from '../state/names.js';
 import { normalizeName } from '../state/refs.js';
 import { planTypedSend, type TypedSendRefusal } from '../state/typed-send.js';
 import { isWorkstream, ownEntry, sessionOf } from './read.js';
-import type { AnswerBody, ApiErrorCode } from './schema.js';
+import type { AnswerBody, ApiErrorCode, ToolBody } from './schema.js';
 
 // isQueued: words kept in the session's queue: its machine is out of reach, or it is being activated.
 export type ActPlan =
 	| { ok: true; inputs: Input[]; isQueued?: true }
 	| { ok: false; code: ApiErrorCode; message: string };
 
-const refuse = (code: ApiErrorCode, message: string): ActPlan => ({ ok: false, code, message });
+export const refuse = (code: ApiErrorCode, message: string): ActPlan => ({
+	ok: false,
+	code,
+	message,
+});
 
-const accept = (...inputs: Input[]): ActPlan => ({ ok: true, inputs });
+export const accept = (...inputs: Input[]): ActPlan => ({ ok: true, inputs });
 
 const refuseWorkstream = (ref: string): ActPlan =>
 	refuse('WORKSTREAM_NOT_FOUND', `There is no workstream ${ref}.`);
@@ -64,6 +68,7 @@ export type SessionRequest =
 	| { type: 'remove_attachment'; attachmentId: string }
 	| { type: 'set_model'; model: string }
 	| { type: 'set_mode'; mode: SessionMode }
+	| { type: 'reload'; kind: 'plugins' | 'skills'; force?: true | undefined }
 	| { type: 'activate' }
 	| { type: 'deactivate' }
 	| { type: 'rename'; name: string };
@@ -115,6 +120,16 @@ const planRename = (state: State, ref: string, raw: string): ActPlan => {
 const planSessionRequest = (state: State, ref: string, request: SessionRequest): ActPlan => {
 	const session = sessionOf(state, ref);
 
+	// A plain session just removed is already off the list: the name it had is still freed.
+	if (
+		!session &&
+		request.type === 'rename' &&
+		!request.name.trim() &&
+		Object.hasOwn(state.names, ref)
+	) {
+		return accept({ type: 'rename_session', ref, name: '' });
+	}
+
 	if (!session) {
 		return refuse('SESSION_NOT_FOUND', `There is no session ${ref}.`);
 	}
@@ -155,6 +170,19 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 			return canChooseMode(state, ref)
 				? accept({ type: 'set_mode', ref, mode: request.mode, by: 'page' })
 				: refuse('MODE_FIXED', 'Setup sessions stay in Auto.');
+		// The reducer only says "start it first" to a session with no Claude running.
+		case 'reload':
+			return (
+				refuseUnreachable(state, ref) ??
+				(session.status === 'stopped' || session.status === 'starting'
+					? refuse('NOT_RUNNING', `${ref} is not started.`)
+					: accept({
+							type: 'reload_session',
+							ref,
+							kind: request.kind,
+							...(request.force ? { force: true as const } : {}),
+						}))
+			);
 		case 'activate':
 			return accept({ type: 'activate', ref });
 		case 'deactivate':
@@ -166,6 +194,12 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 
 export const planSessionAction = (state: State, ref: string, request: SessionRequest): ActPlan =>
 	guardReach(state, planSessionRequest(state, ref, request));
+
+// The page's debug note, with the session its tab shows: what Chat has on screen is another matter.
+export const planDebugNote = (state: State, text: string, ref: string | undefined): ActPlan =>
+	ref !== undefined && !sessionOf(state, ref)
+		? refuse('SESSION_NOT_FOUND', `There is no session ${ref}.`)
+		: accept({ type: 'save_debug_note', text, ...(ref === undefined ? {} : { ref }) });
 
 // --- Asks ---
 
@@ -255,6 +289,12 @@ export const planTaskCreate = (state: State, request: TaskCreateRequest): ActPla
 		return refuseWorkstream(request.workstream);
 	}
 
+	const unreachable = refuseUnreachable(state, request.workstream);
+
+	if (unreachable) {
+		return unreachable;
+	}
+
 	return accept({
 		type: 'task_add',
 		workstream: request.workstream,
@@ -264,7 +304,7 @@ export const planTaskCreate = (state: State, request: TaskCreateRequest): ActPla
 	});
 };
 
-type TaskVerb = 'start' | 'stop' | 'hand' | 'close';
+type TaskVerb = 'start' | 'stop' | 'hand' | 'close' | 'reopen';
 
 export const planTaskAction = (state: State, ref: string, verb: TaskVerb): ActPlan => {
 	const task =
@@ -276,6 +316,19 @@ export const planTaskAction = (state: State, ref: string, verb: TaskVerb): ActPl
 		return refuse('TASK_NOT_FOUND', `There is no task ${ref}.`);
 	}
 
+	// crew runs it on the task's machine: taken now, it would only fail where nobody looks.
+	const unreachable = refuseUnreachable(state, baseRef(ref));
+
+	if (unreachable) {
+		return unreachable;
+	}
+
+	if (verb === 'reopen') {
+		return isTaskClosed(task)
+			? accept({ type: 'task_reopen', ref })
+			: refuse('TASK_OPEN', `Task ${ref} is open already.`);
+	}
+
 	if (verb !== 'stop' && isTaskClosed(task)) {
 		return refuse('TASK_CLOSED', `Task ${ref} is closed.`);
 	}
@@ -283,18 +336,76 @@ export const planTaskAction = (state: State, ref: string, verb: TaskVerb): ActPl
 	return accept({ type: `task_${verb}`, ref });
 };
 
-// A saved tool from the API always runs as a task, never in the main session's conversation.
-export const planToolRun = (state: State, toolId: string, workstream: string): ActPlan => {
-	if (!state.tools.some((tool) => tool.id === toolId)) {
-		return refuse('TOOL_NOT_FOUND', `There is no tool ${toolId}.`);
+const refuseTool = (toolId: string): ActPlan =>
+	refuse('TOOL_NOT_FOUND', `There is no tool ${toolId}.`);
+
+const hasTool = (state: State, toolId: string): boolean =>
+	state.tools.some((tool) => tool.id === toolId);
+
+interface ToolRunRequest {
+	toolId: string;
+	workstream: string;
+	where: ToolWhere;
+}
+
+// As a new task, or in the main session's own conversation: there its prompt is a message like any other,
+// so an inactive session is activated too, and its start sends it.
+export const planToolRun = (
+	state: State,
+	{ toolId, workstream, where }: ToolRunRequest,
+): ActPlan => {
+	if (!hasTool(state, toolId)) {
+		return refuseTool(toolId);
 	}
 
 	if (!isWorkstream(state, workstream)) {
 		return refuseWorkstream(workstream);
 	}
 
-	return accept({ type: 'tool_run', toolId, where: 'task', workstream });
+	const run: Input = { type: 'tool_run', toolId, where, workstream };
+
+	if (where === 'task') {
+		return refuseUnreachable(state, workstream) ?? accept(run);
+	}
+
+	if (!isActive(state, workstream)) {
+		return { ok: true, inputs: [run, { type: 'activate', ref: workstream }], isQueued: true };
+	}
+
+	const isTakenNow =
+		isReachable(state, workstream) && state.sessions[workstream]?.status === 'idle';
+
+	return isTakenNow ? accept(run) : { ok: true, inputs: [run], isQueued: true };
 };
+
+// crew keeps tool names unique in any case; told here, as the page hears nothing of a crew command
+// that fails after it was taken.
+const refuseToolName = (state: State, name: string, ownId?: string): ActPlan | null =>
+	state.tools.some(
+		(tool) => tool.id !== ownId && tool.name.toLowerCase() === name.trim().toLowerCase(),
+	)
+		? refuse('NAME_TAKEN', `Another tool is already called ${name}.`)
+		: null;
+
+export const planToolAdd = (state: State, { name, prompt }: ToolBody): ActPlan =>
+	refuseToolName(state, name) ?? accept({ type: 'tool_add', name, prompt });
+
+export const planToolSet = (state: State, toolId: string, { name, prompt }: ToolBody): ActPlan =>
+	hasTool(state, toolId)
+		? (refuseToolName(state, name, toolId) ??
+			accept({ type: 'tool_set', id: toolId, name, prompt }))
+		: refuseTool(toolId);
+
+export const planToolRemove = (state: State, toolId: string): ActPlan =>
+	hasTool(state, toolId) ? accept({ type: 'tool_rm', id: toolId }) : refuseTool(toolId);
+
+// --- Status ---
+
+// The notice is named by its words: one that replaced it since was never read, so it stays.
+export const planDismissNotice = (state: State, notice: string): ActPlan =>
+	state.machineNotice === notice
+		? accept({ type: 'dismiss_machine_notice' })
+		: refuse('NOTICE_CHANGED', 'That notice is gone, or another one came since.');
 
 // --- Dev servers ---
 

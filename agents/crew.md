@@ -95,10 +95,10 @@ reference; `crew help <cmd> [<sub>]` is authoritative when it is not enough.
   (`crew voice …` is the old name and still works). `crew dev stop` and `crew kill` never stop
   it.
 - The server's keys: `crew server keys` shows which are set, never their values (`soniox` for
-  Chat's dictation, `genui` and `genui-announce` for the Voice OS tab; `anthropic`, which words the
-  tab's news, is set but never listed). A key goes in on stdin and only there: hand the user the
-  line to run after copying it — `pbpaste | crew server keys set soniox` (or `genui`,
-  `genui-announce`, `anthropic`) — or Settings → Keys on the page. Never put a key in a command
+  dictation; talking to the Voice OS tab takes `jev` and `anthropic` beside it, and without them it is
+  clicked and typed to). A key goes in on stdin and only there: hand the user the
+  line to run after copying it — `pbpaste | crew server keys set soniox` (or `jev`,
+  `anthropic`) — or Settings → Keys on the page. Never put a key in a command
   line, a file or your reply, and never echo one back; if the user pastes one to you, don't
   repeat it — give them the line instead. A rejected key is not saved; a running server picks
   a new one up on its next use.

@@ -17,7 +17,8 @@ describe('matchRoute', () => {
 		['/nowhere', '', { half: 'home' }],
 		['/voice', '', { half: 'chat', view: { kind: 'active' } }],
 		['/voice/settings', '', { half: 'chat', view: { kind: 'settings' } }],
-		['/phone/k3f9a1c2', '', { half: 'chat', view: { kind: 'active' } }],
+		['/phone/k3f9a1c2', '', { half: 'os', screen: null }],
+		['/os/settings', '', { half: 'os', screen: { kind: 'settings' } }],
 		['/voice/activate', '', { half: 'chat', view: { kind: 'activate' } }],
 		['/voice/activate/vm1', '', { half: 'chat', view: { kind: 'activate', machine: 'vm1' } }],
 		[

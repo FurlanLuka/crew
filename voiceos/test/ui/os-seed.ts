@@ -3,6 +3,7 @@
 // connected machine with a blocked call and a dead server, one on a machine out of reach, an
 // inactive one, a plain session, Chat's groups "work" and "ops", saved tools. Generic example names
 // only.
+import type { WorktreeInfo } from '../../src/shared/protocol.js';
 import type { Input, StreamItem } from '../../src/shared/protocol.js';
 import type { TaskInfo } from '../../src/shared/tasks.js';
 import type { Store } from '../../src/state/store.js';
@@ -123,6 +124,63 @@ const EXPORT_STREAM: StreamItem[] = [
 	line('text', 'Before I write the exporter: a range can span months.'),
 ];
 
+// What crew lists; added: tasks it made in store-front since.
+const listWorktrees = (added: TaskInfo[] = []): WorktreeInfo[] => [
+	createWorktree('setup', true),
+	{
+		...createWorktree(FRONT),
+		branch: 'main',
+		root: `/w/${FRONT}`,
+		tasks: [
+			task(2, 'Checkout retry', {
+				status: 'working',
+				from: FRONT,
+				summary: '7 of 12 tests',
+				// Opened by the line that says so: its card shows there in the stream.
+				created: new Date(OPENED_TASK_LINE.at).toISOString(),
+			}),
+			...added,
+			task(1, 'Old cart banner', {
+				status: 'done',
+				body: 'Take the banner off the cart page.',
+				summary: 'removed, with its styles',
+				rounds: { count: 2 },
+				closed: '2026-12-03T10:00:00Z',
+			}),
+		],
+	},
+	{
+		...createWorktree(API),
+		branch: 'main',
+		root: `/w/${API}`,
+		tasks: [
+			task(1, 'Order export CSV', {
+				status: 'needs_you',
+				summary: 'one file per day, or the range?',
+			}),
+		],
+	},
+	{
+		...createWorktree(CREW),
+		branch: 'main',
+		tasks: [task(2, 'Review the cart copy', { status: 'working' })],
+	},
+	{
+		...createWorktree(SIGNALS),
+		label: 'signals/wrk1',
+		branch: 'wrk1/late-events',
+		root: '/w/signals/wrk1',
+		tasks: [task(3, 'Backfill late events')],
+	},
+	{ ...createWorktree(ADMIN), label: 'admin/main', branch: 'main' },
+	{ ...createWorktree(NOTES), label: 'notes', branch: '', isChat: true },
+];
+
+// crew has made a task the page asked for, and lists it.
+export const listAddedTask = (store: Store, n: number, title: string): void => {
+	store.dispatch({ type: 'worktrees', worktrees: listWorktrees([task(n, title)]) });
+};
+
 export const seedVoiceOs = (store: Store): void => {
 	const inputs: Input[] = [
 		{
@@ -134,48 +192,7 @@ export const seedVoiceOs = (store: Store): void => {
 		},
 		{
 			type: 'worktrees',
-			worktrees: [
-				createWorktree('setup', true),
-				{
-					...createWorktree(FRONT),
-					branch: 'main',
-					root: `/w/${FRONT}`,
-					tasks: [
-						task(2, 'Checkout retry', {
-							status: 'working',
-							from: FRONT,
-							summary: '7 of 12 tests',
-							// Opened by the line that says so: its card shows there in the stream.
-							created: new Date(OPENED_TASK_LINE.at).toISOString(),
-						}),
-					],
-				},
-				{
-					...createWorktree(API),
-					branch: 'main',
-					root: `/w/${API}`,
-					tasks: [
-						task(1, 'Order export CSV', {
-							status: 'needs_you',
-							summary: 'one file per day, or the range?',
-						}),
-					],
-				},
-				{
-					...createWorktree(CREW),
-					branch: 'main',
-					tasks: [task(2, 'Review generative-ui', { status: 'working' })],
-				},
-				{
-					...createWorktree(SIGNALS),
-					label: 'signals/wrk1',
-					branch: 'wrk1/late-events',
-					root: '/w/signals/wrk1',
-					tasks: [task(3, 'Backfill late events')],
-				},
-				{ ...createWorktree(ADMIN), label: 'admin/main', branch: 'main' },
-				{ ...createWorktree(NOTES), label: 'notes', branch: '', isChat: true },
-			],
+			worktrees: listWorktrees(),
 		},
 		{ type: 'activate', ref: FRONT },
 		{ type: 'session_started', ref: FRONT },
