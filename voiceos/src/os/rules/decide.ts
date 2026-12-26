@@ -68,7 +68,7 @@ const isReachedBy = (a: Candidate, b: Candidate): boolean =>
 	(b.reaches !== undefined && b.reaches === groupOf(a)) ||
 	(a.kind === 'focus' && groupOf(b) === OPEN_BY_NAME);
 
-/** Either way the same thing happens: whichever is likelier runs, and nobody is asked. */
+/** Either way the same thing happens: one of them runs, and nobody is asked. */
 export const isOneRequest = (a: Candidate, b: Candidate): boolean =>
 	sharesGroup(a, b) || isReachedBy(a, b) || isReachedBy(b, a);
 
@@ -117,6 +117,8 @@ export const decide = ({ action, entity, enums, candidates, confMin }: DecidePar
 
 		if (sameGroup) {
 			merged = true;
+			// The name said settles which card it is; the one in orbit may be another
+			chosen = top.kind === 'focus' && groupOf(second) === OPEN_BY_NAME ? second : top;
 		} else if (bothMeta) {
 			merged = true;
 			chosen =

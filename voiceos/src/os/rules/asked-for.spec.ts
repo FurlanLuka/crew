@@ -66,6 +66,7 @@ describe('askedFor', () => {
 		'I think we need a new task',
 		'Alright, new task',
 		'In store-api, add a task to backfill the payments',
+		'In the store front workstream, add a task to backfill the payments',
 	])('talking with a session, "%s" → still asked of Chat', (text) =>
 		expect(kept({ text, isTalking: true })).toBe(1),
 	);
@@ -108,8 +109,13 @@ describe('ownTextOf', () => {
 	it('the part a model pointed out → kept as it is', () =>
 		expect(own('new task for the shop: fix the totals', 'fix the totals')).toBe('fix the totals'));
 
-	it('the asking itself pointed out → no text', () =>
-		expect(own('I want to create a new task', 'create a new task')).toBe(''));
+	it.each([
+		['I want to create a new task', 'create a new task'],
+		["Okay, I'd like to add a task", "I'd like to add a task"],
+		['Alright, I’d like to add a task', 'I’d like to add a task'],
+	])('%s, the asking itself pointed out → no text', (request, piece) =>
+		expect(own(request, piece)).toBe(''),
+	);
 });
 
 describe('unansweredOf', () => {

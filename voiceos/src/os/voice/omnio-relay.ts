@@ -769,13 +769,8 @@ export class OmnioRelay {
 				return;
 			case 'drop_claim': {
 				this.observer.takeKept(effect.earlyTurnId);
-				const early = this.turns.finishedAs(effect.earlyTurnId);
-
 				this.turns.dropClaim(effect.turnId);
-				void this.runLate(
-					effect.turnId,
-					early?.status === 'superseded' && early.awaitsWords === true,
-				);
+				void this.runLate(effect.turnId);
 
 				return;
 			}
@@ -814,14 +809,11 @@ export class OmnioRelay {
 		return words;
 	}
 
-	/**
-	 * Words whose turn went to newer ones, or to a click: said to a pane, or left to them by a call
-	 * (`isAwaited`), they still get one of their own.
-	 */
-	private async runLate(turnId: string, isAwaited = false): Promise<void> {
+	/** Words whose turn went to newer ones, or to a click: said to a pane, they still get one of their own. */
+	private async runLate(turnId: string): Promise<void> {
 		const words = this.takeClaimed(turnId);
 
-		if (!words || (!words.pane && !isAwaited)) {
+		if (!words?.pane) {
 			words?.slot.release();
 
 			return;
@@ -838,7 +830,7 @@ export class OmnioRelay {
 		}
 
 		// Said to another pane than the one that would get them now
-		if (pane && pane.paneId !== this.session.messagePane?.paneId) {
+		if (pane.paneId !== this.session.messagePane?.paneId) {
 			slot.release();
 			this.session.keepWords(pane.args, text);
 			this.tellDone(text, refused('STALE_ACTION', SPOKEN.keptAside(SPOKEN.notSent)));

@@ -9,7 +9,7 @@ import {
 	planExecute,
 	resetPageOnChange,
 } from './decide.js';
-import type { ActionParam } from '../../shared/os-protocol.js';
+import { type ActionParam, OPEN_BY_NAME } from '../../shared/os-protocol.js';
 import { actionSpec, pane, paneResult, workspace } from './test-factories.js';
 
 const CONF_MIN = 0.6;
@@ -347,6 +347,24 @@ describe('decide: candidates that do the same thing', () => {
 		});
 
 		expect(result).toMatchObject({ status: 'chosen', merged: true });
+	});
+
+	it.each([
+		['going back likelier', { 'focus.g2': 0.42, 'root.find': 0.4 }],
+		['the name likelier', { 'root.find': 0.42, 'focus.g2': 0.4 }],
+	])('"open signals" split with a card in orbit, %s → opened by the name said', (_name, split) => {
+		const focus: Candidate = {
+			kind: 'focus',
+			key: 'focus.g2',
+			label: 'Go back to store-api',
+			groupId: 'g2',
+			group: 'focus:g2',
+		};
+		const find = act('root.find', { tool: 'find-session', group: OPEN_BY_NAME });
+
+		const result = run({ action: answer(split), candidates: [focus, find] });
+
+		expect(result).toMatchObject({ status: 'chosen', candidate: { key: 'root.find' } });
 	});
 });
 

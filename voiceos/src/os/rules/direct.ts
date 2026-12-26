@@ -75,7 +75,8 @@ export const isDirectWords = ({
 		return false;
 	}
 
-	// Two names for one request: it runs, however long the sentence
+	// Two names for one request: it runs, however long the sentence. Opening a card against going back to it
+	// is not enough: a long message to a session often names another
 	if (second && sharesGroup(top, second)) {
 		return false;
 	}

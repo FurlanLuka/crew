@@ -7,14 +7,18 @@ import { SOUNDS } from './direct.js';
 
 /** Words that may come between two of a phrase's: "create a quick task" says "create a task" */
 const MAX_BETWEEN = 1;
-/** A workstream named first: "in store-api, add a task" */
-const MAX_NAME_WORDS = 2;
+/** A workstream named first, its hyphens not heard: "in store front main, add a task" */
+const MAX_NAME_WORDS = 3;
 
 interface Span {
 	start: number;
 	/** The count of words up to its end */
 	end: number;
 }
+
+/** The words of a text, an apostrophe always the straight one. */
+const spokenWordsOf = (text: string): string[] =>
+	wordsOf(text).map(({ word }) => word.replaceAll('’', "'"));
 
 /** Where a phrase is said in the text; null when it is not said. */
 const spanOf = (words: string[], phrase: string): Span | null => {
@@ -64,7 +68,7 @@ export const isAskedFor = (action: ActionSpec, text: string): boolean =>
  * for this"), it is asked of the session being talked with.
  */
 const isAskedOfChat = (text: string, said: string[]): boolean => {
-	const words = wordsOf(text).map(({ word }) => word.replaceAll('’', "'"));
+	const words = spokenWordsOf(text);
 
 	return spansOf(text, said).some(
 		({ start, end }) => isLeadIn(words.slice(0, start)) && !isOnlyPointing(words.slice(end)),
@@ -173,7 +177,9 @@ const POINTERS = new Set(['this', 'that', 'it', 'these', 'those']);
 const isOnlyAsking = (text: string, said: string[]): boolean => {
 	const phrases = new Set(said.flatMap((phrase) => wordsOf(phrase).map(({ word }) => word)));
 
-	return wordsOf(text).every(({ word }) => ASKING.has(word) || phrases.has(word));
+	return spokenWordsOf(text).every(
+		(word) => ASKING.has(word) || OPENERS.has(word) || phrases.has(word),
+	);
 };
 
 /** What follows the words that ask for it, as said: "new task: fix the totals" → "fix the totals". */
