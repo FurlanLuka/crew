@@ -15,9 +15,16 @@ const log = createLogger('os');
  */
 export const message = async (
 	core: SessionCore,
-	{ action, paneId, text, turnId }: Extract<SessionCommand, { type: 'message' }>,
+	{
+		action,
+		paneId,
+		text,
+		turnId,
+		keepsScreen = false,
+	}: Extract<SessionCommand, { type: 'message' }>,
 ): Promise<Outcome> => {
 	const pane = centreOf(core.workspace).find((p) => p.id === paneId);
+
 	// Kept even when it is unsure whether they went: what is said then says so, and nothing sends twice
 	const keep = (outcome: Refused): Outcome => {
 		log.info('message not sent: kept in its box', { turnId, paneId, code: codeOf(outcome) });
@@ -28,6 +35,7 @@ export const message = async (
 			speech: pane ? SPOKEN.keptInBox(outcome.speech) : SPOKEN.keptAside(outcome.speech),
 		};
 	};
+
 	const { pending } = core.workspace;
 
 	if (pending) {
@@ -58,6 +66,7 @@ export const message = async (
 		turnId,
 		source: 'transcript',
 		isStepless: true,
+		keepsScreen,
 	});
 
 	if (outcome.status === 'refused') {

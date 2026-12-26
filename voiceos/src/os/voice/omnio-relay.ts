@@ -1,6 +1,7 @@
 import { createLogger } from '../../log.js';
 import type { ServerMessage } from '../../shared/os-protocol.js';
 import { type Clock, SYSTEM_CLOCK } from '../clock.js';
+import { CONTINUES_MS } from '../message-hold.js';
 import type { Observer, TurnOutcome } from '../observer.js';
 import { VOICE_OS_ASSISTANT } from '../providers/assistant.js';
 import { listeningCommandOf } from '../rules/listening.js';
@@ -93,6 +94,8 @@ export class OmnioRelay {
 	private hearing: Hearing = EMPTY_HEARING;
 	/** The pauses of the utterance whose turn is starting */
 	private heardPauses: number[] = [];
+	/** Its words went on from the ones before them with no pause */
+	private isRest = false;
 	/** The last message Omnio finished hearing: a hearing that only repeats it is not new speech */
 	private finishedWords = '';
 	/**
@@ -101,6 +104,10 @@ export class OmnioRelay {
 	 */
 	private sinceNews: 'none' | 'news' | 'speech' = 'none';
 	private lastHeard = '';
+	/** When something new was last heard, and whether what is being heard went on from it with no pause */
+	private newWordsAt = Number.NEGATIVE_INFINITY;
+	private isContinued = false;
+	private isUtteranceNew = true;
 	/** The turn of the last words heard: only its delivery may quieten what Omnio says next */
 	private heardTurn = '';
 	/** Quiet because the last words went to a pane, until something else is said */
@@ -492,6 +499,7 @@ export class OmnioRelay {
 
 		if (heard.trim()) {
 			this.isTypedLast = false;
+			this.noteNewWords();
 
 			// What is said about new words is to be heard, and they may run early
 			if (this.isQuietAfterDelivery) {
@@ -500,7 +508,21 @@ export class OmnioRelay {
 		}
 
 		this.early.arm(heard);
-		this.caption('listening', { heard });
+		const { heldText } = this.observer;
+
+		this.caption('listening', { heard: heldText && heard.trim() ? `${heldText} ${heard}` : heard });
+	}
+
+	private noteNewWords(): void {
+		const now = this.clock.now();
+
+		if (this.isUtteranceNew) {
+			this.isUtteranceNew = false;
+			this.isContinued = now - this.newWordsAt < CONTINUES_MS;
+		}
+
+		this.newWordsAt = now;
+		this.observer.stillHearing();
 	}
 
 	/** A dictation the person opened meanwhile takes its words all the same. */
@@ -602,6 +624,9 @@ export class OmnioRelay {
 		this.sinceNews = 'none';
 		this.lastCall = '';
 		this.heardPauses = this.hearing.pauses;
+		this.isRest = this.isContinued;
+		this.isContinued = false;
+		this.isUtteranceNew = true;
 		this.hearing = finishHearing(this.hearing);
 		this.early.finishUtterance();
 		this.note({ type: 'heard', text: '' });
@@ -670,7 +695,10 @@ export class OmnioRelay {
 				const { turnId, text, source, isAhead } = effect;
 				const pauses = this.heardPauses;
 
+				const { isRest } = this;
+
 				this.heardPauses = [];
+				this.isRest = false;
 				this.caption('thinking', { heard: text });
 				void this.runTurn({
 					turnId,
@@ -683,6 +711,7 @@ export class OmnioRelay {
 						slot: this.takeClaimed(turnId)?.slot,
 						isTyped: source === 'model_request' && this.isTypedLast,
 						isAhead: isAhead === true,
+						isContinued: source === 'transcript' && isRest,
 					}),
 					isHeard: source === 'transcript',
 				});
@@ -874,7 +903,15 @@ export class OmnioRelay {
 		this.note({ type: 'reply_due' });
 	}
 
+	/** Words Omnio was told had gone did not: why, and where they are now, is said. */
+	tellUnsent(text: string, outcome: Outcome): void {
+		this.setMuted(false);
+		this.tellDone(text, outcome);
+	}
+
 	private resetEarly(): void {
+		// Nothing more is heard on this line: what was said goes as it is
+		void this.observer.releaseHeld();
 		this.turns.dropClaims();
 		this.owed.clear();
 		this.isNextOwed = false;

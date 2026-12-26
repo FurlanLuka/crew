@@ -598,8 +598,9 @@ The full list of what it understands, with examples, is in
 ## Talking to a session
 
 With a session or a task in the big card and voice on, just talk to it. What you say that is not a
-request for the page goes to the session word for word, as soon as you finish the sentence: "run the
-cart tests", "why did you pick a queue", "yes, push it". "Dev servers" or "go back" still do what
+request for the page goes to the session word for word: "run the
+cart tests", "why did you pick a queue", "yes, push it". It goes about two seconds after you stop
+talking, so take a breath and carry on: it all arrives as one message. "Dev servers" or "go back" still do what
 they always do. When it isn't clear which you meant, the words go to the session; Chat asks "did
 you mean" only when it hesitates between two of its own requests.
 
