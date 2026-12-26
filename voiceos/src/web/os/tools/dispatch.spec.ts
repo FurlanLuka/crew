@@ -88,7 +88,7 @@ describe('toOsCall', () => {
 	});
 
 	it('an Action no borrowed sheet sends → null', () => {
-		expect(toOsCall({ type: 'set_onboarded', onboarded: true })).toBeNull();
+		expect(toOsCall({ type: 'set_first_run', firstRun: 'done' })).toBeNull();
 	});
 
 	// Every Action type the borrowed sheets, chips and the queue's buttons dispatch (grep their

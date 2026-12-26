@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { permission } from '../spec-fixtures.js';
 import { TOOL } from '../../../shared/os-tools.js';
+import { toHomeData } from '../home.js';
+import { homeActions } from './home-tools.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
 import { screenOfPane } from './screens.js';
 import { sessionActions, toSessionPaneData } from './session-tools.js';
@@ -16,8 +18,9 @@ describe('the registry', () => {
 		expect(names).toContain(TOOL.task);
 	});
 
-	it('the roots → needs, sessions, a group by name, tasks, a search by name, a task added or closed by workstream name, a session started or managed by name, Crew and its pages, the settings; an address of a session adds one', () => {
+	it('the roots → home, needs, sessions, a group by name, tasks, a search by name, a task added or closed by workstream name, a session started or managed by name, Crew and its pages, the settings; an address of a session adds one', () => {
 		expect(rootsFor(null).map((root) => root.id)).toEqual([
+			ROOT.home,
 			ROOT.needs,
 			ROOT.sessions,
 			ROOT.group,
@@ -53,6 +56,7 @@ describe('the registry', () => {
 		expect(address).not.toHaveProperty('suggest');
 		expect(rootOfScreen({ kind: 'list', list: 'tasks' })).toBe(ROOT.tasks);
 		expect(rootOfScreen({ kind: 'session', ref: 'x/main' })).toBe(ROOT.address);
+		expect(rootOfScreen({ kind: 'home' })).toBe(ROOT.home);
 		expect(rootOfScreen({ kind: 'settings' })).toBe(ROOT.settings);
 		expect(rootOfScreen({ kind: 'page', page: 'repos' })).toBe(ROOT.repos);
 	});
@@ -66,6 +70,7 @@ describe('the registry', () => {
 
 		for (const each of [
 			...sessionActions(data),
+			...homeActions(toHomeData(overview())),
 			...serversActions(
 				{
 					label: 'store-front',
@@ -95,6 +100,7 @@ describe('screenOfPane', () => {
 			kind: 'list',
 			list: 'tasks',
 		});
+		expect(screenOfPane({ tool: TOOL.home, args: {} })).toEqual({ kind: 'home' });
 		expect(screenOfPane({ tool: TOOL.needsYou, args: {} })).toBeNull();
 	});
 });

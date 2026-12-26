@@ -11,6 +11,8 @@ export const screenOfPane = (pane: {
 	const ref = pane.args.ref;
 
 	switch (pane.tool) {
+		case TOOL.home:
+			return { kind: 'home' };
 		case TOOL.session:
 		case TOOL.task:
 			return typeof ref === 'string' && ref ? { kind: 'session', ref } : null;

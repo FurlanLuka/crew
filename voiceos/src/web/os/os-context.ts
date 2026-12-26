@@ -48,6 +48,8 @@ export interface OsActions {
 	refreshKeys: () => void;
 	// Signed in with a phone's own key: codes and phones are the Mac's.
 	isPhoneKey: boolean;
+	// Sets up a first project again, from its first step; null where that is never shown (a phone).
+	startSetup: (() => void) | null;
 	// The release crew's server runs; null: not read yet.
 	serverVersion: string | null;
 	// crew's server runs another build than this page: only a reload shows what is new.
@@ -72,6 +74,14 @@ export interface PaneActions {
 	closeSide: () => void;
 }
 
+// The first project being set up (first-run/use-setup.ts), as the cards read it.
+export interface SetupInfo {
+	isOn: boolean;
+	// Its session, once the setup ended there.
+	readyRef: string | null;
+}
+
+export const SetupContext = createContext<SetupInfo>({ isOn: false, readyRef: null });
 export const OverviewContext = createContext<Overview | null>(null);
 export const OsActionsContext = createContext<OsActions | null>(null);
 export const PaneContext = createContext<PaneActions | null>(null);
@@ -95,6 +105,8 @@ export const useOsActions = (): OsActions => {
 
 	return actions;
 };
+
+export const useSetupInfo = (): SetupInfo => useContext(SetupContext);
 
 export const usePane = (): PaneActions => {
 	const pane = useContext(PaneContext);

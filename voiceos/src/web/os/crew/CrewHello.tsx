@@ -7,9 +7,11 @@ import type { CrewProject } from '../../crew/types.js';
 import { ClaudeCommands } from '../../first-run/ClaudeCommands.js';
 import { describeClaudeStep } from '../../first-run/claude-step.js';
 import { useClaudeStatus } from '../../first-run/use-claude-status.js';
+import { useSetupInfo } from '../os-context.js';
 import { AskCrewRows } from './AskCrewRows.js';
 
 export const CrewHello = () => {
+	const { isOn: isSettingUp } = useSetupInfo();
 	const repos = useCrew<CrewProject[]>(LOCAL_MACHINE, { type: 'ls_projects' });
 	const claude = useClaudeStatus();
 	const step = describeClaudeStep(claude);
@@ -31,7 +33,8 @@ export const CrewHello = () => {
 				I set up your repos, workstreams, dev servers and machines, and keep them running. Say what
 				you need in your own words. I ask before I remove anything.
 			</p>
-			{repos.reply && (
+			{/* During the first run its own sentence waits in the box. */}
+			{repos.reply && !isSettingUp && (
 				<AskCrewRows
 					isSending
 					head="You could say"

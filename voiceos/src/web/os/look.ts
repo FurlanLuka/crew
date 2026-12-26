@@ -167,9 +167,9 @@ export const describeSessionSub = (session: ApiSessionSummary, machines: ApiMach
 const titleOfTask = (tasks: ApiTask[], ref: string): string | null =>
 	tasks.find((task) => task.ref === ref)?.title ?? null;
 
-// Settings and crew's own pages park with their panes' titles.
+// Home never parks; Settings and crew's own pages park with their panes' titles.
 export const screenTitle = (
-	screen: Exclude<Screen, { kind: 'settings' | 'page' }>,
+	screen: Exclude<Screen, { kind: 'home' | 'settings' | 'page' }>,
 	sessions: ApiSessionSummary[],
 	tasks: ApiTask[],
 ): string => {

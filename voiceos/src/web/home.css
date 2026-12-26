@@ -1,0 +1,58 @@
+/* Home (src/web/os/HomeCard.tsx): what you can do as groups of rows, and beside it, part of the same
+   pane, what needs you and what is at work. */
+.home {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	gap: 20px;
+}
+.home-list {
+	gap: 16px;
+}
+.home-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+	gap: 12px;
+	padding: 6px 0 10px;
+}
+.home-group {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	padding: 16px;
+	border-radius: 14px;
+	background: var(--elev-2);
+}
+.home-group h3 {
+	margin: 0;
+	padding: 0 2px;
+	font: 600 15.5px var(--sys);
+}
+.home-group p {
+	margin: 0;
+	padding: 0 2px;
+	color: var(--label-2);
+	font-size: 13px;
+	line-height: 1.5;
+}
+.home-rows {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+}
+.home-group .home-rows {
+	margin-top: 4px;
+}
+.home-group .os-row-btn {
+	background: rgba(255, 255, 255, 0.045);
+}
+.home-group .os-row-btn:hover {
+	background: var(--fill-hover);
+}
+/* The one thing to do first: the same row, set apart. */
+.home-first {
+	flex: none;
+	padding: 12px 18px;
+	box-shadow: inset 0 0 0 1px var(--sep);
+}

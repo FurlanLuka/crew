@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'bun:test';
+import type { ApiDevServer } from '../../api/schema.js';
+import type { CrewProjectStatus, CrewSetupStatus } from '../crew/types.js';
+import { describeGoOn, describeStep, isSendNext, type SetupFacts, setupStepOf } from './steps.js';
+
+const status = (project: Partial<CrewProjectStatus> = {}, isRunning = false): CrewSetupStatus => ({
+	ref: 'store-front/main',
+	running: isRunning,
+	failed: false,
+	projects: [{ project: 'store-front', state: 'ok', steps: [], issues: [], ...project }],
+	health: null,
+});
+
+const server = (state: ApiDevServer['state']): ApiDevServer => ({
+	name: 'web',
+	port: 4200,
+	url: 'http://localhost:4200',
+	state,
+	detail: null,
+});
+
+const issue = (stage: string) => ({ stage, project: 'store-front', detail: 'exit 1' });
+
+// Nothing set up yet, nothing said.
+const START: SetupFacts = {
+	label: null,
+	status: null,
+	serverCount: null,
+	servers: [],
+	isClaudeMissing: false,
+	isCrewWorking: false,
+	isCrewAsking: false,
+	hasAsked: false,
+	isServerSkipped: false,
+};
+
+const INSTALLED: SetupFacts = {
+	...START,
+	label: 'store-front',
+	status: status(),
+	serverCount: 1,
+	hasAsked: true,
+};
+
+describe('setupStepOf', () => {
+	it.each<[string, SetupFacts, string]>([
+		['no workstream', START, 'repo'],
+		['made, its installs not read', { ...INSTALLED, status: null }, 'repo'],
+		[
+			'made, no runner has written yet',
+			{ ...INSTALLED, status: { ...status(), projects: [] } },
+			'repo',
+		],
+		['installing', { ...INSTALLED, status: status({ state: 'running' }, true) }, 'repo'],
+		[
+			'its install failed',
+			{ ...INSTALLED, status: status({ state: 'failed', issues: [issue('install')] }) },
+			'repo',
+		],
+		[
+			'its install was cut short',
+			{ ...INSTALLED, status: status({ state: 'interrupted' }) },
+			'repo',
+		],
+		['installed, no server up', INSTALLED, 'server'],
+		[
+			'installed, only its server failed to come up',
+			{ ...INSTALLED, status: status({ state: 'failed', issues: [issue('smoke')] }) },
+			'server',
+		],
+		['its server is starting', { ...INSTALLED, servers: [server('starting')] }, 'server'],
+		['its server died', { ...INSTALLED, servers: [server('died')] }, 'server'],
+		['one of two runs', { ...INSTALLED, servers: [server('running'), server('died')] }, 'server'],
+		[
+			'it runs, Crew still talks',
+			{ ...INSTALLED, servers: [server('running')], isCrewWorking: true },
+			'server',
+		],
+		[
+			'it runs, Crew waits on an answer',
+			{ ...INSTALLED, servers: [server('running')], isCrewAsking: true },
+			'server',
+		],
+		['it runs, Crew is done', { ...INSTALLED, servers: [server('running')] }, 'talk'],
+		['none, and gone past', { ...INSTALLED, serverCount: 0, isServerSkipped: true }, 'talk'],
+	])('%s → %s', (_, facts, step) => expect(setupStepOf(facts)).toBe(step as never));
+});
+
+describe('describeStep', () => {
+	it.each<[string, Partial<SetupFacts>, string]>([
+		['nothing said', {}, 'Send what is in the box to Crew'],
+		['no Claude Code', { isClaudeMissing: true }, 'Install Claude Code first, as Crew says below'],
+		[
+			'Crew looks',
+			{ isCrewWorking: true, hasAsked: true },
+			'Crew is on it. This moves on by itself',
+		],
+		[
+			'Crew asks which',
+			{ isCrewAsking: true, hasAsked: true },
+			'Pick one for now. A project can hold several',
+		],
+		['Crew asked in words', { hasAsked: true }, 'Tell Crew which repo to start with'],
+		[
+			'installing',
+			{ label: 'store-front', status: status({ state: 'running' }, true) },
+			'Crew is installing store-front',
+		],
+		[
+			'failed',
+			{
+				label: 'store-front',
+				status: status({ state: 'failed', issues: [issue('install')] }),
+			},
+			'store-front did not install. Ask Crew to fix it',
+		],
+		[
+			'failed, Crew at work',
+			{
+				label: 'store-front',
+				status: status({ state: 'failed', issues: [issue('install')] }),
+				isCrewWorking: true,
+			},
+			'store-front did not install. Crew is on it',
+		],
+	])('the repo: %s → %s', (_, facts, words) =>
+		expect(describeStep('repo', { ...START, ...facts })).toBe(words),
+	);
+
+	it.each<[string, Partial<SetupFacts>, string]>([
+		['not read', { serverCount: null }, 'Crew is looking for one'],
+		[
+			'none',
+			{ serverCount: 0 },
+			'None found, which is fine. To add one later, tell Crew how it starts',
+		],
+		['one, stopped', {}, 'Found, not running. Ask Crew to start it, or go on'],
+		['starting', { servers: [server('starting')] }, 'It is starting'],
+		['died', { servers: [server('died')] }, 'web stopped. Ask Crew to fix it, or go on'],
+		[
+			'up, Crew talks',
+			{ servers: [server('running')], isCrewWorking: true },
+			'It runs. Crew is finishing up',
+		],
+		['asked about', { isCrewAsking: true }, 'store-front needs an answer first'],
+	])('the dev server: %s → %s', (_, facts, words) =>
+		expect(describeStep('server', { ...INSTALLED, ...facts })).toBe(words),
+	);
+});
+
+describe('isSendNext', () => {
+	it.each<[string, Partial<SetupFacts>, boolean]>([
+		['nothing said', {}, true],
+		['not read yet', { hasAsked: null }, false],
+		['said', { hasAsked: true }, false],
+		['no Claude Code to take it', { isClaudeMissing: true }, false],
+		['Crew is starting', { isCrewWorking: true }, false],
+		['a project is there', { label: 'store-front' }, false],
+	])('%s → %p', (_, facts, isNext) => expect(isSendNext({ ...START, ...facts })).toBe(isNext));
+});
+
+describe('describeGoOn', () => {
+	it('no server → without one; one that is there → simply on', () => {
+		expect(describeGoOn({ ...INSTALLED, serverCount: 0 })).toBe('Continue without one');
+		expect(describeGoOn(INSTALLED)).toBe('Go on');
+	});
+});

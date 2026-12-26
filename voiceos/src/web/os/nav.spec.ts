@@ -22,4 +22,9 @@ describe('the address', () => {
 			),
 		).toEqual(screen);
 	});
+
+	it('Home → the bare address, which names nothing: a kept workspace stays where it was', () => {
+		expect(screenPath({ kind: 'home' })).toBe('/chat');
+		expect(matchScreen([])).toBeNull();
+	});
 });

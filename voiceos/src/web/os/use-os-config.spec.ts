@@ -6,6 +6,7 @@ const config = (missing: ApiOsConfig['missing']): ApiOsConfig => ({
 	missing,
 	isPhone: false,
 	isOnboarded: true,
+	isSettingUp: false,
 	version: 'a',
 });
 

@@ -1,110 +1,168 @@
-/* crew's first run: one full-screen moment. The wordmark stays at the top as the steps come and go
-   under it. System type, a soft fade; restraint over spectacle. */
-.first-run {
-	position: fixed;
-	inset: 0;
-	overflow-x: hidden;
-	overflow-y: auto;
-	background:
-		radial-gradient(900px 520px at 50% 115%, rgba(255, 255, 255, 0.06), transparent 65%),
-		radial-gradient(700px 420px at 50% -20%, rgba(255, 255, 255, 0.05), transparent 60%), #000;
-	--fr-ease: cubic-bezier(0.16, 1, 0.3, 1);
+/* crew's first run: a row over the page's own cards, its four steps from signing in to the first
+   project's session. */
+.setup-row {
+	flex: none;
+	gap: 12px;
+	padding: 14px 14px 14px 22px;
 }
-.first-run .wordmark {
-	position: absolute;
-	top: calc(40px + env(safe-area-inset-top, 0px));
-	left: 0;
-	right: 0;
-	color: #f5f7fa;
-	font: 600 30px / 1 var(--sys);
-	letter-spacing: -0.02em;
-	text-align: center;
-	pointer-events: none;
-}
-/* The three steps, in order: the current one bright, the done ones dimmer. */
-.fr-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-	top: 86px;
+.setup-head {
 	display: flex;
-	justify-content: center;
 	align-items: center;
-	gap: 6px;
+	gap: 10px;
+}
+.setup-head h3 {
 	margin: 0;
-	padding: 0 16px;
-	list-style: none;
-	font: 12px var(--sys);
+	font: 600 15.5px var(--sys);
+}
+.setup-head span,
+.setup-done {
 	color: var(--label-3);
-	white-space: nowrap;
+	font-size: 12.5px;
 }
-.fr-progress li {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
-.fr-progress li + li::before {
-	content: "";
-	width: 18px;
-	height: 1px;
-	background: var(--sep);
-}
-.fr-progress [data-state="now"] {
-	color: var(--label);
-}
-.fr-progress [data-state="done"] {
+.setup-done {
+	margin: 0;
 	color: var(--label-2);
 }
-.fr-stage {
-	display: flex;
-	justify-content: center;
-	padding: 140px 16px 48px;
+.setup-steps {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+	margin: 0 0 0 -8px;
+	padding: 0;
+	list-style: none;
 }
-.fr-col {
+.setup-step {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	min-width: 0;
+	padding: 10px 12px;
+	border-radius: 12px;
+	color: var(--label-3);
+}
+.setup-mark {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	background: var(--fill);
+	font: 500 11.5px var(--mono);
+}
+.setup-step b,
+.setup-step small {
+	display: block;
+}
+.setup-step b {
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.55;
+}
+.setup-step small {
+	font-size: 12px;
+	line-height: 1.45;
+}
+.setup-step[data-state="done"] .setup-mark {
+	background: var(--good-fill);
+	color: var(--good);
+}
+.setup-step[data-state="now"] {
+	background: var(--elev-3);
+	color: var(--label-2);
+}
+.setup-step[data-state="now"] .setup-mark {
+	background: #f2f5f8;
+	color: #000;
+}
+.setup-step[data-state="now"] b {
+	color: #fff;
+}
+/* No room for four: the one it is at. */
+@media (max-width: 1100px) {
+	.setup-steps {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.setup-step:not([data-state="now"]) {
+		display: none;
+	}
+}
+/* The way on goes under the step, the width of it: beside the title there is no room. */
+.os-phone .setup-row {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	margin-bottom: 8px;
+	padding: 8px 8px 12px 16px;
+	gap: 6px 10px;
+}
+.os-phone .setup-head {
+	display: contents;
+}
+.os-phone .setup-steps,
+.os-phone .setup-done,
+.os-phone .setup-head .btn:not(.ghost) {
+	order: 1;
+	grid-column: 1 / -1;
+}
+.os-phone .setup-head .btn:not(.ghost) {
+	order: 2;
+	margin-left: -8px;
+}
+.os-phone .setup-steps {
+	grid-template-columns: minmax(0, 1fr);
+}
+.os-phone .setup-step:not([data-state="now"]) {
+	display: none;
+}
+.os-phone .setup-step b {
+	font-size: 16px;
+	line-height: 1.35;
+}
+/* Get ready, the first step's own card. */
+.setup-ready {
 	display: grid;
 	gap: 18px;
 	width: 100%;
-	max-width: 560px;
-	min-width: 0;
+	max-width: 620px;
+	margin: 0 auto;
+	padding: 14px 0 20px;
 }
-.fr-col h1 {
-	margin: 0;
-	font: 650 26px / 1.15 var(--sys);
-	letter-spacing: -0.02em;
-	text-wrap: balance;
+.setup-ready .os-group {
+	display: grid;
+	gap: 8px;
 }
-.fr-lead {
-	margin: -8px 0 0;
-	color: var(--label-2);
-	font-size: 15px;
-	line-height: 1.45;
+.setup-ready .os-btns {
+	gap: 14px;
+	padding: 0 4px;
+	font-size: 13px;
 }
+/* What the step asks for, ringed: the sentence is in the box, Send is next. */
+.os[data-guide="send"] .os-send:not(:disabled) {
+	outline: 2px solid #fff;
+	outline-offset: 3px;
+	animation: setup-point 1.8s ease-in-out infinite;
+}
+@keyframes setup-point {
+	50% {
+		outline-color: rgba(255, 255, 255, 0.35);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.os[data-guide="send"] .os-send:not(:disabled) {
+		animation: none;
+	}
+}
+/* Commands to run in a terminal, each with its Copy. */
 .fr-group {
 	display: grid;
 	overflow: hidden;
 	border-radius: 14px;
 	background: var(--elev-1);
 }
-.fr-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
+.setup-ready .fr-group {
+	background: var(--elev-2);
 }
-.fr-actions .m {
-	font: 12px var(--sys);
-	color: var(--label-3);
-}
-.fr-actions .btn {
-	min-height: 38px;
-	padding: 0 18px;
-}
-.fr-keys {
-	display: grid;
-	gap: 8px;
-}
-/* A command to run in a terminal, with its Copy. */
 .fr-cmd {
 	display: flex;
 	align-items: center;
@@ -127,38 +185,4 @@
 }
 .fr-cmd .btn {
 	flex: none;
-}
-.fr-wait {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	color: var(--label-2);
-	font-size: 13.5px;
-}
-@keyframes soft-in {
-	from {
-		opacity: 0;
-		transform: translateY(10px) scale(0.985);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-	}
-}
-@media (prefers-reduced-motion: no-preference) {
-	.fr-stage {
-		animation: soft-in 0.8s var(--fr-ease) both;
-	}
-	.first-run .wordmark,
-	.fr-progress {
-		animation: soft-in 0.6s var(--fr-ease) both;
-	}
-	.fr-wait .dot {
-		animation: os-dictation-pulse 1.4s ease-in-out infinite;
-	}
-}
-@media (max-width: 560px) {
-	.fr-stage {
-		padding-top: 128px;
-	}
 }

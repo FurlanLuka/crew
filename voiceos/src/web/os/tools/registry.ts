@@ -14,6 +14,7 @@ import {
 	needsYou,
 	sessionsList,
 } from './list-tools.js';
+import { home } from './home-tools.js';
 import { CREW_ROOTS, CREW_TOOLS, crewRoots } from './crew-tools.js';
 import { MANAGE_MUTATIONS } from './manage-mutations.js';
 import {
@@ -31,6 +32,7 @@ import { sessionView, taskView, viewOf } from './session-tools.js';
 import { devServers, runsView, serverLogs, toolsView, workstreamTasks } from './side-tools.js';
 
 export const TOOLS = [
+	home,
 	sessionView,
 	taskView,
 	allTasks,
@@ -58,6 +60,7 @@ export const TOOLS = [
 ];
 
 export const ROOT = {
+	home: 'home',
 	needs: 'needs',
 	sessions: 'sessions',
 	group: 'group',
@@ -71,6 +74,9 @@ export const ROOT = {
 } as const;
 
 export const rootsFor = (address: Screen | null): ActionSpec[] => [
+	root(ROOT.home, 'Go home', home, {
+		hint: 'the home screen, what can be done and what needs me: “go home”, “home”, “open the home screen”',
+	}),
 	root(ROOT.needs, 'Open the Needs you list', needsYou, {
 		hint: 'only when asked what needs me, or to open or show it',
 	}),
@@ -123,6 +129,10 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 export const rootOfScreen = (screen: Screen): string => {
 	if (screen.kind === 'session') {
 		return screen.ref === SETUP_REF ? ROOT.crew : ROOT.address;
+	}
+
+	if (screen.kind === 'home') {
+		return ROOT.home;
 	}
 
 	if (screen.kind === 'page') {

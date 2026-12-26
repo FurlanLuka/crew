@@ -73,7 +73,7 @@ const TurnLog = () => {
 
 interface OsWorkspaceProps {
 	config: ApiOsConfig;
-	// Where a fresh workspace opens: the address, else Crew.
+	// Where a fresh workspace opens: the address, else Home.
 	start: Screen;
 	children: ReactNode;
 }

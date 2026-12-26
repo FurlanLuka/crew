@@ -1,7 +1,7 @@
 // The left of Chat: Crew first, whenever it is not the big card, then the parked groups, each three
 // lines of text about the screen its main pane shows (its title, its state, what it waits on or last
 // said), newest first; a click brings that group back into play. Sessions and All tasks run their root
-// actions, at the rail's foot, or in the top bar while there is no rail (Crew alone). On a phone the
+// actions, at the rail's foot, or in the top bar while there is no rail (Crew alone, or Home). On a phone the
 // rail is a strip above the card, its list buttons at the strip's end.
 import { useSessionClient } from './workspace/use-workspace.js';
 import type { WorkspaceView } from '../../shared/os-protocol.js';
@@ -21,6 +21,7 @@ import {
 	toneOfTask,
 } from './look.js';
 import { CREW_SCREEN, type Screen } from './nav.js';
+import { TOOL } from '../../shared/os-tools.js';
 import { useOverview } from './os-context.js';
 import { ROOT } from './tools/registry.js';
 import { screenOfPane } from './tools/screens.js';
@@ -39,7 +40,7 @@ interface EntryLook {
 
 // Settings and crew's own pages have no state to show: an entry is the title and one line, as any
 // other pane's.
-type ParkedScreen = Exclude<Screen, { kind: 'settings' } | { kind: 'page' }>;
+type ParkedScreen = Exclude<Screen, { kind: 'home' | 'settings' | 'page' }>;
 
 const isParkedScreen = (screen: Screen | null): screen is ParkedScreen =>
 	screen?.kind === 'session' || screen?.kind === 'list';
@@ -183,17 +184,25 @@ export const isCrewGroup = (group: Group): boolean => {
 	return main !== undefined && isCrew(screenOfPane(main));
 };
 
+const isHomeGroup = (group: Group): boolean => group.panes[0]?.tool === TOOL.home;
+
+// The groups the rail lists: Home is the wordmark's, never an entry.
+export const withoutHome = (groups: Group[]): Group[] =>
+	groups.filter((group) => !isHomeGroup(group));
+
 interface RailParams {
 	centre: Group | undefined;
 	parked: Group[];
 	isSmall: boolean;
 }
 
-// What the rail draws: Crew unless it is the big card, and every parked group with a pane. A small
-// screen gives up a strip only for something parked: its wordmark opens Crew.
+// What the rail draws: Crew unless it is the big card, and every parked group with a pane. Home lists
+// what matters itself, so it takes the width. A small screen gives up a strip only for something
+// parked: Home has Crew's button.
 export const hasRailEntries = ({ centre, parked, isSmall }: RailParams): boolean =>
-	parked.some((group) => group.panes.length > 0) ||
-	(!isSmall && centre !== undefined && !isCrewGroup(centre));
+	!(centre && isHomeGroup(centre)) &&
+	(parked.some((group) => group.panes.length > 0) ||
+		(!isSmall && centre !== undefined && !isCrewGroup(centre)));
 
 // isDisabled: crew's server is out of reach, so a list would only fail to load.
 export const ListButtons = ({

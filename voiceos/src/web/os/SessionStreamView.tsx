@@ -15,6 +15,7 @@ import { CrewHello } from './crew/CrewHello.js';
 import { listRecordedLines } from '../crew/recorded.js';
 import { sessionPath, toPeerRun, toStreamItem, toStreamView } from './adapt.js';
 import { useOverview, usePane } from './os-context.js';
+import { SessionHello } from './SessionHello.js';
 import { placeTaskCards } from './task-cards.js';
 import { stateOfTask, toneOfTask } from './look.js';
 import type { ApiTask } from '../../api/schema.js';
@@ -166,6 +167,10 @@ export const SessionStreamView = ({ session, task }: SessionStreamViewProps) => 
 
 	const cardsAfter = placeTaskCards(items, opened);
 	const isCrew = session.kind === 'setup';
+	// A workstream's main session; a folder's or a plain one has no copy of a repo to speak of.
+	const hasOwnRepos =
+		session.kind === 'main' &&
+		overview.workstreams.some((each) => each.ref === session.ref && !each.isRepoless);
 	// What Crew recorded, under the command that did it.
 	const recorded = new Map(
 		(isCrew ? listRecordedLines(items.map(toStreamItem)) : []).map((line) => [
@@ -218,7 +223,8 @@ export const SessionStreamView = ({ session, task }: SessionStreamViewProps) => 
 				}
 			>
 				{isCrew && newest.length === 0 && !session.draft && <CrewHello />}
-				{!isCrew && newest.length === 0 && !session.draft && (
+				{hasOwnRepos && newest.length === 0 && !session.draft && <SessionHello session={session} />}
+				{!isCrew && !hasOwnRepos && newest.length === 0 && !session.draft && (
 					<div className="os-empty-stream c-dim">
 						{task?.body ? (
 							<>

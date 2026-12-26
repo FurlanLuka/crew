@@ -1,6 +1,7 @@
 // Chat's tool names, on the wire. The server names the session and task
 // views too (its news opens them: os/announce-feed.ts), so they live here, shared, not in web/.
 export const TOOL = {
+	home: 'home',
 	session: 'session',
 	task: 'task',
 	allTasks: 'all-tasks',
