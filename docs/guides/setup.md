@@ -149,9 +149,8 @@ What Crew records, in case you'd rather say it exactly:
   repos of the same workstream (`store-api's URL`, its host or its port). In the terminal,
   `crew add binding <repo> --scan` proposes the `localhost` lines of the repo's `.env` files.
 
-A key the repo needs in every workstream is yours to type, since Crew never takes a secret: **Set a
-value for every workstream** on the repo's card (`STRIPE_KEY=sk_test_…`). The card lists its name and
-never the value. Terminal: `crew add binding`.
+A secret the repo needs in every workstream belongs in the **env command**, read from your vault, or is
+set on each workstream under [Environment](#workstreams). Never in a binding: those are exported.
 
 A repo with no dev servers (a library, infra) is a whole repo: its sessions read, change and test
 its code like any other. Changing or removing a repo is a sentence to Crew; the rows on its card

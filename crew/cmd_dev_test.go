@@ -231,8 +231,14 @@ func TestCleanStream(t *testing.T) {
 	if got := follow(20*time.Millisecond, "Use another port? ", "", "y\n"); got != "Use another port?\ny\n" {
 		t.Errorf("a prompt with no newline must show: %q", got)
 	}
-	if got := follow(20*time.Millisecond, "one\nexport K='two\n", "", "SECRET\n", "", "three'; PORT=1 x\nready\n"); got != "one\nexport K=…; PORT=1 x\nready\n" {
+	if got := follow(100*time.Millisecond, "one\nexport K='two\n", "", "SECRET\nthree'; PORT=1 x\nready\n"); got != "one\nexport K=…; PORT=1 x\nready\n" {
 		t.Errorf("a pause inside a value must not show it: %q", got)
+	}
+	if got := follow(100*time.Millisecond, "export TOKEN=sk_live_ab", "", "cdef; PORT=1 x\n"); got != "export TOKEN=…; PORT=1 x\n" {
+		t.Errorf("a pause inside a value with no quotes must not show it: %q", got)
+	}
+	if got := follow(20*time.Millisecond, "near export K='bar\ndb down\n", "", "", "", "", "up\n"); got != "near export K=…\ndb down\nup\n" {
+		t.Errorf("a stray quote must not silence the log: %q", got)
 	}
 }
 

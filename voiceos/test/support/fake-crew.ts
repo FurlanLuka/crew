@@ -1282,7 +1282,7 @@ export const createFakeCrew = ({
 					},
 				];
 
-				return said(`Bound ${command.var} for ${command.project}`);
+				return said(`Bound ${command.var} for ${command.project} to ${command.value}`);
 			}
 			case 'add_binding_scan_apply':
 				return json(readGolden('add-binding-scan-apply.json'));

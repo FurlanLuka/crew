@@ -137,16 +137,6 @@ export interface ToOverrideCommandParams {
 	project: string;
 }
 
-// The repo card's crew add binding: the same value in every workstream. null while either half is
-// missing.
-export const toFixedValueCommand = (project: string, text: string): SetupCommand | null => {
-	const [variable = '', ...rest] = text.split('=');
-	const name = variable.trim();
-	const value = rest.join('=');
-
-	return name && value.trim() ? { type: 'add_binding', project, var: name, value } : null;
-};
-
 // The form's crew add override, or null while it names no variable.
 export const toOverrideCommand = ({
 	ref,

@@ -18,7 +18,6 @@ import type { RepoPaneData } from '../tools/crew-tools.js';
 import { useLiveReport } from '../use-live-report.js';
 import type { ToolViewProps } from '../workspace/define-tool.js';
 import { AskCrewRows } from './AskCrewRows.js';
-import { RepoValue } from './RepoValue.js';
 import { describeRepoFix, describeRepoSetUp, describeWhere, useAskCrew } from './ask-crew.js';
 
 // The most crew gives of one log.
@@ -48,7 +47,8 @@ const CheckSection = ({
 	const view = readCheck(check.last, project.name, kept);
 	const isFailed = !check.isBusy && view.state === 'failed';
 	const isNew = !isRepoSetUp(project) && view.state === 'none' && !check.isBusy;
-	const isUnchecked = view.state === 'none' && !check.isBusy;
+	// Not before crew answered: a check that passed reads as none until then.
+	const isUnchecked = check.last !== null && view.state === 'none' && !check.isBusy;
 	const headline = view.failure ? describeIssue(view.failure) : 'it did not finish';
 
 	return (
@@ -189,7 +189,6 @@ export const RepoCard = ({
 							void send(describeRepoFix({ ref: name, machine, machineTitle: title, headline }))
 						}
 					/>
-					<RepoValue machine={machine} name={name} onSet={pool.refresh} />
 					<AskCrewRows
 						asks={[
 							`Change how ${name}${where} installs: `,

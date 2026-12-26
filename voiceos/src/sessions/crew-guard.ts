@@ -40,7 +40,8 @@ const asksOnServer = (args: string[]): boolean => {
 	if (noun === 'machines' && verb === 'run') {
 		const at = args.indexOf('--');
 
-		return at >= 0 && asksInCrew(args.slice(at + 1));
+		// No -- is a form crew refuses, so here the line was cut before it: what runs is not known.
+		return at >= 0 ? asksInCrew(args.slice(at + 1)) : !args.includes('--help');
 	}
 
 	// The one command here with a dry run: the others ignore the flag and act.
@@ -100,7 +101,8 @@ const asksInCrew = (args: string[]): boolean => {
 };
 
 // Innermost first, so a nested one is read from the inside out.
-const EXPANSION = /\$\(([^()]*)\)|\$\{([^{}]*)\}|`([^`]*)`/;
+// $((…)) counts and <(…) runs a command: words too.
+const EXPANSION = /\$\(\(([^()]*)\)\)|[$<>]\(([^()]*)\)|\$\{([^{}]*)\}|`([^`]*)`/;
 
 // Stands where an expansion was: a word like any other, so it never cuts its command in two.
 const EXPANDED = 'EXPANDED';
@@ -113,7 +115,7 @@ const liftExpansions = (line: string): string[] => {
 	let outer = line;
 
 	for (let match = EXPANSION.exec(outer); match; match = EXPANSION.exec(outer)) {
-		const inside = match[1] ?? match[2] ?? match[3] ?? '';
+		const inside = match[1] ?? match[2] ?? match[3] ?? match[4] ?? '';
 		// $(which crew) is crew.
 		const word = isCrew(inside.trim().split(/\s+/).at(-1)) ? 'crew' : EXPANDED;
 
@@ -141,7 +143,8 @@ const readPlainCommands = (line: string): string[][] => {
 	const plain = liftExpansions(line.replace(/[\\'"]/g, '')).join('\n');
 
 	return [plain, plain.replace(REDIRECT, ' ')].flatMap((each) =>
-		splitWords(each, /[;&|\n()`{}<>]/),
+		// xargs' {} is a word.
+		splitWords(each.replace(/\{\}/g, EXPANDED), /[;&|\n()`{}<>]/),
 	);
 };
 
@@ -174,10 +177,21 @@ const readCommands = (line: string): string[][] => {
 	return [...readPlainCommands(joined), ...readQuotedCommands(joined)];
 };
 
-export const needsDeveloper = (line: string): boolean =>
-	readCommands(line).some((words) =>
-		words.some((word, at) => isCrew(word) && asksInCrew(words.slice(at + 1))),
+export const needsDeveloper = (line: string): boolean => {
+	// An import that replaces asks wherever its flag stands: a file name can cut the command before it.
+	const isReplacing = line.includes('--replace');
+
+	return readCommands(line).some((words) =>
+		words.some((word, at) => {
+			const args = words.slice(at + 1);
+
+			return (
+				isCrew(word) &&
+				(asksInCrew(args) || (isReplacing && args.find((each) => !isFlag(each)) === 'import'))
+			);
+		}),
 	);
+};
 
 const readVersion = (text: string | null): number[] | null => {
 	const match = /(\d+)\.(\d+)\.(\d+)/.exec(text ?? '');

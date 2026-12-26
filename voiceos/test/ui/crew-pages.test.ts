@@ -607,25 +607,6 @@ describe('a new workstream on a machine with no repos', () => {
 describe('the Repos page', () => {
 	useFreshServer('test');
 
-	it('a value for every workstream → crew alone gets it; its name is listed, never the value', async () => {
-		const { context, page } = await openQuiet('/chat/repos');
-		const card = await openRepo(page, 'store-api');
-		const form = card.getByRole('form', { name: 'Set a value for every workstream' });
-
-		await openFold(card, 'Set a value for every workstream');
-		expect(await form.getByRole('button', { name: 'Set value' }).isDisabled()).toBe(true);
-		await form.getByLabel('Variable and value').fill('STRIPE_KEY=sk_test_hush=1');
-		await form.getByRole('button', { name: 'Set value' }).click();
-		await card.getByText('STRIPE_KEY ← a fixed value').waitFor({ timeout: 8000 });
-		expect(commandsOf('add_binding')).toEqual([
-			{ type: 'add_binding', project: 'store-api', var: 'STRIPE_KEY', value: 'sk_test_hush=1' },
-		]);
-		expect(await form.getByLabel('Variable and value').inputValue()).toBe('');
-		expect(await page.locator('body').innerText()).not.toContain('sk_test_hush');
-		expect(JSON.stringify(h.os.received)).not.toContain('sk_test_hush');
-		await context.close();
-	});
-
 	it('each repo with its servers, a failed check marked; its card says what crew recorded', async () => {
 		const { context, page } = await openQuiet('/chat/repos');
 		const card = await openRepo(page, 'store-api');

@@ -750,23 +750,29 @@ func cmdDevLogs() {
 const maxHeld = 16 << 10
 
 // followIdle is how long an unfinished line waits for its rest: a prompt with no
-// newline still shows. A value nothing closed waits on, up to maxHeld.
-const followIdle = time.Second
+// newline still shows. A value still being written waits exportIdles of them: past
+// that, it was a stray quote in the server's output.
+const (
+	followIdle  = time.Second
+	exportIdles = 10
+)
 
 // followFrom is where following a log starts: after its last complete line, or
 // at the line of an export whose value is still being written, so what is read
 // first never cuts a value in two. Pure.
 func followFrom(text string) int {
-	return beforeOpenExport(text, strings.LastIndexByte(text, '\n')+1)
-}
-
-// beforeOpenExport is end, or the start of the line before it whose export is
-// still being written. Pure.
-func beforeOpenExport(text string, end int) int {
+	end := strings.LastIndexByte(text, '\n') + 1
 	if open := exec.OpenExport(text[:end]); open >= 0 && end-open < maxHeld {
 		return strings.LastIndexByte(text[:open], '\n') + 1
 	}
 	return end
+}
+
+// isExportOpen says text ends inside an export: a value nothing closed yet, or
+// one on the unfinished last line, whose rest can still come. Pure.
+func isExportOpen(text string) bool {
+	last := text[strings.LastIndexByte(text, '\n')+1:]
+	return exec.OpenExport(text) >= 0 || strings.Contains(last, "export ")
 }
 
 // followClean streams what a log gains after its first `from` bytes, cleaned as
@@ -806,6 +812,7 @@ func cleanStream(r io.Reader, w io.Writer, idle time.Duration) {
 	}()
 
 	held := ""
+	var openSince time.Time // an export's value still being written, since when
 	show := func(end int) {
 		for _, line := range workspace.CleanLogLines(held[:end]) {
 			fmt.Fprintln(w, line)
@@ -822,7 +829,18 @@ func cleanStream(r io.Reader, w io.Writer, idle time.Duration) {
 			held += chunk
 			show(followFrom(held))
 		case <-time.After(idle):
-			show(beforeOpenExport(held, len(held)))
+			if !isExportOpen(held) {
+				show(len(held))
+			}
+		}
+		switch {
+		case !isExportOpen(held):
+			openSince = time.Time{}
+		case openSince.IsZero():
+			openSince = time.Now()
+		case time.Since(openSince) > exportIdles*idle:
+			show(len(held))
+			openSince = time.Time{}
 		}
 	}
 }

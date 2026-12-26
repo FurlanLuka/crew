@@ -86,6 +86,9 @@ describe('needsDeveloper', () => {
 		'crew import setup\\ \\(1\\).json --replace',
 		`ssh vm1 "crew import 'setup (1).json' --replace"`,
 		'crew ls workstreams | xargs -I{} crew server machines run {} -- rm workstream store-front/main',
+		'crew import <(ssh vm1 crew export --all) --all --replace',
+		'echo "$(crew import \\"setup (1).json\\" --replace)"',
+		'for i in 1 2; do crew server machines run vm$((i+1)) -- rm workstream store-front/main; done',
 		'bash <<< "crew rm store-front"',
 		'diff <(crew rm store-front) /dev/null',
 	];
@@ -125,6 +128,8 @@ describe('needsDeveloper', () => {
 		'crew server machines run vm1 -- rm store-front --dry-run',
 		'crew server dev push --dry-run',
 		'git rm README.md',
+		'crew server machines run --help',
+		'diff <(crew ls repos) <(crew ls workstreams)',
 		'crew ls repos --json 2>/dev/null | jq "map(.name)"',
 		'crew import "setup (1).json" --plan',
 		'crew ls machines | xargs -I{} crew server machines run {} -- ls workstreams',
