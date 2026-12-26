@@ -364,12 +364,12 @@ describe('dictation by its start word', () => {
 	const isQueued = (text: string) =>
 		sessionOf(SIGNALS).queue.some((queued) => queued.text === text);
 
-	it('plain sentences → each sent to the session as said, no box', async () => {
+	it('plain sentences one after another → one message to the session as said, no box', async () => {
 		const { context, page, sessionId } = await openListening();
 
 		await h.os.speak('Check the retry budget.');
 		await h.os.speak('the build is green');
-		await waitUntil(() => isQueued('Check the retry budget.') && isQueued('the build is green'));
+		await waitUntil(() => isQueued('Check the retry budget. the build is green'));
 		expect(h.os.captureOf(sessionId)).toBeNull();
 		expect(await bigCard(page).locator('.os-dictation').count()).toBe(0);
 		await context.close();

@@ -15,8 +15,9 @@ Undo undo.
 Every card is a tool (`src/web/os/tools/`, names in `src/shared/os-tools.ts`): a click and words said
 take one path, and the browser runs the tool against the chat API (`/api/v1`) and its event stream,
 never the State itself; its files go up through `POST /api/attach`. What crew holds (workstreams, repos,
-machines, settings) the cards read and change through crew's CLI (`POST /api/crew`). The words typed in a session's box go straight to the session. Words said that are no
-request go to the session on screen as the sentence ends (`src/os/rules/direct.ts`); the box's mic, or
+machines, settings) the cards read and change through crew's CLI (`POST /api/crew`). The words typed in a
+session's box go straight to the session. Words said that are no request go to the session on screen as
+one message once they stop talking (`src/os/rules/direct.ts`, `src/os/message-hold.ts`); the box's mic, or
 "dictation" said alone or leading, opens a dictation of the session's send action instead ("send" ends
 it). Its UI tests run the real sessions with scripted AI providers (`test/support/scripted-os.ts`).
 

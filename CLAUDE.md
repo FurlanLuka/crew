@@ -338,7 +338,11 @@ until it restarts.
   `crew-dev-*` so `crew dev stop` / `crew kill` never stop the page that asked;
   `LegacySessionName` (`crew-dev-os[-remote]`) is still read by `Inspect`/`Stop`/
   `EnsureRemote`, and `dev.IsServerSession` keeps all of them out of `sessionsToStop` and
-  marks them `Kept` in `procs`; uninstall stops them by name. `voice.PageURL()` is the page
+  marks them `Kept` in `procs`; uninstall stops them by name. `voice.Restart`
+  (`restart.go`) runs the stop and start in tmux `crew-restart` (`voice _restart`): a Claude that ends kills
+  everything below it by parent, setsid or not, so a helper started from one dies with the server down;
+  `-h`/`--help` after any `crew server` word prints its help and runs nothing (`serverHelpAsked`).
+  `voice.PageURL()` is the page
   without its sign-in token — what a terminal line may print.
 - **Chat** — `voiceos/` (Bun/TypeScript, its own README and tests) is crew's server; user-facing
   copy calls the process "crew's server". The page was called Voice OS until 8.1: the binary, the folder,
@@ -511,8 +515,9 @@ until it restarts.
   /api/v1/os/sessions` and talks to it on `/ws/os/:id`. It draws the page's own stream, ask sheets (each with the words that answer
   it), mode and model chips and attachments, fed by `adapt.ts`. `web/os/workspace/` is what the cards stand on (tools,
   collections, the session's client, microphone and speaker);
-  what is said with a session in the big card and is no other request is its message, sent as the
-  sentence ends: the `send` action's text is `direct` (`param.text(…, { direct })`, `takesSpeech` in
+  what is said with a session in the big card and is no other request is its message, sent once they stop
+  talking (`message-hold.ts`: 2 s with nothing new heard; Omnio cuts speech every few seconds by calling the tool, so its cuts end no
+  message; words that go on within 1 s join it with no model asked; a click, a request or voice going off sends it first): the `send` action's text is `direct` (`param.text(…, { direct })`, `takesSpeech` in
   `composer.ts`: no ask open, not inactive). `rules/direct.ts` (pure) says which words those are, after
   Jev; `session/message.ts` sends them verbatim (outcome `delivered`, said back by nobody) or hands
   them to the page (`unsent`, `keepWords`), which puts them in the box. While a pane takes

@@ -50,9 +50,14 @@ export interface ExecuteParams {
 	dictated?: string | undefined;
 	/** Leaves no step behind: said all day long, messages would bury what undo is for */
 	isStepless?: boolean;
+	/** Panes are not loaded again after it: what comes next names the results on screen now */
+	keepsScreen?: boolean;
 }
 
-type RunParams = Pick<ExecuteParams, 'action' | 'paneId' | 'args' | 'turnId' | 'isStepless'>;
+type RunParams = Pick<
+	ExecuteParams,
+	'action' | 'paneId' | 'args' | 'turnId' | 'isStepless' | 'keepsScreen'
+>;
 
 /**
  * A dictated field whose words are still to come opens for them, and its send word runs the action. Null when
@@ -166,6 +171,7 @@ const finishMutation = async (
 		result,
 		before,
 		isStepless,
+		keepsScreen,
 	}: Omit<RunParams, 'args'> & { result: MutationDone; before: WorkspaceState },
 ): Promise<Outcome> => {
 	if (paneId) {
@@ -186,7 +192,10 @@ const finishMutation = async (
 		.map((p) => p.id)
 		.filter((id) => id !== replaced);
 
-	await refreshPanes(core, { paneIds: others, turnId });
+	if (!keepsScreen) {
+		await refreshPanes(core, { paneIds: others, turnId });
+	}
+
 	const acted = replaced ?? paneId;
 
 	if (acted) {
@@ -207,7 +216,7 @@ const finishMutation = async (
 
 const runMutation = async (
 	core: SessionCore,
-	{ action, paneId, args, turnId, isStepless }: RunParams,
+	{ action, paneId, args, turnId, isStepless, keepsScreen }: RunParams,
 ): Promise<Outcome> => {
 	const before = core.workspace;
 	const out = await core.loader.runTool({
@@ -228,6 +237,7 @@ const runMutation = async (
 				result: verdict.result,
 				before,
 				isStepless,
+				keepsScreen,
 			});
 		// The write may still land: never claim it failed, never retry, show what is true now
 		case 'uncertain':
@@ -262,7 +272,7 @@ const runMutation = async (
 
 /** Anything with `confirm` waits for a yes, whatever its source. */
 export const execute = async (core: SessionCore, params: ExecuteParams): Promise<Outcome> => {
-	const { action, paneId, resultId, args, turnId, source, isStepless } = params;
+	const { action, paneId, resultId, args, turnId, source, isStepless, keepsScreen } = params;
 	const { isConfirmed = false } = params;
 	const started = startDictation(core, params);
 
@@ -326,7 +336,14 @@ export const execute = async (core: SessionCore, params: ExecuteParams): Promise
 	}
 
 	const run = kind === 'view' ? openView : runMutation;
-	const outcome = await run(core, { action, paneId, args, turnId, isStepless });
+	const outcome = await run(core, {
+		action,
+		paneId,
+		args,
+		turnId,
+		isStepless,
+		keepsScreen,
+	});
 
 	log.info('action executed', {
 		turnId,

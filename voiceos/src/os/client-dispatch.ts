@@ -243,9 +243,11 @@ const runSuggestion = async (
 
 /** A click takes the same path as voice; Omnio hears about it as an event, the page shows it as a turn. */
 const clicked = async (
-	{ session, relay }: LiveSession,
+	{ observer, session, relay }: LiveSession,
 	{ label, turnId, run }: { label: string; turnId: string; run: () => Promise<Outcome> },
 ): Promise<void> => {
+	// Said before the click, so it goes before it: the click may take its pane away
+	void observer.releaseHeld({ keepsScreen: true });
 	const outcome = await run();
 
 	session.emit({

@@ -63,16 +63,26 @@ func TestVoiceGoldenShow(t *testing.T) {
 	checkGolden(t, "show-worktree.json", showRows(res))
 }
 
-func TestRestartCommand_RunsDetached(t *testing.T) {
-	cmd := restartCommand("/usr/local/bin/crew")
-
-	if got := strings.Join(cmd.Args, " "); got != "/usr/local/bin/crew voice _restart" {
-		t.Fatalf("args: %q", got)
-	}
-	// Its own session: stopping the server kills the session a restart is usually
-	// asked from, and the helper must outlive it to start the server again.
-	if cmd.SysProcAttr == nil || !cmd.SysProcAttr.Setsid {
-		t.Fatal("the restart helper is not detached")
+// restart --help used to restart the server.
+func TestServerHelpAsked(t *testing.T) {
+	for _, tt := range []struct {
+		args  []string
+		want  string
+		asked bool
+	}{
+		{[]string{"restart", "--help"}, "server restart", true},
+		{[]string{"stop", "-h"}, "server stop", true},
+		{[]string{"dev", "push", "--help"}, "server dev push", true},
+		{[]string{"phones", "rm", "abc", "--help"}, "server phones rm", true},
+		{[]string{"--help"}, "server", true},
+		{[]string{"restart", "--no-open"}, "", false},
+		{[]string{"_restart", "--help"}, "", false},
+		{nil, "", false},
+	} {
+		path, asked := serverHelpAsked(tt.args)
+		if got := strings.Join(path, " "); got != tt.want || asked != tt.asked {
+			t.Errorf("serverHelpAsked(%v) = %q, %v; want %q, %v", tt.args, got, asked, tt.want, tt.asked)
+		}
 	}
 }
 
