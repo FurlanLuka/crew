@@ -1,5 +1,6 @@
 // The "/" menu of a session's box and what Enter does with a command of Chat's. Claude's commands and
 // skills are only filled in: the box sends them as words, as before.
+import { forgetUpdateCheck } from './crew/update-check.js';
 import { type KeyboardEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { PageAction, SessionCommand } from '../shared/protocol.js';
@@ -74,9 +75,10 @@ export const useSlashCommands = ({
 		setLine(plan.line);
 
 		if (plan.crew === 'update') {
-			void runCrew(LOCAL_MACHINE, { type: 'update' }).then((reply) =>
-				setLine(describeUpdate(reply.code, 'json' in reply ? reply.json : undefined, reply.stderr)),
-			);
+			void runCrew(LOCAL_MACHINE, { type: 'update' }).then((reply) => {
+				forgetUpdateCheck();
+				setLine(describeUpdate(reply.code, 'json' in reply ? reply.json : undefined, reply.stderr));
+			});
 		} else if (plan.crew === 'server_restart') {
 			void runCrew(LOCAL_MACHINE, { type: 'server_restart' });
 		}

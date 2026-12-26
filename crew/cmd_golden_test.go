@@ -242,7 +242,7 @@ func TestGoldenDevCheck(t *testing.T) {
 
 func TestGoldenEnv(t *testing.T) {
 	checkGolden(t, "env.json", envRows([]dev.Resolution{
-		{Project: "store-front", Var: "STORE_API_URL", Value: "http://localhost:54012", Source: dev.SourceBinding, Detail: "{{store-api/api}}"},
+		{Project: "store-front", Var: "STORE_API_URL", Value: "http://localhost:54012", Source: dev.SourceBinding, Detail: "from store-api (api)"},
 		{Project: "store-front", Var: "SIGNALS_URL", Server: "web", Source: dev.SourceUnresolved, Detail: "signals is not in this workspace"},
 		{Project: "store-front", Var: "LOG_LEVEL", Value: "debug", Source: dev.SourceOverride, Detail: "worktree override"},
 	}))

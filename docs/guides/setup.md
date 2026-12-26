@@ -40,7 +40,7 @@ for two things:
 ![The first run's second step, Add your voice keys: Soniox, Jev and Anthropic, each not set with Add key, and Skip, I'll type](../images/crew/first-run.png)
 
 Then Chat opens on Crew. Nothing is asked of you: it says what it is for and a few things you could
-say. Click one to put it in the box, finish it and press Enter.
+say. Click one to send it; one that ends in … goes into the box for you to finish.
 
 ![Crew on a new Mac: what it does, and four things you could say, from "Find the repos on this Mac and help me pick the ones I work on" to "What can you do?"](../images/crew/hello.png)
 
@@ -98,23 +98,24 @@ the workstream's own card. **Open** shows one beside the list.
   scratch, and checks that it answers. An address is a link only where it opens: a `localhost` one is
   plain text on your phone, or when the servers run on another machine, with a way to ask Crew to
   change that.
-- **Environment**, folded, with how many values are set here. A value for this workstream only, for every repo or one of them
-  (`STRIPE_KEY=sk_test_…`). It wins over what the repo has. The page shows what it replaces and
-  never the value itself, and it is never sent to a session. **What each server gets**, under it, is
-  each server's variables and where each comes from. Terminal: `crew add override`.
+- **Environment**, folded, with how many values are set here. A value for this workstream only, for
+  every repo or one of them (`STRIPE_KEY=sk_test_…`). It wins over what the repo has. The page shows
+  what it replaces and never the value itself, and it is never sent to a session. **What each server
+  gets**, under it, is each server's variables and where each comes from. Terminal: `crew add
+  override`.
 - **Change or remove**, folded. Another repo in it, one just like it or a new name are sentences for
   Crew: press one and finish it. **Remove…** shows what would go first: uncommitted files, commits
-  not on the base, size on disk and open tasks. Its checkouts go to crew's trash and crew's branches are deleted (the commits stay
-  in git's reflog). Removing a project's last workstream removes the project too.
+  not on the base, size on disk and open tasks. Its checkouts go to crew's trash and crew's branches
+  are deleted (the commits stay in git's reflog). Removing a project's last workstream removes the
+  project too.
 
 ## A new workstream
 
-Ask Crew, or press **New workstream**: the machine (when you have more than one), the repos it needs,
-a name, and a project (the group it is listed under, worked out from the repos until you type one).
-**Create** pulls each repo's base branch,
-then checks out, installs and tries the servers of every repo in the background, and the workstream
-opens beside the list so you can follow it. A repo that fails stops there with its output; the others
-carry on.
+Ask Crew, or press **New workstream**: the machine (when you have more than one), the repos it
+needs, a name, and a project (the group it is listed under, worked out from the repos until you type
+one). **Create** pulls each repo's base branch, then checks out, installs and tries the servers of
+every repo in the background, and the workstream opens beside the list so you can follow it. A repo
+that fails stops there with its output; the others carry on.
 
 ![New workstream beside the list: Machine, store-front and store-api ticked, the name search, and the project store](../images/crew/new-workstream.png)
 
@@ -180,16 +181,15 @@ The gear at the right end of Chat's top bar. Phone, voice and what you can say a
 [the Chat guide](chat.md#settings). The rest is crew's own:
 
 - **Updates.** Which crew this Mac runs, and **Update** when a newer one is out (its row in Settings
-  says so). crew's server
-  keeps running until you press **Restart crew's server**; other machines are updated from here
-  after.
+  says so). crew's server keeps running until you press **Restart crew's server**; other machines
+  are updated from here after.
 - **Backups.** crew's records and its binaries, never your checkouts, newest first. **Back up now**
   takes one. **Restore…** says what it would do and asks first: crew's server and its dev servers
   stop, the backup's records and that crew go back, and the page reconnects on the old version.
   Terminal: `crew ls backups`, `crew restore <id>`.
 - **Addresses and proxy.** The server IP (how other devices reach this machine), its SSH host, and
-  the proxy's domain and, folded, its ports, for named URLs that open on your phone too. **Trust on other
-  devices** shows how to trust crew's certificate, once per device.
+  the proxy's domain and, folded, its ports, for named URLs that open on your phone too. **Trust on
+  other devices** shows how to trust crew's certificate, once per device.
 - **Disk.** **Trash** is removed checkouts waiting to be deleted (crew empties it in the background;
   **Empty now…** does it now). **Left behind** is what crew can clear: old checks, logs of removed
   workstreams, stale locks. crew sweeps these at most hourly; **Clean up…** runs it now, and says

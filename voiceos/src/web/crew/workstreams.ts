@@ -84,32 +84,26 @@ export interface PlanWorkstreamParams {
 	repos: string[];
 }
 
+// The projects there are, each once.
+export const listProjects = (rows: CrewWorkstream[]): string[] => [
+	...new Set(listProjectWorkstreams(rows).map((row) => row.project)),
+];
+
 // The project a new workstream most likely joins: one that already holds the picked repos, else the only
-// one there is, else one named after the first repo.
-export const suggestProject = (rows: CrewWorkstream[], picks: string[]): string => {
-	const listed = listProjectWorkstreams(rows);
+// one there is, else one named after the first repo. Nothing while crew has not said what there is: a
+// guess then would make a second project.
+export const suggestProject = (rows: CrewWorkstream[] | null, picks: string[]): string => {
+	if (!rows) {
+		return '';
+	}
+
 	const [first = ''] = picks;
-	const holder = listed.find(
+	const holder = listProjectWorkstreams(rows).find(
 		(row) => first && picks.every((pick) => row.repos.some((repo) => repo.name === pick)),
 	);
-	const known = [...new Set(listed.map((row) => row.project))];
+	const known = listProjects(rows);
 
 	return holder?.project ?? (known.length === 1 ? (known[0] ?? '') : first);
-};
-
-// Under the form: what is still missing, or what Create makes.
-export const describeNewWorkstream = ({ project, name, repos }: PlanWorkstreamParams): string => {
-	if (repos.length === 0) {
-		return 'Pick the repos to work in.';
-	}
-
-	if (!name.trim()) {
-		return 'Give it a name.';
-	}
-
-	return project.trim()
-		? `Makes ${project.trim()}/${name.trim()} and installs it.`
-		: 'Give it a project to be listed under.';
 };
 
 // The form's crew add workstream, or null while it is not one yet. The bases are pulled first, so it
@@ -118,7 +112,22 @@ export const planWorkstream = ({
 	project,
 	name,
 	repos,
-}: PlanWorkstreamParams): SetupCommand | null =>
+}: PlanWorkstreamParams): Extract<SetupCommand, { type: 'add_workstream' }> | null =>
 	project.trim() && name.trim() && repos.length > 0
 		? { type: 'add_workstream', ref: `${project.trim()}/${name.trim()}`, repos, pull: true }
 		: null;
+
+// Under the form: what Create makes, or what is still missing.
+export const describeNewWorkstream = (params: PlanWorkstreamParams): string => {
+	const command = planWorkstream(params);
+
+	if (command) {
+		return `Makes ${command.ref} and installs it.`;
+	}
+
+	if (params.repos.length === 0) {
+		return 'Pick the repos to work in.';
+	}
+
+	return params.name.trim() ? 'Give it a project to be listed under.' : 'Give it a name.';
+};

@@ -12,6 +12,7 @@ import {
 } from '../../crew/workstreams.js';
 import { WorkstreamServers } from '../../crew/WorkstreamServersCard.js';
 import { WorktreeEnvironment } from '../../crew/WorktreeValues.js';
+import { isLocalPage } from '../../opens-here.js';
 import { machineTitle } from '../look.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
 import { SideFrame } from '../SideFrame.js';
@@ -59,10 +60,14 @@ export const WorkstreamCard = ({
 		);
 	}
 
-	// The question alone, until it is answered: what it would remove is not worked on meanwhile.
-	if (row && isRemoving) {
-		return (
-			<SideFrame label={name} title={name} sub={title}>
+	return (
+		<SideFrame
+			label={name}
+			title={name}
+			sub={[row ? describeRepos(row) : '', title].filter(Boolean).join(' · ')}
+		>
+			{/* The question alone until it is answered; the rest waits as it was, a value half typed too. */}
+			{row && isRemoving && (
 				<RemoveWorkstream
 					machine={machine}
 					machineTitle={title}
@@ -75,80 +80,79 @@ export const WorkstreamCard = ({
 						close();
 					}}
 				/>
-			</SideFrame>
-		);
-	}
-
-	return (
-		<SideFrame
-			label={name}
-			title={name}
-			sub={[row ? describeRepos(row) : '', title].filter(Boolean).join(' · ')}
-		>
-			<ResultLine reply={refusal} />
-			{!row && !refusal && <div className="os-item c-dim">Reading…</div>}
-			{row && (
-				<div className="os-btns">
-					<button
-						type="button"
-						className="btn sm"
-						disabled={guard.isHeld('session')}
-						onClick={() => guard.hold('session', () => run(isActive ? 'session' : 'activate'))}
-					>
-						{isActive ? 'Open its session' : 'Activate its session'}
-					</button>
-				</div>
 			)}
-			{row && !isFolder(row) && (
-				<>
-					<WorkstreamServers
-						key={ref}
-						machine={machine}
-						machineTitle={title}
-						worktreeRef={local}
-						row={toWorktreeRow(row)}
-						members={members}
-						projects={projects}
-						isReading={!areHeldRead}
-						isFixAsked={isAsked}
-						onFix={(headline) =>
-							void send(describeFixRequest({ ref: local, machine, machineTitle: title, headline }))
-						}
-						onReach={() => fill(`Let me open ${local}'s dev servers${where} from my other devices`)}
-						onChanged={refresh}
-					/>
-					<WorktreeEnvironment
-						key={`${ref} values`}
-						machine={machine}
-						worktreeRef={local}
-						members={members}
-						projects={projects}
-					/>
-				</>
-			)}
-			{row && (
-				<details className="fold" key={`${ref} change`}>
-					<summary>Change or remove</summary>
-					<div className="fold-body">
-						<AskCrewRows
-							asks={
-								isFolder(row)
-									? [`Rename ${local}${where} to `]
-									: [
-											`Add another repo to ${local}${where}: `,
-											`Make a workstream like ${local}${where}, called `,
-											`Rename ${local}${where} to `,
-										]
-							}
-						/>
-						<div className="os-btns">
-							<button type="button" className="btn sm" onClick={() => setIsRemoving(true)}>
-								Remove…
-							</button>
-						</div>
+			<div className="ws-parts" hidden={isRemoving}>
+				<ResultLine reply={refusal} />
+				{!row && !refusal && <div className="os-item c-dim">Reading…</div>}
+				{row && (
+					<div className="os-btns">
+						<button
+							type="button"
+							className="btn sm"
+							disabled={guard.isHeld('session')}
+							onClick={() => guard.hold('session', () => run(isActive ? 'session' : 'activate'))}
+						>
+							{isActive ? 'Open its session' : 'Activate its session'}
+						</button>
 					</div>
-				</details>
-			)}
+				)}
+				{row && !isFolder(row) && (
+					<>
+						<WorkstreamServers
+							key={ref}
+							machine={machine}
+							machineTitle={title}
+							worktreeRef={local}
+							row={toWorktreeRow(row)}
+							members={members}
+							projects={projects}
+							isReading={!areHeldRead}
+							isFixAsked={isAsked}
+							onFix={(headline) =>
+								void send(
+									describeFixRequest({ ref: local, machine, machineTitle: title, headline }),
+								)
+							}
+							onReach={() =>
+								fill(
+									`Let me open ${local}'s dev servers${where} from ${isLocalPage(location) ? 'this computer' : 'my other devices'}`,
+								)
+							}
+							onChanged={refresh}
+						/>
+						<WorktreeEnvironment
+							key={`${ref} values`}
+							machine={machine}
+							worktreeRef={local}
+							members={members}
+							projects={projects}
+						/>
+					</>
+				)}
+				{row && (
+					<details className="fold" key={`${ref} change`}>
+						<summary>Change or remove</summary>
+						<div className="fold-body">
+							<AskCrewRows
+								asks={
+									isFolder(row)
+										? [`Rename ${local}${where} to `]
+										: [
+												`Add another repo to ${local}${where}: `,
+												`Make a workstream like ${local}${where}, called `,
+												`Rename ${local}${where} to `,
+											]
+								}
+							/>
+							<div className="os-btns">
+								<button type="button" className="btn sm" onClick={() => setIsRemoving(true)}>
+									Remove…
+								</button>
+							</div>
+						</div>
+					</details>
+				)}
+			</div>
 		</SideFrame>
 	);
 };

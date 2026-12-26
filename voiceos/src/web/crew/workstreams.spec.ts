@@ -106,8 +106,13 @@ describe('the new workstream form', () => {
 	it('the project → one that holds every picked repo, else the first repo’s name', () => {
 		expect(suggestProject(ROWS, ['store-api', 'store-front'])).toBe('store-front');
 		expect(suggestProject(ROWS, ['billing'])).toBe('billing');
+		// Held apart, by no one workstream.
+		expect(suggestProject(ROWS, ['billing', 'store-front'])).toBe('billing');
 		expect(suggestProject(ROWS, [])).toBe('');
 	});
+
+	it('crew has not said what there is → no guess, so never a second project by mistake', () =>
+		expect(suggestProject(null, ['store-api'])).toBe(''));
 
 	it('only one project there is → that one, never the chat project', () => {
 		const rows = ROWS.filter((row) => row.project !== 'admin');

@@ -169,7 +169,8 @@ export const sessionIdOf = async (page: Page): Promise<string> => {
 };
 
 // What overflows a window this wide, by its class: the page itself never scrolls sideways (Chat and the
-// first run are fixed and clipped), so each part that scrolls or holds controls is measured.
+// first run are fixed and clipped), so each part that scrolls or holds controls is measured. And the
+// servers card, cut at its foot.
 export const listOverflow = (page: Page): Promise<string[]> =>
 	page.evaluate(() => {
 		const parts = [
@@ -187,7 +188,12 @@ export const listOverflow = (page: Page): Promise<string[]> =>
 			},
 		);
 
-		return [...parts, ...controls].map(
+		// A card that clips its corners must never be shorter than what it holds: that is cut, not scrolled.
+		const cut = [...document.querySelectorAll('.srv-card')].filter(
+			(card) => card.scrollHeight > card.clientHeight + 1,
+		);
+
+		return [...parts, ...controls, ...cut].map(
 			(node) => `${node.tagName}.${node.className} ${(node.textContent ?? '').slice(0, 40)}`,
 		);
 	});

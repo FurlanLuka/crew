@@ -115,7 +115,7 @@ describe('the Workstreams page', () => {
 		await context.close();
 	});
 
-	it('opened → its session first, both folds closed, nothing read for them; all of it fits', async () => {
+	it('opened → its session first, both folds closed, nothing read for them until one opens', async () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, FRONT);
 		const folds = card.locator('details.fold');
@@ -129,7 +129,84 @@ describe('the Workstreams page', () => {
 		expect(commandsOf('env')).toEqual([]);
 
 		await openFold(card, 'Environment');
-		await waitUntil(() => commandsOf('env').length > 0);
+		await card.getByText('from store-api (api)').waitFor();
+		await card.getByText('set here', { exact: true }).waitFor();
+		await context.close();
+	});
+
+	it('a check’s failure while every server runs → how it is cleared', async () => {
+		const main = h.server.crew.machines.local?.worktrees.find((each) => each.ref === FRONT);
+
+		if (main) {
+			main.issues = [
+				{ stage: 'smoke', project: 'store-api', server: 'api', reason: 'died', detail: '' },
+			];
+		}
+
+		h.server.crew.setAnswer('dev_check', [
+			{ project: 'store-front', server: 'web', port: 54010, alive: true, listening: true },
+			{ project: 'store-api', server: 'api', port: 54012, alive: true, listening: true },
+		]);
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+
+		await card.getByText('That is from the last check. They run now').waitFor();
+		await context.close();
+	});
+
+	it('crew refuses a stop → its line on the card, which stays as it was', async () => {
+		h.server.crew.refuseCommand('dev_stop', 'Error: tmux is not answering');
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+
+		await card.getByRole('button', { name: 'Stop', exact: true }).click();
+		await card.locator('.result-line.bad', { hasText: 'tmux is not answering' }).waitFor();
+		expect(await card.locator('.srv-card').getAttribute('data-mode')).toBe('died');
+		await context.close();
+	});
+
+	it.each([1440, 720, 390])(
+		'%i wide, both folds open → nothing cut, nothing sideways',
+		async (width) => {
+			for (const ref of [FRONT, `vm1:${FRONT}`]) {
+				const { context, page } = await openQuiet('/chat/workstreams', { width, height: 800 });
+
+				await waitForTitle(page, 'Workstreams');
+				await row(page, ref).locator('.os-row-press').click();
+				const card = page.locator('.os-side');
+
+				await card.locator('.srv-line').first().waitFor();
+				await openFold(card, 'Environment');
+				await card.getByText('from store-api (api)').waitFor();
+				await openFold(card, 'Change or remove');
+				await Bun.sleep(300);
+				expect(await listOverflow(page)).toEqual([]);
+				await context.close();
+			}
+		},
+	);
+
+	it('a value half typed → kept while its fold is closed, while crew is read again, and past a Remove… cancelled', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+		const field = card.getByLabel('Variable and value');
+
+		await openFold(card, 'Environment');
+		await field.fill('STRIPE_KEY=sk_test_half');
+		const reads = commandsOf('ls_overrides').length;
+
+		await waitUntil(() => commandsOf('ls_overrides').length > reads, 8000);
+		expect(await field.isVisible()).toBe(true);
+		await openFold(card, 'Environment');
+		expect(await field.isVisible()).toBe(false);
+		await openFold(card, 'Environment');
+		await askRemove(card);
+		await page
+			.getByRole('dialog', { name: `Remove ${FRONT}?` })
+			.getByRole('button', { name: 'Cancel' })
+			.click();
+		expect(await field.isVisible()).toBe(true);
+		expect(await field.inputValue()).toBe('STRIPE_KEY=sk_test_half');
 		await context.close();
 	});
 
@@ -147,7 +224,7 @@ describe('the Workstreams page', () => {
 		await there.getByRole('button', { name: 'Ask Crew to change that…' }).click();
 		await waitForTitle(page, 'Crew');
 		expect(await crewBox(page).inputValue()).toBe(
-			"Let me open store-front/main's dev servers on studio-mini from my other devices",
+			"Let me open store-front/main's dev servers on studio-mini from this computer",
 		);
 		await context.close();
 	});
@@ -274,12 +351,12 @@ describe('the Workstreams page', () => {
 			.getByText('2 uncommitted files · 1 commit not on its base')
 			.waitFor({ timeout: 5000 });
 		expect(await confirm.getByText('2 open tasks').count()).toBe(1);
-		expect(await card.locator('.srv-card').count()).toBe(0);
+		expect(await card.locator('.srv-card').isVisible()).toBe(false);
 		await confirm.getByRole('button', { name: 'Cancel' }).click();
 		expect(commandsOf('rm_workstream')).toEqual([]);
 		await card.locator('.srv-line').first().waitFor();
 
-		await askRemove(card);
+		await card.getByRole('button', { name: 'Remove…' }).click();
 		await confirm.getByRole('button', { name: 'Remove workstream' }).click();
 		await card.waitFor({ state: 'detached', timeout: 5000 });
 		expect(commandsOf('rm_workstream')).toEqual([

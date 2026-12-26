@@ -6,15 +6,23 @@ const LOOPBACK = /^(localhost|127(\.\d+){3}|\[::1\]|.+\.localhost)$/;
 
 const isLoopback = (hostname: string): boolean => LOOPBACK.test(hostname);
 
+// The page's own address: over Tailscale or the proxy it is open on another computer, and a phone's
+// link has its own path.
+interface PageAddress {
+	hostname: string;
+	pathname: string;
+}
+
 interface OpensHereParams {
 	url: string;
 	// The server runs on another machine than crew's own.
 	isRemote: boolean;
-	// This page's own address: over Tailscale or the proxy it is open on another computer, and a phone's
-	// link has its own path.
-	page: { hostname: string; pathname: string };
+	page: PageAddress;
 }
 
+// Open on the computer crew runs on.
+export const isLocalPage = (page: PageAddress): boolean =>
+	isLoopback(page.hostname) && !isPhonePath(page.pathname);
+
 export const opensHere = ({ url, isRemote, page }: OpensHereParams): boolean =>
-	!isLoopback(new URL(url).hostname) ||
-	(!isRemote && isLoopback(page.hostname) && !isPhonePath(page.pathname));
+	!isLoopback(new URL(url).hostname) || (!isRemote && isLocalPage(page));

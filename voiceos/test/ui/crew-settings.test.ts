@@ -68,6 +68,31 @@ describe('the settings list', () => {
 		await waitForTitle(page, 'Settings');
 		await context.close();
 	});
+
+	it('Update pressed → the row stops saying it is out; opened again, not asked again', async () => {
+		h.server.crew.setAnswer('update_check', { current: '8.1.0', latest: '9.0.0', available: true });
+		const { context, page, card } = await openSection('updates', 'Updates');
+		const updates = bigCard(page).locator('[data-ref="updates"]');
+
+		await updates.getByText('9.0.0 is out').waitFor();
+		h.server.crew.setAnswer('update_check', {
+			current: '9.0.0',
+			latest: '9.0.0',
+			available: false,
+		});
+		await card.getByRole('button', { name: 'Update', exact: true }).click();
+		await updates.getByText('9.0.0 is out').waitFor({ state: 'detached' });
+		await card.getByRole('button', { name: "Restart crew's server" }).waitFor();
+		const asked = commandsOf('update_check').length;
+
+		await bigCard(page).locator('[data-ref="repos"]').getByRole('button', { name: 'Open' }).click();
+		await waitForTitle(page, 'Repos');
+		await page.getByRole('button', { name: 'Settings', exact: true }).click();
+		await waitForTitle(page, 'Settings');
+		await page.waitForTimeout(300);
+		expect(commandsOf('update_check')).toHaveLength(asked);
+		await context.close();
+	});
 });
 
 describe('Machines', () => {
@@ -177,6 +202,8 @@ describe('Addresses, disk and uninstall', () => {
 		// A port at its default reads empty, the placeholder says which.
 		const https = card.getByRole('textbox', { name: 'HTTPS port' });
 
+		expect(await https.count()).toBe(0);
+		await card.getByText('Ports', { exact: true }).click();
 		expect(await https.inputValue()).toBe('');
 		expect(await https.getAttribute('placeholder')).toBe('443 (default)');
 		await ip.fill('10.0.0.9');
@@ -188,6 +215,16 @@ describe('Addresses, disk and uninstall', () => {
 
 		await card.getByRole('button', { name: 'Trust on other devices' }).click();
 		await card.getByText('open http://192.168.1.20/crew-ca.pem').waitFor();
+		await context.close();
+	});
+
+	it('a port of its own → the ports shown at once', async () => {
+		h.server.crew.setAnswer('config_show', { server_ip: '192.168.1.20', proxy_port: 8080 });
+		const { context, card } = await openSection('network', 'Addresses and proxy');
+		const http = card.getByRole('textbox', { name: 'HTTP port' });
+
+		await http.waitFor();
+		expect(await http.inputValue()).toBe('8080');
 		await context.close();
 	});
 

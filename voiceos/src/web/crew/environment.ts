@@ -44,11 +44,16 @@ export const describeBindingSource = (value: string): string => {
 	return value.replace(TOKEN, '').trim() ? `${words}, inside a longer value` : words;
 };
 
-// Where crew env says a server's variable comes from, as the workstream's card says it.
+// Where crew env says a server's variable comes from: its own words ("from store-api (api)"), save the
+// two it leaves as code.
 export const describeEnvSource = ({ source, detail }: CrewEnvRow): string => {
 	if (source === 'override') {
 		return 'set here';
 	}
 
-	return source === 'binding' && detail ? describeBindingSource(detail) : detail || source;
+	if (detail === 'literal') {
+		return 'a fixed value';
+	}
+
+	return detail?.startsWith('{{') ? describeBindingSource(detail) : detail || source;
 };

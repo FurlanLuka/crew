@@ -203,6 +203,17 @@
 	overflow-wrap: normal;
 }
 /* A workstream's servers: its state and actions on top, the list, and a line's log under it. */
+/* The workstream card's parts, kept while its removal is asked. Each keeps its height: the card scrolls,
+   a part never shrinks out of sight. */
+.ws-parts {
+	display: contents;
+}
+.ws-parts[hidden] {
+	display: none;
+}
+.ws-parts > * {
+	flex: none;
+}
 .srv-card {
 	border-radius: 14px;
 	background: var(--elev-1);
@@ -279,7 +290,7 @@ button.srv-line:hover {
 	color: var(--label-3);
 	text-decoration: none;
 }
-.srv-reach {
+.srv-note {
 	margin: 0;
 	padding: 10px 14px;
 	border-top: 1px solid var(--sep);

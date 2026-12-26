@@ -130,6 +130,14 @@ export const describeHeadline = ({ mode, lines, issue }: DescribeHeadlineParams)
 	}
 };
 
+// Its servers run, yet the failure a check recorded stays: only the next check clears it, and that one
+// needs them stopped.
+export const isOnlyRecorded = ({ mode, lines, issue }: DescribeHeadlineParams): boolean =>
+	mode === 'died' &&
+	issue !== undefined &&
+	lines.some((line) => line.state === 'up') &&
+	!lines.some((line) => line.state === 'died');
+
 const CHIP: Record<ServerLine['state'], string> = {
 	died: 'died',
 	quiet: 'not listening yet',

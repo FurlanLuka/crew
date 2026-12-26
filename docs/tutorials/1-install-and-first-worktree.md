@@ -166,9 +166,10 @@ its log by itself, ending in `zsh: command not found: npm`.
 
 There are two ways out. **Ask Crew to fix it** hands Crew the failure, and the card stays beside the
 chat so I can watch the servers stop, restart and answer while it works. Or I fix it myself (here,
-the shell line [above](#before-you-start)) and press **Restart**. A failed install shows **Install
-again** instead. **Verify**, there while the servers are stopped, tries each one from scratch and
-clears a recorded failure once every one answers.
+the shell line [above](#before-you-start)) and press **Verify**, which tries each server from scratch
+and clears the failure once every one answers. Verify is there while the servers are stopped, so press
+**Stop** first if some run. A failed install shows **Install again** instead, and a server that only
+died later needs no more than **Restart**.
 
 ## Next
 

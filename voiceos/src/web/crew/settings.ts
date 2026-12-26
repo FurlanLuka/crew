@@ -1,6 +1,6 @@
 // Settings, pure: what crew update --check means for the page, the machine fields config set takes,
 // how many things a dry run lists, and the backups a restore goes back to.
-import { formatDay } from '../your-phone.js';
+import { formatDay } from '../format-day.js';
 import type { SetupCommand } from '../../crew/commands.js';
 import { countOf } from '../count.js';
 import { formatBytes } from './readers.js';
@@ -35,8 +35,8 @@ export interface ConfigField {
 	label: string;
 	hint: string;
 	placeholder: string;
-	// A port where crew stores 0 for "the default": shown empty, and empty saves 0.
-	isDefaultingPort?: boolean;
+	// A port, and the one crew uses where it stores 0: shown empty, and empty saves 0.
+	defaultPort?: number;
 }
 
 export const CONFIG_FIELDS: ConfigField[] = [
@@ -63,14 +63,14 @@ export const CONFIG_FIELDS: ConfigField[] = [
 		label: 'HTTP port',
 		hint: '',
 		placeholder: '80 (default)',
-		isDefaultingPort: true,
+		defaultPort: 80,
 	},
 	{
 		key: 'proxy_https_port',
 		label: 'HTTPS port',
 		hint: '-1 turns HTTPS off',
 		placeholder: '443 (default)',
-		isDefaultingPort: true,
+		defaultPort: 443,
 	},
 ];
 
@@ -79,17 +79,15 @@ export const CONFIG_FIELDS: ConfigField[] = [
 export const showConfigValue = (field: ConfigField, config: ConfigShow | null): string => {
 	const value = config?.[field.key];
 
-	return field.isDefaultingPort && !value ? '' : String(value ?? '');
+	return field.defaultPort && !value ? '' : String(value ?? '');
 };
 
 // A port that is not the one crew uses by itself: Settings then shows the ports unfolded.
 export const isPortChanged = (config: ConfigShow | null): boolean =>
-	CONFIG_FIELDS.some((field) => {
-		const value = showConfigValue(field, config);
+	CONFIG_FIELDS.some(({ key, defaultPort }) => {
+		const value = config?.[key];
 
-		return (
-			field.isDefaultingPort === true && value !== '' && value !== field.placeholder.split(' ')[0]
-		);
+		return defaultPort !== undefined && Boolean(value) && value !== defaultPort;
 	});
 
 export type UpdateState =
@@ -97,6 +95,12 @@ export type UpdateState =
 	// Installed, while crew's server still runs the one before it.
 	| { kind: 'restart'; installed: string }
 	| { kind: 'line'; text: string };
+
+// crew asks its release page each time, so an answer serves for an hour.
+const CHECK_FRESH_MS = 60 * 60_000;
+
+export const isCheckFresh = (last: { at: number } | null, now: number): boolean =>
+	last !== null && now - last.at < CHECK_FRESH_MS;
 
 // crew update --check --json for the page: a release to install, or the line crew update --check
 // prints (check.line) — crew's wording, never the page's own copy of it.
@@ -106,7 +110,8 @@ export const describeUpdate = (check: UpdateCheck, running: string | null): Upda
 		return null;
 	}
 
-	if (check.available && check.latest && !check.error && !check.dev) {
+	// The answer may be from before the server came back as that release.
+	if (check.available && check.latest && check.latest !== running && !check.error && !check.dev) {
 		return { kind: 'available', current: check.current, latest: check.latest };
 	}
 
@@ -133,7 +138,7 @@ export const planConfigSave = (
 			{
 				type: 'config_set',
 				key: field.key,
-				value: field.isDefaultingPort && value === '' ? '0' : value,
+				value: field.defaultPort && value === '' ? '0' : value,
 			},
 		];
 	});

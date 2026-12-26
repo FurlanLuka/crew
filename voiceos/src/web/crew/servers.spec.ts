@@ -7,6 +7,7 @@ import {
 	actionCommand,
 	describeHeadline,
 	describeServerChip,
+	isOnlyRecorded,
 	listProjectLines,
 	type LogTarget,
 	logCommandFor,
@@ -320,4 +321,21 @@ describe('listProjectLines', () => {
 
 		expect(listProjectLines({ runners, members: ['store-api'], issue: undefined })).toBe(runners);
 	});
+});
+
+describe('isOnlyRecorded', () => {
+	it.each([
+		[
+			'a check failed, every server runs now',
+			'died',
+			[line('web', 'up'), line('api', 'up')],
+			SMOKE_ISSUE,
+			true,
+		],
+		['one of them is dead', 'died', [line('web', 'up'), line('api', 'died')], SMOKE_ISSUE, false],
+		['nothing recorded', 'running', [line('web', 'up')], undefined, false],
+		['nothing runs', 'verify-failed', [line('web', 'stopped')], SMOKE_ISSUE, false],
+	] as const)('%s', (_, mode, lines, issue, expected) =>
+		expect(isOnlyRecorded({ mode, lines: [...lines], issue })).toBe(expected),
+	);
 });

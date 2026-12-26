@@ -1,5 +1,6 @@
 // Settings → Your phone, the pure half: crew's phone and Tailscale reads as the page says them, and
 // the QR code as one SVG path.
+import { formatDay } from './format-day.js';
 import qrcode from 'qrcode-generator';
 
 // crew server phones --json: one row per phone with its own key.
@@ -109,9 +110,6 @@ export const describeSince = (iso: string, now: number): string => {
 
 	return ms < DAY ? plural(Math.floor(ms / HOUR), 'hour') : plural(Math.floor(ms / DAY), 'day');
 };
-
-export const formatDay = (iso: string): string =>
-	new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 // "added Oct 24 · last opened 2 minutes ago"
 export const describePhone = (phone: PhoneRow, now: number): string =>

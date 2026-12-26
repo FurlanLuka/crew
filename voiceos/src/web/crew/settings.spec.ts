@@ -235,6 +235,7 @@ describe('the ports in Addresses and proxy', () => {
 		expect(isPortChanged(null)).toBe(false);
 		expect(isPortChanged(config)).toBe(false);
 		expect(isPortChanged({ ...config, proxy_port: 80, proxy_https_port: 443 })).toBe(false);
+		expect(isPortChanged({ ...config, server_ip: '10.0.0.9' })).toBe(false);
 		expect(isPortChanged({ ...config, proxy_port: 8080 })).toBe(true);
 		expect(isPortChanged({ ...config, proxy_https_port: -1 })).toBe(true);
 	});

@@ -37,7 +37,7 @@ runs. A misheard word can't delete work.
 A repo's environment computes a value for every workstream. Sometimes one workstream needs something
 else: a copy that should talk to a shared staging API, or a test key only one copy needs. That's
 **Environment** on the workstream's card. I type `VITE_API_URL=https://staging.example.com`, pick
-**store-front** instead of **every repo** in the menu beside it, and press **Set value**.
+**store-front** instead of **every repo** in the menu under it, and press **Set value**.
 
 The line then says what it replaces, and never the value itself. It goes to crew and to no session,
 so this is the place for a secret; don't paste one to Crew. A value set here wins over the repo's
@@ -49,7 +49,7 @@ next start, so press **Restart** after.
 A repo's environment reaches every server of that repo. A binding can also go to one server, which
 is how a monorepo's web app and its worker get different values: "give store-api's worker, and only
 the worker, STORE_URL from store-front's URL". On the worker that wins over a repo-wide line of the
-same variable, and **What each server gets** on a workstream's card shows it there.
+same variable. **Environment** on a workstream's card shows it, under **What each server gets**.
 [How crew works](../concepts.md#bindings) has the precedence spelled out.
 
 ## Checking a repo from nothing

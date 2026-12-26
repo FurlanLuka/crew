@@ -48,11 +48,11 @@ const Addresses = ({ machine }: { machine: string }) => {
 			{field.hint && <small className="c-dim">{field.hint}</small>}
 		</label>
 	);
-	const ports = CONFIG_FIELDS.filter((field) => field.isDefaultingPort);
+	const ports = CONFIG_FIELDS.filter((field) => field.defaultPort !== undefined);
 
 	return (
 		<form className="os-item os-form" onSubmit={(event) => void save(event)}>
-			{CONFIG_FIELDS.filter((field) => !field.isDefaultingPort).map(input)}
+			{CONFIG_FIELDS.filter((field) => field.defaultPort === undefined).map(input)}
 			{/* Rarely changed; one that was is not hidden. */}
 			{config.data && (
 				<details className="fold" open={isPortChanged(config.data)}>

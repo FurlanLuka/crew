@@ -27,7 +27,7 @@ and clicking but not for voice.
 crew's server starts the proxy and puts the page on it at `voice--os.<domain>`. You set it up in
 Settings → **Addresses and proxy**.
 
-![Addresses and proxy beside Settings: Server IP, SSH host, proxy domain, HTTP and HTTPS ports, and the proxy answering, after Trust on other devices](../images/crew/network.png)
+![Addresses and proxy beside Settings: Server IP, SSH host, proxy domain, Ports folded, and the proxy answering, after Trust on other devices](../images/crew/network.png)
 
 Two fields decide where the page lives:
 
@@ -42,8 +42,8 @@ reaches the page's own link when crew's server starts again. Type `/restart` in 
 Chat to do that. It ends the running sessions until they start again, so I do it when nothing is
 mid-task.
 
-On a Linux VM the proxy wants ports 80 and 443. If it can't have them, put other ones in **HTTP
-port** and **HTTPS port**, like 8080 and 8443.
+On a Linux VM the proxy wants ports 80 and 443. If it can't have them, open **Ports** and put other
+ones in **HTTP port** and **HTTPS port**, like 8080 and 8443.
 
 ### Trust the certificate
 

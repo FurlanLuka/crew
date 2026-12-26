@@ -63,13 +63,14 @@ describe('what crew recorded about a repo', () => {
 				{ name: 'web', command: 'bun run dev', port: 3000 },
 				{ name: 'worker', command: 'bun run jobs', port: 0 },
 			],
+			bindings: [
+				{ var: 'API_URL', value: '{{store-api}}' },
+				{ var: 'SIGNALS_URL', value: '{{signals}}' },
+			],
 		});
-		const labels = listRepoFacts(project, [])
-			.filter((fact) => fact.key.startsWith('server'))
-			.map((fact) => fact.label);
+		const labels = listRepoFacts(project, []).map((fact) => fact.label);
 
-		expect(labels).toEqual([labels[0] ?? '', '']);
-		expect(labels[0]).not.toBe('');
+		expect(labels).toEqual(['From', 'Install', 'Server', '', 'Environment', '', 'Used in']);
 	});
 
 	it('the workstreams that hold it, by name', () => {

@@ -158,8 +158,8 @@ describe('the Crew session', () => {
 		await context.close();
 	});
 
-	it('one to finish (…) → in its box with the cursor after it, nothing sent', async () => {
-		const { context, page } = await openQuiet('/');
+	it('one to finish (…) → in its box, ready to type, on a phone too; nothing sent', async () => {
+		const { context, page } = await openQuiet('/', PHONE);
 
 		await waitForTitle(page, 'Crew');
 		await bigCard(page).locator('.os-crew-hello .os-row-btn', { hasText: '…' }).first().click();

@@ -153,7 +153,7 @@ describe('without the voice keys', () => {
 		const card = sideCard(page, 'Voice');
 
 		await card.waitFor({ timeout: 5000 });
-		expect(await card.getByText('Not set').count()).toBe(3);
+		expect(await card.getByRole('button', { name: /^Add key for/ }).count()).toBe(3);
 		// Beside the session, which stays.
 		await waitForTitle(page, FRONT);
 		await card.getByRole('button', { name: 'Close Voice' }).click();

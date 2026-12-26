@@ -4,8 +4,8 @@ import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
 import { isOk, useCrew, useCrewAction } from '../../crew/api.js';
 import { ResultLine } from '../../crew/common.js';
 import { describeUpdate, type UpdateCheck } from '../../crew/settings.js';
+import { forgetUpdateCheck, keepUpdateCheck } from '../../crew/update-check.js';
 import { useOsActions } from '../os-context.js';
-import { keepUpdateCheck } from './use-update-state.js';
 
 const Installed = ({ version }: { version: string }) => {
 	const restart = useCrewAction(LOCAL_MACHINE);
@@ -68,6 +68,7 @@ export const UpdateSettings = () => {
 						onClick={async () => {
 							if (isOk(await action.run({ type: 'update' }))) {
 								setInstalled(update.latest);
+								forgetUpdateCheck();
 								check.refresh();
 							}
 						}}

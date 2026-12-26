@@ -2,7 +2,6 @@
 // from its head; the list (its servers, or its projects while they install); a line opens its log
 // beside the list. Verify and installs are followed here, not on a page of their own.
 import { useState } from 'react';
-import type { SetupCommand } from '../../crew/commands.js';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import { opensHere } from '../opens-here.js';
 import { isOk, isRefusedRead, useCrew, useCrewAction } from './api.js';
@@ -17,6 +16,7 @@ import {
 	actionCommand,
 	describeHeadline,
 	describeServerChip,
+	isOnlyRecorded,
 	isProjectList,
 	listProjectLines,
 	logCommandFor,
@@ -64,18 +64,12 @@ const ACTION_LABELS: Record<CardAction, string> = {
 };
 
 interface ServerAddressProps {
-	url: string | null;
+	url: string;
 	// This page can open it; else it is only said.
 	isLink: boolean;
-	// What a server with no address says instead.
-	chip: string;
 }
 
-const ServerAddress = ({ url, isLink, chip }: ServerAddressProps) => {
-	if (!url) {
-		return <span className="chip">{chip}</span>;
-	}
-
+const ServerAddress = ({ url, isLink }: ServerAddressProps) => {
 	const host = url.replace(/^https?:\/\//, '');
 
 	return isLink ? (
@@ -170,19 +164,12 @@ export const WorkstreamServers = ({
 	// The list keeps what it had, so a read crew now refuses says so under it.
 	const refused = [checks.reply, routes.reply, status.reply].find(isRefusedRead) ?? null;
 
-	const run = async (command: SetupCommand) => {
-		const reply = await action.run(command);
-
+	const press = async (pressed: CardAction) => {
+		await action.run(actionCommand(pressed, ref, row.issues ?? []));
 		onChanged();
 		checks.refresh();
 		routes.refresh();
 		status.refresh();
-
-		return reply;
-	};
-
-	const press = (pressed: CardAction) => {
-		void run(actionCommand(pressed, ref, row.issues ?? []));
 	};
 
 	const open = (next: LogTarget) => {
@@ -221,13 +208,18 @@ export const WorkstreamServers = ({
 							className={`btn sm ${each === 'start' && !isBroken ? 'primary' : ''}`}
 							title={each === 'verify' ? 'Tries each server alone, then stops it' : undefined}
 							disabled={action.isBusy}
-							onClick={() => press(each)}
+							onClick={() => void press(each)}
 						>
 							{ACTION_LABELS[each]}
 						</button>
 					))}
 				</span>
 			</div>
+			{isOnlyRecorded({ mode, lines, issue }) && (
+				<p className="srv-note">
+					That is from the last check. They run now: Stop, then Verify clears it.
+				</p>
+			)}
 			<div className={`srv-split ${target ? 'open' : ''}`}>
 				<div className="srv-list">
 					{isProjectList(mode)
@@ -264,11 +256,13 @@ export const WorkstreamServers = ({
 											{line.project} · {line.command}
 										</span>
 									</span>
-									<ServerAddress
-										url={line.url}
-										isLink={line.url !== null && isLink(line.url)}
-										chip={describeServerChip(line, isTried || mode === 'verifying')}
-									/>
+									{line.url ? (
+										<ServerAddress url={line.url} isLink={isLink(line.url)} />
+									) : (
+										<span className="chip">
+											{describeServerChip(line, isTried || mode === 'verifying')}
+										</span>
+									)}
 								</button>
 							))}
 					{!isProjectList(mode) && lines.length === 0 && (
@@ -291,7 +285,7 @@ export const WorkstreamServers = ({
 				)}
 			</div>
 			{isOutOfReach && (
-				<p className="srv-reach">
+				<p className="srv-note">
 					These addresses open only on {isRemote ? machineTitle : 'the computer crew runs on'}.{' '}
 					<button type="button" className="os-link" onClick={onReach}>
 						Ask Crew to change that…

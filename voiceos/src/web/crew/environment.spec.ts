@@ -21,10 +21,13 @@ describe('describeEnvSource', () => {
 		expect(describeEnvSource({ ...row, source: 'override', detail: 'worktree override' })).toBe(
 			'set here',
 		);
-		expect(describeEnvSource({ ...row, source: 'binding', detail: '{{store-api/api}}' })).toBe(
-			"store-api api's URL",
+		expect(describeEnvSource({ ...row, source: 'binding', detail: 'from store-api (api)' })).toBe(
+			'from store-api (api)',
 		);
-		expect(describeEnvSource({ ...row, source: 'binding', detail: 'sk_live_hush' })).toBe(
+		expect(describeEnvSource({ ...row, source: 'binding', detail: '{{worktree}}' })).toBe(
+			"the workstream's name",
+		);
+		expect(describeEnvSource({ ...row, source: 'binding', detail: 'literal' })).toBe(
 			'a fixed value',
 		);
 		expect(

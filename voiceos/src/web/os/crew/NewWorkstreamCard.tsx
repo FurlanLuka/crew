@@ -8,7 +8,7 @@ import { ResultLine } from '../../crew/common.js';
 import type { CrewProject, CrewWorkstream } from '../../crew/types.js';
 import {
 	describeNewWorkstream,
-	listProjectWorkstreams,
+	listProjects,
 	planWorkstream,
 	suggestProject,
 } from '../../crew/workstreams.js';
@@ -32,10 +32,8 @@ export const NewWorkstreamCard = () => {
 	const [typedProject, setTypedProject] = useState<string | null>(null);
 	const [name, setName] = useState('');
 	const [picks, setPicks] = useState<string[]>([]);
-	const known = [
-		...new Set(listProjectWorkstreams(workstreams.data ?? []).map((row) => row.project)),
-	];
-	const project = typedProject ?? suggestProject(workstreams.data ?? [], picks);
+	const known = listProjects(workstreams.data ?? []);
+	const project = typedProject ?? suggestProject(workstreams.data, picks);
 	const plan = { project, name, repos: picks };
 	const command = planWorkstream(plan);
 
@@ -57,7 +55,7 @@ export const NewWorkstreamCard = () => {
 			return;
 		}
 
-		const ref = `${project.trim()}/${name.trim()}`;
+		const { ref } = command;
 
 		finish({
 			reply: await action.run(command),
@@ -113,7 +111,7 @@ export const NewWorkstreamCard = () => {
 						value={project}
 						onChange={(event) => setTypedProject(event.target.value)}
 					/>
-					<small className="c-dim">The group it is listed under</small>
+					{!project && <small className="c-dim">The group it is listed under</small>}
 				</label>
 				<datalist id={PROJECTS_LIST}>
 					{known.map((each) => (
@@ -121,7 +119,10 @@ export const NewWorkstreamCard = () => {
 					))}
 				</datalist>
 				<ResultLine
-					reply={[action.last, repos.reply].find((reply) => reply && !isOk(reply)) ?? null}
+					reply={
+						[action.last, repos.reply, workstreams.reply].find((reply) => reply && !isOk(reply)) ??
+						null
+					}
 				/>
 				<small className="c-dim" role="status">
 					{describeNewWorkstream(plan)}

@@ -139,8 +139,9 @@ Activate `store/main` and it's in the list like a local session, with Build box 
 
 ![The Sessions list: store/main and store/wrk1 on This Mac, and store/main on Build box, each with Open](../images/chat/sessions.png)
 
-Writing to it works the same as before: open its session and type. Its dev servers are the VM's own, so
-their links are the VM's addresses. [The next tutorial](4-from-anywhere.md) is about reaching those.
+Writing to it works the same as before: open its session and type. Its dev servers are the VM's own,
+so their addresses are the VM's: a `localhost` one opens only there. [The next
+tutorial](4-from-anywhere.md) is about reaching those.
 
 When the link drops, the sessions on the VM keep working. The machine shows as out of reach, what
 you send it waits, and it goes when the link is back.
@@ -160,7 +161,7 @@ is mid-task.
 
 ## Rename or remove it
 
-"Rename the machine store-vm to Build box" is for Crew. **Remove…** is under the machine in Settings →
+"Rename the machine store-vm to Build box" is for Crew. **Remove…** is on the machine's line in Settings →
 **Machines**, and it works while the machine is out of reach too.
 
 Removing a machine only stops the main driving it. The page asks first, and says so: its sessions,
