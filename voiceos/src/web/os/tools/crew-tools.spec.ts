@@ -18,4 +18,12 @@ describe('the pages of what crew holds', () => {
 			expect(summary).toStartWith('2 ');
 		},
 	);
+
+	it.each([workstreamsPage, reposPage])(
+		'nothing read yet → no count, where none at all is said',
+		({ describe: describePage }) => {
+			expect(describePage({ data: { rows: null } } as never).summary).toBe('');
+			expect(describePage({ data: { rows: [] } } as never).summary).toStartWith('0 ');
+		},
+	);
 });

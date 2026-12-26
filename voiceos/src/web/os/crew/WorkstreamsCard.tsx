@@ -31,7 +31,7 @@ export const WorkstreamsCard = ({ report }: ToolViewProps<CrewPageData, object>)
 	);
 	const groups = useMemo(() => groupWorkstreams(reads, machines), [reads, machines]);
 
-	useLiveReport(useNamedRows(groups), report);
+	useLiveReport(useNamedRows(groups, isAllRead(reads)), report);
 
 	return (
 		<PageCard

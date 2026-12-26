@@ -23,7 +23,8 @@ import { sendWords } from './mutations.js';
 import { openByRefActions, openRef } from './session-tools.js';
 
 export interface CrewPageData {
-	rows: { id: string; name: string; isFailed: boolean }[];
+	// null: no machine has answered yet, which is not the same as holding none.
+	rows: { id: string; name: string; isFailed: boolean }[] | null;
 }
 
 export interface WorkstreamPaneData {
@@ -137,18 +138,19 @@ export const repoView = defineTool({
 // --- The pages ---
 
 const describePage = (data: CrewPageData, title: string, one: string) => {
-	const failed = data.rows.filter((row) => row.isFailed);
+	const rows = data.rows ?? [];
+	const failed = rows.filter((row) => row.isFailed);
 
 	return {
 		title,
 		spokenTitle: `the ${title.toLowerCase()}`,
-		summary: countOf(data.rows.length, one),
+		summary: data.rows ? countOf(rows.length, one) : '',
 		context: {
 			pane: `every ${one} crew has`,
-			total: data.rows.length,
+			total: data.rows ? rows.length : 'not read yet',
 			failing: failed.map((row) => row.name),
 		},
-		entities: data.rows.map((row) => ({ id: row.id, label: row.name })),
+		entities: rows.map((row) => ({ id: row.id, label: row.name })),
 	};
 };
 
@@ -170,7 +172,7 @@ const pageActions = (): MaybeAction[] => [
 
 export const workstreamsPage = defineTool({
 	name: TOOL.workstreams,
-	load: async (): Promise<CrewPageData> => ({ rows: [] }),
+	load: async (): Promise<CrewPageData> => ({ rows: null }),
 	describe: ({ data }) => describePage(data, 'Workstreams', 'workstream'),
 	actions: () => [
 		action('open', "Show a workstream's setup", workstreamView, {
@@ -190,7 +192,7 @@ export const workstreamsPage = defineTool({
 
 export const reposPage = defineTool({
 	name: TOOL.repos,
-	load: async (): Promise<CrewPageData> => ({ rows: [] }),
+	load: async (): Promise<CrewPageData> => ({ rows: null }),
 	describe: ({ data }) => describePage(data, 'Repos', 'repo'),
 	actions: () => [
 		action('open', "Show a repo's setup", repoView, {

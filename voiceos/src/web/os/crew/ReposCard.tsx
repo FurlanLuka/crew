@@ -38,7 +38,7 @@ export const ReposCard = ({ report }: ToolViewProps<CrewPageData, object>) => {
 	const isReading = repos.some((read) => read.reply === null);
 	const failed = countFailed(groups);
 
-	useLiveReport(useNamedRows(groups), report);
+	useLiveReport(useNamedRows(groups, isAllRead(repos)), report);
 
 	return (
 		<PageCard
