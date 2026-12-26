@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="claude:search" content="{{search}}">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#2b2f36;color:#f2f5f8;font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1488px;margin:0 auto;padding:28px 24px 56px}
+h1{margin:0;font-size:32px;line-height:1.1;letter-spacing:-.02em}
+main>p{margin:10px 0 0;max-width:68ch;color:#d3d8de}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 0}
+.bar button,.strip button{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#3d424b;color:#f2f5f8;font:500 15px/1 inherit;font-family:inherit;cursor:pointer}
+.bar button[aria-pressed=true]{background:#fff;color:#000}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+h2{margin:32px 0 10px;font-size:16px;font-weight:600}
+.shot{overflow:hidden;background:#050607;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.shot iframe{display:block;border:0;transform-origin:0 0}
+#phone{max-width:390px;border-radius:32px}
+small{display:block;margin-top:24px;font-size:14px;color:#b9c0c9}
+.strip{display:none}
+body.full{overflow:hidden}
+body.full main{display:none}
+body.full .strip{display:flex;position:fixed;inset:0;flex-direction:column}
+.strip button{flex:none;border-radius:0;background:#2b2f36}
+.strip iframe{flex:1;width:100%;border:0}
+@media(max-width:600px){main{padding:20px 16px 40px}h1{font-size:27px}}
+</style></head><body>
+<main>
+<h1>{{title}}</h1>
+<p>{{idea}}</p>
+<div class="bar"><button id="busy" type="button" aria-pressed="true">Three things waiting</button><button id="quiet" type="button" aria-pressed="false">Nothing waiting</button><button id="open" type="button">Fill this screen</button></div>
+<h2>Wide window</h2><div class="shot" id="wide" data-w="1440" data-h="900"></div>
+<h2>Phone</h2><div class="shot" id="phone" data-w="390" data-h="844"></div>
+<small>A mockup with example data. {{works}}</small>
+</main>
+<div class="strip"><button id="close" type="button">← Back to both sizes</button></div>
+<script type="text/plain" id="css">
+{{css}}
+</script>
+<script type="text/plain" id="js">
+{{js}}
+</script>
+<script>
+{
+  // Each size is its own frame, so the page's real width rules decide the layout.
+  const text = (id) => document.getElementById(id).textContent;
+  let isQuiet = false;
+  const frame = (label) => {
+    const el = document.createElement('iframe');
+    el.title = label;
+    el.srcdoc = '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + text('css') + '</style><div id="root"></div><script>const SCREEN = "{{screen}}", IS_QUIET = ' + isQuiet + ';\n' + text('js') + '<' + '/script></html>';
+    return el;
+  };
+  const shots = [...document.querySelectorAll('.shot')];
+  const fit = () => shots.forEach((shot) => {
+    const { w, h } = shot.dataset, scale = Math.min(1, shot.clientWidth / w), el = shot.firstElementChild;
+    if (!el || !shot.clientWidth) return;
+    el.style.cssText = `width:${w}px;height:${h}px;transform:scale(${scale})`;
+    shot.style.height = h * scale + 'px';
+  });
+  const strip = document.querySelector('.strip');
+  const show = () => {
+    const isFull = location.hash === '#full';
+    document.body.classList.toggle('full', isFull);
+    strip.querySelector('iframe')?.remove();
+    if (isFull) strip.append(frame('The home screen, filling this screen'));
+    fit();
+  };
+  const fill = () => {
+    shots.forEach((shot) => shot.replaceChildren(frame(shot.id === 'wide' ? 'Wide window' : 'Phone')));
+    for (const id of ['busy', 'quiet']) document.getElementById(id).setAttribute('aria-pressed', String((id === 'quiet') === isQuiet));
+    fit();
+  };
+  document.getElementById('busy').onclick = () => { isQuiet = false; fill(); };
+  document.getElementById('quiet').onclick = () => { isQuiet = true; fill(); };
+  document.getElementById('open').onclick = () => { location.hash = 'full'; };
+  document.getElementById('close').onclick = () => { location.hash = 'sizes'; };
+  addEventListener('hashchange', show);
+  const watch = new ResizeObserver(fit);
+  shots.forEach((shot) => watch.observe(shot));
+  fill();
+  show();
+}
+</script>
+</body></html>

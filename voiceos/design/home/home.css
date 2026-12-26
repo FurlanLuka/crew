@@ -1,0 +1,39 @@
+/* Only what a home screen adds to Chat's own styles. */
+.hm-list { gap: 16px; }
+.hm-list > section { flex: none; }
+.hm-list .os-list-row { min-height: 64px; }
+.hm-ask { display: grid; gap: 8px; }
+.hm-ask .sheet { max-height: none; animation: none; background: var(--elev-2); box-shadow: none; }
+.hm-who { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 4px 0 10px; font-size: 13px; }
+.hm-who b { font-weight: 600; white-space: nowrap; }
+.hm-who span { flex: 1; min-width: 0; color: var(--label-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.hm-side-foot { border-top: 1px solid var(--sep); }
+
+/* Workstreams */
+.hm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; padding: 6px 0 10px; }
+.hm-ws { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border-radius: 14px; background: var(--elev-2); }
+.hm-ws header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hm-ws header b { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-ws header small { font-size: 12.5px; }
+.hm-now { margin: 0; font-size: 13px; line-height: 1.5; color: var(--label-2); }
+.hm-tasks { display: grid; gap: 2px; margin: 0 -8px; }
+.hm-tasks button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 34px; padding: 4px 8px; border: 0; border-radius: 9px; background: none; font-size: 13px; text-align: left; }
+.hm-tasks button:hover { background: var(--fill); }
+.hm-tasks b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-tasks small { font-size: 12px; white-space: nowrap; }
+.hm-tasks .dot { width: 7px; height: 7px; }
+.hm-ws footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 4px; }
+.hm-ws footer .btn svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+.os-side .hm-rows { gap: 8px; }
+
+/* What next */
+.hm-next { width: 100%; max-width: 760px; margin: 0 auto; padding: 44px 0 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.hm-brief { display: grid; gap: 10px; padding: 0 10px; }
+.hm-brief p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--label-2); text-wrap: pretty; }
+.os-phone .hm-next { padding: 18px 0 16px; gap: 18px; }
+.os-phone .hm-brief h1 { font-size: 24px; }
+.os-phone .hm-ws footer .btn { flex: 1; }
+.os-phone .hm-list .os-list-row { flex-wrap: nowrap; }
+.os-phone .hm-list .os-row-state { display: none; }
