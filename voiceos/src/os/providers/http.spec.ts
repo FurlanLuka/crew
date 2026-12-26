@@ -6,12 +6,17 @@ import { createJev, JevError } from './jev.js';
 interface Sent {
 	url: string;
 	headers: Headers;
+	body: string;
 }
 
 const answering = (response: () => Response) => {
 	const sent: Sent[] = [];
 	const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
-		sent.push({ url: String(input), headers: new Headers(init?.headers) });
+		sent.push({
+			url: String(input),
+			headers: new Headers(init?.headers),
+			body: String(init?.body),
+		});
 
 		return response();
 	}) as unknown as typeof fetch;
@@ -76,6 +81,8 @@ describe('Jev over HTTP', () => {
 			'Fix cart totals',
 		);
 		expect(sent).toHaveLength(1);
+		expect(sent[0]?.body).toContain('the cart totals are off');
+		expect(sent[0]?.body).toContain('Add a task');
 	});
 
 	it.each([401, 403])('%d → the key was refused', async (status) => {

@@ -823,13 +823,13 @@ export class OmnioRelay {
 
 		// A call in Omnio's own wording did nothing, and said so: no other answer is coming for the words
 		// it was about
+		const isAwaited = outcome.status === 'superseded' && outcome.awaitsWords === true;
 		const isLeftToWords =
-			outcome.status === 'superseded' &&
-			(outcome.awaitsWords === true || this.session.messagePane !== null);
+			isAwaited || (outcome.status === 'superseded' && this.session.messagePane !== null);
 
 		if (!isHeard && isLeftToWords) {
 			if (this.heardTurn === heardAtStart) {
-				this.isNextOwed = this.relay.early?.isCall === true;
+				this.isNextOwed = isAwaited || this.relay.early?.isCall === true;
 			} else {
 				this.owed.add(this.heardTurn);
 			}

@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
 import type { Observation } from '../shared/protocol.js';
 import { loadTranscript, restoreHistory } from './history.js';
+import * as tail from './transcript-tail.js';
 import { findTranscript, readBeforeCompaction } from './transcript-tail.js';
 
 configureLog({ quiet: true });
@@ -242,5 +243,15 @@ describe('a restart, over real transcript files', () => {
 		]);
 
 		expect(await restore()).toEqual(['first', 'after']);
+	});
+
+	it('what came before the compaction cannot be read → the rest still shows', async () => {
+		const readable = spyOn(tail, 'readBeforeCompaction').mockRejectedValue(new Error('EIO'));
+
+		write([said(1, 'first'), boundary(2), said(3, 'after', { parentUuid: uuidOf(2) })]);
+		const texts = await restore();
+
+		readable.mockRestore();
+		expect(texts).toEqual(['after']);
 	});
 });
