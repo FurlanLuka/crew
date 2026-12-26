@@ -42,7 +42,7 @@ export const planTypedSend = (state: State, ref: string, raw: string): TypedSend
 	const send: Input = { type: 'send', ref, text, ...(isAside ? { aside: true as const } : {}) };
 
 	// A workstream's session out of the active set is activated, and its start sends the words. A
-	// setup session runs for Set up's chat and is never in the set.
+	// setup session is never in the set.
 	if (!isTaskRef(ref) && !isSetupRef(ref) && !isActive(state, ref)) {
 		return { ok: true, inputs: [send, { type: 'activate', ref }], isQueued: true };
 	}

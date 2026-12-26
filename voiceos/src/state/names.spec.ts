@@ -126,6 +126,9 @@ describe('rename_session', () => {
 });
 
 describe('names_loaded', () => {
+	it('one saved for Crew → dropped: it keeps its own', () =>
+		expect(connected([{ type: 'names_loaded', names: { setup: 'Bob' } }]).names).toEqual({}));
+
 	it('saved names → kept for this Mac and known machines, dropped for an unknown one', () => {
 		const state = connected([
 			{

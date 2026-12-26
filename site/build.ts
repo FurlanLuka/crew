@@ -48,7 +48,7 @@ const GUIDES: Guide[] = [
     slug: 'everyday',
     file: 'docs/tutorials/5-everyday-and-maintenance.md',
     kicker: 'Tutorial 5',
-    blurb: 'Duplicating, renaming and removing worktrees, a value for one worktree, checks, moving machines, cleaning up.',
+    blurb: 'Adding, renaming and removing workstreams, a value for one workstream, checks, moving machines, cleaning up.',
     featured: true,
   },
   {
@@ -62,7 +62,7 @@ const GUIDES: Guide[] = [
     file: 'docs/guides/setup.md',
     kicker: 'Reference',
     blurb:
-      'Where projects, workspaces, worktrees and machines are configured. Every form runs a crew command and shows it to you before you press anything.',
+      'Crew, the session that sets everything up, and the pages for workstreams, repos, machines, backups and the rest.',
   },
   {
     slug: 'chat-commands',
@@ -75,7 +75,7 @@ const GUIDES: Guide[] = [
     file: 'docs/concepts.md',
     kicker: 'Reference',
     blurb:
-      'What a project, a workspace and a worktree are, how services find each other, and how crew proves a copy works.',
+      'What a repo, a project and a workstream are, how services find each other, and how crew proves a copy works.',
   },
   {
     slug: 'commands',

@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { noteCrewChange, useCrewChange } from './crew-changes.js';
 import type { SetupCommand } from '../crew/commands.js';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
-import { isOk, readCrewLine, runCrew, useCrew } from './setup/api.js';
-import { describeTrust } from './setup/settings/settings.js';
+import { isOk, readCrewLine, runCrew, useCrew } from './crew/api.js';
+import { describeTrust } from './crew/settings.js';
 import { isPhoneCode, type PhoneCode, type PhoneRow, type TailscaleStatus } from './your-phone.js';
 
 export interface YourPhone {

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -34,7 +35,7 @@ const (
 // tests from inside a tmux pane — the normal case for a tmux tool — would
 // otherwise aim every command here, including the kill-server below, at the
 // developer's real server. Production code strips it for the same reason
-// (EnvWithoutTMUX), but only on the commands it owns.
+// (EnvForTmux), but only on the commands it owns.
 //
 // TMUX_TMPDIR isolates the server so no test can address a real session; HOME
 // keeps the developer's ~/.tmux.conf out (a global `destroy-unattached on`
@@ -560,5 +561,24 @@ func TestTmuxSendKeys_LogsRedacted(t *testing.T) {
 	}
 	if !strings.Contains(string(data), "export K=…; PORT=1 x") || strings.Contains(string(data), "s3cret") {
 		t.Errorf("debug.log =\n%s", data)
+	}
+}
+
+func TestEnvForTmux_NothingOfTheSessionItRanFrom(t *testing.T) {
+	t.Setenv("TMUX", "/tmp/x,1,0")
+	t.Setenv(InChatEnv, "1")
+	t.Setenv("CREW_REF", "store-front/main")
+	t.Setenv("CREW_TASK", "store-front/main#1")
+	t.Setenv("KEPT", "yes")
+
+	env := EnvForTmux()
+	if !slices.Contains(env, "KEPT=yes") {
+		t.Error("KEPT was dropped")
+	}
+	for _, e := range env {
+		name, _, _ := strings.Cut(e, "=")
+		if name == "TMUX" || slices.Contains(sessionVars, name) {
+			t.Errorf("%s reached tmux", name)
+		}
 	}
 }

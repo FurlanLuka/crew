@@ -1,5 +1,5 @@
 // GET /api/v1/workstreams/:ref/servers/:name/logs: a dev server's last log lines, read by crew on the
-// workstream's own machine (Set up's door, through its link when that is a remote).
+// workstream's own machine (the page's command door, through its link when that is a remote).
 import { z } from 'zod';
 import type { RunSetupCommand } from '../crew/api.js';
 import { readReply } from '../crew/task-effects.js';

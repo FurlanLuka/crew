@@ -1,4 +1,4 @@
-// POST /api/crew: Set up's one door to crew. The page sends {machine, command}; the command is
+// POST /api/crew: the page's one door to crew. The page sends {machine, command}; the command is
 // checked against crew/commands.ts and run here or on that machine through its link. Logs carry the
 // command's type, the machine, the exit code and the time — never an argument or an output, which
 // can hold binding values, a bundle or a key.
@@ -161,13 +161,15 @@ export interface HandleCrewRequestParams {
 	now?: () => number;
 }
 
-// Least privilege: a phone may look, but a lost phone must not be able to mint more phones or
-// open the machine to the network.
+// Least privilege: a phone may look, but a lost phone must not be able to mint more phones, open the
+// machine to the network, or put crew back or take it off.
 const MAC_ONLY_COMMANDS: ReadonlySet<string> = new Set([
 	'phones_add',
 	'phones_rm',
 	'tailscale_serve',
 	'tailscale_off',
+	'restore',
+	'uninstall',
 ]);
 
 // Every refusal before a command is known is logged the same way: the status and crew's reason,
@@ -233,7 +235,7 @@ export const handleCrewRequest = async ({
 	if (isPhone && MAC_ONLY_COMMANDS.has(command.type)) {
 		log.warn('crew api refused for a phone', { type: command.type, machine });
 
-		return fail(403, 'Manage phones and Tailscale from the Mac.');
+		return fail(403, 'This is done from the Mac, not a phone.');
 	}
 
 	const startedAt = now();

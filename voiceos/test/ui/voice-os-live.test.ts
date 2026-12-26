@@ -88,24 +88,6 @@ describe('voice on as the tab opens', () => {
 		await context.close();
 	});
 
-	it('leaving the tab turns voice off; coming back turns it on again', async () => {
-		const { context, page } = await open(`/chat/session/${FRONT}`);
-
-		await waitForTitle(page, FRONT);
-		await voiceIs(page, 'on');
-		await page.getByRole('button', { name: 'crew Chat' }).click();
-		await page.locator('.launch-choice', { hasText: 'Chat' }).waitFor({ timeout: 5000 });
-		await waitUntil(() => voiceSent().length === 2);
-		await page.locator('.launch-choice', { hasText: 'Chat' }).click();
-		await voiceIs(page, 'on');
-		expect(voiceSent()).toEqual([
-			{ type: 'voice', on: true },
-			{ type: 'voice', on: false },
-			{ type: 'voice', on: true },
-		]);
-		await context.close();
-	});
-
 	it('a browser that keeps the mic shut → one line to tap the mic, its reason, and no retry', async () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`, undefined, h.server, refuseMic);
 

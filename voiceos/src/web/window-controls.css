@@ -1,12 +1,8 @@
 /* Room for iPadOS's window controls over an installed app's top left corner (use-window-controls.ts):
-   each top bar starts to their right. Last in index.css, after every bar's own padding. */
+   the top bar starts to their right. After os.css in index.css, whose padding it replaces. */
 html[data-window-controls] {
 	--window-controls: 84px;
 }
 html[data-window-controls] .os .os-top {
 	padding-left: var(--window-controls);
-}
-/* Set up's toolbar floats, centred: only what its own margin does not already clear. */
-html[data-window-controls] .setup .top {
-	padding-left: max(14px, calc(var(--window-controls) - (100vw - min(1200px, 100vw - 32px)) / 2));
 }

@@ -11,11 +11,13 @@ import { toLocalRef } from '../../shared/machine-ref.js';
 import { describeModel } from '../models.js';
 import {
 	type Tone,
+	canActivate,
 	canStartTask,
 	hasTaskRun,
 	clip,
 	describeKind,
 	isManaged,
+	isMeantToRun,
 	isOffline,
 	lookOfSession,
 	machineTitle,
@@ -45,6 +47,8 @@ export interface ListGroup {
 	isOffline?: boolean;
 	// One of Chat's groups.
 	groupId?: string;
+	// The Crew session's: always there, so no list counts it.
+	isCrew?: true;
 	rows: ListRow[];
 }
 
@@ -174,7 +178,7 @@ const toSessionRow = (
 		title: session.label,
 		// As the board says it: where it runs (another machine), what it is and its model; or only that
 		// it is inactive.
-		sub: session.isActive
+		sub: isMeantToRun(session)
 			? [
 					session.machine === null ? '' : machineTitle(machines, session.machine),
 					describeKind(session.kind),
@@ -187,7 +191,7 @@ const toSessionRow = (
 		tone: look.tone,
 		// The row says only that it needs you; its rail entry says what for.
 		state: look.tone === 'needs' ? 'Needs you' : look.state,
-		action: session.isActive ? 'open' : 'activate',
+		action: canActivate(session) ? 'activate' : 'open',
 		screen: { kind: 'session', ref: session.ref },
 		...(offline ? { isOffline: true } : {}),
 	};
@@ -213,8 +217,8 @@ const inactiveByMachine = (params: SessionsParams): ListGroup[] => {
 		.filter((group) => group.rows.length > 0);
 };
 
-// The active sessions, Chat's groups first in the bar's order, then those in no group under Other;
-// the inactive ones only when asked for all. A group named alone shows only that group.
+// The Crew session, then the active sessions, Chat's groups first in the bar's order, then those in no
+// group under Other; the inactive ones only when asked for all. A group named alone shows only that group.
 export const groupSessions = (
 	params: SessionsParams,
 	{ group: said, all = false }: SessionsQuery = {},
@@ -266,7 +270,13 @@ export const groupSessions = (
 		};
 	}
 
+	const crew = params.sessions.filter((session) => session.kind === 'setup');
 	const sections: ListGroup[] = [
+		{
+			head: 'Crew',
+			isCrew: true as const,
+			rows: crew.map((session) => toSessionRow(params, session)),
+		},
 		...named.map(({ group, rows }) => ({ head: groupTitle(group), groupId: group.id, rows })),
 		// With no group, Other would set them apart from nothing: they are simply the active ones.
 		{ head: named.length > 0 ? OTHER_HEAD : 'Active', rows: others },

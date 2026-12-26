@@ -1,8 +1,7 @@
 // Other machines, read the same way by the server and the page.
 
-import { LOCAL_MACHINE, isSetupRef, machineOf, readMachine, toLocalRef } from './machine-ref.js';
+import { LOCAL_MACHINE, machineOf, toLocalRef } from './machine-ref.js';
 import type { MachineConfig, State } from './protocol.js';
-import { listOpenAsks } from './active.js';
 
 // What ssh is given as its destination: a host alias or user@host, never something it would read as
 // an option.
@@ -69,24 +68,3 @@ export const readGivenName = (state: State, ref: string): string | undefined =>
 // The one reading of what a session is called: the developer's own name for it, else crew's label.
 export const readSessionLabel = (state: State, ref: string): string =>
 	state.names[ref] ?? state.sessions[ref]?.label ?? toLocalRef(ref);
-
-// Asks and a "needs you" line: what the counts, the cards, the recap and Elsewhere all mean by waiting.
-// machine: undefined for every machine, LOCAL_MACHINE or an id for one.
-export const listWaitingRefs = (state: State, machine?: string): string[] => {
-	const waiting = new Set([
-		...listOpenAsks(state).map((ask) => ask.ref),
-		...Object.values(state.sessions)
-			.filter((session) => session.needsUser && !isSetupRef(session.ref))
-			.map((session) => session.ref),
-	]);
-
-	const place = (ref: string): number => {
-		const index = state.order.indexOf(ref);
-
-		return index < 0 ? Number.MAX_SAFE_INTEGER : index;
-	};
-
-	return [...waiting]
-		.filter((ref) => machine === undefined || readMachine(ref) === machine)
-		.sort((left, right) => place(left) - place(right));
-};

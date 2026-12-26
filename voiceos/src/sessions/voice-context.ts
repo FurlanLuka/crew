@@ -79,12 +79,10 @@ export const appendVoiceContext = (orientation: string): string => {
 	return [orientation.trim(), VOICE_OS_CONTEXT].filter(Boolean).join('\n\n');
 };
 
-export const BRIEFING_VERSION = createHash('sha256')
-	// A resumed session keeps its creation prompt, so a context change is briefed once per version.
-	.update(VOICE_OS_CONTEXT)
-	.digest('hex')
-	.slice(0, 12);
+// A resumed session keeps its creation prompt, so a changed context is briefed once per version.
+export const versionOf = (context: string): string =>
+	createHash('sha256').update(context).digest('hex').slice(0, 12);
 
-export const buildBriefing = (text: string): string => {
-	return `(crew, not the developer: this session now runs in crew's Chat. Keep this in mind from here on.)\n\n${VOICE_OS_CONTEXT}\n\n---\n\n${text}`;
+export const buildBriefing = (text: string, context: string): string => {
+	return `(crew, not the developer: this session now runs in crew's Chat. Keep this in mind from here on; where crew told you otherwise before, this holds.)\n\n${context}\n\n---\n\n${text}`;
 };

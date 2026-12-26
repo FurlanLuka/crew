@@ -18,6 +18,9 @@ export const screenOfPane = (pane: {
 			return { kind: 'list', list: 'tasks' };
 		case TOOL.sessions:
 			return { kind: 'list', list: 'sessions' };
+		case TOOL.workstreams:
+		case TOOL.repos:
+			return { kind: 'page', page: pane.tool };
 		case TOOL.settings:
 			return { kind: 'settings' };
 		default:

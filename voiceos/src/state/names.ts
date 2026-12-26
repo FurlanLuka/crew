@@ -1,3 +1,4 @@
+import { isSetupRef } from '../shared/machine-ref.js';
 import { isKnownMachineRef, readGivenName } from '../shared/machines.js';
 import type { Input, State } from '../shared/protocol.js';
 import { normalizeName } from './refs.js';
@@ -65,7 +66,7 @@ export const reduceName = (state: State, input: NameInput): ReducerResult => {
 
 		case 'names_loaded': {
 			// A name given since boot wins over the saved one for that ref; a saved name now taken, or one
-			// no letter or digit survives in, is dropped.
+			// no letter or digit survives in, is dropped, and Crew's too: it keeps its own.
 			let names = { ...state.names };
 
 			for (const [ref, raw] of Object.entries(input.names)) {
@@ -75,6 +76,7 @@ export const reduceName = (state: State, input: NameInput): ReducerResult => {
 				if (
 					names[ref] === undefined &&
 					normalizeName(name) &&
+					!isSetupRef(ref) &&
 					isKnownMachineRef(state, ref) &&
 					!isNameTaken(probe, ref, name)
 				) {

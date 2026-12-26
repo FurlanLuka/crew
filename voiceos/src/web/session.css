@@ -1,4 +1,4 @@
-/* What Chat and Set up's chat draw a session with: its stream lines, ask sheets, chips and menus. */
+/* What Chat draws a session with: its stream lines, ask sheets, chips and menus. */
 
 /* Avatar colours, kept clear of the status dots' green, amber and red. */
 [data-color="blue"] {
@@ -24,16 +24,6 @@
 	padding: 0 18px;
 	border-radius: 10px;
 	font: 600 14px var(--sys);
-}
-.check-line {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	font-size: 14px;
-	color: var(--label);
-}
-.check-line input {
-	accent-color: #fff;
 }
 
 /* A session's stream. */
@@ -396,9 +386,6 @@
 		transform: translateX(300%);
 	}
 }
-.subagent .row {
-	font-size: 12.5px;
-}
 
 /* A prompt the session waits on: one raised sheet, no border. The dot says what kind, the title asks,
    the body (a command, a plan, the options) scrolls within the sheet's height, and the answers stay in
@@ -741,32 +728,6 @@
 .sheet.row .sh-foot {
 	margin-left: auto;
 }
-.queue {
-	display: grid;
-}
-.qitem {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 6px 10px;
-	padding: 6px 8px;
-	border-radius: 8px;
-	font-size: 13px;
-	color: var(--label-2);
-}
-.qitem .qtag {
-	font: 11px var(--mono);
-	color: var(--label-3);
-	text-transform: uppercase;
-	letter-spacing: 0.08em;
-}
-.qitem .qtext {
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-.qitem .btn:first-of-type {
-	margin-left: auto;
-}
 .ctx-wrap {
 	position: relative;
 	flex: none;
@@ -939,7 +900,7 @@ button.line.opens:hover .opens-hint {
 	border-top: 1px solid var(--sep);
 }
 
-/* Attached files: chips waiting above the box (Set up's chat), and the ones a sent
+/* Attached files: chips waiting above the box, and the ones a sent
    line carried, under it in the stream. */
 .att-row {
 	display: flex;
@@ -948,9 +909,6 @@ button.line.opens:hover .opens-hint {
 	gap: 8px;
 	padding: 8px 24px;
 	min-width: 0;
-}
-.ss-foot .att-row {
-	padding: 0;
 }
 .att-row.sent {
 	padding: 6px 0 0;
@@ -1017,87 +975,6 @@ button.line.opens:hover .opens-hint {
 }
 .att-clip {
 	flex: none;
-}
-
-/* The "/" menu, above the box it belongs to (Set up's chat). */
-.reply {
-	position: relative;
-}
-.slash-menu {
-	position: absolute;
-	right: 0;
-	bottom: calc(100% + 8px);
-	left: 0;
-	z-index: 20;
-	display: grid;
-	max-height: min(360px, 50vh);
-	overflow-y: auto;
-	padding: 6px;
-	border-radius: 12px;
-	background: var(--menu);
-	box-shadow:
-		inset 0 0 0 1px var(--hair),
-		0 12px 32px rgba(0, 0, 0, 0.5);
-}
-.slash-heading {
-	padding: 8px 10px 4px;
-	color: var(--label-3);
-	font: 11px var(--mono);
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-}
-.slash-item {
-	display: flex;
-	align-items: baseline;
-	gap: 10px;
-	min-width: 0;
-	padding: 6px 10px;
-	border-radius: 8px;
-	cursor: pointer;
-}
-.slash-item.selected,
-.slash-item:hover {
-	background: var(--fill-hover);
-}
-.slash-name {
-	flex: none;
-	color: var(--label);
-	font: 13px var(--mono);
-}
-.slash-hint {
-	flex: none;
-	color: var(--label-3);
-	font: 12px var(--mono);
-}
-.slash-description {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	color: var(--label-2);
-	font-size: 13px;
-}
-.slash-line {
-	position: absolute;
-	right: 0;
-	bottom: calc(100% + 8px);
-	left: 0;
-	z-index: 20;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px;
-	padding: 8px 12px;
-	border-radius: 10px;
-	background: var(--menu);
-	box-shadow: inset 0 0 0 1px var(--hair);
-	color: var(--label-2);
-	font-size: 13px;
-}
-.slash-line.error {
-	color: var(--crit-text);
-}
-.slash-line .att-x {
-	margin-left: auto;
 }
 
 /* The working line at the foot of a session's stream: soft dots for the whole turn, red, like its
@@ -1205,4 +1082,9 @@ button.line.opens:hover .opens-hint {
 	.sh-plan {
 		max-height: 150px;
 	}
+}
+
+.stream-item {
+	display: grid;
+	gap: 2px;
 }

@@ -52,7 +52,7 @@ export interface TaskInfo {
 }
 
 // The one set of limits on a task's text, crew's (test/fixtures/shared/task-limits.json is the
-// contract): Set up's commands refuse what crew would, and a task crew kept always crosses machines.
+// contract): the page's commands refuse what crew would, and a task crew kept always crosses machines.
 export const TASK_LIMITS = {
 	title: 200,
 	summary: 1000,

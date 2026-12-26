@@ -84,8 +84,12 @@ describe('readAskLine', () => {
 		],
 	])('%s', (_name, ask, text) => expect(readAskLine(stateWith(ask), REF, 'b1')?.text).toBe(text));
 
-	it('a setup session → nothing', () =>
-		expect(readAskLine(stateWith(permission({ ref: 'setup' })), 'setup', 'b1')).toBeNull());
+	it("the Crew session's → asked like any other; a remote's setup session's → nothing", () => {
+		const read = (ref: string) => readAskLine(stateWith(permission({ ref })), ref, 'b1');
+
+		expect(read('setup')).not.toBeNull();
+		expect(read('vm1:setup')).toBeNull();
+	});
 
 	it("a remote's ask → the page reads its session back from the news id", () => {
 		const ref = 'vm1:store-front/main';

@@ -3,7 +3,7 @@
 // a remote's report) is heard the same. Each record is skipped while its reference is unchanged;
 // one a poll rebuilds (sessions, tasks, servers, tools) is then compared by content, so a listing
 // that says the same is no event. Pure.
-import { toTaskRef } from '../shared/machine-ref.js';
+import { isRemoteSetupRef, toTaskRef } from '../shared/machine-ref.js';
 import type { Session, State } from '../shared/protocol.js';
 import { isAskOf, listGroups, readStatus } from './read.js';
 import type { ApiEvent } from './schema.js';
@@ -270,5 +270,5 @@ export const diffStates = (prev: State, next: State): ApiEvent[] => {
 	diffGroups(prev, next, events);
 	diffStatus(prev, next, events);
 
-	return dedupeEvents(events);
+	return dedupeEvents(events).filter((event) => !('ref' in event) || !isRemoteSetupRef(event.ref));
 };

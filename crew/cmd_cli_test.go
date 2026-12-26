@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
+	"github.com/FurlanLuka/crew/crew/internal/dev"
 	crewexec "github.com/FurlanLuka/crew/crew/internal/exec"
 	"github.com/FurlanLuka/crew/crew/internal/project"
 	"github.com/FurlanLuka/crew/crew/internal/transfer"
@@ -264,5 +265,38 @@ func TestSetupLogsJSONCleansTheWholeLogBeforeCounting(t *testing.T) {
 	}
 	if strings.Join(doc.Lines, ",") != "b,c" {
 		t.Errorf("lines = %q, want [b c]", doc.Lines)
+	}
+}
+
+// What crew typed to start a server exports its environment: a reader that is
+// not a terminal, an agent's shell say, gets the names and never the values.
+func TestDevLogs_ValuesLeftOut(t *testing.T) {
+	cliConfig(t)
+	project.Add(project.Project{Name: "api", Path: "/repos/api"})
+	workspace.Save(&workspace.Workspace{Name: "ws", LegacyProjects: []workspace.WorkspaceProject{{Name: "api"}}, Worktrees: []workspace.Worktree{{Name: "wt"}}})
+	logFile := dev.LogFile(workspace.Ref{Workspace: "ws", Worktree: "wt"}.Slug(), "web")
+	os.MkdirAll(filepath.Dir(logFile), 0o755)
+	pane := "export STRIPE_KEY='sk_secret'; PORT=1 npm run x\r\n\x1b[?2004h% export STRIPE_KEY='sk_secret'; PORT=1 npm run x\r\nready\r\n"
+	if err := os.WriteFile(logFile, []byte(pane), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, _ := runCLI(t, []string{"dev", "logs", "ws/wt", "web"}, cmdDevLogs)
+
+	if want := "export STRIPE_KEY=…; PORT=1 npm run x\nready\n"; out != want {
+		t.Errorf("out = %q, want %q", out, want)
+	}
+}
+
+func TestLsOverridesNoneSetPrintsAnEmptyObject(t *testing.T) {
+	cliConfig(t)
+	project.Add(project.Project{Name: "store-api", Path: "/repos/store-api"})
+	workspace.Save(&workspace.Workspace{Name: "store-front", LegacyProjects: []workspace.WorkspaceProject{{Name: "store-api"}}, Worktrees: []workspace.Worktree{{Name: "main"}}})
+	prev := jsonOutput
+	jsonOutput = true
+	defer func() { jsonOutput = prev }()
+	out, _ := runCLI(t, []string{"ls", "overrides", "store-front/main"}, cmdLsOverrides)
+	if strings.TrimSpace(out) != "{}" {
+		t.Fatalf("got %q, want {}", out)
 	}
 }

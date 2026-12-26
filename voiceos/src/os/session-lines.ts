@@ -1,7 +1,7 @@
 // A session opens each message with its spoken line. While the developer talks with that session the line is
 // said as soon as its tag closes, mid-turn too, so what it says next is heard like an answer in a conversation.
 import { cleanSessionLine } from '../announce/turn.js';
-import { isSetupRef } from '../shared/machine-ref.js';
+import { isRemoteSetupRef } from '../shared/machine-ref.js';
 import { newsIdOf } from '../shared/os-tools.js';
 import type { Input, Stamped, State } from '../shared/protocol.js';
 import { readSpokenTag } from '../shared/spoken-tags.js';
@@ -51,7 +51,7 @@ export class SessionLines {
 			return false;
 		}
 
-		if (!isMessage(input) || isSetupRef(input.ref)) {
+		if (!isMessage(input) || isRemoteSetupRef(input.ref)) {
 			return false;
 		}
 

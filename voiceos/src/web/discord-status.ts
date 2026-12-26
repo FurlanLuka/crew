@@ -1,5 +1,5 @@
 // What Settings → Discord shows, from crew server discord status --json: pure, so each state is tested.
-import { describeRefusal, isOk, type UseCrew } from './setup/api.js';
+import { describeRefusal, isOk, type UseCrew } from './crew/api.js';
 
 // crew server discord status --json: whether a bot is set up to post with.
 export interface DiscordStatus {

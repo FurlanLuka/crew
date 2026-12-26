@@ -52,7 +52,7 @@ func voiceDiscord(args []string) {
 	}
 }
 
-// userIgnoredNote: --user named the developer for the voice channel, gone with voice; an older Set up
+// userIgnoredNote: --user named the developer for the voice channel, gone with voice; an older page
 // or script may still pass it.
 const userIgnoredNote = "--user is not needed any more: crew only posts messages, and looks up no one"
 

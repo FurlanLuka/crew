@@ -1,10 +1,10 @@
-/* The page's one stylesheet, in cascade order: tokens and base first, then each half. */
+/* The page's one stylesheet, in cascade order: tokens and base first, then each part. */
 @import "./styles.css";
-@import "./home.css";
 @import "./session.css";
-@import "./setup.css";
+@import "./crew.css";
 @import "./os.css";
 @import "./os-phone.css";
 @import "./os-pieces.css";
+@import "./first-run.css";
 @import "./window-controls.css";
 @import "./image-view.css";

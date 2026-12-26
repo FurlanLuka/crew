@@ -23,12 +23,14 @@ export const SaySettings = () => {
 			{SAY_GROUPS.map((group) => (
 				<section key={group.head} className="os-group" aria-label={group.head}>
 					<div className="os-lbl">{group.head}</div>
-					{group.examples.map((example) => (
-						<div key={example.says} className="os-item">
-							<b className="os-said">“{example.says}”</b>
-							<small className="c-dim">{example.does}</small>
-						</div>
-					))}
+					<dl className="os-item os-says">
+						{group.examples.map((example) => (
+							<div key={example.says}>
+								<dt>“{example.says}”</dt>
+								<dd className="c-dim">{example.does}</dd>
+							</div>
+						))}
+					</dl>
 				</section>
 			))}
 		</>

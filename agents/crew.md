@@ -5,7 +5,7 @@ description: >
   workstreams (workspaces and worktrees before crew 8.0), tasks or tools; add a repo from a path or a git URL and prove it runs; check dev server
   status and URLs; check or install what crew needs (crew doctor); start, stop or restart
   dev servers; declare env bindings or overrides; run a script with a workstream's env; open Claude or an editor on
-  a checkout; run crew's server (its page: Chat and Set up) or set its API keys; make a
+  a checkout; run crew's server (its page, Chat) or set its API keys; make a
   machine a remote or add one (crew server remote, crew server machines); move crew to
   another machine; take a backup or go back to one; or free disk.
 tools: Bash, Read, AskUserQuestion

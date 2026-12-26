@@ -339,12 +339,16 @@ func stripANSI(s string) string {
 // characters dropped, and a line that held nothing but control dropped with
 // it. A line the shell's line editor drew (it turns bracketed paste on as it
 // draws the prompt) is the prompt and its redraws, not the server's output:
-// dropped too — the command crew typed is the pane's first line. Pure.
+// dropped too — the command crew typed is the pane's first line, and what it
+// exports loses its values: a page, a prompt and a conversation read this. Pure.
 func CleanLogLines(text string) []string {
 	lines := []string{}
 	if text == "" {
 		return lines
 	}
+	// Before anything is cut: a value can span lines, and a narrow pane redraws
+	// one from its middle.
+	text = exec.RedactExports(text)
 	for _, raw := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
 		if strings.Contains(raw, bracketedPasteOn) {
 			continue
@@ -353,7 +357,7 @@ func CleanLogLines(text string) []string {
 		if line == "" && strings.TrimSpace(raw) != "" {
 			continue
 		}
-		lines = append(lines, line)
+		lines = append(lines, exec.RedactExports(line))
 	}
 	return lines
 }

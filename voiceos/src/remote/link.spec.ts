@@ -528,7 +528,7 @@ describe('a remote over a link', () => {
 		await expect(inFlight).rejects.toThrow('went out of reach');
 	});
 
-	it("Set up's command over the link → run there from the typed command, its answer here", async () => {
+	it("the page's command over the link → run there from the typed command, its answer here", async () => {
 		const calls: { args: string[]; stdin?: string; timeoutMs?: number }[] = [];
 		const { host } = startHost({
 			runCrew: async (args, options) => {
@@ -636,7 +636,7 @@ describe('a remote over a link', () => {
 		expect(Date.now() - startedAt).toBeLessThan(2_000);
 	});
 
-	it('its setup session (isPinned on the wire, as every release sends it) → runs there for Set up, never active', async () => {
+	it('its setup session (isPinned on the wire, as every release sends it) → known, never run there', async () => {
 		const { host } = startHost({
 			worktrees: [{ ...worktree('setup'), isPinned: true }, worktree('store/main')],
 		});
@@ -646,9 +646,9 @@ describe('a remote over a link', () => {
 		const { store } = startMain({ open: createNetwork(host).open, active: [REF, 'vm1:setup'] });
 
 		await until(() => isConnected(store), 'connected');
-		await until(() => store.state.sessions['vm1:setup']?.status === 'idle', 'setup started there');
+		await until(() => store.state.sessions[REF]?.status === 'idle', 'its active session started');
 
-		expect(store.state.sessions['vm1:setup']?.isPinned).toBe(true);
+		expect(store.state.sessions['vm1:setup']).toMatchObject({ isPinned: true, status: 'stopped' });
 		expect(store.state.active).toEqual([REF]);
 		expect(isActive(store.state, 'vm1:setup')).toBe(false);
 	});

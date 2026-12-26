@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The web's Set up turns each SetupCommand into crew argv
+// crew's page turns each SetupCommand into crew argv
 // (voiceos/src/crew/commands.ts toCrewArgv); voice-server writes one sample
 // per variant to the shared fixture. Every argv must walk this tree: each
 // word a documented command or a positional the command takes, each flag

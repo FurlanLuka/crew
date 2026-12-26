@@ -119,7 +119,7 @@ export interface CrewCall {
 	method: 'crew';
 	args: string[];
 	timeoutMs?: number;
-	// Set up's typed command (crew/commands.ts): a remote that knows it builds the argv from it and
+	// The page's typed command (crew/commands.ts): a remote that knows it builds the argv from it and
 	// ignores args; an older one strips it and judges args alone.
 	command?: SetupCommand;
 }
@@ -282,7 +282,7 @@ const callSchema = z.object({
 	id: z.number().int(),
 	method: z.literal('crew'),
 	args: crewArgsSchema,
-	// Set up's longest commands (a clone, an import) get ten minutes.
+	// The page's longest commands (a clone, an import) get ten minutes.
 	timeoutMs: z.number().int().positive().max(900_000).optional(),
 	// Checked where it runs, against crew/commands.ts.
 	command: z.unknown().optional(),

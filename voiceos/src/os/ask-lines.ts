@@ -2,7 +2,7 @@
 // looking. A session shows one ask at a time and an ask one question at a time, so only that one is said.
 import { isAskOf } from '../api/read.js';
 import { cleanSessionLine } from '../announce/turn.js';
-import { isSetupRef } from '../shared/machine-ref.js';
+import { isRemoteSetupRef } from '../shared/machine-ref.js';
 import { newsIdOf } from '../shared/os-tools.js';
 import type { PendingAsk, Question, State } from '../shared/protocol.js';
 import type { SessionLine } from './session-lines.js';
@@ -74,7 +74,7 @@ const askedNow = (ask: PendingAsk): { part: number; text: string } | null => {
 export const readAskLine = (state: State, ref: string, boot: string): SessionLine | null => {
 	// The first one, as its card shows them: a secret wanted of it holds back its own
 	const ask = state.asks.find((each) => isAskOf(each, ref));
-	const asked = ask && !isSetupRef(ref) ? askedNow(ask) : null;
+	const asked = ask && !isRemoteSetupRef(ref) ? askedNow(ask) : null;
 
 	if (!ask || !asked) {
 		return null;

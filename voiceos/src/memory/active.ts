@@ -7,7 +7,7 @@ import type { Store } from '../state/store.js';
 const log = createLogger('active');
 
 // A setup session stored by an earlier release (a remote's was activated like a session) is dropped:
-// setup sessions run for Set up and are never active.
+// setup sessions are never active.
 const readRefs = (file: string): string[] => {
 	try {
 		const parsed = JSON.parse(readFileSync(file, 'utf8')) as unknown;

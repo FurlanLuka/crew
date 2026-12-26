@@ -8,9 +8,11 @@ import { join } from 'node:path';
 import { attachFileTo } from '../../src/gateway/attach.js';
 import { startGateway, type Gateway } from '../../src/gateway/server.js';
 import { parseChats, toChatInfo } from '../../src/crew/adapter.js';
+import { createFirstRun } from '../../src/memory/first-run.js';
 import type { Os } from '../../src/os/os.js';
 import { storeAttachment } from '../../src/sessions/attachments.js';
-import type { PageAction, WorktreeInfo } from '../../src/shared/protocol.js';
+import type { ApiClaudeStatus } from '../../src/api/schema.js';
+import type { WorktreeInfo } from '../../src/shared/protocol.js';
 import { Store } from '../../src/state/store.js';
 import { createScriptedOs, NO_KEYS } from '../support/scripted-os.js';
 import { createFakeCrew, type FakeCrew, type FakeCrewOptions } from '../support/fake-crew.js';
@@ -21,7 +23,7 @@ export const PAGE_PHONE_KEY = 'page-phone-key-0123456789abcdef';
 
 export const createWorktree = (ref: string, isPinned = false): WorktreeInfo => ({
 	ref,
-	label: ref,
+	label: isPinned ? 'Crew' : ref,
 	branch: isPinned ? '' : `crew/${ref}`,
 	cwd: isPinned ? '/Users/dev' : `/w/${ref}`,
 	dirs: [],
@@ -32,11 +34,12 @@ export interface PageServer {
 	gateway: Gateway;
 	store: Store;
 	crew: FakeCrew;
-	received: PageAction[];
 	effects: string[];
 	// How long the cockpit's crew ls worktrees read takes: live it is a process, slower than the
 	// page's next message, so a test that depends on that order sets it.
 	latency: { worktreesMs: number };
+	// What the first run is told of Claude Code; null: it cannot be asked.
+	claude: { status: ApiClaudeStatus | null };
 	url: (path?: string) => string;
 	loginUrl: (path?: string) => string;
 	stop: () => void;
@@ -56,9 +59,9 @@ export const startPageServer = ({
 	...crewOptions
 }: StartPageServerOptions = {}): PageServer => {
 	const crew = createFakeCrew(crewOptions);
-	const received: PageServer['received'] = [];
 	const effects: string[] = [];
 	const latency = { worktreesMs: 0 };
+	const claude: PageServer['claude'] = { status: { isInstalled: true, isSignedIn: true } };
 
 	// The plain sessions it starts with are listed only by a store that has them.
 	const readChats = async () => {
@@ -134,6 +137,11 @@ export const startPageServer = ({
 		}
 	});
 
+	const firstRun = createFirstRun(store);
+
+	// crew has answered: what the store says of the first run then stands.
+	firstRun.noteListed([]);
+
 	const gateway = startGateway({
 		store,
 		token: PAGE_TOKEN,
@@ -141,12 +149,13 @@ export const startPageServer = ({
 		index,
 		listAllowedOrigins: (serverPort) =>
 			listAllowedOrigins({ port: serverPort, proxyHost: null, proxyPort: null }),
-		onAction: (action) => {
-			received.push(action);
-			store.dispatch(action);
-		},
 		readHealth: () => ({}),
 		runCrew: crew.runCrew,
+		firstRun,
+		readClaude: () =>
+			claude.status
+				? Promise.resolve(claude.status)
+				: Promise.reject(new Error('claude cannot be asked')),
 		findPhone: (key) =>
 			key === PAGE_PHONE_KEY
 				? { id: 'p1', name: 'Phone', keySha256: '', created: '2026-10-26T09:00:00Z' }
@@ -172,9 +181,9 @@ export const startPageServer = ({
 		gateway,
 		store,
 		crew,
-		received,
 		effects,
 		latency,
+		claude,
 		url: (path = '/') => `${base}${path}`,
 		// The login redirects to /; the page then goes where it is sent.
 		loginUrl: () => `${base}/login?token=${PAGE_TOKEN}`,

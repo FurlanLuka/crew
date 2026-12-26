@@ -1,12 +1,10 @@
-// A session's stream as every page draws it: its lines, the reply still arriving with its caret, the
-// compaction bar and the working line, kept at the end as it grows. Chat and Set up's
-// chat both draw it; each maps its own session onto a StreamView, and what each adds (a
-// line under an item, a note at the end) comes in through the slots.
+// A session's stream: its lines, the reply still arriving with its caret, the compaction bar and the
+// working line, kept at the end as it grows. The caller maps its session onto a StreamView, and what
+// it adds (a line under an item, a note at the end) comes in through the slots.
 import type { ReactNode } from 'react';
-import type { PeerRun, Session, StreamItem } from '../../shared/protocol.js';
-import { readShownDraft } from '../../shared/spoken-tags.js';
+import type { PeerRun, StreamItem } from '../../shared/protocol.js';
 import { useStickToBottom } from '../use-stick-to-bottom.js';
-import { type WorkingState, readWorkingState, toWorkingInput } from '../working-line.js';
+import type { WorkingState } from '../working-line.js';
 import { CompactingLine } from './CompactingLine.js';
 import { Markdown } from './Markdown.js';
 import { StreamLine } from './StreamLine.js';
@@ -22,21 +20,13 @@ export interface StreamView {
 	waitingOn?: string;
 }
 
-// The State's Session as the stream draws it.
-export const readSessionStream = (session: Session, hasAsk: boolean): StreamView => ({
-	items: session.stream,
-	draft: readShownDraft(session.draft),
-	compactingSince: session.compactingSince,
-	working: readWorkingState(toWorkingInput(session, hasAsk)),
-});
-
 interface SessionStreamProps {
 	// Scrolls to the end when it changes: the session on screen.
 	sessionRef: string;
 	// Absent before the session exists: only the slots show.
 	stream: StreamView | null;
 	className: string;
-	// Drawn right under an item: Set up's "✓ recorded" line.
+	// Drawn right under an item: the Crew session's "✓ recorded" line.
 	renderAfter?: (item: StreamItem) => ReactNode;
 	// What clicking an item opens, if anything: an Agent call's row opens its sub-agent's transcript,
 	// an exchange with another session its copy's steps.

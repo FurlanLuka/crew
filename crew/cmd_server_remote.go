@@ -219,8 +219,20 @@ func voiceMachines(args []string) {
 			return
 		}
 		fmt.Printf("Renamed %s to %s.\n", args[0], name)
+	case "run":
+		id, crewArgs, err := voice.ParseMachineRun(args)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		code, err := voice.RunOnMachine(id, crewArgs, os.Stdin, os.Stdout, os.Stderr)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(max(code, 1))
+		}
+		os.Exit(code)
 	default:
-		fmt.Fprintln(os.Stderr, "Usage: crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>")
+		fmt.Fprintln(os.Stderr, "Usage: crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name> | run <id> -- <crew command>")
 		os.Exit(1)
 	}
 }

@@ -5,6 +5,7 @@ import { nextConfigState, readConfigFailure, toConfigState } from './use-os-conf
 const config = (missing: ApiOsConfig['missing']): ApiOsConfig => ({
 	missing,
 	isPhone: false,
+	isOnboarded: true,
 	version: 'a',
 });
 

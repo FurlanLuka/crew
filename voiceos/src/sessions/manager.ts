@@ -3,13 +3,15 @@ import type { Effect } from '../state/reducer.js';
 import type { Observation, SdkMode, Session, State } from '../shared/protocol.js';
 import { runSessionAskFork } from './session-ask-fork.js';
 import { readSecret, removeSessionSecrets, type SecretCopy } from './secrets.js';
+import { createCrewGuard } from './crew-guard.js';
 import { SessionAskBridge, storeSessionFiles } from './session-ask-tools.js';
 import { createLogger } from '../log.js';
 import { PermissionBridge } from './permissions.js';
 import { forgetSession, loadRegistry, markBriefed, recordSession } from './registry.js';
 import { isChangingWork, runSideAnswer } from './side-answer.js';
 import { Worker, buildWorkerEnv, type WorkerOptions } from './worker.js';
-import { BRIEFING_VERSION, appendVoiceContext } from './voice-context.js';
+import { INSTALL_COMMAND, SIGN_IN_COMMAND } from '../shared/claude-commands.js';
+import { VOICE_OS_CONTEXT, appendVoiceContext, versionOf } from './voice-context.js';
 import { describeAttached, resolveAttachment, writeChunk } from './attachments.js';
 import { baseRef, isTaskRef } from '../shared/machine-ref.js';
 import { readBudgetLeft, type TaskInfo } from '../shared/tasks.js';
@@ -25,6 +27,8 @@ import {
 import { TaskClaims } from './task-claims.js';
 
 const log = createLogger('sessions');
+
+const NO_CLAUDE = `Claude Code is not installed on this machine. Install it (${INSTALL_COMMAND}), run ${SIGN_IN_COMMAND} once to sign in, then restart this session.`;
 
 // What the manager needs to know of a session to start it: the cockpit reads its store, a remote
 // host its own worktree list.
@@ -52,7 +56,8 @@ export interface SessionManagerOptions {
 	shouldKeepApiKey?: boolean;
 	model?: string;
 	maxBudgetUsd?: number;
-	claudeBin?: string;
+	// Asked at each start: Claude Code may be installed while crew runs.
+	findClaude?: () => string | null | undefined;
 	runQuery?: WorkerOptions['runQuery'];
 	mediaDir?: string;
 	// Files the developer attached, by id (sessions/attachments.ts); the paths go to Claude.
@@ -88,7 +93,7 @@ export const describeMissingFolder = ({
 }: DescribeMissingFolderParams): string =>
 	isRepoless
 		? `Its folder is missing (${cwd}).`
-		: `Its checkout is missing (${cwd}). Run crew setup ${baseRef(ref)} or verify it in Set up.`;
+		: `Its checkout is missing (${cwd}). Run crew setup ${baseRef(ref)} or verify it on its page (Workstreams).`;
 
 export class SessionManager {
 	// Owns processes, never state: every change it observes goes back through emit.
@@ -448,23 +453,44 @@ export class SessionManager {
 		// A task works in its own copy, never the real checkouts: crew made it before Claude starts.
 		const cwd = task ? task.workdir : session.cwd;
 
-		// Claude Code started in a folder that is gone dies with a message about its native binary
-		// and libc: the real reason is said instead, and nothing starts.
-		if (!(this.options.hasFolder ?? existsSync)(cwd)) {
-			const text = describeMissingFolder({ ref, cwd, isRepoless: Boolean(session.isRepoless) });
-
-			log.warn('start refused: no folder', { ref, cwd });
-
+		const releaseTask = (): void => {
 			if (task) {
 				this.tasks.releaseIfLatest(ref, generation);
 			}
+		};
 
+		// Claude Code started in a folder that is gone dies with a message about its native binary
+		// and libc: the real reason is said instead, and nothing starts.
+		if (!(this.options.hasFolder ?? existsSync)(cwd)) {
+			log.warn('start refused: no folder', { ref, cwd });
+
+			const text = describeMissingFolder({ ref, cwd, isRepoless: Boolean(session.isRepoless) });
+
+			releaseTask();
 			this.options.emit({ type: 'session_notice', ref, text });
 			this.options.emit({ type: 'worker_exited', ref, error: text });
 
 			return;
 		}
 
+		const claudeBin = this.options.findClaude?.();
+
+		// null: none on this machine. Started anyway, the SDK's own error would name its files, not this.
+		if (claudeBin === null) {
+			log.warn('start refused: no claude', { ref });
+			releaseTask();
+			// No line in the stream: the card says it already, and an empty Crew shows how to install it.
+			this.options.emit({ type: 'worker_exited', ref, error: NO_CLAUDE });
+
+			return;
+		}
+
+		// What a session made before today's prompt is told once. Crew's orientation is crew's own words,
+		// so a change to it reaches the conversation it already has; another's is read from its repos.
+		const context = session.isPinned ? appendVoiceContext(orientation) : VOICE_OS_CONTEXT;
+		const briefing = versionOf(context);
+
+		let claudeVersion: string | null = null;
 		const worker = new Worker({
 			ref,
 			cwd,
@@ -493,11 +519,11 @@ export class SessionManager {
 					this.tasks.turnEnded(ref, observation);
 				}
 			},
-			onSessionId: (sessionId) =>
-				recordSession({ file: registryFile, ref, sessionId, briefing: BRIEFING_VERSION }),
+			onSessionId: (sessionId) => recordSession({ file: registryFile, ref, sessionId, briefing }),
 			briefing: {
-				pending: Boolean(resumeId) && record?.briefing !== BRIEFING_VERSION,
-				onBriefed: () => markBriefed(registryFile, ref, BRIEFING_VERSION),
+				context,
+				pending: Boolean(resumeId) && record?.briefing !== briefing,
+				onBriefed: () => markBriefed(registryFile, ref, briefing),
 			},
 			onResumeFailed: () => forgetSession(registryFile, ref),
 			runQuery: this.options.runQuery,
@@ -514,19 +540,21 @@ export class SessionManager {
 						}),
 					}
 				: {}),
-			permissionMode: this.modes.get(ref) ?? 'auto',
-			claudeBin: this.options.claudeBin,
-			// The setup session lives in Set up's chat, out of the other sessions' reach.
+			// The Crew session runs crew itself: anything destructive waits on the developer.
 			...(session.isPinned
-				? {}
-				: {
-						peerServer: () =>
-							this.peers.serverFor(
-								ref,
-								{ cwd, dirs: session.dirs },
-								task ? { ref, runCrew: this.crew } : undefined,
-							),
-					}),
+				? { hooks: createCrewGuard({ ref, readClaudeVersion: () => claudeVersion }) }
+				: {}),
+			onClaudeVersion: (version) => {
+				claudeVersion = version;
+			},
+			permissionMode: this.modes.get(ref) ?? 'auto',
+			claudeBin,
+			peerServer: () =>
+				this.peers.serverFor(
+					ref,
+					{ cwd, dirs: session.dirs },
+					task ? { ref, runCrew: this.crew } : undefined,
+				),
 		});
 
 		this.workers.set(ref, worker);

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import {
 	MAX_TEXT_CHARS,
 	MODEL_ID_PATTERN,
-	type ClientMessage,
+	type PageAction,
 	type SessionCommand,
 	type SessionMode,
 } from '../shared/protocol.js';
@@ -17,7 +17,7 @@ interface VoiceOsCommand {
 	name: VoiceOsCommandName;
 	description: string;
 	argumentHint: string;
-	// Needs a session on screen (the Setup chat counts as one).
+	// Needs a session on screen (Crew counts as one).
 	isForSession: boolean;
 	// Runs on Enter as picked; one with an argument is filled into the box instead.
 	isArgumentRequired: boolean;
@@ -214,54 +214,41 @@ export interface SlashLine {
 }
 
 export interface SlashPlan {
-	messages: ClientMessage[];
+	actions: PageAction[];
 	line: SlashLine | null;
 	// crew to run on the main, its answer said when it comes.
 	crew: 'update' | 'server_restart' | null;
 }
 
 const plan = (
-	messages: ClientMessage[],
+	actions: PageAction[],
 	line: SlashLine | null = null,
 	crew: SlashPlan['crew'] = null,
-): SlashPlan => ({ messages, line, crew });
+): SlashPlan => ({ actions, line, crew });
 
-// What a command of Chat's does from the page: the messages it sends, the line it shows, the crew it runs.
+// What a command of Chat's does from the page: the actions it sends, the line it shows, the crew it runs.
 export const planSlash = (action: SlashAction, sessionRef: string | null): SlashPlan => {
-	const forSession = (build: (ref: string) => ClientMessage): ClientMessage[] =>
+	const forSession = (build: (ref: string) => PageAction): PageAction[] =>
 		sessionRef ? [build(sessionRef)] : [];
 
 	switch (action.kind) {
 		case 'reload':
 			return plan(
 				forSession((ref) => ({
-					type: 'action',
-					action: {
-						type: 'reload_session',
-						ref,
-						kind: action.target,
-						...(action.isForced ? { force: true as const } : {}),
-					},
+					type: 'reload_session',
+					ref,
+					kind: action.target,
+					...(action.isForced ? { force: true as const } : {}),
 				})),
 			);
 		case 'model':
-			return plan(
-				forSession((ref) => ({
-					type: 'action',
-					action: { type: 'set_model', ref, model: action.model },
-				})),
-			);
+			return plan(forSession((ref) => ({ type: 'set_model', ref, model: action.model })));
 		case 'mode':
-			return plan(
-				forSession((ref) => ({
-					type: 'action',
-					action: { type: 'set_mode', ref, mode: action.mode, by: 'page' },
-				})),
-			);
+			return plan(forSession((ref) => ({ type: 'set_mode', ref, mode: action.mode, by: 'page' })));
 		case 'stop':
-			return plan(forSession((ref) => ({ type: 'action', action: { type: 'interrupt', ref } })));
+			return plan(forSession((ref) => ({ type: 'interrupt', ref })));
 		case 'debug':
-			return plan([{ type: 'action', action: { type: 'save_debug_note', text: action.text } }], {
+			return plan([{ type: 'save_debug_note', text: action.text }], {
 				text: 'Debug note saved (crew server debug-notes).',
 			});
 		case 'update':

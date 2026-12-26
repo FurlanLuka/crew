@@ -2,9 +2,13 @@
 // it shows is reported to the session.
 import type { ToolViewProps } from '../workspace/define-tool.js';
 import type { ComponentType } from 'react';
+import { BackupSettings } from './BackupSettings.js';
 import { DiscordSettings } from './DiscordSettings.js';
+import { DiskSettings } from './DiskSettings.js';
+import { NetworkSettings } from './NetworkSettings.js';
+import { UninstallSettings } from './UninstallSettings.js';
+import { UpdateSettings } from './UpdateSettings.js';
 import { MachinesSettings } from './MachinesSettings.js';
-import { OpeningSettings } from './OpeningSettings.js';
 import { PhoneSettings } from './PhoneSettings.js';
 import { SaySettings } from './SaySettings.js';
 import { sectionOf, type SectionId } from './sections.js';
@@ -15,9 +19,13 @@ const BODIES: Record<SectionId, ComponentType> = {
 	phone: PhoneSettings,
 	voice: VoiceSettings,
 	say: SaySettings,
-	opening: OpeningSettings,
 	machines: MachinesSettings,
 	discord: DiscordSettings,
+	updates: UpdateSettings,
+	backups: BackupSettings,
+	network: NetworkSettings,
+	disk: DiskSettings,
+	uninstall: UninstallSettings,
 };
 
 export const SettingsSectionCard = ({ fields }: ToolViewProps<object, { section: SectionId }>) => {

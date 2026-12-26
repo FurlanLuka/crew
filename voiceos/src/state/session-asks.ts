@@ -141,6 +141,14 @@ const resolveOwnMain = (state: State, from: string): AskTarget => {
 // open_task's workstream: the asker's own when none is named, else the one the name means, on the
 // asker's machine first. Any workstream, active or not: a task waits there until it is started.
 export const resolveTaskTarget = (state: State, from: string, written: string): AskTarget => {
+	if (!written.trim() && isSetupRef(from)) {
+		return {
+			kind: 'refused',
+			reason:
+				'You are the Crew session, with no workstream of your own: name the workstream the task is for.',
+		};
+	}
+
 	if (!written.trim()) {
 		return { kind: 'one', ref: baseRef(from) };
 	}
@@ -159,15 +167,16 @@ export const resolveTaskTarget = (state: State, from: string, written: string): 
 		kind: 'refused',
 		reason:
 			matches.length === 0
-				? `No workstream is called "${written}". Workstreams: ${listCandidates(state, workstreams.slice(0, LISTED_SESSIONS)) || 'none'}. Call again with one of these, or leave it out for your own.`
+				? `No workstream is called "${written}". Workstreams: ${listCandidates(state, workstreams.slice(0, LISTED_SESSIONS)) || 'none'}. Call again with one of these${isSetupRef(from) ? '' : ', or leave it out for your own'}.`
 				: `"${written}" matches several workstreams: ${listCandidates(state, matches)}. Call again with the full name in brackets.`,
 	};
 };
 
 // Who a task reports to, as the task's machine names it: the asker (a task or another
-// workstream's main session); none when a workstream's own main session opens it.
+// workstream's main session); none when a workstream's own main session opens it, or the Crew session,
+// which crew takes no reports for.
 const reportsTo = (from: string, target: string): string | undefined =>
-	!isTaskRef(from) && baseRef(from) === target
+	isSetupRef(from) || (!isTaskRef(from) && baseRef(from) === target)
 		? undefined
 		: nameFromMachine(from, machineOf(target));
 

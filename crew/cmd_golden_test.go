@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -20,7 +21,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
 )
 
-// The web's Set up reads every one of these documents; voiceos/testdata is
+// crew's server and its page read these documents; voiceos/testdata is
 // where both sides meet (the fake crew in voiceos/test/support builds its
 // answers from them). Each is built by the function the command prints, so
 // a renamed field fails here first. -update-golden rewrites them.
@@ -74,7 +75,7 @@ func TestGoldenLsWorkspaces(t *testing.T) {
 	})
 }
 
-// The rows Set up reads for its board: health, issues and size, and a
+// The rows the page reads for its Workstreams: health, issues and size, and a
 // kept check after the workspaces' worktrees.
 func TestGoldenLsWorktreesSetup(t *testing.T) {
 	withWorkspacesDir(t)
@@ -108,6 +109,13 @@ func TestGoldenLsBindingsPreview(t *testing.T) {
 		},
 	}
 	checkGolden(t, "ls-bindings-preview.json", previewRows(bindingRows(p.Bindings, nil), previews))
+}
+
+func TestOverridesDocNoneSetIsAnEmptyObject(t *testing.T) {
+	doc, err := json.Marshal(overridesDoc(nil))
+	if err != nil || string(doc) != "{}" {
+		t.Fatalf("got %s, %v; want {}", doc, err)
+	}
 }
 
 func TestGoldenLsOverrides(t *testing.T) {
@@ -242,13 +250,13 @@ func TestGoldenDevCheck(t *testing.T) {
 
 func TestGoldenEnv(t *testing.T) {
 	checkGolden(t, "env.json", envRows([]dev.Resolution{
-		{Project: "store-front", Var: "STORE_API_URL", Value: "http://localhost:54012", Source: dev.SourceBinding, Detail: "{{store-api/api}}"},
+		{Project: "store-front", Var: "STORE_API_URL", Value: "http://localhost:54012", Source: dev.SourceBinding, Detail: "from store-api (api)"},
 		{Project: "store-front", Var: "SIGNALS_URL", Server: "web", Source: dev.SourceUnresolved, Detail: "signals is not in this workspace"},
 		{Project: "store-front", Var: "LOG_LEVEL", Value: "debug", Source: dev.SourceOverride, Detail: "worktree override"},
 	}))
 }
 
-// What crew export writes, as the import page reads it: workspaces by their members' names.
+// What crew export writes: workspaces by their members' names.
 func TestGoldenExportBundle(t *testing.T) {
 	checkGolden(t, "export-bundle.json", transfer.Bundle{Version: transfer.Version,
 		Projects: []transfer.Exported{
@@ -466,7 +474,7 @@ func TestGoldenTools(t *testing.T) {
 	})
 }
 
-// The 8.0 reads Set up's board, workstream page and Settings take:
+// The 8.0 reads the page's Workstreams, workstream card and Settings take:
 // workstreams with their own repos (a folder one too), removal costs with
 // the tasks they close, backups and a restore's plan.
 func TestGoldenWorkstreams(t *testing.T) {

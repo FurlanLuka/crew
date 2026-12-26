@@ -12,7 +12,7 @@ commands, and, with voice on, what you say and how a dictation ends. For the big
 
 ## The / menu
 
-Type `/` at the start of the box, in a session or in Set up's chat, and a menu opens. The session's
+Type `/` at the start of the box, in a session, and a menu opens. The session's
 own commands come first: Claude Code's built-ins that work here, your project and user commands,
 skills and plugin commands, each with its description. Chat's own come after them, under **Chat**. Typing
 narrows the list, the arrow keys move, Enter or Tab picks and Esc closes. Picking one of Claude's
@@ -37,7 +37,7 @@ These run on the page and never reach Claude.
 | `/update` | Installs the latest crew on the main machine, whichever box you type it in, and offers to restart crew's server; it never restarts on its own. Other machines update from the main on their next connect. |
 | `/restart` | Restarts crew's server. |
 
-The first five need a session on screen (Set up's chat counts); without one the page says "Open a
+The first five need a session on screen (Crew counts); without one the page says "Open a
 session to use /…". A command typed wrong shows how to type it instead of going anywhere.
 
 ## What you can say
@@ -52,6 +52,9 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | --- | --- |
 | "show all tasks", "all the tasks" | The big card shows every task, across workstreams. |
 | "show all sessions", "my sessions" | The big card lists the sessions. |
+| "open Crew" | The big card shows Crew, the session that sets things up. |
+| "ask Crew to add the signals repo", "tell Crew to start store-front" | Sends Crew what comes after, from any screen, without leaving it. |
+| "show my workstreams", "show my repos" | The big card lists them, from every machine. |
 | "show the work group", "open my personal sessions" | The big card lists that group's sessions alone. |
 | "dev servers", "show me the dev servers", "open the dev servers" | The session's dev servers open beside the big card. |
 | "open the page", "open this dev server", "open web" | That server's page opens in a new browser tab. With none up, the dev servers open instead. With several running, Chat asks which when it isn't clear. If the browser blocks the tab, tap **Open** on the line that appears. |

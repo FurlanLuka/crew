@@ -81,8 +81,9 @@ crew server debug-notes [--since=] [--until=] [--grep=] [--lines=<n>] [--json]  
 crew server debug-notes show <n> [--around=30s] [--json]   debug note <n>\t<at>\t<view>, the note's parts, then log <from> … <to>: and the log rows
 crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]   <workspace>\t<date time>\t<text>
 crew server remote [status|stop]                            <up|down>\t<version>\t<busy|idle>\t<socket>
-crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>   <id>\t<name>\t<host>\t<status>
+crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name> | run <id> -- <crew command>   <id>\t<name>\t<host>\t<status>
 crew server machines ls      crew server machines add <ssh host> [--name=<name>]      crew server machines rm <id>      crew server machines rename <id> <name>
+crew server machines run <id> -- <crew command>          that crew's own output and exit code (255: the SSH connection failed)
 crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
 crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>]
                                                          server: <name> (<id>) / messages: #<name> (<id>) | <voice channel>'s chat (<id>) / ready: crew server discord send posts there
@@ -112,6 +113,7 @@ crew server dev status [--json]                             <version> from <sour
   `!` line on stderr means a proxied worktree's proxy is down.
 - Logs print and return: `dev logs <ref> <server> [--lines=N]`, `debug --tail=N`. Never `-f`
   or bare `debug` — they follow forever and you would hang. `dev logs` and `setup logs` take
-  `--json`: `{ref, server|project, lines: []}`, the lines clean of terminal escape sequences.
+  `--json`: `{ref, server|project, lines: []}`, the lines clean of terminal escape sequences. Read
+  by you rather than a terminal, plain output is clean too, and the values crew exported show as `…`.
 - `debug --tail=N` is the last N lines of crew's own log (every git/tmux/install command it
   ran, with errors); `--json` parses them into `{at, category, message}`. Bare `debug` follows.

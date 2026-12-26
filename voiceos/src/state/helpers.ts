@@ -208,7 +208,7 @@ export const sendNow = ({
 export const isWorkerUp = (status: SessionStatus | undefined): boolean =>
 	status === 'idle' || status === 'running' || status === 'blocked';
 
-// Only an active session (or a setup session, for Set up's chat) runs: words sent to an inactive
+// Only an active session (or this Mac's Crew session) runs: words sent to an inactive
 // one wait in its queue until it is activated.
 export const startWorker = (
 	state: State,

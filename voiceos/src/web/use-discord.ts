@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { noteCrewChange, useCrewChange } from './crew-changes.js';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import { type DiscordStatus, type DiscordView, readDiscordView } from './discord-status.js';
-import { type CrewReply, isOk, readCrewLine, runCrew, useCrew } from './setup/api.js';
+import { type CrewReply, isOk, readCrewLine, runCrew, useCrew } from './crew/api.js';
 
 export interface Discord {
 	status: DiscordStatus | null;

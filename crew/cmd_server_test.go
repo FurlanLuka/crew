@@ -77,6 +77,9 @@ func TestServerHelpAsked(t *testing.T) {
 		{[]string{"--help"}, "server", true},
 		{[]string{"restart", "--no-open"}, "", false},
 		{[]string{"_restart", "--help"}, "", false},
+		{[]string{"machines", "run", "--help"}, "server machines run", true},
+		{[]string{"machines", "run", "vm1", "--", "rm", "--help"}, "", false},
+		{[]string{"machines", "run", "vm1", "--", "run", "store-front/main", "store-api", "--", "psql", "-h", "localhost"}, "", false},
 		{nil, "", false},
 	} {
 		path, asked := serverHelpAsked(tt.args)

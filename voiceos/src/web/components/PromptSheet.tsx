@@ -54,29 +54,18 @@ export const Sheet = ({
 	</section>
 );
 
-// How a sheet looks where it is drawn: Set up's chat, or Chat's board, where the answers can
-// also be said (each foot says the words that answer it), a plan is a question that approves into the
-// mode before Plan, and a blocked command is drawn to read.
-export type SheetLook = 'chat' | 'board';
-
-export const SheetLookContext = createContext<SheetLook>('chat');
-
 interface SheetFootProps {
 	children: ReactNode;
 	// The words that answer it, when said: 'Say “allow” or “deny”'.
 	say?: string;
 }
 
-export const SheetFoot = ({ children, say }: SheetFootProps) => {
-	const showsSay = useContext(SheetLookContext) === 'board' && say;
-
-	return (
-		<div className="sh-foot">
-			{showsSay ? <span className="sh-say">{say}</span> : null}
-			<div className="sh-btns">{children}</div>
-		</div>
-	);
-};
+export const SheetFoot = ({ children, say }: SheetFootProps) => (
+	<div className="sh-foot">
+		{say ? <span className="sh-say">{say}</span> : null}
+		<div className="sh-btns">{children}</div>
+	</div>
+);
 
 export const CommandBlock = ({ segments }: { segments: CommandSegment[] }) => (
 	<pre className="sh-cmd">

@@ -28,17 +28,16 @@ crew
 ```
 
 That's it. `crew` starts its server and opens a page in your browser (over SSH it prints the link
-instead). The first time, you import from another machine, skip to set things up yourself, or go
-step by step: it finds the git repos you already have, you tick the ones you work on, name the
-workstream they go in, and it makes its own checkout of each of them while you watch.
-Then you open Chat and write to your first session.
+instead). The first time, it checks that Claude Code is ready and offers to take your voice keys,
+which you can skip. Then you tell Crew, the session that sets everything up, which repos you work on:
+it makes its own checkout of each of them, installs them and starts their dev servers while you watch.
 
-![The first run's repos step: store-front and store-api found as git checkouts on this Mac, both ticked, each cloned from its git@github.com remote](docs/images/setup/first-run.png)
+![Crew after adding store-front and store-api: each crew command it ran, a green "recorded" line under the ones that recorded something, and its answer that the store is running](docs/images/crew/crew.png)
 
 ## Every machine, one page
 
 Your laptop is the cockpit; the work runs wherever it's fastest. Install crew on a VM or a second
-computer, run `crew server remote` there, and add its SSH host in Set up. Its sessions show up next
+computer, run `crew server remote` there, and add its SSH host in Settings. Its sessions show up next
 to yours on the same page, with the machine's name on them.
 The builds, the dev servers and the Claude sessions stay over there. There are no ports to open: it
 rides the SSH you already use.
@@ -52,8 +51,8 @@ Discord.
 
 [Other machines](docs/guides/chat.md#other-machines) has the details, and
 [the remote machine tutorial](docs/tutorials/3-remote-machine.md) sets one up from nothing. When you want to
-move your whole setup somewhere new, **Export** saves it to a file and **Import** on the other
-machine walks you through bringing it in.
+move your whole setup somewhere new, ask Crew to export it, and the Crew on the other machine walks
+you through bringing it in.
 
 ## What it's like to use
 
@@ -81,15 +80,16 @@ The [Chat guide](docs/guides/chat.md) has the full walkthrough, and the
 
 ## Setting things up
 
-All the configuration lives on crew's page under **Set up**: repos, their dev servers, how they
-point at each other, workstreams and machines. Every form shows the exact command it will
-run, and there's a Claude on every machine you can just ask instead:
+Crew is always there, first in the list, for every machine you have. You ask, and it runs crew:
 
 > "Add the store api and store app repos from ~/code with their dev servers, wire the store app's
 > API URL to the store API, and make a store workstream with both."
 
 It does the whole thing, checks every server actually starts, and shows a line for each command it
-recorded. [The Set up guide](docs/guides/setup.md) goes through every page.
+recorded. It asks you before anything destructive, and secrets never go through it: a workstream's
+values have their own place on the page. Workstreams, repos and machines also have a page each, to see
+what's there and add one with a short form. [Crew and settings](docs/guides/setup.md) goes through all
+of it.
 
 ## How it works underneath
 
@@ -170,7 +170,7 @@ The tutorials go in order, all with the same two repos, a React store front and 
 
 And the references:
 
-- [Set up](docs/guides/setup.md): the page for repos, workstreams and machines
+- [Crew and settings](docs/guides/setup.md): the session that sets crew up, and the pages for what it holds
 - [Chat](docs/guides/chat.md): everything Chat does, in detail
 - [Chat commands](docs/guides/chat-commands.md): its `/` commands, and what you can say
 - [How crew works](docs/concepts.md): repos, workstreams, tasks, bindings, checks, failures, other devices,

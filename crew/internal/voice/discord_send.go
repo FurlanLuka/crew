@@ -247,7 +247,7 @@ func SendDiscord(msg DiscordMessage) (DiscordSent, error) {
 	}, nil
 }
 
-// DiscordChannels lists where messages can go, for Set up's picker: the channels the bot sees that
+// DiscordChannels lists where messages can go, for the page's picker: the channels the bot sees that
 // take messages, with the voice channel's own chat among them.
 func DiscordChannels() ([]DiscordChannelRow, error) {
 	report, err := InspectDiscord()

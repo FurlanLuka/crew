@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	osexec "os/exec"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/project"
 	"github.com/FurlanLuka/crew/crew/internal/words"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
+	"github.com/charmbracelet/x/term"
 )
 
 func cmdDev() {
@@ -688,8 +690,9 @@ func cmdDevLogs() {
 		os.Exit(1)
 	}
 
-	if jsonOutput {
-		if follow {
+	isPlain := !jsonOutput && !term.IsTerminal(os.Stdout.Fd())
+	if jsonOutput || isPlain {
+		if jsonOutput && follow {
 			fmt.Fprintf(os.Stderr, "Error: --follow streams; --json reads once (use --lines)\n")
 			os.Exit(1)
 		}
@@ -697,6 +700,20 @@ func cmdDevLogs() {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
+		}
+		// Read by an agent or a script: as clean as --json, a terminal alone gets the pane as it was.
+		if isPlain {
+			text := string(data)
+			if follow {
+				text = text[:followFrom(text)]
+			}
+			for _, line := range cleanTail(text, lines) {
+				fmt.Println(line)
+			}
+			if follow {
+				followClean(logFile, len(text))
+			}
+			return
 		}
 		printJSON(devLogsDoc(res.Ref.String(), serverName, string(data), lines))
 		return
@@ -725,6 +742,106 @@ func cmdDevLogs() {
 		}
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
+	}
+}
+
+// maxHeld is how much of a followed log waits for an export's value to close
+// before it is shown as it is: past it, a stray quote in the server's output.
+const maxHeld = 16 << 10
+
+// followIdle is how long an unfinished line waits for its rest: a prompt with no
+// newline still shows. A value still being written waits exportIdles of them: past
+// that, it was a stray quote in the server's output.
+const (
+	followIdle  = time.Second
+	exportIdles = 10
+)
+
+// followFrom is where following a log starts: after its last complete line, or
+// at the line of an export whose value is still being written, so what is read
+// first never cuts a value in two. Pure.
+func followFrom(text string) int {
+	end := strings.LastIndexByte(text, '\n') + 1
+	if open := exec.OpenExport(text[:end]); open >= 0 && end-open < maxHeld {
+		return strings.LastIndexByte(text[:open], '\n') + 1
+	}
+	return end
+}
+
+// isExportOpen says text ends inside an export: a value nothing closed yet, or
+// one on the unfinished last line, whose rest can still come. Pure.
+func isExportOpen(text string) bool {
+	last := text[strings.LastIndexByte(text, '\n')+1:]
+	return exec.OpenExport(text) >= 0 || strings.Contains(last, "export ")
+}
+
+// followClean streams what a log gains after its first `from` bytes, cleaned as
+// the lines before it were.
+func followClean(logFile string, from int) {
+	cmd := osexec.Command("tail", "-c", fmt.Sprintf("+%d", from+1), "-f", logFile)
+	cmd.Stderr = os.Stderr
+	out, err := cmd.StdoutPipe()
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	cleanStream(out, os.Stdout, followIdle)
+	cmd.Wait()
+}
+
+// cleanStream copies a growing log to w until it ends, line by line and cleaned.
+// A value of several lines is held until it closes, so it is never read, and
+// shown, a line at a time.
+func cleanStream(r io.Reader, w io.Writer, idle time.Duration) {
+	chunks := make(chan string)
+	go func() {
+		defer close(chunks)
+		buf := make([]byte, 32<<10)
+		for {
+			n, err := r.Read(buf)
+			if n > 0 {
+				chunks <- string(buf[:n])
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+
+	held := ""
+	var openSince time.Time // an export's value still being written, since when
+	show := func(end int) {
+		for _, line := range workspace.CleanLogLines(held[:end]) {
+			fmt.Fprintln(w, line)
+		}
+		held = held[end:]
+	}
+	for {
+		select {
+		case chunk, ok := <-chunks:
+			if !ok {
+				show(len(held))
+				return
+			}
+			held += chunk
+			show(followFrom(held))
+		case <-time.After(idle):
+			if !isExportOpen(held) {
+				show(len(held))
+			}
+		}
+		switch {
+		case !isExportOpen(held):
+			openSince = time.Time{}
+		case openSince.IsZero():
+			openSince = time.Now()
+		case time.Since(openSince) > exportIdles*idle:
+			show(len(held))
+			openSince = time.Time{}
+		}
 	}
 }
 

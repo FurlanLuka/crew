@@ -118,10 +118,17 @@ export const drafts = new Map<string, string>();
 export const withWords = (draft: string, words: string): string =>
 	draft.trim() ? `${draft.trimEnd()}\n${words}` : words;
 
-type KeptListener = (words: string) => void;
+interface Box {
+	// Words to add under what is typed.
+	keep: (words: string) => void;
+	// What the box holds from now on, and whether typing goes on in it.
+	fill: (text: string, isFocused: boolean) => void;
+}
 
 // The boxes on screen, by their session's ref.
-const boxes = new Map<string, KeptListener>();
+const boxes = new Map<string, Box>();
+
+export const hasBox = (ref: string): boolean => boxes.has(ref);
 
 // Words said to a session that did not go: into its box when that is on screen, else into its
 // draft, where its card finds them.
@@ -129,17 +136,51 @@ export const keepWords = (ref: string, words: string): void => {
 	const box = boxes.get(ref);
 
 	if (box) {
-		box(words);
+		box.keep(words);
 	} else {
 		drafts.set(ref, withWords(drafts.get(ref) ?? '', words));
 	}
 };
 
-export const onKept = (ref: string, listener: KeptListener): (() => void) => {
-	boxes.set(ref, listener);
+// What a row last left in each box, and what was typed there before it, so another row's words take
+// that row's place while nobody typed on.
+const filled = new Map<string, { typed: string; text: string }>();
+let focusRef: string | null = null;
+
+// A sentence to finish and send, into the session's box or, until its card opens, its draft.
+export const fillBox = (ref: string, words: string, isFocused: boolean): void => {
+	const draft = drafts.get(ref) ?? '';
+	const last = filled.get(ref);
+	const typed = last && draft === last.text ? last.typed : draft;
+	const text = withWords(typed, words);
+	const box = boxes.get(ref);
+
+	filled.set(ref, { typed, text });
+
+	if (box) {
+		box.fill(text, isFocused);
+	} else {
+		drafts.set(ref, text);
+		focusRef = isFocused ? ref : null;
+	}
+};
+
+// Whether the box that just opened was opened to type in. Told once.
+export const takeFocusFor = (ref: string): boolean => {
+	const isWanted = focusRef === ref;
+
+	if (isWanted) {
+		focusRef = null;
+	}
+
+	return isWanted;
+};
+
+export const onBox = (ref: string, box: Box): (() => void) => {
+	boxes.set(ref, box);
 
 	return () => {
-		if (boxes.get(ref) === listener) {
+		if (boxes.get(ref) === box) {
 			boxes.delete(ref);
 		}
 	};

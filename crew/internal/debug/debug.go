@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -24,7 +25,7 @@ func Log(category, format string, args ...any) {
 	path := logPath()
 	truncateIfNeeded(path)
 
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return
 	}
@@ -52,7 +53,30 @@ func truncateIfNeeded(path string) {
 		half = half[idx+1:]
 	}
 
-	os.WriteFile(path, half, 0o644)
+	os.WriteFile(path, half, 0o600)
+}
+
+// loginToken is the sign-in token in a page link: crew before 8.2 logged the
+// link it opened.
+var loginToken = regexp.MustCompile(`(/login\?token=)[^\s&]+`)
+
+const redacted = "[redacted]"
+
+// Scrub takes the page's sign-in token out of a log an earlier crew wrote, and
+// makes the file its owner's alone. It runs before the log is shown, and as crew's
+// server starts.
+func Scrub() {
+	path := logPath()
+	os.Chmod(path, 0o600)
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	clean := loginToken.ReplaceAll(data, []byte("${1}"+redacted))
+	if !bytes.Equal(clean, data) {
+		os.WriteFile(path, clean, 0o600)
+	}
 }
 
 // DefaultTail is how much of the log a reader gets when they did not say.

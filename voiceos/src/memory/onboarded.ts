@@ -11,7 +11,7 @@ export const loadOnboarded = (file: string): boolean => {
 
 		return saved.onboarded === true;
 	} catch {
-		// A missing or corrupt file is not onboarded: the page marks a Mac with worktrees itself.
+		// A missing or corrupt file is not onboarded: first-run.ts marks a Mac that has workstreams.
 		return false;
 	}
 };

@@ -6,6 +6,7 @@ import (
 	"os"
 	osexec "os/exec"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/term"
@@ -16,7 +17,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 )
 
-// cmdServer is crew's server — Chat and Set up in one process:
+// cmdServer is crew's server — its page, Chat, in one process:
 // crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev].
 // Bare `crew server` is its status; bare `crew` is the start with the
 // browser (cmdBare).
@@ -61,8 +62,12 @@ func serverSub(args []string, bare string) (string, []string) {
 }
 
 // serverHelpAsked: -h or --help among the words after crew server, and the
-// command it is about. Never for a hidden form, which only a program calls. Pure.
+// command it is about. Never for a hidden form, which only a program calls, nor
+// for one after --, which is another machine's (machines run). Pure.
 func serverHelpAsked(args []string) ([]string, bool) {
+	if at := slices.Index(args, "--"); at >= 0 {
+		args = args[:at]
+	}
 	if strings.HasPrefix(firstArg(args), "_") || !(hasFlag(args, "--help") || hasFlag(args, "-h")) {
 		return nil, false
 	}
@@ -128,9 +133,8 @@ func serverDispatch(args []string, bare string) {
 }
 
 // cmdBare is crew with no command: its server started when needed and the
-// page opened — Set up and Chat both live there. It never blocks: no
-// key prompt (keys are set on the page), and claude is not required here
-// (the page says when a session cannot start without it). Only tmux is.
+// page opened. It never blocks: no key prompt (keys are set on the page), and
+// claude is not required here (the page says when it is missing). Only tmux is.
 func cmdBare(args []string) {
 	for _, a := range args {
 		if a != "--no-open" {
@@ -224,6 +228,7 @@ func hasFlag(args []string, flag string) bool {
 
 func voiceStart(open bool) {
 	refuseIfRemote()
+	debug.Scrub()
 	// A crew server already answering only needs its links again: nothing to check,
 	// even from a shell whose PATH lacks claude.
 	if !voice.Inspect().Healthy {
@@ -244,6 +249,7 @@ func voiceStart(open bool) {
 // own processes (voice.Restart), and prints the links when this one survives.
 func voiceRestart(open bool) {
 	refuseIfRemote()
+	debug.Scrub()
 	requireVoiceDeps()
 	installVoiceIfMissing()
 	askMissingKeys()
@@ -269,7 +275,8 @@ func openVoiceLink(st voice.Status, open bool) {
 		return
 	}
 	opener := browserOpener(runtime.GOOS)
-	debug.Log("voice", "%s %s", opener, st.LocalhostURL)
+	// Never the link itself: it carries the sign-in token, and the log is read into conversations.
+	debug.Log("voice", "%s crew's page", opener)
 	// The link is already printed; a machine without an opener loses nothing
 	// but the convenience.
 	if err := osexec.Command(opener, st.LocalhostURL).Start(); err != nil {

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { resolveClaudeBin, isCompiled } from './claude-bin.js';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { resolveClaudeBin, isCompiled, lookUp } from './claude-bin.js';
 
 const which = (found: string | null) => () => found;
 
@@ -30,4 +33,20 @@ describe('isCompiled', () => {
 	it('bunfs entry → compiled', () => expect(isCompiled('/$bunfs/root/voiceos')).toBe(true));
 	it('source entry → not compiled', () =>
 		expect(isCompiled('/Users/x/voiceos/src/main.ts')).toBe(false));
+});
+
+describe('lookUp', () => {
+	it('installed into ~/.local/bin while crew runs, off its PATH → found on the next call', () => {
+		const home = mkdtempSync(join(tmpdir(), 'voiceos-home-'));
+		const bin = join(home, '.local', 'bin');
+		const find = () => lookUp({ command: 'claude', path: '/nowhere', home });
+
+		expect(find()).toBeNull();
+
+		mkdirSync(bin, { recursive: true });
+		writeFileSync(join(bin, 'claude'), '#!/bin/sh\n');
+		chmodSync(join(bin, 'claude'), 0o755);
+
+		expect(find()).toBe(join(bin, 'claude'));
+	});
 });

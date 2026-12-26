@@ -6,7 +6,7 @@ import { activateRequest, type ApiRequest, describeRefusal, part, sessionPath } 
 import { countOf } from '../../count.js';
 import { MANAGE_VERBS } from '../manage.js';
 import { beginStart, holdPlain, isMakingPlain, releasePlain } from '../started.js';
-import { isOk, readCrewLine, runCrew } from '../../setup/api.js';
+import { isOk, readCrewLine, runCrew } from '../../crew/api.js';
 import { defineMutation } from './kit.js';
 import { outcomeOf, run } from './mutations.js';
 import { TOOL } from '../../../shared/os-tools.js';

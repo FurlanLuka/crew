@@ -11,7 +11,7 @@ import { useDictation, useSessionClient, useWorkspace } from './workspace/use-wo
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { ApiSession } from '../../api/schema.js';
 import { MAX_DICTATION_CHARS } from '../../shared/os-protocol.js';
-import { type ClientMessage, MAX_TEXT_CHARS } from '../../shared/protocol.js';
+import { type PageAction, MAX_TEXT_CHARS } from '../../shared/protocol.js';
 import { AttachButton, AttachmentChips } from '../components/AttachmentChips.js';
 import { ContextMeter } from '../components/ContextMeter.js';
 import { MicIcon } from '../components/icons.js';
@@ -26,12 +26,13 @@ import {
 	drafts,
 	isDictatingHere,
 	liveWordsOf,
-	onKept,
+	onBox,
 	onSent,
 	placeholderOf,
 	SEND_ACTION,
 	takenAfter,
 	takesSpeech,
+	takeFocusFor,
 	withWords,
 } from './composer.js';
 import { useOsActions, usePane } from './os-context.js';
@@ -76,13 +77,8 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 
 	// The page's one way out for a command it runs itself, and for ContextMeter's /compact and /clear. A
 	// debug note is about the session on this card.
-	const sendMessage = (message: ClientMessage) => {
-		if (message.type === 'action') {
-			dispatch(
-				message.action.type === 'save_debug_note' ? { ...message.action, ref } : message.action,
-			);
-		}
-	};
+	const sendAction = (action: PageAction) =>
+		dispatch(action.type === 'save_debug_note' ? { ...action, ref } : action);
 
 	const isDictating = dictation !== null;
 	const slash = useSlashCommands({
@@ -90,7 +86,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		sessionRef: ref,
 		text: isDictating ? '' : text,
 		setText,
-		send: sendMessage,
+		send: sendAction,
 	});
 	const hearing = dictation?.hearing ?? '';
 	// The utterance crew's server took last: it says it again as still being heard.
@@ -180,7 +176,27 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	);
 
 	// Said to this session and not taken: here to send again, never into a dictation.
-	useEffect(() => onKept(ref, (words) => setText((current) => withWords(current, words))), [ref]);
+	// A row that asks this session puts its sentence here, to finish and send.
+	useEffect(
+		() =>
+			onBox(ref, {
+				keep: (words) => setText((current) => withWords(current, words)),
+				fill: (next, isFocused) => {
+					setText(next);
+
+					if (isFocused) {
+						boxRef.current?.focus();
+					}
+				},
+			}),
+		[ref],
+	);
+
+	useEffect(() => {
+		if (takeFocusFor(ref)) {
+			boxRef.current?.focus();
+		}
+	}, [ref]);
 
 	// Ended with no word from the send action: unless it comes soon, the typed words come back.
 	useEffect(() => {
@@ -349,7 +365,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 				<ContextMeter
 					sessionRef={ref}
 					context={session.context}
-					send={sendMessage}
+					send={sendAction}
 					shows="percent"
 					{...(isSmall ? { suffix: 'context' } : {})}
 				/>

@@ -616,3 +616,45 @@ describe('ask_main', () => {
 		expect(answered(effects)[0]).toContain('main session');
 	});
 });
+
+describe('a task opened by the Crew session', () => {
+	const withCrew = (): State =>
+		run(
+			[
+				{
+					type: 'worktrees',
+					worktrees: [
+						{ ...worktree('setup'), isPinned: true },
+						worktree(STORE),
+						worktree(CHECKOUT),
+					],
+				},
+			],
+			{ start: sessions() },
+		).state;
+
+	it('for a named workstream → added there, with no sender: crew takes no reports for it', () => {
+		const { effects } = run(
+			[request('task', 'Fix the retries', { ref: 'setup', session: CHECKOUT })],
+			{
+				start: withCrew(),
+			},
+		);
+		const added = effects.find((effect) => effect.type === 'crew_task');
+
+		expect(added).toMatchObject({
+			ref: CHECKOUT,
+			command: { type: 'task_add', ref: CHECKOUT, title: 'Fix the retries' },
+		});
+		expect(added).not.toHaveProperty('command.from');
+	});
+
+	it('with no workstream named → refused: it has none of its own', () => {
+		const { effects } = run([request('task', 'Fix it', { ref: 'setup', session: '' })], {
+			start: withCrew(),
+		});
+
+		expect(effects.some((effect) => effect.type === 'crew_task')).toBe(false);
+		expect(answered(effects)[0]).toContain('name the workstream');
+	});
+});

@@ -12,7 +12,7 @@ const From = ({ name }: { name: VoiceKeyName }): ReactNode => {
 	const { from, link } = KEY_INFO[name];
 
 	return (
-		<small className="c-dim">
+		<>
 			From{' '}
 			{link ? (
 				<a href={link} target="_blank" rel="noopener noreferrer">
@@ -22,7 +22,7 @@ const From = ({ name }: { name: VoiceKeyName }): ReactNode => {
 				from
 			)}
 			.
-		</small>
+		</>
 	);
 };
 
@@ -38,21 +38,26 @@ const KeyItem = ({ name }: { name: VoiceKeyName }) => {
 			<div className="os-row">
 				<span className={`dot ${isSet ? 'good' : 'off'}`} />
 				<b className="os-grow">{title}</b>
-				{!isSet && <span className="tone-off">Not set</span>}
+				{value === null && (
+					<button
+						type="button"
+						className="btn sm"
+						aria-label={`${isSet ? 'Replace' : 'Add'} key for ${title}`}
+						onClick={() => setValue('')}
+					>
+						{isSet ? 'Replace key' : 'Add key'}
+					</button>
+				)}
 			</div>
-			<small className="c-dim">{forTab}</small>
+			<small className="c-dim">
+				{forTab} {!isSet && <From name={name} />}
+			</small>
 			{result && (
 				<small className={isBad ? 'c-crit' : 'c-good'} role="status">
 					{result.text}
 				</small>
 			)}
-			{value === null ? (
-				<div className="os-btns">
-					<button type="button" className="btn sm" onClick={() => setValue('')}>
-						{isSet ? 'Replace key' : 'Add key'}
-					</button>
-				</div>
-			) : (
+			{value !== null && (
 				<form className="os-form" onSubmit={save}>
 					<label className="os-field">
 						<span className="sr-only">{title} key</span>
@@ -66,7 +71,6 @@ const KeyItem = ({ name }: { name: VoiceKeyName }) => {
 							onChange={(event) => setValue(event.target.value)}
 						/>
 					</label>
-					<From name={name} />
 					<div className="os-btns">
 						<button
 							type="submit"
@@ -85,11 +89,18 @@ const KeyItem = ({ name }: { name: VoiceKeyName }) => {
 	);
 };
 
-export const VoiceSettings = () => (
+// The three keys, one form each: here and in the first run.
+export const VoiceKeys = () => (
 	<>
 		{KEYS.map((key) => (
 			<KeyItem key={key} name={key} />
 		))}
-		<small className="c-dim os-foot-note">Keys stay on This Mac.</small>
+	</>
+);
+
+export const VoiceSettings = () => (
+	<>
+		<VoiceKeys />
+		<small className="c-dim os-foot-note">Keys stay on this Mac.</small>
 	</>
 );

@@ -1,43 +1,8 @@
-// The page's halves from location.pathname: Home (/), Chat (/chat…) and Set up (/setup…). matchRoute
-// and buildPath are pure; useRoute is the pushState glue.
-import { useCallback, useEffect, useState } from 'react';
-import { LOCAL_MACHINE } from '../shared/machine-ref.js';
+// The page's address: Chat's screens (/chat…), and what older addresses meant. matchRoute is pure;
+// useScreen is the glue.
+import { useState } from 'react';
+import { CREW_SCREEN, matchScreen, type Screen, screenPath } from './os/nav.js';
 import { isPhonePath } from './phone.js';
-import { type Screen, matchScreen, screenPath } from './os/nav.js';
-
-export type BoardTab = 'repos' | 'workstreams';
-
-// A workstream's pages are under its ref; a repo's under its name. A project is only the name its
-// workstreams are grouped under: it has no page of its own.
-export type SetupPage =
-	| { page: 'board'; tab: BoardTab }
-	| { page: 'chat' }
-	| { page: 'repo'; name: string }
-	| { page: 'repo-new' }
-	| { page: 'repo-edit'; name: string }
-	| { page: 'check'; name: string }
-	| { page: 'workstream'; ref: string }
-	// project: the project it opens in, when it was started from one.
-	| { page: 'workstream-new'; project?: string }
-	| { page: 'rename'; ref: string }
-	| { page: 'duplicate'; ref: string }
-	| { page: 'machine' }
-	| { page: 'machine-new' }
-	| { page: 'settings' }
-	| { page: 'import' }
-	| { page: 'export' };
-
-// machine: the machine Set up configures; LOCAL_MACHINE for this Mac.
-export type Route =
-	| { half: 'home' }
-	// screen: what Chat's big card shows; null: whatever it opens on.
-	| { half: 'chat'; screen: Screen | null }
-	| { half: 'setup'; machine: string; page: SetupPage };
-
-export const HOME_ROUTE: Route = { half: 'home' };
-// Workstreams are where the work is: the board opens on them.
-export const BOARD: SetupPage = { page: 'board', tab: 'workstreams' };
-export const REPOS_BOARD: SetupPage = { page: 'board', tab: 'repos' };
 
 const decode = (segment: string): string => {
 	try {
@@ -47,202 +12,62 @@ const decode = (segment: string): string => {
 	}
 };
 
-const encode = (segment: string): string =>
-	encodeURIComponent(segment).replace(/%3A/gi, ':').replace(/%40/g, '@');
-
-// A ref keeps its slash as a path separator: each side is encoded on its own.
-const encodeRef = (ref: string): string => ref.split('/').map(encode).join('/');
-
-const toNewWorkstream = (project: string | undefined): SetupPage =>
-	project ? { page: 'workstream-new', project } : { page: 'workstream-new' };
-
-// A workstream's page and the ones under it, from the path after its ref.
-const matchWorkstream = (
-	project: string | undefined,
-	name: string | undefined,
-	below?: string,
-): SetupPage => {
-	if (!project || !name) {
-		return BOARD;
-	}
-
-	const ref = `${project}/${name}`;
-
-	// Its progress and its logs were pages of their own: both are on the workstream's page now.
-	return below === 'rename' || below === 'duplicate'
-		? { page: below, ref }
-		: { page: 'workstream', ref };
-};
-
-const matchRepo = (name: string | undefined, below?: string): SetupPage => {
-	if (!name) {
-		return REPOS_BOARD;
-	}
-
-	return below === 'edit'
-		? { page: 'repo-edit', name }
-		: below === 'check'
-			? { page: 'check', name }
-			: { page: 'repo', name };
-};
-
-// Old addresses (before 8.0: workspaces, worktrees and projects) still land where they meant; the
-// page then shows its new address (useRoute replaces it).
-const matchSetup = (parts: string[]): SetupPage => {
-	const [first, second, third, fourth] = parts;
-
-	switch (first) {
-		case undefined:
-		// The first run moved to Home; an old link to it lands on the board, which sends a first run
-		// there.
-		case 'welcome':
-			return BOARD;
-		case 'workstreams':
-		case 'workspaces':
-			return second === 'new' ? toNewWorkstream(third) : BOARD;
-		case 'repos':
-		case 'projects':
-			return second === 'new' ? { page: 'repo-new' } : REPOS_BOARD;
-		case 'chat':
-		case 'machine':
-		case 'settings':
-		case 'import':
-		case 'export':
-			return { page: first };
-		case 'machines':
-			return second === 'new' ? { page: 'machine-new' } : { page: 'machine' };
-		case 'repo':
-		case 'project':
-			return matchRepo(second, third);
-		// A workspace was a project: its page was the board, its new worktree a new workstream in it.
-		case 'workspace':
-			return second && third === 'new-worktree' ? toNewWorkstream(second) : BOARD;
-		case 'workstream':
-		case 'worktree':
-			return matchWorkstream(second, third, fourth);
-		default:
-			return BOARD;
-	}
-};
-
 // Chat's addresses before it was one page: /voice was an earlier page's, /os this one's.
-const CHAT_HALVES = new Set(['chat', 'voice', 'os']);
+const CHAT_NAMES = new Set(['chat', 'voice', 'os']);
 
-// search: location.search, which carries the machine Set up is on (?on=vm1).
-export const matchRoute = (pathname: string, search = ''): Route => {
-	const parts = pathname.split('/').filter(Boolean).map(decode);
-	const [first, ...rest] = parts;
+const WORKSTREAMS: Screen = { kind: 'page', page: 'workstreams' };
+const REPOS: Screen = { kind: 'page', page: 'repos' };
+const SETTINGS: Screen = { kind: 'settings' };
 
-	// A phone's link (/phone/<key>) is Chat, sized for its screen; its key is not a screen.
-	if (first === 'phone') {
-		return { half: 'chat', screen: null };
-	}
+// Set up's pages, by the first part of the address, in its words before and after 8.0.
+const SETUP_SCREENS: Record<string, Screen> = {
+	workstreams: WORKSTREAMS,
+	workstream: WORKSTREAMS,
+	workspaces: WORKSTREAMS,
+	workspace: WORKSTREAMS,
+	worktree: WORKSTREAMS,
+	repos: REPOS,
+	repo: REPOS,
+	projects: REPOS,
+	project: REPOS,
+	settings: SETTINGS,
+	machine: SETTINGS,
+	machines: SETTINGS,
+	chat: CREW_SCREEN,
+};
 
-	if (first && CHAT_HALVES.has(first)) {
-		return { half: 'chat', screen: matchScreen(rest) };
+// null: whatever Chat opens on.
+export const matchRoute = (pathname: string): Screen | null => {
+	const [first, ...rest] = pathname.split('/').filter(Boolean).map(decode);
+
+	if (first && CHAT_NAMES.has(first)) {
+		return matchScreen(rest);
 	}
 
 	if (first === 'setup') {
-		const machine = new URLSearchParams(search).get('on') || LOCAL_MACHINE;
+		const page = rest[0] ?? '';
 
-		return { half: 'setup', machine, page: matchSetup(rest) };
+		return Object.hasOwn(SETUP_SCREENS, page) ? (SETUP_SCREENS[page] ?? null) : null;
 	}
 
-	return HOME_ROUTE;
+	return null;
 };
 
-const setupPath = (page: SetupPage): string => {
-	switch (page.page) {
-		case 'board':
-			return page.tab === 'repos' ? '/setup/repos' : '/setup';
-		case 'chat':
-		case 'machine':
-		case 'settings':
-		case 'import':
-		case 'export':
-			return `/setup/${page.page}`;
-		case 'machine-new':
-			return '/setup/machines/new';
-		case 'repo-new':
-			return '/setup/repos/new';
-		case 'workstream-new':
-			return page.project
-				? `/setup/workstreams/new/${encode(page.project)}`
-				: '/setup/workstreams/new';
-		case 'repo':
-			return `/setup/repo/${encode(page.name)}`;
-		case 'repo-edit':
-			return `/setup/repo/${encode(page.name)}/edit`;
-		case 'check':
-			return `/setup/repo/${encode(page.name)}/check`;
-		case 'workstream':
-			return `/setup/workstream/${encodeRef(page.ref)}`;
-		case 'rename':
-		case 'duplicate':
-			return `/setup/workstream/${encodeRef(page.ref)}/${page.page}`;
-	}
-};
+// An old address is replaced by today's in place, so a bookmark keeps working. Never a phone's link: it
+// is the saved app's start address, key and all.
+const readLocation = (): Screen | null => {
+	const screen = matchRoute(location.pathname);
 
-export const buildPath = (route: Route): string => {
-	switch (route.half) {
-		case 'home':
-			return '/';
-		case 'chat':
-			return screenPath(route.screen);
-		case 'setup': {
-			const path = setupPath(route.page);
-
-			return route.machine === LOCAL_MACHINE
-				? path
-				: `${path}?on=${encodeURIComponent(route.machine)}`;
-		}
-	}
-};
-
-export type Navigate = (route: Route, options?: { replace?: boolean }) => void;
-
-// The route the address names; an old address (/voice, /os, a pre-8.0 Set up page) is replaced by the
-// new one in place, so a bookmark keeps working and the bar shows the words the page uses. Never a
-// phone's link: it is the saved app's start address, key and all.
-const readLocation = (): Route => {
-	const route = matchRoute(location.pathname, location.search);
-	const path = buildPath(route);
-
-	if (
-		route.half !== 'home' &&
-		!isPhonePath(location.pathname) &&
-		path !== `${location.pathname}${location.search}`
-	) {
-		history.replaceState(null, '', path);
-	}
-
-	return route;
-};
-
-export const useRoute = (): { route: Route; navigate: Navigate } => {
-	const [route, setRoute] = useState<Route>(readLocation);
-
-	useEffect(() => {
-		const handlePop = () => setRoute(readLocation());
-
-		window.addEventListener('popstate', handlePop);
-
-		return () => window.removeEventListener('popstate', handlePop);
-	}, []);
-
-	const navigate = useCallback<Navigate>((next, options = {}) => {
-		const path = buildPath(next);
+	if (!isPhonePath(location.pathname)) {
+		const path = screenPath(screen);
 
 		if (path !== `${location.pathname}${location.search}`) {
-			if (options.replace) {
-				history.replaceState(null, '', path);
-			} else {
-				history.pushState(null, '', path);
-			}
+			history.replaceState(null, '', path);
 		}
+	}
 
-		setRoute(next);
-	}, []);
-
-	return { route, navigate };
+	return screen;
 };
+
+// Read once: nothing inside the page moves to another address, Chat only writes the one it shows.
+export const useScreen = (): Screen | null => useState(readLocation)[0];

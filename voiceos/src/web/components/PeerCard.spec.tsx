@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { PeerRun, StreamItem } from '../../shared/protocol.js';
 import { createSession } from '../../state/reducer.js';
 import { PeerCard } from './PeerCard.js';
-import { QueueList } from './QueueList.js';
+import { QueuedText } from './QueuedText.js';
 
 import { StreamLine } from './StreamLine.js';
 
@@ -134,20 +134,11 @@ describe('StreamLine', () => {
 	});
 });
 
-describe('QueueList', () => {
+describe('QueuedText', () => {
 	it("a task's hand-over queued → labelled from it", () => {
-		const session = {
-			...createSession({
-				ref: 'checkout',
-				label: 'checkout',
-				branch: 'b',
-				cwd: '/w',
-				dirs: [],
-				isPinned: false,
-			}),
-			queue: [{ id: 'q1', text: 'Heads up.', at: 1, info: 'task #3' }],
-		};
-		const html = renderToStaticMarkup(<QueueList session={session} dispatch={() => undefined} />);
+		const html = renderToStaticMarkup(
+			<QueuedText item={{ id: 'q1', text: 'Heads up.', at: 1, info: 'task #3' }} />,
+		);
 
 		expect(html).toContain('from task #3 · ');
 		expect(html).toContain('Heads up.');

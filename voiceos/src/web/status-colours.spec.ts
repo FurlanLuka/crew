@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { type Tone, toneOfTask } from './os/look.js';
 import { task as apiTask } from './os/spec-fixtures.js';
 
-const css = ['styles.css', 'os.css', 'session.css']
+const css = ['styles.css', 'os.css', 'session.css', 'crew.css']
 	.map((file) => readFileSync(join(import.meta.dir, file), 'utf8'))
 	.join('\n');
 

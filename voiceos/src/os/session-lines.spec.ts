@@ -100,11 +100,13 @@ describe('SessionLines', () => {
 		expect(said[1]?.turn).not.toBe(said[0]?.turn);
 	});
 
-	it('a setup session → never', () => {
+	it("the Crew session → said; a remote's setup session → never", () => {
 		const { message, texts } = setup();
 
 		expect(message(FIXED, 'vm1:setup')).toBe(false);
 		expect(texts()).toEqual([]);
+		expect(message(FIXED, 'setup')).toBe(true);
+		expect(texts()).toEqual(['Fixed.']);
 	});
 
 	it('a line that asks → says so', () => {

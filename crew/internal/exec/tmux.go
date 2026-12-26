@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -44,7 +45,7 @@ func CreateTmuxSession(session, dir string) error {
 	home, _ := os.UserHomeDir()
 	msg, err := newSessionWithRetry(func() ([]byte, error) {
 		cmd := exec.Command("tmux", args...)
-		cmd.Env, cmd.Dir = EnvWithoutTMUX(), home
+		cmd.Env, cmd.Dir = EnvForTmux(), home
 		return cmd.CombinedOutput()
 	}, func(msg string, err error) {
 		debug.Log("tmux", "new-session -s %s → error: %v (%s), retrying", session, err, msg)
@@ -81,15 +82,25 @@ const (
 	newSessionRetryDelay = 150 * time.Millisecond
 )
 
-// EnvWithoutTMUX returns os.Environ() with $TMUX removed.
-func EnvWithoutTMUX() []string {
-	var env []string
-	for _, e := range os.Environ() {
-		if !strings.HasPrefix(e, "TMUX=") {
-			env = append(env, e)
-		}
-	}
-	return env
+// InChatEnv is set in every session of crew's page (voiceos/src/sessions/worker.ts).
+const InChatEnv = "CREW_IN_CHAT"
+
+// sessionVars mark a session of crew's page and the task it works on.
+var sessionVars = []string{InChatEnv, "CREW_REF", "CREW_TASK"}
+
+// EnvForTmux is what a tmux command runs with: no $TMUX, and nothing that
+// marks the session of crew's page it was run from. A tmux server started
+// here keeps its first environment for every window opened later, the
+// developer's own terminals included.
+func EnvForTmux() []string {
+	return withoutVars(os.Environ(), append([]string{"TMUX"}, sessionVars...)...)
+}
+
+func withoutVars(env []string, names ...string) []string {
+	return slices.DeleteFunc(env, func(e string) bool {
+		name, _, _ := strings.Cut(e, "=")
+		return slices.Contains(names, name)
+	})
 }
 
 // TmuxSendKeys sends keys to a tmux session. The logged line carries the
@@ -274,7 +285,7 @@ func TmuxRunInSession(session, name, dir, command string) error {
 	args = append(args, "-n", name, "-c", dir, command)
 	debug.Log("tmux", "%s", strings.Join(args, " "))
 	cmd := exec.Command("tmux", args...)
-	cmd.Env = EnvWithoutTMUX()
+	cmd.Env = EnvForTmux()
 	// A new server daemonizes from here; anchored outside the workspace
 	// tree like CreateTmuxSession.
 	if home, err := os.UserHomeDir(); err == nil {
@@ -302,7 +313,7 @@ func KillTmuxWindow(session, window string) {
 func TmuxNewWindow(session, name, dir string) {
 	debug.Log("tmux", "new-window -t %s -n %s -c %s", session, name, dir)
 	cmd := exec.Command("tmux", "new-window", "-t", session, "-n", name, "-c", dir)
-	cmd.Env = EnvWithoutTMUX()
+	cmd.Env = EnvForTmux()
 	cmd.Run()
 }
 
@@ -370,11 +381,25 @@ func paneBusy(target string) bool {
 // reads it — quoted runs ('…', "…" with \-escapes) and bare characters up to
 // whitespace or a ; & | — so ShellQuote's '\” joins stay inside it. Pure.
 func RedactExports(line string) string {
+	redacted, _ := redactExports(line)
+	return redacted
+}
+
+// OpenExport is where the last export starts whose value nothing closes yet, -1
+// when there is none: what a reader of a growing log waits on, as the rest of
+// the value can still come. Pure.
+func OpenExport(text string) int {
+	_, open := redactExports(text)
+	return open
+}
+
+func redactExports(line string) (redacted string, open int) {
+	open = -1
 	var out strings.Builder
 	i := 0
 	for i < len(line) {
 		j := strings.Index(line[i:], "export ")
-		if j < 0 || (i+j > 0 && !isShellBoundary(line[i+j-1])) {
+		if j < 0 || (i+j > 0 && !isShellBoundary(line[i+j-1]) && !endsInColour(line[:i+j])) {
 			if j < 0 {
 				out.WriteString(line[i:])
 				break
@@ -394,13 +419,31 @@ func RedactExports(line string) string {
 			continue
 		}
 		out.WriteString(line[start : name+1])
-		end := skipShellWord(line, name+1)
+		end, isClosed := skipShellWord(line, name+1)
+		if !isClosed {
+			open = i + j
+		}
+		// A quote nothing closes takes its own line alone, not the rest of a log. Nor
+		// does one that closes lines below in anything but crew's own typing, which
+		// puts a ; after each value: that is a stray quote met by a later apostrophe,
+		// and the lines between are the server's.
+		if nl := strings.IndexByte(line[name+1:], '\n'); nl >= 0 && name+1+nl < end {
+			if !isClosed || (end < len(line) && line[end] != ';') {
+				end = name + 1 + nl
+			}
+		}
 		if end > name+1 {
 			out.WriteString("…")
 		}
 		i = end
 	}
-	return out.String()
+	return out.String(), open
+}
+
+// endsInColour: a colour code just ended, so what follows starts a word.
+func endsInColour(s string) bool {
+	at := strings.LastIndex(s, "\x1b[")
+	return at >= 0 && strings.HasSuffix(s, "m") && strings.Trim(s[at+2:len(s)-1], "0123456789;:") == ""
 }
 
 func isShellBoundary(c byte) bool {
@@ -411,15 +454,16 @@ func isNameByte(c byte, first bool) bool {
 	return c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (!first && c >= '0' && c <= '9')
 }
 
-// skipShellWord returns where the shell word starting at i ends.
-func skipShellWord(s string, i int) int {
+// skipShellWord returns where the shell word starting at i ends, and whether
+// every quote in it was closed.
+func skipShellWord(s string, i int) (end int, isClosed bool) {
 	for i < len(s) {
 		switch c := s[i]; {
 		case c == '\'':
 			if k := strings.IndexByte(s[i+1:], '\''); k >= 0 {
 				i += k + 2
 			} else {
-				return len(s)
+				return len(s), false
 			}
 		case c == '"':
 			i++
@@ -429,17 +473,17 @@ func skipShellWord(s string, i int) int {
 				}
 				i++
 			}
+			if i >= len(s) {
+				return len(s), false
+			}
 			i++
 		case c == '\\':
 			i += 2
 		case isShellBoundary(c) || c == '\r':
-			return i
+			return i, true
 		default:
 			i++
 		}
 	}
-	if i > len(s) {
-		return len(s)
-	}
-	return i
+	return min(i, len(s)), true
 }

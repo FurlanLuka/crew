@@ -1,0 +1,487 @@
+/* What the cards that run crew commands share (web/crew): crew's answers, the confirm, the failure
+   block, a workstream's servers and its values; then the pieces only Chat's crew pages have. */
+/* One set of fields for the cards' own forms: the value a workstream sets, the word a removal asks for. */
+.ov-add input,
+.ov-add select {
+	min-width: 0;
+	padding: 8px 12px;
+	border: 0;
+	border-radius: 10px;
+	background: var(--elev-2);
+	box-shadow: inset 0 0 0 1px var(--sep);
+	color: #fff;
+	font: 14px var(--sys);
+}
+.field input:focus {
+	outline: none;
+	box-shadow:
+		inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+		0 0 0 3px rgba(255, 255, 255, 0.09);
+}
+.fail {
+	display: grid;
+	gap: 10px;
+	padding: 14px 16px;
+	border-radius: 14px;
+	background: var(--crit-fill);
+}
+/* The dot stays beside the title's first line however long the title wraps (crew's error text can
+   be a whole URL). */
+.fail-h {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: start;
+	gap: 10px;
+}
+.fail-h .dot {
+	margin-top: 7px;
+}
+.fail-h b {
+	font: 600 16px / 1.35 var(--sys);
+	color: #fff;
+	overflow-wrap: anywhere;
+}
+.fail-h .m {
+	padding-top: 3px;
+}
+.fail-steps {
+	display: flex;
+	gap: 6px;
+	font: 11.5px var(--mono);
+}
+.fail-steps span {
+	padding: 1px 9px;
+	border-radius: 10px;
+	background: var(--fill);
+	color: var(--label-3);
+}
+.fail-steps .ok {
+	background: var(--good-fill);
+	color: var(--good);
+}
+.fail-steps .bad {
+	background: rgba(224, 108, 95, 0.16);
+	color: var(--crit-text);
+}
+.fail-why {
+	margin: 0;
+	color: #c3ccd6;
+	font-size: 14px;
+}
+.result-line {
+	margin: 0;
+	font-size: 13.5px;
+}
+.result-line.ok {
+	color: var(--good);
+}
+.result-line.bad {
+	color: var(--crit-text);
+}
+.confirm {
+	display: grid;
+	gap: 12px;
+	padding: 16px;
+	border-radius: 16px;
+	background: var(--elev-1);
+	box-shadow: inset 0 0 0 1px rgba(224, 108, 95, 0.3);
+}
+.confirm:focus {
+	outline: none;
+}
+.confirm-title {
+	font: 600 17px var(--sys);
+	color: #fff;
+}
+.cost {
+	display: grid;
+	gap: 4px;
+	margin: 0;
+	padding-left: 18px;
+	font-size: 13.5px;
+}
+.field {
+	display: grid;
+	align-content: start;
+	gap: 6px;
+}
+.field > span {
+	font: 600 11px var(--mono);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--label-3);
+}
+.field input {
+	width: 100%;
+	padding: 12px 14px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--elev-2);
+	box-shadow: inset 0 0 0 1px var(--sep);
+	color: #fff;
+	font: 14px var(--mono);
+}
+.form-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+}
+.ov-add {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+}
+.env-rows {
+	display: grid;
+	gap: 6px;
+}
+.env-rows div {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	min-width: 0;
+	font-size: 13px;
+	white-space: nowrap;
+}
+.env-rows code,
+.env-rows .src {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.env-rows code {
+	flex: 0 1 auto;
+}
+.env-rows .src {
+	flex: 0 1 auto;
+	min-width: 6em;
+	color: var(--label-3);
+	text-align: right;
+	font-size: 12.5px;
+}
+.env-rows .src.here {
+	color: #fff;
+}
+/* Progress: one box, a one-line row per runner step from crew's own records, then what failed and
+   the command the page follows, flush in the same box. */
+.progress-box {
+	display: grid;
+	overflow: hidden;
+}
+.progress-box .took {
+	font: 12px var(--mono);
+	white-space: nowrap;
+}
+/* The same select as Chat's (os.css): no native arrow, one chevron, the text kept clear of it. */
+.ov-add select {
+	appearance: none;
+	-webkit-appearance: none;
+	padding-right: 32px;
+	background-color: var(--elev-2);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='rgba(235,240,245,0.66)' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 12px center;
+	background-size: 10px 6px;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+/* A box row kept to one line: its name and its note side by side, each cut with an ellipsis; the
+   row's title holds the whole text. */
+.box-row.one-line .sub {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+}
+.box-row.one-line .sub > * {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.box-row.one-line .sub > :first-child {
+	flex: none;
+	max-width: 60%;
+}
+.box-row.one-line .sub .m {
+	overflow-wrap: normal;
+}
+/* The workstream card's parts, kept while its removal is asked. Each keeps its height: the card scrolls,
+   a part never shrinks out of sight. */
+.ws-parts {
+	display: contents;
+}
+.ws-parts[hidden] {
+	display: none;
+}
+.ws-parts > * {
+	flex: none;
+}
+/* A workstream's servers: its state and actions on top, the list, and a line's log under it. */
+.srv-card {
+	border-radius: 14px;
+	background: var(--elev-1);
+	box-shadow: inset 0 0 0 1px var(--hair);
+	overflow: hidden;
+}
+.srv-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 10px;
+	padding: 10px 14px;
+	border-bottom: 1px solid var(--sep);
+}
+/* Its own line when the buttons leave it no room; an error's text gets two. */
+.srv-card-title {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	flex: 1 1 160px;
+	min-width: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+}
+.srv-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+.srv-line {
+	display: grid;
+	grid-template-columns: 10px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	padding: 10px 14px;
+	border: 0;
+	border-top: 1px solid var(--sep);
+	background: none;
+	color: inherit;
+	text-align: left;
+}
+.srv-line:first-child {
+	border-top: 0;
+}
+button.srv-line:hover {
+	background: rgba(255, 255, 255, 0.03);
+}
+.srv-line.sel {
+	background: var(--fill);
+}
+.srv-text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.srv-text .m {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.srv-url {
+	color: var(--label-2);
+	font: 12.5px var(--mono);
+	text-decoration: none;
+	white-space: nowrap;
+}
+.srv-url:hover {
+	color: #fff;
+	text-decoration: underline;
+}
+/* An address this page cannot open: said, not offered. */
+.srv-url.is-text,
+.srv-url.is-text:hover {
+	color: var(--label-3);
+	text-decoration: none;
+}
+.srv-note {
+	margin: 0;
+	padding: 10px 14px;
+	border-top: 1px solid var(--sep);
+	color: var(--label-2);
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+.os-phone .log-pane-lines {
+	max-height: 180px;
+}
+/* What a card holds and rarely needs: its name, and the rest on a press. */
+.fold {
+	border-radius: 14px;
+	background: var(--elev-1);
+	box-shadow: inset 0 0 0 1px var(--hair);
+}
+.fold > summary {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	padding: 0 14px;
+	color: var(--label);
+	font-size: 13.5px;
+	cursor: pointer;
+	list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+	display: none;
+}
+.fold > summary::after {
+	content: "▸";
+	margin-left: auto;
+	color: var(--label-3);
+}
+.fold[open] > summary::after {
+	content: "▾";
+}
+.fold-body {
+	display: grid;
+	gap: 10px;
+	padding: 2px 14px 14px;
+}
+.fold-body p {
+	margin: 0;
+}
+/* One value set on a workstream: its name, what it replaces, and its removal. */
+.env-value {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	min-width: 0;
+}
+.env-value code {
+	flex: none;
+	max-width: 60%;
+}
+.env-value code,
+.env-value .m {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.env-value .x {
+	flex: none;
+	margin-left: auto;
+}
+.log-pane {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	min-width: 0;
+	background: rgba(0, 0, 0, 0.45);
+}
+.log-pane-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--sep);
+	font-size: 13px;
+}
+.log-pane-head .x {
+	margin-left: auto;
+}
+.log-pane-lines {
+	max-height: 360px;
+	overflow: auto;
+	padding: 10px 12px;
+	font: 12px / 1.55 var(--mono);
+	color: #c3ccd6;
+	white-space: pre;
+}
+/* In a card's column the log goes under the list, never beside it. */
+.srv-split.open .srv-list {
+	border-bottom: 1px solid var(--sep);
+}
+/* What the page leaves to Crew: sentences to press, quieter than the card's own rows. */
+.ask-crew {
+	display: grid;
+	gap: 6px;
+}
+.ask-crew .os-row-btn {
+	min-height: 40px;
+	color: var(--label-2);
+	font-size: 13px;
+}
+.ask-crew svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	fill: none;
+	stroke: var(--label-3);
+	stroke-width: 1.3;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+/* The Crew session before anything was said. */
+.os-crew-hello {
+	display: grid;
+	gap: 16px;
+	max-width: 560px;
+}
+.os-crew-hello p {
+	margin: 0;
+	color: var(--label-2);
+	line-height: 1.55;
+}
+.os-crew-hello .os-lbl {
+	padding-left: 0;
+}
+/* One machine's rows and forms under its name. */
+.os-stack {
+	display: grid;
+	gap: 8px;
+}
+/* A set of ticks, asked for as one field. */
+.os-picks {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+/* A tick, never the field's own box. */
+.os-picks .os-check input {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	min-height: 0;
+	padding: 0;
+	background: none;
+	box-shadow: none;
+}
+/* A row whose workstream or repo failed says so in red, as its dot does. */
+.os-row-state.c-crit {
+	color: var(--crit-text);
+}
+/* What Crew recorded, under the command that did it. */
+.rec-line {
+	padding-left: 16px;
+	color: var(--good);
+	font: 12px / 1.5 var(--mono);
+}
+/* What can be said: one box a group, a line of words over a line of what they do. */
+.os-says {
+	margin: 0;
+}
+.os-says > div {
+	padding: 4px 0;
+}
+.os-says dt {
+	color: var(--label);
+	font-size: 13.5px;
+}
+.os-says dd {
+	margin: 1px 0 0;
+	font-size: 12px;
+}
+/* A page's one button stays beside its title on a phone. */
+.os-phone .os-card-head.is-page {
+	flex-flow: row nowrap;
+	align-items: flex-end;
+}
+.os-phone .is-page .os-head-text {
+	min-width: 0;
+}
+/* A machine that did not answer, over the rows of those that did. */
+.os-unread {
+	margin: 0;
+	padding: 2px 6px;
+	font-size: 12.5px;
+}

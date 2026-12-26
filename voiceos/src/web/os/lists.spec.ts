@@ -54,10 +54,11 @@ describe('groupSessions', () => {
 	const shape = (listing: ReturnType<typeof groupSessions>) =>
 		listing.groups.map((group) => [group.head, group.rows.map((row) => row.id)]);
 
-	it("each group in Chat's order, then the active ones in no group under Other; inactive hidden", () => {
+	it("each group in Chat's order, then the active ones in no group under Other, Crew ahead of them all and counted in none; inactive hidden", () => {
 		const listing = groupSessions(params);
 
 		expect(shape(listing)).toEqual([
+			['Crew', ['setup']],
 			['work', ['store-api/main', 'store-front/main']],
 			['personal', ['chat/notes']],
 			['Other', ['vm1:signals/wrk1']],
@@ -96,12 +97,12 @@ describe('groupSessions', () => {
 	it('all → the inactive ones after, by machine as before, offering Activate', () => {
 		const listing = groupSessions(params, { all: true });
 
-		expect(shape(listing).slice(3)).toEqual([
+		expect(shape(listing).slice(4)).toEqual([
 			['This Mac · inactive', ['crew/main']],
 			['studio-mini · inactive', ['vm1:admin/main']],
 		]);
-		expect(listing.groups[4]?.isOffline).toBe(true);
-		expect(listing.groups[3]?.rows[0]?.action).toBe('activate');
+		expect(listing.groups[5]?.isOffline).toBe(true);
+		expect(listing.groups[4]?.rows[0]?.action).toBe('activate');
 		expect(listing.isShowingAll).toBe(true);
 	});
 
@@ -118,11 +119,12 @@ describe('groupSessions', () => {
 
 		expect(listing.missing).toBe('holiday');
 		expect(listing.only).toBeNull();
-		expect(listing.groups).toHaveLength(3);
+		expect(listing.groups).toHaveLength(4);
 	});
 
 	it('no groups → the active ones under Active', () => {
 		expect(shape(groupSessions({ ...params, groups: [] }))).toEqual([
+			['Crew', ['setup']],
 			['Active', ['store-api/main', 'store-front/main', 'chat/notes', 'vm1:signals/wrk1']],
 		]);
 	});

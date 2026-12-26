@@ -3,6 +3,7 @@ import { MACHINES } from '../spec-fixtures.js';
 import {
 	describeMachines,
 	describePhones,
+	describeUpdates,
 	describeVoice,
 	SECTION_IDS,
 	SECTIONS,
@@ -23,6 +24,20 @@ describe('the settings', () => {
 		expect(describePhones(1).state).toBe('1 device');
 		expect(describePhones(0).state).toBeUndefined();
 		expect(describePhones(null).state).toBeUndefined();
+	});
+
+	it('updates → a state only when there is something to do', () => {
+		expect(describeUpdates({ kind: 'available', current: '8.1.0', latest: '8.2.0' })).toMatchObject(
+			{
+				tone: 'needs',
+				state: '8.2.0 is out',
+			},
+		);
+		expect(describeUpdates({ kind: 'restart', installed: '8.2.0' }).state).toBe(
+			'Restart to finish',
+		);
+		expect(describeUpdates({ kind: 'line', text: 'crew is up to date' }).state).toBeUndefined();
+		expect(describeUpdates(null).state).toBeUndefined();
 	});
 
 	it('machines → named; a state only when one is offline', () => {

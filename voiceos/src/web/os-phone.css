@@ -321,7 +321,7 @@
 	height: 15px;
 	stroke-width: 1.5;
 }
-.os-phone .os-side-body > .os-btns {
+.os-phone :is(.os-side-body, .ws-parts) > .os-btns {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 8px;
@@ -351,12 +351,12 @@
 	background: rgba(255, 255, 255, 0.08);
 	color: var(--label);
 }
-.os-phone .os-side-body > .os-btns .btn {
+.os-phone :is(.os-side-body, .ws-parts) > .os-btns .btn {
 	min-height: 40px;
 	padding: 0 16px;
 	font-size: 14px;
 }
-.os-phone .os-side-body > .os-btns .btn:only-child {
+.os-phone :is(.os-side-body, .ws-parts) > .os-btns .btn:only-child {
 	grid-column: 1 / -1;
 }
 .os-phone .os-toasts {

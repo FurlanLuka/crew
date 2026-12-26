@@ -345,7 +345,7 @@ func main() {
 const configureInBrowser = "configure in the browser: run crew"
 
 // cmdRemovedTUI is crew workspace / crew project: the TUIs that lived there
-// are the web's Set up now; the words keep a non-interactive meaning — the
+// are crew's page now; the words keep a non-interactive meaning — the
 // table, and where to configure.
 func cmdRemovedTUI(cmd string) {
 	if cmd == "workspace" {
@@ -1229,6 +1229,7 @@ func cmdDebug() {
 	if tail == 0 && jsonOutput {
 		tail = debug.DefaultTail
 	}
+	debug.Scrub()
 	if tail > 0 {
 		lines := debug.TailLines(tail)
 		if jsonOutput {
@@ -1244,7 +1245,7 @@ func cmdDebug() {
 	logPath := config.ConfigDir + "/debug.log"
 
 	// Ensure the file exists before tail -f
-	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY, 0o600)
 	if err == nil {
 		f.Close()
 	}

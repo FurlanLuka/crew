@@ -3,40 +3,49 @@ import { describeDiscordTarget } from '../../discord-status.js';
 import { useDiscord } from '../../use-discord.js';
 import { usePhoneCount } from '../../use-your-phone.js';
 import { TOOL } from '../../../shared/os-tools.js';
-import { SETUP_PATH } from '../nav.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
 import { OsRow } from '../OsRow.js';
 import { describeUsage } from '../status.js';
+import { useUpdateState } from './use-update-state.js';
 import { useResource } from '../use-os.js';
 import { VoiceBar } from '../VoiceBar.js';
 import {
 	describeMachines,
 	describePhones,
+	describeUpdates,
 	describeVoice,
-	OPENING_NAMES,
 	type RowLook,
+	SECTION_HEADS,
 	SECTIONS,
 	type SectionId,
 } from './sections.js';
-import { useOpening } from './opening-choice.js';
 
-const HEADS = ['Chat', 'crew'] as const;
+// Crew's own pages, first in their group: each takes the big card, where a setting opens beside.
+const PAGES = [
+	{
+		id: 'workstreams',
+		title: 'Workstreams',
+		sub: 'Your repos checked out to work in, and their dev servers',
+	},
+	{ id: 'repos', title: 'Repos', sub: 'How each one installs and runs' },
+];
 
 export const SettingsCard = () => {
 	const { machines } = useOverview();
 	const { missingKeys, isPhoneKey } = useOsActions();
-	const { run, side, sideArgs, title } = usePane();
+	const { run, side, sideArgs, title, subtitle } = usePane();
 	const discord = useDiscord();
+	const update = useUpdateState();
 	const phoneCount = usePhoneCount();
-	const opening = useOpening();
 	const usage = describeUsage(useResource({ kind: 'status' })?.data?.usage);
 
-	const looks: Record<SectionId, RowLook> = {
+	// The rows with a state of their own; any other says what it is for.
+	const looks: Partial<Record<SectionId, RowLook>> = {
 		phone: describePhones(phoneCount),
 		voice: describeVoice(missingKeys),
 		say: { sub: 'Examples' },
-		opening: { sub: 'What you see first', state: OPENING_NAMES[opening] },
 		machines: describeMachines(machines),
+		updates: describeUpdates(update),
 		discord:
 			discord.view.kind === 'on'
 				? {
@@ -52,15 +61,27 @@ export const SettingsCard = () => {
 			<div className="os-card-head">
 				<div className="os-head-text">
 					<h2>{title}</h2>
-					<p className="os-sub">
-						Repos, dev servers and updates are in <a href={SETUP_PATH}>Set up</a>
-					</p>
+					<p className="os-sub">{subtitle}</p>
 				</div>
 			</div>
 			<div className="os-list">
-				{HEADS.map((head) => (
+				{SECTION_HEADS.map((head) => (
 					<section key={head} className="os-group" aria-label={head}>
 						<div className="os-lbl">{head}</div>
+						{head === 'Workspace' &&
+							PAGES.map((page) => {
+								const open = () => run(page.id);
+
+								return (
+									<OsRow
+										key={page.id}
+										{...page}
+										isOn={false}
+										onPress={open}
+										button={{ label: 'Open', press: open, isRow: true }}
+									/>
+								);
+							})}
 						{SECTIONS.filter((section) => section.head === head).map((section) => {
 							const open = () => run(`open:${section.id}`);
 
@@ -69,10 +90,10 @@ export const SettingsCard = () => {
 									key={section.id}
 									id={section.id}
 									title={section.title}
-									{...looks[section.id]}
+									{...(looks[section.id] ?? { sub: section.sub })}
 									isOn={side === TOOL.settingsSection && sideArgs.section === section.id}
 									onPress={open}
-									button={{ label: 'Open', press: open }}
+									button={{ label: 'Open', press: open, isRow: true }}
 								/>
 							);
 						})}

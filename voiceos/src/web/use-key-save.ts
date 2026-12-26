@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { VoiceKeyName } from '../shared/voice-keys.js';
-import { isOk, readCrewLine, runCrew } from './setup/api.js';
+import { isOk, readCrewLine, runCrew } from './crew/api.js';
 
 export interface KeySave {
 	// null: the form is closed.

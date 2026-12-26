@@ -4,22 +4,38 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
 import { Store } from '../state/store.js';
-import { SessionManager, connectStore, describeMissingFolder } from './manager.js';
+import {
+	SessionManager,
+	type SessionManagerOptions,
+	connectStore,
+	describeMissingFolder,
+} from './manager.js';
+import { SETUP_ORIENTATION, createSetupWorktree } from './setup-session.js';
 import { loadRegistry, recordSession } from './registry.js';
 import { writeSecretFile } from './secrets.js';
-import { BRIEFING_VERSION } from './voice-context.js';
+import { VOICE_OS_CONTEXT, appendVoiceContext, versionOf } from './voice-context.js';
 import { describeAttached, resolveAttachment, storeAttachment } from './attachments.js';
 import { PEER_ALLOWED_TOOLS } from './session-ask-tools.js';
 import { BUDGET_STOP_SUMMARY, FORK_UNAVAILABLE_NOTICE, buildForkCompact } from './task-run.js';
 import { IN_TASK_REFUSAL, MAIN_CHECKOUT_REFUSAL } from './task-shell.js';
 import { describeEditRefusal } from './task-edits.js';
 import type { CrewRunner } from '../crew/adapter.js';
-import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
+import type {
+	HookCallback,
+	HookCallbackMatcher,
+	McpSdkServerConfigWithInstance,
+	Options,
+} from '@anthropic-ai/claude-agent-sdk';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { worktree } from '../../test/support/reduce.js';
 import { createFakeQuery, type FakeQueryParams } from '../../test/support/fake-query.js';
 import { createFakeCrew, type FakeMachine } from '../../test/support/fake-crew.js';
 import { createTaskEffects } from '../crew/task-effects.js';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { TaskInfo } from '../shared/tasks.js';
+
+const BRIEFING_VERSION = versionOf(VOICE_OS_CONTEXT);
 
 configureLog({ quiet: true });
 
@@ -149,7 +165,7 @@ describe('SessionManager', () => {
 		store.dispatch({ type: 'activate', ref: 'store-front/main' });
 		await waitTick();
 
-		const text = `Its checkout is missing (${missing}). Run crew setup store-front/main or verify it in Set up.`;
+		const text = `Its checkout is missing (${missing}). Run crew setup store-front/main or verify it on its page (Workstreams).`;
 		const session = store.state.sessions['store-front/main'];
 
 		expect(fake.started).toEqual([]);
@@ -1650,7 +1666,7 @@ describe('a task session', () => {
 	});
 
 	// A task session over the fake crew: crew's own refusal of a close while the session is open,
-	// the page's close through Set up's door. answer: a call held or refused before the fake runs it.
+	// the page's own close. answer: a call held or refused before the fake runs it.
 	const createClosingHarness = ({
 		answer,
 		...params
@@ -2087,5 +2103,154 @@ describe('a task session', () => {
 			expect(loadRegistry(harness.registryFile)[STORE]?.sessionId).toBe('s-main');
 			harness.manager.stopAll();
 		});
+	});
+});
+
+describe('the Crew session', () => {
+	const startBoth = async () => {
+		const store = new Store();
+		const fake = createFakeQuery();
+		const runQuery: NonNullable<SessionManagerOptions['runQuery']> = fake.runQuery;
+		const started = new Map<string, Options>();
+		const manager = new SessionManager({
+			...connectStore(store),
+			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
+			home: '/h',
+			hasFolder: () => true,
+			fetchOrientation: async () => '',
+			findClaude: () => '/h/.local/bin/claude',
+			runQuery: (params) => {
+				started.set(params.options?.env?.CREW_REF ?? '', params.options ?? {});
+
+				return runQuery(params);
+			},
+		});
+
+		store.onEffect(manager.handle);
+		store.dispatch({
+			type: 'worktrees',
+			worktrees: [createSetupWorktree('/h'), worktree('store-front/main')],
+		});
+		store.dispatch({ type: 'activate', ref: 'store-front/main' });
+		await waitTick();
+
+		return { manager, crew: started.get('setup'), other: started.get('store-front/main') };
+	};
+
+	const toolsOf = async (options: Options | undefined): Promise<string[]> => {
+		const server = options?.mcpServers?.voiceos as McpSdkServerConfigWithInstance;
+		const [here, there] = InMemoryTransport.createLinkedPair();
+		const client = new Client({ name: 'test', version: '1' });
+
+		await Promise.all([server.instance.connect(there), client.connect(here)]);
+
+		return (await client.listTools()).tools.map((tool) => tool.name);
+	};
+
+	it('it alone asks before a destructive crew command, once its Claude Code is known', async () => {
+		const { manager, crew, other } = await startBoth();
+		const matchers: HookCallbackMatcher[] = crew?.hooks?.PreToolUse ?? [];
+		const [matcher] = matchers;
+		const hook = matcher?.hooks[0] as HookCallback | undefined;
+		const answer = await hook?.(
+			{
+				hook_event_name: 'PreToolUse',
+				tool_name: 'Bash',
+				tool_input: { command: 'crew rm store-front' },
+			} as never,
+			undefined,
+			{ signal: new AbortController().signal },
+		);
+
+		expect(answer).toMatchObject({ hookSpecificOutput: { permissionDecision: 'ask' } });
+		expect(other?.hooks).toBeUndefined();
+		manager.stopAll();
+	});
+
+	describe('its conversation from an earlier release', () => {
+		// briefed: what its registry entry says it was last told.
+		const resumeCrew = async (briefed: string) => {
+			const store = new Store();
+			const fake = createFakeQuery();
+			const registryFile = join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json');
+
+			recordSession({ file: registryFile, ref: 'setup', sessionId: 's-1', briefing: briefed });
+			const manager = new SessionManager({
+				...connectStore(store),
+				registryFile,
+				home: '/h',
+				hasFolder: () => true,
+				fetchOrientation: async () => SETUP_ORIENTATION,
+				runQuery: fake.runQuery,
+			});
+
+			store.onEffect(manager.handle);
+			store.dispatch({ type: 'worktrees', worktrees: [createSetupWorktree('/h')] });
+			await waitTick();
+			store.dispatch({ type: 'send', ref: 'setup', text: 'add signals' });
+			await waitTick();
+			store.dispatch({ type: 'send', ref: 'setup', text: 'and start it' });
+			await waitTick();
+			manager.stopAll();
+
+			return { sent: fake.sent, briefing: loadRegistry(registryFile).setup?.briefing };
+		};
+
+		it('told what Crew is now, once, though Chat’s own context is the one it has', async () => {
+			const { sent, briefing } = await resumeCrew(BRIEFING_VERSION);
+
+			expect(sent[0]).toContain('You are Crew');
+			expect(sent[0]?.endsWith('add signals')).toBe(true);
+			expect(sent[1]).toBe('and start it');
+			expect(briefing).toBe(versionOf(appendVoiceContext(SETUP_ORIENTATION)));
+		});
+
+		it('told already → its words go as said', async () => {
+			const { sent } = await resumeCrew(versionOf(appendVoiceContext(SETUP_ORIENTATION)));
+
+			expect(sent).toEqual(['add signals', 'and start it']);
+		});
+	});
+
+	it('no Claude Code on this machine → what to install, and nothing started', async () => {
+		const store = new Store();
+		const fake = createFakeQuery();
+		const manager = new SessionManager({
+			...connectStore(store),
+			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
+			home: '/h',
+			hasFolder: () => true,
+			fetchOrientation: async () => '',
+			findClaude: () => null,
+			runQuery: fake.runQuery,
+		});
+
+		store.onEffect(manager.handle);
+		store.dispatch({ type: 'worktrees', worktrees: [createSetupWorktree('/h')] });
+		await waitTick();
+
+		expect(fake.started).toHaveLength(0);
+		expect(store.state.sessions.setup).toMatchObject({
+			status: 'stopped',
+			error: expect.stringContaining('https://claude.ai/install.sh'),
+			// Empty, so Crew's card still says how to install it, and what Crew is for after.
+			stream: [],
+		});
+		manager.stopAll();
+	});
+
+	it('it reaches the other sessions, and never searches the home folder', async () => {
+		const { manager, crew, other } = await startBoth();
+
+		expect(await toolsOf(crew)).toEqual(['ask_session', 'request_secret', 'open_task']);
+		expect(await toolsOf(other)).toContain('search_files');
+		manager.stopAll();
+	});
+
+	it('the claude found at its start is the one it runs', async () => {
+		const { manager, crew } = await startBoth();
+
+		expect(crew?.pathToClaudeCodeExecutable).toBe('/h/.local/bin/claude');
+		manager.stopAll();
 	});
 });

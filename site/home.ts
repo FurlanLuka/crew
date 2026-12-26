@@ -64,7 +64,7 @@ export function landingPage(): string {
 </div>
 </div>
 <div class="facts-row">
-<div class="fact"><b>Add it with its SSH host</b><p>Install crew there, run <code>crew server remote</code>, then add the host in Set up. No ports to open and nothing exposed. It rides the SSH you already use.</p></div>
+<div class="fact"><b>Add it with its SSH host</b><p>Install crew there, run <code>crew server remote</code>, then add the host in Settings. No ports to open and nothing exposed. It rides the SSH you already use.</p></div>
 <div class="fact"><b>Every session in one list</b><p>Chat lists every machine's sessions, each with the machine it runs on, and the top bar counts what waits on you.</p></div>
 <div class="fact"><b>Links drop. Work doesn't.</b><p>Close the laptop, lose the Wi-Fi. Sessions over there keep working, and what you sent meanwhile goes when the link is back.</p></div>
 <div class="fact"><b>One crew everywhere</b><p>Update the main and it brings its remotes along. Logs from every machine come back in one query, and any machine can post to your Discord.</p></div>
@@ -109,14 +109,14 @@ export function landingPage(): string {
 <p class="caption">Sessions: every machine's sessions in one list, in the groups you make.</p>
 </section>
 
-<section class="wrap split reverse" aria-label="Set up" style="padding-top: 120px">
+<section class="wrap split reverse" aria-label="Crew" style="padding-top: 120px">
 <div style="flex: 1 1 520px; min-width: 0">
-<img class="shot" src="/images/setup/chat.png" alt="Set up with Claude adding a repo, each crew command it ran with a recorded line under it">
+<img class="shot" src="/images/crew/crew.png" alt="Crew adding two repos, each crew command it ran with a recorded line under it">
 </div>
 <div class="text" style="flex-basis: 320px">
 <span class="kicker">Setting it up</span>
-<h2>Or just ask the Claude that lives in Set up.</h2>
-<p>"Add the store api and store app repos from ~/code, wire the app's API URL to the API, and make a workspace with both." It runs the commands, checks every server starts, and shows you each one.</p>
+<h2>Just ask Crew.</h2>
+<p>"Add the store api and store app repos from ~/code, wire the app's API URL to the API, and make a workstream with both." It runs the commands, checks every server starts, and shows you each one. It asks before it removes anything.</p>
 </div>
 </section>
 
@@ -187,10 +187,10 @@ export function startPage(): string {
 <div class="step">
 <span class="num">2</span>
 <div class="body">
-<h2>Run it, and tick your repos</h2>
-<p>Bare <code>crew</code> starts its server and opens the page. The first time, it finds the git repos you already have, you tick the ones you work on and group them into a workspace. Then it makes the first working copy of all of them, installs and starts the dev servers, and shows you each step.</p>
+<h2>Run it, and say which repos you work on</h2>
+<p>Bare <code>crew</code> starts its server and opens the page. It checks that Claude Code is ready, then opens on Crew, the session that sets things up. Ask it to find your repos and make a workstream with the ones you work on. It makes the first working copy of all of them, installs and starts the dev servers, and shows you each step.</p>
 <code class="codeblock">crew</code>
-<img class="shot" src="/images/setup/first-run.png" alt="The first run: crew lists the git checkouts it found, each ticked, with the commands it will run" style="margin-top: 8px">
+<img class="shot" src="/images/crew/hello.png" alt="Crew on a new Mac, with four things you could say to it" style="margin-top: 8px">
 </div>
 </div>
 <div class="step">

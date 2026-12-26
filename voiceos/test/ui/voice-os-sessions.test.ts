@@ -50,6 +50,7 @@ describe('the Sessions list', () => {
 		await openSessions(page);
 
 		expect(await sectionsOf(page)).toEqual([
+			['Crew', ['setup']],
 			['work', [FRONT, API]],
 			['ops', [SIGNALS, ADMIN]],
 			['Other', [NOTES]],
@@ -68,7 +69,7 @@ describe('the Sessions list', () => {
 		expect((await toggle.innerText()).trim()).toBe('Show all 6 sessions');
 		await toggle.click();
 		await rowOf(page, CREW).waitFor({ timeout: 5000 });
-		expect((await sectionsOf(page)).slice(3)).toEqual([['This Mac · inactive', [CREW]]]);
+		expect((await sectionsOf(page)).slice(4)).toEqual([['This Mac · inactive', [CREW]]]);
 		expect(await rowOf(page, CREW).getByRole('button', { name: 'Activate' }).count()).toBe(1);
 
 		await bigCard(page).locator('.os-list-more', { hasText: 'Show only active sessions' }).click();
@@ -114,7 +115,12 @@ describe('the Sessions list', () => {
 		await openSessions(page);
 		h.server.store.dispatch({ type: 'rename_group', id: 'g2', name: 'infra' });
 		await bigCard(page).locator('.os-group[aria-label="infra"]').waitFor({ timeout: 5000 });
-		expect((await sectionsOf(page)).map(([head]) => head)).toEqual(['work', 'infra', 'Other']);
+		expect((await sectionsOf(page)).map(([head]) => head)).toEqual([
+			'Crew',
+			'work',
+			'infra',
+			'Other',
+		]);
 		await context.close();
 	});
 
@@ -124,6 +130,7 @@ describe('the Sessions list', () => {
 		await waitForTitle(page, FRONT);
 		await openSessions(page);
 		expect(await sectionsOf(page)).toEqual([
+			['Crew', ['setup']],
 			['work', [FRONT, API]],
 			['ops', [SIGNALS, ADMIN]],
 			['Other', [NOTES]],

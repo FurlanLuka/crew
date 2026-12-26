@@ -116,9 +116,11 @@ func RemoteCrewCommand(args []string) string {
 	return "sh -lc " + crewExec.ShellQuote(script)
 }
 
-// sshArgv: BatchMode, so never a password prompt nobody can answer. Pure.
+// sshArgv: BatchMode, so never a password prompt nobody can answer; the alive
+// checks end a connection whose other side went to sleep, as voiceos/src/remote/ssh.ts. Pure.
 func sshArgv(host, command string) []string {
-	return []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", host, command}
+	return []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+		"-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3", "--", host, command}
 }
 
 type remoteKind int
