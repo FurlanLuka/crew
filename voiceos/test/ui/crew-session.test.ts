@@ -153,6 +153,22 @@ describe('the Crew session', () => {
 		await context.close();
 	});
 
+	it('no active session → first all the same, how to start one under it', async () => {
+		for (const ref of [...h.server.store.state.active]) {
+			h.server.store.dispatch({ type: 'deactivate', ref });
+		}
+
+		const { context, page } = await openQuiet('/chat/sessions');
+		const start = bigCard(page).getByRole('button', { name: 'Start a session' });
+
+		await start.waitFor();
+		const crew = await bigCard(page).locator('.os-group').first().boundingBox();
+		const below = await start.boundingBox();
+
+		expect(crew && below && crew.y + crew.height <= below.y).toBe(true);
+		await context.close();
+	});
+
 	it('first in the list, with no close, details or deactivate: always there', async () => {
 		const { context, page } = await openQuiet('/chat/sessions');
 		const groups = bigCard(page).locator('.os-group');
@@ -283,7 +299,7 @@ describe('the Crew session', () => {
 	});
 
 	it('something destructive waits on its card: Deny, then Allow, each its own answer', async () => {
-		const ask = (id: string) =>
+		const ask = (id: string, command: string) =>
 			h.server.store.dispatch({
 				type: 'ask_opened',
 				ask: {
@@ -292,14 +308,14 @@ describe('the Crew session', () => {
 					at: 1,
 					kind: 'permission',
 					toolName: 'Bash',
-					summary: 'run crew rm store-front',
-					input: { command: 'crew rm store-front' },
+					summary: `run ${command}`,
+					input: { command },
 					suggestions: [],
 				},
 			});
 		const isOpen = (id: string) => h.server.store.state.asks.some((each) => each.id === id);
 
-		ask('guard-1');
+		ask('guard-1', 'crew rm store-front');
 		const { context, page } = await openQuiet('/');
 
 		const sheet = page.getByRole('region', { name: 'permission' });
@@ -307,7 +323,9 @@ describe('the Crew session', () => {
 		await sheet.getByText('crew rm store-front').first().waitFor();
 		await sheet.getByRole('button', { name: 'Deny', exact: true }).click();
 		await waitUntil(() => !isOpen('guard-1'));
-		ask('guard-2');
+		ask('guard-2', 'crew rm store-api');
+		// A click on the answered card is refused, so the next one has to be up.
+		await sheet.getByText('crew rm store-api').first().waitFor();
 		await sheet
 			.getByRole('button', { name: /^Allow/ })
 			.first()

@@ -1020,6 +1020,39 @@ const API_LOG = [
 const sessionPath = (ref: string): string => `/chat/session/${ref}`;
 const withMainLine = (world: State): State => play([say(MAIN_LINE, MAIN)], world);
 
+// store/wrk1's web server died at its start; the other two run.
+const withWebDied = (world: State): State =>
+	play(
+		[
+			{
+				input: {
+					type: 'dev_servers',
+					ref: WRK1,
+					isSettled: true,
+					servers: [
+						{
+							name: 'web',
+							port: 54030,
+							url: 'http://localhost:54030',
+							state: 'died',
+							detail: null,
+						},
+						{
+							name: 'api',
+							port: 54032,
+							url: 'http://localhost:54032',
+							state: 'running',
+							detail: null,
+						},
+						{ name: 'worker', port: 0, url: null, state: 'running', detail: null },
+					],
+				},
+				secondsAgo: 4,
+			},
+		],
+		world,
+	);
+
 // store/main's tasks: one to do, one working, one done.
 const withTasks = (world: State): State => {
 	const task = (n: number, title: string, patch: Partial<TaskInfo>): TaskInfo => ({
@@ -1282,6 +1315,7 @@ const SHOTS: Shot[] = [
 		name: 'server-died',
 		dir: 'crew',
 		path: '/chat/workstreams',
+		stage: withWebDied,
 		// wrk1 started in a shell without node on its PATH: web died at once, api and the worker run.
 		crewSetup: (crew) => {
 			const wrk1 = crew.machines[LOCAL_MACHINE]?.worktrees.find((row) => row.ref === WRK1);

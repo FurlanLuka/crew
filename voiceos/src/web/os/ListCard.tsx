@@ -6,6 +6,7 @@
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
 import type { SessionsQuery, ListRow } from './lists.js';
+import { countOf } from '../count.js';
 import { useOverview, usePane } from './os-context.js';
 import { type ListPaneData, listViewOf } from './tools/list-tools.js';
 import { OsRow } from './OsRow.js';
@@ -48,7 +49,7 @@ const SessionsToggle = ({ data, run }: { data: ListPaneData; run: (id: string) =
 
 	return hidden > 0 ? (
 		<button type="button" className="os-list-more" onClick={() => run('all')}>
-			Show all {sessions.total} sessions
+			Show all {countOf(sessions.total, 'session')}
 		</button>
 	) : null;
 };
@@ -72,7 +73,7 @@ export const ListCard = ({
 		.flatMap((group) => group.rows)
 		.filter((row) => row.tone === 'needs').length;
 
-	// Crew is always there: with nothing else, the list still says how to start.
+	// Crew is always there, first: with nothing else, the list still says how to start under it.
 	const groups = data.groups.filter((group) => !group.isCrew);
 
 	useLiveReport(fresh, report);
@@ -88,21 +89,6 @@ export const ListCard = ({
 				</div>
 			</div>
 			<div className="os-list">
-				{groups.length === 0 && (
-					<div className="os-empty">
-						<p>{view.empty}</p>
-						{isSessions && (
-							<div className="os-btns">
-								<button type="button" className="btn primary" onClick={() => run('start')}>
-									Start a session
-								</button>
-								<button type="button" className="btn ghost" onClick={() => run('new_workstream')}>
-									Make a workstream
-								</button>
-							</div>
-						)}
-					</div>
-				)}
 				{data.groups.map((group) => (
 					<section
 						key={group.groupId ?? group.head}
@@ -155,6 +141,21 @@ export const ListCard = ({
 						))}
 					</section>
 				))}
+				{groups.length === 0 && (
+					<div className="os-empty">
+						<p>{view.empty}</p>
+						{isSessions && (
+							<div className="os-btns">
+								<button type="button" className="btn primary" onClick={() => run('start')}>
+									Start a session
+								</button>
+								<button type="button" className="btn ghost" onClick={() => run('new_workstream')}>
+									Make a workstream
+								</button>
+							</div>
+						)}
+					</div>
+				)}
 				{!isSessions && (
 					<div className="os-list-end">
 						<button type="button" className="os-list-more" onClick={() => run('closed_tasks')}>
