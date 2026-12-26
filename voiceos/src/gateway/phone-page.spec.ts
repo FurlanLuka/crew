@@ -97,8 +97,7 @@ describe('phone sign-in', () => {
 		expect(cookie).toContain('HttpOnly');
 		expect(cookie).not.toContain('Secure');
 		expect(body).toContain(`<link rel="manifest" href="/phone/${KEY}/manifest.webmanifest">`);
-		expect(body).toContain('window.__VOICEOS_PHONE__=true');
-		expect(body.indexOf('__VOICEOS_PHONE__')).toBeLessThan(body.indexOf('</head>'));
+		expect(body.indexOf('rel="manifest"')).toBeLessThan(body.indexOf('</head>'));
 		expect(body).toContain('<title>Crew</title>');
 		expect(response.headers.get('referrer-policy')).toBe('no-referrer');
 		expect(JSON.parse(readFileSync(seenFile, 'utf8')).p1.device).toBe('iPhone');

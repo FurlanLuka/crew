@@ -318,7 +318,7 @@ export interface SessionModel {
 
 // Another machine whose sessions this crew server drives, as machines.json keeps it.
 export interface MachineConfig {
-	// Prefixes its sessions' refs ("vm1:store-front/wrk1"); from the SSH host (machineIdFor).
+	// Prefixes its sessions' refs ("vm1:store-front/wrk1"); from the SSH host (crew's MachineIDFor).
 	id: string;
 	host: string;
 	// What the developer calls it ("build box"); shown.

@@ -47,8 +47,8 @@ describe("a session's details", () => {
 		expect(ids(detailsOf('vm1:signals/wrk1'))).toContain('join:g1');
 	});
 
-	it('inactive → activate, and no group to move to', () =>
-		expect(ids(detailsOf('crew/main'))).toEqual(['rename', 'activate']));
+	it('inactive → activate, open to read it, and no group to move to', () =>
+		expect(ids(detailsOf('crew/main'))).toEqual(['rename', 'activate', 'open']));
 
 	it('gone → nothing to do', () => expect(detailsOf('gone/main')).toEqual([]));
 

@@ -1,9 +1,7 @@
 ![Crew: your coding agents on one page, a session on another machine with its work stream, dev servers and the sessions elsewhere that need you](docs/images/social-preview.png)
 
-[![Latest
-release](https://img.shields.io/github/v/release/FurlanLuka/crew?label=release)](https://github.com/FurlanLuka/crew/releases/latest)
-[![Platforms: macOS and
-Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)](#what-you-need-and-where-your-data-goes)
+[![Latest release](https://img.shields.io/github/v/release/FurlanLuka/crew?label=release)](https://github.com/FurlanLuka/crew/releases/latest)
+[![Platforms: macOS and Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)](#what-you-need-and-where-your-data-goes)
 [![Tests](https://github.com/FurlanLuka/crew/actions/workflows/test.yml/badge.svg)](https://github.com/FurlanLuka/crew/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -66,7 +64,8 @@ Ask a working session something with "by the way" and a throwaway copy of it ans
 work.
 
 The sessions mostly get on with it. When one needs you (a permission, a plan to approve, a question
-with options) its tab turns red and the question docks above the box, with the answers as buttons.
+with options) it turns blue in the list, the top bar counts it, and the question docks above its box, with
+the answers as buttons.
 
 When a job can run beside it, the main session hands it out as a task: another Claude in a scratch copy of
 the same repos, which reports done, hands its work back when you ask, and is closed when it's done. A prompt

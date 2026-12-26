@@ -408,8 +408,7 @@ until it restarts.
   and TS never write one file. `/phone/<key>` never redirects (the saved app's address must keep the
   key): a known key gets the app's HTML, opened on Chat (`OsInstallGuide` first in a browser, the address kept until it is dismissed), with the session cookie (Secure when `isSecureRequest`), a
   per-key manifest (`/phone/<key>/manifest.webmanifest`, start_url and id the link, scope `/`),
-  `apple-mobile-web-app-*` tags, the `/icons/*.png` (180/192/512, embedded) and
-  `window.__VOICEOS_PHONE__`; an unknown or revoked key gets a plain 401. `isAuthorized` accepts the
+  `apple-mobile-web-app-*` tags and the `/icons/*.png` (180/192/512, embedded); an unknown or revoked key gets a plain 401. `isAuthorized` accepts the
   main token or any key in phones.json, read per request, so `crew server phones rm` cuts a phone
   off on its next request. **Tailscale** (`internal/voice/tailscale.go`): `crew server tailscale
   [status] | serve | off`; the CLI is on PATH or inside the Mac app. `serve` refuses unless

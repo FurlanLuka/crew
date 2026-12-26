@@ -365,7 +365,7 @@ func runRestore(id, version string) restoreStatus {
 	return st
 }
 
-// reinstallBinaries puts back the crew and the server of version: the backup's
+// reinstallBinaries puts back that version's crew and server binaries: the backup's
 // own copies when it kept them, else that release downloaded (restoreVersion
 // has made sure it is one).
 func reinstallBinaries(id string, m backup.Manifest, version string) (installed []string, err error) {

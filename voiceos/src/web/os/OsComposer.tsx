@@ -295,6 +295,19 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		dictation?.cancel();
 	};
 
+	// The mic tapped again: done speaking, with every word shown kept in the box to read over.
+	const keepDictation = () => {
+		const words = [dictation?.text.trim(), liveWords].filter(Boolean).join(' ');
+
+		cancelDictation();
+		// They start the dictation, so they are in its words already
+		typedAhead.current = '';
+
+		if (words) {
+			setText((current) => withWords(current, words));
+		}
+	};
+
 	// Speech needs voice: the mic turns it on along with opening the box, and off when it ends.
 	const startDictation = () => {
 		if (text.trim().length > MAX_DICTATION_CHARS) {
@@ -417,16 +430,17 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 					</span>
 				)}
 				<AttachButton attachments={attachments} />
-				{/* Tapped again it stops, as "cancel" does: the text goes with it. */}
 				{(canDictate || dictation) && (
 					<button
 						type="button"
 						className={`os-icon-btn os-mic${dictation ? ' is-capturing' : ''}`}
 						aria-pressed={isDictating}
 						aria-label={isDictating ? 'Stop dictating' : 'Dictate word for word'}
-						title={isDictating ? 'Stop dictating: drops the text' : 'Dictate word for word'}
+						title={
+							isDictating ? 'Stop dictating: keeps the text in the box' : 'Dictate word for word'
+						}
 						disabled={!isOnline}
-						onClick={() => (dictation ? cancelDictation() : startDictation())}
+						onClick={() => (dictation ? keepDictation() : startDictation())}
 					>
 						<MicIcon />
 					</button>

@@ -40,6 +40,21 @@ describe('machines', () => {
 	});
 });
 
+describe('a machine removed with words waiting for it', () => {
+	const REMOVED: Input = { type: 'machines', machines: [] };
+
+	it('words waiting → dropped with its sessions, and the page is told', () =>
+		expect(
+			connected([
+				{ type: 'machine_status', id: 'vm1', status: 'unreachable', detail: 'The link closed.' },
+				{ type: 'send', ref: REMOTE, text: 'run the tests' },
+				REMOVED,
+			]).machineNotice,
+		).toBe(`Removed ${VM1.name}. Messages waiting for it were dropped.`));
+
+	it('nothing waiting → no notice', () => expect(connected([REMOVED]).machineNotice).toBeNull());
+});
+
 describe('what goes with a machine, and what its change could not do', () => {
 	it("machines.json not saved → crew's reason on the page until dismissed; a newer one replaces it", () => {
 		const { state } = run([

@@ -24,6 +24,7 @@ import { ManageCard } from '../ManageCard.js';
 import { SessionDetailsCard } from '../SessionDetailsCard.js';
 import { StartCard } from '../StartCard.js';
 import { defineTool } from './kit.js';
+import { openRef } from './session-tools.js';
 import {
 	activateAndOpen,
 	createGroup,
@@ -112,6 +113,12 @@ export const sessionDetailsActions = ({ details }: SessionDetailsData): MaybeAct
 			: action('activate', 'Activate this session', activateSession.with(session), {
 					hint: '“activate it”, “start it”',
 				}),
+		// Read without starting its Claude: an active one has Open on its row
+		!details.isActive &&
+			action('open', 'Open this session', openRef(ref), {
+				placement: 'new',
+				hint: '“open it”, “show me it”: read it without activating it',
+			}),
 		details.crash !== null && action('restart', 'Restart its Claude', restartSession.with(session)),
 		details.isPlain &&
 			action('remove', 'Remove this session', removeSession.with(session), {

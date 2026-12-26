@@ -39,7 +39,7 @@ export const PEER_ALLOWED_TOOLS = [
 	SEARCH_TOOL,
 ];
 
-// The exchange shows as its own card on both pages: the raw tool row would say it twice. A search
+// The exchange shows as its own card in every chat: the raw tool row would say it twice. A search
 // is an ordinary tool row.
 export const isPeerToolName = (name: string): boolean =>
 	PEER_TOOL_NAMES.some((tool) => name === `mcp__${PEER_SERVER_NAME}__${tool}`);

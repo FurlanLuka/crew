@@ -6,7 +6,7 @@ import { MAIN_MACHINE, baseRef, joinRef, machineOf, splitRef, toTaskRef } from '
 
 export const TASK_STATUSES = ['not_started', 'working', 'waiting', 'needs_you', 'done'] as const;
 
-export type TaskStatus = (typeof TASK_STATUSES)[number];
+type TaskStatus = (typeof TASK_STATUSES)[number];
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
 	not_started: 'Not started',

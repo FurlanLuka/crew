@@ -61,13 +61,15 @@ func Dir() string { return filepath.Join(config.ConfigDir, "voiceos") }
 // discordStatusFile is what Discord voice reported back; nothing writes it since voice went.
 func discordStatusFile() string { return filepath.Join(Dir(), "discord-status.json") }
 
-// RetiredFiles are what the server's voice wrote and nothing reads: housekeeping
-// removes them. journal/ is the developer's history and stays.
+// RetiredFiles are what the server's voice and its first Chat wrote and nothing
+// reads: housekeeping removes them. journal/ is the developer's history and stays.
 func RetiredFiles() []string {
 	return []string{
 		filepath.Join(Dir(), "voice-off.json"),
 		filepath.Join(Dir(), "speech-off.json"),
 		discordStatusFile(),
+		filepath.Join(Dir(), "view.json"),
+		filepath.Join(Dir(), "upgrade-8.json"),
 	}
 }
 

@@ -87,8 +87,8 @@ export const OsWorkspace = ({ config, start, children }: OsWorkspaceProps) => {
 			return;
 		}
 
-		// Tests and demos: a request in words, as voice sends it, without a microphone. Only when Voice
-		// OS runs with VOICEOS_DEBUG_SPEECH=1, as window.voiceos.say.
+		// Tests and demos: a request in words, as voice sends it, without a microphone. Only when the
+		// server runs with VOICEOS_DEBUG_SPEECH=1, as window.voiceosOs.say.
 		if (config.canSimulate) {
 			Object.assign(window, {
 				voiceosOs: { say: (text: string) => workspace.client.say(text) },

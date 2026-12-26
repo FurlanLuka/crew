@@ -19,6 +19,7 @@ import {
 	isOffline,
 	lookOfSession,
 	machineTitle,
+	skipNote,
 	stateOfTask,
 	toneOfTask,
 } from './look.js';
@@ -173,6 +174,7 @@ const toSessionRow = (
 					session.machine === null ? '' : machineTitle(machines, session.machine),
 					describeKind(session.kind),
 					session.model ? describeModel(session.model) : '',
+					skipNote(session),
 				]
 					.filter(Boolean)
 					.join(' · ')

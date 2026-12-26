@@ -48,9 +48,8 @@ func MachinesFile() string { return filepath.Join(Dir(), "machines.json") }
 
 func ValidHost(host string) bool { return validHost.MatchString(host) }
 
-// MachineIDFor derives a machine's id from its host, as the server does
-// (shared/machines.ts machineIdFor): the host's first label, made safe,
-// numbered when taken. Pure.
+// MachineIDFor derives a machine's id from its host: the host's first label,
+// made safe, numbered when taken. The server only reads the id. Pure.
 func MachineIDFor(host string, taken []string) string {
 	if at := strings.Index(host, "@"); at >= 0 {
 		host = host[at+1:]

@@ -7,7 +7,7 @@
 // The setup session's ref (sessions/setup-session.ts re-exports it for the server side).
 export const SETUP_REF = 'setup';
 
-// The id used in views for this Mac's own sessions: never a machine id (machineIdFor refuses it).
+// The id used in views for this Mac's own sessions: never a machine id (crew's MachineIDFor refuses it).
 export const LOCAL_MACHINE = 'local';
 
 // What `crew server logs --machine=main` names: never a machine id either.

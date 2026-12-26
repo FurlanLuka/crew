@@ -155,6 +155,30 @@ describe('dictation in the box', () => {
 		await context.close();
 	});
 
+	it('the mic tapped again: dictation is over, its words stay in the box and nothing is sent', async () => {
+		const { context, page } = await openDictating(SIGNALS);
+
+		await h.os.speak('read this over first');
+		await waitForValue(page, 'read this over first');
+		await micOf(page).click();
+		await bigCard(page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
+		await waitForValue(page, 'read this over first');
+		expect(dictationsSent().at(-1)).toEqual({ type: 'dictation', op: 'cancel' });
+		expect(sessionOf(SIGNALS).queue.some((each) => each.text === 'read this over first')).toBe(
+			false,
+		);
+
+		// Typed on top of, then dictated onto and stopped again: once each
+		await micOf(page).click();
+		await waitForValue(page, 'read this over first');
+		await micOf(page).click();
+		await bigCard(page).locator('.os-dictation').waitFor({ state: 'detached', timeout: 5000 });
+		await Bun.sleep(1_500);
+		await waitForValue(page, 'read this over first');
+		await boxOf(page).fill('');
+		await context.close();
+	});
+
 	it('Escape drops it, and so does Cancel: nothing is sent, the box is plain again', async () => {
 		const { context, page, sessionId } = await openDictating(SIGNALS);
 

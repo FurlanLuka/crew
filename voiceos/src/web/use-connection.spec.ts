@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'bun:test';
 import type { ServerMessage, Stamped } from '../shared/protocol.js';
 import { createInitialState } from '../state/reducer.js';
-import { applyServerMessage, shouldReloadNow } from './use-connection.js';
+import { applyServerMessage, shouldKeepWhileOffline, shouldReloadNow } from './use-connection.js';
 
 const createInputMessage = (seq: number, input: Record<string, unknown>): ServerMessage =>
 	({
 		type: 'input',
 		stamped: { seq, at: 0, id: `i${seq}`, input } as unknown as Stamped,
 	}) as ServerMessage;
+
+describe('shouldKeepWhileOffline', () => {
+	it('a click waits for the server; a log line does not', () => {
+		expect(
+			shouldKeepWhileOffline({ type: 'action', action: { type: 'activate', ref: 'a/b' } }),
+		).toBe(true);
+		expect(
+			shouldKeepWhileOffline({ type: 'client_log', level: 'info', message: 'x' } as never),
+		).toBe(false);
+	});
+});
 
 describe('applyServerMessage', () => {
 	it('the next input → applied', () => {

@@ -15,6 +15,7 @@ import {
 	lookOfSession,
 	machineTitle,
 	screenTitle,
+	skipNote,
 	stateOfTask,
 	subLineOf,
 	toneOfTask,
@@ -124,7 +125,7 @@ const useEntryLook = (screen: ParkedScreen): EntryLook => {
 	return {
 		title,
 		tone: task && !isNeeds && !offline ? toneOfTask(task) : look.tone,
-		state,
+		state: [state, summary ? skipNote(summary) : ''].filter(Boolean).join(' · '),
 		sub: subLineOf(session),
 	};
 };

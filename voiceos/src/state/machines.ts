@@ -85,7 +85,23 @@ const applyConfigs = (state: State, configs: MachineConfig[], at: number): State
 
 	const removed = Object.keys(state.machines).filter((id) => !machines[id]);
 
-	return dropMachineSessions({ ...state, machines }, removed);
+	const dropped = dropMachineSessions({ ...state, machines }, removed);
+	const waiting = removed.filter((id) =>
+		state.order.some(
+			(ref) => machineOf(ref) === id && (state.sessions[ref]?.queue.length ?? 0) > 0,
+		),
+	);
+
+	if (waiting.length === 0) {
+		return dropped;
+	}
+
+	const names = waiting.map((id) => state.machines[id]?.name ?? id).join(', ');
+
+	return {
+		...dropped,
+		machineNotice: `Removed ${names}. Messages waiting for it were dropped.`,
+	};
 };
 
 interface ResyncParams {

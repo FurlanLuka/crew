@@ -35,7 +35,7 @@ export function landingPage(): string {
 <div class="text">
 <span class="kicker">Every machine, one page</span>
 <h2>Your laptop is the cockpit. The work runs wherever it's fastest.</h2>
-<p>Point crew at a machine you can SSH into and its sessions show up next to yours: same page, same tabs, same alerts. The heavy builds, the dev servers and the Claude sessions stay over there. Only your words and their answers travel.</p>
+<p>Point crew at a machine you can SSH into and its sessions show up next to yours: same page, same list, same alerts. The heavy builds, the dev servers and the Claude sessions stay over there. Only your words and their answers travel.</p>
 </div>
 <div class="diagram" role="img" aria-label="This Mac, the main, connected over SSH to Build box and Lab box, each running its own sessions">
 <div class="mach you">
@@ -51,7 +51,7 @@ export function landingPage(): string {
 <h4><span class="dot"></span>Build box</h4>
 <span class="host">dev@store-vm · Linux VM</span>
 <div class="chip"><span class="dot amber"></span>store-front/wrk2<small>running</small></div>
-<div class="chip"><span class="dot red"></span>signals/wrk1<small>asks you</small></div>
+<div class="chip"><span class="dot blue"></span>signals/wrk1<small>asks you</small></div>
 <div class="chip faint">web · api<small>dev servers up</small></div>
 </div>
 <div class="link"><i></i>ssh<i></i></div>
@@ -65,7 +65,7 @@ export function landingPage(): string {
 </div>
 <div class="facts-row">
 <div class="fact"><b>Add it with its SSH host</b><p>Install crew there, run <code>crew server remote</code>, then add the host in Set up. No ports to open and nothing exposed. It rides the SSH you already use.</p></div>
-<div class="fact"><b>Every session in one list</b><p>Home lists every machine's sessions with whatever waits on you first, each with the machine it runs on.</p></div>
+<div class="fact"><b>Every session in one list</b><p>Chat lists every machine's sessions, each with the machine it runs on, and the top bar counts what waits on you.</p></div>
 <div class="fact"><b>Links drop. Work doesn't.</b><p>Close the laptop, lose the Wi-Fi. Sessions over there keep working, and what you sent meanwhile goes when the link is back.</p></div>
 <div class="fact"><b>One crew everywhere</b><p>Update the main and it brings its remotes along. Logs from every machine come back in one query, and any machine can post to your Discord.</p></div>
 </div>
