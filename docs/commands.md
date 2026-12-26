@@ -1770,10 +1770,10 @@ crew server remote stop
 
 ### `crew server machines`
 
-The other machines this crew server drives (~/.crew/voiceos/machines.json; Set up's Add machine and "rename vm1 to build box" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running crew server picks a change up within a second. ls shows each machine's status as the running crew server last saw it (connecting, syncing, connected, unreachable, error), or stopped when crew's server is not running. rm stops driving that machine; its sessions keep running there.
+The other machines this crew server drives (~/.crew/voiceos/machines.json; Set up's Add machine and "rename vm1 to build box" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running crew server picks a change up within a second. ls shows each machine's status as the running crew server last saw it (connecting, syncing, connected, unreachable, error), or stopped when crew's server is not running. rm stops driving that machine; its sessions keep running there. run runs one crew command there over the same SSH, with its input, output and exit code.
 
 ```
-crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>
+crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name> | run <id> -- <crew command>
 ```
 
 Output: `<id>\t<name>\t<host>\t<status>`
@@ -1785,6 +1785,7 @@ crew server machines add dev@vm1.example.com --name="Build box"
 crew server machines
 crew server machines rename vm1 GPU box
 crew server machines rm vm1
+crew server machines run vm1 -- ls --json
 ```
 
 #### `crew server machines ls`
@@ -1819,6 +1820,14 @@ Call a machine something else.
 
 ```
 crew server machines rename <id> <name>
+```
+
+#### `crew server machines run`
+
+Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means SSH did not reach the machine, so nothing ran.
+
+```
+crew server machines run <id> -- <crew command>
 ```
 
 ### `crew server discord`

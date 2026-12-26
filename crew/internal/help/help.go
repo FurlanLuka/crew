@@ -1094,18 +1094,19 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "machines",
-					Description:  "The other machines this crew server drives (~/.crew/voiceos/machines.json; Set up's Add machine and \"rename vm1 to build box\" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running crew server picks a change up within a second. ls shows each machine's status as the running crew server last saw it (connecting, syncing, connected, unreachable, error), or stopped when crew's server is not running. rm stops driving that machine; its sessions keep running there.",
-					Usage:        "crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>",
+					Description:  "The other machines this crew server drives (~/.crew/voiceos/machines.json; Set up's Add machine and \"rename vm1 to build box\" write the same list). add takes an SSH host — an alias from ~/.ssh/config or user@host, reached with your keys and never a password prompt — and prints the machine's id (from the host); --name is what the page calls it. A running crew server picks a change up within a second. ls shows each machine's status as the running crew server last saw it (connecting, syncing, connected, unreachable, error), or stopped when crew's server is not running. rm stops driving that machine; its sessions keep running there. run runs one crew command there over the same SSH, with its input, output and exit code.",
+					Usage:        "crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name> | run <id> -- <crew command>",
 					OutputFormat: "<id>\\t<name>\\t<host>\\t<status>",
 					Flags: []FlagInfo{
 						{Name: "--name=<name>", Description: "add only: what the machine is called (default: its id)"},
 					},
-					Examples: []string{"crew server machines add dev@vm1.example.com --name=\"Build box\"", "crew server machines", "crew server machines rename vm1 GPU box", "crew server machines rm vm1"},
+					Examples: []string{"crew server machines add dev@vm1.example.com --name=\"Build box\"", "crew server machines", "crew server machines rename vm1 GPU box", "crew server machines rm vm1", "crew server machines run vm1 -- ls --json"},
 					Subcommands: []CommandInfo{
 						{Name: "ls", Description: "Each machine with what the running server last saw of it. --json: [{id, host, name, status, detail?}].", Usage: "crew server machines ls"},
 						{Name: "add", Description: "Add a machine by SSH host; prints its id.", Usage: "crew server machines add <ssh host> [--name=<name>]", Flags: []FlagInfo{{Name: "--name=<name>", Description: "What the machine is called (default: its id)"}}},
 						{Name: "rm", Description: "Stop driving a machine; its sessions keep running there.", Usage: "crew server machines rm <id>"},
 						{Name: "rename", Description: "Call a machine something else.", Usage: "crew server machines rename <id> <name>"},
+						{Name: "run", Description: "Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means SSH did not reach the machine, so nothing ran.", Usage: "crew server machines run <id> -- <crew command>"},
 					},
 				},
 				{

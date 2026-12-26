@@ -111,8 +111,9 @@ crew server debug-notes [--since=] [--until=] [--grep=] [--lines=<n>] [--json]  
 crew server debug-notes show <n> [--around=30s] [--json]   debug note <n>\t<at>\t<view>, the note's parts, then log <from> … <to>: and the log rows
 crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json]   <workspace>\t<date time>\t<text>
 crew server remote [status|stop]                            <up|down>\t<version>\t<busy|idle>\t<socket>
-crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name>   <id>\t<name>\t<host>\t<status>
+crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name> | run <id> -- <crew command>   <id>\t<name>\t<host>\t<status>
 crew server machines ls      crew server machines add <ssh host> [--name=<name>]      crew server machines rm <id>      crew server machines rename <id> <name>
+crew server machines run <id> -- <crew command>          that crew's own output and exit code (255: SSH did not reach it, nothing ran)
 crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
 crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>]
                                                          server: <name> (<id>) / messages: #<name> (<id>) | <voice channel>'s chat (<id>) / ready: crew server discord send posts there
@@ -628,7 +629,9 @@ How the machine is reachable is its own business: LAN, a VPN, an SSH config alia
 their machine (`vm1:store-front/main`, shown with the machine's name), its dev servers are its own crew's,
 and a dropped link never stops them: the main reconnects, catches up from a snapshot and says one recap
 line. `crew server machines` lists `<id>\t<name>\t<host>\t<status>` (status as the running server last saw
-it, `stopped` when it is not running). A machine is a main or a remote, never both.
+it, `stopped` when it is not running). `crew server machines run <id> -- <crew command>` runs one crew
+command there (`crew server machines run vm1 -- dev status store-front/main`): input, output and exit code
+pass through, 255 means SSH did not reach it. A machine is a main or a remote, never both.
 
 **Plain sessions: `crew chat`.** crew's server can run plain Claude sessions beside the worktrees — a
 conversation in a folder of the user's choosing, with no workspace, worktree or crew orientation.
