@@ -57,6 +57,21 @@ describe('what crew recorded about a repo', () => {
 		expect(JSON.stringify(listRepoFacts(project, []))).not.toContain('sk-live-secret');
 	});
 
+	it('several under one label → the label said once', () => {
+		const project = repo({
+			dev_servers: [
+				{ name: 'web', command: 'bun run dev', port: 3000 },
+				{ name: 'worker', command: 'bun run jobs', port: 0 },
+			],
+		});
+		const labels = listRepoFacts(project, [])
+			.filter((fact) => fact.key.startsWith('server'))
+			.map((fact) => fact.label);
+
+		expect(labels).toEqual([labels[0] ?? '', '']);
+		expect(labels[0]).not.toBe('');
+	});
+
 	it('the workstreams that hold it, by name', () => {
 		expect(factOf(repo(), 'workstreams', ['store-front/main', 'store-front/v2'])).toBe(
 			'store-front/main, store-front/v2',

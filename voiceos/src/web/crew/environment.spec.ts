@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { describeBindingSource } from './environment.js';
+import { describeBindingSource, describeEnvSource } from './environment.js';
 
 describe('describeBindingSource', () => {
 	it.each([
@@ -12,4 +12,27 @@ describe('describeBindingSource', () => {
 		['development', 'a fixed value'],
 		['ws://{{signals.host}}/rtc', "signals's host, inside a longer value"],
 	])('%s → %s', (value, words) => expect(describeBindingSource(value)).toBe(words));
+});
+
+describe('describeEnvSource', () => {
+	const row = { var: 'API_URL', server: '', value: 'http://localhost:54012' };
+
+	it('set here, wired to a repo, or why there is none; a fixed value is never shown', () => {
+		expect(describeEnvSource({ ...row, source: 'override', detail: 'worktree override' })).toBe(
+			'set here',
+		);
+		expect(describeEnvSource({ ...row, source: 'binding', detail: '{{store-api/api}}' })).toBe(
+			"store-api api's URL",
+		);
+		expect(describeEnvSource({ ...row, source: 'binding', detail: 'sk_live_hush' })).toBe(
+			'a fixed value',
+		);
+		expect(
+			describeEnvSource({
+				...row,
+				source: 'unresolved',
+				detail: 'signals is not in this workspace',
+			}),
+		).toBe('signals is not in this workspace');
+	});
 });

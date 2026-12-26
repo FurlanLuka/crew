@@ -41,9 +41,6 @@ const MachineItem = ({ machine }: { machine: ApiMachine }) => {
 				<span className={`dot ${look.tone}`} />
 				<b className="os-grow">{machine.name}</b>
 				<span className={`tone-${look.tone}`}>{look.state}</span>
-			</div>
-			<small className="c-dim">{[machine.host, machine.detail].filter(Boolean).join(' · ')}</small>
-			<div className="os-btns">
 				<button
 					type="button"
 					className="btn sm ghost"
@@ -53,6 +50,7 @@ const MachineItem = ({ machine }: { machine: ApiMachine }) => {
 					Remove…
 				</button>
 			</div>
+			<small className="c-dim">{[machine.host, machine.detail].filter(Boolean).join(' · ')}</small>
 		</div>
 	);
 };
@@ -162,7 +160,13 @@ export const MachinesSettings = () => {
 			))}
 			<AddMachine />
 			{machines.length > 0 && (
-				<AskCrewRows asks={machines.map((machine) => `Rename the machine ${machine.name} to `)} />
+				<AskCrewRows
+					asks={[
+						machines.length === 1
+							? `Rename the machine ${machines[0]?.name} to `
+							: 'Rename the machine ',
+					]}
+				/>
 			)}
 		</>
 	);

@@ -1,12 +1,17 @@
-// A new workstream: a project and a name for it, the repos it holds, and the machine when there is
-// more than one. Its own card follows the installs after. One of a folder, like another, or with a
-// repo's real checkout is asked of Crew.
+// A new workstream: the repos it holds, a name, the project it is listed under (worked out from the
+// repos until one is typed), and the machine when there is more than one. Its own card follows the
+// installs after. One of a folder, like another, or with a repo's real checkout is asked of Crew.
 import { type FormEvent, useState } from 'react';
 import { LOCAL_MACHINE, refOn } from '../../../shared/machine-ref.js';
 import { isOk, useCrew, useCrewAction } from '../../crew/api.js';
 import { ResultLine } from '../../crew/common.js';
 import type { CrewProject, CrewWorkstream } from '../../crew/types.js';
-import { listProjectWorkstreams, planWorkstream } from '../../crew/workstreams.js';
+import {
+	describeNewWorkstream,
+	listProjectWorkstreams,
+	planWorkstream,
+	suggestProject,
+} from '../../crew/workstreams.js';
 import { usePane } from '../os-context.js';
 import { SideFrame } from '../SideFrame.js';
 import { AskCrewRows } from './AskCrewRows.js';
@@ -30,9 +35,9 @@ export const NewWorkstreamCard = () => {
 	const known = [
 		...new Set(listProjectWorkstreams(workstreams.data ?? []).map((row) => row.project)),
 	];
-	// With one project here, the next workstream is most likely its.
-	const project = typedProject ?? (known.length === 1 ? (known[0] ?? '') : '');
-	const command = planWorkstream({ project, name, repos: picks });
+	const project = typedProject ?? suggestProject(workstreams.data ?? [], picks);
+	const plan = { project, name, repos: picks };
+	const command = planWorkstream(plan);
 
 	const toggle = (repo: string) =>
 		setPicks((current) =>
@@ -65,35 +70,6 @@ export const NewWorkstreamCard = () => {
 		<SideFrame label="New workstream">
 			<form className="os-item os-form" onSubmit={(event) => void submit(event)}>
 				<MachinePicker machines={machines} value={machine} onPick={pickMachine} />
-				<label className="os-field">
-					<span className="os-lbl">Project</span>
-					<input
-						list={PROJECTS_LIST}
-						autoComplete="off"
-						autoCapitalize="off"
-						spellCheck={false}
-						placeholder="store"
-						value={project}
-						onChange={(event) => setTypedProject(event.target.value)}
-					/>
-					<small className="c-dim">The group it is listed under</small>
-				</label>
-				<datalist id={PROJECTS_LIST}>
-					{known.map((each) => (
-						<option key={each} value={each} />
-					))}
-				</datalist>
-				<label className="os-field">
-					<span className="os-lbl">Name</span>
-					<input
-						autoComplete="off"
-						autoCapitalize="off"
-						spellCheck={false}
-						placeholder="returns"
-						value={name}
-						onChange={(event) => setName(event.target.value)}
-					/>
-				</label>
 				<fieldset className="os-field os-picks">
 					<legend className="os-lbl">Repos</legend>
 					{(repos.data ?? []).map((repo) => (
@@ -115,9 +91,41 @@ export const NewWorkstreamCard = () => {
 						</div>
 					)}
 				</fieldset>
+				<label className="os-field">
+					<span className="os-lbl">Name</span>
+					<input
+						autoComplete="off"
+						autoCapitalize="off"
+						spellCheck={false}
+						placeholder="returns"
+						value={name}
+						onChange={(event) => setName(event.target.value)}
+					/>
+				</label>
+				<label className="os-field">
+					<span className="os-lbl">Project</span>
+					<input
+						list={PROJECTS_LIST}
+						autoComplete="off"
+						autoCapitalize="off"
+						spellCheck={false}
+						placeholder="store"
+						value={project}
+						onChange={(event) => setTypedProject(event.target.value)}
+					/>
+					<small className="c-dim">The group it is listed under</small>
+				</label>
+				<datalist id={PROJECTS_LIST}>
+					{known.map((each) => (
+						<option key={each} value={each} />
+					))}
+				</datalist>
 				<ResultLine
 					reply={[action.last, repos.reply].find((reply) => reply && !isOk(reply)) ?? null}
 				/>
+				<small className="c-dim" role="status">
+					{describeNewWorkstream(plan)}
+				</small>
 				<div className="os-btns">
 					<button type="submit" className="btn sm primary" disabled={!command || action.isBusy}>
 						{action.isBusy ? 'Creating…' : 'Create'}

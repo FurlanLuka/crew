@@ -63,17 +63,19 @@ export const AddRepoCard = () => {
 						A link is cloned. A folder, like ~/code/billing, is used where it is
 					</small>
 				</label>
-				<label className="os-field">
-					<span className="os-lbl">Name</span>
-					<input
-						autoComplete="off"
-						autoCapitalize="off"
-						spellCheck={false}
-						placeholder="billing"
-						value={plan.name}
-						onChange={(event) => setTypedName(event.target.value)}
-					/>
-				</label>
+				{source.trim() !== '' && (
+					<label className="os-field">
+						<span className="os-lbl">Name</span>
+						<input
+							autoComplete="off"
+							autoCapitalize="off"
+							spellCheck={false}
+							placeholder="billing"
+							value={plan.name}
+							onChange={(event) => setTypedName(event.target.value)}
+						/>
+					</label>
+				)}
 				<ResultLine reply={action.last && !isOk(action.last) ? action.last : null} />
 				<div className="os-btns">
 					<button

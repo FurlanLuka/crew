@@ -144,7 +144,7 @@ from `API_URL`. Each dev command must listen on the port crew hands it in `$PORT
    reads each repo, records its dev server with `crew dev add` and the binding with `crew add
    binding`, and runs `crew check repo` until each passes.
 2. **It reports back** in the chat, with a line for each crew command it recorded.
-3. **Open it.** Press **Open its session** on the workstream beside the chat. That activates its main
+3. **Open it.** Press **Activate its session** on the workstream beside the chat. That starts its main
    session and shows it. (**Start a session** under the Sessions list does the same.)
 4. **Start its servers.** Open **Dev servers** beside the session and press **Start**. Both come up on
    this workstream's own ports.

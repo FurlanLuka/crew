@@ -16,7 +16,7 @@ export const PageCard = ({ sub, add, hint, children }: PageCardProps) => {
 
 	return (
 		<section className="os-card os-main os-screen" aria-label={title}>
-			<div className="os-card-head">
+			<div className="os-card-head is-page">
 				<div className="os-head-text">
 					<button type="button" className="btn ghost sm os-parent" onClick={() => run('settings')}>
 						← Settings

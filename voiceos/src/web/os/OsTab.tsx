@@ -390,6 +390,8 @@ const OsLayout = ({ start, address, toasts }: OsLayoutProps) => {
 
 	const pendingLabel = view?.pendingLabel ?? null;
 	const isOnSettings = main?.tool === TOOL.settings;
+	// Its pages light the gear too; from them it opens the settings, as any card does.
+	const isInSettings = isOnSettings || main?.tool === TOOL.workstreams || main?.tool === TOOL.repos;
 
 	const toggleSettings = () => {
 		if (isOnSettings && target) {
@@ -493,7 +495,7 @@ const OsLayout = ({ start, address, toasts }: OsLayoutProps) => {
 					type="button"
 					className="os-gear"
 					aria-label="Settings"
-					aria-current={isOnSettings ? 'page' : undefined}
+					aria-current={isInSettings ? 'page' : undefined}
 					disabled={isDictating || !(isOnSettings || roots.has(ROOT.settings))}
 					onClick={toggleSettings}
 				>

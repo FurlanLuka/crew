@@ -1,5 +1,5 @@
 // What to say to Crew when nothing was said yet, pure: with the repos crew knows, else how to find
-// them. Each goes into its box, to finish or send as it is.
+// them. A whole one is sent as it is; one that ends in a space goes into its box, to finish.
 export const listSuggestions = (repos: string[]): string[] => {
 	if (repos.length === 0) {
 		return [

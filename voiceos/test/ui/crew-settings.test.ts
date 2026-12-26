@@ -51,6 +51,25 @@ const fakeMac = () => {
 	return local;
 };
 
+describe('the settings list', () => {
+	useFreshServer('test');
+
+	it('a release is out → its row says so; the gear stays lit on its pages and opens it again', async () => {
+		h.server.crew.setAnswer('update_check', { current: '8.1.0', latest: '9.0.0', available: true });
+		const { context, page } = await openQuiet('/chat/settings');
+		const gear = page.getByRole('button', { name: 'Settings', exact: true });
+
+		await waitForTitle(page, 'Settings');
+		await bigCard(page).locator('[data-ref="updates"]').getByText('9.0.0 is out').waitFor();
+		await bigCard(page).locator('[data-ref="repos"]').getByRole('button', { name: 'Open' }).click();
+		await waitForTitle(page, 'Repos');
+		expect(await gear.getAttribute('aria-current')).toBe('page');
+		await gear.click();
+		await waitForTitle(page, 'Settings');
+		await context.close();
+	});
+});
+
 describe('Machines', () => {
 	useFreshServer('test');
 

@@ -37,7 +37,8 @@ export interface CrewRowGroup {
 const titleOf = (machines: CrewMachine[], id: string): string =>
 	machines.find((machine) => machine.id === id)?.title ?? id;
 
-// By project, whichever machine a workstream is on; another machine is named on its row.
+// By project, whichever machine a workstream is on; another machine is named first on its row,
+// where a phone does not cut it.
 export const groupWorkstreams = (
 	reads: MachineRead<CrewWorkstream[]>[],
 	machines: CrewMachine[],
@@ -51,7 +52,7 @@ export const groupWorkstreams = (
 			rows.push({
 				id: refOn(machine, row.ref),
 				title: readWorkstreamName(row),
-				sub: [describeRepos(row), machine === LOCAL_MACHINE ? '' : titleOf(machines, machine)]
+				sub: [machine === LOCAL_MACHINE ? '' : titleOf(machines, machine), describeRepos(row)]
 					.filter(Boolean)
 					.join(' · '),
 				state: readWorkstreamState(row),

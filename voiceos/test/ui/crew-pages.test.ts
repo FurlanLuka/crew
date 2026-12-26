@@ -1,7 +1,7 @@
 // What crew holds, as pages of Chat in a real browser: Workstreams, Repos, a card for each, and the
 // forms that add one. The fake crew answers behind /api/crew in crew's own JSON.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type { SetupCommand } from '../../src/crew/commands.js';
 import { SETUP_REF } from '../../src/shared/machine-ref.js';
 import { FRONT } from './os-seed.js';
@@ -36,6 +36,14 @@ const openWorkstream = async (page: Page, ref: string) => {
 	await card.waitFor({ timeout: 5000 });
 
 	return card;
+};
+
+const openFold = (card: Locator, name: string) =>
+	card.locator('summary', { hasText: name }).click();
+
+const askRemove = async (card: Locator) => {
+	await openFold(card, 'Change or remove');
+	await card.getByRole('button', { name: 'Remove…' }).click();
 };
 
 const openRepo = async (page: Page, id: string) => {
@@ -91,40 +99,56 @@ describe('the Workstreams page', () => {
 		await context.close();
 	});
 
-	it('Verify on running servers asks first; Cancel runs nothing, then Stop and verify runs both in order', async () => {
+	it('running → Stop and Restart, no Verify; stopped, Verify tries them at once', async () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, FRONT);
-		const confirm = card.locator('.srv-confirm');
+		const actions = card.locator('.srv-card-head button');
 
+		await card.locator('section.srv-card[data-mode="died"]').waitFor();
+		expect(await actions.allInnerTexts()).toEqual(['Ask Crew to fix it', 'Stop', 'Restart']);
+		await card.getByRole('button', { name: 'Stop', exact: true }).click();
+		await card.locator('section.srv-card[data-mode="stopped"]').waitFor({ timeout: 8000 });
+		expect(await actions.allInnerTexts()).toEqual(['Start', 'Verify']);
 		await card.getByRole('button', { name: 'Verify' }).click();
-		await confirm.getByRole('button', { name: 'Cancel' }).click();
-		await confirm.waitFor({ state: 'detached', timeout: 5000 });
-		expect([...commandsOf('dev_stop'), ...commandsOf('verify')]).toEqual([]);
-
-		await card.getByRole('button', { name: 'Verify' }).click();
-		await confirm.getByRole('button', { name: 'Stop and verify' }).click();
 		await waitUntil(() => commandsOf('verify').length === 1);
-		expect(
-			h.server.crew.calls
-				.map((call) => call.command)
-				.filter((command) => command.type === 'dev_stop' || command.type === 'verify'),
-		).toEqual([
-			{ type: 'dev_stop', ref: FRONT },
-			{ type: 'verify', ref: FRONT },
-		]);
+		expect(commandsOf('verify')).toEqual([{ type: 'verify', ref: FRONT }]);
 		await context.close();
 	});
 
-	it('Stop and verify where crew refuses the stop → its line, and no verify over running servers', async () => {
-		h.server.crew.refuseCommand('dev_stop', 'Error: tmux is not answering');
+	it('opened → its session first, both folds closed, nothing read for them; all of it fits', async () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, FRONT);
+		const folds = card.locator('details.fold');
 
-		await card.getByRole('button', { name: 'Verify' }).click();
-		await card.locator('.srv-confirm').getByRole('button', { name: 'Stop and verify' }).click();
-		await card.locator('.result-line.bad').waitFor({ timeout: 5000 });
-		await Bun.sleep(200);
-		expect(commandsOf('verify')).toEqual([]);
+		await card.locator('.srv-line').first().waitFor();
+		expect(await card.getByRole('button').nth(1).innerText()).toBe('Open its session');
+		expect(await folds.evaluateAll((all) => all.map((fold) => fold.hasAttribute('open')))).toEqual([
+			false,
+			false,
+		]);
+		expect(commandsOf('env')).toEqual([]);
+
+		await openFold(card, 'Environment');
+		await waitUntil(() => commandsOf('env').length > 0);
+		await context.close();
+	});
+
+	it('its addresses → links on the computer they open on, plain text for another machine’s', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const here = await openWorkstream(page, FRONT);
+
+		await here.locator('a.srv-url').first().waitFor();
+		expect(await here.locator('.srv-reach').count()).toBe(0);
+
+		const there = await openWorkstream(page, `vm1:${FRONT}`);
+
+		await there.getByText('These addresses open only on studio-mini.').waitFor();
+		expect(await there.locator('a.srv-url').count()).toBe(0);
+		await there.getByRole('button', { name: 'Ask Crew to change that…' }).click();
+		await waitForTitle(page, 'Crew');
+		expect(await crewBox(page).inputValue()).toBe(
+			"Let me open store-front/main's dev servers on studio-mini from my other devices",
+		);
 		await context.close();
 	});
 
@@ -216,6 +240,7 @@ describe('the Workstreams page', () => {
 		const card = await openWorkstream(page, FRONT);
 		const form = card.getByRole('form', { name: 'Set a value for this workstream' });
 
+		await openFold(card, 'Environment');
 		await card.locator('[data-override="STORE_API_URL"]').waitFor({ timeout: 5000 });
 		await form.getByLabel('Variable and value').fill('STRIPE_KEY=sk_test_hush');
 		await form.getByLabel('Which repo').selectOption('store-api');
@@ -244,15 +269,17 @@ describe('the Workstreams page', () => {
 		const card = await openWorkstream(page, 'store-front/wrk1');
 		const confirm = page.getByRole('dialog', { name: 'Remove store-front/wrk1?' });
 
-		await card.getByRole('button', { name: 'Remove…' }).click();
+		await askRemove(card);
 		await confirm
 			.getByText('2 uncommitted files · 1 commit not on its base')
 			.waitFor({ timeout: 5000 });
 		expect(await confirm.getByText('2 open tasks').count()).toBe(1);
+		expect(await card.locator('.srv-card').count()).toBe(0);
 		await confirm.getByRole('button', { name: 'Cancel' }).click();
 		expect(commandsOf('rm_workstream')).toEqual([]);
+		await card.locator('.srv-line').first().waitFor();
 
-		await card.getByRole('button', { name: 'Remove…' }).click();
+		await askRemove(card);
 		await confirm.getByRole('button', { name: 'Remove workstream' }).click();
 		await card.waitFor({ state: 'detached', timeout: 5000 });
 		expect(commandsOf('rm_workstream')).toEqual([
@@ -276,6 +303,7 @@ describe('the Workstreams page', () => {
 		const card = await openWorkstream(page, FRONT);
 		const field = card.getByLabel('Variable and value');
 
+		await openFold(card, 'Environment');
 		await field.fill('STRIPE_KEY=sk_test_half');
 		h.server.crew.refuseCommand('ls_workstreams', 'Error: the disk is full');
 		await card.getByText('the disk is full').waitFor();
@@ -296,28 +324,11 @@ describe('the Workstreams page', () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, 'admin/main');
 
-		await card.getByRole('button', { name: 'Remove…' }).click();
+		await askRemove(card);
 		await page
 			.getByRole('dialog', { name: 'Remove admin/main?' })
 			.getByText("It is admin's last workstream, so the project goes with it.")
 			.waitFor();
-		await context.close();
-	});
-
-	it('Verify with its servers stopped → runs at once, no question', async () => {
-		const main = h.server.crew.machines.local?.worktrees.find((each) => each.ref === FRONT);
-
-		if (main) {
-			main.devRunning = false;
-		}
-
-		const { context, page } = await openQuiet('/chat/workstreams');
-		const card = await openWorkstream(page, FRONT);
-
-		await card.locator('section.srv-card[data-mode="stopped"]').waitFor();
-		await card.getByRole('button', { name: 'Verify' }).click();
-		await waitUntil(() => commandsOf('verify').length === 1);
-		expect(commandsOf('dev_stop')).toEqual([]);
 		await context.close();
 	});
 
@@ -332,7 +343,8 @@ describe('the Workstreams page', () => {
 			command: { ref: FRONT },
 		});
 
-		await card.getByRole('button', { name: /^Rename store-front\/main on studio-mini to/ }).click();
+		await openFold(card, 'Change or remove');
+		await card.getByRole('button', { name: 'Rename store-front/main on studio-mini to…' }).click();
 		await waitForTitle(page, 'Crew');
 		await waitUntil(() => h.server.store.state.sessions.setup !== undefined);
 		expect(await crewBox(page).inputValue()).toBe('Rename store-front/main on studio-mini to ');
@@ -343,7 +355,7 @@ describe('the Workstreams page', () => {
 describe('a new workstream', () => {
 	useFreshServer('test');
 
-	it('project, name and repos → made, and its own card follows the install', async () => {
+	it('repos and a name → its project worked out, made, and its own card follows the install', async () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 
 		await waitForTitle(page, 'Workstreams');
@@ -353,10 +365,13 @@ describe('a new workstream', () => {
 
 		await form.getByLabel('store-front').waitFor({ timeout: 5000 });
 		expect(await create.isDisabled()).toBe(true);
-		await form.getByRole('combobox', { name: /^Project/ }).fill('store-front');
-		await form.getByRole('textbox', { name: 'Name' }).fill('search');
+		await form.getByText('Pick the repos to work in.').waitFor();
 		await form.getByLabel('store-front').check();
 		await form.getByLabel('store-api').check();
+		await form.getByText('Give it a name.').waitFor();
+		await form.getByRole('textbox', { name: 'Name' }).fill('search');
+		expect(await form.getByRole('combobox', { name: /^Project/ }).inputValue()).toBe('store-front');
+		await form.getByText('Makes store-front/search and installs it.').waitFor();
 		await create.click();
 
 		const card = sideCard(page, 'store-front/search');
@@ -374,7 +389,7 @@ describe('a new workstream', () => {
 		await row(page, 'store-front/search').waitFor({ timeout: 8000 });
 
 		// Made a moment ago, so not active: opening its session starts it.
-		await card.getByRole('button', { name: 'Open its session' }).click();
+		await card.getByRole('button', { name: 'Activate its session' }).click();
 		await waitForTitle(page, 'store-front/search');
 		await waitUntil(() => h.server.store.state.active.includes('store-front/search'));
 		await context.close();
@@ -388,12 +403,14 @@ describe('a new workstream', () => {
 		await bigCard(page).getByRole('button', { name: 'New workstream' }).click();
 		const form = sideCard(page, 'New workstream');
 
+		await form.getByRole('combobox', { name: /^Project/ }).fill('shop');
+		// A project typed stays, whatever is ticked after.
 		await form.getByLabel('store-front').check();
-		await form.getByRole('combobox', { name: /^Project/ }).fill('store-front');
 		await form.getByRole('textbox', { name: 'Name' }).fill('search');
 		await form.getByRole('button', { name: 'Create' }).click();
 		await form.getByText('store-front/search is there already').waitFor({ timeout: 5000 });
 		expect(await form.getByRole('textbox', { name: 'Name' }).inputValue()).toBe('search');
+		expect(await form.getByRole('combobox', { name: /^Project/ }).inputValue()).toBe('shop');
 		await context.close();
 	});
 
@@ -549,6 +566,13 @@ describe('on a phone', () => {
 				await first.click();
 				await page.locator('.os-side').waitFor({ timeout: 5000 });
 				await Bun.sleep(400);
+				expect(await listOverflow(page)).toEqual([]);
+
+				for (const fold of await page.locator('.os-side details.fold > summary').all()) {
+					await fold.click();
+				}
+
+				await Bun.sleep(300);
 				expect(await listOverflow(page)).toEqual([]);
 			}
 

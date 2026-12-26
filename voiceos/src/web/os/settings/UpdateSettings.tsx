@@ -1,10 +1,11 @@
 // A new release of crew on this Mac: installed from here, and run once its server is restarted.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
 import { isOk, useCrew, useCrewAction } from '../../crew/api.js';
 import { ResultLine } from '../../crew/common.js';
 import { describeUpdate, type UpdateCheck } from '../../crew/settings.js';
 import { useOsActions } from '../os-context.js';
+import { keepUpdateCheck } from './use-update-state.js';
 
 const Installed = ({ version }: { version: string }) => {
 	const restart = useCrewAction(LOCAL_MACHINE);
@@ -43,6 +44,12 @@ export const UpdateSettings = () => {
 	const update = check.data ? describeUpdate(check.data, serverVersion) : null;
 	const waiting = installed ?? (update?.kind === 'restart' ? update.installed : null);
 
+	useEffect(() => {
+		if (check.data) {
+			keepUpdateCheck(check.data);
+		}
+	}, [check.data]);
+
 	if (waiting) {
 		return <Installed version={waiting} />;
 	}
@@ -61,6 +68,7 @@ export const UpdateSettings = () => {
 						onClick={async () => {
 							if (isOk(await action.run({ type: 'update' }))) {
 								setInstalled(update.latest);
+								check.refresh();
 							}
 						}}
 					>

@@ -110,7 +110,7 @@ export const describeSince = (iso: string, now: number): string => {
 	return ms < DAY ? plural(Math.floor(ms / HOUR), 'hour') : plural(Math.floor(ms / DAY), 'day');
 };
 
-const formatDay = (iso: string): string =>
+export const formatDay = (iso: string): string =>
 	new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 // "added Oct 24 · last opened 2 minutes ago"

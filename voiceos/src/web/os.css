@@ -870,9 +870,6 @@
 	line-height: 1.5;
 	color: rgba(235, 240, 245, 0.66);
 }
-.os-item b.os-said {
-	font-weight: 500;
-}
 .os-item .qr {
 	align-self: center;
 	width: 210px;

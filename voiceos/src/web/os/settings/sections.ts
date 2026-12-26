@@ -5,6 +5,7 @@ import type { ApiMachine } from '../../../api/schema.js';
 import type { VoiceKeyName } from '../../../shared/voice-keys.js';
 import { canDictate, canTalk } from '../../../shared/voice-keys.js';
 import { countOf } from '../../count.js';
+import type { UpdateState } from '../../crew/settings.js';
 import { isOffline, machineTitle, type Tone } from '../look.js';
 
 export const SECTION_IDS = [
@@ -144,6 +145,17 @@ export const describeMachines = (machines: ApiMachine[]): RowLook => {
 			.join(', '),
 		...(offline > 0 ? { tone: 'off' as const, state: `${offline} offline` } : {}),
 	};
+};
+
+// A release to install, or one that waits for its restart; else what the row is for.
+export const describeUpdates = (update: UpdateState | null): RowLook => {
+	const sub = 'New releases of crew';
+
+	if (update?.kind === 'available') {
+		return { sub, tone: 'needs', state: `${update.latest} is out` };
+	}
+
+	return update?.kind === 'restart' ? { sub, tone: 'needs', state: 'Restart to finish' } : { sub };
 };
 
 const MACHINE_STATES: Record<ApiMachine['status'], { tone: Tone; state: string }> = {

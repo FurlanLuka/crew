@@ -33,7 +33,7 @@ export const WorkstreamCard = ({
 	const { toast } = useOsActions();
 	const { machines, sessions } = useOverview();
 	const guard = useTurnGuard();
-	const { send, isAsked } = useAskCrew();
+	const { send, fill, isAsked } = useAskCrew();
 	const [isRemoving, setIsRemoving] = useState(false);
 	const machine = readMachine(ref);
 	const local = toLocalRef(ref);
@@ -59,39 +59,10 @@ export const WorkstreamCard = ({
 		);
 	}
 
-	return (
-		<SideFrame
-			label={name}
-			title={name}
-			sub={[row ? describeRepos(row) : '', title].filter(Boolean).join(' · ')}
-		>
-			<ResultLine reply={refusal} />
-			{!row && !refusal && <div className="os-item c-dim">Reading…</div>}
-			{row && !isFolder(row) && (
-				<div className="os-stack">
-					<WorkstreamServers
-						key={ref}
-						machine={machine}
-						worktreeRef={local}
-						row={toWorktreeRow(row)}
-						members={members}
-						projects={projects}
-						isReading={!areHeldRead}
-						isFixAsked={isAsked}
-						onFix={(headline) =>
-							void send(describeFixRequest({ ref: local, machine, machineTitle: title, headline }))
-						}
-						onChanged={refresh}
-					/>
-					<WorktreeEnvironment
-						machine={machine}
-						worktreeRef={local}
-						members={members}
-						projects={projects}
-					/>
-				</div>
-			)}
-			{row && isRemoving && (
+	// The question alone, until it is answered: what it would remove is not worked on meanwhile.
+	if (row && isRemoving) {
+		return (
+			<SideFrame label={name} title={name} sub={title}>
 				<RemoveWorkstream
 					machine={machine}
 					machineTitle={title}
@@ -104,8 +75,19 @@ export const WorkstreamCard = ({
 						close();
 					}}
 				/>
-			)}
-			{row && !isRemoving && (
+			</SideFrame>
+		);
+	}
+
+	return (
+		<SideFrame
+			label={name}
+			title={name}
+			sub={[row ? describeRepos(row) : '', title].filter(Boolean).join(' · ')}
+		>
+			<ResultLine reply={refusal} />
+			{!row && !refusal && <div className="os-item c-dim">Reading…</div>}
+			{row && (
 				<div className="os-btns">
 					<button
 						type="button"
@@ -113,25 +95,59 @@ export const WorkstreamCard = ({
 						disabled={guard.isHeld('session')}
 						onClick={() => guard.hold('session', () => run(isActive ? 'session' : 'activate'))}
 					>
-						Open its session
-					</button>
-					<button type="button" className="btn sm ghost" onClick={() => setIsRemoving(true)}>
-						Remove…
+						{isActive ? 'Open its session' : 'Activate its session'}
 					</button>
 				</div>
 			)}
+			{row && !isFolder(row) && (
+				<>
+					<WorkstreamServers
+						key={ref}
+						machine={machine}
+						machineTitle={title}
+						worktreeRef={local}
+						row={toWorktreeRow(row)}
+						members={members}
+						projects={projects}
+						isReading={!areHeldRead}
+						isFixAsked={isAsked}
+						onFix={(headline) =>
+							void send(describeFixRequest({ ref: local, machine, machineTitle: title, headline }))
+						}
+						onReach={() => fill(`Let me open ${local}'s dev servers${where} from my other devices`)}
+						onChanged={refresh}
+					/>
+					<WorktreeEnvironment
+						key={`${ref} values`}
+						machine={machine}
+						worktreeRef={local}
+						members={members}
+						projects={projects}
+					/>
+				</>
+			)}
 			{row && (
-				<AskCrewRows
-					asks={
-						isFolder(row)
-							? [`Rename ${local}${where} to `]
-							: [
-									`Add another repo to ${local}${where}: `,
-									`Make a workstream like ${local}${where}, called `,
-									`Rename ${local}${where} to `,
-								]
-					}
-				/>
+				<details className="fold" key={`${ref} change`}>
+					<summary>Change or remove</summary>
+					<div className="fold-body">
+						<AskCrewRows
+							asks={
+								isFolder(row)
+									? [`Rename ${local}${where} to `]
+									: [
+											`Add another repo to ${local}${where}: `,
+											`Make a workstream like ${local}${where}, called `,
+											`Rename ${local}${where} to `,
+										]
+							}
+						/>
+						<div className="os-btns">
+							<button type="button" className="btn sm" onClick={() => setIsRemoving(true)}>
+								Remove…
+							</button>
+						</div>
+					</div>
+				</details>
 			)}
 		</SideFrame>
 	);

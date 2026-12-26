@@ -6,11 +6,13 @@ import { TOOL } from '../../../shared/os-tools.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
 import { OsRow } from '../OsRow.js';
 import { describeUsage } from '../status.js';
+import { useUpdateState } from './use-update-state.js';
 import { useResource } from '../use-os.js';
 import { VoiceBar } from '../VoiceBar.js';
 import {
 	describeMachines,
 	describePhones,
+	describeUpdates,
 	describeVoice,
 	type RowLook,
 	SECTION_HEADS,
@@ -33,6 +35,7 @@ export const SettingsCard = () => {
 	const { missingKeys, isPhoneKey } = useOsActions();
 	const { run, side, sideArgs, title, subtitle } = usePane();
 	const discord = useDiscord();
+	const update = useUpdateState();
 	const phoneCount = usePhoneCount();
 	const usage = describeUsage(useResource({ kind: 'status' })?.data?.usage);
 
@@ -42,6 +45,7 @@ export const SettingsCard = () => {
 		voice: describeVoice(missingKeys),
 		say: { sub: 'Examples' },
 		machines: describeMachines(machines),
+		updates: describeUpdates(update),
 		discord:
 			discord.view.kind === 'on'
 				? {
@@ -74,7 +78,7 @@ export const SettingsCard = () => {
 										{...page}
 										isOn={false}
 										onPress={open}
-										button={{ label: 'Open', press: open }}
+										button={{ label: 'Open', press: open, isRow: true }}
 									/>
 								);
 							})}
@@ -89,7 +93,7 @@ export const SettingsCard = () => {
 									{...(looks[section.id] ?? { sub: section.sub })}
 									isOn={side === TOOL.settingsSection && sideArgs.section === section.id}
 									onPress={open}
-									button={{ label: 'Open', press: open }}
+									button={{ label: 'Open', press: open, isRow: true }}
 								/>
 							);
 						})}

@@ -10,6 +10,7 @@ import {
 	describeTrust,
 	describeUpdate,
 	CONFIG_FIELDS,
+	isPortChanged,
 	planConfigSave,
 	showConfigValue,
 } from './settings.js';
@@ -191,10 +192,10 @@ describe('describeTrust', () => {
 describe('backups and a restore (crew ls backups / restore --dry-run goldens)', () => {
 	const read = readGolden;
 
-	it('a backup: which crew took it, how much it holds', () =>
+	it('a backup: its day, which crew took it, how much it holds', () =>
 		expect(read<CrewBackup[]>('ls-backups.json').map(describeBackup)).toEqual([
-			'crew 8.0.0 · 3 files · 51 KB',
-			'crew 7.0.6 · 2 files · 48 KB',
+			'Oct 2 · crew 8.0.0 · 3 files · 51 KB',
+			'Oct 2 · crew 7.0.6 · 2 files · 48 KB',
 		]));
 
 	it('the plan, one line per thing it does; nothing said for a part it does not touch', () => {
@@ -224,5 +225,17 @@ describe('backups and a restore (crew ls backups / restore --dry-run goldens)', 
 			'crew and its server go back to 7.0.6 (downloaded: this backup kept no binaries)',
 			'2 records put back',
 		]);
+	});
+});
+
+describe('the ports in Addresses and proxy', () => {
+	const config = { server_ip: '', ssh_host: '', proxy_port: 0, proxy_https_port: 0, domain: '' };
+
+	it('unset, or set to what crew uses anyway → folded; any other → shown', () => {
+		expect(isPortChanged(null)).toBe(false);
+		expect(isPortChanged(config)).toBe(false);
+		expect(isPortChanged({ ...config, proxy_port: 80, proxy_https_port: 443 })).toBe(false);
+		expect(isPortChanged({ ...config, proxy_port: 8080 })).toBe(true);
+		expect(isPortChanged({ ...config, proxy_https_port: -1 })).toBe(true);
 	});
 });

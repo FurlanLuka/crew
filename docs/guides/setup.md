@@ -87,32 +87,36 @@ the workstream's own card. **Open** shows one beside the list.
 
 ![The Workstreams page: store/main running, store/wrk1 stopped and Build box's store/main running, with New workstream at the top right](../images/crew/workstreams.png)
 
-![store/main beside the list: Running, 3 of 3 listening, with Stop, Restart and Verify, its three servers, Environment, Open its session, Remove, and three things to ask Crew](../images/crew/workstream.png)
+![store/main beside the list: Open its session, then Running, 3 of 3 listening, with Stop and Restart, its three servers, and Environment and Change or remove folded under them](../images/crew/workstream.png)
 
-- **Its dev servers.** The top line says what is going on and has the buttons that fit: **Start**,
-  **Stop**, **Restart**, **Verify**, or **Install again** after a failed install, and **Ask Crew to
-  fix it** whenever something failed. Click a server for its log, which follows; a server that died
-  opens its log by itself. **Verify** starts each server from scratch and checks that it answers. It
-  stops running servers first, and asks before it does.
-- **Environment.** A value for this workstream only, for every repo or one of them
+- **Open its session** opens its main session in Chat. **Activate its session** starts it first, when
+  it isn't active.
+- **Its dev servers.** The top line says what is going on and has the buttons that fit: **Start** and
+  **Verify** while they are stopped, **Stop** and **Restart** while they run, **Install again** after
+  a failed install, and **Ask Crew to fix it** whenever something failed. Click a server for its log,
+  which follows; a server that died opens its log by itself. **Verify** tries each server alone, from
+  scratch, and checks that it answers. An address is a link only where it opens: a `localhost` one is
+  plain text on your phone, or when the servers run on another machine, with a way to ask Crew to
+  change that.
+- **Environment**, folded, with how many values are set here. A value for this workstream only, for every repo or one of them
   (`STRIPE_KEY=sk_test_…`). It wins over what the repo has. The page shows what it replaces and
-  never the value itself, and it is never sent to a session. **What each server gets** opens to show
+  never the value itself, and it is never sent to a session. **What each server gets**, under it, is
   each server's variables and where each comes from. Terminal: `crew add override`.
-- **Open its session** opens its main session in Chat.
-- **Remove…** shows what would go first: uncommitted files, commits not on the base, size on disk
-  and open tasks. Its checkouts go to crew's trash and crew's branches are deleted (the commits stay
+- **Change or remove**, folded. Another repo in it, one just like it or a new name are sentences for
+  Crew: press one and finish it. **Remove…** shows what would go first: uncommitted files, commits
+  not on the base, size on disk and open tasks. Its checkouts go to crew's trash and crew's branches are deleted (the commits stay
   in git's reflog). Removing a project's last workstream removes the project too.
-- **Ask Crew** for the rest: another repo in it, one just like it, a new name.
 
 ## A new workstream
 
-Ask Crew, or press **New workstream**: the machine (when you have more than one), a project (the
-group it is listed under), a name, and the repos it needs. **Create** pulls each repo's base branch,
+Ask Crew, or press **New workstream**: the machine (when you have more than one), the repos it needs,
+a name, and a project (the group it is listed under, worked out from the repos until you type one).
+**Create** pulls each repo's base branch,
 then checks out, installs and tries the servers of every repo in the background, and the workstream
 opens beside the list so you can follow it. A repo that fails stops there with its output; the others
 carry on.
 
-![New workstream beside the list: Machine, Project, Name and the repos to tick](../images/crew/new-workstream.png)
+![New workstream beside the list: Machine, store-front and store-api ticked, the name search, and the project store](../images/crew/new-workstream.png)
 
 Ask Crew for anything the form doesn't have: a folder with no repos, a repo held **direct** (your
 checkout as it is, one workstream at a time), or one like another workstream. Terminal: `crew add
@@ -175,7 +179,8 @@ an older crew says so in place; crew updates it from here.
 The gear at the right end of Chat's top bar. Phone, voice and what you can say are in
 [the Chat guide](chat.md#settings). The rest is crew's own:
 
-- **Updates.** Which crew this Mac runs, and **Update** when a newer one is out. crew's server
+- **Updates.** Which crew this Mac runs, and **Update** when a newer one is out (its row in Settings
+  says so). crew's server
   keeps running until you press **Restart crew's server**; other machines are updated from here
   after.
 - **Backups.** crew's records and its binaries, never your checkouts, newest first. **Back up now**
@@ -183,7 +188,7 @@ The gear at the right end of Chat's top bar. Phone, voice and what you can say a
   stop, the backup's records and that crew go back, and the page reconnects on the old version.
   Terminal: `crew ls backups`, `crew restore <id>`.
 - **Addresses and proxy.** The server IP (how other devices reach this machine), its SSH host, and
-  the proxy's domain and ports, for named URLs that open on your phone too. **Trust on other
+  the proxy's domain and, folded, its ports, for named URLs that open on your phone too. **Trust on other
   devices** shows how to trust crew's certificate, once per device.
 - **Disk.** **Trash** is removed checkouts waiting to be deleted (crew empties it in the background;
   **Empty now…** does it now). **Left behind** is what crew can clear: old checks, logs of removed

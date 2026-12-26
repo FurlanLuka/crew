@@ -102,7 +102,7 @@ describe('the first run', () => {
 		const { context, page } = await openFirst();
 		const soniox = firstRun(page).locator('[data-key="soniox"]');
 
-		await soniox.getByRole('button', { name: 'Add key' }).click();
+		await soniox.getByRole('button', { name: 'Add key for Soniox' }).click();
 		await soniox.locator('input').fill('soniox-secret');
 		await soniox.getByRole('button', { name: 'Save' }).click();
 		await waitUntil(() => commandsOf('keys_set').length === 1);
@@ -139,17 +139,33 @@ describe('the first run', () => {
 describe('the Crew session', () => {
 	useFreshServer('test');
 
-	it('nothing said yet → what it is for and what to say, from the repos crew knows; a row fills its box', async () => {
+	it('nothing said yet → what it is for and what to say, from the repos crew knows; a whole sentence pressed twice is sent once', async () => {
 		const { context, page } = await openQuiet('/');
 		const words = 'Make a workstream with store-front and store-api, and start its dev servers';
 
 		await waitForTitle(page, 'Crew');
-		await bigCard(page).getByRole('button', { name: words }).click();
-		expect(await crewBox(page).inputValue()).toBe(words);
-		expect(await crewBox(page).evaluate((box) => box === document.activeElement)).toBe(true);
-		await crewBox(page).press('Enter');
+		await bigCard(page).getByRole('button', { name: words }).dblclick();
 		await bigCard(page).locator('.os-crew-hello').waitFor({ state: 'detached' });
-		await waitUntil(() => h.server.store.state.sessions.setup?.stream.at(0)?.kind === 'user');
+		const listSaid = () =>
+			h.server.store.state.sessions.setup?.stream.filter(
+				(item) => item.kind === 'user' && item.text === words,
+			) ?? [];
+
+		await waitUntil(() => listSaid().length > 0);
+		await page.waitForTimeout(300);
+		expect(listSaid()).toHaveLength(1);
+		expect(await crewBox(page).inputValue()).toBe('');
+		await context.close();
+	});
+
+	it('one to finish (…) → in its box with the cursor after it, nothing sent', async () => {
+		const { context, page } = await openQuiet('/');
+
+		await waitForTitle(page, 'Crew');
+		await bigCard(page).locator('.os-crew-hello .os-row-btn', { hasText: '…' }).first().click();
+		expect(await crewBox(page).inputValue()).toEndWith(' ');
+		expect(await crewBox(page).evaluate((box) => box === document.activeElement)).toBe(true);
+		expect(h.server.store.state.sessions.setup?.stream ?? []).toEqual([]);
 		await context.close();
 	});
 

@@ -45,20 +45,27 @@ const listBindingFacts = (project: CrewProject): RepoFact[] => {
 	}));
 };
 
-export const listRepoFacts = (project: CrewProject, workstreams: string[]): RepoFact[] => [
-	project.remote
-		? { key: 'source', label: 'From', value: project.remote }
-		: { key: 'source', label: 'From', value: project.path ?? 'no git remote' },
-	project.setup
-		? { key: 'install', label: 'Install', value: project.setup }
-		: { key: 'install', label: 'Install', value: 'worked out from the lockfile', isDim: true },
-	...(project.env_cmd ? [{ key: 'env-cmd', label: 'Env command', value: project.env_cmd }] : []),
-	...listServerFacts(project),
-	...listBindingFacts(project),
-	workstreams.length > 0
-		? { key: 'workstreams', label: 'Used in', value: workstreams.join(', ') }
-		: { key: 'workstreams', label: 'Used in', value: 'no workstream yet', isDim: true },
-];
+// A label said once: the facts under it are more of the same.
+const withoutRepeats = (facts: RepoFact[]): RepoFact[] =>
+	facts.map((fact, index) =>
+		fact.label === facts[index - 1]?.label ? { ...fact, label: '' } : fact,
+	);
+
+export const listRepoFacts = (project: CrewProject, workstreams: string[]): RepoFact[] =>
+	withoutRepeats([
+		project.remote
+			? { key: 'source', label: 'From', value: project.remote }
+			: { key: 'source', label: 'From', value: project.path ?? 'no git remote' },
+		project.setup
+			? { key: 'install', label: 'Install', value: project.setup }
+			: { key: 'install', label: 'Install', value: 'worked out from the lockfile', isDim: true },
+		...(project.env_cmd ? [{ key: 'env-cmd', label: 'Env command', value: project.env_cmd }] : []),
+		...listServerFacts(project),
+		...listBindingFacts(project),
+		workstreams.length > 0
+			? { key: 'workstreams', label: 'Used in', value: workstreams.join(', ') }
+			: { key: 'workstreams', label: 'Used in', value: 'no workstream yet', isDim: true },
+	]);
 
 // Added and nothing more: how it installs and runs is still to be worked out.
 export const isRepoSetUp = (project: CrewProject): boolean =>

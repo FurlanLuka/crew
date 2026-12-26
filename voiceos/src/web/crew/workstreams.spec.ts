@@ -3,12 +3,14 @@ import { readGolden } from '../../../test/support/fake-crew.js';
 import { describeCost } from './readers.js';
 import type { CrewWorkstream } from './types.js';
 import {
+	describeNewWorkstream,
 	describeRepos,
 	listProjectWorkstreams,
 	listWorkstreamsOf,
 	planWorkstream,
 	readWorkstreamName,
 	readWorkstreamState,
+	suggestProject,
 	toWorktreeRow,
 } from './workstreams.js';
 
@@ -98,4 +100,31 @@ describe('crew rm workstream --dry-run --json', () => {
 			{ label: 'store-front/wrk1 · store-api', detail: 'nothing uncommitted · 210 MB' },
 			{ label: '2 open tasks', detail: 'closed with it' },
 		]));
+});
+
+describe('the new workstream form', () => {
+	it('the project → one that holds every picked repo, else the first repo’s name', () => {
+		expect(suggestProject(ROWS, ['store-api', 'store-front'])).toBe('store-front');
+		expect(suggestProject(ROWS, ['billing'])).toBe('billing');
+		expect(suggestProject(ROWS, [])).toBe('');
+	});
+
+	it('only one project there is → that one, never the chat project', () => {
+		const rows = ROWS.filter((row) => row.project !== 'admin');
+
+		expect(suggestProject(rows, ['billing'])).toBe('store-front');
+	});
+
+	it('the line under it → the next thing missing, then what it makes', () => {
+		const plan = { project: '', name: '', repos: [] as string[] };
+
+		expect(describeNewWorkstream(plan)).toBe('Pick the repos to work in.');
+		expect(describeNewWorkstream({ ...plan, repos: ['store-api'] })).toBe('Give it a name.');
+		expect(describeNewWorkstream({ ...plan, repos: ['store-api'], name: 'wrk2' })).toBe(
+			'Give it a project to be listed under.',
+		);
+		expect(
+			describeNewWorkstream({ project: 'store-front', name: 'wrk2', repos: ['store-api'] }),
+		).toBe('Makes store-front/wrk2 and installs it.');
+	});
 });

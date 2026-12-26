@@ -47,8 +47,8 @@ const VoiceStep = ({ isLeaving, onNext }: { isLeaving: boolean; onNext: () => vo
 		<div className="fr-col">
 			<h1>Add your voice keys</h1>
 			<p className="fr-lead">
-				crew is made to be talked to. Soniox alone gives you dictation. All three let you have a
-				conversation.
+				crew is made to be talked to. Start with Soniox: it turns your voice into text. Add the
+				other two to have a conversation.
 			</p>
 			<div className="fr-keys">
 				<VoiceKeys />

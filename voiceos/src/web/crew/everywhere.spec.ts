@@ -53,6 +53,12 @@ describe('groupWorkstreams', () => {
 	it('only another machine is named', () =>
 		expect(groups[1]?.rows.map((row) => row.sub.includes('Build box'))).toEqual([false, true]));
 
+	it('another machine → named before its repos, where a narrow row does not cut it', () => {
+		const sub = groups[1]?.rows[1]?.sub ?? '';
+
+		expect(sub).toStartWith('Build box · ');
+	});
+
 	it('the failed ones → counted', () => expect(countFailed(groups)).toBe(2));
 
 	it('not answered yet → nothing', () =>

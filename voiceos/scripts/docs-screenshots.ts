@@ -1295,7 +1295,13 @@ const SHOTS: Shot[] = [
 		path: '/chat/workstreams',
 		prepare: async (page) => {
 			await page.locator('.os-main').getByRole('button', { name: 'New workstream' }).click();
-			await page.locator('.os-side').getByRole('heading', { name: 'New workstream' }).waitFor();
+			const form = page.locator('.os-side');
+
+			await form.getByRole('heading', { name: 'New workstream' }).waitFor();
+			await form.getByLabel('store-front').check();
+			await form.getByLabel('store-api').check();
+			await form.getByRole('textbox', { name: 'Name' }).fill('search');
+			await form.getByText('Makes store/search and installs it.').waitFor();
 		},
 	},
 	{
@@ -1304,6 +1310,7 @@ const SHOTS: Shot[] = [
 		path: '/chat/workstreams',
 		prepare: async (page) => {
 			await openWorkstream(page, WRK1);
+			await page.locator('.os-side').getByText('Change or remove').click();
 			await page
 				.locator('.os-side')
 				.getByRole('button', { name: /^Remove/ })

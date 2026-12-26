@@ -3,6 +3,8 @@
 // beside the list. Verify and installs are followed here, not on a page of their own.
 import { useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
+import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
+import { opensHere } from '../opens-here.js';
 import { isOk, isRefusedRead, useCrew, useCrewAction } from './api.js';
 import { ResultLine } from './common.js';
 import { LogPane } from './LogPane.js';
@@ -61,6 +63,36 @@ const ACTION_LABELS: Record<CardAction, string> = {
 	'install-again': 'Install again',
 };
 
+interface ServerAddressProps {
+	url: string | null;
+	// This page can open it; else it is only said.
+	isLink: boolean;
+	// What a server with no address says instead.
+	chip: string;
+}
+
+const ServerAddress = ({ url, isLink, chip }: ServerAddressProps) => {
+	if (!url) {
+		return <span className="chip">{chip}</span>;
+	}
+
+	const host = url.replace(/^https?:\/\//, '');
+
+	return isLink ? (
+		<a
+			className="srv-url"
+			href={url}
+			target="_blank"
+			rel="noopener noreferrer"
+			onClick={(event) => event.stopPropagation()}
+		>
+			{host} ↗
+		</a>
+	) : (
+		<span className="srv-url is-text">{host}</span>
+	);
+};
+
 interface WorkstreamServersProps {
 	machine: string;
 	worktreeRef: string;
@@ -73,6 +105,10 @@ interface WorkstreamServersProps {
 	isFixAsked: boolean;
 	// "Ask Crew to fix it": what is wrong, as the card says it.
 	onFix: (headline: string) => void;
+	// "Ask Crew" for addresses that open from here.
+	onReach: () => void;
+	// Where the servers run, as the page names it.
+	machineTitle: string;
 	// After an action: the page reads the worktree again.
 	onChanged: () => void;
 }
@@ -86,6 +122,8 @@ export const WorkstreamServers = ({
 	isReading,
 	isFixAsked,
 	onFix,
+	onReach,
+	machineTitle,
 	onChanged,
 }: WorkstreamServersProps) => {
 	// While a runner works, followed; after a verify that failed with nothing running, read once: its
@@ -109,7 +147,6 @@ export const WorkstreamServers = ({
 	const action = useCrewAction(machine);
 	const [picked, setPicked] = useState<LogTarget | null>(null);
 	const [isClosed, setIsClosed] = useState(false);
-	const [isConfirmingVerify, setIsConfirmingVerify] = useState(false);
 	const runnerStatus = row.installing ? status.data : null;
 	// A try's verdicts stand for servers only while none runs: a live server's own state wins.
 	const triedStatus = row.installing || isTried ? status.data : null;
@@ -144,30 +181,7 @@ export const WorkstreamServers = ({
 		return reply;
 	};
 
-	// Verify tries each server alone, so it stops the running ones first: they stay stopped after.
-	const verify = async () => {
-		setIsConfirmingVerify(false);
-
-		if (row.dev_running && !isOk(await run({ type: 'dev_stop', ref }))) {
-			return;
-		}
-
-		await run({ type: 'verify', ref });
-	};
-
 	const press = (pressed: CardAction) => {
-		if (pressed === 'verify' && row.dev_running) {
-			setIsConfirmingVerify(true);
-
-			return;
-		}
-
-		if (pressed === 'verify') {
-			void verify();
-
-			return;
-		}
-
 		void run(actionCommand(pressed, ref, row.issues ?? []));
 	};
 
@@ -179,6 +193,9 @@ export const WorkstreamServers = ({
 	const isOpen = (candidate: LogTarget): boolean =>
 		target?.project === candidate.project && target?.server === candidate.server;
 
+	const isRemote = machine !== LOCAL_MACHINE;
+	const isLink = (url: string): boolean => opensHere({ url, isRemote, page: location });
+	const isOutOfReach = lines.some((line) => line.url !== null && !isLink(line.url));
 	const isBroken = mode === 'died' || mode === 'setup-failed' || mode === 'verify-failed';
 
 	return (
@@ -190,7 +207,7 @@ export const WorkstreamServers = ({
 					{isBroken && (
 						<button
 							type="button"
-							className="btn sm"
+							className="btn sm primary"
 							disabled={isFixAsked}
 							onClick={() => onFix(headline)}
 						>
@@ -201,7 +218,8 @@ export const WorkstreamServers = ({
 						<button
 							key={each}
 							type="button"
-							className={`btn sm ${each === 'start' || each === 'install-again' ? 'primary' : ''}`}
+							className={`btn sm ${each === 'start' && !isBroken ? 'primary' : ''}`}
+							title={each === 'verify' ? 'Tries each server alone, then stops it' : undefined}
 							disabled={action.isBusy}
 							onClick={() => press(each)}
 						>
@@ -210,25 +228,6 @@ export const WorkstreamServers = ({
 					))}
 				</span>
 			</div>
-			{isConfirmingVerify && (
-				<div className="srv-confirm" role="dialog" aria-label="Verify">
-					<span>
-						Verify stops the servers first, then tries each one alone. They stay stopped after.
-					</span>
-					<span className="row-actions">
-						<button type="button" className="btn sm primary" onClick={() => void verify()}>
-							Stop and verify
-						</button>
-						<button
-							type="button"
-							className="btn sm ghost"
-							onClick={() => setIsConfirmingVerify(false)}
-						>
-							Cancel
-						</button>
-					</span>
-				</div>
-			)}
 			<div className={`srv-split ${target ? 'open' : ''}`}>
 				<div className="srv-list">
 					{isProjectList(mode)
@@ -265,19 +264,11 @@ export const WorkstreamServers = ({
 											{line.project} · {line.command}
 										</span>
 									</span>
-									{line.url ? (
-										<a
-											className="srv-url"
-											href={line.url}
-											target="_blank"
-											rel="noopener noreferrer"
-											onClick={(event) => event.stopPropagation()}
-										>
-											{line.url.replace(/^https?:\/\//, '')} ↗
-										</a>
-									) : (
-										<span className="chip">{describeServerChip(line)}</span>
-									)}
+									<ServerAddress
+										url={line.url}
+										isLink={line.url !== null && isLink(line.url)}
+										chip={describeServerChip(line, isTried || mode === 'verifying')}
+									/>
 								</button>
 							))}
 					{!isProjectList(mode) && lines.length === 0 && (
@@ -299,6 +290,14 @@ export const WorkstreamServers = ({
 					/>
 				)}
 			</div>
+			{isOutOfReach && (
+				<p className="srv-reach">
+					These addresses open only on {isRemote ? machineTitle : 'the computer crew runs on'}.{' '}
+					<button type="button" className="os-link" onClick={onReach}>
+						Ask Crew to change that…
+					</button>
+				</p>
+			)}
 			<ResultLine reply={action.last && !isOk(action.last) ? action.last : refused} />
 		</section>
 	);

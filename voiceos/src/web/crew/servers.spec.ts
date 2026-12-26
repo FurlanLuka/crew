@@ -152,7 +152,8 @@ describe('readCardMode', () => {
 		expect(CARD_ACTIONS.installing).toEqual([]);
 		expect(CARD_ACTIONS.verifying).toEqual([]);
 		expect(CARD_ACTIONS['setup-failed']).toEqual(['install-again']);
-		expect(CARD_ACTIONS.running).toEqual(['stop', 'restart', 'verify']);
+		expect(CARD_ACTIONS.running).toEqual(['stop', 'restart']);
+		expect(CARD_ACTIONS.stopped).toEqual(['start', 'verify']);
 	});
 });
 
@@ -273,6 +274,11 @@ describe('describeServerChip', () => {
 		expect(describeServerChip(line('api', 'died'))).toBe('died');
 		expect(describeServerChip({ ...line('api', 'stopped'), port: 3000 })).toBe(':3000');
 		expect(describeServerChip(line('api', 'stopped'))).toBe('stopped');
+	});
+
+	it('one that runs with no port → running; tried alone by a check → answered', () => {
+		expect(describeServerChip(line('worker', 'up'))).toBe('running');
+		expect(describeServerChip(line('worker', 'up'), true)).toBe('answered');
 	});
 });
 

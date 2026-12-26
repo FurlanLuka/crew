@@ -574,8 +574,11 @@ until it restarts.
   **The cards** (`tools/crew-tools.tsx`): workstreams, repos (big cards), workstream, repo and the two add
   forms (beside). They read crew themselves through `/api/crew`, each machine on its own
   (`use-crew-everywhere.ts`), and a pane's data holds refs and names only, so no value reaches voice or a
-  log. A workstream value is set there and goes to crew alone. "Ask Crew" rows put a sentence in Crew's box
-  (`ask-crew.ts`); only a complete one ("fix it", "set it up") sends. `focus.ts` reads the workstream Crew
+  log. A workstream value is set there and goes to crew alone. The workstream card is its session, its
+  servers, then two closed folds (Environment; Change or remove): a failure lives in the servers card, never
+  in a fold. An address is a link only where it opens (`web/opens-here.ts`, the rule voice uses too). "Ask
+  Crew" rows put a sentence in Crew's box (`ask-crew.ts`); only a complete one ("fix it", "set it up", and in
+  Crew's own empty card any that does not end in a space, `sentence.ts`) sends. `focus.ts` reads the workstream Crew
   works on from its commands; while it installs, its card opens beside Crew by itself, once, never on a
   phone or during a dictation. Restore and uninstall are refused from a phone (`crew/api.ts`).
   **First run** (`web/first-run/`, `memory/first-run.ts`): shown while `GET /api/v1/os` says

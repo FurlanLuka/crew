@@ -1,12 +1,11 @@
-// A worktree's Environment, one card: the values set for this worktree (crew's overrides, which
-// win over the project's own), the form that sets one, and folded under them what each server gets,
-// as crew env reads it.
+// A worktree's Environment, folded: the values set for this worktree (crew's overrides, which win over
+// the project's own), the form that sets one, and what each server gets, as crew env reads it.
 import { type FormEvent, useState } from 'react';
 import { isOk, useCrew, useCrewAction } from './api.js';
 import { ResultLine } from './common.js';
+import { describeEnvSource } from './environment.js';
 import type { CrewEnvRow, CrewMember, CrewProject } from './types.js';
 import { describeOverride, readOverrides, toOverrideCommand } from './worktree.js';
-import { countOf } from '../count.js';
 
 // Crew sets values and wiring too, under an open card.
 const POLL_MS = 5_000;
@@ -32,11 +31,12 @@ export const WorktreeEnvironment = ({
 	const action = useCrewAction(machine);
 	const [text, setText] = useState('');
 	const [project, setProject] = useState('');
+	const [isOpen, setIsOpen] = useState(false);
 	const [envProject, setEnvProject] = useState<string | null>(null);
 	const envFor = envProject ?? members[0]?.name ?? null;
 	const env = useCrew<CrewEnvRow[]>(
 		machine,
-		envFor ? { type: 'env', ref: worktreeRef, project: envFor } : null,
+		isOpen && envFor ? { type: 'env', ref: worktreeRef, project: envFor } : null,
 		{ pollMs: POLL_MS },
 	);
 	const lines = readOverrides(overrides.data).map((entry) =>
@@ -63,28 +63,25 @@ export const WorktreeEnvironment = ({
 	};
 
 	return (
-		<>
-			<div className="label">
-				Environment <span className="m label-note">a value set here wins over the repo's own</span>
-			</div>
-			<div className="box env-card">
+		<details className="fold" onToggle={(event) => setIsOpen(event.currentTarget.open)}>
+			<summary>
+				Environment
+				{lines.length > 0 && <span className="m">{lines.length} set here</span>}
+			</summary>
+			<div className="fold-body">
+				<p className="m">A value set here wins over the repo's own.</p>
 				{lines.map((line) => {
-					const said = ['set for this workstream', line.scope, line.instead]
-						.filter(Boolean)
-						.join(' · ');
+					const said = [line.scope, line.instead].filter(Boolean).join(' · ');
 
 					return (
 						<div
 							key={line.key}
-							className="box-row one-line"
+							className="env-value"
 							data-override={line.key}
-							title={`${line.name} · ${said}`}
+							title={said ? `${line.name} · ${said}` : line.name}
 						>
-							<span className="dot ring" />
-							<span className="sub">
-								<code>{line.name}</code>
-								<span className="m">{said}</span>
-							</span>
+							<code>{line.name}</code>
+							<span className="m">{said}</span>
 							<button
 								type="button"
 								className="x"
@@ -109,60 +106,56 @@ export const WorktreeEnvironment = ({
 						value={text}
 						onChange={(event) => setText(event.target.value)}
 					/>
-					<select
-						aria-label="Which repo"
-						value={project}
-						onChange={(event) => setProject(event.target.value)}
-					>
-						<option value="">every repo</option>
-						{members.map((member) => (
-							<option key={member.name} value={member.name}>
-								{member.name}
-							</option>
-						))}
-					</select>
-					<button type="submit" className="btn" disabled={!command || action.isBusy}>
+					{members.length > 1 && (
+						<select
+							aria-label="Which repo"
+							value={project}
+							onChange={(event) => setProject(event.target.value)}
+						>
+							<option value="">every repo</option>
+							{members.map((member) => (
+								<option key={member.name} value={member.name}>
+									{member.name}
+								</option>
+							))}
+						</select>
+					)}
+					<button type="submit" className="btn sm" disabled={!command || action.isBusy}>
 						Set value
 					</button>
 				</form>
-				<details className="env-all">
-					<summary>
-						What each server gets{' '}
-						<span className="m">{env.data ? countOf(env.data.length, 'variable') : ''}</span>
-					</summary>
-					{members.length > 1 && (
-						<div className="seg env-seg" role="tablist">
-							{members.map((member) => (
-								<button
-									key={member.name}
-									type="button"
-									role="tab"
-									aria-selected={member.name === envFor}
-									onClick={() => setEnvProject(member.name)}
-								>
-									{member.name}
-								</button>
-							))}
-						</div>
-					)}
-					<div className="env-rows">
-						{(env.data ?? []).map((entry) => (
-							<div key={`${entry.var} ${entry.server}`}>
-								<code>
-									{entry.var}
-									{entry.server ? ` (${entry.server})` : ''}
-								</code>
-								<span className={`src ${entry.source === 'override' ? 'here' : ''}`}>
-									{entry.source === 'override'
-										? 'set for this workstream'
-										: entry.detail || entry.source}
-								</span>
-							</div>
+				<ResultLine reply={action.last} />
+				<div className="os-lbl">What each server gets</div>
+				{members.length > 1 && (
+					<div className="seg env-seg" role="tablist">
+						{members.map((member) => (
+							<button
+								key={member.name}
+								type="button"
+								role="tab"
+								aria-selected={member.name === envFor}
+								onClick={() => setEnvProject(member.name)}
+							>
+								{member.name}
+							</button>
 						))}
 					</div>
-				</details>
+				)}
+				<div className="env-rows">
+					{env.data?.length === 0 && <div className="c-dim">Nothing from crew.</div>}
+					{(env.data ?? []).map((entry) => (
+						<div key={`${entry.var} ${entry.server}`}>
+							<code>
+								{entry.var}
+								{entry.server ? ` (${entry.server})` : ''}
+							</code>
+							<span className={`src ${entry.source === 'override' ? 'here' : ''}`}>
+								{describeEnvSource(entry)}
+							</span>
+						</div>
+					))}
+				</div>
 			</div>
-			<ResultLine reply={action.last} />
-		</>
+		</details>
 	);
 };

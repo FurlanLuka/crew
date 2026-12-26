@@ -1,9 +1,5 @@
 /* What the cards that run crew commands share (web/crew): crew's answers, the confirm, the failure
    block, a workstream's servers and its values; then the pieces only Chat's crew pages have. */
-.label-note {
-	text-transform: none;
-	letter-spacing: 0;
-}
 /* One set of fields for the cards' own forms: the value a workstream sets, the word a removal asks for. */
 .ov-add input,
 .ov-add select {
@@ -133,38 +129,9 @@
 	grid-template-columns: minmax(0, 1fr);
 	gap: 8px;
 }
-.env-all {
-	border-radius: 14px;
-	background: var(--elev-1);
-}
-.env-all summary {
-	display: flex;
-	align-items: baseline;
-	gap: 10px;
-	padding: 12px 16px;
-	color: var(--label);
-	font-size: 14px;
-	cursor: pointer;
-	list-style: none;
-}
-.env-all summary::-webkit-details-marker {
-	display: none;
-}
-.env-all summary::before {
-	content: "▸";
-	color: var(--label-3);
-}
-.env-all[open] summary::before {
-	content: "▾";
-}
-.env-all > .seg,
-.env-all > .log {
-	margin: 0 16px 10px 34px;
-}
 .env-rows {
 	display: grid;
 	gap: 6px;
-	padding: 0 16px 10px 34px;
 }
 .env-rows div {
 	display: flex;
@@ -186,14 +153,11 @@
 	flex: 0 1 auto;
 	min-width: 6em;
 	color: var(--label-3);
+	text-align: right;
 	font-size: 12.5px;
 }
 .env-rows .src.here {
 	color: #fff;
-}
-.env-all > small {
-	display: block;
-	padding: 0 16px 12px 34px;
 }
 /* Progress: one box, a one-line row per runner step from crew's own records, then what failed and
    the command the page follows, flush in the same box. */
@@ -253,24 +217,15 @@
 	padding: 10px 14px;
 	border-bottom: 1px solid var(--sep);
 }
-/* Its own line when the buttons leave it no room. */
+/* Its own line when the buttons leave it no room; an error's text gets two. */
 .srv-card-title {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
 	flex: 1 1 160px;
 	min-width: 0;
 	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.srv-confirm {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px 12px;
-	padding: 10px 14px;
-	border-bottom: 1px solid var(--sep);
-	background: var(--amber-fill);
-	font-size: 13px;
+	overflow-wrap: anywhere;
 }
 .srv-split {
 	display: grid;
@@ -318,6 +273,80 @@ button.srv-line:hover {
 	color: #fff;
 	text-decoration: underline;
 }
+/* An address this page cannot open: said, not offered. */
+.srv-url.is-text,
+.srv-url.is-text:hover {
+	color: var(--label-3);
+	text-decoration: none;
+}
+.srv-reach {
+	margin: 0;
+	padding: 10px 14px;
+	border-top: 1px solid var(--sep);
+	color: var(--label-2);
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+.os-phone .log-pane-lines {
+	max-height: 180px;
+}
+/* What a card holds and rarely needs: its name, and the rest on a press. */
+.fold {
+	border-radius: 14px;
+	background: var(--elev-1);
+	box-shadow: inset 0 0 0 1px var(--hair);
+}
+.fold > summary {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	padding: 0 14px;
+	color: var(--label);
+	font-size: 13.5px;
+	cursor: pointer;
+	list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+	display: none;
+}
+.fold > summary::after {
+	content: "▸";
+	margin-left: auto;
+	color: var(--label-3);
+}
+.fold[open] > summary::after {
+	content: "▾";
+}
+.fold-body {
+	display: grid;
+	gap: 10px;
+	padding: 2px 14px 14px;
+}
+.fold-body p {
+	margin: 0;
+}
+/* One value set on a workstream: its name, what it replaces, and its removal. */
+.env-value {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	min-width: 0;
+}
+.env-value code {
+	flex: none;
+	max-width: 60%;
+}
+.env-value code,
+.env-value .m {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.env-value .x {
+	flex: none;
+	margin-left: auto;
+}
 .log-pane {
 	display: grid;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -336,26 +365,12 @@ button.srv-line:hover {
 	margin-left: auto;
 }
 .log-pane-lines {
-	min-height: 220px;
 	max-height: 360px;
 	overflow: auto;
 	padding: 10px 12px;
 	font: 12px / 1.55 var(--mono);
 	color: #c3ccd6;
 	white-space: pre;
-}
-/* A workstream's Environment: its values, the form and what each server gets, one card. */
-.env-card .ov-add {
-	padding: 12px 14px;
-	border-top: 1px solid var(--sep);
-}
-.env-card .ov-add:first-child {
-	border-top: 0;
-}
-.env-card .env-all {
-	border-top: 1px solid var(--sep);
-	border-radius: 0;
-	background: none;
 }
 /* In a card's column the log goes under the list, never beside it. */
 .srv-split.open .srv-list {
@@ -426,4 +441,33 @@ button.srv-line:hover {
 	padding-left: 16px;
 	color: var(--good);
 	font: 12px / 1.5 var(--mono);
+}
+/* What can be said: one box a group, a line of words over a line of what they do. */
+.os-says {
+	margin: 0;
+}
+.os-says > div {
+	padding: 4px 0;
+}
+.os-says dt {
+	color: var(--label);
+	font-size: 13.5px;
+}
+.os-says dd {
+	margin: 1px 0 0;
+	font-size: 12px;
+}
+/* A page's one button stays beside its title on a phone. */
+.os-phone .os-card-head.is-page {
+	flex-flow: row nowrap;
+	align-items: flex-end;
+}
+.os-phone .is-page .os-head-text {
+	min-width: 0;
+}
+/* A machine that did not answer, over the rows of those that did. */
+.os-unread {
+	margin: 0;
+	padding: 2px 6px;
+	font-size: 12.5px;
 }

@@ -21,7 +21,7 @@ tasks and any recorded failure go with it. It's refused while its servers run or
 so stop them first. A branch you already pushed keeps its old name on the remote, and an editor or
 shell you had open on the old folder still points there.
 
-**Remove…** on a workstream's card doesn't remove anything straight away. It first shows what each
+**Remove…**, under **Change or remove** on a workstream's card, doesn't remove anything straight away. It first shows what each
 checkout would lose: uncommitted files, commits that aren't on the base branch, its size on disk and
 open tasks. Confirming stops its servers, closes its tasks, moves the checkouts to crew's trash and
 deletes crew's branches. Commits that weren't on the base stay in git's reflog if you need them
@@ -37,7 +37,7 @@ runs. A misheard word can't delete work.
 A repo's environment computes a value for every workstream. Sometimes one workstream needs something
 else: a copy that should talk to a shared staging API, or a test key only one copy needs. That's
 **Environment** on the workstream's card. I type `VITE_API_URL=https://staging.example.com`, pick
-**store-front** instead of **every repo** in the menu under it, and press **Set value**.
+**store-front** instead of **every repo** in the menu beside it, and press **Set value**.
 
 The line then says what it replaces, and never the value itself. It goes to crew and to no session,
 so this is the place for a secret; don't paste one to Crew. A value set here wins over the repo's

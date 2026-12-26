@@ -1,5 +1,6 @@
 // Where a binding's value comes from, in words, pure. Never the value itself: one typed as it is can
 // carry a credential.
+import type { CrewEnvRow } from './types.js';
 
 const TOKEN = /\{\{\s*([^}]+?)\s*\}\}/g;
 
@@ -41,4 +42,13 @@ export const describeBindingSource = (value: string): string => {
 	const words = tokens.map(describeToken).join(' and ');
 
 	return value.replace(TOKEN, '').trim() ? `${words}, inside a longer value` : words;
+};
+
+// Where crew env says a server's variable comes from, as the workstream's card says it.
+export const describeEnvSource = ({ source, detail }: CrewEnvRow): string => {
+	if (source === 'override') {
+		return 'set here';
+	}
+
+	return source === 'binding' && detail ? describeBindingSource(detail) : detail || source;
 };

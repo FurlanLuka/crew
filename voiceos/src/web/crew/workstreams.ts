@@ -84,6 +84,34 @@ export interface PlanWorkstreamParams {
 	repos: string[];
 }
 
+// The project a new workstream most likely joins: one that already holds the picked repos, else the only
+// one there is, else one named after the first repo.
+export const suggestProject = (rows: CrewWorkstream[], picks: string[]): string => {
+	const listed = listProjectWorkstreams(rows);
+	const [first = ''] = picks;
+	const holder = listed.find(
+		(row) => first && picks.every((pick) => row.repos.some((repo) => repo.name === pick)),
+	);
+	const known = [...new Set(listed.map((row) => row.project))];
+
+	return holder?.project ?? (known.length === 1 ? (known[0] ?? '') : first);
+};
+
+// Under the form: what is still missing, or what Create makes.
+export const describeNewWorkstream = ({ project, name, repos }: PlanWorkstreamParams): string => {
+	if (repos.length === 0) {
+		return 'Pick the repos to work in.';
+	}
+
+	if (!name.trim()) {
+		return 'Give it a name.';
+	}
+
+	return project.trim()
+		? `Makes ${project.trim()}/${name.trim()} and installs it.`
+		: 'Give it a project to be listed under.';
+};
+
 // The form's crew add workstream, or null while it is not one yet. The bases are pulled first, so it
 // starts from what is on origin now.
 export const planWorkstream = ({

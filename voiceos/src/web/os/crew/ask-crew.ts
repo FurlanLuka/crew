@@ -91,8 +91,8 @@ export const useAskCrew = (): AskCrew => {
 
 	return {
 		fill: (words) => {
-			// A phone's keyboard would cover the card that just opened.
-			fillBox(SETUP_REF, words, !isSmall);
+			// A phone's keyboard would cover a card that just opened; with the box on screen it is asked for.
+			fillBox(SETUP_REF, words, !isSmall || hasBox(SETUP_REF));
 			open();
 		},
 		isAsked,

@@ -1,5 +1,5 @@
-// The rows of the Workstreams and Repos pages: groups of what every machine answered, then the
-// machines that did not.
+// The rows of the Workstreams and Repos pages: the machines that did not answer, then groups of
+// what the others hold.
 import type { CrewRow, CrewRowGroup } from '../../crew/everywhere.js';
 import type { WorkstreamState } from '../../crew/workstreams.js';
 import type { Tone } from '../look.js';
@@ -23,6 +23,11 @@ interface CrewListProps {
 
 export const CrewList = ({ groups, unread, isOn, onOpen }: CrewListProps) => (
 	<>
+		{unread.map((line) => (
+			<p key={line} className="os-unread c-dim" role="status">
+				{line}
+			</p>
+		))}
 		{groups.map((group) => (
 			<section key={group.head} className="os-group" aria-label={group.head}>
 				<div className="os-lbl">{group.head}</div>
@@ -45,11 +50,6 @@ export const CrewList = ({ groups, unread, isOn, onOpen }: CrewListProps) => (
 					);
 				})}
 			</section>
-		))}
-		{unread.map((line) => (
-			<p key={line} className="os-foot-note c-dim" role="status">
-				{line}
-			</p>
 		))}
 	</>
 );

@@ -62,10 +62,11 @@ export const readCardMode = ({ row, status, lines }: ReadCardModeParams): CardMo
 
 export type CardAction = 'start' | 'stop' | 'restart' | 'verify' | 'install-again';
 
+// Verify tries each server alone, so it is offered only where none runs.
 export const CARD_ACTIONS: Record<CardMode, CardAction[]> = {
 	stopped: ['start', 'verify'],
-	running: ['stop', 'restart', 'verify'],
-	died: ['stop', 'restart', 'verify'],
+	running: ['stop', 'restart'],
+	died: ['stop', 'restart'],
 	installing: [],
 	verifying: [],
 	'setup-failed': ['install-again'],
@@ -132,13 +133,19 @@ export const describeHeadline = ({ mode, lines, issue }: DescribeHeadlineParams)
 const CHIP: Record<ServerLine['state'], string> = {
 	died: 'died',
 	quiet: 'not listening yet',
-	up: 'answered',
+	up: 'running',
 	stopped: 'stopped',
 };
 
-// Right of a server with no URL to open: its state, or its port while it is stopped.
-export const describeServerChip = (line: ServerLine): string =>
-	line.state === 'stopped' && line.port ? `:${line.port}` : CHIP[line.state];
+// Right of a server with no URL to open: its state, or its port while it is stopped. Tried alone by a
+// check, it answered and was stopped again.
+export const describeServerChip = (line: ServerLine, isTried = false): string => {
+	if (line.state === 'stopped' && line.port) {
+		return `:${line.port}`;
+	}
+
+	return isTried && line.state === 'up' ? 'answered' : CHIP[line.state];
+};
 
 export interface ProjectLine {
 	project: string;

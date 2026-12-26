@@ -1,5 +1,6 @@
 // Settings, pure: what crew update --check means for the page, the machine fields config set takes,
 // how many things a dry run lists, and the backups a restore goes back to.
+import { formatDay } from '../your-phone.js';
 import type { SetupCommand } from '../../crew/commands.js';
 import { countOf } from '../count.js';
 import { formatBytes } from './readers.js';
@@ -80,6 +81,16 @@ export const showConfigValue = (field: ConfigField, config: ConfigShow | null): 
 
 	return field.isDefaultingPort && !value ? '' : String(value ?? '');
 };
+
+// A port that is not the one crew uses by itself: Settings then shows the ports unfolded.
+export const isPortChanged = (config: ConfigShow | null): boolean =>
+	CONFIG_FIELDS.some((field) => {
+		const value = showConfigValue(field, config);
+
+		return (
+			field.isDefaultingPort === true && value !== '' && value !== field.placeholder.split(' ')[0]
+		);
+	});
 
 export type UpdateState =
 	| { kind: 'available'; current: string; latest: string }
@@ -173,7 +184,12 @@ export const describeTrust = (json: unknown): string | null => {
 
 // One backup as Settings lists it: when it was taken and of which crew, how much it holds.
 export const describeBackup = (backup: CrewBackup): string =>
-	[`crew ${backup.version}`, countOf(backup.files, 'file'), formatBytes(backup.bytes)].join(' · ');
+	[
+		formatDay(backup.at),
+		`crew ${backup.version}`,
+		countOf(backup.files, 'file'),
+		formatBytes(backup.bytes),
+	].join(' · ');
 
 // crew restore --dry-run --json, said as what the restore will do, one line each, before anyone says
 // yes. Only what it touches: an empty part says nothing.

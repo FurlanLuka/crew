@@ -38,7 +38,7 @@ export const RemoveWorkstream = ({
 						: ''}
 					{isFolder
 						? 'Its folder is left alone. '
-						: "Its checkouts go to crew's trash and its branches are deleted; commits stay in git's reflog. "}
+						: "Its files go to crew's trash and its branches are deleted. git keeps their commits for a while. "}
 					Its servers stop first, and its open tasks are closed.
 				</p>
 			}

@@ -130,11 +130,11 @@ Crew started its servers once the install was done. To see them without asking, 
 them yourself, Settings → **Workstreams** lists every workstream, and **Open** shows `store/main`
 beside the list:
 
-![store/main beside the Workstreams page: Running, 3 of 3 listening with Stop, Restart and Verify; web on localhost:54010, api on localhost:54012, the worker answered](../images/crew/workstream.png)
+![store/main beside the Workstreams page: Running, 3 of 3 listening with Stop and Restart; web on localhost:54010, api on localhost:54012, the worker running](../images/crew/workstream.png)
 
 The top line says what's going on. Each server shows its command, and the two that listen show their
-URL. The worker has no URL, only the word that it answered. **What each server gets** under
-**Environment** lists every variable and where it comes from. Click a server and its log opens and
+URL. The worker has no URL, only the word that it is running. Open **Environment** for what each
+server gets: every variable and where it comes from. Click a server and its log opens and
 follows it. Logs start fresh on every start.
 
 ![The same card with api's log open, following Uvicorn starting on its port and requests like GET /products?q=mug](../images/crew/workstream-logs.png)
@@ -143,9 +143,9 @@ follows it. Logs start fresh on every start.
 
 This is the point of all of it: a second copy of the store, on its own branches, running at the same
 time. "Make a workstream like store/main called wrk1 and start it" does it. So does **New
-workstream** on the page, with a project, a name and the repos ticked:
+workstream** on the page: tick the repos and give it a name.
 
-![New workstream beside the list: Machine, Project, Name and the repos to tick](../images/crew/new-workstream.png)
+![New workstream beside the list: Machine, store-front and store-api ticked, the name search, and the project store](../images/crew/new-workstream.png)
 
 A workstream doesn't have to hold every repo: one that only touches the API can hold just
 store-api. crew fast-forwards each repo's base branch before branching, and never touches a branch
@@ -162,13 +162,13 @@ evidence, and the other repos carry on. My first try was before mise was active 
 install worked, because it ran through mise, but `web` died: its card showed it in red and opened
 its log by itself, ending in `zsh: command not found: npm`.
 
-![store/wrk1's card: web died in red with its log open on zsh: command not found: npm, and Ask Crew to fix it, Stop, Restart and Verify](../images/crew/server-died.png)
+![store/wrk1's card: web died in red with its log open on zsh: command not found: npm, and Ask Crew to fix it, Stop and Restart](../images/crew/server-died.png)
 
 There are two ways out. **Ask Crew to fix it** hands Crew the failure, and the card stays beside the
 chat so I can watch the servers stop, restart and answer while it works. Or I fix it myself (here,
-the shell line [above](#before-you-start)) and press **Verify**, which starts each server from
-scratch and clears the failure once every one answers. A failed install shows **Install again**
-instead. Verify stops running servers first, and asks before it does.
+the shell line [above](#before-you-start)) and press **Restart**. A failed install shows **Install
+again** instead. **Verify**, there while the servers are stopped, tries each one from scratch and
+clears a recorded failure once every one answers.
 
 ## Next
 

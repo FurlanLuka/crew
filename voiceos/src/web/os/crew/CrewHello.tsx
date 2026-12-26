@@ -33,6 +33,7 @@ export const CrewHello = () => {
 			</p>
 			{repos.reply && (
 				<AskCrewRows
+					isSending
 					head="You could say"
 					asks={listSuggestions((repos.data ?? []).map((repo) => repo.name))}
 				/>

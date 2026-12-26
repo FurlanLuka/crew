@@ -2,7 +2,7 @@
 // the tab: then its link is handed to the toasts, and a tap opens it.
 import type { MutationResult } from '../../shared/os-protocol.js';
 import { machineOf } from '../../shared/machine-ref.js';
-import { isPhonePath } from '../phone.js';
+import { opensHere } from '../opens-here.js';
 
 export interface PageLink {
 	name: string;
@@ -21,10 +21,6 @@ export const onBlockedPage = (listener: BlockedListener): (() => void) => {
 	};
 };
 
-const LOOPBACK = /^(localhost|127(\.\d+){3}|\[::1\]|.+\.localhost)$/;
-
-const isLoopback = (hostname: string): boolean => LOOPBACK.test(hostname);
-
 // "noopener" as a feature makes window.open answer null even when the tab opened.
 const openTab = (url: string): boolean => {
 	const tab = window.open(url, '_blank');
@@ -38,8 +34,6 @@ const openTab = (url: string): boolean => {
 
 interface OpenPageParams extends PageLink {
 	workstream: string;
-	// This page's own address: over Tailscale or the proxy it is open on another computer, and a phone's
-	// link has its own path.
 	page: { hostname: string; pathname: string };
 	open?: (url: string) => boolean;
 }
@@ -52,14 +46,11 @@ export const openPage = ({
 	open = openTab,
 }: OpenPageParams): MutationResult => {
 	const machine = machineOf(workstream);
-	const address = new URL(url);
-	const isElsewhere = machine !== null || !isLoopback(page.hostname) || isPhonePath(page.pathname);
 
-	// Its address only means that server on the machine it runs on.
-	if (isLoopback(address.hostname) && isElsewhere) {
+	if (!opensHere({ url, isRemote: machine !== null, page })) {
 		return {
 			status: 'conflict',
-			speech: `${name} only opens on ${machine ?? 'the computer it runs on'}: its address is ${address.host}.`,
+			speech: `${name} only opens on ${machine ?? 'the computer it runs on'}: its address is ${new URL(url).host}.`,
 		};
 	}
 

@@ -4,8 +4,10 @@ import { isOk, useCrew, useCrewAction } from '../../crew/api.js';
 import { ResultLine } from '../../crew/common.js';
 import {
 	CONFIG_FIELDS,
+	type ConfigField,
 	type ConfigShow,
 	describeTrust,
+	isPortChanged,
 	planConfigSave,
 	showConfigValue,
 } from '../../crew/settings.js';
@@ -31,23 +33,33 @@ const Addresses = ({ machine }: { machine: string }) => {
 		config.refresh();
 	};
 
+	const input = (field: ConfigField) => (
+		<label key={field.key} className="os-field">
+			<span className="os-lbl">{field.label}</span>
+			<input
+				autoComplete="off"
+				autoCapitalize="off"
+				spellCheck={false}
+				disabled={!config.data}
+				placeholder={field.placeholder || undefined}
+				value={edits[field.key] ?? showConfigValue(field, config.data)}
+				onChange={(event) => setEdits({ ...edits, [field.key]: event.target.value })}
+			/>
+			{field.hint && <small className="c-dim">{field.hint}</small>}
+		</label>
+	);
+	const ports = CONFIG_FIELDS.filter((field) => field.isDefaultingPort);
+
 	return (
 		<form className="os-item os-form" onSubmit={(event) => void save(event)}>
-			{CONFIG_FIELDS.map((field) => (
-				<label key={field.key} className="os-field">
-					<span className="os-lbl">{field.label}</span>
-					<input
-						autoComplete="off"
-						autoCapitalize="off"
-						spellCheck={false}
-						disabled={!config.data}
-						placeholder={field.placeholder || undefined}
-						value={edits[field.key] ?? showConfigValue(field, config.data)}
-						onChange={(event) => setEdits({ ...edits, [field.key]: event.target.value })}
-					/>
-					{field.hint && <small className="c-dim">{field.hint}</small>}
-				</label>
-			))}
+			{CONFIG_FIELDS.filter((field) => !field.isDefaultingPort).map(input)}
+			{/* Rarely changed; one that was is not hidden. */}
+			{config.data && (
+				<details className="fold" open={isPortChanged(config.data)}>
+					<summary>Ports</summary>
+					<div className="fold-body">{ports.map(input)}</div>
+				</details>
+			)}
 			<ResultLine reply={action.last ?? (isOk(config.reply) ? null : config.reply)} />
 			<div className="os-btns">
 				<button
