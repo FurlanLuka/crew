@@ -4,6 +4,7 @@
 // moment the final words match.
 import { type ToolKind, unboundVerbatimOf } from '../../shared/os-protocol.js';
 import type { Candidate } from '../rules/candidates.js';
+import { commandOf } from '../rules/exact.js';
 import { wordsOf } from '../session/dictation.js';
 
 /** How long the words must hold still before an early turn starts */
@@ -85,6 +86,9 @@ const plain = (text: string): string =>
 export const isSameRequest = (a: string, b: string): boolean =>
 	plain(a) !== '' && plain(a) === plain(b);
 
-/** The words heard so far could be that request, whole or its first words. */
-export const isStartOfRequest = (heard: string, request: string): boolean =>
-	plain(heard) !== '' && `${plain(request)} `.startsWith(`${plain(heard)} `);
+/** The words heard so far could be that request, whole or its first words; "okay" and the like aside. */
+export const isStartOfRequest = (heard: string, request: string): boolean => {
+	const command = commandOf(heard);
+
+	return command !== '' && `${commandOf(request)} `.startsWith(`${command} `);
+};

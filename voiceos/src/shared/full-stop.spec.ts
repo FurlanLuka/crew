@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { withoutFullStop } from './one-line.js';
+import { withoutFullStop } from './full-stop.js';
 
 describe('withoutFullStop', () => {
 	it.each([

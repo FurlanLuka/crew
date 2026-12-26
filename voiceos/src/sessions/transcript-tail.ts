@@ -184,7 +184,10 @@ export const readBeforeCompaction = async ({
 				}
 			}
 
-			if (messages.length >= limit) {
+			// The first prompt of the conversation: what is older was rewound away.
+			const isFirst = message !== null && line?.parentUuid === null && isPrompt(message);
+
+			if (messages.length >= limit || (isFirst && !answered)) {
 				break;
 			}
 		}

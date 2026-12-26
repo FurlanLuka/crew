@@ -321,6 +321,23 @@ describe('relayStep: a tool call that comes ahead of its words', () => {
 		]);
 	});
 
+	it('a turn told by event, then its words said again → a new run', () => {
+		expect(
+			run([
+				message('t1', SAID),
+				told('t1', SAID),
+				{
+					type: 'tool_call',
+					callId: 'c1',
+					request: SAID,
+					turnId: 't2',
+					isAhead: true,
+					heard: 'show me',
+				},
+			]).at(-1),
+		).toEqual(answer('c1', 't2'));
+	});
+
 	it('a turn told by event, then a call for other words → its own turn', () => {
 		const theirs = { ...startOwn('t2', 'Disable Kofi'), isAhead: true as const };
 

@@ -1,7 +1,7 @@
 // Which tasks a spoken close means, pure: a status, an age, a number or words of a title, in one
 // workstream or every one; the question asked before any of them closes; and the workstream a name
 // said means. crew has no hard delete: closing is the only way a task goes.
-import { withoutFullStop } from '../../shared/one-line.js';
+import { withoutFullStop } from '../../shared/full-stop.js';
 import type { ApiTask, ApiWorkstream } from '../../api/schema.js';
 import { countOf } from '../count.js';
 

@@ -12,7 +12,7 @@ const AROUND = new Set([
 ]);
 
 /** The words themselves, without what is only said around them. */
-const commandOf = (text: string): string => {
+export const commandOf = (text: string): string => {
 	const words = plainOf(text).split(' ');
 	const start = words.findIndex((word) => !AROUND.has(word));
 	const end = words.findLastIndex((word) => !AROUND.has(word));

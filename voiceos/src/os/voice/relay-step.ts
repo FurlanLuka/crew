@@ -192,8 +192,12 @@ const toolCallStep = (
 	{ callId, request, turnId, isAhead, heard = '' }: Extract<RelayEvent, { type: 'tool_call' }>,
 ): RelayStep => {
 	const { fresh, answered, told, early } = state;
+	// Its own words being said again are a new request; a late call for it comes while others are
 	const isTheirs =
-		isAhead && fresh !== null && fresh === told?.turnId && !isSameRequest(told.request, request);
+		isAhead &&
+		fresh !== null &&
+		fresh === told?.turnId &&
+		(!isSameRequest(told.request, request) || isStartOfRequest(heard, request));
 	// Other words being said do not make a retry of what was asked before the news a new request
 	const isSaidAgain =
 		isAhead && answered?.isBeforeNews === true && isStartOfRequest(heard, request);

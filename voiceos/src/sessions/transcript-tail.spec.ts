@@ -165,6 +165,18 @@ describe('readBeforeCompaction', () => {
 		expect(textsOf(await read(path))).toEqual(['first', 'instead']);
 	});
 
+	it('rewound to before the first prompt → only the prompt sent instead', async () => {
+		const path = write([
+			said(1, 'rewound'),
+			said(2, 'rewound too'),
+			said(3, 'instead', { parentUuid: null }),
+			said(4, 'and more'),
+			boundary(5),
+		]);
+
+		expect(textsOf(await read(path))).toEqual(['instead', 'and more']);
+	});
+
 	it('a prompt that answers a line not in the file → everything is kept', async () => {
 		const path = write([
 			said(1, 'first'),

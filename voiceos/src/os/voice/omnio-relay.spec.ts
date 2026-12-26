@@ -1652,25 +1652,31 @@ describe('OmnioRelay: words for the session on screen', () => {
 		},
 	);
 
-	it('the same words again after news → a new request, done and said again', async () => {
-		const { omnio, relay, hear, said, closed, events } = await talking({ takesWords: false });
+	it.each([
+		['Close', 'Close task 4.'],
+		['Okay', 'Okay, close task 4.'],
+	])(
+		'the same words again after news, from "%s" on → done and said again',
+		async (first, again) => {
+			const { omnio, relay, hear, said, closed, events } = await talking({ takesWords: false });
 
-		await said('Close task 4.');
-		omnio.toolCall('c1', 'close task 4');
-		await tick();
-		relay.announce('store-front is done');
-		// A person starts with the first words; heard whole at once, it is Omnio repeating them
-		hear('Close');
-		hear('Close task 4');
-		omnio.toolCall('c2', 'close task 4');
-		await tick();
-		expect(resultOf({ omnio }, 'c2')).toMatchObject({ done: false, reason: 'SUPERSEDED' });
-		await said('Close task 4.');
-		await tick(5);
+			await said('Close task 4.');
+			omnio.toolCall('c1', 'close task 4');
+			await tick();
+			relay.announce('store-front is done');
+			// A person starts with the first words; heard whole at once, it is Omnio repeating them
+			hear(first);
+			hear(again);
+			omnio.toolCall('c2', 'close task 4');
+			await tick();
+			expect(resultOf({ omnio }, 'c2')).toMatchObject({ done: false, reason: 'SUPERSEDED' });
+			await said(again);
+			await tick(5);
 
-		expect(closed()).toBe(2);
-		expect(events().filter((each) => each.includes('Closed task #4.'))).toHaveLength(1);
-	});
+			expect(closed()).toBe(2);
+			expect(events().filter((each) => each.includes('Closed task #4.'))).toHaveLength(1);
+		},
+	);
 
 	it('the same, the final words landing before the call is answered → still once', async () => {
 		const { omnio, hear, said, closed, events } = await talking({ takesWords: false });
