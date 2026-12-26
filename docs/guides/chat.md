@@ -600,6 +600,9 @@ you mean" only when it hesitates between two of its own requests.
   full and without the session's name: "Checking the logs", then what it found, then its question. Just
   answer. Only that line is spoken; the rest of the message is on screen. If you open another card before
   a line is said, it comes as news instead.
+- **It asks aloud too.** When it stops for a permission, a plan or a question, that is said with its
+  choices, so you can answer without looking. One you answer on screen first is not said. A secret
+  another session wants is only on screen, and only a click allows it.
 - **There is no review.** The words go out as they were heard, and with voice on that includes
   anything said near the mic. To write a message first, say "dictation" (below).
 - **To talk to someone else, say "stop listening".** Voice stays on, but nothing you say is shown, run
@@ -610,7 +613,8 @@ you mean" only when it hesitates between two of its own requests.
 - **A pause ends a sentence.** Two thoughts with a real pause between them are two messages, sent in
   the order you said them. Use a dictation for a long one.
 - **It keeps sending in a hidden browser tab.** While voice is on, the session in the big card hears
-  you even when you look at something else. Turn voice off when you don't want that.
+  you even when you look at something else, and its answers are said there too. Turn voice off when you
+  don't want that: it is the only thing that silences both.
 - **Not while it waits on you.** With a permission, a plan or a question open, nothing is sent this
   way: answer it first. A session you haven't activated takes a dictation only, and sending that
   activates it.

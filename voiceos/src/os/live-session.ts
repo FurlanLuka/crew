@@ -30,7 +30,7 @@ export interface LiveSession {
 	relay: OmnioRelay;
 	announcer: Announcer;
 	/** Voice is on, the person is listening, and the card this news opens is the one in play */
-	isTalkingWith: (news: News) => boolean;
+	isTalkingWith: (news: Pick<News, 'open'>) => boolean;
 	/** A dictation is open, or opens within `ms` */
 	whenDictating: (ms: number) => Promise<boolean>;
 	/** A browser connected: messages go to it until `detach` */

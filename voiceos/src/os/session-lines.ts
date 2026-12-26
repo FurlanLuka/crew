@@ -3,7 +3,7 @@
 import { cleanSessionLine } from '../announce/turn.js';
 import { isSetupRef } from '../shared/machine-ref.js';
 import { newsIdOf } from '../shared/os-tools.js';
-import type { Input, Stamped, State } from '../shared/protocol.js';
+import type { Input, PendingAsk, Stamped, State } from '../shared/protocol.js';
 import { readSpokenTag } from '../shared/spoken-tags.js';
 
 export interface SessionLine {
@@ -13,6 +13,8 @@ export interface SessionLine {
 	/** Lines of one turn share it: a newer one replaces one not said yet */
 	turn: string;
 	text: string;
+	/** Its session waits on the answer */
+	isAsking: boolean;
 }
 
 interface Progress {
@@ -42,6 +44,13 @@ export class SessionLines {
 	 * True when this input's line has been said, now or earlier in its turn.
 	 */
 	follow({ id, input }: Stamped, state: State, say: (line: SessionLine) => boolean): boolean {
+		// Cut off with no turn's end: what the next turn says is new, in the same words too
+		if (input.type === 'worker_exited' || input.type === 'conversation_reset') {
+			this.startTurn(input.ref);
+
+			return false;
+		}
+
 		if (!isMessage(input) || isSetupRef(input.ref)) {
 			return false;
 		}
@@ -56,13 +65,15 @@ export class SessionLines {
 
 		this.progress.set(ref, progress);
 
-		const text = readSpokenTag(textOf(input, state))?.text ?? '';
+		const tag = readSpokenTag(textOf(input, state));
+		const text = tag?.text ?? '';
 		const isSaid =
 			progress.said.has(text) ||
 			this.trySaying(text, say, {
 				ref,
 				id: newsIdOf(this.boot, ref, turnId ?? id),
 				turn: `${ref}/${progress.turns}`,
+				isAsking: tag?.isAsking ?? false,
 			});
 
 		if (isSaid) {
@@ -70,14 +81,22 @@ export class SessionLines {
 		}
 
 		if (input.type === 'turn_ended') {
-			this.progress.set(ref, {
-				turns: progress.turns + 1,
-				said: new Set(),
-				endedTurnId: isSaid ? turnId : null,
-			});
+			this.startTurn(ref, isSaid ? turnId : null);
 		}
 
 		return isSaid;
+	}
+
+	private startTurn(ref: string, endedTurnId?: string | null): void {
+		const progress = this.progress.get(ref);
+
+		if (progress) {
+			this.progress.set(ref, {
+				turns: progress.turns + 1,
+				said: new Set(),
+				endedTurnId: endedTurnId === undefined ? progress.endedTurnId : endedTurnId,
+			});
+		}
 	}
 
 	private trySaying(
@@ -90,3 +109,42 @@ export class SessionLines {
 		return cleaned ? say({ ...line, text: cleaned }) : false;
 	}
 }
+
+const listOptions = (labels: string[]): string =>
+	labels.length < 2 ? labels.join('') : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`;
+
+const wordsOfAsk = (ask: PendingAsk): string | null => {
+	switch (ask.kind) {
+		case 'question': {
+			const [first] = ask.questions;
+			const choices = listOptions(first?.options.map((each) => each.label) ?? []);
+
+			return first ? `${first.question}${choices && ` ${choices}.`}` : null;
+		}
+		case 'permission':
+			return `May I ${ask.summary}?`;
+		case 'plan':
+			return 'The plan is ready. Do you approve it?';
+		case 'command':
+		case 'redirect':
+		case 'secret':
+			// Their own command or switch to confirm; a secret is allowed by a click alone
+			return null;
+	}
+};
+
+/** What a session asks through a card, in words: somebody talking with it may not be looking. */
+export const lineOfAsk = (ask: PendingAsk, boot: string): SessionLine | null => {
+	const text = cleanSessionLine(wordsOfAsk(ask) ?? '');
+
+	return text && !isSetupRef(ask.ref)
+		? {
+				ref: ask.ref,
+				id: newsIdOf(boot, ask.ref, `ask-${ask.id}`),
+				// Its own: it never takes the place of the finding said just before it
+				turn: `ask/${ask.id}`,
+				text,
+				isAsking: true,
+			}
+		: null;
+};

@@ -352,7 +352,8 @@ until it restarts.
   words each finished turn a tab could get as news for Chat (`src/os/announce-feed.ts`). The session being talked with (voice on and
   not paused, its card in play: `LiveSession.isTalkingWith`) says its tagged lines itself, in full, as each tag closes mid-turn
   (`src/os/session-lines.ts`, `Os.sayLine`, Omnio's `The session says:` event); a line said is never
-  news again at the turn's end, a newer one replaces an unsaid one of the same turn, and one whose card went is news. Set up's `--json` reads are
+  news again at the turn's end, a newer one replaces an unsaid one of the same turn, and one whose card went is news. A question, permission or plan it opens is
+  asked aloud the same way (`lineOfAsk`), unless it is answered before it could be said. Set up's `--json` reads are
   pinned by Go-written goldens in `voiceos/testdata/` (`cmd_golden_test.go`, `-update-golden`;
   `crew-lines.json` is crew's own mutation and refusal lines), and every argv it builds
   (`voiceos/test/fixtures/shared/setup-argv.json`) must walk `help.Root`

@@ -10,9 +10,9 @@ import { readSessionLabel } from '../shared/machines.js';
 import type { Stamped, State } from '../shared/protocol.js';
 import { newsIdOf, TOOL } from '../shared/os-tools.js';
 import type { Announcement as News, AnnouncePriority } from '../shared/os-protocol.js';
-import type { News as LineNews } from './announcer.js';
+import type { SessionLineNews } from './announcer.js';
 import type { Os } from './os.js';
-import { type SessionLine, SessionLines } from './session-lines.js';
+import { lineOfAsk, type SessionLine, SessionLines } from './session-lines.js';
 
 const log = createLogger('os');
 
@@ -96,9 +96,14 @@ export const toNews = (turn: TurnNews, announcement: Announcement): News => ({
 });
 
 // Said in full; its toast text is only for a developer who has moved to another card by then.
-const toLineNews = ({ ref, id, turn, text }: SessionLine, label: string): LineNews => ({
-	...toNews({ ref, id, label, text, asked: null }, { text, priority: 'high' }),
-	line: { turn, text },
+// Held while a confirmation waits, unlike urgent news: two questions at once leave a "yes" to chance.
+const toLineNews = (
+	{ ref, id, turn, text, isAsking }: SessionLine,
+	label: string,
+	isStale?: () => boolean,
+): SessionLineNews => ({
+	...toNews({ ref, id, label, text, asked: null }, { text, priority: 'normal' }),
+	line: { turn, text, isAsking, ...(isStale ? { isStale } : {}) },
 });
 
 interface StartAnnounceFeedParams {
@@ -125,6 +130,19 @@ export const startAnnounceFeed = ({
 		const before = previous;
 
 		previous = state;
+
+		if (stamped.input.type === 'ask_opened') {
+			const { id } = stamped.input.ask;
+			const isOpen = (): boolean => previous.asks.some((ask) => ask.id === id);
+			const line = lineOfAsk(stamped.input.ask, boot);
+
+			// One allowed at once never opens
+			if (line && isOpen()) {
+				tab.sayLine(toLineNews(line, readSessionLabel(state, line.ref), () => !isOpen()));
+			}
+
+			return;
+		}
 
 		const isSaid = lines.follow(stamped, state, (line) =>
 			tab.sayLine(toLineNews(line, readSessionLabel(state, line.ref))),

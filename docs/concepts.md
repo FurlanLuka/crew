@@ -241,7 +241,7 @@ guide](guides/chat.md) is how to use it; this is the model underneath.
   fills the box: you send what it heard yourself. Sessions still open each message with a short
   `<spoken>` line, which the page shows as the message's first line; the narrator in the server's
   `src/announce/` words a finished turn, with Claude Haiku, as the news Chat shows. The session you talk
-  to by voice says that line aloud itself, as soon as it is written.
+  to by voice says that line aloud itself, as soon as it is written, and asks its questions aloud too.
 - **Permission modes.** Each session has its own mode, picked on the chip by its text box or with
   `/mode`, and kept across restarts: **Auto** (the default; Claude Code's auto mode,
   where routine steps go ahead and its own safety check blocks what looks risky), **Plan**

@@ -84,4 +84,11 @@ describe('relay quiet', () => {
 	])('%s', (_name, events, at, quiet) => {
 		expect(isQuiet(fold(events), at)).toBe(quiet);
 	});
+
+	it('a reply window already over, then words delivered → stays quiet', () => {
+		const later = 1000 + REPLY_WAIT_MS;
+		const state = foldQuiet(fold([{ type: 'reply_due' }]), { type: 'delivered' }, later);
+
+		expect(isQuiet(state, later)).toBe(true);
+	});
 });

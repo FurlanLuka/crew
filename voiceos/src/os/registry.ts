@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createLogger } from '../log.js';
 import { CLOSE_CODE, type ServerMessage } from '../shared/os-protocol.js';
-import { MAX_WAIT_MS, type News } from './announcer.js';
+import { MAX_WAIT_MS, type News, type SessionLineNews } from './announcer.js';
 import { type CancelTimer, type Clock, SYSTEM_CLOCK } from './clock.js';
 import { closeReasonOf, MAX_SESSIONS } from './limits.js';
 import type { LiveSession } from './live-session.js';
@@ -187,7 +187,7 @@ export class SessionRegistry {
 	}
 
 	/** A session's own line, to the tab where the person is talking with it; false when there is none. */
-	sayLine(news: News): boolean {
+	sayLine(news: SessionLineNews): boolean {
 		const [target] = [...this.entries.values()]
 			.filter(({ socket, live }) => socket !== null && live.isTalkingWith(news))
 			.sort((a, b) => b.lastLook - a.lastLook);

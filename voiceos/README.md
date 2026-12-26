@@ -27,7 +27,8 @@ messages with `<spoken>` tags; each finished turn goes through the narrator in `
 when it has a line, becomes news in the tab that was looked at last: a toast whose Open brings that
 session up. The narrator words it with Claude Haiku on the `anthropic` key; nothing is worded while no
 tab could get it. The session in the big card of a tab with voice on says its own tagged lines instead, each
-in full as its tag closes (`src/os/session-lines.ts`), and the turn's end does not repeat them.
+in full as its tag closes (`src/os/session-lines.ts`), and the turn's end does not repeat them. A
+question, a permission or a plan it opens is asked aloud too, unless it is answered on screen first.
 
 crew owns the lifecycle: bare `crew` starts the server and opens the page, `crew server …` manages it.
 `crew voice …` is the same command, forever. What one machine runs on another (`crew voice _attach`,

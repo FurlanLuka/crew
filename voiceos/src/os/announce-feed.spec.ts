@@ -3,7 +3,7 @@ import type { Announce, SessionEvent } from '../announce/announce.js';
 import type { Input, Stamped, State, WorktreeInfo } from '../shared/protocol.js';
 import { createInitialState, createSession } from '../state/reducer.js';
 import type { Announcement as News } from '../shared/os-protocol.js';
-import type { News as LineNews } from './announcer.js';
+import type { SessionLineNews } from './announcer.js';
 import { readTurnNews, startAnnounceFeed, toNews, withSessionName } from './announce-feed.js';
 
 const stampedOf = (input: Input, seq = 7): Stamped => ({
@@ -241,7 +241,7 @@ describe('startAnnounceFeed: the session being talked with', () => {
 
 	const feed = (isTalking = true) => {
 		const talk = { isTalking };
-		const said: LineNews[] = [];
+		const said: SessionLineNews[] = [];
 		const posted: News[] = [];
 		let listener: (stamped: Stamped, state: State) => void = () => undefined;
 		let seq = 0;
@@ -320,7 +320,7 @@ describe('startAnnounceFeed: the session being talked with', () => {
 		expect(said[0]?.text).toEndWith('…');
 		expect(said[0]?.text.length).toBeLessThanOrEqual(300);
 		expect(said[0]).toMatchObject({
-			priority: 'urgent',
+			priority: 'normal',
 			open: { tool: 'session', args: { ref: REF } },
 		});
 	});

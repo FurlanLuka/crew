@@ -3,7 +3,7 @@
 import type { Keys } from '../config.js';
 import { KEY_NAMES } from '../config.js';
 import { canTalk } from '../shared/voice-keys.js';
-import type { News } from './announcer.js';
+import type { News, SessionLineNews } from './announcer.js';
 import type { Clock } from './clock.js';
 import { type LimitKind, LIMITS } from './limits.js';
 import { createLiveSession } from './live-session.js';
@@ -36,7 +36,7 @@ export interface Os {
 	canAnnounce: () => boolean;
 	announce: (news: News) => boolean;
 	/** A session's own line, said in full where the person is talking with it; false when nobody is */
-	sayLine: (news: News) => boolean;
+	sayLine: (news: SessionLineNews) => boolean;
 	stop: () => Promise<void>;
 }
 

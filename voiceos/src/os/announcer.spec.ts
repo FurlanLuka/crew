@@ -3,6 +3,7 @@ import {
 	AnnouncementQueue,
 	Announcer,
 	type News,
+	type SessionLineNews,
 	LOW_MAX_WAIT_MS,
 	MAX_WAIT_MS,
 	RETRY_MS,
@@ -250,8 +251,15 @@ describe('AnnouncementQueue', () => {
 
 describe('Announcer: a line of the session on screen', () => {
 	const open = { tool: 'users-table', args: {} };
-	const line = (id: string, turn: string, text: string) =>
-		news({ id, text: `Store: ${text}`, priority: 'urgent', open, line: { turn, text } });
+	const line = (
+		id: string,
+		turn: string,
+		text: string,
+		more: Partial<SessionLineNews['line']> = {},
+	): SessionLineNews => ({
+		...news({ id, text: `Store: ${text}`, open }),
+		line: { turn, text, isAsking: false, ...more },
+	});
 	const openAdmins = (session: WorkspaceSession) =>
 		session.perform({
 			type: 'execute',
@@ -275,13 +283,98 @@ describe('Announcer: a line of the session on screen', () => {
 	});
 
 	it('its card went while it waited → named news', async () => {
-		const { announcer, spoken, lines } = await setup();
-
+		const { session, announcer, spoken, lines, setTalking, retry } = await setup();
+		await openAdmins(session);
+		setTalking(true);
 		announcer.announce(line('l1', 'a', 'Fixed.'));
-		await tick();
+		await session.perform({
+			type: 'execute',
+			action: action({ id: 'task', label: 'Open the task', tool: 'task-detail' }),
+			paneId: null,
+			resultId: null,
+			args: {},
+			turnId: 't2',
+			source: 'click',
+		});
+		setTalking(false);
+		await retry();
 
 		expect(lines).toEqual([]);
 		expect(spoken).toEqual(['Store: Fixed.']);
+	});
+
+	it('a plain line → no toast, and what other news offered to open stays', async () => {
+		const { session, announcer, announced, lines, retry } = await setup();
+		await openAdmins(session);
+		const elsewhere = { tool: 'task-detail', args: {} };
+		announcer.announce(news({ id: 'n1', text: 'Checkout asks: push it?', open: elsewhere }));
+		await tick();
+
+		announcer.announce(line('l1', 'a', 'Checking.'));
+		await retry();
+
+		expect(lines).toEqual(['Checking.']);
+		expect(announced()).toEqual(['Checkout asks: push it?']);
+		expect(session.askedElsewhere).toMatchObject(elsewhere);
+	});
+
+	it('a line that asks → a "yes" is for it, no longer for the other news', async () => {
+		const { session, announcer, lines, retry } = await setup();
+		await openAdmins(session);
+		announcer.announce(
+			news({
+				id: 'n1',
+				text: 'Checkout asks: push it?',
+				open: { tool: 'task-detail', args: {} },
+			}),
+		);
+		await tick();
+
+		announcer.announce(line('l1', 'a', 'Merge it?', { isAsking: true }));
+		await retry();
+
+		expect(lines).toEqual(['Merge it?']);
+		expect(session.askedElsewhere).toBeNull();
+	});
+
+	it('a confirmation waits → the line is held until it is answered', async () => {
+		const { session, announcer, lines, retry } = await setup();
+		await openAdmins(session);
+		await askToConfirm(session);
+
+		announcer.announce(line('l1', 'a', 'Fixed.'));
+		await retry();
+		const whileAsking = [...lines];
+		await session.perform({
+			type: 'confirm',
+			answer: 'no',
+			pendingId: session.state.pending?.id ?? '',
+			turnId: 't2',
+			source: 'click',
+		});
+		await retry();
+
+		expect(whileAsking).toEqual([]);
+		expect(lines).toEqual(['Fixed.']);
+	});
+
+	it('an ask answered on screen while it waited → never said', async () => {
+		const { session, announcer, lines, spoken, setTalking, retry } = await setup();
+		await openAdmins(session);
+		let isAnswered = false;
+		setTalking(true);
+		announcer.announce(
+			line('l1', 'a', 'May I run it?', { isAsking: true, isStale: () => isAnswered }),
+		);
+
+		await tick();
+
+		isAnswered = true;
+		setTalking(false);
+		await retry();
+
+		expect([...lines, ...spoken]).toEqual([]);
+		expect(announcer.waiting).toBe(0);
 	});
 
 	it('voice off by then → not said', async () => {

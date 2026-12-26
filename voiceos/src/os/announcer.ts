@@ -18,11 +18,22 @@ const MAX_SEEN = 500;
 
 const RANK: Record<AnnouncePriority, number> = { urgent: 0, normal: 1, low: 2 };
 
-/** News, or a line of the session the person is talking with: that one is said in full, as it was written. */
-export interface News extends Announcement {
-	/** `turn`: a newer line of the same turn replaces one still waiting */
-	line?: { turn: string; text: string };
+/** A line of the session the person is talking with: said in full, as it was written. */
+export interface SessionLineNews extends Announcement {
+	line: {
+		/** A newer line of the same turn replaces one still waiting */
+		turn: string;
+		text: string;
+		/** A "yes" said next is for it, so it replaces what other news offered to open */
+		isAsking: boolean;
+		/** Answered on screen before it could be said */
+		isStale?: () => boolean;
+	};
 }
+
+export type News = Announcement | SessionLineNews;
+
+const lineOf = (news: News): SessionLineNews['line'] | null => ('line' in news ? news.line : null);
 
 interface Queued {
 	announcement: News;
@@ -56,10 +67,10 @@ export class AnnouncementQueue {
 		this.seen.add(announcement.id);
 		evictOldest(this.seen, MAX_SEEN);
 
-		const turn = announcement.line?.turn;
+		const turn = lineOf(announcement)?.turn;
 
 		if (turn) {
-			this.items = this.items.filter((q) => q.announcement.line?.turn !== turn);
+			this.items = this.items.filter((q) => lineOf(q.announcement)?.turn !== turn);
 		}
 
 		this.items.push({ announcement, at: now });
@@ -96,7 +107,11 @@ export class AnnouncementQueue {
 	}
 
 	dropExpired(now: number): Announcement[] {
-		const expired = this.items.filter((q) => now - q.at > maxWaitOf(q.announcement.priority));
+		const expired = this.items.filter(
+			(q) =>
+				now - q.at > maxWaitOf(q.announcement.priority) ||
+				lineOf(q.announcement)?.isStale?.() === true,
+		);
 
 		this.items = this.items.filter((q) => !expired.includes(q));
 
@@ -203,7 +218,7 @@ export class Announcer {
 
 	private dropExpired(): void {
 		for (const { id } of this.queue.dropExpired(this.clock.now())) {
-			log.info('announcement dropped: waited too long', { news: id });
+			log.info('announcement dropped: waited too long, or answered', { news: id });
 		}
 	}
 
@@ -223,33 +238,47 @@ export class Announcer {
 			return;
 		}
 
-		const { session, voice } = this.options;
-		let line: News['line'];
+		const { session } = this.options;
 
 		await session.perform({
 			type: 'show_announcement',
 			// Asked again: something may have started while earlier work in the queue ran
 			take: () => {
 				const next = this.takeNext();
+				const line = next && this.lineInPlay(next);
 
-				// Its card may have gone while it waited: then it is news like any other
-				line = next?.open && session.isShowing(next.open) ? next.line : undefined;
+				// On screen already, so no toast; only a question makes what other news offered to open go
+				if (next && line && !line.isAsking) {
+					this.say(next);
+
+					return null;
+				}
 
 				return next;
 			},
-			shown: ({ id, text, priority }) => {
-				// The screen shows it either way; it is said aloud only while voice is on
-				if (voice.isOn) {
-					if (line) {
-						voice.sayLine(line.text);
-					} else {
-						voice.announce(text);
-					}
-				}
-
-				log.info('announcement delivered', { news: id, priority });
-			},
+			shown: (news) => this.say(news),
 		});
+	}
+
+	/** Its card may have gone while it waited: then it is news like any other. */
+	private lineInPlay(news: News): SessionLineNews['line'] | null {
+		return news.open && this.options.session.isShowing(news.open) ? lineOf(news) : null;
+	}
+
+	/** The screen has it either way; it is said aloud only while voice is on. */
+	private say(news: News): void {
+		const { voice } = this.options;
+		const line = this.lineInPlay(news);
+
+		if (voice.isOn) {
+			if (line) {
+				voice.sayLine(line.text);
+			} else {
+				voice.announce(news.text);
+			}
+		}
+
+		log.info('announcement delivered', { news: news.id, priority: news.priority });
 	}
 
 	private schedule(): void {
