@@ -7,13 +7,12 @@ import (
 	osexec "os/exec"
 	"runtime"
 	"strings"
-	"syscall"
 
 	"github.com/charmbracelet/x/term"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
-	"github.com/FurlanLuka/crew/crew/internal/exec"
+	"github.com/FurlanLuka/crew/crew/internal/help"
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 )
 
@@ -61,7 +60,22 @@ func serverSub(args []string, bare string) (string, []string) {
 	return bare, args
 }
 
+// serverHelpAsked: -h or --help among the words after crew server, and the
+// command it is about. Never for a hidden form, which only a program calls. Pure.
+func serverHelpAsked(args []string) ([]string, bool) {
+	if strings.HasPrefix(firstArg(args), "_") || !(hasFlag(args, "--help") || hasFlag(args, "-h")) {
+		return nil, false
+	}
+	return help.Known(append([]string{"server"}, args...)), true
+}
+
 func serverDispatch(args []string, bare string) {
+	// Asked before anything runs: most of these read the flags they know and
+	// ignore the rest, and restart --help restarted the server.
+	if path, asked := serverHelpAsked(args); asked {
+		help.Run(path, jsonOutput)
+		return
+	}
 	sub, args := serverSub(args, bare)
 
 	switch sub {
@@ -70,7 +84,7 @@ func serverDispatch(args []string, bare string) {
 	case "restart":
 		voiceRestart(!hasFlag(args, "--no-open"))
 	case "_restart":
-		// The detached half of restart (restartCommand): nothing waits on its output.
+		// The helper half of restart (voice.Restart), and a dev push's: nothing reads its output.
 		voice.Stop()
 		if _, err := voice.Start(); err != nil {
 			debug.Log("voice", "restart: %v", err)
@@ -226,36 +240,20 @@ func voiceStart(open bool) {
 	openVoiceLink(st, open)
 }
 
-// voiceRestart runs the stop and the start in a crew of its own: a Claude
-// session the server runs dies when the server stops, so a restart asked for from
-// one (the usual case) would die before it started the server again. The helper
-// is detached (its own session), outlives this process, and is waited for when
-// this one survives.
+// voiceRestart hands the stop and the start to a helper outside the server's
+// own processes (voice.Restart), and prints the links when this one survives.
 func voiceRestart(open bool) {
 	refuseIfRemote()
 	requireVoiceDeps()
 	installVoiceIfMissing()
 	askMissingKeys()
-	bin, err := exec.CrewBinary()
+	st, err := voice.Restart()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
-	}
-	cmd := restartCommand(bin)
-	debug.Log("voice", "%s voice _restart (detached)", bin)
-	if err := cmd.Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: crew's server did not restart (%v) — crew debug --tail=20 says why\n", err)
 		os.Exit(1)
 	}
-	st := voice.Inspect()
 	voicePrint(st)
 	openVoiceLink(st, open)
-}
-
-func restartCommand(bin string) *osexec.Cmd {
-	cmd := osexec.Command(bin, "voice", "_restart")
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	return cmd
 }
 
 func openVoiceLink(st voice.Status, open bool) {

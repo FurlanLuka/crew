@@ -1595,7 +1595,7 @@ crew server stop
 
 ### `crew server restart`
 
-Stop and start the server in a helper of its own (detached), so a restart asked from a Claude session the server runs still finishes; then the links, as start prints them.
+Stop and start the server from a tmux session of its own (crew-restart), so a restart asked from a Claude session the server runs, which the stop ends, still finishes; then the links, as start prints them.
 
 ```
 crew server restart [--no-open]

@@ -510,7 +510,7 @@ func TestProxyWarning_UsesRecordedError(t *testing.T) {
 // (under its old name too) have their own stop, and anything not crew's is
 // left alone.
 func TestSessionsToStop(t *testing.T) {
-	all := []string{"crew-dev-ws--main", "crew-setup-ws--wrk2", "crew-dev-proxy", "crew-test-proxy-1", "main", "crew-devel", "crew-server", "crew-server-remote", "crew-dev-os", "crew-dev-os-remote", "crew-voice-push"}
+	all := []string{"crew-dev-ws--main", "crew-setup-ws--wrk2", "crew-dev-proxy", "crew-test-proxy-1", "main", "crew-devel", "crew-server", "crew-server-remote", "crew-dev-os", "crew-dev-os-remote", "crew-voice-push", "crew-restart"}
 	got := sessionsToStop(all, "crew-dev-proxy")
 	if strings.Join(got, ",") != "crew-dev-ws--main,crew-setup-ws--wrk2" {
 		t.Errorf("sessions = %v", got)

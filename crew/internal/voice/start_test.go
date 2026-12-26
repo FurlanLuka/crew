@@ -134,7 +134,7 @@ func TestStartReportsABinaryThatExits(t *testing.T) {
 // The names a released crew uses are pinned with or without tmux.
 func TestShippedSessionNames(t *testing.T) {
 	names := shippedSessionNames
-	if names.server != "crew-server" || names.remote != "crew-server-remote" {
+	if names.server != "crew-server" || names.remote != "crew-server-remote" || names.restart != "crew-restart" {
 		t.Fatalf("shipped names = %+v", names)
 	}
 	if strings.HasPrefix(names.server, "crew-dev-") || strings.HasPrefix(names.remote, "crew-dev-") {
