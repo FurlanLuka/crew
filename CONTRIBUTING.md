@@ -72,7 +72,7 @@ else that needs a key to a workflow.
 
 - **Every feature is a command.** The page (Chat) and the launch TUI compose crew
   commands, and nothing is page-only. A new command goes in `crew/internal/help/help.go`, and its
-  usage line and output format go in `skills/crew/SKILL.md` (a test checks this). Regenerate the command reference with
+  usage line and output format go in the matching `skills/crew/references/*.md` (a test checks this). Regenerate the command reference with
   `UPDATE_DOCS=1 go test ./internal/help -run TestCommandsDocIsCurrent` (from `crew/`).
 - **Tests beside the source**, real git and tmux where it matters, and exact full-string comparison
   for rendered output.

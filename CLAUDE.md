@@ -526,7 +526,8 @@ until it restarts.
   never sent. A view's `observed` lines (a task's summary, the developer's last message, the last spoken
   lines) go to Omnio alone (`observedScreenOf`), never to Jev or Haiku.
   **Actions that must be asked for** (`ActionSpec`): `said` lists phrases of which one must be heard before Jev is offered the action (`rules/asked-for.ts`;
-  adding a task, so words for the session never make one), and such an action never runs on the voice model's own wording; a text param's `question` is asked
+  adding a task, so words for the session never make one), and such an action never runs on the voice model's own wording; with a session taking
+  speech the request must open with the phrase (`isAskedOfChat`): "can you create a task …", "create a task for this" or one deep in a message goes to that session; a text param's `question` is asked
   when its value is missing, and the next heard words are the value; `reply: 'yes' | 'no'` lets a bare yes or no reach a card that was just opened by voice.
   **Exact words** (`ActionSpec.exact`, `rules/exact.ts`): a request that is one of them and nothing else runs the action at once with no model asked, only on the
   person's own final words: early words and a call Omnio makes ahead of them wait (`AWAITS_WORDS`, and the relay owes those words a spoken
@@ -791,7 +792,7 @@ the runners are done; `l` opens the runner logs (`NewSetupLogsView`).
   and `open` (their no-tty error names the data alternative). A read the page uses gets a
   `--json` shape pinned by a golden in `voiceos/testdata/`. A new command goes in `help.go`
   (the launch TUI's entries carry a `Notes` line naming the CLI equivalent), and `help_test` requires its usage line and output format
-  verbatim in `skills/crew/SKILL.md` — the skill is what an agent reads. `docs/commands.md` is
+  verbatim in the crew skill — what an agent reads: `SKILL.md` is the everyday part, kept short (a test caps it) because it is loaded whole, and `references/*.md` hold the command tables, one file read when needed. `docs/commands.md` is
   generated from the same tree (`help.RenderMarkdown`; `TestCommandsDocIsCurrent` fails when it
   is stale — `UPDATE_DOCS=1 go test ./internal/help -run TestCommandsDocIsCurrent`). The guides
   (`docs/guides/`), `docs/concepts.md`, the README and the plugin files (`agents/crew.md`,
@@ -856,8 +857,13 @@ in place gets SIGKILLed on macOS (signature) — `rm` then `cp`, then `codesign 
 
 ## Claude Code plugin
 
-`.claude-plugin/` at the repo root ships the `crew` skill, the agent and four guided skills
-(`skills/{setup,import,status,proxy}` — auto-invoked from their descriptions, or
+`.claude-plugin/` at the repo root ships the `crew` skill, the agent and five guided skills
+(`skills/{setup,import,status,where-are-we,open-on-device}` — auto-invoked from their descriptions, or
 `/crew:<name>`) for Claude Code: `/plugin marketplace add FurlanLuka/crew`,
-then `/plugin install crew@crew`. Keep `skills/crew/SKILL.md` in step with the CLI — it is
-what an agent reads to drive crew; bump `plugin.json` when the plugin's surface changes.
+then `/plugin install crew@crew`. Keep `skills/crew/` in step with the CLI — it is
+what an agent reads to drive crew; bump `plugin.json` with every change to it: an installed plugin only
+updates (`claude plugin update crew@crew`; `crew update` does not) when the version moved.
+
+Skills for working on crew itself stay in `.claude/skills/` and are not shipped: `voiceos-evals` and
+`debug-notes` (the developer's `/debug` notes, from the log to the fix; a commit that settles one ends
+with `Debug-note: <its time>`, which is how the next run knows).

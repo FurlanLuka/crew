@@ -182,6 +182,9 @@ export interface ChosenRun {
 export type Decided =
 	{ kind: 'outcome'; outcome: Outcome; call: string } | ({ kind: 'run' } & ChosenRun);
 
+const isGoingBack = (candidate: Candidate): boolean =>
+	candidate.kind === 'focus' || (candidate.kind === 'builtin' && candidate.builtin === 'back');
+
 const outcomeOnly = (outcome: Outcome, call = ''): Decided => ({ kind: 'outcome', outcome, call });
 
 interface TurnDeciderOptions {
@@ -518,6 +521,7 @@ export class TurnDecider {
 			candidates: offer ? candidatesOf({ ...base, offer: offer.label }) : plain,
 			text,
 			isReworded: source === 'model_request' && !request.isTyped,
+			isTalking: target !== null,
 			offered: [
 				...(forced ? [forced] : []),
 				...[lastAsk?.offer, lastAsk?.first, this.heldWords].flatMap((each) => each?.key ?? []),
@@ -847,6 +851,13 @@ export class TurnDecider {
 			return candidate.answer === 'no' || !turn.offer
 				? outcomeOnly(done(SPOKEN.offerDeclined), callOf(turn.action.choice, turn))
 				: this.takeOffer(turn.offer, turn);
+		}
+
+		const { source, isTyped, isAhead } = turn;
+
+		// Going back twice is back where it was: only the person's final words do it, never a call ahead of them
+		if (isGoingBack(candidate) && source === 'model_request' && !isTyped && isAhead) {
+			return outcomeOnly(AWAITS_WORDS);
 		}
 
 		const run = {

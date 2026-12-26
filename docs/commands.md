@@ -1977,8 +1977,6 @@ Output: `<link> / <name> (<id>) via <Tailscale|the dev proxy|localhost>: …`
 
 The key is 24 random bytes (base64url); phones.json keeps only its sha256. A lost link is a new phone: rm the old one, add again.
 
-Refused in a session of crew's page, where the link would stay in the conversation: Settings, Phone and tablet, has the same button.
-
 --json: {"id","name","link","address":<the base's host>,"via":"tailscale"|"proxy"|"local"}; the line goes to stderr.
 
 ```bash

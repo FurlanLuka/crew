@@ -4,6 +4,7 @@ import {
 	type ActionSpec,
 	type Args,
 	isVerbatim,
+	OPEN_BY_NAME,
 	type ToolKind,
 	type TurnSource,
 	unboundVerbatimOf,
@@ -62,6 +63,15 @@ const groupOf = (c: Candidate): string | null =>
 export const sharesGroup = (a: Candidate, b: Candidate): boolean =>
 	groupOf(a) !== null && groupOf(a) === groupOf(b);
 
+/** `b` opens the card `a` goes back to: named outright, or by an action that opens any card by its name. */
+const isReachedBy = (a: Candidate, b: Candidate): boolean =>
+	(b.reaches !== undefined && b.reaches === groupOf(a)) ||
+	(a.kind === 'focus' && groupOf(b) === OPEN_BY_NAME);
+
+/** Either way the same thing happens: one of them runs, and nobody is asked. */
+export const isOneRequest = (a: Candidate, b: Candidate): boolean =>
+	sharesGroup(a, b) || isReachedBy(a, b) || isReachedBy(b, a);
+
 /** The candidates an answer weighed, the likeliest first. */
 export const rankedOf = (action: ChoiceAnswer, candidates: Candidate[]): Candidate[] => {
 	const byKey = new Map(candidates.map((c) => [c.key, c]));
@@ -102,11 +112,13 @@ export const decide = ({ action, entity, enums, candidates, confMin }: DecidePar
 	let merged = false;
 
 	if (action.confidence < confMin && second) {
-		const sameGroup = sharesGroup(top, second);
+		const sameGroup = isOneRequest(top, second);
 		const bothMeta = top.kind === 'meta' && second.kind === 'meta';
 
 		if (sameGroup) {
 			merged = true;
+			// The name said settles which card it is; the one in orbit may be another
+			chosen = top.kind === 'focus' && groupOf(second) === OPEN_BY_NAME ? second : top;
 		} else if (bothMeta) {
 			merged = true;
 			chosen =

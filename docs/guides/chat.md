@@ -379,7 +379,7 @@ restart, and the files themselves are kept for 30 days.
 Your sessions can reach each other, on the same machine or across machines, in two ways: they
 **ask** a question, or they open a **task** for work. Each session has a tool for each, and one for
 secrets, and they use them when the work needs another workstream. You can also just tell a session
-to: "ask checkout which retry limit it used", "open a task on checkout to add the new field".
+to: "ask checkout which retry limit it used", "can you open a task on checkout to add the new field".
 "checkout" means the session on the asking session's own machine first, and a name that still
 matches two sessions comes back to the asking session as a list to pick from.
 

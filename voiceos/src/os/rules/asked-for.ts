@@ -7,9 +7,21 @@ import { SOUNDS } from './direct.js';
 
 /** Words that may come between two of a phrase's: "create a quick task" says "create a task" */
 const MAX_BETWEEN = 1;
+/** A workstream named first, its hyphens not heard: "in store front main, add a task" */
+const MAX_NAME_WORDS = 3;
 
-/** Where a phrase said in the text ends, as the count of words up to it; null when it is not said. */
-const phraseEndOf = (words: string[], phrase: string): number | null => {
+interface Span {
+	start: number;
+	/** The count of words up to its end */
+	end: number;
+}
+
+/** The words of a text, an apostrophe always the straight one. */
+const spokenWordsOf = (text: string): string[] =>
+	wordsOf(text).map(({ word }) => word.replaceAll('’', "'"));
+
+/** Where a phrase is said in the text; null when it is not said. */
+const spanOf = (words: string[], phrase: string): Span | null => {
 	const [first, ...rest] = wordsOf(phrase).map(({ word }) => word);
 
 	for (const [start, word] of words.entries()) {
@@ -27,22 +39,56 @@ const phraseEndOf = (words: string[], phrase: string): number | null => {
 		});
 
 		if (isSaid) {
-			return at + 1;
+			return { start, end: at + 1 };
 		}
 	}
 
 	return null;
 };
 
-const askEndOf = (text: string, said: string[]): number | null => {
+/** Every one of the phrases the text says. */
+const spansOf = (text: string, said: string[]): Span[] => {
 	const words = wordsOf(text).map(({ word }) => word);
-	const ends = said.flatMap((phrase) => phraseEndOf(words, phrase) ?? []);
+
+	return said.flatMap((phrase) => spanOf(words, phrase) ?? []);
+};
+
+const askEndOf = (text: string, said: string[]): number | null => {
+	const ends = spansOf(text, said).map(({ end }) => end);
 
 	return ends.length > 0 ? Math.min(...ends) : null;
 };
 
 export const isAskedFor = (action: ActionSpec, text: string): boolean =>
 	!action.said || askEndOf(text, action.said) !== null;
+
+/**
+ * Asked of Chat itself: the request opens with it ("new task: …", "I want to add a task"). Deep in a longer
+ * message, put to someone ("can you create a task …"), or about something only the session knows ("create a task
+ * for this"), it is asked of the session being talked with.
+ */
+const isAskedOfChat = (text: string, said: string[]): boolean => {
+	const words = spokenWordsOf(text);
+
+	return spansOf(text, said).some(
+		({ start, end }) => isLeadIn(words.slice(0, start)) && !isOnlyPointing(words.slice(end)),
+	);
+};
+
+/** Only what comes before a request. "You" is someone else: the session. */
+const isLeadIn = (words: string[]): boolean => {
+	const others = words.filter((word) => !ASKING.has(word) && !OPENERS.has(word));
+
+	return (
+		!words.includes('you') &&
+		(others.length === 0 || (others[0] === 'in' && others.length <= 1 + MAX_NAME_WORDS))
+	);
+};
+
+/** "For this", "with that": its text is what the session has been talking about. */
+const isOnlyPointing = (words: string[]): boolean =>
+	words.some((word) => POINTERS.has(word)) &&
+	words.every((word) => POINTERS.has(word) || AROUND.has(word) || word === 'with');
 
 interface AskedForParams {
 	candidates: Candidate[];
@@ -51,18 +97,29 @@ interface AskedForParams {
 	isReworded: boolean;
 	/** Keys the workspace itself just offered: a plain "yes" to them says nothing more */
 	offered: string[];
+	/** A session on screen takes what is said: what is asked of it is its message */
+	isTalking: boolean;
 }
 
 /**
  * The candidates these words may mean: an action that must be asked for by name, or
  * in its exact words, is not among the rest.
  */
-export const askedFor = ({ candidates, text, isReworded, offered }: AskedForParams): Candidate[] =>
+export const askedFor = ({
+	candidates,
+	text,
+	isReworded,
+	offered,
+	isTalking,
+}: AskedForParams): Candidate[] =>
 	candidates.filter(
 		(c) =>
 			c.kind !== 'action' ||
 			(!c.action.exact?.isOnly &&
-				(!c.action.said || offered.includes(c.key) || (!isReworded && isAskedFor(c.action, text)))),
+				(!c.action.said ||
+					offered.includes(c.key) ||
+					(!isReworded &&
+						(isTalking ? isAskedOfChat(text, c.action.said) : isAskedFor(c.action, text))))),
 	);
 
 // Around the text, never the text: "a new task please", "a new task called …", "a new task to …"
@@ -108,11 +165,21 @@ const ASKING = new Set([
 	...['a', 'an', 'the', 'one', 'quick', 'new', 'another'],
 ]);
 
+// Before a request: "no, add a task", "I'd like to add a task", "I think we need a new task"
+const OPENERS = new Set([
+	...['no', 'yes', 'yeah', 'also', 'actually', 'hey', 'well', 'alright', 'right', 'great', 'cool'],
+	...["i'd", "i'll", "we'd", "we'll", 'let', 'should', 'think', 'maybe', 'please', 'go', 'ahead'],
+]);
+
+const POINTERS = new Set(['this', 'that', 'it', 'these', 'those']);
+
 /** Nothing but the words that ask for it: no text of its own. */
 const isOnlyAsking = (text: string, said: string[]): boolean => {
 	const phrases = new Set(said.flatMap((phrase) => wordsOf(phrase).map(({ word }) => word)));
 
-	return wordsOf(text).every(({ word }) => ASKING.has(word) || phrases.has(word));
+	return spokenWordsOf(text).every(
+		(word) => ASKING.has(word) || OPENERS.has(word) || phrases.has(word),
+	);
 };
 
 /** What follows the words that ask for it, as said: "new task: fix the totals" → "fix the totals". */
