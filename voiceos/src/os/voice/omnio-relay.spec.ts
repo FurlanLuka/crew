@@ -1144,6 +1144,36 @@ describe('OmnioRelay: early turns', () => {
 		expect(asked).toEqual([SAID]);
 	});
 
+	it('the finished words heard again after news → nothing runs again, by itself or by a late call', async () => {
+		const { relay, omnio, browser, hear, said, settle } = await setup();
+
+		await said('Show me the admins.');
+		omnio.toolCall('c1', 'show me the admins');
+		await tick();
+		hear('Show me the admins.');
+		relay.announce('store-front is done');
+		omnio.toolCall('c2', 'show me the admins');
+		await tick();
+		hear('Show me the admins.');
+		await settle();
+
+		expect(browser.calls.filter(({ tool }) => tool === 'users-table')).toHaveLength(1);
+		expect(resultOf({ omnio }, 'c2')).toMatchObject({ done: true });
+	});
+
+	it('a guess replaced and told by event → the next call ahead is not answered with it', async () => {
+		const { omnio, hear, said, settle } = await setup({ pick: pickByWords });
+		hear('Show me the admins.');
+		await settle();
+		await said('Show me the admins and then the overview.');
+
+		hear('Disable Kofi');
+		omnio.toolCall('c1', 'Disable Kofi');
+		await tick();
+
+		expect(resultOf({ omnio }, 'c1')).toMatchObject({ needs_confirmation: true });
+	});
+
 	it('the same final words → no second turn, and the call gets the early outcome', async () => {
 		const { hear, settle, said, asked, omnio } = await setup();
 

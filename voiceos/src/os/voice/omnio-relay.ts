@@ -95,6 +95,8 @@ export class OmnioRelay {
 	private heardPauses: number[] = [];
 	/** The last message Omnio finished hearing: a hearing that only repeats it is not new speech */
 	private finishedWords = '';
+	/** News since the last words: the same ones called for again are said again, not repeated by Omnio */
+	private isAfterNews = false;
 	private lastHeard = '';
 	/** The turn of the last words heard: only its delivery may quieten what Omnio says next */
 	private heardTurn = '';
@@ -304,8 +306,9 @@ export class OmnioRelay {
 		// A dictation that ended elsewhere (another pane, a close) must not leave the news unsaid
 		this.setMuted(false);
 		this.apply({ type: 'announce_sent' });
-		// Said again after news, the same words are new
-		this.finishedWords = '';
+		// What was heard before it is no part of what is said next
+		this.hearing = finishHearing(this.hearing);
+		this.isAfterNews = true;
 		this.note({ type: 'reply_due' });
 		this.line.sendJson({ type: 'event', source: 'system', content });
 	}
@@ -449,7 +452,10 @@ export class OmnioRelay {
 		const { words } = this.hearing;
 		const isTurnKnown = this.relay.fresh !== null || this.relay.answered !== null;
 
-		return words.length > 0 && !(isTurnKnown && isSameRequest(words.join(' '), this.finishedWords));
+		const isRepeat =
+			isTurnKnown && !this.isAfterNews && isSameRequest(words.join(' '), this.finishedWords);
+
+		return words.length > 0 && !isRepeat;
 	}
 
 	private onHearing(heard: string): void {
@@ -583,6 +589,7 @@ export class OmnioRelay {
 		// dictation, is not said; a command among them unmutes when it is answered
 		this.setMuted(isText);
 		this.finishedWords = text.trim();
+		this.isAfterNews = false;
 		this.lastCall = '';
 		this.heardPauses = this.hearing.pauses;
 		this.hearing = finishHearing(this.hearing);
