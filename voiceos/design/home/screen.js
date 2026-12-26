@@ -153,10 +153,9 @@ const SCREENS = {
 		return topBar(false) + `<div class="os-body"><section class="os-card os-main">${top}<div class="os-list hm-list">${body}</div>${voiceBar(hint)}</section>${side}</div>`;
 	},
 
-	// The first two put together: what waits on you while anything does, else what you can do. Over
-	// them, until it is finished or closed, five things to say, each moving on once it was heard.
+	// What you can do, with what needs you beside it. Over them, until it is finished or closed, five things to say, each moving on once it was heard.
 	learn() {
-		const screen = needs().length ? SCREENS.turn() : SCREENS.about();
+		const screen = SCREENS.about();
 
 		if (!isLearning) {
 			return screen;
