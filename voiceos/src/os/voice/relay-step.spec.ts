@@ -244,7 +244,7 @@ describe('relayStep: early turns', () => {
 });
 
 describe('relayStep: a tool call that comes ahead of its words', () => {
-	const ranFirst = [startOwn('t1', SAID), answer('c1', 't1')];
+	const ranFirst = [{ ...startOwn('t1', SAID), isAhead: true as const }, answer('c1', 't1')];
 
 	it('it worked, then its words → nothing runs again; asked once more it is the same turn', () => {
 		expect(
@@ -302,7 +302,8 @@ describe('relayStep: a tool call that comes ahead of its words', () => {
 
 	it('nothing was being heard → the same words said later are a new request', () => {
 		expect(run([call('c1', 't1', SAID), message('t2', SAID)])).toEqual([
-			...ranFirst,
+			startOwn('t1', SAID),
+			answer('c1', 't1'),
 			start('t2', SAID),
 		]);
 	});

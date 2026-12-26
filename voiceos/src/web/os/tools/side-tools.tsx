@@ -365,8 +365,8 @@ export const runsView = defineTool({
 					context: { pane: 'one sub-agent transcript or ask', isRunning: open.isRunning },
 				}
 			: {
-					title: 'Sub-agents and asks',
-					spokenTitle: 'the sub-agents',
+					title: 'Agents',
+					spokenTitle: 'the agents',
 					subtitle: 'What ran beside this session · open one for its steps',
 					speech:
 						data.runs.length === 0

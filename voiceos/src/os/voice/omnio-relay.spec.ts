@@ -1430,7 +1430,17 @@ const closeNow = action({
 
 describe('OmnioRelay: words for the session on screen', () => {
 	/** "overview" is a request; everything else is for the session. */
-	const talking = async (jevHold?: Promise<void>, isTaken = true, overviewHold?: Promise<void>) => {
+	const talking = async ({
+		jevHold,
+		isTaken = true,
+		overviewHold,
+		takesWords = true,
+	}: {
+		jevHold?: Promise<void> | undefined;
+		isTaken?: boolean;
+		overviewHold?: Promise<void>;
+		takesWords?: boolean;
+	} = {}) => {
 		const clock = fakeClock();
 		const asked: string[] = [];
 		// Jev is held only once the session is on screen
@@ -1459,7 +1469,11 @@ describe('OmnioRelay: words for the session on screen', () => {
 		const { session, omnio, relay } = made;
 		const browser = fakeBrowser(session, {
 			session: () =>
-				view({ title: 'store-front', actions: [talk, closeNow], observed: ['It said: done'] }),
+				view({
+					title: 'store-front',
+					actions: takesWords ? [talk, closeNow] : [closeNow],
+					observed: ['It said: done'],
+				}),
 			'close-now': () => mutation({ status: 'done', speech: 'Closed task #4.' }),
 			'send-words': () =>
 				mutation(
@@ -1567,6 +1581,44 @@ describe('OmnioRelay: words for the session on screen', () => {
 		expect(sent()).toEqual([]);
 	});
 
+	it('exact words where nothing takes messages, called for ahead of them → done once, and said once', async () => {
+		const { omnio, asked, hear, said, closed, events } = await talking({ takesWords: false });
+		const before = asked.length;
+		hear('Close task');
+		omnio.toolCall('c1', 'close task 4');
+		await tick();
+		expect(closed()).toBe(0);
+		expect(resultOf({ omnio }, 'c1')).toMatchObject({ done: false, reason: 'SUPERSEDED' });
+
+		await said('Close task 4.');
+
+		expect(closed()).toBe(1);
+		expect(asked).toHaveLength(before);
+		expect(events().filter((each) => each.includes('Closed task #4.'))).toHaveLength(1);
+	});
+
+	it('the same, the final words landing before the call is answered → still once', async () => {
+		const { omnio, hear, said, closed, events } = await talking({ takesWords: false });
+		hear('Close task');
+		omnio.toolCall('c1', 'close task 4');
+		await said('Close task 4.');
+		await tick(5);
+
+		expect(closed()).toBe(1);
+		expect(events().filter((each) => each.includes('Closed task #4.'))).toHaveLength(1);
+	});
+
+	it('exact words in a call with none still coming → Jev decides, so it is never lost in silence', async () => {
+		const { omnio, asked, closed } = await talking({ takesWords: false });
+
+		omnio.toolCall('c1', 'close task 4');
+		await tick();
+
+		expect(asked.at(-1)).toBe('close task 4');
+		expect(closed()).toBe(0);
+		expect(resultOf({ omnio }, 'c1')).not.toMatchObject({ reason: 'SUPERSEDED' });
+	});
+
 	it('settled words → kept until they are final, then sent once', async () => {
 		const { hear, settle, said, sent, asked } = await talking();
 		hear('Fix the cart totals.');
@@ -1581,7 +1633,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 
 	it('newer words while the first still wait for their early turn → both sent, in order', async () => {
 		const gate = deferred<void>();
-		const { hear, settle, said, sent } = await talking(gate.promise);
+		const { hear, settle, said, sent } = await talking({ jevHold: gate.promise });
 		hear('Fix the cart totals.');
 		await settle();
 		await said('Fix the cart totals.');
@@ -1601,7 +1653,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 		['voice turned off', (s) => s.relay.stop('test')],
 	])('words still waiting for their early turn, then %s → sent once', async (_name, happens) => {
 		const gate = deferred<void>();
-		const s = await talking(gate.promise);
+		const s = await talking({ jevHold: gate.promise });
 		s.hear('Fix the cart totals.');
 		await s.settle();
 		await s.said('Fix the cart totals.');
@@ -1615,7 +1667,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 
 	it('an early turn already opening a card when voice goes off → opened once', async () => {
 		const gate = deferred<void>();
-		const { hear, settle, said, relay, opened } = await talking(undefined, true, gate.promise);
+		const { hear, settle, said, relay, opened } = await talking({ overviewHold: gate.promise });
 		hear('Give me the overview.');
 		await settle();
 		await said('Give me the overview.');
@@ -1629,9 +1681,9 @@ describe('OmnioRelay: words for the session on screen', () => {
 
 	it('the same, and the click opened another card → not sent there: the words come back', async () => {
 		const gate = deferred<void>();
-		const { hear, settle, said, session, relay, sent, unsent, events } = await talking(
-			gate.promise,
-		);
+		const { hear, settle, said, session, relay, sent, unsent, events } = await talking({
+			jevHold: gate.promise,
+		});
 		hear('Fix the cart totals.');
 		await settle();
 		await said('Fix the cart totals.');
@@ -1656,7 +1708,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 
 	it('the first of two delivered once the second is heard → the second’s answer is not muted', async () => {
 		const gate = deferred<void>();
-		const { said, sent, audio, play } = await talking(gate.promise);
+		const { said, sent, audio, play } = await talking({ jevHold: gate.promise });
 		await said('Fix the cart totals.');
 		await said('give me the overview');
 
@@ -1706,7 +1758,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 	});
 
 	it('refused after a call ahead of it was told nothing → Omnio hears why', async () => {
-		const { omnio, hear, said, events } = await talking(undefined, false);
+		const { omnio, hear, said, events } = await talking({ isTaken: false });
 		hear('Fix the cart');
 		omnio.toolCall('c1', 'repair the totals');
 		await tick();

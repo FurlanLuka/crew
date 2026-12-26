@@ -21,7 +21,7 @@ const commandOf = (text: string): string => {
 };
 
 // Two panes offering one action give it one id; what they open after it may differ
-const doesOf = ({ action }: ActionCandidate): string => `${action.tool} ${action.id}`;
+const effectOf = ({ action }: ActionCandidate): string => `${action.tool} ${action.id}`;
 
 /**
  * The action a request names in its exact words and nothing else; null when none does, or when the words
@@ -37,5 +37,5 @@ export const exactlySaid = (candidates: Candidate[], text: string): ActionCandid
 	);
 	const [first] = found;
 
-	return first && found.every((c) => doesOf(c) === doesOf(first)) ? first : null;
+	return first && found.every((c) => effectOf(c) === effectOf(first)) ? first : null;
 };

@@ -292,7 +292,7 @@ export const openServerPage = defineMutation({
 		name: z.string().min(1),
 		url: z.url({ protocol: /^https?$/ }),
 	}),
-	run: async ({ fields }) => openPage({ ...fields, pathname: location.pathname }),
+	run: async ({ fields }) => openPage({ ...fields, page: location }),
 });
 
 const TASK_WORDS: Record<

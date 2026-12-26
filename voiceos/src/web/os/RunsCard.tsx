@@ -43,7 +43,7 @@ export const RunsCard = ({
 					? {}
 					: {
 							back: {
-								label: 'Sub-agents',
+								label: 'Agents',
 								go: () => runAction('list'),
 							},
 						})}
@@ -83,8 +83,8 @@ export const RunsCard = ({
 
 	return (
 		<SideFrame
-			label="Sub-agents"
-			title="Sub-agents and asks"
+			label="Agents"
+			title="Agents"
 			sub="What ran beside this session · open one for its steps"
 		>
 			{!entry?.data && <div className="os-item c-dim">Loading…</div>}

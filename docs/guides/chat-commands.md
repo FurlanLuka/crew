@@ -54,14 +54,14 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "show all sessions", "my sessions" | The big card lists the sessions. |
 | "show the work group", "open my personal sessions" | The big card lists that group's sessions alone. |
 | "dev servers", "show me the dev servers", "open the dev servers" | The session's dev servers open beside the big card. |
-| "open the page", "open this dev server", "open web" | That server's page opens in a new browser tab. With several running, Chat asks which when it isn't clear. If the browser blocks the tab, tap **Open** on the line that appears. |
+| "open the page", "open this dev server", "open web" | That server's page opens in a new browser tab, while it runs. With several running, Chat asks which when it isn't clear. If the browser blocks the tab, tap **Open** on the line that appears. |
 | "show tasks", "what are the tasks" | The workstream's tasks open beside it. |
 | "open tools", "show the tools" | The saved tools open beside it. |
 | "run the review tool" | With the tools open, asks, then runs it as a new task; "run the review tool in the main session" sends it to that session instead. |
 | "delete the review tool" | Asks first, then deletes it. Adding and editing one is typed. |
 | "what needs me" | The Needs you card opens beside it. |
 | "show the agents", "what agents are running" | This session's sub-agents open beside it, the running ones first. |
-| "go there", "open it directly", "take me there" | Within a minute of news from another session, opens that session. |
+| "go there", "open it directly", "take me there" | Within a minute of news from another session, opens that session. Later, the words go to the session on screen. |
 | "open store-front", "open signals", "open the checkout task" | Opens that session or task in the big card. A workstream's name alone never finds its tasks; "open the first one" picks from a list on screen. |
 | "close this" | Closes the card in play. |
 | "go back" | Brings back the newest entry on the rail. |

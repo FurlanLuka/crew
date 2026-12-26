@@ -79,7 +79,7 @@ export const SAY_GROUPS: SayGroup[] = [
 			},
 			{
 				says: 'close task 4',
-				does: 'Closes it. Several, or one at work: asks first',
+				does: 'Closes it at once. Asks first if it is running',
 				action: onSession('close_now'),
 			},
 			{

@@ -1,7 +1,8 @@
 // Tasks by voice: one added to a workstream named, and tasks closed by number, title, status or age.
 // crew has no hard delete, so "delete" is a close: the copy goes to the trash, an unmerged branch is
-// kept. A close by filter opens the Close tasks card first: it asks with the count and the numbers,
-// and only its yes closes them, each through the task close path one after another.
+// kept. "Close task 4" and nothing else closes that one at once, unless it is running. A close by filter
+// opens the Close tasks card first: it asks with the count and the numbers, and only its yes closes them,
+// each through the task close path one after another.
 import { action, type MaybeAction, param, root } from '../workspace/define-tool.js';
 import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js';
 import { z } from 'zod';

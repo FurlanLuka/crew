@@ -72,7 +72,39 @@ async function* readLinesBackward(
 	}
 }
 
-type TranscriptLine = TranscriptMessage & { subtype?: string; forkedFrom?: unknown };
+// Words sent while Claude was working are no message of their own in the file: they hang on the turn.
+interface QueuedCommand {
+	type: string;
+	prompt?: unknown;
+	source_uuid?: string;
+	isMeta?: boolean;
+}
+
+type TranscriptLine = TranscriptMessage & {
+	subtype?: string;
+	forkedFrom?: unknown;
+	attachment?: QueuedCommand;
+};
+
+const messageOf = (line: TranscriptLine): TranscriptMessage | null => {
+	if (line.type === 'user' || line.type === 'assistant') {
+		return line;
+	}
+
+	const { attachment } = line;
+
+	if (line.type !== 'attachment' || attachment?.type !== 'queued_command') {
+		return null;
+	}
+
+	return {
+		type: 'user',
+		uuid: attachment.source_uuid || line.uuid,
+		message: { content: attachment.prompt },
+		...(line.timestamp ? { timestamp: line.timestamp } : {}),
+		...(attachment.isMeta ? { isMeta: true } : {}),
+	};
+};
 
 interface ReadBeforeCompactionParams {
 	path: string;
@@ -93,6 +125,7 @@ export const readBeforeCompaction = async ({
 }: ReadBeforeCompactionParams): Promise<TranscriptMessage[]> => {
 	const file = await open(path, 'r');
 	const messages: TranscriptMessage[] = [];
+	const known = new Set(seen);
 	let isBefore = false;
 
 	try {
@@ -107,12 +140,15 @@ export const readBeforeCompaction = async ({
 
 			if (line?.type === 'system' && line.subtype === 'compact_boundary') {
 				isBefore = true;
-			} else if (
-				isBefore &&
-				(line?.type === 'user' || line?.type === 'assistant') &&
-				!seen.has(line.uuid)
-			) {
-				messages.push(line);
+
+				continue;
+			}
+
+			const message = isBefore && line ? messageOf(line) : null;
+
+			if (message && !known.has(message.uuid)) {
+				known.add(message.uuid);
+				messages.push(message);
 			}
 
 			if (messages.length >= limit) {

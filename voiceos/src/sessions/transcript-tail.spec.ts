@@ -45,6 +45,14 @@ const said = (n: number, text: string, extra: object = {}) => ({
 	...extra,
 });
 
+// Words sent while Claude worked: on the turn as an attachment, under the id they were sent with.
+const queued = (n: number, prompt: unknown, extra: object = {}) => ({
+	type: 'attachment',
+	uuid: uuidOf(n),
+	timestamp: new Date(T0 + n * 1000).toISOString(),
+	attachment: { type: 'queued_command', prompt, source_uuid: uuidOf(900 + n), ...extra },
+});
+
 const boundary = (n: number) => ({
 	type: 'system',
 	subtype: 'compact_boundary',
@@ -96,7 +104,7 @@ describe('readBeforeCompaction', () => {
 	it('any chunk size, one smaller than a line included → the same messages', async () => {
 		const path = write([
 			...COMPACTED.slice(0, 2),
-			said(2, `${'é'.repeat(300)}`),
+			said(20, `${'é'.repeat(300)}`),
 			...COMPACTED.slice(2),
 		]);
 		const whole = await read(path);
@@ -117,6 +125,22 @@ describe('readBeforeCompaction', () => {
 			'second',
 			'third',
 		]));
+
+	it('words sent while Claude worked → a message too, once, by the id they were sent with', async () => {
+		const path = write([
+			said(1, 'first'),
+			queued(2, 'and on mobile'),
+			queued(2, 'and on mobile'),
+			queued(3, 'a note of its own', { isMeta: true }),
+			boundary(4),
+		]);
+		const found = await read(path);
+
+		expect(textsOf(found)).toEqual(['first', 'and on mobile', 'a note of its own']);
+		expect(found[1]).toMatchObject({ type: 'user', uuid: uuidOf(902) });
+		expect(found[2]?.isMeta).toBe(true);
+		expect(await read(path, { seen: new Set([uuidOf(902)]) })).toHaveLength(2);
+	});
 
 	it('never compacted → nothing', async () =>
 		expect(await read(write([said(1, 'first'), said(2, 'second')]))).toEqual([]));
@@ -191,5 +215,32 @@ describe('a restart, over real transcript files', () => {
 		]);
 
 		expect(await restore()).toEqual(['first', 'second', 'after']);
+	});
+
+	it('words sent while Claude worked → back as the developer’s; notes and task reports are not', async () => {
+		write([
+			said(1, 'first'),
+			queued(2, [{ type: 'text', text: 'and on mobile' }]),
+			queued(3, 'a note of its own', { isMeta: true }),
+			queued(4, '<task-notification>\n<task-id>a1</task-id>'),
+			boundary(5),
+			said(6, 'after', { parentUuid: uuidOf(5) }),
+		]);
+
+		expect(await restore()).toEqual(['first', 'and on mobile', 'after']);
+	});
+
+	it.each([
+		['its flag alone', 'What was done so far', { isCompactSummary: true }],
+		['its words alone', SUMMARY, {}],
+	])('a summary known by %s → never shown', async (_name, text, extra) => {
+		write([
+			said(1, 'first'),
+			boundary(2),
+			said(3, text, { parentUuid: uuidOf(2), ...extra }),
+			said(4, 'after'),
+		]);
+
+		expect(await restore()).toEqual(['first', 'after']);
 	});
 });

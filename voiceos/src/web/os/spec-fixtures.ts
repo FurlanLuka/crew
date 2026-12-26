@@ -34,19 +34,6 @@ export const summary = (
 	...overrides,
 });
 
-export const agent = (
-	taskId: string,
-	overrides: Partial<ApiSessionSummary['subagents'][number]> = {},
-): ApiSessionSummary['subagents'][number] => ({
-	taskId,
-	agentType: 'Explore',
-	description: `Agent ${taskId}`,
-	startedAt: 1,
-	step: null,
-	isBackground: false,
-	...overrides,
-});
-
 export const task = (n: number, overrides: Partial<ApiTask> = {}): ApiTask => ({
 	ref: `store-front/main#${n}`,
 	workstream: 'store-front/main',

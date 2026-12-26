@@ -43,7 +43,8 @@
 	padding: 8px 16px;
 }
 /* A toast's Open and Undo take clicks; the stack around them lets clicks through. */
-.os-toast button {
+.os-toast button,
+.os-toast a {
 	pointer-events: auto;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { ApiAsk } from '../../../api/schema.js';
-import { permission, session } from '../spec-fixtures.js';
+import { permission, session, task } from '../spec-fixtures.js';
 import { answerAsk, markShown } from './mutations.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import {
@@ -11,6 +11,7 @@ import {
 	toSessionPaneData,
 	viewOf,
 } from './session-tools.js';
+import { taskDetailsActions } from './task-views.js';
 import { byId, click, fakeApi, ids, main, OVERVIEW_READS, overview } from './tool-fixtures.js';
 
 describe('the session view', () => {
@@ -391,4 +392,23 @@ describe('the session pane’s actions, run', () => {
 		expect(stale.acts).toEqual([]);
 		expect(fresh.acts[0]?.body).toEqual({ kind: 'question', answers: { 'Ship today?': 'yes' } });
 	});
+});
+
+describe("a task's session beside its details", () => {
+	it.each([
+		['start', 'start_task', { status: 'not_started' }],
+		['hand', 'hand_task', { status: 'done' }],
+	] as const)(
+		'%s, offered by both → one thing to the voice, never a "did you mean"',
+		(own, there, over) => {
+			const row = task(3, over);
+			const onSession = sessionActions(
+				toSessionPaneData({ ...main, ref: row.ref, kind: 'task' }, overview({ tasks: [row] })),
+			);
+			const group = byId(onSession, there).group;
+
+			expect(group).toBeDefined();
+			expect(byId(taskDetailsActions({ task: row }), own).group).toBe(group);
+		},
+	);
 });

@@ -569,3 +569,20 @@ describe('copyOwnWords', () => {
 		});
 	});
 });
+
+describe('decide: a name written from another param', () => {
+	it('its words given → neither copied nor read from the request: it is written after them', () => {
+		const add = act('add', {
+			params: {
+				words: { type: 'text', verbatim: true, question: 'What should it do?' },
+				title: { type: 'text', names: 'words' },
+			},
+		});
+
+		expect(run({ action: answer({ add: 0.9 }), candidates: [add] })).toMatchObject({
+			status: 'chosen',
+			fill: {},
+			copy: ['words'],
+		});
+	});
+});

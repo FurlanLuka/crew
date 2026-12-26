@@ -59,6 +59,8 @@ export type RelayEffect =
 			turnId: string;
 			text: string;
 			source: 'transcript' | 'model_request';
+			/** A call's own wording, the words it is about still being heard */
+			isAhead?: true;
 	  }
 	| { type: 'answer_call'; callId: string; turnId: string }
 	| { type: 'answer_cached'; callId: string; turnId: string }
@@ -217,7 +219,13 @@ const toolCallStep = (
 						},
 					]
 				: []),
-			{ type: 'start_turn', turnId, text: request, source: 'model_request' },
+			{
+				type: 'start_turn',
+				turnId,
+				text: request,
+				source: 'model_request',
+				...(isAhead ? { isAhead: true as const } : {}),
+			},
 			{ type: 'answer_call', callId, turnId },
 		],
 	};

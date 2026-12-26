@@ -68,6 +68,16 @@ describe('Jev over HTTP', () => {
 		expect(sent).toEqual([]);
 	});
 
+	it('a name asked for → its words, as they came', async () => {
+		const { sent, fetchFn } = answering(haikuSays('Fix cart totals'));
+		const haiku = createHaiku({ readKey: () => 'k', fetchFn });
+
+		expect(await haiku.name?.({ words: 'the cart totals are off', label: 'Add a task' })).toBe(
+			'Fix cart totals',
+		);
+		expect(sent).toHaveLength(1);
+	});
+
 	it.each([401, 403])('%d → the key was refused', async (status) => {
 		const { fetchFn } = answering(json({}, status));
 

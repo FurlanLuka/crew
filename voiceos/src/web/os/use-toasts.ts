@@ -8,7 +8,7 @@ const TOAST_MS = 4_000;
 const LINK_TOAST_MS = 30_000;
 const MAX_SHOWN = 4;
 
-export interface ToastLink {
+interface ToastLink {
 	label: string;
 	url: string;
 }

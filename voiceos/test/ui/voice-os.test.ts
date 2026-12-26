@@ -385,9 +385,11 @@ describe('the big card', () => {
 describe('words and voice', () => {
 	useFreshServer();
 
-	// The card, what its action did, and the card read again after it: until then the screen may still change.
-	const untilReloaded = async () => {
-		await waitUntil(() => h.os.received.filter((each) => each.type === 'tool_result').length >= 3);
+	const resultsSoFar = () => h.os.received.filter((each) => each.type === 'tool_result').length;
+
+	// What the action did, and the card read again after it: until then the screen may still change.
+	const untilReloaded = async (before: number) => {
+		await waitUntil(() => resultsSoFar() >= before + 2);
 		await Bun.sleep(300);
 	};
 
@@ -412,9 +414,15 @@ describe('words and voice', () => {
 		const { context, page } = await openQuiet(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
+		const before = resultsSoFar();
+
 		await sayTo(page, 'close task 3');
 		await waitUntil(() => h.server.effects.includes('crew_task'));
-		await untilReloaded();
+		await untilReloaded(before);
+		await page
+			.getByText(/Closed task #3/)
+			.first()
+			.waitFor({ timeout: 5000 });
 		expect(await page.locator('.os-confirm').count()).toBe(0);
 		expect(await sideCard(page, 'Close tasks').count()).toBe(0);
 
@@ -437,10 +445,11 @@ describe('words and voice', () => {
 		);
 		await waitForTitle(page, FRONT);
 		const tab = context.waitForEvent('page');
+		const before = resultsSoFar();
 
 		await sayTo(page, 'open the web page');
 		await (await tab).waitForURL('http://localhost:5173/');
-		await untilReloaded();
+		await untilReloaded(before);
 
 		await page.evaluate(() => {
 			window.open = () => null;
@@ -449,7 +458,10 @@ describe('words and voice', () => {
 		const link = page.locator('.os-toasts').getByRole('link', { name: 'Open' });
 
 		await link.waitFor({ timeout: 5000 });
-		expect(await link.getAttribute('href')).toBe('http://localhost:5173');
+		const tapped = context.waitForEvent('page');
+
+		await link.click();
+		await (await tapped).waitForURL('http://localhost:5173/');
 		await context.close();
 	});
 
@@ -850,14 +862,14 @@ describe('side cards', () => {
 		start(SIGNALS, 'sa-9', 'find late events');
 		start(FRONT, 'sa-8', 'find the cart callers');
 		await bigCard(page).getByRole('button', { name: 'Agents 1' }).click();
-		const card = sideCard(page, 'Sub-agents');
+		const card = sideCard(page, 'Agents');
 
 		await card.getByRole('button', { name: /find the cart callers/ }).waitFor({ timeout: 5000 });
 		expect(await card.getByText('find late events').count()).toBe(0);
 		expect(await page.locator('.os-top').getByText(/agent/i).count()).toBe(0);
 
 		await card.getByRole('button', { name: /find the cart callers/ }).click();
-		await sideCard(page, 'Transcript').getByRole('button', { name: '← Sub-agents' }).click();
+		await sideCard(page, 'Transcript').getByRole('button', { name: '← Agents' }).click();
 		await card.waitFor({ timeout: 5000 });
 		await bigCard(page).getByRole('button', { name: 'Agents 1' }).click();
 		await card.waitFor({ state: 'detached', timeout: 5000 });
@@ -876,8 +888,8 @@ describe('side cards', () => {
 			.getByRole('region', { name: 'report' })
 			.getByText('Three callers')
 			.waitFor({ timeout: 5000 });
-		await transcript.getByRole('button', { name: '← Sub-agents' }).click();
-		await sideCard(page, 'Sub-agents').waitFor({ timeout: 5000 });
+		await transcript.getByRole('button', { name: '← Agents' }).click();
+		await sideCard(page, 'Agents').waitFor({ timeout: 5000 });
 		await context.close();
 	});
 });

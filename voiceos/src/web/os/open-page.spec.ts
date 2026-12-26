@@ -11,7 +11,7 @@ const run = (overrides: Partial<Parameters<typeof openPage>[0]> = {}, isAllowed 
 		name: 'web',
 		url: URL_HERE,
 		workstream: 'store-front/main',
-		pathname: '/chat',
+		page: { hostname: 'localhost', pathname: '/chat' },
 		open: (url) => {
 			opened.push(url);
 
@@ -43,7 +43,21 @@ describe('openPage', () => {
 
 	it.each([
 		['another machine', { workstream: 'vm1:store-front/main' }, 'vm1'],
-		['a phone', { pathname: '/phone/key' }, 'the computer it runs on'],
+		[
+			'a phone',
+			{ page: { hostname: 'localhost', pathname: '/phone/key' } },
+			'the computer it runs on',
+		],
+		[
+			'the page opened over Tailscale',
+			{ page: { hostname: 'mac.tail1234.ts.net', pathname: '/chat' } },
+			'the computer it runs on',
+		],
+		[
+			'the page opened through the proxy',
+			{ page: { hostname: 'crew.192.168.1.9.nip.io', pathname: '/chat' } },
+			'the computer it runs on',
+		],
 	])('a localhost address from %s → said, never opened', (_name, from, where) => {
 		const { result, opened } = run(from);
 
@@ -52,7 +66,10 @@ describe('openPage', () => {
 	});
 
 	it('an address that works from anywhere → opened from a phone too', () =>
-		expect(run({ url: 'https://web.example.test', pathname: '/phone/key' }).opened).toHaveLength(
-			1,
-		));
+		expect(
+			run({
+				url: 'https://web.example.test',
+				page: { hostname: 'mac.tail1234.ts.net', pathname: '/phone/key' },
+			}).opened,
+		).toHaveLength(1));
 });

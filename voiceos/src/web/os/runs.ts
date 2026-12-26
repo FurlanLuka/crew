@@ -1,4 +1,4 @@
-// What ran beside a session, as one list for its Sub-agents card, pure: its sub-agents' transcripts
+// What ran beside a session, as one list for its Agents card, pure: its sub-agents' transcripts
 // and other sessions' asks of it (a read-only copy's steps), sub-agents first, and what still runs ahead
 // of what ended.
 import type { ApiSessionRuns } from '../../api/schema.js';
@@ -17,7 +17,7 @@ export interface Run {
 	answer: string | null;
 }
 
-const isRunningFirst = (a: Run, b: Run): number => Number(b.isRunning) - Number(a.isRunning);
+const byRunningFirst = (a: Run, b: Run): number => Number(b.isRunning) - Number(a.isRunning);
 
 export const listRuns = (runs: ApiSessionRuns | null): Run[] =>
 	[
@@ -45,7 +45,7 @@ export const listRuns = (runs: ApiSessionRuns | null): Run[] =>
 				answer: run.answer,
 			}),
 		),
-	].sort(isRunningFirst);
+	].sort(byRunningFirst);
 
 // The run a side card names: by its own id, or by the Agent call that started it.
 export const findRun = (runs: Run[], id: string): Run | undefined =>

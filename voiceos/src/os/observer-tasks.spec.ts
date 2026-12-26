@@ -469,13 +469,22 @@ describe('Observer: exact words run at once', () => {
 		const { hear, observer, closedNow, tools, sent } = await setup({ pick: () => 'close_tasks' });
 
 		await observer.sayEarly('Close task 4.', 't-early');
-		await observer.say({ text: 'Close task 4', source: 'model_request' });
+		await observer.say({ text: 'Close task 4', source: 'model_request', isAhead: true });
 		expect(closedNow()).toEqual([]);
 		expect(tools()).toEqual(['session']);
 
 		await hear('Close task 4.');
 		expect(closedNow()).toEqual(['4']);
 		expect(sent()).toEqual([]);
+	});
+
+	it("the voice model's wording of typed words → a model decides, and nothing closes by itself", async () => {
+		const { observer, closedNow, offered } = await setup({ pick: () => 'close_tasks' });
+
+		await observer.say({ text: 'close task 4', source: 'model_request', isTyped: true });
+
+		expect(offered.has('close task 4')).toBe(true);
+		expect(closedNow()).toEqual([]);
 	});
 
 	it('the answer to a question → the answer, not a close', async () => {

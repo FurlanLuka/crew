@@ -23,7 +23,7 @@ export const onBlockedPage = (listener: BlockedListener): (() => void) => {
 
 const LOOPBACK = /^(localhost|127(\.\d+){3}|\[::1\]|.+\.localhost)$/;
 
-const isLoopback = (url: string): boolean => LOOPBACK.test(new URL(url).hostname);
+const isLoopback = (hostname: string): boolean => LOOPBACK.test(hostname);
 
 // "noopener" as a feature makes window.open answer null even when the tab opened.
 const openTab = (url: string): boolean => {
@@ -38,8 +38,9 @@ const openTab = (url: string): boolean => {
 
 interface OpenPageParams extends PageLink {
 	workstream: string;
-	// This page's own path: a phone's link has its own.
-	pathname: string;
+	// This page's own address: over Tailscale or the proxy it is open on another computer, and a phone's
+	// link has its own path.
+	page: { hostname: string; pathname: string };
 	open?: (url: string) => boolean;
 }
 
@@ -47,16 +48,18 @@ export const openPage = ({
 	name,
 	url,
 	workstream,
-	pathname,
+	page,
 	open = openTab,
 }: OpenPageParams): MutationResult => {
 	const machine = machineOf(workstream);
+	const address = new URL(url);
+	const isElsewhere = machine !== null || !isLoopback(page.hostname) || isPhonePath(page.pathname);
 
 	// Its address only means that server on the machine it runs on.
-	if (isLoopback(url) && (machine !== null || isPhonePath(pathname))) {
+	if (isLoopback(address.hostname) && isElsewhere) {
 		return {
 			status: 'conflict',
-			speech: `${name} only opens on ${machine ?? 'the computer it runs on'}: its address is ${new URL(url).host}.`,
+			speech: `${name} only opens on ${machine ?? 'the computer it runs on'}: its address is ${address.host}.`,
 		};
 	}
 

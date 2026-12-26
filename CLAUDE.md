@@ -524,10 +524,11 @@ until it restarts.
   adding a task, so words for the session never make one), and such an action never runs on the voice model's own wording; a text param's `question` is asked
   when its value is missing, and the next heard words are the value; `reply: 'yes' | 'no'` lets a bare yes or no reach a card that was just opened by voice.
   **Exact words** (`ActionSpec.exact`, `rules/exact.ts`): a request that is one of them and nothing else runs the action at once with no model asked, only on the
-  person's own final words (early words and Omnio's own request are `SUPERSEDED`); `isOnly` keeps it from Jev. "Go there" after news (`announced-offer.ts`)
+  person's own final words: early words and a call Omnio makes ahead of them wait (`AWAITS_WORDS`, and the relay owes those words a spoken
+  answer), a request it words with none still coming goes to Jev; `isOnly` keeps it from Jev. "Go there" after news (`announced-offer.ts`)
   and `close_now:<ref>` ("close task 4" closes with no question; a running one still asks) use it. A text param's `names: '<param>'` is a short name Haiku writes from
   that param's words (`short-name.ts`; it fails → the words, clipped): a spoken task's title, its words the body. `open_page:<server>`
-  opens a dev server's page in a new tab (`open-page.ts`; blocked → a toast with a link).
+  opens a dev server's page in a new tab (`open-page.ts`; blocked → a toast with a link; a localhost address only when the page itself is on localhost).
   A stopped Claude (`crashOf`, `look.ts`) shows its reason with Restart and a Needs you row; a tool's add and edit are typed only.
   "Stop listening" said alone (`rules/listening.ts`) pauses the session (`view.isPaused`, `setPaused`, set by the
   relay as the words land): what is said is dropped unshown until "listen", a dictation opened by click excepted.

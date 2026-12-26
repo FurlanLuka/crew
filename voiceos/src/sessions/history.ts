@@ -23,7 +23,7 @@ export type TranscriptMessage = RawMessage & {
 };
 
 const HARNESS_TEXT_PATTERN =
-	/^\s*(?:<artifact-content-authored-by-others\/>\s*)?(\[Request interrupted|<command-name>|<command-message>|<local-command-stdout>|<local-command-stderr>|<system-reminder>|<bash-input>|<bash-stdout>|Caveat: The messages below|This session is being continued from a previous conversation)/;
+	/^\s*(?:<artifact-content-authored-by-others\/>\s*)?(\[Request interrupted|<command-name>|<command-message>|<local-command-stdout>|<local-command-stderr>|<system-reminder>|<task-notification>|<bash-input>|<bash-stdout>|Caveat: The messages below|This session is being continued from a previous conversation)/;
 
 const extractPromptText = (message: TranscriptMessage): string | null => {
 	const content = message.message?.content;

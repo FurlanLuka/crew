@@ -76,6 +76,7 @@ interface TurnContext {
 	/** Its place among the utterances; early turns and a model's own requests have none */
 	slot: WordSlot | null;
 	isTyped?: boolean;
+	isAhead?: boolean;
 }
 
 interface SayParams {
@@ -88,6 +89,8 @@ interface SayParams {
 	slot?: WordSlot | undefined;
 	/** A model's request made of typed words, not of heard ones */
 	isTyped?: boolean;
+	/** A model's request made while the words it is about are still being heard */
+	isAhead?: boolean;
 }
 
 interface Attempt {
@@ -150,7 +153,15 @@ export class Observer {
 	}
 
 	/** One request, heard or typed. */
-	say({ text, source, turnId, pauses = [], slot, isTyped }: SayParams): Promise<TurnOutcome> {
+	say({
+		text,
+		source,
+		turnId,
+		pauses = [],
+		slot,
+		isTyped,
+		isAhead,
+	}: SayParams): Promise<TurnOutcome> {
 		return this.start({
 			text,
 			source,
@@ -159,6 +170,7 @@ export class Observer {
 			mode: FINAL,
 			slot: slot ?? (source === 'transcript' ? this.order.reserve() : null),
 			...(isTyped ? { isTyped } : {}),
+			...(isAhead ? { isAhead } : {}),
 		});
 	}
 
@@ -361,6 +373,7 @@ export class Observer {
 			isLatest,
 			basis: mode.kind === 'early' ? 'early' : 'request',
 			...(turn.isTyped ? { isTyped: true } : {}),
+			...(turn.isAhead ? { isAhead: true } : {}),
 		});
 
 		if (decided.kind === 'outcome') {

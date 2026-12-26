@@ -44,7 +44,14 @@ import { needsAction } from './list-tools.js';
 import { closeNowActions, closeTasksAction, newTaskAction } from './task-tools.js';
 import { closedTasksAction, taskDetailsAction } from './task-views.js';
 import { loadOverview } from './overview.js';
-import { devServers, openPageActions, runsView, toolsView, workstreamTasks } from './side-tools.js';
+import {
+	devServers,
+	openPageActions,
+	openTasksOf,
+	runsView,
+	toolsView,
+	workstreamTasks,
+} from './side-tools.js';
 
 export interface SessionPaneData {
 	session: ApiSession;
@@ -89,7 +96,7 @@ export const toSessionPaneData = (session: ApiSession, overview: Overview): Sess
 		sub: `${describeSessionSub(session, overview.machines)}${task ? ` · ${stateOfTask(task)}` : ''}`,
 		tone: task && look.tone !== 'needs' ? toneOfTask(task) : look.tone,
 		isOffline: offline,
-		openTasks: overview.tasks.filter((each) => each.workstream === baseRef(ref) && !each.isClosed),
+		openTasks: openTasksOf(overview.tasks, baseRef(ref)),
 		crash: offline ? null : crashOf(session),
 	};
 };
@@ -308,6 +315,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		task !== null &&
 			canStartTask(task) &&
 			action('start_task', `${startLabelOf(task)} this task`, startTaskOf(task), {
+				group: 'start_task',
 				hint: ONLY_ASKED('start it'),
 			}),
 		task !== null &&
@@ -316,7 +324,11 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				'hand_task',
 				'Hand this task over to the main session',
 				taskVerb.with({ ref, title: label, verb: 'hand' }),
-				{ confirm: `Hand ${label} over to the main session?`, hint: ONLY_ASKED('hand it over') },
+				{
+					group: 'hand_task',
+					confirm: `Hand ${label} over to the main session?`,
+					hint: ONLY_ASKED('hand it over'),
+				},
 			),
 		isOpenTask &&
 			action(

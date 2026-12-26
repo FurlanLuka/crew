@@ -9,11 +9,14 @@ const MAX_NAME_CHARS = 80;
 
 const QUOTES_AROUND = /^["'“”‘’]+|["'“”‘’]+$/g;
 
+/** A name is no sentence; the dots of "and so on..." stay. */
+export const withoutFullStop = (text: string): string => text.replace(/(?<!\.)\.$/, '');
+
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
 /** The words themselves as a name: cut between two words, never mid-word. */
 export const clipToName = (words: string): string => {
-	const line = oneLine(words).replace(/(?<!\.)\.$/, '');
+	const line = withoutFullStop(oneLine(words));
 
 	if (line.length <= MAX_NAME_CHARS) {
 		return line;
@@ -46,9 +49,9 @@ export const shortNameOf = async ({
 	}
 
 	try {
-		const written = oneLine(await haiku.name({ words, label }))
-			.replace(QUOTES_AROUND, '')
-			.replace(/(?<!\.)\.$/, '');
+		const written = withoutFullStop(
+			oneLine(await haiku.name({ words, label })).replace(QUOTES_AROUND, ''),
+		);
 		const isName = written !== '' && written.length <= MAX_NAME_CHARS;
 
 		log.info('named', { turnId, isName, length: written.length });
