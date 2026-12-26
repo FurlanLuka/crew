@@ -3,7 +3,7 @@ import { EMPTY_WORKSPACE } from '../rules/state.js';
 import { type HistoryEntry, planUndo } from '../rules/history.js';
 import { backOf, centreOf, closePane, findPane, focusGroup } from '../rules/workspace-rules.js';
 import type { SessionCore } from './core.js';
-import { done, type Outcome, refused, SPOKEN, withPrefix } from './outcome.js';
+import { done, type Outcome, refused, shown, SPOKEN, withPrefix } from './outcome.js';
 import { refreshCentre, rerunAll } from './refresh.js';
 import { droppedPrefixOf, midSentence, undoVerdictOf } from './session-rules.js';
 
@@ -60,8 +60,11 @@ export const focus = (core: SessionCore, groupId: string, turnId: string | null)
 
 	core.push(turnId);
 	const title = centreOf(core.workspace)[0]?.result.spokenTitle ?? 'it';
+	const prefix = droppedPrefixOf(dropped);
+	const outcome = withPrefix(prefix, done(SPOKEN.backTo(title)));
 
-	return withPrefix(droppedPrefixOf(dropped), done(SPOKEN.backTo(title)));
+	// A question it left unanswered is said to be off: no screen shows that
+	return prefix ? outcome : shown(outcome);
 };
 
 /** "Go back": to the previous group, or from a side pane to its main pane. */
@@ -74,9 +77,14 @@ export const back = (core: SessionCore, turnId: string | null): Outcome => {
 		return refused('NOTHING_TO_GO_BACK', SPOKEN.nothingBehind(here));
 	}
 
-	return plan.kind === 'focus'
-		? focus(core, plan.groupId, turnId)
-		: close(core, plan.paneId, turnId);
+	if (plan.kind === 'focus') {
+		return focus(core, plan.groupId, turnId);
+	}
+
+	const isAsking = core.workspace.pending !== null;
+	const outcome = close(core, plan.paneId, turnId);
+
+	return isAsking ? outcome : shown(outcome);
 };
 
 /** Clears the workspace; it is one step in history, so "undo" brings everything back. */

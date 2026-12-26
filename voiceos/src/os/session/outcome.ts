@@ -31,7 +31,8 @@ export type OutcomeCode = z.infer<typeof outcomeCodeSchema>;
 
 /** What a turn or a click did, as Omnio and the page's caption need it: explicit, never vague. */
 export type Outcome =
-	| { status: 'done'; speech: string }
+	/** `isShown`: the screen says it all, so nothing is said aloud; `speech` is for the caption of a typed one */
+	| { status: 'done'; speech: string; isShown?: true }
 	/** Nothing has happened yet: `ask` is the question the person must say yes to */
 	| { status: 'needs_confirmation'; ask: string; speech: string }
 	/** Jev couldn't tell what was meant: `ask` is the one question that settles it */
@@ -48,6 +49,13 @@ export type Outcome =
 	| { status: 'delivered'; speech: '' };
 
 export const done = (speech: string): Outcome => ({ status: 'done', speech });
+
+/** Done, and seen to be: asked aloud, it is answered by the screen alone. */
+export const shown = (outcome: Outcome): Outcome =>
+	outcome.status === 'done' ? { ...outcome, isShown: true } : outcome;
+
+export const isShown = (outcome: Outcome): boolean =>
+	outcome.status === 'done' && outcome.isShown === true;
 
 export type Refused = Extract<Outcome, { status: 'refused' }>;
 
@@ -85,6 +93,9 @@ export const isTaken = (outcome: Outcome): boolean =>
 /** Nothing is said for it: words taken as text, or a turn a newer one took over */
 export const isUnspoken = (outcome: Outcome): boolean =>
 	outcome.status === 'superseded' || isTaken(outcome);
+
+/** No reply is spoken: nothing to say, or the screen says it */
+export const isSilent = (outcome: Outcome): boolean => isUnspoken(outcome) || isShown(outcome);
 
 export const isDone = (outcome: Outcome): boolean => outcome.status === 'done';
 
@@ -128,7 +139,9 @@ export interface OmnioResult {
 export const toOmnioResult = (outcome: Outcome): OmnioResult => {
 	switch (outcome.status) {
 		case 'done':
-			return { done: true, speech: outcome.speech };
+			return outcome.isShown
+				? { done: true, speech: '', reason: 'SHOWN' }
+				: { done: true, speech: outcome.speech };
 		case 'needs_confirmation':
 			return { done: false, speech: outcome.speech, ask: outcome.ask, needs_confirmation: true };
 		case 'ask':

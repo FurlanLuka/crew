@@ -1,7 +1,7 @@
 import { createLogger } from '../../log.js';
 import type { Clock } from '../clock.js';
 import type { Observer, TurnOutcome } from '../observer.js';
-import { isUnspoken, type Outcome } from '../session/outcome.js';
+import { isSilent, type Outcome } from '../session/outcome.js';
 import type { WorkspaceSession } from '../session/session.js';
 import { earlyBlockerOf, endsLikeASentence, isSameRequest, SETTLE_MS } from './early-turn.js';
 import type { EarlyResult, RelayEffect, RelayEvent, RelayState } from './relay-step.js';
@@ -103,7 +103,7 @@ export class EarlyTurns {
 		if (this.followUp === turnId) {
 			this.followUp = null;
 
-			if (!isUnspoken(outcome)) {
+			if (!isSilent(outcome)) {
 				this.host.tellDone(text, outcome);
 				this.host.apply({ type: 'turn_told', turnId, request: text });
 			}

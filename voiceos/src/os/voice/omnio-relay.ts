@@ -5,7 +5,7 @@ import { CONTINUES_MS } from '../message-hold.js';
 import type { Observer, TurnOutcome } from '../observer.js';
 import { VOICE_OS_ASSISTANT } from '../providers/assistant.js';
 import { listeningCommandOf } from '../rules/listening.js';
-import { CAPTURED, isUnspoken, type Outcome, refused, SPOKEN } from '../session/outcome.js';
+import { CAPTURED, isShown, isSilent, type Outcome, refused, SPOKEN } from '../session/outcome.js';
 import type { MessagePane, WorkspaceSession } from '../session/session.js';
 import type { WordSlot } from '../word-order.js';
 import { isSameRequest } from './early-turn.js';
@@ -110,7 +110,7 @@ export class OmnioRelay {
 	private isUtteranceNew = true;
 	/** The turn of the last words heard: only its delivery may quieten what Omnio says next */
 	private heardTurn = '';
-	/** Quiet because the last words went to a pane, until something else is said */
+	/** Quiet because the last words went to a pane, or the screen answered them, until something else is said */
 	private isQuietAfterDelivery = false;
 	private readonly claimed = new Map<string, ClaimedWords>();
 	/** Turns whose tool call was answered with nothing before they ran: what comes of them has to be told */
@@ -858,19 +858,19 @@ export class OmnioRelay {
 
 			// Answered aloud: a command that ended the dictation, and one that ran beside it. Words taken as
 			// text are not
-			if (!isUnspoken(outcome)) {
+			if (!isSilent(outcome)) {
 				this.setMuted(false);
 			}
 
 			// Newer words may already have their answer coming: that one is to be heard
-			if (outcome.status === 'delivered' && turnId === this.heardTurn) {
+			if ((outcome.status === 'delivered' || isShown(outcome)) && turnId === this.heardTurn) {
 				this.setMuted(true);
 				this.isQuietAfterDelivery = true;
 				this.note({ type: 'delivered' });
 			}
 		}
 
-		if (this.owed.delete(turnId) && !isUnspoken(outcome)) {
+		if (this.owed.delete(turnId) && !isSilent(outcome)) {
 			this.tellDone(text, outcome);
 			this.apply({ type: 'turn_told', turnId, request: text });
 		}
@@ -954,7 +954,7 @@ export class OmnioRelay {
 			// Nothing is said back to a piece of dictation. A captured answer from the cache after the dictation
 			// ended (a command ended it) mutes nothing
 			this.setMuted(this.session.isDictating);
-		} else if (outcome.status !== 'delivered') {
+		} else if (outcome.status !== 'delivered' && !isShown(outcome)) {
 			if (outcome.status !== 'superseded') {
 				this.setMuted(false);
 			}

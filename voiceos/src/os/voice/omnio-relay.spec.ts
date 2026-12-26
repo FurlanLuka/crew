@@ -1523,7 +1523,9 @@ describe('OmnioRelay: words for the session on screen', () => {
 								? 'root.overview'
 								: request === 'open it'
 									? 'root.session'
-									: 'unsupported',
+									: request.includes('go back')
+										? 'builtin.back'
+										: 'unsupported',
 						),
 					};
 				},
@@ -1743,6 +1745,27 @@ describe('OmnioRelay: words for the session on screen', () => {
 			reason: 'DELIVERED',
 		});
 		expect(audio()).toBe(0);
+	});
+
+	it('"can I go back?" → it goes back, and whatever Omnio makes of it is not heard; the next answer is', async () => {
+		const { omnio, said, session, audio, play } = await talking();
+
+		await said('Give me the overview.');
+		omnio.toolCall('c1', 'Give me the overview.');
+		await tick();
+		await said('Can I go back?');
+		play(7);
+		omnio.toolCall('c2', 'go back');
+		await tick();
+		play(8);
+
+		expect(session.state.groups[0]?.panes[0]?.result.title).toBe('store-front');
+		expect(resultOf({ omnio }, 'c2')).toMatchObject({ done: true, speech: '', reason: 'SHOWN' });
+		expect(audio()).toBe(0);
+
+		await said('Give me the overview.');
+		play(9);
+		expect(audio()).toBe(1);
 	});
 
 	it.each([

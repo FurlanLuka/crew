@@ -64,7 +64,7 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "go there", "open it directly", "take me there" | Within a minute of news from another session, opens that session. Later, the words go to the session on screen. |
 | "open store-front", "open signals", "open the checkout task" | Opens that session or task in the big card. A workstream's name alone never finds its tasks; "open the first one" picks from a list on screen. |
 | "close this" | Closes the card in play. |
-| "go back" | Brings back the newest entry on the rail. |
+| "go back", "can I go back?" | Brings back the newest entry on the rail. Nothing is said aloud: you see it. |
 | "allow" | Allows the permission it asks for, this once. |
 | "deny", or "deny, use the staging database instead" | Denies it; anything after "deny" is your reason, sent word for word. "deny" alone denies with no reason. |
 | "approve the plan" | Approves the plan; "reject the plan, keep the old schema" sends it back with your words. |
