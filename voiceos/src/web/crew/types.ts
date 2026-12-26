@@ -57,17 +57,6 @@ export interface CrewWire {
 	ok: boolean;
 }
 
-// crew ls workspaces --json.
-export interface CrewWorkspace {
-	name: string;
-	project_count: number;
-	projects?: { name: string; mode: string }[];
-	worktrees: string[];
-	dev_running: boolean;
-	wires?: CrewWire[];
-	flat?: boolean;
-}
-
 // crew show <ref> --json: one row per member of that worktree.
 export interface CrewMember {
 	name: string;

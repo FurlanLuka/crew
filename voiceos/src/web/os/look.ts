@@ -43,15 +43,15 @@ export interface SessionLook {
 	state: string;
 }
 
+// Its Claude should be running: an active session, a task's, and Crew. Any other is stopped on purpose.
+export const isMeantToRun = (session: Pick<ApiSessionSummary, 'kind' | 'isActive'>): boolean =>
+	session.isActive || session.kind === 'task' || session.kind === 'setup';
+
 // Why its Claude stopped by itself, while it should be running; null when it did not. An inactive session
 // is stopped on purpose.
 export const crashOf = (
 	session: Pick<ApiSessionSummary, 'kind' | 'isActive' | 'status' | 'error'>,
-): string | null =>
-	session.status === 'stopped' &&
-	(session.isActive || session.kind === 'task' || session.kind === 'setup')
-		? session.error
-		: null;
+): string | null => (session.status === 'stopped' && isMeantToRun(session) ? session.error : null);
 
 interface LookParams {
 	session: ApiSessionSummary;
@@ -89,7 +89,7 @@ export const lookOfSession = ({ session, denials, asks, isOffline }: LookParams)
 		return { tone: 'running', state: session.status === 'starting' ? 'Starting' : 'Working' };
 	}
 
-	if (session.kind !== 'task' && session.kind !== 'setup' && !session.isActive) {
+	if (!isMeantToRun(session)) {
 		return { tone: 'off', state: 'Inactive' };
 	}
 

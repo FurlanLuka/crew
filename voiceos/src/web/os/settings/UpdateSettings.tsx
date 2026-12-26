@@ -4,6 +4,7 @@ import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
 import { isOk, useCrew, useCrewAction } from '../../crew/api.js';
 import { ResultLine } from '../../crew/common.js';
 import { describeUpdate, type UpdateCheck } from '../../crew/settings.js';
+import { useOsActions } from '../os-context.js';
 
 const Installed = ({ version }: { version: string }) => {
 	const restart = useCrewAction(LOCAL_MACHINE);
@@ -38,10 +39,12 @@ export const UpdateSettings = () => {
 	const check = useCrew<UpdateCheck>(LOCAL_MACHINE, { type: 'update_check' });
 	const action = useCrewAction(LOCAL_MACHINE);
 	const [installed, setInstalled] = useState<string | null>(null);
-	const update = check.data ? describeUpdate(check.data) : null;
+	const { serverVersion } = useOsActions();
+	const update = check.data ? describeUpdate(check.data, serverVersion) : null;
+	const waiting = installed ?? (update?.kind === 'restart' ? update.installed : null);
 
-	if (installed) {
-		return <Installed version={installed} />;
+	if (waiting) {
+		return <Installed version={waiting} />;
 	}
 
 	if (update?.kind === 'available') {
@@ -71,7 +74,11 @@ export const UpdateSettings = () => {
 	return (
 		<div className="os-item">
 			<p role="status">
-				{check.isLoading ? 'Checking for a new release…' : (update?.text ?? 'Could not check.')}
+				{check.isLoading
+					? 'Checking for a new release…'
+					: update?.kind === 'line'
+						? update.text
+						: 'Could not check.'}
 			</p>
 			<ResultLine reply={check.reply && !isOk(check.reply) ? check.reply : null} />
 			<div className="os-btns">

@@ -73,10 +73,16 @@ export const readCrewCall = (command: string): CrewCall | null => {
 		: { machine: null, args };
 };
 
+// Said what it would do, did nothing.
+const PREVIEW_FLAGS = ['--dry-run', '--plan'];
+
 // What a successful crew command recorded, in words; null for a read.
 export const describeRecorded = (command: string): string | null => {
 	const call = readCrewCall(command.replace(/^run\s+/, '').trim());
-	const line = call ? describeArgs(call.args) : null;
+	const line =
+		call && !PREVIEW_FLAGS.some((flag) => call.args.includes(flag))
+			? describeArgs(call.args)
+			: null;
 
 	return line && call?.machine ? `${line}, on ${call.machine}` : line;
 };

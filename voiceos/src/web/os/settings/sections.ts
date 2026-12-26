@@ -22,7 +22,7 @@ export const SECTION_IDS = [
 
 export type SectionId = (typeof SECTION_IDS)[number];
 
-export const SECTION_HEADS = ['Workspace', 'Chat', 'crew'] as const;
+export const SECTION_HEADS = ['Workspace', 'Chat', 'System'] as const;
 
 export interface SettingsSection {
 	id: SectionId;
@@ -65,42 +65,42 @@ export const SECTIONS: SettingsSection[] = [
 	},
 	{
 		id: 'discord',
-		head: 'crew',
+		head: 'System',
 		title: 'Discord',
 		sub: 'Sessions post messages and files there when you ask',
 		hint: 'where messages and images go: “discord settings”',
 	},
 	{
 		id: 'updates',
-		head: 'crew',
+		head: 'System',
 		title: 'Updates',
 		sub: 'New releases of crew',
 		hint: 'crew’s version and its next release: “is there an update”',
 	},
 	{
 		id: 'backups',
-		head: 'crew',
+		head: 'System',
 		title: 'Backups',
 		sub: "crew's records, never your checkouts",
 		hint: 'backups of crew and going back to one: “show the backups”',
 	},
 	{
 		id: 'network',
-		head: 'crew',
+		head: 'System',
 		title: 'Addresses and proxy',
 		sub: 'How other devices reach your dev servers',
 		hint: 'the server address, the domain, the ports and the dev proxy',
 	},
 	{
 		id: 'disk',
-		head: 'crew',
+		head: 'System',
 		title: 'Disk',
 		sub: 'What crew can clear',
 		hint: 'the trash and what crew left behind: “empty the trash”',
 	},
 	{
 		id: 'uninstall',
-		head: 'crew',
+		head: 'System',
 		title: 'Uninstall crew',
 		sub: 'Stops everything crew runs',
 		hint: 'only when asked to uninstall crew',

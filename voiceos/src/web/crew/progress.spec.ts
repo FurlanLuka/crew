@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { readGolden } from '../../../test/support/fake-crew.js';
-import { isRunning, listFailedProjects, listProgressLines } from './progress.js';
+import { isRunning, listProgressLines } from './progress.js';
 import type { CrewSetupStatus } from './types.js';
 
 const status = (name: string): CrewSetupStatus => readGolden<CrewSetupStatus>(`${name}.json`);
@@ -21,10 +21,9 @@ describe('a setup runner as the page draws it (crew setup status goldens)', () =
 			'ok smoke web · store-front · 2.8 s',
 		]);
 		expect(isRunning(doc)).toBe(false);
-		expect(listFailedProjects(doc)).toEqual([]);
 	});
 
-	it("failed → the failed step says crew's first line; that project is the failed one", () => {
+	it("failed → the failed step says crew's first line", () => {
 		const doc = status('setup-status-failed');
 
 		expect(lineText(doc).slice(3)).toEqual([
@@ -32,7 +31,6 @@ describe('a setup runner as the page draws it (crew setup status goldens)', () =
 			'ask pnpm install · store-api · ERR_PNPM_NO_MATCHING_VERSION · 8.1 s',
 		]);
 		expect(isRunning(doc)).toBe(false);
-		expect(listFailedProjects(doc).map((project) => project.project)).toEqual(['store-api']);
 	});
 
 	it('starting → the running step is working, a project with no step yet is starting', () => {

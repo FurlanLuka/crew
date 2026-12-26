@@ -4,7 +4,7 @@
 const TOKEN = /\{\{\s*([^}]+?)\s*\}\}/g;
 
 // One token as words: {{checkout-api}} → "checkout-api's URL", {{store-front/api.port}} →
-// "store-front api's port", {{worktree}} → "the worktree's name".
+// "store-front api's port", {{worktree}} → "the workstream's name".
 const describeToken = (token: string): string => {
 	if (token === 'worktree') {
 		return "the workstream's name";

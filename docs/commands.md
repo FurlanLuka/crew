@@ -1824,7 +1824,7 @@ crew server machines rename <id> <name>
 
 #### `crew server machines run`
 
-Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means SSH did not reach the machine, so nothing ran.
+Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means the SSH connection failed; one lost midway may have left the command done, so check before repeating it.
 
 ```
 crew server machines run <id> -- <crew command>

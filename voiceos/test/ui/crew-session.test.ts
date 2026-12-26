@@ -9,6 +9,7 @@ import { API, FRONT } from './os-seed.js';
 import {
 	bigCard,
 	h,
+	listOverflow,
 	open,
 	openQuiet,
 	registerHarness,
@@ -125,14 +126,12 @@ describe('the first run', () => {
 	it('at phone width every step fits', async () => {
 		h.server.claude.status = { isInstalled: false, isSignedIn: null };
 		const { context, page } = await openFirst(PHONE);
-		const isFitting = () =>
-			page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 		await page.getByRole('heading', { name: 'Install Claude Code first' }).waitFor();
-		expect(await isFitting()).toBe(true);
+		expect(await listOverflow(page)).toEqual([]);
 		await page.getByRole('button', { name: 'Continue anyway' }).click();
 		await page.getByRole('heading', { name: 'Add your voice keys' }).waitFor();
-		expect(await isFitting()).toBe(true);
+		expect(await listOverflow(page)).toEqual([]);
 		await context.close();
 	});
 });
@@ -245,11 +244,62 @@ describe('the Crew session', () => {
 		await context.close();
 	});
 
+	it('the first run passed without Claude Code → Crew says what to install, then what it is for', async () => {
+		h.server.claude.status = { isInstalled: false, isSignedIn: null };
+		const { context, page } = await openQuiet('/');
+		const hello = bigCard(page).locator('.os-crew-hello');
+
+		await hello.getByText('Install Claude Code first').waitFor();
+		expect(await hello.locator('code').first().innerText()).toContain('claude.ai/install.sh');
+		h.server.claude.status = { isInstalled: true, isSignedIn: true };
+		await hello.getByText('I set up your repos').waitFor();
+		await context.close();
+	});
+
+	it('something destructive waits on its card: Deny, then Allow, each its own answer', async () => {
+		const ask = (id: string) =>
+			h.server.store.dispatch({
+				type: 'ask_opened',
+				ask: {
+					id,
+					ref: SETUP_REF,
+					at: 1,
+					kind: 'permission',
+					toolName: 'Bash',
+					summary: 'run crew rm store-front',
+					input: { command: 'crew rm store-front' },
+					suggestions: [],
+				},
+			});
+		const isOpen = (id: string) => h.server.store.state.asks.some((each) => each.id === id);
+
+		ask('guard-1');
+		const { context, page } = await openQuiet('/');
+
+		const sheet = page.getByRole('region', { name: 'permission' });
+
+		await sheet.getByText('crew rm store-front').first().waitFor();
+		await sheet.getByRole('button', { name: 'Deny', exact: true }).click();
+		await waitUntil(() => !isOpen('guard-1'));
+		ask('guard-2');
+		await sheet
+			.getByRole('button', { name: /^Allow/ })
+			.first()
+			.click();
+		await waitUntil(() => !isOpen('guard-2'));
+		await context.close();
+	});
+
 	it('its Claude stopped → its reason and Restart; the pages of what crew holds work without it', async () => {
 		h.server.store.dispatch({ type: 'worker_exited', ref: SETUP_REF, error: 'spawn ENOENT' });
 		const { context, page } = await openQuiet('/chat/workstreams');
 
-		await bigCard(page).locator(`[data-ref="${FRONT}"]`).waitFor();
+		await bigCard(page)
+			.locator(`[data-ref="${FRONT}"]`)
+			.getByRole('button', { name: 'Open' })
+			.click();
+		await sideCard(page, FRONT).getByRole('button', { name: 'Restart' }).click();
+		await waitUntil(() => commandsOf('dev_restart').length === 1);
 		await page.getByRole('button', { name: 'crew Chat' }).click();
 		await waitForTitle(page, 'Crew');
 		await bigCard(page).getByText('spawn ENOENT').first().waitFor();

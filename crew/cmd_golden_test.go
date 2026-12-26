@@ -20,7 +20,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
 )
 
-// crew's page reads every one of these documents; voiceos/testdata is
+// crew's server and its page read these documents; voiceos/testdata is
 // where both sides meet (the fake crew in voiceos/test/support builds its
 // answers from them). Each is built by the function the command prints, so
 // a renamed field fails here first. -update-golden rewrites them.
@@ -248,7 +248,7 @@ func TestGoldenEnv(t *testing.T) {
 	}))
 }
 
-// What crew export writes, as the import page reads it: workspaces by their members' names.
+// What crew export writes: workspaces by their members' names.
 func TestGoldenExportBundle(t *testing.T) {
 	checkGolden(t, "export-bundle.json", transfer.Bundle{Version: transfer.Version,
 		Projects: []transfer.Exported{

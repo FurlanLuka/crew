@@ -183,6 +183,7 @@ const OsShell = ({ initial }: OsShellProps) => {
 			canDictate: read !== null && canDictate(missingKeys),
 			refreshKeys,
 			isPhoneKey: read?.isPhone ?? false,
+			serverVersion: read?.version ?? null,
 			isOutdated,
 		};
 	}, [act, toast, isSmall, read, isOutdated, refreshKeys]);

@@ -1,10 +1,11 @@
 // One repo beside the big card: what crew recorded about it, and its check, followed here. Working out
 // how it installs and runs, and changing that, is asked of Crew.
-import { useMemo } from 'react';
-import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
+import { useMemo, useState } from 'react';
+import { machineOf, readMachine, toLocalRef } from '../../../shared/machine-ref.js';
 import { isOk, useCrew } from '../../crew/api.js';
 import { FailBlock, formatAgo, ResultLine } from '../../crew/common.js';
 import { describeIssue, describeStages, readCheck } from '../../crew/derive.js';
+import { LogPane } from '../../crew/LogPane.js';
 import { listProgressLines, ProgressBox } from '../../crew/progress.js';
 import { isRepoSetUp, listRepoFacts } from '../../crew/repo-facts.js';
 import type { CrewProject, CrewWorkstream, CrewWorktree } from '../../crew/types.js';
@@ -17,9 +18,10 @@ import type { RepoPaneData } from '../tools/crew-tools.js';
 import { useLiveReport } from '../use-live-report.js';
 import type { ToolViewProps } from '../workspace/define-tool.js';
 import { AskCrewRows } from './AskCrewRows.js';
-import { describeRepoFix, describeWhere, useAskCrew } from './ask-crew.js';
+import { describeRepoFix, describeRepoSetUp, describeWhere, useAskCrew } from './ask-crew.js';
 
 interface CheckSectionProps {
+	machine: string;
 	project: CrewProject;
 	kept: CrewWorktree[];
 	check: RepoCheck;
@@ -27,7 +29,8 @@ interface CheckSectionProps {
 	onFix: (headline: string) => void;
 }
 
-const CheckSection = ({ project, kept, check, onSetUp, onFix }: CheckSectionProps) => {
+const CheckSection = ({ machine, project, kept, check, onSetUp, onFix }: CheckSectionProps) => {
+	const [isLogOpen, setIsLogOpen] = useState(false);
 	const view = readCheck(check.last, project.name, kept);
 	const isFailed = !check.isBusy && view.state === 'failed';
 	const isNew = !isRepoSetUp(project) && view.state === 'none' && !check.isBusy;
@@ -58,7 +61,20 @@ const CheckSection = ({ project, kept, check, onSetUp, onFix }: CheckSectionProp
 					<button type="button" className="btn sm" onClick={() => onFix(headline)}>
 						Ask Crew to fix it
 					</button>
+					{!isLogOpen && (
+						<button type="button" className="btn sm ghost" onClick={() => setIsLogOpen(true)}>
+							Full log
+						</button>
+					)}
 				</FailBlock>
+			)}
+			{isFailed && isLogOpen && (
+				<LogPane
+					machine={machine}
+					command={{ type: 'setup_logs', ref: `check/${project.name}`, project: project.name }}
+					title={`${project.name}'s check`}
+					onClose={() => setIsLogOpen(false)}
+				/>
 			)}
 			{check.refusal && <p className="result-line bad">! {check.refusal}</p>}
 			<div className="os-btns">
@@ -89,7 +105,7 @@ export const RepoCard = ({
 	const { send } = useAskCrew();
 	const machine = readMachine(repo);
 	const name = toLocalRef(repo);
-	const title = machineTitle(machines, name === repo ? null : machine);
+	const title = machineTitle(machines, machineOf(repo));
 	const where = describeWhere(machine, title);
 	const pool = useCrew<CrewProject[]>(machine, { type: 'ls_projects' }, { pollMs: 5_000 });
 	const workstreams = useCrew<CrewWorkstream[]>(machine, { type: 'ls_workstreams' });
@@ -124,13 +140,12 @@ export const RepoCard = ({
 						</dl>
 					</div>
 					<CheckSection
+						machine={machine}
 						project={project}
 						kept={worktrees.data ?? []}
 						check={check}
 						onSetUp={() =>
-							void send(
-								`Set up ${name}${where}: work out how it installs and its dev servers, record them, and check it.`,
-							)
+							void send(describeRepoSetUp({ ref: name, machine, machineTitle: title }))
 						}
 						onFix={(headline) =>
 							void send(describeRepoFix({ ref: name, machine, machineTitle: title, headline }))

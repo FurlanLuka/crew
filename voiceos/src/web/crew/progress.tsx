@@ -1,6 +1,5 @@
 // A setup runner's steps as the page draws them: one line per step of each project, from crew's own
 // result files (crew setup status), never from what anyone said.
-import type { ReactNode } from 'react';
 import type { CrewProjectStatus, CrewSetupStatus, CrewStep } from './types.js';
 
 export type LineState = 'ok' | 'ask' | 'wait' | 'skip';
@@ -73,29 +72,21 @@ export const isRunning = (status: CrewSetupStatus | null): boolean =>
 	status.running ||
 	status.projects.some((project) => project.state === 'starting' || project.state === 'running');
 
-export const listFailedProjects = (status: CrewSetupStatus | null): CrewProjectStatus[] =>
-	(status?.projects ?? []).filter(
-		(project) => project.state === 'failed' || project.state === 'interrupted',
-	);
-
 const DOTS: Record<LineState, string> = { ok: 'ok', ask: 'ask', wait: 'run', skip: 'ring' };
 
 interface ProgressBoxProps {
 	lines: ProgressLine[];
 	// Said in the box while crew has no step to show yet.
-	empty: string | null;
-	// What failed, then the command line, inside the same box under the steps.
-	children?: ReactNode;
+	empty: string;
 }
 
-// One box: a one-line row per step (its dot, the step, the project, the time), then what failed and
-// the command the page follows.
-export const ProgressBox = ({ lines, empty, children }: ProgressBoxProps) => (
+// One box: a one-line row per step (its dot, the step, the project, the time).
+export const ProgressBox = ({ lines, empty }: ProgressBoxProps) => (
 	<div className="box progress-box">
 		{lines.map((line) => (
 			<div
 				key={line.key}
-				className="box-row one-line pg"
+				className="box-row one-line"
 				data-state={line.state}
 				title={[line.what, line.detail, line.took].filter(Boolean).join(' · ')}
 			>
@@ -107,7 +98,7 @@ export const ProgressBox = ({ lines, empty, children }: ProgressBoxProps) => (
 				<span className="m took">{line.took}</span>
 			</div>
 		))}
-		{lines.length === 0 && empty && (
+		{lines.length === 0 && (
 			<div className="box-row one-line">
 				<span className="dot ring" />
 				<span className="sub">
@@ -115,6 +106,5 @@ export const ProgressBox = ({ lines, empty, children }: ProgressBoxProps) => (
 				</span>
 			</div>
 		)}
-		{children}
 	</div>
 );

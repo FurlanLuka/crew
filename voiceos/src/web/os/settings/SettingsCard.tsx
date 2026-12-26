@@ -36,7 +36,8 @@ export const SettingsCard = () => {
 	const phoneCount = usePhoneCount();
 	const usage = describeUsage(useResource({ kind: 'status' })?.data?.usage);
 
-	const looks: Record<SectionId, RowLook> = {
+	// The rows with a state of their own; any other says what it is for.
+	const looks: Partial<Record<SectionId, RowLook>> = {
 		phone: describePhones(phoneCount),
 		voice: describeVoice(missingKeys),
 		say: { sub: 'Examples' },
@@ -49,11 +50,6 @@ export const SettingsCard = () => {
 						state: 'On',
 					}
 				: { sub: 'Messages and images from your sessions' },
-		updates: { sub: 'New releases of crew' },
-		backups: { sub: "crew's records, never your checkouts" },
-		network: { sub: 'How other devices reach your dev servers' },
-		disk: { sub: 'What crew can clear' },
-		uninstall: { sub: 'Stops everything crew runs' },
 	};
 
 	return (
@@ -90,7 +86,7 @@ export const SettingsCard = () => {
 									key={section.id}
 									id={section.id}
 									title={section.title}
-									{...looks[section.id]}
+									{...(looks[section.id] ?? { sub: section.sub })}
 									isOn={side === TOOL.settingsSection && sideArgs.section === section.id}
 									onPress={open}
 									button={{ label: 'Open', press: open }}

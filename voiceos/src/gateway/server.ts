@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Server, ServerWebSocket } from 'bun';
 import type { Store } from '../state/store.js';
 import { createLogger } from '../log.js';
@@ -26,9 +27,10 @@ import type { MediaFile } from '../sessions/media.js';
 
 const log = createLogger('gateway');
 
-// The one socket (/ws/os/<session>): a Chat tab's session, its words and its audio.
+// The socket (/ws/os/<session>): a Chat tab's session, its words and its audio. null: an earlier
+// release's page on /ws, which is told to reload and nothing else.
 export interface ClientData {
-	sessionId: string;
+	sessionId: string | null;
 }
 
 const PHONE_SWEEP_MS = 2000;
@@ -292,6 +294,10 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 					},
 				});
 			},
+			// A page of an earlier release left open: it reloads itself once a server with another id
+			// answers here, where a refused socket would leave it reconnecting for good.
+			'/ws': (request: Request, bunServer: Server<ClientData>) =>
+				openSocket({ request, bunServer, dataFor: () => ({ sessionId: null }) }),
 			'/ws/os/:id': (request: Request, bunServer: Server<ClientData>) =>
 				openSocket({
 					request,
@@ -306,17 +312,34 @@ export const startGateway = (options: GatewayOptions): Gateway => {
 		fetch: () => createTextResponse(404, 'not found'),
 		websocket: {
 			open(socket: ServerWebSocket<ClientData>) {
-				options.os?.socket.open(socket.data.sessionId, socket);
+				const { sessionId } = socket.data;
+
+				if (sessionId === null) {
+					socket.send(JSON.stringify({ type: 'snapshot', serverId: randomUUID(), state: null }));
+					socket.close();
+
+					return;
+				}
+
+				options.os?.socket.open(sessionId, socket);
 			},
 			message(socket, raw) {
+				const { sessionId } = socket.data;
+
+				if (sessionId === null) {
+					return;
+				}
+
 				void options.os?.socket.message(
-					socket.data.sessionId,
+					sessionId,
 					socket,
 					typeof raw === 'string' ? raw : new Uint8Array(raw),
 				);
 			},
 			close(socket) {
-				options.os?.socket.close(socket.data.sessionId, socket);
+				if (socket.data.sessionId !== null) {
+					options.os?.socket.close(socket.data.sessionId, socket);
+				}
 			},
 		},
 	});

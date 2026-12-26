@@ -20,13 +20,16 @@ interface FixRequestParams {
 	headline: string;
 }
 
+// A headline inside a sentence that goes on.
+const withoutEnd = (headline: string): string => headline.replace(/[.\s]+$/, '');
+
 export const describeFixRequest = ({
 	ref,
 	machine,
 	machineTitle,
 	headline,
 }: FixRequestParams): string =>
-	`In ${ref}${describeWhere(machine, machineTitle)}: ${headline.replace(/[.\s]+$/, '')}. Fix it.`;
+	`In ${ref}${describeWhere(machine, machineTitle)}: ${withoutEnd(headline)}. Fix it.`;
 
 // A repo's failed check, from its card.
 export const describeRepoFix = ({
@@ -35,7 +38,15 @@ export const describeRepoFix = ({
 	machineTitle,
 	headline,
 }: FixRequestParams): string =>
-	`Fix ${ref}${describeWhere(machine, machineTitle)}, its check failed: ${headline.replace(/[.\s]+$/, '')}.`;
+	`Fix ${ref}${describeWhere(machine, machineTitle)}, its check failed: ${withoutEnd(headline)}.`;
+
+// A repo just added: what "set up" means for it.
+export const describeRepoSetUp = ({
+	ref,
+	machine,
+	machineTitle,
+}: Omit<FixRequestParams, 'headline'>): string =>
+	`Set up ${ref}${describeWhere(machine, machineTitle)}: work out how it installs and its dev servers, record them, and check it.`;
 
 export interface AskCrew {
 	// Left in the box, to finish and send.

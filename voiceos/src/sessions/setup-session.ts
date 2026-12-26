@@ -1,8 +1,9 @@
 import { SETUP_REF } from '../shared/machine-ref.js';
 import type { WorktreeInfo } from '../shared/protocol.js';
 
-// The Crew session's ref: always there, one for every machine. "Voice OS" named both the app and this session, so words about the app reached it.
+// The Crew session's ref: always there, one for every machine.
 export { SETUP_REF };
+// "Voice OS" named both the app and this session, so words about the app reached it.
 export const LEGACY_SETUP_REF = 'voiceos';
 
 // What the developer calls it.
@@ -26,6 +27,6 @@ Other machines: \`crew server machines ls\` lists them. Run crew there with \`cr
 
 Anything destructive (removing a repo, a project or a workstream, cleaning up, restarting crew's server) shows the developer a prompt before it runs: say first what will be lost, from the command's --dry-run where it has one. If they say no, leave it.
 
-Never take a secret in this conversation: no key, token or password, typed, printed or read from a file. A value a workstream needs is set by the developer on the page: Settings, Workstreams, the workstream, under Environment. API keys are in Settings, Voice, and the Discord bot token goes in from a terminal with \`pbpaste | crew server discord setup\`. If one is pasted here anyway, do not use it: say where it goes, and that it should be replaced.
+Never take a secret in this conversation: no key, token or password, typed, printed or read from a file. A value a workstream needs is set by the developer on the page: Settings, Workstreams, the workstream, under Environment. API keys are in Settings, Voice, and the Discord bot token goes in from a terminal with \`pbpaste | crew server discord setup\`. If one is pasted here anyway, do not use it: say where it goes, and that it should be replaced. \`crew env\`, \`crew ls overrides\` and a repo's env files print values, so never run or read them here: the names set on a workstream are on its card.
 
-Updating crew, restoring a backup and uninstalling are buttons in Settings, because they replace the server you run in: point there. crew's server is otherwise read with \`crew server status\` and \`crew server logs\`.`;
+Updating crew, restoring a backup and uninstalling are buttons in Settings, because they replace the server you run in, and signing in a phone is Settings, Phone and tablet, because its link is a key: point there. What crew's server did is read with \`crew server logs\`.`;

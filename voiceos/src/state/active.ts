@@ -142,7 +142,8 @@ const withoutStopLines = (notice: string | null, title: string): string =>
 		)
 		.trim();
 
-// A machine's link came up: its active sessions run there, its inactive ones do not. Also how a deactivate made while it was out of reach reaches it.
+// A machine's link came up: its active sessions run there, its inactive ones do not. Also how a
+// deactivate made while it was out of reach reaches it.
 export const matchMachine = (state: State, machine: string): ReducerResult => {
 	const refs = state.order.filter((ref) => machineOf(ref) === machine);
 	let result = startActive(

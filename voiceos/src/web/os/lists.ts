@@ -17,6 +17,7 @@ import {
 	clip,
 	describeKind,
 	isManaged,
+	isMeantToRun,
 	isOffline,
 	lookOfSession,
 	machineTitle,
@@ -172,17 +173,16 @@ const toSessionRow = (
 		title: session.label,
 		// As the board says it: where it runs (another machine), what it is and its model; or only that
 		// it is inactive.
-		sub:
-			session.isActive || session.kind === 'setup'
-				? [
-						session.machine === null ? '' : machineTitle(machines, session.machine),
-						describeKind(session.kind),
-						session.model ? describeModel(session.model) : '',
-						skipNote(session),
-					]
-						.filter(Boolean)
-						.join(' · ')
-				: 'inactive',
+		sub: isMeantToRun(session)
+			? [
+					session.machine === null ? '' : machineTitle(machines, session.machine),
+					describeKind(session.kind),
+					session.model ? describeModel(session.model) : '',
+					skipNote(session),
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: 'inactive',
 		tone: look.tone,
 		// The row says only that it needs you; its rail entry says what for.
 		state: look.tone === 'needs' ? 'Needs you' : look.state,
@@ -212,8 +212,8 @@ const inactiveByMachine = (params: SessionsParams): ListGroup[] => {
 		.filter((group) => group.rows.length > 0);
 };
 
-// The Crew session, then the active sessions, Chat's groups first in the bar's order, then those in no group under Other;
-// the inactive ones only when asked for all. A group named alone shows only that group.
+// The Crew session, then the active sessions, Chat's groups first in the bar's order, then those in no
+// group under Other; the inactive ones only when asked for all. A group named alone shows only that group.
 export const groupSessions = (
 	params: SessionsParams,
 	{ group: said, all = false }: SessionsQuery = {},

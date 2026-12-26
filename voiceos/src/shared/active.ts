@@ -8,8 +8,8 @@ import type { State } from './protocol.js';
 export const isActive = (state: State, ref: string): boolean =>
 	!isSetupRef(ref) && state.active.includes(ref);
 
-// Whether the server keeps a session's Claude running: an active one, the Crew session, or a task of a workstream it knows (a task runs when it is started,
-// never by the active set). Only the lifecycle sites (start, stop, resync, delivery) ask this;
+// Whether the server keeps a session's Claude running: an active one, the Crew session, or a task of a
+// workstream it knows (a task runs when it is started, never by the active set). Only the lifecycle sites (start, stop, resync, delivery) ask this;
 // everything else asks isActive.
 export const canRun = (state: State, ref: string): boolean =>
 	ref === SETUP_REF ||

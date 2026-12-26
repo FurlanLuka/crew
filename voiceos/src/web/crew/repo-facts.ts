@@ -35,12 +35,12 @@ const listBindingFacts = (project: CrewProject): RepoFact[] => {
 	const bindings = project.bindings ?? [];
 
 	if (bindings.length === 0) {
-		return [{ key: 'environment', label: 'Points at', value: 'nothing', isDim: true }];
+		return [{ key: 'environment', label: 'Environment', value: 'nothing', isDim: true }];
 	}
 
 	return bindings.map((binding) => ({
 		key: `binding ${binding.var} ${binding.server ?? ''}`,
-		label: 'Points at',
+		label: 'Environment',
 		value: `${binding.var} ← ${describeBindingSource(binding.value)}${binding.server ? ` · ${binding.server} only` : ''}`,
 	}));
 };
@@ -52,7 +52,7 @@ export const listRepoFacts = (project: CrewProject, workstreams: string[]): Repo
 	project.setup
 		? { key: 'install', label: 'Install', value: project.setup }
 		: { key: 'install', label: 'Install', value: 'worked out from the lockfile', isDim: true },
-	...(project.env_cmd ? [{ key: 'env-cmd', label: 'Env', value: project.env_cmd }] : []),
+	...(project.env_cmd ? [{ key: 'env-cmd', label: 'Env command', value: project.env_cmd }] : []),
 	...listServerFacts(project),
 	...listBindingFacts(project),
 	workstreams.length > 0

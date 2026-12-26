@@ -167,3 +167,27 @@ export const sessionIdOf = async (page: Page): Promise<string> => {
 
 	return (await page.evaluate(() => localStorage.getItem('voiceos.os.session'))) ?? '';
 };
+
+// What overflows a window this wide, by its class: the page itself never scrolls sideways (Chat and the
+// first run are fixed and clipped), so each part that scrolls or holds controls is measured.
+export const listOverflow = (page: Page): Promise<string[]> =>
+	page.evaluate(() => {
+		const parts = [
+			...document.querySelectorAll(
+				'.os-pane, .os-list, .os-stream, .os-side-body, .first-run, .fr-stage',
+			),
+		].filter((part) => part.scrollWidth > part.clientWidth + 1);
+		const controls = [...document.querySelectorAll('button, input, select, textarea, code')].filter(
+			(control) => {
+				const { left, right, width } = control.getBoundingClientRect();
+				// A strip that scrolls sideways by design (the rail's chips, a log) holds what is off its edge.
+				const isInStrip = control.closest('.os-rail, .os-history, .seg, .log, pre') !== null;
+
+				return width > 0 && !isInStrip && (left < -1 || right > window.innerWidth + 1);
+			},
+		);
+
+		return [...parts, ...controls].map(
+			(node) => `${node.tagName}.${node.className} ${(node.textContent ?? '').slice(0, 40)}`,
+		);
+	});

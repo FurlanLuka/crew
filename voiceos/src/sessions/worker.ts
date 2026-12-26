@@ -50,6 +50,9 @@ export const buildWorkerEnv = ({
 		CLAUDE_CODE_ARTIFACT: '1',
 		...base,
 		HOME: home,
+		// crew prints its page's links without the sign-in token here: the developer is signed in, and a
+		// token printed would stay in the conversation (crew/internal/voice).
+		CREW_IN_CHAT: '1',
 		// A plain session is not a worktree: crew commands there must not think they are in one. A
 		// task's crew commands are its workstream's, and CREW_TASK says which task.
 		...(isChatRef(ref) ? {} : { CREW_REF: baseRef(ref) }),
@@ -158,6 +161,7 @@ export const buildQueryOptions = ({
 };
 
 interface WorkerBriefing {
+	context: string;
 	// A resumed session from before the current context gets it once, in front of its next message.
 	pending: boolean;
 	// Runs when that turn has ended, so a turn that never ran is not counted.
@@ -303,8 +307,9 @@ export class Worker {
 		const isCommand = readGuardedCommand(said) !== null;
 		// The note is the server context for Claude, read ahead of the developer's words.
 		const message = note && !isCommand ? `${note}\n\n${said}` : said;
+		const { briefing } = this.options;
 		const shouldBrief = this.isBriefingPending && !isCommand;
-		const text = shouldBrief ? buildBriefing(message) : message;
+		const text = shouldBrief && briefing ? buildBriefing(message, briefing.context) : message;
 
 		if (shouldBrief) {
 			this.isBriefingPending = false;

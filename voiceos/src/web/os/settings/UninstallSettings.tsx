@@ -48,7 +48,6 @@ export const UninstallSettings = () => {
 				title={title}
 				why={<p className="fail-why">{why}</p>}
 				command={{ type: 'uninstall', mode, confirm: true }}
-				machine={LOCAL_MACHINE}
 				actionLabel={actionLabel}
 				typed="uninstall"
 				run={action.run}

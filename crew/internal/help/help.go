@@ -1106,7 +1106,7 @@ var Root = CommandInfo{
 						{Name: "add", Description: "Add a machine by SSH host; prints its id.", Usage: "crew server machines add <ssh host> [--name=<name>]", Flags: []FlagInfo{{Name: "--name=<name>", Description: "What the machine is called (default: its id)"}}},
 						{Name: "rm", Description: "Stop driving a machine; its sessions keep running there.", Usage: "crew server machines rm <id>"},
 						{Name: "rename", Description: "Call a machine something else.", Usage: "crew server machines rename <id> <name>"},
-						{Name: "run", Description: "Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means SSH did not reach the machine, so nothing ran.", Usage: "crew server machines run <id> -- <crew command>"},
+						{Name: "run", Description: "Run one crew command on that machine: its stdin, output and exit code pass through. Everything after -- is that crew's, --json included. Exit 255 means the SSH connection failed; one lost midway may have left the command done, so check before repeating it.", Usage: "crew server machines run <id> -- <crew command>"},
 					},
 				},
 				{

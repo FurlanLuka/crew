@@ -1,9 +1,6 @@
 // What the first run says of Claude Code, pure: installed, signed in, or still being asked.
 import type { ApiClaudeStatus } from '../../api/schema.js';
 
-export const INSTALL_COMMAND = 'curl -fsSL https://claude.ai/install.sh | bash';
-export const SIGN_IN_COMMAND = 'claude';
-
 export interface ClaudeStep {
 	title: string;
 	lead: string;

@@ -82,7 +82,8 @@ ones that need nothing more, such as **Ask Crew to fix it**, send it.
 ## Workstreams
 
 Settings → **Workstreams** (or "show my workstreams") lists every workstream on every machine, by
-project, with the ones that failed marked in red. **Open** shows one beside the list.
+project, with a failed install or check marked in red. A server that died since it started shows on
+the workstream's own card. **Open** shows one beside the list.
 
 ![The Workstreams page: store/main running, store/wrk1 stopped and Build box's store/main running, with New workstream at the top right](../images/crew/workstreams.png)
 
@@ -209,8 +210,9 @@ nothing until you say what to import ([every command](../commands.md)).
 
 ## When Crew can't answer
 
-Crew is a Claude session, so it stops when Claude Code does: signed out, out of usage, or no
-network. Its card says why, with **Restart**. The pages, the forms, dev servers, updates and backups
+Crew is a Claude session, so it needs Claude Code. When Claude Code isn't installed, or Claude
+stopped, its card says why, with **Restart**. Signed out, out of usage or offline, the reason comes as
+Claude's own answer in the conversation. The pages, the forms, dev servers, updates and backups
 don't go through Claude and keep working. And if the page itself won't open:
 
 ```bash

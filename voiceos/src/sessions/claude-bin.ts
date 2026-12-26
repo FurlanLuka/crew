@@ -30,9 +30,17 @@ export const findClaude = (home: string): string | null | undefined =>
 	resolveClaudeBin({
 		override: process.env.VOICEOS_CLAUDE_BIN,
 		compiled: isCompiled(),
-		which: (command) =>
-			Bun.which(command) ?? Bun.which(command, { PATH: join(home, '.local', 'bin') }),
+		which: (command) => lookUp({ command, path: process.env.PATH ?? '', home }),
 	});
+
+interface LookUpParams {
+	command: string;
+	path: string;
+	home: string;
+}
+
+export const lookUp = ({ command, path, home }: LookUpParams): string | null =>
+	Bun.which(command, { PATH: path }) ?? Bun.which(command, { PATH: join(home, '.local', 'bin') });
 
 // For a log line: null is none found, undefined the SDK's own.
 export const describeClaude = (bin: string | null | undefined): string =>

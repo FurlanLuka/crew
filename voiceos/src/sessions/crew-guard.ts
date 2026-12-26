@@ -16,14 +16,16 @@ export const UPDATE_CLAUDE_REFUSAL = `This needs the developer's OK, and asking 
 
 const ASK_REASON = 'Destructive for crew: the developer decides.';
 
-const ALWAYS_ASK = new Set(['uninstall', 'restore', '_restore', 'migrate', 'kill', 'clean']);
+const ASK_UNLESS_DRY_RUN = new Set(['restore', 'migrate', 'kill', 'clean']);
+// They take no --dry-run: with it, they would still act.
+const ALWAYS_ASK = new Set(['uninstall', '_restore']);
 // crew rm's nouns that take no --dry-run: with it, they would still remove.
 const RM_WITHOUT_DRY_RUN = new Set(['binding', 'override', 'project']);
 const SERVER_ASKS = new Set(['stop', 'restart', '_restart', '_dev-push']);
 
 const SERVER_VERB_ASKS: Record<string, string[]> = {
 	remote: ['stop'],
-	dev: ['push', '_handoff'],
+	dev: ['_handoff'],
 	machines: ['rm'],
 	phones: ['add', 'rm'],
 	tailscale: ['serve', 'off'],
@@ -41,8 +43,9 @@ const asksOnServer = (args: string[]): boolean => {
 		return at >= 0 && asksInCrew(args.slice(at + 1));
 	}
 
-	if (args.includes('--dry-run')) {
-		return false;
+	// The one command here with a dry run: the others ignore the flag and act.
+	if (noun === 'dev' && verb === 'push') {
+		return !args.includes('--dry-run');
 	}
 
 	return SERVER_ASKS.has(noun) || (SERVER_VERB_ASKS[noun] ?? []).includes(verb);
@@ -70,6 +73,10 @@ const asksInCrew = (args: string[]): boolean => {
 	}
 
 	if (ALWAYS_ASK.has(verb)) {
+		return true;
+	}
+
+	if (ASK_UNLESS_DRY_RUN.has(verb)) {
 		return !isDryRun;
 	}
 

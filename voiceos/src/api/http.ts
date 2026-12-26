@@ -4,7 +4,7 @@
 // holds the developer's words.
 import type { z } from 'zod';
 import { createLogger } from '../log.js';
-import { LOCAL_MACHINE } from '../shared/machine-ref.js';
+import { LOCAL_MACHINE, SETUP_REF } from '../shared/machine-ref.js';
 import type { RunSetupCommand } from '../crew/api.js';
 import type { OpenRefusal, Os } from '../os/os.js';
 import type { Store } from '../state/store.js';
@@ -305,6 +305,8 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 				}
 
 				options.firstRun.finish();
+				// Claude Code can be minutes old: Crew's start, at the server's own, may have found none.
+				store.dispatch({ type: 'activate', ref: SETUP_REF });
 
 				return Response.json({ ok: true });
 			},

@@ -2,7 +2,7 @@
 // servers live, its values (names only, never sent to a session), its session, and removing it. What
 // else changes about it is asked of Crew.
 import { useMemo, useState } from 'react';
-import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
+import { machineOf, readMachine, toLocalRef } from '../../../shared/machine-ref.js';
 import { ResultLine } from '../../crew/common.js';
 import {
 	describeRepos,
@@ -37,7 +37,7 @@ export const WorkstreamCard = ({
 	const [isRemoving, setIsRemoving] = useState(false);
 	const machine = readMachine(ref);
 	const local = toLocalRef(ref);
-	const title = machineTitle(machines, ref === local ? null : machine);
+	const title = machineTitle(machines, machineOf(ref));
 	const { row, isGone, refusal, members, projects, refresh } = useWorkstream(machine, local);
 	const name = row ? readWorkstreamName(row) : data.name;
 	const where = describeWhere(machine, title);

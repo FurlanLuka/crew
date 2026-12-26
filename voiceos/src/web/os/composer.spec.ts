@@ -254,6 +254,15 @@ describe('fillBox', () => {
 		clear();
 	});
 
+	it("a second row's words → in place of the first's, the developer's own kept", () => {
+		drafts.set(REF, 'please use the staging branch');
+		fillBox(REF, 'Add a repo: ', false);
+		fillBox(REF, 'Rename store-front/main to ', false);
+
+		expect(drafts.get(REF)).toBe('please use the staging branch\nRename store-front/main to ');
+		clear();
+	});
+
 	it('its box on screen → handed the whole text', () => {
 		const shown: string[] = [];
 		const stop = onBox(REF, { keep: () => undefined, fill: (text) => void shown.push(text) });

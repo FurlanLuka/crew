@@ -9,8 +9,8 @@ import (
 )
 
 // An import is decided one item at a time: see the plan, then apply one item
-// with the choice spelled out as flags — what an agent runs, and what the
-// web's import page sends. Everything here composes the same primitives —
+// with the choice spelled out as flags — what an agent runs, and what
+// crew's server's typed import command becomes. Everything here composes the same primitives —
 // Inspect, decide, applyDecision, ImportWorkspace — so the two never
 // disagree.
 

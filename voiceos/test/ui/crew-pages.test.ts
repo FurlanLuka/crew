@@ -8,6 +8,7 @@ import { FRONT } from './os-seed.js';
 import {
 	bigCard,
 	h,
+	listOverflow,
 	openQuiet,
 	registerHarness,
 	sessionOf,
@@ -166,7 +167,7 @@ describe('the Workstreams page', () => {
 
 		await card.locator('[data-override="STORE_API_URL"]').waitFor({ timeout: 5000 });
 		await form.getByLabel('Variable and value').fill('STRIPE_KEY=sk_test_hush');
-		await form.getByLabel('Which project').selectOption('store-api');
+		await form.getByLabel('Which repo').selectOption('store-api');
 		await form.getByRole('button', { name: 'Set value' }).click();
 		await card.locator('[data-override="store-api.STRIPE_KEY"]').waitFor({ timeout: 5000 });
 		expect(commandsOf('add_override')).toEqual([
@@ -210,12 +211,62 @@ describe('the Workstreams page', () => {
 		await context.close();
 	});
 
-	it('Open its session → that session, activated when it was not', async () => {
+	it('Open its session → that session', async () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, FRONT);
 
 		await card.getByRole('button', { name: 'Open its session' }).click();
 		await waitForTitle(page, FRONT);
+		await context.close();
+	});
+
+	it('a read that fails → what is shown and typed stays, with crew’s reason; never “no workstreams”', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+		const field = card.getByLabel('Variable and value');
+
+		await field.fill('STRIPE_KEY=sk_test_half');
+		h.server.crew.refuseCommand('ls_workstreams', 'Error: the disk is full');
+		await card.getByText('the disk is full').waitFor();
+		await bigCard(page).getByText('the disk is full').first().waitFor();
+		expect(await field.inputValue()).toBe('STRIPE_KEY=sk_test_half');
+		expect(await row(page, FRONT).count()).toBe(1);
+		await context.close();
+
+		// Nothing read yet either: the reason, never an empty crew.
+		const fresh = await openQuiet('/chat/workstreams');
+
+		await bigCard(fresh.page).getByText('the disk is full').first().waitFor();
+		expect(await bigCard(fresh.page).getByText('No workstreams yet.').count()).toBe(0);
+		await fresh.context.close();
+	});
+
+	it('the last one of a project → said that the project goes too', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, 'admin/main');
+
+		await card.getByRole('button', { name: 'Remove…' }).click();
+		await page
+			.getByRole('dialog', { name: 'Remove admin/main?' })
+			.getByText("It is admin's last workstream, so the project goes with it.")
+			.waitFor();
+		await context.close();
+	});
+
+	it('Verify with its servers stopped → runs at once, no question', async () => {
+		const main = h.server.crew.machines.local?.worktrees.find((each) => each.ref === FRONT);
+
+		if (main) {
+			main.devRunning = false;
+		}
+
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+
+		await card.locator('section.srv-card[data-mode="stopped"]').waitFor();
+		await card.getByRole('button', { name: 'Verify' }).click();
+		await waitUntil(() => commandsOf('verify').length === 1);
+		expect(commandsOf('dev_stop')).toEqual([]);
 		await context.close();
 	});
 
@@ -270,6 +321,11 @@ describe('a new workstream', () => {
 		]);
 		await card.locator('section.srv-card[data-mode="stopped"]').waitFor({ timeout: 15_000 });
 		await row(page, 'store-front/search').waitFor({ timeout: 8000 });
+
+		// Made a moment ago, so not active: opening its session starts it.
+		await card.getByRole('button', { name: 'Open its session' }).click();
+		await waitForTitle(page, 'store-front/search');
+		await waitUntil(() => h.server.store.state.active.includes('store-front/search'));
 		await context.close();
 	});
 
@@ -326,6 +382,27 @@ describe('the Repos page', () => {
 		await context.close();
 	});
 
+	it('a failed check → its full log here, and Crew to fix it at once', async () => {
+		const { context, page } = await openQuiet('/chat/repos');
+		const card = await openRepo(page, 'store-api');
+
+		await card.getByRole('button', { name: 'Full log' }).click();
+		await card.getByRole('region', { name: "store-api's check log" }).waitFor();
+		await waitUntil(() => commandsOf('setup_logs').length > 0);
+		expect(commandsOf('setup_logs')[0]).toMatchObject({
+			ref: 'check/store-api',
+			project: 'store-api',
+		});
+		await card.getByRole('button', { name: 'Ask Crew to fix it' }).click();
+		await waitForTitle(page, 'Crew');
+		await waitUntil(() =>
+			sessionOf(SETUP_REF).stream.some(
+				(item) => item.kind === 'user' && item.text.startsWith('Fix store-api, its check failed:'),
+			),
+		);
+		await context.close();
+	});
+
 	it('Check it still installs → followed in place to its end', async () => {
 		const { context, page } = await openQuiet('/chat/repos');
 		const card = await openRepo(page, 'store-front');
@@ -352,6 +429,26 @@ describe('the Repos page', () => {
 			.click();
 		await waitForTitle(page, 'Crew');
 		expect(await crewBox(page).inputValue()).toBe('Remove store-api from crew');
+		await context.close();
+	});
+
+	it('a folder on another machine → used where it is, there; refused, what was typed stays', async () => {
+		h.server.crew.refuseCommand('add_project', 'Error: no git repository at ~/code/billing');
+		const { context, page } = await openQuiet('/chat/repos');
+
+		await waitForTitle(page, 'Repos');
+		await bigCard(page).getByRole('button', { name: 'Add a repo' }).click();
+		const form = sideCard(page, 'Add a repo');
+
+		await form.getByLabel('Machine').selectOption('vm1');
+		await form.getByLabel('Git link or folder').fill('~/code/billing');
+		await form.getByRole('button', { name: 'Add', exact: true }).click();
+		await form.getByText('no git repository at ~/code/billing').waitFor();
+		expect(await form.getByLabel('Git link or folder').inputValue()).toBe('~/code/billing');
+		expect(h.server.crew.calls.find((call) => call.command.type === 'add_project')).toMatchObject({
+			machine: 'vm1',
+			command: { type: 'add_project', name: 'billing', path: '~/code/billing' },
+		});
 		await context.close();
 	});
 
@@ -389,12 +486,10 @@ describe('on a phone', () => {
 		'%s fits 390 wide, its card up from the bottom: nothing scrolls sideways',
 		async (path) => {
 			const { context, page } = await openQuiet(path, { width: 390, height: 844 });
-			const isFitting = () =>
-				page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 			await bigCard(page).locator('h2').waitFor({ timeout: 5000 });
 			await Bun.sleep(400);
-			expect(await isFitting()).toBe(true);
+			expect(await listOverflow(page)).toEqual([]);
 
 			const first = bigCard(page).locator('.os-list-row .os-row-press').first();
 
@@ -402,15 +497,28 @@ describe('on a phone', () => {
 				await first.click();
 				await page.locator('.os-side').waitFor({ timeout: 5000 });
 				await Bun.sleep(400);
-				expect(await isFitting()).toBe(true);
-				expect(
-					await page
-						.locator('.os-side-body')
-						.evaluate((body) => body.scrollWidth <= body.clientWidth),
-				).toBe(true);
+				expect(await listOverflow(page)).toEqual([]);
 			}
 
 			await context.close();
 		},
 	);
+
+	it.each([
+		['machines', 'Machines'],
+		['backups', 'Backups'],
+		['network', 'Addresses and proxy'],
+		['disk', 'Disk'],
+		['uninstall', 'Uninstall crew'],
+	])('the %s setting fits 390 wide', async (id, title) => {
+		const { context, page } = await openQuiet('/chat/settings', { width: 390, height: 844 });
+
+		await waitForTitle(page, 'Settings');
+		await row(page, id).locator('.os-row-press').click();
+		await page.getByText(title).last().waitFor();
+		await page.locator('.os-side').waitFor();
+		await Bun.sleep(400);
+		expect(await listOverflow(page)).toEqual([]);
+		await context.close();
+	});
 });

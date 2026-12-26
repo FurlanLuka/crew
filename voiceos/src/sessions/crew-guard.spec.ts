@@ -13,6 +13,7 @@ describe('needsDeveloper', () => {
 		// Neither takes a dry run: they would remove.
 		'crew rm binding store-front API_URL --dry-run',
 		'crew rm project signals --dry-run',
+		'crew uninstall --dry-run',
 		'crew clean',
 		'crew trash empty',
 		'crew uninstall --yes',
@@ -38,6 +39,14 @@ describe('needsDeveloper', () => {
 		'crew server discord off',
 		'crew server machines run vm1 -- rm workstream store-front/main',
 		'crew server machines run vm1 -- server stop',
+		// The server's commands take no dry run either.
+		'crew server stop --dry-run',
+		'crew server restart --dry-run',
+		'crew server remote stop --dry-run',
+		'crew server machines rm vm1 --dry-run',
+		'crew server tailscale serve --dry-run',
+		'crew server discord off --dry-run',
+		'crew server machines run vm1 -- server stop --dry-run',
 	];
 
 	for (const command of asking) {
@@ -114,11 +123,18 @@ describe('canAskFromHook', () => {
 });
 
 describe('createCrewGuard', () => {
-	const run = async (command: string, version: string | null) => {
+	// As Claude Code picks a hook: its matcher against the whole tool name.
+	const run = async (command: string, version: string | null, tool = 'Bash') => {
 		const guard = createCrewGuard({ ref: 'setup', readClaudeVersion: () => version });
-		const hook = guard.PreToolUse?.[0]?.hooks[0] as HookCallback;
+		const hook = guard.PreToolUse?.find(({ matcher }) => new RegExp(`^(?:${matcher})$`).test(tool))
+			?.hooks[0] as HookCallback | undefined;
+
+		if (!hook) {
+			return 'no hook';
+		}
+
 		const output = (await hook(
-			{ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never,
+			{ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: { command } } as never,
 			undefined,
 			{ signal: new AbortController().signal },
 		)) as { hookSpecificOutput?: { permissionDecision?: string } };
@@ -128,6 +144,8 @@ describe('createCrewGuard', () => {
 
 	it('a destructive command → asks the developer', async () => {
 		expect(await run('crew clean', '2.1.358')).toBe('ask');
+		expect(await run('crew clean', '2.1.358', 'Monitor')).toBe('ask');
+		expect(await run('crew clean', '2.1.358', 'Read')).toBe('no hook');
 	});
 
 	it('a Claude Code whose Auto mode could answer for them → denied', async () => {

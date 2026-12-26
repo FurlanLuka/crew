@@ -885,8 +885,7 @@
 	width: 100%;
 	height: auto;
 }
-.os-side .os-group,
-.os-choices {
+.os-side .os-group {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
@@ -897,16 +896,6 @@
 .os-side-body .os-field .os-lbl,
 .os-side-body .os-item > .os-lbl {
 	padding: 0;
-}
-.os-choices .os-row-btn {
-	position: relative;
-}
-.os-choices .os-row-btn:has(:checked) {
-	background: var(--elev-3);
-}
-.os-choices .os-row-btn:has(:focus-visible) {
-	outline: 2px solid var(--label);
-	outline-offset: -2px;
 }
 .os-foot-note {
 	padding: 2px 4px;

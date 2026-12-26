@@ -2,24 +2,15 @@
 // removal goes through (with what it costs), and the failure block.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
-import {
-	type CrewReply,
-	type UseCrew,
-	describeRefusal,
-	isOk,
-	readCrewLine,
-	useCrew,
-} from './api.js';
+import { type CrewReply, type UseCrew, describeRefusal, isOk, readCrewLine } from './api.js';
 import { describeCost, formatBytes } from './readers.js';
 
 interface ResultLineProps {
 	reply: CrewReply | null;
-	// Said when crew succeeded without a line of its own.
-	okText?: string;
 }
 
 // crew's own words after a mutation: what it did, or why it refused.
-export const ResultLine = ({ reply, okText = 'Done.' }: ResultLineProps) => {
+export const ResultLine = ({ reply }: ResultLineProps) => {
 	if (!reply) {
 		return null;
 	}
@@ -28,7 +19,9 @@ export const ResultLine = ({ reply, okText = 'Done.' }: ResultLineProps) => {
 
 	return (
 		<p className={`result-line ${isOk(reply) ? 'ok' : 'bad'}`} role="status">
-			{isOk(reply) ? `✓ ${line || okText}` : `! ${line ? describeRefusal(reply) : 'crew refused.'}`}
+			{isOk(reply)
+				? `✓ ${line || 'Done.'}`
+				: `! ${line ? describeRefusal(reply) : 'crew refused.'}`}
 		</p>
 	);
 };
@@ -39,13 +32,9 @@ export const describeSize = (bytes: number | undefined): string =>
 interface ConfirmProps {
 	title: string;
 	why: ReactNode;
-	// The removal itself; its dry run says what it costs.
 	command: SetupCommand;
-	dryRun?: SetupCommand | null;
-	// The dry run already read by the page that opens this (it needed the answer too): shown as it is,
-	// never asked again.
+	// What it costs: its dry run, read by the card that opens this.
 	cost?: UseCrew<unknown>;
-	machine: string;
 	actionLabel: string;
 	// A purge needs the word typed, not a click.
 	typed?: string;
@@ -59,23 +48,19 @@ export const Confirm = ({
 	title,
 	why,
 	command,
-	dryRun,
-	cost: given,
-	machine,
+	cost,
 	actionLabel,
 	typed,
 	onDone,
 	onCancel,
 	run,
 }: ConfirmProps) => {
-	const own = useCrew<unknown>(machine, given ? null : (dryRun ?? null));
-	const cost = given ?? own;
 	const [word, setWord] = useState('');
 	const [isBusy, setIsBusy] = useState(false);
 	const [reply, setReply] = useState<CrewReply | null>(null);
-	const rows = cost.data ? describeCost(cost.data) : [];
+	const rows = cost?.data ? describeCost(cost.data) : [];
 	const box = useRef<HTMLDivElement>(null);
-	const isPriced = !cost.isLoading;
+	const isPriced = !cost?.isLoading;
 
 	// Opened at the foot of a card, its buttons could be below the edge, and its cost makes it taller.
 	useEffect(() => {
@@ -100,7 +85,7 @@ export const Confirm = ({
 			<b className="confirm-title">{title}</b>
 			<div className="fail">
 				<div className="fail-why">{why}</div>
-				{(dryRun || given) && cost.isLoading && <p className="m">Working out what it costs…</p>}
+				{cost?.isLoading && <p className="m">Working out what it costs…</p>}
 				{rows.length > 0 && (
 					<ul className="cost">
 						{rows.map((row) => (
@@ -110,7 +95,7 @@ export const Confirm = ({
 						))}
 					</ul>
 				)}
-				{cost.reply && !isOk(cost.reply) && <p className="m">{readCrewLine(cost.reply)}</p>}
+				{cost?.reply && !isOk(cost.reply) && <p className="m">{readCrewLine(cost.reply)}</p>}
 			</div>
 			{typed && (
 				<label className="field">

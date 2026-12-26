@@ -48,6 +48,14 @@ describe('lookOfSession', () => {
 		expect(look({ ...crashed, isActive: false }).state).toBe('Inactive');
 	});
 
+	it('Crew → never inactive: idle, stopped, or stopped by itself with its reason', () => {
+		const crew = summary('setup', { kind: 'setup', isActive: false });
+
+		expect(look(crew).state).toBe('Idle');
+		expect(look({ ...crew, status: 'stopped' }).state).toBe('Stopped');
+		expect(look({ ...crew, status: 'stopped', error: 'exit 1' }).state).toBe('Claude stopped');
+	});
+
 	it('offline beats working; inactive and idle are told apart', () => {
 		expect(look(summary('vm1:a/main', { status: 'running' }), { isOffline: true })).toEqual({
 			tone: 'off',

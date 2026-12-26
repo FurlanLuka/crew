@@ -45,16 +45,12 @@ const readLastLine = (detail: string): string =>
 		?.trim() ?? '';
 
 // One line for an issue crew recorded: "web died · Cannot find module 'next'".
-// isNamed: false where the project is already said ("store-api: install failed"), so it is not
-// said twice.
-export const describeIssue = (issue: CrewIssue, { isNamed = true } = {}): string => {
+export const describeIssue = (issue: CrewIssue): string => {
 	const lastLine = readLastLine(issue.detail);
 	const what =
 		issue.stage === 'smoke'
 			? `${issue.server ?? issue.project} ${issue.reason === 'not listening' ? 'is not listening' : 'died'}`
-			: isNamed
-				? `${issue.project} ${issue.stage} failed`
-				: `${issue.stage} failed`;
+			: `${issue.project} ${issue.stage} failed`;
 
 	return lastLine ? `${what} · ${lastLine}` : what;
 };

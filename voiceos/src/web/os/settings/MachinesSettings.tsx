@@ -27,7 +27,6 @@ const MachineItem = ({ machine }: { machine: ApiMachine }) => {
 					</p>
 				}
 				command={{ type: 'machines_rm', id: machine.id, confirm: true }}
-				machine={LOCAL_MACHINE}
 				actionLabel="Remove machine"
 				run={action.run}
 				onCancel={() => setIsRemoving(false)}
@@ -147,7 +146,6 @@ const AddMachine = () => {
 
 export const MachinesSettings = () => {
 	const { machines } = useOverview();
-	const [first] = machines;
 
 	return (
 		<>
@@ -163,7 +161,9 @@ export const MachinesSettings = () => {
 				<MachineItem key={machine.id} machine={machine} />
 			))}
 			<AddMachine />
-			{first && <AskCrewRows asks={[`Rename the machine ${first.name} to `]} />}
+			{machines.length > 0 && (
+				<AskCrewRows asks={machines.map((machine) => `Rename the machine ${machine.name} to `)} />
+			)}
 		</>
 	);
 };

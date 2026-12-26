@@ -9,7 +9,8 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/debug"
 )
 
-// sshFailed is ssh's own exit code: the host was not reached, so no crew ran there.
+// sshFailed is ssh's own exit code: the host was not reached, or the connection
+// was lost with the command under way. ssh does not say which.
 const sshFailed = 255
 
 // ParseMachineRun reads `<id> -- <crew args>`. The -- is required: past it
@@ -50,8 +51,11 @@ func RunOnMachine(id string, crewArgs []string, stdin io.Reader, stdout, stderr 
 	}
 	code := exitErr.ExitCode()
 	debug.Log("voice", "%s: exit %d", id, code)
-	if code == sshFailed {
-		return code, fmt.Errorf("could not reach %s over SSH (%s)", id, host)
+	switch code {
+	case sshFailed:
+		return code, fmt.Errorf("the SSH connection to %s (%s) failed: if it dropped midway the command may have run, so check there before repeating it", id, host)
+	case -1: // ended by a signal
+		return 1, fmt.Errorf("ssh to %s was stopped: the command may have run there", id)
 	}
 	return code, nil
 }

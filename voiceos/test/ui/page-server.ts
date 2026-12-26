@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { attachFileTo } from '../../src/gateway/attach.js';
 import { startGateway, type Gateway } from '../../src/gateway/server.js';
 import { parseChats, toChatInfo } from '../../src/crew/adapter.js';
+import { createFirstRun } from '../../src/memory/first-run.js';
 import type { Os } from '../../src/os/os.js';
 import { storeAttachment } from '../../src/sessions/attachments.js';
 import type { ApiClaudeStatus } from '../../src/api/schema.js';
@@ -136,6 +137,11 @@ export const startPageServer = ({
 		}
 	});
 
+	const firstRun = createFirstRun(store);
+
+	// crew has answered: what the store says of the first run then stands.
+	firstRun.noteListed([]);
+
 	const gateway = startGateway({
 		store,
 		token: PAGE_TOKEN,
@@ -145,10 +151,7 @@ export const startPageServer = ({
 			listAllowedOrigins({ port: serverPort, proxyHost: null, proxyPort: null }),
 		readHealth: () => ({}),
 		runCrew: crew.runCrew,
-		firstRun: {
-			isOnboarded: () => store.state.onboarded,
-			finish: () => store.dispatch({ type: 'set_onboarded', onboarded: true }),
-		},
+		firstRun,
 		readClaude: () =>
 			claude.status
 				? Promise.resolve(claude.status)

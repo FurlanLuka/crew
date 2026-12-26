@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { INVALID_REPLY, describeRefusal, readCrewLine, readCrewResponse } from './api.js';
+import { INVALID_REPLY, describeRefusal, keepData, readCrewLine, readCrewResponse } from './api.js';
 
 describe('readCrewResponse', () => {
 	it("200 with crew's answer → that answer, json kept when there is one", () => {
@@ -78,5 +78,20 @@ describe('readCrewLine / describeRefusal', () => {
 		).toBe(
 			'vm1 runs an older crew that cannot do this yet — it updates from this Mac (it runs crew 4.1.0)',
 		);
+	});
+});
+
+describe('keepData', () => {
+	const failed = {
+		code: -1,
+		stdout: '',
+		stderr: "crew's server is not answering",
+		reason: 'network',
+	} as const;
+
+	it('an answer → it; a poll that got none → what the last one said', () => {
+		expect(keepData(['old'], { code: 0, stdout: '', stderr: '', json: ['new'] })).toEqual(['new']);
+		expect(keepData(['old'], failed)).toEqual(['old']);
+		expect(keepData<string[]>(null, failed)).toBeNull();
 	});
 });

@@ -32,11 +32,7 @@
 	--amber-fill: rgba(240, 160, 44, 0.12);
 	--good-fill: rgba(95, 191, 127, 0.14);
 	--crit-fill: rgba(224, 108, 95, 0.1);
-	--material: rgba(22, 25, 30, 0.62);
 	--menu: rgba(30, 33, 39, 0.97);
-	--ground:
-		radial-gradient(1100px 560px at 12% -8%, rgba(255, 255, 255, 0.045), transparent 62%),
-		radial-gradient(900px 520px at 100% 6%, rgba(95, 191, 127, 0.05), transparent 60%), var(--base);
 }
 @media (prefers-contrast: more) {
 	:root {
@@ -101,12 +97,6 @@ h1 {
 	letter-spacing: 0.12em;
 	text-transform: uppercase;
 	color: var(--label-3);
-}
-.lead {
-	margin: 0;
-	color: var(--label-2);
-	font-size: 15px;
-	max-width: 62ch;
 }
 .c-good {
 	color: var(--good);
@@ -215,8 +205,7 @@ h1 {
 .btn:disabled {
 	opacity: 0.45;
 }
-.btn.sm,
-.btn.small {
+.btn.sm {
 	min-height: 28px;
 	padding: 4px 12px;
 	font-size: 12px;
@@ -533,8 +522,7 @@ h1 {
 	.btn {
 		min-height: 40px;
 	}
-	.btn.sm,
-	.btn.small {
+	.btn.sm {
 		min-height: 34px;
 	}
 	.x {

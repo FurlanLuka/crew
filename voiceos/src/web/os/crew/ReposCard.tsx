@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { ToolViewProps } from '../workspace/define-tool.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { countOf } from '../../count.js';
-import { countFailed, groupRepos, listUnread } from '../../crew/everywhere.js';
+import { countFailed, groupRepos, isAllRead, listUnread } from '../../crew/everywhere.js';
 import type { CrewProject, CrewWorktree } from '../../crew/types.js';
 import { useCrewEverywhere } from '../../crew/use-crew-everywhere.js';
 import { usePane } from '../os-context.js';
@@ -21,12 +21,12 @@ export const ReposCard = ({ report }: ToolViewProps<CrewPageData, object>) => {
 	const { run, side, sideArgs } = usePane();
 	const machines = useCrewMachines();
 	const reachable = useReachable(machines);
-	const { reads: repos } = useCrewEverywhere<CrewProject[]>(
+	const repos = useCrewEverywhere<CrewProject[]>(
 		reachable,
 		{ type: 'ls_projects' },
 		{ pollMs: POLL_MS },
 	);
-	const { reads: worktrees } = useCrewEverywhere<CrewWorktree[]>(
+	const worktrees = useCrewEverywhere<CrewWorktree[]>(
 		reachable,
 		{ type: 'ls_worktrees' },
 		{ pollMs: POLL_MS },
@@ -35,7 +35,7 @@ export const ReposCard = ({ report }: ToolViewProps<CrewPageData, object>) => {
 		() => groupRepos({ repos, worktrees, machines }),
 		[repos, worktrees, machines],
 	);
-	const isRead = repos.every((read) => read.reply !== null);
+	const isReading = repos.some((read) => read.reply === null);
 	const failed = countFailed(groups);
 
 	useLiveReport(useNamedRows(groups), report);
@@ -50,8 +50,8 @@ export const ReposCard = ({ report }: ToolViewProps<CrewPageData, object>) => {
 			add={{ label: 'Add a repo', actionId: 'new' }}
 			hint="Say “ask Crew to check that signals still installs”"
 		>
-			{!isRead && groups.length === 0 && <div className="os-empty">Reading…</div>}
-			{isRead && groups.length === 0 && (
+			{isReading && groups.length === 0 && <div className="os-empty">Reading…</div>}
+			{isAllRead(repos) && groups.length === 0 && (
 				<div className="os-empty">
 					<p>No repos yet.</p>
 					<AskCrewRows asks={['Find the repos on this Mac']} />

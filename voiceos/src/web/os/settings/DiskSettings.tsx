@@ -35,7 +35,6 @@ const Disk = ({ machine }: { machine: string }) => {
 						</p>
 					}
 					command={{ type: 'trash_empty', confirm: true }}
-					machine={machine}
 					actionLabel="Empty the trash"
 					run={action.run}
 					onCancel={() => setConfirming(null)}
@@ -77,7 +76,6 @@ const Disk = ({ machine }: { machine: string }) => {
 						</ul>
 					}
 					command={{ type: 'clean', confirm: true }}
-					machine={machine}
 					actionLabel="Clean up"
 					run={action.run}
 					onCancel={() => setConfirming(null)}

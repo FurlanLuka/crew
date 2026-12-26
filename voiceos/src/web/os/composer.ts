@@ -142,17 +142,20 @@ export const keepWords = (ref: string, words: string): void => {
 	}
 };
 
-// The last words a row put in each box, so another row's take their place while nobody typed on.
-const filled = new Map<string, string>();
+// What a row last left in each box, and what was typed there before it, so another row's words take
+// that row's place while nobody typed on.
+const filled = new Map<string, { typed: string; text: string }>();
 let focusRef: string | null = null;
 
 // A sentence to finish and send, into the session's box or, until its card opens, its draft.
 export const fillBox = (ref: string, words: string, isFocused: boolean): void => {
 	const draft = drafts.get(ref) ?? '';
-	const text = draft === filled.get(ref) ? words : withWords(draft, words);
+	const last = filled.get(ref);
+	const typed = last && draft === last.text ? last.typed : draft;
+	const text = withWords(typed, words);
 	const box = boxes.get(ref);
 
-	filled.set(ref, text);
+	filled.set(ref, { typed, text });
 
 	if (box) {
 		box.fill(text, isFocused);

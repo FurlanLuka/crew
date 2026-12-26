@@ -508,8 +508,8 @@ until it restarts.
   through `/api/crew` and never enter a pane's data. **"/"** is `SlashMenu` over the shared `web/slash-commands.ts`. **One design at every
   size** (`web/small-screen.ts`, read live): small = ≤ 600 px wide, or short and touch; side cards then slide up from the bottom. No
   separate phone version. The page asks `GET /api/v1/os` which keys are missing, opens a session with `POST
-  /api/v1/os/sessions` and talks to it on `/ws/os/:id`. It draws the page's own stream, ask sheets (with `SayHintsContext`: the words that answer
-  them), mode and model chips and attachments, fed by `adapt.ts`. `web/os/workspace/` is what the cards stand on (tools,
+  /api/v1/os/sessions` and talks to it on `/ws/os/:id`. It draws the page's own stream, ask sheets (each with the words that answer
+  it), mode and model chips and attachments, fed by `adapt.ts`. `web/os/workspace/` is what the cards stand on (tools,
   collections, the session's client, microphone and speaker);
   what is said with a session in the big card and is no other request is its message, sent as the
   sentence ends: the `send` action's text is `direct` (`param.text(…, { direct })`, `takesSpeech` in
@@ -560,6 +560,11 @@ until it restarts.
   risk: it stops accidents and misheard words, not a hostile model (its shell is the developer's), and it
   reads the command's text loosely, so a mere mention can ask too. Below Claude Code
   `MIN_ASK_VERSION` Auto mode could answer a hook's ask, so there it denies.
+  A phone can answer that card like any other, so what `/api/crew` refuses a phone (restore, uninstall) is
+  kept off the page's buttons there, not out of reach of its sessions.
+  Crew's conversation outlives its prompt, so a changed `SETUP_ORIENTATION` is briefed to it once
+  (`versionOf`, the registry's `briefing`). Every page session has `CREW_IN_CHAT` set, and crew then prints
+  its page's links without the sign-in token.
   **The cards** (`tools/crew-tools.tsx`): workstreams, repos (big cards), workstream, repo and the two add
   forms (beside). They read crew themselves through `/api/crew`, each machine on its own
   (`use-crew-everywhere.ts`), and a pane's data holds refs and names only, so no value reaches voice or a
@@ -570,7 +575,9 @@ until it restarts.
   **First run** (`web/first-run/`, `memory/first-run.ts`): shown while `GET /api/v1/os` says
   `isOnboarded: false` (nothing saved and crew listed no workstream; a list that has not come is unknown,
   never a first run; never on a phone): Claude Code (`GET /api/v1/claude`), then the voice keys, skippable,
-  then `POST /api/v1/onboarded`.
+  then `POST /api/v1/onboarded`, which also starts a Crew that had found no Claude Code. Passed without one,
+  Crew's empty card says what to install (`CrewHello`).
+  `/ws` only answers an earlier release's page, so that it reloads itself (`gateway/server.ts`).
   **Active sessions and names** are Chat's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process and is browsed and activated on the page. `shared/active.ts` is the one
   reading of `state.active` outside the reducer and its persistence: `isActive` (never a setup

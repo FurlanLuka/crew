@@ -526,7 +526,7 @@ hands that workstream's main session the failure, with its log. Asking the sessi
 
 ## Settings
 
-![Settings: workstreams, repos and machines, then phone and tablet, voice and what you can say under Chat, then Discord, updates and the rest under crew](../images/chat/settings.png)
+![Settings: workstreams, repos and machines, then phone and tablet, voice and what you can say under Chat, then Discord, updates and the rest under System](../images/chat/settings.png)
 
 The gear at the right end of the top bar opens **Settings**; press it again to go back. Each row opens
 its details beside the list:
@@ -538,7 +538,7 @@ its details beside the list:
 - **Discord**: where messages and files go, and turning it off.
 
 The others are crew's own: **Workstreams**, **Repos** and **Machines** at the top, and **Updates**,
-**Backups**, **Addresses and proxy**, **Disk** and **Uninstall crew** under crew.
+**Backups**, **Addresses and proxy**, **Disk** and **Uninstall crew** under System.
 [Crew and settings](setup.md) describes them.
 
 ## Voice keys

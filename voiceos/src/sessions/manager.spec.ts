@@ -10,10 +10,10 @@ import {
 	connectStore,
 	describeMissingFolder,
 } from './manager.js';
-import { createSetupWorktree } from './setup-session.js';
+import { SETUP_ORIENTATION, createSetupWorktree } from './setup-session.js';
 import { loadRegistry, recordSession } from './registry.js';
 import { writeSecretFile } from './secrets.js';
-import { BRIEFING_VERSION } from './voice-context.js';
+import { BRIEFING_VERSION, appendVoiceContext, versionOf } from './voice-context.js';
 import { describeAttached, resolveAttachment, storeAttachment } from './attachments.js';
 import { PEER_ALLOWED_TOOLS } from './session-ask-tools.js';
 import { BUDGET_STOP_SUMMARY, FORK_UNAVAILABLE_NOTICE, buildForkCompact } from './task-run.js';
@@ -2162,6 +2162,76 @@ describe('the Crew session', () => {
 
 		expect(answer).toMatchObject({ hookSpecificOutput: { permissionDecision: 'ask' } });
 		expect(other?.hooks).toBeUndefined();
+		manager.stopAll();
+	});
+
+	describe('its conversation from an earlier release', () => {
+		// briefed: what its registry entry says it was last told.
+		const resumeCrew = async (briefed: string) => {
+			const store = new Store();
+			const fake = createFakeQuery();
+			const registryFile = join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json');
+
+			recordSession({ file: registryFile, ref: 'setup', sessionId: 's-1', briefing: briefed });
+			const manager = new SessionManager({
+				...connectStore(store),
+				registryFile,
+				home: '/h',
+				hasFolder: () => true,
+				fetchOrientation: async () => SETUP_ORIENTATION,
+				runQuery: fake.runQuery,
+			});
+
+			store.onEffect(manager.handle);
+			store.dispatch({ type: 'worktrees', worktrees: [createSetupWorktree('/h')] });
+			await waitTick();
+			store.dispatch({ type: 'send', ref: 'setup', text: 'add signals' });
+			await waitTick();
+			store.dispatch({ type: 'send', ref: 'setup', text: 'and start it' });
+			await waitTick();
+			manager.stopAll();
+
+			return { sent: fake.sent, briefing: loadRegistry(registryFile).setup?.briefing };
+		};
+
+		it('told what Crew is now, once, though Chat’s own context is the one it has', async () => {
+			const { sent, briefing } = await resumeCrew(BRIEFING_VERSION);
+
+			expect(sent[0]).toContain('You are Crew');
+			expect(sent[0]?.endsWith('add signals')).toBe(true);
+			expect(sent[1]).toBe('and start it');
+			expect(briefing).toBe(versionOf(appendVoiceContext(SETUP_ORIENTATION)));
+		});
+
+		it('told already → its words go as said', async () => {
+			const { sent } = await resumeCrew(versionOf(appendVoiceContext(SETUP_ORIENTATION)));
+
+			expect(sent).toEqual(['add signals', 'and start it']);
+		});
+	});
+
+	it('no Claude Code on this machine → what to install, and nothing started', async () => {
+		const store = new Store();
+		const fake = createFakeQuery();
+		const manager = new SessionManager({
+			...connectStore(store),
+			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-')), 'sessions.json'),
+			home: '/h',
+			hasFolder: () => true,
+			fetchOrientation: async () => '',
+			findClaude: () => null,
+			runQuery: fake.runQuery,
+		});
+
+		store.onEffect(manager.handle);
+		store.dispatch({ type: 'worktrees', worktrees: [createSetupWorktree('/h')] });
+		await waitTick();
+
+		expect(fake.started).toHaveLength(0);
+		expect(store.state.sessions.setup).toMatchObject({
+			status: 'stopped',
+			error: expect.stringContaining('https://claude.ai/install.sh'),
+		});
 		manager.stopAll();
 	});
 

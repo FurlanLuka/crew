@@ -1,5 +1,4 @@
-// Field shapes both doors check the same way: the page's WebSocket (gateway/validate.ts) and the
-// chat API (api/schema.ts). Browser-safe (zod only).
+// Field shapes the chat API (api/schema.ts) checks and the page keeps to. Browser-safe (zod only).
 import { z } from 'zod';
 import { MAX_TEXT_CHARS } from './protocol.js';
 import { TASK_LIMITS } from './tasks.js';

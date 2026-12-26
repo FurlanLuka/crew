@@ -44,7 +44,6 @@ export const RemoveWorkstream = ({
 			}
 			command={{ type: 'rm_workstream', ref: local, confirm: true }}
 			cost={cost}
-			machine={machine}
 			actionLabel="Remove workstream"
 			run={action.run}
 			onCancel={onCancel}

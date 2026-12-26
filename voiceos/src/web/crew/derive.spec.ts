@@ -22,12 +22,10 @@ describe('describeIssue', () => {
 			}),
 		).toBe('web is not listening · ready on :3000'));
 
-	it('under a line that already names the project, the project is not said twice', () => {
-		const issue = { stage: 'install', project: 'checkout-api', detail: 'ERR_PNPM' } as const;
-
-		expect(describeIssue(issue)).toBe('checkout-api install failed · ERR_PNPM');
-		expect(describeIssue(issue, { isNamed: false })).toBe('install failed · ERR_PNPM');
-	});
+	it('a failed install names the repo', () =>
+		expect(describeIssue({ stage: 'install', project: 'checkout-api', detail: 'ERR_PNPM' })).toBe(
+			'checkout-api install failed · ERR_PNPM',
+		));
 });
 
 describe('describeStages', () => {

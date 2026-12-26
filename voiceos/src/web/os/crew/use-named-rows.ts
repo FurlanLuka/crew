@@ -8,7 +8,11 @@ export const useNamedRows = (groups: CrewRowGroup[]): CrewPageData => {
 	const listed = JSON.stringify(
 		groups
 			.flatMap((group) => group.rows)
-			.map((row) => ({ id: row.id, name: row.title, state: row.state?.text ?? '' })),
+			.map((row) => ({
+				id: row.id,
+				name: row.title,
+				isFailed: row.state?.kind === 'failed',
+			})),
 	);
 
 	return useMemo(() => ({ rows: JSON.parse(listed) as CrewPageData['rows'] }), [listed]);

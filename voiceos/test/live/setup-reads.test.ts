@@ -21,7 +21,7 @@ import type {
 	CrewRoute,
 	CrewSetupStatus,
 	CrewSmoke,
-	CrewWorkspace,
+	CrewWire,
 	CrewWorktree,
 } from '../../src/web/crew/types.js';
 import { listServerLines } from '../../src/web/crew/worktree.js';
@@ -30,6 +30,13 @@ import { LIVE_JSON_TYPES } from '../support/json-evidence.js';
 const crewBin = process.env.CREW_BIN ?? '';
 const isLive = process.env.VOICEOS_LIVE === '1' && crewBin !== '';
 const REF = 'store-front/main';
+
+// crew ls workspaces --json, as far as this reads it.
+interface ListedWorkspace {
+	name: string;
+	worktrees: string[];
+	wires?: CrewWire[];
+}
 
 // What the page receives from POST /api/crew.
 interface PageReply {
@@ -320,7 +327,7 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 			},
 		);
 
-		const workspaces = jsonOf(await read({ type: 'ls_workspaces' })) as CrewWorkspace[];
+		const workspaces = jsonOf(await read({ type: 'ls_workspaces' })) as ListedWorkspace[];
 		expectArrayOf(workspaces, { name: 'string', project_count: 'number', dev_running: 'boolean' });
 		expect(workspaces[0]?.worktrees).toEqual(['main']);
 		expectArrayOf(workspaces[0]?.wires ?? [], {

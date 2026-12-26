@@ -82,17 +82,25 @@ export const showConfigValue = (field: ConfigField, config: ConfigShow | null): 
 };
 
 export type UpdateState =
-	{ kind: 'available'; current: string; latest: string } | { kind: 'line'; text: string };
+	| { kind: 'available'; current: string; latest: string }
+	// Installed, while crew's server still runs the one before it.
+	| { kind: 'restart'; installed: string }
+	| { kind: 'line'; text: string };
 
 // crew update --check --json for the page: a release to install, or the line crew update --check
 // prints (check.line) — crew's wording, never the page's own copy of it.
-export const describeUpdate = (check: UpdateCheck): UpdateState | null => {
+// running: the release crew's server is; one built from source ("dev") names none to compare.
+export const describeUpdate = (check: UpdateCheck, running: string | null): UpdateState | null => {
 	if (!check.current) {
 		return null;
 	}
 
 	if (check.available && check.latest && !check.error && !check.dev) {
 		return { kind: 'available', current: check.current, latest: check.latest };
+	}
+
+	if (running && running !== 'dev' && check.current !== running) {
+		return { kind: 'restart', installed: check.current };
 	}
 
 	return check.line ? { kind: 'line', text: check.line } : null;

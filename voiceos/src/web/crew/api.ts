@@ -137,6 +137,19 @@ interface UseCrewOptions {
 	pollMs?: number;
 }
 
+// What a read shows after its next answer: crew's data, or, when a poll got none (a dropped link, a
+// restarting server), what it had, so what is on screen and being typed there stays.
+export const keepData = <T>(last: T | null, reply: CrewReply | null): T | null =>
+	readCrewData<T>(reply) ?? last;
+
+interface Held<T> {
+	key: string | null;
+	reply: CrewReply | null;
+	data: T | null;
+}
+
+const NOTHING_READ = { key: null, reply: null, data: null };
+
 // One read, kept fresh. command: null to read nothing yet. The key is the command itself, so a new
 // field value is a new read.
 export const useCrew = <T>(
@@ -144,7 +157,7 @@ export const useCrew = <T>(
 	command: SetupCommand | null,
 	{ pollMs }: UseCrewOptions = {},
 ): UseCrew<T> => {
-	const [reply, setReply] = useState<CrewReply | null>(null);
+	const [held, setHeld] = useState<Held<T>>(NOTHING_READ);
 	const [isLoading, setIsLoading] = useState(command !== null);
 	const [tick, setTick] = useState(0);
 	const key = command ? `${machine} ${JSON.stringify(command)}` : null;
@@ -155,7 +168,7 @@ export const useCrew = <T>(
 		const current = commandRef.current;
 
 		if (!key || !current) {
-			setReply(null);
+			setHeld(NOTHING_READ);
 			setIsLoading(false);
 
 			return;
@@ -171,7 +184,11 @@ export const useCrew = <T>(
 				return;
 			}
 
-			setReply(next);
+			setHeld((last) => ({
+				key,
+				reply: next,
+				data: keepData(last.key === key ? last.data : null, next),
+			}));
 			setIsLoading(false);
 
 			if (pollMs) {
@@ -190,7 +207,7 @@ export const useCrew = <T>(
 
 	const refresh = useCallback(() => setTick((value) => value + 1), []);
 
-	return { data: readCrewData<T>(reply), reply, isLoading, refresh };
+	return { data: held.data, reply: held.reply, isLoading, refresh };
 };
 
 // A mutation in flight and its last answer, for a form's button and its result line.

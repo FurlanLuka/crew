@@ -1,19 +1,15 @@
 // One read on every machine within reach, each polled on its own, so a slow machine never holds the
 // others back.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
-import { type CrewReply, readCrewData, runCrew } from './api.js';
+import { type CrewReply, keepData, runCrew } from './api.js';
 
 export interface MachineRead<T> {
 	machine: string;
+	// Its last good answer: a poll that fails after one leaves it, with the refusal in reply.
 	data: T | null;
 	// null: not answered yet.
 	reply: CrewReply | null;
-}
-
-export interface UseCrewEverywhere<T> {
-	reads: MachineRead<T>[];
-	refresh: () => void;
 }
 
 interface Options {
@@ -24,9 +20,8 @@ export const useCrewEverywhere = <T>(
 	machines: string[],
 	command: SetupCommand,
 	{ pollMs }: Options,
-): UseCrewEverywhere<T> => {
-	const [replies, setReplies] = useState<Record<string, CrewReply>>({});
-	const [tick, setTick] = useState(0);
+): MachineRead<T>[] => {
+	const [reads, setReads] = useState<Record<string, Omit<MachineRead<T>, 'machine'>>>({});
 	const commandRef = useRef(command);
 	const listed = machines.join(' ');
 	const key = JSON.stringify(command);
@@ -44,7 +39,10 @@ export const useCrewEverywhere = <T>(
 				return;
 			}
 
-			setReplies((current) => ({ ...current, [machine]: reply }));
+			setReads((current) => ({
+				...current,
+				[machine]: { reply, data: keepData(current[machine]?.data ?? null, reply) },
+			}));
 			timers.set(
 				machine,
 				setTimeout(() => void read(machine), pollMs),
@@ -62,16 +60,10 @@ export const useCrewEverywhere = <T>(
 				clearTimeout(timer);
 			}
 		};
-	}, [listed, key, pollMs, tick]);
+	}, [listed, key, pollMs]);
 
-	const refresh = useCallback(() => setTick((value) => value + 1), []);
-
-	return {
-		reads: machines.map((machine) => {
-			const reply = replies[machine] ?? null;
-
-			return { machine, reply, data: readCrewData<T>(reply) };
-		}),
-		refresh,
-	};
+	return machines.map((machine) => ({
+		machine,
+		...(reads[machine] ?? { reply: null, data: null }),
+	}));
 };

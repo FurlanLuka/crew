@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { createClaudeStatusReader, readSignedIn } from './claude-status.js';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createClaudeRunner, createClaudeStatusReader, readSignedIn } from './claude-status.js';
 
 describe('readSignedIn', () => {
 	it('what claude auth status says; anything unreadable → unknown', () => {
@@ -34,6 +37,25 @@ describe('createClaudeStatusReader', () => {
 		expect(await read()).toEqual({ isInstalled: true, isSignedIn: true });
 	});
 
+	it('asked again while one is running → the same answer, one process', async () => {
+		let runs = 0;
+		const read = createClaudeStatusReader({
+			findClaude: () => '/x/claude',
+			run: async () => {
+				runs += 1;
+				await Bun.sleep(1);
+
+				return '{"loggedIn":true}';
+			},
+		});
+
+		await Promise.all([read(), read(), read()]);
+		expect(runs).toBe(1);
+
+		await read();
+		expect(runs).toBe(2);
+	});
+
 	it('it could not be run, or the SDK brings its own → installed, sign-in unknown', async () => {
 		const unknown = { isInstalled: true, isSignedIn: null };
 		const run = () => Promise.reject(new Error('EACCES'));
@@ -42,5 +64,21 @@ describe('createClaudeStatusReader', () => {
 			unknown,
 		);
 		expect(await createClaudeStatusReader({ findClaude: () => undefined, run })()).toEqual(unknown);
+	});
+});
+
+describe('createClaudeRunner', () => {
+	it('signed out it exits 1 with its answer on stdout → read; it gets the environment given, no more', async () => {
+		const bin = join(mkdtempSync(join(tmpdir(), 'voiceos-claude-')), 'claude');
+
+		writeFileSync(
+			bin,
+			`#!/bin/sh\necho "{\\"loggedIn\\": false, \\"seen\\": \\"$ONLY$HOME\\"}"\nexit 1\n`,
+		);
+		chmodSync(bin, 0o755);
+		const output = await createClaudeRunner({ ONLY: 'this' })(bin, ['auth', 'status']);
+
+		expect(JSON.parse(output)).toEqual({ loggedIn: false, seen: 'this' });
+		expect(readSignedIn(output)).toBe(false);
 	});
 });

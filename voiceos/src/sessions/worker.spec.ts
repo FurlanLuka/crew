@@ -129,7 +129,7 @@ describe('Worker', () => {
 			},
 			onSessionId: (sessionId) => sessionIds.push(sessionId),
 			onResumeFailed: () => undefined,
-			briefing: { pending: true, onBriefed: () => undefined },
+			briefing: { context: '## Chat', pending: true, onBriefed: () => undefined },
 			runQuery: ((call: {
 				prompt: AsyncIterable<{ message: { content: string } }>;
 				options: { env?: Record<string, string | undefined> };

@@ -117,7 +117,7 @@ export const turnLogBodySchema = z
 
 export type ApiTurnLog = z.infer<typeof turnLogBodySchema>;
 
-// The page's own line for crew's log (web/client-log.ts). Capped rather than refused: a long message is
+// The page's own line for crew's log (web/page-facts.ts). Capped rather than refused: a long message is
 // still worth its first words.
 export const pageLogBodySchema = z
 	.object({

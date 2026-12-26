@@ -3,8 +3,8 @@
 // What they do is the reducer's to decide; remote/mapping.ts takes their effects to another
 // machine. Pure.
 import { isActive } from '../shared/active.js';
-import { SETUP_REF, baseRef, isTaskRef } from '../shared/machine-ref.js';
-import { isReachable } from '../shared/machines.js';
+import { SETUP_REF, baseRef, isTaskRef, toLocalRef } from '../shared/machine-ref.js';
+import { isKnownMachineRef, isReachable } from '../shared/machines.js';
 import { canChooseMode } from '../shared/modes.js';
 import type { Action, Input, PendingAsk, SessionMode, State } from '../shared/protocol.js';
 import { findTask, isTaskClosed, type ToolWhere } from '../shared/tasks.js';
@@ -94,6 +94,10 @@ const planSend = (state: State, ref: string, text: string): ActPlan => {
 	return plan.isQueued ? { ok: true, inputs: plan.inputs, isQueued: true } : accept(...plan.inputs);
 };
 
+// Reads as a workstream on a machine there is: only crew's own list can say whether it exists.
+const isUnlistedWorkstream = (state: State, ref: string): boolean =>
+	isKnownMachineRef(state, ref) && /^[^/\s#]+\/[^/\s#]+$/.test(toLocalRef(ref));
+
 // A rename the reducer would not take: no letter or digit left, or the name another session has.
 const planRename = (state: State, ref: string, raw: string): ActPlan => {
 	const name = toSessionName(raw);
@@ -127,6 +131,12 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 		Object.hasOwn(state.names, ref)
 	) {
 		return accept({ type: 'rename_session', ref, name: '' });
+	}
+
+	// A workstream crew made moments ago: the next listing has it, and the reducer holds its activation
+	// until then (state/active.ts).
+	if (!session && request.type === 'activate' && isUnlistedWorkstream(state, ref)) {
+		return accept({ type: 'activate', ref });
 	}
 
 	if (!session) {

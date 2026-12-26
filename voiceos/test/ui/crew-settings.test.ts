@@ -22,6 +22,9 @@ registerHarness();
 const commandsOf = (type: SetupCommand['type']): SetupCommand[] =>
 	h.server.crew.calls.filter((call) => call.command.type === type).map((call) => call.command);
 
+const machineOf = (type: SetupCommand['type']): string | undefined =>
+	h.server.crew.calls.find((call) => call.command.type === type)?.machine;
+
 const showSection = async (page: Page, id: string, title: string) => {
 	await waitForTitle(page, 'Settings');
 	await bigCard(page).locator(`[data-ref="${id}"]`).getByRole('button', { name: 'Open' }).click();
@@ -169,7 +172,7 @@ describe('Addresses, disk and uninstall', () => {
 		await context.close();
 	});
 
-	it('another machine picked → read there', async () => {
+	it('another machine picked → read and saved there', async () => {
 		const { context, card } = await openSection('network', 'Addresses and proxy');
 
 		await card.getByRole('combobox', { name: 'Machine' }).selectOption('vm1');
@@ -178,6 +181,10 @@ describe('Addresses, disk and uninstall', () => {
 				(call) => call.machine === 'vm1' && call.command.type === 'config_show',
 			),
 		);
+		await card.getByRole('textbox', { name: 'Server IP' }).fill('10.0.0.9');
+		await card.getByRole('button', { name: 'Save' }).click();
+		await waitUntil(() => commandsOf('config_set').length === 1);
+		expect(machineOf('config_set')).toBe('vm1');
 		await context.close();
 	});
 
@@ -199,6 +206,39 @@ describe('Addresses, disk and uninstall', () => {
 			'an old check: /Users/dev/.crew/checks/store-api.json',
 		]);
 		expect(commandsOf('clean')).toEqual([]);
+		await confirm.getByRole('button', { name: 'Clean up' }).click();
+		await waitUntil(() => commandsOf('clean').length === 1);
+		expect(commandsOf('clean')).toEqual([{ type: 'clean', confirm: true }]);
+		expect(machineOf('clean')).toBe('local');
+		await context.close();
+	});
+
+	it('another machine picked → its trash is emptied and its leftovers cleared, never this Mac’s', async () => {
+		const { vm1 } = h.server.crew.machines;
+
+		if (vm1) {
+			vm1.cleanDryRun = [
+				{ kind: 'check', path: '/home/dev/.crew/checks/signals.json', removed: false },
+			];
+		}
+
+		const { context, page, card } = await openSection('disk', 'Disk');
+
+		await card.getByRole('combobox', { name: 'Machine' }).selectOption('vm1');
+		await card.getByText('1 thing', { exact: true }).waitFor();
+		await card.getByRole('button', { name: 'Clean up…' }).click();
+		await page
+			.getByRole('dialog', { name: "Clean up what's left behind?" })
+			.getByRole('button', { name: 'Clean up' })
+			.click();
+		await waitUntil(() => commandsOf('clean').length === 1);
+		await card.getByRole('button', { name: 'Empty now…' }).click();
+		await page
+			.getByRole('dialog', { name: 'Empty the trash?' })
+			.getByRole('button', { name: 'Empty the trash' })
+			.click();
+		await waitUntil(() => commandsOf('trash_empty').length === 1);
+		expect([machineOf('clean'), machineOf('trash_empty')]).toEqual(['vm1', 'vm1']);
 		await context.close();
 	});
 
@@ -223,6 +263,19 @@ describe('Addresses, disk and uninstall', () => {
 		expect(commandsOf('trash_empty')).toEqual([]);
 		await confirm.getByRole('button', { name: 'Empty the trash' }).click();
 		await waitUntil(() => commandsOf('trash_empty').length === 1);
+		await context.close();
+	});
+
+	it('uninstall that keeps the records → said so to crew', async () => {
+		const { context, page, card } = await openSection('uninstall', 'Uninstall crew');
+
+		await card.getByRole('button', { name: 'Uninstall crew…' }).click();
+		const confirm = page.getByRole('dialog');
+
+		await confirm.getByLabel('Type uninstall to confirm').fill('uninstall');
+		await confirm.locator('.btn.danger').click();
+		await waitUntil(() => commandsOf('uninstall').length === 1);
+		expect(commandsOf('uninstall')).toEqual([{ type: 'uninstall', mode: 'keep', confirm: true }]);
 		await context.close();
 	});
 

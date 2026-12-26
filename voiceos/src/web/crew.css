@@ -205,10 +205,6 @@
 	font: 12px var(--mono);
 	white-space: nowrap;
 }
-.progress-box > .fail {
-	border-radius: 0;
-	box-shadow: inset 0 1px 0 var(--sep);
-}
 /* The same select as Chat's (os.css): no native arrow, one chevron, the text kept clear of it. */
 .ov-add select {
 	appearance: none;

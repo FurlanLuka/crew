@@ -23,7 +23,7 @@ import { sendWords } from './mutations.js';
 import { openByRefActions, openRef } from './session-tools.js';
 
 export interface CrewPageData {
-	rows: { id: string; name: string; state: string }[];
+	rows: { id: string; name: string; isFailed: boolean }[];
 }
 
 export interface WorkstreamPaneData {
@@ -75,7 +75,7 @@ export const addRepo = defineTool({
 	describe: () => ({
 		title: 'Add a repo',
 		spokenTitle: 'the form for a repo',
-		subtitle: 'crew keeps its own clone, and yours is left alone',
+		subtitle: 'From a Git link, or a folder you already have',
 		context: { pane: 'a form that adds a repo', note: 'filled in by typing' },
 	}),
 	actions: () => [
@@ -137,7 +137,7 @@ export const repoView = defineTool({
 // --- The pages ---
 
 const describePage = (data: CrewPageData, title: string, one: string) => {
-	const failed = data.rows.filter((row) => /failed|died|issue|not listening/i.test(row.state));
+	const failed = data.rows.filter((row) => row.isFailed);
 
 	return {
 		title,
@@ -243,7 +243,7 @@ export const crewRoots = (): ActionSpec[] => [
 			},
 			said: ['ask crew', 'tell crew'],
 			suggest: false,
-			hint: 'only when Crew is told or asked something: “ask Crew to add the signals repo”, “tell Crew to update”',
+			hint: 'only when Crew is told or asked something: “ask Crew to add the signals repo”, “tell Crew to start store-front”',
 		},
 	),
 	root(CREW_ROOTS.workstreams, 'Open the workstreams', workstreamsPage, {

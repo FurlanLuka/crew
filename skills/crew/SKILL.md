@@ -113,7 +113,7 @@ crew server notes [<project>|--all] [--since=] [--grep=] [--lines=<n>] [--json] 
 crew server remote [status|stop]                            <up|down>\t<version>\t<busy|idle>\t<socket>
 crew server machines [ls] | add <ssh host> [--name=<name>] | rm <id> | rename <id> <name> | run <id> -- <crew command>   <id>\t<name>\t<host>\t<status>
 crew server machines ls      crew server machines add <ssh host> [--name=<name>]      crew server machines rm <id>      crew server machines rename <id> <name>
-crew server machines run <id> -- <crew command>          that crew's own output and exit code (255: SSH did not reach it, nothing ran)
+crew server machines run <id> -- <crew command>          that crew's own output and exit code (255: the SSH connection failed)
 crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>] | status | channels | send [--text=<message>] [--file=<path>]… | off
 crew server discord setup [--guild=<id>] [--text-channel=<name|id|voice>] [--channel=<name|id>]
                                                          server: <name> (<id>) / messages: #<name> (<id>) | <voice channel>'s chat (<id>) / ready: crew server discord send posts there
@@ -631,7 +631,7 @@ and a dropped link never stops them: the main reconnects, catches up from a snap
 line. `crew server machines` lists `<id>\t<name>\t<host>\t<status>` (status as the running server last saw
 it, `stopped` when it is not running). `crew server machines run <id> -- <crew command>` runs one crew
 command there (`crew server machines run vm1 -- dev status store-front/main`): input, output and exit code
-pass through, 255 means SSH did not reach it. A machine is a main or a remote, never both.
+pass through, 255 means the SSH connection failed (one lost midway may have left the command done: check before repeating it). A machine is a main or a remote, never both.
 
 **Plain sessions: `crew chat`.** crew's server can run plain Claude sessions beside the worktrees — a
 conversation in a folder of the user's choosing, with no workspace, worktree or crew orientation.

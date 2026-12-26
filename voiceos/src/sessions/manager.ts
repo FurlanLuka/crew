@@ -10,7 +10,8 @@ import { PermissionBridge } from './permissions.js';
 import { forgetSession, loadRegistry, markBriefed, recordSession } from './registry.js';
 import { isChangingWork, runSideAnswer } from './side-answer.js';
 import { Worker, buildWorkerEnv, type WorkerOptions } from './worker.js';
-import { BRIEFING_VERSION, appendVoiceContext } from './voice-context.js';
+import { INSTALL_COMMAND, SIGN_IN_COMMAND } from '../shared/claude-commands.js';
+import { VOICE_OS_CONTEXT, appendVoiceContext, versionOf } from './voice-context.js';
 import { describeAttached, resolveAttachment, writeChunk } from './attachments.js';
 import { baseRef, isTaskRef } from '../shared/machine-ref.js';
 import { readBudgetLeft, type TaskInfo } from '../shared/tasks.js';
@@ -26,6 +27,8 @@ import {
 import { TaskClaims } from './task-claims.js';
 
 const log = createLogger('sessions');
+
+const NO_CLAUDE = `Claude Code is not installed on this machine. Install it (${INSTALL_COMMAND}), run ${SIGN_IN_COMMAND} once to sign in, then restart this session.`;
 
 // What the manager needs to know of a session to start it: the cockpit reads its store, a remote
 // host its own worktree list.
@@ -450,22 +453,38 @@ export class SessionManager {
 		// A task works in its own copy, never the real checkouts: crew made it before Claude starts.
 		const cwd = task ? task.workdir : session.cwd;
 
-		// Claude Code started in a folder that is gone dies with a message about its native binary
-		// and libc: the real reason is said instead, and nothing starts.
-		if (!(this.options.hasFolder ?? existsSync)(cwd)) {
-			const text = describeMissingFolder({ ref, cwd, isRepoless: Boolean(session.isRepoless) });
-
-			log.warn('start refused: no folder', { ref, cwd });
-
+		const refuse = (text: string): void => {
 			if (task) {
 				this.tasks.releaseIfLatest(ref, generation);
 			}
 
 			this.options.emit({ type: 'session_notice', ref, text });
 			this.options.emit({ type: 'worker_exited', ref, error: text });
+		};
+
+		// Claude Code started in a folder that is gone dies with a message about its native binary
+		// and libc: the real reason is said instead, and nothing starts.
+		if (!(this.options.hasFolder ?? existsSync)(cwd)) {
+			log.warn('start refused: no folder', { ref, cwd });
+			refuse(describeMissingFolder({ ref, cwd, isRepoless: Boolean(session.isRepoless) }));
 
 			return;
 		}
+
+		const claudeBin = this.options.findClaude?.();
+
+		// null: none on this machine. Started anyway, the SDK's own error would name its files, not this.
+		if (claudeBin === null) {
+			log.warn('start refused: no claude', { ref });
+			refuse(NO_CLAUDE);
+
+			return;
+		}
+
+		// What a session made before today's prompt is told once. Crew's orientation is crew's own words,
+		// so a change to it reaches the conversation it already has; another's is read from its repos.
+		const context = session.isPinned ? appendVoiceContext(orientation) : VOICE_OS_CONTEXT;
+		const briefing = versionOf(context);
 
 		let claudeVersion: string | null = null;
 		const worker = new Worker({
@@ -496,11 +515,11 @@ export class SessionManager {
 					this.tasks.turnEnded(ref, observation);
 				}
 			},
-			onSessionId: (sessionId) =>
-				recordSession({ file: registryFile, ref, sessionId, briefing: BRIEFING_VERSION }),
+			onSessionId: (sessionId) => recordSession({ file: registryFile, ref, sessionId, briefing }),
 			briefing: {
-				pending: Boolean(resumeId) && record?.briefing !== BRIEFING_VERSION,
-				onBriefed: () => markBriefed(registryFile, ref, BRIEFING_VERSION),
+				context,
+				pending: Boolean(resumeId) && record?.briefing !== briefing,
+				onBriefed: () => markBriefed(registryFile, ref, briefing),
 			},
 			onResumeFailed: () => forgetSession(registryFile, ref),
 			runQuery: this.options.runQuery,
@@ -525,7 +544,7 @@ export class SessionManager {
 				claudeVersion = version;
 			},
 			permissionMode: this.modes.get(ref) ?? 'auto',
-			claudeBin: this.options.findClaude?.() ?? undefined,
+			claudeBin,
 			peerServer: () =>
 				this.peers.serverFor(
 					ref,

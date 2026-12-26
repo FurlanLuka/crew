@@ -126,8 +126,9 @@ repo with the step it's on, then the servers as they answer:
 
 ## Run it
 
-I asked Crew only to make it, so I start the servers myself. Settings → **Workstreams** lists every
-workstream, and **Open** shows `store/main` beside the list. **Start** starts its servers:
+Crew started its servers once the install was done. To see them without asking, or to stop and start
+them yourself, Settings → **Workstreams** lists every workstream, and **Open** shows `store/main`
+beside the list:
 
 ![store/main beside the Workstreams page: Running, 3 of 3 listening with Stop, Restart and Verify; web on localhost:54010, api on localhost:54012, the worker answered](../images/crew/workstream.png)
 

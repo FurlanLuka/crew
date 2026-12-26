@@ -1,6 +1,7 @@
 // The Workstreams and Repos pages' rows, pure: what every machine answered, merged. A ref carries its
 // machine, so the same name on two machines is two rows.
 import { LOCAL_MACHINE, refOn } from '../../shared/machine-ref.js';
+import { countOf } from '../count.js';
 import { describeRefusal, isOk } from './api.js';
 import { describeServer, readCheckFailure } from './derive.js';
 import type { MachineRead } from './use-crew-everywhere.js';
@@ -62,6 +63,37 @@ export const groupWorkstreams = (
 	return [...groups].map(([head, rows]) => ({ head, rows }));
 };
 
+interface DescribeWorkstreamsParams {
+	groups: CrewRowGroup[];
+	reads: MachineRead<unknown>[];
+}
+
+// The Workstreams page's line. What the list knows is what crew recorded: a server that died since is
+// its card's to say, so it never says that all is well.
+export const describeWorkstreams = ({ groups, reads }: DescribeWorkstreamsParams): string => {
+	const rows = groups.flatMap((group) => group.rows);
+	const failed = countFailed(groups);
+	const running = rows.filter((row) => row.state?.kind === 'running').length;
+
+	if (rows.length === 0) {
+		if (reads.some((read) => read.reply === null)) {
+			return 'Reading…';
+		}
+
+		return isAllRead(reads)
+			? 'A set of repos to work in, with its own branches and dev servers'
+			: 'Could not read them all';
+	}
+
+	return [
+		countOf(rows.length, 'workstream'),
+		running > 0 ? `${running} running` : '',
+		failed > 0 ? `${countOf(failed, 'needs', 'need')} a look` : '',
+	]
+		.filter(Boolean)
+		.join(' · ');
+};
+
 interface GroupReposParams {
 	repos: MachineRead<CrewProject[]>[];
 	// Kept checks are listed among these: a repo whose check failed.
@@ -102,6 +134,10 @@ export const listUnread = (reads: MachineRead<unknown>[], machines: CrewMachine[
 
 		return reply && !isOk(reply) ? [`${machine.title}: ${describeRefusal(reply)}`] : [];
 	});
+
+// Whether every machine asked has said what it holds: only then is an empty page crew having nothing.
+export const isAllRead = (reads: MachineRead<unknown>[]): boolean =>
+	reads.every((read) => read.data !== null);
 
 export const countFailed = (groups: CrewRowGroup[]): number =>
 	groups.flatMap((group) => group.rows).filter((row) => row.state?.kind === 'failed').length;

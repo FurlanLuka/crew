@@ -102,7 +102,7 @@ export const WorktreeEnvironment = ({
 						onChange={(event) => setText(event.target.value)}
 					/>
 					<select
-						aria-label="Which project"
+						aria-label="Which repo"
 						value={project}
 						onChange={(event) => setProject(event.target.value)}
 					>

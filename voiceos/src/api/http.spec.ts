@@ -466,6 +466,20 @@ describe('os', () => {
 		expect(await read()).toBe(true);
 	});
 
+	it('POST /onboarded → a Crew that found no Claude Code at the server’s start starts now', async () => {
+		const booted = boot({
+			firstRun: { isOnboarded: () => true, finish: () => undefined, noteListed: () => undefined },
+		});
+
+		booted.store.dispatch({ type: 'worker_exited', ref: 'setup', error: 'no Claude Code' });
+		booted.effects.length = 0;
+		await post(booted, 'onboarded');
+
+		expect(booted.effects).toContainEqual(
+			expect.objectContaining({ type: 'worker_start', ref: 'setup' }),
+		);
+	});
+
 	it('GET /claude → what this Mac has, never cached; not wired → 503', async () => {
 		const booted = boot({ readClaude: async () => ({ isInstalled: true, isSignedIn: false }) });
 		const response = await call({ booted, route: 'claude' });
@@ -1227,6 +1241,33 @@ describe('session actions', () => {
 		expect(booted.store.state.active).toContain(CHAT);
 		await expectAccepted(await post(booted, sessionPath(CHAT, 'deactivate')));
 		expect(booted.store.state.active).not.toContain(CHAT);
+	});
+
+	it('activate a workstream made moments ago → held, and active once crew lists it; no such machine → 404', async () => {
+		const booted = boot();
+		const made = 'store-front/search';
+
+		await expectAccepted(await post(booted, sessionPath(made, 'activate')));
+		expect(effectsOf(booted, 'refresh_worktrees').length).toBeGreaterThan(0);
+		expect(booted.store.state.active).not.toContain(made);
+
+		const { sessions } = booted.store.state;
+
+		booted.store.dispatch({
+			type: 'worktrees',
+			worktrees: [...Object.keys(sessions).filter((ref) => !ref.includes('#')), made].map(
+				(ref) => ({
+					...worktree(ref),
+					isPinned: ref === 'setup',
+				}),
+			),
+		});
+		expect(booted.store.state.active).toContain(made);
+		await expectError(
+			await post(booted, sessionPath('nowhere:store-front/search', 'activate')),
+			404,
+			'SESSION_NOT_FOUND',
+		);
 	});
 
 	it('activate a task, or deactivate the Crew session → 404, the active set as it was', async () => {
@@ -2319,14 +2360,42 @@ describe("a remote's setup session", () => {
 		);
 	});
 
-	it('changes to it are no events', () => {
-		const booted = boot();
-		const before = booted.store.state;
-		const { store } = booted;
+	it('changes to it are no events; the same ones to this Mac’s are', () => {
+		const changesOf = (ref: string) => {
+			const { store } = bootWithSetup();
+			const before = store.state;
 
-		store.dispatch({ type: 'ask_opened', ask: { ...question('old'), ref: REMOTE_SETUP } });
+			store.dispatch({ type: 'session_started', ref });
+			store.dispatch({ type: 'ask_opened', ask: { ...question('new'), ref } });
+			store.dispatch({ type: 'denied', ref, toolName: 'Bash', summary: 'rm -rf build' });
+			expect(store.state.asks.some((ask) => ask.id === 'new')).toBe(true);
 
-		expect(diffStates(before, store.state)).toEqual([]);
+			return diffStates(before, store.state);
+		};
+
+		expect(changesOf(REMOTE_SETUP)).toEqual([]);
+		expect(changesOf('setup').length).toBeGreaterThan(0);
+	});
+
+	it('a call blocked there → not listed, not allowed, not dismissed', async () => {
+		const booted = bootWithSetup();
+
+		booted.store.dispatch({
+			type: 'denied',
+			ref: REMOTE_SETUP,
+			toolName: 'Bash',
+			summary: 'rm -rf build',
+		});
+		const [denial] = booted.store.state.denials;
+		const listed = denialListSchema.parse(await (await call({ booted, route: 'denials' })).json());
+
+		expect(listed.denials).toEqual([]);
+
+		for (const verb of ['allow', 'dismiss']) {
+			const response = await post(booted, `denials/${path(denial!.id)}/${verb}`);
+
+			await expectError(response, 404, 'DENIAL_NOT_FOUND');
+		}
 	});
 });
 

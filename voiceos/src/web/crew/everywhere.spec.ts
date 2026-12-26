@@ -5,8 +5,10 @@ import type { CrewReply } from './api.js';
 import {
 	type CrewMachine,
 	countFailed,
+	describeWorkstreams,
 	groupRepos,
 	groupWorkstreams,
+	isAllRead,
 	listUnread,
 } from './everywhere.js';
 import type { CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
@@ -86,5 +88,31 @@ describe('listUnread', () => {
 			),
 		).toEqual(['Build box: no such command', 'GPU box is offline']);
 		expect(listUnread([read(LOCAL_MACHINE, null, null)], MACHINES.slice(0, 1))).toEqual([]);
+	});
+});
+
+describe('describeWorkstreams', () => {
+	const REFUSED: CrewReply = { code: 1, stdout: '', stderr: 'Error: x' };
+	const say = (reads: MachineRead<CrewWorkstream[]>[]) =>
+		describeWorkstreams({ groups: groupWorkstreams(reads, MACHINES), reads });
+
+	it('what runs and what failed, never that all is well', () =>
+		expect(say([read(LOCAL_MACHINE, WORKSTREAMS)])).toBe(
+			'3 workstreams · 1 running · 1 needs a look',
+		));
+
+	it('none: what they are, only once every machine said so', () => {
+		const empty = read<CrewWorkstream[]>(LOCAL_MACHINE, []);
+
+		expect(say([empty])).toContain('A set of repos to work in');
+		expect(say([empty, read<CrewWorkstream[]>('vm1', null, null)])).toBe('Reading…');
+		expect(say([empty, read<CrewWorkstream[]>('vm1', null, REFUSED)])).toBe(
+			'Could not read them all',
+		);
+	});
+
+	it('a machine that never answered → not all read; one that stopped answering still is', () => {
+		expect(isAllRead([read('vm1', null, REFUSED)])).toBe(false);
+		expect(isAllRead([read('vm1', WORKSTREAMS, REFUSED)])).toBe(true);
 	});
 });

@@ -170,7 +170,7 @@ The tutorials go in order, all with the same two repos, a React store front and 
 
 And the references:
 
-- [Set up](docs/guides/setup.md): the page for repos, workstreams and machines
+- [Crew and settings](docs/guides/setup.md): the session that sets crew up, and the pages for what it holds
 - [Chat](docs/guides/chat.md): everything Chat does, in detail
 - [Chat commands](docs/guides/chat-commands.md): its `/` commands, and what you can say
 - [How crew works](docs/concepts.md): repos, workstreams, tasks, bindings, checks, failures, other devices,

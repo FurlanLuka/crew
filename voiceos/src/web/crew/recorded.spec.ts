@@ -3,6 +3,15 @@ import type { StreamItem } from '../../shared/protocol.js';
 import { describeRecorded, listRecordedLines, splitCommandLine } from './recorded.js';
 
 describe('"✓ recorded" lines', () => {
+	it.each([
+		'crew rm workstream store-front/main --dry-run',
+		'crew import setup.json --plan',
+		'crew add binding store-front API_URL --dry-run',
+		'crew server machines run vm1 -- rm store-front --dry-run',
+	])('%s only says what it would do → nothing recorded', (command) =>
+		expect(describeRecorded(command)).toBeNull(),
+	);
+
 	it('splitCommandLine keeps quoted words together', () =>
 		expect(
 			splitCommandLine(`crew dev add signals --name=web --cmd="pnpm dev" --port=5173`),

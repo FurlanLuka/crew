@@ -21,20 +21,20 @@ describe('describeUpdate', () => {
 		);
 
 	it('crew update --check --json goldens → a release to install, or the line crew prints', () => {
-		expect(describeUpdate(readGolden<UpdateCheck>('update-check.json'))).toEqual({
+		expect(describeUpdate(readGolden<UpdateCheck>('update-check.json'), null)).toEqual({
 			kind: 'available',
 			current: '4.1.0',
 			latest: '4.2.0',
 		});
-		expect(describeUpdate(readGolden<UpdateCheck>('update-check-offline.json'))).toEqual({
+		expect(describeUpdate(readGolden<UpdateCheck>('update-check-offline.json'), null)).toEqual({
 			kind: 'line',
 			text: lines.update_offline,
 		});
-		expect(describeUpdate(readGolden<UpdateCheck>('update-check-dev.json'))).toEqual({
+		expect(describeUpdate(readGolden<UpdateCheck>('update-check-dev.json'), null)).toEqual({
 			kind: 'line',
 			text: lines.update_dev,
 		});
-		expect(describeUpdate(readGolden<UpdateCheck>('update-check-current.json'))).toEqual({
+		expect(describeUpdate(readGolden<UpdateCheck>('update-check-current.json'), null)).toEqual({
 			kind: 'line',
 			text: lines.update_current,
 		});
@@ -42,38 +42,55 @@ describe('describeUpdate', () => {
 
 	it('a dev build → never a release to install, even one crew called available', () => {
 		expect(
-			describeUpdate({
-				current: 'dev-abc123',
-				latest: '7.0.6',
-				available: true,
-				dev: true,
-				line: 'crew (dev build abc123) — l',
-			}),
+			describeUpdate(
+				{
+					current: 'dev-abc123',
+					latest: '7.0.6',
+					available: true,
+					dev: true,
+					line: 'crew (dev build abc123) — l',
+				},
+				null,
+			),
 		).toEqual({ kind: 'line', text: 'crew (dev build abc123) — l' });
 	});
 
 	it("anything but a release to install → crew's own line, word for word", () => {
 		expect(
-			describeUpdate({
-				current: 'dev',
-				latest: '4.2.0',
-				available: false,
-				line: 'crew (dev build) — x',
-			}),
+			describeUpdate(
+				{
+					current: 'dev',
+					latest: '4.2.0',
+					available: false,
+					line: 'crew (dev build) — x',
+				},
+				null,
+			),
 		).toEqual({ kind: 'line', text: 'crew (dev build) — x' });
 		expect(
-			describeUpdate({
-				current: '4.1.0',
-				available: true,
-				latest: '4.2.0',
-				error: 'offline',
-				line: 'l',
-			}),
+			describeUpdate(
+				{
+					current: '4.1.0',
+					available: true,
+					latest: '4.2.0',
+					error: 'offline',
+					line: 'l',
+				},
+				null,
+			),
 		).toEqual({ kind: 'line', text: 'l' });
 	});
 
+	it("installed, crew's server still on the one before → restart it; the same one, or a server built from source → nothing to do", () => {
+		const check = { current: '8.2.0', latest: '8.2.0', available: false, line: 'l' };
+
+		expect(describeUpdate(check, '8.1.0')).toEqual({ kind: 'restart', installed: '8.2.0' });
+		expect(describeUpdate(check, '8.2.0')).toEqual({ kind: 'line', text: 'l' });
+		expect(describeUpdate(check, 'dev')).toEqual({ kind: 'line', text: 'l' });
+	});
+
 	it('nothing read yet → nothing shown', () => {
-		expect(describeUpdate({})).toBeNull();
+		expect(describeUpdate({}, null)).toBeNull();
 	});
 });
 

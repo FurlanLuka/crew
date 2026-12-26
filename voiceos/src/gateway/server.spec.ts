@@ -184,20 +184,37 @@ describe('gateway', () => {
 			expect((await connect(port, { cookie })).status).toBe(403);
 		});
 
-		it("a session that is not this tab's → 404", async () => {
+		it('no Chat here → 404', async () => {
 			const { port } = bootGateway();
 
 			expect((await connect(port, { origin: createOrigin(port), cookie })).status).toBe(404);
 		});
 	});
 
-	it("the old page's socket is gone → 404", async () => {
+	it("an earlier release's page on /ws → signed in, told of another server each time, so it reloads", async () => {
 		const { port } = bootGateway();
-		const response = await fetch(`http://localhost:${port}/ws`, {
-			headers: { origin: createOrigin(port), cookie },
+		const url = `ws://localhost:${port}/ws`;
+		const refused = await fetch(url.replace('ws:', 'http:'), {
+			headers: { upgrade: 'websocket', connection: 'Upgrade', origin: createOrigin(port) },
 		});
+		const readServerId = () =>
+			new Promise<string>((resolve, reject) => {
+				const socket = new WebSocket(url, {
+					headers: { origin: createOrigin(port), cookie },
+				} as never);
 
-		expect(response.status).toBe(404);
+				socket.onmessage = (event) => {
+					const { type, serverId } = JSON.parse(String(event.data));
+
+					expect(type).toBe('snapshot');
+					resolve(serverId);
+				};
+
+				socket.onerror = reject;
+			});
+
+		expect(refused.status).toBe(401);
+		expect(await readServerId()).not.toBe(await readServerId());
 	});
 });
 

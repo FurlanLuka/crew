@@ -40,9 +40,11 @@ interface CreateClaudeStatusReaderParams {
 	run: RunClaude;
 }
 
-export const createClaudeStatusReader =
-	({ findClaude, run }: CreateClaudeStatusReaderParams) =>
-	async (): Promise<ApiClaudeStatus> => {
+export const createClaudeStatusReader = ({
+	findClaude,
+	run,
+}: CreateClaudeStatusReaderParams): (() => Promise<ApiClaudeStatus>) => {
+	const read = async (): Promise<ApiClaudeStatus> => {
 		const bin = findClaude();
 
 		if (bin === null) {
@@ -61,3 +63,15 @@ export const createClaudeStatusReader =
 			return { isInstalled: true, isSignedIn: null };
 		}
 	};
+
+	let current: Promise<ApiClaudeStatus> | null = null;
+
+	// Each read starts a process, so every page asking at once shares one.
+	return () => {
+		current ??= read().finally(() => {
+			current = null;
+		});
+
+		return current;
+	};
+};
