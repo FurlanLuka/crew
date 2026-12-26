@@ -27,7 +27,9 @@ export interface EarlyTurn {
 export interface RelayState {
 	fresh: string | null;
 	/** The turn that last answered a tool call and the request it was asked with, until a new message arrives */
-	answered: { turnId: string; request: string } | null;
+	answered: { turnId: string; request: string; isBeforeNews?: true } | null;
+	/** The turn Omnio was told of by an event: it asks nothing more about it, so a call ahead of new words is theirs */
+	told?: string | undefined;
 	/** The early turn of the utterance being heard */
 	early?: EarlyTurn | undefined;
 }
@@ -46,12 +48,15 @@ export type RelayEvent =
 	| { type: 'event_sent' }
 	/**
 	 * News was announced: a message Omnio never called the tool for is spent, so the next call is not its turn.
-	 * The repeat cache stays: a retry of a request held past its hold must never run it twice.
+	 * The repeat cache stays: a retry of a request held past its hold must never run it twice. The same words
+	 * being said again are a new request: "go there" is about the latest news.
 	 */
 	| { type: 'announce_sent' }
 	| { type: 'early_started'; turnId: string; text: string }
 	| { type: 'early_finished'; turnId: string; result: EarlyResult }
-	| { type: 'early_told'; turnId: string };
+	| { type: 'early_told'; turnId: string }
+	/** Omnio was sent what a turn did, with no call asking */
+	| { type: 'turn_told'; turnId: string };
 
 export type RelayEffect =
 	| {
@@ -153,7 +158,14 @@ const messageStep = (
 
 	switch (early.phase) {
 		case 'acted':
-			return { state: { fresh: early.turnId, answered: null }, effects: [] };
+			return {
+				state: {
+					fresh: early.turnId,
+					answered: null,
+					...(early.isTold ? { told: early.turnId } : {}),
+				},
+				effects: [],
+			};
 		case 'kept':
 			return {
 				state: heard,
@@ -171,9 +183,10 @@ const toolCallStep = (
 	state: RelayState,
 	{ callId, request, turnId, isAhead }: Extract<RelayEvent, { type: 'tool_call' }>,
 ): RelayStep => {
-	const { fresh, answered, early } = state;
+	const { fresh, answered, told, early } = state;
+	const isPast = isAhead && answered?.isBeforeNews === true;
 
-	if (fresh) {
+	if (fresh && !(isAhead && fresh === told)) {
 		return {
 			// Final words waiting for an early turn still wait for it
 			state: { ...state, fresh: null, answered: { turnId: fresh, request } },
@@ -182,7 +195,11 @@ const toolCallStep = (
 	}
 
 	// The same request again (a retry after a hold) must not repeat "create user" or "disable"
-	if (answered && (answered.request === request || isSameRequest(answered.request, request))) {
+	if (
+		answered &&
+		!isPast &&
+		(answered.request === request || isSameRequest(answered.request, request))
+	) {
 		return { state, effects: [{ type: 'answer_cached', callId, turnId: answered.turnId }] };
 	}
 
@@ -292,7 +309,14 @@ export const relayStep = (state: RelayState, event: RelayEvent): RelayStep => {
 		case 'event_sent':
 			return { state: EMPTY_RELAY, effects: [] };
 		case 'announce_sent':
-			return { state: { ...state, fresh: null }, effects: [] };
+			return {
+				state: {
+					...state,
+					fresh: null,
+					answered: state.answered && { ...state.answered, isBeforeNews: true },
+				},
+				effects: [],
+			};
 		case 'early_started':
 			return {
 				state: {
@@ -310,6 +334,8 @@ export const relayStep = (state: RelayState, event: RelayEvent): RelayStep => {
 			};
 		case 'early_finished':
 			return earlyFinishedStep(state, event);
+		case 'turn_told':
+			return { state: { ...state, told: event.turnId }, effects: [] };
 		case 'early_told':
 			return {
 				state:

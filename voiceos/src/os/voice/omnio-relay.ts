@@ -304,6 +304,8 @@ export class OmnioRelay {
 		// A dictation that ended elsewhere (another pane, a close) must not leave the news unsaid
 		this.setMuted(false);
 		this.apply({ type: 'announce_sent' });
+		// Said again after news, the same words are new
+		this.finishedWords = '';
 		this.note({ type: 'reply_due' });
 		this.line.sendJson({ type: 'event', source: 'system', content });
 	}
@@ -819,6 +821,7 @@ export class OmnioRelay {
 
 		if (this.owed.delete(turnId) && !isUnspoken(outcome)) {
 			this.tellDone(text, outcome);
+			this.apply({ type: 'turn_told', turnId });
 		}
 
 		// A call in Omnio's own wording did nothing, and said so: no other answer is coming for the words
