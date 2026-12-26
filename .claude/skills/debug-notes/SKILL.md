@@ -16,7 +16,7 @@ list them, stop after step 2 and report. Asked to fix them, go to the end.
 ```
 crew server debug-notes --lines=100 --json
 git log --all --format='%h %s%n%(trailers:key=Debug-note)' --grep='^Debug-note:'
-crew task ls crew/main
+crew task ls $CREW_REF
 ```
 
 - A handled note has its time in a commit's `Debug-note:` trailer. Match on the time (`at`, to the second),
@@ -36,7 +36,7 @@ crew task ls crew/main
 ## 3. What happened
 
 ```
-crew server debug-notes show <n> | grep -vP "\t(api|store|crew|crew-api)\t"
+crew server debug-notes show <n> | awk -F'\t' '$4 !~ /^(api|store|crew|crew-api)$/'
 crew server logs --machine=main --since=<at − 3m> --until=<at> --cat=os,os-turn,narrator --lines=300
 ```
 

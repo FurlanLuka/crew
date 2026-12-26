@@ -13,8 +13,9 @@ user-invocable: true
 # crew
 
 Everything crew does is a command. `--json` works on any of them, in any position; lists are
-tab-separated otherwise. Run the command instead of guessing state. This page is the everyday part;
-the table under "Look it up" says which file has the rest, and `crew help <cmd> [<sub>]` settles any doubt.
+tab-separated otherwise. Under `--json` progress goes to stderr; stdout is the document. Run the command
+instead of guessing state. This page is the everyday part; the table under "Look it up" says which file has
+the rest, and `crew help <cmd> [<sub>]` settles any doubt.
 
 ## Words
 
@@ -56,8 +57,9 @@ not crew's dev proxy.
 crew ls workstreams                 every workstream, its repos, running or stopped
 crew dev status [<ref>]             servers, ports, URLs
 crew task ls [<ref>]                open tasks and their status
-crew server status                  crew's own server (its links sign in: never repeat them)
+crew server status --json | grep -o '"healthy": *[a-z]*'   crew's own server, up or not
 ```
+Bare `crew server status` prints links that sign in: do not read it into a session.
 
 **Start, and prove it works**
 1. `crew dev start <ref>` (`restart` when it runs; add `--proxy` when `crew dev status` shows hostnames, not
@@ -103,7 +105,7 @@ tailscale` and `crew server phones` for Chat.
 
 **A problem in Chat the user flagged**: `crew server debug-notes`, then `crew server debug-notes show <n>`
 for the note and the log around it, then `crew server logs --since=… --until=…`. Take the notes one by one
-and say which are fixed, which are not, and why.
+and say which are fixed, which are not, and why. In crew's own repo its `debug-notes` skill does this.
 
 **Try a crew branch**: `crew server dev push` from its checkout, `crew server dev status` to follow.
 **Update**: `crew update --check`, `crew update`, then `crew server restart`. On a dev build the update puts the
@@ -122,8 +124,8 @@ command: `claude plugin update crew@crew`.
   terminal instead.
 - **Probe with `--help`.** Use `crew help <cmd>`. Older crews ignore the flag and run the command.
 - **Follow a log.** `crew dev logs … -f` and bare `crew debug` never return. Use `--lines=N`, `--tail=N`.
-- **Show a secret.** Override values, keys, the token in a sign-in link, a phone link. A key goes in on
-  stdin, by the user: `pbpaste | crew server keys set soniox`. One pasted into the chat is in the
+- **Show a secret.** Override values, binding values that hold a password or key, API keys, the token in a
+  sign-in link, a phone link. A key goes in on stdin, by the user: `pbpaste | crew server keys set soniox`. One pasted into the chat is in the
   transcript now: say so and suggest replacing it, without repeating it.
 - **Remove without showing the cost.** `--dry-run` first for `rm workstream`, `rm repo <ref> <repo>`,
   `clean`, `kill`, `restore`, `migrate`; say what is uncommitted or unmerged, then ask. Ask before `trash

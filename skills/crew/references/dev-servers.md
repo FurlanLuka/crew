@@ -2,10 +2,6 @@
 
 Starting, checking and reading servers; opening one on a phone; HTTPS.
 
-Older lines here say "project" for a repo, "workspace" for a project and "worktree" for a
-workstream: the words before crew 8.0. The commands spelled that way still work; prefer the new
-ones (`crew ls repos`, `crew add workstream`, `crew rm workstream`).
-
 ```
 crew dev start <project>[/<workstream>] [--proxy]
 crew dev stop [<project>[/<workstream>]]
@@ -39,18 +35,11 @@ crew dev tui <project>[/<workstream>]                              the launch pa
 **Proxy on other devices.** `--proxy` runs one reverse proxy on `<server_ip>:<proxy_port>`
 (`crew config show`; default the Wi-Fi IP and 80, domain `<server_ip>.nip.io`). Its own page
 at `http://<server_ip>:<proxy_port>/` lists every proxied URL — `crew dev start` prints it.
-Crew can only see this machine, so when a URL works here and not on a phone, have the user
-open that page there and branch on the answer:
-- It loads → the hostname is the problem: `<ip>.nip.io` resolves to a private IP, which
-  router DNS rebind protection (Fritz!Box, UniFi, dnsmasq, Pi-hole), NextDNS or iOS Private
-  Relay refuse. Fixes: allow `nip.io` in the router/resolver, turn off *Limit IP Address
-  Tracking* for that Wi-Fi on the iPhone, or `crew config set domain <own wildcard domain>`.
-- It does not load → the device cannot reach this machine: different network, guest/AP
-  isolation, VPN, cellular.
-- Tailscale sidesteps both: `crew config set server_ip $(tailscale ip -4)`, then `crew dev
-  restart <ref> --proxy` — the proxy is relaunched whenever its settings changed, and the
-  URLs work off the LAN too.
-Verify first that it is not this side: `crew dev proxy status` — `up` with the expected
+When a URL works here and not there, the `open-on-device` skill has the order to check things in (the
+hostname refused by DNS, or this machine out of reach). Tailscale sidesteps both causes: `crew config set
+server_ip $(tailscale ip -4)`, then `crew dev restart <ref> --proxy`; the proxy is relaunched whenever its
+settings changed, and the URLs work off the LAN too.
+`crew dev proxy status` is this side: `up` with the expected
 domain and port, or `up (not listening)` (the port is taken; the pane's last line is in the
 `!` warning `dev start` printed) or `down`. `crew dev proxy stop` kills the proxy alone.
 

@@ -2,10 +2,6 @@
 
 How repos in a workstream find each other: templates, scope, precedence.
 
-Older lines here say "project" for a repo, "workspace" for a project and "worktree" for a
-workstream: the words before crew 8.0. The commands spelled that way still work; prefer the new
-ones (`crew ls repos`, `crew add workstream`, `crew rm workstream`).
-
 Projects reach each other over localhost, and crew allocates the ports, so no static value
 in a `.env` can be right. A binding says which variable, and a template says how:
 

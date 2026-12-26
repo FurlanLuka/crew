@@ -2,10 +2,6 @@
 
 Disk, leaks, updates, settings, uninstall.
 
-Older lines here say "project" for a repo, "workspace" for a project and "worktree" for a
-workstream: the words before crew 8.0. The commands spelled that way still work; prefer the new
-ones (`crew ls repos`, `crew add workstream`, `crew rm workstream`).
-
 ```
 crew clean [--dry-run]                                  <kind>\t<path>\t<removed|would remove|pruned|would prune|failed: <reason>>  |  nothing to clean
 crew doctor [--install [--yes] [--with-claude]]         <name>\t<ok|missing>\t<required|optional>\t<why>\t<install>

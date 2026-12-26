@@ -2,10 +2,6 @@
 
 Export here, import there, one item at a time.
 
-Older lines here say "project" for a repo, "workspace" for a project and "worktree" for a
-workstream: the words before crew 8.0. The commands spelled that way still work; prefer the new
-ones (`crew ls repos`, `crew add workstream`, `crew rm workstream`).
-
 ```
 crew export [<file>|-] [--all | --projects=<a,b> [--workspaces=<x,y>]]     default file ./crew-export.json; - is stdout
 crew import <file>|- [--plan | --all [--replace] [--pull] [--no-install] [--no-smoke] [--wait] | project <name> [--path=<dir>] [--replace] [--name=<new>] [--setup=<cmd>] [--env-cmd=<cmd>] | workspace <name> [--pull] [--no-install] [--no-smoke] [--wait]]

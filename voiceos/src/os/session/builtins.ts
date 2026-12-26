@@ -81,10 +81,11 @@ export const back = (core: SessionCore, turnId: string | null): Outcome => {
 		return focus(core, plan.groupId, turnId);
 	}
 
-	const isAsking = core.workspace.pending !== null;
+	const asked = core.workspace.pending;
 	const outcome = close(core, plan.paneId, turnId);
 
-	return isAsking ? outcome : shown(outcome);
+	// The same as for a group: a question it dropped is said to be off
+	return core.workspace.pending === asked ? shown(outcome) : outcome;
 };
 
 /** Clears the workspace; it is one step in history, so "undo" brings everything back. */

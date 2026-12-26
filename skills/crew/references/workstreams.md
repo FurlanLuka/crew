@@ -2,10 +2,6 @@
 
 The runners that build a workstream, what they record, and the removals.
 
-Older lines here say "project" for a repo, "workspace" for a project and "worktree" for a
-workstream: the words before crew 8.0. The commands spelled that way still work; prefer the new
-ones (`crew ls repos`, `crew add workstream`, `crew rm workstream`).
-
 ```
 crew add workstream <project>/<name> [<repo>…] [--direct] [--like=<ref>] [--dir=<folder>] [--name=<title>] [--pull] [--no-install] [--no-smoke] [--wait]
 crew add repo <project>/<workstream> <repo>… [--direct] [--wait]   repos into one workstream (no slash: crew add project)

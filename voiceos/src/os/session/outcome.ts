@@ -94,6 +94,10 @@ export const isTaken = (outcome: Outcome): boolean =>
 export const isUnspoken = (outcome: Outcome): boolean =>
 	outcome.status === 'superseded' || isTaken(outcome);
 
+/** What Omnio says next about it is not to be heard: the session answers, or the screen has */
+export const quietensReply = (outcome: Outcome): boolean =>
+	outcome.status === 'delivered' || isShown(outcome);
+
 /** No reply is spoken: nothing to say, or the screen says it */
 export const isSilent = (outcome: Outcome): boolean => isUnspoken(outcome) || isShown(outcome);
 

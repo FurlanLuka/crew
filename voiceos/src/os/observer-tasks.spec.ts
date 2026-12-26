@@ -210,6 +210,15 @@ describe('Observer: a task is added only when one is asked for', () => {
 		expect(session.state.pending).toBeNull();
 	});
 
+	it('no session taking speech → "can you create a task" is still asked of Chat', async () => {
+		const { hear, sent, session } = await setup({ pick: () => 'new_task', canSpeak: false });
+
+		await hear('Can you create a task to fix the cart totals?');
+
+		expect(session.state.pending).not.toBeNull();
+		expect(sent()).toEqual([]);
+	});
+
 	it('"new task: …" → offered, confirmed by its name, added on yes', async () => {
 		const { hear, offered, added, sent, session } = await setup({ pick: () => 'new_task' });
 

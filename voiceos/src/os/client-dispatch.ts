@@ -10,7 +10,7 @@ import { ProviderKeyError } from './providers/provider-key.js';
 import { findPane } from './rules/workspace-rules.js';
 import { ANNOUNCED_OPEN_LABEL } from './session/announced-offer.js';
 import { type ChipPlan, chipCommandOf } from './session/chip-command.js';
-import { codeOf, isDone, type Outcome, refused, SPOKEN } from './session/outcome.js';
+import { codeOf, isDone, isShown, type Outcome, refused, SPOKEN } from './session/outcome.js';
 
 const log = createLogger('os');
 
@@ -261,7 +261,11 @@ const clicked = async (
 	});
 
 	if (relay.isOn) {
-		relay.clicked(label, { done: isDone(outcome), speech: outcome.speech });
+		relay.clicked(label, {
+			done: isDone(outcome),
+			speech: outcome.speech,
+			isSeen: isShown(outcome),
+		});
 	}
 };
 

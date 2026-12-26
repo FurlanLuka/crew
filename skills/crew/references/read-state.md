@@ -1,10 +1,8 @@
 # What crew has: the model and every read
 
-The model in full, and each command that only reads, with its output columns.
-
-Older lines here say "project" for a repo, "workspace" for a project and "worktree" for a
-workstream: the words before crew 8.0. The commands spelled that way still work; prefer the new
-ones (`crew ls repos`, `crew add workstream`, `crew rm workstream`).
+The model in full, and each command that reads, with its output columns. A few in the list also
+change things (`add`, `rm`, `set`, `off`, `empty`, `start`, `stop`, `restart`, `push`, `send`): those follow
+the rules under "Never" in SKILL.md.
 
 **Since crew 8.0 the nouns are repos, projects and workstreams.** A **workstream** (ref
 `<project>/<workstream>`) is one line of work: it owns its own repos — each a checkout of its

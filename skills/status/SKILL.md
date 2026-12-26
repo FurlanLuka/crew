@@ -11,7 +11,10 @@ user-invocable: true
 $ARGUMENTS is nothing, a `<project>` or a `<project>/<workstream>`.
 
 1. Run together: `crew ls workstreams --json` (it takes a `<project>`, never a full ref),
-   `crew dev status $ARGUMENTS --json`, `crew task ls $ARGUMENTS --json` and `crew server status --json`.
+   `crew dev status $ARGUMENTS --json`, `crew task ls $ARGUMENTS --json` and
+   `crew server status --json | grep -o '"healthy": *[a-z]*'` (the whole
+   status carries a link that signs in: do not read it). In a task (`echo $CREW_TASK` prints one) every
+   `crew dev` and `crew setup` is refused: leave the servers out and say so.
 2. For each workstream marked `installing`: `crew setup status <ref>`. For each with `dev_running`:
    `crew dev check <ref>`, one look, no `--wait`.
 
@@ -23,5 +26,5 @@ Answer with what needs the user first, and leave out a part that has nothing in 
 3. **Running**: each workstream with its servers, the check's verdict and clickable URLs.
 4. **Idle**: the other workstreams, on one line. A folder workstream has no servers; name its folder.
 
-crew's server is one word, up or down: its links sign in, never print them. Do not guess; if a
+crew's server is one word, up or down. Do not guess; if a
 command fails, show its error.

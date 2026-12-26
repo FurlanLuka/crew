@@ -1,9 +1,12 @@
 package help
 
 import (
+	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -250,75 +253,125 @@ func TestSkillDocumentsEveryUsage(t *testing.T) {
 	}
 }
 
-const crewSkillDir = "../../../skills/crew"
+const repoRoot = "../../.."
 
-// readCrewSkill is SKILL.md and the reference files beside it, each of which
-// it must link: an agent finds one no other way.
+// pluginFiles is the text of every file the patterns name, by its path from the
+// repo's root. A pattern that finds nothing fails: a moved folder must not turn a check off.
+func pluginFiles(t *testing.T, patterns ...string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	for _, pattern := range patterns {
+		found, err := filepath.Glob(filepath.Join(repoRoot, pattern))
+		if err != nil || len(found) == 0 {
+			t.Fatalf("%s: %d files, %v", pattern, len(found), err)
+		}
+		for _, file := range found {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			name, err := filepath.Rel(repoRoot, file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[filepath.ToSlash(name)] = string(data)
+		}
+	}
+	return files
+}
+
+// readCrewSkill is SKILL.md and the reference files beside it.
 func readCrewSkill(t *testing.T) (string, []string) {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(crewSkillDir, "SKILL.md"))
-	if err != nil {
-		t.Fatalf("skill: %v", err)
-	}
-	files, err := filepath.Glob(filepath.Join(crewSkillDir, "references", "*.md"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("references: %d files, %v", len(files), err)
-	}
 	var references []string
-	for _, file := range files {
-		if link := "(references/" + filepath.Base(file) + ")"; !strings.Contains(string(data), link) {
-			t.Errorf("SKILL.md does not link %s", link)
-		}
-		reference, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		references = append(references, string(reference))
+	for _, text := range pluginFiles(t, "skills/crew/references/*.md") {
+		references = append(references, text)
 	}
-	return string(data), references
+	return pluginFiles(t, "skills/crew/SKILL.md")["skills/crew/SKILL.md"], references
+}
+
+// An agent finds a reference file no other way than by SKILL.md's link to it.
+func TestSkillLinksEveryReference(t *testing.T) {
+	main, _ := readCrewSkill(t)
+	files := pluginFiles(t, "skills/crew/references/*.md")
+	linked := map[string]bool{}
+	for _, match := range regexp.MustCompile(`\]\((references/[^)#]+)`).FindAllStringSubmatch(main, -1) {
+		linked["skills/crew/"+match[1]] = true
+	}
+	for file := range files {
+		if !linked[file] {
+			t.Errorf("SKILL.md does not link %s", file)
+		}
+	}
+	for file := range linked {
+		if _, exists := files[file]; !exists {
+			t.Errorf("SKILL.md links %s, which does not exist", file)
+		}
+	}
 }
 
 // SKILL.md is loaded whole into every session that uses crew; the detail
 // belongs in the references, read one at a time.
 func TestSkillStaysShort(t *testing.T) {
-	main, _ := readCrewSkill(t)
-	if max := 12_000; len(main) > max {
-		t.Errorf("SKILL.md is %d bytes, over %d: move detail to references/", len(main), max)
+	const limit = 12_000
+	if main, _ := readCrewSkill(t); len(main) > limit {
+		t.Errorf("SKILL.md is %d bytes, over %d: move detail to references/", len(main), limit)
+	}
+}
+
+// commandsIn is every `crew …` a text tells an agent to run, inline or in a
+// fenced block, as its leading words; a placeholder or flag ends one.
+func commandsIn(text string) [][]string {
+	fence := regexp.MustCompile("(?ms)^```.*?^```")
+	word := `[a-z][a-z-]*`
+	// Inline code may be wrapped over two lines.
+	inline := regexp.MustCompile("`crew((?:\\s+" + word + ")+)")
+	line := regexp.MustCompile("(?m)^crew((?: " + word + ")+)")
+
+	matches := inline.FindAllStringSubmatch(fence.ReplaceAllString(text, ""), -1)
+	for _, block := range fence.FindAllString(text, -1) {
+		matches = append(matches, line.FindAllStringSubmatch(block, -1)...)
+	}
+	var commands [][]string
+	for _, match := range matches {
+		commands = append(commands, strings.Fields(match[1]))
+	}
+	return commands
+}
+
+// isRealCommand walks the help tree as far as it has subcommands; what follows is arguments.
+func isRealCommand(words []string) bool {
+	cmd := &Root
+	for _, word := range words {
+		if len(cmd.Subcommands) == 0 {
+			return true
+		}
+		if cmd = findSubcommand(cmd, word); cmd == nil {
+			return false
+		}
+	}
+	return true
+}
+
+func TestIsRealCommand(t *testing.T) {
+	text := "Run `crew server\n  phones add --name=x`, `crew server phones lend`.\n```\ncrew ls repos   every repo\ncrew lend\n```\n"
+	var got []string
+	for _, words := range commandsIn(text) {
+		got = append(got, fmt.Sprintf("%s: %t", strings.Join(words, " "), isRealCommand(words)))
+	}
+	want := []string{"server phones add: true", "server phones lend: false", "ls repos: true", "lend: false"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
 // A command a skill tells an agent to run must exist.
 func TestSkillsNameRealCommands(t *testing.T) {
-	root := filepath.Join("..", "..", "..")
-	var files []string
-	for _, pattern := range []string{"skills/*/SKILL.md", "skills/*/references/*.md", "agents/*.md"} {
-		found, _ := filepath.Glob(filepath.Join(root, pattern))
-		files = append(files, found...)
-	}
-	inline := regexp.MustCompile("`crew ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?")
-	fenced := regexp.MustCompile("(?m)^crew ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?")
-	fence := regexp.MustCompile("(?ms)^```.*?^```")
-	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		matches := inline.FindAllStringSubmatch(string(data), -1)
-		for _, block := range fence.FindAllString(string(data), -1) {
-			matches = append(matches, fenced.FindAllStringSubmatch(block, -1)...)
-		}
-		for _, match := range matches {
+	for file, text := range pluginFiles(t, "skills/*/SKILL.md", "skills/*/references/*.md", "agents/*.md", ".claude/skills/*/SKILL.md") {
+		for _, words := range commandsIn(text) {
 			// crew server's old name: works for good, and is not in the help.
-			if match[1] == "voice" {
-				continue
-			}
-			cmd := findSubcommand(&Root, match[1])
-			if cmd == nil {
-				t.Errorf("%s: no such command: %s", file, match[0])
-				continue
-			}
-			if match[2] != "" && len(cmd.Subcommands) > 0 && findSubcommand(cmd, match[2]) == nil {
-				t.Errorf("%s: no such command: %s", file, match[0])
+			if words[0] != "voice" && !isRealCommand(words) {
+				t.Errorf("%s: no such command: crew %s", file, strings.Join(words, " "))
 			}
 		}
 	}
@@ -327,29 +380,41 @@ func TestSkillsNameRealCommands(t *testing.T) {
 // Claude Code reads a skill's or an agent's name and description only from a header whose
 // fences and keys each start a line; a reflowed one turns into prose and it is never picked up.
 func TestPluginFilesKeepTheirHeader(t *testing.T) {
-	root := filepath.Join("..", "..", "..")
-	var files []string
-	for _, pattern := range []string{"skills/*/SKILL.md", "agents/*.md", ".claude/skills/*/SKILL.md"} {
-		found, err := filepath.Glob(filepath.Join(root, pattern))
-		if err != nil || len(found) == 0 {
-			t.Fatalf("%s: %d files, %v", pattern, len(found), err)
-		}
-		files = append(files, found...)
-	}
-	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		rest, opens := strings.CutPrefix(string(data), "---\n")
+	name := regexp.MustCompile(`(?m)^name: (\S+)$`)
+	for file, text := range pluginFiles(t, "skills/*/SKILL.md", "agents/*.md", ".claude/skills/*/SKILL.md") {
+		rest, opens := strings.CutPrefix(text, "---\n")
 		header, _, closes := strings.Cut(rest, "\n---\n")
 		if !opens || !closes {
 			t.Errorf("%s has no header between --- lines", file)
 			continue
 		}
-		for _, key := range []string{"name:", "description:"} {
-			if !strings.Contains("\n"+header, "\n"+key) {
-				t.Errorf("%s: its header has no %s line", file, key)
+		if !strings.Contains("\n"+header, "\ndescription:") {
+			t.Errorf("%s: its header has no description: line", file)
+		}
+		want := strings.TrimSuffix(path.Base(file), ".md")
+		if want == "SKILL" {
+			want = path.Base(path.Dir(file))
+		}
+		if match := name.FindStringSubmatch(header); match == nil || match[1] != want {
+			t.Errorf("%s: its header does not say name: %s", file, want)
+		}
+	}
+}
+
+// An agent lists its skills by name; one renamed or removed is dropped without a word.
+func TestAgentsNameRealSkills(t *testing.T) {
+	skills := pluginFiles(t, "skills/*/SKILL.md")
+	list := regexp.MustCompile(`(?m)^skills:\n((?:  - .+\n)+)`)
+	for file, text := range pluginFiles(t, "agents/*.md") {
+		match := list.FindStringSubmatch(text)
+		if match == nil {
+			t.Errorf("%s lists no skills", file)
+			continue
+		}
+		for _, item := range strings.Split(strings.TrimSpace(match[1]), "\n") {
+			skill := strings.TrimPrefix(strings.TrimSpace(item), "- ")
+			if _, exists := skills["skills/"+skill+"/SKILL.md"]; !exists {
+				t.Errorf("%s: no such skill: %s", file, skill)
 			}
 		}
 	}

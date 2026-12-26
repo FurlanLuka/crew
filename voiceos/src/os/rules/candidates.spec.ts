@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { candidatesOf, confirmTextOf, suggestionsOf } from './candidates.js';
-import { sharesGroup } from './decide.js';
+import { OPEN_BY_NAME } from '../../shared/os-protocol.js';
+import { isOneRequest } from './decide.js';
 import { groupKeyOf } from './workspace-rules.js';
 import { actionSpec, pane, paneResult, workspace } from './test-factories.js';
 
@@ -65,40 +66,63 @@ describe('candidatesOf', () => {
 		expect(candidates.find((c) => c.key === 'builtin.close')?.group).toBe('close:kofi');
 	});
 
-	it('opening a card that waits in orbit → the same as going back to it, so never a question between them', () => {
-		const task = { tool: 'task', args: { ref: 'store-front/main#7' } };
-		const open = actionSpec({ id: 'open:7', label: 'Open Cart totals', placement: 'new', ...task });
-		const other = actionSpec({
-			id: 'open:8',
-			label: 'Open Coupons',
-			placement: 'new',
-			tool: 'task',
-			args: { ref: 'store-front/main#8' },
-		});
-		const state = workspace([
-			[pane('tasks', { result: paneResult({ actions: [open, other] }) })],
-			[pane('totals', task)],
-		]);
-		const [, orbit] = state.groups;
+	describe('a card that waits in orbit', () => {
+		const totals = { tool: 'task', args: { ref: 'store-front/main#7' } };
+		const main = 'main';
+		const side = 'side';
+		/** Whether a near-tie between this action and going back to the card is one request */
+		const isOne = (spec: Parameters<typeof actionSpec>[0], from: string | null) => {
+			const action = actionSpec({ id: 'open', ...totals, ...spec });
+			const on = (id: string) =>
+				pane(id, { result: paneResult({ actions: from === id ? [action] : [] }) });
+			const placed = workspace([[on(main), on(side)], [pane('totals', totals)]]);
+			const state = {
+				...placed,
+				groups: placed.groups.map((group, index) =>
+					index === 1 ? { ...group, key: groupKeyOf(totals.tool, totals.args) } : group,
+				),
+			};
+			const candidates = candidatesOf({
+				state,
+				roots: from === null ? [action] : [],
+				canUndo: false,
+				source: 'transcript',
+			});
+			const opening = candidates.find((c) => c.key === `${from ?? 'root'}.open`);
+			const back = candidates.find((c) => c.kind === 'focus');
 
-		if (orbit) {
-			orbit.key = groupKeyOf(task.tool, task.args);
-		}
-
-		const candidates = candidatesOf({ state, roots, canUndo: false, source: 'transcript' });
-		const byKey = (key: string) => {
-			const found = candidates.find((c) => c.key === key);
-
-			if (!found) {
-				throw new Error(key);
-			}
-
-			return found;
+			return opening && back ? isOneRequest(opening, back) : null;
 		};
-		const back = byKey(`focus.${orbit?.id}`);
 
-		expect(sharesGroup(byKey('tasks.open:7'), back)).toBe(true);
-		expect(sharesGroup(byKey('tasks.open:8'), back)).toBe(false);
+		it.each([
+			['opened as a new group', { placement: 'new' }, main, true],
+			['opened from anywhere', { placement: 'new' }, null, true],
+			['opened by its name', { placement: 'new', tool: 'find', group: OPEN_BY_NAME }, null, true],
+			['in place of the main card', { placement: 'replace' }, main, true],
+			['in place of a side card', { placement: 'replace' }, side, false],
+			['beside', { placement: 'beside' }, main, false],
+			['another card', { placement: 'new', args: { ref: 'store-front/main#8' } }, main, false],
+			[
+				'with something still to be said',
+				{ placement: 'new', params: { status: { type: 'text' } } },
+				main,
+				false,
+			],
+		] as const)('%s → one request with going back to it: %p', (_name, spec, from, want) => {
+			expect(isOne(spec, from)).toBe(want);
+		});
+
+		it('two cards in orbit → never one request', () => {
+			const candidates = candidatesOf({
+				state: workspace([[pane('a')], [pane('b')], [pane('c')]]),
+				roots: [],
+				canUndo: false,
+				source: 'transcript',
+			});
+			const [first, second] = candidates.filter((c) => c.kind === 'focus');
+
+			expect(first && second && isOneRequest(first, second)).toBe(false);
+		});
 	});
 
 	it('no offer → no offer options', () => {

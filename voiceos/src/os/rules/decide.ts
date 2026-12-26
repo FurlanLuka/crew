@@ -4,6 +4,7 @@ import {
 	type ActionSpec,
 	type Args,
 	isVerbatim,
+	OPEN_BY_NAME,
 	type ToolKind,
 	type TurnSource,
 	unboundVerbatimOf,
@@ -59,10 +60,17 @@ interface DecideParams {
 const groupOf = (c: Candidate): string | null =>
 	c.group ?? (c.kind === 'action' ? (c.action.group ?? c.action.tool) : null);
 
-const groupsOf = (c: Candidate): string[] => [groupOf(c), c.reaches].flatMap((each) => each ?? []);
-
 export const sharesGroup = (a: Candidate, b: Candidate): boolean =>
-	groupsOf(a).some((group) => groupsOf(b).includes(group));
+	groupOf(a) !== null && groupOf(a) === groupOf(b);
+
+/** `b` opens the card `a` goes back to: named outright, or by an action that opens any card by its name. */
+const isReachedBy = (a: Candidate, b: Candidate): boolean =>
+	(b.reaches !== undefined && b.reaches === groupOf(a)) ||
+	(a.kind === 'focus' && groupOf(b) === OPEN_BY_NAME);
+
+/** Either way the same thing happens: whichever is likelier runs, and nobody is asked. */
+export const isOneRequest = (a: Candidate, b: Candidate): boolean =>
+	sharesGroup(a, b) || isReachedBy(a, b) || isReachedBy(b, a);
 
 /** The candidates an answer weighed, the likeliest first. */
 export const rankedOf = (action: ChoiceAnswer, candidates: Candidate[]): Candidate[] => {
@@ -104,7 +112,7 @@ export const decide = ({ action, entity, enums, candidates, confMin }: DecidePar
 	let merged = false;
 
 	if (action.confidence < confMin && second) {
-		const sameGroup = sharesGroup(top, second);
+		const sameGroup = isOneRequest(top, second);
 		const bothMeta = top.kind === 'meta' && second.kind === 'meta';
 
 		if (sameGroup) {

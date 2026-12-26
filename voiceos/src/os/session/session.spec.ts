@@ -579,7 +579,7 @@ describe('WorkspaceSession: back and close everything', () => {
 		const toMain = await session.perform({ type: 'back', turnId: 't' });
 		const nowhere = await session.perform({ type: 'back', turnId: 't' });
 
-		expect(toMain.status).toBe('done');
+		expect(toMain).toMatchObject({ status: 'done', isShown: true });
 		expect(centreOf(session.state).map((p) => p.tool)).toEqual(['users-table']);
 		expect(nowhere).toMatchObject({ code: 'NOTHING_TO_GO_BACK' });
 	});
@@ -617,6 +617,18 @@ describe('WorkspaceSession: a dropped confirmation is said out loud', () => {
 			speech: "Okay, I won't disable Kofi. Back to the overview.",
 		});
 		expect(session.state.pending).toBeNull();
+	});
+
+	it('going back from the side pane that asks → dropped, and said so', async () => {
+		const { session, kofi } = await withKofi();
+		await run(session, disable, kofi);
+
+		const outcome = await session.perform({ type: 'back', turnId: 't' });
+
+		expect(outcome).toEqual({
+			status: 'done',
+			speech: "Okay, I won't disable Kofi. Back to the admins.",
+		});
 	});
 
 	it('closing the pane that asks → dropped, and said so', async () => {

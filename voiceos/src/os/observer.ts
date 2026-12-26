@@ -325,8 +325,8 @@ export class Observer {
 			// Shown until they go
 			this.caption(turn, { phase: 'thinking', heard: this.heldText, call });
 		} else if (isTaken(outcome) || (isHeard && isShown(outcome))) {
-			// The words are in the field or on their way now, or the screen is the answer, and no reply is coming to end the caption that
-			// showed them
+			// The words are in the field or on their way, or the screen is the answer: no reply is coming to end
+			// the caption that showed them
 			this.caption(turn, { phase: 'idle', heard: '', call });
 		}
 
@@ -334,6 +334,7 @@ export class Observer {
 			turnId,
 			status: outcome.status,
 			code: codeOf(outcome),
+			isShown: isShown(outcome),
 			ms: this.clock.now() - startedAt,
 		});
 

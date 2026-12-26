@@ -61,6 +61,11 @@ describe('askedFor', () => {
 		'Okay, um, add a task to fix the totals',
 		'I want to create a new task',
 		'No, add a task.',
+		"I'd like to add a task",
+		'I’d like to create a new task',
+		'I think we need a new task',
+		'Alright, new task',
+		'In store-api, add a task to backfill the payments',
 	])('talking with a session, "%s" → still asked of Chat', (text) =>
 		expect(kept({ text, isTalking: true })).toBe(1),
 	);
@@ -69,6 +74,10 @@ describe('askedFor', () => {
 		'Can you create a new task to fix the totals?',
 		'So I left a note about the logo. Can you come up with mockups, and create a new task with this',
 		'The totals are off, add a task for it',
+		'Could you add a task',
+		'Create a new task with this',
+		'create a task for this please',
+		'In the last run the totals broke, so add a task',
 	])('talking with a session, "%s" → its message', (text) => {
 		expect(kept({ text, isTalking: true })).toBe(0);
 		expect(kept({ text })).toBe(1);

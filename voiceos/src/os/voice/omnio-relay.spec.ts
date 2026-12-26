@@ -528,6 +528,34 @@ describe('OmnioRelay: the line', () => {
 		expect(sentOf('event')).toHaveLength(2);
 	});
 
+	it.each<[string, (s: Setup) => unknown]>([
+		['something typed', (s) => s.relay.userText('Show me the admins')],
+		[
+			'voice off and on',
+			async (s) => {
+				s.relay.stop('test');
+				await s.relay.start();
+			},
+		],
+	])('news, then %s → clicks are told again', async (_name, between) => {
+		const s = await setup();
+
+		s.relay.sayLine('Task 9 is open.');
+		await between(s);
+		const before = s.sentOf('event').length;
+		s.relay.clicked('Overview', { done: true, speech: 'Here it is.' });
+
+		expect(s.sentOf('event')).toHaveLength(before + 1);
+	});
+
+	it('a click back → not told: the screen shows it', async () => {
+		const { relay, sentOf } = await setup();
+
+		relay.clicked('Go back', { done: true, speech: 'Back to the admins.', isSeen: true });
+
+		expect(sentOf('event')).toEqual([]);
+	});
+
 	it('news, then the person speaks → clicks are told again', async () => {
 		const { relay, said, sentOf } = await setup();
 
@@ -1748,7 +1776,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 	});
 
 	it('"can I go back?" → it goes back, and whatever Omnio makes of it is not heard; the next answer is', async () => {
-		const { omnio, said, session, audio, play } = await talking();
+		const { omnio, said, session, audio, play, captions } = await talking();
 
 		await said('Give me the overview.');
 		omnio.toolCall('c1', 'Give me the overview.');
@@ -1762,10 +1790,55 @@ describe('OmnioRelay: words for the session on screen', () => {
 		expect(session.state.groups[0]?.panes[0]?.result.title).toBe('store-front');
 		expect(resultOf({ omnio }, 'c2')).toMatchObject({ done: true, speech: '', reason: 'SHOWN' });
 		expect(audio()).toBe(0);
+		expect(captions().at(-1)).toMatchObject({ phase: 'idle', heard: '' });
 
 		await said('Give me the overview.');
 		play(9);
 		expect(audio()).toBe(1);
+	});
+
+	it.each([
+		['the same words', 'can I go back', true],
+		['its own wording', 'go back', true],
+		['the same words, still deciding when they land', 'can I go back', false],
+	])(
+		'going back called for ahead of the words, in %s → once, and not heard',
+		async (_name, request, isDecided) => {
+			const { omnio, hear, said, session, audio, play } = await talking();
+			const main = () => session.state.groups[0]?.panes[0]?.result.title;
+
+			await said('Give me the overview.');
+			omnio.toolCall('c1', 'Give me the overview.');
+			await tick();
+			hear('Can I go');
+			omnio.toolCall('c2', request);
+
+			if (isDecided) {
+				await tick();
+				expect(main()).toBe('Overview');
+			}
+
+			await said('Can I go back?');
+			await tick(5);
+			play(7);
+
+			expect(main()).toBe('store-front');
+			expect(audio()).toBe(0);
+		},
+	);
+
+	it('gone back with no call for it, then a call ahead of newer words → not answered with it', async () => {
+		const { omnio, hear, said } = await talking();
+		await said('Give me the overview.');
+		omnio.toolCall('c1', 'Give me the overview.');
+		await tick();
+		await said('Can I go back?');
+
+		hear('Give me the');
+		omnio.toolCall('c2', 'Give me the overview');
+		await tick();
+
+		expect(resultOf({ omnio }, 'c2')?.reason).not.toBe('SHOWN');
 	});
 
 	it.each([

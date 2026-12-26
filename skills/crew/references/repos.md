@@ -2,10 +2,6 @@
 
 Adding, configuring and proving a repo; the contract its dev server must meet.
 
-Older lines here say "project" for a repo, "workspace" for a project and "worktree" for a
-workstream: the words before crew 8.0. The commands spelled that way still work; prefer the new
-ones (`crew ls repos`, `crew add workstream`, `crew rm workstream`).
-
 ```
 crew add project <name> <url> [--setup=<cmd>] [--env-cmd=<cmd>]                  clones into ~/.crew/projects/<name>
 crew add project <url> [--setup=<cmd>] [--env-cmd=<cmd>]                         the same, named by the repo (…/store-api.git → store-api)

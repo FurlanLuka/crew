@@ -7,6 +7,8 @@ import { SOUNDS } from './direct.js';
 
 /** Words that may come between two of a phrase's: "create a quick task" says "create a task" */
 const MAX_BETWEEN = 1;
+/** A workstream named first: "in store-api, add a task" */
+const MAX_NAME_WORDS = 2;
 
 interface Span {
 	start: number;
@@ -58,21 +60,31 @@ export const isAskedFor = (action: ActionSpec, text: string): boolean =>
 
 /**
  * Asked of Chat itself: the request opens with it ("new task: …", "I want to add a task"). Deep in a longer
- * message, or put to someone ("can you create a task …"), it is asked of the session being talked with.
+ * message, put to someone ("can you create a task …"), or about something only the session knows ("create a task
+ * for this"), it is asked of the session being talked with.
  */
-const isAskedOfChat = (action: ActionSpec, text: string): boolean => {
-	if (!action.said) {
-		return true;
-	}
+const isAskedOfChat = (text: string, said: string[]): boolean => {
+	const words = wordsOf(text).map(({ word }) => word.replaceAll('’', "'"));
 
-	const words = wordsOf(text).map(({ word }) => word);
-
-	return spansOf(text, action.said).some(({ start }) =>
-		words
-			.slice(0, start)
-			.every((word) => word !== 'you' && (ASKING.has(word) || OPENERS.has(word))),
+	return spansOf(text, said).some(
+		({ start, end }) => isLeadIn(words.slice(0, start)) && !isOnlyPointing(words.slice(end)),
 	);
 };
+
+/** Only what comes before a request. "You" is someone else: the session. */
+const isLeadIn = (words: string[]): boolean => {
+	const others = words.filter((word) => !ASKING.has(word) && !OPENERS.has(word));
+
+	return (
+		!words.includes('you') &&
+		(others.length === 0 || (others[0] === 'in' && others.length <= 1 + MAX_NAME_WORDS))
+	);
+};
+
+/** "For this", "with that": its text is what the session has been talking about. */
+const isOnlyPointing = (words: string[]): boolean =>
+	words.some((word) => POINTERS.has(word)) &&
+	words.every((word) => POINTERS.has(word) || AROUND.has(word) || word === 'with');
 
 interface AskedForParams {
 	candidates: Candidate[];
@@ -103,7 +115,7 @@ export const askedFor = ({
 				(!c.action.said ||
 					offered.includes(c.key) ||
 					(!isReworded &&
-						(isTalking ? isAskedOfChat(c.action, text) : isAskedFor(c.action, text))))),
+						(isTalking ? isAskedOfChat(text, c.action.said) : isAskedFor(c.action, text))))),
 	);
 
 // Around the text, never the text: "a new task please", "a new task called …", "a new task to …"
@@ -149,8 +161,13 @@ const ASKING = new Set([
 	...['a', 'an', 'the', 'one', 'quick', 'new', 'another'],
 ]);
 
-// Before a request: "no, add a task", "actually, a new task"
-const OPENERS = new Set(['no', 'yes', 'yeah', 'also', 'actually', 'hey', 'well']);
+// Before a request: "no, add a task", "I'd like to add a task", "I think we need a new task"
+const OPENERS = new Set([
+	...['no', 'yes', 'yeah', 'also', 'actually', 'hey', 'well', 'alright', 'right', 'great', 'cool'],
+	...["i'd", "i'll", "we'd", "we'll", 'let', 'should', 'think', 'maybe', 'please', 'go', 'ahead'],
+]);
+
+const POINTERS = new Set(['this', 'that', 'it', 'these', 'those']);
 
 /** Nothing but the words that ask for it: no text of its own. */
 const isOnlyAsking = (text: string, said: string[]): boolean => {

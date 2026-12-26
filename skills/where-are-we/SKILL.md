@@ -19,9 +19,10 @@ said earlier may have changed since. Run only what applies, together:
 - **Committed, pushed**: `git status --short --branch` and `git log --oneline @{upstream}..` in each repo touched
   (no upstream: nothing is pushed). `git fetch` first when merged or behind matters.
 - **PR**: `gh pr view --json state,mergeable,reviewDecision,statusCheckRollup,url`.
-- **Released, installed**: the newest tag that holds the commit (`git tag --contains`), then the version that
-  is running. A release is not an install, and an install is not a restart.
-- **Running now**: background commands and agents you started, and tasks you opened: `crew task ls $CREW_REF`.
+- **Released, installed**: the newest tag that holds the commit (`git tag --contains`; after a
+  squash merge that is the PR's own commit, `gh pr view --json mergeCommit`), then the version that is running. A release is not an install, and an install is not a restart.
+- **Running now**: background commands and agents you started, and tasks you opened: `crew task ls <ref>` for
+  each workstream you opened one in. None opened, or no crew here: skip it.
 
 Look only: nothing is started, fixed, pushed or cleaned up on the way. Something you could not check is
 "not checked", never a guess.

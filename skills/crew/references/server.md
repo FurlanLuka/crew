@@ -2,10 +2,6 @@
 
 Opening Claude or an editor on a workstream; the server behind Chat and Set up: lifecycle, keys, machines, phones, Tailscale, Discord, dev push, logs and debug notes.
 
-Older lines here say "project" for a repo, "workspace" for a project and "worktree" for a
-workstream: the words before crew 8.0. The commands spelled that way still work; prefer the new
-ones (`crew ls repos`, `crew add workstream`, `crew rm workstream`).
-
 ```
 crew claude <project>[/<workstream>]                     Claude Code in this terminal, in the worktree
 crew edit <project>[/<workstream>] [--editor=cursor|code]   local editor on the worktree, prompt + Claude wired
