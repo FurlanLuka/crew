@@ -1,7 +1,7 @@
 // What each key is for and where it comes from, said once: Settings → Voice reads it.
 import type { VoiceKeyName } from '../shared/voice-keys.js';
 
-export interface KeyInfo {
+interface KeyInfo {
 	name: VoiceKeyName;
 	title: string;
 	// Everything it does, in Settings.

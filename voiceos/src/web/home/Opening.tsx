@@ -8,7 +8,7 @@ const OUT_AT_MS = 2000;
 // The dissolve: from "out" until it is gone.
 const DISSOLVE_MS = 800;
 
-export const isReducedMotion = (): boolean =>
+const isReducedMotion = (): boolean =>
 	typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 interface OpeningProps {

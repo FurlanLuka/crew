@@ -39,11 +39,10 @@ export const renderPhoneHead = (key: string): string => {
 		'<meta name="apple-mobile-web-app-title" content="crew">',
 		`<meta name="theme-color" content="${BACKGROUND}">`,
 		'<link rel="apple-touch-icon" href="/icons/icon-180.png">',
-		'<script>window.__VOICEOS_PHONE__=true</script>',
 	].join('');
 };
 
-// Into the head, so the manifest and the flag are there before the app's script runs.
+// Into the head, so the manifest is there before the app's script runs.
 export const injectPhoneHead = (html: string, key: string): string => {
 	const head = renderPhoneHead(key);
 	const close = html.indexOf('</head>');

@@ -1017,7 +1017,7 @@ var Root = CommandInfo{
 						},
 						{
 							Name:        "set",
-							Description: "Read a key from stdin, check it, save it. --json: {saved, path}. Talking to Chat needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation needs only soniox; clicking and typing need none. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and the tab says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.",
+							Description: "Read a key from stdin, check it, save it. --json: {saved, path}. Talking to Chat needs all three: soniox hears and speaks, jev picks what your words do, anthropic fills in names and answers and words the news. Dictation needs only soniox; clicking and typing need none. soniox and anthropic are checked with their service; jev is saved as given (it has no free check), and Chat says so if it is refused. Keys stay on the server: the page never gets one. Only soniox is asked for or reported missing.",
 							Usage:       "crew server keys set <soniox|jev|anthropic>",
 							Examples:    []string{"pbpaste | crew server keys set soniox"},
 						},

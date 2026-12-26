@@ -10,7 +10,7 @@ import {
 } from '../shared/protocol.js';
 import { hasBackgroundWork } from '../state/subagents.js';
 
-export interface Badge {
+interface Badge {
 	dot: string;
 	label: string;
 	isAlarm: boolean;

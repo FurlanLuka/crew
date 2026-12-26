@@ -668,7 +668,8 @@ Three phrases, each said on its own, finish it:
 "Send" at the end of a sentence, after a real pause, sends too: "also check the DST switch … send"
 adds the words and sends them in one go, and "… cancel" or "… undo that" at the end works the same
 way. Said in one breath, or inside a sentence, it is just a word, so "send me the logs" and "send it
-to the team" are text. Enter or the send button sends too, Escape or Cancel drops it. If the session refuses
+to the team" are text. Enter or the send button sends too, Escape or Cancel drops it. Press
+the mic again to stop and keep the words in the box, to read over or change before you send. If the session refuses
 the message (it waits on a permission, say), the text stays in the box for another try. Opening
 another card, in the big card or beside it, ends the dictation and drops its text, with a toast saying
 so.
@@ -996,9 +997,7 @@ answers is a short Claude Code run on the same login. Discord gets only what a s
 
 **What stays on your machine:** everything under `~/.crew/voiceos/` (see
 [Where state lives](#where-state-lives)). The log records what you sent and where it went, so treat
-it as private. Nothing records audio. The one exception is a contributor debug switch
-(`VOICEOS_DEBUG_AUDIO=1`, see [the server's README](../../voiceos/README.md)), which is off unless
-you run the server from source with it set.
+it as private. Nothing records audio.
 
 **Who can open the page:** crew's server listens on `127.0.0.1` only. Other devices reach it through
 crew's dev proxy or Tailscale, and every request needs the sign-in cookie, which is set only by the

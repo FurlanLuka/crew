@@ -198,6 +198,11 @@ export const SessionDetailsCard = ({
 			<div className="os-item">
 				<div className="os-row">
 					<b className="os-grow">{details.isActive ? 'Active' : 'Not active'}</b>
+					{!details.isActive && (
+						<button type="button" className="btn ghost sm" onClick={() => run('open')}>
+							Open
+						</button>
+					)}
 					<button
 						type="button"
 						className="btn sm"

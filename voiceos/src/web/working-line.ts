@@ -1,6 +1,6 @@
 // Where a running turn shows it is at work, pure. A tool call in progress shows it on its own line
 // (dots and its clock), the reply arriving has its caret, and only quiet thinking and waiting on you
-// get a line at the foot of the stream: nothing is said twice. Both pages map their session onto
+// get a line at the foot of the stream: nothing is said twice. Both chats map their session onto
 // one WorkingInput: Set up's chat from the State, Chat from the chat API.
 import type { Session, SessionStatus } from '../shared/protocol.js';
 

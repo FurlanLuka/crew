@@ -128,10 +128,15 @@ const Halves = ({ route, navigate }: HalvesProps) => {
 			return;
 		}
 
+		// Offline the activation still waits in this page's outbox, which leaving for Chat would drop.
+		if (status !== 'open') {
+			return;
+		}
+
 		const timer = setTimeout(() => open(null), OPEN_CHAT_WAIT_MS);
 
 		return () => clearTimeout(timer);
-	}, [openingRef, isOpeningActive, navigate]);
+	}, [openingRef, isOpeningActive, status, navigate]);
 
 	const goSetup = (page: SetupPage = BOARD) => {
 		writeLastHalf('setup');

@@ -5,7 +5,7 @@ import { useDismiss } from '../use-dismiss.js';
 import { MODE_LABELS } from '../../shared/modes.js';
 import { SESSION_MODES, type SessionMode } from '../../shared/protocol.js';
 
-export const MODE_HINTS: Record<SessionMode, string> = {
+const MODE_HINTS: Record<SessionMode, string> = {
 	auto: "Claude Code's classifier decides",
 	plan: 'It plans and changes nothing',
 	ask: 'Every permission comes to you',
@@ -13,7 +13,7 @@ export const MODE_HINTS: Record<SessionMode, string> = {
 };
 
 // Short on the chip; the menu says the full name.
-export const CHIP_LABELS: Record<SessionMode, string> = { ...MODE_LABELS, skip: 'Skip' };
+const CHIP_LABELS: Record<SessionMode, string> = { ...MODE_LABELS, skip: 'Skip' };
 
 interface ModeChipProps {
 	mode: SessionMode;

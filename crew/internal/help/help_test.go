@@ -252,6 +252,37 @@ func TestSkillDocumentsEveryUsage(t *testing.T) {
 	}
 }
 
+// Claude Code reads a skill's or an agent's name and description only from a header whose
+// fences and keys each start a line; a reflowed one turns into prose and it is never picked up.
+func TestPluginFilesKeepTheirHeader(t *testing.T) {
+	root := filepath.Join("..", "..", "..")
+	var files []string
+	for _, pattern := range []string{"skills/*/SKILL.md", "agents/*.md", ".claude/skills/*/SKILL.md"} {
+		found, err := filepath.Glob(filepath.Join(root, pattern))
+		if err != nil || len(found) == 0 {
+			t.Fatalf("%s: %d files, %v", pattern, len(found), err)
+		}
+		files = append(files, found...)
+	}
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rest, opens := strings.CutPrefix(string(data), "---\n")
+		header, _, closes := strings.Cut(rest, "\n---\n")
+		if !opens || !closes {
+			t.Errorf("%s has no header between --- lines", file)
+			continue
+		}
+		for _, key := range []string{"name:", "description:"} {
+			if !strings.Contains("\n"+header, "\n"+key) {
+				t.Errorf("%s: its header has no %s line", file, key)
+			}
+		}
+	}
+}
+
 // The proxy is the one part of crew whose failures happen on a device crew
 // cannot see; the notes are where a user standing there is sent.
 func TestProxyNotes(t *testing.T) {

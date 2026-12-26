@@ -2312,6 +2312,36 @@ describe('the way in, and a server that goes away', () => {
 			restarted.stop();
 		}
 	}, 40_000);
+
+	it("Open in Chat while crew's server is away → stays until it is back, and the session is activated", async () => {
+		const first = startPageServer({ store: server.store });
+		const port = first.gateway.port;
+		const context = await browser.newContext({ reducedMotion: 'reduce' });
+		const page = await context.newPage();
+		page.on('pageerror', (error) => pageErrors.push(error.message));
+		await page.goto(first.loginUrl());
+		await page.goto(first.url('/setup/workstream/store-front/main'));
+		const openInChat = page.getByRole('button', { name: 'Open in Chat' });
+		await openInChat.waitFor({ timeout: 5000 });
+		first.stop();
+		await page.locator('.conn').waitFor({ timeout: 5000 });
+		await openInChat.click();
+		// Longer than the wait for a session that is not listed yet
+		await Bun.sleep(5_500);
+		expect(new URL(page.url()).pathname).toBe('/setup/workstream/store-front/main');
+
+		const restarted = startPageServer({ store: server.store, port });
+
+		try {
+			await waitUntil(
+				() => restarted.received.some((action) => action.type === 'activate'),
+				15_000,
+			);
+		} finally {
+			await context.close();
+			restarted.stop();
+		}
+	}, 40_000);
 });
 
 describe('at phone width', () => {

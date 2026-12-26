@@ -1,9 +1,14 @@
---- name: crew description: > Complete CLI reference for crew — repos, projects and workstreams (workspaces
-and worktrees before 8.0), dev servers on stable per-workstream ports, env bindings, launching Claude and
-editors, crew's server (the web page: Chat and Set up, its keys, remote machines), moving to another
-machine, disk housekeeping. Use whenever the user mentions crew, a workstream, a workspace, a worktree, dev
-servers, bindings, crew's page, Chat (Voice OS before 8.1), or wants Claude or an editor opened on a
-checkout. user-invocable: true ---
+---
+name: crew
+description: >
+  Complete CLI reference for crew — repos, projects and workstreams (workspaces and worktrees
+  before 8.0), dev servers on stable per-workstream ports, env bindings, launching Claude and
+  editors, crew's server (the web page: Chat and Set up, its keys, remote machines), moving to
+  another machine, disk housekeeping. Use whenever the user mentions crew, a workstream, a
+  workspace, a worktree, dev servers, bindings, crew's page, Chat (Voice OS before 8.1), or wants
+  Claude or an editor opened on a checkout.
+user-invocable: true
+---
 
 # crew
 

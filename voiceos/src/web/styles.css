@@ -259,8 +259,7 @@ h1 {
 .btn.needs:hover {
 	background: rgba(122, 167, 255, 0.2);
 }
-.row-actions,
-.btns {
+.row-actions {
 	display: flex;
 	gap: 8px;
 	flex-wrap: wrap;

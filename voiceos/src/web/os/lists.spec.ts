@@ -80,6 +80,19 @@ describe('groupSessions', () => {
 		expect(rows.find((row) => row.id === 'store-front/main')?.isOffline).toBeUndefined();
 	});
 
+	it('a session in Skip says so on its row; the others say nothing of their mode', () => {
+		const rows = groupSessions({
+			...params,
+			sessions: SESSIONS.map((each) =>
+				each.ref === 'store-api/main' ? { ...each, mode: 'skip' as const } : each,
+			),
+		}).groups.flatMap((group) => group.rows);
+
+		expect(
+			rows.filter((row) => row.sub.includes('skips permissions')).map((row) => row.id),
+		).toEqual(['store-api/main']);
+	});
+
 	it('all → the inactive ones after, by machine as before, offering Activate', () => {
 		const listing = groupSessions(params, { all: true });
 
