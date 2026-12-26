@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import type { Input, PendingAsk, State, WorktreeInfo } from '../shared/protocol.js';
+import type { Input, State, WorktreeInfo } from '../shared/protocol.js';
 import { createInitialState, createSession } from '../state/reducer.js';
-import { lineOfAsk, type SessionLine, SessionLines } from './session-lines.js';
+import { type SessionLine, SessionLines } from './session-lines.js';
 
 const REF = 'store-front/main';
 const FIXED = '<spoken>Fixed.</spoken>';
@@ -114,49 +114,4 @@ describe('SessionLines', () => {
 
 		expect(said[0]).toMatchObject({ text: 'Push it?', isAsking: true });
 	});
-});
-
-describe('lineOfAsk', () => {
-	const base = { id: 'a1', ref: REF, at: 0 };
-	const question = (labels: string[]): PendingAsk => ({
-		...base,
-		kind: 'question',
-		input: {},
-		questions: [
-			{
-				question: 'Which branch?',
-				options: labels.map((label) => ({ label, description: '' })),
-				multiSelect: false,
-			},
-		],
-	});
-	const permission: PendingAsk = {
-		...base,
-		kind: 'permission',
-		toolName: 'Bash',
-		summary: 'run bun test',
-		input: {},
-		suggestions: [],
-	};
-
-	it.each<[string, PendingAsk, string | undefined]>([
-		[
-			'a question → with its choices',
-			question(['main', 'dev', 'new']),
-			'Which branch? main, dev or new.',
-		],
-		['a question with no choices → alone', question([]), 'Which branch?'],
-		['a permission → what it wants to do', permission, 'May I run bun test?'],
-		[
-			'a plan → asks for approval',
-			{ ...base, kind: 'plan', input: {}, plan: '# Plan' },
-			'The plan is ready. Do you approve it?',
-		],
-		[
-			'a held command → nothing: the developer just gave it',
-			{ ...base, kind: 'command', command: 'clear', text: '/clear' },
-			undefined,
-		],
-		['a setup session → nothing', { ...permission, ref: 'setup' }, undefined],
-	])('%s', (_name, ask, text) => expect(lineOfAsk(ask, 'b1')?.text).toBe(text));
 });

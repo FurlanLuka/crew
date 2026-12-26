@@ -600,9 +600,10 @@ you mean" only when it hesitates between two of its own requests.
   full and without the session's name: "Checking the logs", then what it found, then its question. Just
   answer. Only that line is spoken; the rest of the message is on screen. If you open another card before
   a line is said, it comes as news instead.
-- **It asks aloud too.** When it stops for a permission, a plan or a question, that is said with its
-  choices, so you can answer without looking. One you answer on screen first is not said. A secret
-  another session wants is only on screen, and only a click allows it.
+- **It asks aloud too.** When it stops for a permission, a plan or a question, it says so: a
+  question with its choices, a permission by its kind ("May I run a command?"). The command itself is
+  only on screen, so look before you allow it. One you answer on screen first is not said. A secret
+  another session wants is only on screen too, and only a click allows it.
 - **There is no review.** The words go out as they were heard, and with voice on that includes
   anything said near the mic. To write a message first, say "dictation" (below).
 - **To talk to someone else, say "stop listening".** Voice stays on, but nothing you say is shown, run
@@ -990,7 +991,9 @@ answers is a short Claude Code run on the same login. Discord gets only what a s
   say without "dictation" also goes to Jev, which is how Chat knows it was not a request.
 - **What goes on in the session on screen** goes to Soniox while voice is on, so the voice can talk
   about it: a task's summary, the last message you sent it (typed ones too) and the last five lines it
-  wrote to be said aloud, up to 300 characters each. A line it says to you goes there in full. The rest of the conversation does not.
+  wrote to be said aloud, up to 300 characters each. A line it says to you goes there in full, and so
+  does a question it asks you, with its choices. A command it wants to run does not. The rest of the
+  conversation does not either.
 - **News** a session didn't word itself sends that reply to Anthropic (up to 6,000 characters of it)
   with the start of your last message. News said aloud goes to Soniox, and to Jev as part of what is on
   screen.

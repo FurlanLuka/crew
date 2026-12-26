@@ -12,7 +12,8 @@ import { newsIdOf, TOOL } from '../shared/os-tools.js';
 import type { Announcement as News, AnnouncePriority } from '../shared/os-protocol.js';
 import type { SessionLineNews } from './announcer.js';
 import type { Os } from './os.js';
-import { lineOfAsk, type SessionLine, SessionLines } from './session-lines.js';
+import { listNewAskLines, readAskLine } from './ask-lines.js';
+import { type SessionLine, SessionLines } from './session-lines.js';
 
 const log = createLogger('os');
 
@@ -100,11 +101,22 @@ export const toNews = (turn: TurnNews, announcement: Announcement): News => ({
 const toLineNews = (
 	{ ref, id, turn, text, isAsking }: SessionLine,
 	label: string,
-	isStale?: () => boolean,
 ): SessionLineNews => ({
 	...toNews({ ref, id, label, text, asked: null }, { text, priority: 'normal' }),
-	line: { turn, text, isAsking, ...(isStale ? { isStale } : {}) },
+	line: { turn, text, isAsking },
 });
+
+// The news text also names the choice that opens it, which the model that picks an action reads: the
+// question's own words stay out of it.
+const toAskNews = (line: SessionLine, label: string, isStale: () => boolean): SessionLineNews => {
+	const news = toLineNews(line, label);
+
+	return {
+		...news,
+		text: clip(withSessionName(label, 'asks: can you answer it?'), MAX_TEXT),
+		line: { ...news.line, isStale },
+	};
+};
 
 interface StartAnnounceFeedParams {
 	subscribe: (listener: (stamped: Stamped, state: State) => void) => () => void;
@@ -131,17 +143,12 @@ export const startAnnounceFeed = ({
 
 		previous = state;
 
-		if (stamped.input.type === 'ask_opened') {
-			const { id } = stamped.input.ask;
-			const isOpen = (): boolean => previous.asks.some((ask) => ask.id === id);
-			const line = lineOfAsk(stamped.input.ask, boot);
-
-			// One allowed at once never opens
-			if (line && isOpen()) {
-				tab.sayLine(toLineNews(line, readSessionLabel(state, line.ref), () => !isOpen()));
-			}
-
-			return;
+		for (const line of listNewAskLines({ before, state, boot })) {
+			tab.sayLine(
+				toAskNews(line, readSessionLabel(state, line.ref), () => {
+					return readAskLine(previous, line.ref, boot)?.id !== line.id;
+				}),
+			);
 		}
 
 		const isSaid = lines.follow(stamped, state, (line) =>

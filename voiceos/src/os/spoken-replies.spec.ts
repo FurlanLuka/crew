@@ -179,6 +179,6 @@ describe('spoken replies', () => {
 		store.dispatch({ type: 'ask_opened', ask: permission(MAIN, 'a2') });
 		await settle();
 
-		expect(heard()).toEqual(['The session says: May I run bun test?']);
+		expect(heard()).toEqual(['The session says: May I run a command? The details are on screen.']);
 	});
 });

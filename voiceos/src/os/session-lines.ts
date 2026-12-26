@@ -3,7 +3,7 @@
 import { cleanSessionLine } from '../announce/turn.js';
 import { isSetupRef } from '../shared/machine-ref.js';
 import { newsIdOf } from '../shared/os-tools.js';
-import type { Input, PendingAsk, Stamped, State } from '../shared/protocol.js';
+import type { Input, Stamped, State } from '../shared/protocol.js';
 import { readSpokenTag } from '../shared/spoken-tags.js';
 
 export interface SessionLine {
@@ -109,42 +109,3 @@ export class SessionLines {
 		return cleaned ? say({ ...line, text: cleaned }) : false;
 	}
 }
-
-const listOptions = (labels: string[]): string =>
-	labels.length < 2 ? labels.join('') : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`;
-
-const wordsOfAsk = (ask: PendingAsk): string | null => {
-	switch (ask.kind) {
-		case 'question': {
-			const [first] = ask.questions;
-			const choices = listOptions(first?.options.map((each) => each.label) ?? []);
-
-			return first ? `${first.question}${choices && ` ${choices}.`}` : null;
-		}
-		case 'permission':
-			return `May I ${ask.summary}?`;
-		case 'plan':
-			return 'The plan is ready. Do you approve it?';
-		case 'command':
-		case 'redirect':
-		case 'secret':
-			// Their own command or switch to confirm; a secret is allowed by a click alone
-			return null;
-	}
-};
-
-/** What a session asks through a card, in words: somebody talking with it may not be looking. */
-export const lineOfAsk = (ask: PendingAsk, boot: string): SessionLine | null => {
-	const text = cleanSessionLine(wordsOfAsk(ask) ?? '');
-
-	return text && !isSetupRef(ask.ref)
-		? {
-				ref: ask.ref,
-				id: newsIdOf(boot, ask.ref, `ask-${ask.id}`),
-				// Its own: it never takes the place of the finding said just before it
-				turn: `ask/${ask.id}`,
-				text,
-				isAsking: true,
-			}
-		: null;
-};
