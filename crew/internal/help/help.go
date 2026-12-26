@@ -989,7 +989,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:        "restart",
-					Description: "Stop and start the server in a helper of its own (detached), so a restart asked from a Claude session the server runs still finishes; then the links, as start prints them.",
+					Description: "Stop and start the server from a tmux session of its own (crew-restart), so a restart asked from a Claude session the server runs, which the stop ends, still finishes; then the links, as start prints them.",
 					Usage:       "crew server restart [--no-open]",
 					Flags: []FlagInfo{
 						{Name: "--no-open", Description: "Print the links only"},
@@ -1314,6 +1314,18 @@ func Run(args []string, asJSON bool) {
 	}
 
 	printHelp(os.Stdout, cmd, filtered)
+}
+
+// Known is the leading part of path that names a command, so help can be
+// printed for words that carry arguments too. Pure.
+func Known(path []string) []string {
+	cmd := &Root
+	for i, name := range path {
+		if cmd = findSubcommand(cmd, name); cmd == nil {
+			return path[:i]
+		}
+	}
+	return path
 }
 
 func findSubcommand(parent *CommandInfo, name string) *CommandInfo {

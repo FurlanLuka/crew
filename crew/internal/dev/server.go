@@ -330,12 +330,12 @@ func StopAll(slug Slug) {
 }
 
 // IsServerSession: the session runs crew's server (the page and the server),
-// its remote daemon or a dev push — never something a dev stop or crew
+// its remote daemon, a restart or a dev push — never something a dev stop or crew
 // kill takes down, since the page is usually what asked. crew-dev-os is the
 // server's name before the rename, still running until its next restart.
 func IsServerSession(name string) bool {
 	switch name {
-	case "crew-server", "crew-server-remote", "crew-voice-push", "crew-dev-os", "crew-dev-os-remote":
+	case "crew-server", "crew-server-remote", "crew-voice-push", "crew-restart", "crew-dev-os", "crew-dev-os-remote":
 		return true
 	}
 	return false

@@ -338,7 +338,11 @@ until it restarts.
   `crew-dev-*` so `crew dev stop` / `crew kill` never stop the page that asked;
   `LegacySessionName` (`crew-dev-os[-remote]`) is still read by `Inspect`/`Stop`/
   `EnsureRemote`, and `dev.IsServerSession` keeps all of them out of `sessionsToStop` and
-  marks them `Kept` in `procs`; uninstall stops them by name. `voice.PageURL()` is the page
+  marks them `Kept` in `procs`; uninstall stops them by name. `voice.Restart`
+  (`restart.go`) runs the stop and start in tmux `crew-restart` (`voice _restart`): a Claude that ends kills
+  everything below it by parent, setsid or not, so a helper started from one dies with the server down;
+  `-h`/`--help` after any `crew server` word prints its help and runs nothing (`serverHelpAsked`).
+  `voice.PageURL()` is the page
   without its sign-in token — what a terminal line may print.
 - **Chat and Set up** — `voiceos/` (Bun/TypeScript, its own README and tests) is crew's server; user-facing
   copy calls the process "crew's server". The page was called Voice OS until 8.1: the binary, the folder,

@@ -13,8 +13,8 @@ import (
 // shippedSessionNames are the package's own names, read at init — before
 // TestMain points every one at a per-process name — so a test can pin what
 // a released crew actually uses.
-var shippedSessionNames = struct{ server, remote, legacy, legacyRemote string }{
-	SessionName, RemoteSessionName, LegacySessionName, LegacyRemoteSessionName,
+var shippedSessionNames = struct{ server, remote, legacy, legacyRemote, restart string }{
+	SessionName, RemoteSessionName, LegacySessionName, LegacyRemoteSessionName, RestartSession,
 }
 
 func TestMain(m *testing.M) {
@@ -28,6 +28,7 @@ func TestMain(m *testing.M) {
 	LegacySessionName = fmt.Sprintf("crew-test-legacy-%d", os.Getpid())
 	RemoteSessionName = SessionName + "-remote"
 	LegacyRemoteSessionName = LegacySessionName + "-remote"
+	RestartSession = SessionName + "-restart"
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
