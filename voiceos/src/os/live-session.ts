@@ -1,5 +1,5 @@
 import type { ServerMessage } from '../shared/os-protocol.js';
-import { Announcer } from './announcer.js';
+import { Announcer, type News } from './announcer.js';
 import { type Clock, SYSTEM_CLOCK } from './clock.js';
 import { Observer } from './observer.js';
 import type { HaikuClient } from './providers/haiku.js';
@@ -29,6 +29,8 @@ export interface LiveSession {
 	observer: Observer;
 	relay: OmnioRelay;
 	announcer: Announcer;
+	/** Voice is on, the person is listening, and the card this news opens is the one in play */
+	isTalkingWith: (news: News) => boolean;
 	/** A dictation is open, or opens within `ms` */
 	whenDictating: (ms: number) => Promise<boolean>;
 	/** A browser connected: messages go to it until `detach` */
@@ -107,6 +109,12 @@ export const createLiveSession = (
 		observer,
 		relay,
 		announcer,
+		isTalkingWith: ({ open }) =>
+			open !== undefined &&
+			relay.isOn &&
+			relay.canTalk &&
+			!session.isPaused &&
+			session.isShowing(open),
 		whenDictating,
 		attach: (send) => session.connect(send),
 		detach: () => session.disconnect(),

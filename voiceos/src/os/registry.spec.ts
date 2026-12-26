@@ -221,6 +221,43 @@ describe('SessionRegistry', () => {
 		expect(announced(socketB)).toEqual([]);
 	});
 
+	it('a session’s own line → only to the tab with voice on and its card in play', async () => {
+		const { registry, open, connect, voiceOn } = setup();
+		const [a, b] = [open(), open()];
+		const [socketA, socketB] = [connect(a), connect(b)];
+		const target = { tool: 'session', args: { ref: 'store-front/main' } };
+		const line = {
+			...NEWS,
+			open: target,
+			line: { turn: 't', text: 'Fixed.' },
+		};
+
+		const show = (id: string, socket: ReturnType<typeof fakeSocket>, isShown: boolean) => {
+			const live = registry.current(id, socket);
+
+			if (live) {
+				live.session.isShowing = () => isShown;
+			}
+		};
+
+		show(a, socketA, true);
+		show(b, socketB, true);
+		registry.looked(b);
+
+		expect(registry.sayLine(line)).toBe(false);
+		await voiceOn(a, socketA);
+		show(a, socketA, false);
+		expect(registry.sayLine(line)).toBe(false);
+		show(a, socketA, true);
+		registry.current(a, socketA)?.session.setPaused(true);
+		expect(registry.sayLine(line)).toBe(false);
+		registry.current(a, socketA)?.session.setPaused(false);
+
+		expect(registry.sayLine(line)).toBe(true);
+		expect(registry.current(a, socketA)?.announcer.waiting).toBe(1);
+		expect(registry.current(b, socketB)?.announcer.waiting).toBe(0);
+	});
+
 	it('a tab that reconnects in the background → the news stays with the one looked at', async () => {
 		const { registry, open, connect, hello } = setup();
 		const [a, b] = [open(), open()];

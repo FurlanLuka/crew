@@ -1534,6 +1534,17 @@ describe('OmnioRelay: words for the session on screen', () => {
 		expect(audio()).toBe(2);
 	});
 
+	it('the session answers a delivery → its line is sent whole, and heard', async () => {
+		const { relay, said, events, audio, play } = await talking();
+		await said('Fix the cart totals.');
+
+		relay.sayLine('Fixed the totals. Should I push it?');
+		play(7);
+
+		expect(events().at(-1)).toBe('The session says: Fixed the totals. Should I push it?');
+		expect(audio()).toBe(1);
+	});
+
 	it('refused after a call ahead of it was told nothing → Omnio hears why', async () => {
 		const { omnio, hear, said, events } = await talking(undefined, false);
 		hear('Fix the cart');

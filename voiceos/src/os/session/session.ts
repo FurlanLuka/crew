@@ -224,12 +224,14 @@ export class WorkspaceSession {
 			return null;
 		}
 
-		const isOnScreen = centreOf(this.core.workspace).some(
-			(pane) =>
-				pane.tool === action.tool && JSON.stringify(pane.args) === JSON.stringify(action.args),
-		);
+		return this.isShowing(action) ? null : action;
+	}
 
-		return isOnScreen ? null : action;
+	/** Whether the card this opens is in play already. */
+	isShowing({ tool, args }: Pick<ActionSpec, 'tool' | 'args'>): boolean {
+		return centreOf(this.core.workspace).some(
+			(pane) => pane.tool === tool && JSON.stringify(pane.args) === JSON.stringify(args),
+		);
 	}
 
 	/** The compact screen Jev and Haiku read to resolve "this", "her", "the second one". */

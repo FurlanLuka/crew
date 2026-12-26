@@ -596,10 +596,15 @@ cart tests", "why did you pick a queue", "yes, push it". "Dev servers" or "go ba
 they always do. When it isn't clear which you meant, the words go to the session; Chat asks "did
 you mean" only when it hesitates between two of its own requests.
 
+- **It answers aloud.** The line a session opens each message with is said as soon as it is written, in
+  full and without the session's name: "Checking the logs", then what it found, then its question. Just
+  answer. Only that line is spoken; the rest of the message is on screen. If you open another card before
+  a line is said, it comes as news instead.
 - **There is no review.** The words go out as they were heard, and with voice on that includes
   anything said near the mic. To write a message first, say "dictation" (below).
 - **To talk to someone else, say "stop listening".** Voice stays on, but nothing you say is shown, run
-  or sent until you say "listen", on its own, or press the voice button. You still hear news, and typing and the
+  or sent until you say "listen", on its own, or press the voice button. You still hear news, and how a
+  session's turn ended, and typing and the
   mic in the box work. The microphone stays open to hear "listen", so Soniox still gets what is said and
   bills it; turn voice off to end that.
 - **A pause ends a sentence.** Two thoughts with a real pause between them are two messages, sent in
@@ -619,7 +624,7 @@ you mean" only when it hesitates between two of its own requests.
 
 The voice watches the session with you. It knows its state, a task's summary, the last thing you told
 it and the lines it said aloud lately, so "what is it doing?" and "what did it say?" are answered on
-the spot, and it tells you the session's news for it. It reads only those lines, not the whole
+the spot. It reads only those lines, not the whole
 conversation. Anything about the work itself ("why did you do it that way?") goes to the session.
 
 ## Confirmations
@@ -672,7 +677,8 @@ When a session finishes a turn worth hearing about, Chat shows it as a toast ("s
 push it now?") with **Open**, and says it aloud while voice is on. Most sessions write that line
 themselves; when one didn't, Claude Haiku writes it on your `anthropic` key. It goes to the tab you
 looked at last. A tab you just closed counts for five more minutes, so the news is there if you come
-back; after that nothing is written.
+back; after that nothing is written. The session you are talking to says its own lines instead, as it writes
+them ([Talking to a session](#talking-to-a-session)).
 
 ## Notes and debug notes
 
@@ -979,7 +985,7 @@ answers is a short Claude Code run on the same login. Discord gets only what a s
   say without "dictation" also goes to Jev, which is how Chat knows it was not a request.
 - **What goes on in the session on screen** goes to Soniox while voice is on, so the voice can talk
   about it: a task's summary, the last message you sent it (typed ones too) and the last five lines it
-  wrote to be said aloud, up to 300 characters each. The rest of the conversation does not.
+  wrote to be said aloud, up to 300 characters each. A line it says to you goes there in full. The rest of the conversation does not.
 - **News** a session didn't word itself sends that reply to Anthropic (up to 6,000 characters of it)
   with the start of your last message. News said aloud goes to Soniox, and to Jev as part of what is on
   screen.

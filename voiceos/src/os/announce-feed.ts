@@ -1,6 +1,7 @@
 // What a session said becomes news for Chat: each finished turn goes through the
 // announcer (src/announce), and a line it would say goes to the tab the developer looked at last,
-// with the session or task to open.
+// with the session or task to open. A session being talked with says its own lines instead, each as it is
+// written (session-lines.ts).
 import type { Announce, Announcement } from '../announce/announce.js';
 import { createLogger } from '../log.js';
 import { isSetupRef, isTaskRef } from '../shared/machine-ref.js';
@@ -9,7 +10,9 @@ import { readSessionLabel } from '../shared/machines.js';
 import type { Stamped, State } from '../shared/protocol.js';
 import { newsIdOf, TOOL } from '../shared/os-tools.js';
 import type { Announcement as News, AnnouncePriority } from '../shared/os-protocol.js';
+import type { News as LineNews } from './announcer.js';
 import type { Os } from './os.js';
+import { type SessionLine, SessionLines } from './session-lines.js';
 
 const log = createLogger('os');
 
@@ -92,13 +95,19 @@ export const toNews = (turn: TurnNews, announcement: Announcement): News => ({
 	},
 });
 
+// Said in full; its toast text is only for a developer who has moved to another card by then.
+const toLineNews = ({ ref, id, turn, text }: SessionLine, label: string): LineNews => ({
+	...toNews({ ref, id, label, text, asked: null }, { text, priority: 'high' }),
+	line: { turn, text },
+});
+
 interface StartAnnounceFeedParams {
 	subscribe: (listener: (stamped: Stamped, state: State) => void) => () => void;
 	// The store's state when the feed starts: each input is read against the one before it.
 	initialState: State;
 	announce: Announce;
 	// Where the news goes: asked first, so no wording (a model call) is paid for that nobody would see.
-	tab: Pick<Os, 'canAnnounce' | 'announce'>;
+	tab: Pick<Os, 'canAnnounce' | 'announce' | 'sayLine'>;
 	boot: string;
 }
 
@@ -110,11 +119,20 @@ export const startAnnounceFeed = ({
 	boot,
 }: StartAnnounceFeedParams): (() => void) => {
 	let previous = initialState;
+	const lines = new SessionLines(boot);
 
 	return subscribe((stamped, state) => {
 		const before = previous;
 
 		previous = state;
+
+		const isSaid = lines.follow(stamped, state, (line) =>
+			tab.sayLine(toLineNews(line, readSessionLabel(state, line.ref))),
+		);
+
+		if (isSaid) {
+			return;
+		}
 
 		const turn = tab.canAnnounce() ? readTurnNews({ stamped, before, state, boot }) : null;
 

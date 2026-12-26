@@ -275,7 +275,7 @@ until it restarts.
   (stdin JSON, task from `CREW_TASK`, create prints the folder; contract pinned by
   `voiceos/test/fixtures/shared/task-hook.json`); the server runs create itself (stdin `{}`) before a
   task's Claude starts and starts it in that folder — never the real checkouts; a failure refuses
-  the start and releases the claim. The server holds a task's claim only while a turn runs: an idle turn end is `crew task stop --idle` (a task left Working → needs_you, waiting for words) and the next words claim again with `crew task start --resume`, so `--rounds` counts fresh starts, never turns; `task stop --run=<id>` releases only that claim. `--attached=<pid>` marks the the server worker holding the task's session open (`--detached` clears it; a dead pid counts as detached): `task close`, `rm workstream`/`rm <project>` (`refuseRunningTasks`) and `rename workstream` refuse while it is alive. Under `CREW_TASK`, `--budget`, `--rounds`,
+  the start and releases the claim. The server holds a task's claim only while a turn runs: an idle turn end is `crew task stop --idle` (a task left Working → needs_you, waiting for words) and the next words claim again with `crew task start --resume`, so `--rounds` counts fresh starts, never turns; `task stop --run=<id>` releases only that claim. `--attached=<pid>` marks the server worker holding the task's session open (`--detached` clears it; a dead pid counts as detached): `task close`, `rm workstream`/`rm <project>` (`refuseRunningTasks`) and `rename workstream` refuse while it is alive. Under `CREW_TASK`, `--budget`, `--rounds`,
   `--spent-run`, `--about`, `--reported` and `--attached` are refused (`taskSetRefusal`, pure). That
   is an accepted risk, a nudge and not a boundary: the agent's own session could edit the task file
   directly; nothing crew enforces is built on it. A report is left once per closing (`AboutClosed`,
@@ -349,7 +349,10 @@ until it restarts.
   their messages with `<spoken>` tags (the page shows the tag's text as the message's first line);
   the narrator in `voiceos/src/announce/` (`createAnnouncer` → `announce(event)`: a `turn_ended`
   event in, `{text, priority} | null` out) is live — with Claude Haiku and the `anthropic` key it
-  words each finished turn a tab could get as news for Chat (`src/os/announce-feed.ts`). Set up's `--json` reads are
+  words each finished turn a tab could get as news for Chat (`src/os/announce-feed.ts`). The session being talked with (voice on and
+  not paused, its card in play: `LiveSession.isTalkingWith`) says its tagged lines itself, in full, as each tag closes mid-turn
+  (`src/os/session-lines.ts`, `Os.sayLine`, Omnio's `The session says:` event); a line said is never
+  news again at the turn's end, a newer one replaces an unsaid one of the same turn, and one whose card went is news. Set up's `--json` reads are
   pinned by Go-written goldens in `voiceos/testdata/` (`cmd_golden_test.go`, `-update-golden`;
   `crew-lines.json` is crew's own mutation and refusal lines), and every argv it builds
   (`voiceos/test/fixtures/shared/setup-argv.json`) must walk `help.Root`

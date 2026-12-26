@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createLogger } from '../log.js';
-import { type Announcement, CLOSE_CODE, type ServerMessage } from '../shared/os-protocol.js';
-import { MAX_WAIT_MS } from './announcer.js';
+import { CLOSE_CODE, type ServerMessage } from '../shared/os-protocol.js';
+import { MAX_WAIT_MS, type News } from './announcer.js';
 import { type CancelTimer, type Clock, SYSTEM_CLOCK } from './clock.js';
 import { closeReasonOf, MAX_SESSIONS } from './limits.js';
 import type { LiveSession } from './live-session.js';
@@ -180,10 +180,19 @@ export class SessionRegistry {
 	}
 
 	/** To the tab the person looked at last: one place, never every open one. */
-	announce(news: Announcement): boolean {
+	announce(news: News): boolean {
 		const target = this.newsTarget();
 
 		return target !== null && target.live.announcer.announce(news) !== 'dropped';
+	}
+
+	/** A session's own line, to the tab where the person is talking with it; false when there is none. */
+	sayLine(news: News): boolean {
+		const [target] = [...this.entries.values()]
+			.filter(({ socket, live }) => socket !== null && live.isTalkingWith(news))
+			.sort((a, b) => b.lastLook - a.lastLook);
+
+		return target !== undefined && target.live.announcer.announce(news) !== 'dropped';
 	}
 
 	/** Every session ends; resolves once their voice lines hung up, or after a moment without an answer. */

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import type { Announcement } from '../shared/os-protocol.js';
 import {
 	AnnouncementQueue,
 	Announcer,
+	type News,
 	LOW_MAX_WAIT_MS,
 	MAX_WAIT_MS,
 	RETRY_MS,
@@ -26,7 +26,7 @@ import {
 
 const admins = action({ id: 'admins', label: 'Show me the admins', tool: 'users-table' });
 
-const news = (overrides: Partial<Announcement> = {}): Announcement => ({
+const news = (overrides: Partial<News> = {}): News => ({
 	id: 'a1',
 	text: 'The checkout task is done',
 	priority: 'normal',
@@ -93,6 +93,7 @@ const setup = async ({ isOn = true, greets = true } = {}) => {
 	}
 
 	const spoken: string[] = [];
+	const lines: string[] = [];
 	const announcer = new Announcer({
 		session,
 		voice: {
@@ -101,6 +102,7 @@ const setup = async ({ isOn = true, greets = true } = {}) => {
 				return isTalking;
 			},
 			announce: (text: string) => void spoken.push(text),
+			sayLine: (text: string) => void lines.push(text),
 		},
 		isTurning: () => turning(),
 		clock,
@@ -112,6 +114,7 @@ const setup = async ({ isOn = true, greets = true } = {}) => {
 		browser,
 		announcer,
 		spoken,
+		lines,
 		announced,
 		clock,
 		greet,
@@ -242,6 +245,69 @@ describe('AnnouncementQueue', () => {
 		expect(queue.peek()?.id).toBe('u');
 		queue.next();
 		expect(queue.add(news({ id: 'low', priority: 'low' }), 0).result).toBe('queued');
+	});
+});
+
+describe('Announcer: a line of the session on screen', () => {
+	const open = { tool: 'users-table', args: {} };
+	const line = (id: string, turn: string, text: string) =>
+		news({ id, text: `Store: ${text}`, priority: 'urgent', open, line: { turn, text } });
+	const openAdmins = (session: WorkspaceSession) =>
+		session.perform({
+			type: 'execute',
+			action: admins,
+			paneId: null,
+			resultId: null,
+			args: {},
+			turnId: 't1',
+			source: 'click',
+		});
+
+	it('its card is in play → said as written, not as news', async () => {
+		const { session, announcer, spoken, lines } = await setup();
+		await openAdmins(session);
+
+		announcer.announce(line('l1', 'a', 'Fixed. Push it?'));
+		await tick();
+
+		expect(lines).toEqual(['Fixed. Push it?']);
+		expect(spoken).toEqual([]);
+	});
+
+	it('its card went while it waited → named news', async () => {
+		const { announcer, spoken, lines } = await setup();
+
+		announcer.announce(line('l1', 'a', 'Fixed.'));
+		await tick();
+
+		expect(lines).toEqual([]);
+		expect(spoken).toEqual(['Store: Fixed.']);
+	});
+
+	it('voice off by then → not said', async () => {
+		const { session, announcer, spoken, lines } = await setup({ isOn: false });
+		await openAdmins(session);
+
+		announcer.announce(line('l1', 'a', 'Fixed.'));
+		await tick();
+
+		expect([...lines, ...spoken]).toEqual([]);
+	});
+
+	it('held while someone talks → the newest of each turn, in order', async () => {
+		const { session, announcer, lines, setTalking, retry } = await setup();
+		await openAdmins(session);
+		setTalking(true);
+		announcer.announce(line('l1', 'a', 'Checking.'));
+		announcer.announce(line('l2', 'a', 'Fixed.'));
+		announcer.announce(line('l3', 'b', 'Checking again.'));
+
+		setTalking(false);
+		await tick();
+		await retry();
+		await retry();
+
+		expect(lines).toEqual(['Fixed.', 'Checking again.']);
 	});
 });
 

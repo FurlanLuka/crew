@@ -1,0 +1,92 @@
+// A session opens each message with its spoken line. While the developer talks with that session the line is
+// said as soon as its tag closes, mid-turn too, so what it says next is heard like an answer in a conversation.
+import { cleanSessionLine } from '../announce/turn.js';
+import { isSetupRef } from '../shared/machine-ref.js';
+import { newsIdOf } from '../shared/os-tools.js';
+import type { Input, Stamped, State } from '../shared/protocol.js';
+import { readSpokenTag } from '../shared/spoken-tags.js';
+
+export interface SessionLine {
+	ref: string;
+	/** Unique per message, and the same for a turn's end that is reported twice */
+	id: string;
+	/** Lines of one turn share it: a newer one replaces one not said yet */
+	turn: string;
+	text: string;
+}
+
+interface Progress {
+	turns: number;
+	said: Set<string>;
+	/** The last turn whose closing line was said: a reconnect may report its end again */
+	endedTurnId: string | null;
+}
+
+type MessageInput = Extract<Input, { type: 'text_delta' | 'assistant_text' | 'turn_ended' }>;
+
+const isMessage = (input: Input): input is MessageInput =>
+	input.type === 'text_delta' || input.type === 'assistant_text' || input.type === 'turn_ended';
+
+/** What the message says so far: a draft grows, the other two are whole. */
+const textOf = (input: MessageInput, state: State): string =>
+	input.type === 'text_delta' ? (state.sessions[input.ref]?.draft ?? '') : input.text;
+
+/** Which lines were said this turn, per session, so the message and the turn's end never repeat one. */
+export class SessionLines {
+	private readonly progress = new Map<string, Progress>();
+
+	constructor(private readonly boot: string) {}
+
+	/**
+	 * Hands `say` a line not said yet; it returns false when nobody listens, and the line may be tried again.
+	 * True when this input's line has been said, now or earlier in its turn.
+	 */
+	follow({ id, input }: Stamped, state: State, say: (line: SessionLine) => boolean): boolean {
+		if (!isMessage(input) || isSetupRef(input.ref)) {
+			return false;
+		}
+
+		const { ref } = input;
+		const progress = this.progress.get(ref) ?? { turns: 0, said: new Set(), endedTurnId: null };
+		const turnId = input.type === 'turn_ended' ? (input.turnId ?? null) : null;
+
+		if (turnId !== null && turnId === progress.endedTurnId) {
+			return true;
+		}
+
+		this.progress.set(ref, progress);
+
+		const text = readSpokenTag(textOf(input, state))?.text ?? '';
+		const isSaid =
+			progress.said.has(text) ||
+			this.trySaying(text, say, {
+				ref,
+				id: newsIdOf(this.boot, ref, turnId ?? id),
+				turn: `${ref}/${progress.turns}`,
+			});
+
+		if (isSaid) {
+			progress.said.add(text);
+		}
+
+		if (input.type === 'turn_ended') {
+			this.progress.set(ref, {
+				turns: progress.turns + 1,
+				said: new Set(),
+				endedTurnId: isSaid ? turnId : null,
+			});
+		}
+
+		return isSaid;
+	}
+
+	private trySaying(
+		text: string,
+		say: (line: SessionLine) => boolean,
+		line: Omit<SessionLine, 'text'>,
+	): boolean {
+		const cleaned = text && cleanSessionLine(text);
+
+		return cleaned ? say({ ...line, text: cleaned }) : false;
+	}
+}

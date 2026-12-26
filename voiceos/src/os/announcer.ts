@@ -18,8 +18,14 @@ const MAX_SEEN = 500;
 
 const RANK: Record<AnnouncePriority, number> = { urgent: 0, normal: 1, low: 2 };
 
+/** News, or a line of the session the person is talking with: that one is said in full, as it was written. */
+export interface News extends Announcement {
+	/** `turn`: a newer line of the same turn replaces one still waiting */
+	line?: { turn: string; text: string };
+}
+
 interface Queued {
-	announcement: Announcement;
+	announcement: News;
 	at: number;
 }
 
@@ -42,16 +48,19 @@ export class AnnouncementQueue {
 	}
 
 	/** `evicted` is a queued one pushed out to make room for this one. */
-	add(
-		announcement: Announcement,
-		now: number,
-	): { result: AddResult; evicted: Announcement | null } {
+	add(announcement: News, now: number): { result: AddResult; evicted: News | null } {
 		if (this.seen.has(announcement.id)) {
 			return { result: 'duplicate', evicted: null };
 		}
 
 		this.seen.add(announcement.id);
 		evictOldest(this.seen, MAX_SEEN);
+
+		const turn = announcement.line?.turn;
+
+		if (turn) {
+			this.items = this.items.filter((q) => q.announcement.line?.turn !== turn);
+		}
 
 		this.items.push({ announcement, at: now });
 		// Stable sort: same priority keeps arrival order
@@ -73,12 +82,12 @@ export class AnnouncementQueue {
 	}
 
 	/** The next one to say, without taking it. */
-	peek(): Announcement | null {
+	peek(): News | null {
 		return this.items[0]?.announcement ?? null;
 	}
 
 	/** Takes the next one to say; drop expired ones first, so none disappears unlogged. */
-	next(): Announcement | null {
+	next(): News | null {
 		return this.items.shift()?.announcement ?? null;
 	}
 
@@ -101,7 +110,7 @@ export class AnnouncementQueue {
 }
 
 /** The voice line: whether anyone is talking on it, and how news is said aloud while it is on. */
-export type AnnouncerVoice = Pick<OmnioRelay, 'isOn' | 'isBusy' | 'announce'>;
+export type AnnouncerVoice = Pick<OmnioRelay, 'isOn' | 'isBusy' | 'announce' | 'sayLine'>;
 
 interface AnnouncerOptions {
 	session: WorkspaceSession;
@@ -131,7 +140,7 @@ export class Announcer {
 		return this.queue.size;
 	}
 
-	announce(announcement: Announcement): AddResult {
+	announce(announcement: News): AddResult {
 		const { id, priority } = announcement;
 		const { result, evicted } = this.queue.add(announcement, this.clock.now());
 
@@ -199,7 +208,7 @@ export class Announcer {
 	}
 
 	/** The next one, when now is a quiet moment. */
-	private takeNext(): Announcement | null {
+	private takeNext(): News | null {
 		this.dropExpired();
 		const next = this.queue.peek();
 
@@ -214,14 +223,28 @@ export class Announcer {
 			return;
 		}
 
-		await this.options.session.perform({
+		const { session, voice } = this.options;
+		let line: News['line'];
+
+		await session.perform({
 			type: 'show_announcement',
 			// Asked again: something may have started while earlier work in the queue ran
-			take: () => this.takeNext(),
+			take: () => {
+				const next = this.takeNext();
+
+				// Its card may have gone while it waited: then it is news like any other
+				line = next?.open && session.isShowing(next.open) ? next.line : undefined;
+
+				return next;
+			},
 			shown: ({ id, text, priority }) => {
 				// The screen shows it either way; it is said aloud only while voice is on
-				if (this.options.voice.isOn) {
-					this.options.voice.announce(text);
+				if (voice.isOn) {
+					if (line) {
+						voice.sayLine(line.text);
+					} else {
+						voice.announce(text);
+					}
 				}
 
 				log.info('announcement delivered', { news: id, priority });

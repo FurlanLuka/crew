@@ -277,6 +277,15 @@ export class OmnioRelay {
 
 	/** News, said as an event, the way Omnio hears about clicks. Only call when idle. */
 	announce(text: string): void {
+		this.sendNews(`Announce: ${text}`);
+	}
+
+	/** A line of the session on screen, said in full on its behalf. Only call when idle. */
+	sayLine(text: string): void {
+		this.sendNews(`The session says: ${text}`);
+	}
+
+	private sendNews(content: string): void {
 		if (!this.canTalk) {
 			return;
 		}
@@ -285,7 +294,7 @@ export class OmnioRelay {
 		this.setMuted(false);
 		this.apply({ type: 'announce_sent' });
 		this.note({ type: 'reply_due' });
-		this.line.sendJson({ type: 'event', source: 'system', content: `Announce: ${text}` });
+		this.line.sendJson({ type: 'event', source: 'system', content });
 	}
 
 	/** A click changed the screen: Omnio is told what happened and stops treating the next call as a repeat. */
@@ -733,6 +742,7 @@ export class OmnioRelay {
 			if (outcome.status === 'delivered' && turnId === this.heardTurn) {
 				this.setMuted(true);
 				this.isQuietAfterDelivery = true;
+				this.note({ type: 'delivered' });
 			}
 		}
 

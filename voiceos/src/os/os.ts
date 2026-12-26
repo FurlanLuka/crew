@@ -2,8 +2,8 @@
 // read per call, so one set while crew runs is used from the next), and the news they are sent.
 import type { Keys } from '../config.js';
 import { KEY_NAMES } from '../config.js';
-import type { Announcement } from '../shared/os-protocol.js';
 import { canTalk } from '../shared/voice-keys.js';
+import type { News } from './announcer.js';
 import type { Clock } from './clock.js';
 import { type LimitKind, LIMITS } from './limits.js';
 import { createLiveSession } from './live-session.js';
@@ -34,7 +34,9 @@ export interface Os {
 	endRevoked: (hasPhone: (phoneId: string) => boolean) => void;
 	/** News would reach a tab: asked before any wording is paid for */
 	canAnnounce: () => boolean;
-	announce: (news: Announcement) => boolean;
+	announce: (news: News) => boolean;
+	/** A session's own line, said in full where the person is talking with it; false when nobody is */
+	sayLine: (news: News) => boolean;
 	stop: () => Promise<void>;
 }
 
@@ -108,6 +110,7 @@ export const createOs = ({
 		// Claude words the news; the other keys have no part in it
 		canAnnounce: () => Boolean(readKeys().anthropic) && registry.canAnnounce,
 		announce: (news) => registry.announce(news),
+		sayLine: (news) => registry.sayLine(news),
 		stop: () => registry.stop(),
 	};
 };

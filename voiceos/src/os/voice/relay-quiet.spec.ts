@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+	DELIVERED_WAIT_MS,
 	EMPTY_QUIET,
 	foldQuiet,
 	HEARING_STALE_MS,
@@ -33,6 +34,12 @@ describe('relay quiet', () => {
 			'a reply is due → quiet once its window passed',
 			[{ type: 'reply_due' }],
 			1000 + REPLY_WAIT_MS,
+			true,
+		],
+		[
+			'the words went to a session → its answer waits only a moment',
+			[{ type: 'reply_due' }, { type: 'delivered' }],
+			1000 + DELIVERED_WAIT_MS,
 			true,
 		],
 		[
