@@ -1,6 +1,7 @@
 // Which tasks a spoken close means, pure: a status, an age, a number or words of a title, in one
 // workstream or every one; the question asked before any of them closes; and the workstream a name
 // said means. crew has no hard delete: closing is the only way a task goes.
+import { withoutFullStop } from '../../shared/one-line.js';
 import type { ApiTask, ApiWorkstream } from '../../api/schema.js';
 import { countOf } from '../count.js';
 
@@ -243,11 +244,7 @@ export const describeFilter = (filter: TaskFilter, olderThanSaid?: string): stri
 };
 
 // A title as said: a transcript ends its sentence with a full stop a task's title never has.
-export const toTaskTitle = (said: string): string =>
-	said
-		.trim()
-		.replace(/(?<!\.)\.$/, '')
-		.trim();
+export const toTaskTitle = (said: string): string => withoutFullStop(said.trim()).trim();
 
 export type WorkstreamMatch =
 	| { kind: 'one'; workstream: ApiWorkstream }

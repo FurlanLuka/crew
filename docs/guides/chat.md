@@ -521,7 +521,8 @@ every two seconds, marks error lines in red, and stays where you are when you sc
 stops following, **Copy** takes the lines, and **Restart dev servers** restarts the workstream's
 servers. Esc closes it.
 
-Say "open the page" or "open web" and that server's page opens in a new tab, while the server runs. Browsers often block a tab
+Say "open the page" or "open web" and that server's page opens in a new tab. With none up, the dev
+servers open instead. Browsers often block a tab
 that no click asked for: Chat then shows a line with **Open** to tap. A `localhost` address only
 works on the computer the server runs on, so on a phone, over Tailscale or for another machine's server
 Chat says so instead.
@@ -646,7 +647,8 @@ removing a session, deactivating one that is working or a whole group, and takin
 of two, which ends the group. A session you name ("rename signals to billing") asks on a card beside. Answer
 with **Yes** or **No**, or say "yes" or "no".
 
-"Close task 4" said on its own closes that task at once: the number is the yes. Chat says which one it closed.
+"Close task 4" said on its own closes that task at once, with its session, its workstream's tasks or All tasks
+on screen: the number is the yes. Chat says which one it closed.
 There is no undo: its copy goes to the trash and an unmerged branch is kept. **Show closed** has it, to reopen. Said any other way ("close task 4 and 5", by its title), or
 while the task is running, it asks first.
 

@@ -1152,6 +1152,7 @@ describe('OmnioRelay: early turns', () => {
 		await tick();
 		hear('Show me the admins.');
 		relay.announce('store-front is done');
+		hear('Show me the admins.');
 		omnio.toolCall('c2', 'show me the admins');
 		await tick();
 		hear('Show me the admins.');
@@ -1658,6 +1659,8 @@ describe('OmnioRelay: words for the session on screen', () => {
 		omnio.toolCall('c1', 'close task 4');
 		await tick();
 		relay.announce('store-front is done');
+		// A person starts with the first words; heard whole at once, it is Omnio repeating them
+		hear('Close');
 		hear('Close task 4');
 		omnio.toolCall('c2', 'close task 4');
 		await tick();

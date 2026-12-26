@@ -317,7 +317,7 @@ export class TurnDecider {
 		return isBareNo(text) ? this.cardReplyOf('no') : null;
 	}
 
-	/** The words after "What should the task be called?": they are the name. Null when nothing was asked. */
+	/** The words after "What should the task do?": they are the value it asked for. Null when nothing was asked. */
 	private async answerWanted(request: DecideRequest): Promise<Decided | null> {
 		const { session, haiku } = this.options;
 		const { text, source, turnId, basis, isTyped, isLatest } = request;

@@ -14,23 +14,25 @@ const NEWLINE = 10;
 
 const configDirOf = (): string => process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
 
-// The session's transcript, whichever folder it ran in; the last written when two hold one.
+// The session's transcript, whichever folder it ran in. Of two, the first that is not empty: the one the
+// SDK reads, so what came before a compaction and what follows it are one conversation.
 export const findTranscript = async (
 	sessionId: string,
 	configDir = configDirOf(),
 ): Promise<string | null> => {
 	const projects = join(configDir, 'projects');
 	const folders = await readdir(projects).catch(() => []);
-	const found = await Promise.all(
-		folders.map(async (folder) => {
-			const path = join(projects, folder, `${sessionId}.jsonl`);
-			const info = await stat(path).catch(() => null);
 
-			return info?.isFile() ? [{ path, at: info.mtimeMs }] : [];
-		}),
-	);
+	for (const folder of folders) {
+		const path = join(projects, folder, `${sessionId}.jsonl`);
+		const info = await stat(path).catch(() => null);
 
-	return found.flat().sort((a, b) => b.at - a.at)[0]?.path ?? null;
+		if (info?.isFile() && info.size > 0) {
+			return path;
+		}
+	}
+
+	return null;
 };
 
 // The file's lines, the last one first.
@@ -83,7 +85,22 @@ interface QueuedCommand {
 type TranscriptLine = TranscriptMessage & {
 	subtype?: string;
 	forkedFrom?: unknown;
+	parentUuid?: string | null;
+	logicalParentUuid?: string | null;
 	attachment?: QueuedCommand;
+};
+
+const isPrompt = ({ type, message, isSidechain }: TranscriptMessage): boolean => {
+	const content = message?.content;
+
+	return (
+		type === 'user' &&
+		!isSidechain &&
+		!(
+			Array.isArray(content) &&
+			content.some((part: { type?: string }) => part.type === 'tool_result')
+		)
+	);
 };
 
 const messageOf = (line: TranscriptLine): TranscriptMessage | null => {
@@ -126,6 +143,10 @@ export const readBeforeCompaction = async ({
 	const file = await open(path, 'r');
 	const messages: TranscriptMessage[] = [];
 	const known = new Set(seen);
+	// A prompt answers the line it names. What stands between them was rewound away; kept aside until that
+	// line is found, since a file that does not hold it says nothing about them.
+	let answered: string | null = null;
+	let aside: TranscriptMessage[] = [];
 	let isBefore = false;
 
 	try {
@@ -138,8 +159,14 @@ export const readBeforeCompaction = async ({
 				break;
 			}
 
+			if (line && line.uuid === answered) {
+				answered = null;
+				aside = [];
+			}
+
 			if (line?.type === 'system' && line.subtype === 'compact_boundary') {
 				isBefore = true;
+				answered ??= line.logicalParentUuid ?? null;
 
 				continue;
 			}
@@ -148,7 +175,13 @@ export const readBeforeCompaction = async ({
 
 			if (message && !known.has(message.uuid)) {
 				known.add(message.uuid);
-				messages.push(message);
+
+				if (answered) {
+					aside.push(message);
+				} else {
+					messages.push(message);
+					answered = isPrompt(message) ? (line?.parentUuid ?? null) : null;
+				}
 			}
 
 			if (messages.length >= limit) {
@@ -159,5 +192,5 @@ export const readBeforeCompaction = async ({
 		await file.close();
 	}
 
-	return messages.reverse();
+	return [...messages, ...aside].slice(0, limit).reverse();
 };

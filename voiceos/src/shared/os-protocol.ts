@@ -290,6 +290,8 @@ export const mutationResultSchema = z.discriminatedUnion('status', [
 		undo: toolRefSchema.optional(),
 		/** Replace the source pane with this view, e.g. the form becomes the new user's profile */
 		open: toolRefSchema.optional(),
+		/** Nothing to take back, a page opened in a new tab: undo passes over it to the step before */
+		isStepless: z.boolean().optional(),
 	}),
 	z.object({ status: z.literal('conflict'), speech: z.string() }),
 	z.object({

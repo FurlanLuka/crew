@@ -29,6 +29,15 @@ describe('shortNameOf', () => {
 	it('quotes and a full stop around the name → dropped', async () =>
 		expect(await nameOf(async () => '“Fix coupon totals.”\n')).toBe('Fix coupon totals'));
 
+	it.each([
+		'- Fix coupon totals',
+		'• Fix coupon totals',
+		'"- Fix coupon totals"',
+		'-- Fix coupon totals',
+	])('a list mark, %s → dropped: crew takes a leading dash for a flag', async (written) =>
+		expect(await nameOf(async () => written)).toBe('Fix coupon totals'),
+	);
+
 	it.each<[string, (() => Promise<string>) | undefined]>([
 		['no model', undefined],
 		['a failure', () => Promise.reject(new Error('down'))],

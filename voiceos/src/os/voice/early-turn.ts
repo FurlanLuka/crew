@@ -76,12 +76,15 @@ export const verdictOf = ({ candidate, kind, confidence }: VerdictParams): Early
 	return showsOnly && confidence >= ACT_EARLY_MIN ? 'act_now' : 'keep';
 };
 
-/** The same request, word for word: case and punctuation aside. */
-export const isSameRequest = (a: string, b: string): boolean => {
-	const plain = (text: string): string =>
-		wordsOf(text)
-			.map(({ word }) => word)
-			.join(' ');
+const plain = (text: string): string =>
+	wordsOf(text)
+		.map(({ word }) => word)
+		.join(' ');
 
-	return plain(a) !== '' && plain(a) === plain(b);
-};
+/** The same request, word for word: case and punctuation aside. */
+export const isSameRequest = (a: string, b: string): boolean =>
+	plain(a) !== '' && plain(a) === plain(b);
+
+/** The words heard so far could be that request, whole or its first words. */
+export const isStartOfRequest = (heard: string, request: string): boolean =>
+	plain(heard) !== '' && `${plain(request)} `.startsWith(`${plain(heard)} `);

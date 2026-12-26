@@ -132,6 +132,19 @@ describe('the session view', () => {
 		expect(byId(actions, 'tasks').label).toBe('Show the tasks');
 	});
 
+	it('no server with a page up → asking for the page opens the dev servers, never a message', () => {
+		const data = toSessionPaneData(main, overview());
+		const servers = data.workstream!.servers.map((server) => ({ ...server, url: null }));
+		const actions = sessionActions({ ...data, workstream: { ...data.workstream!, servers } });
+
+		expect(ids(actions).filter((id) => id.startsWith('open_page'))).toEqual([]);
+		expect(byId(actions, 'no_page')).toMatchObject({
+			tool: TOOL.devServers,
+			placement: 'beside',
+			args: { workstream: 'store-front/main' },
+		});
+	});
+
 	it('every label is what people say, with no session name in it; a card names its ways in its hint', () => {
 		const busy = { ...main, status: 'running' as const, asks: [permission] };
 		const actions = sessionActions(toSessionPaneData(busy, overview())).filter(

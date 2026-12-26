@@ -8,7 +8,7 @@ import { countOf } from '../../count.js';
 import { areServersRunning, isServerFailing, stateOfTask } from '../look.js';
 import { LogsCard } from '../LogsCard.js';
 import { RunsCard } from '../RunsCard.js';
-import { type Run, findRun, listRuns } from '../runs.js';
+import { type Run, findRun, listRuns, describeRunCount } from '../runs.js';
 import { ServersCard } from '../ServersCard.js';
 import { TasksCard } from '../TasksCard.js';
 import { ToolsCard } from '../ToolsCard.js';
@@ -39,6 +39,7 @@ export interface ServersPaneData {
 
 export const describeServers = ({ label, servers }: ServersPaneData) => {
 	const failing = servers.servers.filter(isServerFailing);
+	const starting = servers.servers.filter((server) => server.state === 'starting');
 
 	return {
 		title: 'Dev servers',
@@ -50,7 +51,9 @@ export const describeServers = ({ label, servers }: ServersPaneData) => {
 				? `${label}'s dev servers are not running.`
 				: failing.length > 0
 					? `${failing.map((server) => server.name).join(' and ')} ${failing.length === 1 ? 'is' : 'are'} failing.`
-					: `${label}'s dev servers are running.`,
+					: starting.length > 0
+						? `${starting.map((server) => server.name).join(' and ')} ${starting.length === 1 ? 'is' : 'are'} still starting.`
+						: `${label}'s dev servers are running.`,
 		context: {
 			pane: "a workstream's dev servers",
 			workstream: label,
@@ -119,7 +122,7 @@ export const openPageActions = (workstream: string, servers: ApiDevServer[]): Ma
 	servers.map(
 		(server) =>
 			server.url !== null &&
-			!isServerFailing(server) &&
+			server.state === 'running' &&
 			action(
 				`open_page:${server.name}`,
 				`Open the ${server.name} page`,
@@ -369,16 +372,14 @@ export const runsView = defineTool({
 					spokenTitle: 'the agents',
 					subtitle: 'What ran beside this session · open one for its steps',
 					speech:
-						data.runs.length === 0
-							? 'Nothing ran beside it yet.'
-							: `${countOf(data.runs.length, 'run')} beside it.`,
+						data.runs.length === 0 ? 'Nothing ran beside it yet.' : describeRunCount(data.runs),
 					context: { pane: 'what ran beside a session', total: data.runs.length },
 					entities: data.runs.map((run) => ({ id: run.id, label: run.title })),
 				};
 	},
 	actions: ({ data, fields, self }) =>
 		fields.id
-			? [!fields.other && action('list', 'Back to the sub-agents', self.with({ ref: fields.ref }))]
+			? [!fields.other && action('list', 'Back to the agents', self.with({ ref: fields.ref }))]
 			: data.runs.map((run, index) =>
 					action(
 						`open:${run.id}`,

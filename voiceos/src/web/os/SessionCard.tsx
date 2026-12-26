@@ -22,6 +22,7 @@ import {
 } from './look.js';
 import { OsComposer } from './OsComposer.js';
 import { useOsActions, useOverview, usePane } from './os-context.js';
+import { countRunningAgents } from './runs.js';
 import { SessionStreamView } from './SessionStreamView.js';
 import { TurnCaption } from './TurnCaption.js';
 import { toOsCall } from './tools/dispatch.js';
@@ -103,7 +104,7 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const servers = workstream?.servers ?? [];
 	const serversTone = servers.some(isServerFailing) ? 'needs' : servers.length > 0 ? 'good' : 'off';
 	const isOpenTask = task !== null && !task.isClosed;
-	const running = session.subagents.length;
+	const running = countRunningAgents(data);
 
 	return (
 		<div className="os-card-head">

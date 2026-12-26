@@ -1,7 +1,7 @@
 // What ran beside a session, as one list for its Agents card, pure: its sub-agents' transcripts
 // and other sessions' asks of it (a read-only copy's steps), sub-agents first, and what still runs ahead
 // of what ended.
-import type { ApiSessionRuns } from '../../api/schema.js';
+import type { ApiSession, ApiSessionRuns } from '../../api/schema.js';
 import type { SubagentItem } from '../../shared/protocol.js';
 
 export interface Run {
@@ -18,6 +18,22 @@ export interface Run {
 }
 
 const byRunningFirst = (a: Run, b: Run): number => Number(b.isRunning) - Number(a.isRunning);
+
+// Its machine out of reach, nothing says they still run.
+export const countRunningAgents = ({
+	session,
+	isOffline,
+}: {
+	session: Pick<ApiSession, 'subagents'>;
+	isOffline: boolean;
+}): number => (isOffline ? 0 : session.subagents.length);
+
+export const describeRunCount = (runs: Run[]): string => {
+	const running = runs.filter((run) => run.isRunning).length;
+	const ended = runs.length - running;
+
+	return `${running === 0 ? 'None' : running} running${ended > 0 ? `, ${ended} finished` : ''}.`;
+};
 
 export const listRuns = (runs: ApiSessionRuns | null): Run[] =>
 	[

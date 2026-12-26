@@ -103,14 +103,10 @@ describe('readBeforeCompaction', () => {
 		expect(textsOf(await read(write(COMPACTED)))).toEqual(['first', 'second', 'third', 'fourth']));
 
 	it('any chunk size, one smaller than a line included → the same messages', async () => {
-		const path = write([
-			...COMPACTED.slice(0, 2),
-			said(20, `${'é'.repeat(300)}`),
-			...COMPACTED.slice(2),
-		]);
+		const path = write([...COMPACTED.slice(0, 1), said(2, 'é'.repeat(300)), ...COMPACTED.slice(2)]);
 		const whole = await read(path);
 
-		expect(whole).toHaveLength(5);
+		expect(whole).toHaveLength(4);
 
 		for (const chunkBytes of [1, 7, 64, 500]) {
 			expect(await read(path, { chunkBytes })).toEqual(whole);
@@ -155,6 +151,29 @@ describe('readBeforeCompaction', () => {
 
 		expect(found.length).toBeLessThan(4);
 		expect(found.at(-1)).toBe('fourth');
+	});
+
+	it('a prompt that answers an earlier line → what was rewound between them is gone', async () => {
+		const path = write([
+			said(1, 'first'),
+			said(2, 'rewound'),
+			said(3, 'rewound too'),
+			said(4, 'instead', { parentUuid: uuidOf(1) }),
+			boundary(5),
+		]);
+
+		expect(textsOf(await read(path))).toEqual(['first', 'instead']);
+	});
+
+	it('a prompt that answers a line not in the file → everything is kept', async () => {
+		const path = write([
+			said(1, 'first'),
+			said(2, 'second'),
+			said(3, 'third', { parentUuid: uuidOf(99) }),
+			boundary(4),
+		]);
+
+		expect(textsOf(await read(path))).toEqual(['first', 'second', 'third']);
 	});
 
 	it("a forked task → the main session's copied conversation is not its own", async () => {
@@ -216,6 +235,24 @@ describe('a restart, over real transcript files', () => {
 		]);
 
 		expect(await restore()).toEqual(['first', 'second', 'after']);
+	});
+
+	it('two folders hold it → one of them, whole: never the start of one and the end of the other', async () => {
+		for (const name of ['a', 'b']) {
+			write(
+				[
+					said(1, `${name} before`),
+					boundary(2),
+					said(3, `${name} after`, { parentUuid: uuidOf(2) }),
+				],
+				`-w-${name}`,
+			);
+		}
+
+		expect([
+			['a before', 'a after'],
+			['b before', 'b after'],
+		]).toContainEqual((await restore()) as string[]);
 	});
 
 	it('words sent while Claude worked → back as the developer’s; notes and task reports are not', async () => {

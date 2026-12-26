@@ -186,6 +186,21 @@ const ONLY_ASKED = (what: string) => `only when asked to ${what}, never for word
 const CARD_HINT = (what: string, ways: string[]) =>
 	`${what}, beside the session: ${ways.map((way) => `“${way}”`).join(', ')}`;
 
+// None to open: the dev servers say why, and the words are not sent to the session as a message.
+const pageActions = (workstream: string, data: SessionPaneData): MaybeAction[] => {
+	const pages = openPageActions(workstream, data.workstream?.servers ?? []).filter(Boolean);
+
+	return pages.length > 0
+		? pages
+		: [
+				action('no_page', 'Open a dev server’s page', devServers.with({ workstream }), {
+					placement: 'beside',
+					suggest: false,
+					hint: 'none has one up now, so its dev servers open instead: “open the page”, “open the website”, “open this dev server”',
+				}),
+			];
+};
+
 export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 	const { session, task, parent } = data;
 	const ref = session.ref;
@@ -211,9 +226,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 					'show me the servers',
 				]),
 			}),
-		...(cards && hasServers(data)
-			? openPageActions(workstream, data.workstream?.servers ?? [])
-			: []),
+		...(cards && hasServers(data) ? pageActions(workstream, data) : []),
 		cards &&
 			action('tasks', 'Show the tasks', workstreamTasks.with({ workstream }), {
 				placement: 'beside',

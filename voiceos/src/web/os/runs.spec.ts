@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import type { ApiSessionRuns } from '../../api/schema.js';
-import { findRun, listRuns } from './runs.js';
+import type { ApiSession, ApiSessionRuns } from '../../api/schema.js';
+import { countRunningAgents, describeRunCount, findRun, listRuns } from './runs.js';
 
 const RUNS: ApiSessionRuns = {
 	ref: 'store-front/main',
@@ -31,6 +31,23 @@ const RUNS: ApiSessionRuns = {
 		},
 	],
 };
+
+describe('what the counts say', () => {
+	const [running, ended] = listRuns(RUNS);
+
+	it.each([
+		['running and finished', [running!, ended!], '1 running, 1 finished.'],
+		['only running', [running!], '1 running.'],
+		['only finished', [ended!, ended!], 'None running, 2 finished.'],
+	])('%s', (_name, runs, said) => expect(describeRunCount(runs)).toBe(said));
+
+	it('its machine out of reach → none counted as running', () => {
+		const session = { subagents: [{ taskId: 't1' }] } as unknown as ApiSession;
+
+		expect(countRunningAgents({ session, isOffline: false })).toBe(1);
+		expect(countRunningAgents({ session, isOffline: true })).toBe(0);
+	});
+});
 
 describe('listRuns', () => {
 	it('sub-agents first, then asks of it, each with what it says of itself', () => {

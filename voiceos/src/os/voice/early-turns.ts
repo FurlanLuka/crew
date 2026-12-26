@@ -105,7 +105,7 @@ export class EarlyTurns {
 
 			if (!isUnspoken(outcome)) {
 				this.host.tellDone(text, outcome);
-				this.host.apply({ type: 'turn_told', turnId });
+				this.host.apply({ type: 'turn_told', turnId, request: text });
 			}
 		}
 	}

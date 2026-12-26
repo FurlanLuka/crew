@@ -29,7 +29,11 @@ describe('openPage', () => {
 	it('a page here → opened in a new tab, and said', () => {
 		const { result, opened, blocked } = run();
 
-		expect(result).toEqual({ status: 'done', speech: 'Opened web in a new tab.' });
+		expect(result).toEqual({
+			status: 'done',
+			isStepless: true,
+			speech: 'Opened web in a new tab.',
+		});
 		expect(opened).toEqual([URL_HERE]);
 		expect(blocked).toEqual([]);
 	});

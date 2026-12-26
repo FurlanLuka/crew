@@ -4,7 +4,7 @@
 //
 // An early turn runs on words still being heard. When Omnio's final words are the same request, the early turn
 // is that message's turn (or its kept decision runs as it); when they differ, the full request runs instead.
-import { isSameRequest } from './early-turn.js';
+import { isSameRequest, isStartOfRequest } from './early-turn.js';
 
 export interface EarlyTurn {
 	turnId: string;
@@ -28,8 +28,8 @@ export interface RelayState {
 	fresh: string | null;
 	/** The turn that last answered a tool call and the request it was asked with, until a new message arrives */
 	answered: { turnId: string; request: string; isBeforeNews?: true } | null;
-	/** The turn Omnio was told of by an event: it asks nothing more about it, so a call ahead of new words is theirs */
-	told?: string | undefined;
+	/** The turn Omnio was told of by an event: a call for anything else, ahead of new words, is theirs */
+	told?: { turnId: string; request: string } | undefined;
 	/** The early turn of the utterance being heard */
 	early?: EarlyTurn | undefined;
 }
@@ -43,7 +43,15 @@ export type RelayEvent =
 	/** `isDictated`: text for a field, which only the words themselves can fill */
 	| { type: 'user_message'; text: string; turnId: string; isDictated: boolean }
 	/** `isAhead`: words are being heard that Omnio has not finished */
-	| { type: 'tool_call'; callId: string; request: string; turnId: string; isAhead: boolean }
+	| {
+			type: 'tool_call';
+			callId: string;
+			request: string;
+			turnId: string;
+			isAhead: boolean;
+			/** What is being heard, when it is ahead */
+			heard?: string;
+	  }
 	/** The person clicked: the next tool call is not a repeat of the last turn */
 	| { type: 'event_sent' }
 	/**
@@ -56,7 +64,7 @@ export type RelayEvent =
 	| { type: 'early_finished'; turnId: string; result: EarlyResult }
 	| { type: 'early_told'; turnId: string }
 	/** Omnio was sent what a turn did, with no call asking */
-	| { type: 'turn_told'; turnId: string };
+	| { type: 'turn_told'; turnId: string; request: string };
 
 export type RelayEffect =
 	| {
@@ -162,7 +170,7 @@ const messageStep = (
 				state: {
 					fresh: early.turnId,
 					answered: null,
-					...(early.isTold ? { told: early.turnId } : {}),
+					...(early.isTold ? { told: { turnId: early.turnId, request: early.text } } : {}),
 				},
 				effects: [],
 			};
@@ -181,12 +189,16 @@ const messageStep = (
 
 const toolCallStep = (
 	state: RelayState,
-	{ callId, request, turnId, isAhead }: Extract<RelayEvent, { type: 'tool_call' }>,
+	{ callId, request, turnId, isAhead, heard = '' }: Extract<RelayEvent, { type: 'tool_call' }>,
 ): RelayStep => {
 	const { fresh, answered, told, early } = state;
-	const isPast = isAhead && answered?.isBeforeNews === true;
+	const isTheirs =
+		isAhead && fresh !== null && fresh === told?.turnId && !isSameRequest(told.request, request);
+	// Other words being said do not make a retry of what was asked before the news a new request
+	const isSaidAgain =
+		isAhead && answered?.isBeforeNews === true && isStartOfRequest(heard, request);
 
-	if (fresh && !(isAhead && fresh === told)) {
+	if (fresh && !isTheirs) {
 		return {
 			// Final words waiting for an early turn still wait for it
 			state: { ...state, fresh: null, answered: { turnId: fresh, request } },
@@ -197,7 +209,7 @@ const toolCallStep = (
 	// The same request again (a retry after a hold) must not repeat "create user" or "disable"
 	if (
 		answered &&
-		!isPast &&
+		!isSaidAgain &&
 		(answered.request === request || isSameRequest(answered.request, request))
 	) {
 		return { state, effects: [{ type: 'answer_cached', callId, turnId: answered.turnId }] };
@@ -335,7 +347,10 @@ export const relayStep = (state: RelayState, event: RelayEvent): RelayStep => {
 		case 'early_finished':
 			return earlyFinishedStep(state, event);
 		case 'turn_told':
-			return { state: { ...state, told: event.turnId }, effects: [] };
+			return {
+				state: { ...state, told: { turnId: event.turnId, request: event.request } },
+				effects: [],
+			};
 		case 'early_told':
 			return {
 				state:

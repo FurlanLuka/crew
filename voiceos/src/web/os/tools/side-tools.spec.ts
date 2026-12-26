@@ -50,6 +50,16 @@ describe('the dev servers view', () => {
 		});
 	});
 
+	it('servers still starting → said so, and no page to open yet', () => {
+		const [web] = WORKSTREAM.servers;
+		const starting = [{ ...web!, state: 'starting' as const }];
+
+		expect(
+			describeServers({ ...data, servers: { ...data.servers, servers: starting } }).speech,
+		).toBe('web is still starting.');
+		expect(ids(openPageActions('store-front/main', starting))).toEqual([]);
+	});
+
 	it('the loader → the servers and the workstream by its label', async () => {
 		const { api } = fakeApi({ sessions: OVERVIEW_READS.sessions, servers: data.servers });
 

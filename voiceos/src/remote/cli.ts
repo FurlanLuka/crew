@@ -21,7 +21,7 @@ import {
 import { loadRegistry } from '../sessions/registry.js';
 import { SETUP_ORIENTATION, SETUP_REF, createSetupWorktree } from '../sessions/setup-session.js';
 import { VERSION } from '../version.js';
-import { findSessionInfo, RemoteHost } from './host.js';
+import { historySourcesOf, RemoteHost } from './host.js';
 import { createLineDecoder } from './protocol.js';
 import { listenQuerySocket } from './query-socket.js';
 import { createSocketWriter, type SocketWriter } from './socket-writer.js';
@@ -142,14 +142,11 @@ const serve = async (): Promise<void> => {
 			),
 		restoreHistory: async (dispatch) => {
 			const worktrees = await listWorktrees().catch(() => [createSetupWorktree(paths.home)]);
-			// A task's session too: it is in no list of its own.
-			const infoOf = (ref: string) => findSessionInfo(worktrees, ref);
 
 			await restoreHistory({
 				dispatch,
 				sessions: loadRegistry(remote.registryFile),
-				getCwd: (ref) => infoOf(ref)?.cwd ?? null,
-				getImageSource: (ref) => infoOf(ref),
+				...historySourcesOf(worktrees),
 				mediaDir: remote.mediaDir,
 				loadMessages: loadTranscript,
 			});

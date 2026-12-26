@@ -64,12 +64,16 @@ export const openPage = ({
 	}
 
 	if (open(url)) {
-		return { status: 'done', speech: `Opened ${name} in a new tab.` };
+		return { status: 'done', isStepless: true, speech: `Opened ${name} in a new tab.` };
 	}
 
 	for (const listener of blockedListeners) {
 		listener({ name, url });
 	}
 
-	return { status: 'done', speech: `Your browser blocked the new tab. Tap Open to see ${name}.` };
+	return {
+		status: 'done',
+		isStepless: true,
+		speech: `Your browser blocked the new tab. Tap Open to see ${name}.`,
+	};
 };

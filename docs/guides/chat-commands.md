@@ -54,7 +54,7 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "show all sessions", "my sessions" | The big card lists the sessions. |
 | "show the work group", "open my personal sessions" | The big card lists that group's sessions alone. |
 | "dev servers", "show me the dev servers", "open the dev servers" | The session's dev servers open beside the big card. |
-| "open the page", "open this dev server", "open web" | That server's page opens in a new browser tab, while it runs. With several running, Chat asks which when it isn't clear. If the browser blocks the tab, tap **Open** on the line that appears. |
+| "open the page", "open this dev server", "open web" | That server's page opens in a new browser tab. With none up, the dev servers open instead. With several running, Chat asks which when it isn't clear. If the browser blocks the tab, tap **Open** on the line that appears. |
 | "show tasks", "what are the tasks" | The workstream's tasks open beside it. |
 | "open tools", "show the tools" | The saved tools open beside it. |
 | "run the review tool" | With the tools open, asks, then runs it as a new task; "run the review tool in the main session" sends it to that session instead. |
@@ -73,7 +73,7 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "new task: fix the cart totals", "create a task to fix the cart totals" | Writes a short name from your words and asks, "Add a task to store-front: Fix cart totals?". "yes" adds it to the workstream on screen, with your words as what it is about. It is not started. |
 | "I want to create a new task" | Asks "What should the task do?": the next thing you say is what it is about. "never mind" drops it. |
 | "add a task to store-api to backfill the payments" | The same, in the workstream you name, from any screen. |
-| "close task 4", "delete task four" | Closes it at once and says which, when that is all you say. While the task is running, or when two workstreams on screen have a task 4, it asks first, as below. |
+| "close task 4", "delete task four" | Closes it at once and says which, when that is all you say and its session, its workstream's tasks or All tasks is on screen. While the task is running, or when two workstreams on screen have a task 4, it asks first, as below. |
 | "close the checkout retry task", "close task 4 and 5" | Opens the Close tasks card, which asks first: "Close task #4 Checkout retry? Its copy goes to the trash; its branch is kept if unmerged." "yes" closes it, "no" keeps it, and the tasks are back. A task's number is its own (#4), never its place in the list; from All tasks, a number two workstreams share asks which one. |
 | "close all handed-over tasks", "close the done ones", "close all tasks older than yesterday", "delete tasks older than a week", "close them all" | The same card, for every open task the words match in the workstream on screen: by status (handed over, done, not started, needs you, working, all open) and age (made before "yesterday", "a week", "3 days", a date). It asks with the count and the numbers, "Close 5 tasks (#2, #4, #7, #9, #11)?", and "yes" closes each one in turn, then says how many closed and which were refused and why. |
 | "close all done tasks in store-front", "close all handed-over tasks everywhere" | The same, in the workstream you name or in every workstream. |
