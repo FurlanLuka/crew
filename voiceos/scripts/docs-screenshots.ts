@@ -1,7 +1,7 @@
-// The screenshots in docs/images/chat/, setup/, home/ and tutorials/, rendered from the real page
+// The screenshots in docs/images/chat/, crew/ and tutorials/, rendered from the real page
 // and a made-up state: the demo store (store-front and store-api) on this Mac and a build box.
 //
-// Rerun after a UI change that the docs show (Home, Chat, a Set up page): `bun run
+// Rerun after a UI change that the docs show: `bun run
 // docs:screenshots` from voiceos/. The state goes through the real reducer, the page is the real
 // bundle behind the real gateway on a random localhost port, crew is the fake the UI tests use
 // (crew's own JSON shapes, from voiceos/testdata/, with the store seeded over them), and Chromium is Playwright's. Nothing reads or
@@ -16,14 +16,14 @@ import index from '../src/web/index.html';
 import { listAllowedOrigins } from '../src/gateway/auth.js';
 import { startGateway, type Gateway } from '../src/gateway/server.js';
 import { configureLog } from '../src/log.js';
-import { LOCAL_MACHINE } from '../src/shared/machine-ref.js';
+import { LOCAL_MACHINE, SETUP_REF } from '../src/shared/machine-ref.js';
 import type { Input, PendingAsk, State } from '../src/shared/protocol.js';
 import type { TaskInfo } from '../src/shared/tasks.js';
 import { createInitialState, reduce } from '../src/state/reducer.js';
 import { Store } from '../src/state/store.js';
 import type { CrewProject } from '../src/web/crew/types.js';
 import { createFakeCrew, type FakeCrew } from '../test/support/fake-crew.js';
-import { createScriptedOs } from '../test/support/scripted-os.js';
+import { createScriptedOs, NO_KEYS } from '../test/support/scripted-os.js';
 
 const IMAGES_DIR = join(import.meta.dir, '..', '..', 'docs', 'images');
 const TOKEN = 'd'.repeat(64);
@@ -412,17 +412,6 @@ const demoCrew = (crew: FakeCrew): void => {
 	});
 };
 
-// A first run: nothing in crew and no checkout in the usual folders, so the store comes in by URL.
-const demoFirstRun = (crew: FakeCrew): void => {
-	const machine = crew.machines[LOCAL_MACHINE];
-
-	if (machine) {
-		machine.scan = [];
-		machine.installSteps = DETECTED_STEPS;
-		machine.worktreesDir = `${LOCAL_HOME}/.crew/workspaces`;
-	}
-};
-
 // The page is served a fixed state: every tab that connects gets this snapshot, and nothing changes it.
 // Not a real Store fed by dispatch: its clock stamps every input "now", while a shot needs each input
 // backdated (play), and one gateway serves every shot, so each swaps in its own freshly played state.
@@ -485,7 +474,6 @@ const worktree = (ref: string, label = ref, isSetup = false) => {
 const MAIN = 'store/main';
 const WRK1 = 'store/wrk1';
 const REMOTE_MAIN = `${REMOTE}:store/main`;
-const REMOTE_SETUP = `${REMOTE}:setup`;
 
 const QUEUE_QUESTION: PendingAsk = {
 	id: 'ask-queue',
@@ -515,7 +503,65 @@ const QUEUE_QUESTION: PendingAsk = {
 	],
 };
 
+// What Crew's Claude ran, and what came back.
+const crewRan = (command: string, result: string): Input[] => [
+	{ type: 'tool', ref: SETUP_REF, name: 'Bash', summary: `run ${command}` },
+	{ type: 'tool_result', ref: SETUP_REF, ok: true, summary: result },
+];
+
+const crewMadeTheStore = (): Input[] => [
+	{
+		type: 'send',
+		ref: SETUP_REF,
+		text: 'Add store-front and store-api, work out how they run, and make store/main with both',
+	},
+	{ type: 'turn_started', ref: SETUP_REF },
+	...crewRan(`crew add repo store-front ${STORE_FRONT_REMOTE}`, 'Added repo store-front'),
+	...crewRan(`crew add repo store-api ${STORE_API_REMOTE}`, 'Added repo store-api'),
+	{ type: 'tool', ref: SETUP_REF, name: 'Read', summary: 'read store-front/package.json' },
+	...crewRan(
+		'crew dev add store-front --name=web --cmd="npm run dev" --port=5173',
+		"Added dev server 'web'",
+	),
+	...crewRan(
+		"crew add binding store-front VITE_API_URL '{{store-api/api}}'",
+		'Added binding VITE_API_URL',
+	),
+	...crewRan('crew add workstream store/main store-front store-api', 'Created store/main'),
+	{
+		type: 'assistant_text',
+		ref: SETUP_REF,
+		text: '<spoken>The store is set up and running, both repos wired to each other.</spoken>\n\nAdded **store-front** and **store-api** and wired them both ways. `store/main` is set up: web answers on :54010, api on :54012, and the worker runs beside it.',
+	},
+	{ type: 'turn_ended', ref: SETUP_REF, costUsd: 0.18, text: '' },
+];
+
+// The same, on the build box: its crew, run from this Mac.
+const crewSetUpTheBox = (): Input[] => {
+	const there = `crew server machines run ${REMOTE} --`;
+
+	return [
+		{ type: 'send', ref: SETUP_REF, text: 'Set up the store on Build box and start main' },
+		{ type: 'turn_started', ref: SETUP_REF },
+		...crewRan(`${there} add repo store-front ${STORE_FRONT_REMOTE}`, 'Added repo store-front'),
+		...crewRan(`${there} add repo store-api ${STORE_API_REMOTE}`, 'Added repo store-api'),
+		...crewRan(
+			`${there} add workstream store/main store-front store-api --wait`,
+			'store/main ready',
+		),
+		...crewRan(`${there} dev start store/main`, 'Started store/main'),
+		{
+			type: 'assistant_text',
+			ref: SETUP_REF,
+			text: '<spoken>The store runs on Build box now.</spoken>\n\n`store/main` has web on :54010, api on :54012 and the worker beside them. `scripts/get-env.sh` wrote its .env.',
+		},
+		{ type: 'turn_ended', ref: SETUP_REF, costUsd: 0.14, text: '' },
+	];
+};
+
 interface WorldOptions {
+	// Nothing said to Crew yet: what it is for, and what to say.
+	isCrewNew?: boolean;
 	// store/wrk1 asks through the ask dock mid-turn, instead of in words at the end of it.
 	isWrk1Asking?: boolean;
 	// store/wrk1 finished its emails instead of asking about them.
@@ -533,8 +579,12 @@ const devServers = (ref: string, web: number, api: number): Input => ({
 	],
 });
 
-// The store on this Mac (main and wrk1), the build box's main, and each machine's setup session.
-const buildWorld = ({ isWrk1Asking = false, isWrk1Done = false }: WorldOptions = {}): State => {
+// The store on this Mac (main and wrk1), the build box's main, and Crew.
+const buildWorld = ({
+	isCrewNew = false,
+	isWrk1Asking = false,
+	isWrk1Done = false,
+}: WorldOptions = {}): State => {
 	const { steps, at } = timeline();
 
 	at(
@@ -543,28 +593,26 @@ const buildWorld = ({ isWrk1Asking = false, isWrk1Done = false }: WorldOptions =
 		{
 			type: 'worktrees',
 			worktrees: [
-				worktree('setup', 'setup', true),
+				worktree(SETUP_REF, 'Crew', true),
 				worktree(MAIN),
 				worktree(WRK1),
-				worktree(REMOTE_SETUP, 'setup', true),
 				worktree(REMOTE_MAIN, 'store/main'),
 			],
 		},
 		{ type: 'machine_resynced', id: REMOTE, inputs: [] },
 		{ type: 'limits', limits: { sevenDay: 34, fiveHour: 12, resetsAt: null } },
-		{ type: 'active_loaded', refs: [MAIN, WRK1, REMOTE_SETUP, REMOTE_MAIN] },
+		{ type: 'active_loaded', refs: [MAIN, WRK1, REMOTE_MAIN] },
 	);
 
-	for (const ref of ['setup', MAIN, WRK1, REMOTE_SETUP, REMOTE_MAIN]) {
+	for (const ref of [SETUP_REF, MAIN, WRK1, REMOTE_MAIN]) {
 		at(3500, { type: 'session_started', ref }, { type: 'session_model', ref, model: MODEL });
 	}
 
 	// How full each session's context is: the composer's meter.
 	for (const [ref, used] of [
-		['setup', 61_000],
+		[SETUP_REF, 61_000],
 		[MAIN, 412_000],
 		[WRK1, 188_000],
-		[REMOTE_SETUP, 74_000],
 		[REMOTE_MAIN, 296_000],
 	] as const) {
 		at(3450, { type: 'context_usage', ref, used, max: 1_000_000 });
@@ -579,57 +627,10 @@ const buildWorld = ({ isWrk1Asking = false, isWrk1Done = false }: WorldOptions =
 		at(3400, { type: 'turn_ended', ref, costUsd, text: '' });
 	}
 
-	// setup: registered the two repos and made the store workspace, then went quiet.
-	at(
-		3000,
-		{
-			type: 'send',
-			ref: 'setup',
-			text: 'Add store-front and store-api to crew and put them in one workspace',
-		},
-		{ type: 'turn_started', ref: 'setup' },
-		{
-			type: 'tool',
-			ref: 'setup',
-			name: 'Bash',
-			summary: `run crew add project store-front ${STORE_FRONT_REMOTE}`,
-		},
-		{ type: 'tool_result', ref: 'setup', ok: true, summary: 'Added project store-front' },
-		{
-			type: 'tool',
-			ref: 'setup',
-			name: 'Bash',
-			summary: `run crew add project store-api ${STORE_API_REMOTE}`,
-		},
-		{ type: 'tool_result', ref: 'setup', ok: true, summary: 'Added project store-api' },
-		{ type: 'tool', ref: 'setup', name: 'Read', summary: 'read store-front/package.json' },
-		{
-			type: 'tool',
-			ref: 'setup',
-			name: 'Bash',
-			summary: 'run crew dev add store-front --name=web --cmd="npm run dev" --port=5173',
-		},
-		{ type: 'tool_result', ref: 'setup', ok: true, summary: "Added dev server 'web'" },
-		{
-			type: 'tool',
-			ref: 'setup',
-			name: 'Bash',
-			summary: "run crew add binding store-front VITE_API_URL '{{store-api/api}}'",
-		},
-		{
-			type: 'tool',
-			ref: 'setup',
-			name: 'Bash',
-			summary: 'run crew add workspace store store-front store-api',
-		},
-		{ type: 'tool_result', ref: 'setup', ok: true, summary: 'Created workspace store' },
-		{
-			type: 'assistant_text',
-			ref: 'setup',
-			text: 'Added **store-front** and **store-api** and wired them both ways. `store/main` is set up: web answers on :54010, api on :54012, and the worker runs beside it.',
-		},
-		{ type: 'turn_ended', ref: 'setup', costUsd: 0.18, text: '' },
-	);
+	// Crew: added the two repos and made store/main, then went quiet.
+	if (!isCrewNew) {
+		at(3000, ...crewMadeTheStore());
+	}
 
 	// store/main: building the search box, mid-turn.
 	at(
@@ -760,42 +761,6 @@ const buildWorld = ({ isWrk1Asking = false, isWrk1Done = false }: WorldOptions =
 
 	at(800, devServers(WRK1, 54030, 54032));
 
-	// The build box's set up: the store cloned there and started.
-	at(
-		2400,
-		{ type: 'send', ref: REMOTE_SETUP, text: 'Set up the store on this box and start main' },
-		{ type: 'turn_started', ref: REMOTE_SETUP },
-		{
-			type: 'tool',
-			ref: REMOTE_SETUP,
-			name: 'Bash',
-			summary: `run crew add project store-front ${STORE_FRONT_REMOTE}`,
-		},
-		{ type: 'tool_result', ref: REMOTE_SETUP, ok: true, summary: 'Added project store-front' },
-		{
-			type: 'tool',
-			ref: REMOTE_SETUP,
-			name: 'Bash',
-			summary: `run crew add project store-api ${STORE_API_REMOTE}`,
-		},
-		{ type: 'tool_result', ref: REMOTE_SETUP, ok: true, summary: 'Added project store-api' },
-		{
-			type: 'tool',
-			ref: REMOTE_SETUP,
-			name: 'Bash',
-			summary: 'run crew add workspace store store-front store-api --wait',
-		},
-		{ type: 'tool_result', ref: REMOTE_SETUP, ok: true, summary: 'store/main ready' },
-		{ type: 'tool', ref: REMOTE_SETUP, name: 'Bash', summary: 'run crew dev start store/main' },
-		{ type: 'tool_result', ref: REMOTE_SETUP, ok: true, summary: 'Started store/main' },
-		{
-			type: 'assistant_text',
-			ref: REMOTE_SETUP,
-			text: 'The store runs on Build box now: `store/main` has web on :54010, api on :54012 and the worker beside them. `scripts/get-env.sh` wrote its .env.',
-		},
-		{ type: 'turn_ended', ref: REMOTE_SETUP, costUsd: 0.14, text: '' },
-	);
-
 	// Build box: its store/main is moving the product images to the CDN.
 	at(
 		600,
@@ -847,7 +812,7 @@ const buildWorld = ({ isWrk1Asking = false, isWrk1Done = false }: WorldOptions =
 	return play(steps);
 };
 
-type ShotDir = 'chat' | 'setup' | 'home' | 'tutorials';
+type ShotDir = 'chat' | 'crew' | 'tutorials';
 
 interface Shot {
 	// Where it is written under docs/images: chat/<name>.png unless set.
@@ -855,8 +820,10 @@ interface Shot {
 	dir?: ShotDir;
 	// The page's address; Chat's Sessions when not set.
 	path?: string;
-	// What crew answers: the demo store (default), or nothing yet (a first run).
+	// What crew answers: the demo store (default), or nothing yet (a new Mac).
 	crew?: 'demo' | 'empty';
+	// Nobody has gone through the first run here.
+	isFirstRun?: boolean;
 	// How long a setup runner takes in this shot's crew.
 	runMs?: number;
 	viewport?: { width: number; height: number };
@@ -1084,7 +1051,7 @@ const withTasks = (world: State): State => {
 				input: {
 					type: 'worktrees',
 					worktrees: world.order.map((ref) => ({
-						...worktree(ref, world.sessions[ref]?.label, ref === 'setup' || ref === REMOTE_SETUP),
+						...worktree(ref, world.sessions[ref]?.label, ref === SETUP_REF),
 						...(ref === MAIN ? { tasks } : {}),
 					})),
 				},
@@ -1108,58 +1075,34 @@ const openBeside = async (page: Page, card: string): Promise<void> => {
 	await page.locator('.os-side').getByRole('heading', { name: card }).waitFor();
 };
 
-const FIRST_RUN = 'main[aria-label="First run"]';
-
-const startStepByStep = async (page: Page): Promise<void> => {
-	await page
-		.locator(FIRST_RUN)
-		.getByRole('button', { name: /Set it up step by step/ })
-		.click({ timeout: 5000 });
+// A card of one of the pages (Workstreams, Repos, Settings), opened beside it.
+const openRow = async (page: Page, id: string, title: string): Promise<void> => {
+	await page.locator(`.os-main [data-ref="${id}"]`).getByRole('button', { name: 'Open' }).click();
+	await page.locator('.os-side').getByRole('heading', { name: title }).waitFor();
 };
 
-// The first run up to the workspace step: both repos added by their URL.
-const addStoreByUrl = async (page: Page): Promise<void> => {
-	const flow = page.locator(FIRST_RUN);
+const openWorkstream = (page: Page, ref: string): Promise<void> => openRow(page, ref, ref);
 
-	await startStepByStep(page);
+const openSetting = (page: Page, id: string, title: string): Promise<void> =>
+	openRow(page, id, title);
 
-	for (const [name, url] of [
-		['store-front', STORE_FRONT_REMOTE],
-		['store-api', STORE_API_REMOTE],
-	] as const) {
-		await flow.getByRole('button', { name: 'Add by URL' }).click();
-		await flow.getByRole('textbox', { name: 'Git URL' }).fill(url);
-		await flow.getByRole('button', { name: `Add ${name}` }).click();
-		await flow.locator(`[data-row="${name}"]`).waitFor({ timeout: 5000 });
-	}
+// A Mac that has just installed crew: nothing but Crew.
+const newMac = (): State =>
+	play([
+		{
+			input: { type: 'worktrees', worktrees: [worktree(SETUP_REF, 'Crew', true)] },
+			secondsAgo: 60,
+		},
+		{ input: { type: 'session_started', ref: SETUP_REF }, secondsAgo: 50 },
+		{ input: { type: 'session_model', ref: SETUP_REF, model: MODEL }, secondsAgo: 50 },
+	]);
+
+// store/wrk1 installing: what Crew's own command started.
+const reinstallWrk1 = (crew: FakeCrew): void => {
+	void crew.runCrew(LOCAL_MACHINE, { type: 'setup_rerun', ref: WRK1 });
 };
-
-const toWorkspaceStep = async (page: Page): Promise<void> => {
-	const flow = page.locator(FIRST_RUN);
-
-	await addStoreByUrl(page);
-	await flow.getByRole('button', { name: 'Continue' }).click();
-	await flow.getByRole('heading', { name: 'Make a workstream' }).waitFor({ timeout: 5000 });
-	await flow.getByRole('textbox', { name: 'Project' }).fill('store');
-};
-
-const createStore = async (page: Page): Promise<void> => {
-	const flow = page.locator(FIRST_RUN);
-
-	await toWorkspaceStep(page);
-	await flow.getByRole('button', { name: 'Create store/main' }).click();
-	await flow.getByRole('heading', { name: 'Getting store/main ready' }).waitFor({ timeout: 5000 });
-};
-
-const TUTORIAL_FIRST_RUN = {
-	dir: 'tutorials',
-	path: '/',
-	crew: 'empty',
-	crewSetup: demoFirstRun,
-} as const;
 
 const SHOTS: Shot[] = [
-	{ name: 'crew-home', dir: 'home', path: '/' },
 	{
 		name: 'hero',
 		path: sessionPath(REMOTE_MAIN),
@@ -1263,190 +1206,82 @@ const SHOTS: Shot[] = [
 			await page.getByRole('button', { name: 'Install' }).waitFor();
 		},
 	},
-	{ name: 'project', dir: 'setup', path: '/setup/project/store-api' },
-	{ name: 'project-form', dir: 'setup', path: '/setup/project/store-front/edit' },
-	{ name: 'worktree', dir: 'setup', path: '/setup/worktree/store/wrk1' },
-	{ name: 'new-worktree', dir: 'setup', path: '/setup/workspace/store/new-worktree' },
-	{ name: 'settings', dir: 'setup', path: '/setup/settings' },
-	{ name: 'chat', dir: 'setup', path: '/setup/chat' },
-	{ name: 'export', dir: 'setup', path: '/setup/export', height: 820 },
-	{ name: 'import', dir: 'setup', path: '/setup/import', height: 420 },
-	{
-		name: 'logs',
-		dir: 'setup',
-		// A server's log opens beside the servers card's list.
-		path: '/setup/worktree/store/main',
-		crewSetup: (crew) => crew.setDevLogs('web', WEB_LOG),
-		prepare: async (page) => {
-			await page.locator('.srv-line[data-server="web"]').click();
-			await page.getByRole('region', { name: 'web log' }).getByText('$ npm run dev').waitFor();
-		},
-		height: 620,
-	},
-	{ name: 'machines', dir: 'setup', path: '/setup/machine', height: 360 },
-	{
-		// The first run's projects step: the store's two checkouts found in ~/code, each ticked.
-		name: 'first-run',
-		dir: 'setup',
-		path: '/',
-		crew: 'empty',
-		crewSetup: (crew) => {
-			demoFirstRun(crew);
-			const machine = crew.machines[LOCAL_MACHINE];
 
-			if (machine) {
-				machine.scan = [
+	// The first run and Crew.
+	{ name: 'first-run', dir: 'crew', path: '/', crew: 'empty', isFirstRun: true, stage: newMac },
+	{ name: 'hello', dir: 'crew', path: '/', crew: 'empty', stage: newMac },
+	{ name: 'crew', dir: 'crew', path: sessionPath(SETUP_REF) },
+	{
+		name: 'installing',
+		dir: 'crew',
+		path: sessionPath(SETUP_REF),
+		world: { isCrewNew: true },
+		stage: (world) =>
+			play(
+				[
 					{
-						name: 'store-front',
-						path: `${LOCAL_HOME}/code/store-front`,
-						remote: STORE_FRONT_REMOTE,
-						known: false,
-					},
-					{
-						name: 'store-api',
-						path: `${LOCAL_HOME}/code/store-api`,
-						remote: STORE_API_REMOTE,
-						known: false,
-					},
-				];
-			}
-		},
-		prepare: async (page) => {
-			await startStepByStep(page);
-			await page.locator(`${FIRST_RUN} [data-row="store-api"]`).waitFor({ timeout: 5000 });
-		},
-	},
-	{
-		name: 'board-phone',
-		dir: 'setup',
-		path: '/setup/projects',
-		viewport: { width: 390, height: 844 },
-	},
-
-	// The tutorials: a first run on an empty Mac, then the store in Set up and Chat.
-	{ ...TUTORIAL_FIRST_RUN, name: 'first-run' },
-	{
-		...TUTORIAL_FIRST_RUN,
-		name: 'add-by-url',
-		prepare: async (page) => {
-			const flow = page.locator(FIRST_RUN);
-
-			await startStepByStep(page);
-			await flow.getByRole('button', { name: 'Add by URL' }).click();
-			await flow.getByRole('textbox', { name: 'Git URL' }).fill(STORE_FRONT_REMOTE);
-		},
-		highlight: ['main[aria-label="First run"] .fr-adder button[type="submit"]'],
-	},
-	{
-		...TUTORIAL_FIRST_RUN,
-		name: 'project-setup',
-		// Slow enough to be caught with each project's detected steps under way.
+						type: 'send',
+						ref: SETUP_REF,
+						text: 'store/wrk1 fails to install, set it up again',
+					} as const,
+					{ type: 'turn_started', ref: SETUP_REF } as const,
+					...crewRan(`crew setup ${WRK1}`, 'Installing store/wrk1'),
+				].map((input) => ({ input, secondsAgo: 30 })),
+				world,
+			),
+		// Slow enough to be caught with each repo's steps under way.
 		runMs: 12_000,
+		crewSetup: reinstallWrk1,
 		prepare: async (page) => {
-			await createStore(page);
-			await page
-				.locator('[data-runner="store-api"] [data-step]', { hasText: 'uv sync' })
-				.waitFor({ timeout: 15_000 });
+			await page.locator('.os-side').getByText('uv sync').first().waitFor({ timeout: 15_000 });
 		},
 	},
-	{ ...TUTORIAL_FIRST_RUN, name: 'workspace-step', prepare: toWorkspaceStep },
-	{
-		...TUTORIAL_FIRST_RUN,
-		name: 'ready',
-		prepare: async (page) => {
-			await createStore(page);
-			await page
-				.locator(FIRST_RUN)
-				.getByRole('heading', { name: 'store/main is ready' })
-				.waitFor({ timeout: 15_000 });
-		},
-	},
-	{ name: 'project-form', dir: 'tutorials', path: '/setup/project/store-api/edit' },
-	{
-		name: 'binding-preview',
-		dir: 'tutorials',
-		path: '/setup/project/store-api/edit',
-		// CORS_ORIGIN being added: store-api has no binding yet, so the form is the only place it shows.
-		crewSetup: (crew) => {
-			const storeApi = crew.machines[LOCAL_MACHINE]?.projects.find(
-				(project) => project.name === 'store-api',
-			);
 
-			if (storeApi) {
-				storeApi.bindings = [];
-			}
-		},
-		prepare: async (page) => {
-			await page.getByPlaceholder('API_URL').fill('CORS_ORIGIN');
-			await page.locator('.preview').getByText('in store/main: CORS_ORIGIN=').waitFor({
-				timeout: 5000,
-			});
-		},
-		around: ['.cfg-sec:has(.preview)'],
+	// What crew holds, and its settings.
+	{ name: 'workstreams', dir: 'crew', path: '/chat/workstreams' },
+	{
+		name: 'workstream',
+		dir: 'crew',
+		path: '/chat/workstreams',
+		prepare: (page) => openWorkstream(page, MAIN),
 	},
 	{
-		name: 'worktree',
-		dir: 'tutorials',
-		path: '/setup/worktree/store/main',
-		prepare: async (page) => {
-			await page.locator('details.env-all summary').click();
-		},
-	},
-	{
-		name: 'worktree-logs',
-		dir: 'tutorials',
-		path: '/setup/worktree/store/main',
+		name: 'workstream-logs',
+		dir: 'crew',
+		path: '/chat/workstreams',
 		crewSetup: (crew) => crew.setDevLogs('api', API_LOG),
 		prepare: async (page) => {
+			await openWorkstream(page, MAIN);
 			await page.locator('.srv-line[data-server="api"]').click();
+			await page.getByText('Application startup complete.').waitFor();
+		},
+	},
+	{
+		name: 'new-workstream',
+		dir: 'crew',
+		path: '/chat/workstreams',
+		prepare: async (page) => {
+			await page.locator('.os-main').getByRole('button', { name: 'New workstream' }).click();
+			await page.locator('.os-side').getByRole('heading', { name: 'New workstream' }).waitFor();
+		},
+	},
+	{
+		name: 'remove-workstream',
+		dir: 'crew',
+		path: '/chat/workstreams',
+		prepare: async (page) => {
+			await openWorkstream(page, WRK1);
 			await page
-				.getByRole('region', { name: 'api log' })
-				.getByText('Application startup complete.')
-				.waitFor();
+				.locator('.os-side')
+				.getByRole('button', { name: /^Remove/ })
+				.click();
+			await page.getByRole('dialog').locator('.cost').waitFor();
 		},
-	},
-	{
-		name: 'add-machine',
-		dir: 'tutorials',
-		path: '/setup/machines/new',
-		prepare: async (page) => {
-			const form = page.locator('section[aria-label="Add a machine"]');
-
-			await form.getByRole('textbox', { name: 'SSH address' }).fill(`dev@${REMOTE}`);
-			await form.getByRole('textbox', { name: 'Name' }).fill('Build box');
-		},
-	},
-	{ name: 'machine-chat', dir: 'tutorials', path: `/setup/chat?on=${REMOTE}` },
-	{
-		name: 'composer-chips',
-		dir: 'tutorials',
-		path: sessionPath(MAIN),
-		stage: withMainLine,
-		around: ['.os-composer-wrap'],
-		tight: true,
-	},
-	{
-		name: 'context-menu',
-		dir: 'tutorials',
-		path: sessionPath(MAIN),
-		stage: withMainLine,
-		prepare: async (page) => {
-			await page.locator('.ctx-meter').click();
-			await page.locator('.ctx-menu').waitFor();
-		},
-		around: ['.os-composer-wrap', '.ctx-menu'],
-		tight: true,
-	},
-	{
-		name: 'ask-cards',
-		dir: 'tutorials',
-		path: sessionPath(MAIN),
-		stage: (world) => askWrk1(world),
 	},
 	{
 		name: 'server-died',
-		dir: 'tutorials',
-		path: '/setup/worktree/store/wrk1',
+		dir: 'crew',
+		path: '/chat/workstreams',
 		// wrk1 started in a shell without node on its PATH: web died at once, api and the worker run.
 		crewSetup: (crew) => {
 			const wrk1 = crew.machines[LOCAL_MACHINE]?.worktrees.find((row) => row.ref === WRK1);
@@ -1505,102 +1340,98 @@ const SHOTS: Shot[] = [
 			crew.setDevLogs('web', ['$ npm run dev', 'zsh: command not found: npm']);
 		},
 		prepare: async (page) => {
-			await page
-				.getByRole('region', { name: 'web log' })
-				.getByText('zsh: command not found: npm')
-				.waitFor({ timeout: 5000 });
+			await openWorkstream(page, WRK1);
+			await page.getByText('zsh: command not found: npm').first().waitFor();
 		},
-		height: 640,
+	},
+	{ name: 'repos', dir: 'crew', path: '/chat/repos' },
+	{
+		name: 'repo',
+		dir: 'crew',
+		path: '/chat/repos',
+		prepare: (page) => openRow(page, 'store-api', 'store-api'),
 	},
 	{
-		name: 'remove-worktree',
-		dir: 'tutorials',
-		path: '/setup/worktree/store/wrk1',
+		name: 'add-repo',
+		dir: 'crew',
+		path: '/chat/repos',
 		prepare: async (page) => {
-			await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
-			await page.locator('.confirm .cost').waitFor({ timeout: 5000 });
-			await page.locator('.confirm').scrollIntoViewIfNeeded();
+			await page.locator('.os-main').getByRole('button', { name: 'Add a repo' }).click();
+			await page.locator('.os-side input').first().fill(STORE_FRONT_REMOTE);
 		},
-		around: ['.confirm'],
 	},
 	{
-		name: 'worktree-value',
-		dir: 'tutorials',
-		path: '/setup/worktree/store/wrk1',
-		crewSetup: (crew) => {
-			const wrk1 = crew.machines[LOCAL_MACHINE]?.worktrees.find((row) => row.ref === WRK1);
+		name: 'machines',
+		dir: 'crew',
+		path: '/chat/settings',
+		prepare: async (page) => {
+			await openSetting(page, 'machines', 'Machines');
+			await page.getByRole('button', { name: 'Add a machine' }).click();
+			await page.getByLabel('SSH address').fill(`dev@${REMOTE}-2`);
+			await page.getByLabel('Name').fill('Test box');
+		},
+	},
+	{
+		name: 'machine-crew',
+		dir: 'crew',
+		path: sessionPath(SETUP_REF),
+		world: { isCrewNew: true },
+		stage: (world) =>
+			play(
+				crewSetUpTheBox().map((input) => ({ input, secondsAgo: 300 })),
+				world,
+			),
+	},
+	{
+		name: 'backups',
+		dir: 'crew',
+		path: '/chat/settings',
+		prepare: (page) => openSetting(page, 'backups', 'Backups'),
+	},
+	{
+		name: 'network',
+		dir: 'crew',
+		path: '/chat/settings',
+		prepare: async (page) => {
+			await openSetting(page, 'network', 'Addresses and proxy');
+			await page.getByRole('button', { name: 'Trust on other devices' }).click();
+			await page.getByText('crew-ca.pem').first().waitFor();
+		},
+	},
+	{
+		name: 'disk',
+		dir: 'crew',
+		path: '/chat/settings',
+		prepare: (page) => openSetting(page, 'disk', 'Disk'),
+	},
+	{ name: 'phone-workstreams', dir: 'crew', path: '/chat/workstreams', viewport: PHONE },
 
-			if (wrk1) {
-				wrk1.overrides = { 'store-front.VITE_API_URL': 'http://localhost:9999' };
-			}
-		},
-		prepare: async (page) => {
-			await page.locator('[data-override="store-front.VITE_API_URL"]').waitFor({ timeout: 5000 });
-			await page.locator('details.env-all summary').click();
-		},
-		around: ['.label:has(.label-note)', '.env-card'],
-	},
+	// Pieces of a session the tutorials point at.
 	{
-		name: 'import-plan',
+		name: 'composer-chips',
 		dir: 'tutorials',
-		path: '/setup/import',
-		crew: 'empty',
-		// A new Mac that already has store-front: the export brings store-api and the workspace.
-		crewSetup: (crew) => {
-			demoFirstRun(crew);
-			const machine = crew.machines[LOCAL_MACHINE];
-			const [storeFront] = demoProjects(LOCAL_HOME);
-
-			if (machine && storeFront) {
-				machine.projects = [storeFront];
-			}
-		},
-		prepare: async (page) => {
-			const file = join(mkdtempSync(join(tmpdir(), 'crew-docs-import-')), 'crew-export.json');
-			const bundle = {
-				version: 2,
-				projects: demoProjects(LOCAL_HOME).map(({ path: _path, ...project }) => project),
-				workspaces: [
-					{
-						name: 'store',
-						projects: [
-							{ name: 'store-front', mode: 'worktree' },
-							{ name: 'store-api', mode: 'worktree' },
-						],
-					},
-				],
-			};
-
-			writeFileSync(file, JSON.stringify(bundle));
-			await page.getByLabel('Export file').setInputFiles(file);
-			await page.locator('[data-project="store-api"]').waitFor({ timeout: 5000 });
-		},
-	},
-	{
-		name: 'machine-picker',
-		dir: 'tutorials',
-		path: '/setup',
-		prepare: async (page) => {
-			await page.locator('.machine-btn').click();
-			await page.locator('.machine-menu').waitFor();
-		},
-		around: ['.machine-pick', '.machine-menu'],
+		path: sessionPath(MAIN),
+		stage: withMainLine,
+		around: ['.os-composer-wrap'],
 		tight: true,
 	},
 	{
-		name: 'machine-connection',
+		name: 'context-menu',
 		dir: 'tutorials',
-		path: `/setup/machine?on=${REMOTE}`,
+		path: sessionPath(MAIN),
+		stage: withMainLine,
+		prepare: async (page) => {
+			await page.locator('.ctx-meter').click();
+			await page.locator('.ctx-menu').waitFor();
+		},
+		around: ['.os-composer-wrap', '.ctx-menu'],
+		tight: true,
 	},
 	{
-		name: 'trust-devices',
+		name: 'ask-cards',
 		dir: 'tutorials',
-		path: '/setup/settings',
-		prepare: async (page) => {
-			await page.getByRole('button', { name: 'Trust on other devices' }).click();
-			await page.locator('form.cfg-sec .result-line').waitFor({ timeout: 5000 });
-		},
-		around: ['form.cfg-sec'],
+		path: sessionPath(MAIN),
+		stage: (world) => askWrk1(world),
 	},
 ];
 
@@ -1665,7 +1496,7 @@ const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<vo
 		...(viewport.width <= PHONE.width ? { deviceScaleFactor: 2, hasTouch: true } : {}),
 		...(shot.phoneLink ? { userAgent: PHONE_AGENTS[shot.phoneLink] } : {}),
 		permissions: ['microphone'],
-		// The page at rest: no opening, no moment, no page rise.
+		// The page at rest: nothing moving.
 		reducedMotion: 'reduce',
 	});
 
@@ -1685,7 +1516,7 @@ const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<vo
 		await page.goto(
 			`http://localhost:${gateway.port}${shot.phoneLink ? '/phone/docs-shot' : (shot.path ?? '/chat/sessions')}`,
 		);
-		await page.waitForSelector('.os-main h2, .os-inst, .mtop, .top, .launcher, .first-run');
+		await page.waitForSelector('.os-main h2, .os-inst, .first-run');
 		await shot.prepare?.(page);
 		// The stream scrolls to its end, crew's reads land and the mic settles.
 		await page.waitForTimeout(1200);
@@ -1712,7 +1543,7 @@ const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<vo
 
 // Names given (`bun run docs:screenshots question approval`): only those shots are retaken. A
 // misspelt name would otherwise take nothing and still exit clean.
-// A name takes every shot of that name; <dir>/<name> (setup/settings) takes one.
+// A name takes every shot of that name; <dir>/<name> (crew/crew) takes one.
 const shotId = (shot: Shot): string => `${shot.dir ?? 'chat'}/${shot.name}`;
 
 const isPicked = (shot: Shot, only: string[]): boolean =>
@@ -1736,11 +1567,13 @@ const main = async (): Promise<void> => {
 	const only = readOnlyShots();
 	configureLog({ quiet: true });
 	const store = new SnapshotStore();
-	// One fake crew per shot, so a first run starts from nothing.
+	// One fake crew per shot, so a new Mac starts from nothing.
 	let crew: FakeCrew = createFakeCrew();
+	let isOnboarded = true;
 	const runCrew: RunSetupCommand = (machine, command) => crew.runCrew(machine, command);
 	// Chat's server side with its providers scripted: no key, no call.
-	const { os } = createScriptedOs();
+	const { os, switches } = createScriptedOs();
+	const { keys } = switches;
 	const gateway = startGateway({
 		store,
 		token: TOKEN,
@@ -1752,6 +1585,8 @@ const main = async (): Promise<void> => {
 		// Any phone's link opens: the install guide's shots.
 		findPhone: () => ({ id: 'p1', name: 'Phone', keySha256: '', created: '' }),
 		runCrew,
+		firstRun: { isOnboarded: () => isOnboarded, finish: () => undefined },
+		readClaude: () => Promise.resolve({ isInstalled: true, isSignedIn: true }),
 		os,
 	});
 	let browser: Browser | null = null;
@@ -1777,6 +1612,8 @@ const main = async (): Promise<void> => {
 
 			shot.crewSetup?.(crew);
 			store.snapshot = staged;
+			isOnboarded = !shot.isFirstRun;
+			switches.keys = shot.isFirstRun ? NO_KEYS : keys;
 			await shoot(browser, gateway, shot);
 		}
 	} finally {

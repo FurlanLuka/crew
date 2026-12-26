@@ -1,6 +1,6 @@
 // What the cards that run crew commands share: crew's answer after an action, the confirm every
 // removal goes through (with what it costs), and the failure block.
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
 import {
 	type CrewReply,
@@ -74,6 +74,14 @@ export const Confirm = ({
 	const [isBusy, setIsBusy] = useState(false);
 	const [reply, setReply] = useState<CrewReply | null>(null);
 	const rows = cost.data ? describeCost(cost.data) : [];
+	const box = useRef<HTMLDivElement>(null);
+	const isPriced = !cost.isLoading;
+
+	// Opened at the foot of a card, its buttons could be below the edge, and its cost makes it taller.
+	useEffect(() => {
+		box.current?.scrollIntoView({ block: 'nearest' });
+	}, [isPriced]);
+
 	const isTypedOk = !typed || word.trim() === typed;
 
 	const confirm = async () => {
@@ -88,7 +96,7 @@ export const Confirm = ({
 	};
 
 	return (
-		<div className="confirm" role="dialog" aria-label={title}>
+		<div ref={box} className="confirm" role="dialog" aria-label={title}>
 			<b className="confirm-title">{title}</b>
 			<div className="fail">
 				<div className="fail-why">{why}</div>

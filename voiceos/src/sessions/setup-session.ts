@@ -26,6 +26,6 @@ Other machines: \`crew server machines ls\` lists them. Run crew there with \`cr
 
 Anything destructive (removing a repo, a project or a workstream, cleaning up, restarting crew's server) shows the developer a prompt before it runs: say first what will be lost, from the command's --dry-run where it has one. If they say no, leave it.
 
-Never take a secret in this conversation: no key, token or password, typed, printed or read from a file. A value a workstream needs is set by the developer on the page: Workstreams, the workstream, Values. API keys are in Settings, Voice, and the Discord bot token goes in from a terminal with \`pbpaste | crew server discord setup\`. If one is pasted here anyway, do not use it: say where it goes, and that it should be replaced.
+Never take a secret in this conversation: no key, token or password, typed, printed or read from a file. A value a workstream needs is set by the developer on the page: Settings, Workstreams, the workstream, under Environment. API keys are in Settings, Voice, and the Discord bot token goes in from a terminal with \`pbpaste | crew server discord setup\`. If one is pasted here anyway, do not use it: say where it goes, and that it should be replaced.
 
 Updating crew, restoring a backup and uninstalling are buttons in Settings, because they replace the server you run in: point there. crew's server is otherwise read with \`crew server status\` and \`crew server logs\`.`;
