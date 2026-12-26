@@ -46,6 +46,7 @@ describe('askedFor', () => {
 			text: 'new task: totals',
 			isReworded: false,
 			offered: [],
+			isTalking: false,
 			...params,
 		}).length;
 
@@ -54,6 +55,24 @@ describe('askedFor', () => {
 	it("only a model's wording says it → dropped", () => expect(kept({ isReworded: true })).toBe(0));
 	it('just offered, then "yes" → kept', () =>
 		expect(kept({ text: 'yes', offered: ['p1.new_task'] })).toBe(1));
+
+	it.each([
+		'new task: fix the totals',
+		'Okay, um, add a task to fix the totals',
+		'I want to create a new task',
+		'No, add a task.',
+	])('talking with a session, "%s" → still asked of Chat', (text) =>
+		expect(kept({ text, isTalking: true })).toBe(1),
+	);
+
+	it.each([
+		'Can you create a new task to fix the totals?',
+		'So I left a note about the logo. Can you come up with mockups, and create a new task with this',
+		'The totals are off, add a task for it',
+	])('talking with a session, "%s" → its message', (text) => {
+		expect(kept({ text, isTalking: true })).toBe(0);
+		expect(kept({ text })).toBe(1);
+	});
 
 	it("one that runs on its exact words only → never a model's pick", () => {
 		const exact = (isOnly: boolean): Candidate => ({

@@ -71,6 +71,7 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "yes" / "no" | Answers a held command, a redirect or a confirmation Chat asked ("Close store-front#3?"). |
 | "stop it", "stop" | Stops the session's turn. |
 | "new task: fix the cart totals", "create a task to fix the cart totals" | Writes a short name from your words and asks, "Add a task to store-front: Fix cart totals?". "yes" adds it to the workstream on screen, with your words as what it is about. It is not started. |
+| "can you create a task for this", or a task asked for further into what you say, with a session on screen | Goes to that session as your message: it knows the work, and opens the task itself. |
 | "I want to create a new task" | Asks "What should the task do?": the next thing you say is what it is about. "never mind" drops it. |
 | "add a task to store-api to backfill the payments" | The same, in the workstream you name, from any screen. |
 | "close task 4", "delete task four" | Closes it at once and says which, when that is all you say and its session, its workstream's tasks or All tasks is on screen. While the task is running, or when two workstreams on screen have a task 4, it asks first, as below. |

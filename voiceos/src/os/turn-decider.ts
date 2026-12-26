@@ -518,6 +518,7 @@ export class TurnDecider {
 			candidates: offer ? candidatesOf({ ...base, offer: offer.label }) : plain,
 			text,
 			isReworded: source === 'model_request' && !request.isTyped,
+			isTalking: target !== null,
 			offered: [
 				...(forced ? [forced] : []),
 				...[lastAsk?.offer, lastAsk?.first, this.heldWords].flatMap((each) => each?.key ?? []),

@@ -198,6 +198,18 @@ describe('Observer: a task is added only when one is asked for', () => {
 		expect(session.state.pending).toBeNull();
 	});
 
+	it.each([
+		'Can you create a task to fix the cart totals?',
+		'The totals are off since the update. Look into it, and create a task with this',
+	])('asked of the session: "%s" → its message, no form', async (words) => {
+		const { hear, added, sent, session } = await setup({ pick: () => ['new_task', 0.78] });
+
+		expect((await hear(words)).status).toBe('delivered');
+		expect(sent()).toEqual([words]);
+		expect(added()).toEqual([]);
+		expect(session.state.pending).toBeNull();
+	});
+
 	it('"new task: …" → offered, confirmed by its name, added on yes', async () => {
 		const { hear, offered, added, sent, session } = await setup({ pick: () => 'new_task' });
 

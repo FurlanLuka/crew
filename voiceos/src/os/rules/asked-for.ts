@@ -8,8 +8,14 @@ import { SOUNDS } from './direct.js';
 /** Words that may come between two of a phrase's: "create a quick task" says "create a task" */
 const MAX_BETWEEN = 1;
 
-/** Where a phrase said in the text ends, as the count of words up to it; null when it is not said. */
-const phraseEndOf = (words: string[], phrase: string): number | null => {
+interface Span {
+	start: number;
+	/** The count of words up to its end */
+	end: number;
+}
+
+/** Where a phrase is said in the text; null when it is not said. */
+const spanOf = (words: string[], phrase: string): Span | null => {
 	const [first, ...rest] = wordsOf(phrase).map(({ word }) => word);
 
 	for (const [start, word] of words.entries()) {
@@ -27,22 +33,46 @@ const phraseEndOf = (words: string[], phrase: string): number | null => {
 		});
 
 		if (isSaid) {
-			return at + 1;
+			return { start, end: at + 1 };
 		}
 	}
 
 	return null;
 };
 
-const askEndOf = (text: string, said: string[]): number | null => {
+/** Every one of the phrases the text says. */
+const spansOf = (text: string, said: string[]): Span[] => {
 	const words = wordsOf(text).map(({ word }) => word);
-	const ends = said.flatMap((phrase) => phraseEndOf(words, phrase) ?? []);
+
+	return said.flatMap((phrase) => spanOf(words, phrase) ?? []);
+};
+
+const askEndOf = (text: string, said: string[]): number | null => {
+	const ends = spansOf(text, said).map(({ end }) => end);
 
 	return ends.length > 0 ? Math.min(...ends) : null;
 };
 
 export const isAskedFor = (action: ActionSpec, text: string): boolean =>
 	!action.said || askEndOf(text, action.said) !== null;
+
+/**
+ * Asked of Chat itself: the request opens with it ("new task: …", "I want to add a task"). Deep in a longer
+ * message, or put to someone ("can you create a task …"), it is asked of the session being talked with.
+ */
+const isAskedOfChat = (action: ActionSpec, text: string): boolean => {
+	if (!action.said) {
+		return true;
+	}
+
+	const words = wordsOf(text).map(({ word }) => word);
+
+	return spansOf(text, action.said).some(({ start }) =>
+		words
+			.slice(0, start)
+			.every((word) => word !== 'you' && (ASKING.has(word) || OPENERS.has(word))),
+	);
+};
 
 interface AskedForParams {
 	candidates: Candidate[];
@@ -51,18 +81,29 @@ interface AskedForParams {
 	isReworded: boolean;
 	/** Keys the workspace itself just offered: a plain "yes" to them says nothing more */
 	offered: string[];
+	/** A session on screen takes what is said: what is asked of it is its message */
+	isTalking: boolean;
 }
 
 /**
  * The candidates these words may mean: an action that must be asked for by name, or
  * in its exact words, is not among the rest.
  */
-export const askedFor = ({ candidates, text, isReworded, offered }: AskedForParams): Candidate[] =>
+export const askedFor = ({
+	candidates,
+	text,
+	isReworded,
+	offered,
+	isTalking,
+}: AskedForParams): Candidate[] =>
 	candidates.filter(
 		(c) =>
 			c.kind !== 'action' ||
 			(!c.action.exact?.isOnly &&
-				(!c.action.said || offered.includes(c.key) || (!isReworded && isAskedFor(c.action, text)))),
+				(!c.action.said ||
+					offered.includes(c.key) ||
+					(!isReworded &&
+						(isTalking ? isAskedOfChat(c.action, text) : isAskedFor(c.action, text))))),
 	);
 
 // Around the text, never the text: "a new task please", "a new task called …", "a new task to …"
@@ -107,6 +148,9 @@ const ASKING = new Set([
 	],
 	...['a', 'an', 'the', 'one', 'quick', 'new', 'another'],
 ]);
+
+// Before a request: "no, add a task", "actually, a new task"
+const OPENERS = new Set(['no', 'yes', 'yeah', 'also', 'actually', 'hey', 'well']);
 
 /** Nothing but the words that ask for it: no text of its own. */
 const isOnlyAsking = (text: string, said: string[]): boolean => {

@@ -526,6 +526,7 @@ until it restarts.
   never sent. A view's `observed` lines (a task's summary, the developer's last message, the last spoken
   lines) go to Omnio alone (`observedScreenOf`), never to Jev or Haiku.
   **Actions that must be asked for** (`ActionSpec`): `said` lists phrases of which one must be heard before Jev is offered the action (`rules/asked-for.ts`;
+  with a session taking speech the request must open with it: "can you create a task …", or a task asked for deep in a message, goes to that session;
   adding a task, so words for the session never make one), and such an action never runs on the voice model's own wording; a text param's `question` is asked
   when its value is missing, and the next heard words are the value; `reply: 'yes' | 'no'` lets a bare yes or no reach a card that was just opened by voice.
   **Exact words** (`ActionSpec.exact`, `rules/exact.ts`): a request that is one of them and nothing else runs the action at once with no model asked, only on the
