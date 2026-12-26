@@ -23,6 +23,7 @@ import {
 import {
 	EMPTY_QUIET,
 	foldQuiet,
+	HEARING_STALE_MS,
 	isQuiet,
 	type QuietEvent,
 	type QuietState,
@@ -35,6 +36,7 @@ import {
 	relayStep,
 } from './relay-step.js';
 import { RelayTurns } from './relay-turns.js';
+import { DroppedWords } from './dropped-words.js';
 import { SpeechGate } from './speech-gate.js';
 import { VoiceLine } from './voice-line.js';
 
@@ -108,6 +110,9 @@ export class OmnioRelay {
 	private isForDictation = false;
 	/** The last words were said while paused: a call that comes of them does nothing */
 	private isLastIgnored = false;
+	private readonly dropped = new DroppedWords();
+	/** The dictation is still open, and its cancel is on its way */
+	private isCancelling = false;
 	/** What Jev picked for the last voice turn, for the captions that follow it */
 	private lastCall = '';
 	/** What the page was last told of voice; it is told again when it comes back */
@@ -259,6 +264,12 @@ export class OmnioRelay {
 	}
 
 	userText(text: string): void {
+		// What Omnio makes of these is heard, whatever was dropped before them
+		if (this.dropped.isCallFor([])) {
+			this.dropped.clear();
+			this.setMuted(false);
+		}
+
 		this.note({ type: 'reply_due' });
 		this.isTypedLast = true;
 		this.line.sendJson({ type: 'user_text', text });
@@ -377,7 +388,7 @@ export class OmnioRelay {
 
 				return;
 			case 'tool_call':
-				if (this.isPaused && (this.isLastIgnored || this.isHearingNewWords)) {
+				if (this.isForNobody) {
 					this.ignoreCall(message.call_id, requestOf(message.arguments));
 
 					return;
@@ -453,6 +464,14 @@ export class OmnioRelay {
 			return;
 		}
 
+		if (this.isDropping) {
+			if (heard.trim()) {
+				this.dropped.heard(this.clock.now());
+			}
+
+			return;
+		}
+
 		if (heard.trim()) {
 			this.isTypedLast = false;
 
@@ -471,6 +490,38 @@ export class OmnioRelay {
 		return this.session.isPaused && !this.session.isDictating;
 	}
 
+	/** A dictation dropped by a click takes the words still being heard with it: they are no request. */
+	dropHearing(cancelled: Promise<unknown>): void {
+		const now = this.clock.now();
+		// Words left from a cough long ago are not being said
+		const isHearing = this.isHearingNewWords && now - this.hearing.changedAt < HEARING_STALE_MS;
+
+		this.dropped.drop(isHearing, now);
+		this.isCancelling = true;
+		void cancelled.finally(() => {
+			this.isCancelling = false;
+		});
+		// A guess about to run on what was heard so far is let go
+		this.hearing = { ...this.hearing, revision: this.hearing.revision + 1 };
+	}
+
+	/** Unless another dictation is open by now: it takes them. */
+	private get isDropping(): boolean {
+		const isTaken = this.session.isDictating && !this.isCancelling;
+
+		return !isTaken && this.dropped.isExpected(this.clock.now());
+	}
+
+	/** A call Omnio makes about words nobody is to act on. What was typed since is not among them. */
+	private get isForNobody(): boolean {
+		const isDropped = this.isDropping || this.dropped.isCallFor(this.hearing.words);
+
+		return (
+			(isDropped && !this.isTypedLast) ||
+			(this.isPaused && (this.isLastIgnored || this.isHearingNewWords))
+		);
+	}
+
 	/** Words said while paused: for nobody, and nothing Omnio makes of them is said. */
 	private ignoreWords(text: string): void {
 		this.setMuted(true);
@@ -486,7 +537,10 @@ export class OmnioRelay {
 
 	private ignoreCall(callId: string, request: string): void {
 		// Ahead of its words, which are what is heeded: their turn has to be told of then
-		this.isNextOwed = !this.isLastIgnored && listeningCommandOf(request) === 'listen';
+		const isSaidAgain = !this.isPaused && !this.isDropping && this.hearing.words.length > 0;
+
+		this.isNextOwed =
+			isSaidAgain || (!this.isLastIgnored && listeningCommandOf(request) === 'listen');
 		this.line.sendJson({
 			type: 'tool_result',
 			call_id: callId,
@@ -495,6 +549,22 @@ export class OmnioRelay {
 	}
 
 	private onUserMessage(text: string): void {
+		if (this.isDropping) {
+			const { isTypedLast } = this;
+
+			this.ignoreWords(text);
+			this.dropped.land(text);
+
+			// Omnio may still be answering what was typed after them
+			if (isTypedLast) {
+				this.isTypedLast = true;
+				this.setMuted(false);
+			}
+
+			return;
+		}
+
+		this.dropped.clear();
 		const isText = this.session.isDictating || this.session.opensDictation(text);
 		const command = this.canTalk && !isText ? listeningCommandOf(text) : null;
 
@@ -784,6 +854,9 @@ export class OmnioRelay {
 		this.owed.clear();
 		this.isNextOwed = false;
 		this.isTypedLast = false;
+		// What was heard on the line that ended never lands on the next
+		this.dropped.clear();
+		this.hearing = finishHearing(this.hearing);
 		this.relay = EMPTY_RELAY;
 		this.early.reset();
 		this.runClaimedLate();

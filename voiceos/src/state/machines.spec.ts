@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import type { Input, PendingAsk, State } from '../shared/protocol.js';
+import type { Input, PendingAsk, Session, State } from '../shared/protocol.js';
+import { reduce } from './reducer.js';
 import { run, worktree } from '../../test/support/reduce.js';
 
 const VM1 = { id: 'vm1', host: 'dev@vm1.example.com', name: 'Build box' };
@@ -42,6 +43,24 @@ describe('machines', () => {
 
 describe('a machine removed with words waiting for it', () => {
 	const REMOVED: Input = { type: 'machines', machines: [] };
+
+	it('words waiting for one of its tasks → told too', () => {
+		const state = connected([]);
+		const session = state.sessions[REMOTE];
+		const task = `${REMOTE}#2`;
+
+		if (!session) {
+			throw new Error('the remote session is missing');
+		}
+
+		const queue = [{ id: 'q1', text: 'run the tests', at: 0 }] as unknown as Session['queue'];
+		const { state: next } = reduce(
+			{ ...state, sessions: { ...state.sessions, [task]: { ...session, ref: task, queue } } },
+			{ seq: 99, at: 0, id: 'i99', input: REMOVED },
+		);
+
+		expect(next.machineNotice).toBe(`Removed ${VM1.name}. Messages waiting for it were dropped.`);
+	});
 
 	it('words waiting → dropped with its sessions, and the page is told', () =>
 		expect(

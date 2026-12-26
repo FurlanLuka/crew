@@ -124,9 +124,16 @@ export const dispatch = async (
 				return;
 			}
 
-			return clickedAs(op === 'send' ? 'Send' : 'Cancel', (turnId) =>
-				session.perform({ type: 'dictation', op, turnId }),
-			);
+			return clickedAs(op === 'send' ? 'Send' : 'Cancel', (turnId) => {
+				const { isDictating } = session;
+				const outcome = session.perform({ type: 'dictation', op, turnId });
+
+				if (op === 'cancel' && isDictating) {
+					relay.dropHearing(outcome);
+				}
+
+				return outcome;
+			});
 		}
 		case 'voice':
 			if (message.on) {
