@@ -181,8 +181,7 @@ export interface FakeCrew {
 }
 
 export type FakeAnswer<T extends SetupCommand['type']> =
-	| unknown
-	| ((command: Extract<SetupCommand, { type: T }>) => unknown);
+	unknown | ((command: Extract<SetupCommand, { type: T }>) => unknown);
 
 const INSTALL_ERROR = 'pnpm install:\nERR_PNPM_NO_MATCHING_VERSION';
 

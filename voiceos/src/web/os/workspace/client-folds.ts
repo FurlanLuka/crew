@@ -48,9 +48,7 @@ const SESSION_ENDED = 'This session has ended.';
 
 /** What the answer to a session create means: a final no carries the sentence the person is shown. */
 export type CreateOutcome =
-	| { kind: 'created'; sessionId: string }
-	| { kind: 'refused'; message: string }
-	| { kind: 'retry' };
+	{ kind: 'created'; sessionId: string } | { kind: 'refused'; message: string } | { kind: 'retry' };
 
 const messageOf = (body: unknown): string | null => {
 	const message = (body as { error?: { message?: unknown } } | null)?.error?.message;

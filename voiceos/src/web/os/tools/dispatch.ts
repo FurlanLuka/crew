@@ -9,8 +9,7 @@ import { type ApiRequest, part, sendRequest, sessionPath } from '../adapt.js';
 import { markShown } from './mutations.js';
 
 export type OsCall =
-	| { kind: 'pane'; actionId: string; args?: Args }
-	| { kind: 'api'; request: ApiRequest };
+	{ kind: 'pane'; actionId: string; args?: Args } | { kind: 'api'; request: ApiRequest };
 
 const pane = (actionId: string, args?: Args): OsCall => ({
 	kind: 'pane',

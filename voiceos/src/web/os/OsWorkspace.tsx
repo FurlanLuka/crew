@@ -47,8 +47,8 @@ const useWorkspaceFor = (client: OsClient, start: Screen): Workspace<OsClient> |
 			api: client,
 			onToolRun: noteToolRun,
 			onUnsent: ({ args, text }) => {
-				if (typeof args['ref'] === 'string') {
-					keepWords(args['ref'], text);
+				if (typeof args.ref === 'string') {
+					keepWords(args.ref, text);
 				}
 			},
 		});

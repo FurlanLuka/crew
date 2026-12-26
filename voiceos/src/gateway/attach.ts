@@ -22,8 +22,7 @@ export interface AttachFileParams {
 }
 
 export type AttachOutcome =
-	| { ok: true; attachment: Attachment }
-	| { ok: false; status: number; reason: string };
+	{ ok: true; attachment: Attachment } | { ok: false; status: number; reason: string };
 
 export type AttachFile = (params: AttachFileParams) => AttachOutcome;
 

@@ -15,10 +15,7 @@ interface DiscordConfig {
 }
 
 export type DiscordView =
-	| { kind: 'loading' }
-	| { kind: 'error'; line: string }
-	| { kind: 'off' }
-	| { kind: 'on' };
+	{ kind: 'loading' } | { kind: 'error'; line: string } | { kind: 'off' } | { kind: 'on' };
 
 /** Loading and a failed read are their own states: neither offers Turn off, which needs a bot set up. */
 export const readDiscordView = ({

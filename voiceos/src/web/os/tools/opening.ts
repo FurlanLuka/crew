@@ -8,9 +8,7 @@ import { ROOT, rootOfScreen } from './registry.js';
 import { openByRefActionOf } from './session-tools.js';
 
 export type Opening =
-	| { kind: 'root'; id: string }
-	| { kind: 'action'; actionId: string; ref: string }
-	| null;
+	{ kind: 'root'; id: string } | { kind: 'action'; actionId: string; ref: string } | null;
 
 interface OpeningParams {
 	start: Screen;

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/FurlanLuka/crew/crew/internal/app"
 	"github.com/FurlanLuka/crew/crew/internal/config"
@@ -142,7 +142,7 @@ func (v WorktreeView) Init() tea.Cmd {
 	return v.load()
 }
 
-func (v WorktreeView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (v WorktreeView) Update(msg tea.Msg) (app.Page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case worktreeLoadedMsg:
 		v.page = msg.page
@@ -188,7 +188,7 @@ func (v WorktreeView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return v, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return v.handleKey(msg)
 	}
 	return v, nil
@@ -200,7 +200,7 @@ func (p worktreePage) installing() bool { return p.Setup != nil && p.Setup.Runni
 
 const installingMsg = "installing — l runner logs, esc leaves it running"
 
-func (v WorktreeView) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (v WorktreeView) handleKey(msg tea.KeyPressMsg) (app.Page, tea.Cmd) {
 	if v.loading {
 		return v, nil
 	}
@@ -225,7 +225,7 @@ func (v WorktreeView) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return v, nil
 }
 
-func (v WorktreeView) act(label string, cmd tea.Cmd) (tea.Model, tea.Cmd) {
+func (v WorktreeView) act(label string, cmd tea.Cmd) (app.Page, tea.Cmd) {
 	v.loading = true
 	v.actionMsg = label
 	v.statusMsg = ""
@@ -234,14 +234,14 @@ func (v WorktreeView) act(label string, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 }
 
 // activate does the obvious thing for the row under the cursor.
-func (v WorktreeView) activate() (tea.Model, tea.Cmd) {
+func (v WorktreeView) activate() (app.Page, tea.Cmd) {
 	if len(v.rows) == 0 {
 		return v, nil
 	}
 	return v.activateRow(v.rows[v.cursor])
 }
 
-func (v WorktreeView) activateRow(kind rowKind) (tea.Model, tea.Cmd) {
+func (v WorktreeView) activateRow(kind rowKind) (app.Page, tea.Cmd) {
 	if v.page.installing() && kind != rowOpenShell {
 		v.statusMsg, v.err = installingMsg, nil
 		return v, nil
@@ -260,7 +260,7 @@ func (v WorktreeView) activateRow(kind rowKind) (tea.Model, tea.Cmd) {
 	return v, nil
 }
 
-func (v WorktreeView) openLogs() (tea.Model, tea.Cmd) {
+func (v WorktreeView) openLogs() (app.Page, tea.Cmd) {
 	// While runners are alive their logs are the ones to read — what an
 	// install is printing right now.
 	if v.page.installing() {

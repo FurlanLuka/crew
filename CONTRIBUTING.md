@@ -12,7 +12,7 @@ first so we can agree on the shape before you spend time on it.
 
 ## Building and testing
 
-**crew** (Go 1.25+, git, tmux):
+**crew** (Go 1.26+, git, tmux):
 
 ```bash
 cd crew
@@ -22,7 +22,7 @@ go build -o /tmp/crew . && go test ./...
 Tests never touch your real `~/.crew`. Live checks go against a throwaway home:
 `HOME=/tmp/x /tmp/crew …`.
 
-**The server** (Bun 1.4+; CI uses 1.4.2):
+**The server** (Bun 1.5+; CI uses 1.5.0):
 
 ```bash
 cd voiceos

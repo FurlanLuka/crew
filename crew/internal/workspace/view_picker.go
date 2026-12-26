@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/key"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/FurlanLuka/crew/crew/internal/app"
 )
@@ -37,12 +37,12 @@ func (p LaunchPicker) Init() tea.Cmd {
 	}
 }
 
-func (p LaunchPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (p LaunchPicker) Update(msg tea.Msg) (app.Page, tea.Cmd) {
 	switch msg := msg.(type) {
 	case pickerLoadedMsg:
 		p.rows, p.err, p.loaded = msg.rows, msg.err, true
 		p.cursor = min(p.cursor, max(0, len(p.rows)-1))
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch {
 		case key.Matches(msg, app.Keys.Quit), key.Matches(msg, app.Keys.Back):
 			return p, tea.Quit

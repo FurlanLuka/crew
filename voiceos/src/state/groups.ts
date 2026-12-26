@@ -39,13 +39,18 @@ const replaceGroup = (groups: SessionGroup[], next: SessionGroup): SessionGroup[
 
 // Saved groups merged with those made since boot: those win, a saved ref they already hold is
 // dropped, a saved id they use is renumbered. The reconcile drops refs no longer active.
-const mergeLoaded = (state: State, loaded: SessionGroup[]): SessionGroup[] =>
-	loaded.reduce<SessionGroup[]>((groups, saved) => {
+const mergeLoaded = (state: State, loaded: SessionGroup[]): SessionGroup[] => {
+	const groups = [...state.groups];
+
+	for (const saved of loaded) {
 		const refs = saved.refs.filter((ref) => !findGroupOf(groups, ref));
 		const id = findGroup(groups, saved.id) ? nextGroupId([...groups, ...loaded]) : saved.id;
 
-		return [...groups, { ...saved, id, refs }];
-	}, state.groups);
+		groups.push({ ...saved, id, refs });
+	}
+
+	return groups;
+};
 
 const createGroup = (state: State, input: Extract<GroupInput, { type: 'create_group' }>): State => {
 	const [target, added] = input.refs;

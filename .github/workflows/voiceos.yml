@@ -16,9 +16,9 @@ jobs:
     outputs:
       voiceos: ${{ steps.filter.outputs.voiceos }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: filter
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         with:
           filters: |
             voiceos:
@@ -35,10 +35,10 @@ jobs:
       run:
         working-directory: voiceos
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bunx tsc --noEmit
@@ -53,8 +53,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.voiceos == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: crew/go.mod
           cache-dependency-path: crew/go.sum
