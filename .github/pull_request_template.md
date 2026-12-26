@@ -7,5 +7,5 @@
 <!-- Commands you ran and what you saw: tests, a live run against a throwaway HOME, targeted evals if the narrator changed. -->
 
 - [ ] Tests added or updated beside the code they cover
-- [ ] New or changed commands are in `help.go`, `skills/crew/SKILL.md`, and the regenerated `docs/commands.md`
+- [ ] New or changed commands are in `help.go`, `skills/crew/references/`, and the regenerated `docs/commands.md`
 - [ ] Docs updated where behavior changed

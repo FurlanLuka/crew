@@ -311,8 +311,9 @@ end.
 
 ## Agents
 
-Any agent with a shell can drive crew. [`skills/crew/SKILL.md`](../skills/crew/SKILL.md) is the
-reference written for one — every command, its output columns, the flows — and `crew help
+Any agent with a shell can drive crew. [`skills/crew/SKILL.md`](../skills/crew/SKILL.md) is
+written for one: the everyday flows, with every command and its output columns in the files under
+`references/` beside it, and `crew help
 <command>` is authoritative. Nothing needs a terminal except the launch view (`crew launch`)
 and two commands that replace the process (`crew claude`, `crew open`); those print the data
 alternative when asked without one.

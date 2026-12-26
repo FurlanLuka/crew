@@ -3,6 +3,7 @@ package help
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -218,11 +219,8 @@ func TestTopLevelCommandsDocumented(t *testing.T) {
 // tree must appear in it verbatim, so adding a command without documenting it
 // there fails here rather than in someone's session.
 func TestSkillDocumentsEveryUsage(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "skills", "crew", "SKILL.md"))
-	if err != nil {
-		t.Fatalf("skill: %v", err)
-	}
-	skill := string(data)
+	main, references := readCrewSkill(t)
+	skill := main + strings.Join(references, "\n")
 
 	var walk func(c *CommandInfo)
 	walk = func(c *CommandInfo) {
@@ -236,12 +234,12 @@ func TestSkillDocumentsEveryUsage(t *testing.T) {
 				form = "crew " + form
 			}
 			if !strings.Contains(skill, form) {
-				t.Errorf("skills/crew/SKILL.md does not contain %q", form)
+				t.Errorf("skills/crew does not contain %q", form)
 			}
 		}
 		// Output columns are quoted in the skill too; they drift just as easily.
 		if c.OutputFormat != "" && !strings.Contains(skill, c.OutputFormat) {
-			t.Errorf("skills/crew/SKILL.md does not contain the output format %q of %q", c.OutputFormat, c.Usage)
+			t.Errorf("skills/crew does not contain the output format %q of %q", c.OutputFormat, c.Usage)
 		}
 		for i := range c.Subcommands {
 			walk(&c.Subcommands[i])
@@ -249,6 +247,80 @@ func TestSkillDocumentsEveryUsage(t *testing.T) {
 	}
 	for i := range Root.Subcommands {
 		walk(&Root.Subcommands[i])
+	}
+}
+
+const crewSkillDir = "../../../skills/crew"
+
+// readCrewSkill is SKILL.md and the reference files beside it, each of which
+// it must link: an agent finds one no other way.
+func readCrewSkill(t *testing.T) (string, []string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(crewSkillDir, "SKILL.md"))
+	if err != nil {
+		t.Fatalf("skill: %v", err)
+	}
+	files, err := filepath.Glob(filepath.Join(crewSkillDir, "references", "*.md"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("references: %d files, %v", len(files), err)
+	}
+	var references []string
+	for _, file := range files {
+		if link := "(references/" + filepath.Base(file) + ")"; !strings.Contains(string(data), link) {
+			t.Errorf("SKILL.md does not link %s", link)
+		}
+		reference, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		references = append(references, string(reference))
+	}
+	return string(data), references
+}
+
+// SKILL.md is loaded whole into every session that uses crew; the detail
+// belongs in the references, read one at a time.
+func TestSkillStaysShort(t *testing.T) {
+	main, _ := readCrewSkill(t)
+	if max := 12_000; len(main) > max {
+		t.Errorf("SKILL.md is %d bytes, over %d: move detail to references/", len(main), max)
+	}
+}
+
+// A command a skill tells an agent to run must exist.
+func TestSkillsNameRealCommands(t *testing.T) {
+	root := filepath.Join("..", "..", "..")
+	var files []string
+	for _, pattern := range []string{"skills/*/SKILL.md", "skills/*/references/*.md", "agents/*.md"} {
+		found, _ := filepath.Glob(filepath.Join(root, pattern))
+		files = append(files, found...)
+	}
+	inline := regexp.MustCompile("`crew ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?")
+	fenced := regexp.MustCompile("(?m)^crew ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?")
+	fence := regexp.MustCompile("(?ms)^```.*?^```")
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		matches := inline.FindAllStringSubmatch(string(data), -1)
+		for _, block := range fence.FindAllString(string(data), -1) {
+			matches = append(matches, fenced.FindAllStringSubmatch(block, -1)...)
+		}
+		for _, match := range matches {
+			// crew server's old name: works for good, and is not in the help.
+			if match[1] == "voice" {
+				continue
+			}
+			cmd := findSubcommand(&Root, match[1])
+			if cmd == nil {
+				t.Errorf("%s: no such command: %s", file, match[0])
+				continue
+			}
+			if match[2] != "" && len(cmd.Subcommands) > 0 && findSubcommand(cmd, match[2]) == nil {
+				t.Errorf("%s: no such command: %s", file, match[0])
+			}
+		}
 	}
 }
 

@@ -758,7 +758,7 @@ the runners are done; `l` opens the runner logs (`NewSetupLogsView`).
   and `open` (their no-tty error names the data alternative). A read the page uses gets a
   `--json` shape pinned by a golden in `voiceos/testdata/`. A new command goes in `help.go`
   (the launch TUI's entries carry a `Notes` line naming the CLI equivalent), and `help_test` requires its usage line and output format
-  verbatim in `skills/crew/SKILL.md` — the skill is what an agent reads. `docs/commands.md` is
+  verbatim in the crew skill — what an agent reads: `SKILL.md` is the everyday part, kept short (a test caps it) because it is loaded whole, and `references/*.md` hold the command tables, one file read when needed. `docs/commands.md` is
   generated from the same tree (`help.RenderMarkdown`; `TestCommandsDocIsCurrent` fails when it
   is stale — `UPDATE_DOCS=1 go test ./internal/help -run TestCommandsDocIsCurrent`). The guides
   (`docs/guides/`), `docs/concepts.md`, the README and the plugin files (`agents/crew.md`,
@@ -826,5 +826,6 @@ in place gets SIGKILLed on macOS (signature) — `rm` then `cp`, then `codesign 
 `.claude-plugin/` at the repo root ships the `crew` skill, the agent and four guided skills
 (`skills/{setup,import,status,proxy}` — auto-invoked from their descriptions, or
 `/crew:<name>`) for Claude Code: `/plugin marketplace add FurlanLuka/crew`,
-then `/plugin install crew@crew`. Keep `skills/crew/SKILL.md` in step with the CLI — it is
-what an agent reads to drive crew; bump `plugin.json` when the plugin's surface changes.
+then `/plugin install crew@crew`. Keep `skills/crew/` in step with the CLI — it is
+what an agent reads to drive crew; bump `plugin.json` with every change to it: an installed plugin only
+updates (`claude plugin update crew@crew`; `crew update` does not) when the version moved.

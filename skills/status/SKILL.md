@@ -1,21 +1,27 @@
 ---
 name: status
 description: >
-  What crew has right now — workstreams, running dev servers with their check verdict and URLs,
-  recorded failures — in one readable summary. Use when the user asks what is running, what
-  they have checked out, whether the servers are up, or "crew status".
+  What crew has right now: workstreams, running dev servers with their check verdict and URLs, open
+  tasks, recorded failures, in one short summary. Use when the user asks what is running, what they
+  have checked out, whether the servers are up, which tasks are open, or "crew status". Not for
+  "status" or "is it done?" about the work of this session: answer that from the conversation.
 user-invocable: true
 ---
 
-Run `crew ls workstreams <project> --json` and `crew dev status $ARGUMENTS --json` — the
-argument is a project or `<project>/<workstream>`; `ls workstreams` takes only the project half;
-both bare when none. For every workstream marked `installing`, `crew setup status <ref>` — the
-runners' table, which repo is at which step. For every workstream with `dev_running`, also `crew
-dev check <ref>` (bare — one look; `--wait` only right after a start you made).
-Summarize readably: runners still going first (per repo: step and how long), then
-recorded issues (`checkout failed`, `install failed`, `server died`, `server not listening`,
-`N issues` — with the `crew fix <ref> --print` / `crew verify <ref> <repo>` line), then
-each workstream with its running servers, their check verdict and clickable URLs, then the
-ones with nothing running. A folder workstream has no servers; name its folder. Open tasks are
-`crew task ls <ref>` when the user asks about them. Refs as `<project>/<workstream>`. Do not guess; if a command fails, show the
-error.
+$ARGUMENTS is nothing, a `<project>` or a `<project>/<workstream>`.
+
+1. Run together: `crew ls workstreams --json` (it takes a `<project>`, never a full ref),
+   `crew dev status $ARGUMENTS --json`, `crew task ls $ARGUMENTS --json` and `crew server status --json`.
+2. For each workstream marked `installing`: `crew setup status <ref>`. For each with `dev_running`:
+   `crew dev check <ref>`, one look, no `--wait`.
+
+Answer with what needs the user first, and leave out a part that has nothing in it:
+
+1. **Needs you**: recorded issues (`install failed`, `server died`, …) each with its line,
+   `crew fix <ref> --print` or `crew verify <ref> <repo>`; tasks at `needs_you` with their summary.
+2. **Working**: runners and the step each is at; tasks at `working`.
+3. **Running**: each workstream with its servers, the check's verdict and clickable URLs.
+4. **Idle**: the other workstreams, on one line. A folder workstream has no servers; name its folder.
+
+crew's server is one word, up or down: its links sign in, never print them. Do not guess; if a
+command fails, show its error.
