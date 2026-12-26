@@ -4,7 +4,7 @@ description: >
   What crew has right now: workstreams, running dev servers with their check verdict and URLs, open
   tasks, recorded failures, in one short summary. Use when the user asks what is running, what they
   have checked out, whether the servers are up, which tasks are open, or "crew status". Not for
-  "status" or "is it done?" about the work of this session: answer that from the conversation.
+  "status" or "is it done?" about the work of this session: that is the where-are-we skill.
 user-invocable: true
 ---
 

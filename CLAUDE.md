@@ -823,8 +823,8 @@ in place gets SIGKILLed on macOS (signature) — `rm` then `cp`, then `codesign 
 
 ## Claude Code plugin
 
-`.claude-plugin/` at the repo root ships the `crew` skill, the agent and four guided skills
-(`skills/{setup,import,status,open-on-device}` — auto-invoked from their descriptions, or
+`.claude-plugin/` at the repo root ships the `crew` skill, the agent and five guided skills
+(`skills/{setup,import,status,where-are-we,open-on-device}` — auto-invoked from their descriptions, or
 `/crew:<name>`) for Claude Code: `/plugin marketplace add FurlanLuka/crew`,
 then `/plugin install crew@crew`. Keep `skills/crew/` in step with the CLI — it is
 what an agent reads to drive crew; bump `plugin.json` with every change to it: an installed plugin only

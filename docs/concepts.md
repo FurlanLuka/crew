@@ -333,13 +333,14 @@ in the environment. `crew start <ref>` prints the same prompt for any other agen
 
 Needs the `crew` binary installed (above). Ships the reference skill, a `crew` agent that
 plain-language asks route to (*"what's running?"*, *"start store-front/payments with the
-proxy"*), and four guided skills that trigger on their own or as `/crew:<name>`:
+proxy"*), and five guided skills that trigger on their own or as `/crew:<name>`:
 
 | | |
 |---|---|
 | `setup` | which repos, dev servers, bindings — builds the workstream and checks it |
 | `import` | where the export is, then each repo's decision (path, clone, replace) with you |
 | `status` | workstreams, running servers with their check verdict, recorded issues |
+| `where-are-we` | this session's work: done, left, what needs you, and whether it is merged, released, installed |
 | `open-on-device` | a dev server on a phone, iPad or another computer, and why its `--proxy` URL fails there |
 
 ## Settings and the debug log
