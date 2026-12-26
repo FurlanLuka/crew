@@ -24,6 +24,17 @@ const NEEDS = [
 		then: { id: 'checkout-api', title: 'checkout-api', where: 'main session', line: 'Finding out why the worker stopped' } },
 ];
 
+// Commands the page has (say-examples.ts), in the order one leads to the next.
+const STEPS = [
+	['what needs me', 'Shows what waits on you'],
+	['open store-front', 'Shows its conversation'],
+	['dev servers', 'Opens them beside it'],
+	['dictation, hello', 'Writes in the box. “cancel” drops it'],
+	['stop listening', 'For a break. “listen” goes on'],
+];
+let step = 1;
+let isLearning = true;
+
 const answered = new Set(IS_QUIET ? NEEDS.map((need) => need.id) : []);
 const small = matchMedia('(max-width: 600px), (max-height: 500px) and (pointer: coarse)');
 const needs = () => NEEDS.filter((need) => !answered.has(need.id));
@@ -142,6 +153,23 @@ const SCREENS = {
 		return topBar(false) + `<div class="os-body"><section class="os-card os-main">${top}<div class="os-list hm-list">${body}</div>${voiceBar(hint)}</section>${side}</div>`;
 	},
 
+	// The first two put together: what waits on you while anything does, else what you can do. Over
+	// them, until it is finished or closed, five things to say, each moving on once it was heard.
+	learn() {
+		const screen = needs().length ? SCREENS.turn() : SCREENS.about();
+
+		if (!isLearning) {
+			return screen;
+		}
+
+		const isDone = step >= STEPS.length;
+		const close = '<button type="button" class="btn ghost sm" data-learn="close" aria-label="Close">✕</button>';
+		const steps = STEPS.map(([words, does], at) => `<button type="button" class="hm-step ${at < step ? 'is-done' : at === step ? 'is-now' : ''}" ${at === step ? 'data-learn="next"' : 'disabled'}><span class="k">${at < step ? '✓' : at + 1}</span><span><b>“${words}”</b><small>${does}</small></span></button>`).join('');
+		const row = `<section class="os-card hm-learn"><div class="hm-learn-head"><h3>${isDone ? 'That’s all you need' : 'Learn it by saying it'}</h3><span>${isDone ? 'The rest is under “Everything you can say”.' : `${step + 1} of ${STEPS.length}${small.matches ? '' : ' · nothing here changes your work'}`}</span>${close}</div>${isDone ? '' : `<div class="hm-steps">${steps}</div>`}</section>`;
+
+		return screen.replace('<div class="os-body">', `<div class="os-body hm-with">${row}<div class="hm-cards">`) + '</div>';
+	},
+
 	// A sentence on where things stand, the message box, then one ranked list of next moves.
 	next() {
 		const open = needs();
@@ -170,6 +198,14 @@ const draw = () => {
 draw();
 small.addEventListener('change', draw);
 document.addEventListener('click', (event) => {
+	const learn = event.target.closest('[data-learn]')?.dataset.learn;
+
+	if (learn) {
+		step += 1;
+		isLearning = learn !== 'close';
+		draw();
+	}
+
 	const id = event.target.closest('[data-done]')?.dataset.done;
 
 	if (id) {

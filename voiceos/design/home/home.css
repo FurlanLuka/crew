@@ -38,6 +38,31 @@
 .dot.hm-none { display: none; }
 .hm-can .hm-rows { margin-top: 4px; }
 
+/* Learning by saying: a row over the cards */
+.os-body.hm-with { flex-direction: column; }
+.hm-cards { flex: 1; min-height: 0; display: flex; gap: 20px; }
+.hm-learn { flex: none; padding: 14px 14px 14px 22px; gap: 12px; }
+.hm-learn-head { display: flex; align-items: center; gap: 10px; }
+.hm-learn-head h3 { margin: 0; font: 600 15.5px var(--sys); }
+.hm-learn-head span { flex: 1; min-width: 0; font-size: 12.5px; color: var(--label-3); }
+.hm-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-left: -8px; }
+.hm-step { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 12px; border: 0; border-radius: 12px; background: none; text-align: left; }
+.hm-step .k { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--fill); color: var(--label-3); font: 500 11.5px var(--mono); }
+.hm-step b { display: block; font-size: 14px; font-weight: 600; line-height: 1.55; color: var(--label-3); }
+.hm-step small { display: block; font-size: 12px; line-height: 1.45; color: var(--label-3); }
+.hm-step.is-done .k { background: var(--good-fill); color: var(--good); }
+.hm-step.is-now { background: var(--elev-3); }
+.hm-step.is-now .k { background: #f2f5f8; color: #000; }
+.hm-step.is-now b { color: #fff; }
+.hm-step.is-now small { color: var(--label-2); }
+@media (max-width: 1100px) {
+	.hm-steps { grid-template-columns: minmax(0, 1fr); }
+	.hm-step:not(.is-now) { display: none; }
+}
+.os-phone .hm-cards { gap: 0; }
+.os-phone .hm-learn { margin-bottom: 8px; padding: 8px 8px 12px 16px; gap: 6px; }
+.os-phone .hm-step b { font-size: 16px; line-height: 1.35; }
+
 /* What next */
 .hm-next { width: 100%; max-width: 760px; margin: 0 auto; padding: 44px 0 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .hm-brief { display: grid; gap: 10px; padding: 0 10px; }

@@ -36,6 +36,13 @@ const PAGES = [
 		search: `${SEARCH} This one explains what the app can do, with example requests to press or say.`,
 	},
 	{
+		screen: 'learn',
+		title: 'Home: learn by saying',
+		idea: 'Home shows what needs you, or what you can do when nothing does. The first time, a row on top teaches five commands. Say one and it moves on, until you finish or close it.',
+		works: 'Press the highlighted command to move on, as if you had said it. The answer buttons and the ✕ work too.',
+		search: `${SEARCH} This one adds a first-time row that teaches voice commands one by one.`,
+	},
+	{
 		screen: 'next',
 		title: 'Home: what next',
 		idea: 'Home starts with a message box for new work. Below it is one ranked list of what to do next: answer this, fix that, review this, start that.',
