@@ -152,7 +152,7 @@ func OpenEditor(editor, path string) error {
 	debug.Log("editor", "%s -n %s", editor, path)
 	cmd := exec.Command(editor, "-n", path)
 	// Its terminals are the developer's own, whoever opened it.
-	cmd.Env = withoutVars(os.Environ(), InChatEnv)
+	cmd.Env = withoutVars(os.Environ(), sessionVars...)
 	if err := cmd.Start(); err != nil {
 		debug.Log("editor", "%s %s → error: %v", editor, path, err)
 		return err

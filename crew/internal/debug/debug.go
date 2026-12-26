@@ -63,7 +63,8 @@ var loginToken = regexp.MustCompile(`(/login\?token=)[^\s&]+`)
 const redacted = "[redacted]"
 
 // Scrub takes the page's sign-in token out of a log an earlier crew wrote, and
-// makes the file its owner's alone. It runs before the log is shown.
+// makes the file its owner's alone. It runs before the log is shown, and as crew's
+// server starts.
 func Scrub() {
 	path := logPath()
 	os.Chmod(path, 0o600)

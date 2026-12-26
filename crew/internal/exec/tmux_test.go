@@ -568,6 +568,7 @@ func TestEnvForTmux_NothingOfTheSessionItRanFrom(t *testing.T) {
 	t.Setenv("TMUX", "/tmp/x,1,0")
 	t.Setenv(InChatEnv, "1")
 	t.Setenv("CREW_REF", "store-front/main")
+	t.Setenv("CREW_TASK", "store-front/main#1")
 	t.Setenv("KEPT", "yes")
 
 	env := EnvForTmux()
@@ -576,7 +577,7 @@ func TestEnvForTmux_NothingOfTheSessionItRanFrom(t *testing.T) {
 	}
 	for _, e := range env {
 		name, _, _ := strings.Cut(e, "=")
-		if name == "TMUX" || name == InChatEnv || name == "CREW_REF" {
+		if name == "TMUX" || slices.Contains(sessionVars, name) {
 			t.Errorf("%s reached tmux", name)
 		}
 	}

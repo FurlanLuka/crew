@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"os"
@@ -689,9 +690,9 @@ func cmdDevLogs() {
 		os.Exit(1)
 	}
 
-	isPlain := !jsonOutput && !follow && !term.IsTerminal(os.Stdout.Fd())
+	isPlain := !jsonOutput && !term.IsTerminal(os.Stdout.Fd())
 	if jsonOutput || isPlain {
-		if follow {
+		if jsonOutput && follow {
 			fmt.Fprintf(os.Stderr, "Error: --follow streams; --json reads once (use --lines)\n")
 			os.Exit(1)
 		}
@@ -704,6 +705,9 @@ func cmdDevLogs() {
 		if isPlain {
 			for _, line := range cleanTail(string(data), lines) {
 				fmt.Println(line)
+			}
+			if follow {
+				followClean(logFile, len(data))
 			}
 			return
 		}
@@ -735,6 +739,32 @@ func cmdDevLogs() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+// followClean streams what a log gains after its first `from` bytes, each line
+// cleaned as the ones before it were.
+func followClean(logFile string, from int) {
+	cmd := osexec.Command("tail", "-c", fmt.Sprintf("+%d", from+1), "-f", logFile)
+	cmd.Stderr = os.Stderr
+	out, err := cmd.StdoutPipe()
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	reader := bufio.NewReader(out)
+	for {
+		line, err := reader.ReadString('\n')
+		for _, clean := range workspace.CleanLogLines(line) {
+			fmt.Println(clean)
+		}
+		if err != nil {
+			break
+		}
+	}
+	cmd.Wait()
 }
 
 // devLogsDoc is `dev logs --json`: the log as clean lines (no escape

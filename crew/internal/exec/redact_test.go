@@ -17,6 +17,9 @@ func TestRedactExports(t *testing.T) {
 		{"not an export word", "reexport X=1; myexport Y=2", "reexport X=1; myexport Y=2"},
 		{"export without assignment", "export PATH; run", "export PATH; run"},
 		{"unterminated quote", "export K='never closed", "export K=…"},
+		{"a value of several lines", "export K='one\r\ntwo'; PORT=1 x\r\nready", "export K=…; PORT=1 x\r\nready"},
+		{"unterminated quote in a log", "export K='never\nready", "export K=…\nready"},
+		{"unterminated double quote in a log", "export K=\"never\nready", "export K=…\nready"},
 		{"after &&", "cd /x && export K=v && run", "cd /x && export K=… && run"},
 	} {
 		if got := RedactExports(tt.in); got != tt.want {

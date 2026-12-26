@@ -32,11 +32,18 @@ describe('"✓ recorded" lines', () => {
 		['run crew add workstream store-front/main store-front --wait; echo "exit $?"', null],
 		['run crew add repo signals /work/signals 2>&1 | tail -5', null],
 		['run crew ls repos || crew add repo signals /work/signals', null],
-		// Cut by the stream: the last command has words missing.
+		['run crew add repo signals /work/signals &> /tmp/out', 'Added signals'],
+		['run crew add repo signals /work/signals;', 'Added signals'],
+		['run crew add repo signals /work/signals &', null],
+		// Cut by the stream: what followed is not known, and the last word is not whole.
+		['run crew add repo signals /work/signals && crew add binding signals --var=API_U…', null],
 		[
-			'run crew add repo signals /work/signals && crew add binding signals --var=API_U…',
-			'Added signals',
+			'run crew add binding signals --var=API_URL --value=http://a-long-on…',
+			'Environment: API_URL',
 		],
+		['run crew check repo signals --status', null],
+		['run crew check repo signals', null],
+		['run crew check repo signals --wait', 'Checked signals'],
 	])('several commands: %s → %p', (command, line) => expect(describeRecorded(command)).toBe(line));
 
 	it.each([

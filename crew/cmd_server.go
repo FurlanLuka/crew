@@ -209,6 +209,7 @@ func hasFlag(args []string, flag string) bool {
 
 func voiceStart(open bool) {
 	refuseIfRemote()
+	debug.Scrub()
 	// A crew server already answering only needs its links again: nothing to check,
 	// even from a shell whose PATH lacks claude.
 	if !voice.Inspect().Healthy {
@@ -232,6 +233,7 @@ func voiceStart(open bool) {
 // this one survives.
 func voiceRestart(open bool) {
 	refuseIfRemote()
+	debug.Scrub()
 	requireVoiceDeps()
 	installVoiceIfMissing()
 	askMissingKeys()

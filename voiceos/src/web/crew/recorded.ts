@@ -8,14 +8,18 @@ interface ShellCommand {
 	joiner: string;
 }
 
-const REDIRECT = /^\d*(>>?|<)/;
-const BARE_REDIRECT = /^\d*(>>?|<)$/;
+const REDIRECT = /^(\d*|&)(>>?|<)/;
+const BARE_REDIRECT = /^(\d*|&)(>>?|<)$/;
 
 // A redirect is no word of the command, nor is the file it names.
 const dropRedirects = (words: string[]): string[] =>
 	words.filter(
 		(word, index) => !REDIRECT.test(word) && !BARE_REDIRECT.test(words[index - 1] ?? ''),
 	);
+
+// The & of 2>&1 and of &> joins nothing.
+const isRedirectMark = (line: string, at: number): boolean =>
+	line[at] === '&' && (line[at - 1] === '>' || line[at + 1] === '>');
 
 // A shell line's commands, split like a shell would: quotes kept together, quotes dropped.
 export const splitCommands = (line: string): ShellCommand[] => {
@@ -52,7 +56,7 @@ export const splitCommands = (line: string): ShellCommand[] => {
 		} else if (char === '"' || char === "'") {
 			quote = char;
 			hasWord = true;
-		} else if (/[;|&\n]/.test(char) && !(char === '&' && current.endsWith('>'))) {
+		} else if (/[;|&\n]/.test(char) && !isRedirectMark(line, at)) {
 			const isDouble = (char === '&' || char === '|') && line[at + 1] === char;
 
 			endCommand(isDouble ? char + char : char);
@@ -113,18 +117,25 @@ const PREVIEW_FLAGS = ['--dry-run', '--plan'];
 const CUT = '…';
 
 // The commands a line's success speaks for: a shell answers with its last one, so only those joined to
-// the end by && are known to have worked. The one the stream cut has words missing.
+// the end by && are known to have worked.
 const listProven = (line: string): ShellCommand[] => {
-	const commands = splitCommands(line);
+	const commands = splitCommands(line.replace(/[;\s]+$/, ''));
+
+	// Cut short, what followed is unknown: only a line of one long command is still read, without the
+	// word it was cut in.
+	if (line.endsWith(CUT)) {
+		return commands.length === 1
+			? commands.map((command) => ({ ...command, words: command.words.slice(0, -1) }))
+			: [];
+	}
+
 	const lastOther = commands.findLastIndex(({ joiner }) => joiner !== '' && joiner !== '&&');
 
 	if (commands[lastOther]?.joiner === '||') {
 		return [];
 	}
 
-	const proven = commands.slice(lastOther + 1);
-
-	return line.endsWith(CUT) ? proven.slice(0, -1) : proven;
+	return commands.slice(lastOther + 1);
 };
 
 const describeCall = (call: CrewCall): string | null => {
@@ -233,8 +244,9 @@ const describeArgs = ([verb, noun, ...rest]: string[]): string | null => {
 		return `Removed ${what}${args[0] ? ` ${args.join(' ')}` : ''}`;
 	}
 
+	// Without --wait it has only started, and --status only asks.
 	if (verb === 'check' && (noun === 'project' || noun === 'repo')) {
-		return args[0] ? `Checked ${args[0]}` : null;
+		return args[0] && rest.includes('--wait') ? `Checked ${args[0]}` : null;
 	}
 
 	if (verb === 'rename' && (noun === 'worktree' || noun === 'workstream')) {

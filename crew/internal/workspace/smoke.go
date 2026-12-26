@@ -346,6 +346,9 @@ func CleanLogLines(text string) []string {
 	if text == "" {
 		return lines
 	}
+	// Before anything is cut: a value can span lines, and a narrow pane redraws
+	// one from its middle.
+	text = exec.RedactExports(text)
 	for _, raw := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
 		if strings.Contains(raw, bracketedPasteOn) {
 			continue

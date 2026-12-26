@@ -85,12 +85,15 @@ const (
 // InChatEnv is set in every session of crew's page (voiceos/src/sessions/worker.ts).
 const InChatEnv = "CREW_IN_CHAT"
 
+// sessionVars mark a session of crew's page and the task it works on.
+var sessionVars = []string{InChatEnv, "CREW_REF", "CREW_TASK"}
+
 // EnvForTmux is what a tmux command runs with: no $TMUX, and nothing that
 // marks the session of crew's page it was run from. A tmux server started
 // here keeps its first environment for every window opened later, the
 // developer's own terminals included.
 func EnvForTmux() []string {
-	return withoutVars(os.Environ(), "TMUX", InChatEnv, "CREW_REF")
+	return withoutVars(os.Environ(), append([]string{"TMUX"}, sessionVars...)...)
 }
 
 func withoutVars(env []string, names ...string) []string {
@@ -402,7 +405,11 @@ func RedactExports(line string) string {
 			continue
 		}
 		out.WriteString(line[start : name+1])
-		end := skipShellWord(line, name+1)
+		end, isClosed := skipShellWord(line, name+1)
+		// A quote nothing closes takes its own line alone, not the rest of a log.
+		if nl := strings.IndexByte(line[name+1:], '\n'); !isClosed && nl >= 0 {
+			end = name + 1 + nl
+		}
 		if end > name+1 {
 			out.WriteString("…")
 		}
@@ -419,15 +426,16 @@ func isNameByte(c byte, first bool) bool {
 	return c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (!first && c >= '0' && c <= '9')
 }
 
-// skipShellWord returns where the shell word starting at i ends.
-func skipShellWord(s string, i int) int {
+// skipShellWord returns where the shell word starting at i ends, and whether
+// every quote in it was closed.
+func skipShellWord(s string, i int) (end int, isClosed bool) {
 	for i < len(s) {
 		switch c := s[i]; {
 		case c == '\'':
 			if k := strings.IndexByte(s[i+1:], '\''); k >= 0 {
 				i += k + 2
 			} else {
-				return len(s)
+				return len(s), false
 			}
 		case c == '"':
 			i++
@@ -437,17 +445,17 @@ func skipShellWord(s string, i int) int {
 				}
 				i++
 			}
+			if i >= len(s) {
+				return len(s), false
+			}
 			i++
 		case c == '\\':
 			i += 2
 		case isShellBoundary(c) || c == '\r':
-			return i
+			return i, true
 		default:
 			i++
 		}
 	}
-	if i > len(s) {
-		return len(s)
-	}
-	return i
+	return min(i, len(s)), true
 }
