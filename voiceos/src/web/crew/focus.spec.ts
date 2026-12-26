@@ -26,6 +26,7 @@ describe('findFocus', () => {
 		['crew verify store/main --json', 'store/main'],
 		['cd /tmp && crew run store/wrk1 store-api -- pnpm test', 'store/wrk1'],
 		['crew dev start signals', 'signals/main'],
+		['crew ls repos; crew dev start signals; echo done', 'signals/main'],
 		['crew dev start store', null],
 		['crew env other/main store-api', null],
 		['ls ~/.crew/workspaces/store/main/store-api', null],

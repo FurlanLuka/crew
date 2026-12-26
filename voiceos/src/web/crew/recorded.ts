@@ -2,14 +2,47 @@
 // prose.
 import type { StreamItem } from '../../shared/protocol.js';
 
-// A crew command line, split like a shell would: quotes kept together, quotes dropped.
-export const splitCommandLine = (line: string): string[] => {
-	const words: string[] = [];
+interface ShellCommand {
+	words: string[];
+	// What joins it to the next one; '' at the line's end.
+	joiner: string;
+}
+
+const REDIRECT = /^\d*(>>?|<)/;
+const BARE_REDIRECT = /^\d*(>>?|<)$/;
+
+// A redirect is no word of the command, nor is the file it names.
+const dropRedirects = (words: string[]): string[] =>
+	words.filter(
+		(word, index) => !REDIRECT.test(word) && !BARE_REDIRECT.test(words[index - 1] ?? ''),
+	);
+
+// A shell line's commands, split like a shell would: quotes kept together, quotes dropped.
+export const splitCommands = (line: string): ShellCommand[] => {
+	const commands: ShellCommand[] = [];
+	let words: string[] = [];
 	let current = '';
 	let quote: '"' | "'" | null = null;
 	let hasWord = false;
 
-	for (const char of line) {
+	const endWord = (): void => {
+		if (hasWord || current) {
+			words.push(current);
+		}
+
+		current = '';
+		hasWord = false;
+	};
+
+	const endCommand = (joiner: string): void => {
+		endWord();
+		commands.push({ words: dropRedirects(words), joiner });
+		words = [];
+	};
+
+	for (let at = 0; at < line.length; at += 1) {
+		const char = line[at] as string;
+
 		if (quote) {
 			if (char === quote) {
 				quote = null;
@@ -19,23 +52,21 @@ export const splitCommandLine = (line: string): string[] => {
 		} else if (char === '"' || char === "'") {
 			quote = char;
 			hasWord = true;
-		} else if (/\s/.test(char)) {
-			if (hasWord || current) {
-				words.push(current);
-			}
+		} else if (/[;|&\n]/.test(char) && !(char === '&' && current.endsWith('>'))) {
+			const isDouble = (char === '&' || char === '|') && line[at + 1] === char;
 
-			current = '';
-			hasWord = false;
+			endCommand(isDouble ? char + char : char);
+			at += isDouble ? 1 : 0;
+		} else if (/\s/.test(char)) {
+			endWord();
 		} else {
 			current += char;
 		}
 	}
 
-	if (hasWord || current) {
-		words.push(current);
-	}
+	endCommand('');
 
-	return words;
+	return commands;
 };
 
 const readFlag = (args: string[], name: string): string | null => {
@@ -56,9 +87,7 @@ export interface CrewCall {
 // crew server machines run <id> -- <crew words>: that command, on that machine.
 const REMOTE_RUN = ['server', 'machines', 'run'];
 
-// The first crew command in a shell line, and the machine it runs on.
-export const readCrewCall = (command: string): CrewCall | null => {
-	const words = splitCommandLine(command);
+const readCrewCall = (words: string[]): CrewCall | null => {
 	const start = words.indexOf('crew');
 
 	if (start < 0) {
@@ -73,18 +102,48 @@ export const readCrewCall = (command: string): CrewCall | null => {
 		: { machine: null, args };
 };
 
+// The crew commands in a shell line, in order, each with the machine it runs on.
+export const readCrewCalls = (line: string): CrewCall[] =>
+	splitCommands(line).flatMap(({ words }) => readCrewCall(words) ?? []);
+
 // Said what it would do, did nothing.
 const PREVIEW_FLAGS = ['--dry-run', '--plan'];
 
-// What a successful crew command recorded, in words; null for a read.
-export const describeRecorded = (command: string): string | null => {
-	const call = readCrewCall(command.replace(/^run\s+/, '').trim());
-	const line =
-		call && !PREVIEW_FLAGS.some((flag) => call.args.includes(flag))
-			? describeArgs(call.args)
-			: null;
+// The stream cuts a long command short, and ends it so.
+const CUT = '…';
 
-	return line && call?.machine ? `${line}, on ${call.machine}` : line;
+// The commands a line's success speaks for: a shell answers with its last one, so only those joined to
+// the end by && are known to have worked. The one the stream cut has words missing.
+const listProven = (line: string): ShellCommand[] => {
+	const commands = splitCommands(line);
+	const lastOther = commands.findLastIndex(({ joiner }) => joiner !== '' && joiner !== '&&');
+
+	if (commands[lastOther]?.joiner === '||') {
+		return [];
+	}
+
+	const proven = commands.slice(lastOther + 1);
+
+	return line.endsWith(CUT) ? proven.slice(0, -1) : proven;
+};
+
+const describeCall = (call: CrewCall): string | null => {
+	const line = PREVIEW_FLAGS.some((flag) => call.args.includes(flag))
+		? null
+		: describeArgs(call.args);
+
+	return line && call.machine ? `${line}, on ${call.machine}` : line;
+};
+
+// What a successful shell line's crew commands recorded, in words; null for reads alone.
+export const describeRecorded = (command: string): string | null => {
+	const lines = listProven(command.replace(/^run\s+/, '').trim()).flatMap(({ words }) => {
+		const call = readCrewCall(words);
+
+		return (call && describeCall(call)) ?? [];
+	});
+
+	return lines.length > 0 ? lines.join(' · ') : null;
 };
 
 // Never a value: bindings and workstream values can carry credentials, so only their names are said.
@@ -158,6 +217,12 @@ const describeArgs = ([verb, noun, ...rest]: string[]): string | null => {
 			: null;
 	}
 
+	if (verb === 'dev' && noun === 'setup' && rest.includes('--apply')) {
+		const port = readFlag(rest, 'port');
+
+		return args[0] ? `Dev server for ${args[0]}${port ? `, :${port}` : ''}` : null;
+	}
+
 	if (verb === 'dev' && noun === 'rm') {
 		return args[1] ? `Removed dev server ${args[1]}` : null;
 	}
@@ -168,7 +233,7 @@ const describeArgs = ([verb, noun, ...rest]: string[]): string | null => {
 		return `Removed ${what}${args[0] ? ` ${args.join(' ')}` : ''}`;
 	}
 
-	if (verb === 'check' && noun === 'project') {
+	if (verb === 'check' && (noun === 'project' || noun === 'repo')) {
 		return args[0] ? `Checked ${args[0]}` : null;
 	}
 

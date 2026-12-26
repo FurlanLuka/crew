@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { StreamItem } from '../../shared/protocol.js';
-import { describeRecorded, listRecordedLines, splitCommandLine } from './recorded.js';
+import { describeRecorded, listRecordedLines, splitCommands } from './recorded.js';
 
 describe('"✓ recorded" lines', () => {
 	it.each([
@@ -12,10 +12,32 @@ describe('"✓ recorded" lines', () => {
 		expect(describeRecorded(command)).toBeNull(),
 	);
 
-	it('splitCommandLine keeps quoted words together', () =>
+	it('a shell line → its commands: quoted words kept together, redirects left out', () =>
 		expect(
-			splitCommandLine(`crew dev add signals --name=web --cmd="pnpm dev" --port=5173`),
-		).toEqual(['crew', 'dev', 'add', 'signals', '--name=web', '--cmd=pnpm dev', '--port=5173']));
+			splitCommands(`crew dev add signals --cmd="a && b; c" 2>&1 > out.log && crew ls; echo 'x'`),
+		).toEqual([
+			{ words: ['crew', 'dev', 'add', 'signals', '--cmd=a && b; c'], joiner: '&&' },
+			{ words: ['crew', 'ls'], joiner: ';' },
+			{ words: ['echo', 'x'], joiner: '' },
+		]));
+
+	it.each([
+		[
+			'run crew dev setup store-front --apply --port=3000 && crew add binding store-front --var=API_URL --value=x',
+			'Dev server for store-front, :3000 · Environment: API_URL',
+		],
+		['run cd /tmp && crew add repo signals /work/signals 2>&1', 'Added signals'],
+		['run crew ls repos; crew add repo signals /work/signals', 'Added signals'],
+		// Whether it worked is not known: the line answered with another command's.
+		['run crew add workstream store-front/main store-front --wait; echo "exit $?"', null],
+		['run crew add repo signals /work/signals 2>&1 | tail -5', null],
+		['run crew ls repos || crew add repo signals /work/signals', null],
+		// Cut by the stream: the last command has words missing.
+		[
+			'run crew add repo signals /work/signals && crew add binding signals --var=API_U…',
+			'Added signals',
+		],
+	])('several commands: %s → %p', (command, line) => expect(describeRecorded(command)).toBe(line));
 
 	it.each([
 		['run crew add project payments https://github.com/acme/payments.git', 'Added payments'],

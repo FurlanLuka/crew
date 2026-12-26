@@ -16,6 +16,7 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/project"
 	"github.com/FurlanLuka/crew/crew/internal/words"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
+	"github.com/charmbracelet/x/term"
 )
 
 func cmdDev() {
@@ -688,7 +689,8 @@ func cmdDevLogs() {
 		os.Exit(1)
 	}
 
-	if jsonOutput {
+	isPlain := !jsonOutput && !follow && !term.IsTerminal(os.Stdout.Fd())
+	if jsonOutput || isPlain {
 		if follow {
 			fmt.Fprintf(os.Stderr, "Error: --follow streams; --json reads once (use --lines)\n")
 			os.Exit(1)
@@ -697,6 +699,13 @@ func cmdDevLogs() {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
+		}
+		// Read by an agent or a script: as clean as --json, a terminal alone gets the pane as it was.
+		if isPlain {
+			for _, line := range cleanTail(string(data), lines) {
+				fmt.Println(line)
+			}
+			return
 		}
 		printJSON(devLogsDoc(res.Ref.String(), serverName, string(data), lines))
 		return

@@ -3,7 +3,7 @@
 // name (~/.crew/workspaces/store/main/…, crew/store/main/api).
 import type { StreamItem } from '../../shared/protocol.js';
 import { machineOf, toLocalRef } from '../../shared/machine-ref.js';
-import { type CrewCall, readCrewCall } from './recorded.js';
+import { type CrewCall, readCrewCalls } from './recorded.js';
 
 export interface FocusTarget {
 	// With its machine: vm1:store/main.
@@ -44,10 +44,10 @@ const bareProjectIn = (args: string[], refs: string[]): string | null => {
 	return named.at(-1)?.[0] ?? null;
 };
 
-const refOfCall = (command: string, call: CrewCall, targets: FocusTarget[]): string | null => {
+const refOfCall = (call: CrewCall, targets: FocusTarget[]): string | null => {
 	const there = targets.filter((target) => machineOf(target.ref) === call.machine);
 	const refs = there.map((target) => toLocalRef(target.ref));
-	const local = findRefIn(command, refs) ?? bareProjectIn(call.args, refs);
+	const local = findRefIn(call.args.join(' '), refs) ?? bareProjectIn(call.args, refs);
 
 	return there.find((target) => toLocalRef(target.ref) === local)?.ref ?? null;
 };
@@ -79,10 +79,15 @@ const readNamed = (item: StreamItem, targets: FocusTarget[]): string | null => {
 		return null;
 	}
 
-	const command = item.summary.slice('run '.length);
-	const call = readCrewCall(command);
+	for (const call of readCrewCalls(item.summary.slice('run '.length)).toReversed()) {
+		const ref = refOfCall(call, targets);
 
-	return call ? refOfCall(command, call, targets) : null;
+		if (ref) {
+			return ref;
+		}
+	}
+
+	return null;
 };
 
 export interface FindFocusParams {

@@ -509,13 +509,9 @@ func cmdSetupLogs() {
 			os.Exit(1)
 		}
 	}
-	// --json cleans the whole log before it counts: a progress bar's
-	// redraws are one line once cleaned, many before.
-	n := lines
-	if jsonOutput {
-		n = 0
-	}
-	text, err := readSetupLog(ref, proj, server, n)
+	// Cleaned whole before it is counted: a progress bar's redraws are one
+	// line once cleaned, many before.
+	text, err := readSetupLog(ref, proj, server, 0)
 	if err != nil {
 		if server != "" {
 			fmt.Fprintf(os.Stderr, "Error: no log for %s/%s on %s — a server has one once setup or verify tried it\n", proj, server, ref)
@@ -528,7 +524,7 @@ func cmdSetupLogs() {
 		printJSON(logsDoc(ref, proj, server, text, lines))
 		return
 	}
-	fmt.Println(text)
+	fmt.Println(strings.Join(cleanTail(text, lines), "\n"))
 }
 
 func readSetupLog(ref workspace.Ref, proj, server string, n int) (string, error) {

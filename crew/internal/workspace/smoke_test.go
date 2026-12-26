@@ -351,7 +351,7 @@ func TestCleanLogLines(t *testing.T) {
 		{
 			"zsh's prompt and its redraw of the typed command",
 			"export API_URL='x'; PORT=1 bun run dev\r\n\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m        \r \r\x1b[0m\x1b[27m\x1b[24m\x1b[Jdev@mac store-api % \x1b[K\x1b[?2004he\bexport API_URL='x'; PORT=1 p \r\x1b[Kr\rrun dev\x1b[?2004l\r\r\n\x1b[32mready\x1b[0m\r\n",
-			[]string{"export API_URL='x'; PORT=1 bun run dev", "ready"},
+			[]string{"export API_URL=…; PORT=1 bun run dev", "ready"},
 		},
 		{"a progress bar's redraws keep its last", "\x1b[2K\r[==  ] 50%\r[====] 100%\n", []string{"[====] 100%"}},
 		{"pure control line dropped", "\x1b[?2004l\r\nfront up\n", []string{"front up"}},
