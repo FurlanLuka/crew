@@ -54,6 +54,16 @@ describe('askedFor', () => {
 	it("only a model's wording says it → dropped", () => expect(kept({ isReworded: true })).toBe(0));
 	it('just offered, then "yes" → kept', () =>
 		expect(kept({ text: 'yes', offered: ['p1.new_task'] })).toBe(1));
+
+	it("one that runs on its exact words only → never a model's pick", () => {
+		const exact = (isOnly: boolean): Candidate => ({
+			...candidate,
+			action: action({ exact: { words: ['close task 4'], isOnly } }),
+		});
+
+		expect(kept({ candidates: [exact(true)], text: 'close task 4 and 5' })).toBe(0);
+		expect(kept({ candidates: [exact(false)], text: 'open it' })).toBe(1);
+	});
 });
 
 describe('ownTextOf', () => {

@@ -12,7 +12,6 @@ import { SettingsSectionCard } from '../settings/SettingsSectionCard.js';
 import { crewAction, reposPage, workstreamsPage } from './crew-tools.js';
 import { defineTool } from './kit.js';
 import { needsAction } from './list-tools.js';
-import { agentsAction } from './agents-tools.js';
 import { openByRefActions } from './session-tools.js';
 
 export const settingsSection = defineTool({
@@ -49,7 +48,6 @@ export const settingsActions = (): MaybeAction[] => [
 	),
 	crewAction(),
 	needsAction(),
-	agentsAction(),
 	...openByRefActions(),
 ];
 

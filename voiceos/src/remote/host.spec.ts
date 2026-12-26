@@ -7,6 +7,7 @@ import {
 	RemoteHost,
 	describeVersionRefusal,
 	findSessionInfo,
+	historySourcesOf,
 	isAllowedCrewCall,
 	planCrewCall,
 	type HandsManager,
@@ -357,6 +358,15 @@ describe('findSessionInfo', () => {
 		['a worktree not here', 'store/wrk7', undefined],
 	])('%s', (_, ref, info) => {
 		expect(findSessionInfo(listed, ref)).toEqual(info);
+	});
+
+	it("a restart → a task's history has a folder and an image source; a workstream gone has neither", () => {
+		const { getCwd, getImageSource } = historySourcesOf(listed);
+
+		expect(getCwd('store/main#3')).toBe('/work/store');
+		expect(getImageSource('store/main#3')).toMatchObject({ ref: 'store/main#3' });
+		expect(getCwd('store/wrk7')).toBeNull();
+		expect(getImageSource('store/wrk7')).toBeUndefined();
 	});
 });
 

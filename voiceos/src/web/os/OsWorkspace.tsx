@@ -97,16 +97,26 @@ export const OsWorkspace = ({ config, start, children }: OsWorkspaceProps) => {
 
 		// News goes to the tab looked at last: coming back to this one says so.
 		const onVisible = () => {
-			if (document.visibilityState === 'visible') {
+			const isVisible = document.visibilityState === 'visible';
+
+			workspace.client.setLookedAt(isVisible);
+
+			if (isVisible) {
 				workspace.client.seen();
 			}
 		};
+		// A page beside another app, or restored whole, comes back with no change of visibility.
+		const onBack = () => workspace.client.setLookedAt(true);
 
 		document.addEventListener('visibilitychange', onVisible);
+		window.addEventListener('focus', onBack);
+		window.addEventListener('pageshow', onBack);
 
 		// Leaving the tab turns voice off; the session stays on the server for the next visit.
 		return () => {
 			document.removeEventListener('visibilitychange', onVisible);
+			window.removeEventListener('focus', onBack);
+			window.removeEventListener('pageshow', onBack);
 			workspace.client.setVoice(false);
 			Reflect.deleteProperty(window, 'voiceosOs');
 		};

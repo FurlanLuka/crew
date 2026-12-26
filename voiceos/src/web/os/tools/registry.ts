@@ -1,5 +1,5 @@
 // Every tool crew's server may run, and the root actions that work from anywhere: what needs
-// you, the running agents, the sessions, a group of them, every task, a session by name (opened, started, managed) and
+// you, the sessions, a group of them, every task, a session by name (opened, started, managed) and
 // the settings. The address the tab opened on
 // adds one root, so a link to a session opens it in a fresh workspace.
 import { root } from '../workspace/define-tool.js';
@@ -14,7 +14,6 @@ import {
 	needsYou,
 	sessionsList,
 } from './list-tools.js';
-import { AGENTS_HINT, runningAgents } from './agents-tools.js';
 import { CREW_ROOTS, CREW_TOOLS, crewRoots } from './crew-tools.js';
 import { MANAGE_MUTATIONS } from './manage-mutations.js';
 import {
@@ -37,7 +36,6 @@ export const TOOLS = [
 	allTasks,
 	sessionsList,
 	needsYou,
-	runningAgents,
 	findSession,
 	devServers,
 	serverLogs,
@@ -61,7 +59,6 @@ export const TOOLS = [
 
 export const ROOT = {
 	needs: 'needs',
-	agents: 'agents',
 	sessions: 'sessions',
 	group: 'group',
 	tasks: 'tasks',
@@ -77,7 +74,6 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 	root(ROOT.needs, 'Open the Needs you list', needsYou, {
 		hint: 'only when asked what needs me, or to open or show it',
 	}),
-	root(ROOT.agents, 'Show all running agents', runningAgents, { hint: AGENTS_HINT }),
 	root(ROOT.sessions, 'Show all sessions', sessionsList, {
 		hint: 'the active ones, by group: “show all sessions”, “my sessions”, “open the sessions”',
 	}),

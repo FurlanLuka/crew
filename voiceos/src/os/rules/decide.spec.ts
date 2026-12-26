@@ -569,3 +569,19 @@ describe('copyOwnWords', () => {
 		});
 	});
 });
+
+describe('decide: a name written from another param', () => {
+	it('beside one read from the request → never read itself: it is written after its words', () => {
+		const add = act('add', {
+			params: {
+				words: { type: 'text', verbatim: true, question: 'What should it do?' },
+				title: { type: 'text', names: 'words' },
+				named: { type: 'text', question: 'In which workstream?' },
+			},
+		});
+		const decision = run({ action: answer({ add: 0.9 }), candidates: [add] });
+
+		expect(decision.status === 'chosen' && Object.keys(decision.fill)).toEqual(['named']);
+		expect(decision.status === 'chosen' && decision.copy).toEqual(['words']);
+	});
+});

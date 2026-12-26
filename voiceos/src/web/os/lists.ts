@@ -36,7 +36,7 @@ export interface ListRow {
 	action: 'open' | 'start' | 'activate';
 	screen: SessionScreen;
 	// A task's: its own number, and where it is.
-	task?: { n: number; workstream: string; hasRun: boolean };
+	task?: { n: number; workstream: string; hasRun: boolean; isRunning: boolean };
 	// Its machine is out of reach.
 	isOffline?: boolean;
 }
@@ -65,7 +65,12 @@ const taskRow = (task: ApiTask, machines: ApiMachine[]): ListRow => ({
 	tone: toneOfTask(task),
 	state: stateOfTask(task),
 	action: canStartTask(task) ? 'start' : 'open',
-	task: { n: task.n, workstream: task.workstream, hasRun: hasTaskRun(task) },
+	task: {
+		n: task.n,
+		workstream: task.workstream,
+		hasRun: hasTaskRun(task),
+		isRunning: task.isRunning,
+	},
 	screen: { kind: 'session', ref: task.ref },
 });
 

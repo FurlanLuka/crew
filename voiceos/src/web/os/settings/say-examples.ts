@@ -3,7 +3,8 @@
 export interface SayExample {
 	says: string;
 	does: string;
-	// A root's id, an action's of an open session, or what voice itself does.
+	// A root's id, an action's of an open session (one per task or server: its id's first part), or what
+	// voice itself does.
 	action: { on: 'anywhere' | 'session' | 'voice'; id: string };
 }
 
@@ -79,6 +80,12 @@ export const SAY_GROUPS: SayGroup[] = [
 				action: onSession('send'),
 			},
 			{ says: 'dev servers', does: 'Opens them on the right', action: onSession('servers') },
+			{
+				says: 'open the page',
+				does: 'Opens its app in a new tab',
+				action: onSession('open_page'),
+			},
+			{ says: 'show the agents', does: 'Lists its sub-agents', action: onSession('runs') },
 			{ says: 'stop', does: 'Ends what it is doing', action: onSession('interrupt') },
 		],
 	},
@@ -92,8 +99,8 @@ export const SAY_GROUPS: SayGroup[] = [
 			},
 			{
 				says: 'close task 4',
-				does: 'Asks first, then closes it',
-				action: onSession('close_tasks'),
+				does: 'Closes it at once. Asks first if it is running',
+				action: onSession('close_now'),
 			},
 			{
 				says: 'show closed tasks',
@@ -121,11 +128,6 @@ export const SAY_GROUPS: SayGroup[] = [
 		head: 'From anywhere',
 		examples: [
 			{ says: 'what needs me', does: 'Opens what waits on you', action: anywhere('needs') },
-			{
-				says: 'show all the agents',
-				does: 'Lists every sub-agent running now',
-				action: anywhere('agents'),
-			},
 			{
 				says: 'show the code for my phone',
 				does: 'Opens Phone and tablet',

@@ -107,6 +107,58 @@ describe('voice on as the tab opens', () => {
 		await context.close();
 	});
 
+	it('the browser takes the mic while the page is away → coming back opens it again, voice stays on', async () => {
+		const { context, page } = await open(
+			`/chat/session/${FRONT}`,
+			undefined,
+			h.server,
+			(each: Page) =>
+				each.addInitScript(() => {
+					const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+					const streams: MediaStream[] = [];
+
+					Object.assign(window, { micStreams: streams });
+					navigator.mediaDevices.getUserMedia = async (asked) => {
+						const stream = await real(asked);
+
+						streams.push(stream);
+
+						return stream;
+					};
+				}),
+		);
+		const opened = () =>
+			page.evaluate(() => (window as unknown as { micStreams: MediaStream[] }).micStreams.length);
+		const look = (state: 'hidden' | 'visible') =>
+			page.evaluate((to) => {
+				Object.defineProperty(document, 'visibilityState', { value: to, configurable: true });
+				document.dispatchEvent(new Event('visibilitychange'));
+			}, state);
+
+		await waitForTitle(page, FRONT);
+		await voiceIs(page, 'on');
+		expect(await opened()).toBe(1);
+		await look('hidden');
+		await page.evaluate(() => {
+			const [track] = (
+				window as unknown as { micStreams: MediaStream[] }
+			).micStreams[0]!.getTracks();
+
+			track!.stop();
+			track!.dispatchEvent(new Event('ended'));
+		});
+		expect(await opened()).toBe(1);
+		await look('visible');
+		await page.waitForFunction(
+			() => (window as unknown as { micStreams: MediaStream[] }).micStreams.length === 2,
+			undefined,
+			{ timeout: 5000 },
+		);
+		await voiceIs(page, 'on');
+		expect(voiceSent()).toEqual([{ type: 'voice', on: true }]);
+		await context.close();
+	});
+
 	it('voice cannot start → one line with its sentence, and no word of tapping the mic', async () => {
 		h.os.switches.isVoiceDown = true;
 		const { context, page } = await open(`/chat/session/${FRONT}`);

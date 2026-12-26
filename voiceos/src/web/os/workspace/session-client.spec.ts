@@ -905,7 +905,13 @@ describe('SessionClient: voice across a drop', () => {
 		const c = client(options);
 
 		Object.assign(c, {
-			voice: { start: () => {}, stop: () => {}, onStatus: async () => {} },
+			voice: {
+				start: () => {},
+				stop: () => {},
+				onStatus: async () => {},
+				back: async () => {},
+				away: () => {},
+			},
 		});
 		await c.start();
 		FakeSocket.all[0]?.open();

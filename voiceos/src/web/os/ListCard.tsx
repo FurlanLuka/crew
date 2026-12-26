@@ -19,7 +19,7 @@ const ACTION_LABELS: Record<ListRow['action'], string> = {
 	activate: 'Activate',
 };
 
-// The question a spoken "close task 4" asks, for the row's task.
+// Close on a row opens the card that asks, for that task alone.
 const closeArgsOf = (task: NonNullable<ListRow['task']>) => ({
 	task: String(task.n),
 	named: task.workstream,

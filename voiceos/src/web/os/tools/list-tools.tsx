@@ -32,10 +32,9 @@ import { defineCollection, defineTool } from './kit.js';
 import { activateSession, taskVerb } from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { loadOverview } from './overview.js';
-import { agentsAction } from './agents-tools.js';
 import { openByRefActions, openRef } from './session-tools.js';
 import { groupDetails, sessionDetails, startAction } from './manage-tools.js';
-import { closeTasksAction } from './task-tools.js';
+import { closeNowActions, closeTasksAction, withOwnNumber } from './task-tools.js';
 import { closedTasksAction } from './task-views.js';
 
 export interface ListPaneData {
@@ -173,9 +172,20 @@ const listTool = (view: ListView) =>
 		rows: listRows,
 		actions: ({ data }) => [
 			...rowActions(data),
-			...(view.tool === TOOL.allTasks ? [closeTasksAction(null), closedTasksAction(null)] : []),
+			...(view.tool === TOOL.allTasks
+				? [
+						closeTasksAction(null),
+						closedTasksAction(null),
+						...closeNowActions(
+							withOwnNumber(
+								rowsOf(data).flatMap((row) =>
+									row.task ? [{ ref: row.id, title: row.title, ...row.task }] : [],
+								),
+							),
+						),
+					]
+				: []),
 			needsAction(),
-			agentsAction(),
 			...openByRefActions(),
 		],
 		component: ListCard,
@@ -301,7 +311,6 @@ export const sessionsList = defineCollection({
 			},
 		),
 		needsAction(),
-		agentsAction(),
 		...openByRefActions(),
 	],
 	component: ListCard,

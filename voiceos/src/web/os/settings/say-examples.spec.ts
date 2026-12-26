@@ -12,7 +12,7 @@ describe('"What you can say"', () => {
 	// A session at work: stop is offered only then.
 	const onSession = ids(
 		sessionActions(toSessionPaneData({ ...main, status: 'running' }, overview())),
-	);
+	).flatMap((id) => [id, id.split(':')[0]]);
 
 	it.each(EXAMPLES.map((example) => [example.says, example.action] as const))(
 		'“%s” → an action that is there',

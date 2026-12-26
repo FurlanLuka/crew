@@ -37,8 +37,11 @@ export type Outcome =
 	/** Jev couldn't tell what was meant: `ask` is the one question that settles it */
 	| { status: 'ask'; code: AskReason; ask: string; speech: string }
 	| { status: 'refused'; code: OutcomeCode; speech: string }
-	/** A newer turn took over before this one reached the workspace: nothing ran, and nothing is said */
-	| { status: 'superseded'; speech: '' }
+	/**
+	 * A newer turn took over before this one reached the workspace: nothing ran, and nothing is said.
+	 * `awaitsWords`: the person's final words are still coming, and are the ones to run it
+	 */
+	| { status: 'superseded'; speech: ''; awaitsWords?: true }
 	/** The words went into a dictation: nothing ran, and nothing is said back */
 	| { status: 'captured'; speech: '' }
 	/** The words went to what the pane shows, as they were said: nothing is said back, its answer comes as news */
@@ -68,6 +71,8 @@ export const askToSettle = (code: AskReason, question: string): Outcome => ({
 });
 
 export const SUPERSEDED: Outcome = { status: 'superseded', speech: '' };
+
+export const AWAITS_WORDS: Outcome = { status: 'superseded', speech: '', awaitsWords: true };
 
 export const CAPTURED: Outcome = { status: 'captured', speech: '' };
 

@@ -70,6 +70,11 @@ export const actionParamSchema = z.discriminatedUnion('type', [
 		direct: z.boolean().optional(),
 		/** Asked when a request leaves it out; the words said next are its value */
 		question: z.string().optional(),
+		/**
+		 * A short name for the words of this other param, which a model writes once they are all there. Never
+		 * asked for, never taken from the request itself
+		 */
+		names: z.string().min(1).optional(),
 	}),
 	z.object({
 		type: z.literal('number'),
@@ -114,6 +119,13 @@ export const actionSpecSchema = z.object({
 	 * Its tool when left out
 	 */
 	group: z.string().min(1).optional(),
+	/**
+	 * A request that is one of these and nothing else runs it at once, with no model asked: only the person's
+	 * own words, once they are final. `isOnly`: nothing else ever picks it by voice
+	 */
+	exact: z
+		.object({ words: z.array(z.string().min(1)).min(1), isOnly: z.boolean().optional() })
+		.optional(),
 	/** Its pane is a question as it opens: a bare yes or no right after answers with this action */
 	reply: z.enum(['yes', 'no']).optional(),
 });
@@ -278,6 +290,8 @@ export const mutationResultSchema = z.discriminatedUnion('status', [
 		undo: toolRefSchema.optional(),
 		/** Replace the source pane with this view, e.g. the form becomes the new user's profile */
 		open: toolRefSchema.optional(),
+		/** Nothing to take back, a page opened in a new tab: undo passes over it to the step before */
+		isStepless: z.boolean().optional(),
 	}),
 	z.object({ status: z.literal('conflict'), speech: z.string() }),
 	z.object({

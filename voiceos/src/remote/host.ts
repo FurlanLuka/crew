@@ -141,6 +141,12 @@ export const findSessionInfo = (
 		: undefined;
 };
 
+// What a restart asks of each session it brings back; a task's too, which is in no list of its own.
+export const historySourcesOf = (worktrees: WorktreeInfo[]) => ({
+	getCwd: (ref: string): string | null => findSessionInfo(worktrees, ref)?.cwd ?? null,
+	getImageSource: (ref: string): WorktreeInfo | undefined => findSessionInfo(worktrees, ref),
+});
+
 const isTaskCommand = (label: string): boolean => label.startsWith('task_');
 
 export interface Connection {

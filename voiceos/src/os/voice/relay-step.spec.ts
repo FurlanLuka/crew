@@ -244,7 +244,7 @@ describe('relayStep: early turns', () => {
 });
 
 describe('relayStep: a tool call that comes ahead of its words', () => {
-	const ranFirst = [startOwn('t1', SAID), answer('c1', 't1')];
+	const ranFirst = [{ ...startOwn('t1', SAID), isAhead: true as const }, answer('c1', 't1')];
 
 	it('it worked, then its words → nothing runs again; asked once more it is the same turn', () => {
 		expect(
@@ -302,8 +302,74 @@ describe('relayStep: a tool call that comes ahead of its words', () => {
 
 	it('nothing was being heard → the same words said later are a new request', () => {
 		expect(run([call('c1', 't1', SAID), message('t2', SAID)])).toEqual([
-			...ranFirst,
+			startOwn('t1', SAID),
+			answer('c1', 't1'),
 			start('t2', SAID),
 		]);
+	});
+
+	const told = (turnId: string, request: string): RelayEvent => ({
+		type: 'turn_told',
+		turnId,
+		request,
+	});
+
+	it('a turn told by event, then a late call for it → its answer, not a second run', () => {
+		expect(run([message('t1'), told('t1', ADMINS), callAhead('c1', 't2')])).toEqual([
+			start('t1', ADMINS),
+			answer('c1', 't1'),
+		]);
+	});
+
+	it('a turn told by event, then its words said again → a new run', () => {
+		expect(
+			run([
+				message('t1', SAID),
+				told('t1', SAID),
+				{
+					type: 'tool_call',
+					callId: 'c1',
+					request: SAID,
+					turnId: 't2',
+					isAhead: true,
+					heard: 'show me',
+				},
+			]).at(-1),
+		).toEqual(answer('c1', 't2'));
+	});
+
+	it('a turn told by event, then a call for other words → its own turn', () => {
+		const theirs = { ...startOwn('t2', 'Disable Kofi'), isAhead: true as const };
+
+		expect(run([message('t1'), told('t1', ADMINS), callAhead('c1', 't2', 'Disable Kofi')])).toEqual(
+			[start('t1', ADMINS), theirs, answer('c1', 't2')],
+		);
+	});
+
+	it('an early turn told and confirmed by its final words, then a call for other words → its own turn', () => {
+		expect(
+			run([
+				early('t1'),
+				finished('t1', 'acted'),
+				{ type: 'early_told', turnId: 't1' },
+				message('t2'),
+				callAhead('c1', 't3', 'Disable Kofi'),
+			]).at(-1),
+		).toEqual(answer('c1', 't3'));
+	});
+
+	it.each<[string, string, RelayEffect]>([
+		['other words', 'and then', cached('c2', 't1')],
+		['nothing yet', '', cached('c2', 't1')],
+		['its first words', 'show me', answer('c2', 't3')],
+	])('news, then the same request while hearing %s', (_name, heard, last) => {
+		expect(
+			run([
+				message('t1'),
+				call('c1', 't2', SAID),
+				{ type: 'announce_sent' },
+				{ type: 'tool_call', callId: 'c2', request: SAID, turnId: 't3', isAhead: true, heard },
+			]).at(-1),
+		).toEqual(last);
 	});
 });

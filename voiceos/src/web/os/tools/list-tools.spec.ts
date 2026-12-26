@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { agent, summary } from '../spec-fixtures.js';
+import { summary, task } from '../spec-fixtures.js';
 import { allTasks, findSessions, needsYou, sessionsList } from './list-tools.js';
 import { TOOL } from '../../../shared/os-tools.js';
-import { ROOT } from './registry.js';
-import { sessionActions, toSessionPaneData } from './session-tools.js';
-import { runningAgents } from './agents-tools.js';
-import { settingsActions } from './settings-tools.js';
-import { runsView } from './side-tools.js';
-import { byId, fakeApi, ids, main, OVERVIEW_READS, overview } from './tool-fixtures.js';
+import { byId, fakeApi, ids, OVERVIEW_READS, overview } from './tool-fixtures.js';
 
 describe('the lists', () => {
 	it('all tasks → a row per open task opening its task view as a new group, a start for one not started', async () => {
@@ -113,39 +108,25 @@ describe('the lists', () => {
 		expect(actions).toContain('open_task');
 	});
 
-	it("the running agents → a row opens that agent's steps in the same place, and back returns to all of them", async () => {
+	it('all tasks → “close task 4” is there for a number only one workstream has, never one at work', async () => {
+		const inOther = { workstream: 'store-api/main' };
 		const { api } = fakeApi({
 			...OVERVIEW_READS,
-			sessions: {
-				sessions: [summary('store-front/main', { label: 'store-front', subagents: [agent('t1')] })],
+			tasks: {
+				tasks: [
+					task(1),
+					task(1, { ref: 'store-api/main#1', ...inOther }),
+					task(4, { ref: 'store-api/main#4', ...inOther }),
+					task(5, { isRunning: true }),
+				],
 			},
-			runs: { subagents: [], peers: [] },
 		});
-		const data = await runningAgents.load({ fields: {}, api });
+		const data = await allTasks.load({ fields: {}, api });
+		const closing = ids(allTasks.actions({ data, fields: {} })).filter((id) =>
+			id.startsWith('close_now:'),
+		);
 
-		expect(runningAgents.describe({ data, fields: {} }).speech).toBe('1 sub-agent running.');
-		const open = byId(runningAgents.actions({ data, fields: {} }), 'open:store-front/main:t1');
-
-		expect(open).toMatchObject({
-			tool: TOOL.runs,
-			args: { ref: 'store-front/main', id: 't1', from: 'agents' },
-			placement: 'beside',
-		});
-		const fields = runsView.fields.parse(open.args);
-		const runs = await runsView.load({ fields, api });
-		const actions = runsView.actions({ data: runs, fields });
-
-		expect(byId(actions, 'list')).toMatchObject({ tool: TOOL.agents });
-		expect(byId(actions, 'session')).toMatchObject({ tool: TOOL.session, placement: 'new' });
-	});
-
-	it('every big card → offers the running agents, so the top bar button works on it', async () => {
-		const { api } = fakeApi(OVERVIEW_READS);
-		const list = { data: await sessionsList.load({ fields: {}, api }), fields: {} };
-
-		expect(ids(sessionsList.actions(list))).toContain(ROOT.agents);
-		expect(ids(settingsActions())).toContain(ROOT.agents);
-		expect(ids(sessionActions(toSessionPaneData(main, overview())))).toContain(ROOT.agents);
+		expect(closing).toEqual(['close_now:store-api/main#4']);
 	});
 
 	it('a name → every session holding it by name or ref and every open task by title, any case', () => {

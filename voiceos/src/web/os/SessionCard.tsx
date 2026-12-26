@@ -24,6 +24,7 @@ import {
 } from './look.js';
 import { OsComposer } from './OsComposer.js';
 import { useOsActions, useOverview, usePane } from './os-context.js';
+import { countRunningAgents } from './runs.js';
 import { SessionStreamView } from './SessionStreamView.js';
 import { TurnCaption } from './TurnCaption.js';
 import { toOsCall } from './tools/dispatch.js';
@@ -116,6 +117,13 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const serversTone = servers.some(isServerFailing) ? 'needs' : servers.length > 0 ? 'good' : 'off';
 	const isOpenTask = task !== null && !task.isClosed;
 	const focus = useCrewFocus(session);
+	const running = countRunningAgents(data);
+	const agents = (
+		<SideButton tool={TOOL.runs} actionId="runs">
+			{running > 0 && <span className="dot running" />}
+			Agents {running > 0 && <span className="c-dim">{running}</span>}
+		</SideButton>
+	);
 
 	return (
 		<div className="os-card-head">
@@ -156,16 +164,19 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 						Activate
 					</button>
 				)}
-				{focus && (
+				{session.kind === 'setup' && (
 					<div className="os-pane-btns">
-						<SideButton
-							tool={TOOL.workstream}
-							actionId={WORKSTREAM_ACTION}
-							args={{ ref: focus.ref }}
-						>
-							<span className={`dot ${focus.state ? FOCUS_DOTS[focus.state.kind] : 'off'}`} />
-							Dev servers
-						</SideButton>
+						{focus && (
+							<SideButton
+								tool={TOOL.workstream}
+								actionId={WORKSTREAM_ACTION}
+								args={{ ref: focus.ref }}
+							>
+								<span className={`dot ${focus.state ? FOCUS_DOTS[focus.state.kind] : 'off'}`} />
+								Dev servers
+							</SideButton>
+						)}
+						{agents}
 					</div>
 				)}
 				{hasWorkstreamCards(data) && (
@@ -182,11 +193,12 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 							</SideButton>
 						)}
 						<SideButton tool={TOOL.workstreamTasks} actionId="tasks">
-							Tasks <span className="c-dim">{data.openTasks}</span>
+							Tasks <span className="c-dim">{data.openTasks.length}</span>
 						</SideButton>
 						<SideButton tool={TOOL.tools} actionId="tools">
 							Tools
 						</SideButton>
+						{agents}
 					</div>
 				)}
 			</div>

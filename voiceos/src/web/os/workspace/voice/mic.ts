@@ -14,10 +14,21 @@ registerProcessor('voiceos-capture', Capture);
 
 export interface Mic {
 	stop: () => void;
+	/** After the page was away: the browser may have put its audio to sleep */
+	resume: () => void;
+	/** Sound is coming in: not ended, not muted by the browser, its audio awake */
+	isCapturing: () => boolean;
+	isMuted: () => boolean;
+}
+
+export interface MicHandlers {
+	onChunk: (pcm: Int16Array) => void;
+	/** The browser took the microphone away for good; never after `stop` */
+	onEnded: () => void;
 }
 
 /** Streams the microphone as 16 kHz PCM16 chunks. Echo cancellation on: headphones still help. */
-export const startMic = async (onChunk: (pcm: Int16Array) => void): Promise<Mic> => {
+export const startMic = async ({ onChunk, onEnded }: MicHandlers): Promise<Mic> => {
 	const stream = await navigator.mediaDevices.getUserMedia({
 		audio: {
 			echoCancellation: true,
@@ -71,8 +82,21 @@ export const startMic = async (onChunk: (pcm: Int16Array) => void): Promise<Mic>
 
 	source.connect(node);
 
+	const [track] = stream.getAudioTracks();
+	const resume = () => {
+		// Refused only when closed, which nobody is waiting on
+		context.resume().catch(() => undefined);
+	};
+
+	track?.addEventListener('ended', onEnded);
+	resume();
+
 	return {
+		resume,
+		isMuted: () => track?.muted === true,
+		isCapturing: () => track?.readyState === 'live' && !track.muted && context.state === 'running',
 		stop: () => {
+			track?.removeEventListener('ended', onEnded);
 			source.disconnect();
 			node.disconnect();
 

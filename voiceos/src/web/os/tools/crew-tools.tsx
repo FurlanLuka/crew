@@ -15,7 +15,6 @@ import { WorkstreamCard } from '../crew/WorkstreamCard.js';
 import { WorkstreamsCard } from '../crew/WorkstreamsCard.js';
 
 import { action, type MaybeAction, param, root } from '../workspace/define-tool.js';
-import { agentsAction } from './agents-tools.js';
 import { defineTool } from './kit.js';
 import { needsAction } from './list-tools.js';
 import { activateAndOpen } from './manage-mutations.js';
@@ -166,7 +165,6 @@ const pageActions = (): MaybeAction[] => [
 	),
 	crewAction(),
 	needsAction(),
-	agentsAction(),
 	...openByRefActions(),
 ];
 

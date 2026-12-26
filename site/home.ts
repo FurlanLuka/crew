@@ -135,7 +135,7 @@ export function landingPage(): string {
 <div class="cols facts panel">
 <div class="col">
 <span class="kicker">What it costs</span>
-<p>crew is free. Sessions run on your own Claude Code login. Clicking and typing need no key. Soniox bills dictation by audio time. Talking to the page runs on your own Soniox, Jev and Anthropic keys: Soniox bills the time voice is on, each request is a small Jev call or two and sometimes a Claude Haiku one, and news is one Haiku call at most per finished turn.</p>
+<p>crew is free. Sessions run on your own Claude Code login. Clicking and typing need no key. Soniox bills dictation by audio time. Talking to the page runs on your own Soniox, Jev and Anthropic keys: Soniox bills the time voice is on, each request is a small Jev call or two and sometimes a Claude Haiku one or two, and news is one Haiku call at most per finished turn.</p>
 </div>
 <div class="col">
 <span class="kicker">Where your data goes</span>

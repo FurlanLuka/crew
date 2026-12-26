@@ -95,6 +95,11 @@ export class OmnioRelay {
 	private heardPauses: number[] = [];
 	/** The last message Omnio finished hearing: a hearing that only repeats it is not new speech */
 	private finishedWords = '';
+	/**
+	 * News came since the last words, then speech that is not just them: they may be said again. Omnio repeating
+	 * them hears them whole, a person starts with the first
+	 */
+	private sinceNews: 'none' | 'news' | 'speech' = 'none';
 	private lastHeard = '';
 	/** The turn of the last words heard: only its delivery may quieten what Omnio says next */
 	private heardTurn = '';
@@ -304,6 +309,9 @@ export class OmnioRelay {
 		// A dictation that ended elsewhere (another pane, a close) must not leave the news unsaid
 		this.setMuted(false);
 		this.apply({ type: 'announce_sent' });
+		// What was heard before it is no part of what is said next
+		this.hearing = finishHearing(this.hearing);
+		this.sinceNews = 'news';
 		this.note({ type: 'reply_due' });
 		this.line.sendJson({ type: 'event', source: 'system', content });
 	}
@@ -400,6 +408,7 @@ export class OmnioRelay {
 					request: requestOf(message.arguments),
 					turnId: this.session.newId('t'),
 					isAhead: this.isHearingNewWords,
+					heard: this.hearing.words.join(' '),
 				});
 
 				return;
@@ -447,12 +456,21 @@ export class OmnioRelay {
 		const { words } = this.hearing;
 		const isTurnKnown = this.relay.fresh !== null || this.relay.answered !== null;
 
-		return words.length > 0 && !(isTurnKnown && isSameRequest(words.join(' '), this.finishedWords));
+		const isRepeat =
+			isTurnKnown &&
+			this.sinceNews !== 'speech' &&
+			isSameRequest(words.join(' '), this.finishedWords);
+
+		return words.length > 0 && !isRepeat;
 	}
 
 	private onHearing(heard: string): void {
 		this.note({ type: 'heard', text: heard });
 		this.hearing = foldHearing(this.hearing, heard, this.clock.now());
+
+		if (this.sinceNews === 'news' && heard.trim() && !isSameRequest(heard, this.finishedWords)) {
+			this.sinceNews = 'speech';
+		}
 
 		// Paused, what is said is not even shown
 		if (this.isPaused) {
@@ -581,6 +599,7 @@ export class OmnioRelay {
 		// dictation, is not said; a command among them unmutes when it is answered
 		this.setMuted(isText);
 		this.finishedWords = text.trim();
+		this.sinceNews = 'none';
 		this.lastCall = '';
 		this.heardPauses = this.hearing.pauses;
 		this.hearing = finishHearing(this.hearing);
@@ -648,7 +667,7 @@ export class OmnioRelay {
 	private run(effect: RelayEffect): void {
 		switch (effect.type) {
 			case 'start_turn': {
-				const { turnId, text, source } = effect;
+				const { turnId, text, source, isAhead } = effect;
 				const pauses = this.heardPauses;
 
 				this.heardPauses = [];
@@ -663,6 +682,7 @@ export class OmnioRelay {
 						pauses,
 						slot: this.takeClaimed(turnId)?.slot,
 						isTyped: source === 'model_request' && this.isTypedLast,
+						isAhead: isAhead === true,
 					}),
 					isHeard: source === 'transcript',
 				});
@@ -818,13 +838,18 @@ export class OmnioRelay {
 
 		if (this.owed.delete(turnId) && !isUnspoken(outcome)) {
 			this.tellDone(text, outcome);
+			this.apply({ type: 'turn_told', turnId, request: text });
 		}
 
 		// A call in Omnio's own wording did nothing, and said so: no other answer is coming for the words
 		// it was about
-		if (!isHeard && outcome.status === 'superseded' && this.session.messagePane) {
+		const isAwaited = outcome.status === 'superseded' && outcome.awaitsWords === true;
+		const isLeftToWords =
+			isAwaited || (outcome.status === 'superseded' && this.session.messagePane !== null);
+
+		if (!isHeard && isLeftToWords) {
 			if (this.heardTurn === heardAtStart) {
-				this.isNextOwed = this.relay.early?.isCall === true;
+				this.isNextOwed = isAwaited || this.relay.early?.isCall === true;
 			} else {
 				this.owed.add(this.heardTurn);
 			}

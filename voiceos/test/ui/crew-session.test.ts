@@ -171,6 +171,26 @@ describe('the Crew session', () => {
 		await context.close();
 	});
 
+	it('its own agents are listed beside it, as on any session', async () => {
+		const { context, page } = await openQuiet('/');
+
+		await waitForTitle(page, 'Crew');
+		h.server.store.dispatch({
+			type: 'subagent_started',
+			ref: SETUP_REF,
+			taskId: 'sa-crew',
+			agentType: 'Explore',
+			description: 'find how signals starts',
+			isBackground: false,
+			toolUseId: 'tu-sa-crew',
+		});
+		await bigCard(page).getByRole('button', { name: 'Agents 1' }).click();
+		await sideCard(page, 'Agents')
+			.getByRole('button', { name: /find how signals starts/ })
+			.waitFor();
+		await context.close();
+	});
+
 	it('a crew command that recorded something → "✓ recorded" under it', async () => {
 		crewRan('crew dev add signals --name=web --port=3000');
 		const { context, page } = await openQuiet('/');
