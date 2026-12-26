@@ -1,7 +1,7 @@
 // The first run's steps, pure: which one the first project is at, read from what crew holds and never
 // from what anyone said, and what the row over the page says of it.
-import type { ApiDevServer } from '../../api/schema.js';
-import type { CrewSetupStatus } from '../crew/types.js';
+import type { ApiDevServer, ApiWorkstream } from '../../api/schema.js';
+import type { CrewProject, CrewSetupStatus } from '../crew/types.js';
 
 export const SETUP_STEPS = [
 	{ title: 'Get ready', does: 'Claude Code, and voice if you want it' },
@@ -14,7 +14,10 @@ export const FIRST_ASK = 'Find the repos on this Mac and help me set up the firs
 
 export type SetupStep = 'repo' | 'server' | 'talk';
 
-export const STEP_INDEX: Record<SetupStep, number> = { repo: 1, server: 2, talk: 3 };
+export const STEP_INDEX = { repo: 1, server: 2, talk: 3 } as const satisfies Record<
+	SetupStep,
+	number
+>;
 
 export interface SetupFacts {
 	// The first project's workstream; null until Crew made it.
@@ -35,6 +38,25 @@ export interface SetupFacts {
 	// Going on without a dev server was pressed.
 	isServerSkipped: boolean;
 }
+
+// The project being set up: this Mac's first workstream with a repo.
+export const findFirstProject = (workstreams: ApiWorkstream[]): ApiWorkstream | null =>
+	workstreams.find((each) => each.machine === null && !each.isChat && !each.isRepoless) ?? null;
+
+export const countServers = (
+	repos: CrewProject[] | null,
+	status: CrewSetupStatus | null,
+): number | null => {
+	if (!repos || !status) {
+		return null;
+	}
+
+	const names = status.projects.map((project) => project.project);
+
+	return repos
+		.filter((repo) => names.includes(repo.name))
+		.reduce((sum, repo) => sum + (repo.dev_servers?.length ?? 0), 0);
+};
 
 const isInstallRunning = ({ running, projects }: CrewSetupStatus): boolean =>
 	running ||
@@ -82,7 +104,7 @@ const describeRepoStep = ({ label, status, ...facts }: SetupFacts): string => {
 	if (facts.isCrewAsking) {
 		return label
 			? `${label} needs an answer first`
-			: 'Pick one for now. A project can hold several';
+			: 'Answer Crew below. One repo is enough, a project can hold several';
 	}
 
 	if (label && status && !isInstallRunning(status) && hasInstallFailed(status)) {
@@ -92,11 +114,17 @@ const describeRepoStep = ({ label, status, ...facts }: SetupFacts): string => {
 	}
 
 	if (label) {
-		return `Crew is installing ${label}`;
+		return status && isInstallRunning(status)
+			? `Crew is installing ${label}`
+			: `Crew is setting up ${label}`;
 	}
 
 	if (facts.isCrewWorking) {
 		return 'Crew is on it. This moves on by itself';
+	}
+
+	if (facts.hasAsked === null) {
+		return SETUP_STEPS[STEP_INDEX.repo].does;
 	}
 
 	return facts.hasAsked ? 'Tell Crew which repo to start with' : 'Send what is in the box to Crew';
@@ -131,7 +159,7 @@ const describeServerStep = ({
 
 	return serverCount > 0
 		? 'Found, not running. Ask Crew to start it, or go on'
-		: 'None found, which is fine. To add one later, tell Crew how it starts';
+		: 'None found, which is fine. Continue, and to add one later tell Crew how it starts';
 };
 
 export const describeStep = (step: SetupStep, facts: SetupFacts): string => {

@@ -127,6 +127,9 @@ repo with the step it's on, then the servers as they answer:
 
 ## Run it
 
+With the servers up and Crew done, the first run is over and the page goes to `store/main`'s own session,
+where I can talk to Claude about the two repos. **Crew** is on the rail at the left when I need it again.
+
 Crew started its servers once the install was done. To see them without asking, or to stop and start
 them yourself, Settings → **Workstreams** lists every workstream, and **Open** shows `store/main`
 beside the list:

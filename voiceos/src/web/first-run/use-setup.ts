@@ -1,7 +1,6 @@
 // The first project's setup on the real page: Crew does it in its own card, and this reads from crew how
 // far it is, keeps Crew in play meanwhile, and ends it in the project's session.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ApiWorkstream } from '../../api/schema.js';
 import type { ViewPane } from '../../shared/os-protocol.js';
 import { LOCAL_MACHINE, SETUP_REF } from '../../shared/machine-ref.js';
 import { useCrew } from '../crew/api.js';
@@ -18,9 +17,11 @@ import { useDictation, useSessionClient } from '../os/workspace/use-workspace.js
 import { describeClaudeStep } from './claude-step.js';
 import type { SetupRowProps } from './SetupRow.js';
 import {
+	countServers,
 	describeDone,
 	describeGoOn,
 	describeStep,
+	findFirstProject,
 	FIRST_ASK,
 	isSendNext,
 	type SetupFacts,
@@ -29,7 +30,7 @@ import {
 	STEP_INDEX,
 } from './steps.js';
 import { useClaudeStatus } from './use-claude-status.js';
-import { type FirstRun, keepFirstRun } from './use-first-run.js';
+import type { FirstRun } from './use-first-run.js';
 
 const POLL_MS = 4_000;
 // Asked again until the session shows: a click on what the card showed a moment before is refused.
@@ -51,10 +52,6 @@ export interface Setup {
 	row: SetupRowProps | null;
 	isSendNext: boolean;
 }
-
-// The project being set up: this Mac's first workstream with a repo.
-const findFirst = (workstreams: ApiWorkstream[]): ApiWorkstream | null =>
-	workstreams.find((each) => each.machine === null && !each.isChat && !each.isRepoless) ?? null;
 
 const shownRefOf = (main: ViewPane | undefined): string | null => {
 	const screen = main ? screenOfPane(main) : null;
@@ -86,7 +83,7 @@ interface UseFactsParams {
 
 const useFacts = ({ isOn, hasBegunHere, isServerSkipped }: UseFactsParams) => {
 	const { workstreams, sessions } = useOverview();
-	const first = findFirst(workstreams);
+	const first = findFirstProject(workstreams);
 	const crew = sessions.find((session) => session.ref === SETUP_REF);
 	const hasAsked = useHasAsked({ isOn, hasBegunHere });
 	const claude = useClaudeStatus(isOn);
@@ -100,15 +97,10 @@ const useFacts = ({ isOn, hasBegunHere, isServerSkipped }: UseFactsParams) => {
 		isOn && first ? { type: 'ls_projects' } : null,
 		{ pollMs: POLL_MS },
 	);
-	const names = (status.data?.projects ?? []).map((project) => project.project);
 	const facts: SetupFacts = {
 		label: first?.label ?? null,
 		status: status.data,
-		serverCount: repos.data
-			? repos.data
-					.filter((repo) => names.includes(repo.name))
-					.reduce((sum, repo) => sum + (repo.dev_servers?.length ?? 0), 0)
-			: null,
+		serverCount: countServers(repos.data, status.data),
 		servers: first?.servers ?? [],
 		isClaudeMissing: claude !== null && !describeClaudeStep(claude).isReady,
 		isCrewWorking: crew?.status === 'running' || crew?.status === 'starting',
@@ -173,6 +165,7 @@ const useOpenTarget = (target: Target | null, main: ViewPane | undefined): void 
 export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 	const isOn = firstRun.phase === 'underway';
 	const { run: runRoot } = useRootChip();
+	const { act } = useOsActions();
 	const isDictating = useDictation() !== null;
 	const [isServerSkipped, setIsServerSkipped] = useState(false);
 	// Once it is time to talk it never steps back: a server that stops then is the session's.
@@ -214,11 +207,11 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 
 	useEffect(() => {
 		if (isOn && !facts.isClaudeMissing && wasMissing.current) {
-			keepFirstRun('first-run');
+			void act(activateRequest(SETUP_REF));
 		}
 
 		wasMissing.current = isOn && facts.isClaudeMissing;
-	}, [isOn, facts.isClaudeMissing]);
+	}, [isOn, facts.isClaudeMissing, act]);
 
 	// Over only once its session is on screen: a page closed before that goes on where it was.
 	useEffect(() => {

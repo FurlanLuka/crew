@@ -1,7 +1,9 @@
 // What Home shows, pure: what waits on the developer, what finished, what is at work, and what can be
-// done, each as something to press that voice takes in the same words.
+// done: an action of the card, which voice takes in the same words, or words left in Crew's box.
 import type { ApiDevServer, ApiSessionSummary, ApiTask } from '../../api/schema.js';
+import { machineOf } from '../../shared/machine-ref.js';
 import { countOf, joinNames } from '../count.js';
+import { opensHere, type PageAddress } from '../opens-here.js';
 import {
 	clip,
 	describeKind,
@@ -73,7 +75,8 @@ const listWorking = ({ sessions, tasks, asks, denials, machines }: Overview): Ho
 		})),
 		...tasks
 			.filter((task) => !task.isClosed && toneOfTask(task) === 'running')
-			.filter((task) => !asks.some((ask) => ask.ref === task.ref))
+			.filter((task) => !isOffline(machines, machineOf(task.ref)))
+			.filter((task) => ![...asks, ...denials].some((each) => each.ref === task.ref))
 			.map(taskRow),
 	];
 };
@@ -126,9 +129,14 @@ export const describeWhere = ({ workstreamCount, machines }: HomeData): string =
 		? 'No project yet'
 		: `${countOf(workstreamCount, 'workstream')} on ${joinNames(machines)}`;
 
-// Its app, once a server of it answers.
-export const pageServerOf = (example: HomeExample | null): ApiDevServer | null =>
-	example?.servers.find((server) => server.state === 'running' && server.url !== null) ?? null;
+// Its app, once a server of it answers at an address that opens from this page.
+const pageServerOf = (example: HomeExample | null, page: PageAddress): ApiDevServer | null =>
+	example?.servers.find(
+		({ state, url }) =>
+			state === 'running' &&
+			url !== null &&
+			opensHere({ url, isRemote: machineOf(example.ref) !== null, page }),
+	) ?? null;
 
 // The card's own actions, as its rows press them (tools/home-tools.tsx).
 export const HOME_ACTION = {
@@ -157,10 +165,17 @@ export interface HomeGroup {
 	ways: HomeWay[];
 }
 
+const START = 'Start work';
+const SET_UP = 'Set things up';
+const ADD_REPO = 'Add another repo';
+
 const run = (actionId: string): HomeWay['press'] => ({ kind: 'run', actionId });
 
-export const listHomeGroups = ({ example }: HomeData): HomeGroup[] => {
-	const page = pageServerOf(example);
+export const listHomeGroups = (
+	{ example, workstreamCount, machines }: HomeData,
+	address: PageAddress,
+): HomeGroup[] => {
+	const page = pageServerOf(example, address);
 	const workstreams: HomeWay = {
 		title: 'Your workstreams',
 		says: 'show my workstreams',
@@ -168,14 +183,14 @@ export const listHomeGroups = ({ example }: HomeData): HomeGroup[] => {
 		press: run(HOME_ACTION.workstreams),
 	};
 
-	return [
+	const groups: HomeGroup[] = [
 		{
-			head: 'Start work',
+			head: START,
 			about: 'Each workstream has its own copy of your repos and its own Claude.',
 			ways: [
 				{
 					title: 'Start a session',
-					does: 'On any of your machines',
+					does: machines.length > 1 ? 'On any of your machines' : 'In a workstream or any folder',
 					press: run(HOME_ACTION.start),
 				},
 				...(example
@@ -214,7 +229,7 @@ export const listHomeGroups = ({ example }: HomeData): HomeGroup[] => {
 		},
 		{
 			head: 'Run your apps',
-			about: 'crew starts the dev servers of each workstream and watches them.',
+			about: 'Each workstream runs its own dev servers, on its own ports.',
 			ways: [
 				...(example
 					? [
@@ -237,11 +252,11 @@ export const listHomeGroups = ({ example }: HomeData): HomeGroup[] => {
 			],
 		},
 		{
-			head: 'Set things up',
+			head: SET_UP,
 			about: 'Ask Crew in your own words. It asks before it removes anything.',
 			ways: [
 				{
-					title: 'Add another repo',
+					title: ADD_REPO,
 					does: 'Finds how it installs and runs',
 					press: { kind: 'ask', words: 'Add another repo: ' },
 				},
@@ -253,4 +268,11 @@ export const listHomeGroups = ({ example }: HomeData): HomeGroup[] => {
 			],
 		},
 	];
+
+	// With nothing set up, the first project leads: only what makes sense before it stays.
+	return workstreamCount === 0
+		? groups
+				.filter(({ head }) => head === START || head === SET_UP)
+				.map((group) => ({ ...group, ways: group.ways.filter((way) => way.title !== ADD_REPO) }))
+		: groups;
 };

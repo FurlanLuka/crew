@@ -2,7 +2,7 @@
 // work. That column is part of this card, so it has no close of its own and gives its place to any card
 // opened beside. A small screen is one column, what needs you first.
 import { type ReactNode, useMemo } from 'react';
-import { useAskCrew } from './crew/ask-crew.js';
+import { OPEN_CREW, useAskCrew } from './crew/ask-crew.js';
 import {
 	describeNeeds,
 	describeWhere,
@@ -15,6 +15,7 @@ import {
 	toHomeData,
 } from './home.js';
 import { NeedRows } from './NeedRows.js';
+import { RowButton } from './RowButton.js';
 import { useOsActions, useOverview, usePane } from './os-context.js';
 import { useLiveReport } from './use-live-report.js';
 import { VoiceBar } from './VoiceBar.js';
@@ -25,23 +26,10 @@ const SETUP_WAY = {
 	does: 'Pick a repo. Crew works out how it installs and runs',
 };
 
-const WayRow = ({ way, onPress }: { way: HomeWay; onPress: () => void }) => {
-	const { canTalk } = useOsActions();
-
-	return (
-		<button type="button" className="os-row-btn" onClick={onPress}>
-			<span className="os-row-text">
-				<b>{canTalk && way.says ? `“${way.says}”` : way.title}</b>
-				<small>{way.does}</small>
-			</span>
-			<span className="c-dim">›</span>
-		</button>
-	);
-};
-
 const Ways = ({ groups }: { groups: HomeGroup[] }) => {
 	const { run } = usePane();
 	const { fill } = useAskCrew();
+	const { canTalk } = useOsActions();
 	const press = ({ press }: HomeWay) =>
 		press.kind === 'run' ? run(press.actionId) : fill(press.words);
 
@@ -53,7 +41,12 @@ const Ways = ({ groups }: { groups: HomeGroup[] }) => {
 					<p>{group.about}</p>
 					<div className="home-rows">
 						{group.ways.map((way) => (
-							<WayRow key={way.title} way={way} onPress={() => press(way)} />
+							<RowButton
+								key={way.title}
+								title={canTalk && way.says ? `“${way.says}”` : way.title}
+								sub={way.does}
+								onPress={() => press(way)}
+							/>
 						))}
 					</div>
 				</section>
@@ -73,18 +66,17 @@ const Rows = ({ rows, tone }: { rows: HomeRow[]; tone: 'good' | 'running' }) => 
 	const { run } = usePane();
 
 	return rows.map((row) => (
-		<button key={row.id} type="button" className="os-row-btn" onClick={() => run(`open:${row.id}`)}>
-			<span className={`dot ${tone}`} />
-			<span className="os-row-text">
-				<b>{row.title}</b>
-				<small>{row.sub}</small>
-			</span>
-			<span className="c-dim">›</span>
-		</button>
+		<RowButton
+			key={row.id}
+			dot={tone}
+			title={row.title}
+			sub={row.sub}
+			onPress={() => run(`open:${row.id}`)}
+		/>
 	));
 };
 
-const Needs = ({ data }: { data: HomeData }) => {
+const Now = ({ data }: { data: HomeData }) => {
 	const { run } = usePane();
 
 	return (
@@ -99,6 +91,11 @@ const Needs = ({ data }: { data: HomeData }) => {
 					<Rows rows={data.finished} tone="good" />
 				</Section>
 			)}
+			{data.working.length > 0 && (
+				<Section head="working">
+					<Rows rows={data.working} tone="running" />
+				</Section>
+			)}
 		</>
 	);
 };
@@ -109,17 +106,12 @@ const FirstProject = () => {
 	const { fill } = useAskCrew();
 
 	return (
-		<button
-			type="button"
-			className="os-row-btn home-first"
-			onClick={startSetup ?? (() => fill('Set up my first project: '))}
-		>
-			<span className="os-row-text">
-				<b>{SETUP_WAY.title}</b>
-				<small>{SETUP_WAY.does}</small>
-			</span>
-			<span className="c-dim">›</span>
-		</button>
+		<RowButton
+			className="home-first"
+			title={SETUP_WAY.title}
+			sub={SETUP_WAY.does}
+			onPress={startSetup ?? (() => fill('Set up my first project: '))}
+		/>
 	);
 };
 
@@ -129,7 +121,7 @@ export const HomeCard = ({ data: loaded, report }: ToolViewProps<HomeData, objec
 	const { run, side } = usePane();
 	const fresh = useMemo(() => (overview.isLoaded ? toHomeData(overview) : null), [overview]);
 	const data = fresh ?? loaded;
-	const groups = useMemo(() => listHomeGroups(data), [data]);
+	const groups = useMemo(() => listHomeGroups(data, location), [data]);
 	const needsTitle = describeNeeds(data.needs.length);
 	const where = describeWhere(data);
 
@@ -157,15 +149,11 @@ export const HomeCard = ({ data: loaded, report }: ToolViewProps<HomeData, objec
 								'What you can do'
 							)}
 						</h2>
-						<p className="os-sub">
-							{isSmall
-								? where
-								: `${where} · ${canTalk ? 'click, type or say it' : 'click or type'}`}
-						</p>
+						<p className="os-sub">{canTalk && !isSmall ? `${where} · click or say it` : where}</p>
 					</div>
 				</div>
 				<div className="os-list home-list">
-					{isSmall && <Needs data={data} />}
+					{isSmall && <Now data={data} />}
 					{isSmall ? (
 						<section className="os-group" aria-label="What you can do">
 							<div className="os-lbl">what you can do</div>
@@ -180,7 +168,7 @@ export const HomeCard = ({ data: loaded, report }: ToolViewProps<HomeData, objec
 								Everything you can say
 							</button>
 						)}
-						<button type="button" className="os-list-more" onClick={() => run('crew')}>
+						<button type="button" className="os-list-more" onClick={() => run(OPEN_CREW)}>
 							Ask Crew
 						</button>
 					</div>
@@ -199,12 +187,7 @@ export const HomeCard = ({ data: loaded, report }: ToolViewProps<HomeData, objec
 						<h3>{needsTitle}</h3>
 					</div>
 					<div className="os-side-body">
-						<Needs data={data} />
-						{data.working.length > 0 && (
-							<Section head="working">
-								<Rows rows={data.working} tone="running" />
-							</Section>
-						)}
+						<Now data={data} />
 						{data.needs.length + data.finished.length + data.working.length === 0 && (
 							<div className="os-item c-dim">Sessions at work and finished tasks show here.</div>
 						)}

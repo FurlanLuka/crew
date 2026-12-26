@@ -11,8 +11,10 @@ import { permission, summary, task } from './spec-fixtures.js';
 import { homeActions } from './tools/home-tools.js';
 import { ids, overview, WORKSTREAM } from './tools/tool-fixtures.js';
 
-const titlesOf = (data: HomeData): string[] =>
-	listHomeGroups(data).flatMap((group) => group.ways.map((way) => way.title));
+const HERE = { hostname: 'localhost', pathname: '/chat' };
+
+const titlesOf = (data: HomeData, page = HERE): string[] =>
+	listHomeGroups(data, page).flatMap((group) => group.ways.map((way) => way.title));
 
 describe('toHomeData', () => {
 	it('done tasks → finished, newest first and five at most; closed and handed over ones never', () => {
@@ -52,6 +54,30 @@ describe('toHomeData', () => {
 
 		expect(data.working.map((row) => row.id)).toEqual(['setup', 'store-front/main#3']);
 		expect(data.needs.map((row) => row.screen.ref)).toContain('store-front/main#4');
+	});
+
+	it('a running task on a machine out of reach, or with a blocked call → not at work', () => {
+		const running = { status: 'working', isRunning: true } as const;
+		const data = toHomeData(
+			overview({
+				tasks: [
+					task(3, running),
+					task(4, running),
+					task(5, { ...running, ref: 'vm1:signals/main#5' }),
+				],
+				denials: [
+					{
+						id: 'd1',
+						ref: 'store-front/main#4',
+						at: 1,
+						toolName: 'Bash',
+						summary: 'git push',
+					},
+				],
+			}),
+		);
+
+		expect(data.working.map((row) => row.id)).toEqual(['store-front/main#3']);
 	});
 
 	it('the example → the first in the developer’s order that has repos and is in reach', () => {
@@ -109,11 +135,22 @@ describe('listHomeGroups', () => {
 	it('no workstream → nothing that names one', () =>
 		expect(titlesOf(toHomeData(overview({ workstreams: [], tasks: [] })))).toEqual([
 			'Start a session',
-			'What needs you',
-			'Your workstreams',
-			'Add another repo',
 			'Connect another machine',
 		]));
+
+	it('a localhost app on a phone, or on another machine → the workstreams, never a page that cannot open', () => {
+		const here = toHomeData(overview());
+		const remote = toHomeData(
+			overview({
+				workstreams: [{ ...WORKSTREAM, ref: `vm1:${WORKSTREAM.ref}`, machine: 'vm1' }],
+			}),
+		);
+
+		expect(titlesOf(here, { hostname: 'localhost', pathname: '/phone/k1' })).toContain(
+			'Your workstreams',
+		);
+		expect(titlesOf(remote)).toContain('Your workstreams');
+	});
 
 	it.each([
 		['an app up', overview()],
@@ -122,7 +159,7 @@ describe('listHomeGroups', () => {
 	])('%s → every row presses an action the card has', (_, from) => {
 		const data = toHomeData(from);
 		const offered = ids(homeActions(data));
-		const pressed = listHomeGroups(data).flatMap((group) =>
+		const pressed = listHomeGroups(data, HERE).flatMap((group) =>
 			group.ways.flatMap(({ press }) => (press.kind === 'run' ? [press.actionId] : [])),
 		);
 

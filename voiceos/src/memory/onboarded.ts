@@ -30,7 +30,7 @@ interface PersistFirstRunParams {
 	file: string;
 }
 
-// The first run is shown once per Mac: loaded at boot, written on every change after.
+// How far the first run is, kept per Mac: loaded at boot, written on every change after.
 export const persistFirstRun = ({ store, file }: PersistFirstRunParams): void => {
 	let written = loadFirstRun(file);
 

@@ -323,7 +323,7 @@ export const toNeedsList = (overview: Overview): NeedsPaneData => ({ rows: listN
 
 // A row opens the session that answers it (a failing server's: its workstream's, where Dev servers
 // has Fix), as the big card.
-export const openNeed = (row: NeedRow) => openRef(row.screen.ref);
+const openNeed = (row: NeedRow) => openRef(row.screen.ref);
 
 // Beside whatever is open: what needs you, from anywhere.
 export const needsAction = () =>

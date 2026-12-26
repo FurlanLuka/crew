@@ -490,7 +490,7 @@ until it restarts.
   150px chips in one row; drawn only once one exists: until then the card has the width and Sessions / All
   tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
   **Home** (`HomeCard.tsx`, `home.ts` pure) is where Chat starts, what the wordmark opens and where closing the last card
-  lands: what you can do, each row an action its pane has (so its words work by voice too), and in the same card what needs you, what
+  lands: what you can do, each row an action its pane has (so its words work by voice too) or words left in Crew's box, and in the same card what needs you, what
   finished and what works; it is never a rail entry. A session's
   Agents button counts its own running sub-agents (`session.subagents`) and opens `RunsCard`; nothing lists every session's. Every card is a
   tool (`tools/`: views, collections and mutations, `registry.ts` with the roots; names in

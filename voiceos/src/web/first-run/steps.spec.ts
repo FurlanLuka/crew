@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'bun:test';
-import type { ApiDevServer } from '../../api/schema.js';
-import type { CrewProjectStatus, CrewSetupStatus } from '../crew/types.js';
-import { describeGoOn, describeStep, isSendNext, type SetupFacts, setupStepOf } from './steps.js';
+import type { ApiDevServer, ApiWorkstream } from '../../api/schema.js';
+import type { CrewProject, CrewProjectStatus, CrewSetupStatus } from '../crew/types.js';
+import {
+	countServers,
+	describeGoOn,
+	describeStep,
+	findFirstProject,
+	isSendNext,
+	type SetupFacts,
+	setupStepOf,
+} from './steps.js';
 
 const status = (project: Partial<CrewProjectStatus> = {}, isRunning = false): CrewSetupStatus => ({
 	ref: 'store-front/main',
@@ -89,6 +97,8 @@ describe('setupStepOf', () => {
 describe('describeStep', () => {
 	it.each<[string, Partial<SetupFacts>, string]>([
 		['nothing said', {}, 'Send what is in the box to Crew'],
+		['not read yet', { hasAsked: null }, 'Crew finds it and sets it up'],
+		['made, its installs not read', { label: 'store-front' }, 'Crew is setting up store-front'],
 		['no Claude Code', { isClaudeMissing: true }, 'Install Claude Code first, as Crew says below'],
 		[
 			'Crew looks',
@@ -98,7 +108,7 @@ describe('describeStep', () => {
 		[
 			'Crew asks which',
 			{ isCrewAsking: true, hasAsked: true },
-			'Pick one for now. A project can hold several',
+			'Answer Crew below. One repo is enough, a project can hold several',
 		],
 		['Crew asked in words', { hasAsked: true }, 'Tell Crew which repo to start with'],
 		[
@@ -132,7 +142,7 @@ describe('describeStep', () => {
 		[
 			'none',
 			{ serverCount: 0 },
-			'None found, which is fine. To add one later, tell Crew how it starts',
+			'None found, which is fine. Continue, and to add one later tell Crew how it starts',
 		],
 		['one, stopped', {}, 'Found, not running. Ask Crew to start it, or go on'],
 		['starting', { servers: [server('starting')] }, 'It is starting'],
@@ -164,4 +174,36 @@ describe('describeGoOn', () => {
 		expect(describeGoOn({ ...INSTALLED, serverCount: 0 })).toBe('Continue without one');
 		expect(describeGoOn(INSTALLED)).toBe('Go on');
 	});
+});
+
+describe('findFirstProject', () => {
+	const at = (ref: string, given: Partial<ApiWorkstream> = {}) =>
+		({ ref, machine: null, isChat: false, isRepoless: false, ...given }) as ApiWorkstream;
+
+	it.each([
+		['none', [], undefined],
+		['on another machine', [at('vm1:signals/main', { machine: 'vm1' })], undefined],
+		[
+			'a plain session and a folder before it',
+			[
+				at('chat/notes', { isChat: true }),
+				at('infra/main', { isRepoless: true }),
+				at('admin/main'),
+			],
+			'admin/main',
+		],
+		['two → the first', [at('store-api/main'), at('admin/main')], 'store-api/main'],
+	])('%s', (_, workstreams, ref) => expect(findFirstProject(workstreams)?.ref).toBe(ref as string));
+});
+
+describe('countServers', () => {
+	const repo = (name: string, count?: number) =>
+		({ name, dev_servers: count === undefined ? undefined : Array(count).fill({}) }) as CrewProject;
+
+	it.each([
+		['repos not read', null, status(), null],
+		['installs not read', [repo('store-front', 1)], null, null],
+		['no server recorded', [repo('store-front')], status(), 0],
+		['another repo’s are not counted', [repo('store-front', 1), repo('admin', 2)], status(), 1],
+	])('%s', (_, repos, from, count) => expect(countServers(repos, from)).toBe(count));
 });

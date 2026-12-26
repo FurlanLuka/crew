@@ -22,6 +22,11 @@ export const SAY_GROUPS: SayGroup[] = [
 		head: 'Crew',
 		examples: [
 			{
+				says: 'go home',
+				does: 'What you can do, and what needs you',
+				action: anywhere('home'),
+			},
+			{
 				says: 'open Crew',
 				does: 'Shows the session that sets things up',
 				action: anywhere('crew'),

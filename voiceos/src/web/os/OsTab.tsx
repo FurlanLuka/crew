@@ -191,8 +191,8 @@ const OsShell = ({ initial }: OsShellProps) => {
 	}
 
 	const isSettingUp = firstRun.phase === 'underway';
-	// The first project is set up with Crew, whatever the address names.
-	const address = isSettingUp ? CREW_SCREEN : initial;
+	// The first project is set up with Crew, whatever the address names; left, it lands on Home.
+	const address = isSettingUp ? CREW_SCREEN : firstRun.hasPressed ? HOME_SCREEN : initial;
 
 	return (
 		<OverviewContext.Provider value={overview}>

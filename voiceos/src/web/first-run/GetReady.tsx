@@ -19,13 +19,9 @@ const ClaudeCode = () => {
 			<div className="os-item">
 				<div className="os-row" role="status">
 					<span className={`dot ${step.isReady ? 'good' : 'running'}`} />
-					<b className="os-grow">{step.isReady ? 'Installed and signed in' : step.title}</b>
+					<b className="os-grow">{step.title}</b>
 				</div>
-				<small className="c-dim">
-					{step.isReady
-						? 'Every session here is a Claude Code session on your own account.'
-						: step.lead}
-				</small>
+				<small className="c-dim">{step.lead}</small>
 			</div>
 			{status && !step.isReady && <ClaudeCommands status={status} />}
 		</section>

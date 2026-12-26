@@ -27,9 +27,23 @@ export const describeClaudeStep = (status: ApiClaudeStatus | null): ClaudeStep =
 		};
 	}
 
-	return {
-		title: 'Sign in to Claude Code',
-		lead: 'It is installed. Sign in once, and every session uses it.',
-		isReady: status.isSignedIn !== false,
-	};
+	if (status.isSignedIn === false) {
+		return {
+			title: 'Sign in to Claude Code',
+			lead: 'It is installed. Sign in once, and every session uses it.',
+			isReady: false,
+		};
+	}
+
+	return status.isSignedIn
+		? {
+				title: 'Installed and signed in',
+				lead: 'Every session here is a Claude Code session on your own account.',
+				isReady: true,
+			}
+		: {
+				title: 'Installed',
+				lead: 'It did not say whether you are signed in. Crew tells you if you are not.',
+				isReady: true,
+			};
 };

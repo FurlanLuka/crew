@@ -8,7 +8,7 @@ const isLoopback = (hostname: string): boolean => LOOPBACK.test(hostname);
 
 // The page's own address: over Tailscale or the proxy it is open on another computer, and a phone's
 // link has its own path.
-interface PageAddress {
+export interface PageAddress {
 	hostname: string;
 	pathname: string;
 }

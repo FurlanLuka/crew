@@ -11,11 +11,9 @@ import {
 	openQuiet,
 	registerHarness,
 	sideCard,
-	titleOf,
 	useEmptyServer,
 	useFreshServer,
 	waitForTitle,
-	waitUntil,
 } from './voice-os-harness.js';
 import { PAGE_PHONE_KEY } from './page-server.js';
 
@@ -155,8 +153,8 @@ describe('Home with nothing set up', () => {
 		await phone.getByRole('button', { name: /^Keep using it in/ }).click();
 		await phone.getByRole('button', { name: /Set up your first project/ }).click();
 		await waitForTitle(phone, 'Crew');
-		await waitUntil(() => h.server.store.state.firstRun === 'done');
-		expect(await titleOf(phone)).toContain('Crew');
+		expect(await crewBox(phone).inputValue()).toBe('Set up my first project: ');
+		expect(h.server.store.state.firstRun).toBe('done');
 		await context.close();
 	});
 });

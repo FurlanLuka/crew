@@ -1,5 +1,5 @@
-// Home: what can be done, with what needs you beside it. Its rows are actions, so what is pressed can be
-// said in the same words.
+// Home: what can be done, with what needs you beside it. Its rows are actions, said in
+// the same words, but for those that leave words in Crew's box.
 import { TOOL } from '../../../shared/os-tools.js';
 import {
 	describeNeeds,
