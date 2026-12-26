@@ -1420,6 +1420,14 @@ const talk = action({
 	params: { text: { type: 'text', verbatim: true, direct: true } },
 });
 
+const closeNow = action({
+	id: 'close_now:4',
+	label: 'Close task 4',
+	tool: 'close-now',
+	args: { n: 4 },
+	exact: { words: ['close task 4'], isOnly: true },
+});
+
 describe('OmnioRelay: words for the session on screen', () => {
 	/** "overview" is a request; everything else is for the session. */
 	const talking = async (jevHold?: Promise<void>, isTaken = true, overviewHold?: Promise<void>) => {
@@ -1450,7 +1458,9 @@ describe('OmnioRelay: words for the session on screen', () => {
 		);
 		const { session, omnio, relay } = made;
 		const browser = fakeBrowser(session, {
-			session: () => view({ title: 'store-front', actions: [talk], observed: ['It said: done'] }),
+			session: () =>
+				view({ title: 'store-front', actions: [talk, closeNow], observed: ['It said: done'] }),
+			'close-now': () => mutation({ status: 'done', speech: 'Closed task #4.' }),
 			'send-words': () =>
 				mutation(
 					isTaken
@@ -1466,10 +1476,10 @@ describe('OmnioRelay: words for the session on screen', () => {
 
 		await session.perform({
 			type: 'hello',
-			manifest: manifestOf({ session: 'view', 'send-words': 'mutation', overview: 'view' }, [
-				action({ id: 'session', label: 'Open store-front', tool: 'session' }),
-				overview,
-			]),
+			manifest: manifestOf(
+				{ session: 'view', 'send-words': 'mutation', 'close-now': 'mutation', overview: 'view' },
+				[action({ id: 'session', label: 'Open store-front', tool: 'session' }), overview],
+			),
 		});
 		await relay.start();
 
@@ -1495,6 +1505,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 			},
 			sent: () => browser.calls.filter((c) => c.tool === 'send-words').map((c) => c.args.text),
 			opened: () => browser.calls.filter((c) => c.tool === 'overview').length,
+			closed: () => browser.calls.filter((c) => c.tool === 'close-now').length,
 			unsent: () => browser.sent.filter((m) => m.type === 'unsent'),
 			audio: () => browser.sent.filter((m) => m.type === 'voice_audio').length,
 			events: () => omnio.sent.filter((m) => m.type === 'event').map((m) => String(m.content)),
@@ -1539,6 +1550,22 @@ describe('OmnioRelay: words for the session on screen', () => {
 			expect(sent()).toEqual(['Fix the cart totals.']);
 		},
 	);
+
+	it('exact words, heard early and called for as well → done once, on the final words, and never sent', async () => {
+		const { omnio, hear, settle, said, sent, closed } = await talking();
+		hear('Close task 4.');
+		await settle();
+		omnio.toolCall('c1', 'close task 4');
+		await tick();
+		expect(closed()).toBe(0);
+
+		await said('Close task 4.');
+		omnio.toolCall('c2', 'close task 4');
+		await tick(5);
+
+		expect(closed()).toBe(1);
+		expect(sent()).toEqual([]);
+	});
 
 	it('settled words → kept until they are final, then sent once', async () => {
 		const { hear, settle, said, sent, asked } = await talking();

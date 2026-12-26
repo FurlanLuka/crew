@@ -225,6 +225,8 @@ export interface ActionOptions {
 	hint?: string;
 	/** What asks for it, in so many words: a request that says none of these never runs it */
 	said?: string[];
+	/** Said alone, any of these runs it at once, with no model asked; `isOnly`: nothing else picks it by voice */
+	exact?: { words: string[]; isOnly?: boolean };
 	/** Set when one tool does different things: a request between two of them is asked about, not guessed */
 	group?: string;
 	/** The pane is a question as it opens: a bare yes or no right after runs this */
@@ -260,6 +262,8 @@ export const action = (
 		...(options.destructive ? { destructive: true } : {}),
 		...(options.suggest === undefined ? {} : { suggest: options.suggest }),
 		...(options.said ? { said: options.said } : {}),
+		...(options.exact ? { exact: options.exact } : {}),
+		...(options.group ? { group: options.group } : {}),
 		...(options.reply ? { reply: options.reply } : {}),
 	};
 };
@@ -285,6 +289,7 @@ export const param = {
 	 * default to `input`, `send` and `cancel`.
 	 * `direct`: verbatim text that speech goes to when it is no other request, sent as the sentence ends.
 	 * `question`: asked when a request leaves it out; the next words are its value
+	 * `names`: a short name for the words of that other param, written by a model once they are there
 	 */
 	text: (
 		description?: string,
@@ -293,11 +298,13 @@ export const param = {
 			dictate,
 			direct,
 			question,
+			names,
 		}: {
 			verbatim?: boolean;
 			dictate?: boolean | DictateWords;
 			direct?: boolean;
 			question?: string;
+			names?: string;
 		} = {},
 	): ActionParam => ({
 		type: 'text',
@@ -306,6 +313,7 @@ export const param = {
 		...(dictate ? { dictate } : {}),
 		...(direct ? { direct } : {}),
 		...(question ? { question } : {}),
+		...(names ? { names } : {}),
 	}),
 	number: (
 		description?: string,

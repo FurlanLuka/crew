@@ -157,7 +157,7 @@ const resolveParams = ({ candidate, entity, enums, confMin, merged }: ResolvePar
 	const params = Object.entries(action.params);
 	// Verbatim text is copied, not read: on its own it sends nothing to Haiku, so enums beside it stay Jev's
 	const needsText = params.some(
-		([, p]) => (p.type === 'text' && !isVerbatim(p)) || p.type === 'number',
+		([, p]) => (p.type === 'text' && !isVerbatim(p) && !p.names) || p.type === 'number',
 	);
 	const fill: Record<string, ActionParam> = {};
 	const copy = unboundVerbatimOf(action);
@@ -180,6 +180,11 @@ const resolveParams = ({ candidate, entity, enums, confMin, merged }: ResolvePar
 
 		// Copied when unset; one already set is left exactly as it is
 		if (isVerbatim(param)) {
+			continue;
+		}
+
+		// Written from the param it names, once that one is settled
+		if (param.type === 'text' && param.names) {
 			continue;
 		}
 
