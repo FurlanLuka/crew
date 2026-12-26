@@ -158,3 +158,27 @@ describe('the box', () => {
 		await context.close();
 	});
 });
+
+describe('the box', () => {
+	useFreshServer();
+
+	it.each([1280, 390])('at %s px → its hint is level with the buttons beside it', async (width) => {
+		const { context, page } = await open(`/chat/session/${SIGNALS}`, { width, height: 844 });
+
+		await waitForTitle(page, 'signals');
+		const middleOf = (selector: string) =>
+			bigCard(page)
+				.locator(selector)
+				.first()
+				.evaluate((el) => {
+					const box = el.getBoundingClientRect();
+
+					return box.top + box.height / 2;
+				});
+		const text = await middleOf('.os-box textarea');
+		const button = await middleOf('.os-composer .os-voice');
+
+		expect(Math.abs(text - button)).toBeLessThanOrEqual(1);
+		await context.close();
+	});
+});

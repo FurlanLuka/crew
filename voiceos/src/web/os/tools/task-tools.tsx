@@ -1,12 +1,13 @@
 // Tasks by voice: one added to a workstream named, and tasks closed by number, title, status or age.
 // crew has no hard delete, so "delete" is a close: the copy goes to the trash, an unmerged branch is
-// kept. A close by filter opens the Close tasks card first: it asks with the count and the numbers,
-// and only its yes closes them, each through the task close path one after another.
+// kept. "Close task 4" and nothing else closes that one at once, unless it is running. A close by filter
+// opens the Close tasks card first: it asks with the count and the numbers, and only its yes closes them,
+// each through the task close path one after another.
 import { action, type MaybeAction, param, root } from '../workspace/define-tool.js';
 import type { ActionSpec, MutationResult } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
 import type { ApiTask } from '../../../api/schema.js';
-import { describeRefusal, taskCreateRequest, taskRequest } from '../adapt.js';
+import { describeRefusal, taskRequest } from '../adapt.js';
 import { CloseTasksCard } from '../CloseTasksCard.js';
 import { countOf } from '../../count.js';
 import {
@@ -16,14 +17,22 @@ import {
 	findWorkstream,
 	matchTasks,
 	numberSaid,
+	spokenNumber,
 	parseOlderThan,
-	toTaskTitle,
 	STATUS_FILTERS,
 	type StatusFilter,
 	type TaskFilter,
 } from '../task-filters.js';
 import { defineMutation, defineTool } from './kit.js';
-import { createTask, describeAdded, outcomeOf, run } from './mutations.js';
+import {
+	createTask,
+	describeAdded,
+	NEW_TASK_FIELDS,
+	outcomeOf,
+	run,
+	taskVerb,
+	toNewTask,
+} from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 
 // What the close takes when said; the workstream on screen is fixed by the action that offers it.
@@ -302,10 +311,44 @@ export const closeTasksAction = (workstream: string | null): MaybeAction =>
 		},
 	);
 
+type ClosableTask = Pick<ApiTask, 'ref' | 'workstream' | 'n' | 'title' | 'isRunning'>;
+
+const closeWords = (n: number): string[] =>
+	['close', 'delete'].flatMap((verb) =>
+		[`${n}`, spokenNumber(n)].flatMap((said) => [
+			`${verb} task ${said}`,
+			`${verb} task number ${said}`,
+		]),
+	);
+
+// "Close task 4", said alone, closes it: the number is the yes. Anything longer, and one that is still
+// running, goes to the card, which asks. onScreen: closed on its own card, its main session takes its
+// place.
+export const closeNowActions = (tasks: ClosableTask[], onScreen?: string): MaybeAction[] =>
+	tasks.map(
+		(task) =>
+			!task.isRunning &&
+			action(
+				`close_now:${task.ref}`,
+				`Close task #${task.n}`,
+				taskVerb.with({
+					ref: task.ref,
+					title: `task #${task.n} ${task.title}`,
+					verb: 'close',
+					...(task.ref === onScreen ? { parent: task.workstream } : {}),
+				}),
+				{ destructive: true, suggest: false, exact: { words: closeWords(task.n), isOnly: true } },
+			),
+	);
+
+// Where every workstream's tasks are listed, a number two of them share names neither.
+export const withOwnNumber = <T extends { n: number }>(tasks: T[]): T[] =>
+	tasks.filter((task) => tasks.filter((each) => each.n === task.n).length === 1);
+
 // A task added to a workstream named in the words, from anywhere.
 export const createTaskNamed = defineMutation({
 	name: 'create-task-named',
-	fields: z.object({ named: z.string().min(1), title: z.string().min(1).max(200) }),
+	fields: z.object({ named: z.string().min(1), ...NEW_TASK_FIELDS }),
 	run: async ({ fields, api }) => {
 		const found = findWorkstream(
 			(await api.load({ kind: 'workstreams' })).workstreams,
@@ -322,11 +365,9 @@ export const createTaskNamed = defineMutation({
 			};
 		}
 
-		const title = toTaskTitle(fields.title);
-
 		return outcomeOf(
-			await run(api, taskCreateRequest({ workstream: found.workstream.ref, title })),
-			describeAdded(found.workstream.label, title),
+			await run(api, toNewTask(found.workstream.ref, fields)),
+			describeAdded(found.workstream.label, fields.title),
 		);
 	},
 });
@@ -345,15 +386,19 @@ const NEW_TASK_SAID = [
 	'open a task',
 ];
 
-const TITLE_PARAM = param.text('What the task should do', {
-	verbatim: true,
-	question: 'What should the task be called?',
-});
+// The words as they were said, and a short name written from them.
+const NEW_TASK_PARAMS = {
+	words: param.text('What the task should do', {
+		verbatim: true,
+		question: 'What should the task do?',
+	}),
+	title: param.text('Its short name', { names: 'words' }),
+};
 
-// Said, it asks for the name when none is given, then for a yes. The card's own form adds it directly.
+// Said, it asks what it is about when nothing says, then for a yes. The card's own form adds it directly.
 export const newTaskAction = (workstream: string, label: string): MaybeAction =>
 	action('new_task', 'Add a task', createTask.with({ workstream, label }), {
-		params: { title: TITLE_PARAM },
+		params: NEW_TASK_PARAMS,
 		said: NEW_TASK_SAID,
 		confirm: `Add a task to ${label}: {title}?`,
 		suggest: false,
@@ -367,7 +412,7 @@ export const newTaskRoot = (id: string): ActionSpec =>
 			named: param.text('The workstream named, e.g. "store-front"; empty when none is', {
 				question: 'In which workstream?',
 			}),
-			title: TITLE_PARAM,
+			...NEW_TASK_PARAMS,
 		},
 		said: NEW_TASK_SAID,
 		confirm: 'Add a task to {named}: {title}?',

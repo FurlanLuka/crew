@@ -53,14 +53,16 @@ interface AskedForParams {
 	offered: string[];
 }
 
-/** The candidates these words may mean: an action that must be asked for by name is not among the rest. */
+/**
+ * The candidates these words may mean: an action that must be asked for by name, or
+ * in its exact words, is not among the rest.
+ */
 export const askedFor = ({ candidates, text, isReworded, offered }: AskedForParams): Candidate[] =>
 	candidates.filter(
 		(c) =>
 			c.kind !== 'action' ||
-			!c.action.said ||
-			offered.includes(c.key) ||
-			(!isReworded && isAskedFor(c.action, text)),
+			(!c.action.exact?.isOnly &&
+				(!c.action.said || offered.includes(c.key) || (!isReworded && isAskedFor(c.action, text)))),
 	);
 
 // Around the text, never the text: "a new task please", "a new task called …", "a new task to …"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { ApiAsk } from '../../../api/schema.js';
-import { permission, session } from '../spec-fixtures.js';
+import { permission, session, task } from '../spec-fixtures.js';
 import { answerAsk, markShown } from './mutations.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import {
@@ -11,6 +11,7 @@ import {
 	toSessionPaneData,
 	viewOf,
 } from './session-tools.js';
+import { taskDetailsActions } from './task-views.js';
 import { byId, click, fakeApi, ids, main, OVERVIEW_READS, overview } from './tool-fixtures.js';
 
 describe('the session view', () => {
@@ -89,13 +90,16 @@ describe('the session view', () => {
 
 		expect(ids(actions)).toEqual([
 			'servers',
+			// Never api's: it is down and has no address
+			'open_page:web',
 			'tasks',
 			'new_task',
 			'close_tasks',
+			'close_now:store-front/main#1',
+			'close_now:store-front/main#2',
 			'closed_tasks',
 			'tools',
 			'needs',
-			'agents',
 			'details',
 			'rename',
 			'deactivate',
@@ -126,6 +130,19 @@ describe('the session view', () => {
 		});
 		expect(byId(actions, 'servers').label).toBe('Show the dev servers');
 		expect(byId(actions, 'tasks').label).toBe('Show the tasks');
+	});
+
+	it('no server with a page up → asking for the page opens the dev servers, never a message', () => {
+		const data = toSessionPaneData(main, overview());
+		const servers = data.workstream!.servers.map((server) => ({ ...server, url: null }));
+		const actions = sessionActions({ ...data, workstream: { ...data.workstream!, servers } });
+
+		expect(ids(actions).filter((id) => id.startsWith('open_page'))).toEqual([]);
+		expect(byId(actions, 'no_page')).toMatchObject({
+			tool: TOOL.devServers,
+			placement: 'beside',
+			args: { workstream: 'store-front/main' },
+		});
 	});
 
 	it('every label is what people say, with no session name in it; a card names its ways in its hint', () => {
@@ -270,7 +287,7 @@ describe('the session view', () => {
 
 		expect(data.session).toBe(main);
 		expect(data.workstream?.ref).toBe('store-front/main');
-		expect(data.openTasks).toBe(2);
+		expect(data.openTasks.map((each) => each.n)).toEqual([1, 2]);
 	});
 
 	it('a ref → the view it opens in', () => {
@@ -388,4 +405,23 @@ describe('the session pane’s actions, run', () => {
 		expect(stale.acts).toEqual([]);
 		expect(fresh.acts[0]?.body).toEqual({ kind: 'question', answers: { 'Ship today?': 'yes' } });
 	});
+});
+
+describe("a task's session beside its details", () => {
+	it.each([
+		['start', 'start_task', { status: 'not_started' }],
+		['hand', 'hand_task', { status: 'done' }],
+	] as const)(
+		'%s, offered by both → one thing to the voice, never a "did you mean"',
+		(own, there, over) => {
+			const row = task(3, over);
+			const onSession = sessionActions(
+				toSessionPaneData({ ...main, ref: row.ref, kind: 'task' }, overview({ tasks: [row] })),
+			);
+			const group = byId(onSession, there).group;
+
+			expect(group).toBeDefined();
+			expect(byId(taskDetailsActions({ task: row }), own).group).toBe(group);
+		},
+	);
 });

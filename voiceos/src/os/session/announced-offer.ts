@@ -5,6 +5,19 @@ import type { CancelTimer, Clock } from '../clock.js';
 export const ANNOUNCED_OPEN_MS = 60_000;
 /** The chip and the toast button that open an announcement's target */
 export const ANNOUNCED_OPEN_LABEL = 'Open it, show me that';
+/** Said alone, these mean the latest news and nothing else; "open it" may answer the session on screen */
+const GO_THERE = [
+	'go there',
+	"let's go there",
+	'take me there',
+	'bring me there',
+	'open directly',
+	'open it directly',
+	'open that directly',
+	'go to that session',
+	'open that session',
+	'switch to that session',
+];
 
 export interface Announced {
 	/** The producer's id: the toast's Open button names it, so it never opens a newer one's target */
@@ -46,6 +59,7 @@ export const announcedActionOf = ({
 			placement: 'new',
 			args: open.args,
 			params: {},
+			exact: { words: GO_THERE },
 		},
 		until: now + ANNOUNCED_OPEN_MS,
 	};

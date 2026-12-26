@@ -1,6 +1,7 @@
 // Which tasks a spoken close means, pure: a status, an age, a number or words of a title, in one
 // workstream or every one; the question asked before any of them closes; and the workstream a name
 // said means. crew has no hard delete: closing is the only way a task goes.
+import { withoutFullStop } from '../../shared/full-stop.js';
 import type { ApiTask, ApiWorkstream } from '../../api/schema.js';
 import { countOf } from '../count.js';
 
@@ -156,6 +157,17 @@ const normal = (text: string): string =>
 // Words that say "a task" and nothing about which.
 const FILLER = new Set(['the', 'task', 'tasks', 'number', 'one', 'a', 'an']);
 
+const ONES = [
+	...['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
+	...['eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen'],
+	...['eighteen', 'nineteen'],
+];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+// "four", "twenty one", as a transcript may write it; digits from a hundred on.
+export const spokenNumber = (n: number): string =>
+	n < 1 || n > 99 ? `${n}` : (ONES[n] ?? `${TENS[Math.floor(n / 10)]} ${ONES[n % 10]}`.trim());
+
 // The number a task is named by: "4", "#4", "task number 4"; null when it is named by words.
 export const numberSaid = (said: string | undefined): number | null => {
 	const digits = /^(?:the\s+)?(?:task\s*)?(?:number\s*)?#?\s*(\d+)$/i.exec(said?.trim() ?? '')?.[1];
@@ -232,11 +244,7 @@ export const describeFilter = (filter: TaskFilter, olderThanSaid?: string): stri
 };
 
 // A title as said: a transcript ends its sentence with a full stop a task's title never has.
-export const toTaskTitle = (said: string): string =>
-	said
-		.trim()
-		.replace(/(?<!\.)\.$/, '')
-		.trim();
+export const toTaskTitle = (said: string): string => withoutFullStop(said.trim()).trim();
 
 export type WorkstreamMatch =
 	| { kind: 'one'; workstream: ApiWorkstream }

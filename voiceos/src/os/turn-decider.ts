@@ -23,6 +23,7 @@ import {
 	resetPageOnChange,
 	shortLabel,
 } from './rules/decide.js';
+import { exactlySaid } from './rules/exact.js';
 import {
 	type DirectTarget,
 	directPaneOf,
@@ -35,9 +36,11 @@ import {
 	plainOf,
 } from './rules/direct.js';
 import { activeFirst } from './rules/workspace-rules.js';
+import { shortNameOf } from './short-name.js';
 import { wordsOf } from './session/dictation.js';
 import {
 	askToSettle,
+	AWAITS_WORDS,
 	CAPTURED,
 	done,
 	type Outcome,
@@ -160,6 +163,8 @@ export interface DecideRequest {
 	basis: Basis;
 	/** A model's request made of typed words: none heard are coming that say it better */
 	isTyped?: boolean;
+	/** A model's request whose own words are still being heard */
+	isAhead?: boolean;
 }
 
 export interface ChosenRun {
@@ -312,7 +317,7 @@ export class TurnDecider {
 		return isBareNo(text) ? this.cardReplyOf('no') : null;
 	}
 
-	/** The words after "What should the task be called?": they are the name. Null when nothing was asked. */
+	/** The words after "What should the task do?": they are the value it asked for. Null when nothing was asked. */
 	private async answerWanted(request: DecideRequest): Promise<Decided | null> {
 		const { session, haiku } = this.options;
 		const { text, source, turnId, basis, isTyped, isLatest } = request;
@@ -374,6 +379,7 @@ export class TurnDecider {
 			action: candidate.action,
 			turnId,
 		});
+		const args = await this.withNames(candidate.action, { ...wanted.args, ...pieces }, turnId);
 
 		if (!isLatest()) {
 			return outcomeOnly(SUPERSEDED);
@@ -383,7 +389,31 @@ export class TurnDecider {
 			this.wanted = null;
 		}
 
-		return this.runOrAsk(candidate, { ...wanted.args, ...pieces }, { call: '', confidence: 1 });
+		return this.runOrAsk(candidate, args, { call: '', confidence: 1 });
+	}
+
+	/** The params that name another one's words, written once every other value is there. */
+	private async withNames(action: ActionSpec, args: Args, turnId: string): Promise<Args> {
+		if (unansweredOf(action, args)) {
+			return args;
+		}
+
+		const named = { ...args };
+
+		for (const [field, param] of Object.entries(action.params)) {
+			const words = param.type === 'text' && param.names ? args[param.names] : null;
+
+			if (typeof words === 'string' && args[field] === undefined) {
+				named[field] = await shortNameOf({
+					haiku: this.options.haiku,
+					words,
+					label: action.label,
+					turnId,
+				});
+			}
+		}
+
+		return named;
 	}
 
 	private canSpeakToSession(): boolean {
@@ -432,10 +462,10 @@ export class TurnDecider {
 		// Whom the words were said to: a screen that changes while Jev reads them does not redirect them
 		const target = forced ? null : directTargetOf(plain, session.state);
 		// The person's own words may still be coming, and it is theirs to answer
-		const isAhead = target !== null && source === 'model_request';
+		const isTheirs = target !== null && source === 'model_request';
 
 		// An early turn only reads what stands: the final words' turn is the one that answers it
-		if (!isEarly && !isAhead) {
+		if (!isEarly && !isTheirs) {
 			this.asked = null;
 		}
 
@@ -476,6 +506,12 @@ export class TurnDecider {
 				confidence: 1,
 				message: { target: toHere.otherwise, text: toHere.text },
 			};
+		}
+
+		const exact = forced ? null : this.takeExact(plain, request);
+
+		if (exact) {
+			return exact;
 		}
 
 		const candidates = askedFor({
@@ -528,7 +564,7 @@ export class TurnDecider {
 			return spokenTo;
 		}
 
-		if (isAhead && this.asked === lastAsk) {
+		if (isTheirs && this.asked === lastAsk) {
 			this.asked = null;
 		}
 
@@ -570,6 +606,43 @@ export class TurnDecider {
 		};
 
 		return decision.status === 'ask' ? this.ask(decision, turn) : this.choose(decision, turn);
+	}
+
+	/** An action's exact words: it runs at once, on the person's own final words only. Null when Jev decides. */
+	private takeExact(
+		candidates: Candidate[],
+		{ text, source, turnId, basis, isTyped, isAhead }: DecideRequest,
+	): Decided | null {
+		const { session } = this.options;
+		// A card already open is not gone to: the words are for it
+		const exact = exactlySaid(
+			candidates.filter((c) => c.kind === 'action' && !session.isShowing(c.action)),
+			text,
+		);
+
+		if (!exact) {
+			return null;
+		}
+
+		// The final words are on their way, and run it: nothing else may act on these first
+		if (basis === 'early' || (source === 'model_request' && !isTyped && isAhead)) {
+			return outcomeOnly(AWAITS_WORDS);
+		}
+
+		if (!isOwnWords(source)) {
+			return null;
+		}
+
+		log.info('said exactly', { turnId, key: exact.key });
+		this.heldWords = null;
+
+		return {
+			kind: 'run',
+			candidate: exact,
+			args: exact.action.args,
+			call: exact.key,
+			confidence: 1,
+		};
 	}
 
 	/**
@@ -813,7 +886,13 @@ export class TurnDecider {
 			);
 		}
 
-		const args = await this.fill(decision, candidate.action, { ...decision.args, ...copied }, turn);
+		const filled = await this.fill(
+			decision,
+			candidate.action,
+			{ ...decision.args, ...copied },
+			turn,
+		);
+		const args = await this.withNames(candidate.action, filled, turn.turnId);
 
 		if (!turn.isLatest()) {
 			return outcomeOnly(SUPERSEDED);

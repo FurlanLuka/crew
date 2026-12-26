@@ -8,6 +8,7 @@ import {
 	numberSaid,
 	parseOlderThan,
 	type TaskFilter,
+	spokenNumber,
 	toTaskTitle,
 } from './task-filters.js';
 import { task } from './spec-fixtures.js';
@@ -184,4 +185,15 @@ describe('numberSaid', () => {
 	it.each(['checkout retry', 'retry 4 times', '', undefined])('%p names no number', (said) =>
 		expect(numberSaid(said)).toBeNull(),
 	);
+});
+
+describe('spokenNumber', () => {
+	it.each([
+		[4, 'four'],
+		[13, 'thirteen'],
+		[20, 'twenty'],
+		[21, 'twenty one'],
+		[99, 'ninety nine'],
+		[100, '100'],
+	])('%s → %s', (n, words) => expect(spokenNumber(n)).toBe(words));
 });
