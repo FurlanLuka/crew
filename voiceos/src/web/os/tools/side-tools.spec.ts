@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
 	devServers,
 	describeServers,
+	openPageActions,
 	runsView,
 	serversActions,
 	toolsActions,
@@ -18,13 +19,45 @@ describe('the dev servers view', () => {
 		expect(describeServers(data).speech).toBe('api is failing.');
 		const actions = serversActions(data, 'store-front/main');
 
-		expect(ids(actions)).toEqual(['restart', 'stop', 'logs:web', 'logs:api', 'fix:api']);
+		expect(ids(actions)).toEqual([
+			'restart',
+			'stop',
+			'logs:web',
+			'logs:api',
+			'fix:api',
+			'open_page:web',
+		]);
 		expect(byId(actions, 'stop').confirm).toBe("Stop store-front's dev servers?");
 		expect(
 			ids(
 				serversActions({ ...data, servers: { ...data.servers, servers: [] } }, 'store-front/main'),
 			),
 		).toEqual(['start']);
+	});
+
+	it('two servers with a page → each its own group, so a doubt between them is asked about', () => {
+		const [web] = WORKSTREAM.servers;
+		const actions = openPageActions('store-front/main', [web!, { ...web!, name: 'admin' }]);
+
+		expect(actions.map((each) => (each ? each.group : null))).toEqual([
+			'open_page:web',
+			'open_page:admin',
+		]);
+		expect(byId(actions, 'open_page:web').args).toEqual({
+			workstream: 'store-front/main',
+			name: 'web',
+			url: 'http://localhost:4200',
+		});
+	});
+
+	it('servers still starting → said so, and no page to open yet', () => {
+		const [web] = WORKSTREAM.servers;
+		const starting = [{ ...web!, state: 'starting' as const }];
+
+		expect(
+			describeServers({ ...data, servers: { ...data.servers, servers: starting } }).speech,
+		).toBe('web is still starting.');
+		expect(ids(openPageActions('store-front/main', starting))).toEqual([]);
 	});
 
 	it('the loader → the servers and the workstream by its label', async () => {

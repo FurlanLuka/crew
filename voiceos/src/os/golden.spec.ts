@@ -56,7 +56,12 @@ const RULES: GoldenRules = {
 	undoVerdictOf: (i) => undoVerdictOf(i.out),
 	droppedPrefixOf: (i) => droppedPrefixOf(i.dropped ?? null),
 	midSentence: (i) => midSentence(i.label),
-	announcedActionOf: (i) => announcedActionOf(i),
+	// Its exact words ("go there") are crew's own
+	announcedActionOf: (i) => {
+		const announced = announcedActionOf(i);
+
+		return announced && { ...announced, action: { ...announced.action, exact: undefined } };
+	},
 	withPrefix: (i) => withPrefix(i.prefix, i.outcome),
 	codeOf: (i) => codeOf(i.outcome),
 	takeToken: (i: GoldenInput) => takeToken(i.bucket, i.rule, i.nowMs),

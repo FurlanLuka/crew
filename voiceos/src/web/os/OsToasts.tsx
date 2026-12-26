@@ -51,6 +51,11 @@ export const OsToasts = ({ toasts }: { toasts: Toast[] }) => {
 				<div key={each.id} className="os-toast">
 					<span className={`dot ${each.tone}`} />
 					<span>{each.text}</span>
+					{each.link && (
+						<a className="btn sm" href={each.link.url} target="_blank" rel="noopener noreferrer">
+							{each.link.label}
+						</a>
+					)}
 				</div>
 			))}
 		</div>

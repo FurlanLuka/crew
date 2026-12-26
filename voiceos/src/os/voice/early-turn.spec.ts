@@ -7,6 +7,7 @@ import {
 	earlyBlockerOf,
 	endsLikeASentence,
 	isSameRequest,
+	isStartOfRequest,
 	verdictOf,
 } from './early-turn.js';
 
@@ -72,6 +73,20 @@ describe('endsLikeASentence', () => {
 		['', false],
 		['Show me the admins,', false],
 	])('"%s" → %p', (text, ends) => expect(endsLikeASentence(text)).toBe(ends));
+});
+
+describe('isStartOfRequest', () => {
+	it.each([
+		['Close task', true],
+		['Okay, close task 4', true],
+		['Close task 4 please', true],
+		['Close task 45', false],
+		['and then', false],
+		['Okay', false],
+		['', false],
+	])('"%s" of "close task 4" → %p', (heard, starts) =>
+		expect(isStartOfRequest(heard, 'close task 4')).toBe(starts),
+	);
 });
 
 describe('isSameRequest', () => {

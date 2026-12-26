@@ -445,8 +445,8 @@
 .os-box {
 	flex: 1;
 	min-width: 0;
-	/* The board's box is an inline textarea on a 1.5 line, which leaves room under the words. */
-	padding: 6px 4px 11px;
+	/* One line and this is the buttons' height, so the words sit level with them. */
+	padding: 6px 4px;
 }
 .os-box textarea {
 	display: block;

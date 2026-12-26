@@ -4,12 +4,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Tone } from './look.js';
 
 const TOAST_MS = 4_000;
+// One with a link waits to be tapped.
+const LINK_TOAST_MS = 30_000;
 const MAX_SHOWN = 4;
+
+interface ToastLink {
+	label: string;
+	url: string;
+}
 
 export interface Toast {
 	id: number;
 	text: string;
 	tone: Tone;
+	link?: ToastLink | undefined;
 }
 
 export const useToasts = () => {
@@ -17,15 +25,18 @@ export const useToasts = () => {
 	const toastId = useRef(0);
 	const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
-	const toast = useCallback((text: string, tone: Tone = 'off') => {
+	const toast = useCallback((text: string, tone: Tone = 'off', link?: ToastLink) => {
 		toastId.current += 1;
 		const id = toastId.current;
 
-		setToasts((current) => [...current.slice(-(MAX_SHOWN - 1)), { id, text, tone }]);
-		const timer = setTimeout(() => {
-			timers.current.delete(timer);
-			setToasts((current) => current.filter((each) => each.id !== id));
-		}, TOAST_MS);
+		setToasts((current) => [...current.slice(-(MAX_SHOWN - 1)), { id, text, tone, link }]);
+		const timer = setTimeout(
+			() => {
+				timers.current.delete(timer);
+				setToasts((current) => current.filter((each) => each.id !== id));
+			},
+			link ? LINK_TOAST_MS : TOAST_MS,
+		);
 
 		timers.current.add(timer);
 	}, []);

@@ -300,6 +300,20 @@ describe('phone', () => {
 		await context.close();
 	});
 
+	it("a session's Agents button is reached by scrolling its head, and opens its list", async () => {
+		const { context, page } = await open(`/chat/session/${FRONT}`, { width: 390, height: 844 });
+		const agents = page.getByRole('button', { name: 'Agents' });
+
+		await agents.click();
+		const button = await agents.boundingBox();
+		const list = page.getByText('Nothing ran beside it yet.');
+
+		await list.waitFor({ timeout: 5000 });
+		expect(button && button.x >= 0 && button.x + button.width <= 390).toBe(true);
+		expect((await list.boundingBox())?.width).toBeLessThanOrEqual(390);
+		await context.close();
+	});
+
 	it('the phone’s back goes back to the first screen and puts its address back', async () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`, { width: 390, height: 844 });
 

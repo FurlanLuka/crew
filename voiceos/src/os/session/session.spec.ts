@@ -429,6 +429,20 @@ describe('WorkspaceSession: undo', () => {
 		expect(after.slice(1).sort()).toEqual(['user-profile', 'users-table']);
 	});
 
+	it('a page opened in a new tab since → nothing of its own to undo: the step before is undone', async () => {
+		const log: string[] = [];
+		const { session, kofi } = await withKofi({
+			...baseTools(log),
+			'reset-password': () =>
+				mutation({ status: 'done', isStepless: true, speech: 'Opened web in a new tab.' }),
+		});
+		await run(session, disableNow, kofi);
+		await run(session, reset, kofi);
+
+		expect(await undo(session)).toEqual({ status: 'done', speech: 'Undone.' });
+		expect(log.at(-1)).toBe('update-user {"id":"u_3","status":"active","version":2}');
+	});
+
 	it('the undo mutation is refused → UNDO_FAILED, layout kept, and the step is no longer offered: no endless retry', async () => {
 		let calls = 0;
 		const tools = {

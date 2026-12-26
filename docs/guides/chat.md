@@ -180,11 +180,10 @@ box, with the words that answer it. The box has the model, the mode, the context
 for files and send. The session's own buttons, **Stop** among them, are at the top.
 
 Beside the big card there is one side card at a time: **Dev servers** (each server's log and link,
-Start, Restart, Stop, and Fix for one that died), the workstream's **Tasks**, **Tools**, **Needs
-you**, and what ran beside the session (sub-agents, other sessions asking it). Esc closes it. The top
-bar counts what needs you; click it for the list. **Agents** beside it counts the sub-agents running now
-in every session: click it for the list, and one for its steps. On a wide screen it also shows your Claude
-usage, for the week and the last five hours; Settings shows it at every size.
+Start, Restart, Stop, and Fix for one that died), the workstream's **Tasks**, **Tools**, **Agents** (what
+ran beside this session: its sub-agents, with a count of those running, and other sessions asking it) and
+**Needs you**. Esc closes it. The top bar counts what needs you; click it for the list. On a wide screen it
+also shows your Claude usage, for the week and the last five hours; Settings shows it at every size.
 
 When crew could not do something on one of your machines, a line under the top bar says so until you
 press ✕.
@@ -353,8 +352,8 @@ Questions you mark with "by the way" don't queue: they are answered aside (see
   the sub-agent's transcript: its calls, results and text as they happen, and its last words as its report
   once it ends. The last ten sub-agents of each session are kept until crew's server restarts or the
   conversation is cleared.
-- The sub-agents running right now, in every session, are counted by **Agents** in the top bar. Click it for
-  the list, and one for its steps.
+- **Agents** at the top of a session counts its sub-agents running right now. Click it for the list, the
+  running ones first, and one for its steps. Each session shows only its own.
 
 ## Attaching files
 
@@ -457,7 +456,9 @@ opens the task and has **Close**, which asks first.
 
 - **New task** takes a name, what it is about, and whether it starts with the main session's context
   (summarised). Adding one does not start it: open it and
-  press **Start**, or write to it. By voice you give only the name. With the main session's context, its
+  press **Start**, or write to it. By voice you say what it should do:
+  your words become what it is about, and Claude Haiku writes a short name from them, which Chat reads back
+  before it adds the task. With the main session's context, its
   first run starts from a copy of that conversation, compacted to what the task needs; the main session
   itself is never changed.
 - **Details**, on a task's own screen, shows where it stands, its facts and runs, a limit it hit, what it
@@ -519,6 +520,12 @@ The log opens in the same place, with a tab for each server. It follows new line
 every two seconds, marks error lines in red, and stays where you are when you scroll up. **Pause**
 stops following, **Copy** takes the lines, and **Restart dev servers** restarts the workstream's
 servers. Esc closes it.
+
+Say "open the page" or "open web" and that server's page opens in a new tab. With none up, the dev
+servers open instead. Browsers often block a tab
+that no click asked for: Chat then shows a line with **Open** to tap. A `localhost` address only
+works on the computer the server runs on, so on a phone, over Tailscale or for another machine's server
+Chat says so instead.
 
 ![web's log beside store/main: running, with tabs for web, api and worker, Vite's output, and Pause, Copy and Restart dev servers](../images/chat/dev-logs.png)
 
@@ -635,10 +642,15 @@ conversation. Anything about the work itself ("why did you do it that way?") goe
 ## Confirmations
 
 Things that are hard to take back ask first, whether you clicked or spoke: running a held command,
-restarting or stopping the dev servers, adding a task by voice, closing a task, running or deleting a tool,
+restarting or stopping the dev servers, adding a task by voice, closing a task (except "close task 4", below), running or deleting a tool,
 removing a session, deactivating one that is working or a whole group, and taking a session out of a group
 of two, which ends the group. A session you name ("rename signals to billing") asks on a card beside. Answer
 with **Yes** or **No**, or say "yes" or "no".
+
+"Close task 4" said on its own closes that task at once, with its session, its workstream's tasks or All tasks
+on screen: the number is the yes. Chat says which one it closed.
+There is no undo: its copy goes to the trash and an unmerged branch is kept. **Show closed** has it, to reopen. Said any other way ("close task 4 and 5", by its title), or
+while the task is running, it asks first.
 
 A few answers are clicks only. **Always allow** changes the rules for every later call, and copying a secret
 hands a file to another session, so said aloud they are refused and Chat asks you to press the button.
@@ -682,7 +694,8 @@ Soniox works out which language you are speaking, and you can mix languages with
 When a session finishes a turn worth hearing about, Chat shows it as a toast ("store-front asks:
 push it now?") with **Open**, and says it aloud while voice is on. Most sessions write that line
 themselves; when one didn't, Claude Haiku writes it on your `anthropic` key. It goes to the tab you
-looked at last. A tab you just closed counts for five more minutes, so the news is there if you come
+looked at last. Say "go there" within a minute and the session it was about opens; after that, the
+words go to the session on screen. A tab you just closed counts for five more minutes, so the news is there if you come
 back; after that nothing is written. The session you are talking to says its own lines instead, as it writes
 them ([Talking to a session](#talking-to-a-session)).
 
@@ -1015,7 +1028,7 @@ link that carries your token, or a phone's own link.
 - **Voice** bills each of your keys. Soniox bills the time voice is on, listening or speaking, so turn it off
   when you don't need it. Going to Home or Set up turns it off, and closing the browser tab does within half
   a minute. Switching to another browser tab does not: it keeps listening. Each request is a Jev call or two
-  and sometimes a Haiku one, and news is one Haiku call at most per finished turn, none when the session
+  and sometimes a Haiku one or two, and news is one Haiku call at most per finished turn, none when the session
   wrote its own line.
 
 More: [Chat commands](chat-commands.md) · [Set up](setup.md) · [how crew works](../concepts.md) ·

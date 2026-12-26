@@ -172,7 +172,7 @@ const finishMutation = async (
 		core.workspace = setPaneErrors(core.workspace, paneId, null);
 	}
 
-	if (!isStepless) {
+	if (!isStepless && !result.isStepless) {
 		core.record({
 			state: before,
 			undo: result.undo ?? null,

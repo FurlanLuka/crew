@@ -22,8 +22,8 @@ import { HistoryRail, hasRailEntries, ListButtons } from './HistoryRail.js';
 import { LoadingCard } from './LoadingCard.js';
 import { MachineNoticeLine } from './MachineNoticeLine.js';
 import { type Screen, screenPath } from './nav.js';
-import { listRunningAgents } from './agents.js';
 import { listNeeds } from './needs.js';
+import { onBlockedPage } from './open-page.js';
 import {
 	type OsActions,
 	OsActionsContext,
@@ -159,6 +159,14 @@ const OsShell = ({ initial, onHome }: OsShellProps) => {
 
 	const { toasts, toast } = useToasts();
 
+	useEffect(
+		() =>
+			onBlockedPage(({ name, url }) =>
+				toast(`Your browser blocked ${name}'s page.`, 'needs', { label: 'Open', url }),
+			),
+		[toast],
+	);
+
 	const act = useCallback(
 		async (request: ApiRequest, done?: string): Promise<ActResult> => {
 			const result = await client.act(request.method, request.path, request.body);
@@ -246,7 +254,6 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 	const { isSmall, canTalk } = useOsActions();
 	const confirmRef = useRef<HTMLDivElement>(null);
 	const needs = useMemo(() => listNeeds(overview), [overview]);
-	const agentCount = useMemo(() => listRunningAgents(overview).length, [overview]);
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
 	const [centre, ...parked] = view?.groups ?? [];
 	// No rail until something is parked: the big card takes the width, the lists sit in the top bar.
@@ -303,18 +310,17 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 
 	useOpenStarted(main);
 
-	// Needs you and the running agents sit beside what is open, and their buttons close them again. Each
-	// pane's action has its root's id.
-	const toggleBeside = (tool: string, id: typeof ROOT.needs | typeof ROOT.agents) => {
-		if (side?.tool === tool) {
+	// Needs you sits beside what is open, and its button closes it again. Each pane's action has its
+	// root's id.
+	const toggleNeeds = () => {
+		if (side?.tool === TOOL.needsYou) {
 			workspace.close(side.id);
 		} else if (main) {
-			workspace.runAction(main.id, main.resultId, id);
+			workspace.runAction(main.id, main.resultId, ROOT.needs);
 		} else {
-			roots.run(id);
+			roots.run(ROOT.needs);
 		}
 	};
-	const isShowingAgents = side?.tool === TOOL.agents;
 
 	// The address follows the big card, so a reload or a link lands on it. A phone's link does too: the
 	// saved app starts at its own address again, key and all.
@@ -432,20 +438,6 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 						{usage}
 					</span>
 				)}
-				{/* A small bar has no room for a button that has nothing to count. */}
-				{(!isSmall || agentCount > 0 || isShowingAgents) && (
-					<button
-						type="button"
-						className="btn ghost sm os-agents"
-						aria-label={agentCount > 0 ? `${countOf(agentCount, 'agent')} running` : 'Agents'}
-						aria-pressed={isShowingAgents}
-						disabled={isDictating && !isShowingAgents}
-						onClick={() => toggleBeside(TOOL.agents, ROOT.agents)}
-					>
-						{agentCount > 0 && <span className="dot running" />}
-						{isSmall ? agentCount : agentCount > 0 ? countOf(agentCount, 'agent') : 'Agents'}
-					</button>
-				)}
 				{needs.length > 0 && (
 					<button
 						type="button"
@@ -453,7 +445,7 @@ const OsLayout = ({ start, address, onHome, toasts }: OsLayoutProps) => {
 						aria-label={`${countOf(needs.length, 'needs', 'need')} you`}
 						aria-pressed={side?.tool === TOOL.needsYou}
 						disabled={isDictating && side?.tool !== TOOL.needsYou}
-						onClick={() => toggleBeside(TOOL.needsYou, ROOT.needs)}
+						onClick={toggleNeeds}
 					>
 						<span className="dot needs" />
 						{isSmall ? needs.length : `${countOf(needs.length, 'needs', 'need')} you`}
