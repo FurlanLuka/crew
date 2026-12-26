@@ -24,7 +24,7 @@ import { persistModes } from './memory/modes.js';
 import { createFirstRun } from './memory/first-run.js';
 import { createClaudeRunner, createClaudeStatusReader } from './sessions/claude-status.js';
 import { buildWorkerEnv } from './sessions/worker.js';
-import { persistOnboarded } from './memory/onboarded.js';
+import { persistFirstRun } from './memory/onboarded.js';
 import { describeClaude, findClaude } from './sessions/claude-bin.js';
 import { createTaskEffects } from './crew/task-effects.js';
 import { SessionManager, connectStore } from './sessions/manager.js';
@@ -182,7 +182,7 @@ const machines = connectMachines({
 
 deliverSecret = machines.deliverSecret;
 
-persistOnboarded({ store, file: paths.onboardedFile });
+persistFirstRun({ store, file: paths.onboardedFile });
 
 const startedAt = new Date().toISOString();
 

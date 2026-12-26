@@ -439,6 +439,7 @@ describe('os', () => {
 			missing: ['jev'],
 			isPhone: false,
 			isOnboarded: true,
+			isSettingUp: false,
 			version: 'dev',
 		});
 	});
@@ -472,6 +473,29 @@ describe('os', () => {
 		expect(await read()).toBe(true);
 	});
 
+	it('POST /first-run → under way, for the Mac alone; a phone neither sees nor begins it', async () => {
+		const firstRun = createFirstRun(new Store());
+		const booted = boot({ os: { readConfig: () => ({ missing: [] }) } as unknown as Os, firstRun });
+		const read = async (auth: Auth = 'cookie') =>
+			osConfigSchema.parse(await (await call({ booted, route: 'os', auth })).json());
+
+		firstRun.noteListed([]);
+		expect(
+			(await call({ booted, route: 'first-run', method: 'POST', auth: 'phone-cookie', body: {} }))
+				.status,
+		).not.toBe(200);
+		expect(await read()).toMatchObject({ isOnboarded: false, isSettingUp: false });
+
+		booted.store.dispatch({ type: 'worker_exited', ref: 'setup', error: 'no Claude Code' });
+		booted.effects.length = 0;
+		expect((await post(booted, 'first-run')).status).toBe(200);
+		expect(await read()).toMatchObject({ isOnboarded: false, isSettingUp: true });
+		expect(await read('phone-cookie')).toMatchObject({ isOnboarded: true, isSettingUp: false });
+		expect(booted.effects).toContainEqual(
+			expect.objectContaining({ type: 'worker_start', ref: 'setup' }),
+		);
+	});
+
 	it('Crew renamed → refused, it keeps its name', async () => {
 		const booted = boot();
 
@@ -484,7 +508,7 @@ describe('os', () => {
 
 	it('POST /onboarded → a Crew that found no Claude Code at the server’s start starts now', async () => {
 		const booted = boot({
-			firstRun: { isOnboarded: () => true, finish: () => undefined, noteListed: () => undefined },
+			firstRun: createFirstRun(new Store()),
 		});
 
 		booted.store.dispatch({ type: 'worker_exited', ref: 'setup', error: 'no Claude Code' });

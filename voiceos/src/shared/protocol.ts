@@ -389,6 +389,9 @@ export interface DevServer {
 	detail: string | null;
 }
 
+// new: not started. underway: its first project is being set up on the page.
+export type FirstRunState = 'new' | 'underway' | 'done';
+
 export interface State {
 	seq: number;
 	// Asks and secret copies between sessions still in flight: what a settle or expiry is matched to.
@@ -418,9 +421,9 @@ export interface State {
 	// Files attached to a session, waiting for the next words that reach it.
 	// Not kept across restarts.
 	attachments: Record<string, Attachment[]>;
-	// This Mac went through the first run, or had work already: it never opens again, even with no
-	// worktree. Kept across restarts.
-	onboarded: boolean;
+	// How far this Mac's first run is. Done: gone through or left, or crew had work already; only the
+	// developer starts it again. Kept across restarts.
+	firstRun: FirstRunState;
 	// Activations of worktrees crew has made but the server has not listed yet (activated
 	// right after one was made): applied when a worktrees list has them, dropped after a while.
 	pendingActivations: PendingActivation[];
@@ -491,8 +494,8 @@ export type Action =
 	| { type: 'dismiss_machine_notice' }
 	// An empty name clears it: the session shows its crew label again.
 	| { type: 'rename_session'; ref: string; name: string }
-	// The first run finished or skipped, or crew already had worktrees (and loaded at boot).
-	| { type: 'set_onboarded'; onboarded: boolean }
+	// The first run started, finished or skipped, or crew already had worktrees (and loaded at boot).
+	| { type: 'set_first_run'; firstRun: FirstRunState }
 	// The page's debug note: saved to debug-notes.jsonl with what the server showed (memory/debug-notes.ts).
 	// ref: the session the note is about.
 	| { type: 'save_debug_note'; text: string; ref?: string }

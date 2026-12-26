@@ -155,7 +155,7 @@ export interface CreateChatApiOptions {
 	// Chat's sessions; without them its routes answer 503.
 	os?: OsRoutes;
 	// The page's first run; without it there is none.
-	firstRun?: Pick<FirstRun, 'isOnboarded' | 'finish'>;
+	firstRun?: Pick<FirstRun, 'isOnboarded' | 'isUnderway' | 'begin' | 'finish'>;
 	readClaude?: () => Promise<ApiClaudeStatus>;
 	flushMs?: number;
 	heartbeatMs?: number;
@@ -249,6 +249,20 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		return options.os;
 	};
 
+	// Never shown on a phone, so never begun or ended by one.
+	const requireFirstRun = (caller: ApiCaller): NonNullable<CreateChatApiOptions['firstRun']> => {
+		if (!options.firstRun || caller.phoneId !== null) {
+			throw new ApiFailure('UNAVAILABLE', 'the first run is not available here');
+		}
+
+		return options.firstRun;
+	};
+
+	// Claude Code can be minutes old: Crew's start, at the server's own, may have found none.
+	const startCrew = (): void => {
+		store.dispatch({ type: 'activate', ref: SETUP_REF });
+	};
+
 	const routes: Route[] = [
 		{
 			method: 'GET',
@@ -260,6 +274,7 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 						...requireOs().readConfig(),
 						isPhone: caller.phoneId !== null,
 						isOnboarded: caller.phoneId !== null || (options.firstRun?.isOnboarded() ?? true),
+						isSettingUp: caller.phoneId === null && (options.firstRun?.isUnderway() ?? false),
 						version: VERSION,
 					} satisfies ApiOsConfig,
 					{ headers: { 'cache-control': 'no-store' } },
@@ -298,16 +313,20 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		},
 		{
 			method: 'POST',
+			pattern: ['first-run'],
+			run: ({ caller }) => {
+				requireFirstRun(caller).begin();
+				startCrew();
+
+				return Response.json({ ok: true });
+			},
+		},
+		{
+			method: 'POST',
 			pattern: ['onboarded'],
 			run: ({ caller }) => {
-				// Never shown on a phone, so never ended by one.
-				if (!options.firstRun || caller.phoneId !== null) {
-					throw new ApiFailure('UNAVAILABLE', 'the first run is not available here');
-				}
-
-				options.firstRun.finish();
-				// Claude Code can be minutes old: Crew's start, at the server's own, may have found none.
-				store.dispatch({ type: 'activate', ref: SETUP_REF });
+				requireFirstRun(caller).finish();
+				startCrew();
 
 				return Response.json({ ok: true });
 			},

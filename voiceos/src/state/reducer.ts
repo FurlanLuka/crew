@@ -135,7 +135,7 @@ export const createInitialState = (): State => ({
 	groups: [],
 	modes: {},
 	attachments: {},
-	onboarded: false,
+	firstRun: 'new',
 	pendingActivations: [],
 	tasks: {},
 	tools: [],
@@ -652,10 +652,10 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 				],
 			};
 
-		case 'set_onboarded':
-			return input.onboarded === state.onboarded
+		case 'set_first_run':
+			return input.firstRun === state.firstRun
 				? withoutEffects(state)
-				: withoutEffects({ ...state, onboarded: input.onboarded });
+				: withoutEffects({ ...state, firstRun: input.firstRun });
 
 		case 'task_add':
 		case 'task_start':
