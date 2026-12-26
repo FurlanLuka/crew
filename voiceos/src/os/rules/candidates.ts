@@ -32,7 +32,11 @@ export type Candidate = (
 	/** The answer to "Did you mean: X?": the workspace offered one thing, and waits for a yes or a no */
 	| { kind: 'offer'; key: string; label: string; answer: 'yes' | 'no' }
 	| { kind: 'meta'; key: string; label: string; meta: MetaKind }
-) & { group?: string };
+) & {
+	group?: string;
+	/** The group in orbit this opens again, as that group's own `group`: "open it" and "go back to it" are one */
+	reaches?: string;
+};
 
 const META: Record<MetaKind, string> = {
 	answer_from_screen:
@@ -51,6 +55,18 @@ const ANSWER_OBSERVED =
 /** What Jev reads for an action: its label, with the hint that tells look-alikes apart. */
 const jevLabelOf = (action: ActionSpec): string =>
 	action.hint ? `${action.label} (${action.hint})` : action.label;
+
+/** The group in orbit an action would only bring back: the same card is never opened twice. */
+const reachesOf = (state: WorkspaceState, action: ActionSpec): { reaches?: string } => {
+	if (action.placement === 'beside' || Object.keys(action.params).length > 0) {
+		return {};
+	}
+
+	const key = groupKeyOf(action.tool, action.args);
+	const group = state.groups.slice(1).find((g) => g.key === key);
+
+	return group ? { reaches: `focus:${group.id}` } : {};
+};
 
 interface CandidatesParams {
 	state: WorkspaceState;
@@ -121,6 +137,7 @@ export const candidatesOf = ({
 			action,
 			paneId: null,
 			resultId: null,
+			...reachesOf(state, action),
 		});
 	}
 
@@ -133,6 +150,7 @@ export const candidatesOf = ({
 				action,
 				paneId: pane.id,
 				resultId: pane.resultId,
+				...reachesOf(state, action),
 				// A pane's own close does what "close this pane" does: a near-tie between them is never asked about
 				...(action.tool === CLOSE_TOOL ? { group: `close:${pane.id}` } : {}),
 			});

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { candidatesOf, confirmTextOf, suggestionsOf } from './candidates.js';
+import { sharesGroup } from './decide.js';
+import { groupKeyOf } from './workspace-rules.js';
 import { actionSpec, pane, paneResult, workspace } from './test-factories.js';
 
 const roots = [
@@ -61,6 +63,42 @@ describe('candidatesOf', () => {
 
 		expect(candidates.find((c) => c.key === 'kofi.close')?.group).toBe('close:kofi');
 		expect(candidates.find((c) => c.key === 'builtin.close')?.group).toBe('close:kofi');
+	});
+
+	it('opening a card that waits in orbit → the same as going back to it, so never a question between them', () => {
+		const task = { tool: 'task', args: { ref: 'store-front/main#7' } };
+		const open = actionSpec({ id: 'open:7', label: 'Open Cart totals', placement: 'new', ...task });
+		const other = actionSpec({
+			id: 'open:8',
+			label: 'Open Coupons',
+			placement: 'new',
+			tool: 'task',
+			args: { ref: 'store-front/main#8' },
+		});
+		const state = workspace([
+			[pane('tasks', { result: paneResult({ actions: [open, other] }) })],
+			[pane('totals', task)],
+		]);
+		const [, orbit] = state.groups;
+
+		if (orbit) {
+			orbit.key = groupKeyOf(task.tool, task.args);
+		}
+
+		const candidates = candidatesOf({ state, roots, canUndo: false, source: 'transcript' });
+		const byKey = (key: string) => {
+			const found = candidates.find((c) => c.key === key);
+
+			if (!found) {
+				throw new Error(key);
+			}
+
+			return found;
+		};
+		const back = byKey(`focus.${orbit?.id}`);
+
+		expect(sharesGroup(byKey('tasks.open:7'), back)).toBe(true);
+		expect(sharesGroup(byKey('tasks.open:8'), back)).toBe(false);
 	});
 
 	it('no offer → no offer options', () => {

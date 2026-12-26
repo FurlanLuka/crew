@@ -59,8 +59,10 @@ interface DecideParams {
 const groupOf = (c: Candidate): string | null =>
 	c.group ?? (c.kind === 'action' ? (c.action.group ?? c.action.tool) : null);
 
+const groupsOf = (c: Candidate): string[] => [groupOf(c), c.reaches].flatMap((each) => each ?? []);
+
 export const sharesGroup = (a: Candidate, b: Candidate): boolean =>
-	groupOf(a) !== null && groupOf(a) === groupOf(b);
+	groupsOf(a).some((group) => groupsOf(b).includes(group));
 
 /** The candidates an answer weighed, the likeliest first. */
 export const rankedOf = (action: ChoiceAnswer, candidates: Candidate[]): Candidate[] => {
