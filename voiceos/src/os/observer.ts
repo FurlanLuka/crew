@@ -1,16 +1,19 @@
 import { createLogger } from '../log.js';
 import type { Args, TurnSource } from '../shared/os-protocol.js';
 import { type Clock, SYSTEM_CLOCK } from './clock.js';
+import { type HeldMessage, MessageHold } from './message-hold.js';
 import type { HaikuClient } from './providers/haiku.js';
 import type { JevClient } from './providers/jev.js';
 import { ProviderKeyError } from './providers/provider-key.js';
 import type { Candidate } from './rules/candidates.js';
 import { isOwnWords } from './rules/decide.js';
+import type { DirectTarget } from './rules/direct.js';
 import { listeningCommandOf } from './rules/listening.js';
 import { commandOf } from './session/command.js';
 import {
 	CAPTURED,
 	codeOf,
+	DELIVERED,
 	done,
 	isTaken,
 	isUnspoken,
@@ -44,6 +47,10 @@ export interface ObserverOptions {
 	/** Whether words from there may be a request; else they are only written down */
 	canTalk: (source: TurnSource) => boolean;
 	clock?: Clock;
+	/** How long words for a pane wait for more of them; 0 sends each utterance as it ends */
+	messageHoldMs?: number;
+	/** Words taken as a message did not go after all: nobody waits for that turn's answer any more */
+	onUnsent?: (text: string, outcome: Outcome) => void;
 	/** Where "add a debug note" goes */
 	saveNote?: (note: string) => void;
 }
@@ -77,6 +84,7 @@ interface TurnContext {
 	slot: WordSlot | null;
 	isTyped?: boolean;
 	isAhead?: boolean;
+	isContinued?: boolean;
 }
 
 interface SayParams {
@@ -91,6 +99,8 @@ interface SayParams {
 	isTyped?: boolean;
 	/** A model's request made while the words it is about are still being heard */
 	isAhead?: boolean;
+	/** Heard with no pause after the words before: the same speech, cut in two */
+	isContinued?: boolean;
 }
 
 interface Attempt {
@@ -124,11 +134,18 @@ export class Observer {
 	/** Turns in that queue: words said right after a start word wait for it to open the field */
 	private dictationTurns = 0;
 	private readonly order = new WordOrder();
+	private readonly hold: MessageHold;
 
 	constructor(options: ObserverOptions) {
 		this.options = options;
 		this.session = options.session;
 		this.clock = options.clock ?? SYSTEM_CLOCK;
+		this.hold = new MessageHold({
+			clock: this.clock,
+			holdMs: options.messageHoldMs ?? 0,
+			isDeciding: () => this.inFlight > 0,
+			send: (message, how) => this.sendHeld(message, how),
+		});
 		this.decider = new TurnDecider({
 			session: options.session,
 			jev: options.jev,
@@ -138,9 +155,24 @@ export class Observer {
 		});
 	}
 
-	/** A turn is between "heard" and "answered": announcements wait while one runs. */
+	/** A turn is between "heard" and "answered", or words wait for more: announcements wait meanwhile. */
 	get isTurning(): boolean {
-		return this.inFlight > 0;
+		return this.inFlight > 0 || this.heldText !== '';
+	}
+
+	/** What was said to the pane on screen and has not gone yet. */
+	get heldText(): string {
+		return this.hold.text;
+	}
+
+	/** The person is still talking: what they said so far waits for the rest. */
+	stillHearing(): void {
+		this.hold.heard();
+	}
+
+	/** Nothing more is coming, or something else is about to happen: what was said goes first. */
+	releaseHeld(how?: { keepsScreen: boolean }): Promise<void> {
+		return this.hold.release(how);
 	}
 
 	get hasStandingAsk(): boolean {
@@ -161,6 +193,7 @@ export class Observer {
 		slot,
 		isTyped,
 		isAhead,
+		isContinued,
 	}: SayParams): Promise<TurnOutcome> {
 		return this.start({
 			text,
@@ -171,6 +204,7 @@ export class Observer {
 			slot: slot ?? (source === 'transcript' ? this.order.reserve() : null),
 			...(isTyped ? { isTyped } : {}),
 			...(isAhead ? { isAhead } : {}),
+			...(isContinued ? { isContinued } : {}),
 		});
 	}
 
@@ -286,7 +320,10 @@ export class Observer {
 			}
 		}
 
-		if (isTaken(outcome)) {
+		if (outcome.status === 'delivered' && this.heldText) {
+			// Shown until they go
+			this.caption(turn, { phase: 'thinking', heard: this.heldText, call });
+		} else if (isTaken(outcome)) {
 			// The words are in the field or on their way now, and no reply is coming to end the caption that
 			// showed them
 			this.caption(turn, { phase: 'idle', heard: '', call });
@@ -364,6 +401,14 @@ export class Observer {
 
 		if (listening) {
 			return attemptOf(listening);
+		}
+
+		const continued = this.continuedTarget(turn);
+
+		if (continued) {
+			await this.hold.add({ target: continued, text, turnId });
+
+			return attemptOf(DELIVERED);
 		}
 
 		const decided = await this.decider.decide({
@@ -449,6 +494,7 @@ export class Observer {
 		const { text, source, turnId } = turn;
 
 		if (this.takesDictation(turn) || (this.isSpoken(source) && this.dictationTurns > 0)) {
+			void this.releaseHeld({ keepsScreen: true });
 			const taken = await this.inDictationOrder(turn);
 
 			if (taken) {
@@ -525,6 +571,12 @@ export class Observer {
 		if (run.message) {
 			const { target, text } = run.message;
 
+			if (this.options.messageHoldMs && turn.source === 'transcript') {
+				await this.hold.add({ target, text, turnId: turn.turnId });
+
+				return attemptOf(DELIVERED, call);
+			}
+
 			return {
 				outcome: await this.session.perform({
 					type: 'message',
@@ -538,11 +590,62 @@ export class Observer {
 			};
 		}
 
+		// Queued ahead of what this turn does
+		void this.releaseHeld({ keepsScreen: true });
+
 		return {
 			outcome: await this.act({ candidate, args, dictated }, turn, isLatest),
 			call,
 			readsPanes: candidate.kind === 'meta' && candidate.meta === 'answer_from_screen',
 		};
+	}
+
+	/**
+	 * The rest of what is being said to a pane, and that pane: no model reads it, so half a sentence is never a
+	 * request.
+	 */
+	private continuedTarget({ mode, source, isContinued }: TurnContext): DirectTarget | null {
+		const { target } = this.hold;
+		const isRest = isContinued === true && mode.kind === 'final' && source === 'transcript';
+
+		return isRest && target?.paneId === this.session.messagePane?.paneId ? target : null;
+	}
+
+	private async sendHeld(
+		{ target, text, turnId }: HeldMessage,
+		{ keepsScreen }: { keepsScreen: boolean },
+	): Promise<void> {
+		const outcome = await this.session
+			.perform({
+				type: 'message',
+				action: target.action,
+				paneId: target.paneId,
+				text,
+				turnId,
+				keepsScreen,
+			})
+			.catch((error: unknown) => {
+				this.session.keepWords(target.action.args, text);
+
+				return this.failureOf(error, turnId);
+			});
+
+		// Newer words own the caption by now
+		if (!this.isTurning) {
+			this.session.emit({
+				type: 'turn',
+				turnId,
+				phase: 'idle',
+				heard: '',
+				reply: '',
+				via: 'transcript',
+				call: '',
+			});
+		}
+
+		if (outcome.status !== 'delivered') {
+			this.options.onUnsent?.(text, outcome);
+		}
 	}
 
 	private async act(

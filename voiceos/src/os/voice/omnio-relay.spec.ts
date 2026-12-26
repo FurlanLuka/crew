@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { ServerMessage } from '../../shared/os-protocol.js';
 import { Announcer, RETRY_MS } from '../announcer.js';
 import type { Clock } from '../clock.js';
+import { MESSAGE_HOLD_MS } from '../message-hold.js';
 import { Observer } from '../observer.js';
 import type { HaikuClient } from '../providers/haiku.js';
 import type { JevClient } from '../providers/jev.js';
@@ -82,10 +83,14 @@ const haiku: HaikuClient = { fill: async () => ({}), reply: async () => '' };
 const relayOf = (
 	jev: JevClient,
 	clock: Clock,
-	{ holdMs, readKey = () => 'key' }: { holdMs?: number; readKey?: () => string | null } = {},
+	{
+		holdMs,
+		messageHoldMs = 0,
+		readKey = () => 'key',
+	}: { holdMs?: number; messageHoldMs?: number; readKey?: () => string | null } = {},
 ) => {
 	const session = new WorkspaceSession({ id: 'abcdef0123456789', clock });
-	const observer = new Observer({
+	const observer: Observer = new Observer({
 		session,
 		jev,
 		haiku,
@@ -93,9 +98,11 @@ const relayOf = (
 		canTalk: () => true,
 		compose: () => false,
 		clock,
+		messageHoldMs,
+		onUnsent: (text, outcome) => relay.tellUnsent(text, outcome),
 	});
 	const omnio = fakeOmnio();
-	const relay = new OmnioRelay({
+	const relay: OmnioRelay = new OmnioRelay({
 		session,
 		observer,
 		readKey,
@@ -1467,11 +1474,13 @@ describe('OmnioRelay: words for the session on screen', () => {
 		isTaken = true,
 		overviewHold,
 		takesWords = true,
+		messageHoldMs = 0,
 	}: {
 		jevHold?: Promise<void> | undefined;
 		isTaken?: boolean;
 		overviewHold?: Promise<void>;
 		takesWords?: boolean;
+		messageHoldMs?: number;
 	} = {}) => {
 		const clock = fakeClock();
 		const asked: string[] = [];
@@ -1497,6 +1506,7 @@ describe('OmnioRelay: words for the session on screen', () => {
 				},
 			},
 			clock,
+			{ messageHoldMs },
 		);
 		const { session, omnio, relay } = made;
 		const browser = fakeBrowser(session, {
@@ -1555,10 +1565,145 @@ describe('OmnioRelay: words for the session on screen', () => {
 			unsent: () => browser.sent.filter((m) => m.type === 'unsent'),
 			audio: () => browser.sent.filter((m) => m.type === 'voice_audio').length,
 			events: () => omnio.sent.filter((m) => m.type === 'event').map((m) => String(m.content)),
+			calls: () => browser.calls.map((c) => c.tool),
+			captions: () => browser.sent.flatMap((m) => (m.type === 'turn' ? [m] : [])),
 			play: (index: number) =>
 				omnio.event({ type: 'message_audio', message_index: index, audio: 'AAAA' }),
 		};
 	};
+
+	describe('held until the person stops talking', () => {
+		const held = async (options: { isTaken?: boolean } = {}) => {
+			const made = await talking({ ...options, messageHoldMs: MESSAGE_HOLD_MS });
+			const { clock, hear, said, omnio } = made;
+
+			// "Open it" was a while ago
+			clock.advance(10_000);
+
+			return {
+				...made,
+				/** A stretch of speech Omnio cuts while the person goes on, by calling the tool */
+				cut: async (text: string) => {
+					clock.advance(300);
+					hear(text);
+					clock.advance(200);
+					await said(text);
+					omnio.toolCall(`c-${text}`, text);
+					await tick();
+				},
+				pass: async (ms: number) => {
+					clock.advance(ms);
+					await tick();
+				},
+			};
+		};
+
+		it('one speech cut in four → one message, once they stop, its parts asked about once', async () => {
+			const { cut, pass, sent, asked, omnio } = await held();
+			const before = asked.length;
+
+			await cut('So when I talk');
+			await cut('and go on talking,');
+			await cut('it shows the overview');
+			await cut('ten times.');
+			expect(sent()).toEqual([]);
+			await pass(MESSAGE_HOLD_MS - 300);
+			expect(sent()).toEqual([]);
+			await pass(300);
+
+			expect(sent()).toEqual([
+				'So when I talk and go on talking, it shows the overview ten times.',
+			]);
+			expect(asked).toHaveLength(before + 1);
+			expect(resultOf({ omnio }, 'c-ten times.')).toMatchObject({ reason: 'DELIVERED' });
+		});
+
+		it('a pause shorter than the hold, then more → one message', async () => {
+			const { cut, pass, sent } = await held();
+
+			await cut('Fix the cart totals.');
+			await pass(1200);
+			await cut('And run the tests.');
+			await pass(MESSAGE_HOLD_MS);
+
+			expect(sent()).toEqual(['Fix the cart totals. And run the tests.']);
+		});
+
+		it('still talking for longer than the hold, nothing final yet → nothing goes', async () => {
+			const { cut, hear, pass, sent } = await held();
+
+			await cut('Fix the cart');
+
+			for (const words of ['totals', 'totals and', 'totals and then', 'totals and then run']) {
+				await pass(900);
+				hear(words);
+			}
+
+			expect(sent()).toEqual([]);
+			await cut('totals and then run them');
+			await pass(MESSAGE_HOLD_MS);
+			expect(sent()).toEqual(['Fix the cart totals and then run them']);
+		});
+
+		it('two messages with a longer silence between → two', async () => {
+			const { cut, pass, sent } = await held();
+
+			await cut('Fix the cart.');
+			await pass(MESSAGE_HOLD_MS);
+			await cut('Run the tests.');
+			await pass(MESSAGE_HOLD_MS);
+
+			expect(sent()).toEqual(['Fix the cart.', 'Run the tests.']);
+		});
+
+		it('a request after a pause → the message goes first, then the request runs at once', async () => {
+			const { cut, pass, calls } = await held();
+
+			await cut('Fix the cart.');
+			await pass(1200);
+			await cut('Show the overview');
+			await tick(5);
+
+			expect(calls().filter((tool) => tool !== 'session')).toEqual(['send-words', 'overview']);
+		});
+
+		it('voice turned off → what was said goes at once', async () => {
+			const { cut, relay, sent } = await held();
+
+			await cut('Fix the cart.');
+			relay.stop('turned off');
+			await tick();
+
+			expect(sent()).toEqual(['Fix the cart.']);
+		});
+
+		it('the session takes no words after all → kept in the box whole, and Omnio is told', async () => {
+			const { cut, pass, unsent, events } = await held({ isTaken: false });
+
+			await cut('Fix the cart');
+			await cut('totals.');
+			await pass(MESSAGE_HOLD_MS);
+			await tick(5);
+
+			expect(unsent()).toMatchObject([{ text: 'Fix the cart totals.' }]);
+			expect(events().at(-1)).toContain('Your words are in the box');
+		});
+
+		it('while they wait → the caption shows all of it, and news waits', async () => {
+			const { cut, hear, pass, captions, observer } = await held();
+
+			await cut('Fix the cart');
+			expect(captions().at(-1)).toMatchObject({ phase: 'thinking', heard: 'Fix the cart' });
+			expect(observer.isTurning).toBe(true);
+			await pass(300);
+			hear('totals');
+			expect(captions().at(-1)).toMatchObject({ phase: 'listening', heard: 'Fix the cart totals' });
+			await pass(MESSAGE_HOLD_MS);
+
+			expect(captions().at(-1)).toMatchObject({ phase: 'idle', heard: '' });
+			expect(observer.isTurning).toBe(false);
+		});
+	});
 
 	it('said, then called for → sent once, the call told it was delivered, and nothing is heard back', async () => {
 		const { omnio, said, sent, audio, play } = await talking();

@@ -1,6 +1,7 @@
 import type { ServerMessage } from '../shared/os-protocol.js';
 import { Announcer, type News } from './announcer.js';
 import { type Clock, SYSTEM_CLOCK } from './clock.js';
+import { MESSAGE_HOLD_MS } from './message-hold.js';
 import { Observer } from './observer.js';
 import type { HaikuClient } from './providers/haiku.js';
 import type { JevClient } from './providers/jev.js';
@@ -55,6 +56,8 @@ export const createLiveSession = (
 		compose: () => !relay.isOn || session.isPaused,
 		// What is typed or clicked is a request whatever the microphone was turned on for
 		canTalk: (source) => canTalk() && (source === 'typed' || source === 'click' || relay.canTalk),
+		messageHoldMs: MESSAGE_HOLD_MS,
+		onUnsent: (text, outcome) => relay.tellUnsent(text, outcome),
 		...(saveNote ? { saveNote } : {}),
 		...timed,
 	});

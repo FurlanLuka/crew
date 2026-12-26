@@ -511,8 +511,9 @@ until it restarts.
   /api/v1/os/sessions` and talks to it on `/ws/os/:id`. It draws the page's own stream, ask sheets (with `SayHintsContext`: the words that answer
   them), mode and model chips and attachments, fed by `adapt.ts`. `web/os/workspace/` is what the cards stand on (tools,
   collections, the session's client, microphone and speaker);
-  what is said with a session in the big card and is no other request is its message, sent as the
-  sentence ends: the `send` action's text is `direct` (`param.text(…, { direct })`, `takesSpeech` in
+  what is said with a session in the big card and is no other request is its message, sent once they stop
+  talking (`message-hold.ts`: 2 s with nothing new heard; Omnio cuts speech every few seconds by calling the tool, so its cuts end no
+  message; words that go on within 1 s join it with no model asked; a click, a request or voice going off sends it first): the `send` action's text is `direct` (`param.text(…, { direct })`, `takesSpeech` in
   `composer.ts`: no ask open, not inactive). `rules/direct.ts` (pure) says which words those are, after
   Jev; `session/message.ts` sends them verbatim (outcome `delivered`, said back by nobody) or hands
   them to the page (`unsent`, `keepWords`), which puts them in the box. While a pane takes

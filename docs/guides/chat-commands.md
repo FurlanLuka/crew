@@ -90,7 +90,7 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "listen", "start listening" | Hears you again. |
 | "dictation", "command dictation" | Starts a message in the session's box (see below). |
 | "what is it doing?", "what did it say?" | Answered aloud from the session's state and its last spoken lines. |
-| Anything else, with a session or task on screen | Goes to that session word for word, as you finish the sentence. |
+| Anything else, with a session or task on screen | Goes to that session word for word, as one message, about two seconds after you stop talking. |
 
 A task is made only when you ask for one: "new task", "add a task", "create a task". Anything else said
 with a session on screen is for that session, even when it sounds like work.

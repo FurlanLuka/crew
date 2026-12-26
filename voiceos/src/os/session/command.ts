@@ -41,7 +41,15 @@ export type SessionCommand =
 			dictated?: string;
 	  }
 	/** Words said to what a pane shows, for its direct action */
-	| { type: 'message'; action: ActionSpec; paneId: string; text: string; turnId: string }
+	| {
+			type: 'message';
+			action: ActionSpec;
+			paneId: string;
+			text: string;
+			turnId: string;
+			/** What comes next was made for the results on screen now: they are not loaded again */
+			keepsScreen?: boolean;
+	  }
 	/**
 	 * Something said or typed while a dictation runs: a piece of its text, or one of its commands. With `open`,
 	 * the words start with a field's start word and open it first, the rest being its first text. `pauses`: the
