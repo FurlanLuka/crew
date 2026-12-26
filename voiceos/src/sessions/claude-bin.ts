@@ -28,7 +28,8 @@ export const resolveClaudeBin = ({
 // Its installer puts it in ~/.local/bin, which the server's own PATH may not have.
 export const findClaude = (home: string): string | null | undefined =>
 	resolveClaudeBin({
-		override: process.env.VOICEOS_CLAUDE_BIN,
+		// What crew found at the server's start: gone since (moved by its installer), it is looked up.
+		override: Bun.which(process.env.VOICEOS_CLAUDE_BIN ?? '') ?? undefined,
 		compiled: isCompiled(),
 		which: (command) => lookUp({ command, path: process.env.PATH ?? '', home }),
 	});

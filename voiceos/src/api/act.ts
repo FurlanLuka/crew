@@ -3,7 +3,14 @@
 // What they do is the reducer's to decide; remote/mapping.ts takes their effects to another
 // machine. Pure.
 import { isActive } from '../shared/active.js';
-import { SETUP_REF, baseRef, isChatRef, isTaskRef, toLocalRef } from '../shared/machine-ref.js';
+import {
+	SETUP_REF,
+	baseRef,
+	isChatRef,
+	isSetupRef,
+	isTaskRef,
+	toLocalRef,
+} from '../shared/machine-ref.js';
 import { isKnownMachineRef, isReachable } from '../shared/machines.js';
 import { canChooseMode } from '../shared/modes.js';
 import type { Action, Input, PendingAsk, SessionMode, State } from '../shared/protocol.js';
@@ -103,6 +110,10 @@ const isUnlistedWorkstream = (state: State, ref: string): boolean =>
 
 // A rename the reducer would not take: no letter or digit left, or the name another session has.
 const planRename = (state: State, ref: string, raw: string): ActPlan => {
+	if (isSetupRef(ref)) {
+		return refuse('INVALID_BODY', 'Crew keeps its name.');
+	}
+
 	const name = toSessionName(raw);
 
 	if (name && !normalizeName(name)) {

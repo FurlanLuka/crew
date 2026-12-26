@@ -1,9 +1,9 @@
 package main
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	osexec "os/exec"
 	"strconv"
@@ -703,11 +703,15 @@ func cmdDevLogs() {
 		}
 		// Read by an agent or a script: as clean as --json, a terminal alone gets the pane as it was.
 		if isPlain {
-			for _, line := range cleanTail(string(data), lines) {
+			text := string(data)
+			if follow {
+				text = text[:followFrom(text)]
+			}
+			for _, line := range cleanTail(text, lines) {
 				fmt.Println(line)
 			}
 			if follow {
-				followClean(logFile, len(data))
+				followClean(logFile, len(text))
 			}
 			return
 		}
@@ -741,8 +745,27 @@ func cmdDevLogs() {
 	}
 }
 
-// followClean streams what a log gains after its first `from` bytes, each line
-// cleaned as the ones before it were.
+// maxHeld is how much of a followed log waits for an export's value to close
+// before it is shown as it is: past it, a stray quote in the server's output.
+const maxHeld = 16 << 10
+
+// followIdle is how long an unfinished line, or a value nothing closed, waits
+// for its rest: a prompt with no newline still shows.
+const followIdle = time.Second
+
+// followFrom is where following a log starts: after its last complete line, or
+// at the line of an export whose value is still being written, so what is read
+// first never cuts a value in two. Pure.
+func followFrom(text string) int {
+	end := strings.LastIndexByte(text, '\n') + 1
+	if open := exec.OpenExport(text[:end]); open >= 0 && end-open < maxHeld {
+		return strings.LastIndexByte(text[:open], '\n') + 1
+	}
+	return end
+}
+
+// followClean streams what a log gains after its first `from` bytes, cleaned as
+// the lines before it were.
 func followClean(logFile string, from int) {
 	cmd := osexec.Command("tail", "-c", fmt.Sprintf("+%d", from+1), "-f", logFile)
 	cmd.Stderr = os.Stderr
@@ -754,17 +777,49 @@ func followClean(logFile string, from int) {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
-	reader := bufio.NewReader(out)
-	for {
-		line, err := reader.ReadString('\n')
-		for _, clean := range workspace.CleanLogLines(line) {
-			fmt.Println(clean)
+	cleanStream(out, os.Stdout, followIdle)
+	cmd.Wait()
+}
+
+// cleanStream copies a growing log to w until it ends, line by line and cleaned.
+// A value of several lines is held until it closes, so it is never read, and
+// shown, a line at a time.
+func cleanStream(r io.Reader, w io.Writer, idle time.Duration) {
+	chunks := make(chan string)
+	go func() {
+		defer close(chunks)
+		buf := make([]byte, 32<<10)
+		for {
+			n, err := r.Read(buf)
+			if n > 0 {
+				chunks <- string(buf[:n])
+			}
+			if err != nil {
+				return
+			}
 		}
-		if err != nil {
-			break
+	}()
+
+	held := ""
+	show := func(end int) {
+		for _, line := range workspace.CleanLogLines(held[:end]) {
+			fmt.Fprintln(w, line)
+		}
+		held = held[end:]
+	}
+	for {
+		select {
+		case chunk, ok := <-chunks:
+			if !ok {
+				show(len(held))
+				return
+			}
+			held += chunk
+			show(followFrom(held))
+		case <-time.After(idle):
+			show(len(held))
 		}
 	}
-	cmd.Wait()
 }
 
 // devLogsDoc is `dev logs --json`: the log as clean lines (no escape

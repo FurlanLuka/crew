@@ -20,10 +20,26 @@ func TestRedactExports(t *testing.T) {
 		{"a value of several lines", "export K='one\r\ntwo'; PORT=1 x\r\nready", "export K=…; PORT=1 x\r\nready"},
 		{"unterminated quote in a log", "export K='never\nready", "export K=…\nready"},
 		{"unterminated double quote in a log", "export K=\"never\nready", "export K=…\nready"},
+		{"a stray quote and an apostrophe lines below", "near export FOO='bar\nERROR db down\ncan't connect\nend", "near export FOO=…\nERROR db down\ncan't connect\nend"},
+		{"after a colour code", "\x1b[32mexport K='one\nSECRET'; x", "\x1b[32mexport K=…; x"},
 		{"after &&", "cd /x && export K=v && run", "cd /x && export K=… && run"},
 	} {
 		if got := RedactExports(tt.in); got != tt.want {
 			t.Errorf("%s: %q → %q, want %q", tt.name, tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestOpenExport(t *testing.T) {
+	for in, want := range map[string]int{
+		"ready\n":                     -1,
+		"export K='one'; run":         -1,
+		"export K='one\n":             0,
+		"$ export A=1; export K='one": 14,
+		"export K='one\ntwo'; run":    -1,
+	} {
+		if got := OpenExport(in); got != want {
+			t.Errorf("%q → %d, want %d", in, got, want)
 		}
 	}
 }

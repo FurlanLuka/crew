@@ -69,6 +69,13 @@ describe('needsDeveloper', () => {
 		// The flag is only a comment.
 		'crew rm store-front # --dry-run',
 		'crew rm store-front --dry-run && crew rm store-front',
+		// An expansion among its words does not cut the command in two.
+		'for id in vm1 vm2; do crew server machines run ${id} -- rm workstream store-front/main; done',
+		'crew import ${FILE} --replace --all',
+		'crew import "$(pwd)/setup.json" --replace',
+		'crew import `ls *.json` --replace',
+		'crew add repo signals $(echo $(crew rm store-front))',
+		'$(which crew) rm store-front',
 	];
 
 	for (const command of wrapped) {
@@ -84,6 +91,9 @@ describe('needsDeveloper', () => {
 		'crew add repo signals https://example.com/signals.git',
 		'crew add workstream store-front/main store-front',
 		'crew rm workstream store-front/main --dry-run',
+		'crew rm workstream ${ref} --dry-run',
+		'crew rm workstream "$(cat ref)" --dry-run',
+		'crew kill -n',
 		'crew clean --dry-run',
 		'crew restore --dry-run',
 		'crew migrate --dry-run',

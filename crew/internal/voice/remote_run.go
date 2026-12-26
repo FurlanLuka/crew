@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	osexec "os/exec"
 
 	"github.com/FurlanLuka/crew/crew/internal/debug"
+	crewExec "github.com/FurlanLuka/crew/crew/internal/exec"
 )
 
 // sshFailed is ssh's own exit code: the host was not reached, or the connection
@@ -25,6 +27,17 @@ func ParseMachineRun(args []string) (id string, crewArgs []string, err error) {
 	return args[0], args[2:], nil
 }
 
+// runCommand is the crew command as ssh hands it over. ssh passes no
+// environment on, and crew there must know too that a Chat session reads it: it
+// then prints its page's links without the sign-in token. Pure.
+func runCommand(crewArgs []string, inChat bool) string {
+	command := RemoteCrewCommand(crewArgs)
+	if inChat {
+		return "env " + crewExec.InChatEnv + "=1 " + command
+	}
+	return command
+}
+
 // RunOnMachine runs one crew command on a recorded machine, wired straight to
 // the given streams, and returns the exit code it had there.
 func RunOnMachine(id string, crewArgs []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
@@ -38,7 +51,7 @@ func RunOnMachine(id string, crewArgs []string, stdin io.Reader, stdout, stderr 
 
 	// The command's words stay out of the log: a binding's value can be one of them.
 	debug.Log("voice", "%s: running crew %s (%d args)", id, crewArgs[0], len(crewArgs))
-	cmd := osexec.Command(sshBinary, sshArgv(host, RemoteCrewCommand(crewArgs))...)
+	cmd := osexec.Command(sshBinary, sshArgv(host, runCommand(crewArgs, os.Getenv(crewExec.InChatEnv) != ""))...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
 	err = cmd.Run()
 
@@ -53,7 +66,7 @@ func RunOnMachine(id string, crewArgs []string, stdin io.Reader, stdout, stderr 
 	debug.Log("voice", "%s: exit %d", id, code)
 	switch code {
 	case sshFailed:
-		return code, fmt.Errorf("the SSH connection to %s (%s) failed: if it dropped midway the command may have run, so check there before repeating it", id, host)
+		return code, fmt.Errorf("exit 255 from %s (%s), which is how SSH says its connection failed: if it dropped midway the command may have run, so check there before repeating it", id, host)
 	case -1: // ended by a signal
 		return 1, fmt.Errorf("ssh to %s was stopped: the command may have run there", id)
 	}

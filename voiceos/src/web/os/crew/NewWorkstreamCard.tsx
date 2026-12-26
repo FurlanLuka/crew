@@ -12,6 +12,7 @@ import { SideFrame } from '../SideFrame.js';
 import { AskCrewRows } from './AskCrewRows.js';
 import { MachinePicker } from './MachinePicker.js';
 import { useCrewMachines } from './use-crew-machines.js';
+import { useOutcome } from './use-outcome.js';
 
 const PROJECTS_LIST = 'os-crew-projects';
 
@@ -22,6 +23,7 @@ export const NewWorkstreamCard = () => {
 	const repos = useCrew<CrewProject[]>(machine, { type: 'ls_projects' });
 	const workstreams = useCrew<CrewWorkstream[]>(machine, { type: 'ls_workstreams' });
 	const action = useCrewAction(machine);
+	const finish = useOutcome();
 	const [typedProject, setTypedProject] = useState<string | null>(null);
 	const [name, setName] = useState('');
 	const [picks, setPicks] = useState<string[]>([]);
@@ -40,14 +42,23 @@ export const NewWorkstreamCard = () => {
 	const pickMachine = (id: string) => {
 		setMachine(id);
 		setPicks([]);
+		action.clear();
 	};
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 
-		if (command && isOk(await action.run(command))) {
-			run('made', { ref: refOn(machine, `${project.trim()}/${name.trim()}`) });
+		if (!command) {
+			return;
 		}
+
+		const ref = `${project.trim()}/${name.trim()}`;
+
+		finish({
+			reply: await action.run(command),
+			name: ref,
+			open: () => run('made', { ref: refOn(machine, ref) }),
+		});
 	};
 
 	return (

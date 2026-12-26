@@ -67,6 +67,10 @@ interface WorkstreamServersProps {
 	row: CrewWorktree;
 	members: CrewMember[];
 	projects: CrewProject[];
+	// The members and repos have not come yet: no servers listed says nothing.
+	isReading: boolean;
+	// Crew was just asked to fix it.
+	isFixAsked: boolean;
 	// "Ask Crew to fix it": what is wrong, as the card says it.
 	onFix: (headline: string) => void;
 	// After an action: the page reads the worktree again.
@@ -79,6 +83,8 @@ export const WorkstreamServers = ({
 	row,
 	members,
 	projects,
+	isReading,
+	isFixAsked,
 	onFix,
 	onChanged,
 }: WorkstreamServersProps) => {
@@ -98,6 +104,7 @@ export const WorkstreamServers = ({
 	const routes = useCrew<CrewRoute[]>(
 		machine,
 		row.dev_running ? { type: 'dev_status', ref } : null,
+		{ pollMs: POLL_MS },
 	);
 	const action = useCrewAction(machine);
 	const [picked, setPicked] = useState<LogTarget | null>(null);
@@ -181,8 +188,13 @@ export const WorkstreamServers = ({
 				<b className="srv-card-title">{headline}</b>
 				<span className="row-actions">
 					{isBroken && (
-						<button type="button" className="btn sm" onClick={() => onFix(headline)}>
-							Ask Crew to fix it
+						<button
+							type="button"
+							className="btn sm"
+							disabled={isFixAsked}
+							onClick={() => onFix(headline)}
+						>
+							{isFixAsked ? 'Asked Crew' : 'Ask Crew to fix it'}
 						</button>
 					)}
 					{CARD_ACTIONS[mode].map((each) => (
@@ -272,7 +284,7 @@ export const WorkstreamServers = ({
 						<div className="srv-line static">
 							<span className="dot idle" />
 							<span className="srv-text">
-								<span className="m">No dev servers</span>
+								<span className="m">{isReading ? 'Reading…' : 'No dev servers'}</span>
 							</span>
 						</div>
 					)}

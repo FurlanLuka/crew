@@ -143,7 +143,8 @@ crew server dev status [--json]                             <version> from <sour
   `!` line on stderr means a proxied worktree's proxy is down.
 - Logs print and return: `dev logs <ref> <server> [--lines=N]`, `debug --tail=N`. Never `-f`
   or bare `debug` — they follow forever and you would hang. `dev logs` and `setup logs` take
-  `--json`: `{ref, server|project, lines: []}`, the lines clean of terminal escape sequences.
+  `--json`: `{ref, server|project, lines: []}`, the lines clean of terminal escape sequences. Read
+  by you rather than a terminal, plain output is clean too, and the values crew exported show as `…`.
 - `debug --tail=N` is the last N lines of crew's own log (every git/tmux/install command it
   ran, with errors); `--json` parses them into `{at, category, message}`. Bare `debug` follows.
 
@@ -597,7 +598,7 @@ stopped) on a remembered port, and registers the proxy route `voice--os.<domain>
 only grant the microphone on localhost or HTTPS: the localhost link works on this Mac, and the
 proxy link is HTTPS whenever the proxy serves it, so it works on any device that trusts
 crew's CA (`crew dev proxy trust`). `crew server start` again reprints the link (sign-in is a
-cookie); `crew server stop` ends it and its sessions, which resume on the next start. `os` is
+cookie; inside a Chat session it is printed without its sign-in token); `crew server stop` ends it and its sessions, which resume on the next start. `os` is
 a reserved workspace name.
 
 `crew server start` (unless it already answers) first checks what the server needs — tmux, and Claude Code

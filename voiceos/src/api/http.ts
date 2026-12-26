@@ -299,8 +299,9 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 		{
 			method: 'POST',
 			pattern: ['onboarded'],
-			run: () => {
-				if (!options.firstRun) {
+			run: ({ caller }) => {
+				// Never shown on a phone, so never ended by one.
+				if (!options.firstRun || caller.phoneId !== null) {
 					throw new ApiFailure('UNAVAILABLE', 'the first run is not available here');
 				}
 

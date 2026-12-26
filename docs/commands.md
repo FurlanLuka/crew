@@ -774,7 +774,7 @@ crew dev proxy stop
 
 ### `crew dev logs`
 
-Print the log for a dev server. Logs are truncated each time the server starts, so they only cover the current run. Use -f to follow live output, --lines for just the end. --json: {ref, server, lines: []} — the lines as clean text (terminal escape sequences, carriage-return redraws and pure-control lines removed); not with -f.
+Print the log for a dev server. Logs are truncated each time the server starts, so they only cover the current run. Use -f to follow live output, --lines for just the end. --json: {ref, server, lines: []} — the lines as clean text (terminal escape sequences, carriage-return redraws and pure-control lines removed); not with -f. Read by anything but a terminal, plain output and -f are cleaned the same way. Cleaned lines show … for the values crew exported.
 
 ```
 crew dev logs <project>[/<workstream>] <server> [-f|--follow] [--lines=<n>]

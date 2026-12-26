@@ -1,5 +1,6 @@
 // Asking the Crew session for something from another card: a sentence to finish goes into its box,
 // a whole request is sent. Either way its card opens, so what comes back is on screen.
+import { useEffect, useRef, useState } from 'react';
 import { LOCAL_MACHINE, SETUP_REF } from '../../../shared/machine-ref.js';
 import { sendRequest } from '../adapt.js';
 import { fillBox, hasBox, keepWords } from '../composer.js';
@@ -48,15 +49,38 @@ export const describeRepoSetUp = ({
 }: Omit<FixRequestParams, 'headline'>): string =>
 	`Set up ${ref}${describeWhere(machine, machineTitle)}: work out how it installs and its dev servers, record them, and check it.`;
 
+// Long enough that a double click, or a tap repeated because nothing seemed to happen, asks once.
+const ASKED_MS = 6_000;
+
 export interface AskCrew {
 	// Left in the box, to finish and send.
 	fill: (words: string) => void;
 	send: (words: string) => Promise<void>;
+	// A request went just now: its button waits.
+	isAsked: boolean;
 }
 
 export const useAskCrew = (): AskCrew => {
 	const { act, isSmall } = useOsActions();
 	const { run } = usePane();
+	const [isAsked, setIsAsked] = useState(false);
+	// Read synchronously: two clicks in one frame see the first before React renders it.
+	const isHeld = useRef(false);
+
+	const release = () => {
+		isHeld.current = false;
+		setIsAsked(false);
+	};
+
+	useEffect(() => {
+		if (!isAsked) {
+			return;
+		}
+
+		const timer = setTimeout(release, ASKED_MS);
+
+		return () => clearTimeout(timer);
+	}, [isAsked]);
 
 	// Its box on screen is its card in play: opening it again would close the card beside.
 	const open = () => {
@@ -71,12 +95,20 @@ export const useAskCrew = (): AskCrew => {
 			fillBox(SETUP_REF, words, !isSmall);
 			open();
 		},
+		isAsked,
 		send: async (words) => {
+			if (isHeld.current) {
+				return;
+			}
+
+			isHeld.current = true;
+			setIsAsked(true);
 			const result = await act(sendRequest(SETUP_REF, words));
 
 			// Refused (it waits on an answer first): the words are kept, not lost.
 			if (!result.ok) {
 				keepWords(SETUP_REF, words);
+				release();
 			}
 
 			open();

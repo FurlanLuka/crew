@@ -67,22 +67,24 @@ const ProxyStatus = ({ machine }: { machine: string }) => {
 	const action = useCrewAction(machine);
 	const [trust, setTrust] = useState<string | null>(null);
 	const isAnswering = proxy.data?.listening === true;
+	const said = isAnswering
+		? 'Answering'
+		: proxy.data
+			? 'Not running'
+			: proxy.reply
+				? 'Not read'
+				: '…';
 
 	return (
 		<div className="os-item">
 			<div className="os-row">
 				<span className={`dot ${isAnswering ? 'good' : 'off'}`} />
 				<b className="os-grow">Proxy</b>
-				<span className={isAnswering ? 'tone-good' : 'tone-off'}>
-					{isAnswering ? 'Answering' : 'Not running'}
-				</span>
+				<span className={isAnswering ? 'tone-good' : 'tone-off'}>{said}</span>
 			</div>
 			<small className="c-dim">Gives every dev server a name other devices can open</small>
-			{trust ? (
-				<p role="status">{trust}</p>
-			) : (
-				<ResultLine reply={action.last && !isOk(action.last) ? action.last : null} />
-			)}
+			<ResultLine reply={proxy.reply && !proxy.data ? proxy.reply : null} />
+			{trust ? <p role="status">{trust}</p> : <ResultLine reply={action.last} />}
 			<div className="os-btns">
 				<button
 					type="button"

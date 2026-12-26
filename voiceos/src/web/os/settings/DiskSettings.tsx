@@ -1,10 +1,12 @@
 // Disk: the trash and what crew left behind, each cleared after a confirm that says what goes.
 import { useState } from 'react';
 import { countOf } from '../../count.js';
-import { isOk, useCrew, useCrewAction } from '../../crew/api.js';
+import { isOk, type UseCrew, useCrew, useCrewAction } from '../../crew/api.js';
 import { Confirm, describeSize, ResultLine } from '../../crew/common.js';
 import { countLeftovers, describeLeftovers, type TrashInfo } from '../../crew/settings.js';
 import { PerMachine } from './PerMachine.js';
+
+const describeUnread = (read: UseCrew<unknown>): string => (read.reply ? 'Not read' : '…');
 
 const Disk = ({ machine }: { machine: string }) => {
 	const trash = useCrew<TrashInfo>(machine, { type: 'trash' });
@@ -19,10 +21,6 @@ const Disk = ({ machine }: { machine: string }) => {
 		trash.refresh();
 		leftovers.refresh();
 	};
-
-	if (refused) {
-		return <ResultLine reply={refused} />;
-	}
 
 	return (
 		<>
@@ -45,7 +43,11 @@ const Disk = ({ machine }: { machine: string }) => {
 					<div className="os-row">
 						<b className="os-grow">Trash</b>
 						<span className="c-dim">
-							{trash.data?.entries ? describeSize(trash.data.bytes) : trash.data ? 'Empty' : '…'}
+							{trash.data?.entries
+								? describeSize(trash.data.bytes)
+								: trash.data
+									? 'Empty'
+									: describeUnread(trash)}
 						</span>
 					</div>
 					<small className="c-dim">
@@ -86,7 +88,11 @@ const Disk = ({ machine }: { machine: string }) => {
 					<div className="os-row">
 						<b className="os-grow">Left behind</b>
 						<span className="c-dim">
-							{leftCount ? countOf(leftCount, 'thing') : leftovers.data ? 'Nothing' : '…'}
+							{leftCount
+								? countOf(leftCount, 'thing')
+								: leftovers.data
+									? 'Nothing'
+									: describeUnread(leftovers)}
 						</span>
 					</div>
 					<small className="c-dim">
@@ -104,7 +110,18 @@ const Disk = ({ machine }: { machine: string }) => {
 					</div>
 				</div>
 			)}
-			<ResultLine reply={action.last} />
+			{refused && (
+				<>
+					<ResultLine reply={refused} />
+					<div className="os-btns">
+						<button type="button" className="btn sm ghost" onClick={handleDone}>
+							Try again
+						</button>
+					</div>
+				</>
+			)}
+			{/* A refusal is the confirm's own to show. */}
+			<ResultLine reply={isOk(action.last) ? action.last : null} />
 		</>
 	);
 };

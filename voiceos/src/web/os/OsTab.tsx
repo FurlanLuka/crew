@@ -147,6 +147,13 @@ const OsShell = ({ initial }: OsShellProps) => {
 	const [isPastFirstRun, setIsPastFirstRun] = useState(false);
 	const read = config.status === 'ready' ? config.config : null;
 
+	// Once Chat has been shown it stays: a later read never puts the first run over it.
+	useEffect(() => {
+		if (read?.isOnboarded) {
+			setIsPastFirstRun(true);
+		}
+	}, [read?.isOnboarded]);
+
 	// Back after a drop: crew may have restarted on a new build.
 	useEffect(() => {
 		if (status === 'open') {

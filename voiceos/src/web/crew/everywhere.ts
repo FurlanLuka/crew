@@ -68,8 +68,8 @@ interface DescribeWorkstreamsParams {
 	reads: MachineRead<unknown>[];
 }
 
-// The Workstreams page's line. What the list knows is what crew recorded: a server that died since is
-// its card's to say, so it never says that all is well.
+// The Workstreams page's line. What crew recorded, and what the last check of its servers saw, so it
+// never says that all is well.
 export const describeWorkstreams = ({ groups, reads }: DescribeWorkstreamsParams): string => {
 	const rows = groups.flatMap((group) => group.rows);
 	const failed = countFailed(groups);

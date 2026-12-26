@@ -8,6 +8,9 @@ import type { CrewEnvRow, CrewMember, CrewProject } from './types.js';
 import { describeOverride, readOverrides, toOverrideCommand } from './worktree.js';
 import { countOf } from '../count.js';
 
+// Crew sets values and wiring too, under an open card.
+const POLL_MS = 5_000;
+
 interface WorktreeEnvironmentProps {
 	machine: string;
 	worktreeRef: string;
@@ -21,7 +24,11 @@ export const WorktreeEnvironment = ({
 	members,
 	projects,
 }: WorktreeEnvironmentProps) => {
-	const overrides = useCrew<unknown>(machine, { type: 'ls_overrides', ref: worktreeRef });
+	const overrides = useCrew<unknown>(
+		machine,
+		{ type: 'ls_overrides', ref: worktreeRef },
+		{ pollMs: POLL_MS },
+	);
 	const action = useCrewAction(machine);
 	const [text, setText] = useState('');
 	const [project, setProject] = useState('');
@@ -30,6 +37,7 @@ export const WorktreeEnvironment = ({
 	const env = useCrew<CrewEnvRow[]>(
 		machine,
 		envFor ? { type: 'env', ref: worktreeRef, project: envFor } : null,
+		{ pollMs: POLL_MS },
 	);
 	const lines = readOverrides(overrides.data).map((entry) =>
 		describeOverride(entry.key, members, projects),

@@ -10,11 +10,12 @@ import {
 } from '../../crew/everywhere.js';
 import type { CrewWorkstream } from '../../crew/types.js';
 import { useCrewEverywhere } from '../../crew/use-crew-everywhere.js';
-import { usePane } from '../os-context.js';
+import { useOverview, usePane } from '../os-context.js';
 import type { CrewPageData } from '../tools/crew-tools.js';
 import { useLiveReport } from '../use-live-report.js';
 import { AskCrewRows } from './AskCrewRows.js';
 import { CrewList } from './CrewList.js';
+import { markFailing } from './failing.js';
 import { PageCard } from './PageCard.js';
 import { useCrewMachines, useReachable } from './use-crew-machines.js';
 import { useNamedRows } from './use-named-rows.js';
@@ -24,12 +25,16 @@ const POLL_MS = 5_000;
 export const WorkstreamsCard = ({ report }: ToolViewProps<CrewPageData, object>) => {
 	const { run, side, sideArgs } = usePane();
 	const machines = useCrewMachines();
+	const { workstreams } = useOverview();
 	const reads = useCrewEverywhere<CrewWorkstream[]>(
 		useReachable(machines),
 		{ type: 'ls_workstreams' },
 		{ pollMs: POLL_MS },
 	);
-	const groups = useMemo(() => groupWorkstreams(reads, machines), [reads, machines]);
+	const groups = useMemo(
+		() => markFailing(groupWorkstreams(reads, machines), workstreams),
+		[reads, machines, workstreams],
+	);
 
 	useLiveReport(useNamedRows(groups, isAllRead(reads)), report);
 

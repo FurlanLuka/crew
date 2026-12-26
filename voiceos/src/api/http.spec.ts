@@ -462,8 +462,24 @@ describe('os', () => {
 		expect(await read()).toBe(false);
 		expect(await read('phone-cookie')).toBe(true);
 
+		expect(
+			(await call({ booted, route: 'onboarded', method: 'POST', auth: 'phone-cookie', body: {} }))
+				.status,
+		).not.toBe(200);
+		expect(await read()).toBe(false);
+
 		expect((await post(booted, 'onboarded')).status).toBe(200);
 		expect(await read()).toBe(true);
+	});
+
+	it('Crew renamed → refused, it keeps its name', async () => {
+		const booted = boot();
+
+		expect(
+			(await call({ booted, route: 'sessions/setup/name', method: 'POST', body: { name: 'Bob' } }))
+				.status,
+		).toBe(400);
+		expect(booted.store.state.names.setup).toBeUndefined();
 	});
 
 	it('POST /onboarded → a Crew that found no Claude Code at the server’s start starts now', async () => {

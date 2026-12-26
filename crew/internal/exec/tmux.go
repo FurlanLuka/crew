@@ -381,11 +381,25 @@ func paneBusy(target string) bool {
 // reads it — quoted runs ('…', "…" with \-escapes) and bare characters up to
 // whitespace or a ; & | — so ShellQuote's '\” joins stay inside it. Pure.
 func RedactExports(line string) string {
+	redacted, _ := redactExports(line)
+	return redacted
+}
+
+// OpenExport is where the last export starts whose value nothing closes yet, -1
+// when there is none: what a reader of a growing log waits on, as the rest of
+// the value can still come. Pure.
+func OpenExport(text string) int {
+	_, open := redactExports(text)
+	return open
+}
+
+func redactExports(line string) (redacted string, open int) {
+	open = -1
 	var out strings.Builder
 	i := 0
 	for i < len(line) {
 		j := strings.Index(line[i:], "export ")
-		if j < 0 || (i+j > 0 && !isShellBoundary(line[i+j-1])) {
+		if j < 0 || (i+j > 0 && !isShellBoundary(line[i+j-1]) && !endsInColour(line[:i+j])) {
 			if j < 0 {
 				out.WriteString(line[i:])
 				break
@@ -406,16 +420,30 @@ func RedactExports(line string) string {
 		}
 		out.WriteString(line[start : name+1])
 		end, isClosed := skipShellWord(line, name+1)
-		// A quote nothing closes takes its own line alone, not the rest of a log.
-		if nl := strings.IndexByte(line[name+1:], '\n'); !isClosed && nl >= 0 {
-			end = name + 1 + nl
+		if !isClosed {
+			open = i + j
+		}
+		// A quote nothing closes takes its own line alone, not the rest of a log. Nor
+		// does one that closes lines below in anything but crew's own typing, which
+		// puts a ; after each value: that is a stray quote met by a later apostrophe,
+		// and the lines between are the server's.
+		if nl := strings.IndexByte(line[name+1:], '\n'); nl >= 0 && name+1+nl < end {
+			if !isClosed || (end < len(line) && line[end] != ';') {
+				end = name + 1 + nl
+			}
 		}
 		if end > name+1 {
 			out.WriteString("…")
 		}
 		i = end
 	}
-	return out.String()
+	return out.String(), open
+}
+
+// endsInColour: a colour code just ended, so what follows starts a word.
+func endsInColour(s string) bool {
+	at := strings.LastIndex(s, "\x1b[")
+	return at >= 0 && strings.HasSuffix(s, "m") && strings.Trim(s[at+2:len(s)-1], "0123456789;:") == ""
 }
 
 func isShellBoundary(c byte) bool {

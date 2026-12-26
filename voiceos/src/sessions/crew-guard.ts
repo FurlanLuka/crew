@@ -2,8 +2,8 @@
 // to the developer, whatever the permission mode. It stops accidents and misheard words, not a
 // hostile model (the accepted risk CLAUDE.md records), so the reading errs towards asking: quotes
 // are ignored, and a crew command counts wherever it stands in the line (behind ssh, inside a
-// command run from a string, after xargs, even in an echo). Names built by expansion are out of its
-// reach.
+// command run from a string, after xargs, even in an echo). A command built by expansion is out of its
+// reach; one whose arguments hold an expansion is not.
 import type { HookCallbackMatcher, HookEvent } from '@anthropic-ai/claude-agent-sdk';
 import { createLogger } from '../log.js';
 
@@ -62,7 +62,8 @@ const asksInCrew = (args: string[]): boolean => {
 
 	const rest = args.slice(at + 1);
 	const [noun = ''] = rest.filter((word) => !isFlag(word));
-	const isDryRun = rest.includes('--dry-run');
+	// kill's own short form; the others know only the long one.
+	const isDryRun = rest.includes('--dry-run') || (verb === 'kill' && rest.includes('-n'));
 
 	if (verb === 'server' || verb === 'voice') {
 		return asksOnServer(rest);
@@ -98,12 +99,36 @@ const asksInCrew = (args: string[]): boolean => {
 	}
 };
 
+// Innermost first, so a nested one is read from the inside out.
+const EXPANSION = /\$\(([^()]*)\)|\$\{([^{}]*)\}|`([^`]*)`/;
+
+// Stands where an expansion was: a word like any other, so it never cuts its command in two.
+const EXPANDED = 'EXPANDED';
+
+const isCrew = (word: string | undefined): boolean => word?.split('/').pop() === 'crew';
+
+// The line with each expansion made one word, then what ran inside them, as lines of their own.
+const liftExpansions = (line: string): string[] => {
+	const inner: string[] = [];
+	let outer = line;
+
+	for (let match = EXPANSION.exec(outer); match; match = EXPANSION.exec(outer)) {
+		const inside = match[1] ?? match[2] ?? match[3] ?? '';
+		// $(which crew) is crew.
+		const word = isCrew(inside.trim().split(/\s+/).at(-1)) ? 'crew' : EXPANDED;
+
+		inner.push(inside);
+		outer = `${outer.slice(0, match.index)}${word}${outer.slice(match.index + match[0].length)}`;
+	}
+
+	return [outer, ...inner];
+};
+
 // The line's commands as plain words: quotes and escapes dropped, split wherever a shell could start
 // another command, a comment left out.
 const readPlainCommands = (line: string): string[][] =>
-	line
-		.replace(/\\\r?\n/g, ' ')
-		.replace(/[\\'"]/g, '')
+	liftExpansions(line.replace(/\\\r?\n/g, ' ').replace(/[\\'"]/g, ''))
+		.join('\n')
 		.split(/[;&|\n()`{}<>]/)
 		.map((part) => {
 			const words = part.split(/\s+/).filter(Boolean);
@@ -114,7 +139,7 @@ const readPlainCommands = (line: string): string[][] =>
 
 export const needsDeveloper = (line: string): boolean =>
 	readPlainCommands(line).some((words) =>
-		words.some((word, at) => word.split('/').pop() === 'crew' && asksInCrew(words.slice(at + 1))),
+		words.some((word, at) => isCrew(word) && asksInCrew(words.slice(at + 1))),
 	);
 
 const readVersion = (text: string | null): number[] | null => {

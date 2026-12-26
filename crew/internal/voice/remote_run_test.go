@@ -46,6 +46,7 @@ func TestRunOnMachine(t *testing.T) {
 	os.Remove(MachinesFile())
 	t.Cleanup(func() { os.Remove(MachinesFile()) })
 	runSSH(t)
+	t.Setenv("CREW_IN_CHAT", "")
 	for _, host := range []string{"ok", "fails", "down"} {
 		if _, err := AddMachine(host, ""); err != nil {
 			t.Fatal(err)
@@ -60,6 +61,10 @@ func TestRunOnMachine(t *testing.T) {
 	code, stdout, stderr, err := run("ok")
 	if want := RemoteCrewCommand([]string{"ls", "--json"}) + "\ntyped\n"; code != 0 || err != nil || stdout != want || stderr != "warned\n" {
 		t.Errorf("ok: %d %v\n%q want\n%q\nstderr %q", code, err, stdout, want, stderr)
+	}
+	t.Setenv("CREW_IN_CHAT", "1")
+	if _, stdout, _, _ := run("ok"); !strings.HasPrefix(stdout, "env CREW_IN_CHAT=1 sh -lc ") {
+		t.Errorf("crew there must know a Chat session reads it: %q", stdout)
 	}
 	if code, _, _, err := run("fails"); code != 3 || err != nil {
 		t.Errorf("crew's own failure there: %d %v, want 3 and no error of ours", code, err)

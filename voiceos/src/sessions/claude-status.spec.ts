@@ -81,4 +81,17 @@ describe('createClaudeRunner', () => {
 		expect(JSON.parse(output)).toEqual({ loggedIn: false, seen: 'this' });
 		expect(readSignedIn(output)).toBe(false);
 	});
+
+	it('something it left running holds its output open → given up on, never waited for', async () => {
+		const bin = join(mkdtempSync(join(tmpdir(), 'voiceos-claude-')), 'claude');
+
+		writeFileSync(bin, '#!/bin/sh\necho "{}"\nsleep 3 &\n');
+		chmodSync(bin, 0o755);
+		const started = Date.now();
+
+		await expect(createClaudeRunner({ PATH: process.env.PATH }, 100)(bin, [])).rejects.toThrow(
+			'timed out',
+		);
+		expect(Date.now() - started).toBeLessThan(2_000);
+	});
 });

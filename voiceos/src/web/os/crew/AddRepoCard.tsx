@@ -10,6 +10,7 @@ import { SideFrame } from '../SideFrame.js';
 import { AskCrewRows } from './AskCrewRows.js';
 import { describeWhere } from './ask-crew.js';
 import { MachinePicker } from './MachinePicker.js';
+import { useOutcome } from './use-outcome.js';
 import { useCrewMachines } from './use-crew-machines.js';
 
 export const AddRepoCard = () => {
@@ -17,24 +18,37 @@ export const AddRepoCard = () => {
 	const machines = useCrewMachines();
 	const [machine, setMachine] = useState(LOCAL_MACHINE);
 	const action = useCrewAction(machine);
+	const finish = useOutcome();
 	const [source, setSource] = useState('');
 	const [typedName, setTypedName] = useState<string | null>(null);
 	const plan = planRepo({ source, name: typedName });
 	const title = machines.find((each) => each.id === machine)?.title ?? machine;
 	const scanned = machine === LOCAL_MACHINE ? ' on this Mac' : describeWhere(machine, title);
 
+	// What one machine refused says nothing of the next.
+	const pickMachine = (id: string) => {
+		setMachine(id);
+		action.clear();
+	};
+
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 
-		if (plan.command && isOk(await action.run(plan.command))) {
-			run('added', { repo: refOn(machine, plan.name) });
+		if (!plan.command) {
+			return;
 		}
+
+		finish({
+			reply: await action.run(plan.command),
+			name: plan.name,
+			open: () => run('added', { repo: refOn(machine, plan.name) }),
+		});
 	};
 
 	return (
 		<SideFrame label="Add a repo">
 			<form className="os-item os-form" onSubmit={(event) => void submit(event)}>
-				<MachinePicker machines={machines} value={machine} onPick={setMachine} />
+				<MachinePicker machines={machines} value={machine} onPick={pickMachine} />
 				<label className="os-field">
 					<span className="os-lbl">Git link or folder</span>
 					<input

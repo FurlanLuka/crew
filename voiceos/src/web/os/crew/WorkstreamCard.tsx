@@ -33,12 +33,15 @@ export const WorkstreamCard = ({
 	const { toast } = useOsActions();
 	const { machines, sessions } = useOverview();
 	const guard = useTurnGuard();
-	const { send } = useAskCrew();
+	const { send, isAsked } = useAskCrew();
 	const [isRemoving, setIsRemoving] = useState(false);
 	const machine = readMachine(ref);
 	const local = toLocalRef(ref);
 	const title = machineTitle(machines, machineOf(ref));
-	const { row, isGone, refusal, members, projects, refresh } = useWorkstream(machine, local);
+	const { row, isGone, refusal, members, projects, areHeldRead, refresh } = useWorkstream(
+		machine,
+		local,
+	);
 	const name = row ? readWorkstreamName(row) : data.name;
 	const where = describeWhere(machine, title);
 	const isActive = sessions.some((session) => session.ref === ref && session.isActive);
@@ -73,6 +76,8 @@ export const WorkstreamCard = ({
 						row={toWorktreeRow(row)}
 						members={members}
 						projects={projects}
+						isReading={!areHeldRead}
+						isFixAsked={isAsked}
 						onFix={(headline) =>
 							void send(describeFixRequest({ ref: local, machine, machineTitle: title, headline }))
 						}

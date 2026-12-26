@@ -28,11 +28,21 @@ interface CheckSectionProps {
 	project: CrewProject;
 	kept: CrewWorktree[];
 	check: RepoCheck;
+	// Crew was just asked, for either.
+	isAsked: boolean;
 	onSetUp: () => void;
 	onFix: (headline: string) => void;
 }
 
-const CheckSection = ({ machine, project, kept, check, onSetUp, onFix }: CheckSectionProps) => {
+const CheckSection = ({
+	machine,
+	project,
+	kept,
+	check,
+	isAsked,
+	onSetUp,
+	onFix,
+}: CheckSectionProps) => {
 	const [isLogOpen, setIsLogOpen] = useState(false);
 	const view = readCheck(check.last, project.name, kept);
 	const isFailed = !check.isBusy && view.state === 'failed';
@@ -61,8 +71,13 @@ const CheckSection = ({ machine, project, kept, check, onSetUp, onFix }: CheckSe
 					{...(view.failure?.detail ? { log: view.failure.detail } : {})}
 					why={`${headline}. Its workstreams are left as they are.`}
 				>
-					<button type="button" className="btn sm" onClick={() => onFix(headline)}>
-						Ask Crew to fix it
+					<button
+						type="button"
+						className="btn sm"
+						disabled={isAsked}
+						onClick={() => onFix(headline)}
+					>
+						{isAsked ? 'Asked Crew' : 'Ask Crew to fix it'}
 					</button>
 					{!isLogOpen && (
 						<button type="button" className="btn sm ghost" onClick={() => setIsLogOpen(true)}>
@@ -88,8 +103,8 @@ const CheckSection = ({ machine, project, kept, check, onSetUp, onFix }: CheckSe
 			{check.refusal && <p className="result-line bad">! {check.refusal}</p>}
 			<div className="os-btns">
 				{isNew && (
-					<button type="button" className="btn sm primary" onClick={onSetUp}>
-						Ask Crew to set it up
+					<button type="button" className="btn sm primary" disabled={isAsked} onClick={onSetUp}>
+						{isAsked ? 'Asked Crew' : 'Ask Crew to set it up'}
 					</button>
 				)}
 				<button
@@ -111,13 +126,17 @@ export const RepoCard = ({
 	report,
 }: ToolViewProps<RepoPaneData, { repo: string }>) => {
 	const { machines } = useOverview();
-	const { send } = useAskCrew();
+	const { send, isAsked } = useAskCrew();
 	const machine = readMachine(repo);
 	const name = toLocalRef(repo);
 	const title = machineTitle(machines, machineOf(repo));
 	const where = describeWhere(machine, title);
 	const pool = useCrew<CrewProject[]>(machine, { type: 'ls_projects' }, { pollMs: 5_000 });
-	const workstreams = useCrew<CrewWorkstream[]>(machine, { type: 'ls_workstreams' });
+	const workstreams = useCrew<CrewWorkstream[]>(
+		machine,
+		{ type: 'ls_workstreams' },
+		{ pollMs: 5_000 },
+	);
 	const worktrees = useCrew<CrewWorktree[]>(machine, { type: 'ls_worktrees' }, { pollMs: 5_000 });
 	const check = useRepoCheck(machine, name);
 	const project = pool.data?.find((each) => each.name === name) ?? null;
@@ -153,6 +172,7 @@ export const RepoCard = ({
 						project={project}
 						kept={worktrees.data ?? []}
 						check={check}
+						isAsked={isAsked}
 						onSetUp={() =>
 							void send(describeRepoSetUp({ ref: name, machine, machineTitle: title }))
 						}

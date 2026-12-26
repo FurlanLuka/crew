@@ -11,6 +11,7 @@ import { toStreamItem } from '../adapt.js';
 import { machineTitle } from '../look.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
 import { useIsDictatingHere } from '../use-dictating.js';
+import { withServers } from './failing.js';
 
 const POLL_MS = 4_000;
 
@@ -54,7 +55,12 @@ export const useCrewFocus = (session: ApiSession): CrewFocus | null => {
 		{ pollMs: POLL_MS },
 	);
 	const row = ref ? list.data?.find((each) => each.ref === toLocalRef(ref)) : undefined;
-	const state = row ? readWorkstreamState(row) : null;
+	const state = row
+		? withServers(
+				readWorkstreamState(row),
+				workstreams.find((each) => each.ref === ref),
+			)
+		: null;
 	const isInstalling = row?.installing ?? false;
 	const isRead = row !== undefined;
 

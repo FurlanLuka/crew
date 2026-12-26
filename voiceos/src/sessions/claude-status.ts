@@ -21,17 +21,24 @@ export const readSignedIn = (output: string): boolean | null => {
 
 // In a session's environment, so an API key sessions never use does not count as signed in.
 export const createClaudeRunner =
-	(env: Record<string, string | undefined>): RunClaude =>
+	(env: Record<string, string | undefined>, timeoutMs = STATUS_TIMEOUT_MS): RunClaude =>
 	async (bin, args) => {
 		const claude = Bun.spawn([bin, ...args], {
 			env,
 			stdin: 'ignore',
 			stdout: 'pipe',
 			stderr: 'ignore',
-			timeout: STATUS_TIMEOUT_MS,
+			timeout: timeoutMs,
 		});
+		// The timeout above ends claude alone: a process it left holding stdout would keep this open.
+		const late = Promise.withResolvers<never>();
+		const timer = setTimeout(() => late.reject(new Error('timed out')), timeoutMs);
 
-		return new Response(claude.stdout).text();
+		try {
+			return await Promise.race([new Response(claude.stdout).text(), late.promise]);
+		} finally {
+			clearTimeout(timer);
+		}
 	};
 
 interface CreateClaudeStatusReaderParams {

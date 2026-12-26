@@ -142,6 +142,57 @@ describe('the Workstreams page', () => {
 		await context.close();
 	});
 
+	it('a server died since it was started → its row says so, not Running', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const setServer = (state: 'running' | 'died') =>
+			h.server.store.dispatch({
+				type: 'dev_servers',
+				ref: FRONT,
+				servers: [{ name: 'api', port: 8000, url: null, state, detail: null }],
+				isSettled: true,
+			});
+
+		setServer('running');
+		await row(page, FRONT).getByText('Running').waitFor({ timeout: 5000 });
+		setServer('died');
+		await row(page, FRONT).getByText('api died').waitFor({ timeout: 5000 });
+		expect(await row(page, FRONT).locator('.dot.ask').count()).toBe(1);
+		await context.close();
+	});
+
+	it('a dev server Crew adds under an open card → listed without opening it again', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, FRONT);
+
+		await card.locator('.srv-line[data-server="web"]').waitFor({ timeout: 5000 });
+		await h.server.crew.runCrew('local', {
+			type: 'dev_add',
+			project: 'store-front',
+			name: 'docs',
+			port: 3300,
+			cmd: 'npm run docs',
+		});
+		await card.locator('.srv-line[data-server="docs"]').waitFor({ timeout: 10_000 });
+		await context.close();
+	});
+
+	it('Ask Crew to fix it, double-clicked → asked once', async () => {
+		const { context, page } = await openQuiet('/chat/workstreams');
+		const card = await openWorkstream(page, 'store-front/wrk1');
+
+		await card.getByRole('button', { name: 'Ask Crew to fix it' }).dblclick();
+		await waitForTitle(page, 'Crew');
+		const listAsked = () =>
+			sessionOf(SETUP_REF).stream.filter(
+				(item) => item.kind === 'user' && item.text.startsWith('In store-front/wrk1:'),
+			);
+
+		await waitUntil(() => listAsked().length > 0);
+		await page.waitForTimeout(500);
+		expect(listAsked()).toHaveLength(1);
+		await context.close();
+	});
+
 	it('Ask Crew to fix it → sent at once to Crew, whose card opens', async () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, 'store-front/wrk1');
