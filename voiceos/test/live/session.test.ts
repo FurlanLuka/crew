@@ -85,6 +85,8 @@ describe.skipIf(!isLive)('live session core', () => {
 			type: 'worktrees',
 			worktrees: [{ ref: REF, label: REF, branch: 'main', cwd: dir, dirs: [], isPinned: false }],
 		});
+		// Only an active session's Claude runs: words to an inactive one wait in its queue.
+		store.dispatch({ type: 'activate', ref: REF });
 	};
 
 	beforeAll(() => configureLog({ quiet: true }));
