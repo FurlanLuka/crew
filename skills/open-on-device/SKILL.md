@@ -1,5 +1,5 @@
 ---
-name: proxy
+name: open-on-device
 description: >
   Opens a crew dev server on a phone, iPad or another computer, and finds out why a --proxy URL works
   here but not there (nip.io, Tailscale, HTTPS). Use when a crew LAN hostname fails elsewhere or the

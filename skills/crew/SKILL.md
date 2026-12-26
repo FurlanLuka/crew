@@ -93,7 +93,7 @@ cause, `crew verify <ref> <repo> --wait`.
 left. Inside Chat the `open_task` tool does the same. It waits until the user starts it; say so.
 
 **Open it on a phone or iPad**. Two different things; ask which when unclear. If it worked before or "won't
-open", find out why before changing a setting: the `proxy` skill for a dev server, `crew server
+open", find out why before changing a setting: the `open-on-device` skill for a dev server, `crew server
 tailscale` and `crew server phones` for Chat.
 - *A dev server's page*: `crew dev restart <ref> --proxy`, relay the URLs. Off the home network, or
   with nip.io blocked: `crew config set server_ip $(tailscale ip -4)` first (ask), then

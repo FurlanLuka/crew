@@ -15,7 +15,7 @@ skills:
   - setup
   - import
   - status
-  - proxy
+  - open-on-device
 ---
 
 # crew

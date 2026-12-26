@@ -824,8 +824,12 @@ in place gets SIGKILLed on macOS (signature) — `rm` then `cp`, then `codesign 
 ## Claude Code plugin
 
 `.claude-plugin/` at the repo root ships the `crew` skill, the agent and four guided skills
-(`skills/{setup,import,status,proxy}` — auto-invoked from their descriptions, or
+(`skills/{setup,import,status,open-on-device}` — auto-invoked from their descriptions, or
 `/crew:<name>`) for Claude Code: `/plugin marketplace add FurlanLuka/crew`,
 then `/plugin install crew@crew`. Keep `skills/crew/` in step with the CLI — it is
 what an agent reads to drive crew; bump `plugin.json` with every change to it: an installed plugin only
 updates (`claude plugin update crew@crew`; `crew update` does not) when the version moved.
+
+Skills for working on crew itself stay in `.claude/skills/` and are not shipped: `voiceos-evals` and
+`debug-notes` (the developer's `/debug` notes, from the log to the fix; a commit that settles one ends
+with `Debug-note: <its time>`, which is how the next run knows).

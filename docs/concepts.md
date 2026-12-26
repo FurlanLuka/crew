@@ -340,7 +340,7 @@ proxy"*), and four guided skills that trigger on their own or as `/crew:<name>`:
 | `setup` | which repos, dev servers, bindings — builds the workstream and checks it |
 | `import` | where the export is, then each repo's decision (path, clone, replace) with you |
 | `status` | workstreams, running servers with their check verdict, recorded issues |
-| `proxy` | a `--proxy` URL that opens here but not on the phone |
+| `open-on-device` | a dev server on a phone, iPad or another computer, and why its `--proxy` URL fails there |
 
 ## Settings and the debug log
 
