@@ -1,6 +1,6 @@
 // A machine with no workstream yet, after the first run was skipped (or everything was removed):
 // the three ways to start, here instead of the first run.
-import type { SetupContext } from './common.js';
+import type { SetupContext } from '../crew/common.js';
 
 export const EmptyBoard = ({ ctx }: { ctx: SetupContext }) => (
 	<section className="empty-board" aria-label="Nothing set up yet">

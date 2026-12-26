@@ -1,7 +1,7 @@
 // A workstream's new name: its checkouts move and crew's branches are renamed with it.
 import { type FormEvent, useState } from 'react';
-import { isOk, useCrewAction } from './api.js';
-import { PageHead, ResultLine, type SetupContext } from './common.js';
+import { isOk, useCrewAction } from '../crew/api.js';
+import { PageHead, ResultLine, type SetupContext } from '../crew/common.js';
 
 interface RenameWorkstreamProps {
 	ctx: SetupContext;

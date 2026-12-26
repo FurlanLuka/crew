@@ -14,13 +14,13 @@ import { QueueList } from '../components/QueueList.js';
 import { SessionStream, readSessionStream } from '../components/SessionStream.js';
 import { SubagentsPanel } from '../components/SubagentsPanel.js';
 import { readSessionAsk } from '../screen-asks.js';
-import { useCrew } from './api.js';
-import type { SetupContext } from './common.js';
-import { type AskedFocus, findFocus, pickFocus } from './focus.js';
+import { useCrew } from '../crew/api.js';
+import type { SetupContext } from '../crew/common.js';
+import { type AskedFocus, findFocus, pickFocus } from '../crew/focus.js';
 import { MentionMenu } from './MentionMenu.js';
-import { listRecordedLines } from './recorded.js';
+import { listRecordedLines } from '../crew/recorded.js';
 import { setupRefFor } from './SetupShell.js';
-import type { CrewProject, CrewWorkstream } from './types.js';
+import type { CrewProject, CrewWorkstream } from '../crew/types.js';
 import { useMentions } from './use-mentions.js';
 import { WorktreePanel } from './WorktreePanel.js';
 

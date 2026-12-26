@@ -1,7 +1,7 @@
 // The export page's logic, pure: which projects a pick of workspaces brings along, and the one
 // crew export it runs.
 import type { SetupCommand } from '../../crew/commands.js';
-import type { CrewWorkspace } from './types.js';
+import type { CrewWorkspace } from '../crew/types.js';
 
 export const membersOf = (workspace: CrewWorkspace): string[] =>
 	(workspace.projects ?? []).map((project) => project.name);

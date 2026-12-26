@@ -1,14 +1,14 @@
 // The board's Workstreams tab: one group per project, each workstream a row with its repos and its
 // state in a few tags; "+ new" on a group makes another in that project.
-import { type SetupContext, followRow } from './common.js';
+import { type SetupContext, followRow } from '../crew/common.js';
 import { countOf } from '../count.js';
-import type { CrewProject, CrewWorkstream } from './types.js';
+import type { CrewProject, CrewWorkstream } from '../crew/types.js';
 import {
 	describeRepos,
 	describeWorkstreamTags,
 	groupByProject,
 	readWorkstreamName,
-} from './workstreams.js';
+} from '../crew/workstreams.js';
 
 interface WorkstreamsTableProps {
 	ctx: SetupContext;

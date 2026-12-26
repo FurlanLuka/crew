@@ -1,7 +1,7 @@
 // crew's own log (crew debug), read only while it is open.
 import { useState } from 'react';
-import { useCrew } from '../api.js';
-import type { SetupContext } from '../common.js';
+import { useCrew } from '../../crew/api.js';
+import type { SetupContext } from '../../crew/common.js';
 
 export const CrewLog = ({ ctx }: { ctx: SetupContext }) => {
 	const [isOpen, setIsOpen] = useState(false);

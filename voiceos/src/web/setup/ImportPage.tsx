@@ -4,8 +4,8 @@
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { countOf } from '../count.js';
 import { type RunnerRow, isCleanFinish, listRunnerRows } from '../home/first-run.js';
-import { isOk, readCrewLine, runCrew, useCrew } from './api.js';
-import { PageHead, type SetupContext } from './common.js';
+import { isOk, readCrewLine, runCrew, useCrew } from '../crew/api.js';
+import { PageHead, type SetupContext } from '../crew/common.js';
 import { DOT_BY_STATE, RunnerLine, StepLine, TickRow, toggle } from './flow.js';
 import {
 	CHOICE_LABELS,
@@ -20,9 +20,9 @@ import {
 	sectionOf,
 	startChoices,
 } from './import-plan.js';
-import { isRunning } from './progress.js';
-import { type PlanRow, readBundleMembers, readPlan } from './readers.js';
-import type { CrewSetupStatus, CrewWorkspace } from './types.js';
+import { isRunning } from '../crew/progress.js';
+import { type PlanRow, readBundleMembers, readPlan } from '../crew/readers.js';
+import type { CrewSetupStatus, CrewWorkspace } from '../crew/types.js';
 
 const STEPS = ['File', 'Choose', 'Getting it ready'];
 const POLL_MS = 2000;

@@ -4,7 +4,7 @@
 // and its Environment card. A folder workstream has its folder where the repos would be.
 import { useState } from 'react';
 import { refOn } from '../../shared/machine-ref.js';
-import { isOk, useCrew, useCrewAction } from './api.js';
+import { isOk, useCrew, useCrewAction } from '../crew/api.js';
 import {
 	Confirm,
 	LoadingRow,
@@ -12,10 +12,16 @@ import {
 	ResultLine,
 	type SetupContext,
 	describeSize,
-} from './common.js';
-import { ServersCard } from './ServersCard.js';
-import type { CrewDryRun, CrewMember, CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
-import { WorktreeEnvironment } from './WorktreeValues.js';
+} from '../crew/common.js';
+import { ServersCard } from '../crew/WorkstreamServersCard.js';
+import type {
+	CrewDryRun,
+	CrewMember,
+	CrewProject,
+	CrewWorkstream,
+	CrewWorktree,
+} from '../crew/types.js';
+import { WorktreeEnvironment } from '../crew/WorktreeValues.js';
 import {
 	MODE_LABELS,
 	type Mode,
@@ -24,7 +30,7 @@ import {
 	readMode,
 	readWorkstreamName,
 	toWorktreeRow,
-} from './workstreams.js';
+} from '../crew/workstreams.js';
 import { countOf } from '../count.js';
 
 interface WorkstreamPageProps {

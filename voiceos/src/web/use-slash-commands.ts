@@ -4,7 +4,7 @@ import { type KeyboardEvent, useEffect, useState } from 'react';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import type { ClientMessage, SessionCommand } from '../shared/protocol.js';
 import { applyMenuKey } from './box-menu-keys.js';
-import { runCrew } from './setup/api.js';
+import { runCrew } from './crew/api.js';
 import {
 	describeUpdate,
 	filterCommands,

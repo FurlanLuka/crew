@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { readGolden } from '../../../test/support/fake-crew.js';
 import { exportCommand, listExported, listLoose } from './export.js';
-import type { CrewProject, CrewWorkspace } from './types.js';
+import type { CrewProject, CrewWorkspace } from '../crew/types.js';
 
 // crew's goldens: workspaces store-front (store-front, store-api, signals) and admin (store-front).
 const WORKSPACES = readGolden<CrewWorkspace[]>('ls-workspaces.json');

@@ -3,11 +3,11 @@
 // crew's check decides "ready".
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
-import { isOk, useCrew, useCrewAction } from './api.js';
-import { PageHead, ResultLine, type SetupContext } from './common.js';
-import { describeBindingSource, readPreview } from './environment.js';
+import { isOk, useCrew, useCrewAction } from '../crew/api.js';
+import { PageHead, ResultLine, type SetupContext } from '../crew/common.js';
+import { describeBindingSource, readPreview } from '../crew/environment.js';
 import { type ServerRow, listSources, planProjectSave, toRow } from './project-form.js';
-import type { CrewProject } from './types.js';
+import type { CrewProject } from '../crew/types.js';
 
 interface ProjectFormProps {
 	ctx: SetupContext;

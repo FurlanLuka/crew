@@ -1,10 +1,10 @@
 // The first run's logic, pure: which step crew's state allows, a runner's row as the flow draws it,
 // how far the workstream has come, and what the last step says.
 import { countOf } from '../count.js';
-import { type LineState, isRunning, listFailedProjects, readStepState } from '../setup/progress.js';
+import { type LineState, isRunning, listFailedProjects, readStepState } from '../crew/progress.js';
 import type { SetupCommand } from '../../crew/commands.js';
-import type { FoundCheckout } from '../setup/readers.js';
-import type { CrewProject, CrewSetupStatus } from '../setup/types.js';
+import type { FoundCheckout } from '../crew/readers.js';
+import type { CrewProject, CrewSetupStatus } from '../crew/types.js';
 
 export type FirstRunStep = 'intro' | 'repos' | 'workstream' | 'prepare' | 'ready';
 

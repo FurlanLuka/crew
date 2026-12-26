@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { readGolden } from '../../../test/support/fake-crew.js';
 import { listSources, planProjectSave, toRow } from './project-form.js';
-import type { CrewProject } from './types.js';
+import type { CrewProject } from '../crew/types.js';
 
 const PROJECTS = readGolden<CrewProject[]>('ls-projects.json');
 const API = PROJECTS.find((project) => project.name === 'store-api') as CrewProject;

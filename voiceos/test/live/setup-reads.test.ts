@@ -11,16 +11,16 @@ import type { CrewRunner } from '../../src/crew/adapter.js';
 import { type SetupCommand, type SetupCommandType, traitsOf } from '../../src/crew/commands.js';
 import { configureLog } from '../../src/log.js';
 import { LOCAL_MACHINE } from '../../src/shared/machine-ref.js';
-import { decideFirstRun, deriveProjectState, listProblems } from '../../src/web/setup/derive.js';
-import { readPreview } from '../../src/web/setup/environment.js';
+import { decideFirstRun, deriveProjectState, listProblems } from '../../src/web/crew/derive.js';
+import { readPreview } from '../../src/web/crew/environment.js';
 import {
 	describeCost,
 	readBases,
 	readCheckouts,
 	readLogText,
 	readPlan,
-} from '../../src/web/setup/readers.js';
-import { isRunning, listProgressLines } from '../../src/web/setup/progress.js';
+} from '../../src/web/crew/readers.js';
+import { isRunning, listProgressLines } from '../../src/web/crew/progress.js';
 import type {
 	CrewCheckStatus,
 	CrewEnvRow,
@@ -31,8 +31,8 @@ import type {
 	CrewSmoke,
 	CrewWorkspace,
 	CrewWorktree,
-} from '../../src/web/setup/types.js';
-import { listServerLines } from '../../src/web/setup/worktree.js';
+} from '../../src/web/crew/types.js';
+import { listServerLines } from '../../src/web/crew/worktree.js';
 import { LIVE_JSON_TYPES } from '../support/json-evidence.js';
 
 const crewBin = process.env.CREW_BIN ?? '';

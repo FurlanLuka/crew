@@ -1,9 +1,9 @@
 // Beside the setup chat: the worktree Claude is on, its servers card live — what verify, a restart
 // or a new dev server does shows here while Claude works.
-import { useCrew } from './api.js';
-import type { SetupContext } from './common.js';
-import { ServersCard } from './ServersCard.js';
-import type { CrewMember, CrewProject, CrewWorktree } from './types.js';
+import { useCrew } from '../crew/api.js';
+import type { SetupContext } from '../crew/common.js';
+import { ServersCard } from '../crew/WorkstreamServersCard.js';
+import type { CrewMember, CrewProject, CrewWorktree } from '../crew/types.js';
 
 const POLL_MS = 3000;
 

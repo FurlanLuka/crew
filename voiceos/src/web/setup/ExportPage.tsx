@@ -2,11 +2,11 @@
 // bundle where the browser saves files. The other machine imports it from its own Set up.
 import { useState } from 'react';
 import { countOf } from '../count.js';
-import { isOk, readCrewLine, runCrew, useCrew } from './api.js';
-import { PageHead, type SetupContext } from './common.js';
+import { isOk, readCrewLine, runCrew, useCrew } from '../crew/api.js';
+import { PageHead, type SetupContext } from '../crew/common.js';
 import { exportCommand, listExported, listLoose, membersOf } from './export.js';
 import { TickRow, toggle } from './flow.js';
-import type { CrewProject, CrewWorkspace } from './types.js';
+import type { CrewProject, CrewWorkspace } from '../crew/types.js';
 
 // A bundle crew wrote to stdout, saved where the browser saves files.
 const saveBundle = (text: string): void => {

@@ -2,9 +2,9 @@
 // optionally put in a workstream (a new one of its own, or one already here).
 import { type FormEvent, useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
-import { isOk, useCrew, useCrewAction } from './api.js';
-import { PageHead, ResultLine, type SetupContext } from './common.js';
-import type { CrewWorkstream } from './types.js';
+import { isOk, useCrew, useCrewAction } from '../crew/api.js';
+import { PageHead, ResultLine, type SetupContext } from '../crew/common.js';
+import type { CrewWorkstream } from '../crew/types.js';
 
 // The name crew gives a repo from its URL when none is typed.
 export const nameFromUrl = (url: string): string =>

@@ -1,7 +1,7 @@
 // A repo on this machine: what crew recorded (install, dev servers, environment), one line per
 // fact, its check, and its removal. AddProject.tsx is the form that records a new one.
 import { type ReactNode, useState } from 'react';
-import { useCrew, useCrewAction } from './api.js';
+import { useCrew, useCrewAction } from '../crew/api.js';
 import {
 	Confirm,
 	FailBlock,
@@ -9,12 +9,12 @@ import {
 	ResultLine,
 	type SetupContext,
 	formatAgo,
-} from './common.js';
-import { describeBindingSource } from './environment.js';
-import { describeCheckAction, describeStages, readCheck } from './derive.js';
-import { readLogText } from './readers.js';
-import type { CrewCheckStatus, CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
-import { listWorkstreamsOf } from './workstreams.js';
+} from '../crew/common.js';
+import { describeBindingSource } from '../crew/environment.js';
+import { describeCheckAction, describeStages, readCheck } from '../crew/derive.js';
+import { readLogText } from '../crew/readers.js';
+import type { CrewCheckStatus, CrewProject, CrewWorkstream, CrewWorktree } from '../crew/types.js';
+import { listWorkstreamsOf } from '../crew/workstreams.js';
 
 interface ProjectPageProps {
 	ctx: SetupContext;

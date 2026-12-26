@@ -4,8 +4,8 @@
 import { useEffect, useRef } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import type { BoardTab } from '../router.js';
-import { describeRefusal, useCrew } from './api.js';
-import { type SetupContext, followRow } from './common.js';
+import { describeRefusal, useCrew } from '../crew/api.js';
+import { type SetupContext, followRow } from '../crew/common.js';
 import {
 	type Problem,
 	decideFirstRun,
@@ -14,18 +14,18 @@ import {
 	listProblems,
 	readCheck,
 	summarizeList,
-} from './derive.js';
+} from '../crew/derive.js';
 import { ClaudeCard } from './ClaudeCard.js';
 import { EmptyBoard } from './EmptyBoard.js';
 import { WorkstreamsTable } from './WorkstreamsTable.js';
-import type { CrewCheckStatus, CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
+import type { CrewCheckStatus, CrewProject, CrewWorkstream, CrewWorktree } from '../crew/types.js';
 import { countOf } from '../count.js';
 import {
 	describeBoardLead,
 	listProjectWorkstreams,
 	listWorkstreamsOf,
 	toProblemRows,
-} from './workstreams.js';
+} from '../crew/workstreams.js';
 
 interface BoardProps {
 	ctx: SetupContext;

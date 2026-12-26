@@ -8,8 +8,8 @@ import { createInitialState, createSession } from '../../state/reducer.js';
 import { FirstRun } from '../home/FirstRun.js';
 import { ProblemsStrip } from './Board.js';
 import { ClaudeCard } from './ClaudeCard.js';
-import type { SetupContext } from './common.js';
-import { listProblems } from './derive.js';
+import type { SetupContext } from '../crew/common.js';
+import { listProblems } from '../crew/derive.js';
 
 const noop = () => undefined;
 

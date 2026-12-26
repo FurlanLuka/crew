@@ -10,7 +10,7 @@ import {
 	sectionOf,
 	startChoices,
 } from './import-plan.js';
-import { type PlanRow, readPlan } from './readers.js';
+import { type PlanRow, readPlan } from '../crew/readers.js';
 
 // crew's own plan: store-front here, store-api to clone, checkout-api already checked out
 // (found), infra-ops with no remote; workspaces store-front (needs store-api) and admin.

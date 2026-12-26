@@ -2,10 +2,10 @@
 // command that makes it with its main session.
 import { useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
-import { isOk, useCrew, useCrewAction } from '../setup/api.js';
-import { ResultLine } from '../setup/common.js';
+import { isOk, useCrew, useCrewAction } from '../crew/api.js';
+import { ResultLine } from '../crew/common.js';
 import { TickRow, toggle } from '../setup/flow.js';
-import type { CrewProject, CrewWorktree } from '../setup/types.js';
+import type { CrewProject, CrewWorktree } from '../crew/types.js';
 import { planFirstWorkstream } from './first-run.js';
 
 interface WorkstreamStepProps {

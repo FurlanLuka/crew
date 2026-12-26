@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { readGolden } from '../../../test/support/fake-crew.js';
-import type { CrewSetupStatus } from '../setup/types.js';
+import type { CrewSetupStatus } from '../crew/types.js';
 import {
 	describeReady,
 	firstStepFor,
@@ -10,7 +10,7 @@ import {
 	progressOf,
 	toAddCommand,
 } from './first-run.js';
-import { readCheckouts } from '../setup/readers.js';
+import { readCheckouts } from '../crew/readers.js';
 
 const status = (name: string): CrewSetupStatus => readGolden<CrewSetupStatus>(`${name}.json`);
 

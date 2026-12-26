@@ -1,5 +1,5 @@
 // Moving to another machine: what an export carries, and the way to its two pages.
-import type { SetupContext } from '../common.js';
+import type { SetupContext } from '../../crew/common.js';
 
 export const MoveSection = ({ ctx }: { ctx: SetupContext }) => (
 	<div className="cfg-sec">

@@ -1,12 +1,12 @@
 // crew check project: a clean checkout, the install, then every dev server has to answer. This is
 // what "ready" means. The page starts the check once, then follows crew's own status.
 import { useEffect, useState } from 'react';
-import { isOk, readCrewLine, runCrew, useCrew } from './api.js';
-import { FailBlock, PageHead, type SetupContext } from './common.js';
-import { describeIssue } from './derive.js';
-import { ProgressBox, isRunning, listFailedProjects, listProgressLines } from './progress.js';
-import type { CrewSetupStatus, CrewWorkstream } from './types.js';
-import { listWorkstreamsOf } from './workstreams.js';
+import { isOk, readCrewLine, runCrew, useCrew } from '../crew/api.js';
+import { FailBlock, PageHead, type SetupContext } from '../crew/common.js';
+import { describeIssue } from '../crew/derive.js';
+import { ProgressBox, isRunning, listFailedProjects, listProgressLines } from '../crew/progress.js';
+import type { CrewSetupStatus, CrewWorkstream } from '../crew/types.js';
+import { listWorkstreamsOf } from '../crew/workstreams.js';
 
 const POLL_MS = 2000;
 

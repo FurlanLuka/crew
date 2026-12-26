@@ -3,11 +3,11 @@
 // folder with no repos. Its page follows crew's runners after, until every repo is checked out,
 // installed and tried.
 import { type FormEvent, useState } from 'react';
-import { isOk, useCrew, useCrewAction } from './api.js';
-import { PageHead, ResultLine, type SetupContext } from './common.js';
-import { describeServer } from './derive.js';
-import { readBases } from './readers.js';
-import type { CrewProject, CrewWorkstream } from './types.js';
+import { isOk, useCrew, useCrewAction } from '../crew/api.js';
+import { PageHead, ResultLine, type SetupContext } from '../crew/common.js';
+import { describeServer } from '../crew/derive.js';
+import { readBases } from '../crew/readers.js';
+import type { CrewProject, CrewWorkstream } from '../crew/types.js';
 import {
 	MODE_LABELS,
 	type Mode,
@@ -17,7 +17,7 @@ import {
 	listProjectWorkstreams,
 	planWorkstream,
 	readWorkstreamName,
-} from './workstreams.js';
+} from '../crew/workstreams.js';
 
 interface NewWorkstreamProps {
 	ctx: SetupContext;

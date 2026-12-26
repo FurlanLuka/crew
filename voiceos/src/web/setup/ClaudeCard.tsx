@@ -1,8 +1,8 @@
 // The board's Setup with Claude box: what it is doing, or a line to ask it, with the "@" menu of this
 // machine's workstreams and repos. A workstream named in the question shows beside the chat at once.
 import { type FormEvent, useRef, useState } from 'react';
-import type { SetupContext } from './common.js';
-import { findRefIn } from './focus.js';
+import type { SetupContext } from '../crew/common.js';
+import { findRefIn } from '../crew/focus.js';
 import { MentionMenu } from './MentionMenu.js';
 import { isSetupBusy, setupRefFor } from './SetupShell.js';
 import { useMentions } from './use-mentions.js';

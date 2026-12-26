@@ -4,12 +4,12 @@
 // until it is finished or skipped (onboarded.json); crew's own state says where its steps start.
 import { useEffect, useRef, useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
-import { type UseCrew, isOk, useCrew, useCrewAction } from '../setup/api.js';
-import { FailBlock, ResultLine } from '../setup/common.js';
-import { describeIssue } from '../setup/derive.js';
-import { isRunning, listFailedProjects } from '../setup/progress.js';
+import { type UseCrew, isOk, useCrew, useCrewAction } from '../crew/api.js';
+import { FailBlock, ResultLine } from '../crew/common.js';
+import { describeIssue } from '../crew/derive.js';
+import { isRunning, listFailedProjects } from '../crew/progress.js';
 import { RunnerLine, StepLine } from '../setup/flow.js';
-import type { CrewProject, CrewSetupStatus } from '../setup/types.js';
+import type { CrewProject, CrewSetupStatus } from '../crew/types.js';
 import { ProjectsStep } from './ProjectsStep.js';
 import { WorkstreamStep } from './WorkstreamStep.js';
 import {

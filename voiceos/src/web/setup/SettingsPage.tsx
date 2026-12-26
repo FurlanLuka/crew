@@ -3,15 +3,15 @@
 // uninstall.
 import { useState } from 'react';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
-import { PageHead, type SetupContext } from './common.js';
-import { BackupsSection } from './settings/BackupsSection.js';
+import { PageHead, type SetupContext } from '../crew/common.js';
+import { BackupsSection } from '../crew/settings/BackupsSection.js';
 import { CrewLog } from './settings/CrewLog.js';
-import { DiskSection } from './settings/DiskSection.js';
-import { MachineConfig } from './settings/MachineConfig.js';
+import { DiskSection } from '../crew/settings/DiskSection.js';
+import { MachineConfig } from '../crew/settings/MachineConfig.js';
 import { MigrateSection } from './settings/MigrateSection.js';
 import { MoveSection } from './settings/MoveSection.js';
-import { UninstallSection } from './settings/UninstallSection.js';
-import { UpdateRow } from './settings/UpdateRow.js';
+import { UninstallSection } from '../crew/settings/UninstallSection.js';
+import { UpdateRow } from '../crew/settings/UpdateRow.js';
 
 export const SettingsPage = ({ ctx }: { ctx: SetupContext }) => {
 	const [isUninstalled, setIsUninstalled] = useState(false);

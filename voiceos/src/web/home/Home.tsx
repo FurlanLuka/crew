@@ -5,14 +5,14 @@ import { listActiveRefs } from '../../shared/active.js';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import { listWaitingRefs } from '../../shared/machines.js';
 import type { State } from '../../shared/protocol.js';
-import { useCrew } from '../setup/api.js';
+import { useCrew } from '../crew/api.js';
 import {
 	type OnboardingDecision,
 	decideFirstRun,
 	decideOnboarding,
 	describeSetupMeta,
-} from '../setup/derive.js';
-import type { CrewProject, CrewWorktree } from '../setup/types.js';
+} from '../crew/derive.js';
+import type { CrewProject, CrewWorktree } from '../crew/types.js';
 import { FirstRun } from './FirstRun.js';
 import { type Half, readLastHalf, readOpening, writeOpening } from './prefs.js';
 

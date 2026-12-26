@@ -5,9 +5,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { PendingAsk, Session, State } from '../../shared/protocol.js';
 import { createInitialState, createSession } from '../../state/reducer.js';
 import { SessionStream, readSessionStream } from '../components/SessionStream.js';
-import type { SetupContext } from './common.js';
+import type { SetupContext } from '../crew/common.js';
 import { SetupChat } from './SetupChat.js';
-import type { AskedFocus } from './focus.js';
+import type { AskedFocus } from '../crew/focus.js';
 import { setupRefFor } from './SetupShell.js';
 
 const noop = () => undefined;

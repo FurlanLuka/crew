@@ -6,7 +6,7 @@ import type { SetupCommand } from '../../crew/commands.js';
 import { listRunnerRows } from '../home/first-run.js';
 import { isOk, useCrew, useCrewAction } from './api.js';
 import { ResultLine, type SetupContext } from './common.js';
-import { DOT_BY_STATE } from './flow.js';
+import { DOT_BY_STATE } from '../setup/flow.js';
 import { LogPane } from './LogPane.js';
 import {
 	CARD_ACTIONS,

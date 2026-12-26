@@ -5,11 +5,11 @@ import type { SetupCommand } from '../../crew/commands.js';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import { countOf } from '../count.js';
 import { nameFromPath, nameFromUrl } from '../setup/AddProject.js';
-import { isOk, useCrew, useCrewAction } from '../setup/api.js';
-import { ResultLine } from '../setup/common.js';
+import { isOk, useCrew, useCrewAction } from '../crew/api.js';
+import { ResultLine } from '../crew/common.js';
 import { TickRow, toggle } from '../setup/flow.js';
-import { readCheckouts } from '../setup/readers.js';
-import type { CrewProject } from '../setup/types.js';
+import { readCheckouts } from '../crew/readers.js';
+import type { CrewProject } from '../crew/types.js';
 import { toAddCommand } from './first-run.js';
 
 const SEARCHED = '~/code, ~/projects, ~/dev, ~/src, ~/Developer, ~/work or ~/repos';

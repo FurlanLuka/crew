@@ -21,7 +21,7 @@ import type { Input, PendingAsk, State } from '../src/shared/protocol.js';
 import type { TaskInfo } from '../src/shared/tasks.js';
 import { createInitialState, reduce } from '../src/state/reducer.js';
 import { Store } from '../src/state/store.js';
-import type { CrewProject } from '../src/web/setup/types.js';
+import type { CrewProject } from '../src/web/crew/types.js';
 import { createFakeCrew, type FakeCrew } from '../test/support/fake-crew.js';
 import { createScriptedOs } from '../test/support/scripted-os.js';
 

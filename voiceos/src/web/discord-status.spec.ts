@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { CrewReply } from './setup/api.js';
+import type { CrewReply } from './crew/api.js';
 import { describeDiscordTarget, readDiscordView } from './discord-status.js';
 
 const ran = (code: number, stderr = ''): CrewReply => ({ code, stdout: '', stderr });

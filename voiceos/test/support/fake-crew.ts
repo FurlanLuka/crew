@@ -18,7 +18,7 @@ import type {
 	CrewSetupStatus,
 	CrewWire,
 	CrewWorkstream,
-} from '../../src/web/setup/types.js';
+} from '../../src/web/crew/types.js';
 
 const TESTDATA = join(import.meta.dir, '..', '..', 'testdata');
 

@@ -1,8 +1,8 @@
 // Workspaces from before crew 2.0: shown only when crew migrate --dry-run lists one.
 import { useState } from 'react';
-import { useCrew, useCrewAction } from '../api.js';
-import { Confirm, type SetupContext } from '../common.js';
-import { countRows } from './settings.js';
+import { useCrew, useCrewAction } from '../../crew/api.js';
+import { Confirm, type SetupContext } from '../../crew/common.js';
+import { countRows } from '../../crew/settings/settings.js';
 import { countOf } from '../../count.js';
 
 export const MigrateSection = ({ ctx }: { ctx: SetupContext }) => {

@@ -2,7 +2,7 @@
 // with, which workspaces can be made from those choices, and the commands one Import runs.
 import type { SetupCommand } from '../../crew/commands.js';
 import { countOf } from '../count.js';
-import type { PlanRow } from './readers.js';
+import type { PlanRow } from '../crew/readers.js';
 
 export type ChoiceKind = 'keep' | 'clone' | 'folder' | 'rename' | 'replace' | 'skip';
 

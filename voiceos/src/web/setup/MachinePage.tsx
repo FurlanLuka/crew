@@ -4,12 +4,12 @@ import { type FormEvent, useState } from 'react';
 import type { SetupCommand } from '../../crew/commands.js';
 import { LOCAL_MACHINE } from '../../shared/machine-ref.js';
 import { isValidHost } from '../../shared/machines.js';
-import { describeRefusal, isOk, useCrew, useCrewAction } from './api.js';
-import { Confirm, PageHead, ResultLine, type SetupContext } from './common.js';
-import { deriveProjectState } from './derive.js';
-import type { UpdateCheck } from './settings/settings.js';
-import type { CrewProject, CrewWorkstream, CrewWorktree } from './types.js';
-import { listWorkstreamsOf } from './workstreams.js';
+import { describeRefusal, isOk, useCrew, useCrewAction } from '../crew/api.js';
+import { Confirm, PageHead, ResultLine, type SetupContext } from '../crew/common.js';
+import { deriveProjectState } from '../crew/derive.js';
+import type { UpdateCheck } from '../crew/settings/settings.js';
+import type { CrewProject, CrewWorkstream, CrewWorktree } from '../crew/types.js';
+import { listWorkstreamsOf } from '../crew/workstreams.js';
 import { countOf } from '../count.js';
 
 export const MachinePage = ({ ctx }: { ctx: SetupContext }) => {

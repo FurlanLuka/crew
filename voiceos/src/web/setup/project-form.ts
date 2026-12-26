@@ -1,7 +1,7 @@
 // What the project form saves, pure: its server rows, the commands a save runs and where an
 // Environment value can come from.
 import type { SetupCommand } from '../../crew/commands.js';
-import type { CrewDevServer, CrewProject } from './types.js';
+import type { CrewDevServer, CrewProject } from '../crew/types.js';
 
 export interface ServerRow {
 	key: number;
