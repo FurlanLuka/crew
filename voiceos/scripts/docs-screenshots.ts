@@ -17,7 +17,7 @@ import { listAllowedOrigins } from '../src/gateway/auth.js';
 import { startGateway, type Gateway } from '../src/gateway/server.js';
 import { configureLog } from '../src/log.js';
 import { LOCAL_MACHINE, SETUP_REF } from '../src/shared/machine-ref.js';
-import type { Input, PendingAsk, State } from '../src/shared/protocol.js';
+import type { FirstRunState, Input, PendingAsk, State } from '../src/shared/protocol.js';
 import type { TaskInfo } from '../src/shared/tasks.js';
 import { createInitialState, reduce } from '../src/state/reducer.js';
 import { Store } from '../src/state/store.js';
@@ -822,8 +822,8 @@ interface Shot {
 	path?: string;
 	// What crew answers: the demo store (default), or nothing yet (a new Mac).
 	crew?: 'demo' | 'empty';
-	// Nobody has gone through the first run here.
-	isFirstRun?: boolean;
+	// How far the first run is here; over when left out.
+	firstRun?: FirstRunState;
 	// How long a setup runner takes in this shot's crew.
 	runMs?: number;
 	viewport?: { width: number; height: number };
@@ -1151,6 +1151,7 @@ const SHOTS: Shot[] = [
 			),
 		prepare: (page) => openBeside(page, 'Dev servers'),
 	},
+	{ name: 'home', path: '/chat', world: { isWrk1Asking: true }, stage: withWork },
 	{ name: 'sessions', path: '/chat/sessions', world: { isWrk1Asking: true }, stage: withWork },
 	{ name: 'session', path: sessionPath(MAIN), stage: withMainLine },
 	{ name: 'question', path: sessionPath(WRK1), world: { isWrk1Asking: true } },
@@ -1241,8 +1242,15 @@ const SHOTS: Shot[] = [
 	},
 
 	// The first run and Crew.
-	{ name: 'first-run', dir: 'crew', path: '/', crew: 'empty', isFirstRun: true, stage: newMac },
-	{ name: 'hello', dir: 'crew', path: '/', crew: 'empty', stage: newMac },
+	{ name: 'first-run', dir: 'crew', path: '/', crew: 'empty', firstRun: 'new', stage: newMac },
+	{
+		name: 'first-repo',
+		dir: 'crew',
+		path: '/',
+		crew: 'empty',
+		firstRun: 'underway',
+		stage: newMac,
+	},
 	{ name: 'crew', dir: 'crew', path: sessionPath(SETUP_REF) },
 	{
 		name: 'installing',
@@ -1555,7 +1563,7 @@ const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<vo
 		await page.goto(
 			`http://localhost:${gateway.port}${shot.phoneLink ? '/phone/docs-shot' : (shot.path ?? '/chat/sessions')}`,
 		);
-		await page.waitForSelector('.os-main h2, .os-inst, .first-run');
+		await page.waitForSelector('.os-main h2, .os-inst');
 		await shot.prepare?.(page);
 		// The stream scrolls to its end, crew's reads land and the mic settles.
 		await page.waitForTimeout(1200);
@@ -1608,7 +1616,7 @@ const main = async (): Promise<void> => {
 	const store = new SnapshotStore();
 	// One fake crew per shot, so a new Mac starts from nothing.
 	let crew: FakeCrew = createFakeCrew();
-	let isOnboarded = true;
+	let firstRun: FirstRunState = 'done';
 	const runCrew: RunSetupCommand = (machine, command) => crew.runCrew(machine, command);
 	// Chat's server side with its providers scripted: no key, no call.
 	const { os, switches } = createScriptedOs();
@@ -1624,7 +1632,12 @@ const main = async (): Promise<void> => {
 		// Any phone's link opens: the install guide's shots.
 		findPhone: () => ({ id: 'p1', name: 'Phone', keySha256: '', created: '' }),
 		runCrew,
-		firstRun: { isOnboarded: () => isOnboarded, finish: () => undefined },
+		firstRun: {
+			isOnboarded: () => firstRun === 'done',
+			isUnderway: () => firstRun === 'underway',
+			begin: () => undefined,
+			finish: () => undefined,
+		},
 		readClaude: () => Promise.resolve({ isInstalled: true, isSignedIn: true }),
 		os,
 	});
@@ -1651,8 +1664,8 @@ const main = async (): Promise<void> => {
 
 			shot.crewSetup?.(crew);
 			store.snapshot = staged;
-			isOnboarded = !shot.isFirstRun;
-			switches.keys = shot.isFirstRun ? NO_KEYS : keys;
+			firstRun = shot.firstRun ?? 'done';
+			switches.keys = shot.firstRun ? NO_KEYS : keys;
 			await shoot(browser, gateway, shot);
 		}
 	} finally {

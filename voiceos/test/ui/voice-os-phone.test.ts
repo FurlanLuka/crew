@@ -26,6 +26,9 @@ const IPHONE =
 
 const INSTALL = 'Save crew to your home screen';
 
+// What a phone's Home is headed by.
+const HOME = 'things need you';
+
 const phonePath = `/phone/${PAGE_PHONE_KEY}`;
 
 const pathOf = (page: Page) => new URL(page.url()).pathname;
@@ -77,20 +80,20 @@ describe('the phone link', () => {
 		await shoot(page, 'Phone-install');
 
 		await page.getByRole('button', { name: 'Keep using it in Safari' }).click();
-		await waitForTitle(page, 'Crew');
-		await waitUntil(() => pathOf(page) === '/chat/session/setup');
-		await shoot(page, 'Phone-crew');
+		await waitForTitle(page, HOME);
+		await waitUntil(() => pathOf(page) === '/chat');
+		await shoot(page, 'Phone-home');
 
 		// Waved away once: the link opens straight into it from then on.
 		await page.goto(h.server.url(phonePath));
-		await waitForTitle(page, 'Crew');
+		await waitForTitle(page, HOME);
 		await context.close();
 	});
 
 	it('from the home screen → straight into Chat, signed in by the link alone', async () => {
 		const { context, page } = await openLink({ width: 390, height: 844 }, { isInstalled: true });
 
-		await waitForTitle(page, 'Crew');
+		await waitForTitle(page, HOME);
 		expect(await page.getByRole('heading', { name: INSTALL }).count()).toBe(0);
 		await context.close();
 	});
@@ -98,7 +101,7 @@ describe('the phone link', () => {
 	it('on an iPad → the same page a computer gets: details on the right', async () => {
 		const { context, page } = await openLink({ width: 1180, height: 820 }, { isInstalled: true });
 
-		await waitForTitle(page, 'Crew');
+		await waitForTitle(page, 'What you can do');
 		await page.locator('.os-gear').click();
 		await waitForTitle(page, 'Settings');
 		await bigCard(page).locator('[data-ref="say"]').getByRole('button').first().click();

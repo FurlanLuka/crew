@@ -1,16 +1,14 @@
-// crew's first run and the Crew session in a real browser: how it opens, what it records, the
+// The Crew session in a real browser: how it opens, what it records, the
 // workstream it works on beside it, and what still works when its Claude does not.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { Page } from 'playwright';
 import type { SetupCommand } from '../../src/crew/commands.js';
 import { SETUP_REF } from '../../src/shared/machine-ref.js';
-import { NO_KEYS } from '../support/scripted-os.js';
 import { API, FRONT } from './os-seed.js';
 import {
 	bigCard,
 	h,
 	listOverflow,
-	open,
 	openQuiet,
 	registerHarness,
 	sideCard,
@@ -26,9 +24,9 @@ registerHarness();
 const commandsOf = (type: SetupCommand['type']): SetupCommand[] =>
 	h.server.crew.calls.filter((call) => call.command.type === type).map((call) => call.command);
 
-const firstRun = (page: Page) => page.getByRole('main', { name: 'First run' });
-
 const crewBox = (page: Page) => bigCard(page).locator('.os-box textarea');
+
+const CREW_PATH = `/chat/session/${SETUP_REF}`;
 
 const PHONE = { width: 390, height: 844 };
 
@@ -54,93 +52,11 @@ const reinstall = async () => {
 	await h.server.crew.runCrew('local', { type: 'setup_rerun', ref: FRONT });
 };
 
-describe('the first run', () => {
-	useFreshServer('test', NO_KEYS);
-
-	const openFirst = async (viewport?: { width: number; height: number }) => {
-		h.server.store.dispatch({ type: 'set_onboarded', onboarded: false });
-
-		return open('/', viewport);
-	};
-
-	it('no Claude Code → how to get it; installed and signed in meanwhile → on by itself, then Crew', async () => {
-		h.server.claude.status = { isInstalled: false, isSignedIn: null };
-		const { context, page } = await openFirst();
-
-		await page.getByRole('heading', { name: 'Install Claude Code first' }).waitFor();
-		expect(await firstRun(page).locator('code').allInnerTexts()).toEqual([
-			'curl -fsSL https://claude.ai/install.sh | bash',
-			'claude',
-		]);
-
-		h.server.claude.status = { isInstalled: true, isSignedIn: false };
-		await page.getByRole('heading', { name: 'Sign in to Claude Code' }).waitFor();
-		h.server.claude.status = { isInstalled: true, isSignedIn: true };
-		await page.getByRole('heading', { name: 'Add your voice keys' }).waitFor();
-		expect(h.server.store.state.onboarded).toBe(false);
-
-		await page.getByRole('button', { name: "Skip, I'll type" }).click();
-		await waitForTitle(page, 'Crew');
-		expect(h.server.store.state.onboarded).toBe(true);
-
-		await page.reload();
-		await waitForTitle(page, 'Crew');
-		expect(await firstRun(page).count()).toBe(0);
-		await context.close();
-	});
-
-	it('Claude Code cannot be asked → Continue anyway is there all the same', async () => {
-		h.server.claude.status = null;
-		const { context, page } = await openFirst();
-
-		await page.getByRole('button', { name: 'Continue anyway' }).click();
-		await page.getByRole('heading', { name: 'Add your voice keys' }).waitFor();
-		await context.close();
-	});
-
-	it('a key added there goes to crew alone, never to the tab’s session', async () => {
-		const { context, page } = await openFirst();
-		const soniox = firstRun(page).locator('[data-key="soniox"]');
-
-		await soniox.getByRole('button', { name: 'Add key for Soniox' }).click();
-		await soniox.locator('input').fill('soniox-secret');
-		await soniox.getByRole('button', { name: 'Save' }).click();
-		await waitUntil(() => commandsOf('keys_set').length === 1);
-		await firstRun(page).locator('.fr-actions').getByRole('button').click();
-		await waitForTitle(page, 'Crew');
-		expect(JSON.stringify(h.os.received)).not.toContain('soniox-secret');
-		await context.close();
-	});
-
-	it('leaving it could not be saved → Chat all the same; asked again on the next load', async () => {
-		const { context, page } = await openFirst();
-
-		await page.route('**/api/v1/onboarded', (route) => route.abort());
-		await page.getByRole('button', { name: "Skip, I'll type" }).click();
-		await waitForTitle(page, 'Crew');
-		await page.reload();
-		await firstRun(page).waitFor();
-		await context.close();
-	});
-
-	it('at phone width every step fits', async () => {
-		h.server.claude.status = { isInstalled: false, isSignedIn: null };
-		const { context, page } = await openFirst(PHONE);
-
-		await page.getByRole('heading', { name: 'Install Claude Code first' }).waitFor();
-		expect(await listOverflow(page)).toEqual([]);
-		await page.getByRole('button', { name: 'Continue anyway' }).click();
-		await page.getByRole('heading', { name: 'Add your voice keys' }).waitFor();
-		expect(await listOverflow(page)).toEqual([]);
-		await context.close();
-	});
-});
-
 describe('the Crew session', () => {
 	useFreshServer('test');
 
 	it('nothing said yet → what it is for and what to say, from the repos crew knows; a whole sentence pressed twice is sent once', async () => {
-		const { context, page } = await openQuiet('/');
+		const { context, page } = await openQuiet(CREW_PATH);
 		const words = 'Make a workstream with store-front and store-api, and start its dev servers';
 
 		await waitForTitle(page, 'Crew');
@@ -159,7 +75,7 @@ describe('the Crew session', () => {
 	});
 
 	it('one to finish (…) → in its box, ready to type, on a phone too; nothing sent', async () => {
-		const { context, page } = await openQuiet('/', PHONE);
+		const { context, page } = await openQuiet(CREW_PATH, PHONE);
 
 		await waitForTitle(page, 'Crew');
 		await bigCard(page).locator('.os-crew-hello .os-row-btn', { hasText: '…' }).first().click();
@@ -204,7 +120,7 @@ describe('the Crew session', () => {
 	});
 
 	it('its own agents are listed beside it, as on any session', async () => {
-		const { context, page } = await openQuiet('/');
+		const { context, page } = await openQuiet(CREW_PATH);
 
 		await waitForTitle(page, 'Crew');
 		h.server.store.dispatch({
@@ -225,7 +141,7 @@ describe('the Crew session', () => {
 
 	it('a crew command that recorded something → "✓ recorded" under it', async () => {
 		crewRan('crew dev add signals --name=web --port=3000');
-		const { context, page } = await openQuiet('/');
+		const { context, page } = await openQuiet(CREW_PATH);
 
 		await waitForTitle(page, 'Crew');
 		await page.locator('.rec-line', { hasText: 'recorded · Dev server: web :3000' }).waitFor();
@@ -260,7 +176,7 @@ describe('the Crew session', () => {
 	it('a workstream it works on, installing → its card opens beside by itself; closed, it stays closed', async () => {
 		await reinstall();
 		crewRan(`crew setup ${FRONT}`);
-		const { context, page } = await openQuiet('/');
+		const { context, page } = await openQuiet(CREW_PATH);
 		const card = sideCard(page, FRONT);
 
 		await card.waitFor();
@@ -277,7 +193,7 @@ describe('the Crew session', () => {
 
 	it('running already → a button, never a card by itself', async () => {
 		crewRan(`crew dev check ${FRONT}`);
-		const { context, page } = await openQuiet('/');
+		const { context, page } = await openQuiet(CREW_PATH);
 
 		await bigCard(page).getByRole('button', { name: 'Dev servers' }).waitFor();
 		await Bun.sleep(600);
@@ -288,7 +204,7 @@ describe('the Crew session', () => {
 	it('on a phone an install opens nothing over the conversation', async () => {
 		await reinstall();
 		crewRan(`crew setup ${FRONT}`);
-		const { context, page } = await openQuiet('/', PHONE);
+		const { context, page } = await openQuiet(CREW_PATH, PHONE);
 
 		await bigCard(page).getByRole('button', { name: 'Dev servers' }).waitFor();
 		await Bun.sleep(600);
@@ -304,7 +220,7 @@ describe('the Crew session', () => {
 			ref: SETUP_REF,
 			error: 'Claude Code is not installed on this machine.',
 		});
-		const { context, page } = await openQuiet('/');
+		const { context, page } = await openQuiet(CREW_PATH);
 		const hello = bigCard(page).locator('.os-crew-hello');
 
 		await hello.getByText('Install Claude Code first').waitFor();
@@ -332,7 +248,7 @@ describe('the Crew session', () => {
 		const isOpen = (id: string) => h.server.store.state.asks.some((each) => each.id === id);
 
 		ask('guard-1', 'crew rm store-front');
-		const { context, page } = await openQuiet('/');
+		const { context, page } = await openQuiet(CREW_PATH);
 
 		const sheet = page.getByRole('region', { name: 'permission' });
 
@@ -352,7 +268,7 @@ describe('the Crew session', () => {
 
 	it('words typed while its Claude is stopped → kept, and it is started again for them', async () => {
 		h.server.store.dispatch({ type: 'worker_exited', ref: SETUP_REF, error: 'spawn ENOENT' });
-		const { context, page } = await openQuiet('/');
+		const { context, page } = await openQuiet(CREW_PATH);
 
 		await bigCard(page).getByText('spawn ENOENT').first().waitFor();
 		h.server.effects.length = 0;
@@ -385,7 +301,7 @@ describe('the Crew session', () => {
 				suggestions: [],
 			},
 		});
-		const { context, page } = await openQuiet('/', PHONE);
+		const { context, page } = await openQuiet(CREW_PATH, PHONE);
 
 		await page.getByRole('region', { name: 'permission' }).waitFor();
 		expect(await listOverflow(page)).toEqual([]);
@@ -402,7 +318,7 @@ describe('the Crew session', () => {
 			.click();
 		await sideCard(page, FRONT).getByRole('button', { name: 'Restart' }).click();
 		await waitUntil(() => commandsOf('dev_restart').length === 1);
-		await page.getByRole('button', { name: 'crew Chat' }).click();
+		await page.getByRole('button', { name: 'Go back to Crew' }).click();
 		await waitForTitle(page, 'Crew');
 		await bigCard(page).getByText('spawn ENOENT').first().waitFor();
 		h.server.effects.length = 0;
@@ -435,7 +351,7 @@ describe('the way in', () => {
 		['/setup/repo/signals/edit', 'Repos'],
 		['/setup/settings', 'Settings'],
 		['/setup/chat', 'Crew'],
-		['/setup', 'Crew'],
+		['/setup', 'What you can do'],
 	])('%s, a bookmark from Set up → %s', async (path, title) => {
 		const { context, page } = await openQuiet(path);
 

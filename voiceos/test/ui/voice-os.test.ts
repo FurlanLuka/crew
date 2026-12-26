@@ -32,36 +32,40 @@ registerHarness();
 describe('the tab', () => {
 	useFreshServer();
 
-	it('a fresh tab opens on Crew, whatever needs you; reads only the chat API and its own socket', async () => {
+	it('a fresh tab opens on Home, whatever needs you; reads only the chat API and its own socket', async () => {
 		const { context, page, sockets } = await open('/');
 
-		await waitForTitle(page, 'Crew');
-		await waitUntil(() => page.url().endsWith('/chat/session/setup'));
-		// Things need the developer, and still none of them opens on its own.
-		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(1);
+		await waitForTitle(page, 'What you can do');
+		await waitUntil(() => page.url().endsWith('/chat'));
+		// Things need the developer, and still none of them opens on its own: Home lists them, so the
+		// bar has no button for them.
+		await sideCard(page, 'Now').getByRole('heading', { name: '5 things need you' }).waitFor();
+		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(0);
 		expect(await page.locator('.os-pane').count()).toBe(1);
-		// Crew is the big card, so nothing is on the rail.
 		expect(await page.getByRole('navigation', { name: 'Recently open' }).count()).toBe(0);
 		expect(sockets.every((url) => url.includes('/ws/os/'))).toBe(true);
 		expect(sockets.length).toBeGreaterThan(0);
 		await context.close();
 	});
 
-	it('the wordmark opens Crew, from the rail’s entry as well; both show it once', async () => {
+	it('the wordmark opens Home, which is never on the rail; Crew is one entry there', async () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`);
+		const entries = page.locator('.os-entry-title');
 
 		await waitForTitle(page, FRONT);
-		await page.getByRole('button', { name: 'Go back to Crew' }).click();
-		await waitForTitle(page, 'Crew');
-		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual([FRONT]);
-
-		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
-		await waitForTitle(page, FRONT);
-		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual(['Crew']);
-
+		expect(await entries.allInnerTexts()).toEqual(['Crew']);
 		await page.getByRole('button', { name: 'crew Chat' }).click();
+		await waitForTitle(page, 'What you can do');
+		expect(await entries.count()).toBe(0);
+		await waitUntil(() => page.url().endsWith('/chat'));
+
+		await page.getByRole('button', { name: 'Ask Crew' }).click();
 		await waitForTitle(page, 'Crew');
-		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual([FRONT]);
+		expect(await entries.allInnerTexts()).toEqual([FRONT]);
+
+		// Back walks through Home too.
+		await page.getByRole('button', { name: /Back/ }).first().click();
+		await waitForTitle(page, 'What you can do');
 		await context.close();
 	});
 
@@ -80,13 +84,13 @@ describe('the tab', () => {
 		await context.close();
 	});
 
-	it('closing the last card lands on Sessions, never an empty stage', async () => {
+	it('closing the last card lands on Home, never an empty stage', async () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
 		await h.os.closeAll(await sessionIdOf(page));
-		await waitForTitle(page, 'Sessions');
-		await waitUntil(() => page.url().endsWith('/chat/sessions'));
+		await waitForTitle(page, 'What you can do');
+		await waitUntil(() => page.url().endsWith('/chat'));
 		expect(await page.locator(`.os-pane[data-tool="${TOOL.session}"]`).count()).toBe(0);
 		await context.close();
 	});

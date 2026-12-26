@@ -40,6 +40,8 @@ export interface PageServer {
 	latency: { worktreesMs: number };
 	// What the first run is told of Claude Code; null: it cannot be asked.
 	claude: { status: ApiClaudeStatus | null };
+	// crew read again, as its own watch would: what was made since shows.
+	refreshWorktrees: () => Promise<void>;
 	url: (path?: string) => string;
 	loginUrl: (path?: string) => string;
 	stop: () => void;
@@ -59,6 +61,7 @@ export const startPageServer = ({
 	...crewOptions
 }: StartPageServerOptions = {}): PageServer => {
 	const crew = createFakeCrew(crewOptions);
+	const firstRun = createFirstRun(store);
 	const effects: string[] = [];
 	const latency = { worktreesMs: 0 };
 	const claude: PageServer['claude'] = { status: { isInstalled: true, isSignedIn: true } };
@@ -121,7 +124,10 @@ export const startPageServer = ({
 			madeChats.add(chat.ref);
 		}
 
-		store.dispatch({ type: 'worktrees', worktrees: [...listed, ...made, ...chats] });
+		const worktrees = [...listed, ...made, ...chats];
+
+		store.dispatch({ type: 'worktrees', worktrees });
+		firstRun.noteListed(worktrees.filter((each) => !each.isPinned));
 	};
 
 	store.onEffect((effect) => {
@@ -136,8 +142,6 @@ export const startPageServer = ({
 			queueMicrotask(() => store.dispatch({ type: 'session_started', ref: effect.ref }));
 		}
 	});
-
-	const firstRun = createFirstRun(store);
 
 	// crew has answered: what the store says of the first run then stands.
 	firstRun.noteListed([]);
@@ -184,6 +188,7 @@ export const startPageServer = ({
 		effects,
 		latency,
 		claude,
+		refreshWorktrees,
 		url: (path = '/') => `${base}${path}`,
 		// The login redirects to /; the page then goes where it is sent.
 		loginUrl: () => `${base}/login?token=${PAGE_TOKEN}`,
