@@ -29,6 +29,13 @@ const PAGES = [
 		search: `${SEARCH} This one is a grid of project cards with state, tasks and app links.`,
 	},
 	{
+		screen: 'about',
+		title: 'Home: what crew can do',
+		idea: 'Home says what crew does and what you can ask for, each one ready to press or say. What needs you stays in sight beside it, and comes first on the phone.',
+		works: 'Buttons do nothing here.',
+		search: `${SEARCH} This one explains what the app can do, with example requests to press or say.`,
+	},
+	{
 		screen: 'next',
 		title: 'Home: what next',
 		idea: 'Home starts with a message box for new work. Below it is one ranked list of what to do next: answer this, fix that, review this, start that.',

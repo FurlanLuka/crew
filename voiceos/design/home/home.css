@@ -28,6 +28,16 @@
 
 .os-side .hm-rows { gap: 8px; }
 
+/* What you can do */
+.hm-can { grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); }
+.hm-can .hm-now { padding: 0 2px; }
+.hm-can h3 { margin: 0; padding: 0 2px; font: 600 15.5px var(--sys); }
+.hm-can .hm-ws { gap: 8px; }
+.hm-can .os-row-btn { background: rgba(255, 255, 255, 0.045); }
+.hm-can .os-row-btn:hover { background: var(--fill-hover); }
+.dot.hm-none { display: none; }
+.hm-can .hm-rows { margin-top: 4px; }
+
 /* What next */
 .hm-next { width: 100%; max-width: 760px; margin: 0 auto; padding: 44px 0 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .hm-brief { display: grid; gap: 10px; padding: 0 10px; }

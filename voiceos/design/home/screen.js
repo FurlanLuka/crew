@@ -117,6 +117,31 @@ const SCREENS = {
 			<div class="os-list hm-list"><div class="hm-grid">${sorted.map(card).join('')}</div><div class="os-list-end"><button class="os-list-more">Start a session</button><button class="os-list-more">New workstream</button><button class="os-list-more">Ask Crew</button></div></div>${voiceBar(hint)}</section></div>`;
 	},
 
+	// What crew is for, as things to press or say; what waits on you stays beside it, first on a phone.
+	about() {
+		// Each one is an action the page has (say-examples.ts, suggestions.ts).
+		const CAN = [
+			{ head: 'Start work', now: 'Each workstream has its own copy of your repos and its own Claude.', says: [['Start a session', 'On any of your machines'], ['new task: fix the cart totals', 'Another Claude does it beside the session']] },
+			{ head: 'Follow it', now: 'Sessions work by themselves and turn blue when they need you.', says: [['what needs me', 'Opens what waits on you'], ['open store-front', 'Shows its conversation']] },
+			{ head: 'Run your apps', now: 'crew starts the dev servers of each workstream and watches them.', says: [['dev servers', 'In a session: opens them beside it'], ['open the page', 'In a session: opens its app in a new tab']] },
+			{ head: 'Set things up', now: 'Ask Crew in your own words. It asks before it removes anything.', says: [['Add another repo', 'Finds how it installs and runs'], ['Connect another machine', 'Its sessions show up here too']] },
+		];
+		const open = needs();
+		const says = ([words, does]) => `<button type="button" class="os-row-btn"><span class="os-row-text"><b>${/^[A-Z]/.test(words) ? words : `“${words}”`}</b><small>${does}</small></span><span class="c-dim">›</span></button>`;
+		const cards = `<div class="hm-grid hm-can">${CAN.map((each) => `<article class="hm-ws"><h3>${each.head}</h3><p class="hm-now">${each.now}</p><div class="hm-rows">${each.says.map(says).join('')}</div></article>`).join('')}</div>`;
+		const waiting = open.map((need) => sideRow({ title: need.short, where: need.who, line: need.kind }, need.id === 'server' ? 'ask' : 'needs')).join('');
+		const now = (open.length ? section('needs you', `<div class="hm-rows">${waiting}</div>`) : '') + section('finished', rowsOf(TASKS.done, 'good', sideRow));
+		const rest = section('working', rowsOf(working(), 'running', sideRow));
+		const more = '<div class="os-list-end"><button class="os-list-more">Everything you can say</button><button class="os-list-more">Ask Crew</button></div>';
+		const title = open.length ? thingsNeed(open.length) : 'Nothing needs you';
+		const hint = small.matches ? 'Say “what needs me”' : 'Say “what needs me”, or “ask Crew to add the signals repo”';
+		const top = small.matches ? head(title, open.length ? 'needs' : 'good', '6 workstreams on This Mac and build-box') : head('What you can do', 'hm-none', '6 workstreams on This Mac and build-box · click, type or say it');
+		const body = small.matches ? now + section('what you can do', cards) + more : cards + more;
+		const side = small.matches ? '' : `<aside class="os-side"><div class="os-card-head"><h3>${title}</h3></div><div class="os-side-body">${now}${rest}</div></aside>`;
+
+		return topBar(false) + `<div class="os-body"><section class="os-card os-main">${top}<div class="os-list hm-list">${body}</div>${voiceBar(hint)}</section>${side}</div>`;
+	},
+
 	// A sentence on where things stand, the message box, then one ranked list of next moves.
 	next() {
 		const open = needs();
