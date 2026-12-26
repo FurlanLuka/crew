@@ -32,7 +32,11 @@ export type Candidate = (
 	/** The answer to "Did you mean: X?": the workspace offered one thing, and waits for a yes or a no */
 	| { kind: 'offer'; key: string; label: string; answer: 'yes' | 'no' }
 	| { kind: 'meta'; key: string; label: string; meta: MetaKind }
-) & { group?: string };
+) & {
+	group?: string;
+	/** The `group` of the candidate that would open the same card: "open it" and "go back to it" are one request */
+	reaches?: string;
+};
 
 const META: Record<MetaKind, string> = {
 	answer_from_screen:
@@ -51,6 +55,31 @@ const ANSWER_OBSERVED =
 /** What Jev reads for an action: its label, with the hint that tells look-alikes apart. */
 const jevLabelOf = (action: ActionSpec): string =>
 	action.hint ? `${action.label} (${action.hint})` : action.label;
+
+const focusGroupOf = (groupId: string): string => `focus:${groupId}`;
+
+/**
+ * The group in orbit an action would only bring back, as `place` decides: beside another card, or in place of a
+ * side pane, it opens a card of its own.
+ */
+const reachesOf = (
+	state: WorkspaceState,
+	action: ActionSpec,
+	paneId: string | null,
+): { reaches?: string } => {
+	const isInItsPlace =
+		action.placement === 'beside' ||
+		(action.placement === 'replace' && paneId !== null && paneId !== centreOf(state)[0]?.id);
+
+	if (isInItsPlace || Object.keys(action.params).length > 0) {
+		return {};
+	}
+
+	const key = groupKeyOf(action.tool, action.args);
+	const group = state.groups.slice(1).find((g) => g.key === key);
+
+	return group ? { reaches: focusGroupOf(group.id) } : {};
+};
 
 interface CandidatesParams {
 	state: WorkspaceState;
@@ -121,6 +150,7 @@ export const candidatesOf = ({
 			action,
 			paneId: null,
 			resultId: null,
+			...reachesOf(state, action, null),
 		});
 	}
 
@@ -133,6 +163,7 @@ export const candidatesOf = ({
 				action,
 				paneId: pane.id,
 				resultId: pane.resultId,
+				...reachesOf(state, action, pane.id),
 				// A pane's own close does what "close this pane" does: a near-tie between them is never asked about
 				...(action.tool === CLOSE_TOOL ? { group: `close:${pane.id}` } : {}),
 			});
@@ -177,7 +208,7 @@ export const candidatesOf = ({
 				: 'Go back, to where I was before',
 			builtin: 'back',
 			paneId: null,
-			group: back.kind === 'focus' ? `focus:${back.groupId}` : `close:${back.paneId}`,
+			group: back.kind === 'focus' ? focusGroupOf(back.groupId) : `close:${back.paneId}`,
 		});
 	}
 
@@ -218,7 +249,7 @@ export const candidatesOf = ({
 				key: `focus.${group.id}`,
 				label: `Go back to ${main.result.spokenTitle} (in orbit)`,
 				groupId: group.id,
-				group: `focus:${group.id}`,
+				group: focusGroupOf(group.id),
 			});
 		}
 	}

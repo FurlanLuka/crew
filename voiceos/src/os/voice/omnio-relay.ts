@@ -5,7 +5,15 @@ import { CONTINUES_MS } from '../message-hold.js';
 import type { Observer, TurnOutcome } from '../observer.js';
 import { VOICE_OS_ASSISTANT } from '../providers/assistant.js';
 import { listeningCommandOf } from '../rules/listening.js';
-import { CAPTURED, isUnspoken, type Outcome, refused, SPOKEN } from '../session/outcome.js';
+import {
+	CAPTURED,
+	isShown,
+	isSilent,
+	quietensReply,
+	type Outcome,
+	refused,
+	SPOKEN,
+} from '../session/outcome.js';
 import type { MessagePane, WorkspaceSession } from '../session/session.js';
 import type { WordSlot } from '../word-order.js';
 import { isSameRequest } from './early-turn.js';
@@ -108,10 +116,10 @@ export class OmnioRelay {
 	private newWordsAt = Number.NEGATIVE_INFINITY;
 	private isContinued = false;
 	private isUtteranceNew = true;
-	/** The turn of the last words heard: only its delivery may quieten what Omnio says next */
+	/** The turn of the last words heard: only its outcome may quieten what Omnio says next */
 	private heardTurn = '';
-	/** Quiet because the last words went to a pane, until something else is said */
-	private isQuietAfterDelivery = false;
+	/** Quiet because the last words went to a pane, or the screen answered them, until something else is said */
+	private isQuietAfterAnswer = false;
 	private readonly claimed = new Map<string, ClaimedWords>();
 	/** Turns whose tool call was answered with nothing before they ran: what comes of them has to be told */
 	private readonly owed = new Set<string>();
@@ -284,6 +292,8 @@ export class OmnioRelay {
 
 		this.note({ type: 'reply_due' });
 		this.isTypedLast = true;
+		// Answered next, so the news is no longer the last thing said
+		this.sinceNews = 'none';
 		this.line.sendJson({ type: 'user_text', text });
 	}
 
@@ -324,7 +334,10 @@ export class OmnioRelay {
 	}
 
 	/** A click changed the screen: Omnio is told what happened and stops treating the next call as a repeat. */
-	clicked(label: string, { done, speech }: { done: boolean; speech: string }): void {
+	clicked(
+		label: string,
+		{ done, speech, isSeen = false }: { done: boolean; speech: string; isSeen?: boolean },
+	): void {
 		// A refused click changed nothing: keep the repeat cache, so a held request's retry never runs twice
 		if (done) {
 			this.apply({ type: 'event_sent' });
@@ -334,6 +347,13 @@ export class OmnioRelay {
 		}
 
 		if (!this.canTalk || this.isPaused) {
+			return;
+		}
+
+		// Told of a click right after news, Omnio says the news again; the screen shows what the click did
+		if (done && (isSeen || this.sinceNews === 'news')) {
+			log.info('click not told', { reason: isSeen ? 'shown' : 'right after news' });
+
 			return;
 		}
 
@@ -502,7 +522,7 @@ export class OmnioRelay {
 			this.noteNewWords();
 
 			// What is said about new words is to be heard, and they may run early
-			if (this.isQuietAfterDelivery) {
+			if (this.isQuietAfterAnswer) {
 				this.setMuted(false);
 			}
 		}
@@ -648,7 +668,7 @@ export class OmnioRelay {
 	}
 
 	private setMuted(isMuted: boolean): void {
-		this.isQuietAfterDelivery = false;
+		this.isQuietAfterAnswer = false;
 		this.gate.set(isMuted || !this.canTalk, this.quiet.speakingIndex);
 	}
 
@@ -747,12 +767,13 @@ export class OmnioRelay {
 				});
 
 				return;
-			case 'drop_claim':
+			case 'drop_claim': {
 				this.observer.takeKept(effect.earlyTurnId);
 				this.turns.dropClaim(effect.turnId);
 				void this.runLate(effect.turnId);
 
 				return;
+			}
 			case 'resolve_with_early': {
 				const outcome = this.turns.finishedAs(effect.earlyTurnId);
 
@@ -853,19 +874,24 @@ export class OmnioRelay {
 
 			// Answered aloud: a command that ended the dictation, and one that ran beside it. Words taken as
 			// text are not
-			if (!isUnspoken(outcome)) {
+			if (!isSilent(outcome)) {
 				this.setMuted(false);
 			}
 
 			// Newer words may already have their answer coming: that one is to be heard
-			if (outcome.status === 'delivered' && turnId === this.heardTurn) {
+			if (quietensReply(outcome) && turnId === this.heardTurn) {
 				this.setMuted(true);
-				this.isQuietAfterDelivery = true;
+				this.isQuietAfterAnswer = true;
 				this.note({ type: 'delivered' });
+			}
+
+			// Omnio may never ask about it: a call that comes with newer words is theirs
+			if (isShown(outcome)) {
+				this.apply({ type: 'turn_told', turnId, request: text });
 			}
 		}
 
-		if (this.owed.delete(turnId) && !isUnspoken(outcome)) {
+		if (this.owed.delete(turnId) && !isSilent(outcome)) {
 			this.tellDone(text, outcome);
 			this.apply({ type: 'turn_told', turnId, request: text });
 		}
@@ -916,6 +942,8 @@ export class OmnioRelay {
 		this.owed.clear();
 		this.isNextOwed = false;
 		this.isTypedLast = false;
+		// The next line's Omnio never said the news
+		this.sinceNews = 'none';
 		// What was heard on the line that ended never lands on the next
 		this.dropped.clear();
 		this.hearing = finishHearing(this.hearing);
@@ -949,7 +977,7 @@ export class OmnioRelay {
 			// Nothing is said back to a piece of dictation. A captured answer from the cache after the dictation
 			// ended (a command ended it) mutes nothing
 			this.setMuted(this.session.isDictating);
-		} else if (outcome.status !== 'delivered') {
+		} else if (!quietensReply(outcome)) {
 			if (outcome.status !== 'superseded') {
 				this.setMuted(false);
 			}

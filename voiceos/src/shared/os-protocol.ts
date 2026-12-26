@@ -92,6 +92,9 @@ export const isVerbatim = (param: ActionParam): boolean =>
 export const placementSchema = z.enum(['replace', 'beside', 'new']);
 export type Placement = z.infer<typeof placementSchema>;
 
+/** The `group` of the action that opens anything by its name: against "go back to" one of them, it is one request. */
+export const OPEN_BY_NAME = 'open-by-name';
+
 /** Reserved target: closes the pane the action belongs to. */
 export const CLOSE_TOOL = '@close';
 

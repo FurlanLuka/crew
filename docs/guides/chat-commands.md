@@ -64,13 +64,14 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "go there", "open it directly", "take me there" | Within a minute of news from another session, opens that session. Later, the words go to the session on screen. |
 | "open store-front", "open signals", "open the checkout task" | Opens that session or task in the big card. A workstream's name alone never finds its tasks; "open the first one" picks from a list on screen. |
 | "close this" | Closes the card in play. |
-| "go back" | Brings back the newest entry on the rail. |
+| "go back", "can I go back?" | Closes the card beside, or brings back the newest entry on the rail. Nothing is said aloud, you see it, unless there is nothing to go back to or it dropped a question you had not answered. |
 | "allow" | Allows the permission it asks for, this once. |
 | "deny", or "deny, use the staging database instead" | Denies it; anything after "deny" is your reason, sent word for word. "deny" alone denies with no reason. |
 | "approve the plan" | Approves the plan; "reject the plan, keep the old schema" sends it back with your words. |
 | "yes" / "no" | Answers a held command, a redirect or a confirmation Chat asked ("Close store-front#3?"). |
 | "stop it", "stop" | Stops the session's turn. |
 | "new task: fix the cart totals", "create a task to fix the cart totals" | Writes a short name from your words and asks, "Add a task to store-front: Fix cart totals?". "yes" adds it to the workstream on screen, with your words as what it is about. It is not started. |
+| "can you create a task for this", "create a task for this", or a task asked for further into what you say, with a session on screen | Goes to that session as your message: it knows the work, and opens the task itself. |
 | "I want to create a new task" | Asks "What should the task do?": the next thing you say is what it is about. "never mind" drops it. |
 | "add a task to store-api to backfill the payments" | The same, in the workstream you name, from any screen. |
 | "close task 4", "delete task four" | Closes it at once and says which, when that is all you say and its session, its workstream's tasks or All tasks is on screen. While the task is running, or when two workstreams on screen have a task 4, it asks first, as below. |
@@ -92,8 +93,9 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "what is it doing?", "what did it say?" | Answered aloud from the session's state and its last spoken lines. |
 | Anything else, with a session or task on screen | Goes to that session word for word, as one message, about two seconds after you stop talking. |
 
-A task is made only when you ask for one: "new task", "add a task", "create a task". Anything else said
-with a session on screen is for that session, even when it sounds like work.
+A task is made only when you ask for one: "new task", "add a task", "create a task". With a session on
+screen, what you say must open with that ("okay", "I want to" or "in store-api" may come first). Anything
+else is for that session, even when it sounds like work.
 
 Delete and close are the same thing for a task: crew keeps no hard delete. Closing trashes the task's
 copy of the repos and deletes its branch only when it is merged, so unmerged work stays reachable.

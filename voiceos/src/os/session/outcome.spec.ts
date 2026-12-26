@@ -9,6 +9,7 @@ import {
 	isUnspoken,
 	outcomeCodeSchema,
 	refused,
+	shown,
 	SUPERSEDED,
 	toOmnioResult,
 	withPrefix,
@@ -34,6 +35,7 @@ describe('toOmnioResult', () => {
 		],
 		['superseded', SUPERSEDED, '{"done":false,"speech":"","reason":"SUPERSEDED"}'],
 		['words sent to a pane', DELIVERED, '{"done":true,"speech":"","reason":"DELIVERED"}'],
+		['shown on screen', shown(done('Back.')), '{"done":true,"speech":"","reason":"SHOWN"}'],
 	] as const)('%s → the exact wire JSON Omnio reads', (_name, outcome, json) => {
 		expect(JSON.stringify(toOmnioResult(outcome))).toBe(json);
 	});

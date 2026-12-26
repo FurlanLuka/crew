@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { candidatesOf, confirmTextOf, suggestionsOf } from './candidates.js';
+import { OPEN_BY_NAME } from '../../shared/os-protocol.js';
+import { isOneRequest } from './decide.js';
+import { groupKeyOf } from './workspace-rules.js';
 import { actionSpec, pane, paneResult, workspace } from './test-factories.js';
 
 const roots = [
@@ -61,6 +64,65 @@ describe('candidatesOf', () => {
 
 		expect(candidates.find((c) => c.key === 'kofi.close')?.group).toBe('close:kofi');
 		expect(candidates.find((c) => c.key === 'builtin.close')?.group).toBe('close:kofi');
+	});
+
+	describe('a card that waits in orbit', () => {
+		const totals = { tool: 'task', args: { ref: 'store-front/main#7' } };
+		const main = 'main';
+		const side = 'side';
+		/** Whether a near-tie between this action and going back to the card is one request */
+		const isOne = (spec: Parameters<typeof actionSpec>[0], from: string | null) => {
+			const action = actionSpec({ id: 'open', ...totals, ...spec });
+			const on = (id: string) =>
+				pane(id, { result: paneResult({ actions: from === id ? [action] : [] }) });
+			const placed = workspace([[on(main), on(side)], [pane('totals', totals)]]);
+			const state = {
+				...placed,
+				groups: placed.groups.map((group, index) =>
+					index === 1 ? { ...group, key: groupKeyOf(totals.tool, totals.args) } : group,
+				),
+			};
+			const candidates = candidatesOf({
+				state,
+				roots: from === null ? [action] : [],
+				canUndo: false,
+				source: 'transcript',
+			});
+			const opening = candidates.find((c) => c.key === `${from ?? 'root'}.open`);
+			const back = candidates.find((c) => c.kind === 'focus');
+
+			return opening && back ? isOneRequest(opening, back) : null;
+		};
+
+		it.each([
+			['opened as a new group', { placement: 'new' }, main, true],
+			['opened from anywhere', { placement: 'new' }, null, true],
+			['opened by its name', { placement: 'new', tool: 'find', group: OPEN_BY_NAME }, null, true],
+			['in place of the main card', { placement: 'replace' }, main, true],
+			['in place of a side card', { placement: 'replace' }, side, false],
+			['beside', { placement: 'beside' }, main, false],
+			['another card', { placement: 'new', args: { ref: 'store-front/main#8' } }, main, false],
+			[
+				'with something still to be said',
+				{ placement: 'new', params: { status: { type: 'text' } } },
+				main,
+				false,
+			],
+		] as const)('%s → one request with going back to it: %p', (_name, spec, from, want) => {
+			expect(isOne(spec, from)).toBe(want);
+		});
+
+		it('two cards in orbit → never one request', () => {
+			const candidates = candidatesOf({
+				state: workspace([[pane('a')], [pane('b')], [pane('c')]]),
+				roots: [],
+				canUndo: false,
+				source: 'transcript',
+			});
+			const [first, second] = candidates.filter((c) => c.kind === 'focus');
+
+			expect(first && second && isOneRequest(first, second)).toBe(false);
+		});
 	});
 
 	it('no offer → no offer options', () => {

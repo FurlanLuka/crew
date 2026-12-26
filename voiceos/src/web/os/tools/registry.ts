@@ -3,7 +3,7 @@
 // the settings. The address the tab opened on
 // adds one root, so a link to a session opens it in a fresh workspace.
 import { root } from '../workspace/define-tool.js';
-import type { ActionSpec } from '../../../shared/os-protocol.js';
+import { type ActionSpec, OPEN_BY_NAME } from '../../../shared/os-protocol.js';
 import type { Screen } from '../nav.js';
 import {
 	allTasks,
@@ -86,6 +86,7 @@ export const rootsFor = (address: Screen | null): ActionSpec[] => [
 	}),
 	root(ROOT.find, 'Open a session or task by name', findSession, {
 		params: FIND_PARAMS,
+		group: OPEN_BY_NAME,
 		suggest: false,
 		hint: 'only when asked to open or go to one by name, e.g. "open store-front", "open the checkout task"',
 	}),

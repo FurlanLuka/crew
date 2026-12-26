@@ -16,6 +16,7 @@ import {
 	DELIVERED,
 	done,
 	isTaken,
+	isShown,
 	isUnspoken,
 	type Outcome,
 	refused,
@@ -323,9 +324,9 @@ export class Observer {
 		if (outcome.status === 'delivered' && this.heldText) {
 			// Shown until they go
 			this.caption(turn, { phase: 'thinking', heard: this.heldText, call });
-		} else if (isTaken(outcome)) {
-			// The words are in the field or on their way now, and no reply is coming to end the caption that
-			// showed them
+		} else if (isTaken(outcome) || (isHeard && isShown(outcome))) {
+			// The words are in the field or on their way, or the screen is the answer: no reply is coming to end
+			// the caption that showed them
 			this.caption(turn, { phase: 'idle', heard: '', call });
 		}
 
@@ -333,6 +334,7 @@ export class Observer {
 			turnId,
 			status: outcome.status,
 			code: codeOf(outcome),
+			isShown: isShown(outcome),
 			ms: this.clock.now() - startedAt,
 		});
 
