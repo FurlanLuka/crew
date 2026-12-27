@@ -126,8 +126,9 @@ const tellCrew = async (push: ApiPush, signal: AbortSignal): Promise<ApiPush> =>
 			endpoint,
 			p256dh: keys?.p256dh,
 			auth: keys?.auth,
-			// Only when crew has none: it knows better otherwise.
-			...(!push.mine && readKept(FINISHED) === 'on' ? { wantsFinished: true } : {}),
+			// As crew had it, or as it was here if crew lost it: said each time, since crew may forget this
+			// phone while it subscribes.
+			wantsFinished: push.mine?.wantsFinished ?? readKept(FINISHED) === 'on',
 		},
 	});
 };

@@ -59,7 +59,7 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 	const [facts, setFacts] = useState(readFacts);
 	// What the last press came to.
 	const [said, setSaid] = useState<string | null>(null);
-	// Why a press or a look at them failed, until one goes well.
+	// Why they could not be read, mended, turned on or off, until they are: each look tries again.
 	const [trouble, setTrouble] = useState<string | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
 
@@ -95,7 +95,11 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 		return () => document.removeEventListener('visibilitychange', onVisible);
 	}, [isPhoneKey, refresh]);
 
-	const run = async (what: string, act: () => Promise<string | null>): Promise<void> => {
+	const run = async (
+		what: string,
+		act: () => Promise<string | null>,
+		sayFailure = setSaid,
+	): Promise<void> => {
 		setIsBusy(true);
 		setSaid(null);
 		setTrouble(null);
@@ -106,7 +110,7 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 			setTrouble(null);
 		} catch (error) {
 			logFailure(what, error);
-			setTrouble(describeFailure(error));
+			sayFailure(describeFailure(error));
 		} finally {
 			setFacts(readFacts());
 			setIsBusy(false);
@@ -123,24 +127,32 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 		isBusy,
 		line: trouble ?? said,
 		turnOn: () =>
-			void run('turning on', async () => {
-				const turned = await turnOn();
+			void run(
+				'turning on',
+				async () => {
+					const turned = await turnOn();
 
-				if (turned === 'not_allowed') {
-					return readFacts().permission === 'denied' ? null : NOT_ALLOWED;
-				}
+					if (turned === 'not_allowed') {
+						return readFacts().permission === 'denied' ? null : NOT_ALLOWED;
+					}
 
-				setPush(turned);
+					setPush(turned);
 
-				return null;
-			}),
+					return null;
+				},
+				setTrouble,
+			),
 		turnOff: () =>
-			void run('turning off', async () => {
-				await turnOff();
-				setPush((current) => current && { ...current, mine: null });
+			void run(
+				'turning off',
+				async () => {
+					await turnOff();
+					setPush((current) => current && { ...current, mine: null });
 
-				return null;
-			}),
+					return null;
+				},
+				setTrouble,
+			),
 		setWantsFinished: (wantsFinished) =>
 			void run('saving', async () => {
 				setPush(await saveWantsFinished(wantsFinished));

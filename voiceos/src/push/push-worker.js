@@ -57,7 +57,7 @@ const open = async (address) => {
 
 			return;
 		} catch {
-			// Closed meanwhile, or not to be brought to the front.
+			// Closed meanwhile: a new one, where the browser still lets this tap open it.
 		}
 	}
 

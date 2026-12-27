@@ -238,6 +238,14 @@ describe('Settings on the phone', () => {
 		h.server.pushService.answers.push(500);
 		await item.getByRole('button', { name: 'Send a test' }).click();
 		await item.getByText('Check that the computer is online').waitFor();
+
+		// Read again on coming back, which says nothing of the test.
+		await Promise.all([
+			page.waitForResponse((reply) => reply.url().endsWith('/api/v1/push')),
+			page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))),
+		]);
+		await page.waitForTimeout(300);
+		expect(await item.getByText('Check that the computer is online').count()).toBe(1);
 		await context.close();
 	});
 
@@ -577,6 +585,14 @@ describe('one half lost, then crew opened again', () => {
 	useFreshServer('test');
 
 	const has = async () => (await fetchPush()).phones.includes('p1');
+	const forgetPhone = () =>
+		fetch(h.server.url('/api/v1/push'), {
+			method: 'DELETE',
+			headers: {
+				authorization: `Bearer ${PAGE_PHONE_KEY}`,
+				origin: new URL(h.server.url()).origin,
+			},
+		});
 	const subscribedWith = (page: Page) =>
 		page.evaluate(() => localStorage.getItem('test.subscribed'));
 
@@ -625,13 +641,7 @@ describe('one half lost, then crew opened again', () => {
 		await saved;
 		const made = () => page.evaluate(() => Number(localStorage.getItem('test.made')));
 
-		await fetch(h.server.url('/api/v1/push'), {
-			method: 'DELETE',
-			headers: {
-				authorization: `Bearer ${PAGE_PHONE_KEY}`,
-				origin: new URL(h.server.url()).origin,
-			},
-		});
+		await forgetPhone();
 		expect(await has()).toBe(false);
 		expect(await made()).toBe(1);
 		await page.reload();
@@ -650,13 +660,7 @@ describe('one half lost, then crew opened again', () => {
 			localStorage.removeItem('test.subscribed');
 			localStorage.setItem('test.isOffline', '1');
 		});
-		await fetch(h.server.url('/api/v1/push'), {
-			method: 'DELETE',
-			headers: {
-				authorization: `Bearer ${PAGE_PHONE_KEY}`,
-				origin: new URL(h.server.url()).origin,
-			},
-		});
+		await forgetPhone();
 		await page.reload();
 		await page.locator('[data-notifications]').getByRole('status').waitFor();
 		expect(await has()).toBe(false);
@@ -680,6 +684,27 @@ describe('one half lost, then crew opened again', () => {
 		});
 		await stateIs(page, 'on');
 		expect(await item.getByRole('status').count()).toBe(0);
+		await context.close();
+	});
+
+	it('crew forgets the phone while it subscribes anew → the choice is kept', async () => {
+		const { context, page, item } = await turnOnInSettings();
+		const saved = page.waitForResponse((reply) => reply.url().endsWith('/push/settings'));
+
+		await item.getByRole('checkbox').click();
+		await saved;
+		await page.evaluate(() => localStorage.removeItem('test.subscribed'));
+		await page.route('**/api/v1/push', async (route) => {
+			if (route.request().method() === 'POST') {
+				await forgetPhone();
+			}
+
+			await route.fallback();
+		});
+		await page.reload();
+		await page.waitForFunction(() => localStorage.getItem('test.subscribed') !== null);
+		await stateIs(page, 'on');
+		expect(await item.getByRole('checkbox').isChecked()).toBe(true);
 		await context.close();
 	});
 
