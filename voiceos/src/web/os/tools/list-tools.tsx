@@ -371,26 +371,35 @@ const normal = (text: string): string =>
 		.replace(/[^a-z0-9#]+/g, ' ')
 		.trim();
 
+// The session that sets crew up, by its name; by "crew" alone only while no other session answers to it.
+const SETUP_NAME = /^(the )?(crew )?set ?up( session)?$/;
+
+const isSetupNamed = (wanted: string, hasOthers: boolean): boolean =>
+	SETUP_NAME.test(wanted) || (wanted === 'crew' && !hasOthers);
+
 // Every session whose name or ref holds the words said, and every open task whose title does. A task's
 // ref is only matched when its number is said ("#2"): the ref holds its workstream's name, so
 // "open store-front" would otherwise find the workstream's tasks beside it and ask which.
 export const findSessions = (overview: Overview, name: string): FindPaneData['matches'] => {
 	const wanted = normal(name);
 	const holds = (text: string) => normal(text).includes(wanted);
-	const sessions = overview.sessions
+	const named = overview.sessions
 		.filter(isManaged)
-		.filter((session) => holds(session.label) || holds(session.ref))
-		.map((session) => ({
-			ref: session.ref,
-			title: session.label,
-			sub: machineTitle(overview.machines, session.machine),
-			...lookOfSession({
-				session,
-				asks: overview.asks,
-				denials: overview.denials.filter((denial) => denial.ref === session.ref).length,
-				isOffline: isOffline(overview.machines, session.machine),
-			}),
-		}));
+		.filter((session) => holds(session.label) || holds(session.ref));
+	const setup = isSetupNamed(wanted, named.length > 0)
+		? overview.sessions.filter((session) => session.kind === 'setup')
+		: [];
+	const sessions = [...setup, ...named].map((session) => ({
+		ref: session.ref,
+		title: session.label,
+		sub: machineTitle(overview.machines, session.machine),
+		...lookOfSession({
+			session,
+			asks: overview.asks,
+			denials: overview.denials.filter((denial) => denial.ref === session.ref).length,
+			isOffline: isOffline(overview.machines, session.machine),
+		}),
+	}));
 	const tasks = overview.tasks
 		.filter((task) => !task.isClosed)
 		.filter((task) => holds(task.title) || (wanted.includes('#') && holds(task.ref)))

@@ -1,6 +1,6 @@
 # Chat
 
-Chat is crew's page: where you work with your sessions, and with Crew, the one that sets everything
+Chat is crew's page: where you work with your sessions, and with Setup, the one that sets everything
 up. Each crew workstream has a Claude Code
 session of its own, and so has each of its tasks. You click, type, or talk to them: say "open all tasks"
 or "allow", or press the button, and the same thing happens. It needs no key to click and type in;
@@ -8,7 +8,7 @@ talking to it takes three of your own.
 
 It runs on your machine, next to crew. The sessions are ordinary Claude Code sessions on your own Claude
 Code login, working in crew's workstreams. Repos, workstreams, machines and crew's own settings are cards
-here too, described in [Crew and settings](setup.md). Bare `crew` starts crew's server and opens the
+here too, described in [Setup and settings](setup.md). Bare `crew` starts crew's server and opens the
 page.
 
 Chat has one design, laid out by the size of the screen, so it is the same page on a computer, a tablet
@@ -25,7 +25,7 @@ to it? [Working in Chat](../tutorials/2-chat.md) walks through it step by step, 
 
 - [What you need](#what-you-need)
 - [First run](#first-run)
-- [Crew](#crew)
+- [Setup](#setup)
 - [From two repos to a working feature](#from-two-repos-to-a-working-feature)
 - [Home](#home)
 - [The page](#the-page)
@@ -62,7 +62,7 @@ to it? [Working in Chat](../tutorials/2-chat.md) walks through it step by step, 
 ## What you need
 
 - **crew**, installed. Chat shows crew's workstreams and adds nothing of its own. With no
-  workstream yet, [Crew](#crew) makes one for you (or type it out with
+  workstream yet, [Setup](#setup) makes one for you (or type it out with
   [the first tutorial](../tutorials/1-install-and-first-worktree.md)).
 - **tmux**, because crew's server runs in a tmux session that crew keeps alive.
 - **Claude Code** (`claude` on your PATH), signed in. Every session is Claude Code on your login,
@@ -115,18 +115,18 @@ A phone or tablet gets a link of its own that stays signed in: see
 [On a phone or tablet](#on-a-phone-or-tablet).
 
 **On a fresh crew**, a row over the page takes you through your first project: it checks Claude Code,
-offers the voice keys, has [Crew](#crew) add your first repo with its checks beside it, and ends in that project's session once you open it.
+offers the voice keys, has [Setup](#setup) add your first repo with its checks beside it, and ends in that project's session once you open it.
 [First run](setup.md#first-run) has each step, and **Skip setup** leaves it.
 [The walkthrough](#from-two-repos-to-a-working-feature) goes from there to a working feature.
 
-## Crew
+## Setup
 
-**Crew** is a session that is always there, first in the list: a Claude Code session in your home
+**Setup** is a session that is always there, first in the list: a Claude Code session in your home
 folder, with the crew CLI, that sets crew up when you ask. It reads a repo, works out its install and
 dev servers, asks only what it can't know and records it with crew commands, each with a **✓
 recorded** line under it. There is one, for every machine. It can't be closed or deactivated, and
-**Ask Crew** on [Home](#home) opens it. While it sets something up, its **Checks** show beside
-the chat. [Crew and settings](setup.md) covers it, and the pages for workstreams, repos and machines.
+**Ask Setup** on [Home](#home) opens it. While it sets something up, its **Checks** show beside
+the chat. [Setup and settings](setup.md) covers it, and the pages for workstreams, repos and machines.
 
 It runs in auto mode like every session, and shows you a permission card before anything destructive. crew moves a
 removed checkout to its trash and empties it in the background, and deletes the workstream's `crew/…`
@@ -141,7 +141,7 @@ This is the whole loop on two small repos: `store-api` serves products and `stor
 from `API_URL`. Each dev command must listen on the port crew hands it in `$PORT`
 ([Tutorial 1](../tutorials/1-install-and-first-worktree.md#dev-servers) says how).
 
-1. **Set it up.** Ask Crew: "Add the store-api and store-app repos from ~/code, work out their dev
+1. **Set it up.** Ask Setup: "Add the store-api and store-app repos from ~/code, work out their dev
    servers, wire the store app's API URL to the store API, and make store-front/main with both." It
    reads each repo, records its dev server with `crew dev add` and the binding with `crew add
    binding`, and runs `crew check repo` until each passes.
@@ -179,7 +179,7 @@ three lines of text: the name with its dot, its state in its colour ("Needs you 
 of 12 tests"), and in grey what it waits on ("Approve the plan?", "A call was blocked: git push") or
 else the last thing it said. Click an entry to bring it back. **Back** brings back the newest one, and
 ⌘Z (when you are not typing) or a toast's **Undo** undoes the last step instead; a change that cannot
-be undone, such as words sent or an answer given, says so. Crew is always the rail's
+be undone, such as words sent or an answer given, says so. Setup is always the rail's
 first entry while something else is in play. Until then, the big card has the whole width and Sessions
 and All tasks sit in the top bar.
 
@@ -211,7 +211,7 @@ an inactive one has no process, keeps its conversation, and resumes it when you 
 
 ![The Sessions list: a group called search with store/main and store/wrk1, and Build box's store/main under Other](../images/chat/sessions.png)
 
-**Sessions** lists Crew, then the active ones by group. **Open** on a row opens the session; the row itself opens
+**Sessions** lists Setup, then the active ones by group. **Open** on a row opens the session; the row itself opens
 its details beside the list:
 
 - **Name**: rename it, or clear the name to go back to crew's. The name shows everywhere on the page,
@@ -229,18 +229,18 @@ list opens the group: rename it, take one out, deactivate them all, or ungroup.
 **Start a session**, under the list, asks which machine first (when you have more than one), then
 offers its inactive sessions to activate, or a new plain session in a folder you name. A machine that is
 offline is listed with why. Repos and workstreams are made by
-[Crew](#crew), or with the forms on their pages.
+[Setup](#setup), or with the forms on their pages.
 
 ![Start a session beside the Sessions list: pick a machine first, This Mac or Build box](../images/chat/start-session.png)
 
 **Plain sessions.** Not everything needs repos. A plain session is a Claude conversation in a folder, with
 no crew instructions and no dev servers. crew keeps each as a folder workstream of the reserved `chat`
 project, so it is `chat/<id>` (`crew ls workstreams chat` lists them; `crew chat add` and `crew chat rm`
-do the same from a terminal). Ask Crew for a workstream from a folder to get
+do the same from a terminal). Ask Setup for a workstream from a folder to get
 one under a project and name you pick, and that one does get crew's instructions.
 
 The active set, names and groups are the page's own preferences, the same in every browser and kept across
-restarts. They have no `crew` command. Crew isn't part of any of them: it always runs.
+restarts. They have no `crew` command. Setup isn't part of any of them: it always runs.
 
 ## Writing to sessions
 
@@ -311,7 +311,7 @@ you change it, across restarts too, and its stream shows the change ("Mode: Plan
   Skip when it runs as root, so on such a machine the session stays in the mode it had, with a line saying
   why.
 
-Questions and plans always come to you, in every mode. Crew stays in Auto, and asks
+Questions and plans always come to you, in every mode. Setup stays in Auto, and asks
 before anything destructive all the same.
 
 ## Auto mode and approvals
@@ -560,7 +560,7 @@ its details beside the list:
 
 The others are crew's own: **Workstreams**, **Repos** and **Machines** at the top, and **Updates**,
 **Backups**, **Addresses and proxy**, **Disk** and **Uninstall crew** under System.
-[Crew and settings](setup.md) describes them.
+[Setup and settings](setup.md) describes them.
 
 ## Voice keys
 
@@ -1042,6 +1042,6 @@ link that carries your token, or a phone's own link.
   and sometimes a Haiku one or two, and news is one Haiku call at most per finished turn, none when the session
   wrote its own line.
 
-More: [Chat commands](chat-commands.md) · [Crew and settings](setup.md) · [how crew works](../concepts.md) ·
+More: [Chat commands](chat-commands.md) · [Setup and settings](setup.md) · [how crew works](../concepts.md) ·
 [every crew command](../commands.md) · [the remote machine tutorial](../tutorials/3-remote-machine.md) ·
 [how crew's server is built](../../voiceos/README.md)

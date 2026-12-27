@@ -3,7 +3,7 @@
 The model behind every command: what a repo, a project and a workstream are, how services find each other,
 how crew proves a copy works, and what happens when it doesn't. For the commands themselves see
 [commands.md](commands.md); to get going see [the first
-tutorial](tutorials/1-install-and-first-worktree.md), or [Crew and settings](guides/setup.md) for what the
+tutorial](tutorials/1-install-and-first-worktree.md), or [Setup and settings](guides/setup.md) for what the
 page has.
 
 ## Repos, projects, workstreams
@@ -198,7 +198,7 @@ overrides. A 7.x export (bundle version 2) still imports. `crew import
 <file>` on the other side shows the plan — what is here, what would be cloned into
 `~/.crew/projects`, what needs a path — and `project <name> [--path | --replace | --name]` (a repo) and
 `workspace <name> [--pull] [--wait]` (a project and its workstreams) apply it one item at a time, or `--all`
-at once; Crew walks the same plan with you on the page (`export -` and `import -` are the bundle on stdout
+at once; Setup walks the same plan with you on the page (`export -` and `import -` are the bundle on stdout
 and stdin). A repo you already have on disk gets a second clone unless you point
 at it; a checkout with no remote exports as config only. A project import makes its workstreams exactly the
 way `crew add workstream` does — base table, `--pull`, one runner per repo, failures recorded — so what you
@@ -213,7 +213,7 @@ works for good). It is not a dev session: `crew dev stop` and `crew kill` leave 
 Without a terminal, over SSH or with `--no-open`, `crew` prints the link instead of opening
 it; on a remote machine it says the main is where to open crew.
 
-**Crew**, a Claude session in your home directory with the crew CLI, does the setup work: "make a workstream
+**Setup**, a Claude session in your home directory with the crew CLI, does the setup work: "make a workstream
 in store front for the search fix". There is one for all your machines (`crew server machines run <id> --
 <command>` is how it runs crew on another one), and the workstream it is installing shows beside it. The page
 also has a view of every workstream, repo and machine, with a form to add each, and crew's settings: updates,
@@ -232,7 +232,7 @@ guide](guides/chat.md) is how to use it; this is the model underneath.
 - **Sessions.** A workstream's main session runs in its checkout, opened with the same
   orientation prompt `crew claude` gets, and an active one resumes where it left off after a
   restart. A task's session (`<ref>#<n>`) runs in the task's scratch copy and is started when
-  you open the task. Crew is neither: it runs in your home folder, always, and
+  you open the task. Setup is neither: it runs in your home folder, always, and
   there is one for every machine. Dev servers belong to each workstream's main session.
 - **Typing and talking.** What you type goes to the session on screen, word for word, and
   nowhere else; nothing in between decides what it means. What you say is matched to the page's own actions
@@ -249,7 +249,7 @@ guide](guides/chat.md) is how to use it; this is the model underneath.
   permission comes to you) and **Skip** (Claude Code's skip-permissions,
   refused when Claude runs as root). In Auto a blocked action is shown with its reason; **Allow
   once** approves exactly that one retried call and then auto mode is back. Plans
-  (`ExitPlanMode`) and questions (`AskUserQuestion`) always wait for you. Crew stays in
+  (`ExitPlanMode`) and questions (`AskUserQuestion`) always wait for you. Setup stays in
   Auto, and a hook of crew's asks you before a destructive command there.
 - **Active sessions and names.** Only **active** sessions run: crew's server runs their Claude and
   starts them again after a restart (a remote's when its link is up). An inactive session has no

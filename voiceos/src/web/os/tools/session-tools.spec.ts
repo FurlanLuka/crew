@@ -14,7 +14,7 @@ import {
 import { taskDetailsActions } from './task-views.js';
 import { byId, click, fakeApi, ids, main, OVERVIEW_READS, overview } from './tool-fixtures.js';
 
-describe('Crew while a first project is set up', () => {
+describe('Setup while a first project is set up', () => {
 	it.each([
 		[true, false],
 		[false, true],

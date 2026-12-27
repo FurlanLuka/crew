@@ -198,7 +198,7 @@ export const WorkstreamServers = ({
 							disabled={isFixAsked}
 							onClick={() => onFix(headline)}
 						>
-							{isFixAsked ? 'Asked Crew' : 'Ask Crew to fix it'}
+							{isFixAsked ? 'Asked Setup' : 'Ask Setup to fix it'}
 						</button>
 					)}
 					{CARD_ACTIONS[mode].map((each) => (
@@ -288,7 +288,7 @@ export const WorkstreamServers = ({
 				<p className="srv-note">
 					These addresses open only on {isRemote ? machineTitle : 'the computer crew runs on'}.{' '}
 					<button type="button" className="os-link" onClick={onReach}>
-						Ask Crew to change that…
+						Ask Setup to change that…
 					</button>
 				</p>
 			)}

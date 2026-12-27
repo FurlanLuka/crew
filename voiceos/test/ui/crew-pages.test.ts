@@ -105,7 +105,7 @@ describe('the Workstreams page', () => {
 		const actions = card.locator('.srv-card-head button');
 
 		await card.locator('section.srv-card[data-mode="died"]').waitFor();
-		expect(await actions.allInnerTexts()).toEqual(['Ask Crew to fix it', 'Stop', 'Restart']);
+		expect(await actions.allInnerTexts()).toEqual(['Ask Setup to fix it', 'Stop', 'Restart']);
 		await card.getByRole('button', { name: 'Stop', exact: true }).click();
 		await card.locator('section.srv-card[data-mode="stopped"]').waitFor({ timeout: 8000 });
 		expect(await actions.allInnerTexts()).toEqual(['Start', 'Verify']);
@@ -222,8 +222,8 @@ describe('the Workstreams page', () => {
 
 		await there.getByText('These addresses open only on studio-mini.').waitFor();
 		expect(await there.locator('a.srv-url').count()).toBe(0);
-		await there.getByRole('button', { name: 'Ask Crew to change that…' }).click();
-		await waitForTitle(page, 'Crew');
+		await there.getByRole('button', { name: 'Ask Setup to change that…' }).click();
+		await waitForTitle(page, 'Setup');
 		expect(await crewBox(page).inputValue()).toBe(
 			"Let me open store-front/main's dev servers on studio-mini from this computer",
 		);
@@ -262,7 +262,7 @@ describe('the Workstreams page', () => {
 		await context.close();
 	});
 
-	it('a dev server Crew adds under an open card → listed without opening it again', async () => {
+	it('a dev server Setup adds under an open card → listed without opening it again', async () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, FRONT);
 
@@ -278,12 +278,12 @@ describe('the Workstreams page', () => {
 		await context.close();
 	});
 
-	it('Ask Crew to fix it, double-clicked → asked once', async () => {
+	it('Ask Setup to fix it, double-clicked → asked once', async () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, 'store-front/wrk1');
 
-		await card.getByRole('button', { name: 'Ask Crew to fix it' }).dblclick();
-		await waitForTitle(page, 'Crew');
+		await card.getByRole('button', { name: 'Ask Setup to fix it' }).dblclick();
+		await waitForTitle(page, 'Setup');
 		const listAsked = () =>
 			sessionOf(SETUP_REF).stream.filter(
 				(item) => item.kind === 'user' && item.text.startsWith('In store-front/wrk1:'),
@@ -295,12 +295,12 @@ describe('the Workstreams page', () => {
 		await context.close();
 	});
 
-	it('Ask Crew to fix it → sent at once to Crew, whose card opens', async () => {
+	it('Ask Setup to fix it → sent at once to Setup, whose card opens', async () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, 'store-front/wrk1');
 
-		await card.getByRole('button', { name: 'Ask Crew to fix it' }).click();
-		await waitForTitle(page, 'Crew');
+		await card.getByRole('button', { name: 'Ask Setup to fix it' }).click();
+		await waitForTitle(page, 'Setup');
 		await waitUntil(() =>
 			sessionOf(SETUP_REF).stream.some(
 				(item) =>
@@ -472,7 +472,7 @@ describe('the Workstreams page', () => {
 		await context.close();
 	});
 
-	it('another machine’s → its commands run there, and what is asked of Crew names it', async () => {
+	it('another machine’s → its commands run there, and what is asked of Setup names it', async () => {
 		const { context, page } = await openQuiet('/chat/workstreams');
 		const card = await openWorkstream(page, `vm1:${FRONT}`);
 
@@ -485,7 +485,7 @@ describe('the Workstreams page', () => {
 
 		await openFold(card, 'Change or remove');
 		await card.getByRole('button', { name: 'Rename store-front/main on studio-mini to…' }).click();
-		await waitForTitle(page, 'Crew');
+		await waitForTitle(page, 'Setup');
 		await waitUntil(() => h.server.store.state.sessions.setup !== undefined);
 		expect(await crewBox(page).inputValue()).toBe('Rename store-front/main on studio-mini to ');
 		await context.close();
@@ -577,7 +577,7 @@ describe('a new workstream', () => {
 describe('a new workstream on a machine with no repos', () => {
 	useFreshServer('test');
 
-	it('Add a repo, and what is asked of Crew, are about that machine', async () => {
+	it('Add a repo, and what is asked of Setup, are about that machine', async () => {
 		const vm1 = h.server.crew.machines.vm1;
 
 		if (!vm1) {
@@ -620,7 +620,7 @@ describe('the Repos page', () => {
 		await context.close();
 	});
 
-	it('a failed check → its full log here, and Crew to fix it at once', async () => {
+	it('a failed check → its full log here, and Setup to fix it at once', async () => {
 		const { context, page } = await openQuiet('/chat/repos');
 		const card = await openRepo(page, 'store-api');
 
@@ -632,8 +632,8 @@ describe('the Repos page', () => {
 			project: 'store-api',
 			lines: 1000,
 		});
-		await card.getByRole('button', { name: 'Ask Crew to fix it' }).click();
-		await waitForTitle(page, 'Crew');
+		await card.getByRole('button', { name: 'Ask Setup to fix it' }).click();
+		await waitForTitle(page, 'Setup');
 		await waitUntil(() =>
 			sessionOf(SETUP_REF).stream.some(
 				(item) => item.kind === 'user' && item.text.startsWith('Fix store-api, its check failed:'),
@@ -654,12 +654,12 @@ describe('the Repos page', () => {
 		await context.close();
 	});
 
-	it('Ask Crew rows go into its box to finish, one in place of the other', async () => {
+	it('Ask Setup rows go into its box to finish, one in place of the other', async () => {
 		const { context, page } = await openQuiet('/chat/repos');
 		const card = await openRepo(page, 'store-api');
 
 		await card.getByRole('button', { name: /^Change how store-api installs/ }).click();
-		await waitForTitle(page, 'Crew');
+		await waitForTitle(page, 'Setup');
 		expect(await crewBox(page).inputValue()).toBe('Change how store-api installs: ');
 		expect(sessionOf(SETUP_REF).stream).toEqual([]);
 
@@ -668,7 +668,7 @@ describe('the Repos page', () => {
 		await sideCard(page, 'store-api')
 			.getByRole('button', { name: 'Remove store-api from crew' })
 			.click();
-		await waitForTitle(page, 'Crew');
+		await waitForTitle(page, 'Setup');
 		expect(await crewBox(page).inputValue()).toBe('Remove store-api from crew');
 		await context.close();
 	});
@@ -693,7 +693,7 @@ describe('the Repos page', () => {
 		await context.close();
 	});
 
-	it('a repo added by its link → its card, with Crew to set it up as the next step', async () => {
+	it('a repo added by its link → its card, with Setup to set it up as the next step', async () => {
 		const { context, page } = await openQuiet('/chat/repos');
 
 		await waitForTitle(page, 'Repos');
@@ -709,8 +709,8 @@ describe('the Repos page', () => {
 		expect(commandsOf('add_project')).toEqual([
 			{ type: 'add_project', name: 'billing', url: 'git@github.com:acme/billing.git' },
 		]);
-		await card.getByRole('button', { name: 'Ask Crew to set it up' }).click();
-		await waitForTitle(page, 'Crew');
+		await card.getByRole('button', { name: 'Ask Setup to set it up' }).click();
+		await waitForTitle(page, 'Setup');
 		await waitUntil(() =>
 			sessionOf(SETUP_REF).stream.some(
 				(item) => item.kind === 'user' && item.text.startsWith('Set up billing:'),

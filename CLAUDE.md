@@ -564,7 +564,7 @@ until it restarts.
   (`golden.spec.ts`, `transcripts.spec.ts`); UI tests run the real sessions with scripted providers
   (`test/support/scripted-os.ts`).
   **Crew** (`sessions/setup-session.ts`, `web/os/crew/`, `web/crew/`): the session with ref `setup`,
-  cwd home, label Crew, one for every machine. The ref, the registry entry and the wire kind are the
+  cwd home, called **Setup** on the page and in the docs (`CREW_LABEL`; a workstream can be called crew, so "open crew" opens that one first: `findSessions`), one for every machine. The ref, the registry entry and the wire kind are the
   earlier per-machine setup session's, so its history carries on. Only this Mac's runs (`canRun`): a remote's own
   setup session is never started, is stopped on connect without a notice, and the chat API hides it.
   It is first in Sessions and on the rail, never active, grouped, renamed or closed; `activate` on it

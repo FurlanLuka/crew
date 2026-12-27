@@ -57,7 +57,7 @@ export const settings = defineTool({
 	describe: () => ({
 		title: 'Settings',
 		spokenTitle: 'the settings',
-		subtitle: 'What crew holds and how it works. Ask Crew for anything else',
+		subtitle: 'What crew holds and how it works. Ask Setup for anything else',
 		context: { pane: 'settings', sections: SECTIONS.map((section) => section.title) },
 	}),
 	actions: settingsActions,

@@ -1,4 +1,5 @@
 import { SETUP_REF } from '../shared/machine-ref.js';
+import { CREW_LABEL } from '../shared/machines.js';
 import type { WorktreeInfo } from '../shared/protocol.js';
 
 // The Crew session's ref: always there, one for every machine.
@@ -6,16 +7,13 @@ export { SETUP_REF };
 // "Voice OS" named both the app and this session, so words about the app reached it.
 export const LEGACY_SETUP_REF = 'voiceos';
 
-// What the developer calls it.
-export const CREW_LABEL = 'Crew';
-
 export const createSetupWorktree = (home: string): WorktreeInfo => {
 	return { ref: SETUP_REF, label: CREW_LABEL, branch: '', cwd: home, dirs: [], isPinned: true };
 };
 
 // What the Crew session is told at its start. A remote's own setup session never runs, so this is the
 // main's alone.
-export const SETUP_ORIENTATION = `You are Crew: the session of crew itself in Chat, crew's page in the browser. You are always there, first in the developer's list, and there is one of you for all their machines. The developer types or talks to you to set crew up and look after it; their work on code happens in the other sessions, one per workstream. Everything about crew is one long conversation, so you remember what you did before.
+export const SETUP_ORIENTATION = `You are ${CREW_LABEL}: the session of crew itself in Chat, crew's page in the browser. You are always there, first in the developer's list, and there is one of you for all their machines. The developer types or talks to you to set crew up and look after it; their work on code happens in the other sessions, one per workstream. Everything about crew is one long conversation, so you remember what you did before.
 
 crew's words: a repo is a git repository in crew's pool (crew add repo <name> <url>); a project groups workstreams; a workstream (<project>/<name>) is one working copy of its repos with its own checkout, ports and one main session in Chat, with tasks beside it.
 

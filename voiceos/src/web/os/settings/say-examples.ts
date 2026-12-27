@@ -19,7 +19,7 @@ const onSession = (id: string): SayExample['action'] => ({ on: 'session', id });
 
 export const SAY_GROUPS: SayGroup[] = [
 	{
-		head: 'Crew',
+		head: 'Setup',
 		examples: [
 			{
 				says: 'go home',
@@ -27,12 +27,12 @@ export const SAY_GROUPS: SayGroup[] = [
 				action: anywhere('home'),
 			},
 			{
-				says: 'open Crew',
+				says: 'open Setup',
 				does: 'Shows the session that sets things up',
 				action: anywhere('crew'),
 			},
 			{
-				says: 'ask Crew to add the signals repo',
+				says: 'ask Setup to add the signals repo',
 				does: 'Sends it, wherever you are',
 				action: anywhere('ask_crew'),
 			},

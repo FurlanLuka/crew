@@ -1,4 +1,4 @@
-![Crew: all your coding agents on one page, on every machine you own. Crew sets up three repos, with the checks each one goes through beside it](docs/images/social-preview.png)
+![Crew: all your coding agents on one page, on every machine you own. Setup sets up three repos, with the checks each one goes through beside it](docs/images/social-preview.png)
 
 [![Latest release](https://img.shields.io/github/v/release/FurlanLuka/crew?label=release)](https://github.com/FurlanLuka/crew/releases/latest)
 [![Platforms: macOS and Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)](#what-you-need-and-where-your-data-goes)
@@ -29,11 +29,11 @@ crew
 
 That's it. `crew` starts its server and opens a page in your browser (over SSH it prints the link
 instead). The first time, it takes you through your first project: it checks that Claude Code is ready,
-offers to take your voice keys, which you can skip, and has Crew, the session that sets everything up,
+offers to take your voice keys, which you can skip, and has Setup, the session that sets everything up,
 add a repo: it makes its own checkout, installs it and starts its dev servers while you watch. Press
 **Open**, and you are in that project's session, talking to Claude about it.
 
-![Crew after adding store-front and store-api: each crew command it ran, a green "recorded" line under the ones that recorded something, and its answer that the store is running](docs/images/crew/crew.png)
+![Setup after adding store-front and store-api: each crew command it ran, a green "recorded" line under the ones that recorded something, and its answer that the store is running](docs/images/crew/crew.png)
 
 ## Every machine, one page
 
@@ -52,7 +52,7 @@ Discord.
 
 [Other machines](docs/guides/chat.md#other-machines) has the details, and
 [the remote machine tutorial](docs/tutorials/3-remote-machine.md) sets one up from nothing. When you want to
-move your whole setup somewhere new, ask Crew to export it, and the Crew on the other machine walks
+move your whole setup somewhere new, ask Setup to export it, and the Setup on the other machine walks
 you through bringing it in.
 
 ## What it's like to use
@@ -81,7 +81,7 @@ The [Chat guide](docs/guides/chat.md) has the full walkthrough, and the
 
 ## Setting things up
 
-Crew is always there, first in the list, for every machine you have. You ask, and it runs crew:
+Setup is always there, first in the list, for every machine you have. You ask, and it runs crew:
 
 > "Add the store api and store app repos from ~/code with their dev servers, wire the store app's
 > API URL to the store API, and make a store workstream with both."
@@ -89,7 +89,7 @@ Crew is always there, first in the list, for every machine you have. You ask, an
 It does the whole thing, checks every server actually starts, and shows a line for each command it
 recorded. It asks you before anything destructive, and secrets never go through it: a workstream's
 values have their own place on the page. Workstreams, repos and machines also have a page each, to see
-what's there and add one with a short form. [Crew and settings](docs/guides/setup.md) goes through all
+what's there and add one with a short form. [Setup and settings](docs/guides/setup.md) goes through all
 of it.
 
 ## How it works underneath
@@ -171,7 +171,7 @@ The tutorials go in order, all with the same two repos, a React store front and 
 
 And the references:
 
-- [Crew and settings](docs/guides/setup.md): the session that sets crew up, and the pages for what it holds
+- [Setup and settings](docs/guides/setup.md): the session that sets crew up, and the pages for what it holds
 - [Chat](docs/guides/chat.md): everything Chat does, in detail
 - [Chat commands](docs/guides/chat-commands.md): its `/` commands, and what you can say
 - [How crew works](docs/concepts.md): repos, workstreams, tasks, bindings, checks, failures, other devices,

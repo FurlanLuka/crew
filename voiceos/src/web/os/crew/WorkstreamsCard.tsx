@@ -42,7 +42,7 @@ export const WorkstreamsCard = ({ report }: ToolViewProps<CrewPageData, object>)
 		<PageCard
 			sub={describeWorkstreams({ groups, reads })}
 			add={{ label: 'New workstream', actionId: 'new' }}
-			hint="Say “ask Crew to make a workstream for the search work”"
+			hint="Say “ask Setup to make a workstream for the search work”"
 		>
 			{isAllRead(reads) && groups.length === 0 && (
 				<div className="os-empty">

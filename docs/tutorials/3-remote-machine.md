@@ -2,14 +2,14 @@
 
 So far everything ran on one computer. This tutorial adds a second one, a Linux VM I call the
 Build box, reached as `dev@store-vm`. Once it's added, the crew on my laptop (the **main**) drives
-it: I ask Crew on my laptop to set the store up there, its Claude Code sessions show up in
+it: I ask Setup on my laptop to set the store up there, its Claude Code sessions show up in
 Chat next to the local ones, and I work with them the same way. The VM itself runs no page and
 no keys. It only runs the sessions and the dev servers.
 
 Any machine you can SSH into works, a cloud VM, a box under your desk or a second laptop. It
 assumes you went through [the first tutorial](1-install-and-first-worktree.md) and
 [the second](2-chat.md) on the main. The reference for all of this is
-[Machines](../guides/setup.md#machines) in the Crew and settings guide and
+[Machines](../guides/setup.md#machines) in the Setup and settings guide and
 [Other machines](../guides/chat.md#other-machines) in the Chat guide.
 
 Most of this happens on the page. The terminal part is getting SSH right and installing crew on
@@ -106,18 +106,18 @@ page shows, so I pick something I'll recognise: Build box.
 
 **Connect** adds it. A green dot means it's connected. While it connects, or when something's wrong,
 the line under its name says why. [Troubleshooting](#troubleshooting) below has each of those
-messages, and asking Crew ("why isn't Build box connecting?") gets the same answer in plain words.
+messages, and asking Setup ("why isn't Build box connecting?") gets the same answer in plain words.
 
 ## Set up the store there
 
-There's nothing new to learn here. Crew works on every machine you have, so I name the one I mean:
+There's nothing new to learn here. Setup works on every machine you have, so I name the one I mean:
 
 > Set up the store on Build box and start main.
 
 It runs the same crew commands there, over SSH: crew clones into `~/.crew/projects` on the VM, with
 the VM's git access, and makes `store/main` there. Each recorded line says which machine it was on.
 
-![Crew setting the store up on Build box: the crew commands it ran there, each recorded line ending in "on store-vm"](../images/crew/machine-crew.png)
+![Setup setting the store up on Build box: the crew commands it ran there, each recorded line ending in "on store-vm"](../images/crew/machine-crew.png)
 
 The pages cover it too. Workstreams and Repos list every machine's, and **New workstream** and **Add
 a repo** ask which machine.
@@ -128,7 +128,7 @@ workstreams with them, so the VM clones them itself.
 [Moving to another machine](../guides/setup.md#moving-to-another-machine) says what goes and what
 stays.
 
-"Check Build box" has Crew look at the VM's connection, tools, disk and repos, which is the first
+"Check Build box" has Setup look at the VM's connection, tools, disk and repos, which is the first
 thing I ask when something there feels off.
 
 ## Its sessions in Chat
@@ -161,7 +161,7 @@ is mid-task.
 
 ## Rename or remove it
 
-"Rename the machine store-vm to Build box" is for Crew. **Remove…** is on the machine's line in Settings →
+"Rename the machine store-vm to Build box" is for Setup. **Remove…** is on the machine's line in Settings →
 **Machines**, and it works while the machine is out of reach too.
 
 Removing a machine only stops the main driving it. The page asks first, and says so: its sessions,
@@ -185,7 +185,7 @@ each message and what fixes it. Most of these are on the VM, so they're a termin
 | … runs crew …, newer than this one …: run crew update here, then crew server restart. | Update the main from Settings, as in [Updates](#updates). |
 
 Anything else shows SSH's own last line, usually a timeout. Run `ssh -o BatchMode=yes store-vm true`
-yourself and fix whatever it complains about. Once the machine connects, asking Crew to
+yourself and fix whatever it complains about. Once the machine connects, asking Setup to
 check it is the quickest way to find out what else is wrong there.
 
 Everything on these pages is also a crew command, listed in [every command](../commands.md).

@@ -32,7 +32,7 @@ type FlagInfo struct {
 
 var Root = CommandInfo{
 	Name:        "crew",
-	Description: "Workstreams for coding agents: each workstream (<project>/<workstream>) is one line of work with its own checkouts of the repos it needs, dev servers on stable ports, env bindings between repos, and Claude Code and editors launched in place. A project is only the name its workstreams are grouped under. Every command prints rows or --json. Bare crew starts crew's server when needed and opens its page, Chat (your sessions, Crew to set things up, and workstreams, repos, machines and settings), in the browser; with no terminal, over SSH or with --no-open it prints the link.",
+	Description: "Workstreams for coding agents: each workstream (<project>/<workstream>) is one line of work with its own checkouts of the repos it needs, dev servers on stable ports, env bindings between repos, and Claude Code and editors launched in place. A project is only the name its workstreams are grouped under. Every command prints rows or --json. Bare crew starts crew's server when needed and opens its page, Chat (your sessions, Setup to set things up, and workstreams, repos, machines and settings), in the browser; with no terminal, over SSH or with --no-open it prints the link.",
 	Usage:       "crew [--no-open]",
 	Subcommands: []CommandInfo{
 		{

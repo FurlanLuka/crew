@@ -23,7 +23,7 @@ export const PAGE_PHONE_KEY = 'page-phone-key-0123456789abcdef';
 
 export const createWorktree = (ref: string, isPinned = false): WorktreeInfo => ({
 	ref,
-	label: isPinned ? 'Crew' : ref,
+	label: isPinned ? 'Setup' : ref,
 	branch: isPinned ? '' : `crew/${ref}`,
 	cwd: isPinned ? '/Users/dev' : `/w/${ref}`,
 	dirs: [],

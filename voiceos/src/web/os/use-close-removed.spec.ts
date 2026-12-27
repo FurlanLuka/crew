@@ -22,7 +22,7 @@ describe('listMissing', () => {
 		['its session is not', front, lists([]), [FRONT]],
 		['a task, its workstream listed', task, lists([FRONT]), []],
 		['a task of a workstream that is not', task, lists([]), [FRONT]],
-		['Crew', crew, lists([]), []],
+		['Setup', crew, lists([]), []],
 		['another card', pane('home'), lists([]), []],
 		['nothing read yet', front, lists([], { isLoaded: false }), []],
 		['the list could not be read', front, lists([], { error: 'offline' }), []],

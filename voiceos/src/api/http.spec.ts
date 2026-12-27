@@ -496,7 +496,7 @@ describe('os', () => {
 		);
 	});
 
-	it('Crew renamed → refused, it keeps its name', async () => {
+	it('Setup renamed → refused, it keeps its name', async () => {
 		const booted = boot();
 
 		expect(
@@ -506,7 +506,7 @@ describe('os', () => {
 		expect(booted.store.state.names.setup).toBeUndefined();
 	});
 
-	it('POST /onboarded → a Crew that found no Claude Code at the server’s start starts now', async () => {
+	it('POST /onboarded → a Setup that found no Claude Code at the server’s start starts now', async () => {
 		const booted = boot({
 			firstRun: createFirstRun(new Store()),
 		});
@@ -1320,7 +1320,7 @@ describe('session actions', () => {
 		},
 	);
 
-	it('activate a task, or deactivate the Crew session → 404, the active set as it was', async () => {
+	it('activate a task, or deactivate the Setup session → 404, the active set as it was', async () => {
 		const booted = boot();
 
 		const before = booted.store.state.active;
@@ -2449,7 +2449,7 @@ describe("a remote's setup session", () => {
 	});
 });
 
-describe('the Crew session', () => {
+describe('the Setup session', () => {
 	it('activate after a crash → it starts again; never in the active set', async () => {
 		const booted = boot();
 

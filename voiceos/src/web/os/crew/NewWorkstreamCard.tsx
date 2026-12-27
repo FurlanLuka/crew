@@ -134,7 +134,7 @@ export const NewWorkstreamCard = () => {
 				</div>
 			</form>
 			<AskCrewRows
-				head="Or ask Crew"
+				head="Or ask Setup"
 				asks={[
 					`Make a workstream${describeWhere(machine, titleOf(machines, machine))} from the folder `,
 				]}

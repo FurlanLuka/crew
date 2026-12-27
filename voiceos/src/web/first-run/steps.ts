@@ -8,7 +8,7 @@ import type { ClaudeState } from './claude-step.js';
 
 export const SETUP_STEPS = [
 	{ title: 'Get ready', does: 'Claude Code, and voice if you want it' },
-	{ title: 'Add your first repo', does: 'Crew finds it and sets it up' },
+	{ title: 'Add your first repo', does: 'Setup finds it and sets it up' },
 	{ title: 'Dev server', does: 'If your repo has one, crew runs it' },
 	{ title: 'Talk to Claude', does: 'In your project’s own session' },
 ] as const;
@@ -87,32 +87,32 @@ export const setupStepOf = (facts: SetupFacts): SetupStep => {
 
 const describeRepoStep = ({ label, status, ...facts }: SetupFacts): string => {
 	if (facts.claude === 'missing' && !facts.isCrewWorking) {
-		return 'Get Claude Code ready first, as Crew says below';
+		return 'Get Claude Code ready first, as Setup says below';
 	}
 
 	if (facts.isCrewAsking) {
 		return label
 			? `${label} needs an answer first`
-			: 'Answer Crew below. One repo is enough, a project can hold several';
+			: 'Answer Setup below. One repo is enough, a project can hold several';
 	}
 
 	if (label && status && !isInstallRunning(status) && status.projects.some(hasInstallFailed)) {
 		return facts.isCrewWorking
-			? `${label} did not install. Crew is on it`
-			: `${label} did not install. Ask Crew to fix it`;
+			? `${label} did not install. Setup is on it`
+			: `${label} did not install. Ask Setup to fix it`;
 	}
 
 	if (label) {
 		return status && isInstallRunning(status)
-			? `Crew is installing ${label}`
-			: `Crew is setting up ${label}`;
+			? `Setup is installing ${label}`
+			: `Setup is setting up ${label}`;
 	}
 
 	if (facts.isCrewWorking) {
-		return 'Crew is on it. This moves on by itself';
+		return 'Setup is on it. This moves on by itself';
 	}
 
-	return 'Tell Crew which repo to start with, or ask it to find them';
+	return 'Tell Setup which repo to start with, or ask it to find them';
 };
 
 const describeServerStep = ({
@@ -130,21 +130,21 @@ const describeServerStep = ({
 
 	if (down) {
 		return isCrewWorking
-			? `${down.name} stopped. Crew is on it`
-			: `${down.name} stopped. Ask Crew to fix it, or open it anyway`;
+			? `${down.name} stopped. Setup is on it`
+			: `${down.name} stopped. Ask Setup to fix it, or open it anyway`;
 	}
 
 	if (servers.length > 0) {
-		return servers.some(isUp) ? 'It runs. Crew is finishing up' : 'It is starting';
+		return servers.some(isUp) ? 'It runs. Setup is finishing up' : 'It is starting';
 	}
 
 	if (isCrewWorking || serverCount === null) {
-		return 'Crew is looking for one';
+		return 'Setup is looking for one';
 	}
 
 	return serverCount > 0
-		? 'Found, not running. Ask Crew to start it, or open it anyway'
-		: 'None found, which is fine. Continue without one, or tell Crew how it starts';
+		? 'Found, not running. Ask Setup to start it, or open it anyway'
+		: 'None found, which is fine. Continue without one, or tell Setup how it starts';
 };
 
 export const describeStep = (step: SetupStep, facts: SetupFacts): string => {
@@ -225,7 +225,7 @@ export const describeNextAsk = (
 	{ label, isCrewWorking, isCrewAsking }: SetupFacts,
 ): string | null =>
 	step === 'talk' && !isCrewWorking && !isCrewAsking
-		? `asked to open or go to ${label}, just set up and ready, by any name for the project or its repo: “open the shop”, “take me to the shop”. Never its site, page or address in a browser or on another device, never a file or a part of it, a question, or an answer to Crew`
+		? `asked to open or go to ${label}, just set up and ready, by any name for the project or its repo: “open the shop”, “take me to the shop”. Never its site, page or address in a browser or on another device, never a file or a part of it, a question, or an answer to Setup`
 		: null;
 
 export const describeDone = (label: string): string =>

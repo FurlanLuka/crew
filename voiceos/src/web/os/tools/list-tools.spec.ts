@@ -139,6 +139,19 @@ describe('the lists', () => {
 		expect(findSessions(overview(), '  ')).toEqual([]);
 	});
 
+	it('Setup → by its name; by “crew” alone only while no workstream is called that', () => {
+		const setup = summary('setup', { kind: 'setup', label: 'Setup' });
+		const crew = summary('crew/main', { label: 'crew' });
+		const refs = (sessions: (typeof setup)[], name: string) =>
+			findSessions(overview({ sessions, tasks: [] }), name).map((each) => each.ref);
+
+		expect(refs([setup, crew], 'Setup')).toEqual(['setup']);
+		expect(refs([setup, crew], 'the set up session')).toEqual(['setup']);
+		expect(refs([setup, crew], 'crew')).toEqual(['crew/main']);
+		expect(refs([setup], 'Crew')).toEqual(['setup']);
+		expect(refs([setup], 'signals')).toEqual([]);
+	});
+
 	it("a task number said → the tasks whose ref holds it, the workstream's name alone never", () => {
 		expect(findSessions(overview(), 'main#1').map((each) => each.ref)).toEqual([
 			'store-front/main#1',

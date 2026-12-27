@@ -594,7 +594,7 @@ const buildWorld = ({
 		{
 			type: 'worktrees',
 			worktrees: [
-				worktree(SETUP_REF, 'Crew', true),
+				worktree(SETUP_REF, 'Setup', true),
 				worktree(MAIN),
 				worktree(WRK1),
 				worktree(REMOTE_MAIN, 'store/main'),
@@ -1126,7 +1126,7 @@ const openSetting = (page: Page, id: string, title: string): Promise<void> =>
 const newMac = (): State =>
 	play([
 		{
-			input: { type: 'worktrees', worktrees: [worktree(SETUP_REF, 'Crew', true)] },
+			input: { type: 'worktrees', worktrees: [worktree(SETUP_REF, 'Setup', true)] },
 			secondsAgo: 60,
 		},
 		{ input: { type: 'session_started', ref: SETUP_REF }, secondsAgo: 50 },
@@ -1195,7 +1195,7 @@ const setUpTheShop = (): State => {
 
 	at(
 		600,
-		{ type: 'worktrees', worktrees: [worktree(SETUP_REF, 'Crew', true)] },
+		{ type: 'worktrees', worktrees: [worktree(SETUP_REF, 'Setup', true)] },
 		{ type: 'session_started', ref: SETUP_REF },
 		{ type: 'session_model', ref: SETUP_REF, model: MODEL },
 		{ type: 'context_usage', ref: SETUP_REF, used: 61_000, max: 1_000_000 },

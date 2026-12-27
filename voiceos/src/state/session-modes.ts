@@ -101,7 +101,7 @@ const setMode = (
 				? pushNotice({
 						state,
 						ref,
-						text: 'The Crew session stays in Auto.',
+						text: 'Setup stays in Auto.',
 						stamped,
 						suffix: 'mode',
 					})

@@ -86,7 +86,7 @@ describe('findSetupJob', () => {
 		expect(jobOf(stream)).toEqual({ ...onMac, repos: ['store-front'], ref: 'store-front/main' });
 	});
 
-	it('something said since → no longer what Crew does now', () => {
+	it('something said since → no longer what Setup does now', () => {
 		const stream = [ran('crew add repo store-front --path=/c'), said('thanks')];
 
 		expect(jobOf(stream)).toEqual({ ...onMac, repos: ['store-front'], isCurrent: false });
@@ -185,7 +185,7 @@ describe('findSetupJob', () => {
 		expect(jobOf([...both, renamed, answered()])?.ref).toBe('store-front/billing');
 	});
 
-	it('an allowed call sent again, another session’s question → still what Crew does now', () => {
+	it('an allowed call sent again, another session’s question → still what Setup does now', () => {
 		const stream: StreamItem[] = [
 			...both,
 			{ id: 'a', at: 0, kind: 'user', text: 'Allowed', isApproval: true },

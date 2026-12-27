@@ -45,7 +45,7 @@ describe('listActiveRefs', () => {
 		expect(listActiveRefs(state)).toEqual(['vm1:store/main', 'store-front/wrk1']);
 	});
 
-	it('nothing active → nothing, though the Crew session runs', () => {
+	it('nothing active → nothing, though the Setup session runs', () => {
 		expect(listActiveRefs(withActive([]))).toEqual([]);
 	});
 });

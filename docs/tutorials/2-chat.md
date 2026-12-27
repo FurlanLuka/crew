@@ -23,7 +23,7 @@ says what each does and where it comes from. The rest of this works without any.
 Run `crew` and the page opens on Home: what you can do on the left, what needs you on the right. The crew
 mark at the top left always brings you back here. Press **Sessions** in the top bar.
 
-Crew and `store/main` run so far, because only **active** sessions have a Claude and the first run
+Setup and `store/main` run so far, because only **active** sessions have a Claude and the first run
 activated that one. Activating a
 workstream starts its main session in that workstream's checkout, with crew's orientation prompt. Press
 **Start a session** under the list: it asks which machine when you have more than one, then lists the
