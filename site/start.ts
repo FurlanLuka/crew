@@ -50,7 +50,7 @@ export function startPage(): string {
 
   return page({
     title: 'Get started · Crew',
-    description: 'Install crew, tick your repos and start working with your first session, by typing or by voice. About five minutes.',
+    description: 'Install crew, tell it which repos you work on and start working with your first session, by typing or by voice. About five minutes.',
     path: '/start/',
     section: 'start',
     body,

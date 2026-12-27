@@ -1,5 +1,6 @@
 // The screenshots in docs/images/chat/, crew/, tutorials/ and site/ (the front page), rendered from the real page
-// and a made-up state: the demo store (store-front and store-api) on this Mac and a build box.
+// and a made-up state: the demo store (store-front and store-api) on this Mac and a build box,
+// and for site/ a web shop of three repos.
 //
 // Rerun after a UI change that the docs show: `bun run
 // docs:screenshots` from voiceos/. The state goes through the real reducer, the page is the real
@@ -1210,13 +1211,13 @@ const setUpTheShop = (): State => {
 		...SHOP_REPOS.flatMap(({ name }) =>
 			crewRan(`crew add repo ${name} ${shopRemote(name)}`, `Added repo ${name}`),
 		),
-		...crewRan(
-			'crew dev add frontend --name=web --cmd="npm run dev" --port=5173',
-			"Added dev server 'web'",
-		),
-		...crewRan(
-			'crew dev add backend --name=api --cmd="uv run uvicorn app.main:app" --port=8000',
-			"Added dev server 'api'",
+		...SHOP_REPOS.flatMap((repo) =>
+			(repo.dev_servers ?? []).flatMap(({ name, command, port }) =>
+				crewRan(
+					`crew dev add ${repo.name} --name=${name} --cmd='${command}' --port=${port}`,
+					`Added dev server '${name}'`,
+				),
+			),
 		),
 		...crewRan(
 			"crew add binding frontend VITE_API_URL '{{backend/api}}'",
@@ -1655,13 +1656,11 @@ const ringClickTargets = async (page: Page, selectors: string[]): Promise<void> 
 
 const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<void> => {
 	const viewport = shot.viewport ?? VIEWPORT;
+	const isPhone = viewport.width <= PHONE.width;
 	const context = await browser.newContext({
 		viewport,
-		...(viewport.width <= PHONE.width
-			? { deviceScaleFactor: 2, hasTouch: true }
-			: shot.isSharp
-				? { deviceScaleFactor: 2 }
-				: {}),
+		...(isPhone || shot.isSharp ? { deviceScaleFactor: 2 } : {}),
+		...(isPhone ? { hasTouch: true } : {}),
 		...(shot.phoneLink ? { userAgent: PHONE_AGENTS[shot.phoneLink] } : {}),
 		permissions: ['microphone'],
 		// The page at rest: nothing moving.

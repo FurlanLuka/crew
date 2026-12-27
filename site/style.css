@@ -44,7 +44,6 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .site-nav { display: flex; align-items: center; gap: 0 28px; padding-top: 14px; padding-bottom: 14px; flex-wrap: wrap; }
 .site-nav.bar { max-width: none; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font-weight: 650; font-size: 18px; letter-spacing: -0.02em; }
-.brand i { width: 1px; height: 18px; background: rgba(255, 255, 255, 0.25); }
 .site-nav .grow { flex: 1; }
 .navlink { color: rgba(235, 240, 245, 0.66); text-decoration: none; font-size: 14px; padding: 10px 0; }
 .navlink:hover, .navlink.on { color: #fff; }
@@ -56,11 +55,8 @@ code { font-family: var(--mono); font-size: 0.92em; }
   white-space: nowrap; cursor: pointer;
 }
 .btn.primary { background: var(--text); color: #000; }
-.btn.quiet { background: rgba(255, 255, 255, 0.08); color: var(--text); }
-.btn.small { height: 36px; padding: 0 14px; font-size: 13px; }
 
 .shot { width: 100%; display: block; border-radius: 14px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 40px 100px rgba(0, 0, 0, 0.7); }
-.panel { border-radius: 18px; background: var(--card); box-shadow: var(--ring); }
 
 /* landing: one line runs down the page, a lane per workstream, coloured by its state */
 .home {
@@ -125,7 +121,8 @@ code { font-family: var(--mono); font-size: 0.92em; }
 /* A hair over the one before, so no seam shows in the lanes. */
 .steps > li + li, .join { margin-top: -1px; }
 /* From its own row to the end of the step, which cuts it off. No top: the row gives it its height. The
-   shadow hides the edge of the lane under it, half a pixel off at some widths. */
+   shadow hides the edge of the lane under it, half a pixel off at some widths. Its left is measured from the
+   step, so nothing between the two may be positioned or transformed. */
 .turn { position: absolute; left: calc(var(--gutter) * var(--x) - 1.5px); width: 3px; margin-top: var(--mid, 0.8em); background: var(--dot); box-shadow: 0 0 0 1.5px var(--bg); pointer-events: none; }
 .copy .turn { --mid: 0.55em; }
 .run .turn { --mid: 0.93em; }
@@ -135,7 +132,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .turn.blue::after { content: ""; position: absolute; left: -3.5px; top: -5px; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--blue); animation: ring 2s ease-out infinite; }
 .rail { flex: none; width: var(--gutter); position: relative; }
 .stop {
-  position: absolute; z-index: 1; left: var(--x); top: calc(var(--step-top) + 2px); transform: translateX(-50%);
+  position: absolute; z-index: 1; left: calc(var(--gutter) * var(--x)); top: calc(var(--step-top) + 2px); transform: translateX(-50%);
   width: clamp(26px, 2.4vw, 34px); height: clamp(26px, 2.4vw, 34px); border-radius: 50%; display: grid; place-items: center;
   background: var(--dot); color: #0a0b0d; font-size: 15px; font-weight: 700; box-shadow: 0 0 0 6px var(--bg);
 }
@@ -197,10 +194,11 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 40px; }
 .places h3 { margin: 0; font-size: clamp(21px, 2vw, 27px); line-height: 1.4; font-weight: 650; letter-spacing: -0.025em; }
 .places p { margin: 0 0 6px; padding: 2px 0 14px; border-bottom: 1px solid var(--edge); font-size: 15px; line-height: 1.5; color: var(--quiet); }
-.places ul { margin: 0; padding: 0; list-style: none; }
-.places li { display: flex; align-items: center; gap: 11px; padding: 10px 0; font-size: 16px; }
-.places li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.places li small { font-size: 15px; color: var(--quiet); white-space: nowrap; }
+.sessions { margin: 0; padding: 0; list-style: none; }
+.sessions.meanwhile { max-width: 680px; }
+.sessions li { display: flex; align-items: center; gap: 11px; padding: 10px 0; font-size: 16px; }
+.sessions li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sessions li small { font-size: 15px; color: var(--quiet); white-space: nowrap; }
 
 .closing { padding-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
 .closing h2 { margin: 0; font-size: clamp(32px, 3.6vw, 52px); line-height: 1.06; font-weight: 650; letter-spacing: -0.035em; }

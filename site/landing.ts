@@ -1,7 +1,7 @@
 // The front page. A line runs down its left side, one lane per workstream in the example (a web shop:
 // search, checkout, upgrade). A lane changes colour at the very row that changes that workstream's state:
 // amber works, red failed, blue needs you, green is done.
-import { INSTALL_LINE, page, REPO_URL, siteFooter } from './layout';
+import { imageSize, INSTALL_LINE, page, REPO_URL, siteFooter } from './layout';
 
 type Tone = 'amber' | 'blue' | 'green' | 'red';
 
@@ -11,7 +11,8 @@ type Step = {
   // Which lane its number sits on, and that lane's state.
   lane: number;
   tone: Tone;
-  lanes: string;
+  // Its lanes, each in the colour the step before left it in.
+  drawing: string;
   example: string;
 };
 
@@ -35,6 +36,8 @@ const SEARCH = 18;
 const CHECKOUT = 50;
 const UPGRADE = 82;
 
+const END = 'V100';
+
 // On a narrow screen the address breaks after a slash, not inside a name.
 const install = (): string => `<div class="install">
 <code>${INSTALL_LINE.replace(/([^/:])\/(?!\/)/g, '$1/<wbr>')}</code>
@@ -43,7 +46,8 @@ const install = (): string => `<div class="install">
 
 const dot = (tone?: Tone): string => `<i class="dot${tone ? ` ${tone}` : ''}" aria-hidden="true"></i>`;
 
-// A stretch of a lane in one state. A working one has sparks running down it.
+// A stretch of a lane in one state. A working one has sparks running down it, but for one that fails in the
+// same step: they would run on under the red.
 const stretch = (d: string, tone: Tone): string => `<path class="${tone}" d="${d}"/>`;
 const working = (d: string): string => `${stretch(d, 'amber')}<path class="spark" d="${d}"/>`;
 
@@ -55,10 +59,19 @@ const turn = (lane: number, tone: Tone): string =>
 const lanes = (paths: string, only = ''): string =>
   `<svg class="lanes${only && ` ${only}`}" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>`;
 
+// All three straight through a step.
+const straight = (search: Tone, checkout: Tone, upgrade: Tone): string => {
+  const lane = (x: number, tone: Tone): string => {
+    const d = `M${x} 0${END}`;
+
+    return tone === 'amber' ? working(d) : stretch(d, tone);
+  };
+
+  return lanes([lane(SEARCH, search), lane(CHECKOUT, checkout), lane(UPGRADE, upgrade)].join(''));
+};
+
 const bend = (way: 'in' | 'out', tone: Tone): string =>
   `<div class="bend ${way} ${tone}" aria-hidden="true"><i></i><i></i></div>`;
-
-const END = 'V100';
 
 // The split into three. Stacked cards make a taller step, where the same share of it would stretch the fork.
 const split = (from: number, to: number): string => {
@@ -71,7 +84,7 @@ const split = (from: number, to: number): string => {
 const BAG =
   '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.5 5.5h12l-1 9.5h-10zM5.5 7.5v-3a3 3 0 0 1 6 0v3"/></svg>';
 const SHIRT =
-  '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M8 3 3 6.5 4.5 11l2-.8V21h11V10.200l2 .8L21 6.500 16 3c-.8 1.800-2.200 2.600-4 2.600S8.800 4.800 8 3Z"/></svg>';
+  '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M8 3 3 6.5 4.5 11l2-.8V21h11V10.2l2 .8L21 6.5 16 3c-.8 1.8-2.2 2.6-4 2.6S8.8 4.8 8 3Z"/></svg>';
 
 const shirt = (name: string, price: string, colour: string): string =>
   `<span class="item"><i style="--shirt: ${colour}">${SHIRT}</i>${name}<b>${price}</b></span>`;
@@ -117,10 +130,14 @@ const workstream = ({ name, job, port, view, isBroken }: Workstream): string => 
 <div class="window${isBroken ? ' broken' : ''}"><span class="url">localhost:${port}</span><span class="shop">${BAG}Web shop</span><div class="view">${view}</div></div>
 </div></div>`;
 
-const place = (name: string, what: string, sessions: [Tone, string, string][]): string => `<div>
+// A finished session, with the turn of its lane when this row is where it finishes.
+const done = (name: string, finished = '', state = 'done'): string =>
+  `<li>${dot('green')}<span>webshop/${name}</span><small>${finished}${state}</small></li>`;
+
+const place = (name: string, what: string, sessions: string[]): string => `<div>
 <h3>${name}</h3>
 <p>${what}</p>
-<ul>${sessions.map(([tone, ref, state]) => `<li>${dot(tone)}<span>${ref}</span><small>${state}</small></li>`).join('')}</ul>
+<ul class="sessions">${sessions.join('')}</ul>
 </div>`;
 
 const STEPS: Step[] = [
@@ -129,7 +146,7 @@ const STEPS: Step[] = [
     why: 'One session, called Crew, does the setup. It clones your repos, works out how they start and connects them. You ask in plain words and never write a config file.',
     lane: CHECKOUT,
     tone: 'amber',
-    lanes: lanes(working(`M${CHECKOUT} 0${END}`)),
+    drawing: lanes(working(`M${CHECKOUT} 0${END}`)),
     example: `<ul class="asks">
 <li>Find my repos and set up the ones I work on</li>
 <li>Start a new piece of work for the checkout bug</li>
@@ -138,10 +155,10 @@ const STEPS: Step[] = [
   },
   {
     title: 'Every agent gets its own app',
-    why: 'Start a workstream for each thing you’re working on. It’s a full copy of your app: every repo on its own branch, the servers running, and one agent in charge. What one breaks, the others never see.',
+    why: 'Start a workstream for each thing you’re working on. It’s a full copy of your app: every repo on its own branch, the servers running, and one agent in charge. A broken build in one doesn’t touch the others.',
     lane: CHECKOUT,
     tone: 'amber',
-    lanes: lanes(split(22, 44), 'across') + lanes(split(13, 21), 'stacked'),
+    drawing: lanes(split(22, 44), 'across') + lanes(split(13, 21), 'stacked'),
     example: `<div>
 <div class="app">Your web shop</div>
 <div class="copies">
@@ -154,11 +171,7 @@ ${WORKSTREAMS.map(workstream).join('\n')}
     why: 'Each session knows which servers are its own and can read what they print. It finds the error, fixes it, restarts and checks. No more pasting stack traces.',
     lane: UPGRADE,
     tone: 'red',
-    lanes: lanes([
-      working(`M${SEARCH} 0${END}`),
-      working(`M${CHECKOUT} 0${END}`),
-      stretch(`M${UPGRADE} 0${END}`, 'red'),
-    ].join('')),
+    drawing: straight('amber', 'amber', 'red'),
     example: `<div class="run">
 <p class="said you">› The upgrade broke the build, can you look?</p>
 <p class="cmd">crew dev logs webshop/upgrade web</p>
@@ -166,10 +179,11 @@ ${WORKSTREAMS.map(workstream).join('\n')}
 <p class="bad">“render” is not exported by “react-dom”</p>
 <p class="said">The new React dropped render. I’ll move us to createRoot and fix the other 13 errors.</p>
 <p class="cmd">edit src/main.tsx</p>
+<p class="cmd">npm run build</p>
+<p class="good">${turn(UPGRADE, 'green')}✓ built in 4.12s</p>
 <p class="cmd">crew dev restart webshop/upgrade</p>
 <p class="cmd">crew dev check webshop/upgrade --wait</p>
-<p class="good">${turn(UPGRADE, 'green')}✓ web and api running</p>
-<p class="said">The build passes and the shop loads again.</p>
+<p class="said">The build passes, and both servers are up again.</p>
 </div>`,
   },
   {
@@ -177,45 +191,42 @@ ${WORKSTREAMS.map(workstream).join('\n')}
     why: 'Agents carry on by themselves. When one needs a yes, a choice or a plan approved, it waits and tells you. The others keep going.',
     lane: CHECKOUT,
     tone: 'amber',
-    lanes: lanes([
-      working(`M${SEARCH} 0${END}`),
-      working(`M${CHECKOUT} 0${END}`),
-      stretch(`M${UPGRADE} 0${END}`, 'green'),
-    ].join('')),
+    drawing: straight('amber', 'amber', 'green'),
     example: `<div class="ask" role="img" aria-label="The checkout workstream asks to run a database migration, with Deny and Allow">
 <div>${turn(CHECKOUT, 'blue')}<span class="from">webshop/checkout asks</span><b>Run a command?</b></div>
 <code>$ uv run alembic upgrade head</code>
 <div class="answers"><span class="hint">Click, or say “allow”</span><span class="answer">Deny</span><span class="answer yes"><span>${turn(CHECKOUT, 'amber')}Allow</span></span></div>
-</div>`,
+</div>
+<ul class="sessions meanwhile">${done('search', turn(SEARCH, 'green'), 'done meanwhile')}</ul>`,
   },
   {
     title: 'Close the laptop, the work goes on',
-    why: 'Add any machine you can reach over SSH and its sessions join the same page. The builds and servers run over there.',
-    lane: SEARCH,
+    why: 'Add any machine you can reach over SSH and put workstreams on it. Their agents, builds and servers run there and keep going when your laptop is closed. It’s all on the same page.',
+    lane: CHECKOUT,
     tone: 'amber',
-    lanes: lanes([
-      working(`M${SEARCH} 0${END}`),
-      working(`M${CHECKOUT} 0${END}`),
-      stretch(`M${UPGRADE} 0${END}`, 'green'),
-    ].join('')),
+    drawing: straight('green', 'amber', 'green'),
     example: `<div class="places">
-${place('This Mac', 'Where you sit', [['green', 'webshop/search', `${turn(SEARCH, 'green')}done`]])}
-${place('Build box', 'A Linux VM, over SSH', [
-  ['green', 'webshop/checkout', `${turn(CHECKOUT, 'green')}done`],
-  ['green', 'webshop/upgrade', 'done'],
-])}
-${place('Your phone', 'The same page, as an app', [['green', 'webshop/checkout', 'done']])}
+${place('This Mac', 'Where you sit', [done('search')])}
+${place('Build box', 'A Linux VM, over SSH', [done('checkout', turn(CHECKOUT, 'green')), done('upgrade')])}
+${place('Your phone', 'The same page, while your Mac is on', [done('checkout')])}
 </div>`,
   },
 ];
 
-const step = ({ title, why, lane, tone, lanes: drawing, example }: Step, index: number): string => `<li>
-<div class="rail" aria-hidden="true">${drawing}<span class="stop ${tone}" style="--x: ${lane}%">${index + 1}</span></div>
+const step = ({ title, why, lane, tone, drawing, example }: Step, index: number): string => `<li>
+<div class="rail" aria-hidden="true">${drawing}<span class="stop ${tone}" style="--x: ${lane / 100}">${index + 1}</span></div>
 <div class="what">
 <div><h2>${title}</h2><p class="why">${why}</p></div>
 ${example}
 </div>
 </li>`;
+
+const shot = (name: string): string => {
+  const src = `/images/site/${name}.png`;
+  const { width, height } = imageSize(src);
+
+  return `"${src}" width="${width}" height="${height}"`;
+};
 
 export function landingPage(): string {
   const body = `<header>
@@ -227,9 +238,9 @@ ${install()}
 </div>
 <div class="wrap screen">
 <picture>
-<source media="(max-width: 560px)" srcset="/images/site/setup-narrow.png" width="780" height="1240">
-<source media="(max-width: 960px)" srcset="/images/site/setup-medium.png" width="1640" height="1280">
-<img src="/images/site/setup-wide.png" width="2480" height="1400" alt="Crew, the session that sets things up, adding a web shop's frontend, backend and infra repos, with the checks each one goes through beside it">
+<source media="(max-width: 560px)" srcset=${shot('setup-narrow')}>
+<source media="(max-width: 960px)" srcset=${shot('setup-medium')}>
+<img src=${shot('setup-wide')} alt="Crew, the session that sets things up, adding a web shop's frontend, backend and infra repos, with the checks each one goes through beside it">
 </picture>
 </div>
 </header>
@@ -253,7 +264,7 @@ ${install()}
 </section>
 <section class="fine" aria-label="Good to know">
 <div><h3>Free and open source</h3><p>MIT licensed. Sessions run on your own Claude Code login.</p></div>
-<div><h3>Voice is optional</h3><p>It uses your own Soniox, Jev and Anthropic keys. While it is on, what you say and what the page shows go to them.</p></div>
+<div><h3>Voice is optional</h3><p>Dictation needs your own Soniox key. Talking to the page needs Jev and Anthropic keys too. What you say, and some of what your sessions write, goes to them. <a href="/guides/chat/#privacy-and-cost">What is sent, and what it costs.</a></p></div>
 <div><h3>Still young</h3><p>I build crew with crew every day. <a href="${REPO_URL}/issues">Tell me when it breaks.</a></p></div>
 </section>
 </main>
