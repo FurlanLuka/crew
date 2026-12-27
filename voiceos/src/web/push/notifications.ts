@@ -216,6 +216,14 @@ const mend = async (signal: AbortSignal): Promise<ApiPush> => {
 	return isLeft || wish === 'on' ? tellCrew(push, signal) : push;
 };
 
+// Where this phone stands when mending failed: on only with both halves there.
+export const readStanding = (): Promise<ApiPush> =>
+	inTurn(async (signal) => {
+		const push = await readPush(signal);
+
+		return (await findSubscription()) ? push : { ...push, mine: null };
+	});
+
 let mending: Promise<ApiPush> | null = null;
 
 // Only for a phone that had them on: it never asks for anything. One at a time, however many cards ask.

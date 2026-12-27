@@ -1,7 +1,7 @@
 // What the message box shows: its hint, whether the session's dictation is this box's, the words
 // still being heard, the send action telling it that a dictation's words went, and words said to the
 // session that did not go.
-import { readKeptDrafts } from './kept-drafts.js';
+import { type KeptDraft, readKeptDrafts } from './kept-drafts.js';
 import type { ApiSession } from '../../api/schema.js';
 import type { Capture } from '../../shared/os-protocol.js';
 import { canActivate } from './look.js';
@@ -113,32 +113,60 @@ export const onSent = (listener: SentListener): (() => void) => {
 	};
 };
 
-// Words typed per session, kept while the tab is open: going to another card and back keeps them.
-export const drafts = new Map<string, string>(readKeptDrafts());
+const kept = readKeptDrafts();
 
-// Words on their way to a session, still in its box until crew has answered.
-const onTheirWay = new Map<string, { text: string }>();
+// Words typed per session, kept while the tab is open: going to another card and back keeps them.
+export const drafts = new Map<string, string>(kept.map(({ ref, text }) => [ref, text]));
+
+// Drafts sent with no answer heard yet, by the session's ref: crew may have them or not.
+const maybeSent = new Map<string, { text: string }>(
+	kept.flatMap(({ ref, text, isMaybeSent }) => (isMaybeSent ? [[ref, { text }]] : [])),
+);
 
 // Leaving the page fails its requests a moment before the page hears that it is left.
 const LEAVING_MS = 500;
 
+// Told when crew has answered.
 export const noteOnItsWay = (ref: string, text: string): (() => void) => {
 	const sent = { text };
 
-	onTheirWay.set(ref, sent);
+	maybeSent.set(ref, sent);
 
 	return () => {
 		setTimeout(() => {
-			if (onTheirWay.get(ref) === sent) {
-				onTheirWay.delete(ref);
+			if (maybeSent.get(ref) === sent) {
+				maybeSent.delete(ref);
 			}
 		}, LEAVING_MS);
 	};
 };
 
-// Not the ones on their way: crew most likely has those, and back in the box they would go twice.
-export const listUnsent = (): [string, string][] =>
-	[...drafts].filter(([ref, text]) => onTheirWay.get(ref)?.text !== text);
+const isMaybeSent = (ref: string, text: string): boolean => maybeSent.get(ref)?.text === text;
+
+export const listDrafts = (): KeptDraft[] =>
+	[...drafts].map(([ref, text]) => ({ ref, text, isMaybeSent: isMaybeSent(ref, text) }));
+
+const hasTaken = ({ queue, stream }: ApiSession, words: string): boolean => {
+	const said = stream.items.findLast((item) => item.kind === 'user' && !item.from);
+
+	return (
+		queue.some(({ text }) => text.trim() === words) ||
+		(said?.kind === 'user' && said.text.trim() === words)
+	);
+};
+
+// What a session's box opens with. Words the session has are not put back, to go twice.
+export const openDraft = (session: ApiSession): string => {
+	const text = drafts.get(session.ref) ?? '';
+
+	if (isMaybeSent(session.ref, text) && hasTaken(session, text.trim())) {
+		drafts.delete(session.ref);
+
+		return '';
+	}
+
+	return text;
+};
 
 export const withWords = (draft: string, words: string): string =>
 	draft.trim() ? `${draft.trimEnd()}\n${words}` : words;

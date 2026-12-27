@@ -29,6 +29,7 @@ import {
 	noteOnItsWay,
 	onBox,
 	onSent,
+	openDraft,
 	placeholderOf,
 	SEND_ACTION,
 	takenAfter,
@@ -64,7 +65,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const found = useDictation();
 	const dictation = found && isDictatingHere(found.capture, pane.id) ? found : null;
 	const ref = session.ref;
-	const [text, setText] = useState(() => drafts.get(ref) ?? '');
+	const [text, setText] = useState(() => openDraft(session));
 	const [isSending, setIsSending] = useState(false);
 	// Send pressed while a file still uploads: sent once it is in, so the words take it along.
 	const [isHeld, setIsHeld] = useState(false);

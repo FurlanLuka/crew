@@ -8,12 +8,14 @@ export const NotificationsItem = () => {
 		wantsFinished,
 		hasFailed,
 		isBusy,
-		line,
+		line: said,
+		trouble,
 		turnOn,
 		turnOff,
 		setWantsFinished,
 		sendTest,
 	} = useNotifications(true);
+	const line = said ?? trouble;
 	const isOn = state === 'on';
 
 	return (

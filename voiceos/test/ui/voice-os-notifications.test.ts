@@ -123,6 +123,7 @@ const openPhone = async (
 				}
 
 				if (localStorage.getItem('test.isSilent')) {
+					dispatchEvent(new Event('test.silent'));
 					await new Promise((answer) => addEventListener('test.answer', answer, { once: true }));
 				}
 
@@ -429,7 +430,9 @@ describe('a session asks', () => {
 	};
 
 	const wordsAfterTap = async (page: Page) => {
-		await page.goto(h.server.url(`/chat/session/${SIGNALS}?tapped`));
+		await page.goto(h.server.url('/chat/home'));
+		await waitForTitle(page, HOME);
+		await page.goto(h.server.url(`/chat/session/${SIGNALS}`));
 		await waitForTitle(page, 'signals');
 
 		return bigCard(page).locator('.os-box textarea').inputValue();
@@ -446,25 +449,29 @@ describe('a session asks', () => {
 		await context.close();
 	});
 
-	it('tapped while the words are on their way → not in the box, to go twice', async () => {
+	it.each([
+		['crew has them → not in the box, to go twice', true, ''],
+		['crew never got them → still in the box', false, 'run the deploy'],
+	])('tapped while the words are on their way, %s', async (_name, isTaken, left) => {
 		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
 		let isAsked = false;
 
-		await page.route('**/api/v1/**', (route) => {
-			if (route.request().method() === 'POST' && route.request().postData()?.includes('deploy')) {
-				// Never answered.
-				isAsked = true;
-
-				return;
+		await page.route('**/api/v1/**', async (route) => {
+			if (route.request().method() !== 'POST' || !route.request().postData()?.includes('deploy')) {
+				return route.fallback();
 			}
 
-			return route.fallback();
+			if (isTaken) {
+				await route.fetch();
+			}
+
+			// The page never hears.
+			isAsked = true;
 		});
 		await typeInSignals(page, 'run the deploy');
 		await bigCard(page).getByRole('button', { name: 'Send', exact: true }).click();
 		await waitUntil(() => isAsked);
-		expect(await bigCard(page).locator('.os-box textarea').inputValue()).toBe('run the deploy');
-		expect(await wordsAfterTap(page)).toBe('');
+		expect(await wordsAfterTap(page)).toBe(left);
 		await context.close();
 	});
 
@@ -613,31 +620,49 @@ describe('one half lost, then crew opened again', () => {
 
 	it('turned off while the push service is silent → its late answer changes nothing', async () => {
 		const { context, page, item } = await turnOnInSettings();
+		const made = () => page.evaluate(() => Number(localStorage.getItem('test.made')));
 
+		await page.clock.install();
+		// Coming back to crew, the browser's half gone meanwhile.
 		await page.evaluate(() => {
 			localStorage.removeItem('test.subscribed');
 			localStorage.setItem('test.isSilent', '1');
+			addEventListener('test.silent', () => localStorage.setItem('test.isWaiting', '1'));
+			document.dispatchEvent(new Event('visibilitychange'));
 		});
-		await page.clock.install();
-		await page.reload();
-		await waitForTitle(page, 'Settings');
-
-		const off = item.getByRole('button', { name: 'Turn off' });
-
-		// Each mend is given up on after 20 s, once it has begun.
-		for (let turn = 0; turn < 40 && (await off.count()) === 0; turn += 1) {
-			await page.clock.runFor(2_000);
-			await page.waitForTimeout(50);
-		}
-
-		await off.click();
+		await page.waitForFunction(() => localStorage.getItem('test.isWaiting') === '1');
+		await item.getByRole('button', { name: 'Turn off' }).click();
+		await page.clock.runFor(21_000);
 		await stateIs(page, 'off');
+		await item.getByRole('button', { name: 'Turn on' }).waitFor();
 		expect(await has()).toBe(false);
 
 		await page.evaluate(() => dispatchEvent(new Event('test.answer')));
 		await page.waitForFunction(() => localStorage.getItem('test.subscribed') !== null);
+		expect(await made()).toBe(2);
 		await page.waitForTimeout(500);
 		expect(await has()).toBe(false);
+		await context.close();
+	});
+
+	it('the browser’s lost, and no new one to be had → not said to be on', async () => {
+		const { context, page, item } = await turnOnInSettings();
+
+		await page.evaluate(() => {
+			localStorage.removeItem('test.subscribed');
+			localStorage.setItem('test.isOffline', '1');
+		});
+		await page.reload();
+		await stateIs(page, 'off');
+		await item.getByRole('status').waitFor();
+
+		// Mended on coming back: the trouble goes with it.
+		await page.evaluate(() => {
+			localStorage.removeItem('test.isOffline');
+			document.dispatchEvent(new Event('visibilitychange'));
+		});
+		await stateIs(page, 'on');
+		expect(await item.getByRole('status').count()).toBe(0);
 		await context.close();
 	});
 
