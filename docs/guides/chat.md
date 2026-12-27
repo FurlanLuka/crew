@@ -163,8 +163,9 @@ from `API_URL`. Each dev command must listen on the port crew hands it in `$PORT
 Chat opens on **Home**, and the crew mark at the top left always brings you back to it. On the left is
 what you can do, in four groups: start work, follow it, run your apps, set things up. Each row does
 what it says when you click it, and with voice on, a row in quotes can be said as it is written.
-**Everything you can say** has the rest. On the right is what needs you, a session that ended its reply
-by asking you something included, what finished and what is at work now; click one to open it. On a phone it is one column, with what needs you first.
+**Everything you can say** has the rest. On the right is what needs you, what finished and what is at
+work now; click one to open it. A session that ended its reply with a question counts as needing you. On a
+phone it is one column, with what needs you first.
 
 ![Home: what you can do in four groups on the left, and on the right what needs you and what is at work](../images/chat/home.png)
 
@@ -552,7 +553,7 @@ hands that workstream's main session the failure, with its log. Asking the sessi
 The gear at the right end of the top bar opens **Settings**; press it again to go back. Each row opens
 its details beside the list:
 
-- **Phone and tablet**: the code to scan, the devices signed in, Tailscale
+- **Phone and tablet**: the code to scan, the devices signed in, Tailscale, and a phone's notifications
   ([below](#on-a-phone-or-tablet)).
 - **Voice**: the three keys.
 - **What you can say**: examples to try.
@@ -807,14 +808,16 @@ Your phone can tell you when a session needs you, with crew closed and the phone
 your home screen, open **Settings** → **Phone and tablet** and press **Turn on**, or use the line on
 Home. Each phone turns on its own.
 
-You're told when a session asks for a permission, a plan or an answer, when it ends its reply by asking
+You're told when a session asks for a permission, a plan, an answer or a secret another one holds, when it ends its reply by asking
 you something, when one of its calls was blocked, when its Claude stopped, and when a task is waiting for
-you. **Also when a session finishes** adds the turns that end with nothing to answer. Tapping the
-notification opens that session; when several wait at once, one notification opens Home.
+you. **Also when a session finishes** adds the replies to your messages that end with nothing to answer. Tapping the
+notification opens that session; when several wait at once, one notification counts them and opens Home.
 
 A notification goes out about five seconds after a session starts waiting, so one you answer at once
 never rings. While crew is on a screen somewhere it waits a minute, and a phone that has crew open isn't
-told about what it already shows. Dev servers never notify.
+told about what it already shows. A hidden tab or a minimised window doesn't count as a screen. If this
+computer or the phone's service is offline, it goes out once they are back, if the session still waits.
+Dev servers never notify. What you answer at the computer stays on the phone until you next open crew there.
 
 What it takes:
 
@@ -831,8 +834,8 @@ it on that phone.
 ### Revoke a phone
 
 Lost the phone, or done with it? Press **Revoke** next to it in Settings → Phone and tablet. Its link stops
-working on its next request, even in the saved app, voice included, and its notifications stop. From a
-terminal it's
+working on its next request, even in the saved app, voice included, and its notifications stop
+(one already on its way can still show). From a terminal it's
 `crew server phones rm <id>`, with the ids from `crew server phones`.
 
 ## Other machines

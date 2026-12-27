@@ -51,6 +51,23 @@ describe('toPushText', () => {
 			tag: 'several',
 		}));
 
+	it('several, with others told of before and still open → counted too, each once', () =>
+		expect(
+			toPushText(
+				state,
+				[alert(REF), alert('checkout-api/main')],
+				[alert('checkout-api/main', 'blocked'), alert('vm1:signals/main', 'plan')],
+			),
+		).toMatchObject({
+			title: '3 sessions need you',
+			body: 'store-front/main, Checkout, signals/main',
+		}));
+
+	it('one alone → itself, whatever else is open', () =>
+		expect(toPushText(state, [alert(REF)], [alert(REF), alert('checkout-api/main')])?.title).toBe(
+			'store-front/main needs you',
+		));
+
 	it('some of them only finished → both counted', () => {
 		const finished = alert('checkout-api/main', 'finished');
 

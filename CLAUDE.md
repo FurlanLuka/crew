@@ -426,9 +426,10 @@ until it restarts.
   http://127.0.0.1:<port>` and writes `~/.crew/voiceos/tailscale.json` `{host, url}`; `off` removes
   it. `listAllowedOrigins` is re-evaluated per check and adds `https://<host>` from it.
   **Notifications** (`voiceos/src/push/`, `web/push/`, `/api/v1/push`): Web Push for a phone signed in with its
-  own key, turned on there only, over HTTPS. `api/needs.ts` is the one reading of what needs the developer, for
-  Home and the phone alike. A need waits 5 s from when crew first listed it (60 s while any page says it is on
-  its device's screen, the `on_screen` frame) and is told once, over a restart too (`told` in
+  own key, turned on there only, over HTTPS. `api/needs.ts` holds the rules Home's
+  list (`web/os/needs.ts`) and the phone's (`push/push-needs.ts`) share; the phone's leaves some out on purpose,
+  listed at its top. A need waits 5 s from when crew first listed it (60 s while any page says it is on
+  its device's screen, the `on_screen` frame), is tried for as long as it is open, and is told once, over a restart too (`told` in
   `~/.config/crew-voiceos/push.json`, 0600, outside what a backup copies). A notification never carries a
   command, a question or a plan. `isRevoked` forgets a phone only once phones.json could be read and lacks it.
   A phone gets the same Chat, laid out by the window (`web/small-screen.ts`, below); its address never
@@ -545,7 +546,7 @@ until it restarts.
   and `close_now:<ref>` ("close task 4" closes with no question; a running one still asks) use it. A text param's `names: '<param>'` is a short name Haiku writes from
   that param's words (`short-name.ts`; it fails → the words, clipped): a spoken task's title, its words the body. `open_page:<server>`
   opens a dev server's page in a new tab (`open-page.ts`; blocked → a toast with a link; a localhost address only when the page itself is on localhost).
-  A stopped Claude (`crashOf`, `look.ts`) shows its reason with Restart and a Needs you row; a tool's add and edit are typed only.
+  A stopped Claude (`crashOf`, `api/needs.ts`) shows its reason with Restart and a Needs you row; a tool's add and edit are typed only.
   "Stop listening" said alone (`rules/listening.ts`) pauses the session (`view.isPaused`, `setPaused`, set by the
   relay as the words land): what is said is dropped unshown until "listen", a dictation opened by click excepted.
   The box's mic, or the start word "dictation" said alone or leading ("dictation, run the tests" opens

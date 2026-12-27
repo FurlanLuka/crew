@@ -4,7 +4,7 @@ import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { BrowserContext, Page } from 'playwright';
 import { fakePhone } from '../../src/push/test-support.js';
 import { permissionAsk } from '../support/reduce.js';
-import { PAGE_PHONE_KEY } from './page-server.js';
+import { PAGE_PHONE_KEY, PAGE_TOKEN } from './page-server.js';
 import { SIGNALS } from './os-seed.js';
 import {
 	bigCard,
@@ -66,9 +66,24 @@ const openPhone = async (
 				Object.defineProperty(on, name, { get, configurable: true });
 			const { endpoint, ...keys } = target;
 			const subscription = {
-				options: { applicationServerKey: null },
+				options: {
+					// The key it was made with, as a browser gives it back.
+					get applicationServerKey() {
+						const text = atob(
+							(localStorage.getItem('test.subscribed') ?? '')
+								.replaceAll('-', '+')
+								.replaceAll('_', '/'),
+						);
+
+						return Uint8Array.from(text, (each) => each.charCodeAt(0)).buffer;
+					},
+				},
 				toJSON: () => ({ endpoint, keys }),
 				unsubscribe: async () => {
+					if (localStorage.getItem('test.isStuck')) {
+						throw new DOMException('no', 'NetworkError');
+					}
+
 					localStorage.removeItem('test.subscribed');
 
 					return true;
@@ -104,6 +119,7 @@ const openPhone = async (
 
 			PushManager.prototype.subscribe = async (given) => {
 				localStorage.setItem('test.subscribed', String(given?.applicationServerKey));
+				localStorage.setItem('test.made', String(Number(localStorage.getItem('test.made')) + 1));
 
 				return subscription as never;
 			};
@@ -164,7 +180,10 @@ describe('Settings on the phone', () => {
 		expect(h.server.pushService.sent).toHaveLength(1);
 		expect(await phone.read(h.server.pushService.sent[0]!.body)).toContain('"web_push":8030');
 
+		const saved = page.waitForResponse((reply) => reply.url().endsWith('/push/settings'));
+
 		await item.getByRole('checkbox').click();
+		await saved;
 		await page.reload();
 		await stateIs(page, 'on');
 		expect(await item.getByRole('checkbox').isChecked()).toBe(true);
@@ -213,6 +232,19 @@ describe('Settings on the phone', () => {
 		await context.close();
 	});
 
+	it('an address past a certificate warning, where no worker may run → the certificate, not the network', async () => {
+		const { context, page, item } = await openSettings();
+
+		await page.evaluate(() => {
+			ServiceWorkerContainer.prototype.register = async () => {
+				throw new DOMException('An SSL certificate error occurred', 'SecurityError');
+			};
+		});
+		await item.getByRole('button', { name: 'Turn on' }).click();
+		await item.getByText("trust crew's certificate on this phone").waitFor();
+		await context.close();
+	});
+
 	it.each<[string, PhoneOptions, string]>([
 		['insecure', { isSecure: false }, 'need a secure connection'],
 		['needs_install', { isInstalled: false }, 'Save crew to your home screen first'],
@@ -239,7 +271,7 @@ const isHintGone = async (context: BrowserContext, page: Page) => {
 describe('Home on the phone', () => {
 	useFreshServer('test');
 
-	it('offers them once: turned on there → gone, and the computer says which phone has them', async () => {
+	it('offers them: turned on there → said, and the computer says which phone has them', async () => {
 		const listed = h.server.crew.machines.local?.phones[0];
 
 		if (listed) {
@@ -251,7 +283,7 @@ describe('Home on the phone', () => {
 		await page.getByText(HINT).waitFor();
 		await shoot(page, 'Notifications-home');
 		await page.getByRole('button', { name: 'Turn on notifications' }).click();
-		await page.getByText(HINT).waitFor({ state: 'detached' });
+		await page.getByText('Notifications are on.').waitFor();
 
 		const computer = await open('/chat/settings', undefined, h.server, (tab) =>
 			tab.evaluate(() => localStorage.setItem('voiceos.os.voice', 'off')),
@@ -280,30 +312,62 @@ describe('Home on the phone', () => {
 	])('%s → offers nothing it cannot do', async (_name, options) => {
 		const { context, page } = await openPhone('/chat', options);
 
+		// What the line waits for, if it asks at all.
+		await page.reload({ waitUntil: 'networkidle' });
 		await isHintGone(context, page);
 	});
 });
 
-describe('a session asks while the phone is locked', () => {
+describe('a session asks', () => {
 	useFreshServer('test');
 
-	it('→ a notification; tapped, it opens on that session; on crew’s screen → none', async () => {
-		const { context, page, phone } = await openPhone('/chat');
+	const ask = (id: string) =>
+		h.server.store.dispatch({ type: 'ask_opened', ask: permissionAsk(id, SIGNALS) });
+	const isOnScreen = () => h.os.os.lastOnScreen('p1') !== null;
+	const look = (page: Page, state: 'hidden' | 'visible') =>
+		page.evaluate((to) => {
+			Object.defineProperty(document, 'visibilityState', { value: to, configurable: true });
+			document.dispatchEvent(new Event('visibilitychange'));
+		}, state);
+
+	const turnOnAtHome = async () => {
+		const opened = await openPhone('/chat');
+
+		await opened.page.getByRole('button', { name: 'Turn on notifications' }).click();
+		await opened.page.getByText('Notifications are on.').waitFor();
+
+		return opened;
+	};
+
+	it('crew on the phone’s screen → none; the phone locked with crew open → rings', async () => {
+		const { context, page } = await turnOnAtHome();
 		const { sent } = h.server.pushService;
 
-		await page.getByRole('button', { name: 'Turn on notifications' }).click();
-		await page.getByText(HINT).waitFor({ state: 'detached' });
-
-		// Longer than what is waited for a phone that is locked.
-		h.server.store.dispatch({ type: 'ask_opened', ask: permissionAsk('seen', SIGNALS) });
-		await page.waitForTimeout(8000);
+		await waitUntil(isOnScreen);
+		ask('seen');
+		await h.server.passForPush(90);
 		expect(sent).toHaveLength(0);
-		h.server.store.dispatch({ type: 'ask_closed', askId: 'seen' });
+
+		await look(page, 'hidden');
+		await waitUntil(() => !isOnScreen());
+		ask('locked');
+		await h.server.passForPush(10);
+		expect(sent).toHaveLength(1);
+
+		await look(page, 'visible');
+		await waitUntil(isOnScreen);
+		await context.close();
+	});
+
+	it('crew closed → rings; tapped, it opens on that session', async () => {
+		const { context, page, phone } = await turnOnAtHome();
+		const { sent } = h.server.pushService;
 
 		await page.close();
-		await waitUntil(() => h.os.os.lastOnScreen() === null);
-		h.server.store.dispatch({ type: 'ask_opened', ask: permissionAsk('locked', SIGNALS) });
-		await waitUntil(() => sent.length === 1, 10_000);
+		await waitUntil(() => !isOnScreen());
+		ask('closed');
+		await h.server.passForPush(10);
+		expect(sent).toHaveLength(1);
 
 		const { notification } = JSON.parse(await phone.read(sent[0]!.body));
 		const tapped = await context.newPage();
@@ -314,12 +378,135 @@ describe('a session asks while the phone is locked', () => {
 		await context.close();
 	});
 
+	it('the page says it is on screen every 20 s, only while it is', async () => {
+		const { context, page } = await openPhone('/chat');
+		const said = () =>
+			h.os.received.filter((frame) => frame.type === 'on_screen' && frame.on).length;
+
+		await waitUntil(isOnScreen);
+		await page.clock.install();
+		await page.reload();
+		await waitForTitle(page, HOME);
+		await waitUntil(isOnScreen);
+		const before = said();
+
+		await page.clock.runFor(41_000);
+		await waitUntil(() => said() === before + 2);
+
+		await look(page, 'hidden');
+		await page.clock.runFor(60_000);
+		await waitUntil(() => !isOnScreen());
+		expect(said()).toBe(before + 2);
+		await context.close();
+	});
+
 	it('several at once → Home, whatever was open before', async () => {
 		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
 
 		await waitForTitle(page, 'signals');
 		await page.goto(h.server.url('/chat/home'));
 		await waitForTitle(page, HOME);
+		await context.close();
+	});
+});
+
+describe('one half lost, then crew opened again', () => {
+	useFreshServer('test');
+
+	const has = async () => (await fetchPush()).phones.includes('p1');
+	const fetchPush = async () =>
+		(await (
+			await fetch(h.server.url('/api/v1/push'), {
+				headers: { authorization: `Bearer ${PAGE_TOKEN}` },
+			})
+		).json()) as { publicKey: string; phones: string[] };
+	const subscribedWith = (page: Page) =>
+		page.evaluate(() => localStorage.getItem('test.subscribed'));
+
+	const turnOnInSettings = async () => {
+		const opened = await openSettings();
+
+		await opened.item.getByRole('button', { name: 'Turn on' }).click();
+		await stateIs(opened.page, 'on');
+
+		return opened;
+	};
+
+	it('subscribed with crew’s own key', async () => {
+		const { context, page } = await turnOnInSettings();
+
+		expect(await subscribedWith(page)).toBe((await fetchPush()).publicKey);
+		await context.close();
+	});
+
+	it('the browser’s lost, or made for other keys → subscribed again, the choice kept', async () => {
+		const { context, page, item } = await turnOnInSettings();
+		const { publicKey } = await fetchPush();
+		const saved = page.waitForResponse((reply) => reply.url().endsWith('/push/settings'));
+
+		await item.getByRole('checkbox').click();
+		await saved;
+
+		for (const key of [null, 'AAAA']) {
+			await page.evaluate(
+				(to) =>
+					to === null
+						? localStorage.removeItem('test.subscribed')
+						: localStorage.setItem('test.subscribed', to),
+				key,
+			);
+			await page.reload();
+			await stateIs(page, 'on');
+			await page.waitForFunction(
+				(wanted) => localStorage.getItem('test.subscribed') === wanted,
+				publicKey,
+			);
+			expect(await item.getByRole('checkbox').isChecked()).toBe(true);
+		}
+
+		await context.close();
+	});
+
+	it('crew’s lost → a new subscription, since the old one may be dead', async () => {
+		const { context, page } = await turnOnInSettings();
+		const made = () => page.evaluate(() => Number(localStorage.getItem('test.made')));
+
+		await fetch(h.server.url('/api/v1/push'), {
+			method: 'DELETE',
+			headers: {
+				authorization: `Bearer ${PAGE_PHONE_KEY}`,
+				origin: new URL(h.server.url()).origin,
+			},
+		});
+		expect(await has()).toBe(false);
+		expect(await made()).toBe(1);
+		await page.reload();
+		await stateIs(page, 'on');
+		expect(await has()).toBe(true);
+		expect(await made()).toBe(2);
+		await context.close();
+	});
+
+	it('turned off, though the browser kept its half → stays off', async () => {
+		const { context, page, item } = await turnOnInSettings();
+
+		await page.evaluate(() => localStorage.setItem('test.isStuck', '1'));
+		await item.getByRole('button', { name: 'Turn off' }).click();
+		await item.getByRole('status').waitFor();
+		await page.evaluate(() => localStorage.removeItem('test.isStuck'));
+		await page.reload();
+		await stateIs(page, 'off');
+		expect(await has()).toBe(false);
+		expect(await subscribedWith(page)).toBeNull();
+		await context.close();
+	});
+
+	it('never on → nothing is asked or subscribed', async () => {
+		const { context, page } = await openSettings();
+
+		await stateIs(page, 'off');
+		expect(await subscribedWith(page)).toBeNull();
+		expect(await page.evaluate(() => Notification.permission)).toBe('default');
 		await context.close();
 	});
 });

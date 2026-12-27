@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { permissionAsk, worktree } from '../../test/support/reduce.js';
@@ -44,6 +44,20 @@ const listed = (tasks: TaskInfo[] = []): Input => ({
 	worktrees: [{ ...worktree(FRONT), tasks }, worktree(CHECKOUT)],
 });
 
+const linkRemote = (store: Store) => {
+	store.dispatch({ type: 'machines', machines: [VM1] });
+	store.dispatch({
+		type: 'worktrees',
+		worktrees: [worktree(FRONT), worktree(CHECKOUT), worktree(REMOTE)],
+	});
+	store.dispatch({ type: 'activate', ref: REMOTE });
+	store.dispatch({
+		type: 'machine_resynced',
+		id: 'vm1',
+		inputs: [{ type: 'session_started', ref: REMOTE }],
+	});
+};
+
 const setup = ({ file = '', phones = ['p1'] } = {}) => {
 	if (!file) {
 		const dir = mkdtempSync(join(tmpdir(), 'crew-push-'));
@@ -70,10 +84,15 @@ const setup = ({ file = '', phones = ['p1'] } = {}) => {
 		store.dispatch(input);
 	}
 
+	const reads = { count: 0 };
 	const push = createPush({
 		file,
 		subscribe: (listener) => store.subscribe(listener),
-		readState: () => store.state,
+		readState: () => {
+			reads.count += 1;
+
+			return store.state;
+		},
 		lastLook: (phoneId) => {
 			const times = phoneId ? [looks.get(phoneId)] : [...looks.values()];
 			const known = times.filter((at) => at !== undefined);
@@ -128,6 +147,7 @@ const setup = ({ file = '', phones = ['p1'] } = {}) => {
 		looks,
 		revoked,
 		isListReadable,
+		reads,
 		push,
 		pass,
 		read,
@@ -207,17 +227,115 @@ describe('a session that needs the developer', () => {
 	});
 
 	it('a session that streams all along → looked at once a second, not at every word', async () => {
-		const { store, ask, pass, service } = setup();
+		const { store, ask, pass, service, reads } = setup();
 
 		ask('a1', CHECKOUT);
 		store.dispatch({ type: 'send', ref: FRONT, text: 'go' });
 
-		for (let word = 0; word < 40; word += 1) {
-			store.dispatch({ type: 'text_delta', ref: FRONT, text: 'word ' });
+		const before = reads.count;
+
+		for (let second = 0; second < 10; second += 1) {
+			for (let word = 0; word < 40; word += 1) {
+				store.dispatch({ type: 'text_delta', ref: FRONT, text: 'word ' });
+			}
+
 			await pass(1);
 		}
 
 		expect(service.sent).toHaveLength(1);
+		// A check a second, and what one sent and its text read.
+		expect(reads.count - before).toBeLessThan(20);
+	});
+});
+
+describe('the same session again', () => {
+	it('a blocked call told and left there → a later reply that asks still rings', async () => {
+		const { store, endTurn, pass, service, read } = setup();
+
+		store.dispatch({ type: 'denied', ref: FRONT, toolName: 'Bash', summary: 'git push' });
+		await pass(10);
+		expect(await read()).toMatchObject({ body: 'A call it tried was blocked.' });
+
+		endTurn(FRONT, 'Should I push it?');
+		await pass(10);
+		expect(service.sent).toHaveLength(2);
+		expect(await read()).toMatchObject({ body: 'It stopped to ask you something.' });
+	});
+
+	it('a task that asks and is marked as waiting too → one word', async () => {
+		const { store, pass, service } = setup();
+		const TASK = `${FRONT}#1`;
+
+		store.dispatch(listed([task()]));
+		store.dispatch({ type: 'session_started', ref: TASK });
+		store.dispatch({ type: 'send', ref: TASK, text: 'go on' });
+		store.dispatch({ type: 'turn_started', ref: TASK });
+		store.dispatch({ type: 'turn_ended', ref: TASK, costUsd: 0, text: 'Which one?' });
+		await pass(2);
+		store.dispatch(listed([task({ status: 'needs_you' })]));
+		await pass(120);
+		expect(service.sent).toHaveLength(1);
+	});
+
+	it('several, then several more → the second counts all that is open', async () => {
+		const { store, ask, pass, read } = setup();
+
+		linkRemote(store);
+		ask('a1');
+		ask('a2', CHECKOUT);
+		await pass(10);
+		store.dispatch(listed([task({ status: 'needs_you' }), task({ n: 2, status: 'needs_you' })]));
+		await pass(10);
+		expect(await read()).toMatchObject({ title: '4 sessions need you' });
+	});
+});
+
+describe('a machine out of reach', () => {
+	it('gone before the phone could be told → told when it is back; told already → not again', async () => {
+		const { store, pass, service, ask } = setup();
+
+		linkRemote(store);
+		service.answers.push('offline');
+		ask('vm1:a1', REMOTE);
+		await pass(8);
+		expect(service.sent).toHaveLength(1);
+
+		const flap = async () => {
+			store.dispatch({ type: 'machine_status', id: 'vm1', status: 'unreachable' });
+			await pass(60);
+			store.dispatch({
+				type: 'machine_resynced',
+				id: 'vm1',
+				inputs: [
+					{ type: 'session_started', ref: REMOTE },
+					{ type: 'ask_opened', ask: permissionAsk('vm1:a1', REMOTE) },
+				],
+			});
+			await pass(20);
+		};
+
+		await flap();
+		expect(service.sent).toHaveLength(2);
+		await flap();
+		expect(service.sent).toHaveLength(2);
+	});
+});
+
+describe('a file that cannot be written', () => {
+	it('→ phones that are gone or removed are still forgotten, and nothing throws', async () => {
+		const { file, ask, pass, push, service, revoked } = setup({ phones: ['p1', 'p2'] });
+
+		// A folder in the way of the file it writes first: root is stopped by no permission.
+		mkdirSync(`${file}.${process.pid}.tmp`);
+		writeFileSync(join(`${file}.${process.pid}.tmp`, 'x'), '');
+		service.answers.push(410);
+		ask('a1');
+		await pass(10);
+		expect(push.listPhones()).toEqual(['p2']);
+
+		revoked.add('p2');
+		push.endRevoked();
+		expect(push.listPhones()).toEqual([]);
 	});
 });
 
@@ -301,23 +419,53 @@ describe('a finished turn', () => {
 		expect(service.sent[0]?.headers.get('urgency')).toBe('normal');
 	});
 
-	it('at work again within the moment, or crew on a screen → silent', async () => {
-		const { push, endTurn, store, looks, clock, pass, service } = setup();
+	it('at work again within the moment → silent', async () => {
+		const { push, endTurn, store, pass, service } = setup();
 
 		push.setWantsFinished('p1', true);
 		endTurn(FRONT, 'Done.');
 		store.dispatch({ type: 'send', ref: FRONT, text: 'and the tests' });
-		await pass(20);
-		looks.set('computer', clock.now());
-		endTurn(CHECKOUT, 'Done.');
-		await pass(20);
-		looks.delete('computer');
 		await pass(20);
 		expect(service.sent).toHaveLength(0);
 
 		endTurn(CHECKOUT, 'Done.');
 		await pass(10);
 		expect(service.sent).toHaveLength(1);
+	});
+
+	it('crew left open on the computer → rings a minute on, as a need does', async () => {
+		const { push, endTurn, looks, clock, pass, service } = setup();
+
+		push.setWantsFinished('p1', true);
+		endTurn(FRONT, 'Done.');
+		looks.set('computer', clock.now());
+		await pass(50);
+		expect(service.sent).toHaveLength(0);
+		await pass(15);
+		expect(service.sent).toHaveLength(1);
+		await pass(200);
+		expect(service.sent).toHaveLength(1);
+	});
+
+	it('on another machine while its link was down → told when it is back', async () => {
+		const { push, store, pass, read } = setup();
+
+		linkRemote(store);
+		push.setWantsFinished('p1', true);
+		store.dispatch({ type: 'send', ref: REMOTE, text: 'go on' });
+		store.dispatch({ type: 'turn_started', ref: REMOTE });
+		store.dispatch({ type: 'machine_status', id: 'vm1', status: 'unreachable' });
+		await pass(30);
+		store.dispatch({
+			type: 'machine_resynced',
+			id: 'vm1',
+			inputs: [
+				{ type: 'session_started', ref: REMOTE },
+				{ type: 'turn_ended', ref: REMOTE, costUsd: 0, text: 'Done.' },
+			],
+		});
+		await pass(10);
+		expect(await read()).toMatchObject({ title: 'vm1:signals/main finished' });
 	});
 
 	it('that asks → told as a need, once', async () => {
@@ -361,20 +509,90 @@ describe('the push service', () => {
 		expect(service.sent).toHaveLength(1);
 	});
 
-	it('never through → given up, said on the phone; the next one still goes', async () => {
-		const { ask, answer, pass, service, push } = setup();
+	it('offline for long → said on the phone, tried on while it is open; back → told, once', async () => {
+		const { ask, pass, service, push } = setup();
 
-		service.answers.push(500, 500, 500, 500);
+		service.answers.push(...Array.from({ length: 6 }, () => 'offline' as const));
 		ask('a1');
 		await pass(300);
-		expect(service.sent).toHaveLength(4);
 		expect(push.read('p1')?.hasFailed).toBe(true);
+		ask('a2', CHECKOUT);
+		await pass(600);
 
-		answer('a1');
-		ask('a2');
-		await pass(10);
-		expect(service.sent).toHaveLength(5);
+		expect(service.sent).toHaveLength(7);
 		expect(push.read('p1')?.hasFailed).toBe(false);
+	});
+
+	it('answered after failures → the next one goes at once', async () => {
+		const { ask, answer, pass, service } = setup();
+
+		service.answers.push(500, 500, 500);
+		ask('a1');
+		await pass(60);
+		answer('a1');
+		await pass(2);
+		ask('a2');
+		await pass(7);
+		expect(service.sent).toHaveLength(4);
+	});
+
+	it('will never take it → given up, said on the phone', async () => {
+		const { ask, pass, service, push } = setup();
+
+		service.answers.push(400);
+		ask('a1');
+		await pass(300);
+		expect(service.sent).toHaveLength(1);
+		expect(push.read('p1')?.hasFailed).toBe(true);
+	});
+
+	it('slow to answer → one at a time; what came up meanwhile goes after, once', async () => {
+		const { ask, pass, service } = setup();
+		const release = service.hold();
+
+		ask('a1');
+		await pass(8);
+		ask('a2', CHECKOUT);
+		await pass(8);
+		expect(service.sent).toHaveLength(1);
+
+		release(201);
+		await pass(60);
+		expect(service.sent).toHaveLength(2);
+	});
+
+	it('answers for a subscription made anew meanwhile → the new one stays, and is told', async () => {
+		const { ask, pass, service, push } = setup();
+		const release = service.hold();
+		const { target } = fakePhone('https://web.push.apple.com/new');
+
+		ask('a1');
+		await pass(8);
+		push.subscribe('p1', { ...target, origin: ORIGIN });
+		release(410);
+		await pass(10);
+
+		expect(push.read('p1')?.hasFailed).toBe(false);
+		expect(service.sent.map(({ endpoint }) => endpoint)).toEqual([
+			'https://web.push.apple.com/p1',
+			target.endpoint,
+		]);
+	});
+
+	it('crashed again while the first word of it was on its way → told of the second too', async () => {
+		const { store, pass, service } = setup();
+		const release = service.hold();
+		const crash = () => store.dispatch({ type: 'worker_exited', ref: FRONT, error: 'boom' });
+
+		crash();
+		await pass(8);
+		store.dispatch({ type: 'session_started', ref: FRONT });
+		await pass(1);
+		crash();
+		await pass(1);
+		release(201);
+		await pass(20);
+		expect(service.sent).toHaveLength(2);
 	});
 
 	it('the subscription is gone → forgotten; the other phone still rings', async () => {

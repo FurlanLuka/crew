@@ -83,10 +83,21 @@ export const fakePhone = (endpoint = 'https://web.push.apple.com/abc') => {
 export const fakePushService = () => {
 	const sent: Sent[] = [];
 	const answers: (number | 'offline')[] = [];
+	let held: Promise<number> | null = null;
 
 	return {
 		sent,
 		answers,
+		// The next message waits until the returned release says what it is answered.
+		hold: (): ((status: number) => void) => {
+			let release: (status: number) => void = () => undefined;
+
+			held = new Promise((resolve) => {
+				release = resolve;
+			});
+
+			return release;
+		},
 		fetch: async (endpoint: string, init: RequestInit): Promise<Response> => {
 			sent.push({
 				endpoint,
@@ -95,7 +106,10 @@ export const fakePushService = () => {
 				redirect: init.redirect,
 			});
 
-			const answer = answers.shift() ?? 201;
+			const waited = held;
+
+			held = null;
+			const answer = (waited ? await waited : answers.shift()) ?? 201;
 
 			if (answer === 'offline') {
 				throw new TypeError('fetch failed');

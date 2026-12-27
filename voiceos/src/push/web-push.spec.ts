@@ -85,7 +85,7 @@ describe('createPushSender', () => {
 			topic: 'topic',
 		});
 		expect(await phone.read(sent?.body ?? new Uint8Array())).toBe(request.body);
-		expect(fakePhone().read(sent?.body ?? new Uint8Array())).rejects.toThrow();
+		await expect(fakePhone().read(sent?.body ?? new Uint8Array())).rejects.toThrow();
 	});
 
 	it('its signature → ES256 as a JWT writes it, for that service, under a day, naming nobody', async () => {
@@ -141,6 +141,26 @@ describe('createPushSender', () => {
 		expect(await headerOf()).not.toBe(first);
 	});
 
+	it('refused for its signature, or the clock set back → a new one', async () => {
+		const { service, send, request, time } = setup();
+
+		const headerOf = async () => {
+			await send(request);
+
+			return service.sent.at(-1)?.headers.get('authorization');
+		};
+
+		const first = await headerOf();
+
+		service.answers.push(403);
+		expect(await headerOf()).toBe(first);
+		const second = await headerOf();
+
+		expect(second).not.toBe(first);
+		time.now -= 60 * 60 * 1000;
+		expect(await headerOf()).not.toBe(second);
+	});
+
 	it.each([
 		[201, 'sent'],
 		[404, 'gone'],
@@ -148,7 +168,8 @@ describe('createPushSender', () => {
 		[429, 'retry'],
 		[503, 'retry'],
 		['offline', 'retry'],
-		[403, 'refused'],
+		[400, 'refused'],
+		[403, 'retry'],
 		[302, 'refused'],
 	] as const)('the service answers %s → %s', async (answer, outcome) => {
 		const { service, send, request } = setup();

@@ -38,13 +38,13 @@ describe('stateOf', () => {
 
 describe('describeObstacle', () => {
 	it('blocked → where to allow it, by phone', () => {
-		expect(describeObstacle('blocked', 'ios')).toContain('Settings → Notifications → crew');
-		expect(describeObstacle('blocked', 'other')).toContain('App info → Notifications');
+		expect(describeObstacle('blocked', IPHONE)).toContain('Settings → Notifications → crew');
+		expect(describeObstacle('blocked', ANDROID)).toContain('App info → Notifications');
 	});
 
 	it('on or off → nothing in the way', () => {
-		expect(describeObstacle('on', 'ios')).toBeNull();
-		expect(describeObstacle('off', 'other')).toBeNull();
+		expect(describeObstacle('on', IPHONE)).toBeNull();
+		expect(describeObstacle('off', ANDROID)).toBeNull();
 	});
 });
 

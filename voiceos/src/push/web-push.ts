@@ -5,6 +5,7 @@ import {
 	createCipheriv,
 	createECDH,
 	createPrivateKey,
+	createPublicKey,
 	generateKeyPairSync,
 	hkdfSync,
 	randomBytes,
@@ -60,16 +61,30 @@ const PUSH_HOSTS = [
 
 const fromBase64Url = (text: string): Buffer => Buffer.from(text, 'base64url');
 
+const toPoint = (x: string, y: string): string =>
+	Buffer.concat([Buffer.from([4]), fromBase64Url(x), fromBase64Url(y)]).toString('base64url');
+
 export const createVapidKeys = (): VapidKeys => {
 	const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 	const { x = '', y = '' } = publicKey.export({ format: 'jwk' });
 
 	return {
-		publicKey: Buffer.concat([Buffer.from([4]), fromBase64Url(x), fromBase64Url(y)]).toString(
-			'base64url',
-		),
+		publicKey: toPoint(x, y),
 		privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
 	};
+};
+
+// Read back from a file: a pair that is none would stop the server on its first use.
+export const isVapidPair = ({ publicKey, privateKey }: VapidKeys): boolean => {
+	try {
+		const { x = '', y = '' } = createPublicKey(createPrivateKey(privateKey)).export({
+			format: 'jwk',
+		});
+
+		return toPoint(x, y) === publicKey;
+	} catch {
+		return false;
+	}
 };
 
 // The browser vendors' push services and nothing else: the server posts to what a page gives it.
@@ -184,7 +199,8 @@ export const readOutcome = (status: number): PushOutcome => {
 		return 'gone';
 	}
 
-	return status === 429 || status >= 500 ? 'retry' : 'refused';
+	// 401 and 403 are about the signature, which is made anew for the next try.
+	return [401, 403, 429].includes(status) || status >= 500 ? 'retry' : 'refused';
 };
 
 export const createPushSender = ({
@@ -198,7 +214,10 @@ export const createPushSender = ({
 	const authorize = (audience: string): string => {
 		const kept = signed.get(audience);
 
-		if (kept && now() - kept.at < JWT_RENEW_MS) {
+		const age = kept ? now() - kept.at : null;
+
+		// Below 0 the clock was set back, and it runs out later than a push service takes.
+		if (kept && age !== null && age >= 0 && age < JWT_RENEW_MS) {
 			return kept.header;
 		}
 
@@ -222,11 +241,13 @@ export const createPushSender = ({
 	};
 
 	return async ({ target, body, topic, urgency, ttlSeconds }) => {
+		const audience = new URL(target.endpoint).origin;
+
 		try {
 			const response = await post(target.endpoint, {
 				method: 'POST',
 				headers: {
-					authorization: authorize(new URL(target.endpoint).origin),
+					authorization: authorize(audience),
 					'content-encoding': 'aes128gcm',
 					'content-type': 'application/octet-stream',
 					ttl: String(ttlSeconds),
@@ -240,6 +261,10 @@ export const createPushSender = ({
 			});
 
 			await response.body?.cancel();
+
+			if (response.status === 401 || response.status === 403) {
+				signed.delete(audience);
+			}
 
 			return readOutcome(response.status);
 		} catch {

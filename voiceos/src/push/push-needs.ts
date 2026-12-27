@@ -2,10 +2,11 @@
 // rules as Home's list (api/needs.ts), less what a phone has no use for: a confirmation of the
 // developer's own act (command, redirect), a blocked call while its session still works, a failing dev
 // server (they come and go while code changes), and anything on a machine out of reach.
-import { crashOf, isOffline, isTaskNeedingYou, openQuestionOf } from '../api/needs.js';
-import { listAsks, listDenials, listMachines, listSessions, listTasks } from '../api/read.js';
+import { crashOf, isTaskNeedingYou, openQuestionOf } from '../api/needs.js';
+import { listAsks, listDenials, listSessions, listTasks } from '../api/read.js';
 import type { ApiSessionSummary } from '../api/schema.js';
-import { isRemoteSetupRef, machineOf } from '../shared/machine-ref.js';
+import { isRemoteSetupRef } from '../shared/machine-ref.js';
+import { isReachable } from '../shared/machines.js';
 import type { State } from '../shared/protocol.js';
 
 export type NeedKind =
@@ -28,7 +29,6 @@ const isAtRest = (session: ApiSessionSummary | undefined): boolean =>
 // Most pressing first, so the first of a session is the one worth saying. A task is told of once its
 // turn is over: until then it may still go on by itself.
 export const listPushNeeds = (state: State): PushNeed[] => {
-	const machines = listMachines(state);
 	const sessions = listSessions(state);
 	const sessionOf = new Map(sessions.map((session) => [session.ref, session]));
 	const tasks = listTasks(state);
@@ -58,7 +58,7 @@ export const listPushNeeds = (state: State): PushNeed[] => {
 		.map(({ ref }): PushNeed => ({ id: `${TASK}${ref}`, ref, kind: 'task' }));
 
 	return [...asks, ...blocked, ...replies, ...stopped, ...waiting].filter(
-		({ ref }) => !isRemoteSetupRef(ref) && !isOffline(machines, machineOf(ref)),
+		({ ref }) => !isRemoteSetupRef(ref) && isReachable(state, ref),
 	);
 };
 

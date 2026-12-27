@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ApiPush } from '../../api/schema.js';
 import { clientLog } from '../client-log.js';
-import { type NotificationState, stateOf } from './notification-state.js';
+import { describeObstacle, type NotificationState, stateOf } from './notification-state.js';
 import {
 	bringTogether,
 	clearShown,
@@ -13,6 +13,7 @@ import {
 	sendTest,
 	turnOff,
 	turnOn,
+	UntrustedAddress,
 } from './notifications.js';
 
 const FAILED =
@@ -22,6 +23,8 @@ const NOT_ALLOWED = 'Not turned on. Press Turn on to be asked again.';
 export interface Notifications {
 	// null: not read yet, or it could not be.
 	state: NotificationState | null;
+	// What stands in the way of turning them on; null: nothing.
+	obstacle: string | null;
 	wantsFinished: boolean;
 	// The last one never got through.
 	hasFailed: boolean;
@@ -34,10 +37,15 @@ export interface Notifications {
 	sendTest: () => void;
 }
 
-const describeFailure = (what: string, error: unknown): string => {
+const logFailure = (what: string, error: unknown): void =>
 	clientLog('warn', 'push', `${what} failed`, {
 		error: error instanceof Error ? `${error.name}: ${error.message}` : 'unknown',
 	});
+
+const describeFailure = (error: unknown): string => {
+	if (error instanceof UntrustedAddress) {
+		return describeObstacle('insecure', readFacts()) ?? FAILED;
+	}
 
 	return error instanceof RefusedByCrew ? error.message : FAILED;
 };
@@ -55,7 +63,8 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 		try {
 			setPush(await bringTogether());
 		} catch (error) {
-			setLine(describeFailure('reading', error));
+			logFailure('reading', error);
+			setLine(describeFailure(error));
 		}
 	}, []);
 
@@ -84,15 +93,19 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 		try {
 			setLine(await act());
 		} catch (error) {
-			setLine(describeFailure(what, error));
+			logFailure(what, error);
+			setLine(describeFailure(error));
 		} finally {
 			setFacts(readFacts());
 			setIsBusy(false);
 		}
 	};
 
+	const state = isPhoneKey && push ? stateOf(facts, push.mine !== null) : null;
+
 	return {
-		state: isPhoneKey && push ? stateOf(facts, push.mine !== null) : null,
+		state,
+		obstacle: state && describeObstacle(state, facts),
 		wantsFinished: push?.mine?.wantsFinished ?? false,
 		hasFailed: push?.mine?.hasFailed ?? false,
 		isBusy,
@@ -162,7 +175,7 @@ export const useNotificationUpkeep = (isPhoneKey: boolean): void => {
 		};
 
 		clear();
-		bringTogether().catch((error: unknown) => describeFailure('upkeep', error));
+		bringTogether().catch((error: unknown) => logFailure('upkeep', error));
 		document.addEventListener('visibilitychange', clear);
 
 		return () => document.removeEventListener('visibilitychange', clear);

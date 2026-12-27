@@ -107,7 +107,11 @@ describe('createPushStore', () => {
 		).toEqual(['p2']);
 	});
 
-	it.each(['{not json', '{"vapid":{}}'])('a broken file (%s) → starts over, and works', (text) => {
+	it.each([
+		'{not json',
+		'{"vapid":{}}',
+		'{"vapid":{"publicKey":"x","privateKey":"y"},"subscriptions":[]}',
+	])('a broken file (%s) → starts over, and works', (text) => {
 		const file = newFile();
 
 		createPushStore(file).put(subscription('p1'));

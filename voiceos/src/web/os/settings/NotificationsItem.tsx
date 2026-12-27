@@ -1,11 +1,10 @@
 // This phone's notifications: on or off, or why it can't be notified and what to do about it.
-import { describeObstacle } from '../../push/notification-state.js';
-import { readFacts } from '../../push/notifications.js';
 import { useNotifications } from '../../push/use-notifications.js';
 
 export const NotificationsItem = () => {
 	const {
 		state,
+		obstacle,
 		wantsFinished,
 		hasFailed,
 		isBusy,
@@ -16,7 +15,6 @@ export const NotificationsItem = () => {
 		sendTest,
 	} = useNotifications(true);
 	const isOn = state === 'on';
-	const obstacle = state && describeObstacle(state, readFacts().platform);
 
 	return (
 		<div className="os-item" data-notifications={state ?? ''}>
@@ -26,7 +24,7 @@ export const NotificationsItem = () => {
 			</div>
 			<small className="c-dim">
 				{isOn
-					? 'This phone is told when a session needs you, with crew closed too.'
+					? 'crew tells this phone when a session needs you, even when crew is closed.'
 					: 'Know when a session needs you, with crew closed and the phone locked.'}
 			</small>
 			{obstacle && <p>{obstacle}</p>}
@@ -42,7 +40,9 @@ export const NotificationsItem = () => {
 				</label>
 			)}
 			{isOn && hasFailed && !line && (
-				<small className="c-crit">The last notification didn't get through.</small>
+				<small className="c-crit">
+					The last notification didn't get through. Send a test to check.
+				</small>
 			)}
 			{(isOn || state === 'off') && (
 				<div className="os-btns">

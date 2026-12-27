@@ -140,7 +140,14 @@ describe('canNeedAgain', () => {
 		const crashed = withSession(stateOf(), REF, { status: 'stopped', error: 'x' });
 
 		expect(canNeedAgain(crashed, stopped)).toBe(false);
-		expect(canNeedAgain(withMachineAway(crashed), stopped)).toBe(false);
+		expect(
+			canNeedAgain(
+				withMachineAway(
+					withSession(stateOf({ machine: MACHINE }), REMOTE, { status: 'stopped', error: 'x' }),
+				),
+				`stopped:${REMOTE}`,
+			),
+		).toBe(false);
 		expect(canNeedAgain({ ...crashed, sessions: {} }, stopped)).toBe(false);
 		expect(canNeedAgain(withSession(crashed, REF, { status: 'idle' }), stopped)).toBe(true);
 	});

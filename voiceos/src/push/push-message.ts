@@ -1,7 +1,7 @@
 // What a phone shows, pure: which session, and what kind of answer it waits for. Never the command, the
 // question or the plan: a lock screen is read by whoever is near it.
 import { createHmac } from 'node:crypto';
-import { CHAT_HOME_PATH, sessionPath } from '../shared/chat-path.js';
+import { CHAT_HOME_PATH, chatSessionPath } from '../shared/chat-path.js';
 import { baseRef, taskNumberOf } from '../shared/machine-ref.js';
 import { readSessionLabel } from '../shared/machines.js';
 import type { State } from '../shared/protocol.js';
@@ -36,7 +36,7 @@ export interface PushText {
 
 export const TEST_TEXT: PushText = {
 	title: 'Notifications work',
-	body: "You'll hear here when a session needs you.",
+	body: 'This is where crew tells you a session needs you.',
 	path: CHAT_HOME_PATH,
 	tag: 'test',
 };
@@ -49,7 +49,9 @@ const labelOf = (state: State, ref: string): string => {
 	return n === null ? label : `${label}#${n}`;
 };
 
-export const toPushText = (state: State, alerts: Alert[]): PushText | null => {
+// needs: all that is open now. One of several takes the place of the one before, so it counts the sessions
+// that one told of too.
+export const toPushText = (state: State, alerts: Alert[], needs: Alert[] = []): PushText | null => {
 	const [first, ...others] = alerts;
 
 	if (!first) {
@@ -64,19 +66,28 @@ export const toPushText = (state: State, alerts: Alert[]): PushText | null => {
 		return {
 			title: `${label} ${isFinished ? 'finished' : 'needs you'}`,
 			body: BODY[first.kind],
-			path: sessionPath(first.ref),
+			path: chatSessionPath(first.ref),
 			tag: first.ref,
 		};
 	}
 
-	const names = alerts.map(({ ref }) => labelOf(state, ref)).join(', ');
-	const needing = alerts.filter(({ kind }) => kind !== 'finished').length;
+	const all = new Map(alerts.map((alert) => [alert.ref, alert]));
+
+	for (const need of needs) {
+		if (!all.has(need.ref)) {
+			all.set(need.ref, need);
+		}
+	}
+
+	const listed = [...all.values()];
+	const names = listed.map(({ ref }) => labelOf(state, ref)).join(', ');
+	const needing = listed.filter(({ kind }) => kind !== 'finished').length;
 	const title =
-		needing === alerts.length
+		needing === listed.length
 			? `${needing} sessions need you`
 			: needing === 0
-				? `${alerts.length} sessions finished`
-				: `${needing} ${needing === 1 ? 'session needs' : 'sessions need'} you, ${alerts.length - needing} finished`;
+				? `${listed.length} sessions finished`
+				: `${needing} ${needing === 1 ? 'session needs' : 'sessions need'} you, ${listed.length - needing} finished`;
 
 	return { title, body: truncateTo(names, BODY_CHARS), path: CHAT_HOME_PATH, tag: 'several' };
 };

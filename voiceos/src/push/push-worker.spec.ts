@@ -139,11 +139,11 @@ describe('a tap', () => {
 		expect(did).toEqual(['close', 'focus 1', `navigate 1 ${SESSION}`]);
 	});
 
-	it('already there → only brought forward', async () => {
+	it('at that address already → loaded all the same: it may show another session since', async () => {
 		const { did, tap } = run([{ url: SESSION, visibilityState: 'visible' }]);
 
 		await tap(SESSION);
-		expect(did).toEqual(['close', 'focus 0']);
+		expect(did).toEqual(['close', 'focus 0', `navigate 0 ${SESSION}`]);
 	});
 
 	it('a page that cannot be moved → a new one', async () => {

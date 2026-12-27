@@ -5,7 +5,7 @@ import type { NeedKind, PushNeed } from './push-needs.js';
 export const SETTLE_MS = 5_000;
 // Time to read a plan at the computer before the phone rings too.
 export const LOOKING_MS = 60_000;
-// Told ids kept: far past what is ever open at once.
+// Told ids kept beside those still open: a need may be out of sight a while, on a machine out of reach.
 const TOLD_KEPT = 500;
 
 export type AlertKind = NeedKind | 'finished';
@@ -19,13 +19,19 @@ export interface Waiting {
 	// When crew first listed it, never the need's own time: another machine's clock, or an ask that was
 	// open before the link came up, would make it due at once.
 	since: number;
-	// The phones still to hear of it; null until it is due.
-	phones: string[] | null;
+	// The phones done with it: it rang there, or was on their screen.
+	reached: Set<string>;
 }
 
 export interface Tracked {
+	// Most pressing first.
 	waiting: Map<string, Waiting>;
 	told: Set<string>;
+}
+
+export interface PushPhone {
+	phoneId: string;
+	wantsFinished: boolean;
 }
 
 interface TrackParams {
@@ -36,36 +42,46 @@ interface TrackParams {
 	now: number;
 }
 
-export const keepNewest = (ids: Iterable<string>): Set<string> =>
-	new Set([...ids].slice(-TOLD_KEPT));
-
-// One need of a session waits at a time, its most pressing. One that leaves the list stops waiting and
-// starts over if it comes back; one a phone already had counts as told.
+// One that leaves the list and comes back starts over, unless a phone had it: that one is told.
 export const track = ({ tracked, alerts, canNeedAgain, now }: TrackParams): Tracked => {
 	const told = new Set([...tracked.told].filter((id) => !canNeedAgain(id)));
-	const first = new Map<string, Alert>();
-
-	for (const alert of alerts) {
-		if (!first.has(alert.ref)) {
-			first.set(alert.ref, alert);
-		}
-	}
-
 	const waiting = new Map<string, Waiting>();
 
-	for (const alert of first.values()) {
-		if (!told.has(alert.id)) {
-			waiting.set(alert.id, tracked.waiting.get(alert.id) ?? { alert, since: now, phones: null });
+	for (const alert of alerts) {
+		if (told.has(alert.id)) {
+			continue;
 		}
+
+		const kept = tracked.waiting.get(alert.id) ?? { alert, since: now, reached: new Set() };
+
+		// The computer's clock may be set back: it would wait until the old time came round again.
+		kept.since = Math.min(kept.since, now);
+		waiting.set(alert.id, kept);
 	}
 
-	for (const [id, { phones }] of tracked.waiting) {
-		if (phones && !waiting.has(id) && !canNeedAgain(id)) {
+	for (const [id, { reached }] of tracked.waiting) {
+		if (reached.size > 0 && !waiting.has(id) && !canNeedAgain(id)) {
 			told.add(id);
 		}
 	}
 
-	return { waiting, told: keepNewest(told) };
+	const open = new Set(alerts.map(({ id }) => id));
+	const past = [...told].filter((id) => !open.has(id)).slice(-TOLD_KEPT);
+
+	return { waiting, told: new Set([...past, ...[...told].filter((id) => open.has(id))]) };
+};
+
+const isFor = ({ alert, reached }: Waiting, { phoneId, wantsFinished }: PushPhone): boolean =>
+	!reached.has(phoneId) && (alert.kind !== 'finished' || wantsFinished);
+
+// Told once no phone is left to hear of it, so at once while none is subscribed.
+export const settle = ({ waiting, told }: Tracked, phones: PushPhone[]): Tracked => {
+	const isLeft = (each: Waiting) => phones.some((phone) => isFor(each, phone));
+
+	return {
+		waiting: new Map([...waiting].filter(([, each]) => isLeft(each))),
+		told: new Set([...told, ...[...waiting].flatMap(([id, each]) => (isLeft(each) ? [] : [id]))]),
+	};
 };
 
 interface DueParams {
@@ -92,4 +108,39 @@ export const planForPhone = ({ since, lastLook }: PhonePlanParams): 'send' | 'wa
 	}
 
 	return lastLook >= since + SETTLE_MS ? 'seen' : 'wait';
+};
+
+interface ListForPhoneParams extends Omit<DueParams, 'since'>, Omit<PhonePlanParams, 'since'> {
+	waiting: Map<string, Waiting>;
+	phone: PushPhone;
+}
+
+// What to do for this phone now, one need a session: its most pressing.
+export const listForPhone = ({
+	waiting,
+	phone,
+	now,
+	isLookedAt,
+	lastLook,
+}: ListForPhoneParams): Record<'send' | 'seen', Alert[]> => {
+	const first = new Map<string, Waiting>();
+
+	for (const each of waiting.values()) {
+		if (isFor(each, phone) && !first.has(each.alert.ref)) {
+			first.set(each.alert.ref, each);
+		}
+	}
+
+	const due = [...first.values()].filter(({ since }) => isDue({ since, now, isLookedAt }));
+	const planned = (plan: 'send' | 'seen') =>
+		due.filter(({ since }) => planForPhone({ since, lastLook }) === plan).map(({ alert }) => alert);
+
+	return { send: planned('send'), seen: planned('seen') };
+};
+
+// Everything these sessions wait with now: one word of a session is enough for all of it.
+export const listOfSameSessions = (waiting: Map<string, Waiting>, alerts: Alert[]): Waiting[] => {
+	const refs = new Set(alerts.map(({ ref }) => ref));
+
+	return [...waiting.values()].filter(({ alert }) => refs.has(alert.ref));
 };

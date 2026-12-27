@@ -85,7 +85,6 @@ export const lookOfSession = ({ session, denials, asks, isOffline }: LookParams)
 		: { tone: 'good', state: 'Idle' };
 };
 
-// A task handed over is the main session's work now: it waits on no one here.
 export const toneOfTask = (task: ApiTask): Tone => {
 	if (task.isHanded && !task.isClosed) {
 		return 'off';

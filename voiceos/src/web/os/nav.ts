@@ -1,6 +1,6 @@
 // What Chat's address names, pure: the screen in its big card, so a link or a reload
 // lands on it. The screens themselves are workspace panes now (tools/); this is only the address.
-import { CHAT_PATH, sessionPath } from '../../shared/chat-path.js';
+import { CHAT_PATH, chatSessionPath } from '../../shared/chat-path.js';
 import { SETUP_REF } from '../../shared/machine-ref.js';
 
 // What crew holds, on every machine: opened from Settings.
@@ -36,7 +36,7 @@ export const screenPath = (screen: Screen | null): string => {
 		return `/chat/${screen.page}`;
 	}
 
-	return screen.kind === 'list' ? `/chat/${screen.list}` : sessionPath(screen.ref);
+	return screen.kind === 'list' ? `/chat/${screen.list}` : chatSessionPath(screen.ref);
 };
 
 export const matchScreen = (parts: string[]): Screen | null => {

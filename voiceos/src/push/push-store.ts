@@ -4,7 +4,7 @@ import { chmodSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { createLogger } from '../log.js';
 import { writeJsonAtomic } from '../memory/json-file.js';
-import { createVapidKeys } from './web-push.js';
+import { createVapidKeys, isVapidPair } from './web-push.js';
 
 const log = createLogger('push');
 
@@ -21,7 +21,7 @@ const subscriptionSchema = z.object({
 export type Subscription = z.infer<typeof subscriptionSchema>;
 
 const fileSchema = z.object({
-	vapid: z.object({ publicKey: z.string(), privateKey: z.string() }),
+	vapid: z.object({ publicKey: z.string(), privateKey: z.string() }).refine(isVapidPair),
 	subscriptions: z.array(subscriptionSchema),
 	told: z.array(z.string()).catch([]),
 });

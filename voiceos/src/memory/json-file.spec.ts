@@ -15,4 +15,7 @@ it('a secret file → its mode from the start, over a looser one and a leftover 
 	expect(statSync(file).mode & 0o777).toBe(0o600);
 	expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ a: 1 });
 	expect(readdirSync(dir)).toEqual(['secret.json']);
+
+	writeJsonAtomic(join(dir, 'keys', 'secret.json'), {}, { mode: 0o600 });
+	expect(statSync(join(dir, 'keys')).mode & 0o777).toBe(0o700);
 });

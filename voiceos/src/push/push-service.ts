@@ -1,20 +1,19 @@
 // A phone's notifications: what needs the developer is looked for after every change of the state, and
 // what still waits a moment later goes to each phone that asked for it. It only reads the state.
 import { createLogger } from '../log.js';
-import { type CancelTimer, type Clock, SYSTEM_CLOCK } from '../os/clock.js';
 import { readTurnNews } from '../os/announce-feed.js';
+import { type CancelTimer, type Clock, SYSTEM_CLOCK } from '../os/clock.js';
 import type { Stamped, State } from '../shared/protocol.js';
 import { type PushText, TEST_TEXT, toPayload, toPushText, toTopic } from './push-message.js';
 import { canNeedAgain, listPushNeeds } from './push-needs.js';
 import { createPushStore, type Subscription } from './push-store.js';
 import {
 	type Alert,
-	isDue,
-	keepNewest,
-	planForPhone,
+	listForPhone,
+	listOfSameSessions,
+	settle,
 	track,
 	type Tracked,
-	type Waiting,
 } from './push-track.js';
 import {
 	createPushSender,
@@ -29,14 +28,17 @@ import {
 const log = createLogger('push');
 
 // A streaming reply changes the state many times a second; a look a second is soon enough.
-export const CHECK_MS = 1_000;
-export const RETRY_MS = [5_000, 30_000, 120_000];
+const CHECK_MS = 1_000;
+// The last one again and again, for as long as something waits: a computer may be offline for hours.
+const RETRY_MS = [5_000, 30_000, 120_000];
+// Said on the phone only once it is more than a hiccup.
+const FAILED_AFTER = RETRY_MS.length;
 const NEED_TTL_S = 24 * 60 * 60;
 const FINISHED_TTL_S = 4 * 60 * 60;
 
 export interface PushState {
 	wantsFinished: boolean;
-	// The last one never got through, retries and all.
+	// The last one did not get through, tried again more than once.
 	hasFailed: boolean;
 }
 
@@ -73,10 +75,30 @@ interface CreatePushParams {
 	clock?: Clock;
 }
 
-interface Trouble {
+// How sending to a phone goes. Forgotten with its subscription, so what an old one answers changes nothing.
+interface PhoneLine {
+	isSending: boolean;
 	attempts: number;
-	retryAt: number;
+	failedAt: number;
+	hasFailed: boolean;
 }
+
+// A machine that was out of reach reports the turns that ended meanwhile all in one input.
+const readFinished = (stamped: Stamped, before: State, state: State): Alert[] => {
+	const { input } = stamped;
+	const inputs = input.type === 'machine_resynced' ? input.inputs : [input];
+
+	return inputs.flatMap((each): Alert[] => {
+		const news = readTurnNews({
+			stamped: { ...stamped, input: each },
+			before,
+			state,
+			boot: String(stamped.at),
+		});
+
+		return news ? [{ id: `finished:${news.id}`, ref: news.ref, kind: 'finished' }] : [];
+	});
+};
 
 export const createPush = ({
 	file,
@@ -96,16 +118,25 @@ export const createPush = ({
 	});
 
 	let tracked: Tracked = { waiting: new Map(), told: new Set(store.told) };
-	// Turns that finished with nothing to answer, until they are told.
-	let finished: Alert[] = [];
+	// The last turn of each session that ended with nothing to answer.
+	let finishedTurns: Alert[] = [];
 	let before = readState();
 	let cancelCheck: CancelTimer | null = null;
 	let isStopped = false;
-	const sending = new Set<string>();
-	const troubles = new Map<string, Trouble>();
-	const failed = new Set<string>();
-	// When a phone turned them on: what already waited then was on its screen.
-	const joinedAt = new Map<string, number>();
+	const lines = new Map<string, PhoneLine>();
+
+	const lineOf = (phoneId: string): PhoneLine => {
+		const line = lines.get(phoneId) ?? {
+			isSending: false,
+			attempts: 0,
+			failedAt: 0,
+			hasFailed: false,
+		};
+
+		lines.set(phoneId, line);
+
+		return line;
+	};
 
 	const checkSoon = (): void => {
 		if (!cancelCheck && !isStopped) {
@@ -116,36 +147,26 @@ export const createPush = ({
 		}
 	};
 
-	const tell = (id: string): void => {
-		tracked.waiting.delete(id);
-		tracked.told = keepNewest([...tracked.told, id]);
-		finished = finished.filter((each) => each.id !== id);
-	};
-
-	// That phone is done with these; one no phone waits for is told.
-	const settle = (phoneId: string, ids: string[]): void => {
-		for (const id of ids) {
-			const waiting = tracked.waiting.get(id);
-
-			if (waiting) {
-				waiting.phones = (waiting.phones ?? []).filter((each) => each !== phoneId);
-			}
-
-			if (!waiting?.phones?.length) {
-				tell(id);
-			}
+	// With nobody asking, a full disk must not take the server down; the memory stays right.
+	const keep = (write: () => void): void => {
+		try {
+			write();
+		} catch (error) {
+			log.error('push file not written', { error: String(error) });
 		}
 	};
 
-	const saveTold = (): void => {
+	const forget = (phoneId: string): void => {
+		lines.delete(phoneId);
+		keep(() => store.remove(phoneId));
+	};
+
+	const settleAll = (): void => {
+		tracked = settle(tracked, store.list());
 		const told = [...tracked.told];
 
 		if (told.join('\n') !== store.told.join('\n')) {
-			try {
-				store.setTold(told);
-			} catch (error) {
-				log.error('push file not written', { error: String(error) });
-			}
+			keep(() => store.setTold(told));
 		}
 	};
 
@@ -161,147 +182,112 @@ export const createPush = ({
 			ttlSeconds: isFinished ? FINISHED_TTL_S : NEED_TTL_S,
 		});
 
-	// The phone may have subscribed again meanwhile: only the subscription that is gone goes.
-	const dropGone = ({ phoneId, endpoint }: Subscription): void => {
-		if (store.find(phoneId)?.endpoint === endpoint) {
-			store.remove(phoneId);
-		}
-	};
-
 	const deliver = async (subscription: Subscription, alerts: Alert[]): Promise<void> => {
 		const { phoneId } = subscription;
-		const text = toPushText(readState(), alerts);
+		const line = lineOf(phoneId);
+		const told = listOfSameSessions(tracked.waiting, alerts);
+		const text = toPushText(readState(), alerts, listPushNeeds(readState()));
 
 		if (!text) {
 			return;
 		}
 
-		const ids = alerts.map(({ id }) => id);
-
-		sending.add(phoneId);
+		line.isSending = true;
 		const outcome = await post(subscription, {
 			text,
 			isFinished: alerts.every(({ kind }) => kind === 'finished'),
 		});
-		sending.delete(phoneId);
+
+		line.isSending = false;
 		log.info('notification', { phone: phoneId, kinds: alerts.map(({ kind }) => kind), outcome });
 
-		const attempts = (troubles.get(phoneId)?.attempts ?? 0) + 1;
-		const wait = RETRY_MS[attempts - 1];
-
-		if (outcome === 'retry' && wait !== undefined) {
-			troubles.set(phoneId, { attempts, retryAt: clock.now() + wait });
-			checkSoon();
-
+		// Turned off, or subscribed anew meanwhile.
+		if (lines.get(phoneId) !== line) {
 			return;
 		}
 
-		troubles.delete(phoneId);
-
-		if (outcome === 'sent') {
-			failed.delete(phoneId);
-		} else {
-			failed.add(phoneId);
-		}
-
 		if (outcome === 'gone') {
-			dropGone(subscription);
+			forget(phoneId);
+		} else if (outcome === 'retry') {
+			line.attempts += 1;
+			line.failedAt = clock.now();
+			line.hasFailed = line.attempts >= FAILED_AFTER;
+		} else {
+			line.attempts = 0;
+			line.hasFailed = outcome === 'refused';
+
+			for (const { alert, reached } of told) {
+				reached.add(phoneId);
+
+				// Out of sight since it was sent, on a machine out of reach: it did ring.
+				if (!tracked.waiting.has(alert.id) && !canNeedAgain(readState(), alert.id)) {
+					tracked.told.add(alert.id);
+				}
+			}
 		}
 
-		settle(phoneId, ids);
-		saveTold();
+		settleAll();
 		checkSoon();
 	};
 
-	const phonesFor = ({ alert, since }: Waiting, isLookedAt: boolean): string[] => {
-		const isFinished = alert.kind === 'finished';
+	const isResting = ({ attempts, failedAt }: PhoneLine): boolean => {
+		const wait = RETRY_MS[Math.min(attempts, RETRY_MS.length) - 1] ?? 0;
+		const passed = clock.now() - failedAt;
 
-		// The page on screen shows a finished turn itself.
-		return isFinished && isLookedAt
-			? []
-			: store
-					.list()
-					.filter(({ wantsFinished }) => !isFinished || wantsFinished)
-					.filter(({ phoneId }) => (joinedAt.get(phoneId) ?? -Infinity) < since)
-					.map(({ phoneId }) => phoneId);
+		// Below 0 the clock was set back.
+		return passed >= 0 && passed < wait;
 	};
 
 	const sendTo = (subscription: Subscription): void => {
 		const { phoneId } = subscription;
+		const line = lineOf(phoneId);
 
-		if (
-			sending.has(phoneId) ||
-			clock.now() < (troubles.get(phoneId)?.retryAt ?? 0) ||
-			!hasPhone(phoneId)
-		) {
+		if (line.isSending || !hasPhone(phoneId)) {
 			return;
 		}
 
-		const look = lastLook(phoneId);
-		const due = [...tracked.waiting.values()].filter(({ phones }) => phones?.includes(phoneId));
-		const planned = due.map(({ alert, since }) => ({
-			alert,
-			plan: planForPhone({ since, lastLook: look }),
-		}));
-		const alertsAs = (plan: 'send' | 'seen') =>
-			planned.filter((each) => each.plan === plan).map(({ alert }) => alert);
+		const { send: alerts, seen } = listForPhone({
+			waiting: tracked.waiting,
+			phone: subscription,
+			now: clock.now(),
+			isLookedAt: lastLook() !== null,
+			lastLook: lastLook(phoneId),
+		});
 
-		settle(
-			phoneId,
-			alertsAs('seen').map(({ id }) => id),
-		);
+		for (const { id } of seen) {
+			tracked.waiting.get(id)?.reached.add(phoneId);
+		}
 
-		const alerts = alertsAs('send');
-
-		if (alerts.length > 0) {
-			void deliver(subscription, alerts);
+		if (alerts.length === 0) {
+			// Answered while it was tried again: the next one goes at once.
+			line.attempts = 0;
+		} else if (!isResting(line)) {
+			deliver(subscription, alerts).catch((error: unknown) => {
+				line.isSending = false;
+				log.error('notification not sent', { error: String(error) });
+			});
 		}
 	};
 
 	const check = (): void => {
 		const state = readState();
-		const now = clock.now();
-		const needs = listPushNeeds(state);
-		const needing = new Set(needs.map(({ ref }) => ref));
 
-		// At work again, or asking after all: it has not finished.
-		finished = finished.filter(
-			({ ref }) => state.sessions[ref]?.status === 'idle' && !needing.has(ref),
+		// At work again: it has not finished.
+		finishedTurns = finishedTurns.filter(
+			({ id, ref }) => state.sessions[ref]?.status === 'idle' && !tracked.told.has(id),
 		);
 		tracked = track({
 			tracked,
-			alerts: [...needs, ...finished],
+			alerts: [...listPushNeeds(state), ...finishedTurns],
 			canNeedAgain: (id) => canNeedAgain(state, id),
-			now,
+			now: clock.now(),
 		});
-
-		const isLookedAt = lastLook() !== null;
-		const subscribed = new Set(store.list().map(({ phoneId }) => phoneId));
-
-		for (const waiting of [...tracked.waiting.values()]) {
-			const isShort = waiting.alert.kind === 'finished';
-
-			if (
-				!waiting.phones &&
-				isDue({ since: waiting.since, now, isLookedAt: isLookedAt && !isShort })
-			) {
-				waiting.phones = phonesFor(waiting, isLookedAt);
-			}
-
-			if (waiting.phones) {
-				waiting.phones = waiting.phones.filter((phoneId) => subscribed.has(phoneId));
-
-				if (waiting.phones.length === 0) {
-					tell(waiting.alert.id);
-				}
-			}
-		}
 
 		for (const subscription of store.list()) {
 			sendTo(subscription);
 		}
 
-		saveTold();
+		settleAll();
 
 		if (tracked.waiting.size > 0) {
 			checkSoon();
@@ -309,17 +295,13 @@ export const createPush = ({
 	};
 
 	const unsubscribeStore = subscribe((stamped, state) => {
-		const news = readTurnNews({ stamped, before, state, boot: 'push' });
+		const ended = store.list().some(({ wantsFinished }) => wantsFinished)
+			? readFinished(stamped, before, state)
+			: [];
+		const refs = new Set(ended.map(({ ref }) => ref));
 
 		before = state;
-
-		if (news && store.list().some(({ wantsFinished }) => wantsFinished)) {
-			finished = [
-				...finished.filter(({ ref }) => ref !== news.ref),
-				{ id: `finished:${news.id}:${stamped.at}`, ref: news.ref, kind: 'finished' },
-			];
-		}
-
+		finishedTurns = [...finishedTurns.filter(({ ref }) => !refs.has(ref)), ...ended];
 		checkSoon();
 	});
 
@@ -331,7 +313,9 @@ export const createPush = ({
 		read: (phoneId) => {
 			const kept = store.find(phoneId);
 
-			return kept ? { wantsFinished: kept.wantsFinished, hasFailed: failed.has(phoneId) } : null;
+			return kept
+				? { wantsFinished: kept.wantsFinished, hasFailed: lineOf(phoneId).hasFailed }
+				: null;
 		},
 		subscribe: (phoneId, { endpoint, p256dh, auth, origin }) => {
 			if (!isPushEndpoint(endpoint)) {
@@ -345,9 +329,12 @@ export const createPush = ({
 			const kept = store.find(phoneId);
 
 			if (!kept) {
-				// So that what came up within the last second is known to have been there first.
+				// What waits now is on its screen: it rings for what comes next.
 				check();
-				joinedAt.set(phoneId, clock.now());
+
+				for (const { reached } of tracked.waiting.values()) {
+					reached.add(phoneId);
+				}
 			}
 
 			store.put({
@@ -360,8 +347,7 @@ export const createPush = ({
 			});
 
 			if (kept?.endpoint !== endpoint) {
-				troubles.delete(phoneId);
-				failed.delete(phoneId);
+				lines.delete(phoneId);
 				log.info('phone subscribed', { phone: phoneId });
 			}
 
@@ -377,9 +363,8 @@ export const createPush = ({
 			return kept !== undefined;
 		},
 		unsubscribe: (phoneId) => {
+			lines.delete(phoneId);
 			store.remove(phoneId);
-			failed.delete(phoneId);
-			troubles.delete(phoneId);
 			log.info('phone unsubscribed', { phone: phoneId });
 		},
 		sendTest: async (phoneId) => {
@@ -393,10 +378,15 @@ export const createPush = ({
 
 			log.info('test notification', { phone: phoneId, outcome });
 
+			// The phone may have subscribed again meanwhile.
+			if (store.find(phoneId)?.endpoint !== subscription.endpoint) {
+				return outcome;
+			}
+
 			if (outcome === 'sent') {
-				failed.delete(phoneId);
+				lineOf(phoneId).hasFailed = false;
 			} else if (outcome === 'gone') {
-				dropGone(subscription);
+				forget(phoneId);
 			}
 
 			return outcome;
@@ -404,9 +394,7 @@ export const createPush = ({
 		endRevoked: () => {
 			for (const { phoneId } of store.list()) {
 				if (isRevoked(phoneId)) {
-					store.remove(phoneId);
-					failed.delete(phoneId);
-					troubles.delete(phoneId);
+					forget(phoneId);
 					log.info('removed phone forgotten', { phone: phoneId });
 				}
 			}

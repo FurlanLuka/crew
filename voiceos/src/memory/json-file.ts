@@ -8,7 +8,11 @@ export const writeJsonAtomic = (
 	value: unknown,
 	{ mode }: { mode?: number } = {},
 ): void => {
-	mkdirSync(dirname(file), { recursive: true });
+	// The folder of a secret, if this makes it, is the owner's alone too.
+	mkdirSync(dirname(file), {
+		recursive: true,
+		...(mode === undefined ? {} : { mode: 0o700 }),
+	});
 
 	const temporaryFile = `${file}.${process.pid}.tmp`;
 

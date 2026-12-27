@@ -49,9 +49,9 @@ const open = async (address) => {
 		try {
 			await shown.focus();
 
-			if (shown.url !== url.href) {
-				await shown.navigate(url.href);
-			}
+			// Even when it says it is there: a window goes by the address it was loaded at, whatever
+			// session it shows now.
+			await shown.navigate(url.href);
 
 			return;
 		} catch {

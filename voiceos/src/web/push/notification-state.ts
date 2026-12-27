@@ -41,11 +41,11 @@ export const stateOf = (
 // Why it is neither on nor to be turned on here.
 export const describeObstacle = (
 	state: NotificationState,
-	platform: PhonePlatform,
+	{ platform, isStandalone }: Pick<BrowserFacts, 'platform' | 'isStandalone'>,
 ): string | null => {
 	switch (state) {
 		case 'insecure':
-			return 'Notifications need a secure connection. Reach crew over Tailscale, or trust its certificate on this phone: on the computer, Settings → Phone and tablet says how.';
+			return "Notifications need a secure connection. Use Tailscale, or trust crew's certificate on this phone: on the computer, Settings → Addresses and proxy → Trust on other devices says how.";
 		case 'needs_install':
 			return 'Save crew to your home screen first, and open it from there. iPhone only sends notifications to saved apps.';
 		case 'unsupported':
@@ -55,7 +55,9 @@ export const describeObstacle = (
 		case 'blocked':
 			return platform === 'ios'
 				? "Notifications are blocked for crew. Allow them in this phone's Settings → Notifications → crew, then come back here."
-				: 'Notifications are blocked for crew. Hold the crew icon → App info → Notifications and allow them, then come back here.';
+				: isStandalone
+					? 'Notifications are blocked for crew. Hold the crew icon → App info → Notifications and allow them, then come back here.'
+					: "Notifications are blocked for crew. Allow them in the browser's settings for this site, then come back here.";
 		default:
 			return null;
 	}

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'bun:test';
 import {
 	type Alert,
 	isDue,
+	listForPhone,
 	LOOKING_MS,
 	planForPhone,
 	SETTLE_MS,
+	settle,
 	track,
 	type Tracked,
 } from './push-track.js';
@@ -39,11 +41,13 @@ describe('track', () => {
 		expect(waitingOf(step(gone, { alerts: [ask], now: 300 }))).toEqual([['ask:1', 300]]);
 	});
 
-	it('two of one session → only the first waits; the other follows once that is gone', () => {
-		const both = step(EMPTY, { alerts: [ask, denial], now: 100 });
+	it('two of one session → both wait, each from when it came up', () => {
+		const one = step(EMPTY, { alerts: [denial], now: 100 });
 
-		expect(waitingOf(both)).toEqual([['ask:1', 100]]);
-		expect(waitingOf(step(both, { alerts: [denial], now: 200 }))).toEqual([[denial.id, 200]]);
+		expect(waitingOf(step(one, { alerts: [ask, denial], now: 200 }))).toEqual([
+			['ask:1', 200],
+			[denial.id, 100],
+		]);
 	});
 
 	it('told, then hidden behind another and back → not told again', () => {
@@ -62,23 +66,97 @@ describe('track', () => {
 		expect(waitingOf(step(working, { alerts: [task], now: 5 }))).toEqual([[task.id, 5]]);
 	});
 
-	it('answered while one phone was still to hear of it → told', () => {
-		const first = step(EMPTY, { alerts: [ask] });
-		const waiting = first.waiting.get('ask:1');
+	it('out of sight → told only if it rang or was seen on a phone; else it starts over', () => {
+		const first = step(EMPTY, { alerts: [ask, task] });
 
-		if (waiting) {
-			waiting.phones = ['p2'];
-		}
+		first.waiting.get('ask:1')?.reached.add('p1');
+		const gone = step(first, { alerts: [] });
 
-		expect(step(first, { alerts: [] }).told.has('ask:1')).toBe(true);
+		expect([...gone.told]).toEqual(['ask:1']);
+		expect(waitingOf(step(gone, { alerts: [ask, task], now: 9 }))).toEqual([[task.id, 9]]);
 	});
 
-	it('told ids → the newest 500 kept', () => {
-		const told = new Set(Array.from({ length: 600 }, (_, index) => `ask:${index}`));
-		const next = step({ waiting: new Map(), told }, { alerts: [] }).told;
+	it('the clock set back → waits from now, not until the old time comes round', () => {
+		const first = step(EMPTY, { alerts: [ask], now: 9000 });
 
-		expect(next.size).toBe(500);
-		expect(next.has('ask:599')).toBe(true);
+		expect(waitingOf(step(first, { alerts: [ask], now: 100 }))).toEqual([['ask:1', 100]]);
+	});
+
+	it('told ids → the newest 500 kept, and any still open however old', () => {
+		const told = new Set(['ask:1', ...Array.from({ length: 600 }, (_, index) => `old:${index}`)]);
+		const next = step({ waiting: new Map(), told }, { alerts: [ask] }).told;
+
+		expect(next.size).toBe(501);
+		expect(next.has('old:599')).toBe(true);
+		expect(next.has('old:0')).toBe(false);
+		expect(next.has('ask:1')).toBe(true);
+	});
+});
+
+describe('settle', () => {
+	const phones = [
+		{ phoneId: 'p1', wantsFinished: false },
+		{ phoneId: 'p2', wantsFinished: true },
+	];
+	const finished: Alert = { id: 'finished:1', ref: 'b/main', kind: 'finished' };
+
+	it('told once every phone it is for had it', () => {
+		const tracked = step(EMPTY, { alerts: [ask, finished] });
+
+		tracked.waiting.get('ask:1')?.reached.add('p1');
+		tracked.waiting.get('finished:1')?.reached.add('p2');
+
+		const { waiting, told } = settle(tracked, phones);
+
+		expect([...waiting.keys()]).toEqual(['ask:1']);
+		expect([...told]).toEqual(['finished:1']);
+	});
+
+	it('no phone at all → told', () =>
+		expect([...settle(step(EMPTY, { alerts: [ask] }), []).told]).toEqual(['ask:1']));
+});
+
+describe('listForPhone', () => {
+	const phone = { phoneId: 'p1', wantsFinished: false };
+	const idle = { phone, isLookedAt: false, lastLook: null };
+	const ids = (alerts: Alert[]) => alerts.map(({ id }) => id);
+
+	it('one a session, its most pressing; a finished turn only if asked for', () => {
+		const finished: Alert = { id: 'finished:1', ref: 'b/main', kind: 'finished' };
+		const { waiting } = step(EMPTY, { alerts: [ask, denial, task, finished] });
+
+		expect(ids(listForPhone({ ...idle, waiting, now: SETTLE_MS }).send)).toEqual([
+			'ask:1',
+			task.id,
+		]);
+		expect(
+			ids(
+				listForPhone({
+					...idle,
+					waiting,
+					now: SETTLE_MS,
+					phone: { ...phone, wantsFinished: true },
+				}).send,
+			),
+		).toContain('finished:1');
+	});
+
+	it('had by this phone, or not due yet → nothing', () => {
+		const { waiting } = step(EMPTY, { alerts: [ask] });
+
+		expect(listForPhone({ ...idle, waiting, now: SETTLE_MS - 1 })).toEqual({ send: [], seen: [] });
+		waiting.get('ask:1')?.reached.add('p1');
+		expect(listForPhone({ ...idle, waiting, now: SETTLE_MS })).toEqual({ send: [], seen: [] });
+	});
+
+	it('on its own screen since → seen', () => {
+		const { waiting } = step(EMPTY, { alerts: [ask] });
+
+		expect(
+			ids(
+				listForPhone({ phone, waiting, now: LOOKING_MS, isLookedAt: true, lastLook: 50_000 }).seen,
+			),
+		).toEqual(['ask:1']);
 	});
 });
 
