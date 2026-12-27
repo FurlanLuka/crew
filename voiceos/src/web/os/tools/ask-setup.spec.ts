@@ -20,7 +20,7 @@ describe('asking Setup, with a session on screen', () => {
 		['ask crew to add the signals repo', true],
 		['tell crew to start store-front', true],
 		['ask the Setup session to add the signals repo', true],
-		['tell the crew session to start store-front', true],
+		['tell the crew session to start store-front', false],
 		['ask um setup to add the signals repo', true],
 		['tell the setup script to skip the migrations', false],
 		['set up the signals repo', false],
@@ -33,4 +33,12 @@ describe('asking Setup, with a session on screen', () => {
 			expect(ownTextOf({ action: ask, request, piece: request })).toBe('add the signals repo');
 		},
 	);
+
+	it('a request made of its name’s words → kept; its name alone → no words', () => {
+		const request = 'ask Setup to set up a new session';
+		const piece = 'set up a new session';
+
+		expect(ownTextOf({ action: ask, request, piece })).toBe(piece);
+		expect(ownTextOf({ action: ask, request: 'ask Setup', piece: 'ask Setup' })).toBe('');
+	});
 });

@@ -249,9 +249,12 @@ export const CREW_ROOTS = {
 	repos: 'repos',
 } as const;
 
-// Its name in either spelling, the one it had before, and as the session it is.
+// Its name in either spelling, or the one it had before; never “the crew session”, which can be a
+// workstream's.
 const ASK_SETUP = ['ask', 'tell'].flatMap((verb) =>
-	['setup', 'set up', 'crew'].flatMap((name) => [`${verb} ${name}`, `${verb} the ${name} session`]),
+	['setup', 'set up', 'crew', 'the setup session', 'the set up session'].map(
+		(name) => `${verb} ${name}`,
+	),
 );
 
 export const crewRoots = (): ActionSpec[] => [

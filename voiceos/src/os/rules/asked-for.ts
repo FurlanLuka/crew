@@ -177,7 +177,16 @@ const OPENERS = new Set([
 const POINTERS = new Set(['this', 'that', 'it', 'these', 'those']);
 
 /** Nothing but the words that ask for it: no text of its own. */
-const isOnlyAsking = (text: string, said: string[]): boolean => {
+const isOnlyAsking = (text: string, asking: Asking): boolean => {
+	const { said = [], isSaidWhole } = asking;
+
+	// A phrase's words mean it only together: "set up a new session" is a request to Setup.
+	if (isSaidWhole) {
+		return spokenWordsOf(text)
+			.slice(askEndOf(text, asking) ?? 0)
+			.every((word) => ASKING.has(word) || OPENERS.has(word));
+	}
+
 	const phrases = new Set(said.flatMap((phrase) => wordsOf(phrase).map(({ word }) => word)));
 
 	return spokenWordsOf(text).every(
@@ -213,7 +222,7 @@ export const ownTextOf = ({ action, request, piece }: OwnTextParams): string => 
 	}
 
 	// A name may itself say "add a task": only a piece that is all asking is no name
-	return isOnlyAsking(piece, action.said) ? '' : piece;
+	return isOnlyAsking(piece, action) ? '' : piece;
 };
 
 /** The first param a request left out that the action asks for, and its question. */
