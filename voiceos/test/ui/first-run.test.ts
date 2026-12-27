@@ -100,6 +100,15 @@ const listSaid = () =>
 		item.kind === 'user' ? [item.text] : [],
 	);
 
+// The server knows that the setup is on: Crew's card tells it a beat after it opens.
+const isSettingUpKnown = () =>
+	waitUntil(() =>
+		h.os.received.some(
+			(message) =>
+				message.type === 'report' && message.panes.some(({ result }) => result.isAlone === true),
+		),
+	);
+
 const isInSession = async (page: Page) => {
 	await bigCard(page).locator('h2', { hasText: 'store-front' }).waitFor({ timeout: 15_000 });
 	await row(page).getByText('You can now talk to Claude about store-front').waitFor();
@@ -120,7 +129,7 @@ describe('the first run', () => {
 		expect(await page.getByRole('button', { name: 'Add the voice keys' }).count()).toBe(0);
 
 		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
-		// The box is theirs: what they say or type is all it ever holds.
+		// Nothing is put in it unasked.
 		expect(await crewBox(page).inputValue()).toBe('');
 		await bigCard(page).getByRole('button', { name: FIRST_ASK }).click();
 		await waitUntil(() => listSaid().includes(FIRST_ASK));
@@ -131,7 +140,9 @@ describe('the first run', () => {
 
 		crewRan('crew add repo store-front git@github.com:acme/store-front.git');
 		await checks.getByRole('region', { name: 'store-front' }).waitFor();
+		await checks.locator('[data-check="added"][data-state="running"]').waitFor();
 		await addRepo();
+		await checks.locator('[data-check="added"][data-state="ok"]').waitFor();
 		crewRan(`crew add workstream ${REF} store-front`);
 		await addServer();
 		await checks
@@ -195,7 +206,7 @@ describe('the first run', () => {
 		await context.close();
 	});
 
-	it('a dev server that stopped → said, and Go on works all the same', async () => {
+	it('a dev server that stopped → said, and it opens all the same', async () => {
 		const { context, page } = await openQuiet('/');
 
 		await begin(page);
@@ -203,8 +214,25 @@ describe('the first run', () => {
 		await addServer();
 		serverIs('died');
 		await atStep(page, 'Dev server', 'web stopped');
-		await row(page).getByRole('button', { name: 'Go on' }).click();
+		await row(page)
+			.getByRole('button', { name: /Open store-front\S* anyway/ })
+			.click();
 		await isInSession(page);
+		await context.close();
+	});
+
+	it('the project removed before it was opened → back to the first repo, never a dead button', async () => {
+		const { context, page } = await openQuiet('/');
+
+		await begin(page);
+		await addRepo();
+		await addServer();
+		serverIs('running');
+		await isTimeToTalk(page);
+		dispatch({ type: 'worker_exited', ref: REF, error: null });
+		dispatch({ type: 'worktrees', worktrees: [] });
+		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
+		expect(await row(page).getByRole('button', { name: /^Open/ }).count()).toBe(0);
 		await context.close();
 	});
 
@@ -393,11 +421,78 @@ describe('the first run, talked to', () => {
 		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		await waitForTitle(page, 'Crew');
 		await turnVoiceOn(page);
-		// Its card told the server that the setup is on: a beat after it opens.
-		await waitUntil(() => h.os.received.some((message) => message.type === 'report'));
+		await isSettingUpKnown();
 		await h.os.speak('Show my repos.');
 		await waitUntil(() => listSaid().includes('Show my repos.'), 10_000);
 		await waitForTitle(page, 'Crew');
+		await context.close();
+	});
+
+	it('the setup skipped → the same words open the page again', async () => {
+		const { context, page } = await openQuiet('/');
+
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await waitForTitle(page, 'Crew');
+		await isSettingUpKnown();
+		await row(page).getByRole('button', { name: 'Skip setup' }).click();
+		await waitForTitle(page, HOME);
+		await page.goto(h.server.url(`/chat/session/${SETUP_REF}`));
+		await waitForTitle(page, 'Crew');
+		await turnVoiceOn(page);
+		await h.os.speak('Show my repos.');
+		await waitForTitle(page, 'Repos');
+		await context.close();
+	});
+
+	it.each(['Open store-front.', 'Open it.'])(
+		'ready, "%s" said → its session opens',
+		async (words) => {
+			const { context, page } = await openQuiet('/');
+
+			await page.getByRole('button', { name: 'Continue', exact: true }).click();
+			await waitForTitle(page, 'Crew');
+			await turnVoiceOn(page);
+			await addRepo();
+			await addServer();
+			serverIs('running');
+			await isTimeToTalk(page);
+			await page.waitForTimeout(500);
+			await h.os.speak(words);
+			await isInSession(page);
+			expect(listSaid()).toEqual([]);
+			await context.close();
+		},
+	);
+
+	it('no dev server, "Continue without one" said → its session opens', async () => {
+		const { context, page } = await openQuiet('/');
+
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await waitForTitle(page, 'Crew');
+		await turnVoiceOn(page);
+		await addRepo();
+		await atStep(page, 'Dev server', 'None found');
+		await page.waitForTimeout(500);
+		await h.os.speak('Continue without one.');
+		await isInSession(page);
+		await context.close();
+	});
+
+	it('a setup command during a dictation → no card takes its words; it ends → the checks open', async () => {
+		const { context, page } = await open('/');
+
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await waitForTitle(page, 'Crew');
+		await bigCard(page).locator('.os-mic').click();
+		await bigCard(page).locator('.os-dictation').waitFor();
+		await h.os.speak('Use the store front.');
+		crewWorks();
+		crewRan('crew check repo store-front --wait');
+		await page.waitForTimeout(1000);
+		expect(await sideCard(page, 'Checks').count()).toBe(0);
+		expect(await crewBox(page).inputValue()).toBe('Use the store front.');
+		await bigCard(page).locator('.os-mic').click();
+		await sideCard(page, 'Checks').waitFor();
 		await context.close();
 	});
 
@@ -419,6 +514,7 @@ describe('the first run, talked to', () => {
 		serverIs('running');
 		await isTimeToTalk(page);
 		await row(page).getByRole('button', { name: 'Open store-front' }).click();
+		await row(page).getByText('Opens once you send or cancel').waitFor();
 		await page.waitForTimeout(2500);
 		await waitForTitle(page, 'Crew');
 		expect(await crewBox(page).inputValue()).toBe('Use the store front.');

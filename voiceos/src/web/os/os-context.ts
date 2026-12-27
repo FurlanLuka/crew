@@ -79,9 +79,20 @@ export interface SetupInfo {
 	isOn: boolean;
 	// Its session, once the setup ended there.
 	readyRef: string | null;
+	// The row's button that goes on, and the words that press it; null: nothing to press.
+	next: SetupNext | null;
 }
 
-export const SetupContext = createContext<SetupInfo>({ isOn: false, readyRef: null });
+export interface SetupNext {
+	label: string;
+	words: string[];
+}
+
+export const SetupContext = createContext<SetupInfo>({
+	isOn: false,
+	readyRef: null,
+	next: null,
+});
 export const OverviewContext = createContext<Overview | null>(null);
 export const OsActionsContext = createContext<OsActions | null>(null);
 export const PaneContext = createContext<PaneActions | null>(null);

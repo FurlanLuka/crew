@@ -167,10 +167,10 @@ export const describeStep = (step: SetupStep, facts: SetupFacts): string => {
 
 // What came of the steps behind, in the place of what each does.
 export const describeBehind = (step: SetupStep, facts: SetupFacts): string[] => {
-	const { label, servers, serverCount } = facts;
+	const { label, servers, serverCount, isClaudeMissing } = facts;
 	const up = servers.filter(isUp).map((server) => server.name);
 	const said = [
-		'Claude Code is ready',
+		isClaudeMissing ? 'Claude Code is not ready yet' : 'Claude Code is ready',
 		`Added ${label}`,
 		up.length > 0
 			? `${up.join(', ')} ${up.length === 1 ? 'is' : 'are'} running`
@@ -183,8 +183,24 @@ export const describeBehind = (step: SetupStep, facts: SetupFacts): string[] => 
 };
 
 // What goes past the dev server step.
-export const describeGoOn = ({ serverCount, servers }: SetupFacts): string =>
-	serverCount || servers.length > 0 ? 'Go on' : 'Continue without one';
+export const describeGoOn = ({ label, serverCount, servers }: SetupFacts): string =>
+	serverCount || servers.length > 0 ? `Open ${label} anyway` : 'Continue without one';
+
+// What may be said to press the row's button: its own words, and the short ways to say them.
+export const listNextWords = (step: SetupStep, label: string): string[] => {
+	const [project = label] = label.split('/');
+	const open = [
+		`open ${label}`,
+		`open ${project}`,
+		'open it',
+		'open the project',
+		'open the session',
+	];
+
+	return step === 'talk'
+		? open
+		: [...open, `open ${label} anyway`, 'continue without one', 'continue', 'go on'];
+};
 
 export const describeDone = (label: string): string =>
 	`You can now talk to Claude about ${label}. Press crew, at the top left, for home.`;

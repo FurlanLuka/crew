@@ -1,22 +1,22 @@
 // What Crew sets up now, beside its conversation: each check a repo and its workstream go through, live
 // from crew, and what to do about one that failed.
-import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
-import { SETUP_REF } from '../../../shared/machine-ref.js';
+import { LOCAL_MACHINE, SETUP_REF } from '../../../shared/machine-ref.js';
 import { useCrew } from '../../crew/api.js';
 import { DOT_BY_STATE } from '../../crew/runner-rows.js';
 import { listRepoChecks, listWorkstreamChecks, type SetupCheck } from '../../crew/setup-checks.js';
+import { isRowOf } from '../../crew/setup-job.js';
 import type {
 	CrewCheckStatus,
 	CrewProject,
 	CrewSetupStatus,
 	CrewWorkstream,
 } from '../../crew/types.js';
-import { isWorking, machineTitle } from '../look.js';
+import { machineTitle } from '../look.js';
 import { useOverview } from '../os-context.js';
 import { SideFrame } from '../SideFrame.js';
 import { useResource } from '../use-os.js';
 import { describeFixRequest, describeRepoFix, useAskCrew } from './ask-crew.js';
-import { useSetupJob } from './use-crew-setup.js';
+import { isJobBusy, useSetupJob } from './use-crew-setup.js';
 
 const POLL_MS = 2_000;
 
@@ -58,14 +58,14 @@ const Checks = ({ name, checks, isAsked, onFix }: ChecksProps) => {
 	);
 };
 
-interface PartProps {
+interface RepoChecksProps {
 	machine: string;
 	name: string;
 	pool: CrewProject[] | null;
 	isCrewWorking: boolean;
 }
 
-const RepoChecks = ({ machine, name, pool, isCrewWorking }: PartProps) => {
+const RepoChecks = ({ machine, name, pool, isCrewWorking }: RepoChecksProps) => {
 	const { machines } = useOverview();
 	const { send, isAsked } = useAskCrew();
 	const status = useCrew<CrewCheckStatus>(
@@ -93,20 +93,27 @@ const RepoChecks = ({ machine, name, pool, isCrewWorking }: PartProps) => {
 	);
 };
 
-const WorkstreamChecks = ({ machine, name: ref, pool }: PartProps) => {
+interface WorkstreamChecksProps {
+	machine: string;
+	// As Crew's command named it.
+	named: string;
+	pool: CrewProject[] | null;
+	isCrewWorking: boolean;
+}
+
+const WorkstreamChecks = ({ machine, named, pool, isCrewWorking }: WorkstreamChecksProps) => {
 	const { machines, workstreams } = useOverview();
 	const { send, isAsked } = useAskCrew();
 	const list = useCrew<CrewWorkstream[]>(
 		machine,
-		{ type: 'ls_workstreams', project: ref.split('/')[0] ?? ref },
+		{ type: 'ls_workstreams', project: named.split('/')[0] ?? named },
 		{ pollMs: POLL_MS },
 	);
-	const row = list.data?.find((each) => each.ref === ref) ?? null;
-	const status = useCrew<CrewSetupStatus>(
-		machine,
-		row?.installing ? { type: 'setup_status', ref } : null,
-		{ pollMs: POLL_MS },
-	);
+	const row = list.data?.find((each) => isRowOf(each, named)) ?? null;
+	const ref = row?.ref ?? named;
+	const status = useCrew<CrewSetupStatus>(machine, row ? { type: 'setup_status', ref } : null, {
+		pollMs: POLL_MS,
+	});
 	const fullRef = machine === LOCAL_MACHINE ? ref : `${machine}:${ref}`;
 	const names = row?.repos.map((repo) => repo.name) ?? [];
 
@@ -116,6 +123,7 @@ const WorkstreamChecks = ({ machine, name: ref, pool }: PartProps) => {
 			checks={listWorkstreamChecks({
 				row,
 				status: status.data,
+				isCrewWorking,
 				servers: workstreams.find((each) => each.ref === fullRef)?.servers ?? [],
 				hasServers: (pool ?? []).some(
 					(repo) => names.includes(repo.name) && (repo.dev_servers?.length ?? 0) > 0,
@@ -143,7 +151,7 @@ export const SetupChecksCard = () => {
 	const pool = useCrew<CrewProject[]>(machine, job ? { type: 'ls_projects' } : null, {
 		pollMs: POLL_MS,
 	});
-	const isCrewWorking = job?.isCurrent === true && crew !== null && isWorking(crew);
+	const isCrewWorking = isJobBusy(job, crew);
 
 	return (
 		<SideFrame label="Checks">
@@ -160,7 +168,7 @@ export const SetupChecksCard = () => {
 				<WorkstreamChecks
 					key={job.ref}
 					machine={machine}
-					name={job.ref}
+					named={job.ref}
 					pool={pool.data}
 					isCrewWorking={isCrewWorking}
 				/>

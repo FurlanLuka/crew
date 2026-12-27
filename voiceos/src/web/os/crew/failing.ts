@@ -9,10 +9,7 @@ import { isServerFailing } from '../look.js';
 type Checked = Pick<ApiWorkstream, 'ref' | 'servers'>;
 
 // Only over "Running": a recorded failure, an install and a stop say more, and sooner.
-export const withServers = (
-	state: WorkstreamState,
-	checked: Checked | undefined,
-): WorkstreamState => {
+const withServers = (state: WorkstreamState, checked: Checked | undefined): WorkstreamState => {
 	const failing = state.kind === 'running' ? (checked?.servers ?? []).filter(isServerFailing) : [];
 	const [first] = failing;
 

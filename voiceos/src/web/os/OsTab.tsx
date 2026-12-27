@@ -4,6 +4,7 @@
 // take the same path: crew's server picks the tool (src/os), and the browser runs it against the chat
 // API (client.ts). The voice keys are optional: without them there
 // is no talking to it, and everything else works.
+import type { WorkspaceView } from '../../shared/os-protocol.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { canDictate, canTalk } from '../../shared/voice-keys.js';
 import { Card } from '../components/Card.js';
@@ -29,7 +30,6 @@ import {
 	OverviewContext,
 	SetupContext,
 	useOsActions,
-	useOverview,
 } from './os-context.js';
 import { OsInstallGuide } from './OsInstallGuide.js';
 import { OsToasts } from './OsToasts.js';
@@ -216,6 +216,8 @@ interface OsLayoutProps {
 	firstRun: FirstRun;
 }
 
+const NO_GROUPS: WorkspaceView['groups'] = [];
+
 const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 	const { connection, notice, view } = useWorkspace();
 	const workspace = useSessionClient();
@@ -225,8 +227,8 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 	const { isSmall, canTalk } = useOsActions();
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
 	const [centre, ...others] = view?.groups ?? [];
-	const overview = useOverview();
-	const parked = withoutRemoved(withoutHome(others), overview);
+	const removed = useCloseRemoved(view?.groups ?? NO_GROUPS);
+	const parked = withoutRemoved(withoutHome(others), removed);
 	const main = centre?.panes[0];
 	const side = centre?.panes[1];
 	const setup = useSetup({ firstRun, main });
@@ -237,7 +239,6 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 
 	useOpening({ main, address, isSettingUp: setup.info.isOn });
 	useOpenStarted(main);
-	useCloseRemoved(main);
 
 	const { target, back } = useBack({ centre, main });
 

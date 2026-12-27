@@ -166,8 +166,9 @@ func TestResolve_UnknownWorktree(t *testing.T) {
 	setupTestConfig(t)
 	Save(&Workspace{Name: "ws", Worktrees: []Worktree{{Name: "wrk1"}}})
 
-	if _, err := Resolve(Ref{Workspace: "ws", Worktree: "nope"}); err == nil {
-		t.Fatal("unknown worktree should not resolve")
+	if _, err := Resolve(Ref{Workspace: "ws", Worktree: "nope"}); err == nil ||
+		!strings.HasPrefix(err.Error(), "project 'ws' has no workstream 'nope'") {
+		t.Fatalf("unknown = %v, want the line Chat reads as removed", err)
 	}
 }
 

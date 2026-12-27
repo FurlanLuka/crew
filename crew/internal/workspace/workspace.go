@@ -155,6 +155,8 @@ func selectWorktree(ws *Workspace, name string) (Worktree, error) {
 			return wt, nil
 		}
 	}
+	// Chat reads this line as removed and ends the workstream's sessions
+	// (voiceos/src/shared/crew-lines.ts): the wording is a contract.
 	return Worktree{}, fmt.Errorf("project '%s' has no workstream '%s' (have: %s)",
 		ws.Name, name, strings.Join(WorktreeNames(ws), ", "))
 }

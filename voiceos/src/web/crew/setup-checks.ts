@@ -3,6 +3,7 @@
 import type { ApiDevServer } from '../../api/schema.js';
 import { describeIssue, describeServer } from './derive.js';
 import { listRunnerRows, type RunnerState } from './runner-rows.js';
+import { isRowOf } from './setup-job.js';
 import type { CrewCheckStatus, CrewProject, CrewSetupStatus, CrewWorkstream } from './types.js';
 
 export interface SetupCheck {
@@ -13,6 +14,8 @@ export interface SetupCheck {
 	says: string;
 }
 
+type CheckOutcome = Pick<SetupCheck, 'state' | 'says'>;
+
 interface RepoChecksParams {
 	name: string;
 	// null: not read yet.
@@ -21,22 +24,22 @@ interface RepoChecksParams {
 	isCrewWorking: boolean;
 }
 
-const readCheckRow = (status: CrewCheckStatus | null, isCrewWorking: boolean) => {
+const readCheckRow = (status: CrewCheckStatus | null, isCrewWorking: boolean): CheckOutcome => {
 	const [issue] = status?.health?.issues ?? [];
 
 	switch (status?.state) {
 		case 'running':
 			return {
-				state: 'running' as const,
+				state: 'running',
 				says: listRunnerRows(status)[0]?.side ?? 'starting',
 			};
 		case 'passed':
-			return { state: 'ok' as const, says: 'It installs and runs from a fresh copy' };
+			return { state: 'ok', says: 'It installs and runs from a fresh copy' };
 		case 'failed':
-			return { state: 'failed' as const, says: issue ? describeIssue(issue) : 'It did not finish' };
+			return { state: 'failed', says: issue ? describeIssue(issue) : 'It did not finish' };
 		default:
 			return {
-				state: 'waiting' as const,
+				state: 'waiting',
 				says: isCrewWorking ? 'In a fresh copy, before anything relies on it' : 'Not checked yet',
 			};
 	}
@@ -81,29 +84,41 @@ interface WorkstreamChecksParams {
 	servers: ApiDevServer[];
 	// Its repos have a dev server to start.
 	hasServers: boolean;
+	isCrewWorking: boolean;
 }
 
-const readInstallRow = (row: CrewWorkstream | null, status: CrewSetupStatus | null) => {
+// A dev server that did not come up is no failed install.
+const isInstallIssue = ({ stage }: { stage: string }): boolean => stage !== 'smoke';
+
+const readInstallRow = ({
+	row,
+	status,
+	isCrewWorking,
+}: Pick<WorkstreamChecksParams, 'row' | 'status' | 'isCrewWorking'>): CheckOutcome => {
 	if (!row) {
-		return { state: 'waiting' as const, says: 'Crew makes it next' };
+		return { state: 'waiting', says: isCrewWorking ? 'Crew makes it next' : 'Not in crew' };
 	}
 
-	const issue = row.health?.issues.find((each) => each.stage !== 'smoke');
+	const issue = row.health?.issues.find(isInstallIssue);
 
 	if (issue) {
-		return { state: 'failed' as const, says: describeIssue(issue) };
+		return { state: 'failed', says: describeIssue(issue) };
 	}
 
 	if (row.installing) {
 		const working = listRunnerRows(status).find((each) => each.state === 'running');
 
 		return {
-			state: 'running' as const,
+			state: 'running',
 			says: working ? `${working.project} · ${working.side}` : 'Installing',
 		};
 	}
 
-	return { state: 'ok' as const, says: row.repos.map((repo) => repo.name).join(', ') };
+	const cut = status?.projects.find((project) => project.state === 'interrupted');
+
+	return cut
+		? { state: 'failed', says: `${cut.project} was cut short` }
+		: { state: 'ok', says: row.repos.map((repo) => repo.name).join(', ') };
 };
 
 const describeServerState = ({ name, state, url }: ApiDevServer): string => {
@@ -117,23 +132,21 @@ const describeServerState = ({ name, state, url }: ApiDevServer): string => {
 	}
 };
 
-const readServerRow = (servers: ApiDevServer[]) => {
+const readServerRow = (servers: ApiDevServer[]): CheckOutcome => {
 	const failed = servers.find(
 		(server) => server.state === 'died' || server.state === 'not listening',
 	);
 
 	if (failed) {
-		return { state: 'failed' as const, says: describeServerState(failed) };
+		return { state: 'failed', says: describeServerState(failed) };
 	}
 
 	if (servers.length === 0) {
-		return { state: 'waiting' as const, says: 'Not started' };
+		return { state: 'waiting', says: 'Not started' };
 	}
 
 	return {
-		state: servers.every((server) => server.state === 'running')
-			? ('ok' as const)
-			: ('running' as const),
+		state: servers.every((server) => server.state === 'running') ? 'ok' : 'running',
 		says: servers.map(describeServerState).join(', '),
 	};
 };
@@ -143,8 +156,13 @@ export const listWorkstreamChecks = ({
 	status,
 	servers,
 	hasServers,
+	isCrewWorking,
 }: WorkstreamChecksParams): SetupCheck[] => [
-	{ id: 'install', title: 'Its own copy', ...readInstallRow(row, status) },
+	{
+		id: 'install',
+		title: 'Workstream installed',
+		...readInstallRow({ row, status, isCrewWorking }),
+	},
 	...(hasServers
 		? [{ id: 'running', title: 'Dev server running', ...readServerRow(servers) }]
 		: []),
@@ -152,7 +170,7 @@ export const listWorkstreamChecks = ({
 
 // Something of the job still runs or went wrong while installing. A server that stops later is its own
 // session's to show.
-export const isJobOpen = (
+export const isJobUnsettled = (
 	rows: { ref: string; installing: boolean; issues?: { stage: string }[] }[],
 	{ ref, repos }: { ref: string | null; repos: string[] },
 ): boolean =>
@@ -160,7 +178,7 @@ export const isJobOpen = (
 		const isCheck = repos.some((repo) => row.ref === `check/${repo}`);
 
 		return (
-			(isCheck || row.ref === ref) &&
-			(row.installing || (row.issues ?? []).some((issue) => isCheck || issue.stage !== 'smoke'))
+			(isCheck || (ref !== null && isRowOf(row, ref))) &&
+			(row.installing || (row.issues ?? []).some((issue) => isCheck || isInstallIssue(issue)))
 		);
 	});

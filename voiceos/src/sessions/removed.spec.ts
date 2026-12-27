@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { configureLog } from '../log.js';
-import { createRemovedSweep } from './removed.js';
+import { connectMachines } from '../remote/cockpit-machines.js';
+import { CrewAdapter } from '../crew/adapter.js';
+import { Store } from '../state/store.js';
+import type { SessionManager } from './manager.js';
+import { createRemovedSweep, followRemovals } from './removed.js';
 
 configureLog({ quiet: true });
 
@@ -91,4 +98,88 @@ describe('createRemovedSweep', () => {
 		await sweep([]);
 		expect(ended).toEqual(['store-front/main']);
 	});
+
+	it('crew fails on one → the others are asked about all the same', async () => {
+		const ended: string[] = [];
+		const sweep = createRemovedSweep({
+			listHeld: () => ['store-front/main', 'signals/main'],
+			isRemoved: async (ref) => {
+				if (ref === 'store-front/main') {
+					throw new Error('timed out');
+				}
+
+				return true;
+			},
+			end: (ref) => ended.push(ref),
+		});
+
+		await sweep([]);
+		expect(ended).toEqual(['signals/main']);
+	});
+});
+
+describe('followRemovals, after each listing of a real crew adapter', () => {
+	const refresh = async (show: { code: number; stderr: string }, isListed = true) => {
+		const calls: string[] = [];
+		const crew = new CrewAdapter(async (args) => {
+			if (args[0] === 'show') {
+				return { stdout: '', ...show };
+			}
+
+			return isListed
+				? { code: 0, stdout: '[]', stderr: '' }
+				: { code: 1, stdout: '', stderr: 'Error: disk full' };
+		});
+		const manager = {
+			handle: () => undefined,
+			listRunning: () => [],
+			listHeld: () => ['store-front/main'],
+			endRemoved: (ref: string) => calls.push(`end ${ref}`),
+			stopMisplaced: () => calls.push('misplaced'),
+		} as unknown as SessionManager;
+		const follow = followRemovals({
+			crew,
+			readManager: () => manager,
+			onEnded: () => calls.push('read again'),
+		});
+		const swept: Promise<void>[] = [];
+		const machines = connectMachines({
+			store: new Store(),
+			voiceDir: mkdtempSync(join(tmpdir(), 'voiceos-removed-')),
+			home: '/h',
+			mediaDir: '/h/media',
+			secretsDir: '/h/secrets',
+			attachmentsDir: '/h/attachments',
+			crew,
+			runCrew: async () => ({ code: 0, stdout: '', stderr: '' }),
+			manager,
+			onListed: (listed) => void swept.push(follow(listed)),
+			onStatusesChanged: () => undefined,
+			open: () => ({ write: () => undefined, close: () => undefined }),
+		});
+
+		try {
+			await machines.refreshWorktrees();
+			await Promise.all(swept);
+		} finally {
+			machines.stop();
+		}
+
+		return calls;
+	};
+
+	it('crew says it is not there → its session ends', async () =>
+		expect(await refresh({ code: 1, stderr: "Error: project 'store-front' not found" })).toEqual([
+			'misplaced',
+			'end store-front/main',
+			'read again',
+		]));
+
+	it('missing from the list, but crew has it → left running', async () =>
+		expect(await refresh({ code: 0, stderr: '' })).toEqual(['misplaced']));
+
+	it('the listing itself failed → nothing is asked or ended', async () =>
+		expect(
+			await refresh({ code: 1, stderr: "Error: project 'store-front' not found" }, false),
+		).toEqual([]));
 });

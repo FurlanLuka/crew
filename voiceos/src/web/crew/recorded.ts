@@ -2,6 +2,9 @@
 // prose.
 import type { StreamItem } from '../../shared/protocol.js';
 
+// The stream cuts a long command short, and ends it so.
+const CUT = '…';
+
 interface ShellCommand {
 	words: string[];
 	// What joins it to the next one; '' at the line's end.
@@ -107,14 +110,20 @@ const readCrewCall = (words: string[]): CrewCall | null => {
 };
 
 // The crew commands in a shell line, in order, each with the machine it runs on.
-export const readCrewCalls = (line: string): CrewCall[] =>
-	splitCommands(line).flatMap(({ words }) => readCrewCall(words) ?? []);
+export const readCrewCalls = (line: string): CrewCall[] => {
+	const commands = splitCommands(line);
+	const last = commands.at(-1);
+
+	// Cut short, the word it was cut in is not one.
+	if (last && line.endsWith(CUT)) {
+		last.words = last.words.slice(0, -1);
+	}
+
+	return commands.flatMap(({ words }) => readCrewCall(words) ?? []);
+};
 
 // Said what it would do, did nothing.
 export const PREVIEW_FLAGS = ['--dry-run', '--plan'];
-
-// The stream cuts a long command short, and ends it so.
-const CUT = '…';
 
 // The commands a line's success speaks for: a shell answers with its last one, so only those joined to
 // the end by && are known to have worked.
@@ -278,6 +287,15 @@ export interface RecordedLine {
 	text: string;
 }
 
+// Whether the command at this place in the stream worked; null: no answer yet.
+export const readOutcome = (stream: StreamItem[], index: number): boolean | null => {
+	const result = stream
+		.slice(index + 1)
+		.find((later) => later.kind === 'tool_result' || later.kind === 'tool');
+
+	return result?.kind === 'tool_result' ? result.ok : null;
+};
+
 // "✓ recorded" lines from the Crew session's own successful crew calls: from the command, never
 // from what Claude says it did.
 export const listRecordedLines = (stream: StreamItem[]): RecordedLine[] => {
@@ -288,11 +306,7 @@ export const listRecordedLines = (stream: StreamItem[]): RecordedLine[] => {
 			return;
 		}
 
-		const result = stream
-			.slice(index + 1)
-			.find((later) => later.kind === 'tool_result' || later.kind === 'tool');
-
-		if (result?.kind !== 'tool_result' || !result.ok) {
+		if (!readOutcome(stream, index)) {
 			return;
 		}
 

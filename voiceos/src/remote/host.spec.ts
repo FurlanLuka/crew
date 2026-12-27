@@ -22,8 +22,10 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3
 // A host with a stand-in manager: records what it was asked, and reports through `emit`.
 const createHost = ({
 	listWorktrees = async () => [worktree('store/main')],
+	onListed = () => undefined,
 }: {
 	listWorktrees?: () => Promise<WorktreeInfo[]>;
+	onListed?: (worktrees: WorktreeInfo[]) => void;
 } = {}) => {
 	const clock = { now: 1_000 };
 	const handled: HandsEffect[] = [];
@@ -44,6 +46,7 @@ const createHost = ({
 			return manager;
 		},
 		listWorktrees,
+		onListed,
 		// Echoes what it was asked: the argv, and what came on stdin after a '<'.
 		runCrew: async (args, options) => ({
 			code: 0,
@@ -485,5 +488,27 @@ describe('describeVersionRefusal', () => {
 		expect(describeVersionRefusal('5.7.1', 'dev-abc1234')).toBe(
 			'This machine runs crew 5.7.1 and the main dev-abc1234: run crew server dev push from the checkout you want on every machine, or crew update on each to go back to the release.',
 		);
+	});
+});
+
+describe('what crew has here', () => {
+	it('each listing it answered is passed on, a failed one never', async () => {
+		const heard: string[][] = [];
+		let isDown = false;
+		const { host } = createHost({
+			listWorktrees: async () => {
+				if (isDown) {
+					throw new Error('crew timed out');
+				}
+
+				return [worktree('store/main')];
+			},
+			onListed: (listed) => heard.push(listed.map((each) => each.ref)),
+		});
+
+		await host.refreshWorktrees();
+		isDown = true;
+		await host.refreshWorktrees();
+		expect(heard).toEqual([['store/main']]);
 	});
 });

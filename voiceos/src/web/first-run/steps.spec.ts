@@ -7,6 +7,7 @@ import {
 	describeGoOn,
 	describeStep,
 	findFirstProject,
+	listNextWords,
 	type SetupFacts,
 	setupStepOf,
 } from './steps.js';
@@ -157,6 +158,12 @@ describe('describeStep', () => {
 describe('describeBehind', () => {
 	it.each<[string, 'repo' | 'server' | 'talk', Partial<SetupFacts>, string[]]>([
 		['the repo is next', 'repo', {}, ['Claude Code is ready']],
+		[
+			'gone on without Claude Code',
+			'repo',
+			{ isClaudeMissing: true },
+			['Claude Code is not ready yet'],
+		],
 		['its server is next', 'server', {}, ['Claude Code is ready', 'Added store-front']],
 		[
 			'ready, its server runs',
@@ -185,9 +192,20 @@ it('time to talk → its project is ready, to open when they are', () =>
 	expect(describeStep('talk', INSTALLED)).toBe('store-front is ready. Open it when you are'));
 
 describe('describeGoOn', () => {
-	it('no server → without one; one that is there → simply on', () => {
+	it('no server → without one; one that is there → open all the same', () => {
 		expect(describeGoOn({ ...INSTALLED, serverCount: 0 })).toBe('Continue without one');
-		expect(describeGoOn(INSTALLED)).toBe('Go on');
+		expect(describeGoOn(INSTALLED)).toBe('Open store-front anyway');
+	});
+});
+
+describe('listNextWords', () => {
+	it('ready → opening it, by its name or without; at the dev server → going on too', () => {
+		const ready = listNextWords('talk', 'store-front/main');
+
+		expect(ready).toContain('open store-front');
+		expect(ready).toContain('open it');
+		expect(ready).not.toContain('go on');
+		expect(listNextWords('server', 'store-front/main')).toContain('continue without one');
 	});
 });
 

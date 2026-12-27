@@ -11,7 +11,7 @@ import { configureLog, createLogger } from '../log.js';
 import { findClaude } from '../sessions/claude-bin.js';
 import { loadTranscript, restoreHistory } from '../sessions/history.js';
 import { startSecretSweep, writeSecretSafely } from '../sessions/secrets.js';
-import { createRemovedSweep } from '../sessions/removed.js';
+import { followRemovals } from '../sessions/removed.js';
 import { SessionManager } from '../sessions/manager.js';
 import { readMediaBytes } from '../sessions/media.js';
 import {
@@ -110,11 +110,7 @@ const serve = async (): Promise<void> => {
 		...(await crew.listWorktrees()),
 	];
 	let manager: SessionManager | null = null;
-	const sweepRemoved = createRemovedSweep({
-		listHeld: () => manager?.listHeld() ?? [],
-		isRemoved: (ref) => crew.isRemoved(ref),
-		end: (ref) => manager?.endRemoved(ref),
-	});
+	const endRemoved = followRemovals({ crew, readManager: () => manager });
 	const host = new RemoteHost({
 		version: VERSION,
 		host: hostname(),
@@ -137,10 +133,7 @@ const serve = async (): Promise<void> => {
 
 			return manager;
 		},
-		onListed: (listed) => {
-			manager?.stopMisplaced();
-			void sweepRemoved(listed);
-		},
+		onListed: (listed) => void endRemoved(listed),
 		listWorktrees,
 		runCrew: spawnRunner,
 		readMedia: (name) => readMediaBytes(name, remote.mediaDir),

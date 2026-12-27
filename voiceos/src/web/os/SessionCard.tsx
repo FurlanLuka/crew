@@ -160,7 +160,7 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 						{setup && (
 							<SideButton tool={TOOL.setupChecks} actionId={CHECKS_ACTION}>
 								<span
-									className={`dot ${setup.isBusy ? 'running' : setup.isOpen ? 'needs' : 'good'}`}
+									className={`dot ${setup.isBusy ? 'running' : setup.isUnsettled ? 'needs' : 'good'}`}
 								/>
 								Checks
 							</SideButton>
@@ -274,13 +274,16 @@ export const SessionCard = ({
 	const overview = useOverview();
 	const entry = useResource({ kind: 'session', ref: fields.ref });
 	const dispatch = usePaneDispatch();
-	const { isOn: isSettingUp } = useSetupInfo();
+	const setup = useSetupInfo();
 	const fresh = useMemo(
 		() =>
 			entry?.data && overview.isLoaded && !overview.error
-				? { ...toSessionPaneData(entry.data, overview), isAlone: isSettingUp }
+				? {
+						...toSessionPaneData(entry.data, overview),
+						...(entry.data.kind === 'setup' ? { isAlone: setup.isOn, setupNext: setup.next } : {}),
+					}
 				: null,
-		[entry?.data, overview, isSettingUp],
+		[entry?.data, overview, setup],
 	);
 	const data = fresh ?? loaded;
 

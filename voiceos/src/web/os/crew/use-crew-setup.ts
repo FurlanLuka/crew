@@ -5,8 +5,8 @@ import type { ApiSession } from '../../../api/schema.js';
 import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { useCrew } from '../../crew/api.js';
-import { isJobOpen } from '../../crew/setup-checks.js';
-import { findSetupJob, type SetupJob } from '../../crew/setup-job.js';
+import { isJobUnsettled } from '../../crew/setup-checks.js';
+import { carryOver, findSetupJob, type SetupJob } from '../../crew/setup-job.js';
 import type { CrewWorktree } from '../../crew/types.js';
 import { toStreamItem } from '../adapt.js';
 import { isWorking } from '../look.js';
@@ -14,22 +14,38 @@ import { useOsActions, usePane } from '../os-context.js';
 import { useIsDictatingHere } from '../use-dictating.js';
 
 const POLL_MS = 4_000;
+// Nothing of it is being worked on: only a failure left behind is looked for.
+const REST_POLL_MS = 15_000;
 
 // Opens the checks beside the Crew session.
 export const CHECKS_ACTION = 'setup_checks';
 
-// The jobs whose checks opened already: once each, so a card closed stays closed while it goes on.
-const shown = new Set<string>();
+// Its checks opened already for what Crew does now: once, so a card closed stays closed while it goes on.
+let hasShown = false;
+// The job as last read, for one whose first lines have left the page.
+let lastJob: SetupJob | null = null;
 
 export const useSetupJob = (session: ApiSession | null): SetupJob | null => {
 	const items = session?.kind === 'setup' ? session.stream.items : null;
 
-	return useMemo(() => (items ? findSetupJob(items.map(toStreamItem)) : null), [items]);
+	return useMemo(() => {
+		if (!items) {
+			return null;
+		}
+
+		lastJob = carryOver(lastJob, findSetupJob(items.map(toStreamItem)), items);
+
+		return lastJob;
+	}, [items]);
 };
 
+// What Crew does now is this.
+export const isJobBusy = (job: SetupJob | null, session: ApiSession | null): boolean =>
+	job?.isCurrent === true && session !== null && isWorking(session);
+
 export interface CrewSetup {
-	// It is being worked on, or something in it went wrong.
-	isOpen: boolean;
+	// It is being worked on, or something in it runs or went wrong.
+	isUnsettled: boolean;
 	isBusy: boolean;
 }
 
@@ -39,21 +55,27 @@ export const useCrewSetup = (session: ApiSession): CrewSetup | null => {
 	const { run, side } = usePane();
 	const isDictating = useIsDictatingHere();
 	const job = useSetupJob(session);
-	const isBusy = job?.isCurrent === true && isWorking(session);
+	const isBusy = isJobBusy(job, session);
 	const worktrees = useCrew<CrewWorktree[]>(
 		job?.machine ?? LOCAL_MACHINE,
 		job ? { type: 'ls_worktrees' } : null,
-		{ pollMs: POLL_MS },
+		{ pollMs: isBusy ? POLL_MS : REST_POLL_MS },
 	);
-	const isOpen = job !== null && (isBusy || isJobOpen(worktrees.data ?? [], job));
-	const jobId = isBusy ? (job?.id ?? null) : null;
+	const isUnsettled = job !== null && (isBusy || isJobUnsettled(worktrees.data ?? [], job));
+	const isOver = session.kind === 'setup' && !job?.isCurrent;
 
 	useEffect(() => {
-		if (jobId && !shown.has(jobId) && side === null && !isSmall && !isDictating) {
-			shown.add(jobId);
+		if (isOver) {
+			hasShown = false;
+		}
+	}, [isOver]);
+
+	useEffect(() => {
+		if (isBusy && !hasShown && side === null && !isSmall && !isDictating) {
+			hasShown = true;
 			run(CHECKS_ACTION);
 		}
-	}, [jobId, side, isSmall, isDictating]);
+	}, [isBusy, side, isSmall, isDictating]);
 
-	return job && (isOpen || side === TOOL.setupChecks) ? { isOpen, isBusy } : null;
+	return job && (isUnsettled || side === TOOL.setupChecks) ? { isUnsettled, isBusy } : null;
 };

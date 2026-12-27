@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import type { ApiDevServer } from '../../api/schema.js';
 import {
-	isJobOpen,
+	isJobUnsettled,
 	listRepoChecks,
 	listWorkstreamChecks,
 	type SetupCheck,
 } from './setup-checks.js';
-import type { CrewCheckStatus, CrewProject, CrewWorkstream } from './types.js';
+import type { CrewCheckStatus, CrewProject, CrewSetupStatus, CrewWorkstream } from './types.js';
 
 const REPO = {
 	name: 'store-front',
@@ -85,7 +85,14 @@ describe('listWorkstreamChecks', () => {
 	});
 	const checksOf = (given: Partial<Parameters<typeof listWorkstreamChecks>[0]>) =>
 		linesOf(
-			listWorkstreamChecks({ row: ROW, status: null, servers: [], hasServers: true, ...given }),
+			listWorkstreamChecks({
+				row: ROW,
+				status: null,
+				servers: [],
+				hasServers: true,
+				isCrewWorking: true,
+				...given,
+			}),
 		);
 
 	it.each([
@@ -98,6 +105,17 @@ describe('listWorkstreamChecks', () => {
 			'ok: store-front',
 		],
 	])('%s → its install line', (_, row, line) => expect(checksOf({ row }).install).toBe(line));
+
+	it('its runner died, which crew only says of its installs → failed, never installed', () => {
+		const status = {
+			projects: [{ project: 'store-front', state: 'interrupted', steps: [], issues: [] }],
+		} as unknown as CrewSetupStatus;
+
+		expect(checksOf({ status }).install).toBe('failed: store-front was cut short');
+	});
+
+	it('not in crew, and Crew is done → no promise that it comes', () =>
+		expect(checksOf({ row: null, isCrewWorking: false }).install).toBe('waiting: Not in crew'));
 
 	it('its install failed → failed, with why', () => {
 		const row = { ...ROW, health: { at: '', issues: [issue('install')] } };
@@ -116,7 +134,7 @@ describe('listWorkstreamChecks', () => {
 		expect(Object.keys(checksOf({ hasServers: false }))).toEqual(['install']));
 });
 
-describe('isJobOpen', () => {
+describe('isJobUnsettled', () => {
 	const JOB = { ref: 'store-front/main', repos: ['store-front'] };
 	const smoke = [{ stage: 'smoke' }];
 
@@ -135,5 +153,5 @@ describe('isJobOpen', () => {
 			false,
 		],
 		['another workstream installs', { ref: 'signals/main', installing: true }, false],
-	])('%s', (_, row, isOpen) => expect(isJobOpen([row], JOB)).toBe(isOpen));
+	])('%s', (_, row, isOpen) => expect(isJobUnsettled([row], JOB)).toBe(isOpen));
 });

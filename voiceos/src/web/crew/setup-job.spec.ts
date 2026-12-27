@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { StreamItem } from '../../shared/protocol.js';
-import { findSetupJob } from './setup-job.js';
+import { carryOver, findSetupJob } from './setup-job.js';
 
 let next = 0;
 const ran = (command: string): StreamItem => ({
@@ -9,6 +9,13 @@ const ran = (command: string): StreamItem => ({
 	kind: 'tool',
 	name: 'Bash',
 	summary: `run ${command}`,
+});
+const answered = (ok = true): StreamItem => ({
+	id: `r${next++}`,
+	at: 0,
+	kind: 'tool_result',
+	ok,
+	summary: '',
 });
 const said = (text: string): StreamItem => ({ id: `u${next++}`, at: 0, kind: 'user', text });
 
@@ -32,6 +39,13 @@ describe('findSetupJob', () => {
 		['crew add workstream store-front/main store-front --wait', { ref: 'store-front/main' }],
 		['crew add repo store-front/main store-api', { ref: 'store-front/main' }],
 		['crew setup store-front/main', { ref: 'store-front/main' }],
+		['crew setup store-front', { ref: 'store-front' }],
+		['crew add project https://github.com/acme/store-front.git', { repos: ['store-front'] }],
+		['crew add repo git@github.com:acme/store-front.git', { repos: ['store-front'] }],
+		[
+			'crew add repo store-front --path=/c && crew check repo store-fr…',
+			{ repos: ['store-front'] },
+		],
 		[
 			'crew server machines run vm1 -- add repo signals git@github.com:acme/signals.git',
 			{ machine: 'vm1', repos: ['signals'] },
@@ -87,6 +101,7 @@ describe('findSetupJob', () => {
 			ran('crew add workstream store-front/main store-front'),
 			said('remove it'),
 			ran(command),
+			answered(),
 		];
 
 		expect(jobOf(stream)).toBeNull();
@@ -97,6 +112,7 @@ describe('findSetupJob', () => {
 			ran('crew add repo store-front --path=/c'),
 			ran('crew rm repo store-front --dry-run'),
 			ran('crew rm repo signals'),
+			answered(),
 		];
 
 		expect(jobOf(stream)).toEqual({ ...onMac, repos: ['store-front'] });
@@ -107,10 +123,86 @@ describe('findSetupJob', () => {
 		const stream = [
 			ran('crew add repo store-front --path=/c'),
 			ran('crew rm repo store-front'),
+			answered(),
 			said('add it again'),
 			again,
 		];
 
 		expect(findSetupJob(stream)?.id).toBe(again.id);
 	});
+
+	const both = [
+		ran('crew add repo store-front --path=/c'),
+		ran('crew add repo store-api --path=/d'),
+		ran('crew add workstream store-front/main store-front store-api'),
+	];
+	const whole = {
+		...onMac,
+		repos: ['store-front', 'store-api'],
+		ref: 'store-front/main',
+	};
+
+	it.each([
+		['a value', 'crew rm binding store-front API_URL', whole],
+		['a workstream value', 'crew rm override store-front/main API_URL', whole],
+		[
+			'one of its repos',
+			'crew rm repo store-front/main store-api',
+			{ ...whole, repos: ['store-front'] },
+		],
+		['on another machine', 'crew server machines run vm1 -- rm workstream store-front/main', whole],
+	])('%s removed → the job stays', (_, command, job) =>
+		expect(jobOf([...both, ran(command), answered()])).toEqual(job),
+	);
+
+	it.each([
+		['refused', [answered(false)]],
+		['not answered yet', []],
+	])('its removal %s → it stays', (_, answers) =>
+		expect(jobOf([...both, ran('crew rm workstream store-front/main'), ...answers])).toEqual(whole),
+	);
+
+	it('renamed → followed under its new name', () => {
+		const renamed = ran('crew rename workstream store-front/main billing');
+
+		expect(jobOf([...both, renamed, answered()])?.ref).toBe('store-front/billing');
+	});
+
+	it('an allowed call sent again, another session’s question → still what Crew does now', () => {
+		const stream: StreamItem[] = [
+			...both,
+			{ id: 'a', at: 0, kind: 'user', text: 'Allowed', isApproval: true },
+			{ id: 'b', at: 0, kind: 'user', text: 'which port?', from: 'signals/main' },
+		];
+
+		expect(jobOf(stream)?.isCurrent).toBe(true);
+	});
+
+	it('set up on another machine after one here → a job of its own', () => {
+		const there =
+			'crew server machines run vm1 -- add repo signals git@github.com:acme/signals.git';
+
+		expect(jobOf([...both, ran(there)])).toEqual({ ...onMac, machine: 'vm1', repos: ['signals'] });
+	});
+});
+
+describe('carryOver', () => {
+	const last = { ...onMac, id: 'first', repos: ['store-front'], ref: null };
+	const later = { ...onMac, id: 'later', repos: ['store-api'], ref: 'store-front/main' };
+
+	it('its first lines left the page → the same job, with all of its repos', () =>
+		expect(carryOver(last, later, [{ id: 'later' }])).toEqual({
+			...later,
+			id: 'first',
+			repos: ['store-front', 'store-api'],
+		}));
+
+	it.each([
+		['its first line still there', last, [{ id: 'first' }, { id: 'later' }]],
+		['the last one was over', { ...last, isCurrent: false }, [{ id: 'later' }]],
+		['on another machine', { ...last, machine: 'vm1' }, [{ id: 'later' }]],
+		['none before', null, [{ id: 'later' }]],
+	])('%s → the new one as read', (_, before, stream) =>
+		expect(carryOver(before, later, stream)).toBe(later),
+	);
 });

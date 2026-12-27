@@ -30,8 +30,8 @@ crew
 That's it. `crew` starts its server and opens a page in your browser (over SSH it prints the link
 instead). The first time, it takes you through your first project: it checks that Claude Code is ready,
 offers to take your voice keys, which you can skip, and has Crew, the session that sets everything up,
-add a repo: it makes its own checkout, installs it and starts its dev servers while you watch. Then you
-are in that project's session, talking to Claude about it.
+add a repo: it makes its own checkout, installs it and starts its dev servers while you watch. Press
+**Open**, and you are in that project's session, talking to Claude about it.
 
 ![Crew after adding store-front and store-api: each crew command it ran, a green "recorded" line under the ones that recorded something, and its answer that the store is running](docs/images/crew/crew.png)
 

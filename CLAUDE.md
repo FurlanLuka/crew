@@ -597,17 +597,20 @@ until it restarts.
   listed workstream ends it only while `new`, since underway the first one is its own doing. A row over the
   real page (`SetupRow`) has four steps, read from what crew holds and never from what was said (`steps.ts`,
   pure): Get ready (Claude Code by `GET /api/v1/claude`, the voice keys, optional; drawn without a workspace) →
-  `POST /api/v1/first-run`, which starts Crew → the first repo, told to Crew → its dev
-  server, passed by the row's own button when it has none → the project's session, opened by the row's **Open**
-  and never by itself, then `POST /api/v1/onboarded`. Nothing is ever put in Crew's box. Meanwhile words said to Crew never mean a root action (`isAlone` on its pane result, `spokenRoots`), Crew stays the big card and the top bar is the wordmark alone
-  (`use-setup.ts`). Skip setup lands on Home, whose "Set up your first project" starts it again while there is
-  no workstream. Passed without Claude Code, Crew's empty card says what to install (`CrewHello`).
+  `POST /api/v1/first-run`, which starts Crew → the first repo, told to Crew → its dev server, passed by the
+  row's own button when it has none → the project's session, opened by the row's **Open** and never by itself,
+  then `POST /api/v1/onboarded`. Nothing is put in Crew's box unasked. Meanwhile words said to Crew never mean a
+  root action (`isAlone` on its pane result, `spokenRoots`), the row's button is an action of Crew's card with
+  exact words (`setup-next.ts`), Crew stays the big card and the top bar is the wordmark alone (`use-setup.ts`).
+  Skip setup lands on Home, whose "Set up your first project" starts it again while there is no workstream.
+  Passed without Claude Code, Crew's empty card says what to install (`CrewHello`).
   `/ws` only answers an earlier release's page, so that it reloads itself (`gateway/server.ts`).
   **A removed workstream** ends its session: each machine, after a listing, asks its own crew about every
   session it holds that is not listed (`sessions/removed.ts`, `isRemoved` in `crew/adapter.ts`), and only crew's own
   "not found" ends one, since a listing can be partial. Its record goes too, so a workstream made again under that
   ref starts a new conversation; a folder deleted and made again under a running Claude stops it, its conversation kept.
-  The page closes its card (`use-close-removed.ts`).
+  The page asks the same of a session missing from its list before it closes the card (`use-close-removed.ts`);
+  `shared/crew-lines.ts` is the one reading of crew's line, whose wording Go pins.
   **Active sessions and names** are Chat's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process and is browsed and activated on the page. `shared/active.ts` is the one
   reading of `state.active` outside the reducer and its persistence: `isActive` (never a setup

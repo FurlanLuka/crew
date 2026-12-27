@@ -1,6 +1,5 @@
 // The first project's setup on the real page: Crew does it in its own card, and this reads from crew how
-// far it is, keeps Crew in play meanwhile, and ends it
-// in the project's session once that is opened.
+// far it is, keeps Crew in play meanwhile, and ends it in the project's session once that is opened.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewPane } from '../../shared/os-protocol.js';
 import { LOCAL_MACHINE, SETUP_REF } from '../../shared/machine-ref.js';
@@ -22,11 +21,13 @@ import {
 	describeGoOn,
 	describeStep,
 	findFirstProject,
+	listNextWords,
 	type SetupFacts,
 	type SetupStep,
 	setupStepOf,
 	STEP_INDEX,
 } from './steps.js';
+import { holdSetupNext } from './setup-next.js';
 import { useClaudeStatus } from './use-claude-status.js';
 import type { FirstRun } from './use-first-run.js';
 
@@ -144,12 +145,16 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 	});
 	const step: SetupStep = target ? 'talk' : setupStepOf(facts);
 	const { leave } = firstRun;
+	const { workstreams, isLoaded } = useOverview();
+	// Removed or renamed before it was opened: the setup goes back to what crew has.
+	const isTargetGone =
+		target !== null && isLoaded && !workstreams.some((each) => each.ref === target.ref);
 	const shownRef = shownRefOf(main);
 
 	useOpenTarget({ target: isOn ? target : null, isOpening, main });
 
 	useEffect(() => {
-		if (!isOn) {
+		if (!isOn || isTargetGone) {
 			setTarget(null);
 			setIsServerSkipped(false);
 			setIsOpening(false);
@@ -157,7 +162,7 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 			setReady(null);
 			setTarget({ ref: first.ref, label: first.label });
 		}
-	}, [isOn, step, target, first]);
+	}, [isOn, isTargetGone, step, target, first]);
 
 	// Crew is what the setup runs in: another card in play gives way to it, a dictation in it excepted.
 	const isAway = isOn && !target && main !== undefined && shownRef !== SETUP_REF && !isDictating;
@@ -193,30 +198,33 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 		}
 	}, [ready, isOn, main, shownRef]);
 
-	const readyRef = isOn ? null : (ready?.ref ?? null);
-	const info = useMemo((): SetupInfo => ({ isOn, readyRef }), [isOn, readyRef]);
-
-	const nextOf = (): SetupRowProps['next'] => {
-		switch (step) {
-			case 'repo':
-				return undefined;
-			case 'server':
-				return {
-					label: describeGoOn(facts),
+	const label = target?.label ?? facts.label ?? '';
+	const nextLabel = step === 'server' ? describeGoOn(facts) : `Open ${label}`;
+	const next: SetupRowProps['next'] =
+		isOn && step !== 'repo'
+			? {
+					label: isOpening ? 'Opening…' : nextLabel,
+					isPrimary: step === 'talk',
+					isDisabled: isOpening,
 					press: () => {
-						setIsServerSkipped(true);
+						setIsServerSkipped(step === 'server' || isServerSkipped);
 						setIsOpening(true);
 					},
-				};
-			case 'talk':
-				return {
-					label: isOpening ? 'Opening…' : `Open ${target?.label ?? facts.label}`,
-					isPrimary: true,
-					isDisabled: isOpening,
-					press: () => setIsOpening(true),
-				};
-		}
-	};
+				}
+			: undefined;
+
+	useEffect(() => (next && !next.isDisabled ? holdSetupNext(next.press) : undefined));
+
+	const readyRef = isOn ? null : (ready?.ref ?? null);
+	const saidLabel = next && !next.isDisabled ? next.label : null;
+	const info = useMemo(
+		(): SetupInfo => ({
+			isOn,
+			readyRef,
+			next: saidLabel === null ? null : { label: saidLabel, words: listNextWords(step, label) },
+		}),
+		[isOn, readyRef, saidLabel, step, label],
+	);
 
 	if (!isOn) {
 		return {
@@ -233,9 +241,12 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 		info,
 		row: {
 			at: STEP_INDEX[step],
-			now: describeStep(step, facts),
-			behind: describeBehind(step, facts),
-			next: nextOf(),
+			now:
+				isOpening && isDictating
+					? 'Opens once you send or cancel what you are dictating'
+					: describeStep(step, { ...facts, label }),
+			behind: describeBehind(step, { ...facts, label }),
+			next,
 			end: {
 				label: 'Skip setup',
 				press: () => {

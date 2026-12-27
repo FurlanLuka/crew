@@ -125,7 +125,7 @@ offers the voice keys, has [Crew](#crew) add your first repo with its checks bes
 folder, with the crew CLI, that sets crew up when you ask. It reads a repo, works out its install and
 dev servers, asks only what it can't know and records it with crew commands, each with a **✓
 recorded** line under it. There is one, for every machine. It can't be closed or deactivated, and
-**Ask Crew** on [Home](#home) opens it. While it installs a workstream, that workstream shows beside
+**Ask Crew** on [Home](#home) opens it. While it sets something up, its **Checks** show beside
 the chat. [Crew and settings](setup.md) covers it, and the pages for workstreams, repos and machines.
 
 It runs in auto mode like every session, and shows you a permission card before anything destructive. crew moves a

@@ -1428,4 +1428,26 @@ describe('a pane that stands alone', () => {
 		await run(session, admins);
 		expect(session.spokenRoots()).toEqual([admins, overview]);
 	});
+
+	it('it reports that it no longer does → every root is back, on the same card', async () => {
+		const { session } = await setup({
+			...baseTools(),
+			overview: () => view({ title: 'Overview', isAlone: true }),
+		});
+
+		await run(session, overview);
+		const [pane] = centreOf(session.state);
+
+		if (!pane) {
+			throw new Error('no pane');
+		}
+
+		await session.perform({
+			type: 'report',
+			panes: [
+				{ paneId: pane.id, resultId: pane.resultId, result: paneResult({ title: 'Overview' }) },
+			],
+		});
+		expect(session.spokenRoots()).toEqual([admins, overview]);
+	});
 });

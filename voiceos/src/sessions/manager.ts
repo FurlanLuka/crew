@@ -97,11 +97,16 @@ export const describeMissingFolder = ({
 
 const REPLACED_FOLDER = 'Its folder was removed and made again. What you say next starts it there.';
 
-// Which folder a path names now; null when there is none.
+// Which folder a path names now; null when there is none, or it cannot be read. Never by its times: where
+// a disk keeps no birth time, that one moves with every file made in it.
 const readFolderId = (path: string): string | null => {
-	const stats = statSync(path, { throwIfNoEntry: false });
+	try {
+		const stats = statSync(path, { throwIfNoEntry: false });
 
-	return stats ? `${stats.dev}:${stats.ino}:${stats.birthtimeMs}` : null;
+		return stats ? `${stats.dev}:${stats.ino}` : null;
+	} catch {
+		return null;
+	}
 };
 
 export class SessionManager {

@@ -244,18 +244,31 @@ describe('the Crew session', () => {
 		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
 
 		await bigCard(page).locator('h2', { hasText: 'store-front' }).waitFor();
+
+		const unlist = () => {
+			const { order, sessions } = h.server.store.state;
+
+			h.server.store.dispatch({
+				type: 'worktrees',
+				worktrees: order.flatMap((ref) => {
+					const session = sessions[ref];
+
+					return session && ref !== FRONT ? [session] : [];
+				}),
+			});
+		};
+
+		// Missing from a list proves nothing: crew still has it.
 		h.server.store.dispatch({ type: 'worker_exited', ref: FRONT, error: null });
-		const { order, sessions } = h.server.store.state;
+		unlist();
+		await waitUntil(() => commandsOf('show').length > 0);
+		await Bun.sleep(300);
+		expect(await bigCard(page).locator('h2', { hasText: 'store-front' }).count()).toBe(1);
 
-		h.server.store.dispatch({
-			type: 'worktrees',
-			worktrees: order.flatMap((ref) => {
-				const session = sessions[ref];
-
-				return session && ref !== FRONT ? [session] : [];
-			}),
-		});
-		await page.getByText(/was removed, so its session closed/).waitFor();
+		await h.server.crew.runCrew('local', { type: 'rm_workstream', ref: FRONT, confirm: true });
+		await page
+			.getByText(/is no longer in crew, so its session closed/)
+			.waitFor({ timeout: 10_000 });
 		await page.waitForFunction(
 			() => !document.querySelector('.os-pane.is-main h2')?.textContent?.includes('store-front'),
 		);

@@ -21,7 +21,7 @@ import {
 	type Tone,
 	toneOfTask,
 } from '../look.js';
-import type { Overview } from '../os-context.js';
+import type { Overview, SetupNext } from '../os-context.js';
 import { DICTATION_WORD, SEND_ACTION, takesSpeech } from '../composer.js';
 import { CHECKS_ACTION } from '../crew/use-crew-setup.js';
 import { SessionCard } from '../SessionCard.js';
@@ -36,6 +36,7 @@ import {
 	sendWords,
 	startTaskOf,
 	taskVerb,
+	setupNext,
 } from './mutations.js';
 import { deactivateSession, renameSession } from './manage-mutations.js';
 import { sessionDetails } from './manage-tools.js';
@@ -68,6 +69,8 @@ export interface SessionPaneData {
 	crash: string | null;
 	// The first project is set up in it: what is said there goes to it, never to another card.
 	isAlone?: boolean;
+	// That setup's button, for the words that press it.
+	setupNext?: SetupNext | null;
 }
 
 export const sessionFields = z.object({ ref: z.string().min(1) });
@@ -266,9 +269,15 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				{
 					placement: 'beside',
 					suggest: false,
-					hint: CARD_HINT('what is being set up and its checks', ['show the checks']),
+					hint: ONLY_ASKED('show the checks'),
 				},
 			),
+		// Only its exact words: any others are for Crew.
+		data.setupNext &&
+			action('setup_next', data.setupNext.label, setupNext.with({ label: data.setupNext.label }), {
+				suggest: false,
+				exact: { words: data.setupNext.words, isOnly: true },
+			}),
 		needsAction(),
 		canManage(session) &&
 			action('details', "Show this session's details", sessionDetails.with({ ref }), {

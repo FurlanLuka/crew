@@ -76,19 +76,22 @@ export class SessionCore {
 
 	slotOf = (tool: string): string => this.tools.tools.find((t) => t.name === tool)?.slot ?? tool;
 
-	/** The manifest's roots, with the latest announcement's "open it" first while it is fresh. */
-	roots(): ActionSpec[] {
+	/** The latest announcement's "open it" first, while it is fresh. */
+	private withAnnounced(roots: ActionSpec[]): ActionSpec[] {
 		const announced = this.announced.action;
 
-		return announced ? [announced, ...this.tools.roots] : this.tools.roots;
+		return announced ? [announced, ...roots] : roots;
+	}
+
+	roots(): ActionSpec[] {
+		return this.withAnnounced(this.tools.roots);
 	}
 
 	/** What words may ask for from anywhere: nothing of the manifest's while the big card stands alone. */
 	spokenRoots(): ActionSpec[] {
 		const [main] = centreOf(this.workspace);
-		const announced = this.announced.action;
 
-		return main?.result.isAlone ? (announced ? [announced] : []) : this.roots();
+		return this.withAnnounced(main?.result.isAlone ? [] : this.tools.roots);
 	}
 
 	/** Voice is on and takes nothing said but "listen" */
