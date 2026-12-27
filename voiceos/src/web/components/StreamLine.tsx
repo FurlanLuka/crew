@@ -6,7 +6,7 @@ import { ImageButton } from './ImageView.js';
 import { Markdown } from './Markdown.js';
 import { DocCard } from './DocCard.js';
 import { buildMediaUrl } from '../media.js';
-import { clip } from '../prompts.js';
+import { clipLine } from '../prompts.js';
 import { AttachedFiles } from './AttachmentChips.js';
 import { PeerCard, SessionBadge } from './PeerCard.js';
 import { WorkingClock, WorkingDots } from './WorkingLine.js';
@@ -108,7 +108,7 @@ export const StreamLine = ({ item, onOpen, peerRun, runningSince }: StreamLinePr
 			const body = (
 				<>
 					{isRunning ? <WorkingDots /> : <span className="c-amber">▸</span>}{' '}
-					{clip(item.summary, MAX_TOOL_CHARS)}
+					{clipLine(item.summary, MAX_TOOL_CHARS)}
 					{isRunning && (
 						<>
 							{' '}

@@ -11,6 +11,7 @@ import type {
 import { isAskInput, reduceAsk, restoreModeEffects, settleAsksForSession } from './asks.js';
 import { isAsideInput, reduceAside } from './aside.js';
 import { isCommandInput, reduceCommand } from './commands.js';
+import { reduceGone } from './gone.js';
 import { isPeerAsk } from '../shared/protocol.js';
 import {
 	reduceAnswerPeer,
@@ -575,6 +576,13 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 					: stopped,
 			);
 		}
+
+		case 'workstream_gone':
+			return reduceGone({
+				state,
+				input,
+				activate: (moved, ref) => reduceActive(moved, { type: 'activate', ref }, stamped.at),
+			});
 
 		case 'limits':
 			return withoutEffects({ ...state, limits: input.limits });

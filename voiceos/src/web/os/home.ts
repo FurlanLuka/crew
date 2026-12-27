@@ -38,6 +38,8 @@ export interface HomeData {
 	workstreamCount: number;
 	// Where they are: This Mac, then the others that hold one.
 	machines: string[];
+	// The ones crew has no word from now: what they hold is unknown.
+	unheard: string[];
 }
 
 const MAX_FINISHED = 5;
@@ -118,16 +120,30 @@ export const toHomeData = (overview: Overview): HomeData => {
 		machines: [null, ...overview.machines.map((machine) => machine.id)]
 			.filter((id) => held.has(id))
 			.map((id) => machineTitle(overview.machines, id)),
+		unheard: overview.machines
+			.filter((machine) => isOffline(overview.machines, machine.id))
+			.map((machine) => machine.name),
 	};
 };
 
 export const describeNeeds = (count: number): string =>
 	count === 0 ? 'Nothing needs you' : `${countOf(count, 'thing needs', 'things need')} you`;
 
-export const describeWhere = ({ workstreamCount, machines }: HomeData): string =>
-	workstreamCount === 0
-		? 'No project yet'
+// Nothing set up anywhere, as far as every machine said.
+export const hasNoProject = ({ workstreamCount, unheard }: HomeData): boolean =>
+	workstreamCount === 0 && unheard.length === 0;
+
+export const describeWhere = (data: HomeData): string => {
+	const { workstreamCount, machines, unheard } = data;
+
+	if (hasNoProject(data)) {
+		return 'No project yet';
+	}
+
+	return workstreamCount === 0
+		? `No word from ${joinNames(unheard)} yet`
 		: `${countOf(workstreamCount, 'workstream')} on ${joinNames(machines)}`;
+};
 
 // Its app, once a server of it answers at an address that opens from this page.
 const pageServerOf = (example: HomeExample | null, page: PageAddress): ApiDevServer | null =>

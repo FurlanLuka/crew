@@ -51,7 +51,7 @@ until it restarts.
   each worktree in memory, so nothing else reads it. `AllMembers` is every repo any of its
   workstreams holds, once (the bases table, `ls workspaces`). `CreateWith(name, specs, opts)`
   = `Create` + `AddProjects` — only the pre-8.0 `add workspace` alias creates through it.
-- **Workstream** — `workspace.Worktree{Name, Projects, Dir, Title, Created, Overrides, Ports,
+- **Workstream** — `workspace.Worktree{Name, Was, Projects, Dir, Title, Created, Overrides, Ports,
   Health}`: its own repos (`Projects`, each `worktree` (default) or `direct` —
   `WorkspaceProject{Name, Mode}`, `ModeLabel`; `ownMembers(wt)` reads them, falling back to
   the legacy list for an un-migrated file), or a folder (`Dir`, no repos: its sessions and
@@ -73,7 +73,8 @@ until it restarts.
   crew's alive, the resume rule) → `moveCheckouts` (the migration's move generalized to
   any from/to ref: git worktree move, the crew branch renamed in place or in the repo,
   venv relocation, mise trust) → `moveSlugArtifacts` (setup and dev logs move, never
-  merge; routes/prompt/.code-workspace dropped for both slugs) → the record last.
+  merge; routes/prompt/.code-workspace dropped for both slugs) → the record last. `Worktree.Was` keeps the names it had: a ref naming one is refused with the
+  new name, until another workstream takes the old one (`dropReusedNames`).
 - **Ref** — how the user names a workstream: `<project>/<workstream>`, or bare `<project>` when it
   has one; a task is `<ref>#<n>`. The Go fields keep the old names (`Ref{Workspace, Worktree}`).
   `/` is user-facing; `--` appears only where crew does not render (hostnames, filenames,
@@ -606,9 +607,11 @@ until it restarts.
   Passed without Claude Code, Crew's empty card says what to install (`CrewHello`).
   `/ws` only answers an earlier release's page, so that it reloads itself (`gateway/server.ts`).
   **A removed workstream** ends its session: each machine, after a listing, asks its own crew about every
-  session it holds that is not listed (`sessions/removed.ts`, `isRemoved` in `crew/adapter.ts`), and only crew's own
-  "not found" ends one, since a listing can be partial. Its record goes too, so a workstream made again under that
-  ref starts a new conversation; a folder deleted and made again under a running Claude stops it, its conversation kept.
+  session it holds that is not listed (`sessions/removed.ts`, `readGone` in `crew/adapter.ts`), and only crew's own
+  "not found" ends one, since a listing can be partial. Its record and its permission mode go too, so a workstream made
+  again under that ref starts a new conversation in Auto. A renamed one is no removal: crew's line says its new name (`Worktree.Was`),
+  so its session ends here and its conversation, tasks', mode, name, group and place go on under that name
+  (`manager.endGone`, `workstream_gone`, `state/gone.ts`). A folder deleted and made again under a running Claude stops it, its conversation kept.
   The page asks the same of a session missing from its list before it closes the card (`use-close-removed.ts`);
   `shared/crew-lines.ts` is the one reading of crew's line, whose wording Go pins.
   **Active sessions and names** are Chat's own preferences, with no crew command. Only an

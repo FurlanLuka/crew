@@ -9,6 +9,21 @@ export interface ClaudeStep {
 	isReady: boolean;
 }
 
+// installed: it did not say whether anyone is signed in; unknown: not read yet.
+export type ClaudeState = 'unknown' | 'missing' | 'installed' | 'ready';
+
+export const claudeStateOf = (status: ApiClaudeStatus | null): ClaudeState => {
+	if (!status) {
+		return 'unknown';
+	}
+
+	if (!status.isInstalled || status.isSignedIn === false) {
+		return 'missing';
+	}
+
+	return status.isSignedIn ? 'ready' : 'installed';
+};
+
 // null: not read yet.
 export const describeClaudeStep = (status: ApiClaudeStatus | null): ClaudeStep => {
 	if (!status) {

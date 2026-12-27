@@ -67,6 +67,10 @@
 	background: var(--good-fill);
 	color: var(--good);
 }
+.setup-step[data-state="undone"] .setup-mark {
+	background: var(--amber-fill);
+	color: var(--amber);
+}
 .setup-step[data-state="now"] {
 	background: var(--elev-3);
 	color: var(--label-2);

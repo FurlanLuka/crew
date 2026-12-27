@@ -16,7 +16,6 @@ import {
 	type SessionManagerOptions,
 	connectStore,
 	describeMissingFolder,
-	isSameFolder,
 } from './manager.js';
 import { SETUP_ORIENTATION, createSetupWorktree } from './setup-session.js';
 import { loadRegistry, recordSession } from './registry.js';
@@ -607,10 +606,31 @@ describe('a workstream that is gone from crew', () => {
 		store.dispatch({ type: 'worktrees', worktrees: [] });
 		expect(store.state.sessions[REF]).toBeDefined();
 
-		manager.endRemoved(REF);
+		manager.endGone(REF, { movedTo: null });
 		expect(manager.listRunning()).toEqual([]);
 		expect(Object.keys(loadRegistry(registryFile)).toSorted()).toEqual(['setup', 'signals/main']);
 		expect(store.state.sessions[REF]?.status).toBe('stopped');
+
+		store.dispatch({ type: 'worktrees', worktrees: [] });
+		expect(store.state.sessions[REF]).toBeUndefined();
+	});
+
+	it('renamed → its Claude stops, and every conversation of it is kept under the new name', async () => {
+		const { store, manager, registryFile } = await createRunning();
+		const idOf = (ref: string) => loadRegistry(registryFile)[ref]?.sessionId;
+		const own = idOf(REF);
+
+		manager.endGone(REF, { movedTo: 'store-front/cart' });
+		expect(manager.listRunning()).toEqual([]);
+		expect(own).toBeString();
+		expect(idOf('store-front/cart')).toBe(own);
+		expect(idOf('store-front/cart#1')).toBe('task');
+		expect(Object.keys(loadRegistry(registryFile)).toSorted()).toEqual([
+			'setup',
+			'signals/main',
+			'store-front/cart',
+			'store-front/cart#1',
+		]);
 
 		store.dispatch({ type: 'worktrees', worktrees: [] });
 		expect(store.state.sessions[REF]).toBeUndefined();
@@ -635,27 +655,10 @@ describe('a workstream that is gone from crew', () => {
 	});
 });
 
-describe('isSameFolder', () => {
-	const born = { disk: '1:7', bornMs: 100, changedMs: 150 };
+describe('its Claude still starting', () => {
+	const REF = 'store-front/main';
 
-	it.each([
-		['a file made in it', { ...born, changedMs: 900 }, true],
-		['another folder', { ...born, disk: '1:8' }, false],
-		['deleted, and its number given again', { ...born, bornMs: 800, changedMs: 900 }, false],
-		['a disk with no birth times', { ...born, bornMs: 0, changedMs: 900 }, true],
-		['deleted, and made again empty', { ...born, bornMs: 900, changedMs: 900 }, false],
-	])('%s', (_, now, isSame) => expect(isSameFolder(born, now)).toBe(isSame));
-
-	it('a disk that says the last change for the birth → the same folder', () => {
-		const before = { ...born, bornMs: 150 };
-
-		expect(isSameFolder(before, { ...born, bornMs: 900, changedMs: 900 })).toBe(true);
-	});
-});
-
-describe('removed while its Claude is still starting', () => {
-	it('→ none starts', async () => {
-		const REF = 'store-front/main';
+	const createStarting = async () => {
 		const store = new Store();
 
 		store.dispatch({
@@ -680,9 +683,31 @@ describe('removed while its Claude is still starting', () => {
 		store.onEffect(manager.handle);
 		store.dispatch({ type: 'activate', ref: REF });
 		await waitTick();
-		manager.endRemoved(REF);
-		answer('');
-		await waitTick();
+
+		return {
+			manager,
+			fake,
+			orient: async () => {
+				answer('');
+				await waitTick();
+			},
+		};
+	};
+
+	it('left alone → it starts', async () => {
+		const { manager, fake, orient } = await createStarting();
+
+		await orient();
+		expect(fake.started).toHaveLength(1);
+		manager.stopAll();
+	});
+
+	it('removed → none starts', async () => {
+		const { manager, fake, orient } = await createStarting();
+
+		manager.endGone(REF, { movedTo: null });
+		await orient();
+		expect(fake.started).toEqual([]);
 		expect(manager.listRunning()).toEqual([]);
 	});
 });

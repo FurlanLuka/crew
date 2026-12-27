@@ -1,13 +1,21 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import type { Effect } from '../state/reducer.js';
 import type { Observation, SdkMode, Session, State } from '../shared/protocol.js';
 import { runSessionAskFork } from './session-ask-fork.js';
 import { readSecret, removeSessionSecrets, type SecretCopy } from './secrets.js';
 import { createCrewGuard } from './crew-guard.js';
 import { SessionAskBridge, storeSessionFiles } from './session-ask-tools.js';
+import type { Gone } from '../shared/crew-lines.js';
 import { createLogger } from '../log.js';
 import { PermissionBridge } from './permissions.js';
-import { forgetSession, loadRegistry, markBriefed, recordSession } from './registry.js';
+import { type FolderId, isSameFolder, readFolderId } from './folder-id.js';
+import {
+	forgetSession,
+	loadRegistry,
+	markBriefed,
+	recordSession,
+	renameSession,
+} from './registry.js';
 import { isChangingWork, runSideAnswer } from './side-answer.js';
 import { Worker, buildWorkerEnv, type WorkerOptions } from './worker.js';
 import { INSTALL_COMMAND, SIGN_IN_COMMAND } from '../shared/claude-commands.js';
@@ -96,39 +104,6 @@ export const describeMissingFolder = ({
 		: `Its checkout is missing (${cwd}). Run crew setup ${baseRef(ref)} or verify it on its page (Workstreams).`;
 
 const REPLACED_FOLDER = 'Its folder was removed and made again. What you say next starts it there.';
-
-interface FolderId {
-	disk: string;
-	bornMs: number;
-	changedMs: number;
-}
-
-// Which folder a path names now; null when there is none, or it cannot be read.
-const readFolderId = (path: string): FolderId | null => {
-	try {
-		const stats = statSync(path, { throwIfNoEntry: false });
-
-		return stats
-			? {
-					disk: `${stats.dev}:${stats.ino}`,
-					bornMs: stats.birthtimeMs,
-					changedMs: stats.ctimeMs,
-				}
-			: null;
-	} catch {
-		return null;
-	}
-};
-
-// A disk may give a new folder the number of the one just deleted: its birth tells them apart. Where a disk
-// keeps none, it reads as 0 or as the last change, which moves with every file made in it. That is believed
-// only of a folder that read so from the start: one just made reads the same on any disk.
-export const isSameFolder = (before: FolderId, now: FolderId): boolean => {
-	const hasNoBirth =
-		now.bornMs === 0 || (before.bornMs === before.changedMs && now.bornMs === now.changedMs);
-
-	return before.disk === now.disk && (before.bornMs === now.bornMs || hasNoBirth);
-};
 
 export class SessionManager {
 	// Owns processes, never state: every change it observes goes back through emit.
@@ -408,19 +383,34 @@ export class SessionManager {
 		return [...new Set(refs.map(baseRef))].filter((ref) => ref !== SETUP_REF);
 	}
 
-	// Its workstream is gone from crew: its session and its tasks' stop, and their records go, so one made
-	// again under the name starts a conversation of its own.
-	endRemoved(ref: string): void {
+	// Its workstream is gone from crew: its session and its tasks' stop. Removed, their records go, so one
+	// made again under the name starts a conversation of its own; renamed, they go on under the new name.
+	endGone(ref: string, { movedTo }: Gone): void {
 		const { registryFile, emit } = this.options;
 		const isIts = (other: string): boolean => baseRef(other) === ref;
+		const running = [...this.workers.keys(), ...this.pendingStarts.keys()].filter(isIts);
 
-		for (const running of [...this.workers.keys(), ...this.pendingStarts.keys()].filter(isIts)) {
-			this.stop(running);
-			emit({ type: 'worker_exited', ref: running, error: null });
+		for (const each of running) {
+			this.stop(each);
 		}
 
-		for (const recorded of Object.keys(loadRegistry(registryFile)).filter(isIts)) {
-			forgetSession(registryFile, recorded);
+		for (const from of Object.keys(loadRegistry(registryFile)).filter(isIts)) {
+			if (movedTo !== null) {
+				renameSession({ file: registryFile, from, to: `${movedTo}${from.slice(ref.length)}` });
+			}
+
+			forgetSession(registryFile, from);
+		}
+
+		for (const moded of [...this.modes.keys()].filter(isIts)) {
+			this.modes.delete(moded);
+		}
+
+		// Before the exits, which let go of the words shown there.
+		emit({ type: 'workstream_gone', ref, movedTo });
+
+		for (const each of running) {
+			emit({ type: 'worker_exited', ref: each, error: null });
 		}
 	}
 

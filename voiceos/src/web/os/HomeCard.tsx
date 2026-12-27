@@ -6,6 +6,7 @@ import { OPEN_CREW, useAskCrew } from './crew/ask-crew.js';
 import {
 	describeNeeds,
 	describeWhere,
+	hasNoProject,
 	HOME_ACTION,
 	type HomeData,
 	type HomeGroup,
@@ -129,7 +130,7 @@ export const HomeCard = ({ data: loaded, report }: ToolViewProps<HomeData, objec
 
 	const ways = (
 		<>
-			{data.workstreamCount === 0 && <FirstProject />}
+			{hasNoProject(data) && <FirstProject />}
 			<Ways groups={groups} />
 		</>
 	);

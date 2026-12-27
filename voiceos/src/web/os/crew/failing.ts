@@ -1,10 +1,10 @@
 // What crew's list cannot say of a workstream: it knows that servers were started, not that one has
 // died since. The server checks the running ones, and the page has its answer. Pure.
+import { isServerFailing } from '../../crew/derive.js';
 import type { ApiWorkstream } from '../../../api/schema.js';
 import { countOf } from '../../count.js';
 import type { CrewRowGroup } from '../../crew/everywhere.js';
 import type { WorkstreamState } from '../../crew/workstreams.js';
-import { isServerFailing } from '../look.js';
 
 type Checked = Pick<ApiWorkstream, 'ref' | 'servers'>;
 

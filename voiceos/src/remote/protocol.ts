@@ -147,6 +147,7 @@ export const REMOTE_OBSERVATIONS = new Set<Observation['type']>([
 	'ask_opened',
 	'ask_closed',
 	'worker_exited',
+	'workstream_gone',
 	'history_restored',
 	'commands_listed',
 	'models_listed',

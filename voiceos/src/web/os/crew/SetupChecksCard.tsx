@@ -2,6 +2,7 @@
 // from crew, and what to do about one that failed.
 import { useEffect, useRef } from 'react';
 import { LOCAL_MACHINE, SETUP_REF } from '../../../shared/machine-ref.js';
+import { foldShown, NOTHING_SHOWN } from '../../crew/checks-shown.js';
 import { useCrew } from '../../crew/api.js';
 import { DOT_BY_STATE } from '../../crew/runner-rows.js';
 import { listRepoChecks, listWorkstreamChecks, type SetupCheck } from '../../crew/setup-checks.js';
@@ -161,22 +162,25 @@ export const SetupChecksCard = () => {
 	const isCrewWorking = isJobBusy(job, crew);
 	const { close } = usePane();
 	const isHeld = job && pool.data ? pool.data.some((repo) => job.repos.includes(repo.name)) : null;
-	const hadJob = useRef(false);
-	const wasHeld = useRef(false);
+	const shown = useRef(NOTHING_SHOWN);
+	const hasJob = job !== null;
+	const isCrewRead = crew !== null;
 
-	// What it showed was removed, by Crew or by anyone else: nothing is left to check.
 	useEffect(() => {
-		const isGone = job
-			? wasHeld.current && isHeld === false && !isCrewWorking
-			: hadJob.current && crew !== null;
+		const { next, isGone } = foldShown({
+			shown: shown.current,
+			hasJob,
+			isHeld,
+			isCrewWorking,
+			isCrewRead,
+		});
 
-		hadJob.current = job !== null;
-		wasHeld.current = job !== null && (wasHeld.current || isHeld === true);
+		shown.current = next;
 
 		if (isGone) {
 			close();
 		}
-	}, [crew, job, isHeld, isCrewWorking, close]);
+	}, [hasJob, isHeld, isCrewWorking, isCrewRead, close]);
 
 	return (
 		<SideFrame label="Checks">

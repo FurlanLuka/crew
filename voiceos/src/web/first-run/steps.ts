@@ -1,7 +1,10 @@
 // The first run's steps, pure: which one the first project is at, read from what crew holds and never
 // from what anyone said, and what the row over the page says of it.
 import type { ApiDevServer, ApiWorkstream } from '../../api/schema.js';
+import { isServerFailing } from '../crew/derive.js';
+import { hasInstallFailed } from '../crew/setup-checks.js';
 import type { CrewProject, CrewSetupStatus } from '../crew/types.js';
+import type { ClaudeState } from './claude-step.js';
 
 export const SETUP_STEPS = [
 	{ title: 'Get ready', does: 'Claude Code, and voice if you want it' },
@@ -26,8 +29,7 @@ export interface SetupFacts {
 	serverCount: number | null;
 	// The ones up now.
 	servers: ApiDevServer[];
-	// Claude Code said it is not installed or not signed in.
-	isClaudeMissing: boolean;
+	claude: ClaudeState;
 	isCrewWorking: boolean;
 	// A question or a permission is open in Crew.
 	isCrewAsking: boolean;
@@ -58,24 +60,13 @@ const isInstallRunning = ({ running, projects }: CrewSetupStatus): boolean =>
 	running ||
 	projects.some((project) => project.state === 'starting' || project.state === 'running');
 
-// A dev server that did not come up is the next step's to show: the repo itself is there.
-const hasInstallFailed = ({ projects }: CrewSetupStatus): boolean =>
-	projects.some((project) =>
-		project.issues.length > 0
-			? project.issues.some((issue) => issue.stage !== 'smoke')
-			: project.state === 'interrupted',
-	);
-
 const isRepoReady = (status: CrewSetupStatus | null): boolean =>
 	status !== null &&
 	status.projects.length > 0 &&
 	!isInstallRunning(status) &&
-	!hasInstallFailed(status);
+	!status.projects.some(hasInstallFailed);
 
 const isUp = (server: ApiDevServer): boolean => server.state === 'running';
-
-const isDown = (server: ApiDevServer): boolean =>
-	server.state === 'died' || server.state === 'not listening';
 
 export const setupStepOf = (facts: SetupFacts): SetupStep => {
 	if (!facts.label || !isRepoReady(facts.status)) {
@@ -89,11 +80,13 @@ export const setupStepOf = (facts: SetupFacts): SetupStep => {
 	// Crew still talking would be left mid-sentence.
 	const isSettled = !facts.isCrewWorking && !facts.isCrewAsking;
 
-	return isSettled && facts.servers.some(isUp) && !facts.servers.some(isDown) ? 'talk' : 'server';
+	return isSettled && facts.servers.some(isUp) && !facts.servers.some(isServerFailing)
+		? 'talk'
+		: 'server';
 };
 
 const describeRepoStep = ({ label, status, ...facts }: SetupFacts): string => {
-	if (facts.isClaudeMissing && !facts.isCrewWorking) {
+	if (facts.claude === 'missing' && !facts.isCrewWorking) {
 		return 'Get Claude Code ready first, as Crew says below';
 	}
 
@@ -103,7 +96,7 @@ const describeRepoStep = ({ label, status, ...facts }: SetupFacts): string => {
 			: 'Answer Crew below. One repo is enough, a project can hold several';
 	}
 
-	if (label && status && !isInstallRunning(status) && hasInstallFailed(status)) {
+	if (label && status && !isInstallRunning(status) && status.projects.some(hasInstallFailed)) {
 		return facts.isCrewWorking
 			? `${label} did not install. Crew is on it`
 			: `${label} did not install. Ask Crew to fix it`;
@@ -133,7 +126,7 @@ const describeServerStep = ({
 		return `${label} needs an answer first`;
 	}
 
-	const down = servers.find(isDown);
+	const down = servers.find(isServerFailing);
 
 	if (down) {
 		return isCrewWorking
@@ -165,12 +158,19 @@ export const describeStep = (step: SetupStep, facts: SetupFacts): string => {
 	}
 };
 
+const CLAUDE_SAYS: Record<ClaudeState, string> = {
+	unknown: SETUP_STEPS[0].does,
+	missing: 'Claude Code is not ready yet',
+	installed: 'Claude Code is installed',
+	ready: 'Claude Code is ready',
+};
+
 // What came of the steps behind, in the place of what each does.
 export const describeBehind = (step: SetupStep, facts: SetupFacts): string[] => {
-	const { label, servers, serverCount, isClaudeMissing } = facts;
+	const { label, servers, serverCount, claude } = facts;
 	const up = servers.filter(isUp).map((server) => server.name);
 	const said = [
-		isClaudeMissing ? 'Claude Code is not ready yet' : 'Claude Code is ready',
+		CLAUDE_SAYS[claude],
 		`Added ${label}`,
 		up.length > 0
 			? `${up.join(', ')} ${up.length === 1 ? 'is' : 'are'} running`

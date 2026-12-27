@@ -11,7 +11,7 @@ import {
 } from '../../api/schema.js';
 import type { StreamItem } from '../../shared/protocol.js';
 import { SessionStream } from '../components/SessionStream.js';
-import { CrewHello } from './crew/CrewHello.js';
+import { CrewHello, SetupClaude } from './crew/CrewHello.js';
 import { listRecordedLines } from '../crew/recorded.js';
 import { sessionPath, toPeerRun, toStreamItem, toStreamView } from './adapt.js';
 import { useOverview, usePane } from './os-context.js';
@@ -222,7 +222,7 @@ export const SessionStreamView = ({ session, task }: SessionStreamViewProps) => 
 					) : null
 				}
 			>
-				{isCrew && newest.length === 0 && !session.draft && <CrewHello />}
+				{isCrew && (newest.length === 0 && !session.draft ? <CrewHello /> : <SetupClaude />)}
 				{hasOwnRepos && newest.length === 0 && !session.draft && <SessionHello session={session} />}
 				{!isCrew && !hasOwnRepos && newest.length === 0 && !session.draft && (
 					<div className="os-empty-stream c-dim">

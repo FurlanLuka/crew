@@ -191,6 +191,20 @@ describe('the Crew session', () => {
 		await context.close();
 	});
 
+	it('closed, then Crew sets up another repo → its checks open again', async () => {
+		h.server.store.dispatch({ type: 'turn_started', ref: SETUP_REF });
+		crewRan('crew check repo store-front --wait');
+		const { context, page } = await openQuiet(CREW_PATH);
+		const card = sideCard(page, 'Checks');
+
+		await card.getByRole('region', { name: 'store-front' }).waitFor();
+		crewRan('crew rm repo store-front');
+		await card.waitFor({ state: 'detached' });
+		crewRan('crew check repo store-api --wait');
+		await card.getByRole('region', { name: 'store-api' }).waitFor();
+		await context.close();
+	});
+
 	it('what it set up is removed → its checks close', async () => {
 		h.server.store.dispatch({ type: 'turn_started', ref: SETUP_REF });
 		crewRan('crew check repo store-front --wait');
@@ -247,7 +261,9 @@ describe('the Crew session', () => {
 		const { context, page } = await openQuiet(CREW_PATH);
 
 		await waitForTitle(page, 'Crew');
-		await Bun.sleep(1000);
+		await bigCard(page).getByText(`crew setup status ${FRONT}`).first().waitFor();
+		await waitUntil(() => commandsOf('ls_worktrees').length > 0);
+		await Bun.sleep(300);
 		expect(
 			await bigCard(page)
 				.getByRole('button', { name: /Checks|Dev servers/ })
@@ -289,23 +305,49 @@ describe('the Crew session', () => {
 		await context.close();
 	});
 
+	const unlist = () => {
+		const { order, sessions } = h.server.store.state;
+
+		h.server.store.dispatch({
+			type: 'worktrees',
+			worktrees: order.flatMap((ref) => {
+				const session = sessions[ref];
+
+				return session && ref !== FRONT ? [session] : [];
+			}),
+		});
+	};
+
+	it('a workstream renamed while its session is open → the session closes, and says its new name', async () => {
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
+		const main = h.server.crew.machines.local?.worktrees.find((each) => each.ref === FRONT);
+
+		await bigCard(page).locator('h2', { hasText: 'store-front' }).waitFor();
+
+		if (main) {
+			main.devRunning = false;
+		}
+
+		const reply = await h.server.crew.runCrew('local', {
+			type: 'rename_workstream',
+			ref: FRONT,
+			name: 'cart',
+		});
+
+		expect(reply).toMatchObject({ kind: 'ran', result: { code: 0 } });
+		h.server.store.dispatch({ type: 'worker_exited', ref: FRONT, error: null });
+		unlist();
+		await page.getByText(/is called store-front\/cart now/).waitFor({ timeout: 10_000 });
+		await page.waitForFunction(
+			() => !document.querySelector('.os-pane.is-main h2')?.textContent?.includes('store-front'),
+		);
+		await context.close();
+	});
+
 	it('a workstream removed while its session is open → the session closes, and says so', async () => {
 		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
 
 		await bigCard(page).locator('h2', { hasText: 'store-front' }).waitFor();
-
-		const unlist = () => {
-			const { order, sessions } = h.server.store.state;
-
-			h.server.store.dispatch({
-				type: 'worktrees',
-				worktrees: order.flatMap((ref) => {
-					const session = sessions[ref];
-
-					return session && ref !== FRONT ? [session] : [];
-				}),
-			});
-		};
 
 		// Missing from a list proves nothing: crew still has it.
 		h.server.store.dispatch({ type: 'worker_exited', ref: FRONT, error: null });

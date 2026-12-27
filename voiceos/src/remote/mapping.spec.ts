@@ -78,6 +78,7 @@ describe('toMainInput', () => {
 		},
 		{ type: 'ask_closed', askId: 'ask-store/main-1' },
 		{ type: 'worker_exited', ref: 'store/main', error: null },
+		{ type: 'workstream_gone', ref: 'store/main', movedTo: 'store/cart' },
 		{ type: 'history_restored', ref: 'store/main', items: [] },
 		{
 			type: 'commands_listed',

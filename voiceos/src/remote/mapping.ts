@@ -68,6 +68,12 @@ export const toMainInput = (machine: string, input: Observation): Observation | 
 			};
 		case 'ask_closed':
 			return { ...input, askId: joinRef(machine, input.askId) };
+		case 'workstream_gone':
+			return {
+				...input,
+				ref: joinRef(machine, input.ref),
+				movedTo: input.movedTo === null ? null : joinRef(machine, input.movedTo),
+			};
 
 		default: {
 			const { ref } = input as { ref?: unknown };

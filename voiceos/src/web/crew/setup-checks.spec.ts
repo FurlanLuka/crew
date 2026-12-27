@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { ApiDevServer } from '../../api/schema.js';
 import {
+	hasInstallFailed,
 	isJobUnsettled,
 	listRepoChecks,
 	listWorkstreamChecks,
@@ -164,4 +165,16 @@ describe('isJobUnsettled', () => {
 		],
 		['another workstream installs', { ref: 'signals/main', installing: true }, false],
 	])('%s', (_, row, isOpen) => expect(isJobUnsettled([row], JOB)).toBe(isOpen));
+});
+
+describe('hasInstallFailed', () => {
+	it.each([
+		['it ran', 'ok', [], false],
+		['only its dev server did not come up', 'failed', ['smoke'], false],
+		['its install failed', 'failed', ['install'], true],
+		['cut short', 'interrupted', [], true],
+		['cut short at its dev server', 'interrupted', ['smoke'], false],
+	] as const)('%s → %p', (_, state, stages, hasFailed) =>
+		expect(hasInstallFailed({ state, issues: stages.map(issue) })).toBe(hasFailed),
+	);
 });

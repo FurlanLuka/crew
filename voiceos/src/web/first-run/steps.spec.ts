@@ -36,7 +36,7 @@ const START: SetupFacts = {
 	status: null,
 	serverCount: null,
 	servers: [],
-	isClaudeMissing: false,
+	claude: 'ready',
 	isCrewWorking: false,
 	isCrewAsking: false,
 	isServerSkipped: false,
@@ -97,11 +97,7 @@ describe('describeStep', () => {
 	it.each<[string, Partial<SetupFacts>, string]>([
 		['nothing begun', {}, 'Tell Crew which repo to start with, or ask it to find them'],
 		['made, its installs not read', { label: 'store-front' }, 'Crew is setting up store-front'],
-		[
-			'no Claude Code',
-			{ isClaudeMissing: true },
-			'Get Claude Code ready first, as Crew says below',
-		],
+		['no Claude Code', { claude: 'missing' }, 'Get Claude Code ready first, as Crew says below'],
 		['Crew looks', { isCrewWorking: true }, 'Crew is on it. This moves on by itself'],
 		[
 			'Crew asks which',
@@ -161,9 +157,16 @@ describe('describeBehind', () => {
 		[
 			'gone on without Claude Code',
 			'repo',
-			{ isClaudeMissing: true },
+			{ claude: 'missing' },
 			['Claude Code is not ready yet'],
 		],
+		[
+			'Claude Code not read yet',
+			'repo',
+			{ claude: 'unknown' },
+			['Claude Code, and voice if you want it'],
+		],
+		['signed in or not, unsaid', 'repo', { claude: 'installed' }, ['Claude Code is installed']],
 		['its server is next', 'server', {}, ['Claude Code is ready', 'Added store-front']],
 		[
 			'ready, its server runs',

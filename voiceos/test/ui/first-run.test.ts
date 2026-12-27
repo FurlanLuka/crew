@@ -13,6 +13,8 @@ import {
 	open,
 	openQuiet,
 	registerHarness,
+	sayTo,
+	sessionIdOf,
 	sideCard,
 	turnVoiceOn,
 	useEmptyServer,
@@ -337,6 +339,46 @@ describe('the first run', () => {
 		await context.close();
 	});
 
+	it('its last card closed, or another opened → Crew comes back, as long as the setup is on', async () => {
+		const { context, page } = await openQuiet('/');
+
+		await begin(page);
+		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
+		await h.os.closeAll(await sessionIdOf(page));
+		await waitForTitle(page, 'Crew');
+
+		await sayTo(page, 'show my repos');
+		await Bun.sleep(1500);
+		await waitForTitle(page, 'Crew');
+		await atStep(page, 'Add your first repo', /./);
+		await context.close();
+	});
+
+	it('skipped, and that could not be saved → asked again after a reload', async () => {
+		const { context, page } = await openQuiet('/');
+
+		await begin(page);
+		await page.route('**/api/v1/onboarded', (route) => route.abort());
+		await row(page).getByRole('button', { name: 'Skip setup' }).click();
+		await waitForTitle(page, HOME);
+		await page.unroute('**/api/v1/onboarded');
+		await page.reload();
+		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
+		await context.close();
+	});
+
+	it('Get ready follows Claude Code by itself: installed, then signed in', async () => {
+		h.server.claude.status = { isInstalled: false, isSignedIn: null };
+		const { context, page } = await openQuiet('/');
+
+		await page.getByText('Install Claude Code first').waitFor();
+		h.server.claude.status = { isInstalled: true, isSignedIn: false };
+		await page.getByText('Sign in to Claude Code').first().waitFor({ timeout: 10_000 });
+		h.server.claude.status = { isInstalled: true, isSignedIn: true };
+		await page.getByText('Installed and signed in').first().waitFor({ timeout: 10_000 });
+		await context.close();
+	});
+
 	it('Claude Code cannot be asked → it goes on all the same', async () => {
 		h.server.claude.status = null;
 		const { context, page } = await openQuiet('/');
@@ -380,12 +422,20 @@ describe('the first run', () => {
 		await page.getByRole('button', { name: "Skip, I'll type" }).click();
 		await waitForTitle(page, 'Crew');
 		await atStep(page, 'Add your first repo', 'Get Claude Code ready first');
+		await row(page).locator('[data-state="undone"]', { hasText: 'Get ready' }).waitFor();
+
+		// Crew's conversation has begun: how to get it stays under it.
+		dispatch({ type: 'assistant_text', ref: SETUP_REF, text: 'Which repo?' });
+		await bigCard(page).getByText('Which repo?').first().waitFor();
+		await bigCard(page).getByText('Install Claude Code first').waitFor();
 
 		dispatch({ type: 'worker_exited', ref: SETUP_REF, error: 'Claude Code is not installed.' });
 		h.server.effects.length = 0;
 		h.server.claude.status = { isInstalled: true, isSignedIn: true };
 		await waitUntil(() => h.server.effects.includes('worker_start'), 10_000);
 		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
+		await row(page).locator('[data-state="done"]', { hasText: 'Get ready' }).waitFor();
+		await bigCard(page).getByText('Install Claude Code first').waitFor({ state: 'detached' });
 		await context.close();
 	});
 

@@ -1,7 +1,7 @@
 // The checks a repo and its workstream go through while Crew sets them up, pure: from crew's own
 // records, so each says what happened and never what was planned.
 import type { ApiDevServer } from '../../api/schema.js';
-import { describeIssue, describeServer } from './derive.js';
+import { describeIssue, describeServer, isServerFailing } from './derive.js';
 import { listRunnerRows, type RunnerState } from './runner-rows.js';
 import { isRowOf } from './setup-job.js';
 import type { CrewCheckStatus, CrewProject, CrewSetupStatus, CrewWorkstream } from './types.js';
@@ -90,6 +90,14 @@ interface WorkstreamChecksParams {
 // A dev server that did not come up is no failed install.
 const isInstallIssue = ({ stage }: { stage: string }): boolean => stage !== 'smoke';
 
+// A repo of a workstream whose install did not go through; one cut short counts, unless all it still had to
+// do was try the dev server.
+export const hasInstallFailed = ({
+	state,
+	issues,
+}: Pick<CrewSetupStatus['projects'][number], 'state' | 'issues'>): boolean =>
+	issues.length > 0 ? issues.some(isInstallIssue) : state === 'interrupted';
+
 const readInstallRow = ({
 	row,
 	status,
@@ -115,7 +123,7 @@ const readInstallRow = ({
 	}
 
 	const cut = status?.projects.find(
-		({ state, issues }) => state === 'interrupted' && issues.every(isInstallIssue),
+		(project) => project.state === 'interrupted' && hasInstallFailed(project),
 	);
 
 	return cut
@@ -135,9 +143,7 @@ const describeServerState = ({ name, state, url }: ApiDevServer): string => {
 };
 
 const readServerRow = (servers: ApiDevServer[]): CheckOutcome => {
-	const failed = servers.find(
-		(server) => server.state === 'died' || server.state === 'not listening',
-	);
+	const failed = servers.find(isServerFailing);
 
 	if (failed) {
 		return { state: 'failed', says: describeServerState(failed) };

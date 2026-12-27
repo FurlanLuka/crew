@@ -6,10 +6,13 @@ import { configureLog } from '../log.js';
 import { connectMachines } from '../remote/cockpit-machines.js';
 import { CrewAdapter } from '../crew/adapter.js';
 import { Store } from '../state/store.js';
+import type { Gone } from '../shared/crew-lines.js';
 import type { SessionManager } from './manager.js';
 import { createRemovedSweep, followRemovals } from './removed.js';
 
 configureLog({ quiet: true });
+
+const REMOVED = { movedTo: null };
 
 const createHarness = ({ held, gone }: { held: string[]; gone: string[] }) => {
 	const asked: string[] = [];
@@ -17,10 +20,10 @@ const createHarness = ({ held, gone }: { held: string[]; gone: string[] }) => {
 	let endings = 0;
 	const sweep = createRemovedSweep({
 		listHeld: () => held,
-		isRemoved: async (ref) => {
+		readGone: async (ref) => {
 			asked.push(ref);
 
-			return gone.includes(ref);
+			return gone.includes(ref) ? REMOVED : null;
 		},
 		end: (ref) => ended.push(ref),
 		onEnded: () => {
@@ -81,13 +84,13 @@ describe('createRemovedSweep', () => {
 		const ended: string[] = [];
 		const sweep = createRemovedSweep({
 			listHeld: () => ['store-front/main'],
-			isRemoved: async () => {
+			readGone: async () => {
 				if (!hasFailed) {
 					hasFailed = true;
 					throw new Error('spawn crew ENOENT');
 				}
 
-				return true;
+				return REMOVED;
 			},
 			end: (ref) => ended.push(ref),
 		});
@@ -103,12 +106,12 @@ describe('createRemovedSweep', () => {
 		const ended: string[] = [];
 		const sweep = createRemovedSweep({
 			listHeld: () => ['store-front/main', 'signals/main'],
-			isRemoved: async (ref) => {
+			readGone: async (ref) => {
 				if (ref === 'store-front/main') {
 					throw new Error('timed out');
 				}
 
-				return true;
+				return REMOVED;
 			},
 			end: (ref) => ended.push(ref),
 		});
@@ -124,7 +127,7 @@ describe('createRemovedSweep, an ending that fails', () => {
 		let endings = 0;
 		const sweep = createRemovedSweep({
 			listHeld: () => ['store-front/main', 'signals/main'],
-			isRemoved: async () => true,
+			readGone: async () => REMOVED,
 			end: (ref) => {
 				if (ref === 'store-front/main') {
 					throw new Error('ENOSPC');
@@ -159,13 +162,14 @@ describe('followRemovals, after each listing of a real crew adapter', () => {
 			handle: () => undefined,
 			listRunning: () => [],
 			listHeld: () => ['store-front/main'],
-			endRemoved: (ref: string) => calls.push(`end ${ref}`),
+			endGone: (ref: string, { movedTo }: Gone) => calls.push(`end ${ref}, now ${movedTo}`),
 			stopMisplaced: () => calls.push('misplaced'),
 		} as unknown as SessionManager;
 		const follow = followRemovals({
 			crew,
 			readManager: () => manager,
 			onEnded: () => calls.push('read again'),
+			onMoved: (ref) => calls.push(`goes on as ${ref}`),
 		});
 		const swept: Promise<void>[] = [];
 		const machines = connectMachines({
@@ -196,7 +200,21 @@ describe('followRemovals, after each listing of a real crew adapter', () => {
 	it('crew says it is not there → its session ends', async () =>
 		expect(await refresh({ code: 1, stderr: "Error: project 'store-front' not found" })).toEqual([
 			'misplaced',
-			'end store-front/main',
+			'end store-front/main, now null',
+			'read again',
+		]));
+
+	it('crew says it has another name → its session ends, and goes on under that one', async () =>
+		expect(
+			await refresh({
+				code: 1,
+				stderr:
+					"Error: project 'store-front' has no workstream 'main': it is 'cart' now (have: cart)",
+			}),
+		).toEqual([
+			'misplaced',
+			'end store-front/main, now store-front/cart',
+			'goes on as store-front/cart',
 			'read again',
 		]));
 

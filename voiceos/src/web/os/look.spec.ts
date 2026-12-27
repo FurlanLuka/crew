@@ -1,10 +1,10 @@
+import { isServerFailing } from '../crew/derive.js';
 import { describe, expect, it } from 'bun:test';
 import type { ApiAsk, ApiSessionSummary } from '../../api/schema.js';
 import {
 	askTitle,
 	describeKind,
 	describeSessionSub,
-	isServerFailing,
 	lookOfSession,
 	latestLine,
 	screenTitle,

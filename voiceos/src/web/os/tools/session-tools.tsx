@@ -278,7 +278,8 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 				suggest: false,
 				exact: { words: data.setupNext.words, isOnly: true },
 			}),
-		needsAction(),
+		// Set up on it, nothing said opens another session's card.
+		!data.isAlone && needsAction(),
 		canManage(session) &&
 			action('details', "Show this session's details", sessionDetails.with({ ref }), {
 				placement: 'beside',

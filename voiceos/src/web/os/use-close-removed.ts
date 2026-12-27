@@ -1,12 +1,13 @@
 // A session whose workstream is gone leaves the page, rather than taking words nothing works on. Missing
 // from the list proves nothing (crew can fail to read one row), so its own crew is asked by name first.
 import { useEffect, useMemo, useState } from 'react';
-import { saysNoWorkstream } from '../../shared/crew-lines.js';
+import { readGone } from '../../shared/crew-lines.js';
 import type { ViewPane } from '../../shared/os-protocol.js';
 import {
 	baseRef,
 	isSetupRef,
 	isTaskRef,
+	joinRef,
 	LOCAL_MACHINE,
 	machineOf,
 	toLocalRef,
@@ -44,19 +45,35 @@ export const listMissing = (
 	return [...new Set(missing)];
 };
 
-const askRemoved = async (ref: string): Promise<boolean> => {
-	const reply = await runCrew(machineOf(ref) ?? LOCAL_MACHINE, {
-		type: 'show',
-		ref: toLocalRef(ref),
-	});
+export interface GoneRef {
+	ref: string;
+	// What it is called now; null: removed.
+	movedTo: string | null;
+}
 
+type ShowReply = Awaited<ReturnType<typeof runCrew>>;
+
+// What its crew's answer says became of it; null: it is there, or crew did not say.
+export const goneOf = (ref: string, reply: ShowReply): GoneRef | null => {
 	// Its machine was removed, and its workstreams with it.
-	return ('reason' in reply && reply.reason === 'unknown_machine') || saysNoWorkstream(reply);
+	if ('reason' in reply && reply.reason === 'unknown_machine') {
+		return { ref, movedTo: null };
+	}
+
+	const gone = readGone(reply);
+
+	return gone && { ref, movedTo: gone.movedTo && joinRef(machineOf(ref), gone.movedTo) };
 };
 
+const askGone = async (ref: string): Promise<GoneRef | null> =>
+	goneOf(
+		ref,
+		await runCrew(machineOf(ref) ?? LOCAL_MACHINE, { type: 'show', ref: toLocalRef(ref) }),
+	);
+
 // The missing ones their crew says it does not have, each as soon as it is known.
-export const useRemoved = (missing: string[]): string[] => {
-	const [confirmed, setConfirmed] = useState<string[]>([]);
+export const useGone = (missing: string[]): GoneRef[] => {
+	const [confirmed, setConfirmed] = useState<GoneRef[]>([]);
 	const key = missing.join('\n');
 
 	useEffect(() => {
@@ -64,17 +81,17 @@ export const useRemoved = (missing: string[]): string[] => {
 		const timers = new Set<ReturnType<typeof setTimeout>>();
 		let isStopped = false;
 
-		setConfirmed((known) => known.filter((ref) => refs.includes(ref)));
+		setConfirmed((known) => known.filter(({ ref }) => refs.includes(ref)));
 
 		const ask = async (ref: string): Promise<void> => {
-			const isRemoved = await askRemoved(ref);
+			const gone = await askGone(ref);
 
 			if (isStopped) {
 				return;
 			}
 
-			if (isRemoved) {
-				setConfirmed((known) => [...new Set([...known, ref])]);
+			if (gone) {
+				setConfirmed((known) => [...known.filter((each) => each.ref !== ref), gone]);
 
 				return;
 			}
@@ -100,20 +117,23 @@ export const useRemoved = (missing: string[]): string[] => {
 		};
 	}, [key]);
 
-	return useMemo(() => confirmed.filter((ref) => key.split('\n').includes(ref)), [confirmed, key]);
+	return useMemo(
+		() => confirmed.filter(({ ref }) => key.split('\n').includes(ref)),
+		[confirmed, key],
+	);
 };
 
 export const withoutRemoved = <G extends { panes: ShownPane[] }>(
 	groups: G[],
-	removed: string[],
-): G[] => groups.filter(({ panes: [main] }) => !removed.includes(workstreamOf(main) ?? ''));
+	gone: GoneRef[],
+): G[] => groups.filter(({ panes: [main] }) => !gone.some(({ ref }) => ref === workstreamOf(main)));
 
-// Closes the card in play once its workstream is removed, and answers which of the shown ones are.
-export const useCloseRemoved = (groups: { panes: ViewPane[] }[]): string[] => {
+// Closes the card in play once its workstream is removed or renamed, and answers which of the shown ones are.
+export const useCloseRemoved = (groups: { panes: ViewPane[] }[]): GoneRef[] => {
 	const workspace = useSessionClient();
 	const overview = useOverview();
 	const { toast } = useOsActions();
-	const removed = useRemoved(
+	const gone = useGone(
 		listMissing(
 			groups.map(({ panes: [main] }) => main),
 			overview,
@@ -121,16 +141,21 @@ export const useCloseRemoved = (groups: { panes: ViewPane[] }[]): string[] => {
 	);
 	const main = groups[0]?.panes[0];
 	const ref = workstreamOf(main);
-	const gone = main && ref !== null && removed.includes(ref) ? main : null;
-	const goneId = gone?.id;
-	const name = gone && ref !== null && isTaskRef(String(gone.args.ref)) ? ref : gone?.title;
+	const found = gone.find((each) => each.ref === ref);
+	const goneId = found && main?.id;
+	const name = isTaskRef(String(main?.args.ref)) ? ref : main?.title;
+	const movedTo = found?.movedTo ?? null;
 
 	useEffect(() => {
 		if (goneId) {
 			workspace.close(goneId);
-			toast(`${name} is no longer in crew, so its session closed.`);
+			toast(
+				movedTo === null
+					? `${name} is no longer in crew, so its session closed.`
+					: `${name} is called ${movedTo} now. Open it from Sessions.`,
+			);
 		}
-	}, [goneId, name, workspace, toast]);
+	}, [goneId, name, movedTo, workspace, toast]);
 
-	return removed;
+	return gone;
 };

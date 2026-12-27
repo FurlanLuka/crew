@@ -2,12 +2,13 @@ import { describe, expect, it } from 'bun:test';
 import {
 	describeNeeds,
 	describeWhere,
+	hasNoProject,
 	HOME_ACTION,
 	type HomeData,
 	listHomeGroups,
 	toHomeData,
 } from './home.js';
-import { permission, summary, task } from './spec-fixtures.js';
+import { MACHINES, permission, summary, task } from './spec-fixtures.js';
 import { homeActions } from './tools/home-tools.js';
 import { ids, overview, WORKSTREAM } from './tools/tool-fixtures.js';
 
@@ -105,8 +106,17 @@ describe('toHomeData', () => {
 		expect(describeWhere(data)).toBe('4 workstreams on This Mac and studio-mini');
 	});
 
+	it('nothing here, a machine not heard from → says that, never that there is no project', () => {
+		const [first, ...rest] = MACHINES;
+		const away = { ...(first as (typeof MACHINES)[number]), status: 'connecting' as const };
+		const data = toHomeData(overview({ workstreams: [], tasks: [], machines: [away, ...rest] }));
+
+		expect(hasNoProject(data)).toBe(false);
+		expect(describeWhere(data)).toStartWith('No word from ');
+	});
+
 	it('nothing set up → no example, and says so', () => {
-		const data = toHomeData(overview({ workstreams: [], tasks: [] }));
+		const data = toHomeData(overview({ workstreams: [], tasks: [], machines: [] }));
 
 		expect(data.example).toBeNull();
 		expect(describeWhere(data)).toBe('No project yet');
@@ -164,6 +174,20 @@ describe('listHomeGroups', () => {
 		);
 
 		expect([...pressed, HOME_ACTION.say].filter((id) => !offered.includes(id))).toEqual([]);
+	});
+});
+
+describe('what its rows say', () => {
+	const data = toHomeData(overview());
+	const said = listHomeGroups(data, HERE).flatMap(({ ways }) =>
+		ways.flatMap(({ says, press }) => (says && press.kind === 'run' ? [{ says, press }] : [])),
+	);
+
+	it('one or more is worded, and each names an action the card has', () => {
+		const offered = ids(homeActions(data));
+
+		expect(said.length).toBeGreaterThan(3);
+		expect(said.filter(({ press }) => !offered.includes(press.actionId))).toEqual([]);
 	});
 });
 

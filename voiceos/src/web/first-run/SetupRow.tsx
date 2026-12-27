@@ -17,12 +17,39 @@ export interface SetupRowProps {
 	now?: string;
 	// What came of the steps before it.
 	behind?: string[];
+	// Gone on without Claude Code: the first step is behind, and not done.
+	isClaudeMissing?: boolean;
 	// Goes on past the step.
 	next?: RowButton | undefined;
 	end: RowButton;
 }
 
-export const SetupRow = ({ at, now, behind = [], next, end }: SetupRowProps) => (
+type StepState = 'done' | 'undone' | 'now' | 'next';
+
+interface StateParams {
+	index: number;
+	at: number;
+	isClaudeMissing: boolean;
+}
+
+const stateOf = ({ index, at, isClaudeMissing }: StateParams): StepState => {
+	if (index >= at) {
+		return index === at ? 'now' : 'next';
+	}
+
+	return index === 0 && isClaudeMissing ? 'undone' : 'done';
+};
+
+const MARKS: Partial<Record<StepState, string>> = { done: '✓', undone: '!' };
+
+export const SetupRow = ({
+	at,
+	now,
+	behind = [],
+	isClaudeMissing = false,
+	next,
+	end,
+}: SetupRowProps) => (
 	<section className="os-card setup-row" aria-label="First project setup">
 		<div className="setup-head">
 			<h3>{at === null ? 'You’re all set' : 'Set up your first project'}</h3>
@@ -51,11 +78,11 @@ export const SetupRow = ({ at, now, behind = [], next, end }: SetupRowProps) => 
 					<li
 						key={title}
 						className="setup-step"
-						data-state={index < at ? 'done' : index === at ? 'now' : 'next'}
+						data-state={stateOf({ index, at, isClaudeMissing })}
 						aria-current={index === at ? 'step' : undefined}
 					>
 						<span className="setup-mark" aria-hidden="true">
-							{index < at ? '✓' : index + 1}
+							{MARKS[stateOf({ index, at, isClaudeMissing })] ?? index + 1}
 						</span>
 						<span>
 							<b>{title}</b>

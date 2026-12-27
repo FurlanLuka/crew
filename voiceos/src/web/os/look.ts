@@ -247,11 +247,6 @@ export const subLineOf = (session: ApiSession | null): string | null => {
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
-// Died, or runs without listening where a binding points: the servers card, Needs you and the
-// session's Dev servers dot all read it the same.
-export const isServerFailing = (server: ApiDevServer): boolean =>
-	server.state === 'died' || server.state === 'not listening';
-
 // The predicates the actions and the cards share, so a button shows exactly when its action is
 // offered.
 export const isWorking = (session: Pick<ApiSessionSummary, 'status'>): boolean =>

@@ -10,10 +10,10 @@ import { type SetupInfo, useOsActions, useOverview } from '../os/os-context.js';
 import { ROOT } from '../os/tools/registry.js';
 import { screenOfPane } from '../os/tools/screens.js';
 import { openByRefActionOf } from '../os/tools/session-tools.js';
-import { useRemoved } from '../os/use-close-removed.js';
+import { useGone } from '../os/use-close-removed.js';
 import { useRootChip } from '../os/use-root-chip.js';
 import { useDictation, useSessionClient } from '../os/workspace/use-workspace.js';
-import { describeClaudeStep } from './claude-step.js';
+import { claudeStateOf } from './claude-step.js';
 import type { SetupRowProps } from './SetupRow.js';
 import {
 	countServers,
@@ -83,7 +83,7 @@ const useFacts = ({ isOn, isServerSkipped }: UseFactsParams) => {
 		status: status.data,
 		serverCount: countServers(repos.data, status.data),
 		servers: first?.servers ?? [],
-		isClaudeMissing: claude !== null && !describeClaudeStep(claude).isReady,
+		claude: claudeStateOf(claude),
 		isCrewWorking: crew?.status === 'running' || crew?.status === 'starting',
 		isCrewAsking: (crew?.askCount ?? 0) > 0,
 		isServerSkipped,
@@ -153,7 +153,7 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 		error === null &&
 		!workstreams.some((each) => each.ref === target.ref);
 	// Removed or renamed before it was opened: the setup goes back to what crew has.
-	const isTargetGone = useRemoved(isTargetMissing ? [target.ref] : []).length > 0;
+	const isTargetGone = useGone(isTargetMissing ? [target.ref] : []).length > 0;
 	const shownRef = shownRefOf(main);
 
 	useOpenTarget({ target: isOn ? target : null, isOpening, main });
@@ -180,14 +180,15 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 
 	// Installed while the setup waits for it: Crew, which had found none, starts.
 	const wasMissing = useRef(false);
+	const isClaudeMissing = facts.claude === 'missing';
 
 	useEffect(() => {
-		if (isOn && !facts.isClaudeMissing && wasMissing.current) {
+		if (isOn && !isClaudeMissing && wasMissing.current) {
 			void act(activateRequest(SETUP_REF));
 		}
 
-		wasMissing.current = isOn && facts.isClaudeMissing;
-	}, [isOn, facts.isClaudeMissing, act]);
+		wasMissing.current = isOn && isClaudeMissing;
+	}, [isOn, isClaudeMissing, act]);
 
 	// Over only once its session is on screen: a page closed before that goes on where it was.
 	useEffect(() => {
@@ -251,6 +252,7 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 					? 'Opens once you send or cancel what you are dictating'
 					: describeStep(step, { ...facts, label }),
 			behind: describeBehind(step, { ...facts, label }),
+			isClaudeMissing,
 			next,
 			end: {
 				label: 'Skip setup',

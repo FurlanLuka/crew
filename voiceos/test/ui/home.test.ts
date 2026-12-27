@@ -10,7 +10,9 @@ import {
 	listOverflow,
 	openQuiet,
 	registerHarness,
+	sayTo,
 	sideCard,
+	turnVoiceOn,
 	useEmptyServer,
 	useFreshServer,
 	waitForTitle,
@@ -116,6 +118,44 @@ describe('Home', () => {
 		expect(needs && can && needs.y < can.y).toBe(true);
 		expect(await page.locator('.home-side').count()).toBe(0);
 		expect(await listOverflow(page)).toEqual([]);
+		await context.close();
+	});
+});
+
+describe('Home, talked to', () => {
+	useFreshServer();
+
+	it('what its rows say is what opens them', async () => {
+		const { context, page } = await openQuiet('/');
+
+		await waitForTitle(page, TITLE);
+
+		for (const [words, card] of [
+			['dev servers', 'Dev servers'],
+			['what needs me', 'Needs you'],
+		] as const) {
+			await wayOf(page, words).waitFor();
+			await sayTo(page, words);
+			await sideCard(page, card).waitFor({ timeout: 5000 });
+		}
+
+		await sayTo(page, 'show my workstreams');
+		await waitForTitle(page, 'Workstreams');
+		await context.close();
+	});
+
+	it('heard aloud: its dev servers beside it, and home again from a session', async () => {
+		const { context, page } = await openQuiet('/');
+
+		await waitForTitle(page, TITLE);
+		await turnVoiceOn(page);
+		await h.os.speak('Dev servers.');
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
+
+		await wayOf(page, `open ${FRONT}`).click();
+		await waitForTitle(page, FRONT);
+		await h.os.speak('Go home.');
+		await waitForTitle(page, TITLE);
 		await context.close();
 	});
 });

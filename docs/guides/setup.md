@@ -48,7 +48,8 @@ page takes you through setting up your first project, on the real page:
 
 ![The second step, Add your first repo: Crew with an empty box and the sentences to start with, "Find the repos on this Mac and help me set up the first one" first](../images/crew/first-repo.png)
 
-The row follows what crew has, so you can reload or come back later and it is where you were. **Skip
+The row follows what crew has, so you can reload or come back later and it is where you were. It sets up
+a project on this Mac; one Crew makes on another machine does not move it on. **Skip
 setup** leaves it at any step and opens [Home](chat.md#home), where **Set up your first project**
 starts it again for as long as there is no workstream.
 
