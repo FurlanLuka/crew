@@ -2,11 +2,12 @@
 // begins. Nothing at rest: Crew's card is about crew, never about one project.
 import { useEffect, useMemo } from 'react';
 import type { ApiSession } from '../../../api/schema.js';
+import type { StreamItem } from '../../../shared/protocol.js';
 import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { useCrew } from '../../crew/api.js';
 import { isJobUnsettled } from '../../crew/setup-checks.js';
-import { carryOver, findSetupJob, type SetupJob } from '../../crew/setup-job.js';
+import { findSetupJob, joinStream, type SetupJob } from '../../crew/setup-job.js';
 import type { CrewWorktree } from '../../crew/types.js';
 import { toStreamItem } from '../adapt.js';
 import { isWorking } from '../look.js';
@@ -22,8 +23,8 @@ export const CHECKS_ACTION = 'setup_checks';
 
 // Its checks opened already for what Crew does now: once, so a card closed stays closed while it goes on.
 let hasShown = false;
-// The job as last read, for one whose first lines have left the page.
-let lastJob: SetupJob | null = null;
+// Crew's lines as read so far, with those that have left the page.
+let kept: StreamItem[] = [];
 
 export const useSetupJob = (session: ApiSession | null): SetupJob | null => {
 	const items = session?.kind === 'setup' ? session.stream.items : null;
@@ -33,9 +34,9 @@ export const useSetupJob = (session: ApiSession | null): SetupJob | null => {
 			return null;
 		}
 
-		lastJob = carryOver(lastJob, findSetupJob(items.map(toStreamItem)), items);
+		kept = joinStream(kept, items.map(toStreamItem));
 
-		return lastJob;
+		return findSetupJob(kept);
 	}, [items]);
 };
 

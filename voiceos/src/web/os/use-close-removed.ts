@@ -44,40 +44,59 @@ export const listMissing = (
 	return [...new Set(missing)];
 };
 
-const askRemoved = async (ref: string): Promise<boolean> =>
-	saysNoWorkstream(
-		await runCrew(machineOf(ref) ?? LOCAL_MACHINE, { type: 'show', ref: toLocalRef(ref) }),
-	);
+const askRemoved = async (ref: string): Promise<boolean> => {
+	const reply = await runCrew(machineOf(ref) ?? LOCAL_MACHINE, {
+		type: 'show',
+		ref: toLocalRef(ref),
+	});
 
-// The missing ones their crew says it does not have.
-const useRemoved = (missing: string[]): string[] => {
+	// Its machine was removed, and its workstreams with it.
+	return ('reason' in reply && reply.reason === 'unknown_machine') || saysNoWorkstream(reply);
+};
+
+// The missing ones their crew says it does not have, each as soon as it is known.
+export const useRemoved = (missing: string[]): string[] => {
 	const [confirmed, setConfirmed] = useState<string[]>([]);
 	const key = missing.join('\n');
 
 	useEffect(() => {
 		const refs = key ? key.split('\n') : [];
+		const timers = new Set<ReturnType<typeof setTimeout>>();
 		let isStopped = false;
 
 		setConfirmed((known) => known.filter((ref) => refs.includes(ref)));
 
-		const ask = async (): Promise<void> => {
-			const answers = await Promise.all(refs.map(askRemoved));
+		const ask = async (ref: string): Promise<void> => {
+			const isRemoved = await askRemoved(ref);
 
-			if (!isStopped) {
-				setConfirmed(refs.filter((_, index) => answers[index]));
+			if (isStopped) {
+				return;
 			}
+
+			if (isRemoved) {
+				setConfirmed((known) => [...new Set([...known, ref])]);
+
+				return;
+			}
+
+			const timer = setTimeout(() => {
+				timers.delete(timer);
+				void ask(ref);
+			}, ASK_AGAIN_MS);
+
+			timers.add(timer);
 		};
 
-		if (refs.length === 0) {
-			return;
+		for (const ref of refs) {
+			void ask(ref);
 		}
-
-		void ask();
-		const timer = setInterval(() => void ask(), ASK_AGAIN_MS);
 
 		return () => {
 			isStopped = true;
-			clearInterval(timer);
+
+			for (const timer of timers) {
+				clearTimeout(timer);
+			}
 		};
 	}, [key]);
 

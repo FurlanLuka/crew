@@ -186,20 +186,15 @@ export const describeBehind = (step: SetupStep, facts: SetupFacts): string[] => 
 export const describeGoOn = ({ label, serverCount, servers }: SetupFacts): string =>
 	serverCount || servers.length > 0 ? `Open ${label} anyway` : 'Continue without one';
 
-// What may be said to press the row's button: its own words, and the short ways to say them.
+// What may be said to press the row's button. Only words that name what it does: "go on" and "continue" are
+// an answer to Crew.
 export const listNextWords = (step: SetupStep, label: string): string[] => {
 	const [project = label] = label.split('/');
-	const open = [
-		`open ${label}`,
-		`open ${project}`,
-		'open it',
-		'open the project',
-		'open the session',
-	];
+	const open = [`open ${label}`, `open ${project}`];
 
 	return step === 'talk'
-		? open
-		: [...open, `open ${label} anyway`, 'continue without one', 'continue', 'go on'];
+		? [...open, 'open it', 'open the project', 'open the session']
+		: [...open, ...open.map((words) => `${words} anyway`), 'continue without one'];
 };
 
 export const describeDone = (label: string): string =>

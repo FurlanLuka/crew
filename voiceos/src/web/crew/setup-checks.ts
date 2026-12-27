@@ -114,7 +114,9 @@ const readInstallRow = ({
 		};
 	}
 
-	const cut = status?.projects.find((project) => project.state === 'interrupted');
+	const cut = status?.projects.find(
+		({ state, issues }) => state === 'interrupted' && issues.every(isInstallIssue),
+	);
 
 	return cut
 		? { state: 'failed', says: `${cut.project} was cut short` }

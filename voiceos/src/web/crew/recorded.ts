@@ -109,43 +109,49 @@ const readCrewCall = (words: string[]): CrewCall | null => {
 		: { machine: null, args };
 };
 
-// The crew commands in a shell line, in order, each with the machine it runs on.
-export const readCrewCalls = (line: string): CrewCall[] => {
-	const commands = splitCommands(line);
-	const last = commands.at(-1);
+// The commands from which a line's success speaks for each: a shell answers with its last one, so only
+// those joined to the end by && are known to have worked.
+const findProvenFrom = (commands: ShellCommand[]): number => {
+	const lastOther = commands.findLastIndex(({ joiner }) => joiner !== '' && joiner !== '&&');
 
-	// Cut short, the word it was cut in is not one.
-	if (last && line.endsWith(CUT)) {
-		last.words = last.words.slice(0, -1);
-	}
-
-	return commands.flatMap(({ words }) => readCrewCall(words) ?? []);
+	return commands[lastOther]?.joiner === '||' ? commands.length : lastOther + 1;
 };
+
+// A line's commands, those it proves apart. Cut short, the word it was cut in is none, and what followed is
+// unknown: it only speaks for a line of one long command.
+const readCommands = (line: string): { command: ShellCommand; isProven: boolean }[] => {
+	const commands = splitCommands(line.replace(/[;\s]+$/, ''));
+	const isCut = line.endsWith(CUT);
+	const provenFrom = isCut
+		? commands.length === 1
+			? 0
+			: commands.length
+		: findProvenFrom(commands);
+
+	return commands.map((command, index) => ({
+		command:
+			isCut && index === commands.length - 1
+				? { ...command, words: command.words.slice(0, -1) }
+				: command,
+		isProven: index >= provenFrom,
+	}));
+};
+
+export interface CrewLineCall extends CrewCall {
+	// The line's success says that this one worked.
+	isProven: boolean;
+}
+
+// The crew commands in a shell line, in order, each with the machine it runs on.
+export const readCrewCalls = (line: string): CrewLineCall[] =>
+	readCommands(line).flatMap(({ command, isProven }) => {
+		const call = readCrewCall(command.words);
+
+		return call ? [{ ...call, isProven }] : [];
+	});
 
 // Said what it would do, did nothing.
 export const PREVIEW_FLAGS = ['--dry-run', '--plan'];
-
-// The commands a line's success speaks for: a shell answers with its last one, so only those joined to
-// the end by && are known to have worked.
-const listProven = (line: string): ShellCommand[] => {
-	const commands = splitCommands(line.replace(/[;\s]+$/, ''));
-
-	// Cut short, what followed is unknown: only a line of one long command is still read, without the
-	// word it was cut in.
-	if (line.endsWith(CUT)) {
-		return commands.length === 1
-			? commands.map((command) => ({ ...command, words: command.words.slice(0, -1) }))
-			: [];
-	}
-
-	const lastOther = commands.findLastIndex(({ joiner }) => joiner !== '' && joiner !== '&&');
-
-	if (commands[lastOther]?.joiner === '||') {
-		return [];
-	}
-
-	return commands.slice(lastOther + 1);
-};
 
 const describeCall = (call: CrewCall): string | null => {
 	const line = PREVIEW_FLAGS.some((flag) => call.args.includes(flag))
@@ -157,11 +163,9 @@ const describeCall = (call: CrewCall): string | null => {
 
 // What a successful shell line's crew commands recorded, in words; null for reads alone.
 export const describeRecorded = (command: string): string | null => {
-	const lines = listProven(command.replace(/^run\s+/, '').trim()).flatMap(({ words }) => {
-		const call = readCrewCall(words);
-
-		return (call && describeCall(call)) ?? [];
-	});
+	const lines = readCrewCalls(command.replace(/^run\s+/, '').trim()).flatMap(
+		(call) => (call.isProven && describeCall(call)) || [],
+	);
 
 	return lines.length > 0 ? lines.join(' · ') : null;
 };

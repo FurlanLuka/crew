@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { StreamItem } from '../../shared/protocol.js';
-import { carryOver, findSetupJob } from './setup-job.js';
+import { findSetupJob, joinStream } from './setup-job.js';
 
 let next = 0;
 const ran = (command: string): StreamItem => ({
@@ -162,6 +162,17 @@ describe('findSetupJob', () => {
 		expect(jobOf([...both, ran('crew rm workstream store-front/main'), ...answers])).toEqual(whole),
 	);
 
+	it('set up again by its project alone, then removed → gone', () => {
+		const stream = [
+			ran('crew setup store-front'),
+			ran('crew rm workstream store-front/main'),
+			answered(),
+		];
+
+		expect(jobOf(stream)).toBeNull();
+		expect(jobOf([...both, ran('crew setup store-front')])?.ref).toBe('store-front/main');
+	});
+
 	it('renamed → followed under its new name', () => {
 		const renamed = ran('crew rename workstream store-front/main billing');
 
@@ -186,23 +197,28 @@ describe('findSetupJob', () => {
 	});
 });
 
-describe('carryOver', () => {
-	const last = { ...onMac, id: 'first', repos: ['store-front'], ref: null };
-	const later = { ...onMac, id: 'later', repos: ['store-api'], ref: 'store-front/main' };
+describe('joinStream', () => {
+	const add = ran('crew add repo store-front --path=/c');
+	const second = ran('crew add repo store-api --path=/d');
+	const made = ran('crew add workstream store-front/main store-front store-api');
 
-	it('its first lines left the page → the same job, with all of its repos', () =>
-		expect(carryOver(last, later, [{ id: 'later' }])).toEqual({
-			...later,
-			id: 'first',
+	it('its first lines left the page → the same job, with all of its repos', () => {
+		const kept = joinStream([add, second], [second, made]);
+
+		expect(findSetupJob(kept)).toEqual({
+			...onMac,
+			id: add.id,
 			repos: ['store-front', 'store-api'],
-		}));
+			ref: 'store-front/main',
+		});
+	});
 
-	it.each([
-		['its first line still there', last, [{ id: 'first' }, { id: 'later' }]],
-		['the last one was over', { ...last, isCurrent: false }, [{ id: 'later' }]],
-		['on another machine', { ...last, machine: 'vm1' }, [{ id: 'later' }]],
-		['none before', null, [{ id: 'later' }]],
-	])('%s → the new one as read', (_, before, stream) =>
-		expect(carryOver(before, later, stream)).toBe(later),
-	);
+	it('a repo removed after that → stays removed', () => {
+		const removed = [second, ran('crew rm repo store-api'), answered()];
+
+		expect(findSetupJob(joinStream([add, second], removed))?.repos).toEqual(['store-front']);
+	});
+
+	it('nothing in common, a long time later → only what is there now', () =>
+		expect(joinStream([add], [made])).toEqual([made]));
 });

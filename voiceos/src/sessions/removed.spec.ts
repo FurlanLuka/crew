@@ -118,6 +118,31 @@ describe('createRemovedSweep', () => {
 	});
 });
 
+describe('createRemovedSweep, an ending that fails', () => {
+	it('→ the others end all the same, and nothing is thrown', async () => {
+		const ended: string[] = [];
+		let endings = 0;
+		const sweep = createRemovedSweep({
+			listHeld: () => ['store-front/main', 'signals/main'],
+			isRemoved: async () => true,
+			end: (ref) => {
+				if (ref === 'store-front/main') {
+					throw new Error('ENOSPC');
+				}
+
+				ended.push(ref);
+			},
+			onEnded: () => {
+				endings += 1;
+			},
+		});
+
+		await sweep([]);
+		expect(ended).toEqual(['signals/main']);
+		expect(endings).toBe(1);
+	});
+});
+
 describe('followRemovals, after each listing of a real crew adapter', () => {
 	const refresh = async (show: { code: number; stderr: string }, isListed = true) => {
 		const calls: string[] = [];

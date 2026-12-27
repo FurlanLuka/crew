@@ -16,6 +16,7 @@ import {
 	type SessionManagerOptions,
 	connectStore,
 	describeMissingFolder,
+	isSameFolder,
 } from './manager.js';
 import { SETUP_ORIENTATION, createSetupWorktree } from './setup-session.js';
 import { loadRegistry, recordSession } from './registry.js';
@@ -631,6 +632,52 @@ describe('a workstream that is gone from crew', () => {
 		expect(manager.listRunning()).toEqual([]);
 		expect(store.state.sessions[REF]?.error).toContain('made again');
 		expect(loadRegistry(registryFile)[REF]).toBeDefined();
+	});
+});
+
+describe('isSameFolder', () => {
+	const born = { disk: '1:7', bornMs: 100, changedMs: 150 };
+
+	it.each([
+		['a file made in it', { ...born, changedMs: 900 }, true],
+		['another folder', { ...born, disk: '1:8' }, false],
+		['deleted, and its number given again', { ...born, bornMs: 800, changedMs: 900 }, false],
+		['a disk with no birth times', { ...born, bornMs: 0, changedMs: 900 }, true],
+		['one that says the last change instead', { ...born, bornMs: 900, changedMs: 900 }, true],
+	])('%s', (_, now, isSame) => expect(isSameFolder(born, now)).toBe(isSame));
+});
+
+describe('removed while its Claude is still starting', () => {
+	it('→ none starts', async () => {
+		const REF = 'store-front/main';
+		const store = new Store();
+
+		store.dispatch({
+			type: 'worktrees',
+			worktrees: [{ ref: REF, label: REF, branch: '', cwd: '/w/main', dirs: [], isPinned: false }],
+		});
+
+		let answer = (_: string): void => undefined;
+		const fake = createFakeQuery();
+		const manager = new SessionManager({
+			...connectStore(store),
+			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-gone-')), 'sessions.json'),
+			home: '/h',
+			hasFolder: () => true,
+			fetchOrientation: () =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+			runQuery: fake.runQuery,
+		});
+
+		store.onEffect(manager.handle);
+		store.dispatch({ type: 'activate', ref: REF });
+		await waitTick();
+		manager.endRemoved(REF);
+		answer('');
+		await waitTick();
+		expect(manager.listRunning()).toEqual([]);
 	});
 });
 

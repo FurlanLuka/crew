@@ -27,11 +27,19 @@ export const createRemovedSweep = ({
 }: RemovedSweepOptions): RemovedSweep => {
 	let isSweeping = false;
 
-	const isGone = async (ref: string): Promise<boolean> => {
+	// Whether it was there to end: one that cannot be asked about, or ended, never holds the others back.
+	const endIfGone = async (ref: string): Promise<boolean> => {
 		try {
-			return await isRemoved(ref);
+			if (!(await isRemoved(ref))) {
+				return false;
+			}
+
+			log.info('workstream removed: its session ends', { ref });
+			end(ref);
+
+			return true;
 		} catch (error) {
-			log.warn('crew could not say whether it is removed', { ref, error: String(error) });
+			log.warn('a missing workstream was not settled', { ref, error: String(error) });
 
 			return false;
 		}
@@ -50,16 +58,14 @@ export const createRemovedSweep = ({
 			let hasEnded = false;
 
 			for (const ref of missing) {
-				if (await isGone(ref)) {
-					log.info('workstream removed: its session ends', { ref });
-					end(ref);
-					hasEnded = true;
-				}
+				hasEnded = (await endIfGone(ref)) || hasEnded;
 			}
 
 			if (hasEnded) {
 				onEnded?.();
 			}
+		} catch (error) {
+			log.warn('removed workstreams not looked for', { error: String(error) });
 		} finally {
 			isSweeping = false;
 		}

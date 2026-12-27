@@ -114,6 +114,16 @@ describe('listWorkstreamChecks', () => {
 		expect(checksOf({ status }).install).toBe('failed: store-front was cut short');
 	});
 
+	it('cut short while its dev server was tried → installed all the same', () => {
+		const status = {
+			projects: [
+				{ project: 'store-front', state: 'interrupted', steps: [], issues: [issue('smoke')] },
+			],
+		} as unknown as CrewSetupStatus;
+
+		expect(checksOf({ status }).install).toBe('ok: store-front');
+	});
+
 	it('not in crew, and Crew is done → no promise that it comes', () =>
 		expect(checksOf({ row: null, isCrewWorking: false }).install).toBe('waiting: Not in crew'));
 

@@ -199,13 +199,17 @@ describe('describeGoOn', () => {
 });
 
 describe('listNextWords', () => {
-	it('ready → opening it, by its name or without; at the dev server → going on too', () => {
+	it('ready → opening it, by its name or without; at the dev server → nothing that answers Crew', () => {
 		const ready = listNextWords('talk', 'store-front/main');
 
 		expect(ready).toContain('open store-front');
 		expect(ready).toContain('open it');
-		expect(ready).not.toContain('go on');
-		expect(listNextWords('server', 'store-front/main')).toContain('continue without one');
+		const early = listNextWords('server', 'store-front/main');
+
+		expect(early).toContain('continue without one');
+		expect(early).toContain('open store-front anyway');
+		expect(early).not.toContain('continue');
+		expect(early).not.toContain('go on');
 	});
 });
 

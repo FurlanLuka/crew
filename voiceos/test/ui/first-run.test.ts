@@ -109,6 +109,16 @@ const isSettingUpKnown = () =>
 		),
 	);
 
+// The server knows the row's button, so its words press it.
+const isNextKnown = () =>
+	waitUntil(() =>
+		h.os.received.some(
+			(message) =>
+				message.type === 'report' &&
+				message.panes.some(({ result }) => result.actions.some(({ id }) => id === 'setup_next')),
+		),
+	);
+
 const isInSession = async (page: Page) => {
 	await bigCard(page).locator('h2', { hasText: 'store-front' }).waitFor({ timeout: 15_000 });
 	await row(page).getByText('You can now talk to Claude about store-front').waitFor();
@@ -229,6 +239,7 @@ describe('the first run', () => {
 		await addServer();
 		serverIs('running');
 		await isTimeToTalk(page);
+		await runAsCrew({ type: 'rm_workstream', ref: REF, confirm: true });
 		dispatch({ type: 'worker_exited', ref: REF, error: null });
 		dispatch({ type: 'worktrees', worktrees: [] });
 		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
@@ -456,7 +467,7 @@ describe('the first run, talked to', () => {
 			await addServer();
 			serverIs('running');
 			await isTimeToTalk(page);
-			await page.waitForTimeout(500);
+			await isNextKnown();
 			await h.os.speak(words);
 			await isInSession(page);
 			expect(listSaid()).toEqual([]);
@@ -472,7 +483,13 @@ describe('the first run, talked to', () => {
 		await turnVoiceOn(page);
 		await addRepo();
 		await atStep(page, 'Dev server', 'None found');
-		await page.waitForTimeout(500);
+		await isNextKnown();
+		// An answer to Crew, never the button.
+		await h.os.speak('Go on.');
+		await waitUntil(() => listSaid().includes('Go on.'), 10_000);
+		await waitForTitle(page, 'Crew');
+		// Words said within a second of a message go on with it.
+		await page.waitForTimeout(1_500);
 		await h.os.speak('Continue without one.');
 		await isInSession(page);
 		await context.close();

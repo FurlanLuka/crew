@@ -10,6 +10,7 @@ import { type SetupInfo, useOsActions, useOverview } from '../os/os-context.js';
 import { ROOT } from '../os/tools/registry.js';
 import { screenOfPane } from '../os/tools/screens.js';
 import { openByRefActionOf } from '../os/tools/session-tools.js';
+import { useRemoved } from '../os/use-close-removed.js';
 import { useRootChip } from '../os/use-root-chip.js';
 import { useDictation, useSessionClient } from '../os/workspace/use-workspace.js';
 import { describeClaudeStep } from './claude-step.js';
@@ -145,10 +146,14 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 	});
 	const step: SetupStep = target ? 'talk' : setupStepOf(facts);
 	const { leave } = firstRun;
-	const { workstreams, isLoaded } = useOverview();
+	const { workstreams, isLoaded, error } = useOverview();
+	const isTargetMissing =
+		target !== null &&
+		isLoaded &&
+		error === null &&
+		!workstreams.some((each) => each.ref === target.ref);
 	// Removed or renamed before it was opened: the setup goes back to what crew has.
-	const isTargetGone =
-		target !== null && isLoaded && !workstreams.some((each) => each.ref === target.ref);
+	const isTargetGone = useRemoved(isTargetMissing ? [target.ref] : []).length > 0;
 	const shownRef = shownRefOf(main);
 
 	useOpenTarget({ target: isOn ? target : null, isOpening, main });

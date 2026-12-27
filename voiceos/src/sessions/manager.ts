@@ -97,17 +97,34 @@ export const describeMissingFolder = ({
 
 const REPLACED_FOLDER = 'Its folder was removed and made again. What you say next starts it there.';
 
-// Which folder a path names now; null when there is none, or it cannot be read. Never by its times: where
-// a disk keeps no birth time, that one moves with every file made in it.
-const readFolderId = (path: string): string | null => {
+interface FolderId {
+	disk: string;
+	bornMs: number;
+	changedMs: number;
+}
+
+// Which folder a path names now; null when there is none, or it cannot be read.
+const readFolderId = (path: string): FolderId | null => {
 	try {
 		const stats = statSync(path, { throwIfNoEntry: false });
 
-		return stats ? `${stats.dev}:${stats.ino}` : null;
+		return stats
+			? {
+					disk: `${stats.dev}:${stats.ino}`,
+					bornMs: stats.birthtimeMs,
+					changedMs: stats.ctimeMs,
+				}
+			: null;
 	} catch {
 		return null;
 	}
 };
+
+// A disk may give a new folder the number of the one just deleted: its birth tells them apart. Where a disk
+// keeps none, it reads as 0 or as the last change, which moves with every file made in it.
+export const isSameFolder = (before: FolderId, now: FolderId): boolean =>
+	before.disk === now.disk &&
+	(before.bornMs === now.bornMs || now.bornMs === 0 || now.bornMs === now.changedMs);
 
 export class SessionManager {
 	// Owns processes, never state: every change it observes goes back through emit.
@@ -118,7 +135,7 @@ export class SessionManager {
 	// A forked task's /compact, sent ahead of its first words to that worker.
 	private firstInputs = new Map<string, { worker: Worker; text: string }>();
 	// The folder each worker started in: a path outlives the folder it named.
-	private folders = new Map<string, { path: string; id: string }>();
+	private folders = new Map<string, { path: string; id: FolderId }>();
 	private generation = 0;
 	private tasks: TaskClaims;
 	readonly permissions: PermissionBridge;
@@ -409,7 +426,7 @@ export class SessionManager {
 		for (const [ref, folder] of [...this.folders]) {
 			const now = readFolderId(folder.path);
 
-			if (this.workers.has(ref) && now !== null && now !== folder.id) {
+			if (this.workers.has(ref) && now !== null && !isSameFolder(folder.id, now)) {
 				log.info('its folder was made again: stopped', { ref });
 				this.stop(ref);
 				this.options.emit({ type: 'worker_exited', ref, error: REPLACED_FOLDER });
