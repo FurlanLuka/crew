@@ -30,7 +30,7 @@ export const NotificationsLine = () => {
 	return (
 		<div className="os-hint-line">
 			<span>
-				{after ?? line ?? 'Want to know when a session needs you?'}{' '}
+				{after ?? (isPressed ? line : null) ?? 'Want to know when a session needs you?'}{' '}
 				{!after && (
 					<button
 						type="button"

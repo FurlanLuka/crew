@@ -1,9 +1,9 @@
 // The phone's notifications as a card shows them: where they stand, and the switches.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ApiPush } from '../../api/schema.js';
 import { clientLog } from '../client-log.js';
 import { describeObstacle, type NotificationState, stateOf } from './notification-state.js';
-import { listDrafts } from '../os/composer.js';
+import { drafts } from '../os/composer.js';
 import { forgetKeptDrafts, keepDrafts } from '../os/kept-drafts.js';
 import {
 	bringTogether,
@@ -32,10 +32,8 @@ export interface Notifications {
 	// The last one never got through.
 	hasFailed: boolean;
 	isBusy: boolean;
-	// What the last press came to.
+	// What the last press came to, or why they could not be read or mended since.
 	line: string | null;
-	// Why they could not be read or mended, with nothing pressed.
-	trouble: string | null;
 	turnOn: () => void;
 	turnOff: () => void;
 	setWantsFinished: (wantsFinished: boolean) => void;
@@ -60,8 +58,8 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 	const [push, setPush] = useState<ApiPush | null>(null);
 	const [facts, setFacts] = useState(readFacts);
 	const [line, setLine] = useState<string | null>(null);
-	// Why they could not be read or mended, until they are.
-	const [trouble, setTrouble] = useState<string | null>(null);
+	// The trouble the last refresh said: gone once one goes well, where what a press came to stays.
+	const trouble = useRef<string | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
 
 	const refresh = useCallback(async () => {
@@ -69,10 +67,11 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 
 		try {
 			setPush(await bringTogether());
-			setTrouble(null);
+			setLine((current) => (current === trouble.current ? null : current));
 		} catch (error) {
 			logFailure('reading', error);
-			setTrouble(describeFailure(error));
+			trouble.current = describeFailure(error);
+			setLine(trouble.current);
 			// Where they stand all the same: with no state there is no button to try again with.
 			await readStanding().then(setPush, () => undefined);
 		}
@@ -99,7 +98,6 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 	const run = async (what: string, act: () => Promise<string | null>): Promise<void> => {
 		setIsBusy(true);
 		setLine(null);
-		setTrouble(null);
 
 		try {
 			setLine(await act());
@@ -121,7 +119,6 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 		hasFailed: push?.mine?.hasFailed ?? false,
 		isBusy,
 		line,
-		trouble,
 		turnOn: () =>
 			void run('turning on', async () => {
 				const turned = await turnOn();
@@ -189,7 +186,7 @@ export const useNotificationUpkeep = (isPhoneKey: boolean): void => {
 		clear();
 		bringTogether().catch((error: unknown) => logFailure('upkeep', error));
 		// A tap on one loads crew anew. What was kept is let go only here, where leaving keeps it again.
-		const leave = () => keepDrafts(listDrafts());
+		const leave = () => keepDrafts(drafts);
 
 		forgetKeptDrafts();
 

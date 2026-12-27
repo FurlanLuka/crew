@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
 	drafts,
-	listDrafts,
-	noteOnItsWay,
 	isDictatingHere,
 	keepWords,
 	liveWordsOf,
@@ -10,14 +8,12 @@ import {
 	fillBox,
 	onBox,
 	onSent,
-	openDraft,
 	placeholderOf,
 	takenAfter,
 	takeFocusFor,
 	takesSpeech,
 } from './composer.js';
-import type { ApiSession } from '../../api/schema.js';
-import { permission, session, summary } from './spec-fixtures.js';
+import { permission, summary } from './spec-fixtures.js';
 
 describe('placeholderOf', () => {
 	it.each([
@@ -276,53 +272,5 @@ describe('fillBox', () => {
 
 		expect(shown).toEqual(['Add a repo: ']);
 		clear();
-	});
-});
-
-describe('words sent and not answered yet', () => {
-	const REF = 'store-front/main';
-	const said = (text: string): ApiSession['stream'] => ({
-		items: [{ id: 'i1', at: 1, kind: 'user', text }],
-		before: null,
-	});
-
-	it('marked while on their way; refused → plain again a moment later, unless sent again', async () => {
-		const isMarked = () => listDrafts().find(({ ref }) => ref === REF)?.isMaybeSent;
-
-		drafts.set(REF, 'run the tests');
-		expect(isMarked()).toBe(false);
-
-		const settle = noteOnItsWay(REF, 'run the tests');
-
-		settle();
-		expect(isMarked()).toBe(true);
-		const settleAgain = noteOnItsWay(REF, 'run the tests');
-
-		await Bun.sleep(600);
-		expect(isMarked()).toBe(true);
-
-		settleAgain();
-		await Bun.sleep(600);
-		expect(isMarked()).toBe(false);
-		drafts.delete(REF);
-	});
-
-	it.each<[string, Partial<ApiSession>, string]>([
-		['said in the session', { stream: said('run the tests') }, ''],
-		['queued there', { queue: [{ id: 'q1', text: 'run the tests', at: 1 }] }, ''],
-		['not there', { stream: said('something else') }, 'run the tests'],
-	])('%s → the box opens with %p left', (_name, overrides, left) => {
-		drafts.set(REF, 'run the tests');
-		noteOnItsWay(REF, 'run the tests');
-		expect(openDraft(session({ ref: REF, ...overrides }))).toBe(left);
-		drafts.delete(REF);
-	});
-
-	it('typed on since, or never sent → left as they are, whatever the session last heard', () => {
-		drafts.set(REF, 'run the tests, then push');
-		expect(openDraft(session({ ref: REF, stream: said('run the tests, then push') }))).toBe(
-			'run the tests, then push',
-		);
-		drafts.delete(REF);
 	});
 });

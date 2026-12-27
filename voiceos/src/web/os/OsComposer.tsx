@@ -26,10 +26,8 @@ import {
 	drafts,
 	isDictatingHere,
 	liveWordsOf,
-	noteOnItsWay,
 	onBox,
 	onSent,
-	openDraft,
 	placeholderOf,
 	SEND_ACTION,
 	takenAfter,
@@ -65,7 +63,7 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 	const found = useDictation();
 	const dictation = found && isDictatingHere(found.capture, pane.id) ? found : null;
 	const ref = session.ref;
-	const [text, setText] = useState(() => openDraft(session));
+	const [text, setText] = useState(() => drafts.get(ref) ?? '');
 	const [isSending, setIsSending] = useState(false);
 	// Send pressed while a file still uploads: sent once it is in, so the words take it along.
 	const [isHeld, setIsHeld] = useState(false);
@@ -258,10 +256,8 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		}
 
 		setIsSending(true);
-		const settle = noteOnItsWay(ref, text);
 		const result = await act(sendRequest(ref, words || ATTACHED_ONLY_TEXT));
 
-		settle();
 		setIsSending(false);
 
 		if (result.ok) {

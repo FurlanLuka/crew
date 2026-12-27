@@ -221,7 +221,7 @@ export const readStanding = (): Promise<ApiPush> =>
 	inTurn(async (signal) => {
 		const push = await readPush(signal);
 
-		return (await findSubscription()) ? push : { ...push, mine: null };
+		return !readFacts().hasPush || (await findSubscription()) ? push : { ...push, mine: null };
 	});
 
 let mending: Promise<ApiPush> | null = null;

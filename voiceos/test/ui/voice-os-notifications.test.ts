@@ -449,29 +449,22 @@ describe('a session asks', () => {
 		await context.close();
 	});
 
-	it.each([
-		['crew has them → not in the box, to go twice', true, ''],
-		['crew never got them → still in the box', false, 'run the deploy'],
-	])('tapped while the words are on their way, %s', async (_name, isTaken, left) => {
+	it('tapped while the words are on their way → still in the box, since crew may not have them', async () => {
 		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
 		let isAsked = false;
 
-		await page.route('**/api/v1/**', async (route) => {
+		await page.route('**/api/v1/**', (route) => {
 			if (route.request().method() !== 'POST' || !route.request().postData()?.includes('deploy')) {
 				return route.fallback();
 			}
 
-			if (isTaken) {
-				await route.fetch();
-			}
-
-			// The page never hears.
+			// Never gets there.
 			isAsked = true;
 		});
 		await typeInSignals(page, 'run the deploy');
 		await bigCard(page).getByRole('button', { name: 'Send', exact: true }).click();
 		await waitUntil(() => isAsked);
-		expect(await wordsAfterTap(page)).toBe(left);
+		expect(await wordsAfterTap(page)).toBe('run the deploy');
 		await context.close();
 	});
 
