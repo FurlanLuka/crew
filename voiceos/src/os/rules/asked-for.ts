@@ -180,11 +180,13 @@ const POINTERS = new Set(['this', 'that', 'it', 'these', 'those']);
 const isOnlyAsking = (text: string, { said = [], isSaidWhole }: Asking): boolean => {
 	const isAsking = (word: string) => ASKING.has(word) || OPENERS.has(word);
 
-	// A phrase's words mean it only together, and its name without the verb only alone: "Setup" is no
+	// A phrase's words mean it only together, and its name without the verb only alone: "Setup please" is no
 	// text, "set up a new one" is.
 	if (isSaidWhole) {
 		const words = spokenWordsOf(text);
-		const isName = said.some((phrase) => phrase.split(' ').slice(1).join(' ') === words.join(' '));
+		const bare = (all: string[]) =>
+			all.filter((word) => word !== 'the' && !AROUND.has(word)).join(' ');
+		const isName = said.some((phrase) => bare(phrase.split(' ').slice(1)) === bare(words));
 
 		return (
 			isName ||

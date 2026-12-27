@@ -41,6 +41,8 @@ describe('asking Setup, with a session on screen', () => {
 		['Setup', ''],
 		['the set up session', ''],
 		['crew', ''],
+		['crew please', ''],
+		['okay, to the Setup', ''],
 		['ask crew please', ''],
 		['set up a new one', 'set up a new one'],
 	])('a model points at “%s” → its words are “%s”', (piece, words) =>
