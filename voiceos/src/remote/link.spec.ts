@@ -284,9 +284,15 @@ describe('a remote over a link', () => {
 		report({ type: 'workstream_gone', ref: 'store/main', movedTo: 'store/cart' });
 		await until(() => store.state.names[NEW] === undefined, 'the rename');
 		store.dispatch({ type: 'set_mode', ref: NEW, mode: 'ask', by: 'page' });
+
+		// Heard, not looked for: the link is back at once, between two looks.
+		let hasDropped = false;
+
+		store.subscribe(() => {
+			hasDropped ||= !isConnected(store);
+		});
 		network.cut();
-		await until(() => !isConnected(store), 'dropped');
-		await until(() => isConnected(store), 'back');
+		await until(() => hasDropped && isConnected(store), 'dropped and back');
 		expect(store.state.modes[NEW]?.mode).toBe('ask');
 	});
 
