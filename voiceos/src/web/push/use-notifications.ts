@@ -59,7 +59,7 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 	const [facts, setFacts] = useState(readFacts);
 	// What the last press came to.
 	const [said, setSaid] = useState<string | null>(null);
-	// Why they could not be read or mended since, until they are.
+	// Why a press or a look at them failed, until one goes well.
 	const [trouble, setTrouble] = useState<string | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
 
@@ -106,7 +106,7 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 			setTrouble(null);
 		} catch (error) {
 			logFailure(what, error);
-			setSaid(describeFailure(error));
+			setTrouble(describeFailure(error));
 		} finally {
 			setFacts(readFacts());
 			setIsBusy(false);

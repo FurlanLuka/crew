@@ -13,6 +13,8 @@ const WISH = 'crew.notifications';
 const FINISHED = 'crew.notificationsFinished';
 // A browser's push service may never answer: the next press must not wait for it.
 const TURN_MS = 20_000;
+// Turning off needs only one of the two: neither may keep the other's answer waiting for long.
+const HALF_MS = 5_000;
 
 export const readFacts = (): BrowserFacts => ({
 	platform: readPlatform(navigator.userAgent, navigator.maxTouchPoints),
@@ -124,7 +126,8 @@ const tellCrew = async (push: ApiPush, signal: AbortSignal): Promise<ApiPush> =>
 			endpoint,
 			p256dh: keys?.p256dh,
 			auth: keys?.auth,
-			...(readKept(FINISHED) === 'on' ? { wantsFinished: true } : {}),
+			// Only when crew has none: it knows better otherwise.
+			...(!push.mine && readKept(FINISHED) === 'on' ? { wantsFinished: true } : {}),
 		},
 	});
 };
@@ -188,9 +191,18 @@ const dropSubscription = async (signal: AbortSignal): Promise<void> => {
 // With either half gone nothing rings any more: a phone out of crew's reach can still turn them off. The
 // half left over goes when crew is next opened.
 const takeAway = async (signal: AbortSignal): Promise<void> => {
+	const late = new AbortController();
+	const stop = () => late.abort(new Error('took too long'));
+	const isLate = new Promise<never>((_resolve, reject) => {
+		late.signal.addEventListener('abort', () => reject(late.signal.reason));
+	});
+
+	signal.addEventListener('abort', stop);
+	setTimeout(stop, HALF_MS);
+
 	const [crews, browsers] = await Promise.allSettled([
-		ask(pushSchema, 'DELETE', { signal }),
-		dropSubscription(signal),
+		ask(pushSchema, 'DELETE', { signal: late.signal }),
+		Promise.race([dropSubscription(late.signal), isLate]),
 	]);
 
 	if (crews.status === 'rejected' && browsers.status === 'rejected') {
@@ -206,13 +218,18 @@ export const turnOff = (): Promise<void> =>
 		clientLog('info', 'push', 'turned off');
 	});
 
-export const saveWantsFinished = async (wantsFinished: boolean): Promise<ApiPush> => {
-	const push = await ask(pushSchema, 'POST', { path: '/settings', body: { wantsFinished } });
+export const saveWantsFinished = (wantsFinished: boolean): Promise<ApiPush> =>
+	inTurn(async (signal) => {
+		const push = await ask(pushSchema, 'POST', {
+			path: '/settings',
+			body: { wantsFinished },
+			signal,
+		});
 
-	keepWish(FINISHED, wantsFinished ? 'on' : 'off');
+		keepWish(FINISHED, wantsFinished ? 'on' : 'off');
 
-	return push;
-};
+		return push;
+	});
 
 export const sendTest = async (): Promise<void> => {
 	await ask(acceptedSchema, 'POST', { path: '/test' });
@@ -221,6 +238,11 @@ export const sendTest = async (): Promise<void> => {
 const mend = async (signal: AbortSignal): Promise<ApiPush> => {
 	const push = await readPush(signal);
 	const { hasPush, permission } = readFacts();
+
+	// An answer to the last press may never have come.
+	if (push.mine) {
+		keepWish(FINISHED, push.mine.wantsFinished ? 'on' : 'off');
+	}
 
 	if (!hasPush || permission !== 'granted') {
 		return push;

@@ -47,17 +47,21 @@ const open = async (address) => {
 	const windows = await self.clients.matchAll({ type: 'window' });
 	const shown = windows.find((each) => each.visibilityState === 'visible') ?? windows[0];
 
-	if (!shown) {
-		await self.clients.openWindow(url.href);
+	if (shown) {
+		try {
+			await shown.focus();
 
-		return;
+			// Even when it says it is there: a window goes by the address it was loaded at, whatever
+			// session it shows now.
+			await shown.navigate(url.href);
+
+			return;
+		} catch {
+			// Closed meanwhile, or not to be brought to the front.
+		}
 	}
 
-	await shown.focus();
-
-	// Even when it says it is there: a window goes by the address it was loaded at, whatever session it
-	// shows now.
-	await shown.navigate(url.href);
+	await self.clients.openWindow(url.href);
 };
 
 self.addEventListener('notificationclick', (event) => {

@@ -285,7 +285,8 @@ export const createPushSender = ({
 			if (outcome === 'sent') {
 				await response.body?.cancel();
 			} else {
-				const reason = readReason(await response.text());
+				// The status is the answer: a body that never comes changes nothing.
+				const reason = await response.text().then(readReason, () => null);
 
 				log.warn('the push service refused', { host, status: response.status, reason });
 			}

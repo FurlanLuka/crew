@@ -19,6 +19,7 @@ interface FakeWindow {
 	url: string;
 	visibilityState: string;
 	isUncontrolled?: boolean;
+	isGone?: boolean;
 }
 
 const run = (windows: FakeWindow[] = []) => {
@@ -27,7 +28,13 @@ const run = (windows: FakeWindow[] = []) => {
 	const did: string[] = [];
 	const clients = windows.map((each, index) => ({
 		...each,
-		focus: async () => void did.push(`focus ${index}`),
+		focus: async () => {
+			if (each.isGone) {
+				throw new TypeError('no such window');
+			}
+
+			did.push(`focus ${index}`);
+		},
 		navigate: async (url: string) => {
 			did.push(`navigate ${index} ${url}`);
 		},
@@ -147,6 +154,13 @@ describe('a tap', () => {
 		const { did, tap } = run([
 			{ url: `${ORIGIN}/chat`, visibilityState: 'visible', isUncontrolled: true },
 		]);
+
+		await tap(SESSION);
+		expect(did).toEqual(['close', `open ${SESSION}`]);
+	});
+
+	it('a page closed meanwhile → a new one', async () => {
+		const { did, tap } = run([{ url: `${ORIGIN}/chat`, visibilityState: 'visible', isGone: true }]);
 
 		await tap(SESSION);
 		expect(did).toEqual(['close', `open ${SESSION}`]);

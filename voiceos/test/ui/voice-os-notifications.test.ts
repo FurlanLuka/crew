@@ -668,6 +668,44 @@ describe('one half lost, then crew opened again', () => {
 		await context.close();
 	});
 
+	it('turning on failed, and it came about later → nothing left of the failure', async () => {
+		const { context, page, item } = await openSettings();
+
+		await page.evaluate(() => localStorage.setItem('test.isOffline', '1'));
+		await item.getByRole('button', { name: 'Turn on' }).click();
+		await item.getByRole('status').waitFor();
+		await page.evaluate(() => {
+			localStorage.removeItem('test.isOffline');
+			document.dispatchEvent(new Event('visibilitychange'));
+		});
+		await stateIs(page, 'on');
+		expect(await item.getByRole('status').count()).toBe(0);
+		await context.close();
+	});
+
+	it('finished turned off, its answer lost on the way → stays off', async () => {
+		const { context, page, item } = await turnOnInSettings();
+		const box = item.getByRole('checkbox');
+		const saved = page.waitForResponse((reply) => reply.url().endsWith('/push/settings'));
+
+		await box.click();
+		await saved;
+		await page.route('**/push/settings', async (route) => {
+			await route.fetch();
+			await route.abort();
+		});
+		await box.click();
+		await item.getByRole('status').waitFor();
+		await page.unroute('**/push/settings');
+		await page.reload();
+		await stateIs(page, 'on');
+		expect(await box.isChecked()).toBe(false);
+		expect(await page.evaluate(() => localStorage.getItem('crew.notificationsFinished'))).toBe(
+			'off',
+		);
+		await context.close();
+	});
+
 	it('turning on failed, crew opened again → said, and it can be tried again', async () => {
 		const { context, page, item } = await openSettings();
 
@@ -759,23 +797,33 @@ describe('one half lost, then crew opened again', () => {
 		await context.close();
 	});
 
-	it('turned off out of crew’s reach → the browser’s half goes at once, crew’s when it is back', async () => {
-		const { context, page, item } = await turnOnInSettings();
+	it.each([
+		['refused at once', true],
+		['never answered', false],
+	])(
+		'turned off out of crew’s reach, %s → off here at once, there when it is back',
+		async (_name, isRefused) => {
+			const { context, page, item } = await turnOnInSettings();
 
-		await page.route('**/api/v1/push', (route) =>
-			route.request().method() === 'DELETE' ? route.abort() : route.fallback(),
-		);
-		await item.getByRole('button', { name: 'Turn off' }).click();
-		await stateIs(page, 'off');
-		expect(await subscribedWith(page)).toBeNull();
-		expect(await has()).toBe(true);
+			await page.route('**/api/v1/push', (route) => {
+				if (route.request().method() !== 'DELETE') {
+					return route.fallback();
+				}
 
-		await page.unroute('**/api/v1/push');
-		await page.reload();
-		await stateIs(page, 'off');
-		expect(await has()).toBe(false);
-		await context.close();
-	});
+				return isRefused ? route.abort() : undefined;
+			});
+			await item.getByRole('button', { name: 'Turn off' }).click();
+			await stateIs(page, 'off');
+			expect(await subscribedWith(page)).toBeNull();
+			expect(await has()).toBe(true);
+
+			await page.unroute('**/api/v1/push');
+			await page.reload();
+			await stateIs(page, 'off');
+			expect(await has()).toBe(false);
+			await context.close();
+		},
+	);
 
 	it('never on → nothing is asked or subscribed', async () => {
 		const { context, page } = await openSettings();

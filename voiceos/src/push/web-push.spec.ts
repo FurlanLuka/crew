@@ -234,6 +234,18 @@ describe('what the log says of a failure', () => {
 		expect(await answer('{"reason":"see https://x/abc"}')).toContain('"reason":null');
 	});
 
+	it('an answer that breaks off → still what its status says', async () => {
+		const broken = new ReadableStream({
+			start: (controller) => controller.error(new Error('reset')),
+		});
+		const send = createPushSender({
+			vapid,
+			fetch: async () => new Response(broken, { status: 410 }),
+		});
+
+		expect(await send(setup().request)).toBe('gone');
+	});
+
 	it('sent → nothing', async () => {
 		const { send, request } = setup();
 
