@@ -12,6 +12,8 @@ type PageOptions = {
   body: string;
   navBar?: boolean;
   flat?: boolean;
+  // Its own class on <body>, for a page with a look of its own.
+  bodyClass?: string;
 };
 
 const NAV_LINKS: { section: Section; href: string; label: string }[] = [
@@ -24,16 +26,25 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function nav(section: Section, bar: boolean): string {
+function siteLinks(section?: Section): string {
   const links = NAV_LINKS.map(
     (link) => `<a class="navlink${link.section === section ? ' on' : ''}" href="${link.href}">${link.label}</a>`,
-  ).join('\n');
+  );
 
+  return [...links, `<a class="navlink" href="${REPO_URL}">GitHub</a>`].join('\n');
+}
+
+export function siteFooter(): string {
+  return `<footer class="wrap site-foot"><div><span>Crew</span>
+${siteLinks()}
+</div></footer>`;
+}
+
+function nav(section: Section, bar: boolean): string {
   return `<nav class="site-nav wrap${bar ? ' bar' : ''}" aria-label="Site">
 <a class="brand" href="/">Crew</a>
 <span class="grow"></span>
-${links}
-<a class="navlink" href="${REPO_URL}">GitHub</a>
+${siteLinks(section)}
 </nav>`;
 }
 
@@ -41,6 +52,7 @@ export function page(options: PageOptions): string {
   const url = `${SITE_URL}${options.path}`;
   const description = escapeHtml(options.description);
   const title = escapeHtml(options.title);
+  const bodyClass = [options.flat && 'flat', options.bodyClass].filter(Boolean).join(' ');
 
   return `<!doctype html>
 <html lang="en">
@@ -60,7 +72,7 @@ export function page(options: PageOptions): string {
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body${options.flat ? ' class="flat"' : ''}>
+<body${bodyClass ? ` class="${bodyClass}"` : ''}>
 ${nav(options.section, options.navBar ?? false)}
 ${options.body}
 </body>

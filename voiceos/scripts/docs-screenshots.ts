@@ -1,4 +1,4 @@
-// The screenshots in docs/images/chat/, crew/ and tutorials/, rendered from the real page
+// The screenshots in docs/images/chat/, crew/, tutorials/ and site/ (the front page), rendered from the real page
 // and a made-up state: the demo store (store-front and store-api) on this Mac and a build box.
 //
 // Rerun after a UI change that the docs show: `bun run
@@ -812,7 +812,7 @@ const buildWorld = ({
 	return play(steps);
 };
 
-type ShotDir = 'chat' | 'crew' | 'tutorials';
+type ShotDir = 'chat' | 'crew' | 'tutorials' | 'site';
 
 interface Shot {
 	// Where it is written under docs/images: chat/<name>.png unless set.
@@ -827,6 +827,8 @@ interface Shot {
 	// How long a setup runner takes in this shot's crew.
 	runMs?: number;
 	viewport?: { width: number; height: number };
+	// Twice the pixels: a picture the site shows near its own size.
+	isSharp?: boolean;
 	world?: WorldOptions;
 	// What happens after the shared world, before the shot.
 	stage?: (world: State) => State;
@@ -1135,7 +1137,120 @@ const reinstallWrk1 = (crew: FakeCrew): void => {
 	void crew.runCrew(LOCAL_MACHINE, { type: 'setup_rerun', ref: WRK1 });
 };
 
+// The site's front page: Crew setting up its example, a web shop of three repos. frontend is proved,
+// backend is being tried in a fresh copy, infra is next.
+const shopRemote = (name: string): string => `git@github.com:you/${name}.git`;
+
+const SHOP_REPOS: CrewProject[] = [
+	{
+		name: 'frontend',
+		path: `${LOCAL_HOME}/.crew/projects/frontend`,
+		dev_servers: [{ name: 'web', port: 5173, command: 'npm run dev' }],
+		bindings: [{ var: 'VITE_API_URL', value: '{{backend/api}}' }],
+		remote: shopRemote('frontend'),
+	},
+	{
+		name: 'backend',
+		path: `${LOCAL_HOME}/.crew/projects/backend`,
+		dev_servers: [{ name: 'api', port: 8000, command: 'uv run uvicorn app.main:app --port $PORT' }],
+		remote: shopRemote('backend'),
+	},
+	{
+		name: 'infra',
+		path: `${LOCAL_HOME}/.crew/projects/infra`,
+		dev_servers: [],
+		remote: shopRemote('infra'),
+	},
+];
+
+const CHECK_MS = 60_000;
+
+const seedShop = (crew: FakeCrew): void => {
+	const mac = crew.machines[LOCAL_MACHINE];
+
+	if (!mac) {
+		return;
+	}
+
+	const checkOf = (name: string, startedAt: number) => ({
+		startedAt,
+		projects: [name],
+		failing: [],
+		kept: [],
+	});
+
+	mac.projects = SHOP_REPOS;
+	mac.workspaces = [];
+	mac.worktrees = [];
+	mac.checks = {
+		frontend: checkOf('frontend', 0),
+		// Into its last step, its dev server.
+		backend: checkOf('backend', Date.now() - CHECK_MS * 0.8),
+	};
+};
+
+const setUpTheShop = (): State => {
+	const { steps, at } = timeline();
+
+	at(
+		600,
+		{ type: 'worktrees', worktrees: [worktree(SETUP_REF, 'Crew', true)] },
+		{ type: 'session_started', ref: SETUP_REF },
+		{ type: 'session_model', ref: SETUP_REF, model: MODEL },
+		{ type: 'context_usage', ref: SETUP_REF, used: 61_000, max: 1_000_000 },
+	);
+	at(
+		95,
+		{
+			type: 'send',
+			ref: SETUP_REF,
+			text: 'Add our frontend, backend and infra repos and work out how they run',
+		},
+		{ type: 'turn_started', ref: SETUP_REF },
+		...SHOP_REPOS.flatMap(({ name }) =>
+			crewRan(`crew add repo ${name} ${shopRemote(name)}`, `Added repo ${name}`),
+		),
+		...crewRan(
+			'crew dev add frontend --name=web --cmd="npm run dev" --port=5173',
+			"Added dev server 'web'",
+		),
+		...crewRan(
+			'crew dev add backend --name=api --cmd="uv run uvicorn app.main:app" --port=8000',
+			"Added dev server 'api'",
+		),
+		...crewRan(
+			"crew add binding frontend VITE_API_URL '{{backend/api}}'",
+			'Added binding VITE_API_URL',
+		),
+		...crewRan('crew check repo frontend --wait', 'frontend: ok'),
+		{
+			type: 'tool',
+			ref: SETUP_REF,
+			name: 'Bash',
+			summary: 'run crew check repo backend --wait',
+		},
+	);
+
+	return play(steps);
+};
+
+// Only the top of the page: the site fades it out before the box.
+const shopShot = (name: string, width: number, height: number): Shot => ({
+	name,
+	dir: 'site',
+	path: sessionPath(SETUP_REF),
+	viewport: { width, height: height + 260 },
+	height,
+	isSharp: true,
+	runMs: CHECK_MS,
+	stage: setUpTheShop,
+	crewSetup: seedShop,
+});
+
 const SHOTS: Shot[] = [
+	shopShot('setup-wide', 1240, 700),
+	shopShot('setup-medium', 820, 640),
+	shopShot('setup-narrow', PHONE.width, 620),
 	{
 		name: 'hero',
 		path: sessionPath(REMOTE_MAIN),
@@ -1542,7 +1657,11 @@ const shoot = async (browser: Browser, gateway: Gateway, shot: Shot): Promise<vo
 	const viewport = shot.viewport ?? VIEWPORT;
 	const context = await browser.newContext({
 		viewport,
-		...(viewport.width <= PHONE.width ? { deviceScaleFactor: 2, hasTouch: true } : {}),
+		...(viewport.width <= PHONE.width
+			? { deviceScaleFactor: 2, hasTouch: true }
+			: shot.isSharp
+				? { deviceScaleFactor: 2 }
+				: {}),
 		...(shot.phoneLink ? { userAgent: PHONE_AGENTS[shot.phoneLink] } : {}),
 		permissions: ['microphone'],
 		// The page at rest: nothing moving.

@@ -2,9 +2,10 @@
 // Run from anywhere: `bun site/build.ts`. Release dates come from git tags, so CI checks out full history.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { landingPage, startPage } from './home';
+import { landingPage } from './landing';
 import { escapeHtml, page, REPO_URL } from './layout';
 import { firstParagraph, firstSentence, inlineHtml, renderMarkdown, type Routes } from './markdown';
+import { startPage } from './start';
 
 type Guide = { slug: string; file: string; kicker: string; blurb: string; featured?: boolean };
 
