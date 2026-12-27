@@ -3,7 +3,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { landingPage } from './landing';
-import { escapeHtml, page, REPO_URL } from './layout';
+import { escapeHtml, page, REPO_URL, SITE_URL } from './layout';
 import { firstParagraph, firstSentence, inlineHtml, renderMarkdown, type Routes } from './markdown';
 import { startPage } from './start';
 
@@ -366,9 +366,10 @@ function checkLinks(): void {
       continue;
     }
 
-    const html = readFileSync(join(DIST_DIR, file), 'utf8');
+    // The page's own address and its preview picture are written in full.
+    const html = readFileSync(join(DIST_DIR, file), 'utf8').replaceAll(`"${SITE_URL}/`, '"/');
 
-    for (const [, link = ''] of html.matchAll(/ (?:href|src|srcset)="([/#][^"]*)"/g)) {
+    for (const [, link = ''] of html.matchAll(/ (?:href|src|srcset|content)="([/#][^"]*)"/g)) {
       const [address = '', anchor] = link.split('#');
       const path = address.split('?')[0];
       const target = path ? fileOf(path) : join(DIST_DIR, file);

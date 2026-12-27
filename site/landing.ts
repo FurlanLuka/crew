@@ -221,11 +221,11 @@ ${example}
 </div>
 </li>`;
 
-const shot = (name: string): string => {
+const shot = (attribute: 'src' | 'srcset', name: string): string => {
   const src = `/images/site/${name}.png`;
   const { width, height } = imageSize(src);
 
-  return `"${src}" width="${width}" height="${height}"`;
+  return `${attribute}="${src}" width="${width}" height="${height}"`;
 };
 
 export function landingPage(): string {
@@ -238,9 +238,9 @@ ${install()}
 </div>
 <div class="wrap screen">
 <picture>
-<source media="(max-width: 560px)" srcset=${shot('setup-narrow')}>
-<source media="(max-width: 960px)" srcset=${shot('setup-medium')}>
-<img src=${shot('setup-wide')} alt="Crew, the session that sets things up, adding a web shop's frontend, backend and infra repos, with the checks each one goes through beside it">
+<source media="(max-width: 560px)" ${shot('srcset', 'setup-narrow')}>
+<source media="(max-width: 960px)" ${shot('srcset', 'setup-medium')}>
+<img ${shot('src', 'setup-wide')} alt="Crew, the session that sets things up, adding a web shop's frontend, backend and infra repos, with the checks each one goes through beside it">
 </picture>
 </div>
 </header>
@@ -264,7 +264,7 @@ ${install()}
 </section>
 <section class="fine" aria-label="Good to know">
 <div><h3>Free and open source</h3><p>MIT licensed. Sessions run on your own Claude Code login.</p></div>
-<div><h3>Voice is optional</h3><p>Dictation needs your own Soniox key. Talking to the page needs Jev and Anthropic keys too. What you say, and some of what your sessions write, goes to them. <a href="/guides/chat/#privacy-and-cost">What is sent, and what it costs.</a></p></div>
+<div><h3>Voice is optional</h3><p>Dictation needs your own Soniox key. Talking to the page needs Jev and Anthropic keys too. What you say, what the page shows and some of what your sessions write then goes to those three. <a href="/guides/chat/#privacy-and-cost">What is sent, and what it costs.</a></p></div>
 <div><h3>Still young</h3><p>I build crew with crew every day. <a href="${REPO_URL}/issues">Tell me when it breaks.</a></p></div>
 </section>
 </main>
