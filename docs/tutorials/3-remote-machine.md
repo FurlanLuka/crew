@@ -117,7 +117,7 @@ There's nothing new to learn here. Setup works on every machine you have, so I n
 It runs the same crew commands there, over SSH: crew clones into `~/.crew/projects` on the VM, with
 the VM's git access, and makes `store/main` there. Each recorded line says which machine it was on.
 
-![Setup setting the store up on Build box: the crew commands it ran there, each recorded line ending in "on store-vm"](../images/crew/machine-crew.png)
+![The Setup session adding the store on Build box: the crew commands it ran there, each recorded line ending in "on store-vm"](../images/crew/machine-crew.png)
 
 The pages cover it too. Workstreams and Repos list every machine's, and **New workstream** and **Add
 a repo** ask which machine.

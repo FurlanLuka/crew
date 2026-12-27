@@ -203,7 +203,7 @@ export const SetupChecksCard = () => {
 					isCrewWorking={isCrewWorking}
 				/>
 			)}
-			{!job && <div className="os-item c-dim">Setup is not setting anything up now.</div>}
+			{!job && <div className="os-item c-dim">Nothing is being set up now.</div>}
 		</SideFrame>
 	);
 };

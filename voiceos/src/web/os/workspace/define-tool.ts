@@ -231,6 +231,8 @@ export interface ActionOptions {
 	hint?: string;
 	/** What asks for it, in so many words: a request that says none of these never runs it */
 	said?: string[];
+	// No word may come between a phrase's own.
+	isSaidWhole?: boolean;
 	/** Said alone, any of these runs it at once, with no model asked; `isOnly`: nothing else picks it by voice */
 	exact?: { words: string[]; isOnly?: boolean };
 	/** Set when one tool does different things: a request between two of them is asked about, not guessed */
@@ -268,6 +270,7 @@ export const action = (
 		...(options.destructive ? { destructive: true } : {}),
 		...(options.suggest === undefined ? {} : { suggest: options.suggest }),
 		...(options.said ? { said: options.said } : {}),
+		...(options.isSaidWhole ? { isSaidWhole: true } : {}),
 		...(options.exact ? { exact: options.exact } : {}),
 		...(options.group ? { group: options.group } : {}),
 		...(options.reply ? { reply: options.reply } : {}),

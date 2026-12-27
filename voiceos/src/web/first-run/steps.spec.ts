@@ -4,6 +4,7 @@ import type { CrewProject, CrewProjectStatus, CrewSetupStatus } from '../crew/ty
 import {
 	countServers,
 	describeBehind,
+	describeDone,
 	describeGoOn,
 	describeNextAsk,
 	describeStep,
@@ -97,7 +98,7 @@ describe('setupStepOf', () => {
 describe('describeStep', () => {
 	it.each<[string, Partial<SetupFacts>, string]>([
 		['nothing begun', {}, 'Tell Setup which repo to start with, or ask it to find them'],
-		['made, its installs not read', { label: 'store-front' }, 'Setup is setting up store-front'],
+		['made, its installs not read', { label: 'store-front' }, 'Setup is working on store-front'],
 		['no Claude Code', { claude: 'missing' }, 'Get Claude Code ready first, as Setup says below'],
 		['Setup looks', { isCrewWorking: true }, 'Setup is on it. This moves on by itself'],
 		[
@@ -265,3 +266,8 @@ describe('countServers', () => {
 		['another repo’s are not counted', [repo('store-front', 1), repo('admin', 2)], status(), 1],
 	])('%s', (_, repos, from, count) => expect(countServers(repos, from)).toBe(count));
 });
+
+it('over → where the wordmark goes: Sessions', () =>
+	expect(describeDone('store-front')).toBe(
+		'You can now talk to Claude about store-front. Press crew, at the top left, for your sessions.',
+	));

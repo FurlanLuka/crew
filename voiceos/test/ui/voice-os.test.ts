@@ -57,6 +57,9 @@ describe('the tab', () => {
 		await page.getByRole('button', { name: 'crew Chat' }).click();
 		await waitForTitle(page, 'Sessions');
 		await waitUntil(() => page.url().endsWith('/chat/sessions'));
+		expect(await page.getByRole('button', { name: 'crew Chat' }).getAttribute('aria-current')).toBe(
+			'page',
+		);
 		await bigCard(page).getByRole('button', { name: 'What you can do' }).click();
 		await waitForTitle(page, 'What you can do');
 		expect(await entries.count()).toBe(0);
@@ -610,7 +613,7 @@ describe('side cards', () => {
 		await servers.getByRole('button', { name: 'ingest logs' }).click();
 		const logs = sideCard(page, 'ingest logs');
 
-		await logs.getByRole('log').waitFor({ timeout: 5000 });
+		await logs.getByText('GET / 200 4 ms').waitFor({ timeout: 5000 });
 		expect(await logs.getByRole('tab').allInnerTexts()).toEqual(['ingest', 'worker']);
 		await logs.getByRole('button', { name: '← Dev servers' }).click();
 		await servers.waitFor({ timeout: 5000 });

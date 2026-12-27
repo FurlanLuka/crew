@@ -219,7 +219,7 @@ func TestGoldenSetupLogs(t *testing.T) {
 // prompt, bracketed paste — the page receives the lines without them.
 func TestGoldenDevLogs(t *testing.T) {
 	pane := "PORT=3000 pnpm dev\n\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m     \r \r\x1b[0m\x1b[27m\x1b[24m\x1b[J\x1b[35m$\x1b[0m \x1b[?2004hpnpm dev\x1b[?2004l\r\n\x1b[32mready\x1b[0m on http://localhost:3000\n"
-	checkGolden(t, "dev-logs.json", devLogsDoc("store-front/main", "web", pane, 0))
+	checkGolden(t, "dev-logs.json", devLogsDoc("store-front/main", "web", cleanTail(pane, 0)))
 }
 
 func TestGoldenCheckStatus(t *testing.T) {

@@ -22,11 +22,6 @@ export const SAY_GROUPS: SayGroup[] = [
 		head: 'Setup',
 		examples: [
 			{
-				says: 'go home',
-				does: 'What you can do, and what needs you',
-				action: anywhere('home'),
-			},
-			{
 				says: 'open Setup',
 				does: 'Shows the session that sets things up',
 				action: anywhere('crew'),
@@ -46,6 +41,11 @@ export const SAY_GROUPS: SayGroup[] = [
 	{
 		head: 'Sessions',
 		examples: [
+			{
+				says: 'go home',
+				does: 'What you can do, and what needs you',
+				action: anywhere('home'),
+			},
 			{ says: 'open store-front', does: 'Shows its conversation', action: anywhere('find') },
 			{
 				says: 'activate checkout api on studio-mini',

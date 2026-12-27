@@ -1,4 +1,4 @@
-![Crew: all your coding agents on one page, on every machine you own. Setup sets up three repos, with the checks each one goes through beside it](docs/images/social-preview.png)
+![Crew: all your coding agents on one page, on every machine you own. Setup adds three repos, with the checks each one goes through beside it](docs/images/social-preview.png)
 
 [![Latest release](https://img.shields.io/github/v/release/FurlanLuka/crew?label=release)](https://github.com/FurlanLuka/crew/releases/latest)
 [![Platforms: macOS and Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)](#what-you-need-and-where-your-data-goes)
@@ -52,8 +52,8 @@ Discord.
 
 [Other machines](docs/guides/chat.md#other-machines) has the details, and
 [the remote machine tutorial](docs/tutorials/3-remote-machine.md) sets one up from nothing. When you want to
-move your whole setup somewhere new, ask Setup to export it, and the Setup on the other machine walks
-you through bringing it in.
+move everything somewhere new, ask Setup to export it; on the other machine, Setup walks you through
+bringing it in.
 
 ## What it's like to use
 

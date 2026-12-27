@@ -20,8 +20,8 @@ says what each does and where it comes from. The rest of this works without any.
 
 ## Opening Chat and activating the workstreams
 
-Run `crew` and the page opens on Home: what you can do on the left, what needs you on the right. The crew
-mark at the top left always brings you back here. Press **Sessions** in the top bar.
+Run `crew` and the page opens on Home: what you can do on the left, what needs you on the right. Press
+the crew mark at the top left, or **Sessions** beside it, for the list of sessions.
 
 Setup and `store/main` run so far, because only **active** sessions have a Claude and the first run
 activated that one. Activating a

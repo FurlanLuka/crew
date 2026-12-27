@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { isAskedFor } from '../../../os/rules/asked-for.js';
 import { listeningCommandOf } from '../../../os/rules/listening.js';
 import { rootsFor } from '../tools/registry.js';
 import { sessionActions, toSessionPaneData } from '../tools/session-tools.js';
@@ -8,7 +9,7 @@ import { SAY_GROUPS } from './say-examples.js';
 const EXAMPLES = SAY_GROUPS.flatMap((group) => group.examples);
 
 describe('"What you can say"', () => {
-	const roots = rootsFor(null).map((root) => root.id);
+	const roots = rootsFor(null);
 	// A session at work: stop is offered only then.
 	const onSession = ids(
 		sessionActions(toSessionPaneData({ ...main, status: 'running' }, overview())),
@@ -23,7 +24,15 @@ describe('"What you can say"', () => {
 				return;
 			}
 
-			expect(action.on === 'anywhere' ? roots : onSession).toContain(action.id);
+			if (action.on === 'session') {
+				expect(onSession).toContain(action.id);
+
+				return;
+			}
+
+			const root = roots.find((each) => each.id === action.id);
+
+			expect(root && isAskedFor(root, says)).toBe(true);
 		},
 	);
 });

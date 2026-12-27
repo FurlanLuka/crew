@@ -1,9 +1,9 @@
 package workspace
 
 import (
-	"bytes"
 	"io"
 	"os"
+	"strings"
 )
 
 // A server's log is only cut when the server starts, so one that runs for days
@@ -13,13 +13,16 @@ var (
 	tailWindow int64 = 512 << 10
 	// The start of what was read never counts as the tail: an export opening there is still
 	// seen whole by the cleaning, so a value cut in two is not shown.
-	tailGuard int64 = 128 << 10
+	tailGuard = 128 << 10
 )
 
-// ReadLogTail is the end of a log, long enough that its last n lines, as pick
-// makes them of the text, are what they would be of the whole file; from is
-// where it starts in the file. All of it at n ≤ 0.
-func ReadLogTail(path string, n int, pick func(text string) []string) (text string, from int64, err error) {
+// ReadLogTail is the end of a log, from the byte `from` on: enough of it that the
+// last n lines pick makes of it are the last n it makes of the whole file, which
+// it is at n ≤ 0. It holds more than n: only those last n may be shown, as what
+// is before them can be the rest of a value whose export was not read. endAt says
+// where the text ends for a reader that leaves an unfinished end for later; nil
+// takes all of it.
+func ReadLogTail(path string, n int, pick func(text string) []string, endAt func(text string) int) (text string, from int64, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", 0, err
@@ -29,26 +32,41 @@ func ReadLogTail(path string, n int, pick func(text string) []string) (text stri
 	if err != nil {
 		return "", 0, err
 	}
+	if endAt == nil {
+		endAt = func(text string) int { return len(text) }
+	}
 	size := info.Size()
 
 	for window := tailWindow; n > 0 && window < size; window *= 4 {
-		from := size - window
-		data, err := io.ReadAll(io.NewSectionReader(f, from, window))
+		start := size - window
+		data, err := io.ReadAll(io.NewSectionReader(f, start, window))
 		if err != nil {
 			return "", 0, err
 		}
+		read := string(data)
 		// It starts inside a line, and maybe inside a character.
-		cut := bytes.IndexByte(data, '\n') + 1
-		if cut == 0 || int64(cut) >= tailGuard {
-			continue
-		}
-		guard := bytes.LastIndexByte(data[:tailGuard], '\n') + 1
-		if len(pick(string(data[cut:])))-len(pick(string(data[cut:guard]))) >= n {
-			return string(data[cut:]), from + int64(cut), nil
+		cut := strings.IndexByte(read, '\n') + 1
+		tail := read[cut:]
+		tail = tail[:endAt(tail)]
+		if cut > 0 && holdsTail(tail, tailGuard-cut, n, pick) {
+			return tail, start + int64(cut), nil
 		}
 	}
 
-	// A server still writing ends where it was measured, or not at all.
 	data, err := io.ReadAll(io.NewSectionReader(f, 0, size))
-	return string(data), 0, err
+	if err != nil {
+		return "", 0, err
+	}
+	text = string(data)
+	return text[:endAt(text)], 0, nil
+}
+
+// holdsTail says at least n of the lines pick makes of text come after its
+// guard, its first bytes up to the last line ending there. Pure.
+func holdsTail(text string, guard, n int, pick func(text string) []string) bool {
+	if guard <= 0 || guard >= len(text) {
+		return false
+	}
+	head := text[:strings.LastIndexByte(text[:guard], '\n')+1]
+	return len(pick(text))-len(pick(head)) >= n
 }

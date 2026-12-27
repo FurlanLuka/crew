@@ -10,6 +10,8 @@ const MAX_BETWEEN = 1;
 /** A workstream named first, its hyphens not heard: "in store front main, add a task" */
 const MAX_NAME_WORDS = 3;
 
+type Asking = Pick<ActionSpec, 'said' | 'isSaidWhole'>;
+
 interface Span {
 	start: number;
 	/** The count of words up to its end */
@@ -21,7 +23,7 @@ const spokenWordsOf = (text: string): string[] =>
 	wordsOf(text).map(({ word }) => word.replaceAll('’', "'"));
 
 /** Where a phrase is said in the text; null when it is not said. */
-const spanOf = (words: string[], phrase: string): Span | null => {
+const spanOf = (words: string[], phrase: string, between: number): Span | null => {
 	const [first, ...rest] = wordsOf(phrase).map(({ word }) => word);
 
 	for (const [start, word] of words.entries()) {
@@ -31,7 +33,7 @@ const spanOf = (words: string[], phrase: string): Span | null => {
 
 		let at = start;
 		const isSaid = rest.every((wanted) => {
-			const next = words.slice(at + 1, at + 2 + MAX_BETWEEN).indexOf(wanted);
+			const next = words.slice(at + 1, at + 2 + between).indexOf(wanted);
 
 			at += next + 1;
 
@@ -47,30 +49,30 @@ const spanOf = (words: string[], phrase: string): Span | null => {
 };
 
 /** Every one of the phrases the text says. */
-const spansOf = (text: string, said: string[]): Span[] => {
+const spansOf = (text: string, { said = [], isSaidWhole }: Asking): Span[] => {
 	const words = wordsOf(text).map(({ word }) => word);
 
-	return said.flatMap((phrase) => spanOf(words, phrase) ?? []);
+	return said.flatMap((phrase) => spanOf(words, phrase, isSaidWhole ? 0 : MAX_BETWEEN) ?? []);
 };
 
-const askEndOf = (text: string, said: string[]): number | null => {
-	const ends = spansOf(text, said).map(({ end }) => end);
+const askEndOf = (text: string, asking: Asking): number | null => {
+	const ends = spansOf(text, asking).map(({ end }) => end);
 
 	return ends.length > 0 ? Math.min(...ends) : null;
 };
 
 export const isAskedFor = (action: ActionSpec, text: string): boolean =>
-	!action.said || askEndOf(text, action.said) !== null;
+	!action.said || askEndOf(text, action) !== null;
 
 /**
  * Asked of Chat itself: the request opens with it ("new task: …", "I want to add a task"). Deep in a longer
  * message, put to someone ("can you create a task …"), or about something only the session knows ("create a task
  * for this"), it is asked of the session being talked with.
  */
-const isAskedOfChat = (text: string, said: string[]): boolean => {
+const isAskedOfChat = (text: string, asking: Asking): boolean => {
 	const words = spokenWordsOf(text);
 
-	return spansOf(text, said).some(
+	return spansOf(text, asking).some(
 		({ start, end }) => isLeadIn(words.slice(0, start)) && !isOnlyPointing(words.slice(end)),
 	);
 };
@@ -119,7 +121,7 @@ export const askedFor = ({
 				(!c.action.said ||
 					offered.includes(c.key) ||
 					(!isReworded &&
-						(isTalking ? isAskedOfChat(text, c.action.said) : isAskedFor(c.action, text))))),
+						(isTalking ? isAskedOfChat(text, c.action) : isAskedFor(c.action, text))))),
 	);
 
 // Around the text, never the text: "a new task please", "a new task called …", "a new task to …"
@@ -183,9 +185,9 @@ const isOnlyAsking = (text: string, said: string[]): boolean => {
 };
 
 /** What follows the words that ask for it, as said: "new task: fix the totals" → "fix the totals". */
-const afterAskOf = (text: string, said: string[]): string => {
+const afterAskOf = (text: string, asking: Asking): string => {
 	const words = wordsOf(text);
-	const from = askEndOf(text, said) ?? 0;
+	const from = askEndOf(text, asking) ?? 0;
 	const start = words.findIndex(({ word }, index) => index >= from && !AROUND.has(word));
 
 	return start < 0 ? '' : text.slice(words[start]?.at).trim();
@@ -206,7 +208,7 @@ export const ownTextOf = ({ action, request, piece }: OwnTextParams): string => 
 	}
 
 	if (piece.trim() === request.trim()) {
-		return afterAskOf(piece, action.said);
+		return afterAskOf(piece, action);
 	}
 
 	// A name may itself say "add a task": only a piece that is all asking is no name

@@ -151,8 +151,8 @@ export const setupChecks = defineTool({
 	describe: () => ({
 		title: 'Checks',
 		spokenTitle: 'the checks',
-		subtitle: 'What Setup is setting up',
-		context: { pane: 'the checks of what Setup is setting up' },
+		subtitle: 'What is being set up',
+		context: { pane: 'the checks of what is being set up' },
 	}),
 	actions: () => [crewAction()],
 	component: SetupChecksCard,
@@ -268,6 +268,8 @@ export const crewRoots = (): ActionSpec[] => [
 				}),
 			},
 			said: ['ask setup', 'tell setup', 'ask set up', 'tell set up', 'ask crew', 'tell crew'],
+			// “Tell the setup script to …” is for the session on screen.
+			isSaidWhole: true,
 			suggest: false,
 			hint: 'only when Setup is told or asked something: “ask Setup to add the signals repo”, “tell Setup to start store-front”',
 		},

@@ -127,7 +127,7 @@ whether it installs and runs from a fresh copy, then the workstream's install an
 
 ## Run it
 
-With the servers up and Setup done, the row offers **Open store/main**. That ends the first run in its own session,
+With the servers up and Setup finished, the row offers **Open store/main**. That ends the first run in its own session,
 where I can talk to Claude about the two repos. **Setup** is on the rail at the left when I need it again.
 
 Setup started its servers once the install was done. To see them without asking, or to stop and start

@@ -39,7 +39,7 @@ page takes you through setting up your first project, on the real page:
    finds the repos on this Mac and asks which to start with, or clones one from its Git link. While it
    works, **Checks** opens beside it with each thing it checks and what came of it. One repo is enough
    for now: a project can hold several, and you can add the others later.
-3. **Dev server.** If the repo has one, Setup starts it and the row goes on once it runs and Setup is done. If it has
+3. **Dev server.** If the repo has one, Setup starts it and the row goes on once it runs and Setup has finished. If it has
    none, press **Continue without one**; to add one later, tell Setup how it starts.
 4. **Talk to Claude.** Press **Open** with the project's name when you are ready, or say "open it" or "open the store front": its own session opens,
    and you can talk to Claude about the repo. Nothing opens by itself before that.
@@ -87,7 +87,7 @@ From any other card, "ask Setup to…" sends Setup the rest without leaving wher
 rows marked **Ask Setup** elsewhere on the page put a sentence in Setup's box for you to finish; the
 ones that need nothing more, such as **Ask Setup to fix it**, send it.
 
-![Setup setting store/wrk1 up again, with Checks beside it: its own copy installing](../images/crew/installing.png)
+![The Setup session installing store/wrk1 again, with Checks beside it: its own copy installing](../images/crew/installing.png)
 
 ## Workstreams
 
@@ -186,7 +186,7 @@ The other pages cover every machine: Workstreams and Repos list them all, the fo
 and Setup works on any of them when you name it ("start the store on Build box"). A machine that runs
 an older crew says so in place; crew updates it from here.
 
-![Setup setting the store up on Build box: the crew commands it ran there, each recorded line ending in "on store-vm"](../images/crew/machine-crew.png)
+![The Setup session adding the store on Build box: the crew commands it ran there, each recorded line ending in "on store-vm"](../images/crew/machine-crew.png)
 
 ## Settings
 

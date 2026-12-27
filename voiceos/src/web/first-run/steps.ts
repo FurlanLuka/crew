@@ -105,7 +105,7 @@ const describeRepoStep = ({ label, status, ...facts }: SetupFacts): string => {
 	if (label) {
 		return status && isInstallRunning(status)
 			? `Setup is installing ${label}`
-			: `Setup is setting up ${label}`;
+			: `Setup is working on ${label}`;
 	}
 
 	if (facts.isCrewWorking) {
@@ -229,4 +229,4 @@ export const describeNextAsk = (
 		: null;
 
 export const describeDone = (label: string): string =>
-	`You can now talk to Claude about ${label}. Press crew, at the top left, for home.`;
+	`You can now talk to Claude about ${label}. Press crew, at the top left, for your sessions.`;

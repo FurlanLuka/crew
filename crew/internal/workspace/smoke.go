@@ -264,7 +264,7 @@ func CheckHealth(results []SmokeResult) *Health { return healthOf(smokeIssues(re
 // tailLog returns the last n non-empty lines of a log, stripped of terminal
 // noise, so a failure can be shown without opening the logs view.
 func tailLog(path string, n int) string {
-	text, _, err := ReadLogTail(path, n, outputLines)
+	text, _, err := ReadLogTail(path, n, outputLines, nil)
 	if err != nil {
 		return ""
 	}

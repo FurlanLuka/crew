@@ -587,7 +587,7 @@ until it restarts.
   log. A workstream value is set there and goes to crew alone. The workstream card is its session, its
   servers, then two closed folds (Environment; Change or remove): a failure lives in the servers card, never
   in a fold. An address is a link only where it opens (`web/opens-here.ts`, the rule voice uses too, and the links in what sessions write). "Ask
-  Crew" rows put a sentence in Crew's box (`ask-crew.ts`); only a complete one ("fix it", "set it up", and in
+  Setup" rows put a sentence in Crew's box (`ask-crew.ts`); only a complete one ("fix it", "set it up", and in
   Crew's own empty card any that does not end in a space, `sentence.ts`) sends. `setup-job.ts` reads what Crew
   sets up from its commands; its checks (`setup-checks.ts`, `SetupChecksCard`) open beside Crew by themselves,
   once, never on a phone or during a dictation, and Crew's head has a **Checks** button only while Crew works on

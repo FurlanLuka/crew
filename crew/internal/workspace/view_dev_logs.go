@@ -259,7 +259,7 @@ func (v LogsView) capturePane() tea.Cmd {
 			// No pane: the server is stopped. Its log file is what a smoke or
 			// a crash left behind, and the reason to open logs on a dead one.
 			for _, logFile := range stopped {
-				if text, _, readErr := ReadLogTail(logFile, paneLines, CleanLogLines); readErr == nil {
+				if text, _, readErr := ReadLogTail(logFile, paneLines, CleanLogLines, nil); readErr == nil {
 					content = "(stopped — last log)\n" + text
 					break
 				}
@@ -269,7 +269,7 @@ func (v LogsView) capturePane() tea.Cmd {
 	}
 }
 
-// paneLines is how far back a tab shows.
+// paneLines is how far back a pane is read, and the least a stopped server's log shows.
 const paneLines = 500
 
 func buildURLsContent(ref Ref) string {
