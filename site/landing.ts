@@ -1,5 +1,6 @@
 // The front page. A line runs down its left side, one lane per workstream in the example (a web shop:
-// search, checkout, upgrade), and each lane's colour is that workstream's state at that step.
+// search, checkout, upgrade). A lane changes colour at the very row that changes that workstream's state:
+// amber works, red failed, blue needs you, green is done.
 import { INSTALL_LINE, page, REPO_URL, siteFooter } from './layout';
 
 type Tone = 'amber' | 'blue' | 'green' | 'red';
@@ -45,7 +46,11 @@ const dot = (tone?: Tone): string => `<i class="dot${tone ? ` ${tone}` : ''}" ar
 // A stretch of a lane in one state. A working one has sparks running down it.
 const stretch = (d: string, tone: Tone): string => `<path class="${tone}" d="${d}"/>`;
 const working = (d: string): string => `${stretch(d, 'amber')}<path class="spark" d="${d}"/>`;
-const waiting = (d: string): string => `<path class="blue waits" d="${d}"/>`;
+
+// Put in the row where a workstream's state changes: from that row down to the end of the step, its lane
+// is this colour. It takes its height from the row, so it holds at every width.
+const turn = (lane: number, tone: Tone): string =>
+  `<i class="turn ${tone}" style="--x: ${lane / 100}" aria-hidden="true"></i>`;
 
 const lanes = (paths: string, only = ''): string =>
   `<svg class="lanes${only && ` ${only}`}" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>`;
@@ -53,21 +58,14 @@ const lanes = (paths: string, only = ''): string =>
 const bend = (way: 'in' | 'out', tone: Tone): string =>
   `<div class="bend ${way} ${tone}" aria-hidden="true"><i></i><i></i></div>`;
 
-// 100.4: a hair into the next step, so no seam shows between two of them.
-const END = 'V100.4';
+const END = 'V100';
 
-// The split into three, and the third turning red at its failed build. Its card is lower down where the
-// cards are stacked, so that layout has lanes of its own.
-const split = (from: number, to: number, fails: number): string => {
+// The split into three. Stacked cards make a taller step, where the same share of it would stretch the fork.
+const split = (from: number, to: number): string => {
   const fork = (lane: number): string =>
-    `M${CHECKOUT} ${from}C${CHECKOUT} ${(from + to) / 2 + 3} ${lane} ${(from + to) / 2 - 3} ${lane} ${to}`;
+    `M${CHECKOUT} ${from}C${CHECKOUT} ${(from + to) / 2 + 3} ${lane} ${(from + to) / 2 - 3} ${lane} ${to}${END}`;
 
-  return [
-    working(`M${CHECKOUT} 0${END}`),
-    working(`${fork(SEARCH)}${END}`),
-    stretch(`${fork(UPGRADE)}V${fails}`, 'amber'),
-    stretch(`M${UPGRADE} ${fails}${END}`, 'red'),
-  ].join('');
+  return [working(`M${CHECKOUT} 0${END}`), working(fork(SEARCH)), stretch(fork(UPGRADE), 'amber')].join('');
 };
 
 const BAG =
@@ -111,7 +109,7 @@ const workstream = ({ name, job, port, view, isBroken }: Workstream): string => 
 <h3>${name}</h3>
 <p class="job">${dot('amber')}${job}</p>
 <ul>
-<li>${dot(isBroken ? 'red' : 'green')}<span>frontend</span><small>${isBroken ? 'build failed' : 'running'}</small></li>
+<li>${dot(isBroken ? 'red' : 'green')}<span>frontend</span><small>${isBroken ? `${turn(UPGRADE, 'red')}build failed` : 'running'}</small></li>
 <li>${dot('green')}<span>backend</span><small>running</small></li>
 <li>${dot()}<span>infra</span><small>own branch</small></li>
 </ul>
@@ -143,7 +141,7 @@ const STEPS: Step[] = [
     why: 'Start a workstream for each thing you’re working on. It’s a full copy of your app: every repo on its own branch, the servers running, and one agent in charge. What one breaks, the others never see.',
     lane: CHECKOUT,
     tone: 'amber',
-    lanes: lanes(split(22, 44, 56), 'across') + lanes(split(13, 21, 76), 'stacked'),
+    lanes: lanes(split(22, 44), 'across') + lanes(split(13, 21), 'stacked'),
     example: `<div>
 <div class="app">Your web shop</div>
 <div class="copies">
@@ -159,8 +157,7 @@ ${WORKSTREAMS.map(workstream).join('\n')}
     lanes: lanes([
       working(`M${SEARCH} 0${END}`),
       working(`M${CHECKOUT} 0${END}`),
-      stretch(`M${UPGRADE} 0V80`, 'red'),
-      stretch(`M${UPGRADE} 80${END}`, 'amber'),
+      stretch(`M${UPGRADE} 0${END}`, 'red'),
     ].join('')),
     example: `<div class="run">
 <p class="said you">› The upgrade broke the build, can you look?</p>
@@ -171,7 +168,7 @@ ${WORKSTREAMS.map(workstream).join('\n')}
 <p class="cmd">edit src/main.tsx</p>
 <p class="cmd">crew dev restart webshop/upgrade</p>
 <p class="cmd">crew dev check webshop/upgrade --wait</p>
-<p class="good">✓ web and api running</p>
+<p class="good">${turn(UPGRADE, 'green')}✓ web and api running</p>
 <p class="said">The build passes and the shop loads again.</p>
 </div>`,
   },
@@ -179,18 +176,16 @@ ${WORKSTREAMS.map(workstream).join('\n')}
     title: 'It stops only when it needs you',
     why: 'Agents carry on by themselves. When one needs a yes, a choice or a plan approved, it waits and tells you. The others keep going.',
     lane: CHECKOUT,
-    tone: 'blue',
+    tone: 'amber',
     lanes: lanes([
       working(`M${SEARCH} 0${END}`),
-      working(`M${UPGRADE} 0${END}`),
-      stretch(`M${CHECKOUT} 0V16`, 'amber'),
-      waiting(`M${CHECKOUT} 16V84`),
-      stretch(`M${CHECKOUT} 84${END}`, 'amber'),
+      working(`M${CHECKOUT} 0${END}`),
+      stretch(`M${UPGRADE} 0${END}`, 'green'),
     ].join('')),
     example: `<div class="ask" role="img" aria-label="The checkout workstream asks to run a database migration, with Deny and Allow">
-<div><span class="from">webshop/checkout asks</span><b>Run a command?</b></div>
+<div>${turn(CHECKOUT, 'blue')}<span class="from">webshop/checkout asks</span><b>Run a command?</b></div>
 <code>$ uv run alembic upgrade head</code>
-<div class="answers"><span class="hint">Click, or say “allow”</span><span class="answer">Deny</span><span class="answer yes">Allow</span></div>
+<div class="answers"><span class="hint">Click, or say “allow”</span><span class="answer">Deny</span><span class="answer yes"><span>${turn(CHECKOUT, 'amber')}Allow</span></span></div>
 </div>`,
   },
   {
@@ -198,17 +193,18 @@ ${WORKSTREAMS.map(workstream).join('\n')}
     why: 'Add any machine you can reach over SSH and its sessions join the same page. The builds and servers run over there.',
     lane: SEARCH,
     tone: 'amber',
-    lanes: lanes([SEARCH, CHECKOUT, UPGRADE].map((lane) => working(`M${lane} 0${END}`)).join('')),
+    lanes: lanes([
+      working(`M${SEARCH} 0${END}`),
+      working(`M${CHECKOUT} 0${END}`),
+      stretch(`M${UPGRADE} 0${END}`, 'green'),
+    ].join('')),
     example: `<div class="places">
-${place('This Mac', 'Where you sit', [
-  ['amber', 'webshop/search', 'working'],
-  ['blue', 'webshop/checkout', 'needs you'],
-])}
+${place('This Mac', 'Where you sit', [['green', 'webshop/search', `${turn(SEARCH, 'green')}done`]])}
 ${place('Build box', 'A Linux VM, over SSH', [
-  ['amber', 'webshop/upgrade', 'working'],
-  ['amber', 'admin/main', 'working'],
+  ['green', 'webshop/checkout', `${turn(CHECKOUT, 'green')}done`],
+  ['green', 'webshop/upgrade', 'done'],
 ])}
-${place('Your phone', 'The same page, as an app', [['blue', 'webshop/checkout', 'needs you']])}
+${place('Your phone', 'The same page, as an app', [['green', 'webshop/checkout', 'done']])}
 </div>`,
   },
 ];
