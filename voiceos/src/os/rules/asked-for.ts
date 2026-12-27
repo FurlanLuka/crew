@@ -147,6 +147,9 @@ const AROUND = new Set([
 	'then',
 ]);
 
+// Around a session's name; never "that" or "me": "set that up" is a request.
+const COURTESY = new Set([...SOUNDS, 'please', 'okay', 'ok', 'hey', 'now', 'thanks', 'to', 'the']);
+
 // What asking for one is made of, besides the phrase itself: "I want to", "can you", "let's"
 const ASKING = new Set([
 	...AROUND,
@@ -184,8 +187,7 @@ const isOnlyAsking = (text: string, { said = [], isSaidWhole }: Asking): boolean
 	// text, "set up a new one" is.
 	if (isSaidWhole) {
 		const words = spokenWordsOf(text);
-		const bare = (all: string[]) =>
-			all.filter((word) => word !== 'the' && !AROUND.has(word)).join(' ');
+		const bare = (all: string[]) => all.filter((word) => !COURTESY.has(word)).join(' ');
 		const isName = said.some((phrase) => bare(phrase.split(' ').slice(1)) === bare(words));
 
 		return (

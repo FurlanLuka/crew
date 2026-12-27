@@ -45,6 +45,9 @@ describe('asking Setup, with a session on screen', () => {
 		['okay, to the Setup', ''],
 		['ask crew please', ''],
 		['set up a new one', 'set up a new one'],
+		['set that up', 'set that up'],
+		['set us up', 'set us up'],
+		['set up that', 'set up that'],
 	])('a model points at “%s” → its words are “%s”', (piece, words) =>
 		expect(ownTextOf({ action: ask, request: `okay, ${piece}, now`, piece })).toBe(words),
 	);
