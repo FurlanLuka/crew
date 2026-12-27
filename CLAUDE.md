@@ -611,8 +611,8 @@ until it restarts.
   "not found" ends one, since a listing can be partial. Its record, permission mode, name and place go too, so a workstream made
   again under that ref starts a new conversation in Auto. A renamed one is no removal: crew's line says its new name (`Worktree.Was`),
   so its session ends here and its conversation, tasks', mode, name, group and place go on under that name
-  (`manager.endGone`, `workstream_gone`, `state/gone.ts`), over anything still kept there; a remote with no main attached
-  keeps the report for the next hello (`host.ts`, `untoldGone`). A folder deleted and made again under a running Claude stops it, its conversation kept.
+  (`manager.endGone`, `workstream_gone`, `state/gone.ts`), over anything still kept there; a remote whose main
+  was not listening says it in the next hello's snapshot (`gone`), applied before anything starts. A folder deleted and made again under a running Claude stops it, its conversation kept.
   The page asks the same of a session missing from its list before it closes the card (`use-close-removed.ts`);
   `shared/crew-lines.ts` is the one reading of crew's line, whose wording Go pins.
   **Active sessions and names** are Chat's own preferences, with no crew command. Only an

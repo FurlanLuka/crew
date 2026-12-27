@@ -122,12 +122,10 @@ describe('RemoteHost', () => {
 	});
 
 	it('a workstream renamed or removed while no main listens → the next hello brings it, once, and its conversation', async () => {
-		const { host, emit, restored } = createHost();
+		const { host, emit, restored, clock } = createHost();
 		const first = connect(host);
-		const goneOf = (received: RemoteMessage[]) =>
-			received.flatMap((message) =>
-				message.type === 'input' && message.input.type === 'workstream_gone' ? [message.input] : [],
-			);
+		const goneOf = ([message]: RemoteMessage[]) =>
+			message?.type === 'hello' ? message.snapshot.gone : undefined;
 
 		first.say(hello());
 		first.link.closed();
@@ -142,19 +140,40 @@ describe('RemoteHost', () => {
 
 		again.say(hello());
 		await tick();
-		expect(again.received[0]?.type).toBe('hello');
-		expect(goneOf(again.received).map(({ ref, movedTo }) => [ref, movedTo])).toEqual([
-			['store/main', 'store/cart'],
-			['admin/main', null],
+		expect(goneOf(again.received)).toEqual([
+			{ ref: 'store/main', movedTo: 'store/cart' },
+			{ ref: 'admin/main', movedTo: null },
 		]);
 		expect(restored).toEqual(['store/cart']);
 
+		clock.now += 100;
+		again.say({ type: 'ping' });
 		again.link.closed();
 		const last = connect(host);
 
 		last.say(hello());
 		await tick();
-		expect(goneOf(last.received)).toEqual([]);
+		expect(goneOf(last.received)).toBeUndefined();
+	});
+
+	it('told to a main that was already asleep → told again on its next hello', async () => {
+		const { host, emit, clock } = createHost();
+		const asleep = connect(host);
+
+		asleep.say(hello());
+		clock.now += 1_000;
+		emit({ type: 'workstream_gone', ref: 'store/main', movedTo: null });
+		await tick();
+		clock.now += SILENCE_LIMIT_MS + 1;
+		host.dropSilent();
+
+		const awake = connect(host);
+
+		awake.say(hello());
+		expect(awake.received[0]).toMatchObject({
+			type: 'hello',
+			snapshot: { gone: [{ ref: 'store/main', movedTo: null }] },
+		});
 	});
 
 	it('renamed while a main listens → its conversation goes there at once', async () => {

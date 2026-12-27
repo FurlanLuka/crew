@@ -30,6 +30,7 @@ import {
 	type MainMessage,
 	type CrewCall,
 	type CrewCallResult,
+	type GoneWorkstream,
 	type RemoteMessage,
 	type SecretMessage,
 	type SequencedEffect,
@@ -186,8 +187,6 @@ export interface RemoteHostOptions {
 	queryTimeoutMs?: number;
 }
 
-type GoneReport = Extract<Observation, { type: 'workstream_gone' }>;
-
 // Why a query to the main failed, carried to the query socket's answer.
 class QueryFailure extends Error {
 	constructor(
@@ -217,7 +216,9 @@ export class RemoteHost {
 	private readonly bootId: string;
 	private wasBusy = false;
 	// Workstreams gone while no main listened: nothing here says it again, so the next one is told.
-	private untoldGone: GoneReport[] = [];
+	private untoldGone: GoneWorkstream[] = [];
+	// Told on this link; one after the main was last heard may never have reached it.
+	private toldGone: { gone: GoneWorkstream; at: number }[] = [];
 	// This machine's crew asking the main (query.sock); they go when the main does.
 	private queries = new PendingCalls<CrewCallResult>();
 
@@ -297,6 +298,12 @@ export class RemoteHost {
 
 	// A query in flight goes with the main that was asked: the answer would come on a link that is gone.
 	private detach(): void {
+		const lastHeard = this.attached?.lastHeard ?? 0;
+
+		this.untoldGone.push(
+			...this.toldGone.filter(({ at }) => at >= lastHeard).map(({ gone }) => gone),
+		);
+		this.toldGone = [];
 		this.attached = null;
 		this.queries.rejectAll(new QueryFailure('no-main', 'the main disconnected'));
 	}
@@ -436,7 +443,14 @@ export class RemoteHost {
 		// What the main sent into the old link is applied first, so the snapshot already shows it.
 		this.apply(message.pending);
 
-		const snapshot = buildSnapshot(this.state, this.worktrees);
+		const untold = this.untoldGone;
+		const snapshot = {
+			...buildSnapshot(this.state, this.worktrees),
+			...(untold.length > 0 ? { gone: untold } : {}),
+		};
+
+		this.untoldGone = [];
+		this.toldGone = untold.map((gone) => ({ gone, at: this.now() }));
 
 		log.info('main attached', {
 			mainId: message.mainId,
@@ -450,14 +464,6 @@ export class RemoteHost {
 			host: this.options.host,
 			snapshot,
 		});
-
-		const untold = this.untoldGone;
-
-		this.untoldGone = [];
-
-		for (const input of untold) {
-			this.send(attachment, { type: 'input', input });
-		}
 
 		if (isNewRun) {
 			this.sendHistory(attachment);
@@ -594,10 +600,16 @@ export class RemoteHost {
 
 		const attached = this.attached;
 
-		if (stamped.type === 'workstream_gone' && !attached?.mainId) {
-			this.untoldGone.push(stamped);
+		if (stamped.type === 'workstream_gone') {
+			const gone = { ref: stamped.ref, movedTo: stamped.movedTo };
 
-			return;
+			if (!attached?.mainId) {
+				this.untoldGone.push(gone);
+
+				return;
+			}
+
+			this.toldGone.push({ gone, at: this.now() });
 		}
 
 		// Only reports a main takes from a remote go out (usage limits belong to this machine's login).

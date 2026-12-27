@@ -18,7 +18,12 @@ const isWorking = (status: string | undefined): boolean =>
 	status === 'running' || status === 'blocked';
 
 export const planResync = (state: State, machine: string, snapshot: Snapshot): ResyncPlan => {
-	const inputs: Observation[] = [];
+	// First: what a removed one was allowed must be forgotten before one made again under its name starts.
+	const inputs: Observation[] = (snapshot.gone ?? []).map(({ ref, movedTo }) => ({
+		type: 'workstream_gone',
+		ref: joinRef(machine, ref),
+		movedTo: movedTo === null ? null : joinRef(machine, movedTo),
+	}));
 	const finished: string[] = [];
 	const seen = new Set<string>();
 
