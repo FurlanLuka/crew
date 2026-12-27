@@ -1,29 +1,27 @@
 // The first project's setup on the real page: Crew does it in its own card, and this reads from crew how
-// far it is, keeps Crew in play meanwhile, and ends it in the project's session.
+// far it is, keeps Crew in play meanwhile, and ends it
+// in the project's session once that is opened.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewPane } from '../../shared/os-protocol.js';
 import { LOCAL_MACHINE, SETUP_REF } from '../../shared/machine-ref.js';
 import { useCrew } from '../crew/api.js';
 import type { CrewProject, CrewSetupStatus } from '../crew/types.js';
 import { activateRequest } from '../os/adapt.js';
-import { drafts, fillBox } from '../os/composer.js';
 import { type SetupInfo, useOsActions, useOverview } from '../os/os-context.js';
 import { ROOT } from '../os/tools/registry.js';
 import { screenOfPane } from '../os/tools/screens.js';
 import { openByRefActionOf } from '../os/tools/session-tools.js';
 import { useRootChip } from '../os/use-root-chip.js';
-import { useResource } from '../os/use-os.js';
 import { useDictation, useSessionClient } from '../os/workspace/use-workspace.js';
 import { describeClaudeStep } from './claude-step.js';
 import type { SetupRowProps } from './SetupRow.js';
 import {
 	countServers,
+	describeBehind,
 	describeDone,
 	describeGoOn,
 	describeStep,
 	findFirstProject,
-	FIRST_ASK,
-	isSendNext,
 	type SetupFacts,
 	type SetupStep,
 	setupStepOf,
@@ -50,7 +48,6 @@ export interface Setup {
 	// What the cards read of it.
 	info: SetupInfo;
 	row: SetupRowProps | null;
-	isSendNext: boolean;
 }
 
 const shownRefOf = (main: ViewPane | undefined): string | null => {
@@ -59,33 +56,15 @@ const shownRefOf = (main: ViewPane | undefined): string | null => {
 	return screen?.kind === 'session' ? screen.ref : null;
 };
 
-// Whether Crew was spoken to: at all, or, for a setup begun here (again), since it began.
-const useHasAsked = ({ isOn, hasBegunHere }: { isOn: boolean; hasBegunHere: boolean }) => {
-	const conversation = useResource(isOn ? { kind: 'session', ref: SETUP_REF } : null);
-	const items = conversation?.data?.stream.items;
-	const last = items ? (items.findLast((item) => item.kind !== 'notice')?.id ?? null) : undefined;
-	const lastBefore = useRef<string | null | undefined>(undefined);
-
-	if (!isOn) {
-		lastBefore.current = undefined;
-	} else if (lastBefore.current === undefined && last !== undefined) {
-		lastBefore.current = hasBegunHere ? last : null;
-	}
-
-	return last === undefined ? null : last !== lastBefore.current;
-};
-
 interface UseFactsParams {
 	isOn: boolean;
-	hasBegunHere: boolean;
 	isServerSkipped: boolean;
 }
 
-const useFacts = ({ isOn, hasBegunHere, isServerSkipped }: UseFactsParams) => {
+const useFacts = ({ isOn, isServerSkipped }: UseFactsParams) => {
 	const { workstreams, sessions } = useOverview();
 	const first = findFirstProject(workstreams);
 	const crew = sessions.find((session) => session.ref === SETUP_REF);
-	const hasAsked = useHasAsked({ isOn, hasBegunHere });
 	const claude = useClaudeStatus(isOn);
 	const status = useCrew<CrewSetupStatus>(
 		LOCAL_MACHINE,
@@ -105,41 +84,27 @@ const useFacts = ({ isOn, hasBegunHere, isServerSkipped }: UseFactsParams) => {
 		isClaudeMissing: claude !== null && !describeClaudeStep(claude).isReady,
 		isCrewWorking: crew?.status === 'running' || crew?.status === 'starting',
 		isCrewAsking: (crew?.askCount ?? 0) > 0,
-		hasAsked,
 		isServerSkipped,
 	};
 
 	return { first, facts };
 };
 
-// The first sentence, waiting in Crew's box until something was said: put there once, never over words
-// already typed.
-const useFirstAsk = (isWanted: boolean): void => {
-	const { isSmall } = useOsActions();
-	const hasFilled = useRef(false);
+interface UseOpenTargetParams {
+	target: Target | null;
+	isOpening: boolean;
+	main: ViewPane | undefined;
+}
 
-	useEffect(() => {
-		if (!isWanted) {
-			hasFilled.current = false;
-		} else if (!hasFilled.current) {
-			hasFilled.current = true;
-
-			if (!drafts.get(SETUP_REF)?.trim()) {
-				// A phone's keyboard would cover what the row says.
-				fillBox(SETUP_REF, FIRST_ASK, !isSmall);
-			}
-		}
-	}, [isWanted, isSmall]);
-};
-
-// Opens the project's session from whatever is in play, once no dictation would lose its words.
-const useOpenTarget = (target: Target | null, main: ViewPane | undefined): void => {
+// Starts the project's Claude while its session waits to be opened, and once asked opens it from whatever
+// is in play, when no dictation would lose its words.
+const useOpenTarget = ({ target, isOpening, main }: UseOpenTargetParams): void => {
 	const workspace = useSessionClient();
 	const { act } = useOsActions();
 	const isDictating = useDictation() !== null;
 	const ref = target?.ref ?? null;
 	const isShown = ref !== null && shownRefOf(main) === ref;
-	const isWaiting = ref !== null && !isShown && !isDictating;
+	const isWaiting = isOpening && ref !== null && !isShown && !isDictating;
 	const [tries, setTries] = useState(0);
 	const mainId = main?.id;
 	const resultId = main?.resultId;
@@ -170,23 +135,24 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 	const [isServerSkipped, setIsServerSkipped] = useState(false);
 	// Once it is time to talk it never steps back: a server that stops then is the session's.
 	const [target, setTarget] = useState<Target | null>(null);
+	// Its button was pressed, or the dev server gone past, which means the same.
+	const [isOpening, setIsOpening] = useState(false);
 	const [ready, setReady] = useState<Target | null>(null);
 	const { facts, first } = useFacts({
 		isOn,
-		hasBegunHere: firstRun.hasBegunHere,
 		isServerSkipped,
 	});
 	const step: SetupStep = target ? 'talk' : setupStepOf(facts);
 	const { leave } = firstRun;
 	const shownRef = shownRefOf(main);
 
-	useFirstAsk(isOn && facts.label === null && facts.hasAsked === false);
-	useOpenTarget(isOn ? target : null, main);
+	useOpenTarget({ target: isOn ? target : null, isOpening, main });
 
 	useEffect(() => {
 		if (!isOn) {
 			setTarget(null);
 			setIsServerSkipped(false);
+			setIsOpening(false);
 		} else if (step === 'talk' && !target && first) {
 			setReady(null);
 			setTarget({ ref: first.ref, label: first.label });
@@ -230,10 +196,31 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 	const readyRef = isOn ? null : (ready?.ref ?? null);
 	const info = useMemo((): SetupInfo => ({ isOn, readyRef }), [isOn, readyRef]);
 
+	const nextOf = (): SetupRowProps['next'] => {
+		switch (step) {
+			case 'repo':
+				return undefined;
+			case 'server':
+				return {
+					label: describeGoOn(facts),
+					press: () => {
+						setIsServerSkipped(true);
+						setIsOpening(true);
+					},
+				};
+			case 'talk':
+				return {
+					label: isOpening ? 'Opening…' : `Open ${target?.label ?? facts.label}`,
+					isPrimary: true,
+					isDisabled: isOpening,
+					press: () => setIsOpening(true),
+				};
+		}
+	};
+
 	if (!isOn) {
 		return {
 			info,
-			isSendNext: false,
 			row: ready && {
 				at: null,
 				now: describeDone(ready.label),
@@ -244,14 +231,11 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 
 	return {
 		info,
-		isSendNext: isSendNext(facts),
 		row: {
 			at: STEP_INDEX[step],
 			now: describeStep(step, facts),
-			next:
-				step === 'server'
-					? { label: describeGoOn(facts), press: () => setIsServerSkipped(true) }
-					: undefined,
+			behind: describeBehind(step, facts),
+			next: nextOf(),
 			end: {
 				label: 'Skip setup',
 				press: () => {

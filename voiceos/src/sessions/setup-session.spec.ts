@@ -14,6 +14,6 @@ describe('SETUP_ORIENTATION', () => {
 		expect(first).toContain('crew add project --scan');
 		expect(first).toContain('ask for a folder or a Git link');
 		expect(first).toContain('`<repo>/main`');
-		expect(first).toContain('Then stop');
+		expect(first).toContain('say it is ready and stop');
 	});
 });

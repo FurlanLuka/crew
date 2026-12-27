@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	renameSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
@@ -550,6 +557,80 @@ describe('SessionManager', () => {
 				'which file?',
 			]);
 		});
+	});
+});
+
+describe('a workstream that is gone from crew', () => {
+	const REF = 'store-front/main';
+
+	const createRunning = async () => {
+		const dir = mkdtempSync(join(tmpdir(), 'voiceos-gone-'));
+		const cwd = join(dir, 'checkout');
+		const registryFile = join(dir, 'sessions.json');
+		const store = new Store();
+		const fake = createFakeQuery();
+
+		mkdirSync(cwd);
+		store.dispatch({ type: 'worktrees', worktrees: [{ ...worktree(REF), cwd }] });
+		recordSession({ file: registryFile, ref: 'signals/main', sessionId: 'other' });
+		recordSession({ file: registryFile, ref: `${REF}#1`, sessionId: 'task' });
+		recordSession({ file: registryFile, ref: 'setup', sessionId: 'crew' });
+		const manager = new SessionManager({
+			...connectStore(store),
+			registryFile,
+			home: '/h',
+			fetchOrientation: async () => '',
+			runQuery: fake.runQuery,
+		});
+
+		store.onEffect(manager.handle);
+		store.dispatch({ type: 'activate', ref: REF });
+		await waitTick();
+		store.dispatch({ type: 'send', ref: REF, text: 'hello' });
+		await waitTick();
+
+		return { store, manager, registryFile, cwd, started: fake.started };
+	};
+
+	it('what is kept here is named once each, tasks by their workstream, never Crew', async () => {
+		const { manager } = await createRunning();
+
+		expect(manager.listHeld().toSorted()).toEqual(['signals/main', REF]);
+		manager.stopAll();
+	});
+
+	it('removed → its Claude stops, its records go, and the next listing drops it', async () => {
+		const { store, manager, registryFile } = await createRunning();
+
+		expect(manager.listRunning()).toEqual([REF]);
+		store.dispatch({ type: 'worktrees', worktrees: [] });
+		expect(store.state.sessions[REF]).toBeDefined();
+
+		manager.endRemoved(REF);
+		expect(manager.listRunning()).toEqual([]);
+		expect(Object.keys(loadRegistry(registryFile)).toSorted()).toEqual(['setup', 'signals/main']);
+		expect(store.state.sessions[REF]?.status).toBe('stopped');
+
+		store.dispatch({ type: 'worktrees', worktrees: [] });
+		expect(store.state.sessions[REF]).toBeUndefined();
+	});
+
+	it('its folder made again under it → stopped, its conversation kept for the new one', async () => {
+		const { store, manager, registryFile, cwd } = await createRunning();
+
+		manager.stopMisplaced();
+		expect(manager.listRunning()).toEqual([REF]);
+
+		// Kept beside, so the new folder cannot be given the old one's place on disk.
+		renameSync(cwd, `${cwd}-trash`);
+		manager.stopMisplaced();
+		expect(manager.listRunning()).toEqual([REF]);
+
+		mkdirSync(cwd);
+		manager.stopMisplaced();
+		expect(manager.listRunning()).toEqual([]);
+		expect(store.state.sessions[REF]?.error).toContain('made again');
+		expect(loadRegistry(registryFile)[REF]).toBeDefined();
 	});
 });
 

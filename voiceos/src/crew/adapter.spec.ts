@@ -81,6 +81,19 @@ describe('CrewAdapter', () => {
 		return { crew: new CrewAdapter(run, async (path) => `branch-of:${path}`), calls };
 	};
 
+	it.each([
+		["Error: project 'store-front' not found\n", 1, true],
+		["Error: project 'store-front' has no workstream 'main' (have: wrk1)\n", 1, true],
+		["Error: project 'store-front' cannot be read: unexpected end of JSON input\n", 1, false],
+		['Error: crew has records from before 8.0\n', 1, false],
+		['', 0, false],
+	])('crew show says %j (exit %d) → removed: %p', async (stderr, code, isRemoved) => {
+		const { crew, calls } = createAdapter(() => ({ code, stdout: show, stderr }));
+
+		expect(await crew.isRemoved('store-front/main')).toBe(isRemoved);
+		expect(calls).toEqual([['show', 'store-front/main', '--json']]);
+	});
+
 	it('asks crew for --json and resolves each worktree with its branch', async () => {
 		const { crew, calls } = createAdapter((args) => ({
 			code: 0,

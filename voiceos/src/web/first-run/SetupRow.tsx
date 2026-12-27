@@ -4,6 +4,9 @@ import { SETUP_STEPS } from './steps.js';
 
 interface RowButton {
 	label: string;
+	// The one thing to press now.
+	isPrimary?: boolean;
+	isDisabled?: boolean;
 	press: () => void;
 }
 
@@ -12,18 +15,25 @@ export interface SetupRowProps {
 	at: number | null;
 	// What to do now: the step's own line when left out, the closing words once done.
 	now?: string;
+	// What came of the steps before it.
+	behind?: string[];
 	// Goes on past the step.
 	next?: RowButton | undefined;
 	end: RowButton;
 }
 
-export const SetupRow = ({ at, now, next, end }: SetupRowProps) => (
+export const SetupRow = ({ at, now, behind = [], next, end }: SetupRowProps) => (
 	<section className="os-card setup-row" aria-label="First project setup">
 		<div className="setup-head">
 			<h3>{at === null ? 'You’re all set' : 'Set up your first project'}</h3>
 			<span className="os-grow">{at !== null && `${at + 1} of ${SETUP_STEPS.length}`}</span>
 			{next && (
-				<button type="button" className="btn sm" onClick={next.press}>
+				<button
+					type="button"
+					className={`btn sm ${next.isPrimary ? 'primary' : ''}`}
+					disabled={next.isDisabled}
+					onClick={next.press}
+				>
 					{next.label}
 				</button>
 			)}
@@ -50,7 +60,7 @@ export const SetupRow = ({ at, now, next, end }: SetupRowProps) => (
 						<span>
 							<b>{title}</b>
 							<small role={index === at ? 'status' : undefined}>
-								{index === at ? (now ?? does) : does}
+								{index === at ? (now ?? does) : (behind[index] ?? does)}
 							</small>
 						</span>
 					</li>

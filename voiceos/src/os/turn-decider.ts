@@ -332,7 +332,7 @@ export class TurnDecider {
 
 		const candidate = candidatesOf({
 			state: session.state,
-			roots: session.roots(),
+			roots: session.spokenRoots(),
 			canUndo: false,
 			source,
 		}).find(
@@ -456,7 +456,7 @@ export class TurnDecider {
 		const forced = typeof basis === 'object' ? basis.forced : null;
 		const base = {
 			state: session.state,
-			roots: session.roots(),
+			roots: session.spokenRoots(),
 			canUndo: session.hasHistory,
 			source,
 		};

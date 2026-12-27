@@ -3,10 +3,10 @@ import type { ApiDevServer, ApiWorkstream } from '../../api/schema.js';
 import type { CrewProject, CrewProjectStatus, CrewSetupStatus } from '../crew/types.js';
 import {
 	countServers,
+	describeBehind,
 	describeGoOn,
 	describeStep,
 	findFirstProject,
-	isSendNext,
 	type SetupFacts,
 	setupStepOf,
 } from './steps.js';
@@ -38,7 +38,6 @@ const START: SetupFacts = {
 	isClaudeMissing: false,
 	isCrewWorking: false,
 	isCrewAsking: false,
-	hasAsked: false,
 	isServerSkipped: false,
 };
 
@@ -47,7 +46,6 @@ const INSTALLED: SetupFacts = {
 	label: 'store-front',
 	status: status(),
 	serverCount: 1,
-	hasAsked: true,
 };
 
 describe('setupStepOf', () => {
@@ -96,25 +94,19 @@ describe('setupStepOf', () => {
 
 describe('describeStep', () => {
 	it.each<[string, Partial<SetupFacts>, string]>([
-		['nothing said', {}, 'Send what is in the box to Crew'],
-		['not read yet', { hasAsked: null }, 'Crew finds it and sets it up'],
+		['nothing begun', {}, 'Tell Crew which repo to start with, or ask it to find them'],
 		['made, its installs not read', { label: 'store-front' }, 'Crew is setting up store-front'],
 		[
 			'no Claude Code',
 			{ isClaudeMissing: true },
 			'Get Claude Code ready first, as Crew says below',
 		],
-		[
-			'Crew looks',
-			{ isCrewWorking: true, hasAsked: true },
-			'Crew is on it. This moves on by itself',
-		],
+		['Crew looks', { isCrewWorking: true }, 'Crew is on it. This moves on by itself'],
 		[
 			'Crew asks which',
-			{ isCrewAsking: true, hasAsked: true },
+			{ isCrewAsking: true },
 			'Answer Crew below. One repo is enough, a project can hold several',
 		],
-		['Crew asked in words', { hasAsked: true }, 'Tell Crew which repo to start with'],
 		[
 			'installing',
 			{ label: 'store-front', status: status({ state: 'running' }, true) },
@@ -162,16 +154,35 @@ describe('describeStep', () => {
 	);
 });
 
-describe('isSendNext', () => {
-	it.each<[string, Partial<SetupFacts>, boolean]>([
-		['nothing said', {}, true],
-		['not read yet', { hasAsked: null }, false],
-		['said', { hasAsked: true }, false],
-		['no Claude Code to take it', { isClaudeMissing: true }, false],
-		['Crew is starting', { isCrewWorking: true }, false],
-		['a project is there', { label: 'store-front' }, false],
-	])('%s → %p', (_, facts, isNext) => expect(isSendNext({ ...START, ...facts })).toBe(isNext));
+describe('describeBehind', () => {
+	it.each<[string, 'repo' | 'server' | 'talk', Partial<SetupFacts>, string[]]>([
+		['the repo is next', 'repo', {}, ['Claude Code is ready']],
+		['its server is next', 'server', {}, ['Claude Code is ready', 'Added store-front']],
+		[
+			'ready, its server runs',
+			'talk',
+			{ servers: [server('running')] },
+			['Claude Code is ready', 'Added store-front', 'web is running'],
+		],
+		[
+			'ready, it has no server',
+			'talk',
+			{ serverCount: 0, isServerSkipped: true },
+			['Claude Code is ready', 'Added store-front', 'None, which is fine'],
+		],
+		[
+			'ready, its server gone past',
+			'talk',
+			{ isServerSkipped: true },
+			['Claude Code is ready', 'Added store-front', 'Left for later'],
+		],
+	])('%s', (_, step, facts, said) =>
+		expect(describeBehind(step, { ...INSTALLED, ...facts })).toEqual(said),
+	);
 });
+
+it('time to talk → its project is ready, to open when they are', () =>
+	expect(describeStep('talk', INSTALLED)).toBe('store-front is ready. Open it when you are'));
 
 describe('describeGoOn', () => {
 	it('no server → without one; one that is there → simply on', () => {

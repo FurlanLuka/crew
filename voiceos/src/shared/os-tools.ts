@@ -28,6 +28,7 @@ export const TOOL = {
 	newWorkstream: 'new-workstream',
 	repo: 'repo',
 	addRepo: 'add-repo',
+	setupChecks: 'setup-checks',
 } as const;
 
 // Every card beside the big one shares one place: opening another replaces it, as the tab did.

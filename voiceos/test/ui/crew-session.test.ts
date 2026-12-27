@@ -173,42 +173,92 @@ describe('the Crew session', () => {
 		await context.close();
 	});
 
-	it('a workstream it works on, installing → its card opens beside by itself; closed, it stays closed', async () => {
-		await reinstall();
-		crewRan(`crew setup ${FRONT}`);
+	it('a repo it sets up → its checks open beside by themselves; closed, they stay closed', async () => {
+		h.server.store.dispatch({ type: 'turn_started', ref: SETUP_REF });
+		crewRan('crew check repo store-front --wait');
 		const { context, page } = await openQuiet(CREW_PATH);
-		const card = sideCard(page, FRONT);
+		const card = sideCard(page, 'Checks');
 
-		await card.waitFor();
-		await card.getByRole('button', { name: `Close ${FRONT}` }).click();
+		await card.getByRole('region', { name: 'store-front' }).waitFor();
+		await card.getByRole('button', { name: 'Close Checks' }).click();
 		await card.waitFor({ state: 'detached' });
 		await Bun.sleep(1000);
 		expect(await card.count()).toBe(0);
 
-		// Its button brings it back.
-		await bigCard(page).getByRole('button', { name: 'Dev servers' }).click();
+		// Its button brings them back.
+		await bigCard(page).getByRole('button', { name: 'Checks' }).click();
 		await card.waitFor();
 		await context.close();
 	});
 
-	it('running already → a button, never a card by itself', async () => {
-		crewRan(`crew dev check ${FRONT}`);
+	it('set up and over → Crew’s card has no button about one project', async () => {
+		crewRan('crew check repo store-front --wait');
+		crewRan(`crew setup status ${FRONT}`);
+		h.server.store.dispatch({ type: 'turn_ended', ref: SETUP_REF, costUsd: 0, text: 'Done.' });
 		const { context, page } = await openQuiet(CREW_PATH);
 
-		await bigCard(page).getByRole('button', { name: 'Dev servers' }).waitFor();
-		await Bun.sleep(600);
-		expect(await sideCard(page, FRONT).count()).toBe(0);
+		await waitForTitle(page, 'Crew');
+		await Bun.sleep(1000);
+		expect(
+			await bigCard(page)
+				.getByRole('button', { name: /Checks|Dev servers/ })
+				.count(),
+		).toBe(0);
+		expect(await page.locator('.os-side').count()).toBe(0);
 		await context.close();
 	});
 
-	it('on a phone an install opens nothing over the conversation', async () => {
+	it('its install failed after Crew stopped → the button stays, with why and a fix', async () => {
+		h.server.crew.failInstall('store-front');
 		await reinstall();
 		crewRan(`crew setup ${FRONT}`);
+		h.server.store.dispatch({ type: 'turn_ended', ref: SETUP_REF, costUsd: 0, text: 'Done.' });
+		const { context, page } = await openQuiet(CREW_PATH);
+
+		await bigCard(page).getByRole('button', { name: 'Checks' }).click();
+		const failed = sideCard(page, 'Checks').getByRole('region', { name: FRONT });
+
+		await failed.locator('[data-check="install"][data-state="failed"]').waitFor();
+		await failed.getByRole('button', { name: 'Ask Crew to fix it' }).click();
+		await waitUntil(
+			() =>
+				h.server.store.state.sessions.setup?.stream.some(
+					(item) => item.kind === 'user' && item.text.includes(FRONT),
+				) ?? false,
+		);
+		await context.close();
+	});
+
+	it('on a phone a setup opens nothing over the conversation', async () => {
+		h.server.store.dispatch({ type: 'turn_started', ref: SETUP_REF });
+		crewRan('crew check repo store-front --wait');
 		const { context, page } = await openQuiet(CREW_PATH, PHONE);
 
-		await bigCard(page).getByRole('button', { name: 'Dev servers' }).waitFor();
+		await bigCard(page).getByRole('button', { name: 'Checks' }).waitFor();
 		await Bun.sleep(600);
 		expect(await page.locator('.os-side').count()).toBe(0);
+		await context.close();
+	});
+
+	it('a workstream removed while its session is open → the session closes, and says so', async () => {
+		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
+
+		await bigCard(page).locator('h2', { hasText: 'store-front' }).waitFor();
+		h.server.store.dispatch({ type: 'worker_exited', ref: FRONT, error: null });
+		const { order, sessions } = h.server.store.state;
+
+		h.server.store.dispatch({
+			type: 'worktrees',
+			worktrees: order.flatMap((ref) => {
+				const session = sessions[ref];
+
+				return session && ref !== FRONT ? [session] : [];
+			}),
+		});
+		await page.getByText(/was removed, so its session closed/).waitFor();
+		await page.waitForFunction(
+			() => !document.querySelector('.os-pane.is-main h2')?.textContent?.includes('store-front'),
+		);
 		await context.close();
 	});
 

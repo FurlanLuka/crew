@@ -8,8 +8,6 @@ export type FirstRunPhase = 'new' | 'underway' | 'over';
 
 export interface FirstRun {
 	phase: FirstRunPhase;
-	// Begun on this page, not gone on with after a reload.
-	hasBegunHere: boolean;
 	// Started again or left on this page: the address it was opened at is behind it.
 	hasPressed: boolean;
 	begin: () => void;
@@ -72,7 +70,6 @@ export const useFirstRun = (kept: Kept | null): FirstRun => {
 	return useMemo(
 		() => ({
 			phase,
-			hasBegunHere: pressed === 'underway',
 			hasPressed: pressed !== null,
 			begin,
 			leave,

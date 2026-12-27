@@ -35,16 +35,18 @@ page takes you through setting up your first project, on the real page:
    installed and signed in, and shows the command to run when it isn't. Voice keys are optional:
    Soniox gives you dictation, and Jev and Anthropic beside it let you talk to the page. **Skip, I'll
    type** goes on without any; Settings has them later.
-2. **Add your first repo.** Crew opens with a sentence in its box. Send it, and Crew finds the repos
-   on this Mac, asks which one to start with, and sets it up. One is enough for now: a project can
-   hold several, and you can add the others later.
-3. **Dev server.** If the repo has one, Crew starts it and the row goes on once it runs. If it has
+2. **Add your first repo.** Tell Crew which one, in your own words, or press a sentence it offers: it
+   finds the repos on this Mac and asks which to start with, or clones one from its Git link. While it
+   works, **Checks** opens beside it with each thing it checks and what came of it. One repo is enough
+   for now: a project can hold several, and you can add the others later.
+3. **Dev server.** If the repo has one, Crew starts it and the row goes on once it runs and Crew is done. If it has
    none, press **Continue without one**; to add one later, tell Crew how it starts.
-4. **Talk to Claude.** The project's own session opens, and you can talk to Claude about the repo.
+4. **Talk to Claude.** Press **Open** with the project's name when you are ready: its own session opens,
+   and you can talk to Claude about the repo. Nothing opens by itself before that.
 
 ![The first run's first step, Get ready: Claude Code is installed and signed in, and Soniox, Jev and Anthropic can each take a key](../images/crew/first-run.png)
 
-![The second step, Add your first repo: Crew with "Find the repos on this Mac and help me set up the first one" in its box, and Send ringed](../images/crew/first-repo.png)
+![The second step, Add your first repo: Crew with an empty box and the sentences to start with, "Find the repos on this Mac and help me set up the first one" first](../images/crew/first-repo.png)
 
 The row follows what crew has, so you can reload or come back later and it is where you were. **Skip
 setup** leaves it at any step and opens [Home](chat.md#home), where **Set up your first project**
@@ -66,9 +68,11 @@ search". It reads the repo, works out the install and the dev servers, asks only
 know, and records it with crew commands. Each command that recorded something gets a
 **✓ recorded** line, taken from the command it ran and not from what Claude says about it.
 
-- **While it installs something**, that workstream opens beside the chat by itself: each repo with
-  the step it is on, then its servers as they answer. Close it and it stays closed; **Dev servers**
-  at the top of Crew brings it back. On a phone nothing opens over the conversation, the button does.
+- **While it sets something up**, **Checks** opens beside the chat by itself: whether the repo is added,
+  its dev server, whether it installs and runs from a fresh copy, then the workstream's own install and
+  servers. One that failed says why, with **Ask Crew to fix it**. Close it and it stays closed; **Checks**
+  at the top of Crew brings it back while Crew works on it or something in it failed. On a phone nothing
+  opens over the conversation, the button does.
 - **It asks before anything destructive.** Removing, cleaning up, restarting crew's server and the
   like show you a permission card first, whatever Claude thinks of them. This catches a misheard word
   or a mistake. It is not a wall: Crew's shell runs as you, like every session's. It needs Claude
@@ -82,7 +86,7 @@ From any other card, "ask Crew to…" sends Crew the rest without leaving where 
 rows marked **Ask Crew** elsewhere on the page put a sentence in Crew's box for you to finish; the
 ones that need nothing more, such as **Ask Crew to fix it**, send it.
 
-![Crew setting store/wrk1 up again, with store/wrk1 beside it: Installing, store-front on npm ci and store-api on uv sync](../images/crew/installing.png)
+![Crew setting store/wrk1 up again, with Checks beside it: its own copy installing](../images/crew/installing.png)
 
 ## Workstreams
 

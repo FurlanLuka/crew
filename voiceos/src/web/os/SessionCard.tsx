@@ -11,8 +11,7 @@ import { PlanReturnContext } from '../components/PlanSheet.js';
 import { DenialSheet } from '../components/DenialSheet.js';
 import { QueuedText } from '../components/QueuedText.js';
 import type { Dispatch } from '../types.js';
-import type { WorkstreamState } from '../crew/workstreams.js';
-import { useCrewFocus, WORKSTREAM_ACTION } from './crew/use-crew-focus.js';
+import { CHECKS_ACTION, useCrewSetup } from './crew/use-crew-setup.js';
 import {
 	canActivate,
 	canHandTask,
@@ -23,7 +22,7 @@ import {
 	machineTitle,
 } from './look.js';
 import { OsComposer } from './OsComposer.js';
-import { useOsActions, useOverview, usePane } from './os-context.js';
+import { useOsActions, useOverview, usePane, useSetupInfo } from './os-context.js';
 import { countRunningAgents } from './runs.js';
 import { SessionStreamView } from './SessionStreamView.js';
 import { TurnCaption } from './TurnCaption.js';
@@ -101,14 +100,6 @@ const withoutBranch = (sub: string): string =>
 		.filter((part) => !part.startsWith('branch '))
 		.join(' · ');
 
-const FOCUS_DOTS: Record<WorkstreamState['kind'], string> = {
-	failed: 'fail',
-	installing: 'running',
-	running: 'good',
-	stopped: 'off',
-	folder: 'off',
-};
-
 const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const { run } = usePane();
 	const { isSmall } = useOsActions();
@@ -116,7 +107,7 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const servers = workstream?.servers ?? [];
 	const serversTone = servers.some(isServerFailing) ? 'needs' : servers.length > 0 ? 'good' : 'off';
 	const isOpenTask = task !== null && !task.isClosed;
-	const focus = useCrewFocus(session);
+	const setup = useCrewSetup(session);
 	const running = countRunningAgents(data);
 	const agents = (
 		<SideButton tool={TOOL.runs} actionId="runs">
@@ -166,14 +157,12 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 				)}
 				{session.kind === 'setup' && (
 					<div className="os-pane-btns">
-						{focus && (
-							<SideButton
-								tool={TOOL.workstream}
-								actionId={WORKSTREAM_ACTION}
-								args={{ ref: focus.ref }}
-							>
-								<span className={`dot ${focus.state ? FOCUS_DOTS[focus.state.kind] : 'off'}`} />
-								Dev servers
+						{setup && (
+							<SideButton tool={TOOL.setupChecks} actionId={CHECKS_ACTION}>
+								<span
+									className={`dot ${setup.isBusy ? 'running' : setup.isOpen ? 'needs' : 'good'}`}
+								/>
+								Checks
 							</SideButton>
 						)}
 						{agents}
@@ -285,12 +274,13 @@ export const SessionCard = ({
 	const overview = useOverview();
 	const entry = useResource({ kind: 'session', ref: fields.ref });
 	const dispatch = usePaneDispatch();
+	const { isOn: isSettingUp } = useSetupInfo();
 	const fresh = useMemo(
 		() =>
 			entry?.data && overview.isLoaded && !overview.error
-				? toSessionPaneData(entry.data, overview)
+				? { ...toSessionPaneData(entry.data, overview), isAlone: isSettingUp }
 				: null,
-		[entry?.data, overview],
+		[entry?.data, overview, isSettingUp],
 	);
 	const data = fresh ?? loaded;
 

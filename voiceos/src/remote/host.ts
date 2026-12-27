@@ -173,6 +173,8 @@ export interface RemoteHostOptions {
 	// A secret copy for a session here: its temp file's path.
 	writeSecret?: (copy: SecretCopy) => string | null;
 	listWorktrees: () => Promise<WorktreeInfo[]>;
+	// What crew has here, each time it answered.
+	onListed?: (worktrees: WorktreeInfo[]) => void;
 	runCrew: CrewRunner;
 	readMedia: (name: string) => Uint8Array | null;
 	// Sends each recorded session's history through dispatch, for a main that has none yet.
@@ -245,7 +247,10 @@ export class RemoteHost {
 
 	async refreshWorktrees(): Promise<void> {
 		try {
-			this.setWorktrees(await this.options.listWorktrees());
+			const listed = await this.options.listWorktrees();
+
+			this.setWorktrees(listed);
+			this.options.onListed?.(listed);
 		} catch (error) {
 			log.warn('worktree refresh failed', { error: String(error) });
 		}

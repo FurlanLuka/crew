@@ -2,7 +2,7 @@
 // Claude Code cannot run, how to get it there, since the first run can be passed without it.
 import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
 import { useCrew } from '../../crew/api.js';
-import { listSuggestions } from '../../crew/suggestions.js';
+import { FIRST_PROJECT_ASKS, listSuggestions } from '../../crew/suggestions.js';
 import type { CrewProject } from '../../crew/types.js';
 import { ClaudeCommands } from '../../first-run/ClaudeCommands.js';
 import { describeClaudeStep } from '../../first-run/claude-step.js';
@@ -33,12 +33,15 @@ export const CrewHello = () => {
 				I set up your repos, workstreams, dev servers and machines, and keep them running. Say what
 				you need in your own words. I ask before I remove anything.
 			</p>
-			{/* During the first run its own sentence waits in the box. */}
-			{repos.reply && !isSettingUp && (
+			{(isSettingUp || repos.reply) && (
 				<AskCrewRows
 					isSending
 					head="You could say"
-					asks={listSuggestions((repos.data ?? []).map((repo) => repo.name))}
+					asks={
+						isSettingUp
+							? FIRST_PROJECT_ASKS
+							: listSuggestions((repos.data ?? []).map((repo) => repo.name))
+					}
 				/>
 			)}
 		</div>

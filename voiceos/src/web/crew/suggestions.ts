@@ -19,3 +19,9 @@ export const listSuggestions = (repos: string[]): string[] => {
 		'What can you do?',
 	];
 };
+
+// The first run's: one repo to start with, however it is found.
+export const FIRST_PROJECT_ASKS = [
+	'Find the repos on this Mac and help me set up the first one',
+	'Clone this repo and set it up: ',
+];

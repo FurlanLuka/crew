@@ -587,21 +587,27 @@ until it restarts.
   servers, then two closed folds (Environment; Change or remove): a failure lives in the servers card, never
   in a fold. An address is a link only where it opens (`web/opens-here.ts`, the rule voice uses too). "Ask
   Crew" rows put a sentence in Crew's box (`ask-crew.ts`); only a complete one ("fix it", "set it up", and in
-  Crew's own empty card any that does not end in a space, `sentence.ts`) sends. `focus.ts` reads the workstream Crew
-  works on from its commands; while it installs, its card opens beside Crew by itself, once, never on a
-  phone or during a dictation. Restore and uninstall are refused from a phone (`crew/api.ts`).
+  Crew's own empty card any that does not end in a space, `sentence.ts`) sends. `setup-job.ts` reads what Crew
+  sets up from its commands; its checks (`setup-checks.ts`, `SetupChecksCard`) open beside Crew by themselves,
+  once, never on a phone or during a dictation, and Crew's head has a **Checks** button only while Crew works on
+  it or something in it runs or failed. Restore and uninstall are refused from a phone (`crew/api.ts`).
   **First run** (`web/first-run/`, `memory/first-run.ts`): shown while `GET /api/v1/os` says
   `isOnboarded: false` (nothing saved and crew listed no workstream; a list that has not come is unknown,
   never a first run; never on a phone). `State.firstRun` is `new | underway | done` (`onboarded.json`): a
   listed workstream ends it only while `new`, since underway the first one is its own doing. A row over the
   real page (`SetupRow`) has four steps, read from what crew holds and never from what was said (`steps.ts`,
   pure): Get ready (Claude Code by `GET /api/v1/claude`, the voice keys, optional; drawn without a workspace) →
-  `POST /api/v1/first-run`, which starts Crew → the first repo, its sentence waiting in Crew's box → its dev
-  server, passed by the row's own button when it has none → the project's session, then `POST
-  /api/v1/onboarded`. Meanwhile Crew stays the big card and the top bar is the wordmark alone
+  `POST /api/v1/first-run`, which starts Crew → the first repo, told to Crew → its dev
+  server, passed by the row's own button when it has none → the project's session, opened by the row's **Open**
+  and never by itself, then `POST /api/v1/onboarded`. Nothing is ever put in Crew's box. Meanwhile words said to Crew never mean a root action (`isAlone` on its pane result, `spokenRoots`), Crew stays the big card and the top bar is the wordmark alone
   (`use-setup.ts`). Skip setup lands on Home, whose "Set up your first project" starts it again while there is
   no workstream. Passed without Claude Code, Crew's empty card says what to install (`CrewHello`).
   `/ws` only answers an earlier release's page, so that it reloads itself (`gateway/server.ts`).
+  **A removed workstream** ends its session: each machine, after a listing, asks its own crew about every
+  session it holds that is not listed (`sessions/removed.ts`, `isRemoved` in `crew/adapter.ts`), and only crew's own
+  "not found" ends one, since a listing can be partial. Its record goes too, so a workstream made again under that
+  ref starts a new conversation; a folder deleted and made again under a running Claude stops it, its conversation kept.
+  The page closes its card (`use-close-removed.ts`).
   **Active sessions and names** are Chat's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process and is browsed and activated on the page. `shared/active.ts` is the one
   reading of `state.active` outside the reducer and its persistence: `isActive` (never a setup

@@ -7,6 +7,7 @@ import type {
 	WorkspaceView,
 } from '../../shared/os-protocol.js';
 import { type Clock, SYSTEM_CLOCK } from '../clock.js';
+import { centreOf } from '../rules/workspace-rules.js';
 import { type HistoryEntry, pushHistory, retainedResultIds } from '../rules/history.js';
 import { EMPTY_WORKSPACE, type Pending, type WorkspaceState } from '../rules/state.js';
 import { toWorkspaceView } from '../rules/view.js';
@@ -80,6 +81,14 @@ export class SessionCore {
 		const announced = this.announced.action;
 
 		return announced ? [announced, ...this.tools.roots] : this.tools.roots;
+	}
+
+	/** What words may ask for from anywhere: nothing of the manifest's while the big card stands alone. */
+	spokenRoots(): ActionSpec[] {
+		const [main] = centreOf(this.workspace);
+		const announced = this.announced.action;
+
+		return main?.result.isAlone ? (announced ? [announced] : []) : this.roots();
 	}
 
 	/** Voice is on and takes nothing said but "listen" */

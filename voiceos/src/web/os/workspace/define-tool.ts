@@ -69,13 +69,18 @@ export interface Description {
 	 * Only the voice reads it, never what chooses an action. The newest 8 lines are kept, 400 characters each
 	 */
 	observed?: string[];
+	/** While it is the big card, words never mean a root action: only what the panes offer */
+	isAlone?: boolean;
 }
 
 /** The description with every default applied, as the runtime reads it. */
-export type FullDescription = Required<Omit<Description, 'context' | 'text' | 'observed'>> & {
+export type FullDescription = Required<
+	Omit<Description, 'context' | 'text' | 'observed' | 'isAlone'>
+> & {
 	context: Json;
 	text?: string;
 	observed?: string[];
+	isAlone?: boolean;
 };
 
 /** The newest part of a pane's text, counted as the protocol counts: by code point. */
@@ -180,6 +185,7 @@ const describeWithDefaults = (d: Description): FullDescription => {
 		entities: d.entities ?? [],
 		...(d.text?.trim() ? { text: newestOf(d.text) } : {}),
 		...(observed.length ? { observed } : {}),
+		...(d.isAlone ? { isAlone: true } : {}),
 	};
 };
 

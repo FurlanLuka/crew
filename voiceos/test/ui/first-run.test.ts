@@ -13,7 +13,8 @@ import {
 	open,
 	openQuiet,
 	registerHarness,
-	sayTo,
+	sideCard,
+	turnVoiceOn,
 	useEmptyServer,
 	waitForTitle,
 	waitUntil,
@@ -80,6 +81,25 @@ const begin = async (page: Page) => {
 	await waitForTitle(page, 'Crew');
 };
 
+const isTimeToTalk = (page: Page) => atStep(page, 'Talk to Claude', /store-front\S* is ready/);
+
+const openProject = async (page: Page) => {
+	await isTimeToTalk(page);
+	await row(page).getByRole('button', { name: 'Open store-front' }).click();
+	await isInSession(page);
+};
+
+// A crew command of its Claude's, as its stream shows it.
+const crewRan = (command: string) => {
+	dispatch({ type: 'tool', ref: SETUP_REF, name: 'Bash', summary: `run ${command}` });
+	dispatch({ type: 'tool_result', ref: SETUP_REF, ok: true, summary: 'ok' });
+};
+
+const listSaid = () =>
+	(h.server.store.state.sessions[SETUP_REF]?.stream ?? []).flatMap((item) =>
+		item.kind === 'user' ? [item.text] : [],
+	);
+
 const isInSession = async (page: Page) => {
 	await bigCard(page).locator('h2', { hasText: 'store-front' }).waitFor({ timeout: 15_000 });
 	await row(page).getByText('You can now talk to Claude about store-front').waitFor();
@@ -88,7 +108,7 @@ const isInSession = async (page: Page) => {
 describe('the first run', () => {
 	useEmptyServer(NO_KEYS);
 
-	it('from nothing to the project’s session: a repo with a dev server goes on by itself', async () => {
+	it('from nothing to the project’s session: its checks beside Crew, then its button', async () => {
 		const { context, page } = await openQuiet('/');
 
 		await atStep(page, 'Get ready', 'Claude Code');
@@ -99,27 +119,39 @@ describe('the first run', () => {
 		expect(await page.locator('.os-rail').count()).toBe(0);
 		expect(await page.getByRole('button', { name: 'Add the voice keys' }).count()).toBe(0);
 
-		await atStep(page, 'Add your first repo', 'Send what is in the box');
-		expect(await crewBox(page).inputValue()).toBe(FIRST_ASK);
-		await page.locator('.os[data-guide="send"]').waitFor();
-		await bigCard(page).getByRole('button', { name: 'Send', exact: true }).click();
-		await waitUntil(
-			() =>
-				h.server.store.state.sessions[SETUP_REF]?.stream.some(
-					(item) => item.kind === 'user' && item.text === FIRST_ASK,
-				) ?? false,
-		);
+		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
+		// The box is theirs: what they say or type is all it ever holds.
+		expect(await crewBox(page).inputValue()).toBe('');
+		await bigCard(page).getByRole('button', { name: FIRST_ASK }).click();
+		await waitUntil(() => listSaid().includes(FIRST_ASK));
 		crewWorks();
 		await atStep(page, 'Add your first repo', 'Crew is on it');
-		expect(await page.locator('.os[data-guide]').count()).toBe(0);
 
+		const checks = sideCard(page, 'Checks');
+
+		crewRan('crew add repo store-front git@github.com:acme/store-front.git');
+		await checks.getByRole('region', { name: 'store-front' }).waitFor();
 		await addRepo();
+		crewRan(`crew add workstream ${REF} store-front`);
 		await addServer();
+		await checks
+			.getByRole('region', { name: REF })
+			.locator('[data-check="install"][data-state="ok"]')
+			.waitFor({ timeout: 15_000 });
 		await atStep(page, 'Dev server', /looking for one|finishing up/);
 		serverIs('running');
 		await atStep(page, 'Dev server', 'Crew is finishing up');
+		await checks.locator('[data-check="running"][data-state="ok"]').waitFor();
 		crewRests();
-		await isInSession(page);
+		await isTimeToTalk(page);
+		await row(page)
+			.getByText(/Added store-front/)
+			.waitFor();
+		await row(page).getByText('web is running').waitFor();
+		// Nothing opens by itself: Crew's last words are there to read.
+		await page.waitForTimeout(2500);
+		await waitForTitle(page, 'Crew');
+		await openProject(page);
 		await waitUntil(() => h.server.store.state.firstRun === 'done');
 		// The whole page is back.
 		await page.getByRole('button', { name: 'crew Chat' }).waitFor();
@@ -188,14 +220,13 @@ describe('the first run', () => {
 		await context.close();
 	});
 
-	it('reloaded at each step → goes on where it was; the sentence is not offered twice', async () => {
+	it('reloaded at each step → goes on where it was, the box empty', async () => {
 		const { context, page } = await openQuiet('/');
 
 		await begin(page);
 		await page.reload();
-		await atStep(page, 'Add your first repo', 'Send what is in the box');
-		expect(await crewBox(page).inputValue()).toBe(FIRST_ASK);
-		await bigCard(page).getByRole('button', { name: 'Send', exact: true }).click();
+		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
+		await bigCard(page).getByRole('button', { name: FIRST_ASK }).click();
 		await bigCard(page).locator('.line.user').waitFor();
 		crewWorks();
 		crewRests();
@@ -207,6 +238,12 @@ describe('the first run', () => {
 		await atStep(page, 'Dev server', 'None found');
 		await page.reload();
 		await atStep(page, 'Dev server', 'None found');
+
+		await addServer();
+		serverIs('running');
+		await isTimeToTalk(page);
+		await page.reload();
+		await openProject(page);
 		await context.close();
 	});
 
@@ -220,7 +257,7 @@ describe('the first run', () => {
 		// Changed their mind: Home has it, and it starts over.
 		await page.getByRole('button', { name: /Set up your first project/ }).click();
 		await begin(page);
-		await atStep(page, 'Add your first repo', 'Send what is in the box');
+		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
 		await row(page).getByRole('button', { name: 'Skip setup' }).click();
 		await waitForTitle(page, HOME);
 		await waitUntil(() => h.server.store.state.firstRun === 'done');
@@ -242,20 +279,6 @@ describe('the first run', () => {
 		await waitForTitle(page, HOME);
 		await page.waitForTimeout(500);
 		await waitForTitle(page, HOME);
-		await context.close();
-	});
-
-	it('set up again after Crew was spoken to → the sentence is offered afresh', async () => {
-		dispatch({ type: 'set_first_run', firstRun: 'done' });
-		dispatch({ type: 'send', ref: SETUP_REF, text: 'what can you do?' });
-		crewWorks();
-		crewRests();
-		const { context, page } = await openQuiet('/');
-
-		await page.getByRole('button', { name: /Set up your first project/ }).click();
-		await begin(page);
-		await atStep(page, 'Add your first repo', 'Send what is in the box');
-		expect(await crewBox(page).inputValue()).toBe(FIRST_ASK);
 		await context.close();
 	});
 
@@ -290,7 +313,7 @@ describe('the first run', () => {
 		await page.route('**/api/v1/first-run', (route) => route.abort());
 		await page.route('**/api/v1/onboarded', (route) => route.abort());
 		await begin(page);
-		await atStep(page, 'Add your first repo', 'Send what is in the box');
+		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
 		await row(page).getByRole('button', { name: 'Skip setup' }).click();
 		await waitForTitle(page, HOME);
 		await context.close();
@@ -302,7 +325,7 @@ describe('the first run', () => {
 		await begin(page);
 		await page.goto(h.server.url('/chat/repos'));
 		await waitForTitle(page, 'Crew');
-		await atStep(page, 'Add your first repo', 'Send what is in the box');
+		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
 		await context.close();
 	});
 
@@ -318,13 +341,12 @@ describe('the first run', () => {
 		await page.getByRole('button', { name: "Skip, I'll type" }).click();
 		await waitForTitle(page, 'Crew');
 		await atStep(page, 'Add your first repo', 'Get Claude Code ready first');
-		expect(await page.locator('.os[data-guide]').count()).toBe(0);
 
 		dispatch({ type: 'worker_exited', ref: SETUP_REF, error: 'Claude Code is not installed.' });
 		h.server.effects.length = 0;
 		h.server.claude.status = { isInstalled: true, isSignedIn: true };
 		await waitUntil(() => h.server.effects.includes('worker_start'), 10_000);
-		await atStep(page, 'Add your first repo', 'Send what is in the box');
+		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
 		await context.close();
 	});
 
@@ -348,7 +370,7 @@ describe('the first run', () => {
 		expect(await listOverflow(page)).toEqual([]);
 		h.server.claude.status = { isInstalled: true, isSignedIn: true };
 		await begin(page);
-		await atStep(page, 'Add your first repo', 'Send what is in the box');
+		await atStep(page, 'Add your first repo', 'Tell Crew which repo');
 		expect(await listOverflow(page)).toEqual([]);
 		await addRepo();
 		await atStep(page, 'Dev server', 'None found');
@@ -365,31 +387,25 @@ const bigCardCommands = (page: Page) => page.locator('.setup-ready code').allInn
 describe('the first run, talked to', () => {
 	useEmptyServer();
 
-	it('a card asked for aloud → opens, and Crew comes back', async () => {
+	it('words said that also name a page → go to Crew, and nothing opens over it', async () => {
 		const { context, page } = await openQuiet('/');
 
 		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		await waitForTitle(page, 'Crew');
-		// It shows for a moment only.
-		await page.evaluate(() => {
-			new MutationObserver(() => {
-				if (document.querySelector('.os-pane.is-main h2')?.textContent?.startsWith('Repos')) {
-					document.body.dataset.sawRepos = '1';
-				}
-			}).observe(document.body, { subtree: true, childList: true, characterData: true });
-		});
-		await sayTo(page, 'show my repos');
-		await page.locator('body[data-saw-repos]').waitFor({ state: 'attached' });
+		await turnVoiceOn(page);
+		// Its card told the server that the setup is on: a beat after it opens.
+		await waitUntil(() => h.os.received.some((message) => message.type === 'report'));
+		await h.os.speak('Show my repos.');
+		await waitUntil(() => listSaid().includes('Show my repos.'), 10_000);
 		await waitForTitle(page, 'Crew');
 		await context.close();
 	});
 
-	it('the project is ready during a dictation → its words stay; it ends → the session opens', async () => {
+	it('the project is ready during a dictation → its words stay, and Open waits for it to end', async () => {
 		const { context, page } = await open('/');
 
 		await page.getByRole('button', { name: 'Continue', exact: true }).click();
 		await waitForTitle(page, 'Crew');
-		await crewBox(page).fill('');
 		await bigCard(page).locator('.os-mic').click();
 		await bigCard(page).locator('.os-dictation').waitFor();
 		await h.os.speak('Use the store front.');
@@ -401,7 +417,8 @@ describe('the first run, talked to', () => {
 		await addRepo();
 		await addServer();
 		serverIs('running');
-		await atStep(page, 'Talk to Claude', 'Opening');
+		await isTimeToTalk(page);
+		await row(page).getByRole('button', { name: 'Open store-front' }).click();
 		await page.waitForTimeout(2500);
 		await waitForTitle(page, 'Crew');
 		expect(await crewBox(page).inputValue()).toBe('Use the store front.');

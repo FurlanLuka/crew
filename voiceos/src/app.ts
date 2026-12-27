@@ -28,6 +28,7 @@ import { persistFirstRun } from './memory/onboarded.js';
 import { describeClaude, findClaude } from './sessions/claude-bin.js';
 import { createTaskEffects } from './crew/task-effects.js';
 import { SessionManager, connectStore } from './sessions/manager.js';
+import { createRemovedSweep } from './sessions/removed.js';
 import { type SecretCopy, startSecretSweep } from './sessions/secrets.js';
 import { loadTranscript, restoreHistory } from './sessions/history.js';
 import { loadRegistry, renameSession } from './sessions/registry.js';
@@ -166,9 +167,21 @@ let gateway: ReturnType<typeof startGateway> | null = null;
 
 const firstRun = createFirstRun(store);
 
+const sweepRemoved = createRemovedSweep({
+	listHeld: () => manager.listHeld(),
+	isRemoved: (ref) => crew.isRemoved(ref),
+	end: (ref) => manager.endRemoved(ref),
+	// The list lets go of a session once it has stopped.
+	onEnded: () => void machines.refreshWorktrees(),
+});
+
 const machines = connectMachines({
 	store,
-	onListed: firstRun.noteListed,
+	onListed: (listed) => {
+		firstRun.noteListed(listed);
+		manager.stopMisplaced();
+		void sweepRemoved(listed);
+	},
 	voiceDir: paths.voiceDir,
 	home: paths.home,
 	mediaDir,

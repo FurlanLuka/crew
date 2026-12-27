@@ -115,7 +115,7 @@ A phone or tablet gets a link of its own that stays signed in: see
 [On a phone or tablet](#on-a-phone-or-tablet).
 
 **On a fresh crew**, a row over the page takes you through your first project: it checks Claude Code,
-offers the voice keys, has [Crew](#crew) add your first repo, and ends in that project's session.
+offers the voice keys, has [Crew](#crew) add your first repo with its checks beside it, and ends in that project's session once you open it.
 [First run](setup.md#first-run) has each step, and **Skip setup** leaves it.
 [The walkthrough](#from-two-repos-to-a-working-feature) goes from there to a working feature.
 

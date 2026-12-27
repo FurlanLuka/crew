@@ -10,8 +10,6 @@ export const SETUP_STEPS = [
 	{ title: 'Talk to Claude', does: 'In your project’s own session' },
 ] as const;
 
-export const FIRST_ASK = 'Find the repos on this Mac and help me set up the first one';
-
 export type SetupStep = 'repo' | 'server' | 'talk';
 
 export const STEP_INDEX = { repo: 1, server: 2, talk: 3 } as const satisfies Record<
@@ -33,8 +31,6 @@ export interface SetupFacts {
 	isCrewWorking: boolean;
 	// A question or a permission is open in Crew.
 	isCrewAsking: boolean;
-	// Something was said in Crew since the setup began; null: not read yet.
-	hasAsked: boolean | null;
 	// Going on without a dev server was pressed.
 	isServerSkipped: boolean;
 }
@@ -123,11 +119,7 @@ const describeRepoStep = ({ label, status, ...facts }: SetupFacts): string => {
 		return 'Crew is on it. This moves on by itself';
 	}
 
-	if (facts.hasAsked === null) {
-		return SETUP_STEPS[STEP_INDEX.repo].does;
-	}
-
-	return facts.hasAsked ? 'Tell Crew which repo to start with' : 'Send what is in the box to Crew';
+	return 'Tell Crew which repo to start with, or ask it to find them';
 };
 
 const describeServerStep = ({
@@ -169,19 +161,26 @@ export const describeStep = (step: SetupStep, facts: SetupFacts): string => {
 		case 'server':
 			return describeServerStep(facts);
 		case 'talk':
-			return `Opening ${facts.label}`;
+			return `${facts.label} is ready. Open it when you are`;
 	}
 };
 
-// Crew's box holds the first sentence and Crew can take it: its Send is what to press.
-export const isSendNext = ({
-	label,
-	isClaudeMissing,
-	isCrewWorking,
-	isCrewAsking,
-	hasAsked,
-}: SetupFacts): boolean =>
-	label === null && hasAsked === false && !isClaudeMissing && !isCrewWorking && !isCrewAsking;
+// What came of the steps behind, in the place of what each does.
+export const describeBehind = (step: SetupStep, facts: SetupFacts): string[] => {
+	const { label, servers, serverCount } = facts;
+	const up = servers.filter(isUp).map((server) => server.name);
+	const said = [
+		'Claude Code is ready',
+		`Added ${label}`,
+		up.length > 0
+			? `${up.join(', ')} ${up.length === 1 ? 'is' : 'are'} running`
+			: serverCount === 0
+				? 'None, which is fine'
+				: 'Left for later',
+	];
+
+	return said.slice(0, STEP_INDEX[step]);
+};
 
 // What goes past the dev server step.
 export const describeGoOn = ({ serverCount, servers }: SetupFacts): string =>

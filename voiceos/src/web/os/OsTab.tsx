@@ -29,6 +29,7 @@ import {
 	OverviewContext,
 	SetupContext,
 	useOsActions,
+	useOverview,
 } from './os-context.js';
 import { OsInstallGuide } from './OsInstallGuide.js';
 import { OsToasts } from './OsToasts.js';
@@ -37,6 +38,7 @@ import { OsWorkspace } from './OsWorkspace.js';
 import { PaneView } from './PaneView.js';
 import { useBack } from './use-back.js';
 import { isStandalone, readInstallDismissed } from './use-install.js';
+import { useCloseRemoved, withoutRemoved } from './use-close-removed.js';
 import { useIsLate } from './use-is-late.js';
 import { useOpenStarted } from './use-open-started.js';
 import { useOpening } from './use-opening.js';
@@ -223,7 +225,8 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 	const { isSmall, canTalk } = useOsActions();
 	const isSlow = useIsLate(connection === 'connecting', SLOW_CONNECT_MS);
 	const [centre, ...others] = view?.groups ?? [];
-	const parked = withoutHome(others);
+	const overview = useOverview();
+	const parked = withoutRemoved(withoutHome(others), overview);
 	const main = centre?.panes[0];
 	const side = centre?.panes[1];
 	const setup = useSetup({ firstRun, main });
@@ -234,6 +237,7 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 
 	useOpening({ main, address, isSettingUp: setup.info.isOn });
 	useOpenStarted(main);
+	useCloseRemoved(main);
 
 	const { target, back } = useBack({ centre, main });
 
@@ -274,7 +278,6 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 				className={`os ${isSmall ? 'os-phone' : ''}`}
 				data-side={side?.tool ?? ''}
 				data-talk={canTalk ? 'on' : 'off'}
-				data-guide={setup.isSendNext ? 'send' : undefined}
 			>
 				{setup.info.isOn ? (
 					<BareBar />

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import type { Effect } from '../state/reducer.js';
 import type { Observation, SdkMode, Session, State } from '../shared/protocol.js';
 import { runSessionAskFork } from './session-ask-fork.js';
@@ -13,7 +13,7 @@ import { Worker, buildWorkerEnv, type WorkerOptions } from './worker.js';
 import { INSTALL_COMMAND, SIGN_IN_COMMAND } from '../shared/claude-commands.js';
 import { VOICE_OS_CONTEXT, appendVoiceContext, versionOf } from './voice-context.js';
 import { describeAttached, resolveAttachment, writeChunk } from './attachments.js';
-import { baseRef, isTaskRef } from '../shared/machine-ref.js';
+import { baseRef, isTaskRef, SETUP_REF } from '../shared/machine-ref.js';
 import { readBudgetLeft, type TaskInfo } from '../shared/tasks.js';
 import { spawnRunner, type CrewRunner } from '../crew/adapter.js';
 import {
@@ -95,6 +95,15 @@ export const describeMissingFolder = ({
 		? `Its folder is missing (${cwd}).`
 		: `Its checkout is missing (${cwd}). Run crew setup ${baseRef(ref)} or verify it on its page (Workstreams).`;
 
+const REPLACED_FOLDER = 'Its folder was removed and made again. What you say next starts it there.';
+
+// Which folder a path names now; null when there is none.
+const readFolderId = (path: string): string | null => {
+	const stats = statSync(path, { throwIfNoEntry: false });
+
+	return stats ? `${stats.dev}:${stats.ino}:${stats.birthtimeMs}` : null;
+};
+
 export class SessionManager {
 	// Owns processes, never state: every change it observes goes back through emit.
 	private workers = new Map<string, Worker>();
@@ -103,6 +112,8 @@ export class SessionManager {
 	private modes = new Map<string, SdkMode>();
 	// A forked task's /compact, sent ahead of its first words to that worker.
 	private firstInputs = new Map<string, { worker: Worker; text: string }>();
+	// The folder each worker started in: a path outlives the folder it named.
+	private folders = new Map<string, { path: string; id: string }>();
 	private generation = 0;
 	private tasks: TaskClaims;
 	readonly permissions: PermissionBridge;
@@ -364,6 +375,43 @@ export class SessionManager {
 		return [...this.workers.keys()];
 	}
 
+	// The workstreams something is kept of here: a session that runs, or its conversation's record.
+	listHeld(): string[] {
+		const refs = [...this.workers.keys(), ...Object.keys(loadRegistry(this.options.registryFile))];
+
+		return [...new Set(refs.map(baseRef))].filter((ref) => ref !== SETUP_REF);
+	}
+
+	// Its workstream is gone from crew: its session and its tasks' stop, and their records go, so one made
+	// again under the name starts a conversation of its own.
+	endRemoved(ref: string): void {
+		const { registryFile, emit } = this.options;
+		const isIts = (other: string): boolean => baseRef(other) === ref;
+
+		for (const running of [...this.workers.keys(), ...this.pendingStarts.keys()].filter(isIts)) {
+			this.stop(running);
+			emit({ type: 'worker_exited', ref: running, error: null });
+		}
+
+		for (const recorded of Object.keys(loadRegistry(registryFile)).filter(isIts)) {
+			forgetSession(registryFile, recorded);
+		}
+	}
+
+	// A folder deleted and made again leaves its Claude in the deleted one: that Claude stops, and the
+	// next words start the conversation again in the new one.
+	stopMisplaced(): void {
+		for (const [ref, folder] of [...this.folders]) {
+			const now = readFolderId(folder.path);
+
+			if (this.workers.has(ref) && now !== null && now !== folder.id) {
+				log.info('its folder was made again: stopped', { ref });
+				this.stop(ref);
+				this.options.emit({ type: 'worker_exited', ref, error: REPLACED_FOLDER });
+			}
+		}
+	}
+
 	stopAll(): void {
 		this.pendingStarts.clear();
 
@@ -559,6 +607,12 @@ export class SessionManager {
 
 		this.workers.set(ref, worker);
 
+		const folderId = readFolderId(cwd);
+
+		if (folderId) {
+			this.folders.set(ref, { path: cwd, id: folderId });
+		}
+
 		if (task && forkFrom) {
 			log.info('task forked from its main session', { ref });
 			this.firstInputs.set(ref, {
@@ -600,6 +654,7 @@ export class SessionManager {
 	// Stopped or exited, it waits on no other session any more, and its secret copies go.
 	private ended(ref: string): void {
 		this.firstInputs.delete(ref);
+		this.folders.delete(ref);
 		this.peers.settleRef(ref, 'The session ended.');
 
 		if (isTaskRef(ref)) {

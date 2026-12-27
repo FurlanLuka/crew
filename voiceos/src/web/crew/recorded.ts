@@ -111,7 +111,7 @@ export const readCrewCalls = (line: string): CrewCall[] =>
 	splitCommands(line).flatMap(({ words }) => readCrewCall(words) ?? []);
 
 // Said what it would do, did nothing.
-const PREVIEW_FLAGS = ['--dry-run', '--plan'];
+export const PREVIEW_FLAGS = ['--dry-run', '--plan'];
 
 // The stream cuts a long command short, and ends it so.
 const CUT = '…';

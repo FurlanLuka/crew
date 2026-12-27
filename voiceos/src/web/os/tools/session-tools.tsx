@@ -23,7 +23,7 @@ import {
 } from '../look.js';
 import type { Overview } from '../os-context.js';
 import { DICTATION_WORD, SEND_ACTION, takesSpeech } from '../composer.js';
-import { WORKSTREAM_ACTION } from '../crew/use-crew-focus.js';
+import { CHECKS_ACTION } from '../crew/use-crew-setup.js';
 import { SessionCard } from '../SessionCard.js';
 import { defineTool } from './kit.js';
 import { askActions, SHOWN } from './ask-actions.js';
@@ -66,6 +66,8 @@ export interface SessionPaneData {
 	openTasks: ApiTask[];
 	// Why its Claude stopped by itself, while it should run.
 	crash: string | null;
+	// The first project is set up in it: what is said there goes to it, never to another card.
+	isAlone?: boolean;
 }
 
 export const sessionFields = z.object({ ref: z.string().min(1) });
@@ -153,6 +155,7 @@ export const describeSession = (data: SessionPaneData) => {
 		subtitle: data.sub,
 		summary: data.sub,
 		observed: observedOf(data),
+		isAlone: data.isAlone ?? false,
 		speech: ask ? `${title} waits on ${ASK_KIND_WORDS[ask.kind]}.` : `Here's ${title}.`,
 		context: {
 			pane: task ? 'a task: its own Claude Code session' : 'a Claude Code session',
@@ -257,14 +260,13 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 		session.kind === 'setup' &&
 			// By name: that card's tools open sessions, so the two would import each other in a circle.
 			action(
-				WORKSTREAM_ACTION,
-				'Show the workstream it is on',
-				{ name: TOOL.workstream },
+				CHECKS_ACTION,
+				'Show the checks',
+				{ name: TOOL.setupChecks },
 				{
 					placement: 'beside',
-					params: { ref: param.text('The workstream') },
 					suggest: false,
-					hint: 'a click on the card',
+					hint: CARD_HINT('what is being set up and its checks', ['show the checks']),
 				},
 			),
 		needsAction(),

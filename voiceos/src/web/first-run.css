@@ -78,6 +78,38 @@
 .setup-step[data-state="now"] b {
 	color: #fff;
 }
+/* The checks beside Crew. */
+.setup-checks {
+	display: grid;
+	justify-items: start;
+	gap: 10px;
+}
+.setup-checks ul {
+	display: grid;
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.setup-checks li {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	font-size: 14px;
+}
+.setup-checks li[data-state="waiting"] {
+	color: var(--label-3);
+}
+.setup-checks small {
+	display: block;
+	color: var(--label-3);
+	font-size: 12.5px;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+.setup-checks small.c-crit {
+	color: var(--crit);
+}
 /* No room for four: the one it is at. */
 @media (max-width: 1100px) {
 	.setup-steps {
@@ -136,22 +168,6 @@
 	gap: 14px;
 	padding: 0 4px;
 	font-size: 13px;
-}
-/* What the step asks for, ringed: the sentence is in the box, Send is next. */
-.os[data-guide="send"] .os-send:not(:disabled) {
-	outline: 2px solid #fff;
-	outline-offset: 3px;
-	animation: setup-point 1.8s ease-in-out infinite;
-}
-@keyframes setup-point {
-	50% {
-		outline-color: rgba(255, 255, 255, 0.35);
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.os[data-guide="send"] .os-send:not(:disabled) {
-		animation: none;
-	}
 }
 /* Commands to run in a terminal, each with its Copy. */
 .fr-group {

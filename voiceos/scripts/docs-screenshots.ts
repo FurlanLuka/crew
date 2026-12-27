@@ -1270,11 +1270,13 @@ const SHOTS: Shot[] = [
 				].map((input) => ({ input, secondsAgo: 30 })),
 				world,
 			),
-		// Slow enough to be caught with each repo's steps under way.
+		// Slow enough to be caught under way.
 		runMs: 12_000,
 		crewSetup: reinstallWrk1,
 		prepare: async (page) => {
-			await page.locator('.os-side').getByText('uv sync').first().waitFor({ timeout: 15_000 });
+			await page
+				.locator('.os-side [data-check="install"][data-state="running"]')
+				.waitFor({ timeout: 15_000 });
 		},
 	},
 

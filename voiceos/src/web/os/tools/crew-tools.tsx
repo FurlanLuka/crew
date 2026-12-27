@@ -11,6 +11,7 @@ import { OPEN_CREW } from '../crew/ask-crew.js';
 import { NewWorkstreamCard } from '../crew/NewWorkstreamCard.js';
 import { RepoCard } from '../crew/RepoCard.js';
 import { ReposCard } from '../crew/ReposCard.js';
+import { SetupChecksCard } from '../crew/SetupChecksCard.js';
 import { WorkstreamCard } from '../crew/WorkstreamCard.js';
 import { WorkstreamsCard } from '../crew/WorkstreamsCard.js';
 
@@ -140,6 +141,22 @@ export const repoView = defineTool({
 	component: RepoCard,
 });
 
+// --- What Crew sets up now ---
+
+export const setupChecks = defineTool({
+	name: TOOL.setupChecks,
+	...SIDE,
+	load: async () => ({}),
+	describe: () => ({
+		title: 'Checks',
+		spokenTitle: 'the checks',
+		subtitle: 'What Crew is setting up',
+		context: { pane: 'the checks of what Crew is setting up' },
+	}),
+	actions: () => [crewAction()],
+	component: SetupChecksCard,
+});
+
 // --- The pages ---
 
 const describePage = (data: CrewPageData, title: string, one: string) => {
@@ -221,6 +238,7 @@ export const CREW_TOOLS = [
 	newWorkstream,
 	repoView,
 	addRepo,
+	setupChecks,
 ];
 
 export const CREW_ROOTS = {

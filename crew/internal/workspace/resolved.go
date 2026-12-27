@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/FurlanLuka/crew/crew/internal/dev"
@@ -44,6 +45,11 @@ func Resolve(ref Ref) (*Resolved, error) {
 	if err != nil {
 		if IsCheck(ref) {
 			return nil, err
+		}
+		// "not found" ends the project's sessions in Chat, so a file that is
+		// there but cannot be read never says it.
+		if !os.IsNotExist(err) {
+			return nil, fmt.Errorf("project '%s' cannot be read: %w", ref.Workspace, err)
 		}
 		return nil, fmt.Errorf("project '%s' not found", ref.Workspace)
 	}
