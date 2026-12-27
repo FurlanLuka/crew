@@ -1,7 +1,8 @@
 /* crew's page: tokens, base and the controls every part shares. The reference for
    colours, type and controls is design/crew-web.html (its "Design brief" page); the Home, Set up and
-   board screens it draws are gone. os*.css are Chat, session.css is what
-   it draws a session with, crew.css the cards that run crew commands, first-run.css the first run.
+   board screens it draws are an earlier page's. os*.css are Chat, session.css is what
+   it draws a session with, crew.css the cards that run crew commands, home.css Home,
+   first-run.css the first run.
    One colour, one meaning: no brand hue. Focus, links and your own words are white or near-white;
    amber is "in progress", green ready and listening, blue your turn (needs you), red only for what
    failed, as tinted fills. */
@@ -485,6 +486,9 @@ h1 {
 }
 .md a {
 	color: #fff;
+}
+.md-far {
+	color: var(--label-3);
 }
 .md hr {
 	border: 0;

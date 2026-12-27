@@ -22,10 +22,13 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3
 // A host with a stand-in manager: records what it was asked, and reports through `emit`.
 const createHost = ({
 	listWorktrees = async () => [worktree('store/main')],
+	onListed = () => undefined,
 }: {
 	listWorktrees?: () => Promise<WorktreeInfo[]>;
+	onListed?: (worktrees: WorktreeInfo[]) => void;
 } = {}) => {
 	const clock = { now: 1_000 };
+	const restored: (string | undefined)[] = [];
 	const handled: HandsEffect[] = [];
 	const running = new Set<string>();
 	let emit: (observation: Observation) => void = () => undefined;
@@ -44,6 +47,7 @@ const createHost = ({
 			return manager;
 		},
 		listWorktrees,
+		onListed,
 		// Echoes what it was asked: the argv, and what came on stdin after a '<'.
 		runCrew: async (args, options) => ({
 			code: 0,
@@ -51,11 +55,24 @@ const createHost = ({
 			stderr: '',
 		}),
 		readMedia: (name) => (name === 'shot.png' ? PNG : null),
-		restoreHistory: async () => undefined,
+		restoreHistory: async (dispatch, under) => {
+			restored.push(under);
+
+			if (under !== undefined) {
+				dispatch({ type: 'history_restored', ref: under, items: [] });
+			}
+		},
 		now: () => clock.now,
 	});
 
-	return { host, handled, running, clock, emit: (observation: Observation) => emit(observation) };
+	return {
+		host,
+		handled,
+		running,
+		clock,
+		restored,
+		emit: (observation: Observation) => emit(observation),
+	};
 };
 
 const connect = (host: RemoteHost) => {
@@ -102,6 +119,72 @@ describe('RemoteHost', () => {
 
 		expect(first.isClosed()).toBe(true);
 		expect(second.received[0]?.type).toBe('hello');
+	});
+
+	it('a workstream renamed or removed while no main listens → the next hello brings it, once, and its conversation', async () => {
+		const { host, emit, restored, clock } = createHost();
+		const first = connect(host);
+		const goneOf = ([message]: RemoteMessage[]) =>
+			message?.type === 'hello' ? message.snapshot.gone : undefined;
+
+		first.say(hello());
+		first.link.closed();
+		restored.length = 0;
+		emit({ type: 'workstream_gone', ref: 'store/main', movedTo: 'store/cart' });
+		emit({ type: 'workstream_gone', ref: 'admin/main', movedTo: null });
+		host.restoreMoved('store/cart');
+		await tick();
+		expect(restored).toEqual([]);
+
+		const again = connect(host);
+
+		again.say(hello());
+		await tick();
+		expect(goneOf(again.received)).toEqual([
+			{ id: expect.any(String), ref: 'store/main', movedTo: 'store/cart' },
+			{ id: expect.any(String), ref: 'admin/main', movedTo: null },
+		]);
+		expect(restored).toEqual(['store/cart']);
+
+		clock.now += 100;
+		again.say({ type: 'ping' });
+		again.link.closed();
+		const last = connect(host);
+
+		last.say(hello());
+		await tick();
+		expect(goneOf(last.received)).toBeUndefined();
+	});
+
+	it('told to a main that was already asleep → told again on its next hello', async () => {
+		const { host, emit, clock } = createHost();
+		const asleep = connect(host);
+
+		asleep.say(hello());
+		clock.now += 1_000;
+		emit({ type: 'workstream_gone', ref: 'store/main', movedTo: null });
+		await tick();
+		clock.now += SILENCE_LIMIT_MS + 1;
+		host.dropSilent();
+
+		const awake = connect(host);
+
+		awake.say(hello());
+		expect(awake.received[0]).toMatchObject({
+			type: 'hello',
+			snapshot: { gone: [{ id: expect.any(String), ref: 'store/main', movedTo: null }] },
+		});
+	});
+
+	it('renamed while a main listens → its conversation goes there at once', async () => {
+		const { host, restored } = createHost();
+		const { say, received } = connect(host);
+
+		say(hello());
+		restored.length = 0;
+		host.restoreMoved('store/cart');
+		expect(restored).toEqual(['store/cart']);
+		expect(received.at(-1)).toMatchObject({ type: 'input', input: { ref: 'store/cart' } });
 	});
 
 	it('another main → refused as held; the first keeps the machine', () => {
@@ -485,5 +568,27 @@ describe('describeVersionRefusal', () => {
 		expect(describeVersionRefusal('5.7.1', 'dev-abc1234')).toBe(
 			'This machine runs crew 5.7.1 and the main dev-abc1234: run crew server dev push from the checkout you want on every machine, or crew update on each to go back to the release.',
 		);
+	});
+});
+
+describe('what crew has here', () => {
+	it('each listing it answered is passed on, a failed one never', async () => {
+		const heard: string[][] = [];
+		let isDown = false;
+		const { host } = createHost({
+			listWorktrees: async () => {
+				if (isDown) {
+					throw new Error('crew timed out');
+				}
+
+				return [worktree('store/main')];
+			},
+			onListed: (listed) => heard.push(listed.map((each) => each.ref)),
+		});
+
+		await host.refreshWorktrees();
+		isDown = true;
+		await host.refreshWorktrees();
+		expect(heard).toEqual([['store/main']]);
 	});
 });

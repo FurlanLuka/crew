@@ -14,6 +14,37 @@ import {
 import { taskDetailsActions } from './task-views.js';
 import { byId, click, fakeApi, ids, main, OVERVIEW_READS, overview } from './tool-fixtures.js';
 
+describe('Crew while a first project is set up', () => {
+	it.each([
+		[true, false],
+		[false, true],
+	])('set up on it: %p → “what needs me” opens another card: %p', (isAlone, isOffered) => {
+		const data = toSessionPaneData({ ...main, kind: 'setup', ref: 'setup' }, overview());
+
+		expect(ids(sessionActions({ ...data, isAlone })).includes('needs')).toBe(isOffered);
+	});
+});
+
+describe('the setup row’s button, by voice', () => {
+	const nextOf = (hint: string | null) =>
+		byId(
+			sessionActions({
+				...toSessionPaneData({ ...main, kind: 'setup', ref: 'setup' }, overview()),
+				setupNext: { label: 'Open store-front', words: ['open it'], hint },
+			}),
+			'setup_next',
+		);
+
+	it('no hint → its exact words alone; a hint → other words may mean it too', () => {
+		expect(nextOf(null)?.exact).toEqual({ words: ['open it'], isOnly: true });
+		expect(nextOf('asked to open it')).toMatchObject({
+			exact: { words: ['open it'], isOnly: false },
+			hint: 'asked to open it',
+			said: expect.arrayContaining(['open', 'can you open']),
+		});
+	});
+});
+
 describe('the session view', () => {
 	it('a main session → its title, its state for voice, never its words', () => {
 		const data = toSessionPaneData(

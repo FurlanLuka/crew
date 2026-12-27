@@ -1,4 +1,5 @@
 // What the page says of a repo's check and of what crew found wrong, pure.
+import type { ApiDevServer } from '../../api/schema.js';
 import type { CrewCheckStatus, CrewIssue, CrewWorktree } from './types.js';
 
 // crew check project <p> keeps its target as check/<p>: a worktree only crew makes.
@@ -71,3 +72,8 @@ export const describeStages = (failedAt: string) => {
 		status: at < index ? ('ok' as const) : at === index ? ('bad' as const) : ('skip' as const),
 	}));
 };
+
+// Died, or runs without listening where a binding points: every card, Needs you, the first run's row and
+// the setup's checks read it the same.
+export const isServerFailing = (server: Pick<ApiDevServer, 'state'>): boolean =>
+	server.state === 'died' || server.state === 'not listening';

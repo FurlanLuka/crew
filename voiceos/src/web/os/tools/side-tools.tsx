@@ -1,11 +1,12 @@
 // The cards beside the big one, as views in one side slot: a workstream's dev servers
 // and one server's log, its tasks, the saved tools, and what ran beside a session. Opening one
 // replaces the one beside, as the tab always did.
+import { isServerFailing } from '../../crew/derive.js';
 import { action, type MaybeAction } from '../workspace/define-tool.js';
 import { z } from 'zod';
 import type { ApiDevServer, ApiDevServers, ApiTask, ApiTool } from '../../../api/schema.js';
 import { countOf } from '../../count.js';
-import { areServersRunning, isServerFailing, stateOfTask } from '../look.js';
+import { areServersRunning, stateOfTask } from '../look.js';
 import { LogsCard } from '../LogsCard.js';
 import { RunsCard } from '../RunsCard.js';
 import { type Run, findRun, listRuns, describeRunCount } from '../runs.js';

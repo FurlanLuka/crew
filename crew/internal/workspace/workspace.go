@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/FurlanLuka/crew/crew/internal/config"
@@ -58,6 +59,9 @@ func ModeLabel(mode string) string {
 // "project.VAR", and the qualified form wins.
 type Worktree struct {
 	Name string `json:"name"`
+	// Was is the names it had before: asked for by one, crew says what it is
+	// called now, so its sessions follow it.
+	Was []string `json:"was,omitempty"`
 	// Projects are this workstream's repos. Since 8.0 each workstream owns
 	// its list: two workstreams of one project can hold different repos.
 	Projects []WorkspaceProject `json:"projects,omitempty"`
@@ -153,6 +157,15 @@ func selectWorktree(ws *Workspace, name string) (Worktree, error) {
 	for _, wt := range ws.Worktrees {
 		if wt.Name == name {
 			return wt, nil
+		}
+	}
+	// Chat reads these lines as removed or renamed, and ends or moves the
+	// workstream's sessions (voiceos/src/shared/crew-lines.ts): the wording is
+	// a contract.
+	for _, wt := range ws.Worktrees {
+		if slices.Contains(wt.Was, name) {
+			return Worktree{}, fmt.Errorf("project '%s' has no workstream '%s': it is '%s' now (have: %s)",
+				ws.Name, name, wt.Name, strings.Join(WorktreeNames(ws), ", "))
 		}
 	}
 	return Worktree{}, fmt.Errorf("project '%s' has no workstream '%s' (have: %s)",

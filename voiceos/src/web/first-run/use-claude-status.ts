@@ -6,10 +6,15 @@ import { describeClaudeStep } from './claude-step.js';
 
 const POLL_MS = 3_000;
 
-export const useClaudeStatus = (): ApiClaudeStatus | null => {
+// isOn: false reads nothing.
+export const useClaudeStatus = (isOn = true): ApiClaudeStatus | null => {
 	const [status, setStatus] = useState<ApiClaudeStatus | null>(null);
 
 	useEffect(() => {
+		if (!isOn) {
+			return;
+		}
+
 		let isAlive = true;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -40,7 +45,7 @@ export const useClaudeStatus = (): ApiClaudeStatus | null => {
 			isAlive = false;
 			clearTimeout(timer);
 		};
-	}, []);
+	}, [isOn]);
 
 	return status;
 };

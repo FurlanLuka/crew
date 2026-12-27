@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { opensHere } from './opens-here.js';
+import { isLinkOutOfReach, opensHere } from './opens-here.js';
 
 const HERE = { hostname: 'localhost', pathname: '/chat/workstreams' };
 const LOCAL = 'http://localhost:4200';
@@ -14,4 +14,17 @@ describe('opensHere', () => {
 	])('%s', (_, url, isRemote, page, opens) => {
 		expect(opensHere({ url, isRemote, page })).toBe(opens);
 	});
+});
+
+describe('isLinkOutOfReach', () => {
+	const away = { ...HERE, hostname: 'mac.tail1.ts.net' };
+
+	it.each([
+		['localhost, on crew’s computer', LOCAL, HERE, false],
+		['localhost, on another device', LOCAL, away, true],
+		['every address of its own, on another device', 'http://0.0.0.0:4200', away, true],
+		['a site, on another device', 'https://example.com', away, false],
+		['no full address', '#top', away, false],
+		['none', undefined, away, false],
+	])('%s', (_, href, page, isOut) => expect(isLinkOutOfReach(href, page)).toBe(isOut));
 });

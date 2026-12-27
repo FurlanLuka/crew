@@ -89,6 +89,8 @@ export const osConfigSchema = z.object({
 	isPhone: z.boolean(),
 	// The first run is over on this Mac (a phone never sees it): false shows it.
 	isOnboarded: z.boolean(),
+	// The first run has begun: its first project is being set up on the page.
+	isSettingUp: z.boolean().default(false),
 	// The build answering: a page opened on another one is out of date.
 	version: z.string(),
 });

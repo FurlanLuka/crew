@@ -122,6 +122,8 @@ export class RemoteLink {
 	private transport: Transport | null = null;
 	private outbox: Outbox = createOutbox();
 	private isReady = false;
+	// The removals and renames it already took: applied again, one would clear what was set since.
+	private takenGone = new Set<string>();
 	private isStopped = false;
 	// The waiting sessions as of its last connect: the same ones again are no news.
 	private attempt = 0;
@@ -422,6 +424,10 @@ export class RemoteLink {
 
 				return;
 			case 'input': {
+				if (message.input.type === 'workstream_gone' && !this.takesGone(message.input.id)) {
+					return;
+				}
+
 				const input = toMainInput(this.id, message.input);
 
 				if (input) {
@@ -479,11 +485,26 @@ export class RemoteLink {
 		}
 	}
 
+	private takesGone(id: string | undefined): boolean {
+		if (id === undefined) {
+			return true;
+		}
+
+		const isNew = !this.takenGone.has(id);
+
+		this.takenGone.add(id);
+
+		return isNew;
+	}
+
 	private ready(snapshot: Snapshot): void {
 		// Its refs exist on the main before anything about them is applied.
 		this.options.setWorktrees(this.id, snapshot.worktrees);
 
-		const plan = planResync(this.options.getState(), this.id, snapshot);
+		const plan = planResync(this.options.getState(), this.id, {
+			...snapshot,
+			gone: (snapshot.gone ?? []).filter(({ id }) => this.takesGone(id)),
+		});
 
 		// Ready first: what the resync sends (a queue head, an answer) goes out as it is decided.
 		this.isReady = true;

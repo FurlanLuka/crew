@@ -456,3 +456,53 @@ func TestRenameWorktree_RacesAddWorktree(t *testing.T) {
 		t.Errorf("worktrees = %+v, want dev once", ws.Worktrees)
 	}
 }
+
+// Chat follows a renamed workstream by the name crew says it has now.
+func TestRenameWorktree_OldNameSaysTheNew(t *testing.T) {
+	newRepoWorkspace(t, "ws", "api")
+	rename := func(from, to string) {
+		t.Helper()
+		if _, _, err := RenameWorktree(Ref{Workspace: "ws", Worktree: from}, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	said := func(name string) string {
+		t.Helper()
+		_, err := Resolve(Ref{Workspace: "ws", Worktree: name})
+		if err == nil {
+			return ""
+		}
+		return err.Error()
+	}
+
+	rename(DefaultWorktree, "dev")
+	rename("dev", "pay")
+	for _, old := range []string{DefaultWorktree, "dev"} {
+		want := "project 'ws' has no workstream '" + old + "': it is 'pay' now (have: pay)"
+		if got := said(old); got != want {
+			t.Errorf("%s = %q, want %q", old, got, want)
+		}
+	}
+
+	rename("pay", "dev")
+	if got := said("dev"); got != "" {
+		t.Errorf("its name again = %q", got)
+	}
+
+	// Another one under the old name, gone again: that is a removal.
+	if err := Update("ws", func(ws *Workspace) error {
+		ws.Worktrees = append(ws.Worktrees, Worktree{Name: "pay"})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Update("ws", func(ws *Workspace) error {
+		ws.Worktrees = ws.Worktrees[:1]
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := said("pay"); got != "project 'ws' has no workstream 'pay' (have: dev)" {
+		t.Errorf("reused and removed = %q", got)
+	}
+}

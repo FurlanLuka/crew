@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -50,11 +51,22 @@ func Save(ws *Workspace) error {
 		return err
 	}
 	upgradeMembers(ws)
+	dropReusedNames(ws)
 	data, err := json.MarshalIndent(ws, "", "  ")
 	if err != nil {
 		return err
 	}
 	return writeAtomic(config.WorkspaceFile(ws.Name), data)
+}
+
+// dropReusedNames forgets an old name once a workstream has it again: the name
+// is that one's now, also after it is removed.
+func dropReusedNames(ws *Workspace) {
+	names := WorktreeNames(ws)
+	for i := range ws.Worktrees {
+		wt := &ws.Worktrees[i]
+		wt.Was = slices.DeleteFunc(wt.Was, func(was string) bool { return slices.Contains(names, was) })
+	}
 }
 
 // Update is every read-modify-write on a workspace file: load, apply fn,

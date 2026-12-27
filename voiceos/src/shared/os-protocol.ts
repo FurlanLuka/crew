@@ -268,6 +268,11 @@ export const paneResultSchema = z.object({
 	 * `text` when asked about the pane)
 	 */
 	observed: z.array(z.string().max(MAX_OBSERVED_CHARS)).max(MAX_OBSERVED_LINES).optional(),
+	/**
+	 * While it is the big card nothing else is open to the person: what they say never means a root action, only
+	 * what the panes offer. Clicks on a root still run it
+	 */
+	isAlone: z.boolean().optional(),
 });
 export type PaneResult = z.infer<typeof paneResultSchema>;
 

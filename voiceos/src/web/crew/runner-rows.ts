@@ -44,7 +44,7 @@ const SIDE: Record<RunnerState, string> = {
 	failed: 'failed',
 };
 
-export const listRunnerRows = (status: CrewSetupStatus | null): RunnerRow[] =>
+export const listRunnerRows = (status: Pick<CrewSetupStatus, 'projects'> | null): RunnerRow[] =>
 	(status?.projects ?? []).map((project) => {
 		const steps = project.steps.map((step) => ({ name: step.name, state: readStepState(step) }));
 		const state = readRunnerState(project.state, steps);

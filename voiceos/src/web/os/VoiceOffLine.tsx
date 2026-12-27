@@ -1,8 +1,9 @@
 // Without the voice keys everything but talking works: one quiet line says so above the box, until
-// it is waved away in this browser.
+// it is waved away in this browser. Never during the first run: its first step had the keys, and nothing
+// leads out of it.
 import { useState } from 'react';
 import { ROOT_VOICE_KEYS } from './root-ids.js';
-import { useOsActions } from './os-context.js';
+import { useOsActions, useSetupInfo } from './os-context.js';
 import { useRootChip } from './use-root-chip.js';
 
 const DISMISSED_KEY = 'crew.voiceHintDismissed';
@@ -25,10 +26,11 @@ const writeDismissed = (): void => {
 
 export const VoiceOffLine = () => {
 	const { canTalk } = useOsActions();
+	const { isOn: isSettingUp } = useSetupInfo();
 	const roots = useRootChip();
 	const [isDismissed, setIsDismissed] = useState(readDismissed);
 
-	if (canTalk || isDismissed) {
+	if (canTalk || isDismissed || isSettingUp) {
 		return null;
 	}
 

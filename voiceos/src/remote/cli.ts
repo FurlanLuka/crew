@@ -11,6 +11,7 @@ import { configureLog, createLogger } from '../log.js';
 import { findClaude } from '../sessions/claude-bin.js';
 import { loadTranscript, restoreHistory } from '../sessions/history.js';
 import { startSecretSweep, writeSecretSafely } from '../sessions/secrets.js';
+import { followRemovals } from '../sessions/removed.js';
 import { SessionManager } from '../sessions/manager.js';
 import { readMediaBytes } from '../sessions/media.js';
 import {
@@ -18,7 +19,7 @@ import {
 	readAttachmentBytes,
 	sweepAttachments,
 } from '../sessions/attachments.js';
-import { loadRegistry } from '../sessions/registry.js';
+import { listRecordsOf, loadRegistry } from '../sessions/registry.js';
 import { SETUP_ORIENTATION, SETUP_REF, createSetupWorktree } from '../sessions/setup-session.js';
 import { VERSION } from '../version.js';
 import { historySourcesOf, RemoteHost } from './host.js';
@@ -108,11 +109,17 @@ const serve = async (): Promise<void> => {
 		createSetupWorktree(paths.home),
 		...(await crew.listWorktrees()),
 	];
+	let manager: SessionManager | null = null;
+	const endRemoved = followRemovals({
+		crew,
+		readManager: () => manager,
+		onMoved: (ref) => host.restoreMoved(ref),
+	});
 	const host = new RemoteHost({
 		version: VERSION,
 		host: hostname(),
-		createManager: ({ readSession, emit, sendSecret }) =>
-			new SessionManager({
+		createManager: ({ readSession, emit, sendSecret }) => {
+			manager = new SessionManager({
 				readSession,
 				emit,
 				registryFile: remote.registryFile,
@@ -126,7 +133,11 @@ const serve = async (): Promise<void> => {
 					ref === SETUP_REF ? Promise.resolve(SETUP_ORIENTATION) : crew.fetchOrientation(ref),
 				runCrew: spawnRunner,
 				onTasksChanged: () => void host.refreshWorktrees(),
-			}),
+			});
+
+			return manager;
+		},
+		onListed: (listed) => void endRemoved(listed),
 		listWorktrees,
 		runCrew: spawnRunner,
 		readMedia: (name) => readMediaBytes(name, remote.mediaDir),
@@ -135,12 +146,15 @@ const serve = async (): Promise<void> => {
 			writeSecretSafely({ dir: remote.secretsDir, ref: copy.toRef, ...copy }, (error) =>
 				log.warn('secret not written', { id: copy.id, error: String(error) }),
 			),
-		restoreHistory: async (dispatch) => {
+		restoreHistory: async (dispatch, under) => {
 			const worktrees = await listWorktrees().catch(() => [createSetupWorktree(paths.home)]);
 
 			await restoreHistory({
 				dispatch,
-				sessions: loadRegistry(remote.registryFile),
+				sessions:
+					under === undefined
+						? loadRegistry(remote.registryFile)
+						: listRecordsOf(remote.registryFile, under),
 				...historySourcesOf(worktrees),
 				mediaDir: remote.mediaDir,
 				loadMessages: loadTranscript,

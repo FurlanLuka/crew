@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -165,8 +166,27 @@ func TestResolve_UnknownWorktree(t *testing.T) {
 	setupTestConfig(t)
 	Save(&Workspace{Name: "ws", Worktrees: []Worktree{{Name: "wrk1"}}})
 
-	if _, err := Resolve(Ref{Workspace: "ws", Worktree: "nope"}); err == nil {
-		t.Fatal("unknown worktree should not resolve")
+	if _, err := Resolve(Ref{Workspace: "ws", Worktree: "nope"}); err == nil ||
+		!strings.HasPrefix(err.Error(), "project 'ws' has no workstream 'nope'") {
+		t.Fatalf("unknown = %v, want the line Chat reads as removed", err)
+	}
+}
+
+// Chat ends a project's sessions when crew says it is not found: a file that
+// is there but cannot be read must say something else.
+func TestResolve_UnreadableIsNotMissing(t *testing.T) {
+	setupTestConfig(t)
+
+	if _, err := Resolve(Ref{Workspace: "ws"}); err == nil || err.Error() != "project 'ws' not found" {
+		t.Errorf("missing = %v, want not found", err)
+	}
+
+	Save(&Workspace{Name: "ws", Worktrees: []Worktree{{Name: "main"}}})
+	if err := os.WriteFile(config.WorkspaceFile("ws"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Resolve(Ref{Workspace: "ws"}); err == nil || strings.Contains(err.Error(), "not found") {
+		t.Errorf("unreadable = %v, want anything but not found", err)
 	}
 }
 

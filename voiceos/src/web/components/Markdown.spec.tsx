@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Markdown } from './Markdown.js';
+import { Markdown, TextLink } from './Markdown.js';
 
 const render = (text: string): string => renderToStaticMarkup(<Markdown text={text} />);
 
@@ -35,6 +35,41 @@ describe('Markdown', () => {
 		expect(render('[docs](https://example.com)')).toContain(
 			'<a href="https://example.com" target="_blank" rel="noopener noreferrer">docs</a>',
 		));
+
+	it('a localhost link on another device → its text, and where it opens', () => {
+		const html = renderToStaticMarkup(
+			<TextLink
+				href="http://localhost:4200"
+				page={{ hostname: 'mac.tail1.ts.net', pathname: '/chat' }}
+			>
+				open it here
+			</TextLink>,
+		);
+
+		expect(html).not.toContain('<a');
+		expect(html).toContain('open it here');
+		expect(html).toContain('opens only on the computer it runs on');
+	});
+
+	it('the page open on another device → a session’s localhost link is text there', () => {
+		const before = Object.getOwnPropertyDescriptor(globalThis, 'location');
+
+		Object.defineProperty(globalThis, 'location', {
+			value: { hostname: 'mac.tail1.ts.net', pathname: '/chat' },
+			configurable: true,
+		});
+
+		try {
+			expect(render('[open it here](http://localhost:4200)')).not.toContain('<a');
+			expect(render('[docs](https://example.com)')).toContain('<a');
+		} finally {
+			if (before) {
+				Object.defineProperty(globalThis, 'location', before);
+			} else {
+				Reflect.deleteProperty(globalThis, 'location');
+			}
+		}
+	});
 
 	it('raw HTML is dropped, never rendered as elements', () => {
 		const html = render('<img src=x onerror="alert(1)"> <script>alert(2)</script> after');

@@ -20,13 +20,14 @@ says what each does and where it comes from. The rest of this works without any.
 
 ## Opening Chat and activating the workstreams
 
-Run `crew` and the page opens on Crew, the session that set everything up. Press **Sessions** in the top
-bar.
+Run `crew` and the page opens on Home: what you can do on the left, what needs you on the right. The crew
+mark at the top left always brings you back here. Press **Sessions** in the top bar.
 
-Only Crew runs so far, because only **active** sessions have a Claude. Activating a
+Crew and `store/main` run so far, because only **active** sessions have a Claude and the first run
+activated that one. Activating a
 workstream starts its main session in that workstream's checkout, with crew's orientation prompt. Press
 **Start a session** under the list: it asks which machine when you have more than one, then lists the
-workstreams there that aren't active. Activate `store/main` and `store/wrk1`.
+workstreams there that aren't active. Activate `store/wrk1`.
 
 ![Start a session beside the Sessions list: pick a machine first, This Mac or Build box](../images/chat/start-session.png)
 

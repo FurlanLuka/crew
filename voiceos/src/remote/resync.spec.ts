@@ -455,3 +455,43 @@ describe('planResync keeps to its machine', () => {
 		expect(finished).toEqual([]);
 	});
 });
+
+describe('a workstream gone while the machine was out of reach', () => {
+	const back = (snap: Snapshot, listed: string[]) => {
+		const before = mainWith([
+			{ type: 'activate', ref: REMOTE },
+			{ type: 'set_mode', ref: REMOTE, mode: 'skip', by: 'page' },
+			{ type: 'machine_status', id: 'vm1', status: 'unreachable' },
+			{ type: 'worktrees', worktrees: listed.map(worktree) },
+		]);
+
+		return run(
+			[{ type: 'machine_resynced', id: 'vm1', inputs: planResync(before, 'vm1', snap).inputs }],
+			{ start: before },
+		);
+	};
+
+	const startsOf = (effects: { type: string }[]) =>
+		effects.filter(({ type }) => type === 'worker_start');
+
+	it('removed and made again → never started with what the removed one was allowed', () => {
+		const { state, effects } = back(
+			snapshot({ gone: [{ id: 'g1', ref: 'store/main', movedTo: null }] }),
+			[REMOTE],
+		);
+
+		expect(state.modes).toEqual({});
+		expect(startsOf(effects)).toEqual([]);
+	});
+
+	it('renamed → starts under the new name, in its mode', () => {
+		const { effects } = back(
+			snapshot({ gone: [{ id: 'g1', ref: 'store/main', movedTo: 'store/cart' }] }),
+			['vm1:store/cart'],
+		);
+
+		expect(startsOf(effects)).toEqual([
+			expect.objectContaining({ ref: 'vm1:store/cart', mode: 'bypassPermissions' }),
+		]);
+	});
+});

@@ -82,4 +82,15 @@ describe('openingOf', () => {
 				builtFor: 'a/main',
 			}),
 		).toEqual({ kind: 'root', id: 'sessions' }));
+
+	it('nothing at the address → a fresh workspace starts on Home, a kept one stays', () => {
+		const start: Screen = { kind: 'home' };
+
+		expect(
+			openingOf({ start, address: null, inPlay: null, hasPane: false, builtFor: null }),
+		).toEqual({ kind: 'root', id: 'home' });
+		expect(
+			openingOf({ start, address: null, inPlay: TASKS, hasPane: true, builtFor: null }),
+		).toBeNull();
+	});
 });

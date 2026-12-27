@@ -86,6 +86,7 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	moveSlugArtifacts(from, to)
 
 	ws.Worktrees[i].Name = newName
+	ws.Worktrees[i].Was = append(ws.Worktrees[i].Was, from.Worktree)
 	if err := Save(ws); err != nil {
 		return Ref{}, nil, err
 	}

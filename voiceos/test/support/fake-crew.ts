@@ -50,6 +50,8 @@ interface FakeRepo {
 
 // A workstream (8.0): its own repos, or a folder and none.
 interface FakeWorktree {
+	// The names it had before.
+	was?: string[];
 	ref: string;
 	repos: FakeRepo[];
 	dir?: string;
@@ -839,8 +841,15 @@ export const createFakeCrew = ({
 			case 'show': {
 				// A ref only its project lists (a pre-8.0 record): its project's members, as crew's load
 				// upgrades it.
-				const [project = ''] = command.ref.split('/');
-				const repos = findWorktree(command.ref)?.repos ?? findWorkspace(project)?.projects;
+				const [project = '', name = ''] = command.ref.split('/');
+				const workspace = findWorkspace(project);
+				const renamed = machine.worktrees.find(
+					(each) => each.ref.startsWith(`${project}/`) && each.was?.includes(name),
+				);
+				const isNow = renamed ? `: it is '${renamed.ref.slice(project.length + 1)}' now` : '';
+				const isRemoved = name !== '' && workspace?.worktrees.includes(name) === false;
+				const repos =
+					findWorktree(command.ref)?.repos ?? (isRemoved ? undefined : workspace?.projects);
 
 				return repos
 					? json(
@@ -850,7 +859,11 @@ export const createFakeCrew = ({
 								mode: repo.mode,
 							})),
 						)
-					: refuse(`no workstream ${command.ref}`);
+					: refuse(
+							isRemoved
+								? `project '${project}' has no workstream '${name}'${isNow} (have: ${workspace?.worktrees.join(', ')})`
+								: `project '${project}' not found`,
+						);
 			}
 			case 'ls_workstreams': {
 				const isInstalling = (worktree: FakeWorktree) =>
@@ -1788,6 +1801,7 @@ export const createFakeCrew = ({
 					return refuse(`${command.ref}: its servers run — crew dev stop ${command.ref} first`);
 				}
 
+				worktree.was = [...(worktree.was ?? []), name ?? ''];
 				worktree.ref = `${project}/${command.name}`;
 				const workspace = findWorkspace(project);
 

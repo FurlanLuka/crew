@@ -51,7 +51,7 @@ until it restarts.
   each worktree in memory, so nothing else reads it. `AllMembers` is every repo any of its
   workstreams holds, once (the bases table, `ls workspaces`). `CreateWith(name, specs, opts)`
   = `Create` + `AddProjects` — only the pre-8.0 `add workspace` alias creates through it.
-- **Workstream** — `workspace.Worktree{Name, Projects, Dir, Title, Created, Overrides, Ports,
+- **Workstream** — `workspace.Worktree{Name, Was, Projects, Dir, Title, Created, Overrides, Ports,
   Health}`: its own repos (`Projects`, each `worktree` (default) or `direct` —
   `WorkspaceProject{Name, Mode}`, `ModeLabel`; `ownMembers(wt)` reads them, falling back to
   the legacy list for an un-migrated file), or a folder (`Dir`, no repos: its sessions and
@@ -73,7 +73,8 @@ until it restarts.
   crew's alive, the resume rule) → `moveCheckouts` (the migration's move generalized to
   any from/to ref: git worktree move, the crew branch renamed in place or in the repo,
   venv relocation, mise trust) → `moveSlugArtifacts` (setup and dev logs move, never
-  merge; routes/prompt/.code-workspace dropped for both slugs) → the record last.
+  merge; routes/prompt/.code-workspace dropped for both slugs) → the record last. `Worktree.Was` keeps the names it had: a ref naming one is refused with the
+  new name, until another workstream takes the old one (`dropReusedNames`).
 - **Ref** — how the user names a workstream: `<project>/<workstream>`, or bare `<project>` when it
   has one; a task is `<ref>#<n>`. The Go fields keep the old names (`Ref{Workspace, Worktree}`).
   `/` is user-facing; `--` appears only where crew does not render (hostnames, filenames,
@@ -481,14 +482,17 @@ until it restarts.
   `where: main | task`, and `GET /status` (usage and the machine notice, `status_changed`; a dismissal names the notice's words); files are added through the page's
   `POST /api/attach`.
   **Chat** (`voiceos/src/web/os/`, route `/chat…`; the old `/voice…` and `/os…` open the matching screen, replaced in place): a
-  workspace of cards in its own layout — the group in play is the big card (main pane: a session,
+  workspace of cards in its own layout — the group in play is the big card (main pane: Home, a session,
   a task, All tasks, Sessions) and the card beside it (side pane, one `SIDE` slot: dev servers, a
   server's log, tasks, a task's details, closed tasks, tools, Needs you, sub-agents); parked groups are the rail's entries
   (`HistoryRail`: three text lines each, no picture — title with its dot, state in its tone, then
   `subLineOf` in grey: the first ask, a blocked call, else `latestLine`, the last narration; a list
   its top row; each line one line with an ellipsis and its text in `title`; on a phone the same as
   150px chips in one row; drawn only once one exists: until then the card has the width and Sessions / All
-  tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo. A session's
+  tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
+  **Home** (`HomeCard.tsx`, `home.ts` pure) is where Chat starts, what the wordmark opens and where closing the last card
+  lands: what you can do, each row an action its pane has (so its words work by voice too) or words left in Crew's box, and in the same card what needs you, what
+  finished and what works; it is never a rail entry. A session's
   Agents button counts its own running sub-agents (`session.subagents`) and opens `RunsCard`; nothing lists every session's. Every card is a
   tool (`tools/`: views, collections and mutations, `registry.ts` with the roots; names in
   `shared/os-tools.ts`, which the server's news uses too): clicks and voice take one path through
@@ -582,17 +586,35 @@ until it restarts.
   (`use-crew-everywhere.ts`), and a pane's data holds refs and names only, so no value reaches voice or a
   log. A workstream value is set there and goes to crew alone. The workstream card is its session, its
   servers, then two closed folds (Environment; Change or remove): a failure lives in the servers card, never
-  in a fold. An address is a link only where it opens (`web/opens-here.ts`, the rule voice uses too). "Ask
+  in a fold. An address is a link only where it opens (`web/opens-here.ts`, the rule voice uses too, and the links in what sessions write). "Ask
   Crew" rows put a sentence in Crew's box (`ask-crew.ts`); only a complete one ("fix it", "set it up", and in
-  Crew's own empty card any that does not end in a space, `sentence.ts`) sends. `focus.ts` reads the workstream Crew
-  works on from its commands; while it installs, its card opens beside Crew by itself, once, never on a
-  phone or during a dictation. Restore and uninstall are refused from a phone (`crew/api.ts`).
+  Crew's own empty card any that does not end in a space, `sentence.ts`) sends. `setup-job.ts` reads what Crew
+  sets up from its commands; its checks (`setup-checks.ts`, `SetupChecksCard`) open beside Crew by themselves,
+  once, never on a phone or during a dictation, and Crew's head has a **Checks** button only while Crew works on
+  it or something in it runs or failed; what they show removed, they close. Restore and uninstall are refused from a phone (`crew/api.ts`).
   **First run** (`web/first-run/`, `memory/first-run.ts`): shown while `GET /api/v1/os` says
   `isOnboarded: false` (nothing saved and crew listed no workstream; a list that has not come is unknown,
-  never a first run; never on a phone): Claude Code (`GET /api/v1/claude`), then the voice keys, skippable,
-  then `POST /api/v1/onboarded`, which also starts a Crew that had found no Claude Code. Passed without one,
-  Crew's empty card says what to install (`CrewHello`).
+  never a first run; never on a phone). `State.firstRun` is `new | underway | done` (`onboarded.json`): a
+  listed workstream ends it only while `new`, since underway the first one is its own doing. A row over the
+  real page (`SetupRow`) has four steps, read from what crew holds and never from what was said (`steps.ts`,
+  pure): Get ready (Claude Code by `GET /api/v1/claude`, the voice keys, optional; drawn without a workspace) →
+  `POST /api/v1/first-run`, which starts Crew → the first repo, told to Crew → its dev server, passed by the
+  row's own button when it has none → the project's session, opened by the row's **Open** and never by itself,
+  then `POST /api/v1/onboarded`. Nothing is put in Crew's box unasked. Meanwhile words said to Crew never mean a
+  root action (`isAlone` on its pane result, `spokenRoots`), the row's button is an action of Crew's card with
+  exact words, and once the project is ready and Crew rests any that open with "open" and mean it (`steps.ts`, pressed through `setup-next.ts`), Crew stays the big card and the top bar is the wordmark alone (`use-setup.ts`).
+  Skip setup lands on Home, whose "Set up your first project" starts it again while there is no workstream.
+  Passed without Claude Code, Crew's empty card says what to install (`CrewHello`).
   `/ws` only answers an earlier release's page, so that it reloads itself (`gateway/server.ts`).
+  **A removed workstream** ends its session: each machine, after a listing, asks its own crew about every
+  session it holds that is not listed (`sessions/removed.ts`, `readGone` in `crew/adapter.ts`), and only crew's own
+  "not found" ends one, since a listing can be partial. Its record, permission mode, name and place go too, so a workstream made
+  again under that ref starts a new conversation in Auto. A renamed one is no removal: crew's line says its new name (`Worktree.Was`),
+  so its session ends here and its conversation, tasks', mode, name, group and place go on under that name
+  (`manager.endGone`, `workstream_gone`, `state/gone.ts`), over anything still kept there; a remote whose main
+  was not listening says it in the next hello's snapshot (`gone`), applied before anything starts. A folder deleted and made again under a running Claude stops it, its conversation kept.
+  The page asks the same of a session missing from its list before it closes the card (`use-close-removed.ts`);
+  `shared/crew-lines.ts` is the one reading of crew's line, whose wording Go pins.
   **Active sessions and names** are Chat's own preferences, with no crew command. Only an
   active session's Claude runs; an inactive one has no process and is browsed and activated on the page. `shared/active.ts` is the one
   reading of `state.active` outside the reducer and its persistence: `isActive` (never a setup

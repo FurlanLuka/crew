@@ -1,3 +1,4 @@
+import { type Gone, readGone } from '../shared/crew-lines.js';
 import { basename } from 'node:path';
 import { CHAT_WORKSPACE, baseRef, isChatRef } from '../shared/machine-ref.js';
 import { keepListedTask, type TaskInfo, type ToolInfo } from '../shared/tasks.js';
@@ -202,6 +203,8 @@ export const crewBinary = (): string => process.env.CREW_BIN || 'crew';
 
 // Past this after the group's SIGTERM, whatever is left gets SIGKILL.
 const KILL_GRACE_MS = 2_000;
+// A crew that hangs is no answer, and must not hold the next question back.
+const SHOW_TIMEOUT_MS = 10_000;
 
 // Signals crew and everything it started: a child that outlives crew (a package manager, a server
 // it waits on) holds stdout open, and the read would wait on it long past the timeout.
@@ -322,6 +325,11 @@ export class CrewAdapter {
 			...infos.filter((info): info is WorktreeInfo => info !== null),
 			...(await this.listChats()),
 		].map((info) => withWorkstreamExtras(info, extras));
+	}
+
+	// Only crew saying it has no such project or workstream: any other failure says nothing of it.
+	async readGone(ref: string): Promise<Gone | null> {
+		return readGone(await this.run(['show', ref, '--json'], { timeoutMs: SHOW_TIMEOUT_MS }));
 	}
 
 	// A crew before 8.0 has neither: its worktrees list as before, with no tasks.

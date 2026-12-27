@@ -48,7 +48,7 @@ export interface GatewayOptions {
 	runCrew?: RunSetupCommand;
 	// A file attached on a session's page (POST /api/attach). Without it the route answers 503.
 	attachFile?: AttachFile;
-	// The page's first run and its check of Claude Code (GET /api/v1/os, /claude; POST /onboarded).
+	// The page's first run and its check of Claude Code (GET /api/v1/os, /claude; POST /first-run, /onboarded).
 	firstRun?: ChatApiOptions['firstRun'];
 	readClaude?: ChatApiOptions['readClaude'];
 	// Chat's sessions (/api/v1/os, /ws/os/<session>). Without them those routes answer 503.

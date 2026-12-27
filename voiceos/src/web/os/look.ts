@@ -167,9 +167,9 @@ export const describeSessionSub = (session: ApiSessionSummary, machines: ApiMach
 const titleOfTask = (tasks: ApiTask[], ref: string): string | null =>
 	tasks.find((task) => task.ref === ref)?.title ?? null;
 
-// Settings and crew's own pages park with their panes' titles.
+// Home never parks; Settings and crew's own pages park with their panes' titles.
 export const screenTitle = (
-	screen: Exclude<Screen, { kind: 'settings' | 'page' }>,
+	screen: Exclude<Screen, { kind: 'home' | 'settings' | 'page' }>,
 	sessions: ApiSessionSummary[],
 	tasks: ApiTask[],
 ): string => {
@@ -246,11 +246,6 @@ export const subLineOf = (session: ApiSession | null): string | null => {
 };
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
-
-// Died, or runs without listening where a binding points: the servers card, Needs you and the
-// session's Dev servers dot all read it the same.
-export const isServerFailing = (server: ApiDevServer): boolean =>
-	server.state === 'died' || server.state === 'not listening';
 
 // The predicates the actions and the cards share, so a button shows exactly when its action is
 // offered.

@@ -120,7 +120,7 @@ const stripVerb = (summary: string, verb: string): string =>
 const FIELDS_SHOWN = 4;
 const FIELD_CHARS = 120;
 
-const clip = (text: string, limit: number): string => {
+export const clipLine = (text: string, limit: number): string => {
 	const flat = text.replace(/\s+/g, ' ').trim();
 
 	return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;
@@ -134,7 +134,7 @@ const readFields = (input: Record<string, unknown>): PermissionBody | null => {
 				typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean',
 		)
 		.slice(0, FIELDS_SHOWN)
-		.map(([key, value]) => ({ key, value: clip(String(value), FIELD_CHARS) }));
+		.map(([key, value]) => ({ key, value: clipLine(String(value), FIELD_CHARS) }));
 
 	return fields.length > 0 ? { kind: 'fields', fields } : null;
 };
@@ -187,7 +187,7 @@ export const describePermission = ({
 
 			return {
 				title: 'Open this page?',
-				reason: prompt ? clip(prompt, FIELD_CHARS) : null,
+				reason: prompt ? clipLine(prompt, FIELD_CHARS) : null,
 				body: readTextBody(readText(input.url) ?? stripVerb(summary, 'fetch')),
 			};
 		}
@@ -251,7 +251,7 @@ export const describeAlways = (suggestions: PermissionSuggestion[]): AlwaysCopy 
 	const [first] = names;
 
 	return {
-		rule: first ? clip(first, RULE_CHARS) : null,
+		rule: first ? clipLine(first, RULE_CHARS) : null,
 		more: Math.max(0, names.length - 1),
 		title: names.length > 0 ? `Always allow: ${names.join(', ')}` : 'Always allow this from now on',
 	};

@@ -8,7 +8,7 @@ import { COOKIE_NAME } from '../../src/gateway/auth.js';
 import { configureLog } from '../../src/log.js';
 import { Store } from '../../src/state/store.js';
 import { createScriptedOs, type ScriptedOs } from '../support/scripted-os.js';
-import { PAGE_TOKEN, type PageServer, startPageServer } from './page-server.js';
+import { createWorktree, PAGE_TOKEN, type PageServer, startPageServer } from './page-server.js';
 import { seedVoiceOs } from './os-seed.js';
 
 export const h = {
@@ -41,7 +41,7 @@ export const startSeeded = (store = new Store(), port = 0): PageServer => {
 
 	if (Object.keys(store.state.sessions).length === 0) {
 		seedVoiceOs(store);
-		store.dispatch({ type: 'set_onboarded', onboarded: true });
+		store.dispatch({ type: 'set_first_run', firstRun: 'done' });
 	}
 
 	return started;
@@ -56,6 +56,27 @@ export const useFreshServer = (each: 'describe' | 'test' = 'describe', keys?: Ke
 		h.server = startSeeded();
 	});
 	after(async () => {
+		await h.os.stop();
+		h.server.stop();
+	});
+};
+
+// A Mac crew was just installed on: Crew alone, and a first run nobody began.
+export const startEmpty = (store = new Store()): PageServer => {
+	if (Object.keys(store.state.sessions).length === 0) {
+		store.dispatch({ type: 'worktrees', worktrees: [createWorktree('setup', true)] });
+		store.dispatch({ type: 'session_started', ref: 'setup' });
+	}
+
+	return startPageServer({ store, seed: 'empty', runMs: 600, os: h.os.os });
+};
+
+export const useEmptyServer = (keys?: Keys) => {
+	beforeEach(() => {
+		h.os = createScriptedOs(keys ? { keys } : {});
+		h.server = startEmpty();
+	});
+	afterEach(async () => {
 		await h.os.stop();
 		h.server.stop();
 	});
@@ -168,14 +189,14 @@ export const sessionIdOf = async (page: Page): Promise<string> => {
 	return (await page.evaluate(() => localStorage.getItem('voiceos.os.session'))) ?? '';
 };
 
-// What overflows a window this wide, by its class: the page itself never scrolls sideways (Chat and the
-// first run are fixed and clipped), so each part that scrolls or holds controls is measured. And the
+// What overflows a window this wide, by its class: the page itself never scrolls sideways (Chat is
+// fixed and clipped), so each part that scrolls or holds controls is measured. And the
 // servers card, cut at its foot.
 export const listOverflow = (page: Page): Promise<string[]> =>
 	page.evaluate(() => {
 		const parts = [
 			...document.querySelectorAll(
-				'.os-pane, .os-list, .os-stream, .os-side-body, .first-run, .fr-stage',
+				'.os-pane, .os-list, .os-stream, .os-side-body, .os-body, .setup-row, .home-grid',
 			),
 		].filter((part) => part.scrollWidth > part.clientWidth + 1);
 		const controls = [...document.querySelectorAll('button, input, select, textarea, code')].filter(

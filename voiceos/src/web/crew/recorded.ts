@@ -2,6 +2,9 @@
 // prose.
 import type { StreamItem } from '../../shared/protocol.js';
 
+// The stream cuts a long command short, and ends it so.
+const CUT = '…';
+
 interface ShellCommand {
 	words: string[];
 	// What joins it to the next one; '' at the line's end.
@@ -106,37 +109,49 @@ const readCrewCall = (words: string[]): CrewCall | null => {
 		: { machine: null, args };
 };
 
-// The crew commands in a shell line, in order, each with the machine it runs on.
-export const readCrewCalls = (line: string): CrewCall[] =>
-	splitCommands(line).flatMap(({ words }) => readCrewCall(words) ?? []);
-
-// Said what it would do, did nothing.
-const PREVIEW_FLAGS = ['--dry-run', '--plan'];
-
-// The stream cuts a long command short, and ends it so.
-const CUT = '…';
-
-// The commands a line's success speaks for: a shell answers with its last one, so only those joined to
-// the end by && are known to have worked.
-const listProven = (line: string): ShellCommand[] => {
-	const commands = splitCommands(line.replace(/[;\s]+$/, ''));
-
-	// Cut short, what followed is unknown: only a line of one long command is still read, without the
-	// word it was cut in.
-	if (line.endsWith(CUT)) {
-		return commands.length === 1
-			? commands.map((command) => ({ ...command, words: command.words.slice(0, -1) }))
-			: [];
-	}
-
+// The commands from which a line's success speaks for each: a shell answers with its last one, so only
+// those joined to the end by && are known to have worked.
+const findProvenFrom = (commands: ShellCommand[]): number => {
 	const lastOther = commands.findLastIndex(({ joiner }) => joiner !== '' && joiner !== '&&');
 
-	if (commands[lastOther]?.joiner === '||') {
-		return [];
-	}
-
-	return commands.slice(lastOther + 1);
+	return commands[lastOther]?.joiner === '||' ? commands.length : lastOther + 1;
 };
+
+// A line's commands, those it proves apart. Cut short, the word it was cut in is none, and what followed is
+// unknown: it only speaks for a line of one long command.
+const readCommands = (line: string): { command: ShellCommand; isProven: boolean }[] => {
+	const commands = splitCommands(line.replace(/[;\s]+$/, ''));
+	const isCut = line.endsWith(CUT);
+	const provenFrom = isCut
+		? commands.length === 1
+			? 0
+			: commands.length
+		: findProvenFrom(commands);
+
+	return commands.map((command, index) => ({
+		command:
+			isCut && index === commands.length - 1
+				? { ...command, words: command.words.slice(0, -1) }
+				: command,
+		isProven: index >= provenFrom,
+	}));
+};
+
+export interface CrewLineCall extends CrewCall {
+	// The line's success says that this one worked.
+	isProven: boolean;
+}
+
+// The crew commands in a shell line, in order, each with the machine it runs on.
+export const readCrewCalls = (line: string): CrewLineCall[] =>
+	readCommands(line).flatMap(({ command, isProven }) => {
+		const call = readCrewCall(command.words);
+
+		return call ? [{ ...call, isProven }] : [];
+	});
+
+// Said what it would do, did nothing.
+export const PREVIEW_FLAGS = ['--dry-run', '--plan'];
 
 const describeCall = (call: CrewCall): string | null => {
 	const line = PREVIEW_FLAGS.some((flag) => call.args.includes(flag))
@@ -148,11 +163,9 @@ const describeCall = (call: CrewCall): string | null => {
 
 // What a successful shell line's crew commands recorded, in words; null for reads alone.
 export const describeRecorded = (command: string): string | null => {
-	const lines = listProven(command.replace(/^run\s+/, '').trim()).flatMap(({ words }) => {
-		const call = readCrewCall(words);
-
-		return (call && describeCall(call)) ?? [];
-	});
+	const lines = readCrewCalls(command.replace(/^run\s+/, '').trim()).flatMap(
+		(call) => (call.isProven && describeCall(call)) || [],
+	);
 
 	return lines.length > 0 ? lines.join(' · ') : null;
 };
@@ -278,6 +291,15 @@ export interface RecordedLine {
 	text: string;
 }
 
+// Whether the command at this place in the stream worked; null: no answer yet.
+export const readOutcome = (stream: StreamItem[], index: number): boolean | null => {
+	const result = stream
+		.slice(index + 1)
+		.find((later) => later.kind === 'tool_result' || later.kind === 'tool');
+
+	return result?.kind === 'tool_result' ? result.ok : null;
+};
+
 // "✓ recorded" lines from the Crew session's own successful crew calls: from the command, never
 // from what Claude says it did.
 export const listRecordedLines = (stream: StreamItem[]): RecordedLine[] => {
@@ -288,11 +310,7 @@ export const listRecordedLines = (stream: StreamItem[]): RecordedLine[] => {
 			return;
 		}
 
-		const result = stream
-			.slice(index + 1)
-			.find((later) => later.kind === 'tool_result' || later.kind === 'tool');
-
-		if (result?.kind !== 'tool_result' || !result.ok) {
+		if (!readOutcome(stream, index)) {
 			return;
 		}
 

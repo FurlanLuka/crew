@@ -27,6 +27,7 @@ to it? [Working in Chat](../tutorials/2-chat.md) walks through it step by step, 
 - [First run](#first-run)
 - [Crew](#crew)
 - [From two repos to a working feature](#from-two-repos-to-a-working-feature)
+- [Home](#home)
 - [The page](#the-page)
 - [Sessions and groups](#sessions-and-groups)
 - [Writing to sessions](#writing-to-sessions)
@@ -113,8 +114,9 @@ setting a cookie. If you lose the cookie, or want to sign in from another browse
 A phone or tablet gets a link of its own that stays signed in: see
 [On a phone or tablet](#on-a-phone-or-tablet).
 
-**On a fresh crew**, the page checks that Claude Code is installed and signed in, offers the voice
-keys (skip them if you like), and opens on [Crew](#crew) with a few things you could ask it.
+**On a fresh crew**, a row over the page takes you through your first project: it checks Claude Code,
+offers the voice keys, has [Crew](#crew) add your first repo with its checks beside it, and ends in that project's session once you open it.
+[First run](setup.md#first-run) has each step, and **Skip setup** leaves it.
 [The walkthrough](#from-two-repos-to-a-working-feature) goes from there to a working feature.
 
 ## Crew
@@ -123,7 +125,7 @@ keys (skip them if you like), and opens on [Crew](#crew) with a few things you c
 folder, with the crew CLI, that sets crew up when you ask. It reads a repo, works out its install and
 dev servers, asks only what it can't know and records it with crew commands, each with a **✓
 recorded** line under it. There is one, for every machine. It can't be closed or deactivated, and
-the crew mark at the top left opens it. While it installs a workstream, that workstream shows beside
+**Ask Crew** on [Home](#home) opens it. While it sets something up, its **Checks** show beside
 the chat. [Crew and settings](setup.md) covers it, and the pages for workstreams, repos and machines.
 
 It runs in auto mode like every session, and shows you a permission card before anything destructive. crew moves a
@@ -156,11 +158,21 @@ from `API_URL`. Each dev command must listen on the port crew hands it in `$PORT
    whichever device you are using. Without one, it checks what it can from the shell and tells you
    what to look at.
 
+## Home
+
+Chat opens on **Home**, and the crew mark at the top left always brings you back to it. On the left is
+what you can do, in four groups: start work, follow it, run your apps, set things up. Each row does
+what it says when you click it, and with voice on, a row in quotes can be said as it is written.
+**Everything you can say** has the rest. On the right is what needs you, what finished and what is at
+work now; click one to open it. On a phone it is one column, with what needs you first.
+
+![Home: what you can do in four groups on the left, and on the right what needs you and what is at work](../images/chat/home.png)
+
 ## The page
 
 One big card in the middle holds what you are working on: a session, a task, or a list (**Sessions**
-or **All tasks**). Chat opens on **Crew**, and closing the last card lands on **Sessions**; a link to a
-session opens that session, and a reload keeps what was on screen.
+or **All tasks**). Closing the last card lands on [Home](#home); a link to a session opens that
+session, and a reload keeps what was on screen.
 
 Opening something else parks what was there on the rail at the left, newest first. Each entry is
 three lines of text: the name with its dot, its state in its colour ("Needs you · plan", "Working · 7
@@ -345,6 +357,8 @@ Questions you mark with "by the way" don't queue: they are answered aside (see
 - A screenshot, chart or diagram that a session makes shows inline in its stream. crew's server stores
   the image and serves it itself, so it shows on your phone too. Click one to open it
   over the page; click again for its full size. Images are kept for 30 days.
+- A `localhost` address a session links is a link only on the computer crew runs on. On another device it is
+  plain text that says so.
 - Docs and artifacts a session links (claude.ai artifacts, Google Docs, Sheets and Slides, Drive
   files, Notion pages) become cards in its stream. Click one to open it.
 - A sub-agent is its "start a subagent" line in the session's stream, marked **· open**. Click it to open

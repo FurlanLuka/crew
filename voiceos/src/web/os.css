@@ -155,9 +155,18 @@
 	flex: 1;
 	min-height: 0;
 	display: flex;
+	flex-direction: column;
 	gap: 20px;
 	padding: 20px 24px;
 	background: radial-gradient(ellipse 70% 60% at 55% 46%, #0e1013 0%, #050607 100%);
+}
+
+/* What sits over the cards (the first run's row) takes the width; the cards share the rest. */
+.os-cards {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	gap: 20px;
 }
 
 /* Cards: the big one and the side ones. */

@@ -24,13 +24,15 @@ import { persistModes } from './memory/modes.js';
 import { createFirstRun } from './memory/first-run.js';
 import { createClaudeRunner, createClaudeStatusReader } from './sessions/claude-status.js';
 import { buildWorkerEnv } from './sessions/worker.js';
-import { persistOnboarded } from './memory/onboarded.js';
+import { persistFirstRun } from './memory/onboarded.js';
 import { describeClaude, findClaude } from './sessions/claude-bin.js';
 import { createTaskEffects } from './crew/task-effects.js';
 import { SessionManager, connectStore } from './sessions/manager.js';
+import { followRemovals } from './sessions/removed.js';
 import { type SecretCopy, startSecretSweep } from './sessions/secrets.js';
 import { loadTranscript, restoreHistory } from './sessions/history.js';
-import { loadRegistry, renameSession } from './sessions/registry.js';
+import { listRecordsOf, loadRegistry, type Registry, renameSession } from './sessions/registry.js';
+import { listKept } from './state/gone.js';
 import { Store } from './state/store.js';
 import { connectTimers } from './state/timers.js';
 import { connectMachines, readMachineStatuses } from './remote/cockpit-machines.js';
@@ -166,9 +168,32 @@ let gateway: ReturnType<typeof startGateway> | null = null;
 
 const firstRun = createFirstRun(store);
 
+// The conversations of these sessions, shown from what Claude Code kept of them.
+const restore = (sessions: Registry): Promise<void> =>
+	restoreHistory({
+		dispatch: (observation) => store.dispatch(observation),
+		sessions,
+		getCwd: (ref) => store.state.sessions[ref]?.cwd ?? null,
+		getImageSource: (ref) => store.state.sessions[ref],
+		mediaDir,
+		loadMessages: loadTranscript,
+	});
+
+const endRemoved = followRemovals({
+	crew,
+	readManager: () => manager,
+	// The list lets go of a session once it has stopped.
+	onEnded: () => void machines.refreshWorktrees(),
+	listKept: () => listKept(store.state),
+	onMoved: (ref) => void restore(listRecordsOf(paths.sessionsFile, ref)),
+});
+
 const machines = connectMachines({
 	store,
-	onListed: firstRun.noteListed,
+	onListed: (listed) => {
+		firstRun.noteListed(listed);
+		void endRemoved(listed);
+	},
 	voiceDir: paths.voiceDir,
 	home: paths.home,
 	mediaDir,
@@ -182,7 +207,7 @@ const machines = connectMachines({
 
 deliverSecret = machines.deliverSecret;
 
-persistOnboarded({ store, file: paths.onboardedFile });
+persistFirstRun({ store, file: paths.onboardedFile });
 
 const startedAt = new Date().toISOString();
 
@@ -319,14 +344,7 @@ if (shouldRecordState(process.env)) {
 
 log.info('voice os ready', { port, url: `http://localhost:${port}/login?token=…` });
 
-void restoreHistory({
-	dispatch: (observation) => store.dispatch(observation),
-	sessions: loadRegistry(paths.sessionsFile),
-	getCwd: (ref) => store.state.sessions[ref]?.cwd ?? null,
-	getImageSource: (ref) => store.state.sessions[ref],
-	mediaDir,
-	loadMessages: loadTranscript,
-});
+void restore(loadRegistry(paths.sessionsFile));
 
 const shutdown = async (signal: string): Promise<void> => {
 	log.info('shutting down', { signal });

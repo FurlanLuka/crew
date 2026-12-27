@@ -19,7 +19,7 @@ let made: {
 } | null = null;
 
 // The session its address root opens, fixed when the workspace was made: a later visit at another
-// address opens that one another way (OsTab).
+// address opens that one another way (use-opening.ts).
 export const addressRootRef = (): string | null => made?.address ?? null;
 
 const madeFor = (client: OsClient): Workspace<OsClient> | null =>
@@ -73,7 +73,7 @@ const TurnLog = () => {
 
 interface OsWorkspaceProps {
 	config: ApiOsConfig;
-	// Where a fresh workspace opens: the address, else Crew.
+	// Where a fresh workspace opens: the address, else Home.
 	start: Screen;
 	children: ReactNode;
 }

@@ -53,12 +53,20 @@ export interface AsideInFlight {
 	itemId: string;
 }
 
+export interface GoneWorkstream {
+	id: string;
+	ref: string;
+	movedTo: string | null;
+}
+
 // Everything the main needs to line its picture up with the remote's after any (re)connect.
 export interface Snapshot {
 	worktrees: WorktreeInfo[];
 	sessions: SessionSnapshot[];
 	asks: PendingAsk[];
 	asides: AsideInFlight[];
+	// Workstreams removed or renamed that no main was told of.
+	gone?: GoneWorkstream[];
 }
 
 export interface SequencedEffect {
@@ -147,6 +155,7 @@ export const REMOTE_OBSERVATIONS = new Set<Observation['type']>([
 	'ask_opened',
 	'ask_closed',
 	'worker_exited',
+	'workstream_gone',
 	'history_restored',
 	'commands_listed',
 	'models_listed',
@@ -268,6 +277,10 @@ const snapshotSchema = z.object({
 		.max(500),
 	asks: z.array(looseObject.extend({ id: z.string(), ref: z.string(), kind: z.string() })).max(500),
 	asides: z.array(z.object({ ref: z.string(), itemId: z.string() })).max(500),
+	gone: z
+		.array(z.object({ id: z.string(), ref: z.string(), movedTo: z.string().nullable() }))
+		.max(500)
+		.optional(),
 });
 
 // A crew command line, bounded the same wherever it arrives (a link, the query socket).

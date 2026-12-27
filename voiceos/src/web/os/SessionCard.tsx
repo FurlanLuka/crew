@@ -1,29 +1,27 @@
 // A session or a task in the big card: its head (where it is, its workstream's cards), its stream as
 // the page draws it, what it waits on at full width, and the message box. It follows the session and
 // the shared lists live and reports them, so its actions and what voice reads stay what is shown.
+import { isServerFailing } from '../crew/derive.js';
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { type ReactNode, useCallback, useMemo } from 'react';
 import type { ApiSession } from '../../api/schema.js';
-import type { Args } from '../../shared/os-protocol.js';
 import type { Action } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
 import { PlanReturnContext } from '../components/PlanSheet.js';
 import { DenialSheet } from '../components/DenialSheet.js';
 import { QueuedText } from '../components/QueuedText.js';
 import type { Dispatch } from '../types.js';
-import type { WorkstreamState } from '../crew/workstreams.js';
-import { useCrewFocus, WORKSTREAM_ACTION } from './crew/use-crew-focus.js';
+import { CHECKS_ACTION, useCrewSetup } from './crew/use-crew-setup.js';
 import {
 	canActivate,
 	canHandTask,
 	canStartTask,
 	startLabelOf,
-	isServerFailing,
 	isWorking,
 	machineTitle,
 } from './look.js';
 import { OsComposer } from './OsComposer.js';
-import { useOsActions, useOverview, usePane } from './os-context.js';
+import { useOsActions, useOverview, usePane, useSetupInfo } from './os-context.js';
 import { countRunningAgents } from './runs.js';
 import { SessionStreamView } from './SessionStreamView.js';
 import { TurnCaption } from './TurnCaption.js';
@@ -68,12 +66,10 @@ const usePaneDispatch = (): Dispatch<Action> => {
 const SideButton = ({
 	tool,
 	actionId,
-	args,
 	children,
 }: {
 	tool: string;
 	actionId: string;
-	args?: Args;
 	children: ReactNode;
 }) => {
 	const { run, side, closeSide } = usePane();
@@ -87,7 +83,7 @@ const SideButton = ({
 			aria-pressed={isOpen}
 			disabled={isDictating && !isOpen}
 			title={isDictating && !isOpen ? 'Send or cancel the dictation first' : undefined}
-			onClick={() => (isOpen ? closeSide() : run(actionId, args))}
+			onClick={() => (isOpen ? closeSide() : run(actionId))}
 		>
 			{children}
 		</button>
@@ -101,14 +97,6 @@ const withoutBranch = (sub: string): string =>
 		.filter((part) => !part.startsWith('branch '))
 		.join(' · ');
 
-const FOCUS_DOTS: Record<WorkstreamState['kind'], string> = {
-	failed: 'fail',
-	installing: 'running',
-	running: 'good',
-	stopped: 'off',
-	folder: 'off',
-};
-
 const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const { run } = usePane();
 	const { isSmall } = useOsActions();
@@ -116,7 +104,7 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 	const servers = workstream?.servers ?? [];
 	const serversTone = servers.some(isServerFailing) ? 'needs' : servers.length > 0 ? 'good' : 'off';
 	const isOpenTask = task !== null && !task.isClosed;
-	const focus = useCrewFocus(session);
+	const setup = useCrewSetup(session);
 	const running = countRunningAgents(data);
 	const agents = (
 		<SideButton tool={TOOL.runs} actionId="runs">
@@ -166,14 +154,12 @@ const SessionHead = ({ data }: { data: SessionPaneData }) => {
 				)}
 				{session.kind === 'setup' && (
 					<div className="os-pane-btns">
-						{focus && (
-							<SideButton
-								tool={TOOL.workstream}
-								actionId={WORKSTREAM_ACTION}
-								args={{ ref: focus.ref }}
-							>
-								<span className={`dot ${focus.state ? FOCUS_DOTS[focus.state.kind] : 'off'}`} />
-								Dev servers
+						{setup && (
+							<SideButton tool={TOOL.setupChecks} actionId={CHECKS_ACTION}>
+								<span
+									className={`dot ${setup.isBusy ? 'running' : setup.isUnsettled ? 'needs' : 'good'}`}
+								/>
+								Checks
 							</SideButton>
 						)}
 						{agents}
@@ -285,12 +271,16 @@ export const SessionCard = ({
 	const overview = useOverview();
 	const entry = useResource({ kind: 'session', ref: fields.ref });
 	const dispatch = usePaneDispatch();
+	const setup = useSetupInfo();
 	const fresh = useMemo(
 		() =>
 			entry?.data && overview.isLoaded && !overview.error
-				? toSessionPaneData(entry.data, overview)
+				? {
+						...toSessionPaneData(entry.data, overview),
+						...(entry.data.kind === 'setup' ? { isAlone: setup.isOn, setupNext: setup.next } : {}),
+					}
 				: null,
-		[entry?.data, overview],
+		[entry?.data, overview, setup],
 	);
 	const data = fresh ?? loaded;
 

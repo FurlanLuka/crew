@@ -11,6 +11,7 @@ import type {
 import { isAskInput, reduceAsk, restoreModeEffects, settleAsksForSession } from './asks.js';
 import { isAsideInput, reduceAside } from './aside.js';
 import { isCommandInput, reduceCommand } from './commands.js';
+import { reduceGone } from './gone.js';
 import { isPeerAsk } from '../shared/protocol.js';
 import {
 	reduceAnswerPeer,
@@ -135,7 +136,7 @@ export const createInitialState = (): State => ({
 	groups: [],
 	modes: {},
 	attachments: {},
-	onboarded: false,
+	firstRun: 'new',
 	pendingActivations: [],
 	tasks: {},
 	tools: [],
@@ -576,6 +577,13 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 			);
 		}
 
+		case 'workstream_gone':
+			return reduceGone({
+				state,
+				input,
+				activate: (moved, ref) => reduceActive(moved, { type: 'activate', ref }, stamped.at),
+			});
+
 		case 'limits':
 			return withoutEffects({ ...state, limits: input.limits });
 
@@ -652,10 +660,10 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 				],
 			};
 
-		case 'set_onboarded':
-			return input.onboarded === state.onboarded
+		case 'set_first_run':
+			return input.firstRun === state.firstRun
 				? withoutEffects(state)
-				: withoutEffects({ ...state, onboarded: input.onboarded });
+				: withoutEffects({ ...state, firstRun: input.firstRun });
 
 		case 'task_add':
 		case 'task_start':

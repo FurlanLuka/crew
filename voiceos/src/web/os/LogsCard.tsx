@@ -1,9 +1,9 @@
 // One dev server's log beside its session, followed while open: a log grows without an event, so
 // it is read again every few seconds (skipped while a read is still on its way).
+import { isServerFailing } from '../crew/derive.js';
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { useEffect, useState } from 'react';
 import { isErrorLine } from '../log-lines.js';
-import { isServerFailing } from './look.js';
 import { useOsActions, usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
 import type { LogsPaneData } from './tools/side-tools.js';

@@ -3,6 +3,7 @@
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
 import { useOverview, usePane } from './os-context.js';
+import { NeedRows } from './NeedRows.js';
 import { SideFrame } from './SideFrame.js';
 import { type NeedsPaneData, toNeedsList } from './tools/list-tools.js';
 import { useLiveReport } from './use-live-report.js';
@@ -22,16 +23,7 @@ export const NeedsCard = ({ data: loaded, report }: ToolViewProps<NeedsPaneData,
 	return (
 		<SideFrame label="Needs you">
 			{data.rows.length === 0 && <div className="os-item c-dim">Nothing needs you right now.</div>}
-			{data.rows.map((row) => (
-				<button key={row.id} type="button" className="os-row-btn" onClick={() => open(row.id)}>
-					<span className="dot needs" />
-					<span className="os-row-text">
-						<b>{row.title}</b>
-						<small className="os-mono">{row.sub}</small>
-					</span>
-					<span className="c-dim">›</span>
-				</button>
-			))}
+			<NeedRows rows={data.rows} onOpen={open} />
 		</SideFrame>
 	);
 };

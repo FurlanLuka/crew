@@ -1484,14 +1484,14 @@ describe('session_model', () => {
 	});
 });
 
-describe('set_onboarded', () => {
+describe('set_first_run', () => {
 	it('sets the flag; the same value again → still set, no effects', () => {
-		const set = run([{ type: 'set_onboarded', onboarded: true }]);
-		expect(set.state.onboarded).toBe(true);
+		const set = run([{ type: 'set_first_run', firstRun: 'done' }]);
+		expect(set.state.firstRun).toBe('done');
 		expect(set.effects).toEqual([]);
 
-		const again = run([{ type: 'set_onboarded', onboarded: true }], set.state);
-		expect(again.state.onboarded).toBe(true);
+		const again = run([{ type: 'set_first_run', firstRun: 'done' }], set.state);
+		expect(again.state.firstRun).toBe('done');
 		expect(again.effects).toEqual([]);
 	});
 });

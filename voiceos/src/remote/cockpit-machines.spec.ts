@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { CrewAdapter } from '../crew/adapter.js';
 import { configureLog } from '../log.js';
 import type { SessionManager } from '../sessions/manager.js';
-import type { WorktreeInfo } from '../shared/protocol.js';
+import type { FirstRunState, WorktreeInfo } from '../shared/protocol.js';
 import { Store } from '../state/store.js';
 import { until } from '../../test/support/link.js';
 import { createFirstRun } from '../memory/first-run.js';
@@ -51,15 +51,23 @@ describe('connectMachines', () => {
 });
 
 describe('the first run, from what crew lists', () => {
-	const connect = async (listWorktrees: () => Promise<WorktreeInfo[]>) => {
+	const connect = async (
+		listWorktrees: () => Promise<WorktreeInfo[]>,
+		{ isBegun = false }: { isBegun?: boolean } = {},
+	) => {
 		const store = new Store();
 		const firstRun = createFirstRun(store);
-		const saved: boolean[] = [];
+		const saved: FirstRunState[] = [];
+
+		if (isBegun) {
+			firstRun.begin();
+		}
+
 		let reads = 0;
 
 		store.subscribe(({ input }) => {
-			if (input.type === 'set_onboarded') {
-				saved.push(input.onboarded);
+			if (input.type === 'set_first_run') {
+				saved.push(input.firstRun);
 			}
 		});
 
@@ -96,12 +104,15 @@ describe('the first run, from what crew lists', () => {
 		return { isOnboarded: firstRun.isOnboarded(), saved };
 	};
 
+	const listOne = async (): Promise<WorktreeInfo[]> => [
+		{ ref: 'store-front/main', label: '', branch: '', cwd: '/w', dirs: [], isPinned: false },
+	];
+
 	it('a workstream there, from before the first run existed → over, saved once', async () =>
-		expect(
-			await connect(async () => [
-				{ ref: 'store-front/main', label: '', branch: '', cwd: '/w', dirs: [], isPinned: false },
-			]),
-		).toEqual({ isOnboarded: true, saved: [true] }));
+		expect(await connect(listOne)).toEqual({ isOnboarded: true, saved: ['done'] }));
+
+	it('the one its setup is making → the setup goes on', async () =>
+		expect(await connect(listOne, { isBegun: true })).toEqual({ isOnboarded: false, saved: [] }));
 
 	it('nothing there → a first run', async () =>
 		expect(await connect(async () => [])).toEqual({ isOnboarded: false, saved: [] }));

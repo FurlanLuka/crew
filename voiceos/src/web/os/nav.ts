@@ -6,19 +6,24 @@ import { SETUP_REF } from '../../shared/machine-ref.js';
 export type CrewPage = 'workstreams' | 'repos';
 
 export type Screen =
+	| { kind: 'home' }
 	| { kind: 'session'; ref: string }
 	| { kind: 'list'; list: 'tasks' | 'sessions' }
 	| { kind: 'page'; page: CrewPage }
 	| { kind: 'settings' };
 
-// The Crew session: where Chat starts, and its first entry everywhere.
+// Where Chat starts, what the wordmark opens, and where closing the last card lands.
+export const HOME_SCREEN = { kind: 'home' } satisfies Screen;
+
+// The Crew session: the first entry of the rail and of Sessions.
 export const CREW_SCREEN = { kind: 'session', ref: SETUP_REF } satisfies Screen;
 
 export type SessionScreen = Extract<Screen, { kind: 'session' }>;
 
 // The address follows the screen: a reload lands where it was.
 export const screenPath = (screen: Screen | null): string => {
-	if (!screen) {
+	// The bare address names nothing (matchScreen): a kept workspace stays where it was.
+	if (!screen || screen.kind === 'home') {
 		return '/chat';
 	}
 

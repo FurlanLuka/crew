@@ -5,7 +5,7 @@
 import { action, param } from '../workspace/define-tool.js';
 import type { ActionSpec } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
-import { countOf } from '../../count.js';
+import { countOf, joinNames } from '../../count.js';
 import { ListCard } from '../ListCard.js';
 import {
 	groupSessions,
@@ -97,10 +97,6 @@ const listRows = {
 
 const needsCount = (data: ListPaneData): number =>
 	rowsOf(data).filter((row) => row.tone === 'needs').length;
-
-// "This Mac and studio-mini", "This Mac, studio-mini and build-box".
-export const joinNames = (names: string[]): string =>
-	names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 // What the sessions list holds, in words: "work, personal and other · 2 inactive hidden".
 const describeSessionsSubtitle = (data: ListPaneData): string => {

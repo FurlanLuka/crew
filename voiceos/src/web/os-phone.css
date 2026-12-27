@@ -73,6 +73,10 @@
 	padding: 0 8px 8px;
 	background: none;
 }
+.os-phone .os-cards {
+	flex-direction: column;
+	gap: 0;
+}
 .os-phone .os-rail {
 	width: auto;
 	animation-name: os-strip-in;

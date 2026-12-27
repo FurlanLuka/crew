@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { writeJsonAtomic } from '../memory/json-file.js';
 import { createLogger } from '../log.js';
+import { baseRef } from '../shared/machine-ref.js';
 
 const log = createLogger('registry');
 
@@ -154,3 +155,35 @@ export const renameSession = ({ file, from, to }: RenameSessionParams): Registry
 
 	return registry;
 };
+
+interface MoveWorkstreamParams {
+	file: string;
+	from: string;
+	to: string;
+}
+
+// A renamed workstream's conversations, its tasks' too, go on under its new name. What is still kept there is
+// of one that had the name before, or was begun before the rename was noticed: it gives way.
+export const moveWorkstream = ({ file, from, to }: MoveWorkstreamParams): void => {
+	const entries = Object.entries(loadRegistry(file));
+	const isOf =
+		(base: string) =>
+		([ref]: [string, SessionRecord]) =>
+			baseRef(ref) === base;
+	const moved = entries.filter(isOf(from));
+
+	if (moved.length === 0) {
+		return;
+	}
+
+	saveRegistry(
+		file,
+		Object.fromEntries([
+			...entries.filter((entry) => !isOf(from)(entry) && !isOf(to)(entry)),
+			...moved.map(([ref, record]) => [`${to}${ref.slice(from.length)}`, record]),
+		]),
+	);
+};
+
+export const listRecordsOf = (file: string, base: string): Registry =>
+	Object.fromEntries(Object.entries(loadRegistry(file)).filter(([ref]) => baseRef(ref) === base));

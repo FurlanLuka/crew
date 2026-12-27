@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	renameSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureLog } from '../log.js';
@@ -550,6 +557,180 @@ describe('SessionManager', () => {
 				'which file?',
 			]);
 		});
+	});
+});
+
+describe('a workstream that is gone from crew', () => {
+	const REF = 'store-front/main';
+
+	const createRunning = async () => {
+		const dir = mkdtempSync(join(tmpdir(), 'voiceos-gone-'));
+		const cwd = join(dir, 'checkout');
+		const registryFile = join(dir, 'sessions.json');
+		const store = new Store();
+		const fake = createFakeQuery();
+
+		mkdirSync(cwd);
+		store.dispatch({ type: 'worktrees', worktrees: [{ ...worktree(REF), cwd }] });
+		recordSession({ file: registryFile, ref: 'signals/main', sessionId: 'other' });
+		recordSession({ file: registryFile, ref: `${REF}#1`, sessionId: 'task' });
+		recordSession({ file: registryFile, ref: 'setup', sessionId: 'crew' });
+		const manager = new SessionManager({
+			...connectStore(store),
+			registryFile,
+			home: '/h',
+			fetchOrientation: async () => '',
+			runQuery: fake.runQuery,
+		});
+
+		store.onEffect(manager.handle);
+		store.dispatch({ type: 'activate', ref: REF });
+		await waitTick();
+		store.dispatch({ type: 'send', ref: REF, text: 'hello' });
+		await waitTick();
+
+		return { store, manager, registryFile, cwd, started: fake.started };
+	};
+
+	it('what is kept here is named once each, tasks by their workstream, never Crew', async () => {
+		const { manager } = await createRunning();
+
+		expect(manager.listHeld().toSorted()).toEqual(['signals/main', REF]);
+		manager.stopAll();
+	});
+
+	it('removed → its Claude stops, its records go, and the next listing drops it', async () => {
+		const { store, manager, registryFile } = await createRunning();
+
+		expect(manager.listRunning()).toEqual([REF]);
+		store.dispatch({ type: 'worktrees', worktrees: [] });
+		expect(store.state.sessions[REF]).toBeDefined();
+
+		manager.endGone(REF, { movedTo: null });
+		expect(manager.listRunning()).toEqual([]);
+		expect(Object.keys(loadRegistry(registryFile)).toSorted()).toEqual(['setup', 'signals/main']);
+		expect(store.state.sessions[REF]?.status).toBe('stopped');
+
+		store.dispatch({ type: 'worktrees', worktrees: [] });
+		expect(store.state.sessions[REF]).toBeUndefined();
+	});
+
+	it('renamed → its Claude stops, and every conversation of it is kept under the new name', async () => {
+		const { store, manager, registryFile } = await createRunning();
+		const idOf = (ref: string) => loadRegistry(registryFile)[ref]?.sessionId;
+		const own = idOf(REF);
+
+		manager.endGone(REF, { movedTo: 'store-front/cart' });
+		expect(manager.listRunning()).toEqual([]);
+		expect(own).toBeString();
+		expect(idOf('store-front/cart')).toBe(own);
+		expect(idOf('store-front/cart#1')).toBe('task');
+		expect(Object.keys(loadRegistry(registryFile)).toSorted()).toEqual([
+			'setup',
+			'signals/main',
+			'store-front/cart',
+			'store-front/cart#1',
+		]);
+
+		store.dispatch({ type: 'worktrees', worktrees: [] });
+		expect(store.state.sessions[REF]).toBeUndefined();
+	});
+
+	it('renamed to a name with a conversation of its own → that one gives way, and stops', async () => {
+		const { store, manager, registryFile } = await createRunning();
+		const NEW = 'store-front/cart';
+		const own = loadRegistry(registryFile)[REF]?.sessionId;
+		const { cwd = '' } = store.state.sessions[REF] ?? {};
+
+		recordSession({ file: registryFile, ref: NEW, sessionId: 'earlier' });
+		recordSession({ file: registryFile, ref: `${NEW}#7`, sessionId: 'earlier-task' });
+		store.dispatch({ type: 'worktrees', worktrees: [{ ...worktree(NEW), cwd }] });
+		store.dispatch({ type: 'activate', ref: NEW });
+		await waitTick();
+		expect(manager.listRunning().toSorted()).toEqual([NEW, REF]);
+
+		manager.endGone(REF, { movedTo: NEW });
+		expect(loadRegistry(registryFile)[NEW]?.sessionId).toBe(own);
+		expect(loadRegistry(registryFile)[`${NEW}#7`]).toBeUndefined();
+		await waitTick();
+		// Started again, in the conversation that moved there.
+		expect(manager.listRunning()).toEqual([NEW]);
+		manager.stopAll();
+	});
+
+	it('its folder made again under it → stopped, its conversation kept for the new one', async () => {
+		const { store, manager, registryFile, cwd } = await createRunning();
+
+		manager.stopMisplaced();
+		expect(manager.listRunning()).toEqual([REF]);
+
+		// Kept beside, so the new folder cannot be given the old one's place on disk.
+		renameSync(cwd, `${cwd}-trash`);
+		manager.stopMisplaced();
+		expect(manager.listRunning()).toEqual([REF]);
+
+		mkdirSync(cwd);
+		manager.stopMisplaced();
+		expect(manager.listRunning()).toEqual([]);
+		expect(store.state.sessions[REF]?.error).toContain('made again');
+		expect(loadRegistry(registryFile)[REF]).toBeDefined();
+	});
+});
+
+describe('its Claude still starting', () => {
+	const REF = 'store-front/main';
+
+	const createStarting = async () => {
+		const store = new Store();
+
+		store.dispatch({
+			type: 'worktrees',
+			worktrees: [{ ref: REF, label: REF, branch: '', cwd: '/w/main', dirs: [], isPinned: false }],
+		});
+
+		let answer = (_: string): void => undefined;
+		const fake = createFakeQuery();
+		const manager = new SessionManager({
+			...connectStore(store),
+			registryFile: join(mkdtempSync(join(tmpdir(), 'voiceos-mgr-gone-')), 'sessions.json'),
+			home: '/h',
+			hasFolder: () => true,
+			fetchOrientation: () =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+			runQuery: fake.runQuery,
+		});
+
+		store.onEffect(manager.handle);
+		store.dispatch({ type: 'activate', ref: REF });
+		await waitTick();
+
+		return {
+			manager,
+			fake,
+			orient: async () => {
+				answer('');
+				await waitTick();
+			},
+		};
+	};
+
+	it('left alone → it starts', async () => {
+		const { manager, fake, orient } = await createStarting();
+
+		await orient();
+		expect(fake.started).toHaveLength(1);
+		manager.stopAll();
+	});
+
+	it('removed → none starts', async () => {
+		const { manager, fake, orient } = await createStarting();
+
+		manager.endGone(REF, { movedTo: null });
+		await orient();
+		expect(fake.started).toEqual([]);
+		expect(manager.listRunning()).toEqual([]);
 	});
 });
 

@@ -1,0 +1,275 @@
+// The first project's setup on the real page: Crew does it in its own card, and this reads from crew how
+// far it is, keeps Crew in play meanwhile, and ends it in the project's session once that is opened.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ViewPane } from '../../shared/os-protocol.js';
+import { LOCAL_MACHINE, SETUP_REF } from '../../shared/machine-ref.js';
+import { useCrew } from '../crew/api.js';
+import type { CrewProject, CrewSetupStatus } from '../crew/types.js';
+import { activateRequest } from '../os/adapt.js';
+import { type SetupInfo, useOsActions, useOverview } from '../os/os-context.js';
+import { ROOT } from '../os/tools/registry.js';
+import { screenOfPane } from '../os/tools/screens.js';
+import { openByRefActionOf } from '../os/tools/session-tools.js';
+import { useGone } from '../os/use-close-removed.js';
+import { useRootChip } from '../os/use-root-chip.js';
+import { useDictation, useSessionClient } from '../os/workspace/use-workspace.js';
+import { claudeStateOf } from './claude-step.js';
+import type { SetupRowProps } from './SetupRow.js';
+import {
+	countServers,
+	describeBehind,
+	describeDone,
+	describeGoOn,
+	describeNextAsk,
+	describeStep,
+	findFirstProject,
+	listNextWords,
+	type SetupFacts,
+	type SetupStep,
+	setupStepOf,
+	STEP_INDEX,
+} from './steps.js';
+import { holdSetupNext } from './setup-next.js';
+import { useClaudeStatus } from './use-claude-status.js';
+import type { FirstRun } from './use-first-run.js';
+
+const POLL_MS = 4_000;
+// Asked again until the session shows: a click on what the card showed a moment before is refused.
+const OPEN_AGAIN_MS = 2_000;
+
+interface Target {
+	ref: string;
+	label: string;
+}
+
+interface UseSetupParams {
+	firstRun: FirstRun;
+	main: ViewPane | undefined;
+}
+
+export interface Setup {
+	// What the cards read of it.
+	info: SetupInfo;
+	row: SetupRowProps | null;
+}
+
+const shownRefOf = (main: ViewPane | undefined): string | null => {
+	const screen = main ? screenOfPane(main) : null;
+
+	return screen?.kind === 'session' ? screen.ref : null;
+};
+
+interface UseFactsParams {
+	isOn: boolean;
+	isServerSkipped: boolean;
+}
+
+const useFacts = ({ isOn, isServerSkipped }: UseFactsParams) => {
+	const { workstreams, sessions } = useOverview();
+	const first = findFirstProject(workstreams);
+	const crew = sessions.find((session) => session.ref === SETUP_REF);
+	const claude = useClaudeStatus(isOn);
+	const status = useCrew<CrewSetupStatus>(
+		LOCAL_MACHINE,
+		isOn && first ? { type: 'setup_status', ref: first.ref } : null,
+		{ pollMs: POLL_MS },
+	);
+	const repos = useCrew<CrewProject[]>(
+		LOCAL_MACHINE,
+		isOn && first ? { type: 'ls_projects' } : null,
+		{ pollMs: POLL_MS },
+	);
+	const facts: SetupFacts = {
+		label: first?.label ?? null,
+		status: status.data,
+		serverCount: countServers(repos.data, status.data),
+		servers: first?.servers ?? [],
+		claude: claudeStateOf(claude),
+		isCrewWorking: crew?.status === 'running' || crew?.status === 'starting',
+		isCrewAsking: (crew?.askCount ?? 0) > 0,
+		isServerSkipped,
+	};
+
+	return { first, facts };
+};
+
+interface UseOpenTargetParams {
+	target: Target | null;
+	isOpening: boolean;
+	main: ViewPane | undefined;
+}
+
+// Starts the project's Claude while its session waits to be opened, and once asked opens it from whatever
+// is in play, when no dictation would lose its words.
+const useOpenTarget = ({ target, isOpening, main }: UseOpenTargetParams): void => {
+	const workspace = useSessionClient();
+	const { act } = useOsActions();
+	const isDictating = useDictation() !== null;
+	const ref = target?.ref ?? null;
+	const isShown = ref !== null && shownRefOf(main) === ref;
+	const isWaiting = isOpening && ref !== null && !isShown && !isDictating;
+	const [tries, setTries] = useState(0);
+	const mainId = main?.id;
+	const resultId = main?.resultId;
+
+	useEffect(() => {
+		if (ref) {
+			void act(activateRequest(ref));
+		}
+	}, [ref, act]);
+
+	useEffect(() => {
+		if (!isWaiting || !mainId || !resultId) {
+			return;
+		}
+
+		workspace.runAction(mainId, resultId, openByRefActionOf(ref), { ref });
+		const timer = setTimeout(() => setTries((count) => count + 1), OPEN_AGAIN_MS);
+
+		return () => clearTimeout(timer);
+	}, [isWaiting, ref, mainId, resultId, workspace, tries]);
+};
+
+export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
+	const isOn = firstRun.phase === 'underway';
+	const { run: runRoot } = useRootChip();
+	const { act } = useOsActions();
+	const isDictating = useDictation() !== null;
+	const [isServerSkipped, setIsServerSkipped] = useState(false);
+	// Once it is time to talk it never steps back: a server that stops then is the session's.
+	const [target, setTarget] = useState<Target | null>(null);
+	// Its button was pressed, or the dev server gone past, which means the same.
+	const [isOpening, setIsOpening] = useState(false);
+	const [ready, setReady] = useState<Target | null>(null);
+	const { facts, first } = useFacts({
+		isOn,
+		isServerSkipped,
+	});
+	const step: SetupStep = target ? 'talk' : setupStepOf(facts);
+	const { leave } = firstRun;
+	const { workstreams, isLoaded, error } = useOverview();
+	const isTargetMissing =
+		target !== null &&
+		isLoaded &&
+		error === null &&
+		!workstreams.some((each) => each.ref === target.ref);
+	// Removed or renamed before it was opened: the setup goes back to what crew has.
+	const isTargetGone = useGone(isTargetMissing ? [target.ref] : []).length > 0;
+	const shownRef = shownRefOf(main);
+
+	useOpenTarget({ target: isOn ? target : null, isOpening, main });
+
+	useEffect(() => {
+		if (!isOn || isTargetGone) {
+			setTarget(null);
+			setIsServerSkipped(false);
+			setIsOpening(false);
+		} else if (step === 'talk' && !target && first) {
+			setReady(null);
+			setTarget({ ref: first.ref, label: first.label });
+		}
+	}, [isOn, isTargetGone, step, target, first]);
+
+	// Crew is what the setup runs in: another card in play gives way to it, a dictation in it excepted.
+	const isAway = isOn && !target && main !== undefined && shownRef !== SETUP_REF && !isDictating;
+
+	useEffect(() => {
+		if (isAway) {
+			runRoot(ROOT.crew);
+		}
+	}, [isAway, runRoot]);
+
+	// Installed while the setup waits for it: Crew, which had found none, starts.
+	const wasMissing = useRef(false);
+	const isClaudeMissing = facts.claude === 'missing';
+
+	useEffect(() => {
+		if (isOn && !isClaudeMissing && wasMissing.current) {
+			void act(activateRequest(SETUP_REF));
+		}
+
+		wasMissing.current = isOn && isClaudeMissing;
+	}, [isOn, isClaudeMissing, act]);
+
+	// Over only once its session is on screen: a page closed before that goes on where it was.
+	useEffect(() => {
+		if (isOn && target && shownRef === target.ref) {
+			setReady(target);
+			leave();
+		}
+	}, [isOn, target, shownRef, leave]);
+
+	useEffect(() => {
+		if (ready && !isOn && main && shownRef !== ready.ref) {
+			setReady(null);
+		}
+	}, [ready, isOn, main, shownRef]);
+
+	const label = target?.label ?? facts.label ?? '';
+	const nextLabel = step === 'server' ? describeGoOn(facts) : `Open ${label}`;
+	const next: SetupRowProps['next'] =
+		isOn && step !== 'repo'
+			? {
+					label: isOpening ? 'Opening…' : nextLabel,
+					isPrimary: step === 'talk',
+					isDisabled: isOpening,
+					press: () => {
+						setIsServerSkipped(step === 'server' || isServerSkipped);
+						setIsOpening(true);
+					},
+				}
+			: undefined;
+
+	useEffect(() => (next && !next.isDisabled ? holdSetupNext(next.press) : undefined));
+
+	const readyRef = isOn ? null : (ready?.ref ?? null);
+	const saidLabel = next && !next.isDisabled ? next.label : null;
+	const saidHint = describeNextAsk(step, { ...facts, label });
+	const info = useMemo(
+		(): SetupInfo => ({
+			isOn,
+			readyRef,
+			next:
+				saidLabel === null
+					? null
+					: {
+							label: saidLabel,
+							words: listNextWords(step, label),
+							hint: saidHint,
+						},
+		}),
+		[isOn, readyRef, saidLabel, saidHint, step, label],
+	);
+
+	if (!isOn) {
+		return {
+			info,
+			row: ready && {
+				at: null,
+				now: describeDone(ready.label),
+				end: { label: 'Close', press: () => setReady(null) },
+			},
+		};
+	}
+
+	return {
+		info,
+		row: {
+			at: STEP_INDEX[step],
+			now:
+				isOpening && isDictating
+					? 'Opens once you send or cancel what you are dictating'
+					: describeStep(step, { ...facts, label }),
+			behind: describeBehind(step, { ...facts, label }),
+			isClaudeMissing,
+			next,
+			end: {
+				label: 'Skip setup',
+				press: () => {
+					leave();
+					runRoot(ROOT.home);
+				},
+			},
+		},
+	};
+};

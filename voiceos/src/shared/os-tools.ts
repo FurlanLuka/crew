@@ -1,6 +1,7 @@
 // Chat's tool names, on the wire. The server names the session and task
 // views too (its news opens them: os/announce-feed.ts), so they live here, shared, not in web/.
 export const TOOL = {
+	home: 'home',
 	session: 'session',
 	task: 'task',
 	allTasks: 'all-tasks',
@@ -27,6 +28,7 @@ export const TOOL = {
 	newWorkstream: 'new-workstream',
 	repo: 'repo',
 	addRepo: 'add-repo',
+	setupChecks: 'setup-checks',
 } as const;
 
 // Every card beside the big one shares one place: opening another replaces it, as the tab did.

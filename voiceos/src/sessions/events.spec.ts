@@ -59,6 +59,24 @@ describe('mapMessage', () => {
 		).toEqual([]);
 	});
 
+	it.each([
+		['Crew’s command → kept whole, its checks are read from it', 'setup', false],
+		['any other session’s → its start', 'store-front/main', true],
+	])('a long line: %s', (_, ref, isCut) => {
+		const command = `crew add repo store-front --path=/c && ${'crew ls repos && '.repeat(12)}crew add workstream store-front/main store-front`;
+		const [observation] = mapMessage(
+			{
+				type: 'assistant',
+				message: { content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command } }] },
+			},
+			createContextFor(ref),
+		);
+		const summary = observation?.type === 'tool' ? observation.summary : '';
+
+		expect(summary.endsWith('…')).toBe(isCut);
+		expect(summary === `run ${command}`).toBe(!isCut);
+	});
+
 	it('assistant text + tool_use → text then tool line; summary remembered by id', () => {
 		const mapContext = createMapContext();
 		const observations = mapMessage(

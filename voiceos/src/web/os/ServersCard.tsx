@@ -1,9 +1,12 @@
 // The workstream's dev servers beside its session: each with its logs and link, Start, Restart,
 // Stop, and Fix for one that failed (the workstream's session gets crew's fix prompt). Every button
 // is one of the pane's actions; the list follows the servers live and reports them.
+import { machineOf } from '../../shared/machine-ref.js';
+import { isServerFailing } from '../crew/derive.js';
+import { opensHere } from '../opens-here.js';
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
-import { areServersRunning, isServerFailing } from './look.js';
+import { areServersRunning } from './look.js';
 import { usePane } from './os-context.js';
 import { SideFrame } from './SideFrame.js';
 import type { ServersPaneData } from './tools/side-tools.js';
@@ -18,6 +21,7 @@ export const ServersCard = ({
 	const { run } = usePane();
 	const entry = useResource({ kind: 'servers', workstream: fields.workstream });
 	const { label } = loaded;
+	const isRemote = machineOf(fields.workstream) !== null;
 	const fresh = useMemo(
 		() => (entry?.data ? { label, servers: entry.data } : null),
 		[label, entry?.data],
@@ -69,7 +73,7 @@ export const ServersCard = ({
 								<path d="M3 4h10M3 8h10M3 12h6" />
 							</svg>
 						</button>
-						{server.url && (
+						{server.url && opensHere({ url: server.url, isRemote, page: location }) && (
 							<a
 								className="os-icon-btn sm"
 								href={server.url}

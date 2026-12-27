@@ -1,42 +1,56 @@
 import { readFileSync } from 'node:fs';
 import { writeJsonAtomic } from './json-file.js';
 import { createLogger } from '../log.js';
+import type { FirstRunState } from '../shared/protocol.js';
 import type { Store } from '../state/store.js';
 
 const log = createLogger('setup');
 
-export const loadOnboarded = (file: string): boolean => {
+// `onboarded` alone is what earlier releases saved, and what it reads if this Mac goes back to one.
+export const loadFirstRun = (file: string): FirstRunState => {
 	try {
-		const saved = JSON.parse(readFileSync(file, 'utf8')) as { onboarded?: unknown };
+		const saved = JSON.parse(readFileSync(file, 'utf8')) as {
+			onboarded?: unknown;
+			isUnderway?: unknown;
+		};
 
-		return saved.onboarded === true;
+		if (saved.onboarded === true) {
+			return 'done';
+		}
+
+		return saved.isUnderway === true ? 'underway' : 'new';
 	} catch {
-		// A missing or corrupt file is not onboarded: first-run.ts marks a Mac that has workstreams.
-		return false;
+		// A missing or corrupt file is a first run: first-run.ts ends it on a Mac that has workstreams.
+		return 'new';
 	}
 };
 
-interface PersistOnboardedParams {
+interface PersistFirstRunParams {
 	store: Store;
 	file: string;
 }
 
-// The first run is shown once per Mac: loaded at boot, written on every change after.
-export const persistOnboarded = ({ store, file }: PersistOnboardedParams): void => {
-	let written = loadOnboarded(file);
+// How far the first run is, kept per Mac: loaded at boot, written on every change after.
+export const persistFirstRun = ({ store, file }: PersistFirstRunParams): void => {
+	let written = loadFirstRun(file);
 
-	store.dispatch({ type: 'set_onboarded', onboarded: written });
+	store.dispatch({ type: 'set_first_run', firstRun: written });
 	store.subscribe((_stamped, state) => {
-		if (state.onboarded === written) {
+		const { firstRun } = state;
+
+		if (firstRun === written) {
 			return;
 		}
 
 		try {
-			writeJsonAtomic(file, { onboarded: state.onboarded });
-			written = state.onboarded;
-			log.info('onboarded saved', { onboarded: state.onboarded });
+			writeJsonAtomic(file, {
+				onboarded: firstRun === 'done',
+				...(firstRun === 'underway' ? { isUnderway: true } : {}),
+			});
+			written = firstRun;
+			log.info('first run saved', { firstRun });
 		} catch (error) {
-			log.warn('onboarded not saved', { error: String(error) });
+			log.warn('first run not saved', { error: String(error) });
 		}
 	});
 };

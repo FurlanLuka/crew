@@ -21,6 +21,7 @@ import {
 	toolRunRequest,
 } from '../adapt.js';
 import { noteSent, SEND_TOOL } from '../composer.js';
+import { pressSetupNext } from '../../first-run/setup-next.js';
 import { openPage } from '../open-page.js';
 import { toTaskTitle } from '../task-filters.js';
 import { TASK_LIMITS } from '../../../shared/tasks.js';
@@ -295,6 +296,15 @@ export const openServerPage = defineMutation({
 	run: async ({ fields }) => openPage({ ...fields, page: location }),
 });
 
+export const setupNext = defineMutation({
+	name: 'setup-next',
+	fields: z.object({ label: z.string() }),
+	run: async ({ fields }) =>
+		pressSetupNext()
+			? { status: 'done', isStepless: true, speech: `${fields.label}.` }
+			: { status: 'conflict', speech: 'The setup has moved on.' },
+});
+
 const TASK_WORDS: Record<
 	'start' | 'stop' | 'hand' | 'close' | 'reopen',
 	(title: string) => string
@@ -424,6 +434,7 @@ export const MUTATIONS = [
 	serversLifecycle,
 	fixServer,
 	openServerPage,
+	setupNext,
 	taskVerb,
 	createTask,
 	runSavedTool,

@@ -254,6 +254,11 @@ export class WorkspaceSession {
 		return this.core.roots();
 	}
 
+	/** The roots a request in words may mean. */
+	spokenRoots(): ActionSpec[] {
+		return this.core.spokenRoots();
+	}
+
 	/**
 	 * An early guess was replaced by the full request: when the guess took exactly one step and the full
 	 * request exactly one more, the two become one, so one undo goes back to the screen before the guess.

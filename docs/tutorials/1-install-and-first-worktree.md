@@ -38,25 +38,26 @@ crew
 ```
 
 That starts crew's server if it isn't running and opens its page in the browser. Over SSH it
-prints the link instead. The first time, it checks that Claude Code is installed and signed in (and
-shows the command when it isn't), then asks for your voice keys. I have none yet, so I press
-**Skip, I'll type**. They can go in later.
+prints the link instead. The first time, a row over the page takes you through your first project. It
+starts by checking that Claude Code is installed and signed in (and shows the command when it isn't),
+with the voice keys under it. I have none yet, so I press **Skip, I'll type**. They can go in later.
 
-![The first run: Add your voice keys, with Soniox, Jev and Anthropic not set and Skip, I'll type](../images/crew/first-run.png)
+![The first run, Get ready: Claude Code is installed and signed in, and Soniox, Jev and Anthropic are not set](../images/crew/first-run.png)
 
-The page is **Chat**, and it opens on **Crew**. That's a Claude Code session in my home folder that
-knows crew and runs it for me. It suggests a few things to say:
+The page is **Chat**, and the next step opens **Crew**. That's a Claude Code session in my home folder
+that knows crew and runs it for me. It offers a sentence to start with:
 
-![Crew on a new Mac: what it does, and four things you could say](../images/crew/hello.png)
+![Crew on a new Mac, with "Find the repos on this Mac and help me set up the first one" as the first thing to say](../images/crew/first-repo.png)
 
 ## Add the repos
 
-I tell it which repos I work on, with their links:
+Pressing that sets up one repo, which is the quickest start. I want two that work together, so I
+tell Crew which ones, with their links:
 
 > Add git@github.com:FurlanLuka/store-front.git and git@github.com:FurlanLuka/store-api.git, work
 > out how they run, and make store/main with both.
 
-Without the links, "find the repos on this Mac" makes it look for checkouts in your usual code
+Without the links, the sentence it offers makes it look for checkouts in your usual code
 folders and ask which ones. Each repo is cloned fresh from its remote into crew's own folder,
 `~/.crew/projects/<name>`, and the checkout you already work in is never touched. That matters
 later: crew's workstreams branch from its own clone.
@@ -119,12 +120,15 @@ session. It sits under a project, which is only a name to group workstreams by. 
 
 For each repo crew makes a git worktree on its own branch (`crew/store/main/store-front`), copies
 the `.env` in and runs the install. Each repo gets its own runner in the background, so the slowest
-one sets the pace. While that happens the workstream opens beside the chat by itself, one row per
-repo with the step it's on, then the servers as they answer:
+one sets the pace. While that happens **Checks** opens beside the chat by itself: each repo and
+whether it installs and runs from a fresh copy, then the workstream's install and its servers:
 
-![Crew with a workstream installing beside it: store-front on npm ci and store-api on uv sync](../images/crew/installing.png)
+![Crew with Checks beside it while the workstream installs](../images/crew/installing.png)
 
 ## Run it
+
+With the servers up and Crew done, the row offers **Open store/main**. That ends the first run in its own session,
+where I can talk to Claude about the two repos. **Crew** is on the rail at the left when I need it again.
 
 Crew started its servers once the install was done. To see them without asking, or to stop and start
 them yourself, Settings → **Workstreams** lists every workstream, and **Open** shows `store/main`

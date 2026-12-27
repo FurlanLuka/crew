@@ -1,5 +1,6 @@
 // Everything waiting on the developer, pure: asks, blocked calls, tasks that say they need you,
 // servers that died. Each row opens the session that answers it.
+import { isServerFailing } from '../crew/derive.js';
 import type {
 	ApiAsk,
 	ApiDenial,
@@ -9,15 +10,7 @@ import type {
 	ApiWorkstream,
 } from '../../api/schema.js';
 import { baseRef, taskNumberOf } from '../../shared/machine-ref.js';
-import {
-	ASK_KIND_WORDS,
-	askTitle,
-	clip,
-	crashOf,
-	isOffline,
-	isServerFailing,
-	isTaskNeedingYou,
-} from './look.js';
+import { ASK_KIND_WORDS, askTitle, clip, crashOf, isOffline, isTaskNeedingYou } from './look.js';
 import type { SessionScreen } from './nav.js';
 
 export interface NeedRow {
