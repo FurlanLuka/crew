@@ -26,6 +26,7 @@ import {
 	drafts,
 	isDictatingHere,
 	liveWordsOf,
+	noteOnItsWay,
 	onBox,
 	onSent,
 	placeholderOf,
@@ -256,8 +257,10 @@ export const OsComposer = ({ session, title, dispatch }: OsComposerProps) => {
 		}
 
 		setIsSending(true);
+		const settle = noteOnItsWay(ref, text);
 		const result = await act(sendRequest(ref, words || ATTACHED_ONLY_TEXT));
 
+		settle();
 		setIsSending(false);
 
 		if (result.ok) {

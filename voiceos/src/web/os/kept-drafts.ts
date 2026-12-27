@@ -6,8 +6,6 @@ export const readKeptDrafts = (): [string, string][] => {
 	try {
 		const kept: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? '{}');
 
-		sessionStorage.removeItem(KEY);
-
 		return Object.entries(kept ?? {}).filter(
 			(entry): entry is [string, string] => typeof entry[1] === 'string',
 		);
@@ -16,11 +14,24 @@ export const readKeptDrafts = (): [string, string][] => {
 	}
 };
 
-export const keepDrafts = (drafts: Map<string, string>): void => {
+export const forgetKeptDrafts = (): void => {
 	try {
-		if (drafts.size > 0) {
-			sessionStorage.setItem(KEY, JSON.stringify(Object.fromEntries(drafts)));
-		}
+		sessionStorage.removeItem(KEY);
+	} catch {
+		// Blocked storage: nothing was kept.
+	}
+};
+
+// None left to keep forgets the ones kept before: a page a browser brings back whole was left once already.
+export const keepDrafts = (drafts: [string, string][]): void => {
+	if (drafts.length === 0) {
+		forgetKeptDrafts();
+
+		return;
+	}
+
+	try {
+		sessionStorage.setItem(KEY, JSON.stringify(Object.fromEntries(drafts)));
 	} catch {
 		// Blocked storage: a tap loses them.
 	}

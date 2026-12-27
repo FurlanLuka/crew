@@ -29,10 +29,11 @@ export class UntrustedAddress extends Error {}
 const ask = async <T>(
 	schema: z.ZodType<T>,
 	method: 'GET' | 'POST' | 'DELETE',
-	{ path = '', body }: { path?: string; body?: unknown } = {},
+	{ path = '', body, signal }: { path?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> => {
 	const response = await fetch(`${API_PREFIX}/push${path}`, {
 		method,
+		...(signal ? { signal } : {}),
 		...(body === undefined
 			? {}
 			: { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
@@ -45,7 +46,8 @@ const ask = async <T>(
 	return schema.parse(await response.json());
 };
 
-export const readPush = (): Promise<ApiPush> => ask(pushSchema, 'GET');
+export const readPush = (signal?: AbortSignal): Promise<ApiPush> =>
+	ask(pushSchema, 'GET', signal ? { signal } : {});
 
 const findSubscription = async (): Promise<PushSubscription | null> => {
 	const registration = await navigator.serviceWorker.getRegistration('/');
@@ -66,7 +68,10 @@ const register = async (): Promise<PushManager> => {
 	return (await navigator.serviceWorker.ready).pushManager;
 };
 
-const subscribe = async ({ publicKey, mine }: ApiPush): Promise<PushSubscription> => {
+const subscribe = async (
+	{ publicKey, mine }: ApiPush,
+	signal: AbortSignal,
+): Promise<PushSubscription> => {
 	const pushManager = await register();
 	const kept = await pushManager.getSubscription();
 	const key = keyOf(kept?.options.applicationServerKey);
@@ -76,16 +81,22 @@ const subscribe = async ({ publicKey, mine }: ApiPush): Promise<PushSubscription
 		return kept;
 	}
 
+	signal.throwIfAborted();
 	// Made for other keys of crew's, nothing sent now would reach it, and a new one is refused beside it.
 	await kept?.unsubscribe();
+	signal.throwIfAborted();
 
 	return pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
 };
 
-const tellCrew = (subscription: PushSubscription): Promise<ApiPush> => {
+const tellCrew = async (push: ApiPush, signal: AbortSignal): Promise<ApiPush> => {
+	const subscription = await subscribe(push, signal);
+
+	signal.throwIfAborted();
 	const { endpoint, keys } = subscription.toJSON();
 
 	return ask(pushSchema, 'POST', {
+		signal,
 		body: { endpoint, p256dh: keys?.p256dh, auth: keys?.auth },
 	});
 };
@@ -113,15 +124,25 @@ const setWish = (wish: Wish): void => {
 
 let last: Promise<unknown> = Promise.resolve();
 
-// One change of the two halves at a time: a mend under way would undo a press.
-const inTurn = <T>(act: () => Promise<T>): Promise<T> => {
-	const run = () =>
-		Promise.race([
-			act(),
+// One change of the two halves at a time: a mend under way would undo a press. One given up on changes
+// nothing more, whenever the browser answers it: the signal says so.
+const inTurn = <T>(act: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+	const run = () => {
+		const givenUp = new AbortController();
+
+		return Promise.race([
+			act(givenUp.signal),
 			new Promise<never>((_resolve, reject) => {
-				setTimeout(() => reject(new Error('took too long')), TURN_MS);
+				setTimeout(() => {
+					const error = new Error('took too long');
+
+					givenUp.abort(error);
+					reject(error);
+				}, TURN_MS);
 			}),
 		]);
+	};
+
 	const turn = last.then(run, run);
 
 	last = turn;
@@ -140,9 +161,9 @@ export const turnOn = async (): Promise<ApiPush | 'not_allowed'> => {
 		return 'not_allowed';
 	}
 
-	return inTurn(async () => {
+	return inTurn(async (signal) => {
 		setWish('on');
-		const push = await tellCrew(await subscribe(await readPush()));
+		const push = await tellCrew(await readPush(signal), signal);
 
 		clientLog('info', 'push', 'turned on');
 
@@ -150,18 +171,20 @@ export const turnOn = async (): Promise<ApiPush | 'not_allowed'> => {
 	});
 };
 
-const takeAway = async (): Promise<ApiPush> => {
-	const push = await ask(pushSchema, 'DELETE');
+const takeAway = async (signal: AbortSignal): Promise<ApiPush> => {
+	const push = await ask(pushSchema, 'DELETE', { signal });
+	const subscription = await findSubscription();
 
-	await (await findSubscription())?.unsubscribe();
+	signal.throwIfAborted();
+	await subscription?.unsubscribe();
 
 	return push;
 };
 
 export const turnOff = (): Promise<ApiPush> =>
-	inTurn(async () => {
+	inTurn(async (signal) => {
 		setWish('off');
-		const push = await takeAway();
+		const push = await takeAway(signal);
 
 		clientLog('info', 'push', 'turned off');
 
@@ -175,8 +198,8 @@ export const sendTest = async (): Promise<void> => {
 	await ask(acceptedSchema, 'POST', { path: '/test' });
 };
 
-const mend = async (): Promise<ApiPush> => {
-	const push = await readPush();
+const mend = async (signal: AbortSignal): Promise<ApiPush> => {
+	const push = await readPush(signal);
 	const { hasPush, permission } = readFacts();
 
 	if (!hasPush || permission !== 'granted') {
@@ -187,10 +210,10 @@ const mend = async (): Promise<ApiPush> => {
 	const isLeft = push.mine !== null || (await findSubscription()) !== null;
 
 	if (wish === 'off') {
-		return isLeft ? takeAway() : push;
+		return isLeft ? takeAway(signal) : push;
 	}
 
-	return isLeft || wish === 'on' ? tellCrew(await subscribe(push)) : push;
+	return isLeft || wish === 'on' ? tellCrew(push, signal) : push;
 };
 
 let mending: Promise<ApiPush> | null = null;

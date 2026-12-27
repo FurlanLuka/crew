@@ -122,6 +122,10 @@ const openPhone = async (
 					throw new DOMException('no', 'AbortError');
 				}
 
+				if (localStorage.getItem('test.isSilent')) {
+					await new Promise((answer) => addEventListener('test.answer', answer, { once: true }));
+				}
+
 				localStorage.setItem('test.subscribed', String(given?.applicationServerKey));
 				localStorage.setItem('test.made', String(Number(localStorage.getItem('test.made')) + 1));
 
@@ -419,6 +423,66 @@ describe('a session asks', () => {
 		await context.close();
 	});
 
+	const typeInSignals = async (page: Page, words: string) => {
+		await waitForTitle(page, 'signals');
+		await bigCard(page).locator('.os-box textarea').fill(words);
+	};
+
+	const wordsAfterTap = async (page: Page) => {
+		await page.goto(h.server.url(`/chat/session/${SIGNALS}?tapped`));
+		await waitForTitle(page, 'signals');
+
+		return bigCard(page).locator('.os-box textarea').inputValue();
+	};
+
+	it('left once and brought back whole, the words then sent → not in the box after a tap', async () => {
+		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
+
+		await typeInSignals(page, 'run the deploy');
+		await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
+		expect(await page.evaluate(() => sessionStorage.getItem('crew.drafts'))).toContain('deploy');
+		await bigCard(page).locator('.os-box textarea').fill('');
+		expect(await wordsAfterTap(page)).toBe('');
+		await context.close();
+	});
+
+	it('tapped while the words are on their way → not in the box, to go twice', async () => {
+		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
+		let isAsked = false;
+
+		await page.route('**/api/v1/**', (route) => {
+			if (route.request().method() === 'POST' && route.request().postData()?.includes('deploy')) {
+				// Never answered.
+				isAsked = true;
+
+				return;
+			}
+
+			return route.fallback();
+		});
+		await typeInSignals(page, 'run the deploy');
+		await bigCard(page).getByRole('button', { name: 'Send', exact: true }).click();
+		await waitUntil(() => isAsked);
+		expect(await bigCard(page).locator('.os-box textarea').inputValue()).toBe('run the deploy');
+		expect(await wordsAfterTap(page)).toBe('');
+		await context.close();
+	});
+
+	it('tapped again before crew has loaded → the words are still kept', async () => {
+		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
+		let isAsked = false;
+
+		await typeInSignals(page, 'half a thought');
+		await page.route('**/api/v1/os', () => {
+			isAsked = true;
+		});
+		await page.goto(h.server.url('/chat/home'));
+		await waitUntil(() => isAsked);
+		await page.unroute('**/api/v1/os');
+		expect(await wordsAfterTap(page)).toBe('half a thought');
+		await context.close();
+	});
+
 	it('several at once → Home, whatever was open before', async () => {
 		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
 
@@ -528,6 +592,52 @@ describe('one half lost, then crew opened again', () => {
 		await page.reload();
 		await stateIs(page, 'on');
 		expect(await has()).toBe(true);
+		await context.close();
+	});
+
+	it('turning on failed, crew opened again → said, and it can be tried again', async () => {
+		const { context, page, item } = await openSettings();
+
+		await page.evaluate(() => localStorage.setItem('test.isOffline', '1'));
+		await item.getByRole('button', { name: 'Turn on' }).click();
+		await item.getByRole('status').waitFor();
+		await page.reload();
+		await stateIs(page, 'off');
+		await item.getByRole('status').waitFor();
+
+		await page.evaluate(() => localStorage.removeItem('test.isOffline'));
+		await item.getByRole('button', { name: 'Turn on' }).click();
+		await stateIs(page, 'on');
+		await context.close();
+	});
+
+	it('turned off while the push service is silent → its late answer changes nothing', async () => {
+		const { context, page, item } = await turnOnInSettings();
+
+		await page.evaluate(() => {
+			localStorage.removeItem('test.subscribed');
+			localStorage.setItem('test.isSilent', '1');
+		});
+		await page.clock.install();
+		await page.reload();
+		await waitForTitle(page, 'Settings');
+
+		const off = item.getByRole('button', { name: 'Turn off' });
+
+		// Each mend is given up on after 20 s, once it has begun.
+		for (let turn = 0; turn < 40 && (await off.count()) === 0; turn += 1) {
+			await page.clock.runFor(2_000);
+			await page.waitForTimeout(50);
+		}
+
+		await off.click();
+		await stateIs(page, 'off');
+		expect(await has()).toBe(false);
+
+		await page.evaluate(() => dispatchEvent(new Event('test.answer')));
+		await page.waitForFunction(() => localStorage.getItem('test.subscribed') !== null);
+		await page.waitForTimeout(500);
+		expect(await has()).toBe(false);
 		await context.close();
 	});
 

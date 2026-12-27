@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import {
 	drafts,
+	listUnsent,
+	noteOnItsWay,
 	isDictatingHere,
 	keepWords,
 	liveWordsOf,
@@ -272,5 +274,36 @@ describe('fillBox', () => {
 
 		expect(shown).toEqual(['Add a repo: ']);
 		clear();
+	});
+});
+
+describe('listUnsent', () => {
+	const REF = 'store-front/main';
+
+	it('words on their way → left out; typed on since → kept', () => {
+		drafts.set(REF, 'run the tests');
+		noteOnItsWay(REF, 'run the tests');
+		expect(listUnsent()).toEqual([]);
+
+		drafts.set(REF, 'run the tests, then push');
+		expect(listUnsent()).toEqual([[REF, 'run the tests, then push']]);
+		drafts.delete(REF);
+	});
+
+	it('refused → kept again a moment later, unless sent again meanwhile', async () => {
+		drafts.set(REF, 'run the tests');
+		const settle = noteOnItsWay(REF, 'run the tests');
+
+		settle();
+		expect(listUnsent()).toEqual([]);
+		const settleAgain = noteOnItsWay(REF, 'run the tests');
+
+		await Bun.sleep(600);
+		expect(listUnsent()).toEqual([]);
+
+		settleAgain();
+		await Bun.sleep(600);
+		expect(listUnsent()).toEqual([[REF, 'run the tests']]);
+		drafts.delete(REF);
 	});
 });

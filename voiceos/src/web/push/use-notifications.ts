@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ApiPush } from '../../api/schema.js';
 import { clientLog } from '../client-log.js';
 import { describeObstacle, type NotificationState, stateOf } from './notification-state.js';
-import { drafts } from '../os/composer.js';
-import { keepDrafts } from '../os/kept-drafts.js';
+import { listUnsent } from '../os/composer.js';
+import { forgetKeptDrafts, keepDrafts } from '../os/kept-drafts.js';
 import {
 	bringTogether,
 	clearShown,
@@ -67,6 +67,8 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 		} catch (error) {
 			logFailure('reading', error);
 			setLine(describeFailure(error));
+			// Where they stand all the same: with no state there is no button to try again with.
+			await readPush().then(setPush, () => undefined);
 		}
 	}, []);
 
@@ -178,8 +180,10 @@ export const useNotificationUpkeep = (isPhoneKey: boolean): void => {
 
 		clear();
 		bringTogether().catch((error: unknown) => logFailure('upkeep', error));
-		// A tap on one loads crew anew.
-		const leave = () => keepDrafts(drafts);
+		// A tap on one loads crew anew. What was kept is let go only here, where leaving keeps it again.
+		const leave = () => keepDrafts(listUnsent());
+
+		forgetKeptDrafts();
 
 		document.addEventListener('visibilitychange', clear);
 		window.addEventListener('pagehide', leave);
