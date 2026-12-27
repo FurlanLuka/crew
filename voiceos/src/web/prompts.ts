@@ -120,7 +120,7 @@ const stripVerb = (summary: string, verb: string): string =>
 const FIELDS_SHOWN = 4;
 const FIELD_CHARS = 120;
 
-const clip = (text: string, limit: number): string => {
+export const clip = (text: string, limit: number): string => {
 	const flat = text.replace(/\s+/g, ' ').trim();
 
 	return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;

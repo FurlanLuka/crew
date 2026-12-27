@@ -8,9 +8,11 @@ import {
 	getContentBlocks,
 	readString,
 	summarizeResult,
+	summarizeCrewCommand,
 	summarizeTool,
 } from './tool-summary.js';
 import { isPeerToolName } from './session-ask-tools.js';
+import { SETUP_REF } from '../shared/machine-ref.js';
 import { formatTokens } from '../shared/context-meter.js';
 
 export interface RawMessage {
@@ -334,7 +336,10 @@ export const mapMessage = (
 							type: 'tool',
 							ref,
 							name,
-							summary,
+							summary:
+								ref === SETUP_REF && name === 'Bash'
+									? summarizeCrewCommand((block.input as { command?: unknown })?.command)
+									: summary,
 							toolUseId: readString(block.id),
 						});
 					}

@@ -191,6 +191,55 @@ describe('the Crew session', () => {
 		await context.close();
 	});
 
+	it('what it set up is removed → its checks close', async () => {
+		h.server.store.dispatch({ type: 'turn_started', ref: SETUP_REF });
+		crewRan('crew check repo store-front --wait');
+		const { context, page } = await openQuiet(CREW_PATH);
+		const card = sideCard(page, 'Checks');
+
+		await card.getByRole('region', { name: 'store-front' }).waitFor();
+		crewRan('crew rm repo store-front');
+		await card.waitFor({ state: 'detached' });
+		await waitForTitle(page, 'Crew');
+		await context.close();
+	});
+
+	it('removed by anyone else once Crew is done → its checks close too', async () => {
+		const add: SetupCommand = {
+			type: 'add_project',
+			name: 'infra-ops',
+			url: 'git@github.com:acme/infra-ops.git',
+		};
+
+		await h.server.crew.runCrew('local', add);
+		h.server.store.dispatch({ type: 'turn_started', ref: SETUP_REF });
+		crewRan('crew check repo infra-ops --wait');
+		const { context, page } = await openQuiet(CREW_PATH);
+		const card = sideCard(page, 'Checks');
+
+		await card.locator('[data-check="added"][data-state="ok"]').waitFor();
+		h.server.store.dispatch({ type: 'turn_ended', ref: SETUP_REF, costUsd: 0, text: 'Done.' });
+		await h.server.crew.runCrew('local', { type: 'rm_project', name: 'infra-ops', confirm: true });
+		await card.waitFor({ state: 'detached' });
+		await context.close();
+	});
+
+	it('one long line that does it all → every check, and only its start shown', async () => {
+		const command = `crew add repo store-front --path=/code/store-front && ${'crew ls repos && '.repeat(10)}crew add workstream ${FRONT} store-front`;
+
+		h.server.store.dispatch({ type: 'turn_started', ref: SETUP_REF });
+		crewRan(command);
+		const { context, page } = await openQuiet(CREW_PATH);
+
+		await sideCard(page, 'Checks').getByRole('region', { name: FRONT }).waitFor();
+		const line = await bigCard(page)
+			.locator('.line.tool', { hasText: 'crew add repo store-front' })
+			.innerText();
+
+		expect(line.length).toBeLessThan(160);
+		await context.close();
+	});
+
 	it('set up and over → Crew’s card has no button about one project', async () => {
 		crewRan('crew check repo store-front --wait');
 		crewRan(`crew setup status ${FRONT}`);

@@ -1,5 +1,6 @@
 // What Crew sets up now, beside its conversation: each check a repo and its workstream go through, live
 // from crew, and what to do about one that failed.
+import { useEffect, useRef } from 'react';
 import { LOCAL_MACHINE, SETUP_REF } from '../../../shared/machine-ref.js';
 import { useCrew } from '../../crew/api.js';
 import { DOT_BY_STATE } from '../../crew/runner-rows.js';
@@ -12,7 +13,7 @@ import type {
 	CrewWorkstream,
 } from '../../crew/types.js';
 import { machineTitle } from '../look.js';
-import { useOverview } from '../os-context.js';
+import { useOverview, usePane } from '../os-context.js';
 import { SideFrame } from '../SideFrame.js';
 import { useResource } from '../use-os.js';
 import { describeFixRequest, describeRepoFix, useAskCrew } from './ask-crew.js';
@@ -117,6 +118,11 @@ const WorkstreamChecks = ({ machine, named, pool, isCrewWorking }: WorkstreamChe
 	const fullRef = machine === LOCAL_MACHINE ? ref : `${machine}:${ref}`;
 	const names = row?.repos.map((repo) => repo.name) ?? [];
 
+	// Not read yet is no word on whether crew has it.
+	if (list.data === null && list.isLoading) {
+		return null;
+	}
+
 	return (
 		<Checks
 			name={ref}
@@ -151,19 +157,39 @@ export const SetupChecksCard = () => {
 	const pool = useCrew<CrewProject[]>(machine, job ? { type: 'ls_projects' } : null, {
 		pollMs: POLL_MS,
 	});
+	const isReading = pool.data === null && pool.isLoading;
 	const isCrewWorking = isJobBusy(job, crew);
+	const { close } = usePane();
+	const isHeld = job && pool.data ? pool.data.some((repo) => job.repos.includes(repo.name)) : null;
+	const hadJob = useRef(false);
+	const wasHeld = useRef(false);
+
+	// What it showed was removed, by Crew or by anyone else: nothing is left to check.
+	useEffect(() => {
+		const isGone = job
+			? wasHeld.current && isHeld === false && !isCrewWorking
+			: hadJob.current && crew !== null;
+
+		hadJob.current = job !== null;
+		wasHeld.current = job !== null && (wasHeld.current || isHeld === true);
+
+		if (isGone) {
+			close();
+		}
+	}, [crew, job, isHeld, isCrewWorking, close]);
 
 	return (
 		<SideFrame label="Checks">
-			{job?.repos.map((name) => (
-				<RepoChecks
-					key={name}
-					machine={machine}
-					name={name}
-					pool={pool.data}
-					isCrewWorking={isCrewWorking}
-				/>
-			))}
+			{!isReading &&
+				job?.repos.map((name) => (
+					<RepoChecks
+						key={name}
+						machine={machine}
+						name={name}
+						pool={pool.data}
+						isCrewWorking={isCrewWorking}
+					/>
+				))}
 			{job?.ref && (
 				<WorkstreamChecks
 					key={job.ref}

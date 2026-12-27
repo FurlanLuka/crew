@@ -6,6 +6,7 @@ import { ImageButton } from './ImageView.js';
 import { Markdown } from './Markdown.js';
 import { DocCard } from './DocCard.js';
 import { buildMediaUrl } from '../media.js';
+import { clip } from '../prompts.js';
 import { AttachedFiles } from './AttachmentChips.js';
 import { PeerCard, SessionBadge } from './PeerCard.js';
 import { WorkingClock, WorkingDots } from './WorkingLine.js';
@@ -16,6 +17,9 @@ const ASIDE_STATUS_TEXT = {
 	queued: 'queued: needs its tools',
 	failed: 'could not answer aside: queued',
 } as const;
+
+// What is kept of a command of Crew's is longer.
+const MAX_TOOL_CHARS = 144;
 
 // The bubble already says BTW: the words that made it one are not repeated.
 const stripBtw = (question: string): string =>
@@ -103,7 +107,8 @@ export const StreamLine = ({ item, onOpen, peerRun, runningSince }: StreamLinePr
 			const isRunning = runningSince !== undefined;
 			const body = (
 				<>
-					{isRunning ? <WorkingDots /> : <span className="c-amber">▸</span>} {item.summary}
+					{isRunning ? <WorkingDots /> : <span className="c-amber">▸</span>}{' '}
+					{clip(item.summary, MAX_TOOL_CHARS)}
 					{isRunning && (
 						<>
 							{' '}

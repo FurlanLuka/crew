@@ -23,6 +23,13 @@ const shortenPath = (path: string, cwd?: string): string => {
 	return parts.length > 3 ? parts.slice(-3).join('/') : path;
 };
 
+const MAX_CREW_COMMAND_CHARS = 1_000;
+
+// A command of Crew's, kept long enough to read what it sets up from it: one line often adds the repo,
+// checks it and makes its workstream. The page shows its start.
+export const summarizeCrewCommand = (command: unknown): string =>
+	`run ${clipText(readString(command), MAX_CREW_COMMAND_CHARS)}`;
+
 export const summarizeTool = (
 	name: string,
 	input: Record<string, unknown>,

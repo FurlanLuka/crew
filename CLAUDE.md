@@ -590,7 +590,7 @@ until it restarts.
   Crew's own empty card any that does not end in a space, `sentence.ts`) sends. `setup-job.ts` reads what Crew
   sets up from its commands; its checks (`setup-checks.ts`, `SetupChecksCard`) open beside Crew by themselves,
   once, never on a phone or during a dictation, and Crew's head has a **Checks** button only while Crew works on
-  it or something in it runs or failed. Restore and uninstall are refused from a phone (`crew/api.ts`).
+  it or something in it runs or failed; what they show removed, they close. Restore and uninstall are refused from a phone (`crew/api.ts`).
   **First run** (`web/first-run/`, `memory/first-run.ts`): shown while `GET /api/v1/os` says
   `isOnboarded: false` (nothing saved and crew listed no workstream; a list that has not come is unknown,
   never a first run; never on a phone). `State.firstRun` is `new | underway | done` (`onboarded.json`): a
