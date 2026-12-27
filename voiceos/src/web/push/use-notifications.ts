@@ -1,10 +1,8 @@
 // The phone's notifications as a card shows them: where they stand, and the switches.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ApiPush } from '../../api/schema.js';
 import { clientLog } from '../client-log.js';
 import { describeObstacle, type NotificationState, stateOf } from './notification-state.js';
-import { drafts } from '../os/composer.js';
-import { forgetKeptDrafts, keepDrafts } from '../os/kept-drafts.js';
 import {
 	bringTogether,
 	clearShown,
@@ -21,7 +19,9 @@ import {
 
 const FAILED =
 	"Couldn't reach crew or the phone's push service. Check the connection and try again.";
-const NOT_ALLOWED = 'Not turned on. Press Turn on to be asked again.';
+const NOT_ALLOWED = 'Not turned on. Try again and choose Allow.';
+const UNTRUSTED =
+	"This phone doesn't trust crew's certificate yet. On the computer, Settings → Addresses and proxy → Trust on other devices says how. Or use Tailscale, with a new code.";
 
 export interface Notifications {
 	// null: not read yet, or it could not be.
@@ -47,7 +47,7 @@ const logFailure = (what: string, error: unknown): void =>
 
 const describeFailure = (error: unknown): string => {
 	if (error instanceof UntrustedAddress) {
-		return describeObstacle('insecure', readFacts()) ?? FAILED;
+		return UNTRUSTED;
 	}
 
 	return error instanceof RefusedByCrew ? error.message : FAILED;
@@ -57,9 +57,10 @@ const describeFailure = (error: unknown): string => {
 export const useNotifications = (isPhoneKey: boolean): Notifications => {
 	const [push, setPush] = useState<ApiPush | null>(null);
 	const [facts, setFacts] = useState(readFacts);
-	const [line, setLine] = useState<string | null>(null);
-	// The trouble the last refresh said: gone once one goes well, where what a press came to stays.
-	const trouble = useRef<string | null>(null);
+	// What the last press came to.
+	const [said, setSaid] = useState<string | null>(null);
+	// Why they could not be read or mended since, until they are.
+	const [trouble, setTrouble] = useState<string | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
 
 	const refresh = useCallback(async () => {
@@ -67,11 +68,10 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 
 		try {
 			setPush(await bringTogether());
-			setLine((current) => (current === trouble.current ? null : current));
+			setTrouble(null);
 		} catch (error) {
 			logFailure('reading', error);
-			trouble.current = describeFailure(error);
-			setLine(trouble.current);
+			setTrouble(describeFailure(error));
 			// Where they stand all the same: with no state there is no button to try again with.
 			await readStanding().then(setPush, () => undefined);
 		}
@@ -97,13 +97,16 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 
 	const run = async (what: string, act: () => Promise<string | null>): Promise<void> => {
 		setIsBusy(true);
-		setLine(null);
+		setSaid(null);
+		setTrouble(null);
 
 		try {
-			setLine(await act());
+			setSaid(await act());
+			// Of a mend that was under way when it was pressed.
+			setTrouble(null);
 		} catch (error) {
 			logFailure(what, error);
-			setLine(describeFailure(error));
+			setSaid(describeFailure(error));
 		} finally {
 			setFacts(readFacts());
 			setIsBusy(false);
@@ -118,7 +121,7 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 		wantsFinished: push?.mine?.wantsFinished ?? false,
 		hasFailed: push?.mine?.hasFailed ?? false,
 		isBusy,
-		line,
+		line: trouble ?? said,
 		turnOn: () =>
 			void run('turning on', async () => {
 				const turned = await turnOn();
@@ -133,7 +136,8 @@ export const useNotifications = (isPhoneKey: boolean): Notifications => {
 			}),
 		turnOff: () =>
 			void run('turning off', async () => {
-				setPush(await turnOff());
+				await turnOff();
+				setPush((current) => current && { ...current, mine: null });
 
 				return null;
 			}),
@@ -185,17 +189,9 @@ export const useNotificationUpkeep = (isPhoneKey: boolean): void => {
 
 		clear();
 		bringTogether().catch((error: unknown) => logFailure('upkeep', error));
-		// A tap on one loads crew anew. What was kept is let go only here, where leaving keeps it again.
-		const leave = () => keepDrafts(drafts);
-
-		forgetKeptDrafts();
 
 		document.addEventListener('visibilitychange', clear);
-		window.addEventListener('pagehide', leave);
 
-		return () => {
-			document.removeEventListener('visibilitychange', clear);
-			window.removeEventListener('pagehide', leave);
-		};
+		return () => document.removeEventListener('visibilitychange', clear);
 	}, [isPhoneKey]);
 };

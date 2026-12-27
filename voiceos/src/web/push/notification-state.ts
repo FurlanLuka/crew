@@ -45,7 +45,7 @@ export const describeObstacle = (
 ): string | null => {
 	switch (state) {
 		case 'insecure':
-			return "Notifications need a secure connection. Use Tailscale, or trust crew's certificate on this phone: on the computer, Settings → Addresses and proxy → Trust on other devices says how.";
+			return "Notifications need a secure (https) address, and this one isn't. On the computer, set up Tailscale in Settings → Phone and tablet, make a new code, and save crew again from it.";
 		case 'needs_install':
 			return 'Save crew to your home screen first, and open it from there. iPhone only sends notifications to saved apps.';
 		case 'unsupported':
@@ -56,7 +56,7 @@ export const describeObstacle = (
 			return platform === 'ios'
 				? "Notifications are blocked for crew. Allow them in this phone's Settings → Notifications → crew, then come back here."
 				: isStandalone
-					? 'Notifications are blocked for crew. Hold the crew icon → App info → Notifications and allow them, then come back here.'
+					? "Notifications are blocked for crew. Hold the crew icon → App info → Notifications and allow them, or do it in the browser's settings for this site, then come back here."
 					: "Notifications are blocked for crew. Allow them in the browser's settings for this site, then come back here.";
 		default:
 			return null;

@@ -832,7 +832,9 @@ export const createChatApi = (options: CreateChatApiOptions): ChatApi => {
 				if (outcome !== 'sent') {
 					throw new ApiFailure(
 						'UNAVAILABLE',
-						"The test didn't get through. Turn notifications off and on, then try again.",
+						outcome === 'retry'
+							? "crew couldn't get the test to this phone's push service. Check that the computer is online, then try again."
+							: "The test didn't get through. Turn notifications off and on, then try again.",
 					);
 				}
 

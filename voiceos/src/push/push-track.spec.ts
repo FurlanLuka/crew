@@ -144,9 +144,17 @@ describe('listForPhone', () => {
 	it('had by this phone, or not due yet → nothing', () => {
 		const { waiting } = step(EMPTY, { alerts: [ask] });
 
-		expect(listForPhone({ ...idle, waiting, now: SETTLE_MS - 1 })).toEqual({ send: [], seen: [] });
+		expect(listForPhone({ ...idle, waiting, now: SETTLE_MS - 1 })).toEqual({
+			send: [],
+			seen: [],
+			isOpen: true,
+		});
 		waiting.get('ask:1')?.reached.add('p1');
-		expect(listForPhone({ ...idle, waiting, now: SETTLE_MS })).toEqual({ send: [], seen: [] });
+		expect(listForPhone({ ...idle, waiting, now: SETTLE_MS })).toEqual({
+			send: [],
+			seen: [],
+			isOpen: false,
+		});
 	});
 
 	it('on its own screen since → seen', () => {

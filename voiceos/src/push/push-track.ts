@@ -1,5 +1,5 @@
-// Which needs a phone still has to hear of, and when, pure. A need waits a moment first, so one
-// answered at once never rings, and longer while crew is on a screen somewhere.
+// Which needs a phone still has to hear of, and when; no clock and no state of its own. A need waits a
+// moment first, so one answered at once never rings, and longer while crew is on a screen somewhere.
 import type { NeedKind, PushNeed } from './push-needs.js';
 
 export const SETTLE_MS = 5_000;
@@ -16,6 +16,8 @@ export interface Alert extends Omit<PushNeed, 'kind'> {
 	kind: AlertKind;
 }
 
+// The same object for as long as the need waits, a new one when it starts over: a send on its way marks
+// the one it was for.
 export interface Waiting {
 	alert: Alert;
 	// When crew first listed it, never the need's own time: another machine's clock, or an ask that was
@@ -138,6 +140,13 @@ interface ListForPhoneParams extends Omit<DueParams, 'since'>, Omit<PhonePlanPar
 	phone: PushPhone;
 }
 
+interface ForPhone {
+	send: Alert[];
+	seen: Alert[];
+	// Something is left to tell this phone, due or not yet.
+	isOpen: boolean;
+}
+
 // What to do for this phone now, one need a session: its most pressing.
 export const listForPhone = ({
 	waiting,
@@ -145,7 +154,7 @@ export const listForPhone = ({
 	now,
 	isLookedAt,
 	lastLook,
-}: ListForPhoneParams): Record<'send' | 'seen', Alert[]> => {
+}: ListForPhoneParams): ForPhone => {
 	const plans = [...waiting.values()]
 		.filter((each) => isFor(each, phone))
 		.map((each) => ({ ...each, plan: planForPhone({ since: each.since, lastLook }) }));
@@ -163,6 +172,7 @@ export const listForPhone = ({
 			.map(({ alert }) => alert),
 		// At once, not when it is due: it was read there, and the phone may be locked before that.
 		seen: plans.filter(({ plan }) => plan === 'seen').map(({ alert }) => alert),
+		isOpen: first.size > 0,
 	};
 };
 

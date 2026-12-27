@@ -117,6 +117,8 @@ export const pushSubscribeBodySchema = z
 		endpoint: z.string().min(1).max(2000),
 		p256dh: z.string().min(1).max(200),
 		auth: z.string().min(1).max(100),
+		// Kept on the phone too: its choice outlives a subscription its push service dropped.
+		wantsFinished: z.boolean().optional(),
 	})
 	.strict();
 

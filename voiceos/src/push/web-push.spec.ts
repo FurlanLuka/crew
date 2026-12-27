@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { createPublicKey, verify } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { configureLog } from '../log.js';
 import { fakePhone, fakePushService } from './test-support.js';
 import {
 	createPushSender,
@@ -182,6 +186,58 @@ describe('createPushSender', () => {
 		service.answers.push(answer);
 
 		expect(await send(request)).toBe(outcome);
+	});
+});
+
+describe('what the log says of a failure', () => {
+	const linesOf = async (act: () => Promise<unknown>): Promise<string> => {
+		const dir = mkdtempSync(join(tmpdir(), 'crew-push-log-'));
+		const file = join(dir, 'log');
+
+		try {
+			configureLog({ file, quiet: true });
+			await act();
+
+			return existsSync(file) ? readFileSync(file, 'utf8') : '';
+		} finally {
+			configureLog({ quiet: true });
+			rmSync(dir, { recursive: true, force: true });
+		}
+	};
+
+	it('refused or not reached → the service, why, and nothing that reaches the phone', async () => {
+		const { service, send, request } = setup();
+
+		service.answers.push(403, 'offline');
+		const lines = await linesOf(async () => {
+			await send(request);
+			await send(request);
+		});
+
+		expect(lines).toContain('"host":"web.push.apple.com","status":403');
+		expect(lines).toContain('"error":"TypeError"');
+
+		for (const secret of [request.target.endpoint, request.target.auth, request.target.p256dh]) {
+			expect(lines).not.toContain(secret);
+		}
+	});
+
+	it("the service's own word for it → kept, when it is one word", async () => {
+		const answer = (body: string) =>
+			linesOf(() =>
+				createPushSender({ vapid, fetch: async () => new Response(body, { status: 400 }) })(
+					setup().request,
+				),
+			);
+
+		expect(await answer('{"reason":"BadJwtToken"}')).toContain('"reason":"BadJwtToken"');
+		expect(await answer('{"reason":"see https://x/abc"}')).toContain('"reason":null');
+	});
+
+	it('sent → nothing', async () => {
+		const { send, request } = setup();
+
+		expect(await linesOf(() => send(request))).toBe('');
 	});
 });
 

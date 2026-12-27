@@ -17,7 +17,7 @@ const BODY: Record<AlertKind, string> = {
 	permission: 'It asks for permission.',
 	question: 'It has a question for you.',
 	plan: 'Its plan is ready for you to approve.',
-	secret: 'Another session asks for a secret it holds.',
+	secret: 'Another session wants a secret from it. Allow or refuse.',
 	blocked: 'A call it tried was blocked.',
 	reply: 'It stopped to ask you something.',
 	stopped: 'Claude stopped with an error. Restart it.',

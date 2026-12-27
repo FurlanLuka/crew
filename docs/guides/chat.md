@@ -776,7 +776,7 @@ when it was added and last opened.
 ![Settings, Phone and tablet: a QR code reached through crew's proxy, New code and Trust crew's certificate, then the devices with Revoke and the Tailscale card](../images/chat/settings-your-phone.png)
 
 Through crew's proxy, the phone has to trust crew's certificate first, or the page loads without the
-microphone. **Trust crew's certificate…** says how, once per phone. The
+microphone and notifications. **Trust crew's certificate…** says how, once per phone. The
 proxy only works on the same network as this machine.
 
 Tailscale is the way I recommend. Only your own devices reach Chat, it works away from home,
@@ -808,23 +808,31 @@ Your phone can tell you when a session needs you, with crew closed and the phone
 your home screen, open **Settings** → **Phone and tablet** and press **Turn on**, or use the line on
 Home. Each phone turns on its own.
 
-You're told when a session asks for a permission, a plan, an answer or a secret another one holds, when it ends its reply by asking
-you something, when one of its calls was blocked, when its Claude stopped, and when a task is waiting for
-you. **Also when a session finishes** adds the replies to your messages that end with nothing to answer; it
-rings even if you read that reply on the computer, unless you wrote back. Tapping the
-notification opens that session; when several wait at once, one notification counts them and opens Home.
+What it takes:
+
+- **A secure address.** Through Tailscale it works away from home with nothing to trust. Through crew's
+  proxy the phone has to trust crew's certificate first, and a tap opens crew only on the same network.
+- **On an iPhone or iPad**, iOS 16.4 or later and crew saved to the home screen.
+
+You're told when a session:
+
+- asks for a permission, an answer, or your word on its plan
+- is asked by another session for a secret it holds
+- ends its reply by asking you something
+- had a call blocked and stopped there
+- stopped with an error
+- is a task that can't go on without you
+
+It rings for what comes up after you turn it on; **Send a test** checks it now. **Also when a session
+finishes** adds the replies to your messages that end with nothing to answer; it rings even if you read
+that reply on the computer, unless you wrote back. Tapping the notification opens that session; when
+several wait at once, one notification counts them and opens Home.
 
 A notification goes out about five seconds after a session starts waiting, so one you answer at once
 never rings. While crew is on a screen somewhere it waits a minute, and a phone that has crew open isn't
 told about what it already shows. A hidden tab or a minimised window doesn't count as a screen. If this
 computer or the phone's service is offline, it goes out once they are back, if the session still waits.
 Dev servers never notify. What you answer at the computer stays on the phone until you next open crew there.
-
-What it takes:
-
-- **A secure address.** Through Tailscale it works away from home with nothing to trust. Through crew's
-  proxy the phone has to trust crew's certificate first, and a tap opens crew only on the same network.
-- **On an iPhone or iPad**, iOS 16.4 or later and crew saved to the home screen.
 
 If you move from the proxy to Tailscale, make a new code, save the new app and revoke the old one. Until
 you do, both can notify you.

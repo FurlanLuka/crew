@@ -42,24 +42,22 @@ const open = async (address) => {
 		return;
 	}
 
-	const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+	// Only the ones this worker controls: another cannot be moved, and bringing it to the front uses up
+	// the one window a tap may open.
+	const windows = await self.clients.matchAll({ type: 'window' });
 	const shown = windows.find((each) => each.visibilityState === 'visible') ?? windows[0];
 
-	if (shown) {
-		try {
-			await shown.focus();
+	if (!shown) {
+		await self.clients.openWindow(url.href);
 
-			// Even when it says it is there: a window goes by the address it was loaded at, whatever
-			// session it shows now.
-			await shown.navigate(url.href);
-
-			return;
-		} catch {
-			// A window this worker does not control cannot be moved: a new one can.
-		}
+		return;
 	}
 
-	await self.clients.openWindow(url.href);
+	await shown.focus();
+
+	// Even when it says it is there: a window goes by the address it was loaded at, whatever session it
+	// shows now.
+	await shown.navigate(url.href);
 };
 
 self.addEventListener('notificationclick', (event) => {

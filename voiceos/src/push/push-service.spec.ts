@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { permissionAsk, worktree } from '../../test/support/reduce.js';
 import { configureLog } from '../log.js';
-import { fakeClock, tick } from '../os/test-support.js';
+import { createLiveSession } from '../os/live-session.js';
+import { LOOK_KEPT_MS, SessionRegistry } from '../os/registry.js';
+import { fakeClock, fakeJev, fakeOmnio, fakeSocket, quietHaiku, tick } from '../os/test-support.js';
 import type { Input } from '../shared/protocol.js';
 import type { TaskInfo } from '../shared/tasks.js';
 import { Store } from '../state/store.js';
@@ -58,7 +60,14 @@ const linkRemote = (store: Store) => {
 	});
 };
 
-const setup = ({ file = '', phones = ['p1'] } = {}) => {
+interface SetupOptions {
+	file?: string;
+	phones?: string[];
+	// Left out: the looks the spec sets by hand.
+	lookOf?: (clock: ReturnType<typeof fakeClock>) => (phoneId?: string) => number | null;
+}
+
+const setup = ({ file = '', phones = ['p1'], lookOf }: SetupOptions = {}) => {
 	if (!file) {
 		const dir = mkdtempSync(join(tmpdir(), 'crew-push-'));
 
@@ -93,12 +102,14 @@ const setup = ({ file = '', phones = ['p1'] } = {}) => {
 
 			return store.state;
 		},
-		lastLook: (phoneId) => {
-			const times = phoneId ? [looks.get(phoneId)] : [...looks.values()];
-			const known = times.filter((at) => at !== undefined);
+		lastLook:
+			lookOf?.(clock) ??
+			((phoneId) => {
+				const times = phoneId ? [looks.get(phoneId)] : [...looks.values()];
+				const known = times.filter((at) => at !== undefined);
 
-			return known.length > 0 ? Math.max(...known) : null;
-		},
+				return known.length > 0 ? Math.max(...known) : null;
+			}),
 		hasPhone: (id) => isListReadable.value && !revoked.has(id),
 		isRevoked: (id) => isListReadable.value && revoked.has(id),
 		fetch: service.fetch,
@@ -460,6 +471,43 @@ describe('crew on a screen', () => {
 	});
 });
 
+describe('crew on a screen, as its pages say it', () => {
+	it('the phone locked with no last word, just as something came up → rings once its look runs out', async () => {
+		const looked: { registry: SessionRegistry | null } = { registry: null };
+		const { ask, pass, service } = setup({
+			lookOf: (clock) => {
+				const registry = new SessionRegistry({
+					maxSessions: 1,
+					clock,
+					create: (id) =>
+						createLiveSession(id, {
+							jev: fakeJev('none'),
+							haiku: quietHaiku,
+							readSonioxKey: () => 'key',
+							canTalk: () => true,
+							transport: fakeOmnio().transport,
+							clock,
+						}),
+				});
+
+				looked.registry = registry;
+
+				return (phoneId) => registry.lastOnScreen(phoneId);
+			},
+		});
+		const { registry } = looked;
+		const id = registry?.open({ phoneId: 'p1', origin: ORIGIN }) ?? '';
+
+		registry?.connect(id, fakeSocket());
+		registry?.onScreen(id, true);
+		ask('a1');
+		await pass(LOOK_KEPT_MS / 1000 - 1);
+		expect(service.sent).toHaveLength(0);
+		await pass(3);
+		expect(service.sent).toHaveLength(1);
+	});
+});
+
 describe('a finished turn', () => {
 	it('→ only for a phone that asked for it', async () => {
 		const { push, endTurn, pass, service, read } = setup({ phones: ['p1', 'p2'] });
@@ -592,6 +640,35 @@ describe('the push service', () => {
 
 		expect(service.sent).toHaveLength(7);
 		expect(push.read('p1')?.hasFailed).toBe(false);
+	});
+
+	it('offline, then crew opened on the computer → still said on the phone, and no try the sooner', async () => {
+		const { ask, pass, service, push, looks, clock } = setup({ phones: ['p1'] });
+
+		service.answers.push(...Array.from({ length: 9 }, () => 'offline' as const));
+		ask('a1');
+		await pass(43);
+		expect(service.sent).toHaveLength(3);
+		looks.set('computer', clock.now());
+		await pass(60);
+		expect(service.sent).toHaveLength(3);
+		expect(push.read('p1')?.hasFailed).toBe(true);
+	});
+
+	it('an address in the file that is none → rests between tries like any failure', async () => {
+		const { file, push } = setup();
+		const kept = JSON.parse(readFileSync(file, 'utf8')) as {
+			subscriptions: { endpoint: string }[];
+		};
+
+		push.stop();
+		kept.subscriptions[0]!.endpoint = 'damaged';
+		writeFileSync(file, JSON.stringify(kept));
+		const again = setup({ file });
+
+		again.ask('a1');
+		await again.pass(60);
+		expect(again.push.read('p1')?.hasFailed).toBe(true);
 	});
 
 	it('answered after failures → the next one goes at once', async () => {
@@ -756,6 +833,35 @@ describe('a phone', () => {
 		expect(await read()).toMatchObject({ title: 'Notifications work' });
 		expect(await push.sendTest('p2')).toBeNull();
 		expect(service.sent).toHaveLength(1);
+	});
+
+	it('its test after a failure: through → the failure is over; gone → forgotten', async () => {
+		const { ask, pass, push, service } = setup();
+
+		service.answers.push(400);
+		ask('a1');
+		await pass(10);
+		expect(push.read('p1')?.hasFailed).toBe(true);
+		await push.sendTest('p1');
+		expect(push.read('p1')?.hasFailed).toBe(false);
+
+		service.answers.push(410);
+		expect(await push.sendTest('p1')).toBe('gone');
+		expect(push.listPhones()).toEqual([]);
+	});
+
+	it('its test answered as gone once it subscribed anew → the new one stays', async () => {
+		const { push, service } = setup();
+		const release = service.hold();
+		const tested = push.sendTest('p1');
+
+		push.subscribe('p1', {
+			...fakePhone('https://web.push.apple.com/anew').target,
+			origin: ORIGIN,
+		});
+		release(410);
+		await tested;
+		expect(push.listPhones()).toEqual(['p1']);
 	});
 
 	it('an endpoint or keys that are no push subscription → refused, nothing kept', () => {

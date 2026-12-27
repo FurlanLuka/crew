@@ -43,6 +43,7 @@ import { useCloseRemoved, withoutRemoved } from './use-close-removed.js';
 import { useIsLate } from './use-is-late.js';
 import { useOpenStarted } from './use-open-started.js';
 import { useOpening } from './use-opening.js';
+import { useKeptDrafts } from './use-kept-drafts.js';
 import { useOsConfig } from './use-os-config.js';
 import { OsClientContext, useOsClient, useStreamStatus } from './use-os.js';
 import { useOverviewData } from './use-overview.js';
@@ -121,6 +122,7 @@ const OsShell = ({ initial }: OsShellProps) => {
 	}, [status, refreshKeys]);
 
 	useNotificationUpkeep(read?.isPhone ?? false);
+	useKeptDrafts(read?.isPhone ?? false);
 
 	const { toasts, toast } = useToasts();
 

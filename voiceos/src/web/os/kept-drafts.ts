@@ -23,14 +23,8 @@ export const forgetKeptDrafts = (): void => {
 	}
 };
 
-// None left to keep forgets the ones kept before: a page a browser brings back whole was left once already.
+// With none left too: a page a browser brings back whole kept some when it was left before.
 export const keepDrafts = (drafts: Map<string, string>): void => {
-	if (drafts.size === 0) {
-		forgetKeptDrafts();
-
-		return;
-	}
-
 	try {
 		sessionStorage.setItem(KEY, JSON.stringify([...drafts]));
 	} catch {

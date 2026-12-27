@@ -11,6 +11,9 @@ import {
 	randomBytes,
 	sign,
 } from 'node:crypto';
+import { createLogger } from '../log.js';
+
+const log = createLogger('push');
 
 export interface VapidKeys {
 	// The uncompressed P-256 point, base64url: what a page subscribes with.
@@ -192,6 +195,21 @@ interface CreatePushSenderParams {
 
 export type SendPush = (request: PushRequest) => Promise<PushOutcome>;
 
+// Its own word for why, as Apple and Google give one; nothing else of the answer is worth the risk.
+const readReason = (body: string): string | null =>
+	/"(?:reason|status)"\s*:\s*"([A-Za-z_]{1,60})"/.exec(body)?.[1] ?? null;
+
+const describeError = (error: unknown): string => {
+	if (!(error instanceof Error)) {
+		return 'unknown';
+	}
+
+	// Never its message, which may carry the address.
+	return 'code' in error && typeof error.code === 'string'
+		? `${error.name} ${error.code}`
+		: error.name;
+};
+
 export const readOutcome = (status: number): PushOutcome => {
 	if (status >= 200 && status < 300) {
 		return 'sent';
@@ -243,7 +261,7 @@ export const createPushSender = ({
 	};
 
 	return async ({ target, body, topic, urgency, ttlSeconds }) => {
-		const audience = new URL(target.endpoint).origin;
+		const { origin: audience, hostname: host } = new URL(target.endpoint);
 
 		try {
 			const response = await post(target.endpoint, {
@@ -262,7 +280,15 @@ export const createPushSender = ({
 				signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
 			});
 
-			await response.body?.cancel();
+			const outcome = readOutcome(response.status);
+
+			if (outcome === 'sent') {
+				await response.body?.cancel();
+			} else {
+				const reason = readReason(await response.text());
+
+				log.warn('the push service refused', { host, status: response.status, reason });
+			}
 
 			const age = now() - (signed.get(audience)?.at ?? now());
 
@@ -270,8 +296,10 @@ export const createPushSender = ({
 				signed.delete(audience);
 			}
 
-			return readOutcome(response.status);
-		} catch {
+			return outcome;
+		} catch (error) {
+			log.warn('the push service was not reached', { host, error: describeError(error) });
+
 			return 'retry';
 		}
 	};

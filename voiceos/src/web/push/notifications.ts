@@ -10,6 +10,7 @@ import { type BrowserFacts, keyOf } from './notification-state.js';
 
 const WORKER = '/push-worker.js';
 const WISH = 'crew.notifications';
+const FINISHED = 'crew.notificationsFinished';
 // A browser's push service may never answer: the next press must not wait for it.
 const TURN_MS = 20_000;
 
@@ -89,6 +90,28 @@ const subscribe = async (
 	return pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
 };
 
+// What the person last pressed here. Under WISH it says which way to mend when a half is missing or
+// left over; under FINISHED, what a new subscription starts with.
+type Wish = 'on' | 'off';
+
+const readKept = (key: string): Wish | null => {
+	try {
+		const wish = localStorage.getItem(key);
+
+		return wish === 'on' || wish === 'off' ? wish : null;
+	} catch {
+		return null;
+	}
+};
+
+const keepWish = (key: string, wish: Wish): void => {
+	try {
+		localStorage.setItem(key, wish);
+	} catch {
+		// Blocked storage: the halves that are there decide alone.
+	}
+};
+
 const tellCrew = async (push: ApiPush, signal: AbortSignal): Promise<ApiPush> => {
 	const subscription = await subscribe(push, signal);
 
@@ -97,29 +120,13 @@ const tellCrew = async (push: ApiPush, signal: AbortSignal): Promise<ApiPush> =>
 
 	return ask(pushSchema, 'POST', {
 		signal,
-		body: { endpoint, p256dh: keys?.p256dh, auth: keys?.auth },
+		body: {
+			endpoint,
+			p256dh: keys?.p256dh,
+			auth: keys?.auth,
+			...(readKept(FINISHED) === 'on' ? { wantsFinished: true } : {}),
+		},
 	});
-};
-
-// What the person last pressed here: it says which way to mend when a half is missing or left over.
-type Wish = 'on' | 'off';
-
-const readWish = (): Wish | null => {
-	try {
-		const wish = localStorage.getItem(WISH);
-
-		return wish === 'on' || wish === 'off' ? wish : null;
-	} catch {
-		return null;
-	}
-};
-
-const setWish = (wish: Wish): void => {
-	try {
-		localStorage.setItem(WISH, wish);
-	} catch {
-		// Blocked storage: the halves that are there decide alone.
-	}
 };
 
 let last: Promise<unknown> = Promise.resolve();
@@ -162,7 +169,7 @@ export const turnOn = async (): Promise<ApiPush | 'not_allowed'> => {
 	}
 
 	return inTurn(async (signal) => {
-		setWish('on');
+		keepWish(WISH, 'on');
 		const push = await tellCrew(await readPush(signal), signal);
 
 		clientLog('info', 'push', 'turned on');
@@ -171,28 +178,41 @@ export const turnOn = async (): Promise<ApiPush | 'not_allowed'> => {
 	});
 };
 
-const takeAway = async (signal: AbortSignal): Promise<ApiPush> => {
-	const push = await ask(pushSchema, 'DELETE', { signal });
+const dropSubscription = async (signal: AbortSignal): Promise<void> => {
 	const subscription = await findSubscription();
 
 	signal.throwIfAborted();
 	await subscription?.unsubscribe();
+};
+
+// With either half gone nothing rings any more: a phone out of crew's reach can still turn them off. The
+// half left over goes when crew is next opened.
+const takeAway = async (signal: AbortSignal): Promise<void> => {
+	const [crews, browsers] = await Promise.allSettled([
+		ask(pushSchema, 'DELETE', { signal }),
+		dropSubscription(signal),
+	]);
+
+	if (crews.status === 'rejected' && browsers.status === 'rejected') {
+		throw crews.reason;
+	}
+};
+
+export const turnOff = (): Promise<void> =>
+	inTurn(async (signal) => {
+		keepWish(WISH, 'off');
+		await takeAway(signal);
+
+		clientLog('info', 'push', 'turned off');
+	});
+
+export const saveWantsFinished = async (wantsFinished: boolean): Promise<ApiPush> => {
+	const push = await ask(pushSchema, 'POST', { path: '/settings', body: { wantsFinished } });
+
+	keepWish(FINISHED, wantsFinished ? 'on' : 'off');
 
 	return push;
 };
-
-export const turnOff = (): Promise<ApiPush> =>
-	inTurn(async (signal) => {
-		setWish('off');
-		const push = await takeAway(signal);
-
-		clientLog('info', 'push', 'turned off');
-
-		return push;
-	});
-
-export const saveWantsFinished = (wantsFinished: boolean): Promise<ApiPush> =>
-	ask(pushSchema, 'POST', { path: '/settings', body: { wantsFinished } });
 
 export const sendTest = async (): Promise<void> => {
 	await ask(acceptedSchema, 'POST', { path: '/test' });
@@ -206,11 +226,15 @@ const mend = async (signal: AbortSignal): Promise<ApiPush> => {
 		return push;
 	}
 
-	const wish = readWish();
+	const wish = readKept(WISH);
 	const isLeft = push.mine !== null || (await findSubscription()) !== null;
 
 	if (wish === 'off') {
-		return isLeft ? takeAway(signal) : push;
+		if (isLeft) {
+			await takeAway(signal);
+		}
+
+		return { ...push, mine: null };
 	}
 
 	return isLeft || wish === 'on' ? tellCrew(push, signal) : push;

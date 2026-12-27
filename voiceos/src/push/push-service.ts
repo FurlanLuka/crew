@@ -4,6 +4,7 @@ import { createLogger } from '../log.js';
 import { readTurnNews } from '../os/announce-feed.js';
 import { type CancelTimer, type Clock, SYSTEM_CLOCK } from '../os/clock.js';
 import type { Stamped, State } from '../shared/protocol.js';
+import { foldOutcome, FRESH_LINE, isResting, type LineHealth } from './push-line.js';
 import { type PushText, TEST_TEXT, toPayload, toPushText, toTopic } from './push-message.js';
 import { canNeedAgain, listPushNeeds } from './push-needs.js';
 import { createPushStore, type Subscription } from './push-store.js';
@@ -29,16 +30,12 @@ const log = createLogger('push');
 
 // A streaming reply changes the state many times a second; a look a second is soon enough.
 const CHECK_MS = 1_000;
-// The last one again and again, for as long as something waits: a computer may be offline for hours.
-const RETRY_MS = [5_000, 30_000, 120_000];
-// Said on the phone only once it is more than a hiccup.
-const FAILED_AFTER = RETRY_MS.length;
 const NEED_TTL_S = 24 * 60 * 60;
 const FINISHED_TTL_S = 4 * 60 * 60;
 
 export interface PushState {
 	wantsFinished: boolean;
-	// The last one did not get through, tried again more than once.
+	// The last one did not get through: refused, or tried again more than once.
 	hasFailed: boolean;
 }
 
@@ -50,7 +47,8 @@ export interface Push {
 	read: (phoneId: string) => PushState | null;
 	subscribe: (
 		phoneId: string,
-		subscription: PushTarget & { origin: string },
+		// wantsFinished: that phone's own word for it, when it has one.
+		subscription: PushTarget & { origin: string; wantsFinished?: boolean | undefined },
 	) => SubscribeRefusal | null;
 	// False: that phone has no subscription.
 	setWantsFinished: (phoneId: string, wantsFinished: boolean) => boolean;
@@ -75,12 +73,10 @@ interface CreatePushParams {
 	clock?: Clock;
 }
 
-// How sending to a phone goes. Forgotten with its subscription, so what an old one answers changes nothing.
+// Forgotten with its subscription, so what an old one answers changes nothing.
 interface PhoneLine {
 	isSending: boolean;
-	attempts: number;
-	failedAt: number;
-	hasFailed: boolean;
+	health: LineHealth;
 }
 
 // A machine that was out of reach reports the turns that ended meanwhile all in one input.
@@ -126,12 +122,7 @@ export const createPush = ({
 	const lines = new Map<string, PhoneLine>();
 
 	const lineOf = (phoneId: string): PhoneLine => {
-		const line = lines.get(phoneId) ?? {
-			isSending: false,
-			attempts: 0,
-			failedAt: 0,
-			hasFailed: false,
-		};
+		const line = lines.get(phoneId) ?? { isSending: false, health: FRESH_LINE };
 
 		lines.set(phoneId, line);
 
@@ -185,7 +176,7 @@ export const createPush = ({
 	const deliver = async (subscription: Subscription, alerts: Alert[]): Promise<void> => {
 		const { phoneId } = subscription;
 		const line = lineOf(phoneId);
-		const told = listOfSameSessions(tracked.waiting, alerts);
+		const covered = listOfSameSessions(tracked.waiting, alerts);
 		const text = toPushText(readState(), alerts, listPushNeeds(readState()));
 
 		if (!text) {
@@ -205,34 +196,21 @@ export const createPush = ({
 
 		if (outcome === 'gone') {
 			forget(phoneId);
-		} else if (outcome === 'retry') {
-			line.attempts += 1;
-			line.failedAt = clock.now();
-			line.hasFailed = line.attempts >= FAILED_AFTER;
 		} else {
-			line.attempts = 0;
-			line.hasFailed = outcome === 'refused';
+			line.health = foldOutcome(line.health, outcome, clock.now());
+		}
 
-			for (const { alert, reached } of told) {
-				reached.add(phoneId);
+		for (const { alert, reached } of outcome === 'sent' || outcome === 'refused' ? covered : []) {
+			reached.add(phoneId);
 
-				// Out of sight since it was sent, on a machine out of reach: it did ring.
-				if (!tracked.waiting.has(alert.id) && !canNeedAgain(readState(), alert.id)) {
-					tracked.told.add(alert.id);
-				}
+			// Out of sight since it was sent, on a machine out of reach: it did ring.
+			if (!tracked.waiting.has(alert.id) && !canNeedAgain(readState(), alert.id)) {
+				tracked.told.add(alert.id);
 			}
 		}
 
 		settleAll();
 		checkSoon();
-	};
-
-	const isResting = ({ attempts, failedAt }: PhoneLine): boolean => {
-		const wait = RETRY_MS[Math.min(attempts, RETRY_MS.length) - 1] ?? 0;
-		const passed = clock.now() - failedAt;
-
-		// Below 0 the clock was set back.
-		return passed >= 0 && passed < wait;
 	};
 
 	const sendTo = (subscription: Subscription): void => {
@@ -243,7 +221,11 @@ export const createPush = ({
 			return;
 		}
 
-		const { send: alerts, seen } = listForPhone({
+		const {
+			send: alerts,
+			seen,
+			isOpen,
+		} = listForPhone({
 			waiting: tracked.waiting,
 			phone: subscription,
 			now: clock.now(),
@@ -255,12 +237,13 @@ export const createPush = ({
 			tracked.waiting.get(id)?.reached.add(phoneId);
 		}
 
-		if (alerts.length === 0) {
+		if (!isOpen) {
 			// Answered while it was tried again: the next one goes at once.
-			line.attempts = 0;
-		} else if (!isResting(line)) {
+			line.health = { ...line.health, attempts: 0 };
+		} else if (alerts.length > 0 && !isResting(line.health, clock.now())) {
 			deliver(subscription, alerts).catch((error: unknown) => {
 				line.isSending = false;
+				line.health = foldOutcome(line.health, 'retry', clock.now());
 				log.error('notification not sent', { error: String(error) });
 			});
 		}
@@ -311,11 +294,16 @@ export const createPush = ({
 			const kept = store.find(phoneId);
 
 			return kept
-				? { wantsFinished: kept.wantsFinished, hasFailed: lineOf(phoneId).hasFailed }
+				? { wantsFinished: kept.wantsFinished, hasFailed: lineOf(phoneId).health.hasFailed }
 				: null;
 		},
-		subscribe: (phoneId, { endpoint, p256dh, auth, origin }) => {
+		subscribe: (phoneId, { endpoint, p256dh, auth, origin, wantsFinished }) => {
 			if (!isPushEndpoint(endpoint)) {
+				// The only way to learn of one missing from the list.
+				log.warn('push service not known', {
+					host: URL.parse(endpoint)?.hostname.slice(0, 100) ?? null,
+				});
+
 				return 'BAD_ENDPOINT';
 			}
 
@@ -340,7 +328,7 @@ export const createPush = ({
 				p256dh,
 				auth,
 				origin,
-				wantsFinished: kept?.wantsFinished ?? false,
+				wantsFinished: wantsFinished ?? kept?.wantsFinished ?? false,
 			});
 
 			if (kept?.endpoint !== endpoint) {
@@ -381,7 +369,9 @@ export const createPush = ({
 			}
 
 			if (outcome === 'sent') {
-				lineOf(phoneId).hasFailed = false;
+				const line = lineOf(phoneId);
+
+				line.health = foldOutcome(line.health, outcome, clock.now());
 			} else if (outcome === 'gone') {
 				forget(phoneId);
 			}

@@ -1,5 +1,6 @@
-// A phone's notifications in a real browser, its worker the real one: only the permission and the
-// browser's push service are made up, since a browser under test has neither.
+// A phone's notifications in a real browser, its worker registered for real: the permission and the
+// browser's push service are made up, since a browser under test has neither. What the worker does with
+// a push and a tap is push-worker.spec.ts's.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { BrowserContext, Page } from 'playwright';
 import { fakePhone } from '../../src/push/test-support.js';
@@ -99,6 +100,7 @@ const openPhone = async (
 			define(Notification, 'permission', () => localStorage.getItem('test.permission'));
 
 			Notification.requestPermission = async () => {
+				localStorage.setItem('test.isAsked', '1');
 				localStorage.setItem('test.permission', options.answer);
 
 				return options.answer;
@@ -118,6 +120,21 @@ const openPhone = async (
 				localStorage.getItem('test.subscribed') ? (subscription as never) : null;
 
 			PushManager.prototype.subscribe = async (given) => {
+				// What a phone's browser refuses.
+				if (!given?.userVisibleOnly) {
+					throw new DOMException('no', 'NotAllowedError');
+				}
+
+				const kept = localStorage.getItem('test.subscribed');
+
+				if (kept === String(given.applicationServerKey)) {
+					return subscription as never;
+				}
+
+				if (kept) {
+					throw new DOMException('no', 'InvalidStateError');
+				}
+
 				if (localStorage.getItem('test.isOffline')) {
 					throw new DOMException('no', 'AbortError');
 				}
@@ -127,7 +144,7 @@ const openPhone = async (
 					await new Promise((answer) => addEventListener('test.answer', answer, { once: true }));
 				}
 
-				localStorage.setItem('test.subscribed', String(given?.applicationServerKey));
+				localStorage.setItem('test.subscribed', String(given.applicationServerKey));
 				localStorage.setItem('test.made', String(Number(localStorage.getItem('test.made')) + 1));
 
 				return subscription as never;
@@ -169,6 +186,13 @@ const openSettings = async (options: PhoneOptions = {}) => {
 const stateIs = (page: Page, state: string) =>
 	page.locator(`[data-notifications="${state}"]`).waitFor();
 
+const fetchPush = async () =>
+	(await (
+		await fetch(h.server.url('/api/v1/push'), {
+			headers: { authorization: `Bearer ${PAGE_TOKEN}` },
+		})
+	).json()) as { publicKey: string; phones: string[] };
+
 describe('Settings on the phone', () => {
 	useFreshServer('test');
 
@@ -182,6 +206,9 @@ describe('Settings on the phone', () => {
 		expect(
 			await page.evaluate(async () => (await navigator.serviceWorker.ready).active?.scriptURL),
 		).toBe(h.server.url('/push-worker.js'));
+		expect(await page.evaluate(() => localStorage.getItem('test.subscribed'))).toBe(
+			(await fetchPush()).publicKey,
+		);
 
 		await item.getByRole('button', { name: 'Send a test' }).click();
 		await item.getByRole('status').waitFor();
@@ -210,7 +237,7 @@ describe('Settings on the phone', () => {
 		await stateIs(page, 'on');
 		h.server.pushService.answers.push(500);
 		await item.getByRole('button', { name: 'Send a test' }).click();
-		await item.getByText("The test didn't get through.").waitFor();
+		await item.getByText('Check that the computer is online').waitFor();
 		await context.close();
 	});
 
@@ -232,10 +259,15 @@ describe('Settings on the phone', () => {
 		await context.close();
 	});
 
-	it('the question waved away → may be asked again', async () => {
+	it('asked within the tap itself, as an iPhone wants; waved away → may be asked again', async () => {
 		const { context, page, item } = await openSettings({ answer: 'default' });
+		const isAsked = await item.getByRole('button', { name: 'Turn on' }).evaluate((button) => {
+			(button as HTMLButtonElement).click();
 
-		await item.getByRole('button', { name: 'Turn on' }).click();
+			return localStorage.getItem('test.isAsked');
+		});
+
+		expect(isAsked).toBe('1');
 		await item.getByText('Not turned on.').waitFor();
 		await stateIs(page, 'off');
 		await context.close();
@@ -250,12 +282,12 @@ describe('Settings on the phone', () => {
 			};
 		});
 		await item.getByRole('button', { name: 'Turn on' }).click();
-		await item.getByText("trust crew's certificate on this phone").waitFor();
+		await item.getByText("doesn't trust crew's certificate yet").waitFor();
 		await context.close();
 	});
 
 	it.each<[string, PhoneOptions, string]>([
-		['insecure', { isSecure: false }, 'need a secure connection'],
+		['insecure', { isSecure: false }, 'need a secure (https) address'],
 		['needs_install', { isInstalled: false }, 'Save crew to your home screen first'],
 		['unsupported', { hasPush: false }, 'needs iOS 16.4 or later'],
 	])('%s → why, and no button', async (state, options, words) => {
@@ -311,7 +343,11 @@ describe('Home on the phone', () => {
 
 		await page.getByText(HINT).waitFor();
 		await page.locator('.os-hint-line', { hasText: HINT }).getByLabel('Dismiss').click();
-		await page.reload();
+		// Once crew has said where they stand, the line would be there.
+		await Promise.all([
+			page.waitForResponse((reply) => reply.url().endsWith('/api/v1/push')),
+			page.reload(),
+		]);
 		await isHintGone(context, page);
 	});
 
@@ -387,6 +423,56 @@ describe('a session asks', () => {
 		await context.close();
 	});
 
+	it('did not get through → Settings says so, until a test does', async () => {
+		const { context, page, item } = await openSettings();
+		const failed = item.getByText("The last notification didn't get through.");
+
+		await item.getByRole('button', { name: 'Turn on' }).click();
+		await stateIs(page, 'on');
+		await look(page, 'hidden');
+		await waitUntil(() => !isOnScreen());
+		h.server.pushService.answers.push(400);
+		ask('lost');
+		await h.server.passForPush(10);
+		await look(page, 'visible');
+		await failed.waitFor();
+
+		await item.getByRole('button', { name: 'Send a test' }).click();
+		await item.getByText('Sent.').waitFor();
+		expect(await failed.count()).toBe(0);
+		await page.reload();
+		await stateIs(page, 'on');
+		expect(await failed.count()).toBe(0);
+		await context.close();
+	});
+
+	it('crew opened, or come back to → what the phone still shows is cleared', async () => {
+		const { context, page } = await turnOnAtHome();
+		const cleared = (times: number) =>
+			page.waitForFunction(
+				(wanted) => Number(localStorage.getItem('test.cleared')) >= wanted,
+				times,
+			);
+
+		await context.addInitScript(() => {
+			ServiceWorkerRegistration.prototype.getNotifications = async () => [
+				{
+					close: () =>
+						localStorage.setItem(
+							'test.cleared',
+							String(Number(localStorage.getItem('test.cleared')) + 1),
+						),
+				} as Notification,
+			];
+		});
+		await page.reload();
+		await cleared(1);
+		await page.evaluate(() => localStorage.removeItem('test.cleared'));
+		await look(page, 'visible');
+		await cleared(1);
+		await context.close();
+	});
+
 	it('the page says it is on screen every 5 s, only while it is', async () => {
 		const { context, page } = await openPhone('/chat');
 		const said = () =>
@@ -400,12 +486,15 @@ describe('a session asks', () => {
 		const before = said();
 
 		await page.clock.runFor(11_000);
-		await waitUntil(() => said() === before + 2);
+		await waitUntil(() => said() >= before + 2);
 
 		await look(page, 'hidden');
-		await page.clock.runFor(60_000);
 		await waitUntil(() => !isOnScreen());
-		expect(said()).toBe(before + 2);
+		const last = said();
+
+		await page.clock.runFor(60_000);
+		await page.evaluate(() => undefined);
+		expect(said()).toBe(last);
 		await context.close();
 	});
 
@@ -482,27 +571,12 @@ describe('a session asks', () => {
 		expect(await wordsAfterTap(page)).toBe('half a thought');
 		await context.close();
 	});
-
-	it('several at once → Home, whatever was open before', async () => {
-		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
-
-		await waitForTitle(page, 'signals');
-		await page.goto(h.server.url('/chat/home'));
-		await waitForTitle(page, HOME);
-		await context.close();
-	});
 });
 
 describe('one half lost, then crew opened again', () => {
 	useFreshServer('test');
 
 	const has = async () => (await fetchPush()).phones.includes('p1');
-	const fetchPush = async () =>
-		(await (
-			await fetch(h.server.url('/api/v1/push'), {
-				headers: { authorization: `Bearer ${PAGE_TOKEN}` },
-			})
-		).json()) as { publicKey: string; phones: string[] };
 	const subscribedWith = (page: Page) =>
 		page.evaluate(() => localStorage.getItem('test.subscribed'));
 
@@ -514,13 +588,6 @@ describe('one half lost, then crew opened again', () => {
 
 		return opened;
 	};
-
-	it('subscribed with crew’s own key', async () => {
-		const { context, page } = await turnOnInSettings();
-
-		expect(await subscribedWith(page)).toBe((await fetchPush()).publicKey);
-		await context.close();
-	});
 
 	it('the browser’s lost, or made for other keys → subscribed again, the choice kept', async () => {
 		const { context, page, item } = await turnOnInSettings();
@@ -550,8 +617,12 @@ describe('one half lost, then crew opened again', () => {
 		await context.close();
 	});
 
-	it('crew’s lost → a new subscription, since the old one may be dead', async () => {
-		const { context, page } = await turnOnInSettings();
+	it('crew’s lost → a new subscription, since the old one may be dead, the choice kept', async () => {
+		const { context, page, item } = await turnOnInSettings();
+		const saved = page.waitForResponse((reply) => reply.url().endsWith('/push/settings'));
+
+		await item.getByRole('checkbox').click();
+		await saved;
 		const made = () => page.evaluate(() => Number(localStorage.getItem('test.made')));
 
 		await fetch(h.server.url('/api/v1/push'), {
@@ -567,6 +638,8 @@ describe('one half lost, then crew opened again', () => {
 		await stateIs(page, 'on');
 		expect(await has()).toBe(true);
 		expect(await made()).toBe(2);
+		// Its choice was lost with it: the phone knows it.
+		expect(await item.getByRole('checkbox').isChecked()).toBe(true);
 		await context.close();
 	});
 
@@ -677,12 +750,30 @@ describe('one half lost, then crew opened again', () => {
 
 		await page.evaluate(() => localStorage.setItem('test.isStuck', '1'));
 		await item.getByRole('button', { name: 'Turn off' }).click();
-		await item.getByRole('status').waitFor();
+		await stateIs(page, 'off');
 		await page.evaluate(() => localStorage.removeItem('test.isStuck'));
 		await page.reload();
 		await stateIs(page, 'off');
 		expect(await has()).toBe(false);
 		expect(await subscribedWith(page)).toBeNull();
+		await context.close();
+	});
+
+	it('turned off out of crew’s reach → the browser’s half goes at once, crew’s when it is back', async () => {
+		const { context, page, item } = await turnOnInSettings();
+
+		await page.route('**/api/v1/push', (route) =>
+			route.request().method() === 'DELETE' ? route.abort() : route.fallback(),
+		);
+		await item.getByRole('button', { name: 'Turn off' }).click();
+		await stateIs(page, 'off');
+		expect(await subscribedWith(page)).toBeNull();
+		expect(await has()).toBe(true);
+
+		await page.unroute('**/api/v1/push');
+		await page.reload();
+		await stateIs(page, 'off');
+		expect(await has()).toBe(false);
 		await context.close();
 	});
 

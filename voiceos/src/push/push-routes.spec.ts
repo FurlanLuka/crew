@@ -194,12 +194,14 @@ describe('turned on from a phone', () => {
 		const socket = new WebSocket(`${origin.replace('http', 'ws')}/ws/os/${sessionId}`, {
 			headers: { origin, cookie: `${COOKIE_NAME}=${KEYS.p1}` },
 		} as never);
+		// Listened for at once: it may open while the phone subscribes.
+		const opened = new Promise((resolve) => {
+			socket.onopen = resolve;
+		});
 
 		ends.push(() => socket.close());
 		await call('p1', ['POST', 'push'], { body: phoneAt('p1').target });
-		await new Promise((resolve) => {
-			socket.onopen = resolve;
-		});
+		await opened;
 		socket.send(JSON.stringify({ type: 'on_screen', on: true }));
 		await until(() => scripted.os.lastOnScreen('p1') !== null);
 		expect(scripted.os.lastOnScreen('p2')).toBeNull();
@@ -317,6 +319,11 @@ describe('its settings and its test', () => {
 		await call('p1', ['POST', 'push'], { body: phoneAt('p1').target });
 		expect((await set()).status).toBe(200);
 		expect((await read('p1')).mine?.wantsFinished).toBe(true);
+
+		// Its subscription lost, the phone says its choice along with the new one.
+		await call('p1', ['DELETE', 'push']);
+		await call('p1', ['POST', 'push'], { body: { ...phoneAt('p1').target, wantsFinished: true } });
+		expect((await read('p1')).mine?.wantsFinished).toBe(true);
 	});
 
 	it('a test → reaches it; not through → said; again and again → told to wait', async () => {
@@ -330,9 +337,10 @@ describe('its settings and its test', () => {
 		expect(await phone.read(service.sent[0]!.body)).toContain('notification');
 
 		service.answers.push(500);
-		expect(await codeOf(await test())).toEqual([503, 'UNAVAILABLE']);
+		expect(await (await test()).text()).toContain('Check that the computer is online');
+		service.answers.push(400);
+		expect(await (await test()).text()).toContain('Turn notifications off and on');
 
-		await test();
 		await test();
 		expect(await codeOf(await test())).toEqual([429, 'RATE_LIMITED']);
 		expect(service.sent).toHaveLength(4);

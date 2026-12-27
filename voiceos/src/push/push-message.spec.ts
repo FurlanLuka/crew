@@ -20,7 +20,11 @@ describe('toPushText', () => {
 		['permission', 'store-front/main needs you', 'It asks for permission.'],
 		['question', 'store-front/main needs you', 'It has a question for you.'],
 		['plan', 'store-front/main needs you', 'Its plan is ready for you to approve.'],
-		['secret', 'store-front/main needs you', 'Another session asks for a secret it holds.'],
+		[
+			'secret',
+			'store-front/main needs you',
+			'Another session wants a secret from it. Allow or refuse.',
+		],
 		['blocked', 'store-front/main needs you', 'A call it tried was blocked.'],
 		['reply', 'store-front/main needs you', 'It stopped to ask you something.'],
 		['stopped', 'store-front/main needs you', 'Claude stopped with an error. Restart it.'],

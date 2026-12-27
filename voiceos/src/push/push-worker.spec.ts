@@ -18,7 +18,7 @@ beforeAll(async () => {
 interface FakeWindow {
 	url: string;
 	visibilityState: string;
-	isStuck?: boolean;
+	isUncontrolled?: boolean;
 }
 
 const run = (windows: FakeWindow[] = []) => {
@@ -29,10 +29,6 @@ const run = (windows: FakeWindow[] = []) => {
 		...each,
 		focus: async () => void did.push(`focus ${index}`),
 		navigate: async (url: string) => {
-			if (each.isStuck) {
-				throw new TypeError('not controlled');
-			}
-
 			did.push(`navigate ${index} ${url}`);
 		},
 	}));
@@ -47,7 +43,8 @@ const run = (windows: FakeWindow[] = []) => {
 		},
 		clients: {
 			claim: async () => void did.push('claim'),
-			matchAll: async () => clients,
+			matchAll: async ({ includeUncontrolled }: { includeUncontrolled?: boolean }) =>
+				clients.filter(({ isUncontrolled }) => includeUncontrolled || !isUncontrolled),
 			openWindow: async (url: string) => void did.push(`open ${url}`),
 		},
 	};
@@ -146,13 +143,13 @@ describe('a tap', () => {
 		expect(did).toEqual(['close', 'focus 0', `navigate 0 ${SESSION}`]);
 	});
 
-	it('a page that cannot be moved → a new one', async () => {
+	it('a page that is not the worker’s, so cannot be moved → a new one', async () => {
 		const { did, tap } = run([
-			{ url: `${ORIGIN}/chat`, visibilityState: 'visible', isStuck: true },
+			{ url: `${ORIGIN}/chat`, visibilityState: 'visible', isUncontrolled: true },
 		]);
 
 		await tap(SESSION);
-		expect(did).toEqual(['close', 'focus 0', `open ${SESSION}`]);
+		expect(did).toEqual(['close', `open ${SESSION}`]);
 	});
 
 	it('an address that is not crew’s → nowhere', async () => {
