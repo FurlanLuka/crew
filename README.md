@@ -1,4 +1,4 @@
-![Crew: your coding agents on one page, a session on another machine with its work stream, dev servers and the sessions elsewhere that need you](docs/images/social-preview.png)
+![Crew: all your coding agents on one page, on every machine you own. Crew sets up three repos, with the checks each one goes through beside it](docs/images/social-preview.png)
 
 [![Latest release](https://img.shields.io/github/v/release/FurlanLuka/crew?label=release)](https://github.com/FurlanLuka/crew/releases/latest)
 [![Platforms: macOS and Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)](#what-you-need-and-where-your-data-goes)

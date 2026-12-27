@@ -2,9 +2,10 @@
 // Run from anywhere: `bun site/build.ts`. Release dates come from git tags, so CI checks out full history.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { landingPage, startPage } from './home';
-import { escapeHtml, page, REPO_URL } from './layout';
+import { landingPage } from './landing';
+import { escapeHtml, page, REPO_URL, SITE_URL } from './layout';
 import { firstParagraph, firstSentence, inlineHtml, renderMarkdown, type Routes } from './markdown';
+import { startPage } from './start';
 
 type Guide = { slug: string; file: string; kicker: string; blurb: string; featured?: boolean };
 
@@ -355,6 +356,38 @@ function notFoundPage(): string {
 
 const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#000"/><text x="16" y="22" font-family="-apple-system,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#f5f7fa" text-anchor="middle">C</text></svg>`;
 
+// The site has no tests: a picture or page that is not there fails the build, and with it CI and the deploy.
+function checkLinks(): void {
+  const missing = new Set<string>();
+  const fileOf = (path: string): string => join(DIST_DIR, path.endsWith('/') ? `${path}index.html` : path);
+
+  for (const file of readdirSync(DIST_DIR, { recursive: true, encoding: 'utf8' })) {
+    if (!file.endsWith('.html')) {
+      continue;
+    }
+
+    // The page's own address and its preview picture are written in full.
+    const html = readFileSync(join(DIST_DIR, file), 'utf8').replaceAll(`"${SITE_URL}/`, '"/');
+
+    for (const [, link = ''] of html.matchAll(/ (?:(?:href|src|srcset)="(?=[/#])|content="(?=\/))([^"]*)"/g)) {
+      const [address = '', anchor] = link.split('#');
+      const path = address.split('?')[0];
+      const target = path ? fileOf(path) : join(DIST_DIR, file);
+
+      // Old release notes may name a section a guide no longer has: those open the guide at its top.
+      const isAnchorLoose = !anchor || file.startsWith('releases/');
+
+      if (!existsSync(target) || (!isAnchorLoose && !readFileSync(target, 'utf8').includes(`id="${anchor}"`))) {
+        missing.add(`${link} in ${file}`);
+      }
+    }
+  }
+
+  if (missing.size > 0) {
+    throw new Error(`site: links to nothing:\n${[...missing].join('\n')}`);
+  }
+}
+
 function build(): void {
   const releases = loadReleases();
   const routes = routesFor(releases);
@@ -372,9 +405,8 @@ function build(): void {
 
   cpSync(join(SITE_DIR, 'style.css'), join(DIST_DIR, 'style.css'));
   writeFileSync(join(DIST_DIR, 'favicon.svg'), FAVICON);
-  if (existsSync(join(REPO_DIR, 'docs/images'))) {
-    cpSync(join(REPO_DIR, 'docs/images'), join(DIST_DIR, 'images'), { recursive: true });
-  }
+  cpSync(join(REPO_DIR, 'docs/images'), join(DIST_DIR, 'images'), { recursive: true });
+  checkLinks();
 
   console.log(`site: ${GUIDES.length} guides, ${releases.length} releases → ${DIST_DIR}`);
 }
