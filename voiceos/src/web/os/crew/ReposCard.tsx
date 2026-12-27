@@ -48,7 +48,7 @@ export const ReposCard = ({ report }: ToolViewProps<CrewPageData, object>) => {
 					: 'What crew knows about each one: how it installs and runs'
 			}
 			add={{ label: 'Add a repo', actionId: 'new' }}
-			hint="Say “ask Crew to check that signals still installs”"
+			hint="Say “ask Setup to check that signals still installs”"
 		>
 			{isReading && groups.length === 0 && <div className="os-empty">Reading…</div>}
 			{isAllRead(repos) && groups.length === 0 && (

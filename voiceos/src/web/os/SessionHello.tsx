@@ -35,7 +35,7 @@ export const SessionHello = ({ session }: { session: ApiSession }) => {
 				change.
 			</p>
 			{readyRef === ref && (
-				<p>Does your project have more repos? Tell Crew, like “add store-api to {label}”.</p>
+				<p>Does your project have more repos? Tell Setup, like “add store-api to {label}”.</p>
 			)}
 			<SayRows
 				head="You could say"

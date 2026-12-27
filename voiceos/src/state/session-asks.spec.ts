@@ -617,7 +617,7 @@ describe('ask_main', () => {
 	});
 });
 
-describe('a task opened by the Crew session', () => {
+describe('a task opened by the Setup session', () => {
 	const withCrew = (): State =>
 		run(
 			[

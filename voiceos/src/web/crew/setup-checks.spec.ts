@@ -43,8 +43,8 @@ const repoChecks = (given: Partial<Parameters<typeof listRepoChecks>[0]>) =>
 describe('listRepoChecks', () => {
 	it('named, not added yet → on its way, the rest waits', () =>
 		expect(repoChecks({ pool: [] })).toEqual({
-			added: 'running: Crew adds it first',
-			server: 'waiting: Crew looks for one',
+			added: 'running: Setup adds it first',
+			server: 'waiting: Setup looks for one',
 			check: 'waiting: In a fresh copy, before anything relies on it',
 		}));
 
@@ -63,10 +63,10 @@ describe('listRepoChecks', () => {
 		expect(repoChecks({ status }).check).toContain('install');
 	});
 
-	it('no dev server → none only once Crew has looked', () => {
+	it('no dev server → none only once Setup has looked', () => {
 		const pool = [{ ...REPO, dev_servers: [] }];
 
-		expect(repoChecks({ pool }).server).toBe('waiting: Crew looks for one');
+		expect(repoChecks({ pool }).server).toBe('waiting: Setup looks for one');
 		expect(repoChecks({ pool, isCrewWorking: false }).server).toBe('ok: None, which is fine');
 	});
 });
@@ -97,7 +97,7 @@ describe('listWorkstreamChecks', () => {
 		);
 
 	it.each([
-		['not made yet', null, 'waiting: Crew makes it next'],
+		['not made yet', null, 'waiting: Setup makes it next'],
 		['installing', { ...ROW, installing: true }, 'running: Installing'],
 		['installed', ROW, 'ok: store-front'],
 		[
@@ -125,7 +125,7 @@ describe('listWorkstreamChecks', () => {
 		expect(checksOf({ status }).install).toBe('ok: store-front');
 	});
 
-	it('not in crew, and Crew is done → no promise that it comes', () =>
+	it('not in crew, and Setup is done → no promise that it comes', () =>
 		expect(checksOf({ row: null, isCrewWorking: false }).install).toBe('waiting: Not in crew'));
 
 	it('its install failed → failed, with why', () => {

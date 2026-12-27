@@ -158,11 +158,11 @@ func TestCreationDocs(t *testing.T) {
 	if string(serverLogs) != `{"lines":["a"],"project":"api","ref":"ws/wt","server":"web"}` {
 		t.Errorf("a server's log names its server: %s", serverLogs)
 	}
-	devLogs, _ := json.Marshal(devLogsDoc("ws/wt", "web", "a\nb\nc\n", 2))
+	devLogs, _ := json.Marshal(devLogsDoc("ws/wt", "web", cleanTail("a\nb\nc\n", 2)))
 	if string(devLogs) != `{"lines":["b","c"],"ref":"ws/wt","server":"web"}` {
 		t.Errorf("dev logs = %s", devLogs)
 	}
-	devLogs, _ = json.Marshal(devLogsDoc("ws/wt", "web", "", 0))
+	devLogs, _ = json.Marshal(devLogsDoc("ws/wt", "web", cleanTail("", 0)))
 	if string(devLogs) != `{"lines":[],"ref":"ws/wt","server":"web"}` {
 		t.Errorf("empty dev logs = %s", devLogs)
 	}

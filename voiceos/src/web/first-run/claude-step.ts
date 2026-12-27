@@ -58,7 +58,7 @@ export const describeClaudeStep = (status: ApiClaudeStatus | null): ClaudeStep =
 			}
 		: {
 				title: 'Installed',
-				lead: 'It did not say whether you are signed in. Crew tells you if you are not.',
+				lead: 'It did not say whether you are signed in. Setup tells you if you are not.',
 				isReady: true,
 			};
 };

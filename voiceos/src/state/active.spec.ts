@@ -110,7 +110,7 @@ describe('activate', () => {
 			{ start: connected() },
 		).state;
 
-	it('the Crew session after a crash → started again, never in the set; running → nothing', () => {
+	it('the Setup session after a crash → started again, never in the set; running → nothing', () => {
 		const start = withCrew();
 		const running = run([{ type: 'activate', ref: 'setup' }], { start });
 
@@ -128,7 +128,7 @@ describe('activate', () => {
 		expect(state.active).toEqual([]);
 	});
 
-	it("a remote's setup session → refused: Crew works for every machine", () => {
+	it("a remote's setup session → refused: Setup works for every machine", () => {
 		const { state, effects } = run([{ type: 'activate', ref: 'vm1:setup' }], {
 			start: withCrew(),
 		});

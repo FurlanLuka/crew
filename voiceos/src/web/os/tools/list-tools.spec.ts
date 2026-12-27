@@ -139,6 +139,30 @@ describe('the lists', () => {
 		expect(findSessions(overview(), '  ')).toEqual([]);
 	});
 
+	describe('Setup, by a name', () => {
+		const setup = summary('setup', { kind: 'setup', label: 'Setup' });
+		const crew = summary('vm1:crew/main', { label: 'crew/main' });
+		const docs = summary('crew-docs/main', { label: 'crew-docs', isActive: false });
+		const named = summary('store/set-up', { label: 'store/set-up' });
+		const tasks = [task(1, { title: 'Update the crew setup docs' })];
+
+		it.each([
+			['Setup', [setup, crew], ['setup']],
+			['the set up session', [setup, crew], ['setup']],
+			['Crew', [setup, docs], ['setup']],
+			['the crew session', [setup, docs], ['setup']],
+			['crew', [setup, crew, docs], ['vm1:crew/main']],
+			['the crew session', [setup, crew], ['vm1:crew/main']],
+			['crew docs', [setup, docs], ['crew-docs/main']],
+			['set up', [setup, named, crew], ['setup', 'store/set-up']],
+			['signals', [setup], []],
+		])('“%s” → %#', (name, sessions, refs) => {
+			expect(findSessions(overview({ sessions, tasks }), name).map((each) => each.ref)).toEqual(
+				refs,
+			);
+		});
+	});
+
 	it("a task number said → the tasks whose ref holds it, the workstream's name alone never", () => {
 		expect(findSessions(overview(), 'main#1').map((each) => each.ref)).toEqual([
 			'store-front/main#1',

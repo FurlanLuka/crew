@@ -247,20 +247,20 @@ func (v LogsView) capturePane() tea.Cmd {
 
 	if tab.isProxy {
 		return func() tea.Msg {
-			content, _ := crewExec.CaptureTmuxPane(dev.ProxySessionName, "0", 500)
+			content, _ := crewExec.CaptureTmuxPane(dev.ProxySessionName, "0", paneLines)
 			return paneContentMsg{content: strings.TrimRight(content, "\n")}
 		}
 	}
 
 	session, window, stopped := v.session, tab.window, tab.stopped
 	return func() tea.Msg {
-		content, err := crewExec.CaptureTmuxPane(session, window, 500)
+		content, err := crewExec.CaptureTmuxPane(session, window, paneLines)
 		if err != nil || strings.TrimSpace(content) == "" {
 			// No pane: the server is stopped. Its log file is what a smoke or
 			// a crash left behind, and the reason to open logs on a dead one.
 			for _, logFile := range stopped {
-				if data, readErr := os.ReadFile(logFile); readErr == nil {
-					content = "(stopped — last log)\n" + string(data)
+				if text, _, readErr := ReadLogTail(logFile, paneLines, CleanLogLines, nil); readErr == nil {
+					content = "(stopped — last log)\n" + text
 					break
 				}
 			}
@@ -268,6 +268,9 @@ func (v LogsView) capturePane() tea.Cmd {
 		return paneContentMsg{content: strings.TrimRight(content, "\n")}
 	}
 }
+
+// paneLines is how far back a pane is read, and the least a stopped server's log shows.
+const paneLines = 500
 
 func buildURLsContent(ref Ref) string {
 	settings := config.LoadSettings()

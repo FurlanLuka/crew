@@ -92,7 +92,7 @@ export const AddRepoCard = ({ fields }: ToolViewProps<object, { machine?: string
 					</button>
 				</div>
 			</form>
-			<AskCrewRows head="Or ask Crew" asks={[`Find the repos${scanned}`]} />
+			<AskCrewRows head="Or ask Setup" asks={[`Find the repos${scanned}`]} />
 		</SideFrame>
 	);
 };

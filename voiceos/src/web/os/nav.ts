@@ -13,8 +13,11 @@ export type Screen =
 	| { kind: 'page'; page: CrewPage }
 	| { kind: 'settings' };
 
-// Where Chat starts, what the wordmark opens, and where closing the last card lands.
+// Where Chat starts and where closing the last card lands.
 export const HOME_SCREEN = { kind: 'home' } satisfies Screen;
+
+// The root that opens it: here because the registry imports the cards.
+export const HOME_ROOT = 'home';
 
 // The Crew session: the first entry of the rail and of Sessions.
 export const CREW_SCREEN = { kind: 'session', ref: SETUP_REF } satisfies Screen;

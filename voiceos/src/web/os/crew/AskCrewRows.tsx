@@ -10,7 +10,7 @@ interface AskCrewRowsProps {
 	isSending?: boolean;
 }
 
-export const AskCrewRows = ({ head = 'Ask Crew', asks, isSending = false }: AskCrewRowsProps) => {
+export const AskCrewRows = ({ head = 'Ask Setup', asks, isSending = false }: AskCrewRowsProps) => {
 	const { fill, send, isAsked } = useAskCrew();
 
 	return (

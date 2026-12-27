@@ -65,6 +65,9 @@ export const isKnownMachineRef = (state: State, ref: string): boolean => {
 export const readGivenName = (state: State, ref: string): string | undefined =>
 	state.names[ref] ?? state.sessions[ref]?.chatName;
 
+// What the session that sets crew up is called: never "Crew", as a workstream can be called crew.
+export const CREW_LABEL = 'Setup';
+
 // The one reading of what a session is called: the developer's own name for it, else crew's label.
 export const readSessionLabel = (state: State, ref: string): string =>
 	state.names[ref] ?? state.sessions[ref]?.label ?? toLocalRef(ref);

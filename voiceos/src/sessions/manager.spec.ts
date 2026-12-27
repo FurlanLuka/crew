@@ -2380,7 +2380,7 @@ describe('the Crew session', () => {
 		it('told what Crew is now, once, though Chat’s own context is the one it has', async () => {
 			const { sent, briefing } = await resumeCrew(BRIEFING_VERSION);
 
-			expect(sent[0]).toContain('You are Crew');
+			expect(sent[0]).toContain('You are Setup');
 			expect(sent[0]?.endsWith('add signals')).toBe(true);
 			expect(sent[1]).toBe('and start it');
 			expect(briefing).toBe(versionOf(appendVoiceContext(SETUP_ORIENTATION)));

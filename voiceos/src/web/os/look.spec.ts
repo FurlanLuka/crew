@@ -48,7 +48,7 @@ describe('lookOfSession', () => {
 		expect(look({ ...crashed, isActive: false }).state).toBe('Inactive');
 	});
 
-	it('Crew → never inactive: idle, stopped, or stopped by itself with its reason', () => {
+	it('Setup → never inactive: idle, stopped, or stopped by itself with its reason', () => {
 		const crew = summary('setup', { kind: 'setup', isActive: false });
 
 		expect(look(crew).state).toBe('Idle');

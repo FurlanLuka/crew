@@ -12,7 +12,7 @@ for it.
 
 crew runs on macOS and Linux. It needs git, because every repo and every workstream is a git
 checkout, and tmux, because dev servers and setup run in tmux sessions. Claude Code is what each
-workstream's main session runs, and what Crew, the session that sets things up, runs too.
+workstream's main session runs, and what Setup, the session that sets things up, runs too.
 
 If your repos use mise, it has to be activated in your shell. That one bit me, so it gets its
 own paragraph. crew runs a checkout's install through mise, so the install always finds the right
@@ -44,15 +44,15 @@ with the voice keys under it. I have none yet, so I press **Skip, I'll type**. T
 
 ![The first run, Get ready: Claude Code is installed and signed in, and Soniox, Jev and Anthropic are not set](../images/crew/first-run.png)
 
-The page is **Chat**, and the next step opens **Crew**. That's a Claude Code session in my home folder
+The page is **Chat**, and the next step opens **Setup**. That's a Claude Code session in my home folder
 that knows crew and runs it for me. It offers a sentence to start with:
 
-![Crew on a new Mac, with "Find the repos on this Mac and help me set up the first one" as the first thing to say](../images/crew/first-repo.png)
+![Setup on a new Mac, with "Find the repos on this Mac and help me set up the first one" as the first thing to say](../images/crew/first-repo.png)
 
 ## Add the repos
 
 Pressing that sets up one repo, which is the quickest start. I want two that work together, so I
-tell Crew which ones, with their links:
+tell Setup which ones, with their links:
 
 > Add git@github.com:FurlanLuka/store-front.git and git@github.com:FurlanLuka/store-api.git, work
 > out how they run, and make store/main with both.
@@ -62,10 +62,10 @@ folders and ask which ones. Each repo is cloned fresh from its remote into crew'
 `~/.crew/projects/<name>`, and the checkout you already work in is never touched. That matters
 later: crew's workstreams branch from its own clone.
 
-Crew reads each repo, asks what it can't know, and records the rest with crew commands. Every one
+Setup reads each repo, asks what it can't know, and records the rest with crew commands. Every one
 that recorded something gets a green **✓ recorded** line:
 
-![Crew after adding store-front and store-api: the crew commands it ran, each with a recorded line, and its answer that the store is running](../images/crew/crew.png)
+![Setup after adding store-front and store-api: the crew commands it ran, each with a recorded line, and its answer that the store is running](../images/crew/crew.png)
 
 What it recorded is worth understanding, because it's what every later copy is made from. You can
 see it under Settings → **Repos**, where **Open** shows a repo's card:
@@ -77,10 +77,10 @@ see it under Settings → **Repos**, where **Open** shows a repo's card:
 crew works out how to install a new checkout from its lockfiles. It found a `mise.toml` and a
 `package-lock.json` in store-front, so that's `mise install` then `npm ci`, and for store-api it
 reads `uv.lock` and runs `uv sync`. The lockfiles it knows are `uv.lock`, `pnpm-lock.yaml`,
-`yarn.lock`, `bun.lock` and `package-lock.json`. When that isn't enough, tell Crew the command.
+`yarn.lock`, `bun.lock` and `package-lock.json`. When that isn't enough, tell Setup the command.
 
 store-api reads its secrets from `.env`. At work that file would come out of a vault or sops; in
-this repo `scripts/get-env.sh` writes it, standing in for that. Crew recorded it as the **env
+this repo `scripts/get-env.sh` writes it, standing in for that. Setup recorded it as the **env
 command**, which runs in every new checkout right after the install. It has to write files and never
 print values, because its output goes into the install log.
 
@@ -110,7 +110,7 @@ becomes `http://localhost:<the port api got in that workstream>`.
 
 **Check it still installs** on a repo's card checks it from nothing: a clean scratch checkout, the
 install, the env command, and every dev server has to come up. It touches none of your workstreams.
-Crew runs the same check before it calls a repo set up.
+Setup runs the same check before it calls a repo set up.
 
 ## The workstream
 
@@ -123,14 +123,14 @@ the `.env` in and runs the install. Each repo gets its own runner in the backgro
 one sets the pace. While that happens **Checks** opens beside the chat by itself: each repo and
 whether it installs and runs from a fresh copy, then the workstream's install and its servers:
 
-![Crew with Checks beside it while the workstream installs](../images/crew/installing.png)
+![Setup with Checks beside it while the workstream installs](../images/crew/installing.png)
 
 ## Run it
 
-With the servers up and Crew done, the row offers **Open store/main**. That ends the first run in its own session,
-where I can talk to Claude about the two repos. **Crew** is on the rail at the left when I need it again.
+With the servers up and Setup finished, the row offers **Open store/main**. That ends the first run in its own session,
+where I can talk to Claude about the two repos. **Setup** is on the rail at the left when I need it again.
 
-Crew started its servers once the install was done. To see them without asking, or to stop and start
+Setup started its servers once the install was done. To see them without asking, or to stop and start
 them yourself, Settings → **Workstreams** lists every workstream, and **Open** shows `store/main`
 beside the list:
 
@@ -166,9 +166,9 @@ evidence, and the other repos carry on. My first try was before mise was active 
 install worked, because it ran through mise, but `web` died: its card showed it in red and opened
 its log by itself, ending in `zsh: command not found: npm`.
 
-![store/wrk1's card: web died in red with its log open on zsh: command not found: npm, and Ask Crew to fix it, Stop and Restart](../images/crew/server-died.png)
+![store/wrk1's card: web died in red with its log open on zsh: command not found: npm, and Ask Setup to fix it, Stop and Restart](../images/crew/server-died.png)
 
-There are two ways out. **Ask Crew to fix it** hands Crew the failure, and the card stays beside the
+There are two ways out. **Ask Setup to fix it** hands Setup the failure, and the card stays beside the
 chat so I can watch the servers stop, restart and answer while it works. Or I fix it myself (here,
 the shell line [above](#before-you-start)) and press **Verify**, which tries each server from scratch
 and clears the failure once every one answers. Verify is there while the servers are stopped, so press
@@ -178,6 +178,6 @@ died later needs no more than **Restart**.
 ## Next
 
 [Tutorial 2](2-chat.md) works with these workstreams' own sessions and fixes the search bug by
-writing to them. [Crew and settings](../guides/setup.md) has every page in detail, and
+writing to them. [Setup and settings](../guides/setup.md) has every page in detail, and
 [how crew works](../concepts.md) the model underneath. Everything here is also a crew command,
 listed in [the command reference](../commands.md).

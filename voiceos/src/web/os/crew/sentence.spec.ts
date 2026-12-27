@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { isToFinish, labelOf } from './sentence.js';
 
-describe('a sentence for Crew', () => {
+describe('a sentence for Setup', () => {
 	it.each([
 		['Rename store/main to ', 'Rename store/main to…', true],
 		['Add another repo: ', 'Add another repo…', true],

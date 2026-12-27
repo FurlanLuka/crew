@@ -3,7 +3,7 @@
 By now you have a couple of workstreams. This is the rest of what I do day to day to look after
 them, one short section each. It's the `store` project from
 [tutorial 1](1-install-and-first-worktree.md) again, with `store/main` and `store/wrk1`. Most of it
-is a sentence to Crew. [Crew and settings](../guides/setup.md) describes every page in full.
+is a sentence to Setup. [Setup and settings](../guides/setup.md) describes every page in full.
 
 ## Workstreams
 
@@ -29,7 +29,7 @@ back. Removing a project's last workstream removes the project too.
 
 ![Remove store/wrk1? on its card: each repo with its uncommitted files, commits not on its base and size, and two open tasks closed with it](../images/crew/remove-workstream.png)
 
-Asked to remove something, Crew says what would be lost and you get a permission card before it
+Asked to remove something, Setup says what would be lost and you get a permission card before it
 runs. A misheard word can't delete work.
 
 ## A value for one workstream
@@ -40,7 +40,7 @@ else: a copy that should talk to a shared staging API, or a test key only one co
 **store-front** instead of **every repo** in the menu under it, and press **Set value**.
 
 The line then says what it replaces, and never the value itself. It goes to crew and to no session,
-so this is the place for a secret; don't paste one to Crew. A value set here wins over the repo's
+so this is the place for a secret; don't paste one to Setup. A value set here wins over the repo's
 own, including one for a single server. **×** on the line takes it away. Servers read it on their
 next start, so press **Restart** after.
 
@@ -62,7 +62,7 @@ command, and every dev server has to answer.
 ![store-api's card beside the Repos page, with Check it still installs under what crew recorded](../images/crew/repo.png)
 
 The card follows it step by step. A pass clears the scratch checkout away. A failure stays on the
-card with the end of its log and **Ask Crew to fix it**, and marks the repo in the list until it
+card with the end of its log and **Ask Setup to fix it**, and marks the repo in the list until it
 passes.
 
 ## Moving to another machine
@@ -71,7 +71,7 @@ passes.
 servers and bindings, and each project's workstreams with their repos. Checkouts, ports, the values
 set per workstream and `.env` files stay behind.
 
-On the other machine, "bring my crew setup over from another machine" takes it from there. Crew
+On the other machine, "bring my crew setup over from another machine" takes it from there. Setup
 shows the plan before it does anything and asks where it can't decide, like a repo with no remote or
 a name already taken by a different repo. An export from crew 7.x brings each workspace in as a
 project with one workstream, `main`.
@@ -109,8 +109,8 @@ what they'll remove before they do.
 
 ## When you don't know where to click
 
-Ask Crew. It's one conversation, for every machine, and it remembers what you did before: "what's
-running?", "why does store-api's install fail?", "check Build box". From any other card, "ask Crew
+Ask Setup. It's one conversation, for every machine, and it remembers what you did before: "what's
+running?", "why does store-api's install fail?", "check Build box". From any other card, "ask Setup
 to…" gets there without leaving where you are.
 
 Everything in this tutorial is also a crew command, for scripts and agents:

@@ -39,11 +39,11 @@ describe('toHomeData', () => {
 		]);
 	});
 
-	it('at work → sessions, Crew and running tasks; one that waits on an answer is only in needs', () => {
+	it('at work → sessions, Setup and running tasks; one that waits on an answer is only in needs', () => {
 		const data = toHomeData(
 			overview({
 				sessions: [
-					summary('setup', { kind: 'setup', label: 'Crew', status: 'running' }),
+					summary('setup', { kind: 'setup', label: 'Setup', status: 'running' }),
 					summary('store-front/main', { label: 'store-front', status: 'running' }),
 					summary('signals/main', { label: 'signals' }),
 					summary('store-front/main#3', { status: 'running' }),

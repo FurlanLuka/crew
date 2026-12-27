@@ -264,7 +264,7 @@ export const listHomeGroups = (
 		},
 		{
 			head: SET_UP,
-			about: 'Ask Crew in your own words. It asks before it removes anything.',
+			about: 'Ask Setup in your own words. It asks before it removes anything.',
 			ways: [
 				{
 					title: ADD_REPO,

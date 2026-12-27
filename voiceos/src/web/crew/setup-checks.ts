@@ -61,14 +61,14 @@ export const listRepoChecks = ({
 			id: 'added',
 			title: 'Added to crew',
 			state: repo ? 'ok' : isCrewWorking ? 'running' : 'waiting',
-			says: repo ? repo.remote || repo.path || name : 'Crew adds it first',
+			says: repo ? repo.remote || repo.path || name : 'Setup adds it first',
 		},
 		{
 			id: 'server',
 			title: 'Dev server',
 			state: hasLooked ? 'ok' : 'waiting',
 			says: !hasLooked
-				? 'Crew looks for one'
+				? 'Setup looks for one'
 				: servers.length > 0
 					? servers.map(describeServer).join(', ')
 					: 'None, which is fine',
@@ -104,7 +104,7 @@ const readInstallRow = ({
 	isCrewWorking,
 }: Pick<WorkstreamChecksParams, 'row' | 'status' | 'isCrewWorking'>): CheckOutcome => {
 	if (!row) {
-		return { state: 'waiting', says: isCrewWorking ? 'Crew makes it next' : 'Not in crew' };
+		return { state: 'waiting', says: isCrewWorking ? 'Setup makes it next' : 'Not in crew' };
 	}
 
 	const issue = row.health?.issues.find(isInstallIssue);

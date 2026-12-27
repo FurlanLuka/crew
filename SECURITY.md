@@ -27,11 +27,11 @@ crew runs on your machine, but a few parts are reachable from other places or ac
   login to the `voiceos remote serve` daemon over a unix socket in `~/.crew/voiceos/remote/`
   (socket 0600, directory 0700). Another local user reaching that socket, or anything that makes a
   main connect to a host it wasn't told about, matters.
-- **Sessions act on their own.** crew's server runs every Claude Code session, Crew
+- **Sessions act on their own.** crew's server runs every Claude Code session, Setup
   included, in Claude Code's auto permission mode: routine actions run without asking, and Claude
   Code's safety check blocks risky ones. "Allow it" approves only the one call that was blocked.
   A way to get a session to act beyond that, or to approve something by voice that you didn't
-  say, matters. The Crew session also asks before a destructive crew command, from this Mac or a phone.
+  say, matters. The Setup session also asks before a destructive crew command, from this Mac or a phone.
   That catches mistakes and misheard words; it is not a security boundary, because its shell runs as
   you.
 - **The dev proxy and its HTTPS certificate authority** (`crew dev proxy trust`).

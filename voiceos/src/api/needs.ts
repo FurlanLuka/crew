@@ -8,7 +8,7 @@ export const isOffline = (
 	id: string | null,
 ): boolean => id !== null && machines.find((machine) => machine.id === id)?.status !== 'connected';
 
-// Its Claude should be running: an active session, a task's, and Crew. Any other is stopped on purpose.
+// Its Claude should be running: an active session, a task's, and Setup. Any other is stopped on purpose.
 export const isMeantToRun = (session: Pick<ApiSessionSummary, 'kind' | 'isActive'>): boolean =>
 	session.isActive || session.kind === 'task' || session.kind === 'setup';
 

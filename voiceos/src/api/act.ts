@@ -111,7 +111,7 @@ const isUnlistedWorkstream = (state: State, ref: string): boolean =>
 // A rename the reducer would not take: no letter or digit left, or the name another session has.
 const planRename = (state: State, ref: string, raw: string): ActPlan => {
 	if (isSetupRef(ref)) {
-		return refuse('INVALID_BODY', 'Crew keeps its name.');
+		return refuse('INVALID_BODY', 'Setup keeps its name.');
 	}
 
 	const name = toSessionName(raw);
@@ -195,7 +195,7 @@ const planSessionRequest = (state: State, ref: string, request: SessionRequest):
 		case 'set_mode':
 			return canChooseMode(state, ref)
 				? accept({ type: 'set_mode', ref, mode: request.mode, by: 'page' })
-				: refuse('MODE_FIXED', 'The Crew session stays in Auto.');
+				: refuse('MODE_FIXED', 'Setup stays in Auto.');
 		// The reducer only says "start it first" to a session with no Claude running.
 		case 'reload':
 			return (

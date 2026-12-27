@@ -25,13 +25,13 @@ describe('foldShown', () => {
 		['the list not read again', [HELD, { ...HELD, isHeld: null }], false],
 		['removed by someone else', [HELD, { ...HELD, isHeld: false }], true],
 		[
-			'gone from the list while Crew works, as one it makes again',
+			'gone from the list while Setup works, as one it makes again',
 			[HELD, { ...HELD, isHeld: false, isCrewWorking: true }],
 			false,
 		],
-		['removed by Crew', [HELD, { ...HELD, hasJob: false }], true],
+		['removed by Setup', [HELD, { ...HELD, hasJob: false }], true],
 		[
-			'Crew’s session not read, after a reconnect',
+			'Setup’s session not read, after a reconnect',
 			[HELD, { ...HELD, hasJob: false, isCrewRead: false }],
 			false,
 		],

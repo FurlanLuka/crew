@@ -80,7 +80,7 @@ const CheckSection = ({
 						disabled={isAsked}
 						onClick={() => onFix(headline)}
 					>
-						{isAsked ? 'Asked Crew' : 'Ask Crew to fix it'}
+						{isAsked ? 'Asked Setup' : 'Ask Setup to fix it'}
 					</button>
 					{!isLogOpen && (
 						<button type="button" className="btn sm ghost" onClick={() => setIsLogOpen(true)}>
@@ -107,7 +107,7 @@ const CheckSection = ({
 			<div className="os-btns">
 				{isNew && (
 					<button type="button" className="btn sm primary" disabled={isAsked} onClick={onSetUp}>
-						{isAsked ? 'Asked Crew' : 'Ask Crew to set it up'}
+						{isAsked ? 'Asked Setup' : 'Ask Setup to set it up'}
 					</button>
 				)}
 				<button

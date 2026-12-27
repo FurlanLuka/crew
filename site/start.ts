@@ -20,9 +20,9 @@ export function startPage(): string {
 <span class="num">2</span>
 <div class="body">
 <h2>Run it, and say which repo to start with</h2>
-<p>Bare <code>crew</code> starts its server and opens the page. It checks that Claude Code is ready, then sets up your first project with you: tell Crew which repo to start with, or ask it to find them. It makes the first working copy, installs it, starts its dev server if it has one, and shows you each step. More repos can follow.</p>
+<p>Bare <code>crew</code> starts its server and opens the page. It checks that Claude Code is ready, then sets up your first project with you: tell Setup which repo to start with, or ask it to find them. It makes the first working copy, installs it, starts its dev server if it has one, and shows you each step. More repos can follow.</p>
 <code class="codeblock">crew</code>
-<img class="shot" src="/images/crew/first-repo.png" alt="A new crew: the row of four setup steps over Crew, waiting to hear which repo to add first" style="margin-top: 8px">
+<img class="shot" src="/images/crew/first-repo.png" alt="A new crew: the row of four setup steps over Setup, waiting to hear which repo to add first" style="margin-top: 8px">
 </div>
 </div>
 <div class="step">

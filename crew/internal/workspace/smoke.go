@@ -264,22 +264,28 @@ func CheckHealth(results []SmokeResult) *Health { return healthOf(smokeIssues(re
 // tailLog returns the last n non-empty lines of a log, stripped of terminal
 // noise, so a failure can be shown without opening the logs view.
 func tailLog(path string, n int) string {
-	data, err := os.ReadFile(path)
+	text, _, err := ReadLogTail(path, n, outputLines, nil)
 	if err != nil {
 		return ""
 	}
+	lines := outputLines(text)
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+// outputLines is what the server itself said: no blank line, no prompt. Pure.
+func outputLines(text string) []string {
 	var lines []string
-	for _, line := range CleanLogLines(string(data)) {
+	for _, line := range CleanLogLines(text) {
 		line = strings.TrimSpace(line)
 		if line == "" || isPromptNoise(line) {
 			continue
 		}
 		lines = append(lines, line)
 	}
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return strings.Join(lines, "\n")
+	return lines
 }
 
 // isPromptNoise drops what a tmux pane records around the real output: the

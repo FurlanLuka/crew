@@ -145,7 +145,7 @@ export const resolveTaskTarget = (state: State, from: string, written: string): 
 		return {
 			kind: 'refused',
 			reason:
-				'You are the Crew session, with no workstream of your own: name the workstream the task is for.',
+				'You are the Setup session, with no workstream of your own: name the workstream the task is for.',
 		};
 	}
 

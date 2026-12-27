@@ -37,7 +37,7 @@ the first run, asks at a terminal for a missing key), `stop`, `restart`, `status
 `crew voice …` is the same command under its old name and works for good (bare `crew voice`
 still starts it); at a terminal it notes the new name. Chat holds one Claude Code session per
 workstream and task, streams their output, and takes messages, permission answers and questions by
-clicking, typing or speaking; **Crew** there is one more, always on, in the home folder, for setup
+clicking, typing or speaking; **Setup** there is one more, always on, in the home folder, for setup
 on every machine. Workstreams, repos, machines and crew's settings are cards there. A secret for one
 workstream (`crew add override`) is best set by the user on that page (Settings, Workstreams, the
 workstream, Environment), where no session sees it.
