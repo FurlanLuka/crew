@@ -34,11 +34,14 @@ describe('asking Setup, with a session on screen', () => {
 		},
 	);
 
-	it('a request made of its name’s words → kept; its name alone → no words', () => {
-		const request = 'ask Setup to set up a new session';
-		const piece = 'set up a new session';
-
-		expect(ownTextOf({ action: ask, request, piece })).toBe(piece);
-		expect(ownTextOf({ action: ask, request: 'ask Setup', piece: 'ask Setup' })).toBe('');
-	});
+	it.each([
+		['set up a new session', 'set up a new session'],
+		['add the signals repo, ask Setup', 'add the signals repo, ask Setup'],
+		['ask Setup', ''],
+		['Setup', ''],
+		['the set up session', ''],
+		['crew please', ''],
+	])('a model points at “%s” → its words are “%s”', (piece, words) =>
+		expect(ownTextOf({ action: ask, request: `okay, ${piece}, now`, piece })).toBe(words),
+	);
 });

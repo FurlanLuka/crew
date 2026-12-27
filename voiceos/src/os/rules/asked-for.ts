@@ -177,21 +177,25 @@ const OPENERS = new Set([
 const POINTERS = new Set(['this', 'that', 'it', 'these', 'those']);
 
 /** Nothing but the words that ask for it: no text of its own. */
-const isOnlyAsking = (text: string, asking: Asking): boolean => {
-	const { said = [], isSaidWhole } = asking;
+const isOnlyAsking = (text: string, { said = [], isSaidWhole }: Asking): boolean => {
+	const isAsking = (word: string) => ASKING.has(word) || OPENERS.has(word);
 
-	// A phrase's words mean it only together: "set up a new session" is a request to Setup.
+	// A phrase's words mean it only together, with or without its verb ("ask Setup", "Setup"):
+	// "set up a new session" is a request to Setup.
 	if (isSaidWhole) {
-		return spokenWordsOf(text)
-			.slice(askEndOf(text, asking) ?? 0)
-			.every((word) => ASKING.has(word) || OPENERS.has(word));
+		const words = spokenWordsOf(text);
+		const names = said.flatMap((phrase) => [phrase, phrase.slice(phrase.indexOf(' ') + 1)]);
+
+		return [null, ...names.map((name) => spanOf(words, name, true))].some((span) =>
+			words.every(
+				(word, at) => isAsking(word) || (span !== null && at >= span.start && at < span.end),
+			),
+		);
 	}
 
 	const phrases = new Set(said.flatMap((phrase) => wordsOf(phrase).map(({ word }) => word)));
 
-	return spokenWordsOf(text).every(
-		(word) => ASKING.has(word) || OPENERS.has(word) || phrases.has(word),
-	);
+	return spokenWordsOf(text).every((word) => isAsking(word) || phrases.has(word));
 };
 
 /** What follows the words that ask for it, as said: "new task: fix the totals" → "fix the totals". */
