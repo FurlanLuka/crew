@@ -163,8 +163,8 @@ from `API_URL`. Each dev command must listen on the port crew hands it in `$PORT
 Chat opens on **Home**, and the crew mark at the top left always brings you back to it. On the left is
 what you can do, in four groups: start work, follow it, run your apps, set things up. Each row does
 what it says when you click it, and with voice on, a row in quotes can be said as it is written.
-**Everything you can say** has the rest. On the right is what needs you, what finished and what is at
-work now; click one to open it. On a phone it is one column, with what needs you first.
+**Everything you can say** has the rest. On the right is what needs you, a session that ended its reply
+by asking you something included, what finished and what is at work now; click one to open it. On a phone it is one column, with what needs you first.
 
 ![Home: what you can do in four groups on the left, and on the right what needs you and what is at work](../images/chat/home.png)
 
@@ -801,10 +801,38 @@ browser**) skips this.
 
 From then on, open it from the home screen.
 
+### Notifications
+
+Your phone can tell you when a session needs you, with crew closed and the phone locked. In the app on
+your home screen, open **Settings** → **Phone and tablet** and press **Turn on**, or use the line on
+Home. Each phone turns on its own.
+
+You're told when a session asks for a permission, a plan or an answer, when it ends its reply by asking
+you something, when one of its calls was blocked, when its Claude stopped, and when a task is waiting for
+you. **Also when a session finishes** adds the turns that end with nothing to answer. Tapping the
+notification opens that session; when several wait at once, one notification opens Home.
+
+A notification goes out about five seconds after a session starts waiting, so one you answer at once
+never rings. While crew is on a screen somewhere it waits a minute, and a phone that has crew open isn't
+told about what it already shows. Dev servers never notify.
+
+What it takes:
+
+- **A secure address.** Through Tailscale it works away from home with nothing to trust. Through crew's
+  proxy the phone has to trust crew's certificate first, and a tap opens crew only on the same network.
+- **On an iPhone or iPad**, iOS 16.4 or later and crew saved to the home screen.
+
+If you move from the proxy to Tailscale, make a new code, save the new app and revoke the old one. Until
+you do, both can notify you.
+
+If you said no when the phone asked, crew can't ask again. Settings → Phone and tablet says where to allow
+it on that phone.
+
 ### Revoke a phone
 
 Lost the phone, or done with it? Press **Revoke** next to it in Settings → Phone and tablet. Its link stops
-working on its next request, even in the saved app, voice included. From a terminal it's
+working on its next request, even in the saved app, voice included, and its notifications stop. From a
+terminal it's
 `crew server phones rm <id>`, with the ids from `crew server phones`.
 
 ## Other machines
@@ -917,6 +945,7 @@ workstreams and workspaces are projects.
 | `~/.crew/voiceos/machines.json` | The other machines. |
 | `~/.crew/voiceos/discord.json`, `~/.config/crew-voiceos/discord.key` | Where Discord messages go, and the bot's token. |
 | `~/.crew/voiceos/phones.json` | Your phones, each with a hash of its key (the key itself is only in the phone's link). |
+| `~/.config/crew-voiceos/push.json` | The phones that get notifications: where to send them, crew's signing keys, and what was already told (0600). Deleting it and restarting turns them off until crew is next opened on each phone. |
 | `~/.crew/voiceos/phones-seen.json` | When crew last saw each phone, and what kind it is. |
 | `~/.crew/voiceos/tailscale.json` | Where crew is on your tailnet, while `crew server tailscale serve` shares it. |
 | `~/.crew/voiceos/logs/voiceos.log` | The log, rotated into `.1` … `.5` (`crew server logs`). |
@@ -949,6 +978,11 @@ terminal to start it, and `crew server logs` to see why it stopped.
 settings. Browsers give the microphone only to `localhost` or HTTPS pages: on another device, use
 the HTTPS proxy link after `crew dev proxy trust` on that device, or Tailscale. On macOS, also check
 System Settings → Privacy & Security → Microphone for your browser.
+
+**No notification comes.** On the phone, open Settings → Phone and tablet and press **Send a test**. If the
+test arrives, crew was probably on a screen: it waits a minute then. If it doesn't, check that the phone
+allows notifications for crew and isn't in a Focus or Do Not Disturb mode, then turn them off and on. The
+computer has to be awake and online to send one. `crew server logs --cat=push` says what became of each.
 
 **A session never starts, or stops at once with an error.** Usually Claude Code is not signed in
 on this machine: sessions run on your Claude Code login, and crew's server removes `ANTHROPIC_API_KEY`
@@ -1001,7 +1035,8 @@ five older files (`voiceos.log.1` … `.5`); `crew server logs` reads them all.
 
 **With no keys set**, nothing leaves your machine from Chat but what Claude Code itself sends: your sessions
 talk to Anthropic as they always do, on your own login. When one session asks another, the copy that
-answers is a short Claude Code run on the same login. Discord gets only what a session posts when you ask.
+answers is a short Claude Code run on the same login. Discord gets only what a session posts when you ask,
+and notifications go out only if you turn them on (below).
 
 **With the Soniox key alone**, audio goes to Soniox while you dictate, and only then.
 
@@ -1021,6 +1056,11 @@ answers is a short Claude Code run on the same login. Discord gets only what a s
 - **News** a session didn't word itself sends that reply to Anthropic (up to 6,000 characters of it)
   with the start of your last message. News said aloud goes to Soniox, and to Jev as part of what is on
   screen.
+
+**Notifications**, if you turn them on, reach your phone through its browser's push service (Apple's or
+Google's on most phones). They carry the session's name and what kind of answer it needs, or that it
+finished, encrypted so that only your phone can read them. The command, the question and the conversation
+are never in them.
 
 **What stays on your machine:** everything under `~/.crew/voiceos/` (see
 [Where state lives](#where-state-lives)). The log records what you sent and where it went, so treat

@@ -1,0 +1,249 @@
+// One Web Push message: encrypted for the phone's browser alone (RFC 8291, aes128gcm) and signed as
+// this crew (RFC 8292, VAPID), then posted to the browser's own push service. Nothing here logs an
+// endpoint or a key: either is enough to reach the phone.
+import {
+	createCipheriv,
+	createECDH,
+	createPrivateKey,
+	generateKeyPairSync,
+	hkdfSync,
+	randomBytes,
+	sign,
+} from 'node:crypto';
+
+export interface VapidKeys {
+	// The uncompressed P-256 point, base64url: what a page subscribes with.
+	publicKey: string;
+	// PKCS #8, PEM.
+	privateKey: string;
+}
+
+export interface PushTarget {
+	endpoint: string;
+	p256dh: string;
+	auth: string;
+}
+
+export type Urgency = 'normal' | 'high';
+
+export interface PushRequest {
+	target: PushTarget;
+	body: string;
+	// Replaces an undelivered message of the same topic: 32 characters of base64url at most.
+	topic: string;
+	urgency: Urgency;
+	ttlSeconds: number;
+}
+
+// gone: the phone let go of the subscription. retry: the service or the network, worth another try.
+// refused: this message will never be taken.
+export type PushOutcome = 'sent' | 'gone' | 'retry' | 'refused';
+
+export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+
+// Who a push service may contact about these messages: crew's own site, never the developer.
+const SUBJECT = 'https://getcrew.sh';
+// Apple refuses a signature older than a day, and one renewed more often than hourly.
+const JWT_LIFE_MS = 12 * 60 * 60 * 1000;
+const JWT_RENEW_MS = JWT_LIFE_MS / 2;
+const SEND_TIMEOUT_MS = 10_000;
+const RECORD_SIZE = 4096;
+const POINT_BYTES = 65;
+const AUTH_BYTES = 16;
+
+const PUSH_HOSTS = [
+	/^([a-z0-9-]+\.)*push\.apple\.com$/,
+	/^fcm\.googleapis\.com$/,
+	/^([a-z0-9-]+\.)*push\.services\.mozilla\.com$/,
+	/^([a-z0-9-]+\.)+notify\.windows\.com$/,
+];
+
+const fromBase64Url = (text: string): Buffer => Buffer.from(text, 'base64url');
+
+export const createVapidKeys = (): VapidKeys => {
+	const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+	const { x = '', y = '' } = publicKey.export({ format: 'jwk' });
+
+	return {
+		publicKey: Buffer.concat([Buffer.from([4]), fromBase64Url(x), fromBase64Url(y)]).toString(
+			'base64url',
+		),
+		privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+	};
+};
+
+// The browser vendors' push services and nothing else: the server posts to what a page gives it.
+export const isPushEndpoint = (endpoint: string): boolean => {
+	let url: URL;
+
+	try {
+		url = new URL(endpoint);
+	} catch {
+		return false;
+	}
+
+	return (
+		url.protocol === 'https:' &&
+		url.port === '' &&
+		url.username === '' &&
+		url.password === '' &&
+		PUSH_HOSTS.some((host) => host.test(url.hostname))
+	);
+};
+
+// A point on the curve, not only the right length: one that is not would fail every send.
+export const isPushKey = (p256dh: string): boolean => {
+	const point = fromBase64Url(p256dh);
+
+	if (point.length !== POINT_BYTES || point[0] !== 4) {
+		return false;
+	}
+
+	try {
+		const probe = createECDH('prime256v1');
+
+		probe.generateKeys();
+		probe.computeSecret(point);
+
+		return true;
+	} catch {
+		return false;
+	}
+};
+
+export const isPushAuth = (auth: string): boolean => fromBase64Url(auth).length === AUTH_BYTES;
+
+interface EncryptParams {
+	text: string;
+	p256dh: string;
+	auth: string;
+	// Fresh for every message; the RFC's own example gives both.
+	salt?: Buffer;
+	senderPrivateKey?: Buffer;
+}
+
+const deriveKey = (secret: Buffer, salt: Buffer, info: Buffer, length: number): Buffer =>
+	Buffer.from(hkdfSync('sha256', secret, salt, info, length));
+
+export const encrypt = ({
+	text,
+	p256dh,
+	auth,
+	salt = randomBytes(16),
+	senderPrivateKey,
+}: EncryptParams): Buffer => {
+	const receiver = fromBase64Url(p256dh);
+	const ecdh = createECDH('prime256v1');
+
+	if (senderPrivateKey) {
+		ecdh.setPrivateKey(senderPrivateKey);
+	} else {
+		ecdh.generateKeys();
+	}
+
+	const sender = ecdh.getPublicKey();
+	const keyMaterial = deriveKey(
+		ecdh.computeSecret(receiver),
+		fromBase64Url(auth),
+		Buffer.concat([Buffer.from('WebPush: info\0'), receiver, sender]),
+		32,
+	);
+	const key = deriveKey(keyMaterial, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16);
+	const nonce = deriveKey(keyMaterial, salt, Buffer.from('Content-Encoding: nonce\0'), 12);
+	const cipher = createCipheriv('aes-128-gcm', key, nonce);
+	const size = Buffer.alloc(4);
+
+	size.writeUInt32BE(RECORD_SIZE);
+
+	return Buffer.concat([
+		salt,
+		size,
+		Buffer.from([sender.length]),
+		sender,
+		// 2 marks the last record, with no padding after it.
+		cipher.update(Buffer.concat([Buffer.from(text), Buffer.from([2])])),
+		cipher.final(),
+		cipher.getAuthTag(),
+	]);
+};
+
+interface CreatePushSenderParams {
+	vapid: VapidKeys;
+	fetch?: Fetch;
+	now?: () => number;
+}
+
+export type SendPush = (request: PushRequest) => Promise<PushOutcome>;
+
+export const readOutcome = (status: number): PushOutcome => {
+	if (status >= 200 && status < 300) {
+		return 'sent';
+	}
+
+	if (status === 404 || status === 410) {
+		return 'gone';
+	}
+
+	return status === 429 || status >= 500 ? 'retry' : 'refused';
+};
+
+export const createPushSender = ({
+	vapid,
+	fetch: post = fetch,
+	now = Date.now,
+}: CreatePushSenderParams): SendPush => {
+	const privateKey = createPrivateKey(vapid.privateKey);
+	const signed = new Map<string, { header: string; at: number }>();
+
+	const authorize = (audience: string): string => {
+		const kept = signed.get(audience);
+
+		if (kept && now() - kept.at < JWT_RENEW_MS) {
+			return kept.header;
+		}
+
+		const encode = (part: object) => Buffer.from(JSON.stringify(part)).toString('base64url');
+		const claims = {
+			aud: audience,
+			exp: Math.floor((now() + JWT_LIFE_MS) / 1000),
+			sub: SUBJECT,
+		};
+		const unsigned = `${encode({ typ: 'JWT', alg: 'ES256' })}.${encode(claims)}`;
+		const signature = sign('sha256', Buffer.from(unsigned), {
+			key: privateKey,
+			// A JWT takes the two numbers as they are, never node's DER.
+			dsaEncoding: 'ieee-p1363',
+		}).toString('base64url');
+		const header = `vapid t=${unsigned}.${signature}, k=${vapid.publicKey}`;
+
+		signed.set(audience, { header, at: now() });
+
+		return header;
+	};
+
+	return async ({ target, body, topic, urgency, ttlSeconds }) => {
+		try {
+			const response = await post(target.endpoint, {
+				method: 'POST',
+				headers: {
+					authorization: authorize(new URL(target.endpoint).origin),
+					'content-encoding': 'aes128gcm',
+					'content-type': 'application/octet-stream',
+					ttl: String(ttlSeconds),
+					urgency,
+					topic,
+				},
+				body: new Uint8Array(encrypt({ text: body, p256dh: target.p256dh, auth: target.auth })),
+				// A push service never redirects, and one that did could send this anywhere.
+				redirect: 'manual',
+				signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+			});
+
+			await response.body?.cancel();
+
+			return readOutcome(response.status);
+		} catch {
+			return 'retry';
+		}
+	};
+};

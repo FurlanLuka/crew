@@ -39,6 +39,7 @@ import { connectMachines, readMachineStatuses } from './remote/cockpit-machines.
 import { createAnnouncer } from './announce/announce.js';
 import { startAnnounceFeed } from './os/announce-feed.js';
 import { createOs } from './os/os.js';
+import { createPush } from './push/push-service.js';
 
 const WORKTREE_POLL_MS = 10_000;
 
@@ -280,12 +281,22 @@ await taskEffects({ type: 'refresh_tools' });
 const phones = createPhones({ phonesFile: paths.phonesFile, seenFile: paths.phonesSeenFile });
 const readTailscaleHost = createTailscaleHostReader(paths.tailscaleFile);
 
+const push = createPush({
+	file: paths.pushFile,
+	subscribe: (listener) => store.subscribe(listener),
+	readState: () => store.state,
+	lastLook: os.lastOnScreen,
+	hasPhone: phones.hasPhone,
+	isRevoked: phones.isRevoked,
+});
+
 gateway = startGateway({
 	store,
 	token,
 	findPhone: phones.findPhone,
 	hasPhone: phones.hasPhone,
 	recordPhoneSeen: phones.recordSeen,
+	push,
 	port: Number(process.env.PORT) || 0,
 	index,
 	readMedia: (name) => readMediaFile({ name, dir: mediaDir }),
@@ -352,6 +363,7 @@ const shutdown = async (signal: string): Promise<void> => {
 	manager.stopAll();
 	machines.stop();
 	keys.stop();
+	push.stop();
 	// Before the sockets go: an open voice line is billed until it hangs up.
 	await os.stop();
 	gateway?.stop();

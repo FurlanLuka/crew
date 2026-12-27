@@ -399,7 +399,7 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.os-voice-off,
+.os-hint-line,
 .os-slash-said {
 	display: flex;
 	align-items: center;
@@ -408,7 +408,7 @@
 	color: var(--label-3);
 	font-size: 12.5px;
 }
-.os-voice-off .os-icon-btn,
+.os-hint-line .os-icon-btn,
 .os-slash-said .os-icon-btn {
 	margin-left: auto;
 }

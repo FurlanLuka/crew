@@ -64,6 +64,7 @@ const setup = ({ sonioxKey = 'key' as string | null, canTalk = true } = {}) => {
 	});
 	const closes: number[] = [];
 	let looks = 0;
+	const screens: boolean[] = [];
 	const send = (sent: ClientMessage) =>
 		dispatch(
 			{
@@ -72,6 +73,7 @@ const setup = ({ sonioxKey = 'key' as string | null, canTalk = true } = {}) => {
 				onSeen: () => {
 					looks += 1;
 				},
+				onScreen: (isOn) => screens.push(isOn),
 			},
 			sent,
 		);
@@ -108,6 +110,7 @@ const setup = ({ sonioxKey = 'key' as string | null, canTalk = true } = {}) => {
 		browser,
 		closes,
 		looks: () => looks,
+		screens,
 		send,
 		hello,
 		voiceOn,
@@ -335,12 +338,26 @@ describe('dispatch', () => {
 	});
 });
 
+describe('the page on its device’s screen', () => {
+	it('said on, both ways; news still goes where the person looked last', async () => {
+		const { hello, send, looks, screens } = setup();
+		await hello();
+
+		await send({ type: 'on_screen', on: true });
+		await send({ type: 'on_screen', on: false });
+
+		expect(screens).toEqual([true, false]);
+		expect(looks()).toBe(0);
+	});
+});
+
 describe('voice the mic turned on, every key set', () => {
 	const open = async () => {
 		const tab = setup();
 
 		await tab.hello();
 		const pane = await tab.showAdmins();
+
 		const micOn = async () => {
 			const started = tab.send({ type: 'voice', on: true, isForDictation: true });
 

@@ -1,0 +1,170 @@
+// The phone's notifications as a card shows them: where they stand, and the switches.
+import { useCallback, useEffect, useState } from 'react';
+import type { ApiPush } from '../../api/schema.js';
+import { clientLog } from '../client-log.js';
+import { type NotificationState, stateOf } from './notification-state.js';
+import {
+	bringTogether,
+	clearShown,
+	readFacts,
+	readPush,
+	RefusedByCrew,
+	saveWantsFinished,
+	sendTest,
+	turnOff,
+	turnOn,
+} from './notifications.js';
+
+const FAILED =
+	"Couldn't reach crew or the phone's push service. Check the connection and try again.";
+const NOT_ALLOWED = 'Not turned on. Press Turn on to be asked again.';
+
+export interface Notifications {
+	// null: not read yet, or it could not be.
+	state: NotificationState | null;
+	wantsFinished: boolean;
+	// The last one never got through.
+	hasFailed: boolean;
+	isBusy: boolean;
+	// What the last press came to.
+	line: string | null;
+	turnOn: () => void;
+	turnOff: () => void;
+	setWantsFinished: (wantsFinished: boolean) => void;
+	sendTest: () => void;
+}
+
+const describeFailure = (what: string, error: unknown): string => {
+	clientLog('warn', 'push', `${what} failed`, {
+		error: error instanceof Error ? `${error.name}: ${error.message}` : 'unknown',
+	});
+
+	return error instanceof RefusedByCrew ? error.message : FAILED;
+};
+
+// isPhoneKey: a browser with the main token gets none.
+export const useNotifications = (isPhoneKey: boolean): Notifications => {
+	const [push, setPush] = useState<ApiPush | null>(null);
+	const [facts, setFacts] = useState(readFacts);
+	const [line, setLine] = useState<string | null>(null);
+	const [isBusy, setIsBusy] = useState(false);
+
+	const refresh = useCallback(async () => {
+		setFacts(readFacts());
+
+		try {
+			setPush(await bringTogether());
+		} catch (error) {
+			setLine(describeFailure('reading', error));
+		}
+	}, []);
+
+	// Again on coming back: the permission is changed in the phone's own settings.
+	useEffect(() => {
+		if (!isPhoneKey) {
+			return;
+		}
+
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') {
+				void refresh();
+			}
+		};
+
+		void refresh();
+		document.addEventListener('visibilitychange', onVisible);
+
+		return () => document.removeEventListener('visibilitychange', onVisible);
+	}, [isPhoneKey, refresh]);
+
+	const run = async (what: string, act: () => Promise<string | null>): Promise<void> => {
+		setIsBusy(true);
+		setLine(null);
+
+		try {
+			setLine(await act());
+		} catch (error) {
+			setLine(describeFailure(what, error));
+		} finally {
+			setFacts(readFacts());
+			setIsBusy(false);
+		}
+	};
+
+	return {
+		state: isPhoneKey && push ? stateOf(facts, push.mine !== null) : null,
+		wantsFinished: push?.mine?.wantsFinished ?? false,
+		hasFailed: push?.mine?.hasFailed ?? false,
+		isBusy,
+		line,
+		turnOn: () =>
+			void run('turning on', async () => {
+				const turned = await turnOn();
+
+				if (turned === 'not_allowed') {
+					return readFacts().permission === 'denied' ? null : NOT_ALLOWED;
+				}
+
+				setPush(turned);
+
+				return null;
+			}),
+		turnOff: () =>
+			void run('turning off', async () => {
+				setPush(await turnOff());
+
+				return null;
+			}),
+		setWantsFinished: (wantsFinished) =>
+			void run('saving', async () => {
+				setPush(await saveWantsFinished(wantsFinished));
+
+				return null;
+			}),
+		sendTest: () =>
+			void run('test', async () => {
+				await sendTest();
+				setPush(await readPush());
+
+				return 'Sent. It shows on this phone in a moment.';
+			}),
+	};
+};
+
+// The phones that get them, for the computer's list of devices.
+export const useNotifiedPhones = (isPhoneKey: boolean): string[] => {
+	const [phones, setPhones] = useState<string[]>([]);
+
+	useEffect(() => {
+		if (!isPhoneKey) {
+			// Only a word beside a device: a list that cannot be read leaves it out.
+			readPush().then(
+				(push) => setPhones(push.phones),
+				() => undefined,
+			);
+		}
+	}, [isPhoneKey]);
+
+	return phones;
+};
+
+// While the app is open: its two halves whole again once, and what it showed cleared on every look.
+export const useNotificationUpkeep = (isPhoneKey: boolean): void => {
+	useEffect(() => {
+		if (!isPhoneKey) {
+			return;
+		}
+
+		const clear = () => {
+			if (document.visibilityState === 'visible') {
+				clearShown().catch(() => undefined);
+			}
+		};
+
+		clear();
+		bringTogether().catch((error: unknown) => describeFailure('upkeep', error));
+		document.addEventListener('visibilitychange', clear);
+
+		return () => document.removeEventListener('visibilitychange', clear);
+	}, [isPhoneKey]);
+};

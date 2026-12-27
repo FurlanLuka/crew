@@ -1,0 +1,172 @@
+// The worker as a phone runs it: the bytes crew serves, against a browser that is made up.
+import { beforeAll, describe, expect, it } from 'bun:test';
+import { createPhoneRoutes } from '../gateway/phone-page.js';
+
+const ORIGIN = 'https://mac.tail.ts.net';
+const routes = createPhoneRoutes as unknown as (options: object) => Record<string, () => Response>;
+
+let source = '';
+
+beforeAll(async () => {
+	const response = routes({})['/push-worker.js']!();
+
+	expect(response.headers.get('content-type')).toContain('text/javascript');
+	expect(response.headers.get('cache-control')).toBe('no-cache');
+	source = await response.text();
+});
+
+interface FakeWindow {
+	url: string;
+	visibilityState: string;
+	isStuck?: boolean;
+}
+
+const run = (windows: FakeWindow[] = []) => {
+	const handlers = new Map<string, (event: unknown) => void>();
+	const shown: { title: string; options: Record<string, unknown> }[] = [];
+	const did: string[] = [];
+	const clients = windows.map((each, index) => ({
+		...each,
+		focus: async () => void did.push(`focus ${index}`),
+		navigate: async (url: string) => {
+			if (each.isStuck) {
+				throw new TypeError('not controlled');
+			}
+
+			did.push(`navigate ${index} ${url}`);
+		},
+	}));
+	const self = {
+		location: { origin: ORIGIN },
+		addEventListener: (type: string, handler: (event: unknown) => void) =>
+			handlers.set(type, handler),
+		skipWaiting: () => did.push('skipWaiting'),
+		registration: {
+			showNotification: async (title: string, options: Record<string, unknown>) =>
+				void shown.push({ title, options }),
+		},
+		clients: {
+			claim: async () => void did.push('claim'),
+			matchAll: async () => clients,
+			openWindow: async (url: string) => void did.push(`open ${url}`),
+		},
+	};
+
+	new Function('self', source)(self);
+
+	const fire = async (type: string, event: object = {}) => {
+		const waits: Promise<unknown>[] = [];
+
+		handlers.get(type)?.({ ...event, waitUntil: (wait: Promise<unknown>) => waits.push(wait) });
+		await Promise.all(waits);
+
+		return waits.length;
+	};
+
+	const tap = (navigate: string) =>
+		fire('notificationclick', {
+			notification: { data: { navigate }, close: () => did.push('close') },
+		});
+
+	return { shown, did, fire, tap };
+};
+
+describe('a push', () => {
+	it('→ shown as crew worded it, ringing again for a newer one of the same session', async () => {
+		const { shown, fire } = run();
+		const notification = {
+			title: 'store-front/main needs you',
+			body: 'It asks to run a command.',
+			navigate: `${ORIGIN}/chat/session/store-front%2Fmain`,
+			tag: 't1',
+		};
+
+		expect(await fire('push', { data: { json: () => ({ web_push: 8030, notification }) } })).toBe(
+			1,
+		);
+		expect(shown).toEqual([
+			{
+				title: notification.title,
+				options: {
+					body: notification.body,
+					tag: 't1',
+					renotify: true,
+					icon: '/icons/icon-192.png',
+					data: { navigate: notification.navigate },
+				},
+			},
+		]);
+	});
+
+	it.each<[string, object]>([
+		['nothing in it', { data: null }],
+		[
+			'words that are no JSON',
+			{
+				data: {
+					json: () => {
+						throw new SyntaxError('no');
+					},
+				},
+			},
+		],
+		['another shape', { data: { json: () => ({}) } }],
+	])('%s → still something shown', async (_name, event) => {
+		const { shown, fire } = run();
+
+		await fire('push', event);
+		expect(shown).toMatchObject([{ title: 'crew', options: { body: 'A session needs you.' } }]);
+	});
+});
+
+describe('a tap', () => {
+	const SESSION = `${ORIGIN}/chat/session/store-front%2Fmain`;
+
+	it('crew closed → opened there', async () => {
+		const { did, tap } = run();
+
+		await tap(SESSION);
+		expect(did).toEqual(['close', `open ${SESSION}`]);
+	});
+
+	it('crew open → the page on screen goes there', async () => {
+		const { did, tap } = run([
+			{ url: `${ORIGIN}/chat`, visibilityState: 'hidden' },
+			{ url: `${ORIGIN}/chat`, visibilityState: 'visible' },
+		]);
+
+		await tap(SESSION);
+		expect(did).toEqual(['close', 'focus 1', `navigate 1 ${SESSION}`]);
+	});
+
+	it('already there → only brought forward', async () => {
+		const { did, tap } = run([{ url: SESSION, visibilityState: 'visible' }]);
+
+		await tap(SESSION);
+		expect(did).toEqual(['close', 'focus 0']);
+	});
+
+	it('a page that cannot be moved → a new one', async () => {
+		const { did, tap } = run([
+			{ url: `${ORIGIN}/chat`, visibilityState: 'visible', isStuck: true },
+		]);
+
+		await tap(SESSION);
+		expect(did).toEqual(['close', 'focus 0', `open ${SESSION}`]);
+	});
+
+	it('an address that is not crew’s → nowhere', async () => {
+		const { did, tap } = run();
+
+		await tap('https://evil.example/');
+		expect(did).toEqual(['close']);
+	});
+});
+
+it('a new version → in charge at once', async () => {
+	const { did, fire } = run();
+
+	await fire('install');
+	await fire('activate');
+	expect(did).toEqual(['skipWaiting', 'claim']);
+});

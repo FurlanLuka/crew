@@ -16,8 +16,8 @@ import {
 	type SessionsQuery,
 } from '../lists.js';
 import { NeedsCard } from '../NeedsCard.js';
+import { isOffline } from '../../../api/needs.js';
 import {
-	isOffline,
 	lookOfSession,
 	machineTitle,
 	stateOfTask,

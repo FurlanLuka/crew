@@ -1,0 +1,71 @@
+// Whether this phone can be notified and is, pure: what its browser allows, then what crew holds.
+import type { PhonePlatform } from '../phone.js';
+
+export interface BrowserFacts {
+	platform: PhonePlatform;
+	isStandalone: boolean;
+	// Only a page over HTTPS, its certificate trusted, may be notified.
+	isSecure: boolean;
+	hasPush: boolean;
+	permission: NotificationPermission;
+}
+
+export type NotificationState =
+	'insecure' | 'needs_install' | 'unsupported' | 'blocked' | 'off' | 'on';
+
+// Off and on are crew's to say, and only once the browser stands in the way of neither.
+export const stateOf = (
+	{ platform, isStandalone, isSecure, hasPush, permission }: BrowserFacts,
+	isSubscribed: boolean,
+): NotificationState => {
+	if (!isSecure) {
+		return 'insecure';
+	}
+
+	// An iPhone notifies only for an app on its home screen, and shows a page in Safari no way to ask.
+	if (platform === 'ios' && !isStandalone) {
+		return 'needs_install';
+	}
+
+	if (!hasPush) {
+		return 'unsupported';
+	}
+
+	if (permission === 'denied') {
+		return 'blocked';
+	}
+
+	return isSubscribed && permission === 'granted' ? 'on' : 'off';
+};
+
+// Why it is neither on nor to be turned on here.
+export const describeObstacle = (
+	state: NotificationState,
+	platform: PhonePlatform,
+): string | null => {
+	switch (state) {
+		case 'insecure':
+			return 'Notifications need a secure connection. Reach crew over Tailscale, or trust its certificate on this phone: on the computer, Settings → Phone and tablet says how.';
+		case 'needs_install':
+			return 'Save crew to your home screen first, and open it from there. iPhone only sends notifications to saved apps.';
+		case 'unsupported':
+			return platform === 'ios'
+				? 'This iPhone or iPad needs iOS 16.4 or later for notifications.'
+				: "This browser can't show notifications.";
+		case 'blocked':
+			return platform === 'ios'
+				? "Notifications are blocked for crew. Allow them in this phone's Settings → Notifications → crew, then come back here."
+				: 'Notifications are blocked for crew. Hold the crew icon → App info → Notifications and allow them, then come back here.';
+		default:
+			return null;
+	}
+};
+
+// The key a subscription was made with, as crew writes its own; null when the browser does not say.
+export const keyOf = (key: ArrayBuffer | null | undefined): string | null =>
+	key
+		? btoa(String.fromCharCode(...new Uint8Array(key)))
+				.replaceAll('+', '-')
+				.replaceAll('/', '_')
+				.replaceAll('=', '')
+		: null;

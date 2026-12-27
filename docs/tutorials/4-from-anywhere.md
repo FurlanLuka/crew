@@ -119,6 +119,10 @@ it from the home screen and it's signed in.
 
 ![The iPhone install guide: Save crew to your home screen, tap Share in Safari, choose Add to Home Screen, and Keep using it in Safari](../images/chat/phone-install-iphone.png)
 
+Then I turn on notifications: the line on Home, or **Settings** → **Phone and tablet** → **Turn on**. The
+phone rings when a session needs me, with crew closed and the phone locked, and a tap opens that session.
+It needs the secure address both ways above give, and on an iPhone the app on the home screen.
+
 Each code is a key for one phone, shown once. The phones you added are listed under the card, with
 when each was last opened, and **Revoke** cuts one off at once, saved app included.
 [On a phone or tablet](../guides/chat.md#on-a-phone-or-tablet) in the Chat guide goes through the

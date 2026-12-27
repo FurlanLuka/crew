@@ -13,6 +13,7 @@ describe('matchRoute', () => {
 		['/chat', null],
 		['/chat/nowhere', null],
 		['/chat/settings', SETTINGS],
+		['/chat/home', { kind: 'home' }],
 		['/chat/workstreams', WORKSTREAMS],
 		['/chat/repos', REPOS],
 		['/chat/session/setup', CREW_SCREEN],

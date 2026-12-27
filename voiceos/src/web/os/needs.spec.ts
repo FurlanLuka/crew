@@ -76,6 +76,30 @@ describe('listNeeds', () => {
 		]);
 	});
 
+	it('a reply that ended by asking → its question, unless that session has a row, works again or is handed over', () => {
+		const needsUser = { text: 'Should I push it?', at: 7 };
+		const rows = listNeeds({
+			asks: [{ ...permission, ref: 'store-api/main' }],
+			denials: [],
+			sessions: [
+				summary('store-front/main', { needsUser }),
+				summary('store-api/main', { needsUser }),
+				summary('admin/main', { needsUser, status: 'running' }),
+				summary('store-front/main#1', { needsUser }),
+				summary('store-front/main#2', { needsUser }),
+			],
+			workstreams: [],
+			tasks: [task(1, { status: 'needs_you' }), task(2, { isHanded: true })],
+			machines: [],
+		});
+
+		expect(rows.map((row) => [row.title, row.sub])).toEqual([
+			['Run pnpm add @stripe/stripe-js?', 'store-api/main · permission'],
+			['Should I push it?', 'store-front/main · asked you'],
+			['Task 1', 'store-front/main#1 · task'],
+		]);
+	});
+
 	it('a Claude that stopped by itself → listed with why, its task once; stopped on purpose, out of reach or handed over → not', () => {
 		const crashed = { status: 'stopped', error: 'exit code 1' } as const;
 		const rows = listNeeds({

@@ -92,6 +92,7 @@ export const createSocketHandler = ({
 					live,
 					close: (code, reason) => socket.close(code, reason),
 					onSeen: () => registry.looked(sessionId),
+					onScreen: (isOn) => registry.onScreen(sessionId, isOn),
 				},
 				message,
 			);

@@ -12,6 +12,8 @@ const log = createLogger('os');
 export const VOICE_GRACE_MS = 30_000;
 /** A session nobody has been connected to for this long is forgotten. */
 export const SESSION_IDLE_MS = 30 * 60_000;
+/** The page says it is looked at every 20 s: past this without a word, its device was locked or is asleep. */
+export const LOOK_KEPT_MS = 45_000;
 /** How long a stop waits for the voice lines to hang up. */
 const STOP_WAIT_MS = 1_500;
 
@@ -37,6 +39,8 @@ interface Entry {
 	leftAt: number;
 	/** Counts looks at any tab: the highest is where the person was last */
 	lastLook: number;
+	/** When the page last said it is on screen; null: it is not, or it is gone */
+	onScreenAt: number | null;
 	cancelGrace: CancelTimer | null;
 	cancelIdle: CancelTimer | null;
 }
@@ -80,6 +84,7 @@ export class SessionRegistry {
 			socket: null,
 			leftAt: this.clock.now(),
 			lastLook: 0,
+			onScreenAt: null,
 			cancelGrace: null,
 			cancelIdle: null,
 		};
@@ -137,6 +142,25 @@ export class SessionRegistry {
 		}
 	}
 
+	/** The page is on its device's screen, or no longer is: what decides whether a phone is notified. */
+	onScreen(id: string, isOn: boolean): void {
+		const entry = this.entries.get(id);
+
+		if (entry) {
+			entry.onScreenAt = isOn ? this.clock.now() : null;
+		}
+	}
+
+	/** When a page of this phone (of anybody, with none named) last said it is on screen; null: none is. */
+	lastOnScreen(phoneId?: string): number | null {
+		const since = this.clock.now() - LOOK_KEPT_MS;
+		const looks = [...this.entries.values()]
+			.filter(({ owner, socket }) => socket && (!phoneId || owner.phoneId === phoneId))
+			.flatMap(({ onScreenAt }) => (onScreenAt !== null && onScreenAt > since ? [onScreenAt] : []));
+
+		return looks.length > 0 ? Math.max(...looks) : null;
+	}
+
 	/** The browser went away: voice gets a grace period to come back, the session an idle one. */
 	disconnect(id: string, socket: BrowserSocket): void {
 		const entry = this.entries.get(id);
@@ -146,6 +170,7 @@ export class SessionRegistry {
 		}
 
 		entry.socket = null;
+		entry.onScreenAt = null;
 		entry.leftAt = this.clock.now();
 		entry.live.detach();
 		// Voice still connecting is stopped too: a line that opens after the tab is gone bills for nobody.

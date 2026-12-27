@@ -27,4 +27,7 @@ describe('the address', () => {
 		expect(screenPath({ kind: 'home' })).toBe('/chat');
 		expect(matchScreen([])).toBeNull();
 	});
+
+	it('the address a notification of several sessions opens → Home, by name', () =>
+		expect(matchScreen(['home'])).toEqual({ kind: 'home' }));
 });

@@ -83,7 +83,7 @@ const openSession = () => {
 				return;
 			case 'client':
 				void dispatch(
-					{ live, close: () => undefined, onSeen: () => undefined },
+					{ live, close: () => undefined, onSeen: () => undefined, onScreen: () => undefined },
 					clientMessageSchema.parse(line.message),
 				);
 

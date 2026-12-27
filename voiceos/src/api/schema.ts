@@ -102,6 +102,26 @@ export const osSessionSchema = z.object({ sessionId: z.string() });
 
 export type ApiOsSession = z.infer<typeof osSessionSchema>;
 
+// A phone's notifications (src/push). publicKey is what its browser subscribes with; mine is null while
+// this phone gets none; phones, the ids of those that do, are told to the main token alone.
+export const pushSchema = z.object({
+	publicKey: z.string(),
+	mine: z.object({ wantsFinished: z.boolean(), hasFailed: z.boolean() }).nullable(),
+	phones: z.array(z.string()),
+});
+
+export type ApiPush = z.infer<typeof pushSchema>;
+
+export const pushSubscribeBodySchema = z
+	.object({
+		endpoint: z.string().min(1).max(2000),
+		p256dh: z.string().min(1).max(200),
+		auth: z.string().min(1).max(100),
+	})
+	.strict();
+
+export const pushSettingsBodySchema = z.object({ wantsFinished: z.boolean() }).strict();
+
 // One voice turn of the tab, for crew's log (src/web/os/turn-log.ts). A turn that touched a dictation
 // carries only the length of its words: they are the developer's message.
 export const turnLogBodySchema = z

@@ -15,6 +15,8 @@ import {
 	VIA_LABELS,
 } from '../../your-phone.js';
 import { useOsActions } from '../os-context.js';
+import { useNotifiedPhones } from '../../push/use-notifications.js';
+import { NotificationsItem } from './NotificationsItem.js';
 
 const Code = ({ phone }: { phone: YourPhone }) => {
 	const { code, isBusy, trustLine } = phone;
@@ -109,11 +111,12 @@ interface PhoneItemProps {
 	row: PhoneRow;
 	now: number;
 	isBusy: boolean;
+	isNotified: boolean;
 	// Left out on a phone: devices are revoked on This Mac.
 	onRevoke?: () => void;
 }
 
-const PhoneItem = ({ row, now, isBusy, onRevoke }: PhoneItemProps) => {
+const PhoneItem = ({ row, now, isBusy, isNotified, onRevoke }: PhoneItemProps) => {
 	const [isConfirming, setIsConfirming] = useState(false);
 	const name = readPhoneName(row);
 
@@ -134,7 +137,10 @@ const PhoneItem = ({ row, now, isBusy, onRevoke }: PhoneItemProps) => {
 					</button>
 				)}
 			</div>
-			<small className="c-dim">{describePhone(row, now)}</small>
+			<small className="c-dim">
+				{describePhone(row, now)}
+				{isNotified && ' · notifications on'}
+			</small>
 			{onRevoke && isConfirming && (
 				<>
 					<p>Revoke {name}? It is signed out at once, and needs a new code to come back.</p>
@@ -163,17 +169,21 @@ const PhoneItem = ({ row, now, isBusy, onRevoke }: PhoneItemProps) => {
 export const PhoneSettings = () => {
 	const { isPhoneKey } = useOsActions();
 	const phone = useYourPhone(isPhoneKey);
+	const notified = useNotifiedPhones(isPhoneKey);
 	const now = useNow();
 
 	return (
 		<>
 			{isPhoneKey ? (
-				<div className="os-item">
-					<p>
-						This device is signed in with its own key. New codes, Tailscale and revoking a device
-						are done on This Mac.
-					</p>
-				</div>
+				<>
+					<NotificationsItem />
+					<div className="os-item">
+						<p>
+							This device is signed in with its own key. New codes, Tailscale and revoking a device
+							are done on This Mac.
+						</p>
+					</div>
+				</>
 			) : (
 				<Code phone={phone} />
 			)}
@@ -188,6 +198,7 @@ export const PhoneSettings = () => {
 					row={each}
 					now={now}
 					isBusy={phone.isBusy}
+					isNotified={notified.includes(each.id)}
 					{...(isPhoneKey ? {} : { onRevoke: () => void phone.revoke(each.id) })}
 				/>
 			))}

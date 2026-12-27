@@ -6,16 +6,15 @@ import type { MaybeAction } from '../workspace/define-tool.js';
 import { z } from 'zod';
 import type { ApiSession, ApiTask, ApiWorkstream } from '../../../api/schema.js';
 import { baseRef, isTaskRef } from '../../../shared/machine-ref.js';
+import { crashOf, isOffline } from '../../../api/needs.js';
 import {
 	ASK_KIND_WORDS,
 	canActivate,
 	canHandTask,
 	canStartTask,
 	startLabelOf,
-	crashOf,
 	isWorking,
 	describeSessionSub,
-	isOffline,
 	lookOfSession,
 	stateOfTask,
 	type Tone,

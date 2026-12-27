@@ -808,6 +808,28 @@ describe('SessionClient: the tab looked at', () => {
 	});
 });
 
+describe('SessionClient: on its device’s screen', () => {
+	it('said as it is told, both ways', async () => {
+		const c = client();
+		await c.start();
+		const socket = FakeSocket.all[0];
+
+		socket?.open();
+		c.sayOnScreen(true);
+		c.sayOnScreen(false);
+
+		expect(
+			socket?.sent
+				.map((frame) => (typeof frame === 'string' ? JSON.parse(frame) : frame))
+				.filter((frame) => frame.type === 'on_screen')
+				.slice(-2),
+		).toEqual([
+			{ type: 'on_screen', on: true },
+			{ type: 'on_screen', on: false },
+		]);
+	});
+});
+
 describe('SessionClient: one session per browser', () => {
 	it('a second client on the same storage → opens the same session, creates none', async () => {
 		const first = client();
@@ -1018,7 +1040,7 @@ describe('SessionClient: voice across a drop', () => {
 	});
 
 	it.each([
-		['looked at → says so', true, ['hello', 'seen']],
+		['looked at → says so', true, ['hello', 'seen', 'on_screen']],
 		['in the background → does not', false, ['hello']],
 	])('a tab that connects, %s', async (_name, isLookedAt, expected) => {
 		await connected({ isLookedAt });

@@ -16,6 +16,7 @@ import {
 	toHomeData,
 } from './home.js';
 import { NeedRows } from './NeedRows.js';
+import { NotificationsLine } from './NotificationsLine.js';
 import { RowButton } from './RowButton.js';
 import { useOsActions, useOverview, usePane } from './os-context.js';
 import { useLiveReport } from './use-live-report.js';
@@ -174,6 +175,7 @@ export const HomeCard = ({ data: loaded, report }: ToolViewProps<HomeData, objec
 						</button>
 					</div>
 				</div>
+				<NotificationsLine />
 				<VoiceBar
 					hint={
 						isSmall

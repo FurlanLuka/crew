@@ -13,6 +13,7 @@ import { SetupRow } from '../first-run/SetupRow.js';
 import { type FirstRun, useFirstRun } from '../first-run/use-first-run.js';
 import { useSetup } from '../first-run/use-setup.js';
 import { isPhonePath, shouldShowInstall } from '../phone.js';
+import { useNotificationUpkeep } from '../push/use-notifications.js';
 import { useIsSmall } from '../small-screen.js';
 import { type ApiRequest, describeRefusal } from './adapt.js';
 import { BareBar, BareShell } from './BareShell.js';
@@ -118,6 +119,8 @@ const OsShell = ({ initial }: OsShellProps) => {
 			refreshKeys();
 		}
 	}, [status, refreshKeys]);
+
+	useNotificationUpkeep(read?.isPhone ?? false);
 
 	const { toasts, toast } = useToasts();
 

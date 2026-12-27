@@ -1,5 +1,5 @@
-// Everything waiting on the developer, pure: asks, blocked calls, tasks that say they need you,
-// servers that died. Each row opens the session that answers it.
+// Everything waiting on the developer, pure: asks, blocked calls, replies that ended by asking, tasks
+// that say they need you, servers that died. Each row opens the session that answers it.
 import { isServerFailing } from '../crew/derive.js';
 import type {
 	ApiAsk,
@@ -10,7 +10,8 @@ import type {
 	ApiWorkstream,
 } from '../../api/schema.js';
 import { baseRef, taskNumberOf } from '../../shared/machine-ref.js';
-import { ASK_KIND_WORDS, askTitle, clip, crashOf, isOffline, isTaskNeedingYou } from './look.js';
+import { crashOf, isOffline, isTaskNeedingYou, openQuestionOf } from '../../api/needs.js';
+import { ASK_KIND_WORDS, askTitle, clip } from './look.js';
 import type { SessionScreen } from './nav.js';
 
 export interface NeedRow {
@@ -39,8 +40,8 @@ const labelOf = (sessions: ApiSessionSummary[], ref: string): string => {
 	return n === null ? label : `${label}#${n}`;
 };
 
-// Everything waiting on the developer, oldest first: asks, blocked calls, servers that died, tasks
-// that say they need you. A secret is answered where it is held.
+// Everything waiting on the developer, oldest first: asks, blocked calls, replies that ended by asking,
+// servers that died, tasks that say they need you. A secret is answered where it is held.
 export const listNeeds = ({
 	asks,
 	denials,
@@ -118,7 +119,30 @@ export const listNeeds = ({
 			}),
 		);
 
-	return [...fromAsks, ...fromDenials, ...fromTasks, ...fromCrashes, ...fromServers].sort(
-		(a, b) => a.at - b.at,
-	);
+	const hasRow = new Set([...fromAsks, ...fromDenials, ...fromTasks].map((row) => row.screen.ref));
+	// Its own row only while nothing else already leads to that session.
+	const fromReplies = sessions.flatMap((session): NeedRow[] => {
+		const question = openQuestionOf(session);
+
+		return question === null || hasRow.has(session.ref) || handed.has(session.ref)
+			? []
+			: [
+					{
+						id: `reply:${session.ref}`,
+						title: clip(question.text, 80),
+						sub: `${labelOf(sessions, session.ref)} · asked you`,
+						at: question.at,
+						screen: { kind: 'session', ref: session.ref },
+					},
+				];
+	});
+
+	return [
+		...fromAsks,
+		...fromDenials,
+		...fromReplies,
+		...fromTasks,
+		...fromCrashes,
+		...fromServers,
+	].sort((a, b) => a.at - b.at);
 };

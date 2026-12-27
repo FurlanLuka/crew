@@ -43,11 +43,13 @@ export interface DispatchContext {
 	close: (code: number, reason: string) => void;
 	/** The person is looking at this tab now */
 	onSeen: () => void;
+	/** The page is on its device's screen, or no longer is */
+	onScreen: (isOn: boolean) => void;
 }
 
 /** One browser message, carried out. Clicks take the same path as voice: a session command. */
 export const dispatch = async (
-	{ live, close, onSeen }: DispatchContext,
+	{ live, close, onSeen, onScreen }: DispatchContext,
 	message: ClientMessage,
 ): Promise<void> => {
 	const { session, relay } = live;
@@ -157,6 +159,10 @@ export const dispatch = async (
 			return;
 		case 'seen':
 			onSeen();
+
+			return;
+		case 'on_screen':
+			onScreen(message.on);
 	}
 };
 

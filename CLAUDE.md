@@ -425,6 +425,12 @@ until it restarts.
   installed, running, signed in and HTTPS is on, then runs `tailscale serve --bg --https=443
   http://127.0.0.1:<port>` and writes `~/.crew/voiceos/tailscale.json` `{host, url}`; `off` removes
   it. `listAllowedOrigins` is re-evaluated per check and adds `https://<host>` from it.
+  **Notifications** (`voiceos/src/push/`, `web/push/`, `/api/v1/push`): Web Push for a phone signed in with its
+  own key, turned on there only, over HTTPS. `api/needs.ts` is the one reading of what needs the developer, for
+  Home and the phone alike. A need waits 5 s from when crew first listed it (60 s while any page says it is on
+  its device's screen, the `on_screen` frame) and is told once, over a restart too (`told` in
+  `~/.config/crew-voiceos/push.json`, 0600, outside what a backup copies). A notification never carries a
+  command, a question or a plan. `isRevoked` forgets a phone only once phones.json could be read and lacks it.
   A phone gets the same Chat, laid out by the window (`web/small-screen.ts`, below); its address never
   follows the screen, whose back is a mark on the history entry (`use-phone-history.ts`).
   `web/phone.ts` is what the page knows of the device (a phone's link, an installed app, a large screen).

@@ -205,6 +205,7 @@ export class SessionClient<Api> {
 		// News goes to the tab looked at last: one that reconnects in the background is not looked at
 		if (this.isLookedAt()) {
 			this.seen();
+			this.sayOnScreen(true);
 		}
 
 		// Voice stops with the socket: asked for again, the server picks its line up or opens a new one
@@ -475,6 +476,11 @@ export class SessionClient<Api> {
 	/** The person is looking at this tab: news goes to the one looked at last. */
 	seen(): boolean {
 		return this.line.send({ type: 'seen' });
+	}
+
+	/** The page is on its device's screen, or no longer is: a phone with crew on it is not notified. */
+	sayOnScreen(isOn: boolean): boolean {
+		return this.line.send({ type: 'on_screen', on: isOn });
 	}
 
 	/** The page is looked at again, or no longer: its microphone may need opening again. */
