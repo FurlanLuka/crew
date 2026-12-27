@@ -546,7 +546,7 @@ describe('the first run, talked to', () => {
 		crewRests();
 		// Words said within a second of a message go on with it.
 		await page.waitForTimeout(1_500);
-		await h.os.speak('Open that store front project now.');
+		await h.os.speak('Can you open that store front project now?');
 		await isInSession(page);
 		await context.close();
 	});

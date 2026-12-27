@@ -213,8 +213,10 @@ export const listNextWords = (step: SetupStep, label: string): string[] => {
 };
 
 // What a request opens with to mean the button in other words than its own: a sentence that only names the
-// project is for Crew.
-export const NEXT_SAID = ['open', 'go to', 'take me to'];
+// project is for Crew. "Can you" is part of the phrase: alone before one, it asks the session.
+export const NEXT_SAID = ['', 'can you ', 'could you '].flatMap((ask) =>
+	['open', 'go to', 'take me to'].map((verb) => `${ask}${verb}`),
+);
 
 // What else means the button, for the model to pick by: people call their project by other names. Null at the
 // dev server step and whenever Crew works or asks, when such words are for it.

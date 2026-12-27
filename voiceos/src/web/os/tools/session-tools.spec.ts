@@ -40,7 +40,7 @@ describe('the setup row’s button, by voice', () => {
 		expect(nextOf('asked to open it')).toMatchObject({
 			exact: { words: ['open it'], isOnly: false },
 			hint: 'asked to open it',
-			said: ['open', 'go to', 'take me to'],
+			said: expect.arrayContaining(['open', 'can you open']),
 		});
 	});
 });
