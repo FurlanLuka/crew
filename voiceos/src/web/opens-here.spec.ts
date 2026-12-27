@@ -22,6 +22,7 @@ describe('isLinkOutOfReach', () => {
 	it.each([
 		['localhost, on crew’s computer', LOCAL, HERE, false],
 		['localhost, on another device', LOCAL, away, true],
+		['every address of its own, on another device', 'http://0.0.0.0:4200', away, true],
 		['a site, on another device', 'https://example.com', away, false],
 		['no full address', '#top', away, false],
 		['none', undefined, away, false],

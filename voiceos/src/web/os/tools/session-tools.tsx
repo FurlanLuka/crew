@@ -21,6 +21,7 @@ import {
 	type Tone,
 	toneOfTask,
 } from '../look.js';
+import { NEXT_SAID } from '../../first-run/steps.js';
 import type { Overview, SetupNext } from '../os-context.js';
 import { DICTATION_WORD, SEND_ACTION, takesSpeech } from '../composer.js';
 import { CHECKS_ACTION } from '../crew/use-crew-setup.js';
@@ -277,7 +278,7 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			action('setup_next', data.setupNext.label, setupNext.with({ label: data.setupNext.label }), {
 				suggest: false,
 				exact: { words: data.setupNext.words, isOnly: data.setupNext.hint === null },
-				...(data.setupNext.hint === null ? {} : { hint: data.setupNext.hint }),
+				...(data.setupNext.hint === null ? {} : { hint: data.setupNext.hint, said: NEXT_SAID }),
 			}),
 		// Set up on it, nothing said opens another session's card.
 		!data.isAlone && needsAction(),

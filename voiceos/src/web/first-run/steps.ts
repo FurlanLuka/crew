@@ -191,29 +191,39 @@ export const describeGoOn = ({ label, serverCount, servers }: SetupFacts): strin
 export const listNextWords = (step: SetupStep, label: string): string[] => {
 	const [project = label] = label.split('/');
 	const names = [...new Set([label, project])].flatMap((name) => [name, `the ${name}`]);
+
+	if (step === 'talk') {
+		return [
+			'open it',
+			'open it up',
+			...['open', 'open up', 'go to', 'take me to'].flatMap((verb) =>
+				[...names, 'the project', 'the session'].map((what) => `${verb} ${what}`),
+			),
+		];
+	}
+
 	const open = names.map((name) => `open ${name}`);
 
-	return step === 'talk'
-		? [
-				'open it',
-				'open it up',
-				...['open', 'open up', 'go to', 'take me to'].flatMap((verb) =>
-					[...names, 'the project', 'the session'].map((what) => `${verb} ${what}`),
-				),
-			]
-		: [
-				...open,
-				...open.map((words) => `${words} anyway`),
-				'open it anyway',
-				'continue without one',
-			];
+	return [
+		...open,
+		...open.map((words) => `${words} anyway`),
+		'open it anyway',
+		'continue without one',
+	];
 };
 
-// What else means the button, for the model to pick by: people call their project by other names. Null while
-// Crew is still at work, when such words are for it.
-export const describeNextAsk = (step: SetupStep, label: string): string | null =>
-	step === 'talk'
-		? `asked to open or go to ${label}, just set up and ready, by any name for the project, its repo or its app: “open the app”, “can you open the shop”, “let’s go there”. Never a question, or words about changing its setup`
+// What a request opens with to mean the button in other words than its own: a sentence that only names the
+// project is for Crew.
+export const NEXT_SAID = ['open', 'go to', 'take me to'];
+
+// What else means the button, for the model to pick by: people call their project by other names. Null at the
+// dev server step and whenever Crew works or asks, when such words are for it.
+export const describeNextAsk = (
+	step: SetupStep,
+	{ label, isCrewWorking, isCrewAsking }: SetupFacts,
+): string | null =>
+	step === 'talk' && !isCrewWorking && !isCrewAsking
+		? `asked to open or go to ${label}, just set up and ready, by any name for the project or its repo: “open the shop”, “take me to the shop”. Never its site, page or address in a browser or on another device, never a file or a part of it, a question, or an answer to Crew`
 		: null;
 
 export const describeDone = (label: string): string =>

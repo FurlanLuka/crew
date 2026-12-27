@@ -602,7 +602,7 @@ until it restarts.
   row's own button when it has none → the project's session, opened by the row's **Open** and never by itself,
   then `POST /api/v1/onboarded`. Nothing is put in Crew's box unasked. Meanwhile words said to Crew never mean a
   root action (`isAlone` on its pane result, `spokenRoots`), the row's button is an action of Crew's card with
-  exact words, and any others that mean it once the project is ready (`setup-next.ts`, `describeNextAsk`), Crew stays the big card and the top bar is the wordmark alone (`use-setup.ts`).
+  exact words, and once the project is ready and Crew rests any that open with "open" and mean it (`steps.ts`, pressed through `setup-next.ts`), Crew stays the big card and the top bar is the wordmark alone (`use-setup.ts`).
   Skip setup lands on Home, whose "Set up your first project" starts it again while there is no workstream.
   Passed without Claude Code, Crew's empty card says what to install (`CrewHello`).
   `/ws` only answers an earlier release's page, so that it reloads itself (`gateway/server.ts`).

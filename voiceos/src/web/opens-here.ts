@@ -2,7 +2,7 @@
 // machine it runs on, never on a phone, over Tailscale, or for another machine's.
 import { isPhonePath } from './phone.js';
 
-const LOOPBACK = /^(localhost|127(\.\d+){3}|\[::1\]|.+\.localhost)$/;
+const LOOPBACK = /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\]|.+\.localhost)$/;
 
 const isLoopback = (hostname: string): boolean => LOOPBACK.test(hostname);
 
@@ -24,9 +24,15 @@ interface OpensHereParams {
 export const isLocalPage = (page: PageAddress): boolean =>
 	isLoopback(page.hostname) && !isPhonePath(page.pathname);
 
-// A link in what a session wrote. Anything but a full address is left as it is.
-export const isLinkOutOfReach = (href: string | undefined, page: PageAddress): boolean =>
-	href !== undefined && URL.canParse(href) && !opensHere({ url: href, isRemote: false, page });
-
 export const opensHere = ({ url, isRemote, page }: OpensHereParams): boolean =>
 	!isLoopback(new URL(url).hostname) || (!isRemote && isLocalPage(page));
+
+// A link in what a session wrote. Anything but a full address is left as it is. No URL.canParse: an
+// older iPad's Safari has none.
+export const isLinkOutOfReach = (href: string | undefined, page: PageAddress): boolean => {
+	try {
+		return href !== undefined && !opensHere({ url: href, isRemote: false, page });
+	} catch {
+		return false;
+	}
+};

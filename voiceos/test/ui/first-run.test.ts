@@ -520,6 +520,37 @@ describe('the first run, talked to', () => {
 		},
 	);
 
+	it('ready, words that are not the button’s own: asked to open it → it opens; only naming it → for Crew', async () => {
+		const { context, page } = await openQuiet('/');
+
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await waitForTitle(page, 'Crew');
+		await turnVoiceOn(page);
+		await addRepo();
+		await addServer();
+		serverIs('running');
+		await isTimeToTalk(page);
+		await waitUntil(() =>
+			h.os.received.some(
+				(message) =>
+					message.type === 'report' &&
+					message.panes.some(({ result }) =>
+						result.actions.some(({ id, said }) => id === 'setup_next' && said !== undefined),
+					),
+			),
+		);
+		await h.os.speak('The store front should open on port 4300.');
+		await waitUntil(() => listSaid().includes('The store front should open on port 4300.'), 10_000);
+		await waitForTitle(page, 'Crew');
+		// At work on those words, Crew would be who "open" is for.
+		crewRests();
+		// Words said within a second of a message go on with it.
+		await page.waitForTimeout(1_500);
+		await h.os.speak('Open that store front project now.');
+		await isInSession(page);
+		await context.close();
+	});
+
 	it('no dev server, "Continue without one" said → its session opens', async () => {
 		const { context, page } = await openQuiet('/');
 

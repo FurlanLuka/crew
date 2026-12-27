@@ -224,6 +224,7 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 
 	const readyRef = isOn ? null : (ready?.ref ?? null);
 	const saidLabel = next && !next.isDisabled ? next.label : null;
+	const saidHint = describeNextAsk(step, { ...facts, label });
 	const info = useMemo(
 		(): SetupInfo => ({
 			isOn,
@@ -234,10 +235,10 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 					: {
 							label: saidLabel,
 							words: listNextWords(step, label),
-							hint: describeNextAsk(step, label),
+							hint: saidHint,
 						},
 		}),
-		[isOn, readyRef, saidLabel, step, label],
+		[isOn, readyRef, saidLabel, saidHint, step, label],
 	);
 
 	if (!isOn) {
