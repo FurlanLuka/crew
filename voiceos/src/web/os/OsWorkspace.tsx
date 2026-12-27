@@ -71,8 +71,8 @@ const TurnLog = () => {
 	return null;
 };
 
-// Well inside what the server counts as gone (LOOK_KEPT_MS, os/registry.ts), so one lost beat is no matter.
-const ON_SCREEN_MS = 20_000;
+// Well inside what the server counts as gone (LOOK_KEPT_MS, os/registry.ts), so a lost beat or two is no matter.
+const ON_SCREEN_MS = 5_000;
 
 const isVisible = (): boolean => document.visibilityState === 'visible';
 

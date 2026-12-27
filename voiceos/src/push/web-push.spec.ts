@@ -154,6 +154,11 @@ describe('createPushSender', () => {
 
 		service.answers.push(403);
 		expect(await headerOf()).toBe(first);
+		// Apple refuses one renewed more often than hourly.
+		expect(await headerOf()).toBe(first);
+		time.now += 61 * 60 * 1000;
+		service.answers.push(403);
+		expect(await headerOf()).toBe(first);
 		const second = await headerOf();
 
 		expect(second).not.toBe(first);

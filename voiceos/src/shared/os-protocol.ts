@@ -421,7 +421,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
 	/** The tab came on screen: news goes to the one looked at last */
 	z.object({ type: z.literal('seen') }),
 	/**
-	 * The page is on its device's screen, said again every 20 s while it is, or no longer is. Not `seen`:
+	 * The page is on its device's screen, said again every 5 s while it is, or no longer is. Not `seen`:
 	 * that one says where the person was last, and a page left open would keep taking the news
 	 */
 	z.object({ type: z.literal('on_screen'), on: z.boolean() }),

@@ -12,8 +12,8 @@ const log = createLogger('os');
 export const VOICE_GRACE_MS = 30_000;
 /** A session nobody has been connected to for this long is forgotten. */
 export const SESSION_IDLE_MS = 30 * 60_000;
-/** The page says it is looked at every 20 s: past this without a word, its device was locked or is asleep. */
-export const LOOK_KEPT_MS = 45_000;
+/** The page says it is looked at every 5 s: past this without a word, its device was locked or is asleep. */
+export const LOOK_KEPT_MS = 20_000;
 /** How long a stop waits for the voice lines to hang up. */
 const STOP_WAIT_MS = 1_500;
 

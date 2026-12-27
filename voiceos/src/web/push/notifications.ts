@@ -9,7 +9,9 @@ import { readPlatform } from '../phone.js';
 import { type BrowserFacts, keyOf } from './notification-state.js';
 
 const WORKER = '/push-worker.js';
-const TURNED_OFF = 'crew.notificationsOff';
+const WISH = 'crew.notifications';
+// A browser's push service may never answer: the next press must not wait for it.
+const TURN_MS = 20_000;
 
 export const readFacts = (): BrowserFacts => ({
 	platform: readPlatform(navigator.userAgent, navigator.maxTouchPoints),
@@ -88,24 +90,24 @@ const tellCrew = (subscription: PushSubscription): Promise<ApiPush> => {
 	});
 };
 
-// Turned off here, so a half that is left over is taken away and not mended.
-const isTurnedOff = (): boolean => {
+// What the person last pressed here: it says which way to mend when a half is missing or left over.
+type Wish = 'on' | 'off';
+
+const readWish = (): Wish | null => {
 	try {
-		return localStorage.getItem(TURNED_OFF) === '1';
+		const wish = localStorage.getItem(WISH);
+
+		return wish === 'on' || wish === 'off' ? wish : null;
 	} catch {
-		return false;
+		return null;
 	}
 };
 
-const setTurnedOff = (isOff: boolean): void => {
+const setWish = (wish: Wish): void => {
 	try {
-		if (isOff) {
-			localStorage.setItem(TURNED_OFF, '1');
-		} else {
-			localStorage.removeItem(TURNED_OFF);
-		}
+		localStorage.setItem(WISH, wish);
 	} catch {
-		// Blocked storage: only a half left over by a failure could bring them back.
+		// Blocked storage: the halves that are there decide alone.
 	}
 };
 
@@ -113,7 +115,14 @@ let last: Promise<unknown> = Promise.resolve();
 
 // One change of the two halves at a time: a mend under way would undo a press.
 const inTurn = <T>(act: () => Promise<T>): Promise<T> => {
-	const turn = last.then(act, act);
+	const run = () =>
+		Promise.race([
+			act(),
+			new Promise<never>((_resolve, reject) => {
+				setTimeout(() => reject(new Error('took too long')), TURN_MS);
+			}),
+		]);
+	const turn = last.then(run, run);
 
 	last = turn;
 
@@ -132,9 +141,9 @@ export const turnOn = async (): Promise<ApiPush | 'not_allowed'> => {
 	}
 
 	return inTurn(async () => {
+		setWish('on');
 		const push = await tellCrew(await subscribe(await readPush()));
 
-		setTurnedOff(false);
 		clientLog('info', 'push', 'turned on');
 
 		return push;
@@ -151,7 +160,7 @@ const takeAway = async (): Promise<ApiPush> => {
 
 export const turnOff = (): Promise<ApiPush> =>
 	inTurn(async () => {
-		setTurnedOff(true);
+		setWish('off');
 		const push = await takeAway();
 
 		clientLog('info', 'push', 'turned off');
@@ -174,13 +183,14 @@ const mend = async (): Promise<ApiPush> => {
 		return push;
 	}
 
+	const wish = readWish();
 	const isLeft = push.mine !== null || (await findSubscription()) !== null;
 
-	if (!isLeft) {
-		return push;
+	if (wish === 'off') {
+		return isLeft ? takeAway() : push;
 	}
 
-	return isTurnedOff() ? takeAway() : tellCrew(await subscribe(push));
+	return isLeft || wish === 'on' ? tellCrew(await subscribe(push)) : push;
 };
 
 let mending: Promise<ApiPush> | null = null;

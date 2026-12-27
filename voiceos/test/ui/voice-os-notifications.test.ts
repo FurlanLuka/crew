@@ -118,6 +118,10 @@ const openPhone = async (
 				localStorage.getItem('test.subscribed') ? (subscription as never) : null;
 
 			PushManager.prototype.subscribe = async (given) => {
+				if (localStorage.getItem('test.isOffline')) {
+					throw new DOMException('no', 'AbortError');
+				}
+
 				localStorage.setItem('test.subscribed', String(given?.applicationServerKey));
 				localStorage.setItem('test.made', String(Number(localStorage.getItem('test.made')) + 1));
 
@@ -378,7 +382,7 @@ describe('a session asks', () => {
 		await context.close();
 	});
 
-	it('the page says it is on screen every 20 s, only while it is', async () => {
+	it('the page says it is on screen every 5 s, only while it is', async () => {
 		const { context, page } = await openPhone('/chat');
 		const said = () =>
 			h.os.received.filter((frame) => frame.type === 'on_screen' && frame.on).length;
@@ -390,13 +394,28 @@ describe('a session asks', () => {
 		await waitUntil(isOnScreen);
 		const before = said();
 
-		await page.clock.runFor(41_000);
+		await page.clock.runFor(11_000);
 		await waitUntil(() => said() === before + 2);
 
 		await look(page, 'hidden');
 		await page.clock.runFor(60_000);
 		await waitUntil(() => !isOnScreen());
 		expect(said()).toBe(before + 2);
+		await context.close();
+	});
+
+	it('tapped with words half typed → they are still in the box', async () => {
+		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
+		const box = bigCard(page).locator('.os-box textarea');
+
+		await waitForTitle(page, 'signals');
+		await box.fill('half a thought');
+		// The same tab, loaded at an address: what a tap is.
+		await page.goto(h.server.url('/chat/home'));
+		await waitForTitle(page, HOME);
+		await page.goto(h.server.url(`/chat/session/${SIGNALS}`));
+		await waitForTitle(page, 'signals');
+		expect(await box.inputValue()).toBe('half a thought');
 		await context.close();
 	});
 
@@ -484,6 +503,44 @@ describe('one half lost, then crew opened again', () => {
 		await stateIs(page, 'on');
 		expect(await has()).toBe(true);
 		expect(await made()).toBe(2);
+		await context.close();
+	});
+
+	it('a half lost, and no new one to be had then → had when crew is opened again', async () => {
+		const { context, page } = await turnOnInSettings();
+
+		await page.evaluate(() => {
+			localStorage.removeItem('test.subscribed');
+			localStorage.setItem('test.isOffline', '1');
+		});
+		await fetch(h.server.url('/api/v1/push'), {
+			method: 'DELETE',
+			headers: {
+				authorization: `Bearer ${PAGE_PHONE_KEY}`,
+				origin: new URL(h.server.url()).origin,
+			},
+		});
+		await page.reload();
+		await page.locator('[data-notifications]').getByRole('status').waitFor();
+		expect(await has()).toBe(false);
+
+		await page.evaluate(() => localStorage.removeItem('test.isOffline'));
+		await page.reload();
+		await stateIs(page, 'on');
+		expect(await has()).toBe(true);
+		await context.close();
+	});
+
+	it('off, then on again → still on when crew is next opened', async () => {
+		const { context, page, item } = await turnOnInSettings();
+
+		await item.getByRole('button', { name: 'Turn off' }).click();
+		await stateIs(page, 'off');
+		await item.getByRole('button', { name: 'Turn on' }).click();
+		await stateIs(page, 'on');
+		await page.reload();
+		await stateIs(page, 'on');
+		expect(await has()).toBe(true);
 		await context.close();
 	});
 

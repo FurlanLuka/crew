@@ -47,6 +47,8 @@ const SUBJECT = 'https://getcrew.sh';
 // Apple refuses a signature older than a day, and one renewed more often than hourly.
 const JWT_LIFE_MS = 12 * 60 * 60 * 1000;
 const JWT_RENEW_MS = JWT_LIFE_MS / 2;
+// Refused for its signature, it is made anew this seldom.
+const JWT_RESIGN_MS = 60 * 60 * 1000;
 const SEND_TIMEOUT_MS = 10_000;
 const RECORD_SIZE = 4096;
 const POINT_BYTES = 65;
@@ -199,7 +201,7 @@ export const readOutcome = (status: number): PushOutcome => {
 		return 'gone';
 	}
 
-	// 401 and 403 are about the signature, which is made anew for the next try.
+	// 401 and 403 are about the signature, which is made anew within the hour.
 	return [401, 403, 429].includes(status) || status >= 500 ? 'retry' : 'refused';
 };
 
@@ -262,7 +264,9 @@ export const createPushSender = ({
 
 			await response.body?.cancel();
 
-			if (response.status === 401 || response.status === 403) {
+			const age = now() - (signed.get(audience)?.at ?? now());
+
+			if ((response.status === 401 || response.status === 403) && age >= JWT_RESIGN_MS) {
 				signed.delete(audience);
 			}
 

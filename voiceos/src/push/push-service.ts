@@ -172,14 +172,14 @@ export const createPush = ({
 
 	const post = (
 		{ endpoint, p256dh, auth, origin }: Subscription,
-		{ text, isFinished }: { text: PushText; isFinished: boolean },
+		text: PushText,
 	): Promise<PushOutcome> =>
 		send({
 			target: { endpoint, p256dh, auth },
 			body: toPayload(text, origin),
 			topic: toTopic(text.tag, store.vapid.privateKey),
-			urgency: isFinished ? 'normal' : 'high',
-			ttlSeconds: isFinished ? FINISHED_TTL_S : NEED_TTL_S,
+			urgency: text.isNeed ? 'high' : 'normal',
+			ttlSeconds: text.isNeed ? NEED_TTL_S : FINISHED_TTL_S,
 		});
 
 	const deliver = async (subscription: Subscription, alerts: Alert[]): Promise<void> => {
@@ -193,10 +193,7 @@ export const createPush = ({
 		}
 
 		line.isSending = true;
-		const outcome = await post(subscription, {
-			text,
-			isFinished: alerts.every(({ kind }) => kind === 'finished'),
-		});
+		const outcome = await post(subscription, text);
 
 		line.isSending = false;
 		log.info('notification', { phone: phoneId, kinds: alerts.map(({ kind }) => kind), outcome });
@@ -332,8 +329,8 @@ export const createPush = ({
 				// What waits now is on its screen: it rings for what comes next.
 				check();
 
-				for (const { reached } of tracked.waiting.values()) {
-					reached.add(phoneId);
+				for (const { joined } of tracked.waiting.values()) {
+					joined.add(phoneId);
 				}
 			}
 
@@ -374,7 +371,7 @@ export const createPush = ({
 				return null;
 			}
 
-			const outcome = await post(subscription, { text: TEST_TEXT, isFinished: false });
+			const outcome = await post(subscription, TEST_TEXT);
 
 			log.info('test notification', { phone: phoneId, outcome });
 

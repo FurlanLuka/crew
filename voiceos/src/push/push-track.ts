@@ -10,6 +10,8 @@ const TOLD_KEPT = 500;
 
 export type AlertKind = NeedKind | 'finished';
 
+const ASKS: ReadonlySet<AlertKind> = new Set(['permission', 'question', 'plan', 'reply']);
+
 export interface Alert extends Omit<PushNeed, 'kind'> {
 	kind: AlertKind;
 }
@@ -19,8 +21,10 @@ export interface Waiting {
 	// When crew first listed it, never the need's own time: another machine's clock, or an ask that was
 	// open before the link came up, would make it due at once.
 	since: number;
-	// The phones done with it: it rang there, or was on their screen.
+	// The phones done with it: it rang there, was on their screen, or their push service will not take it.
 	reached: Set<string>;
+	// The phones that turned notifications on once it was open: it is not for them.
+	joined: Set<string>;
 }
 
 export interface Tracked {
@@ -46,13 +50,29 @@ interface TrackParams {
 export const track = ({ tracked, alerts, canNeedAgain, now }: TrackParams): Tracked => {
 	const told = new Set([...tracked.told].filter((id) => !canNeedAgain(id)));
 	const waiting = new Map<string, Waiting>();
+	// Sessions whose question was told and is still open.
+	const asked = new Set<string>();
 
 	for (const alert of alerts) {
+		// A task that asked is marked as waiting a while after: the same matter, not a second one.
+		if (alert.kind === 'task' && asked.has(alert.ref)) {
+			told.add(alert.id);
+		}
+
 		if (told.has(alert.id)) {
+			if (ASKS.has(alert.kind)) {
+				asked.add(alert.ref);
+			}
+
 			continue;
 		}
 
-		const kept = tracked.waiting.get(alert.id) ?? { alert, since: now, reached: new Set() };
+		const kept = tracked.waiting.get(alert.id) ?? {
+			alert,
+			since: now,
+			reached: new Set(),
+			joined: new Set(),
+		};
 
 		// The computer's clock may be set back: it would wait until the old time came round again.
 		kept.since = Math.min(kept.since, now);
@@ -71,8 +91,11 @@ export const track = ({ tracked, alerts, canNeedAgain, now }: TrackParams): Trac
 	return { waiting, told: new Set([...past, ...[...told].filter((id) => open.has(id))]) };
 };
 
-const isFor = ({ alert, reached }: Waiting, { phoneId, wantsFinished }: PushPhone): boolean =>
-	!reached.has(phoneId) && (alert.kind !== 'finished' || wantsFinished);
+const isFor = (
+	{ alert, reached, joined }: Waiting,
+	{ phoneId, wantsFinished }: PushPhone,
+): boolean =>
+	!reached.has(phoneId) && !joined.has(phoneId) && (alert.kind !== 'finished' || wantsFinished);
 
 // Told once no phone is left to hear of it, so at once while none is subscribed.
 export const settle = ({ waiting, told }: Tracked, phones: PushPhone[]): Tracked => {
@@ -123,19 +146,24 @@ export const listForPhone = ({
 	isLookedAt,
 	lastLook,
 }: ListForPhoneParams): Record<'send' | 'seen', Alert[]> => {
-	const first = new Map<string, Waiting>();
+	const plans = [...waiting.values()]
+		.filter((each) => isFor(each, phone))
+		.map((each) => ({ ...each, plan: planForPhone({ since: each.since, lastLook }) }));
+	const first = new Map<string, (typeof plans)[number]>();
 
-	for (const each of waiting.values()) {
-		if (isFor(each, phone) && !first.has(each.alert.ref)) {
+	for (const each of plans) {
+		if (each.plan !== 'seen' && !first.has(each.alert.ref)) {
 			first.set(each.alert.ref, each);
 		}
 	}
 
-	const due = [...first.values()].filter(({ since }) => isDue({ since, now, isLookedAt }));
-	const planned = (plan: 'send' | 'seen') =>
-		due.filter(({ since }) => planForPhone({ since, lastLook }) === plan).map(({ alert }) => alert);
-
-	return { send: planned('send'), seen: planned('seen') };
+	return {
+		send: [...first.values()]
+			.filter(({ plan, since }) => plan === 'send' && isDue({ since, now, isLookedAt }))
+			.map(({ alert }) => alert),
+		// At once, not when it is due: it was read there, and the phone may be locked before that.
+		seen: plans.filter(({ plan }) => plan === 'seen').map(({ alert }) => alert),
+	};
 };
 
 // Everything these sessions wait with now: one word of a session is enough for all of it.

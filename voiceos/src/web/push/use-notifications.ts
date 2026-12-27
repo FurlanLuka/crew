@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ApiPush } from '../../api/schema.js';
 import { clientLog } from '../client-log.js';
 import { describeObstacle, type NotificationState, stateOf } from './notification-state.js';
+import { drafts } from '../os/composer.js';
+import { keepDrafts } from '../os/kept-drafts.js';
 import {
 	bringTogether,
 	clearShown,
@@ -176,8 +178,15 @@ export const useNotificationUpkeep = (isPhoneKey: boolean): void => {
 
 		clear();
 		bringTogether().catch((error: unknown) => logFailure('upkeep', error));
-		document.addEventListener('visibilitychange', clear);
+		// A tap on one loads crew anew.
+		const leave = () => keepDrafts(drafts);
 
-		return () => document.removeEventListener('visibilitychange', clear);
+		document.addEventListener('visibilitychange', clear);
+		window.addEventListener('pagehide', leave);
+
+		return () => {
+			document.removeEventListener('visibilitychange', clear);
+			window.removeEventListener('pagehide', leave);
+		};
 	}, [isPhoneKey]);
 };

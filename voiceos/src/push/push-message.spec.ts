@@ -32,6 +32,7 @@ describe('toPushText', () => {
 			body,
 			path: '/chat/session/store-front/main',
 			tag: REF,
+			isNeed: kind !== 'finished',
 		}),
 	);
 
@@ -49,6 +50,7 @@ describe('toPushText', () => {
 			body: 'store-front/main, Checkout',
 			path: '/chat/home',
 			tag: 'several',
+			isNeed: true,
 		}));
 
 	it('several, with others told of before and still open → counted too, each once', () =>

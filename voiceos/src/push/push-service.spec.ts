@@ -277,6 +277,22 @@ describe('the same session again', () => {
 		expect(service.sent).toHaveLength(1);
 	});
 
+	it('marked as waiting only once its question was told → still one word', async () => {
+		const { store, pass, service } = setup();
+		const TASK = `${FRONT}#1`;
+
+		store.dispatch(listed([task()]));
+		store.dispatch({ type: 'session_started', ref: TASK });
+		store.dispatch({ type: 'send', ref: TASK, text: 'go on' });
+		store.dispatch({ type: 'turn_started', ref: TASK });
+		store.dispatch({ type: 'turn_ended', ref: TASK, costUsd: 0, text: 'Which one?' });
+		await pass(20);
+		expect(service.sent).toHaveLength(1);
+		store.dispatch(listed([task({ status: 'needs_you' })]));
+		await pass(60);
+		expect(service.sent).toHaveLength(1);
+	});
+
 	it('several, then several more → the second counts all that is open', async () => {
 		const { store, ask, pass, read } = setup();
 
@@ -318,6 +334,30 @@ describe('a machine out of reach', () => {
 		expect(service.sent).toHaveLength(2);
 		await flap();
 		expect(service.sent).toHaveLength(2);
+	});
+
+	it('gone while the message is on its way → it did ring: not again', async () => {
+		const { store, pass, service, ask } = setup();
+
+		linkRemote(store);
+		const release = service.hold();
+
+		ask('vm1:a1', REMOTE);
+		await pass(8);
+		store.dispatch({ type: 'machine_status', id: 'vm1', status: 'unreachable' });
+		await pass(2);
+		release(201);
+		await pass(2);
+		store.dispatch({
+			type: 'machine_resynced',
+			id: 'vm1',
+			inputs: [
+				{ type: 'session_started', ref: REMOTE },
+				{ type: 'ask_opened', ask: permissionAsk('vm1:a1', REMOTE) },
+			],
+		});
+		await pass(20);
+		expect(service.sent).toHaveLength(1);
 	});
 });
 
@@ -386,6 +426,23 @@ describe('crew on a screen', () => {
 		await pass(60);
 
 		expect(service.sent).toHaveLength(0);
+	});
+
+	it('read on the phone, then locked before the minute is over → silent', async () => {
+		const { ask, pass, looks, service, clock } = setup();
+
+		looks.set('p1', clock.now());
+		ask('a1');
+		await pass(10);
+		looks.set('p1', clock.now());
+		await pass(2);
+		looks.delete('p1');
+		await pass(60);
+		expect(service.sent).toHaveLength(0);
+
+		ask('a2', CHECKOUT);
+		await pass(10);
+		expect(service.sent).toHaveLength(1);
 	});
 
 	it('on the phone, locked with no last word → rings once it is counted as gone', async () => {
@@ -466,6 +523,20 @@ describe('a finished turn', () => {
 		});
 		await pass(10);
 		expect(await read()).toMatchObject({ title: 'vm1:signals/main finished' });
+	});
+
+	it('told beside sessions that still ask → as pressing as they are', async () => {
+		const { push, endTurn, pass, service, read, store } = setup();
+
+		store.dispatch(listed([task({ status: 'needs_you' })]));
+		push.setWantsFinished('p1', true);
+		await pass(10);
+		endTurn(FRONT, 'Done.');
+		endTurn(CHECKOUT, 'Done.');
+		await pass(10);
+		expect(await read()).toMatchObject({ title: '1 session needs you, 2 finished' });
+		expect(service.sent.at(-1)?.headers.get('urgency')).toBe('high');
+		expect(service.sent.at(-1)?.headers.get('ttl')).toBe('86400');
 	});
 
 	it('that asks → told as a need, once', async () => {
@@ -638,6 +709,21 @@ describe('a phone', () => {
 		store.dispatch({ type: 'ask_opened', ask: permissionAsk('a2', CHECKOUT) });
 		await pass(10);
 		expect(service.sent).toHaveLength(1);
+	});
+
+	it('that turned them on while another is still to hear → only that one, then both', async () => {
+		const { ask, pass, service, push } = setup();
+		const { target } = fakePhone('https://web.push.apple.com/p2');
+
+		ask('a1');
+		await pass(2);
+		push.subscribe('p2', { ...target, origin: ORIGIN });
+		await pass(20);
+		expect(service.sent.map(({ endpoint }) => endpoint)).toEqual(['https://web.push.apple.com/p1']);
+
+		ask('a2', CHECKOUT);
+		await pass(20);
+		expect(service.sent).toHaveLength(3);
 	});
 
 	it('removed from crew → nothing more, and forgotten; the list unreadable → kept, and told later', async () => {

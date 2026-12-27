@@ -810,7 +810,8 @@ Home. Each phone turns on its own.
 
 You're told when a session asks for a permission, a plan, an answer or a secret another one holds, when it ends its reply by asking
 you something, when one of its calls was blocked, when its Claude stopped, and when a task is waiting for
-you. **Also when a session finishes** adds the replies to your messages that end with nothing to answer. Tapping the
+you. **Also when a session finishes** adds the replies to your messages that end with nothing to answer; it
+rings even if you read that reply on the computer, unless you wrote back. Tapping the
 notification opens that session; when several wait at once, one notification counts them and opens Home.
 
 A notification goes out about five seconds after a session starts waiting, so one you answer at once

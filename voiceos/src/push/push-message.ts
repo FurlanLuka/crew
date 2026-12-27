@@ -32,6 +32,8 @@ export interface PushText {
 	path: string;
 	// One notification a session: a newer one takes its place.
 	tag: string;
+	// Something in it waits for an answer, so it goes ahead of the rest and is kept longer.
+	isNeed: boolean;
 }
 
 export const TEST_TEXT: PushText = {
@@ -39,6 +41,7 @@ export const TEST_TEXT: PushText = {
 	body: 'This is where crew tells you a session needs you.',
 	path: CHAT_HOME_PATH,
 	tag: 'test',
+	isNeed: true,
 };
 
 // A task by its workstream and number, as Home names it.
@@ -68,6 +71,7 @@ export const toPushText = (state: State, alerts: Alert[], needs: Alert[] = []): 
 			body: BODY[first.kind],
 			path: chatSessionPath(first.ref),
 			tag: first.ref,
+			isNeed: !isFinished,
 		};
 	}
 
@@ -89,7 +93,13 @@ export const toPushText = (state: State, alerts: Alert[], needs: Alert[] = []): 
 				? `${listed.length} sessions finished`
 				: `${needing} ${needing === 1 ? 'session needs' : 'sessions need'} you, ${listed.length - needing} finished`;
 
-	return { title, body: truncateTo(names, BODY_CHARS), path: CHAT_HOME_PATH, tag: 'several' };
+	return {
+		title,
+		body: truncateTo(names, BODY_CHARS),
+		path: CHAT_HOME_PATH,
+		tag: 'several',
+		isNeed: needing > 0,
+	};
 };
 
 // Safari shows this itself and opens `navigate` (Declarative Web Push, which 8030 marks); any other
