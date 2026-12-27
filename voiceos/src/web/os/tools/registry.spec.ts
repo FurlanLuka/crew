@@ -18,7 +18,7 @@ describe('the registry', () => {
 		expect(names).toContain(TOOL.task);
 	});
 
-	it('the roots → home, needs, sessions, a group by name, tasks, a search by name, a task added or closed by workstream name, a session started or managed by name, Crew and its pages, the settings; an address of a session adds one', () => {
+	it('the roots → home, needs, sessions, a group by name, tasks, a search by name, a task added or closed by workstream name, a session started or managed by name, Setup and its pages, the settings; an address of a session adds one', () => {
 		expect(rootsFor(null).map((root) => root.id)).toEqual([
 			ROOT.home,
 			ROOT.needs,

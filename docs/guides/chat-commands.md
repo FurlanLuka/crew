@@ -37,7 +37,7 @@ These run on the page and never reach Claude.
 | `/update` | Installs the latest crew on the main machine, whichever box you type it in, and offers to restart crew's server; it never restarts on its own. Other machines update from the main on their next connect. |
 | `/restart` | Restarts crew's server. |
 
-The first five need a session on screen (Crew counts); without one the page says "Open a
+The first five need a session on screen (Setup counts); without one the page says "Open a
 session to use /…". A command typed wrong shows how to type it instead of going anywhere.
 
 ## What you can say
@@ -53,10 +53,10 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "show all tasks", "all the tasks" | The big card shows every task, across workstreams. |
 | "show all sessions", "my sessions" | The big card lists the sessions. |
 | "go home", "open the home screen" | The big card shows Home: what you can do, and what needs you. |
-| "open Crew" | The big card shows Crew, the session that sets things up. |
-| "open store-front", "can you open the store front", "open it", "continue without one" | While the first project is set up, once the row offers that button: presses it. Nothing you say then opens another page: what is not about Crew's own card goes to Crew. |
-| "show the checks" | With Crew on screen: what it is setting up, and its checks, open beside it. |
-| "ask Crew to add the signals repo", "tell Crew to start store-front" | Sends Crew what comes after, from any screen, without leaving it. |
+| "open Setup", "go to the setup session" | The big card shows Setup, the session that sets things up. "open crew" does too, unless a workstream is called crew. |
+| "open store-front", "can you open the store front", "open it", "continue without one" | While the first project is set up, once the row offers that button: presses it. Nothing you say then opens another page: what is not about Setup's own card goes to Setup. |
+| "show the checks" | With Setup on screen: what it is setting up, and its checks, open beside it. |
+| "ask Setup to add the signals repo", "tell Setup to start store-front" | Sends Setup what comes after, from any screen, without leaving it. |
 | "show my workstreams", "show my repos" | The big card lists them, from every machine. |
 | "show the work group", "open my personal sessions" | The big card lists that group's sessions alone. |
 | "dev servers", "show me the dev servers", "open the dev servers" | The session's dev servers open beside the big card. |

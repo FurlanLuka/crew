@@ -24,7 +24,7 @@ import type { ToolViewProps } from './workspace/define-tool.js';
 
 const SETUP_WAY = {
 	title: 'Set up your first project',
-	does: 'Pick a repo. Crew works out how it installs and runs',
+	does: 'Pick a repo. Setup works out how it installs and runs',
 };
 
 const Ways = ({ groups }: { groups: HomeGroup[] }) => {
@@ -170,7 +170,7 @@ export const HomeCard = ({ data: loaded, report }: ToolViewProps<HomeData, objec
 							</button>
 						)}
 						<button type="button" className="os-list-more" onClick={() => run(OPEN_CREW)}>
-							Ask Crew
+							Ask Setup
 						</button>
 					</div>
 				</div>
@@ -178,7 +178,7 @@ export const HomeCard = ({ data: loaded, report }: ToolViewProps<HomeData, objec
 					hint={
 						isSmall
 							? 'Say “what needs me”'
-							: 'Say “what needs me”, or “ask Crew to add the signals repo”'
+							: 'Say “what needs me”, or “ask Setup to add the signals repo”'
 					}
 				/>
 			</section>

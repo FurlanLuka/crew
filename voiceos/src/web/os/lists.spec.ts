@@ -54,11 +54,11 @@ describe('groupSessions', () => {
 	const shape = (listing: ReturnType<typeof groupSessions>) =>
 		listing.groups.map((group) => [group.head, group.rows.map((row) => row.id)]);
 
-	it("each group in Chat's order, then the active ones in no group under Other, Crew ahead of them all and counted in none; inactive hidden", () => {
+	it("each group in Chat's order, then the active ones in no group under Other, Setup ahead of them all and counted in none; inactive hidden", () => {
 		const listing = groupSessions(params);
 
 		expect(shape(listing)).toEqual([
-			['Crew', ['setup']],
+			['Setup', ['setup']],
 			['work', ['store-api/main', 'store-front/main']],
 			['personal', ['chat/notes']],
 			['Other', ['vm1:signals/wrk1']],
@@ -124,7 +124,7 @@ describe('groupSessions', () => {
 
 	it('no groups → the active ones under Active', () => {
 		expect(shape(groupSessions({ ...params, groups: [] }))).toEqual([
-			['Crew', ['setup']],
+			['Setup', ['setup']],
 			['Active', ['store-api/main', 'store-front/main', 'chat/notes', 'vm1:signals/wrk1']],
 		]);
 	});

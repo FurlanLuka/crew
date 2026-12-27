@@ -186,7 +186,7 @@ export const isCrewGroup = (group: Group): boolean => {
 
 const isHomeGroup = (group: Group): boolean => group.panes[0]?.tool === TOOL.home;
 
-// The groups the rail lists: Home is the wordmark's, never an entry.
+// The groups the rail lists: Home is where nothing is open, never an entry.
 export const withoutHome = (groups: Group[]): Group[] =>
 	groups.filter((group) => !isHomeGroup(group));
 

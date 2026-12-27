@@ -53,7 +53,7 @@ const Checks = ({ name, checks, isAsked, onFix }: ChecksProps) => {
 					disabled={isAsked}
 					onClick={() => onFix(`${failed.title}: ${failed.says}`)}
 				>
-					{isAsked ? 'Asked Crew' : 'Ask Crew to fix it'}
+					{isAsked ? 'Asked Setup' : 'Ask Setup to fix it'}
 				</button>
 			)}
 		</section>
@@ -203,7 +203,7 @@ export const SetupChecksCard = () => {
 					isCrewWorking={isCrewWorking}
 				/>
 			)}
-			{!job && <div className="os-item c-dim">Crew is not setting anything up now.</div>}
+			{!job && <div className="os-item c-dim">Nothing is being set up now.</div>}
 		</SideFrame>
 	);
 };

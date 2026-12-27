@@ -63,7 +63,7 @@ const GUIDES: Guide[] = [
     file: 'docs/guides/setup.md',
     kicker: 'Reference',
     blurb:
-      'Crew, the session that sets everything up, and the pages for workstreams, repos, machines, backups and the rest.',
+      'Setup, the session that sets everything up, and the pages for workstreams, repos, machines, backups and the rest.',
   },
   {
     slug: 'chat-commands',

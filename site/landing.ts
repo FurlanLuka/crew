@@ -143,7 +143,7 @@ const place = (name: string, what: string, sessions: string[]): string => `<div>
 const STEPS: Step[] = [
   {
     title: 'Say what you work on',
-    why: 'One session, called Crew, does the setup. It clones your repos, works out how they start and connects them. You ask in plain words and never write a config file.',
+    why: 'One session, called Setup, gets everything ready. It clones your repos, works out how they start and connects them. You ask in plain words and never write a config file.',
     lane: CHECKOUT,
     tone: 'amber',
     drawing: lanes(working(`M${CHECKOUT} 0${END}`)),
@@ -240,7 +240,7 @@ ${install()}
 <picture>
 <source media="(max-width: 560px)" ${shot('srcset', 'setup-narrow')}>
 <source media="(max-width: 960px)" ${shot('srcset', 'setup-medium')}>
-<img ${shot('src', 'setup-wide')} alt="Crew, the session that sets things up, adding a web shop's frontend, backend and infra repos, with the checks each one goes through beside it">
+<img ${shot('src', 'setup-wide')} alt="Setup, the session that sets things up, adding a web shop's frontend, backend and infra repos, with the checks each one goes through beside it">
 </picture>
 </div>
 </header>

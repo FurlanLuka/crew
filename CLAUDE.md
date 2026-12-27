@@ -490,7 +490,7 @@ until it restarts.
   its top row; each line one line with an ellipsis and its text in `title`; on a phone the same as
   150px chips in one row; drawn only once one exists: until then the card has the width and Sessions / All
   tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
-  **Home** (`HomeCard.tsx`, `home.ts` pure) is where Chat starts, what the wordmark opens and where closing the last card
+  **Home** (`HomeCard.tsx`, `home.ts` pure) is where Chat starts, what the end of Sessions leads to (the wordmark opens Sessions) and where closing the last card
   lands: what you can do, each row an action its pane has (so its words work by voice too) or words left in Crew's box, and in the same card what needs you, what
   finished and what works; it is never a rail entry. A session's
   Agents button counts its own running sub-agents (`session.subagents`) and opens `RunsCard`; nothing lists every session's. Every card is a
@@ -564,7 +564,7 @@ until it restarts.
   (`golden.spec.ts`, `transcripts.spec.ts`); UI tests run the real sessions with scripted providers
   (`test/support/scripted-os.ts`).
   **Crew** (`sessions/setup-session.ts`, `web/os/crew/`, `web/crew/`): the session with ref `setup`,
-  cwd home, label Crew, one for every machine. The ref, the registry entry and the wire kind are the
+  cwd home, called **Setup** on the page and in the docs (`CREW_LABEL`; a workstream can be called crew, so "open crew" opens that one first: `findSessions`), one for every machine. The ref, the registry entry and the wire kind are the
   earlier per-machine setup session's, so its history carries on. Only this Mac's runs (`canRun`): a remote's own
   setup session is never started, is stopped on connect without a notice, and the chat API hides it.
   It is first in Sessions and on the rail, never active, grouped, renamed or closed; `activate` on it
@@ -587,7 +587,7 @@ until it restarts.
   log. A workstream value is set there and goes to crew alone. The workstream card is its session, its
   servers, then two closed folds (Environment; Change or remove): a failure lives in the servers card, never
   in a fold. An address is a link only where it opens (`web/opens-here.ts`, the rule voice uses too, and the links in what sessions write). "Ask
-  Crew" rows put a sentence in Crew's box (`ask-crew.ts`); only a complete one ("fix it", "set it up", and in
+  Setup" rows put a sentence in Crew's box (`ask-crew.ts`); only a complete one ("fix it", "set it up", and in
   Crew's own empty card any that does not end in a space, `sentence.ts`) sends. `setup-job.ts` reads what Crew
   sets up from its commands; its checks (`setup-checks.ts`, `SetupChecksCard`) open beside Crew by themselves,
   once, never on a phone or during a dictation, and Crew's head has a **Checks** button only while Crew works on

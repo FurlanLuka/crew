@@ -48,20 +48,26 @@ describe('the tab', () => {
 		await context.close();
 	});
 
-	it('the wordmark opens Home, which is never on the rail; Crew is one entry there', async () => {
+	it('the wordmark opens Sessions, whose end leads to Home; Home is never on the rail, Setup is one entry there', async () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const entries = page.locator('.os-entry-title');
 
 		await waitForTitle(page, FRONT);
-		expect(await entries.allInnerTexts()).toEqual(['Crew']);
+		expect(await entries.allInnerTexts()).toEqual(['Setup']);
 		await page.getByRole('button', { name: 'crew Chat' }).click();
+		await waitForTitle(page, 'Sessions');
+		await waitUntil(() => page.url().endsWith('/chat/sessions'));
+		expect(await page.getByRole('button', { name: 'crew Chat' }).getAttribute('aria-current')).toBe(
+			'page',
+		);
+		await bigCard(page).getByRole('button', { name: 'What you can do' }).click();
 		await waitForTitle(page, 'What you can do');
 		expect(await entries.count()).toBe(0);
 		await waitUntil(() => page.url().endsWith('/chat'));
 
-		await page.getByRole('button', { name: 'Ask Crew' }).click();
-		await waitForTitle(page, 'Crew');
-		expect(await entries.allInnerTexts()).toEqual([FRONT]);
+		await page.getByRole('button', { name: 'Ask Setup' }).click();
+		await waitForTitle(page, 'Setup');
+		expect(await entries.allInnerTexts()).toEqual(['Sessions', FRONT]);
 
 		// Back walks through Home too.
 		await page.getByRole('button', { name: /Back/ }).first().click();
@@ -99,11 +105,11 @@ describe('the tab', () => {
 describe('the big card', () => {
 	useFreshServer();
 
-	it('Crew alone → no rail: the big card spans the width, the lists sit in the top bar; another card brings the rail, Crew first, and its lists', async () => {
+	it('Setup alone → no rail: the big card spans the width, the lists sit in the top bar; another card brings the rail, Setup first, and its lists', async () => {
 		const { context, page } = await open('/chat/session/setup');
 		const rail = page.getByRole('navigation', { name: 'Recently open' });
 
-		await waitForTitle(page, 'Crew');
+		await waitForTitle(page, 'Setup');
 		expect(await rail.count()).toBe(0);
 		expect(await page.locator('.os-top .os-lists .os-pane-btn').allInnerTexts()).toEqual([
 			'Sessions',
@@ -118,7 +124,7 @@ describe('the big card', () => {
 		await page.locator('.os-top .os-lists').getByRole('button', { name: 'Sessions' }).click();
 		await waitForTitle(page, 'Sessions');
 		await rail.waitFor({ timeout: 5000 });
-		expect(await rail.locator('.os-entry-title').allInnerTexts()).toEqual(['Crew']);
+		expect(await rail.locator('.os-entry-title').allInnerTexts()).toEqual(['Setup']);
 		expect(await page.locator('.os-top .os-lists').count()).toBe(0);
 		expect(await rail.locator('.os-rail-lists .os-pane-btn').allInnerTexts()).toEqual([
 			'Sessions',
@@ -158,7 +164,7 @@ describe('the big card', () => {
 			.click();
 		await waitForTitle(page, API);
 		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual([
-			'Crew',
+			'Setup',
 			'Sessions',
 			FRONT,
 		]);
@@ -607,7 +613,7 @@ describe('side cards', () => {
 		await servers.getByRole('button', { name: 'ingest logs' }).click();
 		const logs = sideCard(page, 'ingest logs');
 
-		await logs.getByRole('log').waitFor({ timeout: 5000 });
+		await logs.getByText('GET / 200 4 ms').waitFor({ timeout: 5000 });
 		expect(await logs.getByRole('tab').allInnerTexts()).toEqual(['ingest', 'worker']);
 		await logs.getByRole('button', { name: '← Dev servers' }).click();
 		await servers.waitFor({ timeout: 5000 });

@@ -4,6 +4,7 @@ import type { CrewProject, CrewProjectStatus, CrewSetupStatus } from '../crew/ty
 import {
 	countServers,
 	describeBehind,
+	describeDone,
 	describeGoOn,
 	describeNextAsk,
 	describeStep,
@@ -80,35 +81,35 @@ describe('setupStepOf', () => {
 		['its server died', { ...INSTALLED, servers: [server('died')] }, 'server'],
 		['one of two runs', { ...INSTALLED, servers: [server('running'), server('died')] }, 'server'],
 		[
-			'it runs, Crew still talks',
+			'it runs, Setup still talks',
 			{ ...INSTALLED, servers: [server('running')], isCrewWorking: true },
 			'server',
 		],
 		[
-			'it runs, Crew waits on an answer',
+			'it runs, Setup waits on an answer',
 			{ ...INSTALLED, servers: [server('running')], isCrewAsking: true },
 			'server',
 		],
-		['it runs, Crew is done', { ...INSTALLED, servers: [server('running')] }, 'talk'],
+		['it runs, Setup is done', { ...INSTALLED, servers: [server('running')] }, 'talk'],
 		['none, and gone past', { ...INSTALLED, serverCount: 0, isServerSkipped: true }, 'talk'],
 	])('%s → %s', (_, facts, step) => expect(setupStepOf(facts)).toBe(step as never));
 });
 
 describe('describeStep', () => {
 	it.each<[string, Partial<SetupFacts>, string]>([
-		['nothing begun', {}, 'Tell Crew which repo to start with, or ask it to find them'],
-		['made, its installs not read', { label: 'store-front' }, 'Crew is setting up store-front'],
-		['no Claude Code', { claude: 'missing' }, 'Get Claude Code ready first, as Crew says below'],
-		['Crew looks', { isCrewWorking: true }, 'Crew is on it. This moves on by itself'],
+		['nothing begun', {}, 'Tell Setup which repo to start with, or ask it to find them'],
+		['made, its installs not read', { label: 'store-front' }, 'Setup is working on store-front'],
+		['no Claude Code', { claude: 'missing' }, 'Get Claude Code ready first, as Setup says below'],
+		['Setup looks', { isCrewWorking: true }, 'Setup is on it. This moves on by itself'],
 		[
-			'Crew asks which',
+			'Setup asks which',
 			{ isCrewAsking: true },
-			'Answer Crew below. One repo is enough, a project can hold several',
+			'Answer Setup below. One repo is enough, a project can hold several',
 		],
 		[
 			'installing',
 			{ label: 'store-front', status: status({ state: 'running' }, true) },
-			'Crew is installing store-front',
+			'Setup is installing store-front',
 		],
 		[
 			'failed',
@@ -116,35 +117,35 @@ describe('describeStep', () => {
 				label: 'store-front',
 				status: status({ state: 'failed', issues: [issue('install')] }),
 			},
-			'store-front did not install. Ask Crew to fix it',
+			'store-front did not install. Ask Setup to fix it',
 		],
 		[
-			'failed, Crew at work',
+			'failed, Setup at work',
 			{
 				label: 'store-front',
 				status: status({ state: 'failed', issues: [issue('install')] }),
 				isCrewWorking: true,
 			},
-			'store-front did not install. Crew is on it',
+			'store-front did not install. Setup is on it',
 		],
 	])('the repo: %s → %s', (_, facts, words) =>
 		expect(describeStep('repo', { ...START, ...facts })).toBe(words),
 	);
 
 	it.each<[string, Partial<SetupFacts>, string]>([
-		['not read', { serverCount: null }, 'Crew is looking for one'],
+		['not read', { serverCount: null }, 'Setup is looking for one'],
 		[
 			'none',
 			{ serverCount: 0 },
-			'None found, which is fine. Continue without one, or tell Crew how it starts',
+			'None found, which is fine. Continue without one, or tell Setup how it starts',
 		],
-		['one, stopped', {}, 'Found, not running. Ask Crew to start it, or open it anyway'],
+		['one, stopped', {}, 'Found, not running. Ask Setup to start it, or open it anyway'],
 		['starting', { servers: [server('starting')] }, 'It is starting'],
-		['died', { servers: [server('died')] }, 'web stopped. Ask Crew to fix it, or open it anyway'],
+		['died', { servers: [server('died')] }, 'web stopped. Ask Setup to fix it, or open it anyway'],
 		[
-			'up, Crew talks',
+			'up, Setup talks',
 			{ servers: [server('running')], isCrewWorking: true },
-			'It runs. Crew is finishing up',
+			'It runs. Setup is finishing up',
 		],
 		['asked about', { isCrewAsking: true }, 'store-front needs an answer first'],
 	])('the dev server: %s → %s', (_, facts, words) =>
@@ -203,7 +204,7 @@ describe('describeGoOn', () => {
 });
 
 describe('listNextWords', () => {
-	it('ready → opening it, by its name or without; at the dev server → nothing that answers Crew', () => {
+	it('ready → opening it, by its name or without; at the dev server → nothing that answers Setup', () => {
 		const ready = listNextWords('talk', 'store-front/main');
 
 		expect(ready).toContain('open store-front');
@@ -226,8 +227,8 @@ describe('listNextWords', () => {
 describe('describeNextAsk', () => {
 	it.each([
 		['ready → other words may mean it', 'talk', {}, true],
-		['ready, Crew at work again → no', 'talk', { isCrewWorking: true }, false],
-		['ready, Crew asking → no', 'talk', { isCrewAsking: true }, false],
+		['ready, Setup at work again → no', 'talk', { isCrewWorking: true }, false],
+		['ready, Setup asking → no', 'talk', { isCrewAsking: true }, false],
 		['at the dev server → no', 'server', {}, false],
 	] as const)('%s', (_, step, facts, isOffered) =>
 		expect(describeNextAsk(step, { ...INSTALLED, ...facts }) !== null).toBe(isOffered),
@@ -265,3 +266,8 @@ describe('countServers', () => {
 		['another repo’s are not counted', [repo('store-front', 1), repo('admin', 2)], status(), 1],
 	])('%s', (_, repos, from, count) => expect(countServers(repos, from)).toBe(count));
 });
+
+it('over → where the wordmark goes: Sessions', () =>
+	expect(describeDone('store-front')).toBe(
+		'You can now talk to Claude about store-front. Press crew, at the top left, for your sessions.',
+	));

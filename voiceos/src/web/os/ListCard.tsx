@@ -7,12 +7,14 @@ import type { ToolViewProps } from './workspace/define-tool.js';
 import { useMemo } from 'react';
 import type { SessionsQuery, ListRow } from './lists.js';
 import { countOf } from '../count.js';
+import { HOME_ROOT } from './nav.js';
 import { useOverview, usePane } from './os-context.js';
 import { type ListPaneData, listViewOf } from './tools/list-tools.js';
 import { OsRow } from './OsRow.js';
 import { TOOL } from '../../shared/os-tools.js';
 import { VoiceBar } from './VoiceBar.js';
 import { useLiveReport } from './use-live-report.js';
+import { useRootChip } from './use-root-chip.js';
 
 const ACTION_LABELS: Record<ListRow['action'], string> = {
 	open: 'Open',
@@ -60,6 +62,7 @@ export const ListCard = ({
 	report,
 }: ToolViewProps<ListPaneData, SessionsQuery | object>) => {
 	const overview = useOverview();
+	const roots = useRootChip();
 	const { tool, run, title, subtitle, side, sideArgs } = usePane();
 	const isSessions = tool === TOOL.sessions;
 	const view = listViewOf(tool);
@@ -171,6 +174,9 @@ export const ListCard = ({
 								Start a session
 							</button>
 						)}
+						<button type="button" className="os-list-more" onClick={() => roots.run(HOME_ROOT)}>
+							What you can do
+						</button>
 					</div>
 				)}
 			</div>

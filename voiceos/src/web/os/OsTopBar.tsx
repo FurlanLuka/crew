@@ -1,4 +1,4 @@
-// The top bar: the wordmark (Home), the lists while there is no rail, Claude's usage, what needs you,
+// The top bar: the wordmark (Sessions), the lists while there is no rail, Claude's usage, what needs you,
 // Back and the gear.
 import { useMemo } from 'react';
 import type { ViewPane } from '../../shared/os-protocol.js';
@@ -35,6 +35,7 @@ export const OsTopBar = ({ main, side, hasLists, isOffline, canGoBack, onBack }:
 	const needs = useMemo(() => listNeeds(overview), [overview]);
 	const usage = describeUsageShort(useResource({ kind: 'status' })?.data?.usage);
 	const isOnHome = main?.tool === TOOL.home;
+	const isOnSessions = main?.tool === TOOL.sessions;
 	const isOnSettings = main?.tool === TOOL.settings;
 	// Its pages light the gear too; from them it opens the settings, as any card does.
 	const isInSettings = isOnSettings || main?.tool === TOOL.workstreams || main?.tool === TOOL.repos;
@@ -65,10 +66,10 @@ export const OsTopBar = ({ main, side, hasLists, isOffline, canGoBack, onBack }:
 			<button
 				type="button"
 				className="os-brand"
-				title="Home"
-				aria-current={isOnHome ? 'page' : undefined}
+				title="Sessions"
+				aria-current={isOnSessions ? 'page' : undefined}
 				disabled={isDictating}
-				onClick={() => roots.run(ROOT.home)}
+				onClick={() => roots.run(ROOT.sessions)}
 			>
 				{WORDMARK}
 			</button>

@@ -50,7 +50,7 @@ describe('the Sessions list', () => {
 		await openSessions(page);
 
 		expect(await sectionsOf(page)).toEqual([
-			['Crew', ['setup']],
+			['Setup', ['setup']],
 			['work', [FRONT, API]],
 			['ops', [SIGNALS, ADMIN]],
 			['Other', [NOTES]],
@@ -116,7 +116,7 @@ describe('the Sessions list', () => {
 		h.server.store.dispatch({ type: 'rename_group', id: 'g2', name: 'infra' });
 		await bigCard(page).locator('.os-group[aria-label="infra"]').waitFor({ timeout: 5000 });
 		expect((await sectionsOf(page)).map(([head]) => head)).toEqual([
-			'Crew',
+			'Setup',
 			'work',
 			'infra',
 			'Other',
@@ -130,7 +130,7 @@ describe('the Sessions list', () => {
 		await waitForTitle(page, FRONT);
 		await openSessions(page);
 		expect(await sectionsOf(page)).toEqual([
-			['Crew', ['setup']],
+			['Setup', ['setup']],
 			['work', [FRONT, API]],
 			['ops', [SIGNALS, ADMIN]],
 			['Other', [NOTES]],

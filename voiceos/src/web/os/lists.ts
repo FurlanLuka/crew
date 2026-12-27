@@ -8,6 +8,7 @@ import type {
 	ApiTask,
 } from '../../api/schema.js';
 import { toLocalRef } from '../../shared/machine-ref.js';
+import { CREW_LABEL } from '../../shared/machines.js';
 import { describeModel } from '../models.js';
 import {
 	type Tone,
@@ -273,7 +274,7 @@ export const groupSessions = (
 	const crew = params.sessions.filter((session) => session.kind === 'setup');
 	const sections: ListGroup[] = [
 		{
-			head: 'Crew',
+			head: CREW_LABEL,
 			isCrew: true as const,
 			rows: crew.map((session) => toSessionRow(params, session)),
 		},

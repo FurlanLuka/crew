@@ -696,26 +696,22 @@ func cmdDevLogs() {
 			fmt.Fprintf(os.Stderr, "Error: --follow streams; --json reads once (use --lines)\n")
 			os.Exit(1)
 		}
-		data, err := os.ReadFile(logFile)
+		shown, end, err := readLog(logFile, lines, follow)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
 		}
 		// Read by an agent or a script: as clean as --json, a terminal alone gets the pane as it was.
 		if isPlain {
-			text := string(data)
-			if follow {
-				text = text[:followFrom(text)]
-			}
-			for _, line := range cleanTail(text, lines) {
+			for _, line := range shown {
 				fmt.Println(line)
 			}
 			if follow {
-				followClean(logFile, len(text))
+				followClean(logFile, end)
 			}
 			return
 		}
-		printJSON(devLogsDoc(res.Ref.String(), serverName, string(data), lines))
+		printJSON(devLogsDoc(res.Ref.String(), serverName, shown))
 		return
 	}
 
@@ -743,6 +739,20 @@ func cmdDevLogs() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+// readLog is the last n clean lines of a log (all of them at n ≤ 0), and the byte
+// they end at: where following it goes on.
+func readLog(logFile string, n int, follow bool) (shown []string, end int64, err error) {
+	var endAt func(string) int
+	if follow {
+		endAt = followFrom
+	}
+	text, from, err := workspace.ReadLogTail(logFile, n, workspace.CleanLogLines, endAt)
+	if err != nil {
+		return nil, 0, err
+	}
+	return cleanTail(text, n), from + int64(len(text)), nil
 }
 
 // maxHeld is how much of a followed log waits for an export's value to close
@@ -777,7 +787,7 @@ func isExportOpen(text string) bool {
 
 // followClean streams what a log gains after its first `from` bytes, cleaned as
 // the lines before it were.
-func followClean(logFile string, from int) {
+func followClean(logFile string, from int64) {
 	cmd := osexec.Command("tail", "-c", fmt.Sprintf("+%d", from+1), "-f", logFile)
 	cmd.Stderr = os.Stderr
 	out, err := cmd.StdoutPipe()
@@ -848,8 +858,8 @@ func cleanStream(r io.Reader, w io.Writer, idle time.Duration) {
 // devLogsDoc is `dev logs --json`: the log as clean lines (no escape
 // sequences, no pure-control lines — what a page shows as text), the last
 // n when n > 0, never null. Pure.
-func devLogsDoc(ref, server, text string, n int) map[string]any {
-	return map[string]any{"ref": ref, "server": server, "lines": cleanTail(text, n)}
+func devLogsDoc(ref, server string, lines []string) map[string]any {
+	return map[string]any{"ref": ref, "server": server, "lines": lines}
 }
 
 // cleanTail is the last n lines of a log once cleaned (all of it at n ≤ 0):

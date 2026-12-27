@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import type { ActionSpec } from '../../../shared/os-protocol.js';
 import { SETUP_REF, toLocalRef } from '../../../shared/machine-ref.js';
+import { CREW_LABEL } from '../../../shared/machines.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { countOf } from '../../count.js';
 import { AddRepoCard } from '../crew/AddRepoCard.js';
@@ -36,10 +37,10 @@ export interface RepoPaneData {
 }
 
 export const crewAction = (): ActionSpec =>
-	action(OPEN_CREW, 'Open Crew', openRef(SETUP_REF), {
+	action(OPEN_CREW, `Open ${CREW_LABEL}`, openRef(SETUP_REF), {
 		placement: 'new',
 		suggest: false,
-		hint: 'the Crew session, which sets things up: “open Crew”, “talk to Crew”',
+		hint: 'the session that sets things up: “open Setup”, “talk to Setup”',
 	});
 
 // --- One workstream ---
@@ -150,8 +151,8 @@ export const setupChecks = defineTool({
 	describe: () => ({
 		title: 'Checks',
 		spokenTitle: 'the checks',
-		subtitle: 'What Crew is setting up',
-		context: { pane: 'the checks of what Crew is setting up' },
+		subtitle: 'What is being set up',
+		context: { pane: 'the checks of what is being set up' },
 	}),
 	actions: () => [crewAction()],
 	component: SetupChecksCard,
@@ -248,26 +249,37 @@ export const CREW_ROOTS = {
 	repos: 'repos',
 } as const;
 
+// Its name in either spelling, or the one it had before; never “the crew session”, which can be a
+// workstream's.
+const ASK_SETUP = ['ask', 'tell'].flatMap((verb) =>
+	['setup', 'set up', 'crew', 'the setup session', 'the set up session'].map(
+		(name) => `${verb} ${name}`,
+	),
+);
+
 export const crewRoots = (): ActionSpec[] => [
-	root(CREW_ROOTS.crew, 'Open Crew', openRef(SETUP_REF), {
-		hint: 'the Crew session, which sets crew up: “open Crew”, “go to Crew”',
+	// "Open crew" alone is a name: a workstream can be called crew, and the search knows (findSessions).
+	root(CREW_ROOTS.crew, `Open ${CREW_LABEL}`, openRef(SETUP_REF), {
+		hint: 'the session that sets crew up, when “setup” is said: “open Setup”, “go to the setup session”; “open crew” alone opens by name',
 	}),
 	// From any card, without leaving it: only when Crew is named, so words for the session on screen
 	// never go there.
 	root(
 		CREW_ROOTS.askCrew,
-		'Ask Crew for something',
-		sendWords.with({ ref: SETUP_REF, label: 'Crew' }),
+		'Ask Setup for something',
+		sendWords.with({ ref: SETUP_REF, label: CREW_LABEL }),
 		{
 			params: {
-				text: param.text('What Crew should do', {
+				text: param.text('What Setup should do', {
 					verbatim: true,
-					question: 'What should Crew do?',
+					question: 'What should Setup do?',
 				}),
 			},
-			said: ['ask crew', 'tell crew'],
+			said: ASK_SETUP,
+			// “Tell the setup script to …” is for the session on screen.
+			isSaidWhole: true,
 			suggest: false,
-			hint: 'only when Crew is told or asked something: “ask Crew to add the signals repo”, “tell Crew to start store-front”',
+			hint: 'only when Setup is told or asked something: “ask Setup to add the signals repo”, “tell Setup to start store-front”',
 		},
 	),
 	root(CREW_ROOTS.workstreams, 'Open the workstreams', workstreamsPage, {

@@ -88,12 +88,12 @@ describe('Home', () => {
 		await context.close();
 	});
 
-	it('Add another repo → its words wait in Crew’s box, nothing sent', async () => {
+	it('Add another repo → its words wait in Setup’s box, nothing sent', async () => {
 		const { context, page } = await openQuiet('/');
 
 		await waitForTitle(page, TITLE);
 		await wayOf(page, 'Add another repo').click();
-		await waitForTitle(page, 'Crew');
+		await waitForTitle(page, 'Setup');
 		expect(await crewBox(page).inputValue()).toBe('Add another repo: ');
 		expect(h.server.store.state.sessions[SETUP_REF]?.stream ?? []).toEqual([]);
 		await context.close();
@@ -177,7 +177,7 @@ describe('Home without voice', () => {
 describe('Home with nothing set up', () => {
 	useEmptyServer();
 
-	it('on the Mac → the setup again; on a phone → Crew, never the setup', async () => {
+	it('on the Mac → the setup again; on a phone → Setup, never the setup', async () => {
 		h.server.store.dispatch({ type: 'set_first_run', firstRun: 'done' });
 		const mac = await openQuiet('/');
 
@@ -192,7 +192,7 @@ describe('Home with nothing set up', () => {
 		await phone.goto(h.server.url(`/phone/${PAGE_PHONE_KEY}`));
 		await phone.getByRole('button', { name: /^Keep using it in/ }).click();
 		await phone.getByRole('button', { name: /Set up your first project/ }).click();
-		await waitForTitle(phone, 'Crew');
+		await waitForTitle(phone, 'Setup');
 		expect(await crewBox(phone).inputValue()).toBe('Set up my first project: ');
 		expect(h.server.store.state.firstRun).toBe('done');
 		await context.close();

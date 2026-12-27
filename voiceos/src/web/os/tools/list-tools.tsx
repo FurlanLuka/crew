@@ -4,6 +4,8 @@
 // left.
 import { action, param } from '../workspace/define-tool.js';
 import type { ActionSpec } from '../../../shared/os-protocol.js';
+import type { ApiSessionSummary } from '../../../api/schema.js';
+import { toLocalRef } from '../../../shared/machine-ref.js';
 import { z } from 'zod';
 import { countOf, joinNames } from '../../count.js';
 import { ListCard } from '../ListCard.js';
@@ -371,27 +373,56 @@ const normal = (text: string): string =>
 		.replace(/[^a-z0-9#]+/g, ' ')
 		.trim();
 
+// The session that sets crew up, by its name, or by "crew", which it was called before.
+const SETUP_NAME = /^(?:the )?(?:(?:crew )?set ?up|crew)(?: session)?$/;
+
+// "Set up", "set-up" and "setup" are one name.
+const joined = (text: string): string => normal(text).replaceAll(' ', '');
+
+const isCalled = (session: ApiSessionSummary, names: string[]): boolean =>
+	[session.label, ...toLocalRef(session.ref).split('/')].some((each) =>
+		names.includes(joined(each)),
+	);
+
+// Said as a whole name, it opens at once: what only holds the word (crew-docs, a task about crew)
+// asks nothing. A session really called crew comes instead of Setup, one called setup beside it.
+const findSetup = (sessions: ApiSessionSummary[], wanted: string): ApiSessionSummary[] => {
+	if (!SETUP_NAME.test(wanted)) {
+		return [];
+	}
+
+	const setup = sessions.filter((session) => session.kind === 'setup');
+	const said = joined(wanted.replace(/^the /, '').replace(/ session$/, ''));
+	const isCrewSaid = said === 'crew';
+	const called = sessions
+		.filter(isManaged)
+		.filter((session) => isCalled(session, isCrewSaid ? [said] : [said, 'setup']));
+
+	return isCrewSaid && called.length > 0 ? called : [...setup, ...called];
+};
+
 // Every session whose name or ref holds the words said, and every open task whose title does. A task's
 // ref is only matched when its number is said ("#2"): the ref holds its workstream's name, so
 // "open store-front" would otherwise find the workstream's tasks beside it and ask which.
 export const findSessions = (overview: Overview, name: string): FindPaneData['matches'] => {
 	const wanted = normal(name);
 	const holds = (text: string) => normal(text).includes(wanted);
-	const sessions = overview.sessions
+	const named = overview.sessions
 		.filter(isManaged)
-		.filter((session) => holds(session.label) || holds(session.ref))
-		.map((session) => ({
-			ref: session.ref,
-			title: session.label,
-			sub: machineTitle(overview.machines, session.machine),
-			...lookOfSession({
-				session,
-				asks: overview.asks,
-				denials: overview.denials.filter((denial) => denial.ref === session.ref).length,
-				isOffline: isOffline(overview.machines, session.machine),
-			}),
-		}));
-	const tasks = overview.tasks
+		.filter((session) => holds(session.label) || holds(session.ref));
+	const setup = findSetup(overview.sessions, wanted);
+	const sessions = (setup.length > 0 ? setup : named).map((session) => ({
+		ref: session.ref,
+		title: session.label,
+		sub: machineTitle(overview.machines, session.machine),
+		...lookOfSession({
+			session,
+			asks: overview.asks,
+			denials: overview.denials.filter((denial) => denial.ref === session.ref).length,
+			isOffline: isOffline(overview.machines, session.machine),
+		}),
+	}));
+	const tasks = (setup.length > 0 ? [] : overview.tasks)
 		.filter((task) => !task.isClosed)
 		.filter((task) => holds(task.title) || (wanted.includes('#') && holds(task.ref)))
 		.map((task) => ({
