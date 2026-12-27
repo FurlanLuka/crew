@@ -152,10 +152,10 @@ export const useCloseRemoved = (groups: { panes: ViewPane[] }[]): GoneRef[] => {
 			toast(
 				movedTo === null
 					? `${name} is no longer in crew, so its session closed.`
-					: `${name} is called ${movedTo} now. Open it from Sessions.`,
+					: `${toLocalRef(ref ?? '')} is called ${toLocalRef(movedTo)} now. Open it from Sessions.`,
 			);
 		}
-	}, [goneId, name, movedTo, workspace, toast]);
+	}, [goneId, name, ref, movedTo, workspace, toast]);
 
 	return gone;
 };

@@ -28,6 +28,7 @@ const createHost = ({
 	onListed?: (worktrees: WorktreeInfo[]) => void;
 } = {}) => {
 	const clock = { now: 1_000 };
+	const restored: (string | undefined)[] = [];
 	const handled: HandsEffect[] = [];
 	const running = new Set<string>();
 	let emit: (observation: Observation) => void = () => undefined;
@@ -54,11 +55,24 @@ const createHost = ({
 			stderr: '',
 		}),
 		readMedia: (name) => (name === 'shot.png' ? PNG : null),
-		restoreHistory: async () => undefined,
+		restoreHistory: async (dispatch, under) => {
+			restored.push(under);
+
+			if (under !== undefined) {
+				dispatch({ type: 'history_restored', ref: under, items: [] });
+			}
+		},
 		now: () => clock.now,
 	});
 
-	return { host, handled, running, clock, emit: (observation: Observation) => emit(observation) };
+	return {
+		host,
+		handled,
+		running,
+		clock,
+		restored,
+		emit: (observation: Observation) => emit(observation),
+	};
 };
 
 const connect = (host: RemoteHost) => {
@@ -105,6 +119,53 @@ describe('RemoteHost', () => {
 
 		expect(first.isClosed()).toBe(true);
 		expect(second.received[0]?.type).toBe('hello');
+	});
+
+	it('a workstream renamed or removed while no main listens → the next hello brings it, once, and its conversation', async () => {
+		const { host, emit, restored } = createHost();
+		const first = connect(host);
+		const goneOf = (received: RemoteMessage[]) =>
+			received.flatMap((message) =>
+				message.type === 'input' && message.input.type === 'workstream_gone' ? [message.input] : [],
+			);
+
+		first.say(hello());
+		first.link.closed();
+		restored.length = 0;
+		emit({ type: 'workstream_gone', ref: 'store/main', movedTo: 'store/cart' });
+		emit({ type: 'workstream_gone', ref: 'admin/main', movedTo: null });
+		host.restoreMoved('store/cart');
+		await tick();
+		expect(restored).toEqual([]);
+
+		const again = connect(host);
+
+		again.say(hello());
+		await tick();
+		expect(again.received[0]?.type).toBe('hello');
+		expect(goneOf(again.received).map(({ ref, movedTo }) => [ref, movedTo])).toEqual([
+			['store/main', 'store/cart'],
+			['admin/main', null],
+		]);
+		expect(restored).toEqual(['store/cart']);
+
+		again.link.closed();
+		const last = connect(host);
+
+		last.say(hello());
+		await tick();
+		expect(goneOf(last.received)).toEqual([]);
+	});
+
+	it('renamed while a main listens → its conversation goes there at once', async () => {
+		const { host, restored } = createHost();
+		const { say, received } = connect(host);
+
+		say(hello());
+		restored.length = 0;
+		host.restoreMoved('store/cart');
+		expect(restored).toEqual(['store/cart']);
+		expect(received.at(-1)).toMatchObject({ type: 'input', input: { ref: 'store/cart' } });
 	});
 
 	it('another main → refused as held; the first keeps the machine', () => {

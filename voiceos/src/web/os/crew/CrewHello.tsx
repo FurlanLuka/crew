@@ -29,7 +29,9 @@ const ClaudeFirst = ({ status }: { status: ApiClaudeStatus | null }) => {
 export const SetupClaude = () => {
 	const { isOn } = useSetupInfo();
 
-	return <ClaudeFirst status={useClaudeStatus(isOn)} />;
+	const status = useClaudeStatus(isOn);
+
+	return isOn ? <ClaudeFirst status={status} /> : null;
 };
 
 export const CrewHello = () => {

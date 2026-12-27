@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import type { Input, State } from '../shared/protocol.js';
+import { readMode } from '../shared/modes.js';
+import { listKept } from './gone.js';
+import type { Attachment, Input, Session, State } from '../shared/protocol.js';
 import { run, worktree } from '../../test/support/reduce.js';
 
 const REF = 'store-front/main';
@@ -30,6 +32,14 @@ describe('workstream_gone, removed', () => {
 
 		expect(before.modes[REF]).toEqual({ mode: 'skip' });
 		expect(state.modes[REF]).toBeUndefined();
+	});
+
+	it('→ its name and place go too', () => {
+		const { state } = run([gone(null)], { start: start() });
+
+		expect(state.names).toEqual({});
+		expect(state.active).toEqual([OTHER]);
+		expect(listKept(state)).toEqual([OTHER]);
 	});
 
 	it('→ another workstream keeps its mode', () => {
@@ -69,6 +79,49 @@ describe('workstream_gone, renamed', () => {
 		const { state } = run([listed(REF, OTHER, NEW), gone(NEW)], { start: start() });
 
 		expect(JSON.stringify(state.sessions[NEW]?.stream)).toContain('The cart is fixed.');
+	});
+
+	it('→ what an earlier workstream left under the new name gives way', () => {
+		const stale: Input[] = [
+			listed(REF, OTHER, NEW),
+			{ type: 'rename_session', ref: NEW, name: 'billing' },
+			{ type: 'set_mode', ref: NEW, mode: 'skip', by: 'page' },
+			{ type: 'set_mode', ref: REF, mode: 'auto', by: 'page' },
+			gone(NEW),
+		];
+		const { state } = run(stale, { start: start() });
+
+		expect(state.names).toEqual({ [NEW]: 'shop' });
+		expect(readMode(state, NEW)).toBe('auto');
+	});
+
+	it('→ words and files that waited go with it, a task’s conversation too', () => {
+		const both = run([listed(REF, OTHER, NEW)], { start: start() }).state;
+		const queued = { id: 'q1', text: 'and the totals', at: 1 };
+		const session = both.sessions[REF];
+		const other = both.sessions[NEW];
+
+		if (!session || !other) {
+			throw new Error('not listed');
+		}
+
+		const file = { id: 'f1', name: 'cart.png' } as Attachment;
+		const waiting: State = {
+			...both,
+			attachments: { [REF]: [file] },
+			sessions: {
+				...both.sessions,
+				[REF]: { ...session, queue: [queued] as Session['queue'] },
+				[`${REF}#1`]: { ...session, ref: `${REF}#1` },
+				[`${NEW}#1`]: { ...other, ref: `${NEW}#1` },
+			},
+		};
+		const { state } = run([gone(NEW)], { start: waiting });
+
+		expect(state.attachments).toEqual({ [NEW]: [file] });
+		expect(state.sessions[NEW]?.queue.map(({ id }) => id)).toEqual(['q1']);
+		expect(state.sessions[REF]?.queue).toEqual([]);
+		expect(JSON.stringify(state.sessions[`${NEW}#1`]?.stream)).toContain('The cart is fixed.');
 	});
 
 	it('→ its group keeps it', () => {

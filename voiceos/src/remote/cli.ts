@@ -19,7 +19,7 @@ import {
 	readAttachmentBytes,
 	sweepAttachments,
 } from '../sessions/attachments.js';
-import { loadRegistry } from '../sessions/registry.js';
+import { listRecordsOf, loadRegistry } from '../sessions/registry.js';
 import { SETUP_ORIENTATION, SETUP_REF, createSetupWorktree } from '../sessions/setup-session.js';
 import { VERSION } from '../version.js';
 import { historySourcesOf, RemoteHost } from './host.js';
@@ -110,7 +110,11 @@ const serve = async (): Promise<void> => {
 		...(await crew.listWorktrees()),
 	];
 	let manager: SessionManager | null = null;
-	const endRemoved = followRemovals({ crew, readManager: () => manager });
+	const endRemoved = followRemovals({
+		crew,
+		readManager: () => manager,
+		onMoved: (ref) => host.restoreMoved(ref),
+	});
 	const host = new RemoteHost({
 		version: VERSION,
 		host: hostname(),
@@ -142,12 +146,15 @@ const serve = async (): Promise<void> => {
 			writeSecretSafely({ dir: remote.secretsDir, ref: copy.toRef, ...copy }, (error) =>
 				log.warn('secret not written', { id: copy.id, error: String(error) }),
 			),
-		restoreHistory: async (dispatch) => {
+		restoreHistory: async (dispatch, under) => {
 			const worktrees = await listWorktrees().catch(() => [createSetupWorktree(paths.home)]);
 
 			await restoreHistory({
 				dispatch,
-				sessions: loadRegistry(remote.registryFile),
+				sessions:
+					under === undefined
+						? loadRegistry(remote.registryFile)
+						: listRecordsOf(remote.registryFile, under),
 				...historySourcesOf(worktrees),
 				mediaDir: remote.mediaDir,
 				loadMessages: loadTranscript,

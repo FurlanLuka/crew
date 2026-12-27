@@ -40,6 +40,8 @@ export interface HomeData {
 	machines: string[];
 	// The ones crew has no word from now: what they hold is unknown.
 	unheard: string[];
+	// One of them may still say it holds something in a moment.
+	isConnecting: boolean;
 }
 
 const MAX_FINISHED = 5;
@@ -123,26 +125,26 @@ export const toHomeData = (overview: Overview): HomeData => {
 		unheard: overview.machines
 			.filter((machine) => isOffline(overview.machines, machine.id))
 			.map((machine) => machine.name),
+		isConnecting: overview.machines.some(
+			({ status }) => status === 'connecting' || status === 'syncing',
+		),
 	};
 };
 
 export const describeNeeds = (count: number): string =>
 	count === 0 ? 'Nothing needs you' : `${countOf(count, 'thing needs', 'things need')} you`;
 
-// Nothing set up anywhere, as far as every machine said.
-export const hasNoProject = ({ workstreamCount, unheard }: HomeData): boolean =>
-	workstreamCount === 0 && unheard.length === 0;
+// The first project can be set up: nothing is known of, and no machine is about to say otherwise. One that
+// stays out of reach holds nothing back.
+export const hasNoProject = ({ workstreamCount, isConnecting }: HomeData): boolean =>
+	workstreamCount === 0 && !isConnecting;
 
-export const describeWhere = (data: HomeData): string => {
-	const { workstreamCount, machines, unheard } = data;
-
-	if (hasNoProject(data)) {
-		return 'No project yet';
+export const describeWhere = ({ workstreamCount, machines, unheard }: HomeData): string => {
+	if (workstreamCount > 0) {
+		return `${countOf(workstreamCount, 'workstream')} on ${joinNames(machines)}`;
 	}
 
-	return workstreamCount === 0
-		? `No word from ${joinNames(unheard)} yet`
-		: `${countOf(workstreamCount, 'workstream')} on ${joinNames(machines)}`;
+	return unheard.length > 0 ? `No word from ${joinNames(unheard)} yet` : 'No project yet';
 };
 
 // Its app, once a server of it answers at an address that opens from this page.

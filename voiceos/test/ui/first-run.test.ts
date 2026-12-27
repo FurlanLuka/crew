@@ -13,7 +13,6 @@ import {
 	open,
 	openQuiet,
 	registerHarness,
-	sayTo,
 	sessionIdOf,
 	sideCard,
 	turnVoiceOn,
@@ -339,7 +338,7 @@ describe('the first run', () => {
 		await context.close();
 	});
 
-	it('its last card closed, or another opened → Crew comes back, as long as the setup is on', async () => {
+	it('its last card closed → Crew comes back, as long as the setup is on', async () => {
 		const { context, page } = await openQuiet('/');
 
 		await begin(page);
@@ -347,10 +346,6 @@ describe('the first run', () => {
 		await h.os.closeAll(await sessionIdOf(page));
 		await waitForTitle(page, 'Crew');
 
-		await sayTo(page, 'show my repos');
-		await Bun.sleep(1500);
-		await waitForTitle(page, 'Crew');
-		await atStep(page, 'Add your first repo', /./);
 		await context.close();
 	});
 

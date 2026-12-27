@@ -31,7 +31,8 @@ import { SessionManager, connectStore } from './sessions/manager.js';
 import { followRemovals } from './sessions/removed.js';
 import { type SecretCopy, startSecretSweep } from './sessions/secrets.js';
 import { loadTranscript, restoreHistory } from './sessions/history.js';
-import { loadRegistry, type Registry, renameSession } from './sessions/registry.js';
+import { listRecordsOf, loadRegistry, type Registry, renameSession } from './sessions/registry.js';
+import { listKept } from './state/gone.js';
 import { Store } from './state/store.js';
 import { connectTimers } from './state/timers.js';
 import { connectMachines, readMachineStatuses } from './remote/cockpit-machines.js';
@@ -183,13 +184,8 @@ const endRemoved = followRemovals({
 	readManager: () => manager,
 	// The list lets go of a session once it has stopped.
 	onEnded: () => void machines.refreshWorktrees(),
-	onMoved: (ref) => {
-		const record = loadRegistry(paths.sessionsFile)[ref];
-
-		if (record) {
-			void restore({ [ref]: record });
-		}
-	},
+	listKept: () => listKept(store.state),
+	onMoved: (ref) => void restore(listRecordsOf(paths.sessionsFile, ref)),
 });
 
 const machines = connectMachines({

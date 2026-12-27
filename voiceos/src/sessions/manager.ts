@@ -14,7 +14,8 @@ import {
 	loadRegistry,
 	markBriefed,
 	recordSession,
-	renameSession,
+	listRecordsOf,
+	moveWorkstream,
 } from './registry.js';
 import { isChangingWork, runSideAnswer } from './side-answer.js';
 import { Worker, buildWorkerEnv, type WorkerOptions } from './worker.js';
@@ -103,6 +104,7 @@ export const describeMissingFolder = ({
 		? `Its folder is missing (${cwd}).`
 		: `Its checkout is missing (${cwd}). Run crew setup ${baseRef(ref)} or verify it on its page (Workstreams).`;
 
+const RENAMED = 'Its workstream was renamed: its earlier conversation goes on here.';
 const REPLACED_FOLDER = 'Its folder was removed and made again. What you say next starts it there.';
 
 export class SessionManager {
@@ -387,22 +389,31 @@ export class SessionManager {
 	// made again under the name starts a conversation of its own; renamed, they go on under the new name.
 	endGone(ref: string, { movedTo }: Gone): void {
 		const { registryFile, emit } = this.options;
-		const isIts = (other: string): boolean => baseRef(other) === ref;
-		const running = [...this.workers.keys(), ...this.pendingStarts.keys()].filter(isIts);
+		const listRunningOf = (base: string): string[] =>
+			[...this.workers.keys(), ...this.pendingStarts.keys()].filter(
+				(other) => baseRef(other) === base,
+			);
+		const running = listRunningOf(ref);
 
 		for (const each of running) {
 			this.stop(each);
 		}
 
-		for (const from of Object.keys(loadRegistry(registryFile)).filter(isIts)) {
-			if (movedTo !== null) {
-				renameSession({ file: registryFile, from, to: `${movedTo}${from.slice(ref.length)}` });
+		if (movedTo === null) {
+			for (const kept of Object.keys(listRecordsOf(registryFile, ref))) {
+				forgetSession(registryFile, kept);
+			}
+		} else {
+			// One that began under the new name before the rename was noticed; the error keeps its queued words.
+			for (const early of listRunningOf(movedTo)) {
+				this.stop(early);
+				emit({ type: 'worker_exited', ref: early, error: RENAMED });
 			}
 
-			forgetSession(registryFile, from);
+			moveWorkstream({ file: registryFile, from: ref, to: movedTo });
 		}
 
-		for (const moded of [...this.modes.keys()].filter(isIts)) {
+		for (const moded of [...this.modes.keys()].filter((other) => baseRef(other) === ref)) {
 			this.modes.delete(moded);
 		}
 
@@ -568,6 +579,14 @@ export class SessionManager {
 			env,
 			permissions: this.permissions,
 			emit: (observation) => {
+				const isReplaced =
+					this.pendingStarts.has(ref) || (this.workers.get(ref) ?? worker) !== worker;
+
+				// A stopped one's late exit says nothing of the one started since, and would end it.
+				if (observation.type === 'worker_exited' && isReplaced) {
+					return;
+				}
+
 				if (observation.type === 'worker_exited' && this.workers.get(ref) === worker) {
 					this.workers.delete(ref);
 					this.ended(ref);

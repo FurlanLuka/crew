@@ -177,13 +177,16 @@ export interface RemoteHostOptions {
 	onListed?: (worktrees: WorktreeInfo[]) => void;
 	runCrew: CrewRunner;
 	readMedia: (name: string) => Uint8Array | null;
-	// Sends each recorded session's history through dispatch, for a main that has none yet.
-	restoreHistory: (dispatch: (observation: Observation) => void) => Promise<void>;
+	// Sends each recorded session's history through dispatch, for a main that has none yet; under: only
+	// that workstream's.
+	restoreHistory: (dispatch: (observation: Observation) => void, under?: string) => Promise<void>;
 	onBusyChanged?: (isBusy: boolean) => void;
 	now?: () => number;
 	// Tests shorten it.
 	queryTimeoutMs?: number;
 }
+
+type GoneReport = Extract<Observation, { type: 'workstream_gone' }>;
 
 // Why a query to the main failed, carried to the query socket's answer.
 class QueryFailure extends Error {
@@ -213,6 +216,8 @@ export class RemoteHost {
 	private turnCount = 0;
 	private readonly bootId: string;
 	private wasBusy = false;
+	// Workstreams gone while no main listened: nothing here says it again, so the next one is told.
+	private untoldGone: GoneReport[] = [];
 	// This machine's crew asking the main (query.sock); they go when the main does.
 	private queries = new PendingCalls<CrewCallResult>();
 
@@ -446,22 +451,50 @@ export class RemoteHost {
 			snapshot,
 		});
 
-		if (isNewRun) {
-			void this.options.restoreHistory((observation) => {
-				if (this.attached !== attachment) {
-					return;
-				}
+		const untold = this.untoldGone;
 
-				if (observation.type === 'history_restored') {
-					for (const item of observation.items) {
-						if (item.kind === 'image') {
-							this.sendMedia(attachment, item.name);
-						}
+		this.untoldGone = [];
+
+		for (const input of untold) {
+			this.send(attachment, { type: 'input', input });
+		}
+
+		if (isNewRun) {
+			this.sendHistory(attachment);
+
+			return;
+		}
+
+		for (const { movedTo } of untold) {
+			if (movedTo !== null) {
+				this.sendHistory(attachment, movedTo);
+			}
+		}
+	}
+
+	private sendHistory(attachment: Attachment, under?: string): void {
+		void this.options.restoreHistory((observation) => {
+			if (this.attached !== attachment) {
+				return;
+			}
+
+			if (observation.type === 'history_restored') {
+				for (const item of observation.items) {
+					if (item.kind === 'image') {
+						this.sendMedia(attachment, item.name);
 					}
 				}
+			}
 
-				this.send(attachment, { type: 'input', input: observation });
-			});
+			this.send(attachment, { type: 'input', input: observation });
+		}, under);
+	}
+
+	// A renamed workstream's conversations, for the main that shows them. With none here, its next hello
+	// brings them.
+	restoreMoved(ref: string): void {
+		if (this.attached?.mainId) {
+			this.sendHistory(this.attached, ref);
 		}
 	}
 
@@ -560,6 +593,12 @@ export class RemoteHost {
 		this.noteBusy();
 
 		const attached = this.attached;
+
+		if (stamped.type === 'workstream_gone' && !attached?.mainId) {
+			this.untoldGone.push(stamped);
+
+			return;
+		}
 
 		// Only reports a main takes from a remote go out (usage limits belong to this machine's login).
 		if (!attached?.mainId || !REMOTE_OBSERVATIONS.has(stamped.type)) {

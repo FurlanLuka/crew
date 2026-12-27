@@ -218,6 +218,22 @@ describe('followRemovals, after each listing of a real crew adapter', () => {
 			'read again',
 		]));
 
+	it('kept on the page’s side alone → asked about too', async () => {
+		const ended: string[] = [];
+		const follow = followRemovals({
+			crew: { readGone: async () => REMOVED },
+			readManager: () => ({
+				listHeld: () => [],
+				endGone: (ref) => void ended.push(ref),
+				stopMisplaced: () => undefined,
+			}),
+			listKept: () => ['signals/main', 'admin/main'],
+		});
+
+		await follow([{ ref: 'admin/main' }]);
+		expect(ended).toEqual(['signals/main']);
+	});
+
 	it('missing from the list, but crew has it → left running', async () =>
 		expect(await refresh({ code: 0, stderr: '' })).toEqual(['misplaced']));
 

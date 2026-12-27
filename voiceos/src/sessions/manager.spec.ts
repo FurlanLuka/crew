@@ -636,6 +636,28 @@ describe('a workstream that is gone from crew', () => {
 		expect(store.state.sessions[REF]).toBeUndefined();
 	});
 
+	it('renamed to a name with a conversation of its own → that one gives way, and stops', async () => {
+		const { store, manager, registryFile } = await createRunning();
+		const NEW = 'store-front/cart';
+		const own = loadRegistry(registryFile)[REF]?.sessionId;
+		const { cwd = '' } = store.state.sessions[REF] ?? {};
+
+		recordSession({ file: registryFile, ref: NEW, sessionId: 'earlier' });
+		recordSession({ file: registryFile, ref: `${NEW}#7`, sessionId: 'earlier-task' });
+		store.dispatch({ type: 'worktrees', worktrees: [{ ...worktree(NEW), cwd }] });
+		store.dispatch({ type: 'activate', ref: NEW });
+		await waitTick();
+		expect(manager.listRunning().toSorted()).toEqual([NEW, REF]);
+
+		manager.endGone(REF, { movedTo: NEW });
+		expect(loadRegistry(registryFile)[NEW]?.sessionId).toBe(own);
+		expect(loadRegistry(registryFile)[`${NEW}#7`]).toBeUndefined();
+		await waitTick();
+		// Started again, in the conversation that moved there.
+		expect(manager.listRunning()).toEqual([NEW]);
+		manager.stopAll();
+	});
+
 	it('its folder made again under it → stopped, its conversation kept for the new one', async () => {
 		const { store, manager, registryFile, cwd } = await createRunning();
 

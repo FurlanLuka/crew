@@ -106,14 +106,19 @@ describe('toHomeData', () => {
 		expect(describeWhere(data)).toBe('4 workstreams on This Mac and studio-mini');
 	});
 
-	it('nothing here, a machine not heard from → says that, never that there is no project', () => {
-		const [first, ...rest] = MACHINES;
-		const away = { ...(first as (typeof MACHINES)[number]), status: 'connecting' as const };
-		const data = toHomeData(overview({ workstreams: [], tasks: [], machines: [away, ...rest] }));
+	it.each([
+		['connecting', false],
+		['unreachable', true],
+	] as const)(
+		'nothing here, a machine %s → says so; the first project offered: %p',
+		(status, isOffered) => {
+			const machines = MACHINES.map((machine) => ({ ...machine, status }));
+			const data = toHomeData(overview({ workstreams: [], tasks: [], machines }));
 
-		expect(hasNoProject(data)).toBe(false);
-		expect(describeWhere(data)).toStartWith('No word from ');
-	});
+			expect(hasNoProject(data)).toBe(isOffered);
+			expect(describeWhere(data)).toStartWith('No word from ');
+		},
+	);
 
 	it('nothing set up → no example, and says so', () => {
 		const data = toHomeData(overview({ workstreams: [], tasks: [], machines: [] }));

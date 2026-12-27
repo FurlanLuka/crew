@@ -1,5 +1,6 @@
-// A workstream removed from crew ends its session here, and one renamed takes its conversation along. Missing from a listing proves nothing (a file
-// crew could not read, a listing that was overtaken), so crew is asked about each one by name first.
+// A workstream removed from crew ends its session here, and one renamed takes its conversation along.
+// Missing from a listing proves nothing (a file crew could not read, a listing that was overtaken), so crew
+// is asked about each one by name first.
 import type { WorktreeInfo } from '../shared/protocol.js';
 import type { CrewAdapter } from '../crew/adapter.js';
 import { createLogger } from '../log.js';
@@ -79,8 +80,10 @@ interface FollowRemovalsOptions {
 	crew: Pick<CrewAdapter, 'readGone'>;
 	// null: not made yet.
 	readManager: () => Pick<SessionManager, 'listHeld' | 'endGone' | 'stopMisplaced'> | null;
+	// Workstreams kept only on the page's side: a mode, a name, a place.
+	listKept?: () => string[];
 	onEnded?: () => void;
-	// Its conversation goes on under this name.
+	// Its conversations go on under this name.
 	onMoved?: (ref: string) => void;
 }
 
@@ -88,11 +91,16 @@ interface FollowRemovalsOptions {
 export const followRemovals = ({
 	crew,
 	readManager,
+	listKept = () => [],
 	onEnded,
 	onMoved,
 }: FollowRemovalsOptions): RemovedSweep => {
 	const sweep = createRemovedSweep({
-		listHeld: () => readManager()?.listHeld() ?? [],
+		listHeld: () => {
+			const manager = readManager();
+
+			return manager ? [...new Set([...manager.listHeld(), ...listKept()])] : [];
+		},
 		readGone: (ref) => crew.readGone(ref),
 		end: (ref, gone) => {
 			readManager()?.endGone(ref, gone);

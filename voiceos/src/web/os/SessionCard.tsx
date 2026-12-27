@@ -5,7 +5,6 @@ import { isServerFailing } from '../crew/derive.js';
 import type { ToolViewProps } from './workspace/define-tool.js';
 import { type ReactNode, useCallback, useMemo } from 'react';
 import type { ApiSession } from '../../api/schema.js';
-import type { Args } from '../../shared/os-protocol.js';
 import type { Action } from '../../shared/protocol.js';
 import { AskDock } from '../components/AskDock.js';
 import { PlanReturnContext } from '../components/PlanSheet.js';

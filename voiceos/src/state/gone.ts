@@ -1,6 +1,6 @@
 // A workstream crew no longer has under its name: removed, or renamed. What this crew server keeps by the
 // name goes with it, or follows it to the new one.
-import { baseRef } from '../shared/machine-ref.js';
+import { baseRef, isSetupRef, machineOf } from '../shared/machine-ref.js';
 import type { Observation, State } from '../shared/protocol.js';
 import type { ReducerResult } from './reducer.js';
 import { withoutEffects } from './helpers.js';
@@ -16,46 +16,68 @@ interface Move {
 const moveRef = ({ from, to }: Move, ref: string): string =>
 	baseRef(ref) === from ? `${to}${ref.slice(from.length)}` : ref;
 
-// What is kept under the new name already wins.
-const moveKeys = <T>(move: Move, record: Record<string, T>): Record<string, T> => {
-	const entries = Object.entries(record);
-	const isMoved = ([ref]: [string, T]): boolean => moveRef(move, ref) !== ref;
-
-	return Object.fromEntries([
-		...entries.filter(isMoved).map(([ref, value]) => [moveRef(move, ref), value]),
-		...entries.filter((entry) => !isMoved(entry)),
-	]);
-};
+// What is still kept under the new name is of one that had it before: it gives way.
+const moveKeys = <T>(move: Move, record: Record<string, T>): Record<string, T> =>
+	Object.fromEntries(
+		Object.entries(record)
+			.filter(([ref]) => baseRef(ref) !== move.to)
+			.map(([ref, value]) => [moveRef(move, ref), value]),
+	);
 
 const moveList = (move: Move, refs: string[]): string[] => [
 	...new Set(refs.map((ref) => moveRef(move, ref))),
 ];
 
-// The conversation shows on under the new name, when its session is still here and the new one is empty.
-const moveStream = ({ from, to }: Move, state: State): State['sessions'] => {
-	const old = state.sessions[from];
-	const next = state.sessions[to];
+// What was said shows on under the new name, a task's too, and the words that waited still go.
+const moveSessions = (move: Move, state: State): State['sessions'] => {
+	const sessions = { ...state.sessions };
 
-	return old && next && next.stream.length === 0
-		? { ...state.sessions, [to]: { ...next, stream: old.stream, requests: old.requests } }
-		: state.sessions;
+	for (const [ref, old] of Object.entries(state.sessions)) {
+		const to = moveRef(move, ref);
+		const next = sessions[to];
+
+		if (to === ref || !next) {
+			continue;
+		}
+
+		sessions[ref] = { ...old, queue: [] };
+		sessions[to] = {
+			...next,
+			queue: [...old.queue, ...next.queue],
+			...(next.stream.length === 0 ? { stream: old.stream, requests: old.requests } : {}),
+		};
+	}
+
+	return sessions;
 };
 
 const follow = (state: State, move: Move): State => ({
 	...state,
 	modes: moveKeys(move, state.modes),
 	names: moveKeys(move, state.names),
+	attachments: moveKeys(move, state.attachments),
 	active: moveList(move, state.active),
 	groups: state.groups.map((group) => ({ ...group, refs: moveList(move, group.refs) })),
-	sessions: moveStream(move, state),
+	sessions: moveSessions(move, state),
 });
 
-// A mode is what the developer allowed that session: one made again under the name starts in Auto. Its name
-// and its place among the active ones stay the developer's.
+const dropKeys = <T>(ref: string, record: Record<string, T>): Record<string, T> =>
+	Object.fromEntries(Object.entries(record).filter(([kept]) => baseRef(kept) !== ref));
+
+// Nothing of it is left for one made again under the name: above all not what it was allowed to do.
 const forget = (state: State, ref: string): State => ({
 	...state,
-	modes: Object.fromEntries(Object.entries(state.modes).filter(([kept]) => baseRef(kept) !== ref)),
+	modes: dropKeys(ref, state.modes),
+	names: dropKeys(ref, state.names),
+	active: state.active.filter((kept) => kept !== ref),
 });
+
+// This Mac's workstreams something is kept of here, whether or not they ever had a conversation.
+export const listKept = ({ modes, names, active }: State): string[] => {
+	const refs = [...Object.keys(modes), ...Object.keys(names), ...active].map(baseRef);
+
+	return [...new Set(refs)].filter((ref) => machineOf(ref) === null && !isSetupRef(ref));
+};
 
 interface ReduceGoneParams {
 	state: State;
