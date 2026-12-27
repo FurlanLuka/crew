@@ -475,18 +475,20 @@ describe('a workstream gone while the machine was out of reach', () => {
 		effects.filter(({ type }) => type === 'worker_start');
 
 	it('removed and made again → never started with what the removed one was allowed', () => {
-		const { state, effects } = back(snapshot({ gone: [{ ref: 'store/main', movedTo: null }] }), [
-			REMOTE,
-		]);
+		const { state, effects } = back(
+			snapshot({ gone: [{ id: 'g1', ref: 'store/main', movedTo: null }] }),
+			[REMOTE],
+		);
 
 		expect(state.modes).toEqual({});
 		expect(startsOf(effects)).toEqual([]);
 	});
 
 	it('renamed → starts under the new name, in its mode', () => {
-		const { effects } = back(snapshot({ gone: [{ ref: 'store/main', movedTo: 'store/cart' }] }), [
-			'vm1:store/cart',
-		]);
+		const { effects } = back(
+			snapshot({ gone: [{ id: 'g1', ref: 'store/main', movedTo: 'store/cart' }] }),
+			['vm1:store/cart'],
+		);
 
 		expect(startsOf(effects)).toEqual([
 			expect.objectContaining({ ref: 'vm1:store/cart', mode: 'bypassPermissions' }),

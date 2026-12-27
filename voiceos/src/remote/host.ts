@@ -213,6 +213,7 @@ export class RemoteHost {
 	private manager: HandsManager;
 	private reporting: Promise<void> = Promise.resolve();
 	private turnCount = 0;
+	private goneCount = 0;
 	private readonly bootId: string;
 	private wasBusy = false;
 	// Workstreams gone while no main listened: nothing here says it again, so the next one is told.
@@ -589,11 +590,19 @@ export class RemoteHost {
 			});
 	}
 
+	private stamp(observation: Observation): Observation {
+		switch (observation.type) {
+			case 'turn_ended':
+				return { ...observation, turnId: `${this.bootId}-${++this.turnCount}` };
+			case 'workstream_gone':
+				return { ...observation, id: `${this.bootId}-${++this.goneCount}` };
+			default:
+				return observation;
+		}
+	}
+
 	private async deliver(observation: Observation): Promise<void> {
-		const stamped =
-			observation.type === 'turn_ended'
-				? { ...observation, turnId: `${this.bootId}-${++this.turnCount}` }
-				: observation;
+		const stamped = this.stamp(observation);
 
 		this.state = trackObservation(this.state, stamped);
 		this.noteBusy();
@@ -601,7 +610,8 @@ export class RemoteHost {
 		const attached = this.attached;
 
 		if (stamped.type === 'workstream_gone') {
-			const gone = { ref: stamped.ref, movedTo: stamped.movedTo };
+			const { id = '', ref, movedTo } = stamped;
+			const gone = { id, ref, movedTo };
 
 			if (!attached?.mainId) {
 				this.untoldGone.push(gone);

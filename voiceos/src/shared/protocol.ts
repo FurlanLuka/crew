@@ -616,7 +616,8 @@ export type Observation =
 	| { type: 'ask_closed'; askId: string }
 	| { type: 'worker_exited'; ref: string; error: string | null }
 	// crew no longer has it under this name; movedTo: the name it was given instead.
-	| { type: 'workstream_gone'; ref: string; movedTo: string | null }
+	// id: a remote's, which may say it twice around a dropped link; the main takes it once.
+	| { type: 'workstream_gone'; ref: string; movedTo: string | null; id?: string }
 	| { type: 'limits'; limits: Limits }
 	| { type: 'history_restored'; ref: string; items: StreamItem[] }
 	// isSettled: a start's watcher reached its verdict, or a routine look.

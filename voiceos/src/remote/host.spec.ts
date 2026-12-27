@@ -141,8 +141,8 @@ describe('RemoteHost', () => {
 		again.say(hello());
 		await tick();
 		expect(goneOf(again.received)).toEqual([
-			{ ref: 'store/main', movedTo: 'store/cart' },
-			{ ref: 'admin/main', movedTo: null },
+			{ id: expect.any(String), ref: 'store/main', movedTo: 'store/cart' },
+			{ id: expect.any(String), ref: 'admin/main', movedTo: null },
 		]);
 		expect(restored).toEqual(['store/cart']);
 
@@ -172,7 +172,7 @@ describe('RemoteHost', () => {
 		awake.say(hello());
 		expect(awake.received[0]).toMatchObject({
 			type: 'hello',
-			snapshot: { gone: [{ ref: 'store/main', movedTo: null }] },
+			snapshot: { gone: [{ id: expect.any(String), ref: 'store/main', movedTo: null }] },
 		});
 	});
 

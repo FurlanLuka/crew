@@ -13,7 +13,7 @@ import { createNetwork, until } from '../../test/support/link.js';
 import { worktree } from '../../test/support/reduce.js';
 import { isActive } from '../shared/active.js';
 import { describeAttached, readAttachmentBytes, storeAttachment } from '../sessions/attachments.js';
-import type { WorktreeInfo } from '../shared/protocol.js';
+import type { Observation, WorktreeInfo } from '../shared/protocol.js';
 import { RemoteHost } from './host.js';
 import { writeSecretFile, type SecretCopy } from '../sessions/secrets.js';
 import { MachineLinks } from './links.js';
@@ -57,10 +57,12 @@ const startHost = ({
 	const registryFile = join(mkdtempSync(join(tmpdir(), 'voiceos-remote-')), 'sessions.json');
 	let manager: SessionManager | null = null;
 	let isBusyThere = false;
+	let report: (observation: Observation) => void = () => undefined;
 	const host = new RemoteHost({
 		version,
 		host: 'vm1',
 		createManager: ({ readSession, emit, sendSecret }) => {
+			report = emit;
 			manager = new SessionManager({
 				readSession,
 				emit,
@@ -98,7 +100,13 @@ const startHost = ({
 		manager?.permissions.answer(askId, { behavior: 'allow', updatedInput: {} });
 	};
 
-	return { host, fake, answerThere, isBusyThere: () => isBusyThere };
+	return {
+		host,
+		fake,
+		answerThere,
+		isBusyThere: () => isBusyThere,
+		report: (observation: Observation) => report(observation),
+	};
 };
 
 interface MainOptions {
@@ -260,6 +268,26 @@ describe('a remote over a link', () => {
 		await until(() => isConnected(store), 'connected');
 
 		expect(store.state.sessions[REF]).toMatchObject({ ref: REF, label: 'store/main' });
+	});
+
+	it('a rename told again after a dropped link → taken once: what was set since stays', async () => {
+		const { host, report } = startHost({ worktrees: [worktree('store/cart')] });
+
+		await host.refreshWorktrees();
+
+		const network = createNetwork(host);
+		const { store } = startMain({ open: network.open });
+		const NEW = 'vm1:store/cart';
+
+		await until(() => isConnected(store), 'connected');
+		store.dispatch({ type: 'rename_session', ref: NEW, name: 'stale' });
+		report({ type: 'workstream_gone', ref: 'store/main', movedTo: 'store/cart' });
+		await until(() => store.state.names[NEW] === undefined, 'the rename');
+		store.dispatch({ type: 'set_mode', ref: NEW, mode: 'ask', by: 'page' });
+		network.cut();
+		await until(() => !isConnected(store), 'dropped');
+		await until(() => isConnected(store), 'back');
+		expect(store.state.modes[NEW]?.mode).toBe('ask');
 	});
 
 	it('a second main → refused: the machine is held', async () => {

@@ -54,6 +54,7 @@ export interface AsideInFlight {
 }
 
 export interface GoneWorkstream {
+	id: string;
 	ref: string;
 	movedTo: string | null;
 }
@@ -277,7 +278,7 @@ const snapshotSchema = z.object({
 	asks: z.array(looseObject.extend({ id: z.string(), ref: z.string(), kind: z.string() })).max(500),
 	asides: z.array(z.object({ ref: z.string(), itemId: z.string() })).max(500),
 	gone: z
-		.array(z.object({ ref: z.string(), movedTo: z.string().nullable() }))
+		.array(z.object({ id: z.string(), ref: z.string(), movedTo: z.string().nullable() }))
 		.max(500)
 		.optional(),
 });
