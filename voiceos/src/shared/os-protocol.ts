@@ -117,7 +117,7 @@ export const actionSpecSchema = z.object({
 	 * runs it, however alike it sounds
 	 */
 	said: z.array(z.string().min(1)).min(1).optional(),
-	/** Its phrases are said with no word between theirs: "tell setup", never "tell the setup script" */
+	/** Its phrases are said with no word but a sound between theirs: "tell setup", never "tell the setup script" */
 	isSaidWhole: z.boolean().optional(),
 	/**
 	 * What it does, when its tool alone does not say: two likely actions of one group are never asked about.

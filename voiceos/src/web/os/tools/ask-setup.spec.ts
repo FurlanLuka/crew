@@ -19,14 +19,18 @@ describe('asking Setup, with a session on screen', () => {
 		['tell set up to start store-front', true],
 		['ask crew to add the signals repo', true],
 		['tell crew to start store-front', true],
+		['ask the Setup session to add the signals repo', true],
+		['tell the crew session to start store-front', true],
+		['ask um setup to add the signals repo', true],
 		['tell the setup script to skip the migrations', false],
 		['set up the signals repo', false],
 		['open Setup', false],
 	])('“%s” → %p', (text, isAsked) => expect(isOffered(text)).toBe(isAsked));
 
-	it('its words are what comes after, in either spelling', () => {
-		const request = 'ask set up to add the signals repo';
-
-		expect(ownTextOf({ action: ask, request, piece: request })).toBe('add the signals repo');
-	});
+	it.each(['ask set up to add the signals repo', 'ask the setup session to add the signals repo'])(
+		'“%s” → its words are what comes after',
+		(request) => {
+			expect(ownTextOf({ action: ask, request, piece: request })).toBe('add the signals repo');
+		},
+	);
 });

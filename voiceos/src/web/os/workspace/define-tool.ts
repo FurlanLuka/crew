@@ -231,7 +231,7 @@ export interface ActionOptions {
 	hint?: string;
 	/** What asks for it, in so many words: a request that says none of these never runs it */
 	said?: string[];
-	// No word may come between a phrase's own.
+	// No word but a sound may come between a phrase's own.
 	isSaidWhole?: boolean;
 	/** Said alone, any of these runs it at once, with no model asked; `isOnly`: nothing else picks it by voice */
 	exact?: { words: string[]; isOnly?: boolean };

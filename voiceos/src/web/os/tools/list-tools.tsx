@@ -376,8 +376,13 @@ const normal = (text: string): string =>
 // The session that sets crew up, by its name, or by "crew", which it was called before.
 const SETUP_NAME = /^(?:the )?(?:(?:crew )?set ?up|crew)(?: session)?$/;
 
-const isCalled = (session: ApiSessionSummary, word: string): boolean =>
-	normal(session.label) === word || toLocalRef(session.ref).split('/').includes(word);
+// "Set up", "set-up" and "setup" are one name.
+const joined = (text: string): string => normal(text).replaceAll(' ', '');
+
+const isCalled = (session: ApiSessionSummary, names: string[]): boolean =>
+	[session.label, ...toLocalRef(session.ref).split('/')].some((each) =>
+		names.includes(joined(each)),
+	);
 
 // Said as a whole name, it opens at once: what only holds the word (crew-docs, a task about crew)
 // asks nothing. A session really called crew comes instead of Setup, one called setup beside it.
@@ -387,10 +392,11 @@ const findSetup = (sessions: ApiSessionSummary[], wanted: string): ApiSessionSum
 	}
 
 	const setup = sessions.filter((session) => session.kind === 'setup');
-	const isCrewSaid = !/set ?up/.test(wanted);
+	const said = joined(wanted.replace(/^the /, '').replace(/ session$/, ''));
+	const isCrewSaid = said === 'crew';
 	const called = sessions
 		.filter(isManaged)
-		.filter((session) => isCalled(session, isCrewSaid ? 'crew' : 'setup'));
+		.filter((session) => isCalled(session, isCrewSaid ? [said] : [said, 'setup']));
 
 	return isCrewSaid && called.length > 0 ? called : [...setup, ...called];
 };

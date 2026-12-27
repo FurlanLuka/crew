@@ -249,6 +249,11 @@ export const CREW_ROOTS = {
 	repos: 'repos',
 } as const;
 
+// Its name in either spelling, the one it had before, and as the session it is.
+const ASK_SETUP = ['ask', 'tell'].flatMap((verb) =>
+	['setup', 'set up', 'crew'].flatMap((name) => [`${verb} ${name}`, `${verb} the ${name} session`]),
+);
+
 export const crewRoots = (): ActionSpec[] => [
 	// "Open crew" alone is a name: a workstream can be called crew, and the search knows (findSessions).
 	root(CREW_ROOTS.crew, `Open ${CREW_LABEL}`, openRef(SETUP_REF), {
@@ -267,7 +272,7 @@ export const crewRoots = (): ActionSpec[] => [
 					question: 'What should Setup do?',
 				}),
 			},
-			said: ['ask setup', 'tell setup', 'ask set up', 'tell set up', 'ask crew', 'tell crew'],
+			said: ASK_SETUP,
 			// “Tell the setup script to …” is for the session on screen.
 			isSaidWhole: true,
 			suggest: false,

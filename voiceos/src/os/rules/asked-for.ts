@@ -23,7 +23,7 @@ const spokenWordsOf = (text: string): string[] =>
 	wordsOf(text).map(({ word }) => word.replaceAll('’', "'"));
 
 /** Where a phrase is said in the text; null when it is not said. */
-const spanOf = (words: string[], phrase: string, between: number): Span | null => {
+const spanOf = (words: string[], phrase: string, isWhole = false): Span | null => {
 	const [first, ...rest] = wordsOf(phrase).map(({ word }) => word);
 
 	for (const [start, word] of words.entries()) {
@@ -33,11 +33,12 @@ const spanOf = (words: string[], phrase: string, between: number): Span | null =
 
 		let at = start;
 		const isSaid = rest.every((wanted) => {
-			const next = words.slice(at + 1, at + 2 + between).indexOf(wanted);
+			const next = words.slice(at + 1, at + 2 + MAX_BETWEEN).indexOf(wanted);
+			const between = words.slice(at + 1, at + 1 + next);
 
 			at += next + 1;
 
-			return next >= 0;
+			return next >= 0 && (!isWhole || between.every((each) => SOUNDS.has(each)));
 		});
 
 		if (isSaid) {
@@ -52,7 +53,7 @@ const spanOf = (words: string[], phrase: string, between: number): Span | null =
 const spansOf = (text: string, { said = [], isSaidWhole }: Asking): Span[] => {
 	const words = wordsOf(text).map(({ word }) => word);
 
-	return said.flatMap((phrase) => spanOf(words, phrase, isSaidWhole ? 0 : MAX_BETWEEN) ?? []);
+	return said.flatMap((phrase) => spanOf(words, phrase, isSaidWhole) ?? []);
 };
 
 const askEndOf = (text: string, asking: Asking): number | null => {

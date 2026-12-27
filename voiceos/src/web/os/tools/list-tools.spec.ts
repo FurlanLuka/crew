@@ -143,6 +143,7 @@ describe('the lists', () => {
 		const setup = summary('setup', { kind: 'setup', label: 'Setup' });
 		const crew = summary('vm1:crew/main', { label: 'crew/main' });
 		const docs = summary('crew-docs/main', { label: 'crew-docs', isActive: false });
+		const named = summary('store/set-up', { label: 'store/set-up' });
 		const tasks = [task(1, { title: 'Update the crew setup docs' })];
 
 		it.each([
@@ -153,6 +154,7 @@ describe('the lists', () => {
 			['crew', [setup, crew, docs], ['vm1:crew/main']],
 			['the crew session', [setup, crew], ['vm1:crew/main']],
 			['crew docs', [setup, docs], ['crew-docs/main']],
+			['set up', [setup, named, crew], ['setup', 'store/set-up']],
 			['signals', [setup], []],
 		])('“%s” → %#', (name, sessions, refs) => {
 			expect(findSessions(overview({ sessions, tasks }), name).map((each) => each.ref)).toEqual(
