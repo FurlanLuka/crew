@@ -180,16 +180,19 @@ const POINTERS = new Set(['this', 'that', 'it', 'these', 'those']);
 const isOnlyAsking = (text: string, { said = [], isSaidWhole }: Asking): boolean => {
 	const isAsking = (word: string) => ASKING.has(word) || OPENERS.has(word);
 
-	// A phrase's words mean it only together, with or without its verb ("ask Setup", "Setup"):
-	// "set up a new session" is a request to Setup.
+	// A phrase's words mean it only together, and its name without the verb only alone: "Setup" is no
+	// text, "set up a new one" is.
 	if (isSaidWhole) {
 		const words = spokenWordsOf(text);
-		const names = said.flatMap((phrase) => [phrase, phrase.slice(phrase.indexOf(' ') + 1)]);
+		const isName = said.some((phrase) => phrase.split(' ').slice(1).join(' ') === words.join(' '));
 
-		return [null, ...names.map((name) => spanOf(words, name, true))].some((span) =>
-			words.every(
-				(word, at) => isAsking(word) || (span !== null && at >= span.start && at < span.end),
-			),
+		return (
+			isName ||
+			[null, ...said.map((phrase) => spanOf(words, phrase, true))].some((span) =>
+				words.every(
+					(word, at) => isAsking(word) || (span !== null && at >= span.start && at < span.end),
+				),
+			)
 		);
 	}
 
