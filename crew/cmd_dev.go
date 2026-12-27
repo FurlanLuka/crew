@@ -696,14 +696,13 @@ func cmdDevLogs() {
 			fmt.Fprintf(os.Stderr, "Error: --follow streams; --json reads once (use --lines)\n")
 			os.Exit(1)
 		}
-		data, err := os.ReadFile(logFile)
+		text, from, err := workspace.ReadLogTail(logFile, lines, workspace.CleanLogLines)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
 		}
 		// Read by an agent or a script: as clean as --json, a terminal alone gets the pane as it was.
 		if isPlain {
-			text := string(data)
 			if follow {
 				text = text[:followFrom(text)]
 			}
@@ -711,11 +710,11 @@ func cmdDevLogs() {
 				fmt.Println(line)
 			}
 			if follow {
-				followClean(logFile, len(text))
+				followClean(logFile, from+int64(len(text)))
 			}
 			return
 		}
-		printJSON(devLogsDoc(res.Ref.String(), serverName, string(data), lines))
+		printJSON(devLogsDoc(res.Ref.String(), serverName, text, lines))
 		return
 	}
 
@@ -777,7 +776,7 @@ func isExportOpen(text string) bool {
 
 // followClean streams what a log gains after its first `from` bytes, cleaned as
 // the lines before it were.
-func followClean(logFile string, from int) {
+func followClean(logFile string, from int64) {
 	cmd := osexec.Command("tail", "-c", fmt.Sprintf("+%d", from+1), "-f", logFile)
 	cmd.Stderr = os.Stderr
 	out, err := cmd.StdoutPipe()

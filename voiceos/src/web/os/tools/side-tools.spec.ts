@@ -4,6 +4,7 @@ import {
 	describeServers,
 	openPageActions,
 	runsView,
+	serverLogs,
 	serversActions,
 	toolsActions,
 } from './side-tools.js';
@@ -66,6 +67,13 @@ describe('the dev servers view', () => {
 		expect(await devServers.load({ fields: { workstream: 'store-front/main' }, api })).toEqual(
 			data,
 		);
+	});
+
+	it('a log → opens without reading it: a slow one never holds the page up', async () => {
+		const { api } = fakeApi({ sessions: OVERVIEW_READS.sessions, servers: data.servers });
+		const fields = { workstream: 'store-front/main', server: 'web' };
+
+		expect(await serverLogs.load({ fields, api })).toEqual(data);
 	});
 
 	it('a run open → back to the list; another session’s exchange → no list to go back to', () => {

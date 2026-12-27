@@ -158,7 +158,8 @@ export interface LogsPaneData {
 	servers: ApiDevServers;
 }
 
-// A log grows without an event: the card follows its lines itself; the pane says which server.
+// A log grows without an event: the card reads and follows its lines itself, so it opens before they
+// are here and a slow read holds up nothing else that is asked; the pane says which server.
 export const serverLogs = defineTool({
 	name: TOOL.serverLogs,
 	fields: z.object({ workstream: z.string().min(1), server: z.string().min(1) }),
@@ -167,7 +168,6 @@ export const serverLogs = defineTool({
 		const [label, servers] = await Promise.all([
 			labelOf(api, fields.workstream),
 			api.load({ kind: 'servers', workstream: fields.workstream }),
-			api.load({ kind: 'logs', workstream: fields.workstream, server: fields.server }),
 		]);
 
 		return { label, servers };
