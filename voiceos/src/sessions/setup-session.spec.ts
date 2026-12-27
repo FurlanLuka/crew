@@ -16,4 +16,9 @@ describe('SETUP_ORIENTATION', () => {
 		expect(first).toContain('`<repo>/main`');
 		expect(first).toContain('say it is ready and stop');
 	});
+
+	it('the page may be on another device → no localhost links, addresses that open there offered', () => {
+		expect(SETUP_ORIENTATION).toContain('never link a localhost address');
+		expect(SETUP_ORIENTATION).toContain('crew dev restart <ref> --proxy');
+	});
 });

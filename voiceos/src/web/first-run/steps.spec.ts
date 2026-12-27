@@ -7,6 +7,7 @@ import {
 	describeGoOn,
 	describeStep,
 	findFirstProject,
+	describeNextAsk,
 	listNextWords,
 	type SetupFacts,
 	setupStepOf,
@@ -207,6 +208,7 @@ describe('listNextWords', () => {
 
 		expect(ready).toContain('open store-front');
 		expect(ready).toContain('open it');
+		expect(ready).toContain('open the store-front/main');
 		const early = listNextWords('server', 'store-front/main');
 
 		expect(early).toContain('continue without one');
@@ -214,6 +216,13 @@ describe('listNextWords', () => {
 		expect(early).toContain('open it anyway');
 		expect(early).not.toContain('continue');
 		expect(early).not.toContain('go on');
+	});
+});
+
+describe('describeNextAsk', () => {
+	it('ready → what else means opening it; Crew still at the dev server → nothing else does', () => {
+		expect(describeNextAsk('talk', 'store-front')).toContain('open or go to store-front');
+		expect(describeNextAsk('server', 'store-front')).toBeNull();
 	});
 });
 

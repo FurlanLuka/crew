@@ -25,6 +25,25 @@ describe('Crew while a first project is set up', () => {
 	});
 });
 
+describe('the setup row’s button, by voice', () => {
+	const nextOf = (hint: string | null) =>
+		byId(
+			sessionActions({
+				...toSessionPaneData({ ...main, kind: 'setup', ref: 'setup' }, overview()),
+				setupNext: { label: 'Open store-front', words: ['open it'], hint },
+			}),
+			'setup_next',
+		);
+
+	it('no hint → its exact words alone; a hint → other words may mean it too', () => {
+		expect(nextOf(null)?.exact).toEqual({ words: ['open it'], isOnly: true });
+		expect(nextOf('asked to open it')).toMatchObject({
+			exact: { words: ['open it'], isOnly: false },
+			hint: 'asked to open it',
+		});
+	});
+});
+
 describe('the session view', () => {
 	it('a main session → its title, its state for voice, never its words', () => {
 		const data = toSessionPaneData(

@@ -357,6 +357,8 @@ Questions you mark with "by the way" don't queue: they are answered aside (see
 - A screenshot, chart or diagram that a session makes shows inline in its stream. crew's server stores
   the image and serves it itself, so it shows on your phone too. Click one to open it
   over the page; click again for its full size. Images are kept for 30 days.
+- A `localhost` address a session links is a link only on the computer crew runs on. On another device it is
+  plain text that says so.
 - Docs and artifacts a session links (claude.ai artifacts, Google Docs, Sheets and Slides, Drive
   files, Notion pages) become cards in its stream. Click one to open it.
 - A sub-agent is its "start a subagent" line in the session's stream, marked **· open**. Click it to open

@@ -487,6 +487,9 @@ h1 {
 .md a {
 	color: #fff;
 }
+.md-far {
+	color: var(--label-3);
+}
 .md hr {
 	border: 0;
 	border-top: 1px solid var(--hair);

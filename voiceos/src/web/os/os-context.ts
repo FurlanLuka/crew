@@ -86,6 +86,8 @@ export interface SetupInfo {
 export interface SetupNext {
 	label: string;
 	words: string[];
+	// What else said means it; null: nothing but its words.
+	hint: string | null;
 }
 
 export const SetupContext = createContext<SetupInfo>({

@@ -500,7 +500,7 @@ describe('the first run, talked to', () => {
 		await context.close();
 	});
 
-	it.each(['Open store-front.', 'Open it.'])(
+	it.each(['Open store-front.', 'Open it.', 'Can you open the store front? Main.'])(
 		'ready, "%s" said → its session opens',
 		async (words) => {
 			const { context, page } = await openQuiet('/');

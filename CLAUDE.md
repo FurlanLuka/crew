@@ -586,7 +586,7 @@ until it restarts.
   (`use-crew-everywhere.ts`), and a pane's data holds refs and names only, so no value reaches voice or a
   log. A workstream value is set there and goes to crew alone. The workstream card is its session, its
   servers, then two closed folds (Environment; Change or remove): a failure lives in the servers card, never
-  in a fold. An address is a link only where it opens (`web/opens-here.ts`, the rule voice uses too). "Ask
+  in a fold. An address is a link only where it opens (`web/opens-here.ts`, the rule voice uses too, and the links in what sessions write). "Ask
   Crew" rows put a sentence in Crew's box (`ask-crew.ts`); only a complete one ("fix it", "set it up", and in
   Crew's own empty card any that does not end in a space, `sentence.ts`) sends. `setup-job.ts` reads what Crew
   sets up from its commands; its checks (`setup-checks.ts`, `SetupChecksCard`) open beside Crew by themselves,
@@ -602,7 +602,7 @@ until it restarts.
   row's own button when it has none → the project's session, opened by the row's **Open** and never by itself,
   then `POST /api/v1/onboarded`. Nothing is put in Crew's box unasked. Meanwhile words said to Crew never mean a
   root action (`isAlone` on its pane result, `spokenRoots`), the row's button is an action of Crew's card with
-  exact words (`setup-next.ts`), Crew stays the big card and the top bar is the wordmark alone (`use-setup.ts`).
+  exact words, and any others that mean it once the project is ready (`setup-next.ts`, `describeNextAsk`), Crew stays the big card and the top bar is the wordmark alone (`use-setup.ts`).
   Skip setup lands on Home, whose "Set up your first project" starts it again while there is no workstream.
   Passed without Claude Code, Crew's empty card says what to install (`CrewHello`).
   `/ws` only answers an earlier release's page, so that it reloads itself (`gateway/server.ts`).

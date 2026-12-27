@@ -20,6 +20,7 @@ import {
 	describeBehind,
 	describeDone,
 	describeGoOn,
+	describeNextAsk,
 	describeStep,
 	findFirstProject,
 	listNextWords,
@@ -227,7 +228,14 @@ export const useSetup = ({ firstRun, main }: UseSetupParams): Setup => {
 		(): SetupInfo => ({
 			isOn,
 			readyRef,
-			next: saidLabel === null ? null : { label: saidLabel, words: listNextWords(step, label) },
+			next:
+				saidLabel === null
+					? null
+					: {
+							label: saidLabel,
+							words: listNextWords(step, label),
+							hint: describeNextAsk(step, label),
+						},
 		}),
 		[isOn, readyRef, saidLabel, step, label],
 	);

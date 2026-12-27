@@ -41,7 +41,7 @@ page takes you through setting up your first project, on the real page:
    for now: a project can hold several, and you can add the others later.
 3. **Dev server.** If the repo has one, Crew starts it and the row goes on once it runs and Crew is done. If it has
    none, press **Continue without one**; to add one later, tell Crew how it starts.
-4. **Talk to Claude.** Press **Open** with the project's name when you are ready, or say "open it": its own session opens,
+4. **Talk to Claude.** Press **Open** with the project's name when you are ready, or say "open it" or "open the store front": its own session opens,
    and you can talk to Claude about the repo. Nothing opens by itself before that.
 
 ![The first run's first step, Get ready: Claude Code is installed and signed in, and Soniox, Jev and Anthropic can each take a key](../images/crew/first-run.png)

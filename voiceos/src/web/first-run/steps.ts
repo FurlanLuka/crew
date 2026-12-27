@@ -190,10 +190,17 @@ export const describeGoOn = ({ label, serverCount, servers }: SetupFacts): strin
 // an answer to Crew.
 export const listNextWords = (step: SetupStep, label: string): string[] => {
 	const [project = label] = label.split('/');
-	const open = [`open ${label}`, `open ${project}`];
+	const names = [...new Set([label, project])].flatMap((name) => [name, `the ${name}`]);
+	const open = names.map((name) => `open ${name}`);
 
 	return step === 'talk'
-		? [...open, 'open it', 'open the project', 'open the session']
+		? [
+				'open it',
+				'open it up',
+				...['open', 'open up', 'go to', 'take me to'].flatMap((verb) =>
+					[...names, 'the project', 'the session'].map((what) => `${verb} ${what}`),
+				),
+			]
 		: [
 				...open,
 				...open.map((words) => `${words} anyway`),
@@ -201,6 +208,13 @@ export const listNextWords = (step: SetupStep, label: string): string[] => {
 				'continue without one',
 			];
 };
+
+// What else means the button, for the model to pick by: people call their project by other names. Null while
+// Crew is still at work, when such words are for it.
+export const describeNextAsk = (step: SetupStep, label: string): string | null =>
+	step === 'talk'
+		? `asked to open or go to ${label}, just set up and ready, by any name for the project, its repo or its app: “open the app”, “can you open the shop”, “let’s go there”. Never a question, or words about changing its setup`
+		: null;
 
 export const describeDone = (label: string): string =>
 	`You can now talk to Claude about ${label}. Press crew, at the top left, for home.`;

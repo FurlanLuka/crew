@@ -24,5 +24,9 @@ interface OpensHereParams {
 export const isLocalPage = (page: PageAddress): boolean =>
 	isLoopback(page.hostname) && !isPhonePath(page.pathname);
 
+// A link in what a session wrote. Anything but a full address is left as it is.
+export const isLinkOutOfReach = (href: string | undefined, page: PageAddress): boolean =>
+	href !== undefined && URL.canParse(href) && !opensHere({ url: href, isRemote: false, page });
+
 export const opensHere = ({ url, isRemote, page }: OpensHereParams): boolean =>
 	!isLoopback(new URL(url).hostname) || (!isRemote && isLocalPage(page));

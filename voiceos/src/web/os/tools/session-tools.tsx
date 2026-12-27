@@ -272,11 +272,12 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 					hint: ONLY_ASKED('show the checks'),
 				},
 			),
-		// Only its exact words: any others are for Crew.
+		// Without a hint only its exact words press it: any others are for Crew.
 		data.setupNext &&
 			action('setup_next', data.setupNext.label, setupNext.with({ label: data.setupNext.label }), {
 				suggest: false,
-				exact: { words: data.setupNext.words, isOnly: true },
+				exact: { words: data.setupNext.words, isOnly: data.setupNext.hint === null },
+				...(data.setupNext.hint === null ? {} : { hint: data.setupNext.hint }),
 			}),
 		// Set up on it, nothing said opens another session's card.
 		!data.isAlone && needsAction(),
