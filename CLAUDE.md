@@ -490,7 +490,7 @@ until it restarts.
   its top row; each line one line with an ellipsis and its text in `title`; on a phone the same as
   150px chips in one row; drawn only once one exists: until then the card has the width and Sessions / All
   tasks sit in the top bar, `ListButtons`; a phone has no strip); Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
-  **Home** (`HomeCard.tsx`, `home.ts` pure) is where Chat starts, what the wordmark opens and where closing the last card
+  **Home** (`HomeCard.tsx`, `home.ts` pure) is where Chat starts, what the end of Sessions leads to (the wordmark opens Sessions) and where closing the last card
   lands: what you can do, each row an action its pane has (so its words work by voice too) or words left in Crew's box, and in the same card what needs you, what
   finished and what works; it is never a rail entry. A session's
   Agents button counts its own running sub-agents (`session.subagents`) and opens `RunsCard`; nothing lists every session's. Every card is a

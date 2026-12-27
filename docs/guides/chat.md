@@ -160,7 +160,7 @@ from `API_URL`. Each dev command must listen on the port crew hands it in `$PORT
 
 ## Home
 
-Chat opens on **Home**, and the crew mark at the top left always brings you back to it. On the left is
+Chat opens on **Home**, and closing the last card lands there. The crew mark at the top left opens **Sessions**, and **What you can do** at the end of that list, or "go home" with voice on, brings you back to Home. On the left is
 what you can do, in four groups: start work, follow it, run your apps, set things up. Each row does
 what it says when you click it, and with voice on, a row in quotes can be said as it is written.
 **Everything you can say** has the rest. On the right is what needs you, what finished and what is at

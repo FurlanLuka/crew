@@ -212,7 +212,7 @@ describe('the first run', () => {
 		await isInSession(page);
 		// Leaving that session puts the closing words away.
 		await page.getByRole('button', { name: 'crew Chat' }).click();
-		await waitForTitle(page, HOME);
+		await waitForTitle(page, 'Sessions');
 		expect(await row(page).count()).toBe(0);
 		await context.close();
 	});
@@ -313,6 +313,7 @@ describe('the first run', () => {
 
 		await waitForTitle(page, 'Settings');
 		await page.getByRole('button', { name: 'crew Chat' }).click();
+		await page.getByRole('button', { name: HOME }).click();
 		await page.getByRole('button', { name: /Set up your first project/ }).click();
 		await page.getByRole('heading', { name: 'Welcome to crew' }).waitFor();
 		await page.getByRole('button', { name: 'Skip setup' }).click();

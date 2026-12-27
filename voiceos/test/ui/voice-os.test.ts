@@ -48,20 +48,23 @@ describe('the tab', () => {
 		await context.close();
 	});
 
-	it('the wordmark opens Home, which is never on the rail; Crew is one entry there', async () => {
+	it('the wordmark opens Sessions, whose end leads to Home; Home is never on the rail, Setup is one entry there', async () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`);
 		const entries = page.locator('.os-entry-title');
 
 		await waitForTitle(page, FRONT);
 		expect(await entries.allInnerTexts()).toEqual(['Crew']);
 		await page.getByRole('button', { name: 'crew Chat' }).click();
+		await waitForTitle(page, 'Sessions');
+		await waitUntil(() => page.url().endsWith('/chat/sessions'));
+		await bigCard(page).getByRole('button', { name: 'What you can do' }).click();
 		await waitForTitle(page, 'What you can do');
 		expect(await entries.count()).toBe(0);
 		await waitUntil(() => page.url().endsWith('/chat'));
 
-		await page.getByRole('button', { name: 'Ask Crew' }).click();
-		await waitForTitle(page, 'Crew');
-		expect(await entries.allInnerTexts()).toEqual([FRONT]);
+		await page.getByRole('button', { name: 'Ask Setup' }).click();
+		await waitForTitle(page, 'Setup');
+		expect(await entries.allInnerTexts()).toEqual(['Sessions', FRONT]);
 
 		// Back walks through Home too.
 		await page.getByRole('button', { name: /Back/ }).first().click();

@@ -5,7 +5,7 @@
 import { root } from '../workspace/define-tool.js';
 import { type ActionSpec, OPEN_BY_NAME } from '../../../shared/os-protocol.js';
 import { SETUP_REF } from '../../../shared/machine-ref.js';
-import type { Screen } from '../nav.js';
+import { HOME_ROOT, type Screen } from '../nav.js';
 import {
 	allTasks,
 	FIND_PARAMS,
@@ -60,7 +60,7 @@ export const TOOLS = [
 ];
 
 export const ROOT = {
-	home: 'home',
+	home: HOME_ROOT,
 	needs: 'needs',
 	sessions: 'sessions',
 	group: 'group',
