@@ -643,8 +643,14 @@ describe('isSameFolder', () => {
 		['another folder', { ...born, disk: '1:8' }, false],
 		['deleted, and its number given again', { ...born, bornMs: 800, changedMs: 900 }, false],
 		['a disk with no birth times', { ...born, bornMs: 0, changedMs: 900 }, true],
-		['one that says the last change instead', { ...born, bornMs: 900, changedMs: 900 }, true],
+		['deleted, and made again empty', { ...born, bornMs: 900, changedMs: 900 }, false],
 	])('%s', (_, now, isSame) => expect(isSameFolder(born, now)).toBe(isSame));
+
+	it('a disk that says the last change for the birth → the same folder', () => {
+		const before = { ...born, bornMs: 150 };
+
+		expect(isSameFolder(before, { ...born, bornMs: 900, changedMs: 900 })).toBe(true);
+	});
 });
 
 describe('removed while its Claude is still starting', () => {

@@ -7,7 +7,7 @@ import { LOCAL_MACHINE } from '../../../shared/machine-ref.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { useCrew } from '../../crew/api.js';
 import { isJobUnsettled } from '../../crew/setup-checks.js';
-import { findSetupJob, joinStream, type SetupJob } from '../../crew/setup-job.js';
+import { findSetupJob, joinStream, settleJob, type SetupJob } from '../../crew/setup-job.js';
 import type { CrewWorktree } from '../../crew/types.js';
 import { toStreamItem } from '../adapt.js';
 import { isWorking } from '../look.js';
@@ -29,7 +29,7 @@ let kept: StreamItem[] = [];
 export const useSetupJob = (session: ApiSession | null): SetupJob | null => {
 	const items = session?.kind === 'setup' ? session.stream.items : null;
 
-	return useMemo(() => {
+	const job = useMemo(() => {
 		if (!items) {
 			return null;
 		}
@@ -38,6 +38,13 @@ export const useSetupJob = (session: ApiSession | null): SetupJob | null => {
 
 		return findSetupJob(kept);
 	}, [items]);
+	const worktrees = useCrew<CrewWorktree[]>(
+		job?.machine ?? LOCAL_MACHINE,
+		job?.unproven ? { type: 'ls_worktrees' } : null,
+		{ pollMs: POLL_MS },
+	);
+
+	return useMemo(() => job && settleJob(job, worktrees.data), [job, worktrees.data]);
 };
 
 // What Crew does now is this.

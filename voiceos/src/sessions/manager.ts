@@ -121,10 +121,14 @@ const readFolderId = (path: string): FolderId | null => {
 };
 
 // A disk may give a new folder the number of the one just deleted: its birth tells them apart. Where a disk
-// keeps none, it reads as 0 or as the last change, which moves with every file made in it.
-export const isSameFolder = (before: FolderId, now: FolderId): boolean =>
-	before.disk === now.disk &&
-	(before.bornMs === now.bornMs || now.bornMs === 0 || now.bornMs === now.changedMs);
+// keeps none, it reads as 0 or as the last change, which moves with every file made in it. That is believed
+// only of a folder that read so from the start: one just made reads the same on any disk.
+export const isSameFolder = (before: FolderId, now: FolderId): boolean => {
+	const hasNoBirth =
+		now.bornMs === 0 || (before.bornMs === before.changedMs && now.bornMs === now.changedMs);
+
+	return before.disk === now.disk && (before.bornMs === now.bornMs || hasNoBirth);
+};
 
 export class SessionManager {
 	// Owns processes, never state: every change it observes goes back through emit.

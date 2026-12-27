@@ -138,7 +138,7 @@ const describeServerStep = ({
 	if (down) {
 		return isCrewWorking
 			? `${down.name} stopped. Crew is on it`
-			: `${down.name} stopped. Ask Crew to fix it, or go on`;
+			: `${down.name} stopped. Ask Crew to fix it, or open it anyway`;
 	}
 
 	if (servers.length > 0) {
@@ -150,8 +150,8 @@ const describeServerStep = ({
 	}
 
 	return serverCount > 0
-		? 'Found, not running. Ask Crew to start it, or go on'
-		: 'None found, which is fine. Continue, and to add one later tell Crew how it starts';
+		? 'Found, not running. Ask Crew to start it, or open it anyway'
+		: 'None found, which is fine. Continue without one, or tell Crew how it starts';
 };
 
 export const describeStep = (step: SetupStep, facts: SetupFacts): string => {
@@ -194,7 +194,12 @@ export const listNextWords = (step: SetupStep, label: string): string[] => {
 
 	return step === 'talk'
 		? [...open, 'open it', 'open the project', 'open the session']
-		: [...open, ...open.map((words) => `${words} anyway`), 'continue without one'];
+		: [
+				...open,
+				...open.map((words) => `${words} anyway`),
+				'open it anyway',
+				'continue without one',
+			];
 };
 
 export const describeDone = (label: string): string =>

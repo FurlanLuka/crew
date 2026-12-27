@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { StreamItem } from '../../shared/protocol.js';
-import { findSetupJob, joinStream } from './setup-job.js';
+import { findSetupJob, joinStream, settleJob } from './setup-job.js';
 
 let next = 0;
 const ran = (command: string): StreamItem => ({
@@ -150,6 +150,12 @@ describe('findSetupJob', () => {
 			'crew rm repo store-front/main store-api',
 			{ ...whole, repos: ['store-front'] },
 		],
+		[
+			'one of its repos, the old way',
+			'crew rm workspace store-front store-api',
+			{ ...whole, repos: ['store-front'] },
+		],
+		['a repo of another workstream', 'crew rm repo store-front/wrk1 store-api', whole],
 		['on another machine', 'crew server machines run vm1 -- rm workstream store-front/main', whole],
 	])('%s removed → the job stays', (_, command, job) =>
 		expect(jobOf([...both, ran(command), answered()])).toEqual(job),
@@ -219,6 +225,42 @@ describe('joinStream', () => {
 		expect(findSetupJob(joinStream([add, second], removed))?.repos).toEqual(['store-front']);
 	});
 
-	it('nothing in common, a long time later → only what is there now', () =>
-		expect(joinStream([add], [made])).toEqual([made]));
+	it('lines went by unseen → still the same job', () =>
+		expect(findSetupJob(joinStream([add, second], [made]))?.repos).toEqual([
+			'store-front',
+			'store-api',
+		]));
+
+	it('a cleared conversation → nothing kept', () => expect(joinStream([add], [])).toEqual([]));
+});
+
+describe('settleJob', () => {
+	const REF = 'store-front/main';
+	const made = ran(`crew add workstream ${REF} store-front`);
+
+	const settle = (command: string, refs: string[] | null, more: StreamItem[] = []) => {
+		const job = findSetupJob([made, ran(command), answered(), ...more]);
+
+		return job && settleJob(job, refs?.map((ref) => ({ ref })) ?? null);
+	};
+
+	it.each([
+		`crew rm workstream ${REF} 2>&1 | tail -5`,
+		`crew rm workstream ${REF}; crew ls workstreams`,
+	])('%s → gone once crew no longer lists it', (command) => {
+		expect(settle(command, null)?.ref).toBe(REF);
+		expect(settle(command, [REF])?.ref).toBe(REF);
+		expect(settle(command, ['signals/main'])).toBeNull();
+	});
+
+	it('a piped rename → followed under its new name', () =>
+		expect(settle(`crew rename workstream ${REF} wrk1 | tail -2`, ['store-front/wrk1'])?.ref).toBe(
+			'store-front/wrk1',
+		));
+
+	it('made again after it → no longer in doubt', () =>
+		expect(settle(`crew rm workstream ${REF} | cat`, [], [made])?.ref).toBe(REF));
+
+	it('nothing in doubt → never dropped for a missing row', () =>
+		expect(settle('crew ls repos', [])?.ref).toBe(REF));
 });

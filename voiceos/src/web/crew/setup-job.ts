@@ -14,6 +14,9 @@ export interface SetupJob {
 	ref: string | null;
 	// Nothing was said to Crew since: what it does now is this.
 	isCurrent: boolean;
+	// A line that does not prove its commands ("crew rm … | tail") removed or renamed its workstream:
+	// where it would be now, null for removed. crew's own list settles it.
+	unproven?: { ref: string | null };
 }
 
 type Step =
@@ -160,6 +163,23 @@ interface FoldStepParams {
 	step: Step;
 }
 
+type Move = Extract<Step, { kind: 'removed' | 'renamed' }>;
+
+const isMove = (step: Step): step is Move => step.kind === 'removed' || step.kind === 'renamed';
+
+const isMoveOf = (job: SetupJob, machine: string | null, step: Move): boolean =>
+	job.machine === machine &&
+	job.ref !== null &&
+	isSameWorkstream(step.kind === 'renamed' ? step.from : step.name, job.ref);
+
+const foldUnproven = ({ progress, machine, step }: FoldStepParams): Progress => {
+	const { job, known } = progress;
+
+	return job && isMove(step) && isMoveOf(job, machine, step)
+		? { job: { ...job, unproven: { ref: step.kind === 'renamed' ? step.to : null } }, known }
+		: progress;
+};
+
 const foldStep = ({ progress, id, machine, step }: FoldStepParams): Progress => {
 	const { job, known } = progress;
 
@@ -167,17 +187,13 @@ const foldStep = ({ progress, id, machine, step }: FoldStepParams): Progress => 
 		return foldRepoRemoved(progress, { machine, name: step.name, ref: step.ref });
 	}
 
-	if (step.kind === 'removed' || step.kind === 'renamed') {
-		const isHere = job !== null && job.machine === machine && job.ref !== null;
-
-		if (step.kind === 'renamed') {
-			return isHere && isSameWorkstream(step.from, job.ref ?? '')
-				? { job: { ...job, ref: step.to }, known }
-				: progress;
+	if (isMove(step)) {
+		if (!job || !isMoveOf(job, machine, step)) {
+			return progress;
 		}
 
 		// Its workstream gone, a repo left on crew's list is no setup.
-		return isHere && isSameWorkstream(step.name, job.ref ?? '') ? { job: null, known } : progress;
+		return { job: step.kind === 'renamed' ? { ...job, ref: step.to } : null, known };
 	}
 
 	const base: SetupJob =
@@ -200,7 +216,10 @@ const foldStep = ({ progress, id, machine, step }: FoldStepParams): Progress => 
 	// Its project alone names the one already known.
 	const ref = base.ref !== null && isRowOf({ ref: base.ref }, step.ref) ? base.ref : step.ref;
 
-	return { job: { ...base, ref, repos: withRepos(setUpHere) }, known };
+	return {
+		job: { ...base, ref, repos: withRepos(setUpHere), unproven: undefined },
+		known,
+	};
 };
 
 const foldItem = (progress: Progress, item: StreamItem, outcome: boolean | null): Progress => {
@@ -218,9 +237,13 @@ const foldItem = (progress: Progress, item: StreamItem, outcome: boolean | null)
 	return readCrewCalls(item.summary.slice('run '.length)).reduce((sum, call) => {
 		const step = stepOf(call);
 
-		return step && ((outcome && call.isProven) || !needsSuccess(step))
-			? foldStep({ progress: sum, id: item.id, machine: call.machine, step })
-			: sum;
+		if (!step || (needsSuccess(step) && !outcome)) {
+			return sum;
+		}
+
+		const fold = needsSuccess(step) && !call.isProven ? foldUnproven : foldStep;
+
+		return fold({ progress: sum, id: item.id, machine: call.machine, step });
 	}, progress);
 };
 
@@ -230,13 +253,29 @@ export const findSetupJob = (stream: StreamItem[]): SetupJob | null =>
 		known: [],
 	} as Progress).job;
 
+// An unproven removal or rename, by crew's list; null rows: not read yet.
+export const settleJob = (job: SetupJob, rows: { ref: string }[] | null): SetupJob | null => {
+	const { unproven, ref, ...rest } = job;
+
+	if (!unproven || !rows || (ref !== null && rows.some((row) => isRowOf(row, ref)))) {
+		return job;
+	}
+
+	return unproven.ref === null ? null : { ...rest, ref: unproven.ref };
+};
+
 const MAX_KEPT = 1_000;
 
-// The page holds only the latest lines, and a long setup outlives its first ones: they are kept here for as
-// long as each reading still overlaps the one before.
+// The page holds only the latest lines, and a long setup outlives its first ones: they are kept here, also
+// across lines that went by while Crew's card was closed. None at all is a new conversation.
 export const joinStream = (kept: StreamItem[], latest: StreamItem[]): StreamItem[] => {
 	const [first] = latest;
-	const at = first ? kept.findIndex((item) => item.id === first.id) : -1;
 
-	return at < 0 ? latest : [...kept.slice(0, at), ...latest].slice(-MAX_KEPT);
+	if (!first) {
+		return [];
+	}
+
+	const at = kept.findIndex((item) => item.id === first.id);
+
+	return [...(at < 0 ? kept : kept.slice(0, at)), ...latest].slice(-MAX_KEPT);
 };

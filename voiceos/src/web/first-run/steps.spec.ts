@@ -139,11 +139,11 @@ describe('describeStep', () => {
 		[
 			'none',
 			{ serverCount: 0 },
-			'None found, which is fine. Continue, and to add one later tell Crew how it starts',
+			'None found, which is fine. Continue without one, or tell Crew how it starts',
 		],
-		['one, stopped', {}, 'Found, not running. Ask Crew to start it, or go on'],
+		['one, stopped', {}, 'Found, not running. Ask Crew to start it, or open it anyway'],
 		['starting', { servers: [server('starting')] }, 'It is starting'],
-		['died', { servers: [server('died')] }, 'web stopped. Ask Crew to fix it, or go on'],
+		['died', { servers: [server('died')] }, 'web stopped. Ask Crew to fix it, or open it anyway'],
 		[
 			'up, Crew talks',
 			{ servers: [server('running')], isCrewWorking: true },
@@ -208,6 +208,7 @@ describe('listNextWords', () => {
 
 		expect(early).toContain('continue without one');
 		expect(early).toContain('open store-front anyway');
+		expect(early).toContain('open it anyway');
 		expect(early).not.toContain('continue');
 		expect(early).not.toContain('go on');
 	});
