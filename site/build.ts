@@ -369,7 +369,7 @@ function checkLinks(): void {
     // The page's own address and its preview picture are written in full.
     const html = readFileSync(join(DIST_DIR, file), 'utf8').replaceAll(`"${SITE_URL}/`, '"/');
 
-    for (const [, link = ''] of html.matchAll(/ (?:href|src|srcset|content)="([/#][^"]*)"/g)) {
+    for (const [, link = ''] of html.matchAll(/ (?:(?:href|src|srcset)="(?=[/#])|content="(?=\/))([^"]*)"/g)) {
       const [address = '', anchor] = link.split('#');
       const path = address.split('?')[0];
       const target = path ? fileOf(path) : join(DIST_DIR, file);
