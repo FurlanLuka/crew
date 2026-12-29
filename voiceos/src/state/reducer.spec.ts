@@ -842,6 +842,12 @@ describe('turn_ended', () => {
 			ended('Both work.\nShould I use a cache, e.g. Redis?').sessions['store/main']?.needsUser
 				?.text,
 		).toBe('Should I use a cache, e.g. Redis?');
+
+		const long = ended(`I ${'and '.repeat(200)}so, push it?`).sessions['store/main']?.needsUser
+			?.text;
+
+		expect(long).toHaveLength(300);
+		expect(long?.endsWith('so, push it?')).toBe(true);
 	});
 
 	it('no tag, a reply to a send that closes on a question → it waits on the developer for that question', () => {

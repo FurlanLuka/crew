@@ -45,7 +45,6 @@ import {
 	withoutEffects,
 	isShownAlready,
 	createSession,
-	truncateText,
 } from './helpers.js';
 import { promoteQueued } from './delivery.js';
 import { reduceSessionCommand } from './session-commands.js';
@@ -162,7 +161,10 @@ const readClosingQuestion = (text: string): string | null => {
 
 	const last = stripTags(body).split(/\n+/).flatMap(splitSentences).at(-1);
 
-	return last ? truncateText(last, MAX_QUESTION_CHARS) : null;
+	// Cut at its front: the question is at its end.
+	return last && last.length > MAX_QUESTION_CHARS
+		? `…${last.slice(1 - MAX_QUESTION_CHARS)}`
+		: (last ?? null);
 };
 
 const findAskKind = (state: State, askId: string): PendingAsk['kind'] | null =>

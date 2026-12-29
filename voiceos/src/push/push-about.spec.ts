@@ -146,6 +146,15 @@ describe('aboutOf', () => {
 		['Should I open <https://x.example.com/?token=secret>?', 'Should I open …?'],
 		['See [the docs](https://x.example.com/a_(b)?k=secret "Docs") now.', 'See the docs now.'],
 		['Use <code>curl -H secret</code> now.', 'Use … now.'],
+		['Open mac.example.com/phone/secret on it.', 'Open … on it.'],
+		['Should I open localhost:3000/a?k=secret?', 'Should I open …?'],
+		['See www.example.com/?k=secret.', 'See ….'],
+		[
+			'Changed src/push/push-about.ts in store-front/main.',
+			'Changed src/push/push-about.ts in store-front/main.',
+		],
+		['Run <kbd>curl -H secret</kbd> now.', 'Run … now.'],
+		['curl -H secret</code>?', 'Open it to read the reply.'],
 		['    curl -H secret\n\nThat was it.', 'Open it to read the reply.'],
 	])('"%s" → "%s"', (reply, lead) =>
 		expect(aboutOf(createFixtureState(), { id: 'f', ref: REF, kind: 'finished', reply }).lead).toBe(

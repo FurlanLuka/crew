@@ -8,6 +8,8 @@ describe('splitSentences', () => {
 		['One.\nTwo.', ['One.', 'Two.']],
 		['It is done. npm test passes', ['It is done.', 'npm test passes']],
 		['Push it? npm test runs.', ['Push it?', 'npm test runs.']],
+		['It runs at 9 a.m. Should I push it?', ['It runs at 9 a.m.', 'Should I push it?']],
+		['Done in v2. Should I push?', ['Done in v2.', 'Should I push?']],
 		['He asked "which one?" Then left.', ['He asked "which one?"', 'Then left.']],
 	])('%j → %j', (text, sentences) => expect(splitSentences(text)).toEqual(sentences));
 

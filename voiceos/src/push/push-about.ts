@@ -17,6 +17,10 @@ export interface About {
 	context: string | null;
 }
 
+// "mac.example.com/phone/key", "localhost:3000/x", "www.example.com": one without its "https://".
+const BARE_ADDRESS_PATTERN =
+	/\b(?:www\.[^\s<>]*|(?:(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?|[\w.-]+:\d+)[/?][^\s<>]*)[^\s<>.,;:!?)\]"'”’]/gi;
+
 // Never anything marked as code: it may be the command, or a key. Marks that do not pair up leave no way
 // to tell which side is code, so then there are no words at all. A web address goes too: it may sign
 // someone in, and it cannot be tapped here.
@@ -24,13 +28,18 @@ const toPlainLine = (text: string): string => {
 	const [prose = ''] = text.split(/`{3}|~{3}|^(?: {4}|\t)/m);
 	const plain = prose
 		.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, '…')
-		.replace(/<(code|pre)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, '…');
+		.replace(/<(code|pre|kbd|samp|tt|var)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, '…');
 
-	return (prose.match(/`+/g)?.length ?? 0) % 2 === 1 || plain.includes('`')
+	const isUnpaired =
+		(prose.match(/`+/g)?.length ?? 0) % 2 === 1 ||
+		/`|<\/(?:code|pre|kbd|samp|tt|var)>/i.test(plain);
+
+	return isUnpaired
 		? ''
 		: stripTags(plain)
 				.replace(/!?\[([^[\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1')
 				.replace(/<?\b\w+:\/\/[^\s<>]*[^\s<>.,;:!?)\]"'”’]>?/g, '…')
+				.replace(BARE_ADDRESS_PATTERN, '…')
 				.replace(/<\/?[a-z][^<>]*>/gi, '')
 				.replace(/^[ \t]*(?:[#>]+|[-*])(?:[ \t]+|$)/gm, '')
 				.replace(/\*\*/g, '')

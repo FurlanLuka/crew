@@ -48,10 +48,19 @@ const ENDS_ANYWAY_PATTERN = /^[^"'“‘([]*[?!]$|^[\p{L}\p{N}-]{4,}\.$/u;
 // Dotted initials end none, whatever follows: "at 9 a.m. Monday", "the U.S. East region".
 const INITIALS_PATTERN = /^["'“‘([]*(?:\p{L}\.){2,}$/u;
 
+// Opens a question whatever stands before it: "It runs at 9 a.m. Should I push it?"
+const OPENER_PATTERN =
+	/^(?:Should|Shall|Do|Does|Did|Can|Could|Would|Will|May|Is|Are|Was|Were|Have|Has|Want|Which|What|Where|When|Why|How|Who)\b/;
+
 const goesOn = (word: string, next: string): boolean =>
 	INITIALS_PATTERN.test(word) ||
 	(/^no\.$/i.test(word) && /^\d/.test(next)) ||
 	(/^\p{Ll}/u.test(next) && !ENDS_ANYWAY_PATTERN.test(word));
+
+const endsBefore = (word: string, next: string): boolean =>
+	OPENER_PATTERN.test(next)
+		? SENTENCE_END_PATTERN.test(word)
+		: isSentenceEnd(word) && !goesOn(word, next);
 
 export const splitSentences = (text: string): string[] => {
 	const words = text.split(/\s+/).filter(Boolean);
@@ -62,7 +71,7 @@ export const splitSentences = (text: string): string[] => {
 
 		const next = words[index + 1];
 
-		if (next && isSentenceEnd(word) && !goesOn(word, next)) {
+		if (next && endsBefore(word, next)) {
 			sentences.push([]);
 		}
 	}
