@@ -17,7 +17,7 @@ const alert = (ref: string, kind: AlertKind = 'permission'): Alert => ({
 
 describe('toPushText', () => {
 	it.each([
-		['permission', 'store-front/main needs you', 'It asks for permission.'],
+		['permission', 'store-front/main needs you', 'It wants to use a tool.'],
 		['question', 'store-front/main needs you', 'It has a question for you.'],
 		['plan', 'store-front/main needs you', 'Its plan is ready for you to approve.'],
 		[
@@ -51,7 +51,7 @@ describe('toPushText', () => {
 	it('several at once → one, with their names, opening Home', () =>
 		expect(toPushText(state, [alert(REF), alert('checkout-api/main', 'reply')])).toEqual({
 			title: '2 sessions need you',
-			body: 'store-front/main, Checkout',
+			body: 'store-front/main: It wants to use a tool.\nCheckout: It stopped to ask you something.',
 			path: '/chat/home',
 			tag: 'several',
 			isNeed: true,
@@ -66,7 +66,11 @@ describe('toPushText', () => {
 			),
 		).toMatchObject({
 			title: '3 sessions need you',
-			body: 'store-front/main, Checkout, signals/main',
+			body: [
+				'store-front/main: It wants to use a tool.',
+				'Checkout: It wants to use a tool.',
+				'signals/main: Its plan is ready for you to approve.',
+			].join('\n'),
 		}));
 
 	it('one alone → itself, whatever else is open', () =>
@@ -93,6 +97,28 @@ describe('toPushText', () => {
 		expect(title.endsWith('… needs you')).toBe(true);
 	});
 
+	it('more than fit → the first few, the rest counted', () => {
+		const refs = ['a/main', 'b/main', 'c/main', 'd/main', 'e/main'];
+		const lines = toPushText(
+			state,
+			refs.map((ref) => alert(ref)),
+		)?.body.split('\n');
+
+		expect(lines).toHaveLength(4);
+		expect(lines?.at(-1)).toBe('and 2 more');
+	});
+
+	it('what it asks, then what it was at, each cut by itself', () => {
+		const said = `${'Done. '.repeat(100)}Should I push it?`;
+		const body = toPushText(createFixtureState({ needs: REF, asked: said }), [
+			alert(REF, 'reply'),
+		])?.body.split('\n');
+
+		expect(body?.[0]).toBe('Should I push it?');
+		expect(body?.[1]?.endsWith('…')).toBe(true);
+		expect(body?.join('\n').length).toBeLessThan(400);
+	});
+
 	it('nothing → nothing', () => expect(toPushText(state, [])).toBeNull());
 });
 
@@ -104,7 +130,7 @@ describe('toPayload', () => {
 			web_push: 8030,
 			notification: {
 				title: 'store-front/main needs you',
-				body: 'It asks for permission.',
+				body: 'It wants to use a tool.',
 				navigate: 'https://mac.tail.ts.net/chat/session/store-front/main',
 				tag: REF,
 			},

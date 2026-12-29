@@ -829,6 +829,12 @@ that reply on the computer, unless you wrote back. Tapping the notification open
 several wait at once, one notification counts them and opens Home. If the session is gone by the time you
 tap, crew opens anyway and says what became of it.
 
+A notification says what the session wants, its question first, and under it what it was working on, in
+the words the session wrote. For several sessions there's a line for each. It never shows the command a
+session wants to run, a secret or what's in a plan beyond its title. The text can still be read on a
+locked phone: to hide it, set **Show Previews** to **When Unlocked** on an iPhone, or hide sensitive
+notifications in Android's lock screen settings.
+
 A notification goes out about five seconds after a session starts waiting, so one you answer at once
 never rings. While crew is on a screen somewhere it waits a minute, and a phone that has crew open isn't
 told about what it already shows. A hidden tab or a minimised window doesn't count as a screen. If this

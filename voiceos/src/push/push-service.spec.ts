@@ -181,7 +181,7 @@ describe('a session that needs the developer', () => {
 		expect(service.sent).toHaveLength(1);
 		expect(await read()).toEqual({
 			title: 'store-front/main needs you',
-			body: 'It asks for permission.',
+			body: 'It wants to run a command.',
 			navigate: `${ORIGIN}/chat/session/store-front/main`,
 			tag: FRONT,
 		});
@@ -235,7 +235,7 @@ describe('a session that needs the developer', () => {
 		endTurn(FRONT, 'Should I push it?');
 		await pass(7);
 
-		expect(await read()).toMatchObject({ body: 'It stopped to ask you something.' });
+		expect(await read()).toMatchObject({ body: 'Should I push it?' });
 	});
 
 	it('a session that streams all along → looked at once a second, not at every word', async () => {
@@ -293,7 +293,7 @@ describe('the same session again', () => {
 		endTurn(FRONT, 'Should I push it?');
 		await pass(10);
 		expect(service.sent).toHaveLength(2);
-		expect(await read()).toMatchObject({ body: 'It stopped to ask you something.' });
+		expect(await read()).toMatchObject({ body: 'Should I push it?' });
 	});
 
 	it('a task that asks and is marked as waiting too → one word', async () => {
@@ -430,7 +430,9 @@ describe('its server restarted while', () => {
 		restart(store);
 		await pass(20);
 		expect(service.sent).toHaveLength(1);
-		expect(await read()).toMatchObject({ body: 'Claude stopped with an error. Restart it.' });
+		expect(await read()).toMatchObject({
+			body: 'Claude stopped with an error. Restart it.\nTidy up',
+		});
 	});
 });
 
