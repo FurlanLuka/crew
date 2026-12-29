@@ -13,20 +13,17 @@ const log = createLogger('os');
 
 type Click = Extract<SessionCommand, { type: 'click' }>;
 
-/** What a click means now. An action about nothing its pane shows still holds when that pane is gone or fresher. */
-const findClicked = (core: SessionCore, { paneId, resultId, actionId }: Click) => {
-	const centre = centreOf(core.workspace);
-	const own = centre.find((p) => p.id === paneId);
-	const offered = [own, ...centre].flatMap(
-		(pane) =>
-			pane?.result.actions.filter((a) => a.id === actionId).map((action) => ({ pane, action })) ??
-			[],
-	);
+/** The action clicked, on the pane it was shown on, or on any in the centre when the click was not on a pane. */
+const findClicked = (core: SessionCore, { paneId, resultId, actionId, isOnAnyCard }: Click) => {
+	for (const pane of centreOf(core.workspace)) {
+		const action = pane.result.actions.find((a) => a.id === actionId);
 
-	return offered.find(
-		({ pane, action }) =>
-			(pane.id === paneId && pane.resultId === resultId) || action.isFromAnywhere,
-	);
+		if (action && (isOnAnyCard || (pane.id === paneId && pane.resultId === resultId))) {
+			return { pane, action };
+		}
+	}
+
+	return null;
 };
 
 export const click = async (core: SessionCore, clicked: Click): Promise<Outcome> => {

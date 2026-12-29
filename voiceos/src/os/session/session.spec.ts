@@ -321,14 +321,13 @@ describe('WorkspaceSession: clicks', () => {
 		expect(session.state.pending).toBeNull();
 	});
 
-	it('an action from anywhere, clicked on a pane replaced or reloaded since → runs; one the card in play lacks does not', async () => {
+	it('a click on any card, its own replaced or reloaded since → runs on the one there; the same on its own card does not', async () => {
 		const openAny = action({
 			id: 'open_any',
 			label: 'Open a user',
 			tool: 'user-profile',
 			placement: 'new',
 			params: { id: { type: 'text' } },
-			isFromAnywhere: true,
 		});
 		const list = view({ title: 'Admins', spokenTitle: 'the admins', actions: [openAny, reset] });
 		const { session, kofi } = await withKofi({
@@ -338,7 +337,7 @@ describe('WorkspaceSession: clicks', () => {
 				view({ title: `User ${args.id}`, spokenTitle: 'a user', actions: [openAny] }),
 		});
 		const main = centreOf(session.state)[0]!;
-		const from = { paneId: main.id, resultId: main.resultId, turnId: 't' };
+		const from = { paneId: main.id, resultId: main.resultId, turnId: 't', isOnAnyCard: true };
 		const open = (id: string, resultId = from.resultId) =>
 			session.perform({ ...from, type: 'click', actionId: 'open_any', args: { id }, resultId });
 
@@ -349,10 +348,35 @@ describe('WorkspaceSession: clicks', () => {
 		expect(await open('u_6', 'r-old')).toMatchObject({ status: 'done' });
 		expect(centreOf(session.state)[0]?.args).toEqual({ id: 'u_6' });
 
-		// What is about the card it was on still needs that card.
+		// One the card there now lacks, and one clicked on a card that is gone.
 		expect(await session.perform({ ...from, type: 'click', actionId: 'reset' })).toMatchObject({
 			code: 'STALE_ACTION',
 		});
+		expect(
+			await session.perform({
+				...from,
+				isOnAnyCard: false,
+				type: 'click',
+				actionId: 'open_any',
+				args: { id: 'u_7' },
+			}),
+		).toMatchObject({ code: 'STALE_ACTION' });
+		expect(centreOf(session.state)[0]?.args).toEqual({ id: 'u_6' });
+	});
+
+	it('a change that keeps the screen → no card is read again: a click made before it landed still runs', async () => {
+		const tools = baseTools();
+		const { session, kofi } = await withKofi({
+			...tools,
+			'reset-password': () =>
+				mutation({ status: 'done', speech: 'Reset sent.', keepsScreen: true }),
+		});
+		const resultOf = () => centreOf(session.state).find((p) => p.id === kofi)?.resultId ?? '';
+		const from = { type: 'click', paneId: kofi, resultId: resultOf(), turnId: 't' } as const;
+
+		await session.perform({ ...from, actionId: 'reset' });
+		expect(resultOf()).toBe(from.resultId);
+		expect(await session.perform({ ...from, actionId: 'reset' })).toMatchObject({ status: 'done' });
 	});
 
 	it('a click with args the action does not declare, or values that do not fit → dropped', async () => {

@@ -192,7 +192,7 @@ const finishMutation = async (
 		.map((p) => p.id)
 		.filter((id) => id !== replaced);
 
-	if (!keepsScreen) {
+	if (!keepsScreen && !result.keepsScreen) {
 		await refreshPanes(core, { paneIds: others, turnId });
 	}
 

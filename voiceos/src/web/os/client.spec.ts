@@ -458,6 +458,7 @@ describe('session_streamed', () => {
 
 	it("a sidebar row's page → a steady stream is read during it, not only after", async () => {
 		const row = await bootRow();
+		const startedAt = Date.now();
 
 		// Each comes well inside the wait: a wait that started over each time would never read.
 		for (let sent = 0; sent < 20; sent += 1) {
@@ -468,7 +469,7 @@ describe('session_streamed', () => {
 		const during = row.count();
 
 		expect(during).toBeGreaterThan(0);
-		expect(during).toBeLessThan(10);
+		expect(during).toBeLessThanOrEqual((Date.now() - startedAt) / ROW_MS + 1);
 		row.client.stop();
 	});
 

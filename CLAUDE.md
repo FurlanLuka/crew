@@ -485,8 +485,8 @@ error for them.
   It is there on Home too, never during the first run, and gives way to a side card at ≤ 1100px; on a phone it is
   a strip of 150px chips with no tasks, not on Home nor held sideways. Without it the lists sit in the top bar.
   A task's row asks its session first (an ask, a blocked call), then crew's status. A row's own read is held to
-  one a second while its session streams (`client.ts`, `rowMs`). A click there is an open-by-ref action of the big card, marked
-  `isFromAnywhere`: it counts though that card has reloaded or gone meanwhile, so every tool that can be the big card offers them (`registry.spec.ts`). What is parked has no list: Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
+  one a second while its session streams (`client.ts`, `rowMs`). A click there runs an open-by-ref action of whichever big card
+  is there by then (`runOnAnyCard`), so every tool that can be the big card offers them (`registry.spec.ts`). What is parked has no list: Back focuses the newest parked group, ⌘Z and a toast's Undo undo.
   **Home** (`HomeCard.tsx`, `home.ts` pure) is where Chat starts, what the end of Sessions leads to (the wordmark opens Sessions) and where closing the last card
   lands: what you can do, each row an action its pane has (so its words work by voice too) or words left in Crew's box, and in the same card what needs you, what
   finished and what works. A session's

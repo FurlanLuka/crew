@@ -103,27 +103,22 @@ describe('the sidebar', () => {
 		[TOOL.repos, {}],
 		[TOOL.closeTasks, { task: '1' }],
 		[TOOL.workstreamTasks, { workstream: REF }],
-	])(
-		'%s as the big card → a row opens from it, whatever happened to it since',
-		async (name, args) => {
-			const tool = TOOLS.find((each) => each.name === name);
+	])('%s as the big card → a row of the sidebar opens from it', async (name, args) => {
+		const tool = TOOLS.find((each) => each.name === name);
 
-			if (tool?.kind !== 'view') {
-				throw new Error(`no view ${name}`);
-			}
+		if (tool?.kind !== 'view') {
+			throw new Error(`no view ${name}`);
+		}
 
-			const { api } = fakeApi({ ...OVERVIEW_READS, session: main });
-			const fields = tool.fields.parse(args);
-			const ctx = { fields, api };
-			const data = await (tool.load as (ctx: unknown) => Promise<unknown>)(ctx);
-			const actions = (tool.actions as (ctx: unknown) => ActionSpec[])({ ...ctx, data });
-			const openers = actions.filter((each) =>
-				Object.values<string>(OPEN_BY_REF).includes(each.id),
-			);
+		const { api } = fakeApi({ ...OVERVIEW_READS, session: main });
+		const fields = tool.fields.parse(args);
+		const ctx = { fields, api };
+		const data = await (tool.load as (ctx: unknown) => Promise<unknown>)(ctx);
+		const actions = (tool.actions as (ctx: unknown) => ActionSpec[])({ ...ctx, data });
+		const openers = actions.filter((each) => Object.values<string>(OPEN_BY_REF).includes(each.id));
 
-			expect(openers.map((each) => each.isFromAnywhere)).toEqual([true, true]);
-		},
-	);
+		expect(openers).toHaveLength(2);
+	});
 });
 
 describe('screenOfPane', () => {

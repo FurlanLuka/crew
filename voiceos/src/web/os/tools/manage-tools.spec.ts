@@ -71,6 +71,13 @@ describe('colorSession', () => {
 		]);
 	});
 
+	// Saved as its menu is left, by a press on another button of the card: that click must still hold.
+	it('→ no card is read again for it', async () => {
+		const { result } = await color({ color: '#a98bff', shown: markShown('a/main') });
+
+		expect(result).toMatchObject({ status: 'done', keepsScreen: true });
+	});
+
 	it('said aloud → refused, and told where to pick it', async () => {
 		const said = await color({ color: 'teal' });
 

@@ -8,8 +8,10 @@ import {
 	keysToRefetch,
 	pathOf,
 	planRefetch,
+	schemaOf,
 	startLoading,
 } from './cache.js';
+import { summary } from './spec-fixtures.js';
 
 const SESSION: ResourceKey = { kind: 'session', ref: 'store-front/main' };
 const TASK_SESSION: ResourceKey = { kind: 'session', ref: 'store-front/main#2' };
@@ -175,5 +177,17 @@ describe('entries', () => {
 			message: 'out of reach',
 		});
 		expect(startLoading(undefined)).toEqual({ status: 'loading', data: null });
+	});
+});
+
+describe('schemaOf', () => {
+	it('the sessions of a server that lists no active ones → those that say they are', () => {
+		const sessions = [summary('a/main'), summary('b/main', { isActive: false }), summary('c/main')];
+		const read = (reply: object) => schemaOf({ kind: 'sessions' }).parse(reply);
+
+		expect(read({ sessions })).toMatchObject({ active: ['a/main', 'c/main'] });
+		expect(read({ sessions, active: ['c/main', 'a/main'] })).toMatchObject({
+			active: ['c/main', 'a/main'],
+		});
 	});
 });

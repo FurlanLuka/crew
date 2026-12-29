@@ -54,6 +54,8 @@ export const colorSession = defineMutation({
 				body: { color: fields.color || null },
 			}),
 			fields.color ? `Colored ${fields.label}.` : `${fields.label} has no color.`,
+			// Saved as its menu is left, often by a press on another button of the card.
+			{ keepsScreen: true },
 		);
 	},
 });

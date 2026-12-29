@@ -117,7 +117,7 @@ export const SessionRail = ({ main, isOffline }: SessionRailProps) => {
 
 	const open = (ref: string) => {
 		if (main && ref !== openRef) {
-			workspace.runAction(main.id, main.resultId, openByRefActionOf(ref), { ref });
+			workspace.runOnAnyCard(main, openByRefActionOf(ref), { ref });
 		}
 	};
 

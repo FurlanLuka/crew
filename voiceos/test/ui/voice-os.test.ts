@@ -85,6 +85,8 @@ describe('the tab', () => {
 		const { context, page } = await open(`/chat/session/${API}`);
 
 		await waitForTitle(page, API);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
 		await page.locator('.os-lists').getByRole('button', { name: 'All tasks' }).click();
 		await waitForTitle(page, 'All tasks');
 		await waitUntil(() => page.url().endsWith('/chat/tasks'));
@@ -94,6 +96,8 @@ describe('the tab', () => {
 		expect(new URL(page.url()).pathname).toBe('/chat/tasks');
 		await railRow(page, API).click();
 		await waitForTitle(page, API);
+		// As it was left.
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
 		await context.close();
 	});
 
@@ -264,131 +268,6 @@ describe('the big card', () => {
 		await railRow(page, FRONT).click();
 		await waitForTitle(page, FRONT);
 		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
-		await context.close();
-	});
-
-	it('a color picked in the head → the row and the head take it; any color; none', async () => {
-		const { context, page } = await open(`/chat/session/${API}`);
-		const colorOf = () => h.server.store.state.colors[API];
-		const button = bigCard(page).getByRole('button', { name: 'Color', exact: true });
-		const session = railSession(page, API);
-
-		await waitForTitle(page, API);
-		expect(await session.getAttribute('style')).toBeNull();
-		await button.click();
-		await page.getByRole('button', { name: 'Pink' }).click();
-		await waitUntil(() => colorOf() === '#f07fb8');
-		await railOf(page).locator('.os-rail-session[style*="#f07fb8"]').waitFor({ timeout: 5000 });
-		expect(await bigCard(page).locator('.os-card-head.has-color').count()).toBe(1);
-
-		await button.click();
-		// As Safari's picker does: every step of a drag is said to be the last.
-		const sent: string[] = [];
-
-		page.on('request', (request) => {
-			if (request.url().endsWith('/color')) {
-				sent.push(request.postData() ?? '');
-			}
-		});
-		await page.getByLabel('Custom…').evaluate((input: HTMLInputElement) => {
-			// React keeps its own copy of the value: set past it, as the browser does.
-			const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-
-			for (const value of ['#111111', '#222222', '#336699']) {
-				setValue?.call(input, value);
-				input.dispatchEvent(new Event('input', { bubbles: true }));
-				input.dispatchEvent(new Event('change', { bubbles: true }));
-			}
-		});
-		await page.getByRole('button', { name: 'Use this color' }).waitFor({ timeout: 5000 });
-		expect(sent).toEqual([]);
-		await page.getByRole('button', { name: 'Use this color' }).click();
-		await waitUntil(() => colorOf() === '#336699');
-		await waitUntil(() => sent.length > 0);
-		expect(sent).toEqual(['{"color":"#336699"}']);
-
-		await button.click();
-		await page.getByRole('button', { name: 'No color' }).click();
-		await waitUntil(() => colorOf() === undefined);
-		await railOf(page).locator('.os-rail-session[style*="#336699"]').waitFor({
-			state: 'detached',
-			timeout: 5000,
-		});
-		expect(await session.getAttribute('style')).toBeFalsy();
-		expect(await bigCard(page).locator('.os-card-head.has-color').count()).toBe(0);
-		await context.close();
-	});
-
-	it('a color picked and not used yet → sent when the menu is left, dropped by Escape, for a preset, or moved back', async () => {
-		const { context, page } = await open(`/chat/session/${API}`);
-		const colorOf = () => h.server.store.state.colors[API];
-		const button = bigCard(page).getByRole('button', { name: 'Color', exact: true });
-		const sent: string[] = [];
-		const drag = (color: string) =>
-			page.getByLabel('Custom…').evaluate((input: HTMLInputElement, value) => {
-				Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
-					input,
-					value,
-				);
-				input.dispatchEvent(new Event('input', { bubbles: true }));
-			}, color);
-
-		await waitForTitle(page, API);
-		page.on('request', (request) => {
-			if (request.url().endsWith('/color')) {
-				sent.push(request.postData() ?? '');
-			}
-		});
-		await button.click();
-		await drag('#336699');
-		await bigCard(page).locator('.os-head-text').click();
-		await waitUntil(() => colorOf() === '#336699');
-		await railOf(page).locator('.os-rail-session[style*="#336699"]').waitFor({ timeout: 5000 });
-
-		await button.click();
-		await drag('#111111');
-		await page.keyboard.press('Escape');
-		await page.getByRole('region', { name: 'Color' }).waitFor({ state: 'detached', timeout: 5000 });
-		await button.click();
-		await drag('#222222');
-		await drag('#336699');
-		expect(await page.getByRole('button', { name: 'Use this color' }).count()).toBe(0);
-		await bigCard(page).locator('.os-head-text').click();
-
-		await button.click();
-		await drag('#111111');
-		await page.getByRole('button', { name: 'Teal' }).click();
-		await waitUntil(() => colorOf() === '#3fc6c6');
-		await railSession(page, API).and(page.locator('[style*="#3fc6c6"]')).waitFor({ timeout: 5000 });
-		await waitUntil(() => sent.length > 1);
-		expect(sent).toEqual(['{"color":"#336699"}', '{"color":"#3fc6c6"}']);
-		expect(await button.evaluate((each) => each === document.activeElement)).toBe(true);
-		await context.close();
-	});
-
-	it('a row clicked with a color picked and not used → the color is kept and the row opens', async () => {
-		const { context, page } = await open(`/chat/session/${API}`);
-
-		await waitForTitle(page, API);
-		await bigCard(page).getByRole('button', { name: 'Color', exact: true }).click();
-		await page.getByLabel('Custom…').fill('#446688');
-		await railRow(page, 'signals/wrk1').click();
-		await waitForTitle(page, 'signals');
-		await waitUntil(() => h.server.store.state.colors[API] === '#446688');
-		expect(await page.locator('.os-toast', { hasText: /changed/ }).count()).toBe(0);
-		await context.close();
-	});
-
-	it("a task's card → its workstream's color, with none of its own to pick", async () => {
-		const { context, page } = await open(`/chat/session/${FRONT}`);
-
-		await waitForTitle(page, FRONT);
-		await railSession(page, FRONT).locator('.os-rail-task').first().click();
-		await waitForTitle(page, 'Checkout retry');
-		expect(await bigCard(page).locator('.os-card-head.has-color').getAttribute('style')).toContain(
-			'#a98bff',
-		);
-		expect(await bigCard(page).getByRole('button', { name: 'Color', exact: true }).count()).toBe(0);
 		await context.close();
 	});
 
@@ -609,6 +488,157 @@ describe('the big card', () => {
 		h.server.store.dispatch({ type: 'session_notice', ref: API, text: 'a newer line' });
 		await stream.getByText('a newer line').waitFor({ timeout: 5000 });
 		expect(await stream.getByText('older line 5', { exact: true }).count()).toBe(1);
+		await context.close();
+	});
+});
+
+describe('a session’s color', () => {
+	useFreshServer();
+
+	it('a color picked in the head → the row and the head take it; any color; none', async () => {
+		const { context, page } = await open(`/chat/session/${API}`);
+		const colorOf = () => h.server.store.state.colors[API];
+		const button = bigCard(page).getByRole('button', { name: 'Color', exact: true });
+		const session = railSession(page, API);
+
+		await waitForTitle(page, API);
+		expect(await session.getAttribute('style')).toBeNull();
+		await button.click();
+		await page.getByRole('button', { name: 'Pink' }).click();
+		await waitUntil(() => colorOf() === '#f07fb8');
+		await railOf(page).locator('.os-rail-session[style*="#f07fb8"]').waitFor({ timeout: 5000 });
+		expect(await bigCard(page).locator('.os-card-head.has-color').count()).toBe(1);
+
+		await button.click();
+		// As Safari's picker does: every step of a drag is said to be the last.
+		const sent: string[] = [];
+
+		page.on('request', (request) => {
+			if (request.url().endsWith('/color')) {
+				sent.push(request.postData() ?? '');
+			}
+		});
+		await page.getByLabel('Custom…').evaluate((input: HTMLInputElement) => {
+			// React keeps its own copy of the value: set past it, as the browser does.
+			const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+
+			for (const value of ['#111111', '#222222', '#336699']) {
+				setValue?.call(input, value);
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+				input.dispatchEvent(new Event('change', { bubbles: true }));
+			}
+		});
+		await page.getByRole('button', { name: 'Use this color' }).waitFor({ timeout: 5000 });
+		expect(sent).toEqual([]);
+		await page.getByRole('button', { name: 'Use this color' }).click();
+		await waitUntil(() => colorOf() === '#336699');
+		await waitUntil(() => sent.length > 0);
+		expect(sent).toEqual(['{"color":"#336699"}']);
+		await railOf(page).locator('.os-rail-session[style*="#336699"]').waitFor({ timeout: 5000 });
+
+		await button.click();
+		await page.getByRole('button', { name: 'No color' }).click();
+		await waitUntil(() => colorOf() === undefined);
+		await railOf(page).locator('.os-rail-session[style*="#336699"]').waitFor({
+			state: 'detached',
+			timeout: 5000,
+		});
+		expect(await session.getAttribute('style')).toBeFalsy();
+		expect(await bigCard(page).locator('.os-card-head.has-color').count()).toBe(0);
+		await context.close();
+	});
+
+	it('a color picked and not used yet → sent when the menu is left, dropped by Escape, for a preset, or moved back', async () => {
+		const { context, page } = await open(`/chat/session/${API}`);
+		const colorOf = () => h.server.store.state.colors[API];
+		const button = bigCard(page).getByRole('button', { name: 'Color', exact: true });
+		const sent: string[] = [];
+		const drag = (color: string) =>
+			page.getByLabel('Custom…').evaluate((input: HTMLInputElement, value) => {
+				Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+					input,
+					value,
+				);
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+			}, color);
+
+		await waitForTitle(page, API);
+		page.on('request', (request) => {
+			if (request.url().endsWith('/color')) {
+				sent.push(request.postData() ?? '');
+			}
+		});
+		await button.click();
+		await drag('#336699');
+		await bigCard(page).locator('.os-head-text').click();
+		await waitUntil(() => colorOf() === '#336699');
+		await railOf(page).locator('.os-rail-session[style*="#336699"]').waitFor({ timeout: 5000 });
+
+		await button.click();
+		await drag('#111111');
+		await page.keyboard.press('Escape');
+		await page.getByRole('region', { name: 'Color' }).waitFor({ state: 'detached', timeout: 5000 });
+		await button.click();
+		await drag('#222222');
+		await drag('#336699');
+		expect(await page.getByRole('button', { name: 'Use this color' }).count()).toBe(0);
+		await bigCard(page).locator('.os-head-text').click();
+
+		await button.click();
+		await drag('#111111');
+		await page.getByRole('button', { name: 'Teal' }).click();
+		await waitUntil(() => colorOf() === '#3fc6c6');
+		await railSession(page, API).and(page.locator('[style*="#3fc6c6"]')).waitFor({ timeout: 5000 });
+		await waitUntil(() => sent.length > 1);
+		expect(sent).toEqual(['{"color":"#336699"}', '{"color":"#3fc6c6"}']);
+		expect(await button.evaluate((each) => each === document.activeElement)).toBe(true);
+		await context.close();
+	});
+
+	it('a row clicked with a color picked and not used → the color is kept and the row opens', async () => {
+		const { context, page } = await open(`/chat/session/${API}`);
+
+		await waitForTitle(page, API);
+		await bigCard(page).getByRole('button', { name: 'Color', exact: true }).click();
+		await page.getByLabel('Custom…').fill('#446688');
+		await railRow(page, 'signals/wrk1').click();
+		await waitForTitle(page, 'signals');
+		await waitUntil(() => h.server.store.state.colors[API] === '#446688');
+		expect(await page.locator('.os-toast', { hasText: /changed/ }).count()).toBe(0);
+		await context.close();
+	});
+
+	it('a color picked and not used → another button of the card works at once; tabbing out keeps it too', async () => {
+		const { context, page } = await open(`/chat/session/${API}`);
+		const colorOf = () => h.server.store.state.colors[API];
+		const button = bigCard(page).getByRole('button', { name: 'Color', exact: true });
+
+		await waitForTitle(page, API);
+		await button.click();
+		await page.getByLabel('Custom…').fill('#557799');
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
+		await waitUntil(() => colorOf() === '#557799');
+
+		await button.click();
+		await page.getByLabel('Custom…').fill('#668899');
+		await page.getByRole('button', { name: 'No color' }).focus();
+		expect(colorOf()).toBe('#557799');
+		await page.keyboard.press('Tab');
+		await waitUntil(() => colorOf() === '#668899');
+		await context.close();
+	});
+
+	it("a task's card → its workstream's color, with none of its own to pick", async () => {
+		const { context, page } = await open(`/chat/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
+		await railSession(page, FRONT).locator('.os-rail-task').first().click();
+		await waitForTitle(page, 'Checkout retry');
+		expect(await bigCard(page).locator('.os-card-head.has-color').getAttribute('style')).toContain(
+			'#a98bff',
+		);
+		expect(await bigCard(page).getByRole('button', { name: 'Color', exact: true }).count()).toBe(0);
 		await context.close();
 	});
 });

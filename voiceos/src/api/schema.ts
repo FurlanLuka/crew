@@ -533,10 +533,16 @@ export type ApiStatus = z.infer<typeof statusSchema>;
 
 // GET /sessions, /workstreams, /tasks, /tools, /asks, /denials, /machines: each wraps its list in one key.
 // active: the active sessions' refs in the order they were activated.
-export const sessionListSchema = z.object({
-	sessions: z.array(sessionSummarySchema),
-	active: z.array(z.string()).default([]),
-});
+// A server from before it was listed here leaves it out: the active ones as they come, then.
+export const sessionListSchema = z
+	.object({
+		sessions: z.array(sessionSummarySchema),
+		active: z.array(z.string()).optional(),
+	})
+	.transform(({ sessions, active }) => ({
+		sessions,
+		active: active ?? sessions.filter((session) => session.isActive).map((session) => session.ref),
+	}));
 export const workstreamListSchema = z.object({ workstreams: z.array(workstreamSchema) });
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
 export const toolListSchema = z.object({ tools: z.array(toolSchema) });

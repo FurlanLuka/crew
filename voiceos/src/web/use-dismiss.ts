@@ -2,7 +2,7 @@ import { type RefObject, useEffect } from 'react';
 
 export type DismissedBy = 'escape' | 'outside';
 
-// A small menu closes on Escape or a press outside it.
+// A small menu closes on Escape, a press outside it, or the keyboard moving on.
 export const useDismiss = (
 	isOpen: boolean,
 	wrapRef: RefObject<HTMLElement | null>,
@@ -31,10 +31,12 @@ export const useDismiss = (
 
 		document.addEventListener('pointerdown', close);
 		document.addEventListener('keydown', close);
+		document.addEventListener('focusin', close);
 
 		return () => {
 			document.removeEventListener('pointerdown', close);
 			document.removeEventListener('keydown', close);
+			document.removeEventListener('focusin', close);
 		};
 	}, [isOpen, wrapRef, onDismiss]);
 };

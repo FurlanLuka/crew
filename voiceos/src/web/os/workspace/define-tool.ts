@@ -239,8 +239,6 @@ export interface ActionOptions {
 	group?: string;
 	/** The pane is a question as it opens: a bare yes or no right after runs this */
 	reply?: 'yes' | 'no';
-	/** About nothing the pane shows: a click on it holds over a reload, or on the card that came next */
-	isFromAnywhere?: boolean;
 }
 
 /**
@@ -276,7 +274,6 @@ export const action = (
 		...(options.exact ? { exact: options.exact } : {}),
 		...(options.group ? { group: options.group } : {}),
 		...(options.reply ? { reply: options.reply } : {}),
-		...(options.isFromAnywhere ? { isFromAnywhere: true } : {}),
 	};
 };
 

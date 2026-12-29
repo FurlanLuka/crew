@@ -133,11 +133,6 @@ export const actionSpecSchema = z.object({
 		.optional(),
 	/** Its pane is a question as it opens: a bare yes or no right after answers with this action */
 	reply: z.enum(['yes', 'no']).optional(),
-	/**
-	 * It is about nothing its pane shows, and every big card offers the same one: a click on it still counts
-	 * once the pane has reloaded or another took its place
-	 */
-	isFromAnywhere: z.boolean().optional(),
 });
 export type ActionSpec = z.infer<typeof actionSpecSchema>;
 
@@ -307,6 +302,8 @@ export const mutationResultSchema = z.discriminatedUnion('status', [
 		open: toolRefSchema.optional(),
 		/** Nothing to take back, a page opened in a new tab: undo passes over it to the step before */
 		isStepless: z.boolean().optional(),
+		/** What it changed reaches the cards by itself: none is read again, so a click on its way still holds */
+		keepsScreen: z.boolean().optional(),
 	}),
 	z.object({ status: z.literal('conflict'), speech: z.string() }),
 	z.object({
@@ -373,6 +370,11 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
 		resultId: z.string(),
 		actionId: z.string(),
 		args: argsSchema.optional(),
+		/**
+		 * Clicked outside the pane (the sidebar), on what every big card offers alike: it holds though the pane
+		 * reloaded meanwhile or another took its place
+		 */
+		isOnAnyCard: z.boolean().optional(),
 	}),
 	/** Names the confirmation it answers: a yes never lands on a different one that replaced it */
 	z.object({ type: z.literal('confirm'), answer: z.enum(['yes', 'no']), pendingId: z.string() }),
