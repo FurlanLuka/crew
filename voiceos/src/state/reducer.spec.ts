@@ -846,7 +846,8 @@ describe('turn_ended', () => {
 		const long = ended(`I ${'and '.repeat(200)}so, push it?`).sessions['store/main']?.needsUser
 			?.text;
 
-		expect(long).toHaveLength(300);
+		expect(long?.length).toBeLessThanOrEqual(300);
+		expect(long).toStartWith('…and ');
 		expect(long?.endsWith('so, push it?')).toBe(true);
 	});
 

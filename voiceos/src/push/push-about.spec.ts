@@ -148,6 +148,7 @@ describe('aboutOf', () => {
 		['Use <code>curl -H secret</code> now.', 'Use … now.'],
 		['Open mac.example.com/phone/secret on it.', 'Open … on it.'],
 		['Should I open localhost:3000/a?k=secret?', 'Should I open …?'],
+		['Open 100.64.0.1/phone/secret or localhost/phone/secret now.', 'Open … or … now.'],
 		['See www.example.com/?k=secret.', 'See ….'],
 		[
 			'Changed src/push/push-about.ts in store-front/main.',

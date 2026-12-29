@@ -9,6 +9,8 @@ describe('splitSentences', () => {
 		['It is done. npm test passes', ['It is done.', 'npm test passes']],
 		['Push it? npm test runs.', ['Push it?', 'npm test runs.']],
 		['It runs at 9 a.m. Should I push it?', ['It runs at 9 a.m.', 'Should I push it?']],
+		['1. Should I push? 2. Should I merge?', ['1. Should I push?', '2. Should I merge?']],
+		['That was step 12. Should I push?', ['That was step 12.', 'Should I push?']],
 		['Done in v2. Should I push?', ['Done in v2.', 'Should I push?']],
 		['He asked "which one?" Then left.', ['He asked "which one?"', 'Then left.']],
 	])('%j → %j', (text, sentences) => expect(splitSentences(text)).toEqual(sentences));
@@ -19,6 +21,7 @@ describe('splitSentences', () => {
 		'Deploy at 9 a.m. Monday?',
 		'Deploy to the U.S. East region?',
 		'Should I merge PR no. 12?',
+		'Should I ask Dr. Will Smith?',
 		'Delete the caches (logs, etc.) and push?',
 		'Drop the "Saved!" toast?',
 	])('"%s" → one', (text) => expect(splitSentences(text)).toEqual([text]));

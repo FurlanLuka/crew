@@ -50,16 +50,25 @@ const INITIALS_PATTERN = /^["'“‘([]*(?:\p{L}\.){2,}$/u;
 
 // Opens a question whatever stands before it: "It runs at 9 a.m. Should I push it?"
 const OPENER_PATTERN =
-	/^(?:Should|Shall|Do|Does|Did|Can|Could|Would|Will|May|Is|Are|Was|Were|Have|Has|Want|Which|What|Where|When|Why|How|Who)\b/;
+	/^(?:Should|Shall|Do|Does|Did|Can|Could|Would|Is|Are|Was|Were|Have|Has|Want|Which|What|Where|When|Why|How|Who)\b/;
 
 const goesOn = (word: string, next: string): boolean =>
 	INITIALS_PATTERN.test(word) ||
 	(/^no\.$/i.test(word) && /^\d/.test(next)) ||
 	(/^\p{Ll}/u.test(next) && !ENDS_ANYWAY_PATTERN.test(word));
 
-const endsBefore = (word: string, next: string): boolean =>
-	OPENER_PATTERN.test(next)
-		? SENTENCE_END_PATTERN.test(word)
+const VERSION_OR_NUMBER_PATTERN = /^(?:v\d+(?:\.\d+)*|\d{1,2})\.$/;
+
+interface EndsSentenceParams {
+	word: string;
+	next: string;
+	// It opens its sentence: "1." there is a list's number.
+	isFirst: boolean;
+}
+
+const endsSentence = ({ word, next, isFirst }: EndsSentenceParams): boolean =>
+	OPENER_PATTERN.test(next) && !isFirst
+		? isSentenceEnd(word) || VERSION_OR_NUMBER_PATTERN.test(word)
 		: isSentenceEnd(word) && !goesOn(word, next);
 
 export const splitSentences = (text: string): string[] => {
@@ -67,11 +76,14 @@ export const splitSentences = (text: string): string[] => {
 	const sentences: string[][] = [[]];
 
 	for (const [index, word] of words.entries()) {
-		sentences.at(-1)?.push(word);
+		const sentence = sentences.at(-1);
+		const isFirst = sentence?.length === 0;
+
+		sentence?.push(word);
 
 		const next = words[index + 1];
 
-		if (next && endsBefore(word, next)) {
+		if (next && endsSentence({ word, next, isFirst })) {
 			sentences.push([]);
 		}
 	}

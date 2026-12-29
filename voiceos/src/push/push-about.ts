@@ -19,7 +19,7 @@ export interface About {
 
 // "mac.example.com/phone/key", "localhost:3000/x", "www.example.com": one without its "https://".
 const BARE_ADDRESS_PATTERN =
-	/\b(?:www\.[^\s<>]*|(?:(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?|[\w.-]+:\d+)[/?][^\s<>]*)[^\s<>.,;:!?)\]"'”’]/gi;
+	/\b(?:www\.[^\s<>]*|(?:(?:(?:[\w-]+\.)+[a-z]{2,}|localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?|[\w.-]+:\d+)[/?][^\s<>]*)[^\s<>.,;:!?)\]"'”’]/gi;
 
 // Never anything marked as code: it may be the command, or a key. Marks that do not pair up leave no way
 // to tell which side is code, so then there are no words at all. A web address goes too: it may sign
