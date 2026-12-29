@@ -6,6 +6,7 @@ import { readMediaFile, sweepMedia } from './sessions/media.js';
 import { ATTACHMENTS_KEPT_MS, storeAttachment, sweepAttachments } from './sessions/attachments.js';
 import index from './web/index.html';
 import { ensureToken, resolvePaths, shouldRecordState } from './config.js';
+import { takeOver } from './hot-reload.js';
 import { watchKeys } from './key-watcher.js';
 import { CrewAdapter, spawnRunner, startDetached } from './crew/adapter.js';
 import { createSetupRunner } from './crew/api.js';
@@ -43,6 +44,7 @@ import { createPush } from './push/push-service.js';
 
 const WORKTREE_POLL_MS = 10_000;
 
+const setEnd = await takeOver();
 const paths = resolvePaths();
 
 configureLog({ file: paths.logFile });
@@ -357,8 +359,7 @@ log.info('voice os ready', { port, url: `http://localhost:${port}/login?token=â€
 
 void restore(loadRegistry(paths.sessionsFile));
 
-const shutdown = async (signal: string): Promise<void> => {
-	log.info('shutting down', { signal });
+const end = async (): Promise<void> => {
 	clearInterval(pollTimer);
 	manager.stopAll();
 	machines.stop();
@@ -367,10 +368,27 @@ const shutdown = async (signal: string): Promise<void> => {
 	// Before the sockets go: an open voice line is billed until it hangs up.
 	await os.stop();
 	gateway?.stop();
+};
+
+const shutdown = async (signal: string): Promise<void> => {
+	log.info('shutting down', { signal });
+	await end();
 	process.exit(0);
 };
 
 // crew server stop kills the tmux session, which delivers SIGHUP.
-process.on('SIGHUP', () => void shutdown('SIGHUP'));
-process.on('SIGTERM', () => void shutdown('SIGTERM'));
-process.on('SIGINT', () => void shutdown('SIGINT'));
+const SIGNALS = ['SIGHUP', 'SIGTERM', 'SIGINT'] as const;
+
+for (const signal of SIGNALS) {
+	process.on(signal, shutdown);
+}
+
+setEnd(async () => {
+	log.info('reloaded: the run before this one ends');
+
+	for (const signal of SIGNALS) {
+		process.off(signal, shutdown);
+	}
+
+	await end();
+});

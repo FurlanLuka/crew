@@ -74,6 +74,9 @@ PORT=4100 bun run dev
 open "http://localhost:4100/login?token=$(cat /tmp/voiceos-dev/.crew/voiceos/token)"
 ```
 
+An edit runs `app.ts` again in the same process; the run before it is ended first, its sessions' Claude
+processes included (`src/hot-reload.ts`).
+
 A server that crew did not launch (`VOICEOS_RECORD_STATE` unset) never writes `state.json`, so
 it cannot take over the port and pid crew tracks. It calls whichever `crew` is on PATH, or
 `$CREW_BIN`.
