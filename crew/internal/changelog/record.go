@@ -187,8 +187,9 @@ func (r *recorder) marked(ev Event) {
 		return
 	}
 	// The turn turned to something else: what was said meanwhile is why. The
-	// same mark again, in its next message, turns to nothing.
-	if isElsewhere && r.s.Current != before && len(r.s.Queued) > 0 {
+	// same mark again, in its next message, leaves words for a pick to it.
+	isAgain := r.s.Current == before && r.firstForPick(r.s.Queued) >= 0
+	if isElsewhere && !isAgain && len(r.s.Queued) > 0 {
 		r.dropPick(r.s.Queued)
 		r.placeQueued()
 	}
@@ -211,18 +212,22 @@ func (r *recorder) placeElsewhere() {
 		r.placeWaiting()
 		return
 	}
-	var later []Item
-	now := slices.Clone(items[:at])
-	for _, it := range items[at:] {
-		if it.Kind == You {
-			later = append(later, it)
-		} else {
-			now = append(now, it)
-		}
-	}
+	now, later := r.splitForPick(items)
 	r.s.Waiting = nil
 	r.s.Queued = append(later, r.s.Queued...)
 	r.place(now)
+}
+
+// splitForPick parts the developer's words for the pick from the rest.
+func (r *recorder) splitForPick(items []Item) (rest, forPick []Item) {
+	for _, it := range items {
+		if it.Kind == You && r.isForPick(it) {
+			forPick = append(forPick, it)
+		} else {
+			rest = append(rest, it)
+		}
+	}
+	return rest, forPick
 }
 
 // dropPick: the words the pick was for went elsewhere, so it is not for later
@@ -311,7 +316,11 @@ func (r *recorder) handed(ev Event) {
 	if at == nil {
 		return
 	}
+	// Words for an entry the developer picked wait for the turn that reads them.
+	rest, forPick := r.splitForPick(append(slices.Clone(r.s.Waiting), r.s.Queued...))
+	r.s.Waiting, r.s.Queued = rest, nil
 	r.settle()
+	r.s.Queued = forPick
 	n := r.goOn(at.N, ev.At)
 	r.s.Current = n
 	if from != nil {

@@ -427,3 +427,17 @@ func TestRecord_BackToWhatTheCurrentOneIsLinkedTo(t *testing.T) {
 	p.send(Main, you("alerts again"), backTo(1), ended("alerts again"))
 	p.want("1 open* Alerts: A, a1, a2, alerts again", "2 open~<1 Retries: B, b1")
 }
+
+// The mark said again takes in what was sent meanwhile, before the turn goes
+// aside or on to something else.
+func TestRecord_WordsBetweenTheSameMarkTwice(t *testing.T) {
+	for name, last := range map[string]Event{"aside": mark("aside"), "other work": begins("Retries")} {
+		t.Run(name, func(t *testing.T) {
+			p := newPlay(t)
+			p.send(Main, you("the header"), begins("Header"), you("the footer too"), begins("Header"), last, ended("the header", "the footer too"))
+			if got := p.shape(); !strings.Contains(fmt.Sprint(got), "Header: the header, the footer too") {
+				t.Fatal(got)
+			}
+		})
+	}
+}

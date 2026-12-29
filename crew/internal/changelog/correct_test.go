@@ -722,3 +722,14 @@ func TestViews_DoneByTheDayItWas(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+// A task's work comes in between the words for the pick and their turn.
+func TestGoOn_AHandOverInBetween(t *testing.T) {
+	p := two(t)
+	p.send("3", you("T"), begins("Sounds"), ended("T"))
+	p.send(Main, you("more"), mark("same"))
+	p.f.GoOn(1, p.at)
+	p.send(Main, you("alerts now"), Event{Type: "handed", Task: 3}, ended("more"))
+	p.send(Main, mark("same"), said("a3"), ended("alerts now"))
+	p.want("1 open* Alerts: A, a1, a2, alerts now, a3", "2 open Retries: B, b1, more", "3 open* Sounds: T")
+}
