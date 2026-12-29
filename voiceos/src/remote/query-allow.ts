@@ -3,7 +3,7 @@
 
 type QueryKind = 'logs' | 'debug-notes' | 'debug-notes show';
 
-// Mirrors queryFlags in crew/cmd_voice_query.go: the two change together. --json is global.
+// Mirrors queryFlags in crew/cmd_server_query.go: the two change together. --json is global.
 const QUERY_FLAGS: Record<QueryKind, string[]> = {
 	logs: ['--since', '--until', '--cat', '--level', '--grep', '--lines', '--machine', '--exclude'],
 	'debug-notes': ['--since', '--until', '--grep', '--lines'],

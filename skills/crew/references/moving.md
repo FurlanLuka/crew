@@ -14,9 +14,9 @@ crew import <file>|- [--plan | --all [--replace] [--pull] [--no-install] [--no-s
   says so (`<name> has no git remote — it cannot be cloned on another machine`; `--json`
   lists them under `no_remote`).
 - Without `--projects`, `export` takes everything; with it, every workspace named must be
-  covered by them. `-` as the file writes the bundle to stdout (narration on stderr) — how
-  the page downloads it; `crew import -` reads one from stdin.
-- Bare `import` is the plan (`--plan`); crew's page walks the same plan item by item.
+  covered by them. `-` as the file writes the bundle to stdout (narration on stderr);
+  `crew import -` reads one from stdin.
+- Bare `import` is the plan (`--plan`).
 - **You drive it with modes.** `--plan` first: one row per item —
   `project\t<name>\texists|other remote|clone|found|blocked|missing\t<detail>` (`exists` = here under the
   same remote, nothing to do; `other remote` = the name is here but its checkout points elsewhere, detail
@@ -56,7 +56,7 @@ them; the user sets them again there, never print the values).
 `<project>/main`; follow each one from `crew ls workstreams <project>`.
 
 **"Set crew up on my other machine"**
-1. Here: `crew export ~/Desktop/crew.json --all` (or Export on crew's page).
+1. Here: `crew export ~/Desktop/crew.json --all`.
 2. There: `crew import ~/Desktop/crew.json --plan` — read every row. Then per project:
    `clone` → `crew import … project <name>` (it clones into `~/.crew/projects/<name>`; if
    the user already has that repo checked out, `--path=<dir>` adopts it instead);

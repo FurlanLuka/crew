@@ -25,7 +25,7 @@ describe('isAllowedQuery', () => {
 		],
 		[['voice', 'debug-notes', '--since=2026-09-30T08:02:00Z', '--grep=x', '--lines=20'], true],
 		[['voice', 'debug-notes', 'show', '3', '--around=1m30s', '--json'], true],
-		[['voice', 'debug-notes', '--lines=20'], true],
+		[['voice', 'debug-notes', '--until=2026-09-30T09:00:00Z', '--lines=20'], true],
 		// Bounds and shapes.
 		[['voice', 'logs', '--lines=1001'], false],
 		[['voice', 'logs', '--lines=0'], false],
@@ -50,6 +50,10 @@ describe('isAllowedQuery', () => {
 		[['voice', 'debug-notes', '3'], false],
 		// Anything else.
 		[['voice', 'start'], false],
+		// What an older remote's crew may still ask.
+		[['voice', 'notes', '--all', '--lines=20'], false],
+		[['voice', 'discord', 'status', '--json'], false],
+		[['voice', 'discord', '_send', '0123456789abcdef'], false],
 		[['voice', 'debug-notes show'], false],
 		[['dev', 'status', '--json'], false],
 		[['voice'], false],

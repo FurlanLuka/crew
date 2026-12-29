@@ -322,6 +322,7 @@ describe('the Setup session', () => {
 		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
 
 		await bigCard(page).locator('h2', { hasText: 'store-front' }).waitFor();
+		await h.server.crew.runCrew('local', { type: 'dev_stop', ref: FRONT });
 		h.server.crew.renameWorkstream(FRONT, 'cart');
 		h.server.store.dispatch({ type: 'worker_exited', ref: FRONT, error: null });
 		unlist();

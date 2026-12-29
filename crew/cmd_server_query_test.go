@@ -76,6 +76,7 @@ func TestQueryArgv(t *testing.T) {
 		{[]string{"logs", "--since=10:02", "--until=10:05", "--cat=a,b", "--level=error", "--grep=x y", "--lines=5", "--machine=vm1", "--exclude=main"}, true,
 			[]string{"voice", "logs", "--since=2026-09-30T08:02:00Z", "--until=2026-09-30T08:05:00Z", "--cat=a,b", "--level=error", "--grep=x y", "--lines=5", "--machine=vm1", "--exclude=main", "--json"}},
 		{[]string{"debug-notes", "--grep=plan"}, false, []string{"voice", "debug-notes", "--grep=plan", "--lines=20"}},
+		{[]string{"debug-notes", "--until=2026-09-30T09:00:00Z"}, false, []string{"voice", "debug-notes", "--until=2026-09-30T09:00:00Z", "--lines=20"}},
 		{[]string{"debug-notes", "show", "3", "--around=90s"}, true, []string{"voice", "debug-notes", "show", "3", "--around=1m30s", "--json"}},
 	}
 	for _, c := range cases {

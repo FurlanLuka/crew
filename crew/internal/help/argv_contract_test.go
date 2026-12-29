@@ -63,6 +63,8 @@ func TestWalkArgv(t *testing.T) {
 		"voice tailscale status --json":          "",
 		"voice tailscale serve":                  "",
 		"voice tailscale off":                    "",
+		"voice notes --all":                      "'notes' is not a command of crew server",
+		"voice discord status --json":            "'discord' is not a command of crew server",
 		"dev logs a/b web -f --lines=10":         "",
 	} {
 		if got := walkArgv(strings.Fields(argv)); got != want {
@@ -71,9 +73,9 @@ func TestWalkArgv(t *testing.T) {
 	}
 }
 
-// Commands crew's page no longer sends: a terminal, a script and a 7.x server
-// still do, so each spelling keeps walking the tree.
-func TestSpellingsThePageDropped(t *testing.T) {
+// Commands only a terminal, a script or a 7.x server sends: no page fixture
+// covers them, so each spelling is walked here.
+func TestTerminalOnlySpellings(t *testing.T) {
 	for _, argv := range []string{
 		"ls workspaces --json",
 		"ls bindings store-front --check=store-front/main --json",

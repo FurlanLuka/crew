@@ -589,6 +589,7 @@ describe('a remote over a link', () => {
 		).toEqual({ code: 0, stdout: '[]', stderr: '' });
 		// A ten-minute clone keeps its ten minutes there, past what the wire carries for old remotes.
 		await links.get('vm1')?.runCommand({ type: 'add_workstream', ref: 'store/wrk2' });
+		await links.get('vm1')?.runCommand({ type: 'check_project', project: 'store-api' });
 		expect(calls).toEqual([
 			{
 				args: ['tool', 'add', 'Review PR', '--prompt=-'],
@@ -596,6 +597,7 @@ describe('a remote over a link', () => {
 				timeoutMs: 120_000,
 			},
 			{ args: ['add', 'workstream', 'store/wrk2'], timeoutMs: 600_000 },
+			{ args: ['check', 'project', 'store-api', '--json'], timeoutMs: 600_000 },
 		]);
 	});
 

@@ -1,7 +1,7 @@
 // Every read crew's page and server make, against a real crew: the argv toCrewArgv builds, the reply /api/crew
 // gives the page, and the page's own parsers over it. The goldens pin crew's shapes from the Go
-// side; this is the same check from the page's side, end to end. Terminal commands whose --json no
-// golden pins run here too, as a 7.x server calls them. Gated behind VOICEOS_LIVE=1 and
+// side; this is the same check from the page's side, end to end. Terminal commands the page
+// does not send run here too, as a 7.x server calls them. Gated behind VOICEOS_LIVE=1 and
 // CREW_BIN (cd crew && go build -o /tmp/crew .). It never touches the developer's crew: HOME and
 // TMUX_TMPDIR are temp directories, so every tmux session it makes lives on its own tmux server.
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';

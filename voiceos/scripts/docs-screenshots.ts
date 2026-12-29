@@ -186,23 +186,11 @@ const demoCrew = (crew: FakeCrew): void => {
 			run: null,
 		}));
 		machine.checks = {};
-		machine.scan = [
-			{
-				name: 'store-front',
-				path: `${home}/code/store-front`,
-				remote: STORE_FRONT_REMOTE,
-				known: true,
-			},
-			{ name: 'store-api', path: `${home}/code/store-api`, remote: STORE_API_REMOTE, known: true },
-		];
 		machine.cleanDryRun = [
 			{ kind: 'setup', path: `${home}/.crew/setup/store--wrk2`, removed: false },
 			{ kind: 'logs', path: `${home}/.crew/logs/store--wrk2`, removed: false },
 			{ kind: 'trash', path: `${home}/.crew/trash`, removed: false },
 		];
-		machine.voiceMachines = isLocal
-			? [{ id: REMOTE, host: `dev@${REMOTE}`, name: 'Build box', status: 'connected' }]
-			: [];
 		machine.chats = isLocal ? machine.chats : [];
 		machine.installSteps = DETECTED_STEPS;
 		machine.worktreesDir = `${home}/.crew/workspaces`;

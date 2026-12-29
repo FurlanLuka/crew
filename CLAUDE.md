@@ -38,7 +38,7 @@ error for them.
   `rm repo <name>` (alias `rm project`) is `workspace.RemoveFromPool(name, TrashClone|KeepClone)`
   (`pool.go`): `PoolRemovalAllowed` (in no workstream — `WorkstreamsWith` names them, each
   with its `crew rm repo <ref> <repo>` — no check kept; always, `--keep-clone` included) → `project.Remove` → a crew-owned clone to the trash unless kept, an adopted
-  path never moved; `PoolRemovalLine` is the one wording, printed by the CLI (the page shows it).
+  path never moved; `PoolRemovalLine` is the one wording, printed by the CLI.
   `--purge` still parses (a note, then the default). `rm project <name>` (the pre-8.0 spelling of
   `rm repo <name>`) is refused when `<name>` is also a project with workstreams
   (`rmProjectAmbiguity`, naming `crew rm <name>` and `crew rm repo <name>`); bare `crew rm
@@ -133,7 +133,7 @@ error for them.
   the imported name — and `applyDecision` runs it: name validated first, `CloneAllowed`,
   an other-remote replace refused while `WorkspacesWith` is non-empty, then clone, then
   record. `ApplyProject(b, plan, name, ProjectOptions{Path, Replace, Name, Setup, EnvCmd})`
-  goes through them (crew's page passes the same flags); `classify(st, remote)
+  goes through them; `classify(st, remote)
   situation` (`decide.go`) is the one reading behind the plan row and `decide`'s
   config-sync rule (a config-only export — no remote in the bundle —
   of a project here records like a same-remote one). `Inspect` also records each local

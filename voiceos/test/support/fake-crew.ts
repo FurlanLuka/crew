@@ -117,7 +117,7 @@ export interface FakeMachine {
 	workspaces: FakeWorkspace[];
 	worktrees: FakeWorktree[];
 	checks: Record<string, FakeRun>;
-	scan: { name: string; path: string; remote: string; known: boolean }[];
+	scan: { name: string; path: string; remote: string }[];
 	trashBytes: number;
 	// What crew clean --dry-run --json answers: the golden unless a test sets its own rows.
 	cleanDryRun: unknown[];
@@ -197,7 +197,7 @@ const seedMachine = (seed: 'golden' | 'empty'): FakeMachine => {
 			workspaces: [],
 			worktrees: [],
 			checks: {},
-			scan: scan.map((row) => ({ ...row, known: false })),
+			scan,
 			trashBytes: 0,
 			cleanDryRun: readGolden<unknown[]>('clean-dry-run.json'),
 			voiceMachines: readGolden<FakeVoiceMachine[]>('server-machines-empty.json'),
@@ -541,12 +541,8 @@ export const createFakeCrew = ({
 			settle(machine, worktree, now);
 		}
 
-		// A new workstream: the repos it is given (its project's members by default), each one runner.
-		const addWorktree = (
-			ref: string,
-			workspace: FakeWorkspace,
-			repos: FakeRepo[] = workspace.projects,
-		) => {
+		// A new workstream: the repos it is given, each one runner.
+		const addWorktree = (ref: string, workspace: FakeWorkspace, repos: FakeRepo[]) => {
 			const worktree: FakeWorktree = {
 				ref,
 				repos: repos.map((repo) => ({ ...repo })),
@@ -1336,6 +1332,10 @@ export const createFakeCrew = ({
 	const removeRepo: FakeCrew['removeRepo'] = (name) => {
 		const machine = local();
 
+		if (!machine.projects.some((project) => project.name === name)) {
+			throw new Error(`fake crew: no repo ${name}`);
+		}
+
 		machine.projects = machine.projects.filter((project) => project.name !== name);
 	};
 
@@ -1347,6 +1347,11 @@ export const createFakeCrew = ({
 
 		if (!worktree || !workspace) {
 			throw new Error(`fake crew: no workstream ${ref}`);
+		}
+
+		// crew refuses it while they run: a test that skips the stop would prove a state crew never has.
+		if (worktree.devRunning) {
+			throw new Error(`fake crew: ${ref} has running dev servers`);
 		}
 
 		worktree.was = [...(worktree.was ?? []), before];
