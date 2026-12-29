@@ -242,11 +242,11 @@ export const createPushSender = ({
 }: CreatePushSenderParams): SendPush => {
 	const privateKey = createPrivateKey(vapid.privateKey);
 	const signed = new Map<string, { header: string; at: number }>();
-	// The push services that asked to be left alone, for every phone of theirs.
+	// Asked to be left alone, by endpoint: a push service may mean one phone, and tells each of them.
 	const resting = new Map<string, { at: number; ms: number }>();
 
-	const isResting = (audience: string): boolean => {
-		const rest = resting.get(audience);
+	const isResting = (endpoint: string): boolean => {
+		const rest = resting.get(endpoint);
 		const passed = rest ? now() - rest.at : 0;
 
 		// Below 0 the clock was set back.
@@ -285,7 +285,7 @@ export const createPushSender = ({
 	return async ({ target, body, topic, urgency, ttlSeconds }) => {
 		const { origin: audience, hostname: host } = new URL(target.endpoint);
 
-		if (isResting(audience)) {
+		if (isResting(target.endpoint)) {
 			return 'retry';
 		}
 
@@ -317,11 +317,10 @@ export const createPushSender = ({
 				log.warn('the push service refused', { host, status: response.status, reason });
 			}
 
-			if (outcome === 'retry') {
-				resting.set(audience, {
-					at: now(),
-					ms: readRest(response.headers.get('retry-after'), now()),
-				});
+			const rest = readRest(response.headers.get('retry-after'), now());
+
+			if (outcome === 'retry' && rest > 0) {
+				resting.set(target.endpoint, { at: now(), ms: rest });
 			}
 
 			const age = now() - (signed.get(audience)?.at ?? now());

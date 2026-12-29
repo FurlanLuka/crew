@@ -107,8 +107,13 @@ export const planResync = (state: State, machine: string, snapshot: Snapshot): R
 		}
 
 		// A task's Claude that had nothing left to do lost nothing: its next words start it again, where an
-		// active session is started here at once. With words waiting it needs that said.
-		const isAtRest = isTaskRef(ref) && session.status === 'idle' && session.queue.length === 0;
+		// active session is started here at once. With words, a question or a sub-agent waiting, it is said.
+		const isAtRest =
+			isTaskRef(ref) &&
+			session.status === 'idle' &&
+			session.queue.length === 0 &&
+			session.needsUser === null &&
+			session.subagents.length === 0;
 
 		inputs.push({ type: 'worker_exited', ref, error: isAtRest ? null : LOST_NOTICE });
 	}

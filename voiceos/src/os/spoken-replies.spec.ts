@@ -119,7 +119,6 @@ const talkingWith = async (ref: string) => {
 describe('spoken replies', () => {
 	it('two messages written word by word → each line said once, as written, and nothing worded', async () => {
 		const { store, settle, heard, worded, toasts } = await talkingWith(MAIN);
-
 		const write = (chunks: string[]) => {
 			for (const text of chunks) {
 				store.dispatch({ type: 'text_delta', ref: MAIN, text });

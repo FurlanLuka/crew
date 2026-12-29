@@ -24,8 +24,10 @@ const fileSchema = z.object({
 	vapid: z.object({ publicKey: z.string(), privateKey: z.string() }).refine(isVapidPair),
 	subscriptions: z.array(subscriptionSchema),
 	told: z.array(z.string()).catch([]),
-	// By need still open: the phones done with it while another has yet to hear of it.
-	reached: z.record(z.string(), z.array(z.string())).catch({}),
+	// By need still open: who heard of it, and who joined later, while another phone has yet to.
+	heard: z
+		.record(z.string(), z.object({ reached: z.array(z.string()), joined: z.array(z.string()) }))
+		.catch({}),
 });
 
 type PushFile = z.infer<typeof fileSchema>;
@@ -56,12 +58,12 @@ const load = (file: string): PushFile | null => {
 export interface PushStore {
 	readonly vapid: PushFile['vapid'];
 	readonly told: string[];
-	readonly reached: Record<string, string[]>;
+	readonly heard: PushFile['heard'];
 	list: () => Subscription[];
 	find: (phoneId: string) => Subscription | undefined;
 	put: (subscription: Subscription) => void;
 	remove: (phoneId: string) => void;
-	setTold: (told: string[], reached: Record<string, string[]>) => void;
+	setTold: (told: string[], heard: PushFile['heard']) => void;
 }
 
 // Written only once a phone subscribed: a crew nobody turned this on for has no such file.
@@ -70,7 +72,7 @@ export const createPushStore = (file: string): PushStore => {
 		vapid: createVapidKeys(),
 		subscriptions: [],
 		told: [],
-		reached: {},
+		heard: {},
 	};
 
 	const save = (): void => writeJsonAtomic(file, kept, { mode: 0o600 });
@@ -80,8 +82,8 @@ export const createPushStore = (file: string): PushStore => {
 		get told() {
 			return kept.told;
 		},
-		get reached() {
-			return kept.reached;
+		get heard() {
+			return kept.heard;
 		},
 		list: () => [...kept.subscriptions],
 		find: (phoneId) => kept.subscriptions.find((each) => each.phoneId === phoneId),
@@ -104,9 +106,9 @@ export const createPushStore = (file: string): PushStore => {
 				save();
 			}
 		},
-		setTold: (told, reached) => {
+		setTold: (told, heard) => {
 			kept.told = told;
-			kept.reached = reached;
+			kept.heard = heard;
 
 			if (kept.subscriptions.length > 0) {
 				save();

@@ -3,7 +3,7 @@ import {
 	type Alert,
 	isDue,
 	listForPhone,
-	listReached,
+	listHeard,
 	LOOKING_MS,
 	planForPhone,
 	SETTLE_MS,
@@ -191,7 +191,18 @@ describe('planForPhone', () => {
 	);
 });
 
-describe('listReached', () => {
+describe('listHeard', () => {
+	const HEARD = { reached: ['p1'], joined: [] };
+	const heard = { reached: new Set(['p1']), joined: new Set<string>() };
+
+	it('a phone that only joined since → not one that rang: out of sight, it is told to nobody yet', () => {
+		const joined = { reached: new Set<string>(), joined: new Set(['p1']) };
+		const back = step({ ...EMPTY, earlier: new Map([['ask:1', joined]]) }, { alerts: [ask] });
+
+		expect([...(back.waiting.get('ask:1')?.joined ?? [])]).toEqual(['p1']);
+		expect(step(back, { alerts: [] }).told.size).toBe(0);
+	});
+
 	it('one phone rang, another still to hear of it → kept over a restart, for that phone alone', () => {
 		const phones = ['p1', 'p2'].map((phoneId) => ({ phoneId, wantsFinished: true }));
 		const finished: Alert = { id: 'finished:1', ref: 'b/main', kind: 'finished' };
@@ -202,13 +213,13 @@ describe('listReached', () => {
 		}
 
 		// No restart lists a finished turn again.
-		expect(listReached(settle(before, phones))).toEqual({ 'ask:1': ['p1'] });
+		expect(listHeard(settle(before, phones))).toEqual({ 'ask:1': HEARD });
 
-		const restarted: Tracked = { ...EMPTY, earlier: new Map([['ask:1', new Set(['p1'])]]) };
+		const restarted: Tracked = { ...EMPTY, earlier: new Map([['ask:1', heard]]) };
 		// Its machine is not back yet: nothing is forgotten meanwhile.
 		const unlisted = step(restarted, { alerts: [] });
 
-		expect(listReached(unlisted)).toEqual({ 'ask:1': ['p1'] });
+		expect(listHeard(unlisted)).toEqual({ 'ask:1': HEARD });
 
 		const back = step(unlisted, { alerts: [ask] });
 
@@ -217,7 +228,7 @@ describe('listReached', () => {
 	});
 
 	it('it can need the developer again → what was heard before counts no more', () => {
-		const restarted: Tracked = { ...EMPTY, earlier: new Map([[task.id, new Set(['p1'])]]) };
+		const restarted: Tracked = { ...EMPTY, earlier: new Map([[task.id, heard]]) };
 
 		expect(step(restarted, { alerts: [], again: [task.id] }).earlier.size).toBe(0);
 	});

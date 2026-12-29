@@ -37,12 +37,13 @@ describe('readAddress', () => {
 		});
 	});
 
-	it('a task closed since → said at once', () => {
-		const closed = { tasks: [task(1, { isClosed: true })] };
+	it('a task closed since → said at once; one crew has not listed → waited for, never called gone', () => {
+		const tasks = [task(1, { isClosed: true })];
 
-		expect(read(at(`${REF}#1`), closed)).toMatchObject({ words: `Task ${REF}#1 is closed.` });
-		expect(read(at(`${REF}#2`), closed)).toMatchObject({
-			words: `Task ${REF}#2 is no longer in crew.`,
+		expect(read(at(`${REF}#1`), { tasks })).toMatchObject({ words: `Task ${REF}#1 is closed.` });
+		expect(read(at(`${REF}#2`), { tasks })).toEqual({ kind: 'waiting' });
+		expect(read(at(`${REF}#2`), { tasks, isLate: true })).toMatchObject({
+			words: `Couldn't open ${REF}#2: crew doesn't list it now.`,
 		});
 	});
 });

@@ -389,13 +389,15 @@ describe('planResync keeps to its machine', () => {
 			expect(inputs).toEqual([{ type: 'worker_exited', ref: TASK_REF, error: null }]);
 		});
 
-		it('at work, or with words waiting for it → stopped, and said', () => {
+		it('at work, or with words, a question or a sub-agent waiting → stopped, and said', () => {
 			const state = withTask([]);
 			const task = state.sessions[TASK_REF]!;
 
 			for (const patch of [
 				{ status: 'running' as const },
 				{ queue: [{ id: 'q1', text: 'go on' }] as never },
+				{ needsUser: { text: 'Should I push it?', at: 1 } },
+				{ subagents: [{ taskId: 't1' }] as never },
 			]) {
 				const busy = {
 					...state,

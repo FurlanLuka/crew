@@ -29,12 +29,17 @@ export interface Waiting {
 	joined: Set<string>;
 }
 
+export type Heard = Pick<Waiting, 'reached' | 'joined'>;
+
+// As push.json keeps it.
+export type HeardPhones = Record<keyof Heard, string[]>;
+
 export interface Tracked {
 	// Most pressing first.
 	waiting: Map<string, Waiting>;
 	told: Set<string>;
-	// Before a restart: the phones done with a need others had still to hear of, until it is listed again.
-	earlier: Map<string, Set<string>>;
+	// As it stood before a restart, for the needs some phone has still to hear of, until they are listed again.
+	earlier: Map<string, Heard>;
 }
 
 export interface PushPhone {
@@ -75,8 +80,8 @@ export const track = ({ tracked, alerts, canNeedAgain, now }: TrackParams): Trac
 		const kept = tracked.waiting.get(alert.id) ?? {
 			alert,
 			since: now,
-			reached: new Set(earlier.get(alert.id)),
-			joined: new Set(),
+			reached: new Set(earlier.get(alert.id)?.reached),
+			joined: new Set(earlier.get(alert.id)?.joined),
 		};
 
 		earlier.delete(alert.id);
@@ -119,19 +124,13 @@ export const settle = ({ waiting, told, earlier }: Tracked, phones: PushPhone[])
 	};
 };
 
-// What a restart must not forget: the phones done with a need that others still wait for. A finished
-// turn is not among them, since no restart lists it again.
-export const listReached = ({ waiting, earlier }: Tracked): Record<string, string[]> =>
+// What a restart must not forget: who heard of a need that another phone still waits for. A finished turn
+// is not among them, since no restart lists it again.
+export const listHeard = ({ waiting, earlier }: Tracked): Record<string, HeardPhones> =>
 	Object.fromEntries(
-		[
-			...[...earlier].map(([id, phones]): [string, string[]] => [id, [...phones]]),
-			...[...waiting.values()]
-				.filter(({ alert }) => alert.kind !== 'finished')
-				.map(({ alert, reached, joined }): [string, string[]] => [
-					alert.id,
-					[...reached, ...joined],
-				]),
-		].filter(([, phones]) => phones.length > 0),
+		[...earlier, ...[...waiting].filter(([, { alert }]) => alert.kind !== 'finished')]
+			.filter(([, { reached, joined }]) => reached.size + joined.size > 0)
+			.map(([id, { reached, joined }]) => [id, { reached: [...reached], joined: [...joined] }]),
 	);
 
 interface DueParams {

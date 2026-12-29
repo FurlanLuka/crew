@@ -74,6 +74,11 @@ export const useOpening = ({
 	// The address follows the big card, so a reload or a link lands on it. A phone's link does too: the
 	// saved app starts at its own address again, key and all.
 	useEffect(() => {
+		// A reload meanwhile still asks for it.
+		if (isWaiting) {
+			return;
+		}
+
 		const path = screenPath(main ? screenOfPane(main) : null);
 
 		if (
@@ -83,5 +88,5 @@ export const useOpening = ({
 			// The state stays: on a phone it holds the entry the phone's back pops.
 			history.replaceState(history.state, '', path);
 		}
-	}, [main]);
+	}, [main, isWaiting]);
 };

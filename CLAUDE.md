@@ -430,7 +430,7 @@ until it restarts.
   list (`web/os/needs.ts`) and the phone's (`push/push-needs.ts`) share (`push/push-needs-home.spec.ts` holds them together); the phone's leaves some out on purpose,
   listed at its top. A need waits 5 s from when crew first listed it (60 s while any page says it is on
   its device's screen, the `on_screen` frame), is tried for as long as it is open unless
-  the push service refuses it, and is told once a phone, over a restart too (`told` and `reached` in
+  the push service refuses it, and is told once a phone, over a restart too (`told` and `heard` in
   `~/.config/crew-voiceos/push.json`, 0600, outside what a backup copies). A notification never carries a
   command, a question or a plan. `isRevoked` forgets a phone only once phones.json could be read and lacks it.
   An address may name a session that is gone or not listed yet: `use-address.ts` waits, then says why and lands on Home.

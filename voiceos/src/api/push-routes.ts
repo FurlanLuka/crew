@@ -136,7 +136,7 @@ export const createPushRoutes = ({ push, readOrigins }: CreatePushRoutesParams):
 					throw new ApiFailure(
 						'UNAVAILABLE',
 						outcome === 'retry'
-							? "crew couldn't get the test to this phone's push service. Check that the computer is online, then try again."
+							? "crew couldn't get the test to this phone's push service. It may be busy, or the computer offline. Try again in a few minutes."
 							: "The test didn't get through. Turn notifications off and on, then try again.",
 					);
 				}

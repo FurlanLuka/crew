@@ -171,7 +171,10 @@ const OsShell = ({ initial }: OsShellProps) => {
 
 	if (status === 'unauthorized') {
 		// A phone revoked since: it has no terminal, and a notification still on it opens this.
-		if (isStandalone() || readWish() !== null) {
+		// An app saved on a computer, where fingers are not the first pointer, does have one.
+		const isTouchApp = isStandalone() && matchMedia('(pointer: coarse)').matches;
+
+		if (isTouchApp || readWish() !== null) {
 			return (
 				<Card title="This phone is signed out of crew">
 					<p>On the computer, make a new code in Settings → Phone and tablet, and open it here.</p>
@@ -253,7 +256,11 @@ const OsLayout = ({ address, toasts, firstRun }: OsLayoutProps) => {
 	const isOnCrew = centre !== undefined && isCrewGroup(centre);
 	const pendingLabel = view?.pendingLabel ?? null;
 
-	useOpening({ main, address: useAddress(address), isSettingUp: setup.info.isOn });
+	useOpening({
+		main,
+		address: useAddress(address, view ? (main?.id ?? null) : undefined),
+		isSettingUp: setup.info.isOn,
+	});
 	useOpenStarted(main);
 
 	const { target, back } = useBack({ centre, main });

@@ -59,7 +59,7 @@ describe('createPushStore', () => {
 		const store = createPushStore(file);
 
 		store.put(subscription('p1'));
-		store.setTold(['ask:1'], { 'ask:2': ['p1'] });
+		store.setTold(['ask:1'], { 'ask:2': { reached: ['p1'], joined: [] } });
 
 		const again = createPushStore(file);
 
@@ -67,7 +67,7 @@ describe('createPushStore', () => {
 		expect(again.vapid).toEqual(store.vapid);
 		expect(again.list()).toEqual([subscription('p1')]);
 		expect(again.told).toEqual(['ask:1']);
-		expect(again.reached).toEqual({ 'ask:2': ['p1'] });
+		expect(again.heard).toEqual({ 'ask:2': { reached: ['p1'], joined: [] } });
 	});
 
 	it('a looser file → tightened', () => {

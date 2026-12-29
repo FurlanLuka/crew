@@ -205,7 +205,7 @@ describe('a push service that holds things up', () => {
 		expect(await send(request)).toBe('retry');
 	});
 
-	it('asks to be left alone → nothing is posted to it until then, whoever it is for', async () => {
+	it('asks to be left alone → nothing is posted there until then; another phone is not held up', async () => {
 		const { request, time } = setup();
 		const posted: string[] = [];
 		const send = createPushSender({
@@ -218,17 +218,38 @@ describe('a push service that holds things up', () => {
 			},
 		});
 		const other = { ...request, target: fakePhone('https://web.push.apple.com/other').target };
-		const elsewhere = { ...request, target: fakePhone('https://fcm.googleapis.com/x').target };
 
 		expect(await send(request)).toBe('retry');
-		expect(await send(other)).toBe('retry');
+		expect(await send(request)).toBe('retry');
 		expect(posted).toHaveLength(1);
-		await send(elsewhere);
+		await send(other);
 		expect(posted).toHaveLength(2);
 
 		time.now += 600_000;
-		await send(other);
+		await send(request);
 		expect(posted).toHaveLength(3);
+	});
+
+	it('two on their way at once, one failing without a word → still left alone', async () => {
+		const { request } = setup();
+		const answers = [
+			Promise.withResolvers<Response>(),
+			Promise.withResolvers<Response>(),
+			Promise.withResolvers<Response>(),
+		];
+		let posts = 0;
+		const send = createPushSender({
+			vapid,
+			fetch: () => answers[posts++]!.promise,
+		});
+		const both = [send(request), send(request)];
+
+		answers[0]!.resolve(new Response(null, { status: 429, headers: { 'retry-after': '600' } }));
+		await both[0];
+		answers[1]!.resolve(new Response(null, { status: 503 }));
+		await both[1];
+		expect(await send(request)).toBe('retry');
+		expect(posts).toBe(2);
 	});
 
 	it.each([

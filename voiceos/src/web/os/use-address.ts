@@ -1,9 +1,9 @@
 // The address the page was opened at, once it can be shown. A link, a notification above all, may name a
 // session that is gone by the time it is tapped, or one crew does not list yet: it opens on nothing then,
 // so the page says why and starts where it otherwise would.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ApiSessionSummary, ApiTask } from '../../api/schema.js';
-import { baseRef, isSetupRef, isTaskRef, toLocalRef } from '../../shared/machine-ref.js';
+import { baseRef, isSetupRef, toLocalRef } from '../../shared/machine-ref.js';
 import type { Screen } from './nav.js';
 import { type Overview, useOsActions, useOverview } from './os-context.js';
 import { type GoneRef, useGone } from './use-close-removed.js';
@@ -11,8 +11,11 @@ import { useIsLate } from './use-is-late.js';
 
 // A crew that just started, or another machine's link, lists its sessions within this.
 const LISTED_MS = 8_000;
+// Waiting longer than this is said: a card kept from before looks as if the tap did nothing.
+const SAID_MS = 1_200;
 
-type AddressState = { kind: 'open' | 'waiting' } | { kind: 'missing'; words: string };
+// left: another card was opened meanwhile, and stays.
+type AddressState = { kind: 'open' | 'waiting' | 'left' } | { kind: 'missing'; words: string };
 
 interface AddressParams {
 	address: Screen | null;
@@ -40,14 +43,8 @@ export const readAddress = ({
 	const base = baseRef(ref);
 	const name = toLocalRef(ref);
 
-	// Tasks are listed with their workstream.
-	if (isTaskRef(ref) && isListed(base)) {
-		const isClosed = tasks.some((task) => task.ref === ref && task.isClosed);
-
-		return {
-			kind: 'missing',
-			words: isClosed ? `Task ${name} is closed.` : `Task ${name} is no longer in crew.`,
-		};
+	if (tasks.some((task) => task.ref === ref && task.isClosed)) {
+		return { kind: 'missing', words: `Task ${name} is closed.` };
 	}
 
 	const found = gone.find((each) => each.ref === base);
@@ -62,12 +59,13 @@ export const readAddress = ({
 		};
 	}
 
-	return isLate
-		? {
-				kind: 'missing',
-				words: `Couldn't open ${name}: crew doesn't list it now. Its machine may be out of reach.`,
-			}
-		: { kind: 'waiting' };
+	if (!isLate) {
+		return { kind: 'waiting' };
+	}
+
+	const why = isListed(base) ? '' : ' Its machine may be out of reach.';
+
+	return { kind: 'missing', words: `Couldn't open ${name}: crew doesn't list it now.${why}` };
 };
 
 const missingOf = (address: Screen | null, { sessions }: Pick<Overview, 'sessions'>): string[] => {
@@ -87,7 +85,11 @@ export interface OpeningAddress {
 	isWaiting: boolean;
 }
 
-export const useAddress = (address: Screen | null): OpeningAddress => {
+// mainId: the card in play, null for none, undefined before the workspace is there.
+export const useAddress = (
+	address: Screen | null,
+	mainId: string | null | undefined,
+): OpeningAddress => {
 	const overview = useOverview();
 	const { toast } = useOsActions();
 	// Settled once: a session that goes later is use-close-removed.ts's.
@@ -97,6 +99,27 @@ export const useAddress = (address: Screen | null): OpeningAddress => {
 	const isLate = useIsLate(isAsking, LISTED_MS);
 	const { sessions, tasks } = overview;
 	const state = settled ?? readAddress({ address, sessions, tasks, gone, isLate });
+
+	const isWaiting = state.kind === 'waiting';
+	const isSaid = useIsLate(isWaiting, SAID_MS);
+	const name = address?.kind === 'session' ? toLocalRef(address.ref) : '';
+	const firstId = useRef<string | null | undefined>(undefined);
+
+	useEffect(() => {
+		if (isSaid) {
+			toast(`Opening ${name} once crew lists it…`);
+		}
+	}, [isSaid, name, toast]);
+
+	useEffect(() => {
+		if (firstId.current === undefined) {
+			firstId.current = mainId;
+		}
+
+		if (isWaiting && mainId !== undefined && mainId !== firstId.current) {
+			setSettled({ kind: 'left' });
+		}
+	}, [isWaiting, mainId]);
 
 	useEffect(() => {
 		if (settled !== null || state.kind === 'waiting') {
@@ -110,5 +133,5 @@ export const useAddress = (address: Screen | null): OpeningAddress => {
 		}
 	}, [settled, state, toast]);
 
-	return { screen: state.kind === 'open' ? address : null, isWaiting: state.kind === 'waiting' };
+	return { screen: state.kind === 'open' ? address : null, isWaiting };
 };

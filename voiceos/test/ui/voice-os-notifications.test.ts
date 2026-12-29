@@ -240,7 +240,7 @@ describe('Settings on the phone', () => {
 		await stateIs(page, 'on');
 		h.server.pushService.answers.push(500);
 		await item.getByRole('button', { name: 'Send a test' }).click();
-		await item.getByText('Check that the computer is online').waitFor();
+		await item.getByText('It may be busy, or the computer offline').waitFor();
 
 		// Read again on coming back, which says nothing of the test.
 		await Promise.all([
@@ -248,7 +248,7 @@ describe('Settings on the phone', () => {
 			page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))),
 		]);
 		await page.waitForTimeout(300);
-		expect(await item.getByText('Check that the computer is online').count()).toBe(1);
+		expect(await item.getByText('It may be busy, or the computer offline').count()).toBe(1);
 		await context.close();
 	});
 
@@ -898,8 +898,7 @@ describe('one half lost, then crew opened again', () => {
 
 		await item.getByRole('button', { name: 'Turn off' }).click();
 		await stateIs(page, 'off');
-		await page.goto(h.server.url('/chat/home'));
-		await page.reload({ waitUntil: 'networkidle' });
+		await page.goto(h.server.url('/chat/home'), { waitUntil: 'networkidle' });
 		await waitForTitle(page, HOME);
 		expect(await page.locator('.os-hint-line', { hasText: 'Want to know' }).count()).toBe(0);
 		await context.close();
@@ -966,6 +965,26 @@ describe('tapped for a session that is gone', () => {
 		await context.close();
 	});
 
+	it('not listed yet, another card opened meanwhile → that one stays', async () => {
+		const { order, sessions } = h.server.store.state;
+		const all = order.flatMap((ref) => sessions[ref] ?? []);
+		const { context, page } = await openPhone(`/chat/session/${SIGNALS}`);
+
+		await waitForTitle(page, 'signals');
+		h.server.store.dispatch({ type: 'worker_exited', ref: FRONT, error: null });
+		listWithout(FRONT);
+		await page.goto(h.server.url(`/chat/session/${FRONT}`));
+		await page.getByText(`Opening ${FRONT} once crew lists it…`).waitFor();
+		expect(new URL(page.url()).pathname).toBe(`/chat/session/${FRONT}`);
+		await page.locator('.os-brand').click();
+		await waitForTitle(page, 'Sessions');
+		h.server.store.dispatch({ type: 'worktrees', worktrees: all });
+		await bigCard(page).getByText('store-front').first().waitFor();
+		await page.waitForTimeout(500);
+		await waitForTitle(page, 'Sessions');
+		await context.close();
+	});
+
 	it('not listed yet, as crew starts → opened once it is', async () => {
 		const { order, sessions } = h.server.store.state;
 		const all = order.flatMap((ref) => sessions[ref] ?? []);
@@ -975,7 +994,7 @@ describe('tapped for a session that is gone', () => {
 
 		const { context, page } = await openQuiet(`/chat/session/${FRONT}`, PHONE);
 
-		await page.getByText('Opening…').waitFor();
+		await page.getByText('Opening…', { exact: true }).waitFor();
 		h.server.store.dispatch({ type: 'worktrees', worktrees: all });
 		await waitForTitle(page, 'store-front');
 		await context.close();
