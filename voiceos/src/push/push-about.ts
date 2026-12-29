@@ -19,7 +19,7 @@ export interface About {
 // Never anything marked as code: it may be the command, or a key. Marks that do not pair up leave no way
 // to tell which side is code, so then there are no words at all.
 const toPlainLine = (text: string): string => {
-	const [prose = ''] = stripTags(text).split(/^[ \t]*(?:`{3}|~{3})/m);
+	const [prose = ''] = stripTags(text).split(/`{3}|~{3}|^(?: {4}|\t)/m);
 	const plain = prose.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, '…');
 
 	return (prose.match(/`+/g)?.length ?? 0) % 2 === 1 || plain.includes('`')

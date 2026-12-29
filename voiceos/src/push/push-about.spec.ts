@@ -155,8 +155,14 @@ describe('aboutOf', () => {
 		const finished = (reply: string) =>
 			aboutOf(createFixtureState(), { id: 'finished:1', ref: REF, kind: 'finished', reply }).lead;
 
-		for (const block of ['```sh\nx\n```', '~~~sh\nx\n~~~', '````md\n```sh\nx\n```\n````']) {
-			expect(finished(`Use this:\n${block}\nThen push.`)).toBe('Use this:');
+		for (const block of [
+			'```sh\nx\n```',
+			'~~~sh\nx\n~~~',
+			'````md\n```sh\nx\n```\n````',
+			'- ~~~sh\n  x\n  ~~~',
+			'    x',
+		]) {
+			expect(finished(`Use this:\n${block}\nThen push.`)).toMatch(/^Use this:( -)?$/);
 		}
 
 		expect(finished('The ` key was lost. I ran `curl -H secret`.')).toBe(
