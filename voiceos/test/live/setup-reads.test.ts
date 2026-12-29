@@ -144,7 +144,13 @@ const mustSucceed = async (command: SetupCommand): Promise<PageReply> => {
 };
 
 // crew as typed at a terminal, for what the page has no command for.
-const crew = async (args: string[], stdin?: string, codes = [0]): Promise<string> => {
+interface CrewOptions {
+	stdin?: string;
+	// The exit codes that are an answer.
+	codes?: number[];
+}
+
+const crew = async (args: string[], { stdin, codes = [0] }: CrewOptions = {}): Promise<string> => {
 	const { code, stdout, stderr } = await runLocal(args, stdin === undefined ? {} : { stdin });
 
 	if (!codes.includes(code)) {
@@ -154,8 +160,8 @@ const crew = async (args: string[], stdin?: string, codes = [0]): Promise<string
 	return stdout;
 };
 
-const crewJson = async (args: string[], stdin?: string, codes?: number[]): Promise<unknown> =>
-	JSON.parse(await crew([...args, '--json'], stdin, codes));
+const crewJson = async (args: string[], options?: CrewOptions): Promise<unknown> =>
+	JSON.parse(await crew([...args, '--json'], options));
 
 // crew exits 2 while a runner is alive, 1 when one failed: the page reads the code alongside.
 const waitForSetup = async (ref: string, timeoutMs = 120_000): Promise<PageReply> => {
@@ -398,7 +404,7 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 
 	it('moving machines: the export on stdout reads back as the plan', async () => {
 		bundle = await crew(['export', '--all', '-']);
-		expect(JSON.stringify(await crewJson(['import', '-', '--plan'], bundle))).toContain(
+		expect(JSON.stringify(await crewJson(['import', '-', '--plan'], { stdin: bundle }))).toContain(
 			'store-front',
 		);
 	}, 60_000);
@@ -413,7 +419,7 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 		expect(typeof update.current).toBe('string');
 		expect(typeof update.available).toBe('boolean');
 
-		expect(await crewJson(['doctor'], undefined, [0, 1])).toBeDefined();
+		expect(await crewJson(['doctor'], { codes: [0, 1] })).toBeDefined();
 	}, 120_000);
 
 	it('every mutation that appends --json prints one document on stdout', async () => {
@@ -434,9 +440,9 @@ describe.skipIf(!isLive)('every read against a real crew', () => {
 
 		// The bundle the export test read back: everything in it is here already.
 		expect(bundle).not.toBe('');
-		await crewJson(['import', '-', 'project', 'store-api', '--replace'], bundle);
-		await crewJson(['import', '-', 'workspace', 'store-front'], bundle, [0, 1]);
-		await crewJson(['import', '-', '--all'], bundle);
+		await crewJson(['import', '-', 'project', 'store-api', '--replace'], { stdin: bundle });
+		await crewJson(['import', '-', 'workspace', 'store-front'], { stdin: bundle, codes: [0, 1] });
+		await crewJson(['import', '-', '--all'], { stdin: bundle });
 
 		await doc({ type: 'clean', confirm: true });
 		await doc({ type: 'proxy_trust' });

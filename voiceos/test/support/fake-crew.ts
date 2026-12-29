@@ -67,8 +67,6 @@ interface FakeVoiceMachine {
 	id: string;
 	host: string;
 	name: string;
-	status?: string;
-	detail?: string;
 }
 
 export interface FakeChat {

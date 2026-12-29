@@ -196,6 +196,14 @@ func TestServerSub(t *testing.T) {
 	}
 }
 
+func TestRemovedServerSub(t *testing.T) {
+	for sub, want := range map[string]string{"discord": "bot token is still on disk", "notes": "still in ", "nope": ""} {
+		if got := removedServerSub(sub); (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("removedServerSub(%s) = %q", sub, got)
+		}
+	}
+}
+
 func TestParseChatAddArgs(t *testing.T) {
 	dir, name, err := parseChatAddArgs([]string{"--dir=~/notes", "--name=Weekly notes"})
 	if err != nil || dir != "~/notes" || name != "Weekly notes" {

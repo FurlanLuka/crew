@@ -84,38 +84,11 @@ const demoProjects = (home: string): CrewProject[] => [
 	},
 ];
 
-// A template over the store's two projects, expanded the way crew does for one worktree.
-const expand = (template: string, ref: string): string | null => {
-	const ports = PORTS[ref];
+// The address each repo's binding points at, in one worktree.
+const addressOf = (project: string, ref: string): string => {
+	const ports = PORTS[ref] ?? { web: 0, api: 0 };
 
-	if (!ports) {
-		return null;
-	}
-
-	const portOf = (target: string): number | null =>
-		target === 'store-front' || target === 'store-front/web'
-			? ports.web
-			: target === 'store-api' || target === 'store-api/api'
-				? ports.api
-				: null;
-	let isResolved = true;
-	const value = template.replace(/\{\{\s*([^}\s]+?)(\.host|\.port)?\s*\}\}/g, (_, target, part) => {
-		const port = portOf(target);
-
-		if (port === null) {
-			isResolved = false;
-
-			return '';
-		}
-
-		return part === '.port'
-			? String(port)
-			: part === '.host'
-				? `localhost:${port}`
-				: `http://localhost:${port}`;
-	});
-
-	return isResolved ? value : null;
+	return `http://localhost:${project === 'store-front' ? ports.api : ports.web}`;
 };
 
 const BINDING_OF: Record<string, { var: string; value: string }> = {
@@ -272,7 +245,7 @@ const demoCrew = (crew: FakeCrew): void => {
 				? {
 						var: binding.var,
 						server: '',
-						value: expand(binding.value, command.ref) ?? '',
+						value: addressOf(command.project, command.ref),
 						source: 'binding',
 						detail: binding.value,
 					}

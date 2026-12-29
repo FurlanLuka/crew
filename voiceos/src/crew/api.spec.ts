@@ -7,6 +7,7 @@ import { CallFailure } from '../remote/link.js';
 import type { CrewRunOptions, CrewRunResult } from './adapter.js';
 import { spawnRunner } from './adapter.js';
 import { checkRequest } from '../gateway/auth.js';
+import { TASK_LIMITS } from '../shared/tasks.js';
 import {
 	createSetupRunner,
 	handleCrewRequest,
@@ -167,13 +168,30 @@ describe('POST /api/crew', () => {
 		expect(result.status).toBe(status);
 	});
 
+	it('the longest task text, every character escaped → fits', async () => {
+		const { status } = await post({
+			body: {
+				machine: 'local',
+				command: {
+					type: 'task_add',
+					ref: 'store-front/main',
+					title: 'Fix it',
+					body: '\u0001'.repeat(TASK_LIMITS.body),
+				},
+			},
+			runCrew: async () => ({ kind: 'ran', result: { code: 0, stdout: '{}', stderr: '' } }),
+		});
+
+		expect(status).toBe(200);
+	});
+
 	it('a body that says it is too big → 413 before it is read', async () => {
 		const request = new Request(`${ORIGIN}/api/crew`, {
 			method: 'POST',
 			headers: {
 				origin: ORIGIN,
 				'content-type': 'application/json',
-				'content-length': String(7 * 1024 * 1024),
+				'content-length': String(300 * 1024),
 			},
 			body: JSON.stringify(LS),
 		});

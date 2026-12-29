@@ -19,8 +19,8 @@ import {
 
 const log = createLogger('crew-api');
 
-// Room for the longest text a command takes.
-const MAX_BODY_BYTES = 6 * 1024 * 1024;
+// Room for the longest text a command takes (a task's), however JSON escapes it.
+const MAX_BODY_BYTES = 256 * 1024;
 
 export type CrewFailureReason = 'invalid' | 'unknown_machine' | 'local_only' | CallFailureReason;
 

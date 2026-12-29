@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	osexec "os/exec"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -125,9 +126,27 @@ func serverDispatch(args []string, bare string) {
 		// The detached dev push runner (voice.StartDevPush): nothing waits on its output.
 		voiceDevRunner(args)
 	default:
+		if line := removedServerSub(sub); line != "" {
+			fmt.Fprintln(os.Stderr, line)
+			os.Exit(1)
+		}
 		fmt.Fprintf(os.Stderr, "Usage: crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|phones|tailscale|dev] [--no-open]\n")
 		os.Exit(1)
 	}
+}
+
+// removedServerSub is what a word crew server no longer has says, "" for any
+// other: each left something on disk that crew does not delete, a bot's token
+// among it.
+func removedServerSub(sub string) string {
+	switch sub {
+	case "discord":
+		return "Error: crew no longer posts to Discord. If you had it set up, its bot token is still on disk: " +
+			"\"If you had Discord set up\" in the Chat guide says how to remove it."
+	case "notes":
+		return "Error: crew no longer reads project notes. Yours are still in " + filepath.Join(voice.Dir(), "notes") + "."
+	}
+	return ""
 }
 
 // cmdBare is crew with no command: its server started when needed and the

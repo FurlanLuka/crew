@@ -33,7 +33,7 @@ const flagValue = oneLine(4000);
 const lines = z.number().int().min(1).max(1000);
 const confirm = z.literal(true);
 // A key, a task's text or a tool's prompt travels on stdin, never in argv (process lists) or logs.
-const stdinText = z.string().min(1).max(5_000_000);
+const stdinText = (max: number) => z.string().min(1).max(max);
 
 // A status-block line: crew splits label from value at the first '='.
 const taskFact = z.object({
@@ -47,7 +47,7 @@ const taskFacts = z.array(taskFact).max(TASK_LIMITS.facts);
 const taskTitle = plainArgument(TASK_LIMITS.title);
 const toolName = plainArgument(TASK_LIMITS.toolName);
 const taskSummary = oneLine(TASK_LIMITS.summary);
-const taskBody = stdinText.max(TASK_LIMITS.body);
+const taskBody = stdinText(TASK_LIMITS.body);
 
 const variant = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
 	z.strictObject({ type: z.literal(type), ...shape });
@@ -124,7 +124,7 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('machines_rm', { id: word, confirm }),
 	variant('keys_set', {
 		name: z.enum(['anthropic', 'soniox', 'jev']),
-		value: stdinText,
+		value: stdinText(4000),
 	}),
 	// A plain Claude session (crew chat): a folder on that machine, a name.
 	variant('chat_add', {
@@ -357,16 +357,6 @@ const factFlags = (facts: { label: string; value: string }[] | undefined): strin
 const scoped = (project: string, server?: string): string =>
 	server ? `${project}/${server}` : project;
 
-const installFlags = (command: {
-	pull?: boolean;
-	no_install?: boolean;
-	no_smoke?: boolean;
-}): string[] => [
-	...when(command.pull, '--pull'),
-	...when(command.no_install, '--no-install'),
-	...when(command.no_smoke, '--no-smoke'),
-];
-
 // crew's argv without the leading "crew" and without --json (traits say when it is appended).
 // Server lifecycle goes through `voice …`, the alias every crew release answers.
 const baseArgv = (command: SetupCommand): string[] => {
@@ -506,7 +496,9 @@ const baseArgv = (command: SetupCommand): string[] => {
 				...flag('like', command.like),
 				...flag('dir', command.dir),
 				...flag('name', command.title),
-				...installFlags(command),
+				...when(command.pull, '--pull'),
+				...when(command.no_install, '--no-install'),
+				...when(command.no_smoke, '--no-smoke'),
 			];
 		case 'rm_workstream_dry_run':
 			return ['rm', 'workstream', command.ref, '--dry-run'];
