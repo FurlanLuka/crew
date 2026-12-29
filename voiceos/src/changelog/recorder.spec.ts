@@ -25,7 +25,7 @@ interface Sent {
 	events: { type: string; text?: string; conversation?: string }[];
 }
 
-const createRecorder = (answers: CrewRunResult[] = [], itemsWaitMs = 1) => {
+const createRecorder = (answers: CrewRunResult[] = [], itemsWaitMs = 1, retryMs = 1) => {
 	const sent: Sent[] = [];
 	const run: CrewRunner = async (args, options) => {
 		if (args[1] !== '_record') {
@@ -37,7 +37,7 @@ const createRecorder = (answers: CrewRunResult[] = [], itemsWaitMs = 1) => {
 		return answers.shift() ?? OK;
 	};
 
-	return { sent, recorder: new ChangelogRecorder({ run, itemsWaitMs, retryMs: [1] }) };
+	return { sent, recorder: new ChangelogRecorder({ run, itemsWaitMs, retryMs: [retryMs] }) };
 };
 
 const typesOf = (sent: Sent[]) => sent.map((batch) => batch.events.map((event) => event.type));
@@ -55,7 +55,7 @@ describe('ChangelogRecorder', () => {
 		expect(sent).toMatchObject([
 			{
 				args: ['changelog', '_record', REF],
-				events: [{ type: 'you', id: 'm1', message: 'm1', text: 'Alert me', conversation: 'c1' }],
+				events: [{ type: 'you', message: 'm1', text: 'Alert me', conversation: 'c1' }],
 			},
 		]);
 	});
@@ -110,6 +110,58 @@ describe('ChangelogRecorder', () => {
 
 		expect(sent[1]).toEqual(sent[0] as Sent);
 		expect(sent.map((batch) => batch.events[0]?.text)).toEqual(['One', 'One', 'Two']);
+	});
+
+	it('stopped while crew refused → everything held still goes, in order', async () => {
+		const { sent, recorder } = createRecorder([{ code: 1, stdout: '', stderr: 'busy' }], 1, 10_000);
+
+		recorder.read(REF, init('c1'));
+		recorder.told(REF, { id: 'm1', text: 'One' });
+		await Bun.sleep(5);
+		recorder.told(REF, { id: 'm2', text: 'Two' });
+		await recorder.flush();
+
+		expect(sent.map((batch) => batch.events[0]?.text)).toEqual(['One', 'One', 'Two']);
+	});
+
+	it('a brief asked for before a record, answered after it → asked again, never put over it', async () => {
+		const titles = ['Old', 'New'];
+		const waiting: (() => void)[] = [];
+		const run: CrewRunner = async (args) => {
+			if (args[1] === '_record') {
+				return OK;
+			}
+
+			const title = titles.shift() ?? '';
+
+			if (title === 'Old') {
+				await new Promise<void>((resolve) => waiting.push(resolve));
+			}
+
+			return { ...OK, stdout: JSON.stringify({ current: { n: 1, title, state: 'open' } }) };
+		};
+		const recorder = new ChangelogRecorder({ run, itemsWaitMs: 1 });
+		const asked = recorder.refresh(REF);
+
+		recorder.read(REF, init('c1'));
+		recorder.told(REF, { id: 'm1', text: 'One' });
+		await recorder.flush();
+		waiting[0]?.();
+		await asked;
+		expect(recorder.reminderFor(REF)).not.toContain('Old');
+		await Bun.sleep(5);
+		expect(recorder.reminderFor(REF)).toContain('New');
+	});
+
+	it('a session started again → its brief outlives the end of the one before', async () => {
+		const { recorder } = createRecorder();
+
+		recorder.read(REF, init('c1'));
+		recorder.exited(REF);
+		await recorder.refresh(REF);
+		await recorder.flush();
+
+		expect(recorder.reminderFor(REF)).toContain('Phone alerts');
 	});
 
 	it('no such workstream → nothing kept, nothing tried again', async () => {

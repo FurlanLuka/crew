@@ -14,7 +14,6 @@ import {
 	findMoment,
 	groupEntries,
 	listFound,
-	listMessages,
 	listUnsearched,
 	machinesFor,
 	type Moment,
@@ -82,10 +81,13 @@ describe('the list', () => {
 	});
 
 	it('no summary → says so, and does not count what is unread too', () => {
-		expect(describeSummary(entry())).toBe('Not summed up yet.');
+		expect(describeSummary(entry({ places: ['main'] }))).toBe(
+			'Not summed up yet: that is done when the work pauses or changes.',
+		);
+		expect(describeSummary(entry({ places: [] }))).toBe('Nothing recorded yet.');
 		expect(describeUnread(entry({ unread: 4 }))).toBeNull();
 		expect(describeUnread(entry({ summary: 'Done so far.', unread: 1 }))).toBe(
-			'1 newer message not summed up yet',
+			'Newer work is not summed up yet',
 		);
 	});
 
@@ -99,10 +101,6 @@ describe('the list', () => {
 });
 
 describe('one entry', () => {
-	it('its messages → the talk, not commits and merges', () => {
-		expect(listMessages(SHOWN.items).map(({ seq }) => seq)).toEqual([1, 2]);
-	});
-
 	it('one conversation → no last part; a second → where it began', () => {
 		const later = SHOWN.items.map((item) =>
 			item.seq >= 3 ? { ...item, conversation: 'c0de-2' } : item,

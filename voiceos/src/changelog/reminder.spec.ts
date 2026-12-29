@@ -11,7 +11,7 @@ const brief: Brief = {
 describe('reminder', () => {
 	it('names where the session is, what came before and what is like it, on one line', () => {
 		expect(buildReminder(brief)).toBe(
-			'(crew\'s changelog: you are on E3 "Settings page". Earlier: E1 "Phone alerts (all)" (done). Like this one: E1 "Phone alerts (all)" (done): Alerts ring (once). Mark your reply.)\n\n',
+			'(crew\'s changelog: you are on E3 "Settings page". Earlier: E1 "Phone alerts (all)" (done). Like this one: E1 "Phone alerts (all)" (done): "Alerts ring (once)." Mark your reply.)\n\n',
 		);
 	});
 

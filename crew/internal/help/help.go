@@ -614,7 +614,7 @@ var Root = CommandInfo{
 			Subcommands: []CommandInfo{
 				{
 					Name:         "workstream",
-					Description:  "Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, while a task of it runs or has its session open in Chat, on a check target, and when the new name, a branch it would take or a task file under the new name already exists, or its own task file cannot be read. Local tasks that name it (sender, report) follow the new name once it is on record; on a main with machines listed, or a machine that is or was a remote, a warning says tasks on other machines are not updated: their reports go to the old name. A rename stopped after its record is finished by the next rename of it (refused, saying what is pending, while it cannot finish) or the hourly housekeeping sweep. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.",
+					Description:  "Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports, any recorded failure and its changelog travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, while a task of it runs or has its session open in Chat, on a check target, and when the new name, a branch it would take, or a task file or a changelog under the new name already exists, or its own task file cannot be read. Local tasks that name it (sender, report) follow the new name once it is on record; on a main with machines listed, or a machine that is or was a remote, a warning says tasks on other machines are not updated: their reports go to the old name. A rename stopped after its record is finished by the next rename of it (refused, saying what is pending, while it cannot finish) or the hourly housekeeping sweep. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.",
 					Usage:        "crew rename workstream <project>/<workstream> <new-name>",
 					OutputFormat: "Renamed <project>/<workstream> → <project>/<new-name>",
 					Notes:        []string{"--json: {from, to, warnings: []}"},
@@ -664,7 +664,7 @@ var Root = CommandInfo{
 		},
 		{
 			Name:         "backup",
-			Description:  "Copy crew's records and binaries aside now, under ~/.crew/backups/<id>: the pool, every project's record, the server's state, this crew and the server binary. Checkouts, clones, logs, media and the trash are never copied, so a backup is small and quick. The 8.0 migration takes one first.",
+			Description:  "Copy crew's records and binaries aside now, under ~/.crew/backups/<id>: the pool, every project's record, the server's state, this crew and the server binary. Checkouts, clones, logs, media, changelogs and the trash are never copied, so a backup is small and quick, and going back to one leaves the changelogs as they are. The 8.0 migration takes one first.",
 			Usage:        "crew backup",
 			OutputFormat: "backup\\t<id>\\t<n files>\\t<size>",
 			Notes:        []string{"--json: {id, version, at, files, bytes}"},
@@ -829,7 +829,7 @@ var Root = CommandInfo{
 					Description:  "One entry in full: its summary, what changed step by step, and everything recorded for it with its number. A removed workstream's is named by the key search prints.",
 					Usage:        "crew changelog show <ref> <n>",
 					OutputFormat: "<item>\\t<date time>\\t<main session|task n>\\t<kind>\\t<text>",
-					Notes:        []string{"--json: {ref, removed, entry: {…, steps: [{at, kind, text, item}], items: [{seq, id, at, kind, text, session, conversation, message}], conversations}}"},
+					Notes:        []string{"--json: {ref, removed, entry: {…, steps: [{at, kind, text, item}], items: [{seq, at, kind, text, session, conversation, message}], conversations}}"},
 					Examples:     []string{"crew changelog show store-front/main 3"},
 				},
 				{
@@ -904,7 +904,7 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "rm",
-					Description:  "Delete an entry with everything recorded for it, or a whole changelog (a removed workstream's by its key). It cannot be undone, and no backup keeps a copy; without --yes it says what would go.",
+					Description:  "Delete an entry with everything recorded for it, or a whole changelog. A removed workstream's is named by its key, as search prints it. It cannot be undone, and no backup keeps a copy; without --yes it says what would go.",
 					Usage:        "crew changelog rm <ref> [<n>] [--yes]",
 					OutputFormat: "Deleted <what>",
 					Examples:     []string{"crew changelog rm store-front/main 4 --yes"},

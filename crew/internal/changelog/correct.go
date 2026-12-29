@@ -12,9 +12,12 @@ import (
 // Undo takes the last correction back: the entries it changed as they were,
 // and those it made. What was recorded since stays.
 type Undo struct {
-	ID       int            `json:"id"`
-	What     string         `json:"what"`
-	Before   []*Entry       `json:"before"`
+	ID     int      `json:"id"`
+	What   string   `json:"what"`
+	Before []*Entry `json:"before"`
+	// After are those entries as the correction left them: what differs from
+	// them now happened since.
+	After    []*Entry       `json:"after"`
 	Created  []int          `json:"created"`
 	Sessions map[string]Was `json:"sessions"`
 }
@@ -40,9 +43,17 @@ func (f *File) correct(what string, change func() error) error {
 		return err
 	}
 	u := &Undo{ID: f.NextUndo, What: what, Created: []int{}, Sessions: map[string]Was{}}
+	after, err := copyEntries(f.Entries)
+	if err != nil {
+		return err
+	}
 	for n, old := range before {
-		if now := f.Entry(n); now == nil || !reflect.DeepEqual(old, now) {
-			u.Before = append(u.Before, old)
+		if reflect.DeepEqual(old, after[n]) {
+			continue
+		}
+		u.Before = append(u.Before, old)
+		if after[n] != nil {
+			u.After = append(u.After, after[n])
 		}
 	}
 	sort.Slice(u.Before, func(i, j int) bool { return u.Before[i].N < u.Before[j].N })
@@ -130,10 +141,30 @@ func (f *File) TakeBack(id int) (string, error) {
 			return "", fmt.Errorf("%w: %q has been worked on since", ErrNothingToUndo, e.Title)
 		}
 	}
+	was := map[int]*Entry{} // as the correction left them
+	for _, e := range u.After {
+		was[e.N] = e
+	}
+	wentOn := map[int]bool{} // its session has left since
 	for _, n := range touched {
+		now := f.Entry(n)
+		if now == nil {
+			continue
+		}
+		if now.Closing || now.State != Open {
+			wentOn[home(n)] = wentOn[home(n)] || was[n] == nil || !was[n].Closing && was[n].State == Open
+		}
+	}
+	nowAt := map[int]*Entry{}
+	for _, n := range touched {
+		nowAt[n] = f.Entry(n)
 		f.remove(n)
 	}
 	for _, e := range u.Before {
+		if now, left := nowAt[e.N], was[e.N]; now != nil && left != nil && reflect.DeepEqual(e.Items, left.Items) {
+			f.Entries = append(f.Entries, takenBack(e, left, now))
+			continue
+		}
 		back := *e
 		if rev[e.N] > back.Rev {
 			back.Rev = rev[e.N]
@@ -142,6 +173,9 @@ func (f *File) TakeBack(id int) (string, error) {
 		if extra := since[e.N]; len(extra) > 0 {
 			back.Items = mergeSeqs(back.Items, extra)
 			back.Fresh = mergeSeqs(back.Fresh, extra)
+		}
+		if wentOn[e.N] && back.State == Open {
+			back.Closing = true
 		}
 		f.Entries = append(f.Entries, &back)
 	}
@@ -167,9 +201,34 @@ func (f *File) TakeBack(id int) (string, error) {
 	return u.What, nil
 }
 
+// takenBack is entry now with only what a correction changed put back: it
+// went from before to after, and work and write-ups since then stand. Pure.
+func takenBack(before, after, now *Entry) *Entry {
+	back := *now
+	if before.Title != after.Title {
+		back.Title = before.Title
+	}
+	if before.Continues != after.Continues {
+		back.Continues = before.Continues
+	}
+	if before.State != after.State || before.Closing != after.Closing || !reflect.DeepEqual(before.Done, after.Done) {
+		back.State, back.Done, back.Outcome, back.Closing = before.State, before.Done, before.Outcome, before.Closing
+	}
+	back.ByYou = before.ByYou
+	back.Rev++
+	return &back
+}
+
+func (f *File) refuseRemoved() error {
+	if f.Removed == nil {
+		return nil
+	}
+	return fmt.Errorf("%s was removed: its changelog can be read, not changed", f.Ref)
+}
+
 func (f *File) mustEntry(n int) (*Entry, error) {
-	if f.Removed != nil {
-		return nil, fmt.Errorf("%s was removed: its changelog can be read, not changed", f.Ref)
+	if err := f.refuseRemoved(); err != nil {
+		return nil, err
 	}
 	if e := f.Entry(n); e != nil {
 		return e, nil
@@ -180,8 +239,8 @@ func (f *File) mustEntry(n int) (*Entry, error) {
 // Add begins an entry by hand; the main session goes on with it from the
 // developer's next words.
 func (f *File) Add(title string, now time.Time) (*Entry, error) {
-	if f.Removed != nil {
-		return nil, fmt.Errorf("%s was removed: its changelog can be read, not changed", f.Ref)
+	if err := f.refuseRemoved(); err != nil {
+		return nil, err
 	}
 	clean := CleanTitle(title)
 	if clean == "" {
@@ -326,7 +385,9 @@ func (f *File) MarkDone(n int, now time.Time) (*Entry, error) {
 }
 
 // GoOn has the main session go on with entry n from the developer's next
-// words: the entry itself while it is unfinished, else a new one after it.
+// words: the entry itself while it is unfinished, else a new one after it,
+// however lately it was done. A session that comes back to work it has just
+// left did not end it (reopenWithin); the developer sees it done, and goes on.
 func (f *File) GoOn(n int, now time.Time) (*Entry, error) {
 	e, err := f.mustEntry(n)
 	if err != nil {

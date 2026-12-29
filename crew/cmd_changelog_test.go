@@ -3,11 +3,15 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/FurlanLuka/crew/crew/internal/changelog"
+	"github.com/FurlanLuka/crew/crew/internal/config"
 	"github.com/FurlanLuka/crew/crew/internal/workspace"
 )
 
@@ -17,6 +21,10 @@ type changelogFixture struct {
 	Task    json.RawMessage `json:"task"`
 	MovedOn json.RawMessage `json:"moved_on"`
 	WriteUp json.RawMessage `json:"write_up"`
+	Exit    struct {
+		Gone  int `json:"gone"`
+		Stale int `json:"stale"`
+	} `json:"exit_codes"`
 }
 
 func readChangelogFixture(t *testing.T) changelogFixture {
@@ -118,5 +126,43 @@ func TestChangelogText(t *testing.T) {
 	}
 	if got := text("show", ref, "1"); !strings.Contains(got, "\nWhat changed\n") || !strings.Contains(got, "\tmain session\tmerged\t#121 Alerts for asks\n") {
 		t.Errorf("show: %q", got)
+	}
+}
+
+// crew's server drops what it held for a workstream that is gone, and soon asks
+// again for an entry that changed: it tells them apart by the exit code alone.
+func TestChangelog_ExitCodesTheServerReads(t *testing.T) {
+	if args := os.Getenv("CREW_TEST_CHANGELOG"); args != "" {
+		config.Init()
+		os.Args = append([]string{"crew", "changelog"}, strings.Fields(args)...)
+		cmdChangelog()
+		return
+	}
+
+	home := t.TempDir()
+	changelogStream(t)
+	fx := readChangelogFixture(t)
+	runChangelog(t, fx.Main, "_record", "store-front/main")
+	if err := os.CopyFS(filepath.Join(home, ".crew"), os.DirFS(config.ConfigDir)); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		args  string
+		stdin json.RawMessage
+		want  int
+	}{
+		{"_record store-front/gone", fx.Main, fx.Exit.Gone},
+		{"_write store-front/gone 1", fx.WriteUp, fx.Exit.Gone},
+		{"_write store-front/main 1", json.RawMessage(`{"rev": 9}`), fx.Exit.Stale},
+		{"_write store-front/main 9", fx.WriteUp, fx.Exit.Stale},
+		{"_write store-front/main 1", json.RawMessage(`{`), 1},
+	} {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestChangelog_ExitCodesTheServerReads$")
+		cmd.Env = append(os.Environ(), "CREW_TEST_CHANGELOG="+tt.args, "HOME="+home)
+		cmd.Stdin = bytes.NewReader(tt.stdin)
+		var exit *exec.ExitError
+		if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != tt.want {
+			t.Errorf("%s: %v, want exit %d", tt.args, err, tt.want)
+		}
 	}
 }

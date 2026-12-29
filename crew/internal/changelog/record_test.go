@@ -43,10 +43,10 @@ func (p *play) keep() {
 	p.f.added = nil
 }
 
-func you(text string) Event  { return Event{Type: "you", ID: text, Text: text, Message: text} }
-func said(text string) Event { return Event{Type: "item", Kind: Said, ID: text, Text: text} }
+func you(text string) Event  { return Event{Type: "you", Text: text, Message: text} }
+func said(text string) Event { return Event{Type: "item", Kind: Said, Text: text} }
 func did(kind Kind, text string) Event {
-	return Event{Type: "item", Kind: kind, ID: text, Text: text}
+	return Event{Type: "item", Kind: kind, Text: text}
 }
 func mark(is string) Event           { return Event{Type: "mark", Is: is} }
 func begins(title string) Event      { return Event{Type: "mark", Is: "new", Title: title} }
@@ -244,6 +244,35 @@ func TestRecord_LeavingWorkAnotherSessionIsOn(t *testing.T) {
 	p.want("1 open~ Alerts: A, T, part of it", "2 open~ Retries: B, C")
 }
 
+// The task may be closed, and its session forgotten, before the main session
+// is told.
+func TestRecord_HandedOverByAClosedTask(t *testing.T) {
+	p := newPlay(t)
+	p.send("3", you("T"), begins("Retries"), said("built"), ended("T"))
+	p.f.SettleGone(p.at, func(int) bool { return false })
+	p.want("1 open~ Retries: T, built")
+	p.send(Main, Event{Type: "handed", Task: 3}, did(Merged, "retries"), ended())
+	p.want("1 open* Retries: T, built, retries")
+}
+
+// A write-up may give the entry another title in the middle of a turn, whose
+// next reply says "new" with the old one.
+func TestRecord_NewSaidAgainAfterARetitle(t *testing.T) {
+	p := newPlay(t)
+	p.send(Main, you("A"), begins("Alerts"), said("one"))
+	p.f.Entry(1).Title = "Phone alerts"
+	p.send(Main, begins("Alerts"), said("two"), ended("A"))
+	p.want("1 open* Phone alerts: A, one, two")
+
+	// Joined with another meanwhile, it is that one.
+	p.send(Main, you("B"), begins("Sounds"), said("b1"))
+	if _, err := p.f.Join(2, 1); err != nil {
+		t.Fatal(err)
+	}
+	p.send(Main, begins("Sounds"), said("b2"), ended("B"))
+	p.want("1 open* Phone alerts: A, one, two, B, b1, b2")
+}
+
 func TestRecord_ABatchTwiceIsOnce(t *testing.T) {
 	p := newPlay(t)
 	b := Batch{ID: "x", Events: []Event{you("A"), begins("Alerts"), said("ok"), ended("A")}}
@@ -360,6 +389,7 @@ func TestCleanTitle(t *testing.T) {
 	for in, want := range map[string]string{
 		"  Phone\n alerts ":          "Phone alerts",
 		`<work is="new"/>x`:          "work is=new/x",
+		"Phone\u200b al\u202eerts":   "Phone alerts",
 		strings.Repeat("alert ", 30): strings.TrimSpace(strings.Repeat("alert ", 13)) + "…",
 	} {
 		if got := CleanTitle(in); got != want {

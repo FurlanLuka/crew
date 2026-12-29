@@ -286,15 +286,11 @@
 	gap: 6px;
 }
 .os-phone .os-side .os-card-head {
-	flex-wrap: nowrap;
 	padding: 8px 8px 6px 18px;
 	border-bottom: 0;
 }
 .os-phone .os-side .os-card-head h3 {
 	font-size: 16px;
-}
-.os-phone .os-side .os-head-text {
-	min-width: 0;
 }
 .os-phone .os-side .os-card-head > .btn {
 	width: 40px;

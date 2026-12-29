@@ -61,6 +61,8 @@ describe('readReleases', () => {
 		['a version tag pushed', 'git tag v8.4.0 && git push -q origin v8.4.0', ['v8.4.0']],
 		['a branch pushed', 'git push -u origin release-notes', []],
 		['a branch named after a version', 'git push origin fix/v8', []],
+		['a tag taken away', 'git push --delete origin v8.4.0', []],
+		['a push that only says what it would do', 'git push -n origin v8.4.0', []],
 		['a tag only made', 'git tag v8.4.0', []],
 	])('%s', (_, command, versions) => {
 		expect(readReleases(command)).toEqual(versions);

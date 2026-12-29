@@ -218,12 +218,12 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('tool_rm', { id: word }),
 
 	// The changelog. key: a workstream's ref, or the name crew keeps a removed one's under.
-	variant('changelog_ls', { key: word.optional() }),
+	variant('changelog_ls', { key: word }),
 	variant('changelog_show', { key: word, n: entryNumber }),
 	// Its own workstream, that one's project, or everything on the machine.
 	variant('changelog_search', {
 		words: plainArgument(200),
-		ref: word.optional(),
+		ref: word,
 		scope: z.enum(['workstream', 'project', 'all']),
 	}),
 	variant('changelog_add', { ref: word, title: entryTitle }),
@@ -619,7 +619,7 @@ const baseArgv = (command: SetupCommand): string[] => {
 			return ['tool', 'rm', command.id];
 
 		case 'changelog_ls':
-			return ['changelog', 'ls', ...(command.key ? [command.key] : [])];
+			return ['changelog', 'ls', command.key];
 		case 'changelog_show':
 			return ['changelog', 'show', command.key, `${command.n}`];
 		case 'changelog_search':
@@ -627,7 +627,7 @@ const baseArgv = (command: SetupCommand): string[] => {
 				'changelog',
 				'search',
 				command.words,
-				...flag('in', command.ref),
+				`--in=${command.ref}`,
 				...when(command.scope === 'project', '--project'),
 				...when(command.scope === 'all', '--all'),
 			];

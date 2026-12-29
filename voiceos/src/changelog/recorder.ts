@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { CrewRunner } from '../crew/adapter.js';
 import { createLogger } from '../log.js';
 import type { RawMessage } from '../sessions/events.js';
-import { SETUP_REF, baseRef, isChatRef } from '../shared/machine-ref.js';
+import { baseRef, hasChangelog } from '../shared/machine-ref.js';
 import type { ChangelogEvent, SessionEvent } from './events.js';
 import { createSessionReader } from './read-events.js';
 import { buildReminder, parseBrief, type Brief } from './reminder.js';
@@ -35,6 +35,9 @@ interface SessionRecord {
 	timer: ReturnType<typeof setTimeout> | null;
 	failures: number;
 	brief: Brief | null;
+	// How often it was asked for, and how often a record answered with a newer one
+	briefsAsked: number;
+	recorded: number;
 	hasExited: boolean;
 }
 
@@ -45,9 +48,6 @@ export interface ChangelogRecorderOptions {
 	// The waits after each refusal, the last one repeated (tests shorten them)
 	retryMs?: number[];
 }
-
-/** Crew's own session and plain chats have no workstream to keep a changelog for. */
-const isRecorded = (ref: string): boolean => ref !== SETUP_REF && !isChatRef(ref);
 
 const needsConversation = (event: ChangelogEvent): boolean =>
 	(event.type === 'you' || event.type === 'item') && event.conversation === undefined;
@@ -80,7 +80,7 @@ export class ChangelogRecorder {
 
 	/** The developer's words, as they reached the session: `id` is its message in the conversation. */
 	told(ref: string, { id, text }: { id: string; text: string }): void {
-		this.add(ref, [{ type: 'you', at: this.at(), id, text, message: id }]);
+		this.add(ref, [{ type: 'you', at: this.at(), text, message: id }]);
 	}
 
 	handed(ref: string, task: number): void {
@@ -88,7 +88,7 @@ export class ChangelogRecorder {
 	}
 
 	read(ref: string, message: RawMessage): void {
-		if (!isRecorded(ref)) {
+		if (!hasChangelog(ref)) {
 			return;
 		}
 
@@ -134,21 +134,34 @@ export class ChangelogRecorder {
 	}
 
 	async refresh(ref: string): Promise<void> {
-		if (!isRecorded(ref)) {
+		if (!hasChangelog(ref)) {
 			return;
 		}
 
 		const session = this.sessionOf(ref);
+		const asked = ++session.briefsAsked;
+		const { recorded } = session;
+
+		// Asked for ahead of a start: an earlier run's end must not forget the session now
+		session.hasExited = false;
 
 		try {
 			const { code, stdout } = await this.options.run(['changelog', '_brief', ref], {
 				timeoutMs: BRIEF_TIMEOUT_MS,
 			});
 
-			// A record answered meanwhile is newer than this
-			if (code === 0 && !session.sending) {
-				session.brief = parseBrief(stdout) ?? session.brief;
+			if (code !== 0 || asked !== session.briefsAsked) {
+				return;
 			}
+
+			if (!session.sending && recorded === session.recorded) {
+				session.brief = parseBrief(stdout) ?? session.brief;
+
+				return;
+			}
+
+			// A record crossed it, and either may be the older: asked again once nothing is under way
+			void Promise.resolve(session.sending).then(() => this.refresh(ref));
 		} catch (error) {
 			log.warn('brief not read', { ref, error: String(error) });
 		}
@@ -168,8 +181,11 @@ export class ChangelogRecorder {
 		await Promise.all(
 			[...this.sessions].map(async ([ref, session]) => {
 				this.name(session, session.conversation ?? '');
-				await session.sending;
-				await this.send(ref, session);
+
+				do {
+					await session.sending;
+					await this.send(ref, session);
+				} while (session.failures === 0 && (session.batch || countReady(session.held) > 0));
 			}),
 		);
 	}
@@ -194,6 +210,8 @@ export class ChangelogRecorder {
 			timer: null,
 			failures: 0,
 			brief: null,
+			briefsAsked: 0,
+			recorded: 0,
 			hasExited: false,
 		};
 
@@ -219,7 +237,7 @@ export class ChangelogRecorder {
 	}
 
 	private add(ref: string, events: ChangelogEvent[]): void {
-		if (events.length === 0 || !isRecorded(ref)) {
+		if (events.length === 0 || !hasChangelog(ref)) {
 			return;
 		}
 
@@ -311,6 +329,7 @@ export class ChangelogRecorder {
 		if (result.code === 0) {
 			session.batch = null;
 			session.failures = 0;
+			session.recorded++;
 			session.brief = parseBrief(result.stdout) ?? session.brief;
 			// Kinds only: what was said is nobody's to read in a log
 			log.debug('recorded', { ref, events: batch.events.map((event) => event.type) });

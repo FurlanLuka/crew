@@ -69,6 +69,7 @@ func renameLocked(from Ref, newName string) (Ref, []WorkspaceProject, error) {
 	from.Worktree = src.Name
 	to := Ref{Workspace: from.Workspace, Worktree: newName}
 	members := src.Projects
+	archiveGoneChangelogs()
 	if err := renameAllowed(ws, members, from, to); err != nil {
 		return Ref{}, nil, err
 	}
@@ -166,8 +167,8 @@ func renameAllowed(ws *Workspace, members []WorkspaceProject, from, to Ref) erro
 	if err := refuseLeftoverTasks(from, to); err != nil {
 		return err
 	}
-	if changelog.Exists(string(from.Slug())) && changelog.Exists(string(to.Slug())) {
-		return fmt.Errorf("a changelog is already kept under %s, not this workstream's — crew changelog rm it, or move it aside first", to)
+	if changelog.Exists(string(to.Slug())) {
+		return fmt.Errorf("another workstream's changelog is still at %s — move that folder aside first", changelog.Folder(string(to.Slug())))
 	}
 	return nil
 }

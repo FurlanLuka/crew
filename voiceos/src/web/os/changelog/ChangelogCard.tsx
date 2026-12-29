@@ -50,6 +50,11 @@ export const ChangelogCard = ({
 	return isJoining ? (
 		<JoinView key={entry} n={address.n} list={list} />
 	) : (
-		<EntryView key={entry} address={address} workstream={workstream} />
+		<EntryView
+			key={entry}
+			address={address}
+			workstream={workstream}
+			paused={list.data?.paused ?? ''}
+		/>
 	);
 };

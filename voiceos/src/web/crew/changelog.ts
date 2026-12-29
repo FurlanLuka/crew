@@ -1,7 +1,7 @@
 // A workstream's changelog as the page reads it, pure: crew's --json shapes (pinned by the goldens in
 // voiceos/testdata/), how its entries are grouped and said, and where a search looks next.
 import { LOCAL_MACHINE, readMachine, refOn, toLocalRef } from '../../shared/machine-ref.js';
-import { countOf, joinNames } from '../count.js';
+import { joinNames } from '../count.js';
 import { describeRefusal, isOk } from './api.js';
 import type { CrewMachine } from './everywhere.js';
 import type { MachineRead } from './use-crew-everywhere.js';
@@ -47,7 +47,6 @@ export interface ChangelogStep {
 
 export interface ChangelogItem {
 	seq: number;
-	id: string;
 	at: string;
 	kind: string;
 	text: string;
@@ -59,9 +58,7 @@ export interface ChangelogItem {
 export interface ChangelogConversation {
 	session: string;
 	conversation: string;
-	message: string;
 	from: string;
-	to: string;
 	text: string;
 }
 
@@ -170,18 +167,20 @@ export const describeState = (entry: ChangelogEntry, now: number): string => {
 };
 
 export const describeSummary = (entry: ChangelogEntry): string =>
-	entry.summary || 'Not summed up yet.';
+	entry.summary ||
+	(entry.places.length > 0
+		? 'Not summed up yet: that is done when the work pauses or changes.'
+		: 'Nothing recorded yet.');
 
 // Only beside a summary: an entry without one says that instead.
 export const describeUnread = (entry: ChangelogEntry): string | null =>
-	entry.summary && entry.unread > 0
-		? `${countOf(entry.unread, 'newer message')} not summed up yet`
-		: null;
+	entry.summary && entry.unread > 0 ? 'Newer work is not summed up yet' : null;
 
 const PAUSED: Record<string, string> = {
 	limit: "Summaries wait: your Claude plan's limit is reached. What you do is still recorded.",
 	login: 'Summaries wait: Claude Code is not signed in. What you do is still recorded.',
-	error: 'Summaries wait: Claude did not answer. crew tries again by itself.',
+	error:
+		'Summaries wait: Claude did not answer. crew tries again by itself, and what you do is still recorded.',
 };
 
 export const describePaused = (paused: string): string | null =>
@@ -197,7 +196,7 @@ const ITEM_LABELS: Record<string, string> = {
 	you: 'You',
 	chose: 'You chose',
 	said: 'The session told you',
-	note: 'Task update',
+	note: 'The session noted',
 	commit: 'Commit',
 	pr: 'Pull request',
 	merged: 'Merged',
@@ -209,11 +208,6 @@ const ITEM_LABELS: Record<string, string> = {
 export const labelItem = (kind: string): string => ITEM_LABELS[kind] ?? kind;
 
 export const isYours = (kind: string): boolean => kind === 'you' || kind === 'chose';
-
-const MESSAGE_KINDS = new Set(['you', 'chose', 'said']);
-
-export const listMessages = (items: ChangelogItem[]): ChangelogItem[] =>
-	items.filter((item) => MESSAGE_KINDS.has(item.kind));
 
 // Where the last conversation of an entry began, as the part to split off; null: it had only one.
 export const findLastPart = (entry: ChangelogDetail): number | null => {

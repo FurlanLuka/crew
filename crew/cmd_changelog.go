@@ -137,6 +137,14 @@ func entryNumber(s string) int {
 	return n
 }
 
+func mustEntryOf(f *changelog.File, n int) *changelog.Entry {
+	e := f.Entry(n)
+	if e == nil {
+		taskFail(fmt.Errorf("no entry %d in %s's changelog", n, f.Ref))
+	}
+	return e
+}
+
 // readChangelogArg opens what ls and show name: a workstream, or a removed
 // one by the key search gives.
 func readChangelogArg(s string) (*changelog.File, map[int]changelog.Item) {
@@ -226,10 +234,7 @@ func cmdChangelogShow(args []string) {
 	}
 	f, items := readChangelogArg(pos[0])
 	n := entryNumber(pos[1])
-	e := f.Entry(n)
-	if e == nil {
-		taskFail(fmt.Errorf("no entry %d in %s's changelog", n, f.Ref))
-	}
+	e := mustEntryOf(f, n)
 	out := entryOut{Ref: f.Ref, Removed: f.Removed != nil, Entry: f.DetailOf(e, items)}
 	if jsonOutput {
 		printJSON(out)
@@ -486,17 +491,11 @@ func cmdChangelogRm(args []string) {
 	}
 	f, _ := readChangelogArg(pos[0])
 	archived := changelog.IsArchived(pos[0])
-	if len(pos) == 2 && archived {
-		taskFail(fmt.Errorf("%s was removed: its changelog goes as a whole (crew changelog rm %s)", f.Ref, pos[0]))
-	}
 	what := fmt.Sprintf("%s's whole changelog, %s", f.Ref, words.CountOf(len(f.Entries), "entry", "entries"))
 	n := 0
 	if len(pos) == 2 {
 		n = entryNumber(pos[1])
-		e := f.Entry(n)
-		if e == nil {
-			taskFail(fmt.Errorf("no entry %d in %s's changelog", n, f.Ref))
-		}
+		e := mustEntryOf(f, n)
 		what = fmt.Sprintf("entry %d of %s, %s", n, f.Ref, e.Title)
 	}
 	if _, ok := flags["yes"]; !ok {
@@ -504,6 +503,8 @@ func cmdChangelogRm(args []string) {
 	}
 	var err error
 	switch {
+	case archived && n != 0:
+		err = workspace.RemoveArchivedEntry(pos[0], n)
 	case archived:
 		err = changelog.RemoveAll(pos[0])
 	case n != 0:
@@ -525,10 +526,18 @@ func cmdChangelogRm(args []string) {
 // the server drops what it held instead of trying again.
 const noChangelogCode = 3
 
+// staleCode is _write's when the entry changed while it was being summed up:
+// the next look reads it as it is now. Any other failure is worth a wait.
+const staleCode = 4
+
 func hiddenFail(err error) {
 	if errors.Is(err, workspace.ErrNoChangelogHere) {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(noChangelogCode)
+	}
+	if errors.Is(err, changelog.ErrStale) {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(staleCode)
 	}
 	taskFail(err)
 }

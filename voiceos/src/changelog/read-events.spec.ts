@@ -39,7 +39,7 @@ describe('createSessionReader', () => {
 
 		expect(read([reply({ type: 'text', text })])).toEqual([
 			{ type: 'mark', is: 'new', title: 'Phone alerts' },
-			{ type: 'item', id: 'a1#0', kind: 'said', text: 'Alerts work.\n\nMore.', message: 'a1' },
+			{ type: 'item', kind: 'said', text: 'Alerts work.\n\nMore.', message: 'a1' },
 		]);
 	});
 

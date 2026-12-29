@@ -73,7 +73,6 @@ const (
 // Item is one thing that happened, as it was recorded.
 type Item struct {
 	Seq          int       `json:"seq"`
-	ID           string    `json:"id"`
 	At           time.Time `json:"at"`
 	Kind         Kind      `json:"kind"`
 	Text         string    `json:"text"`
@@ -137,6 +136,11 @@ type Session struct {
 	// Queued are words sent while a turn ran, which that turn may not have read.
 	Waiting []Item `json:"waiting,omitempty"`
 	Queued  []Item `json:"queued,omitempty"`
+	// Began is the title the session last began work with, and the entry that
+	// made: it says "new" again in each message of a turn, and the entry may
+	// have another title by then.
+	Began      string `json:"began,omitempty"`
+	BeganEntry int    `json:"began_entry,omitempty"`
 	// Related are earlier entries like the one just begun, told to it once.
 	Related []int  `json:"related,omitempty"`
 	Batch   string `json:"batch,omitempty"` // the last batch recorded, so a resend is not a repeat
@@ -205,17 +209,22 @@ var spaces = regexp.MustCompile(`\s+`)
 // CleanTitle makes a title one short line. Titles go back into sessions'
 // prompts in crew's own voice, so nothing in one can pass for markup or end
 // the quotes around it. Pure.
-func CleanTitle(s string) string {
+func CleanTitle(s string) string { return cleanLine(s, MaxTitle) }
+
+func cleanLine(s string, max int) string {
 	s = strings.Map(func(r rune) rune {
 		switch {
 		case r == '<' || r == '>' || r == '"':
 			return -1
 		case unicode.IsControl(r):
 			return ' '
+		// Joiners, direction marks and tags: there, and not to be seen.
+		case unicode.Is(unicode.Cf, r):
+			return -1
 		}
 		return r
 	}, s)
-	return clip(strings.TrimSpace(spaces.ReplaceAllString(s, " ")), MaxTitle)
+	return clip(strings.TrimSpace(spaces.ReplaceAllString(s, " ")), max)
 }
 
 // clip shortens s to at most max runes, at a word when there is one, with an

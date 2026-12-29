@@ -167,7 +167,7 @@ button.cl-card:disabled {
 }
 .cl-step-head {
 	display: grid;
-	grid-template-columns: 66px minmax(0, 1fr);
+	grid-template-columns: 66px minmax(0, 1fr) auto;
 	gap: 10px;
 	width: 100%;
 	padding: 10px 8px;

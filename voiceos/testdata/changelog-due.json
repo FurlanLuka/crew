@@ -3,13 +3,13 @@
     "ref": "store-front/main",
     "n": 1,
     "rev": 1,
+    "started": "2026-12-01T09:30:00Z",
     "title": "Phone alerts for asks",
     "summary": "",
     "steps": [],
     "items": [
       {
         "seq": 1,
-        "id": "m1",
         "at": "2026-12-01T09:30:00Z",
         "kind": "you",
         "text": "Send me an alert on the phone when a session asks something",
@@ -19,7 +19,6 @@
       },
       {
         "seq": 2,
-        "id": "a1#0",
         "at": "2026-12-01T09:30:20Z",
         "kind": "said",
         "text": "I'll add alerts for questions first.",
@@ -29,7 +28,6 @@
       },
       {
         "seq": 3,
-        "id": "a2#1",
         "at": "2026-12-01T09:41:00Z",
         "kind": "commit",
         "text": "Alerts for asks",
@@ -39,7 +37,6 @@
       },
       {
         "seq": 4,
-        "id": "a3#0",
         "at": "2026-12-01T09:42:00Z",
         "kind": "merged",
         "text": "#121 Alerts for asks",
@@ -70,13 +67,13 @@
     "ref": "store-front/main",
     "n": 2,
     "rev": 1,
+    "started": "2026-12-01T10:00:00Z",
     "title": "Retry button",
     "summary": "",
     "steps": [],
     "items": [
       {
         "seq": 5,
-        "id": "m2",
         "at": "2026-12-01T10:00:00Z",
         "kind": "you",
         "text": "The retry button does nothing",
@@ -86,7 +83,6 @@
       },
       {
         "seq": 6,
-        "id": "b1#0",
         "at": "2026-12-01T10:00:30Z",
         "kind": "said",
         "text": "The click was swallowed by the card behind it.",
@@ -117,13 +113,13 @@
     "ref": "store-front/main",
     "n": 3,
     "rev": 1,
+    "started": "2026-12-01T10:05:00Z",
     "title": "Settings page",
     "summary": "",
     "steps": [],
     "items": [
       {
         "seq": 7,
-        "id": "m3",
         "at": "2026-12-01T10:05:00Z",
         "kind": "you",
         "text": "Now the settings page",

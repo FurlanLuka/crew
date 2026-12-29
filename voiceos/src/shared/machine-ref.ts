@@ -87,5 +87,8 @@ export const CHAT_WORKSPACE = 'chat';
 
 export const isChatRef = (ref: string): boolean => splitRef(ref).workspace === CHAT_WORKSPACE;
 
+// Which sessions a changelog is kept for: Crew's own and plain chats have no workstream.
+export const hasChangelog = (ref: string): boolean => !isSetupRef(ref) && !isChatRef(ref);
+
 // Where a session lives, for views: LOCAL_MACHINE for this Mac.
 export const readMachine = (ref: string): string => machineOf(ref) ?? LOCAL_MACHINE;

@@ -6,6 +6,8 @@ const COMMIT_PATTERN =
 const RELEASE_PATTERN = /(?:^|[;&|(])\s*gh\s+release\s+create\s+["']?(v?\d[\w.+-]*)/;
 const TAG_PUSH_PATTERN =
 	/(?:^|[;&|(])\s*git(?:\s+-[Cc]\s+\S+)*\s+push\b[^;&|]*?\s["']?(?:refs\/tags\/)?(v\d+\.\d+[\w.+-]*)["']?(?=\s|[;&|)]|$)/;
+// A push that takes a tag away, or only says what it would do
+const UNPUBLISHED_PATTERN = /\s(?:--delete|-d|--dry-run|-n)(?=\s|$)/;
 const HEREDOC_PATTERN = /<<-?\s*\\?(["']?)(\w+)\1/;
 const MESSAGE_PATTERN = /\s(?:-\w*m|--message)[\s=]*(?:"((?:[^"\\]|\\.)*)|'([^']*)|(\S+))/;
 // git's own line for a commit that was made: [branch 1a2b3c4] The subject
@@ -77,10 +79,16 @@ export const readCommits = (command: string, output: string): string[] => {
 		: readScriptLines(command).flatMap((line) => readSubject(line) ?? []);
 };
 
+const readPushedTag = (line: string): string | null => {
+	const [push = '', tag] = TAG_PUSH_PATTERN.exec(line) ?? [];
+
+	return tag && !UNPUBLISHED_PATTERN.test(push) ? tag : null;
+};
+
 /** The versions a command published: a GitHub release, or a version tag pushed. */
 export const readReleases = (command: string): string[] => {
 	const versions = readScriptLines(command).flatMap(
-		({ text }) => RELEASE_PATTERN.exec(text)?.[1] ?? TAG_PUSH_PATTERN.exec(text)?.[1] ?? [],
+		({ text }) => RELEASE_PATTERN.exec(text)?.[1] ?? readPushedTag(text) ?? [],
 	);
 
 	return [...new Set(versions)];

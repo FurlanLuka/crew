@@ -103,6 +103,32 @@ func TestStore_DroppedWordsAreOffTheDisk(t *testing.T) {
 	}
 }
 
+func TestStore_LeftoversOfAnEarlierWriteAreCleared(t *testing.T) {
+	onDisk(t)
+	record(t, "1", you("A"), begins("Alerts"), ended("A"))
+	left := itemsPath(key, 7)
+	if err := os.WriteFile(left, []byte("deleted words"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	record(t, "2", you("B"), mark("same"), ended("B"))
+	if _, err := os.Stat(left); !os.IsNotExist(err) {
+		t.Fatalf("still there: %v", err)
+	}
+}
+
+func TestStore_AnEntryWithNothingRecordedIsDeleted(t *testing.T) {
+	onDisk(t)
+	if err := UpdateLocked(key, "store-front/main", func(f *File) error { _, err := f.Add("By hand", start); return err }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DropEntryLocked(key, "store-front/main", 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, key); got != "" {
+		t.Fatal(got)
+	}
+}
+
 func TestArchive(t *testing.T) {
 	onDisk(t)
 	record(t, "1", you("A"), begins("Alerts"), ended("A"))

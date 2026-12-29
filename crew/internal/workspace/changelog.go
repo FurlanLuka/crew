@@ -10,6 +10,7 @@ import (
 
 	"github.com/FurlanLuka/crew/crew/internal/changelog"
 	"github.com/FurlanLuka/crew/crew/internal/debug"
+	"github.com/FurlanLuka/crew/crew/internal/dev"
 	"github.com/FurlanLuka/crew/crew/internal/task"
 )
 
@@ -67,6 +68,15 @@ func Changelog(ref Ref) (*changelog.File, map[int]changelog.Item, error) {
 }
 
 func readChangelog(key, ref string) (*changelog.File, map[int]changelog.Item, error) {
+	f, items, err := readChangelogOnce(key, ref)
+	if errors.Is(err, os.ErrNotExist) {
+		// An entry was deleted between the two reads: the items are in a new file.
+		f, items, err = readChangelogOnce(key, ref)
+	}
+	return f, items, err
+}
+
+func readChangelogOnce(key, ref string) (*changelog.File, map[int]changelog.Item, error) {
 	f, err := changelog.Load(key, ref)
 	if err != nil {
 		return nil, nil, err
@@ -151,8 +161,26 @@ func RemoveChangelogEntry(ref Ref, n int) (*changelog.Entry, error) {
 	return changelog.DropEntryLocked(key, now.String(), n)
 }
 
-// RemoveChangelog deletes a workstream's whole changelog, a removed one's
-// by its key.
+// RemoveArchivedEntry deletes one entry of a removed workstream's changelog,
+// and the changelog with its last one.
+func RemoveArchivedEntry(key string, n int) error {
+	release, err := changelog.Lock(key)
+	if err != nil {
+		return err
+	}
+	_, err = changelog.DropEntryLocked(key, "", n)
+	release()
+	if err != nil {
+		return err
+	}
+	f, err := changelog.Load(key, "")
+	if err != nil || len(f.Entries) > 0 {
+		return err
+	}
+	return changelog.RemoveAll(key)
+}
+
+// RemoveChangelog deletes a workstream's whole changelog.
 func RemoveChangelog(ref Ref) error {
 	_, key, release, err := lockChangelog(ref)
 	if err != nil {
@@ -166,10 +194,8 @@ func RemoveChangelog(ref Ref) error {
 // workstreams. A changelog that cannot be read is left out, and logged.
 func ChangelogJobs(now time.Time) []changelog.Job {
 	jobs := []changelog.Job{}
-	for _, ref := range AllRefs() {
-		if ref.Worktree == "" {
-			continue
-		}
+	archiveGoneChangelogs()
+	for _, ref := range workstreamRefs() {
 		found, err := changelogJobs(ref, now)
 		if err != nil {
 			debug.Log("changelog", "%s: write-ups not listed: %v", ref, err)
@@ -189,7 +215,19 @@ func changelogJobs(ref Ref, now time.Time) ([]changelog.Job, error) {
 		t, err := tasks.Find(n)
 		return err == nil && !t.IsClosed()
 	}
-	f, items, err := Changelog(ref)
+	// The record alone: this runs all day, and what was recorded only grows.
+	due := func() (*changelog.File, []*changelog.Entry, error) {
+		current, wt, err := currentRef(ref)
+		if err != nil {
+			return nil, nil, err
+		}
+		f, err := changelog.Load(changelogKey(current, wt), current.String())
+		if err != nil {
+			return nil, nil, err
+		}
+		return f, f.Due(now), nil
+	}
+	f, entries, err := due()
 	if err != nil {
 		return nil, err
 	}
@@ -202,19 +240,26 @@ func changelogJobs(ref Ref, now time.Time) ([]changelog.Job, error) {
 		if err != nil {
 			return nil, err
 		}
-		if f, items, err = Changelog(ref); err != nil {
+		if _, entries, err = due(); err != nil {
 			return nil, err
 		}
 	}
 	jobs := []changelog.Job{}
+	if len(entries) == 0 {
+		return jobs, nil
+	}
+	f, items, err := Changelog(ref)
+	if err != nil {
+		return nil, err
+	}
 	for _, e := range f.Due(now) {
 		jobs = append(jobs, f.JobFor(e, items))
 	}
 	return jobs, nil
 }
 
-// AllRefs is every workstream on this machine.
-func AllRefs() []Ref {
+// workstreamRefs is every workstream on this machine.
+func workstreamRefs() []Ref {
 	var out []Ref
 	names, err := List()
 	if err != nil {
@@ -226,7 +271,11 @@ func AllRefs() []Ref {
 			debug.Log("changelog", "%s: not read: %v", name, err)
 			continue
 		}
-		out = append(out, Refs(ws)...)
+		for _, ref := range Refs(ws) {
+			if ref.Worktree != "" {
+				out = append(out, ref)
+			}
+		}
 	}
 	return out
 }
@@ -255,8 +304,8 @@ func SearchChangelogs(words []string, wants func(Ref) bool) ([]SearchedChangelog
 			out = append(out, SearchedChangelog{Ref: ref, Key: key, Removed: removed, Found: found, File: f, Items: items})
 		}
 	}
-	for _, ref := range AllRefs() {
-		if ref.Worktree == "" || !wants(ref) {
+	for _, ref := range workstreamRefs() {
+		if !wants(ref) {
 			continue
 		}
 		f, items, err := Changelog(ref)
@@ -285,6 +334,32 @@ func archiveChangelogs(refs ...Ref) {
 	for _, ref := range refs {
 		if err := changelog.Archive(ref.Slug(), time.Now()); err != nil {
 			debug.Log("changelog", "%s: not archived: %v", ref, err)
+		}
+	}
+}
+
+// archiveGoneChangelogs puts aside what a removal that stopped halfway, or of
+// a project crew could not read, left under a live name: a workstream made
+// with that name would go on with it. A record that cannot be read is no
+// proof that its workstream is gone.
+func archiveGoneChangelogs() {
+	for _, key := range changelog.Keys() {
+		if changelog.IsArchived(key) {
+			continue
+		}
+		f, err := changelog.Load(key, "")
+		if err != nil {
+			continue
+		}
+		ref, err := ParseRef(f.Ref)
+		if err != nil || ref.Worktree == "" {
+			continue
+		}
+		if _, _, err := currentRef(ref); !errors.Is(err, ErrNoChangelogHere) {
+			continue
+		}
+		if err := changelog.Archive(dev.Slug(key), time.Now()); err != nil {
+			debug.Log("changelog", "%s: not archived: %v", key, err)
 		}
 	}
 }

@@ -19,8 +19,11 @@ const WRITE_UP_TIMEOUT_MS = 3 * 60_000;
 const AT_ONCE = 2;
 // Claude refused altogether: all writing waits, longer each time
 const PAUSE_MS = [5 * 60_000, 15 * 60_000, 30 * 60_000, 60 * 60_000];
-// One entry's write-up did not come out: that entry waits, the others go on
-const ENTRY_WAIT_MS = 10 * 60_000;
+// One entry's write-up did not come out: that entry waits, longer each time, and the others go on
+const ENTRY_WAIT_MS = [10 * 60_000, 30 * 60_000, 2 * 60 * 60_000, 6 * 60 * 60_000];
+// crew's exit codes (cmd_changelog.go): the workstream is gone, or the entry changed meanwhile
+const GONE_CODE = 3;
+const STALE_CODE = 4;
 
 type PauseReason = 'limit' | 'login' | 'error';
 
@@ -74,7 +77,8 @@ export class ChangelogWriter {
 	private failures = 0;
 	// Unknown at first: a pause an earlier run left is cleared by the first write-up
 	private pausedFor: PauseReason | 'unknown' | null = 'unknown';
-	private entryWaits = new Map<string, number>();
+	private entryWaits = new Map<string, { until: number; failures: number }>();
+	private isDueRefused = false;
 
 	constructor(private readonly options: ChangelogWriterOptions) {
 		this.now = options.now ?? Date.now;
@@ -115,13 +119,20 @@ export class ChangelogWriter {
 		});
 
 		if (code !== 0) {
-			log.debug('nothing due read', { reason: stderr.trim().split('\n')[0] });
+			// Every 30 seconds the same: said once
+			if (!this.isDueRefused) {
+				log.warn('what is due cannot be read', { reason: stderr.trim().split('\n')[0] });
+			}
+
+			this.isDueRefused = true;
 
 			return;
 		}
 
+		this.isDueRefused = false;
+
 		const jobs = parseJobs(stdout).filter(
-			(job) => (this.entryWaits.get(keyOf(job)) ?? 0) <= this.now(),
+			(job) => (this.entryWaits.get(keyOf(job))?.until ?? 0) <= this.now(),
 		);
 
 		await Promise.all(Array.from({ length: AT_ONCE }, () => this.work(jobs)));
@@ -156,7 +167,7 @@ export class ChangelogWriter {
 
 		if (!writeUp) {
 			log.warn('write-up unreadable', { ref, n, chars: asked.text.length });
-			this.entryWaits.set(keyOf(job), this.now() + ENTRY_WAIT_MS);
+			this.holdBack(job);
 
 			return;
 		}
@@ -169,9 +180,14 @@ export class ChangelogWriter {
 		});
 
 		if (code !== 0) {
-			// Most often corrected meanwhile: read again as it is now, but not over and over
-			log.info('write-up not taken', { ref, n, reason: stderr.trim().split('\n')[0] });
-			this.entryWaits.set(keyOf(job), this.now() + LOOK_EVERY_MS);
+			log.info('write-up not taken', { ref, n, code, reason: stderr.trim().split('\n')[0] });
+
+			if (code === STALE_CODE) {
+				// Corrected meanwhile: read again as it is now, but not over and over
+				this.entryWaits.set(keyOf(job), { until: this.now() + LOOK_EVERY_MS, failures: 0 });
+			} else if (code !== GONE_CODE) {
+				this.holdBack(job);
+			}
 
 			return;
 		}
@@ -242,12 +258,19 @@ export class ChangelogWriter {
 	private async refused(job: WriteUpJob, reason: PauseReason): Promise<void> {
 		if (reason === 'error') {
 			this.failures++;
-			this.entryWaits.set(keyOf(job), this.now() + ENTRY_WAIT_MS);
+			this.holdBack(job);
 		}
 
 		if (reason !== 'error' || this.failures > 1) {
 			await this.pause(reason);
 		}
+	}
+
+	private holdBack(job: WriteUpJob): void {
+		const failures = this.entryWaits.get(keyOf(job))?.failures ?? 0;
+		const waitMs = ENTRY_WAIT_MS[Math.min(failures, ENTRY_WAIT_MS.length - 1)] as number;
+
+		this.entryWaits.set(keyOf(job), { until: this.now() + waitMs, failures: failures + 1 });
 	}
 
 	private async pause(reason: PauseReason): Promise<void> {

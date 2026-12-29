@@ -38,9 +38,7 @@ type Link struct {
 type Conversation struct {
 	Session      string    `json:"session"`
 	Conversation string    `json:"conversation"`
-	Message      string    `json:"message"`
 	From         time.Time `json:"from"`
-	To           time.Time `json:"to"`
 	Text         string    `json:"text"` // what it began with
 }
 
@@ -98,7 +96,7 @@ func (f *File) Views(items map[int]Item) []View {
 // DetailOf is entry e in full. Pure.
 func (f *File) DetailOf(e *Entry, items map[int]Item) Detail {
 	d := Detail{View: f.ViewOf(e, items), Steps: e.Steps, Items: []Item{}, Conversations: []Conversation{}}
-	at := map[[2]string]int{}
+	seen := map[[2]string]bool{}
 	for _, seq := range e.Items {
 		it, ok := items[seq]
 		if !ok {
@@ -106,12 +104,11 @@ func (f *File) DetailOf(e *Entry, items map[int]Item) Detail {
 		}
 		d.Items = append(d.Items, it)
 		id := [2]string{it.Session, it.Conversation}
-		if i, ok := at[id]; ok {
-			d.Conversations[i].To = it.At
+		if seen[id] {
 			continue
 		}
-		at[id] = len(d.Conversations)
-		d.Conversations = append(d.Conversations, Conversation{Session: it.Session, Conversation: it.Conversation, Message: it.Message, From: it.At, To: it.At, Text: around(it.Text, nil)})
+		seen[id] = true
+		d.Conversations = append(d.Conversations, Conversation{Session: it.Session, Conversation: it.Conversation, From: it.At, Text: around(it.Text, nil)})
 	}
 	return d
 }

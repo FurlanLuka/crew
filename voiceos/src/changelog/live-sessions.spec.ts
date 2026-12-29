@@ -80,7 +80,7 @@ describe('a session under the changelog', () => {
 		await session.stop();
 
 		const words = session.told[0];
-		const id = words?.type === 'you' ? words.id : '';
+		const id = words?.type === 'you' ? words.message : '';
 
 		expect(session.told).toMatchObject([
 			{ type: 'you', text: 'Alert me on the phone', conversation: 's-1' },

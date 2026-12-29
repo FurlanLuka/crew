@@ -23,6 +23,12 @@ export const seedChangelogs = (list: ChangelogList, shown: ChangelogShown): Fake
 	),
 });
 
+// crew keeps a removed workstream's changelog under a key of its own: <project>--<name>~<time>.
+const isRemovedKey = (key: string): boolean => key.includes('~');
+
+const refOf = (key: string): string =>
+	isRemovedKey(key) ? key.replace(/~.*/, '').replace('--', '/') : key;
+
 const toListed = ({ steps, items, conversations, ...entry }: ChangelogDetail): ChangelogEntry =>
 	entry;
 
@@ -46,21 +52,26 @@ const search = (
 		(command.scope === 'project' ? ref.startsWith(`${project}/`) : ref === command.ref);
 
 	const results = Object.entries(files)
-		.filter(([ref]) => isIn(ref))
-		.flatMap(([ref, entries]) =>
+		.filter(([key]) => isIn(refOf(key)))
+		.flatMap(([key, entries]) =>
 			entries.flatMap((entry): ChangelogResult[] => {
-				const text = [entry.title, entry.summary, ...entry.items.map((item) => item.text)].join(
-					' ',
-				);
+				const fields = [
+					{ where: 'title', text: entry.title, at: entry.started },
+					{ where: 'summary', text: entry.summary, at: entry.updated },
+					...entry.items.map(({ text, at }) => ({ where: 'message', text, at })),
+				];
+				const holds = (word: string): boolean =>
+					fields.some(({ text }) => text.toLowerCase().includes(word));
+				const match = fields.find(({ text }) => text.toLowerCase().includes(words[0] ?? ''));
 
-				return words.every((word) => text.toLowerCase().includes(word))
+				return match && words.every(holds)
 					? [
 							{
-								ref,
-								key: '',
-								removed: false,
+								ref: refOf(key),
+								key: isRemovedKey(key) ? key : '',
+								removed: isRemovedKey(key),
 								...toListed(entry),
-								match: { where: 'title', text: entry.title, at: entry.started },
+								match,
 							},
 						]
 					: [];
@@ -99,11 +110,11 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 	const undos = new Map<string, { change: number; entries: ChangelogDetail[] }>();
 	let changes = 0;
 
-	// What the command does to the entries, and the one it is about; null: it names none.
+	// What the command does to the entries, and the one it is about; else crew's refusal.
 	const correct = (
 		entries: ChangelogDetail[],
 		command: ChangelogCommand,
-	): { entry: ChangelogDetail; what: string } | null => {
+	): { entry: ChangelogDetail; what: string } | string => {
 		const next = Math.max(0, ...entries.map((entry) => entry.n)) + 1;
 
 		if (command.type === 'changelog_add') {
@@ -117,7 +128,7 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 		const entry = 'n' in command ? entries.find((each) => each.n === command.n) : undefined;
 
 		if (!entry) {
-			return null;
+			return `no entry ${'n' in command ? command.n : ''} in this changelog`;
 		}
 
 		switch (command.type) {
@@ -126,10 +137,18 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 
 				return { entry, what: 'Renamed' };
 			case 'changelog_done':
+				if (entry.state === 'done') {
+					return `entry ${entry.n} is done already`;
+				}
+
 				Object.assign(entry, { state: 'done', outcome: 'Done', done: new Date().toISOString() });
 
 				return { entry, what: 'Marked as done' };
 			case 'changelog_unlink':
+				if (!entry.continues) {
+					return `entry ${entry.n} continues no other`;
+				}
+
 				entry.continues = null;
 
 				return { entry, what: 'Link removed' };
@@ -151,7 +170,11 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 				const into = entries.find((each) => each.n === command.into);
 
 				if (!into) {
-					return null;
+					return `no entry ${command.into} in this changelog`;
+				}
+
+				if (into === entry) {
+					return 'an entry cannot be joined with itself';
 				}
 
 				into.items.push(...entry.items);
@@ -161,9 +184,24 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 			}
 			case 'changelog_split': {
 				const at = entry.items.findIndex((item) => item.seq === command.item);
-				const part = { ...newEntry(next, `${entry.title}, later part`) };
 
-				part.items = entry.items.splice(at);
+				if (at < 1) {
+					return at < 0
+						? `entry ${entry.n} has no item ${command.item}`
+						: 'that is where the entry begins: there is nothing before it to keep';
+				}
+
+				const items = entry.items.splice(at);
+				const words = items.find((item) => item.kind === 'you')?.text;
+				const { state, outcome, done, places, active } = entry;
+				const part = {
+					...newEntry(next, words ?? entry.title),
+					...{ state, outcome, done, places, active },
+				};
+
+				entry.active = false;
+				entry.closing = entry.state === 'open';
+				part.items = items;
 				part.steps = entry.steps.filter((step) => step.item >= command.item);
 				entry.steps = entry.steps.filter((step) => step.item < command.item);
 				entries.unshift(part);
@@ -172,7 +210,7 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 			}
 
 			default:
-				return null;
+				return `unknown command ${command.type}`;
 		}
 	};
 
@@ -181,21 +219,32 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 			return search(files, command);
 		}
 
-		const ref = ('key' in command ? command.key : 'ref' in command ? command.ref : null) ?? REF;
-		const entries = files[ref] ?? [];
+		const key = 'key' in command ? command.key : command.ref;
+		const ref = refOf(key);
+		const removed = isRemovedKey(key);
+		const entries = files[key] ?? [];
+		const isRead = command.type === 'changelog_ls' || command.type === 'changelog_show';
+
+		if (removed && !isRead && command.type !== 'changelog_rm') {
+			return {
+				refuse: `${key} is a removed workstream's changelog: it can be read (ls, show, search) and deleted (rm), nothing else`,
+			};
+		}
 
 		switch (command.type) {
 			case 'changelog_ls':
-				return { json: { ref, removed: false, paused: '', entries: entries.map(toListed) } };
+				return { json: { ref, removed, paused: '', entries: entries.map(toListed) } };
 			case 'changelog_show': {
 				const entry = entries.find((each) => each.n === command.n);
 
 				return entry
-					? { json: { ref, removed: false, entry } }
-					: { refuse: `${ref} has no entry ${command.n}` };
+					? { json: { ref, removed, entry } }
+					: { refuse: `no entry ${command.n} in ${ref}'s changelog` };
 			}
 			case 'changelog_rm':
-				files[ref] = entries.filter((entry) => entry.n !== command.n);
+				files[key] = entries.filter((entry) => entry.n !== command.n);
+				// Its words could be in the way back
+				undos.delete(key);
 
 				return { line: `Deleted entry ${command.n}\n` };
 			case 'changelog_undo': {
@@ -215,8 +264,8 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 				const before = structuredClone(entries);
 				const changed = correct(entries, command);
 
-				if (!changed) {
-					return { refuse: `${ref} has no such entry` };
+				if (typeof changed === 'string') {
+					return { refuse: changed };
 				}
 
 				files[ref] = entries;

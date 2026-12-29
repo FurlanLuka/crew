@@ -2,7 +2,6 @@
 // what the developer can correct.
 import { useEffect, useState } from 'react';
 import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
-import { countOf } from '../../count.js';
 import { findRefusal, useCrew } from '../../crew/api.js';
 import {
 	canSplitAt,
@@ -11,6 +10,7 @@ import {
 	type ChangelogItem,
 	type ChangelogShown,
 	type ChangelogStep,
+	describePaused,
 	describePlace,
 	describeState,
 	describeSummary,
@@ -22,7 +22,6 @@ import {
 	isYours,
 	labelItem,
 	labelStep,
-	listMessages,
 	type Moment,
 	sessionRefOf,
 	toEntryId,
@@ -68,6 +67,9 @@ const useOpenMoment = (workstream: string): OpenMoment => {
 	};
 };
 
+// Its session is gone, or it is a removed workstream's
+const CANNOT_OPEN = "Can't be opened from here";
+
 interface StepRowProps {
 	step: ChangelogStep;
 	item: ChangelogItem | undefined;
@@ -99,11 +101,13 @@ const StepRow = ({ step, item, at, now, openMoment, onSplit }: StepRowProps) => 
 						{item && ` · ${describePlace(item.session)}`}
 					</small>
 				</span>
+				{item && <span className="c-dim">{isOpen ? 'Hide' : 'Show'}</span>}
 			</button>
 			{isOpen && item && (
 				<div className="cl-source">
 					<small>{labelItem(item.kind)}</small>
 					<p>{item.text}</p>
+					{!go && <small>{CANNOT_OPEN}</small>}
 					<div className="os-btns">
 						{go && (
 							<button type="button" className="btn sm ghost" onClick={go}>
@@ -122,11 +126,10 @@ const StepRow = ({ step, item, at, now, openMoment, onSplit }: StepRowProps) => 
 	);
 };
 
-const Messages = ({ items, now }: { items: ChangelogItem[]; now: number }) => {
+const Recorded = ({ items, now }: { items: ChangelogItem[]; now: number }) => {
 	const [isOpen, setIsOpen] = useState(false);
-	const messages = listMessages(items);
 
-	if (messages.length === 0) {
+	if (items.length === 0) {
 		return null;
 	}
 
@@ -138,12 +141,12 @@ const Messages = ({ items, now }: { items: ChangelogItem[]; now: number }) => {
 				aria-expanded={isOpen}
 				onClick={() => setIsOpen((value) => !value)}
 			>
-				<span>{countOf(messages.length, 'message')}</span>
+				<span>Everything recorded ({items.length})</span>
 				<span className="c-dim">{isOpen ? 'Hide' : 'Show'}</span>
 			</button>
 			{isOpen && (
 				<ol className="cl-messages">
-					{messages.map((item) => (
+					{items.map((item) => (
 						<li key={item.seq} className={isYours(item.kind) ? 'is-yours' : ''}>
 							<small>
 								{labelItem(item.kind)} · {formatMoment(item.at, now)}
@@ -186,7 +189,7 @@ const ConversationRow = ({ conversation, entry, at, now, openMoment }: Conversat
 				</small>
 				<span className="cl-clamp">{text}</span>
 			</span>
-			<span className="c-dim">{go ? 'Open' : 'No longer kept'}</span>
+			<span className="c-dim">{go ? 'Open' : CANNOT_OPEN}</span>
 		</button>
 	);
 };
@@ -290,9 +293,11 @@ interface EntryViewProps {
 	address: EntryAddress;
 	// The big card's: the session this card is beside.
 	workstream: string;
+	// Why no summary is being written, as its list says it.
+	paused: string;
 }
 
-export const EntryView = ({ address, workstream }: EntryViewProps) => {
+export const EntryView = ({ address, workstream, paused }: EntryViewProps) => {
 	const { at, n } = address;
 	const { run } = usePane();
 	const now = useNow();
@@ -319,6 +324,8 @@ export const EntryView = ({ address, workstream }: EntryViewProps) => {
 	const { entry, removed: isRemoved } = data;
 	const items = new Map(entry.items.map((item) => [item.seq, item]));
 	const unread = describeUnread(entry);
+	const isWaiting = !isRemoved && (entry.unread > 0 || entry.closing);
+	const why = isWaiting ? describePaused(paused) : null;
 
 	return (
 		<SideFrame
@@ -331,6 +338,7 @@ export const EntryView = ({ address, workstream }: EntryViewProps) => {
 		>
 			<div className="cl-entry">
 				<ResultLine reply={findRefusal(reply)} />
+				{why && <p className="cl-paused">{why}</p>}
 				<div>
 					<p className="cl-summary">{describeSummary(entry)}</p>
 					{unread && <small className="c-dim">{unread}</small>}
@@ -366,7 +374,7 @@ export const EntryView = ({ address, workstream }: EntryViewProps) => {
 						</ol>
 					</section>
 				)}
-				<Messages items={entry.items} now={now} />
+				<Recorded items={entry.items} now={now} />
 				{entry.conversations.length > 0 && (
 					<section className="cl-stack">
 						<h4 className="cl-h">Conversations</h4>

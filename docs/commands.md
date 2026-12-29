@@ -940,7 +940,7 @@ crew rename workstream <project>/<workstream> <new-name>
 
 ### `crew rename workstream`
 
-Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports and any recorded failure travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, while a task of it runs or has its session open in Chat, on a check target, and when the new name, a branch it would take or a task file under the new name already exists, or its own task file cannot be read. Local tasks that name it (sender, report) follow the new name once it is on record; on a main with machines listed, or a machine that is or was a remote, a warning says tasks on other machines are not updated: their reports go to the old name. A rename stopped after its record is finished by the next rename of it (refused, saying what is pending, while it cannot finish) or the hourly housekeeping sweep. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.
+Rename a workstream: its directory, every checkout's crew branch, its setup table, runner logs and dev logs move to the new name; overrides, reserved ports, any recorded failure and its changelog travel with the record. Synchronous, and re-runnable under the same new name if it was interrupted. Refused while its dev servers or a setup runner are alive, while a task of it runs or has its session open in Chat, on a check target, and when the new name, a branch it would take, or a task file or a changelog under the new name already exists, or its own task file cannot be read. Local tasks that name it (sender, report) follow the new name once it is on record; on a main with machines listed, or a machine that is or was a remote, a warning says tasks on other machines are not updated: their reports go to the old name. A rename stopped after its record is finished by the next rename of it (refused, saying what is pending, while it cannot finish) or the hourly housekeeping sweep. Shells, editors and agents opened on the old paths keep them — reopen with crew claude / edit.
 
 ```
 crew rename workstream <project>/<workstream> <new-name>
@@ -1032,7 +1032,7 @@ crew migrate --yes --json
 
 ## `crew backup`
 
-Copy crew's records and binaries aside now, under ~/.crew/backups/<id>: the pool, every project's record, the server's state, this crew and the server binary. Checkouts, clones, logs, media and the trash are never copied, so a backup is small and quick. The 8.0 migration takes one first.
+Copy crew's records and binaries aside now, under ~/.crew/backups/<id>: the pool, every project's record, the server's state, this crew and the server binary. Checkouts, clones, logs, media, changelogs and the trash are never copied, so a backup is small and quick, and going back to one leaves the changelogs as they are. The 8.0 migration takes one first.
 
 ```
 crew backup
@@ -1337,7 +1337,7 @@ crew changelog show <ref> <n>
 
 Output: `<item>\t<date time>\t<main session|task n>\t<kind>\t<text>`
 
---json: {ref, removed, entry: {…, steps: [{at, kind, text, item}], items: [{seq, id, at, kind, text, session, conversation, message}], conversations}}
+--json: {ref, removed, entry: {…, steps: [{at, kind, text, item}], items: [{seq, at, kind, text, session, conversation, message}], conversations}}
 
 ```bash
 crew changelog show store-front/main 3
@@ -1481,7 +1481,7 @@ crew changelog undo store-front/main
 
 ### `crew changelog rm`
 
-Delete an entry with everything recorded for it, or a whole changelog (a removed workstream's by its key). It cannot be undone, and no backup keeps a copy; without --yes it says what would go.
+Delete an entry with everything recorded for it, or a whole changelog. A removed workstream's is named by its key, as search prints it. It cannot be undone, and no backup keeps a copy; without --yes it says what would go.
 
 ```
 crew changelog rm <ref> [<n>] [--yes]

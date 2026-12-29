@@ -30,6 +30,16 @@ func entriesJSON(t *testing.T, f *File) string {
 	return string(data)
 }
 
+// write is a write-up of entry n, asked for as things stand now.
+func (p *play) write(n int, w WriteUp) (*Entry, error) {
+	job := p.f.JobFor(p.f.Entry(n), p.items)
+	w.Rev, w.Started, w.Closing = job.Rev, job.Started, job.Closing
+	for _, o := range job.Others {
+		w.Others = append(w.Others, o.N)
+	}
+	return p.f.ApplyWriteUp(n, w, p.items)
+}
+
 // Every correction taken back leaves the entries, and where the sessions
 // are, as they were.
 func TestTakeBack_PutsEveryCorrectionBack(t *testing.T) {
@@ -93,6 +103,23 @@ func TestTakeBack_KeepsWhatWasRecordedSince(t *testing.T) {
 	q.want("1 open~ Alerts: A, a1, a2", "2 open* Retries: B, b1, C")
 }
 
+// What a write-up or a pivot did after a correction is not part of it.
+func TestTakeBack_LeavesWhatHappenedSince(t *testing.T) {
+	p := two(t)
+	p.f.Rename(2, "Mine")
+	p.send(Main, you("C"), begins("Sounds"), ended("C"))
+	if _, err := p.write(2, WriteUp{Read: []int{4, 5}, Title: "Retry button", Summary: "Fixed.", Finished: true, Outcome: "Fixed"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.f.TakeBack(0); err != nil {
+		t.Fatal(err)
+	}
+	e := p.f.Entry(2)
+	if e.Title != "Retries" || e.ByYou.Title || e.State != Done || e.Outcome != "Fixed" || e.Summary != "Fixed." || len(e.Fresh) != 0 {
+		t.Fatalf("%+v", e)
+	}
+}
+
 func TestTakeBack_Refused(t *testing.T) {
 	p := two(t)
 	p.f.Rename(1, "One")
@@ -138,6 +165,29 @@ func TestCorrections_Refused(t *testing.T) {
 
 func second(_ *Entry, err error) error { return err }
 
+// Two that continue each other through a third are joined into no circle.
+func TestJoin_MakesNoCircle(t *testing.T) {
+	p := two(t)
+	p.send(Main, you("C"), begins("Sounds"), ended("C"))
+	p.f.Entry(2).Continues = 1
+	p.f.Entry(3).Continues = 2
+	if _, err := p.f.Join(3, 1); err != nil {
+		t.Fatal(err)
+	}
+	if e := p.f.Entry(1); e.Continues != 0 || p.f.Entry(2).Continues != 1 {
+		t.Fatalf("%s", p.shape())
+	}
+}
+
+func TestJoin_KeepsWhatWasPicked(t *testing.T) {
+	p := two(t)
+	p.f.GoOn(1, p.at)
+	p.f.Join(1, 2)
+	if s := p.f.Sessions[Main]; s.Current != 2 || s.Picked != 2 || p.f.Entry(2).Closing {
+		t.Fatalf("%+v, %s", s, p.shape())
+	}
+}
+
 func TestSplit(t *testing.T) {
 	p := two(t)
 	part, err := p.f.Split(1, 3, p.items)
@@ -178,16 +228,37 @@ func TestGoOn_FromTheNextWords(t *testing.T) {
 	}
 }
 
+// Words sent while a turn ran are the developer's next words too.
+func TestGoOn_FromWordsSentMidTurn(t *testing.T) {
+	p := two(t)
+	p.send(Main, you("more"), mark("same"))
+	p.f.GoOn(1, p.at)
+	p.send(Main, you("alerts now"))
+	p.send(Main, said("both"), ended("more", "alerts now"))
+	p.want("1 open* Alerts: A, a1, a2, alerts now", "2 open~ Retries: B, b1, more, both")
+
+	// The turn took them to new work: later words are not for the pick.
+	q := two(t)
+	q.send(Main, you("more"), mark("same"))
+	q.f.GoOn(1, q.at)
+	q.send(Main, you("sounds"))
+	q.send(Main, begins("Sounds"), ended("more", "sounds"))
+	q.want("1 open~ Alerts: A, a1, a2", "2 open~ Retries: B, b1, more", "3 open* Sounds: sounds")
+	if q.f.Sessions[Main].Picked != 0 {
+		t.Fatal("still picked")
+	}
+}
+
 func TestApplyWriteUp(t *testing.T) {
 	all := []int{1, 2, 3}
 	base := func() WriteUp {
-		return WriteUp{Rev: 1, Read: all, Title: "Phone alerts", Summary: "Built.", Finished: true, Outcome: "built",
+		return WriteUp{Read: all, Title: "Phone alerts", Summary: "Built.", Finished: true, Outcome: "built",
 			Steps: []WrittenStep{{3, "built", "Alerts were built."}, {1, "asked", "You asked."}, {4, "built", "of another entry"}, {2, "guessed", "odd kind"}, {77, "built", "nowhere"}}}
 	}
 	t.Run("a closing entry ends", func(t *testing.T) {
 		p := two(t)
 		p.f.Entry(1).Steps = []Step{}
-		e, err := p.f.ApplyWriteUp(1, base(), p.items)
+		e, err := p.write(1, base())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -206,7 +277,7 @@ func TestApplyWriteUp(t *testing.T) {
 		p := two(t)
 		w := base()
 		w.Finished = false
-		if e, _ := p.f.ApplyWriteUp(1, w, p.items); e.State != Left || e.Done != nil || e.Outcome != "" {
+		if e, _ := p.write(1, w); e.State != Left || e.Done != nil || e.Outcome != "" {
 			t.Fatalf("%+v", e)
 		}
 	})
@@ -214,14 +285,14 @@ func TestApplyWriteUp(t *testing.T) {
 		p := two(t)
 		w := base()
 		w.Outcome = "Merged"
-		if e, _ := p.f.ApplyWriteUp(1, w, p.items); e.Outcome != "Done" {
+		if e, _ := p.write(1, w); e.Outcome != "Done" {
 			t.Fatal(e.Outcome)
 		}
 		q := two(t)
 		it := q.items[2]
 		it.Kind = Merged
 		q.items[2] = it
-		if e, _ := q.f.ApplyWriteUp(1, w, q.items); e.Outcome != "Merged" {
+		if e, _ := q.write(1, w); e.Outcome != "Merged" {
 			t.Fatal(e.Outcome)
 		}
 	})
@@ -229,27 +300,61 @@ func TestApplyWriteUp(t *testing.T) {
 		p := two(t)
 		w := base()
 		w.Read = []int{1, 2}
-		if e, _ := p.f.ApplyWriteUp(1, w, p.items); e.State != Open || !e.Closing || len(e.Fresh) != 1 {
+		if e, _ := p.write(1, w); e.State != Open || !e.Closing || len(e.Fresh) != 1 {
 			t.Fatalf("%+v", e)
 		}
 		q := two(t)
 		q.send(Main, you("again"), backTo(1), ended("again"))
-		if e, _ := q.f.ApplyWriteUp(1, base(), q.items); e.State != Open || len(e.Fresh) != 1 {
+		if e, _ := q.write(1, base()); e.State != Open || len(e.Fresh) != 1 {
+			t.Fatalf("%+v", e)
+		}
+	})
+	// Asked while the work went on, answered after its session left: how it
+	// ended is still to be asked.
+	t.Run("a write-up that was not asked how it ended", func(t *testing.T) {
+		p := newPlay(t)
+		p.send(Main, you("A"), begins("Alerts"), ended("A"))
+		early := WriteUp{Read: []int{1}, Summary: "x", Finished: true, Outcome: "Built", Rev: 1, Started: p.f.Entry(1).Started}
+		p.send(Main, you("B"), begins("Retries"), ended("B"))
+		e, err := p.f.ApplyWriteUp(1, early, p.items)
+		if err != nil || e.State != Open || !e.Closing || len(p.f.Due(p.at)) != 1 {
+			t.Fatalf("%+v, %v", e, err)
+		}
+	})
+	t.Run("a new changelog's entry of the same number", func(t *testing.T) {
+		p := two(t)
+		w := base()
+		w.Rev, w.Started = 1, start.Add(-time.Hour)
+		if _, err := p.f.ApplyWriteUp(1, w, p.items); !errors.Is(err, ErrStale) {
+			t.Fatal(err)
+		}
+	})
+	t.Run("only an entry it was shown is the same work", func(t *testing.T) {
+		p := two(t)
+		w := WriteUp{Rev: 1, Started: p.f.Entry(1).Started, Closing: true, Read: all, SameAs: 2, Continues: 2}
+		if e, _ := p.f.ApplyWriteUp(1, w, p.items); e.N != 1 || e.Continues != 0 {
+			t.Fatalf("%+v", e)
+		}
+	})
+	t.Run("one the developer named stays its own", func(t *testing.T) {
+		p := two(t)
+		p.f.Rename(1, "Mine")
+		if e, _ := p.write(1, WriteUp{Read: all, SameAs: 2}); e.N != 1 || len(p.f.Entries) != 2 {
 			t.Fatalf("%+v", e)
 		}
 	})
 	t.Run("a correction in between refuses it", func(t *testing.T) {
 		p := two(t)
+		early := base()
+		early.Rev, early.Started = p.f.Entry(1).Rev, p.f.Entry(1).Started
 		p.f.Rename(1, "Mine")
-		if _, err := p.f.ApplyWriteUp(1, base(), p.items); !errors.Is(err, ErrStale) {
+		if _, err := p.f.ApplyWriteUp(1, early, p.items); !errors.Is(err, ErrStale) {
 			t.Fatal(err)
 		}
 		if len(p.f.Entry(1).Fresh) != 3 {
 			t.Fatal("read it all the same")
 		}
-		w := base()
-		w.Rev = p.f.Entry(1).Rev
-		if e, _ := p.f.ApplyWriteUp(1, w, p.items); e.Title != "Mine" {
+		if e, _ := p.write(1, base()); e.Title != "Mine" {
 			t.Fatalf("the developer's title was replaced by %q", e.Title)
 		}
 	})
@@ -257,7 +362,7 @@ func TestApplyWriteUp(t *testing.T) {
 		p := newPlay(t)
 		p.send(Main, you("A"), begins("Alerts"), said("a1"), ended("A"))
 		p.send("3", you("T"), begins("Phone alerts"), said("t1"), ended("T"), Event{Type: "cleared"})
-		e, err := p.f.ApplyWriteUp(2, WriteUp{Rev: 1, Read: []int{3, 4}, Summary: "x", Finished: true, Outcome: "Built", SameAs: 1}, p.items)
+		e, err := p.write(2, WriteUp{Read: []int{3, 4}, Summary: "x", Finished: true, Outcome: "Built", SameAs: 1})
 		if err != nil || e.N != 1 {
 			t.Fatalf("%+v, %v", e, err)
 		}
@@ -270,12 +375,12 @@ func TestApplyWriteUp(t *testing.T) {
 	t.Run("later work that goes on from it", func(t *testing.T) {
 		p := two(t)
 		p.send(Main, Event{Type: "cleared"})
-		if e, _ := p.f.ApplyWriteUp(2, WriteUp{Rev: 1, Read: []int{4, 5}, Finished: true, Continues: 1}, p.items); e.Continues != 1 {
+		if e, _ := p.write(2, WriteUp{Read: []int{4, 5}, Finished: true, Continues: 1}); e.Continues != 1 {
 			t.Fatalf("%+v", e)
 		}
 		q := two(t)
 		q.f.Entry(1).ByYou.Links = true
-		if e, _ := q.f.ApplyWriteUp(1, WriteUp{Rev: 1, Read: all, SameAs: 2, Continues: 2}, q.items); e.N != 1 || e.Continues != 0 {
+		if e, _ := q.write(1, WriteUp{Read: all, SameAs: 2, Continues: 2}); e.N != 1 || e.Continues != 0 {
 			t.Fatalf("a link the developer removed came back: %+v", e)
 		}
 	})
@@ -283,7 +388,7 @@ func TestApplyWriteUp(t *testing.T) {
 		p := two(t)
 		p.send(Main, Event{Type: "cleared"})
 		p.f.Rename(1, "Mine")
-		p.f.ApplyWriteUp(2, WriteUp{Rev: 1, Read: []int{4, 5}, SameAs: 1}, p.items)
+		p.write(2, WriteUp{Read: []int{4, 5}, SameAs: 1})
 		p.want("1 left Mine: A, a1, a2, B, b1")
 		if _, err := p.f.TakeBack(0); err == nil {
 			t.Fatal("undone")

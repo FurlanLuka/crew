@@ -29,21 +29,22 @@ const recordName = "changelog.json"
 // Dir is where every workstream's changelog lives.
 func Dir() string { return filepath.Join(config.ConfigDir, "changelog") }
 
-func folder(key string) string { return filepath.Join(Dir(), key) }
+// Folder is where one changelog is.
+func Folder(key string) string { return filepath.Join(Dir(), key) }
 
 func itemsPath(key string, gen int) string {
-	return filepath.Join(folder(key), fmt.Sprintf("items-%d.jsonl", gen))
+	return filepath.Join(Folder(key), fmt.Sprintf("items-%d.jsonl", gen))
 }
 
 // Exists reports whether key has a changelog.
 func Exists(key string) bool {
-	_, err := os.Stat(filepath.Join(folder(key), recordName))
+	_, err := os.Stat(filepath.Join(Folder(key), recordName))
 	return err == nil
 }
 
 // Load reads key's changelog; one that is not there yet is empty.
 func Load(key, ref string) (*File, error) {
-	data, err := os.ReadFile(filepath.Join(folder(key), recordName))
+	data, err := os.ReadFile(filepath.Join(Folder(key), recordName))
 	if errors.Is(err, os.ErrNotExist) {
 		return newFile(ref), nil
 	}
@@ -52,7 +53,7 @@ func Load(key, ref string) (*File, error) {
 	}
 	f := newFile(ref)
 	if err := json.Unmarshal(data, f); err != nil {
-		return nil, fmt.Errorf("changelog %s: %w", filepath.Join(folder(key), recordName), err)
+		return nil, fmt.Errorf("changelog %s: %w", filepath.Join(Folder(key), recordName), err)
 	}
 	if f.Sessions == nil {
 		f.Sessions = map[string]*Session{}
@@ -106,7 +107,7 @@ func UpdateLocked(key, ref string, change func(*File) error) error {
 }
 
 func save(key string, f *File) error {
-	if err := os.MkdirAll(folder(key), 0o700); err != nil {
+	if err := os.MkdirAll(Folder(key), 0o700); err != nil {
 		return err
 	}
 	if len(f.added) > 0 {
@@ -120,7 +121,28 @@ func save(key string, f *File) error {
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(filepath.Join(folder(key), recordName), data, 0o600)
+	if err := atomicfile.Write(filepath.Join(Folder(key), recordName), data, 0o600); err != nil {
+		return err
+	}
+	clearLeftovers(key, f.ItemsGen)
+	return nil
+}
+
+// clearLeftovers deletes what the record no longer names: items of an earlier
+// generation hold deleted words, and a write that was cut short leaves a copy.
+func clearLeftovers(key string, gen int) {
+	entries, err := os.ReadDir(Folder(key))
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.Name() == recordName || e.Name() == filepath.Base(itemsPath(key, gen)) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(Folder(key), e.Name())); err != nil {
+			debug.Log("changelog", "%s: a leftover file was not removed: %v", key, err)
+		}
+	}
 }
 
 // appendItems writes items after the first size bytes, dropping whatever an
@@ -139,6 +161,10 @@ func appendItems(path string, size int64, items []Item) (int64, error) {
 		return 0, err
 	}
 	if _, err := file.WriteAt(data, size); err != nil {
+		return 0, err
+	}
+	// On disk before the record that counts them.
+	if err := file.Sync(); err != nil {
 		return 0, err
 	}
 	return size + int64(len(data)), file.Close()
@@ -171,7 +197,6 @@ func DropEntryLocked(key, ref string, n int) (*Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	old := f.ItemsGen
 	f.drop(n)
 	var kept []Item
 	for _, it := range items {
@@ -192,7 +217,7 @@ func DropEntryLocked(key, ref string, n int) (*Entry, error) {
 	if err := save(key, f); err != nil {
 		return nil, err
 	}
-	return gone, os.Remove(itemsPath(key, old))
+	return gone, nil
 }
 
 // Move carries a changelog to its workstream's new key, under both keys'
@@ -201,10 +226,10 @@ func Move(from, to string) error {
 	if !Exists(from) {
 		return nil
 	}
-	if _, err := os.Stat(folder(to)); err == nil {
-		return fmt.Errorf("a changelog is already at %s", folder(to))
+	if _, err := os.Stat(Folder(to)); err == nil {
+		return fmt.Errorf("a changelog is already at %s", Folder(to))
 	}
-	return os.Rename(folder(from), folder(to))
+	return os.Rename(Folder(from), Folder(to))
 }
 
 // Archive keeps the changelog of a workstream that is being removed, under a
@@ -220,6 +245,10 @@ func Archive(slug dev.Slug, now time.Time) error {
 		return err
 	}
 	defer release()
+	// Another command may have archived it while this one waited.
+	if !Exists(key) {
+		return nil
+	}
 	f, err := Load(key, "")
 	if err != nil {
 		return err
@@ -251,7 +280,7 @@ func RemoveAll(key string) error {
 		return err
 	}
 	defer release()
-	return os.RemoveAll(folder(key))
+	return os.RemoveAll(Folder(key))
 }
 
 // Keys is every changelog there is, removed workstreams' too.

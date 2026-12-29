@@ -3,17 +3,20 @@ package workspace
 import (
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/changelog"
+	"github.com/FurlanLuka/crew/crew/internal/config"
 )
 
 func batch(id, title string) changelog.Batch {
 	at := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	return changelog.Batch{ID: id, Events: []changelog.Event{
-		{Type: "you", ID: id, At: at, Text: "words of " + id, Message: id},
+		{Type: "you", At: at, Text: "words of " + id, Message: id},
 		{Type: "mark", At: at, Is: "new", Title: title},
 		{Type: "turn_ended", At: at},
 	}}
@@ -124,6 +127,76 @@ func TestChangelog_OfARemovedWorkstreamIsKept(t *testing.T) {
 	found, _ = SearchChangelogs([]string{"alerts"}, func(Ref) bool { return true })
 	if len(found) != 2 || !found[0].Removed || !found[1].Removed {
 		t.Fatalf("%+v", found)
+	}
+}
+
+// A project file crew could not read is removed without its workstreams being
+// known: their changelogs are still nobody else's.
+func TestChangelogJobs_ArchiveWhatNoWorkstreamHas(t *testing.T) {
+	main, other := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	recordIn(t, TaskRef{Ref: other}, "2", "Elsewhere")
+	if err := os.WriteFile(config.WorkspaceFile(main.Workspace), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ChangelogJobs(time.Now())
+	if !changelog.Exists(string(main.Slug())) {
+		t.Fatal("archived though the record could not be read")
+	}
+	if err := os.Remove(config.WorkspaceFile(main.Workspace)); err != nil {
+		t.Fatal(err)
+	}
+	ChangelogJobs(time.Now())
+	if keys := changelog.Keys(); len(keys) != 2 || !changelog.IsArchived(keys[0]) || !changelog.IsArchived(keys[1]) {
+		t.Fatalf("%v", keys)
+	}
+	if len(ChangelogJobs(time.Now())) != 0 || len(changelog.Keys()) != 2 {
+		t.Fatal("archived twice")
+	}
+}
+
+func TestRemoveArchivedEntry(t *testing.T) {
+	main, _ := taskStream(t)
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	recordIn(t, TaskRef{Ref: main}, "2", "Retries")
+	if err := RemoveWorktree(main.Workspace, main.Worktree); err != nil {
+		t.Fatal(err)
+	}
+	key := changelog.Keys()[0]
+	if err := RemoveArchivedEntry(key, 1); err != nil {
+		t.Fatal(err)
+	}
+	f, items, err := ArchivedChangelog(key)
+	if err != nil || len(f.Entries) != 1 || len(items) != 1 {
+		t.Fatalf("%+v, %d items, %v", f, len(items), err)
+	}
+	if RemoveArchivedEntry(key, 1) == nil {
+		t.Fatal("deleted twice")
+	}
+	if err := RemoveArchivedEntry(key, 2); err != nil || len(changelog.Keys()) != 0 {
+		t.Fatalf("%v, %v", changelog.Keys(), err)
+	}
+}
+
+func TestRename_NeverTakesAnotherChangelog(t *testing.T) {
+	main, _ := taskStream(t)
+	to := Ref{Workspace: main.Workspace, Worktree: "dev"}
+	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
+	if err := changelog.Move(string(main.Slug()), string(to.Slug())); err != nil {
+		t.Fatal(err)
+	}
+	release, err := changelog.Lock(string(to.Slug()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Its workstream is there, only under a name this rename does not know.
+	err = changelog.UpdateLocked(string(to.Slug()), "ws/main", func(*changelog.File) error { return nil })
+	release()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := RenameWorktree(main, "dev"); err == nil || !strings.Contains(err.Error(), changelog.Folder(string(to.Slug()))) {
+		t.Fatalf("%v", err)
 	}
 }
 

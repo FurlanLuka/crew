@@ -36,7 +36,6 @@
     "items": [
       {
         "seq": 1,
-        "id": "m1",
         "at": "2026-12-01T09:30:00Z",
         "kind": "you",
         "text": "Send me an alert on the phone when a session asks something",
@@ -46,7 +45,6 @@
       },
       {
         "seq": 2,
-        "id": "a1#0",
         "at": "2026-12-01T09:30:20Z",
         "kind": "said",
         "text": "I'll add alerts for questions first.",
@@ -56,7 +54,6 @@
       },
       {
         "seq": 3,
-        "id": "a2#1",
         "at": "2026-12-01T09:41:00Z",
         "kind": "commit",
         "text": "Alerts for asks",
@@ -66,7 +63,6 @@
       },
       {
         "seq": 4,
-        "id": "a3#0",
         "at": "2026-12-01T09:42:00Z",
         "kind": "merged",
         "text": "#121 Alerts for asks",
@@ -79,9 +75,7 @@
       {
         "session": "main",
         "conversation": "c0de-1",
-        "message": "m1",
         "from": "2026-12-01T09:30:00Z",
-        "to": "2026-12-01T09:42:00Z",
         "text": "Send me an alert on the phone when a session asks something"
       }
     ]

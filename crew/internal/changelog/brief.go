@@ -40,7 +40,7 @@ func (f *File) BriefFor(key string) Brief {
 		}
 		for _, n := range s.Related {
 			if e := f.Entry(n); e != nil {
-				b.Related = append(b.Related, BriefEntry{N: n, Title: e.Title, State: e.State, Summary: clip(spaces.ReplaceAllString(e.Summary, " "), 300)})
+				b.Related = append(b.Related, BriefEntry{N: n, Title: e.Title, State: e.State, Summary: cleanLine(e.Summary, 300)})
 			}
 		}
 	}

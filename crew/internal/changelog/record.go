@@ -13,7 +13,6 @@ type Event struct {
 	At   time.Time `json:"at"`
 
 	// you, item
-	ID           string `json:"id,omitempty"`
 	Kind         Kind   `json:"kind,omitempty"`
 	Text         string `json:"text,omitempty"`
 	Conversation string `json:"conversation,omitempty"`
@@ -93,16 +92,22 @@ func (r *recorder) told(ev Event) {
 		r.s.Queued = append(r.s.Queued, it)
 		return
 	}
-	if r.s.Picked != 0 {
-		picked := r.s.Picked
-		r.s.Picked = 0
-		if n := r.goOn(picked, ev.At); n != 0 {
-			r.move(n, ev.At)
-		}
-	}
+	r.takePicked(ev.At)
 	r.s.Related = nil
 	r.s.Running = true
 	r.s.Waiting = append(r.s.Waiting, it)
+}
+
+// takePicked: the developer's words go to the entry they asked to go on with.
+func (r *recorder) takePicked(at time.Time) {
+	picked := r.s.Picked
+	if picked == 0 {
+		return
+	}
+	r.s.Picked = 0
+	if n := r.goOn(picked, at); n != 0 {
+		r.move(n, at)
+	}
 }
 
 func (r *recorder) happened(ev Event) {
@@ -157,7 +162,14 @@ func (r *recorder) marked(ev Event) {
 		return
 	}
 	// The turn turned to something else: what was said meanwhile is why.
-	if ev.Is == "new" || ev.Is == "back" {
+	if (ev.Is == "new" || ev.Is == "back") && len(r.s.Queued) > 0 {
+		// The words the pick was for went elsewhere: it is not for later ones.
+		if picked := r.s.Picked; picked != 0 {
+			r.s.Picked = 0
+			if e := r.f.Entry(picked); e != nil {
+				r.f.leave(picked, e.Owner)
+			}
+		}
 		r.placeQueued()
 	}
 }
@@ -190,6 +202,10 @@ func (r *recorder) turnEnded(ev Event) {
 			unread = append(unread, it)
 		}
 	}
+	if len(r.s.Queued) > 0 {
+		// Sent after the pick, so they are for it, whichever turn reads them.
+		r.takePicked(r.s.Queued[0].At)
+	}
 	r.s.Queued = nil
 	r.place(read)
 	r.s.Aside = false
@@ -200,15 +216,36 @@ func (r *recorder) turnEnded(ev Event) {
 // handed: the main session was given a task's finished work. It goes on with
 // the task's entry; its own stays where it was, set aside and not over.
 func (r *recorder) handed(ev Event) {
-	from := r.f.Sessions[strconv.Itoa(ev.Task)]
-	if ev.Task == 0 || from == nil || from.Current == 0 || r.f.Entry(from.Current) == nil {
+	if ev.Task == 0 {
+		return
+	}
+	key := strconv.Itoa(ev.Task)
+	from := r.f.Sessions[key]
+	at := r.f.lastOf(key)
+	if from != nil && from.Current != 0 {
+		at = r.f.Entry(from.Current)
+	}
+	if at == nil {
 		return
 	}
 	r.settle()
-	n := r.goOn(from.Current, ev.At)
+	n := r.goOn(at.N, ev.At)
 	r.s.Current = n
-	from.Current = n
+	if from != nil {
+		from.Current = n
+	}
 	r.f.Entry(n).Owner = r.key
+}
+
+// lastOf is what session key worked on last: a task closed before its
+// hand-over arrives has no session any more.
+func (f *File) lastOf(key string) *Entry {
+	for _, e := range recent(f.Entries) {
+		if e.Owner == key {
+			return e
+		}
+	}
+	return nil
 }
 
 // settle places whatever waits on what the session is at.
@@ -234,7 +271,8 @@ func (r *recorder) placeQueued() {
 // very title: a session says "new" again in each message of its turn.
 func (r *recorder) start(title string, at time.Time) {
 	for _, e := range r.f.Entries {
-		if e.State != Done && strings.EqualFold(e.Title, title) {
+		isSame := strings.EqualFold(e.Title, title) || (e.N == r.s.BeganEntry && strings.EqualFold(r.s.Began, title))
+		if e.State != Done && isSame {
 			r.move(r.goOn(e.N, at), at)
 			return
 		}
@@ -242,6 +280,7 @@ func (r *recorder) start(title string, at time.Time) {
 	related := r.f.related(title)
 	e := r.f.newEntry(title, at, r.key)
 	r.move(e.N, at)
+	r.s.Began, r.s.BeganEntry = title, e.N
 	r.s.Related = related
 }
 
@@ -280,10 +319,8 @@ func (f *File) leave(n int, key string) {
 	if e == nil || e.State != Open || e.Owner != key {
 		return
 	}
-	for _, s := range f.Sessions {
-		if s.Current == n || s.Picked == n {
-			return
-		}
+	if f.isOn(n) {
+		return
 	}
 	if len(e.Items) == 0 {
 		// Added by hand and never worked on: nothing to sum up.
@@ -340,7 +377,7 @@ func (r *recorder) place(items []Item) {
 }
 
 func itemOf(ev Event, kind Kind, key string) Item {
-	return Item{ID: ev.ID, At: ev.At.UTC(), Kind: kind, Text: clip(strings.TrimSpace(ev.Text), maxItem), Session: key, Conversation: ev.Conversation, Message: ev.Message}
+	return Item{At: ev.At.UTC(), Kind: kind, Text: clip(strings.TrimSpace(ev.Text), maxItem), Session: key, Conversation: ev.Conversation, Message: ev.Message}
 }
 
 // firstWords is a title made of the developer's words, for work no session

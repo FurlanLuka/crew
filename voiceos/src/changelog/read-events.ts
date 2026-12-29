@@ -136,9 +136,9 @@ export const createSessionReader = (): ((message: RawMessage) => SessionEvent[])
 		const uuid = readString(message.uuid);
 		const events: SessionEvent[] = [];
 
-		for (const [index, block] of getContentBlocks(message).entries()) {
-			const item = { type: 'item' as const, id: `${uuid}#${index}`, message: uuid };
+		const item = { type: 'item' as const, message: uuid };
 
+		for (const block of getContentBlocks(message)) {
 			if (block.type === 'text') {
 				const raw = readString(block.text);
 				const mark = readWorkMark(raw);
@@ -178,7 +178,7 @@ export const createSessionReader = (): ((message: RawMessage) => SessionEvent[])
 		return getContentBlocks(message)
 			.filter((block) => block.type === 'tool_result')
 			.flatMap((block) => readResult(block, message.tool_use_result))
-			.map((found, index) => ({ type: 'item', id: `${uuid}#${index}`, message: uuid, ...found }));
+			.map((found) => ({ type: 'item', message: uuid, ...found }));
 	};
 
 	const readNotification = (message: RawMessage): SessionEvent[] => {
@@ -191,11 +191,10 @@ export const createSessionReader = (): ((message: RawMessage) => SessionEvent[])
 
 		helpers.delete(callId);
 
-		const uuid = readString(message.uuid);
 		const status = readString((message as { status?: unknown }).status);
 
 		return status === 'completed'
-			? [{ type: 'item', id: `${uuid}#0`, kind: 'agent_done', text: task, message: uuid }]
+			? [{ type: 'item', kind: 'agent_done', text: task, message: readString(message.uuid) }]
 			: [];
 	};
 

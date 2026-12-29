@@ -79,7 +79,7 @@ describe('the changelog', () => {
 
 		await card.getByText('The alerts were merged.').click();
 		await card.getByText('#121 Alerts for asks').waitFor();
-		await card.getByRole('button', { name: '2 messages' }).click();
+		await card.getByRole('button', { name: 'Everything recorded (4)' }).click();
 		await card.getByText("I'll add alerts for questions first.").waitFor();
 		await card.getByRole('button', { name: '← Changelog' }).click();
 		await list.locator('b', { hasText: 'Settings page' }).waitFor();
@@ -137,6 +137,60 @@ describe('the changelog', () => {
 		expect(entriesOf(FRONT).map((entry) => entry.n)).toEqual([3, 1]);
 		await undo(page);
 		await waitUntil(() => entriesOf(FRONT).length === 3);
+		await context.close();
+	});
+
+	it('split at a step → the rest is its own entry; Undo → one again', async () => {
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('button', { name: 'Phone alerts for asks' }).click();
+		const card = entryCard(page);
+
+		await card.getByText('The alerts were merged.').click();
+		await card.getByRole('button', { name: 'Split off from here' }).click();
+		await waitUntil(() => entriesOf(FRONT).length === 4);
+		await card.getByRole('button', { name: 'Everything recorded (1)' }).waitFor();
+		await undo(page);
+		await waitUntil(() => entriesOf(FRONT).length === 3);
+		await context.close();
+	});
+
+	it('crew refuses a correction → its words, and the entry as it was', async () => {
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('button', { name: 'Retry button' }).click();
+		const card = entryCard(page);
+
+		await card.getByRole('button', { name: 'Mark as done' }).waitFor();
+		h.server.crew.refuseCommand('changelog_done', 'entry 2 is done already');
+		await card.getByRole('button', { name: 'Mark as done' }).click();
+		await page.getByText('entry 2 is done already').first().waitFor();
+		expect(entriesOf(FRONT).find((entry) => entry.n === 2)?.state).toBe('open');
+		await context.close();
+	});
+
+	it("a removed workstream's entry → read, or deleted, nothing else", async () => {
+		const [found] = structuredClone(entriesOf(FRONT));
+
+		if (!found || !h.server.crew.machines.local) {
+			throw new Error('the seed has entries');
+		}
+
+		const key = 'store-front--old~20261201T093000Z';
+
+		h.server.crew.machines.local.changelogs[key] = [
+			{ ...found, n: 1, title: 'Gift cards', state: 'left', active: false },
+		];
+		const { context, page, list } = await openChangelog();
+
+		await list.getByRole('searchbox').fill('gift');
+		await list.getByRole('button', { name: 'Search all of store-front' }).click();
+		await list.locator(`[data-found="${key}#1"]`).click();
+		const card = entryCard(page);
+
+		await card.getByText('store-front/old, removed').waitFor();
+		expect(await card.getByRole('button', { name: 'Rename' }).count()).toBe(0);
+		await card.getByRole('button', { name: 'Delete…' }).waitFor();
 		await context.close();
 	});
 

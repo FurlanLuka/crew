@@ -22,15 +22,17 @@ const (
 
 // Job is one entry whose summary is due, with all a write-up needs.
 type Job struct {
-	Ref     string  `json:"ref"`
-	N       int     `json:"n"`
-	Rev     int     `json:"rev"`
-	Title   string  `json:"title"`
-	Summary string  `json:"summary"`
-	Steps   []Step  `json:"steps"`
-	Items   []Item  `json:"items"`
-	Closing bool    `json:"closing"`
-	Others  []Other `json:"others"`
+	Ref string `json:"ref"`
+	N   int    `json:"n"`
+	Rev int    `json:"rev"`
+	// Started tells this entry from one a new changelog gave the same number.
+	Started time.Time `json:"started"`
+	Title   string    `json:"title"`
+	Summary string    `json:"summary"`
+	Steps   []Step    `json:"steps"`
+	Items   []Item    `json:"items"`
+	Closing bool      `json:"closing"`
+	Others  []Other   `json:"others"`
 }
 
 // Other is another recent entry, for a write-up to say this one is the same
@@ -97,7 +99,7 @@ func (f *File) Due(now time.Time) []*Entry {
 
 // JobFor is entry e's write-up. Pure.
 func (f *File) JobFor(e *Entry, items map[int]Item) Job {
-	job := Job{Ref: f.Ref, N: e.N, Rev: e.Rev, Title: e.Title, Summary: e.Summary, Steps: e.Steps, Items: []Item{}, Closing: e.Closing, Others: []Other{}}
+	job := Job{Ref: f.Ref, N: e.N, Rev: e.Rev, Started: e.Started, Title: e.Title, Summary: e.Summary, Steps: e.Steps, Items: []Item{}, Closing: e.Closing, Others: []Other{}}
 	runes := 0
 	for _, seq := range e.Fresh {
 		it, ok := items[seq]

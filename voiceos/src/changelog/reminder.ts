@@ -58,7 +58,7 @@ export const buildReminder = ({ current, earlier, related }: Brief): string => {
 			: []),
 		...(related.length > 0
 			? [
-					`Like this one: ${related.map((entry) => `${nameOf(entry)} (${STATE_WORDS[entry.state]})${entry.summary ? `: ${entry.summary}` : ''}`).join(' ')}`,
+					`Like this one: ${related.map((entry) => `${nameOf(entry)} (${STATE_WORDS[entry.state]})${entry.summary ? `: "${entry.summary}"` : ''}`).join(' ')}`,
 				]
 			: []),
 		'Mark your reply.',

@@ -5,12 +5,18 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 // WriteUp is a model's answer for one entry. Everything in it is checked:
 // numbers have to be ones it was shown, and what the developer settled stays.
 type WriteUp struct {
-	Rev      int           `json:"rev"`
+	Rev     int       `json:"rev"`
+	Started time.Time `json:"started"`
+	// Closing: it was asked how the work ended. Others are the entries it was
+	// shown then.
+	Closing  bool          `json:"closing"`
+	Others   []int         `json:"others"`
 	Read     []int         `json:"read"`
 	Title    string        `json:"title"`
 	Summary  string        `json:"summary"`
@@ -38,10 +44,8 @@ var ErrStale = errors.New("the entry changed meanwhile")
 // on. Pure.
 func (f *File) ApplyWriteUp(n int, w WriteUp, items map[int]Item) (*Entry, error) {
 	e := f.Entry(n)
-	if e == nil {
-		return nil, noEntry(n)
-	}
-	if e.Rev != w.Rev {
+	// Joined with another meanwhile, or deleted.
+	if e == nil || e.Rev != w.Rev || !e.Started.Equal(w.Started) {
 		return nil, ErrStale
 	}
 	e.Rev++
@@ -68,8 +72,9 @@ func (f *File) ApplyWriteUp(n int, w WriteUp, items map[int]Item) (*Entry, error
 	}
 	sortSteps(e.Steps)
 	// Only the last word on an entry says how it ended: more came in, or its
-	// session is back on it, and it did not end.
-	if !e.Closing || len(e.Fresh) > 0 {
+	// session is back on it, and it did not end. One asked while the work went
+	// on was not asked how it ended: the entry stays closing, and due.
+	if !e.Closing || !w.Closing || len(e.Fresh) > 0 {
 		return e, nil
 	}
 	e.Closing = false
@@ -79,13 +84,20 @@ func (f *File) ApplyWriteUp(n int, w WriteUp, items map[int]Item) (*Entry, error
 	if e.ByYou.Links {
 		return e, nil
 	}
-	if into := f.Entry(w.SameAs); into != nil && into != e && !into.ByYou.Links {
+	shown := func(n int) *Entry {
+		if !contains(w.Others, n) {
+			return nil
+		}
+		return f.Entry(n)
+	}
+	// One the developer named is theirs to join.
+	if into := shown(w.SameAs); into != nil && into != e && !into.ByYou.Links && !e.ByYou.Title {
 		f.joinInto(e, into)
 		// The way back out of an earlier correction no longer leads anywhere.
 		f.Undo = nil
 		return into, nil
 	}
-	if from := f.Entry(w.Continues); from != nil && from != e && e.Continues == 0 && from.Started.Before(e.Started) {
+	if from := shown(w.Continues); from != nil && from != e && e.Continues == 0 && from.Started.Before(e.Started) {
 		e.Continues = from.N
 	}
 	return e, nil
@@ -141,7 +153,7 @@ func (f *File) joinInto(e, into *Entry) {
 	if into.Continues == e.N {
 		into.Continues = 0
 	}
-	if into.Continues == 0 && e.Continues != into.N {
+	if into.Continues == 0 && !f.leadsTo(e.Continues, into.N) {
 		into.Continues = e.Continues
 	}
 	for _, o := range f.Entries {
@@ -149,7 +161,6 @@ func (f *File) joinInto(e, into *Entry) {
 			o.Continues = into.N
 		}
 	}
-	isOn := false
 	for _, s := range f.Sessions {
 		if s.Current == e.N {
 			s.Current = into.N
@@ -157,8 +168,11 @@ func (f *File) joinInto(e, into *Entry) {
 		if s.Picked == e.N {
 			s.Picked = into.N
 		}
-		isOn = isOn || s.Current == into.N
+		if s.BeganEntry == e.N {
+			s.BeganEntry = into.N
+		}
 	}
+	isOn := f.isOn(into.N)
 	if isOn && !into.ByYou.State {
 		into.State, into.Done, into.Outcome = Open, nil, ""
 	}
@@ -166,6 +180,21 @@ func (f *File) joinInto(e, into *Entry) {
 	into.Restate = true
 	into.Closing = !isOn && into.State == Open
 	f.remove(e.N)
+}
+
+// leadsTo: entry n is target, or continues it through others.
+func (f *File) leadsTo(n, target int) bool {
+	for seen := 0; n != 0 && seen <= len(f.Entries); seen++ {
+		if n == target {
+			return true
+		}
+		e := f.Entry(n)
+		if e == nil {
+			return false
+		}
+		n = e.Continues
+	}
+	return false
 }
 
 func (f *File) remove(n int) {

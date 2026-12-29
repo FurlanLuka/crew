@@ -568,6 +568,8 @@ func Remove(name string) error {
 	os.Remove(config.WorkspaceFile(name))
 	if ws != nil {
 		archiveChangelogs(Refs(ws)...)
+	} else {
+		archiveGoneChangelogs()
 	}
 	return nil
 }
