@@ -28,11 +28,8 @@ func alive(pids ...int) func(int) bool {
 
 func closed() Task { t := Task{N: 1, Status: Done}; t.Closed = &now; return t }
 
-func TestSetStatus_ClosedOnlyReopens(t *testing.T) {
+func TestReopen(t *testing.T) {
 	tk := closed()
-	if err := SetStatus(&tk, Working, now); err != ErrClosed {
-		t.Errorf("err = %v", err)
-	}
 	tk.Handed = &now
 	if err := Reopen(&tk, now); err != nil || tk.Status != NotStarted || tk.IsClosed() || tk.Handed != nil {
 		t.Errorf("reopen: %+v %v", tk, err)
@@ -375,22 +372,6 @@ func manyFacts(n int) []Fact {
 
 func reflectEqual(a, b Task) bool { return fmt.Sprintf("%+v", a) == fmt.Sprintf("%+v", b) }
 
-func TestRenameRefs(t *testing.T) {
-	tk := Task{From: "ws/a#2", About: "ws/a#7", Report: &Report{To: "ws/a"}}
-	if !NamesRef(tk, "ws/a") || NamesRef(tk, "ws/ab") {
-		t.Errorf("names: %+v", tk)
-	}
-	RenameRefs(&tk, "ws/a", "ws/b")
-	if tk.From != "ws/b#2" || tk.About != "ws/b#7" || tk.Report.To != "ws/b" {
-		t.Errorf("%+v %+v", tk, tk.Report)
-	}
-	other := Task{From: "ws/ab", About: "vm1:ws/a#1"}
-	RenameRefs(&other, "ws/a", "ws/b")
-	if other.From != "ws/ab" || other.About != "vm1:ws/a#1" {
-		t.Errorf("touched another ref: %+v", other)
-	}
-}
-
 // Move carries the file as written — fields this build does not know
 // survive — marks it, and FinishMove clears the mark; a file that cannot be
 // parsed is refused before anything moves.
@@ -443,12 +424,12 @@ func TestMove_NullFile(t *testing.T) {
 func TestRenameRefsIn_KeepsUnknownFields(t *testing.T) {
 	config.ConfigDir = t.TempDir()
 	os.MkdirAll(config.TasksDir(), 0o755)
-	os.WriteFile(Path("ws--m"), []byte(`{"next":2,"future":1,"tasks":[{"n":1,"from":"ws/a#3","later":"x","report":{"to":"ws/a","pending":true,"extra":2}},{"n":2,"from":"ws/ab"}]}`), 0o644)
+	os.WriteFile(Path("ws--m"), []byte(`{"next":2,"future":1,"tasks":[{"n":1,"from":"ws/a#3","about":"ws/a#7","later":"x","report":{"to":"ws/a","pending":true,"extra":2}},{"n":2,"from":"ws/ab","about":"vm1:ws/a#1"}]}`), 0o644)
 	if err := RenameRefsIn("ws--m", "ws/a", "ws/b"); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(Path("ws--m"))
-	for _, want := range []string{`"future":1`, `"later":"x"`, `"extra":2`, `"from":"ws/b#3"`, `"to":"ws/b"`, `"from":"ws/ab"`} {
+	for _, want := range []string{`"future":1`, `"later":"x"`, `"extra":2`, `"from":"ws/b#3"`, `"about":"ws/b#7"`, `"to":"ws/b"`, `"from":"ws/ab"`, `"about":"vm1:ws/a#1"`} {
 		if !strings.Contains(strings.ReplaceAll(strings.ReplaceAll(string(data), " ", ""), "\n", ""), want) {
 			t.Errorf("missing %s in %s", want, data)
 		}

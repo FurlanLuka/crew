@@ -85,7 +85,7 @@ const isChatRow = (value: unknown): value is ChatRow =>
 	typeof (value as ChatRow).id === 'string' &&
 	typeof (value as ChatRow).dir === 'string';
 
-export const parseChats = (json: string): ChatRow[] => parseArray(json, isChatRow);
+const parseChats = (json: string): ChatRow[] => parseArray(json, isChatRow);
 
 // A plain session joins the list like a worktree, in its folder with nothing of crew's. Its label is
 // its name, else its folder's: two unnamed ones in different folders still read apart.

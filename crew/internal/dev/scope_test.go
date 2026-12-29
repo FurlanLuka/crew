@@ -156,10 +156,7 @@ func TestResolution_LabelAndKey(t *testing.T) {
 	if got := (Resolution{Var: "A", Server: "web"}).Label(); got != "A (web)" {
 		t.Errorf("%q", got)
 	}
-	if (Binding{Var: "A", Server: "web"}).Key() != (Resolution{Var: "A", Server: "web"}).Key() {
-		t.Error("a binding and its row share the key")
-	}
-	if (Binding{Var: "A"}).Key() == (Binding{Var: "A", Server: "web"}).Key() {
+	if (Resolution{Var: "A"}).Key() == (Resolution{Var: "A", Server: "web"}).Key() {
 		t.Error("scope is part of the identity")
 	}
 }

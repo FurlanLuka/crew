@@ -53,11 +53,11 @@ func TestClockTimeMatchesTheUTCLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := LogFilter{Since: since}
-	if _, ok := f.Match([]byte(`{"ts":"2026-09-30T08:02:00.000Z","level":"info","cat":"a","msg":"m"}`)); !ok {
+	m := LogFilter{Since: since}.matcher()
+	if _, ok := m.match([]byte(`{"ts":"2026-09-30T08:02:00.000Z","level":"info","cat":"a","msg":"m"}`)); !ok {
 		t.Fatal("10:02 in +02 must include the 08:02Z line")
 	}
-	if _, ok := f.Match([]byte(`{"ts":"2026-09-30T08:01:59.999Z","level":"info","cat":"a","msg":"m"}`)); ok {
+	if _, ok := m.match([]byte(`{"ts":"2026-09-30T08:01:59.999Z","level":"info","cat":"a","msg":"m"}`)); ok {
 		t.Fatal("a line before 10:02 local must be left out")
 	}
 }
@@ -96,7 +96,7 @@ func TestLogFilterMatch(t *testing.T) {
 		{"malformed", LogFilter{}, []byte(`{"ts":"2026-09-30T08:00:00.000Z",`), false},
 	}
 	for _, c := range cases {
-		if _, got := c.f.Match(c.raw); got != c.want {
+		if _, got := c.f.matcher().match(c.raw); got != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}

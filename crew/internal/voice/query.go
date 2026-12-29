@@ -190,9 +190,6 @@ func (m lineMatcher) match(raw []byte) (LogLine, bool) {
 	return line, rank >= m.minLevel
 }
 
-// Match is one line against the filter. Pure.
-func (f LogFilter) Match(raw []byte) (LogLine, bool) { return f.matcher().match(raw) }
-
 // LogLine is one server log line, labelled with the machine it came from.
 type LogLine struct {
 	TS      string                     `json:"ts"`

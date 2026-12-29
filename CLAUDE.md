@@ -264,7 +264,7 @@ error for them.
   `~/.crew/tasks/scratch/<id>/<repo>` (a git worktree of every member from the main checkout's
   HEAD on `task/<id>`; nothing else — no `.env`, install or ports; `MakeScratch` rolls back a
   partial copy; a repo-less workstream works in its `Dir`). Rules in `rules.go`, table-tested:
-  `SetStatus` (closed only reopens), `Claim` (a live owner's run, budget = `Spent+Run` vs
+  `Reopen` (all a closed task takes besides its report), `Claim` (a live owner's run, budget = `Spent+Run` vs
   `Limit`, rounds → refused, a limit sets `needs_you`; a `resume` claim counts no round and only
   the budget stops it), `Apply` (one `crew task set` edit, whole or not at all: a closed task takes
   only `Reported`/detach, text over `Limits` — `limits.go`, the numbers of
