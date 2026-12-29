@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { COMMAND_TRAITS } from '../crew/commands.js';
 import { configureLog } from '../log.js';
 import type { Observation, WorktreeInfo } from '../shared/protocol.js';
 import type { TaskInfo } from '../shared/tasks.js';
@@ -534,6 +535,11 @@ describe('isAllowedCrewCall', () => {
 		[['rm', 'workspace', 'store'], false],
 	])('%p → %p', (args, isAllowed) => {
 		expect(isAllowedCrewCall(args as string[])).toBe(isAllowed);
+	});
+
+	// What the link sends for a typed command whose argv is too long (link.ts, toOldArgs).
+	it('a command type alone → never', () => {
+		expect(Object.keys(COMMAND_TRAITS).filter((type) => isAllowedCrewCall([type]))).toEqual([]);
 	});
 });
 
