@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
-	"sort"
 	"time"
 
 	"github.com/FurlanLuka/crew/crew/internal/debug"
@@ -144,35 +142,4 @@ func ReadDebugNotes() ([]DebugNote, error) {
 		return nil, err
 	}
 	return ParseDebugNotes(data), nil
-}
-
-// ReadNotes is the notes of the given keys, or of every workspace with notes
-// when keys is nil, in key order.
-func ReadNotes(keys []string) (map[string][]Note, []string, error) {
-	if keys == nil {
-		entries, err := os.ReadDir(NotesDir())
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, nil, err
-		}
-		keys = []string{}
-		for _, e := range entries {
-			if key, ok := notesKeyOf(e.Name()); ok && !e.IsDir() {
-				keys = append(keys, key)
-			}
-		}
-		sort.Strings(keys)
-	}
-	byKey := map[string][]Note{}
-	for _, key := range keys {
-		data, err := os.ReadFile(filepath.Join(NotesDir(), NotesFileName(key)))
-		if errors.Is(err, os.ErrNotExist) {
-			byKey[key] = []Note{}
-			continue
-		}
-		if err != nil {
-			return nil, nil, err
-		}
-		byKey[key] = ParseNotes(key, data)
-	}
-	return byKey, keys, nil
 }

@@ -19,6 +19,8 @@ const TOOL_WORDS: Record<string, string> = {
 	WebSearch: 'search the web',
 };
 
+export const toolWords = (toolName: string): string => TOOL_WORDS[toolName] ?? 'use a tool';
+
 const listChoices = (labels: string[]): string =>
 	labels.length < 2 ? labels.join('') : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`;
 
@@ -58,7 +60,7 @@ const askedNow = (ask: PendingAsk): { part: number; text: string } | null => {
 		case 'permission':
 			return {
 				part: 0,
-				text: `May I ${TOOL_WORDS[ask.toolName] ?? 'use a tool'}? The details are on screen.`,
+				text: `May I ${toolWords(ask.toolName)}? The details are on screen.`,
 			};
 		case 'plan':
 			return { part: 0, text: 'The plan is ready, on screen. Do you approve it?' };

@@ -7,6 +7,7 @@ import { CallFailure } from '../remote/link.js';
 import type { CrewRunOptions, CrewRunResult } from './adapter.js';
 import { spawnRunner } from './adapter.js';
 import { checkRequest } from '../gateway/auth.js';
+import { TASK_LIMITS } from '../shared/tasks.js';
 import {
 	createSetupRunner,
 	handleCrewRequest,
@@ -117,20 +118,23 @@ describe('POST /api/crew', () => {
 	});
 
 	it("crew's verdict (exit 1) → still 200: the page reads the code and crew's line", async () => {
-		const runCrew: RunSetupCommand = async () => ran('', 1, 'Error: no project signals\n');
+		const runCrew: RunSetupCommand = async () => ran('', 1, 'Error: no workstream a/b\n');
 		const { status, json } = await post({
-			body: { machine: 'local', command: { type: 'rm_project', name: 'signals', confirm: true } },
+			body: {
+				machine: 'local',
+				command: { type: 'rm_workstream', ref: 'a/b', confirm: true },
+			},
 			runCrew,
 		});
 
 		expect(status).toBe(200);
-		expect(json).toEqual({ code: 1, stdout: '', stderr: 'Error: no project signals\n' });
+		expect(json).toEqual({ code: 1, stdout: '', stderr: 'Error: no workstream a/b\n' });
 	});
 
 	it('a text command → no json field, even when stdout happens to parse', async () => {
 		const runCrew: RunSetupCommand = async () => ran('42\n');
 		const { json } = await post({
-			body: { machine: 'local', command: { type: 'debug_tail', lines: 5 } },
+			body: { machine: 'local', command: { type: 'fix', ref: 'store-front/main' } },
 			runCrew,
 		});
 
@@ -150,7 +154,7 @@ describe('POST /api/crew', () => {
 		['an unknown command', { body: { machine: 'local', command: { type: 'rm_rf' } } }, 400],
 		[
 			'a removal without confirm',
-			{ body: { machine: 'local', command: { type: 'rm_worktree', ref: 'a/b' } } },
+			{ body: { machine: 'local', command: { type: 'rm_workstream', ref: 'a/b' } } },
 			400,
 		],
 		[
@@ -164,13 +168,53 @@ describe('POST /api/crew', () => {
 		expect(result.status).toBe(status);
 	});
 
+	it('the longest task text, every character escaped → fits', async () => {
+		const { status } = await post({
+			body: {
+				machine: 'local',
+				command: {
+					type: 'task_add',
+					ref: 'store-front/main',
+					title: 'Fix it',
+					body: '\u0001'.repeat(TASK_LIMITS.body),
+				},
+			},
+			runCrew: async () => ({ kind: 'ran', result: { code: 0, stdout: '{}', stderr: '' } }),
+		});
+
+		expect(status).toBe(200);
+	});
+
+	it('a body too big that does not say so → 413, crew never run', async () => {
+		const chunk = new TextEncoder().encode(' '.repeat(100 * 1024));
+		const response = await handleCrewRequest({
+			request: new Request(`${ORIGIN}/api/crew`, {
+				method: 'POST',
+				headers: { origin: ORIGIN, 'content-type': 'application/json' },
+				body: new ReadableStream({
+					start(controller) {
+						controller.enqueue(chunk);
+						controller.enqueue(chunk);
+						controller.enqueue(chunk);
+						controller.close();
+					},
+				}),
+			}),
+			origins: ORIGINS,
+			isAuthorized: true,
+			runCrew: neverRun,
+		});
+
+		expect(response.status).toBe(413);
+	});
+
 	it('a body that says it is too big → 413 before it is read', async () => {
 		const request = new Request(`${ORIGIN}/api/crew`, {
 			method: 'POST',
 			headers: {
 				origin: ORIGIN,
 				'content-type': 'application/json',
-				'content-length': String(7 * 1024 * 1024),
+				'content-length': String(300 * 1024),
 			},
 			body: JSON.stringify(LS),
 		});
@@ -295,14 +339,14 @@ describe('POST /api/crew', () => {
 		});
 	});
 
-	it('logs name the command, the machine and the code — never a binding value or an output', async () => {
+	it('logs name the command, the machine and the code — never a value set or an output', async () => {
 		const value = 'postgres://admin:hunter2@db.internal/store';
 		const runCrew: RunSetupCommand = async () => ran(`DATABASE_URL=${value}\n`);
 
 		await post({
 			body: {
 				machine: 'local',
-				command: { type: 'add_binding', project: 'store-api', var: 'DATABASE_URL', value },
+				command: { type: 'add_override', ref: 'store-front/main', var: 'DATABASE_URL', value },
 			},
 			runCrew,
 		});
@@ -316,7 +360,7 @@ describe('POST /api/crew', () => {
 
 		const logged = readLog();
 
-		expect(logged).toContain('"type":"add_binding"');
+		expect(logged).toContain('"type":"add_override"');
 		expect(logged).toContain('"type":"env"');
 		expect(logged).not.toContain('hunter2');
 		expect(logged).not.toContain('DATABASE_URL');
@@ -351,15 +395,15 @@ describe('createSetupRunner', () => {
 		return { run, local, started };
 	};
 
-	it("local → crew's argv with the variant's timeout; a bundle on stdin, never in argv", async () => {
+	it("local → crew's argv with the variant's timeout; a key on stdin, never in argv", async () => {
 		const { run, local } = createRunner();
 
-		await run('local', { type: 'import_plan', bundle: '{"version":2}' });
+		await run('local', { type: 'keys_set', name: 'soniox', value: 'sk-test' });
 
 		expect(local).toEqual([
 			{
-				args: ['import', '-', '--plan', '--json'],
-				options: { timeoutMs: 120_000, stdin: '{"version":2}' },
+				args: ['voice', 'keys', 'set', 'soniox', '--json'],
+				options: { timeoutMs: 120_000, stdin: 'sk-test' },
 			},
 		]);
 	});
@@ -453,7 +497,7 @@ describe('createSetupRunner', () => {
 			reason: 'timeout',
 			error: 'crew did not finish in 600 s',
 		};
-		const command: SetupCommand = { type: 'add_worktree', ref: 'store-front/main' };
+		const command: SetupCommand = { type: 'add_workstream', ref: 'store-front/main' };
 
 		expect(await createRunner({ local: killed }).run('local', command)).toEqual(failure);
 		expect(await createRunner({ link: async () => killed }).run('vm1', command)).toEqual(failure);

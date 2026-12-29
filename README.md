@@ -45,8 +45,7 @@ rides the SSH you already use.
 
 Close the laptop or lose the Wi-Fi and the sessions over there keep working. What you send waits and
 goes when the link is back. Update the main and it brings
-its remotes along, logs from every machine come back in one query, and any machine can post to your
-Discord.
+its remotes along, and logs from every machine come back in one query.
 
 ![Chat's Sessions list: store/main working, store/wrk1 needing you, and store/main on Build box, each with Open](docs/images/chat/sessions.png)
 
@@ -73,8 +72,7 @@ you run often can be saved as a tool.
 
 **Sessions** shows what's running, the top bar counts what waits on you, and **Start a session** activates a
 workstream or starts a plain Claude conversation in any folder when the work isn't in a repo at all. Away
-from the desk the page works on your phone as an app, and sessions can post screenshots and summaries to
-your Discord when you ask them.
+from the desk the page works on your phone as an app.
 
 The [Chat guide](docs/guides/chat.md) has the full walkthrough, and the
 [commands page](docs/guides/chat-commands.md) lists its `/` commands and what you can say.
@@ -166,7 +164,7 @@ The tutorials go in order, all with the same two repos, a React store front and 
    store running twice, side by side
 2. [Working in Chat](docs/tutorials/2-chat.md): writing to your sessions, answering them, fixing a bug
 3. [A remote machine](docs/tutorials/3-remote-machine.md): a VM over SSH, its sessions next to yours
-4. [From anywhere](docs/tutorials/4-from-anywhere.md): another computer, your phone, Discord
+4. [From anywhere](docs/tutorials/4-from-anywhere.md): another computer, your phone
 5. [Everyday work and keeping things tidy](docs/tutorials/5-everyday-and-maintenance.md)
 
 And the references:

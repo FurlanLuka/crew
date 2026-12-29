@@ -68,8 +68,7 @@ func splitList(s string) []string {
 }
 
 // stdioName as the file is the standard stream: export writes the bundle
-// to stdout (the web's export saves it as a file in the browser), import
-// reads it from stdin (the web's import hands the uploaded file over).
+// to stdout, import reads it from stdin.
 const stdioName = "-"
 
 func cmdExport() {

@@ -187,26 +187,6 @@ func TestLocalLogsMergesBothLogs(t *testing.T) {
 	}
 }
 
-func TestReadNotes(t *testing.T) {
-	isolateConfig(t)
-	os.MkdirAll(NotesDir(), 0o700)
-	os.WriteFile(filepath.Join(NotesDir(), "store-front.md"), []byte("- 2026-09-30 09:58 — sizes\n"), 0o600)
-	os.WriteFile(filepath.Join(NotesDir(), "_general.md"), []byte("- 2026-09-30 09:00 — tone\n"), 0o600)
-	os.WriteFile(filepath.Join(NotesDir(), "stray.txt"), []byte("- no\n"), 0o600)
-
-	all, keys, err := ReadNotes(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(keys, []string{GeneralNotes, "store-front"}) || all["store-front"][0].Text != "sizes" || all[GeneralNotes][0].Workspace != "general" {
-		t.Fatalf("all %v %+v", keys, all)
-	}
-	one, _, err := ReadNotes([]string{ToNotesKey("Checkout API")})
-	if err != nil || one["checkout-api"] == nil || len(one["checkout-api"]) != 0 {
-		t.Fatalf("a workspace without notes is an empty list: %+v %v", one, err)
-	}
-}
-
 // The server writes ts first with no spaces; a line spelled otherwise is still a
 // line, only a slower one to read.
 func TestLeadingTSReadsAnySpellingOfALine(t *testing.T) {

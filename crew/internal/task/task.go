@@ -362,8 +362,9 @@ func structural(err error) bool {
 	return errors.Is(err, syscall.EISDIR) || errors.Is(err, syscall.ENOTDIR)
 }
 
-// renameRawRefs is RenameRefs over a task file's raw JSON: from, about and
-// report.to of each task. Pure.
+// renameRawRefs points a task file's from, about and report.to at a renamed
+// workstream: ref and ref#<n> move, a ref on another machine (machine:ref)
+// is not a local workstream's. Over the raw JSON, so unknown fields stay. Pure.
 func renameRawRefs(data []byte, from, to string) ([]byte, bool, error) {
 	var file map[string]json.RawMessage
 	if err := json.Unmarshal(data, &file); err != nil || file == nil {
@@ -409,31 +410,7 @@ func renameRawRefs(data []byte, from, to string) ([]byte, bool, error) {
 	return out, true, err
 }
 
-// NamesRef reports whether a task's sender, report or report-of is ref or
-// one of its tasks (ref#<n>). A ref on another machine (machine:ref) is not
-// a local workstream's. Pure.
-func NamesRef(t Task, ref string) bool {
-	if refersTo(t.From, ref) || refersTo(t.About, ref) {
-		return true
-	}
-	return t.Report != nil && refersTo(t.Report.To, ref)
-}
-
-// RenameRefs points what NamesRef finds at a renamed workstream: from and
-// from#<n> become to and to#<n>. Pure.
-func RenameRefs(t *Task, from, to string) {
-	move := func(v string) string {
-		if refersTo(v, from) {
-			return to + v[len(from):]
-		}
-		return v
-	}
-	t.From, t.About = move(t.From), move(t.About)
-	if t.Report != nil {
-		t.Report.To = move(t.Report.To)
-	}
-}
-
+// refersTo reports whether v is ref or one of its tasks (ref#<n>).
 func refersTo(v, ref string) bool { return v == ref || strings.HasPrefix(v, ref+"#") }
 
 // Remove drops a workstream's task file, its tasks already closed, under

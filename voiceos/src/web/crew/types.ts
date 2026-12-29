@@ -132,7 +132,7 @@ export interface CrewCheckStatus {
 	projects: CrewProjectStatus[];
 }
 
-// crew rm worktree|workspace … --dry-run --json: what each checkout would lose.
+// crew rm workstream … --dry-run --json: what each checkout would lose.
 export interface CrewDryRunCheckout {
 	ref: string;
 	project: string;

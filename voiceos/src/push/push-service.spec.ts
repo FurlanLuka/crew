@@ -181,7 +181,7 @@ describe('a session that needs the developer', () => {
 		expect(service.sent).toHaveLength(1);
 		expect(await read()).toEqual({
 			title: 'store-front/main needs you',
-			body: 'It asks for permission.',
+			body: 'It wants to run a command.',
 			navigate: `${ORIGIN}/chat/session/store-front/main`,
 			tag: FRONT,
 		});
@@ -235,7 +235,32 @@ describe('a session that needs the developer', () => {
 		endTurn(FRONT, 'Should I push it?');
 		await pass(7);
 
-		expect(await read()).toMatchObject({ body: 'It stopped to ask you something.' });
+		expect(await read()).toMatchObject({ body: 'Should I push it?' });
+	});
+
+	it('a line said, then a permission → the line under it, never the message', async () => {
+		const { store, ask, pass, read } = setup();
+
+		store.dispatch({ type: 'send', ref: FRONT, text: 'go on' });
+		store.dispatch({ type: 'turn_started', ref: FRONT });
+		store.dispatch({
+			type: 'assistant_text',
+			ref: FRONT,
+			text: "<spoken>The tests pass.</spoken>\n\nI'll run curl -H secret now.",
+		});
+		ask('a1');
+		await pass(7);
+
+		expect(await read()).toMatchObject({ body: 'It wants to run a command.\nThe tests pass.' });
+	});
+
+	it('a line that ends by asking → its question first', async () => {
+		const { endTurn, pass, read } = setup();
+
+		endTurn(FRONT, '<spoken asks>The test is fixed. Should I push it?</spoken>');
+		await pass(7);
+
+		expect(await read()).toMatchObject({ body: 'Should I push it?\nThe test is fixed.' });
 	});
 
 	it('a session that streams all along → looked at once a second, not at every word', async () => {
@@ -293,7 +318,7 @@ describe('the same session again', () => {
 		endTurn(FRONT, 'Should I push it?');
 		await pass(10);
 		expect(service.sent).toHaveLength(2);
-		expect(await read()).toMatchObject({ body: 'It stopped to ask you something.' });
+		expect(await read()).toMatchObject({ body: 'Should I push it?' });
 	});
 
 	it('a task that asks and is marked as waiting too → one word', async () => {
@@ -430,7 +455,9 @@ describe('its server restarted while', () => {
 		restart(store);
 		await pass(20);
 		expect(service.sent).toHaveLength(1);
-		expect(await read()).toMatchObject({ body: 'Claude stopped with an error. Restart it.' });
+		expect(await read()).toMatchObject({
+			body: 'Claude stopped with an error. Restart it.\nTidy up',
+		});
 	});
 });
 
@@ -600,10 +627,13 @@ describe('a finished turn', () => {
 		expect(service.sent).toHaveLength(0);
 
 		push.setWantsFinished('p2', true);
-		endTurn(FRONT, 'Done.');
+		endTurn(FRONT, '<spoken>The search is faster.</spoken>\n\nAll of it.');
 		await pass(10);
 		expect(service.sent.map(({ endpoint }) => endpoint)).toEqual(['https://web.push.apple.com/p2']);
-		expect(await read()).toMatchObject({ title: 'store-front/main finished' });
+		expect(await read()).toMatchObject({
+			title: 'store-front/main finished',
+			body: 'The search is faster.',
+		});
 		expect(service.sent[0]?.headers.get('urgency')).toBe('normal');
 	});
 
@@ -653,7 +683,10 @@ describe('a finished turn', () => {
 			],
 		});
 		await pass(10);
-		expect(await read()).toMatchObject({ title: 'vm1:signals/main finished' });
+		expect(await read()).toMatchObject({
+			title: 'vm1:signals/main finished',
+			body: 'Done.',
+		});
 	});
 
 	it('told beside sessions that still ask → as pressing as they are', async () => {

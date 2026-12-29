@@ -69,7 +69,6 @@ describe('Settings', () => {
 			['voice', 'Voice', 'Keys stay on This Mac.'],
 			['say', 'What you can say', 'rename signals to billing'],
 			['machines', 'Machines', 'timed out'],
-			['discord', 'Discord', 'Messages go to'],
 		] as const) {
 			const card = await openSection(page, id, title);
 

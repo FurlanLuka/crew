@@ -3,12 +3,6 @@
 // shared/spoken.ts, the same the page reads.
 import { ALLOWED_TAGS } from '../shared/spoken.js';
 
-export const countSpokenWords = (text: string): number =>
-	text
-		.replace(/[^\p{L}\p{N}\s']+/gu, ' ')
-		.split(/\s+/)
-		.filter(Boolean).length;
-
 const INLINE_CODE_PATTERN = /`[^`]*`/g;
 const URL_PATTERN = /https?:\/\/\S+/g;
 const MARKDOWN_LINK_PATTERN = /\[([^[\]]+)\]\([^()\s]*\)/g;
@@ -40,6 +34,56 @@ const FALSE_SENTENCE_END_PATTERN =
 
 const isSentenceEnd = (word: string): boolean =>
 	SENTENCE_END_PATTERN.test(word) && !FALSE_SENTENCE_END_PATTERN.test(word);
+
+// Before a lower-case word most marks end nothing: "at 9 a.m. or", "(logs, etc.) and", 'the "Saved!" toast'.
+// A bare "?" or "!" does, and a whole word's period: "is done. npm test passes".
+const ENDS_ANYWAY_PATTERN = /^[^"'“‘([]*[?!]$|^[\p{L}\p{N}-]{4,}\.$/u;
+
+// Dotted initials end none, whatever follows: "at 9 a.m. Monday", "the U.S. East region".
+const INITIALS_PATTERN = /^["'“‘([]*(?:\p{L}\.){2,}$/u;
+
+// Opens a question whatever stands before it: "It runs at 9 a.m. Should I push it?"
+const OPENER_PATTERN =
+	/^(?:Should|Shall|Do|Does|Did|Can|Could|Would|Is|Are|Was|Were|Have|Has|Want|Which|What|Where|When|Why|How|Who)\b/;
+
+const goesOn = (word: string, next: string): boolean =>
+	INITIALS_PATTERN.test(word) ||
+	(/^no\.$/i.test(word) && /^\d/.test(next)) ||
+	(/^\p{Ll}/u.test(next) && !ENDS_ANYWAY_PATTERN.test(word));
+
+const VERSION_OR_NUMBER_PATTERN = /^(?:v\d+(?:\.\d+)*|\d{1,2})\.$/;
+
+interface EndsSentenceParams {
+	word: string;
+	next: string;
+	// It opens its sentence: "1." there is a list's number.
+	isFirst: boolean;
+}
+
+const endsSentence = ({ word, next, isFirst }: EndsSentenceParams): boolean =>
+	OPENER_PATTERN.test(next) && !isFirst
+		? isSentenceEnd(word) || VERSION_OR_NUMBER_PATTERN.test(word)
+		: isSentenceEnd(word) && !goesOn(word, next);
+
+export const splitSentences = (text: string): string[] => {
+	const words = text.split(/\s+/).filter(Boolean);
+	const sentences: string[][] = [[]];
+
+	for (const [index, word] of words.entries()) {
+		const sentence = sentences.at(-1);
+		const isFirst = sentence?.length === 0;
+
+		sentence?.push(word);
+
+		const next = words[index + 1];
+
+		if (next && endsSentence({ word, next, isFirst })) {
+			sentences.push([]);
+		}
+	}
+
+	return sentences.map((sentence) => sentence.join(' ')).filter(Boolean);
+};
 
 const cutAtSentence = (words: string[], cap: number): string => {
 	// A line cut mid-sentence loses its point (often its closing question), so the cut lands on a

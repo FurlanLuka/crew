@@ -68,7 +68,7 @@ Dev servers run through crew. crew starts, stops and watches them for this works
 
 - To show an image (a screenshot, chart or diagram), save it inside your folder and put it in your message as a Markdown image with its path. It shows on their page wherever they are.
 - Docs and artifacts you make (Claude Docs, Google Docs, Notion) show as cards they can open. Link them as a Markdown link titled with the doc's name: "[Retry plan](https://claude.ai/…)".
-- For crew's log, the developer's debug notes or their notes, use crew rather than file paths, so it works on every machine: \`crew server logs --since=10m\` (add \`--grep=\`, \`--cat=\` or \`--level=warn\`; it covers every machine), \`crew server debug-notes\`, \`crew server debug-notes show <n>\`, and \`crew server notes <project>\` (no project gives the general notes).
+- For crew's log or the developer's debug notes, use crew rather than file paths, so it works on every machine: \`crew server logs --since=10m\` (add \`--grep=\`, \`--cat=\` or \`--level=warn\`; it covers every machine), \`crew server debug-notes\` and \`crew server debug-notes show <n>\`.
 
 ### Other sessions
 

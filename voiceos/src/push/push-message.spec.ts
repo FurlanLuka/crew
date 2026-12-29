@@ -17,7 +17,7 @@ const alert = (ref: string, kind: AlertKind = 'permission'): Alert => ({
 
 describe('toPushText', () => {
 	it.each([
-		['permission', 'store-front/main needs you', 'It asks for permission.'],
+		['permission', 'store-front/main needs you', 'It wants to use a tool.'],
 		['question', 'store-front/main needs you', 'It has a question for you.'],
 		['plan', 'store-front/main needs you', 'Its plan is ready for you to approve.'],
 		[
@@ -51,7 +51,7 @@ describe('toPushText', () => {
 	it('several at once → one, with their names, opening Home', () =>
 		expect(toPushText(state, [alert(REF), alert('checkout-api/main', 'reply')])).toEqual({
 			title: '2 sessions need you',
-			body: 'store-front/main, Checkout',
+			body: 'store-front/main: It wants to use a tool.\nCheckout: It stopped to ask you something.',
 			path: '/chat/home',
 			tag: 'several',
 			isNeed: true,
@@ -66,7 +66,11 @@ describe('toPushText', () => {
 			),
 		).toMatchObject({
 			title: '3 sessions need you',
-			body: 'store-front/main, Checkout, signals/main',
+			body: [
+				'store-front/main: It wants to use a tool.',
+				'Checkout: It wants to use a tool.',
+				'signals/main: Its plan is ready for you to approve.',
+			].join('\n'),
 		}));
 
 	it('one alone → itself, whatever else is open', () =>
@@ -93,6 +97,46 @@ describe('toPushText', () => {
 		expect(title.endsWith('… needs you')).toBe(true);
 	});
 
+	it('more than fit → the first few, the rest counted', () => {
+		const refs = ['a/main', 'b/main', 'c/main', 'd/main', 'e/main'];
+		const lines = toPushText(
+			state,
+			refs.map((ref) => alert(ref)),
+		)?.body.split('\n');
+
+		expect(lines).toHaveLength(4);
+		expect(lines?.at(-1)).toBe('and 2 more');
+	});
+
+	it('some only finished → those that wait are named first', () => {
+		const finished = ['a/main', 'b/main', 'c/main'].map((ref) => alert(ref, 'finished'));
+		const waiting = [alert(REF), alert('checkout-api/main')];
+		const body = toPushText(state, finished, waiting)?.body ?? '';
+
+		expect(body).toStartWith('store-front/main: ');
+		expect(body).toContain('Checkout: ');
+	});
+
+	it('what it asks, then what it was at, each cut by itself', () => {
+		const asked = `${'Done. '.repeat(100)}Should I push ${'it and '.repeat(40)}wait?`;
+		const lines = toPushText(createFixtureState({ needs: REF, asked }), [
+			alert(REF, 'reply'),
+		])?.body.split('\n');
+
+		expect(lines?.map((line) => [line.slice(0, 5), line.length, line.at(-1)])).toEqual([
+			['Shoul', 180, '…'],
+			['Done.', 180, '…'],
+		]);
+	});
+
+	it('several → what each wants alone, not what it was at', () => {
+		const asking = createFixtureState({ needs: REF, asked: 'It is fixed. Should I push it?' });
+
+		expect(
+			toPushText(asking, [alert(REF, 'reply'), alert('checkout-api/main')])?.body.split('\n')[0],
+		).toBe('store-front/main: Should I push it?');
+	});
+
 	it('nothing → nothing', () => expect(toPushText(state, [])).toBeNull());
 });
 
@@ -104,7 +148,7 @@ describe('toPayload', () => {
 			web_push: 8030,
 			notification: {
 				title: 'store-front/main needs you',
-				body: 'It asks for permission.',
+				body: 'It wants to use a tool.',
 				navigate: 'https://mac.tail.ts.net/chat/session/store-front/main',
 				tag: REF,
 			},

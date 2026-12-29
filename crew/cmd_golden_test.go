@@ -365,15 +365,6 @@ func TestGoldenServer(t *testing.T) {
 		{Name: "jev", Set: true, Optional: true, Source: "file", Path: "/Users/dev/.config/crew-voiceos/jev.key", Use: "Chat: picks what your words do (Jev)"},
 		{Name: "anthropic", Set: false, Optional: true, Path: "/Users/dev/.config/crew-voiceos/anthropic.key", Use: "Chat: fills in names and answers, words its news (Claude API)"},
 	})
-	checkGolden(t, "server-discord-status.json", voice.DiscordReport{SetUp: true, Token: true,
-		Config: &voice.DiscordConfig{Guild: "155", Channel: "226", ChannelName: "Voice OS", GuildName: "Example", TextChannel: "1001", TextChannelName: "general"},
-	})
-	checkGolden(t, "server-discord-off.json", voice.DiscordReport{})
-	checkGolden(t, "server-discord-setup.json", voice.DiscordConfig{Guild: "155", Channel: "226", ChannelName: "Voice OS", GuildName: "Example", TextChannel: "1001", TextChannelName: "general"})
-	checkGolden(t, "server-discord-channels.json", []voice.DiscordChannelRow{
-		{ID: "226", Name: "Voice OS", Kind: "voice", IsVoice: true},
-		{ID: "1001", Name: "general", Kind: "text", IsCurrent: true},
-	})
 	checkGolden(t, "server-keys-set.json", keySavedDoc("soniox", "/Users/dev/.config/crew-voiceos/soniox.key"))
 	checkGolden(t, "server-phones.json", []voice.PhoneRow{
 		{ID: "p3fa9c1", Name: "Phone", Created: "2026-10-02T09:30:00Z", Device: "iPhone", LastSeen: "2026-10-02T10:05:00Z"},

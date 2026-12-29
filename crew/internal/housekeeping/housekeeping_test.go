@@ -255,7 +255,7 @@ func TestSweepOnStart_OncePerHour(t *testing.T) {
 		return info.ModTime()
 	}
 	SweepOnStart([]string{"ls"})
-	first := stampAt()
+	stampAt()
 	old := time.Now().Add(-2 * time.Hour)
 	os.Chtimes(stamp, old, old)
 	SweepOnStart([]string{"_setup", "ws/wrk1", "api"})
@@ -263,12 +263,14 @@ func TestSweepOnStart_OncePerHour(t *testing.T) {
 		t.Error("a runner start must not sweep")
 	}
 	SweepOnStart([]string{"ls"})
-	if !stampAt().After(first) {
+	// Against the old stamp, not the first: two sweeps can land in one tick of the file system's clock.
+	if !stampAt().After(old) {
 		t.Error("an old stamp sweeps again")
 	}
-	second := stampAt()
+	recent := time.Now().Add(-30 * time.Minute)
+	os.Chtimes(stamp, recent, recent)
 	SweepOnStart([]string{"ls"})
-	if !stampAt().Equal(second) {
+	if !stampAt().Equal(recent) {
 		t.Error("a second start within the hour does not sweep")
 	}
 	os.Remove(stamp)

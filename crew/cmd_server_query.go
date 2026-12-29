@@ -13,10 +13,9 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/words"
 )
 
-// crew server logs | debug-notes [show <n>] | notes: read-only queries over
-// The server's files. Logs are on every machine, debug notes on the main; notes
-// are the ones earlier builds saved by voice, on the main, still readable here.
-// A remote asks the main through its daemon's link.
+// crew server logs | debug-notes [show <n>]: read-only queries over the
+// server's files. Logs are on every machine, debug notes on the main. A remote
+// asks the main through its daemon's link.
 
 type queryKind string
 
@@ -24,22 +23,19 @@ const (
 	queryLogs       queryKind = "logs"
 	queryDebugNotes queryKind = "debug-notes"
 	queryShowNote   queryKind = "debug-notes show"
-	queryNotes      queryKind = "notes"
 )
 
-// The main's server admits exactly these flags from a remote (link.ts isAllowedQuery).
+// The main's server admits exactly these flags from a remote (query-allow.ts isAllowedQuery).
 var queryFlags = map[queryKind][]string{
 	queryLogs:       {"--since", "--until", "--cat", "--level", "--grep", "--lines", "--machine", "--exclude"},
 	queryDebugNotes: {"--since", "--until", "--grep", "--lines"},
 	queryShowNote:   {"--around"},
-	queryNotes:      {"--since", "--grep", "--lines", "--all"},
 }
 
 var queryUsage = map[queryKind]string{
 	queryLogs:       "crew server logs [--since=] [--until=] [--cat=<c,…>] [--level=<debug|info|warn|error>] [--grep=] [--lines=<n>] [--machine=<id|name|main,…>] [--exclude=<…>] [--json]",
 	queryDebugNotes: "crew server debug-notes [--since=] [--until=] [--grep=] [--lines=<n>] [--json]",
 	queryShowNote:   "crew server debug-notes show <n> [--around=30s] [--json]",
-	queryNotes:      "crew server notes [<workspace>|--all] [--since=] [--grep=] [--lines=<n>] [--json]",
 }
 
 const (
@@ -58,8 +54,6 @@ type logsQuery struct {
 	machines, exclude []string
 	around            time.Duration
 	note              int
-	workspace         string
-	all               bool
 	local             bool
 }
 
@@ -90,16 +84,9 @@ func parseQueryArgs(args []string, now time.Time) (logsQuery, error) {
 			positionals = append(positionals, a)
 			continue
 		}
-		name, value, hasValue := strings.Cut(a, "=")
+		name, value, _ := strings.Cut(a, "=")
 		if !slices.Contains(allowed, name) {
 			return q, fmt.Errorf("unknown flag %s", a)
-		}
-		if name == "--all" {
-			if hasValue {
-				return q, fmt.Errorf("--all takes no value")
-			}
-			q.all = true
-			continue
 		}
 		if value == "" {
 			return q, fmt.Errorf("%s needs a value (%s=…)", name, name)
@@ -152,8 +139,7 @@ func (q *logsQuery) setFlag(name, value string, now time.Time) error {
 }
 
 func (q *logsQuery) setPositionals(positionals []string) error {
-	switch q.kind {
-	case queryShowNote:
+	if q.kind == queryShowNote {
 		if len(positionals) != 1 {
 			return fmt.Errorf("say which note: debug-notes show <n>")
 		}
@@ -162,14 +148,6 @@ func (q *logsQuery) setPositionals(positionals []string) error {
 			return fmt.Errorf("a note is its number from crew server debug-notes, got '%s'", positionals[0])
 		}
 		q.note = n
-		return nil
-	case queryNotes:
-		if len(positionals) > 1 || (len(positionals) == 1 && q.all) {
-			return fmt.Errorf("one workspace, or --all")
-		}
-		if len(positionals) == 1 {
-			q.workspace = positionals[0]
-		}
 		return nil
 	}
 	if len(positionals) > 0 {
@@ -183,21 +161,10 @@ func (q *logsQuery) setPositionals(positionals []string) error {
 // human form comes back as the main prints it. Pure.
 func (q logsQuery) argv(asJSON bool) []string {
 	args := []string{"voice"}
-	switch q.kind {
-	case queryShowNote:
+	if q.kind == queryShowNote {
 		args = append(args, "debug-notes", "show", strconv.Itoa(q.note), "--around="+q.around.String())
-	case queryNotes:
-		args = append(args, "notes")
-		if q.workspace != "" {
-			args = append(args, q.workspace)
-		}
-		if q.all {
-			args = append(args, "--all")
-		}
-	default:
+	} else {
 		args = append(args, string(q.kind))
-	}
-	if q.kind != queryShowNote {
 		args = append(args, q.filter.Args()...)
 		args = append(args, fmt.Sprintf("--lines=%d", q.lines))
 	}
@@ -213,7 +180,7 @@ func (q logsQuery) argv(asJSON bool) []string {
 	return args
 }
 
-// voiceQuery runs crew server logs|debug-notes|notes.
+// voiceQuery runs crew server logs|debug-notes.
 func voiceQuery(args []string) {
 	q, err := parseQueryArgs(args, time.Now())
 	if err != nil {
@@ -233,14 +200,12 @@ func voiceQuery(args []string) {
 		listDebugNotes(q)
 	case queryShowNote:
 		showDebugNote(q)
-	case queryNotes:
-		listNotes(q)
 	}
 }
 
 // relayToMain asks the main through the daemon's link and exits with its
 // answer. It returns only when a logs query falls back to this machine's
-// files; notes and debug notes live on the main alone.
+// files; debug notes live on the main alone.
 func relayToMain(q logsQuery) (fallback bool) {
 	reply, err := voice.AskMain(voice.RemoteQuerySocket(), q.argv(jsonOutput))
 	fallback, stderr, code := relayOutcome(q.kind, reply, err)
@@ -278,7 +243,7 @@ func relayOutcome(kind queryKind, reply voice.QueryReply, err error) (fallback b
 		reason = notConnected
 	}
 	if kind != queryLogs {
-		return false, fmt.Sprintf("Error: %s — notes and debug notes live on the main\n", reason), 1
+		return false, fmt.Sprintf("Error: %s — debug notes live on the main\n", reason), 1
 	}
 	return true, fmt.Sprintf("! %s; %s\n", reason, localOnlyWarn), 0
 }

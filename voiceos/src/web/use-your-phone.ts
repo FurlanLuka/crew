@@ -1,7 +1,7 @@
 // Pairing a phone and serving this Mac on Tailscale: what Settings does with
 // crew's phone commands. The code's link holds a key: it lives here, on the page, and nowhere else.
 import { useState } from 'react';
-import { noteCrewChange, useCrewChange } from './crew-changes.js';
+import { notePhonesChange, usePhonesChange } from './phone-changes.js';
 import type { SetupCommand } from '../crew/commands.js';
 import { LOCAL_MACHINE } from '../shared/machine-ref.js';
 import { isOk, readCrewLine, runCrew, useCrew } from './crew/api.js';
@@ -34,7 +34,7 @@ export const useYourPhone = (isPhoneKey: boolean): YourPhone => {
 	const [trustLine, setTrustLine] = useState<string | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
 
-	useCrewChange('phones', phones.refresh);
+	usePhonesChange(phones.refresh);
 
 	const run = async (command: SetupCommand, fallback: string) => {
 		setIsBusy(true);
@@ -60,7 +60,7 @@ export const useYourPhone = (isPhoneKey: boolean): YourPhone => {
 				setTrustLine(null);
 			}
 
-			noteCrewChange('phones');
+			notePhonesChange();
 		},
 		trust: async () => {
 			const reply = await runCrew(LOCAL_MACHINE, { type: 'proxy_trust' });
@@ -74,7 +74,7 @@ export const useYourPhone = (isPhoneKey: boolean): YourPhone => {
 			await run({ type: 'phones_rm', id }, 'Not revoked.');
 			// The code on screen was that phone's: it no longer opens anything.
 			setCode((shown) => (shown?.id === id ? null : shown));
-			noteCrewChange('phones');
+			notePhonesChange();
 		},
 		setServing: async (isOn) => {
 			await run({ type: isOn ? 'tailscale_serve' : 'tailscale_off' }, 'Tailscale did not change.');
@@ -87,7 +87,7 @@ export const useYourPhone = (isPhoneKey: boolean): YourPhone => {
 export const usePhoneCount = (): number | null => {
 	const phones = useCrew<PhoneRow[]>(LOCAL_MACHINE, { type: 'phones_ls' });
 
-	useCrewChange('phones', phones.refresh);
+	usePhonesChange(phones.refresh);
 
 	return phones.data?.length ?? null;
 };

@@ -19,7 +19,8 @@ record with its own repos; **main session** is the workstream's one session with
 checkout and dev servers; **task** is `<ref>#<n>`. The old command words (`project`,
 `workspace`, `worktree`, `chat`) stay as aliases (`oldWordNote`, one note at a tty) and their
 7.x `--json` shapes stay pinned by goldens, because a 7.x Voice OS keeps calling the new binary
-until it restarts.
+until it restarts. `voice discord` and `voice notes` are the exception: removed, so it gets an
+error for them.
 
 - **Repo** — a git repo in the global pool (`~/.crew/projects.json`): name, path, dev servers,
   **bindings**, an optional **setup** command and an optional **env command** (`EnvCmd`,
@@ -37,7 +38,7 @@ until it restarts.
   `rm repo <name>` (alias `rm project`) is `workspace.RemoveFromPool(name, TrashClone|KeepClone)`
   (`pool.go`): `PoolRemovalAllowed` (in no workstream — `WorkstreamsWith` names them, each
   with its `crew rm repo <ref> <repo>` — no check kept; always, `--keep-clone` included) → `project.Remove` → a crew-owned clone to the trash unless kept, an adopted
-  path never moved; `PoolRemovalLine` is the one wording, printed by the CLI (the page shows it).
+  path never moved; `PoolRemovalLine` is the one wording, printed by the CLI.
   `--purge` still parses (a note, then the default). `rm project <name>` (the pre-8.0 spelling of
   `rm repo <name>`) is refused when `<name>` is also a project with workstreams
   (`rmProjectAmbiguity`, naming `crew rm <name>` and `crew rm repo <name>`); bare `crew rm
@@ -132,7 +133,7 @@ until it restarts.
   the imported name — and `applyDecision` runs it: name validated first, `CloneAllowed`,
   an other-remote replace refused while `WorkspacesWith` is non-empty, then clone, then
   record. `ApplyProject(b, plan, name, ProjectOptions{Path, Replace, Name, Setup, EnvCmd})`
-  goes through them (crew's page passes the same flags); `classify(st, remote)
+  goes through them; `classify(st, remote)
   situation` (`decide.go`) is the one reading behind the plan row and `decide`'s
   config-sync rule (a config-only export — no remote in the bundle —
   of a project here records like a same-remote one). `Inspect` also records each local
@@ -263,7 +264,7 @@ until it restarts.
   `~/.crew/tasks/scratch/<id>/<repo>` (a git worktree of every member from the main checkout's
   HEAD on `task/<id>`; nothing else — no `.env`, install or ports; `MakeScratch` rolls back a
   partial copy; a repo-less workstream works in its `Dir`). Rules in `rules.go`, table-tested:
-  `SetStatus` (closed only reopens), `Claim` (a live owner's run, budget = `Spent+Run` vs
+  `Reopen` (all a closed task takes besides its report), `Claim` (a live owner's run, budget = `Spent+Run` vs
   `Limit`, rounds → refused, a limit sets `needs_you`; a `resume` claim counts no round and only
   the budget stops it), `Apply` (one `crew task set` edit, whole or not at all: a closed task takes
   only `Reported`/detach, text over `Limits` — `limits.go`, the numbers of
@@ -319,8 +320,8 @@ until it restarts.
   setup tmux session is alive — `liveSessions`, which for the voice slug adds the server's
   `voice.SessionName`/legacy name — never parsed back from the name), `lock` (no record behind
   it, older than an hour — creation holds the lock before the file exists), `trash`,
-  `retired` (`voice.RetiredFiles`: the voice-off, speech-off and Discord status files the
-  stripped voice left; `journal/` stays), `prune` (`crew clean` only). `SweepOnStart(args)` in `main` runs it at most hourly
+  `retired` (`voice.RetiredFiles`: the voice-off, speech-off and Discord status files
+  earlier builds left; `journal/` stays), `prune` (`crew clean` only). `SweepOnStart(args)` in `main` runs it at most hourly
   (stamp `~/.crew/housekeeping.json`), never for `_setup`, `dev _proxy`, `clean`,
   `update` — those, and a start within the hour, get `trash.Sweep` alone; `uninstall`
   gets nothing. `crew clean
@@ -391,24 +392,6 @@ until it restarts.
   updated by the main (`crew update` over SSH, once per version; never a downgrade). `~/.crew/voiceos/machines.json` is
   the machine list (`crew server machines`, the page), watched by the running server; what a
   change could not do is `State.machineNotice`, shown on every screen until dismissed.
-  **Discord** (optional, text only): `crew server discord setup` (`cmd_server_discord.go`,
-  `internal/voice/discord.go`) takes only the bot token (stdin), checks it against Discord REST
-  v10, saves it as `discord.key` beside the other keys (not in `KeyNames`, so the first `crew
-  server start` never asks) and writes `~/.crew/voiceos/discord.json` atomically: the guild, the
-  text channel messages go to (`--text-channel`, else the one kept from an earlier setup on that
-  guild, else `defaultTextChannel`: a text channel named voice-os or crew, else the first by
-  Discord's position) and a voice channel when the guild has one (`pickVoiceChannel`, optional; its
-  chat is `--text-channel=voice`, and the fallback for a guild with no text channel). No owner is
-  looked up; `--user` is accepted and ignored with one note (`owner` is still read from old files).
-  The server has no bot of its own; only crew posts.
-  `crew server discord send` (`discord_send.go`) posts with that token by REST — to `text_channel`,
-  else the voice channel's own chat (`MessagesChannel`); every limit is checked before anything goes. A remote has no token: it stages
-  the message under `~/.crew/discord-out/<id>/` and asks the main (`voice discord _send <id>`, the
-  link adds `--source`), which fetches it over scp and posts (`discord_relay.go`; plain files only, the
-  remote removes its own stage; the relay waits 150/160/170 s on main, daemon and remote crew, where a
-  read waits 25/30/35 s — `discord-send.json` pins the argv on both sides). Sessions learn of
-  it from the crew section only when `DiscordSendReady` (here, or the main asked with a 3 s deadline):
-  `workspace.PromptExtras`, set by `main`.
   **Phones** (`cmd_server_phones.go`, `internal/voice/phones.go`, `gateway/phones.ts`,
   `gateway/phone-page.ts`): `crew server phones [ls] | add [--name] | rm <id>` keep
   `~/.crew/voiceos/phones.json` (`{id, name, key_sha256, created}`, flocked + atomic; only the key's
@@ -431,8 +414,10 @@ until it restarts.
   listed at its top. A need waits 5 s from when crew first listed it (60 s while any page says it is on
   its device's screen, the `on_screen` frame), is tried for as long as it is open unless
   the push service refuses it, and is told once a phone, over a restart too (`told` and `heard` in
-  `~/.config/crew-voiceos/push.json`, 0600, outside what a backup copies). A notification never carries a
-  command, a question or a plan. `isRevoked` forgets a phone only once phones.json could be read and lacks it.
+  `~/.config/crew-voiceos/push.json`, 0600, outside what a backup copies). A notification says what is
+  wanted, then what the session was at, in the session's own words (`push/push-about.ts`: its question, its last
+  `<spoken>` line, a task's summary; no model); never a permission's or a blocked call's command, anything marked
+  as code, a web address, a wanted secret's name, or a plan past its title. `isRevoked` forgets a phone only once phones.json could be read and lacks it.
   An address may name a session that is gone or not listed yet: `use-address.ts` waits, then says why and lands on Home.
   A phone gets the same Chat, laid out by the window (`web/small-screen.ts`, below); its address never
   follows the screen, whose back is a mark on the history entry (`use-phone-history.ts`).
@@ -443,7 +428,7 @@ until it restarts.
   (`os/settings/PhoneSettings.tsx`, `your-phone.ts`) is the QR code, the Tailscale checklist and Revoke, each a
   crew command.
   **Queries** (`cmd_server_query.go`, `internal/voice/query*.go`, `remote_query.go`): `crew server
-  logs|debug-notes [show <n>]|notes` are read-only, `parseQueryArgs` pure (unknown flags fail,
+  logs|debug-notes [show <n>]` are read-only, `parseQueryArgs` pure (unknown flags fail,
   times made absolute UTC where typed, `--lines` 1–1000), the path by `DecideRole` (`--local` →
   cockpit = main → daemon = remote → machines.json = main → alone). The main reads its own
   rotated log (`RotatedFiles`: base, `.1`…`.5`, all opened before any is read; `ts` prefix compared
@@ -452,8 +437,7 @@ until it restarts.
   `classifyRemote` answered / older crew / unreachable), merged by time (`GatherLogs`). A remote
   asks the main through `~/.crew/voiceos/remote/query.sock` (`AskMain`: one line each way, 35 s),
   relays its stdout, stderr and code verbatim; with no main, logs fall back to its own files and
-  notes fail. `main` is a reserved machine id. The notes key rule (`ToNotesKey`) and the socket
-  lines are pinned by `voiceos/test/fixtures/shared/`.
+  debug notes fail. `main` is a reserved machine id. The socket lines are pinned by `voiceos/test/fixtures/shared/`.
   **Typed words** go to the session they were typed to and nowhere else: `planTypedSend`
   (`state/typed-send.ts`, pure, behind `api/act.ts`). "By the way"/"btw" to a working or blocked
   session asks aside (`state/delivery.ts`, `decideDelivery`). Typed words never answer what a session
@@ -524,7 +508,7 @@ until it restarts.
   sessions** (`manage.ts` pure, `tools/manage-tools.tsx`, `tools/manage-mutations.ts`): a session's details (name, activate/deactivate,
   remove a plain one), Start a session (the machine first); a request that names its session opens a card that asks before
   it does anything, or picks between several. **Settings** (`tools/settings-tools.tsx`, `settings/`, `/chat/settings`, the gear): workstreams, repos, machines, phone, voice,
-  what you can say (`say-examples.ts`, each example tied by a test to an action), Discord, updates, backups, addresses and proxy, disk, uninstall; keys and pairing links go
+  what you can say (`say-examples.ts`, each example tied by a test to an action), updates, backups, addresses and proxy, disk, uninstall; keys and pairing links go
   through `/api/crew` and never enter a pane's data. **"/"** is `SlashMenu` over the shared `web/slash-commands.ts`. **One design at every
   size** (`web/small-screen.ts`, read live): small = ≤ 600 px wide, or short and touch; side cards then slide up from the bottom. No
   separate phone version. The page asks `GET /api/v1/os` which keys are missing, opens a session with `POST
@@ -669,8 +653,8 @@ until it restarts.
   `/reload-plugins [force]`, `/reload-skills`, `/model`, `/mode`, `/stop`, `/debug <text>` (a
   `save_debug_note` action: the note plus a snapshot of the page into `logs/debug-notes.jsonl`),
   `/update` and `/restart` (the `update` and `server_restart` commands on the main); a `/debug` note
-  takes up to `MAX_TEXT_CHARS`, like the box. **Notes** are read-only: nothing in the server reads or
-  writes them, and `crew server notes` reads the `notes/` earlier builds saved.
+  takes up to `MAX_TEXT_CHARS`, like the box. The `notes/` folder earlier builds saved by voice
+  is the developer's: nothing reads, writes or deletes it.
   **Plain sessions** are folder workstreams of the chat project (`workspace/chats.go`:
   `ChatProject`, `AddChat`, `RemoveChat`, `ListChats`): ref `chat/<id>`, `Dir` set, no repos, the
   given name in `Title`. `crew chat add [--dir] [--name]` / `chat rm` / `ls chats` (`cmd_chat.go`)

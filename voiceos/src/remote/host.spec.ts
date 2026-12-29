@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { COMMAND_TRAITS } from '../crew/commands.js';
 import { configureLog } from '../log.js';
 import type { Observation, WorktreeInfo } from '../shared/protocol.js';
 import type { TaskInfo } from '../shared/tasks.js';
@@ -321,24 +322,24 @@ describe("the page's typed commands from the main", () => {
 		expect(
 			await answerTo({
 				args: ['dev', 'status', '--json'],
-				command: { type: 'rm_worktree', ref: 'store/wrk1', confirm: true },
+				command: { type: 'rm_workstream', ref: 'store/wrk1', confirm: true },
 			}),
 		).toEqual({
 			type: 'result',
 			id: 1,
 			ok: true,
-			value: { code: 0, stdout: 'rm worktree store/wrk1', stderr: '' },
+			value: { code: 0, stdout: 'rm workstream store/wrk1', stderr: '' },
 		});
 	});
 
-	it('a bundle → on stdin, not in argv', async () => {
+	it('a prompt → on stdin, not in argv', async () => {
 		expect(
-			await answerTo({ command: { type: 'import_plan', bundle: '{"version":2}' } }),
-		).toMatchObject({ ok: true, value: { stdout: 'import - --plan --json < {"version":2}' } });
+			await answerTo({ command: { type: 'tool_add', name: 'Review PR', prompt: 'Review it.' } }),
+		).toMatchObject({ ok: true, value: { stdout: 'tool add Review PR --prompt=- < Review it.' } });
 	});
 
 	it('not a command crew/commands.ts knows → refused with the fields that failed', async () => {
-		expect(await answerTo({ command: { type: 'rm_worktree', ref: 'store/wrk1' } })).toEqual({
+		expect(await answerTo({ command: { type: 'rm_workstream', ref: 'store/wrk1' } })).toEqual({
 			type: 'result',
 			id: 1,
 			ok: false,
@@ -486,7 +487,7 @@ describe('planCrewCall', () => {
 			planCrewCall({
 				args: [],
 				timeoutMs: 300_000,
-				command: { type: 'add_worktree', ref: 'store/wrk2' },
+				command: { type: 'add_workstream', ref: 'store/wrk2' },
 			}),
 		).toMatchObject({ ok: true, timeoutMs: 600_000 });
 		expect(planCrewCall({ args: ['dev', 'check', 'a/b', '--json'], timeoutMs: 75_000 })).toEqual({
@@ -534,6 +535,11 @@ describe('isAllowedCrewCall', () => {
 		[['rm', 'workspace', 'store'], false],
 	])('%p → %p', (args, isAllowed) => {
 		expect(isAllowedCrewCall(args as string[])).toBe(isAllowed);
+	});
+
+	// What the link sends for a typed command whose argv is too long (link.ts, toOldArgs).
+	it('a command type alone → never', () => {
+		expect(Object.keys(COMMAND_TRAITS).filter((type) => isAllowedCrewCall([type]))).toEqual([]);
 	});
 });
 

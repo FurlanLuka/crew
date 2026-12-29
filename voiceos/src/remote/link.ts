@@ -19,6 +19,7 @@ import {
 	OLD_CALL_TIMEOUT_MAX_MS,
 	PING_MS,
 	SILENCE_LIMIT_MS,
+	crewArgsSchema,
 	createLineDecoder,
 	encodeLine,
 	parseRemoteLine,
@@ -28,12 +29,7 @@ import {
 } from './protocol.js';
 import { PendingCalls } from './pending-calls.js';
 import { toChunks } from '../sessions/attachments.js';
-import {
-	DISCORD_SEND_QUERY_MS,
-	isAllowedQuery,
-	isDiscordSendQuery,
-	withSource,
-} from './query-allow.js';
+import { isAllowedQuery, withSource } from './query-allow.js';
 import { planResync } from './resync.js';
 import type { UpdateRemote } from './ssh.js';
 import {
@@ -117,6 +113,16 @@ interface VersionRefusal {
 	remote: string | null;
 	detail: string;
 }
+
+// The args beside a typed command: its argv, which only a remote too old to read the command looks at.
+// Every release bounds a call's args, and past the bound the remote drops the whole line and nobody is
+// answered. A longer one goes as its type alone: the old allow-list refuses that, a newer remote
+// never reads it. Pure.
+const toOldArgs = (command: SetupCommand): string[] => {
+	const args = toCrewArgv(command);
+
+	return crewArgsSchema.safeParse(args).success ? args : [command.type];
+};
 
 export class RemoteLink {
 	private transport: Transport | null = null;
@@ -295,7 +301,7 @@ export class RemoteLink {
 			type: 'call',
 			id,
 			method: 'crew',
-			args: toCrewArgv(command),
+			args: toOldArgs(command),
 			timeoutMs: Math.min(timeoutMs, OLD_CALL_TIMEOUT_MAX_MS),
 			command,
 		});
@@ -557,18 +563,19 @@ export class RemoteLink {
 		}
 
 		const startedAt = this.now();
-		const timeoutMs = isDiscordSendQuery(call.args) ? DISCORD_SEND_QUERY_MS : QUERY_TIMEOUT_MS;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const timedOut = new Promise<never>((_resolve, reject) => {
 			timer = setTimeout(
-				() => reject(new Error(`crew did not answer in ${timeoutMs / 1000}s`)),
-				timeoutMs,
+				() => reject(new Error(`crew did not answer in ${QUERY_TIMEOUT_MS / 1000}s`)),
+				QUERY_TIMEOUT_MS,
 			);
 		});
 
 		try {
 			const value = await Promise.race([
-				this.options.runLocalCrew(withSource(call.args, this.id), { timeoutMs }),
+				this.options.runLocalCrew(withSource(call.args, this.id), {
+					timeoutMs: QUERY_TIMEOUT_MS,
+				}),
 				timedOut,
 			]);
 			const bytes = Buffer.byteLength(value.stdout) + Buffer.byteLength(value.stderr);

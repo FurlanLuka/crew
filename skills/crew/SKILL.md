@@ -149,6 +149,6 @@ Read the one file the question needs.
 | Creating, verifying, fixing, renaming, removing; backups | [references/workstreams.md](references/workstreams.md) |
 | Task statuses, budgets, limits, reports, saved tools | [references/tasks.md](references/tasks.md) |
 | `dev` commands, the proxy, HTTPS, other devices | [references/dev-servers.md](references/dev-servers.md) |
-| Launching; the server: keys, machines, phones, Tailscale, Discord, dev push, logs | [references/server.md](references/server.md) |
+| Launching; the server: keys, machines, phones, Tailscale, dev push, logs | [references/server.md](references/server.md) |
 | Export and import | [references/moving.md](references/moving.md) |
 | `clean`, `doctor`, `ps`, `kill`, `config`, `update`, `uninstall` | [references/housekeeping.md](references/housekeeping.md) |

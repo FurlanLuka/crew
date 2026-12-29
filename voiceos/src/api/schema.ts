@@ -72,8 +72,6 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 // queued: words waiting in the session's queue, until its machine is back or its start sends them.
 export const acceptedSchema = z.object({ ok: z.literal(true), queued: z.literal(true).optional() });
 
-export type Accepted = z.infer<typeof acceptedSchema>;
-
 // --- Reads ---
 
 // What Chat can do here: the voice keys not set, by name, never a key itself
@@ -135,8 +133,6 @@ export const turnLogBodySchema = z
 		dictating: z.boolean(),
 	})
 	.strict();
-
-export type ApiTurnLog = z.infer<typeof turnLogBodySchema>;
 
 // The page's own line for crew's log (web/page-facts.ts). Capped rather than refused: a long message is
 // still worth its first words.

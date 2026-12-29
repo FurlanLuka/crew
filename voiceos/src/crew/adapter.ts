@@ -12,7 +12,7 @@ export interface CrewRunOptions {
 	cwd?: string;
 	// Past it crew is killed and the result says timedOut.
 	timeoutMs?: number;
-	// A bundle to import or a key to save: never in argv, where a process list would show it.
+	// A key to save or a long text: never in argv, where a process list would show it.
 	stdin?: string;
 }
 
@@ -85,7 +85,7 @@ const isChatRow = (value: unknown): value is ChatRow =>
 	typeof (value as ChatRow).id === 'string' &&
 	typeof (value as ChatRow).dir === 'string';
 
-export const parseChats = (json: string): ChatRow[] => parseArray(json, isChatRow);
+const parseChats = (json: string): ChatRow[] => parseArray(json, isChatRow);
 
 // A plain session joins the list like a worktree, in its folder with nothing of crew's. Its label is
 // its name, else its folder's: two unnamed ones in different folders still read apart.

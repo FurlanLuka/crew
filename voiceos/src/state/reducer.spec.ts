@@ -838,6 +838,21 @@ describe('turn_ended', () => {
 			ended('<spoken>Tests pass.</spoken> All 40.').sessions['store/main']?.needsUser,
 		).toBeNull();
 		expect(ended('All 40 pass.').sessions['store/main']?.needsUser).toBeNull();
+		expect(
+			ended('Both work.\nShould I use a cache, e.g. Redis?').sessions['store/main']?.needsUser
+				?.text,
+		).toBe('Should I use a cache, e.g. Redis?');
+
+		const long = ended(`I ${'and '.repeat(200)}so, push it?`).sessions['store/main']?.needsUser
+			?.text;
+
+		expect(long?.length).toBeLessThanOrEqual(300);
+		expect(long).toStartWith('…and ');
+		expect(long?.endsWith('so, push it?')).toBe(true);
+		expect(
+			ended(`Open https://x.example.com/?token=${'a'.repeat(400)}?`).sessions['store/main']
+				?.needsUser?.text,
+		).toBe('…');
 	});
 
 	it('no tag, a reply to a send that closes on a question → it waits on the developer for that question', () => {

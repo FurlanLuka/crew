@@ -72,3 +72,16 @@ func RunOnMachine(id string, crewArgs []string, stdin io.Reader, stdout, stderr 
 	}
 	return code, nil
 }
+
+func machineHost(id string) (string, error) {
+	machines, err := ReadMachines()
+	if err != nil {
+		return "", err
+	}
+	for _, m := range machines {
+		if m.ID == id {
+			return m.Host, nil
+		}
+	}
+	return "", errors.New("no machine " + id + " in machines.json")
+}
