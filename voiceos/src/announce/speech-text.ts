@@ -50,8 +50,8 @@ export const splitSentences = (text: string): string[] => {
 
 		const next = words[index + 1];
 
-		// "etc. and so on" goes on: a sentence never starts in lower case.
-		if (next && isSentenceEnd(word) && !/^\p{Ll}/u.test(next)) {
+		// "logs, etc. and push" goes on; any other may start in lower case: "npm test passes."
+		if (next && isSentenceEnd(word) && !(/\betc\.$/i.test(word) && /^\p{Ll}/u.test(next))) {
 			sentences.push([]);
 		}
 	}

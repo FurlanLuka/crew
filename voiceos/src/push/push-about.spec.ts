@@ -108,6 +108,7 @@ describe('aboutOf', () => {
 		expect(finished('<spoken>The search is faster.</spoken>\n\nAll of it.')).toBe(
 			'The search is faster.',
 		);
+		expect(finished('<spoken></spoken>\n\nAll of it.')).toBe('All of it.');
 		expect(finished('The long reply, with **bold** and [a link](https://example.com).')).toBe(
 			'The long reply, with bold and a link.',
 		);
@@ -122,16 +123,20 @@ describe('aboutOf', () => {
 		expect(lead('Done. Should I use a cache, e.g. Redis?')).toBe(
 			'Should I use a cache, e.g. Redis?',
 		);
+		expect(lead('Should I push it? npm test still runs.')).toBe('Should I push it?');
+		expect(lead('Done. Should I run `curl -H secret` now?')).toBe('Should I run … now?');
 	});
 
 	it('its notes between calls → never shown, nor code in its line', () => {
 		const state = streaming(createFixtureState({ ask: 'permission', askOn: REF }), [
 			{ kind: 'user', text: 'Deploy' },
-			spoken('Trying `curl -H secret` on staging.'),
+			spoken('Trying ``curl -H `secret` `` and `curl -H secret` on staging, see `deploy.md`.'),
 			{ kind: 'text', text: "I'll run curl -H secret now." },
 		]);
 
-		expect(about(state, 'permission', 'ask:ask-1').context).toBe('Trying … on staging.');
+		expect(about(state, 'permission', 'ask:ask-1').context).toBe(
+			'Trying … and … on staging, see deploy.md.',
+		);
 	});
 
 	it('said of the work before → not said of this one; an approval is the same work', () => {
@@ -140,9 +145,10 @@ describe('aboutOf', () => {
 			about(streaming(state, [spoken('The login test is fixed.'), item]), 'permission').context;
 
 		expect(after({ kind: 'user', text: 'Deploy to staging' })).toBeNull();
-		expect(after({ kind: 'user', text: 'Approved', isApproval: true })).toBe(
-			'The login test is fixed.',
-		);
+
+		for (const more of [{ isApproval: true as const }, { from: 'checkout-api/main' }]) {
+			expect(after({ kind: 'user', text: 'Go on', ...more })).toBe('The login test is fixed.');
+		}
 	});
 
 	describe('a task', () => {

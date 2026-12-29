@@ -4,9 +4,9 @@
 import { listTasks } from '../api/read.js';
 import { splitSentences } from '../announce/speech-text.js';
 import { toolWords } from '../os/ask-lines.js';
-import type { PendingAsk, State } from '../shared/protocol.js';
+import type { PendingAsk, State, StreamItem } from '../shared/protocol.js';
 import { endsInQuestion, stripTags } from '../shared/spoken.js';
-import { readSpokenTag } from '../shared/spoken-tags.js';
+import { readSpokenTag, stripSpokenTag } from '../shared/spoken-tags.js';
 import type { Alert } from './push-track.js';
 
 export interface About {
@@ -16,25 +16,33 @@ export interface About {
 	context: string | null;
 }
 
+// A name or a file reads on; anything longer may be a command.
+const CODE_NAME_PATTERN = /^[\w./#-]{1,40}$/;
+
 const toPlainLine = (text: string): string =>
 	stripTags(text)
 		.replace(/```[\s\S]*?(?:```|$)/g, ' ')
+		.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_code, _marks, code: string) =>
+			CODE_NAME_PATTERN.test(code.trim()) ? code.trim() : '…',
+		)
 		.replace(/!?\[([^[\]]*)\]\([^()\s]*\)/g, '$1')
 		.replace(/^\s*(?:[#>]+|[-*])\s+/gm, '')
 		.replace(/\*\*|`/g, '')
 		.replace(/\s+/g, ' ')
 		.trim();
 
+// Words handed to it on the way (a secret's path, an approval) go on with the same work.
+const isDevelopersWords = (item: StreamItem): boolean =>
+	item.kind === 'user' && !item.isApproval && !item.from;
+
 // The last line it wrote to be heard in the work at hand, never what it said of the work before. Its other
-// messages are its own notes, which may spell out the very call it asks for; code in a line goes too.
+// messages are its own notes, which may spell out the very call it asks for.
 const lastLine = (state: State, ref: string): string | null => {
 	const stream = state.sessions[ref]?.stream ?? [];
-	const asked = stream.findLastIndex((item) => item.kind === 'user' && !item.isApproval);
+	const asked = stream.findLastIndex(isDevelopersWords);
 	const line = stream.slice(asked + 1).findLast((item) => item.kind === 'text' && item.spoken);
 
-	return line?.kind === 'text' && line.spoken
-		? toPlainLine(line.spoken.replace(/`[^`]*`/g, '…')) || null
-		: null;
+	return line?.kind === 'text' && line.spoken ? toPlainLine(line.spoken) || null : null;
 };
 
 const taskOf = (state: State, ref: string) => listTasks(state).find((task) => task.ref === ref);
@@ -75,7 +83,7 @@ const titleOfPlan = (plan: string): string | null => {
 };
 
 export const aboutOf = (state: State, alert: Alert): About => {
-	const { ref, kind } = alert;
+	const { ref, kind, reply = '' } = alert;
 	const context = contextOf(state, ref);
 
 	switch (kind) {
@@ -125,7 +133,7 @@ export const aboutOf = (state: State, alert: Alert): About => {
 		case 'finished':
 			return {
 				lead:
-					toPlainLine(readSpokenTag(alert.reply ?? '')?.text ?? alert.reply ?? '') ||
+					toPlainLine(readSpokenTag(reply)?.text ?? stripSpokenTag(reply)) ||
 					'Open it to read the reply.',
 				context: taskOf(state, ref)?.title ?? null,
 			};
