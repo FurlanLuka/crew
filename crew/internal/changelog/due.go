@@ -1,6 +1,7 @@
 package changelog
 
 import (
+	"sort"
 	"strconv"
 	"time"
 )
@@ -35,7 +36,7 @@ type Job struct {
 	Others  []Other   `json:"others"`
 }
 
-// Other is another recent entry, for a write-up to say this one is the same
+// Other is another entry of about the same time, for a write-up to say this one is the same
 // work or goes on from it.
 type Other struct {
 	N       int       `json:"n"`
@@ -114,11 +115,23 @@ func (f *File) JobFor(e *Entry, items map[int]Item) Job {
 		}
 		job.Items = append(job.Items, it)
 	}
-	for _, o := range recent(f.Entries) {
+	for _, o := range nearest(f.Entries, e) {
 		if o.N == e.N || len(job.Others) >= maxOthers {
 			continue
 		}
 		job.Others = append(job.Others, Other{N: o.N, Title: o.Title, Summary: clip(o.Summary, 300), State: o.State, Started: o.Started})
 	}
 	return job
+}
+
+// nearest is entries by how far in time they are from e, the last worked on
+// first among equals: the same work is in one of those, for an entry of last
+// month as for today's.
+func nearest(entries []*Entry, e *Entry) []*Entry {
+	gap := func(o *Entry) time.Duration {
+		return max(0, o.Started.Sub(e.Updated), e.Started.Sub(o.Updated))
+	}
+	out := recent(entries)
+	sort.SliceStable(out, func(i, j int) bool { return gap(out[i]) < gap(out[j]) })
+	return out
 }

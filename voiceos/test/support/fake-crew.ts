@@ -1293,7 +1293,9 @@ export const createFakeCrew = ({
 			case 'changelog_done':
 			case 'changelog_continue':
 			case 'changelog_undo':
-			case 'changelog_rm': {
+			case 'changelog_rm':
+			case 'changelog_backfill':
+			case 'changelog_backfill_stop': {
 				const answer = changelogOf(machine)(command);
 
 				return 'refuse' in answer

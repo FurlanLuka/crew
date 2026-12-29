@@ -273,6 +273,22 @@ var archivedKey = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*~[0-9]{8}T[0-9]
 // is also what keeps a key off the command line inside Dir. Pure.
 func IsArchived(key string) bool { return archivedKey.MatchString(key) }
 
+// LastRemoved is when a workstream of this name was last removed, its
+// changelog kept; zero when none was.
+func LastRemoved(slug dev.Slug) time.Time {
+	var last time.Time
+	for _, key := range Keys() {
+		name, at, isArchived := strings.Cut(key, archiveMark)
+		if !isArchived || name != string(slug) {
+			continue
+		}
+		if t, err := time.Parse(archiveTime, at); err == nil && t.After(last) {
+			last = t
+		}
+	}
+	return last
+}
+
 // RemoveAll deletes a whole changelog.
 func RemoveAll(key string) error {
 	release, err := Lock(key)
@@ -300,7 +316,7 @@ func (f *File) archive(now time.Time) {
 	at := now.UTC()
 	f.Removed = &at
 	f.Sessions = map[string]*Session{}
-	f.Undo = nil
+	f.Undo, f.Backfill, f.PastRead = nil, nil, nil
 	for _, e := range f.Entries {
 		if e.State == Open {
 			e.State = Left

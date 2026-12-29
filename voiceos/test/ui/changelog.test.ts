@@ -263,6 +263,26 @@ describe('the changelog', () => {
 		await context.close();
 	});
 
+	it('earlier conversations → how far back, then followed on the list until stopped', async () => {
+		const { context, page, list } = await openChangelog({ width: 390, height: 800 });
+
+		await list.getByRole('button', { name: 'Add earlier conversations' }).click();
+		const card = page.locator('.os-side[aria-label="Earlier conversations"]');
+
+		await card.getByRole('button', { name: 'Add 1 conversation', exact: true }).waitFor();
+		await card.getByText('All of them').click();
+		await shoot(page, 'earlier-390');
+		expect(await listOverflow(page)).toEqual([]);
+		await card.getByRole('button', { name: 'Add 2 conversations' }).click();
+		await list.getByText('Reading earlier conversations: 0 of 2 done').waitFor();
+		await shoot(page, 'reading-390');
+		expect(await listOverflow(page)).toEqual([]);
+		await list.getByRole('button', { name: 'Stop', exact: true }).click();
+		await list.getByRole('button', { name: 'Add earlier conversations' }).waitFor();
+		expect(typesAsked()).toContain('changelog_backfill_stop');
+		await context.close();
+	});
+
 	it.each([1440, 390])('%i wide → nothing cut, nothing sideways', async (width) => {
 		const { context, page, list } = await openChangelog({ width, height: 800 });
 		await shoot(page, `list-${width}`);

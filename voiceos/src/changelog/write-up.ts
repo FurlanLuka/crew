@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { readObject } from './json-answer.js';
+import { type PastJob, pastJobsSchema } from './past.js';
 
 const jobSchema = z.object({
 	ref: z.string(),
@@ -120,31 +122,27 @@ export const buildWriteUpRequest = (job: WriteUpJob): string =>
 			: []),
 	].join('\n');
 
-export const parseJobs = (json: string): WriteUpJob[] => z.array(jobSchema).parse(JSON.parse(json));
+const dueSchema = z.object({ write_ups: z.array(jobSchema), past: pastJobsSchema });
+
+/** What `crew changelog _due` answers. */
+export const parseDue = (json: string): { writeUps: WriteUpJob[]; past: PastJob[] } => {
+	const { write_ups: writeUps, past } = dueSchema.parse(JSON.parse(json));
+
+	return { writeUps, past };
+};
 
 /** The model's answer for a job, or null when it is none. crew checks every number in it again. */
 export const readWriteUp = (job: WriteUpJob, answer: string): WriteUp | null => {
-	const start = answer.indexOf('{');
-	const end = answer.lastIndexOf('}');
+	const { success, data } = answerSchema.safeParse(readObject(answer));
 
-	if (start < 0 || end < start) {
-		return null;
-	}
-
-	try {
-		const parsed = answerSchema.safeParse(JSON.parse(answer.slice(start, end + 1)));
-
-		return parsed.success
-			? {
-					...parsed.data,
-					rev: job.rev,
-					started: job.started,
-					closing: job.closing,
-					read: job.items.map(({ seq }) => seq),
-					others: listShown(job).map(({ n }) => n),
-				}
-			: null;
-	} catch {
-		return null;
-	}
+	return success
+		? {
+				...data,
+				rev: job.rev,
+				started: job.started,
+				closing: job.closing,
+				read: job.items.map(({ seq }) => seq),
+				others: listShown(job).map(({ n }) => n),
+			}
+		: null;
 };

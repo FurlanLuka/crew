@@ -358,10 +358,17 @@ func (r *recorder) place(items []Item) {
 	if e.State == Left {
 		e.State = Open
 	}
-	for _, it := range kept {
-		it.Seq = r.f.NextItem
-		r.f.NextItem++
-		r.f.added = append(r.f.added, it)
+	r.f.file(e, kept)
+	e.Owner = r.key
+	e.Closing = false
+}
+
+// file puts items in entry e, numbered as they come.
+func (f *File) file(e *Entry, items []Item) {
+	for _, it := range items {
+		it.Seq = f.NextItem
+		f.NextItem++
+		f.added = append(f.added, it)
 		e.Items = append(e.Items, it.Seq)
 		e.Fresh = append(e.Fresh, it.Seq)
 		if it.At.After(e.Updated) {
@@ -372,8 +379,6 @@ func (r *recorder) place(items []Item) {
 			e.Started = it.At
 		}
 	}
-	e.Owner = r.key
-	e.Closing = false
 }
 
 func itemOf(ev Event, kind Kind, key string) Item {

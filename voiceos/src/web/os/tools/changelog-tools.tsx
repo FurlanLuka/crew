@@ -12,7 +12,9 @@ import {
 	type ChangelogEntry,
 	type ChangelogList,
 	type EntryState,
+	type EarlierConversations,
 	groupEntries,
+	isReadingEarlier,
 	readEntryId,
 	toEntryId,
 } from '../../crew/changelog.js';
@@ -32,6 +34,8 @@ const changelogFields = z.object({
 	entry: z.string().optional(),
 	// Picking the entry it is joined with.
 	isJoining: z.boolean().optional(),
+	// Asking for the conversations held before it.
+	isAddingEarlier: z.boolean().optional(),
 	// Words a request searched for.
 	words: z.string().optional(),
 });
@@ -48,6 +52,8 @@ export interface NamedEntry {
 export interface ChangelogPaneData {
 	name: string;
 	isRemoved: boolean;
+	// Earlier conversations are being read into it.
+	isReading: boolean;
 	// null: crew has not answered.
 	entries: NamedEntry[] | null;
 }
@@ -66,6 +72,7 @@ const toNamed = (entry: ChangelogEntry): NamedEntry => ({
 export const toPaneData = (at: string, list: ChangelogList | null): ChangelogPaneData => ({
 	name: list?.ref ?? toLocalRef(at),
 	isRemoved: list?.removed ?? false,
+	isReading: isReadingEarlier(list),
 	entries: list?.entries.map(toNamed) ?? null,
 });
 
@@ -208,51 +215,142 @@ export const undoCorrection = defineMutation({
 	},
 });
 
-export const CHANGELOG_MUTATIONS = [correctChangelog, undoCorrection];
+export const readEarlier = defineMutation({
+	name: 'read-earlier-conversations',
+	fields: z.object({
+		workstream: z.string().min(1),
+		what: z.enum(['recent', 'all', 'stop']),
+	}),
+	run: async ({ fields }): Promise<MutationResult> => {
+		const { workstream, what } = fields;
+		const ref = toLocalRef(workstream);
+		const reply = await runCrew(
+			readMachine(workstream),
+			what === 'stop'
+				? { type: 'changelog_backfill_stop', ref }
+				: { type: 'changelog_backfill', ref, ...(what === 'recent' ? { since: '30d' } : {}) },
+		);
+
+		if (!isOk(reply)) {
+			return { status: 'conflict', speech: describeRefusal(reply) };
+		}
+
+		noteCorrection();
+
+		const { conversations = [] } = (reply.json ?? {}) as Partial<EarlierConversations>;
+		const speech =
+			what === 'stop'
+				? 'Stopped. What was added stays.'
+				: conversations.length > 0
+					? `Reading ${countOf(conversations.length, 'conversation')}. Entries appear as they are read.`
+					: 'There are no earlier conversations to add.';
+
+		return { status: 'done', speech, toast: speech, open: changelogView.with({ workstream }) };
+	},
+});
+
+export const CHANGELOG_MUTATIONS = [correctChangelog, undoCorrection, readEarlier];
 
 // --- The card ---
 
 const TITLE_PARAM = param.text('The title', { question: 'What should it be called?' });
 
-const listActions = (data: ChangelogPaneData, { workstream }: ChangelogFields): MaybeAction[] => [
-	action('open', 'Open an entry', changelogView.with({ workstream }), {
-		params: { entry: param.entity('The entry, by its title') },
-		suggest: false,
-		hint: 'one in this list: “open the retry button one”, “what did we do about phone alerts”',
-	}),
-	action('search', 'Search the changelog', changelogView.with({ workstream }), {
-		params: {
-			words: param.text('One to three words to look for', { question: 'Search for what?' }),
-		},
-		suggest: false,
-		hint: 'only when asked to search or find something in the changelog',
-	}),
-	data.entries !== null &&
-		!data.isRemoved &&
+const earlierActions = (
+	data: ChangelogPaneData,
+	{ workstream, isAddingEarlier }: ChangelogFields,
+): MaybeAction[] => {
+	if (data.entries === null || data.isRemoved) {
+		return [];
+	}
+
+	if (data.isReading) {
+		return [
+			action(
+				'stop_earlier',
+				'Stop reading earlier conversations',
+				readEarlier.with({ workstream, what: 'stop' }),
+				{
+					said: ['stop reading', 'stop adding'],
+					suggest: false,
+					hint: 'only the reading of earlier conversations: “stop reading them”',
+				},
+			),
+		];
+	}
+
+	if (!isAddingEarlier) {
+		return [
+			action(
+				'earlier',
+				'Add earlier conversations',
+				changelogView.with({ workstream, isAddingEarlier: true }),
+				{
+					said: ['earlier conversations', 'old conversations', 'backfill'],
+					suggest: false,
+					hint: 'what was done before the changelog began: “add the earlier conversations”',
+				},
+			),
+		];
+	}
+
+	return [
 		action(
-			'add',
-			'Add an entry',
-			correctChangelog.with({ workstream, at: workstream, verb: 'add' }),
-			{
-				params: { title: TITLE_PARAM },
-				said: ['add an entry', 'add entry', 'new entry', 'add to the changelog'],
-				suggest: false,
-				hint: 'a new entry in the changelog: “add an entry called billing page”',
-			},
+			'read_recent',
+			'Add those of the last 30 days',
+			readEarlier.with({ workstream, what: 'recent' }),
+			{ suggest: false, hint: '“the last 30 days”' },
 		),
-	data.entries !== null &&
-		!data.isRemoved &&
-		action(
-			'continue_entry',
-			'Continue one that was left unfinished',
-			correctChangelog.with({ workstream, at: workstream, verb: 'continue' }),
-			{
-				params: { n: param.text('The entry, by its number') },
-				suggest: false,
-				hint: 'a click on its row',
+		action('read_all', 'Add all of them', readEarlier.with({ workstream, what: 'all' }), {
+			suggest: false,
+			hint: '“all of them”',
+		}),
+	];
+};
+
+const listActions = (data: ChangelogPaneData, fields: ChangelogFields): MaybeAction[] => {
+	const { workstream } = fields;
+
+	return [
+		action('open', 'Open an entry', changelogView.with({ workstream }), {
+			params: { entry: param.entity('The entry, by its title') },
+			suggest: false,
+			hint: 'one in this list: “open the retry button one”, “what did we do about phone alerts”',
+		}),
+		action('search', 'Search the changelog', changelogView.with({ workstream }), {
+			params: {
+				words: param.text('One to three words to look for', { question: 'Search for what?' }),
 			},
-		),
-];
+			suggest: false,
+			hint: 'only when asked to search or find something in the changelog',
+		}),
+		data.entries !== null &&
+			!data.isRemoved &&
+			action(
+				'add',
+				'Add an entry',
+				correctChangelog.with({ workstream, at: workstream, verb: 'add' }),
+				{
+					params: { title: TITLE_PARAM },
+					said: ['add an entry', 'add entry', 'new entry', 'add to the changelog'],
+					suggest: false,
+					hint: 'a new entry in the changelog: “add an entry called billing page”',
+				},
+			),
+		data.entries !== null &&
+			!data.isRemoved &&
+			action(
+				'continue_entry',
+				'Continue one that was left unfinished',
+				correctChangelog.with({ workstream, at: workstream, verb: 'continue' }),
+				{
+					params: { n: param.text('The entry, by its number') },
+					suggest: false,
+					hint: 'a click on its row',
+				},
+			),
+		...earlierActions(data, fields),
+	];
+};
 
 const entryActions = (data: ChangelogPaneData, fields: ChangelogFields): MaybeAction[] => {
 	const { workstream, entry } = fields;
@@ -322,10 +420,10 @@ export const changelogActions = (
 	data: ChangelogPaneData,
 	fields: ChangelogFields,
 ): MaybeAction[] => {
-	const { workstream, entry, isJoining } = fields;
+	const { workstream, entry, isJoining, isAddingEarlier } = fields;
 
 	return [
-		entry !== undefined &&
+		(entry !== undefined || isAddingEarlier === true) &&
 			action('list', 'Back to the changelog', changelogView.with({ workstream }), {
 				hint: '“back to the changelog”, “show the list”',
 			}),
@@ -357,6 +455,16 @@ export const describeChangelog = (data: ChangelogPaneData, fields: ChangelogFiel
 				title: open?.named.title,
 				state: open?.named.state,
 			},
+		};
+	}
+
+	if (fields.isAddingEarlier) {
+		return {
+			title: 'Earlier conversations',
+			spokenTitle: 'the earlier conversations',
+			subtitle: data.name,
+			speech: 'The last 30 days, or all of them?',
+			context: { pane: 'choosing which earlier conversations to add to the changelog' },
 		};
 	}
 

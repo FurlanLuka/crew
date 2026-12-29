@@ -4,6 +4,10 @@ import {
 	canSplitAt,
 	type ChangelogEntry,
 	type ChangelogList,
+	type EarlierConversations,
+	describeBackfill,
+	isReadingEarlier,
+	listEarlierSpans,
 	type ChangelogSearch,
 	type ChangelogShown,
 	describePlaces,
@@ -224,5 +228,40 @@ describe('finding a moment in the stream', () => {
 			'vm1:store-front/main#4',
 		);
 		expect(toMoment('vm1:store-front/main', item).ref).toBe('vm1:store-front/main');
+	});
+});
+
+describe('earlier conversations', () => {
+	const NOW = Date.parse('2026-12-10T12:00:00Z');
+	const { conversations } = readGolden<EarlierConversations>('changelog-backfill.json');
+	const [old, late] = conversations;
+
+	if (!old || !late) {
+		throw new Error('the golden has two');
+	}
+
+	it('some of them recent → a choice, the recent ones first', () => {
+		const spans = listEarlierSpans([{ ...old, to: '2026-10-01T08:00:00Z' }, late], NOW);
+
+		expect(spans.map(({ id, count }) => [id, count])).toEqual([
+			['recent', 1],
+			['all', 2],
+		]);
+	});
+
+	it('all or none of them recent → one option; none at all → nothing to ask', () => {
+		expect(listEarlierSpans(conversations, NOW).map(({ id }) => id)).toEqual(['all']);
+		expect(listEarlierSpans([{ ...old, to: old.from }], NOW + 90 * 86_400_000)).toHaveLength(1);
+		expect(listEarlierSpans([], NOW)).toEqual([]);
+	});
+
+	it('being read → how far, one that failed counted as done with', () => {
+		const list = readGolden<ChangelogList>('changelog-ls-backfill.json');
+
+		expect(isReadingEarlier(list)).toBe(true);
+		expect(isReadingEarlier(LIST)).toBe(false);
+		expect(describeBackfill({ at: '', total: 12, read: 3, failed: 1, left: 8 })).toBe(
+			'Reading earlier conversations: 4 of 12 done',
+		);
 	});
 });

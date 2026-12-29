@@ -31,7 +31,8 @@ const changelogUsage = `Usage: crew changelog ls [<ref>]
        crew changelog done <ref> <n>
        crew changelog continue <ref> <n>
        crew changelog undo <ref> [--change=<id>]
-       crew changelog rm <ref> [<n>] [--yes]`
+       crew changelog rm <ref> [<n>] [--yes]
+       crew changelog backfill <ref> [--since=<date|30d>] [--dry-run|--stop]`
 
 func cmdChangelog() {
 	if len(os.Args) < 3 {
@@ -79,12 +80,16 @@ func cmdChangelog() {
 		cmdChangelogUndo(args)
 	case "rm":
 		cmdChangelogRm(args)
+	case "backfill":
+		cmdChangelogBackfill(args)
 	case "_record":
 		cmdChangelogRecord(args)
 	case "_brief":
 		cmdChangelogBrief(args)
 	case "_due":
-		printJSON(workspace.ChangelogJobs(time.Now()))
+		printJSON(workspace.ChangelogDue(time.Now()))
+	case "_import":
+		cmdChangelogImport(args)
 	case "_write":
 		cmdChangelogWrite(args)
 	case "_paused":
@@ -171,8 +176,10 @@ type changelogOut struct {
 	Ref     string `json:"ref"`
 	Removed bool   `json:"removed"`
 	// Paused: why crew's server writes no summaries just now, "" when it does.
-	Paused  string           `json:"paused"`
-	Entries []changelog.View `json:"entries"`
+	Paused string `json:"paused"`
+	// Backfill: how far the last request to read earlier conversations is.
+	Backfill *backfillOut     `json:"backfill"`
+	Entries  []changelog.View `json:"entries"`
 }
 
 func cmdChangelogLs(args []string) {
@@ -187,7 +194,7 @@ func cmdChangelogLs(args []string) {
 		taskFail(errors.New("crew changelog ls <ref>"))
 	}
 	f, items := readChangelogArg(pos[0])
-	out := changelogOut{Ref: f.Ref, Removed: f.Removed != nil, Paused: changelog.ReadPaused(), Entries: f.Views(items)}
+	out := changelogOut{Ref: f.Ref, Removed: f.Removed != nil, Paused: changelog.ReadPaused(), Backfill: toBackfillOut(f.Backfill), Entries: f.Views(items)}
 	if jsonOutput {
 		printJSON(out)
 		return
@@ -195,6 +202,23 @@ func cmdChangelogLs(args []string) {
 	for _, v := range out.Entries {
 		fmt.Println(entryRow(v))
 	}
+}
+
+// backfillOut is a changelog.Backfill as a number of conversations: which
+// ones is nobody's to read.
+type backfillOut struct {
+	At     time.Time `json:"at"`
+	Total  int       `json:"total"`
+	Read   int       `json:"read"`
+	Failed int       `json:"failed"`
+	Left   int       `json:"left"`
+}
+
+func toBackfillOut(b *changelog.Backfill) *backfillOut {
+	if b == nil {
+		return nil
+	}
+	return &backfillOut{At: b.At, Total: b.Total, Read: b.Read, Failed: b.Failed, Left: len(b.Left)}
 }
 
 // entryRow is one line of crew changelog ls: number, state (or how it ended),
@@ -522,6 +546,92 @@ func cmdChangelogRm(args []string) {
 	fmt.Fprintf(human, "Deleted %s\n", what)
 }
 
+// earlierOut is crew changelog backfill --json.
+type earlierOut struct {
+	Ref     string `json:"ref"`
+	Started bool   `json:"started"`
+	// Conversations are those the changelog does not have, the oldest first.
+	Conversations []earlierRow `json:"conversations"`
+}
+
+type earlierRow struct {
+	Conversation string    `json:"conversation"`
+	Session      string    `json:"session"`
+	From         time.Time `json:"from"`
+	To           time.Time `json:"to"`
+	Bytes        int64     `json:"bytes"`
+}
+
+// readSince reads --since: a day, or how many days ago. Pure.
+func readSince(v string, now time.Time) (time.Time, error) {
+	if days, ok := strings.CutSuffix(v, "d"); ok {
+		if n, err := strconv.Atoi(days); err == nil && n > 0 {
+			return now.AddDate(0, 0, -n), nil
+		}
+	}
+	if day, err := time.ParseInLocation("2006-01-02", v, now.Location()); err == nil {
+		return day, nil
+	}
+	return time.Time{}, fmt.Errorf("--since is a day (2026-03-02) or a number of days (30d), not '%s'", v)
+}
+
+func cmdChangelogBackfill(args []string) {
+	pos, flags := taskArgs(args)
+	if err := checkFlags(flags, "since", "dry-run", "stop"); err != nil {
+		taskFail(err)
+	}
+	_, stop := flags["stop"]
+	_, dryRun := flags["dry-run"]
+	since, given := lastFlag(flags, "since")
+	if len(pos) != 1 || (stop && (dryRun || given)) {
+		taskFail(errors.New("crew changelog backfill <ref> [--since=<date|30d>] [--dry-run|--stop]"))
+	}
+	ref := changelogRef(pos[0])
+	if stop {
+		n, err := workspace.StopEarlier(ref)
+		if err != nil {
+			taskFail(err)
+		}
+		if jsonOutput {
+			printJSON(map[string]int{"left": n})
+			return
+		}
+		fmt.Fprintf(human, "Stopped: %s left unread\n", words.CountOf(n, "conversation", "conversations"))
+		return
+	}
+	var from time.Time
+	if given {
+		var err error
+		if from, err = readSince(since, time.Now()); err != nil {
+			taskFail(err)
+		}
+	}
+	found, err := workspace.EarlierConversations(ref, from, !dryRun)
+	if err != nil {
+		taskFail(err)
+	}
+	out := earlierOut{Ref: ref.String(), Started: !dryRun && len(found) > 0, Conversations: []earlierRow{}}
+	for _, p := range found {
+		out.Conversations = append(out.Conversations, earlierRow{Conversation: p.Conversation, Session: p.Session, From: p.From, To: p.To, Bytes: p.Bytes})
+	}
+	if jsonOutput {
+		printJSON(out)
+		return
+	}
+	for _, c := range out.Conversations {
+		fmt.Println(strings.Join([]string{placeName(c.Session), c.From.Local().Format("2006-01-02 15:04"), c.To.Local().Format("2006-01-02 15:04"), c.Conversation}, "\t"))
+	}
+	count := words.CountOf(len(found), "earlier conversation", "earlier conversations")
+	switch {
+	case len(found) == 0:
+		fmt.Fprintln(human, "No earlier conversations")
+	case dryRun:
+		fmt.Fprintf(human, "%s to read (crew changelog backfill %s)\n", count, ref)
+	default:
+		fmt.Fprintf(human, "%s: crew's server reads them while it runs, one after the other (crew changelog ls %s)\n", count, ref)
+	}
+}
+
 // noChangelogCode is what _record exits with when the workstream is gone:
 // the server drops what it held instead of trying again.
 const noChangelogCode = 3
@@ -590,6 +700,23 @@ func cmdChangelogWrite(args []string) {
 	err := workspace.UpdateChangelog(changelogRef(args[0]), func(f *changelog.File, items map[int]changelog.Item) error {
 		_, err := f.ApplyWriteUp(n, w, items)
 		return err
+	})
+	if err != nil {
+		hiddenFail(err)
+	}
+	printJSON(map[string]bool{"ok": true})
+}
+
+func cmdChangelogImport(args []string) {
+	if len(args) != 1 {
+		taskFail(errors.New("crew changelog _import <ref>"))
+	}
+	var in changelog.Imported
+	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
+		taskFail(fmt.Errorf("what a conversation came to is JSON on stdin: %w", err))
+	}
+	err := workspace.UpdateChangelog(changelogRef(args[0]), func(f *changelog.File, _ map[int]changelog.Item) error {
+		return f.Import(in)
 	})
 	if err != nil {
 		hiddenFail(err)

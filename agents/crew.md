@@ -50,7 +50,8 @@ The `crew` skill's rules hold here, "Never" included. On top of them:
 - Keys go in on stdin, by the user: `pbpaste | crew server keys set soniox`. Never in a
   command line, a file or your reply.
 - When the user means work from before ("what did we do about X"), `crew changelog search <words> --in=<ref>`,
-  then `--project`, then `--all`. Correct or delete an entry only when they ask.
+  then `--project`, then `--all`. Correct or delete an entry only when they ask, and
+  add earlier conversations (`crew changelog backfill`) only then: it uses their Claude plan.
 - A change refused with "crew 8.0 has not finished updating its records" means a running 7.x
   server holds them: hand the user `crew server restart`.
 - If a command fails, show the error and the fix it suggests.

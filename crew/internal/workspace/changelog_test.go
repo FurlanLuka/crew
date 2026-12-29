@@ -132,25 +132,25 @@ func TestChangelog_OfARemovedWorkstreamIsKept(t *testing.T) {
 
 // A project file crew could not read is removed without its workstreams being
 // known: their changelogs are still nobody else's.
-func TestChangelogJobs_ArchiveWhatNoWorkstreamHas(t *testing.T) {
+func TestChangelogDue_ArchiveWhatNoWorkstreamHas(t *testing.T) {
 	main, other := taskStream(t)
 	recordIn(t, TaskRef{Ref: main}, "1", "Alerts")
 	recordIn(t, TaskRef{Ref: other}, "2", "Elsewhere")
 	if err := os.WriteFile(config.WorkspaceFile(main.Workspace), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ChangelogJobs(time.Now())
+	ChangelogDue(time.Now())
 	if !changelog.Exists(string(main.Slug())) {
 		t.Fatal("archived though the record could not be read")
 	}
 	if err := os.Remove(config.WorkspaceFile(main.Workspace)); err != nil {
 		t.Fatal(err)
 	}
-	ChangelogJobs(time.Now())
+	ChangelogDue(time.Now())
 	if keys := changelog.Keys(); len(keys) != 2 || !changelog.IsArchived(keys[0]) || !changelog.IsArchived(keys[1]) {
 		t.Fatalf("%v", keys)
 	}
-	if len(ChangelogJobs(time.Now())) != 0 || len(changelog.Keys()) != 2 {
+	if len(ChangelogDue(time.Now()).WriteUps) != 0 || len(changelog.Keys()) != 2 {
 		t.Fatal("archived twice")
 	}
 }
@@ -200,18 +200,18 @@ func TestRename_NeverTakesAnotherChangelog(t *testing.T) {
 	}
 }
 
-func TestChangelogJobs_AClosedTaskEndsItsWork(t *testing.T) {
+func TestChangelogDue_AClosedTaskEndsItsWork(t *testing.T) {
 	main, _ := taskStream(t)
 	tr := addTask(t, main, "Retry")
 	recordIn(t, tr, "1", "Retries")
 	at := time.Date(2026, 3, 2, 9, 1, 0, 0, time.UTC)
-	if jobs := ChangelogJobs(at); len(jobs) != 0 {
+	if jobs := ChangelogDue(at).WriteUps; len(jobs) != 0 {
 		t.Fatalf("%+v", jobs)
 	}
 	if _, err := CloseTask(tr); err != nil {
 		t.Fatal(err)
 	}
-	jobs := ChangelogJobs(at)
+	jobs := ChangelogDue(at).WriteUps
 	if len(jobs) != 1 || !jobs[0].Closing || jobs[0].Ref != main.String() || len(jobs[0].Items) != 1 {
 		t.Fatalf("%+v", jobs)
 	}

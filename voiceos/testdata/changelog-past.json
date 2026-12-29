@@ -1,0 +1,12 @@
+[
+  {
+    "ref": "store-front/main",
+    "conversation": "c0de-1",
+    "session": "main",
+    "path": "/home/dev/.claude/projects/-shop/c0de-1.jsonl",
+    "from": "2026-11-30T08:00:00Z",
+    "to": "2026-12-01T09:42:00Z",
+    "bytes": 2048,
+    "until": "2026-12-01T09:30:00Z"
+  }
+]

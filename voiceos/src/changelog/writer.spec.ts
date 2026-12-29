@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'bun:test';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CrewRunner } from '../crew/adapter.js';
-import { WRITE_UP_PROMPT, buildWriteUpRequest, parseJobs, readWriteUp } from './write-up.js';
+import { WRITE_UP_PROMPT, buildWriteUpRequest, parseDue, readWriteUp } from './write-up.js';
 import { ChangelogWriter } from './writer.js';
 
 const DUE = readFileSync(new URL('../../testdata/changelog-due.json', import.meta.url), 'utf8');
-const [closing, open] = parseJobs(DUE);
+const PAST = JSON.parse(
+	readFileSync(new URL('../../testdata/changelog-past.json', import.meta.url), 'utf8'),
+) as Record<string, unknown>[];
+const [closing, open] = parseDue(DUE).writeUps;
 
 if (!closing || !open) {
 	throw new Error('the golden holds a closing entry and an open one');
@@ -117,17 +120,44 @@ interface HarnessParams {
 	answers?: unknown[][];
 	writeCode?: number;
 	claude?: string | null;
+	// Conversations to read, each handed out until it is imported
+	past?: Record<string, unknown>[];
+	importCode?: number;
+	hasWriteUps?: boolean;
 }
 
-const createWriter = ({ answers = [], writeCode = 0, claude = '/c' }: HarnessParams = {}) => {
+const createWriter = ({
+	answers = [],
+	writeCode = 0,
+	claude = '/c',
+	past = [],
+	importCode = 0,
+	hasWriteUps = true,
+}: HarnessParams = {}) => {
 	const calls: string[] = [];
+	const imported: Record<string, unknown>[] = [];
 	const asked: Record<string, unknown>[] = [];
 	const clock = { now: 1_000 };
-	const run: CrewRunner = async (args) => {
+
+	const run: CrewRunner = async (args, options) => {
 		calls.push(args.slice(1).join(' '));
 
-		return { code: args[1] === '_write' ? writeCode : 0, stdout: DUE, stderr: '' };
+		if (args[1] === '_import') {
+			imported.push(JSON.parse(options?.stdin ?? '') as Record<string, unknown>);
+			past.shift();
+
+			return { code: importCode, stdout: '', stderr: '' };
+		}
+
+		const writeUps = hasWriteUps ? (JSON.parse(DUE) as { write_ups: unknown[] }).write_ups : [];
+
+		return {
+			code: args[1] === '_write' ? writeCode : 0,
+			stdout: JSON.stringify({ write_ups: writeUps, past: past.slice(0, 1) }),
+			stderr: '',
+		};
 	};
+
 	const runQuery = (({ options }: { options: Record<string, unknown> }) => {
 		asked.push(options);
 
@@ -148,7 +178,7 @@ const createWriter = ({ answers = [], writeCode = 0, claude = '/c' }: HarnessPar
 		now: () => clock.now,
 	});
 
-	return { writer, calls, asked, clock };
+	return { writer, calls, asked, clock, imported };
 };
 
 const REFUSED = [
@@ -271,5 +301,121 @@ describe('ChangelogWriter', () => {
 
 		await writer.look();
 		expect(calls).toEqual([]);
+	});
+});
+
+const SORTED = [
+	{
+		type: 'result',
+		subtype: 'success',
+		is_error: false,
+		result: '{"pieces":[{"piece":0,"title":"Phone alerts","messages":[1]}]}',
+	},
+];
+const NO_ANSWER = [{ type: 'result', subtype: 'success', is_error: false, result: 'No.' }];
+
+const conversation = (id: string): Record<string, unknown> => {
+	const path = join(mkdtempSync(join(tmpdir(), 'crew-past-')), `${id}.jsonl`);
+	const line = {
+		type: 'user',
+		uuid: 'm1',
+		timestamp: '2026-11-30T08:00:00Z',
+		message: { role: 'user', content: 'Send me an alert' },
+	};
+
+	writeFileSync(path, `${JSON.stringify(line)}\n`);
+
+	return { ...PAST[0], conversation: id, path };
+};
+
+describe('conversations held before the changelog', () => {
+	it('each one read and handed to crew, in one look, what is due looked at between them', async () => {
+		const { writer, calls, imported } = createWriter({
+			answers: [SORTED, SORTED],
+			past: [conversation('c1'), conversation('c2')],
+			hasWriteUps: false,
+		});
+
+		await writer.look();
+
+		expect(calls.filter((call) => !call.startsWith('_paused'))).toEqual([
+			'_due',
+			'_import store-front/main',
+			'_due',
+			'_import store-front/main',
+			'_due',
+		]);
+		expect(imported[0]).toEqual({
+			conversation: 'c1',
+			failed: false,
+			pieces: [
+				{
+					title: 'Phone alerts',
+					items: [
+						{
+							type: 'you',
+							at: '2026-11-30T08:00:00Z',
+							kind: 'you',
+							text: 'Send me an alert',
+							message: 'm1',
+						},
+					],
+				},
+			],
+		});
+	});
+
+	it("today's work goes first", async () => {
+		const { writer, calls } = createWriter({ past: [conversation('c1')], answers: [] });
+
+		await writer.look();
+
+		const first = calls.findIndex((call) => call.startsWith('_import'));
+
+		expect(calls.slice(0, first === -1 ? undefined : first)).toContain('_write store-front/main 1');
+	});
+
+	it('Claude refuses → it waits, and is not given up on however often', async () => {
+		const { writer, clock, imported } = createWriter({
+			answers: [REFUSED, REFUSED, REFUSED, SORTED],
+			past: [conversation('c1')],
+			hasWriteUps: false,
+		});
+
+		for (let look = 0; look < 4; look++) {
+			await writer.look();
+			clock.now += 60 * 60_000;
+		}
+
+		expect(imported).toMatchObject([{ conversation: 'c1', failed: false }]);
+	});
+
+	it.each([
+		['no answer that can be read', () => conversation('c1')],
+		['its file gone', () => ({ ...PAST[0], conversation: 'c1', path: '/nowhere/c1.jsonl' })],
+	])('%s, twice → left out, and the next one read', async (_, first) => {
+		const { writer, imported } = createWriter({
+			answers: [NO_ANSWER, NO_ANSWER].slice(0, first().path === '/nowhere/c1.jsonl' ? 0 : 2),
+			past: [first()],
+			hasWriteUps: false,
+		});
+
+		await writer.look();
+		expect(imported).toEqual([]);
+
+		await writer.look();
+		expect(imported).toEqual([{ conversation: 'c1', failed: true, pieces: [] }]);
+	});
+
+	it('stopped while it was read → what was found is dropped, and it goes on', async () => {
+		const { writer, calls } = createWriter({
+			answers: [SORTED],
+			past: [conversation('c1')],
+			importCode: FIXTURE.exit_codes.stale,
+			hasWriteUps: false,
+		});
+
+		await writer.look();
+		expect(calls.filter((call) => call === '_due')).toHaveLength(2);
 	});
 });

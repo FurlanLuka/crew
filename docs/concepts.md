@@ -66,9 +66,13 @@ over goes on in the main session's hands as the same entry. Finished work picked
 continues. `crew changelog search` finds old ones, in the workstream, its project or everything on the
 machine, and sessions use it when you mean something from before.
 
+What was done before the changelog began can be added: `crew changelog backfill` has Claude Sonnet read the
+conversations Claude Code still has of the workstream and make entries of them.
+
 Your corrections win over what Claude writes. The files are in `~/.crew/changelog/`, readable by
-you only, one folder per workstream. Nothing deletes them but `crew changelog rm`: a renamed workstream
-takes its changelog along, and a removed one leaves it behind, read-only and still searchable.
+you only, one folder per workstream. They stay until you delete them (`crew changelog rm`, **Delete** on
+the page, or `crew uninstall --purge`): a renamed workstream takes its changelog along, and a removed one
+leaves it behind, read-only and still searchable.
 
 ## What a repo needs
 

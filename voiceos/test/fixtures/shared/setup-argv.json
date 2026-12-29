@@ -335,6 +335,14 @@
 		"argv": ["changelog", "rm", "store-front/main", "4", "--yes"]
 	},
 	{
+		"type": "changelog_backfill",
+		"argv": ["changelog", "backfill", "store-front/main", "--since=30d", "--json"]
+	},
+	{
+		"type": "changelog_backfill_stop",
+		"argv": ["changelog", "backfill", "store-front/main", "--stop"]
+	},
+	{
 		"type": "chat_add",
 		"argv": ["chat", "add", "--json"]
 	},

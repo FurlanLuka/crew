@@ -1,65 +1,43 @@
 import { mkdirSync } from 'node:fs';
-import { query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
 import type { CrewRunner } from '../crew/adapter.js';
 import { createLogger } from '../log.js';
 import {
+	PIECES_PROMPT,
+	type PastJob,
+	type Piece,
+	buildPiecesRequest,
+	partExchanges,
+	readConversation,
+	sortPart,
+} from './past.js';
+import { type PauseReason, type SonnetOptions, askSonnet } from './sonnet.js';
+import {
 	WRITE_UP_PROMPT,
 	buildWriteUpRequest,
-	parseJobs,
+	parseDue,
 	readWriteUp,
 	type WriteUpJob,
 } from './write-up.js';
 
 const log = createLogger('changelog');
 
-const MODEL = 'claude-sonnet-5-6';
 const LOOK_EVERY_MS = 30_000;
 const CREW_TIMEOUT_MS = 30_000;
-const WRITE_UP_TIMEOUT_MS = 3 * 60_000;
 const AT_ONCE = 2;
 // Claude refused altogether: all writing waits, longer each time
 const PAUSE_MS = [5 * 60_000, 15 * 60_000, 30 * 60_000, 60 * 60_000];
 // One entry's write-up did not come out: that entry waits, longer each time, and the others go on
 const ENTRY_WAIT_MS = [10 * 60_000, 30 * 60_000, 2 * 60 * 60_000, 6 * 60 * 60_000];
+// An earlier conversation that does not come out twice is left out
+const PAST_TRIES = 2;
 // crew's exit codes (cmd_changelog.go): the workstream is gone, or the entry changed meanwhile
 const GONE_CODE = 3;
 const STALE_CODE = 4;
 
-type PauseReason = 'limit' | 'login' | 'error';
-
-type Asked = { kind: 'answered'; text: string } | { kind: 'refused'; reason: PauseReason };
-
-const LOGIN_ERRORS = new Set([
-	'authentication_failed',
-	'oauth_org_not_allowed',
-	'account_on_hold',
-	'verification_required',
-]);
-const LIMIT_ERRORS = new Set(['rate_limit', 'billing_error']);
-
-const reasonOf = (error: unknown): PauseReason => {
-	if (typeof error !== 'string') {
-		return 'error';
-	}
-
-	if (LOGIN_ERRORS.has(error)) {
-		return 'login';
-	}
-
-	return LIMIT_ERRORS.has(error) ? 'limit' : 'error';
-};
-
-export interface ChangelogWriterOptions {
+export interface ChangelogWriterOptions extends SonnetOptions {
 	run: CrewRunner;
-	// A session's own environment: the developer's Claude login, never an API key
-	env: Record<string, string | undefined>;
-	// null: no Claude Code on this machine
-	findClaude: () => string | null | undefined;
-	// An empty folder to run in: no project's instructions reach the model
-	dir: string;
 	// An entry of this workstream reads differently now
 	onWritten?: (ref: string) => void;
-	runQuery?: typeof sdkQuery;
 	now?: () => number;
 }
 
@@ -79,6 +57,7 @@ export class ChangelogWriter {
 	private pausedFor: PauseReason | 'unknown' | null = 'unknown';
 	private entryWaits = new Map<string, { until: number; failures: number }>();
 	private isDueRefused = false;
+	private pastFailures = new Map<string, number>();
 
 	constructor(private readonly options: ChangelogWriterOptions) {
 		this.now = options.now ?? Date.now;
@@ -110,8 +89,20 @@ export class ChangelogWriter {
 	}
 
 	private async writeDue(): Promise<void> {
-		if (this.now() < this.pausedUntil || this.options.findClaude() === null) {
-			return;
+		// One earlier conversation, then what is due again: what it came to, and today's work, go first
+		while (await this.writeOnce()) {
+			// Nothing between them
+		}
+	}
+
+	/** Whether an earlier conversation was read, so that there is more to do at once. */
+	private async writeOnce(): Promise<boolean> {
+		if (
+			this.abort.signal.aborted ||
+			this.now() < this.pausedUntil ||
+			this.options.findClaude() === null
+		) {
+			return false;
 		}
 
 		const { code, stdout, stderr } = await this.options.run(['changelog', '_due'], {
@@ -126,16 +117,26 @@ export class ChangelogWriter {
 
 			this.isDueRefused = true;
 
-			return;
+			return false;
 		}
 
 		this.isDueRefused = false;
 
-		const jobs = parseJobs(stdout).filter(
+		const { writeUps, past } = parseDue(stdout);
+		const jobs = writeUps.filter(
 			(job) => (this.entryWaits.get(keyOf(job))?.until ?? 0) <= this.now(),
 		);
 
 		await Promise.all(Array.from({ length: AT_ONCE }, () => this.work(jobs)));
+
+		const [next] = past;
+
+		return (
+			next !== undefined &&
+			!this.abort.signal.aborted &&
+			this.now() >= this.pausedUntil &&
+			(await this.readPast(next))
+		);
 	}
 
 	private async work(jobs: WriteUpJob[]): Promise<void> {
@@ -151,7 +152,12 @@ export class ChangelogWriter {
 	private async write(job: WriteUpJob): Promise<void> {
 		const { ref, n } = job;
 		const startedAt = this.now();
-		const asked = await this.ask(job);
+		const asked = await askSonnet(this.options, {
+			systemPrompt: WRITE_UP_PROMPT,
+			prompt: buildWriteUpRequest(job),
+			about: { ref, n },
+			signal: this.abort.signal,
+		});
 
 		if (this.abort.signal.aborted) {
 			return;
@@ -204,53 +210,97 @@ export class ChangelogWriter {
 		this.options.onWritten?.(ref);
 	}
 
-	private async ask(job: WriteUpJob): Promise<Asked> {
-		const abort = new AbortController();
-		const stop = () => abort.abort();
-		const timer = setTimeout(stop, WRITE_UP_TIMEOUT_MS);
-		const claudeBin = this.options.findClaude();
-		let error: unknown;
+	private async readPast(job: PastJob): Promise<boolean> {
+		const { ref, conversation } = job;
+		const startedAt = this.now();
+		const pieces = await this.sortPast(job);
 
-		this.abort.signal.addEventListener('abort', stop, { once: true });
-
-		try {
-			const answers = (this.options.runQuery ?? sdkQuery)({
-				prompt: buildWriteUpRequest(job),
-				options: {
-					abortController: abort,
-					model: MODEL,
-					effort: 'medium',
-					systemPrompt: WRITE_UP_PROMPT,
-					// It only reads what it is given: no tools, no settings, no servers, nothing kept
-					tools: [],
-					settingSources: [],
-					strictMcpConfig: true,
-					persistSession: false,
-					maxTurns: 1,
-					cwd: this.options.dir,
-					env: this.options.env,
-					...(claudeBin ? { pathToClaudeCodeExecutable: claudeBin } : {}),
-				},
-			});
-
-			for await (const message of answers) {
-				if (message.type === 'assistant' && message.error) {
-					error = message.error;
-				}
-
-				if (message.type === 'result' && message.subtype === 'success' && !message.is_error) {
-					return { kind: 'answered', text: message.result };
-				}
-			}
-		} catch (thrown) {
-			// The SDK ends a refused run by throwing; what Claude Code said before it is the reason
-			log.warn('write-up failed', { ref: job.ref, n: job.n, error: String(thrown).slice(0, 200) });
-		} finally {
-			clearTimeout(timer);
-			this.abort.signal.removeEventListener('abort', stop);
+		// Claude refused, which says nothing of this conversation
+		if (this.abort.signal.aborted || this.now() < this.pausedUntil) {
+			return false;
 		}
 
-		return { kind: 'refused', reason: reasonOf(error) };
+		if (!pieces) {
+			const failures = (this.pastFailures.get(conversation) ?? 0) + 1;
+
+			this.pastFailures.set(conversation, failures);
+
+			// Tried again at the next look; then left out, so that the others get their turn
+			if (failures < PAST_TRIES) {
+				return false;
+			}
+		}
+
+		const { code, stderr } = await this.options.run(['changelog', '_import', ref], {
+			stdin: JSON.stringify({ conversation, failed: pieces === null, pieces: pieces ?? [] }),
+			timeoutMs: CREW_TIMEOUT_MS,
+		});
+
+		if (code !== 0) {
+			// Stopped meanwhile: there may be another one to read. Any other refusal waits for the next look
+			log.info('earlier conversation not taken', { ref, code, reason: stderr.split('\n')[0] });
+
+			return code === STALE_CODE;
+		}
+
+		this.pastFailures.delete(conversation);
+		log.info('earlier conversation read', {
+			ref,
+			isRead: pieces !== null,
+			pieces: pieces?.length ?? 0,
+			ms: this.now() - startedAt,
+		});
+
+		return true;
+	}
+
+	/** The pieces of work in an earlier conversation; null: not now, or it cannot be read. */
+	private async sortPast(job: PastJob): Promise<Piece[] | null> {
+		const { ref } = job;
+		const exchanges = await readConversation(job).catch((error: unknown) => {
+			log.warn('earlier conversation cannot be read', { ref, error: String(error) });
+
+			return null;
+		});
+
+		if (!exchanges) {
+			return null;
+		}
+
+		let pieces: Piece[] = [];
+
+		for (const part of partExchanges(exchanges)) {
+			const asked = await askSonnet(this.options, {
+				systemPrompt: PIECES_PROMPT,
+				prompt: buildPiecesRequest(part, pieces),
+				about: { ref, messages: part.length },
+				signal: this.abort.signal,
+			});
+
+			if (this.abort.signal.aborted) {
+				return null;
+			}
+
+			if (asked.kind === 'refused') {
+				await this.pause(asked.reason);
+
+				return null;
+			}
+
+			await this.resume();
+
+			const sorted = sortPart(part, pieces, asked.text);
+
+			if (!sorted) {
+				log.warn('pieces unreadable', { ref, chars: asked.text.length });
+
+				return null;
+			}
+
+			pieces = sorted;
+		}
+
+		return pieces;
 	}
 
 	// A limit or a login stops every write-up. Anything else may be this one entry's: it waits alone,

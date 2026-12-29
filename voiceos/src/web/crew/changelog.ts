@@ -1,7 +1,7 @@
 // A workstream's changelog as the page reads it, pure: crew's --json shapes (pinned by the goldens in
 // voiceos/testdata/), how its entries are grouped and said, and where a search looks next.
 import { LOCAL_MACHINE, readMachine, refOn, toLocalRef } from '../../shared/machine-ref.js';
-import { joinNames } from '../count.js';
+import { countOf, joinNames } from '../count.js';
 import { describeRefusal, isOk } from './api.js';
 import type { CrewMachine } from './everywhere.js';
 import type { MachineRead } from './use-crew-everywhere.js';
@@ -73,7 +73,30 @@ export interface ChangelogList {
 	removed: boolean;
 	// Why no summary is being written: limit, login or error; empty while they are.
 	paused: string;
+	// How far reading earlier conversations is; null: never asked for.
+	backfill: Backfill | null;
 	entries: ChangelogEntry[];
+}
+
+export interface Backfill {
+	at: string;
+	total: number;
+	read: number;
+	failed: number;
+	left: number;
+}
+
+export interface EarlierConversations {
+	ref: string;
+	started: boolean;
+	// Those the changelog does not have, the oldest first.
+	conversations: {
+		conversation: string;
+		session: string;
+		from: string;
+		to: string;
+		bytes: number;
+	}[];
 }
 
 export interface ChangelogShown {
@@ -185,6 +208,60 @@ const PAUSED: Record<string, string> = {
 
 export const describePaused = (paused: string): string | null =>
 	paused ? (PAUSED[paused] ?? PAUSED.error ?? null) : null;
+
+// --- Conversations held before the changelog ---
+
+export const isReadingEarlier = (list: ChangelogList | null): boolean =>
+	(list?.backfill?.left ?? 0) > 0;
+
+export const describeBackfill = ({ total, read, failed }: Backfill): string =>
+	`Reading earlier conversations: ${read + failed} of ${total} done`;
+
+export type EarlierSpan = 'recent' | 'all';
+
+export interface EarlierOption {
+	id: EarlierSpan;
+	label: string;
+	detail: string;
+	count: number;
+}
+
+export const RECENT_DAYS = 30;
+
+const DAY_MS = 24 * 60 * 60_000;
+
+// How far back there is to choose from; one option when the last days hold all or none of them.
+export const listEarlierSpans = (
+	conversations: EarlierConversations['conversations'],
+	now: number,
+): EarlierOption[] => {
+	const [first] = conversations;
+
+	if (!first) {
+		return [];
+	}
+
+	const since = now - RECENT_DAYS * DAY_MS;
+	const recent = conversations.filter(({ to }) => Date.parse(to) >= since).length;
+	const all: EarlierOption = {
+		id: 'all',
+		label: 'All of them',
+		detail: `${countOf(conversations.length, 'conversation')}, from ${formatLocalDay(first.from, now)}`,
+		count: conversations.length,
+	};
+
+	return recent === 0 || recent === conversations.length
+		? [all]
+		: [
+				{
+					id: 'recent',
+					label: `The last ${RECENT_DAYS} days`,
+					detail: countOf(recent, 'conversation'),
+					count: recent,
+				},
+				all,
+			];
+};
 
 // --- One entry ---
 

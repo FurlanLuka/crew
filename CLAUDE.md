@@ -312,7 +312,10 @@ error for them.
   developer's Claude login (no tools, no settings, an empty folder), and `_write` applies one only at the
   revision it read. The developer's title, state and links win over it, and Merged/Released stand only when
   recorded. Every correction stores its inverse (`undo`, one level). Finished work continued is a new entry with
-  `continues`, unfinished the same one. A rename moves the folder, a removal archives it as `<slug>~<time>` (read-only, still
+  `continues`, unfinished the same one. **Backfill** (`crew changelog backfill`, the page's “Add earlier conversations”): `internal/transcript` finds the conversations Claude Code still has of the
+  workstream's folders (old names and task copies too), `File.Backfill` holds those asked for, `_due` hands out one at a time as `past`
+  after what is due, `past.ts` reads its file up to where recording began and has Sonnet sort the developer's messages into pieces, and `_import`
+  files each as a closing entry, so the ordinary write-up words and links it. A conversation is read once (`PastRead`). A rename moves the folder, a removal archives it as `<slug>~<time>` (read-only, still
   searched). No backup holds it, so a restore never rolls it back; housekeeping never touches it. Item text
   is the developer's words: never logged, and voice gets titles and states only. The card is
   `web/os/changelog/` (`tools/changelog-tools.tsx`), on main sessions alone; Setup and plain sessions have none.
@@ -728,7 +731,7 @@ crew/
   main.go              dispatch, mustResolve, the add|rm|ls noun trio (old words as aliases)
   cmd_workstream.go    add|rm|ls workstream(s), add|rm repo, oldWordNote
   cmd_worktree.go      the worktree aliases, binding/override/setup/verify/fix cmds, landOn
-  cmd_changelog.go     crew changelog … (+ hidden _record, _brief, _due, _write, _writer for the server)
+  cmd_changelog.go     crew changelog … (+ hidden _record, _brief, _due, _write, _import, _paused for the server)
   cmd_task*.go         crew task … (+ _flags, _hook)          cmd_tool.go  crew tool …
   cmd_upgrade.go       the 8.0 migration trigger, crew backup, ls backups
   cmd_restore.go       crew restore, crew _restore          cmd_chat.go   crew chat (folder workstreams)
@@ -758,6 +761,7 @@ crew/
     project/    pool CRUD, bindings, setup, NameFromURL, checkouts.go (the --scan walk) — data only
     transfer/   export/import bundle: Collect, Uncovered, Inspect, Clone, Import*, Encode/Decode;
                 cli.go (PlanRows, ApplyProject, RenameWarning, CountPhrase)
+    transcript/ finds Claude Code's conversations of a folder: their ids, files and times
     trash/      removed checkouts: rename into ~/.crew/trash, detached rm, sweep on start
     uninstall/  crew uninstall
     release/    crew's GitHub release assets: AssetURL, InstallBinary, InstallFile, StashPrevious

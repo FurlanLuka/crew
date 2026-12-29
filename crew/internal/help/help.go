@@ -821,7 +821,7 @@ var Root = CommandInfo{
 					Description:  "A workstream's entries: in progress first, then left unfinished, then done, the latest first in each. Inside a session of crew's the workstream can be left out.",
 					Usage:        "crew changelog ls [<ref>]",
 					OutputFormat: "<n>\\t<in progress|left unfinished|outcome>\\t<date>\\t<title>",
-					Notes:        []string{"--json: {ref, removed, paused, entries: [{n, title, summary, state, outcome, started, updated, done, continues, continued_by, places, unread, closing, active, latest}]}; paused is why no summaries are written just now (limit, login, error), \"\" when they are"},
+					Notes:        []string{"--json: {ref, removed, paused, backfill, entries: [{n, title, summary, state, outcome, started, updated, done, continues, continued_by, places, unread, closing, active, latest}]}; paused is why no summaries are written just now (limit, login, error), \"\" when they are; backfill is how far reading earlier conversations is ({at, total, read, failed, left}), null when never asked for"},
 					Examples:     []string{"crew changelog ls store-front/main", "crew changelog ls --json"},
 				},
 				{
@@ -908,6 +908,19 @@ var Root = CommandInfo{
 					Usage:        "crew changelog rm <ref> [<n>] [--yes]",
 					OutputFormat: "Deleted <what>",
 					Examples:     []string{"crew changelog rm store-front/main 4 --yes"},
+				},
+				{
+					Name:         "backfill",
+					Description:  "Add the conversations held before the changelog began: those Claude Code still has of the workstream's main session and its tasks. crew's server has Claude Sonnet read each one, the oldest first, find the pieces of work in it and write them up as entries, on the developer's Claude login; many conversations take a while and use up some of its limit. A conversation is read once: what is in the changelog already is not added again, and one that could not be read is tried again when asked again.",
+					Usage:        "crew changelog backfill <ref> [--since=<date|30d>] [--dry-run|--stop]",
+					OutputFormat: "<main session|task n>\\t<from>\\t<to>\\t<conversation>",
+					Notes:        []string{"--json: {ref, started, conversations: [{conversation, session, from, to, bytes}]}; with --stop {left}"},
+					Flags: []FlagInfo{
+						{Name: "--since=<date|30d>", Description: "Only conversations that went on after that day, or in the last so many days"},
+						{Name: "--dry-run", Description: "List the conversations it would read, and read none"},
+						{Name: "--stop", Description: "Read no more of them; what was added stays"},
+					},
+					Examples: []string{"crew changelog backfill store-front/main --dry-run", "crew changelog backfill store-front/main --since=30d", "crew changelog backfill store-front/main --stop"},
 				},
 			},
 		},

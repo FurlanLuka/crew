@@ -67,6 +67,7 @@ was picked and how sure it was (a message, said or dictated, only by its length)
 | "search the changelog for retries" | With the changelog open: searches this workstream. Widening it to the project or to everything is a click. |
 | "add an entry called billing page" | With the changelog open: adds it, and your next message in the main session goes to it. |
 | "mark it as done", "continue this", "rename it to billing page" | With an entry open: does it, with Undo. "delete this entry" asks first. Splitting and picking the entry to join are clicks. |
+| "add the earlier conversations" | With the changelog open: asks how far back to go, then reads what you did here before the changelog began. "the last 30 days" or "all of them" starts it, "stop reading them" ends it. |
 | "open tools", "show the tools" | The saved tools open beside it. |
 | "run the review tool" | With the tools open, asks, then runs it as a new task; "run the review tool in the main session" sends it to that session instead. |
 | "delete the review tool" | Asks first, then deletes it. Adding and editing one is typed. |

@@ -9,11 +9,11 @@ them, commits, pull requests, merges and releases — and has Claude write each 
 and steps when the work changes or pauses. Tasks have no changelog of their own: their work is in
 their workstream's. An entry is `in progress`, `left unfinished`, or done, shown by how it ended
 (`merged`, `released`, `decided`, …). Finished work picked up again later is a new entry that names
-the one it continues. The words stay on this machine, in `~/.crew/changelog`; no backup copies them,
-and a removed workstream's changelog is kept and still found (`<key>` below names it).
+the one it continues. The words are kept on this machine, in `~/.crew/changelog`, and sent to
+Claude for the summaries, on the developer's login; no backup copies them, and a removed workstream's changelog is kept and still found (`<key>` below names it).
 
 ```
-crew changelog ls [<ref>]                       <n>\t<in progress|left unfinished|outcome>\t<date>\t<title>   --json: {ref, removed, paused, entries}
+crew changelog ls [<ref>]                       <n>\t<in progress|left unfinished|outcome>\t<date>\t<title>   --json: {ref, removed, paused, backfill, entries}
 crew changelog show <ref> <n>                   the summary, what changed, then <item>\t<date time>\t<main session|task n>\t<kind>\t<text>   --json: {ref, removed, entry}
 crew changelog search <words>… [--in=<ref>] [--project|--all]
                                                 <ref|key>\t<n>\t<in progress|left unfinished|outcome>\t<title>\t<where it was found>   --json: {scope, results, more, unreadable}
@@ -26,6 +26,8 @@ crew changelog done <ref> <n>                   Marked as done: <n> <title> (cre
 crew changelog continue <ref> <n>               Continued: <n> <title> (crew changelog undo <ref>)
 crew changelog undo <ref> [--change=<id>]       Undone: <what>
 crew changelog rm <ref> [<n>] [--yes]           Deleted <what>
+crew changelog backfill <ref> [--since=<date|30d>] [--dry-run|--stop]
+                                                <main session|task n>\t<from>\t<to>\t<conversation>   --json: {ref, started, conversations}
 ```
 
 Every word of a search has to be there, in any case. It covers the session's own workstream (or
@@ -36,3 +38,22 @@ The entries are the developer's record: correct one only when they ask. Each cor
 taken back once (`undo`; `--change=<id>` from its `--json` refuses when something else was corrected
 since). `rm` cannot, deletes the recorded words too, and without `--yes` only says what would go.
 `add` and `continue` take effect in the main session with the developer's next message.
+
+## Conversations from before the changelog
+
+`backfill` adds what was done before the changelog began ("add my old sessions", "why is the
+changelog empty?"): the conversations Claude Code still has of the main session and its tasks. It is
+**Add earlier conversations** on the page.
+
+1. `crew changelog backfill <ref> --dry-run` lists the ones it would read, oldest first. Tell the
+   developer how many there are and how far back they go.
+2. Reading them uses the developer's Claude plan, so start it only when they asked for it. With many,
+   offer `--since=30d` (or a day, `--since=2026-03-02`) first.
+3. Without `--dry-run` it returns at once. crew's server, which has to be running (`crew server
+   status`), reads them one after the other and writes the entries up.
+4. `crew changelog ls <ref> --json` says how far it is: `backfill: {at, total, read, failed, left}`,
+   over when `left` is 0. `paused` says why nothing moves (`limit`, `login`, `error`); it goes on by
+   itself.
+
+`--stop` reads no more of them and keeps what was added. A conversation is read once, so running it
+again adds nothing twice, not even entries that were deleted; ones that failed are tried again.

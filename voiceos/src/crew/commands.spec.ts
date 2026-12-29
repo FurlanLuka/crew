@@ -135,6 +135,8 @@ const SAMPLES: { [T in SetupCommandType]: Extract<SetupCommand, { type: T }> } =
 	changelog_continue: { type: 'changelog_continue', ref: 'store-front/main', n: 3 },
 	changelog_undo: { type: 'changelog_undo', ref: 'store-front/main', change: 12 },
 	changelog_rm: { type: 'changelog_rm', ref: 'store-front/main', n: 4, confirm: true },
+	changelog_backfill: { type: 'changelog_backfill', ref: 'store-front/main', since: '30d' },
+	changelog_backfill_stop: { type: 'changelog_backfill_stop', ref: 'store-front/main' },
 };
 
 // The other shape of a variant whose flags are optional: crew's help tree must know it too.

@@ -190,26 +190,36 @@ func RemoveChangelog(ref Ref) error {
 	return changelog.RemoveAll(key)
 }
 
-// ChangelogJobs is every write-up due now across this machine's
-// workstreams. A changelog that cannot be read is left out, and logged.
-func ChangelogJobs(now time.Time) []changelog.Job {
-	jobs := []changelog.Job{}
-	archiveGoneChangelogs()
-	for _, ref := range workstreamRefs() {
-		found, err := changelogJobs(ref, now)
-		if err != nil {
-			debug.Log("changelog", "%s: write-ups not listed: %v", ref, err)
-			continue
-		}
-		jobs = append(jobs, found...)
-	}
-	return jobs
+// ChangelogWork is what crew's server has a model do: the entries to sum up,
+// and of each workstream the next earlier conversation to read.
+type ChangelogWork struct {
+	WriteUps []changelog.Job     `json:"write_ups"`
+	Past     []changelog.PastJob `json:"past"`
 }
 
-func changelogJobs(ref Ref, now time.Time) ([]changelog.Job, error) {
+// ChangelogDue is the work due now across this machine's workstreams. A
+// changelog that cannot be read is left out, and logged.
+func ChangelogDue(now time.Time) ChangelogWork {
+	work := ChangelogWork{WriteUps: []changelog.Job{}, Past: []changelog.PastJob{}}
+	archiveGoneChangelogs()
+	for _, ref := range workstreamRefs() {
+		found, past, err := changelogDue(ref, now)
+		if err != nil {
+			debug.Log("changelog", "%s: what is due not listed: %v", ref, err)
+			continue
+		}
+		work.WriteUps = append(work.WriteUps, found...)
+		if past != nil {
+			work.Past = append(work.Past, *past)
+		}
+	}
+	return work
+}
+
+func changelogDue(ref Ref, now time.Time) ([]changelog.Job, *changelog.PastJob, error) {
 	tasks, err := task.Load(ref.Slug())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	isLive := func(n int) bool {
 		t, err := tasks.Find(n)
@@ -229,7 +239,7 @@ func changelogJobs(ref Ref, now time.Time) ([]changelog.Job, error) {
 	}
 	f, entries, err := due()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// Written only when something ended, so a quiet machine writes nothing.
 	if f.SettleGone(now, isLive) {
@@ -238,24 +248,24 @@ func changelogJobs(ref Ref, now time.Time) ([]changelog.Job, error) {
 			return nil
 		})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if _, entries, err = due(); err != nil {
-			return nil, err
+		if f, entries, err = due(); err != nil {
+			return nil, nil, err
 		}
 	}
-	jobs := []changelog.Job{}
-	if len(entries) == 0 {
-		return jobs, nil
+	if len(entries) == 0 && !f.IsReading() {
+		return nil, nil, nil
 	}
 	f, items, err := Changelog(ref)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	var jobs []changelog.Job
 	for _, e := range f.Due(now) {
 		jobs = append(jobs, f.JobFor(e, items))
 	}
-	return jobs, nil
+	return jobs, f.NextPast(items), nil
 }
 
 // workstreamRefs is every workstream on this machine.

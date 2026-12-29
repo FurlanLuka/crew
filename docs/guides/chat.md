@@ -496,14 +496,15 @@ a fix, a decision, some research. crew keeps it while you work and you write not
 workstream's changelog too, so work that starts in a task and goes on in the main session stays one entry.
 
 An entry is **In progress** while a session works on it, **Left unfinished** when it was put down, and done
-once it is finished. Only then does it have a date, and it says how it ended (Merged, Released, Decided and
-so on). When you move a session on to something else, crew closes what it was working on. A side question
-does not do that.
+once it is finished, with the day and how it ended (Merged, Released, Decided and so on). When you move a
+session on to something else, crew closes what it was working on: it says **Wrapping up** until its last summary
+is written. A side question does not close it, and is left out of the changelog.
 
 Open an entry for:
 
 - **What changed**: the steps, in order, with the commits and pull requests that came out of it.
-- **Messages**: your words and what the session told you, as they were.
+- **Everything recorded**: your words, what the session told you, commits, pull requests and sub-agents, as they
+  came. Very long ones are cut at 8,000 characters.
 - **Conversations**: each session and task it happened in. **Open in the conversation** goes to that moment. When
   the conversation no longer has it, the changelog still has the words.
 
@@ -520,10 +521,16 @@ hand stays as you set it.
 Sessions know the changelog too, so you can ask one "what did we decide about the retries?". From a
 terminal it is `crew changelog ls`, `show` and `search`.
 
+**Add earlier conversations**, at the end of the list, fills in what you did before the changelog began. It
+takes the conversations Claude Code still has of the main session and its tasks, from the last 30 days or all of
+them. Claude Sonnet reads them one after the other, the oldest first, and makes an entry of each piece of work it
+finds. Many of them take a while and count toward your plan's limit; the list shows how far it is, with **Stop**.
+Nothing is added twice, so you can ask again later. From a terminal it is `crew changelog backfill`.
+
 Titles and summaries are written by Claude Sonnet on your Claude login, when the work changes or goes quiet
-for 15 minutes. While that can't run, say at your usage limit, the card says so and crew keeps recording. It
-starts with what you do from now on: earlier conversations are not added. Plain sessions and Setup have no
-changelog. When a workstream is removed, its changelog is kept and search still finds it.
+for 15 minutes. While that can't run, say at your usage limit, the card says so and crew keeps recording. There
+is no switch to turn the changelog off. Plain sessions and Setup have none. When a workstream is removed, its
+changelog is kept and search still finds it. [Privacy and cost](#privacy-and-cost) says what is sent to Claude.
 
 ## Tools
 
@@ -982,7 +989,7 @@ the [Discord Developer Portal](https://discord.com/developers/applications).
 | `~/.crew/voiceos/active.json`, `names.json`, `modes.json`, `groups.json` | Your active sessions, session names, each session's permission mode and your groups. |
 | `~/.crew/voiceos/notes/` | Notes you took by voice in earlier releases, one Markdown file per project. crew no longer reads them; they are yours to keep or delete. |
 | `~/.crew/tasks/`, `~/.crew/tools.json` | crew's own records of the tasks and tools Chat shows (`crew task ls`, `crew tool ls`). Each task's scratch copy is under `~/.crew/tasks/scratch/`. |
-| `~/.crew/changelog/` | Each workstream's changelog, readable by you only: its entries, your messages in them and what sessions told you. Kept until you delete it (`crew changelog rm`), and left out of backups. |
+| `~/.crew/changelog/` | Each workstream's changelog, readable by you only: its entries, your messages in them, what sessions told you and noted, commits, pull requests and what sub-agents reported. Kept until you delete it (**Delete** on an entry, `crew changelog rm`, or `crew uninstall --purge`), and left out of backups. |
 | `~/.crew/voiceos/media/` | Images sessions showed, kept for 30 days. |
 | `~/.crew/voiceos/attachments/` | Files you attached, kept for 30 days. |
 | `~/.crew/voiceos/machines.json` | The other machines. |
@@ -1077,8 +1084,10 @@ five older files (`voiceos.log.1` … `.5`); `crew server logs` reads them all.
 
 **With no keys set**, nothing leaves your machine from Chat but what Claude Code itself sends: your sessions
 talk to Anthropic as they always do, on your own login. When one session asks another, the copy that
-answers is a short Claude Code run on the same login. So is each changelog write-up: it sends your messages in
-that piece of work and what the session told you about it. Notifications go out only if you turn them on (below).
+answers is a short Claude Code run on the same login. So is each changelog write-up: it sends what was
+recorded for that piece of work (your messages, what the session said and noted, commits, pull requests, sub-agents'
+reports) and the titles and summaries of entries from around the same time. Adding earlier conversations sends
+your messages in them, with the start of each answer. Notifications go out only if you turn them on (below).
 
 **With the Soniox key alone**, audio goes to Soniox while you dictate, and only then.
 
@@ -1107,7 +1116,7 @@ are left out.
 
 **What stays on your machine:** everything under `~/.crew/voiceos/` (see
 [Where state lives](#where-state-lives)). The log records what you sent and where it went, so treat
-it as private. Nothing records audio. The [changelog](#the-changelog) in `~/.crew/changelog/` stays here too. It
+it as private. Nothing records audio. The [changelog](#the-changelog) in `~/.crew/changelog/` is kept here too. It
 keeps your words for good, even after Claude Code deletes the conversation they came from.
 
 **Who can open the page:** crew's server listens on `127.0.0.1` only. Other devices reach it through
@@ -1118,7 +1127,9 @@ link that carries your token, or a phone's own link.
 
 - **Claude Code sessions** use your Claude plan like any other Claude Code session. The top bar shows your
   usage for the week and the last five hours.
-- **The changelog** uses the same plan: a short Claude Sonnet run when a piece of work changes or goes quiet.
+- **The changelog** uses the same plan: a short Claude Sonnet run when a piece of work changes or goes quiet, and
+  one or more for each earlier conversation you add. Each message you send also carries a few lines that tell the
+  session which entries are open.
 - **Dictation** is billed by Soniox by audio time, only while you dictate
   ([Soniox pricing](https://soniox.com/pricing)).
 - **Voice** bills each of your keys. Soniox bills the time voice is on, listening or speaking, so turn it off

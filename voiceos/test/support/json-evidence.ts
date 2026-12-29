@@ -86,6 +86,8 @@ export const JSON_EVIDENCE: Record<SetupCommandType, JsonEvidence> = {
 	changelog_continue: { golden: 'changelog-changed.json' },
 	changelog_undo: null,
 	changelog_rm: null,
+	changelog_backfill: { golden: 'changelog-backfill.json' },
+	changelog_backfill_stop: null,
 };
 
 export const LIVE_JSON_TYPES = (Object.keys(JSON_EVIDENCE) as SetupCommandType[]).filter(

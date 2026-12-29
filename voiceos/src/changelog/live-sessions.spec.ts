@@ -34,6 +34,7 @@ const startSession = async () => {
 			{ type: 'assistant', uuid: 'a1', message: { content: [{ type: 'text', text: REPLY }] } },
 		],
 	});
+
 	const run: CrewRunner = async (args, options) => {
 		if (args[1] === '_record') {
 			told.push(...(JSON.parse(options?.stdin ?? '{}') as { events: ChangelogEvent[] }).events);
@@ -41,6 +42,7 @@ const startSession = async () => {
 
 		return { code: 0, stdout: BRIEF, stderr: '' };
 	};
+
 	const changelog = new ChangelogRecorder({ run, itemsWaitMs: 1 });
 	const manager = new SessionManager({
 		readSession: () => ({ cwd: '/w', dirs: [], isPinned: false, status: 'idle' }),

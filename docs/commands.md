@@ -1320,7 +1320,7 @@ crew changelog ls [<ref>]
 
 Output: `<n>\t<in progress|left unfinished|outcome>\t<date>\t<title>`
 
---json: {ref, removed, paused, entries: [{n, title, summary, state, outcome, started, updated, done, continues, continued_by, places, unread, closing, active, latest}]}; paused is why no summaries are written just now (limit, login, error), "" when they are
+--json: {ref, removed, paused, backfill, entries: [{n, title, summary, state, outcome, started, updated, done, continues, continued_by, places, unread, closing, active, latest}]}; paused is why no summaries are written just now (limit, login, error), "" when they are; backfill is how far reading earlier conversations is ({at, total, read, failed, left}), null when never asked for
 
 ```bash
 crew changelog ls store-front/main
@@ -1491,6 +1491,28 @@ Output: `Deleted <what>`
 
 ```bash
 crew changelog rm store-front/main 4 --yes
+```
+
+### `crew changelog backfill`
+
+Add the conversations held before the changelog began: those Claude Code still has of the workstream's main session and its tasks. crew's server has Claude Sonnet read each one, the oldest first, find the pieces of work in it and write them up as entries, on the developer's Claude login; many conversations take a while and use up some of its limit. A conversation is read once: what is in the changelog already is not added again, and one that could not be read is tried again when asked again.
+
+```
+crew changelog backfill <ref> [--since=<date|30d>] [--dry-run|--stop]
+```
+
+Output: `<main session|task n>\t<from>\t<to>\t<conversation>`
+
+- `--since=<date|30d>` — Only conversations that went on after that day, or in the last so many days
+- `--dry-run` — List the conversations it would read, and read none
+- `--stop` — Read no more of them; what was added stays
+
+--json: {ref, started, conversations: [{conversation, session, from, to, bytes}]}; with --stop {left}
+
+```bash
+crew changelog backfill store-front/main --dry-run
+crew changelog backfill store-front/main --since=30d
+crew changelog backfill store-front/main --stop
 ```
 
 ## `crew export`

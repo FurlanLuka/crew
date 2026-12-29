@@ -29,6 +29,22 @@
 	color: var(--amber);
 	font-size: 12.5px;
 }
+.cl-reading {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 8px 8px 8px 14px;
+	border-radius: 12px;
+	background: var(--elev-2);
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+}
+.cl-earlier {
+	flex: none;
+	align-self: center;
+}
 .cl-card {
 	display: flex;
 	flex: none;

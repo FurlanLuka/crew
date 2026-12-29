@@ -236,6 +236,13 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	// change: only that correction is undone, never one made since.
 	variant('changelog_undo', { ref: word, change: entryNumber }),
 	variant('changelog_rm', { ref: word, n: entryNumber, confirm }),
+	// Conversations held before the changelog. dry_run: only which ones there are.
+	variant('changelog_backfill', {
+		ref: word,
+		since: z.literal('30d').optional(),
+		dry_run: z.literal(true).optional(),
+	}),
+	variant('changelog_backfill_stop', { ref: word }),
 ]);
 
 export type SetupCommand = z.infer<typeof SetupCommandSchema>;
@@ -381,6 +388,8 @@ export const COMMAND_TRAITS: Record<SetupCommandType, CommandTraits> = {
 	changelog_continue: write,
 	changelog_undo: said,
 	changelog_rm: said,
+	changelog_backfill: write,
+	changelog_backfill_stop: said,
 };
 
 export const traitsOf = (command: SetupCommand): CommandTraits => COMMAND_TRAITS[command.type];
@@ -647,6 +656,16 @@ const baseArgv = (command: SetupCommand): string[] => {
 			return ['changelog', 'undo', command.ref, `--change=${command.change}`];
 		case 'changelog_rm':
 			return ['changelog', 'rm', command.ref, `${command.n}`, '--yes'];
+		case 'changelog_backfill':
+			return [
+				'changelog',
+				'backfill',
+				command.ref,
+				...flag('since', command.since),
+				...when(command.dry_run, '--dry-run'),
+			];
+		case 'changelog_backfill_stop':
+			return ['changelog', 'backfill', command.ref, '--stop'];
 
 		default: {
 			const unreachable: never = command;

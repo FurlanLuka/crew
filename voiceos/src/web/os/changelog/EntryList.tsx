@@ -5,6 +5,7 @@ import { findRefusal, type UseCrew } from '../../crew/api.js';
 import {
 	type ChangelogEntry,
 	type ChangelogList,
+	describeBackfill,
 	describePaused,
 	describePlaces,
 	describeSummary,
@@ -12,6 +13,7 @@ import {
 	formatLocalDay,
 	formatMoment,
 	groupEntries,
+	isReadingEarlier,
 	toEntryId,
 	toSearchWords,
 } from '../../crew/changelog.js';
@@ -131,10 +133,18 @@ const Entries = ({ workstream, list }: EntriesProps) => {
 		<>
 			<ResultLine reply={findRefusal(reply)} />
 			{paused && <p className="cl-paused">{paused}</p>}
+			{data.backfill && isReadingEarlier(data) && (
+				<div className="cl-reading" role="status">
+					<span>{describeBackfill(data.backfill)}</span>
+					<button type="button" className="btn sm" onClick={() => run('stop_earlier')}>
+						Stop
+					</button>
+				</div>
+			)}
 			{data.entries.length === 0 && (
 				<p className="os-foot-note c-dim">
-					Nothing here yet. Entries appear as you work in this workstream. Earlier conversations are
-					not added.
+					Nothing here yet. Entries appear as you work in this workstream. What is recorded is kept
+					on its machine, and Claude Sonnet sums it up on your Claude plan.
 				</p>
 			)}
 			{open.length > 0 && <h4 className="cl-h">In progress</h4>}
@@ -157,6 +167,11 @@ const Entries = ({ workstream, list }: EntriesProps) => {
 					<DoneRow key={entry.n} entry={entry} now={now} onOpen={() => openEntry(entry)} />
 				))}
 			</div>
+			{!data.removed && !isReadingEarlier(data) && (
+				<button type="button" className="btn sm ghost cl-earlier" onClick={() => run('earlier')}>
+					Add earlier conversations
+				</button>
+			)}
 		</>
 	);
 };

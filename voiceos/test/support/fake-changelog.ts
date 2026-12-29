@@ -2,11 +2,13 @@
 // crew changes them, in as much as a page test can see. Undo is the whole file put back.
 import type { SetupCommand } from '../../src/crew/commands.js';
 import type {
+	Backfill,
 	ChangelogDetail,
 	ChangelogEntry,
 	ChangelogList,
 	ChangelogResult,
 	ChangelogShown,
+	EarlierConversations,
 } from '../../src/web/crew/changelog.js';
 
 export type ChangelogCommand = Extract<SetupCommand, { type: `changelog_${string}` }>;
@@ -106,7 +108,18 @@ const newEntry = (n: number, title: string): ChangelogDetail => {
 	};
 };
 
+const DAY_MS = 24 * 60 * 60_000;
+
+// One over long ago, one of these days.
+const listEarlier = (): EarlierConversations['conversations'] =>
+	[90, 3].map((days) => {
+		const from = new Date(Date.now() - days * DAY_MS).toISOString();
+
+		return { conversation: `past-${days}`, session: 'main', from, to: from, bytes: 2048 };
+	});
+
 export const createFakeChangelog = (files: FakeChangelogs) => {
+	const backfills = new Map<string, Backfill>();
 	const undos = new Map<string, { change: number; entries: ChangelogDetail[] }>();
 	let changes = 0;
 
@@ -233,7 +246,41 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 
 		switch (command.type) {
 			case 'changelog_ls':
-				return { json: { ref, removed, paused: '', entries: entries.map(toListed) } };
+				return {
+					json: {
+						ref,
+						removed,
+						paused: '',
+						backfill: backfills.get(ref) ?? null,
+						entries: entries.map(toListed),
+					},
+				};
+			case 'changelog_backfill': {
+				const conversations = listEarlier().slice(command.since ? 1 : 0);
+				const total = conversations.length;
+
+				if (!command.dry_run) {
+					backfills.set(ref, {
+						at: new Date().toISOString(),
+						...{ total, read: 0, failed: 0, left: total },
+					});
+				}
+
+				return { json: { ref, started: !command.dry_run, conversations } };
+			}
+			case 'changelog_backfill_stop': {
+				const backfill = backfills.get(ref);
+
+				if (!backfill?.left) {
+					return { refuse: 'no earlier conversations are being read' };
+				}
+
+				const { left } = backfill;
+
+				Object.assign(backfill, { total: backfill.total - left, left: 0 });
+
+				return { line: `Stopped: ${left} conversations left unread\n` };
+			}
 			case 'changelog_show': {
 				const entry = entries.find((each) => each.n === command.n);
 

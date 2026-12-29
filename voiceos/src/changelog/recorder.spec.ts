@@ -27,6 +27,7 @@ interface Sent {
 
 const createRecorder = (answers: CrewRunResult[] = [], itemsWaitMs = 1, retryMs = 1) => {
 	const sent: Sent[] = [];
+
 	const run: CrewRunner = async (args, options) => {
 		if (args[1] !== '_record') {
 			return OK;
@@ -127,6 +128,7 @@ describe('ChangelogRecorder', () => {
 	it('a brief asked for before a record, answered after it → asked again, never put over it', async () => {
 		const titles = ['Old', 'New'];
 		const waiting: (() => void)[] = [];
+
 		const run: CrewRunner = async (args) => {
 			if (args[1] === '_record') {
 				return OK;
@@ -140,6 +142,7 @@ describe('ChangelogRecorder', () => {
 
 			return { ...OK, stdout: JSON.stringify({ current: { n: 1, title, state: 'open' } }) };
 		};
+
 		const recorder = new ChangelogRecorder({ run, itemsWaitMs: 1 });
 		const asked = recorder.refresh(REF);
 

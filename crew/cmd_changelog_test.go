@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+	"unicode"
 
 	"github.com/FurlanLuka/crew/crew/internal/changelog"
 	"github.com/FurlanLuka/crew/crew/internal/config"
@@ -21,6 +24,7 @@ type changelogFixture struct {
 	Task    json.RawMessage `json:"task"`
 	MovedOn json.RawMessage `json:"moved_on"`
 	WriteUp json.RawMessage `json:"write_up"`
+	Import  json.RawMessage `json:"imported"`
 	Exit    struct {
 		Gone  int `json:"gone"`
 		Stale int `json:"stale"`
@@ -42,6 +46,7 @@ func readChangelogFixture(t *testing.T) changelogFixture {
 		strict(t, raw, &changelog.Batch{})
 	}
 	strict(t, f.WriteUp, &changelog.WriteUp{})
+	strict(t, f.Import, &changelog.Imported{})
 	return f
 }
 
@@ -96,6 +101,96 @@ func TestGoldenChangelog(t *testing.T) {
 	checkGolden(t, "changelog-show.json", raw(runChangelog(t, nil, "show", ref, "1")))
 	checkGolden(t, "changelog-search.json", raw(runChangelog(t, nil, "search", "alert", "phone", "--in="+ref, "--project")))
 	checkGolden(t, "changelog-changed.json", raw(runChangelog(t, nil, "rename", ref, "2", "Retry button fixed")))
+}
+
+// keepConversation puts one of Claude Code's own files where it keeps those
+// of a workstream's main session.
+func keepConversation(t *testing.T, ref workspace.Ref, id, from string, to time.Time) {
+	t.Helper()
+	prev := config.ClaudeConfigDir
+	if !strings.HasPrefix(prev, config.ConfigDir) {
+		config.ClaudeConfigDir = filepath.Join(config.ConfigDir, "claude")
+		t.Cleanup(func() { config.ClaudeConfigDir = prev })
+	}
+	dir := workspace.WorktreeDir(ref)
+	name := strings.Map(func(r rune) rune {
+		if r < 128 && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			return r
+		}
+		return '-'
+	}, dir)
+	path := filepath.Join(config.ClaudeConfigDir, "projects", name, id+".jsonl")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	line := fmt.Sprintf(`{"type":"user","cwd":%q,"timestamp":%q}`+"\n", dir, from)
+	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, to, to); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGoldenChangelogBackfill(t *testing.T) {
+	ref := changelogStream(t)
+	fx := readChangelogFixture(t)
+	day := func(s string) time.Time {
+		at, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	keepConversation(t, ref, "c0de-0", "2026-11-20T08:00:00Z", day("2026-11-20T10:00:00Z"))
+	// The one being recorded, begun before the changelog was.
+	keepConversation(t, ref, "c0de-1", "2026-11-30T08:00:00Z", day("2026-12-01T09:42:00Z"))
+	// Recorded from its first words.
+	keepConversation(t, ref, "c0de-3", "2026-12-01T10:05:00.300Z", day("2026-12-01T10:06:00Z"))
+	runChangelog(t, fx.Main, "_record", ref.String())
+	runChangelog(t, json.RawMessage(strings.ReplaceAll(string(fx.MovedOn), "c0de-1", "c0de-3")), "_record", ref.String())
+
+	// Sizes, moments and paths are this run's own: put to fixed ones.
+	read := func(into any, args ...string) {
+		if err := json.Unmarshal([]byte(runChangelog(t, nil, args...)), into); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var earlier earlierOut
+	read(&earlier, "backfill", ref.String(), "--dry-run")
+	for i := range earlier.Conversations {
+		earlier.Conversations[i].Bytes = 2048
+	}
+	checkGolden(t, "changelog-backfill.json", earlier)
+	runChangelog(t, nil, "backfill", ref.String())
+	due := func() (out workspace.ChangelogWork) {
+		read(&out, "_due")
+		return out
+	}
+	if past := due().Past; len(past) != 1 || past[0].Conversation != "c0de-0" || past[0].Until != nil {
+		t.Fatalf("%+v", past)
+	}
+	runChangelog(t, fx.Import, "_import", ref.String())
+	past := due().Past
+	if len(past) != 1 || past[0].Conversation != "c0de-1" || past[0].Until == nil || !past[0].Until.Equal(day("2026-12-01T09:30:00Z")) {
+		t.Fatalf("%+v", past)
+	}
+	past[0].Path, past[0].Bytes = "/home/dev/.claude/projects/-shop/c0de-1.jsonl", 2048
+	checkGolden(t, "changelog-past.json", past)
+	var list changelogOut
+	read(&list, "ls", ref.String())
+	list.Backfill.At = day("2026-12-01T11:00:00Z")
+	checkGolden(t, "changelog-ls-backfill.json", list)
+}
+
+func TestReadSince(t *testing.T) {
+	now := time.Date(2026, 3, 31, 15, 0, 0, 0, time.UTC)
+	for in, want := range map[string]string{"30d": "2026-03-01T15:00", "2026-03-02": "2026-03-02T00:00", "0d": "", "-3d": "", "march": "", "": ""} {
+		got, err := readSince(in, now)
+		if (err != nil) != (want == "") || (err == nil && got.Format("2006-01-02T15:04") != want) {
+			t.Errorf("%q: %v, %v, want %q", in, got, err, want)
+		}
+	}
 }
 
 func TestChangelogText(t *testing.T) {
@@ -156,6 +251,7 @@ func TestChangelog_ExitCodesTheServerReads(t *testing.T) {
 		{"_write store-front/main 1", json.RawMessage(`{"rev": 9}`), fx.Exit.Stale},
 		{"_write store-front/main 9", fx.WriteUp, fx.Exit.Stale},
 		{"_write store-front/main 1", json.RawMessage(`{`), 1},
+		{"_import store-front/main", fx.Import, fx.Exit.Stale},
 	} {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestChangelog_ExitCodesTheServerReads$")
 		cmd.Env = append(os.Environ(), "CREW_TEST_CHANGELOG="+tt.args, "HOME="+home)

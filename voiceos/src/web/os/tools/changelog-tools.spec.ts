@@ -42,6 +42,20 @@ describe('what the changelog offers', () => {
 		expect(idsOf(changelogActions(unread, inEntry(1)))).toEqual(['list', 'open_entry']);
 	});
 
+	it('earlier conversations → asked for, how far back, and while they are read only stopped', () => {
+		const list = { workstream: WORKSTREAM };
+		const asking = { ...list, isAddingEarlier: true };
+		const reading = { ...DATA, isReading: true };
+
+		expect(idsOf(changelogActions(DATA, list))).toContain('earlier');
+		expect(idsOf(changelogActions(DATA, asking))).toEqual(
+			expect.arrayContaining(['list', 'read_recent', 'read_all']),
+		);
+		expect(idsOf(changelogActions(reading, list))).toContain('stop_earlier');
+		expect(idsOf(changelogActions(reading, asking))).not.toContain('read_all');
+		expect(idsOf(changelogActions({ ...DATA, isRemoved: true }, list))).not.toContain('earlier');
+	});
+
 	it('delete → asks first, and says it is final', () => {
 		const remove = changelogActions(DATA, inEntry(1)).find((each) => each && each.id === 'delete');
 
