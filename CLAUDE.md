@@ -1,13 +1,15 @@
 <!-- Loaded into every session. Only what the code cannot say: words, decisions, rules that hold across files.
-How one thing works belongs in a comment beside it. TestInstructionsStayShort caps the size. -->
+How one thing works belongs in a comment beside it. TestInstructionsStayShort caps the size; a new line that does not
+fit takes an old one's place. -->
 # crew
 
 A manager for workstreams of repos: each has its own checkouts, dev servers on stable ports, and env bindings that
 point the repos at each other. It is for any coding agent, so docs say "agent" unless they mean Claude Code itself.
 
-- `crew/` is the CLI, in Go. It owns every record under `~/.crew`.
+- `crew/` is the CLI, in Go. It owns crew's records under `~/.crew`; the server keeps its own in
+  `~/.crew/voiceos/`.
 - `voiceos/` is crew's server, in Bun and TypeScript: the web page, Chat, with a Claude Code session per
-  workstream and per task. It reads and changes crew only by running the CLI.
+  workstream and per task. It changes crew only by running the CLI.
 - `skills/`, `agents/` and `.claude-plugin/` are the Claude Code plugin crew ships. `.claude/skills/` is for
   working on crew itself.
 - `site/` is the website, and shows `docs/`.
@@ -25,7 +27,7 @@ The words changed in 8.0 and the Go types did not:
 | project | `workspace.Workspace` | only the name workstreams are grouped under |
 | workstream | `workspace.Worktree` | its own repos, checkouts, ports and overrides; the ref is `<project>/<workstream>` |
 | main session | | the workstream's one session on the real checkouts and dev servers |
-| task | `task.Task` | `<ref>#<n>`, beside the main session in a throwaway copy |
+| task | `task.Task` | `<ref>#<n>`, beside the main session in a throwaway copy, never in the real checkouts instead |
 
 - The page is **Chat**, the process is **crew's server**, and the session that sets crew up is **Setup**. What
   a user reads never says Voice OS; `voiceos`, the `voice` package and `os` in paths and routes keep their names.
@@ -36,7 +38,7 @@ The words changed in 8.0 and the Go types did not:
 
 - **Every feature is a command**, with a form that needs no prompt and a `--json`. The page only runs commands.
   Two exceptions: a phone's notifications, which only a tap on that phone may turn on, and Chat's own
-  preferences (which sessions are active, their names and groups).
+  preferences (which sessions are active, their names and colors).
 - **Warn, never block, when dev servers start.** crew states only what it knows itself: ports it gave out, repos it
   placed, URLs it handed over. The one refusal is a setup runner still at work on that workstream, since a server
   on top of a running install corrupts it.
@@ -49,15 +51,20 @@ The words changed in 8.0 and the Go types did not:
 ## Between the two halves
 
 - Versions mix: an older server keeps calling the new binary until it restarts, and remotes update after the main.
-  So the old command words (`workspace`, `worktree`, `chat`, `voice …` and its hidden forms) and their `--json` shapes stay as they are.
-- `voiceos/testdata/` is written by Go (`go test -run Golden . -update-golden`) and read by the page's tests.
-  `voiceos/test/fixtures/shared/` is read by both. Change both sides together.
-- A new destructive command also goes into `voiceos/src/sessions/crew-guard.ts`, or Setup runs it without asking.
+  So the old command words (`project`, `workspace`, `worktree`, `chat`, `voice …` and its hidden forms) and their
+  `--json` shapes stay as they are. Today's server still lists through some of them.
+- `voiceos/testdata/*.json` is written by Go (from `crew/`: `go test -run Golden . -update-golden`) and read by the
+  page's tests. `voiceos/test/fixtures/shared/` is read by both. Change both sides together.
+- The server reads some of crew's own lines, "not found" and a renamed workstream's among them
+  (`voiceos/src/shared/crew-lines.ts`): reworded, a session no longer ends, or follows its new name.
+- A command the page runs is a variant in `voiceos/src/crew/commands.ts` with a sample in `setup-argv.json`.
+- A new destructive command is checked against `voiceos/src/sessions/crew-guard.ts`, or Setup may run it without
+  asking. It knows `crew rm …`, but takes `--dry-run` there as harmless unless told otherwise.
 
 ## What changes together
 
-- A command: `crew/internal/help/help.go`, then its usage line in `skills/crew/` (`SKILL.md` for the everyday part,
-  `references/` for the rest), then `docs/commands.md`, which is generated: from `crew/`,
+- A command: `crew/internal/help/help.go`, then its usage line and output format in `skills/crew/` (`SKILL.md` for
+  the everyday part, `references/` for the rest), then `docs/commands.md`, which is generated: from `crew/`,
   `UPDATE_DOCS=1 go test ./internal/help -run TestCommandsDocIsCurrent`.
 - Chat's slash commands, or what its voice actions answer to: `docs/guides/chat-commands.md`, by hand.
 - Behaviour a user sees: the guides in `docs/guides/`, `docs/concepts.md`, the README, `agents/crew.md` and
@@ -73,7 +80,9 @@ cd voiceos && bun run check && bun run typecheck && bunx tsc --noEmit && bun tes
 ```
 
 - Name the folders: a bare `bun test` also picks up the live tests.
-- Evals and live tests cost money. Never run them unasked, never in CI.
+- After editing a CLAUDE.md, `skills/` or `voiceos/testdata/`, add `-count=1`: Go's test cache does not see files
+  outside `crew/`.
+- `bun evals/run.ts` and `test/live` cost money. Never run them unasked, never in CI.
 - Live checks run under a throwaway `HOME` with its own `TMUX_TMPDIR`, or `crew server stop` stops the real server.
   `CONTRIBUTING.md` has the lines.
 

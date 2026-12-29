@@ -7,8 +7,11 @@ import {
 	keyId,
 	keysToRefetch,
 	pathOf,
+	planRefetch,
+	schemaOf,
 	startLoading,
 } from './cache.js';
+import { summary } from './spec-fixtures.js';
 
 const SESSION: ResourceKey = { kind: 'session', ref: 'store-front/main' };
 const TASK_SESSION: ResourceKey = { kind: 'session', ref: 'store-front/main#2' };
@@ -22,7 +25,6 @@ const LISTS: ResourceKey[] = [
 	{ kind: 'asks' },
 	{ kind: 'denials' },
 	{ kind: 'machines' },
-	{ kind: 'groups' },
 	{ kind: 'status' },
 	{ kind: 'tools' },
 	{ kind: 'tasks' },
@@ -95,8 +97,8 @@ describe('keysToRefetch', () => {
 		expect(refetched({ type: 'tool_changed', id: 'review' })).toEqual(['tools']);
 	});
 
-	it("Chat's groups, or the status, changed → read alone", () => {
-		expect(refetched({ type: 'groups_changed' })).toEqual(['groups']);
+	it('the active order, or the status, changed → its list alone', () => {
+		expect(refetched({ type: 'active_changed' })).toEqual(['sessions']);
 		expect(refetched({ type: 'status_changed' })).toEqual(['status']);
 	});
 
@@ -114,6 +116,34 @@ describe('keysToRefetch', () => {
 	});
 });
 
+describe('planRefetch', () => {
+	const ref = 'a/main';
+	const ROW: ResourceKey = { kind: 'session', ref, limit: 30 };
+	const FULL: ResourceKey = { kind: 'session', ref };
+
+	it.each([
+		[
+			'its session streams → only the row waits',
+			[{ type: 'session_streamed', ref }],
+			[FULL],
+			[ROW],
+		],
+		[
+			'it changes too → nothing waits',
+			[
+				{ type: 'session_streamed', ref },
+				{ type: 'session_changed', ref },
+			],
+			[ROW, FULL],
+			[],
+		],
+		['hello → nothing waits', [{ type: 'hello', seq: 1 }], [ROW, FULL], []],
+		['another session → neither', [{ type: 'session_streamed', ref: 'b/main' }], [], []],
+	] as [string, ApiEvent[], ResourceKey[], ResourceKey[]][])('%s', (_name, events, now, later) => {
+		expect(planRefetch(events, [ROW, FULL])).toEqual({ now, later });
+	});
+});
+
 describe('pathOf', () => {
 	it("a ref's slash and a task's # go encoded, as the API reads them", () => {
 		expect(pathOf(TASK_SESSION)).toBe('/sessions/store-front%2Fmain%232');
@@ -125,7 +155,7 @@ describe('pathOf', () => {
 		expect(pathOf({ kind: 'session', ref: 'a/main', limit: 4 })).toBe('/sessions/a%2Fmain?limit=4');
 	});
 
-	it("a rail entry's small page is its own key, refetched by its session's events", () => {
+	it("a sidebar row's small page is its own key, refetched by its session's events", () => {
 		const entry: ResourceKey = { kind: 'session', ref: 'store-front/main', limit: 4 };
 
 		expect(keyId(entry)).toBe('session:store-front/main:4');
@@ -147,5 +177,17 @@ describe('entries', () => {
 			message: 'out of reach',
 		});
 		expect(startLoading(undefined)).toEqual({ status: 'loading', data: null });
+	});
+});
+
+describe('schemaOf', () => {
+	it('the sessions of a server that lists no active ones → those that say they are', () => {
+		const sessions = [summary('a/main'), summary('b/main', { isActive: false }), summary('c/main')];
+		const read = (reply: object) => schemaOf({ kind: 'sessions' }).parse(reply);
+
+		expect(read({ sessions })).toMatchObject({ active: ['a/main', 'c/main'] });
+		expect(read({ sessions, active: ['c/main', 'a/main'] })).toMatchObject({
+			active: ['c/main', 'a/main'],
+		});
 	});
 });

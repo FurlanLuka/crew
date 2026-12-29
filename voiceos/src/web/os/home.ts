@@ -5,7 +5,7 @@ import { machineOf } from '../../shared/machine-ref.js';
 import { countOf, joinNames } from '../count.js';
 import { opensHere, type PageAddress } from '../opens-here.js';
 import { isOffline } from '../../api/needs.js';
-import { clip, describeKind, lookOfSession, machineTitle, toneOfTask } from './look.js';
+import { clip, describeKind, lookIn, machineTitle, toneOfTask } from './look.js';
 import { listNeeds, type NeedRow } from './needs.js';
 import type { Overview } from './os-context.js';
 
@@ -55,13 +55,7 @@ const listWorking = (
 	waiting: Set<string>,
 ): HomeRow[] => {
 	const isWorking = (session: ApiSessionSummary): boolean =>
-		session.kind !== 'task' &&
-		lookOfSession({
-			session,
-			asks,
-			denials: denials.filter((denial) => denial.ref === session.ref).length,
-			isOffline: isOffline(machines, session.machine),
-		}).tone === 'running';
+		session.kind !== 'task' && lookIn({ asks, denials, machines }, session).tone === 'running';
 
 	return [
 		...sessions.filter(isWorking).map((session) => ({

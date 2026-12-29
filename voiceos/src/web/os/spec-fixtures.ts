@@ -17,6 +17,7 @@ export const summary = (
 	workstream: ref.split('#')[0] ?? ref,
 	label: ref,
 	name: null,
+	color: null,
 	branch: 'main',
 	status: 'idle',
 	isActive: true,

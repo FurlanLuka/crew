@@ -16,7 +16,7 @@ export const canRun = (state: State, ref: string): boolean =>
 	isActive(state, ref) ||
 	(isTaskRef(ref) && Boolean(state.sessions[baseRef(ref)]));
 
-// The active sessions crew has, in the developer's order.
+// The active sessions crew has, in the order they were activated.
 export const listActiveRefs = (state: State): string[] =>
 	state.active.filter((ref) => !isSetupRef(ref) && state.sessions[ref]);
 

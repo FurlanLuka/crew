@@ -1,0 +1,297 @@
+/* Chat's sidebar: the active sessions, two lines each, their tasks under them, and the two lists at the
+   foot. A session's color (--session-color) is a tint behind its row and the line its tasks hang from,
+   faint enough that the dots and state words keep their meaning. */
+.os-rail {
+	width: 220px;
+	flex: none;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+.os-top-lists {
+	display: flex;
+	gap: 6px;
+	margin-left: 10px;
+}
+.os-top-lists .os-pane-btn {
+	height: 28px;
+	padding: 0 10px;
+	font-size: 12px;
+}
+/* The rows scroll; the scroller reaches a little past the sidebar so the focus ring is never cut, and
+   fades at its foot. */
+.os-rail-list {
+	flex: 0 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: -6px -6px 0;
+	padding: 6px 6px 16px;
+	overflow-y: auto;
+	scroll-padding: 6px 6px 16px;
+	scrollbar-width: none;
+	mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+}
+.os-rail-list::-webkit-scrollbar {
+	display: none;
+}
+.os-rail-lists {
+	margin-top: auto;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.os-rail-session {
+	position: relative;
+	flex: none;
+	min-width: 0;
+}
+.os-rail-row,
+.os-rail-task {
+	width: 100%;
+	min-width: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	text-align: left;
+	transition: background-color 0.15s;
+}
+.os-rail-row {
+	display: grid;
+	gap: 2px;
+	padding: 9px 12px;
+	border-radius: 11px;
+	line-height: 1.25;
+	background-image: linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--session-color, transparent) 11%, transparent),
+		color-mix(in srgb, var(--session-color, transparent) 4.6%, transparent) 55%,
+		color-mix(in srgb, var(--session-color, transparent) 1.3%, transparent)
+	);
+}
+.os-rail-row:hover,
+.os-rail-task:hover {
+	background-color: rgba(255, 255, 255, 0.04);
+}
+.os-rail-row[aria-current],
+.os-rail-task[aria-current] {
+	background-color: rgba(255, 255, 255, 0.07);
+}
+.os-rail-title {
+	display: flex;
+	align-items: center;
+	/* The dot and this gap are the 15px the line under it is indented by. */
+	gap: 7px;
+	min-width: 0;
+}
+.os-rail-row.has-count .os-rail-title {
+	padding-right: 62px;
+}
+.os .os-rail-title b {
+	font-size: 13.5px;
+	font-weight: 600;
+	color: #f2f5f8;
+}
+.os-rail-cut {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.os-rail-state {
+	display: block;
+	padding-left: 15px;
+	font-size: 12px;
+	color: rgba(235, 240, 245, 0.62);
+}
+.os-rail-count {
+	position: absolute;
+	top: 5px;
+	right: 6px;
+	height: 24px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: rgba(235, 240, 245, 0.62);
+	font: 500 11.5px var(--sys);
+}
+.os-rail-count:hover {
+	background: rgba(255, 255, 255, 0.08);
+	color: #fff;
+}
+.os-rail-tasks {
+	margin: 2px 0 0 15px;
+	padding-left: 6px;
+	border-left: 1.5px solid
+		color-mix(in srgb, var(--session-color, rgba(255, 255, 255, 0.29)) 55%, transparent);
+}
+.os-rail-task {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	min-height: 28px;
+	padding: 0 8px;
+	border-radius: 8px;
+	color: rgba(235, 240, 245, 0.86);
+	font: 12.5px var(--sys);
+}
+.os-rail-task .dot {
+	flex: none;
+	width: 7px;
+	height: 7px;
+}
+.os-rail-empty {
+	margin: 4px 12px;
+	color: var(--label-3);
+	font-size: 12px;
+}
+
+/* A session's own card carries its color too, fainter still. */
+.os-card-head.has-color {
+	background: linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--session-color) 9%, transparent),
+		color-mix(in srgb, var(--session-color) 3%, transparent) 45%,
+		transparent 80%
+	);
+}
+.os-color {
+	position: relative;
+	flex: none;
+}
+.os-swatch {
+	width: 12px;
+	height: 12px;
+	flex: none;
+	border-radius: 4px;
+	background: var(--session-color, transparent);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+.os-swatch.is-none {
+	background: transparent;
+}
+.os-swatch.is-any {
+	background: conic-gradient(#f07fb8, #c9b18a, #3fc6c6, #a98bff, #f07fb8);
+}
+.os-color-menu {
+	position: absolute;
+	top: calc(100% + 8px);
+	right: 0;
+	z-index: 21;
+	display: grid;
+	width: 170px;
+	padding: 6px;
+	border-radius: 14px;
+	/* Not --menu: a white button behind it would show through. */
+	background: #1e2127;
+	box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+.os-color-option {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	min-height: 34px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--label);
+	font: 13px var(--sys);
+	text-align: left;
+	cursor: pointer;
+}
+.os-color-option:hover,
+.os-color-option[aria-pressed="true"],
+.os-color-option.is-on {
+	background: var(--fill-hover);
+}
+.os-color-option:focus-within {
+	outline: 2px solid var(--focus, #7aa7ff);
+}
+.os-color-use {
+	min-height: 34px;
+	margin: 2px 10px 6px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--label);
+	color: #14161a;
+	font: 600 13px var(--sys);
+	cursor: pointer;
+}
+/* The browser's own control is unseen over the whole row: the swatch beside it is drawn like the others. */
+.os-color-option input[type="color"] {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+
+/* A phone: a strip of chips above the card, the lists at its end. */
+.os-phone .os-rail {
+	width: auto;
+	flex-direction: row;
+	gap: 6px;
+	/* Room around the chips for the focus ring, which the scroller would cut. */
+	padding: 4px 4px 10px;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scroll-padding: 4px;
+	scrollbar-width: none;
+}
+.os-phone .os-rail::-webkit-scrollbar {
+	display: none;
+}
+.os-phone .os-rail-list {
+	display: contents;
+}
+.os-phone .os-rail-session {
+	width: 150px;
+}
+.os-phone .os-rail-row {
+	padding: 8px 10px;
+	background-color: rgba(255, 255, 255, 0.05);
+}
+.os-phone .os-rail-row[aria-current] {
+	background-color: rgba(255, 255, 255, 0.13);
+}
+.os.os-phone .os-rail-title b {
+	font-size: 12.5px;
+}
+.os-phone .os-rail-state {
+	font-size: 11.5px;
+}
+.os-phone .os-rail-empty {
+	align-self: center;
+	white-space: nowrap;
+}
+.os-phone .os-rail-lists {
+	margin: 0;
+	flex-wrap: nowrap;
+}
+.os-phone .os-rail-lists .os-pane-btn {
+	width: 96px;
+	height: 100%;
+	justify-content: center;
+	border-radius: 11px;
+}
+/* The head's buttons scroll sideways and would cut the menu: it comes from the card's foot. */
+.os-phone .os-color-menu {
+	position: fixed;
+	top: auto;
+	right: 12px;
+	bottom: 12px;
+	left: 12px;
+	width: auto;
+	max-height: calc(100% - 24px);
+	overflow-y: auto;
+}
+.os-phone .os-color-option,
+.os-phone .os-color-use {
+	min-height: 44px;
+}

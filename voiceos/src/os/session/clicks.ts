@@ -11,20 +11,33 @@ import { askToSettle, done, type Outcome, refused, SPOKEN } from './outcome.js';
 
 const log = createLogger('os');
 
-export const click = async (
-	core: SessionCore,
-	{ paneId, resultId, actionId, args, turnId }: Extract<SessionCommand, { type: 'click' }>,
-): Promise<Outcome> => {
-	const pane = centreOf(core.workspace).find((p) => p.id === paneId);
-	const action = pane?.result.actions.find((a) => a.id === actionId);
+type Click = Extract<SessionCommand, { type: 'click' }>;
 
-	if (!pane || !action || pane.resultId !== resultId) {
+/** The action clicked, on the pane it was shown on, or on any in the centre when the click was not on a pane. */
+const findClicked = (core: SessionCore, { paneId, resultId, actionId, isOnAnyCard }: Click) => {
+	for (const pane of centreOf(core.workspace)) {
+		const action = pane.result.actions.find((a) => a.id === actionId);
+
+		if (action && (isOnAnyCard || (pane.id === paneId && pane.resultId === resultId))) {
+			return { pane, action };
+		}
+	}
+
+	return null;
+};
+
+export const click = async (core: SessionCore, clicked: Click): Promise<Outcome> => {
+	const { paneId, actionId, args, turnId } = clicked;
+	const found = findClicked(core, clicked);
+
+	if (!found) {
 		log.info('click refused: stale', { turnId, paneId, actionId });
 		core.push(turnId);
 
 		return refused('STALE_ACTION', SPOKEN.staleClick);
 	}
 
+	const { pane, action } = found;
 	const bound = { ...action.args, ...acceptedArgs(action.params, args ?? {}) };
 	const boundAction = { ...action, args: bound };
 

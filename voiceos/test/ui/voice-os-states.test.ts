@@ -8,6 +8,7 @@ import {
 	bigCard,
 	h,
 	open,
+	railRow,
 	registerHarness,
 	sessionIdOf,
 	sideCard,
@@ -239,7 +240,7 @@ describe('confirmations and final changes', () => {
 		return confirm;
 	};
 
-	it('a restart waits for a yes; while it waits the rail’s lists are off; Cancel runs nothing', async () => {
+	it('a restart waits for a yes; while it waits the sidebar’s lists are off; Cancel runs nothing', async () => {
 		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 		const confirm = await restartAsked(page);
 		const effects = h.server.effects.length;
@@ -253,6 +254,16 @@ describe('confirmations and final changes', () => {
 		expect(
 			await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).isDisabled(),
 		).toBe(false);
+		await context.close();
+	});
+
+	it('Setup clicked while a restart waits → it opens, and the question goes', async () => {
+		const { context, page } = await open(`/chat/session/${SIGNALS}`);
+		const confirm = await restartAsked(page);
+
+		await railRow(page, 'Setup').click();
+		await waitForTitle(page, 'Setup');
+		await confirm.waitFor({ state: 'detached', timeout: 5000 });
 		await context.close();
 	});
 

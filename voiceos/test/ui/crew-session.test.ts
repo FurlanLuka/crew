@@ -10,6 +10,7 @@ import {
 	h,
 	listOverflow,
 	openQuiet,
+	railRow,
 	registerHarness,
 	sideCard,
 	useFreshServer,
@@ -461,7 +462,7 @@ describe('the Setup session', () => {
 			.click();
 		await sideCard(page, FRONT).getByRole('button', { name: 'Restart' }).click();
 		await waitUntil(() => commandsOf('dev_restart').length === 1);
-		await page.getByRole('button', { name: 'Go back to Setup' }).click();
+		await railRow(page, 'Setup').click();
 		await waitForTitle(page, 'Setup');
 		await bigCard(page).getByText('spawn ENOENT').first().waitFor();
 		h.server.effects.length = 0;

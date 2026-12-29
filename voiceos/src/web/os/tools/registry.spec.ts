@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'bun:test';
+import type { ActionSpec } from '../../../shared/os-protocol.js';
 import { permission } from '../spec-fixtures.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { toHomeData } from '../home.js';
 import { homeActions } from './home-tools.js';
 import { ROOT, rootOfScreen, rootsFor, TOOLS } from './registry.js';
 import { screenOfPane } from './screens.js';
-import { sessionActions, toSessionPaneData } from './session-tools.js';
+import { OPEN_BY_REF, sessionActions, toSessionPaneData } from './session-tools.js';
 import { serversActions } from './side-tools.js';
-import { main, overview, WORKSTREAM } from './tool-fixtures.js';
+import { fakeApi, main, OVERVIEW_READS, overview, WORKSTREAM } from './tool-fixtures.js';
 
 describe('the registry', () => {
 	it('every tool name is unique, and the session and task views carry the names news opens', () => {
@@ -18,12 +19,11 @@ describe('the registry', () => {
 		expect(names).toContain(TOOL.task);
 	});
 
-	it('the roots → home, needs, sessions, a group by name, tasks, a search by name, a task added or closed by workstream name, a session started or managed by name, Setup and its pages, the settings; an address of a session adds one', () => {
+	it('the roots → home, needs, sessions, tasks, a search by name, a task added or closed by workstream name, a session started or managed by name, Setup and its pages, the settings; an address of a session adds one', () => {
 		expect(rootsFor(null).map((root) => root.id)).toEqual([
 			ROOT.home,
 			ROOT.needs,
 			ROOT.sessions,
-			ROOT.group,
 			ROOT.tasks,
 			ROOT.find,
 			ROOT.newTask,
@@ -32,7 +32,6 @@ describe('the registry', () => {
 			'activate_named',
 			'deactivate_named',
 			'rename_named',
-			'group_named',
 			ROOT.crew,
 			ROOT.askCrew,
 			ROOT.workstreams,
@@ -41,10 +40,6 @@ describe('the registry', () => {
 			ROOT.voiceKeys,
 			ROOT.section,
 		]);
-		expect(rootsFor(null).find((root) => root.id === ROOT.group)).toMatchObject({
-			tool: TOOL.sessions,
-			params: { group: { type: 'text' } },
-		});
 		const withAddress = rootsFor({ kind: 'session', ref: 'store-front/main#2' });
 		const address = withAddress.find((root) => root.id === ROOT.address);
 
@@ -87,6 +82,42 @@ describe('the registry', () => {
 				expect(names.has(each.tool)).toBe(true);
 			}
 		}
+	});
+});
+
+describe('the sidebar', () => {
+	const REF = 'store-front/main';
+
+	// Every tool that can be the big card. Some open beside another and stay when it is gone, or take the
+	// place of one asked for from anywhere.
+	it.each([
+		[TOOL.home, {}],
+		[TOOL.session, { ref: REF }],
+		[TOOL.task, { ref: `${REF}#1` }],
+		[TOOL.allTasks, {}],
+		[TOOL.sessions, {}],
+		[TOOL.needsYou, {}],
+		[TOOL.findSession, { name: 'store' }],
+		[TOOL.settings, {}],
+		[TOOL.workstreams, {}],
+		[TOOL.repos, {}],
+		[TOOL.closeTasks, { task: '1' }],
+		[TOOL.workstreamTasks, { workstream: REF }],
+	])('%s as the big card → a row of the sidebar opens from it', async (name, args) => {
+		const tool = TOOLS.find((each) => each.name === name);
+
+		if (tool?.kind !== 'view') {
+			throw new Error(`no view ${name}`);
+		}
+
+		const { api } = fakeApi({ ...OVERVIEW_READS, session: main });
+		const fields = tool.fields.parse(args);
+		const ctx = { fields, api };
+		const data = await (tool.load as (ctx: unknown) => Promise<unknown>)(ctx);
+		const actions = (tool.actions as (ctx: unknown) => ActionSpec[])({ ...ctx, data });
+		const openers = actions.filter((each) => Object.values<string>(OPEN_BY_REF).includes(each.id));
+
+		expect(openers).toHaveLength(2);
 	});
 });
 

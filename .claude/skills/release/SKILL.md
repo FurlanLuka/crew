@@ -23,8 +23,8 @@ Each needs its own yes: a yes to merging is not one to releasing.
 **Always a new tag.** Never delete one and tag again: crew downloads the server that matches its own version, so machines
 that already updated would keep the old build under the same number. A bad release gets the next number.
 
-Then the developer runs `crew update` and `crew server restart`. The plugin updates on its own:
-`claude plugin update crew@crew`.
+Then the developer runs `crew update` and `crew server restart`. `crew update` does not update the
+plugin; `claude plugin update crew@crew` does.
 
 ## Dev install
 

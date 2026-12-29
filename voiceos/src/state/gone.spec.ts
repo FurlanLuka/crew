@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { listActiveRefs } from '../shared/active.js';
 import { readMode } from '../shared/modes.js';
 import { listKept } from './gone.js';
 import type { Attachment, Input, Session, State } from '../shared/protocol.js';
@@ -17,6 +18,7 @@ const start = (): State =>
 		{ type: 'activate', ref: REF },
 		{ type: 'rename_session', ref: REF, name: 'shop' },
 		{ type: 'set_mode', ref: REF, mode: 'skip', by: 'page' },
+		{ type: 'set_color', ref: REF, color: '#a98bff' },
 		{ type: 'assistant_text', ref: REF, text: 'The cart is fixed.' },
 	]).state;
 
@@ -34,12 +36,19 @@ describe('workstream_gone, removed', () => {
 		expect(state.modes[REF]).toBeUndefined();
 	});
 
-	it('→ its name and place go too', () => {
+	it('→ its name, color and place go too', () => {
 		const { state } = run([gone(null)], { start: start() });
 
 		expect(state.names).toEqual({});
+		expect(state.colors).toEqual({});
 		expect(state.active).toEqual([OTHER]);
 		expect(listKept(state)).toEqual([OTHER]);
+	});
+
+	it('one never activated, only colored → still asked about', () => {
+		const { state } = run([listed(REF), { type: 'set_color', ref: REF, color: '#a98bff' }]);
+
+		expect(listKept(state)).toEqual([REF]);
 	});
 
 	it('→ another workstream keeps its mode', () => {
@@ -64,6 +73,18 @@ describe('workstream_gone, renamed', () => {
 		expect(startsOf(effects)).toEqual([
 			expect.objectContaining({ ref: NEW, mode: 'bypassPermissions' }),
 		]);
+	});
+
+	it('→ activated first, it stays first', () => {
+		const first = run([
+			listed(REF, OTHER),
+			{ type: 'activate', ref: REF },
+			{ type: 'activate', ref: OTHER },
+		]).state;
+		const active = (...inputs: Input[]) => listActiveRefs(run(inputs, { start: first }).state);
+
+		expect(active(listed(OTHER, NEW), gone(NEW))).toEqual([NEW, OTHER]);
+		expect(active(gone(NEW), listed(OTHER, NEW))).toEqual([NEW, OTHER]);
 	});
 
 	it('→ heard of before the new one is listed, it starts once it is', () => {
@@ -124,13 +145,10 @@ describe('workstream_gone, renamed', () => {
 		expect(JSON.stringify(state.sessions[`${NEW}#1`]?.stream)).toContain('The cart is fixed.');
 	});
 
-	it('→ its group keeps it', () => {
-		const grouped = run([{ type: 'create_group', refs: [OTHER, REF], name: 'cart work' }], {
-			start: start(),
-		}).state;
-		const { state } = run([listed(OTHER, NEW), gone(NEW)], { start: grouped });
+	it('→ its color goes with it', () => {
+		const { state } = run([listed(OTHER, NEW), gone(NEW)], { start: start() });
 
-		expect(state.groups[0]?.refs).toEqual([OTHER, NEW]);
+		expect(state.colors).toEqual({ [NEW]: '#a98bff' });
 	});
 
 	it('an inactive one → its name follows, and nothing starts', () => {

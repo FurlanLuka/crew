@@ -11,10 +11,9 @@ export const useOverviewData = (): Overview => {
 	const workstreams = useResource({ kind: 'workstreams' });
 	const tasks = useResource({ kind: 'tasks' });
 	const machines = useResource({ kind: 'machines' });
-	const groups = useResource({ kind: 'groups' });
 
 	return useMemo(
-		() => toOverview({ sessions, asks, denials, workstreams, tasks, machines, groups }),
-		[sessions, asks, denials, workstreams, tasks, machines, groups],
+		() => toOverview({ sessions, asks, denials, workstreams, tasks, machines }),
+		[sessions, asks, denials, workstreams, tasks, machines],
 	);
 };

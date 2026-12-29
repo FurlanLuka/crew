@@ -1,4 +1,4 @@
-// The top bar: the wordmark (Sessions), the lists while there is no rail, Claude's usage, what needs you,
+// The top bar: the wordmark (Sessions), the lists while there is no sidebar, Claude's usage, what needs you,
 // Back and the gear.
 import { useMemo } from 'react';
 import type { ViewPane } from '../../shared/os-protocol.js';
@@ -6,7 +6,7 @@ import { TOOL } from '../../shared/os-tools.js';
 import { GearIcon } from '../components/GearIcon.js';
 import { countOf } from '../count.js';
 import { WORDMARK } from './BareShell.js';
-import { ListButtons } from './HistoryRail.js';
+import { ListButtons } from './ListButtons.js';
 import { listNeeds } from './needs.js';
 import { useOsActions, useOverview } from './os-context.js';
 import { describeUsageShort } from './status.js';
@@ -18,7 +18,7 @@ import { useDictation, useSessionClient } from './workspace/use-workspace.js';
 interface OsTopBarProps {
 	main: ViewPane | undefined;
 	side: ViewPane | undefined;
-	// No rail holds them.
+	// No sidebar holds them.
 	hasLists: boolean;
 	isOffline: boolean;
 	canGoBack: boolean;

@@ -100,6 +100,7 @@ export const PaneView = ({ pane, isMain, side }: PaneViewProps) => {
 		title: pane.title,
 		subtitle: pane.subtitle,
 		run: held.run,
+		runNow: props.run,
 		close: () => workspace.close(pane.id),
 		side: side?.tool ?? null,
 		sideArgs: side?.args ?? {},

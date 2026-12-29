@@ -68,7 +68,7 @@ export const dispatch = async (
 
 			return;
 		case 'run_action': {
-			const { paneId, resultId, actionId, args } = message;
+			const { paneId, resultId, actionId, args, isOnAnyCard } = message;
 
 			return clickedAs(actionId, (turnId) =>
 				session.perform({
@@ -77,6 +77,7 @@ export const dispatch = async (
 					resultId,
 					actionId,
 					...(args ? { args } : {}),
+					...(isOnAnyCard ? { isOnAnyCard } : {}),
 					turnId,
 				}),
 			);

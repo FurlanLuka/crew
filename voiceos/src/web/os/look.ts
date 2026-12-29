@@ -1,5 +1,5 @@
 // What Chat says of one thing, pure: a session's or a task's colour and state line, the
-// line under a title, an ask in a line, a server that failed, a rail entry's last line.
+// line under a title, an ask in a line, a server that failed, a sidebar row's last words.
 import type {
 	ApiAsk,
 	ApiDevServer,
@@ -19,7 +19,7 @@ import {
 import { taskNumberOf } from '../../shared/machine-ref.js';
 import { TASK_STATUS_LABELS } from '../../shared/tasks.js';
 import { describeConfirm } from '../prompts.js';
-import type { Screen } from './nav.js';
+import type { Overview } from './os-context.js';
 
 // One colour, one meaning: blue needs you (your turn, never an alarm), amber at work, green ready or
 // done, grey off or handed over. Red is only a failure (a dead server, a lost connection), never a
@@ -91,6 +91,17 @@ export const lookOfSession = ({ session, denials, asks, isOffline }: LookParams)
 		: { tone: 'good', state: 'Idle' };
 };
 
+export const lookIn = (
+	{ asks, denials, machines }: Pick<Overview, 'asks' | 'denials' | 'machines'>,
+	session: ApiSessionSummary,
+): SessionLook =>
+	lookOfSession({
+		session,
+		asks,
+		denials: denials.filter((denial) => denial.ref === session.ref).length,
+		isOffline: isOffline(machines, session.machine),
+	});
+
 export const toneOfTask = (task: ApiTask): Tone => {
 	if (task.isHanded && !task.isClosed) {
 		return 'off';
@@ -154,30 +165,10 @@ export const describeSessionSub = (session: ApiSessionSummary, machines: ApiMach
 	return [describeKind(session.kind), offline, branch].filter(Boolean).join(' · ');
 };
 
-const titleOfTask = (tasks: ApiTask[], ref: string): string | null =>
-	tasks.find((task) => task.ref === ref)?.title ?? null;
-
-// Home never parks; Settings and crew's own pages park with their panes' titles.
-export const screenTitle = (
-	screen: Exclude<Screen, { kind: 'home' | 'settings' | 'page' }>,
-	sessions: ApiSessionSummary[],
-	tasks: ApiTask[],
-): string => {
-	if (screen.kind === 'list') {
-		return screen.list === 'tasks' ? 'All tasks' : 'Sessions';
-	}
-
-	return (
-		titleOfTask(tasks, screen.ref) ??
-		sessions.find((session) => session.ref === screen.ref)?.label ??
-		screen.ref
-	);
-};
-
 export const clip = (text: string, max: number): string =>
 	text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 
-// One line naming what an ask wants, for Needs you and the rail.
+// One line naming what an ask wants, for Needs you and the sidebar.
 export const askTitle = (ask: ApiAsk): string => {
 	switch (ask.kind) {
 		case 'permission':
@@ -215,11 +206,11 @@ export const latestLine = (session: ApiSession | null): string | null => {
 	return said ? oneLine(said.text) : null;
 };
 
-// A rail entry's third line: what it waits on when it needs you, else what it last said.
 // A session that checks nothing says so wherever it is listed, not only on its own card.
 export const skipNote = (session: Pick<ApiSessionSummary, 'mode'>): string =>
 	session.mode === 'skip' ? 'skips permissions' : '';
 
+// The sidebar's grey words: what it waits on when it needs you, else what it last said.
 export const subLineOf = (session: ApiSession | null): string | null => {
 	const ask = session?.asks[0];
 	const denial = session?.denials[0];
@@ -229,7 +220,7 @@ export const subLineOf = (session: ApiSession | null): string | null => {
 	}
 
 	if (denial) {
-		return `A call was blocked: ${oneLine(denial.summary)}`;
+		return oneLine(denial.summary);
 	}
 
 	return latestLine(session);

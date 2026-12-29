@@ -19,8 +19,8 @@ cd crew
 go build -o /tmp/crew . && go test ./...
 ```
 
-Tests never touch your real `~/.crew`. Live checks go against a throwaway home:
-`HOME=/tmp/x /tmp/crew …`.
+Tests never touch your real `~/.crew`. Live checks go against a throwaway home with its own tmux server
+([below](#running-the-server-from-source)).
 
 **The server** (Bun 1.5+; CI uses 1.5.0):
 

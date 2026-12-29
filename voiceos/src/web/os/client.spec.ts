@@ -42,6 +42,8 @@ interface Harness {
 	pending: number;
 }
 
+const ROW_MS = 40;
+
 const boot = (): Harness => {
 	const harness: Harness = {
 		client: null as never,
@@ -55,6 +57,7 @@ const boot = (): Harness => {
 
 	harness.client = createOsClient({
 		gatherMs: 0,
+		rowMs: ROW_MS,
 		retryDelay: () => 0,
 		fetchImpl: async (input, init) => {
 			harness.calls.push({
@@ -414,6 +417,8 @@ describe('load', () => {
 	});
 });
 
+const ROW = { kind: 'session', ref: 'store/main', limit: 30 } as const;
+
 describe('session_streamed', () => {
 	it("→ the session's own read again, never the lists", async () => {
 		const harness = boot();
@@ -431,6 +436,69 @@ describe('session_streamed', () => {
 		await settled(harness);
 
 		expect(reads(harness).slice(before)).toEqual(['/api/v1/sessions/store%2Fmain']);
+	});
+
+	const bootRow = async () => {
+		const harness = boot();
+		const { client } = harness;
+		const letGo = client.want(ROW);
+
+		client.start();
+		await settled(harness);
+		const before = reads(harness).length;
+
+		return {
+			...harness,
+			letGo,
+			emit: (type: string) => harness.sources[0]!.emit(JSON.stringify({ type, ref: 'store/main' })),
+			settle: () => settled(harness),
+			count: () => reads(harness).length - before,
+		};
+	};
+
+	it("a sidebar row's page → a steady stream is read during it, not only after", async () => {
+		const row = await bootRow();
+		const startedAt = Date.now();
+
+		// Each comes well inside the wait: a wait that started over each time would never read.
+		for (let sent = 0; sent < 20; sent += 1) {
+			row.emit('session_streamed');
+			await Bun.sleep(ROW_MS / 4);
+		}
+
+		const during = row.count();
+
+		expect(during).toBeGreaterThan(0);
+		expect(during).toBeLessThanOrEqual((Date.now() - startedAt) / ROW_MS + 1);
+		row.client.stop();
+	});
+
+	it("a sidebar row's page → streamed, then changed: one read, at once", async () => {
+		const row = await bootRow();
+
+		row.emit('session_streamed');
+		await row.settle();
+		row.emit('session_changed');
+		await row.settle();
+		expect(row.count()).toBe(1);
+		await Bun.sleep(ROW_MS * 2);
+		await row.settle();
+		expect(row.count()).toBe(1);
+		row.client.stop();
+	});
+
+	it.each([
+		['let go', (row: Awaited<ReturnType<typeof bootRow>>) => row.letGo()],
+		['stopped', (row: Awaited<ReturnType<typeof bootRow>>) => row.client.stop()],
+	] as const)("a sidebar row's page %s while it waits → no read", async (_name, leave) => {
+		const row = await bootRow();
+
+		row.emit('session_streamed');
+		await row.settle();
+		leave(row);
+		await Bun.sleep(ROW_MS * 2);
+		expect(row.count()).toBe(0);
+		row.client.stop();
 	});
 });
 

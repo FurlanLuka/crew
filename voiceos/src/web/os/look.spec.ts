@@ -7,7 +7,6 @@ import {
 	describeSessionSub,
 	lookOfSession,
 	latestLine,
-	screenTitle,
 	subLineOf,
 } from './look.js';
 import { MACHINES, permission, session, summary, task } from './spec-fixtures.js';
@@ -118,19 +117,6 @@ describe('askTitle', () => {
 	});
 });
 
-describe('screenTitle', () => {
-	it('a task by its title, a session by its label, a list by its name', () => {
-		expect(
-			screenTitle(
-				{ kind: 'session', ref: 'store-front/main#2' },
-				[],
-				[task(2, { title: 'Checkout retry' })],
-			),
-		).toBe('Checkout retry');
-		expect(screenTitle({ kind: 'list', list: 'tasks' }, [], [])).toBe('All tasks');
-	});
-});
-
 describe('latestLine', () => {
 	it('the last thing said, on one line; never a tool, a result or the words sent', () => {
 		const said = session({
@@ -166,7 +152,7 @@ describe('subLineOf', () => {
 		expect(subLineOf(session({ stream, asks: [permission], denials: [denial] }))).toBe(
 			'Run pnpm add @stripe/stripe-js?',
 		);
-		expect(subLineOf(session({ stream, denials: [denial] }))).toBe('A call was blocked: git push');
+		expect(subLineOf(session({ stream, denials: [denial] }))).toBe('git push');
 		expect(subLineOf(session({ stream }))).toBe('Done with the cart');
 		expect(subLineOf(null)).toBeNull();
 	});

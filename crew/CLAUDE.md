@@ -5,7 +5,8 @@
 - **`workspace.Resolve(ref)` reads once** and returns every repo with its path and config. Commands go through
   `mustResolve`; do not call `project.Get` in a loop.
 - **Workspace files change only through `workspace.Update`**, which locks: setup runners write at the same time.
-  Code that already holds the lock must not call it again.
+  Code that already holds the lock must not call it again. With a ref in hand use `updateFor`: a `check/<name>`
+  target has no workspace file.
 - **Refs**: `/` for people (`Ref.String()`, `dev.DisplayRef`). `--` only in tmux names, hostnames and filenames.
 - **A checkout's env files are the user's.** crew copies `.env` in once and reads them after that. Bindings and
   overrides go into the process's environment, never into a file.
@@ -15,7 +16,10 @@
 
 - stdout under `--json`, `fix --print` and `export -` is the document alone; progress goes to `human`. An
   empty list is `[]`, never null. Lists without `--json` are tab-separated.
-- What creates something returns at once and takes `--wait`. What removes a checkout or data takes `--dry-run`.
+- What starts setup runners returns at once and takes `--wait`.
+- A new command that removes something takes `--dry-run`. Not every old one does, and `crew trash empty --dry-run`
+  still empties it: read the help before trusting the flag.
+- A new noun for `rm` or `setup` is also a reserved project name (`reservedNames`).
 - Say the state after every action.
 - Only the launch view, `claude` and `open` may need a terminal. Everything else interactive is the page's.
 - A read the page uses gets its `--json` shape pinned by a golden (`cmd_golden_test.go`).

@@ -133,8 +133,9 @@ export interface QueryLaunch {
 	orientation: string;
 	model?: string;
 	claudeBin?: string;
-	// The tools for reaching other sessions: a fresh server per query. Forks get them too (their hooks
-	// deny the calls), so the session and its forks share one cached prefix.
+	// The tools for reaching other sessions: a fresh server per query. Forks get them too, so the session
+	// and its forks share one cached prefix; their hooks decide every call (none for an aside, reading
+	// for an ask).
 	peerServer?: () => McpSdkServerConfigWithInstance;
 }
 
@@ -206,7 +207,7 @@ export interface WorkerOptions {
 	peerServer?: () => McpSdkServerConfigWithInstance;
 	// A task's session: its worktree hooks and the install refusal (sessions/task-run.ts). The Crew
 	// session: the prompt before anything destructive (sessions/crew-guard.ts). Never
-	// part of the launch a fork copies: a fork has its own, which deny its tools.
+	// part of the launch a fork copies: a fork has its own, narrower ones.
 	hooks?: Partial<Record<HookEvent, HookCallbackMatcher[]>>;
 }
 

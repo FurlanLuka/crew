@@ -5,7 +5,8 @@
 // that says the same is no event. Pure.
 import { isRemoteSetupRef, toTaskRef } from '../shared/machine-ref.js';
 import type { Session, State } from '../shared/protocol.js';
-import { isAskOf, listGroups, readStatus } from './read.js';
+import { listActiveRefs } from '../shared/active.js';
+import { isAskOf, readStatus } from './read.js';
 import type { ApiEvent } from './schema.js';
 
 const keysOf = (...records: Record<string, unknown>[]): Set<string> =>
@@ -14,6 +15,7 @@ const keysOf = (...records: Record<string, unknown>[]): Set<string> =>
 // Everything else a session's read shows that lives outside its Session.
 const isSessionAroundChanged = (prev: State, next: State, ref: string): boolean =>
 	prev.names[ref] !== next.names[ref] ||
+	prev.colors[ref] !== next.colors[ref] ||
 	prev.modes[ref] !== next.modes[ref] ||
 	prev.attachments[ref] !== next.attachments[ref] ||
 	prev.active.includes(ref) !== next.active.includes(ref);
@@ -204,18 +206,14 @@ const diffMachines = (prev: State, next: State, events: ApiEvent[]): void => {
 	}
 };
 
-// Read off what the list says, so a session streaming (a new sessions record) is no event.
-const diffGroups = (prev: State, next: State, events: ApiEvent[]): void => {
-	if (
-		prev.groups === next.groups &&
-		prev.active === next.active &&
-		prev.sessions === next.sessions
-	) {
+// Its order moves with no session of its own changing: a renamed workstream takes another's place.
+const diffActive = (prev: State, next: State, events: ApiEvent[]): void => {
+	if (prev.active === next.active) {
 		return;
 	}
 
-	if (JSON.stringify(listGroups(prev)) !== JSON.stringify(listGroups(next))) {
-		events.push({ type: 'groups_changed' });
+	if (listActiveRefs(prev).join('\n') !== listActiveRefs(next).join('\n')) {
+		events.push({ type: 'active_changed' });
 	}
 };
 
@@ -267,7 +265,7 @@ export const diffStates = (prev: State, next: State): ApiEvent[] => {
 	diffServers(prev, next, events);
 	diffTools(prev, next, events);
 	diffMachines(prev, next, events);
-	diffGroups(prev, next, events);
+	diffActive(prev, next, events);
 	diffStatus(prev, next, events);
 
 	return dedupeEvents(events).filter((event) => !('ref' in event) || !isRemoteSetupRef(event.ref));

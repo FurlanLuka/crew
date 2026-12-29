@@ -1,32 +1,23 @@
-// The lists the big card can show, as collections: every task, the active sessions as
-// Chat groups them (the inactive ones on request), and what needs you; and a search that opens the one
-// session a name matches. Opening a row starts a new group, so the list waits in the history on the
-// left.
+// The lists the big card can show, as collections: every task, the active sessions
+// (the inactive ones on request), and what needs you; and a search that opens the one session a name
+// matches. Opening a row starts a new group, so Back leads to the list.
 import { action, param } from '../workspace/define-tool.js';
 import type { ActionSpec } from '../../../shared/os-protocol.js';
 import type { ApiSessionSummary } from '../../../api/schema.js';
 import { toLocalRef } from '../../../shared/machine-ref.js';
 import { z } from 'zod';
-import { countOf, joinNames } from '../../count.js';
+import { countOf } from '../../count.js';
 import { ListCard } from '../ListCard.js';
 import {
-	groupSessions,
 	groupTasks,
 	type ListGroup,
 	type ListRow,
+	listSessions,
 	type SessionsListing,
 	type SessionsQuery,
 } from '../lists.js';
 import { NeedsCard } from '../NeedsCard.js';
-import { isOffline } from '../../../api/needs.js';
-import {
-	lookOfSession,
-	machineTitle,
-	stateOfTask,
-	type Tone,
-	toneOfTask,
-	isManaged,
-} from '../look.js';
+import { lookIn, machineTitle, stateOfTask, type Tone, toneOfTask, isManaged } from '../look.js';
 import { listNeeds, type NeedRow } from '../needs.js';
 import type { Overview } from '../os-context.js';
 import { FindCard } from '../FindCard.js';
@@ -35,13 +26,13 @@ import { activateSession, taskVerb } from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
 import { loadOverview } from './overview.js';
 import { openByRefActions, openRef } from './session-tools.js';
-import { groupDetails, sessionDetails, startAction } from './manage-tools.js';
+import { sessionDetails, startAction } from './manage-tools.js';
 import { closeNowActions, closeTasksAction, withOwnNumber } from './task-tools.js';
 import { closedTasksAction } from './task-views.js';
 
 export interface ListPaneData {
 	groups: ListGroup[];
-	// Sessions only: what the list holds beyond its rows (the groups it names, what is hidden).
+	// Sessions only: what the list holds beyond its rows (what is hidden).
 	sessions?: Omit<SessionsListing, 'groups'>;
 }
 
@@ -50,7 +41,7 @@ export const toTasksList = (overview: Overview): ListPaneData => ({
 });
 
 export const toSessionsList = (overview: Overview, query: SessionsQuery = {}): ListPaneData => {
-	const { groups, ...sessions } = groupSessions({ ...overview }, query);
+	const { groups, ...sessions } = listSessions(overview, query);
 
 	return { groups, sessions };
 };
@@ -100,21 +91,20 @@ const listRows = {
 const needsCount = (data: ListPaneData): number =>
 	rowsOf(data).filter((row) => row.tone === 'needs').length;
 
-// What the sessions list holds, in words: "work, personal and other · 2 inactive hidden".
-const describeSessionsSubtitle = (data: ListPaneData): string => {
-	const sessions = data.sessions;
-	const heads = joinNames(data.groups.filter((group) => !group.isCrew).map((group) => group.head));
-	const hidden = sessions ? sessions.total - sessions.active : 0;
-
-	if (sessions?.only) {
-		return `Group · ${countOf(rowsOf(data).length, 'session')}`;
+// How many are active and how many the list hides: "5 active · 2 inactive hidden".
+const describeSessionsSubtitle = ({ sessions }: ListPaneData): string => {
+	if (!sessions) {
+		return '';
 	}
 
-	if (!sessions || sessions.isShowingAll) {
-		return heads;
-	}
+	const hidden = sessions.total - sessions.active;
 
-	return hidden > 0 ? [heads, `${hidden} inactive hidden`].filter(Boolean).join(' · ') : heads;
+	return [
+		`${sessions.active} active`,
+		hidden > 0 ? `${hidden} inactive${sessions.isShowingAll ? '' : ' hidden'}` : '',
+	]
+		.filter(Boolean)
+		.join(' · ');
 };
 
 export interface ListView {
@@ -145,10 +135,10 @@ export const LIST_VIEWS: Record<'tasks' | 'sessions', ListView> = {
 		tool: TOOL.sessions,
 		title: 'Sessions',
 		subtitle: (data) => describeSessionsSubtitle(data),
-		pane: 'the active sessions, by group',
+		pane: 'the active sessions',
 		noun: 'active session',
 		empty: 'No active sessions.',
-		hint: 'Say which to open: “open store-front”, or a group: “show the work group”',
+		hint: 'Say which to open: “open store-front”',
 		build: toSessionsList,
 	},
 };
@@ -192,42 +182,30 @@ const listTool = (view: ListView) =>
 export const allTasks = listTool(LIST_VIEWS.tasks);
 
 const sessionsFields = z.object({
-	// A group of Chat's, by id or by name as said.
-	group: z.string().optional(),
 	// The inactive sessions too.
 	all: z.boolean().optional(),
 });
 
-// What voice is told and says about the sessions list: the groups by name, so "open my work sessions"
-// finds one, and what is hidden.
+// What voice is told and says about the sessions list: how many, who needs you, what is hidden.
 const describeSessions = (data: ListPaneData) => {
 	const sessions = data.sessions;
 	const rows = rowsOf(data);
 	const needs = needsCount(data);
-	const groups = sessions?.named.map((group) => group.name) ?? [];
 	const needsLine = needs > 0 ? `, ${countOf(needs, 'needs', 'need')} you` : '';
-	const missing = sessions?.missing
-		? `No group is called ${sessions.missing}, so here are all of them. `
-		: '';
-	const shown = sessions?.only
-		? `${countOf(rows.length, 'session')} in ${sessions.only.name}`
-		: sessions?.isShowingAll
-			? `${countOf(sessions.total, 'session')}, ${sessions.active} active`
-			: `${countOf(sessions?.active ?? rows.length, 'active session')}${groups.length > 0 ? ` in ${countOf(groups.length, 'group')}: ${joinNames(groups)}` : ''}`;
+	const shown = sessions?.isShowingAll
+		? `${countOf(sessions.total, 'session')}, ${sessions.active} active`
+		: countOf(sessions?.active ?? rows.length, 'active session');
 
 	return {
-		title: sessions?.only ? sessions.only.name : LIST_VIEWS.sessions.title,
-		spokenTitle: sessions?.only ? `the ${sessions.only.name} group` : 'the sessions',
+		title: LIST_VIEWS.sessions.title,
+		spokenTitle: 'the sessions',
 		subtitle: LIST_VIEWS.sessions.subtitle(data),
 		summary: shown,
-		speech: `${missing}${shown}${needsLine}.`,
+		speech: `${shown}${needsLine}.`,
 		context: {
-			pane: sessions?.only
-				? `the sessions of the ${sessions.only.name} group`
-				: sessions?.isShowingAll
-					? 'every session, active ones by group, then the inactive ones'
-					: LIST_VIEWS.sessions.pane,
-			groups,
+			pane: sessions?.isShowingAll
+				? 'every session, the active ones, then the inactive ones'
+				: LIST_VIEWS.sessions.pane,
 			total: rows.length,
 			needYou: needs,
 			hiddenInactive: sessions && !sessions.isShowingAll ? sessions.total - sessions.active : 0,
@@ -235,8 +213,8 @@ const describeSessions = (data: ListPaneData) => {
 	};
 };
 
-// In place: one group, every session, or back to the active ones. Kept off the chips: the card has
-// its own quiet toggle.
+// In place: every session, or back to the active ones. Kept off the chips: the card has its own quiet
+// toggle.
 const sessionsViewActions = (data: ListPaneData): (ActionSpec | false | null)[] => {
 	const sessions = data.sessions;
 
@@ -247,31 +225,17 @@ const sessionsViewActions = (data: ListPaneData): (ActionSpec | false | null)[] 
 	const hidden = sessions.total - sessions.active;
 
 	return [
-		...sessions.named
-			.filter((group) => group.id !== sessions.only?.id)
-			.map((group) =>
-				action(
-					`group:${group.id}`,
-					`Show only the ${group.name} group`,
-					sessionsList.with({ group: group.id }),
-					{
-						suggest: false,
-						hint: `only when asked to show the ${group.name} group`,
-					},
-				),
-			),
 		!sessions.isShowingAll &&
-			!sessions.only &&
 			hidden > 0 &&
 			// Its label keeps clear of the root's "Show all sessions": that is the active ones.
 			action('all', 'Show the inactive sessions too', sessionsList.with({ all: true }), {
 				suggest: false,
 				hint: `only when the ${hidden} inactive ones are asked for`,
 			}),
-		(sessions.isShowingAll || sessions.only) &&
+		sessions.isShowingAll &&
 			action('active', 'Show only the active sessions', sessionsList, {
 				suggest: false,
-				hint: 'only when asked to show the active ones again, every group',
+				hint: 'only when asked to show the active ones again',
 			}),
 	];
 };
@@ -289,13 +253,7 @@ export const sessionsList = defineCollection({
 			placement: 'beside',
 			params: { ref: param.entity('The session') },
 			suggest: false,
-			hint: 'its name, its group and whether it is active: “details of store-front”',
-		}),
-		action('group_details', "Show a group's details", groupDetails, {
-			placement: 'beside',
-			params: { group: param.text('The group') },
-			suggest: false,
-			hint: "a click on a group's name",
+			hint: 'its name and whether it is active: “details of store-front”',
 		}),
 		startAction(),
 		action(
@@ -313,9 +271,6 @@ export const sessionsList = defineCollection({
 	],
 	component: ListCard,
 });
-
-// What a group request takes when said: the group's name.
-export const GROUP_PARAMS = { group: param.text("The group's name") };
 
 export interface NeedsPaneData {
 	rows: NeedRow[];
@@ -415,12 +370,7 @@ export const findSessions = (overview: Overview, name: string): FindPaneData['ma
 		ref: session.ref,
 		title: session.label,
 		sub: machineTitle(overview.machines, session.machine),
-		...lookOfSession({
-			session,
-			asks: overview.asks,
-			denials: overview.denials.filter((denial) => denial.ref === session.ref).length,
-			isOffline: isOffline(overview.machines, session.machine),
-		}),
+		...lookIn(overview, session),
 	}));
 	const tasks = (setup.length > 0 ? [] : overview.tasks)
 		.filter((task) => !task.isClosed)

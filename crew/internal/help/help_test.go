@@ -319,10 +319,10 @@ func TestSkillStaysShort(t *testing.T) {
 	}
 }
 
-// Every session loads the root CLAUDE.md whole, and a half's own once it reads a file there. They grew by a
-// few lines a change to 84 KB, so a cap: how one thing works belongs in a comment beside it.
+// Every session loads the root CLAUDE.md whole, and a half's own once it reads a file there. Hence a
+// cap, close enough to be felt: a new line that does not fit takes an old one's place.
 func TestInstructionsStayShort(t *testing.T) {
-	for file, limit := range map[string]int{"CLAUDE.md": 8_000, "crew/CLAUDE.md": 4_000, "voiceos/CLAUDE.md": 4_000} {
+	for file, limit := range map[string]int{"CLAUDE.md": 7_000, "crew/CLAUDE.md": 3_000, "voiceos/CLAUDE.md": 3_000} {
 		if text := pluginFiles(t, file)[file]; len(text) > limit {
 			t.Errorf("%s is %d bytes, over %d: cut a line, or move it beside the code it is about", file, len(text), limit)
 		}
