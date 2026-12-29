@@ -21,9 +21,6 @@ type Binding struct {
 	Server string
 }
 
-// Key is the binding's identity.
-func (b Binding) Key() BindingKey { return BindingKey{Var: b.Var, Server: b.Server} }
-
 // BindingKey is a binding's identity within its project: a var, project-wide
 // (Server == "", every dev server of the project) or scoped to one server —
 // a monorepo's web app and its worker want different siblings. The two

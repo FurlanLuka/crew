@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attachFileTo } from '../../src/gateway/attach.js';
 import { startGateway, type Gateway } from '../../src/gateway/server.js';
-import { parseChats, toChatInfo } from '../../src/crew/adapter.js';
+import { toChatInfo } from '../../src/crew/adapter.js';
 import { createFirstRun } from '../../src/memory/first-run.js';
 import type { Os } from '../../src/os/os.js';
 import { fakeClock, tick } from '../../src/os/test-support.js';
@@ -74,13 +74,8 @@ export const startPageServer = ({
 	const claude: PageServer['claude'] = { status: { isInstalled: true, isSignedIn: true } };
 
 	// The plain sessions it starts with are listed only by a store that has them.
-	const readChats = async () => {
-		const reply = await crew.runCrew('local', { type: 'ls_chats' });
-
-		return reply.kind === 'ran' ? parseChats(reply.result.stdout) : [];
-	};
-
-	const seededChats = readChats().then((chats) => new Set(chats.map((chat) => chat.id)));
+	const readChats = () => crew.machines.local?.chats ?? [];
+	const seededChats = new Set(readChats().map((chat) => chat.id));
 	// Made here and listed once: gone from crew, it is gone from the list too.
 	const madeChats = new Set<string>();
 	const filesRoot = mkdtempSync(join(tmpdir(), 'voiceos-page-files-'));
@@ -95,7 +90,7 @@ export const startPageServer = ({
 		const reply = await crew.runCrew('local', { type: 'ls_worktrees' });
 		const rows: { ref?: unknown }[] =
 			reply.kind === 'ran' ? (JSON.parse(reply.result.stdout || '[]') as { ref?: unknown }[]) : [];
-		const kept = (await readChats()).map(toChatInfo);
+		const kept = readChats().map(toChatInfo);
 		const { sessions, order } = store.state;
 		const listed = order.flatMap((ref) => {
 			const session = sessions[ref];
@@ -121,9 +116,8 @@ export const startPageServer = ({
 			.filter((ref) => ref && !ref.startsWith('check/') && !sessions[ref])
 			.map((ref) => createWorktree(ref));
 
-		const seeded = await seededChats;
-		const chats = (await readChats())
-			.filter((chat) => !seeded.has(chat.id))
+		const chats = readChats()
+			.filter((chat) => !seededChats.has(chat.id))
 			.map(toChatInfo)
 			.filter((chat) => !sessions[chat.ref]);
 

@@ -14,7 +14,6 @@ export const SECTION_IDS = [
 	'phone',
 	'voice',
 	'say',
-	'discord',
 	'updates',
 	'backups',
 	'network',
@@ -64,13 +63,6 @@ export const SECTIONS: SettingsSection[] = [
 		title: 'What you can say',
 		sub: 'In your own words. These are examples',
 		hint: 'examples of what to say: “what can I say”, “help”',
-	},
-	{
-		id: 'discord',
-		head: 'System',
-		title: 'Discord',
-		sub: 'Sessions post messages and files there when you ask',
-		hint: 'where messages and images go: “discord settings”',
 	},
 	{
 		id: 'updates',

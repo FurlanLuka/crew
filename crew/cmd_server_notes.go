@@ -9,8 +9,8 @@ import (
 	"github.com/FurlanLuka/crew/crew/internal/voice"
 )
 
-// crew server debug-notes [show <n>] and crew server notes: what the developer
-// said to the server, read on the main (a remote reaches them through relayToMain).
+// crew server debug-notes [show <n>]: what the developer typed as /debug in Chat,
+// read on the main (a remote reaches it through relayToMain).
 
 func mustDebugNotes() []voice.DebugNote {
 	notes, err := voice.ReadDebugNotes()
@@ -110,31 +110,4 @@ func renderDebugNote(n voice.DebugNote) string {
 		fmt.Fprintf(&b, "dev offer: %s\n", *n.DevOffer)
 	}
 	return b.String()
-}
-
-func listNotes(q logsQuery) {
-	var keys []string
-	if !q.all {
-		keys = []string{voice.ToNotesKey(q.workspace)}
-	}
-	byKey, order, err := voice.ReadNotes(keys)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
-	}
-	notes := []voice.Note{}
-	for _, key := range order {
-		// --lines counts per workspace: --all is one list per workspace, as the server reads them.
-		notes = append(notes, voice.Newest(voice.FilterNotes(byKey[key], q.filter, time.Local), q.lines)...)
-	}
-	if jsonOutput {
-		printJSON(map[string]any{"notes": notes})
-		return
-	}
-	if len(notes) == 0 && !q.all && q.filter.Grep == "" && q.filter.Since.IsZero() {
-		fmt.Fprintf(os.Stderr, "No notes for %s yet.\n", voice.NameNotes(keys[0]))
-	}
-	for _, n := range notes {
-		fmt.Printf("%s\t%s\t%s\n", n.Workspace, n.At, n.Text)
-	}
 }

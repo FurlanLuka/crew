@@ -204,8 +204,6 @@ func RecordHealth(ref Ref, h *Health) error {
 	return updateWorktree(ref, func(wt *Worktree) { wt.Health = h })
 }
 
-func ClearHealth(ref Ref) error { return RecordHealth(ref, nil) }
-
 // Verify finishes what a worktree is missing, then checks it, one runner
 // per project: a project with no checkout is checked out and installed, one
 // with a recorded install failure is installed again, and every project's

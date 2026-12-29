@@ -1,6 +1,4 @@
 // Settings as the big card: a list like Sessions, each row opening its card beside.
-import { describeDiscordTarget } from '../../discord-status.js';
-import { useDiscord } from '../../use-discord.js';
 import { usePhoneCount } from '../../use-your-phone.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { useOsActions, useOverview, usePane } from '../os-context.js';
@@ -34,7 +32,6 @@ export const SettingsCard = () => {
 	const { machines } = useOverview();
 	const { missingKeys, isPhoneKey } = useOsActions();
 	const { run, side, sideArgs, title, subtitle } = usePane();
-	const discord = useDiscord();
 	const update = useUpdateState();
 	const phoneCount = usePhoneCount();
 	const usage = describeUsage(useResource({ kind: 'status' })?.data?.usage);
@@ -46,14 +43,6 @@ export const SettingsCard = () => {
 		say: { sub: 'Examples' },
 		machines: describeMachines(machines),
 		updates: describeUpdates(update),
-		discord:
-			discord.view.kind === 'on'
-				? {
-						sub: `Messages and images go to ${describeDiscordTarget(discord.status)}`,
-						tone: 'good',
-						state: 'On',
-					}
-				: { sub: 'Messages and images from your sessions' },
 	};
 
 	return (

@@ -47,8 +47,8 @@ The `crew` skill's rules hold here, "Never" included. On top of them:
   `--dry-run` where there is one, then ask.
 - Missing tools: `crew doctor`. Say what `crew doctor --install --yes` will install and get a yes first
   (`--with-claude` only for Claude Code). If it stops at sudo, hand the user the exact line.
-- Keys and bot tokens go in on stdin, by the user: `pbpaste | crew server keys set soniox`,
-  `pbpaste | crew server discord setup`. Never in a command line, a file or your reply.
+- Keys go in on stdin, by the user: `pbpaste | crew server keys set soniox`. Never in a
+  command line, a file or your reply.
 - A change refused with "crew 8.0 has not finished updating its records" means a running 7.x
   server holds them: hand the user `crew server restart`.
 - If a command fails, show the error and the fix it suggests.

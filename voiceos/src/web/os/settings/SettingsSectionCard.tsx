@@ -3,7 +3,6 @@
 import type { ToolViewProps } from '../workspace/define-tool.js';
 import type { ComponentType } from 'react';
 import { BackupSettings } from './BackupSettings.js';
-import { DiscordSettings } from './DiscordSettings.js';
 import { DiskSettings } from './DiskSettings.js';
 import { NetworkSettings } from './NetworkSettings.js';
 import { UninstallSettings } from './UninstallSettings.js';
@@ -20,7 +19,6 @@ const BODIES: Record<SectionId, ComponentType> = {
 	voice: VoiceSettings,
 	say: SaySettings,
 	machines: MachinesSettings,
-	discord: DiscordSettings,
 	updates: UpdateSettings,
 	backups: BackupSettings,
 	network: NetworkSettings,

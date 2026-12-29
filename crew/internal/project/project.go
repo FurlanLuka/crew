@@ -259,21 +259,6 @@ func Get(name string) *Project {
 	return nil
 }
 
-// Update saves changes to an existing project in the pool.
-func Update(proj Project) error {
-	projects, err := List()
-	if err != nil {
-		return err
-	}
-	for i, p := range projects {
-		if p.Name == proj.Name {
-			projects[i] = proj
-			return save(projects)
-		}
-	}
-	return fmt.Errorf("project '%s' not found", proj.Name)
-}
-
 // validateServerName: a server name becomes a tmux window, a log file and
 // half of a {{project/server}} token, so it is kept to what all three can
 // carry.

@@ -233,7 +233,7 @@ describe('the Setup session', () => {
 
 		await card.locator('[data-check="added"][data-state="ok"]').waitFor();
 		h.server.store.dispatch({ type: 'turn_ended', ref: SETUP_REF, costUsd: 0, text: 'Done.' });
-		await h.server.crew.runCrew('local', { type: 'rm_project', name: 'infra-ops', confirm: true });
+		h.server.crew.removeRepo('infra-ops');
 		await card.waitFor({ state: 'detached' });
 		await context.close();
 	});
@@ -320,21 +320,10 @@ describe('the Setup session', () => {
 
 	it('a workstream renamed while its session is open → the session closes, and says its new name', async () => {
 		const { context, page } = await openQuiet(`/chat/session/${FRONT}`);
-		const main = h.server.crew.machines.local?.worktrees.find((each) => each.ref === FRONT);
 
 		await bigCard(page).locator('h2', { hasText: 'store-front' }).waitFor();
-
-		if (main) {
-			main.devRunning = false;
-		}
-
-		const reply = await h.server.crew.runCrew('local', {
-			type: 'rename_workstream',
-			ref: FRONT,
-			name: 'cart',
-		});
-
-		expect(reply).toMatchObject({ kind: 'ran', result: { code: 0 } });
+		await h.server.crew.runCrew('local', { type: 'dev_stop', ref: FRONT });
+		h.server.crew.renameWorkstream(FRONT, 'cart');
 		h.server.store.dispatch({ type: 'worker_exited', ref: FRONT, error: null });
 		unlist();
 		await page.getByText(/is called store-front\/cart now/).waitFor({ timeout: 10_000 });

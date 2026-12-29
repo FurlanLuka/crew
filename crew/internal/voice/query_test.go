@@ -53,11 +53,11 @@ func TestClockTimeMatchesTheUTCLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := LogFilter{Since: since}
-	if _, ok := f.Match([]byte(`{"ts":"2026-09-30T08:02:00.000Z","level":"info","cat":"a","msg":"m"}`)); !ok {
+	m := LogFilter{Since: since}.matcher()
+	if _, ok := m.match([]byte(`{"ts":"2026-09-30T08:02:00.000Z","level":"info","cat":"a","msg":"m"}`)); !ok {
 		t.Fatal("10:02 in +02 must include the 08:02Z line")
 	}
-	if _, ok := f.Match([]byte(`{"ts":"2026-09-30T08:01:59.999Z","level":"info","cat":"a","msg":"m"}`)); ok {
+	if _, ok := m.match([]byte(`{"ts":"2026-09-30T08:01:59.999Z","level":"info","cat":"a","msg":"m"}`)); ok {
 		t.Fatal("a line before 10:02 local must be left out")
 	}
 }
@@ -96,7 +96,7 @@ func TestLogFilterMatch(t *testing.T) {
 		{"malformed", LogFilter{}, []byte(`{"ts":"2026-09-30T08:00:00.000Z",`), false},
 	}
 	for _, c := range cases {
-		if _, got := c.f.Match(c.raw); got != c.want {
+		if _, got := c.f.matcher().match(c.raw); got != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
@@ -215,56 +215,5 @@ func TestDebugNotes_TheShapeWithoutVoice(t *testing.T) {
 		if !strings.Contains(string(encoded), `"`+list+`":[]`) {
 			t.Errorf("%s is not [] in %s", list, encoded)
 		}
-	}
-}
-
-func TestNotesKeysSharedTable(t *testing.T) {
-	// One table for both sides: voiceos/src/shared/notes.spec.ts reads it too.
-	data, err := os.ReadFile("../../../voiceos/test/fixtures/shared/notes-keys.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cases []struct {
-		Name string `json:"name"`
-		Key  string `json:"key"`
-		File string `json:"file"`
-	}
-	if err := json.Unmarshal(data, &cases); err != nil {
-		t.Fatal(err)
-	}
-	if len(cases) == 0 {
-		t.Fatal("empty table")
-	}
-	for _, c := range cases {
-		key := ToNotesKey(c.Name)
-		if key != c.Key || NotesFileName(key) != c.File {
-			t.Errorf("%q → %q / %q, want %q / %q", c.Name, key, NotesFileName(key), c.Key, c.File)
-		}
-		if back, ok := notesKeyOf(c.File); !ok || back != c.Key {
-			t.Errorf("file %q → %q, want %q", c.File, back, c.Key)
-		}
-	}
-}
-
-func TestParseAndFilterNotes(t *testing.T) {
-	data := []byte("# store-front\n- 2026-09-30 09:58 — check the image sizes\n- 2026-09-30 10:05 — try a different tone\n- an old note with no time\nnot a note\n")
-	notes := ParseNotes("store-front", data)
-	want := []Note{
-		{Workspace: "store-front", At: "2026-09-30 09:58", Text: "check the image sizes"},
-		{Workspace: "store-front", At: "2026-09-30 10:05", Text: "try a different tone"},
-		{Workspace: "store-front", At: "", Text: "an old note with no time"},
-	}
-	if !reflect.DeepEqual(notes, want) {
-		t.Fatalf("got %+v", notes)
-	}
-	since, _ := ParseWhen("10:00", queryNow)
-	if got := FilterNotes(notes, LogFilter{Since: since}, plus2); len(got) != 1 || got[0].Text != "try a different tone" {
-		t.Fatalf("since %+v", got)
-	}
-	if got := FilterNotes(notes, LogFilter{Grep: "IMAGE"}, plus2); len(got) != 1 || got[0].At != "2026-09-30 09:58" {
-		t.Fatalf("grep %+v", got)
-	}
-	if general := ParseNotes(GeneralNotes, []byte("- 2026-09-30 09:00 — x\n")); general[0].Workspace != "general" {
-		t.Fatalf("general %+v", general)
 	}
 }

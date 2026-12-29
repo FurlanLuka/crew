@@ -36,7 +36,6 @@ describe('needsDeveloper', () => {
 		'crew server phones add --name=iPad',
 		'crew server phones rm p1',
 		'crew server tailscale off',
-		'crew server discord off',
 		'crew server machines run vm1 -- rm workstream store-front/main',
 		'crew server machines run vm1 -- server stop',
 		// The server's commands take no dry run either.
@@ -45,7 +44,6 @@ describe('needsDeveloper', () => {
 		'crew server remote stop --dry-run',
 		'crew server machines rm vm1 --dry-run',
 		'crew server tailscale serve --dry-run',
-		'crew server discord off --dry-run',
 		'crew server machines run vm1 -- server stop --dry-run',
 	];
 

@@ -1,6 +1,6 @@
 # Launching, and crew's server
 
-Opening Claude or an editor on a workstream; the server behind Chat: lifecycle, keys, machines, phones, Tailscale, Discord, dev push, logs and debug notes.
+Opening Claude or an editor on a workstream; the server behind Chat: lifecycle, keys, machines, phones, Tailscale, dev push, logs and debug notes.
 
 ```
 crew claude <project>[/<workstream>]                     Claude Code in this terminal, in the worktree
@@ -94,41 +94,6 @@ must exist, home when none is given, `~` is home; nothing is created) and prints
 server lists each as `chat/<id>` (`vm1:chat/<id>` on a remote) beside the worktrees; the user usually makes
 them from crew's server (Start a session). `chat` is a reserved workspace name.
 
-**Discord.** Optional: a bot of the user's own on their Discord server, which `crew server discord
-send` posts text and files through (next section); there is no voice in Discord. The user makes the bot
-(Discord Developer Portal → app → Bot → copy the token) and invites it with View Channel, Send
-Messages and Attach Files; then `crew server discord setup` reads the token from stdin (hidden at a
-terminal — hand the user `pbpaste | crew server discord setup`, never put the token in a command
-line or your reply). A rejected token is not saved; an accepted one goes to
-`~/.config/crew-voiceos/discord.key` (owner-only). It then decides the server (the only one the bot
-is in, else `--guild=<id>`) and the channel messages go to: `--text-channel=<name|id>`, else the
-one an earlier setup on that server picked, else a text channel named `voice-os` or `crew`, else
-the first text channel as Discord lists them; a server with only voice channels gets a voice
-channel's own chat. It checks the bot's View Channel, Send Messages and Attach Files and writes
-`~/.crew/voiceos/discord.json` (`{guild,channel?,channel_name?,guild_name,text_channel?,text_channel_name?}`;
-`channel` is a voice channel, recorded when there is one, whose chat `--text-channel=voice` means).
-It prints `server: Private (155…)`, `messages: #crew (1001…)`, `ready: …`; a server with nowhere
-to post, or a `--guild`/`--text-channel` it cannot find, lists `<id>\t<name>` and exits 1, and a
-rerun with nothing pasted reuses the saved token. `--user` from earlier builds is accepted and
-ignored with one note. With no token at all it prints the four setup steps. `crew server discord
-status` prints `<field>\t<value>` rows — setup, token, server, messages, and the voice channel when
-one is recorded; `--json`: `{set_up, token, config|null}`. `crew server discord off` removes
-discord.json and the token (`removed\t<path>` per file).
-
-**Posting to the user's Discord: `crew server discord send`.** Only when the user asks you to send
-something there ("send that screenshot to Discord") — never on your own. `--text=<message>` (or text
-piped on stdin) and any number of `--file=<path>` (at most 10, each at most 10 MB; text over 2000
-characters goes as `message.md`); every limit is checked first, so it posts whole or not at all,
-and mentions never ping. It prints `sent to <where>: <link>`; `--json`: `{channel, channel_name,
-message, link, files, text_attached, is_voice_chat}`. It works the same on the main and on a remote:
-a remote stages the message under `~/.crew/discord-out/<id>/` and the main fetches it over scp and
-posts it with its token (the token never leaves the main). Messages go to the channel setup
-picked; `crew server discord setup --text-channel=<name|id>` moves them (the bot needs View
-Channel, Send Messages and Attach Files; `voice` is the voice channel's own chat; a rerun without
-the flag keeps it). `crew server discord channels` lists where a message can go
-(`<id>\t<name>\t<text|voice>`, marking the voice channel and the current one). A session is told
-about `send` in its orientation only when Discord is set up (on a remote, when the main says so).
-
 **Phones.** A phone or tablet opens Chat by a link of its own. `crew server phones add [--name=<name>]`
 prints the link once (`<base>/phone/<key>`; only the key's sha256 is kept in
 `~/.crew/voiceos/phones.json`, so a lost link means rm and add again), then a line saying how it
@@ -185,10 +150,7 @@ another machine):
   (sessions, asks; what was said and heard on notes from earlier builds) and then the main's log within
   `at ± --around` (30s), saying so when that stretch has rotated out. `--json`:
   `{"notes":[{n,at,view,text}]}` / `{"note":{…},"lines":[…]}`.
-- `crew server notes [<workspace>|--all]` — the notes the developer said to earlier builds (bare: the
-  general ones; a workspace any way the server named it); nothing adds to them now. `--json`:
-  `{"notes":[{workspace,at,text}]}`.
 
-Notes and debug notes live on the main; on a remote they come through the link and fail with the
+Debug notes live on the main; on a remote they come through the link and fail with the
 reason (exit 1) when the main is not connected. Unknown flags are an error. Start from a debug
 note: `crew server debug-notes`, then `show <n>`, then widen with `crew server logs --since=… --until=…`.

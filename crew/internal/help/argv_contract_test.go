@@ -63,10 +63,59 @@ func TestWalkArgv(t *testing.T) {
 		"voice tailscale status --json":          "",
 		"voice tailscale serve":                  "",
 		"voice tailscale off":                    "",
+		"voice notes --all":                      "'notes' is not a command of crew server",
+		"voice discord status --json":            "'discord' is not a command of crew server",
 		"dev logs a/b web -f --lines=10":         "",
 	} {
 		if got := walkArgv(strings.Fields(argv)); got != want {
 			t.Errorf("walkArgv(%s) = %q, want %q", argv, got, want)
+		}
+	}
+}
+
+// Commands only a terminal, a script or a 7.x server sends: no page fixture
+// covers them, so each spelling is walked here.
+func TestTerminalOnlySpellings(t *testing.T) {
+	for _, argv := range []string{
+		"ls workspaces --json",
+		"ls bindings store-front --check=store-front/main --json",
+		"ls bases store-front --json",
+		"ls chats --json",
+		"add project --scan --json",
+		"import - --plan --json",
+		"import - project store-api --path=/code/store-api --replace --name=store-api-2 --setup=pnpm --env-cmd=make --json",
+		"import - workspace store-front --pull --no-install --no-smoke --json",
+		"import - --all --replace --json",
+		"export --projects=store-front,store-api --workspaces=store-front -",
+		"voice status --json",
+		"voice stop",
+		"voice machines ls --json",
+		"voice machines rename vm1 box --json",
+		"voice keys status --json",
+		"debug --tail=50",
+		"doctor --json",
+		"migrate --dry-run --json",
+		"config refresh",
+		"rm repo signals --keep-clone",
+		"rm repo store-front/main store-api --dry-run --json",
+		"dev add store-api --name=api --rename=server --port=0 --cmd=serve --dir=apps/api",
+		"dev rm store-api worker",
+		"add binding store-front/web --var=API_URL --value={{store-api}} --dry-run --json",
+		"add binding store-front --scan --apply --json",
+		"rm binding store-front/web API_URL",
+		"add workspace store-front store-front store-api --json",
+		"rm workspace store-front signals --dry-run --json",
+		"rm admin",
+		"add worktree store-front/wrk2 --pull --json",
+		"rm worktree store-front/wrk1 --dry-run --json",
+		"rename worktree store-front/wrk1 checkout --json",
+		"rename workstream store-front/wrk1 checkout",
+		"duplicate store-front/main wrk3 --json",
+		"task ls store-front/main --all --json",
+		"tool ls --json",
+	} {
+		if err := walkArgv(strings.Fields(argv)); err != "" {
+			t.Errorf("%s: %s", argv, err)
 		}
 	}
 }

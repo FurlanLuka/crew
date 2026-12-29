@@ -31,7 +31,7 @@ func cmdMigrate() {
 	}
 
 	if jsonOutput && dryRun {
-		// crew's page reads the moves; the plan text is narration, on stderr under --json.
+		// The moves are the data; the plan text is narration, on stderr under --json.
 		fmt.Fprint(human, workspace.FormatPlan(plan))
 		printJSON(migrationRows(plan))
 		return

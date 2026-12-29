@@ -18,7 +18,7 @@ import (
 )
 
 // cmdServer is crew's server — its page, Chat, in one process:
-// crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev].
+// crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|phones|tailscale|dev].
 // Bare `crew server` is its status; bare `crew` is the start with the
 // browser (cmdBare).
 func cmdServer() { serverDispatch(os.Args[2:], "status") }
@@ -104,7 +104,7 @@ func serverDispatch(args []string, bare string) {
 		fmt.Println("Stopped crew's server and the Claude sessions it was running. Their conversations resume on the next start.")
 	case "status":
 		voicePrint(voice.Inspect())
-	case "logs", "debug-notes", "notes":
+	case "logs", "debug-notes":
 		voiceQuery(append([]string{sub}, args...))
 	case "keys":
 		voiceKeys(args)
@@ -115,8 +115,6 @@ func serverDispatch(args []string, bare string) {
 		voiceAttach()
 	case "machines":
 		voiceMachines(args)
-	case "discord":
-		voiceDiscord(args)
 	case "phones":
 		voicePhones(args)
 	case "tailscale":
@@ -127,9 +125,28 @@ func serverDispatch(args []string, bare string) {
 		// The detached dev push runner (voice.StartDevPush): nothing waits on its output.
 		voiceDevRunner(args)
 	default:
-		fmt.Fprintf(os.Stderr, "Usage: crew server [start|stop|restart|status|logs|debug-notes|notes|keys|remote|machines|discord|phones|tailscale|dev] [--no-open]\n")
+		if line := removedServerSub(sub); line != "" {
+			fmt.Fprintln(os.Stderr, line)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "Usage: crew server [start|stop|restart|status|logs|debug-notes|keys|remote|machines|phones|tailscale|dev] [--no-open]\n")
 		os.Exit(1)
 	}
+}
+
+// removedServerSub is what a word crew server no longer has says, "" for any
+// other: each may have left something on the main that crew does not delete, a
+// bot's token among it. This may be a remote, and there may be nothing left, so
+// neither line claims more.
+func removedServerSub(sub string) string {
+	switch sub {
+	case "discord":
+		return "Error: crew no longer posts to Discord. A main that had it set up may still hold the bot's token, in " +
+			"~/.config/crew-voiceos/discord.key: \"If you had Discord set up\" in the Chat guide says what to remove."
+	case "notes":
+		return "Error: crew no longer reads project notes. Any you took are still on the main, in ~/.crew/voiceos/notes."
+	}
+	return ""
 }
 
 // cmdBare is crew with no command: its server started when needed and the

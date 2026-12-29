@@ -1273,7 +1273,7 @@ func runBindingScan(owner bindingOwner, apply bool) {
 		fmt.Printf("\nAdded %s to %s.\n", words.Count(applied, "binding"), owner.Target)
 		return
 	}
-	fmt.Printf("\nRe-run with --apply to add these, or pick them one by one on crew's page (run crew).\n")
+	fmt.Printf("\nRe-run with --apply to add these, or add one with crew add binding.\n")
 }
 
 // scanRow is one crew add binding --scan row.

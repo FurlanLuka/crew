@@ -14,15 +14,6 @@ import (
 // ErrClosed refuses a change to a closed task.
 var ErrClosed = errors.New("the task is closed — crew task reopen first")
 
-// SetStatus moves a task to a status. A closed task only reopens.
-func SetStatus(t *Task, to Status, now time.Time) error {
-	if t.IsClosed() {
-		return ErrClosed
-	}
-	t.Status, t.Updated = to, now
-	return nil
-}
-
 // limitReached says why a task may not start another run, "" when it may.
 // A resume starts no round, so only the budget can stop it.
 func limitReached(t Task, resume bool) string {

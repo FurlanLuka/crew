@@ -267,12 +267,10 @@ describe('the Workstreams page', () => {
 		const card = await openWorkstream(page, FRONT);
 
 		await card.locator('.srv-line[data-server="web"]').waitFor({ timeout: 5000 });
-		await h.server.crew.runCrew('local', {
-			type: 'dev_add',
-			project: 'store-front',
+		h.server.crew.addDevServer('store-front', {
 			name: 'docs',
+			command: 'npm run docs',
 			port: 3300,
-			cmd: 'npm run docs',
 		});
 		await card.locator('.srv-line[data-server="docs"]').waitFor({ timeout: 10_000 });
 		await context.close();

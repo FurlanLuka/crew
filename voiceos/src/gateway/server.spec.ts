@@ -143,14 +143,14 @@ describe('gateway', () => {
 			fetch(`http://localhost:${port}/api/crew`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json', ...headers },
-				body: JSON.stringify({ machine: 'local', command: { type: 'ls_workspaces' } }),
+				body: JSON.stringify({ machine: 'local', command: { type: 'ls_projects' } }),
 			});
 
 		const answered = await send({ origin: createOrigin(port), cookie });
 
 		expect(answered.status).toBe(200);
 		expect(await answered.json()).toEqual({ code: 0, stdout: '[]', stderr: '', json: [] });
-		expect(commands).toEqual([['local', { type: 'ls_workspaces' }]]);
+		expect(commands).toEqual([['local', { type: 'ls_projects' }]]);
 		expect((await send({ origin: createOrigin(port) })).status).toBe(401);
 		expect((await send({ origin: 'http://evil.example', cookie })).status).toBe(403);
 	});
@@ -160,7 +160,7 @@ describe('gateway', () => {
 		const response = await fetch(`http://localhost:${port}/api/crew`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json', origin: createOrigin(port), cookie },
-			body: JSON.stringify({ machine: 'local', command: { type: 'ls_workspaces' } }),
+			body: JSON.stringify({ machine: 'local', command: { type: 'ls_projects' } }),
 		});
 
 		expect(response.status).toBe(503);
