@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	osexec "os/exec"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -142,8 +141,8 @@ func serverDispatch(args []string, bare string) {
 func removedServerSub(sub string) string {
 	switch sub {
 	case "discord":
-		return "Error: crew no longer posts to Discord. A main that had it set up may still hold the bot's token (" +
-			filepath.Join(voice.KeysDir(), "discord.key") + "): docs/guides/chat.md, \"If you had Discord set up\", says what to remove."
+		return "Error: crew no longer posts to Discord. A main that had it set up may still hold the bot's token, in " +
+			"~/.config/crew-voiceos/discord.key: \"If you had Discord set up\" in the Chat guide says what to remove."
 	case "notes":
 		return "Error: crew no longer reads project notes. Any you took are still on the main, in ~/.crew/voiceos/notes."
 	}

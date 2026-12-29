@@ -198,7 +198,7 @@ func TestServerSub(t *testing.T) {
 
 func TestRemovedServerSub(t *testing.T) {
 	for sub, want := range map[string]string{
-		"discord": filepath.Join(voice.KeysDir(), "discord.key"),
+		"discord": "token, in ~/.config/crew-voiceos/discord.key",
 		"notes":   "on the main, in ~/.crew/voiceos/notes",
 		"nope":    "",
 	} {
