@@ -70,13 +70,6 @@ export const SAY_GROUPS: SayGroup[] = [
 		],
 	},
 	{
-		head: 'Groups',
-		examples: [
-			{ says: 'put signals in work', does: 'Moves it there', action: anywhere('group_named') },
-			{ says: 'show the work group', does: 'Lists its sessions', action: anywhere('group') },
-		],
-	},
-	{
 		head: 'In a conversation',
 		examples: [
 			{

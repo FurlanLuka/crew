@@ -210,8 +210,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
 	.os-screen,
-	.os-side,
-	.os-entry {
+	.os-side {
 		animation: none;
 	}
 }
@@ -269,6 +268,8 @@
 }
 .os-pane-btns {
 	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
 	gap: 10px;
 }
 .os-pane-btn {
@@ -630,19 +631,6 @@
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 	color: var(--label-3);
-}
-.os-lbl-btn {
-	padding: 0;
-	border: 0;
-	background: none;
-	color: inherit;
-	font: inherit;
-	letter-spacing: inherit;
-	text-transform: inherit;
-}
-.os-lbl-btn:hover,
-.os-lbl-btn[aria-pressed="true"] {
-	color: var(--label);
 }
 /* Each row is a card of its own. */
 .os-list-row {
@@ -1024,137 +1012,6 @@
 	padding: 0;
 }
 
-/* Left: the history of the big card, three lines of text each. It comes in with the first entry:
-   until then the big card has the width and the lists sit in the top bar. */
-.os-rail {
-	position: relative;
-	width: 220px;
-	flex: none;
-	min-height: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
-	padding-left: 4px;
-	animation: os-rail-in 0.45s cubic-bezier(0.32, 0.72, 0, 1) both;
-}
-/* The rail's width and the gap after it, so the card gives its room up as the rail slides in. */
-@keyframes os-rail-in {
-	from {
-		margin-left: -244px;
-		opacity: 0;
-	}
-}
-.os-top-lists {
-	display: flex;
-	gap: 6px;
-	margin-left: 10px;
-}
-.os-top-lists .os-pane-btn {
-	height: 28px;
-	padding: 0 10px;
-	font-size: 12px;
-}
-.os-rail-line {
-	position: absolute;
-	left: 0;
-	top: 0;
-	width: 20px;
-	height: 100%;
-	pointer-events: none;
-}
-.os-rail-line line {
-	stroke: rgba(255, 255, 255, 0.1);
-	stroke-width: 1.25;
-	stroke-dasharray: 1.5 6;
-	stroke-linecap: round;
-}
-/* The entries scroll; the scroller reaches a little past the rail so the focus ring is never cut,
-   and fades at its ends. */
-.os-rail-entries {
-	flex: 0 1 auto;
-	min-height: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	margin: -6px -6px 0;
-	padding: 6px 6px 16px;
-	overflow-y: auto;
-	/* The newest entry comes in at the top: the list stays scrolled to it, not to the old ones. */
-	overflow-anchor: none;
-	scrollbar-width: none;
-	mask-image: linear-gradient(
-		to bottom,
-		transparent,
-		#000 6px,
-		#000 calc(100% - 16px),
-		transparent
-	);
-}
-.os-rail-entries::-webkit-scrollbar {
-	display: none;
-}
-.os-rail-lists {
-	position: relative;
-	margin-top: auto;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-.os-entry {
-	position: relative;
-	display: grid;
-	gap: 2px;
-	min-width: 0;
-	flex: none;
-	padding: 10px 12px;
-	border: 0;
-	border-radius: 11px;
-	background: transparent;
-	color: inherit;
-	text-align: left;
-	line-height: 1.25;
-	transition: background-color 0.15s;
-	animation: os-entry-in 0.6s cubic-bezier(0.32, 0.72, 0, 1) both;
-}
-@keyframes os-entry-in {
-	from {
-		opacity: 0;
-		transform: translateX(60px);
-	}
-}
-.os-entry:hover {
-	background: rgba(255, 255, 255, 0.05);
-}
-.os-entry-title {
-	display: flex;
-	align-items: center;
-	/* The dot and this gap are the 15px the lines under it are indented by. */
-	gap: 7px;
-	min-width: 0;
-}
-.os .os-entry-title b {
-	min-width: 0;
-	font-size: 13.5px;
-	font-weight: 600;
-	color: #f2f5f8;
-}
-.os .os-entry-title b,
-.os-entry-state,
-.os-entry-sub {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.os-entry-state,
-.os-entry-sub {
-	display: block;
-	padding-left: 15px;
-	font-size: 12px;
-}
-.os-entry-sub {
-	color: var(--label-3);
-}
-
 .os-toasts {
 	position: absolute;
 	right: 28px;
@@ -1258,12 +1115,8 @@
 	text-underline-offset: 4px;
 }
 
-/* A tablet: a side card takes the rail's room, so the big card keeps a readable width. Back still walks
-   what was open. */
+/* A tablet: a side card is narrower, and the sidebar gives it its room (os-rail.css). */
 @media (max-width: 1100px) {
-	.os:not([data-side=""]) .os-rail {
-		display: none;
-	}
 	.os-side {
 		width: min(402px, 42vw);
 	}

@@ -29,7 +29,7 @@ to it? [Working in Chat](../tutorials/2-chat.md) walks through it step by step, 
 - [From two repos to a working feature](#from-two-repos-to-a-working-feature)
 - [Home](#home)
 - [The page](#the-page)
-- [Sessions and groups](#sessions-and-groups)
+- [Sessions](#sessions)
 - [Writing to sessions](#writing-to-sessions)
 - [Questions, plans and permissions](#questions-plans-and-permissions)
 - [Permission modes](#permission-modes)
@@ -175,14 +175,20 @@ One big card in the middle holds what you are working on: a session, a task, or 
 or **All tasks**). Closing the last card lands on [Home](#home); a link to a session opens that
 session, and a reload keeps what was on screen.
 
-Opening something else parks what was there on the rail at the left, newest first. Each entry is
-three lines of text: the name with its dot, its state in its colour ("Needs you · plan", "Working · 7
-of 12 tests"), and in grey what it waits on ("Approve the plan?", "A call was blocked: git push") or
-else the last thing it said. Click an entry to bring it back. **Back** brings back the newest one, and
-⌘Z (when you are not typing) or a toast's **Undo** undoes the last step instead; a change that cannot
-be undone, such as words sent or an answer given, says so. Setup is always the rail's
-first entry while something else is in play. Until then, the big card has the whole width and Sessions
-and All tasks sit in the top bar.
+The **sidebar** at the left has Setup, then every active session, always in the same place: the order you
+activated them in. The one you have open is highlighted where it is. Each session is two lines: its name with
+its dot, then its state in its colour and the last thing it said, or what it waits on. Click one to open it.
+
+Its tasks are listed under it, so one click opens a task from anywhere. Tasks you have not started are a small
+count ("3 to start"): click it to see them. Handed-over and closed tasks are not there. **Sessions** and **All
+tasks**, at the foot, open the full lists.
+
+**A color for each session.** **Color**, at the top of a session, gives it one: a few that go well with the
+page, any other with **Custom…**, or none. The sidebar row, the line beside its tasks and the top of its card
+take a faint tint of it, so you can tell sessions apart without reading. It is the same on every device.
+
+**Back** returns to what was in the middle before, and ⌘Z (when you are not typing) or a toast's **Undo** undoes
+the last step instead; a change that cannot be undone, such as words sent or an answer given, says so.
 
 Inside a session you see its stream, the tasks it opened as cards where it opened
 them, and what it waits on (a permission, a plan, a question, a blocked call, queued words) above the
@@ -205,27 +211,24 @@ A session at work shows it for the whole turn: a tool call still running has thr
 Blue is "your turn" everywhere, and red is for what failed. Each session opens its messages with a short
 line that says where it stands, followed by the detail.
 
-## Sessions and groups
+## Sessions
 
 You activate the few sessions you are working with. Only an **active** session has a Claude running;
 an inactive one has no process, keeps its conversation, and resumes it when you activate it.
 
-![The Sessions list: a group called search with store/main and store/wrk1, and Build box's store/main under Other](../images/chat/sessions.png)
+![The Sessions list: store/main and store/wrk1 on This Mac, and store/main on Build box, each with Open](../images/chat/sessions.png)
 
-**Sessions** lists Setup, then the active ones by group. **Open** on a row opens the session; the row itself opens
+**Sessions** lists Setup, then the active ones, then the rest by machine. **Open** on a row opens the session; the row itself opens
 its details beside the list:
 
 - **Name**: rename it, or clear the name to go back to crew's. The name shows everywhere on the page,
   and changes nothing in crew or git. Up to 60 characters, and no two sessions share one.
-- **Group**: move it to another group, take it out, or make a new one. A group is two sessions or more,
-  so a new one asks for the second, and taking one out of two ends it.
 - **Active**: **Deactivate** stops its Claude, keeps the conversation and drops what still waited for it. It
   asks first while the session is working. **Activate** starts it again.
 - **Remove**, for a plain session: takes it out of crew. Its folder stays.
 
 A session whose Claude stopped by itself says what went wrong above its stream, with **Restart**, and is
-listed under **Needs you**. Nothing you sent it is lost: the restart sends what waited. A group's name in the
-list opens the group: rename it, take one out, deactivate them all, or ungroup.
+listed under **Needs you**. Nothing you sent it is lost: the restart sends what waited.
 
 **Start a session**, under the list, asks which machine first (when you have more than one), then
 offers its inactive sessions to activate, or a new plain session in a folder you name. A machine that is
@@ -240,7 +243,7 @@ project, so it is `chat/<id>` (`crew ls workstreams chat` lists them; `crew chat
 do the same from a terminal). Ask Setup for a workstream from a folder to get
 one under a project and name you pick, and that one does get crew's instructions.
 
-The active set, names and groups are the page's own preferences, the same in every browser and kept across
+The active set, names and colors are the page's own preferences, the same in every browser and kept across
 restarts. They have no `crew` command. Setup isn't part of any of them: it always runs.
 
 ## Writing to sessions
@@ -269,7 +272,7 @@ A few things change what typed words do:
 
 When a session asks you a question, shows a plan or asks for permission, the page docks it above the
 text box as a raised card: a title that asks, what you are judging (the command, the plan, the
-options), and the answers on the right, the main one last. The session is blue in the list and on the rail
+options), and the answers on the right, the main one last. The session is blue in the list and in the sidebar
 until you answer, and the top bar counts what needs you. With voice on, each card says the words that
 answer it.
 
@@ -656,8 +659,7 @@ conversation. Anything about the work itself ("why did you do it that way?") goe
 
 Things that are hard to take back ask first, whether you clicked or spoke: running a held command,
 restarting or stopping the dev servers, adding a task by voice, closing a task (except "close task 4", below), running or deleting a tool,
-removing a session, deactivating one that is working or a whole group, and taking a session out of a group
-of two, which ends the group. A session you name ("rename signals to billing") asks on a card beside. Answer
+removing a session and deactivating one that is working. A session you name ("rename signals to billing") asks on a card beside. Answer
 with **Yes** or **No**, or say "yes" or "no".
 
 "Close task 4" said on its own closes that task at once, with its session, its workstream's tasks or All tasks
@@ -667,7 +669,7 @@ while the task is running, it asks first.
 
 A few answers are clicks only. **Always allow** changes the rules for every later call, and copying a secret
 hands a file to another session, so said aloud they are refused and Chat asks you to press the button.
-Saving a key, making or revoking a phone's code, turning Discord off and making a new group are clicks too.
+Saving a key, making or revoking a phone's code, turning Discord off and picking a session's color are clicks too.
 Allow once, approve the plan and deny still work by voice. "Deny" alone denies with no reason; "deny, use
 the staging database" sends your reason with it, word for word.
 
@@ -749,15 +751,15 @@ is set up, and they post only when you ask. `crew server discord setup` sets it 
 ## On a phone or tablet
 
 It is the same page, laid out by the size of the screen. On a tablet, details open on the right as they do
-on a computer. On a phone they slide up from the bottom, logs take the whole screen, the rail becomes a
-strip of chips above the card, and the phone's own back is **Back**. Make a computer's window
+on a computer. On a phone they slide up from the bottom, logs take the whole screen, the sidebar becomes a
+strip of the active sessions above the card (without their tasks), and the phone's own back is **Back**. Make a computer's window
 narrow and it does the same.
 
 ![A session on a phone: Sessions and All tasks at the top, the stream with a diff, then the box with the model, the mode and the context under it](../images/chat/phone-session.png)
 
 ![A question on a phone, its options as rows above the box](../images/chat/phone-question.png)
 
-![The Sessions list on a phone, in its groups, each with Open](../images/chat/phone-sessions.png)
+![The Sessions list on a phone, each with Open](../images/chat/phone-sessions.png)
 
 A phone stops the microphone when the app goes to the background or the screen locks. If voice was still on,
 the microphone opens again when you come back. If it can't, a line says so: tap the mic.
@@ -919,8 +921,8 @@ to the release.
 Add `--no-open` to `start` or `restart` to skip opening the browser. `--json` gives
 machine-readable output. [Every crew command](../commands.md#crew-server) has the details.
 
-**After a restart** open pages reconnect by themselves and stay on the session they showed; what was
-parked on the rail is gone. Session streams are rebuilt from Claude Code's own transcripts. Active
+**After a restart** open pages reconnect by themselves and stay on the session they showed; **Back** starts
+afresh. Session streams are rebuilt from Claude Code's own transcripts. Active
 sessions start again and resume their conversations, another machine's once its link is up; nothing
 resumes mid-task, so they sit idle until you write to them. Inactive sessions stay stopped.
 
@@ -950,7 +952,7 @@ workstreams and workspaces are projects.
 | `~/.crew/voiceos/token` | The sign-in token (0600). Deleting it and restarting signs every browser out. |
 | `~/.crew/voiceos/state.json` | The port and pid crew tracks, and each machine's last status. |
 | `~/.crew/voiceos/sessions.json` | Which Claude Code conversation each session resumes. There is no time limit: a session keeps its conversation until you clear it or Claude Code no longer has it. |
-| `~/.crew/voiceos/active.json`, `names.json`, `modes.json`, `groups.json` | Your active sessions, session names, each session's permission mode and your groups. |
+| `~/.crew/voiceos/active.json`, `names.json`, `modes.json`, `colors.json` | Your active sessions, session names, each session's permission mode and its color. |
 | `~/.crew/voiceos/notes/` | Your notes from earlier releases, one Markdown file per project. |
 | `~/.crew/tasks/`, `~/.crew/tools.json` | crew's own records of the tasks and tools Chat shows (`crew task ls`, `crew tool ls`). Each task's scratch copy is under `~/.crew/tasks/scratch/`. |
 | `~/.crew/voiceos/media/` | Images sessions showed, kept for 30 days. |

@@ -7,7 +7,6 @@ import {
 	describeSessionSub,
 	lookOfSession,
 	latestLine,
-	screenTitle,
 	subLineOf,
 } from './look.js';
 import { MACHINES, permission, session, summary, task } from './spec-fixtures.js';
@@ -115,19 +114,6 @@ describe('askTitle', () => {
 				toLabel: 'b/main',
 			}),
 		).toBe('Copy STRIPE_KEY to a/main?');
-	});
-});
-
-describe('screenTitle', () => {
-	it('a task by its title, a session by its label, a list by its name', () => {
-		expect(
-			screenTitle(
-				{ kind: 'session', ref: 'store-front/main#2' },
-				[],
-				[task(2, { title: 'Checkout retry' })],
-			),
-		).toBe('Checkout retry');
-		expect(screenTitle({ kind: 'list', list: 'tasks' }, [], [])).toBe('All tasks');
 	});
 });
 

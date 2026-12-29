@@ -1,26 +1,18 @@
-// The changes to sessions and their groups, as mutations: a click and the same words take one path.
+// The changes to sessions, as mutations: a click and the same words take one path.
 import type { MutationResult } from '../../../shared/os-protocol.js';
 import { z } from 'zod';
 import { readMachine, toLocalRef } from '../../../shared/machine-ref.js';
 import { activateRequest, type ApiRequest, describeRefusal, part, sessionPath } from '../adapt.js';
-import { countOf } from '../../count.js';
 import { MANAGE_VERBS } from '../manage.js';
 import { beginStart, holdPlain, isMakingPlain, releasePlain } from '../started.js';
 import { isOk, readCrewLine, runCrew } from '../../crew/api.js';
+import { SESSION_COLOR_PATTERN } from '../../../shared/colors.js';
 import { defineMutation } from './kit.js';
 import { outcomeOf, run } from './mutations.js';
 import { TOOL } from '../../../shared/os-tools.js';
 
 const ref = z.string().min(1);
-const group = { groupId: z.string().min(1), groupName: z.string() };
 const session = { ref, label: z.string() };
-
-const groupPath = (id: string): string => `/groups/${part(id)}`;
-
-const memberRequest = (id: string, member: string, isIn: boolean): ApiRequest =>
-	isIn
-		? { method: 'POST', path: `${groupPath(id)}/members`, body: { ref: member } }
-		: { method: 'DELETE', path: `${groupPath(id)}/members/${part(member)}` };
 
 const deactivateRequest = (each: string): ApiRequest => ({
 	method: 'POST',
@@ -47,6 +39,24 @@ export const renameSession = defineMutation({
 	},
 });
 
+export const colorSession = defineMutation({
+	name: 'color-session',
+	// An empty color clears it.
+	fields: z.object({
+		...session,
+		color: z.string().regex(SESSION_COLOR_PATTERN).or(z.literal('')),
+	}),
+	run: async ({ fields, api }) =>
+		outcomeOf(
+			await run(api, {
+				method: 'POST',
+				path: `${sessionPath(fields.ref)}/color`,
+				body: { color: fields.color || null },
+			}),
+			fields.color ? `Colored ${fields.label}.` : `${fields.label} has no color.`,
+		),
+});
+
 export const deactivateSession = defineMutation({
 	name: 'deactivate-session',
 	fields: z.object(session),
@@ -55,97 +65,6 @@ export const deactivateSession = defineMutation({
 			await run(api, deactivateRequest(fields.ref)),
 			`Deactivated ${fields.label}. The conversation is kept.`,
 		),
-});
-
-export const joinGroup = defineMutation({
-	name: 'join-group',
-	fields: z.object({ ...session, ...group }),
-	run: async ({ fields, api }) =>
-		outcomeOf(
-			await run(api, memberRequest(fields.groupId, fields.ref, true)),
-			`Put ${fields.label} in ${fields.groupName}.`,
-		),
-});
-
-export const leaveGroup = defineMutation({
-	name: 'leave-group',
-	fields: z.object({ ...session, ...group }),
-	run: async ({ fields, api }) =>
-		outcomeOf(
-			await run(api, memberRequest(fields.groupId, fields.ref, false)),
-			`Took ${fields.label} out of ${fields.groupName}.`,
-		),
-});
-
-// other: the second session's ref, as the card lists it: a group is two or more.
-export const createGroup = defineMutation({
-	name: 'create-group',
-	fields: z.object({ ...session, name: z.string().trim().min(1), other: z.string().min(1) }),
-	run: async ({ fields, api }) =>
-		outcomeOf(
-			await run(api, {
-				method: 'POST',
-				path: '/groups',
-				body: { name: fields.name, refs: [fields.ref, fields.other] },
-			}),
-			`Made the group ${fields.name}.`,
-		),
-});
-
-export const renameGroup = defineMutation({
-	name: 'rename-group',
-	fields: z.object({ ...group, name: z.string().trim().min(1) }),
-	run: async ({ fields, api }) =>
-		outcomeOf(
-			await run(api, {
-				method: 'POST',
-				path: groupPath(fields.groupId),
-				body: { name: fields.name },
-			}),
-			`Renamed ${fields.groupName} to ${fields.name}.`,
-		),
-});
-
-export const ungroup = defineMutation({
-	name: 'ungroup',
-	fields: z.object(group),
-	run: async ({ fields, api }) =>
-		outcomeOf(
-			await run(api, { method: 'DELETE', path: groupPath(fields.groupId) }),
-			`Ungrouped ${fields.groupName}. Its sessions stay active.`,
-		),
-});
-
-// One after another: a refusal is said and the rest still stop.
-export const deactivateGroup = defineMutation({
-	name: 'deactivate-group',
-	fields: z.object({
-		groupName: z.string(),
-		members: z.array(z.object(session)).min(1),
-	}),
-	run: async ({ fields, api }): Promise<MutationResult> => {
-		const refusals: string[] = [];
-
-		for (const member of fields.members) {
-			const result = await run(api, deactivateRequest(member.ref));
-
-			if (!result.ok) {
-				refusals.push(`${member.label}: ${describeRefusal(result.code, result.message)}`);
-			}
-		}
-
-		const count = fields.members.length - refusals.length;
-		const speech = [
-			count > 0
-				? `Deactivated ${countOf(count, 'session')} of ${fields.groupName}. Their conversations are kept.`
-				: '',
-			...refusals,
-		]
-			.filter(Boolean)
-			.join(' ');
-
-		return count > 0 ? { status: 'done', speech, toast: speech } : { status: 'conflict', speech };
-	},
 });
 
 // Activated from the Start card: it opens as well.
@@ -270,10 +189,9 @@ export const manageNamed = defineMutation({
 		...session,
 		verb: z.enum(MANAGE_VERBS),
 		to: z.string().default(''),
-		groupId: z.string().default(''),
 	}),
 	run: async ({ fields, api }) => {
-		const { verb, ref: sessionRef, label, to, groupId } = fields;
+		const { verb, ref: sessionRef, label, to } = fields;
 		const [request, done] = ((): [ApiRequest, string] => {
 			switch (verb) {
 				case 'activate':
@@ -282,8 +200,6 @@ export const manageNamed = defineMutation({
 					return [deactivateRequest(sessionRef), `Deactivated ${label}. The conversation is kept.`];
 				case 'rename':
 					return [renameRequest(sessionRef, to), `Renamed ${label} to ${to}.`];
-				case 'group':
-					return [memberRequest(groupId, sessionRef, true), `Put ${label} in ${to}.`];
 			}
 		})();
 
@@ -296,13 +212,8 @@ export const manageNamed = defineMutation({
 export const MANAGE_MUTATIONS = [
 	manageNamed,
 	renameSession,
+	colorSession,
 	deactivateSession,
-	joinGroup,
-	leaveGroup,
-	createGroup,
-	renameGroup,
-	ungroup,
-	deactivateGroup,
 	activateAndOpen,
 	startPlain,
 	removeSession,

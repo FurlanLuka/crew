@@ -1098,10 +1098,13 @@ const withTasks = (world: State): State => {
 	);
 };
 
-// Two sessions of the store kept together, the build box's on its own.
-const withWork = (world: State): State =>
+// Two sessions told apart by their colors.
+const withColors = (world: State): State =>
 	play(
-		[{ input: { type: 'create_group', refs: [MAIN, WRK1], name: 'search' }, secondsAgo: 20 }],
+		[
+			{ input: { type: 'set_color', ref: MAIN, color: '#a98bff' }, secondsAgo: 20 },
+			{ input: { type: 'set_color', ref: WRK1, color: '#3fc6c6' }, secondsAgo: 20 },
+		],
 		world,
 	);
 
@@ -1267,8 +1270,8 @@ const SHOTS: Shot[] = [
 			),
 		prepare: (page) => openBeside(page, 'Dev servers'),
 	},
-	{ name: 'home', path: '/chat', world: { isWrk1Asking: true }, stage: withWork },
-	{ name: 'sessions', path: '/chat/sessions', world: { isWrk1Asking: true }, stage: withWork },
+	{ name: 'home', path: '/chat', world: { isWrk1Asking: true }, stage: withColors },
+	{ name: 'sessions', path: '/chat/sessions', world: { isWrk1Asking: true }, stage: withColors },
 	{ name: 'session', path: sessionPath(MAIN), stage: withMainLine },
 	{ name: 'question', path: sessionPath(WRK1), world: { isWrk1Asking: true } },
 	{
@@ -1330,7 +1333,7 @@ const SHOTS: Shot[] = [
 		path: '/chat/sessions',
 		viewport: PHONE,
 		world: { isWrk1Asking: true },
-		stage: withWork,
+		stage: withColors,
 	},
 	{
 		name: 'phone-question',

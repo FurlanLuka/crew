@@ -1,8 +1,8 @@
-// Sessions managed from Chat: a row's details beside the list, renamed, grouped, stopped;
-// a group's card; and one started, on a machine picked first.
+// Sessions managed from Chat: a row's details beside the list, renamed, stopped;
+// and one started, on a machine picked first.
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import type { Page } from 'playwright';
-import { API, FRONT, NOTES, SIGNALS } from './os-seed.js';
+import { API, FRONT, NOTES } from './os-seed.js';
 import {
 	bigCard,
 	h,
@@ -19,12 +19,9 @@ import {
 setDefaultTimeout(20_000);
 registerHarness();
 
-const ADMIN = 'vm2:admin/main';
 const CREW = 'crew/main';
 
 const state = () => h.server.store.state;
-
-const groupOf = (id: string) => state().groups.find((group) => group.id === id);
 
 const rowOf = (page: Page, ref: string) => bigCard(page).locator(`[data-ref="${ref}"]`);
 
@@ -85,27 +82,6 @@ describe('a session’s details', () => {
 		await context.close();
 	});
 
-	it('put in a group → in it', async () => {
-		const { context, page } = await openSessions();
-		const card = await detailsOf(page, NOTES);
-
-		await card.getByRole('button', { name: 'work', exact: true }).click();
-		await waitUntil(() => groupOf('g1')?.refs.includes(NOTES) ?? false);
-		await context.close();
-	});
-
-	it('taken out of a pair → it says the group ends, and only a yes does it', async () => {
-		const { context, page } = await openSessions();
-		const card = await detailsOf(page, FRONT);
-
-		await card.getByRole('button', { name: 'None', exact: true }).click();
-		await page.getByRole('alertdialog').getByText('so work ends').waitFor({ timeout: 5000 });
-		expect(groupOf('g1')).toBeDefined();
-		await yes(page);
-		await waitUntil(() => groupOf('g1') === undefined);
-		await context.close();
-	});
-
 	it('deactivated → stopped, its details stay and activate it again', async () => {
 		const { context, page } = await openSessions();
 		const card = await detailsOf(page, NOTES);
@@ -133,28 +109,6 @@ describe('a session’s details', () => {
 		await shoot(page, 'Manage-details-phone');
 		await page.locator('.os-scrim').click({ position: { x: 100, y: 20 } });
 		await card.waitFor({ state: 'detached', timeout: 5000 });
-		await context.close();
-	});
-});
-
-describe('a group', () => {
-	useFreshServer('test');
-
-	it('its name opens its card: renamed, one taken out, all deactivated after a yes', async () => {
-		const { context, page } = await openSessions();
-
-		await bigCard(page).locator('.os-lbl-btn', { hasText: 'ops' }).click();
-		const card = page.locator('.os-side');
-
-		await card.getByRole('button', { name: 'Rename' }).click();
-		await shoot(page, 'Manage-group');
-		await card.getByRole('textbox').fill('infra');
-		await card.getByRole('button', { name: 'Save' }).click();
-		await waitUntil(() => groupOf('g2')?.name === 'infra');
-		await card.getByRole('button', { name: /^Deactivate both/ }).click();
-		await yes(page);
-		await waitUntil(() => !state().active.includes(SIGNALS) && !state().active.includes(ADMIN));
-		await card.getByText('This group is gone.', { exact: true }).waitFor({ timeout: 5000 });
 		await context.close();
 	});
 });

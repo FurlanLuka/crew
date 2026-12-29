@@ -176,17 +176,15 @@ describe('diffStates', () => {
 		expect(diffStates(start, added)).toContainEqual({ type: 'machine_changed', id: 'vm1' });
 	});
 
-	it('a group made or renamed → groups changed; a reply streaming in → no groups event', () => {
-		const start = after(idleSession(), [{ type: 'activate', ref: 'store/wrk1' }]);
-		const grouped = after(start, [
-			{ type: 'create_group', refs: [REF, 'store/wrk1'], name: 'work' },
-		]);
-		const renamed = after(grouped, [{ type: 'rename_group', id: 'g1', name: 'personal' }]);
-		const streaming = after(grouped, [{ type: 'text_delta', ref: REF, text: 'Hi' }]);
+	it('a color given or cleared → that session changed, alone', () => {
+		const start = idleSession();
+		const colored = after(start, [{ type: 'set_color', ref: REF, color: '#a98bff' }]);
+		const changed = [{ type: 'session_changed', ref: REF }];
 
-		expect(diffStates(start, grouped)).toContainEqual({ type: 'groups_changed' });
-		expect(diffStates(grouped, renamed)).toEqual([{ type: 'groups_changed' }]);
-		expect(diffStates(grouped, streaming)).not.toContainEqual({ type: 'groups_changed' });
+		expect(diffStates(start, colored)).toEqual(changed as never);
+		expect(
+			diffStates(colored, after(colored, [{ type: 'set_color', ref: REF, color: null }])),
+		).toEqual(changed as never);
 	});
 
 	it('another usage number, or a notice → status changed; the same usage again, or a reply → nothing', () => {
@@ -207,11 +205,17 @@ describe('diffStates', () => {
 		).toEqual([changed]);
 	});
 
-	it('the active order moved → groups changed', () => {
+	it('the active order moved → active changed, even with no session of its own changing; a reply → not', () => {
 		const start = after(idleSession(), [{ type: 'activate', ref: 'store/wrk1' }]);
-		const moved = after(start, [{ type: 'deactivate', ref: REF }]);
+		const moved = { ...start, active: [...start.active].reverse() };
 
-		expect(diffStates(start, moved)).toContainEqual({ type: 'groups_changed' });
+		expect(diffStates(start, after(start, [{ type: 'deactivate', ref: REF }]))).toContainEqual({
+			type: 'active_changed',
+		});
+		expect(diffStates(start, moved)).toEqual([{ type: 'active_changed' }]);
+		expect(
+			diffStates(start, after(start, [{ type: 'text_delta', ref: REF, text: 'Hi' }])),
+		).not.toContainEqual({ type: 'active_changed' });
 	});
 
 	it('a new server list → server changed; the same list again → nothing', () => {

@@ -278,9 +278,6 @@
 	flex: 1;
 	font-size: 14.5px;
 }
-.os-phone .os-rail-lists {
-	display: none;
-}
 /* The board's stream: inline code as plain mono, a working task's dot filled. */
 .os .session-stream .md :not(pre) > code {
 	padding: 0;

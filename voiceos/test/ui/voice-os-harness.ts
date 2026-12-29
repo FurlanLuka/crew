@@ -106,6 +106,16 @@ interface OpenTab {
 	sockets: string[];
 }
 
+// The sidebar: the active sessions, always in the same order.
+export const railOf = (page: Page) => page.getByRole('navigation', { name: 'Active sessions' });
+
+export const railRow = (page: Page, name: string) =>
+	railOf(page).locator('.os-rail-row', { has: page.getByText(name, { exact: true }) });
+
+// A session with its tasks.
+export const railSession = (page: Page, name: string) =>
+	railOf(page).locator('.os-rail-session', { has: page.getByText(name, { exact: true }) });
+
 export const open = async (
 	path: string,
 	viewport = { width: 1440, height: 900 },
@@ -202,8 +212,8 @@ export const listOverflow = (page: Page): Promise<string[]> =>
 		const controls = [...document.querySelectorAll('button, input, select, textarea, code')].filter(
 			(control) => {
 				const { left, right, width } = control.getBoundingClientRect();
-				// A strip that scrolls sideways by design (the rail's chips, a log) holds what is off its edge.
-				const isInStrip = control.closest('.os-rail, .os-history, .seg, .log, pre') !== null;
+				// A strip that scrolls sideways by design (the sidebar's chips, a log) holds what is off its edge.
+				const isInStrip = control.closest('.os-rail, .seg, .log, pre') !== null;
 
 				return width > 0 && !isInStrip && (left < -1 || right > window.innerWidth + 1);
 			},

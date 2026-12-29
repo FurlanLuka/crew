@@ -34,6 +34,7 @@ import {
 	toNewTask,
 } from './mutations.js';
 import { SIDE, TOOL } from '../../../shared/os-tools.js';
+import { openByRefActions } from './session-tools.js';
 
 // What the close takes when said; the workstream on screen is fixed by the action that offers it.
 export const CLOSE_PARAMS = {
@@ -277,6 +278,8 @@ export const closeTasksActions = (data: CloseTasksData, fields: CloseFields): Ma
 			hint: 'another set to close, by number, title, status or age',
 		},
 	),
+	// Asked for from anywhere it is the big card, which the sidebar opens sessions through.
+	...openByRefActions(),
 ];
 
 export const closeTasksView = defineTool({

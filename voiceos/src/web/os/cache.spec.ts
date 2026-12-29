@@ -22,7 +22,6 @@ const LISTS: ResourceKey[] = [
 	{ kind: 'asks' },
 	{ kind: 'denials' },
 	{ kind: 'machines' },
-	{ kind: 'groups' },
 	{ kind: 'status' },
 	{ kind: 'tools' },
 	{ kind: 'tasks' },
@@ -95,8 +94,8 @@ describe('keysToRefetch', () => {
 		expect(refetched({ type: 'tool_changed', id: 'review' })).toEqual(['tools']);
 	});
 
-	it("Chat's groups, or the status, changed → read alone", () => {
-		expect(refetched({ type: 'groups_changed' })).toEqual(['groups']);
+	it('the active order, or the status, changed → its list alone', () => {
+		expect(refetched({ type: 'active_changed' })).toEqual(['sessions']);
 		expect(refetched({ type: 'status_changed' })).toEqual(['status']);
 	});
 

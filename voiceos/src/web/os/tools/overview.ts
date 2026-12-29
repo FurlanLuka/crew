@@ -1,6 +1,5 @@
-// The lists every pane reads from (sessions, asks, blocked calls, workstreams, tasks, machines, Chat's
-// groups), built
-// one way for the cards (what they follow live) and for a loader (each read fresh, into the same
+// The lists every pane reads from (sessions, asks, blocked calls, workstreams, tasks,
+// machines), built one way for the cards (what they follow live) and for a loader (each read fresh, into the same
 // cache).
 import type { Entry, ResourceData } from '../cache.js';
 import type { OsClient } from '../client.js';
@@ -13,7 +12,6 @@ export const OVERVIEW_KINDS = [
 	'workstreams',
 	'tasks',
 	'machines',
-	'groups',
 ] as const;
 
 type OverviewKind = (typeof OVERVIEW_KINDS)[number];
@@ -32,22 +30,20 @@ export const toOverview = (entries: OverviewEntries): Overview => {
 		workstreams: entries.workstreams?.data?.workstreams ?? [],
 		tasks: entries.tasks?.data?.tasks ?? [],
 		machines: entries.machines?.data?.machines ?? [],
-		groups: entries.groups?.data?.groups ?? [],
-		active: entries.groups?.data?.active ?? [],
+		active: entries.sessions?.data?.active ?? [],
 		isLoaded: all.every((entry) => Boolean(entry?.data) || entry?.status === 'error'),
 		error: all.find((entry) => entry?.status === 'error')?.message ?? null,
 	};
 };
 
 export const loadOverview = async (api: OsClient): Promise<Overview> => {
-	const [sessions, asks, denials, workstreams, tasks, machines, groups] = await Promise.all([
+	const [sessions, asks, denials, workstreams, tasks, machines] = await Promise.all([
 		api.load({ kind: 'sessions' }),
 		api.load({ kind: 'asks' }),
 		api.load({ kind: 'denials' }),
 		api.load({ kind: 'workstreams' }),
 		api.load({ kind: 'tasks' }),
 		api.load({ kind: 'machines' }),
-		api.load({ kind: 'groups' }),
 	]);
 	const ready = <T>(data: T): Entry<T> => ({ status: 'ready', data });
 
@@ -58,6 +54,5 @@ export const loadOverview = async (api: OsClient): Promise<Overview> => {
 		workstreams: ready(workstreams),
 		tasks: ready(tasks),
 		machines: ready(machines),
-		groups: ready(groups),
 	});
 };

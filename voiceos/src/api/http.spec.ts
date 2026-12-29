@@ -25,7 +25,6 @@ import {
 	apiEventSchema,
 	askListSchema,
 	denialListSchema,
-	groupListSchema,
 	machineListSchema,
 	sessionListSchema,
 	sessionRunsSchema,
@@ -1020,20 +1019,18 @@ describe('reads', () => {
 		expect(asks.map((ask) => ask.id)).toEqual(['ask-1']);
 	});
 
-	it("groups → the groups over the active set, in the developer's order", async () => {
+	it('sessions → the active ones in the order they were activated', async () => {
 		const booted = boot();
 
 		booted.store.dispatch({ type: 'activate', ref: CHAT });
-		booted.store.dispatch({
-			type: 'create_group',
-			refs: [REF, CHAT],
-			name: 'work',
-		});
+		booted.store.dispatch({ type: 'deactivate', ref: REF });
+		booted.store.dispatch({ type: 'activate', ref: REF });
 
-		const listed = groupListSchema.parse(await (await call({ booted, route: 'groups' })).json());
+		const listed = sessionListSchema.parse(
+			await (await call({ booted, route: 'sessions' })).json(),
+		);
 
-		expect(listed.groups).toEqual([{ id: 'g1', name: 'work', members: [REF, CHAT], size: 2 }]);
-		expect(listed.active).toEqual([REF, REMOTE, CHAT]);
+		expect(listed.active).toEqual([REMOTE, CHAT, REF]);
 	});
 
 	it("a workstream's servers → its list; a task ref → 404", async () => {
@@ -1419,97 +1416,47 @@ describe('debug notes', () => {
 	});
 });
 
-describe('groups', () => {
-	const groupsOf = ({ store }: Booted) => store.state.groups.map(({ name, refs }) => [name, refs]);
-
-	const grouped = async () => {
+describe('a color', () => {
+	it('given → on the session; null → cleared; an inactive session or one out of reach takes it too', async () => {
 		const booted = boot();
+		const colorOf = async (ref: string) =>
+			sessionListSchema
+				.parse(await (await call({ booted, route: 'sessions' })).json())
+				.sessions.find((session) => session.ref === ref)?.color;
 
-		booted.store.dispatch({ type: 'activate', ref: CHAT });
-		await expectAccepted(await post(booted, 'groups', { name: 'Shop', refs: [REF, REMOTE] }));
+		for (const ref of [REF, CHAT, AWAY]) {
+			await expectAccepted(await post(booted, sessionPath(ref, 'color'), { color: '#a98bff' }));
+			expect(await colorOf(ref)).toBe('#a98bff');
+		}
 
-		return booted;
-	};
-
-	it('two active sessions → a group', async () => {
-		const booted = await grouped();
-
-		expect(booted.store.state.groups).toEqual([{ id: 'g1', name: 'Shop', refs: [REF, REMOTE] }]);
+		await expectAccepted(await post(booted, sessionPath(REF, 'color'), { color: null }));
+		expect(await colorOf(REF)).toBeNull();
 	});
 
-	it.each<[string, unknown, number, ApiErrorCode]>([
-		['the same session twice', { name: 'x', refs: [REF, REF] }, 400, 'INVALID_BODY'],
-		['a blank name', { name: '  ', refs: [REF, REMOTE] }, 400, 'INVALID_BODY'],
-		['one not active', { name: 'x', refs: [REF, CHAT] }, 409, 'NOT_ACTIVE'],
-		['one that is unknown', { name: 'x', refs: ['gone/main', REF] }, 409, 'NOT_ACTIVE'],
-	])('%s → refused, no group', async (_name, body, status, code) => {
-		const booted = boot();
+	// It lands in the page's CSS.
+	it.each([['red'], ['#fff'], ['#12345g'], ['#123456;x'], ['#A98BFF'], [''], [undefined]])(
+		'%p is no color → 400',
+		async (color) => {
+			const booted = boot();
 
-		await expectError(await post(booted, 'groups', body), status, code);
-		expect(booted.store.state.groups).toEqual([]);
-	});
+			await expectError(
+				await post(booted, sessionPath(REF, 'color'), { color }),
+				400,
+				'INVALID_BODY',
+			);
+			expect(booted.store.state.colors).toEqual({});
+		},
+	);
 
 	it.each([
-		['first', [REF, CHAT]],
-		['second', [CHAT, REF]],
-	])('a new group whose %s session is in another → it moves over', async (_name, refs) => {
-		const booted = await grouped();
-
-		booted.store.dispatch({ type: 'join_group', id: 'g1', ref: CHAT });
-		booted.store.dispatch({ type: 'leave_group', ref: CHAT });
-		await expectAccepted(await post(booted, 'groups', { name: 'New', refs }));
-		// The first group was left with one member, so it is gone.
-		expect(groupsOf(booted).map(([name]) => name)).toEqual(['New']);
-		expect(groupsOf(booted)[0]?.[1]).toEqual(expect.arrayContaining([REF, CHAT]));
-	});
-
-	it('both in the same group → a group of just those two', async () => {
-		const booted = await grouped();
-
-		await expectAccepted(await post(booted, 'groups', { name: 'New', refs: [REF, REMOTE] }));
-		expect(groupsOf(booted).map(([name]) => name)).toEqual(['New']);
-	});
-
-	it('renamed, joined, left, taken apart → the groups follow', async () => {
-		const booted = await grouped();
-
-		await expectAccepted(await post(booted, 'groups/g1', { name: 'Store' }));
-		await expectAccepted(await post(booted, 'groups/g1/members', { ref: CHAT }));
-		expect(booted.store.state.groups[0]).toMatchObject({
-			name: 'Store',
-			refs: [REF, REMOTE, CHAT],
-		});
-		await expectAccepted(
-			await call({ booted, route: `groups/g1/members/${path(REF)}`, method: 'DELETE' }),
-		);
-		expect(booted.store.state.groups[0]?.refs).toEqual([REMOTE, CHAT]);
-		await expectAccepted(await call({ booted, route: 'groups/g1', method: 'DELETE' }));
-		expect(booted.store.state.groups).toEqual([]);
-		expect(booted.store.state.active).toEqual(expect.arrayContaining([REF, REMOTE, CHAT]));
-	});
-
-	it.each<[string, string, string, unknown]>([
-		['renaming', 'POST', 'groups/g9', { name: 'x' }],
-		['taking apart', 'DELETE', 'groups/g9', undefined],
-		['joining', 'POST', 'groups/g9/members', { ref: CHAT }],
-		['leaving', 'DELETE', `groups/g9/members/${path(REF)}`, undefined],
-	])('%s a group that is gone → 404', async (_name, method, route, body) => {
+		['Setup', 'setup', 'WORKSTREAM_NOT_FOUND'],
+		['a session that is gone', 'gone/main', 'SESSION_NOT_FOUND'],
+	] as const)('%s → 404', async (_name, ref, code) => {
 		await expectError(
-			await call({ booted: await grouped(), route, method, body }),
+			await post(boot(), sessionPath(ref, 'color'), { color: '#a98bff' }),
 			404,
-			'GROUP_NOT_FOUND',
+			code,
 		);
-	});
-
-	it('taking out a session that moved to another group → 404, it stays there', async () => {
-		const booted = await grouped();
-
-		await expectError(
-			await call({ booted, route: `groups/g1/members/${path(CHAT)}`, method: 'DELETE' }),
-			404,
-			'SESSION_NOT_FOUND',
-		);
-		expect(booted.store.state.groups[0]?.refs).toEqual([REF, REMOTE]);
 	});
 });
 

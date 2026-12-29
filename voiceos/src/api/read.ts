@@ -2,7 +2,7 @@
 // State field becomes an API field: each is copied by name, so what only the page keeps (the screen,
 // notices, a session's internals) never leaks out by accident. Every lookup by a ref from a URL goes
 // through `hasOwn`: a ref named `constructor` is no session.
-import { isActive, listActiveRefs } from '../shared/active.js';
+import { isActive } from '../shared/active.js';
 import {
 	baseRef,
 	isChatRef,
@@ -31,7 +31,6 @@ import { isRunning } from '../state/tasks.js';
 import type {
 	ApiAsk,
 	ApiDevServers,
-	ApiGroupList,
 	ApiMachine,
 	ApiSession,
 	ApiSessionRuns,
@@ -224,6 +223,7 @@ const toApiSessionSummary = (state: State, session: Session): ApiSessionSummary 
 	workstream: baseRef(session.ref),
 	label: readSessionLabel(state, session.ref),
 	name: readGivenName(state, session.ref) ?? null,
+	color: state.colors[session.ref] ?? null,
 	branch: session.branch,
 	status: session.status,
 	isActive: isActive(state, session.ref),
@@ -457,23 +457,3 @@ export const listMachines = (state: State): ApiMachine[] =>
 		status,
 		detail,
 	}));
-
-// The groups over the active set, in its order: a group sits where its first member does.
-// A group with no member listed now (its machine's sessions not reported yet) is left out.
-export const listGroups = (state: State): ApiGroupList => {
-	const active = listActiveRefs(state);
-	const groups = state.groups
-		.map(({ id, name, refs }) => ({
-			id,
-			name,
-			members: active.filter((ref) => refs.includes(ref)),
-			size: refs.length,
-		}))
-		.filter((group) => group.members.length > 0)
-		.sort(
-			(left, right) =>
-				active.indexOf(left.members[0] ?? '') - active.indexOf(right.members[0] ?? ''),
-		);
-
-	return { groups, active };
-};

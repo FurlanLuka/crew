@@ -57,7 +57,7 @@ import { guardUnreachable, isMachineInput, reduceMachine } from './machines.js';
 import { isTaskRef, machineOf } from '../shared/machine-ref.js';
 import { PENDING_ACTIVATION_MS, isActiveInput, reduceActive, startAppeared } from './active.js';
 import { isNameInput, reduceName } from './names.js';
-import { isGroupInput, reconcileGroups, reduceGroup } from './groups.js';
+import { isColorInput, reduceColor } from './colors.js';
 import { reduceForkItem } from './peer-runs.js';
 import { isModeInput, reduceSessionMode } from './session-modes.js';
 
@@ -133,7 +133,7 @@ export const createInitialState = (): State => ({
 	machineNotice: null,
 	active: [],
 	names: {},
-	groups: [],
+	colors: {},
 	modes: {},
 	attachments: {},
 	firstRun: 'new',
@@ -263,9 +263,9 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 		return reduceName(state, input);
 	}
 
-	// Groups are the page's own arrangement: a member out of reach is grouped like any other.
-	if (isGroupInput(input)) {
-		return reduceGroup(state, input);
+	// Colors too.
+	if (isColorInput(input)) {
+		return reduceColor(state, input);
 	}
 
 	// A mode is kept for a session out of reach too: its start, or the resync, applies it when it is back.
@@ -696,13 +696,8 @@ const reduceInput = (state: State, stamped: Stamped): ReducerResult => {
 	throw new Error(`unknown input: ${(unknownInput as { type: string }).type}`);
 };
 
-export const reduce = (state: State, stamped: Stamped): ReducerResult => {
-	const before = { ...state, seq: stamped.seq };
-
-	const result = reduceInput(before, stamped);
-
-	return { ...result, state: reconcileGroups(before, result.state) };
-};
+export const reduce = (state: State, stamped: Stamped): ReducerResult =>
+	reduceInput({ ...state, seq: stamped.seq }, stamped);
 
 export const describeDroppedQueue = (count: number): string =>
 	count === 1

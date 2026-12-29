@@ -14,7 +14,7 @@ import {
 	textSchema,
 	toolNameSchema,
 } from '../shared/fields.js';
-import { MAX_GROUP_NAME_LENGTH } from '../shared/groups.js';
+import { SESSION_COLOR_PATTERN } from '../shared/colors.js';
 import { MAX_TEXT_CHARS, MODEL_ID_PATTERN, SESSION_MODES } from '../shared/protocol.js';
 import { TASK_STATUSES } from '../shared/tasks.js';
 
@@ -52,11 +52,8 @@ export const API_ERROR_CODES = [
 	'NOT_RUNNING',
 	// A mode for a session whose mode never changes (a setup session stays in Auto).
 	'MODE_FIXED',
-	'GROUP_NOT_FOUND',
 	// A notice to dismiss that is not the one shown any more.
 	'NOTICE_CHANGED',
-	// Only an active session goes in a group.
-	'NOT_ACTIVE',
 	'CREW_FAILED',
 	'UNAVAILABLE',
 	'RATE_LIMITED',
@@ -211,6 +208,8 @@ export const sessionSummarySchema = z.object({
 	// What the page shows: the developer's name for it, else crew's label.
 	label: z.string(),
 	name: z.string().nullable(),
+	// The developer's color for it, #rrggbb.
+	color: z.string().nullable(),
 	branch: z.string(),
 	status: z.enum(SESSION_STATUSES),
 	isActive: z.boolean(),
@@ -515,26 +514,6 @@ export const toolSchema = z.object({
 
 export type ApiTool = z.infer<typeof toolSchema>;
 
-// A group of active sessions, its members in the developer's order. size
-// counts the ones on a machine out of reach too, which members leaves out.
-export const groupSchema = z.object({
-	id: z.string(),
-	name: z.string(),
-	members: z.array(z.string()),
-	size: z.number().int().positive(),
-});
-
-export type ApiGroup = z.infer<typeof groupSchema>;
-
-// groups: ordered by where each one's first member sits. active: every active session in the
-// developer's order, grouped or not.
-export const groupListSchema = z.object({
-	groups: z.array(groupSchema),
-	active: z.array(z.string()),
-});
-
-export type ApiGroupList = z.infer<typeof groupListSchema>;
-
 export const devLogsSchema = z.object({
 	workstream: z.string(),
 	server: z.string(),
@@ -557,7 +536,11 @@ export const statusSchema = z.object({
 export type ApiStatus = z.infer<typeof statusSchema>;
 
 // GET /sessions, /workstreams, /tasks, /tools, /asks, /denials, /machines: each wraps its list in one key.
-export const sessionListSchema = z.object({ sessions: z.array(sessionSummarySchema) });
+// active: the active sessions' refs in the order they were activated.
+export const sessionListSchema = z.object({
+	sessions: z.array(sessionSummarySchema),
+	active: z.array(z.string()),
+});
 export const workstreamListSchema = z.object({ workstreams: z.array(workstreamSchema) });
 export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
 export const toolListSchema = z.object({ tools: z.array(toolSchema) });
@@ -598,6 +581,10 @@ export const modelBodySchema = z.object({ model: z.string().regex(MODEL_ID_PATTE
 export const modeBodySchema = z.object({ mode: z.enum(SESSION_MODES) });
 // An empty name clears it.
 export const nameBodySchema = z.object({ name: sessionNameSchema });
+// null clears it.
+export const colorBodySchema = z.object({
+	color: z.string().regex(SESSION_COLOR_PATTERN).nullable(),
+});
 export const reloadBodySchema = z.object({
 	kind: z.enum(['plugins', 'skills']),
 	force: z.literal(true).optional(),
@@ -610,15 +597,6 @@ export const startSessionBodySchema = z.object({
 });
 export const startedSessionSchema = z.object({ ref: z.string() });
 export type ApiStartedSession = z.infer<typeof startedSessionSchema>;
-
-const groupNameSchema = z.string().max(MAX_GROUP_NAME_LENGTH).refine(isOneLine, 'one line');
-
-export const groupCreateBodySchema = z.object({
-	name: groupNameSchema,
-	refs: z.tuple([refSchema, refSchema]),
-});
-export const groupUpdateBodySchema = z.object({ name: groupNameSchema });
-export const groupMemberBodySchema = z.object({ ref: refSchema });
 
 // ref: the session the note is about, when one is on screen.
 export const debugNoteBodySchema = z.object({
@@ -699,8 +677,8 @@ export const apiEventSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('server_changed'), workstream: z.string() }),
 	z.object({ type: z.literal('tool_changed'), id: z.string() }),
 	z.object({ type: z.literal('machine_changed'), id: z.string() }),
-	// A group made, renamed or gone, a member in or out, or the active order moved.
-	z.object({ type: z.literal('groups_changed') }),
+	// A session became active or inactive, or the order they are listed in moved.
+	z.object({ type: z.literal('active_changed') }),
 	// The usage or the notice (GET /status).
 	z.object({ type: z.literal('status_changed') }),
 ]);

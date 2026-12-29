@@ -14,6 +14,7 @@ import {
 	stillOpen,
 	toCloseData,
 } from './task-tools.js';
+import { OPEN_BY_REF } from './session-tools.js';
 import { byId, click, ids, main, overview, WORKSTREAM } from './tool-fixtures.js';
 
 const SAID = 'the cart totals are off when a coupon is used';
@@ -132,7 +133,11 @@ describe('the Close tasks card', () => {
 		);
 
 		expect(describeCloseTasks(none).speech).toBe('No not-started tasks in store-front to close.');
-		expect(ids(closeTasksActions(none, { workstream: FRONT }))).toEqual(['keep', 'refilter']);
+		expect(ids(closeTasksActions(none, { workstream: FRONT }))).toEqual([
+			'keep',
+			'refilter',
+			...Object.values(OPEN_BY_REF),
+		]);
 		expect(
 			describeCloseTasks(toCloseData({ named: 'billing' }, TASKS, [WORKSTREAM], NOW)).speech,
 		).toBe('No workstream is called billing.');
@@ -150,7 +155,12 @@ describe('the Close tasks card', () => {
 		);
 		const actions = closeTasksActions(data, { workstream: FRONT });
 
-		expect(ids(actions)).toEqual(['close_listed', 'keep', 'refilter']);
+		expect(ids(actions)).toEqual([
+			'close_listed',
+			'keep',
+			'refilter',
+			...Object.values(OPEN_BY_REF),
+		]);
 		expect(byId(actions, 'close_listed')).toMatchObject({
 			label: 'Yes, close them',
 			tool: 'close-listed-tasks',
@@ -184,6 +194,7 @@ describe('the Close tasks card', () => {
 			'close_one:store-front/main#1',
 			'keep',
 			'refilter',
+			...Object.values(OPEN_BY_REF),
 		]);
 		expect(byId(actions, 'close_one:store-front/main#1')).toMatchObject({
 			args: { tasks: [{ ref: 'store-front/main#1', n: 1 }], workstream: FRONT },

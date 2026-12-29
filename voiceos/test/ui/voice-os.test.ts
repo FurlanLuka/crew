@@ -5,7 +5,7 @@
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { COOKIE_NAME } from '../../src/gateway/auth.js';
 import { TOOL } from '../../src/shared/os-tools.js';
-import { PAGE_TOKEN } from './page-server.js';
+import { createWorktree, PAGE_TOKEN } from './page-server.js';
 import { API, FRONT, listAddedTask, SIGNALS } from './os-seed.js';
 import {
 	blur,
@@ -13,6 +13,9 @@ import {
 	h,
 	open,
 	openQuiet,
+	railOf,
+	railRow,
+	railSession,
 	registerHarness,
 	sayTo,
 	sessionIdOf,
@@ -42,18 +45,20 @@ describe('the tab', () => {
 		await sideCard(page, 'Now').getByRole('heading', { name: '5 things need you' }).waitFor();
 		expect(await page.getByRole('button', { name: /5 need you/ }).count()).toBe(0);
 		expect(await page.locator('.os-pane').count()).toBe(1);
-		expect(await page.getByRole('navigation', { name: 'Recently open' }).count()).toBe(0);
+		expect(await railOf(page).locator('[aria-current]').count()).toBe(0);
 		expect(sockets.every((url) => url.includes('/ws/os/'))).toBe(true);
 		expect(sockets.length).toBeGreaterThan(0);
 		await context.close();
 	});
 
-	it('the wordmark opens Sessions, whose end leads to Home; Home is never on the rail, Setup is one entry there', async () => {
+	it('the wordmark opens Sessions, whose end leads to Home; the sidebar stays the same through it all', async () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`);
-		const entries = page.locator('.os-entry-title');
+		const rows = railOf(page).locator('.os-rail-title');
 
 		await waitForTitle(page, FRONT);
-		expect(await entries.allInnerTexts()).toEqual(['Setup']);
+		const listed = await rows.allInnerTexts();
+
+		expect(listed.slice(0, 2)).toEqual(['Setup', FRONT]);
 		await page.getByRole('button', { name: 'crew Chat' }).click();
 		await waitForTitle(page, 'Sessions');
 		await waitUntil(() => page.url().endsWith('/chat/sessions'));
@@ -62,12 +67,12 @@ describe('the tab', () => {
 		);
 		await bigCard(page).getByRole('button', { name: 'What you can do' }).click();
 		await waitForTitle(page, 'What you can do');
-		expect(await entries.count()).toBe(0);
+		expect(await rows.allInnerTexts()).toEqual(listed);
 		await waitUntil(() => page.url().endsWith('/chat'));
 
 		await page.getByRole('button', { name: 'Ask Setup' }).click();
 		await waitForTitle(page, 'Setup');
-		expect(await entries.allInnerTexts()).toEqual(['Sessions', FRONT]);
+		expect(await rows.allInnerTexts()).toEqual(listed);
 
 		// Back walks through Home too.
 		await page.getByRole('button', { name: /Back/ }).first().click();
@@ -86,7 +91,6 @@ describe('the tab', () => {
 		await page.reload();
 		await waitForTitle(page, 'All tasks');
 		expect(new URL(page.url()).pathname).toBe('/chat/tasks');
-		expect(await page.getByRole('button', { name: `Go back to ${API}` }).count()).toBe(1);
 		await context.close();
 	});
 
@@ -102,72 +106,153 @@ describe('the tab', () => {
 	});
 });
 
+describe('a long sidebar', () => {
+	useFreshServer();
+
+	it('more sessions than fit → the open one is scrolled to, the lists stay at the foot', async () => {
+		for (let n = 0; n < 20; n += 1) {
+			const ref = `chat/extra${n}`;
+
+			h.server.store.dispatch({
+				type: 'worktrees',
+				worktrees: [
+					...h.server.store.state.order.map((each) => createWorktree(each, each === 'setup')),
+					{ ...createWorktree(ref), isChat: true },
+				],
+			});
+			h.server.store.dispatch({ type: 'activate', ref });
+		}
+
+		const { context, page } = await open(`/chat/session/${encodeURIComponent('chat/extra19')}`);
+
+		await railOf(page).locator('.os-rail-row[aria-current]').waitFor({ timeout: 5000 });
+		const rail = await railOf(page).boundingBox();
+		const row = await railOf(page).locator('.os-rail-row[aria-current]').boundingBox();
+		const lists = await railOf(page).locator('.os-rail-lists').boundingBox();
+
+		expect(rail && row && lists && row.y >= rail.y && row.y + row.height <= lists.y).toBe(true);
+		expect(rail && lists && lists.y + lists.height <= rail.y + rail.height + 1).toBe(true);
+		await context.close();
+	});
+});
+
 describe('the big card', () => {
 	useFreshServer();
 
-	it('Setup alone → no rail: the big card spans the width, the lists sit in the top bar; another card brings the rail, Setup first, and its lists', async () => {
-		const { context, page } = await open('/chat/session/setup');
-		const rail = page.getByRole('navigation', { name: 'Recently open' });
+	it('the sidebar → every active session in the order activated, Setup first; opening one marks it and moves nothing', async () => {
+		const { context, page } = await open(`/chat/session/${FRONT}`);
+		const rows = railOf(page).locator('.os-rail-title');
+		const current = railOf(page).locator('.os-rail-row[aria-current] .os-rail-title');
 
+		await waitForTitle(page, FRONT);
+		const listed = ['Setup', FRONT, API, 'signals/wrk1', 'admin/main', 'notes'];
+
+		expect(await rows.allInnerTexts()).toEqual(listed);
+		expect(await current.allInnerTexts()).toEqual([FRONT]);
+		// Its state, then what it waits on.
+		expect(await railRow(page, FRONT).locator('.os-rail-state').innerText()).toBe(
+			'Needs you · permission · Run pnpm add @stripe/stripe-js?',
+		);
+
+		await railRow(page, 'signals/wrk1').click();
+		await waitForTitle(page, 'signals');
+		expect(await rows.allInnerTexts()).toEqual(listed);
+		expect(await current.allInnerTexts()).toEqual(['signals/wrk1']);
+
+		await railRow(page, 'Setup').click();
 		await waitForTitle(page, 'Setup');
-		expect(await rail.count()).toBe(0);
-		expect(await page.locator('.os-top .os-lists .os-pane-btn').allInnerTexts()).toEqual([
-			'Sessions',
-			'All tasks',
-		]);
-		const body = await page.locator('.os-body').boundingBox();
-		const wide = await bigCard(page).boundingBox();
-
-		// The body's own padding on both sides, nothing else.
-		expect(body && wide && Math.round(body.width - wide.width)).toBe(48);
-
-		await page.locator('.os-top .os-lists').getByRole('button', { name: 'Sessions' }).click();
-		await waitForTitle(page, 'Sessions');
-		await rail.waitFor({ timeout: 5000 });
-		expect(await rail.locator('.os-entry-title').allInnerTexts()).toEqual(['Setup']);
-		expect(await page.locator('.os-top .os-lists').count()).toBe(0);
-		expect(await rail.locator('.os-rail-lists .os-pane-btn').allInnerTexts()).toEqual([
-			'Sessions',
-			'All tasks',
-		]);
-		const narrow = await bigCard(page).boundingBox();
-
-		expect(narrow && wide && narrow.x > wide.x + 200).toBe(true);
+		expect(await rows.allInnerTexts()).toEqual(listed);
+		expect(await current.allInnerTexts()).toEqual(['Setup']);
 		await context.close();
 	});
 
-	it('opening a list parks the session on the left; Back walks back what was open, each once; ⌘Z undoes; an entry brings its group back', async () => {
+	it('a task under its session opens in one click; those to start are counted until asked for', async () => {
+		const { context, page } = await open(`/chat/session/${API}`);
+
+		await waitForTitle(page, API);
+		const unstarted = railSession(page, 'signals/wrk1');
+
+		await unstarted.getByRole('button', { name: /to start in/ }).click();
+		await unstarted.locator('.os-rail-task').waitFor({ timeout: 5000 });
+		await unstarted.getByRole('button', { name: /^Hide/ }).click();
+		await unstarted.locator('.os-rail-task').waitFor({ state: 'detached', timeout: 5000 });
+
+		const tasks = railSession(page, FRONT).locator('.os-rail-task');
+		const name = (await tasks.first().innerText()).trim();
+
+		await tasks.first().click();
+		await waitForTitle(page, name);
+		expect(await tasks.first().getAttribute('aria-current')).toBe('page');
+		await context.close();
+	});
+
+	it('a session opened again comes back with the card that was beside it', async () => {
 		const { context, page } = await open(`/chat/session/${FRONT}`);
 
 		await waitForTitle(page, FRONT);
+		await bigCard(page).locator('.os-pane-btn', { hasText: 'Dev servers' }).click();
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
+		await railRow(page, API).click();
+		await waitForTitle(page, API);
+		expect(await page.locator('.os-side').count()).toBe(0);
+		await railRow(page, FRONT).click();
+		await waitForTitle(page, FRONT);
+		await sideCard(page, 'Dev servers').waitFor({ timeout: 5000 });
+		await context.close();
+	});
 
+	it('a color picked in the head → the row and the head take it; any color; none', async () => {
+		const { context, page } = await open(`/chat/session/${API}`);
+		const colorOf = () => h.server.store.state.colors[API];
+		const button = bigCard(page).getByRole('button', { name: 'Color', exact: true });
+		const session = railSession(page, API);
+
+		await waitForTitle(page, API);
+		expect(await session.getAttribute('style')).toBeNull();
+		await button.click();
+		await page.getByRole('button', { name: 'Pink' }).click();
+		await waitUntil(() => colorOf() === '#f07fb8');
+		await railOf(page).locator('.os-rail-session[style*="#f07fb8"]').waitFor({ timeout: 5000 });
+		expect(await bigCard(page).locator('.os-card-head.has-color').count()).toBe(1);
+
+		await button.click();
+		// As the browser's picker does: a step for each color passed, then the one it is left on.
+		const sent: string[] = [];
+
+		page.on('request', (request) => {
+			if (request.url().endsWith('/color')) {
+				sent.push(request.postData() ?? '');
+			}
+		});
+		await page.getByLabel('Custom…').evaluate((input: HTMLInputElement) => {
+			for (const value of ['#111111', '#222222', '#336699']) {
+				input.value = value;
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		});
+		await waitUntil(() => colorOf() === '#336699');
+		expect(sent).toEqual(['{"color":"#336699"}']);
+
+		await button.click();
+		await page.getByRole('button', { name: 'No color' }).click();
+		await waitUntil(() => colorOf() === undefined);
+		await context.close();
+	});
+
+	it('Back walks back what was open, each once; ⌘Z undoes', async () => {
+		const { context, page } = await open(`/chat/session/${FRONT}`);
+
+		await waitForTitle(page, FRONT);
 		await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).click();
 		await waitForTitle(page, 'Sessions');
 		await waitUntil(() => page.url().endsWith('/chat/sessions'));
-
-		const entry = page.getByRole('button', { name: `Go back to ${FRONT}` });
-
-		await entry.waitFor({ timeout: 5000 });
-		// Three lines of text: its title, its state, what it waits on, each with its whole text on hover.
-		expect((await entry.innerText()).split('\n')).toEqual([
-			FRONT,
-			'Needs you · permission',
-			'Run pnpm add @stripe/stripe-js?',
-		]);
-		expect(await entry.locator('.os-entry-sub').getAttribute('title')).toBe(
-			'Run pnpm add @stripe/stripe-js?',
-		);
-
 		await bigCard(page)
 			.locator(`[data-ref="${API}"]`)
 			.getByRole('button', { name: 'Open' })
 			.click();
 		await waitForTitle(page, API);
-		expect(await page.locator('.os-entry-title').allInnerTexts()).toEqual([
-			'Setup',
-			'Sessions',
-			FRONT,
-		]);
 
 		await page.getByRole('button', { name: /Back/ }).click();
 		await waitForTitle(page, 'Sessions');
@@ -179,11 +264,6 @@ describe('the big card', () => {
 		await blur(page);
 		await page.keyboard.press('ControlOrMeta+z');
 		await waitForTitle(page, 'Sessions');
-
-		await page.locator('.os-lists').getByRole('button', { name: 'All tasks' }).click();
-		await waitForTitle(page, 'All tasks');
-		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
-		await waitForTitle(page, FRONT);
 		await context.close();
 	});
 
@@ -215,7 +295,7 @@ describe('the big card', () => {
 		await waitForTitle(page, FRONT);
 		await page.locator('.os-lists').getByRole('button', { name: 'Sessions' }).click();
 		await waitForTitle(page, 'Sessions');
-		await page.getByRole('button', { name: `Go back to ${FRONT}` }).click();
+		await railRow(page, FRONT).click();
 		await waitForTitle(page, FRONT);
 
 		const box = page.getByRole('textbox', { name: /Message to/ });

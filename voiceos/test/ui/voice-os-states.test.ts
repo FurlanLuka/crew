@@ -239,7 +239,7 @@ describe('confirmations and final changes', () => {
 		return confirm;
 	};
 
-	it('a restart waits for a yes; while it waits the rail’s lists are off; Cancel runs nothing', async () => {
+	it('a restart waits for a yes; while it waits the sidebar’s lists are off; Cancel runs nothing', async () => {
 		const { context, page } = await open(`/chat/session/${SIGNALS}`);
 		const confirm = await restartAsked(page);
 		const effects = h.server.effects.length;

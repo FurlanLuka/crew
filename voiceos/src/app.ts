@@ -18,7 +18,7 @@ import { LEGACY_SETUP_REF, SETUP_ORIENTATION, SETUP_REF } from './sessions/setup
 import { createDebugNote, saveDebugNote } from './memory/debug-notes.js';
 import { persistActive } from './memory/active.js';
 import { persistNames } from './memory/names.js';
-import { persistGroups } from './memory/groups.js';
+import { persistColors } from './memory/colors.js';
 import { persistHands } from './memory/hands.js';
 import { persistModes } from './memory/modes.js';
 import { createFirstRun } from './memory/first-run.js';
@@ -245,8 +245,7 @@ persistModes({ store, file: paths.modesFile });
 // Starts the active sessions of this Mac; a remote's start when its link is up.
 persistActive({ store, file: paths.activeFile, legacyFile: paths.pinnedFile });
 persistNames({ store, file: paths.namesFile });
-// After the active set: groups keep only active members.
-persistGroups({ store, file: paths.groupsFile });
+persistColors({ store, file: paths.colorsFile });
 // After the first listing: a hand-over made while the server was down (crew task hand) goes now.
 persistHands({ store, file: paths.handsFile });
 

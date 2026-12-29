@@ -38,7 +38,7 @@ import {
 	taskVerb,
 	setupNext,
 } from './mutations.js';
-import { deactivateSession, renameSession } from './manage-mutations.js';
+import { colorSession, deactivateSession, renameSession } from './manage-mutations.js';
 import { sessionDetails } from './manage-tools.js';
 import { TOOL } from '../../../shared/os-tools.js';
 import { MODE_LABELS } from '../../../shared/modes.js';
@@ -285,13 +285,19 @@ export const sessionActions = (data: SessionPaneData): MaybeAction[] => {
 			action('details', "Show this session's details", sessionDetails.with({ ref }), {
 				placement: 'beside',
 				suggest: false,
-				hint: 'its name, its group and whether it is active: “session details”, “which group is it in”',
+				hint: 'its name and whether it is active: “session details”',
 			}),
 		canManage(session) &&
 			action('rename', 'Rename this session', renameSession.with({ ref, label }), {
 				params: { name: param.text('The new name') },
 				suggest: false,
 				hint: 'the session on screen: “rename it to billing”, “call this billing”',
+			}),
+		canManage(session) &&
+			action('color', 'Color this session', colorSession.with({ ref, label }), {
+				params: { color: param.text('The color') },
+				suggest: false,
+				hint: 'a click on the card',
 			}),
 		canManage(session) &&
 			session.isActive &&

@@ -10,6 +10,7 @@ import {
 	bigCard,
 	h,
 	open,
+	railRow,
 	registerHarness,
 	sessionIdOf,
 	sessionOf,
@@ -234,7 +235,7 @@ describe('dictation in the box', () => {
 			.waitFor({ timeout: 5000 });
 		expect(h.os.captureOf(sessionId)).toBeNull();
 
-		await page.getByRole('button', { name: /^Go back to signals/ }).click();
+		await railRow(page, 'signals/wrk1').click();
 		await waitForTitle(page, 'signals');
 		await waitForValue(page, '');
 		expect(await bigCard(page).locator('.os-dictation').count()).toBe(0);

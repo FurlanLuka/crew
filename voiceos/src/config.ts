@@ -16,7 +16,7 @@ export interface Paths {
 	// Read once, to migrate the pins into the active set.
 	pinnedFile: string;
 	namesFile: string;
-	groupsFile: string;
+	colorsFile: string;
 	modesFile: string;
 	handsFile: string;
 	onboardedFile: string;
@@ -65,7 +65,7 @@ export const resolvePaths = (env: Record<string, string | undefined> = process.e
 		activeFile: join(voiceDir, 'active.json'),
 		pinnedFile: join(voiceDir, 'pinned.json'),
 		namesFile: join(voiceDir, 'names.json'),
-		groupsFile: join(voiceDir, 'groups.json'),
+		colorsFile: join(voiceDir, 'colors.json'),
 		modesFile: join(voiceDir, 'modes.json'),
 		handsFile: join(voiceDir, 'hands.json'),
 		onboardedFile: join(voiceDir, 'onboarded.json'),
