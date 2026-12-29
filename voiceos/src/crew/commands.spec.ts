@@ -143,6 +143,7 @@ const SAMPLES: { [T in SetupCommandType]: Extract<SetupCommand, { type: T }> } =
 const SECOND_SAMPLES: SetupCommand[] = [
 	{ type: 'chat_add' },
 	{ type: 'changelog_backfill', ref: 'store-front/main', dry_run: true },
+	{ type: 'changelog_done', ref: 'store-front/main', n: 5, unfinished: true },
 	{ type: 'phones_add' },
 	{ type: 'uninstall', mode: 'keep', confirm: true },
 	{ type: 'env', ref: 'store-front/main', project: 'store-front' },

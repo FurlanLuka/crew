@@ -71,6 +71,37 @@ describe('the changelog', () => {
 		await context.close();
 	});
 
+	it('unfinished work → one line until opened, and still open on the way back from one', async () => {
+		const entry = entriesOf(FRONT).find((each) => each.n === 2);
+
+		if (!entry) {
+			throw new Error('the seed has a second entry');
+		}
+
+		Object.assign(entry, { state: 'left', active: false });
+		const { context, page, list } = await openChangelog({ width: 390, height: 800 });
+		const row = list.locator('[data-entry="2"]');
+
+		await list.locator('h4', { hasText: 'Left unfinished 1' }).waitFor();
+		expect(await row.count()).toBe(0);
+		await shoot(page, 'left-folded-390');
+		await list.getByRole('button', { name: 'Show unfinished work' }).click();
+		await list.getByRole('button', { name: 'Continue Retry button' }).waitFor();
+		await shoot(page, 'left-390');
+		expect(await listOverflow(page)).toEqual([]);
+
+		await row.locator('.cl-press').click();
+		await entryCard(page).getByRole('button', { name: '← Changelog' }).click();
+		await row.waitFor();
+		await list.getByRole('button', { name: 'Close Retry button as unfinished' }).click();
+		await list.locator('.cl-done[data-entry="2"]', { hasText: 'Unfinished.' }).waitFor();
+		await shoot(page, 'left-closed-390');
+		await undo(page);
+		await list.getByRole('button', { name: 'Hide unfinished work' }).click();
+		expect(await row.count()).toBe(0);
+		await context.close();
+	});
+
 	it('an entry → its steps, the words behind one, and its messages', async () => {
 		const { context, page, list } = await openChangelog();
 

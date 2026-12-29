@@ -351,6 +351,10 @@
 		"argv": ["changelog", "backfill", "store-front/main", "--dry-run", "--json"]
 	},
 	{
+		"type": "changelog_done",
+		"argv": ["changelog", "done", "store-front/main", "5", "--unfinished", "--json"]
+	},
+	{
 		"type": "phones_add",
 		"argv": ["voice", "phones", "add", "--json"]
 	},

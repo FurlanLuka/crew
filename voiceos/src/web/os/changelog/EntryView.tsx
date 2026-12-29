@@ -318,6 +318,11 @@ const Corrections = ({ entry, isRemoved }: CorrectionsProps) => {
 								Mark as done
 							</button>
 						)}
+						{entry.state === 'left' && (
+							<button type="button" className="btn sm" onClick={() => run('close')}>
+								Close as unfinished
+							</button>
+						)}
 						{entry.state !== 'open' && (
 							<button type="button" className="btn sm" onClick={() => run('continue')}>
 								Continue

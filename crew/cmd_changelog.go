@@ -69,9 +69,7 @@ func cmdChangelog() {
 	case "unlink":
 		correctOne(args, "crew changelog unlink <ref> <n>", (*changelog.File).Unlink)
 	case "done":
-		correctOne(args, "crew changelog done <ref> <n>", func(f *changelog.File, n int) (*changelog.Entry, error) {
-			return f.MarkDone(n, time.Now())
-		})
+		cmdChangelogDone(args)
 	case "continue":
 		correctOne(args, "crew changelog continue <ref> <n>", func(f *changelog.File, n int) (*changelog.Entry, error) {
 			return f.GoOn(n, time.Now())
@@ -456,6 +454,20 @@ func correctChangelog(ref workspace.Ref, change func(*changelog.File, map[int]ch
 		return
 	}
 	fmt.Fprintf(human, "%s: %d %s (crew changelog undo %s)\n", out.What, out.N, out.Title, out.Ref)
+}
+
+func cmdChangelogDone(args []string) {
+	pos, flags := taskArgs(args)
+	if err := checkFlags(flags, "unfinished"); err != nil {
+		taskFail(err)
+	}
+	_, isUnfinished := lastFlag(flags, "unfinished")
+	correctOne(pos, "crew changelog done <ref> <n> [--unfinished]", func(f *changelog.File, n int) (*changelog.Entry, error) {
+		if isUnfinished {
+			return f.CloseUnfinished(n)
+		}
+		return f.MarkDone(n, time.Now())
+	})
 }
 
 func cmdChangelogSplit(args []string) {

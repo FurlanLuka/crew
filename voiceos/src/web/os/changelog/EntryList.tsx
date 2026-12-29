@@ -22,7 +22,7 @@ import { ResultLine } from '../../crew/common.js';
 import { useNow } from '../../use-now.js';
 import { usePane } from '../os-context.js';
 import { SideFrame } from '../SideFrame.js';
-import { keepSearch, useKeptSearch } from './changelog-store.js';
+import { keepSearch, toggleLeft, useIsLeftUnfolded, useKeptSearch } from './changelog-store.js';
 import { SearchResults } from './SearchResults.js';
 import { TitleForm } from './TitleForm.js';
 
@@ -64,12 +64,12 @@ const OpenRow = ({ entry, now, onOpen }: EntryRowProps) => {
 	);
 };
 
-const LeftRow = ({
-	entry,
-	now,
-	onOpen,
-	onContinue,
-}: EntryRowProps & { onContinue: (() => void) | null }) => (
+interface LeftRowProps extends EntryRowProps {
+	// null: a removed workstream's, which nothing corrects.
+	correct: ((action: 'continue_entry' | 'close_entry') => void) | null;
+}
+
+const LeftRow = ({ entry, now, onOpen, correct }: LeftRowProps) => (
 	<div className="cl-card is-left" data-entry={entry.n}>
 		<button type="button" className="cl-text cl-press" onClick={onOpen}>
 			<b>{entry.title}</b>
@@ -80,15 +80,26 @@ const LeftRow = ({
 					.join(' · ')}
 			</small>
 		</button>
-		{onContinue && (
-			<button
-				type="button"
-				className="btn sm"
-				aria-label={`Continue ${entry.title}`}
-				onClick={onContinue}
-			>
-				Continue
-			</button>
+		{correct && (
+			<span className="cl-left-btns">
+				<button
+					type="button"
+					className="btn sm"
+					aria-label={`Continue ${entry.title}`}
+					onClick={() => correct('continue_entry')}
+				>
+					Continue
+				</button>
+				<button
+					type="button"
+					className="btn sm ghost"
+					aria-label={`Close ${entry.title} as unfinished`}
+					title="Moves to Done, shown as unfinished"
+					onClick={() => correct('close_entry')}
+				>
+					Close
+				</button>
+			</span>
 		)}
 	</div>
 );
@@ -114,6 +125,7 @@ interface EntriesProps {
 const Entries = ({ workstream, list }: EntriesProps) => {
 	const { run } = usePane();
 	const now = useNow();
+	const isLeftUnfolded = useIsLeftUnfolded(workstream);
 	const { data, reply } = list;
 
 	if (!data) {
@@ -155,16 +167,33 @@ const Entries = ({ workstream, list }: EntriesProps) => {
 			{open.map((entry) => (
 				<OpenRow key={entry.n} entry={entry} now={now} onOpen={() => openEntry(entry)} />
 			))}
-			{left.length > 0 && <h4 className="cl-h">Left unfinished</h4>}
-			{left.map((entry) => (
-				<LeftRow
-					key={entry.n}
-					entry={entry}
-					now={now}
-					onOpen={() => openEntry(entry)}
-					onContinue={data.removed ? null : () => run('continue_entry', { n: String(entry.n) })}
-				/>
-			))}
+			{/* Put down some time ago: there when looked for, never ahead of what was done */}
+			{left.length > 0 && (
+				<div className="cl-fold">
+					<h4 className="cl-h">
+						Left unfinished <span>{left.length}</span>
+					</h4>
+					<button
+						type="button"
+						className="btn sm ghost"
+						aria-expanded={isLeftUnfolded}
+						aria-label={isLeftUnfolded ? 'Hide unfinished work' : 'Show unfinished work'}
+						onClick={() => toggleLeft(workstream)}
+					>
+						{isLeftUnfolded ? 'Hide' : 'Show'}
+					</button>
+				</div>
+			)}
+			{isLeftUnfolded &&
+				left.map((entry) => (
+					<LeftRow
+						key={entry.n}
+						entry={entry}
+						now={now}
+						onOpen={() => openEntry(entry)}
+						correct={data.removed ? null : (name) => run(name, { n: String(entry.n) })}
+					/>
+				))}
 			{done.length > 0 && <h4 className="cl-h">Done</h4>}
 			<div>
 				{done.map((entry) => (

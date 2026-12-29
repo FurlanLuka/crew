@@ -49,6 +49,7 @@ func TestTakeBack_PutsEveryCorrectionBack(t *testing.T) {
 		"split":    func(p *play) error { _, err := p.f.Split(1, 2, p.items); return err },
 		"unlink":   func(p *play) error { p.f.Entry(2).Continues = 1; _, err := p.f.Unlink(2); return err },
 		"done":     func(p *play) error { _, err := p.f.MarkDone(2, p.at); return err },
+		"close":    func(p *play) error { _, err := p.f.CloseUnfinished(2); return err },
 		"continue": func(p *play) error { _, err := p.f.GoOn(1, p.at); return err },
 		"add":      func(p *play) error { _, err := p.f.Add("New", p.at); return err },
 	} {
@@ -225,6 +226,31 @@ func TestGoOn_FromTheNextWords(t *testing.T) {
 	p.send(Main, you("no, this"), backTo(1), ended("no, this"))
 	if e := p.f.Entry(3); e.State != Left || e.Closing {
 		t.Fatalf("%+v", e)
+	}
+}
+
+// Closed for good, on the day it was worked on; a write-up made meanwhile does
+// not open it again.
+func TestCloseUnfinished(t *testing.T) {
+	p := two(t)
+	e := p.f.Entry(2)
+	worked := e.Updated
+	e.State = Left
+	if _, err := p.f.CloseUnfinished(2); err != nil {
+		t.Fatal(err)
+	}
+	if e = p.f.Entry(2); e.State != Done || e.Outcome != Unfinished || !e.Done.Equal(worked) {
+		t.Fatalf("%+v", e)
+	}
+	e.Closing = true
+	if _, err := p.write(2, WriteUp{Rev: e.Rev, Summary: "Half of it.", Closing: true, Read: e.Fresh}); err != nil {
+		t.Fatal(err)
+	}
+	if e = p.f.Entry(2); e.State != Done || e.Outcome != Unfinished {
+		t.Fatalf("a write-up reopened it: %+v", e)
+	}
+	if next, _ := p.f.GoOn(2, p.at); next.Continues != 2 {
+		t.Fatalf("%+v", next)
 	}
 }
 

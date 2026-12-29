@@ -882,10 +882,11 @@ var Root = CommandInfo{
 				},
 				{
 					Name:         "done",
-					Description:  "Mark an entry as done. A session still on it begins a new one, linked to it, with the developer's next words.",
-					Usage:        "crew changelog done <ref> <n>",
+					Description:  "Mark an entry as done, or with --unfinished close one that nobody goes on with: it joins the finished ones, shown as unfinished, on the day it was last worked on. A session still on it begins a new one, linked to it, with the developer's next words.",
+					Usage:        "crew changelog done <ref> <n> [--unfinished]",
 					OutputFormat: "Marked as done: <n> <title> (crew changelog undo <ref>)",
-					Examples:     []string{"crew changelog done store-front/main 3"},
+					Flags:        []FlagInfo{{Name: "--unfinished", Description: "It was not finished, and is closed all the same (Closed as unfinished: …)"}},
+					Examples:     []string{"crew changelog done store-front/main 3", "crew changelog done store-front/main 5 --unfinished"},
 				},
 				{
 					Name:         "continue",

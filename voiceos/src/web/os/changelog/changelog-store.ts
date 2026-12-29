@@ -1,5 +1,5 @@
-// What the changelog's cards share in this tab: the search each workstream's list was left on (an entry
-// opened from it goes back to it), a count that moves with every correction, so the cards read again,
+// What the changelog's cards share in this tab: the search each workstream's list was left on and whether
+// its unfinished work was unfolded (an entry opened from it goes back to it), a count that moves with every correction, so the cards read again,
 // and the moment the big card should scroll to.
 import { useSyncExternalStore } from 'react';
 import type { Moment, SearchScope } from '../../crew/changelog.js';
@@ -18,6 +18,7 @@ export interface Jump {
 const NO_SEARCH: KeptSearch = { typed: '', scope: 'workstream' };
 
 const searches = new Map<string, KeptSearch>();
+const unfolded = new Set<string>();
 const listeners = new Set<() => void>();
 let corrections = 0;
 let jump: Jump | null = null;
@@ -44,6 +45,17 @@ export const keepSearch = (workstream: string, search: KeptSearch): void => {
 
 export const useKeptSearch = (workstream: string): KeptSearch =>
 	useSyncExternalStore(subscribe, () => searches.get(workstream) ?? NO_SEARCH);
+
+export const toggleLeft = (workstream: string): void => {
+	if (!unfolded.delete(workstream)) {
+		unfolded.add(workstream);
+	}
+
+	tell();
+};
+
+export const useIsLeftUnfolded = (workstream: string): boolean =>
+	useSyncExternalStore(subscribe, () => unfolded.has(workstream));
 
 export const noteCorrection = (): void => {
 	corrections += 1;

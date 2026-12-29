@@ -60,6 +60,10 @@ func (k Kind) valid() bool {
 // StepKinds are the words a step can start with.
 var StepKinds = []string{"asked", "decided", "found", "built", "fixed", "checked", "shipped", "dropped"}
 
+// Unfinished is how an entry ended that the developer closed for good though
+// its work was not finished. Theirs alone to say, so no write-up may.
+const Unfinished = "Unfinished"
+
 // Outcomes are how a finished entry can have ended.
 var Outcomes = []string{"Released", "Merged", "Installed", "Built", "Fixed", "Decided", "Researched", "Replaced", "Dropped", "Done"}
 

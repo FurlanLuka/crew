@@ -242,7 +242,7 @@ button.cl-card:disabled {
 /* Its button ends where the rows' own “Show” does. */
 .cl-fold {
 	display: flex;
-	align-items: center;
+	align-items: baseline;
 	justify-content: space-between;
 }
 .cl-fold .cl-h span {
@@ -253,6 +253,12 @@ button.cl-card:disabled {
 }
 .cl-fold .btn {
 	margin-right: -4px;
+}
+.cl-left-btns {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 4px;
 }
 .cl-messages {
 	display: flex;

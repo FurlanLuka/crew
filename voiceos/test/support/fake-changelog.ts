@@ -154,6 +154,12 @@ export const createFakeChangelog = (files: FakeChangelogs) => {
 					return `entry ${entry.n} is done already`;
 				}
 
+				if (command.unfinished) {
+					Object.assign(entry, { state: 'done', outcome: 'Unfinished', done: entry.updated });
+
+					return { entry, what: 'Closed as unfinished' };
+				}
+
 				Object.assign(entry, { state: 'done', outcome: 'Done', done: new Date().toISOString() });
 
 				return { entry, what: 'Marked as done' };

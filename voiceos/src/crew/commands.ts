@@ -232,7 +232,12 @@ export const SetupCommandSchema = z.discriminatedUnion('type', [
 	variant('changelog_join', { ref: word, n: entryNumber, into: entryNumber }),
 	variant('changelog_split', { ref: word, n: entryNumber, item: entryNumber }),
 	variant('changelog_unlink', { ref: word, n: entryNumber }),
-	variant('changelog_done', { ref: word, n: entryNumber }),
+	// unfinished: closed for good, though its work was not done.
+	variant('changelog_done', {
+		ref: word,
+		n: entryNumber,
+		unfinished: z.literal(true).optional(),
+	}),
 	variant('changelog_continue', { ref: word, n: entryNumber }),
 	// change: only that correction is undone, never one made since.
 	variant('changelog_undo', { ref: word, change: entryNumber }),
@@ -649,8 +654,15 @@ const baseArgv = (command: SetupCommand): string[] => {
 			return ['changelog', 'join', command.ref, `${command.n}`, `${command.into}`];
 		case 'changelog_split':
 			return ['changelog', 'split', command.ref, `${command.n}`, `--from=${command.item}`];
-		case 'changelog_unlink':
 		case 'changelog_done':
+			return [
+				'changelog',
+				'done',
+				command.ref,
+				`${command.n}`,
+				...(command.unfinished ? ['--unfinished'] : []),
+			];
+		case 'changelog_unlink':
 		case 'changelog_continue':
 			return ['changelog', command.type.slice('changelog_'.length), command.ref, `${command.n}`];
 		case 'changelog_undo':

@@ -99,6 +99,10 @@ describe('a correction → crew’s command, on its own machine’s ref', () => 
 			{ type: 'changelog_done', ref, n: 2 },
 		],
 		[
+			{ ...base, verb: 'close' as const },
+			{ type: 'changelog_done', ref, n: 2, unfinished: true },
+		],
+		[
 			{ ...base, verb: 'rm' as const },
 			{ type: 'changelog_rm', ref, n: 2, confirm: true },
 		],

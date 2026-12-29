@@ -1437,16 +1437,19 @@ crew changelog unlink store-front/main 7
 
 ### `crew changelog done`
 
-Mark an entry as done. A session still on it begins a new one, linked to it, with the developer's next words.
+Mark an entry as done, or with --unfinished close one that nobody goes on with: it joins the finished ones, shown as unfinished, on the day it was last worked on. A session still on it begins a new one, linked to it, with the developer's next words.
 
 ```
-crew changelog done <ref> <n>
+crew changelog done <ref> <n> [--unfinished]
 ```
 
 Output: `Marked as done: <n> <title> (crew changelog undo <ref>)`
 
+- `--unfinished` — It was not finished, and is closed all the same (Closed as unfinished: …)
+
 ```bash
 crew changelog done store-front/main 3
+crew changelog done store-front/main 5 --unfinished
 ```
 
 ### `crew changelog continue`

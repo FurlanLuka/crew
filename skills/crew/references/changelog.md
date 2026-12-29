@@ -22,7 +22,7 @@ crew changelog rename <ref> <n> <title>         Renamed: <n> <title> (crew chang
 crew changelog join <ref> <n> <into>            Joined: <into> <title> (crew changelog undo <ref>)
 crew changelog split <ref> <n> --from=<item>    Split: <new n> <title> (crew changelog undo <ref>)
 crew changelog unlink <ref> <n>                 Link removed: <n> <title> (crew changelog undo <ref>)
-crew changelog done <ref> <n>                   Marked as done: <n> <title> (crew changelog undo <ref>)
+crew changelog done <ref> <n> [--unfinished]    Marked as done: <n> <title> (crew changelog undo <ref>)
 crew changelog continue <ref> <n>               Continued: <n> <title> (crew changelog undo <ref>)
 crew changelog undo <ref> [--change=<id>]       Undone: <what>
 crew changelog rm <ref> [<n>] [--yes]           Deleted <what>
@@ -36,8 +36,10 @@ widen when nothing matches. Inside a session `ls` and `search` know the workstre
 
 The entries are the developer's record: correct one only when they ask. Each correction can be
 taken back once (`undo`; `--change=<id>` from its `--json` refuses when something else was corrected
-since). `rm` cannot, deletes the recorded words too, and without `--yes` only says what would go.
-`add` and `continue` take effect in the main session with the developer's next message.
+since). `done --unfinished` closes work nobody goes on with: it joins the finished ones, shown as
+`unfinished`. `rm` cannot be undone, deletes the recorded words too, and without `--yes` only says
+what would go. `add` and `continue` take effect in the main session with the developer's next
+message.
 
 ## Conversations from before the changelog
 

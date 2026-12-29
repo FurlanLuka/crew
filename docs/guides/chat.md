@@ -501,8 +501,8 @@ ask it to. When the work is done there are two ways out:
 a fix, a decision, some research. crew keeps it while you work and you write nothing. What tasks do is in their
 workstream's changelog too, so work that starts in a task and goes on in the main session stays one entry.
 
-An entry is **In progress** while a session works on it, **Left unfinished** when it was put down, and done
-once it is finished, with the day and how it ended (Merged, Released, Decided and so on). When you move a
+An entry is **In progress** while a session works on it, **Left unfinished** when it was put down (one
+line in the list, **Show** opens it), and done once it is finished, with the day and how it ended (Merged, Released, Decided and so on). When you move a
 session on to something else, crew closes what it was working on: it says **Wrapping up** until its last summary
 is written. A side question does not close it, and is left out of the changelog.
 
@@ -515,14 +515,15 @@ Open an entry for:
 - **Conversations**: each session and task it happened in. **Open in the conversation** goes to that moment. When
   the conversation no longer has it, the changelog still has the words.
 
-Pick up something unfinished and it is the same entry again. Go on with something finished and it is a new
+Pick up something unfinished and it is the same entry again. **Close** one you won't go back to: it moves to the
+finished ones, shown as **Unfinished**. Go on with something finished and it is a new
 entry that says which one it continues.
 
 **Search** looks through this workstream. Widen it to **All of** the project, or to **Everywhere**: every project
 on every machine crew reaches.
 
 crew gets it wrong sometimes. You can add an entry, rename one, join two, split one at a step, remove a wrong link,
-mark one as done or continue it. Each shows **Undo**. **Delete** asks first and can't be undone. What you set by
+mark one as done, close it as unfinished or continue it. Each shows **Undo**. **Delete** asks first and can't be undone. What you set by
 hand stays as you set it.
 
 Sessions know the changelog too, so you can ask one "what did we decide about the retries?". From a

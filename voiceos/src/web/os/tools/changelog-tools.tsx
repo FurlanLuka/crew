@@ -89,7 +89,17 @@ const findOpen = (
 
 // --- Corrections ---
 
-const VERBS = ['add', 'rename', 'join', 'split', 'unlink', 'done', 'continue', 'rm'] as const;
+const VERBS = [
+	'add',
+	'rename',
+	'join',
+	'split',
+	'unlink',
+	'done',
+	'close',
+	'continue',
+	'rm',
+] as const;
 
 const correctionFields = z.object({
 	workstream: z.string().min(1),
@@ -99,6 +109,8 @@ const correctionFields = z.object({
 	title: z.string().trim().min(1).max(200).optional(),
 	into: z.coerce.number().int().positive().optional(),
 	item: z.coerce.number().int().positive().optional(),
+	// Closed from its row: several are, one after the other, so the list stays.
+	isFromList: z.boolean().optional(),
 });
 
 type CorrectionFields = z.infer<typeof correctionFields>;
@@ -125,6 +137,8 @@ export const toCorrection = (fields: CorrectionFields): SetupCommand | null => {
 			return item ? { type: 'changelog_split', ref, n, item } : null;
 		case 'rm':
 			return { type: 'changelog_rm', ref, n, confirm: true };
+		case 'close':
+			return { type: 'changelog_done', ref, n, unfinished: true };
 		case 'unlink':
 		case 'done':
 		case 'continue':
@@ -141,6 +155,7 @@ const SAID: Record<Exclude<CorrectionFields['verb'], 'rm'>, (title: string) => s
 	split: () => 'Split off as its own entry.',
 	unlink: () => 'Removed the link.',
 	done: (title) => `Marked ${title} as done.`,
+	close: (title) => `Closed ${title} as unfinished.`,
 	continue: (title) => `Continuing ${title}. Your next message in the main session goes to it.`,
 };
 
@@ -189,7 +204,7 @@ export const correctChangelog = defineMutation({
 			toast: speech,
 			undo: undoCorrection.with({ at, change }),
 			open:
-				verb === 'add'
+				verb === 'add' || (verb === 'close' && fields.isFromList)
 					? changelogView.with({ workstream })
 					: changelogView.with({ workstream, entry: toEntryId({ at, n }) }),
 		};
@@ -355,6 +370,18 @@ const listActions = (data: ChangelogPaneData, fields: ChangelogFields): MaybeAct
 					hint: 'a click on its row',
 				},
 			),
+		data.entries !== null &&
+			!data.isRemoved &&
+			action(
+				'close_entry',
+				'Close one that was left unfinished',
+				correctChangelog.with({ workstream, at: workstream, verb: 'close', isFromList: true }),
+				{
+					params: { n: param.text('The entry, by its number') },
+					suggest: false,
+					hint: 'a click on its row',
+				},
+			),
 		...earlierActions(data, fields),
 	];
 };
@@ -386,6 +413,11 @@ const entryActions = (data: ChangelogPaneData, fields: ChangelogFields): MaybeAc
 			action('done', 'Mark this entry as done', correct('done'), {
 				suggest: false,
 				hint: 'the open entry: “mark it as done”, “that is finished”',
+			}),
+		named.state === 'left' &&
+			action('close', 'Close this entry as unfinished', correct('close'), {
+				suggest: false,
+				hint: 'the open entry, which nobody goes on with: “close it as unfinished”',
 			}),
 		named.state !== 'open' &&
 			action('continue', 'Continue this entry', correct('continue'), {
