@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CrewRunOptions, CrewRunResult } from '../crew/adapter.js';
 import { createSetupRunner } from '../crew/api.js';
+import { toCrewArgv, type SetupCommand } from '../crew/commands.js';
 import { configureLog } from '../log.js';
 import { SessionManager } from '../sessions/manager.js';
 import { createSetupWorktree } from '../sessions/setup-session.js';
@@ -601,6 +602,52 @@ describe('a remote over a link', () => {
 		]);
 	});
 
+	it.each([
+		[
+			'a value of 4000 characters',
+			{ type: 'add_override', ref: 'store/wrk1', var: 'KEY', value: 'x'.repeat(4000) },
+		],
+		[
+			'a task with every fact',
+			{
+				type: 'task_add',
+				ref: 'store/wrk1',
+				title: 'Fix it',
+				summary: 's'.repeat(1000),
+				facts: Array.from({ length: 20 }, (_, at) => ({ label: `fact ${at}`, value: 'v' })),
+			},
+		],
+		[
+			'thirty repos',
+			{
+				type: 'add_repo',
+				ref: 'store/wrk1',
+				repos: Array.from({ length: 30 }, (_, at) => `repo-${at}`),
+			},
+		],
+	] satisfies [string, SetupCommand][])(
+		'%s, longer than a plain crew call may be → run there whole',
+		async (_, command) => {
+			const calls: string[][] = [];
+			const { host } = startHost({
+				runCrew: async (args) => {
+					calls.push(args);
+
+					return { code: 0, stdout: 'done', stderr: '' };
+				},
+			});
+
+			await host.refreshWorktrees();
+
+			const { store, links } = startMain({ open: createNetwork(host).open });
+
+			await until(() => isConnected(store), 'connected');
+
+			expect(await links.get('vm1')?.runCommand(command)).toMatchObject({ stdout: 'done' });
+			expect(calls).toEqual([toCrewArgv(command)]);
+		},
+	);
+
 	it("crew killed for its timeout there → the page's 'timeout', never an answer", async () => {
 		const { host } = startHost({
 			runCrew: async () => ({ code: 143, stdout: '', stderr: '', timedOut: true }),
@@ -674,6 +721,15 @@ describe('a remote over a link', () => {
 
 		await expect(
 			links.get('vm1')?.runCommand({ type: 'add_workstream', ref: 'store/wrk2' }),
+		).rejects.toMatchObject({ reason: 'remote_outdated' });
+		// So is one with more words than its schema takes.
+		await expect(
+			links.get('vm1')?.runCommand({
+				type: 'add_override',
+				ref: 'store/wrk1',
+				var: 'KEY',
+				value: 'x'.repeat(4000),
+			}),
 		).rejects.toMatchObject({ reason: 'remote_outdated' });
 		expect(Date.now() - startedAt).toBeLessThan(2_000);
 	});
